@@ -2715,9 +2715,39 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
 | mark 1 | Mk I Cave-Forged (`mark_1`) | Iron Man Model 1 |
 | mark 3 | Mk III Classic (`mark_iii`) | Iron Man Model 4 |
 | Mark 4 Hydro armour | Mk IV Hydro (`mark_4`) | Iron Man Model 8 - Hydro Armor + a glass dome |
-| mark 6 | Mk VI Suitcase (`mark_2` -- the Mk VI since the Era I renames) | Iron Man Model 16 - Renaissance / Heroes Return |
+| mark 2 | Mk II Golden Avenger (`mark_1_v2`, Mk I rig) | none: the Mk I skin recoloured in the Mk III skin's golds (round 2) |
+| mark 6 | Mk VI Suitcase (`mark_2` -- the Mk VI since the Era I renames) | Iron Man Model 9 - Neo Classic Armor (round 2; was Model 16 - Renaissance) |
+| Stealth Armour | Mk V Stealth (`mark_v`) | "Iron Man - Model 6 \|\| Stealth Suit" (URL `iron-man-model-10-marvel-inspired-skin`), Alex skin widened (round 2) |
 | Mark 7 Silver Centurion | Mk VII Silver Centurion (`mark_6`) | Iron Man Model 7 - Silver Centurion |
 | Hulkbuster | the Hulkbuster body (`hulkbuster_body.png`) | Iron Man Model 13 |
+
+* **Skins round 2 (v0.17.7, user: "Stealth Armour model: <PMC link> Make it regular arm player model please / make the mark 2
+  armour have the same armour model as the mark 1 armour but have it made of the same golds as the mark 3 armour please / make
+  this skin the mark 6 armour please instead: <PMC link>").** All three come out of `make_im_suits.js` like the rest (originals
+  `im_skins/mark_v_stealth_original.png` and `mark_2_neoclassic_original.png`, untouched; the old Renaissance original is kept but
+  unused). Then `make_im_battle_damage.js` was re-run (only `mark_v`, `mark_1_v2`, `mark_2` atlases changed; it is deterministic).
+  * *Mk V Stealth* (`mark_v`): the PMC skin is an **Alex (slim, 3 px arms)** skin; "regular arm player model" = `slimToWide`
+    turns every 3-wide arm face (front / back / top / bottom, base + sleeve layer) into 4 by duplicating its middle column (the
+    edge columns carry the outlines), the 4-deep side faces just move. From there it is an ordinary skin suit: same skin-tight rig
+    (`geo/mark_v.geo.json` rewritten: `skin_head` + `skin_hat`, thin lifted plate from u 56-63 / 24-31, v 0-7), joined
+    `IronManSkinSuits.SETS` (so a slim wearer gets the arms squeezed like every other skin suit, and the skin-head / plate rules
+    apply) and first person uses `SKIN_ARM`. Its lights are **red** (the skin paints lenses, reactor, soles, palms and two back
+    thruster lights pure red, `redLight`), so its glowmask takes red texels instead of white / cream, adds the body's back face as
+    a light area, and its palm repulsors are red. Active Camo is untouched: it hides the whole armour layer for an invisible
+    wearer (`HumanoidArmorLayerMixin`) and draws the faint first-person ghost through the normal arm path, neither of which reads
+    the texture's colours.
+  * *Mk II* (`mark_1_v2`): still `geo/mark_1.geo.json`; its texture is now generated (`goldRecolour`) from `mark1_original.png`
+    + `mark3_original.png`: the Mk III's golds (saturated hue 28-55 degrees, ~700 texels) sorted by luminance into a 24-step ramp,
+    and every Mk I texel placed on that ramp by the RANK of its luminance, so dark greys -> deep gold / bronze, mid -> gold,
+    highlights -> bright gold, and every rivet / seam / scrap mark keeps its light-dark pattern. The black eye slits and the Mk
+    I's lights (its reactor) are kept; its glowmask = exactly the Mk I's lights + palm repulsors (so the gold highlights never
+    glow). Same alpha as the Mk I texture everywhere (gametest).
+  * *Mk VI* (`mark_2`): the Neo Classic skin, same treatment as before (white eyes, reactor and soles glow). The portable form,
+    the suitcase reveal and every build path read `textures/armor/mark_2.png`, so they show the new skin with no code change.
+  * Gametest `IronManRound2GameTests.ironManSkinsRound2` (Mk V wide arm columns + red glow, Mk II layout + gold); `mark_v` added
+    to `SKIN_TIGHT` there and to `PLATE_SETS` in `IronManBattleDamageV01515GameTests`.
+  * Previews: `docs/screenshots/v0177/ironman_suits/` (`mark_v_original_slim.png`, `mark_v_original_vs_suit.png`,
+    `mark_1_v2_mk1_gold_mk3.png`, the refreshed sheets) and `docs/screenshots/v0177/ironman_suits2/`.
 
 * **Rendering stays the GeckoLib armour path** (`SuperheroArmorRenderer`), so the per-piece slots, the self-assembly / per-texel
   build, the Stark Gantry part textures, retract, Sentry back doors, the Mark 7 bracelet wrap, battle damage and the glow layer
@@ -2725,8 +2755,8 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
   rewrites in place. The rigs are now skin-tight: base layer 0.05 px over the body, outer layer at vanilla's overlay inflation
   (hat 0.5, jacket / sleeves / trousers 0.25), legs moved 0.1 px out (GeckoLib draws leg bones at x +/-2, vanilla at +/-1.9),
   thigh = leg rows 0-7 (leggings), boot = rows 8-11 (boots), every animation bone / pivot kept. The wearer's own outer layer is
-  hidden under worn pieces as before (`PlayerModelMixin`). `mark_1_v2` (Mk II) shares the Mk I rig, so it got thin too (its own
-  texture unchanged apart from the plate corners below).
+  hidden under worn pieces as before (`PlayerModelMixin`). `mark_1_v2` (Mk II) shares the Mk I rig, so it got thin too (its
+  texture: the Mk I skin in the Mk III's golds since skins round 2, below).
 * **Faceplates (round 2, user: "you broke the faceplates ... they look flat, theyre missing the mat, they are bigger than the
   players head ... use the head model exactly as how it is on the skin, only make it a thin strip like this when the player lifts
   up the mask").** The first pass merged the hat front onto the face and drew it as one 9 x 9 plate -- never again:

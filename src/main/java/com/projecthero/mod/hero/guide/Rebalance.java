@@ -19,7 +19,11 @@ public final class Rebalance {
 
 	/** v0.17.7 (user: "add iron man to the revamp section, say that hes in progress"): powers being reworked right now. */
 	public static final Set<String> IN_PROGRESS = Set.of(
-			"projecthero.guide.iron_man");
+			"projecthero.guide.iron_man",
+			"projecthero.guide.thor",
+			"projecthero.guide.shazam",
+			"projecthero.guide.spin",
+			"projecthero.guide.cyborg");
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

@@ -411,6 +411,61 @@ public class IronManRound2GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	private static BufferedImage armorPng(String name) throws Exception {
+		try (InputStream in = res("/assets/projecthero/textures/armor/" + name + ".png")) {
+			return ImageIO.read(in);
+		}
+	}
+
+	/**
+	 * v0.17.7 skins round 2 (user: "Stealth Armour model: ... Make it regular arm player model please", "make the mark 2 armour have
+	 * the same armour model as the mark 1 armour but have it made of the same golds as the mark 3 armour please"): the Mk V Stealth
+	 * (an Alex skin) is widened to 4-pixel arms on both layers, its red lights glow; the Mk II is the Mk I's texel layout (same alpha
+	 * everywhere) in gold.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void ironManSkinsRound2(GameTestHelper helper) throws Exception {
+		BufferedImage mv = armorPng("mark_v"), mvGlow = armorPng("mark_v_glowmask");
+		// wide arms: the 4th column of each arm's front and back face is painted (base: right u 47 / 55, left u 39 / 47)
+		int[][] cols = { { 47, 20 }, { 55, 20 }, { 39, 52 }, { 47, 52 } };
+		for (int[] c : cols) {
+			int painted = 0;
+			for (int y = 0; y < 12; y++) {
+				if ((mv.getRGB(c[0], c[1] + y) >>> 24) != 0) {
+					painted++;
+				}
+			}
+			helper.assertTrue(painted == 12, "mark_v arm column u " + c[0] + " v " + c[1] + " painted (wide arms), got " + painted);
+		}
+		int redLit = 0;
+		for (int y = 0; y < 64; y++) {
+			for (int x = 0; x < 64; x++) {
+				int g = mvGlow.getRGB(x, y);
+				if ((g >>> 24) != 0 && ((g >> 16) & 0xFF) > 150 && ((g >> 8) & 0xFF) < 60) {
+					redLit++;
+				}
+			}
+		}
+		helper.assertTrue(redLit >= 8 && (mvGlow.getRGB(23, 22) >>> 24) != 0, "mark_v's red lenses / reactor glow, got " + redLit);
+		BufferedImage mk1 = armorPng("mark_1"), mk2 = armorPng("mark_1_v2");
+		int gold = 0, opaque = 0;
+		for (int y = 0; y < 64; y++) {
+			for (int x = 0; x < 64; x++) {
+				int a = mk1.getRGB(x, y), b = mk2.getRGB(x, y);
+				helper.assertTrue((a >>> 24) == (b >>> 24), "mark_1_v2 has the Mk I's texel layout (alpha at " + x + "," + y + ")");
+				if ((b >>> 24) != 0) {
+					opaque++;
+					int r = (b >> 16) & 0xFF, gg = (b >> 8) & 0xFF, bl = b & 0xFF;
+					if (r - bl > 40 && gg - bl > 20) {
+						gold++;
+					}
+				}
+			}
+		}
+		helper.assertTrue(gold > opaque * 0.85f, "mark_1_v2 is gold (" + gold + " / " + opaque + ")");
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void ironManGeoIsJustTheSkinModel(GameTestHelper helper) throws Exception {
 		Set<String> skin = Set.of("helmet", "faceplate", "chest", "right_upper_arm", "left_upper_arm", "right_thigh", "left_thigh",
@@ -479,7 +534,7 @@ public class IronManRound2GameTests implements FabricGameTest {
 	}
 
 	/** v0.17.7: the suits worn skin-tight from PlanetMinecraft skins (client.ironman.IronManSkinSuits, bar mark_1_v2's shared rig). */
-	private static final Set<String> SKIN_TIGHT = Set.of("mark_1", "mark_iii", "mark_4", "mark_2", "mark_6");
+	private static final Set<String> SKIN_TIGHT = Set.of("mark_1", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6");
 
 	/**
 	 * v0.17.7 round 2 (user: "you broke the faceplates ... they look flat, theyre missing the mat, they are bigger than the players
