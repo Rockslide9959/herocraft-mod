@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.IronManAbilityFx;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.IronManTargeting;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.IronManComicAccess;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2State.Rt;
@@ -35,11 +36,12 @@ import net.minecraft.world.phys.Vec3;
  * The Mk I rebuilt in gold, lighter (normal walking speed), no sustained flight:
  * <pre>
  *   R        Repulsor           12, a quick palm bolt
- *   Shift+R  Charged Repulsor   hold 1 s: 24, pierces one enemy (hits the first two)
+ *   Shift+R  Charged Repulsor   hold 1 s: 24 from BOTH palms (two beams meeting on the aim), pierces one enemy (hits two)
  *   G        Golden Uppercut    14, launches the target
  *   Shift+G  Skate Charge       15 to everything along a ~10-block charge (~14 with the skates out), knocked aside
- *   X        Jet Skates         toggle: ~60% faster on the ground, higher jumps, steps up blocks; 1 energy a second
- *   Shift+X  Boot Jets          a burst ~6 blocks up, then a short glide; no fall damage
+ *   X        Boot Jets          (round 2) ~8 blocks up, then a steerable glide; one mid-air re-boost per launch; no fall damage
+ *   Shift+X  Magnetic Swing     (round 2) tap: latch a magnetic tether onto a block above you within 20 and swing on it
+ *   Shift+hold X (2 s)          (round 2) Jet Skates toggle: ~60% faster on the ground, higher jumps, step up; 1 energy a second
  *   Z        Chest Searchlight  toggle: floods light ahead, mobs in the beam glow and lose you once; 1 energy a second
  *   Shift+Z  Image Reproducer   two gold holograms of you for 6 s that hostile mobs go for instead
  *   V        Magnetic Pull      mobs and items within 14 blocks yanked in
@@ -66,6 +68,10 @@ public final class EraOneMk2Moves {
 	public static final int CHARGED_PIERCE = 2;
 	public static final double CHARGED_WIDTH = 0.6;
 	public static final double CHARGED_KNOCK = 1.6;
+	/** v0.17.7 round 2 (user): the Charged Repulsor fires from both palms at once (two beams converging on the aim point; still one hit). */
+	public static final boolean CHARGED_BOTH_HANDS = true;
+	/** How far out to each side of the eye line the two palms sit (blocks, scaled with the wearer). */
+	public static final double CHARGED_PALM_SPREAD = 0.35;
 
 	// ------------------------------------------------------------------ G: Golden Uppercut / Skate Charge
 	public static final float UPPERCUT_DAMAGE = 14f;
@@ -84,19 +90,72 @@ public final class EraOneMk2Moves {
 	/** Fall-safe after the charge until you land (at most this long). */
 	public static final int SKATE_CHARGE_SAFE_TICKS = 60;
 
-	// ------------------------------------------------------------------ X: Jet Skates / Boot Jets
+	// ------------------------------------------------------------------ X: Boot Jets (tap) / Magnetic Swing (Shift) / Jet Skates (Shift+hold 2 s)
 	/** v0.17.7 (user) Jet Skates: +60% ground speed, +35% jump strength, steps up a full block while they are out. */
 	public static final double SKATES_SPEED_BONUS = 0.6;
 	public static final double SKATES_JUMP_BONUS = 0.35;
 	public static final double SKATES_STEP_BONUS = 0.5;
 	/** How long the skates take to fold out / away (the model and the sound). */
-	public static final int SKATES_FOLD_TICKS = 4;
-	/** v0.17.7 (user) Boot Jets: ~6 blocks straight up, then a short glide (slow fall + forward drift); fall-safe until landing. */
-	public static final double BOOT_JETS_VY = 1.02;
-	public static final int BOOT_JETS_GLIDE_TICKS = 50;
+	public static final int SKATES_FOLD_TICKS = 6;
+	/** v0.17.7 round 2 (user): Shift held on X this long (2 s) toggles the Jet Skates; let go sooner and it is the Magnetic Swing. */
+	public static final int SKATES_HOLD_TICKS = 40;
+	/** The Jet Skates' own move id (the per-second drain, the old binding); no longer a kit key of its own. */
+	public static final String SKATES_ID = "e1mk2_jet_skates";
+	/**
+	 * v0.17.7 round 2 (user) Boot Jets, now the X tap: ~8 blocks straight up, then a glide you steer with the look (slow fall;
+	 * look well down to dive faster), one re-boost in mid-air per launch; fall-safe until landing. Own cooldown / energy (the
+	 * kit row's are 0 so the re-boost gets past the router while the launch's cooldown runs).
+	 */
+	public static final String BOOT_JETS_ID = "e1mk2_boot_jets";
+	public static final double BOOT_JETS_VY = 1.18;
+	public static final int BOOT_JETS_COOLDOWN_TICKS = 4 * 20;
+	public static final float BOOT_JETS_ENERGY = 10f;
+	public static final int BOOT_JETS_GLIDE_TICKS = 80;
 	public static final double BOOT_JETS_GLIDE_FALL = -0.12;
-	public static final double BOOT_JETS_GLIDE_DRIFT = 0.28;
-	public static final int BOOT_JETS_SAFE_TICKS = 200;
+	/** Glide speed along the look (blocks a tick) and how much of the way the velocity turns to the look each tick. */
+	public static final double BOOT_JETS_GLIDE_SPEED = 0.5;
+	public static final double BOOT_JETS_GLIDE_TURN = 0.2;
+	/** Looking down past {@link #BOOT_JETS_DIVE_FROM_DEG} (full at {@link #BOOT_JETS_DIVE_FULL_DEG}): a faster, steeper glide. */
+	public static final double BOOT_JETS_DIVE_FROM_DEG = 25.0;
+	public static final double BOOT_JETS_DIVE_FULL_DEG = 70.0;
+	public static final double BOOT_JETS_DIVE_FALL = -0.5;
+	public static final double BOOT_JETS_DIVE_SPEED = 0.85;
+	/** The one mid-air re-boost per launch: back up at this speed, a kick along the look, its own small cost. */
+	public static final double BOOT_JETS_REBOOST_VY = 0.85;
+	public static final double BOOT_JETS_REBOOST_KICK = 0.45;
+	public static final float BOOT_JETS_REBOOST_ENERGY = 5f;
+	public static final int BOOT_JETS_SAFE_TICKS = 300;
+	/**
+	 * v0.17.7 round 2 (user) Magnetic Swing, the Shift+X tap: a magnetic tether onto the block you look at (within
+	 * {@link #SWING_RANGE}, at least {@link #SWING_MIN_ABOVE} above your feet) and you swing on it like a pendulum -- pulled off
+	 * the ground, the look pumps the swing, the rope reels in a little -- then let go at the top of the forward arc with a boost.
+	 * Fall-safe until landing. Own cooldown / energy (the kit row's are 0: the key is a HOLD, the hold is the skates).
+	 */
+	public static final String SWING_ID = "e1mk2_magnetic_swing";
+	public static final double SWING_RANGE = 20.0;
+	public static final double SWING_MIN_ABOVE = 1.5;
+	public static final int SWING_COOLDOWN_TICKS = 5 * 20;
+	public static final float SWING_ENERGY = 10f;
+	/** The swing's own gravity (blocks a tick squared), the look's push along the arc, the speed cap. */
+	public static final double SWING_GRAVITY = 0.08;
+	public static final double SWING_PUMP = 0.07;
+	public static final double SWING_MAX_SPEED = 1.6;
+	/** The first tug toward the anchor (and up off the ground when standing). */
+	public static final double SWING_YANK = 0.6;
+	public static final double SWING_YANK_LIFT = 0.45;
+	/** The rope reels in this much a tick for the first {@link #SWING_REEL_TICKS} ticks (never shorter than {@link #SWING_MIN_ROPE}). */
+	public static final double SWING_REEL_PER_TICK = 0.25;
+	public static final int SWING_REEL_TICKS = 8;
+	public static final double SWING_MIN_ROPE = 2.5;
+	/** The rope starts at this share of the gap to the anchor (taut and short: it lifts you off the ground into the swing). */
+	public static final double SWING_ROPE_START = 0.7;
+	/** It lets go on the rising forward arc (after {@link #SWING_MIN_TICKS}) or after {@link #SWING_MAX_TICKS} at the latest. */
+	public static final int SWING_MIN_TICKS = 8;
+	public static final int SWING_MAX_TICKS = 50;
+	/** The fling on letting go: the velocity times this, plus a lift. */
+	public static final double SWING_RELEASE_BOOST = 1.25;
+	public static final double SWING_RELEASE_LIFT = 0.35;
+	public static final int SWING_SAFE_TICKS = 300;
 
 	// ------------------------------------------------------------------ Z: Chest Searchlight / Image Reproducer
 	/** v0.17.7 (user) Chest Searchlight: a 24-block beam (20 degrees each side), light blocks along it, 1 energy a second. */
@@ -170,8 +229,11 @@ public final class EraOneMk2Moves {
 		IronManEraOne.register("e1mk2_charged_repulsor", EraOneMk2Moves::chargedRepulsor);
 		IronManEraOne.register("e1mk2_gold_uppercut", EraOneMk1Moves.tap(EraOneMk2Moves::goldUppercut));
 		IronManEraOne.register("e1mk2_skate_charge", EraOneMk1Moves.tap(EraOneMk2Moves::skateCharge));
-		IronManEraOne.register("e1mk2_jet_skates", EraOneMk1Moves.tap(EraOneMk2Moves::jetSkates));
-		IronManEraOne.register("e1mk2_boot_jets", EraOneMk1Moves.tap(EraOneMk2Moves::bootJets));
+		// v0.17.7 round 2 (user): X tap = Boot Jets, Shift+X tap = Magnetic Swing, Shift+X held 2 s = the Jet Skates toggle; the
+		// skates' own id stays a handler (a stale binding / the old X) and keeps their per-second drain
+		IronManEraOne.register(SKATES_ID, EraOneMk1Moves.tap(EraOneMk2Moves::jetSkates));
+		IronManEraOne.register(BOOT_JETS_ID, EraOneMk1Moves.tap(EraOneMk2Moves::bootJetsKey));
+		IronManEraOne.register(SWING_ID, EraOneMk2Moves::swingOrSkates);
 		IronManEraOne.register("e1mk2_searchlight", EraOneMk1Moves.tap(EraOneMk2Moves::searchlight));
 		IronManEraOne.register("e1mk2_image_reproducer", EraOneMk1Moves.tap(EraOneMk2Moves::imageReproducer));
 		IronManEraOne.register("e1mk2_magnetic_pull", EraOneMk1Moves.tap(EraOneMk2Moves::magneticPull));
@@ -215,14 +277,18 @@ public final class EraOneMk2Moves {
 	static void chargeWindup(ServerPlayer p, Rt r, long now) {
 		long held = now - r.chargeStart;
 		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_CHARGING);
-		Vec3 palm = IronManComicAccess.palm(p);
 		ServerLevel level = IronManComicAccess.level(p);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, palm.x, palm.y, palm.z, (int) Math.min(8, 1 + held / 3), 0.06, 0.06, 0.06, 0.02);
-		if (held % 2 == 0) {
-			level.sendParticles(GOLD_SMALL, palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.0);
+		// v0.17.7 round 2 (user): both palms spin up together
+		for (Vec3 palm : chargedPalms(p)) {
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, palm.x, palm.y, palm.z, (int) Math.min(6, 1 + held / 4), 0.06, 0.06, 0.06, 0.02);
+			if (held % 2 == 0) {
+				level.sendParticles(GOLD_SMALL, palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.0);
+			}
+			if (held == CHARGE_TICKS) {
+				level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 10, 0.1, 0.1, 0.1, 0.05);
+			}
 		}
 		if (held == CHARGE_TICKS) {
-			level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 12, 0.1, 0.1, 0.1, 0.05);
 			IronManSounds.play(p, IronManSounds.REPULSOR_READY, 0.7f, 1.0f);
 		} else if (held % 6 == 0) {
 			IronManSounds.loop(p, IronManSounds.REPULSOR_CHARGE, 0.4f, 0.75f + Math.min(0.65f, held / 40f));
@@ -243,14 +309,33 @@ public final class EraOneMk2Moves {
 		IronManComicKit.Move m = IronManComicKit.byId("e1mk2_charged_repulsor");
 		float dmg = (m == null ? CHARGED_DAMAGE : m.damage()) * chargeShare(held);
 		boolean full = held >= CHARGE_TICKS;
-		Vec3 from = IronManComicAccess.palm(p);
+		// v0.17.7 round 2 (user): from both palms -- the hit line runs from between them, each palm draws its own beam to the aim
+		Vec3[] palms = chargedPalms(p);
+		Vec3 from = palms[0].add(palms[1]).scale(0.5);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), CHARGED_RANGE).normalize();
 		chargedBolt(p, from, dir, dmg, full);
 		IronManComicAccess.pose(p, IronManAbilityFx.MK2_CHARGED_BLAST, IronManAbilityFx.MK2_BLAST_TICKS);
 		IronManComicAccess.sound(p, IronManSounds.REPULSOR_CHARGED_BLAST, 1.1f, full ? 0.8f : 1.1f);
 	}
 
-	/** The piercing bolt: the first {@link #CHARGED_PIERCE} enemies on the line take {@code dmg} each. Returns them. Public for the tests. */
+	/**
+	 * v0.17.7 round 2 (user): the two palms the Charged Repulsor fires from -- right then left, out in front at chest height,
+	 * {@link #CHARGED_PALM_SPREAD} either side of the eye line (worked out here, not from the shared single-palm helper, so it
+	 * is always both hands whichever arm a one-handed shot picks).
+	 */
+	public static Vec3[] chargedPalms(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		double s = p.getScale();
+		Vec3 base = p.getEyePosition().add(look.scale(0.6 * s)).add(0, -0.35 * s, 0);
+		Vec3 side = EraOneMk34Access.rightOf(p, look).scale(CHARGED_PALM_SPREAD * s);
+		return new Vec3[] { base.add(side), base.subtract(side) };
+	}
+
+	/**
+	 * The piercing bolt: the first {@link #CHARGED_PIERCE} enemies on the line from {@code from} take {@code dmg} each (one hit
+	 * however many beams draw it). Drawn as two beams, one from each palm, meeting where the bolt stops. Returns the hits.
+	 * Public for the tests.
+	 */
 	public static List<LivingEntity> chargedBolt(ServerPlayer p, Vec3 from, Vec3 dir, float dmg, boolean full) {
 		double len = IronManComicAccess.wallDistance(p, from, dir, CHARGED_RANGE);
 		List<LivingEntity> line = new ArrayList<>(IronManComicAccess.along(p, from, from.add(dir.scale(len)), CHARGED_WIDTH));
@@ -258,8 +343,19 @@ public final class EraOneMk2Moves {
 		List<LivingEntity> hits = line.subList(0, Math.min(CHARGED_PIERCE, line.size()));
 		// drawn out to the second target (or on to the wall when it only found one / none)
 		double drawn = hits.size() >= CHARGED_PIERCE ? IronManComicAccess.centre(hits.get(hits.size() - 1)).distanceTo(from) : len;
-		IronManComicAccess.beam(p, from, dir, drawn, full ? 1.0 : 0.7, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+		Vec3 end = from.add(dir.scale(drawn));
 		ServerLevel level = IronManComicAccess.level(p);
+		for (Vec3 palm : CHARGED_BOTH_HANDS ? chargedPalms(p) : new Vec3[] { from }) {
+			Vec3 to = end.subtract(palm);
+			double l = to.length();
+			if (l > 1.0e-3) {
+				IronManComicAccess.beam(p, palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+			}
+			// a muzzle flash on each palm
+			level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 6, 0.05, 0.05, 0.05, 0.08);
+			level.sendParticles(GOLD, palm.x, palm.y, palm.z, 4, 0.08, 0.08, 0.08, 0.0);
+		}
 		for (LivingEntity e : hits) {
 			if (IronManComicAccess.hit(p, e, dmg)) {
 				IronManComicAccess.shove(e, from, full ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
@@ -392,9 +488,13 @@ public final class EraOneMk2Moves {
 		return a != null && a.hasModifier(SKATES_SPEED_ID);
 	}
 
-	/** Toggle: the skates fold out of the boots (or away again). Folding away is free and starts no cooldown. */
+	/** The old X binding (the skates' own id): the toggle. Folding away is free and starts no cooldown. */
 	private static boolean jetSkates(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		Rt r = EraOneMk2State.rt(p, suit);
+		return toggleSkates(p, EraOneMk2State.rt(p, suit));
+	}
+
+	/** The skates fold out of the boots (or away again). True when they came out. */
+	static boolean toggleSkates(ServerPlayer p, Rt r) {
 		if (r.skates) {
 			EraOneMk2State.foldSkates(p, r, true);
 			return false;
@@ -408,24 +508,274 @@ public final class EraOneMk2Moves {
 		return true;
 	}
 
-	/** A burst on the boot jets: ~6 blocks straight up, then a short glide (slow fall, drifting where you look). Fall-safe. */
-	private static boolean bootJets(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+	/**
+	 * The X tap. Mid-launch in the air with the re-boost unspent: the one re-boost (cooldown untouched, its own small cost).
+	 * Otherwise a fresh launch, which checks and pays its own cooldown / energy (the kit row's are 0). Always false for the router.
+	 */
+	private static boolean bootJetsKey(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		Rt r = EraOneMk2State.rt(p, suit);
 		long now = p.level().getGameTime();
+		if (r.jetsSafeUntil > now && !r.jetsReboosted && !p.onGround() && !EraOneMk2State.inWater(p)) {
+			if (IronManEraOne.canPayAmount(p, suit, BOOT_JETS_REBOOST_ENERGY)) {
+				reboost(p, r, now);
+				IronManEraOne.payAmount(p, suit, BOOT_JETS_REBOOST_ENERGY);
+			}
+			return false;
+		}
+		if (!cooledDown(p, suit, BOOT_JETS_ID) || !IronManEraOne.canPayAmount(p, suit, BOOT_JETS_ENERGY)) {
+			return false;
+		}
+		bootJets(p, r, now);
+		TonyStark.triggerCooldown(p, suit.id(), BOOT_JETS_ID, BOOT_JETS_COOLDOWN_TICKS);
+		IronManEraOne.payAmount(p, suit, BOOT_JETS_ENERGY);
+		return false;
+	}
+
+	/** A burst on the boot jets: ~8 blocks straight up, then the steerable glide ({@code EraOneMk2State.jetsTick}). Fall-safe. */
+	private static void bootJets(ServerPlayer p, Rt r, long now) {
 		Vec3 v = p.getDeltaMovement();
 		IronManComicAccess.launch(p, new Vec3(v.x * 0.4, BOOT_JETS_VY, v.z * 0.4));
+		r.jetsStart = now;
+		r.jetsGlideStart = 0L;
+		r.jetsReboosted = false;
+		r.jetsSafeUntil = now + BOOT_JETS_SAFE_TICKS;
+		p.resetFallDistance();
+		ServerLevel level = IronManComicAccess.level(p);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 24, 0.2, 0.05, 0.2, 0.06);
+		level.sendParticles(GOLD, p.getX(), p.getY() + 0.1, p.getZ(), 12, 0.3, 0.05, 0.3, 0.0);
+		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 14, 0.4, 0.05, 0.4, 0.04);
+		IronManComicAccess.groundRing(level, p.position(), 1.2, 12);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_BOOT_JETS, IronManAbilityFx.MK2_BOOT_JETS_TICKS);
+		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 1.25f);
+		IronManSounds.play(p, IronManSounds.THRUSTER, 0.9f, 1.2f);
+	}
+
+	/** The one mid-air re-boost per launch: back up, a kick along the look, the glide starts again at the new top. */
+	private static void reboost(ServerPlayer p, Rt r, long now) {
+		Vec3 v = p.getDeltaMovement();
+		Vec3 kick = EraOneMk1Moves.flatLook(p).scale(BOOT_JETS_REBOOST_KICK);
+		IronManComicAccess.launch(p, new Vec3(v.x * 0.5 + kick.x, BOOT_JETS_REBOOST_VY, v.z * 0.5 + kick.z));
+		r.jetsReboosted = true;
 		r.jetsStart = now;
 		r.jetsGlideStart = 0L;
 		r.jetsSafeUntil = now + BOOT_JETS_SAFE_TICKS;
 		p.resetFallDistance();
 		ServerLevel level = IronManComicAccess.level(p);
-		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 20, 0.2, 0.05, 0.2, 0.05);
-		level.sendParticles(GOLD, p.getX(), p.getY() + 0.1, p.getZ(), 10, 0.3, 0.05, 0.3, 0.0);
-		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 10, 0.35, 0.05, 0.35, 0.03);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 16, 0.15, 0.05, 0.15, 0.05);
+		level.sendParticles(GOLD, p.getX(), p.getY(), p.getZ(), 8, 0.25, 0.05, 0.25, 0.0);
+		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() - 0.2, p.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
+		IronManComicAccess.ring(level, p.position(), 0.9, ParticleTypes.FLAME, 12);
 		IronManComicAccess.pose(p, IronManAbilityFx.MK2_BOOT_JETS, IronManAbilityFx.MK2_BOOT_JETS_TICKS);
-		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 1.25f);
-		IronManSounds.play(p, IronManSounds.THRUSTER, 0.9f, 1.2f);
+		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 0.8f, 1.45f);
+	}
+
+	/** Can {@code p} re-boost right now (mid-launch, in the air, not used yet)? For the tests and the HUD. */
+	public static boolean canReboost(ServerPlayer p) {
+		Rt r = EraOneMk2State.peek(p);
+		return r != null && r.jetsSafeUntil > p.level().getGameTime() && !r.jetsReboosted && !p.onGround();
+	}
+
+	/**
+	 * The Shift+X key (a HOLD key with no kit cooldown / energy, in {@code skipsEnergyGate}). The press marks the time; held
+	 * {@link #SKATES_HOLD_TICKS} the Jet Skates toggle right then ({@code EraOneMk2State} tick); let go before that and it is the
+	 * Magnetic Swing. Only ever one of the two per press. Always false for the router.
+	 */
+	private static boolean swingOrSkates(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		long now = p.level().getGameTime();
+		if (pressed) {
+			r.xDownAt = now;
+			r.xHeld = true;
+			r.xHoldDone = false;
+			return false;
+		}
+		if (!r.xHeld) {
+			return false;
+		}
+		r.xHeld = false;
+		if (r.xHoldDone) {
+			return false; // the hold already toggled the skates
+		}
+		if (now - r.xDownAt >= SKATES_HOLD_TICKS) {
+			r.xHoldDone = true;
+			toggleSkates(p, r);
+		} else {
+			trySwing(p, suit, r);
+		}
+		return false;
+	}
+
+	/** While Shift+X is held: the reach-for-the-boots pose from a few ticks in, and the skates toggle the tick it reaches 2 s. */
+	static void xHoldTick(ServerPlayer p, Rt r, long now) {
+		if (r.xHoldDone) {
+			return;
+		}
+		long held = now - r.xDownAt;
+		if (held >= 6) {
+			IronManAbilityFx.hold(p, IronManAbilityFx.MK2_SKATES_HOLD);
+			if (held % 4 == 0) {
+				ServerLevel level = IronManComicAccess.level(p);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.1, p.getZ(), 1 + (int) (held / 10), 0.25, 0.03, 0.25, 0.04);
+				level.sendParticles(GOLD_SMALL, p.getX(), p.getY() + 0.15, p.getZ(), 2, 0.25, 0.05, 0.25, 0.0);
+			}
+			if (held == 8) {
+				IronManSounds.play(p, IronManSounds.SERVO, 0.5f, 1.3f);
+			}
+		}
+		if (held >= SKATES_HOLD_TICKS) {
+			r.xHoldDone = true;
+			toggleSkates(p, r);
+		}
+	}
+
+	/** Gametests: Shift+X released after {@code holdTicks} (under 40 = the swing, else the skates toggle). True when either went off. */
+	public static boolean shiftXForTests(ServerPlayer p, IronManSuit suit, int holdTicks) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		r.xDownAt = p.level().getGameTime() - holdTicks;
+		r.xHeld = false;
+		r.xHoldDone = false;
+		if (holdTicks >= SKATES_HOLD_TICKS) {
+			boolean was = r.skates;
+			toggleSkates(p, r);
+			return was != r.skates;
+		}
+		return trySwing(p, suit, r);
+	}
+
+	/** The block the Magnetic Swing would latch onto right now (the look within {@link #SWING_RANGE}, high enough), or null. */
+	public static Vec3 swingAnchor(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		var hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(SWING_RANGE)),
+				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+		if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+			return null;
+		}
+		Vec3 at = hit.getLocation();
+		return at.y >= p.getY() + SWING_MIN_ABOVE ? at : null;
+	}
+
+	private static boolean trySwing(ServerPlayer p, IronManSuit suit, Rt r) {
+		if (!cooledDown(p, suit, SWING_ID)) {
+			return false;
+		}
+		Vec3 anchor = swingAnchor(p);
+		if (anchor == null) {
+			// nothing to latch onto: no cooldown, nothing paid
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk2.swing_no_anchor"), true);
+			IronManSounds.play(p, SoundEvents.CHAIN_HIT, 0.6f, 1.4f);
+			return false;
+		}
+		if (!IronManEraOne.canPayAmount(p, suit, SWING_ENERGY)) {
+			return false;
+		}
+		startSwing(p, r, anchor);
+		TonyStark.triggerCooldown(p, suit.id(), SWING_ID, SWING_COOLDOWN_TICKS);
+		IronManEraOne.payAmount(p, suit, SWING_ENERGY);
 		return true;
+	}
+
+	private static void startSwing(ServerPlayer p, Rt r, Vec3 anchor) {
+		long now = p.level().getGameTime();
+		Vec3 centre = p.position().add(0, 1.0, 0);
+		Vec3 to = anchor.subtract(centre);
+		double len = to.length();
+		r.swinging = true;
+		r.swingAnchor = anchor;
+		// the tether snaps taut shorter than the gap, so the first ticks haul you up off the ground into the arc
+		r.swingRope = Math.max(SWING_MIN_ROPE, len * SWING_ROPE_START);
+		r.swingTick = 0;
+		r.swingSafeUntil = now + SWING_SAFE_TICKS;
+		// skates and a glide end: the tether takes over
+		r.jetsGlideStart = 0L;
+		Vec3 v = p.getDeltaMovement();
+		Vec3 yank = len < 1.0e-3 ? Vec3.ZERO : to.scale(SWING_YANK / len);
+		r.swingVel = new Vec3(v.x, Math.max(v.y, 0.0), v.z).add(yank).add(0, p.onGround() ? SWING_YANK_LIFT : 0.0, 0);
+		p.resetFallDistance();
+		IronManComicAccess.launch(p, r.swingVel);
+		ServerLevel level = IronManComicAccess.level(p);
+		Vec3 palm = IronManComicAccess.palm(p);
+		IronManComicAccess.line(level, palm, anchor, ParticleTypes.ELECTRIC_SPARK, 2.0);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, anchor.x, anchor.y, anchor.z, 16, 0.2, 0.2, 0.2, 0.15);
+		level.sendParticles(GOLD, anchor.x, anchor.y, anchor.z, 8, 0.15, 0.15, 0.15, 0.0);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_SWING, 8);
+		IronManComicAccess.soundAt(level, anchor, SoundEvents.CHAIN_PLACE, 1.0f, 0.8f);
+		IronManComicAccess.soundAt(level, palm, SoundEvents.BEACON_ACTIVATE, 0.6f, 1.9f);
+		IronManSounds.play(p, IronManSounds.THRUSTER, 0.6f, 1.5f);
+	}
+
+	/**
+	 * One tick of the Magnetic Swing, a pendulum on the server's own velocity (the client's is not known here): gravity, the look
+	 * pumping along the arc, the rope (reeling in for the first ticks) taking out any outward motion and pulling a stretched
+	 * rope back in. It lets go on the rising forward arc, when it lands / hits water, or after {@link #SWING_MAX_TICKS}.
+	 * False when done.
+	 */
+	static boolean swingTick(ServerPlayer p, Rt r, long now) {
+		r.swingTick++;
+		p.resetFallDistance();
+		Vec3 pos = p.position().add(0, 1.0, 0);
+		Vec3 d = pos.subtract(r.swingAnchor);
+		double dist = d.length();
+		Vec3 rhat = dist < 1.0e-4 ? new Vec3(0, -1, 0) : d.scale(1.0 / dist);
+		Vec3 v = r.swingVel.add(0, -SWING_GRAVITY, 0);
+		Vec3 look = EraOneMk1Moves.flatLook(p);
+		Vec3 tan = look.subtract(rhat.scale(look.dot(rhat)));
+		if (tan.lengthSqr() > 1.0e-4) {
+			v = v.add(tan.normalize().scale(SWING_PUMP));
+		}
+		if (r.swingTick <= SWING_REEL_TICKS) {
+			r.swingRope = Math.max(SWING_MIN_ROPE, r.swingRope - SWING_REEL_PER_TICK);
+		}
+		double out = v.dot(rhat);
+		if (dist >= r.swingRope - 0.05 && out > 0) {
+			v = v.subtract(rhat.scale(out));
+		}
+		if (dist > r.swingRope) {
+			v = v.subtract(rhat.scale((dist - r.swingRope) * 0.5));
+		}
+		if (v.length() > SWING_MAX_SPEED) {
+			v = v.normalize().scale(SWING_MAX_SPEED);
+		}
+		r.swingVel = v;
+		ServerLevel level = IronManComicAccess.level(p);
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_SWING);
+		if (now % 2 == 0) {
+			IronManComicAccess.line(level, IronManComicAccess.palm(p), r.swingAnchor, ParticleTypes.ELECTRIC_SPARK, 0.8);
+		}
+		if (now % 3 == 0) {
+			IronManComicAccess.line(level, IronManComicAccess.palm(p), r.swingAnchor, GOLD_SMALL, 0.6);
+			level.sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getY(), p.getZ(), 1, 0.1, 0.02, 0.1, 0.0);
+		}
+		if (now % 10 == 0) {
+			IronManSounds.loop(p, IronManSounds.THRUSTER, 0.25f, 1.6f);
+		}
+		boolean ahead = d.x * v.x + d.z * v.z > 0; // past under the anchor and moving away from it
+		boolean landed = r.swingTick > SWING_MIN_TICKS && v.y <= 0 && (p.onGround() || p.isInWater());
+		boolean arcDone = r.swingTick > SWING_MIN_TICKS && ahead && v.y > 0.02;
+		if (landed || arcDone || r.swingTick >= SWING_MAX_TICKS) {
+			releaseSwing(p, r, now, !landed);
+			return false;
+		}
+		IronManComicAccess.launch(p, v);
+		return true;
+	}
+
+	/** Let go of the tether ({@code fling} = in the air off the arc: a boost and a lift). Fall-safe until the landing. */
+	static void releaseSwing(ServerPlayer p, Rt r, long now, boolean fling) {
+		r.swinging = false;
+		r.swingSafeUntil = now + SWING_SAFE_TICKS;
+		p.resetFallDistance();
+		if (fling) {
+			Vec3 v = r.swingVel.scale(SWING_RELEASE_BOOST).add(0, SWING_RELEASE_LIFT, 0);
+			IronManComicAccess.launch(p, v);
+			IronManComicAccess.pose(p, IronManAbilityFx.MK2_SWING_RELEASE, IronManAbilityFx.MK2_SWING_RELEASE_TICKS);
+			IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 0.6f, 1.6f);
+		}
+		if (r.swingAnchor != null) {
+			ServerLevel level = IronManComicAccess.level(p);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, r.swingAnchor.x, r.swingAnchor.y, r.swingAnchor.z, 8, 0.15, 0.15, 0.15, 0.1);
+			IronManComicAccess.soundAt(level, r.swingAnchor, SoundEvents.CHAIN_BREAK, 0.7f, 1.3f);
+		}
 	}
 
 	// ================================================================== Z: chest searchlight / image reproducer

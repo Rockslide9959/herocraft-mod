@@ -91,6 +91,7 @@
 		"IronManStealthVibrationMixin",
 		"BlackPantherSilentPawsMixin",
 		"IronManMk5MobMixin",
+		"IronManSmokeMobMixin",
 		"PowderSnowBlockMixin",
 		"PowderSnowSlowMixin",
 		"CryoIceFrictionMixin",

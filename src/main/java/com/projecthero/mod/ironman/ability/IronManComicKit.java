@@ -150,12 +150,17 @@ public final class IronManComicKit {
 		// Jets, Z Chest Searchlight (toggle) / Image Reproducer, V Magnetic Pull / Reverse Magnetism, C tap Ground Pound / hold
 		// Reactor Overload. Every number is a named constant in EraOneMk2Moves; C is a HOLD key with no kit cooldown or energy
 		// (the tap and the hold each check and pay their own there: POUND_* / OVERLOAD_*). The toggles cost 1 energy a second.
+		// v0.17.7 round 2 (user): X tap = Boot Jets (its own cooldown / energy, so the one mid-air re-boost gets past the router),
+		// Shift+X = a HOLD key -- tap Magnetic Swing, held 2 s the Jet Skates toggle (each checks and pays its own: SWING_* /
+		// the skates' 1 a second, still registered under their own id below for the drain and an old binding).
+		enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_ID, 0, 0f, Items.GOLDEN_BOOTS), 1f);
 		kit6("mark_1_v2",
 				key(en(tap("e1mk2_repulsor", s(1), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), 8f),
 						en(hold("e1mk2_charged_repulsor", s(6), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.CHARGED_DAMAGE, Items.GLOWSTONE), 20f)),
 				key(en(tap("e1mk2_gold_uppercut", s(5), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.UPPERCUT_DAMAGE, Items.GOLDEN_SWORD), 12f),
 						en(tap("e1mk2_skate_charge", s(7), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATE_CHARGE_DAMAGE, Items.GOLDEN_HORSE_ARMOR), 15f)),
-				key(enPerSecond(tap("e1mk2_jet_skates", 0, 0f, Items.GOLDEN_BOOTS), 1f), en(tap("e1mk2_boot_jets", s(4), 0f, Items.FIREWORK_ROCKET), 10f)),
+				key(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.BOOT_JETS_ID, 0, 0f, Items.FIREWORK_ROCKET),
+						hold(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SWING_ID, 0, 0f, Items.CHAIN)),
 				key(enPerSecond(tap("e1mk2_searchlight", 0, 0f, Items.LANTERN), 1f), en(tap("e1mk2_image_reproducer", s(15), 0f, Items.ARMOR_STAND), 20f)),
 				key(en(tap("e1mk2_magnetic_pull", s(6), 0f, Items.LODESTONE), 8f),
 						en(tap("e1mk2_reverse_magnetism", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REVERSE_DAMAGE, Items.SHIELD), 20f)),

@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.ability.IronManDash;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.ability.era1.EraOneEject;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk12State;
 import com.projecthero.mod.ironman.crate.StandingSuitEntity;
 import com.projecthero.mod.ironman.crate.SuitCrateBlockEntity;
@@ -842,7 +843,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 			h.assertTrue(p.fallDistance == 0f, "no fall damage");
 			h.assertFalse(EraOneMk2State.skateCharging(p), "over");
 			// with the skates out it goes further
-			h.assertTrue(fire(p, mk2(), 3, false), "Jet Skates out");
+			h.assertTrue(skatesKey(p), "Jet Skates out (Shift+X held 2 s)");
 			near(h, (float) EraOneMk2Moves.skateChargeBlocks(p), 14f, "about 14 blocks on the skates");
 			leave(h, p);
 			h.succeed();
@@ -855,18 +856,18 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		double speed = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		double jump = p.getAttributeValue(Attributes.JUMP_STRENGTH);
 		double step = p.getAttributeValue(Attributes.STEP_HEIGHT);
-		h.assertTrue(fire(p, mk2(), 3, false), "Jet Skates fold out");
+		h.assertTrue(skatesKey(p), "Jet Skates fold out (Shift+X held 2 s)");
 		h.assertTrue(EraOneMk2State.skating(p) && EraOneMk2Moves.skatesOn(p), "out");
 		near(h, (float) (p.getAttributeValue(Attributes.MOVEMENT_SPEED) / speed), 1.6f, "60% faster");
 		h.assertTrue(p.getAttributeValue(Attributes.JUMP_STRENGTH) > jump * 1.2, "higher jumps");
 		h.assertTrue(p.getAttributeValue(Attributes.STEP_HEIGHT) >= step + 0.49, "steps up a block");
 		h.assertTrue(IronManComicKit.energyPerSecond("e1mk2_jet_skates") == 1f, "1 energy a second");
-		h.assertFalse(fire(p, mk2(), 3, false), "pressed again they fold away (no cooldown)");
+		h.assertTrue(skatesKey(p), "held again they fold away (no cooldown)");
 		h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded");
 		near(h, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), (float) speed, "speed back");
 		near(h, (float) p.getAttributeValue(Attributes.STEP_HEIGHT), (float) step, "step height back");
 		// auto-fold: the reactor runs dry
-		h.assertTrue(fire(p, mk2(), 3, false), "out again");
+		h.assertTrue(skatesKey(p), "out again");
 		IronManEnergy.setEnergy(p, "mark_1_v2", 0.01f);
 		h.runAfterDelay(3, () -> {
 			h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded when the reactor ran dry");
@@ -874,24 +875,39 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 		// auto-fold: water
 		h.runAfterDelay(30, () -> {
-			h.assertTrue(fire(p, mk2(), 3, false), "out once more");
+			h.assertTrue(skatesKey(p), "out once more");
 			h.setBlock(new BlockPos(1, 1, 3), Blocks.WATER);
 			p.setPos(p.getX(), p.getY(), p.getZ()); // refresh the in-water flag
 		});
 		h.runAfterDelay(36, () -> {
 			h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded in water");
-			h.assertFalse(fire(p, mk2(), 3, false), "and they won't come out in water");
+			h.assertFalse(skatesKey(p), "and they won't come out in water");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
+	/** v0.17.7 round 2 (user): Shift+X held for 2 s (the Jet Skates toggle). True when the skates changed. */
+	private static boolean skatesKey(ServerPlayer p) {
+		return EraOneMk2Moves.shiftXForTests(p, mk2(), EraOneMk2Moves.SKATES_HOLD_TICKS);
+	}
+
+	/** v0.17.7 round 2 (user): X tapped -- the Boot Jets (they check and pay their own cooldown, so the router reports false). */
+	private static void xKey(ServerPlayer p) {
+		fire(p, mk2(), 3, false);
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_bootjets", timeoutTicks = 80)
 	public void mkTwoBootJetsBurstUpThenGlideWithNoFallDamage(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
-		h.assertTrue(fire(p, mk2(), 3, true), "Boot Jets go off");
-		h.assertTrue(p.getDeltaMovement().y >= 1.0, "a burst straight up, vy " + p.getDeltaMovement().y);
+		float e0 = IronManEnergy.energy(p, "mark_1_v2");
+		h.assertTrue(EraOneMk2Moves.BOOT_JETS_ID.equals(IronManComicKit.move("mark_1_v2", 3, false).id()), "round 2: X tap = Boot Jets");
+		xKey(p);
+		h.assertTrue(p.getDeltaMovement().y >= EraOneMk2Moves.BOOT_JETS_VY - 1.0e-3, "a burst straight up (~8 blocks), vy " + p.getDeltaMovement().y);
+		h.assertTrue(EraOneMk2Moves.BOOT_JETS_VY >= 1.15, "about 8 blocks up (was 6)");
 		h.assertTrue(EraOneMk2State.jetsSafe(p), "fall-safe");
+		h.assertFalse(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.BOOT_JETS_ID), "its own 4 s cooldown runs");
+		near(h, IronManEnergy.energy(p, "mark_1_v2"), e0 - EraOneMk2Moves.BOOT_JETS_ENERGY, "it paid its 10");
 		p.setOnGround(false); // the burst took it off the floor (a mock player has no physics)
 		h.runAfterDelay(5, () -> {
 			// over the top: the glide holds the fall to a slow drift
@@ -902,7 +918,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 			h.assertTrue(EraOneMk2State.gliding(p), "gliding");
 			h.assertTrue(p.getDeltaMovement().y >= EraOneMk2Moves.BOOT_JETS_GLIDE_FALL - 1.0e-3, "a slow fall, vy " + p.getDeltaMovement().y);
 			h.assertTrue(p.fallDistance == 0f, "no fall damage building up");
-			h.assertTrue(IronManComicKit.byId("e1mk2_boot_jets").cooldownTicks() == 80, "cd 4 s");
+			h.assertTrue(EraOneMk2Moves.BOOT_JETS_COOLDOWN_TICKS == 80, "cd 4 s");
 			p.setOnGround(true);
 		});
 		h.runAfterDelay(12, () -> {
@@ -1060,6 +1076,181 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 		h.runAfterDelay(EraOneMk2Moves.OVERLOAD_HOLD_TICKS + 3 + EraOneMk12State.OVERLOAD_ARMED_TICKS + 3, () -> {
 			h.assertFalse(EraOneMk12State.overloadArmed(p), "faded after 10 s");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 round 2 (user): one mid-air re-boost per launch (its own 5 energy, the cooldown untouched); a third press is refused. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_reboost", timeoutTicks = 40)
+	public void mkTwoBootJetsReboostOncePerLaunch(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		xKey(p);
+		p.setOnGround(false);
+		p.setDeltaMovement(0, -0.3, 0);
+		h.assertTrue(EraOneMk2Moves.canReboost(p), "one re-boost ready in the air");
+		float e1 = IronManEnergy.energy(p, "mark_1_v2");
+		xKey(p);
+		near(h, (float) p.getDeltaMovement().y, (float) EraOneMk2Moves.BOOT_JETS_REBOOST_VY, "boosted back up");
+		h.assertTrue(p.getDeltaMovement().horizontalDistance() > 0.3, "with a kick along the look");
+		near(h, IronManEnergy.energy(p, "mark_1_v2"), e1 - EraOneMk2Moves.BOOT_JETS_REBOOST_ENERGY, "it paid 5");
+		h.assertFalse(EraOneMk2Moves.canReboost(p), "spent for this launch");
+		p.setDeltaMovement(0, -0.3, 0);
+		xKey(p);
+		h.assertTrue(p.getDeltaMovement().y < 0, "a third press does nothing (the launch is still cooling down)");
+		p.fallDistance = 15f;
+		h.runAfterDelay(2, () -> {
+			h.assertTrue(p.fallDistance == 0f, "still fall-safe");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 round 2 (user): the glide steers with the look -- level: a slow fall drifting where you look; nose down: faster and steeper. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_glide_steer")
+	public void mkTwoGlideSteersWithTheLook(GameTestHelper h) {
+		Vec3 v = new Vec3(0, -0.6, 0);
+		Vec3 level = EraOneMk2State.glideVelocity(v, new Vec3(1, 0, 0), 0f);
+		h.assertTrue(level.y >= EraOneMk2Moves.BOOT_JETS_GLIDE_FALL - 1.0e-6, "a slow fall, vy " + level.y);
+		h.assertTrue(level.x > 0.05 && Math.abs(level.z) < 1.0e-6, "turning toward the look (+X), " + level);
+		Vec3 turned = EraOneMk2State.glideVelocity(new Vec3(0.5, -0.12, 0), new Vec3(0, 0, 1), 0f);
+		h.assertTrue(turned.z > 0.05 && turned.x < 0.5, "looking another way turns the glide, " + turned);
+		Vec3 dive = EraOneMk2State.glideVelocity(new Vec3(0.5, -0.12, 0), Vec3.directionFromRotation(70f, -90f), 70f);
+		h.assertTrue(dive.y < level.y - 0.05 && dive.y >= EraOneMk2Moves.BOOT_JETS_DIVE_FALL - 1.0e-6, "nose down falls faster, vy " + dive.y);
+		Vec3 cruise = new Vec3(0.5, -0.12, 0);
+		for (int i = 0; i < 40; i++) {
+			cruise = EraOneMk2State.glideVelocity(cruise, Vec3.directionFromRotation(70f, -90f), 70f);
+		}
+		h.assertTrue(cruise.horizontalDistance() > EraOneMk2Moves.BOOT_JETS_GLIDE_SPEED + 0.1, "and picks up speed, " + cruise.horizontalDistance());
+		h.succeed();
+	}
+
+	/** v0.17.7 round 2 (user): Shift+X tap = the Magnetic Swing -- latched onto a block above, swinging fall-safe, then let go. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_swing", timeoutTicks = 120)
+	public void mkTwoShiftXTapIsTheMagneticSwing(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		h.assertTrue(EraOneMk2Moves.SWING_ID.equals(IronManComicKit.move("mark_1_v2", 3, true).id()), "Shift+X = Magnetic Swing");
+		h.assertTrue(IronManComicKit.byId(EraOneMk2Moves.SWING_ID).input() == IronManComicKit.Input.HOLD, "a HOLD key (the hold is the skates)");
+		// nothing above to latch onto (looking down at the floor): refused, no cooldown, nothing paid
+		face(p, 30f);
+		h.assertTrue(EraOneMk2Moves.swingAnchor(p) == null, "no block to latch onto");
+		h.assertFalse(EraOneMk2Moves.shiftXForTests(p, mk2(), 3), "a swing at nothing does not go off");
+		h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.SWING_ID), "and starts no cooldown");
+		// a block up ahead: the real key, pressed and let go quickly
+		h.setBlock(new BlockPos(5, 5, 3), Blocks.IRON_BLOCK);
+		Vec3 target = Vec3.atCenterOf(h.absolutePos(new BlockPos(5, 5, 3)));
+		Vec3 eye = p.getEyePosition();
+		Vec3 d = target.subtract(eye);
+		p.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		h.assertTrue(EraOneMk2Moves.swingAnchor(p) != null, "the iron block is in reach, " + d);
+		float e0 = IronManEnergy.energy(p, "mark_1_v2");
+		edge(p, mk2(), EraOneMk2Moves.SWING_ID, true);
+		h.assertTrue(EraOneMk2State.xHeld(p) && !EraOneMk2State.swinging(p), "the press only marks the time");
+		h.runAfterDelay(3, () -> {
+			edge(p, mk2(), EraOneMk2Moves.SWING_ID, false);
+			h.assertTrue(EraOneMk2State.swinging(p), "let go quickly: swinging on the tether");
+			h.assertFalse(EraOneMk2Moves.skatesOn(p), "not the skates");
+			h.assertFalse(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.SWING_ID), "its own cooldown runs");
+			near(h, IronManEnergy.energy(p, "mark_1_v2"), e0 - EraOneMk2Moves.SWING_ENERGY, "it paid its 10");
+			p.setOnGround(false);
+			p.fallDistance = 12f;
+		});
+		h.runAfterDelay(6, () -> {
+			h.assertTrue(p.getDeltaMovement().length() > 0.1, "the tether moves you, " + p.getDeltaMovement());
+			h.assertTrue(p.fallDistance == 0f, "fall-safe on the tether");
+		});
+		h.runAfterDelay(3 + EraOneMk2Moves.SWING_MAX_TICKS + 3, () -> {
+			h.assertFalse(EraOneMk2State.swinging(p), "let go by the end of the swing");
+			h.assertTrue(EraOneMk2State.swingSafe(p), "still fall-safe until the landing");
+			p.setOnGround(true);
+		});
+		h.runAfterDelay(3 + EraOneMk2Moves.SWING_MAX_TICKS + 12, () -> {
+			h.assertFalse(EraOneMk2State.swingSafe(p), "landed: over");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 round 2 (user): Shift+X held 2 s toggles the Jet Skates at the 2 s mark -- and the swing never goes off. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_skates_hold", timeoutTicks = 160)
+	public void mkTwoShiftHoldXTogglesTheSkatesNotTheSwing(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		h.assertTrue(EraOneMk2Moves.SKATES_HOLD_TICKS == 40, "2 s");
+		// a block up ahead, so a swing WOULD latch if it fired
+		h.setBlock(new BlockPos(5, 5, 3), Blocks.IRON_BLOCK);
+		Vec3 d = Vec3.atCenterOf(h.absolutePos(new BlockPos(5, 5, 3))).subtract(p.getEyePosition());
+		p.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		h.assertTrue(EraOneMk2Moves.swingAnchor(p) != null, "an anchor in reach");
+		edge(p, mk2(), EraOneMk2Moves.SWING_ID, true);
+		h.runAfterDelay(EraOneMk2Moves.SKATES_HOLD_TICKS - 10, () -> {
+			h.assertFalse(EraOneMk2Moves.skatesOn(p), "not yet at 1.5 s");
+			h.assertTrue(EraOneMk2State.xHeld(p), "still held");
+		});
+		h.runAfterDelay(EraOneMk2Moves.SKATES_HOLD_TICKS + 3, () -> {
+			h.assertTrue(EraOneMk2Moves.skatesOn(p), "the skates came out at the 2 s mark while still held");
+			edge(p, mk2(), EraOneMk2Moves.SWING_ID, false);
+			h.assertFalse(EraOneMk2State.swinging(p), "the release after the hold is not a swing");
+			h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.SWING_ID), "the swing's cooldown untouched");
+			h.assertTrue(EraOneMk2Moves.skatesOn(p), "the skates stay out");
+			// held again: they fold away
+			edge(p, mk2(), EraOneMk2Moves.SWING_ID, true);
+		});
+		h.runAfterDelay(2 * EraOneMk2Moves.SKATES_HOLD_TICKS + 8, () -> {
+			h.assertFalse(EraOneMk2Moves.skatesOn(p), "held 2 s again: folded away");
+			edge(p, mk2(), EraOneMk2Moves.SWING_ID, false);
+			h.assertFalse(EraOneMk2State.swinging(p), "still no swing");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 round 2 (user): the Charged Repulsor fires from both palms -- two palms either side, still one 24 that pierces one. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged_both")
+	public void mkTwoChargedRepulsorFiresFromBothPalms(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		h.assertTrue(EraOneMk2Moves.CHARGED_BOTH_HANDS, "both hands");
+		Vec3[] palms = EraOneMk2Moves.chargedPalms(p);
+		h.assertTrue(palms.length == 2, "two palms");
+		double apart = palms[0].distanceTo(palms[1]);
+		h.assertTrue(Math.abs(apart - 2 * EraOneMk2Moves.CHARGED_PALM_SPREAD) < 0.01, "side by side, " + apart + " apart");
+		Vec3 look = p.getLookAngle();
+		for (Vec3 palm : palms) {
+			h.assertTrue(palm.subtract(p.getEyePosition()).dot(look) > 0.4, "out in front");
+		}
+		h.assertTrue(Math.abs(palms[0].y - palms[1].y) < 1.0e-6, "level with each other");
+		h.assertTrue(EraOneMk2Moves.CHARGED_DAMAGE == 24f && EraOneMk2Moves.CHARGED_PIERCE == 2, "still 24, pierces one (hits two)");
+		h.succeed();
+	}
+
+	// ================================================================== MK I round 2: the Smoke Screen hides you
+
+	/**
+	 * v0.17.7 round 2 (user): "you cant get targeted by mobs when inside the smoke" -- a zombie on you drops you when the cloud goes
+	 * off, can't take you again while you stand in it, and can once you step out.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_smoke_hide", timeoutTicks = 80)
+	public void mkOneSmokeHidesYouFromAZombieUntilYouLeave(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		var zombie = dummyOf(h, EntityType.ZOMBIE, new BlockPos(4, 1, 3));
+		zombie.setTarget(p);
+		h.assertTrue(zombie.getTarget() == p, "the zombie is on you");
+		h.assertTrue(EraOneMk1Moves.cKeyForTests(p, mk1(), 3), "Smoke Screen");
+		h.assertTrue(EraOneMk1Smoke.active(p), "the cloud is up");
+		h.assertTrue(EraOneMk1Smoke.hidden(p), "you are hidden in it");
+		h.assertTrue(zombie.getTarget() == null, "the zombie lost you");
+		zombie.setTarget(p);
+		h.assertTrue(zombie.getTarget() == null, "and can't take you again while you are in the smoke");
+		h.runAfterDelay(10, () -> {
+			zombie.setTarget(p);
+			h.assertTrue(zombie.getTarget() == null, "still hidden 0.5 s in");
+			h.assertTrue(zombie.hasEffect(MobEffects.BLINDNESS), "the zombie in the smoke is blinded");
+			// step out of the cloud
+			p.teleportTo(p.getX() + EraOneMk1Moves.SMOKE_RADIUS + 3.0, p.getY(), p.getZ());
+		});
+		h.runAfterDelay(12, () -> {
+			h.assertFalse(EraOneMk1Smoke.hidden(p), "out of the smoke");
+			zombie.setTarget(p);
+			h.assertTrue(zombie.getTarget() == p, "the zombie re-targets you once you leave");
 			leave(h, p);
 			h.succeed();
 		});

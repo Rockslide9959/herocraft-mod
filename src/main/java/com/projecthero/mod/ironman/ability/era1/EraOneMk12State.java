@@ -83,12 +83,11 @@ public final class EraOneMk12State {
 		boolean cOverloadDone;
 		long overloadUntil;
 		long overloadFlameUntil;
-		long smokeUntil;
-		Vec3 smokeAt;
 
+		// v0.17.7 round 2: the Smoke Screen's cloud (and its hiding) runs on its own in EraOneMk1Smoke
 		boolean idle(long now) {
 			return !flame && smashStart == 0L && rocketUntil <= now && shellUntil == 0L && overloadUntil <= now
-					&& overloadFlameUntil <= now && smokeUntil <= now && novaStart == 0L && !cHeld;
+					&& overloadFlameUntil <= now && novaStart == 0L && !cHeld;
 		}
 	}
 
@@ -299,12 +298,6 @@ public final class EraOneMk12State {
 			r.overloadUntil = 0L;
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.overload_faded"), true);
 		}
-		if (r.smokeUntil > now && r.smokeAt != null && p.position().distanceToSqr(r.smokeAt) < 5.5 * 5.5) {
-			// standing in your own smoke: nothing out to 16 blocks can keep you as its target
-			for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(16.0), m -> m.getTarget() == p)) {
-				m.setTarget(null);
-			}
-		}
 	}
 
 	// ------------------------------------------------------------------ ends
@@ -332,7 +325,6 @@ public final class EraOneMk12State {
 		r.cHeld = false;
 		r.overloadUntil = 0L;
 		r.overloadFlameUntil = 0L;
-		r.smokeUntil = 0L;
 		if (r.shellUntil != 0L) {
 			endShell(p, r);
 		}

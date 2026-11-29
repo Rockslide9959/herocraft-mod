@@ -7,6 +7,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -30,11 +31,21 @@ public final class IronManMk2FirstPerson {
 
 	private static final float[] REST = f(0, 0, 0, 0, 0, 0);
 
-	/** How much a Mk II move owns the hands right now (0 = none plays). */
-	public static float weight(AbstractClientPlayer player) {
+	/** How much a Mk II MOVE owns the hands right now (0 = none plays; the skating sway does not count). */
+	public static float moveWeight(AbstractClientPlayer player) {
 		IronManAbilityPose.Play play = play(player);
 		if (play == null) {
 			return 0f;
+		}
+		float t = IronManAbilityPose.age(play);
+		return Mth.clamp(Math.min(t / 2f, (play.ticks() - t) / 3f), 0f, 1f);
+	}
+
+	/** How much a Mk II move owns the hands right now (0 = none plays; round 2: the skating sway when no move plays). */
+	public static float weight(AbstractClientPlayer player) {
+		IronManAbilityPose.Play play = play(player);
+		if (play == null) {
+			return skateSway(player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
 		}
 		float t = IronManAbilityPose.age(play);
 		return Mth.clamp(Math.min(t / 2f, (play.ticks() - t) / 3f), 0f, 1f);
@@ -48,11 +59,45 @@ public final class IronManMk2FirstPerson {
 		return play != null && IronManAbilityFx.isMkTwoPose(play.anim()) ? play : null;
 	}
 
+	/**
+	 * v0.17.7 round 2 (user): how much the skating sway shows (0..1) -- Jet Skates out, on the ground, moving, no move playing.
+	 */
+	static float skateSway(AbstractClientPlayer player, float partial) {
+		if (!EraOneMk2Moves.SUIT.equals(IronManArmor.wornSuitId(player)) || !EraOneMk2Moves.skatesOn(player) || !player.onGround()
+				|| player.isPassenger() || player.isSwimming()) {
+			return 0f;
+		}
+		float hs = (float) player.getDeltaMovement().horizontalDistance();
+		return Mth.clamp(Math.max(player.walkAnimation.speed(partial) * 2.2f, hs * 6f), 0f, 1f) * 0.999f;
+	}
+
+	/**
+	 * The skating sway on hand {@code arm}: a gentle bob with the stride -- the hand on the pushing leg's side swings forward
+	 * and up a little, the other back and down -- and in the high-speed tuck both hands drop back out of the bottom of the view.
+	 */
+	private static boolean applySway(AbstractClientPlayer player, HumanoidArm arm, float partial, PoseStack pose, float w) {
+		if (w <= 0.001f) {
+			return false;
+		}
+		boolean right = arm == HumanoidArm.RIGHT;
+		float side = right ? 1f : -1f;
+		float ph = IronManMk2Pose.stridePhase(player, partial);
+		float drive = Mth.clamp(player.walkAnimation.speed(partial) * 2.4f, 0f, 1f);
+		float hs = (float) player.getDeltaMovement().horizontalDistance();
+		float tuck = Mth.clamp((hs - IronManMk2Pose.TUCK_FROM) / (IronManMk2Pose.TUCK_FULL - IronManMk2Pose.TUCK_FROM), 0f, 1f);
+		float mine = IronManMk2Pose.pushOf(ph, right), theirs = IronManMk2Pose.pushOf(ph, !right);
+		float swing = (mine - theirs) * drive * (1f - tuck);
+		pose.translate(side * 0.02f * swing * w, (0.05f * swing - 0.35f * tuck) * w, (-0.08f * swing + 0.25f * tuck) * w);
+		pose.mulPose(Axis.XP.rotationDegrees((8f * swing - 35f * tuck) * w));
+		pose.mulPose(Axis.ZP.rotationDegrees(side * 3f * Mth.sin(ph * 2f) * drive * w));
+		return true;
+	}
+
 	/** Moves the first-person hand {@code arm} for the Mk II move playing now; true if anything was applied. */
 	public static boolean apply(AbstractClientPlayer player, HumanoidArm arm, float partial, PoseStack pose) {
 		IronManAbilityPose.Play play = play(player);
 		if (play == null) {
-			return false;
+			return applySway(player, arm, partial, pose, skateSway(player, partial));
 		}
 		float t = IronManAbilityPose.age(play);
 		float w = Mth.clamp(Math.min(t / 2f, (play.ticks() - t) / 3f), 0f, 1f);
@@ -91,12 +136,8 @@ public final class IronManMk2FirstPerson {
 			case IronManAbilityFx.MK2_CHARGING -> {
 				float k = ease(t / 4f);
 				float tremble = Mth.sin(clock * 2.2f) * 0.01f * Mth.clamp(t / 20f, 0.3f, 1f);
-				if (lead) {
-					// the right palm pushed out to the middle of the view, trembling as it charges
-					return mix(REST, f(-0.18f, 0.1f + tremble, -0.15f, 15f, 6f, 0f), k);
-				}
-				// the left hand clamped under the right wrist
-				return mix(REST, f(-0.45f, 0.02f - tremble, -0.18f, 20f, 32f, 0f), k);
+				// v0.17.7 round 2 (user): both palms pushed out side by side into the middle of the view, trembling as they charge
+				return mix(REST, f(-0.2f, 0.1f + (lead ? tremble : -tremble), -0.15f, 15f, 8f, 0f), k);
 			}
 			case IronManAbilityFx.MK2_CHARGED_BLAST -> {
 				float kick = t < 6 ? (6 - t) / 6f : 0f;
@@ -170,6 +211,26 @@ public final class IronManMk2FirstPerson {
 				}
 				float dip = Mth.sin(Mth.clamp(t / 8f, 0f, 1f) * Mth.PI);
 				return mix(REST, f(-0.05f, -0.4f, 0.15f, -40f, 10f, 0f), dip);
+			}
+			case IronManAbilityFx.MK2_SKATES_HOLD -> {
+				// v0.17.7 round 2 (user): the right hand reaches down toward the boots (out of the bottom of the view) and works
+				if (!lead) {
+					return mix(REST, f(0.05f, -0.15f, 0.05f, -10f, 0f, 5f), ease(t / 4f));
+				}
+				float work = Mth.sin(clock * 3.1f) * 0.015f;
+				return mix(REST, f(-0.05f, -0.5f + work, 0.15f, -45f, 10f, 0f), ease(t / 4f));
+			}
+			case IronManAbilityFx.MK2_SWING -> {
+				// v0.17.7 round 2 (user) on the tether: the right hand up at the top of the view, the left out to the side
+				if (lead) {
+					return mix(REST, f(-0.1f, 0.55f, -0.1f, 70f, 5f, -5f), ease(t / 3f));
+				}
+				return mix(REST, f(0.3f, -0.1f, 0.05f, 0f, -20f, 40f), ease(t / 3f));
+			}
+			case IronManAbilityFx.MK2_SWING_RELEASE -> {
+				// v0.17.7 round 2 (user) letting go: both hands pulled in to the chest, then opened out
+				float in = t < 6f ? ease(t / 4f) : 1f - ease((t - 6f) / 6f);
+				return mix(REST, f(-0.25f, -0.2f, 0.15f, -15f, 30f, 0f), in);
 			}
 			default -> {
 				return REST;

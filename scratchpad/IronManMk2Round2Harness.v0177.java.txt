@@ -1,0 +1,491 @@
+// TEMP-HARNESS copy (v0.17.7 Iron Man Mark 2 round 2 films: skating, X glide, Magnetic Swing, two-handed Charged Repulsor,
+// the Mk I's new Smoke Screen). Adapted from IronManMk1MovesHarness.v0177.java.txt. To use:
+//   node scratchpad/v0177/im_mk2_round2_harness.js install
+//   write run/immk2r2.flag = "screenshots"   (frames land in run/screenshots/screenshots/mk2r2_*)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/im_mk2_round2_harness.js remove ; node scratchpad/v0177/im_mk2_round2_films.js
+// Real client: Tony Stark in the Mk II, each move driven through the real key router (IronManComicRouter.trigger, Shift set on
+// the server for the press), the walking driven by the real movement keys, filmed a frame per tick.
+
+// ===== IronManMk2Round2Harness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Mk II round 2. Enabled by run/immk2r2.flag = "<out dir>". */
+public final class IronManMk2Round2Harness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 5f, headYaw = 0f, yawStep = 0f, prevYaw = 0f;
+	private static boolean walk, sprint;
+	private static String suit = "mark_1_v2";
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	private static final String[] KEYS = { "e1mk2_boot_jets", "e1mk2_magnetic_swing", "e1mk2_charged_repulsor", "e1mk2_jet_skates",
+			"e1mk1_smoke_screen", "e1mk1_reactor_overload" };
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("immk2r2.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronManMk2Round2Harness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "immk2r2-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A camera following the player: {@code angle} degrees round from in front (+Z), {@code dist} out, {@code h} up, looking at {@code lookH}. */
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	/** A fixed camera at base + (x, y, z) looking at base + (lx, ly, lz). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void firstPerson() {
+		camPose = null;
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	/** The look every tick; a turn ({@code yawStep} degrees a tick) keeps last tick's yaw in the *O fields so the turn lean sees it. */
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		headYaw += yawStep;
+		p.setYRot(headYaw);
+		p.yRotO = prevYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = prevYaw;
+		p.yBodyRot = headYaw;
+		p.yBodyRotO = prevYaw;
+		prevYaw = headYaw;
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(sprint);
+		p.setSprinting(sprint && walk);
+	}
+
+	private static void wear(ServerPlayer p, String id) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(id, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(id, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(id, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(id, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, id);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		p.getInventory().clearContent();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		wear(p, suit);
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p) + " suit " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f);
+	}
+
+	/** Before each move: back to the start, mobs cleared, full reactor and integrity, every cooldown ready. */
+	private static void reset(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(40), e -> e != p)) {
+			e.discard();
+		}
+		if (!suit.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))) {
+			wear(p, suit);
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
+		p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		p.resetFallDistance();
+		p.clearFire();
+		p.setHealth(p.getMaxHealth());
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		for (String k : KEYS) {
+			TonyStark.triggerCooldown(p, suit, k, 1);
+		}
+	}
+
+	private static void husk(ServerPlayer p, double x, double z) {
+		ServerLevel level = p.serverLevel();
+		Husk h = EntityType.HUSK.create(level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+		h.setHealth(400);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		h.setYBodyRot(180f);
+		level.addFreshEntity(h);
+	}
+
+	/** One key edge through the real router (Shift set on the server for the press). */
+	private static void key(Minecraft mc, String slot, boolean shift, boolean pressed) {
+		server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManComicRouter.trigger(p, IronManSuits.byId(suit), slot, pressed);
+			p.setShiftKeyDown(false);
+		});
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("mk2r2_%s_%03d", tag, n)));
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- skating, side on: Shift+X held 2 s (the fold-out), then push off, sprint into the tuck, a long right turn
+		at(t, () -> {
+			suit = "mark_1_v2";
+			pitch = 8f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, IronManMk2Round2Harness::reset);
+		});
+		at(t + 6, () -> cam(90f, 4.4f, 1.3f, 0.9f));
+		at(t + 10, () -> key(mc, "comic_x", true, true));
+		at(t + 54, () -> key(mc, "comic_x", true, false));
+		at(t + 58, () -> walk = true);
+		at(t + 100, () -> sprint = true);
+		at(t + 125, () -> yawStep = 2.5f);
+		at(t + 150, () -> yawStep = 0f);
+		at(t + 165, () -> {
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "skate_side", t + 6, t + 180);
+		t += 184;
+		// ---- skating from behind: push off, sprint, a left turn, then Shift+X held again (folds away)
+		at(t, () -> {
+			headYaw = 0f;
+			server(mc, p -> {
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, pitch);
+				p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+			});
+		});
+		at(t + 4, () -> cam(180f, 4.6f, 1.9f, 1.0f));
+		at(t + 8, () -> walk = true);
+		at(t + 50, () -> sprint = true);
+		at(t + 70, () -> yawStep = -2.5f);
+		at(t + 95, () -> yawStep = 0f);
+		at(t + 110, () -> {
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "skate_behind", t + 4, t + 120);
+		t += 124;
+		// ---- first person while skating (the sway), then fold the skates away
+		at(t, () -> {
+			headYaw = 0f;
+			server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, pitch));
+		});
+		at(t + 4, IronManMk2Round2Harness::firstPerson);
+		at(t + 8, () -> walk = true);
+		at(t + 50, () -> sprint = true);
+		at(t + 80, () -> {
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "fp_skate", t + 6, t + 84);
+		at(t + 90, () -> cam(150f, 3.6f, 1.6f, 0.9f));
+		at(t + 94, () -> key(mc, "comic_x", true, true));
+		at(t + 138, () -> key(mc, "comic_x", true, false));
+		film(mc, "skates_fold_away", t + 90, t + 146);
+		t += 150;
+		// ---- X: Boot Jets, then the glide steered right and a re-boost, then a dive
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, IronManMk2Round2Harness::reset);
+		});
+		at(t + 6, () -> cam(100f, 8.5f, 2.5f, 1.0f));
+		at(t + 12, () -> key(mc, "comic_x", false, true));
+		at(t + 13, () -> key(mc, "comic_x", false, false));
+		at(t + 34, () -> yawStep = 2.0f);
+		at(t + 54, () -> {
+			yawStep = 0f;
+			key(mc, "comic_x", false, true); // the re-boost
+		});
+		at(t + 55, () -> key(mc, "comic_x", false, false));
+		at(t + 80, () -> pitch = 50f);
+		film(mc, "x_glide", t + 8, t + 130);
+		at(t + 132, () -> pitch = 0f);
+		t += 136;
+		// ---- Shift+X: Magnetic Swing off a gold block up ahead
+		at(t, () -> {
+			pitch = -34f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				p.serverLevel().setBlock(base.offset(0, 7, 9), Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+				p.serverLevel().setBlock(base.offset(0, 8, 9), Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+			});
+		});
+		at(t + 6, () -> camFixed(15.0, 4.5, 8.0, 0, 4.0, 9.0));
+		at(t + 14, () -> key(mc, "comic_x", true, true));
+		at(t + 17, () -> key(mc, "comic_x", true, false));
+		at(t + 20, () -> pitch = 0f);
+		film(mc, "swing", t + 8, t + 100);
+		at(t + 102, () -> server(mc, p -> {
+			p.serverLevel().setBlock(base.offset(0, 7, 9), Blocks.AIR.defaultBlockState(), 3);
+			p.serverLevel().setBlock(base.offset(0, 8, 9), Blocks.AIR.defaultBlockState(), 3);
+		}));
+		t += 106;
+		// ---- Shift+R: Charged Repulsor from both palms through two husks in a line (third, then first person)
+		for (int k = 0; k < 2; k++) {
+			final boolean fp = k == 1;
+			at(t, () -> {
+				pitch = 4f;
+				headYaw = 0f;
+				server(mc, p -> {
+					reset(p);
+					husk(p, 0, 6);
+					husk(p, 0, 9);
+				});
+			});
+			at(t + 6, () -> {
+				if (fp) firstPerson(); else cam(-58f, 4.8f, 2.1f, 1.3f);
+			});
+			at(t + 16, () -> key(mc, "comic_r", true, true));
+			at(t + 42, () -> key(mc, "comic_r", true, false));
+			film(mc, fp ? "fp_charged" : "charged", t + 12, t + 60);
+			t += 64;
+		}
+		// ---- Mk I: the new Smoke Screen
+		at(t, () -> {
+			suit = "mark_1";
+			pitch = 10f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 2.5, 2.5);
+				husk(p, -3, 1);
+				husk(p, 0.5, -3.5);
+				husk(p, 7, 6); // outside
+			});
+		});
+		at(t + 8, () -> cam(30f, 14f, 7.5f, 1.2f));
+		at(t + 16, () -> key(mc, "comic_c", false, true));
+		at(t + 18, () -> key(mc, "comic_c", false, false));
+		film(mc, "smoke", t + 10, t + 150);
+		t += 154;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(IronManMk2Round2Harness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, IronManMk2Round2Harness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("IMMK2R2_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/IronManMk2Round2HarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the IronManMk2Round2Harness's camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class IronManMk2Round2HarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.IronManMk2Round2Harness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.IronManMk2Round2Harness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

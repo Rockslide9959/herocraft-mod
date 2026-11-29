@@ -167,6 +167,13 @@ public final class IronManAbilityFx {
 	public static final int MK2_OVERLOAD_CHARGE = 170;
 	/** A quick heel click, one knee up then the other (the Jet Skates folding out). */
 	public static final int MK2_SKATES_TOGGLE = 171;
+	/** v0.17.7 round 2 (user) held: Shift+X held toward the skates toggle -- crouched, one hand reaching to the boot. */
+	public static final int MK2_SKATES_HOLD = 172;
+	/** v0.17.7 round 2 (user) held: on the Magnetic Swing's tether -- the right arm up at the anchor, legs swung together. */
+	public static final int MK2_SWING = 173;
+	/** v0.17.7 round 2 (user): letting go of the tether -- knees tucked, arms in, then opening out. */
+	public static final int MK2_SWING_RELEASE = 174;
+	public static final int MK2_SWING_RELEASE_TICKS = 12;
 	public static final int MK2_BLAST_TICKS = 12;
 	public static final int MK2_SKATE_CHARGE_TICKS = 12;
 	public static final int MK2_BOOT_JETS_TICKS = 12;
@@ -175,9 +182,9 @@ public final class IronManAbilityFx {
 	public static final int MK2_SLAM_TICKS = 16;
 	public static final int MK2_TOGGLE_TICKS = 10;
 
-	/** v0.17.7 (user): is {@code anim} one of the Mk II moveset poses ({@link #MK2_CHARGING}..{@link #MK2_SKATES_TOGGLE})? */
+	/** v0.17.7 (user): is {@code anim} one of the Mk II moveset poses ({@link #MK2_CHARGING}..{@link #MK2_SWING_RELEASE})? */
 	public static boolean isMkTwoPose(int anim) {
-		return anim >= MK2_CHARGING && anim <= MK2_SKATES_TOGGLE;
+		return anim >= MK2_CHARGING && anim <= MK2_SWING_RELEASE;
 	}
 
 	// v0.17.7 (user) the Mk III Classic moveset (client IronManMk3Pose / IronManMk3FirstPerson / IronManMk3Visuals), 180+

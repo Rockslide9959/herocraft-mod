@@ -2525,7 +2525,7 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
 | Shift+Z | Fire Nova (`e1mk1_fire_nova`) | 10 + 5 s burning to everything within 5 (box distance from the chest), shoved 0.6; ring of fire particles rolls out over 8 ticks (`novaTick`); never lights blocks; cd 14 s | 25 | blaze powder |
 | V | Iron Shell (`e1mk1_iron_shell`) | 4 s: hits x0.4, projectile hits 0, knockback resistance +1, speed / jump -100% (the old Brace modifier ids), `bounce()` every tick turns incoming projectiles back (owner unchanged); cd 16 s | 25 | iron block |
 | Shift+V | Scrap Mine (`e1mk1_scrap_mine`; round 2, replaced Scrap Repair) | `entity.ScrapMineEntity` set 1 block ahead: arms after 1 s, first hostile within 1.6 sets it off, 12 to everything within 3, no block damage; 2 out max, fizzles after 30 s; cd 10 s | 20 | heavy pressure plate |
-| C | Smoke Screen (`e1mk1_smoke_screen`, HOLD, kit cd 0) | tap (released under 1 s): 6 s cloud r 5; own cd 14 s (`SMOKE_COOLDOWN_TICKS`) | 15 (`SMOKE_ENERGY`) | campfire |
+| C | Smoke Screen (`e1mk1_smoke_screen`, HOLD, kit cd 0) | tap (released under 1 s): 6 s cloud r 5 (round 2: much thicker, hides you from mobs -- see "Mark 2 round 2"); own cd 14 s (`SMOKE_COOLDOWN_TICKS`) | 15 (`SMOKE_ENERGY`) | campfire |
 | hold C | Reactor Overload (`e1mk1_reactor_overload` cooldown key) | held 1 s (`OVERLOAD_HOLD_TICKS`): fires right then from `cHoldTick` (the release after does nothing); next hit within 10 s x2 or 3 s of double flame; own cd 20 s | 50 | -- |
 | Shift+C | Emergency Eject | round 2: leaves the suit STANDING (see "Mark 1 round 2") | -- | suit crate |
 
@@ -2560,11 +2560,11 @@ running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk1
 | Key | Move (id) | Numbers | Energy | Icon |
 |---|---|---|---|---|
 | R | Repulsor (`e1mk2_repulsor`) | 12; cd 1 s | 8 | glowstone dust |
-| Shift+R | Charged Repulsor (`e1mk2_charged_repulsor`, HOLD) | 24 after 1 s (early x0.5..1, 3 s auto-fires); `chargedBolt` hits the first `CHARGED_PIERCE` 2 on the line; cd 6 s | 20 | glowstone |
+| Shift+R | Charged Repulsor (`e1mk2_charged_repulsor`, HOLD) | 24 after 1 s (early x0.5..1, 3 s auto-fires); `chargedBolt` hits the first `CHARGED_PIERCE` 2 on the line; cd 6 s; round 2: from BOTH palms | 20 | glowstone |
 | G | Golden Uppercut (`e1mk2_gold_uppercut`) | 14, thrown up 1.1; cd 5 s | 12 | golden sword |
 | Shift+G | Skate Charge (`e1mk2_skate_charge`) | 15; `skateChargeBlocks` 10 (14 with skates), 1.6 b/t, path hits by the charge's own clock (not the client's position), knocked aside 1.3; fall-safe; cd 7 s | 15 | golden horse armour |
-| X | Jet Skates (`e1mk2_jet_skates`, toggle) | modifiers `e1mk2_skates_speed` +0.6 (ADD_MULTIPLIED_BASE), `_jump` +0.35, `_step` +0.5; auto-fold: reactor dry / water / flying (and suit off / eject); no cooldown | 1/s | golden boots |
-| Shift+X | Boot Jets (`e1mk2_boot_jets`) | 1.02 b/t up (~6 blocks), glide 50 ticks at >= -0.12 with 0.28 drift; fall-safe until landing; cd 4 s | 10 | firework rocket |
+| ~~X~~ Shift+hold X 2 s (round 2) | Jet Skates (`e1mk2_jet_skates`, toggle) | modifiers `e1mk2_skates_speed` +0.6 (ADD_MULTIPLIED_BASE), `_jump` +0.35, `_step` +0.5; auto-fold: reactor dry / water / flying (and suit off / eject); no cooldown | 1/s | golden boots |
+| ~~Shift+X~~ X (round 2) | Boot Jets (`e1mk2_boot_jets`) | superseded by "Mark 2 round 2" (was 1.02 b/t up, glide 50 ticks) | 10 | firework rocket |
 | Z | Chest Searchlight (`e1mk2_searchlight`, toggle) | 24-block beam, light blocks (level 15) at the end + every 8 blocks (max 3), 20-degree cone, Glowing 40 ticks (re-scanned every 5), lose-target once per mob per 100 ticks; no cooldown | 1/s | lantern |
 | Shift+Z | Image Reproducer (`e1mk2_image_reproducer`) | 2 `IronManHoloDecoyEntity` for 120 ticks, 2 blocks either side; lure every 5 ticks within 16; cd 15 s | 20 | armour stand |
 | V | Magnetic Pull (`e1mk2_magnetic_pull`) | 14 blocks (unchanged); cd 6 s | 8 | lodestone |
@@ -2594,6 +2594,64 @@ running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk1
 * **Tests:** `EraOneMk12GameTests` (repulsor 12, charged 24, pierces 2, uppercut 14, skate charge 15 + 10/14 blocks, skates on/off +
   auto-fold dry / water, boot jets glide + fall-safe, searchlight light + glow + one-time target loss, decoys pull aggro and vanish,
   pull, reverse magnetism 10 + deflect, ground pound 10 ground / 16 air, hold C overload, passives).
+
+## v0.17.7 -- Mark 2 round 2 (X keys, skating, two-handed Charged Repulsor) + Mk I Smoke Screen
+
+User: "Mark 2: Give the X and Shift+X better traversal moves, you can keep the current launch and glide ability and then make the
+skate ability shift+hold X for 2 seconds please, make the skating animations better please / make the charged repulsor shoot a
+repulsor blast from both hands" and "Mark 1: add more smoke to the smoke screen ability please, also make it so that you cant get
+targeted by mobs when inside the smoke please". Every number is a named constant in `EraOneMk2Moves` / `EraOneMk1Smoke`.
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| X (tap) | Boot Jets (`e1mk2_boot_jets`, kit cd 0 / energy 0, in `skipsEnergyGate`) | `BOOT_JETS_VY` 1.18 b/t (~8 blocks); apex = vy <= 0 or the rise's predicted length (`riseTicks`); glide `BOOT_JETS_GLIDE_TICKS` 80: velocity turns `GLIDE_TURN` 0.2 a tick toward the look at `GLIDE_SPEED` 0.5, fall held to `GLIDE_FALL` -0.12; pitch 25..70 deg down blends to `DIVE_SPEED` 0.85 / `DIVE_FALL` -0.5 (`EraOneMk2State.glideVelocity`); one mid-air re-boost per launch: `REBOOST_VY` 0.85 + `REBOOST_KICK` 0.45 along the look, the glide restarts at the new top; fall-safe until landing; own cd `BOOT_JETS_COOLDOWN_TICKS` 4 s (the re-boost leaves it alone) | 10 (`BOOT_JETS_ENERGY`), re-boost 5 | firework rocket |
+| Shift+X (tap) | Magnetic Swing (`e1mk2_magnetic_swing`, HOLD, kit cd 0 / energy 0, in `skipsEnergyGate`) | a tether onto the block on the look within `SWING_RANGE` 20, at least `SWING_MIN_ABOVE` 1.5 above the feet (none: "nothing to latch onto", no cooldown / cost); a pendulum on the server's own velocity: gravity 0.08, the flat look pumps along the arc (`SWING_PUMP` 0.07), the rope reels in 0.25 a tick for 8 ticks (min 2.5), outward motion removed at the rope, a stretched rope pulled back in, cap 1.6 b/t; first tug `SWING_YANK` 0.6 toward the anchor (+0.45 up off the ground); lets go on the rising forward arc after 8 ticks, on landing / water, or at `SWING_MAX_TICKS` 50, with x1.25 + 0.35 lift; fall-safe until landing; own cd `SWING_COOLDOWN_TICKS` 5 s | 10 (`SWING_ENERGY`) | chain |
+| Shift + hold X 2 s | Jet Skates toggle (`e1mk2_jet_skates` stays registered off-kit for the 1/s drain and an old binding) | `SKATES_HOLD_TICKS` 40: toggles AT the 2 s mark from the `EraOneMk2State` tick (`xHoldTick`, held pose `MK2_SKATES_HOLD`); the release after does nothing; released sooner = the swing. Same modifiers / auto-fold as before | 1/s | golden boots |
+
+* **Why the Magnetic Swing:** the Shift+G Skate Charge already is the fast low dash along the ground, so a Jet Slide would have
+  been a second one. The swing uses the Golden Avenger's magnetism (Magnetic Pull / Reverse Magnetism), gives the suit a way to
+  gain height and clear gaps without flight, and chains into X (Boot Jets) and C (Ground Pound) in the air.
+* **Tap vs hold:** the router remembers the press per slot, so the release always reaches `swingOrSkates`; the press only marks
+  the time (`xDownAt`), the tick toggles the skates at 40 and sets `xHoldDone`, the release fires the swing only when the hold
+  never completed. Shift being let go mid-hold does not matter (the press decided the move). Gametest helper `shiftXForTests`.
+* **HUD:** the X cell fills over the 2 s while Shift+X is held (from 4 ticks in, so a quick swing never flashes it; client
+  `mk2XHeldSince`); the Alt list X row reads "Boot Jets | Magnetic Swing / hold 2 s: Jet Skates"
+  (`hud.projecthero.ironman.e1mk2.x_shift_move`). I page / Guidebook: the X key lists Boot Jets, Magnetic Swing and a
+  "[Shift+hold X, 2 s] Jet Skates" line (`projecthero.ironman_page.move.shift_hold_s`), with the moves' own cooldown / energy.
+* **Skating animation** (`IronManMk2Pose.skating`): `stridePhase` = walk position x `STRIDE_RATE` 0.32, `pushOf(ph, leg)` = a
+  quick push-off (out over 45% of the leg's half-cycle, drawn back in by 75%) then a glide. The pushing leg extends out to its side
+  and back, the gliding leg stays bent under the hips; arms swing counter to the legs; weight shifts over the gliding leg (small
+  torso roll about the hips, `roll`, + yaw); a glide pose when coasting; the body leans into turns (eased per player from the
+  body yaw rate); from 0.28 b/t (full at 0.5) a deep crouch-tuck with both arms swept back behind and shorter strokes. Fold-out
+  (`IronManMk2SkatesLayer`, `SKATES_FOLD_TICKS` 6): plate slides out first, then the wheels drop with a small overshoot, then the
+  rail and heel jet. Every viewer's client throws sparks, a gold mote, a heel flame and a chain-step scrape + soft jet puff from the
+  pushing foot at each push's full extension (`clientTick`); the server keeps only a faint gold wake (the old every-2-tick sparks
+  and minecart / thruster loops are gone). First person (`IronManMk2FirstPerson.applySway`): the main hand bobs with the stride
+  and drops away in the tuck; vanilla's punch swing stays (`moveWeight` only counts real moves).
+* **Two-handed Charged Repulsor:** `chargedPalms` = both palms (0.6 ahead, 0.35 down, `CHARGED_PALM_SPREAD` 0.35 either side),
+  worked out here rather than from the shared palm helper so it is always both hands. The wind-up sparks on both; the hit line runs
+  from between them (one hit of 24, pierce 2, unchanged); each palm draws its own `BEAM_CHARGED` beam to where the bolt stops
+  (two converging beams) with a muzzle flash. Poses: `MK2_CHARGING` both palms out side by side (third and first person),
+  `MK2_CHARGED_BLAST` already both.
+* **New poses:** `MK2_SKATES_HOLD` 172 (held, crouched, hand at the boot), `MK2_SWING` 173 (held, arm up at the anchor),
+  `MK2_SWING_RELEASE` 174 (tuck then open); `isMkTwoPose` covers 160..174.
+* **Mk I Smoke Screen** (`ability/era1/EraOneMk1Smoke`; replaced the comic SMOKE area and the old 16-block re-drop in
+  `EraOneMk12State`): a big opening burst, then every tick 5 spots across the r 5 disc (uniform) of large smoke + campfire cosy
+  smoke up to `HEIGHT` 4, cloud puffs every 2 ticks, signal-smoke plumes every 5, wisps drifting downwind (a random wind per
+  cloud); thins over the last second. Still 6 s / r 5 / 14 s / 15 energy.
+  * **Hidden:** `EraOneMk1Smoke.hidden(target)` = a player inside a live cloud (disc r 5, -1..+4 high) that is theirs or a
+    squadmate's (`SquadManager.sameSquad`). `mixin.IronManSmokeMobMixin` (`@ModifyVariable` on `Mob.setTarget` HEAD, the
+    `IronManMk5MobMixin` pattern) turns the target away (a mob keeps another target it already has). Each tick every mob within
+    `DROP_RANGE` 32 already on a hidden player drops them (target, path, brain `ATTACK_TARGET`). Projectiles already fired keep
+    flying. **Bosses:** `BossThreat` switches through `setTarget`, so a boss loses you too and the threat table picks someone
+    else (or no one) while you are in the smoke; step out and you are fair game at once. Mobs inside are blinded (2 s, every 0.5 s).
+  * Static clouds (dimension keys + positions only) cleared in `ServerStateReset`.
+* **Tests** (`EraOneMk12GameTests`): Boot Jets on X (vy, own cd + 10 energy, glide slow fall, fall-safe), re-boost once per launch
+  (5 energy, cd untouched, third press refused), glide steering / dive (`glideVelocity`), Magnetic Swing (no anchor = refused with
+  no cooldown; real press + quick release = swinging, cd, 10 energy, fall-safe, lets go, landing ends it), Shift+hold X toggles
+  the skates at 2 s and the release is not a swing (and held again folds them), Charged Repulsor palms (two, side by side, ahead)
+  + 24 / pierce 2, Smoke Screen hides you from a zombie (drops you, can't re-target in the smoke, blinded, re-targets once you step
+  out); the skates / skate-charge tests use the new hold.
 
 ## v0.17.7 -- Mark 3 moveset (user-approved)
 

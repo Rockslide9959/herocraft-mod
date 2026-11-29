@@ -161,6 +161,7 @@ public final class EraOneMk1Moves {
 
 	static void init() {
 		EraOneMk12State.initialize();
+		EraOneMk1Smoke.initialize();
 		IronManEraOne.register("e1mk1_iron_fist", tap(EraOneMk1Moves::ironFist));
 		IronManEraOne.register("e1mk1_gauntlet_smash", EraOneMk1Moves::gauntletSmash);
 		IronManEraOne.register("e1mk1_flamethrower", EraOneMk1Moves::flamethrower);
@@ -782,13 +783,13 @@ public final class EraOneMk1Moves {
 		return r != null && r.cHeld;
 	}
 
-	/** A 6 s smoke cloud (r 5): mobs inside lose you; while you stand in it nothing within 16 blocks keeps you targeted. */
+	/**
+	 * A 6 s smoke cloud (r 5), v0.17.7 round 2 (user) much thicker ({@link EraOneMk1Smoke}): everything near drops you as it goes
+	 * off, mobs inside are blinded, and while you (or a squadmate) stand in it no mob can take you as a target.
+	 */
 	private static void smokeScreen(ServerPlayer p, IronManSuit suit) {
 		ServerLevel level = IronManComicAccess.level(p);
-		IronManComicAccess.smokeArea(p, p.position(), SMOKE_RADIUS, SMOKE_TICKS);
-		Rt r = EraOneMk12State.rt(p, suit);
-		r.smokeUntil = p.level().getGameTime() + SMOKE_TICKS;
-		r.smokeAt = p.position();
+		EraOneMk1Smoke.spawn(p, p.position(), SMOKE_RADIUS, SMOKE_TICKS);
 		for (Mob mob : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(16.0), e -> e.getTarget() == p)) {
 			mob.setTarget(null);
 			mob.getNavigation().stop();
@@ -797,6 +798,7 @@ public final class EraOneMk1Moves {
 		IronManComicAccess.cloud(level, p.position().add(0, 0.5, 0), ParticleTypes.LARGE_SMOKE, 50, 2.0, 0.05);
 		IronManComicAccess.pose(p, IronManAbilityFx.COMIC_FLARE, 10);
 		IronManComicAccess.soundAt(level, p.position(), SoundEvents.FIRE_EXTINGUISH, 1.2f, 0.6f);
+		IronManComicAccess.soundAt(level, p.position(), SoundEvents.FIRECHARGE_USE, 0.8f, 0.5f);
 	}
 
 	/** The next hit lands x2 (armed 10 s) -- on the Mk I, lighting the flamethrower instead gives 3 s of double flame. */
