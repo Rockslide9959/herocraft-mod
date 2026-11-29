@@ -82,7 +82,7 @@ public final class IronManFirstPersonGauntlets {
 
 	private static final Map<String, List<Part>> DESIGNS = Map.of(
 			"mark_1", SKIN_ARM, "mark_1_v2", SKIN_ARM, "mark_2", SKIN_ARM, "mark_iii", SKIN_ARM, "mark_4", SKIN_ARM,
-			"mark_v", MODEL_ARM, "mark_6", SKIN_ARM, "mark_vii", MODEL_ARM, "mark_9", MODEL_ARM); // v0.16.7: + Mk IX; v0.16.7 (user): no Mark 8 -- the Hulkbuster is never player armour (its own first-person fists)
+			"mark_v", SKIN_ARM, "mark_6", SKIN_ARM, "mark_vii", MODEL_ARM, "mark_9", MODEL_ARM); // v0.16.7: + Mk IX; v0.17.7 skins round 2: the Mk V Stealth is a skin suit too; v0.16.7 (user): no Mark 8 -- the Hulkbuster is never player armour (its own first-person fists)
 
 	/** Mark V blade in right-arm space: housing, blade, tip (blade swatch painted at 0..8 x 0..8 of mark_v.png). */
 	private static final float BLADE_TOP = 4.6f;
