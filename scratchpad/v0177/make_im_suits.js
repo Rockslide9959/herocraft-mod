@@ -237,9 +237,10 @@ function skinRig(oldGeo, set, dome) {
 	}
 	if (dome) {
 		// the Hydro's glass helmet: a translucent box a half pixel clear of the hat layer, open at the neck (no down face). On the
-		// helmet bone, so it builds on with the helmet; its front goes with the faceplate's front when H lifts it.
+		// helmet bone (its front goes with the faceplate's front when H lifts it); named glass_dome so every build puts it on LAST
+		// (the Stark Gantry lowers it on as its own part after the faceplate -- GantryTimeline.DOME).
 		const side = { uv: [DOME_SIDE[0], DOME_SIDE[1]], uv_size: [8, 8] };
-		cubes.helmet.push({ origin: [-5, 23.4, -5], size: [10, 9.6, 10], uv: { north: side, east: side, west: side, south: side,
+		cubes.helmet.push({ name: 'glass_dome', origin: [-5, 23.4, -5], size: [10, 9.6, 10], uv: { north: side, east: side, west: side, south: side,
 			up: { uv: [DOME_TOP[0], DOME_TOP[1]], uv_size: [8, 8] } } });
 	}
 	for (const b of m.bones) {

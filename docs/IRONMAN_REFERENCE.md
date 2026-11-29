@@ -2604,8 +2604,29 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
   10 x 9.6 x 10 box (half a pixel clear of the hat layer, open at the neck) textured from the skin's free corner (u 56-63, v
   16-23 sides: light-blue tint, a diagonal reflection streak, brighter rim; v 24-31 top: soft highlight). The Hydro is drawn
   with `RenderType.entityTranslucent` (`SuperheroArmorRenderer.getRenderType`, `IronManSkinSuits.GLASS_HELMET`) so the glass
-  is see-through; it builds on with the helmet, and its front is left out with the helmet's front while H lifts it. The old pauldrons
-  and the old dome texture are gone.
+  is see-through; its front is left out with the helmet's front while H lifts it. The old pauldrons and the old dome texture
+  are gone. The cube is named `glass_dome` (`IronManAssemblyPlan.DOME_CUBE`) so the builds can put it on last (next bullet).
+* **Hydro dome goes on last (user: "make the gantry put on the helmet, then the faceplate and then put the bowl over the
+  helmet after please").** `IronManAssemblyReveal.collect` labels the dome cube's texels (u 56-63, v 16-31, never shared with
+  anything else) as their own part, `glass_dome`, instead of `helmet`:
+  * *Stark Gantry:* new carried stage `GantryTimeline.DOME` (16, `STAGES` = 17, piece HEAD). It exists only in a plan made
+    with `dome` -- `GantryTimeline.plan(slots, suitId)` / `plan(mask, true)`, `hasDome(suitId)` = `DOME_SUIT` "mark_4";
+    `StarkGantryFloorBlockEntity.plan()` passes its synced `suit`, so server and client agree. Order on: helmet, faceplate
+    1 s later, dome 1 s after that (`PIECE_GAP`; whichever arm is free, the other braces), gripped at the crown
+    (`partPoint` 0, 33, 0) and lowered over the sealed helmet; the whole sequence is one beat (20 ticks) longer. The real
+    helmet stack still goes on at the helmet's fit (`firstStage(HEAD)` = HELMET); the dome stage only reveals texels.
+    While the arm carries it the clamp stand draws only the dome (`IronManGantryBuild.solo`), and until its fit the worn
+    helmet's dome texels are transparent, so it never shows during the helmet / faceplate steps. Fit: glass place + amethyst
+    chime + a soft fire-extinguish hiss (`domeSounds`). Off = the same timetable backwards: the dome lifts off first (hiss,
+    lighter clink), then the faceplate (visor dark from there), then the helmet. Every non-Hydro plan is unchanged
+    (`FULL.count()` = `STAGES - 1`); portable forms never use `DOME` (`IronManGantryBuild.domeFallback` would time a dome
+    texel with the end of the faceplate if one ever did).
+  * *Other ways on (kept consistent, dome last):* the 3 s build-on (`buildTimes`) gives the dome no dark under-plate and
+    ranks its texels after every other helmet texel, crown first; the fly-in reveal (`timeTable`) plates it over
+    `IronManAssemblyPlan.DOME_FROM`-`DOME_TO` (0.88-0.97, after the faceplate's last tile at 0.82), crown first
+    (`domeOrder`). The C retract / Mark 5 schemes are not Hydro paths and treat it as helmet.
+  * Gametest: `IronManGantryV0154GameTests.hydroDomeIsTheLastGantryPart`. Not filmed yet (the user's game was running);
+    a film belongs in `docs/screenshots/v0177/ironman_hydro_gantry/`.
 * **Hulkbuster:** its body (`geo/ironman/hulkbuster_body.geo.json`) is already a player-shaped rig at Hulkbuster scale whose
   segments (arm / forearm / fist 6+4+2 rows, thigh / shin / foot 6+4+2, both layers) map straight onto the 64x64 skin layout,
   so the PMC skin replaced `hulkbuster_body.png` as-is (the joint-cap palette strip u 56-59, v 16-19 kept); size, rig,

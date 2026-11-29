@@ -103,7 +103,7 @@ public class IronManMk9HeatCaseGameTests implements FabricGameTest {
 		h.assertTrue(MK9.pieceOnAt(3) >= MK9.beats().openTo() - 4, "the plate climbs once the leaves are (nearly) open");
 		h.assertTrue(MK9.appear(GantryTimeline.FACEPLATE, 1f) <= MK9.beats().sealAt()
 				&& MK9.beats().sealAt() < MK9.beats().total(), "the faceplate (eyes) is built last, before it seals");
-		for (int st = 0; st < GantryTimeline.STAGES; st++) {
+		for (int st = 0; st < GantryTimeline.DOME; st++) { // v0.17.7: not the Hydro's dome (a gantry-only part)
 			h.assertTrue(MK9.uses(st), "the Mk IX uses every gantry stage (" + st + ")");
 			h.assertTrue(MK9.pieceOnAt(PortableForm.bitOf(st)) <= MK9.appear(st, 0f), "slot before texels, stage " + st);
 			if (st != GantryTimeline.FACEPLATE) {

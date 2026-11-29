@@ -106,7 +106,7 @@ public class IronManBackpackFormGameTests implements FabricGameTest {
 			h.assertTrue(f.pieceOnAt(1) >= f.beats().openTo(), "nothing goes on before the shell is open");
 			h.assertTrue(f.appear(GantryTimeline.FACEPLATE, 1f) <= f.beats().sealAt() && f.beats().sealAt() < f.beats().total(),
 					"the faceplate is built before it seals");
-			for (int st = 0; st < GantryTimeline.STAGES; st++) {
+			for (int st = 0; st < GantryTimeline.DOME; st++) { // v0.17.7: not the Hydro's dome (a gantry-only part)
 				h.assertTrue(f.uses(st), "every gantry stage is used (" + st + ")");
 				h.assertTrue(f.pieceOnAt(PortableForm.bitOf(st)) <= f.appear(st, 0f), "slot before texels, stage " + st);
 			}

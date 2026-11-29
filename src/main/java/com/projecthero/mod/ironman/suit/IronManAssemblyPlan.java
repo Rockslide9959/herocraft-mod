@@ -99,6 +99,32 @@ public final class IronManAssemblyPlan {
 		};
 	}
 
+	// ---------------- v0.17.7: the Mk IV Hydro's glass dome goes on last ----------------
+
+	/**
+	 * v0.17.7, user request ("put on the helmet, then the faceplate and then put the bowl over the helmet after"): the name
+	 * of the Hydro's glass dome cube on its {@code helmet} bone. The per-texel builds treat its texels as a part of their own
+	 * that goes on after everything else of the helmet (the Stark Gantry carries it on as {@code GantryTimeline.DOME}).
+	 */
+	public static final String DOME_CUBE = "glass_dome";
+	/** v0.17.7: the fly-in reveal plates the dome over [DOME_FROM, DOME_TO) -- after the faceplate's last tile (0.82). */
+	public static final float DOME_FROM = 0.88f;
+	public static final float DOME_TO = 0.97f;
+	/** v0.17.7: the dome's top and bottom (bedrock y) -- it settles on from the crown down, like a bowl lowered over the head. */
+	public static final float DOME_TOP = 33f;
+	public static final float DOME_BOTTOM = 23.4f;
+
+	/** v0.17.7: 0 (first: the crown) .. 1 (last: the rim) -- a dome texel's place in its build, with a little scatter. */
+	public static float domeOrder(float y, float scatter) {
+		float k = clamp((DOME_TOP - y) / (DOME_TOP - DOME_BOTTOM));
+		return clamp(0.8f * k + 0.2f * scatter);
+	}
+
+	/** v0.17.7: when a dome texel at order {@code k} ({@link #domeOrder}) flips on in the fly-in reveal (piece progress). */
+	public static float domeTime(float k) {
+		return DOME_FROM + (DOME_TO - DOME_FROM) * clamp(k);
+	}
+
 	private IronManAssemblyPlan() {
 	}
 

@@ -149,7 +149,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	public int[] slots() { return slots; }
 	public String suit() { return suit; }
 	/** v0.15.5: the stage plan of the running sequence (which parts go on / come off, and when). */
-	public GantryTimeline.Plan plan() { return GantryTimeline.plan(slots); }
+	public GantryTimeline.Plan plan() { return GantryTimeline.plan(slots, suit); } // v0.17.7: + the Hydro's dome stage
 
 	/** v0.15.5: the timetable frame this sequence shows right now (putting on: ticks in; taking off: run backwards). */
 	public float frameAt(float partialTick) {
@@ -511,11 +511,24 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				if (stage == GantryTimeline.FACEPLATE) {
 					IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.7f, 1.0f);
 				}
+				if (stage == GantryTimeline.DOME) {
+					domeSounds(player, true);
+				}
 			}
 			if (t == plan.letGoTick(i)) {
 				IronManSounds.play(player, IronManSounds.RELEASE, 0.5f, 1.35f);
 			}
 		}
+	}
+
+	/**
+	 * v0.17.7: the Hydro's glass dome seating over the helmet ({@code on}) -- a glass clink, an amethyst ring and the seal's
+	 * pressure hiss -- or unsealing and lifting off (the hiss first, a lighter clink).
+	 */
+	private static void domeSounds(ServerPlayer player, boolean on) {
+		IronManSounds.play(player, SoundEvents.GLASS_PLACE, 0.7f, on ? 1.5f : 1.7f);
+		IronManSounds.play(player, SoundEvents.AMETHYST_BLOCK_CHIME, on ? 0.9f : 0.6f, on ? 1.3f : 1.5f);
+		IronManSounds.play(player, SoundEvents.FIRE_EXTINGUISH, 0.25f, on ? 1.7f : 1.9f);
 	}
 
 	/** The real stack of rack slot {@code idx}: out of the floor and onto the body, in one tick. */
@@ -586,6 +599,9 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				}
 				if (stage == GantryTimeline.FACEPLATE) {
 					IronManSounds.play(player, IronManSounds.FACEPLATE_OPEN, 0.6f, 1.0f);
+				}
+				if (stage == GantryTimeline.DOME) {
+					domeSounds(player, false);
 				}
 			}
 			if (t == total - plan.liftTick(i)) {

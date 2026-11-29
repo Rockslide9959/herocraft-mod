@@ -185,6 +185,7 @@
 							}
 						},
 						{
+							"name": "glass_dome",
 							"origin": [
 								-5,
 								23.4,
