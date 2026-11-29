@@ -62,7 +62,9 @@ public class IronManSoundsV01431GameTests implements FabricGameTest {
 				float pitch = s.has("pitch") ? s.get("pitch").getAsFloat() : 1f;
 				h.assertTrue(vol > 0f && vol <= 1.2f, "volume within 1.2 on " + id);
 				h.assertTrue(pitch >= 0.5f && pitch <= 2.0f, "pitch within the engine's 0.5-2.0 clamp on " + id);
-				h.assertTrue(s.get("name").getAsString().startsWith("minecraft:"), "built only from vanilla sounds: " + id);
+				// v0.17.7: the repulsor blasts use the user's own clip (a projecthero ogg) -- vanilla or the mod's own files
+				String name = s.get("name").getAsString();
+				h.assertTrue(name.startsWith("minecraft:") || name.startsWith("projecthero:"), "built from vanilla / the mod's own sounds: " + id);
 			}
 		}
 		h.succeed();

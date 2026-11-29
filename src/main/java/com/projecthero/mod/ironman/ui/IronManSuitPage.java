@@ -39,7 +39,7 @@ public final class IronManSuitPage {
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
-	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1"); // v0.17.7: mark_1 = HEAT
+	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3)
 
 	private IronManSuitPage() {
 	}
@@ -320,6 +320,10 @@ public final class IronManSuitPage {
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
 		if ("mk2_repulsor".equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.charged", fmt(suit.chargedRepulsorDamage())).getString();
+		}
+		if (EraOneMk3Moves.OIL_ID.equals(m.id())) { // v0.17.7 round 3 (user): the Mk III's spray runs on its oil reserve
+			s += ", " + Component.translatable(P + "move.oil", fmt(EraOneMk3Moves.OIL_DRAIN_PER_SECOND), fmt(EraOneMk3Moves.OIL_MAX),
+					fmt(EraOneMk3Moves.OIL_RECHARGE_PER_SECOND)).getString();
 		}
 		return s;
 	}

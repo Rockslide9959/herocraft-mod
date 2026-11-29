@@ -51,6 +51,8 @@ final class IronManComicFx {
 	static final int BEAM_WRIST_LASER = 13;
 	/** v0.16.7 (user): the Hulkbuster's Palm Cannon -- two fat white-gold palm blasts. */
 	static final int BEAM_PALM_CANNON = 15;
+	/** v0.17.7 round 3 (user): the Mk III's chest Unibeam -- a held white-blue beam (re-sent every 2 ticks while it fires). */
+	static final int BEAM_MK3_UNIBEAM = 16;
 
 	private IronManComicFx() {
 	}

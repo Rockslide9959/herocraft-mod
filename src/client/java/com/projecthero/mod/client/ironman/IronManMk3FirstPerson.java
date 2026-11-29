@@ -133,30 +133,31 @@ public final class IronManMk3FirstPerson {
 				return mix(REST, lead ? f(-0.15f, -0.5f, -0.35f, -55f, 5f, 0f) : f(0.25f, -0.25f, 0.1f, -15f, -20f, 25f), k);
 			}
 			case IronManAbilityFx.MK3_OIL_SLICK -> {
-				float k = Mth.sin(Mth.clamp(t / 10f, 0f, 1f) * Mth.PI);
-				return mix(REST, f(0.3f, -0.1f, 0.05f, -10f, -25f, 35f), k);
-			}
-			case IronManAbilityFx.MK3_RADAR -> {
+				// round 3 (held): the right palm pointed down ahead into view, spraying, with a small wobble; the left hand low
 				if (lead) {
-					// two fingers to the temple: the right hand up at the top right of the view
-					return mix(REST, f(0.05f, 0.55f, 0.15f, 70f, -15f, -20f), ease(t / 3f) * (1f - ease((t - 11f) / 5f)));
+					float wob = Mth.sin(clock * 1.7f) * 0.006f;
+					return mix(REST, f(-0.12f, -0.18f + wob, -0.25f, -35f, 8f, 0f), ease(t / 3f));
 				}
-				return mix(REST, f(0.35f, -0.05f, 0.0f, 0f, -30f, 40f), ease((t - 1f) / 5f) * (1f - ease((t - 11f) / 5f)));
+				return mix(REST, f(0.3f, -0.1f, 0.05f, -10f, -25f, 35f), ease(t / 3f));
+			}
+			case IronManAbilityFx.MK3_UNIBEAM -> {
+				// round 3 (held): both hands drop away low to the sides, out of the beam's way, shuddering
+				float shake = Mth.sin(clock * 3.1f) * 0.006f;
+				return mix(REST, f(0.3f, -0.42f + shake, 0.15f, -50f, -15f, 25f), ease(t / 3f));
 			}
 			case IronManAbilityFx.MK3_JET_BOOST -> {
 				return mix(REST, f(0.12f, -0.45f, 0.25f, -60f, -10f, 15f), ease(t / 2f) * (1f - ease((t - 8f) / 4f)));
 			}
-			case IronManAbilityFx.MK3_HOVER_LOCK -> {
+			case IronManAbilityFx.MK3_HOVER_STRIKE -> {
 				float bob = Mth.sin(clock * 0.25f) * 0.01f;
 				return mix(REST, f(0.2f, -0.28f + bob, 0.05f, -45f, -10f, 25f), ease(t / 4f));
 			}
-			case IronManAbilityFx.MK3_GRAPPLE -> {
+			case IronManAbilityFx.MK3_MAGNETIC_PULL -> {
+				// round 3: both palms thrown out on the aim, then hauled back in toward the chest
 				float haul = ease((t - 4f) / 6f);
-				if (!lead) {
-					// the off (left) hand thrown out on the aim, the line
-					return mix(REST, f(-0.2f, 0.15f, -0.35f, 15f, 10f, 0f), ease(t / 2f) * (1f - ease((t - 10f) / 4f)));
-				}
-				return mix(f(-0.25f, 0.1f, -0.3f, 12f, 25f, 0f), f(0.05f, -0.15f, 0.2f, -15f, -5f, 0f), haul);
+				float[] out = f(-0.18f, 0.12f, -0.4f, 15f, 10f, 0f);
+				float[] in = f(-0.05f, -0.05f, 0.05f, -10f, 20f, 0f);
+				return mix(mix(REST, out, ease(t / 2f)), in, haul * (1f - ease((t - 11f) / 3f)));
 			}
 			case IronManAbilityFx.MK3_POWER_TAP -> {
 				float tremble = Mth.sin(clock * 2.6f) * 0.008f;

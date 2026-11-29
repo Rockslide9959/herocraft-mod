@@ -85,7 +85,9 @@ public final class IronManComicMoves {
 				|| "e1mk2_boot_jets".equals(m.id()) || "e1mk2_magnetic_swing".equals(m.id())
 				// v0.17.7 (user): the Mk III's C (tap Turbo Ram, hold Reactor Overload) pays inside; the Power Tap is the recharge
 				// (free, and it must work on a browned-out reactor)
-				|| "e1mk3_turbo_ram".equals(m.id()) || "e1mk3_power_tap".equals(m.id());
+				|| "e1mk3_turbo_ram".equals(m.id()) || "e1mk3_power_tap".equals(m.id())
+				// v0.17.7 round 3 (user): the Mk III's Oil Slick runs on its own oil reserve, not the reactor
+				|| "e1mk3_oil_slick".equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */

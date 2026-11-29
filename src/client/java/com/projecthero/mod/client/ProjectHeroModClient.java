@@ -252,6 +252,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			}
 		});
 		IronManBeamClient.register();
+		com.projecthero.mod.client.ironman.IronManOilRenderer.initialize(); // v0.17.7 round 3: Mk III oil puddles on the ground
 		com.projecthero.mod.client.ironman.IronManTargetScanner.initialize(); // v0.14.26: Iron Man target scanner + Mark III lock
 		com.projecthero.mod.client.ironman.IronManAbilityPose.initialize(); // v0.14.26: Iron Man attack animations
 		com.projecthero.mod.client.ironman.IronManAbilityVisuals.initialize(); // v0.14.26: Iron Man ability models

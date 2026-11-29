@@ -2518,11 +2518,11 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
 | R | Iron Fist (`e1mk1_iron_fist`) | 12, knockback 2.4; cd 1.5 s | 10 | piston |
 | Shift+R | Gauntlet Smash (`e1mk1_gauntlet_smash`, HOLD) | wind-up 1 s (early = x0.5..1), 15 to the target (driven down `GAUNTLET_SMASH_SLAM_VY`, 1.5 s stagger at full), 10 to everything else within 3 blocks of it; cd 8 s | 20 | anvil |
 | G | Flamethrower (`e1mk1_flamethrower`, HOLD) | 6-block 30-degree cone, 8/s + 4 s burning; every 10 ticks `meltAlong` turns snow blocks / ice / frosted ice to water (air in an ultra-warm dimension), snow layers / powder snow to air and burns cobwebs (up to 6 blocks a pass); fire blocks, packed and blue ice untouched | 5/s | fire charge |
-| Shift+G | Arm Rocket (`e1mk1_arm_rocket`) | `IronManMissileEntity.withExactBlast()` at 1.6 b/t: 14 to what it strikes, exactly 8 to everything else whose centre is within 3 blocks of the blast, no vanilla explosion / block damage; cd 6 s | 15 | TNT |
+| Shift+G | Arm Rocket (`e1mk1_arm_rocket`) | `IronManMissileEntity.withExactBlast()` at 1.6 b/t: 16 to what it strikes (round 3, was 14), exactly 8 to everything else whose centre is within 3 blocks of the blast, no vanilla explosion / block damage; cd 6 s | 15 | TNT |
 | X | Rocket Jump (`e1mk1_rocket_jump`) | 1.18 b/t up (~8 blocks), fall-safe; cd 3 s | 5 | firework rocket |
 | Shift+X | Rocket Leap (`e1mk1_rocket_leap`) | `leapVelocity(look, onGround)` = `ballisticLaunch(look, 14)` with the look pitch (on the ground a downward look is flattened to level); fall-safe; cd 6 s | 10 | feather |
 | Z | Scrap Shotgun (`e1mk1_scrap_shotgun`) | 5 pellets (centre + diamond) x 4 out to 8; mobs up to 2 tall / 1.5 wide shoved 1.1 once; cd 5 s | 10 | iron nugget |
-| Shift+Z | Fire Nova (`e1mk1_fire_nova`) | 10 + 5 s burning to everything within 5 (box distance from the chest), shoved 0.6; ring of fire particles rolls out over 8 ticks (`novaTick`); never lights blocks; cd 14 s | 25 | blaze powder |
+| Shift+Z | Fire Nova (`e1mk1_fire_nova`) | 20 + 10 s burning (round 3, was 10 + 5 s) to everything within 5 (box distance from the chest), shoved 0.6; ring of fire particles rolls out over 8 ticks (`novaTick`); never lights blocks; cd 14 s | 25 | blaze powder |
 | V | Iron Shell (`e1mk1_iron_shell`) | 4 s: hits x0.4, projectile hits 0, knockback resistance +1, speed / jump -100% (the old Brace modifier ids), `bounce()` every tick turns incoming projectiles back (owner unchanged); cd 16 s | 25 | iron block |
 | Shift+V | Scrap Mine (`e1mk1_scrap_mine`; round 2, replaced Scrap Repair) | `entity.ScrapMineEntity` set 1 block ahead: arms after 1 s, first hostile within 1.6 sets it off, 12 to everything within 3, no block damage; 2 out max, fizzles after 30 s; cd 10 s | 20 | heavy pressure plate |
 | C | Smoke Screen (`e1mk1_smoke_screen`, HOLD, kit cd 0) | tap (released under 1 s): 6 s cloud r 5 (round 2: much thicker, hides you from mobs -- see "Mark 2 round 2"); own cd 14 s (`SMOKE_COOLDOWN_TICKS`) | 15 (`SMOKE_ENERGY`) | campfire |
@@ -2569,7 +2569,7 @@ running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk1
 | Shift+Z | Image Reproducer (`e1mk2_image_reproducer`) | 2 `IronManHoloDecoyEntity` for 120 ticks, 2 blocks either side; lure every 5 ticks within 16; cd 15 s | 20 | armour stand |
 | V | Magnetic Pull (`e1mk2_magnetic_pull`) | 14 blocks (unchanged); cd 6 s | 8 | lodestone |
 | Shift+V | Reverse Magnetism (`e1mk2_reverse_magnetism`) | 10 within 5, shove 1.8 / lift 0.5, items pushed; `deflect` (r 3.5) every tick + projectile damage 0 for 60 ticks; cd 10 s | 20 | shield |
-| C | Ground Pound (`e1mk2_ground_pound`, HOLD, kit cd 0) | tap: in the air (`airborne`: gap >= 1.2) dive at -2.2 and 16 within 4 on landing, on the ground 10 within 3; own cd 8 s (`POUND_COOLDOWN_TICKS`) | 15 (`POUND_ENERGY`) | anvil |
+| C | Ground Pound (`e1mk2_ground_pound`, HOLD, kit cd 0) | tap: in the air (`airborne`: gap >= 1.2) dive at -2.2 and 16 within 4 on landing; on the ground (round 3) a launch up first (`POUND_LAUNCH_VY` 0.92, ~5 blocks), then the same dive + 16 within 4 (was 10 within 3); own cd 8 s (`POUND_COOLDOWN_TICKS`) | 15 (`POUND_ENERGY`) | anvil |
 | hold C | Reactor Overload (`e1mk2_reactor_overload` cooldown key) | held 1 s: `EraOneMk1Moves.reactorOverload` right then from `cHoldTick`; own cd 20 s | 50 | -- |
 | Shift+C | Emergency Eject | unchanged (another branch) | -- | suit crate |
 
@@ -2662,15 +2662,15 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
 
 | Key | Move (id) | Numbers | Energy | Icon |
 |---|---|---|---|---|
-| R | Repulsor Ray (`e1mk3_repulsor`) | 12 to the first thing in 40 (aim assist); cd 1 s | 8 | glowstone dust |
-| Shift+R | Repulsor Barrage (`e1mk3_repulsor_barrage`, HOLD) | the press fires shot 1, then one every 4 ticks from the other palm while held, 5 shots x 5; release stops it; cd 6 s (from the press) | 4 a shot (shot 1 by the router, 2-5 in `tickBarrage`) | glowstone |
+| R | Repulsor Blast (`e1mk3_repulsor`; round 3 rename, was Repulsor Ray) | 12 to the first thing in 40 (aim assist); cd 1 s | 8 | glowstone dust |
+| Shift+R | Repulsor Blast Barrage (`e1mk3_repulsor_barrage`, HOLD) | the press fires shot 1, then one every 4 ticks from the other palm while held, 5 shots x 5; release stops it; cd 6 s (from the press) | 4 a shot (shot 1 by the router, 2-5 in `tickBarrage`) | glowstone |
 | G | Servo Punch (`e1mk3_servo_punch`) | 14, reach 4, knockback 1.4; airborne (`!onGround`): a target within 7 of the look is flown at (1.1 b/t, fall-safe), none = a 0.9 b/t lunge | 10 | sticky piston |
 | Shift+G | Dive Strike (`e1mk3_dive_strike`) | airborne: flight off, driven at 2.2 b/t to the ground under the aim (aiming up = straight down), slam on touchdown / within 1.2 / 2 s: 16 within 4; grounded: a 0.6 hop, slam on landing (>= 6 ticks): 16 within 3; fall-safe; cd 8 s | 20 | mace |
 | X | Jet Boost (`e1mk3_jet_boost`) | not flying: `jetBoostVelocity(look, onGround)` = `ballisticLaunch` 8 blocks with the pitch (grounded: never down); flying: `FLIGHT_BOOST_KEY` 1.5 s at x1.8 (client `DirectionalFlight` via `flightBoostMultiplier`) + a 1.2 kick; fall-safe; cd 3 s | 8 | firework rocket |
-| Shift+X | Hover Lock (`e1mk3_hover_lock`, toggle) | air only; holds the spot (server teleports back past 0.4, client `DirectionalFlight` zeroes the motion while the synced `HOVER_FLAG_KEY` is up -- refreshed every 10 ticks to 30 ahead so a stale one dies); repulsor shots x1.2 (`REPULSOR_SHOT` ThreadLocal); ends on toggle, a hit of 8+ before armour (`AFTER_DAMAGE`), empty reactor, suit off; cd 1 s | 1/s | phantom membrane |
-| Z | Oil Slick (`e1mk3_oil_slick`) | a 4 x 4 patch on the ground 3 ahead (looked for 8 down), 6 s, particles only; mobs in it (`canHarm`): Slowness III refreshed + slipping (motion kept x1.18 up to 0.3 b/t); lit by a repulsor shot crossing it (`igniteAlong`, up to 1.6 above) or any fire (fire / soul fire / lava / lit campfire in it, a burning mob or projectile -- checked every 5 ticks): 8 every second + 2 s burning for the rest of its life; cd 12 s | 15 | ink sac |
-| Shift+Z | Radar Pulse (`e1mk3_radar_pulse`) | every mob within 32 privately marked 6 s (`IronManComicMarkPayload`, never glow flags); the closest `HeroTargets.isHostile` mob marked 6 s: x1.25 from this wearer (`outgoingMultiplier`); synced `RADAR_FLAG_KEY` lights the HUD Z box; cd 15 s | 15 | recovery compass |
-| V | Magnetic Grapple (`e1mk3_magnetic_grapple`) | a mob on the look within 24: <= 1.2 wide, <= 2.4 tall, not a boss (`KryptonianCombat.isBoss`) / player -> pulled to 1.6 in front of you (1.1 b/t, max 1.5 s), else "too heavy" (no cooldown); else a block within 24: you are pulled to 0.6 short of it (1.3 b/t, eased, stops within 1.6, max 1.5 s), fall-safe; tractor-beam line drawn while it pulls; cd 6 s | 8 | tripwire hook |
+| ~~Shift+X~~ | ~~Hover Lock~~ (`e1mk3_hover_lock`, removed in round 3 -- see "Iron Man round 3") | air only; holds the spot (server teleports back past 0.4, client `DirectionalFlight` zeroes the motion while the synced `HOVER_FLAG_KEY` is up -- refreshed every 10 ticks to 30 ahead so a stale one dies); repulsor shots x1.2 (`REPULSOR_SHOT` ThreadLocal); ends on toggle, a hit of 8+ before armour (`AFTER_DAMAGE`), empty reactor, suit off; cd 1 s | 1/s | phantom membrane |
+| Z | Oil Slick (`e1mk3_oil_slick`; round 3: HOLD spray + oil reserve, see "Iron Man round 3"; the original:) | a 4 x 4 patch on the ground 3 ahead (looked for 8 down), 6 s, particles only; mobs in it (`canHarm`): Slowness III refreshed + slipping (motion kept x1.18 up to 0.3 b/t); lit by a repulsor shot crossing it (`igniteAlong`, up to 1.6 above) or any fire (fire / soul fire / lava / lit campfire in it, a burning mob or projectile -- checked every 5 ticks): 8 every second + 2 s burning for the rest of its life; cd 12 s | 15 | ink sac |
+| ~~Shift+Z~~ | ~~Radar Pulse~~ (`e1mk3_radar_pulse`, removed in round 3) | every mob within 32 privately marked 6 s (`IronManComicMarkPayload`, never glow flags); the closest `HeroTargets.isHostile` mob marked 6 s: x1.25 from this wearer (`outgoingMultiplier`); synced `RADAR_FLAG_KEY` lights the HUD Z box; cd 15 s | 15 | recovery compass |
+| ~~V~~ | ~~Magnetic Grapple~~ (`e1mk3_magnetic_grapple`, removed in round 3) | a mob on the look within 24: <= 1.2 wide, <= 2.4 tall, not a boss (`KryptonianCombat.isBoss`) / player -> pulled to 1.6 in front of you (1.1 b/t, max 1.5 s), else "too heavy" (no cooldown); else a block within 24: you are pulled to 0.6 short of it (1.3 b/t, eased, stops within 1.6, max 1.5 s), fall-safe; tractor-beam line drawn while it pulls; cd 6 s | 8 | tripwire hook |
 | Shift+V | Power Tap (`e1mk3_power_tap`) | channel 3 s standing still (0.35 drift cancels, no cooldown then): +40% of the reactor if a redstone block / lit redstone torch / lightning rod / powered block (`hasNeighborSignal`) is within 2 at the end, +10% otherwise; in `skipsEnergyGate` (free, works browned out); cd 20 s from the end | 0 | lightning rod |
 | C | Turbo Ram (`e1mk3_turbo_ram`, HOLD, kit cd 0) | tap (released under 1 s): along the aim (grounded: level) 10 blocks in the air / 6 on the ground, wall-clipped, 1.25 b/t by its own clock (Mk II Skate Charge pattern): 15 to everything within 1.3 of the path once, knocked aside + up; fall-safe; own cd 7 s (`TURBO_RAM_COOLDOWN_TICKS`) | 15 | iron chestplate |
 | hold C | Reactor Overload (`e1mk3_reactor_overload` cooldown key) | held 1 s: `EraOneMk1Moves.reactorOverload` (the shared x2 in `EraOneMk12State`); own cd 20 s | 50 | -- |
@@ -2763,6 +2763,98 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   grapple to a block / yanks a cow / refuses an iron golem, power tap +40% at redstone / +10% elsewhere browned out / cancelled by
   moving, turbo ram 15 along the path, hold-C overload, attache fold -> case with integrity -> owner-only unfold -> worn, no dupe, rain
   + lightning top-up). `EraOneMk34GameTests` keeps the Mk IV and the 22-move name / description check.
+
+## v0.17.7 -- Iron Man round 3 (Repulsor Blast names, Mk I / Mk II numbers, Mk III Hover Strike / Magnetic Pull / Unibeam / oil)
+
+User: "also change all the repulsor blast ability names to repulsor blast please / Iron Man: Arm rocket: increase damage to 16. Fire
+Nova: increase damage to 20, targets stay on fire for 10 seconds / mark 1: remove climb percent for mark 1 and mark 2 suit entry
+please / mark 2: ground pound: if ground pound is used on the floor then make it launch the player up and then slam down doing the
+ground pound please / Mark 3: make hover lock a movement attack ability please; make magnetic grapple the magnetic pull ability please;
+make radar pulse a unibeam ability please; increase oil slicks radius please and make it so that player holds Z to spray oil down,
+give the oil a model/vfx that looks like oil on the ground please, when shot at by repulsor blast is creates an explosion followed by
+the oil remaining on fire and setting mobs on fire, mobs in the fire oil take 8 damage per second please, player has oil reserves in
+this armour, max 100 oil, drains 5 oil per second when spraying oil, oil recharges 3 oil per second please". Every number is a
+named constant (`EraOneMk1Moves`, `EraOneMk2Moves`, `EraOneMk3Moves`).
+
+* **Repulsor Blast names** (lang only, ids unchanged): Mk II `e1mk2_repulsor` Repulsor -> **Repulsor Blast**, `e1mk2_charged_repulsor`
+  -> **Charged Repulsor Blast**; Mk III `e1mk3_repulsor` Repulsor Ray -> **Repulsor Blast**, `e1mk3_repulsor_barrage` Repulsor Barrage ->
+  **Repulsor Blast Barrage**; Mk VI `mk2_repulsor` -> **Repulsor Blast (hold: Charged)**; Mk VII / Mk VIII `mk6_repulsor` / `mk7_repulsor`
+  -> **Repulsor Blast**; `mk6_ricochet` -> **Ricochet Repulsor Blast**; the legacy keys too (`mk1v2_palm_repulsor` -> Repulsor Blast,
+  `mk3_rapid_repulsors` -> Rapid Repulsor Blasts, `mk5_silenced_repulsor` -> Silenced Repulsor Blast, the shared slot names
+  `hud.projecthero.ironman.ability.repulsor_blast*` / `charged_repulsor`, the I-screen `screen.projecthero.ironman_info.repulsor` /
+  `charged_repulsor`). The I page, Guidebook, HUD and Alt list all read these.
+* **Mk I:** Arm Rocket `ARM_ROCKET_DAMAGE` 16 (was 14; splash 8 unchanged). Fire Nova `FIRE_NOVA_DAMAGE` 20 (was 10),
+  `FIRE_NOVA_FIRE_TICKS` 200 = 10 s of burning (was 5 s).
+* **Mk I / Mk II standing-suit entry:** the "Climbing in: x%" action-bar readout is gone (`StandingSuitEntity.tickEntry`, lang
+  `message.projecthero.ironman.standing_suit.progress` removed). The "Mk I -- Integrity 64%" readout over a standing suit stays (it
+  was already hidden while someone climbs in).
+* **Mk II Ground Pound on the floor:** C tapped on the ground now launches you up (`POUND_LAUNCH_VY` 0.92 b/t, ~5 blocks; boot-jet
+  pose, flame + cloud) and at the top (the rise's predicted length `EraOneMk2State.riseTicks`, the motion turning down, or
+  `POUND_LAUNCH_MAX_TICKS` 20) starts the normal dive at -2.2 and pounds on landing: 16 within 4 (`POUND_AIR_*`), fall-safe
+  throughout (`Rt.poundLaunching`, cleared with the rest). `POUND_GROUND_DAMAGE` / `_RADIUS` are no longer used.
+* **Mk III Shift+X Hover Strike** (`e1mk3_hover_strike`, replaces the Hover Lock toggle): rise at `HOVER_STRIKE_RISE_VY` 0.45 easing
+  to a stop over `HOVER_STRIKE_HOVER_TICKS` 10 (0.5 s) while the suit locks onto the aim (`target` within `HOVER_STRIKE_LOCK_RANGE`
+  16, else the aim point); then a jet-dive along the line to where the target is NOW, at `HOVER_STRIKE_SPEED` 1.6 b/t by its own clock
+  (Turbo Ram pattern), `HOVER_STRIKE_OVERSHOOT` 1.5 past it, at most `HOVER_STRIKE_BLOCKS` 14, wall-clipped: `HOVER_STRIKE_DAMAGE`
+  14 to everything within `HOVER_STRIKE_WIDTH` 1.4 of the path, each once, knocked on along it (1.1) and up (0.4). From the ground or
+  the air; fall-safe; cd 6 s, 15 energy. Poses: `MK3_HOVER_STRIKE` (189, the old Hover Lock id: stabiliser stance + a red lock ring out
+  on the aim), then `MK3_FLYING_PUNCH`. The Hover Lock's synced flag, its +20% repulsor bonus (`REPULSOR_SHOT`), the big-hit
+  knock-out hook and the client `DirectionalFlight` freeze are gone.
+* **Mk III V Magnetic Pull** (`e1mk3_magnetic_pull`, replaces the Magnetic Grapple): every harmable mob (not bosses -- `KryptonianCombat.isBoss`
+  -- not players) and every loose item within `MAG_PULL_RANGE` 14 inside a `MAG_PULL_CONE_DEG` 30-degree half-angle cone round the aim
+  is yanked toward a spot `MAG_PULL_TO` 2 in front of you: `min(2.2, 0.35 + 0.12 x distance)` x (1 - knockback resistance, max 0.8) +
+  0.3 lift, navigation stopped (the Mk II pull's formula, cone-aimed). No self-pull. Nothing in the cone = "Nothing to pull", no
+  cooldown. Tractor beams to the first 6 + spark lines, field rings; cd 6 s, 8 energy. Pose `MK3_MAGNETIC_PULL` (190): both palms
+  out on the aim, then hauled back to the chest (third + first person, in-rolling field rings).
+* **Mk III Shift+Z Unibeam** (`e1mk3_unibeam`, replaces the Radar Pulse and its private marks / x1.25 / HUD flag): a 2 s
+  (`UNIBEAM_TICKS` 40) chest beam from the arc reactor along the aim (lock-assisted), `UNIBEAM_RANGE` 24, `UNIBEAM_WIDTH` 1.0, pierces:
+  **12 (`UNIBEAM_DAMAGE`) to everything on it every 0.25 s** (`UNIBEAM_PULSE_TICKS` 5; my pick over one big hit: 8 pulses = 96 on a
+  target that stays in it), first pulse with the press; cd 15 s, 30 energy. **Beam clash:** `BeamClash.report(p, from, dir, 24, 1.4,
+  0xBFEFFF)` every live tick; while `BeamClash.locked` the timer slides and nothing is dealt. New beam kind 16 (`BEAM_MK3_UNIBEAM`, a
+  thick flickering white-blue beam, re-sent every 2 ticks); `IronManBeamClient` skips kinds 16 and 11 while
+  `BeamClashClient.hidesFrom(start)` (owner-less beams). Sounds: Unibeam charge, beam crackle per pulse, beacon hum, Unibeam end. Pose
+  `MK3_UNIBEAM` (187, the old Radar id): chest thrust out, arms swept back and down, shuddering; first person both hands drop away low;
+  flaring reactor rings.
+* **Mk III Z Oil Slick, reworked** (`e1mk3_oil_slick`, now HOLD, kit cooldown / energy 0, in `skipsEnergyGate` -- it runs on oil):
+  * **Oil reserve:** `OIL_MAX` 100, `OIL_DRAIN_PER_SECOND` 5 while spraying, `OIL_RECHARGE_PER_SECOND` 3 whenever not spraying (worn
+    and working). Server value in `EraOneMk34State.P.oil`; the whole number is synced in `TonyStarkState.abilityReadyAt` under
+    `mark_iii/e1mk3_oil_level` (absent = full, written only when the whole number changes; saved, so it survives a relog). A press with
+    under `OIL_MIN_TO_SPRAY` 1 is refused ("Oil reserve empty"); running dry mid-spray stops it.
+  * **Spray:** while held, a falling stream of dark drops from the palm nozzle to where the look meets the ground, kept
+    `OIL_SPRAY_AHEAD_MIN` 1.5 .. `_MAX` 5 ahead (looked for `OIL_MAX_DROP` 8 down); every `OIL_SPRAY_EVERY_TICKS` 4 a squirt lands there:
+    it feeds the wearer's puddle whose centre is within `OIL_MERGE_DISTANCE` 1.25 (radius +`OIL_PATCH_GROW` 0.1 up to
+    `OIL_PATCH_MAX_RADIUS` 3 = 6 across, life reset) or lays a new round puddle of `OIL_PATCH_RADIUS` 2.5 (was a 4x4 square). Walking
+    lays a trail. Puddles last `OIL_PUDDLE_TICKS` 20 s from their last squirt, at most `OIL_MAX_PUDDLES` 32 per wearer (oldest first).
+    Pose `MK3_OIL_SLICK` (held): the right palm aimed down ahead with a wobble, left arm out, leaning over it.
+  * **On the oil** (unchanged rules): Slowness III + slipping, never the wearer / squadmates / pets (`HeroTargets.canHarm`), once per mob a
+    tick however many puddles overlap.
+  * **Repulsor Blast ignites it:** any Mk III Repulsor Blast / Barrage shot whose path crosses unlit oil (up to 1.6 above it), or whose
+    hit mob stands in it (`igniteUnder`), lights every puddle it touched and sets off ONE explosion where it first met the oil:
+    `OIL_EXPLOSION_DAMAGE` 10 (fire) to everything within `OIL_EXPLOSION_RADIUS` 3 (`around`: never the wearer / squad / pets), shove,
+    explosion emitter + flames + smoke + explode sound, no block damage. Any fire touching unlit oil (fire / lava blocks, a lit campfire,
+    a burning mob or projectile) still lights it, without the explosion.
+  * **Burning oil:** stays lit for the rest of its life; every mob standing in it takes `OIL_BURN_DAMAGE` 8 once a second
+    (`OIL_BURN_NEXT` per entity id, so overlapping puddles still burn once) and is set alight for `OIL_FIRE_TICKS` 4 s; fire runs on into
+    any touching puddle (edges within `OIL_SPREAD_GAP` 0.3) after `OIL_SPREAD_TICKS` 4.
+  * **The look** (`client.ironman.IronManOilRenderer`, from the new S2C `network.IronManOilPayload`: every puddle within 96 blocks every
+    5 ticks or on a change, one empty list when the last goes): a flat decal 0.018 above the ground (never blocks): near-black glossy
+    core, a translucent dark-brown rim, a ragged slowly breathing edge seeded per puddle, three patchy rainbow oil-film bands drifting
+    and hue-shifting, a sliding glint; scaled by the light level so it does not glow at night. Burning: scorched redder pool, a
+    flickering orange glow (additive) and client flames / embers / smoke / lava pops on top of the server's fire. The last second
+    fades out.
+  * Clean-up: puddles go with their owner on logout (`forget`), the spray stops on death / suit off (inactive tick), and
+    `SLICKS`, `OIL_BURN_NEXT`, `OIL_SEEN` are cleared in `ServerStateReset` (`EraOneMk34State.clearSessionState`).
+* **HUD:** a fourth top-left Meter row **"Oil (x%)"** under Reactor on the Mk III only while the reserve is below full (oil amber, red
+  under 15%); the Z cell glows brown while Z is held with oil left. The Hover Lock (X) and radar (Z) lit cells are gone. I page /
+  Guidebook: the Z line reads "hold, 8 damage, no cooldown, no energy, 5 oil/s (reserve 100, refills 3/s)" (`move.oil`), a Mk III
+  HUD paragraph (`mark_iii.hud`, `HUD_EXTRA`), passive / tips rewritten.
+* **Tests:** `EraOneMk12GameTests` (Arm Rocket 16 + splash 8, Fire Nova 20 + 10 s burning, the climb-in percent key is gone, Mk II floor
+  pound launches at 0.92 then 16 within 4 with no fall damage, air pound 16), `EraOneMk3GameTests` (kit table with the new ids /
+  numbers; oil spray 5/s, lays oil ahead with no blocks, grows to <= 3, refills 3/s, caps at 100; refuses at 0, stops when dry;
+  Slowness III, Repulsor Blast = 12 + explosion 10 then 8/s + set alight, never the wearer; fire lights it and spreads to a touching
+  puddle but not a far one; Unibeam 12 per pulse, pierces, 96 over 2 s, nothing aside, reports to BeamClash, cd; Hover Strike rises,
+  hovers 0.5 s, dives at the target for 14, nothing off the path; Magnetic Pull yanks a cow + an item in the cone, not a husk behind,
+  refuses with nothing in the cone, never a boss), `IronManEraOneCoreGameTests` drain test uses the Mk II searchlight's 1/s id.
 
 ## v0.17.7 -- Mark 1 round 2 (HUD, Heat, Scrap Mine, standing eject)
 

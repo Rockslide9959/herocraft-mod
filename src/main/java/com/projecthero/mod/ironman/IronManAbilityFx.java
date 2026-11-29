@@ -200,16 +200,16 @@ public final class IronManAbilityFx {
 	public static final int MK3_DIVE = 184;
 	/** Dive Strike impact: one-knee landing, the fist on the ground. */
 	public static final int MK3_DIVE_SLAM = 185;
-	/** Oil Slick: a little hop, the boots kicked forward spraying. */
+	/** Oil Slick (held, round 3): the right palm aimed down ahead spraying, the left arm out for balance, knees bent. */
 	public static final int MK3_OIL_SLICK = 186;
-	/** Radar Pulse: two fingers to the helmet temple, the other arm swept out. */
-	public static final int MK3_RADAR = 187;
+	/** Unibeam (held, round 3; was the Radar Pulse): chest thrust out, arms swept back and down, head up. */
+	public static final int MK3_UNIBEAM = 187;
 	/** Jet Boost: arms locked down and back, body leaning into it. */
 	public static final int MK3_JET_BOOST = 188;
-	/** Hover Lock (held): palms down at the hips, legs together, steady. */
-	public static final int MK3_HOVER_LOCK = 189;
-	/** Magnetic Grapple: the left forearm thrown out on the aim, the right hand pulling the line. */
-	public static final int MK3_GRAPPLE = 190;
+	/** Hover Strike's hover (held, round 3; was the Hover Lock): palms down at the hips, legs together, rising. */
+	public static final int MK3_HOVER_STRIKE = 189;
+	/** Magnetic Pull (round 3; was the Grapple): both palms thrown out on the aim, then hauled back to the chest. */
+	public static final int MK3_MAGNETIC_PULL = 190;
 	/** Power Tap (held): both palms down to the ground / out, drawing the arcs in. */
 	public static final int MK3_POWER_TAP = 191;
 	/** Turbo Ram: right shoulder first, head tucked, arms back. */
@@ -224,9 +224,9 @@ public final class IronManAbilityFx {
 	public static final int MK3_PUNCH_TICKS = 10;
 	public static final int MK3_SLAM_TICKS = 16;
 	public static final int MK3_OIL_TICKS = 12;
-	public static final int MK3_RADAR_TICKS = 16;
+	public static final int MK3_UNIBEAM_POSE_TICKS = 8;
 	public static final int MK3_BOOST_TICKS = 12;
-	public static final int MK3_GRAPPLE_TICKS = 14;
+	public static final int MK3_PULL_TICKS = 14;
 	public static final int MK3_RAM_TICKS = 14;
 	public static final int MK3_FOLD_TICKS = 20;
 

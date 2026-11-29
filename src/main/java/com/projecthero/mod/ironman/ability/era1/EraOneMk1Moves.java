@@ -87,8 +87,8 @@ public final class EraOneMk1Moves {
 	/** v0.17.7 (user): the stream melts snow / ice and burns cobwebs where it is aimed -- a pass every 10 ticks, up to 6 blocks. */
 	public static final int FLAME_MELT_EVERY = 10;
 	public static final int FLAME_MELT_MAX_BLOCKS = 6;
-	/** v0.17.7 (user) Arm Rocket: 14 direct, 8 to everything within 3 blocks of the blast; flies straight at 1.6 blocks a tick. */
-	public static final float ARM_ROCKET_DAMAGE = 14f;
+	/** v0.17.7 (user) Arm Rocket: 16 direct (round 3, was 14), 8 to everything within 3 blocks of the blast; flies straight at 1.6 b/t. */
+	public static final float ARM_ROCKET_DAMAGE = 16f;
 	public static final float ARM_ROCKET_SPLASH_DAMAGE = 8f;
 	public static final float ARM_ROCKET_RADIUS = 3.0f;
 	public static final double ARM_ROCKET_SPEED = 1.6;
@@ -102,10 +102,10 @@ public final class EraOneMk1Moves {
 	public static final double SCRAP_SMALL_MAX_HEIGHT = 2.0;
 	public static final double SCRAP_SMALL_MAX_WIDTH = 1.5;
 	public static final double SCRAP_KNOCK = 1.1;
-	/** v0.17.7 (user) Fire Nova: 10 + 5 s burning to everything within 5 blocks; the ring rolls out over 8 ticks. */
-	public static final float FIRE_NOVA_DAMAGE = 10f;
+	/** v0.17.7 (user) Fire Nova: 20 + 10 s burning (round 3, was 10 + 5 s) to everything within 5 blocks; the ring rolls out over 8 ticks. */
+	public static final float FIRE_NOVA_DAMAGE = 20f;
 	public static final double FIRE_NOVA_RADIUS = 5.0;
-	public static final int FIRE_NOVA_FIRE_TICKS = 100;
+	public static final int FIRE_NOVA_FIRE_TICKS = 10 * 20;
 	public static final double FIRE_NOVA_KNOCK = 0.6;
 	public static final int FIRE_NOVA_RING_TICKS = 8;
 

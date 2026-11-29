@@ -496,10 +496,7 @@ public class StandingSuitEntity extends Entity {
 		if (t == STEP_START + 4) {
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8f, 0.8f);
 		}
-		if (t % 10 == 0 && t < ENTRY_TICKS) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.progress",
-					Math.round(100f * t / ENTRY_TICKS)).withStyle(ChatFormatting.AQUA), true);
-		}
+		// v0.17.7 round 3 (user: "remove climb percent for mark 1 and mark 2 suit entry"): no "Climbing in: x%" readout any more
 		if (t >= ENTRY_TICKS) {
 			finishEntry(sl, p);
 		}

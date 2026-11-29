@@ -256,9 +256,9 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 (user): the forearm rocket flies straight -- 14 to what it hits, 8 to everything within 3 blocks of the blast. */
+	/** v0.17.7 (user): the forearm rocket flies straight -- 16 to what it hits (round 3, was 14), 8 to everything within 3 blocks of the blast. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_arm_rocket", timeoutTicks = 100)
-	public void mkOneArmRocketHitsFourteenAndSplashesEight(GameTestHelper h) {
+	public void mkOneArmRocketHitsSixteenAndSplashesEight(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
 		Spider target = dummy(h, new BlockPos(4, 1, 3));
 		Spider close = dummy(h, new BlockPos(4, 1, 5)); // 2 blocks to the side of the target
@@ -267,7 +267,8 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertTrue(fire(p, mk1(), 2, true), "Arm Rocket fires");
 		h.assertFalse(TonyStark.abilityReady(p, "mark_1", "e1mk1_arm_rocket"), "its 6 s cooldown runs");
 		h.runAfterDelay(15, () -> {
-			near(h, dealt(target), EraOneMk1Moves.ARM_ROCKET_DAMAGE, "14 to what it hits");
+			near(h, dealt(target), EraOneMk1Moves.ARM_ROCKET_DAMAGE, "16 to what it hits");
+			h.assertTrue(EraOneMk1Moves.ARM_ROCKET_DAMAGE == 16f, "Arm Rocket is 16");
 			near(h, dealt(close), EraOneMk1Moves.ARM_ROCKET_SPLASH_DAMAGE, "8 to a mob 2 blocks from the blast");
 			h.assertTrue(dealt(far) < EPS, "nothing past 3 blocks, took " + dealt(far));
 			h.assertTrue(p.getHealth() >= p.getMaxHealth() - EPS, "never the player");
@@ -342,9 +343,9 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.17.7 (user): 10 + burning to everything within 5 blocks; nothing further out; no fire left on the ground. */
+	/** v0.17.7 (user) round 3: 20 + 10 s burning to everything within 5 blocks; nothing further out; no fire left on the ground. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_nova", timeoutTicks = 60)
-	public void mkOneFireNovaBurnsTenWithinFive(GameTestHelper h) {
+	public void mkOneFireNovaBurnsTwentyWithinFiveForTenSeconds(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
 		BlockPos at = h.absolutePos(new BlockPos(1, 1, 1));
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
@@ -352,9 +353,11 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		Spider edge = dummy(h, new BlockPos(5, 1, 3)); // about 3.6 blocks off
 		Spider far = dummy(h, new BlockPos(6, 1, 6)); // over 6 blocks off
 		h.assertTrue(fire(p, mk1(), 4, true), "Fire Nova goes off");
-		near(h, dealt(in), EraOneMk1Moves.FIRE_NOVA_DAMAGE, "10 close in");
-		near(h, dealt(edge), EraOneMk1Moves.FIRE_NOVA_DAMAGE, "10 further out, inside 5");
-		h.assertTrue(in.getRemainingFireTicks() > 0 && edge.getRemainingFireTicks() > 0, "and set burning");
+		near(h, dealt(in), EraOneMk1Moves.FIRE_NOVA_DAMAGE, "20 close in");
+		h.assertTrue(EraOneMk1Moves.FIRE_NOVA_DAMAGE == 20f && EraOneMk1Moves.FIRE_NOVA_FIRE_TICKS == 200, "Fire Nova 20, 10 s burning");
+		near(h, dealt(edge), EraOneMk1Moves.FIRE_NOVA_DAMAGE, "20 further out, inside 5");
+		h.assertTrue(in.getRemainingFireTicks() >= EraOneMk1Moves.FIRE_NOVA_FIRE_TICKS - 2 && edge.getRemainingFireTicks() >= EraOneMk1Moves.FIRE_NOVA_FIRE_TICKS - 2,
+				"and set burning for 10 s, got " + in.getRemainingFireTicks());
 		h.assertTrue(dealt(far) < EPS && far.getRemainingFireTicks() <= 0, "nothing past 5 blocks");
 		h.assertTrue(p.getHealth() >= p.getMaxHealth() - EPS, "never the player");
 		h.runAfterDelay(EraOneMk1Moves.FIRE_NOVA_RING_TICKS + 2, () -> {
@@ -585,6 +588,10 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		near(h, StandingSuitEntity.openAt(0, StandingSuitEntity.OPEN_SWING_TICKS), 1f, "helmet panel open first");
 		near(h, StandingSuitEntity.openAt(3, StandingSuitEntity.OPEN_SWING_TICKS), 0f, "boots panel still shut then");
 		h.assertTrue(StandingSuitEntity.ENTRY_TICKS == 200, "the whole climb in is 10 s");
+		// v0.17.7 round 3 (user: "remove climb percent for mark 1 and mark 2 suit entry"): no "Climbing in: x%" readout
+		net.minecraft.locale.Language lang = net.minecraft.locale.Language.getInstance();
+		h.assertTrue(!lang.has("message.projecthero.ironman.standing_suit.entering")
+				|| !lang.has("message.projecthero.ironman.standing_suit.progress"), "the climb-in percent readout is gone");
 		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS / 2, () -> {
 			h.assertTrue(s.isAlive() && !IronManArmor.wearingAnyIronMan(p), "not suited at 5 s");
 		});
@@ -1019,18 +1026,33 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pound", timeoutTicks = 60)
-	public void mkTwoGroundPoundSixteenFromTheAirTenOnTheGround(GameTestHelper h) {
+	public void mkTwoGroundPoundOnTheFloorLaunchesThenPoundsSixteenWithinFour(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(3, 1, 3));
 		Spider far = dummy(h, new BlockPos(6, 1, 3));
-		// on the ground: a tap of C slams right there, 10 within 3
+		// round 3: on the floor a tap of C launches up first (no slam yet), then dives from the top and pounds 16 within 4
 		fire(p, mk2(), 6, false);
-		near(h, dealt(s), EraOneMk2Moves.POUND_GROUND_DAMAGE, "10 within 3 on the ground");
-		h.assertTrue(dealt(far) < EPS, "nothing 4+ blocks out");
+		h.assertTrue(EraOneMk2State.pounding(p) && Math.abs(p.getDeltaMovement().y - EraOneMk2Moves.POUND_LAUNCH_VY) < 0.05,
+				"launched up at " + EraOneMk2Moves.POUND_LAUNCH_VY + ", got " + p.getDeltaMovement());
+		h.assertTrue(dealt(s) < EPS, "no slam on the way up");
 		h.assertFalse(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.POUND_ID), "its own cooldown started");
 		h.assertFalse(EraOneMk12State.overloadArmed(p), "a tap is not the overload");
+		p.fallDistance = 30f;
+		h.runAfterDelay(EraOneMk2Moves.POUND_LAUNCH_MAX_TICKS + 4, () -> {
+			h.assertFalse(EraOneMk2State.pounding(p), "dived from the top and pounded");
+			h.assertTrue(p.fallDistance == 0f, "no fall damage");
+			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "16 within 4 after the launch");
+			h.assertTrue(dealt(far) < EPS, "nothing past 4");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pound", timeoutTicks = 60)
+	public void mkTwoGroundPoundSixteenFromTheAir(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		Spider s = dummy(h, new BlockPos(3, 1, 3));
 		// from the air: a dive, 16 within 4, fall-safe
-		clearCooldown(p, EraOneMk2Moves.POUND_ID);
 		s.setHealth(HP);
 		BlockPos air = h.absolutePos(new BlockPos(1, 5, 3));
 		p.teleportTo(air.getX() + 0.5, air.getY(), air.getZ() + 0.5);

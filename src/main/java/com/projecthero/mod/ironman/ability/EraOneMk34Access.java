@@ -27,6 +27,7 @@ public final class EraOneMk34Access {
 	public static final int BEAM_PULSE = IronManComicFx.BEAM_PULSE;
 	public static final int BEAM_LIGHT = IronManComicFx.BEAM_LIGHT;
 	public static final int BEAM_TRACTOR = IronManComicFx.BEAM_TRACTOR;
+	public static final int BEAM_MK3_UNIBEAM = IronManComicFx.BEAM_MK3_UNIBEAM;
 
 	private EraOneMk34Access() {
 	}

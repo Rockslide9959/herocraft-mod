@@ -59,6 +59,8 @@ import net.minecraft.world.phys.EntityHitResult;
 public final class IronManHud {
 	/** Cooldown sweep bookkeeping: key -> {readyAt, remaining when first seen}. */
 	private static final Map<String, long[]> CD_SEEN = new HashMap<>();
+	/** v0.17.7 round 3: the Mk III Oil bar's colour (a dark oil amber). */
+	private static final int OIL_COLOUR = 0xFFB08A48;
 
 	private IronManHud() {
 	}
@@ -216,6 +218,17 @@ public final class IronManHud {
 					: hFrac >= 0.6f ? IronManGui.ORANGE : IronManGui.AMBER;
 			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.heat"), pctText(hFrac), hFrac, hColour, label,
 					overheated ? IronManGui.RED : hColour));
+		}
+		// v0.17.7 round 3 (user: "player has oil reserves in this armour, max 100"): the Mk III's Oil, a Meter row under Reactor
+		// only while the reserve is below full (oil amber, red under 15%)
+		if (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)) {
+			float oil = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.oilSynced(state);
+			if (oil < com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MAX) {
+				float oFrac = IronManUiLayout.clamp01(oil / com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MAX);
+				int oColour = oFrac < 0.15f ? IronManGui.RED : OIL_COLOUR;
+				rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.oil"), pctText(oFrac), oFrac, oColour, label,
+						oColour));
+			}
 		}
 
 		// ---- notes: exact values, the absorb share, the reactor's regen
@@ -646,15 +659,17 @@ public final class IronManHud {
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.skatesOn(player);
 		boolean mk2Light = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 4
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.searchlightOn(state, suitId);
-		// v0.17.7 (user) Mk III: the X box lit while the Hover Lock is on, the Z box while the radar mark is up
-		boolean mk3Lit = o + 1 == 3 && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.hoverLocked(state, suitId, now)
-				|| o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.radarLit(state, suitId, now);
+		// v0.17.7 round 3 (user) Mk III: the Z box lit (an oil-brown wash) while Z is held spraying with oil left (the Hover Lock /
+		// radar flags went with those moves)
+		boolean mk3Lit = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)
+				&& Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.oilSynced(state) >= com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MIN_TO_SPRAY;
 		VanillaHudExtras.icon(s, i, new ItemStack(shown.icon()));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
 				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit) && !offline);
 		if (mk3Lit && !offline) {
-			VanillaHudExtras.tint(s, i, o + 1 == 3 ? 0x3060D0FF : 0x30FF5040);
+			VanillaHudExtras.tint(s, i, 0x40A07838);
 		}
 		if ((mk2Skates || mk2Light) && !offline) {
 			VanillaHudExtras.tint(s, i, mk2Skates ? 0x30FFC040 : 0x30FFF0B0);

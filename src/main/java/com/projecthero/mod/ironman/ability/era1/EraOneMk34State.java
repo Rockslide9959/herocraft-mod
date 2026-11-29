@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.16.7 Era I (user): everything the Mk III Classic and Mk IV Hydro moves leave RUNNING -- v0.17.7 (user) Mk III: the
- * Repulsor Barrage, the Dive Strike, Oil Slick patches, the Radar mark, Hover Lock, the Magnetic Grapple, the Power Tap, the
+ * Repulsor Blast Barrage, the Dive Strike, the oil reserve and Oil Slick puddles, the Hover Strike, the Unibeam (round 3), the Power Tap, the
  * Turbo Ram, the C hold and fall safety; Mk IV: Ballast, the Bubble Shield, the
  * Headlamps (and the light blocks they place), thrown Depth Charges and laid Mines.
  *
@@ -72,22 +72,30 @@ public final class EraOneMk34State {
 	}
 
 	/**
-	 * v0.17.7 (user) Mk III Oil Slick: a square patch of oil on the ground (particles only -- no blocks are ever placed),
-	 * {@code until} the tick it dries up; {@code burningUntil} > 0 once something lit it.
+	 * v0.17.7 (user) Mk III Oil Slick -- round 3: one sprayed puddle of oil on the ground (a round patch; drawn by the client as a
+	 * decal from {@code IronManOilPayload}, no blocks are ever placed), {@code radius} grows as more is sprayed onto it,
+	 * {@code until} the tick it dries up (pushed back by every squirt); {@code ignitedAt} > 0 once it burns.
 	 */
 	static final class Slick {
+		final int id;
 		final UUID owner;
 		final ResourceKey<Level> dim;
 		final Vec3 centre;
-		final long until;
-		long burningUntil;
-		long nextBurn;
+		double radius;
+		long until;
+		long ignitedAt;
 
-		Slick(UUID owner, ResourceKey<Level> dim, Vec3 centre, long until) {
+		Slick(UUID owner, ResourceKey<Level> dim, Vec3 centre, double radius, long until) {
+			this.id = nextSlickId++;
 			this.owner = owner;
 			this.dim = dim;
 			this.centre = centre;
+			this.radius = radius;
 			this.until = until;
+		}
+
+		boolean burning() {
+			return ignitedAt > 0L;
 		}
 	}
 
@@ -103,20 +111,27 @@ public final class EraOneMk34State {
 		boolean diveFromAir;
 		long diveStart;
 		Vec3 diveTarget;
-		/** No fall damage until this tick (Jet Boost, Dive Strike, Grapple, the flying punch, Turbo Ram). */
+		/** No fall damage until this tick (Jet Boost, Dive Strike, Hover Strike, the flying punch, Turbo Ram). */
 		long fallSafeUntil;
 		long fallSafeStart;
-		/** Hover Lock: on, the spot it holds, when the synced HUD flag is next refreshed. */
-		boolean hoverLock;
-		Vec3 hoverPos;
-		long hoverNextFlag;
-		/** Radar Pulse: the marked mob and until when. */
-		int radarMark = -1;
-		long radarMarkUntil;
-		/** Magnetic Grapple: the block point being pulled to (or null), the mob being yanked (-1), started when. */
-		Vec3 grappleAnchor;
-		int grappleMob = -1;
-		long grappleStart;
+		/** Hover Strike (round 3): 0 none / 1 hovering / 2 diving, started when, the lock, the dash path and what it hit. */
+		int strikePhase;
+		long strikeStart;
+		int strikeTarget = -1;
+		Vec3 strikePoint;
+		Vec3 strikeFrom;
+		Vec3 strikeDir;
+		double strikeLen;
+		int strikeTick;
+		final java.util.Set<Integer> strikeHit = new java.util.HashSet<>();
+		/** Unibeam (round 3): started when (0 = off; slides forward while a beam clash holds it), the last tick stepped. */
+		long unibeamStart;
+		long unibeamLast;
+		/** Oil Slick (round 3): the reserve (read from the synced copy on first use), Z held, spraying since. */
+		float oil;
+		boolean oilLoaded;
+		boolean oilHeld;
+		long oilSprayStart;
 		/** Power Tap: channel start (0 = none), where you stood, next to redstone at the start. */
 		long tapStart;
 		Vec3 tapPos;
@@ -148,8 +163,15 @@ public final class EraOneMk34State {
 	private static final Map<UUID, P> STATE = new HashMap<>();
 	static final List<Charge> CHARGES = new ArrayList<>();
 	static final List<Mine> MINES = new ArrayList<>();
-	/** v0.17.7 (user) Mk III: the Oil Slick patches (cleared with the session, per owner on logout). */
+	/** v0.17.7 (user) Mk III: the Oil Slick puddles (cleared with the session, per owner on logout). */
 	static final List<Slick> SLICKS = new ArrayList<>();
+	/** Round 3: when each mob standing in burning oil next takes its 8 (entity id -> tick), so overlapping puddles burn once. */
+	static final Map<Integer, Long> OIL_BURN_NEXT = new HashMap<>();
+	/** Round 3: players last sent a non-empty puddle list (they get one empty list when the oil near them is gone). */
+	static final java.util.Set<UUID> OIL_SEEN = new java.util.HashSet<>();
+	/** Round 3: a puddle was laid / grew / lit / dried up since the last sync. */
+	static boolean oilDirty;
+	static int nextSlickId = 1;
 
 	private static boolean initialized;
 
@@ -169,6 +191,9 @@ public final class EraOneMk34State {
 		CHARGES.clear();
 		MINES.clear();
 		SLICKS.clear();
+		OIL_BURN_NEXT.clear();
+		OIL_SEEN.clear();
+		oilDirty = false;
 	}
 
 	static P of(ServerPlayer p) {
@@ -187,7 +212,10 @@ public final class EraOneMk34State {
 		}
 		CHARGES.removeIf(c -> c.owner.equals(id));
 		MINES.removeIf(m -> m.owner.equals(id));
-		SLICKS.removeIf(sl -> sl.owner.equals(id));
+		if (SLICKS.removeIf(sl -> sl.owner.equals(id))) {
+			oilDirty = true;
+		}
+		OIL_SEEN.remove(id);
 	}
 
 	private static void removeAllLights(MinecraftServer server) {
@@ -218,6 +246,9 @@ public final class EraOneMk34State {
 		}
 		if (!SLICKS.isEmpty()) {
 			EraOneMk3Moves.tickSlicks(server);
+		}
+		if (!SLICKS.isEmpty() || !OIL_SEEN.isEmpty() || oilDirty) {
+			EraOneMk3Moves.syncOil(server);
 		}
 	}
 

@@ -167,8 +167,8 @@ public final class IronManComicKit {
 				hold("e1mk2_ground_pound", 0, com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.POUND_AIR_DAMAGE, Items.ANVIL));
 
 		// MK III CLASSIC: the comics' Model 02 era -- red and gold, light, true flight, repulsors, magnetic tricks, the briefcase
-		// fold, recharging from electricity. v0.17.7 (user) moveset: R Repulsor Ray / hold Repulsor Barrage, G Servo Punch / Dive
-		// Strike, X Jet Boost / Hover Lock (toggle, 1/s), Z Oil Slick / Radar Pulse, V Magnetic Grapple / Power Tap, C tap Turbo
+		// fold, recharging from electricity. v0.17.7 (user) moveset: R Repulsor Blast / hold Repulsor Blast Barrage, G Servo Punch /
+		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Magnetic Pull / Power Tap, C tap Turbo
 		// Ram / hold Reactor Overload; Shift+C folds the suit into a Stark attache case. Every number is a named constant in
 		// EraOneMk3Moves; C is a HOLD key with no kit cooldown or energy (the tap and the hold each check and pay their own).
 		kit6("mark_iii",
@@ -176,11 +176,13 @@ public final class IronManComicKit {
 						en(hold("e1mk3_repulsor_barrage", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_ENERGY)),
 				key(en(tap("e1mk3_servo_punch", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_DAMAGE, Items.STICKY_PISTON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_ENERGY),
 						en(tap("e1mk3_dive_strike", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_DAMAGE, Items.MACE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_ENERGY)),
+				// v0.17.7 round 3 (user): Shift+X Hover Strike (was Hover Lock), Z = HOLD Oil Slick on its own oil reserve (no kit
+				// cooldown / energy, in skipsEnergyGate), Shift+Z Unibeam (was Radar Pulse), V Magnetic Pull (was Magnetic Grapple)
 				key(en(tap("e1mk3_jet_boost", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_ENERGY),
-						enPerSecond(tap("e1mk3_hover_lock", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_TOGGLE_COOLDOWN_TICKS, 0f, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_ENERGY_PER_SECOND)),
-				key(en(tap("e1mk3_oil_slick", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ENERGY),
-						en(tap("e1mk3_radar_pulse", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RADAR_COOLDOWN_TICKS, 0f, Items.RECOVERY_COMPASS), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RADAR_ENERGY)),
-				key(en(tap("e1mk3_magnetic_grapple", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.GRAPPLE_COOLDOWN_TICKS, 0f, Items.TRIPWIRE_HOOK), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.GRAPPLE_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_DAMAGE, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ENERGY)),
+				key(hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_COOLDOWN_TICKS, 0f, Items.LODESTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ENERGY),
 						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 

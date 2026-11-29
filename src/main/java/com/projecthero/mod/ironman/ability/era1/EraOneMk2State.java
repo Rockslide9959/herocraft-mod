@@ -117,6 +117,8 @@ public final class EraOneMk2State {
 		/** Ground Pound: diving. */
 		boolean pounding;
 		long poundStart;
+		/** Round 3: the floor Ground Pound's launch up is running (the dive starts at its top). */
+		boolean poundLaunching;
 		/** The C key (tap = Ground Pound, hold 1 s = Reactor Overload). */
 		long cDownAt;
 		boolean cHeld;
@@ -749,6 +751,7 @@ public final class EraOneMk2State {
 		r.swinging = false;
 		r.swingSafeUntil = 0L;
 		r.pounding = false;
+		r.poundLaunching = false;
 		r.jetsSafeUntil = 0L;
 		r.deflectUntil = 0L;
 		foldSkates(p, r, false);

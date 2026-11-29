@@ -49,6 +49,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(ThorWeaponTogglePayload.TYPE, ThorWeaponTogglePayload.CODEC); // v0.15.3
 		PayloadTypeRegistry.playC2S().register(FlightAttitudePayload.TYPE, FlightAttitudePayload.CODEC); // v0.16.2
 		PayloadTypeRegistry.playS2C().register(IronManBeamPayload.TYPE, IronManBeamPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(IronManOilPayload.TYPE, IronManOilPayload.CODEC); // v0.17.7 round 3: Mk III oil puddles
 		PayloadTypeRegistry.playS2C().register(IronManLockPayload.TYPE, IronManLockPayload.CODEC); // v0.14.26
 		PayloadTypeRegistry.playS2C().register(IronManComicMarkPayload.TYPE, IronManComicMarkPayload.CODEC); // v0.16.1 comic kit
 		PayloadTypeRegistry.playS2C().register(IronManPosePayload.TYPE, IronManPosePayload.CODEC); // v0.14.26

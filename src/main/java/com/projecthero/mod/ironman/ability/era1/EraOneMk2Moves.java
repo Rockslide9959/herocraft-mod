@@ -201,6 +201,13 @@ public final class EraOneMk2Moves {
 	public static final double POUND_MIN_AIR = 1.2;
 	public static final double POUND_DIVE_VY = -2.2;
 	public static final int POUND_MAX_TICKS = 60;
+	/**
+	 * v0.17.7 round 3 (user): used on the floor it launches you up first ({@code POUND_LAUNCH_VY} 0.92 b/t, ~5 blocks), then at
+	 * the top (the rise's predicted length, or the motion turning down) dives and pounds like the air one: 16 within 4. Fall-safe.
+	 */
+	public static final double POUND_LAUNCH_VY = 0.92;
+	/** The launch never waits longer than this for its top. */
+	public static final int POUND_LAUNCH_MAX_TICKS = 20;
 	/** v0.17.7 (user): C held this long (1 s) is the Mk I's Reactor Overload (its own 20 s cooldown and 50 energy). */
 	public static final int OVERLOAD_HOLD_TICKS = 20;
 	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
@@ -1012,16 +1019,30 @@ public final class EraOneMk2Moves {
 		return !p.onGround() && EraOneMk12State.groundGap(p, POUND_MIN_AIR + 0.8) >= POUND_MIN_AIR;
 	}
 
-	/** From the air: the suit drives straight down and slams on landing. On the ground: a slam right where you stand. */
+	/**
+	 * From the air: the suit drives straight down and slams on landing. On the ground (round 3): the boot jets launch you up
+	 * ~5 blocks first, then the same dive and slam from the top (16 within 4).
+	 */
 	private static void groundPound(ServerPlayer p, IronManSuit suit) {
 		Rt r = EraOneMk2State.rt(p, suit);
-		if (!airborne(p)) {
-			slam(p, false);
-			return;
-		}
 		r.pounding = true;
 		r.poundStart = p.level().getGameTime();
 		p.resetFallDistance();
+		if (!airborne(p)) {
+			r.poundLaunching = true;
+			IronManComicAccess.launch(p, new Vec3(p.getDeltaMovement().x * 0.2, POUND_LAUNCH_VY, p.getDeltaMovement().z * 0.2));
+			IronManComicAccess.pose(p, IronManAbilityFx.MK2_BOOT_JETS, IronManAbilityFx.MK2_BOOT_JETS_TICKS);
+			IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 0.9f);
+			ServerLevel level = IronManComicAccess.level(p);
+			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 18, 0.2, 0.05, 0.2, 0.06);
+			level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 10, 0.3, 0.05, 0.3, 0.05);
+			return;
+		}
+		r.poundLaunching = false;
+		startDive(p);
+	}
+
+	private static void startDive(ServerPlayer p) {
 		IronManComicAccess.launch(p, new Vec3(p.getDeltaMovement().x * 0.3, POUND_DIVE_VY, p.getDeltaMovement().z * 0.3));
 		IronManComicAccess.pose(p, IronManAbilityFx.MK2_POUND_DIVE, 14);
 		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 0.6f);
@@ -1029,8 +1050,22 @@ public final class EraOneMk2Moves {
 
 	static void poundTick(ServerPlayer p, Rt r, long now) {
 		p.resetFallDistance();
-		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_POUND_DIVE);
 		ServerLevel level = IronManComicAccess.level(p);
+		if (r.poundLaunching) {
+			long age = now - r.poundStart;
+			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() - 0.1, p.getZ(), 3, 0.12, 0.05, 0.12, 0.02);
+			boolean top = age > 3 && (p.getDeltaMovement().y <= 0.0 || age >= EraOneMk2State.riseTicks(POUND_LAUNCH_VY))
+					|| age >= POUND_LAUNCH_MAX_TICKS;
+			if (!top) {
+				return;
+			}
+			// the top of the launch: the dive starts here and pounds as if from the air
+			r.poundLaunching = false;
+			r.poundStart = now;
+			startDive(p);
+			return;
+		}
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_POUND_DIVE);
 		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.5, p.getZ(), 4, 0.2, 0.3, 0.2, 0.02);
 		level.sendParticles(GOLD, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.2, 0.4, 0.2, 0.0);
 		boolean landed = p.onGround() || p.isInWater() || EraOneMk12State.groundGap(p, 2.0) < 0.6 || now - r.poundStart >= POUND_MAX_TICKS;

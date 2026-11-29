@@ -144,29 +144,33 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	public void mk3KitIsTheApprovedTable(GameTestHelper h) {
 		IronManComicKit.Kit kit = IronManComicKit.kit(MK3);
 		String[][] ids = { { "e1mk3_repulsor", "e1mk3_repulsor_barrage" }, { "e1mk3_servo_punch", "e1mk3_dive_strike" },
-				{ "e1mk3_jet_boost", "e1mk3_hover_lock" }, { "e1mk3_oil_slick", "e1mk3_radar_pulse" },
-				{ "e1mk3_magnetic_grapple", "e1mk3_power_tap" } };
+				{ "e1mk3_jet_boost", "e1mk3_hover_strike" }, { "e1mk3_oil_slick", "e1mk3_unibeam" },
+				{ "e1mk3_magnetic_pull", "e1mk3_power_tap" } };
 		for (int slot = 1; slot <= 5; slot++) {
 			h.assertTrue(kit.key(slot).tap().id().equals(ids[slot - 1][0]) && kit.key(slot).shift().id().equals(ids[slot - 1][1]),
 					"key " + slot + " is " + ids[slot - 1][0] + " / " + ids[slot - 1][1]);
 		}
 		h.assertTrue(kit.key(6).tap().id().equals(EraOneMk3Moves.RAM_ID) && kit.key(6).shift() == null, "C = Turbo Ram (Shift+C = the fold)");
-		h.assertTrue(IronManComicKit.byId("e1mk3_unibeam") == null && IronManComicKit.byId("e1mk3_targeting_hud") == null, "old moves gone");
+		h.assertTrue(IronManComicKit.byId("e1mk3_targeting_hud") == null && IronManComicKit.byId("e1mk3_hover_lock") == null
+				&& IronManComicKit.byId("e1mk3_radar_pulse") == null && IronManComicKit.byId("e1mk3_magnetic_grapple") == null, "old moves gone");
+		h.assertTrue(IronManComicKit.byId(EraOneMk3Moves.OIL_ID).input() == IronManComicKit.Input.HOLD, "Z is held to spray");
 		h.assertTrue(EraOneMk3Moves.REPULSOR_DAMAGE == 12f && EraOneMk3Moves.REPULSOR_COOLDOWN_TICKS == 20, "Repulsor 12, cd 1 s");
 		h.assertTrue(EraOneMk3Moves.BARRAGE_SHOTS == 5 && EraOneMk3Moves.BARRAGE_SHOT_DAMAGE == 5f && EraOneMk3Moves.BARRAGE_COOLDOWN_TICKS == 120
 				&& (EraOneMk3Moves.BARRAGE_SHOTS - 1) * EraOneMk3Moves.BARRAGE_INTERVAL_TICKS < 20, "Barrage 5 x 5 within 1 s, cd 6 s");
 		h.assertTrue(EraOneMk3Moves.SERVO_PUNCH_DAMAGE == 14f && EraOneMk3Moves.SERVO_PUNCH_COOLDOWN_TICKS == 40, "Servo Punch 14, cd 2 s");
 		h.assertTrue(EraOneMk3Moves.DIVE_DAMAGE == 16f && EraOneMk3Moves.DIVE_RADIUS == 4.0 && EraOneMk3Moves.DIVE_GROUND_RADIUS == 3.0
 				&& EraOneMk3Moves.DIVE_COOLDOWN_TICKS == 160, "Dive Strike 16 within 4 (3 on the ground), cd 8 s");
-		h.assertTrue(EraOneMk3Moves.OIL_TICKS == 120 && EraOneMk3Moves.OIL_COOLDOWN_TICKS == 240 && EraOneMk3Moves.OIL_BURN_DAMAGE == 8f,
-				"Oil Slick 6 s, cd 12 s, 8/s burning");
-		h.assertTrue(EraOneMk3Moves.RADAR_COOLDOWN_TICKS == 300 && EraOneMk3Moves.RADAR_MARK_BONUS == 1.25f, "Radar cd 15 s, +25%");
+		h.assertTrue(EraOneMk3Moves.OIL_MAX == 100f && EraOneMk3Moves.OIL_DRAIN_PER_SECOND == 5f && EraOneMk3Moves.OIL_RECHARGE_PER_SECOND == 3f
+				&& EraOneMk3Moves.OIL_BURN_DAMAGE == 8f && EraOneMk3Moves.OIL_PATCH_RADIUS > 2.0, "Oil: 100, 5/s, +3/s, 8/s burning, bigger puddles");
+		h.assertTrue(EraOneMk3Moves.UNIBEAM_DAMAGE == 12f && EraOneMk3Moves.UNIBEAM_TICKS == 40 && EraOneMk3Moves.UNIBEAM_PULSE_TICKS == 5
+				&& EraOneMk3Moves.UNIBEAM_RANGE == 24.0, "Unibeam 12 every 0.25 s for 2 s, 24 blocks");
+		h.assertTrue(EraOneMk3Moves.HOVER_STRIKE_DAMAGE == 14f, "Hover Strike 14");
 		h.assertTrue(EraOneMk3Moves.TURBO_RAM_DAMAGE == 15f && EraOneMk3Moves.TURBO_RAM_COOLDOWN_TICKS == 140, "Turbo Ram 15, cd 7 s");
 		h.assertTrue(IronManComicKit.energyCost("e1mk3_repulsor") == 8f && IronManComicKit.energyCost("e1mk3_repulsor_barrage") == 4f
 				&& IronManComicKit.energyCost("e1mk3_servo_punch") == 10f && IronManComicKit.energyCost("e1mk3_dive_strike") == 20f
-				&& IronManComicKit.energyCost("e1mk3_oil_slick") == 15f && IronManComicKit.energyCost("e1mk3_radar_pulse") == 15f
-				&& IronManComicKit.energyCost("e1mk3_jet_boost") == 8f && IronManComicKit.energyPerSecond("e1mk3_hover_lock") == 1f
-				&& IronManComicKit.energyCost("e1mk3_magnetic_grapple") == 8f && IronManComicKit.energyCost(EraOneMk3Moves.POWER_TAP_ID) == 0f,
+				&& IronManComicKit.energyCost(EraOneMk3Moves.OIL_ID) == 0f && IronManComicKit.energyCost(EraOneMk3Moves.UNIBEAM_ID) == 30f
+				&& IronManComicKit.energyCost("e1mk3_jet_boost") == 8f && IronManComicKit.energyCost(EraOneMk3Moves.HOVER_STRIKE_ID) == 15f
+				&& IronManComicKit.energyCost(EraOneMk3Moves.MAG_PULL_ID) == 8f && IronManComicKit.energyCost(EraOneMk3Moves.POWER_TAP_ID) == 0f,
 				"the Mk I-style low energy costs");
 		h.succeed();
 	}
@@ -274,27 +278,77 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		});
 	}
 
-	// ================================================================== Z
+	// ================================================================== Z (round 3: hold to spray, oil reserve) / Shift+Z (Unibeam)
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
+	public void oilSprayDrainsFiveASecondLaysOilAndRefillsThreeASecondToAHundred(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		EraOneMk3Moves.setOilForTests(p, 100f);
+		h.assertFalse(edge(p, EraOneMk3Moves.OIL_ID, true), "the press starts the spray (always false for the router)");
+		h.assertTrue(EraOneMk3Moves.spraying(p), "spraying while Z is held");
+		h.runAfterDelay(20, () -> {
+			near(h, EraOneMk3Moves.oil(p), 100f - EraOneMk3Moves.OIL_DRAIN_PER_SECOND, "5 oil a second while spraying");
+			java.util.List<Vec3> puddles = EraOneMk3Moves.puddles(p);
+			h.assertTrue(!puddles.isEmpty(), "oil laid on the ground");
+			Vec3 at = puddles.get(0);
+			h.assertTrue(at.z > p.getZ() + 1.0, "the puddle is ahead, got " + at);
+			h.assertTrue(h.getLevel().getBlockState(BlockPos.containing(at.x, at.y + 0.1, at.z)).isAir(), "no blocks placed");
+			h.assertTrue(EraOneMk3Moves.puddleRadius(p, at) > EraOneMk3Moves.OIL_PATCH_RADIUS, "spraying on it grows the puddle");
+			h.assertTrue(EraOneMk3Moves.puddleRadius(p, at) <= EraOneMk3Moves.OIL_PATCH_MAX_RADIUS, "up to 3");
+			edge(p, EraOneMk3Moves.OIL_ID, false);
+			h.assertFalse(EraOneMk3Moves.spraying(p), "let go: the spray stops");
+			float stopped = EraOneMk3Moves.oil(p);
+			h.runAfterDelay(20, () -> {
+				near(h, EraOneMk3Moves.oil(p) - stopped, EraOneMk3Moves.OIL_RECHARGE_PER_SECOND, "3 oil a second back");
+				EraOneMk3Moves.setOilForTests(p, 99.5f);
+				h.runAfterDelay(20, () -> {
+					h.assertTrue(EraOneMk3Moves.oil(p) == EraOneMk3Moves.OIL_MAX, "capped at 100, got " + EraOneMk3Moves.oil(p));
+					h.assertTrue(EraOneMk3Moves.oilSynced(TonyStark.state(p)) == EraOneMk3Moves.OIL_MAX, "the HUD copy reads full");
+					leave(h, p);
+					h.succeed();
+				});
+			});
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void oilSprayRefusesWhenEmptyAndStopsWhenItRunsDry(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		EraOneMk3Moves.setOilForTests(p, 0f);
+		edge(p, EraOneMk3Moves.OIL_ID, true);
+		h.assertFalse(EraOneMk3Moves.spraying(p), "no oil: refused");
+		h.assertTrue(EraOneMk3Moves.oilSynced(TonyStark.state(p)) == 0f, "the HUD copy reads 0");
+		edge(p, EraOneMk3Moves.OIL_ID, false);
+		EraOneMk3Moves.setOilForTests(p, 1.2f);
+		edge(p, EraOneMk3Moves.OIL_ID, true);
+		h.assertTrue(EraOneMk3Moves.spraying(p), "a little left: it sprays");
+		h.runAfterDelay(10, () -> {
+			h.assertFalse(EraOneMk3Moves.spraying(p), "ran dry: the spray stops by itself while Z is still held");
+			h.assertTrue(EraOneMk3Moves.oil(p) < 1.0f, "dry, got " + EraOneMk3Moves.oil(p));
+			leave(h, p);
+			h.succeed();
+		});
+	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void oilSlickSlowsAndARepulsorLightsItForEightASecond(GameTestHelper h) {
+	public void oilSlowsAndARepulsorBlastBlowsItUpThenItBurnsEightASecond(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity t = husk(h, p, 0, EraOneMk3Moves.OIL_AHEAD);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 4, false), "the oil sprays");
-		Vec3 at = EraOneMk3Moves.slickAt(p);
-		h.assertTrue(at != null && Math.abs(at.z - (p.getZ() + EraOneMk3Moves.OIL_AHEAD)) < 0.3, "a patch 3 blocks ahead");
-		h.assertTrue(h.getLevel().getBlockState(BlockPos.containing(at.x, at.y + 0.1, at.z)).isAir(), "no blocks placed");
+		LivingEntity t = husk(h, p, 0, 4);
+		EraOneMk3Moves.layOilForTests(p, new Vec3(t.getX(), p.getY(), t.getZ()));
 		h.runAfterDelay(3, () -> {
 			MobEffectInstance slow = t.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
 			h.assertTrue(slow != null && slow.getAmplifier() == EraOneMk3Moves.OIL_SLOW_AMPLIFIER, "Slowness III on the oil");
 			h.assertFalse(EraOneMk3Moves.slickBurning(p), "not lit yet");
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a repulsor through it");
-			h.assertTrue(EraOneMk3Moves.slickBurning(p), "the repulsor lit the oil");
+			h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a Repulsor Blast into it");
+			h.assertTrue(EraOneMk3Moves.slickBurning(p), "the blast lit the oil");
 			float afterShot = lost(t);
-			near(h, afterShot, 12f, "the shot itself");
+			near(h, afterShot, 12f + EraOneMk3Moves.OIL_EXPLOSION_DAMAGE, "the shot (12) + the oil explosion (10)");
+			h.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "never the wearer");
 			h.runAfterDelay(EraOneMk3Moves.OIL_BURN_EVERY * 2 + 2, () -> {
-				h.assertTrue(lost(t) - afterShot >= 2 * EraOneMk3Moves.OIL_BURN_DAMAGE - 0.6f, "8 a second while it burns, got "
+				h.assertTrue(lost(t) - afterShot >= 2 * EraOneMk3Moves.OIL_BURN_DAMAGE - 0.6f, "8 a second in the burning oil, got "
 						+ (lost(t) - afterShot));
+				h.assertTrue(t.getRemainingFireTicks() > 0, "and set alight");
+				h.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "the fire never hurts the wearer");
 				leave(h, p);
 				h.succeed();
 			});
@@ -302,32 +356,47 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void oilSlickCatchesFire(GameTestHelper h) {
+	public void oilCatchesFireAndItSpreadsAlongTouchingPuddles(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 4, false), "the oil sprays");
-		Vec3 at = EraOneMk3Moves.slickAt(p);
-		h.getLevel().setBlockAndUpdate(BlockPos.containing(at.x + 1, at.y + 0.1, at.z), Blocks.FIRE.defaultBlockState());
-		h.runAfterDelay(6, () -> {
-			h.assertTrue(EraOneMk3Moves.slickBurning(p), "any fire lights it");
+		// all inside this test's own 8 x 8 (a puddle out past the walls sits in the next test's space and gets lit there)
+		BlockPos o = h.absolutePos(BlockPos.ZERO);
+		Vec3 a = new Vec3(o.getX() + 0.5, p.getY(), o.getZ() + 0.5);
+		Vec3 b = new Vec3(o.getX() + 0.5, p.getY(), o.getZ() + 5.0); // 4.5 apart: the edges overlap
+		Vec3 far = new Vec3(o.getX() + 7.5, p.getY(), o.getZ() + 7.5); // over 7 from b: never touches
+		EraOneMk3Moves.layOilForTests(p, a);
+		EraOneMk3Moves.layOilForTests(p, b);
+		EraOneMk3Moves.layOilForTests(p, far);
+		h.assertTrue(EraOneMk3Moves.puddles(p).size() == 3, "three puddles");
+		h.getLevel().setBlockAndUpdate(BlockPos.containing(a.x + 1, a.y + 0.1, a.z), Blocks.FIRE.defaultBlockState());
+		h.runAfterDelay(6 + EraOneMk3Moves.OIL_SPREAD_TICKS + 3, () -> {
+			h.assertTrue(EraOneMk3Moves.puddleBurning(p, a), "any fire lights it");
+			h.assertTrue(EraOneMk3Moves.puddleBurning(p, b), "the fire ran on into the touching puddle");
+			h.assertFalse(EraOneMk3Moves.puddleBurning(p, far), "a puddle far away stays unlit");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void radarPulseMarksTheClosestHostileForAQuarterMore(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void unibeamPiercesTwelveEveryQuarterSecondForTwoSecondsAndReportsToBeamClash(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity near = husk(h, p, 0, 4);
-		LivingEntity far = husk(h, p, 2.5, 6.3);
-		mob(h, EntityType.COW, p, 3, 3);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 4, true), "the radar pulses");
-		h.assertTrue(EraOneMk3Moves.radarMarked(p) == near.getId(), "the closest hostile is marked (not the cow, not the far husk)");
-		h.assertFalse(near.hasGlowingTag() || near.isCurrentlyGlowing() || far.isCurrentlyGlowing(), "never a glow flag -- private marks");
-		h.assertTrue(EraOneMk3Moves.radarLit(TonyStark.state(p), MK3, p.level().getGameTime()), "the HUD's Z box lights");
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a repulsor at it");
-		near(h, lost(near), 12f * EraOneMk3Moves.RADAR_MARK_BONUS, "12 x 1.25");
-		leave(h, p);
-		h.succeed();
+		LivingEntity near = husk(h, p, 0, 3);
+		LivingEntity behind = husk(h, p, 0, 6);
+		LivingEntity aside = husk(h, p, 3.5, 3);
+		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 4, true), "the Unibeam fires");
+		h.assertTrue(EraOneMk3Moves.unibeaming(p), "firing");
+		near(h, lost(near), EraOneMk3Moves.UNIBEAM_DAMAGE, "the first pulse with the press");
+		near(h, lost(behind), EraOneMk3Moves.UNIBEAM_DAMAGE, "it pierces");
+		h.assertTrue(com.projecthero.mod.beamclash.BeamClash.reportedWithin(p, 1), "the live beam reports itself to BeamClash");
+		h.runAfterDelay(EraOneMk3Moves.UNIBEAM_TICKS + 3, () -> {
+			h.assertFalse(EraOneMk3Moves.unibeaming(p), "over after 2 s");
+			float want = (EraOneMk3Moves.UNIBEAM_TICKS / EraOneMk3Moves.UNIBEAM_PULSE_TICKS) * EraOneMk3Moves.UNIBEAM_DAMAGE;
+			near(h, lost(near), want, "12 every 0.25 s for 2 s");
+			near(h, lost(aside), 0f, "nothing off to the side");
+			h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.UNIBEAM_ID), "its 15 s cooldown runs");
+			leave(h, p);
+			h.succeed();
+		});
 	}
 
 	// ================================================================== X
@@ -359,25 +428,22 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void hoverLockHoldsPositionAndAddsATwentiethToRepulsors(GameTestHelper h) {
+	public void hoverStrikeRisesLocksOnThenDivesThroughForFourteen(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk3(), 3, true), "not on the ground");
-		p.setOnGround(false);
-		LivingEntity t = husk(h, p, 0, 4);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 3, true), "locks in the air");
-		h.assertTrue(EraOneMk3Moves.hoverLocked(p) && EraOneMk3Moves.hoverLocked(TonyStark.state(p), MK3, p.level().getGameTime()),
-				"on (and the synced flag for the client / HUD)");
-		Vec3 lock = p.position();
-		p.teleportTo(lock.x + 2, lock.y + 1, lock.z);
-		p.setOnGround(false);
-		h.runAfterDelay(2, () -> {
-			h.assertTrue(p.position().distanceTo(lock) < 0.5, "held at the locked spot, " + p.position().distanceTo(lock) + " off");
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a repulsor from the lock");
-			near(h, lost(t), 12f * EraOneMk3Moves.HOVER_REPULSOR_BONUS, "12 x 1.2");
-			TonyStark.triggerCooldown(p, MK3, "e1mk3_hover_lock", 1);
-			h.runAfterDelay(2, () -> {
-				h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 3, true), "toggles off");
-				h.assertFalse(EraOneMk3Moves.hoverLocked(p), "off");
+		LivingEntity t = husk(h, p, 0, 5);
+		LivingEntity aside = husk(h, p, 3.5, 2);
+		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 3, true), "the Hover Strike fires (from the ground too)");
+		h.assertTrue(EraOneMk3Moves.strikePhase(p) == 1 && p.getDeltaMovement().y > 0.3, "rising into the hover, got " + p.getDeltaMovement());
+		h.assertTrue(EraOneMk3Moves.fallSafe(p), "no fall damage");
+		near(h, lost(t), 0f, "nothing hit while it hovers");
+		h.runAfterDelay(EraOneMk3Moves.HOVER_STRIKE_HOVER_TICKS + 1, () -> {
+			h.assertTrue(EraOneMk3Moves.strikePhase(p) == 2, "diving at the lock");
+			h.assertTrue(p.getDeltaMovement().z > 1.0, "jetting toward the target, got " + p.getDeltaMovement());
+			h.runAfterDelay(10, () -> {
+				near(h, lost(t), EraOneMk3Moves.HOVER_STRIKE_DAMAGE, "14 to the locked target on the path");
+				near(h, lost(aside), 0f, "nothing off the path");
+				h.assertTrue(EraOneMk3Moves.strikePhase(p) == 0, "done");
+				h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.HOVER_STRIKE_ID), "its 6 s cooldown runs");
 				leave(h, p);
 				h.succeed();
 			});
@@ -387,36 +453,37 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	// ================================================================== V
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void grapplePullsYouToABlock(GameTestHelper h) {
+	public void magneticPullYanksMobsAndItemsInTheConeButNotBossesOrBehind(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		for (int x = 0; x < 8; x++) {
-			for (int y = 2; y <= 5; y++) {
-				h.setBlock(new BlockPos(x, y, 7), Blocks.STONE);
-			}
-		}
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 5, false), "the line catches the wall");
-		Vec3 anchor = EraOneMk3Moves.grappleAnchor(p);
-		h.assertTrue(anchor != null && anchor.z > p.getZ() + 4, "anchored on the wall ahead, got " + anchor);
-		h.assertTrue(p.getDeltaMovement().z > 1.0, "pulled toward it, got " + p.getDeltaMovement());
-		h.assertTrue(EraOneMk3Moves.fallSafe(p), "no fall damage");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void grappleYanksASmallMobButNotABigOne(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity golem = mob(h, EntityType.IRON_GOLEM, p, 0, 5);
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk3(), 5, false), "an iron golem is too heavy (no cooldown)");
-		h.assertTrue(EraOneMk3Moves.grappleMob(p) < 0, "nothing yanked");
-		golem.discard();
+		h.assertFalse(IronManComicRouter.fireForTests(p, mk3(), 5, false), "nothing in the cone: refused (no cooldown)");
+		h.assertTrue(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.MAG_PULL_ID), "no cooldown after a refusal");
 		net.minecraft.world.entity.animal.Cow cow = EntityType.COW.create(h.getLevel());
 		cow.moveTo(p.getX(), p.getY(), p.getZ() + 6, 180f, 0f);
 		h.getLevel().addFreshEntity(cow);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 5, false), "the cow is on the line");
-		h.assertTrue(EraOneMk3Moves.grappleMob(p) == cow.getId(), "yanking the cow");
-		h.runAfterDelay(20, () -> {
-			h.assertTrue(cow.distanceTo(p) < 4.0, "yanked in from 6 blocks, now " + cow.distanceTo(p));
+		LivingEntity behind = husk(h, p, 0, -1.2);
+		net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), p.getX() + 0.5,
+				p.getY() + 0.5, p.getZ() + 5, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT));
+		item.setDeltaMovement(Vec3.ZERO);
+		h.getLevel().addFreshEntity(item);
+		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 5, false), "the pull fires");
+		h.assertTrue(cow.getDeltaMovement().z < -0.5, "the cow is yanked in, got " + cow.getDeltaMovement());
+		h.assertTrue(item.getDeltaMovement().z < -0.3, "the item is pulled in, got " + item.getDeltaMovement());
+		h.assertTrue(Math.abs(behind.getDeltaMovement().z) < 0.05, "a mob behind you is outside the cone");
+		h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.MAG_PULL_ID), "its 6 s cooldown runs");
+		// a boss holds fast
+		TonyStark.triggerCooldown(p, MK3, EraOneMk3Moves.MAG_PULL_ID, 1);
+		cow.discard();
+		item.discard();
+		behind.discard();
+		h.runAfterDelay(2, () -> {
+			net.minecraft.world.entity.boss.wither.WitherBoss wither = EntityType.WITHER.create(h.getLevel());
+			wither.moveTo(p.getX(), p.getY(), p.getZ() + 6, 180f, 0f);
+			wither.setNoAi(true);
+			h.getLevel().addFreshEntity(wither);
+			boolean boss = com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(wither);
+			boolean fired = IronManComicRouter.fireForTests(p, mk3(), 5, false);
+			h.assertTrue(!boss || !fired && wither.getDeltaMovement().z > -0.1, "a boss is never pulled (boss=" + boss + ")");
+			wither.discard();
 			leave(h, p);
 			h.succeed();
 		});
@@ -561,7 +628,9 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		h.getLevel().addFreshEntity(bolt);
 		h.runAfterDelay(4, () -> {
 			float got = IronManEnergy.energy(p, MK3) - before;
-			h.assertTrue(Math.abs(got - IronManEnergy.capacity(MK3) * EraOneMk3Moves.LIGHTNING_SHARE) < 1f, "+15% for a strike within 8, got " + got);
+			// (+ up to 3 of reactor regen / a neighbouring test's charging in those 4 ticks -- seen once in a full run: 182 for 180)
+			float want = IronManEnergy.capacity(MK3) * EraOneMk3Moves.LIGHTNING_SHARE;
+			h.assertTrue(got > want - 1f && got < want + 3f, "+15% for a strike within 8, got " + got);
 			leave(h, p);
 			h.succeed();
 		});

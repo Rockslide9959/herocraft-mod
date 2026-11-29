@@ -55,6 +55,10 @@ public final class IronManBeamClient {
 		if (level == null) {
 			return;
 		}
+		// v0.17.7 round 3: the held chest beams (the Mk III Unibeam, the mega-beam) go hidden while a beam clash draws them
+		if ((beam.kind() == 16 || beam.kind() == 11) && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+			return;
+		}
 		Vec3 a = beam.kind() == 11 ? hulkbusterReactor(level, beam.start()) : beam.start();
 		Vec3 b = beam.end();
 		double length = a.distanceTo(b);
@@ -80,7 +84,8 @@ public final class IronManBeamClient {
 			level.addParticle(spark, p.x, p.y, p.z, 0, 0, 0);
 		}
 		// impact flash
-		level.addParticle(beam.kind() == 2 || redLaser ? ParticleTypes.EXPLOSION : ParticleTypes.FLASH, b.x, b.y, b.z, 0, 0, 0);
+		level.addParticle(beam.kind() == 2 || redLaser ? ParticleTypes.EXPLOSION : beam.kind() == 16 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.FLASH,
+				b.x, b.y, b.z, 0, 0, 0);
 		if (beam.kind() == 2) {
 			level.playLocalSound(a.x, a.y, a.z, SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8f, 0.6f, false);
 		}

@@ -222,6 +222,12 @@ public final class BeamClash {
 		REPORTS.put(owner.getUUID(), new Report(owner, from, dir.normalize(), range, power, rgb, owner.level().getGameTime()));
 	}
 
+	/** Gametests (v0.17.7): did this entity's beam report itself within the last {@code ticks} ticks? */
+	public static boolean reportedWithin(LivingEntity e, int ticks) {
+		Report r = REPORTS.get(e.getUUID());
+		return r != null && e.level().getGameTime() - r.at() <= ticks;
+	}
+
 	public static boolean inClash(LivingEntity e) {
 		return clashOf(e) != null;
 	}

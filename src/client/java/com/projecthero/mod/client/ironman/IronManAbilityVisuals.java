@@ -83,6 +83,7 @@ public final class IronManAbilityVisuals {
 			case 12 -> 7; // v0.16.7 Mk IX Fire Blast
 			case 13 -> 5; // v0.16.7 (user) Mk VI Wrist Laser
 			case 15 -> 8; // v0.16.7 (user) Hulkbuster Palm Cannon
+			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
 			default -> 6;
 		};
 	}
@@ -233,6 +234,11 @@ public final class IronManAbilityVisuals {
 			case 15 -> { // v0.16.7 (user) Hulkbuster Palm Cannon -- a fat white-gold palm blast
 				width = 0.75f;
 				colour = 0xFFE9A8;
+			}
+			case 16 -> { // v0.17.7 round 3 (user) Mk III chest Unibeam -- a thick steady white-blue beam with a slight flicker
+				width = 0.62f + 0.05f * Mth.sin(now * 2.3f);
+				colour = 0xA8E6FF;
+				fade = 1f;
 			}
 			default -> {
 				width = 0.2f;

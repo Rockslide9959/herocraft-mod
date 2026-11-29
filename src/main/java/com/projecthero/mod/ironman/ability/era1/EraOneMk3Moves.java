@@ -55,16 +55,19 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.7 (user-approved) Era I: the Mk III CLASSIC moveset ({@code mark_iii}, ids {@code e1mk3_*}) -- the comics' Model 02 era:
  * red and gold, light, true flight, repulsors, magnetic tricks, the briefcase fold and recharging from electricity.
  * <pre>
- *   R        Repulsor Ray       12, a quick palm blast
- *   Shift+R  Repulsor Barrage   hold: 5 shots x 5 over 1 s, alternating palms (stops on release)
- *   G        Servo Punch        14; in the air a flying punch that carries you into the target
- *   Shift+G  Dive Strike        from the air: rocket down where you aim, 16 within 4 (ground: a hop, then 16 within 3)
- *   Z        Oil Slick          a 4x4 oil patch ahead for 6 s: Slowness III + sliding; a repulsor or any fire lights it: 8/s
- *   Shift+Z  Radar Pulse        mobs within 32 outlined for you 6 s; the closest hostile takes +25% from you for 6 s
- *   X        Jet Boost          a fast ~8-block burst along the aim (flying: a short x1.8 speed boost)
- *   Shift+X  Hover Lock         toggle (air only): frozen in place, repulsors +20%, 1 energy/s; a big hit ends it
- *   V        Magnetic Grapple   a magnetic line: a block within 24 pulls you to it; a small mob is yanked to you
- *   Shift+V  Power Tap          channel 3 s: +40% reactor next to redstone (within 2), +10% elsewhere; moving cancels
+ *   R        Repulsor Blast           12, a quick palm blast
+ *   Shift+R  Repulsor Blast Barrage   hold: 5 shots x 5 over 1 s, alternating palms (stops on release)
+ *   G        Servo Punch              14; in the air a flying punch that carries you into the target
+ *   Shift+G  Dive Strike              from the air: rocket down where you aim, 16 within 4 (ground: a hop, then 16 within 3)
+ *   Z        Oil Slick (round 3)      HOLD: spray oil down ahead from the oil reserve (100, 5/s spraying, +3/s back); puddles
+ *                                     r 2.5 growing to 3 for 20 s: Slowness III + sliding; a Repulsor Blast through it
+ *                                     explodes (10 within 3) and leaves it burning: 8/s + set alight, spreading along the oil
+ *   Shift+Z  Unibeam (round 3)        2 s chest beam along the aim, 24 blocks, pierces: 12 every 0.25 s (BeamClash)
+ *   X        Jet Boost                a fast ~8-block burst along the aim (flying: a short x1.8 speed boost)
+ *   Shift+X  Hover Strike (round 3)   rise and hover 0.5 s locking onto the aim, then jet-dive into it: 14 to everything on
+ *                                     the path (up to 14 blocks)
+ *   V        Magnetic Pull (round 3)  mobs (not bosses / players) and items within 14 in a 30-degree cone yanked to you
+ *   Shift+V  Power Tap                channel 3 s: +40% reactor next to redstone (within 2), +10% elsewhere; moving cancels
  *   C        Turbo Ram          tap: 15 to everything along a shoulder-first jet charge (10 blocks in the air, 6 on the ground)
  *   hold C   Reactor Overload   held 1 s: the next hit x2 (the Mk I's shared overload)
  *   Shift+C  Attache Fold       the suit folds into a Stark attache case item ({@link EraOneAttache})
@@ -112,33 +115,67 @@ public final class EraOneMk3Moves {
 	public static final int DIVE_HOP_MIN_TICKS = 6;
 	public static final double DIVE_KNOCK = 1.1;
 
-	// ------------------------------------------------------------------ Z: Oil Slick / Radar Pulse
-	public static final int OIL_TICKS = 6 * 20;
-	/** The patch is 4 x 4 (2 each way from its centre), set 3 blocks ahead on the ground (looked for up to 8 down). */
-	public static final double OIL_HALF_SIZE = 2.0;
-	public static final double OIL_AHEAD = 3.0;
+	// ------------------------------------------------------------------ Z: Oil Slick (HOLD, round 3) / Unibeam (round 3)
+	public static final String OIL_ID = "e1mk3_oil_slick";
+	/** v0.17.7 round 3 (user): the suit's oil reserve -- max 100, 5 a second while spraying, 3 a second back when not. */
+	public static final float OIL_MAX = 100f;
+	public static final float OIL_DRAIN_PER_SECOND = 5f;
+	public static final float OIL_RECHARGE_PER_SECOND = 3f;
+	/** The reserve rides in the synced {@code abilityReadyAt} map under this key (whole units; absent = full) for the HUD. */
+	public static final String OIL_LEVEL_KEY = "e1mk3_oil_level";
+	/** Z with less than this left is refused ("oil empty"). */
+	public static final float OIL_MIN_TO_SPRAY = 1f;
+	/** While Z is held a puddle is laid (or the one already there grows) every this many ticks where the stream lands. */
+	public static final int OIL_SPRAY_EVERY_TICKS = 4;
+	/** The stream lands where the look meets the ground, kept 1.5 to 5 blocks ahead (looked for up to 8 down). */
+	public static final double OIL_SPRAY_AHEAD_MIN = 1.5;
+	public static final double OIL_SPRAY_AHEAD_MAX = 5.0;
 	public static final double OIL_MAX_DROP = 8.0;
+	/** Each sprayed puddle: radius 2.5, spraying on it again grows it 0.1 a squirt up to 3 (6 across). */
+	public static final double OIL_PATCH_RADIUS = 2.5;
+	public static final double OIL_PATCH_MAX_RADIUS = 3.0;
+	public static final double OIL_PATCH_GROW = 0.1;
+	/** A squirt landing this close to a puddle's centre feeds that puddle instead of laying a new one. */
+	public static final double OIL_MERGE_DISTANCE = 1.25;
+	/** A puddle lasts 20 s from its last squirt; at most 32 per wearer (the oldest dries up first). */
+	public static final int OIL_PUDDLE_TICKS = 20 * 20;
+	public static final int OIL_MAX_PUDDLES = 32;
 	/** What counts as standing in it / a shot crossing it: up to 1.6 above the ground. */
 	public static final double OIL_HEIGHT = 1.6;
-	public static final int OIL_COOLDOWN_TICKS = 12 * 20;
-	public static final float OIL_ENERGY = 15f;
 	/** Slowness III (amplifier 2) while on it, refreshed every tick; mobs slip (their motion carries on, a little sideways). */
 	public static final int OIL_SLOW_AMPLIFIER = 2;
 	public static final int OIL_SLOW_TICKS = 20;
 	public static final double OIL_SLIDE = 0.18;
 	public static final double OIL_SLIDE_MAX_SPEED = 0.3;
-	/** Lit: 8 a second to everything standing in it (+ 2 s of burning) for the rest of its 6 s. */
+	/** Burning oil: 8 a second to every mob standing in it and set alight (4 s), for the rest of the puddle's life. */
 	public static final float OIL_BURN_DAMAGE = 8f;
 	public static final int OIL_BURN_EVERY = 20;
-	public static final int OIL_FIRE_TICKS = 40;
-	public static final double RADAR_RADIUS = 32.0;
-	public static final int RADAR_GLOW_TICKS = 6 * 20;
-	public static final int RADAR_MARK_TICKS = 6 * 20;
-	public static final float RADAR_MARK_BONUS = 1.25f;
-	public static final int RADAR_COOLDOWN_TICKS = 15 * 20;
-	public static final float RADAR_ENERGY = 15f;
+	public static final int OIL_FIRE_TICKS = 4 * 20;
+	/** A Repulsor Blast reaching unlit oil: an explosion where it meets the oil, 10 to everything within 3 (no block damage). */
+	public static final float OIL_EXPLOSION_DAMAGE = 10f;
+	public static final double OIL_EXPLOSION_RADIUS = 3.0;
+	/** Fire runs on into touching puddles (edges within 0.3) after 4 ticks. */
+	public static final int OIL_SPREAD_TICKS = 4;
+	public static final double OIL_SPREAD_GAP = 0.3;
+	/** Puddles are sent to players within this many blocks every few ticks (the client draws them). */
+	public static final double OIL_SYNC_RANGE = 96.0;
+	public static final int OIL_SYNC_EVERY_TICKS = 5;
 
-	// ------------------------------------------------------------------ X: Jet Boost / Hover Lock
+	public static final String UNIBEAM_ID = "e1mk3_unibeam";
+	/** v0.17.7 round 3 (user): a 2 s chest beam, 24 blocks, pierces: 12 to everything on it every 0.25 s. */
+	public static final float UNIBEAM_DAMAGE = 12f;
+	public static final int UNIBEAM_TICKS = 2 * 20;
+	public static final int UNIBEAM_PULSE_TICKS = 5;
+	public static final double UNIBEAM_RANGE = 24.0;
+	public static final double UNIBEAM_WIDTH = 1.0;
+	public static final double UNIBEAM_KNOCK = 0.25;
+	public static final int UNIBEAM_COOLDOWN_TICKS = 15 * 20;
+	public static final float UNIBEAM_ENERGY = 30f;
+	/** Beam clashes: how hard it pushes and its colour in the struggle. */
+	public static final float UNIBEAM_CLASH_POWER = 1.4f;
+	public static final int UNIBEAM_COLOUR = 0xBFEFFF;
+
+	// ------------------------------------------------------------------ X: Jet Boost / Hover Strike (round 3)
 	public static final double JET_BOOST_BLOCKS = 8.0;
 	public static final int JET_BOOST_COOLDOWN_TICKS = 3 * 20;
 	public static final float JET_BOOST_ENERGY = 8f;
@@ -148,33 +185,44 @@ public final class EraOneMk3Moves {
 	public static final double JET_BOOST_FLY_KICK = 1.2;
 	/** The flying boost's timer rides in the synced cooldown map under this key, so the client's flight can read it. */
 	public static final String FLIGHT_BOOST_KEY = "e1mk3_flight_boost_on";
-	/** No fall damage this long after a boost / dive / grapple / ram (it ends on landing). */
+	/** No fall damage this long after a boost / dive / strike / ram (it ends on landing). */
 	public static final int FALL_SAFE_TICKS = 100;
-	public static final float HOVER_ENERGY_PER_SECOND = 1f;
-	public static final float HOVER_REPULSOR_BONUS = 1.2f;
-	/** A hit of at least this much (before armour) knocks you out of the Hover Lock. */
-	public static final float HOVER_BREAK_DAMAGE = 8f;
-	public static final int HOVER_TOGGLE_COOLDOWN_TICKS = 20;
-	/** Pulled back to the locked spot when it is this far off. */
-	public static final double HOVER_DRIFT = 0.4;
-	/** The synced "Hover Lock on" flag (refreshed every 10 ticks to 30 ticks ahead, so a stale one dies on its own). */
-	public static final String HOVER_FLAG_KEY = "e1mk3_hover_lock_on";
-	public static final int HOVER_FLAG_TICKS = 30;
-	/** The synced "radar mark up" flag (the HUD's lit Z box). */
-	public static final String RADAR_FLAG_KEY = "e1mk3_radar_mark_on";
+	public static final String HOVER_STRIKE_ID = "e1mk3_hover_strike";
+	/**
+	 * v0.17.7 round 3 (user: "make hover lock a movement attack ability"): Hover Strike -- rise and hover for 0.5 s (rising at
+	 * 0.45 b/t, easing off) while the suit locks onto what you aim at (the lock within 16, else the aim point), then a jet-dive
+	 * along the line into it at 1.6 b/t (by its own clock, up to 14 blocks, 1.5 past the target, wall-clipped): 14 to everything
+	 * within 1.4 of the path, each once, knocked on along it and up. Works from the ground or the air; fall-safe; cd 6 s, 15 energy.
+	 */
+	public static final float HOVER_STRIKE_DAMAGE = 14f;
+	public static final int HOVER_STRIKE_HOVER_TICKS = 10;
+	public static final double HOVER_STRIKE_RISE_VY = 0.45;
+	public static final double HOVER_STRIKE_LOCK_RANGE = 16.0;
+	public static final double HOVER_STRIKE_BLOCKS = 14.0;
+	public static final double HOVER_STRIKE_OVERSHOOT = 1.5;
+	public static final double HOVER_STRIKE_SPEED = 1.6;
+	public static final double HOVER_STRIKE_WIDTH = 1.4;
+	public static final double HOVER_STRIKE_KNOCK = 1.1;
+	public static final double HOVER_STRIKE_LIFT = 0.4;
+	public static final int HOVER_STRIKE_COOLDOWN_TICKS = 6 * 20;
+	public static final float HOVER_STRIKE_ENERGY = 15f;
 
-	// ------------------------------------------------------------------ V: Magnetic Grapple / Power Tap
-	public static final double GRAPPLE_RANGE = 24.0;
-	public static final int GRAPPLE_COOLDOWN_TICKS = 6 * 20;
-	public static final float GRAPPLE_ENERGY = 8f;
-	public static final double GRAPPLE_PULL_SPEED = 1.3;
-	public static final double GRAPPLE_YANK_SPEED = 1.1;
-	public static final int GRAPPLE_MAX_TICKS = 30;
-	/** The pull ends this close (you stop next to the block, the mob in front of you). */
-	public static final double GRAPPLE_STOP = 1.6;
-	/** Mobs wider / taller than this, and bosses, are too heavy to yank. */
-	public static final double GRAPPLE_MAX_WIDTH = 1.2;
-	public static final double GRAPPLE_MAX_HEIGHT = 2.4;
+	// ------------------------------------------------------------------ V: Magnetic Pull (round 3) / Power Tap
+	public static final String MAG_PULL_ID = "e1mk3_magnetic_pull";
+	/**
+	 * v0.17.7 round 3 (user: "make magnetic grapple the magnetic pull ability"): every mob (not bosses, not players) and loose
+	 * item within 14 blocks inside a 30-degree cone round the aim is yanked toward a spot 2 blocks in front of you (harder the
+	 * further out, knockback resistance counts). Nothing in the cone = refused, no cooldown. cd 6 s, 8 energy.
+	 */
+	public static final double MAG_PULL_RANGE = 14.0;
+	public static final double MAG_PULL_CONE_DEG = 30.0;
+	public static final double MAG_PULL_TO = 2.0;
+	public static final double MAG_PULL_BASE = 0.35;
+	public static final double MAG_PULL_PER_BLOCK = 0.12;
+	public static final double MAG_PULL_MAX = 2.2;
+	public static final double MAG_PULL_LIFT = 0.3;
+	public static final int MAG_PULL_COOLDOWN_TICKS = 6 * 20;
+	public static final float MAG_PULL_ENERGY = 8f;
 	public static final int POWER_TAP_TICKS = 3 * 20;
 	public static final float POWER_TAP_REDSTONE_SHARE = 0.40f;
 	public static final float POWER_TAP_BASE_SHARE = 0.10f;
@@ -211,8 +259,6 @@ public final class EraOneMk3Moves {
 	private static final DustParticleOptions OIL_SHEEN = new DustParticleOptions(new org.joml.Vector3f(0.25f, 0.2f, 0.35f), 0.9f);
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(0.85f, 0.1f, 0.08f), 1.1f);
 	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.1f);
-	/** Set while a Repulsor Ray / Barrage shot deals its damage (Hover Lock's +20%). */
-	private static final ThreadLocal<Boolean> REPULSOR_SHOT = ThreadLocal.withInitial(() -> false);
 	private static boolean hooked;
 
 	private EraOneMk3Moves() {
@@ -225,18 +271,18 @@ public final class EraOneMk3Moves {
 		IronManEraOne.register("e1mk3_repulsor_barrage", (p, suit, m, pressed) -> barrage(p, suit, pressed));
 		tap("e1mk3_servo_punch", (p, suit, m) -> servoPunch(p, m.damage()));
 		tap("e1mk3_dive_strike", (p, suit, m) -> diveStrike(p));
-		tap("e1mk3_oil_slick", (p, suit, m) -> oilSlick(p));
-		tap("e1mk3_radar_pulse", (p, suit, m) -> radarPulse(p));
+		IronManEraOne.register(OIL_ID, (p, suit, m, pressed) -> oilKey(p, pressed));
+		tap(UNIBEAM_ID, (p, suit, m) -> unibeam(p));
 		tap("e1mk3_jet_boost", (p, suit, m) -> jetBoost(p));
-		tap("e1mk3_hover_lock", (p, suit, m) -> toggleHover(p));
-		tap("e1mk3_magnetic_grapple", (p, suit, m) -> grapple(p));
+		tap(HOVER_STRIKE_ID, (p, suit, m) -> hoverStrike(p));
+		tap(MAG_PULL_ID, (p, suit, m) -> magneticPull(p));
 		tap(POWER_TAP_ID, (p, suit, m) -> powerTap(p));
 		IronManEraOne.register(RAM_ID, EraOneMk3Moves::ramOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));
 	}
 
-	/** No fall damage while a Mk III move keeps you fall-safe; a big hit knocks you out of the Hover Lock. */
+	/** No fall damage while a Mk III move keeps you fall-safe. */
 	private static void hooks() {
 		if (hooked) {
 			return;
@@ -244,14 +290,6 @@ public final class EraOneMk3Moves {
 		hooked = true;
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && fallSafe(p)));
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-			if (entity instanceof ServerPlayer p && base >= HOVER_BREAK_DAMAGE && hoverLocked(p)) {
-				EraOneMk34State.P s = EraOneMk34State.peek(p);
-				if (s != null) {
-					endHover(p, s, "message.projecthero.ironman.e1mk3.hover_broken");
-				}
-			}
-		});
 	}
 
 	@FunctionalInterface
@@ -283,19 +321,20 @@ public final class EraOneMk3Moves {
 
 	// ================================================================== R
 
-	/** One repulsor bolt from {@code from} along the aim: {@code damage} to the first thing hit; lights any oil it crosses. */
+	/**
+	 * One repulsor bolt from {@code from} along the aim: {@code damage} to the first thing hit; unlit oil it crosses (or that
+	 * the mob it hits stands in) blows up and burns.
+	 */
 	private static void bolt(ServerPlayer p, Vec3 from, float damage, double width) {
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), REPULSOR_RANGE);
 		double len = EraOneMk34Access.wallDistance(p, from, dir, REPULSOR_RANGE);
-		REPULSOR_SHOT.set(true);
-		List<LivingEntity> hits;
-		try {
-			hits = EraOneMk34Access.beam(p, from, dir, REPULSOR_RANGE, width, false, EraOneMk34Access.BEAM_REPULSOR, damage, 0.9);
-		} finally {
-			REPULSOR_SHOT.set(false);
-		}
+		List<LivingEntity> hits = EraOneMk34Access.beam(p, from, dir, REPULSOR_RANGE, width, false, EraOneMk34Access.BEAM_REPULSOR, damage,
+				0.9);
 		Vec3 end = hits.isEmpty() ? from.add(dir.scale(len)) : EraOneMk34Access.centre(hits.get(0));
 		igniteAlong(p, from, end);
+		if (!hits.isEmpty()) {
+			igniteUnder(p, hits.get(0));
+		}
 	}
 
 	private static boolean repulsorRay(ServerPlayer p, float damage) {
@@ -504,60 +543,217 @@ public final class EraOneMk3Moves {
 		return s != null && s.diving;
 	}
 
-	// ================================================================== Z: oil slick
+	// ================================================================== Z: oil slick (HOLD, round 3)
 
-	/** The ground straight below {@code at}, looked for up to {@link #OIL_MAX_DROP} down; null if there is none. */
+	/** The oil reserve now (server: the running value; full when nothing has been sprayed). */
+	public static float oil(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s != null && s.oilLoaded ? s.oil : oilSynced(TonyStark.state(p));
+	}
+
+	/** HUD (either side): the synced reserve, whole units (full when the key is absent). */
+	public static float oilSynced(TonyStarkState state) {
+		if (state == null) {
+			return OIL_MAX;
+		}
+		Long v = state.abilityReadyAt.get(SUIT + "/" + OIL_LEVEL_KEY);
+		return v == null ? OIL_MAX : Math.max(0f, Math.min(OIL_MAX, v));
+	}
+
+	private static void loadOil(ServerPlayer p, EraOneMk34State.P s) {
+		if (!s.oilLoaded) {
+			s.oil = oilSynced(TonyStark.state(p));
+			s.oilLoaded = true;
+		}
+	}
+
+	/**
+	 * Sets the reserve. The synced copy (whole units rounded up, so a sliver still reads 1; absent at full) is only written
+	 * when that whole number changes.
+	 */
+	static void setOil(ServerPlayer p, EraOneMk34State.P s, float value) {
+		s.oil = Math.max(0f, Math.min(OIL_MAX, value));
+		s.oilLoaded = true;
+		long shown = (long) Math.ceil(s.oil - 1.0e-3f);
+		String key = SUIT + "/" + OIL_LEVEL_KEY;
+		TonyStarkState st = TonyStark.state(p);
+		Long cur = st.abilityReadyAt.get(key);
+		boolean full = shown >= (long) OIL_MAX;
+		if (full ? cur == null : cur != null && cur == shown) {
+			return;
+		}
+		TonyStarkState c = st.copy();
+		if (full) {
+			c.abilityReadyAt.remove(key);
+		} else {
+			c.abilityReadyAt.put(key, shown);
+		}
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, c);
+	}
+
+	/** Gametests: set the reserve. */
+	public static void setOilForTests(ServerPlayer p, float value) {
+		setOil(p, EraOneMk34State.of(p), value);
+	}
+
+	/** Gametests / HUD: is Z held down spraying? */
+	public static boolean spraying(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s != null && s.oilHeld;
+	}
+
+	/**
+	 * The Z key (HOLD, no kit cooldown or energy: it runs on the oil reserve). The press starts the spray (refused with the
+	 * reserve under {@link #OIL_MIN_TO_SPRAY}); the release stops it. Always false for the router.
+	 */
+	private static boolean oilKey(ServerPlayer p, boolean pressed) {
+		EraOneMk34State.P s = EraOneMk34State.of(p);
+		if (!pressed) {
+			s.oilHeld = false;
+			return false;
+		}
+		loadOil(p, s);
+		if (s.oil < OIL_MIN_TO_SPRAY) {
+			oilEmpty(p);
+			return false;
+		}
+		s.oilHeld = true;
+		s.oilSprayStart = p.level().getGameTime();
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_OIL_SLICK, IronManAbilityFx.MK3_OIL_TICKS);
+		EraOneMk34Access.sound(p, SoundEvents.BUCKET_EMPTY, 0.9f, 0.7f);
+		IronManSounds.play(p, IronManSounds.RELEASE, 0.6f, 1.4f);
+		return false;
+	}
+
+	private static void oilEmpty(ServerPlayer p) {
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.oil_empty").withStyle(ChatFormatting.GRAY), true);
+		IronManSounds.play(p, SoundEvents.DISPENSER_FAIL, 0.6f, 0.8f);
+	}
+
+	/** Where the stream lands now: where the look meets the ground, 1.5 to 5 blocks ahead; null over a drop with no floor. */
+	public static Vec3 sprayLanding(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		double flat = Math.sqrt(look.x * look.x + look.z * look.z);
+		double ahead = look.y < -0.05 ? p.getEyeHeight() / -look.y * flat : OIL_SPRAY_AHEAD_MAX;
+		ahead = Math.max(OIL_SPRAY_AHEAD_MIN, Math.min(OIL_SPRAY_AHEAD_MAX, ahead));
+		return groundBelow(p, p.position().add(EraOneMk1Moves.flatLook(p).scale(ahead)));
+	}
+
+	/** The ground under {@code at} (from 1.5 above it, up to {@link #OIL_MAX_DROP} down); null if there is none. */
 	private static Vec3 groundBelow(ServerPlayer p, Vec3 at) {
-		BlockHitResult hit = p.level().clip(new ClipContext(at.add(0, 0.5, 0), at.subtract(0, OIL_MAX_DROP, 0), ClipContext.Block.COLLIDER,
+		BlockHitResult hit = p.level().clip(new ClipContext(at.add(0, 1.5, 0), at.subtract(0, OIL_MAX_DROP, 0), ClipContext.Block.COLLIDER,
 				ClipContext.Fluid.NONE, p));
 		return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
 	}
 
-	/** Boot nozzles spray a 4 x 4 oil patch on the ground 3 blocks ahead (particles only -- never blocks), for 6 s. */
-	private static boolean oilSlick(ServerPlayer p) {
-		Vec3 ahead = p.position().add(EraOneMk1Moves.flatLook(p).scale(OIL_AHEAD));
-		Vec3 ground = groundBelow(p, ahead);
-		if (ground == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.no_ground"), true);
-			return false;
+	/** One tick of the reserve: spraying drains it and lays oil; otherwise it fills back up. */
+	private static void tickOil(ServerPlayer p, EraOneMk34State.P s, long now) {
+		loadOil(p, s);
+		if (s.oilHeld) {
+			if (s.oil <= 0f) {
+				s.oilHeld = false;
+				oilEmpty(p);
+				return;
+			}
+			setOil(p, s, s.oil - OIL_DRAIN_PER_SECOND / 20f);
+			long age = now - s.oilSprayStart;
+			IronManAbilityFx.hold(p, IronManAbilityFx.MK3_OIL_SLICK);
+			Vec3 land = sprayLanding(p);
+			ServerLevel level = EraOneMk34Access.level(p);
+			Vec3 nozzle = EraOneMk34Access.palm(p).add(0, -0.25, 0);
+			Vec3 end = land != null ? land.add(0, 0.05, 0) : nozzle.add(EraOneMk1Moves.flatLook(p).scale(OIL_SPRAY_AHEAD_MAX)).subtract(0, 2.0, 0);
+			// the stream: a falling arc of dark drops from the palm nozzle to where it lands
+			for (int i = 1; i <= 6; i++) {
+				double k = i / 6.0;
+				Vec3 q = nozzle.lerp(end, k).add(0, Math.sin(k * Math.PI) * 0.35, 0);
+				level.sendParticles(OIL, q.x, q.y, q.z, 1, 0.03, 0.03, 0.03, 0.0);
+			}
+			if (land != null) {
+				level.sendParticles(OIL, land.x, land.y + 0.05, land.z, 3, 0.25, 0.01, 0.25, 0.0);
+				if (age % OIL_SPRAY_EVERY_TICKS == 0) {
+					layOil(p, land, now);
+				}
+			}
+			if (age % 8 == 0) {
+				EraOneMk34Access.soundAt(level, land != null ? land : end, SoundEvents.HONEY_BLOCK_SLIDE, 0.7f, 0.6f + p.getRandom().nextFloat() * 0.1f);
+			}
+			if (age % 12 == 6) {
+				EraOneMk34Access.soundAt(level, nozzle, SoundEvents.BUCKET_EMPTY, 0.35f, 1.3f);
+			}
+			return;
 		}
-		long now = p.level().getGameTime();
-		EraOneMk34State.SLICKS.removeIf(sl -> sl.owner.equals(p.getUUID()));
-		EraOneMk34State.SLICKS.add(new EraOneMk34State.Slick(p.getUUID(), p.level().dimension(), ground, now + OIL_TICKS));
-		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 boots = p.position().add(0, 0.15, 0);
-		EraOneMk34Access.line(level, boots, ground.add(0, 0.1, 0), OIL, 4.0);
-		level.sendParticles(OIL, ground.x, ground.y + 0.08, ground.z, 40, OIL_HALF_SIZE * 0.5, 0.02, OIL_HALF_SIZE * 0.5, 0.0);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_OIL_SLICK, IronManAbilityFx.MK3_OIL_TICKS);
-		EraOneMk34Access.soundAt(level, ground, SoundEvents.HONEY_BLOCK_SLIDE, 1.2f, 0.6f);
-		EraOneMk34Access.soundAt(level, boots, SoundEvents.BUCKET_EMPTY, 0.9f, 0.7f);
-		IronManSounds.play(p, IronManSounds.RELEASE, 0.6f, 1.4f);
-		return true;
+		if (s.oil < OIL_MAX) {
+			setOil(p, s, s.oil + OIL_RECHARGE_PER_SECOND / 20f);
+		}
+	}
+
+	/**
+	 * A squirt of oil landing at {@code land}: it feeds (grows, and keeps wet) the wearer's puddle whose centre is within
+	 * {@link #OIL_MERGE_DISTANCE}, else lays a new puddle (the wearer's oldest dries up past {@link #OIL_MAX_PUDDLES}).
+	 */
+	static void layOil(ServerPlayer p, Vec3 land, long now) {
+		net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim = p.level().dimension();
+		EraOneMk34State.Slick best = null;
+		EraOneMk34State.Slick oldest = null;
+		double bestD = OIL_MERGE_DISTANCE;
+		int mine = 0;
+		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+			if (!sl.owner.equals(p.getUUID())) {
+				continue;
+			}
+			mine++;
+			if (oldest == null || sl.until < oldest.until) {
+				oldest = sl;
+			}
+			if (!sl.dim.equals(dim) || Math.abs(sl.centre.y - land.y) > 0.6) {
+				continue;
+			}
+			double d = Math.hypot(sl.centre.x - land.x, sl.centre.z - land.z);
+			if (d <= bestD) {
+				bestD = d;
+				best = sl;
+			}
+		}
+		if (best != null) {
+			best.radius = Math.min(OIL_PATCH_MAX_RADIUS, best.radius + OIL_PATCH_GROW);
+			best.until = now + OIL_PUDDLE_TICKS;
+		} else {
+			if (mine >= OIL_MAX_PUDDLES && oldest != null) {
+				EraOneMk34State.SLICKS.remove(oldest);
+			}
+			EraOneMk34State.SLICKS.add(new EraOneMk34State.Slick(p.getUUID(), dim, land, OIL_PATCH_RADIUS, now + OIL_PUDDLE_TICKS));
+		}
+		EraOneMk34State.oilDirty = true;
 	}
 
 	private static boolean inSlick(EraOneMk34State.Slick sl, Vec3 pos) {
-		return Math.abs(pos.x - sl.centre.x) <= OIL_HALF_SIZE && Math.abs(pos.z - sl.centre.z) <= OIL_HALF_SIZE
-				&& pos.y >= sl.centre.y - 0.5 && pos.y <= sl.centre.y + OIL_HEIGHT;
+		double dx = pos.x - sl.centre.x;
+		double dz = pos.z - sl.centre.z;
+		return dx * dx + dz * dz <= sl.radius * sl.radius && pos.y >= sl.centre.y - 0.5 && pos.y <= sl.centre.y + OIL_HEIGHT;
 	}
 
 	private static AABB box(EraOneMk34State.Slick sl) {
-		return new AABB(sl.centre.x - OIL_HALF_SIZE, sl.centre.y - 0.5, sl.centre.z - OIL_HALF_SIZE, sl.centre.x + OIL_HALF_SIZE,
-				sl.centre.y + OIL_HEIGHT, sl.centre.z + OIL_HALF_SIZE);
+		return new AABB(sl.centre.x - sl.radius, sl.centre.y - 0.5, sl.centre.z - sl.radius, sl.centre.x + sl.radius,
+				sl.centre.y + OIL_HEIGHT, sl.centre.z + sl.radius);
 	}
 
 	private static void ignite(ServerLevel level, EraOneMk34State.Slick sl, long now) {
-		if (sl.burningUntil > 0L) {
+		if (sl.burning()) {
 			return;
 		}
-		sl.burningUntil = sl.until;
-		sl.nextBurn = now;
-		level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 50, OIL_HALF_SIZE * 0.5, 0.1, OIL_HALF_SIZE * 0.5,
-				0.03);
+		sl.ignitedAt = now;
+		EraOneMk34State.oilDirty = true;
+		double r = sl.radius * 0.5;
+		level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 40, r, 0.1, r, 0.03);
+		level.sendParticles(ParticleTypes.LAVA, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 6, r, 0.05, r, 0.0);
 		EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRECHARGE_USE, 1.2f, 0.7f);
 		EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.BLAZE_SHOOT, 0.8f, 0.6f);
 	}
 
-	/** A repulsor shot from {@code a} to {@code b}: any oil patch it crosses goes up in flames. */
+	/**
+	 * A Repulsor Blast from {@code a} to {@code b}: every unlit puddle it crosses goes up in flames, with one explosion where it
+	 * first meets the oil.
+	 */
 	private static void igniteAlong(ServerPlayer p, Vec3 a, Vec3 b) {
 		if (EraOneMk34State.SLICKS.isEmpty()) {
 			return;
@@ -566,28 +762,73 @@ public final class EraOneMk3Moves {
 		long now = level.getGameTime();
 		double len = a.distanceTo(b);
 		Vec3 dir = len < 1.0e-4 ? Vec3.ZERO : b.subtract(a).scale(1.0 / len);
-		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
-			if (sl.burningUntil > 0L || !sl.dim.equals(level.dimension())) {
+		Vec3 first = null;
+		double firstD = Double.MAX_VALUE;
+		for (EraOneMk34State.Slick sl : new ArrayList<>(EraOneMk34State.SLICKS)) {
+			if (sl.burning() || !sl.dim.equals(level.dimension())) {
 				continue;
 			}
 			for (double d = 0; d <= len + 0.01; d += 0.4) {
-				if (inSlick(sl, a.add(dir.scale(d)))) {
+				Vec3 q = a.add(dir.scale(Math.min(d, len)));
+				if (inSlick(sl, q)) {
 					ignite(level, sl, now);
+					if (d < firstD) {
+						firstD = d;
+						first = q;
+					}
 					break;
 				}
 			}
 		}
+		if (first != null) {
+			oilExplosion(p, level, first);
+		}
 	}
 
-	/** Is something burning in or on this patch (a fire / lava block, a burning mob, a flaming projectile)? */
+	/** The mob a Repulsor Blast hit stands in unlit oil (a tall one whose middle is above it): it goes up under the mob. */
+	private static void igniteUnder(ServerPlayer p, LivingEntity e) {
+		ServerLevel level = EraOneMk34Access.level(p);
+		long now = level.getGameTime();
+		boolean lit = false;
+		for (EraOneMk34State.Slick sl : new ArrayList<>(EraOneMk34State.SLICKS)) {
+			if (!sl.burning() && sl.dim.equals(level.dimension()) && inSlick(sl, e.position())) {
+				ignite(level, sl, now);
+				lit = true;
+			}
+		}
+		if (lit) {
+			oilExplosion(p, level, e.position().add(0, 0.3, 0));
+		}
+	}
+
+	/** The oil going up: {@link #OIL_EXPLOSION_DAMAGE} (fire) within {@link #OIL_EXPLOSION_RADIUS}, never blocks or the wearer. */
+	private static void oilExplosion(ServerPlayer p, ServerLevel level, Vec3 at) {
+		for (LivingEntity e : EraOneMk34Access.around(p, at, OIL_EXPLOSION_RADIUS)) {
+			com.projecthero.mod.ironman.ability.IronManComicAccess.burn(p, e, OIL_EXPLOSION_DAMAGE, OIL_FIRE_TICKS);
+			EraOneMk34Access.shove(e, at, 0.6, 0.35);
+		}
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.3, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.4, at.z, 4, 0.8, 0.3, 0.8, 0);
+		level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.3, at.z, 50, 1.0, 0.5, 1.0, 0.12);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.8, at.z, 20, 0.9, 0.6, 0.9, 0.04);
+		EraOneMk34Access.soundAt(level, at, SoundEvents.GENERIC_EXPLODE, 1.3f, 0.85f);
+		EraOneMk34Access.soundAt(level, at, SoundEvents.FIRECHARGE_USE, 1.0f, 0.6f);
+	}
+
+	/** Is something burning in or on this puddle (a fire / lava block, a lit campfire, a burning mob, a flaming projectile)? */
 	private static boolean fireTouches(ServerLevel level, EraOneMk34State.Slick sl) {
 		AABB box = box(sl);
-		for (Entity e : level.getEntities((Entity) null, box, e -> e.isOnFire() && (e instanceof LivingEntity || e instanceof Projectile))) {
+		if (!level.getEntities((Entity) null, box, e -> e.isOnFire() && (e instanceof LivingEntity || e instanceof Projectile)
+				&& inSlick(sl, e.position())).isEmpty()) {
 			return true;
 		}
 		int y = (int) Math.floor(sl.centre.y + 0.01);
-		for (int dx = (int) -OIL_HALF_SIZE; dx <= OIL_HALF_SIZE; dx++) {
-			for (int dz = (int) -OIL_HALF_SIZE; dz <= OIL_HALF_SIZE; dz++) {
+		int r = (int) Math.ceil(sl.radius);
+		for (int dx = -r; dx <= r; dx++) {
+			for (int dz = -r; dz <= r; dz++) {
+				if (dx * dx + dz * dz > (sl.radius + 0.5) * (sl.radius + 0.5)) {
+					continue;
+				}
 				for (int dy = -1; dy <= 1; dy++) {
 					BlockState st = level.getBlockState(BlockPos.containing(sl.centre.x + dx, y + dy, sl.centre.z + dz));
 					if (st.is(BlockTags.FIRE) || st.is(Blocks.LAVA) || st.getBlock() instanceof CampfireBlock && st.getValue(CampfireBlock.LIT)) {
@@ -599,8 +840,12 @@ public final class EraOneMk3Moves {
 		return false;
 	}
 
-	/** Every tick: what stands on the oil slips and slows; lit oil burns them 8 a second. */
+	/**
+	 * Every tick: what stands on the oil slips and slows; burning oil sets it alight and burns it 8 a second (once a second per
+	 * mob however many puddles it stands in); fire runs on into touching puddles. Never the wearer, squadmates or pets.
+	 */
 	static void tickSlicks(MinecraftServer server) {
+		java.util.Set<Integer> seen = new java.util.HashSet<>();
 		for (Iterator<EraOneMk34State.Slick> it = EraOneMk34State.SLICKS.iterator(); it.hasNext();) {
 			EraOneMk34State.Slick sl = it.next();
 			ServerPlayer owner = server.getPlayerList().getPlayer(sl.owner);
@@ -608,129 +853,231 @@ public final class EraOneMk3Moves {
 			long now = level == null ? Long.MAX_VALUE : level.getGameTime();
 			if (owner == null || level == null || now >= sl.until) {
 				if (level != null) {
-					level.sendParticles(ParticleTypes.SMOKE, sl.centre.x, sl.centre.y + 0.1, sl.centre.z, 12, OIL_HALF_SIZE * 0.5, 0.02,
-							OIL_HALF_SIZE * 0.5, 0.01);
+					double r = sl.radius * 0.5;
+					level.sendParticles(sl.burning() ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE, sl.centre.x, sl.centre.y + 0.1, sl.centre.z,
+							12, r, 0.02, r, 0.01);
 				}
 				it.remove();
+				EraOneMk34State.oilDirty = true;
 				continue;
 			}
-			boolean burning = sl.burningUntil > 0L;
+			boolean burning = sl.burning();
 			if (!burning && now % 5 == 0 && fireTouches(level, sl)) {
 				ignite(level, sl, now);
 				burning = true;
 			}
-			boolean burnNow = burning && now >= sl.nextBurn;
-			if (burnNow) {
-				sl.nextBurn = now + OIL_BURN_EVERY;
+			if (burning && now - sl.ignitedAt >= OIL_SPREAD_TICKS) {
+				for (EraOneMk34State.Slick other : EraOneMk34State.SLICKS) {
+					if (other != sl && !other.burning() && other.dim.equals(sl.dim) && Math.abs(other.centre.y - sl.centre.y) < 1.0
+							&& Math.hypot(other.centre.x - sl.centre.x, other.centre.z - sl.centre.z) <= sl.radius + other.radius + OIL_SPREAD_GAP) {
+						ignite(level, other, now);
+					}
+				}
 			}
-			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box(sl), e -> e.isAlive() && e != owner)) {
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box(sl), e -> e.isAlive() && e != owner && inSlick(sl, e.position()))) {
 				if (!HeroTargets.canHarm(owner, e)) {
 					continue;
 				}
-				e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, OIL_SLOW_TICKS, OIL_SLOW_AMPLIFIER, false, false, true));
-				Vec3 v = e.getDeltaMovement();
-				double speed = Math.sqrt(v.x * v.x + v.z * v.z);
-				if (e.onGround() && speed > 0.01 && speed < OIL_SLIDE_MAX_SPEED) {
-					// slipping: the motion carries on (and skews a little) instead of being stopped by friction -- capped, so a
-					// mob that never moves on its own cannot build up speed
-					double k = Math.min(speed * (1.0 + OIL_SLIDE), OIL_SLIDE_MAX_SPEED) / speed;
-					double jx = (e.getRandom().nextDouble() - 0.5) * 0.03, jz = (e.getRandom().nextDouble() - 0.5) * 0.03;
-					e.setDeltaMovement(v.x * k + jx, v.y, v.z * k + jz);
-					e.hurtMarked = true;
+				if (seen.add(e.getId())) {
+					e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, OIL_SLOW_TICKS, OIL_SLOW_AMPLIFIER, false, false, true));
+					Vec3 v = e.getDeltaMovement();
+					double speed = Math.sqrt(v.x * v.x + v.z * v.z);
+					if (e.onGround() && speed > 0.01 && speed < OIL_SLIDE_MAX_SPEED) {
+						// slipping: the motion carries on (and skews a little) instead of being stopped by friction -- capped, so a
+						// mob that never moves on its own cannot build up speed
+						double k = Math.min(speed * (1.0 + OIL_SLIDE), OIL_SLIDE_MAX_SPEED) / speed;
+						double jx = (e.getRandom().nextDouble() - 0.5) * 0.03, jz = (e.getRandom().nextDouble() - 0.5) * 0.03;
+						e.setDeltaMovement(v.x * k + jx, v.y, v.z * k + jz);
+						e.hurtMarked = true;
+					}
 				}
-				if (burnNow) {
-					com.projecthero.mod.ironman.ability.IronManComicAccess.burn(owner, e, OIL_BURN_DAMAGE, OIL_FIRE_TICKS);
+				if (burning) {
+					Long next = EraOneMk34State.OIL_BURN_NEXT.get(e.getId());
+					if (next == null || now >= next) {
+						EraOneMk34State.OIL_BURN_NEXT.put(e.getId(), now + OIL_BURN_EVERY);
+						com.projecthero.mod.ironman.ability.IronManComicAccess.burn(owner, e, OIL_BURN_DAMAGE, OIL_FIRE_TICKS);
+					}
 				}
 			}
-			if (now % 4 == 0) {
-				level.sendParticles(OIL, sl.centre.x, sl.centre.y + 0.06, sl.centre.z, 10, OIL_HALF_SIZE * 0.5, 0.0, OIL_HALF_SIZE * 0.5, 0.0);
-				level.sendParticles(OIL_SHEEN, sl.centre.x, sl.centre.y + 0.07, sl.centre.z, 3, OIL_HALF_SIZE * 0.5, 0.0, OIL_HALF_SIZE * 0.5, 0.0);
+			double r = sl.radius * 0.5;
+			if (now % 6 == 0) {
+				level.sendParticles(OIL_SHEEN, sl.centre.x, sl.centre.y + 0.07, sl.centre.z, 2, r, 0.0, r, 0.0);
 			}
 			if (burning && now % 2 == 0) {
-				level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.15, sl.centre.z, 10, OIL_HALF_SIZE * 0.5, 0.15,
-						OIL_HALF_SIZE * 0.5, 0.01);
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, sl.centre.x, sl.centre.y + 0.5, sl.centre.z, 2, OIL_HALF_SIZE * 0.5, 0.2,
-						OIL_HALF_SIZE * 0.5, 0.01);
+				int n = 4 + (int) (sl.radius * 3);
+				level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.15, sl.centre.z, n, r, 0.12, r, 0.01);
+				level.sendParticles(ParticleTypes.LARGE_SMOKE, sl.centre.x, sl.centre.y + 0.6, sl.centre.z, 1, r, 0.2, r, 0.01);
 				if (now % 20 == 0) {
 					EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRE_AMBIENT, 1.0f, 0.8f);
 				}
 			}
 		}
+		if (!EraOneMk34State.OIL_BURN_NEXT.isEmpty() && server.overworld().getGameTime() % 100 == 0) {
+			long now = server.overworld().getGameTime();
+			EraOneMk34State.OIL_BURN_NEXT.values().removeIf(t -> t < now - 40);
+		}
 	}
 
-	/** Gametests: this player's oil patch (null if none), and whether it burns. */
-	public static Vec3 slickAt(ServerPlayer p) {
-		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
-			if (sl.owner.equals(p.getUUID())) {
-				return sl.centre;
+	/**
+	 * Sends each player the puddles within {@link #OIL_SYNC_RANGE} of them (the client draws them as oil on the ground) every
+	 * {@link #OIL_SYNC_EVERY_TICKS} or when one changed, and one last empty list when the last near them is gone.
+	 */
+	static void syncOil(MinecraftServer server) {
+		long now = server.overworld().getGameTime();
+		if (!EraOneMk34State.oilDirty && now % OIL_SYNC_EVERY_TICKS != 0) {
+			return;
+		}
+		EraOneMk34State.oilDirty = false;
+		for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+			List<com.projecthero.mod.network.IronManOilPayload.Puddle> list = new ArrayList<>();
+			long t = viewer.level().getGameTime();
+			for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+				if (sl.dim.equals(viewer.level().dimension()) && sl.centre.distanceToSqr(viewer.position()) <= OIL_SYNC_RANGE * OIL_SYNC_RANGE) {
+					list.add(new com.projecthero.mod.network.IronManOilPayload.Puddle(sl.id, sl.centre, (float) sl.radius, sl.burning(),
+							(int) Math.max(0L, Math.min(Integer.MAX_VALUE, sl.until - t))));
+				}
+			}
+			boolean had = EraOneMk34State.OIL_SEEN.contains(viewer.getUUID());
+			if (list.isEmpty() && !had) {
+				continue;
+			}
+			if (list.isEmpty()) {
+				EraOneMk34State.OIL_SEEN.remove(viewer.getUUID());
+			} else {
+				EraOneMk34State.OIL_SEEN.add(viewer.getUUID());
+			}
+			if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(viewer, com.projecthero.mod.network.IronManOilPayload.TYPE)) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(viewer, new com.projecthero.mod.network.IronManOilPayload(list));
 			}
 		}
-		return null;
+	}
+
+	/** Gametests: this player's puddles (centres), and whether any / all of them burn. */
+	public static List<Vec3> puddles(ServerPlayer p) {
+		List<Vec3> out = new ArrayList<>();
+		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+			if (sl.owner.equals(p.getUUID())) {
+				out.add(sl.centre);
+			}
+		}
+		return out;
+	}
+
+	/** Gametests: the radius of this player's puddle nearest {@code at} (0 if none). */
+	public static double puddleRadius(ServerPlayer p, Vec3 at) {
+		double best = Double.MAX_VALUE;
+		double r = 0.0;
+		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+			if (sl.owner.equals(p.getUUID()) && sl.centre.distanceToSqr(at) < best) {
+				best = sl.centre.distanceToSqr(at);
+				r = sl.radius;
+			}
+		}
+		return r;
 	}
 
 	public static boolean slickBurning(ServerPlayer p) {
 		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
-			if (sl.owner.equals(p.getUUID())) {
-				return sl.burningUntil > 0L;
+			if (sl.owner.equals(p.getUUID()) && sl.burning()) {
+				return true;
 			}
 		}
 		return false;
 	}
 
-	// ================================================================== Shift+Z: radar pulse
-
-	/** Mobs within 32 outlined for the wearer only (6 s); the closest hostile marked: +25% from you for 6 s. */
-	private static boolean radarPulse(ServerPlayer p) {
-		EraOneMk34State.P s = EraOneMk34State.of(p);
-		List<Mob> mobs = new ArrayList<>();
-		Mob closest = null;
-		double best = Double.MAX_VALUE;
-		for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(RADAR_RADIUS),
-				m -> m.isAlive() && m.distanceToSqr(p) <= RADAR_RADIUS * RADAR_RADIUS)) {
-			mobs.add(m);
-			double d = m.distanceToSqr(p);
-			if (HeroTargets.isHostile(p, m) && d < best) {
-				best = d;
-				closest = m;
+	public static boolean allSlicksBurning(ServerPlayer p) {
+		boolean any = false;
+		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+			if (sl.owner.equals(p.getUUID())) {
+				if (!sl.burning()) {
+					return false;
+				}
+				any = true;
 			}
 		}
-		EraOneMk34Access.privateMark(p, mobs, RADAR_GLOW_TICKS); // through walls, on the wearer's own screen only
-		long now = p.level().getGameTime();
-		ServerLevel level = EraOneMk34Access.level(p);
-		if (closest != null) {
-			s.radarMark = closest.getId();
-			s.radarMarkUntil = now + RADAR_MARK_TICKS;
-			TonyStark.triggerCooldown(p, SUIT, RADAR_FLAG_KEY, RADAR_MARK_TICKS);
-			Vec3 c = EraOneMk34Access.centre(closest);
-			level.sendParticles(RED, c.x, c.y + closest.getBbHeight() * 0.6, c.z, 12, 0.3, 0.3, 0.3, 0.0);
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.radar", mobs.size(), closest.getDisplayName())
-					.withStyle(ChatFormatting.RED), true);
-		} else {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.radar_none", mobs.size()), true);
+		return any;
+	}
+
+	/** Gametests: does this player's puddle nearest {@code at} burn? */
+	public static boolean puddleBurning(ServerPlayer p, Vec3 at) {
+		double best = Double.MAX_VALUE;
+		boolean burning = false;
+		for (EraOneMk34State.Slick sl : EraOneMk34State.SLICKS) {
+			if (sl.owner.equals(p.getUUID()) && sl.centre.distanceToSqr(at) < best) {
+				best = sl.centre.distanceToSqr(at);
+				burning = sl.burning();
+			}
 		}
-		Vec3 c = p.position().add(0, 1.0, 0);
-		for (int i = 1; i <= 4; i++) {
-			double r = RADAR_RADIUS * i / 16.0;
-			EraOneMk34Access.later(p, i * 2, w -> EraOneMk34Access.ring(EraOneMk34Access.level(w), c, r, ParticleTypes.ELECTRIC_SPARK, 24));
+		return burning;
+	}
+
+	/** Gametests / harnesses: dry up every puddle this player laid. */
+	public static void clearOilForTests(ServerPlayer p) {
+		if (EraOneMk34State.SLICKS.removeIf(sl -> sl.owner.equals(p.getUUID()))) {
+			EraOneMk34State.oilDirty = true;
 		}
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_RADAR, IronManAbilityFx.MK3_RADAR_TICKS);
-		EraOneMk34Access.sound(p, IronManSounds.SCAN, 1.0f, 1.0f);
-		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 0.8f, 1.2f);
+	}
+
+	/** Gametests: lay a puddle right here (as one squirt landing at {@code at}). */
+	public static void layOilForTests(ServerPlayer p, Vec3 at) {
+		layOil(p, at, p.level().getGameTime());
+	}
+
+	// ================================================================== Shift+Z: Unibeam (round 3)
+
+	/** The chest Unibeam: {@link #UNIBEAM_TICKS} of beam along the aim, a pulse of {@link #UNIBEAM_DAMAGE} every 0.25 s. */
+	private static boolean unibeam(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.of(p);
+		if (s.unibeamStart != 0L) {
+			return false;
+		}
+		s.unibeamStart = p.level().getGameTime();
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_UNIBEAM, IronManAbilityFx.MK3_UNIBEAM_POSE_TICKS);
+		EraOneMk34Access.sound(p, IronManSounds.UNIBEAM_CHARGE, 1.0f, 1.1f);
+		Vec3 c = EraOneMk34Access.chest(p);
+		EraOneMk34Access.level(p).sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		tickUnibeam(p, s, s.unibeamStart); // the first pulse goes out with the press
 		return true;
 	}
 
-	/** The mob the Radar Pulse marked (if the mark is still up), else -1. */
-	public static int radarMarked(ServerPlayer p) {
+	private static void tickUnibeam(ServerPlayer p, EraOneMk34State.P s, long now) {
+		if (s.unibeamLast == now) {
+			return; // the press already ran this tick's step
+		}
+		s.unibeamLast = now;
+		Vec3 from = EraOneMk34Access.chest(p).add(p.getLookAngle().scale(0.35));
+		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), UNIBEAM_RANGE);
+		com.projecthero.mod.beamclash.BeamClash.report(p, from, dir, UNIBEAM_RANGE, UNIBEAM_CLASH_POWER, UNIBEAM_COLOUR);
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK3_UNIBEAM);
+		if (com.projecthero.mod.beamclash.BeamClash.locked(p)) {
+			s.unibeamStart++; // locked in a clash: no damage and the timer waits (the clash draws the beam)
+			return;
+		}
+		long age = now - s.unibeamStart;
+		if (age >= UNIBEAM_TICKS) {
+			s.unibeamStart = 0L;
+			IronManSounds.play(p, IronManSounds.UNIBEAM_END, 0.9f, 1.1f);
+			return;
+		}
+		if (age % UNIBEAM_PULSE_TICKS == 0) {
+			EraOneMk34Access.beam(p, from, dir, UNIBEAM_RANGE, UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM, UNIBEAM_DAMAGE, UNIBEAM_KNOCK);
+			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.8f, 1.1f);
+		} else if (age % 2 == 0) {
+			EraOneMk34Access.broadcastBeam(p, from, from.add(dir.normalize().scale(EraOneMk34Access.wallDistance(p, from, dir.normalize(), UNIBEAM_RANGE))),
+					EraOneMk34Access.BEAM_MK3_UNIBEAM);
+		}
+		if (age % 10 == 0) {
+			IronManSounds.play(p, SoundEvents.BEACON_AMBIENT, 0.7f, 1.8f);
+		}
+	}
+
+	/** Gametests: is the Unibeam firing? */
+	public static boolean unibeaming(ServerPlayer p) {
 		EraOneMk34State.P s = EraOneMk34State.peek(p);
-		return s == null || s.radarMarkUntil <= p.level().getGameTime() ? -1 : s.radarMark;
+		return s != null && s.unibeamStart != 0L;
 	}
 
-	/** HUD (either side): is the radar mark up (the lit Z box)? */
-	public static boolean radarLit(TonyStarkState state, String suitId, long gameTime) {
-		return state != null && SUIT.equals(suitId) && state.abilityReadyAt.getOrDefault(SUIT + "/" + RADAR_FLAG_KEY, 0L) > gameTime;
-	}
-
-	// ================================================================== X: jet boost / hover lock
+	// ================================================================== X: jet boost
 
 	/** The Jet Boost's launch for a look vector: ~{@link #JET_BOOST_BLOCKS} along it (on the ground never into the ground). */
 	public static Vec3 jetBoostVelocity(Vec3 look, boolean grounded) {
@@ -754,9 +1101,6 @@ public final class EraOneMk3Moves {
 
 	private static boolean jetBoost(ServerPlayer p) {
 		EraOneMk34State.P s = EraOneMk34State.of(p);
-		if (s.hoverLock) {
-			endHover(p, s, null); // boosting out of the lock
-		}
 		boolean flying = IronManFlight.isFlying(p);
 		if (flying) {
 			TonyStark.triggerCooldown(p, SUIT, FLIGHT_BOOST_KEY, JET_BOOST_FLY_TICKS);
@@ -775,190 +1119,200 @@ public final class EraOneMk3Moves {
 		return true;
 	}
 
-	/** Toggle (in the air only): frozen in place, repulsors +20%, 1 energy a second. */
-	private static boolean toggleHover(ServerPlayer p) {
+	// ================================================================== Shift+X: Hover Strike (round 3)
+
+	/**
+	 * Rise and hover for {@link #HOVER_STRIKE_HOVER_TICKS} while the suit locks on (the lock within
+	 * {@link #HOVER_STRIKE_LOCK_RANGE}, else the aim point), then jet-dive along the line into it.
+	 */
+	private static boolean hoverStrike(ServerPlayer p) {
 		EraOneMk34State.P s = EraOneMk34State.of(p);
-		if (s.hoverLock) {
-			endHover(p, s, "message.projecthero.ironman.e1mk3.hover_off");
-			return true;
-		}
-		if (p.onGround() || p.isInWater()) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.hover_air_only"), true);
+		if (s.strikePhase != 0) {
 			return false;
 		}
-		s.hoverLock = true;
-		s.hoverPos = p.position();
-		s.hoverNextFlag = 0L;
-		if (!IronManFlight.isFlying(p)) {
-			IronManFlight.setFlying(p, true);
-		}
-		EraOneMk34Access.launch(p, Vec3.ZERO);
-		refreshHoverFlag(p, s, p.level().getGameTime());
+		LivingEntity t = EraOneMk34Access.target(p, HOVER_STRIKE_LOCK_RANGE);
+		s.strikeTarget = t == null ? -1 : t.getId();
+		s.strikePoint = t == null ? EraOneMk34Access.aimPoint(p, HOVER_STRIKE_LOCK_RANGE) : EraOneMk34Access.centre(t);
+		s.strikePhase = 1;
+		s.strikeStart = p.level().getGameTime();
+		s.strikeHit.clear();
+		fallSafe(p, s);
+		Vec3 v = p.getDeltaMovement();
+		EraOneMk34Access.launch(p, new Vec3(v.x * 0.2, HOVER_STRIKE_RISE_VY, v.z * 0.2));
 		ServerLevel level = EraOneMk34Access.level(p);
 		EraOneMk34Access.ring(level, p.position(), 0.8, ParticleTypes.END_ROD, 16);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_HOVER_LOCK, 8);
-		EraOneMk34Access.sound(p, IronManSounds.CLAMP, 0.8f, 1.4f);
-		IronManSounds.play(p, IronManSounds.HUD_ON, 0.7f, 1.2f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.hover_on").withStyle(ChatFormatting.AQUA), true);
-		return true;
-	}
-
-	private static void refreshHoverFlag(ServerPlayer p, EraOneMk34State.P s, long now) {
-		if (now >= s.hoverNextFlag) {
-			s.hoverNextFlag = now + 10;
-			TonyStark.triggerCooldown(p, SUIT, HOVER_FLAG_KEY, HOVER_FLAG_TICKS);
-		}
-	}
-
-	static void endHover(ServerPlayer p, EraOneMk34State.P s, String messageKey) {
-		if (!s.hoverLock) {
-			return;
-		}
-		s.hoverLock = false;
-		s.hoverPos = null;
-		TonyStark.triggerCooldown(p, SUIT, HOVER_FLAG_KEY, 1); // the synced flag runs out next tick
-		IronManSounds.play(p, IronManSounds.RELEASE, 0.7f, 1.3f);
-		if (messageKey != null) {
-			p.displayClientMessage(Component.translatable(messageKey), true);
-		}
-	}
-
-	private static void tickHover(ServerPlayer p, EraOneMk34State.P s, long now) {
-		if (!IronManEraOne.drainTick(p, mk3(), "e1mk3_hover_lock")) {
-			endHover(p, s, "message.projecthero.ironman.e1mk3.hover_off");
-			return;
-		}
-		refreshHoverFlag(p, s, now);
-		if (!IronManFlight.isFlying(p)) {
-			IronManFlight.setFlying(p, true);
-		}
-		if (s.hoverPos != null && p.position().distanceTo(s.hoverPos) > HOVER_DRIFT) {
-			p.teleportTo(s.hoverPos.x, s.hoverPos.y, s.hoverPos.z); // held in place (the client freezes too: DirectionalFlight)
-		}
-		p.setDeltaMovement(Vec3.ZERO);
-		p.resetFallDistance();
-		IronManAbilityFx.hold(p, IronManAbilityFx.MK3_HOVER_LOCK);
-		if (now % 4 == 0) {
-			ServerLevel level = EraOneMk34Access.level(p);
-			level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() - 0.05, p.getZ(), 1, 0.15, 0.02, 0.15, 0.0);
-			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() - 0.1, p.getZ(), 2, 0.1, 0.02, 0.1, 0.0);
-		}
-		if (now % 30 == 0) {
-			IronManSounds.play(p, IronManSounds.SHIELD_HUM, 0.3f, 1.7f);
-		}
-	}
-
-	/** Is the Hover Lock on for this player (server)? */
-	public static boolean hoverLocked(ServerPlayer p) {
-		EraOneMk34State.P s = EraOneMk34State.peek(p);
-		return s != null && s.hoverLock;
-	}
-
-	/** Client flight / HUD (either side): is the Hover Lock on (the synced flag)? */
-	public static boolean hoverLocked(TonyStarkState state, String suitId, long gameTime) {
-		return state != null && SUIT.equals(suitId) && state.abilityReadyAt.getOrDefault(SUIT + "/" + HOVER_FLAG_KEY, 0L) > gameTime;
-	}
-
-	// ================================================================== V: magnetic grapple
-
-	private static boolean yankable(LivingEntity e) {
-		return e.getBbWidth() <= GRAPPLE_MAX_WIDTH && e.getBbHeight() <= GRAPPLE_MAX_HEIGHT
-				&& !com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(e) && !(e instanceof net.minecraft.world.entity.player.Player);
-	}
-
-	/** A magnetic line: a small mob on it is yanked to you; else a block within 24 pulls you to it. */
-	private static boolean grapple(ServerPlayer p) {
-		EraOneMk34State.P s = EraOneMk34State.of(p);
-		Vec3 eye = p.getEyePosition();
-		Vec3 look = p.getLookAngle();
-		LivingEntity t = EraOneMk34Access.target(p, GRAPPLE_RANGE);
-		ServerLevel level = EraOneMk34Access.level(p);
-		long now = p.level().getGameTime();
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 14, 0.2, 0.05, 0.2, 0.04);
 		if (t != null) {
-			EraOneMk34Access.broadcastBeam(p, EraOneMk34Access.leftPalm(p), EraOneMk34Access.centre(t), EraOneMk34Access.BEAM_TRACTOR);
-			if (!yankable(t)) {
-				p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.grapple_heavy"), true);
-				EraOneMk34Access.sound(p, SoundEvents.CHAIN_BREAK, 0.8f, 0.8f);
-				return false;
-			}
-			s.grappleMob = t.getId();
-			s.grappleAnchor = null;
-			s.grappleStart = now;
-		} else {
-			BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(GRAPPLE_RANGE)), ClipContext.Block.COLLIDER,
-					ClipContext.Fluid.NONE, p));
-			if (hit.getType() != HitResult.Type.BLOCK) {
-				p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.no_target"), true);
-				return false;
-			}
-			s.grappleAnchor = hit.getLocation().subtract(look.scale(0.6)).subtract(0, p.getBbHeight() * 0.5, 0);
-			s.grappleMob = -1;
-			s.grappleStart = now;
-			fallSafe(p, s);
-			EraOneMk34Access.broadcastBeam(p, EraOneMk34Access.leftPalm(p), hit.getLocation(), EraOneMk34Access.BEAM_TRACTOR);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.getLocation().x, hit.getLocation().y, hit.getLocation().z, 10, 0.1, 0.1, 0.1,
-					0.1);
-			EraOneMk34Access.soundAt(level, hit.getLocation(), SoundEvents.CHAIN_PLACE, 1.0f, 0.8f);
-			tickGrapple(p, s, now); // the first pull straight away
+			Vec3 c = EraOneMk34Access.centre(t);
+			level.sendParticles(RED, c.x, c.y + t.getBbHeight() * 0.5, c.z, 10, 0.25, 0.25, 0.25, 0.0);
 		}
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_GRAPPLE, IronManAbilityFx.MK3_GRAPPLE_TICKS);
-		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_ZAP, 0.8f, 0.7f);
-		IronManSounds.play(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.6f, 1.5f);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_HOVER_STRIKE, HOVER_STRIKE_HOVER_TICKS + 2);
+		EraOneMk34Access.sound(p, IronManSounds.THRUSTER, 0.9f, 1.3f);
+		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 0.8f, 1.2f);
 		return true;
 	}
 
-	private static void tickGrapple(ServerPlayer p, EraOneMk34State.P s, long now) {
-		long age = now - s.grappleStart;
-		if (s.grappleMob >= 0) {
-			Entity e = p.level().getEntity(s.grappleMob);
-			Vec3 front = p.position().add(EraOneMk1Moves.flatLook(p).scale(GRAPPLE_STOP)).add(0, 0.2, 0);
-			if (e == null || !e.isAlive() || age > GRAPPLE_MAX_TICKS || e.position().distanceTo(front) < 1.0) {
-				if (e != null) {
-					e.setDeltaMovement(e.getDeltaMovement().scale(0.2));
-					e.hurtMarked = true;
+	private static void tickStrike(ServerPlayer p, EraOneMk34State.P s, long now) {
+		p.resetFallDistance();
+		if (s.strikePhase == 1) {
+			long age = now - s.strikeStart;
+			if (age < HOVER_STRIKE_HOVER_TICKS) {
+				// hovering: the rise eases off to a stop at the top while the lock follows the target
+				double k = 1.0 - (double) age / HOVER_STRIKE_HOVER_TICKS;
+				EraOneMk34Access.launch(p, new Vec3(0, HOVER_STRIKE_RISE_VY * k * k, 0));
+				IronManAbilityFx.hold(p, IronManAbilityFx.MK3_HOVER_STRIKE);
+				if (now % 2 == 0) {
+					ServerLevel level = EraOneMk34Access.level(p);
+					level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() - 0.1, p.getZ(), 2, 0.1, 0.02, 0.1, 0.0);
+					level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() - 0.05, p.getZ(), 1, 0.15, 0.02, 0.15, 0.0);
 				}
-				s.grappleMob = -1;
 				return;
 			}
-			EraOneMk34Access.pull(e, front, GRAPPLE_YANK_SPEED);
-			e.resetFallDistance();
-			if (e instanceof Mob m) {
-				m.getNavigation().stop();
-			}
-			if (age % 2 == 0) {
-				Vec3 c = e instanceof LivingEntity le ? EraOneMk34Access.centre(le) : e.position();
-				EraOneMk34Access.broadcastBeam(p, EraOneMk34Access.leftPalm(p), c, EraOneMk34Access.BEAM_TRACTOR);
-			}
+			startStrikeDash(p, s);
 			return;
 		}
-		if (s.grappleAnchor == null) {
-			return;
+		if (!strikeTick(p, s)) {
+			s.strikePhase = 0;
 		}
-		Vec3 d = s.grappleAnchor.subtract(p.position());
-		double len = d.length();
-		if (len < GRAPPLE_STOP || age > GRAPPLE_MAX_TICKS) {
+	}
+
+	/** The top of the hover: the dash along the line to the locked target (where it is now) or point. */
+	private static void startStrikeDash(ServerPlayer p, EraOneMk34State.P s) {
+		Vec3 body = p.position().add(0, 0.9, 0);
+		Entity t = s.strikeTarget >= 0 ? p.level().getEntity(s.strikeTarget) : null;
+		Vec3 to = t instanceof LivingEntity le && le.isAlive() ? EraOneMk34Access.centre(le) : s.strikePoint;
+		Vec3 d = to == null ? p.getLookAngle() : to.subtract(body);
+		double dist = d.length();
+		Vec3 dir = dist < 0.5 ? p.getLookAngle().normalize() : d.scale(1.0 / dist);
+		double want = Math.min(HOVER_STRIKE_BLOCKS, (dist < 0.5 ? HOVER_STRIKE_BLOCKS : dist) + HOVER_STRIKE_OVERSHOOT);
+		double clear = Math.min(EraOneMk34Access.wallDistance(p, body, dir, want), EraOneMk34Access.wallDistance(p, p.position().add(0, 0.3, 0), dir, want));
+		s.strikeFrom = p.position();
+		s.strikeDir = dir;
+		s.strikeLen = Math.max(0.0, clear - 0.4);
+		s.strikeTick = 0;
+		s.strikePhase = 2;
+		fallSafe(p, s);
+		ServerLevel level = EraOneMk34Access.level(p);
+		level.sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 0.8, p.getZ(), 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.5, p.getZ(), 20, 0.3, 0.3, 0.3, 0.08);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_FLYING_PUNCH, IronManAbilityFx.MK3_PUNCH_TICKS + 4);
+		EraOneMk34Access.sound(p, IronManSounds.DASH, 1.0f, 1.2f);
+		IronManSounds.play(p, IronManSounds.FLIGHT_BURST, 0.9f, 1.4f);
+		if (!strikeTick(p, s)) {
+			s.strikePhase = 0;
+		}
+	}
+
+	/** One tick of the dash: the stretch of the path covered this tick (by its own clock) hits what is on it, each once. */
+	private static boolean strikeTick(ServerPlayer p, EraOneMk34State.P s) {
+		s.strikeTick++;
+		double a = Math.min(s.strikeLen, (s.strikeTick - 1) * HOVER_STRIKE_SPEED);
+		double b = Math.min(s.strikeLen, s.strikeTick * HOVER_STRIKE_SPEED);
+		Vec3 pa = s.strikeFrom.add(s.strikeDir.scale(a)).add(0, 0.9, 0);
+		Vec3 pb = s.strikeFrom.add(s.strikeDir.scale(Math.max(b, a + 0.5))).add(0, 0.9, 0);
+		ServerLevel level = EraOneMk34Access.level(p);
+		for (LivingEntity e : EraOneMk34Access.along(p, pa, pb, HOVER_STRIKE_WIDTH)) {
+			if (!s.strikeHit.add(e.getId())) {
+				continue;
+			}
+			EraOneMk34Access.hit(p, e, HOVER_STRIKE_DAMAGE);
+			double resist = 1.0 - Math.min(0.9, e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+			e.setDeltaMovement(s.strikeDir.scale(HOVER_STRIKE_KNOCK * resist).add(0, HOVER_STRIKE_LIFT * resist, 0));
+			e.hurtMarked = true;
+			e.hasImpulse = true;
+			Vec3 c = EraOneMk34Access.centre(e);
+			level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 16, 0.3, 0.3, 0.3, 0.25);
+			level.sendParticles(GOLD, c.x, c.y, c.z, 6, 0.25, 0.3, 0.25, 0.0);
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+			EraOneMk34Access.soundAt(level, c, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.2f, 0.8f);
+		}
+		p.resetFallDistance();
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.6, p.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
+		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.6, p.getZ(), 1, 0.1, 0.1, 0.1, 0.01);
+		boolean done = b >= s.strikeLen - 1.0e-3 || s.strikeTick > 20;
+		if (done) {
 			Vec3 v = p.getDeltaMovement();
-			EraOneMk34Access.launch(p, new Vec3(v.x * 0.1, Math.max(0.0, v.y * 0.1), v.z * 0.1));
-			s.grappleAnchor = null;
-			fallSafe(p, s);
+			EraOneMk34Access.launch(p, new Vec3(v.x * 0.15, Math.min(v.y, 0.0) * 0.15, v.z * 0.15));
+			Vec3 end = s.strikeFrom.add(s.strikeDir.scale(s.strikeLen));
+			EraOneMk34Access.ring(level, end.add(0, 0.9, 0), 1.2, ParticleTypes.ELECTRIC_SPARK, 18);
+			return false;
+		}
+		EraOneMk34Access.launch(p, s.strikeDir.scale(HOVER_STRIKE_SPEED));
+		return true;
+	}
+
+	/** Gametests: 0 = no Hover Strike, 1 = hovering, 2 = diving. */
+	public static int strikePhase(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s == null ? 0 : s.strikePhase;
+	}
+
+	// ================================================================== V: magnetic pull (round 3)
+
+	private static boolean pullable(LivingEntity e) {
+		return !com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(e) && !(e instanceof net.minecraft.world.entity.player.Player);
+	}
+
+	/** Pull {@code e} toward {@code to}: harder the further out, knockback resistance counts. */
+	private static void pullToward(Entity e, Vec3 to) {
+		Vec3 d = to.subtract(e.position());
+		double len = d.length();
+		if (len < 0.8) {
 			return;
 		}
-		EraOneMk34Access.launch(p, d.scale(Math.min(GRAPPLE_PULL_SPEED, len * 0.6) / len));
-		if (age % 2 == 0) {
-			EraOneMk34Access.broadcastBeam(p, EraOneMk34Access.leftPalm(p), s.grappleAnchor.add(0, p.getBbHeight() * 0.5, 0),
-					EraOneMk34Access.BEAM_TRACTOR);
+		double resist = e instanceof LivingEntity le ? 1.0 - Math.min(0.8, le.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)) : 1.0;
+		double strength = Math.min(MAG_PULL_MAX, MAG_PULL_BASE + len * MAG_PULL_PER_BLOCK) * resist;
+		e.setDeltaMovement(d.scale(strength / len).add(0, MAG_PULL_LIFT, 0));
+		e.hurtMarked = true;
+		e.hasImpulse = true;
+		if (e instanceof Mob m) {
+			m.getNavigation().stop();
 		}
 	}
 
-	/** Gametests: where the grapple is pulling the wearer (null if not), and the mob it is yanking (-1). */
-	public static Vec3 grappleAnchor(ServerPlayer p) {
-		EraOneMk34State.P s = EraOneMk34State.peek(p);
-		return s == null ? null : s.grappleAnchor;
+	/** Is {@code at} inside the pull cone from the eyes? */
+	private static boolean inCone(Vec3 eye, Vec3 look, Vec3 at) {
+		Vec3 to = at.subtract(eye);
+		double len = to.length();
+		return len <= MAG_PULL_RANGE && (len < 0.8 || to.scale(1.0 / len).dot(look) >= Math.cos(Math.toRadians(MAG_PULL_CONE_DEG)));
 	}
 
-	public static int grappleMob(ServerPlayer p) {
-		EraOneMk34State.P s = EraOneMk34State.peek(p);
-		return s == null ? -1 : s.grappleMob;
+	/** Everything loose or alive (not bosses, not players) in the cone round the aim is yanked in toward you. */
+	private static boolean magneticPull(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle().normalize();
+		Vec3 to = p.position().add(EraOneMk1Moves.flatLook(p).scale(MAG_PULL_TO));
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 hand = EraOneMk34Access.leftPalm(p);
+		int n = 0;
+		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, MAG_PULL_RANGE, MAG_PULL_CONE_DEG)) {
+			if (!pullable(e)) {
+				continue;
+			}
+			pullToward(e, to);
+			if (n < 6) {
+				EraOneMk34Access.broadcastBeam(p, hand, EraOneMk34Access.centre(e), EraOneMk34Access.BEAM_TRACTOR);
+			}
+			EraOneMk34Access.line(level, hand, EraOneMk34Access.centre(e), ParticleTypes.ELECTRIC_SPARK, 2.0);
+			n++;
+		}
+		for (net.minecraft.world.entity.item.ItemEntity it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				p.getBoundingBox().inflate(MAG_PULL_RANGE), it -> it.isAlive() && inCone(eye, look, it.position()))) {
+			pullToward(it, to);
+			n++;
+		}
+		if (n == 0) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.pull_nothing"), true);
+			return false;
+		}
+		Vec3 mid = eye.add(look.scale(3.0));
+		EraOneMk34Access.ring(level, mid, 1.2, ParticleTypes.ELECTRIC_SPARK, 20);
+		EraOneMk34Access.ring(level, eye.add(look.scale(6.0)), 2.2, ParticleTypes.ELECTRIC_SPARK, 28);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_MAGNETIC_PULL, IronManAbilityFx.MK3_PULL_TICKS);
+		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_ZAP, 0.8f, 0.7f);
+		EraOneMk34Access.soundAt(level, p.position(), SoundEvents.BEACON_ACTIVATE, 0.8f, 1.9f);
+		IronManSounds.play(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.6f, 1.5f);
+		return true;
 	}
 
 	// ================================================================== Shift+V: power tap
@@ -1166,9 +1520,6 @@ public final class EraOneMk3Moves {
 		s.ramTick = 0;
 		s.ramHit.clear();
 		fallSafe(p, s);
-		if (s.hoverLock) {
-			endHover(p, s, null);
-		}
 		EraOneMk34Access.launch(p, dir.scale(TURBO_RAM_SPEED).add(0, grounded ? 0.05 : 0.0, 0));
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_TURBO_RAM, IronManAbilityFx.MK3_RAM_TICKS);
 		EraOneMk34Access.sound(p, IronManSounds.DASH, 1.0f, 1.0f);
@@ -1218,24 +1569,6 @@ public final class EraOneMk3Moves {
 		return true;
 	}
 
-	// ================================================================== damage hooks (read by IronManComicState)
-
-	/** Outgoing: the radar-marked mob takes +25% from you; a repulsor shot fired from the Hover Lock +20%. 1 = untouched. */
-	public static float outgoingMultiplier(ServerPlayer attacker, LivingEntity target) {
-		EraOneMk34State.P s = EraOneMk34State.peek(attacker);
-		if (s == null || !SUIT.equals(IronManArmor.wornSuitId(attacker))) {
-			return 1f;
-		}
-		float m = 1f;
-		if (s.radarMark == target.getId() && s.radarMarkUntil > attacker.level().getGameTime()) {
-			m *= RADAR_MARK_BONUS;
-		}
-		if (s.hoverLock && REPULSOR_SHOT.get()) {
-			m *= HOVER_REPULSOR_BONUS;
-		}
-		return m;
-	}
-
 	// ================================================================== passive: rain / lightning
 
 	/** One weather step: in rain, +{@link #RAIN_SHARE} every {@link #RAIN_EVERY_TICKS}; a new bolt within 8, +15%. */
@@ -1282,15 +1615,12 @@ public final class EraOneMk3Moves {
 		if (!active) {
 			s.barrageHeld = false;
 			s.diving = false;
-			s.grappleAnchor = null;
-			s.grappleMob = -1;
+			s.strikePhase = 0;
+			s.unibeamStart = 0L;
+			s.oilHeld = false;
 			s.tapStart = 0L;
 			s.ramming = false;
 			s.cHeld = false;
-			s.radarMark = -1;
-			if (s.hoverLock) {
-				endHover(p, s, null);
-			}
 			if (s.fallSafeUntil > now) {
 				p.resetFallDistance();
 			}
@@ -1300,12 +1630,13 @@ public final class EraOneMk3Moves {
 		if (s.diving) {
 			tickDive(p, s, now);
 		}
-		if (s.hoverLock) {
-			tickHover(p, s, now);
+		if (s.strikePhase != 0) {
+			tickStrike(p, s, now);
 		}
-		if (s.grappleMob >= 0 || s.grappleAnchor != null) {
-			tickGrapple(p, s, now);
+		if (s.unibeamStart != 0L) {
+			tickUnibeam(p, s, now);
 		}
+		tickOil(p, s, now);
 		if (s.tapStart != 0L) {
 			tickTap(p, s, now);
 		}
@@ -1317,7 +1648,7 @@ public final class EraOneMk3Moves {
 		}
 		if (s.fallSafeUntil > now) {
 			p.resetFallDistance();
-			if (now - s.fallSafeStart > 6 && !s.diving && s.grappleAnchor == null && !s.ramming && (p.onGround() || p.isInWater())) {
+			if (now - s.fallSafeStart > 6 && !s.diving && s.strikePhase == 0 && !s.ramming && (p.onGround() || p.isInWater())) {
 				s.fallSafeUntil = 0L;
 			}
 		}

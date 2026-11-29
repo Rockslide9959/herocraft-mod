@@ -369,9 +369,8 @@ public final class IronManComicState {
 	/** Outgoing: JARVIS-scanned targets take +25%, a Marked Shot target crits (x1.5) for its next 3 hits. */
 	public static float outgoingMultiplier(ServerPlayer attacker, LivingEntity target) {
 		// v0.16.7 Era I: an armed Reactor Overload (Mk I / Mk II) lands the next hit x2
-		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target)
-				// v0.17.7 (user) Mk III: the radar-marked mob +25%, a repulsor fired from the Hover Lock +20%
-				* com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.outgoingMultiplier(attacker, target);
+		// (v0.17.7 round 3: the Mk III's radar mark and Hover Lock bonuses went with those moves)
+		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target);
 		Rt r = peek(attacker);
 		if (r == null) {
 			return era1;

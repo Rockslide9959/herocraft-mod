@@ -197,17 +197,17 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		IronManEraOne.pay(p, suit, repulsor);
 		float after = start - boltCost;
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - after) < 1e-3f, "paid the repulsor, got " + IronManEnergy.energy(p, "mark_iii"));
-		// a held move drains its per-second cost each tick (the Hover Lock)
-		float perTick = IronManComicKit.energyPerSecond("e1mk3_hover_lock") / 20f;
-		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock"), "drains while there is energy");
+		// a held move drains its per-second cost each tick (a 1/s toggle's id -- v0.17.7 round 3: the Mk III's Hover Lock is gone)
+		float perTick = IronManComicKit.energyPerSecond("e1mk2_searchlight") / 20f;
+		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, "e1mk2_searchlight"), "drains while there is energy");
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - (after - perTick)) < 1e-3f, "the lock's per-second cost a tick");
 		// run it dry: brownout
 		IronManEnergy.setEnergy(p, "mark_iii", perTick * 1.5f); // one tick's worth and a half: the second tick runs dry
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock") && IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock"),
+		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk2_searchlight") && IronManEraOne.drainTick(p, suit, "e1mk2_searchlight"),
 				"the drain stops the move once the reactor is dry");
 		h.assertTrue(IronManEnergy.energy(p, "mark_iii") == 0f && IronManEnergy.brownedOut(p, "mark_iii"), "0 energy = BROWNOUT");
 		h.assertFalse(IronManEraOne.canPay(p, suit, repulsor), "no moves while browned out");
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_radar_pulse"), "no toggles either");
+		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_unibeam"), "no toggles either");
 		// armour + absorb still work while browned out
 		// v0.17.7 (user): the Mk III absorbs nothing any more -- its integrity takes the damage you take, browned out or not
 		float before = IronManEnergy.integrity(p, "mark_iii");
@@ -483,6 +483,14 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.setBlock(PLATFORM, IronManBlocks.IRON_MAN_SUIT_PLATFORM);
 		IronManSuitPlatformBlockEntity be = (IronManSuitPlatformBlockEntity) h.getBlockEntity(PLATFORM);
 		be.bindTo(p.getUUID());
+		// a Gantry floor another test left standing nearby (the layout shifts as tests are added) would count: clear any in reach
+		BlockPos at = h.absolutePos(PLATFORM);
+		int reach = com.projecthero.mod.ironman.gantry.StarkGantry.RANGE + com.projecthero.mod.ironman.gantry.StarkGantry.HALF + 2;
+		for (BlockPos bp : BlockPos.betweenClosed(at.offset(-reach, -6, -reach), at.offset(reach, 6, reach))) {
+			if (h.getLevel().getBlockEntity(bp) instanceof com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity) {
+				h.getLevel().setBlock(bp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+			}
+		}
 		h.assertFalse(SuitCrateItem.rackOn(p, be, crate), "no Gantry in range: refused");
 		h.assertTrue(be.isEmptyPlatform() && !findCrate(p).isEmpty(), "nothing moved");
 		for (ItemStack s : SuitCrateItem.pieces(crate)) {

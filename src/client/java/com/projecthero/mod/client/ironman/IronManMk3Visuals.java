@@ -13,8 +13,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.7 (user) Mk III Classic moveset, the drawn FX on top of the poses (called from {@link IronManAbilityVisuals} in its two
  * passes -- a soft glow, then the bright core): repulsor muzzle rings off the palm(s), the Servo Punch's shock ring, the Dive
- * Strike's falling streak and the slam's ground shock rings, the Jet Boost's thruster cone, the Hover Lock's steady stabiliser
- * rings under the boots, the Radar Pulse's sweep rings, the Power Tap's crackling arcs and the Turbo Ram's shoulder shock cone.
+ * Strike's falling streak and the slam's ground shock rings, the Jet Boost's thruster cone, the Hover Strike's stabiliser rings
+ * and lock ring, the Unibeam's flaring chest rings, the Magnetic Pull's in-rolling field rings, the Power Tap's crackling arcs
+ * and the Turbo Ram's shoulder shock cone.
  */
 final class IronManMk3Visuals {
 	private static final int RED = 0xE0281E;
@@ -70,17 +71,30 @@ final class IronManMk3Visuals {
 					ring(vc, glow, pose, back, look, 0.25f + k * 0.9f, glow ? 0xFF8A2A : 0xFFFFFF, (1f - k) * 0.8f, cam, 18);
 				}
 			}
-			case IronManAbilityFx.MK3_HOVER_LOCK -> {
+			case IronManAbilityFx.MK3_HOVER_STRIKE -> {
+				// round 3: the hover's stabiliser rings under the boots + a red lock ring out on the aim
 				float pulse = 0.5f + 0.5f * Mth.sin(now * 0.4f);
 				ring(vc, glow, pose, base.add(0, -0.1, 0), new Vec3(0, 1, 0), 0.45f + 0.05f * pulse, glow ? ARC : 0xFFFFFF, 0.35f + 0.3f * pulse, cam,
 						20);
 				ring(vc, glow, pose, base.add(0, -0.45, 0), new Vec3(0, 1, 0), 0.3f, glow ? GOLD : 0xFFFFFF, 0.25f + 0.2f * pulse, cam, 16);
+				float lock = Mth.clamp(age / 8f, 0f, 1f);
+				ring(vc, glow, pose, eye.add(look.scale(3.0)), look, 0.9f - 0.5f * lock, glow ? RED : 0xFFFFFF, 0.3f + 0.5f * lock, cam, 24);
 			}
-			case IronManAbilityFx.MK3_RADAR -> {
+			case IronManAbilityFx.MK3_UNIBEAM -> {
+				// round 3: the chest reactor flaring -- a bright pulsing disc of rings in front of the chest
+				Vec3 chest = base.add(0, p.getBbHeight() * 0.68, 0).add(look.scale(0.3));
+				float pulse = 0.5f + 0.5f * Mth.sin(now * 1.3f);
+				ring(vc, glow, pose, chest, look, 0.22f + 0.05f * pulse, glow ? ARC : 0xFFFFFF, 0.9f, cam, 18);
+				ring(vc, glow, pose, chest.add(look.scale(0.15)), look, 0.4f + 0.1f * pulse, glow ? ARC : 0xFFFFFF, 0.5f, cam, 22);
+				ring(vc, glow, pose, chest.add(look.scale(0.4)), look, 0.6f + 0.15f * pulse, glow ? 0xFFFFFF : 0xFFFFFF, 0.25f, cam, 24);
+			}
+			case IronManAbilityFx.MK3_MAGNETIC_PULL -> {
+				// round 3: field rings rolling in from the aim to the palms
 				for (int i = 0; i < 3; i++) {
 					float k = Mth.clamp((age - i * 2f) / 10f, 0f, 1f);
 					if (k > 0f && k < 1f) {
-						ring(vc, glow, pose, base.add(0, 1.0, 0), new Vec3(0, 1, 0), 0.5f + 7.5f * k, glow ? RED : 0xFFFFFF, (1f - k) * 0.7f, cam, 48);
+						Vec3 c = eye.add(look.scale(6.0 * (1f - k) + 0.8)).add(0, -0.3, 0);
+						ring(vc, glow, pose, c, look, 0.3f + 1.8f * (1f - k), glow ? ARC : 0xFFFFFF, k * 0.75f, cam, 28);
 					}
 				}
 			}
