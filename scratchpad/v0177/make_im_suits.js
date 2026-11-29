@@ -19,12 +19,24 @@
 //   mark7_centurion_original.png   "Iron Man Model 7 - Silver Centurion Armor"
 //                                    https://www.planetminecraft.com/skin/iron-man-model-7-silver-centurion-armor/  (file 19463754)
 //   hulkbuster_original.png        "Iron Man Model 13"           https://www.planetminecraft.com/skin/iron-man-model-13/  (file 18572466)
+// v0.17.7 skins round 2:
+//   mark_v_stealth_original.png    "Iron Man - Model 6 || Stealth Suit" (page title; the URL says model 10), ALEX = SLIM 3-pixel arms
+//                                    https://www.planetminecraft.com/skin/iron-man-model-10-marvel-inspired-skin/
+//                                    file https://www.planetminecraft.com/skin/iron-man-model-10-marvel-inspired-skin/download/file/12129079/
+//                                    (sha256 aa2d9e99...76af0)
+//   mark_2_neoclassic_original.png "Iron Man Model 9 - Neo Classic Armor" (Steve)
+//                                    https://www.planetminecraft.com/skin/iron-man-model-9-neo-classic-armor/  (file 19463764)
+//   mark6_renaissance_original.png is no longer used (the Mk VI wears the Neo Classic skin now); kept for history.
+// The Mk II (mark_1_v2) has no PMC skin of its own: it is mark1_original.png recoloured into mark3_original.png's golds.
 //
 // Mapping (the user's names -> the mod's suits; item / suit ids unchanged):
 //   "mark 1"                  -> mark_1    (Mk I Cave-Forged)
 //   "mark 3"                  -> mark_iii  (Mk III Classic)
 //   "Mark 4 Hydro armour"     -> mark_4    (Mk IV Hydro) + a glass dome over the head
-//   "mark 6"                  -> mark_2    (Mk VI Suitcase: the mark_2 id has been the Mk VI since the v0.16.7 Era I renames)
+//   "mark 6"                  -> mark_2    (Mk VI Suitcase: the mark_2 id has been the Mk VI since the v0.16.7 Era I renames;
+//                                           round 2: the Neo Classic skin)
+//   "Stealth Armour"          -> mark_v    (Mk V Stealth; round 2, widened to regular arms)
+//   "mark 2"                  -> mark_1_v2 (Mk II Golden Avenger; round 2, the Mk I in the Mk III's golds, Mk I rig)
 //   "Mark 7 Silver Centurion" -> mark_6    (Mk VII Silver Centurion: the mark_6 id)
 //   Hulkbuster                -> the Hulkbuster body (textures/armor/hulkbuster_body.png, the player-shaped GeckoLib body at
 //                                Hulkbuster scale; its geo already maps every part onto the 64x64 skin layout, both layers)
@@ -83,12 +95,18 @@ class Img {
 const load = f => { const s = PNG.read(f); if (s.W !== 64 || s.H !== 64) throw new Error(f + ': expected 64x64'); return new Img(s.W, s.H, s.px); };
 const inRect = (x, y, [x0, y0, w, h]) => x >= x0 && y >= y0 && x < x0 + w && y < y0 + h;
 
+// v0.17.7 skins round 2 (user: "Stealth Armour model: <Model 10 / 'Model 6 || Stealth Suit'> Make it regular arm player model
+// please", "make this skin the mark 6 armour please instead: <Model 9 - Neo Classic Armor>"):
+//   mark_v  <- mark_v_stealth_original.png (a SLIM / Alex skin, widened to Steve arms by slimToWide; red lenses / reactor / palms /
+//              back thruster lights glow red)
+//   mark_2  <- mark_2_neoclassic_original.png (replaces mark6_renaissance_original.png, which stays in im_skins for history)
 const SUITS = [
 	{ src: 'mark1', set: 'mark_1', palms: false },
 	{ src: 'mark3', set: 'mark_iii', palms: true },
 	{ src: 'mark4_hydro', set: 'mark_4', palms: true, dome: true },
-	{ src: 'mark6_renaissance', set: 'mark_2', palms: true },
+	{ src: 'mark_2_neoclassic', set: 'mark_2', palms: true },
 	{ src: 'mark7_centurion', set: 'mark_6', palms: true },
+	{ src: 'mark_v_stealth', set: 'mark_v', palms: true, slim: true, glow: 'red' },
 ];
 
 // ---------------------------------------------------------------- skin layout
@@ -168,15 +186,96 @@ const GLOW_AREAS = [[8, 10, 8, 4], [40, 10, 8, 4], [20, 20, 8, 12], [20, 36, 8, 
 const PALMS = [[48, 16], [40, 48]]; // right / left glove underside (base layer), 4x4
 const bright = ([r, g, b, a]) => a > 0 && r > 230 && g > 220 && b > 170; // white / cream lenses + reactor, never gold / silver plate
 
-function glowmask(t, palms) {
+// the Stealth's lights are red (lenses, reactor, soles, palms and two thruster lights on the back): pure-ish red texels, plus the
+// body's back face (base + jacket) as an extra light area for it only
+const redLight = ([r, g, b, a]) => a > 0 && r >= 150 && g < 60 && b < 60;
+const RED_AREAS = [[32, 20, 8, 12], [32, 36, 8, 12]];
+const PALM_WHITE = [205, 240, 255, 255], PALM_RED = [235, 40, 30, 255];
+
+/**
+ * @param only if given, the texels that may glow (x,y keys) -- the Mk II's lights are exactly the Mk I's, so its gold highlights
+ *        (which pass bright()) never light up
+ */
+function glowmask(t, palms, kind, only) {
 	const g = new Img(64, 64);
 	let n = 0;
+	const red = kind === 'red';
+	const areas = red ? GLOW_AREAS.concat(RED_AREAS) : GLOW_AREAS;
 	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 		const c = t.get(x, y);
-		if (GLOW_AREAS.some(r => inRect(x, y, r)) && bright(c)) { g.set(x, y, [c[0], c[1], c[2], 255]); n++; }
+		const lit = only ? only.has(x + ',' + y) : areas.some(r => inRect(x, y, r)) && (red ? redLight(c) : bright(c));
+		if (lit) { g.set(x, y, [c[0], c[1], c[2], 255]); n++; }
 	}
-	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, [205, 240, 255, 255]); n++; }
+	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red ? PALM_RED : PALM_WHITE); n++; }
 	return { g, n };
+}
+
+// ---------------------------------------------------------------- slim (Alex) skin -> wide (Steve) arms
+// "Make it regular arm player model": every 3-wide arm face (front, back, top, bottom; both layers) becomes 4 wide by duplicating
+// its middle column (the edge columns carry the outlines), the 4-deep side faces move to their wide positions unchanged. The suit is
+// then an ordinary wide-arm suit: one wide texture, squeezed back to 3 px only on a slim wearer like every other skin suit.
+function slimToWide(slim) {
+	const wide = slim.copy();
+	for (const [u, v] of ARMS) {
+		const S = armFaces(u, v, 3), W = armFaces(u, v, 4);
+		const cols = {};
+		for (const f of Object.keys(S)) cols[f] = readCols(slim, S[f]);
+		for (let y = v; y < v + 16; y++) for (let x = u; x < u + 16; x++) wide.clear(x, y);
+		for (const f of Object.keys(W)) {
+			const [wx, wy] = W[f];
+			const c = cols[f];
+			const out = (f === 'right' || f === 'left') ? c : [c[0], c[1], c[1], c[2]];
+			out.forEach((col, x) => col.forEach((px, y) => wide.set(wx + x, wy + y, px)));
+		}
+	}
+	return wide;
+}
+
+// ---------------------------------------------------------------- the Mk II: the Mk I recoloured in the Mk III's golds
+// User: "make the mark 2 armour have the same armour model as the mark 1 armour but have it made of the same golds as the mark 3
+// armour please". Same rig and texel layout as the Mk I (mark_1_v2 shares geo/mark_1); its texture is the Mk I skin with every
+// grey / scrap texel moved onto the Mk III skin's gold ramp by RANK of luminance (the Mk I's darkest greys -> the Mk III's deepest
+// gold / bronze, its mid greys -> gold, its highlights -> the brightest gold), so the rivets, seams and scrap detail keep exactly
+// their light / dark pattern. Kept as they are: the black eye slits (eye rows of both face layers, luminance < 40) and the Mk I's
+// lights (its glowmask texels: the reactor), which stay the Mk II's only lights.
+const hueOf = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return -1; let h = mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return h < 0 ? h + 360 : h; };
+const lumOf = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+function goldRecolour(mk1, mk3, mk1Lights) {
+	// the Mk III's golds: saturated texels of hue 28-55 degrees on the used skin, sorted dark -> bright
+	const golds = [];
+	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+		const c = mk3.get(x, y);
+		if (!c[3] || !used(x, y)) continue;
+		const h = hueOf(c), mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
+		if (h >= 28 && h <= 55 && mx - mn >= 30) golds.push(c);
+	}
+	golds.sort((a, b) => lumOf(a) - lumOf(b));
+	// smoothed ramp: 24 steps, each the mean of its slice of the sorted golds
+	const STEPS = 24, ramp = [];
+	for (let i = 0; i < STEPS; i++) {
+		const a = Math.floor(i * golds.length / STEPS), b = Math.max(a + 1, Math.floor((i + 1) * golds.length / STEPS));
+		const s = [0, 0, 0];
+		for (let k = a; k < b; k++) for (let j = 0; j < 3; j++) s[j] += golds[k][j];
+		ramp.push(s.map(v => v / (b - a)));
+	}
+	const eye = (x, y) => (inRect(x, y, [8, 10, 8, 4]) || inRect(x, y, [40, 10, 8, 4]));
+	const keep = (x, y, c) => mk1Lights.has(x + ',' + y) || (eye(x, y) && lumOf(c) < 40);
+	// ranks of the Mk I's luminances (ties share their mid rank)
+	const lums = [];
+	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const c = mk1.get(x, y); if (c[3] && used(x, y) && !keep(x, y, c)) lums.push(lumOf(c)); }
+	lums.sort((a, b) => a - b);
+	const rank = L => { let lo = 0, hi = lums.length; while (lo < hi) { const m = (lo + hi) >> 1; if (lums[m] < L) lo = m + 1; else hi = m; } let e = lo; while (e < lums.length && lums[e] === L) e++; return ((lo + e - 1) / 2) / Math.max(1, lums.length - 1); };
+	const at = q => { const f = q * (STEPS - 1), i = Math.min(STEPS - 2, Math.floor(f)), t = f - i; return ramp[i].map((v, j) => v + (ramp[i + 1][j] - v) * t); };
+	const out = mk1.copy();
+	let n = 0;
+	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+		const c = mk1.get(x, y);
+		if (!c[3] || !used(x, y) || keep(x, y, c)) continue;
+		const g = at(rank(lumOf(c)));
+		out.set(x, y, [Math.round(g[0]), Math.round(g[1]), Math.round(g[2]), c[3]]);
+		n++;
+	}
+	return { t: out, recoloured: n, golds: golds.length };
 }
 
 // ---------------------------------------------------------------- the skin-tight geo
@@ -307,10 +406,14 @@ wearerWide.save(path.join(tmp, 'wearer_wide.png'));
 wearerSlim.save(path.join(tmp, 'wearer_slim.png'));
 const report = {};
 const sheetWide = [], sheetSlim = [], sheetNight = [];
+let mk1Lights = new Set();
+const litTexels = g => { const o = {}; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (g.get(x, y)[3]) o[x + ',' + y] = 1; return o; };
 for (const s of SUITS) {
-	const src = load(path.join(SRC, s.src + '_original.png'));
+	const original = load(path.join(SRC, s.src + '_original.png'));
+	const src = s.slim ? slimToWide(original) : original;
 	const { t, counts } = suitTexture(src, !!s.dome);
-	const { g, n } = glowmask(t, s.palms);
+	const { g, n } = glowmask(t, s.palms, s.glow);
+	if (s.set === 'mark_1') mk1Lights = new Set(Object.keys(litTexels(g)));
 	t.save(path.join(RES, 'textures/armor', s.set + '.png'));
 	g.save(path.join(RES, 'textures/armor', s.set + '_glowmask.png'));
 	const geoFile = path.join(RES, 'geo', s.set + '.geo.json');
@@ -321,15 +424,23 @@ for (const s of SUITS) {
 	sheetWide.push(t.asPreview());
 	sheetSlim.push(wideToSlim(t).asPreview());
 	sheetNight.push(nightView(t, g).asPreview());
+	if (s.slim) preview.render([original.asPreview()], path.join(SHOTS, s.set + '_original_slim.png'), { slim: true });
 	preview.render([src.asPreview(), t.asPreview()], path.join(SHOTS, s.set + '_original_vs_suit.png'));
 }
-// the Mk II Golden Avenger (mark_1_v2) wears the Mk I rig with its own (hand-made) texture: only the lifted plate's corners are
-// painted onto it, from its own face + hat front; nothing else of it changes
+// the Mk II Golden Avenger (mark_1_v2) wears the Mk I rig (geo/mark_1, same texel layout); its texture = the Mk I skin recoloured
+// into the Mk III skin's golds (goldRecolour), its lights = the Mk I's lights + the palm repulsors (it fires them)
 {
-	const f = path.join(RES, 'textures/armor/mark_1_v2.png');
-	const t = load(f);
-	report.mark_1_v2 = { plateHat: paintPlate(t) };
-	t.save(f);
+	const mk1 = load(path.join(SRC, 'mark1_original.png')), mk3 = load(path.join(SRC, 'mark3_original.png'));
+	const { t: gold, recoloured, golds } = goldRecolour(mk1, mk3, mk1Lights);
+	const { t, counts } = suitTexture(gold, false);
+	const { g, n } = glowmask(t, true, null, mk1Lights);
+	t.save(path.join(RES, 'textures/armor/mark_1_v2.png'));
+	g.save(path.join(RES, 'textures/armor/mark_1_v2_glowmask.png'));
+	report.mark_1_v2 = { ...counts, recoloured, golds, glow: n };
+	sheetWide.push(t.asPreview());
+	sheetSlim.push(wideToSlim(t).asPreview());
+	sheetNight.push(nightView(t, g).asPreview());
+	preview.render([mk1.asPreview(), t.asPreview(), mk3.asPreview()], path.join(SHOTS, 'mark_1_v2_mk1_gold_mk3.png'));
 }
 preview.render(sheetWide, path.join(SHOTS, 'suits_on_wide_wearer.png'), { underlay: path.join(tmp, 'wearer_wide.png') });
 preview.render(sheetSlim, path.join(SHOTS, 'suits_on_slim_wearer.png'), { slim: true, underlay: path.join(tmp, 'wearer_slim.png') });

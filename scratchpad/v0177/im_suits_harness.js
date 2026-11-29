@@ -1,7 +1,7 @@
 // v0.17.7: installs / removes the PMC-skin Iron Man suits harness (scratchpad/IronManPmcSuitsHarness.v0177.java.txt) for one run.
-//   node scratchpad/v0177/im_suits_harness.js install | remove
+//   node scratchpad/v0177/im_suits_harness.js install [harness.java.txt, e.g. scratchpad/IronManPmcSuits2Harness.v0177.java.txt for skins round 2] | remove
 const fs = require('fs');
-const src = fs.readFileSync('scratchpad/IronManPmcSuitsHarness.v0177.java.txt', 'utf8').replace(/\r\n/g, '\n');
+const src = fs.readFileSync(process.argv[3] || 'scratchpad/IronManPmcSuitsHarness.v0177.java.txt', 'utf8').replace(/\r\n/g, '\n');
 const javaPath = 'src/client/java/com/projecthero/mod/client/IronManPmcSuitsHarness.java';
 const camPath = 'src/client/java/com/projecthero/mod/client/mixin/IronManPmcSuitsHarnessCameraMixin.java';
 const skinPath = 'src/client/java/com/projecthero/mod/client/mixin/IronManPmcSuitsHarnessSkinMixin.java';
