@@ -253,6 +253,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				new ItemStack(com.projecthero.mod.supersoldier.item.CapBattleSuitItem.BOOTS)),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.cap_battle_suit.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.super_soldier.battle_suit.body"));
+		// v0.17.7 (user): the Stark attache case the Mk III Classic folds into (Shift+C) and unfolds from (right-click)
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.stark_attache.jei"));
 	}
 
 	@Override

@@ -132,6 +132,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era1.EraOneMk2State.clearSessionState(); // v0.17.7 Mk II moveset: skates, searchlight lights, holograms
 		com.projecthero.mod.ironman.IronManIntegrity.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.clearSessionState(); // v0.16.7: the Shift+C eject holds + launches
+		com.projecthero.mod.ironman.ability.era1.EraOneAttache.clearSessionState(); // v0.17.7 (user): Mk III attache unfolds running
 		com.projecthero.mod.ironman.crate.CrateSuitUp.clearSessionState(); // v0.16.7 (user): who is suiting up from which Suit Crate
 		com.projecthero.mod.event.entity.CursedZombieSpawns.clearSessionState();
 		com.projecthero.mod.event.raid.ZombieRaidNetworking.clearSessionState();

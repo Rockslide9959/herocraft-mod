@@ -164,6 +164,10 @@ public final class EraOneEject {
 	 * {@link SuitCrateFoldEntity} that folds into its crate. Null if no Era I suit was worn.
 	 */
 	public static net.minecraft.world.entity.Entity ejectSuit(ServerPlayer player) {
+		if (EraOneAttache.folds(IronManArmor.wornSuitId(player))) {
+			// v0.17.7 (user): the Mk III folds into a Stark attache case item instead (EraOneAttache) -- no eject
+			return EraOneAttache.fold(player);
+		}
 		float yaw = player.getYRot();
 		Vec3 at = player.position();
 		boolean stands = standsAfterEject(IronManArmor.wornSuitId(player));

@@ -80,6 +80,16 @@ public final class DirectionalFlight {
 			reset();
 			return false;
 		}
+		// v0.17.7 (user) Mk III Hover Lock: frozen in place (no drift, no fall) while the synced flag is up
+		if (player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem lockPiece
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.hoverLocked(
+						player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null), lockPiece.suitId(), player.level().getGameTime())) {
+			velocity = Vec3.ZERO;
+			pushTicks = 0;
+			player.setDeltaMovement(Vec3.ZERO);
+			player.resetFallDistance();
+			return true;
+		}
 		// v0.16.5 Flight's Slipstream: a squadmate flying in its wake goes 50% faster, whatever flight they fly
 		tune = com.projecthero.mod.client.mutation.FlightClient.drafting(player, tune);
 

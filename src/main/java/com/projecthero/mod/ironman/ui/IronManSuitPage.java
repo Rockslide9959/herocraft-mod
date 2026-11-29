@@ -10,6 +10,7 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicMoves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -36,7 +37,7 @@ public final class IronManSuitPage {
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
-			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID);
+			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1"); // v0.17.7: mark_1 = HEAT
 
@@ -225,6 +226,12 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk2Moves.OVERLOAD_ID),
 							stats(0f, EraOneMk2Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk2Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraOneMk2Moves.OVERLOAD_ID);
+				} else if (EraOneMk3Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk III's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraOneMk3Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk3Moves.OVERLOAD_ID),
+							stats(0f, EraOneMk3Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk3Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraOneMk3Moves.OVERLOAD_ID);
 				} else if ("mark_6".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic.mk6_overload_burst"),
 							stats(IronManComicMoves.BURST_DAMAGE, IronManComicMoves.BURST_COOLDOWN_TICKS, IronManComicMoves.BURST_ENERGY, 0f, false),
@@ -233,10 +240,13 @@ public final class IronManSuitPage {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
 							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
 				}
-				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (suit.eraOne() ? "eject" : "fold")),
+				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
+				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
+				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (attache ? "attache" : suit.eraOne() ? "eject" : "fold")),
 						Component.translatable(P + "move.hold_s", suit.eraOne() ? 3 : 1).getString(),
 						// v0.17.7 (user): the Mk I / Mk II are left standing (StandingSuitEntity), not folded into a crate
-						P + "move." + (com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"
+						P + "move." + (attache ? "attache"
+								: com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"
 								: suit.eraOne() ? "eject" : "fold") + ".desc");
 			}
 			out.add(Component.empty());
@@ -282,6 +292,10 @@ public final class IronManSuitPage {
 			case EraOneMk2Moves.POUND_ID -> { // v0.17.7 (user): the Mk II's C tap keeps its own cooldown / energy
 				cd = EraOneMk2Moves.POUND_COOLDOWN_TICKS;
 				cost = EraOneMk2Moves.POUND_ENERGY;
+			}
+			case EraOneMk3Moves.RAM_ID -> { // v0.17.7 (user): the Mk III's C tap keeps its own cooldown / energy
+				cd = EraOneMk3Moves.TURBO_RAM_COOLDOWN_TICKS;
+				cost = EraOneMk3Moves.TURBO_RAM_ENERGY;
 			}
 			default -> {
 			}

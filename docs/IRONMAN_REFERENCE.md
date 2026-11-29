@@ -2594,6 +2594,68 @@ running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk1
 * **Tests:** `EraOneMk12GameTests` (repulsor 12, charged 24, pierces 2, uppercut 14, skate charge 15 + 10/14 blocks, skates on/off +
   auto-fold dry / water, boot jets glide + fall-safe, searchlight light + glow + one-time target loss, decoys pull aggro and vanish,
   pull, reverse magnetism 10 + deflect, ground pound 10 ground / 16 air, hold C overload, passives).
+
+## v0.17.7 -- Mark 3 moveset (user-approved)
+
+The Mk III Classic (`mark_iii`) kit was rebuilt after the comics' Model 02 era (red and gold, light, true flight, repulsors,
+magnetic tricks, the briefcase fold, recharging from electricity). Every number is a named constant in
+`ability/era1/EraOneMk3Moves`; the kit row is `IronManComicKit` `kit6("mark_iii", ...)` (it reads those constants); running state is
+`EraOneMk34State.P` (Mk III block) + `EraOneMk34State.SLICKS`.
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| R | Repulsor Ray (`e1mk3_repulsor`) | 12 to the first thing in 40 (aim assist); cd 1 s | 8 | glowstone dust |
+| Shift+R | Repulsor Barrage (`e1mk3_repulsor_barrage`, HOLD) | the press fires shot 1, then one every 4 ticks from the other palm while held, 5 shots x 5; release stops it; cd 6 s (from the press) | 4 a shot (shot 1 by the router, 2-5 in `tickBarrage`) | glowstone |
+| G | Servo Punch (`e1mk3_servo_punch`) | 14, reach 4, knockback 1.4; airborne (`!onGround`): a target within 7 of the look is flown at (1.1 b/t, fall-safe), none = a 0.9 b/t lunge | 10 | sticky piston |
+| Shift+G | Dive Strike (`e1mk3_dive_strike`) | airborne: flight off, driven at 2.2 b/t to the ground under the aim (aiming up = straight down), slam on touchdown / within 1.2 / 2 s: 16 within 4; grounded: a 0.6 hop, slam on landing (>= 6 ticks): 16 within 3; fall-safe; cd 8 s | 20 | mace |
+| X | Jet Boost (`e1mk3_jet_boost`) | not flying: `jetBoostVelocity(look, onGround)` = `ballisticLaunch` 8 blocks with the pitch (grounded: never down); flying: `FLIGHT_BOOST_KEY` 1.5 s at x1.8 (client `DirectionalFlight` via `flightBoostMultiplier`) + a 1.2 kick; fall-safe; cd 3 s | 8 | firework rocket |
+| Shift+X | Hover Lock (`e1mk3_hover_lock`, toggle) | air only; holds the spot (server teleports back past 0.4, client `DirectionalFlight` zeroes the motion while the synced `HOVER_FLAG_KEY` is up -- refreshed every 10 ticks to 30 ahead so a stale one dies); repulsor shots x1.2 (`REPULSOR_SHOT` ThreadLocal); ends on toggle, a hit of 8+ before armour (`AFTER_DAMAGE`), empty reactor, suit off; cd 1 s | 1/s | phantom membrane |
+| Z | Oil Slick (`e1mk3_oil_slick`) | a 4 x 4 patch on the ground 3 ahead (looked for 8 down), 6 s, particles only; mobs in it (`canHarm`): Slowness III refreshed + slipping (motion kept x1.18 up to 0.3 b/t); lit by a repulsor shot crossing it (`igniteAlong`, up to 1.6 above) or any fire (fire / soul fire / lava / lit campfire in it, a burning mob or projectile -- checked every 5 ticks): 8 every second + 2 s burning for the rest of its life; cd 12 s | 15 | ink sac |
+| Shift+Z | Radar Pulse (`e1mk3_radar_pulse`) | every mob within 32 privately marked 6 s (`IronManComicMarkPayload`, never glow flags); the closest `HeroTargets.isHostile` mob marked 6 s: x1.25 from this wearer (`outgoingMultiplier`); synced `RADAR_FLAG_KEY` lights the HUD Z box; cd 15 s | 15 | recovery compass |
+| V | Magnetic Grapple (`e1mk3_magnetic_grapple`) | a mob on the look within 24: <= 1.2 wide, <= 2.4 tall, not a boss (`KryptonianCombat.isBoss`) / player -> pulled to 1.6 in front of you (1.1 b/t, max 1.5 s), else "too heavy" (no cooldown); else a block within 24: you are pulled to 0.6 short of it (1.3 b/t, eased, stops within 1.6, max 1.5 s), fall-safe; tractor-beam line drawn while it pulls; cd 6 s | 8 | tripwire hook |
+| Shift+V | Power Tap (`e1mk3_power_tap`) | channel 3 s standing still (0.35 drift cancels, no cooldown then): +40% of the reactor if a redstone block / lit redstone torch / lightning rod / powered block (`hasNeighborSignal`) is within 2 at the end, +10% otherwise; in `skipsEnergyGate` (free, works browned out); cd 20 s from the end | 0 | lightning rod |
+| C | Turbo Ram (`e1mk3_turbo_ram`, HOLD, kit cd 0) | tap (released under 1 s): along the aim (grounded: level) 10 blocks in the air / 6 on the ground, wall-clipped, 1.25 b/t by its own clock (Mk II Skate Charge pattern): 15 to everything within 1.3 of the path once, knocked aside + up; fall-safe; own cd 7 s (`TURBO_RAM_COOLDOWN_TICKS`) | 15 | iron chestplate |
+| hold C | Reactor Overload (`e1mk3_reactor_overload` cooldown key) | held 1 s: `EraOneMk1Moves.reactorOverload` (the shared x2 in `EraOneMk12State`); own cd 20 s | 50 | -- |
+| Shift+C | Attache Fold (hold 3 s) | see below | -- | stark attache |
+
+* **Passives:** full flight as before (2 / sprint 4 en/s), absorbs 38%, melee +8. New: rain (`isRainingAt` at the eyes or feet) +1%
+  of the reactor every 2 s; a lightning bolt within 8 blocks +15% (each bolt once). Every Mk III wearer gets state each tick
+  (`EraOneMk34State.serverTick`) so this runs without a move being used.
+* **Attache Fold** (`ability/era1/EraOneAttache`, `EraOneAttache.ATTACHE_FOLD` = `mark_iii`; `EraOneEject.ejectSuit` hands off to
+  it): the Shift+C 3 s hold packs the suit (`EraOneEject.packSuit`, stamped integrity / energy) into a `stark_attache` item
+  (`item.StarkAttacheItem`): the four stacks in `minecraft:container` (`SuitcaseContents`), owner UUID + suit id in custom data
+  (`projecthero_attache`). It goes into an empty main hand, else the inventory, else drops. No launch out of the back. Right-click
+  (owner only -- my call: not any Tony Stark, so a squadmate cannot walk off with your suit; Tony Stark power; no Iron Man armour on):
+  a 3 s unfold (`UNFOLD_TICKS`; held `MK3_ATTACHE` pose, red / gold motes climbing the body, clamp + equip clanks, progress on the
+  action bar); sneaking, switching item, death or logout cancels. At the end the case is cleared from the hand and the pieces are
+  worn in the same tick (old armour to the inventory / dropped) with the case's integrity / energy (`loadFromStack`) -- the suit
+  only ever exists once. The suit-up texel reveal was not reused (the motes + sounds stand in). Icon: procedural 16 x 16 red case,
+  gold trim / latches, a blue lock light (`scratchpad/v0177/gen_stark_attache_icon.js`); held as the flat item. JEI info page
+  (`item.projecthero.stark_attache.jei`); creative tab after the Suit Crate.
+* **C key:** `e1mk3_turbo_ram` is HOLD with no kit cooldown / energy and in `IronManComicMoves.skipsEnergyGate`; `ramOrOverload`
+  checks and pays each half itself and always returns false to the router (Mk I / Mk II pattern). HUD: the C cell fills over the hold,
+  the overload's cooldown rides the lower bar, the Alt row reads "Turbo Ram / hold: Reactor Overload"; the Shift+C cell shows the
+  attache case and "Fold", Alt row `hud.projecthero.ironman.e1mk3.attache_move`. X lit (blue wash) while the Hover Lock is on, Z lit
+  (red wash) while the radar mark is up.
+* **I page / guide** (`IronManSuitPage`, built from the kit): the hold-C overload line; `TAP_LIKE_HOLDS` has the ram; Shift+C reads
+  `projecthero.ironman_page.move.attache(.desc)`; Mk III lore / passive / wear / tips rewritten.
+* **Poses** (`IronManAbilityFx.MK3_*` 180-194, `isMkThreePose`; client `IronManMk3Pose` via `IronManAbilityPose`, FX
+  `IronManMk3Visuals` via `IronManAbilityVisuals`): repulsor snap, barrage (alternating kicks), servo wind-up + straight right,
+  flying punch, dive (held) / three-point slam (ground shock rings to 4), oil hop-spray, radar (fingers to the temple, sweep rings),
+  jet boost lean (thruster cone), hover lock (held, stabiliser rings), grapple throw + haul, power tap crouch (held, arcs), turbo ram
+  shoulder (shock cone), overload charge (held, the Mk I rings), attache (held).
+* **First person:** `client.ironman.IronManMk3FirstPerson` + `mixin.ItemInHandRendererIronManMk3Mixin` (the Mk I's pattern), Mk III
+  worn + empty main hand.
+* **Removed** (kit rows, handlers, lang): Twin Volley, Unibeam, Unibeam Sweep, Flight Boost (the id `e1mk3_flight_boost_on` stays the
+  flying Jet Boost's flag), Barrel Roll (+ its i-frames hook in `IronManComicState`), Mini-Missiles, Missile Barrage, Tractor Beam /
+  Throw, Targeting HUD (+ its crits). Old cooldown keys simply expire; a stale binding resolves by slot to the new move.
+* **Tests:** `EraOneMk3GameTests` (kit table + energy, repulsor 12, barrage 5 x 5 + paid per shot, barrage stops on release, servo 14
+  + flying punch, dive 16 within 3 on the ground / within 4 from the air, oil slows + a repulsor lights it for 8/s, any fire lights it,
+  radar marks the closest hostile + x1.25, jet boost follows pitch + flying x1.8, hover lock holds position + x1.2 + air only,
+  grapple to a block / yanks a cow / refuses an iron golem, power tap +40% at redstone / +10% elsewhere browned out / cancelled by
+  moving, turbo ram 15 along the path, hold-C overload, attache fold -> case with integrity -> owner-only unfold -> worn, no dupe, rain
+  + lightning top-up). `EraOneMk34GameTests` keeps the Mk IV and the 22-move name / description check.
+
 ## v0.17.7 -- Mark 1 round 2 (HUD, Heat, Scrap Mine, standing eject)
 
 User: "remove the cave forged from the HUD ... remove abs 30% ... make the bars ... a normal length ... Add a heat bar ... change the
