@@ -102,6 +102,11 @@ public final class IronManAbilityPose {
 				float kick = t < 4 ? (4 - t) / 4f * 0.35f : 0f;
 				set(m.rightArm, w, aimX - kick, aimY - 0.05f, 0f);
 			}
+			case IronManAbilityFx.REPULSOR_LEFT -> {
+				// v0.17.7 (user): the same shot from the left palm (the server picks the hand 50/50 per shot)
+				float kick = t < 4 ? (4 - t) / 4f * 0.35f : 0f;
+				set(m.leftArm, w, aimX - kick, aimY + 0.05f, 0f);
+			}
 			case IronManAbilityFx.CHARGED -> {
 				float kick = t < 6 ? (6 - t) / 6f * 0.55f : 0f;
 				set(m.rightArm, w, aimX - kick, aimY - 0.18f, 0f);

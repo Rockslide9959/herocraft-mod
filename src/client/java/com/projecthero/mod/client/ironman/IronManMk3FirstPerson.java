@@ -97,6 +97,14 @@ public final class IronManMk3FirstPerson {
 				float kick = t < 4 ? (4 - t) / 4f : 0f;
 				return f(-0.15f, 0.15f + kick * 0.05f, -0.2f + kick * 0.2f, 15f + kick * 22f, 6f, 0f);
 			}
+			case IronManAbilityFx.MK3_REPULSOR_LEFT -> {
+				// v0.17.7 (user): the left hand fires (apply() mirrors the offsets for the left arm)
+				if (lead) {
+					return REST;
+				}
+				float kick = t < 4 ? (4 - t) / 4f : 0f;
+				return f(-0.15f, 0.15f + kick * 0.05f, -0.2f + kick * 0.2f, 15f + kick * 22f, 6f, 0f);
+			}
 			case IronManAbilityFx.MK3_BARRAGE -> {
 				boolean rightBeat = ((int) (t / 4f)) % 2 == 0;
 				float beat = t % 4f;

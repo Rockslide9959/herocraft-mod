@@ -249,8 +249,9 @@ public class IronManMk9HeatCaseGameTests implements FabricGameTest {
 		IronManEnergy.stampStack(boots, 0f, 900f); // a worn piece
 		p.getInventory().add(boots);
 		p.getInventory().selected = 0;
+		p.setShiftKeyDown(true); // v0.17.7 (user): plain right-click equips now; packing is Shift + right-click
 		var r = p.getInventory().getSelected().getItem().use(h.getLevel(), p, InteractionHand.MAIN_HAND);
-		h.assertTrue(r.getResult().consumesAction(), "right-clicking a loose piece packs them");
+		h.assertTrue(r.getResult().consumesAction(), "Shift+right-clicking a loose piece packs them");
 		h.assertTrue(count(p) == 1, "one heat case made");
 		ItemStack c = ItemStack.EMPTY;
 		for (ItemStack s : p.getInventory().items) {

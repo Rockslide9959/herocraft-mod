@@ -61,10 +61,14 @@ public final class IronManPassives {
 			frac = pieces / 4.0;
 		}
 
-		double strength = suit == null ? 0 : suit.strengthBonus() * frac;
+		// v0.17.7 (user): strengthBonus is the suit's melee N under the shared MeleeBonus rule -- a bare punch deals exactly N
+		// (the modifier is N - 1 on top of the fist's 1) and a weapon / tool hit its own damage + N (MeleeBonus adds the +1
+		// top-up for a weapon in hand). Partial armour gives a share of it, as before.
+		double strength = suit == null ? 0 : meleeModifier(suit) * frac;
 		double markScale = suit == null ? 0 : suit.techLevel();
 
 		set(player, Attributes.ATTACK_DAMAGE, ATK, strength, AttributeModifier.Operation.ADD_VALUE, strength > 0);
+		com.projecthero.mod.combat.MeleeBonus.reconcile(player);
 		set(player, Attributes.ATTACK_KNOCKBACK, ATK_KB, 0.3 * markScale * frac,
 				AttributeModifier.Operation.ADD_VALUE, frac >= 0.75 && markScale >= 3);
 		// v0.17.7 (user): the heavy Mk I shrugs off knockback (EraOneMk1Moves.KNOCKBACK_RESISTANCE)
@@ -156,6 +160,16 @@ public final class IronManPassives {
 	}
 
 	/** v0.15.11: the Haste amplifier a full suit gives -- 0 (Haste I) for the Mark 1-3, 1 (Haste II) for the Mark 4 and up. */
+	/** v0.17.7 (user): the suit's melee modifier id (registered with {@code MeleeBonus}) -- gametests read it. */
+	public static ResourceLocation meleeModifierId() {
+		return ATK;
+	}
+
+	/** v0.17.7 (user): the full suit's ATTACK_DAMAGE modifier, N - 1 (the fist's 1 is already there) -- see {@code MeleeBonus}. */
+	public static double meleeModifier(IronManSuit suit) {
+		return Math.max(0.0, suit.strengthBonus() - 1.0);
+	}
+
 	public static int hasteAmplifier(IronManSuit suit) {
 		return suit.markNumber() <= 3 ? 0 : 1;
 	}

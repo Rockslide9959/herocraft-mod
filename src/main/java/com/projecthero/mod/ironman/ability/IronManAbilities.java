@@ -549,7 +549,7 @@ public final class IronManAbilities {
 		if (!pay(player, suit, suit.repulsorTapEnergy())) {
 			return;
 		}
-		fireRepulsor(player, suit.repulsorDamage(), false, REPULSOR_RANGE);
+		fireRepulsor(player, suit.repulsorDamage(), false, REPULSOR_RANGE, true); // v0.17.7 (user): either palm, 50/50
 		triggerCooldown(player, suit.id(), REPULSOR_BLAST, suit.repulsorTapCooldownTicks());
 	}
 
@@ -565,7 +565,7 @@ public final class IronManAbilities {
 		if (!pay(player, suit, suit.chargedRepulsorEnergy())) {
 			return;
 		}
-		fireRepulsor(player, suit.chargedRepulsorDamage(), true, REPULSOR_RANGE);
+		fireRepulsor(player, suit.chargedRepulsorDamage(), true, REPULSOR_RANGE, false);
 		triggerCooldown(player, suit.id(), CHARGED_REPULSOR, suit.chargedRepulsorCooldownTicks());
 	}
 
@@ -577,14 +577,17 @@ public final class IronManAbilities {
 	 * identically. Pacing is the item's own use-cooldown, set by the caller.
 	 */
 	public static void fireHandRepulsor(ServerPlayer player) {
-		fireRepulsor(player, com.projecthero.mod.ironman.suit.IronManSuits.MARK_2.repulsorDamage(), false, REPULSOR_RANGE);
+		fireRepulsor(player, com.projecthero.mod.ironman.suit.IronManSuits.MARK_2.repulsorDamage(), false, REPULSOR_RANGE, false);
 	}
 
-	private static void fireRepulsor(ServerPlayer player, float damage, boolean charged, double range) {
+	/** {@code randomHand}: a suit's single-hand shot picks its palm 50/50 (v0.17.7 user, RepulsorArm); the charged blast and the
+	 * Repulsor gadget keep the right palm. */
+	private static void fireRepulsor(ServerPlayer player, float damage, boolean charged, double range, boolean randomHand) {
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 look = player.getLookAngle();
 		Vec3 right = rightOf(player, look);
-		Vec3 origin = player.getEyePosition().add(look.scale(0.6)).add(right.scale(0.35)).add(0, -0.35, 0);
+		boolean left = randomHand && RepulsorArm.pick(player);
+		Vec3 origin = player.getEyePosition().add(look.scale(0.6)).add(right.scale(left ? -0.35 : 0.35)).add(0, -0.35, 0);
 
 		// v0.14.26: a Mark III lock auto-aims the blast
 		LivingEntity locked = com.projecthero.mod.ironman.IronManTargeting.lockedWithin(player, range);
@@ -603,7 +606,7 @@ public final class IronManAbilities {
 		}
 
 		broadcastBeam(player, origin, end, charged ? 1 : 0);
-		com.projecthero.mod.ironman.IronManAbilityFx.play(player, charged ? com.projecthero.mod.ironman.IronManAbilityFx.CHARGED : com.projecthero.mod.ironman.IronManAbilityFx.REPULSOR, charged ? 14 : 10); // v0.14.26 pose
+		com.projecthero.mod.ironman.IronManAbilityFx.play(player, charged ? com.projecthero.mod.ironman.IronManAbilityFx.CHARGED : RepulsorArm.pose(left), charged ? 14 : 10); // v0.14.26 pose
 		AbilityHelpers.burst(level, end, ParticleTypes.ELECTRIC_SPARK, charged ? 24 : 12, 0.3);
 		// v0.14.31: the concussive "thoom" + an electric crack at the hand, and the hit at the far end
 		IronManSounds.move(player, charged ? IronManSounds.REPULSOR_CHARGED_BLAST : IronManSounds.REPULSOR_BLAST, charged ? 1.1f : 0.9f,

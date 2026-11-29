@@ -130,7 +130,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		float[] absorb = { 0f, 0f, 0f, 0.40f, 0.15f };
 		float[] cap = { 600, 800, 1200, 1200, 1000 };
 		float[] regen = { 1.0f, 1.5f, 2.0f, 2.0f, 2.5f };
-		float[] melee = { 8, 7, 8, 8, 6 };
+		float[] melee = { 6, 6, 7, 6, 6 }; // v0.17.7 (user): melee N (MeleeBonus)
 		String[] names = { "Mk I Cave-Forged", "Mk II Golden Avenger", "Mk III Classic", "Mk IV Hydro", "Mk V Stealth" };
 		for (int i = 0; i < ERA_ONE.length; i++) {
 			IronManSuit s = IronManSuits.byId(ERA_ONE[i]);

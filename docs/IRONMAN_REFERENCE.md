@@ -2958,3 +2958,63 @@ and "make the mark 1 and mark 2 armour cover the players vision slightly ... lik
   kept, `wearHull` 5 -> -5 and floors at 0, a real `hurt` = health lost == integrity lost, old stacks / pools scaled once);
   updated absorb tables in `IronManComicV0161`, `IronManEraOneCore`, `IronManV01427Mark12`, `IronManV0153`, `HeroPack`,
   `EraOneMk12`.
+
+## v0.17.7 -- equip like regular armour, suit melee, random repulsor arm
+
+User: "make it so that youre able to put on the armours as if they were regular armour please, like you can put them in the
+armour slot, right click them to equip them and just able to equip them like regular armour please", "change the armours melee
+hits ... these melee hits should get added with on top of swords aswell", "when shooting with the repulsors make it a 50% chance
+for which arm the player shoots with please". Supersedes the v0.14.30 / v0.14.31 "no hand equipping / removal" rules and the
+Era I "Gantry-only" note for HAND equipping (C / calls / auto-equip still refuse Era I suits as before).
+
+* **Equip like vanilla armour** (`IronManHandEquip`, `mixin/IronManArmorSlotMixin`, `IronManArmorItem.use`). Every Iron Man
+  piece (all ten suits, Hulkbuster included) goes into / out of the armour slots by drag, shift-click and hot-key swap; a plain
+  right-click equips it (vanilla `ArmorItem.use` swap with the worn piece); dispensers fit it (`IronManHandEquip.DISPENSE` =
+  `ArmorItem.dispenseArmor`). Packing loose pieces into a portable form (Mk VI briefcase, Mk VII / VIII packs, Mk IX heat case,
+  Hulkbuster orbit) moved from right-click to **Shift + right-click**. Rules kept: only Tony Stark wears them (right-click by
+  anyone else: "Stark armor rejects unauthorized user."; anything forced into a slot is handed back by `IronManArmor.enforce` as
+  before). `IronManHandEquip.locked(player)` = a managed suit-up / suit-down / fold is running (`transitionSuit` set, synced;
+  or a Hulkbuster crate fold): the armour slots refuse placing and taking (survival), right-click equip fails and dispensers just
+  drop the piece -- so a hand can never race a Gantry / courier / case build into a dupe or a lost piece.
+* **Activation.** Every system already keys off the worn pieces, so a suit finished by hand is online exactly like a Gantry fit
+  (kit, HUD, flight, passives, melee, Resistance). `IronManHandEquip.tick` (from `IronManSuitTicker` right after `enforce`;
+  per-player last-worn suit ids, cleared on logout / server stop) adds the suit's charge: when the first piece of a suit goes on
+  outside a managed path (those set the active suit before their first piece lands), it loads the integrity / Era I energy the
+  pieces carry (the most worn stamped piece; an unstamped piece leaves the saved pool alone) and marks the active suit; when the
+  last Iron Man piece comes off it clears the active suit (in place, like the C suit-down). Every 10 ticks the worn pieces are
+  re-stamped with the live integrity / energy when it moved (>= 0.5 integrity / 1% energy), so a piece pulled off by hand carries
+  the suit's real condition to the pack, a chest, a rack or another player.
+* **Suit melee** (user's numbers, by display name; `IronManSuit.strengthBonus` is now the suit's MeleeBonus N):
+
+  | id | display | melee N |
+  |---|---|---|
+  | `mark_1` | Mk I Cave-Forged | 6 |
+  | `mark_1_v2` | Mk II Golden Avenger | 6 |
+  | `mark_iii` | Mk III Classic | 7 |
+  | `mark_4` | Mk IV Hydro | 6 |
+  | `mark_v` | Mk V Stealth | 6 |
+  | `mark_2` | Mk VI Suitcase | 8 |
+  | `mark_6` | Mk VII Silver Centurion | 9 |
+  | `mark_vii` | Mk VIII Space | 7 |
+  | `mark_9` | Mk IX Inferno | 7 |
+  | `mark_8` | Hulkbuster (the 10th suit, "Mark 10"; there is no Mk X) | 15 |
+
+  `IronManPassives` sets the one suit modifier `iron_man_strength` (already registered with `MeleeBonus`) to N - 1 with the
+  full suit (a share with fewer pieces), so a bare punch = N and a sword / axe / tool = its damage + N (MeleeBonus' weapon
+  top-up). No other suit melee modifier existed; the Mk I's Iron Fist / Gauntlet Smash and every kit move keep their own
+  numbers. UI: stats row "Melee: N a punch; a weapon or tool +N" (`screen.projecthero.ironman_comic.melee_value`), Call Armour
+  compare shows N, I page / Guidebook passive line `projecthero.ironman_page.passive.strength` (punch N, weapon + N, Haste).
+* **Random repulsor arm** (`ability/RepulsorArm`): every single-hand repulsor shot picks its palm 50/50 on the server
+  (`pick`), and the beam origin (`palm(p, left)`), the muzzle particles and the synced pose follow it -- the left-hand variants
+  are their own pose ids (`IronManAbilityFx.REPULSOR_LEFT` 12, `MK3_REPULSOR_LEFT` 195, inside `isMkThreePose`), so the existing
+  pose payload carries the hand and every viewer sees the same arm (client: `IronManAbilityPose`, `IronManMk3Pose`,
+  `IronManMk3FirstPerson`, `IronManMk3Visuals`). Covers the shared palm repulsor (`IronManComicFx.repulsor`: Mk II, Mk VII
+  Centurion, Mk VIII Space, legacy kits), the Mk VI's tap repulsor (`IronManAbilities.fireRepulsor`, randomHand), the Mk III
+  Repulsor Ray, the Centurion's Pulse Bolts and Ricochet and the old Stealth silenced repulsor. Two-handed moves (Unibeam,
+  charged repulsors, Palm Cannon), the alternating Mk III barrage and the Repulsor gadget item keep their own hands.
+  `RepulsorArm.seedForTests` seeds the picks; the last pick per player is kept for tests (cleared on server stop).
+* Tests: `IronManEquipMeleeV0177GameTests` (seeded 50/50 arm + palms / poses, equip by hand activates + adopts the pieces'
+  integrity, removal deactivates with exactly four pieces and the stamped integrity, right-click swap / non-Stark refusal /
+  locked slots, dispenser fit, the melee table, bare = N and diamond sword = 7 + N for Mk I / III / VI / VII / Hulkbuster 15);
+  `IronManV01430` hand tests inverted; melee numbers updated in `IronManEraOneCore`, `IronManMark8V0159`, `IronManMk67V0154`,
+  `EraOneMk12`, `HeroPack`; the portable-form pack tests sneak. Films: `docs/screenshots/v0177/ironman_misc/`.

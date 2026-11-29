@@ -111,6 +111,8 @@ public final class ServerStateReset {
 		IronManSuitCall.clearPending();
 		com.projecthero.mod.flight.FlightLanding.clearSessionState(); // v0.15.19: take-off ticks for the landing rule
 		com.projecthero.mod.ironman.IronManSuitArrows.clearSessionState(); // v0.15.9: last suit signature per player
+		com.projecthero.mod.ironman.ability.RepulsorArm.clear(); // v0.17.7 (user): last repulsor hand per player
+		com.projecthero.mod.ironman.IronManHandEquip.clearSessionState(); // v0.17.7 (user): last worn pieces per player
 		com.projecthero.mod.ironman.suit.PortableDeploy.clearSessionState(); // v0.16.7 (user) Era II: Shift+C fold holds
 		com.projecthero.mod.ironman.crate.HulkbusterCrate.clearSessionState(); // v0.16.7 (user) Era II: Hulkbuster crate folds
 		com.projecthero.mod.ironman.HulkbusterShield.clearSessionState(); // v0.16.7 (user): Hulkbuster hit i-frames

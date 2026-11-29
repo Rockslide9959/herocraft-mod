@@ -299,12 +299,13 @@ public final class EraOneMk3Moves {
 	}
 
 	private static boolean repulsorRay(ServerPlayer p, float damage) {
-		Vec3 from = EraOneMk34Access.palm(p);
+		boolean left = com.projecthero.mod.ironman.ability.RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		Vec3 from = com.projecthero.mod.ironman.ability.RepulsorArm.palm(p, left);
 		bolt(p, from, damage, 0.6);
 		ServerLevel level = EraOneMk34Access.level(p);
 		level.sendParticles(ParticleTypes.END_ROD, from.x, from.y, from.z, 5, 0.05, 0.05, 0.05, 0.05);
 		level.sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_REPULSOR, IronManAbilityFx.MK3_SHOT_TICKS);
+		EraOneMk34Access.pose(p, com.projecthero.mod.ironman.ability.RepulsorArm.mk3Pose(left), IronManAbilityFx.MK3_SHOT_TICKS);
 		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_BLAST, 1.0f, 1.05f + p.getRandom().nextFloat() * 0.1f);
 		return true;
 	}

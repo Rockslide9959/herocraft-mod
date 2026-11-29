@@ -670,10 +670,11 @@ public final class IronManComicMoves {
 
 	/** A pulse bolt: stacks on the target; the third stack detonates for {@code popDamage} around it. */
 	private static boolean pulseBolt(ServerPlayer p, float damage, float popDamage) {
-		Vec3 from = IronManComicFx.palm(p);
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		Vec3 from = RepulsorArm.palm(p, left);
 		List<LivingEntity> hits = IronManComicFx.beam(p, from, IronManTargeting.aim(p, from, p.getLookAngle(), 50), 50.0, 0.7, false,
 				IronManComicFx.BEAM_PULSE, damage, 0.4);
-		IronManComicFx.pose(p, IronManAbilityFx.REPULSOR, 8);
+		IronManComicFx.pose(p, RepulsorArm.pose(left), 8);
 		IronManComicFx.sound(p, IronManSounds.REPULSOR_ZAP, 0.9f, 1.5f);
 		if (!hits.isEmpty()) {
 			stackPulse(p, hits.get(0), popDamage);
@@ -916,12 +917,13 @@ public final class IronManComicMoves {
 	}
 
 	private static boolean silencedRepulsor(ServerPlayer p, float damage) {
-		Vec3 from = IronManComicFx.palm(p);
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 50);
 		LivingEntity t = IronManComicFx.target(p, 50.0);
 		float dmg = t != null && unaware(p, t) ? damage * 2f : damage;
 		IronManComicFx.beam(p, from, dir, 50.0, 0.6, false, IronManComicFx.BEAM_STEALTH, dmg, 0.6);
-		IronManComicFx.pose(p, IronManAbilityFx.REPULSOR, 8);
+		IronManComicFx.pose(p, RepulsorArm.pose(left), 8);
 		IronManSounds.play(p, IronManSounds.REPULSOR_ZAP, 0.25f, 1.6f);
 		return true;
 	}
@@ -1110,8 +1112,9 @@ public final class IronManComicMoves {
 
 	private static boolean ricochet(ServerPlayer p, float damage) {
 		LivingEntity first = IronManComicFx.target(p, 40.0);
-		Vec3 from = IronManComicFx.palm(p);
-		IronManComicFx.pose(p, IronManAbilityFx.REPULSOR, 10);
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		Vec3 from = RepulsorArm.palm(p, left);
+		IronManComicFx.pose(p, RepulsorArm.pose(left), 10);
 		IronManComicFx.sound(p, IronManSounds.REPULSOR_BLAST, 1.0f, 1.2f);
 		if (first == null) {
 			Vec3 dir = p.getLookAngle();

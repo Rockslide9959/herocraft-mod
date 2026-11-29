@@ -1234,8 +1234,8 @@ public class HeroPackGameTests implements FabricGameTest {
 						net.minecraft.world.item.ArmorItem.Type.CHESTPLATE)));
 		com.projecthero.mod.ironman.IronManPassives.tick(player);
 		double oneOfFour = atk.getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_strength")).amount();
-		helper.assertTrue(oneOfFour > 1.5 && oneOfFour < 2.5,
-				"one Mark III piece should add ~1/4 of the +8 strength (v0.16.1), got " + oneOfFour);
+		helper.assertTrue(oneOfFour > 1.25 && oneOfFour < 1.75,
+				"one Mark III piece should add ~1/4 of the melee-7 modifier (+6; v0.17.7 user), got " + oneOfFour);
 
 		player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
 				new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_iii",
@@ -1248,7 +1248,7 @@ public class HeroPackGameTests implements FabricGameTest {
 						net.minecraft.world.item.ArmorItem.Type.BOOTS)));
 		com.projecthero.mod.ironman.IronManPassives.tick(player);
 		double full = atk.getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_strength")).amount();
-		helper.assertTrue(full > 7.5 && full < 8.5, "a full Mark III should add +8 strength (v0.16.1), got " + full);
+		helper.assertTrue(full > 5.5 && full < 6.5, "a full Mark III punches 7: modifier +6 (v0.17.7 user), got " + full);
 
 		player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
 		player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
@@ -1534,7 +1534,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		giveFullSuit(player, "mark_1");
 		com.projecthero.mod.ironman.IronManPassives.tick(player);
 		double total = 1.0 /* vanilla base fist */ + atk.getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_strength")).amount();
-		helper.assertTrue(total > 8.5 && total < 9.5, "Mark 1 fist damage should total ~9 (v0.16.7 Era I: +8), got " + total);
+		helper.assertTrue(total > 5.5 && total < 6.5, "Mark 1 fist damage should total 6 (v0.17.7 user), got " + total);
 		helper.succeed();
 	}
 
