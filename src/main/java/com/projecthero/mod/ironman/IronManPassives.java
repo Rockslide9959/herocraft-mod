@@ -118,13 +118,24 @@ public final class IronManPassives {
 		// instant the suit comes off/depowers instead of lingering.
 		int resistance = suit == null ? -1 : suit.resistanceAmplifier();
 		// v0.14.27: the chestplate alone carries it (was: the full suit)
-		if (powered && resistance >= 0 && IronManArmor.hasChestplate(player, suitId)) {
+		// v0.17.7 (user): the Mk I / Mk II / Mk III (mirrorsDamage) give an infinite Resistance I with the FULL suit on; it is
+		// taken off the moment a piece comes off / the suit ejects (a stronger Resistance potion is left alone: vanilla keeps
+		// the higher amplifier, and only our ambient / hidden / no-icon instance is ever removed)
+		boolean mirror = suit != null && suit.mirrorsDamage();
+		boolean wantResistance = powered && resistance >= 0 && (mirror ? frac >= 1.0 : IronManArmor.hasChestplate(player, suitId));
+		if (wantResistance && mirror) {
+			MobEffectInstance eff = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+			if (eff == null || eff.getAmplifier() < resistance) {
+				player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, MobEffectInstance.INFINITE_DURATION,
+						resistance, true, false, false));
+			}
+		} else if (wantResistance) {
 			player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, RESISTANCE_REFRESH_TICKS,
 					resistance, true, false, false));
 		} else {
 			MobEffectInstance eff = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
 			if (eff != null && eff.isAmbient() && !eff.isVisible() && !eff.showIcon()
-					&& eff.getDuration() <= RESISTANCE_REFRESH_TICKS) {
+					&& (eff.isInfiniteDuration() || eff.getDuration() <= RESISTANCE_REFRESH_TICKS)) {
 				player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
 			}
 		}

@@ -111,6 +111,12 @@ public final class TonyStarkState {
 	 * (misc group) and synced, so the HUD can show it.
 	 */
 	public final Set<String> brownout = new HashSet<>();
+	/**
+	 * v0.17.7 (user, Era I armour): the suit ids whose {@link #suitIntegrity} entry is already on the new 4000 / 4500 / 5000
+	 * scale of the Mk I / Mk II / Mk III. An entry saved before that is scaled up once, proportionally
+	 * ({@code IronManEnergy#migrateHull}). Saved (misc group).
+	 */
+	public final Set<String> hullScaled = new HashSet<>();
 
 	// --- transient (not persisted): the in-progress suit-up / suit-down animation ---
 	/**
@@ -234,6 +240,7 @@ public final class TonyStarkState {
 				timedFlightUntil, wristLaserUntil, overloadUntil, wristLaserSpent, weaponWheelChoice,
 				phoenixReadyAt, suitAir);
 		c.brownout.addAll(brownout); // v0.16.7
+		c.hullScaled.addAll(hullScaled); // v0.17.7
 		c.supersonicUntil = supersonicUntil;
 		c.ceilingFreezeUntil = ceilingFreezeUntil;
 		c.wasAboveCeiling = wasAboveCeiling;
@@ -329,11 +336,12 @@ public final class TonyStarkState {
 	}
 
 	/** Weapon state that fits nowhere else. Add new persisted fields to a group with room (or a new group). */
-	private record Misc(float flamethrowerHeat, Set<String> wristLaserSpent, Set<String> brownout) {
+	private record Misc(float flamethrowerHeat, Set<String> wristLaserSpent, Set<String> brownout, Set<String> hullScaled) {
 		static final Codec<Misc> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.FLOAT.optionalFieldOf("flamethrower_heat", 0.0f).forGetter(Misc::flamethrowerHeat),
 				STRING_SET.optionalFieldOf("wrist_laser_spent", new HashSet<>()).forGetter(Misc::wristLaserSpent),
-				STRING_SET.optionalFieldOf("brownout", new HashSet<>()).forGetter(Misc::brownout) // v0.16.7 Era I
+				STRING_SET.optionalFieldOf("brownout", new HashSet<>()).forGetter(Misc::brownout), // v0.16.7 Era I
+				STRING_SET.optionalFieldOf("hull_scaled", new HashSet<>()).forGetter(Misc::hullScaled) // v0.17.7 Era I armour
 		).apply(i, Misc::new));
 	}
 
@@ -350,14 +358,16 @@ public final class TonyStarkState {
 			Cooldowns.CODEC.optionalFieldOf("cooldowns", new Cooldowns(new HashMap<>(), 0L, 0L, 0L, 0L))
 					.forGetter(s -> new Cooldowns(new HashMap<>(s.abilityReadyAt), s.timedFlightUntil, s.wristLaserUntil,
 							s.overloadUntil, s.phoenixReadyAt)),
-			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>()))
-					.forGetter(s -> new Misc(s.flamethrowerHeat, new HashSet<>(s.wristLaserSpent), new HashSet<>(s.brownout)))
+			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>(), new HashSet<>()))
+					.forGetter(s -> new Misc(s.flamethrowerHeat, new HashSet<>(s.wristLaserSpent), new HashSet<>(s.brownout),
+							new HashSet<>(s.hullScaled)))
 	).apply(instance, (core, suit, cd, misc) -> {
 		TonyStarkState out = new TonyStarkState(core.hasPower(), core.techLevel(), core.builtSuits(),
 				core.activeSuit(), suit.energy(), suit.integrity(), cd.abilityReadyAt(), suit.mobHighlightOn(),
 				misc.flamethrowerHeat(), cd.timedFlightUntil(), cd.wristLaserUntil(), cd.overloadUntil(),
 				misc.wristLaserSpent(), suit.weaponWheelChoice(), cd.phoenixReadyAt(), suit.air());
 		out.brownout.addAll(misc.brownout()); // v0.16.7
+		out.hullScaled.addAll(misc.hullScaled()); // v0.17.7
 		return out;
 	}));
 

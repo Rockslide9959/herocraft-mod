@@ -192,7 +192,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			float energy = suitEnergy();
 			float cap = suit.energyCapacity();
 			float newEnergy = Math.min(cap, energy + (gantry ? IronManEnergy.GANTRY_CHARGE_PER_SECOND : suit.energyRegenPerSecond()) / 20f);
-			float newInteg = gantry ? Math.min(maxInteg, Math.max(integ, integ + REGEN_INTEGRITY_PER_SECOND / 20f)) : integ;
+			float newInteg = gantry ? Math.min(maxInteg, Math.max(integ, integ + IronManEnergy.platformIntegrityPerSecond(suit) / 20f)) : integ;
 			if (newEnergy != energy || newInteg != integ) {
 				stampAllPieces(newEnergy, newInteg);
 			}

@@ -253,18 +253,57 @@ public final class IronManEnergy {
 			float max = suit.maxIntegrity();
 			float cur = integrity(player, suit.id());
 			if (cur < max) {
-				setIntegrity(player, suit.id(), Math.min(max,
-						cur + com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND));
+				setIntegrity(player, suit.id(), Math.min(max, cur + platformIntegrityPerSecond(suit)));
 			}
 		}
 	}
 
 	// ---------------- integrity ----------------
 
+	/**
+	 * v0.17.7 (user, Era I armour): the Mk I / Mk II / Mk III max integrity BEFORE v0.17.7 (700 / 850 / 1400; now 4000 /
+	 * 4500 / 5000). Integrity saved against those pools is scaled up proportionally (a half-wrecked suit stays half-wrecked)
+	 * -- on stacks by {@link #stackIntegrity}, in the worn pool by {@link #migrateHull}.
+	 */
+	public static final java.util.Map<String, Float> LEGACY_MAX_INTEGRITY = java.util.Map.of(
+			"mark_1", 700f, "mark_1_v2", 850f, "mark_iii", 1400f);
+
 	public static float stackIntegrity(net.minecraft.world.item.ItemStack stack, String suitId) {
 		Float v = stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY);
 		float max = maxIntegrity(suitId);
-		return v != null ? Math.max(0f, Math.min(max, v)) : max;
+		if (v == null) {
+			return max;
+		}
+		// v0.17.7: rescale a value stamped against a different max (absent = stamped before v0.17.7, i.e. the legacy pool)
+		Float stampedMax = stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX);
+		Float from = stampedMax != null ? stampedMax : suitId == null ? null : LEGACY_MAX_INTEGRITY.get(suitId);
+		float value = from != null && from > 0f && from != max ? v * (max / from) : v;
+		return Math.max(0f, Math.min(max, value));
+	}
+
+	/**
+	 * v0.17.7 (user, Era I armour): scale the worn-pool integrity of the Mk I / Mk II / Mk III saved before v0.17.7 up to
+	 * the new pools, proportionally, once per suit ({@link TonyStarkState#hullScaled}). Any {@link #setIntegrity} marks
+	 * the suit as already on the new scale. Called every server tick from {@code IronManSuitTicker} (a no-op once done).
+	 */
+	public static void migrateHull(ServerPlayer player) {
+		TonyStarkState cur = TonyStark.state(player);
+		boolean pending = false;
+		for (String id : LEGACY_MAX_INTEGRITY.keySet()) {
+			pending |= cur.suitIntegrity.containsKey(id) && !cur.hullScaled.contains(id);
+		}
+		if (!pending) {
+			return; // nothing saved on the old scale (a value written since v0.17.7 is marked by setIntegrity)
+		}
+		TonyStarkState s = cur.copy();
+		for (java.util.Map.Entry<String, Float> e : LEGACY_MAX_INTEGRITY.entrySet()) {
+			Float v = s.suitIntegrity.get(e.getKey());
+			if (v != null && s.hullScaled.add(e.getKey())) {
+				float max = maxIntegrity(e.getKey());
+				s.suitIntegrity.put(e.getKey(), Math.max(0f, Math.min(max, v * (max / e.getValue()))));
+			}
+		}
+		player.setAttached(ModAttachments.TONY_STARK_STATE, s);
 	}
 
 	/**
@@ -285,6 +324,9 @@ public final class IronManEnergy {
 			stack.remove(com.projecthero.mod.item.ModDataComponents.SUIT_ENERGY);
 		}
 		stack.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY, Math.max(0f, integrity));
+		if (suitId != null) {
+			stack.set(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX, maxIntegrity(suitId)); // v0.17.7
+		}
 	}
 
 	/** Load an armour stack's carried integrity (v0.16.7: and an Era I suit's energy) into the player's suit pool. */
@@ -306,6 +348,9 @@ public final class IronManEnergy {
 	public static void setIntegrity(ServerPlayer player, String suitId, float value) {
 		TonyStarkState s = TonyStark.state(player).copy();
 		s.suitIntegrity.put(suitId, Math.max(0f, Math.min(maxIntegrity(suitId), value)));
+		if (LEGACY_MAX_INTEGRITY.containsKey(suitId)) {
+			s.hullScaled.add(suitId); // v0.17.7: written on the new scale -- never migrate it again
+		}
 		player.setAttached(ModAttachments.TONY_STARK_STATE, s);
 	}
 
@@ -313,9 +358,18 @@ public final class IronManEnergy {
 		setIntegrity(player, suitId, integrity(player, suitId) - amount);
 	}
 
-	/** Integrity per second a docked suit repairs on a Suit Platform -- a flat 5/s for every mark (v0.15.20). */
+	/**
+	 * v0.17.7 (user, Era I armour): the Gantry repair rate of the big-pool Mk I / Mk II / Mk III ({@link IronManSuit#mirrorsDamage()},
+	 * 4000-5000 integrity): 25/s, so a wrecked one is back in ~3 minutes like the old 700-1400 pools at 5/s.
+	 */
+	public static final float MIRROR_SUIT_REPAIR_PER_SECOND = 25f;
+
+	/**
+	 * Integrity per second a docked suit repairs on a Suit Platform (and an Era I suit on the Gantry floor) -- a flat 5/s
+	 * for every mark (v0.15.20); v0.17.7: {@link #MIRROR_SUIT_REPAIR_PER_SECOND} for the Mk I / Mk II / Mk III.
+	 */
 	public static float platformIntegrityPerSecond(IronManSuit suit) {
-		return suit == null ? 0f
+		return suit == null ? 0f : suit.mirrorsDamage() ? MIRROR_SUIT_REPAIR_PER_SECOND
 				: com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND;
 	}
 

@@ -84,7 +84,7 @@ public final class UltronCombat {
 		}
 		// v0.16.1: the suit only soaks its Mark's share of a hit now -- Ultron wears that share 10% harder
 		com.projecthero.mod.ironman.suit.IronManSuit worn = com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
-		float share = worn == null ? 0f : worn.absorbShare();
+		float share = com.projecthero.mod.ironman.IronManDamage.hullShare(worn); // v0.17.7: 1 for the Mk I / II / III
 		float extra = (float) (amount * share * IronManEnergy.INTEGRITY_PER_DAMAGE * UltronConfig.damage().ironManDrainBonus);
 		if (extra > 0f) {
 			IronManEnergy.damageIntegrity(player, suitId, extra);

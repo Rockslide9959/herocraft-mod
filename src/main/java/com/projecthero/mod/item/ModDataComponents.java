@@ -94,6 +94,17 @@ public final class ModDataComponents {
 					.build());
 
 	/**
+	 * v0.17.7: the suit's max integrity when {@link #SUIT_INTEGRITY} was stamped, so a stack is rescaled proportionally if
+	 * that max changes later (the Mk I / Mk II / Mk III went 700 / 850 / 1400 -> 4000 / 4500 / 5000). Absent = stamped
+	 * before v0.17.7 ({@code IronManEnergy#stackIntegrity}).
+	 */
+	public static final DataComponentType<Float> SUIT_INTEGRITY_MAX = register("suit_integrity_max",
+			DataComponentType.<Float>builder()
+					.persistent(Codec.FLOAT)
+					.networkSynchronized(ByteBufCodecs.FLOAT)
+					.build());
+
+	/**
 	 * Firearm magazine: rounds currently loaded (0..the weapon's magazine size). Absent means "full"
 	 * so a freshly crafted or {@code /give}n gun is ready to fire. Persistent + network-synced so the
 	 * HUD reads it with no round trip and the count survives drop / relog / inventory transfer.

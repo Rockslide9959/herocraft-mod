@@ -27,7 +27,7 @@ public final class IronManComicText {
 		return v == Math.floor(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
 	}
 
-	/** "helmet/chest/legs/boots, toughness t". */
+	/** v0.17.7: "total / t toughness-total  (helmet/chest/legs/boots)", e.g. "20 / t8  (3/8/6/3)". */
 	public static String armour(IronManSuit suit) {
 		int[] d = new int[4];
 		float tough = 0f;
@@ -39,7 +39,24 @@ public final class IronManComicText {
 				tough = a.getToughness();
 			}
 		}
-		return d[0] + "/" + d[1] + "/" + d[2] + "/" + d[3] + "  t" + fmt(tough);
+		int[] total = armourTotals(suit);
+		// v0.17.7: the totals first ("20 / t8"), then the per-piece split
+		return total[0] + " / t" + total[1] + "  (" + d[0] + "/" + d[1] + "/" + d[2] + "/" + d[3] + ")";
+	}
+
+	/** v0.17.7: {total armour, total toughness} of the full suit (the four pieces' material values added up, rounded). */
+	public static int[] armourTotals(IronManSuit suit) {
+		int armour = 0;
+		float tough = 0f;
+		for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
+				ArmorItem.Type.BOOTS }) {
+			IronManArmorItem a = suit.armor(t);
+			if (a != null) {
+				armour += a.getDefense();
+				tough += a.getToughness();
+			}
+		}
+		return new int[] { armour, Math.round(tough) };
 	}
 
 	/** The comic stat rows: armour, integrity, absorb, flight, melee, repair, specials. */
@@ -48,7 +65,13 @@ public final class IronManComicText {
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.name"), Component.translatable(suit.displayKey()).getString()));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.armour"), armour(suit)));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.integrity"), fmt(suit.maxIntegrity())));
-		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"), Math.round(suit.absorbShare() * 100f) + "%"));
+		if (suit.mirrorsDamage()) {
+			// v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing -- the suit takes the damage you take
+			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
+					Component.translatable("screen.projecthero.ironman_comic.mirror").getString()));
+		} else {
+			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"), Math.round(suit.absorbShare() * 100f) + "%"));
+		}
 		if (suit.hasReactor()) {
 			// v0.16.7 (user) Era I / Era II: the reactor is back -- capacity and regen
 			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.energy"), Component.translatable(

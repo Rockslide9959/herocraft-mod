@@ -68,6 +68,7 @@
 		"TitansTogetherDamageMixin",
 		"LivingEntityThorStormMixin",
 		"LivingEntityUltronDamageMixin",
+		"LivingEntityIronManHullMixin",
 		"LivingEntityAlarmDamageMixin",
 		"LivingEntityRepulsorFlightMixin",
 		"LivingEntitySupermanSuitMixin",

@@ -32,6 +32,7 @@ public final class IronManSuitTicker {
 	}
 
 	public static void tick(ServerPlayer player) {
+		IronManEnergy.migrateHull(player); // v0.17.7: old-scale Mk I / II / III integrity -> the new 4000 / 4500 / 5000 pools
 		mirrorPrivateHighlight(player);
 		HulkbusterInnerSuit.tick(player); // v0.16.7 (user): the suit worn under a Hulkbuster comes back when it comes off
 		HulkbusterParts.tick(player); // v0.16.7 (user): broken-leg slow, cracked-torso reactor leak

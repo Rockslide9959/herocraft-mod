@@ -159,7 +159,8 @@ public final class IronManSuitPage {
 			out.add(row(Component.translatable(P + "stat.scale"), "x" + fmt(suit.scale())));
 		}
 		if (suit.resistanceAmplifier() >= 0) {
-			out.add(row(Component.translatable("screen.projecthero.ironman_info.resistance"), roman(suit.resistanceAmplifier() + 1)));
+			out.add(row(Component.translatable(suit.mirrorsDamage() ? "screen.projecthero.ironman_info.resistance_full" // v0.17.7
+					: "screen.projecthero.ironman_info.resistance"), roman(suit.resistanceAmplifier() + 1)));
 		}
 		if (suit.altitudeCeiling() > 0 && suit.altitudeCeiling() < 10000) {
 			out.add(row(Component.translatable("screen.projecthero.ironman_info.ceiling"), "Y " + fmt(suit.altitudeCeiling())
@@ -320,7 +321,14 @@ public final class IronManSuitPage {
 	/** One bullet per passive: the shared rules with this suit's numbers, then its own specials. */
 	public static List<Component> passives(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		out.add(bullet(Component.translatable(P + "passive.absorb", Math.round(suit.absorbShare() * 100f), fmt(suit.maxIntegrity()))));
+		if (suit.mirrorsDamage()) {
+			// v0.17.7 (user): the Mk I / Mk II / Mk III -- diamond armour + Resistance I, the suit takes the damage you take
+			int[] at = IronManComicText.armourTotals(suit);
+			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
+					roman(suit.resistanceAmplifier() + 1), fmt(suit.maxIntegrity()))));
+		} else {
+			out.add(bullet(Component.translatable(P + "passive.absorb", Math.round(suit.absorbShare() * 100f), fmt(suit.maxIntegrity()))));
+		}
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), fmt(suit.energyRegenPerSecond()))));
 		}
@@ -341,7 +349,7 @@ public final class IronManSuitPage {
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.repair_platform")));
 		}
-		if (suit.resistanceAmplifier() >= 0) {
+		if (suit.resistanceAmplifier() >= 0 && !suit.mirrorsDamage()) { // the mirror suits say it in their first bullet
 			out.add(bullet(Component.translatable(P + "passive.resistance", roman(suit.resistanceAmplifier() + 1))));
 		}
 		if (suit.waterBreathing()) {

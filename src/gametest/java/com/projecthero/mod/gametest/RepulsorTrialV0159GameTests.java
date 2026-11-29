@@ -166,6 +166,10 @@ public class RepulsorTrialV0159GameTests implements FabricGameTest {
 			// a big hit takes only what is left, then the failed suit absorbs nothing and the hit lands
 			com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, id, 3f);
 			com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 100f);
+			if (suit.mirrorsDamage()) {
+				// v0.17.7 (user): the Mk I / II / III are worn by the damage taken, in actuallyHurt (wearHull), not here
+				com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().generic(), 100f);
+			}
 			h.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(p, id) == 0f, id + ": integrity bottoms out at 0");
 			h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 10f),
 					id + ": a failed suit still lets hits land");

@@ -85,7 +85,7 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void integrityAbsorbsTheMarksShareOfAHit(GameTestHelper h) {
 		String[] ids = { "mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8" };
-		float[] shares = { 0.30f, 0.32f, 0.30f, 0.38f, 0.40f, 0.15f, 0.45f, 0.50f, 1.0f }; // v0.16.7: the Era I table; the Hulkbuster takes every hit
+		float[] shares = { 0f, 0f, 0.30f, 0f, 0.40f, 0.15f, 0.45f, 0.50f, 1.0f }; // v0.16.7: the Era I table; the Hulkbuster takes every hit; v0.17.7: Mk I / II / III absorb nothing
 		for (int i = 0; i < ids.length; i++) {
 			IronManSuit suit = IronManSuits.byId(ids[i]);
 			h.assertTrue(Math.abs(suit.absorbShare() - shares[i]) < 1e-4f, ids[i] + " absorbs " + shares[i] + ", got " + suit.absorbShare());
@@ -134,10 +134,15 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 		h.assertFalse(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().inFire(), 4f),
 				"fire is cancelled on the Space armour");
 		h.assertTrue(IronManEnergy.integrity(p, "mark_vii") == integ, "and costs no integrity");
-		ServerPlayer p3 = suited(h, "mark_iii");
-		float integ3 = IronManEnergy.integrity(p3, "mark_iii");
-		float landed = com.projecthero.mod.ironman.IronManDamage.absorb(p3, IronManSuits.MARK_III, p3.damageSources().inFire(), 4f);
-		h.assertTrue(landed < 4f && IronManEnergy.integrity(p3, "mark_iii") < integ3, "fire is absorbed like any hit on a Mark III");
+		// v0.17.7 (user): fire wears a Mark 4 like any hit (the Mk III no longer absorbs -- it takes the damage you take)
+		ServerPlayer p3 = suited(h, "mark_4");
+		float integ3 = IronManEnergy.integrity(p3, "mark_4");
+		float landed = com.projecthero.mod.ironman.IronManDamage.absorb(p3, IronManSuits.MARK_4, p3.damageSources().inFire(), 4f);
+		h.assertTrue(landed < 4f && IronManEnergy.integrity(p3, "mark_4") < integ3, "fire is absorbed like any hit on a Mark 4");
+		ServerPlayer p3b = suited(h, "mark_iii");
+		float integ3b = IronManEnergy.integrity(p3b, "mark_iii");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p3b, p3b.damageSources().inFire(), 4f) == 4f
+				&& IronManEnergy.integrity(p3b, "mark_iii") == integ3b - 4f, "fire wears a Mark III by the damage taken");
 		h.succeed();
 	}
 

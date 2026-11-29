@@ -12,9 +12,9 @@ version), never release.
 
 | Era I | id | Display name | Integrity | Absorb | Energy cap | Regen /s | Movement | Melee |
 |---|---|---|---|---|---|---|---|---|
-| Mk I | `mark_1` | Mk I Cave-Forged | 700 | 30% | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
-| Mk II | `mark_1_v2` | Mk II Golden Avenger | 850 | 32% | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
-| Mk III | `mark_iii` | Mk III Classic | 1400 | 38% | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
+| Mk I | `mark_1` | Mk I Cave-Forged | 4000 (v0.17.7, was 700) | none -- takes the damage you take (v0.17.7, was 30%) | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
+| Mk II | `mark_1_v2` | Mk II Golden Avenger | 4500 (v0.17.7, was 850) | none -- takes the damage you take (v0.17.7, was 32%) | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
+| Mk III | `mark_iii` | Mk III Classic | 5000 (v0.17.7, was 1400) | none -- takes the damage you take (v0.17.7, was 38%) | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
 | Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | swims ~3x + water breathing + clear vision underwater; v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s; water-jet thrusters), Slowness I only while WALKING on land | +8 (x1.5 in water) |
 | Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept) | +6 |
 
@@ -44,6 +44,10 @@ copper). Keep it simple: if the recipe already uses those, just rename.
 
 * Integrity: as now (`IronManDamage.absorb` / `IronManIntegrity`) with the absorb shares above; 0 = wrecked (no moves, no
   flight, heavy) until repaired at the Gantry.
+* v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing (`IronManSuit.mirrorsDamage`): diamond armour (3/8/6/3, toughness
+  2 a piece = 20 / 8) + Resistance I with the whole suit on; you take every hit normally and integrity drops by exactly the
+  final damage you took (`IronManDamage.wearHull`, via `LivingEntityIronManHullMixin`). Gantry repair 25/s for them (5/s
+  before); standing-suit iron +400 / +3600. See IRONMAN_REFERENCE "v0.17.7 -- Era I armour".
 * Energy is back for Era I: per-suit capacity / regen above; every move costs the energy in its row below (paid when it
   goes off; not enough = "LOW POWER", the move does not fire); flight / hover drain per second; at 0 the suit **browns
   out** (no moves, no flight / hover, armour + absorb still work) until it has 10% again. Stored on the pieces like the old

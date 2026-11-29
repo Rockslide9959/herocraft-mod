@@ -111,6 +111,7 @@ public final class IronManSuit {
 	private final float hurtRegenEnergyPerSecond;    // > 0 = Regeneration I while hurt (chestplate on), draining this energy/s
 	// v0.16.1 comic rework
 	private final float absorbShare;             // share of each hit the suit's integrity takes instead of the wearer
+	private final boolean mirrorsDamage;         // v0.17.7 (user): absorbs nothing -- integrity drops by exactly the damage the wearer took
 	private final float selfRepairPerSecond;     // > 0 = repairs this much integrity a second after 10 s out of combat
 	private final double walkSpeedBonus;         // ADD_MULTIPLIED_TOTAL on MOVEMENT_SPEED while the full suit is worn (-0.1 = 10% slower)
 	private final boolean hydro;                 // Mark 4: 3x swimming, clear underwater vision, underwater-boosted kit
@@ -204,6 +205,7 @@ public final class IronManSuit {
 		this.wornIntegrityRegenPerSecond = b.wornIntegrityRegenPerSecond;
 		this.hurtRegenEnergyPerSecond = b.hurtRegenEnergyPerSecond;
 		this.absorbShare = b.absorbShare;
+		this.mirrorsDamage = b.mirrorsDamage;
 		this.selfRepairPerSecond = b.selfRepairPerSecond;
 		this.walkSpeedBonus = b.walkSpeedBonus;
 		this.hydro = b.hydro;
@@ -338,6 +340,12 @@ public final class IronManSuit {
 	public float hurtRegenEnergyPerSecond() { return hurtRegenEnergyPerSecond; }
 	/** v0.16.1: the share (0..1) of every hit the suit's integrity absorbs instead of the wearer, while it has integrity. */
 	public float absorbShare() { return absorbShare; }
+	/**
+	 * v0.17.7 (user, Era I armour): the Mk I / Mk II / Mk III model -- the suit absorbs NOTHING; the wearer takes every hit
+	 * normally (after the diamond armour and the suit's Resistance I) and the suit's integrity drops by exactly the damage
+	 * the wearer took ({@code IronManDamage.wearHull}). {@link #absorbShare()} is 0 for these suits.
+	 */
+	public boolean mirrorsDamage() { return mirrorsDamage; }
 	/** v0.16.1: integrity a second the worn suit repairs by itself once out of combat for 10 s (Mark 6 / Mark 7 only). */
 	public float selfRepairPerSecond() { return selfRepairPerSecond; }
 	/** v0.16.1: walking speed change while the full suit is worn (Mark 1 -0.1 = 10% slower). */
@@ -446,6 +454,7 @@ public final class IronManSuit {
 		private float wornIntegrityRegenPerSecond = 0f;
 		private float hurtRegenEnergyPerSecond = 0f;
 		private float absorbShare = 0.3f;
+		private boolean mirrorsDamage = false;
 		private float selfRepairPerSecond = 0f;
 		private double walkSpeedBonus = 0.0;
 		private boolean hydro = false;
@@ -590,6 +599,8 @@ public final class IronManSuit {
 		public Builder hurtRegeneration(float energyPerSecond) { this.hurtRegenEnergyPerSecond = energyPerSecond; return this; }
 		/** v0.16.1: the integrity absorption share (Mark 1 0.2 ... Hulkbuster 0.6). */
 		public Builder absorb(float share) { this.absorbShare = share; return this; }
+		/** v0.17.7 (user): no absorb share -- the suit's integrity takes exactly the damage the wearer took (+ Resistance I). */
+		public Builder mirrorsDamage() { this.mirrorsDamage = true; this.absorbShare = 0f; this.resistanceAmplifier = 0; return this; }
 		/** v0.16.1: out-of-combat self-repair, integrity per second (Mark 6 / Mark 7). */
 		public Builder selfRepair(float perSecond) { this.selfRepairPerSecond = perSecond; return this; }
 		public Builder walkSpeed(double bonus) { this.walkSpeedBonus = bonus; return this; }

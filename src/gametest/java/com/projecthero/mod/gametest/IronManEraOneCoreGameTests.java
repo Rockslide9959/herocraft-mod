@@ -126,8 +126,8 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 				"mark_6", "mark_vii", "mark_9", "mark_8")), "the Fabricator build order follows it");
 		h.assertTrue("mark_v".equals(IronManItems.prerequisiteSuit("mark_2")) && "mark_4".equals(IronManItems.prerequisiteSuit("mark_v"))
 				&& "mark_2".equals(IronManItems.prerequisiteSuit("mark_6")), "blueprint prerequisites follow the order");
-		float[] integ = { 700, 850, 1400, 1600, 500 };
-		float[] absorb = { 0.30f, 0.32f, 0.38f, 0.40f, 0.15f };
+		float[] integ = { 4000, 4500, 5000, 1600, 500 }; // v0.17.7 (user): Mk I / II / III 4000 / 4500 / 5000, no absorb
+		float[] absorb = { 0f, 0f, 0f, 0.40f, 0.15f };
 		float[] cap = { 600, 800, 1200, 1200, 1000 };
 		float[] regen = { 1.0f, 1.5f, 2.0f, 2.0f, 2.5f };
 		float[] melee = { 8, 7, 8, 8, 6 };
@@ -209,8 +209,10 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertFalse(IronManEraOne.canPay(p, suit, repulsor), "no moves while browned out");
 		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_targeting_hud"), "no toggles either");
 		// armour + absorb still work while browned out
-		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, h.getLevel().damageSources().generic(), 10f) < 10f,
-				"a browned-out suit still absorbs");
+		// v0.17.7 (user): the Mk III absorbs nothing any more -- its integrity takes the damage you take, browned out or not
+		float before = IronManEnergy.integrity(p, "mark_iii");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p, h.getLevel().damageSources().generic(), 10f) == 10f
+				&& Math.abs(IronManEnergy.integrity(p, "mark_iii") - (before - 10f)) < 1e-3f, "a browned-out suit still takes the hit");
 		// back online only at 10%
 		IronManEnergy.setEnergy(p, "mark_iii", 100f); // 8.3% of 1200
 		h.assertTrue(IronManEnergy.brownedOut(p, "mark_iii"), "still browned out below 10%");
@@ -300,7 +302,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertTrue(EraOneGantry.onGantryFloor(p), "standing on the Gantry floor");
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_1);
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - 151f) < 1e-3f, "+50/s on the Gantry floor, got " + IronManEnergy.energy(p, "mark_1"));
-		h.assertTrue(IronManEnergy.integrity(p, "mark_1") == 305f, "and it repairs 5/s there");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_1") == 325f, "and it repairs 25/s there (v0.17.7: the 4000 pool)");
 		// stacks keep an Era I suit's energy; a dry stack loads browned out
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.CHESTPLATE));
 		IronManEnergy.stampStack(chest, 222f, 400f);
@@ -334,7 +336,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertTrue(be.gantryInRange() && EraOneGantry.platformInRange(h.getLevel(), be.getBlockPos()), "Gantry in range");
 		float e0 = be.suitEnergy();
 		be.regenTick(IronManSuits.MARK_III);
-		h.assertTrue(Math.abs(be.suitIntegrity() - 500.25f) < 1e-3f, "5/s repair, got " + be.suitIntegrity());
+		h.assertTrue(Math.abs(be.suitIntegrity() - 501.25f) < 1e-3f, "25/s repair (v0.17.7: the Mk III 5000 pool), got " + be.suitIntegrity());
 		h.assertTrue(Math.abs(be.suitEnergy() - (e0 + 2.5f)) < 1e-3f, "+50/s charge, got " + be.suitEnergy());
 		leave(h, p);
 		h.succeed();

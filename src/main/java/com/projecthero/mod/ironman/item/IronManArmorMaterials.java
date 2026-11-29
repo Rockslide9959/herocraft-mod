@@ -38,7 +38,7 @@ public final class IronManArmorMaterials {
 	public static final Holder<ArmorMaterial> MARK_2 = register("mark_2", hclb(3, 8, 6, 3),
 			10, SoundEvents.ARMOR_EQUIP_IRON, 2.5f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_III = register("mark_iii", hclb(3, 8, 6, 3),
-			12, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f);
+			12, SoundEvents.ARMOR_EQUIP_IRON, 2.0f, 0.175f); // v0.17.7 (user): diamond, like the Mk I / Mk II (toughness was 3)
 	public static final Holder<ArmorMaterial> MARK_4 = register("mark_4", hclb(4, 9, 7, 3),
 			14, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_V = register("mark_v", hclb(3, 8, 6, 3),

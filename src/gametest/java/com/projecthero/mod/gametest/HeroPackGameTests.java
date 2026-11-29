@@ -1631,7 +1631,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		// user request.
 		// v0.16.1 comic rework: the nine marks' integrity pools
 		String[] ids = {"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9"};
-		float[] pools = {700f, 850f, 1000f, 1400f, 1600f, 500f, 2200f, 2600f, 4500f, 3200f}; // v0.16.7: the Era I table
+		float[] pools = {4000f, 4500f, 1000f, 5000f, 1600f, 500f, 2200f, 2600f, 4500f, 3200f}; // v0.16.7: the Era I table; v0.17.7 (user): Mk I / II / III 4000 / 4500 / 5000
 		for (int i = 0; i < ids.length; i++) {
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(ids[i]) == pools[i],
 					ids[i] + " max integrity must be " + pools[i] + ", got "
@@ -1642,8 +1642,8 @@ public class HeroPackGameTests implements FabricGameTest {
 
 		ServerPlayer player = survivalMockPlayer(helper);
 		com.projecthero.mod.ironman.TonyStark.grant(player);
-		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(player, "mark_iii", 9000f); // over-set -> must clamp to 1400 (v0.16.1)
-		helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii") == 1400f,
+		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(player, "mark_iii", 9000f); // over-set -> must clamp to 5000 (v0.17.7)
+		helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii") == 5000f,
 				"integrity must clamp to the per-suit max, got "
 						+ com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii"));
 		helper.succeed();
@@ -1802,8 +1802,8 @@ public class HeroPackGameTests implements FabricGameTest {
 			float energy = suit.eraOne() ? com.projecthero.mod.ironman.IronManEnergy.GANTRY_CHARGE_PER_SECOND
 					: suit.hasReactor() ? com.projecthero.mod.ironman.IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == energy
-					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == 5f,
-					"platform charge / 5/s integrity repair for " + suit.id());
+					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == (suit.mirrorsDamage() ? 25f : 5f),
+					"platform charge / 5/s integrity repair (v0.17.7: 25/s for the Mk I) for " + suit.id());
 		}
 		helper.succeed();
 	}

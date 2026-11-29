@@ -189,8 +189,9 @@ public class IronManV0153GameTests implements FabricGameTest {
 			float max = IronManEnergy.maxIntegrity(id);
 			float share = IronManSuits.byId(id).absorbShare();
 			DamageSource hit = p.damageSources().generic();
-			h.assertFalse(IronManDamage.onAllowDamage(p, hit, 10f),
-					id + ": the hit is cancelled and the unabsorbed rest reissued");
+			// v0.17.7 (user): the Mk I / Mk III absorb nothing -- the hit lands untouched (integrity is worn in actuallyHurt)
+			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f) == IronManSuits.byId(id).mirrorsDamage(),
+					id + ": the hit is cancelled and the unabsorbed rest reissued (a Mk I / III lets it through)");
 			h.assertTrue(Math.abs(IronManEnergy.integrity(p, id) - (max - 10f * share)) < 1e-3f,
 					id + ": 10 damage = " + (10f * share) + " integrity, got " + (max - IronManEnergy.integrity(p, id)));
 			float after = IronManEnergy.integrity(p, id);

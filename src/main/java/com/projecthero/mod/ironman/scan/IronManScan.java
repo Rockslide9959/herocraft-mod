@@ -172,8 +172,9 @@ public final class IronManScan {
 		float afterArmour = attack <= 0f ? 0f : CombatRules.getDamageAfterAbsorb(player, attack, source, player.getArmorValue(),
 				(float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
 		float integrity = IronManEnergy.integrity(player, suit.id());
-		float hull = integrity <= 0f ? 0f : Math.min(integrity, afterArmour * Math.max(0f, Math.min(1f, suit.absorbShare())));
-		float toYou = Math.max(0f, afterArmour - hull);
+		float hull = integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
+		// v0.17.7: the Mk I / II / III absorb nothing -- you take the hit and the suit loses the same amount
+		float toYou = suit.mirrorsDamage() ? afterArmour : Math.max(0f, afterArmour - hull);
 
 		// ---- your hits on it (your melee, or the suit's repulsor when that hits harder)
 		float yours = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);

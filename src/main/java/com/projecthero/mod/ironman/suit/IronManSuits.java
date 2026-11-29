@@ -38,8 +38,8 @@ public final class IronManSuits {
 	// the Mk I hops and the Mk II's X hover is a move. The later suits keep their mechanics.
 	public static final IronManSuit MARK_1 = register(comicKit(IronManSuit.Builder.of("mark_1"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
-			.maxIntegrity(700f) // v0.16.7 (user): Era I table
-			.absorb(0.30f)
+			.maxIntegrity(4000f) // v0.17.7 (user): 4000 (was 700)
+			.mirrorsDamage() // v0.17.7 (user): Resistance I; no absorb -- integrity drops by exactly the damage you take (was 30%)
 			.energy(600f, 0f)
 			.energyRegen(1.0f)
 			.noAutoFeed()
@@ -66,8 +66,8 @@ public final class IronManSuits {
 	/** v0.16.1: the Mark 1 rebuilt in gold -- made by upgrading a full Mark 1 at the Fabricator. */
 	public static final IronManSuit MARK_1_V2 = register(comicKit(IronManSuit.Builder.of("mark_1_v2"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(0, 1)
-			.maxIntegrity(850f) // v0.16.7 (user): Era I Mk II Golden Avenger
-			.absorb(0.32f)
+			.maxIntegrity(4500f) // v0.17.7 (user): Era I Mk II Golden Avenger, 4500 (was 850)
+			.mirrorsDamage() // v0.17.7 (user): like the Mk I -- Resistance I, integrity takes exactly the damage you take (was 32%)
 			.energy(800f, 0f)
 			.energyRegen(1.5f)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
@@ -118,8 +118,8 @@ public final class IronManSuits {
 
 	public static final IronManSuit MARK_III = register(comicKit(IronManSuit.Builder.of("mark_iii"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(1, 3)
-			.maxIntegrity(1400f)
-			.absorb(0.38f) // v0.16.7 (user): Era I Mk III Classic -- the one Era I suit with full flight (6 energy/s, sprint 12/s)
+			.maxIntegrity(5000f) // v0.17.7 (user): 5000 (was 1400)
+			.mirrorsDamage() // v0.17.7 (user): like the Mk I / Mk II -- Resistance I, integrity takes exactly the damage you take (was 38%)
 			.energy(1200f, 0f)
 			.energyRegen(2.0f)
 			.waterBreathing()

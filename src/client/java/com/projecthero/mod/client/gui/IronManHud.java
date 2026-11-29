@@ -227,7 +227,7 @@ public final class IronManHud {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
 		}
-		if (!mk1) { // v0.17.7 (user): "remove abs 30% from the HUD" -- not on the Mk I
+		if (!mk1 && !suit.mirrorsDamage()) { // v0.17.7 (user): "remove abs 30% from the HUD"; the Mk I / II / III absorb nothing
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.absorb", Math.round(suit.absorbShare() * 100f))
 					.getString(), dim));
 		}

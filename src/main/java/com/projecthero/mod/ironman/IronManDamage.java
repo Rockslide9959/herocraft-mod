@@ -25,6 +25,10 @@ import net.minecraft.world.entity.LivingEntity;
  * disabled ({@link IronManIntegrity}) -- it absorbs nothing until repaired. The v0.15.3 / v0.15.9 "integrity bleeds the
  * whole hit while the wearer takes it in full" rule is gone.
  *
+ * <p><b>v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing</b> ({@link IronManSuit#mirrorsDamage()}): diamond armour
+ * + Resistance I, the wearer takes every hit normally, and integrity (4000 / 4500 / 5000) drops by exactly the final damage
+ * the wearer took ({@link #wearHull}).
+ *
  * <p>Outgoing (also here, one cancel-and-reissue): the Hydro armour's hits land x1.5 while its wearer is in water, the
  * Hulkbuster's x1.5 on bosses and the Hulk, plus the comic kit's own marks (JARVIS-scanned targets, the Stealth Marked
  * Shot) -- {@link IronManComicState#outgoingMultiplier}.
@@ -175,14 +179,57 @@ public final class IronManDamage {
 		}
 		IronManEnergy.setIntegrity(player, suit.id(), integrity - soaked);
 		if (integrity - soaked <= 0f) {
-			ServerLevel level = (ServerLevel) player.level();
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), IronManSounds.POWER_FAIL, SoundSource.PLAYERS, 1.0f, 1.0f);
-			player.displayClientMessage(net.minecraft.network.chat.Component
-					.translatable("message.projecthero.ironman.integrity_failed")
-					.withStyle(net.minecraft.ChatFormatting.RED), true);
-			com.projecthero.mod.ironman.IronManSuitTicker.onDisabled(player, suit);
+			onIntegrityFailed(player, suit);
 		}
 		return amount - soaked;
+	}
+
+	/** The suit just hit 0 integrity: the power-fail sound, the red action-bar line and the disabled-suit rules. */
+	private static void onIntegrityFailed(ServerPlayer player, IronManSuit suit) {
+		ServerLevel level = (ServerLevel) player.level();
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), IronManSounds.POWER_FAIL, SoundSource.PLAYERS, 1.0f, 1.0f);
+		player.displayClientMessage(net.minecraft.network.chat.Component
+				.translatable("message.projecthero.ironman.integrity_failed")
+				.withStyle(net.minecraft.ChatFormatting.RED), true);
+		com.projecthero.mod.ironman.IronManSuitTicker.onDisabled(player, suit);
+	}
+
+	/**
+	 * v0.17.7 (user, Era I armour): the Mk I / Mk II / Mk III ({@link IronManSuit#mirrorsDamage()}) absorb nothing -- the
+	 * wearer takes the hit normally and the suit's integrity drops by exactly the damage the wearer took. {@code taken} is
+	 * the FINAL damage, after armour and Resistance / Protection ({@code LivingEntityIronManHullMixin} calls this at the
+	 * return of {@code getDamageAfterMagicAbsorb}, inside {@code actuallyHurt}); absorption hearts count as damage taken.
+	 * Never below 0; at 0 the usual disabled-suit rules. Falls, starvation, drowning, suffocation, the border and /kill
+	 * never wear it. Returns the integrity lost. Public for the gametests.
+	 */
+	public static float wearHull(ServerPlayer player, DamageSource source, float taken) {
+		if (taken <= 0f || !absorbable(source) || !TonyStark.hasPower(player)) {
+			return 0f;
+		}
+		String suitId = IronManArmor.wornSuitId(player);
+		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
+		if (suit == null || !suit.mirrorsDamage() || !IronManArmor.hasChestplate(player, suitId)) {
+			return 0f;
+		}
+		float integrity = IronManEnergy.integrity(player, suitId);
+		if (integrity <= 0f) {
+			return 0f;
+		}
+		float lost = Math.min(integrity, taken);
+		IronManEnergy.setIntegrity(player, suitId, integrity - lost);
+		IronManIntegrity.markCombat(player);
+		if (integrity - lost <= 0f) {
+			onIntegrityFailed(player, suit);
+		}
+		return lost;
+	}
+
+	/**
+	 * The share of a hit (after armour) that comes off the worn suit's integrity: 1 for the {@link IronManSuit#mirrorsDamage()}
+	 * suits (it takes what you take), else its absorb share. For predictions (the JARVIS scan) and Ultron's harder drain.
+	 */
+	public static float hullShare(IronManSuit suit) {
+		return suit == null ? 0f : suit.mirrorsDamage() ? 1f : Math.max(0f, Math.min(1f, suit.absorbShare()));
 	}
 
 	/** What the suit's integrity may soak: everything but the "no armour helps" environmental sources. */

@@ -286,6 +286,7 @@
 		"SuperSpeedTimeSlowLevelMixin",
 		"SuperSpeedTimeSlowMinecraftMixin",
 		"SuperSpeedTimeSlowOverlayMixin",
+		"IronManVisorOverlayMixin",
 		"SuperSpeedTimeSlowRendererMixin",
 		"SuperSpeedTimeSlowTextureMixin",
 		"SuperSpeedWalkAnimationAccessor",

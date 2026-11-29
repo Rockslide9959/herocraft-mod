@@ -548,7 +548,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 (user): iron repairs the standing suit -- ingot +150, block +1350 (capped), refused at full; one item a click. */
+	/** v0.17.7 (user): iron repairs the standing suit -- ingot +400, block +3600 (capped; v0.17.7 was +150 / +1350), refused at full; one item a click. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_repair")
 	public void mkOneIronRepairsTheStandingSuit(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
@@ -556,7 +556,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		ItemStack ingots = new ItemStack(Items.IRON_INGOT, 3);
 		h.assertTrue(s.use(p, ingots, false), "an ingot repairs it");
-		near(h, s.integrity(), 300f + StandingSuitEntity.INGOT_REPAIR, "+150");
+		near(h, s.integrity(), 300f + StandingSuitEntity.INGOT_REPAIR, "+400");
 		h.assertTrue(ingots.getCount() == 2, "one ingot used");
 		ItemStack block = new ItemStack(Items.IRON_BLOCK, 2);
 		h.assertTrue(s.use(p, block, false), "an iron block repairs more");
@@ -635,7 +635,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		ItemStack ingot = new ItemStack(Items.IRON_INGOT);
 		h.assertTrue(s.use(p, ingot, false), "iron repairs the Mk II too");
-		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+150");
+		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+400");
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
 		s.setEntryTickForTests(StandingSuitEntity.ENTRY_TICKS - 1);
 		h.runAfterDelay(4, () -> {
@@ -1066,7 +1066,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	public void mkTwoIsLighterThanTheMkOne(GameTestHelper h) {
 		h.assertTrue(IronManSuits.MARK_1_V2.walkSpeedBonus() == 0.0, "normal walking speed, no slowdown");
 		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 7f, "melee +7");
-		h.assertTrue(Math.abs(IronManSuits.MARK_1_V2.absorbShare() - 0.32f) < 1.0e-4, "absorbs 32%");
+		h.assertTrue(IronManSuits.MARK_1_V2.mirrorsDamage() && IronManSuits.MARK_1_V2.absorbShare() == 0f, "v0.17.7 (user): absorbs nothing -- takes the damage you take");
 		h.assertTrue(IronManEraOne.has("e1mk2_reactor_overload"), "the old C id stays loadable");
 		h.succeed();
 	}
