@@ -79,11 +79,16 @@ public final class IronManAbilityPose {
 	public static void apply(Player player, HumanoidModel<?> m, float ageInTicks) {
 		Play p = current(player);
 		if (p == null) {
+			IronManMk2Pose.skating(player, m, ageInTicks); // v0.17.7 (user): the Mk II's skating stride (no move playing)
 			return;
 		}
 		float t = age(p);
 		float w = Mth.clamp(Math.min(t / 2f, (p.ticks() - t) / 2f), 0f, 1f);
 		if (w <= 0f) {
+			return;
+		}
+		if (IronManAbilityFx.isMkTwoPose(p.anim())) {
+			IronManMk2Pose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk II moveset's own poses
 			return;
 		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;

@@ -2550,6 +2550,51 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
   leap follows pitch, scrap shotgun 5 x 4, fire nova 10 within 5 + burning, iron shell bounce, scrap repair, smoke, tap C vs hold C,
   overload, passives).
 
+## v0.17.7 -- Mark 2 moveset (user-approved)
+
+The Mk II Golden Avenger (`mark_1_v2`) kit was rebuilt the way the Mk I was. Every number is a named constant in
+`ability/era1/EraOneMk2Moves`; the kit row is `IronManComicKit` `kit6("mark_1_v2", ...)`; running state is the new
+`EraOneMk2State` (its own map, server tick, disconnect / join / `SERVER_STOPPING` hooks, `ServerStateReset`). The Mk II's old
+running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk12State`; the armed overload x2 stays there (shared).
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| R | Repulsor (`e1mk2_repulsor`) | 12; cd 1 s | 8 | glowstone dust |
+| Shift+R | Charged Repulsor (`e1mk2_charged_repulsor`, HOLD) | 24 after 1 s (early x0.5..1, 3 s auto-fires); `chargedBolt` hits the first `CHARGED_PIERCE` 2 on the line; cd 6 s | 20 | glowstone |
+| G | Golden Uppercut (`e1mk2_gold_uppercut`) | 14, thrown up 1.1; cd 5 s | 12 | golden sword |
+| Shift+G | Skate Charge (`e1mk2_skate_charge`) | 15; `skateChargeBlocks` 10 (14 with skates), 1.6 b/t, path hits by the charge's own clock (not the client's position), knocked aside 1.3; fall-safe; cd 7 s | 15 | golden horse armour |
+| X | Jet Skates (`e1mk2_jet_skates`, toggle) | modifiers `e1mk2_skates_speed` +0.6 (ADD_MULTIPLIED_BASE), `_jump` +0.35, `_step` +0.5; auto-fold: reactor dry / water / flying (and suit off / eject); cd 1 s | 1/s | golden boots |
+| Shift+X | Boot Jets (`e1mk2_boot_jets`) | 1.02 b/t up (~6 blocks), glide 50 ticks at >= -0.12 with 0.28 drift; fall-safe until landing; cd 4 s | 10 | firework rocket |
+| Z | Chest Searchlight (`e1mk2_searchlight`, toggle) | 24-block beam, light blocks (level 15) at the end + every 8 blocks (max 3), 20-degree cone, Glowing 40 ticks (re-scanned every 5), lose-target once per mob per 100 ticks; cd 1 s | 1/s | lantern |
+| Shift+Z | Image Reproducer (`e1mk2_image_reproducer`) | 2 `IronManHoloDecoyEntity` for 120 ticks, 2 blocks either side; lure every 5 ticks within 16; cd 15 s | 20 | armour stand |
+| V | Magnetic Pull (`e1mk2_magnetic_pull`) | 14 blocks (unchanged); cd 6 s | 8 | lodestone |
+| Shift+V | Reverse Magnetism (`e1mk2_reverse_magnetism`) | 10 within 5, shove 1.8 / lift 0.5, items pushed; `deflect` (r 3.5) every tick + projectile damage 0 for 60 ticks; cd 10 s | 20 | shield |
+| C | Ground Pound (`e1mk2_ground_pound`, HOLD, kit cd 0) | tap: in the air (`airborne`: gap >= 1.2) dive at -2.2 and 16 within 4 on landing, on the ground 10 within 3; own cd 8 s (`POUND_COOLDOWN_TICKS`) | 15 (`POUND_ENERGY`) | anvil |
+| hold C | Reactor Overload (`e1mk2_reactor_overload` cooldown key) | held 1 s: `EraOneMk1Moves.reactorOverload` right then from `cHoldTick`; own cd 20 s | 50 | -- |
+| Shift+C | Emergency Eject | unchanged (another branch) | -- | suit crate |
+
+* **How the toggles sync:** the skates ARE their speed modifier (`EraOneMk2Moves.skatesOn(player)` checks it on either side; the
+  speed attribute and its modifiers reach every tracking client) -- that drives the HUD and the skate model. The searchlight is a
+  `mark_1_v2/e1mk2_searchlight_on` = MAX flag in the synced `TonyStarkState.abilityReadyAt` (like the Mk VIII Flight Boost);
+  both are cleared on join when no state is running (a crash can't strand them).
+* **Searchlight light blocks** follow the Mk IV headlamp rules (only into air / a water source, only removed while still a light
+  block, taken down on toggle-off / suit-off / death / logout / dimension change / server stop) but are set with
+  `Block.UPDATE_CLIENTS` (no neighbour updates) and only the cells that changed are touched.
+* **Holograms** (`entity.IronManHoloDecoyEntity`, `noSave`, invulnerable, no goals): owner UUID + lifetime synced; the client
+  (`client.ironman.IronManHoloDecoyRenderer`) draws the owner's player model + skin washed gold, translucent, fullbright, with a
+  faint outer shell, flickering in and over its last second. Vanish = gold burst, mobs on it lose their target.
+* **HUD:** X box lit + a small gold SKATES tag while the skates are out, Z box lit while the searchlight is on; C fills over the 1 s
+  hold, the overload's cooldown on its lower bar; Alt row "Ground Pound / hold: Reactor Overload". I page / Guidebook list the hold
+  line with the overload's own numbers and the tap's own cooldown / energy (`IronManSuitPage`).
+* **Poses** (`IronManAbilityFx.MK2_*` 160-171, client `IronManMk2Pose` via `IronManAbilityPose`): charge wind-up (held), charged
+  blast, skate charge tuck, boot-jet crouch + launch, glide, searchlight flick, image reproducer, reverse magnetism, pound dive (held),
+  pound slam, overload charge (held), skates heel click; plus a crouched skating stride while moving on the skates with no move playing.
+  The skates themselves: `IronManMk2SkatesLayer` (sole plate, 3 wheels, rail, heel jet glow; folds out over 4 ticks).
+* **First person:** `client.ironman.IronManMk2FirstPerson` + `mixin.ItemInHandRendererIronManMk2Mixin` (the Mk I's pattern).
+* **Tests:** `EraOneMk12GameTests` (repulsor 12, charged 24, pierces 2, uppercut 14, skate charge 15 + 10/14 blocks, skates on/off +
+  auto-fold dry / water, boot jets glide + fall-safe, searchlight light + glow + one-time target loss, decoys pull aggro and vanish,
+  pull, reverse magnetism 10 + deflect, ground pound 10 ground / 16 air, hold C overload, passives).
+
 ## v0.17.7 suit look -- PlanetMinecraft skins worn skin-tight
 
 User: "Use these skins for the iron man suits ... Mark 4 Hydro armour: ... just put the glass helmet over the skin please".

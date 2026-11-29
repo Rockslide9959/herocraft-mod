@@ -145,14 +145,21 @@ public final class IronManComicKit {
 				key(en(tap("e1mk1_iron_shell", s(16), 0f, Items.IRON_BLOCK), 25f), en(tap("e1mk1_scrap_repair", s(20), 0f, Items.IRON_INGOT), 10f)),
 				hold("e1mk1_smoke_screen", 0, 0f, Items.CAMPFIRE));
 
-		// MK II GOLDEN AVENGER: the Mk I rebuilt in gold -- the first repulsors and a short boot-jet hover.
+		// MK II GOLDEN AVENGER: the Mk I rebuilt in gold -- lighter, the first repulsors, jet skates, no sustained flight.
+		// v0.17.7 (user) moveset: R Repulsor / Charged Repulsor, G Golden Uppercut / Skate Charge, X Jet Skates (toggle) / Boot
+		// Jets, Z Chest Searchlight (toggle) / Image Reproducer, V Magnetic Pull / Reverse Magnetism, C tap Ground Pound / hold
+		// Reactor Overload. Every number is a named constant in EraOneMk2Moves; C is a HOLD key with no kit cooldown or energy
+		// (the tap and the hold each check and pay their own there: POUND_* / OVERLOAD_*). The toggles cost 1 energy a second.
 		kit6("mark_1_v2",
-				key(en(tap("e1mk2_repulsor", s(1), 12f, Items.GLOWSTONE_DUST), 5f), en(hold("e1mk2_charged_repulsor", s(6), 26f, Items.GLOWSTONE), 20f)),
-				key(en(tap("e1mk2_gold_uppercut", s(5), 14f, Items.GOLDEN_SWORD), 10f), en(tap("e1mk2_ground_pound", s(8), 16f, Items.ANVIL), 15f)),
-				key(enPerSecond(tap("e1mk2_boot_hover", s(2), 0f, Items.GOLDEN_BOOTS), 3f), en(tap("e1mk2_jet_dash", s(7), 14f, Items.FEATHER), 15f)),
-				key(en(tap("e1mk2_golden_glare", s(12), 0f, Items.GLOWSTONE), 15f), en(tap("e1mk2_jet_skates", s(14), 0f, Items.GOLDEN_BOOTS), 15f)),
-				key(en(tap("e1mk2_magnetic_pull", s(6), 0f, Items.LODESTONE), 10f), en(tap("e1mk2_magnetic_shield", s(15), 0f, Items.SHIELD), 20f)),
-				en(tap("e1mk2_reactor_overload", s(20), 0f, Items.REDSTONE_BLOCK), 50f));
+				key(en(tap("e1mk2_repulsor", s(1), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), 8f),
+						en(hold("e1mk2_charged_repulsor", s(6), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.CHARGED_DAMAGE, Items.GLOWSTONE), 20f)),
+				key(en(tap("e1mk2_gold_uppercut", s(5), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.UPPERCUT_DAMAGE, Items.GOLDEN_SWORD), 12f),
+						en(tap("e1mk2_skate_charge", s(7), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATE_CHARGE_DAMAGE, Items.GOLDEN_HORSE_ARMOR), 15f)),
+				key(enPerSecond(tap("e1mk2_jet_skates", s(1), 0f, Items.GOLDEN_BOOTS), 1f), en(tap("e1mk2_boot_jets", s(4), 0f, Items.FIREWORK_ROCKET), 10f)),
+				key(enPerSecond(tap("e1mk2_searchlight", s(1), 0f, Items.LANTERN), 1f), en(tap("e1mk2_image_reproducer", s(15), 0f, Items.ARMOR_STAND), 20f)),
+				key(en(tap("e1mk2_magnetic_pull", s(6), 0f, Items.LODESTONE), 8f),
+						en(tap("e1mk2_reverse_magnetism", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REVERSE_DAMAGE, Items.SHIELD), 20f)),
+				hold("e1mk2_ground_pound", 0, com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.POUND_AIR_DAMAGE, Items.ANVIL));
 
 		// MK III CLASSIC: the iconic red and gold (Armor Model 4) -- real flight, the chest unibeam, good all-round.
 		kit6("mark_iii",

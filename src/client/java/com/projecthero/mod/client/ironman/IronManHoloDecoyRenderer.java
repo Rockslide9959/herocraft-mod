@@ -1,0 +1,163 @@
+package com.projecthero.mod.client.ironman;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/**
+ * v0.17.7 (user) Mk II Image Reproducer: a hologram -- its owner's own player model (wide or slim arms to match) in their skin,
+ * washed gold and see-through, fullbright, with a faint outer shell a size up and thin scan bands running up it. It flickers
+ * as it is projected (the first few ticks) and in its last second, then it is gone.
+ */
+public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDecoyEntity, PlayerModel<IronManHoloDecoyEntity>> {
+	private final PlayerModel<IronManHoloDecoyEntity> wide;
+	private final PlayerModel<IronManHoloDecoyEntity> slim;
+	private int tint = 0x90FFD27A;
+
+	public IronManHoloDecoyRenderer(EntityRendererProvider.Context ctx) {
+		super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.0f);
+		this.wide = this.model;
+		this.slim = new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+	}
+
+	private static PlayerSkin skinOf(IronManHoloDecoyEntity e) {
+		Optional<UUID> id = e.ownerId();
+		var conn = Minecraft.getInstance().getConnection();
+		if (id.isPresent() && conn != null) {
+			PlayerInfo info = conn.getPlayerInfo(id.get());
+			if (info != null) {
+				return info.getSkin();
+			}
+		}
+		return DefaultPlayerSkin.get(id.orElse(e.getUUID()));
+	}
+
+	/** 0..1 how visible the hologram is right now: flickering in, steady, flickering out over its last second. */
+	static float presence(IronManHoloDecoyEntity e, float partial) {
+		float age = e.tickCount + partial;
+		float left = e.maxLife() - age;
+		float flick = 0.55f + 0.45f * Mth.sin(age * 2.9f) * Mth.sin(age * 1.3f + 1f);
+		if (age < 6f) {
+			return Mth.clamp(age / 6f, 0f, 1f) * flick;
+		}
+		if (left < 20f) {
+			return Mth.clamp(left / 20f, 0f, 1f) * (((int) age) % 3 == 0 ? 0.2f : flick);
+		}
+		return 0.85f + 0.15f * Mth.sin(age * 0.6f);
+	}
+
+	@Override
+	public void render(IronManHoloDecoyEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+		this.model = skinOf(entity).model() == PlayerSkin.Model.SLIM ? slim : wide;
+		float vis = presence(entity, partialTick);
+		if (vis <= 0.02f) {
+			return;
+		}
+		// the body: the owner's skin washed gold, see-through
+		tint = argb(0.62f * vis, 0xFFD27A);
+		super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
+		// a faint outer shell, a size up, a paler gold
+		pose.pushPose();
+		pose.translate(0, entity.getBbHeight() * 0.5, 0);
+		pose.scale(1.06f, 1.03f, 1.06f);
+		pose.translate(0, -entity.getBbHeight() * 0.5, 0);
+		tint = argb(0.22f * vis, 0xFFF0C0);
+		super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
+		pose.popPose();
+	}
+
+	private static int argb(float alpha, int rgb) {
+		return ((int) (Mth.clamp(alpha, 0f, 1f) * 255f) << 24) | (rgb & 0xFFFFFF);
+	}
+
+	private MultiBufferSource tinted(MultiBufferSource buffers) {
+		int c = tint;
+		return type -> new Tinted(buffers.getBuffer(type), c);
+	}
+
+	@Override
+	protected RenderType getRenderType(IronManHoloDecoyEntity entity, boolean bodyVisible, boolean translucent, boolean glowing) {
+		return RenderType.entityTranslucentEmissive(getTextureLocation(entity));
+	}
+
+	@Override
+	public ResourceLocation getTextureLocation(IronManHoloDecoyEntity entity) {
+		return skinOf(entity).texture();
+	}
+
+	@Override
+	protected boolean shouldShowName(IronManHoloDecoyEntity entity) {
+		return false;
+	}
+
+	/** A vertex sink that washes every vertex toward a gold tint (keeping a little of the skin's own shading) and sets its alpha. */
+	private static final class Tinted implements VertexConsumer {
+		private final VertexConsumer to;
+		private final int a, r, g, b;
+
+		Tinted(VertexConsumer to, int argb) {
+			this.to = to;
+			this.a = (argb >>> 24) & 255;
+			this.r = (argb >> 16) & 255;
+			this.g = (argb >> 8) & 255;
+			this.b = argb & 255;
+		}
+
+		@Override
+		public VertexConsumer addVertex(float x, float y, float z) {
+			to.addVertex(x, y, z);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+			// the skin's texels are multiplied by the vertex colour: push it gold, a little of the original shade kept
+			int rr = (red * 60 / 255 + 195) * r / 255;
+			int gg = (green * 60 / 255 + 195) * g / 255;
+			int bb = (blue * 60 / 255 + 195) * b / 255;
+			to.setColor(Math.min(255, rr), Math.min(255, gg), Math.min(255, bb), alpha * a / 255);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv(float u, float v) {
+			to.setUv(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv1(int u, int v) {
+			to.setUv1(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setUv2(int u, int v) {
+			to.setUv2(u, v);
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setNormal(float x, float y, float z) {
+			to.setNormal(x, y, z);
+			return this;
+		}
+	}
+}

@@ -1,66 +1,184 @@
 package com.projecthero.mod.ironman.ability.era1;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.projecthero.mod.ironman.IronManAbilityFx;
-import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.IronManTargeting;
+import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicAccess;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
-import com.projecthero.mod.ironman.ability.IronManDash;
-import com.projecthero.mod.ironman.ability.era1.EraOneMk12State.Rt;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk2State.Rt;
+import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.16.7 (user) Era I: the Mk II GOLDEN AVENGER moves (plan: {@code docs/IRONMAN_ERA1_PLAN.md}, kit ids {@code e1mk2_*}).
- * The Mk I rebuilt in gold: the first palm repulsors, a gold uppercut and a slam, the boot-jet hover (its only sustained
- * air time), the jet dash and roller-skate jets, the chest-lamp glare, magnets, and the shared Reactor Overload.
+ * v0.17.7 (user) Era I: the Mk II GOLDEN AVENGER moveset (plan: {@code docs/IRONMAN_ERA1_PLAN.md}, kit ids {@code e1mk2_*}).
+ * The Mk I rebuilt in gold, lighter (normal walking speed), no sustained flight:
+ * <pre>
+ *   R        Repulsor           12, a quick palm bolt
+ *   Shift+R  Charged Repulsor   hold 1 s: 24, pierces one enemy (hits the first two)
+ *   G        Golden Uppercut    14, launches the target
+ *   Shift+G  Skate Charge       15 to everything along a ~10-block charge (~14 with the skates out), knocked aside
+ *   X        Jet Skates         toggle: ~60% faster on the ground, higher jumps, steps up blocks; 1 energy a second
+ *   Shift+X  Boot Jets          a burst ~6 blocks up, then a short glide; no fall damage
+ *   Z        Chest Searchlight  toggle: floods light ahead, mobs in the beam glow and lose you once; 1 energy a second
+ *   Shift+Z  Image Reproducer   two gold holograms of you for 6 s that hostile mobs go for instead
+ *   V        Magnetic Pull      mobs and items within 14 blocks yanked in
+ *   Shift+V  Reverse Magnetism  10 within 5 blocks, everything thrown back, projectiles turned for 3 s
+ *   C        Ground Pound       tap: 16 within 4 from the air (a dive), 10 within 3 on the ground
+ *   hold C   Reactor Overload   held 1 s: the next hit x2 (the Mk I's overload)
+ * </pre>
+ * Every number the user sets is a named constant here (the damage figures are also the kit table's {@code move.damage()};
+ * the cooldowns / energy of the kit moves are the kit row's, the C key's two halves keep their own here). What each move
+ * leaves running lives in {@link EraOneMk2State}.
  */
 public final class EraOneMk2Moves {
+	public static final String SUIT = "mark_1_v2";
+
+	// ------------------------------------------------------------------ R: Repulsor / Charged Repulsor
+	public static final float REPULSOR_DAMAGE = 12f;
 	public static final double REPULSOR_RANGE = 30.0;
+	/** v0.17.7 (user) Charged Repulsor: 24 after a 1 s charge (let go sooner = scaled to half; a 3 s hold fires itself). */
+	public static final float CHARGED_DAMAGE = 24f;
 	public static final double CHARGED_RANGE = 40.0;
+	public static final int CHARGE_TICKS = 20;
+	public static final int CHARGE_MAX_HOLD = 60;
+	/** It pierces one enemy: the first {@value #CHARGED_PIERCE} on the line are hit. */
+	public static final int CHARGED_PIERCE = 2;
+	public static final double CHARGED_WIDTH = 0.6;
+	public static final double CHARGED_KNOCK = 1.6;
+
+	// ------------------------------------------------------------------ G: Golden Uppercut / Skate Charge
+	public static final float UPPERCUT_DAMAGE = 14f;
 	public static final double UPPERCUT_REACH = 4.0;
 	/** The uppercut throws the mob straight up at this speed (~5 blocks), less its knockback resistance. */
 	public static final double UPPERCUT_LAUNCH = 1.1;
-	public static final double GLARE_RANGE = 12.0;
-	public static final double GLARE_HALF_DEG = 35.0;
+	/** v0.17.7 (user) Skate Charge: 15 to everything along a ~10-block charge (horizontal), ~14 while the skates are out. */
+	public static final float SKATE_CHARGE_DAMAGE = 15f;
+	public static final double SKATE_CHARGE_BLOCKS = 10.0;
+	public static final double SKATE_CHARGE_SKATING_BLOCKS = 14.0;
+	/** Blocks a tick (so ~6 ticks for 10 blocks); everything within this of the path is hit once and knocked aside. */
+	public static final double SKATE_CHARGE_SPEED = 1.6;
+	public static final double SKATE_CHARGE_WIDTH = 1.0;
+	public static final double SKATE_CHARGE_KNOCK = 1.3;
+	public static final double SKATE_CHARGE_LIFT = 0.35;
+	/** Fall-safe after the charge until you land (at most this long). */
+	public static final int SKATE_CHARGE_SAFE_TICKS = 60;
+
+	// ------------------------------------------------------------------ X: Jet Skates / Boot Jets
+	/** v0.17.7 (user) Jet Skates: +60% ground speed, +35% jump strength, steps up a full block while they are out. */
+	public static final double SKATES_SPEED_BONUS = 0.6;
+	public static final double SKATES_JUMP_BONUS = 0.35;
+	public static final double SKATES_STEP_BONUS = 0.5;
+	/** How long the skates take to fold out / away (the model and the sound). */
+	public static final int SKATES_FOLD_TICKS = 4;
+	/** v0.17.7 (user) Boot Jets: ~6 blocks straight up, then a short glide (slow fall + forward drift); fall-safe until landing. */
+	public static final double BOOT_JETS_VY = 1.02;
+	public static final int BOOT_JETS_GLIDE_TICKS = 50;
+	public static final double BOOT_JETS_GLIDE_FALL = -0.12;
+	public static final double BOOT_JETS_GLIDE_DRIFT = 0.28;
+	public static final int BOOT_JETS_SAFE_TICKS = 200;
+
+	// ------------------------------------------------------------------ Z: Chest Searchlight / Image Reproducer
+	/** v0.17.7 (user) Chest Searchlight: a 24-block beam (20 degrees each side), light blocks along it, 1 energy a second. */
+	public static final double SEARCHLIGHT_RANGE = 24.0;
+	public static final double SEARCHLIGHT_HALF_DEG = 20.0;
+	/** Light cells along the beam: where it lands and one every this many blocks before that (at most {@link #SEARCHLIGHT_MAX_LIGHTS}). */
+	public static final double SEARCHLIGHT_LIGHT_SPACING = 8.0;
+	public static final int SEARCHLIGHT_MAX_LIGHTS = 3;
+	public static final int SEARCHLIGHT_LIGHT_LEVEL = 15;
+	/** Mobs in the beam glow (outlined) this long, refreshed every {@link #SEARCHLIGHT_SCAN_EVERY} ticks while they stay in it. */
+	public static final int SEARCHLIGHT_GLOW_TICKS = 40;
+	public static final int SEARCHLIGHT_SCAN_EVERY = 5;
+	/** A mob caught in the beam loses you once, then not again for this long (a short target reset, not every tick). */
+	public static final int SEARCHLIGHT_LOSE_COOLDOWN_TICKS = 100;
+	/** Image Reproducer: two gold holograms of you for 6 s, either side of you. */
+	public static final int DECOY_COUNT = 2;
+	public static final int DECOY_TICKS = 6 * 20;
+	public static final double DECOY_SPACING = 2.0;
+	/** Hostile mobs within this of a hologram that were after you (or idle close by) go for it instead. */
+	public static final double DECOY_LURE_RANGE = 16.0;
+
+	// ------------------------------------------------------------------ V: Magnetic Pull / Reverse Magnetism
 	public static final double PULL_RADIUS = 14.0;
-	/** Magnetic Shield: projectiles within this many blocks are turned back. */
-	public static final double SHIELD_RADIUS = 3.5;
-	/** Jet Skates: Speed IV while they run. */
-	public static final int SKATES_SPEED_AMP = 3;
-	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.8f, 0.2f), 1.4f);
+	/** v0.17.7 (user) Reverse Magnetism: 10 to everything within 5 blocks, thrown back; projectiles turned for 3 s. */
+	public static final float REVERSE_DAMAGE = 10f;
+	public static final double REVERSE_RADIUS = 5.0;
+	public static final double REVERSE_KNOCK = 1.8;
+	public static final double REVERSE_LIFT = 0.5;
+	public static final double REVERSE_ITEM_PUSH = 1.0;
+	public static final int DEFLECT_TICKS = 3 * 20;
+	/** Projectiles within this many blocks are turned back while the deflection runs. */
+	public static final double DEFLECT_RADIUS = 3.5;
+
+	// ------------------------------------------------------------------ C: Ground Pound (tap) / Reactor Overload (hold)
+	/** v0.17.7 (user) Ground Pound: from the air a dive and 16 within 4 blocks; on the ground 10 within 3. Own 8 s / 15 energy. */
+	public static final float POUND_AIR_DAMAGE = 16f;
+	public static final double POUND_AIR_RADIUS = 4.0;
+	public static final float POUND_GROUND_DAMAGE = 10f;
+	public static final double POUND_GROUND_RADIUS = 3.0;
+	public static final int POUND_COOLDOWN_TICKS = 8 * 20;
+	public static final float POUND_ENERGY = 15f;
+	/** Counts as "from the air" this high up (or more); the dive lasts at most {@link #POUND_MAX_TICKS} before it pounds. */
+	public static final double POUND_MIN_AIR = 1.2;
+	public static final double POUND_DIVE_VY = -2.2;
+	public static final int POUND_MAX_TICKS = 60;
+	/** v0.17.7 (user): C held this long (1 s) is the Mk I's Reactor Overload (its own 20 s cooldown and 50 energy). */
+	public static final int OVERLOAD_HOLD_TICKS = 20;
+	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
+	public static final float OVERLOAD_ENERGY = 50f;
+	/** The C key's two cooldown keys (each half keeps its own). */
+	public static final String POUND_ID = "e1mk2_ground_pound";
+	public static final String OVERLOAD_ID = "e1mk2_reactor_overload";
+
+	// ------------------------------------------------------------------ toggles (synced for the HUD / the skate model)
+	/** The Jet Skates' movement modifier -- its presence on the (synced) speed attribute IS the "skates out" flag on every client. */
+	public static final ResourceLocation SKATES_SPEED_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "e1mk2_skates_speed");
+	public static final ResourceLocation SKATES_JUMP_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "e1mk2_skates_jump");
+	public static final ResourceLocation SKATES_STEP_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "e1mk2_skates_step");
+	/** The searchlight's synced flag in {@code TonyStarkState.abilityReadyAt} ({@code mark_1_v2/} this = MAX while on). */
+	public static final String SEARCHLIGHT_FLAG = "e1mk2_searchlight_on";
+
+	static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.8f, 0.2f), 1.4f);
+	static final DustParticleOptions GOLD_SMALL = new DustParticleOptions(new org.joml.Vector3f(1f, 0.85f, 0.35f), 0.8f);
 
 	private EraOneMk2Moves() {
 	}
 
 	static void init() {
-		EraOneMk12State.initialize();
+		EraOneMk2State.initialize();
 		IronManEraOne.register("e1mk2_repulsor", EraOneMk1Moves.tap(EraOneMk2Moves::repulsor));
 		IronManEraOne.register("e1mk2_charged_repulsor", EraOneMk2Moves::chargedRepulsor);
 		IronManEraOne.register("e1mk2_gold_uppercut", EraOneMk1Moves.tap(EraOneMk2Moves::goldUppercut));
-		IronManEraOne.register("e1mk2_ground_pound", EraOneMk1Moves.tap(EraOneMk2Moves::groundPound));
-		IronManEraOne.register("e1mk2_boot_hover", EraOneMk1Moves.tap(EraOneMk2Moves::bootHover));
-		IronManEraOne.register("e1mk2_jet_dash", EraOneMk1Moves.tap((p, suit, m) -> IronManDash.start(p, m.damage(), 0f, 0)));
-		IronManEraOne.register("e1mk2_golden_glare", EraOneMk1Moves.tap(EraOneMk2Moves::goldenGlare));
+		IronManEraOne.register("e1mk2_skate_charge", EraOneMk1Moves.tap(EraOneMk2Moves::skateCharge));
 		IronManEraOne.register("e1mk2_jet_skates", EraOneMk1Moves.tap(EraOneMk2Moves::jetSkates));
+		IronManEraOne.register("e1mk2_boot_jets", EraOneMk1Moves.tap(EraOneMk2Moves::bootJets));
+		IronManEraOne.register("e1mk2_searchlight", EraOneMk1Moves.tap(EraOneMk2Moves::searchlight));
+		IronManEraOne.register("e1mk2_image_reproducer", EraOneMk1Moves.tap(EraOneMk2Moves::imageReproducer));
 		IronManEraOne.register("e1mk2_magnetic_pull", EraOneMk1Moves.tap(EraOneMk2Moves::magneticPull));
-		IronManEraOne.register("e1mk2_magnetic_shield", EraOneMk1Moves.tap(EraOneMk2Moves::magneticShield));
-		IronManEraOne.register("e1mk2_reactor_overload", EraOneMk1Moves.tap(EraOneMk1Moves::reactorOverload));
+		IronManEraOne.register("e1mk2_reverse_magnetism", EraOneMk1Moves.tap(EraOneMk2Moves::reverseMagnetism));
+		IronManEraOne.register(POUND_ID, EraOneMk2Moves::poundOrOverload);
+		// the old C move id stays loadable (a stale cooldown / binding): it is the hold half of C now
+		IronManEraOne.register(OVERLOAD_ID, EraOneMk1Moves.tap((p, suit, m) -> tryOverload(p, suit)));
 	}
 
 	// ================================================================== R: repulsor / charged repulsor
@@ -72,17 +190,18 @@ public final class EraOneMk2Moves {
 	}
 
 	/**
-	 * HOLD: the press commits (pays, cooldown) and spins the palm up; the release fires -- 26 after a 1 s charge, less
-	 * (down to half) if let go sooner. A 3 s hold fires on its own.
+	 * HOLD: the press commits (pays, cooldown) and spins the palm up; the release fires -- {@link #CHARGED_DAMAGE} after a 1 s
+	 * charge, less (down to half) if let go sooner -- through the first enemy into the one behind it. A 3 s hold fires itself.
 	 */
 	private static boolean chargedRepulsor(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
-		Rt r = EraOneMk12State.rt(p, suit);
+		Rt r = EraOneMk2State.rt(p, suit);
 		long now = p.level().getGameTime();
 		if (pressed) {
 			if (r.chargeStart != 0L) {
 				return false;
 			}
 			r.chargeStart = now;
+			IronManComicAccess.pose(p, IronManAbilityFx.MK2_CHARGING, 8);
 			IronManSounds.move(p, IronManSounds.REPULSOR_CHARGE, 0.7f, 0.7f);
 			return true;
 		}
@@ -95,35 +214,65 @@ public final class EraOneMk2Moves {
 
 	static void chargeWindup(ServerPlayer p, Rt r, long now) {
 		long held = now - r.chargeStart;
-		IronManAbilityFx.hold(p, IronManAbilityFx.CHARGING);
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_CHARGING);
 		Vec3 palm = IronManComicAccess.palm(p);
 		ServerLevel level = IronManComicAccess.level(p);
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, palm.x, palm.y, palm.z, (int) Math.min(8, 1 + held / 3), 0.06, 0.06, 0.06, 0.02);
-		if (held == EraOneMk12State.CHARGE_TICKS) {
+		if (held % 2 == 0) {
+			level.sendParticles(GOLD_SMALL, palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.0);
+		}
+		if (held == CHARGE_TICKS) {
 			level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 12, 0.1, 0.1, 0.1, 0.05);
 			IronManSounds.play(p, IronManSounds.REPULSOR_READY, 0.7f, 1.0f);
 		} else if (held % 6 == 0) {
 			IronManSounds.loop(p, IronManSounds.REPULSOR_CHARGE, 0.4f, 0.75f + Math.min(0.65f, held / 40f));
 		}
-		if (held >= EraOneMk12State.CHARGE_MAX_HOLD) {
+		if (held >= CHARGE_MAX_HOLD) {
 			fireCharged(p, r, now);
 		}
+	}
+
+	/** The charge share 0.5..1 for a hold of {@code held} ticks (full at {@link #CHARGE_TICKS}). */
+	public static float chargeShare(long held) {
+		return (float) Math.max(0.5, Math.min(1.0, held / (double) CHARGE_TICKS));
 	}
 
 	private static void fireCharged(ServerPlayer p, Rt r, long now) {
 		long held = now - r.chargeStart;
 		r.chargeStart = 0L;
 		IronManComicKit.Move m = IronManComicKit.byId("e1mk2_charged_repulsor");
-		float dmg = (m == null ? 26f : m.damage()) * EraOneMk1Moves.chargeShare(held);
-		boolean full = held >= EraOneMk12State.CHARGE_TICKS;
+		float dmg = (m == null ? CHARGED_DAMAGE : m.damage()) * chargeShare(held);
+		boolean full = held >= CHARGE_TICKS;
 		Vec3 from = IronManComicAccess.palm(p);
-		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), CHARGED_RANGE);
-		IronManComicAccess.beam(p, from, dir, CHARGED_RANGE, full ? 1.0 : 0.7, false, IronManComicAccess.BEAM_CHARGED, dmg, full ? 1.8 : 1.0);
-		IronManComicAccess.pose(p, IronManAbilityFx.CHARGED, 12);
+		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), CHARGED_RANGE).normalize();
+		chargedBolt(p, from, dir, dmg, full);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_CHARGED_BLAST, IronManAbilityFx.MK2_BLAST_TICKS);
 		IronManComicAccess.sound(p, IronManSounds.REPULSOR_CHARGED_BLAST, 1.1f, full ? 0.8f : 1.1f);
 	}
 
-	// ================================================================== G: gold uppercut / ground pound
+	/** The piercing bolt: the first {@link #CHARGED_PIERCE} enemies on the line take {@code dmg} each. Returns them. Public for the tests. */
+	public static List<LivingEntity> chargedBolt(ServerPlayer p, Vec3 from, Vec3 dir, float dmg, boolean full) {
+		double len = IronManComicAccess.wallDistance(p, from, dir, CHARGED_RANGE);
+		List<LivingEntity> line = new ArrayList<>(IronManComicAccess.along(p, from, from.add(dir.scale(len)), CHARGED_WIDTH));
+		line.removeIf(e -> e instanceof IronManHoloDecoyEntity);
+		List<LivingEntity> hits = line.subList(0, Math.min(CHARGED_PIERCE, line.size()));
+		// drawn out to the second target (or on to the wall when it only found one / none)
+		double drawn = hits.size() >= CHARGED_PIERCE ? IronManComicAccess.centre(hits.get(hits.size() - 1)).distanceTo(from) : len;
+		IronManComicAccess.beam(p, from, dir, drawn, full ? 1.0 : 0.7, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+		ServerLevel level = IronManComicAccess.level(p);
+		for (LivingEntity e : hits) {
+			if (IronManComicAccess.hit(p, e, dmg)) {
+				IronManComicAccess.shove(e, from, full ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
+			}
+			Vec3 c = IronManComicAccess.centre(e);
+			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+			level.sendParticles(GOLD, c.x, c.y, c.z, 10, 0.3, 0.3, 0.3, 0.0);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
+		}
+		return new ArrayList<>(hits);
+	}
+
+	// ================================================================== G: golden uppercut / skate charge
 
 	/** 14 and the mob is thrown straight up (~5 blocks). A swing at nothing still goes off. */
 	private static boolean goldUppercut(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
@@ -154,142 +303,185 @@ public final class EraOneMk2Moves {
 		return true;
 	}
 
+	/** How far a Skate Charge goes right now ({@link #SKATE_CHARGE_SKATING_BLOCKS} with the skates out). */
+	public static double skateChargeBlocks(Player p) {
+		return skatesOn(p) ? SKATE_CHARGE_SKATING_BLOCKS : SKATE_CHARGE_BLOCKS;
+	}
+
 	/**
-	 * From the air (a hover, a jump): the suit drives straight down and slams -- 16 to everything within 4 blocks of the
-	 * impact. Fall-safe. Refused on the ground.
+	 * A fast low charge along the look, kept level (horizontal): {@link #SKATE_CHARGE_DAMAGE} to everything within
+	 * {@link #SKATE_CHARGE_WIDTH} of the path, each once, knocked aside off the line. Stops at a wall. Fall-safe until you land.
 	 */
-	private static boolean groundPound(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		if (p.onGround() || EraOneMk12State.groundGap(p, 2.0) < 1.2) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.pound_needs_air"), true);
+	private static boolean skateCharge(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		Vec3 dir = EraOneMk1Moves.flatLook(p);
+		Vec3 from = p.position();
+		double blocks = skateChargeBlocks(p);
+		// how far it really gets: the first wall at knee or chest height
+		double knee = IronManComicAccess.wallDistance(p, from.add(0, 0.4, 0), dir, blocks);
+		double chest = IronManComicAccess.wallDistance(p, from.add(0, 1.2, 0), dir, blocks);
+		r.chargeFrom = from;
+		r.chargeDir = dir;
+		r.chargeLen = Math.max(0.0, Math.min(knee, chest) - 0.4);
+		r.chargeTick = 0;
+		r.chargeDamage = m.damage();
+		r.chargeHit.clear();
+		r.chargeSafeUntil = p.level().getGameTime() + SKATE_CHARGE_SAFE_TICKS;
+		p.resetFallDistance();
+		IronManComicAccess.launch(p, dir.scale(SKATE_CHARGE_SPEED).add(0, p.onGround() ? 0.05 : 0.0, 0));
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_SKATE_CHARGE, IronManAbilityFx.MK2_SKATE_CHARGE_TICKS);
+		IronManComicAccess.sound(p, IronManSounds.DASH, 1.0f, 1.2f);
+		IronManSounds.play(p, IronManSounds.THRUSTER, 0.9f, 1.5f);
+		ServerLevel level = IronManComicAccess.level(p);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.05, p.getZ(), 16, 0.3, 0.02, 0.3, 0.05);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.05, p.getZ(), 12, 0.3, 0.02, 0.3, 0.12);
+		r.charging = chargeTick(p, r);
+		return true;
+	}
+
+	/**
+	 * One tick of the Skate Charge: the stretch of the path covered this tick (by the charge's own clock, so it is the same for
+	 * every player whatever their ping) hits what is on it; the wearer is kept moving at the charge speed. False when done.
+	 */
+	static boolean chargeTick(ServerPlayer p, Rt r) {
+		r.chargeTick++;
+		double a = Math.min(r.chargeLen, (r.chargeTick - 1) * SKATE_CHARGE_SPEED);
+		double b = Math.min(r.chargeLen, r.chargeTick * SKATE_CHARGE_SPEED);
+		Vec3 pa = r.chargeFrom.add(r.chargeDir.scale(a)).add(0, 0.9, 0);
+		Vec3 pb = r.chargeFrom.add(r.chargeDir.scale(Math.max(b, a + 0.5))).add(0, 0.9, 0);
+		ServerLevel level = IronManComicAccess.level(p);
+		Vec3 side = new Vec3(-r.chargeDir.z, 0, r.chargeDir.x);
+		for (LivingEntity e : IronManComicAccess.along(p, pa, pb, SKATE_CHARGE_WIDTH)) {
+			if (e instanceof IronManHoloDecoyEntity || !r.chargeHit.add(e.getId())) {
+				continue;
+			}
+			IronManComicAccess.hit(p, e, r.chargeDamage);
+			// knocked aside off the line (to whichever side of it they stand), a little along it, popped up
+			Vec3 off = e.position().subtract(r.chargeFrom);
+			double s = Math.signum(off.dot(side));
+			Vec3 push = side.scale(s == 0 ? 1 : s).scale(SKATE_CHARGE_KNOCK).add(r.chargeDir.scale(0.4));
+			double resist = 1.0 - Math.min(0.9, e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+			e.setDeltaMovement(push.scale(resist).add(0, SKATE_CHARGE_LIFT, 0));
+			e.hurtMarked = true;
+			e.hasImpulse = true;
+			Vec3 c = IronManComicAccess.centre(e);
+			level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 16, 0.3, 0.3, 0.3, 0.25);
+			level.sendParticles(GOLD, c.x, c.y, c.z, 6, 0.25, 0.3, 0.25, 0.0);
+			IronManComicAccess.soundAt(level, c, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.1f, 0.8f);
+		}
+		p.resetFallDistance();
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 4, 0.2, 0.02, 0.2, 0.02);
+		level.sendParticles(GOLD_SMALL, p.getX(), p.getY() + 0.2, p.getZ(), 3, 0.25, 0.1, 0.25, 0.0);
+		boolean done = b >= r.chargeLen - 1.0e-3 || r.chargeTick > 20;
+		if (done) {
+			// brake: the momentum is cut so the charge stops where it said it would
+			Vec3 v = p.getDeltaMovement();
+			IronManComicAccess.launch(p, new Vec3(v.x * 0.15, Math.min(v.y, 0.0), v.z * 0.15));
 			return false;
 		}
-		Rt r = EraOneMk12State.rt(p, suit);
-		if (r.hoverUntil != 0L) {
-			endHover(p, r);
-		}
-		r.pounding = true;
-		r.poundStart = p.level().getGameTime();
-		p.resetFallDistance();
-		IronManComicAccess.launch(p, new Vec3(0, -2.2, 0));
-		IronManComicAccess.pose(p, IronManAbilityFx.COMIC_POUND, 14);
-		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 0.6f);
+		Vec3 v = p.getDeltaMovement();
+		IronManComicAccess.launch(p, new Vec3(r.chargeDir.x * SKATE_CHARGE_SPEED, Math.min(v.y, 0.1), r.chargeDir.z * SKATE_CHARGE_SPEED));
 		return true;
 	}
 
-	static void poundTick(ServerPlayer p, Rt r, long now) {
-		p.resetFallDistance();
-		ServerLevel level = IronManComicAccess.level(p);
-		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.5, p.getZ(), 4, 0.2, 0.3, 0.2, 0.02);
-		level.sendParticles(GOLD, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.2, 0.4, 0.2, 0.0);
-		boolean landed = p.onGround() || p.isInWater() || EraOneMk12State.groundGap(p, 2.0) < 0.6
-				|| now - r.poundStart >= EraOneMk12State.POUND_MAX_TICKS;
-		if (!landed) {
-			if (p.getDeltaMovement().y > -1.8) {
-				IronManComicAccess.launch(p, new Vec3(p.getDeltaMovement().x * 0.5, -2.2, p.getDeltaMovement().z * 0.5));
-			}
-			return;
-		}
-		r.pounding = false;
-		IronManComicKit.Move m = IronManComicKit.byId("e1mk2_ground_pound");
-		float dmg = m == null ? 16f : m.damage();
-		Vec3 c = p.position();
-		for (LivingEntity e : IronManComicAccess.around(p, c.add(0, 0.5, 0), EraOneMk12State.POUND_RADIUS)) {
-			IronManComicAccess.hit(p, e, dmg);
-			IronManComicAccess.shove(e, c, 1.3, 0.55);
-		}
-		IronManComicAccess.groundRing(level, c, 2.0, 16);
-		IronManComicAccess.groundRing(level, c, EraOneMk12State.POUND_RADIUS, 26);
-		IronManComicAccess.ring(level, c.add(0, 0.3, 0), EraOneMk12State.POUND_RADIUS * 0.7, GOLD, 24);
-		IronManComicAccess.soundAt(level, c, SoundEvents.GENERIC_EXPLODE, 1.0f, 0.75f);
-		IronManComicAccess.soundAt(level, c, SoundEvents.ANVIL_LAND, 0.8f, 0.55f);
-		IronManComicAccess.pose(p, IronManAbilityFx.GROUND_POUND, 12);
-		p.resetFallDistance();
+	// ================================================================== X: jet skates / boot jets
+
+	/** Are the Jet Skates out on {@code p}? Either side: the speed modifier rides on the synced speed attribute. */
+	public static boolean skatesOn(Player p) {
+		AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
+		return a != null && a.hasModifier(SKATES_SPEED_ID);
 	}
 
-	// ================================================================== X: boot hover (jet dash is the shared IronManDash)
-
-	/** 5 s on the boot jets (Space up, Shift down -- the suit's own flight controls); tap again to drop out early. */
-	private static boolean bootHover(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		Rt r = EraOneMk12State.rt(p, suit);
-		if (r.hoverUntil != 0L) {
-			endHover(p, r);
-			return false;
-		}
-		long now = p.level().getGameTime();
-		r.hoverUntil = now + EraOneMk12State.HOVER_TICKS;
-		if (p.onGround()) {
-			IronManComicAccess.launch(p, p.getDeltaMovement().add(0, 0.6, 0));
-		}
-		IronManFlight.setFlying(p, true);
-		// v0.16.7 (user): no server particles -- every client draws the (small, gold) boot jets and the lift-off burst off the
-		// synced flight flag (client.IronManFlightFxClient), in the new repulsor look
-		IronManComicAccess.pose(p, IronManAbilityFx.COMIC_LAUNCH, 8);
-		IronManComicAccess.sound(p, IronManSounds.THRUSTER, 0.9f, 1.1f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.hover_on"), true);
-		return true;
-	}
-
-	static void hoverTick(ServerPlayer p, IronManSuit suit, Rt r, long now) {
-		p.resetFallDistance();
-		if (now >= r.hoverUntil || !IronManFlight.isFlying(p) || suit == null || !EraOneMk1Moves.drain(p, suit, "e1mk2_boot_hover")) {
-			endHover(p, r);
-			return;
-		}
-		if (r.hoverUntil - now == 20) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.hover_ending"), true);
-		}
-	}
-
-	static void endHover(ServerPlayer p, Rt r) {
-		r.hoverUntil = 0L;
-		if (IronManFlight.isFlying(p)) {
-			IronManFlight.setFlying(p, false);
-		}
-		p.resetFallDistance();
-		IronManSounds.play(p, IronManSounds.THRUSTER, 0.5f, 0.6f);
-	}
-
-	// ================================================================== Z: golden glare / jet skates
-
-	/** The chest lamp at full blast: everything in a 12-block cone is blinded 4 s and the mobs lose you. */
-	private static boolean goldenGlare(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		Vec3 from = IronManComicAccess.chest(p);
-		var dazzled = IronManComicAccess.cone(p, from, p.getLookAngle(), GLARE_RANGE, GLARE_HALF_DEG);
-		IronManComicAccess.lampFlash(p, GLARE_RANGE, GLARE_HALF_DEG, EraOneMk12State.GLARE_TICKS);
-		Rt r = EraOneMk12State.rt(p, suit);
-		long until = p.level().getGameTime() + EraOneMk12State.GLARE_TICKS;
-		ServerLevel level = IronManComicAccess.level(p);
-		for (LivingEntity e : dazzled) {
-			if (e instanceof Mob mob) {
-				r.glared.put(mob.getId(), until);
-				mob.getNavigation().stop();
-			}
-			level.sendParticles(GOLD, e.getX(), e.getEyeY(), e.getZ(), 6, 0.2, 0.15, 0.2, 0.0);
-		}
-		IronManComicAccess.soundAt(level, from, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.6f);
-		return true;
-	}
-
-	/** 8 s of jets in the boots: a fast ground glide (Speed IV, steps up full blocks). */
+	/** Toggle: the skates fold out of the boots (or away again). Folding away is free and starts no cooldown. */
 	private static boolean jetSkates(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		Rt r = EraOneMk12State.rt(p, suit);
-		EraOneMk12State.startSkates(p, r, p.level().getGameTime());
-		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, EraOneMk12State.SKATES_TICKS, SKATES_SPEED_AMP, true, false, true));
-		ServerLevel level = IronManComicAccess.level(p);
-		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.05, p.getZ(), 14, 0.3, 0.02, 0.3, 0.04);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.05, p.getZ(), 10, 0.3, 0.02, 0.3, 0.1);
-		IronManComicAccess.pose(p, IronManAbilityFx.COMIC_LAUNCH, 8);
-		IronManComicAccess.sound(p, IronManSounds.THRUSTER, 0.8f, 1.4f);
+		Rt r = EraOneMk2State.rt(p, suit);
+		if (r.skates) {
+			EraOneMk2State.foldSkates(p, r, true);
+			return false;
+		}
+		String refuse = EraOneMk2State.skateRefusal(p);
+		if (refuse != null) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk2." + refuse), true);
+			return false;
+		}
+		EraOneMk2State.unfoldSkates(p, r);
 		return true;
 	}
 
-	// ================================================================== V: magnetic pull / magnetic shield
+	/** A burst on the boot jets: ~6 blocks straight up, then a short glide (slow fall, drifting where you look). Fall-safe. */
+	private static boolean bootJets(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		long now = p.level().getGameTime();
+		Vec3 v = p.getDeltaMovement();
+		IronManComicAccess.launch(p, new Vec3(v.x * 0.4, BOOT_JETS_VY, v.z * 0.4));
+		r.jetsStart = now;
+		r.jetsGlideStart = 0L;
+		r.jetsSafeUntil = now + BOOT_JETS_SAFE_TICKS;
+		p.resetFallDistance();
+		ServerLevel level = IronManComicAccess.level(p);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 20, 0.2, 0.05, 0.2, 0.05);
+		level.sendParticles(GOLD, p.getX(), p.getY() + 0.1, p.getZ(), 10, 0.3, 0.05, 0.3, 0.0);
+		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 10, 0.35, 0.05, 0.35, 0.03);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_BOOT_JETS, IronManAbilityFx.MK2_BOOT_JETS_TICKS);
+		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 1.25f);
+		IronManSounds.play(p, IronManSounds.THRUSTER, 0.9f, 1.2f);
+		return true;
+	}
+
+	// ================================================================== Z: chest searchlight / image reproducer
+
+	/** Is the searchlight on for {@code suitId}? Either side (the synced flag; the HUD's lit Z box). */
+	public static boolean searchlightOn(TonyStarkState state, String suitId) {
+		return state != null && SUIT.equals(suitId) && state.abilityReadyAt.getOrDefault(SUIT + "/" + SEARCHLIGHT_FLAG, 0L) == Long.MAX_VALUE;
+	}
+
+	/** Toggle: the chest lamp floods light ahead (switching it off is free and starts no cooldown). */
+	private static boolean searchlight(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		if (r.light) {
+			EraOneMk2State.lightOff(p, r, true);
+			return false;
+		}
+		EraOneMk2State.lightOn(p, r);
+		return true;
+	}
+
+	/** Two gold holograms of you, either side, for {@link #DECOY_TICKS}: the hostile mobs after you go for them instead. */
+	private static boolean imageReproducer(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		EraOneMk2State.clearDecoys(p, r);
+		ServerLevel level = IronManComicAccess.level(p);
+		Vec3 look = EraOneMk1Moves.flatLook(p);
+		Vec3 side = new Vec3(-look.z, 0, look.x);
+		for (int i = 0; i < DECOY_COUNT; i++) {
+			double s = (i % 2 == 0 ? 1 : -1) * DECOY_SPACING * (1 + i / 2);
+			Vec3 at = p.position().add(side.scale(s)).add(look.scale(0.5));
+			IronManHoloDecoyEntity d = IronManHoloDecoyEntity.spawn(level, p, at, DECOY_TICKS);
+			if (d != null) {
+				r.decoys.add(d.getUUID());
+				level.sendParticles(GOLD, at.x, at.y + 1.0, at.z, 20, 0.3, 0.6, 0.3, 0.0);
+				level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1.0, at.z, 8, 0.25, 0.5, 0.25, 0.02);
+			}
+		}
+		Vec3 chest = IronManComicAccess.chest(p);
+		level.sendParticles(ParticleTypes.FLASH, chest.x, chest.y, chest.z, 1, 0, 0, 0, 0);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_IMAGE_REPRODUCER, IronManAbilityFx.MK2_IMAGE_TICKS);
+		IronManComicAccess.soundAt(level, chest, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.3f);
+		IronManComicAccess.soundAt(level, chest, SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.8f);
+		IronManSounds.play(p, IronManSounds.HUD_ON, 0.8f, 1.2f);
+		return true;
+	}
+
+	// ================================================================== V: magnetic pull / reverse magnetism
 
 	/** Everything loose or alive within 14 blocks is yanked in toward you (no damage). */
 	private static boolean magneticPull(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		ServerLevel level = IronManComicAccess.level(p);
 		Vec3 to = p.position().add(EraOneMk1Moves.flatLook(p).scale(2.0));
 		for (LivingEntity e : IronManComicAccess.around(p, p.position(), PULL_RADIUS)) {
+			if (e instanceof IronManHoloDecoyEntity) {
+				continue;
+			}
 			Vec3 d = to.subtract(e.position());
 			double len = d.length();
 			if (len < 0.8) {
@@ -309,35 +501,48 @@ public final class EraOneMk2Moves {
 		return true;
 	}
 
-	/** 5 s: arrows and every other projectile are turned back (and never hurt you). */
-	private static boolean magneticShield(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		Rt r = EraOneMk12State.rt(p, suit);
-		r.shieldUntil = p.level().getGameTime() + EraOneMk12State.SHIELD_TICKS;
-		IronManComicAccess.ring(IronManComicAccess.level(p), p.position().add(0, 1.0, 0), SHIELD_RADIUS, ParticleTypes.ELECTRIC_SPARK, 30);
-		IronManComicAccess.pose(p, IronManAbilityFx.BARRIER, 10);
-		IronManComicAccess.sound(p, IronManSounds.SHIELD_UP, 1.0f, 1.2f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.shield_on"), true);
-		return true;
-	}
-
-	static void shieldTick(ServerPlayer p, Rt r, long now) {
+	/**
+	 * The magnets flipped: {@link #REVERSE_DAMAGE} to everything within {@link #REVERSE_RADIUS}, all of it (and loose items)
+	 * thrown back, and for {@link #DEFLECT_TICKS} every projectile that comes near is turned back and never hurts you.
+	 */
+	private static boolean reverseMagnetism(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Rt r = EraOneMk2State.rt(p, suit);
 		ServerLevel level = IronManComicAccess.level(p);
-		IronManAbilityFx.hold(p, IronManAbilityFx.BARRIER);
 		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		if (now % 4 == 0) {
-			IronManComicAccess.ring(level, c, 1.3, ParticleTypes.ELECTRIC_SPARK, 10);
+		for (LivingEntity e : IronManComicAccess.around(p, c, REVERSE_RADIUS)) {
+			if (e instanceof IronManHoloDecoyEntity) {
+				continue;
+			}
+			IronManComicAccess.hit(p, e, m.damage());
+			IronManComicAccess.shove(e, p.position(), REVERSE_KNOCK, REVERSE_LIFT);
+			IronManComicAccess.line(level, c, IronManComicAccess.centre(e), ParticleTypes.ELECTRIC_SPARK, 2.0);
 		}
-		if (now % 20 == 0) {
-			IronManSounds.play(p, IronManSounds.SHIELD_HUM, 0.35f, 1.3f);
+		for (net.minecraft.world.entity.item.ItemEntity item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				p.getBoundingBox().inflate(REVERSE_RADIUS))) {
+			Vec3 away = item.position().subtract(p.position());
+			away = away.lengthSqr() < 1.0e-4 ? EraOneMk1Moves.flatLook(p) : away.normalize();
+			item.setDeltaMovement(away.scale(REVERSE_ITEM_PUSH).add(0, 0.3, 0));
+			item.hurtMarked = true;
 		}
 		deflect(p, c);
+		r.deflectUntil = p.level().getGameTime() + DEFLECT_TICKS;
+		for (double rad = 1.0; rad <= REVERSE_RADIUS + 0.01; rad += 1.0) {
+			IronManComicAccess.ring(level, c, rad, ParticleTypes.ELECTRIC_SPARK, (int) (10 + rad * 6));
+		}
+		IronManComicAccess.ring(level, c, REVERSE_RADIUS * 0.6, GOLD, 24);
+		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_REVERSE_MAGNET, IronManAbilityFx.MK2_REVERSE_TICKS);
+		IronManComicAccess.soundAt(level, c, SoundEvents.BEACON_DEACTIVATE, 1.0f, 1.8f);
+		IronManComicAccess.soundAt(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.7f);
+		IronManSounds.play(p, IronManSounds.SHIELD_UP, 0.9f, 1.4f);
+		return true;
 	}
 
 	/** Turn back every projectile near the wearer that is not already theirs. Returns how many. Public for the tests. */
 	public static int deflect(ServerPlayer p, Vec3 c) {
 		int n = 0;
 		ServerLevel level = IronManComicAccess.level(p);
-		for (Projectile proj : level.getEntitiesOfClass(Projectile.class, p.getBoundingBox().inflate(SHIELD_RADIUS))) {
+		for (Projectile proj : level.getEntitiesOfClass(Projectile.class, p.getBoundingBox().inflate(DEFLECT_RADIUS))) {
 			Entity owner = proj.getOwner();
 			if (owner == p || proj.isRemoved()) {
 				continue;
@@ -357,5 +562,158 @@ public final class EraOneMk2Moves {
 			n++;
 		}
 		return n;
+	}
+
+	// ================================================================== C: ground pound (tap) / reactor overload (hold 1 s)
+
+	/**
+	 * The C key. The press marks the time; held {@link #OVERLOAD_HOLD_TICKS} the overload goes off right then (the tick does it,
+	 * {@link #cHoldTick}); let go before that and it is the Ground Pound. Only ever one of the two per press. Each keeps its own
+	 * cooldown and energy (checked and paid here, so one cooling down never blocks the other). Always false for the router.
+	 */
+	private static boolean poundOrOverload(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		long now = p.level().getGameTime();
+		if (pressed) {
+			r.cDownAt = now;
+			r.cHeld = true;
+			r.cOverloadDone = false;
+			return false;
+		}
+		if (!r.cHeld) {
+			return false;
+		}
+		r.cHeld = false;
+		if (r.cOverloadDone) {
+			return false; // the hold already went off
+		}
+		if (now - r.cDownAt >= OVERLOAD_HOLD_TICKS) {
+			tryOverload(p, suit);
+		} else {
+			tryPound(p, suit);
+		}
+		return false;
+	}
+
+	/** While C is held: the charge pose from a few ticks in, and the overload the tick it reaches 1 s. */
+	static void cHoldTick(ServerPlayer p, IronManSuit suit, Rt r, long now) {
+		long held = now - r.cDownAt;
+		if (r.cOverloadDone) {
+			return;
+		}
+		if (held >= 4) {
+			IronManAbilityFx.hold(p, IronManAbilityFx.MK2_OVERLOAD_CHARGE);
+			if (held % 4 == 0) {
+				Vec3 c = IronManComicAccess.chest(p);
+				IronManComicAccess.level(p).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 2 + (int) (held / 5), 0.15, 0.15, 0.15, 0.05);
+				IronManComicAccess.level(p).sendParticles(GOLD_SMALL, c.x, c.y, c.z, 2, 0.2, 0.2, 0.2, 0.0);
+			}
+			if (held == 6) {
+				IronManSounds.play(p, IronManSounds.REPULSOR_CHARGE, 0.6f, 0.8f);
+			}
+		}
+		if (held >= OVERLOAD_HOLD_TICKS && suit != null) {
+			r.cOverloadDone = true;
+			tryOverload(p, suit);
+		}
+	}
+
+	private static boolean cooledDown(ServerPlayer p, IronManSuit suit, String key) {
+		if (TonyStark.abilityReady(p, suit.id(), key)) {
+			return true;
+		}
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.on_cooldown",
+				String.format(java.util.Locale.ROOT, "%.1f", TonyStark.abilityCooldownRemaining(p, suit.id(), key) / 20.0f)), true);
+		return false;
+	}
+
+	private static boolean tryPound(ServerPlayer p, IronManSuit suit) {
+		if (!cooledDown(p, suit, POUND_ID) || !IronManEraOne.canPayAmount(p, suit, POUND_ENERGY)) {
+			return false;
+		}
+		groundPound(p, suit);
+		TonyStark.triggerCooldown(p, suit.id(), POUND_ID, POUND_COOLDOWN_TICKS);
+		IronManEraOne.payAmount(p, suit, POUND_ENERGY);
+		return true;
+	}
+
+	private static boolean tryOverload(ServerPlayer p, IronManSuit suit) {
+		if (!cooledDown(p, suit, OVERLOAD_ID) || !IronManEraOne.canPayAmount(p, suit, OVERLOAD_ENERGY)) {
+			return false;
+		}
+		// the Mk I's overload (it arms EraOneMk12State's x2, read by IronManComicState for every hit)
+		EraOneMk1Moves.reactorOverload(p, suit, IronManComicKit.byId(POUND_ID));
+		TonyStark.triggerCooldown(p, suit.id(), OVERLOAD_ID, OVERLOAD_COOLDOWN_TICKS);
+		IronManEraOne.payAmount(p, suit, OVERLOAD_ENERGY);
+		return true;
+	}
+
+	/** Gametests: C as a tap ({@code holdTicks} under 20) or a hold, released now. True when either move went off. */
+	public static boolean cKeyForTests(ServerPlayer p, IronManSuit suit, int holdTicks) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		r.cDownAt = p.level().getGameTime() - holdTicks;
+		r.cHeld = false;
+		r.cOverloadDone = false;
+		return holdTicks >= OVERLOAD_HOLD_TICKS ? tryOverload(p, suit) : tryPound(p, suit);
+	}
+
+	/** Is {@code p} high enough off the ground for the diving Ground Pound? */
+	public static boolean airborne(ServerPlayer p) {
+		return !p.onGround() && EraOneMk12State.groundGap(p, POUND_MIN_AIR + 0.8) >= POUND_MIN_AIR;
+	}
+
+	/** From the air: the suit drives straight down and slams on landing. On the ground: a slam right where you stand. */
+	private static void groundPound(ServerPlayer p, IronManSuit suit) {
+		Rt r = EraOneMk2State.rt(p, suit);
+		if (!airborne(p)) {
+			slam(p, false);
+			return;
+		}
+		r.pounding = true;
+		r.poundStart = p.level().getGameTime();
+		p.resetFallDistance();
+		IronManComicAccess.launch(p, new Vec3(p.getDeltaMovement().x * 0.3, POUND_DIVE_VY, p.getDeltaMovement().z * 0.3));
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_POUND_DIVE, 14);
+		IronManComicAccess.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 0.6f);
+	}
+
+	static void poundTick(ServerPlayer p, Rt r, long now) {
+		p.resetFallDistance();
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK2_POUND_DIVE);
+		ServerLevel level = IronManComicAccess.level(p);
+		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.5, p.getZ(), 4, 0.2, 0.3, 0.2, 0.02);
+		level.sendParticles(GOLD, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.2, 0.4, 0.2, 0.0);
+		boolean landed = p.onGround() || p.isInWater() || EraOneMk12State.groundGap(p, 2.0) < 0.6 || now - r.poundStart >= POUND_MAX_TICKS;
+		if (!landed) {
+			if (p.getDeltaMovement().y > -1.8) {
+				IronManComicAccess.launch(p, new Vec3(p.getDeltaMovement().x * 0.5, POUND_DIVE_VY, p.getDeltaMovement().z * 0.5));
+			}
+			return;
+		}
+		r.pounding = false;
+		slam(p, true);
+	}
+
+	/** The slam: 16 within 4 from a dive, 10 within 3 from the ground; gold shock rings, cracked ground. */
+	private static void slam(ServerPlayer p, boolean fromAir) {
+		float dmg = fromAir ? POUND_AIR_DAMAGE : POUND_GROUND_DAMAGE;
+		double radius = fromAir ? POUND_AIR_RADIUS : POUND_GROUND_RADIUS;
+		ServerLevel level = IronManComicAccess.level(p);
+		Vec3 c = p.position();
+		for (LivingEntity e : IronManComicAccess.around(p, c.add(0, 0.5, 0), radius)) {
+			if (e instanceof IronManHoloDecoyEntity) {
+				continue;
+			}
+			IronManComicAccess.hit(p, e, dmg);
+			IronManComicAccess.shove(e, c, fromAir ? 1.3 : 0.9, fromAir ? 0.55 : 0.4);
+		}
+		IronManComicAccess.groundRing(level, c, radius * 0.5, 16);
+		IronManComicAccess.groundRing(level, c, radius, 26);
+		IronManComicAccess.ring(level, c.add(0, 0.3, 0), radius * 0.7, GOLD, 24);
+		level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + 0.3, c.z, fromAir ? 2 : 1, 0.4, 0.1, 0.4, 0);
+		IronManComicAccess.soundAt(level, c, SoundEvents.GENERIC_EXPLODE.value(), fromAir ? 1.0f : 0.7f, 0.75f);
+		IronManComicAccess.soundAt(level, c, SoundEvents.ANVIL_LAND, 0.8f, fromAir ? 0.55f : 0.7f);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK2_POUND_SLAM, IronManAbilityFx.MK2_SLAM_TICKS);
+		p.resetFallDistance();
 	}
 }

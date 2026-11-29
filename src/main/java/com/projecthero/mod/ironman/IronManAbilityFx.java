@@ -138,6 +138,44 @@ public final class IronManAbilityFx {
 	public static final int MK1_SHOTGUN_TICKS = 12;
 	public static final int MK1_NOVA_TICKS = 18;
 	public static final int MK1_REPAIR_TICKS = 24;
+	// v0.17.7 (user) Mk II Golden Avenger moveset: its own poses (client IronManMk2Pose / IronManMk2FirstPerson), numbered 160+
+	// to stay clear of the Mk I's range
+	/** Held: the right palm out on the aim, the left hand clamped round the wrist, crouched in, trembling (Charged Repulsor). */
+	public static final int MK2_CHARGING = 160;
+	/** Both palms punched out together on the aim, a big recoil (the Charged Repulsor going off). */
+	public static final int MK2_CHARGED_BLAST = 161;
+	/** Low and tucked, the right shoulder leading, arms swept back (Skate Charge). */
+	public static final int MK2_SKATE_CHARGE = 162;
+	/** A deep crouch, then arms flung down and back as the boots fire (Boot Jets). */
+	public static final int MK2_BOOT_JETS = 163;
+	/** Arms out wide and a little back, legs together, leaning into the drift (the Boot Jets' glide). */
+	public static final int MK2_GLIDE = 164;
+	/** Chest thrust out, shoulders back, the right hand flicking the lamp on at the reactor (Chest Searchlight). */
+	public static final int MK2_SEARCHLIGHT = 165;
+	/** Both hands at the reactor, then swept out to the sides (Image Reproducer). */
+	public static final int MK2_IMAGE_REPRODUCER = 166;
+	/** Forearms crossed in front, then flung out wide, palms out (Reverse Magnetism). */
+	public static final int MK2_REVERSE_MAGNET = 167;
+	/** Diving straight down: fists locked together overhead, legs together (the Ground Pound from the air). */
+	public static final int MK2_POUND_DIVE = 168;
+	/** The landing: one knee down, the right fist driven into the ground, the left arm out (the Ground Pound slam). */
+	public static final int MK2_POUND_SLAM = 169;
+	/** Held: the right hand pressed to the reactor, the left arm out and back (the C hold, Reactor Overload). */
+	public static final int MK2_OVERLOAD_CHARGE = 170;
+	/** A quick heel click, one knee up then the other (the Jet Skates folding out). */
+	public static final int MK2_SKATES_TOGGLE = 171;
+	public static final int MK2_BLAST_TICKS = 12;
+	public static final int MK2_SKATE_CHARGE_TICKS = 12;
+	public static final int MK2_BOOT_JETS_TICKS = 12;
+	public static final int MK2_IMAGE_TICKS = 16;
+	public static final int MK2_REVERSE_TICKS = 14;
+	public static final int MK2_SLAM_TICKS = 16;
+	public static final int MK2_TOGGLE_TICKS = 10;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk II moveset poses ({@link #MK2_CHARGING}..{@link #MK2_SKATES_TOGGLE})? */
+	public static boolean isMkTwoPose(int anim) {
+		return anim >= MK2_CHARGING && anim <= MK2_SKATES_TOGGLE;
+	}
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {

@@ -38,10 +38,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.16.7 (user) Era I: everything the Mk I Cave-Forged / Mk II Golden Avenger moves leave RUNNING -- the flamethrower
- * stream, the Gauntlet Smash / Charged Repulsor wind-ups, rocket-jump fall safety, the Iron Shell, the Fire Nova ring, the
- * Mk I's C hold, Reactor Overload, the boot hover, the Ground Pound slam, the jet skates, the magnetic shield and Golden
- * Glare's dazzled mobs (v0.17.7 (user): the Fire Wall is gone).
+ * v0.16.7 (user) Era I: everything the Mk I Cave-Forged moves leave RUNNING -- the flamethrower stream, the Gauntlet Smash
+ * wind-up, rocket-jump fall safety, the Iron Shell, the Fire Nova ring, the Mk I's C hold and Reactor Overload (whose armed
+ * x2 the Mk II's C hold shares). v0.17.7 (user): the Fire Wall is gone, and the Mk II's own running moves (skates,
+ * searchlight, holograms, Ground Pound, Charged Repulsor...) moved to {@link EraOneMk2State} with its new moveset.
  *
  * <p>Static server state keyed by player UUID, cleared by {@link #clearSessionState}
  * ({@code ServerStateReset}) and per player on disconnect. Ticked on the server tick (not the suit ticker), and every
@@ -51,28 +51,15 @@ import net.minecraft.world.phys.Vec3;
 public final class EraOneMk12State {
 	// ------------------------------------------------------------------ the numbers (plan rows Mk I / Mk II)
 	// v0.17.7 (user): the Mk I's own numbers (flamethrower, Gauntlet Smash, rockets, Iron Shell, smoke...) live in EraOneMk1Moves
-	/** Mk II Charged Repulsor: full power after a 1 s hold; let go sooner = scaled down to half; a 3 s hold fires itself. */
-	public static final int CHARGE_TICKS = 20;
-	public static final int CHARGE_MAX_HOLD = 60;
 	/** Reactor Overload: armed for 10 s; the next hit lands x2, or (Mk I) the next 3 s of flamethrower. */
 	public static final float OVERLOAD_MULT = 2f;
 	public static final int OVERLOAD_ARMED_TICKS = 10 * 20;
 	public static final int OVERLOAD_FLAME_TICKS = 3 * 20;
-	/** Boot hover 5 s, Jet Skates 8 s, Magnetic Shield 5 s, Golden Glare 4 s. */
-	public static final int HOVER_TICKS = 5 * 20;
-	public static final int SKATES_TICKS = 8 * 20;
-	public static final int SHIELD_TICKS = 5 * 20;
-	public static final int GLARE_TICKS = 4 * 20;
-	/** Ground Pound: the slam's radius, and how long the dive may last before it pounds where it is. */
-	public static final double POUND_RADIUS = 4.0;
-	public static final int POUND_MAX_TICKS = 60;
 
 	// (the Iron Shell keeps the old Brace's modifier ids, so one left on a player by a crash is still cleared)
 	private static final ResourceLocation SHELL_ROOT = ResourceLocation.fromNamespaceAndPath("projecthero", "e1_brace_root");
 	private static final ResourceLocation SHELL_JUMP = ResourceLocation.fromNamespaceAndPath("projecthero", "e1_brace_jump");
 	private static final ResourceLocation SHELL_KNOCK = ResourceLocation.fromNamespaceAndPath("projecthero", "e1_brace_knockback");
-	private static final ResourceLocation SKATES_STEP = ResourceLocation.fromNamespaceAndPath("projecthero", "e1_skates_step");
-	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.8f, 0.2f), 1.2f);
 
 	private EraOneMk12State() {
 	}
@@ -84,7 +71,6 @@ public final class EraOneMk12State {
 		boolean flame;
 		long flameStart;
 		long smashStart;
-		long chargeStart;
 		long rocketUntil;
 		long rocketStart;
 		long shellUntil;
@@ -97,19 +83,12 @@ public final class EraOneMk12State {
 		boolean cOverloadDone;
 		long overloadUntil;
 		long overloadFlameUntil;
-		long hoverUntil;
-		long skatesUntil;
-		long shieldUntil;
 		long smokeUntil;
 		Vec3 smokeAt;
-		boolean pounding;
-		long poundStart;
-		final Map<Integer, Long> glared = new HashMap<>();
 
 		boolean idle(long now) {
-			return !flame && smashStart == 0L && chargeStart == 0L && rocketUntil <= now && shellUntil == 0L && overloadUntil <= now
-					&& overloadFlameUntil <= now && hoverUntil == 0L && skatesUntil <= now && shieldUntil <= now && smokeUntil <= now
-					&& !pounding && glared.isEmpty() && novaStart == 0L && !cHeld;
+			return !flame && smashStart == 0L && rocketUntil <= now && shellUntil == 0L && overloadUntil <= now
+					&& overloadFlameUntil <= now && smokeUntil <= now && novaStart == 0L && !cHeld;
 		}
 	}
 
@@ -169,51 +148,25 @@ public final class EraOneMk12State {
 		return r != null && r.overloadUntil > p.level().getGameTime();
 	}
 
-	public static boolean hovering(ServerPlayer p) {
-		Rt r = peek(p);
-		return r != null && r.hoverUntil != 0L;
-	}
-
-	public static boolean skating(ServerPlayer p) {
-		Rt r = peek(p);
-		return r != null && r.skatesUntil > p.level().getGameTime();
-	}
-
-	public static boolean magnetShield(ServerPlayer p) {
-		Rt r = peek(p);
-		return r != null && r.shieldUntil > p.level().getGameTime();
-	}
-
 	public static boolean rocketSafe(ServerPlayer p) {
 		Rt r = peek(p);
 		return r != null && r.rocketUntil > p.level().getGameTime();
 	}
 
-	public static boolean pounding(ServerPlayer p) {
-		Rt r = peek(p);
-		return r != null && r.pounding;
-	}
-
-	public static boolean glared(ServerPlayer p, LivingEntity e) {
-		Rt r = peek(p);
-		Long until = r == null ? null : r.glared.get(e.getId());
-		return until != null && until > p.level().getGameTime();
-	}
-
 	// ------------------------------------------------------------------ damage hooks (read by IronManComicState)
 
-	/** Incoming: the Iron Shell stops 60% and every projectile; the Magnetic Shield stops every projectile outright. 1 = untouched. */
+	/**
+	 * Incoming: the Iron Shell stops 60% and every projectile; (v0.17.7 (user)) the Mk II's Reverse Magnetism stops every
+	 * projectile outright while it deflects ({@link EraOneMk2State#incomingFactor}). 1 = untouched.
+	 */
 	public static float incomingFactor(ServerPlayer player, DamageSource source) {
+		float mk2 = EraOneMk2State.incomingFactor(player, source);
 		Rt r = peek(player);
 		if (r == null || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-			return 1f;
+			return mk2;
 		}
 		long now = player.level().getGameTime();
-		float f = 1f;
-		if (r.shieldUntil > now && (source.is(DamageTypeTags.IS_PROJECTILE) || source.getDirectEntity() instanceof Projectile)) {
-			f = 0f;
-			IronManSounds.play(player, IronManSounds.SHIELD_DEFLECT, 0.8f, 1.3f);
-		}
+		float f = mk2;
 		if (r.shellUntil > now) {
 			if (source.is(DamageTypeTags.IS_PROJECTILE) || source.getDirectEntity() instanceof Projectile) {
 				f = 0f; // v0.17.7 (user): projectiles bounce off the Iron Shell
@@ -319,9 +272,6 @@ public final class EraOneMk12State {
 		if (r.cHeld) {
 			EraOneMk1Moves.cHoldTick(p, suit, r, now);
 		}
-		if (r.chargeStart != 0L) {
-			EraOneMk2Moves.chargeWindup(p, r, now);
-		}
 		if (r.rocketUntil > now) {
 			p.resetFallDistance();
 			if (now - r.rocketStart < 14 && now % 2 == 0) {
@@ -349,51 +299,10 @@ public final class EraOneMk12State {
 			r.overloadUntil = 0L;
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk12.overload_faded"), true);
 		}
-		if (r.hoverUntil != 0L) {
-			EraOneMk2Moves.hoverTick(p, suit, r, now);
-		}
-		if (r.pounding) {
-			EraOneMk2Moves.poundTick(p, r, now);
-		}
-		if (r.skatesUntil > now) {
-			if (p.onGround() && now % 2 == 0) {
-				level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.05, p.getZ(), 3, 0.2, 0.0, 0.2, 0.01);
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.05, p.getZ(), 1, 0.2, 0.0, 0.2, 0.05);
-				level.sendParticles(GOLD, p.getX(), p.getY() + 0.1, p.getZ(), 1, 0.2, 0.0, 0.2, 0.0);
-			}
-			if (now % 10 == 0 && p.onGround()) {
-				IronManSounds.loop(p, IronManSounds.THRUSTER, 0.35f, 1.6f);
-			}
-		} else if (r.skatesUntil != 0L) {
-			endSkates(p, r);
-		}
-		if (r.shieldUntil > now) {
-			EraOneMk2Moves.shieldTick(p, r, now);
-		} else if (r.shieldUntil != 0L) {
-			r.shieldUntil = 0L;
-			IronManSounds.play(p, IronManSounds.SHIELD_DOWN, 0.7f, 1.2f);
-		}
 		if (r.smokeUntil > now && r.smokeAt != null && p.position().distanceToSqr(r.smokeAt) < 5.5 * 5.5) {
 			// standing in your own smoke: nothing out to 16 blocks can keep you as its target
 			for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(16.0), m -> m.getTarget() == p)) {
 				m.setTarget(null);
-			}
-		}
-		if (!r.glared.isEmpty()) {
-			for (Iterator<Map.Entry<Integer, Long>> it = r.glared.entrySet().iterator(); it.hasNext();) {
-				Map.Entry<Integer, Long> g = it.next();
-				Entity e = level.getEntity(g.getKey());
-				if (g.getValue() <= now || !(e instanceof Mob m) || !m.isAlive()) {
-					it.remove();
-					continue;
-				}
-				// dazzled: it cannot pick the wearer out
-				if (m.getTarget() == p) {
-					m.setTarget(null);
-				}
-				if (now % 4 == 0) {
-					level.sendParticles(GOLD, m.getX(), m.getEyeY() + 0.2, m.getZ(), 2, 0.2, 0.1, 0.2, 0.0);
-				}
 			}
 		}
 	}
@@ -415,44 +324,17 @@ public final class EraOneMk12State {
 		IronManSounds.play(p, IronManSounds.CLAMP, 0.8f, 1.3f);
 	}
 
-	static void startSkates(ServerPlayer p, Rt r, long now) {
-		r.skatesUntil = now + SKATES_TICKS;
-		modifier(p, Attributes.STEP_HEIGHT, SKATES_STEP, 0.5, AttributeModifier.Operation.ADD_VALUE);
-	}
-
-	static void endSkates(ServerPlayer p, Rt r) {
-		r.skatesUntil = 0L;
-		clear(p, Attributes.STEP_HEIGHT, SKATES_STEP);
-		net.minecraft.world.effect.MobEffectInstance speed = p.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED);
-		if (speed != null && speed.isAmbient()) {
-			p.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED);
-		}
-	}
-
 	/** The suit came off / was swapped / was disabled: every running status ends, held wind-ups are dropped. */
 	static void shutDown(ServerPlayer p, Rt r) {
 		r.flame = false;
 		r.smashStart = 0L;
 		r.novaStart = 0L;
 		r.cHeld = false;
-		r.chargeStart = 0L;
-		r.pounding = false;
 		r.overloadUntil = 0L;
 		r.overloadFlameUntil = 0L;
-		r.shieldUntil = 0L;
 		r.smokeUntil = 0L;
-		r.glared.clear();
 		if (r.shellUntil != 0L) {
 			endShell(p, r);
-		}
-		if (r.skatesUntil != 0L) {
-			endSkates(p, r);
-		}
-		if (r.hoverUntil != 0L) {
-			r.hoverUntil = 0L;
-			if (IronManFlight.isFlying(p)) {
-				IronManFlight.setFlying(p, false);
-			}
 		}
 	}
 

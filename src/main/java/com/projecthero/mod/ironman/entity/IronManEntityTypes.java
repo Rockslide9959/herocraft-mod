@@ -86,11 +86,24 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("hulkbuster_pod"));
 
+	/** v0.17.7 (user): the Mk II's Image Reproducer -- a gold hologram of its owner that mobs go for (never saved). */
+	public static final EntityType<IronManHoloDecoyEntity> HOLO_DECOY = register("iron_man_holo_decoy",
+			EntityType.Builder.<IronManHoloDecoyEntity>of(IronManHoloDecoyEntity::new, MobCategory.MISC)
+					.sized(0.6f, 1.8f)
+					.eyeHeight(1.62f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(2)
+					.noSave()
+					.build("iron_man_holo_decoy"));
+
 	private IronManEntityTypes() {
 	}
 
 	public static void initialize() {
 		com.projecthero.mod.ironman.IronManSounds.initialize(); // v0.14.21
+		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(HOLO_DECOY,
+				IronManHoloDecoyEntity.createAttributes());
 	}
 
 	private static <T extends net.minecraft.world.entity.Entity> EntityType<T> register(String path, EntityType<T> type) {

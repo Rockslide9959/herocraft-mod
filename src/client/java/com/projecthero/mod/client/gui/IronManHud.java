@@ -626,10 +626,21 @@ public final class IronManHud {
 		boolean blocked = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId) && com.projecthero.mod.ironman.HulkbusterParts
 				.blockedBy(shown.id(), com.projecthero.mod.ironman.HulkbusterParts.of(player)) != null;
 
+		// v0.17.7 (user) Mk II: the X box lit (+ a small SKATES tag) while the Jet Skates are out, the Z box while the searchlight is on
+		boolean mk2Skates = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 3
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.skatesOn(player);
+		boolean mk2Light = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 4
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.searchlightOn(state, suitId);
 		VanillaHudExtras.icon(s, i, new ItemStack(shown.icon()));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
-				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, boostArmed && !offline);
+				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light) && !offline);
+		if ((mk2Skates || mk2Light) && !offline) {
+			VanillaHudExtras.tint(s, i, mk2Skates ? 0x30FFC040 : 0x30FFF0B0);
+			if (mk2Skates) {
+				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk2.skates_tag").getString());
+			}
+		}
 		if (boostArmed && com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
 			VanillaHudExtras.tint(s, i, 0x40FF8020); // v0.16.7 (user): orange while the Flight Boost runs
 		}
@@ -694,9 +705,12 @@ public final class IronManHud {
 			// v0.17.7 (user): the Mk I's C -- tap = Smoke Screen, hold 1 s = Reactor Overload; the overload's own cooldown rides on
 			// the cell's lower bar
 			boolean mk1 = "mark_1".equals(suitId);
+			// v0.17.7 (user): the Mk II's C the same way -- tap = Ground Pound, hold 1 s = Reactor Overload
+			boolean mk2 = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId);
 			float otherFrac = 0f;
-			if (mk1) {
-				String oKey = suitId + "/" + com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID;
+			if (mk1 || mk2) {
+				String oKey = suitId + "/" + (mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
+						: com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID);
 				Long oAt = state.abilityReadyAt.get(oKey);
 				otherFrac = oAt != null && oAt > now ? cooldownFrac(oKey, oAt, now) : 0f;
 			}
@@ -705,6 +719,7 @@ public final class IronManHud {
 					IronManUiLayout.ceilSecs(left), otherFrac, false);
 			if (cDown) {
 				int holdTicks = mk1 ? com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_HOLD_TICKS
+						: mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_HOLD_TICKS
 						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
 				hold(s, i, Math.min(1f, (now - cHeldSince) / (float) holdTicks));
 			}
@@ -716,10 +731,23 @@ public final class IronManHud {
 		Component plain = "mark_1".equals(suitId)
 				? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 						Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID))
+				: com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) // v0.17.7 (user): Ground Pound / hold Overload
+						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
+								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID))
 				: Component.translatable(tap.nameKey());
 		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
 				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move" : "hud.projecthero.ironman.era1.eject_move"),
 				left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
+	}
+
+	/** v0.17.7 (user): a word in small (x0.6, fitted to the cell) gold letters along the bottom of key cell {@code i}. */
+	private static void cellTag(VanillaHud.Stack s, Font font, int i, String word) {
+		float sc = Math.min(0.6f, 16f / Math.max(1, font.width(word)));
+		s.g.pose().pushPose();
+		s.g.pose().translate(VanillaHudExtras.cellX(s, i) + 8f, VanillaHudExtras.cellY(s) + 11f, 220f);
+		s.g.pose().scale(sc, sc, 1f);
+		s.g.drawString(font, word, -font.width(word) / 2, 0, VanillaHud.GOLD, true);
+		s.g.pose().popPose();
 	}
 
 	/** v0.16.7 (user): the game time this client started holding Shift+C on an Era I suit, or -1. */

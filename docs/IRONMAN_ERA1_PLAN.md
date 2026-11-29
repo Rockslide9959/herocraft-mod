@@ -13,7 +13,7 @@ version), never release.
 | Era I | id | Display name | Integrity | Absorb | Energy cap | Regen /s | Movement | Melee |
 |---|---|---|---|---|---|---|---|---|
 | Mk I | `mark_1` | Mk I Cave-Forged | 700 | 30% | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
-| Mk II | `mark_1_v2` | Mk II Golden Avenger | 850 | 32% | 800 | 1.5 | no sustained flight: the X boot-jet hover (5 s) | +7 |
+| Mk II | `mark_1_v2` | Mk II Golden Avenger | 850 | 32% | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
 | Mk III | `mark_iii` | Mk III Classic | 1400 | 38% | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
 | Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | swims ~3x + water breathing + clear vision underwater; v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s; water-jet thrusters), Slowness I only while WALKING on land | +8 (x1.5 in water) |
 | Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept) | +6 |
@@ -71,14 +71,18 @@ Passives: walks 10% slower, knockback resistance 0.6, fire / lava immune with th
 Wall and Magnetic Repel (the Haymaker / Scrap Burst / Brace became Gauntlet Smash / Scrap Shotgun / Iron Shell).
 
 ### Mk II Golden Avenger (`mark_1_v2`, ids `e1mk2_*`)
+v0.17.7 (user-approved moveset; every number is a named constant in `EraOneMk2Moves`; en = the v0.17.7 low-energy scale):
 | Key | Tap | Shift |
 |---|---|---|
-| R | `repulsor` 12; cd 1, en 20 | `charged_repulsor` hold 1 s, 26; cd 6, en 70 |
-| G | `gold_uppercut` 14 + launches the mob up; cd 5, en 40 | `ground_pound` from the air, 16 in 4 blocks (fall-safe); cd 8, en 60 |
-| X | `boot_hover` 5 s hover (Space up / Shift down), 10 en/s; cd 2 | `jet_dash` 14 + dash; cd 7, en 50 |
-| Z | `golden_glare` blinds mobs in a 12-block cone 4 s; cd 12, en 50 | `jet_skates` 8 s fast ground glide (the comic roller skates); cd 14, en 60 |
-| V | `magnetic_pull` items + mobs in 14 blocks; cd 6, en 30 | `magnetic_shield` 5 s, deflects arrows / projectiles; cd 15, en 70 |
-| C | `reactor_overload` as the Mk I; cd 20, en 120 | (eject) |
+| R | `repulsor` 12; cd 1, en 8 | `charged_repulsor` hold 1 s (early = x0.5..1, 3 s fires itself), 24, pierces one enemy (the first two on the line are hit); cd 6, en 20 |
+| G | `gold_uppercut` 14 + launches the mob up; cd 5, en 12 | `skate_charge` a level charge ~10 blocks along the look (~14 with the skates out) at 1.6 b/t: 15 to everything within 1 block of the path, each once, knocked aside; stops at walls; fall-safe; cd 7, en 15 |
+| X | `jet_skates` toggle: +60% ground speed, +35% jump, +0.5 step; 1 en/s; auto-folds dry / in water / flying / eject; cd 1 (folding away is free) | `boot_jets` ~6 blocks up (1.02 b/t) then a 2.5 s glide (fall held to -0.12, drift 0.28 where you look); fall-safe until landing; cd 4, en 10 |
+| Z | `searchlight` toggle: light blocks along a 24-block beam (end + every 8 blocks, max 3), mobs in the 20-degree cone glow 2 s, one after you loses you once per 5 s; 1 en/s; cd 1 | `image_reproducer` 2 gold holograms (player-model decoy entities) either side for 6 s; hostiles after you / idle within 10 go for them; never attack, can't be hurt; cd 15, en 20 |
+| V | `magnetic_pull` items + mobs in 14 blocks; cd 6, en 8 | `reverse_magnetism` 10 to everything within 5, thrown back (1.8), items pushed; projectiles turned back / no projectile damage for 3 s; cd 10, en 20 |
+| C | tap: `ground_pound` from the air (1.2+ blocks up) a dive and 16 within 4, on the ground 10 within 3; own cd 8, en 15. Hold 1 s: `reactor_overload` the Mk I's (next hit within 10 s x2); own cd 20, en 50 (each keeps its own cooldown + energy; the hold fires at the 1 s mark, the release after it does nothing) | (eject) |
+
+Passives: normal walking speed (no slowdown), melee +7, absorbs 32%. Removed in v0.17.7: the 5 s boot hover, Jet Dash, Golden Glare, the
+timed Jet Skates (Shift+Z) and Magnetic Shield (the old cooldown keys just expire; `e1mk2_reactor_overload` stays a registered handler).
 
 ### Mk III Classic (`mark_iii`, ids `e1mk3_*`)
 | Key | Tap | Shift |

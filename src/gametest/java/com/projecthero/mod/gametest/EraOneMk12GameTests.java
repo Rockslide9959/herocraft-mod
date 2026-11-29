@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.ability.IronManDash;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk12State;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk2State;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -518,6 +519,25 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	}
 
 	// ================================================================== MK II
+	// v0.17.7 (user) moveset: R Repulsor / Charged Repulsor, G Golden Uppercut / Skate Charge, X Jet Skates / Boot Jets, Z Chest
+	// Searchlight / Image Reproducer, V Magnetic Pull / Reverse Magnetism, C tap Ground Pound / hold Reactor Overload
+
+	/** Clear one of the Mk II's cooldowns. */
+	private static void clearCooldown(ServerPlayer p, String key) {
+		var c = TonyStark.state(p).copy();
+		c.abilityReadyAt.remove("mark_1_v2/" + key);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, c);
+	}
+
+	/** A still 200 HP mob of {@code type} (no AI) at {@code rel}. */
+	private static <T extends net.minecraft.world.entity.Mob> T dummyOf(GameTestHelper h, EntityType<T> type, BlockPos rel) {
+		T m = h.spawn(type, rel);
+		m.setNoAi(true);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+		m.setHealth(HP);
+		m.setPersistenceRequired();
+		return m;
+	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_repulsor")
 	public void mkTwoRepulsorHitsTwelve(GameTestHelper h) {
@@ -525,24 +545,44 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		Spider s = dummy(h, new BlockPos(6, 1, 3));
 		face(p, 12f);
 		h.assertTrue(fire(p, mk2(), 1, false), "Repulsor goes off");
-		near(h, dealt(s), 12f, "Repulsor damage");
+		near(h, dealt(s), EraOneMk2Moves.REPULSOR_DAMAGE, "Repulsor damage");
+		near(h, IronManComicKit.energyCost("e1mk2_repulsor"), 8f, "8 energy");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged", timeoutTicks = 100)
-	public void mkTwoChargedRepulsorHitsTwentySixAfterASecond(GameTestHelper h) {
+	public void mkTwoChargedRepulsorHitsTwentyFourAfterASecond(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(6, 1, 3));
 		face(p, 12f);
 		h.assertTrue(edge(p, mk2(), "e1mk2_charged_repulsor", true), "the press commits the charge");
-		h.runAfterDelay(EraOneMk12State.CHARGE_TICKS + 2, () -> {
+		h.assertTrue(EraOneMk2State.charging(p), "charging");
+		h.runAfterDelay(EraOneMk2Moves.CHARGE_TICKS + 2, () -> {
 			h.assertTrue(dealt(s) < EPS, "nothing lands while it charges");
 			edge(p, mk2(), "e1mk2_charged_repulsor", false);
-			near(h, dealt(s), 26f, "a full Charged Repulsor");
+			near(h, dealt(s), 24f, "a full Charged Repulsor");
+			h.assertFalse(EraOneMk2State.charging(p), "spent");
 			leave(h, p);
 			h.succeed();
 		});
+	}
+
+	/** v0.17.7 (user): the charged bolt pierces one enemy -- the first two on the line are hit, the third is not. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged_pierce")
+	public void mkTwoChargedRepulsorPiercesOneEnemyHittingTwo(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		var a = dummyOf(h, EntityType.SILVERFISH, new BlockPos(2, 1, 3));
+		var b = dummyOf(h, EntityType.SILVERFISH, new BlockPos(4, 1, 3));
+		var c = dummyOf(h, EntityType.SILVERFISH, new BlockPos(6, 1, 3));
+		Vec3 from = new Vec3(p.getX(), a.getY() + 0.15, p.getZ());
+		var hits = EraOneMk2Moves.chargedBolt(p, from, new Vec3(1, 0, 0), EraOneMk2Moves.CHARGED_DAMAGE, true);
+		h.assertTrue(hits.size() == EraOneMk2Moves.CHARGED_PIERCE, "two hit, got " + hits.size());
+		near(h, HP - a.getHealth(), 24f, "the first takes 24");
+		near(h, HP - b.getHealth(), 24f, "the one behind it takes 24 too");
+		h.assertTrue(HP - c.getHealth() < EPS, "the third is not hit");
+		leave(h, p);
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_uppercut")
@@ -550,104 +590,141 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(3, 1, 3));
 		face(p, 30f);
-		h.assertTrue(fire(p, mk2(), 2, false), "Gold Uppercut goes off");
+		h.assertTrue(fire(p, mk2(), 2, false), "Golden Uppercut goes off");
 		near(h, dealt(s), 14f, "Uppercut damage");
 		h.assertTrue(s.getDeltaMovement().y >= 1.0, "launched up, vy " + s.getDeltaMovement().y);
 		leave(h, p);
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pound", timeoutTicks = 60)
-	public void mkTwoGroundPoundFromTheAirHitsSixteenInFourFallSafe(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_skatecharge", timeoutTicks = 80)
+	public void mkTwoSkateChargeHitsFifteenAlongTheLineAndGoesFurtherOnSkates(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(3, 1, 3));
-		Spider far = dummy(h, new BlockPos(10, 1, 3));
-		h.assertFalse(fire(p, mk2(), 2, true), "refused on the ground");
-		h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", "e1mk2_ground_pound"), "a refusal costs no cooldown");
-		BlockPos air = h.absolutePos(new BlockPos(1, 5, 3));
-		p.teleportTo(air.getX() + 0.5, air.getY(), air.getZ() + 0.5);
-		p.setOnGround(false);
-		h.assertTrue(fire(p, mk2(), 2, true), "from the air it goes off");
-		h.assertTrue(EraOneMk12State.pounding(p) && p.getDeltaMovement().y < -1.5, "driving down");
-		p.fallDistance = 30f;
-		h.runAfterDelay(2, () -> {
-			h.assertTrue(p.fallDistance == 0f, "fall-safe on the way down");
-			BlockPos floor = h.absolutePos(new BlockPos(1, 0, 3)); // the floor under the empty structure
-			p.teleportTo(floor.getX() + 0.5, floor.getY(), floor.getZ() + 0.5);
+		Spider s = dummy(h, new BlockPos(4, 1, 3));
+		Spider aside = dummy(h, new BlockPos(3, 1, 7));
+		face(p, 0f);
+		near(h, (float) EraOneMk2Moves.skateChargeBlocks(p), 10f, "about 10 blocks on foot");
+		h.assertTrue(fire(p, mk2(), 2, true), "Skate Charge goes off");
+		h.assertTrue(EraOneMk2State.skateCharging(p), "charging");
+		h.assertTrue(p.getDeltaMovement().horizontalDistance() > 1.0, "moving fast along the look");
+		p.fallDistance = 12f;
+		h.runAfterDelay(10, () -> {
+			near(h, dealt(s), EraOneMk2Moves.SKATE_CHARGE_DAMAGE, "15 to what is in the way");
+			h.assertTrue(dealt(aside) < EPS, "nothing off the line");
+			h.assertTrue(Math.abs(s.getDeltaMovement().z) > 0.3, "knocked aside, " + s.getDeltaMovement());
+			h.assertTrue(p.fallDistance == 0f, "no fall damage");
+			h.assertFalse(EraOneMk2State.skateCharging(p), "over");
+			// with the skates out it goes further
+			h.assertTrue(fire(p, mk2(), 3, false), "Jet Skates out");
+			near(h, (float) EraOneMk2Moves.skateChargeBlocks(p), 14f, "about 14 blocks on the skates");
+			leave(h, p);
+			h.succeed();
 		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_skates", timeoutTicks = 80)
+	public void mkTwoJetSkatesToggleTheBoostAndAutoFold(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		double speed = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		double jump = p.getAttributeValue(Attributes.JUMP_STRENGTH);
+		double step = p.getAttributeValue(Attributes.STEP_HEIGHT);
+		h.assertTrue(fire(p, mk2(), 3, false), "Jet Skates fold out");
+		h.assertTrue(EraOneMk2State.skating(p) && EraOneMk2Moves.skatesOn(p), "out");
+		near(h, (float) (p.getAttributeValue(Attributes.MOVEMENT_SPEED) / speed), 1.6f, "60% faster");
+		h.assertTrue(p.getAttributeValue(Attributes.JUMP_STRENGTH) > jump * 1.2, "higher jumps");
+		h.assertTrue(p.getAttributeValue(Attributes.STEP_HEIGHT) >= step + 0.49, "steps up a block");
+		h.assertTrue(IronManComicKit.energyPerSecond("e1mk2_jet_skates") == 1f, "1 energy a second");
+		h.assertFalse(fire(p, mk2(), 3, false), "pressed again they fold away (no cooldown)");
+		h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded");
+		near(h, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), (float) speed, "speed back");
+		near(h, (float) p.getAttributeValue(Attributes.STEP_HEIGHT), (float) step, "step height back");
+		// auto-fold: the reactor runs dry
+		h.assertTrue(fire(p, mk2(), 3, false), "out again");
+		IronManEnergy.setEnergy(p, "mark_1_v2", 0.01f);
+		h.runAfterDelay(3, () -> {
+			h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded when the reactor ran dry");
+			IronManEnergy.setEnergy(p, "mark_1_v2", IronManEnergy.capacity("mark_1_v2"));
+		});
+		// auto-fold: water
+		h.runAfterDelay(30, () -> {
+			h.assertTrue(fire(p, mk2(), 3, false), "out once more");
+			h.setBlock(new BlockPos(1, 1, 3), Blocks.WATER);
+			p.setPos(p.getX(), p.getY(), p.getZ()); // refresh the in-water flag
+		});
+		h.runAfterDelay(36, () -> {
+			h.assertFalse(EraOneMk2Moves.skatesOn(p), "folded in water");
+			h.assertFalse(fire(p, mk2(), 3, false), "and they won't come out in water");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_bootjets", timeoutTicks = 80)
+	public void mkTwoBootJetsBurstUpThenGlideWithNoFallDamage(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		h.assertTrue(fire(p, mk2(), 3, true), "Boot Jets go off");
+		h.assertTrue(p.getDeltaMovement().y >= 1.0, "a burst straight up, vy " + p.getDeltaMovement().y);
+		h.assertTrue(EraOneMk2State.jetsSafe(p), "fall-safe");
+		p.setOnGround(false); // the burst took it off the floor (a mock player has no physics)
 		h.runAfterDelay(5, () -> {
-			h.assertFalse(EraOneMk12State.pounding(p), "landed");
-			near(h, dealt(s), 16f, "16 within 4 blocks");
-			h.assertTrue(dealt(far) < EPS, "nothing 9 blocks out");
+			// over the top: the glide holds the fall to a slow drift
+			p.setDeltaMovement(0, -0.6, 0);
+			p.fallDistance = 20f;
+		});
+		h.runAfterDelay(7, () -> {
+			h.assertTrue(EraOneMk2State.gliding(p), "gliding");
+			h.assertTrue(p.getDeltaMovement().y >= EraOneMk2Moves.BOOT_JETS_GLIDE_FALL - 1.0e-3, "a slow fall, vy " + p.getDeltaMovement().y);
+			h.assertTrue(p.fallDistance == 0f, "no fall damage building up");
+			h.assertTrue(IronManComicKit.byId("e1mk2_boot_jets").cooldownTicks() == 80, "cd 4 s");
+			p.setOnGround(true);
+		});
+		h.runAfterDelay(12, () -> {
+			h.assertFalse(EraOneMk2State.jetsSafe(p), "landed: over");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_hover", timeoutTicks = 160)
-	public void mkTwoBootHoverLastsFiveSeconds(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_searchlight", timeoutTicks = 60)
+	public void mkTwoSearchlightLightsTheWayAndMobsLoseYouOnce(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
-		h.assertTrue(fire(p, mk2(), 3, false), "Boot Hover goes off");
-		h.assertTrue(IronManFlight.isFlying(p) && EraOneMk12State.hovering(p), "airborne on the boot jets");
-		p.setOnGround(false); // the hop took it off the floor (a mock player has no physics; touching down ends a flight)
-		h.runAfterDelay(EraOneMk12State.HOVER_TICKS - 10, () -> {
-			h.assertTrue(IronManFlight.isFlying(p), "still up at 4.5 s");
-			p.fallDistance = 10f;
-		});
-		h.runAfterDelay(EraOneMk12State.HOVER_TICKS - 8, () -> h.assertTrue(p.fallDistance == 0f, "fall-safe while hovering"));
-		h.runAfterDelay(EraOneMk12State.HOVER_TICKS + 3, () -> {
-			h.assertFalse(IronManFlight.isFlying(p), "the jets cut out after 5 s");
-			h.assertFalse(EraOneMk12State.hovering(p), "hover over");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_jetdash")
-	public void mkTwoJetDashHitsFourteen(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(3, 1, 3));
-		h.assertTrue(fire(p, mk2(), 3, true), "Jet Dash goes off");
-		h.assertTrue(IronManDash.dashing(p) && p.getDeltaMovement().x > 0.5, "dashing forward");
-		IronManDash.tick(p); // the suit ticker drives the dash
-		near(h, dealt(s), 14f, "14 to what it passes");
+		Spider s = dummy(h, new BlockPos(5, 1, 3));
+		face(p, 0f);
+		s.setTarget(p);
+		h.assertTrue(fire(p, mk2(), 4, false), "the searchlight comes on");
+		h.assertTrue(EraOneMk2State.searchlight(p) && EraOneMk2Moves.searchlightOn(TonyStark.state(p), "mark_1_v2"), "on (and synced)");
+		var lights = EraOneMk2State.lightPositions(p);
+		h.assertTrue(!lights.isEmpty() && h.getLevel().getBlockState(lights.get(0)).is(Blocks.LIGHT), "a light block ahead");
+		long now = h.getLevel().getGameTime();
+		h.assertTrue(EraOneMk2State.scanBeam(p, now) >= 1, "the spider is in the beam");
+		h.assertTrue(s.getTarget() == null, "it loses you");
+		h.assertTrue(s.hasEffect(MobEffects.GLOWING), "and glows");
+		s.setTarget(p);
+		EraOneMk2State.scanBeam(p, now + 1);
+		h.assertTrue(s.getTarget() == p, "only once: not reset again every tick");
+		h.assertFalse(fire(p, mk2(), 4, false), "pressed again it goes off (no cooldown)");
+		h.assertFalse(EraOneMk2State.searchlight(p) || EraOneMk2Moves.searchlightOn(TonyStark.state(p), "mark_1_v2"), "off");
+		h.assertTrue(EraOneMk2State.lightPositions(p).isEmpty() && h.getLevel().getBlockState(lights.get(0)).isAir(), "the light block is gone");
 		leave(h, p);
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_glare", timeoutTicks = 120)
-	public void mkTwoGoldenGlareBlindsATwelveBlockConeForFourSeconds(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_decoys", timeoutTicks = 200)
+	public void mkTwoImageReproducerDecoysPullAggroForSixSeconds(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(6, 1, 3));
-		Spider behind = dummy(h, new BlockPos(0, 1, 6));
-		face(p, 10f);
+		Spider s = dummy(h, new BlockPos(5, 1, 3));
 		s.setTarget(p);
-		h.assertTrue(fire(p, mk2(), 4, false), "Golden Glare goes off");
-		MobEffectInstance blind = s.getEffect(MobEffects.BLINDNESS);
-		h.assertTrue(blind != null && blind.getDuration() >= EraOneMk12State.GLARE_TICKS - 2, "blinded 4 s");
-		h.assertTrue(s.getTarget() == null && EraOneMk12State.glared(p, s), "it loses you");
-		h.assertFalse(behind.hasEffect(MobEffects.BLINDNESS), "nothing outside the cone");
+		h.assertTrue(fire(p, mk2(), 4, true), "Image Reproducer goes off");
+		var decoys = EraOneMk2State.decoys(p);
+		h.assertTrue(decoys.size() == EraOneMk2Moves.DECOY_COUNT, "two holograms, got " + decoys.size());
+		h.assertTrue(s.getTarget() != null && EraOneMk2State.isDecoyOf(p, s.getTarget()), "the spider goes for a hologram");
+		h.assertFalse(decoys.get(0).hurt(h.getLevel().damageSources().mobAttack(s), 10f), "they can't be hurt");
 		s.setTarget(p);
-		h.runAfterDelay(2, () -> h.assertTrue(s.getTarget() == null, "still dazzled: it cannot pick you again"));
-		h.runAfterDelay(EraOneMk12State.GLARE_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk12State.glared(p, s), "over after 4 s");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_skates", timeoutTicks = 220)
-	public void mkTwoJetSkatesGlideFastForEightSeconds(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		double step = p.getAttributeValue(Attributes.STEP_HEIGHT);
-		h.assertTrue(fire(p, mk2(), 4, true), "Jet Skates go off");
-		MobEffectInstance speed = p.getEffect(MobEffects.MOVEMENT_SPEED);
-		h.assertTrue(speed != null && speed.getAmplifier() == EraOneMk2Moves.SKATES_SPEED_AMP
-				&& speed.getDuration() >= EraOneMk12State.SKATES_TICKS - 2, "Speed IV for 8 s");
-		h.assertTrue(EraOneMk12State.skating(p) && p.getAttributeValue(Attributes.STEP_HEIGHT) >= 1.0, "steps up full blocks");
-		h.runAfterDelay(EraOneMk12State.SKATES_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk12State.skating(p), "over after 8 s");
-			near(h, (float) p.getAttributeValue(Attributes.STEP_HEIGHT), (float) step, "step height back");
+		EraOneMk2State.lureForTests(p);
+		h.assertTrue(EraOneMk2State.isDecoyOf(p, s.getTarget()), "lured back off you while they stand");
+		h.runAfterDelay(EraOneMk2Moves.DECOY_TICKS + 4, () -> {
+			h.assertTrue(EraOneMk2State.decoys(p).isEmpty(), "gone after 6 s");
+			h.assertTrue(s.getTarget() == null, "the spider is left with nothing");
 			leave(h, p);
 			h.succeed();
 		});
@@ -671,12 +748,15 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_shield", timeoutTicks = 140)
-	public void mkTwoMagneticShieldTurnsBackProjectilesForFiveSeconds(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_reverse", timeoutTicks = 100)
+	public void mkTwoReverseMagnetismHitsTenThrowsBackAndDeflects(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider shooter = dummy(h, new BlockPos(6, 1, 3));
-		h.assertTrue(fire(p, mk2(), 5, true), "Magnetic Shield goes off");
-		h.assertTrue(EraOneMk12State.magnetShield(p), "up");
+		Spider s = dummy(h, new BlockPos(3, 1, 3));
+		Spider shooter = dummy(h, new BlockPos(6, 1, 6));
+		h.assertTrue(fire(p, mk2(), 5, true), "Reverse Magnetism goes off");
+		near(h, dealt(s), EraOneMk2Moves.REVERSE_DAMAGE, "10 within 5 blocks");
+		h.assertTrue(s.getDeltaMovement().x > 0.5, "thrown back, vx " + s.getDeltaMovement().x);
+		h.assertTrue(EraOneMk2State.deflecting(p), "deflecting");
 		Arrow arrow = new Arrow(h.getLevel(), p.getX() + 2.5, p.getY() + 1.0, p.getZ(), new ItemStack(Items.ARROW), null);
 		arrow.setOwner(shooter);
 		arrow.setDeltaMovement(-0.2, 0, 0);
@@ -685,31 +765,85 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk2Moves.deflect(p, c) == 1, "the arrow is caught");
 		h.assertTrue(arrow.getDeltaMovement().x > 0.3 && arrow.getOwner() == p, "and turned back (now yours), " + arrow.getDeltaMovement());
 		float f = IronManComicState.incomingFactor(p, mk2(), h.getLevel().damageSources().arrow(arrow, shooter));
-		h.assertTrue(f == 0f, "a projectile never hurts through it");
+		h.assertTrue(f == 0f, "a projectile never hurts while it deflects");
 		near(h, IronManComicState.incomingFactor(p, mk2(), h.getLevel().damageSources().generic()), 1f, "other hits are not stopped");
-		h.runAfterDelay(EraOneMk12State.SHIELD_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk12State.magnetShield(p), "down after 5 s");
+		h.runAfterDelay(EraOneMk2Moves.DEFLECT_TICKS + 3, () -> {
+			h.assertFalse(EraOneMk2State.deflecting(p), "over after 3 s");
 			arrow.discard();
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pound", timeoutTicks = 60)
+	public void mkTwoGroundPoundSixteenFromTheAirTenOnTheGround(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		Spider s = dummy(h, new BlockPos(3, 1, 3));
+		Spider far = dummy(h, new BlockPos(6, 1, 3));
+		// on the ground: a tap of C slams right there, 10 within 3
+		fire(p, mk2(), 6, false);
+		near(h, dealt(s), EraOneMk2Moves.POUND_GROUND_DAMAGE, "10 within 3 on the ground");
+		h.assertTrue(dealt(far) < EPS, "nothing 4+ blocks out");
+		h.assertFalse(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.POUND_ID), "its own cooldown started");
+		h.assertFalse(EraOneMk12State.overloadArmed(p), "a tap is not the overload");
+		// from the air: a dive, 16 within 4, fall-safe
+		clearCooldown(p, EraOneMk2Moves.POUND_ID);
+		s.setHealth(HP);
+		BlockPos air = h.absolutePos(new BlockPos(1, 5, 3));
+		p.teleportTo(air.getX() + 0.5, air.getY(), air.getZ() + 0.5);
+		p.setOnGround(false);
+		h.assertTrue(EraOneMk2Moves.airborne(p), "airborne");
+		fire(p, mk2(), 6, false);
+		h.assertTrue(EraOneMk2State.pounding(p) && p.getDeltaMovement().y < -1.5, "driving down");
+		p.fallDistance = 30f;
+		h.runAfterDelay(2, () -> {
+			h.assertTrue(p.fallDistance == 0f, "fall-safe on the way down");
+			BlockPos floor = h.absolutePos(new BlockPos(1, 1, 3));
+			p.teleportTo(floor.getX() + 0.5, floor.getY(), floor.getZ() + 0.5);
+			p.setOnGround(true);
+		});
+		h.runAfterDelay(5, () -> {
+			h.assertFalse(EraOneMk2State.pounding(p), "landed");
+			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "16 within 4 from the air");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_overload2", timeoutTicks = 260)
-	public void mkTwoReactorOverloadDoublesTheNextHitAndFades(GameTestHelper h) {
+	public void mkTwoHoldCReactorOverloadDoublesTheNextHitAndFades(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(6, 1, 3));
 		face(p, 12f);
-		h.assertTrue(fire(p, mk2(), 6, false), "Reactor Overload goes off");
+		h.assertTrue(EraOneMk2Moves.cKeyForTests(p, mk2(), EraOneMk2Moves.OVERLOAD_HOLD_TICKS), "held 1 s: Reactor Overload");
+		h.assertTrue(EraOneMk12State.overloadArmed(p), "armed");
+		h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.POUND_ID), "the tap's cooldown untouched");
 		h.assertTrue(fire(p, mk2(), 1, false), "Repulsor");
 		near(h, dealt(s), 24f, "the next hit lands x2 (12 x 2)");
 		h.assertFalse(EraOneMk12State.overloadArmed(p), "spent");
-		// armed but unused: it fades after 10 s
-		edge(p, mk2(), "e1mk2_reactor_overload", true);
-		h.runAfterDelay(EraOneMk12State.OVERLOAD_ARMED_TICKS + 3, () -> {
+		h.assertFalse(EraOneMk2Moves.cKeyForTests(p, mk2(), EraOneMk2Moves.OVERLOAD_HOLD_TICKS), "its own 20 s cooldown");
+		// the real key: held down, the overload goes off at the 1 s mark by itself (the release after does nothing)
+		clearCooldown(p, EraOneMk2Moves.OVERLOAD_ID);
+		edge(p, mk2(), EraOneMk2Moves.POUND_ID, true);
+		h.assertTrue(EraOneMk2State.cHeld(p), "C held");
+		h.runAfterDelay(EraOneMk2Moves.OVERLOAD_HOLD_TICKS + 3, () -> {
+			h.assertTrue(EraOneMk12State.overloadArmed(p), "went off while held");
+			edge(p, mk2(), EraOneMk2Moves.POUND_ID, false);
+			h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.POUND_ID), "the release did not pound");
+		});
+		h.runAfterDelay(EraOneMk2Moves.OVERLOAD_HOLD_TICKS + 3 + EraOneMk12State.OVERLOAD_ARMED_TICKS + 3, () -> {
 			h.assertFalse(EraOneMk12State.overloadArmed(p), "faded after 10 s");
 			leave(h, p);
 			h.succeed();
 		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_mk2_passives")
+	public void mkTwoIsLighterThanTheMkOne(GameTestHelper h) {
+		h.assertTrue(IronManSuits.MARK_1_V2.walkSpeedBonus() == 0.0, "normal walking speed, no slowdown");
+		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 7f, "melee +7");
+		h.assertTrue(Math.abs(IronManSuits.MARK_1_V2.absorbShare() - 0.32f) < 1.0e-4, "absorbs 32%");
+		h.assertTrue(IronManEraOne.has("e1mk2_reactor_overload"), "the old C id stays loadable");
+		h.succeed();
 	}
 }

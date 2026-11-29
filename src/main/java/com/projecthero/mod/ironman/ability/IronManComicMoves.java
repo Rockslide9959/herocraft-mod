@@ -78,7 +78,8 @@ public final class IronManComicMoves {
 	static boolean skipsEnergyGate(IronManComicKit.Move m) {
 		// v0.17.7 (user): the Mk I's C pays inside too (tap = Smoke Screen, hold 1 s = Reactor Overload)
 		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id()) || "mk6_energy_shield".equals(m.id())
-				|| "e1mk1_smoke_screen".equals(m.id());
+				|| "e1mk1_smoke_screen".equals(m.id())
+				|| "e1mk2_ground_pound".equals(m.id()); // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
 	}
 
 	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */
