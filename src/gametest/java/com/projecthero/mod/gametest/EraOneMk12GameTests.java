@@ -682,7 +682,10 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneMk1Moves.OVERLOAD_HOLD_TICKS - 6, () -> h.assertFalse(EraOneMk12State.overloadArmed(p), "not yet at 0.7 s"));
 		h.runAfterDelay(EraOneMk1Moves.OVERLOAD_HOLD_TICKS + 3, () -> {
 			h.assertTrue(EraOneMk12State.overloadArmed(p), "held 1 s: the overload goes off while still held");
-			near(h, IronManEnergy.energy(p, "mark_1"), e0 - EraOneMk1Moves.OVERLOAD_ENERGY, "it paid its 50");
+			// the reactor's own 1/s regen may tick once inside the hold window (it did on CI-like loaded runs): allow one step
+			float paid = e0 - IronManEnergy.energy(p, "mark_1");
+			h.assertTrue(paid > EraOneMk1Moves.OVERLOAD_ENERGY - IronManSuits.MARK_1.energyRegenPerSecond() - EPS
+					&& paid < EraOneMk1Moves.OVERLOAD_ENERGY + EPS, "it paid its 50, got " + paid);
 			edge(p, mk1(), EraOneMk1Moves.SMOKE_ID, false);
 			h.assertTrue(TonyStark.abilityReady(p, "mark_1", EraOneMk1Moves.SMOKE_ID), "letting go after the hold is not a Smoke Screen");
 			h.assertFalse(TonyStark.abilityReady(p, "mark_1", EraOneMk1Moves.OVERLOAD_ID), "the overload's 20 s cooldown runs");

@@ -116,12 +116,12 @@ public class SuitCrateBlockGameTests implements FabricGameTest {
 	public void ejectShootsYouOutAndTheSuitFoldsIntoACrateBlock(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setYRot(0f); // facing +Z (south): out of the back is -Z
-		wear(p, "mark_iii");
-		IronManEnergy.setIntegrity(p, "mark_iii", 600f);
-		IronManEnergy.setEnergy(p, "mark_iii", 500f);
+		wear(p, "mark_4"); // v0.17.7: the Mk III folds into a Stark Attache Case now -- the crate eject is tested on the Mk IV
+		IronManEnergy.setIntegrity(p, "mark_4", 600f);
+		IronManEnergy.setEnergy(p, "mark_4", 500f);
 		SuitCrateFoldEntity fold = EraOneEject.eject(p);
 		h.assertTrue(fold != null && !IronManArmor.wearingAnyIronMan(p), "the suit came off and stands on its own");
-		h.assertTrue(fold.stack(1).getItem() instanceof IronManArmorItem a && "mark_iii".equals(a.suitId()), "holding the Mk III");
+		h.assertTrue(fold.stack(1).getItem() instanceof IronManArmorItem a && "mark_4".equals(a.suitId()), "holding the Mk IV");
 		// shot out of the back: backwards and a little up
 		Vec3 v = p.getDeltaMovement();
 		h.assertTrue(v.z < -0.5 && v.y > 0.3 && Math.abs(v.x) < 0.05, "launched out of the back, got " + v);
@@ -143,7 +143,7 @@ public class SuitCrateBlockGameTests implements FabricGameTest {
 			SuitCrateBlockEntity be = findCrateBlock(h);
 			h.assertTrue(be != null, "a Suit Crate block stands where the suit stood");
 			h.assertTrue(be.getBlockPos().distManhattan(h.absolutePos(new BlockPos(2, 1, 4))) <= 2, "next to the eject spot: " + be.getBlockPos());
-			h.assertTrue(be.mask() == 15 && "mark_iii".equals(be.suitId()), "all four Mk III pieces inside");
+			h.assertTrue(be.mask() == 15 && "mark_4".equals(be.suitId()), "all four Mk IV pieces inside");
 			h.assertTrue(Math.abs(be.integrity() - 600f) < 0.01f, "with the suit's integrity, got " + be.integrity());
 			h.assertTrue(be.energy() >= 500f && be.energy() <= 502f, "and its energy, got " + be.energy());
 			h.assertTrue(be.getBlockState().getValue(SuitCrateBlock.FACING) == Direction.SOUTH, "facing the way the suit faced");
