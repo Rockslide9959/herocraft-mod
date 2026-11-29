@@ -262,10 +262,11 @@ final class IronManComicFx {
 
 	/** A single-target palm repulsor shot at the aim (the lock first). */
 	static LivingEntity repulsor(ServerPlayer p, float damage, double range, int kind) {
-		Vec3 from = palm(p);
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		Vec3 from = RepulsorArm.palm(p, left);
 		List<LivingEntity> hits = beam(p, from, IronManTargeting.aim(p, from, p.getLookAngle(), range), range, 0.6, false, kind,
 				damage, 0.9);
-		IronManAbilityFx.play(p, IronManAbilityFx.REPULSOR, 10);
+		IronManAbilityFx.play(p, RepulsorArm.pose(left), 10);
 		IronManSounds.move(p, IronManSounds.REPULSOR_BLAST, 0.9f, 1.0f + p.getRandom().nextFloat() * 0.1f);
 		LivingEntity e = hits.isEmpty() ? null : hits.get(0);
 		if (e != null) {

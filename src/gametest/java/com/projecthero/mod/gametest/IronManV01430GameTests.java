@@ -18,7 +18,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
-/** v0.14.30: flat flight drains, the Mark 5 Suitcase unfolding onto a Suit Platform, and no hand-equipping Iron Man armour. */
+/** v0.14.30: flat flight drains, the Mark 5 Suitcase unfolding onto a Suit Platform, and hand-equipping Iron Man armour (blocked in v0.14.30, allowed again in v0.17.7). */
 public class IronManV01430GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -41,35 +41,34 @@ public class IronManV01430GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.17.7 (user): Iron Man armour goes on like vanilla armour (was v0.14.30: not by hand). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void ironManArmourCannotBeEquippedByHand(GameTestHelper h) {
+	public void ironManArmourEquipsByHandLikeVanilla(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
 		TonyStark.grant(p);
 		p.getInventory().clearContent();
 		ItemStack helmet = new ItemStack(IronManItems.armor("mark_iii", ArmorItem.Type.HELMET));
-		// inventory armour slots 5..8 (helmet .. boots) refuse it -- drag, shift-click and hot-key swap all check mayPlace
-		h.assertFalse(p.inventoryMenu.getSlot(5).mayPlace(helmet), "the helmet slot refuses an Iron Man helmet");
-		h.assertTrue(p.inventoryMenu.getSlot(5).mayPlace(new ItemStack(net.minecraft.world.item.Items.IRON_HELMET)),
-				"ordinary armour still goes in");
-		// right-click use does nothing
+		// inventory armour slots 5..8 (helmet .. boots) take it -- drag, shift-click and hot-key swap all check mayPlace
+		h.assertTrue(p.inventoryMenu.getSlot(5).mayPlace(helmet), "the helmet slot takes an Iron Man helmet");
+		h.assertFalse(p.inventoryMenu.getSlot(6).mayPlace(helmet), "but only the helmet slot (vanilla slot check)");
+		// right-click puts it on
 		p.setItemInHand(InteractionHand.MAIN_HAND, helmet);
-		helmet.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
-		h.assertTrue(p.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "right-click must not strap the helmet on");
-		h.assertTrue(p.getMainHandItem().getItem() == IronManItems.armor("mark_iii", ArmorItem.Type.HELMET), "the helmet stays in hand");
+		var r = p.getMainHandItem().use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+		p.setItemInHand(InteractionHand.MAIN_HAND, r.getObject()); // what the use hands back goes in the hand (as vanilla does)
+		h.assertTrue(p.getItemBySlot(EquipmentSlot.HEAD).getItem() == IronManItems.armor("mark_iii", ArmorItem.Type.HELMET), "right-click straps the helmet on");
+		h.assertTrue(r.getResult().consumesAction() && (p.isCreative() || p.getMainHandItem().isEmpty()), "and it left the hand (no copy outside creative)");
 		h.succeed();
 	}
 
-	/** v0.14.31: Iron Man armour can't be taken off by hand in survival either. */
+	/** v0.17.7 (user): and it comes off by hand again (was v0.14.31: not by hand). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void ironManArmourCannotBeRemovedByHand(GameTestHelper h) {
+	public void ironManArmourComesOffByHand(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
 		TonyStark.grant(p);
 		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor("mark_iii", ArmorItem.Type.HELMET)));
-		h.assertFalse(p.inventoryMenu.getSlot(5).mayPickup(p), "a worn Iron Man helmet can't be picked out of its slot");
-		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
-		h.assertTrue(p.inventoryMenu.getSlot(5).mayPickup(p), "ordinary armour still comes off");
+		h.assertTrue(p.inventoryMenu.getSlot(5).mayPickup(p), "a worn Iron Man helmet can be picked out of its slot");
 		h.succeed();
 	}
 

@@ -33,6 +33,9 @@ final class IronManMk3Visuals {
 		switch (anim) {
 			case IronManAbilityFx.MK3_REPULSOR -> muzzle(vc, glow, pose, eye.add(look.scale(0.9)).add(right.scale(0.3)).add(0, -0.35, 0), look, age,
 					0.8f, cam);
+			// v0.17.7 (user): the shot from the left palm
+			case IronManAbilityFx.MK3_REPULSOR_LEFT -> muzzle(vc, glow, pose, eye.add(look.scale(0.9)).add(right.scale(-0.3)).add(0, -0.35, 0), look,
+					age, 0.8f, cam);
 			case IronManAbilityFx.MK3_BARRAGE -> {
 				float k = (age % 4f) / 4f;
 				boolean rightHand = ((int) (age / 4f)) % 2 == 0;

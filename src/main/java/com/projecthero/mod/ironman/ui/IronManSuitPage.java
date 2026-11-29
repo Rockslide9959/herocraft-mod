@@ -354,7 +354,7 @@ public final class IronManSuitPage {
 			out.add(bullet(Component.translatable(P + "passive.no_flight")));
 		}
 		out.add(bullet(Component.translatable(P + "passive.armour")));
-		out.add(bullet(Component.translatable(P + "passive.strength", fmt(suit.strengthBonus()),
+		out.add(bullet(Component.translatable(P + "passive.strength", fmt(suit.strengthBonus()), fmt(suit.strengthBonus()),
 				roman(IronManPassives.hasteAmplifier(suit) + 1))));
 		if (suit.eraOne()) {
 			out.add(bullet(Component.translatable(P + "passive.repair_gantry")));

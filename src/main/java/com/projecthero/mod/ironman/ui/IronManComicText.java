@@ -92,7 +92,8 @@ public final class IronManComicText {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight_hover", fmt(suit.flightNormalBps())).getString();
 		}
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.flight"), flight));
-		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.melee"), "+" + fmt(suit.strengthBonus())));
+		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.melee"), // v0.17.7 (user): MeleeBonus N
+				Component.translatable("screen.projecthero.ironman_comic.melee_value", fmt(suit.strengthBonus()), fmt(suit.strengthBonus())).getString()));
 		String repair = suit.eraOne() ? Component.translatable("screen.projecthero.ironman_comic.repair_gantry").getString() // v0.16.7
 				: suit.selfRepairPerSecond() > 0f
 				? Component.translatable("screen.projecthero.ironman_comic.repair_self", fmt(suit.selfRepairPerSecond())).getString()

@@ -260,6 +260,7 @@
       "com.projecthero.mod.gametest.EraOneMk5GameTests",
       "com.projecthero.mod.gametest.EraOneMk12GameTests",
       "com.projecthero.mod.gametest.IronManEraOneArmourGameTests",
+      "com.projecthero.mod.gametest.IronManEquipMeleeV0177GameTests",
       "com.projecthero.mod.gametest.IronManEraOneCoreGameTests",
       "com.projecthero.mod.gametest.SuitCrateBlockGameTests",
       "com.projecthero.mod.gametest.V01511MiscGameTests",

@@ -115,7 +115,7 @@ public final class IronManSuitCompare {
 		return switch (stat) {
 			case INTEGRITY -> String.valueOf(Math.round(v));
 			case ABSORB, CONDITION -> Math.round(v) + "%";
-			case MELEE -> "+" + trim(v);
+			case MELEE -> trim(v); // v0.17.7 (user): the bare punch N (a weapon: its damage + N)
 			case REPAIR -> v <= 0f ? "--" : trim(v) + "/s";
 			case FLIGHT -> Math.round(v) + " b/s";
 		};

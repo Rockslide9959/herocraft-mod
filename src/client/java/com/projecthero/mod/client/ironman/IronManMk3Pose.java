@@ -28,6 +28,13 @@ public final class IronManMk3Pose {
 				set(m.leftArm, w, 0.25f, 0f, -0.15f);
 				m.body.yRot = Mth.lerp(w, m.body.yRot, -0.12f);
 			}
+			case IronManAbilityFx.MK3_REPULSOR_LEFT -> {
+				// v0.17.7 (user): the mirror -- the left palm fires (the hand is picked 50/50 per shot on the server)
+				float kick = t < 4 ? (4 - t) / 4f * 0.4f : 0f;
+				set(m.leftArm, w, aimX - kick, aimY + 0.06f, 0f);
+				set(m.rightArm, w, 0.25f, 0f, 0.15f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, 0.12f);
+			}
 			case IronManAbilityFx.MK3_BARRAGE -> {
 				// both palms out, alternating kicks (right on even beats, left on odd)
 				float beat = t % 4f;

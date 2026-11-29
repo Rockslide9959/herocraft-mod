@@ -25,6 +25,8 @@ public final class IronManAbilityFx {
 	public static final int FLARE = 9;
 	public static final int MISSILES = 10;
 	public static final int ROCKET = 11;
+	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (the hand is picked 50/50 per shot, ability.RepulsorArm). */
+	public static final int REPULSOR_LEFT = 12;
 	/** v0.14.27 (agent C): the Shift+R repulsor dash ({@code IronManDash}). */
 	public static final int DASH = 20;
 	/** v0.14.27 (agent C): the sonic clap ({@code IronManSonicClap}). */
@@ -209,6 +211,8 @@ public final class IronManAbilityFx {
 	public static final int MK3_OVERLOAD_CHARGE = 193;
 	/** Attache Fold / unfold (held): the case in the right hand, the left hand on the latches. */
 	public static final int MK3_ATTACHE = 194;
+	/** v0.17.7 (user): {@link #MK3_REPULSOR} fired from the LEFT palm (ability.RepulsorArm). */
+	public static final int MK3_REPULSOR_LEFT = 195;
 	public static final int MK3_SHOT_TICKS = 10;
 	public static final int MK3_PUNCH_TICKS = 10;
 	public static final int MK3_SLAM_TICKS = 16;
@@ -221,7 +225,7 @@ public final class IronManAbilityFx {
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk III moveset poses ({@link #MK3_REPULSOR}..{@link #MK3_ATTACHE})? */
 	public static boolean isMkThreePose(int anim) {
-		return anim >= MK3_REPULSOR && anim <= MK3_ATTACHE;
+		return anim >= MK3_REPULSOR && anim <= MK3_REPULSOR_LEFT; // v0.17.7: the left-hand Repulsor Ray is the last one
 	}
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */

@@ -82,6 +82,7 @@ public class IronManFoldPolishGameTests implements FabricGameTest {
 			}
 			h.assertFalse(IronManArmorItem.packLoose(p, form.suitId()), form.suitId() + ": three pieces must not pack");
 			loose(p, form.suitId());
+			p.setShiftKeyDown(true); // v0.17.7 (user): plain right-click equips now; packing is Shift + right-click
 			var r = p.getInventory().getSelected().getItem().use(h.getLevel(), p, InteractionHand.MAIN_HAND);
 			h.assertTrue(r.getResult().consumesAction(), form.suitId() + ": right-clicking a loose piece packs them");
 			h.assertTrue(count(p, packed) == 1, form.suitId() + ": one " + BuiltInRegistries.ITEM.getKey(packed) + " made");

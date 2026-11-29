@@ -147,7 +147,7 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 		for (IronManSuit s : new IronManSuit[] { m6, m7 }) {
 			String id = s.id();
 			h.assertTrue(s.targeting() && s.waterBreathing(), id + ": targeting, water breathing");
-			h.assertTrue(s.strengthBonus() == 9f, id + ": +9 melee");
+			h.assertTrue(s.strengthBonus() == ("mark_6".equals(id) ? 9f : 7f), id + ": melee 9 / 7 (v0.17.7 user)");
 			h.assertFalse(s.hurtRegeneration(), id + ": no Regeneration-while-hurt any more");
 			for (int slot = 1; slot <= 5; slot++) {
 				h.assertTrue(comic[slot - 1].equals(s.abilityInSlot(slot)), id + " slot " + slot + " is the comic kit");
