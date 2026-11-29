@@ -662,6 +662,20 @@ public final class IronManHud {
 				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk2.skates_tag").getString());
 			}
 		}
+		// v0.17.7 round 2 (user) Mk II: Shift+X held fills the X cell over the 2 s to the Jet Skates toggle (like hold-C); a quick
+		// Shift+X (the Magnetic Swing) never shows it
+		if (com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 3) {
+			boolean xDown = Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[2].isDown();
+			if (!xDown) {
+				mk2XHeldSince = -1L;
+			} else if (mk2XHeldSince < 0L && shift || mk2XHeldSince > now) {
+				mk2XHeldSince = now;
+			}
+			long held = mk2XHeldSince < 0L ? 0L : now - mk2XHeldSince;
+			if (held >= 4 && !offline) {
+				hold(s, i, Math.min(1f, held / (float) com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_HOLD_TICKS));
+			}
+		}
 		if (boostArmed && com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
 			VanillaHudExtras.tint(s, i, 0x40FF8020); // v0.16.7 (user): orange while the Flight Boost runs
 		}
@@ -681,9 +695,17 @@ public final class IronManHud {
 			s.g.pose().popPose();
 		}
 		// v0.16.7: a row of the shared move list (tap move, its Shift move, the cooldown)
+		// v0.17.7 round 2 (user) Mk II X: "Boot Jets | Magnetic Swing / hold 2 s: Jet Skates"
+		Component shiftName = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SWING_ID.equals(kitKey.shift().id())
+				? Component.translatable("hud.projecthero.ironman.e1mk2.x_shift_move", Component.translatable(kitKey.shift().nameKey()),
+						Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_ID))
+				: Component.translatable(kitKey.shift().nameKey());
 		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable(kitKey.tap().nameKey()),
-				Component.translatable(kitKey.shift().nameKey()), left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
+				shiftName, left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
 	}
+
+	/** v0.17.7 round 2 (user): the game time this client started holding Shift+X on the Mk II, or -1. */
+	private static long mk2XHeldSince = -1L;
 
 	/**
 	 * v0.16.7 (user) Era I / II: the C key. Plain: the tap move (icon, cooldown sweep) like any kit key; a hold-C suit

@@ -80,6 +80,9 @@ public final class IronManComicMoves {
 		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id()) || "mk6_energy_shield".equals(m.id())
 				|| "e1mk1_smoke_screen".equals(m.id())
 				|| "e1mk2_ground_pound".equals(m.id()) // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
+				// v0.17.7 round 2 (user): the Mk II's X (Boot Jets + the mid-air re-boost) and Shift+X (tap Magnetic Swing, hold 2 s
+				// Jet Skates) pay inside
+				|| "e1mk2_boot_jets".equals(m.id()) || "e1mk2_magnetic_swing".equals(m.id())
 				// v0.17.7 (user): the Mk III's C (tap Turbo Ram, hold Reactor Overload) pays inside; the Power Tap is the recharge
 				// (free, and it must work on a browned-out reactor)
 				|| "e1mk3_turbo_ram".equals(m.id()) || "e1mk3_power_tap".equals(m.id());

@@ -90,10 +90,22 @@ public final class EraOneMk2State {
 		/** Jet Skates: out (since when). */
 		boolean skates;
 		long skatesSince;
-		/** Boot Jets: when they fired, when the glide started (0 = rising), fall-safe until. */
+		/** Boot Jets: when they fired, when the glide started (0 = rising), fall-safe until, the one re-boost used. */
 		long jetsStart;
 		long jetsGlideStart;
 		long jetsSafeUntil;
+		boolean jetsReboosted;
+		/** v0.17.7 round 2 (user) the Shift+X key (tap = Magnetic Swing, hold 2 s = Jet Skates toggle). */
+		long xDownAt;
+		boolean xHeld;
+		boolean xHoldDone;
+		/** Magnetic Swing: on the tether (anchor, rope length, its own tick clock and velocity), fall-safe until. */
+		boolean swinging;
+		Vec3 swingAnchor;
+		double swingRope;
+		int swingTick;
+		Vec3 swingVel = Vec3.ZERO;
+		long swingSafeUntil;
 		/** Chest Searchlight: on, its light blocks, and when each mob may be made to lose you again. */
 		boolean light;
 		final List<Light> lights = new ArrayList<>();
@@ -112,7 +124,7 @@ public final class EraOneMk2State {
 
 		boolean idle(long now) {
 			return chargeStart == 0L && !charging && chargeSafeUntil <= now && !skates && jetsSafeUntil <= now && !light && lights.isEmpty()
-					&& decoys.isEmpty() && deflectUntil <= now && !pounding && !cHeld;
+					&& decoys.isEmpty() && deflectUntil <= now && !pounding && !cHeld && !xHeld && !swinging && swingSafeUntil <= now;
 		}
 	}
 
@@ -186,6 +198,24 @@ public final class EraOneMk2State {
 	public static boolean gliding(ServerPlayer p) {
 		Rt r = peek(p);
 		return r != null && r.jetsGlideStart != 0L && r.jetsSafeUntil > p.level().getGameTime();
+	}
+
+	/** v0.17.7 round 2: on the Magnetic Swing's tether right now. */
+	public static boolean swinging(ServerPlayer p) {
+		Rt r = peek(p);
+		return r != null && r.swinging;
+	}
+
+	/** v0.17.7 round 2: fall-safe after a Magnetic Swing (on the tether or until the landing). */
+	public static boolean swingSafe(ServerPlayer p) {
+		Rt r = peek(p);
+		return r != null && (r.swinging || r.swingSafeUntil > p.level().getGameTime());
+	}
+
+	/** v0.17.7 round 2: is Shift+X held down right now (pressed, not yet released)? */
+	public static boolean xHeld(ServerPlayer p) {
+		Rt r = peek(p);
+		return r != null && r.xHeld;
 	}
 
 	public static boolean searchlight(ServerPlayer p) {
@@ -302,6 +332,18 @@ public final class EraOneMk2State {
 		if (r.cHeld) {
 			EraOneMk2Moves.cHoldTick(p, suit, r, now);
 		}
+		if (r.xHeld) {
+			EraOneMk2Moves.xHoldTick(p, r, now);
+		}
+		if (r.swinging) {
+			r.swinging = EraOneMk2Moves.swingTick(p, r, now);
+		}
+		if (r.swingSafeUntil > now) {
+			p.resetFallDistance();
+			if (!r.swinging && now - (r.swingSafeUntil - EraOneMk2Moves.SWING_SAFE_TICKS) > 4 && (p.onGround() || p.isInWater())) {
+				r.swingSafeUntil = 0L;
+			}
+		}
 		if (r.pounding) {
 			EraOneMk2Moves.poundTick(p, r, now);
 		}
@@ -404,20 +446,13 @@ public final class EraOneMk2State {
 			autoFold(p, r, "flying");
 			return;
 		}
+		// v0.17.7 round 2 (user): the push-off sparks, flame and scrape are timed to each stride on every viewer's client
+		// (IronManMk2SkatesLayer.clientTick); here only a faint gold wake behind the heels
 		ServerLevel level = p.serverLevel();
 		double speed = p.getDeltaMovement().horizontalDistance();
-		if (p.onGround() && speed > 0.05 && now % 2 == 0) {
-			Vec3 back = EraOneMk1Moves.flatLook(p).scale(-0.35);
-			double x = p.getX() + back.x, z = p.getZ() + back.z;
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, p.getY() + 0.05, z, 2, 0.15, 0.0, 0.15, 0.06);
-			level.sendParticles(ParticleTypes.SMALL_FLAME, x, p.getY() + 0.1, z, 1, 0.1, 0.0, 0.1, 0.0);
-			level.sendParticles(EraOneMk2Moves.GOLD_SMALL, x, p.getY() + 0.1, z, 1, 0.15, 0.0, 0.15, 0.0);
-		}
-		if (p.onGround() && speed > 0.05 && now % 8 == 0) {
-			IronManSounds.play(p, SoundEvents.MINECART_RIDING, 0.12f, 1.8f);
-		}
-		if (p.onGround() && speed > 0.05 && now % 10 == 5) {
-			IronManSounds.loop(p, IronManSounds.THRUSTER, 0.25f, 1.7f);
+		if (p.onGround() && speed > 0.05 && now % 4 == 0) {
+			Vec3 back = EraOneMk1Moves.flatLook(p).scale(-0.4);
+			level.sendParticles(EraOneMk2Moves.GOLD_SMALL, p.getX() + back.x, p.getY() + 0.1, p.getZ() + back.z, 1, 0.15, 0.0, 0.15, 0.0);
 		}
 	}
 
@@ -437,27 +472,64 @@ public final class EraOneMk2State {
 			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY(), p.getZ(), 5, 0.12, 0.05, 0.12, 0.02);
 			level.sendParticles(EraOneMk2Moves.GOLD_SMALL, p.getX(), p.getY(), p.getZ(), 2, 0.15, 0.05, 0.15, 0.0);
 		}
-		if (r.jetsGlideStart == 0L && age > 3 && p.getDeltaMovement().y <= 0.0) {
+		// the apex: the server's own copy of the velocity can lag the client's, so the rise's predicted length counts too
+		if (r.jetsGlideStart == 0L && age > 3 && (p.getDeltaMovement().y <= 0.0 || age >= riseTicks(r.jetsReboosted
+				? EraOneMk2Moves.BOOT_JETS_REBOOST_VY : EraOneMk2Moves.BOOT_JETS_VY))) {
 			r.jetsGlideStart = now; // the apex: the glide starts
 			IronManComicAccess.pose(p, IronManAbilityFx.MK2_GLIDE, EraOneMk2Moves.BOOT_JETS_GLIDE_TICKS);
 			IronManSounds.play(p, IronManSounds.THRUSTER, 0.5f, 1.4f);
 		}
-		if (r.jetsGlideStart != 0L && now - r.jetsGlideStart < EraOneMk2Moves.BOOT_JETS_GLIDE_TICKS && !p.onGround() && !p.isInWater()) {
-			// slow fall + a drift where you look (the boots trimming)
-			Vec3 v = p.getDeltaMovement();
-			Vec3 drift = EraOneMk1Moves.flatLook(p).scale(EraOneMk2Moves.BOOT_JETS_GLIDE_DRIFT);
-			Vec3 nv = new Vec3(v.x * 0.6 + drift.x * 0.4, Math.max(v.y, EraOneMk2Moves.BOOT_JETS_GLIDE_FALL), v.z * 0.6 + drift.z * 0.4);
-			if (nv.distanceToSqr(v) > 1.0e-4) {
+		if (r.jetsGlideStart != 0L && now - r.jetsGlideStart < EraOneMk2Moves.BOOT_JETS_GLIDE_TICKS && !p.onGround() && !p.isInWater()
+				&& !r.swinging) {
+			IronManAbilityFx.hold(p, IronManAbilityFx.MK2_GLIDE);
+			Vec3 nv = glideVelocity(p.getDeltaMovement(), p.getLookAngle(), p.getXRot());
+			if (nv.distanceToSqr(p.getDeltaMovement()) > 1.0e-5) {
 				IronManComicAccess.launch(p, nv);
 			}
 			if (now % 3 == 0) {
 				level.sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getY() - 0.05, p.getZ(), 2, 0.1, 0.02, 0.1, 0.0);
+				level.sendParticles(EraOneMk2Moves.GOLD_SMALL, p.getX(), p.getY(), p.getZ(), 1, 0.1, 0.02, 0.1, 0.0);
+			}
+			if (now % 12 == 0) {
+				IronManSounds.loop(p, IronManSounds.THRUSTER, 0.3f, 1.5f);
 			}
 		}
 		if (age > 6 && (p.onGround() || p.isInWater())) {
 			r.jetsSafeUntil = 0L;
 			r.jetsGlideStart = 0L;
 		}
+	}
+
+	/**
+	 * v0.17.7 round 2 (user): one tick of the Boot Jets' glide -- the horizontal velocity turns toward the look
+	 * ({@code BOOT_JETS_GLIDE_TURN} of the way a tick) at the glide speed, the fall held to {@code BOOT_JETS_GLIDE_FALL}; looking
+	 * well down ({@code BOOT_JETS_DIVE_FROM_DEG}..{@code _FULL_DEG}) trades height for speed, down to {@code BOOT_JETS_DIVE_FALL}.
+	 * Public for the tests.
+	 */
+	/** Ticks a jump at {@code vy} rises for (vanilla gravity 0.08 and drag 0.98 a tick). */
+	static int riseTicks(double vy) {
+		int n = 0;
+		while (vy > 0 && n < 60) {
+			vy = (vy - 0.08) * 0.98;
+			n++;
+		}
+		return n;
+	}
+
+	public static Vec3 glideVelocity(Vec3 v, Vec3 look, float pitchDeg) {
+		double dive = Math.max(0.0, Math.min(1.0, (pitchDeg - EraOneMk2Moves.BOOT_JETS_DIVE_FROM_DEG)
+				/ (EraOneMk2Moves.BOOT_JETS_DIVE_FULL_DEG - EraOneMk2Moves.BOOT_JETS_DIVE_FROM_DEG)));
+		double speed = EraOneMk2Moves.BOOT_JETS_GLIDE_SPEED + (EraOneMk2Moves.BOOT_JETS_DIVE_SPEED - EraOneMk2Moves.BOOT_JETS_GLIDE_SPEED) * dive;
+		double fall = EraOneMk2Moves.BOOT_JETS_GLIDE_FALL + (EraOneMk2Moves.BOOT_JETS_DIVE_FALL - EraOneMk2Moves.BOOT_JETS_GLIDE_FALL) * dive;
+		Vec3 flat = new Vec3(look.x, 0, look.z);
+		flat = flat.lengthSqr() < 1.0e-4 ? Vec3.ZERO : flat.normalize().scale(speed);
+		double k = EraOneMk2Moves.BOOT_JETS_GLIDE_TURN;
+		double vy0 = Math.min(v.y, 0.0);
+		double vy = Math.max(vy0, fall);
+		if (dive > 0) {
+			vy = Math.max(fall, Math.min(vy, fall * 0.6 + vy0 * 0.4)); // nosing down pulls the fall toward the dive rate
+		}
+		return new Vec3(v.x + (flat.x - v.x) * k, vy, v.z + (flat.z - v.z) * k);
 	}
 
 	// ------------------------------------------------------------------ chest searchlight
@@ -673,6 +745,9 @@ public final class EraOneMk2State {
 		r.charging = false;
 		r.chargeSafeUntil = 0L;
 		r.cHeld = false;
+		r.xHeld = false;
+		r.swinging = false;
+		r.swingSafeUntil = 0L;
 		r.pounding = false;
 		r.jetsSafeUntil = 0L;
 		r.deflectUntil = 0L;

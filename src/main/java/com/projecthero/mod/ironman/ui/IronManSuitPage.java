@@ -37,7 +37,7 @@ public final class IronManSuitPage {
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
-			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID);
+			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1"); // v0.17.7: mark_1 = HEAT
 
@@ -212,6 +212,14 @@ public final class IronManSuitPage {
 			if (key.shift() != null) {
 				move(out, suit, "[Shift+" + label + "]", key.shift());
 			}
+			if (slot == 3 && EraOneMk2Moves.SUIT.equals(suit.id())) {
+				// v0.17.7 round 2 (user): the Mk II's Shift+X held 2 s = the Jet Skates toggle (1 energy a second, no cooldown)
+				IronManComicKit.Move skates = IronManComicKit.byId(EraOneMk2Moves.SKATES_ID);
+				line(out, Component.translatable(P + "move.shift_hold_s", label, EraOneMk2Moves.SKATES_HOLD_TICKS / 20).getString(),
+						Component.translatable("hud.projecthero.ironman.comic." + EraOneMk2Moves.SKATES_ID),
+						stats(0f, 0, 0f, skates == null ? 0f : IronManComicKit.energyPerSecond(skates.id()), false),
+						"projecthero.guide.iron_man.comic." + EraOneMk2Moves.SKATES_ID);
+			}
 			if (slot == 6) {
 				// the C key's extras: the hold moves, then Shift+C
 				if ("mark_1".equals(suit.id())) {
@@ -292,6 +300,14 @@ public final class IronManSuitPage {
 			case EraOneMk2Moves.POUND_ID -> { // v0.17.7 (user): the Mk II's C tap keeps its own cooldown / energy
 				cd = EraOneMk2Moves.POUND_COOLDOWN_TICKS;
 				cost = EraOneMk2Moves.POUND_ENERGY;
+			}
+			case EraOneMk2Moves.BOOT_JETS_ID -> { // v0.17.7 round 2 (user): the Mk II's X keeps its own cooldown / energy (the re-boost)
+				cd = EraOneMk2Moves.BOOT_JETS_COOLDOWN_TICKS;
+				cost = EraOneMk2Moves.BOOT_JETS_ENERGY;
+			}
+			case EraOneMk2Moves.SWING_ID -> { // v0.17.7 round 2 (user): the Mk II's Shift+X tap keeps its own cooldown / energy
+				cd = EraOneMk2Moves.SWING_COOLDOWN_TICKS;
+				cost = EraOneMk2Moves.SWING_ENERGY;
 			}
 			case EraOneMk3Moves.RAM_ID -> { // v0.17.7 (user): the Mk III's C tap keeps its own cooldown / energy
 				cd = EraOneMk3Moves.TURBO_RAM_COOLDOWN_TICKS;

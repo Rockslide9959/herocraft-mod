@@ -38,10 +38,15 @@ public abstract class ItemInHandRendererIronManMk2Mixin {
 			return;
 		}
 		boolean main = hand == InteractionHand.MAIN_HAND;
+		// v0.17.7 round 2 (user): the skating sway (no move playing) only moves the main hand and keeps vanilla's punch swing
+		float move = IronManMk2FirstPerson.moveWeight(player);
+		if (move <= 0.001f && !main) {
+			return;
+		}
 		HumanoidArm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
 		pose.pushPose();
 		IronManMk2FirstPerson.apply(player, arm, partialTick, pose);
-		float keep = 1f - Math.min(1f, w);
+		float keep = 1f - Math.min(1f, move);
 		renderPlayerArm(pose, buffers, light, main ? equipProgress * keep : 0f, main ? swingProgress * keep : 0f, arm);
 		pose.popPose();
 		ci.cancel();
