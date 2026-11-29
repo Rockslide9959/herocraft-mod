@@ -106,6 +106,7 @@ public final class IronManEraOne {
 	public static void initialize() {
 		bootstrap();
 		EraOneEject.initialize(); // v0.16.7 (user): no fall damage while shot out of the back of an ejected suit
+		EraOneAttache.initialize(); // v0.17.7 (user): the Mk III's attache case unfold
 	}
 
 	public static boolean has(String moveId) {

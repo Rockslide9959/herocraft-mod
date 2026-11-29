@@ -187,27 +187,27 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		ServerPlayer p = tony(h);
 		IronManSuit suit = IronManSuits.MARK_III;
 		wear(p, "mark_iii");
-		IronManComicKit.Move unibeam = IronManComicKit.byId("e1mk3_unibeam");
+		IronManComicKit.Move dive = IronManComicKit.byId("e1mk3_dive_strike");
 		IronManComicKit.Move repulsor = IronManComicKit.byId("e1mk3_repulsor");
-		float beamCost = IronManComicKit.energyCost(unibeam.id()), boltCost = IronManComicKit.energyCost(repulsor.id());
-		float start = beamCost - 1f; // just short of a unibeam (v0.16.7: the costs are read from the kit, not hard-coded)
+		float beamCost = IronManComicKit.energyCost(dive.id()), boltCost = IronManComicKit.energyCost(repulsor.id());
+		float start = beamCost - 1f; // just short of a Dive Strike (v0.16.7: the costs are read from the kit, not hard-coded)
 		IronManEnergy.setEnergy(p, "mark_iii", start);
-		h.assertFalse(IronManEraOne.canPay(p, suit, unibeam), "just short of a unibeam can't pay it (LOW POWER)");
+		h.assertFalse(IronManEraOne.canPay(p, suit, dive), "just short of a Dive Strike can't pay it (LOW POWER)");
 		h.assertTrue(boltCost < start && IronManEraOne.canPay(p, suit, repulsor), "but pays a repulsor");
 		IronManEraOne.pay(p, suit, repulsor);
 		float after = start - boltCost;
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - after) < 1e-3f, "paid the repulsor, got " + IronManEnergy.energy(p, "mark_iii"));
-		// a held move drains its per-second cost each tick (the tractor beam)
-		float perTick = IronManComicKit.energyPerSecond("e1mk3_tractor_beam") / 20f;
-		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, "e1mk3_tractor_beam"), "drains while there is energy");
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - (after - perTick)) < 1e-3f, "the beam's per-second cost a tick");
+		// a held move drains its per-second cost each tick (the Hover Lock)
+		float perTick = IronManComicKit.energyPerSecond("e1mk3_hover_lock") / 20f;
+		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock"), "drains while there is energy");
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - (after - perTick)) < 1e-3f, "the lock's per-second cost a tick");
 		// run it dry: brownout
 		IronManEnergy.setEnergy(p, "mark_iii", perTick * 1.5f); // one tick's worth and a half: the second tick runs dry
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_tractor_beam") && IronManEraOne.drainTick(p, suit, "e1mk3_tractor_beam"),
+		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock") && IronManEraOne.drainTick(p, suit, "e1mk3_hover_lock"),
 				"the drain stops the move once the reactor is dry");
 		h.assertTrue(IronManEnergy.energy(p, "mark_iii") == 0f && IronManEnergy.brownedOut(p, "mark_iii"), "0 energy = BROWNOUT");
 		h.assertFalse(IronManEraOne.canPay(p, suit, repulsor), "no moves while browned out");
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_targeting_hud"), "no toggles either");
+		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_radar_pulse"), "no toggles either");
 		// armour + absorb still work while browned out
 		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, h.getLevel().damageSources().generic(), 10f) < 10f,
 				"a browned-out suit still absorbs");
@@ -400,17 +400,17 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void holdingShiftCEjectsTheSuitIntoACrate(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		wear(p, "mark_iii");
-		IronManEnergy.setIntegrity(p, "mark_iii", 0f); // even a wrecked suit ejects
-		IronManEnergy.setEnergy(p, "mark_iii", 400f);
+		wear(p, "mark_4"); // v0.17.7 (user): the Mk IV -- the Mk III folds into its attache case instead (EraOneMk3GameTests)
+		IronManEnergy.setIntegrity(p, "mark_4", 0f); // even a wrecked suit ejects
+		IronManEnergy.setEnergy(p, "mark_4", 400f);
 		p.setShiftKeyDown(true);
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_III, true);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, true);
 		h.assertTrue(EraOneEject.holding(p), "the hold started");
 		// a release before 3 s cancels
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_III, false);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, false);
 		h.assertFalse(EraOneEject.holding(p), "released = cancelled");
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_III, true);
-		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_iii"), "still on at 1.5 s"));
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, true);
+		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_4"), "still on at 1.5 s"));
 		h.succeedWhen(() -> {
 			h.assertFalse(wearingAny(p), "the suit came off");
 			// v0.16.7 (user): the empty suit stands, then folds into a Suit Crate BLOCK (SuitCrateBlockGameTests has the rest)
@@ -420,12 +420,12 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 					be = c;
 				}
 			}
-			h.assertTrue(be != null && be.mask() == 15 && "mark_iii".equals(be.suitId()), "all four pieces in a Suit Crate");
+			h.assertTrue(be != null && be.mask() == 15 && "mark_4".equals(be.suitId()), "all four pieces in a Suit Crate");
 			ItemStack chest = be.reference();
-			float en = IronManEnergy.stackEnergy(chest, "mark_iii");
+			float en = IronManEnergy.stackEnergy(chest, "mark_4");
 			// (the reactor regens 2/s while the hold runs)
-			h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_iii") == 0f && en >= 400f && en <= 412f,
-					"with their integrity and energy, got " + IronManEnergy.stackIntegrity(chest, "mark_iii") + " / " + en);
+			h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_4") == 0f && en >= 400f && en <= 412f,
+					"with their integrity and energy, got " + IronManEnergy.stackIntegrity(chest, "mark_4") + " / " + en);
 			p.setShiftKeyDown(false);
 			leave(h, p);
 		});

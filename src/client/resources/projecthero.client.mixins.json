@@ -175,6 +175,7 @@
 		"ItemInHandRendererBlackPantherMixin",
 		"ItemInHandRendererIronManMk1Mixin",
 		"ItemInHandRendererIronManMk2Mixin",
+		"ItemInHandRendererIronManMk3Mixin",
 		"ItemInHandRendererSuperSoldierMixin",
 		"ItemInHandRendererThorMixin",
 		"ItemInHandRendererShazamMixin",

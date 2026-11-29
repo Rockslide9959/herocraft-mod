@@ -651,10 +651,16 @@ public final class IronManHud {
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.skatesOn(player);
 		boolean mk2Light = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 4
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.searchlightOn(state, suitId);
+		// v0.17.7 (user) Mk III: the X box lit while the Hover Lock is on, the Z box while the radar mark is up
+		boolean mk3Lit = o + 1 == 3 && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.hoverLocked(state, suitId, now)
+				|| o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.radarLit(state, suitId, now);
 		VanillaHudExtras.icon(s, i, new ItemStack(shown.icon()));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
-				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light) && !offline);
+				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit) && !offline);
+		if (mk3Lit && !offline) {
+			VanillaHudExtras.tint(s, i, o + 1 == 3 ? 0x3060D0FF : 0x30FF5040);
+		}
 		if ((mk2Skates || mk2Light) && !offline) {
 			VanillaHudExtras.tint(s, i, mk2Skates ? 0x30FFC040 : 0x30FFF0B0);
 			if (mk2Skates) {
@@ -708,13 +714,14 @@ public final class IronManHud {
 		}
 		String key = VanillaHud.keyLabel(slot);
 		if (shift) {
-			VanillaHudExtras.icon(s, i, new ItemStack(fold != null ? fold.packedItem().get() : IronManItems.SUIT_CRATE));
+			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
+			VanillaHudExtras.icon(s, i, new ItemStack(fold != null ? fold.packedItem().get() : attacheIcon ? IronManItems.STARK_ATTACHE : IronManItems.SUIT_CRATE));
 			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
 			if (fold == null && ejectHeldSince >= 0L) {
 				hold(s, i, Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.HOLD_TICKS));
 			}
 			// small (x0.6) so the word fits the 16 px cell
-			String e = Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
+			String e = Component.translatable(fold != null || attacheIcon ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
 			float sc = Math.min(0.6f, 16f / Math.max(1, font.width(e)));
 			s.g.pose().pushPose();
 			s.g.pose().translate(VanillaHudExtras.cellX(s, i) + 8f, VanillaHudExtras.cellY(s) + 11f, 220f);
@@ -727,9 +734,11 @@ public final class IronManHud {
 			boolean mk1 = "mark_1".equals(suitId);
 			// v0.17.7 (user): the Mk II's C the same way -- tap = Ground Pound, hold 1 s = Reactor Overload
 			boolean mk2 = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId);
+			// v0.17.7 (user): the Mk III's C too -- tap = Turbo Ram, hold 1 s = Reactor Overload
+			boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId);
 			float otherFrac = 0f;
-			if (mk1 || mk2) {
-				String oKey = suitId + "/" + (mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
+			if (mk1 || mk2 || mk3) {
+				String oKey = suitId + "/" + (mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_ID : mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
 						: com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID);
 				Long oAt = state.abilityReadyAt.get(oKey);
 				otherFrac = oAt != null && oAt > now ? cooldownFrac(oKey, oAt, now) : 0f;
@@ -740,6 +749,7 @@ public final class IronManHud {
 			if (cDown) {
 				int holdTicks = mk1 ? com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_HOLD_TICKS
 						: mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_HOLD_TICKS
+						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_HOLD_TICKS
 						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
 				hold(s, i, Math.min(1f, (now - cHeldSince) / (float) holdTicks));
 			}
@@ -754,9 +764,15 @@ public final class IronManHud {
 				: com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) // v0.17.7 (user): Ground Pound / hold Overload
 						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID))
+				: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId) // v0.17.7 (user): Turbo Ram / hold Overload
+						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
+								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_ID))
 				: Component.translatable(tap.nameKey());
+		// v0.17.7 (user): the Mk III's Shift+C folds it into a Stark attache case
+		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);
 		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
-				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move" : "hud.projecthero.ironman.era1.eject_move"),
+				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move"
+						: attache ? "hud.projecthero.ironman.e1mk3.attache_move" : "hud.projecthero.ironman.era1.eject_move"),
 				left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
 	}
 

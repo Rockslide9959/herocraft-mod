@@ -369,7 +369,9 @@ public final class IronManComicState {
 	/** Outgoing: JARVIS-scanned targets take +25%, a Marked Shot target crits (x1.5) for its next 3 hits. */
 	public static float outgoingMultiplier(ServerPlayer attacker, LivingEntity target) {
 		// v0.16.7 Era I: an armed Reactor Overload (Mk I / Mk II) lands the next hit x2
-		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target);
+		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target)
+				// v0.17.7 (user) Mk III: the radar-marked mob +25%, a repulsor fired from the Hover Lock +20%
+				* com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.outgoingMultiplier(attacker, target);
 		Rt r = peek(attacker);
 		if (r == null) {
 			return era1;
@@ -394,8 +396,6 @@ public final class IronManComicState {
 						0.3, 0.3, 0.3, 0.2);
 			}
 		}
-		// v0.16.7 Era I (user): the Mk III Targeting HUD -- +20% crit chance while it is on
-		mult *= com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.outgoingMultiplier(attacker, target);
 		return mult;
 	}
 
@@ -407,10 +407,7 @@ public final class IronManComicState {
 		if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return 1f;
 		}
-		// v0.16.7 Era I (user): the Mk III Barrel Roll i-frames dodge the hit outright
-		if (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.invulnerable(player)) {
-			return 0f;
-		}
+		// (v0.17.7 (user): the Mk III Barrel Roll and its i-frames are gone with the new Mk III moveset)
 		if (r == null) {
 			return era1;
 		}

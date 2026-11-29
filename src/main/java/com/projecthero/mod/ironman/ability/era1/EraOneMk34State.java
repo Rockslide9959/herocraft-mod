@@ -18,8 +18,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.16.7 Era I (user): everything the Mk III Classic and Mk IV Hydro moves leave RUNNING -- a charging Unibeam, a held
- * Tractor Beam, the Targeting HUD, the Barrel Roll's i-frames, the Flight Boost trail, Ballast, the Bubble Shield, the
+ * v0.16.7 Era I (user): everything the Mk III Classic and Mk IV Hydro moves leave RUNNING -- v0.17.7 (user) Mk III: the
+ * Repulsor Barrage, the Dive Strike, Oil Slick patches, the Radar mark, Hover Lock, the Magnetic Grapple, the Power Tap, the
+ * Turbo Ram, the C hold and fall safety; Mk IV: Ballast, the Bubble Shield, the
  * Headlamps (and the light blocks they place), thrown Depth Charges and laid Mines.
  *
  * <p>Static server state keyed by player UUID: cleared by {@link #clearSessionState} ({@code ServerStateReset}), per player
@@ -70,18 +71,70 @@ public final class EraOneMk34State {
 		}
 	}
 
+	/**
+	 * v0.17.7 (user) Mk III Oil Slick: a square patch of oil on the ground (particles only -- no blocks are ever placed),
+	 * {@code until} the tick it dries up; {@code burningUntil} > 0 once something lit it.
+	 */
+	static final class Slick {
+		final UUID owner;
+		final ResourceKey<Level> dim;
+		final Vec3 centre;
+		final long until;
+		long burningUntil;
+		long nextBurn;
+
+		Slick(UUID owner, ResourceKey<Level> dim, Vec3 centre, long until) {
+			this.owner = owner;
+			this.dim = dim;
+			this.centre = centre;
+			this.until = until;
+		}
+	}
+
 	/** Per-player runtime. */
 	static final class P {
-		// ---- Mk III
-		long unibeamChargeStart = -1L;
-		int tractorTarget = -1;
-		long tractorStart;
-		boolean hudOn;
-		long hudNextMark;
-		int hudMarked;
-		long rollIframesUntil;
-		boolean rollRight;
-		long boostUntil;
+		// ---- Mk III (v0.17.7 user moveset)
+		/** Repulsor Barrage: started when, shots fired, still held. */
+		long barrageStart;
+		int barrageShots;
+		boolean barrageHeld;
+		/** Dive Strike: running, from the air (else the ground hop), started when, where it aims. */
+		boolean diving;
+		boolean diveFromAir;
+		long diveStart;
+		Vec3 diveTarget;
+		/** No fall damage until this tick (Jet Boost, Dive Strike, Grapple, the flying punch, Turbo Ram). */
+		long fallSafeUntil;
+		long fallSafeStart;
+		/** Hover Lock: on, the spot it holds, when the synced HUD flag is next refreshed. */
+		boolean hoverLock;
+		Vec3 hoverPos;
+		long hoverNextFlag;
+		/** Radar Pulse: the marked mob and until when. */
+		int radarMark = -1;
+		long radarMarkUntil;
+		/** Magnetic Grapple: the block point being pulled to (or null), the mob being yanked (-1), started when. */
+		Vec3 grappleAnchor;
+		int grappleMob = -1;
+		long grappleStart;
+		/** Power Tap: channel start (0 = none), where you stood, next to redstone at the start. */
+		long tapStart;
+		Vec3 tapPos;
+		boolean tapNearRedstone;
+		/** Turbo Ram: the path being covered (by its own clock) and what it already hit. */
+		boolean ramming;
+		Vec3 ramFrom;
+		Vec3 ramDir;
+		double ramLen;
+		int ramTick;
+		final java.util.Set<Integer> ramHit = new java.util.HashSet<>();
+		/** The C key (tap = Turbo Ram, hold 1 s = Reactor Overload): pressed when, still down, the hold already fired. */
+		long cDownAt;
+		boolean cHeld;
+		boolean cOverloadDone;
+		/** The rain / lightning top-up: the next rain step, the bolts already counted. */
+		long rainNext;
+		final java.util.Set<Integer> boltsSeen = new java.util.HashSet<>();
 		// ---- Mk IV
 		long ballastSinkUntil;
 		boolean ballastStompPending;
@@ -95,6 +148,8 @@ public final class EraOneMk34State {
 	private static final Map<UUID, P> STATE = new HashMap<>();
 	static final List<Charge> CHARGES = new ArrayList<>();
 	static final List<Mine> MINES = new ArrayList<>();
+	/** v0.17.7 (user) Mk III: the Oil Slick patches (cleared with the session, per owner on logout). */
+	static final List<Slick> SLICKS = new ArrayList<>();
 
 	private static boolean initialized;
 
@@ -113,6 +168,7 @@ public final class EraOneMk34State {
 		STATE.clear();
 		CHARGES.clear();
 		MINES.clear();
+		SLICKS.clear();
 	}
 
 	static P of(ServerPlayer p) {
@@ -131,6 +187,7 @@ public final class EraOneMk34State {
 		}
 		CHARGES.removeIf(c -> c.owner.equals(id));
 		MINES.removeIf(m -> m.owner.equals(id));
+		SLICKS.removeIf(sl -> sl.owner.equals(id));
 	}
 
 	private static void removeAllLights(MinecraftServer server) {
@@ -140,6 +197,12 @@ public final class EraOneMk34State {
 	}
 
 	private static void serverTick(MinecraftServer server) {
+		// v0.17.7 (user): every Mk III wearer has state (the rain / lightning top-up runs without a move being used)
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (EraOneMk3Moves.SUIT.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)) && !STATE.containsKey(p.getUUID())) {
+				of(p);
+			}
+		}
 		if (!STATE.isEmpty()) {
 			for (Map.Entry<UUID, P> e : new ArrayList<>(STATE.entrySet())) {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
@@ -152,6 +215,9 @@ public final class EraOneMk34State {
 		}
 		if (!CHARGES.isEmpty() || !MINES.isEmpty()) {
 			EraOneMk4Moves.tickWorld(server);
+		}
+		if (!SLICKS.isEmpty()) {
+			EraOneMk3Moves.tickSlicks(server);
 		}
 	}
 

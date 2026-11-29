@@ -161,14 +161,23 @@ public final class IronManComicKit {
 						en(tap("e1mk2_reverse_magnetism", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REVERSE_DAMAGE, Items.SHIELD), 20f)),
 				hold("e1mk2_ground_pound", 0, com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.POUND_AIR_DAMAGE, Items.ANVIL));
 
-		// MK III CLASSIC: the iconic red and gold (Armor Model 4) -- real flight, the chest unibeam, good all-round.
+		// MK III CLASSIC: the comics' Model 02 era -- red and gold, light, true flight, repulsors, magnetic tricks, the briefcase
+		// fold, recharging from electricity. v0.17.7 (user) moveset: R Repulsor Ray / hold Repulsor Barrage, G Servo Punch / Dive
+		// Strike, X Jet Boost / Hover Lock (toggle, 1/s), Z Oil Slick / Radar Pulse, V Magnetic Grapple / Power Tap, C tap Turbo
+		// Ram / hold Reactor Overload; Shift+C folds the suit into a Stark attache case. Every number is a named constant in
+		// EraOneMk3Moves; C is a HOLD key with no kit cooldown or energy (the tap and the hold each check and pay their own).
 		kit6("mark_iii",
-				key(en(tap("e1mk3_repulsor", s(0.8), 14f, Items.GLOWSTONE_DUST), 5f), en(tap("e1mk3_twin_volley", s(3), 12f, Items.GLOWSTONE), 15f)),
-				key(en(hold("e1mk3_unibeam", s(10), 36f, Items.BEACON), 45f), en(tap("e1mk3_unibeam_sweep", s(14), 24f, Items.END_ROD), 45f)),
-				key(en(tap("e1mk3_flight_boost", s(8), 0f, Items.FIREWORK_ROCKET), 15f), en(tap("e1mk3_barrel_roll", s(5), 0f, Items.FEATHER), 10f)),
-				key(en(tap("e1mk3_mini_missiles", s(10), 18f, Items.FIREWORK_ROCKET), 30f), en(tap("e1mk3_missile_barrage", s(18), 14f, Items.TARGET), 45f)),
-				key(enPerSecond(hold("e1mk3_tractor_beam", s(6), 0f, Items.LEAD), 5f), en(tap("e1mk3_tractor_throw", s(8), 16f, Items.SLIME_BALL), 15f)),
-				enPerSecond(tap("e1mk3_targeting_hud", s(1), 0f, Items.SPYGLASS), 1f));
+				key(en(tap("e1mk3_repulsor", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_ENERGY),
+						en(hold("e1mk3_repulsor_barrage", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_ENERGY)),
+				key(en(tap("e1mk3_servo_punch", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_DAMAGE, Items.STICKY_PISTON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_ENERGY),
+						en(tap("e1mk3_dive_strike", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_DAMAGE, Items.MACE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_ENERGY)),
+				key(en(tap("e1mk3_jet_boost", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_ENERGY),
+						enPerSecond(tap("e1mk3_hover_lock", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_TOGGLE_COOLDOWN_TICKS, 0f, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_ENERGY_PER_SECOND)),
+				key(en(tap("e1mk3_oil_slick", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ENERGY),
+						en(tap("e1mk3_radar_pulse", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RADAR_COOLDOWN_TICKS, 0f, Items.RECOVERY_COMPASS), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RADAR_ENERGY)),
+				key(en(tap("e1mk3_magnetic_grapple", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.GRAPPLE_COOLDOWN_TICKS, 0f, Items.TRIPWIRE_HOOK), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.GRAPPLE_ENERGY),
+						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
+				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
 		// MK IV HYDRO: the gold deep-sea suit -- torpedoes, sonar, jets and a bubble shield; heavy and slow on land.
 		kit6("mark_4",

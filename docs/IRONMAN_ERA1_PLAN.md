@@ -87,14 +87,20 @@ Passives: normal walking speed (no slowdown), melee +7, absorbs 32%. Removed in 
 timed Jet Skates (Shift+Z) and Magnetic Shield (the old cooldown keys just expire; `e1mk2_reactor_overload` stays a registered handler).
 
 ### Mk III Classic (`mark_iii`, ids `e1mk3_*`)
+v0.17.7 (user-approved moveset, the comics' Model 02 era: red and gold, light, true flight, repulsors, magnetic tricks, the
+briefcase fold, recharging from electricity; every number is a named constant in `EraOneMk3Moves`; en = the v0.17.7 low scale):
 | Key | Tap | Shift |
 |---|---|---|
-| R | `repulsor` 14; cd 0.8, en 20 | `twin_volley` 2 x 12 both hands; cd 3, en 45 |
-| G | `unibeam` hold to charge (max 1.5 s), up to 36 along 40 blocks; cd 10, en 150 | `unibeam_sweep` 24 sweeping a 90° arc; cd 14, en 160 |
-| X | `flight_boost` 3 s burst x1.8 speed; cd 8, en 60 | `barrel_roll` sideways dodge + 0.6 s i-frames; cd 5, en 40 |
-| Z | `mini_missiles` lock 3 targets, 18 each; cd 10, en 100 | `missile_barrage` 6 x 14 at the crosshair area; cd 18, en 160 |
-| V | `tractor_beam` hold: pull a mob / item in 20 blocks; cd 6, en 15 en/s | `tractor_throw` fling what you hold (or nearest in front) 16; cd 8, en 60 |
-| C | `targeting_hud` toggle: marks mobs within 32 (private glow), +20% crit; 4 en/s while on | (eject) |
+| R | `repulsor` (Repulsor Ray) 12; cd 1, en 8 | `repulsor_barrage` hold: 5 shots x 5 from alternating palms, one every 4 ticks (all in 1 s), stops on release; cd 6, en 4 a shot |
+| G | `servo_punch` 14 (reach 4); in the air a flying punch that carries you into a target within 7; cd 2, en 10 | `dive_strike` from the air: rocket down (2.2 b/t) to where you aim, 16 within 4; on the ground a hop, then 16 within 3; fall-safe; cd 8, en 20 |
+| X | `jet_boost` ~8-block burst along the aim (pitch too; from the ground never down); flying: 1.5 s at x1.8 + a kick; fall-safe; cd 3, en 8 | `hover_lock` toggle, air only: frozen in place, repulsors +20%, ends on toggle / a hit of 8+ / empty reactor; 1 en/s; cd 1 |
+| Z | `oil_slick` a 4 x 4 oil patch 3 blocks ahead for 6 s (particles, never blocks): Slowness III + slipping; a repulsor or any fire lights it: 8 a second + burning for the rest of its 6 s; cd 12, en 15 | `radar_pulse` mobs within 32 outlined for you only (6 s); the closest hostile marked: +25% damage from you for 6 s; cd 15, en 15 |
+| V | `magnetic_grapple` a magnetic line: a block within 24 pulls you to it (stops next to it, fall-safe); a small mob (<= 1.2 wide, 2.4 tall, no bosses) is yanked to you; cd 6, en 8 | `power_tap` channel 3 s standing still: +40% reactor next to redstone (redstone block, lit redstone torch, lightning rod, a powered block within 2), +10% elsewhere; moving cancels; works browned out; cd 20 (from the end), free |
+| C | tap: `turbo_ram` 15 to everything along a shoulder-first jet charge (10 blocks in the air, 6 on the ground), knocked aside; cd 7, en 15. Hold 1 s: `reactor_overload` (the Mk I's shared x2); cd 20, en 50 | Attache Fold (hold 3 s): the suit folds into a Stark attache case item (`EraOneAttache`) |
+
+Passives: full flight (2 / sprint 4 en/s), absorbs 38%, melee +8; rain tops the reactor up +1% every 2 s, a lightning strike
+within 8 blocks +15%. Removed in v0.17.7: Twin Volley, Unibeam, Unibeam Sweep, Flight Boost, Barrel Roll, Mini-Missiles,
+Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 
 ### Mk IV Hydro (`mark_4`, ids `e1mk4_*`; x1.5 in water, central)
 | Key | Tap | Shift |

@@ -79,7 +79,10 @@ public final class IronManComicMoves {
 		// v0.17.7 (user): the Mk I's C pays inside too (tap = Smoke Screen, hold 1 s = Reactor Overload)
 		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id()) || "mk6_energy_shield".equals(m.id())
 				|| "e1mk1_smoke_screen".equals(m.id())
-				|| "e1mk2_ground_pound".equals(m.id()); // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
+				|| "e1mk2_ground_pound".equals(m.id()) // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
+				// v0.17.7 (user): the Mk III's C (tap Turbo Ram, hold Reactor Overload) pays inside; the Power Tap is the recharge
+				// (free, and it must work on a browned-out reactor)
+				|| "e1mk3_turbo_ram".equals(m.id()) || "e1mk3_power_tap".equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */

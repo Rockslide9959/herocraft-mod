@@ -178,6 +178,52 @@ public final class IronManAbilityFx {
 		return anim >= MK2_CHARGING && anim <= MK2_SKATES_TOGGLE;
 	}
 
+	// v0.17.7 (user) the Mk III Classic moveset (client IronManMk3Pose / IronManMk3FirstPerson / IronManMk3Visuals), 180+
+	/** Repulsor Ray: the right palm snapped out on the aim. */
+	public static final int MK3_REPULSOR = 180;
+	/** Repulsor Barrage (held): both palms out, firing in turn. */
+	public static final int MK3_BARRAGE = 181;
+	/** Servo Punch: a short wind-up and a straight right. */
+	public static final int MK3_SERVO_PUNCH = 182;
+	/** Servo Punch in the air: the whole body behind the fist, flying into the target. */
+	public static final int MK3_FLYING_PUNCH = 183;
+	/** Dive Strike (held while diving): fist down, legs together. */
+	public static final int MK3_DIVE = 184;
+	/** Dive Strike impact: one-knee landing, the fist on the ground. */
+	public static final int MK3_DIVE_SLAM = 185;
+	/** Oil Slick: a little hop, the boots kicked forward spraying. */
+	public static final int MK3_OIL_SLICK = 186;
+	/** Radar Pulse: two fingers to the helmet temple, the other arm swept out. */
+	public static final int MK3_RADAR = 187;
+	/** Jet Boost: arms locked down and back, body leaning into it. */
+	public static final int MK3_JET_BOOST = 188;
+	/** Hover Lock (held): palms down at the hips, legs together, steady. */
+	public static final int MK3_HOVER_LOCK = 189;
+	/** Magnetic Grapple: the left forearm thrown out on the aim, the right hand pulling the line. */
+	public static final int MK3_GRAPPLE = 190;
+	/** Power Tap (held): both palms down to the ground / out, drawing the arcs in. */
+	public static final int MK3_POWER_TAP = 191;
+	/** Turbo Ram: right shoulder first, head tucked, arms back. */
+	public static final int MK3_TURBO_RAM = 192;
+	/** Reactor Overload charge (held C): the right hand on the chest reactor. */
+	public static final int MK3_OVERLOAD_CHARGE = 193;
+	/** Attache Fold / unfold (held): the case in the right hand, the left hand on the latches. */
+	public static final int MK3_ATTACHE = 194;
+	public static final int MK3_SHOT_TICKS = 10;
+	public static final int MK3_PUNCH_TICKS = 10;
+	public static final int MK3_SLAM_TICKS = 16;
+	public static final int MK3_OIL_TICKS = 12;
+	public static final int MK3_RADAR_TICKS = 16;
+	public static final int MK3_BOOST_TICKS = 12;
+	public static final int MK3_GRAPPLE_TICKS = 14;
+	public static final int MK3_RAM_TICKS = 14;
+	public static final int MK3_FOLD_TICKS = 20;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk III moveset poses ({@link #MK3_REPULSOR}..{@link #MK3_ATTACHE})? */
+	public static boolean isMkThreePose(int anim) {
+		return anim >= MK3_REPULSOR && anim <= MK3_ATTACHE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;
