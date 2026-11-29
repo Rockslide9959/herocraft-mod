@@ -290,7 +290,7 @@ public class GuidebookStabilityGameTests implements FabricGameTest {
 		helper.assertTrue(cap >= 0 && "balanced".equals(listedUnder.get(cap)), "Super Soldier (Captain America) is Balanced");
 		helper.assertTrue(HeroPackGuide.isBalanced(panther) && HeroPackGuide.isBalanced(cap), "isBalanced agrees");
 		int thor = all.indexOf(HeroPackGuide.thorChapter());
-		helper.assertTrue("pending".equals(listedUnder.get(thor)), "Thor is not yet rebalanced");
+		helper.assertTrue("in_progress".equals(listedUnder.get(thor)), "Thor is In progress (v0.17.7, user)");
 		int ironMan = -1;
 		for (int i = 0; i < all.size(); i++) {
 			if ("projecthero.guide.iron_man".equals(HeroPackGuide.titleKey(i))) {
