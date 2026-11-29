@@ -49,7 +49,7 @@ import net.minecraft.world.phys.Vec3;
  *   X        Rocket Jump      ~8 blocks up, no fall damage
  *   Shift+X  Rocket Leap      a ~14-block arc where you look (pitch too), no fall damage
  *   V        Iron Shell       4 s: 60% less damage, no knockback, rooted, projectiles bounce off
- *   Shift+V  Scrap Repair     one iron ingot = +150 integrity
+ *   Shift+V  Scrap Mine       a scrap mine at your feet: arms in 1 s, 12 within 3 blocks when a hostile steps near (2 out)
  *   C        Smoke Screen     tap: a 6 s cloud mobs lose you in
  *   hold C   Reactor Overload held 1 s: the next hit within 10 s x2, or 3 s of double flame
  * </pre>
@@ -117,13 +117,26 @@ public final class EraOneMk1Moves {
 	/** Rocket jump / leap: fall-safe until landing or 5 s. */
 	public static final int ROCKET_SAFE_TICKS = 100;
 
-	// ------------------------------------------------------------------ V: Iron Shell / Scrap Repair
+	// ------------------------------------------------------------------ V: Iron Shell / Scrap Mine
 	/** v0.17.7 (user) Iron Shell (the old Brace): 4 s, 60% of every hit stopped, no knockback, rooted, projectiles bounce off. */
 	public static final float IRON_SHELL_FACTOR = 0.4f;
 	public static final int IRON_SHELL_TICKS = 4 * 20;
 	public static final double IRON_SHELL_BOUNCE_RADIUS = 1.8;
-	/** v0.17.7 (user) Scrap Repair: one iron ingot = +150 integrity. */
-	public static final float SCRAP_REPAIR_INTEGRITY = 150f;
+	/**
+	 * v0.17.7 (user: "since the player can repair the armour when its standing replace the shift+V ability with a different
+	 * move") Scrap Mine (replaced Scrap Repair): a scrap pressure mine set down a step ahead. Arms after 1 s; the first hostile
+	 * within 1.6 blocks sets it off for 12 to everything within 3 blocks; at most 2 out (a third retires the oldest); fizzles
+	 * after 30 s unexploded. Kit: cd 10 s, 20 energy.
+	 */
+	public static final float SCRAP_MINE_DAMAGE = 12f;
+	public static final double SCRAP_MINE_RADIUS = 3.0;
+	public static final double SCRAP_MINE_TRIGGER = 1.6;
+	public static final int SCRAP_MINE_ARM_TICKS = 20;
+	public static final int SCRAP_MINE_LIFE_TICKS = 30 * 20;
+	public static final int SCRAP_MINE_MAX = 2;
+	public static final double SCRAP_MINE_KNOCK = 0.8;
+	/** How far ahead of the feet the mine is set down. */
+	public static final double SCRAP_MINE_AHEAD = 1.0;
 
 	// ------------------------------------------------------------------ C: Smoke Screen (tap) / Reactor Overload (hold)
 	/** Smoke Screen: a 6 s cloud of radius 5; its own 14 s cooldown and 15 energy (the C key's tap). */
@@ -157,7 +170,7 @@ public final class EraOneMk1Moves {
 		IronManEraOne.register("e1mk1_scrap_shotgun", tap(EraOneMk1Moves::scrapShotgun));
 		IronManEraOne.register("e1mk1_fire_nova", tap(EraOneMk1Moves::fireNova));
 		IronManEraOne.register("e1mk1_iron_shell", tap(EraOneMk1Moves::ironShell));
-		IronManEraOne.register("e1mk1_scrap_repair", tap(EraOneMk1Moves::scrapRepair));
+		IronManEraOne.register("e1mk1_scrap_mine", tap(EraOneMk1Moves::scrapMine));
 		IronManEraOne.register(SMOKE_ID, EraOneMk1Moves::smokeOrOverload);
 		// the old C move id stays loadable (a stale cooldown / binding): it is the hold half of C now
 		IronManEraOne.register(OVERLOAD_ID, tap(EraOneMk1Moves::reactorOverload));
@@ -338,6 +351,12 @@ public final class EraOneMk1Moves {
 		if (r.flame) {
 			return false;
 		}
+		if (EraOneMk1Heat.overheated(p)) {
+			// v0.17.7 (user): an overheated suit will not light the flamethrower until it has cooled to 50%
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk1.overheated").withStyle(ChatFormatting.RED), true);
+			IronManSounds.play(p, SoundEvents.FIRE_EXTINGUISH, 0.6f, 1.2f);
+			return false;
+		}
 		r.flame = true;
 		r.flameStart = p.level().getGameTime();
 		IronManSounds.move(p, IronManSounds.FLAMETHROWER_IGNITE, 1.0f, 1.0f);
@@ -346,8 +365,8 @@ public final class EraOneMk1Moves {
 
 	/** One tick of the stream. Returns false when it has to stop. */
 	static boolean flameTick(ServerPlayer p, IronManSuit suit, Rt r, long now) {
-		if (!drain(p, suit, "e1mk1_flamethrower")) {
-			return false;
+		if (EraOneMk1Heat.overheated(p) || !drain(p, suit, "e1mk1_flamethrower")) {
+			return false; // v0.17.7 (user): overheated -- the stream cuts out (EraOneMk1Heat)
 		}
 		ServerLevel level = IronManComicAccess.level(p);
 		IronManAbilityFx.hold(p, IronManAbilityFx.FLAME);
@@ -586,7 +605,7 @@ public final class EraOneMk1Moves {
 		IronManSounds.play(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0f, 0.6f);
 	}
 
-	// ================================================================== V: iron shell / scrap repair
+	// ================================================================== V: iron shell / scrap mine
 
 	/** {@link #IRON_SHELL_TICKS}: 60% of every hit stopped, no knockback, rooted to the spot, projectiles bounce off. */
 	private static boolean ironShell(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
@@ -639,43 +658,25 @@ public final class EraOneMk1Moves {
 	}
 
 	/**
-	 * Patch the suit in the field: one iron ingot from the inventory = +{@link #SCRAP_REPAIR_INTEGRITY} integrity (to the max).
-	 * Refused -- no ingot, no cooldown, no energy -- with no iron ingot or the integrity already full. Works on a disabled suit too.
+	 * v0.17.7 (user) Scrap Mine (replaced Scrap Repair -- the standing suit is repaired with iron now): crouch and set a scrap
+	 * pressure mine down {@link #SCRAP_MINE_AHEAD} ahead of the feet ({@code entity.ScrapMineEntity}). It arms after 1 s and
+	 * bursts for {@link #SCRAP_MINE_DAMAGE} within {@link #SCRAP_MINE_RADIUS} when a hostile steps within
+	 * {@link #SCRAP_MINE_TRIGGER}; {@link #SCRAP_MINE_MAX} out at most (a third retires the oldest); 30 s, then it fizzles.
 	 */
-	private static boolean scrapRepair(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
-		float max = IronManEnergy.maxIntegrity(suit.id());
-		float cur = IronManEnergy.integrity(p, suit.id());
-		if (cur >= max - 0.01f) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk1.repair_full").withStyle(ChatFormatting.YELLOW), true);
-			return false;
-		}
-		boolean free = p.getAbilities().instabuild;
-		int slot = -1;
-		for (int i = 0; i < p.getInventory().getContainerSize() && !free; i++) {
-			if (p.getInventory().getItem(i).is(Items.IRON_INGOT)) {
-				slot = i;
-				break;
-			}
-		}
-		if (!free && slot < 0) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk1.repair_no_iron").withStyle(ChatFormatting.RED), true);
-			return false;
-		}
-		if (!free) {
-			p.getInventory().getItem(slot).shrink(1);
-			p.getInventory().setChanged();
-		}
-		IronManEnergy.setIntegrity(p, suit.id(), Math.min(max, cur + SCRAP_REPAIR_INTEGRITY));
+	private static boolean scrapMine(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+		Vec3 at = groundAt(p, p.position().add(flatLook(p).scale(SCRAP_MINE_AHEAD)));
+		com.projecthero.mod.ironman.entity.ScrapMineEntity.place(p, at);
 		ServerLevel level = IronManComicAccess.level(p);
-		Vec3 arm = p.position().add(0, p.getBbHeight() * 0.6, 0).add(flatLook(p).scale(0.45));
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, arm.x, arm.y, arm.z, 24, 0.25, 0.2, 0.25, 0.12);
-		level.sendParticles(ParticleTypes.LAVA, arm.x, arm.y, arm.z, 3, 0.15, 0.1, 0.15, 0.0);
-		level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.IRON_INGOT)), arm.x, arm.y, arm.z, 8, 0.15, 0.15,
-				0.15, 0.08);
-		IronManComicAccess.pose(p, IronManAbilityFx.MK1_SCRAP_REPAIR, IronManAbilityFx.MK1_REPAIR_TICKS);
-		IronManSounds.play(p, SoundEvents.ANVIL_USE, 1.0f, 0.9f);
-		IronManSounds.play(p, SoundEvents.SMITHING_TABLE_USE, 0.8f, 1.0f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk1.repaired", Math.round(SCRAP_REPAIR_INTEGRITY)), true);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.15, at.z, 10, 0.2, 0.05, 0.2, 0.08);
+		level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.IRON_NUGGET)), at.x, at.y + 0.2, at.z, 6, 0.15, 0.05,
+				0.15, 0.05);
+		level.sendParticles(ParticleTypes.SMOKE, at.x, at.y + 0.1, at.z, 4, 0.15, 0.02, 0.15, 0.01);
+		IronManComicAccess.pose(p, IronManAbilityFx.MK1_SCRAP_MINE, IronManAbilityFx.MK1_MINE_TICKS);
+		IronManComicAccess.soundAt(level, at, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.8f, 0.7f);
+		IronManComicAccess.soundAt(level, at, SoundEvents.CHAIN_PLACE, 0.8f, 0.8f);
+		IronManSounds.move(p, IronManSounds.SERVO, 0.6f, 0.7f);
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk1.mine_set",
+				com.projecthero.mod.ironman.entity.ScrapMineEntity.owned(p).size(), SCRAP_MINE_MAX), true);
 		return true;
 	}
 

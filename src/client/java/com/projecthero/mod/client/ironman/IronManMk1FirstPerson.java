@@ -15,7 +15,7 @@ import net.minecraft.world.entity.HumanoidArm;
  * the Black Panther pattern) -- the Gauntlet Smash wind-up (fists raised out of view at the top, trembling) and the slam (both
  * hammered down into the bottom of the screen), the Arm Rocket (the right forearm up on the aim, the left hand under it, a
  * kick), the Scrap Shotgun (both palms out, a big recoil), the Fire Nova (crossed low, then flung out to the sides), the Iron
- * Shell (forearms crossed over the view), the Scrap Repair (the left forearm across, the right fist hammering it) and the
+ * Shell (forearms crossed over the view), the Scrap Mine (the right hand setting it down, the left out for balance) and the
  * Reactor Overload charge (the right hand pulled in to the chest). Driven by the same server pose clock as the third-person
  * model ({@link IronManAbilityPose}), only while the Mk I is worn and the main hand is empty.
  */
@@ -133,14 +133,15 @@ public final class IronManMk1FirstPerson {
 				// both forearms crossed in front of the view
 				return mix(REST, f(-0.32f, 0.28f, 0.1f, 55f, lead ? 30f : 34f, -25f), ease(t / 3f));
 			}
-			case IronManAbilityFx.MK1_SCRAP_REPAIR -> {
+			case IronManAbilityFx.MK1_SCRAP_MINE -> {
+				// v0.17.7 (user) Scrap Mine: the right hand reaches down and forward out of the bottom of the view, sets the mine,
+				// presses it once and comes back; the left hand swings out to the side for balance
+				float k = ease(t / 4f) * (1f - ease((t - 9f) / 5f));
 				if (!lead) {
-					// the off forearm held across, low in the view
-					return mix(REST, f(-0.34f, 0.0f, -0.05f, 20f, 40f, -20f), ease(t / 3f));
+					return mix(REST, f(0.3f, -0.25f, 0.05f, -15f, -20f, 25f), k);
 				}
-				// the right fist hammering down on it
-				float hammer = Mth.abs(Mth.sin(t * 0.55f));
-				return mix(REST, f(-0.3f, 0.06f + 0.12f * hammer, -0.05f, 20f + 30f * hammer, 15f, 0f), ease(t / 3f));
+				float press = t > 4f && t < 8f ? Mth.sin((t - 4f) / 4f * Mth.PI) * 0.05f : 0f;
+				return mix(REST, f(-0.12f, -0.42f - press, -0.35f, -55f, 5f, 0f), k);
 			}
 			case IronManAbilityFx.MK1_OVERLOAD_CHARGE -> {
 				if (lead) {

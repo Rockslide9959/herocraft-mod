@@ -86,6 +86,28 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("hulkbuster_pod"));
 
+	/**
+	 * v0.17.7 (user): the Mk I left STANDING after its Shift+C eject (unpowered sentry: right-click to open the back piece by
+	 * piece and step in over 10 s, iron repairs it, sneak + right-click packs it into a Suit Crate). Carries the real stacks; saved.
+	 */
+	public static final EntityType<com.projecthero.mod.ironman.crate.StandingSuitEntity> STANDING_SUIT = register("standing_suit",
+			EntityType.Builder.<com.projecthero.mod.ironman.crate.StandingSuitEntity>of(
+					com.projecthero.mod.ironman.crate.StandingSuitEntity::new, MobCategory.MISC)
+					.sized(0.6f, 1.9f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.build("standing_suit"));
+
+	/** v0.17.7 (user): the Mk I's Shift+V Scrap Mine (arms after 1 s, bursts when a hostile steps near; never saved). */
+	public static final EntityType<ScrapMineEntity> SCRAP_MINE = register("scrap_mine",
+			EntityType.Builder.<ScrapMineEntity>of(ScrapMineEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.15f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(2)
+					.build("scrap_mine"));
+
 	private IronManEntityTypes() {
 	}
 

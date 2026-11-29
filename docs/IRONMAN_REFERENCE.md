@@ -2524,10 +2524,10 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
 | Z | Scrap Shotgun (`e1mk1_scrap_shotgun`) | 5 pellets (centre + diamond) x 4 out to 8; mobs up to 2 tall / 1.5 wide shoved 1.1 once; cd 5 s | 10 | iron nugget |
 | Shift+Z | Fire Nova (`e1mk1_fire_nova`) | 10 + 5 s burning to everything within 5 (box distance from the chest), shoved 0.6; ring of fire particles rolls out over 8 ticks (`novaTick`); never lights blocks; cd 14 s | 25 | blaze powder |
 | V | Iron Shell (`e1mk1_iron_shell`) | 4 s: hits x0.4, projectile hits 0, knockback resistance +1, speed / jump -100% (the old Brace modifier ids), `bounce()` every tick turns incoming projectiles back (owner unchanged); cd 16 s | 25 | iron block |
-| Shift+V | Scrap Repair (`e1mk1_scrap_repair`) | uses 1 iron ingot (none in creative): +150 integrity to the max; refused with no ingot / full integrity (no cooldown, no energy); in `worksWhileDisabled`; cd 20 s | 10 | iron ingot |
+| Shift+V | Scrap Mine (`e1mk1_scrap_mine`; round 2, replaced Scrap Repair) | `entity.ScrapMineEntity` set 1 block ahead: arms after 1 s, first hostile within 1.6 sets it off, 12 to everything within 3, no block damage; 2 out max, fizzles after 30 s; cd 10 s | 20 | heavy pressure plate |
 | C | Smoke Screen (`e1mk1_smoke_screen`, HOLD, kit cd 0) | tap (released under 1 s): 6 s cloud r 5; own cd 14 s (`SMOKE_COOLDOWN_TICKS`) | 15 (`SMOKE_ENERGY`) | campfire |
 | hold C | Reactor Overload (`e1mk1_reactor_overload` cooldown key) | held 1 s (`OVERLOAD_HOLD_TICKS`): fires right then from `cHoldTick` (the release after does nothing); next hit within 10 s x2 or 3 s of double flame; own cd 20 s | 50 | -- |
-| Shift+C | Emergency Eject | unchanged | -- | suit crate |
+| Shift+C | Emergency Eject | round 2: leaves the suit STANDING (see "Mark 1 round 2") | -- | suit crate |
 
 * **C key:** the kit move is HOLD with no cooldown / energy and is in `IronManComicMoves.skipsEnergyGate`, so the router never
   blocks the press; `smokeOrOverload` checks and pays each half itself (`cooledDown`, `IronManEraOne.canPayAmount / payAmount`) and
@@ -2549,6 +2549,53 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
 * **Tests:** `EraOneMk12GameTests` (flame + melt, fist, smash 15 / splash 10 within 3 / none at 5, arm rocket 14 + 8, rocket jump,
   leap follows pitch, scrap shotgun 5 x 4, fire nova 10 within 5 + burning, iron shell bounce, scrap repair, smoke, tap C vs hold C,
   overload, passives).
+
+## v0.17.7 -- Mark 1 round 2 (HUD, Heat, Scrap Mine, standing eject)
+
+User: "remove the cave forged from the HUD ... remove abs 30% ... make the bars ... a normal length ... Add a heat bar ... change the
+eject ability ... the suit stays standing as the suit model ... right clicks they manually open up each piece in the back and then
+step inside, the entire process should take 10 seconds ... right click the armour with iron in order to repair it ... replace the
+shift+V ability". Coordinator follow-up: the Mk II (`mark_1_v2`) gets the same standing eject.
+
+* **HUD** (`IronManHud.topLeft`): the Mk I name line is just "**Mk I**" (no comic subtitle; other suits keep theirs); the Mk I notes
+  line drops "abs 30%" (other suits keep it); the top-left Meter bars are 72 px for EVERY suit (`IronManUiLayout.VISOR_BAR_MAX`, was
+  124; min 40, was 48) -- the key column's Meter length.
+* **Heat** (`ability/era1/EraOneMk1Heat`, worn Mk I only; ticked from `IronManSuitTicker`): 0..100, flamethrower +10/s, standing in
+  fire / soul fire / a lit campfire +8/s, lava +20/s (they add), cools 12/s once nothing has heated it for 1 s. At 100 the suit
+  OVERHEATS: the flamethrower cuts out (`flameTick`) and refuses to light (`flamethrower` press) until the heat is down to 50; nothing
+  else is locked and it takes no damage (still fire / lava immune). The value is the synced `TonyStarkState.flamethrowerHeat` (the old
+  Mark 1 gauge, unified -- the shared vent skips a worn Mk I); the lock and the last-heated tick are `abilityReadyAt` entries
+  `mark_1/e1mk1_overheat` / `mark_1/e1mk1_heated`. HUD: a third Meter row "Heat (x%)" under Reactor only while heat > 0
+  (`EraOneMk1Heat.showsBar`), amber / orange from 60% / red from 85% / blinking red + an OVERHEATED pill while locked; the bottom-right
+  column no longer draws the old heat meter for the Mk I. Steams above 60%.
+* **Shift+V Scrap Mine** (`e1mk1_scrap_mine`, replaced Scrap Repair; `entity.ScrapMineEntity` + client `ScrapMineRenderer`): crouch
+  and set a scrap mine 1 block ahead (a heavy pressure plate with an iron charge and a red light, vanilla block models). Arms after 1 s
+  (click); armed it blinks / ticks; the first hostile (`HeroTargets.isHostile`) within 1.6 blocks sets it off: 12 to everything within
+  3 blocks (`IronManComicAccess.around`: never the owner, squadmates or pets), shoved 0.8, shrapnel / fire / smoke, no block damage.
+  At most 2 per owner (a third retires the oldest); fizzles after 30 s or when the owner is gone; never saved. cd 10 s, 20 energy.
+  Pose `IronManAbilityFx.MK1_SCRAP_MINE` (147, the old Scrap Repair id): bent over, right hand setting it down, left arm out; first
+  person: the right hand reaches down out of view. Scrap Repair's handler, kit row, lang, disabled-suit exception and test are gone.
+* **Standing eject** (`EraOneEject.STANDING_EJECT` = `mark_1`, `mark_1_v2` -- one line to add a suit; `standsAfterEject`): Shift+C
+  (3 s) shoots the wearer out of the back as before, but the suit is left as a `crate.StandingSuitEntity` (client
+  `StandingSuitRenderer`: the real GeckoLib pieces on an invisible armour stand, lights off, battle damage from its integrity, a
+  "Mk I -- Integrity 64%" readout within 8 blocks). Holds the four stamped stacks + owner; saved (survives relog / restart).
+  * Right-click, empty hand (owner, Tony Stark, no Iron Man armour on): 10 s entry (`ENTRY_TICKS` 200). The player rides the stand
+    (stood, not sat -- `HumanoidModelMixin`) 1 block behind it; each back panel is opened by hand in turn -- helmet, chest, legs,
+    boots, 30 ticks apiece (arm swing, lever click, iron trapdoor + chain clank, sparks) -- drawn per piece through
+    `IronManSentryClient.openDegBySlot` (`SuperheroArmorRenderer` back doors); ticks 120-160 they step forward into it; 160-200 the
+    panels shut boots first (trapdoor + clamp); at 200 the suit is worn with the stand's integrity / energy (`loadFromStack`) and
+    the stand is gone. Action-bar progress. Sneaking (dismounting), dying or logging out cancels; the panels swing shut.
+  * Right-click with iron (owner or a squadmate of an online owner): ingot +150, iron block +1350, capped; one item per click,
+    refused at full / mid-entry; sparks, anvil + smithing sounds, the new integrity on the action bar.
+  * Sneak + right-click, empty hand (owner): packed into a Suit Crate item (inventory, else dropped). `/kill` / falling out of the
+    world: dropped as a Suit Crate item. Hits do nothing. The stacks only ever leave once (`emptied`), so nothing dupes.
+  * Every other Era I suit still folds into its Suit Crate block (`SuitCrateFoldEntity`, unchanged).
+* **I page / guide**: Shift+C reads `projecthero.ironman_page.move.eject_stand.desc` for the standing suits; the Mk I HUD section adds
+  `mark_1.hud` (Heat); the Era I eject guide section and the Mk I tips mention the standing suit, Heat and the mine.
+* **Tests** (`EraOneMk12GameTests`): Scrap Repair gone + Shift+V is the mine; heat rules (step sizes, hidden at 0, 100 lock, 50
+  release); flame / fire heat + overheat cuts the stream and blocks relighting; mine arms then bursts 12 within 3 (none past); 2-mine
+  cap; Mk I eject leaves a standing suit (not a crate) with the integrity; iron repairs; 10 s climb in restores the suit; pack +
+  owner-only; the Mk II's standing eject + climb in.
 
 ## v0.17.7 suit look -- PlanetMinecraft skins worn skin-tight
 

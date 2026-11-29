@@ -128,8 +128,8 @@ public final class IronManAbilityFx {
 	public static final int MK1_FIRE_NOVA = 145;
 	/** Held: a low wide stance, both forearms crossed in front of the face, hunched behind them (Iron Shell). */
 	public static final int MK1_IRON_SHELL = 146;
-	/** The left forearm held across the chest, the right fist hammering plates onto it (Scrap Repair). */
-	public static final int MK1_SCRAP_REPAIR = 147;
+	/** v0.17.7 (user): crouched, the right hand setting the scrap mine down ahead, the left arm out for balance (Scrap Mine; was Scrap Repair). */
+	public static final int MK1_SCRAP_MINE = 147;
 	/** Held: the right hand pressed to the chest reactor, the left arm out and back, head tipped back (Reactor Overload charge). */
 	public static final int MK1_OVERLOAD_CHARGE = 148;
 	/** Ticks the Mk I one-shot poses run. */
@@ -137,7 +137,7 @@ public final class IronManAbilityFx {
 	public static final int MK1_ROCKET_TICKS = 12;
 	public static final int MK1_SHOTGUN_TICKS = 12;
 	public static final int MK1_NOVA_TICKS = 18;
-	public static final int MK1_REPAIR_TICKS = 24;
+	public static final int MK1_MINE_TICKS = 14;
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {

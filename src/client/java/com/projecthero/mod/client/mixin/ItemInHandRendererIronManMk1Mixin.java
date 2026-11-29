@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * v0.17.7 (user), first person: the Mk I Cave-Forged's moves play on both empty hands ({@link IronManMk1FirstPerson}) -- the
- * Gauntlet Smash, Arm Rocket, Scrap Shotgun, Fire Nova, Iron Shell, Scrap Repair and the Reactor Overload charge -- with vanilla's
+ * Gauntlet Smash, Arm Rocket, Scrap Shotgun, Fire Nova, Iron Shell, Scrap Mine and the Reactor Overload charge -- with vanilla's
  * own punch swing and equip dip held off while a move owns them. Only when the main hand is empty (holding an item, vanilla's
  * hands are left alone). The armoured gauntlet is drawn over each arm as usual ({@code PlayerRendererHandMixin}).
  */
