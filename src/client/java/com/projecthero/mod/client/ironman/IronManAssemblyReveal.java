@@ -248,6 +248,11 @@ public final class IronManAssemblyReveal {
 		Map<Integer, Vector3f> shellPos = new HashMap<>();
 		for (Sample s : samples) {
 			int i = s.index();
+			if (IronManAssemblyPlan.DOME_CUBE.equals(s.bone())) {
+				// v0.17.7 (user): the Hydro's glass dome has no under-plate -- it stays clear until the shell's very end
+				shellPos.putIfAbsent(i, s.pos());
+				continue;
+			}
 			if (s.baseCube() || !pieceHasBase) {
 				float t = IronManAssemblyPlan.baseTexelTime(s.fromSeam());
 				base[i] = Float.isNaN(base[i]) ? t : Math.min(base[i], t);
@@ -262,12 +267,22 @@ public final class IronManAssemblyReveal {
 		for (Vector3f v : shellPos.values()) {
 			maxD = Math.max(maxD, v.distance(origin));
 		}
+		java.util.Set<Integer> dome = new java.util.HashSet<>();
+		for (Sample s : samples) {
+			if (IronManAssemblyPlan.DOME_CUBE.equals(s.bone())) {
+				dome.add(s.index());
+			}
+		}
 		List<float[]> order = new ArrayList<>();
 		for (Map.Entry<Integer, Vector3f> e : shellPos.entrySet()) {
 			if (pieceHasBase && !Float.isNaN(base[e.getKey()])) {
 				continue; // shared with a base cube: it closes with the base
 			}
 			float key = 0.72f * e.getValue().distance(origin) / maxD + 0.28f * IronManAssemblyPlan.hash("texel", e.getKey());
+			if (dome.contains(e.getKey())) {
+				// v0.17.7 (user): the dome ranks after every other texel of the helmet, crown first
+				key = 2f + IronManAssemblyPlan.domeOrder(e.getValue().y, IronManAssemblyPlan.hash("dome", e.getKey()));
+			}
 			order.add(new float[] { key, e.getKey() });
 		}
 		order.sort((a, b) -> Float.compare(a[0], b[0]));
@@ -396,7 +411,10 @@ public final class IronManAssemblyReveal {
 		for (Sample s : samples) {
 			float start = IronManAssemblyPlan.start(bit, s.bone(), fromCase);
 			float t;
-			if (start < 0f) {
+			if (IronManAssemblyPlan.DOME_CUBE.equals(s.bone())) {
+				// v0.17.7 (user): the Hydro's glass dome after everything else, settling on from the crown down
+				t = IronManAssemblyPlan.domeTime(IronManAssemblyPlan.domeOrder(s.pos().y, IronManAssemblyPlan.hash("dome", s.tile())));
+			} else if (start < 0f) {
 				t = IronManAssemblyPlan.END; // an unplanned bone of this piece: plated at the very end
 			} else {
 				float[] acc = tiles.get(s.bone()).get(s.tile());
@@ -447,9 +465,12 @@ public final class IronManAssemblyReveal {
 				// v0.17.7 round 2: on the skin-tight suits the closed face is the helmet's own front faces (cubes "skin_head" /
 				// "skin_hat"; the faceplate bone is only drawn while H lifts it) -- their texels go on with the faceplate, last
 				boolean skinFront = "helmet".equals(name) && cubeName != null && cubeName.startsWith(SKIN_HEAD_CUBE);
+				// v0.17.7 (user): the Mk IV Hydro's glass dome rides the helmet bone but is its own part -- it goes on last
+				boolean dome = "helmet".equals(name) && IronManAssemblyPlan.DOME_CUBE.equals(cubeName);
 				for (Face f : faces(cube, s)) {
 					boolean north = f.alongU()[0] < -0.5f; // only the north (front) face runs along -x
-					paint(f, lo, hi, su, sv, texW, texH, skinFront && north ? "faceplate" : name, baseCube, ci, out);
+					paint(f, lo, hi, su, sv, texW, texH, dome ? IronManAssemblyPlan.DOME_CUBE : skinFront && north ? "faceplate" : name, baseCube,
+							ci, out);
 				}
 			}
 		}

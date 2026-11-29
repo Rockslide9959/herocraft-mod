@@ -64,8 +64,10 @@ v0.17.7 (user-approved moveset; every number is a named constant in `EraOneMk1Mo
 | G | `flamethrower` hold: 6-block cone, 8/s + burning, 5 en/s; melts snow blocks / ice to water and snow layers away, burns cobwebs (never fire blocks, never packed / blue ice) | `arm_rocket` straight-flying forearm rocket: 14 direct, 8 to everything within 3 blocks of the blast (exact blast, no block breaking); cd 6, en 15 |
 | X | `rocket_jump` ~8 blocks up (fall-safe); cd 3, en 5 | `rocket_leap` ~14-block arc where you look, pitch included (from the ground never downward); cd 6, en 10 |
 | Z | `scrap_shotgun` 5 pellets x 4 out to 8 blocks, knocks small mobs back; cd 5, en 10 | `fire_nova` 10 + 5 s burning within 5 blocks, a ring of fire rolls out (no blocks lit); cd 14, en 25 |
-| V | `iron_shell` 4 s: -60% damage, no knockback, rooted, projectiles bounce off; cd 16, en 25 | `scrap_repair` uses 1 iron ingot: +150 integrity (refused, no cooldown / energy, with no ingot or full integrity; works on a wrecked suit); cd 20, en 10 |
+| V | `iron_shell` 4 s: -60% damage, no knockback, rooted, projectiles bounce off; cd 16, en 25 | `scrap_mine` (round 2, replaced `scrap_repair`) a scrap mine set 1 block ahead: arms after 1 s, the first hostile within 1.6 sets it off for 12 within 3 blocks (no blocks broken); 2 out max (a third retires the oldest), fizzles after 30 s; cd 10, en 20 |
 | C | tap: `smoke_screen` 6 s cloud, mobs inside lose you; cd 14, en 15. Hold 1 s: `reactor_overload` next hit within 10 s / 3 s of flame x2; cd 20, en 50 (each keeps its own cooldown + energy; the hold fires at the 1 s mark, the release after it does nothing) | (eject) |
+
+Heat (round 2): flamethrower +10/s, fire +8/s, lava +20/s, cools 12/s after 1 s idle; at 100% the flamethrower locks until 50% (HUD "Heat (x%)" row only while > 0). Shift+C on the Mk I / Mk II leaves the suit STANDING (`StandingSuitEntity`: iron repairs, right-click = 10 s climb in, sneak + right-click = Suit Crate) -- see IRONMAN_REFERENCE "Mark 1 round 2".
 
 Passives: walks 10% slower, knockback resistance 0.6, fire / lava immune with the full suit, melee +8. Removed in v0.17.7: Fire
 Wall and Magnetic Repel (the Haymaker / Scrap Burst / Brace became Gauntlet Smash / Scrap Shotgun / Iron Shell).

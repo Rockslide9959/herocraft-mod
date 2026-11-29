@@ -95,7 +95,7 @@ public final class IronManGantryBuild {
 		}
 
 		public float appear(int stage, float k) {
-			return form.appear(stage, k);
+			return domeFallback(form.appear(stage, k), stage, () -> form.appear(GantryTimeline.FACEPLATE, 1f));
 		}
 
 		public boolean whole(int stage) {
@@ -128,7 +128,7 @@ public final class IronManGantryBuild {
 
 	private record GantryTiming(GantryTimeline.Plan plan) implements Timing {
 		public String key() {
-			return "g" + plan.mask();
+			return "g" + plan.mask() + (plan.dome() ? "d" : "");
 		}
 
 		public int scheme() {
@@ -136,12 +136,20 @@ public final class IronManGantryBuild {
 		}
 
 		public float appear(int stage, float k) {
-			return plan.appear(stage, k);
+			return domeFallback(plan.appear(stage, k), stage, () -> plan.appear(GantryTimeline.FACEPLATE, 1f));
 		}
 
 		public boolean whole(int stage) {
 			return GantryTimeline.carried(stage);
 		}
+	}
+
+	/**
+	 * v0.17.7: a timetable without a {@link GantryTimeline#DOME} stage (a plan made without {@code dome}, a portable form)
+	 * puts a glass dome texel on with the end of the faceplate instead -- never left showing from the start.
+	 */
+	private static float domeFallback(float at, int stage, java.util.function.DoubleSupplier faceplate) {
+		return stage == GantryTimeline.DOME && Float.isNaN(at) ? (float) faceplate.getAsDouble() : at;
 	}
 
 	private static final Timing MK5 = new Timing() {
@@ -662,6 +670,10 @@ public final class IronManGantryBuild {
 		boolean right = bone.startsWith("right_");
 		switch (bit) {
 			case GantryTimeline.HEAD:
+				if (IronManAssemblyPlan.DOME_CUBE.equals(bone)) {
+					// v0.17.7 (user): the Hydro's glass dome -- its own part, carried on after the faceplate
+					return new float[] { GantryTimeline.DOME, IronManAssemblyPlan.domeOrder(y, scatter) };
+				}
 				return new float[] { "faceplate".equals(bone) ? GantryTimeline.FACEPLATE : GantryTimeline.HELMET, 0f };
 			case GantryTimeline.CHEST:
 				if (bone.contains("gauntlet") || bone.contains("upper_arm") || bone.contains("shoulder") || bone.contains("blade")) {
@@ -733,7 +745,7 @@ public final class IronManGantryBuild {
 		}
 		float lo, hi;
 		switch (st) {
-			case GantryTimeline.HELMET, GantryTimeline.FACEPLATE -> { lo = 24f; hi = 32.5f; }
+			case GantryTimeline.HELMET, GantryTimeline.FACEPLATE, GantryTimeline.DOME -> { lo = 24f; hi = 32.5f; }
 			case GantryTimeline.R_GAUNTLET, GantryTimeline.L_GAUNTLET -> { lo = 11.5f; hi = 17f; }
 			case GantryTimeline.R_SLEEVE, GantryTimeline.L_SLEEVE, GantryTimeline.JACKET -> { lo = 11.5f; hi = 24.5f; }
 			case GantryTimeline.TORSO_TOP -> { lo = 18f; hi = 24.5f; }

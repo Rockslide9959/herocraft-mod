@@ -38,7 +38,7 @@ public final class IronManSuitPage {
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
-	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2");
+	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1"); // v0.17.7: mark_1 = HEAT
 
 	private IronManSuitPage() {
 	}
@@ -234,7 +234,9 @@ public final class IronManSuitPage {
 				}
 				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (suit.eraOne() ? "eject" : "fold")),
 						Component.translatable(P + "move.hold_s", suit.eraOne() ? 3 : 1).getString(),
-						P + "move." + (suit.eraOne() ? "eject" : "fold") + ".desc");
+						// v0.17.7 (user): the Mk I / Mk II are left standing (StandingSuitEntity), not folded into a crate
+						P + "move." + (com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"
+								: suit.eraOne() ? "eject" : "fold") + ".desc");
 			}
 			out.add(Component.empty());
 		}

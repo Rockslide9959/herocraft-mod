@@ -82,7 +82,7 @@ public record PortableForm(String suitId, Supplier<Item> packedItem, Place rest,
 	static {
 		for (int st = 0; st < GantryTimeline.STAGES; st++) {
 			STAGE_BIT[st] = switch (st) {
-				case GantryTimeline.HELMET, GantryTimeline.FACEPLATE -> 0;
+				case GantryTimeline.HELMET, GantryTimeline.FACEPLATE, GantryTimeline.DOME -> 0; // v0.17.7: + the Hydro's dome
 				case GantryTimeline.R_BOOT, GantryTimeline.L_BOOT -> 3;
 				case GantryTimeline.THIGH_TOP, GantryTimeline.THIGH_BOTTOM, GantryTimeline.PANTS -> 2;
 				default -> 1;

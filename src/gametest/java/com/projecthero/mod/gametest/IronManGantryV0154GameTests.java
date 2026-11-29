@@ -526,10 +526,97 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/**
+	 * v0.17.7, user request: "When putting on the hydro armour using the gantry instead of putting on the helmet and then the
+	 * faceplate make the gantry put on the helmet, then the faceplate and then put the bowl over the helmet after". The Mk IV
+	 * Hydro's glass dome is its own carried part, last on (1 s after the faceplate) and first off; no other suit has it; the
+	 * real helmet stack still goes on with the helmet; the dome cube is named so the per-texel builds can tell it apart, and
+	 * the self-assembly reveal plates it after the faceplate's last tile.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hydroDomeIsTheLastGantryPart(GameTestHelper h) throws Exception {
+		h.assertTrue(GantryTimeline.hasDome("mark_4") && GantryTimeline.DOME_SUIT.equals("mark_4"), "the Hydro has the dome");
+		for (String other : new String[] { "mark_1", "mark_iii", "mark_2", "mark_6", "mark_v", "mark_vii", "mark_9", "mark_8", "" }) {
+			h.assertFalse(GantryTimeline.hasDome(other), other + " has no dome stage");
+			h.assertTrue(GantryTimeline.plan(new int[] { 3, 2, 1, 0 }, other).indexOf(GantryTimeline.DOME) < 0, other + ": no dome in its plan");
+		}
+		GantryTimeline.Plan hydro = GantryTimeline.plan(new int[] { 3, 2, 1, 0 }, "mark_4");
+		h.assertTrue(hydro == GantryTimeline.plan(15, true) && hydro.dome() && !GantryTimeline.FULL.dome(), "the domed plan is cached on its own");
+		h.assertTrue(hydro.count() == GantryTimeline.STAGES && hydro.stage(hydro.count() - 1) == GantryTimeline.DOME,
+				"the dome is the Hydro's last part");
+		h.assertTrue(GantryTimeline.carried(GantryTimeline.DOME) && GantryTimeline.pieceOf(GantryTimeline.DOME) == GantryTimeline.HEAD
+				&& GantryTimeline.firstStage(GantryTimeline.HEAD) == GantryTimeline.HELMET, "an arm carries it; it belongs to the helmet");
+		int helmet = hydro.indexOf(GantryTimeline.HELMET);
+		int face = hydro.indexOf(GantryTimeline.FACEPLATE);
+		int dome = hydro.indexOf(GantryTimeline.DOME);
+		// putting on: helmet, then the faceplate 1 s later, then the dome 1 s after that
+		h.assertTrue(hydro.fitTick(face) - hydro.fitTick(helmet) == GantryTimeline.PIECE_GAP
+				&& hydro.fitTick(dome) - hydro.fitTick(face) == GantryTimeline.PIECE_GAP, "helmet -> faceplate -> dome, 1 s apart");
+		h.assertTrue(hydro.appear(GantryTimeline.DOME, 0f) > hydro.appear(GantryTimeline.FACEPLATE, 1f)
+				&& hydro.appear(GantryTimeline.FACEPLATE, 0f) > hydro.appear(GantryTimeline.HELMET, 1f), "no dome texel before the faceplate is on");
+		h.assertTrue(hydro.begin(dome) > hydro.begin(face) && hydro.begin(dome) + hydro.length(dome) <= hydro.total() - GantryTimeline.OUTRO,
+				"the dome's carry is inside the work, after the faceplate's");
+		h.assertTrue(hydro.equipTick(GantryTimeline.HEAD) == hydro.fitTick(helmet), "the real helmet stack goes on with the helmet, not the dome");
+		// taking off is the same timetable backwards: dome off first, then the faceplate, then the helmet
+		int total = hydro.total();
+		int domeOff = total - hydro.fitTick(dome), faceOff = total - hydro.fitTick(face), helmetOff = total - hydro.fitTick(helmet);
+		h.assertTrue(domeOff < faceOff && faceOff < helmetOff, "removal: dome, faceplate, helmet (" + domeOff + ", " + faceOff + ", " + helmetOff + ")");
+		h.assertTrue(hydro.removeTick(GantryTimeline.HEAD) == helmetOff, "the helmet stack leaves the body last of the head");
+		float mid = (domeOff + faceOff) / 2f;
+		h.assertTrue(GantryTimeline.faceplateOn(hydro, GantryTimeline.frame(false, mid, hydro))
+				&& !GantryTimeline.faceplateOn(hydro, GantryTimeline.frame(false, faceOff + 1, hydro)),
+				"between the dome and the faceplate coming off the visor is still live");
+		h.assertTrue(total == GantryTimeline.FULL.total() + GantryTimeline.PIECE_GAP, "the dome adds one 1 s beat");
+		// every domed plan: an arm never works two parts at once
+		for (int mask = 1; mask < 16; mask++) {
+			GantryTimeline.Plan pl = GantryTimeline.plan(mask, true);
+			h.assertTrue(((mask & 1) != 0) == (pl.indexOf(GantryTimeline.DOME) >= 0), "plan " + mask + ": a dome only with a helmet");
+			for (int a = 0; a < pl.count(); a++) {
+				for (int b = 0; b < pl.count(); b++) {
+					if (a != b && GantryTimeline.carried(pl.stage(a)) && GantryTimeline.carried(pl.stage(b)) && pl.rightArm(a) == pl.rightArm(b)
+							&& pl.begin(a) < pl.begin(b)) {
+						h.assertTrue(pl.end(a) <= pl.begin(b) && pl.fitTick(a) < pl.begin(b), "domed plan " + mask + ": arm overlap");
+					}
+				}
+			}
+			h.assertTrue(pl.indexOf(GantryTimeline.DOME) < 0 || pl.stage(pl.count() - 1) == GantryTimeline.DOME, "plan " + mask + ": dome last");
+		}
+		// the dome is a named cube of the Hydro's helmet bone (the texel builds key on the name)
+		com.google.gson.JsonObject geo;
+		try (java.io.InputStream in = IronManGantryV0154GameTests.class.getResourceAsStream("/assets/projecthero/geo/mark_4.geo.json");
+				java.io.Reader r = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+			geo = com.google.gson.JsonParser.parseReader(r).getAsJsonObject();
+		}
+		boolean found = false;
+		for (var b : geo.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+			var bone = b.getAsJsonObject();
+			if (!bone.has("cubes")) {
+				continue;
+			}
+			for (var c : bone.getAsJsonArray("cubes")) {
+				var cube = c.getAsJsonObject();
+				if (cube.has("name") && com.projecthero.mod.ironman.suit.IronManAssemblyPlan.DOME_CUBE.equals(cube.get("name").getAsString())) {
+					h.assertTrue("helmet".equals(bone.get("name").getAsString()) && !found, "one dome cube, on the helmet bone");
+					found = true;
+				}
+			}
+		}
+		h.assertTrue(found, "the Hydro's dome cube is named " + com.projecthero.mod.ironman.suit.IronManAssemblyPlan.DOME_CUBE);
+		// self-assembly / build-on (the other ways on): the dome plates after the faceplate's last tile, crown first
+		float faceDone = com.projecthero.mod.ironman.suit.IronManAssemblyPlan.start(0, "faceplate", false)
+				+ com.projecthero.mod.ironman.suit.IronManAssemblyPlan.MOTION * com.projecthero.mod.ironman.suit.IronManAssemblyPlan.TILE_END;
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManAssemblyPlan.domeTime(0f) > faceDone
+				&& com.projecthero.mod.ironman.suit.IronManAssemblyPlan.domeTime(1f) < 0.999f, "the reveal plates the dome last, inside the window");
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManAssemblyPlan.domeOrder(33f, 0f)
+				< com.projecthero.mod.ironman.suit.IronManAssemblyPlan.domeOrder(24f, 0f), "the dome settles on from the crown down");
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void timetableIsSymmetricAndOrdered(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL;
-		h.assertTrue(full.count() == GantryTimeline.STAGES, "a full suit has every part");
+		// v0.17.7: every part but the Mk IV Hydro's glass dome (GantryTimeline.DOME, only in a domed plan)
+		h.assertTrue(full.count() == GantryTimeline.STAGES - 1 && full.indexOf(GantryTimeline.DOME) < 0, "a full suit has every part");
 		h.assertTrue(full.total() >= 220 && full.total() <= 290, "v0.15.9: about 12.5 s, got " + full.total());
 		// v0.15.8, user request: chest, +1 s a gauntlet, +1 s the other (v0.15.9: was 0.2 s), +1 s a boot, +1 s the other, +1 s the leggings,
 		// +1 s the helmet, +1 s the faceplate -- the builds run alongside at their own speed

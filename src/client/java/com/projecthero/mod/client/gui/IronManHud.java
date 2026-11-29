@@ -206,6 +206,17 @@ public final class IronManHud {
 			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.reactor"), pctText(eFrac), eFrac, eColour,
 					label, brownout ? IronManGui.RED : eColour));
 		}
+		// v0.17.7 (user: "Add a heat bar to the suit ... only make the bar show up [when it has heat]"): the Mk I's Heat, a third
+		// Meter row only while it is above 0 (amber, orange from 60%, red from 85%, blinking red while overheated)
+		boolean mk1 = com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.SUIT.equals(suitId);
+		boolean overheated = mk1 && com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.overheated(state);
+		if (mk1 && com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.showsBar(state.flamethrowerHeat)) {
+			float hFrac = IronManUiLayout.clamp01(state.flamethrowerHeat / com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.MAX);
+			int hColour = overheated ? ((now / 6) % 2 == 0 ? IronManGui.RED : 0xFF601010) : hFrac >= 0.85f ? IronManGui.RED
+					: hFrac >= 0.6f ? IronManGui.ORANGE : IronManGui.AMBER;
+			rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.heat"), pctText(hFrac), hFrac, hColour, label,
+					overheated ? IronManGui.RED : hColour));
+		}
 
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
@@ -216,8 +227,10 @@ public final class IronManHud {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
 		}
-		notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.absorb", Math.round(suit.absorbShare() * 100f))
-				.getString(), dim));
+		if (!mk1) { // v0.17.7 (user): "remove abs 30% from the HUD" -- not on the Mk I
+			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.absorb", Math.round(suit.absorbShare() * 100f))
+					.getString(), dim));
+		}
 		if (reactor && !brownout && !low) {
 			if (com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
 				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.boost_drain").getString(), IronManGui.GOLD));
@@ -241,6 +254,10 @@ public final class IronManHud {
 					(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
 		} else if (low) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.low_power").getString(), IronManGui.GOLD));
+		}
+		if (overheated) {
+			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.overheated").getString(),
+					(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
 		}
 		if (!visorClosed) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.chip.visor_open").getString(), IronManGui.TEXT_DIM));
@@ -302,7 +319,9 @@ public final class IronManHud {
 					: infoX + font.width(name.copy().withStyle(net.minecraft.ChatFormatting.BOLD)) + 8;
 			arcHalf = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft);
 		}
-		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, name, Component.translatable(suit.displayKey()), rows, parts, notes, pills,
+		// v0.17.7 (user: "remove the cave forged from the HUD"): the Mk I shows just its mark, no comic subtitle
+		Component subtitle = mk1 ? null : Component.translatable(suit.displayKey());
+		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, name, subtitle, rows, parts, notes, pills,
 				moved ? 0 : bossBars, arcHalf, y0, now);
 	}
 
@@ -336,7 +355,8 @@ public final class IronManHud {
 					Math.round(airFrac * suit.airTankSeconds()) + "s", airFrac, c, label, c));
 		}
 		float maxHeat = IronManAbilities.flamethrowerMaxHeat(suit);
-		if ((hasAbility(suit, IronManAbilities.FLAMETHROWER) || suit.hasWeaponWheel() || com.projecthero.mod.ironman.ability.IronManMark6.isKitSuit(suitId)) // v0.15.4
+		if (!com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.SUIT.equals(suitId) // v0.17.7: the Mk I's Heat is top-left
+				&& (hasAbility(suit, IronManAbilities.FLAMETHROWER) || suit.hasWeaponWheel() || com.projecthero.mod.ironman.ability.IronManMark6.isKitSuit(suitId)) // v0.15.4
 				&& state.flamethrowerHeat > 0.5f) {
 			float heatFrac = IronManUiLayout.clamp01(state.flamethrowerHeat / maxHeat);
 			int c = heatFrac > 0.8f ? IronManGui.RED : 0xFFFFA23C;

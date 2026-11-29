@@ -98,7 +98,7 @@ public class IronManPortableFormGameTests implements FabricGameTest {
 		h.assertTrue(MK6.pieceOnAt(3) >= MK6.beats().dropTo(), "nothing goes on before the case has landed");
 		h.assertTrue(MK6.appear(GantryTimeline.FACEPLATE, 1f) <= MK6.beats().sealAt()
 				&& MK6.beats().sealAt() < MK6.beats().total(), "the faceplate is built before it seals, inside the clock");
-		for (int st = 0; st < GantryTimeline.STAGES; st++) {
+		for (int st = 0; st < GantryTimeline.DOME; st++) { // v0.17.7: not the Hydro's dome (a gantry-only part)
 			h.assertTrue(MK6.uses(st), "the Mk VI uses every gantry stage (" + st + ")");
 			h.assertTrue(MK6.pieceOnAt(PortableForm.bitOf(st)) <= MK6.appear(st, 0f), "slot before texels, stage " + st);
 		}

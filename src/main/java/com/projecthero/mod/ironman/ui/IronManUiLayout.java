@@ -196,9 +196,9 @@ public final class IronManUiLayout {
 	public static final int VISOR_DOLL_H = 54;
 	public static final int VISOR_GAP = 6;
 	public static final int VISOR_ROW_H = 12;
-	/** The top-left Meter bars: "slightly long" (user) -- 124 px when there is room, never shorter than 48 on one line. */
-	public static final int VISOR_BAR_MAX = 124;
-	public static final int VISOR_BAR_MIN = 48;
+	/** The top-left Meter bars. v0.17.7 (user: "make the bars less long, make them a normal length"): 72 px, the same as the key column's Meter bars (was 124), never shorter than 40 on one line. */
+	public static final int VISOR_BAR_MAX = 72;
+	public static final int VISOR_BAR_MIN = 40;
 	/** How far the paper doll is turned off straight-on (degrees). */
 	public static final float VISOR_DOLL_YAW = 28f;
 	/** The gap between two telemetry-strip segments, and how far its arc curves down at the ends. */

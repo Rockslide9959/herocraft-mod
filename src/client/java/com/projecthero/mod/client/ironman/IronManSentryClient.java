@@ -49,6 +49,29 @@ public final class IronManSentryClient {
 
 	/** Set while a sentry's armour stand is being drawn: how far its back is open (degrees, 0 = shut). Render thread. */
 	public static float openDeg;
+	/**
+	 * v0.17.7 (user): set while a standing Mk I / Mk II ({@code StandingSuitEntity}) is drawn -- each piece's own back opening
+	 * (degrees; index 0 helmet .. 3 boots), so the panels open one by one. Null = every piece uses {@link #openDeg}.
+	 */
+	public static float[] openDegBySlot;
+
+	/** The back opening for the piece in {@code slot} (render thread). */
+	public static float openDegFor(net.minecraft.world.entity.EquipmentSlot slot) {
+		float[] by = openDegBySlot;
+		if (by != null && slot != null) {
+			int i = switch (slot) {
+				case HEAD -> 0;
+				case CHEST -> 1;
+				case LEGS -> 2;
+				case FEET -> 3;
+				default -> -1;
+			};
+			if (i >= 0) {
+				return by[i];
+			}
+		}
+		return openDeg;
+	}
 	/** Set while a powered-down sentry is being drawn: no glow pass. Render thread. */
 	public static boolean dark;
 	/** Set while a sentry is being drawn: its eyes / reactor flash (0..1) during the mode-switch flourish. Render thread. */
@@ -63,6 +86,8 @@ public final class IronManSentryClient {
 	public static void initialize() {
 		EntityRendererRegistry.register(IronManEntityTypes.SENTRY, IronManSentryRenderer::new);
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
+		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
+		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		// v0.15.15: short-lived thruster jets (vanilla flames live ~1 s and settled on the ground as little fires)
 		IronManSentryEntity.thrusterSink = (type, at, v, life) -> {

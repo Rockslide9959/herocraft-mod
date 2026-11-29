@@ -66,8 +66,8 @@ public final class IronManComicMoves {
 	 * key -- the hold is Sentry Mode, the way out of a wrecked suit; the tap (the brace) refuses on its own.
 	 */
 	static boolean worksWhileDisabled(IronManComicKit.Move m) {
-		// v0.17.7 (user): the Mk I's Scrap Repair is its field repair too (one iron ingot brings a wrecked suit back)
-		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id()) || "e1mk1_scrap_repair".equals(m.id());
+		// v0.17.7 (user): the Mk I Scrap Repair is gone (iron repairs the standing suit after the eject instead)
+		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id());
 	}
 
 	/**

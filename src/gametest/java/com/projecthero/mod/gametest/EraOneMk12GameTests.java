@@ -8,7 +8,15 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
 import com.projecthero.mod.ironman.ability.IronManComicState;
 import com.projecthero.mod.ironman.ability.IronManDash;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.ability.era1.EraOneEject;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk12State;
+import com.projecthero.mod.ironman.crate.StandingSuitEntity;
+import com.projecthero.mod.ironman.crate.SuitCrateBlockEntity;
+import com.projecthero.mod.ironman.entity.ScrapMineEntity;
+import com.projecthero.mod.ironman.item.IronManArmorItem;
+import com.projecthero.mod.ironman.item.SuitCrateItem;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2State;
@@ -147,7 +155,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 
 	// ================================================================== MK I
 	// v0.17.7 (user) moveset: R Iron Fist / Gauntlet Smash, G Flamethrower / Arm Rocket, X Rocket Jump / Leap, Z Scrap Shotgun /
-	// Fire Nova, V Iron Shell / Scrap Repair, C tap Smoke Screen / hold Reactor Overload
+	// Fire Nova, V Iron Shell / Scrap Mine (round 2; was Scrap Repair), C tap Smoke Screen / hold Reactor Overload
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_flame", timeoutTicks = 100)
 	public void mkOneFlamethrowerBurnsEightASecondInSixBlocks(GameTestHelper h) {
@@ -394,33 +402,249 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 (user): one iron ingot = +150 integrity; refused (no cooldown, nothing used) without one or with the suit full. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_repair")
-	public void mkOneScrapRepairUsesAnIngotForOneHundredFifty(GameTestHelper h) {
+	// ------------------------------------------------------------------ v0.17.7 (user) round 2: Heat, Scrap Mine, the standing eject
+
+	/** v0.17.7 (user): Scrap Repair is gone -- no kit row, no handler. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_repair_gone")
+	public void mkOneScrapRepairIsGone(GameTestHelper h) {
+		h.assertTrue(IronManComicKit.byId("e1mk1_scrap_repair") == null, "no Scrap Repair in the kit");
+		h.assertFalse(IronManEraOne.has("e1mk1_scrap_repair"), "no Scrap Repair handler");
+		IronManComicKit.Move m = IronManComicKit.kit("mark_1").key(5).shift();
+		h.assertTrue(m != null && "e1mk1_scrap_mine".equals(m.id()), "Shift+V is the Scrap Mine, got " + (m == null ? null : m.id()));
+		h.succeed();
+	}
+
+	/** v0.17.7 (user): the heat rules -- step sizes, the bar hidden at 0, the 100% lock and the 50% release. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_heat_rules")
+	public void mkOneHeatRulesAndBarHiddenAtZero(GameTestHelper h) {
+		h.assertFalse(EraOneMk1Heat.showsBar(0f), "no bar at 0 heat");
+		h.assertTrue(EraOneMk1Heat.showsBar(0.5f), "a bar with any heat");
+		near(h, EraOneMk1Heat.step(0f, EraOneMk1Heat.FLAME_PER_SECOND, true), EraOneMk1Heat.FLAME_PER_SECOND / 20f, "flame heats per tick");
+		near(h, EraOneMk1Heat.step(50f, 0f, true), 50f - EraOneMk1Heat.COOL_PER_SECOND / 20f, "cools per tick");
+		near(h, EraOneMk1Heat.step(50f, 0f, false), 50f, "no cooling inside the delay");
+		near(h, EraOneMk1Heat.step(99.9f, EraOneMk1Heat.LAVA_PER_SECOND, true), EraOneMk1Heat.MAX, "capped at 100");
+		near(h, EraOneMk1Heat.step(0.1f, 0f, true), 0f, "never below 0");
+		h.assertFalse(EraOneMk1Heat.cooledEnough(EraOneMk1Heat.RESUME_AT + 1f), "still locked above 50%");
+		h.assertTrue(EraOneMk1Heat.cooledEnough(EraOneMk1Heat.RESUME_AT), "free again at 50%");
+		h.succeed();
+	}
+
+	/** v0.17.7 (user): the flamethrower and fire heat the worn Mk I; at 100% it overheats, the stream cuts out and won't relight. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_heat", timeoutTicks = 60)
+	public void mkOneHeatRisesWithFlameAndFireAndOverheats(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
-		float max = IronManEnergy.maxIntegrity("mark_1");
-		IronManEnergy.setIntegrity(p, "mark_1", max - 400f);
-		float energy = IronManEnergy.energy(p, "mark_1");
-		h.assertFalse(fire(p, mk1(), 5, true), "refused with no iron ingot");
-		h.assertTrue(TonyStark.abilityReady(p, "mark_1", "e1mk1_scrap_repair"), "a refusal costs no cooldown");
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_1") - energy) < 1.0e-3f, "nor energy");
-		near(h, IronManEnergy.integrity(p, "mark_1"), max - 400f, "integrity untouched");
-		p.getInventory().add(new ItemStack(Items.IRON_INGOT, 2));
-		h.assertTrue(fire(p, mk1(), 5, true), "with an ingot it goes off");
-		near(h, IronManEnergy.integrity(p, "mark_1"), max - 250f, "+150 integrity");
-		h.assertTrue(p.getInventory().countItem(Items.IRON_INGOT) == 1, "one ingot used, " + p.getInventory().countItem(Items.IRON_INGOT) + " left");
-		h.assertFalse(TonyStark.abilityReady(p, "mark_1", "e1mk1_scrap_repair"), "its 20 s cooldown runs");
-		near(h, IronManEnergy.energy(p, "mark_1"), energy - IronManComicKit.energyCost("e1mk1_scrap_repair"), "it paid its energy");
-		// straight to the handler (past the cooldown): a full suit refuses and keeps the ingot
-		IronManEnergy.setIntegrity(p, "mark_1", max);
-		h.assertFalse(edge(p, mk1(), "e1mk1_scrap_repair", true), "refused at full integrity");
-		h.assertTrue(p.getInventory().countItem(Items.IRON_INGOT) == 1, "the ingot is kept");
-		// capped at the max
-		IronManEnergy.setIntegrity(p, "mark_1", max - 40f);
-		h.assertTrue(edge(p, mk1(), "e1mk1_scrap_repair", true), "goes off with 40 missing");
-		near(h, IronManEnergy.integrity(p, "mark_1"), max, "capped at the suit's max");
+		EraOneMk1Heat.setHeatForTests(p, 0f, false);
+		h.assertTrue(EraOneMk1Heat.heatingPerSecond(p) == 0f, "nothing heats an idle suit");
+		h.assertTrue(edge(p, mk1(), "e1mk1_flamethrower", true), "the stream lights");
+		float a = EraOneMk1Heat.heat(p);
+		EraOneMk1Heat.tick(p);
+		near(h, EraOneMk1Heat.heat(p) - a, EraOneMk1Heat.FLAME_PER_SECOND / 20f, "the flamethrower heats the suit (one tick)");
+		edge(p, mk1(), "e1mk1_flamethrower", false);
+		// standing in fire (a lit campfire: a loose fire block may not survive on the test floor)
+		h.setBlock(new BlockPos(1, 1, 3), Blocks.CAMPFIRE);
+		h.assertTrue(EraOneMk1Heat.inFire(p) && Math.abs(EraOneMk1Heat.heatingPerSecond(p) - EraOneMk1Heat.FIRE_PER_SECOND) < EPS,
+				"fire heats it, got " + EraOneMk1Heat.heatingPerSecond(p));
+		h.setBlock(new BlockPos(1, 1, 3), Blocks.AIR);
+		// 100%: overheated, the stream cuts out and refuses to relight
+		EraOneMk1Heat.setHeatForTests(p, EraOneMk1Heat.MAX - 0.2f, false);
+		h.assertTrue(edge(p, mk1(), "e1mk1_flamethrower", true), "lit just under the top");
+		EraOneMk1Heat.tick(p);
+		h.assertTrue(EraOneMk1Heat.overheated(p), "overheated at 100%");
+		h.runAfterDelay(2, () -> {
+			h.assertFalse(EraOneMk12State.flaming(p), "the stream cut out");
+			edge(p, mk1(), "e1mk1_flamethrower", false);
+			h.assertFalse(edge(p, mk1(), "e1mk1_flamethrower", true), "won't relight while overheated");
+			// cooling: still locked above 50%, free at 50%
+			EraOneMk1Heat.setHeatForTests(p, 60f, true);
+			EraOneMk1Heat.tick(p);
+			h.assertTrue(EraOneMk1Heat.overheated(p), "still locked at 60%");
+			h.assertTrue(EraOneMk1Heat.heat(p) < 60f, "and cooling");
+			EraOneMk1Heat.setHeatForTests(p, EraOneMk1Heat.RESUME_AT + 0.3f, true);
+			EraOneMk1Heat.tick(p);
+			h.assertFalse(EraOneMk1Heat.overheated(p), "unlocked once cooled to 50%");
+			h.assertTrue(edge(p, mk1(), "e1mk1_flamethrower", true), "lights again");
+			edge(p, mk1(), "e1mk1_flamethrower", false);
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 (user): Shift+V Scrap Mine -- arms after 1 s, then a hostile near it sets it off: 12 within 3 blocks, none beyond. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_mine", timeoutTicks = 80)
+	public void mkOneScrapMineArmsThenBurstsForTwelve(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		h.assertTrue(fire(p, mk1(), 5, true), "Scrap Mine goes off");
+		java.util.List<ScrapMineEntity> mines = ScrapMineEntity.owned(p);
+		h.assertTrue(mines.size() == 1, "one mine set, got " + mines.size());
+		ScrapMineEntity mine = mines.get(0);
+		h.assertTrue(mine.getX() > p.getX() + 0.5, "set down ahead of the feet");
+		h.assertFalse(mine.armed(), "not armed straight away");
+		// a spider right beside it (inside the trigger) and one past the 3-block burst
+		Spider close = dummy(h, new BlockPos(3, 1, 3));
+		Spider far = dummy(h, new BlockPos(6, 1, 3));
+		h.runAfterDelay(EraOneMk1Moves.SCRAP_MINE_ARM_TICKS - 6, () -> {
+			h.assertTrue(mine.isAlive() && dealt(close) < EPS, "nothing goes off before it arms");
+		});
+		h.runAfterDelay(EraOneMk1Moves.SCRAP_MINE_ARM_TICKS + 6, () -> {
+			h.assertFalse(mine.isAlive(), "armed, then set off by the spider beside it");
+			near(h, dealt(close), EraOneMk1Moves.SCRAP_MINE_DAMAGE, "12 to the spider in the burst");
+			h.assertTrue(dealt(far) < EPS, "nothing past 3 blocks, got " + dealt(far));
+			near(h, IronManComicKit.byId("e1mk1_scrap_mine").damage(), EraOneMk1Moves.SCRAP_MINE_DAMAGE, "the kit row's damage");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 (user): at most two Scrap Mines out -- a third retires the oldest. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_mine_cap")
+	public void mkOneScrapMineKeepsTwoOut(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		for (int i = 0; i < 3; i++) {
+			h.assertTrue(edge(p, mk1(), "e1mk1_scrap_mine", true), "mine " + (i + 1));
+		}
+		h.assertTrue(ScrapMineEntity.owned(p).size() == EraOneMk1Moves.SCRAP_MINE_MAX, "two out, got " + ScrapMineEntity.owned(p).size());
+		for (ScrapMineEntity m : ScrapMineEntity.owned(p)) {
+			m.discard();
+		}
 		leave(h, p);
 		h.succeed();
+	}
+
+	private static StandingSuitEntity ejectStanding(GameTestHelper h, ServerPlayer p, String suit, float integrity) {
+		IronManEnergy.setIntegrity(p, suit, integrity);
+		net.minecraft.world.entity.Entity e = EraOneEject.ejectSuit(p);
+		h.assertTrue(e instanceof StandingSuitEntity, suit + ": the eject leaves a standing suit, got " + e);
+		return (StandingSuitEntity) e;
+	}
+
+	private static SuitCrateBlockEntity crateNear(GameTestHelper h) {
+		for (BlockPos q : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 0, 0)), h.absolutePos(new BlockPos(7, 4, 7)))) {
+			if (h.getLevel().getBlockEntity(q) instanceof SuitCrateBlockEntity c) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	/** v0.17.7 (user): the Mk I's eject leaves the suit standing (not a crate) with its integrity; it stays standing. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_eject_stand", timeoutTicks = 120)
+	public void mkOneEjectLeavesTheSuitStanding(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 420f);
+		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "the suit came off");
+		h.assertTrue(EraOneEject.launched(p), "shot out of the back (fall-safe)");
+		h.assertTrue(s.stack(1).getItem() instanceof IronManArmorItem a && "mark_1".equals(a.suitId()), "the Mk I stands there");
+		near(h, s.integrity(), 420f, "with the suit's integrity");
+		h.assertTrue(p.getUUID().equals(s.ownerId()), "owned by the wearer");
+		h.assertTrue(EraOneEject.standsAfterEject("mark_1") && !EraOneEject.standsAfterEject("mark_iii"), "only the gated suits stand");
+		h.runAfterDelay(80, () -> {
+			h.assertTrue(s.isAlive(), "still standing after 4 s");
+			h.assertTrue(crateNear(h) == null, "never folded into a crate block");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.SuitCrateFoldEntity.class, s.getBoundingBox().inflate(8)).isEmpty(),
+					"no folding crate suit");
+			s.discard();
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 (user): iron repairs the standing suit -- ingot +150, block +1350 (capped), refused at full; one item a click. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_repair")
+	public void mkOneIronRepairsTheStandingSuit(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 300f);
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		ItemStack ingots = new ItemStack(Items.IRON_INGOT, 3);
+		h.assertTrue(s.use(p, ingots, false), "an ingot repairs it");
+		near(h, s.integrity(), 300f + StandingSuitEntity.INGOT_REPAIR, "+150");
+		h.assertTrue(ingots.getCount() == 2, "one ingot used");
+		ItemStack block = new ItemStack(Items.IRON_BLOCK, 2);
+		h.assertTrue(s.use(p, block, false), "an iron block repairs more");
+		float max = IronManEnergy.maxIntegrity("mark_1");
+		near(h, s.integrity(), max, "capped at the suit's max");
+		h.assertFalse(s.use(p, block, false), "refused when full");
+		h.assertTrue(block.getCount() == 1, "the block is kept when refused");
+		for (int i = 0; i < 4; i++) {
+			near(h, IronManEnergy.stackIntegrity(s.stack(i), "mark_1"), max, "piece " + i + " stamped");
+		}
+		s.discard();
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** v0.17.7 (user): right-click (empty hand) climbs in over 10 s; then the suit is worn again with the stand's integrity. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_enter", timeoutTicks = 280)
+	public void mkOneClimbingInTakesTenSeconds(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 500f);
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "an empty-hand right-click starts the climb in");
+		h.assertTrue(s.enteredBy(p) && p.getVehicle() == s, "held at the suit while the panels open");
+		h.assertFalse(s.use(p, ItemStack.EMPTY, false), "a second start is refused");
+		near(h, StandingSuitEntity.openAt(0, StandingSuitEntity.OPEN_SWING_TICKS), 1f, "helmet panel open first");
+		near(h, StandingSuitEntity.openAt(3, StandingSuitEntity.OPEN_SWING_TICKS), 0f, "boots panel still shut then");
+		h.assertTrue(StandingSuitEntity.ENTRY_TICKS == 200, "the whole climb in is 10 s");
+		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS / 2, () -> {
+			h.assertTrue(s.isAlive() && !IronManArmor.wearingAnyIronMan(p), "not suited at 5 s");
+		});
+		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS + 6, () -> {
+			h.assertFalse(s.isAlive(), "the standing suit is gone");
+			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1"), "wearing the Mk I again");
+			near(h, IronManEnergy.integrity(p, "mark_1"), 500f, "with the stand's integrity");
+			h.assertFalse(p.isPassenger(), "off the stand");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 (user): sneak + right-click packs it into a Suit Crate item (no copy left behind); a stranger can't climb in. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_pack")
+	public void mkOneStandingSuitPacksAndIsOwnersOnly(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 650f);
+		ServerPlayer other = h.makeMockServerPlayerInLevel();
+		TonyStark.grant(other);
+		other.teleportTo(s.getX() + 1.0, s.getY(), s.getZ());
+		h.assertFalse(s.use(other, ItemStack.EMPTY, false), "a stranger can't climb in");
+		h.assertFalse(s.use(other, ItemStack.EMPTY, true), "nor pack it");
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		p.getInventory().clearContent();
+		h.assertTrue(s.use(p, ItemStack.EMPTY, true), "the owner packs it");
+		h.assertFalse(s.isAlive(), "gone from the world");
+		ItemStack crate = ItemStack.EMPTY;
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			if (p.getInventory().getItem(i).is(IronManItems.SUIT_CRATE)) {
+				crate = p.getInventory().getItem(i);
+			}
+		}
+		h.assertTrue(!crate.isEmpty() && SuitCrateItem.mask(crate) == 15, "a Suit Crate with all four pieces");
+		near(h, IronManEnergy.stackIntegrity(SuitCrateItem.pieces(crate)[1], "mark_1"), 650f, "keeping the integrity");
+		h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, s.getBoundingBox().inflate(4)).isEmpty(), "nothing dropped (no copy)");
+		leave(h, other);
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** v0.17.7 (user): the Mk II gets the same standing eject -- its own pieces on the stand, and it climbs back in. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_mk2", timeoutTicks = 60)
+	public void mkTwoEjectLeavesTheSuitStandingToo(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1_v2");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1_v2", 600f);
+		h.assertTrue(s.stack(0).getItem() instanceof IronManArmorItem a && "mark_1_v2".equals(a.suitId()), "the Mk II stands there");
+		near(h, s.integrity(), 600f, "with the Mk II's integrity");
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		ItemStack ingot = new ItemStack(Items.IRON_INGOT);
+		h.assertTrue(s.use(p, ingot, false), "iron repairs the Mk II too");
+		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+150");
+		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
+		s.setEntryTickForTests(StandingSuitEntity.ENTRY_TICKS - 1);
+		h.runAfterDelay(4, () -> {
+			h.assertFalse(s.isAlive(), "the stand is gone");
+			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1_v2"), "wearing the Mk II again");
+			near(h, IronManEnergy.integrity(p, "mark_1_v2"), 600f + StandingSuitEntity.INGOT_REPAIR, "with the repaired integrity");
+			leave(h, p);
+			h.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_smoke", timeoutTicks = 60)

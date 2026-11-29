@@ -17,7 +17,9 @@ import com.projecthero.mod.ironman.suit.IronManSuitPoses;
  *   <li>the boots are carried on one at a time, right then left (no pant-leg layer; v0.15.6);</li>
  *   <li>the top half of the leggings is carried on, the bottom half builds itself down, then the pant-leg layer builds on
  *       (down the legs and over the boots);</li>
- *   <li>the helmet is carried on without its faceplate, and the faceplate is carried on last.</li>
+ *   <li>the helmet is carried on without its faceplate, and the faceplate is carried on last;</li>
+ *   <li>v0.17.7, user request: the Mk IV Hydro's glass dome is carried on after the faceplate, over the sealed helmet
+ *       ({@link #DOME}, only in a plan made with {@code dome}) -- and so lifted off first when the suit comes off.</li>
  * </ol>
  * v0.15.8, explicit user request: the carried parts go on to a fixed beat ({@link #PIECE_GAP} apart, a gauntlet / boot
  * pair {@link #PAIR_GAP} apart, riding the elevator side by side), the arms move faster ({@link #CARRY}), and each
@@ -102,21 +104,35 @@ public final class GantryTimeline {
 	public static final int PANTS = 13;
 	public static final int HELMET = 14;
 	public static final int FACEPLATE = 15;
-	public static final int STAGES = 16;
+	/**
+	 * v0.17.7, user request ("make the gantry put on the helmet, then the faceplate and then put the bowl over the helmet
+	 * after"): the Mk IV Hydro's glass dome is its own carried part, lowered over the sealed helmet after the faceplate
+	 * ({@link #hasDome}); lifted off first when the suit comes off. Only in a plan made with {@code dome} set.
+	 */
+	public static final int DOME = 16;
+	public static final int STAGES = 17;
+
+	/** v0.17.7: the suit whose helmet wears the glass dome (the Mk IV Hydro; client {@code IronManSkinSuits.GLASS_HELMET}). */
+	public static final String DOME_SUIT = "mark_4";
+
+	/** v0.17.7: does suit {@code suitId}'s helmet go on with a separate glass dome stage ({@link #DOME})? */
+	public static boolean hasDome(String suitId) {
+		return DOME_SUIT.equals(suitId);
+	}
 
 	/** Is stage s an arm carry (true) or a self-build (false)? */
 	private static final boolean[] CARRIED = { true, false, false, true, false, false, true, false, false, true, true, true,
-			false, false, true, true };
+			false, false, true, true, true };
 	/** The piece (rack slot) each stage belongs to (the pant layer: the leggings; it also covers the boots). */
 	private static final int[] PIECE = { CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, FEET, FEET, LEGS, LEGS,
-			LEGS, HEAD, HEAD };
+			LEGS, HEAD, HEAD, HEAD };
 	/**
 	 * Which robotic arm carries a carried stage (true = the one on the wearer's right). v0.15.8: fixed for the gauntlets
-	 * and boots (each side's own arm); the chest, leggings, helmet and faceplate go to whichever arm is free soonest
+	 * and boots (each side's own arm); the chest, leggings, helmet, faceplate and dome go to whichever arm is free soonest
 	 * ({@link Plan#rightArm}) -- this is only their tie-break.
 	 */
 	private static final boolean[] RIGHT_ARM = { true, true, true, true, true, true, false, false, false, true, false, false,
-			false, false, true, false };
+			false, false, true, false, true };
 
 	public static boolean carried(int stage) {
 		return CARRIED[stage];
@@ -160,13 +176,17 @@ public final class GantryTimeline {
 		private final int[] end;
 		private final int total;
 		private final int mask;
+		private final boolean dome;
 
-		private Plan(int mask) {
+		private Plan(int mask, boolean dome) {
 			this.mask = mask;
+			this.dome = dome;
 			boolean[] has = new boolean[STAGES];
 			for (int s = 0; s < STAGES; s++) {
 				has[s] = (mask & (1 << PIECE[s])) != 0 || s == PANTS && (mask & (1 << FEET)) != 0;
 			}
+			// v0.17.7: the glass dome is a part of its own only for a domed helmet (the Mk IV Hydro)
+			has[DOME] &= dome;
 			// v0.15.8, user request: the carried parts go on to a fixed beat -- each fits PIECE_GAP after the one before,
 			// the second gauntlet / boot PAIR_GAP after the first -- without waiting for the builds, which start the moment
 			// their parent part is on and run alongside the later carries at their own (unchanged) speed
@@ -282,6 +302,11 @@ public final class GantryTimeline {
 
 		public int mask() {
 			return mask;
+		}
+
+		/** v0.17.7: was this plan made for a domed helmet (the glass dome is its own last part, {@link #DOME})? */
+		public boolean dome() {
+			return dome;
 		}
 
 		public int total() {
@@ -415,20 +440,32 @@ public final class GantryTimeline {
 		}
 	}
 
-	private static final Plan[] PLANS = new Plan[16];
+	/** Index: the rack-slot mask, + 16 for a domed helmet. */
+	private static final Plan[] PLANS = new Plan[32];
 
 	public static Plan plan(int mask) {
+		return plan(mask, false);
+	}
+
+	/** v0.17.7: the plan for {@code mask}; {@code dome} adds the glass dome as its own part after the faceplate. */
+	public static Plan plan(int mask, boolean dome) {
 		mask &= 15;
-		Plan p = PLANS[mask];
+		int at = mask | (dome ? 16 : 0);
+		Plan p = PLANS[at];
 		if (p == null) {
-			p = new Plan(mask);
-			PLANS[mask] = p;
+			p = new Plan(mask, dome);
+			PLANS[at] = p;
 		}
 		return p;
 	}
 
 	public static Plan plan(int[] slots) {
 		return plan(maskOf(slots));
+	}
+
+	/** v0.17.7: the plan for suit {@code suitId}'s pieces in {@code slots} (the Hydro's dome is a part of its own). */
+	public static Plan plan(int[] slots, String suitId) {
+		return plan(maskOf(slots), hasDome(suitId));
 	}
 
 	/** A whole suit (all four pieces): about 11 s (v0.15.8; it was 22 s one part after another). */
@@ -517,6 +554,7 @@ public final class GantryTimeline {
 			case THIGH_BOTTOM -> px(2 * side, 8 - 4 * k, -2.6);
 			case PANTS -> px(2 * side, 12 - 12 * k, -2.8);
 			case HELMET -> px(0, 28, -1);
+			case DOME -> px(0, 33, 0); // v0.17.7: gripped at the crown and lowered over the sealed helmet
 			default -> px(0, 28, -4.4); // the faceplate
 		};
 	}
