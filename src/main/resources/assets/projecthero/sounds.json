@@ -1110,24 +1110,9 @@
     "subtitle": "subtitles.projecthero.ironman_repulsor_blast",
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
-        "volume": 0.9,
-        "pitch": 1.35
-      },
-      {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
-        "volume": 0.9,
-        "pitch": 1.35
-      },
-      {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
-        "volume": 0.9,
-        "pitch": 1.35
-      },
-      {
-        "name": "minecraft:mob/breeze/shoot",
-        "volume": 0.8,
-        "pitch": 1.5
+        "name": "projecthero:ironman/repulsor_blast",
+        "volume": 1,
+        "pitch": 1
       }
     ]
   },
@@ -1135,19 +1120,9 @@
     "subtitle": "subtitles.projecthero.ironman_repulsor_blast",
     "sounds": [
       {
-        "name": "minecraft:block/conduit/attack1",
-        "volume": 0.7,
-        "pitch": 1.6
-      },
-      {
-        "name": "minecraft:block/conduit/attack2",
-        "volume": 0.7,
-        "pitch": 1.6
-      },
-      {
-        "name": "minecraft:block/conduit/attack3",
-        "volume": 0.7,
-        "pitch": 1.6
+        "name": "projecthero:ironman/repulsor_blast",
+        "volume": 0.8,
+        "pitch": 1.15
       }
     ]
   },
@@ -1155,24 +1130,9 @@
     "subtitle": "subtitles.projecthero.ironman_repulsor_charged_blast",
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "name": "projecthero:ironman/repulsor_blast",
         "volume": 1,
-        "pitch": 0.75
-      },
-      {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
-        "volume": 1,
-        "pitch": 0.75
-      },
-      {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
-        "volume": 1,
-        "pitch": 0.75
-      },
-      {
-        "name": "minecraft:fireworks/largeblast1",
-        "volume": 1,
-        "pitch": 0.65
+        "pitch": 0.82
       }
     ]
   },
@@ -4407,56 +4367,133 @@
   "shazam_word": {
     "subtitle": "subtitles.projecthero.shazam_word",
     "sounds": [
-      { "name": "minecraft:ambient/weather/thunder1", "volume": 0.6 },
-      { "name": "minecraft:ambient/weather/thunder2", "volume": 0.6 },
-      { "name": "minecraft:ambient/weather/thunder3", "volume": 0.6 }
+      {
+        "name": "minecraft:ambient/weather/thunder1",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder2",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder3",
+        "volume": 0.6
+      }
     ]
   },
   "shazam_crackle": {
     "subtitle": "subtitles.projecthero.shazam_crackle",
     "sounds": [
-      { "name": "minecraft:random/fizz", "volume": 0.4, "pitch": 1.6 },
-      { "name": "minecraft:random/fizz", "volume": 0.4, "pitch": 1.9 }
+      {
+        "name": "minecraft:random/fizz",
+        "volume": 0.4,
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:random/fizz",
+        "volume": 0.4,
+        "pitch": 1.9
+      }
     ]
   },
   "black_panther_nanotech_start": {
     "subtitle": "subtitles.projecthero.black_panther_nanotech_build",
     "sounds": [
-      { "name": "minecraft:block/beacon/activate", "volume": 0.45, "pitch": 1.9 }
+      {
+        "name": "minecraft:block/beacon/activate",
+        "volume": 0.45,
+        "pitch": 1.9
+      }
     ]
   },
   "black_panther_nanotech_skitter": {
     "subtitle": "subtitles.projecthero.black_panther_nanotech_build",
     "sounds": [
-      { "name": "minecraft:block/sculk/spread1", "volume": 0.5, "pitch": 1.7 },
-      { "name": "minecraft:block/sculk/spread2", "volume": 0.5, "pitch": 1.75 },
-      { "name": "minecraft:block/sculk/spread3", "volume": 0.5, "pitch": 1.8 },
-      { "name": "minecraft:block/sculk/spread4", "volume": 0.5, "pitch": 1.7 },
-      { "name": "minecraft:block/sculk/spread5", "volume": 0.5, "pitch": 1.85 }
+      {
+        "name": "minecraft:block/sculk/spread1",
+        "volume": 0.5,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/sculk/spread2",
+        "volume": 0.5,
+        "pitch": 1.75
+      },
+      {
+        "name": "minecraft:block/sculk/spread3",
+        "volume": 0.5,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/sculk/spread4",
+        "volume": 0.5,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/sculk/spread5",
+        "volume": 0.5,
+        "pitch": 1.85
+      }
     ]
   },
   "black_panther_nanotech_shimmer": {
     "subtitle": "subtitles.projecthero.black_panther_nanotech_build",
     "sounds": [
-      { "name": "minecraft:block/amethyst/resonate1", "volume": 0.3, "pitch": 1.8 },
-      { "name": "minecraft:block/amethyst/resonate2", "volume": 0.3, "pitch": 1.85 },
-      { "name": "minecraft:block/amethyst/resonate3", "volume": 0.3, "pitch": 1.8 },
-      { "name": "minecraft:block/amethyst/resonate4", "volume": 0.3, "pitch": 1.9 },
-      { "name": "minecraft:block/amethyst/shimmer", "volume": 0.35, "pitch": 1.6 }
+      {
+        "name": "minecraft:block/amethyst/resonate1",
+        "volume": 0.3,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2",
+        "volume": 0.3,
+        "pitch": 1.85
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3",
+        "volume": 0.3,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4",
+        "volume": 0.3,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/amethyst/shimmer",
+        "volume": 0.35,
+        "pitch": 1.6
+      }
     ]
   },
   "black_panther_nanotech_seal": {
     "subtitle": "subtitles.projecthero.black_panther_nanotech_seal",
     "sounds": [
-      { "name": "minecraft:block/beacon/power1", "volume": 0.45, "pitch": 1.9 },
-      { "name": "minecraft:block/beacon/power2", "volume": 0.45, "pitch": 1.9 },
-      { "name": "minecraft:block/beacon/power3", "volume": 0.45, "pitch": 1.9 }
+      {
+        "name": "minecraft:block/beacon/power1",
+        "volume": 0.45,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/beacon/power2",
+        "volume": 0.45,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/beacon/power3",
+        "volume": 0.45,
+        "pitch": 1.9
+      }
     ]
   },
   "black_panther_nanotech_retract": {
     "subtitle": "subtitles.projecthero.black_panther_nanotech_retract",
     "sounds": [
-      { "name": "minecraft:block/beacon/deactivate", "volume": 0.35, "pitch": 1.7 }
+      {
+        "name": "minecraft:block/beacon/deactivate",
+        "volume": 0.35,
+        "pitch": 1.7
+      }
     ]
   }
 }
