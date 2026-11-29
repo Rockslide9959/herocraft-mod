@@ -10,6 +10,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.IronManSuitTicker;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.crate.StandingSuitEntity;
 import com.projecthero.mod.ironman.crate.SuitCrateFoldEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -121,7 +122,7 @@ public final class EraOneEject {
 		}
 		if (player.level().getGameTime() - start >= HOLD_TICKS) {
 			HOLD_START.remove(player.getUUID());
-			eject(player);
+			ejectSuit(player);
 		}
 	}
 
@@ -143,14 +144,36 @@ public final class EraOneEject {
 	 * Returns the standing suit, or null if no Era I suit was worn.
 	 */
 	public static SuitCrateFoldEntity eject(ServerPlayer player) {
+		return ejectSuit(player) instanceof SuitCrateFoldEntity fold ? fold : null;
+	}
+
+	/**
+	 * v0.17.7 (user): the suits in this set do NOT fold into a crate -- the empty suit is left STANDING
+	 * ({@link StandingSuitEntity}: right-click to open the back piece by piece and step in over 10 s, iron repairs it, sneak +
+	 * right-click packs it into a Suit Crate). Every other Era I suit still folds into its crate.
+	 */
+	public static final java.util.Set<String> STANDING_EJECT = java.util.Set.of("mark_1", "mark_1_v2");
+
+	/** Does this suit stay standing after its eject (instead of folding into a crate)? */
+	public static boolean standsAfterEject(String suitId) {
+		return suitId != null && STANDING_EJECT.contains(suitId);
+	}
+
+	/**
+	 * The eject, whichever way the suit is left: a {@link StandingSuitEntity} for {@link #STANDING_EJECT} suits, else the
+	 * {@link SuitCrateFoldEntity} that folds into its crate. Null if no Era I suit was worn.
+	 */
+	public static net.minecraft.world.entity.Entity ejectSuit(ServerPlayer player) {
 		float yaw = player.getYRot();
 		Vec3 at = player.position();
+		boolean stands = standsAfterEject(IronManArmor.wornSuitId(player));
 		NonNullList<ItemStack> slots = packSuit(player);
 		if (slots == null) {
 			return null;
 		}
 		ServerLevel level = player.serverLevel();
-		SuitCrateFoldEntity suit = SuitCrateFoldEntity.spawn(level, at, yaw, slots);
+		net.minecraft.world.entity.Entity suit = stands ? StandingSuitEntity.spawn(level, at, yaw, player.getUUID(), slots)
+				: SuitCrateFoldEntity.spawn(level, at, yaw, slots);
 		launch(player, yaw);
 		level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1.0, at.z, 14, 0.3, 0.5, 0.3, 0.06);
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 14, 0.3, 0.5, 0.3, 0.14);

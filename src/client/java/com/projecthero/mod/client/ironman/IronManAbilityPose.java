@@ -472,13 +472,19 @@ public final class IronManAbilityPose {
 				set(m.rightLeg, w, -0.15f, 0f, 0.3f);
 				set(m.leftLeg, w, -0.15f, 0f, -0.3f);
 			}
-			case IronManAbilityFx.MK1_SCRAP_REPAIR -> {
-				// the left forearm held across the chest, the right fist hammering plates onto it, head bent over the work
-				float hammer = Mth.abs(Mth.sin(t * 0.55f));
-				set(m.leftArm, w, -1.25f, 0.85f, 0.1f);
-				set(m.rightArm, w, -1.6f + hammer * 0.75f, -0.35f, 0f);
-				m.head.xRot = Mth.lerp(w, m.head.xRot, 0.5f);
-				com.projecthero.mod.client.HipBend.pitch(m, w, 0.12f);
+			case IronManAbilityFx.MK1_SCRAP_MINE -> {
+				// v0.17.7 (user) Scrap Mine: bent right over, knees bent, the right arm reaching down to set the mine on the ground
+				// ahead (a little press at the bottom), the left arm thrown out to the side for balance, head down watching it
+				float down = Mth.clamp(t / 4f, 0f, 1f);
+				float press = t > 4f && t < 8f ? Mth.sin((t - 4f) / 4f * Mth.PI) * 0.12f : 0f;
+				float up = Mth.clamp((t - 9f) / 5f, 0f, 1f);
+				float k = down * (1f - up);
+				set(m.rightArm, w * k, -0.55f + press, -0.1f, 0.05f);
+				set(m.leftArm, w * k, -0.2f, 0f, -0.85f);
+				com.projecthero.mod.client.HipBend.pitch(m, w, 0.55f * k);
+				m.head.xRot = Mth.lerp(w * k, m.head.xRot, 0.55f);
+				set(m.rightLeg, w * k, -0.45f, 0f, 0.1f);
+				set(m.leftLeg, w * k, 0.25f, 0f, -0.1f);
 			}
 			case IronManAbilityFx.MK1_OVERLOAD_CHARGE -> {
 				// the right hand pressed to the chest reactor, the left arm thrown out and back, head tipped back, trembling

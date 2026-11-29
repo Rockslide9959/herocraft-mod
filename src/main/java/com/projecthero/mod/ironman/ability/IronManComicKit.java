@@ -131,7 +131,7 @@ public final class IronManComicKit {
 
 		// MK I CAVE-FORGED: grey scrap iron, slow, no flight -- rocket jumps, a wrist flamethrower, hits hard.
 		// v0.17.7 (user) moveset: R Iron Fist / Gauntlet Smash, G Flamethrower / Arm Rocket, X Rocket Jump / Leap, Z Scrap
-		// Shotgun / Fire Nova, V Iron Shell / Scrap Repair, C tap Smoke Screen / hold Reactor Overload. Every number is a named
+		// Shotgun / Fire Nova, V Iron Shell / Scrap Mine (was Scrap Repair; the standing suit takes iron now), C tap Smoke Screen / hold Reactor Overload. Every number is a named
 		// constant in EraOneMk1Moves. C is a HOLD key with no kit cooldown or energy: the tap and the hold each check and pay
 		// their own there (SMOKE_* / OVERLOAD_*), so one cooling down never blocks the other.
 		kit6("mark_1",
@@ -142,7 +142,7 @@ public final class IronManComicKit {
 				key(en(tap("e1mk1_rocket_jump", s(3), 0f, Items.FIREWORK_ROCKET), 5f), en(tap("e1mk1_rocket_leap", s(6), 0f, Items.FEATHER), 10f)),
 				key(en(tap("e1mk1_scrap_shotgun", s(5), com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.SCRAP_PELLET_DAMAGE, Items.IRON_NUGGET), 10f),
 						en(tap("e1mk1_fire_nova", s(14), com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.FIRE_NOVA_DAMAGE, Items.BLAZE_POWDER), 25f)),
-				key(en(tap("e1mk1_iron_shell", s(16), 0f, Items.IRON_BLOCK), 25f), en(tap("e1mk1_scrap_repair", s(20), 0f, Items.IRON_INGOT), 10f)),
+				key(en(tap("e1mk1_iron_shell", s(16), 0f, Items.IRON_BLOCK), 25f), en(tap("e1mk1_scrap_mine", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.SCRAP_MINE_DAMAGE, Items.HEAVY_WEIGHTED_PRESSURE_PLATE), 20f)),
 				hold("e1mk1_smoke_screen", 0, 0f, Items.CAMPFIRE));
 
 		// MK II GOLDEN AVENGER: the Mk I rebuilt in gold -- the first repulsors and a short boot-jet hover.

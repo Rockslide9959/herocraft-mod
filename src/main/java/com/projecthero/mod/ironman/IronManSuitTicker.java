@@ -65,7 +65,11 @@ public final class IronManSuitTicker {
 
 		// Mark 1 flamethrower heat gauge ("changes 14"): vent it back toward zero whenever the stream
 		// isn't being held, regardless of suit/power state.
-		if (!s.flamethrowerHeld && s.flamethrowerHeat > 0f) {
+		// v0.17.7 (user): a worn Mk I runs its own heat (flamethrower / fire / lava, EraOneMk1Heat) -- the shared vent stays out
+		if (TonyStark.hasPower(player) && com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.handles(player)) {
+			com.projecthero.mod.ironman.ability.era1.EraOneMk1Heat.tick(player);
+			s = TonyStark.state(player);
+		} else if (!s.flamethrowerHeld && s.flamethrowerHeat > 0f) {
 			IronManAbilities.ventFlamethrowerHeat(player);
 			s = TonyStark.state(player);
 		}

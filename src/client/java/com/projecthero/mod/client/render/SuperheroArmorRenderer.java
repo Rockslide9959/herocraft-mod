@@ -150,7 +150,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// v0.15.9 Sentry Mode: the standing suit opens up at the back. v0.15.15 (user): only the BACK opens -- every bone
 		// with geometry (bar the faceplate) keeps its front half whole and its back half swings open as two panels hinged
 		// at the sides, like doors (IronManSentryClient#openDeg / #doorClip)
-		float sentryDeg = com.projecthero.mod.client.ironman.IronManSentryClient.openDeg;
+		float sentryDeg = com.projecthero.mod.client.ironman.IronManSentryClient.openDegFor(getCurrentSlot()); // v0.17.7: per piece
 		if (sentryDeg > 0.01f && animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem
 				&& !(getCurrentEntity() instanceof Player)) {
 			backDoorDeg = "faceplate".equals(name) ? 0.02f : sentryDeg; // the faceplate stays shut, but lined dark inside
