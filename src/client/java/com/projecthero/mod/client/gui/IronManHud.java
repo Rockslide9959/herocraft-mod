@@ -234,13 +234,9 @@ public final class IronManHud {
 		if (reactor && !brownout && !low) {
 			if (com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
 				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.boost_drain").getString(), IronManGui.GOLD));
-			} else if (gantryCached(player, now)) {
-				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.gantry",
-						Math.round(IronManEnergy.GANTRY_CHARGE_PER_SECOND)).getString(), IronManGui.GREEN));
-			} else {
-				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.regen", fmt1(suit.energyRegenPerSecond()))
-						.getString(), dim));
 			}
+			// v0.17.7 (user: "remove the +whatever from every HUD please and the gantry +50 ... from every iron man armour HUD"): the
+			// reactor's regen ("+1/s") and the gantry's charge ("Gantry +50/s") are no longer shown
 		}
 
 		// ---- the status pills (the old chips)
@@ -315,13 +311,12 @@ public final class IronManHud {
 		int y0 = moved ? 19 * bossBars + 4 : IronManUiLayout.HUD_Y;
 		int arcHalf = 0;
 		if (visorClosed && !retro && !moved) {
-			int keepLeft = bossBars > 0 ? infoX + oneLine + 6
-					: infoX + font.width(name.copy().withStyle(net.minecraft.ChatFormatting.BOLD)) + 8;
+			int keepLeft = infoX + oneLine + 6; // v0.17.7: no name line any more -- keep the strip clear of the bars
 			arcHalf = IronManVisorHud.telemetry(g, font, client, player, bossBars, keepLeft);
 		}
-		// v0.17.7 (user: "remove the cave forged from the HUD"): the Mk I shows just its mark, no comic subtitle
-		Component subtitle = mk1 ? null : Component.translatable(suit.displayKey());
-		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, name, subtitle, rows, parts, notes, pills,
+		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
+		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
+		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, null, null, rows, parts, notes, pills,
 				moved ? 0 : bossBars, arcHalf, y0, now);
 	}
 

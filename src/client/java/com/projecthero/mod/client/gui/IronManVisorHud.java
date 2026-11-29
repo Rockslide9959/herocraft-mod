@@ -254,17 +254,20 @@ public final class IronManVisorHud {
 
 		List<FormattedCharSequence> noteLines = flowTags(font, notes, infoW);
 		int partsH = parts != null ? 11 : 0;
-		int rowsTop = y0 + IronManUiLayout.VISOR_ROWS_TOP;
-		int infoH = IronManUiLayout.VISOR_ROWS_TOP + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
+		int rowsTopOff = name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP; // v0.17.7: no name line = the rows start at the top
+		int rowsTop = y0 + rowsTopOff;
+		int infoH = rowsTopOff + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
 		int blockH = Math.max(dollH, infoH);
 		int nameRoom = Math.max(30, nameRight - infoX);
-		Component bold = name.copy().withStyle(ChatFormatting.BOLD);
+		Component bold = name == null ? Component.empty() : name.copy().withStyle(ChatFormatting.BOLD);
 		String sub = subtitle == null ? "" : subtitle.getString();
-		int nameLineW = Math.min(nameRoom, font.width(bold) + (sub.isEmpty() ? 0 : 4 + font.width(sub)));
+		int nameLineW = name == null ? 0 : Math.min(nameRoom, font.width(bold) + (sub.isEmpty() ? 0 : 4 + font.width(sub)));
 
 		// ---- backing: a soft wash behind the words (stepped: the name line stays clear of the telemetry strip), an accent corner
 		int bg = retro ? 0x48140A02 : 0x48020A12;
-		g.fill(infoX - 3, y0, infoX + Math.min(infoW, Math.max(nameLineW, 40)) + 3, rowsTop, bg);
+		if (name != null) {
+			g.fill(infoX - 3, y0, infoX + Math.min(infoW, Math.max(nameLineW, 40)) + 3, rowsTop, bg);
+		}
 		g.fill(infoX - 3, rowsTop, infoX + infoW + 3, y0 + blockH, bg);
 		g.fill(infoX - 3, y0, infoX + 37, y0 + 1, IronManGui.alpha(accent, 0.75f));
 		g.fill(infoX - 3, y0 + 1, infoX - 2, y0 + 8, IronManGui.alpha(accent, 0.75f));
@@ -277,7 +280,9 @@ public final class IronManVisorHud {
 		int ny = y0 + 3;
 		String nameStr = IronManGui.fit(font, bold.getString(), nameRoom);
 		int nw;
-		if (font.width(bold) <= nameRoom) {
+		if (name == null) {
+			nw = 0; // v0.17.7: the name line is gone (user)
+		} else if (font.width(bold) <= nameRoom) {
 			g.drawString(font, bold, infoX, ny, accent, true);
 			nw = font.width(bold);
 		} else {
@@ -285,7 +290,7 @@ public final class IronManVisorHud {
 			nw = nameRoom;
 		}
 		int subRoom = nameRoom - nw - 4;
-		if (!sub.isEmpty() && subRoom >= font.width("Mk..")) {
+		if (name != null && !sub.isEmpty() && subRoom >= font.width("Mk..")) {
 			g.drawString(font, IronManGui.fit(font, sub, subRoom), infoX + nw + 4, ny, IronManGui.TEXT_DIM, true);
 		}
 
