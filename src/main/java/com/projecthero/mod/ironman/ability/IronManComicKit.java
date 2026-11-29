@@ -155,8 +155,8 @@ public final class IronManComicKit {
 						en(hold("e1mk2_charged_repulsor", s(6), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.CHARGED_DAMAGE, Items.GLOWSTONE), 20f)),
 				key(en(tap("e1mk2_gold_uppercut", s(5), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.UPPERCUT_DAMAGE, Items.GOLDEN_SWORD), 12f),
 						en(tap("e1mk2_skate_charge", s(7), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATE_CHARGE_DAMAGE, Items.GOLDEN_HORSE_ARMOR), 15f)),
-				key(enPerSecond(tap("e1mk2_jet_skates", s(1), 0f, Items.GOLDEN_BOOTS), 1f), en(tap("e1mk2_boot_jets", s(4), 0f, Items.FIREWORK_ROCKET), 10f)),
-				key(enPerSecond(tap("e1mk2_searchlight", s(1), 0f, Items.LANTERN), 1f), en(tap("e1mk2_image_reproducer", s(15), 0f, Items.ARMOR_STAND), 20f)),
+				key(enPerSecond(tap("e1mk2_jet_skates", 0, 0f, Items.GOLDEN_BOOTS), 1f), en(tap("e1mk2_boot_jets", s(4), 0f, Items.FIREWORK_ROCKET), 10f)),
+				key(enPerSecond(tap("e1mk2_searchlight", 0, 0f, Items.LANTERN), 1f), en(tap("e1mk2_image_reproducer", s(15), 0f, Items.ARMOR_STAND), 20f)),
 				key(en(tap("e1mk2_magnetic_pull", s(6), 0f, Items.LODESTONE), 8f),
 						en(tap("e1mk2_reverse_magnetism", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REVERSE_DAMAGE, Items.SHIELD), 20f)),
 				hold("e1mk2_ground_pound", 0, com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.POUND_AIR_DAMAGE, Items.ANVIL));

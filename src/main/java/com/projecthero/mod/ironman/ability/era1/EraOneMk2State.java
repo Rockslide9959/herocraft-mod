@@ -338,8 +338,13 @@ public final class EraOneMk2State {
 	// ------------------------------------------------------------------ jet skates
 
 	/** Why the skates cannot come out right now (a lang key tail), or null. */
+	/** In water (the flag, or water at the feet -- the flag only updates on a moving player's tick). */
+	static boolean inWater(ServerPlayer p) {
+		return p.isInWater() || p.level().getFluidState(p.blockPosition()).is(net.minecraft.tags.FluidTags.WATER);
+	}
+
 	static String skateRefusal(ServerPlayer p) {
-		if (p.isInWater()) {
+		if (inWater(p)) {
 			return "skates_water";
 		}
 		if (IronManFlight.isFlying(p) || p.getAbilities().flying || p.isFallFlying()) {
@@ -391,7 +396,7 @@ public final class EraOneMk2State {
 			autoFold(p, r, "power");
 			return;
 		}
-		if (p.isInWater()) {
+		if (inWater(p)) {
 			autoFold(p, r, "water");
 			return;
 		}

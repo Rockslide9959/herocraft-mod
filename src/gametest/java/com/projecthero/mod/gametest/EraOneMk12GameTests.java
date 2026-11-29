@@ -825,7 +825,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	public void mkTwoSkateChargeHitsFifteenAlongTheLineAndGoesFurtherOnSkates(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(4, 1, 3));
-		Spider aside = dummy(h, new BlockPos(3, 1, 7));
+		Spider aside = dummy(h, new BlockPos(3, 1, 6));
 		face(p, 0f);
 		near(h, (float) EraOneMk2Moves.skateChargeBlocks(p), 10f, "about 10 blocks on foot");
 		h.assertTrue(fire(p, mk2(), 2, true), "Skate Charge goes off");

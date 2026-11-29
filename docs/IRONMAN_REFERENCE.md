@@ -2563,9 +2563,9 @@ running bits (hover, timed skates, shield, glare, pound, charge) left `EraOneMk1
 | Shift+R | Charged Repulsor (`e1mk2_charged_repulsor`, HOLD) | 24 after 1 s (early x0.5..1, 3 s auto-fires); `chargedBolt` hits the first `CHARGED_PIERCE` 2 on the line; cd 6 s | 20 | glowstone |
 | G | Golden Uppercut (`e1mk2_gold_uppercut`) | 14, thrown up 1.1; cd 5 s | 12 | golden sword |
 | Shift+G | Skate Charge (`e1mk2_skate_charge`) | 15; `skateChargeBlocks` 10 (14 with skates), 1.6 b/t, path hits by the charge's own clock (not the client's position), knocked aside 1.3; fall-safe; cd 7 s | 15 | golden horse armour |
-| X | Jet Skates (`e1mk2_jet_skates`, toggle) | modifiers `e1mk2_skates_speed` +0.6 (ADD_MULTIPLIED_BASE), `_jump` +0.35, `_step` +0.5; auto-fold: reactor dry / water / flying (and suit off / eject); cd 1 s | 1/s | golden boots |
+| X | Jet Skates (`e1mk2_jet_skates`, toggle) | modifiers `e1mk2_skates_speed` +0.6 (ADD_MULTIPLIED_BASE), `_jump` +0.35, `_step` +0.5; auto-fold: reactor dry / water / flying (and suit off / eject); no cooldown | 1/s | golden boots |
 | Shift+X | Boot Jets (`e1mk2_boot_jets`) | 1.02 b/t up (~6 blocks), glide 50 ticks at >= -0.12 with 0.28 drift; fall-safe until landing; cd 4 s | 10 | firework rocket |
-| Z | Chest Searchlight (`e1mk2_searchlight`, toggle) | 24-block beam, light blocks (level 15) at the end + every 8 blocks (max 3), 20-degree cone, Glowing 40 ticks (re-scanned every 5), lose-target once per mob per 100 ticks; cd 1 s | 1/s | lantern |
+| Z | Chest Searchlight (`e1mk2_searchlight`, toggle) | 24-block beam, light blocks (level 15) at the end + every 8 blocks (max 3), 20-degree cone, Glowing 40 ticks (re-scanned every 5), lose-target once per mob per 100 ticks; no cooldown | 1/s | lantern |
 | Shift+Z | Image Reproducer (`e1mk2_image_reproducer`) | 2 `IronManHoloDecoyEntity` for 120 ticks, 2 blocks either side; lure every 5 ticks within 16; cd 15 s | 20 | armour stand |
 | V | Magnetic Pull (`e1mk2_magnetic_pull`) | 14 blocks (unchanged); cd 6 s | 8 | lodestone |
 | Shift+V | Reverse Magnetism (`e1mk2_reverse_magnetism`) | 10 within 5, shove 1.8 / lift 0.5, items pushed; `deflect` (r 3.5) every tick + projectile damage 0 for 60 ticks; cd 10 s | 20 | shield |
