@@ -37,6 +37,7 @@ public final class IronManSuitTicker {
 		HulkbusterInnerSuit.tick(player); // v0.16.7 (user): the suit worn under a Hulkbuster comes back when it comes off
 		HulkbusterParts.tick(player); // v0.16.7 (user): broken-leg slow, cracked-torso reactor leak
 		IronManArmor.enforce(player);
+		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the Shift+C emergency eject hold
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(player); // v0.16.7 (user) Era II: the Shift+C fold hold
 		com.projecthero.mod.ironman.suit.PortableDeploy.backTick(player); // v0.16.7 (user) Era II: the backpack worn on the back

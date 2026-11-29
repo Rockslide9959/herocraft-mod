@@ -65,13 +65,15 @@ public class IronManArmorItem extends SuperheroArmorItem {
 	/**
 	 * v0.14.29: the Mark 5 only ever deploys from its suitcase, so right-clicking any loose Mark 5 piece while all four
 	 * are in your inventory packs them into a fresh Mark 5 Suitcase (hand, hotbar, inventory, else at your feet)
-	 * instead of strapping on one piece. v0.14.30: otherwise right-click does nothing (no hand-equipping).
+	 * instead of strapping on one piece. v0.17.7 (user): that pack is Shift + right-click now; a plain right-click equips the
+	 * piece like vanilla armour (swapping with the worn one).
 	 */
 	@Override
 	public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, net.minecraft.world.InteractionHand hand) {
 		// v0.16.7 (user) Era II fold polish: EVERY suit with a portable form packs this way -- the Mk VI into its briefcase,
-		// the Mk VII / Mk VIII into their packs, the Mk IX into its heat case, the Hulkbuster into its Uplink
-		if (com.projecthero.mod.ironman.suit.PortableForms.byId(suitId) != null) {
+		// the Mk VII / Mk VIII into their packs, the Mk IX into its heat case, the Hulkbuster into its Uplink.
+		// v0.17.7 (user): plain right-click now puts the piece on (below), so packing moved to Shift + right-click.
+		if (player.isShiftKeyDown() && com.projecthero.mod.ironman.suit.PortableForms.byId(suitId) != null) {
 			if (player instanceof ServerPlayer sp && packLoose(sp, suitId)) {
 				return net.minecraft.world.InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), false);
 			}
@@ -79,13 +81,18 @@ public class IronManArmorItem extends SuperheroArmorItem {
 				return net.minecraft.world.InteractionResultHolder.success(player.getItemInHand(hand));
 			}
 		}
-		// v0.14.30, explicit user request: no right-click equipping -- Iron Man armour goes on with C or a suit deploy
-		if (player instanceof ServerPlayer sp) {
-			sp.displayClientMessage(Component.translatable(com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT.equals(suitId)
-					? "message.projecthero.ironman.no_manual_equip_mk5" : "message.projecthero.ironman.no_manual_equip")
-					.withStyle(ChatFormatting.GOLD), true);
+		// v0.17.7 (user: "right click them to equip them ... like regular armour"): vanilla's swap with the worn piece -- for
+		// Tony Stark only (anyone else is refused, as the slot enforcement would), and never mid suit-up / suit-down
+		if (!com.projecthero.mod.ironman.TonyStark.hasPower(player)) {
+			if (player instanceof ServerPlayer sp) {
+				sp.displayClientMessage(Component.translatable("message.projecthero.ironman.armor_rejects").withStyle(ChatFormatting.RED), true);
+			}
+			return net.minecraft.world.InteractionResultHolder.fail(player.getItemInHand(hand));
 		}
-		return net.minecraft.world.InteractionResultHolder.fail(player.getItemInHand(hand));
+		if (com.projecthero.mod.ironman.IronManHandEquip.locked(player)) {
+			return net.minecraft.world.InteractionResultHolder.fail(player.getItemInHand(hand));
+		}
+		return super.use(level, player, hand);
 	}
 
 	/**

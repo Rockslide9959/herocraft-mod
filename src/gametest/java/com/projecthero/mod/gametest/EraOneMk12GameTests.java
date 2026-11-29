@@ -740,7 +740,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
 		h.assertFalse(IronManDamage.fireProof(p, IronManSuits.MARK_1, p.damageSources().lava()), "only with the whole suit on");
 		h.assertTrue(EraOneMk1Moves.KNOCKBACK_RESISTANCE >= 0.5, "high knockback resistance");
-		h.assertTrue(IronManSuits.MARK_1.walkSpeedBonus() == -0.10 && IronManSuits.MARK_1.strengthBonus() == 8f, "walks 10% slower, melee +8");
+		h.assertTrue(IronManSuits.MARK_1.walkSpeedBonus() == -0.10 && IronManSuits.MARK_1.strengthBonus() == 6f, "walks 10% slower, melee 6 (v0.17.7 user)");
 		leave(h, p);
 		h.succeed();
 	}
@@ -1068,7 +1068,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_mk2_passives")
 	public void mkTwoIsLighterThanTheMkOne(GameTestHelper h) {
 		h.assertTrue(IronManSuits.MARK_1_V2.walkSpeedBonus() == 0.0, "normal walking speed, no slowdown");
-		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 7f, "melee +7");
+		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 6f, "melee 6 (v0.17.7 user)");
 		h.assertTrue(IronManSuits.MARK_1_V2.mirrorsDamage() && IronManSuits.MARK_1_V2.absorbShare() == 0f, "v0.17.7 (user): absorbs nothing -- takes the damage you take");
 		h.assertTrue(IronManEraOne.has("e1mk2_reactor_overload"), "the old C id stays loadable");
 		h.succeed();

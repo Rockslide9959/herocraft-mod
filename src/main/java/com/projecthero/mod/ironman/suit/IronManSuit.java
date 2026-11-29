@@ -34,7 +34,7 @@ public final class IronManSuit {
 	private final float missileDamage;
 	private final float missileEnergyCost;
 	private final int missileCount;
-	private final float strengthBonus;     // ATTACK_DAMAGE added by a full suit (partial = pro-rata)
+	private final float strengthBonus;     // v0.17.7 (user): the suit's melee N (MeleeBonus: bare punch = N, weapon = its damage + N; partial = pro-rata)
 	private final float maxIntegrity;      // full-condition integrity pool for this mark (default 500)
 	private final boolean manualFlight;    // false = no double-tap-jump repulsor flight (Mark 1 flies only via its ability)
 

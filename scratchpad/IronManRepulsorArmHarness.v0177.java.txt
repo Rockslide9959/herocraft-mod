@@ -1,0 +1,334 @@
+// TEMP-HARNESS copy (v0.17.7 Iron Man repulsor arm films: every single-hand repulsor shot picks its arm 50/50). To use:
+//   node scratchpad/v0177/im_repulsor_arm_harness.js install
+//   write run/imarm.flag = "screenshots"   (frames land in run/screenshots/screenshots/arm_*)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/im_repulsor_arm_harness.js remove ; node scratchpad/v0177/im_repulsor_arm_films.js
+// Real client: Tony Stark in a full suit, NoAI husks as targets, the R repulsor driven through the real key router
+// (IronManComicRouter.trigger) a dozen times, filmed a frame per tick: the Mk VII Centurion (shared palm repulsor) and the
+// Mk III Classic (Repulsor Ray) from a front three-quarter camera, then the Mk III in first person. Each shot's hand is logged.
+
+// ===== IronManRepulsorArmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.ability.RepulsorArm;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 random repulsor arm. Enabled by run/imarm.flag = "<out dir>". */
+public final class IronManRepulsorArmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 3f, headYaw = 0f;
+	private static String suit = "mark_6";
+
+	public static volatile double[] camPose;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("imarm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronManRepulsorArmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "imarm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void firstPerson() {
+		camPose = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(headYaw);
+		p.yRotO = headYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = headYaw;
+		p.yBodyRot = headYaw;
+		p.yBodyRotO = headYaw;
+	}
+
+	private static void wear(ServerPlayer p, String id) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(id, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(id, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(id, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(id, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, id);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 3f);
+	}
+
+	private static void reset(ServerPlayer p, String id) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(24), e -> e != p)) {
+			e.discard();
+		}
+		wear(p, id);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
+		p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		p.setHealth(p.getMaxHealth());
+		IronManEnergy.setEnergy(p, id, IronManEnergy.capacity(id));
+		IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id));
+		for (double x : new double[] { -1.6, 0.0, 1.6 }) {
+			Husk h = EntityType.HUSK.create(level);
+			h.setNoAi(true);
+			h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+			h.setHealth(1000);
+			h.setPersistenceRequired();
+			h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + 9.0, 180f, 0f);
+			h.setYHeadRot(180f);
+			h.setYBodyRot(180f);
+			level.addFreshEntity(h);
+		}
+	}
+
+	/** One R tap through the real router, cooldown cleared first; logs which hand fired. */
+	private static void fire(Minecraft mc, String id, String move, String tag, int n) {
+		server(mc, p -> {
+			IronManEnergy.setEnergy(p, id, IronManEnergy.capacity(id));
+			IronManComicRouter.trigger(p, IronManSuits.byId(id), "comic_r", true);
+			IronManComicRouter.trigger(p, IronManSuits.byId(id), "comic_r", false);
+			Boolean left = RepulsorArm.lastLeft(p);
+			System.out.println("[HARNESS] " + tag + " shot " + n + ": " + (left == null ? "?" : left ? "LEFT" : "RIGHT"));
+		});
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("arm_%s_%03d", tag, n)));
+		}
+	}
+
+	/** {@code shots} R taps {@code gap} ticks apart; returns the next free tick. */
+	private static int scene(Minecraft mc, int t, String id, String move, String tag, boolean fp, int shots, int gap, float[] c) {
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> reset(p, id));
+		});
+		at(t + 6, () -> {
+			if (fp) firstPerson(); else cam(c[0], c[1], c[2], c[3]);
+		});
+		for (int i = 0; i < shots; i++) {
+			final int n = i;
+			at(t + 17 + i * gap, () -> server(mc, p -> TonyStark.triggerCooldown(p, id, move, 1)));
+			at(t + 20 + i * gap, () -> fire(mc, id, move, tag, n));
+		}
+		int end = t + 20 + shots * gap + 6;
+		film(mc, tag, t + 16, end);
+		return end + 6;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		t = scene(mc, t, "mark_6", "mk6_repulsor", "mk7_centurion_behind", false, 12, 12, new float[] { 160f, 3.4f, 2.3f, 1.3f });
+		t = scene(mc, t, "mark_6", "mk6_repulsor", "mk7_centurion_front", false, 12, 12, new float[] { 22f, 3.0f, 1.7f, 1.3f });
+		t = scene(mc, t, "mark_iii", "e1mk3_repulsor", "mk3_classic_behind", false, 12, 14, new float[] { 160f, 3.4f, 2.3f, 1.3f });
+		t = scene(mc, t, "mark_iii", "e1mk3_repulsor", "mk3_first_person", true, 8, 14, null);
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(IronManRepulsorArmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, IronManRepulsorArmHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("IMARM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/IronManRepulsorArmHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the IronManRepulsorArmHarness's camera -- an offset off the player. */
+@Mixin(Camera.class)
+public abstract class IronManRepulsorArmHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.IronManRepulsorArmHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}
