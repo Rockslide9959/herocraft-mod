@@ -2632,7 +2632,8 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   always in exactly one place; at 60 the emptied case is cleared from the hand. A cancel takes the worn pieces back off (stamped)
   into the case they came from (else another of the owner's cases with room, else a fresh case to the inventory / feet) -- before
   the death drops (`ALLOW_DEATH`) and before the logout save (`DISCONNECT`). Held still (`setFrozen`; `releaseStrayFreeze` skips
-  an unfolding player) and abilities locked (`PortableDeploy.running` includes `EraOneAttache.unfolding`). JEI info page
+  an unfolding player) and abilities locked (`PortableDeploy.running` includes `EraOneAttache.unfolding`); the armour slots are
+  locked (`IronManHandEquip.locked`: `unfolding` + `foldAnimating`) through both the unfold and the Shift+C fold hold. JEI info page
   (`item.projecthero.stark_attache.jei`); creative tab after the Suit Crate.
 * **Attache animations** (user: "add an animation for the armour folding into the suitcase ... make a 3d model ... an animation
   for the armour folding back onto the players body ... similar to ... iron man 2 for the mark5 suitcase suitup"). Both ride the
@@ -2660,6 +2661,17 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
     torso wraps 30-41, arms out wide as the sleeves run down 37-45, both hands raised in front of the chest while the gauntlets close
     43-49 (seen in first person), grips sink 36-41, helmet over the head 48-55, faceplate snaps 54-57 (seal sound), power-up at 60.
     Red / gold plates fly up from the foot plates to wherever it is building (the chest's from behind).
+  * **Folding faces** (user follow-up: "it should look like the model faces itself are folding and unfolding ... combine this
+    with the suit building and extending itself to create a completely new transformation style"): `Mk3AttacheProp.drawPanels`,
+    body pass, both directions. Hinged origami chains of thin red / dark-red / gold plates (gold hinge pin on each leading edge)
+    ride each part's stage window: legs (front, back, outer; PANTS; 4 x 3 px from the soles -- the fold form from the hips),
+    arms (front, back, outer; R/L_SLEEVE; shoulder -> fingers), torso (4 bands, JACKET; from the back centre round the side to
+    the front, 90 degree rest turns at the corners), helmet (HELMET; up the back, over the top, down the face, plus each side).
+    A chain arrives as a zig-zag stack tipped up off its root, then each hinge swings ~170 degrees open in turn so the plates
+    lay flat along the part (1.3 px out; legs 0.9) while the texels build in underneath, then they sink into the finished
+    armour over 5 frames. The fold plays it backwards (plates rise out, fold up toward their roots, gone). Head chains are not
+    drawn from your own eyes. NOT yet filmed: the user's game was running when it was added (the films in
+    `docs/screenshots/v0177/ironman_mk3_attache` show the texel build + case + stack without these plates).
   * **3D case:** `models/item/stark_attache.json` -- a real json item model (hand, ground, frame, GUI all 3D): two halves split
     down the middle (0.1 px seam), gold corner guards, front latches, foot studs, a two-post handle; 64 x 32 texture with front art
     (gold frame, chevrons, an arc emblem across the seam), back / side / top art and 4x4 colour cells; plus the half models

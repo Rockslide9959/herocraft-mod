@@ -118,6 +118,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 			PlayerModel<AbstractClientPlayer> model, PortableForm form, float frame) {
 		PortableForm.Beats b = form.beats();
 		boolean inside = IronManPortableClient.viewedFromInside(player);
+		drawPanels(pose, buffers, light, model, form, frame, inside); // v0.17.7 (user): the folding faces
 		Matrix4f hand = handMatrix(pose, model, player);
 		if (!fold) {
 			HAND.put(player.getId(), new Capture(hand, renderFrame));
@@ -263,6 +264,191 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 			return new Vector3f(side * (0.1f + 0.06f * r1), 0.8f + r2 * 0.6f, -0.08f); // the legs, up from the soles
 		}
 		return new Vector3f((r1 - 0.5f) * 0.4f, 0.1f + r2 * 0.55f, -0.16f); // the torso
+	}
+
+	// ================================================================ the folding faces (both directions, the body pass)
+	//
+	// v0.17.7 (user): "it should look like the model faces itself are folding and unfolding ... combine this with the suit
+	// building and extending itself". Over every part a few hinged chains of thin red / gold plates (origami strips) ride the
+	// same frame windows as the texel build: a strip arrives as a folded stack at its root (the soles, the shoulders, the back,
+	// the nape), unfolds panel by panel along the part -- each hinge swinging ~170 degrees flat onto the surface, wrapping round
+	// the corners of the torso and over the top of the head -- with the armour building in underneath it, then the laid plates
+	// sink into the finished armour. The fold plays the same frames backwards: plates rise out of the armour, fold up hinge by
+	// hinge toward their root and the stack is gone.
+
+	/** A hinged chain on one model part (part-local pixels, y down, -z forward). */
+	private record Strip(int part, float[] start, float[] u, float[] n, float width, float[] seg, float[] rest, int stage,
+			float lift) {
+	}
+
+	private static final int HEAD = 0, BODY = 1, R_ARM = 2, L_ARM = 3, R_LEG = 4, L_LEG = 5;
+	private static final float[] FOUR3 = { 3f, 3f, 3f, 3f }, NO_TURN4 = { 0f, 0f, 0f, 0f };
+	private static java.util.List<Strip> unfoldStrips, foldStrips;
+
+	private static java.util.List<Strip> strips(boolean foldForm) {
+		java.util.List<Strip> cached = foldForm ? foldStrips : unfoldStrips;
+		if (cached != null) {
+			return cached;
+		}
+		java.util.List<Strip> l = new java.util.ArrayList<>();
+		int g = com.projecthero.mod.ironman.gantry.GantryTimeline.PANTS;
+		// legs: the unfold climbs from the soles, the fold (backwards) lays them on hip-down so they come off toward the hips
+		for (int leg : new int[] { R_LEG, L_LEG }) {
+			float side = leg == R_LEG ? -1f : 1f;
+			float y0 = foldForm ? 0f : 12f, uy = foldForm ? 1f : -1f;
+			l.add(new Strip(leg, v(0, y0, -2), v(0, uy, 0), v(0, 0, -1), 4f, FOUR3, NO_TURN4, g, 0.9f));
+			l.add(new Strip(leg, v(0, y0, 2), v(0, uy, 0), v(0, 0, 1), 4f, FOUR3, NO_TURN4, g, 0.9f));
+			l.add(new Strip(leg, v(2f * side, y0, 0), v(0, uy, 0), v(side, 0, 0), 4f, FOUR3, NO_TURN4, g, 0.9f));
+		}
+		// arms: from the shoulder down to the fingers
+		for (int arm : new int[] { R_ARM, L_ARM }) {
+			float side = arm == R_ARM ? -1f : 1f, cx = side;
+			int st = arm == R_ARM ? com.projecthero.mod.ironman.gantry.GantryTimeline.R_SLEEVE
+					: com.projecthero.mod.ironman.gantry.GantryTimeline.L_SLEEVE;
+			l.add(new Strip(arm, v(cx, -2, -2), v(0, 1, 0), v(0, 0, -1), 4f, FOUR3, NO_TURN4, st, 1.3f));
+			l.add(new Strip(arm, v(cx, -2, 2), v(0, 1, 0), v(0, 0, 1), 4f, FOUR3, NO_TURN4, st, 1.3f));
+			l.add(new Strip(arm, v(cx + 2f * side, -2, 0), v(0, 1, 0), v(side, 0, 0), 4f, FOUR3, NO_TURN4, st, 1.3f));
+		}
+		// torso: four bands wrap from the back centre round each side to the front centre
+		int jk = com.projecthero.mod.ironman.gantry.GantryTimeline.JACKET;
+		float[] wrapSeg = { 2f, 2f, 2f, 2f, 2f, 2f }, wrapTurn = { 0f, 0f, 90f, 0f, 90f, 0f };
+		for (float yc : new float[] { 3f, 9f }) {
+			for (float side : new float[] { -1f, 1f }) {
+				l.add(new Strip(BODY, v(0, yc, 2), v(side, 0, 0), v(0, 0, 1), 6f, wrapSeg, wrapTurn, jk, 1.3f));
+			}
+		}
+		// helmet: up the back of the head, over the top, down the face; and up each side
+		int hm = com.projecthero.mod.ironman.gantry.GantryTimeline.HELMET;
+		l.add(new Strip(HEAD, v(0, 0, 4), v(0, -1, 0), v(0, 0, 1), 8f, new float[] { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 },
+				new float[] { 0, 0, 0, 0, 90, 0, 0, 0, 90, 0, 0, 0 }, hm, 1.4f));
+		for (float side : new float[] { -1f, 1f }) {
+			l.add(new Strip(HEAD, v(4f * side, 0, 0), v(0, -1, 0), v(side, 0, 0), 8f, new float[] { 2, 2, 2, 2 }, NO_TURN4, hm, 1.4f));
+		}
+		l = java.util.List.copyOf(l);
+		if (foldForm) {
+			foldStrips = l;
+		} else {
+			unfoldStrips = l;
+		}
+		return l;
+	}
+
+	private static float[] v(float x, float y, float z) {
+		return new float[] { x, y, z };
+	}
+
+	/** How long (frames) the laid plates take to sink into the finished armour. */
+	static final float SINK = 5f;
+
+	private void drawPanels(PoseStack pose, MultiBufferSource buffers, int light, PlayerModel<AbstractClientPlayer> model,
+			PortableForm form, float frame, boolean inside) {
+		VertexConsumer vc = null;
+		for (Strip s : strips(fold)) {
+			if (inside && s.part() == HEAD) {
+				continue; // never over your own eyes
+			}
+			float a = form.appear(s.stage(), 0f), b = form.appear(s.stage(), 1f);
+			if (Float.isNaN(a) || frame <= a || frame >= b + SINK) {
+				continue;
+			}
+			float prog = Mth.clamp((frame - a) / Math.max(1f, b - a), 0f, 1f);
+			float sink = Mth.clamp((frame - b) / SINK, 0f, 1f);
+			if (vc == null) {
+				vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+			}
+			net.minecraft.client.model.geom.ModelPart part = switch (s.part()) {
+				case HEAD -> model.head;
+				case BODY -> model.body;
+				case R_ARM -> model.rightArm;
+				case L_ARM -> model.leftArm;
+				case R_LEG -> model.rightLeg;
+				default -> model.leftLeg;
+			};
+			pose.pushPose();
+			part.translateAndRotate(pose);
+			pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
+			drawStrip(pose.last(), vc, light, s, prog, sink);
+			pose.popPose();
+		}
+	}
+
+	/** Rotates the frame ({@code u} along, {@code n} out) about the hinge axis by {@code deg} (positive turns u toward -n). */
+	private static void hinge(Vector3f u, Vector3f n, float deg) {
+		float r = (float) Math.toRadians(deg), c = Mth.cos(r), sn = Mth.sin(r);
+		Vector3f u2 = new Vector3f(u).mul(c).sub(new Vector3f(n).mul(sn));
+		Vector3f n2 = new Vector3f(n).mul(c).add(new Vector3f(u).mul(sn));
+		u.set(u2.normalize());
+		n.set(n2.normalize());
+	}
+
+	/** One chain at unfold progress {@code prog} (0 a folded stack at the root .. 1 laid flat), {@code sink} into the armour. */
+	private static void drawStrip(PoseStack.Pose p, VertexConsumer vc, int light, Strip s, float prog, float sink) {
+		int k = s.seg().length;
+		Vector3f pos = new Vector3f(s.start()[0], s.start()[1], s.start()[2]);
+		Vector3f u = new Vector3f(s.u()[0], s.u()[1], s.u()[2]);
+		Vector3f n = new Vector3f(s.n()[0], s.n()[1], s.n()[2]);
+		Vector3f w = new Vector3f(u).cross(n).normalize();
+		float arrive = smooth(prog * k * 1.5f);
+		float lift = s.lift() * (1f - 1.6f * sink) + 0.4f * (1f - arrive);
+		float th = 0.45f * (1f - sink);
+		if (th <= 0.02f) {
+			return;
+		}
+		for (int i = 0; i < k; i++) {
+			if (i > 0) {
+				// the hinge between panel i-1 and i: folded (alternating ~170 deg, a zig-zag stack) until the unfold reaches it
+				float open = smooth(Mth.clamp(prog * k - (i - 0.15f), 0f, 1f));
+				float sign = (i % 2 == 1) ? -1f : 1f;
+				hinge(u, n, s.rest()[i] * open + sign * 170f * (1f - open));
+			} else if (arrive < 1f) {
+				hinge(u, n, -70f * (1f - arrive)); // the stack tips up off the surface as it arrives
+			}
+			float len = s.seg()[i];
+			Vector3f o = new Vector3f(pos).add(new Vector3f(n).mul(lift + 0.02f * i)).sub(new Vector3f(w).mul(s.width() * 0.5f));
+			int[] cell = (i % 3 == 2) ? PLATE_GOLD : (i % 3 == 1 ? PLATE_RED : RED_DARK_PLATE);
+			box(p, vc, o, new Vector3f(u).mul(len * 0.96f), new Vector3f(w).mul(s.width()), new Vector3f(n).mul(th), cell, light);
+			// a gold hinge pin along the leading edge
+			Vector3f e = new Vector3f(o).add(new Vector3f(u).mul(len * 0.9f));
+			box(p, vc, e, new Vector3f(u).mul(len * 0.1f), new Vector3f(w).mul(s.width()), new Vector3f(n).mul(th * 1.3f), PLATE_GOLD,
+					light);
+			pos.add(new Vector3f(u).mul(len));
+		}
+	}
+
+	private static final int[] RED_DARK_PLATE = { 60, 0 };
+
+	/** An oriented box: corner {@code o}, edges {@code a}, {@code b}, {@code c}. */
+	private static void box(PoseStack.Pose p, VertexConsumer vc, Vector3f o, Vector3f a, Vector3f b, Vector3f c, int[] cell,
+			int light) {
+		float u0 = (cell[0] + 0.5f) / 64f, u1 = (cell[0] + 3.5f) / 64f, v0 = (cell[1] + 0.5f) / 32f, v1 = (cell[1] + 3.5f) / 32f;
+		Vector3f[] q = new Vector3f[8];
+		for (int i = 0; i < 8; i++) {
+			q[i] = new Vector3f(o);
+			if ((i & 1) != 0) {
+				q[i].add(a);
+			}
+			if ((i & 2) != 0) {
+				q[i].add(b);
+			}
+			if ((i & 4) != 0) {
+				q[i].add(c);
+			}
+		}
+		int[][] faces = { { 0, 2, 3, 1 }, { 4, 5, 7, 6 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 4, 6, 2 }, { 1, 3, 7, 5 } };
+		float[][] uv = { { u0, v1 }, { u1, v1 }, { u1, v0 }, { u0, v0 } };
+		for (int[] f : faces) {
+			Vector3f e1 = new Vector3f(q[f[1]]).sub(q[f[0]]), e2 = new Vector3f(q[f[3]]).sub(q[f[0]]);
+			Vector3f nn = e1.cross(e2);
+			if (nn.lengthSquared() < 1e-8f) {
+				continue;
+			}
+			nn.normalize();
+			for (int kk = 0; kk < 4; kk++) {
+				Vector3f vv = q[f[kk]];
+				vc.addVertex(p, vv.x, vv.y, vv.z).setColor(255, 255, 255, 255).setUv(uv[kk][0], uv[kk][1])
+						.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p, nn.x, nn.y, nn.z);
+			}
+		}
 	}
 
 	// ================================================================ the world pass: the unfold on the floor

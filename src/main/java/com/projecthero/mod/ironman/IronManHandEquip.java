@@ -84,7 +84,10 @@ public final class IronManHandEquip {
 		if (s != null && !s.transitionSuit.isEmpty()) {
 			return true;
 		}
-		return player instanceof ServerPlayer sp && com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(sp);
+		return player instanceof ServerPlayer sp && (com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(sp)
+				// v0.17.7 (user): the Mk III attache unfold, and its fold animation while the Shift+C hold runs
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(sp)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(sp));
 	}
 
 	/** Every player tick (from {@link IronManSuitTicker}, right after the enforcement). */
