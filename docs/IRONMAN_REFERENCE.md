@@ -2613,3 +2613,43 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
   texture. New `hulkbuster_body_glowmask.png` (eyes, reactor, soles, palms). `mark_8.png` / `geo/mark_8.geo.json` (the old
   player-size Mark 8, never drawn) are left alone for the asset gametest.
 * Previews: `docs/screenshots/v0177/ironman_suits/`.
+
+## v0.17.7 battle damage redesign
+
+User: "make the damage states of the armour look better please, the scratches and broken parts need to look better, they look
+low quality right now". Tier thresholds / logic unchanged (`IronManDamageTiers`: 45 / 40 / ... / 5 %, sparks 25%, smoke 15%,
+lens flicker 30%, the wrecked effects 5%).
+
+* **Pre-generated, not procedural any more.** `scratchpad/v0177/make_im_battle_damage.js` derives the nine tiers of every suit
+  (`mark_1`, `mark_1_v2`, `mark_iii`, `mark_4`, `mark_v`, `mark_2`, `mark_6`, `mark_vii`, `mark_9`, `mark_8`, `hulkbuster_body`)
+  from its CURRENT texture + glowmask: **re-run it after any re-skin** (deterministic per suit id). Writes
+  `textures/armor/damage/<set>.png` (the suit at 2x = 128 px, tiers 1-9 stacked: 128 x 1152), `<set>_glow.png` (glowmask per
+  tier, lights on) and `<set>_hot.png` (what still glows with the lights flickered off). `IronManBattleDamage` slices them into
+  one `DynamicTexture` per tier (the old 4x value-noise generator, `Damage`, is gone). A missing atlas logs a warning and the
+  suit renders clean.
+* **Placement:** on the skin's real box faces (head / body / arms / legs, base + outer layer), around 17 fixed impact sites per
+  suit weighted to where hits land (chest front 1.6, arm outer sides / fronts / shoulders ~1, helmet front 1 / sides 0.75, backs
+  ~0.5, legs <= 0.45, soles 0); sites keep 6 px apart. Glowmask texels (lenses, reactor, palms) on either layer are never painted.
+* **Look:** colours always come from the texel underneath (bare metal = the paint's luminance as steel with 20% of its hue;
+  shadows = the paint darkened); light from the top left (recesses dark on the top-left wall, lit on the bottom-right). Each
+  site grows with the tiers: chips + a scuff + the first scratch (its tier) -> the rest of a grazing set of 2-3 scratch strokes
+  (bright core, shadow line on the lower-right) -> a dent + a scorch that spreads -> 2-3 cracks out of the dent (dark interior,
+  lit lower-right wall, walking along plate seams) -> from tier 6 a broken-off plate (outer layer cleared, base painted as the
+  dark ribbed under-suit with an inner strut on big holes; jagged outline that follows the plate it sits on and grows each
+  tier; bright torn lip on the light side, dark broken paint on the far side, scorched surround). Plus worn bare-metal plate
+  edges (more every tier), a few loose scratches / dents, long seam cracks (tier 5+) and a little grime per tier.
+* **Deep tiers:** tier 7+ runs of the hole rims and the hot cracks glow orange (in `_hot`, so they keep glowing while the
+  lights flicker off); tier 8+ exposed wiring across the bigger holes; tier 9 electric (cyan) cracks, sparking wire ends and the
+  reactor's light leaking through the chest holes. Lenses / reactor (tier 4+): dimmer each tier, a crack line across the eyes
+  (tier 4, a second at 8) and the reactor (tier 6), dead texels from tier 6 (the glass darkens where it died). Particles
+  (sparks / smoke / arcs) unchanged.
+* **Faceplates:** the PMC suits' lifted-plate corner (u 56-63 / 24-31, v 0-7) is re-composited from the DAMAGED face + hat
+  front every tier, so the plate and the closed head show the same damage; Era II faceplates sample the face texels directly.
+  Helmet base-layer texels stay opaque at every tier (holes show the under-suit, never the wearer's head).
+* Gametests (`IronManBattleDamageV01515GameTests`): `battleDamageTexturesExistForEverySuitAndOnlyGetWorse` (three atlases at a
+  whole multiple of the suit size, each tier further from the clean suit than the last, opaque helmet base) and
+  `damagedFaceplateMatchesTheClosedHead`.
+* Previews (offline -- the user's game was running): `docs/screenshots/v0177/ironman_damage/` -- `old_vs_new_<set>.png`
+  (100 / 66 / 33 / 10 %, front + back), `old_vs_new_all_tiers_small.png`, `new_all_suits_all_tiers.png`,
+  `new_glow_at_night.png`, `new_faceplate_closed_vs_lifted.png`. `--old <dir>` takes the old look as rendered by a standalone
+  copy of the old generator.
