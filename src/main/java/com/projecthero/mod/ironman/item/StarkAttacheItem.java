@@ -21,7 +21,8 @@ import net.minecraft.world.level.Level;
 /**
  * v0.17.7 (user) the Stark attache case: what the Mk III Classic folds into on Shift+C ({@link EraOneAttache}). It holds the
  * four real armour pieces (stamped with the suit's integrity and energy) and its owner; right-click (owner, Tony Stark, no Iron
- * Man armour on) puts the suit back on over 3 s. A red-and-gold case: a flat icon in the inventory and in the hand.
+ * Man armour on) puts the suit back on over 3 s. A red-and-gold 3D case (json item model {@code item/stark_attache}, split down
+ * the middle; the fold / unfold animations are {@code client.ironman.Mk3AttacheProp}).
  */
 public class StarkAttacheItem extends Item {
 	public StarkAttacheItem(Properties properties) {

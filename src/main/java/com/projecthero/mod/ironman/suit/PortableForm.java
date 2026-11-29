@@ -60,7 +60,19 @@ public record PortableForm(String suitId, Supplier<Item> packedItem, Place rest,
 		/** Bottom-up: boots from the soles, legs from the knees, ... (Mk VI briefcase). */
 		CLIMB,
 		/** Top-down (a pack on the back wrapping down over the body). */
-		DROP
+		DROP,
+		/**
+		 * v0.17.7 (user) the Mk III attache unfold, Iron Man 2 Mark V style: the legs climb from the soles, the chest and back
+		 * wrap round from the back to the front, the arms run down from the shoulders to close the gauntlets round the hands,
+		 * the helmet comes up the back of the head and over the face, the faceplate snaps down last.
+		 */
+		WRAP,
+		/**
+		 * v0.17.7 (user) the Mk III attache fold (always played backwards): as {@link #WRAP}, but the legs are laid on from
+		 * the hips down -- so, backwards, every limb comes off from its far end in toward the torso, the faceplate lifts and
+		 * the helmet peels back off the face and down the back of the head.
+		 */
+		STOW
 	}
 
 	/**

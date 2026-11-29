@@ -19,7 +19,6 @@ import static com.projecthero.mod.ironman.gantry.GantryTimeline.TORSO_TOP;
 import static com.projecthero.mod.ironman.suit.PortableForm.poseKey;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -40,6 +39,8 @@ public final class PortableForms {
 	public static final int POSE_BASE = 100;
 
 	private static final List<PortableForm> ALL = new ArrayList<>();
+	/** v0.17.7: forms that only lend their clock / build / pose / prop to another system (never found by suit or item). */
+	private static final java.util.Set<PortableForm> VISUAL = new java.util.HashSet<>();
 
 	/**
 	 * The Mk VI Suitcase (mark_2): a red / gold briefcase carried in the hand. Deploy: it drops in front of you, flips
@@ -203,6 +204,97 @@ public final class PortableForms {
 					poseKey(76, 0f, 0f, 0.1f, 0f, 0f, -0.1f, 0f, 0.05f, 0f, -0.05f, -0.03f, 0f),
 					poseKey(84, 0f, 0f, 0.08f, 0f, 0f, -0.08f, 0f, 0.04f, 0f, -0.04f, 0f, 0f) }));
 	// ---- end Mk IX heat case ----
+	// ---- v0.17.7 (user) the Mk III attache case: VISUAL-ONLY forms (append-only: keep after the Mk IX) ----
+	//
+	// The Mk III Classic's Shift+C fold / right-click unfold stay EraOneAttache's own server logic (owner-only, cancel
+	// restores the case, the 3 s hold); these two forms only lend it the portable framework's synced clock, per-texel build,
+	// body pose and prop pass. They are never returned by byId / byItem / byStack / all(), so C, Shift+C, the platform and
+	// the packing code never see a "portable" Mk III.
+
+	/**
+	 * Unfold (right-click the case), Iron Man 2 Mark V style, 3 s: the case is lowered to the floor in front of your feet,
+	 * splits down the middle into two foot plates under your boots with its handle halves rising as grips, the plates climb
+	 * the legs, the chest and back wrap round the torso, the arms run down to close the gauntlets round the hands, the
+	 * helmet comes up the back of the head over the face and the faceplate snaps down.
+	 */
+	public static final PortableForm MK3_ATTACHE_UNFOLD = registerVisual(new PortableForm("mark_iii",
+			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.FLOOR,
+			new PortableForm.Beats(3, 10, 16, 57, 24, 60),
+			PortableForm.stages(PortableForm.noStages(),
+					R_BOOT, 14, 22, L_BOOT, 15, 23,
+					PANTS, 18, 31,
+					THIGH_TOP, 22, 27, THIGH_BOTTOM, 26, 31,
+					TORSO_TOP, 30, 35, TORSO_BOTTOM, 32, 37, JACKET, 31, 41,
+					R_SLEEVE, 37, 45, L_SLEEVE, 37, 45,
+					R_ARM, 38, 43, L_ARM, 38, 43,
+					R_GAUNTLET, 43, 49, L_GAUNTLET, 43, 49,
+					HELMET, 48, 55, FACEPLATE, 54, 57),
+			PortableForm.Direction.WRAP, "mk3_attache_unfold",
+			new float[][] {
+					// carrying the case at the side
+					poseKey(0, 0f, 0f, 0.05f, 0f, 0f, -0.05f, 0f, 0f, 0f, 0f, 0.15f, 0f),
+					// lowering it to the floor in front of the feet, eyes on it
+					poseKey(5, -0.5f, 0f, 0.06f, 0.05f, 0f, -0.08f, 0f, 0.02f, 0f, -0.02f, 0.6f, 0f),
+					poseKey(10, -0.28f, 0f, 0.12f, 0f, 0f, -0.12f, 0f, 0.05f, 0f, -0.05f, 0.7f, 0f),
+					// it splits into the foot plates, the grips rise: hands down to them, feet apart on the plates
+					poseKey(16, 0.02f, 0f, 0.2f, 0.02f, 0f, -0.2f, 0f, 0.1f, 0f, -0.1f, 0.55f, 0f),
+					// holding the grips while the plates climb the legs
+					poseKey(28, 0.04f, 0f, 0.22f, 0.04f, 0f, -0.22f, 0f, 0.12f, 0f, -0.12f, 0.42f, 0f),
+					// the chest wraps round: chin up, chest out
+					poseKey(34, 0.08f, 0f, 0.3f, 0.08f, 0f, -0.3f, 0f, 0.12f, 0f, -0.12f, 0.02f, 0f),
+					// the arms run down: arms out wide
+					poseKey(40, -0.05f, 0f, 1.25f, -0.05f, 0f, -1.25f, 0f, 0.12f, 0f, -0.12f, 0.05f, -0.2f),
+					// the gauntlets close round the hands: both hands up in front of the chest, watching them
+					poseKey(45, -1.2f, 0f, 0.28f, -1.2f, 0f, -0.28f, 0f, 0.1f, 0f, -0.1f, 0.38f, 0f),
+					poseKey(49, -1.3f, -0.1f, 0.22f, -1.3f, 0.1f, -0.22f, 0f, 0.1f, 0f, -0.1f, 0.42f, 0f),
+					// the helmet: arms down, chin up
+					poseKey(53, 0f, 0f, 0.3f, 0f, 0f, -0.3f, 0f, 0.09f, 0f, -0.09f, -0.18f, 0f),
+					// the faceplate snaps down: a small nod, then settle
+					poseKey(57, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0.05f, 0f, -0.05f, 0.12f, 0f),
+					poseKey(60, 0f, 0f, 0.08f, 0f, 0f, -0.08f, 0f, 0.03f, 0f, -0.03f, 0f, 0f) }));
+
+	/**
+	 * Fold (the Shift+C hold), 3 s, always played backwards (the frames count down from {@code total}): the faceplate
+	 * lifts and the helmet peels back down the back of the head, the gauntlets open and the arm plates slide up into the
+	 * shoulders, the leg plates slide up from the soles to the hips, the torso folds last -- every plate flying into a
+	 * growing stack in front of the chest, which compresses into the case between the hands and drops into the right hand.
+	 * Beats (frames, counting DOWN): {@code openTo} the stack starts, {@code dropTo} it has compressed into the case,
+	 * {@code closeFrom} the case starts down to the hand, {@code dropFrom} it is there.
+	 */
+	public static final PortableForm MK3_ATTACHE_FOLD = registerVisual(new PortableForm("mark_iii",
+			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.HAND,
+			new PortableForm.Beats(4, 14, 46, 56, 10, 60),
+			PortableForm.stages(PortableForm.noStages(),
+					TORSO_TOP, 13, 18, TORSO_BOTTOM, 16, 21, JACKET, 15, 25,
+					THIGH_TOP, 21, 25, THIGH_BOTTOM, 23, 29, PANTS, 23, 36,
+					R_BOOT, 31, 37, L_BOOT, 31, 37,
+					R_ARM, 35, 41, L_ARM, 35, 41,
+					R_SLEEVE, 34, 45, L_SLEEVE, 34, 45,
+					R_GAUNTLET, 41, 47, L_GAUNTLET, 41, 47,
+					HELMET, 44, 54, FACEPLATE, 52, 56),
+			PortableForm.Direction.STOW, "mk3_attache_fold",
+			new float[][] {
+					// (frames count down through these as the fold runs)
+					poseKey(0, 0f, 0f, 0.05f, 0f, 0f, -0.05f, 0f, 0f, 0f, 0f, 0.1f, 0f),
+					// the case swung down to the side
+					poseKey(4, -0.22f, 0f, 0.06f, 0f, 0f, -0.06f, 0f, 0.02f, 0f, -0.02f, 0.18f, 0f),
+					// the right hand takes the finished case off the chest, the left lets go
+					poseKey(10, -1.15f, -0.3f, 0f, -0.35f, 0f, -0.1f, 0f, 0.04f, 0f, -0.04f, 0.32f, 0f),
+					// both hands press the stack into the case in front of the chest
+					poseKey(14, -1.38f, -0.55f, 0f, -1.38f, 0.55f, 0f, 0f, 0.05f, 0f, -0.05f, 0.35f, 0f),
+					poseKey(20, -1.25f, -0.35f, 0f, -1.25f, 0.35f, 0f, 0f, 0.06f, 0f, -0.06f, 0.38f, 0f),
+					// the legs: arms come in, looking down at them
+					poseKey(28, -0.12f, 0f, 0.38f, -0.12f, 0f, -0.38f, 0f, 0.1f, 0f, -0.1f, 0.55f, 0f),
+					// the arm plates slide up into the shoulders: arms out, watching them go
+					poseKey(36, 0f, 0f, 1.05f, 0f, 0f, -1.05f, 0f, 0.1f, 0f, -0.1f, 0.12f, -0.25f),
+					// the gauntlets open
+					poseKey(44, -0.25f, 0f, 0.7f, -0.25f, 0f, -0.7f, 0f, 0.07f, 0f, -0.07f, 0.1f, 0f),
+					// the helmet goes down the back of the head
+					poseKey(50, 0f, 0f, 0.22f, 0f, 0f, -0.22f, 0f, 0.04f, 0f, -0.04f, 0.18f, 0f),
+					// the faceplate lifts: chin up a touch
+					poseKey(56, 0f, 0f, 0.1f, 0f, 0f, -0.1f, 0f, 0.02f, 0f, -0.02f, -0.15f, 0f),
+					poseKey(60, 0f, 0f, 0.05f, 0f, 0f, -0.05f, 0f, 0f, 0f, 0f, 0f, 0f) }));
+	// ---- end Mk III attache ----
 
 	private PortableForms() {
 	}
@@ -218,8 +310,25 @@ public final class PortableForms {
 		return form;
 	}
 
+	/**
+	 * v0.17.7 (user): appends a VISUAL-ONLY form (static init only, the order is part of the synced pose kinds). It gets a
+	 * pose kind ({@link #poseKind}, {@link #byPoseKind}) and so the client build / pose / prop, but {@link #byId},
+	 * {@link #byItem}, {@link #byStack} and {@link #all} never return it -- its suit keeps its own deploy / fold logic.
+	 */
+	public static PortableForm registerVisual(PortableForm form) {
+		ALL.add(form);
+		VISUAL.add(form);
+		return form;
+	}
+
+	/** v0.17.7: is {@code form} a visual-only form ({@link #registerVisual})? */
+	public static boolean visualOnly(PortableForm form) {
+		return form != null && VISUAL.contains(form);
+	}
+
+	/** The real portable forms (C deploys, Shift+C folds) -- never the visual-only ones. */
 	public static List<PortableForm> all() {
-		return Collections.unmodifiableList(ALL);
+		return ALL.stream().filter(f -> !VISUAL.contains(f)).toList();
 	}
 
 	/** The form of suit {@code suitId}, or null if it has none. */
@@ -228,7 +337,7 @@ public final class PortableForms {
 			return null;
 		}
 		for (PortableForm f : ALL) {
-			if (f.suitId().equals(suitId)) {
+			if (!VISUAL.contains(f) && f.suitId().equals(suitId)) {
 				return f;
 			}
 		}
@@ -238,7 +347,7 @@ public final class PortableForms {
 	/** The form whose packed item {@code item} is, or null. */
 	public static PortableForm byItem(Item item) {
 		for (PortableForm f : ALL) {
-			if (f.packedItem().get() == item) {
+			if (!VISUAL.contains(f) && f.packedItem().get() == item) {
 				return f;
 			}
 		}

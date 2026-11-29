@@ -1,0 +1,390 @@
+// TEMP-HARNESS copy (v0.17.7 Mk III attache fold / unfold films + 3D case stills). To use:
+//   node scratchpad/v0177/im_mk3_attache_harness.js install
+//   write run/immk3.flag = "screenshots"   (frames land in run/screenshots/mk3_*)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/im_mk3_attache_harness.js remove ; node scratchpad/v0177/im_mk3_attache_films.js
+// Real client: Tony Stark in the Mk III; the Shift+C hold (the real ejectKey path, Shift set on the server) folds the suit,
+// then EraOneAttache.beginUnfold puts it back on -- filmed a frame per tick from the front, three-quarter and first person.
+
+// ===== IronManMk3AttacheHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.era1.EraOneAttache;
+import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Mk III attache. Enabled by run/immk3.flag = "<out dir>". */
+public final class IronManMk3AttacheHarness implements ClientModInitializer {
+	private static final String MK3 = "mark_iii";
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 5f, headYaw = 0f;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("immk3.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronManMk3AttacheHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "immk3-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void firstPerson(boolean gui) {
+		camPose = null;
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = !gui;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(headYaw);
+		p.yRotO = headYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = headYaw;
+		p.yBodyRot = headYaw;
+		p.yBodyRotO = headYaw;
+	}
+
+	private static void wear(ServerPlayer p) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(MK3, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(MK3, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(MK3, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(MK3, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, MK3);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f);
+	}
+
+	/** Back to the start in the full Mk III with empty hands, nothing else around. */
+	private static void reset(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(24), e -> e != p)) {
+			e.discard();
+		}
+		EraOneAttache.cancel(p, false);
+		p.setShiftKeyDown(false);
+		p.getInventory().clearContent();
+		p.getInventory().selected = 0;
+		wear(p);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
+		p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		IronManEnergy.setEnergy(p, MK3, IronManEnergy.capacity(MK3));
+		IronManEnergy.setIntegrity(p, MK3, IronManEnergy.maxIntegrity(MK3));
+	}
+
+	private static void holdFold(Minecraft mc, boolean pressed) {
+		server(mc, p -> {
+			p.setShiftKeyDown(pressed);
+			IronManEraOne.ejectKey(p, IronManSuits.byId(MK3), pressed);
+		});
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("mk3_%s_%03d", tag, n)));
+		}
+	}
+
+	/** Fold (the hold) then unfold, filmed from one camera; returns the next free tick. */
+	private static int cycle(Minecraft mc, int t, String view) {
+		Runnable camera = switch (view) {
+			case "front" -> () -> cam(0f, 2.7f, 1.4f, 0.95f);
+			case "threequarter" -> () -> cam(-38f, 2.6f, 1.7f, 0.9f);
+			default -> () -> firstPerson(false);
+		};
+		at(t, () -> {
+			pitch = view.equals("fp") ? 48f : 5f;
+			server(mc, IronManMk3AttacheHarness::reset);
+		});
+		at(t + 6, camera);
+		at(t + 20, () -> holdFold(mc, true));
+		at(t + 20 + 64, () -> holdFold(mc, false));
+		film(mc, "fold_" + view, t + 16, t + 20 + 74);
+		int u = t + 110;
+		at(u, () -> {
+			if (view.equals("fp")) {
+				pitch = 64f;
+			}
+		});
+		at(u + 10, () -> server(mc, p -> EraOneAttache.beginUnfold(p, InteractionHand.MAIN_HAND)));
+		film(mc, "unfold_" + view, u + 6, u + 10 + 66);
+		return u + 84;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		for (String v : new String[] { "front", "threequarter", "fp" }) {
+			t = cycle(mc, t, v);
+		}
+		// ---- stills of the 3D case
+		final int s = t;
+		at(s, () -> {
+			pitch = 10f;
+			server(mc, p -> {
+				reset(p);
+				EraOneAttache.fold(p); // a real full case in the main hand, suit off
+				ServerLevel level = p.serverLevel();
+				ItemStack c = p.getMainHandItem().copy();
+				ItemEntity ie = new ItemEntity(level, base.getX() + 1.6, base.getY() + 0.1, base.getZ() + 1.8, c.copy());
+				ie.setPickUpDelay(32767);
+				ie.setDeltaMovement(0, 0, 0);
+				ie.setNeverPickUp();
+				level.addFreshEntity(ie);
+				BlockPos wall = base.offset(-2, 1, 3);
+				level.setBlockAndUpdate(wall, Blocks.POLISHED_ANDESITE.defaultBlockState());
+				ItemFrame f = new ItemFrame(level, wall.north(), Direction.NORTH);
+				f.setItem(c.copy());
+				level.addFreshEntity(f);
+				p.getInventory().setItem(1, c.copy());
+				p.getInventory().setItem(12, c.copy());
+			});
+		});
+		at(s + 10, () -> cam(40f, 2.4f, 1.3f, 0.9f));
+		at(s + 22, () -> shot(mc, "mk3_still_hand_tp"));
+		at(s + 24, () -> cam(-25f, 2.6f, 1.2f, 0.8f));
+		at(s + 36, () -> shot(mc, "mk3_still_hand_tp2"));
+		at(s + 38, () -> camFixed(1.6, 1.1, 0.6, 1.6, 0.25, 1.8));
+		at(s + 50, () -> shot(mc, "mk3_still_ground"));
+		at(s + 52, () -> camFixed(-2.0, 1.6, 1.4, -2.0, 1.5, 2.9));
+		at(s + 64, () -> shot(mc, "mk3_still_frame"));
+		at(s + 66, () -> {
+			pitch = 15f;
+			firstPerson(true);
+		});
+		at(s + 80, () -> shot(mc, "mk3_still_hand_fp"));
+		at(s + 82, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		at(s + 92, () -> shot(mc, "mk3_still_gui"));
+		at(s + 94, () -> mc.setScreen(null));
+		at(s + 100, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(IronManMk3AttacheHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(3);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, IronManMk3AttacheHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("IMMK3_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/IronManMk3AttacheHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the IronManMk3AttacheHarness's camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class IronManMk3AttacheHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.IronManMk3AttacheHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.IronManMk3AttacheHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

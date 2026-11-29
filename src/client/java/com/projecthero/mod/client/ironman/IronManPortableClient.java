@@ -86,6 +86,10 @@ public final class IronManPortableClient {
 		registerProp(PortableForms.MK7_BACKPACK.propId(), new BackpackProp(BackpackProp.MK7));
 		registerProp(PortableForms.MK8_THRUSTER_PACK.propId(), new BackpackProp(BackpackProp.MK8));
 		registerProp(PortableForms.MK9_HEAT_CASE.propId(), new Mk9HeatCaseProp()); // v0.16.7 (user) Era II: Mk IX heat case
+		// v0.17.7 (user): the Mk III attache case (visual-only forms driven by EraOneAttache)
+		registerProp(PortableForms.MK3_ATTACHE_UNFOLD.propId(), new Mk3AttacheProp(false));
+		registerProp(PortableForms.MK3_ATTACHE_FOLD.propId(), new Mk3AttacheProp(true));
+		Mk3AttacheProp.registerModels();
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new BodyLayer(playerRenderer));
@@ -146,6 +150,12 @@ public final class IronManPortableClient {
 	public static boolean firstPersonHidesHeld(Player player, float partialTick) {
 		// v0.16.7 (user) fix: the world pass now draws your own case at the first-person hand from frame 0
 		// ({@link #firstPersonHand}), so the vanilla held item is hidden for the whole sequence (no double case)
+		// v0.17.7 (user): the Mk III attache fold leaves the vanilla held item alone -- whatever you held while you folded, and the
+		// finished case once it is in your hand (the full-body view hides the hands while the suit is still on)
+		PortableForm form = form(player);
+		if (form == PortableForms.MK3_ATTACHE_FOLD) {
+			return false;
+		}
 		return ownsRightHand(player);
 	}
 

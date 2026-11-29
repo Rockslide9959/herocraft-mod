@@ -87,11 +87,16 @@ public final class IronManGantryBuild {
 	 */
 	private record PortableTiming(PortableForm form) implements Timing {
 		public String key() {
-			return "p_" + form.suitId();
+			return "p_" + form.suitId() + "_" + form.propId(); // v0.17.7: two forms of one suit (the Mk III attache unfold / fold)
 		}
 
 		public int scheme() {
-			return form.direction() == PortableForm.Direction.CLIMB ? S_PORTABLE_CLIMB : S_PORTABLE_DROP;
+			return switch (form.direction()) {
+				case CLIMB -> S_PORTABLE_CLIMB;
+				case DROP -> S_PORTABLE_DROP;
+				case WRAP -> S_PORTABLE_WRAP; // v0.17.7 (user) Mk III attache
+				case STOW -> S_PORTABLE_STOW;
+			};
 		}
 
 		public float appear(int stage, float k) {
@@ -174,10 +179,17 @@ public final class IronManGantryBuild {
 	static final int S_GANTRY = 0, S_MK5 = 1, S_RETRACT = 2;
 	/** v0.16.7 (user) Era II: the portable forms -- gantry stages, texels timed up the body / down it. */
 	static final int S_PORTABLE_CLIMB = 3, S_PORTABLE_DROP = 4;
+	/** v0.17.7 (user) the Mk III attache: Iron Man 2 Mark V wrap-on ({@link PortableForm.Direction#WRAP}) and its fold. */
+	static final int S_PORTABLE_WRAP = 5, S_PORTABLE_STOW = 6;
+
+	/** Is {@code scheme} one of the portable forms' texel orders? */
+	private static boolean portableScheme(int scheme) {
+		return scheme == S_PORTABLE_CLIMB || scheme == S_PORTABLE_DROP || scheme == S_PORTABLE_WRAP || scheme == S_PORTABLE_STOW;
+	}
 
 	/** Does {@code scheme} use the gantry's stages and slide columns? */
 	private static boolean gantryStages(int scheme) {
-		return scheme == S_GANTRY || scheme == S_PORTABLE_CLIMB || scheme == S_PORTABLE_DROP;
+		return scheme == S_GANTRY || portableScheme(scheme);
 	}
 
 	/**
@@ -612,7 +624,9 @@ public final class IronManGantryBuild {
 		for (IronManAssemblyReveal.Sample s : samples) {
 			float[] sk = scheme == S_RETRACT ? retractStageOf(s, bit)
 					: scheme == S_MK5 ? mk5StageOf(s.bone(), s.cube(), s.pos().y, s.pos().z, s.index(), bit)
-					: scheme == S_PORTABLE_CLIMB || scheme == S_PORTABLE_DROP
+					: scheme == S_PORTABLE_WRAP || scheme == S_PORTABLE_STOW
+							? wrapStageOf(s.bone(), s.cube(), s.pos().y, s.pos().z, s.index(), bit, scheme == S_PORTABLE_WRAP)
+					: portableScheme(scheme)
 							? portableStageOf(s.bone(), s.cube(), s.pos().y, s.index(), bit, scheme == S_PORTABLE_CLIMB)
 					: stageOf(s.bone(), s.cube(), s.pos().y, s.index(), bit);
 			int st = (int) sk[0];
@@ -755,6 +769,35 @@ public final class IronManGantryBuild {
 		}
 		float k = (y - lo) / (hi - lo);
 		return new float[] { st, mix(climb ? k : 1f - k, IronManAssemblyPlan.hash("portable", texel), 0.15f) };
+	}
+
+	/**
+	 * v0.17.7 (user) the Mk III attache, Iron Man 2 Mark V style: {stage, k} of a texel -- the gantry's stage
+	 * ({@link #stageOf}; the slide stages keep their seam order), timed so the boots and trousers climb from the soles
+	 * ({@code legsUp}; the fold lays them on from the hips down instead, so backwards they come off toward the torso), the
+	 * chest and back wrap round from the back (+z) to the front, the arms (sleeves, gauntlets) run down from the shoulder to
+	 * the fingers, the helmet comes up the back of the head and over the top down the face, and the faceplate snaps down
+	 * from the brow.
+	 */
+	static float[] wrapStageOf(String bone, int cube, float y, float z, int texel, int bit, boolean legsUp) {
+		float[] g = stageOf(bone, cube, y, texel, bit);
+		int st = (int) g[0];
+		if (slides(st)) {
+			return g;
+		}
+		float k;
+		switch (st) {
+			case GantryTimeline.FACEPLATE -> k = (32.5f - y) / 8.5f;
+			// up the back (z +4.5), over the top, down the front
+			case GantryTimeline.HELMET, GantryTimeline.DOME -> k = (z <= -4f ? 49f - y : (y - 24f) + (4.5f - z)) / 25f;
+			case GantryTimeline.R_GAUNTLET, GantryTimeline.L_GAUNTLET -> k = (17f - y) / 5.5f;
+			case GantryTimeline.R_SLEEVE, GantryTimeline.L_SLEEVE -> k = (24.5f - y) / 13f;
+			case GantryTimeline.TORSO_TOP, GantryTimeline.JACKET -> k = (2.75f - z) / 5.5f;
+			case GantryTimeline.THIGH_TOP -> k = legsUp ? (y - 8f) / 4.5f : (12.5f - y) / 4.5f;
+			case GantryTimeline.R_BOOT, GantryTimeline.L_BOOT -> k = legsUp ? (y + 0.5f) / 5.5f : (5f - y) / 5.5f;
+			default -> k = legsUp ? (y + 0.5f) / 13.25f : (12.75f - y) / 13.25f; // the trouser / boot-shaft outer layer
+		}
+		return new float[] { st, mix(k, IronManAssemblyPlan.hash("attache", texel), 0.12f) };
 	}
 
 	/** v0.15.15: {region, vanishAt} of a texel in the Marks 2-7 retract -- one jitter per 2x2 panel. */
