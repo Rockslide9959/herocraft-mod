@@ -2446,7 +2446,7 @@ Tests: `IronManComicV0161GameTests`.
   Centurion) -> mark_vii (Mk VIII Space) -> mark_8 (Hulkbuster I Bruiser); `FabricatorRecipes.ARMOR_BUILD_ORDER` follows.
   Item / suit ids unchanged. Lang: `.name` = the full name, `.comic` = the subtitle, `.short` = "Mk I" (blueprint track).
   Era I stats live in `IronManSuits` (integrity / absorb / melee per the plan table, `energy(cap)` + `energyRegen`); only
-  the Mk III, Mk IV and Mk V have `manualFlight` (v0.16.7 (user): the Hydro and the Stealth fly too); Mk I scale 1.0; Mk IV Slowness I only walking on land (`IronManPassives`). `IronManSuit.eraOne()`.
+  the Mk III, Mk IV and Mk V have `manualFlight` (v0.16.7 (user): the Hydro and the Stealth fly too); Mk I scale 1.0; Mk IV land walk -25% + lower jumps (v0.17.7, see "Mark 4 Hydro moveset"). `IronManSuit.eraOne()`.
 * **Costs.** The Mk VI Suitcase (mark_2) is now an `armorSet` (cost tier 3, micro-thruster signature, ~140.3) so it costs
   more than the Mk V Stealth (139.0); Centurion / Space / Hulkbuster moved one tier up (~142.4 / ~157.7 / ~165.4).
   Arc Reactor Mk1 recipe: 4 iron, 4 copper, a redstone block.
@@ -3171,3 +3171,81 @@ Era I "Gantry-only" note for HAND equipping (C / calls / auto-equip still refuse
   locked slots, dispenser fit, the melee table, bare = N and diamond sword = 7 + N for Mk I / III / VI / VII / Hulkbuster 15);
   `IronManV01430` hand tests inverted; melee numbers updated in `IronManEraOneCore`, `IronManMark8V0159`, `IronManMk67V0154`,
   `EraOneMk12`, `HeroPack`; the portable-form pack tests sneak. Films: `docs/screenshots/v0177/ironman_misc/`.
+
+## v0.17.7 -- Mark 4 Hydro moveset (user-approved)
+
+The Mk IV Hydro (`mark_4`) kit was rebuilt (the torpedo / sonic pulse / ballast / depth charge / mine / whirlpool / bubble shield /
+headlamps kit is gone: kit rows, handlers, lang, the Charge / Mine / Light state; old cooldown keys just expire, a stale binding
+resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Moves`; the kit row is `IronManComicKit`
+`kit6("mark_4", ...)` (it reads those constants); running state is `EraOneMk34State.P` (Mk IV block). The old x1.5 damage in water
+(`IronManDamage.HYDRO_WATER_MULT`) is removed -- the moves deal the user's numbers (my call: the table numbers are the user's).
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; random hand (`RepulsorArm`); cd 1 s | 8 | wind charge |
+| Shift+R | Pressure Cannon (`e1mk4_pressure_cannon`, HOLD) | the press commits (cd 6 s + energy), charge `CANNON_CHARGE_TICKS` 20; the release (or 3 s) fires: 22 x `cannonShare` (0.5..1) to everything on a 20-block line (width 1.1, pierces), knock 2.4 x share + 0.4 lift; a small recoil | 20 | breeze rod |
+| G | Eel Lash (`e1mk4_eel_lash`) | 10 + 1 s stun to the aimed target (20 blocks), arcs to the 2 nearest within 6 of it (6 + stun each); when you or the target are in water, also every mob IN water within 4 of the target (6 + stun); cd 5 s | 12 | prismarine crystals |
+| Shift+G | Eel Discharge (`e1mk4_eel_discharge`) | 14 + 1 s stun within 5 (`around`: never you / squad / pets); underwater 10; cd 10 s | 20 | lightning rod |
+| X | Hydro Jets (`e1mk4_hydro_jets`) | land: `ballisticLaunch` 6 blocks along the aim (grounded: never down); underwater: a 16-block dash at 1.6 b/t by its own clock, wall-clipped, ends leaving the water; fall-safe; cd 3 s | 8 | nautilus shell |
+| Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 12 within 3, shoved; fall-safe; cd 8 s | 15 | trident |
+| Z | Harpoon (`e1mk4_harpoon`) | hit-scan cable 24 blocks: a mob takes 10 and is reeled in to 2 blocks in front of you (1.1 b/t); a boss or a mob wider than 1.4 / taller than 2.6 reels YOU to it (1.3 b/t); a block reels you to it; max 1.5 s; fall-safe; nothing hit = refused, no cooldown; cd 6 s | 10 | fishing rod |
+| Shift+Z | Abyssal Crush (`e1mk4_abyssal_crush`, ULTIMATE) | charge 1 s (held pose, water rings closing in), then 30 within 2 falling linearly to 10 at the edge (8; 12 underwater or in rain, decided at the press) + Slowness III 4 s, shoved; wet / rain: everything (not bosses) is dragged toward you during the charge; cd 90 s | 60 | heart of the sea |
+| V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); cd 14 s | 15 | ink sac |
+| Shift+V | Tractor Beam (`e1mk4_tractor_beam`, TOGGLE) | see below; 4 energy a second, no time limit; cd 10 s from the release | 4/s | lead |
+| C | Sonar Ping (`e1mk4_sonar_ping`, HOLD, kit cd 0) | tap: every mob within 32 privately outlined 6 s (`privateMark`), ores (`c:ores`) within 16 shown with private forced particles 4 times over 3 s; own cd 12 s | 10 (`SONAR_ENERGY`) | echo shard |
+| hold C | Reactor Overload (`e1mk4_reactor_overload` cooldown key) | held 1 s: the shared Mk I overload (x2 next hit); own cd 20 s | 50 | -- |
+| Shift+C | Emergency Eject | unchanged | -- | suit crate |
+
+* **Energy (my picks, Mk I scale):** the user's list exactly -- Repulsor 8, Pressure Cannon 20, Eel Lash 12, Eel Discharge 20, Harpoon
+  10, Abyssal Crush 60, Hydro Jets 8, Depth Dive 15, Ink 15, Tractor 4/s, Sonar 10, Overload 50.
+* **Tractor Beam** (user follow-up: "work on items, players and squadmates and enemies, 30 block range, ... controls the distance
+  with scroll wheel, no time limit it just drains energy"): Shift+V latches onto the first `tractorable` entity on the look within
+  `TRACTOR_RANGE` 30 (items; any living thing `HeroTargets.canHarm` allows -- so other players only with PvP on -- plus squadmates
+  always; never invulnerable / creative players; bosses allowed but move at `TRACTOR_BOSS_FACTOR` 0.2). Nothing = "Nothing in the
+  tractor beam", no cooldown. Held: every tick the target's velocity = (eye + look x distance - target) x 0.35, capped 1.6 b/t; mob
+  navigation stopped; fall distance reset. The hold distance starts at the latch distance; the client scroll wheel
+  (`client.ironman.IronManMk4TractorClient` + `mixin.IronManTractorScrollMixin`, only while latched -- the hotbar does not move)
+  steps it 1 block a notch and sends `network.IronManTractorDistancePayload`; the server clamps 2..30 and eases toward it (x0.25 a
+  tick). Synced as `mark_4/e1mk4_tractor_dist` (tenths) in `TonyStarkState.abilityReadyAt` (absent = off). Lets go on Shift+V,
+  the target dying / leaving / > 32 away, line of sight lost for over 1 s, the reactor running dry (`drainTick`), suit off.
+  Held players: `IronManTractorFlightKickMixin` lifts the fly-kick limit and they take no fall damage while held and 3 s after
+  (`EraOneMk34State.TRACTOR_FALL_GRACE`, cleared in `ServerStateReset`). **BeamClash:** `BeamClash.report(p, eye, look, distance,
+  0.8, 0x7FFFE8)` every live tick; while `locked` nothing moves. Beam kind 19, hidden by `IronManBeamClient` while
+  `BeamClashClient.hidesFrom(start)`. The server action bar reads "Tractor Beam: 12 m" every 0.5 s; the HUD V cell glows aqua with
+  a small "12m" tag.
+* **Passives:** `IronManPassives` (replaces the old Slowness I): on land, not flying, `iron_man_hydro_land_walk` -25%
+  (ADD_MULTIPLIED_TOTAL) and `iron_man_hydro_land_jump` -8% jump strength (~1.06 blocks: a block still clears); in water while
+  sprint-swimming `iron_man_hydro_swim_speed` +50% on top of water efficiency 1 + Dolphin's Grace. **Seabed walking**:
+  `mixin.LivingEntityHydroWalkMixin` (common, both sides) -- while `EraOneMk4Moves.walksUnderwater` (full Mk IV, in water, not
+  swimming / flying / riding) `travel` takes its land branch in water (land gravity and friction: no drag, no float) and a held jump
+  is a normal `jumpFromGround` off the seabed (`jumpInLiquid` cancelled). Sprint = vanilla swimming (fast). **Flight underwater**
+  x1.6 (`waterFlightMultiplier`, one factor in `DirectionalFlight`'s suit model next to the Mk III boost). **Vision**: with
+  the eyes in water (`clearWaterVision`) `FogRendererMixin` pushes the water fog to 85-100% of the render distance and
+  `BeastBoyWaterVisionMixin` gives full water vision at once (bright water, with the suit's Conduit Power). Unlimited air (water
+  breathing, `IronManAirTank`). **Faceplate sealed**: `IronManFaceplate.sealed` -- the client no longer sends the faceplate toggle
+  in the Mk IV, so H falls through to its normal power-selector job; the server still refuses ("sealed under its glass dome").
+* **The air look** (user: "a clear rippling shockwave ... no glowing beam"): beam kinds 17 (Repulsor Blast) / 21 (Pressure Cannon),
+  drawn by `client.ironman.IronManMk4Visuals` ONLY in the translucent pass (never the additive one): a train of pale low-alpha
+  rings rolling from the palm to the hit point, widening and thinning, each with a thinner wobbling ring inside it (haze), then a
+  wide pop where it landed; the cannon's train is denser and opens into a cone. Server: `GUST` / `SMALL_GUST` / `GUST_EMITTER_*`
+  particles, a pitched-up `WIND_CHARGE_BURST` (cannon: `BREEZE_WIND_CHARGE_BURST` low); underwater a bubble trail and bubble
+  columns instead of the gust. No repulsor sparks / flash for kinds 17-21 (`IronManBeamClient`). Other kinds: 18 eel arc (jagged
+  blue-white lightning re-rolled every tick), 19 tractor (steady aqua beam + a slow spiral of rings), 20 harpoon cable (a thin dark
+  sagging line, no glow, a steel head).
+* **Poses** (`IronManAbilityFx.MK4_*` 200-216, `isMkFourPose`; client `IronManMk4Pose` via `IronManAbilityPose`, FX
+  `IronManMk4Visuals` via `IronManAbilityVisuals`): flat-palm air shove (either hand), cannon charge (held, palms cupped at the hip)
+  / two-palm blast, eel whip, discharge fling, harpoon shot / hand-over-hand reel (held), crush charge (held) / two-fist slam, jets
+  lean, torpedo dive (held) / one-knee slam, ink (forearm across the face), tractor (held, palm locked out), sonar (fingers to the
+  dome), overload charge (held, the Mk I rings). **First person:** `IronManMk4FirstPerson` + `mixin.ItemInHandRendererIronManMk4Mixin`.
+* **HUD / pages:** kit icons in the key boxes; C fills over the 1 s hold with the overload's cooldown on the lower bar, Alt row
+  "Sonar Ping / hold: Reactor Overload"; V glows while the tractor holds. I page / Guidebook (`IronManSuitPage`, from the kit):
+  Sonar Ping with its own cooldown / energy (`TAP_LIKE_HOLDS`), the hold-C line, the tractor's "toggle, 30-block reach, scroll 2-30
+  blocks" and 10 s cooldown, `mark_4.hud` (`HUD_EXTRA`), lore / passive / tips rewritten.
+* **Tests:** `EraOneMk4GameTests` (kit table + energy + old ids gone; land walk / jump modifiers, none flying or in water, swim
+  boost; seabed walking runs `travel` -- land gravity in water with the suit, vanilla drag without, a full seabed jump; clear vision,
+  Conduit Power, unlimited air, faster water flight, sealed faceplate; Repulsor 12 + shove + hand; Pressure Cannon charge, 22 pierce,
+  nothing aside, knockback; Eel Lash 10 + 2 x 6, only two arcs on land, underwater arcs to a mob in water; Discharge 14 within 5, 10
+  underwater; Harpoon reels a husk in, a ravager reels you, a block pulls you; Abyssal Crush 30 + falloff + Slowness III + cd,
+  underwater drag; Hydro Jets land boost / water dash; Depth Dive 12 within 3; Ink Screen hides you + blinds; Tractor latch, clamp
+  2..30, drain, BeamClash report, release + cd, items, squadmates, out-of-range release, held-player grace; Sonar marks + ores;
+  hold-C overload x2). `EraOneMk34GameTests` keeps the 22-move name / description check.

@@ -1113,7 +1113,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				// necklace -- the suit out of it / back in, the Flash Ring's pattern (Shift+H still opens the wheel; no necklace, H
 				// falls through to the power selector).
 				com.projecthero.mod.client.blackpanther.BlackPantherClient.pressH();
-			} else if (client.player != null && wearingAnyIronMan(client.player)) {
+			} else if (client.player != null && wearingAnyIronMan(client.player)
+					// v0.17.7 (user): the Mk IV Hydro's faceplate is sealed -- H keeps its power-selector job there instead
+					&& !com.projecthero.mod.ironman.IronManFaceplate.sealed(client.player)) {
 				ClientPlayNetworking.send(new com.projecthero.mod.network.IronManActionPayload(
 						com.projecthero.mod.network.IronManActionPayload.Action.TOGGLE_FACEPLATE));
 			} else if (client.player != null && com.projecthero.mod.maxsteel.MaxSteel.hasPower(client.player)

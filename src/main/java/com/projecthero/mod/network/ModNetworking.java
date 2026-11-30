@@ -28,6 +28,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(IronManBlueprintChoicePayload.TYPE, IronManBlueprintChoicePayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderActionPayload.TYPE, SpiderActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderStrugglePayload.TYPE, SpiderStrugglePayload.CODEC); // v0.16.4: cocoon struggle
+		PayloadTypeRegistry.playC2S().register(IronManTractorDistancePayload.TYPE, IronManTractorDistancePayload.CODEC); // v0.17.7: Mk IV tractor scroll
 		PayloadTypeRegistry.playS2C().register(SpiderStruggleSyncPayload.TYPE, SpiderStruggleSyncPayload.CODEC); // v0.16.4
 		PayloadTypeRegistry.playC2S().register(StrengthActionPayload.TYPE, StrengthActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(MaxSteelActionPayload.TYPE, MaxSteelActionPayload.CODEC);
@@ -208,6 +209,10 @@ public final class ModNetworking {
 				case TOGGLE_SOUNDS -> com.projecthero.mod.spider.SpiderMoves.toggleSounds(context.player());
 			}
 		});
+
+		// v0.17.7 (user): the Mk IV Tractor Beam's scroll-wheel distance (the server checks + clamps it)
+		ServerPlayNetworking.registerGlobalReceiver(IronManTractorDistancePayload.TYPE,
+				(payload, context) -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.setTractorDistance(context.player(), payload.distance()));
 
 		// v0.16.4: a cocooned player struggling (alternate strafe-key presses); the server counts and rate-limits them
 		ServerPlayNetworking.registerGlobalReceiver(SpiderStrugglePayload.TYPE,

@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
@@ -20,55 +19,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.16.7 Era I (user): everything the Mk III Classic and Mk IV Hydro moves leave RUNNING -- v0.17.7 (user) Mk III: the
  * Repulsor Blast Barrage, the Dive Strike, the oil reserve and Oil Slick puddles, the Hover Strike, the Unibeam (round 3), the Power Tap, the
- * Turbo Ram, the C hold and fall safety; Mk IV: Ballast, the Bubble Shield, the
- * Headlamps (and the light blocks they place), thrown Depth Charges and laid Mines.
+ * Turbo Ram, the C hold and fall safety; Mk IV (v0.17.7 user moveset): the Pressure Cannon charge, the Harpoon reel, the Abyssal
+ * Crush charge, the Hydro Jets dash, the Depth Dive, the Tractor Beam hold (+ the dropped players' fall grace) and the C hold.
  *
- * <p>Static server state keyed by player UUID: cleared by {@link #clearSessionState} ({@code ServerStateReset}), per player
- * on disconnect, and ticked once per server tick ({@link #serverTick}). Every light block the Headlamps place is taken
- * down again on toggle-off, suit-off, death, logout, dimension change and {@code SERVER_STOPPING}, so none is ever saved.
+ * <p>Static server state keyed by player UUID / entity id (no worlds or entities are held): cleared by {@link #clearSessionState}
+ * ({@code ServerStateReset}), per player on disconnect, and ticked once per server tick ({@link #serverTick}).
  */
 public final class EraOneMk34State {
 	private EraOneMk34State() {
-	}
-
-	/** One placed headlamp light block (only ever put into air / a water source; only removed while still ours). */
-	record Light(ResourceKey<Level> dim, BlockPos pos, boolean waterlogged) {
-	}
-
-	/** A thrown Depth Charge (a simulated point: arcs in air, sinks in water, goes off on contact / landing / fuse). */
-	static final class Charge {
-		final UUID owner;
-		final ResourceKey<Level> dim;
-		Vec3 pos;
-		Vec3 vel;
-		final long born;
-		final float damage;
-
-		Charge(UUID owner, ResourceKey<Level> dim, Vec3 pos, Vec3 vel, long born, float damage) {
-			this.owner = owner;
-			this.dim = dim;
-			this.pos = pos;
-			this.vel = vel;
-			this.born = born;
-			this.damage = damage;
-		}
-	}
-
-	/** A laid proximity Mine. */
-	static final class Mine {
-		final UUID owner;
-		final ResourceKey<Level> dim;
-		final Vec3 pos;
-		final long until;
-		final float damage;
-
-		Mine(UUID owner, ResourceKey<Level> dim, Vec3 pos, long until, float damage) {
-			this.owner = owner;
-			this.dim = dim;
-			this.pos = pos;
-			this.until = until;
-			this.damage = damage;
-		}
 	}
 
 	/**
@@ -150,19 +108,44 @@ public final class EraOneMk34State {
 		/** The rain / lightning top-up: the next rain step, the bolts already counted. */
 		long rainNext;
 		final java.util.Set<Integer> boltsSeen = new java.util.HashSet<>();
-		// ---- Mk IV
-		long ballastSinkUntil;
-		boolean ballastStompPending;
-		long ballastStompUntil;
-		long bubbleUntil;
-		boolean headlamps;
-		final List<Light> lights = new ArrayList<>();
+		// ---- Mk IV Hydro (v0.17.7 user moveset; the fall safety above is shared)
+		/** Pressure Cannon: charging since (0 = not). */
+		long cannonStart;
+		/** Harpoon: 0 none / 1 reeling a mob / 2 reeled to a heavy mob / 3 reeled to a block; the target id, the hook point, when. */
+		int harpoonPhase;
+		int harpoonTarget = -1;
+		Vec3 harpoonPoint;
+		long harpoonStart;
+		/** Abyssal Crush: charging since (0 = not), underwater / in rain at the press. */
+		long crushStart;
+		boolean crushSoaked;
+		/** Hydro Jets underwater dash: running, its line and how far along. */
+		boolean jetting;
+		Vec3 jetsDir;
+		double jetsLen;
+		int jetsTick;
+		/** Depth Dive: running, the line, started when, breached the surface, started in water. */
+		boolean diveActive;
+		Vec3 diveDir;
+		long depthDiveStart;
+		boolean diveBreached;
+		boolean diveWasWet;
+		/** Tractor Beam (toggle): the held entity's id (-1 = off), the eased / scrolled hold distance, ticks without line of sight. */
+		int tractorTarget = -1;
+		float tractorDist;
+		float tractorWant;
+		int tractorLosLost;
+		/** The Mk IV's C (tap Sonar Ping, hold Reactor Overload) -- its own fields (the Mk III's are cleared while it is not worn). */
+		long m4cDownAt;
+		boolean m4cHeld;
+		boolean m4cDone;
 		int lastPing;
+		int lastOres;
 	}
 
 	private static final Map<UUID, P> STATE = new HashMap<>();
-	static final List<Charge> CHARGES = new ArrayList<>();
-	static final List<Mine> MINES = new ArrayList<>();
+	/** v0.17.7 (user) Mk IV Tractor Beam: players held by / just dropped from a beam (player UUID -> game time the grace ends). */
+	static final Map<UUID, Long> TRACTOR_FALL_GRACE = new HashMap<>();
 	/** v0.17.7 (user) Mk III: the Oil Slick puddles (cleared with the session, per owner on logout). */
 	static final List<Slick> SLICKS = new ArrayList<>();
 	/** Round 3: when each mob standing in burning oil next takes its 8 (entity id -> tick), so overlapping puddles burn once. */
@@ -175,21 +158,19 @@ public final class EraOneMk34State {
 
 	private static boolean initialized;
 
-	/** Registers the server tick, the logout cleanup and the light take-down on stop (from the moves' {@code init}). */
+	/** Registers the server tick and the logout cleanup (from the moves' {@code init}). */
 	static void initialize() {
 		if (initialized) {
 			return;
 		}
 		initialized = true;
 		ServerTickEvents.END_SERVER_TICK.register(EraOneMk34State::serverTick);
-		ServerLifecycleEvents.SERVER_STOPPING.register(EraOneMk34State::removeAllLights);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID(), server));
 	}
 
 	public static void clearSessionState() {
 		STATE.clear();
-		CHARGES.clear();
-		MINES.clear();
+		TRACTOR_FALL_GRACE.clear();
 		SLICKS.clear();
 		OIL_BURN_NEXT.clear();
 		OIL_SEEN.clear();
@@ -204,24 +185,14 @@ public final class EraOneMk34State {
 		return STATE.get(p.getUUID());
 	}
 
-	/** Logout: every light block comes down, the mines / charges go with their owner. */
+	/** Logout: the player's running moves and oil go with them. */
 	static void forget(UUID id, MinecraftServer server) {
-		P s = STATE.remove(id);
-		if (s != null && server != null) {
-			EraOneMk4Moves.removeLights(server, s);
-		}
-		CHARGES.removeIf(c -> c.owner.equals(id));
-		MINES.removeIf(m -> m.owner.equals(id));
+		STATE.remove(id);
+		TRACTOR_FALL_GRACE.remove(id);
 		if (SLICKS.removeIf(sl -> sl.owner.equals(id))) {
 			oilDirty = true;
 		}
 		OIL_SEEN.remove(id);
-	}
-
-	private static void removeAllLights(MinecraftServer server) {
-		for (P s : STATE.values()) {
-			EraOneMk4Moves.removeLights(server, s);
-		}
 	}
 
 	private static void serverTick(MinecraftServer server) {
@@ -241,8 +212,9 @@ public final class EraOneMk34State {
 				tickPlayer(p, e.getValue());
 			}
 		}
-		if (!CHARGES.isEmpty() || !MINES.isEmpty()) {
-			EraOneMk4Moves.tickWorld(server);
+		if (!TRACTOR_FALL_GRACE.isEmpty() && server.overworld() != null) {
+			long now = server.overworld().getGameTime();
+			TRACTOR_FALL_GRACE.values().removeIf(until -> until < now - 1);
 		}
 		if (!SLICKS.isEmpty()) {
 			EraOneMk3Moves.tickSlicks(server);

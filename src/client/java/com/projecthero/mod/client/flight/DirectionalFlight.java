@@ -308,6 +308,8 @@ public final class DirectionalFlight {
 					boost ? com.projecthero.mod.ironman.ability.IronManFlares.BOOST_SPEED_MULTIPLIER // v0.15.4: no Mark 6 surge
 							// v0.16.7 Era I (user): the Mk III Flight Boost, x1.8 for 3 s
 							: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, suit.id(), player.level().getGameTime())
+									// v0.17.7 (user): the Mk IV Hydro flies faster underwater
+									* com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightMultiplier(player)
 									// v0.16.7 (user) Veronica: a broken Hulkbuster leg's boot jet -- x0.7, x0.45 with both
 									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
 									// v0.16.7 (user): the Mk VIII Flight Boost -- x2 while sprint-flying

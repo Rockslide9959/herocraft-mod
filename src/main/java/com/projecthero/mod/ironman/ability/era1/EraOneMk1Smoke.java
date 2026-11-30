@@ -74,8 +74,15 @@ public final class EraOneMk1Smoke {
 		final long born;
 		final long until;
 		final Vec3 wind;
+		/** v0.17.7 (user) Mk IV Ink Screen: an ink cloud (black / dark-blue ink instead of smoke; {@code wet} = underwater). */
+		final boolean ink;
+		final boolean wet;
 
 		Cloud(UUID owner, ResourceKey<Level> dim, Vec3 centre, double radius, long born, long until, Vec3 wind) {
+			this(owner, dim, centre, radius, born, until, wind, false, false);
+		}
+
+		Cloud(UUID owner, ResourceKey<Level> dim, Vec3 centre, double radius, long born, long until, Vec3 wind, boolean ink, boolean wet) {
 			this.owner = owner;
 			this.dim = dim;
 			this.centre = centre;
@@ -83,11 +90,16 @@ public final class EraOneMk1Smoke {
 			this.born = born;
 			this.until = until;
 			this.wind = wind;
+			this.ink = ink;
+			this.wet = wet;
 		}
 
 		boolean contains(Vec3 at) {
 			double dx = at.x - centre.x, dz = at.z - centre.z;
-			return dx * dx + dz * dz <= radius * radius && at.y >= centre.y - 1.0 && at.y <= centre.y + HEIGHT;
+			// an underwater ink cloud billows up and down round its centre (a ball, not a ground disc)
+			double below = ink && wet ? radius * 0.7 : 1.0;
+			double above = ink && wet ? radius : HEIGHT;
+			return dx * dx + dz * dz <= radius * radius && at.y >= centre.y - below && at.y <= centre.y + above;
 		}
 	}
 
@@ -116,6 +128,33 @@ public final class EraOneMk1Smoke {
 		burst(level, c);
 		dropTargets(level, c);
 		blind(level, c);
+	}
+
+	/**
+	 * v0.17.7 (user) Mk IV Ink Screen: an ink cloud with the Smoke Screen's rules ({@link #hidden}: mobs cannot target you or your
+	 * squadmates inside it, mobs in it are blinded), drawn as black / dark-blue ink -- underwater a big billowing ball of it.
+	 */
+	static void spawnInk(ServerPlayer p, Vec3 centre, double radius, int ticks, boolean wet) {
+		ServerLevel level = p.serverLevel();
+		long now = level.getGameTime();
+		double a = level.getRandom().nextDouble() * Math.PI * 2.0;
+		Cloud c = new Cloud(p.getUUID(), level.dimension(), centre, radius, now, now + ticks,
+				new Vec3(Math.cos(a), 0, Math.sin(a)).scale(wet ? 0.015 : 0.03), true, wet);
+		CLOUDS.add(c);
+		inkBurst(level, c);
+		dropTargets(level, c);
+		blind(level, c);
+	}
+
+	/** Gametests: is an ink cloud of {@code p}'s up? */
+	public static boolean inkActive(ServerPlayer p) {
+		long now = p.level().getGameTime();
+		for (Cloud c : CLOUDS) {
+			if (c.ink && c.owner.equals(p.getUUID()) && c.until > now) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------------ queries
@@ -186,6 +225,14 @@ public final class EraOneMk1Smoke {
 		long left = c.until - now;
 		float fade = left < FADE_TICKS ? left / (float) FADE_TICKS : 1f;
 		RandomSource rnd = level.getRandom();
+		if (c.ink) {
+			tickInk(level, c, now, fade, rnd);
+			dropTargets(level, c);
+			if (now % BLIND_EVERY == 0) {
+				blind(level, c);
+			}
+			return;
+		}
 		int puffs = Math.max(1, Math.round(PUFFS_PER_TICK * fade));
 		for (int i = 0; i < puffs; i++) {
 			Vec3 at = spot(rnd, c, 0.2, 2.6);
@@ -269,6 +316,52 @@ public final class EraOneMk1Smoke {
 		}
 		IronManComicAccess.ring(level, c.centre.add(0, 0.3, 0), c.radius * 0.6, ParticleTypes.LARGE_SMOKE, 24);
 		IronManComicAccess.ring(level, c.centre.add(0, 0.3, 0), c.radius, ParticleTypes.CLOUD, 32);
+	}
+
+	private static final net.minecraft.core.particles.DustParticleOptions INK_BLACK = new net.minecraft.core.particles.DustParticleOptions(
+			new org.joml.Vector3f(0.02f, 0.02f, 0.04f), 3.5f);
+	private static final net.minecraft.core.particles.DustParticleOptions INK_BLUE = new net.minecraft.core.particles.DustParticleOptions(
+			new org.joml.Vector3f(0.04f, 0.06f, 0.2f), 3.0f);
+
+	/** The ink cloud's opening squirt: the whole cloud at once. */
+	private static void inkBurst(ServerLevel level, Cloud c) {
+		RandomSource rnd = level.getRandom();
+		for (int i = 0; i < BURST_PUFFS * (c.wet ? 2 : 1); i++) {
+			Vec3 at = inkSpot(rnd, c);
+			level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 3, 0.4, 0.4, 0.4, 0.08);
+			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 2, 0.4, 0.3, 0.4, 0.0);
+		}
+		IronManComicAccess.ring(level, c.centre.add(0, 0.6, 0), c.radius, ParticleTypes.SQUID_INK, 36);
+	}
+
+	/** One tick of an ink cloud: dense black / dark-blue ink puffs filling it (a billowing ball underwater). */
+	private static void tickInk(ServerLevel level, Cloud c, long now, float fade, RandomSource rnd) {
+		int puffs = Math.max(1, Math.round((c.wet ? 8 : PUFFS_PER_TICK) * fade));
+		for (int i = 0; i < puffs; i++) {
+			Vec3 at = inkSpot(rnd, c);
+			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 2, 0.45, 0.35, 0.45, 0.0);
+			if (i % 2 == 0) {
+				level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 1, 0.3, 0.3, 0.3, 0.02);
+			}
+		}
+		if (!c.wet && now % 3 == 0) {
+			Vec3 at = inkSpot(rnd, c);
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 1, 0.4, 0.3, 0.4, 0.004);
+		}
+		if (c.wet && now % 4 == 0) {
+			drift(level, ParticleTypes.SQUID_INK, inkSpot(rnd, c), c.wind.add(0, 0.01, 0));
+		}
+	}
+
+	/** A random point inside the ink cloud (the disc on land, a ball underwater). */
+	private static Vec3 inkSpot(RandomSource rnd, Cloud c) {
+		if (!c.wet) {
+			return spot(rnd, c, 0.2, 2.6);
+		}
+		double yaw = rnd.nextDouble() * Math.PI * 2;
+		double pitch = Math.acos(2 * rnd.nextDouble() - 1);
+		double r = Math.cbrt(rnd.nextDouble()) * c.radius;
+		return c.centre.add(Math.sin(pitch) * Math.cos(yaw) * r, 1.0 + Math.cos(pitch) * r * 0.8, Math.sin(pitch) * Math.sin(yaw) * r);
 	}
 
 	/** A random point in the cloud's disc (uniform over the area), {@code y0..y1} above its centre. */

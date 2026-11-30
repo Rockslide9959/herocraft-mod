@@ -91,6 +91,15 @@ public class FogRendererMixin {
 			RenderSystem.setShaderFogEnd(farPlaneDistance * 0.98f);
 			return;
 		}
+		// v0.17.7 (user) Iron Man Mk IV Hydro: "perfect underwater vision (no water fog / darkness)" -- the water fog goes out to the
+		// render distance itself (its full water vision brightens it too, BeastBoyWaterVisionMixin)
+		if (camera.getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER
+				&& camera.getEntity() instanceof net.minecraft.world.entity.player.Player hydro
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.clearWaterVision(hydro)) {
+			RenderSystem.setShaderFogStart(farPlaneDistance * 0.85f);
+			RenderSystem.setShaderFogEnd(farPlaneDistance);
+			return;
+		}
 		// v0.16.5 (user): Water Manipulation sees clearly underwater -- the murky water fog (96 blocks at best, much less
 		// when you have just gone under) is pushed out to most of the render distance
 		if (camera.getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER

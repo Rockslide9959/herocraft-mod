@@ -28,17 +28,24 @@ public final class IronManFaceplate {
 		return player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 	}
 
-	/** H key. Toggles the visor while any Iron Man armour is worn. */
-	public static void toggle(ServerPlayer player) {
+	/**
+	 * v0.16.7 / v0.17.7 (user): the Mk IV Hydro's helmet is sealed under its glass dome -- the faceplate never opens. Either side:
+	 * the client then leaves H to its normal power-selector job instead of asking for the visor.
+	 */
+	public static boolean sealed(Player player) {
+		return player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem helm
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(helm.armorSetId());
+	}
+
+	/** H key. Toggles the visor while any Iron Man armour is worn. Returns whether it moved. */
+	public static boolean toggle(ServerPlayer player) {
 		if (!IronManArmor.wearingAnyIronMan(player)) {
-			return;
+			return false;
 		}
 		boolean open = !isOpen(player);
-		// v0.16.7 (user): the Mk IV Hydro's helmet is sealed under its glass dome -- the faceplate never opens
-		if (open && player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem helm
-				&& "mark_4".equals(helm.armorSetId())) {
+		if (open && sealed(player)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.hydro_sealed"), true);
-			return;
+			return false;
 		}
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, open);
 		// v0.14.21: the visor now swings (helmet_open / helmet_close clips) instead of popping -- every viewer gets the clock
@@ -48,6 +55,7 @@ public final class IronManFaceplate {
 		}
 		player.displayClientMessage(Component.translatable(open
 				? "message.projecthero.ironman.faceplate_open" : "message.projecthero.ironman.faceplate_closed"), true);
+		return true;
 	}
 
 	/**

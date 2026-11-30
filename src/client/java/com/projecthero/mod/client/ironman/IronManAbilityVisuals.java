@@ -84,6 +84,7 @@ public final class IronManAbilityVisuals {
 			case 13 -> 5; // v0.16.7 (user) Mk VI Wrist Laser
 			case 15 -> 8; // v0.16.7 (user) Hulkbuster Palm Cannon
 			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
+			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
 	}
@@ -148,10 +149,12 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK1_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					case IronManAbilityFx.MK1_SMASH_WINDUP -> mk1Windup(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk III Classic moveset (its overload charge draws like the Mk I's)
-					case IronManAbilityFx.MK3_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					case IronManAbilityFx.MK3_OVERLOAD_CHARGE, IronManAbilityFx.MK4_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
+						} else if (IronManAbilityFx.isMkFourPose(play.anim())) {
+							IronManMk4Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk IV Hydro
 						}
 					}
 				}
@@ -166,6 +169,11 @@ public final class IronManAbilityVisuals {
 		float age = now - b.born();
 		float fade = Mth.clamp(1f - age / life(b.kind()), 0f, 1f);
 		if (fade <= 0f) {
+			return;
+		}
+		if (IronManMk4Visuals.owns(b.kind())) {
+			// v0.17.7 (user) Mk IV Hydro: the clear air shockwaves, the eel arcs, the tractor beam and the harpoon cable
+			IronManMk4Visuals.beam(vc, glow, pose, b.a(), b.b(), b.kind(), age, b.born(), cam);
 			return;
 		}
 		float width;

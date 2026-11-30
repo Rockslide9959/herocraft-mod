@@ -15,7 +15,7 @@ version), never release.
 | Mk I | `mark_1` | Mk I Cave-Forged | 4000 (v0.17.7, was 700) | none -- takes the damage you take (v0.17.7, was 30%) | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
 | Mk II | `mark_1_v2` | Mk II Golden Avenger | 4500 (v0.17.7, was 850) | none -- takes the damage you take (v0.17.7, was 32%) | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
 | Mk III | `mark_iii` | Mk III Classic | 5000 (v0.17.7, was 1400) | none -- takes the damage you take (v0.17.7, was 38%) | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
-| Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | swims ~3x + water breathing + clear vision underwater; v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s; water-jet thrusters), Slowness I only while WALKING on land | +8 (x1.5 in water) |
+| Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | v0.17.7 (user): in water walks the seabed like land, sprint-swims fast, flies x1.6; perfect vision + unlimited air; on land 25% slower walk + lower jumps (flight unchanged); faceplate sealed | +6 |
 | Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept) | +6 |
 
 Progression (Workbench order): Mk I -> Mk II (upgrade: a full Mk I + gold, as the current Mark 1 V2 upgrade) -> Mk III ->
@@ -106,15 +106,15 @@ Passives: full flight (2 / sprint 4 en/s), absorbs 38%, melee +8; rain tops the 
 within 8 blocks +15%. Removed in v0.17.7: Twin Volley, Unibeam, Unibeam Sweep, Flight Boost, Barrel Roll, Mini-Missiles,
 Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 
-### Mk IV Hydro (`mark_4`, ids `e1mk4_*`; x1.5 in water, central)
+### Mk IV Hydro (`mark_4`, ids `e1mk4_*`) -- v0.17.7 user-approved moveset (the old torpedo kit is gone; no x1.5 in water)
 | Key | Tap | Shift |
 |---|---|---|
-| R | `torpedo` 30, straight (fast in water, sinks on land); cd 4, en 50 | `homing_torpedo` 26, homes the nearest target; cd 8, en 80 |
-| G | `sonar_ping` mobs through walls in 48 for 10 s (private glow); cd 12, en 40 | `sonic_pulse` 10 + stun 2 s, 8 blocks (Guardians / water mobs 4 s); cd 14, en 70 |
-| X | `hydro_surge` jet dash in the look direction (3x in water); cd 4, en 40 | `ballast_drop` sink fast / on land a stomp 20 in 4; cd 10, en 60 |
-| Z | `depth_charge` thrown, sinks, 28 in 4 blocks; cd 10, en 80 | `mine_field` 3 proximity mines 22 each, last 60 s; cd 20, en 120 |
-| V | `whirlpool` pulls mobs in 10 blocks for 4 s, 3/s; cd 16, en 100 | `bubble_shield` 8 s air bubble r4: you + allies breathe, mobs pushed out; cd 20, en 90 |
-| C | `headlamps` toggle: strong light (light blocks follow you) | (eject) |
+| R | `air_blast` Repulsor Blast (compressed air) 12 + knockback, random hand; cd 1, en 8 | `pressure_cannon` HOLD: charge 1 s, release = 22 to everything on a 20-block line, strong knockback (early release x0.5..1); cd 6, en 20 |
+| G | `eel_lash` 10 + 1 s stun, arcs to 2 more within 6 (6 each); in water also every mob in water within 4 of the target (6); cd 5, en 12 | `eel_discharge` 14 within 5 (10 underwater), 1 s stun; cd 10, en 20 |
+| X | `hydro_jets` ~6 blocks on land, a 16-block dash underwater, fall-safe; cd 3, en 8 | `depth_dive` rocket along the aim, slam 12 within 3 on impact (up out of water = a breach launch); cd 8, en 15 |
+| Z | `harpoon` 10, cable 24 blocks: mob reeled in (boss / big mob: you to it), block: you to it, fall-safe; cd 6, en 10 | `abyssal_crush` ULTIMATE: charge 1 s, 30 at the centre to 10 at 8 blocks + Slowness III 4 s; in water / rain r 12 + drag in; cd 90, en 60 |
+| V | `ink_screen` 6 s ink cloud r 5 (7 underwater): Mk I smoke targeting rules + blindness; cd 14, en 15 | `tractor_beam` TOGGLE: latch on within 30 (items, players incl. squadmates, mobs, bosses slowed), held along the look, scroll 2-30; 4 en/s, no time limit; cd 10 from release |
+| C | `sonar_ping` tap: mobs within 32 outlined 6 s (private) + ores within 16; cd 12, en 10 / hold 1 s `reactor_overload` x2 next hit; cd 20, en 50 | (eject) |
 
 ### Mk V Stealth (`mark_v`, ids `e1mk5_*`)
 | Key | Tap | Shift |

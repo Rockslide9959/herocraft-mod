@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.ability.IronManComicMoves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -37,9 +38,9 @@ public final class IronManSuitPage {
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
-			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID);
+			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID, EraOneMk4Moves.SONAR_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
-	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3)
+	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3)
 
 	private IronManSuitPage() {
 	}
@@ -240,6 +241,12 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk3Moves.OVERLOAD_ID),
 							stats(0f, EraOneMk3Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk3Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraOneMk3Moves.OVERLOAD_ID);
+				} else if (EraOneMk4Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk IV's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraOneMk4Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk4Moves.OVERLOAD_ID),
+							stats(0f, EraOneMk4Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk4Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraOneMk4Moves.OVERLOAD_ID);
 				} else if ("mark_6".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic.mk6_overload_burst"),
 							stats(IronManComicMoves.BURST_DAMAGE, IronManComicMoves.BURST_COOLDOWN_TICKS, IronManComicMoves.BURST_ENERGY, 0f, false),
@@ -314,6 +321,11 @@ public final class IronManSuitPage {
 				cd = EraOneMk3Moves.TURBO_RAM_COOLDOWN_TICKS;
 				cost = EraOneMk3Moves.TURBO_RAM_ENERGY;
 			}
+			case EraOneMk4Moves.SONAR_ID -> { // v0.17.7 (user): the Mk IV's C tap keeps its own cooldown / energy
+				cd = EraOneMk4Moves.SONAR_COOLDOWN_TICKS;
+				cost = EraOneMk4Moves.SONAR_ENERGY;
+			}
+			case EraOneMk4Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
 			default -> {
 			}
 		}
@@ -321,6 +333,10 @@ public final class IronManSuitPage {
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
 		if ("mk2_repulsor".equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.charged", fmt(suit.chargedRepulsorDamage())).getString();
+		}
+		if (EraOneMk4Moves.TRACTOR_ID.equals(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
+			s += ", " + Component.translatable(P + "move.tractor", fmt(EraOneMk4Moves.TRACTOR_RANGE), fmt(EraOneMk4Moves.TRACTOR_MIN_DISTANCE),
+					fmt(EraOneMk4Moves.TRACTOR_MAX_DISTANCE)).getString();
 		}
 		if (EraOneMk3Moves.OIL_ID.equals(m.id())) { // v0.17.7 round 3 (user): the Mk III's spray runs on its oil reserve
 			s += ", " + Component.translatable(P + "move.oil", fmt(EraOneMk3Moves.OIL_DRAIN_PER_SECOND), fmt(EraOneMk3Moves.OIL_MAX),

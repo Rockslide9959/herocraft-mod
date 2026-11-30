@@ -268,6 +268,7 @@
       "com.projecthero.mod.gametest.UltronV0161GameTests",
       "com.projecthero.mod.gametest.EraOneMk34GameTests",
       "com.projecthero.mod.gametest.EraOneMk3GameTests",
+      "com.projecthero.mod.gametest.EraOneMk4GameTests",
       "com.projecthero.mod.gametest.EraOneMk3AttacheAnimGameTests",
       "com.projecthero.mod.gametest.NovaGameTests",
       "com.projecthero.mod.gametest.SpawnCallingGameTests",

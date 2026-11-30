@@ -87,7 +87,10 @@ public final class IronManComicMoves {
 				// (free, and it must work on a browned-out reactor)
 				|| "e1mk3_turbo_ram".equals(m.id()) || "e1mk3_power_tap".equals(m.id())
 				// v0.17.7 round 3 (user): the Mk III's Oil Slick runs on its own oil reserve, not the reactor
-				|| "e1mk3_oil_slick".equals(m.id());
+				|| "e1mk3_oil_slick".equals(m.id())
+				// v0.17.7 (user): the Mk IV's C (tap Sonar Ping, hold Reactor Overload) pays inside; its Tractor Beam toggle checks
+				// its own energy on the latch, so the press that lets go always gets through
+				|| "e1mk4_sonar_ping".equals(m.id()) || "e1mk4_tractor_beam".equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */

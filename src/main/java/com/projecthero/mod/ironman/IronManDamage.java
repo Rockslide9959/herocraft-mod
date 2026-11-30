@@ -29,8 +29,8 @@ import net.minecraft.world.entity.LivingEntity;
  * + Resistance I, the wearer takes every hit normally, and integrity (4000 / 4500 / 5000) drops by exactly the final damage
  * the wearer took ({@link #wearHull}).
  *
- * <p>Outgoing (also here, one cancel-and-reissue): the Hydro armour's hits land x1.5 while its wearer is in water, the
- * Hulkbuster's x1.5 on bosses and the Hulk, plus the comic kit's own marks (JARVIS-scanned targets, the Stealth Marked
+ * <p>Outgoing (also here, one cancel-and-reissue): the Hulkbuster's x1.5 (v0.17.7 (user): the Mk IV Hydro's old x1.5
+ * underwater is gone -- its moves deal the user's own numbers) on bosses and the Hulk, plus the comic kit's own marks (JARVIS-scanned targets, the Stealth Marked
  * Shot) -- {@link IronManComicState#outgoingMultiplier}.
  *
  * <p>Special rules kept: no fall damage in any Iron Man piece, bulletproof against the mod's guns (chestplate on),
@@ -41,8 +41,7 @@ import net.minecraft.world.entity.LivingEntity;
 public final class IronManDamage {
 	private static final ThreadLocal<Boolean> REENTRANT = ThreadLocal.withInitial(() -> false);
 
-	/** v0.16.1: the Hydro underwater and Hulkbuster boss / Hulk damage multiplier. */
-	public static final float HYDRO_WATER_MULT = 1.5f;
+	/** v0.16.1: the Hulkbuster boss / Hulk damage multiplier (v0.17.7: the Hydro's underwater x1.5 is gone). */
 	public static final float HULKBUSTER_BOSS_MULT = 1.5f;
 
 	private IronManDamage() {
@@ -255,7 +254,7 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * v0.16.1: the multiplier on a hit an Iron Man wearer deals: Hydro x1.5 in water, Hulkbuster x1.5 on bosses / the Hulk,
+	 * v0.16.1: the multiplier on a hit an Iron Man wearer deals: Hulkbuster x1.5 on bosses / the Hulk,
 	 * times the comic kit's marks. 1 = untouched.
 	 */
 	public static float outgoingMultiplier(ServerPlayer attacker, LivingEntity target) {
@@ -265,9 +264,6 @@ public final class IronManDamage {
 			return 1f;
 		}
 		float mult = 1f;
-		if (suit.hydro() && attacker.isInWater()) {
-			mult *= HYDRO_WATER_MULT;
-		}
 		if (suit.hulkbuster() && (com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(target)
 				|| target instanceof net.minecraft.world.entity.player.Player p && com.projecthero.mod.hulk.Hulk.isHulk(p))) {
 			mult *= HULKBUSTER_BOSS_MULT;

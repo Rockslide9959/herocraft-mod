@@ -38,6 +38,10 @@ public final class IronManPassives {
 	private static final ResourceLocation WALK = ProjectHeroMod.id("iron_man_walk_speed");
 	/** v0.16.1: the Hydro armour's underwater swimming. */
 	private static final ResourceLocation HYDRO_SWIM = ProjectHeroMod.id("iron_man_hydro_swim");
+	/** v0.17.7 (user) Mk IV Hydro: slower walking and lower jumps on land, a faster sprint-swim in water. */
+	private static final ResourceLocation HYDRO_LAND_WALK = ProjectHeroMod.id("iron_man_hydro_land_walk");
+	private static final ResourceLocation HYDRO_LAND_JUMP = ProjectHeroMod.id("iron_man_hydro_land_jump");
+	private static final ResourceLocation HYDRO_SWIM_SPEED = ProjectHeroMod.id("iron_man_hydro_swim_speed");
 	/** v0.11.13: how long a per-tick-refreshed suit Resistance effect is granted for (see below). */
 	private static final int RESISTANCE_REFRESH_TICKS = 40;
 
@@ -96,17 +100,18 @@ public final class IronManPassives {
 			if (IronManArmor.hasHelmet(player, suitId)) {
 				player.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, RESISTANCE_REFRESH_TICKS, 0, true, false, false));
 			}
-		} else if (hydro && suit.eraOne() && !player.isInWater() && IronManFlight.isFlying(player)) {
-			// v0.16.7 (user): the Hydro flies now -- its land Slowness is for WALKING only (a heavy deep-sea suit on its feet;
-			// the thrusters carry the weight in the air), so taking off drops the suit's own Slowness straight away
-			MobEffectInstance slow = player.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-			if (slow != null && slow.isAmbient() && !slow.isVisible() && slow.getAmplifier() == 0 && slow.getDuration() <= 20) {
-				player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
-			}
-		} else if (hydro && suit.eraOne() && !player.isInWater() && player.level().getGameTime() % 10L == 0L) {
-			// v0.16.7 (user): the Era I Mk IV Hydro is a deep-sea suit -- heavy on land (Slowness I while walking)
-			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 0, true, false, false));
 		}
+		// v0.17.7 (user) Mk IV Hydro (replaces the old Slowness I on land): ~25% slower walking and lower jumps on its feet out of
+		// the water (flying on land is unchanged); in water it walks like on land (mixin.LivingEntityHydroWalkMixin) and its
+		// sprint-swim is much faster
+		boolean mk4 = hydro && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suit.id());
+		boolean land = mk4 && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.landPenalty(player);
+		set(player, Attributes.MOVEMENT_SPEED, HYDRO_LAND_WALK, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.LAND_WALK_PENALTY,
+				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, land);
+		set(player, Attributes.JUMP_STRENGTH, HYDRO_LAND_JUMP, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.LAND_JUMP_PENALTY,
+				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, land);
+		set(player, Attributes.MOVEMENT_SPEED, HYDRO_SWIM_SPEED, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SWIM_SPEED_BONUS,
+				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, mk4 && player.isInWater() && player.isSwimming());
 		// v0.16.7 (user) Era II: the Mk IX Inferno's wearer never catches fire (the damage itself is stopped in IronManDamage)
 		if (powered && suit != null && suit.fireImmune() && frac >= 1.0 && player.isOnFire()) {
 			player.clearFire();

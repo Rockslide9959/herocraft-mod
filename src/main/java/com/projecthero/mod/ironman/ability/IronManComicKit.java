@@ -16,8 +16,8 @@ import net.minecraft.world.item.Items;
  * ({@link IronManComicRouter} / {@link IronManComicMoves}), the HUD, the spec sheet, the guide and the gametests.
  *
  * <p>Damage figures are the move's headline number (per hit / per bolt / per missile / per pulse) and are what the move
- * code actually deals; the Hydro armour's moves deal x1.5 underwater and the Hulkbuster's x1.5 against bosses and the
- * Hulk (both applied once, centrally, in {@code IronManDamage}).
+ * code actually deals; the Hulkbuster's deal x1.5 against bosses and the Hulk (applied once, centrally, in
+ * {@code IronManDamage}). v0.17.7 (user): the Mk IV Hydro's old x1.5 underwater is gone -- its moves deal the user's numbers.
  */
 public final class IronManComicKit {
 	public static final String SLOT_R = "comic_r";
@@ -186,14 +186,23 @@ public final class IronManComicKit {
 						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
-		// MK IV HYDRO: the gold deep-sea suit -- torpedoes, sonar, jets and a bubble shield; heavy and slow on land.
+		// MK IV HYDRO: the deep-sea suit. v0.17.7 (user) moveset: R Repulsor Blast (compressed air) / hold Pressure Cannon, G Eel
+		// Lash / Eel Discharge, X Hydro Jets / Depth Dive, Z Harpoon / Abyssal Crush (ultimate), V Ink Screen / Tractor Beam (a toggle
+		// with a scroll-wheel distance, 4 energy a second), C tap Sonar Ping / hold Reactor Overload. Every number is a named constant
+		// in EraOneMk4Moves. C and the Tractor Beam keep their own cooldown / energy there (skipsEnergyGate): C so its two halves never
+		// block each other, the beam so the press that lets go always gets through (its cooldown starts when it lets go).
 		kit6("mark_4",
-				key(en(tap("e1mk4_torpedo", s(4), 30f, Items.TRIDENT), 15f), en(tap("e1mk4_homing_torpedo", s(8), 26f, Items.HEART_OF_THE_SEA), 25f)),
-				key(en(tap("e1mk4_sonar_ping", s(12), 0f, Items.ECHO_SHARD), 10f), en(tap("e1mk4_sonic_pulse", s(14), 10f, Items.BELL), 20f)),
-				key(en(tap("e1mk4_hydro_surge", s(4), 0f, Items.NAUTILUS_SHELL), 10f), en(tap("e1mk4_ballast_drop", s(10), 20f, Items.ANVIL), 15f)),
-				key(en(tap("e1mk4_depth_charge", s(10), 28f, Items.TNT), 25f), en(tap("e1mk4_mine_field", s(20), 22f, Items.SEA_PICKLE), 35f)),
-				key(en(tap("e1mk4_whirlpool", s(16), 3f, Items.NAUTILUS_SHELL), 30f), en(tap("e1mk4_bubble_shield", s(20), 0f, Items.GLASS), 25f)),
-				tap("e1mk4_headlamps", s(0.5), 0f, Items.SEA_LANTERN));
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.AIR_BLAST_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.AIR_BLAST_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.AIR_BLAST_DAMAGE, Items.WIND_CHARGE), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.AIR_BLAST_ENERGY),
+						en(hold(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CANNON_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CANNON_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CANNON_DAMAGE, Items.BREEZE_ROD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CANNON_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.EEL_LASH_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.EEL_LASH_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.EEL_LASH_DAMAGE, Items.PRISMARINE_CRYSTALS), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.EEL_LASH_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DISCHARGE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DISCHARGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DISCHARGE_DAMAGE, Items.LIGHTNING_ROD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DISCHARGE_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.JETS_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.JETS_COOLDOWN_TICKS, 0f, Items.NAUTILUS_SHELL), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.JETS_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DIVE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DIVE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DIVE_DAMAGE, Items.TRIDENT), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.DIVE_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.HARPOON_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.HARPOON_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.HARPOON_DAMAGE, Items.FISHING_ROD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.HARPOON_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CRUSH_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CRUSH_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CRUSH_DAMAGE, Items.HEART_OF_THE_SEA), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.CRUSH_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.INK_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.INK_COOLDOWN_TICKS, 0f, Items.INK_SAC), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.INK_ENERGY),
+						enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ID, 0, 0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ENERGY_PER_SECOND)),
+				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SONAR_ID, 0, 0f, Items.ECHO_SHARD));
 
 		// MK V STEALTH: matte black and silent -- quiet air-jet flight, mobs lose you, Active Camo (v0.16.7 (user)); paper-thin armour.
 		kit6("mark_v",

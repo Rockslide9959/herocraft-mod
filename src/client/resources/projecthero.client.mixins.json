@@ -176,6 +176,8 @@
 		"ItemInHandRendererIronManMk1Mixin",
 		"ItemInHandRendererIronManMk2Mixin",
 		"ItemInHandRendererIronManMk3Mixin",
+		"ItemInHandRendererIronManMk4Mixin",
+		"IronManTractorScrollMixin",
 		"ItemInHandRendererSuperSoldierMixin",
 		"ItemInHandRendererThorMixin",
 		"ItemInHandRendererShazamMixin",

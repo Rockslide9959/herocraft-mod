@@ -235,6 +235,57 @@ public final class IronManAbilityFx {
 		return anim >= MK3_REPULSOR && anim <= MK3_REPULSOR_LEFT; // v0.17.7: the left-hand Repulsor Ray is the last one
 	}
 
+	// v0.17.7 (user) the Mk IV Hydro moveset (client IronManMk4Pose / IronManMk4FirstPerson / IronManMk4Visuals), 200+
+	/** Repulsor Blast (air): the right palm thrust out flat on the aim, a short shove-recoil. */
+	public static final int MK4_AIR_BLAST = 200;
+	/** The same from the LEFT palm (ability.RepulsorArm). */
+	public static final int MK4_AIR_BLAST_LEFT = 201;
+	/** Pressure Cannon charge (held): both palms cupped together at the hip, drawing air in, crouched. */
+	public static final int MK4_CANNON_CHARGE = 202;
+	/** Pressure Cannon: both palms driven out together on the aim, a heavy recoil back onto the rear foot. */
+	public static final int MK4_CANNON_BLAST = 203;
+	/** Eel Lash: the right arm whipped across from high left to low right, fingers splayed. */
+	public static final int MK4_EEL_LASH = 204;
+	/** Eel Discharge: curled in, fists at the chest, then flung wide and down, the body arched. */
+	public static final int MK4_EEL_DISCHARGE = 205;
+	/** Harpoon: the right forearm snapped up level on the aim, the left hand under it, a kick. */
+	public static final int MK4_HARPOON = 206;
+	/** Harpoon reel (held): both fists hauling the cable in hand over hand. */
+	public static final int MK4_HARPOON_REEL = 207;
+	/** Abyssal Crush charge (held): fists drawn up to the chest, knees bending, rising on the toes. */
+	public static final int MK4_CRUSH_CHARGE = 208;
+	/** Abyssal Crush: both fists hammered down to the ground in a deep crouch. */
+	public static final int MK4_CRUSH_SLAM = 209;
+	/** Hydro Jets: arms swept back and down, palms jetting, leaning into the burst. */
+	public static final int MK4_HYDRO_JETS = 210;
+	/** Depth Dive (held): both arms locked forward together over the head, legs together, a torpedo. */
+	public static final int MK4_DEPTH_DIVE = 211;
+	/** Depth Dive impact: a one-knee landing, both fists on the ground. */
+	public static final int MK4_DIVE_SLAM = 212;
+	/** Ink Screen: the left forearm across the face, the right palm venting the ink out low. */
+	public static final int MK4_INK = 213;
+	/** Tractor Beam (held): the right palm locked out on the target, the left hand on the right wrist. */
+	public static final int MK4_TRACTOR = 214;
+	/** Sonar Ping: two fingers to the side of the dome, the left palm out flat, a sweep. */
+	public static final int MK4_SONAR = 215;
+	/** Reactor Overload charge (held C): the right hand on the chest reactor. */
+	public static final int MK4_OVERLOAD_CHARGE = 216;
+	public static final int MK4_SHOT_TICKS = 10;
+	public static final int MK4_BLAST_TICKS = 14;
+	public static final int MK4_LASH_TICKS = 12;
+	public static final int MK4_DISCHARGE_TICKS = 16;
+	public static final int MK4_HARPOON_TICKS = 10;
+	public static final int MK4_CRUSH_TICKS = 18;
+	public static final int MK4_JETS_TICKS = 12;
+	public static final int MK4_SLAM_TICKS = 16;
+	public static final int MK4_INK_TICKS = 16;
+	public static final int MK4_SONAR_TICKS = 16;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk IV moveset poses ({@link #MK4_AIR_BLAST}..{@link #MK4_OVERLOAD_CHARGE})? */
+	public static boolean isMkFourPose(int anim) {
+		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;

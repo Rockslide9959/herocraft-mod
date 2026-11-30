@@ -92,6 +92,8 @@
 		"BlackPantherSilentPawsMixin",
 		"IronManMk5MobMixin",
 		"IronManSmokeMobMixin",
+		"LivingEntityHydroWalkMixin",
+		"IronManTractorFlightKickMixin",
 		"PowderSnowBlockMixin",
 		"PowderSnowSlowMixin",
 		"CryoIceFrictionMixin",

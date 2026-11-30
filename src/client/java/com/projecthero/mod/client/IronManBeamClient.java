@@ -56,7 +56,16 @@ public final class IronManBeamClient {
 			return;
 		}
 		// v0.17.7 round 3: the held chest beams (the Mk III Unibeam, the mega-beam) go hidden while a beam clash draws them
-		if ((beam.kind() == 16 || beam.kind() == 11) && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+		if ((beam.kind() == 16 || beam.kind() == 11 || beam.kind() == 19) && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+			return; // v0.17.7 (user): + the Mk IV Tractor Beam (kind 19)
+		}
+		// v0.17.7 (user) Mk IV Hydro (kinds 17-21): drawn whole by IronManMk4Visuals -- no repulsor sparks or flash (the air blasts
+		// must read as clear air, the cable as steel)
+		if (beam.kind() >= 17 && beam.kind() <= 21) {
+			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());
+			if (beam.kind() == 18) {
+				level.addParticle(ParticleTypes.ELECTRIC_SPARK, beam.end().x, beam.end().y, beam.end().z, 0, 0, 0);
+			}
 			return;
 		}
 		Vec3 a = beam.kind() == 11 ? hulkbusterReactor(level, beam.start()) : beam.start();
