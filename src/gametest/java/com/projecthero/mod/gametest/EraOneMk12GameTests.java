@@ -277,6 +277,52 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.17.7 round 4 (user: "make the rocket destroy blocks"): with mob griefing on, the Arm Rocket blasts a dirt wall open. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_arm_rocket_grief", timeoutTicks = 60)
+	public void mkOneArmRocketBreaksBlocksWithMobGriefing(GameTestHelper h) {
+		armRocketAtWall(h, true);
+	}
+
+	/** ... and with the {@code mobGriefing} gamerule off it breaks nothing. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_arm_rocket_nogrief", timeoutTicks = 60)
+	public void mkOneArmRocketKeepsBlocksWithoutMobGriefing(GameTestHelper h) {
+		armRocketAtWall(h, false);
+	}
+
+	private static void armRocketAtWall(GameTestHelper h, boolean grief) {
+		net.minecraft.world.level.GameRules.BooleanValue rule = h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING);
+		boolean was = rule.get();
+		rule.set(grief, h.getLevel().getServer());
+		ServerPlayer p = tony(h, "mark_1");
+		for (int y = 1; y <= 4; y++) {
+			for (int z = 1; z <= 5; z++) {
+				h.setBlock(new BlockPos(5, y, z), Blocks.DIRT);
+			}
+		}
+		face(p, 0f);
+		h.assertTrue(fire(p, mk1(), 2, true), "Arm Rocket fires");
+		h.runAfterDelay(15, () -> {
+			int gone = 0;
+			for (int y = 1; y <= 4; y++) {
+				for (int z = 1; z <= 5; z++) {
+					if (h.getBlockState(new BlockPos(5, y, z)).isAir()) {
+						gone++;
+					}
+				}
+			}
+			rule.set(was, h.getLevel().getServer());
+			if (grief) {
+				h.assertTrue(gone >= 3, "the blast breaks the wall (power "
+						+ com.projecthero.mod.ironman.entity.IronManMissileEntity.EXACT_BLOCK_POWER + "), broke " + gone);
+			} else {
+				h.assertTrue(gone == 0, "mobGriefing off: no block broken, broke " + gone);
+			}
+			h.assertTrue(p.getHealth() >= p.getMaxHealth() - EPS, "the block blast never hurts the player");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_rocketjump", timeoutTicks = 60)
 	public void mkOneRocketJumpGoesEightBlocksUpFallSafe(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");

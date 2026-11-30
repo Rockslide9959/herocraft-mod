@@ -283,6 +283,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
 	public void oilSprayDrainsFiveASecondLaysOilAndRefillsThreeASecondToAHundred(GameTestHelper h) {
 		ServerPlayer p = tony(h);
+		p.setXRot(22f); // round 4: the reach is 7 now -- aim down a little so it lands on this test's own floor (~4 ahead)
 		EraOneMk3Moves.setOilForTests(p, 100f);
 		h.assertFalse(edge(p, EraOneMk3Moves.OIL_ID, true), "the press starts the spray (always false for the router)");
 		h.assertTrue(EraOneMk3Moves.spraying(p), "spraying while Z is held");
@@ -309,6 +310,57 @@ public class EraOneMk3GameTests implements FabricGameTest {
 				});
 			});
 		});
+	}
+
+	/**
+	 * v0.17.7 round 4 (user: "when player sprint flies and sprays oil the trail it makes isn't connected"): squirts landing far
+	 * apart (sprint-flying at 1.6 b/t, one every {@code OIL_SPRAY_EVERY_TICKS}) oil the whole path between them -- no gap over 1.5.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void oilTrailStaysConnectedAtSprintFlightSpeed(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		BlockPos o = h.absolutePos(BlockPos.ZERO);
+		double y = p.getY();
+		double step = 1.6 * EraOneMk3Moves.OIL_SPRAY_EVERY_TICKS;
+		h.assertTrue(step > EraOneMk3Moves.OIL_TRAIL_SPACING * 2, "the squirts land well apart at sprint speed");
+		for (double z = 0.5; z <= 7.5; z += step) {
+			EraOneMk3Moves.squirtForTests(p, new Vec3(o.getX() + 3.5, y, o.getZ() + z));
+		}
+		java.util.List<Vec3> pts = new java.util.ArrayList<>(EraOneMk3Moves.puddles(p));
+		pts.sort(java.util.Comparator.comparingDouble(v -> v.z));
+		h.assertTrue(pts.size() >= 7, "a puddle about every block along the path, got " + pts.size());
+		h.assertTrue(pts.get(0).z - o.getZ() < 0.6 && pts.get(pts.size() - 1).z - o.getZ() > 6.0, "from the first squirt to the last");
+		for (int i = 1; i < pts.size(); i++) {
+			double gap = pts.get(i).z - pts.get(i - 1).z;
+			h.assertTrue(gap <= 1.5, "no gap over 1.5 along the trail, got " + gap + " at " + pts.get(i));
+			h.assertTrue(Math.abs(pts.get(i).y - y) < 0.01, "each one on the floor");
+		}
+		// the drawn width covers the gaps: every point on the path is inside a puddle (what slows / burns = what is drawn)
+		for (double z = 0.6; z <= pts.get(pts.size() - 1).z - o.getZ(); z += 0.25) {
+			h.assertTrue(coveredAt(p, o.getX() + 3.5, o.getZ() + z), "oil all along the path at z " + z);
+		}
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** v0.17.7 round 4 (user: "remove the unfolding percentage please"): the attache unfold's "Unfolding... x%" readout is gone. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void attacheUnfoldShowsNoPercentage(GameTestHelper h) {
+		net.minecraft.locale.Language lang = net.minecraft.locale.Language.getInstance();
+		h.assertFalse(lang.has("message.projecthero.ironman.e1mk3.unfolding"), "no unfolding percent text");
+		h.assertTrue(lang.has("message.projecthero.ironman.e1mk3.unfolded") && lang.has("message.projecthero.ironman.e1mk3.unfold_cancelled"),
+				"the done / stopped messages stay");
+		h.succeed();
+	}
+
+	private static boolean coveredAt(ServerPlayer p, double x, double z) {
+		for (Vec3 c : EraOneMk3Moves.puddles(p)) {
+			double r = EraOneMk3Moves.puddleRadius(p, c);
+			if ((c.x - x) * (c.x - x) + (c.z - z) * (c.z - z) <= r * r) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)

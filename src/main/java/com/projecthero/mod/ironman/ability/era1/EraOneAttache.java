@@ -490,10 +490,8 @@ public final class EraOneAttache {
 			level.sendParticles(t % 4 == 0 ? RED : GOLD, at.x, at.y + 1.25, at.z, 2, 0.12 + 0.2 * spread, 0.1 + 0.6 * spread,
 					0.12 + 0.2 * spread, 0.0);
 		}
-		if (t % 10 == 0 && t < UNFOLD_TICKS) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.unfolding",
-					Math.round(100f * t / UNFOLD_TICKS)).withStyle(ChatFormatting.GOLD), true);
-		}
+		// v0.17.7 round 4 (user: "remove the unfolding percentage"): no "Unfolding... x%" on the action bar any more -- the
+		// animation shows the progress
 	}
 
 	/** Move piece {@code bit} out of the case into its slot (whatever was there goes to the inventory / the feet). */

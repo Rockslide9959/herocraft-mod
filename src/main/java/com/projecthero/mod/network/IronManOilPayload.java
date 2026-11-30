@@ -26,7 +26,7 @@ public record IronManOilPayload(List<Puddle> puddles) implements CustomPacketPay
 	}
 
 	/** Never more than this many in one packet (the closest are sent first by nothing -- the server caps per wearer anyway). */
-	public static final int MAX = 256;
+	public static final int MAX = 384; // round 4: strips are many small puddles (192 per wearer)
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, IronManOilPayload> CODEC = StreamCodec.of((buf, msg) -> {
 		int n = Math.min(MAX, msg.puddles().size());

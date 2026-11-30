@@ -95,6 +95,7 @@
 		"IronManSmokeMobMixin",
 		"LivingEntityHydroWalkMixin",
 		"IronManTractorFlightKickMixin",
+		"IronManFlightSprintParticleMixin",
 		"PowderSnowBlockMixin",
 		"PowderSnowSlowMixin",
 		"CryoIceFrictionMixin",

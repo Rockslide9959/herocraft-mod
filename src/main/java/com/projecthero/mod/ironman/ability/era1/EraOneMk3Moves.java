@@ -125,21 +125,35 @@ public final class EraOneMk3Moves {
 	public static final String OIL_LEVEL_KEY = "e1mk3_oil_level";
 	/** Z with less than this left is refused ("oil empty"). */
 	public static final float OIL_MIN_TO_SPRAY = 1f;
-	/** While Z is held a puddle is laid (or the one already there grows) every this many ticks where the stream lands. */
-	public static final int OIL_SPRAY_EVERY_TICKS = 4;
-	/** The stream lands where the look meets the ground, kept 1.5 to 5 blocks ahead (looked for up to 8 down). */
-	public static final double OIL_SPRAY_AHEAD_MIN = 1.5;
-	public static final double OIL_SPRAY_AHEAD_MAX = 5.0;
-	public static final double OIL_MAX_DROP = 8.0;
-	/** Each sprayed puddle: radius 2.5, spraying on it again grows it 0.1 a squirt up to 3 (6 across). */
-	public static final double OIL_PATCH_RADIUS = 2.5;
+	/**
+	 * While Z is held a squirt lands every this many ticks where the stream lands (round 4: every 2, was 4 -- twice the
+	 * coverage a second).
+	 */
+	public static final int OIL_SPRAY_EVERY_TICKS = 2;
+	/** The stream lands where the look meets the ground, kept 1.5 to 7 blocks ahead (round 4: was 5), looked for up to 12 down. */
+	public static final double OIL_SPRAY_AHEAD_MIN = com.projecthero.mod.ironman.Mk3OilSpray.AHEAD_MIN;
+	public static final double OIL_SPRAY_AHEAD_MAX = com.projecthero.mod.ironman.Mk3OilSpray.AHEAD_MAX;
+	public static final double OIL_MAX_DROP = com.projecthero.mod.ironman.Mk3OilSpray.MAX_DROP;
+	/**
+	 * Each new puddle: radius 2.25 (4.5 across); every squirt landing on it grows it 0.25 (round 4: was 0.1) up to 3 (6 across).
+	 * Round 4: smaller new puddles laid much closer together (see {@link #OIL_TRAIL_SPACING}) make one continuous strip.
+	 */
+	public static final double OIL_PATCH_RADIUS = 2.25;
 	public static final double OIL_PATCH_MAX_RADIUS = 3.0;
-	public static final double OIL_PATCH_GROW = 0.1;
-	/** A squirt landing this close to a puddle's centre feeds that puddle instead of laying a new one. */
-	public static final double OIL_MERGE_DISTANCE = 1.25;
-	/** A puddle lasts 20 s from its last squirt; at most 32 per wearer (the oldest dries up first). */
+	public static final double OIL_PATCH_GROW = 0.25;
+	/** A squirt landing this close to one of your puddle centres feeds (grows) that puddle instead of laying a new one. */
+	public static final double OIL_MERGE_DISTANCE = 0.75;
+	/**
+	 * Round 4 (user: "the trail it makes isn't connected"): between the last squirt's landing and this one the path is oiled every
+	 * this many blocks, so sprint-flying lays an unbroken strip. A jump longer than {@link #OIL_TRAIL_MAX_GAP} (a teleport, the aim
+	 * swung off a ledge) or a pause of more than {@link #OIL_TRAIL_MAX_TICKS} starts a fresh strip.
+	 */
+	public static final double OIL_TRAIL_SPACING = 1.0;
+	public static final double OIL_TRAIL_MAX_GAP = 16.0;
+	public static final int OIL_TRAIL_MAX_TICKS = 6;
+	/** A puddle lasts 20 s from its last squirt; at most 192 per wearer (round 4: was 32 -- strips need more; oldest dries first). */
 	public static final int OIL_PUDDLE_TICKS = 20 * 20;
-	public static final int OIL_MAX_PUDDLES = 32;
+	public static final int OIL_MAX_PUDDLES = 192;
 	/** What counts as standing in it / a shot crossing it: up to 1.6 above the ground. */
 	public static final double OIL_HEIGHT = 1.6;
 	/** Slowness III (amplifier 2) while on it, refreshed every tick; mobs slip (their motion carries on, a little sideways). */
@@ -256,7 +270,6 @@ public final class EraOneMk3Moves {
 	public static final double LIGHTNING_RADIUS = 8.0;
 
 	private static final DustParticleOptions OIL = new DustParticleOptions(new org.joml.Vector3f(0.07f, 0.06f, 0.05f), 1.6f);
-	private static final DustParticleOptions OIL_SHEEN = new DustParticleOptions(new org.joml.Vector3f(0.25f, 0.2f, 0.35f), 0.9f);
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(0.85f, 0.1f, 0.08f), 1.1f);
 	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.1f);
 	private static boolean hooked;
@@ -619,6 +632,7 @@ public final class EraOneMk3Moves {
 		}
 		s.oilHeld = true;
 		s.oilSprayStart = p.level().getGameTime();
+		s.oilLastLand = null; // a fresh press starts a fresh strip
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_OIL_SLICK, IronManAbilityFx.MK3_OIL_TICKS);
 		EraOneMk34Access.sound(p, SoundEvents.BUCKET_EMPTY, 0.9f, 0.7f);
 		IronManSounds.play(p, IronManSounds.RELEASE, 0.6f, 1.4f);
@@ -630,20 +644,12 @@ public final class EraOneMk3Moves {
 		IronManSounds.play(p, SoundEvents.DISPENSER_FAIL, 0.6f, 0.8f);
 	}
 
-	/** Where the stream lands now: where the look meets the ground, 1.5 to 5 blocks ahead; null over a drop with no floor. */
+	/**
+	 * Where the stream lands now: where the look meets the ground (from your real height above it), 1.5 to 7 blocks ahead; null
+	 * over a drop with no floor ({@link com.projecthero.mod.ironman.Mk3OilSpray#landing}, which the client's drawn stream uses too).
+	 */
 	public static Vec3 sprayLanding(ServerPlayer p) {
-		Vec3 look = p.getLookAngle();
-		double flat = Math.sqrt(look.x * look.x + look.z * look.z);
-		double ahead = look.y < -0.05 ? p.getEyeHeight() / -look.y * flat : OIL_SPRAY_AHEAD_MAX;
-		ahead = Math.max(OIL_SPRAY_AHEAD_MIN, Math.min(OIL_SPRAY_AHEAD_MAX, ahead));
-		return groundBelow(p, p.position().add(EraOneMk1Moves.flatLook(p).scale(ahead)));
-	}
-
-	/** The ground under {@code at} (from 1.5 above it, up to {@link #OIL_MAX_DROP} down); null if there is none. */
-	private static Vec3 groundBelow(ServerPlayer p, Vec3 at) {
-		BlockHitResult hit = p.level().clip(new ClipContext(at.add(0, 1.5, 0), at.subtract(0, OIL_MAX_DROP, 0), ClipContext.Block.COLLIDER,
-				ClipContext.Fluid.NONE, p));
-		return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
+		return com.projecthero.mod.ironman.Mk3OilSpray.landing(p.level(), p, p.position(), p.getLookAngle(), p.getYRot(), p.getEyeHeight());
 	}
 
 	/** One tick of the reserve: spraying drains it and lays oil; otherwise it fills back up. */
@@ -662,17 +668,17 @@ public final class EraOneMk3Moves {
 			ServerLevel level = EraOneMk34Access.level(p);
 			Vec3 nozzle = EraOneMk34Access.palm(p).add(0, -0.25, 0);
 			Vec3 end = land != null ? land.add(0, 0.05, 0) : nozzle.add(EraOneMk1Moves.flatLook(p).scale(OIL_SPRAY_AHEAD_MAX)).subtract(0, 2.0, 0);
-			// the stream: a falling arc of dark drops from the palm nozzle to where it lands
-			for (int i = 1; i <= 6; i++) {
-				double k = i / 6.0;
-				Vec3 q = nozzle.lerp(end, k).add(0, Math.sin(k * Math.PI) * 0.35, 0);
-				level.sendParticles(OIL, q.x, q.y, q.z, 1, 0.03, 0.03, 0.03, 0.0);
-			}
+			// round 4: the stream itself is drawn by every client (IronManOilRenderer, off the synced pose and the shared
+			// Mk3OilSpray landing) -- only a light splatter where it lands is sent from here
 			if (land != null) {
-				level.sendParticles(OIL, land.x, land.y + 0.05, land.z, 3, 0.25, 0.01, 0.25, 0.0);
-				if (age % OIL_SPRAY_EVERY_TICKS == 0) {
-					layOil(p, land, now);
+				if (age % 2 == 0) {
+					level.sendParticles(OIL, land.x, land.y + 0.05, land.z, 1, 0.2, 0.01, 0.2, 0.0);
 				}
+				if (age % OIL_SPRAY_EVERY_TICKS == 0) {
+					squirt(p, s, land, now);
+				}
+			} else {
+				s.oilLastLand = null; // over a drop: the strip restarts where the stream finds ground again
 			}
 			if (age % 8 == 0) {
 				EraOneMk34Access.soundAt(level, land != null ? land : end, SoundEvents.HONEY_BLOCK_SLIDE, 0.7f, 0.6f + p.getRandom().nextFloat() * 0.1f);
@@ -685,6 +691,31 @@ public final class EraOneMk3Moves {
 		if (s.oil < OIL_MAX) {
 			setOil(p, s, s.oil + OIL_RECHARGE_PER_SECOND / 20f);
 		}
+	}
+
+	/**
+	 * Round 4 (user: "when player sprint flies and sprays oil the trail it makes isn't connected"): a squirt landing at {@code land}
+	 * oils the whole path from the last squirt's landing, a puddle every {@link #OIL_TRAIL_SPACING} (each on the ground under its
+	 * point), so however fast you move the strip is unbroken. A long jump or a pause starts a fresh strip.
+	 */
+	static void squirt(ServerPlayer p, EraOneMk34State.P s, Vec3 land, long now) {
+		Vec3 from = s.oilLastLand;
+		boolean link = from != null && now - s.oilLastLandAt <= OIL_TRAIL_MAX_TICKS && from.distanceTo(land) <= OIL_TRAIL_MAX_GAP;
+		List<Vec3> path = com.projecthero.mod.ironman.Mk3OilSpray.trail(link ? from : null, land, OIL_TRAIL_SPACING);
+		for (int i = 0; i < path.size(); i++) {
+			Vec3 q = path.get(i);
+			Vec3 g = i == path.size() - 1 ? land : com.projecthero.mod.ironman.Mk3OilSpray.groundBelow(p.level(), p, q);
+			if (g != null && Math.abs(g.y - q.y) <= 2.5) {
+				layOil(p, g, now);
+			}
+		}
+		s.oilLastLand = land;
+		s.oilLastLandAt = now;
+	}
+
+	/** Gametests: one squirt landing at {@code land} right now (with the trail from the last one). */
+	public static void squirtForTests(ServerPlayer p, Vec3 land) {
+		squirt(p, EraOneMk34State.of(p), land, p.level().getGameTime());
 	}
 
 	/**
@@ -744,11 +775,18 @@ public final class EraOneMk3Moves {
 		sl.ignitedAt = now;
 		EraOneMk34State.oilDirty = true;
 		double r = sl.radius * 0.5;
-		level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 40, r, 0.1, r, 0.03);
-		level.sendParticles(ParticleTypes.LAVA, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 6, r, 0.05, r, 0.0);
-		EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRECHARGE_USE, 1.2f, 0.7f);
-		EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.BLAZE_SHOOT, 0.8f, 0.6f);
+		// round 4: a strip is many small overlapping puddles catching one after another -- a lighter whoosh each, one sound a tick
+		level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 8 + (int) (sl.radius * 4), r, 0.1, r, 0.03);
+		level.sendParticles(ParticleTypes.LAVA, sl.centre.x, sl.centre.y + 0.2, sl.centre.z, 1, r, 0.05, r, 0.0);
+		if (lastIgniteSound != now) {
+			lastIgniteSound = now;
+			EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRECHARGE_USE, 1.2f, 0.7f);
+			EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.BLAZE_SHOOT, 0.8f, 0.6f);
+		}
 	}
+
+	/** The tick an oil puddle last made its ignite sound (one a tick, however many catch together). */
+	private static long lastIgniteSound = -1L;
 
 	/**
 	 * A Repulsor Blast from {@code a} to {@code b}: every unlit puddle it crosses goes up in flames, with one explosion where it
@@ -846,6 +884,7 @@ public final class EraOneMk3Moves {
 	 */
 	static void tickSlicks(MinecraftServer server) {
 		java.util.Set<Integer> seen = new java.util.HashSet<>();
+		boolean crackled = false;
 		for (Iterator<EraOneMk34State.Slick> it = EraOneMk34State.SLICKS.iterator(); it.hasNext();) {
 			EraOneMk34State.Slick sl = it.next();
 			ServerPlayer owner = server.getPlayerList().getPlayer(sl.owner);
@@ -855,7 +894,7 @@ public final class EraOneMk3Moves {
 				if (level != null) {
 					double r = sl.radius * 0.5;
 					level.sendParticles(sl.burning() ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE, sl.centre.x, sl.centre.y + 0.1, sl.centre.z,
-							12, r, 0.02, r, 0.01);
+							4, r, 0.02, r, 0.01);
 				}
 				it.remove();
 				EraOneMk34State.oilDirty = true;
@@ -899,17 +938,18 @@ public final class EraOneMk3Moves {
 					}
 				}
 			}
+			// round 4: no sheen dust any more (the client draws the oil film); burning puddles overlap in a strip, so each throws a
+			// few flames every 4 ticks (staggered) and the crackle is one sound a tick at most -- the client adds its own flames
 			double r = sl.radius * 0.5;
-			if (now % 6 == 0) {
-				level.sendParticles(OIL_SHEEN, sl.centre.x, sl.centre.y + 0.07, sl.centre.z, 2, r, 0.0, r, 0.0);
-			}
-			if (burning && now % 2 == 0) {
-				int n = 4 + (int) (sl.radius * 3);
-				level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.15, sl.centre.z, n, r, 0.12, r, 0.01);
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, sl.centre.x, sl.centre.y + 0.6, sl.centre.z, 1, r, 0.2, r, 0.01);
-				if (now % 20 == 0) {
-					EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRE_AMBIENT, 1.0f, 0.8f);
+			if (burning && (now + sl.id) % 4 == 0) {
+				level.sendParticles(ParticleTypes.FLAME, sl.centre.x, sl.centre.y + 0.15, sl.centre.z, 2 + (int) sl.radius, r, 0.12, r, 0.01);
+				if ((now + sl.id) % 16 == 0) {
+					level.sendParticles(ParticleTypes.LARGE_SMOKE, sl.centre.x, sl.centre.y + 0.6, sl.centre.z, 1, r, 0.2, r, 0.01);
 				}
+			}
+			if (burning && !crackled && (now + sl.id * 7L) % 20 == 0) {
+				crackled = true;
+				EraOneMk34Access.soundAt(level, sl.centre, SoundEvents.FIRE_AMBIENT, 1.0f, 0.8f);
 			}
 		}
 		if (!EraOneMk34State.OIL_BURN_NEXT.isEmpty() && server.overworld().getGameTime() % 100 == 0) {
@@ -936,6 +976,11 @@ public final class EraOneMk3Moves {
 					list.add(new com.projecthero.mod.network.IronManOilPayload.Puddle(sl.id, sl.centre, (float) sl.radius, sl.burning(),
 							(int) Math.max(0L, Math.min(Integer.MAX_VALUE, sl.until - t))));
 				}
+			}
+			if (list.size() > com.projecthero.mod.network.IronManOilPayload.MAX) {
+				// round 4: strips are many puddles -- over the packet cap the nearest go
+				Vec3 at = viewer.position();
+				list.sort(java.util.Comparator.comparingDouble(pd -> pd.centre().distanceToSqr(at)));
 			}
 			boolean had = EraOneMk34State.OIL_SEEN.contains(viewer.getUUID());
 			if (list.isEmpty() && !had) {

@@ -1,0 +1,171 @@
+	/** A camera straight down from (x, y, z) in world coordinates. */
+	private static void camTop(double x, double y, double z) {
+		camPose = null;
+		camAbs = new double[] { x, y, z, 0f, 89.9f };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static double startZ;
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- Mk III Z: spray while walking forward (side camera), then the strip from straight above
+		at(t, () -> {
+			suit = "mark_iii";
+			pitch = 32f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.setOilForTests(p, 100f);
+			});
+		});
+		at(t + 6, () -> cam(70f, 9.0f, 4.5f, 0.6f));
+		at(t + 12, () -> key(mc, "comic_z", false, true));
+		at(t + 16, () -> walk = true);
+		at(t + 44, () -> yawStep = 1.5f);
+		at(t + 62, () -> yawStep = -1.5f);
+		at(t + 80, () -> {
+			yawStep = 0f;
+			walk = false;
+		});
+		at(t + 84, () -> key(mc, "comic_z", false, false));
+		film(mc, "oil_walk", t + 8, t + 88);
+		at(t + 90, () -> camTop(base.getX() + 0.5, base.getY() + 22, base.getZ() + 9.5));
+		film(mc, "oil_walk_topdown", t + 92, t + 104);
+		t += 108;
+		// ---- sprint-flying 3 blocks up while spraying (chase camera), then the whole trail from above
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 3, base.getZ() + 0.5, 0f, 0f);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.setOilForTests(p, 100f);
+			});
+		});
+		at(t + 6, () -> cam(155f, 9.0f, 5.0f, -0.5f));
+		at(t + 10, () -> {
+			key(mc, "comic_z", false, true);
+			walk = true;
+			sprint = true;
+			startZ = mc.player.getZ();
+		});
+		at(t + 70, () -> {
+			key(mc, "comic_z", false, false);
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "oil_sprint_flight", t + 8, t + 78);
+		at(t + 84, () -> {
+			double endZ = mc.player.getZ();
+						camTop(mc.player.getX(), mc.player.getY() + 22, endZ - 14);
+		});
+		film(mc, "oil_sprint_flight_topdown", t + 86, t + 100);
+		t += 104;
+		// ---- the new oil look up close: a sweep of spray, then a low camera (sheen, sky reflection, highlight) and a higher one
+		at(t, () -> {
+			pitch = 38f;
+			headYaw = -20f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.setOilForTests(p, 100f);
+			});
+		});
+		at(t + 2, () -> cam(55f, 5.5f, 2.8f, 0.4f));
+		at(t + 4, () -> {
+			key(mc, "comic_z", false, true);
+			yawStep = 1.6f;
+		});
+		at(t + 30, () -> yawStep = -1.6f);
+		at(t + 56, () -> {
+			yawStep = 0f;
+			key(mc, "comic_z", false, false);
+		});
+		film(mc, "oil_spray_stream", t + 4, t + 56);
+		at(t + 60, () -> camFixed(2.6, 1.1, 1.2, -0.5, 0, 4.0));
+		film(mc, "oil_closeup_low", t + 62, t + 92);
+		at(t + 94, () -> camFixed(0.8, 4.2, 0.6, 0, 0, 3.6));
+		film(mc, "oil_closeup_high", t + 96, t + 110);
+		// ---- a Repulsor Blast into it: the explosion, then the burning slick
+		at(t + 112, () -> {
+			pitch = 24f;
+			headYaw = 0f;
+			camFixed(5.0, 3.2, 0.0, 0, 0, 4.5);
+		});
+		at(t + 118, () -> key(mc, "comic_r", false, true));
+		at(t + 119, () -> key(mc, "comic_r", false, false));
+		film(mc, "oil_burning", t + 114, t + 200);
+		t += 204;
+		// ---- Mk III flight, no particles: take off, sprint with turns (chase camera), then a hover close by
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+			});
+		});
+		t += 40;
+		at(t + 6, () -> cam(70f, 6.5f, 2.2f, 1.0f));
+		at(t + 10, () -> {
+			jump = true;
+			server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true));
+		});
+		at(t + 24, () -> jump = false);
+		at(t + 30, () -> {
+			cam(160f, 7.0f, 2.4f, 0.9f);
+			walk = true;
+			sprint = true;
+		});
+		at(t + 60, () -> yawStep = 2.0f);
+		at(t + 80, () -> yawStep = -2.0f);
+		at(t + 100, () -> {
+			yawStep = 0f;
+			walk = false;
+			sprint = false;
+		});
+		at(t + 104, () -> cam(60f, 4.5f, 1.4f, 1.0f));
+		film(mc, "mk3_flight_no_particles", t + 8, t + 130);
+		t += 134;
+		// ---- Mk I Shift+G Arm Rocket into a wall: it breaks blocks (mobGriefing on)
+		at(t, () -> {
+			suit = "mark_1";
+			pitch = 3f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				ServerLevel level = p.serverLevel();
+				level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true, p.server);
+				net.minecraft.world.level.block.state.BlockState[] mix = { Blocks.STONE_BRICKS.defaultBlockState(),
+						Blocks.DIRT.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState() };
+				for (int x = -3; x <= 3; x++) {
+					for (int y = 0; y <= 3; y++) {
+						for (int z = 8; z <= 9; z++) {
+							level.setBlockAndUpdate(base.offset(x, y, z), mix[Math.floorMod(x * 3 + y + z, mix.length)]);
+						}
+					}
+				}
+			});
+		});
+		at(t + 6, () -> camFixed(6.5, 2.8, 3.0, 0, 1.4, 8.0));
+		at(t + 14, () -> key(mc, "comic_g", true, true));
+		at(t + 15, () -> key(mc, "comic_g", true, false));
+		film(mc, "mk1_rocket_blocks", t + 8, t + 60);
+		at(t + 62, () -> camFixed(0.5, 2.0, 4.5, 0, 1.4, 8.0));
+		film(mc, "mk1_rocket_blocks_after", t + 64, t + 72);
+		t += 76;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+

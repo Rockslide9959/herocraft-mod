@@ -2518,7 +2518,7 @@ The Mk I Cave-Forged (`mark_1`) kit was rebuilt (supersedes the Haymaker note ab
 | R | Iron Fist (`e1mk1_iron_fist`) | 12, knockback 2.4; cd 1.5 s | 10 | piston |
 | Shift+R | Gauntlet Smash (`e1mk1_gauntlet_smash`, HOLD) | wind-up 1 s (early = x0.5..1), 15 to the target (driven down `GAUNTLET_SMASH_SLAM_VY`, 1.5 s stagger at full), 10 to everything else within 3 blocks of it; cd 8 s | 20 | anvil |
 | G | Flamethrower (`e1mk1_flamethrower`, HOLD) | 6-block 30-degree cone, 8/s + 4 s burning; every 10 ticks `meltAlong` turns snow blocks / ice / frosted ice to water (air in an ultra-warm dimension), snow layers / powder snow to air and burns cobwebs (up to 6 blocks a pass); fire blocks, packed and blue ice untouched | 5/s | fire charge |
-| Shift+G | Arm Rocket (`e1mk1_arm_rocket`) | `IronManMissileEntity.withExactBlast()` at 1.6 b/t: 16 to what it strikes (round 3, was 14), exactly 8 to everything else whose centre is within 3 blocks of the blast, no vanilla explosion / block damage; cd 6 s | 15 | TNT |
+| Shift+G | Arm Rocket (`e1mk1_arm_rocket`) | `IronManMissileEntity.withExactBlast()` at 1.6 b/t: 16 to what it strikes (round 3, was 14), exactly 8 to everything else whose centre is within 3 blocks of the blast; round 4: plus a blocks-only explosion (power 2.2, mobGriefing + terrain damage, see "Iron Man round 4"); cd 6 s | 15 | TNT |
 | X | Rocket Jump (`e1mk1_rocket_jump`) | 1.18 b/t up (~8 blocks), fall-safe; cd 3 s | 5 | firework rocket |
 | Shift+X | Rocket Leap (`e1mk1_rocket_leap`) | `leapVelocity(look, onGround)` = `ballisticLaunch(look, 14)` with the look pitch (on the ground a downward look is flattened to level); fall-safe; cd 6 s | 10 | feather |
 | Z | Scrap Shotgun (`e1mk1_scrap_shotgun`) | 5 pellets (centre + diamond) x 4 out to 8; mobs up to 2 tall / 1.5 wide shoved 1.1 once; cd 5 s | 10 | iron nugget |
@@ -2684,7 +2684,7 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   (`item.StarkAttacheItem`): the four stacks in `minecraft:container` (`SuitcaseContents`), owner UUID + suit id in custom data
   (`projecthero_attache`). It goes into an empty main hand, else the inventory, else drops. No launch out of the back. Right-click
   (owner only -- my call: not any Tony Stark, so a squadmate cannot walk off with your suit; Tony Stark power; no Iron Man armour on):
-  a 3 s unfold (`UNFOLD_TICKS`, progress on the action bar); sneaking, switching item (another hotbar slot), death, logout or a
+  a 3 s unfold (`UNFOLD_TICKS`; round 4: no "Unfolding... x%" action-bar text any more); sneaking, switching item (another hotbar slot), death, logout or a
   dimension change cancels. The case's integrity / energy go live at the start (`loadFromStack` + `setActiveSuit`); each piece
   leaves the case for its slot at its form frame (`PortableForm.pieceOnAt`: boots 14, legs 18, chest 30, helmet 48), so a piece is
   always in exactly one place; at 60 the emptied case is cleared from the hand. A cancel takes the worn pieces back off (stamped)
@@ -2831,7 +2831,7 @@ named constant (`EraOneMk1Moves`, `EraOneMk2Moves`, `EraOneMk3Moves`).
     and working). Server value in `EraOneMk34State.P.oil`; the whole number is synced in `TonyStarkState.abilityReadyAt` under
     `mark_iii/e1mk3_oil_level` (absent = full, written only when the whole number changes; saved, so it survives a relog). A press with
     under `OIL_MIN_TO_SPRAY` 1 is refused ("Oil reserve empty"); running dry mid-spray stops it.
-  * **Spray:** while held, a falling stream of dark drops from the palm nozzle to where the look meets the ground, kept
+  * **Spray** (round 4 changed the reach, rate, puddle sizes, trail and stream -- see "Iron Man round 4"): while held, a falling stream of dark drops from the palm nozzle to where the look meets the ground, kept
     `OIL_SPRAY_AHEAD_MIN` 1.5 .. `_MAX` 5 ahead (looked for `OIL_MAX_DROP` 8 down); every `OIL_SPRAY_EVERY_TICKS` 4 a squirt lands there:
     it feeds the wearer's puddle whose centre is within `OIL_MERGE_DISTANCE` 1.25 (radius +`OIL_PATCH_GROW` 0.1 up to
     `OIL_PATCH_MAX_RADIUS` 3 = 6 across, life reset) or lays a new round puddle of `OIL_PATCH_RADIUS` 2.5 (was a 4x4 square). Walking
@@ -2847,7 +2847,7 @@ named constant (`EraOneMk1Moves`, `EraOneMk2Moves`, `EraOneMk3Moves`).
   * **Burning oil:** stays lit for the rest of its life; every mob standing in it takes `OIL_BURN_DAMAGE` 8 once a second
     (`OIL_BURN_NEXT` per entity id, so overlapping puddles still burn once) and is set alight for `OIL_FIRE_TICKS` 4 s; fire runs on into
     any touching puddle (edges within `OIL_SPREAD_GAP` 0.3) after `OIL_SPREAD_TICKS` 4.
-  * **The look** (`client.ironman.IronManOilRenderer`, from the new S2C `network.IronManOilPayload`: every puddle within 96 blocks every
+  * **The look** (round 4 replaced it with one continuous surface -- see "Iron Man round 4") (`client.ironman.IronManOilRenderer`, from the new S2C `network.IronManOilPayload`: every puddle within 96 blocks every
     5 ticks or on a change, one empty list when the last goes): a flat decal 0.018 above the ground (never blocks): near-black glossy
     core, a translucent dark-brown rim, a ragged slowly breathing edge seeded per puddle, three patchy rainbow oil-film bands drifting
     and hue-shifting, a sliding glint; scaled by the light level so it does not glow at night. Burning: scorched redder pool, a
@@ -3358,7 +3358,9 @@ sinking softer; the launch, the landing flare and the X Jet Boost are full blast
 nozzles are rederived from `IronManFlightPose.targets`, which now returns the Mk III limbs), so direction and strength come out of
 the same motion.
 
-**Thrusters** (`IronManFlightFxClient.emitMk3` / `renderMk3Jets`, Mk III only, its own suit colour): per nozzle a white-hot core
+**Thrusters** (round 4: every particle in this paragraph -- puffs, heat-haze puffs, contrail / vortices, burst vapour, ground
+wash, water wake -- was removed; the drawn jets, glows, shimmer, shock diamonds, trail ribbons and rings stay; see "Iron Man round
+4") (`IronManFlightFxClient.emitMk3` / `renderMk3Jets`, Mk III only, its own suit colour): per nozzle a white-hot core
 (longer with thrust) in a two-layer tinted flame cone whose length and brightness follow the thrust and stretch with speed, a
 wobbling heat-shimmer sheath, shock diamonds strung along a jet burning past 1.1, a nozzle glow that swells with thrust; a light
 trail ribbon along the last 12 ticks of each boot's (and, fast, each palm's) real positions -- it curves through turns and
@@ -3380,3 +3382,69 @@ roll setting, `FlightSettings.cameraRoll`, via `PhysicsFlight.cameraRoll`), and 
 
 Films: `docs/screenshots/v0177/ironman_mk3_flight/` (harness `scratchpad/IronManMk3FlightHarness.v0177.java.txt`, installer /
 encoder `scratchpad/v0177/im_mk3_flight_*.js`).
+
+## v0.17.7 -- Iron Man round 4 (no flight particles, Mk I rocket breaks blocks, Mk III unfold text, oil spray rework)
+
+User: "Iron Man: remove the particle effects from the repulsor flights please / mark 1: make the rocket destroy blocks / Mark 3:
+remove the unfolding percentage please; make the oil spray power better, when player sprint flies and sprays oil the trail it
+makes isn't connected, please fix that; the oil also has disconnects in it, please fix that" (with a screenshot of the round 3
+oil: overlapping dark discs with gaps between them and bright green / purple / orange bands across them).
+
+* **Repulsor flight particles off, every suit** (`client.IronManFlightFxClient`): removed the thrust / white-hot core puffs out of
+  every nozzle, the exhaust trail puffs, the Mk I rocket boots' flames / smoke / sparks / end rods, the Mk III's reactive puffs,
+  heat-haze puffs, vapour contrail and wingtip vortices (`emitJets`, `emitRocket`, `emitMk3` gone), the supersonic vapour cone
+  (`vapourCone`), the cloud bursts of the supersonic boom / Mk VIII Flight Boost, the take-off ignition puffs and its dust / block
+  ring, the sprint boost burst puffs, the Mk III Jet Boost's flung vapour, the hover ground wash (dust puffs, block bits, water
+  spray / sparks, the Mk III water wake), water-jet bubbles and the carried Thruster Pack's puffs (`packPuffs`). **Kept** (drawn
+  geometry, not particles): the jet cones / cores / nozzle glows (`renderJets`, `renderRocket`, `renderPack`), the Mk III flame
+  cones, shimmer sheath, shock diamonds and light-trail ribbons (`renderMk3Jets`; the trail history is still recorded each tick by
+  `recordMk3Trail`), the ignition flashes, every shock ring (take-off, boost, Jet Boost, sonic booms, the faint hover ripple) and
+  all the sounds. Not flight, so unchanged: the landing impact / fall touchdown dust (`landingImpact`, `fallTouchdown`, the
+  server's `IronManLandingSlam`) and every ability's own FX (Mk II Boot Jets, Hover Strike, repulsor blasts ...).
+  `IronManThrusterParticleClient` / the two particle types stay registered (unused by flight now). Also off: vanilla's sprint
+  block-crack particles, which fire from the block under a sprinting player even off the ground (skimming the floor in sprint
+  flight kicked up dirt) -- `mixin.IronManFlightSprintParticleMixin` returns false from `Entity.canSpawnSprintParticle` while the
+  synced `IRON_MAN_FLYING` flag is up.
+* **Mk I Arm Rocket breaks blocks** (`IronManMissileEntity.exactDetonate` -> `breakBlocksExactly`): after the exact 16 / 8, a
+  vanilla explosion at the impact, power `EXACT_BLOCK_POWER` 2.2 (TNT 4, creeper 3), `ExplosionInteraction.MOB` (blocks drop
+  like any mob blast), damage calculator `BlocksOnly`: no entity damage, no knockback (items lying there survive), blocks under
+  the server's spawn protection kept for a player who could not build there. Skipped entirely when `AbilityHelpers.canGrief()`
+  (`HeroConfig.abilityTerrainDamage`) is off or the `mobGriefing` gamerule is off. The damage numbers are unchanged.
+* **Mk III unfold:** the "Unfolding... x%" action-bar readout is gone (`EraOneAttache` unfold step, lang
+  `message.projecthero.ironman.e1mk3.unfolding` removed). The fold never had one (its hold Gauge stays); "Mk III online" /
+  "Unfold stopped" stay.
+* **Oil spray, stronger** (`EraOneMk3Moves`, shared geometry in common `ironman.Mk3OilSpray`): lands up to `OIL_SPRAY_AHEAD_MAX` 7
+  ahead (was 5), measured from your real height above the ground (so it lands where you look while flying low), ground looked for
+  `OIL_MAX_DROP` 12 down (was 8); a squirt every `OIL_SPRAY_EVERY_TICKS` 2 (was 4); new puddles `OIL_PATCH_RADIUS` 2.25, growing
+  `OIL_PATCH_GROW` 0.25 a squirt (was 0.1) to 3. Reserve unchanged (100, -5/s, +3/s).
+* **Connected trail** (`squirt`): each squirt oils the whole path from the last squirt's landing (`P.oilLastLand`), a puddle every
+  `OIL_TRAIL_SPACING` 1 block (`Mk3OilSpray.trail`), each on the ground under its point; a jump over `OIL_TRAIL_MAX_GAP` 16, a
+  pause over `OIL_TRAIL_MAX_TICKS` 6, a fresh press or no floor under the stream starts a new strip. A squirt within
+  `OIL_MERGE_DISTANCE` 0.75 of one of your puddle centres grows that puddle instead. `OIL_MAX_PUDDLES` 192 per wearer (was 32);
+  `IronManOilPayload.MAX` 384 (nearest first over it). Server particles trimmed for strips: no sheen dust, burning puddles throw a
+  few flames every 4 ticks (staggered by id), one fire crackle and one ignite sound a tick at most, a lighter ignite burst, 4 smoke
+  puffs when one dries. Fire still runs along touching puddles (so a lit strip burns end to end).
+* **One continuous oil surface** (`client.ironman.IronManOilRenderer`, rewritten): puddles at the same ground height share a 1/3
+  block grid; each adds `exp(4 x (edge - distance))` into the grid points it reaches (its edge: the real radius with a slight
+  per-id wobble, mean = radius, plus a fixed world-space wobble); the field is `ln(sum) / 4` -- a smooth union -- and the cover a
+  0.4-block soft edge round field 0. So overlaps melt into one blob: no seams, no double darkening, one consistent soft irregular
+  edge. Grid points without floor exactly at that height (a ledge, a step face, inside a block; all four touching blocks must
+  agree) are dropped, so oil never hangs in the air. Rebuilt only when the puddle list changes (else only the expiries are
+  pushed) or every 2 s (light); each frame just recolours it. **Look:** dark glossy black-brown (near black and more opaque
+  inside, thinner and browner at the rim), a faint smooth thin-film rainbow (low alpha, mostly at the thin edges, hue drifting
+  with world position, view angle and time), a Fresnel sky reflection at grazing angles and a small sun / moon highlight, all
+  scaled by the light. Burning: scorched redder under a flickering additive glow, flames / smoke / lava spread over the burning
+  grid points (capped 40 a tick). The last second fades. The old three rainbow bands and sliding glint are gone.
+* **Spray stream** (same renderer): every player in the synced `MK3_OIL_SLICK` pose gets a thin dark curved stream (a quadratic
+  curve from the palm nozzle -- the server's palm point -- along the look to `Mk3OilSpray.landing`, the same spot the server
+  oils), droplets running down it and fanning out toward the ground, and drops hopping at the landing. **Ghosts:** the server's
+  puddles reach a client a few ticks late (several blocks at sprint-flight speed), so every client also lays short-lived (16
+  ticks) discs of the new-puddle size along each stream's landing path itself (`tickGhosts`, same `Mk3OilSpray` maths), merged into
+  the same surface -- the slick starts right where the stream hits. Drawn geometry; the
+  server now sends only one splatter particle every 2 ticks at the landing (the old 9-a-tick particle stream is gone).
+* **Tests:** `EraOneMk12GameTests.mkOneArmRocketBreaksBlocksWithMobGriefing` / `mkOneArmRocketKeepsBlocksWithoutMobGriefing` (own
+  batches; a dirt wall, the gamerule restored), `EraOneMk3GameTests.oilTrailStaysConnectedAtSprintFlightSpeed` (squirts 3.2
+  apart -> puddles <= 1.5 apart, all on the floor, every point of the path inside a puddle), `attacheUnfoldShowsNoPercentage`;
+  the spray test aims 22 degrees down (the 7-block reach would land past its floor).
+* Films: `docs/screenshots/v0177/ironman_round4/` (harness `scratchpad/IronManRound4Harness.v0177.java.txt`, built from the round 3
+  one by `scratchpad/v0177/im_round4_harness.js build` with `im_round4_plan.java.txt`; encoder `im_round4_films.js`).

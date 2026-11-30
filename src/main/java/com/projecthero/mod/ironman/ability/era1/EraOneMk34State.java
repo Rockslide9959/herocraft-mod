@@ -90,6 +90,9 @@ public final class EraOneMk34State {
 		boolean oilLoaded;
 		boolean oilHeld;
 		long oilSprayStart;
+		/** Round 4: where (and when) the last squirt landed -- the next one oils the whole path from here (a connected strip). */
+		Vec3 oilLastLand;
+		long oilLastLandAt;
 		/** Power Tap: channel start (0 = none), where you stood, next to redstone at the start. */
 		long tapStart;
 		Vec3 tapPos;

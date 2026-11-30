@@ -416,6 +416,7 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 			e.setDeltaMovement(e.getDeltaMovement().add(flat.scale(0.5)).add(0, 0.25, 0));
 			e.hurtMarked = true;
 		}
+		breakBlocksExactly(level, owner);
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		level.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 24, 0.6, 0.4, 0.6, 0.08);
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY(), getZ(), 16, 0.8, 0.5, 0.8, 0.03);
@@ -425,6 +426,59 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 				1.0f, 0.9f);
 		discard();
 	}
+
+	/**
+	 * v0.17.7 round 4 (user: "make the rocket destroy blocks"): the Arm Rocket's terrain blast, power
+	 * {@link #EXACT_BLOCK_POWER} (TNT is 4, a creeper 3), dropping blocks like any mob explosion. It is a second, vanilla
+	 * explosion that only breaks blocks -- {@link #BLOCKS_ONLY} deals no damage and no knockback to anything (items lying
+	 * there survive too), so the exact 16 / 8 above stays exact. Off when terrain damage is off in the mod config
+	 * ({@code AbilityHelpers.canGrief}) and, through {@link Level.ExplosionInteraction#MOB}, when the {@code mobGriefing}
+	 * gamerule is off; blocks inside the server's spawn protection (for a player who could not build there) are kept.
+	 */
+	private void breakBlocksExactly(ServerLevel level, LivingEntity owner) {
+		if (!com.projecthero.mod.hero.power.AbilityHelpers.canGrief()
+				|| !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)) {
+			return;
+		}
+		net.minecraft.world.level.ExplosionDamageCalculator calc = owner instanceof net.minecraft.server.level.ServerPlayer sp
+				&& sp.getServer() != null ? new BlocksOnly(sp) : BLOCKS_ONLY;
+		level.explode(this, null, calc, getX(), getY(), getZ(), EXACT_BLOCK_POWER, false, Level.ExplosionInteraction.MOB,
+				ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE);
+	}
+
+	/** v0.17.7 round 4: the Arm Rocket's block-breaking power (the exact damage is separate). */
+	public static final float EXACT_BLOCK_POWER = 2.2f;
+
+	/** An explosion that only breaks blocks: no damage, no knockback. */
+	private static class BlocksOnly extends net.minecraft.world.level.ExplosionDamageCalculator {
+		private final net.minecraft.server.level.ServerPlayer builder;
+
+		BlocksOnly(net.minecraft.server.level.ServerPlayer builder) {
+			this.builder = builder;
+		}
+
+		@Override
+		public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
+			return false;
+		}
+
+		@Override
+		public float getKnockbackMultiplier(net.minecraft.world.entity.Entity entity) {
+			return 0f;
+		}
+
+		@Override
+		public boolean shouldBlockExplode(net.minecraft.world.level.Explosion explosion, net.minecraft.world.level.BlockGetter getter,
+				net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state, float power) {
+			if (builder != null && getter instanceof ServerLevel sl && builder.getServer() != null
+					&& builder.getServer().isUnderSpawnProtection(sl, pos, builder)) {
+				return false;
+			}
+			return super.shouldBlockExplode(explosion, getter, pos, state, power);
+		}
+	}
+
+	private static final BlocksOnly BLOCKS_ONLY = new BlocksOnly(null);
 
 	@Override
 	protected boolean canHitEntity(net.minecraft.world.entity.Entity entity) {
