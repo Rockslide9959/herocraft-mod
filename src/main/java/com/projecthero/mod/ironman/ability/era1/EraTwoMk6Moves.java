@@ -53,7 +53,7 @@ import net.minecraft.world.phys.Vec3;
  * weapons have NO cooldown (they cost energy instead, with a tiny fire-rate floor against macro spam), the reactor regenerates
  * faster to feed them, and the flight is quicker with a double-tap-sprint Flight Boost.
  * <pre>
- *   R          Repulsor Blast           14, cd 0.3 s, 6 energy a shot, random hand
+ *   R          Repulsor Blast           14, cd 0.3 s, 6 energy a shot, alternating hands
  *   Shift+R    Charged Repulsor Blast   hold: 1 s charge -> 14 + 14 (right palm, then the left 4 ticks later on the same targets),
  *                                       pierces 2; cd 3 s
  *   G          Wrist Lasers             hold: twin wrist lasers along the aim, 6 every 0.25 s, no cooldown, 8 energy a second (BeamClash)
@@ -415,7 +415,7 @@ public final class EraTwoMk6Moves {
 
 	// ================================================================== R
 
-	/** R: one bolt from a random palm. No cooldown -- refused (silently) inside the {@link #REPULSOR_MIN_INTERVAL_TICKS} floor. */
+	/** R: one bolt from the next palm (alternating). No cooldown -- refused (silently) inside the {@link #REPULSOR_MIN_INTERVAL_TICKS} floor. */
 	private static boolean repulsor(ServerPlayer p, float damage) {
 		S s = of(p);
 		long now = p.level().getGameTime();

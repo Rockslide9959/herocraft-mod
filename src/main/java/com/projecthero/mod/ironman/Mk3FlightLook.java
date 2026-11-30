@@ -131,6 +131,36 @@ public final class Mk3FlightLook {
 		return 1f - smooth(k);
 	}
 
+	/**
+	 * v0.17.7 (user: "players stand up straight when flying straight down instead of leaning down, please fix that"): a steep, fast
+	 * path lays the body along it whatever the forward speed or sprint -- a straight-down dive used to read as a hover (no
+	 * horizontal speed, so no cruise / sprint lean) and stood him upright. From this total speed (blocks a tick) up to
+	 * {@link #PATH_SPEED_FULL} the path weight swells in; below {@link #PATH_STEEP_MIN} degrees of path pitch it is off, full by
+	 * {@code PATH_STEEP_MIN + PATH_STEEP_RANGE}.
+	 */
+	public static final double PATH_SPEED_MIN = 0.15;
+	public static final double PATH_SPEED_FULL = 0.45;
+	public static final float PATH_STEEP_MIN = 15.0f;
+	public static final float PATH_STEEP_RANGE = 50.0f;
+	/** The most the body tips along a straight-down dive (head-first, 180 = exactly upside down). */
+	public static final float LEAN_DIVE_MAX = 170.0f;
+
+	/**
+	 * 0..1, how much the flight path's own pitch lays the body along it (a steep, fast dive or climb): 0 level or slow, 1 a fast
+	 * vertical path. Smooth in both the speed and the pitch, so a dive tips him over gradually from level to straight down.
+	 */
+	public static float pathWeight(double horizontal, double vy) {
+		double speed = Math.hypot(horizontal, vy);
+		float fast = smooth((float) ((speed - PATH_SPEED_MIN) / (PATH_SPEED_FULL - PATH_SPEED_MIN)));
+		float steep = smooth((Math.abs(pathDive(horizontal, vy)) - PATH_STEEP_MIN) / PATH_STEEP_RANGE);
+		return fast * steep;
+	}
+
+	/** The lean (degrees, + = forward) that lays the body along a path of this pitch ({@code dive} + down): 0 straight up, 90 level, 170 straight down. */
+	public static float alongPath(float dive) {
+		return Mth.clamp(90.0f + dive, 0.0f, LEAN_DIVE_MAX);
+	}
+
 	/** The pitch of the flight path, degrees: + = diving, - = climbing. */
 	public static float pathDive(double horizontal, double vy) {
 		return (float) Math.toDegrees(Math.atan2(-vy, Math.max(horizontal, 1.0e-3)));
@@ -142,6 +172,15 @@ public final class Mk3FlightLook {
 	 * past 90, a climb stands it up; a brake throws the body back, a landing flare stands it up.
 	 */
 	public static float targetLean(float fwdN, float sprint, float brake, float flare, float dive) {
+		return targetLean(fwdN, sprint, brake, flare, dive, 0f);
+	}
+
+	/**
+	 * {@link #targetLean(float, float, float, float, float)} plus {@code path} 0..1 ({@link #pathWeight}): a steep, fast path lays the
+	 * body along it ({@link #alongPath}) -- a straight-down dive goes head-first instead of standing upright. The brake and the landing
+	 * flare still win over it.
+	 */
+	public static float targetLean(float fwdN, float sprint, float brake, float flare, float dive, float path) {
 		float slow = fwdN > 0f ? LEAN_SLOW + (LEAN_SLOW_MAX - LEAN_SLOW) * Mth.clamp(fwdN, 0f, 1f) + Mth.clamp(dive * 0.3f, -15f, 20f)
 				: fwdN * 10f; // drifting back: a little lean back
 		float hoverPart = Mth.clamp(fwdN * 3f, -1f, 1f) * LEAN_HOVER_MAX;
@@ -149,6 +188,7 @@ public final class Mk3FlightLook {
 		float lean = Mth.lerp(cruise, hoverPart, slow);
 		float flat = Mth.clamp(LEAN_SPRINT + dive * 0.95f, 12f, 168f);
 		lean = Mth.lerp(sprint, lean, flat);
+		lean = Mth.lerp(Mth.clamp(path, 0f, 1f), lean, alongPath(dive));
 		lean = Mth.lerp(brake, lean, LEAN_BRAKE);
 		return Mth.lerp(flare, lean, LEAN_FLARE);
 	}

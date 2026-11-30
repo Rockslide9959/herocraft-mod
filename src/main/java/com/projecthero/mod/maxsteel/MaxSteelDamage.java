@@ -59,6 +59,11 @@ public final class MaxSteelDamage {
 		}
 
 		MaxSteelEnergy.markCombat(player);
+		// v0.17.7 revamp: Turbo Cannonball flight is unstoppable -- no damage at all while launched
+		if (MaxSteelKit.cannonballing(player)) {
+			return false;
+		}
+		MaxSteelKit.onHurtBy(player, source); // Spike Guard thorns
 
 		// Stealth breaks on a real hit.
 		if (amount > MaxSteelConfig.STEALTH_BREAK_DAMAGE) {
@@ -78,6 +83,9 @@ public final class MaxSteelDamage {
 		float factor = 1f;
 		if (MaxSteel.mode(player) == MaxSteelMode.STRENGTH && player.isCrouching()) {
 			factor = 1f - MaxSteelConfig.STRENGTH_SHIELD_BLOCK;
+		}
+		if (MaxSteelKit.bracing(player)) { // v0.17.7 revamp: Strength Mode's tap-V Brace
+			factor *= 1f - MaxSteelConfig.BRACE_DAMAGE_REDUCTION;
 		}
 
 		if (factor >= 1f) {

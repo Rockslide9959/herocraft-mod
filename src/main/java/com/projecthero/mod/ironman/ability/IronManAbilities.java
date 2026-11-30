@@ -537,7 +537,7 @@ public final class IronManAbilities {
 		if (!pay(player, suit, suit.repulsorTapEnergy())) {
 			return;
 		}
-		fireRepulsor(player, suit.repulsorDamage(), false, REPULSOR_RANGE, true); // v0.17.7 (user): either palm, 50/50
+		fireRepulsor(player, suit.repulsorDamage(), false, REPULSOR_RANGE, true); // v0.17.7 (user): alternating palms
 		triggerCooldown(player, suit.id(), REPULSOR_BLAST, suit.repulsorTapCooldownTicks());
 	}
 
@@ -568,13 +568,13 @@ public final class IronManAbilities {
 		fireRepulsor(player, com.projecthero.mod.ironman.suit.IronManSuits.MARK_2.repulsorDamage(), false, REPULSOR_RANGE, false);
 	}
 
-	/** {@code randomHand}: a suit's single-hand shot picks its palm 50/50 (v0.17.7 user, RepulsorArm); the charged blast and the
+	/** {@code alternateHand}: a suit's single-hand shot alternates palms (v0.17.7 user, RepulsorArm); the charged blast and the
 	 * Repulsor gadget keep the right palm. */
-	private static void fireRepulsor(ServerPlayer player, float damage, boolean charged, double range, boolean randomHand) {
+	private static void fireRepulsor(ServerPlayer player, float damage, boolean charged, double range, boolean alternateHand) {
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 look = player.getLookAngle();
 		Vec3 right = rightOf(player, look);
-		boolean left = randomHand && RepulsorArm.pick(player);
+		boolean left = alternateHand && RepulsorArm.pick(player);
 		Vec3 origin = player.getEyePosition().add(look.scale(0.6)).add(right.scale(left ? -0.35 : 0.35)).add(0, -0.35, 0);
 
 		// v0.14.26: a Mark III lock auto-aims the blast

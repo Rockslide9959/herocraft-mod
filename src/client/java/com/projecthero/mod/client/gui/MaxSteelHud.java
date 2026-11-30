@@ -44,21 +44,6 @@ public final class MaxSteelHud {
 	private static final int WHITE = 0xFFE8FFFF;
 	private static final MutationMeters.Style HAIRLINE = MutationMeters.Style.HAIRLINE;
 
-	/** Slot 1..6 -> the ability id whose cooldown that key shows (or null), and its full length. */
-	private static final String[] SLOT_COOLDOWNS = {
-			"turbo_blast", "turbo_slam", "turbo_dash", null, "turbo_stealth", "turbo_cannon"
-	};
-	private static final int[] SLOT_MAX = {
-			MaxSteelConfig.BLAST_COOLDOWN_TICKS, MaxSteelConfig.STRENGTH_SLAM_COOLDOWN_TICKS,
-			MaxSteelConfig.TURBO_DASH_COOLDOWN_TICKS, 1, MaxSteelConfig.STEALTH_COOLDOWN_TICKS,
-			MaxSteelConfig.CANNON_COOLDOWN_TICKS
-	};
-	private static final MaxSteelMode[] SLOT_MODE = {
-			null, MaxSteelMode.STRENGTH, MaxSteelMode.SPEED, MaxSteelMode.FLIGHT, MaxSteelMode.STEALTH, null
-	};
-	private static final String[] SLOT_NAMES = {
-			"turbo_blast", "turbo_strength", "turbo_speed", "turbo_flight", "turbo_stealth", "turbo_cannon"
-	};
 
 	private static long warningUntil;
 	private static float warningYaw;
@@ -117,34 +102,33 @@ public final class MaxSteelHud {
 		boolean forming = s.transformDir != MaxSteelState.DIR_IDLE;
 		MaxSteelMode mode = MaxSteel.formMode(player); // v0.14.4: the target mode already, while suiting up into one
 
-		// ---- ability keys (R G Z X C V)
+		// ---- ability keys (R G Z X C V). v0.17.7 revamp: each box shows the current mode's move on that key
+		String[] moves = com.projecthero.mod.maxsteel.MaxSteelKit.moves(mode);
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, 6).keys(6);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
-			int k = slot.index();
-			boolean active = SLOT_MODE[k] != null && SLOT_MODE[k] == mode;
-			int cd = SLOT_COOLDOWNS[k] != null && !overloaded ? MaxSteel.cooldownRemaining(player, SLOT_COOLDOWNS[k]) : 0;
-			st.slot(i, VanillaHud.keyLabel(slot), !overloaded, false, cd > 0 ? Math.min(1f, cd / (float) SLOT_MAX[k]) : 0f,
-					VanillaHud.seconds(cd), 0f, active);
+			String id = moveId(moves, slot);
+			int cd = !overloaded ? MaxSteel.cooldownRemaining(player, id) : 0;
+			int max = Math.max(1, com.projecthero.mod.maxsteel.MaxSteelKit.cooldownTicks(id));
+			st.slot(i, VanillaHud.keyLabel(slot), !overloaded, false, cd > 0 ? Math.min(1f, cd / (float) max) : 0f,
+					VanillaHud.seconds(cd), 0f, false);
 		}
 
 		// ---- T.U.R.B.O. energy
 		energyRow(st, energy, overloaded, now);
 
-		// ---- Turbo Cannon: charging / recharging / ready
-		Component cannon = Component.translatable("hud.projecthero.max_steel.cannon_label");
-		int cannonCd = MaxSteel.cooldownRemaining(player, "turbo_cannon");
+		// ---- Cannon Mode (v0.17.7 revamp): the arm cannon (G) / Turbo Cannonball (C) charge, else the arm cannon's readiness
 		Boolean locked = null;
 		if (fx.cannonChargeStart() != 0L) {
-			float c = Math.min(1f, (now - fx.cannonChargeStart() + pt) / MaxSteelConfig.CANNON_MAX_CHARGE_TICKS);
-			locked = fx.cannonTarget() >= 0;
+			boolean ball = fx.cannonTarget() == -2;
+			int full = ball ? MaxSteelConfig.CANNONBALL_MAX_CHARGE_TICKS : MaxSteelConfig.CANNON_MAX_CHARGE_TICKS;
+			float c = Math.min(1f, (now - fx.cannonChargeStart() + pt) / full);
+			if (!ball) {
+				locked = fx.cannonTarget() >= 0;
+			}
+			Component cannon = Component.translatable(ball ? "hud.projecthero.max_steel.cannonball_label" : "hud.projecthero.max_steel.cannon_label");
 			st.meter(cannon, c, c >= 1f ? WHITE : BLUE, c >= 1f ? Component.translatable("hud.projecthero.max_steel.full_value").getString()
 					: pct(c) + "%", c >= 1f ? WHITE : BLUE, HAIRLINE);
-		} else if (cannonCd > 0) {
-			float c = 1f - cannonCd / (float) MaxSteelConfig.CANNON_COOLDOWN_TICKS;
-			st.meter(cannon, c, 0xFF1F5A80, String.format(java.util.Locale.ROOT, "%.1fs", cannonCd / 20f), DIM, HAIRLINE);
-		} else {
-			st.meter(cannon, 1f, BLUE, Component.translatable("hud.projecthero.max_steel.ready").getString(), BLUE, HAIRLINE);
 		}
 
 		// ---- Turbo Blast charge (while R is held)
@@ -192,8 +176,11 @@ public final class MaxSteelHud {
 		// v0.16.6: Left-Alt -> the shared move list (the six keys, then H), stacked above the column
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		for (AbilitySlot slot : VanillaHud.ORDER) {
-			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot),
-					Component.translatable("projecthero.max_steel.ability." + SLOT_NAMES[slot.index()]), null));
+			Component name = Component.translatable("projecthero.max_steel.ability." + moveId(moves, slot));
+			if (slot == AbilitySlot.SLOT_5) { // tap = the utility, hold = the wheel
+				name = Component.translatable("hud.projecthero.max_steel.v_row", name);
+			}
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name, null));
 		}
 		rows.add(hRow());
 		st.moveList(rows);
@@ -208,6 +195,12 @@ public final class MaxSteelHud {
 			int wy = cy - (int) (Math.cos(rad) * 40);
 			g.fill(wx - 3, wy - 3, wx + 3, wy + 3, ((now % 6) < 3) ? 0xFFFFDD33 : 0xFFFF6633);
 		}
+	}
+
+	/** v0.17.7 revamp: the ability id on {@code slot} in the current mode's kit (R = Turbo Blast). */
+	private static String moveId(String[] moves, AbilitySlot slot) {
+		int i = com.projecthero.mod.maxsteel.MaxSteelKit.moveIndex(slot);
+		return i < 0 ? "turbo_blast" : moves[i];
 	}
 
 	/** v0.16.6: the H row of the move list ("Go Turbo / Power Down"; the lang line spells its own "H", so that is dropped). */
@@ -226,7 +219,7 @@ public final class MaxSteelHud {
 		boolean pulseOff = (low || overloaded) && (now % 10) < 4;
 		Component label = Component.translatable("hud.projecthero.max_steel.turbo_label");
 		String value = pct(frac) + "%";
-		st.meter(label, pulseOff ? 0f : frac, CYAN, value, low || overloaded ? LOW : 0xFFA8DDE6, HAIRLINE);
+		st.meter(label, pulseOff ? 0f : frac, CYAN, value, low || overloaded ? LOW : 0xFFA8DDE6, MutationMeters.Style.GAUGE); // v0.17.7 revamp: Gauge
 		if (overloaded) {
 			MeterMarks.marks(st, label, value, 0xFFFFDD33, MaxSteelConfig.OVERLOAD_RECOVER_ENERGY / MaxSteelConfig.MAX_TURBO_ENERGY);
 		}

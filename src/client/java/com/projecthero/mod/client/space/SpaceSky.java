@@ -27,12 +27,18 @@ import org.joml.Vector3f;
 
 /**
  * v0.17.7 space travel: the one sky renderer every space view shares, so the overworld above Y 320, space itself and the three
- * planets draw the same stars, sun and spheres -- which is what makes the Earth -> space hand-off seamless: both sides call
+ * planets draw the same stars, sun and cubes -- which is what makes the Earth -> space hand-off seamless: both sides call
  * {@link #drawSpaceView} with the same camera position in the space frame ({@link SpaceMath#overworldToSpaceFrame}).
  *
  * <p>Everything is drawn on a sky shell {@link #D} blocks out (inside the far plane at the lowest render distance): a body at
- * distance d with radius R becomes a sphere of radius R*D/d at D, so it grows as you fly at it. Painter's order (far first), no
- * depth writes, back faces skipped per quad. Cheap: a few hundred quads a frame plus two static star buffers.
+ * distance d with half-size R becomes a cube of half-size R*D/d at D, so it grows as you fly at it. Painter's order (far first),
+ * no depth writes, back faces skipped per face. Cheap: a few dozen quads a frame plus two static star buffers.
+ *
+ * <p>v0.17.7 (user: "make the planets cubes please"): every body is a Minecraft-style cube -- pixel-textured faces from a 3 x 2
+ * atlas ({@link SpaceTextures#FACES}), each face lit flat by the sun (day side, night side, block-style face shading), turning
+ * slowly about the vertical axis with the same spin the server uses for the landing cubes ({@link SpaceBodies#spin}). The Earth
+ * keeps its city lights on night faces, blocky clouds drifting over a slightly bigger cube and a cube-shaped atmosphere glow; the
+ * giant keeps its flat ring.
  */
 public final class SpaceSky {
 	/** The sky shell's radius. */
@@ -127,42 +133,37 @@ public final class SpaceSky {
 		}
 	}
 
-	/** The Earth: a lit sphere with city lights on the night side, turning clouds and a blue atmosphere rim. */
+/** The Earth: a lit cube with city lights on its night faces, drifting clouds and a blue glow shell round its edges. */
 	private static void earth(Matrix4f view, Vec3 cam, float time, Vector3f sun, float alpha) {
 		Vec3 d = SpaceMath.EARTH_CENTRE.subtract(cam);
-		double dist = d.length();
-		if (dist < SpaceMath.EARTH_RADIUS * 1.003) {
-			return;
+		double ang = (time % SpaceMath.EARTH_SPIN_PERIOD) / SpaceMath.EARTH_SPIN_PERIOD * Math.PI * 2;
+		if (SpaceBodies.cubeNorm(SpaceBodies.local(d.scale(-1), ang)) < SpaceMath.EARTH_HALF * GLOW_SCALE) {
+			return; // inside the glow shell: only ever below the overworld's sky band, where the Earth layer is off anyway
 		}
-		float k = (float) (D / dist);
-		Vector3f c = new Vector3f((float) d.x, (float) d.y, (float) d.z).mul(k);
-		float r = (float) (SpaceMath.EARTH_RADIUS * k);
-		Vector3f axis = new Vector3f(1f, 0.12f, 0.3f).normalize(); // the equator faces up: the view down is lands and seas, not the ice cap
-		float spin = time * 0.00002f;
-		// the rim glow behind it
+		float k = (float) (D / d.length());
+		Box b = upright(new Vector3f((float) d.x, (float) d.y, (float) d.z).mul(k), (float) (SpaceMath.EARTH_HALF * k), ang);
 		additive();
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-		RenderSystem.setShaderTexture(0, SpaceTextures.GLOW);
-		billboard(view, c, r * 1.22f, 110, 170, 255, (int) (150 * alpha));
+		glowShell(view, b, 110, 170, 255, alpha * 0.8f);
 		RenderSystem.defaultBlendFunc();
-		sphere(view, c, r, SpaceTextures.EARTH, axis, spin, sun, alpha, 48, 24, true);
+		cube(view, b, SpaceTextures.EARTH, sun, alpha);
 		additive();
-		nightLights(view, c, r, axis, spin, sun, alpha, 48, 24);
+		nightLights(view, b, sun, alpha);
 		RenderSystem.defaultBlendFunc();
-		sphere(view, c, r * 1.004f, SpaceTextures.CLOUDS, axis, spin * 1.6f, sun, alpha * 0.85f, 48, 24, true);
+		clouds(view, b, sun, (time % 200_000f) * 0.00003f, alpha * 0.85f);
 	}
 
-	/** The planets, far to near; a body too small to see as a sphere shows as a coloured point of light. */
+	/** The planets, far to near; a body too small to see as a cube shows as a coloured point of light. */
 	private static void planets(Matrix4f view, Vec3 cam, float time, Vector3f sun, float alpha) {
 		long t = (long) time;
 		List<SpaceBodies.Body> order = new ArrayList<>(SpaceBodies.ALL);
 		order.sort(Comparator.comparingDouble((SpaceBodies.Body b) -> -b.centre(t).distanceToSqr(cam)));
 		for (SpaceBodies.Body b : order) {
 			Vec3 d = b.centre(t).subtract(cam);
-			double dist = d.length();
-			if (dist < b.radius() * 1.01) {
+			double ang = SpaceBodies.spin(b.kind(), time);
+			if (SpaceBodies.cubeNorm(SpaceBodies.local(d.scale(-1), ang)) < b.radius() * 1.01) {
 				continue;
 			}
+			double dist = d.length();
 			float k = (float) (D / dist);
 			Vector3f c = new Vector3f((float) d.x, (float) d.y, (float) d.z).mul(k);
 			float r = (float) (b.radius() * k);
@@ -181,45 +182,59 @@ public final class SpaceSky {
 				RenderSystem.defaultBlendFunc();
 				continue;
 			}
-			Vector3f axis = b.kind() == SpaceBodies.Kind.GIANT ? new Vector3f(0, 1, 0) : new Vector3f(0.15f, 1f, 0.05f).normalize();
-			float spin = time * (b.kind() == SpaceBodies.Kind.GIANT ? 0.00006f : 0.00002f);
+			Box box = upright(c, r, ang);
 			if (b.kind() == SpaceBodies.Kind.GIANT) {
-				float in = (float) (SpaceBodies.RING_INNER * 0.87 * k), out = (float) (SpaceBodies.RING_OUTER * 1.05 * k);
-				ring(view, c, in, out, axis, sun, alpha, true);
-				sphere(view, c, r, tex, axis, spin, sun, alpha, 40, 20, true);
-				ring(view, c, in, out, axis, sun, alpha, false);
+				// the cube's corners reach r * 1.41 in the ring plane, inside the drawn ring's inner edge (630 vs 594)
+				float in = (float) (SpaceBodies.RING_INNER * 0.9 * k), out = (float) (SpaceBodies.RING_OUTER * 1.05 * k);
+				ring(view, c, in, out, box.ey, sun, alpha, true);
+				cube(view, box, tex, sun, alpha);
+				ring(view, c, in, out, box.ey, sun, alpha, false);
 			} else {
-				sphere(view, c, r, tex, axis, spin, sun, alpha, 32, 16, true);
+				cube(view, box, tex, sun, alpha);
 			}
 		}
 	}
 
 	// ---------------------------------------------------------------- the planet skies (fixed-direction bodies)
 
-	/** A body hanging in a surface sky in direction {@code dir} with angular radius {@code angle} (radians). */
-	public static void fixedBody(Matrix4f view, Vector3f dir, float angle, ResourceLocation tex, Vector3f axis, float spin, Vector3f sun,
-			float alpha, boolean earthLights, boolean rings) {
-		Vector3f c = new Vector3f(dir).normalize().mul(D);
-		float r = (float) (D * Math.sin(angle));
+/**
+	 * A body hanging in a surface sky in direction {@code dir} with angular size {@code angle} (radians): a cube whose top is
+	 * tipped toward you so you see its top and the sides turning past (the day/night line between lit and dark faces is the
+	 * phase). {@code spin} is in turns about its up axis.
+	 */
+	public static void fixedBody(Matrix4f view, Vector3f dir, float angle, ResourceLocation tex, float spin, Vector3f sun, float alpha,
+			boolean earthLights, boolean rings) {
+		Vector3f n = new Vector3f(dir).normalize();
+		Vector3f c = new Vector3f(n).mul(D);
+		float h = (float) (D * Math.sin(angle)) * 0.82f; // a cube reads bigger than a ball of the same width
+		Vector3f up = new Vector3f(0, 1, 0).sub(new Vector3f(n).mul(n.y));
+		if (up.lengthSquared() < 1e-4f) {
+			up.set(1, 0, 0);
+		}
+		Vector3f ey = up.normalize().add(new Vector3f(n).mul(-0.6f)).normalize();
+		Vector3f ex0 = new Vector3f(n).cross(ey).normalize();
+		Vector3f ez0 = new Vector3f(ex0).cross(ey).normalize();
+		float a = (spin % 1f) * Mth.TWO_PI, co = Mth.cos(a), si = Mth.sin(a);
+		Vector3f ex = new Vector3f(ex0).mul(co).add(new Vector3f(ez0).mul(si));
+		Vector3f ez = new Vector3f(ez0).mul(co).sub(new Vector3f(ex0).mul(si));
+		Box b = new Box(c, h, ex, ey, ez);
 		if (rings) {
-			ring(view, c, r * 1.45f, r * 2.25f, axis, sun, alpha, true);
+			ring(view, c, h * 1.55f, h * 2.35f, ey, sun, alpha, true);
 		}
 		if (earthLights) {
 			additive();
-			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-			RenderSystem.setShaderTexture(0, SpaceTextures.GLOW);
-			billboard(view, c, r * 1.25f, 110, 170, 255, (int) (110 * alpha));
+			glowShell(view, b, 110, 170, 255, alpha * 0.7f);
 			RenderSystem.defaultBlendFunc();
 		}
-		sphere(view, c, r, tex, axis, spin, sun, alpha, 40, 20, true);
+		cube(view, b, tex, sun, alpha);
 		if (earthLights) {
 			additive();
-			nightLights(view, c, r, axis, spin, sun, alpha, 40, 20);
+			nightLights(view, b, sun, alpha);
 			RenderSystem.defaultBlendFunc();
-			sphere(view, c, r * 1.006f, SpaceTextures.CLOUDS, axis, spin * 1.6f, sun, alpha * 0.85f, 40, 20, true);
+			clouds(view, b, sun, spin * 3f, alpha * 0.85f);
 		}
 		if (rings) {
-			ring(view, c, r * 1.45f, r * 2.25f, axis, sun, alpha, false);
+			ring(view, c, h * 1.55f, h * 2.35f, ey, sun, alpha, false);
 		}
 	}
 
@@ -297,7 +312,7 @@ public final class SpaceSky {
 		draw(bb);
 	}
 
-	private static Vector3f[] basis(Vector3f axis) {
+private static Vector3f[] basis(Vector3f axis) {
 		Vector3f ax = new Vector3f(axis).normalize();
 		Vector3f ref = Math.abs(ax.x) < 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 0, 1);
 		Vector3f e1 = new Vector3f(ax).cross(ref).normalize();
@@ -305,65 +320,126 @@ public final class SpaceSky {
 		return new Vector3f[] { e1, ax, e2 };
 	}
 
-	private static Vector3f normal(Vector3f[] b, float u, float v) {
-		float th = u * Mth.TWO_PI, ph = v * Mth.PI;
-		float sx = Mth.sin(ph) * Mth.cos(th), sy = Mth.cos(ph), sz = Mth.sin(ph) * Mth.sin(th);
-		return new Vector3f(b[0]).mul(sx).add(new Vector3f(b[1]).mul(sy)).add(new Vector3f(b[2]).mul(sz));
+	// ---------------------------------------------------------------- cubes
+
+	/** The atmosphere glow shell's size against its planet (matches {@code SpaceTextures.frame}). */
+	private static final float GLOW_SCALE = 1.15f;
+	/** Block-style face shading in the cube's frame, {@link SpaceTextures#FACES} order: sides 0.6 / 0.8, top 1, bottom 0.5. */
+	private static final float[] FACE_SHADE = { 0.6f, 0.6f, 1f, 0.5f, 0.8f, 0.8f };
+	/** Keeps nearest-filtered atlas faces from picking up their neighbours' edge texels. */
+	private static final float INSET = 0.002f;
+
+	/** A cube on the sky shell: centre, half-size and its three unit axes in view space. */
+	private record Box(Vector3f c, float h, Vector3f ex, Vector3f ey, Vector3f ez) {
+		Vector3f axis(int[] f, int o) {
+			return new Vector3f(ex).mul(f[o]).add(new Vector3f(ey).mul(f[o + 1])).add(new Vector3f(ez).mul(f[o + 2]));
+		}
+
+		/** Whether the face with outward normal {@code n} faces the camera (at the origin). */
+		boolean shows(Vector3f n) {
+			return n.dot(new Vector3f(n).mul(h).add(c)) < 0;
+		}
 	}
 
-	private static float light(Vector3f n, Vector3f sun) {
-		return Mth.clamp(0.05f + 1.05f * Math.max(0f, n.dot(sun) + 0.08f), 0.05f, 1f);
+	/** A cube upright in space and turned {@code angle} about Y -- the axes {@link SpaceBodies#local} uses. */
+	private static Box upright(Vector3f c, float h, double angle) {
+		float co = (float) Math.cos(angle), si = (float) Math.sin(angle);
+		return new Box(c, h, new Vector3f(co, 0, -si), new Vector3f(0, 1, 0), new Vector3f(si, 0, co));
 	}
 
-	/** A textured sphere lit by {@code sun}, front faces only. */
-	public static void sphere(Matrix4f view, Vector3f c, float radius, ResourceLocation tex, Vector3f axis, float spin, Vector3f sun, float alpha,
-			int lon, int lat, boolean lit) {
+	/** A face's brightness: sunlit or night side (flat over the face), times the block-style face shade. */
+	private static float faceLight(int f, Vector3f n, Vector3f sun) {
+		float lit = Mth.clamp(0.17f + 0.9f * Math.max(0f, n.dot(sun) + 0.1f), 0.17f, 1f); // night faces keep a dim glow so the texture still reads
+		return lit * (0.72f + 0.28f * FACE_SHADE[f]);
+	}
+
+	/** One face of {@code b} as a quad, grown by {@code scale}; uv rectangle (u0, v0)-(u1, v1) with v0 along the face's top. */
+	private static void face(BufferBuilder bb, Matrix4f view, Box b, Vector3f n, Vector3f u, Vector3f v, float scale, float u0, float v0,
+			float u1, float v1, int r, int g, int bl, int a) {
+		float h = b.h * scale;
+		corner(bb, view, b, n, u, v, h, -1, -1).setUv(u0, v1).setColor(r, g, bl, a);
+		corner(bb, view, b, n, u, v, h, 1, -1).setUv(u1, v1).setColor(r, g, bl, a);
+		corner(bb, view, b, n, u, v, h, 1, 1).setUv(u1, v0).setColor(r, g, bl, a);
+		corner(bb, view, b, n, u, v, h, -1, 1).setUv(u0, v0).setColor(r, g, bl, a);
+	}
+
+	private static com.mojang.blaze3d.vertex.VertexConsumer corner(BufferBuilder bb, Matrix4f view, Box b, Vector3f n, Vector3f u, Vector3f v,
+			float h, float s, float t) {
+		return bb.addVertex(view, b.c.x + (n.x + s * u.x + t * v.x) * h, b.c.y + (n.y + s * u.y + t * v.y) * h,
+				b.c.z + (n.z + s * u.z + t * v.z) * h);
+	}
+
+	/** The atlas rectangle of face {@code f}: {u0, v0, u1, v1}. */
+	private static float[] atlasRect(int f) {
+		float u0 = (f % 3) / 3f, v0 = (f / 3) / 2f;
+		return new float[] { u0 + INSET, v0 + INSET, u0 + 1 / 3f - INSET, v0 + 0.5f - INSET };
+	}
+
+	/** A pixel-textured cube (an atlas in {@link SpaceTextures#FACES} order), each face lit flat by {@code sun}, front faces only. */
+	private static void cube(Matrix4f view, Box b, ResourceLocation atlas, Vector3f sun, float alpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-		RenderSystem.setShaderTexture(0, tex);
-		Vector3f[] b = basis(axis);
+		RenderSystem.setShaderTexture(0, atlas);
 		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
 		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-		float[][] q = new float[4][2];
-		for (int i = 0; i < lon; i++) {
-			for (int j = 0; j < lat; j++) {
-				Vector3f nc = normal(b, (i + 0.5f) / lon, (j + 0.5f) / lat);
-				Vector3f pc = new Vector3f(nc).mul(radius).add(c);
-				if (nc.dot(pc) > 0) {
-					continue; // faces away
-				}
-				q[0][0] = i; q[0][1] = j; q[1][0] = i + 1; q[1][1] = j; q[2][0] = i + 1; q[2][1] = j + 1; q[3][0] = i; q[3][1] = j + 1;
-				for (float[] v : q) {
-					Vector3f n = normal(b, v[0] / lon, v[1] / lat);
-					int s = lit ? (int) (light(n, sun) * 255) : 255;
-					bb.addVertex(view, c.x + n.x * radius, c.y + n.y * radius, c.z + n.z * radius).setUv(v[0] / lon + spin, v[1] / lat).setColor(s, s, s, al);
-				}
+		for (int f = 0; f < 6; f++) {
+			int[] F = SpaceTextures.FACES[f];
+			Vector3f n = b.axis(F, 0);
+			if (!b.shows(n)) {
+				continue;
 			}
+			float[] uv = atlasRect(f);
+			int s = (int) (faceLight(f, n, sun) * 255);
+			face(bb, view, b, n, b.axis(F, 3), b.axis(F, 6), 1f, uv[0], uv[1], uv[2], uv[3], s, s, s, al);
 		}
 		draw(bb);
 	}
 
-	/** The Earth's city lights, strongest where the surface is darkest (drawn additively). */
-	private static void nightLights(Matrix4f view, Vector3f c, float radius, Vector3f axis, float spin, Vector3f sun, float alpha, int lon, int lat) {
+	/** The Earth's city lights on its night faces (drawn additively), strongest on the faces turned furthest from the sun. */
+	private static void nightLights(Matrix4f view, Box b, Vector3f sun, float alpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, SpaceTextures.EARTH_NIGHT);
-		Vector3f[] b = basis(axis);
 		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-		for (int i = 0; i < lon; i++) {
-			for (int j = 0; j < lat; j++) {
-				Vector3f nc = normal(b, (i + 0.5f) / lon, (j + 0.5f) / lat);
-				Vector3f pc = new Vector3f(nc).mul(radius).add(c);
-				if (nc.dot(pc) > 0 || nc.dot(sun) > 0.25f) {
-					continue;
-				}
-				float[][] q = { { i, j }, { i + 1, j }, { i + 1, j + 1 }, { i, j + 1 } };
-				for (float[] v : q) {
-					Vector3f n = normal(b, v[0] / lon, v[1] / lat);
-					float dark = Mth.clamp(-n.dot(sun) * 3f + 0.2f, 0f, 1f);
-					int a = (int) (dark * alpha * 255);
-					bb.addVertex(view, c.x + n.x * radius * 1.001f, c.y + n.y * radius * 1.001f, c.z + n.z * radius * 1.001f)
-							.setUv(v[0] / lon + spin, v[1] / lat).setColor(255, 255, 255, a);
-				}
+		for (int f = 0; f < 6; f++) {
+			int[] F = SpaceTextures.FACES[f];
+			Vector3f n = b.axis(F, 0);
+			float dark = Mth.clamp(-n.dot(sun) * 3f + 0.2f, 0f, 1f);
+			if (!b.shows(n) || dark < 0.01f) {
+				continue;
 			}
+			float[] uv = atlasRect(f);
+			face(bb, view, b, n, b.axis(F, 3), b.axis(F, 6), 1.0005f, uv[0], uv[1], uv[2], uv[3], 255, 255, 255, (int) (dark * alpha * 255));
+		}
+		draw(bb);
+	}
+
+	/** Blocky clouds over a slightly bigger cube, the tile drifting across every face by {@code scroll}. */
+	private static void clouds(Matrix4f view, Box b, Vector3f sun, float scroll, float alpha) {
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShaderTexture(0, SpaceTextures.CLOUDS);
+		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
+		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+		for (int f = 0; f < 6; f++) {
+			int[] F = SpaceTextures.FACES[f];
+			Vector3f n = b.axis(F, 0);
+			if (!b.shows(n)) {
+				continue;
+			}
+			int s = (int) (Math.max(0.1f, faceLight(f, n, sun)) * 255);
+			float off = f * 0.37f; // each face starts at a different spot in the tile
+			face(bb, view, b, n, b.axis(F, 3), b.axis(F, 6), 1.004f, scroll + off, off, scroll + off + 2, off + 2, s, s, s, al);
+		}
+		draw(bb);
+	}
+
+	/** The cube-shaped atmosphere: a bigger shell whose faces glow along the planet's edges (all faces, drawn additively, behind). */
+	private static void glowShell(Matrix4f view, Box b, int r, int g, int bl, float alpha) {
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShaderTexture(0, SpaceTextures.FRAME);
+		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
+		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+		for (int f = 0; f < 6; f++) {
+			int[] F = SpaceTextures.FACES[f];
+			face(bb, view, b, b.axis(F, 0), b.axis(F, 3), b.axis(F, 6), GLOW_SCALE, 0, 0, 1, 1, r, g, bl, al);
 		}
 		draw(bb);
 	}

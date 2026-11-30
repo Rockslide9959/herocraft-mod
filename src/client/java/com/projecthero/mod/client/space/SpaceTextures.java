@@ -9,11 +9,29 @@ import net.minecraft.util.Mth;
 
 /**
  * v0.17.7 space travel: the sky's planet textures, generated from noise once at first use (no image assets to keep in step, the
- * same approach as the Galactus orbit sky). All equirectangular, u = longitude, v = latitude.
+ * same approach as the Galactus orbit sky).
+ *
+ * <p>v0.17.7 cubes: the bodies are cubes, so each body texture is a 3 x 2 atlas of its six faces ({@link #FACES} order, row by
+ * row), made by projecting the old equirectangular map onto the cube and drawn with nearest filtering, Minecraft-block style.
+ * {@link #CLOUDS} is a small tiling cloud texture scrolled across the Earth's faces; {@link #FRAME} is the atmosphere shell's
+ * glowing-edge face.
  */
 public final class SpaceTextures {
-	public static ResourceLocation EARTH, EARTH_NIGHT, CLOUDS, MOON, MARS, GIANT, ICY, RING, GLOW, MILKY_WAY;
+	public static ResourceLocation EARTH, EARTH_NIGHT, CLOUDS, MOON, MARS, GIANT, ICY, RING, GLOW, MILKY_WAY, FRAME;
 	private static boolean made;
+
+	/**
+	 * The cube's six faces in atlas order (column = index % 3, row = index / 3): the outward normal, then the face's right (atlas
+	 * +u) and up (atlas -v) axes, all in the cube's own frame. {@link SpaceSky} draws with the same table.
+	 */
+	public static final int[][] FACES = {
+			{ 1, 0, 0, 0, 0, -1, 0, 1, 0 }, // +X
+			{ -1, 0, 0, 0, 0, 1, 0, 1, 0 }, // -X
+			{ 0, 1, 0, 1, 0, 0, 0, 0, -1 }, // +Y (top)
+			{ 0, -1, 0, 1, 0, 0, 0, 0, 1 }, // -Y
+			{ 0, 0, 1, 1, 0, 0, 0, 1, 0 }, // +Z
+			{ 0, 0, -1, -1, 0, 0, 0, 1, 0 }, // -Z
+	};
 
 	private SpaceTextures() {
 	}
@@ -24,13 +42,15 @@ public final class SpaceTextures {
 		}
 		made = true;
 		Minecraft mc = Minecraft.getInstance();
-		EARTH = reg(mc, "earth", earth(1024, 512, false));
-		EARTH_NIGHT = reg(mc, "earth_night", earth(1024, 512, true));
-		CLOUDS = reg(mc, "clouds", clouds(1024, 512));
-		MOON = reg(mc, "moon", moon(256, 128));
-		MARS = reg(mc, "mars", mars(256, 128));
-		GIANT = reg(mc, "giant", giant(256, 128));
-		ICY = reg(mc, "icy", icy(256, 128));
+		// the Earth's equator is turned to face up, so the top face you look down on is lands and seas, not the ice cap
+		EARTH = regPixel(mc, "earth", cubeAtlas(earth(1024, 512, false), 128, true));
+		EARTH_NIGHT = regPixel(mc, "earth_night", cubeAtlas(earth(1024, 512, true), 128, true));
+		CLOUDS = regPixel(mc, "clouds", clouds(64));
+		MOON = regPixel(mc, "moon", cubeAtlas(moon(256, 128), 32, false));
+		MARS = regPixel(mc, "mars", cubeAtlas(mars(256, 128), 32, false));
+		GIANT = regPixel(mc, "giant", cubeAtlas(giant(256, 128), 64, false));
+		ICY = regPixel(mc, "icy", cubeAtlas(icy(256, 128), 32, false));
+		FRAME = reg(mc, "frame", frame(64));
 		RING = reg(mc, "ring", ring(256, 8));
 		GLOW = reg(mc, "glow", glow(128));
 		MILKY_WAY = reg(mc, "milky_way", milkyWay(512, 64));
@@ -57,6 +77,62 @@ public final class SpaceTextures {
 		DynamicTexture t = new DynamicTexture(img);
 		t.setFilter(true, false);
 		return mc.getTextureManager().register("projecthero_space_" + name, t);
+	}
+
+	/** Nearest filtering: crisp texels, like a block. */
+	private static ResourceLocation regPixel(Minecraft mc, String name, NativeImage img) {
+		DynamicTexture t = new DynamicTexture(img);
+		t.setFilter(false, false);
+		return mc.getTextureManager().register("projecthero_space_" + name, t);
+	}
+
+	/**
+	 * Projects an equirectangular map onto a cube: a 3n x 2n atlas of n x n faces in {@link #FACES} order. {@code equatorUp}
+	 * turns the map so its equator runs over the top face (the map's poles land on the +-Z faces). Closes {@code map}.
+	 */
+	static NativeImage cubeAtlas(NativeImage map, int n, boolean equatorUp) {
+		int w = map.getWidth(), h = map.getHeight();
+		NativeImage img = new NativeImage(n * 3, n * 2, true);
+		for (int f = 0; f < 6; f++) {
+			int[] F = FACES[f];
+			int ox = f % 3 * n, oy = f / 3 * n;
+			for (int j = 0; j < n; j++) {
+				double t = 1 - (j + 0.5) / n * 2;
+				for (int i = 0; i < n; i++) {
+					double s = (i + 0.5) / n * 2 - 1;
+					double x = F[0] + s * F[3] + t * F[6], y = F[1] + s * F[4] + t * F[7], z = F[2] + s * F[5] + t * F[8];
+					double l = Math.sqrt(x * x + y * y + z * z);
+					x /= l;
+					y /= l;
+					z /= l;
+					if (equatorUp) {
+						double oy2 = y;
+						y = z;
+						z = -oy2;
+					}
+					double u = Math.atan2(z, x) / (Math.PI * 2) + 0.5, v = Math.acos(Mth.clamp(y, -1, 1)) / Math.PI;
+					int px = Math.floorMod((int) Math.floor(u * w), w), py = Mth.clamp((int) Math.floor(v * h), 0, h - 1);
+					img.setPixelRGBA(ox + i, oy + j, map.getPixelRGBA(px, py));
+				}
+			}
+		}
+		map.close();
+		return img;
+	}
+
+	/** The atmosphere shell's face: brightest at the planet's edge (|s| = 1 / 1.15), fading inward and out to the shell's rim. */
+	private static NativeImage frame(int size) {
+		NativeImage img = new NativeImage(size, size, true);
+		double edge = 1 / 1.15;
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				double s = Math.abs((x + 0.5) / size * 2 - 1), t = Math.abs((y + 0.5) / size * 2 - 1);
+				double m = Math.max(s, t);
+				double a = m < edge ? Math.pow(Mth.clamp((m - 0.55) / (edge - 0.55), 0, 1), 2) : Mth.clamp(1 - (m - edge) / (1 - edge), 0, 1);
+				img.setPixelRGBA(x, y, abgr(255, 255, 255, (int) (a * 255)));
+			}
+		}
+		return img;
 	}
 
 	// ---------------------------------------------------------------- noise
@@ -138,13 +214,13 @@ public final class SpaceTextures {
 		return img;
 	}
 
-	private static NativeImage clouds(int w, int h) {
-		NativeImage img = new NativeImage(w, h, true);
-		for (int y = 0; y < h; y++) {
-			for (int x = 0; x < w; x++) {
-				double n = fbm(x / (double) w, y / (double) h * 0.5, 24, 5, 101);
-				double c = Mth.clamp((n - 0.5) * 3.2, 0, 1) * Math.sin(y / (double) h * Math.PI);
-				img.setPixelRGBA(x, y, abgr(255, 255, 255, (int) (c * 225)));
+	/** Blocky Minecraft-style clouds: a seamless square tile of hard-edged white patches (it repeats across each face). */
+	private static NativeImage clouds(int size) {
+		NativeImage img = new NativeImage(size, size, true);
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				double n = fbm(x / (double) size, y / (double) size, 4, 4, 101);
+				img.setPixelRGBA(x, y, abgr(255, 255, 255, n > 0.56 ? 220 : 0));
 			}
 		}
 		return img;

@@ -25,7 +25,7 @@ public final class IronManAbilityFx {
 	public static final int FLARE = 9;
 	public static final int MISSILES = 10;
 	public static final int ROCKET = 11;
-	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (the hand is picked 50/50 per shot, ability.RepulsorArm). */
+	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (hands alternate per shot, ability.RepulsorArm). */
 	public static final int REPULSOR_LEFT = 12;
 	/** v0.14.27 (agent C): the Shift+R repulsor dash ({@code IronManDash}). */
 	public static final int DASH = 20;
@@ -332,7 +332,7 @@ public final class IronManAbilityFx {
 
 	// v0.17.7 (user) Mk VI Suitcase moveset (ability.era1.EraTwoMk6Moves): an upgraded Mk III -- client IronManMk6Pose /
 	// IronManMk6Visuals / IronManMk6FirstPerson. Numbered 260+ to stay clear of every other pose id.
-	/** R: a sharp palm snap on the aim (right / left -- the hand is picked 50/50 per shot). */
+	/** R: a sharp palm snap on the aim (right / left -- hands alternate per shot). */
 	public static final int MK6_REPULSOR = 260;
 	public static final int MK6_REPULSOR_LEFT = 261;
 	/** Shift+R held: both palms forward together, spinning up (held). */

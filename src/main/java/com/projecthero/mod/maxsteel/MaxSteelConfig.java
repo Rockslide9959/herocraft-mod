@@ -222,4 +222,149 @@ public final class MaxSteelConfig {
 	 */
 	public static final int STRENGTH_RESISTANCE_AMPLIFIER = 0;
 	public static final int STRENGTH_RESISTANCE_TICKS = 60;
+
+	// ---------------------------------------------------------------- v0.17.7 revamp: the Turbo Mode wheel kit
+	// Every number below is a PLACEHOLDER -- the user sets the damage. City tier: melee 11-14, abilities 11-15, top hit 30.
+	/** Hold V this long (ticks) to open the Turbo Mode wheel; a shorter tap is the mode's utility move. */
+	public static final int MODE_WHEEL_TICKS = 6;
+
+	// mode switch costs / drains (Base is free)
+	public static final float CANNON_MODE_ACTIVATION_COST = 14f;
+	public static final float CANNON_MODE_DRAIN_PER_SEC = 2f;
+	public static final float SPIKE_ACTIVATION_COST = 10f;
+	public static final float SPIKE_DRAIN_PER_SEC = 2f;
+	public static final float SCUBA_ACTIVATION_COST = 6f;
+	public static final float SCUBA_DRAIN_PER_SEC = 1f;
+
+	// Base
+	public static final float COMBO_DAMAGE = 11f;
+	public static final float COMBO_FINISHER_DAMAGE = 14f;
+	public static final int COMBO_WINDOW_TICKS = 24;
+	public static final int COMBO_STEP_COOLDOWN_TICKS = 6;
+	public static final int COMBO_FINISHER_COOLDOWN_TICKS = 30;
+	public static final float UPPERCUT_DAMAGE = 12f;
+	public static final int UPPERCUT_COOLDOWN_TICKS = 80;
+	public static final float UPPERCUT_COST = 6f;
+	public static final float BASH_DAMAGE = 12f;
+	public static final int BASH_COOLDOWN_TICKS = 60;
+	public static final float BASH_COST = 5f;
+	public static final int LEAP_COOLDOWN_TICKS = 30;
+	public static final float LEAP_COST = 4f;
+	public static final int SCAN_COOLDOWN_TICKS = 200;
+	public static final int SCAN_TICKS = 160;
+	public static final double SCAN_RADIUS = 32.0;
+
+	// Strength
+	public static final float HEAVY_PUNCH_COST = 8f;
+	public static final float THROW_DAMAGE = 13f;
+	public static final int THROW_COOLDOWN_TICKS = 100;
+	public static final float THROW_COST = 8f;
+	public static final float TACKLE_DAMAGE = 12f;
+	public static final int TACKLE_COOLDOWN_TICKS = 60;
+	public static final float TACKLE_COST = 6f;
+	public static final int BRACE_TICKS = 80;
+	public static final int BRACE_COOLDOWN_TICKS = 240;
+	public static final float BRACE_DAMAGE_REDUCTION = 0.60f;
+
+	// Speed
+	public static final float FLURRY_HIT_DAMAGE = 4f;
+	public static final int FLURRY_HITS = 5;
+	public static final int FLURRY_COOLDOWN_TICKS = 80;
+	public static final float FLURRY_COST = 8f;
+	public static final float TORNADO_DAMAGE = 11f;
+	public static final double TORNADO_RADIUS = 6.0;
+	public static final int TORNADO_COOLDOWN_TICKS = 120;
+	public static final float TORNADO_COST = 10f;
+	public static final float SLIDE_DAMAGE = 11f;
+	public static final int SLIDE_COOLDOWN_TICKS = 60;
+	public static final float SLIDE_COST = 5f;
+	public static final float SPEED_LOCK_EXTRA_DRAIN_PER_SEC = 2f;
+
+	// Flight
+	public static final float DIVE_DAMAGE = 14f;
+	public static final double DIVE_RADIUS = 4.0;
+	public static final int DIVE_COOLDOWN_TICKS = 100;
+	public static final float DIVE_COST = 8f;
+	public static final float WING_SLASH_DAMAGE = 12f;
+	public static final int WING_SLASH_COOLDOWN_TICKS = 60;
+	public static final float WING_SLASH_COST = 6f;
+	public static final float BARRAGE_BOLT_DAMAGE = 5f;
+	public static final int BARRAGE_BOLTS = 6;
+	public static final int BARRAGE_COOLDOWN_TICKS = 120;
+	public static final float BARRAGE_COST = 12f;
+	public static final int AFTERBURNER_COOLDOWN_TICKS = 40;
+	public static final float AFTERBURNER_COST = 5f;
+
+	// Stealth
+	public static final float BACKSTAB_DAMAGE = 12f;
+	/** Backstab from cloak multiplies by this (still capped at {@link #MAX_HIT}). */
+	public static final float BACKSTAB_CLOAK_MULTIPLIER = 2.0f;
+	public static final int BACKSTAB_COOLDOWN_TICKS = 60;
+	public static final float TAKEDOWN_DAMAGE = 6f;
+	public static final int TAKEDOWN_STUN_TICKS = 60;
+	public static final int TAKEDOWN_COOLDOWN_TICKS = 160;
+	public static final float TAKEDOWN_COST = 8f;
+	public static final int DECOY_TICKS = 160;
+	public static final int DECOY_COOLDOWN_TICKS = 400;
+	public static final float DECOY_COST = 12f;
+	public static final double SHADOW_STEP_DISTANCE = 8.0;
+	public static final int SHADOW_STEP_COOLDOWN_TICKS = 50;
+	public static final float SHADOW_STEP_COST = 5f;
+
+	// Cannon
+	public static final float CANNON_SLAM_DAMAGE = 14f;
+	public static final double CANNON_SLAM_RADIUS = 5.0;
+	public static final int CANNON_SLAM_COOLDOWN_TICKS = 100;
+	public static final float CANNON_SLAM_COST = 10f;
+	public static final float CANNONBALL_MIN_DAMAGE = 14f;
+	public static final float CANNONBALL_FULL_DAMAGE = 30f;
+	public static final double CANNONBALL_RADIUS = 4.0;
+	public static final int CANNONBALL_MAX_CHARGE_TICKS = 40;
+	public static final int CANNONBALL_FLIGHT_TICKS = 24;
+	public static final double CANNONBALL_SPEED = 2.2;
+	public static final int CANNONBALL_COOLDOWN_TICKS = 200;
+	public static final float CANNONBALL_MIN_COST = 15f;
+	public static final float CANNONBALL_FULL_COST = 45f;
+	public static final int RECOIL_HOP_COOLDOWN_TICKS = 40;
+	public static final float RECOIL_HOP_COST = 4f;
+	public static final int VENT_COOLDOWN_TICKS = 400;
+	public static final double VENT_RADIUS = 4.0;
+
+	// Spike
+	public static final float LASH_DAMAGE = 12f;
+	public static final double LASH_RANGE = 7.0;
+	public static final int LASH_COOLDOWN_TICKS = 20;
+	public static final float LASH_COST = 3f;
+	public static final double GRAPPLE_RANGE = 20.0;
+	public static final float GRAPPLE_DAMAGE = 6f;
+	public static final int GRAPPLE_COOLDOWN_TICKS = 100;
+	public static final float GRAPPLE_COST = 6f;
+	public static final float BURST_DAMAGE = 13f;
+	public static final double BURST_RADIUS = 4.0;
+	public static final int BURST_COOLDOWN_TICKS = 120;
+	public static final float BURST_COST = 10f;
+	public static final double SWING_RANGE = 28.0;
+	public static final int SWING_COOLDOWN_TICKS = 20;
+	public static final float SWING_COST = 3f;
+	public static final int SPIKE_GUARD_TICKS = 100;
+	public static final int SPIKE_GUARD_COOLDOWN_TICKS = 300;
+	public static final float SPIKE_GUARD_THORNS = 4f;
+
+	// Scuba
+	public static final float TORPEDO_DAMAGE = 12f;
+	public static final int TORPEDO_COOLDOWN_TICKS = 60;
+	public static final float TORPEDO_COST = 5f;
+	public static final double SONAR_RADIUS = 32.0;
+	public static final int SONAR_TICKS = 120;
+	public static final int SONAR_COOLDOWN_TICKS = 200;
+	public static final float SONAR_COST = 4f;
+	public static final float VORTEX_TICK_DAMAGE = 3f;
+	public static final double VORTEX_RADIUS = 4.0;
+	public static final int VORTEX_TICKS = 60;
+	public static final int VORTEX_COOLDOWN_TICKS = 200;
+	public static final float VORTEX_COST = 10f;
+	public static final int JET_SURGE_COOLDOWN_TICKS = 30;
+	public static final float JET_SURGE_COST = 3f;
+	public static final int PRESSURE_SEAL_TICKS = 400;
+	public static final int PRESSURE_SEAL_COOLDOWN_TICKS = 900;
 }
