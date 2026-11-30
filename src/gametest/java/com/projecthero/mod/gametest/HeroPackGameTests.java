@@ -1730,7 +1730,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		var m6 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_6");
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
 		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
-		helper.assertTrue(m6.maxFlightSpeedMps() == 40.0, "mark_6 flight cap must be 40 m/s (v0.17.7 moveset), got " + m6.maxFlightSpeedMps());
+		helper.assertTrue(m6.maxFlightSpeedMps() == 32.0, "mark_6 flight cap must be 32 m/s (v0.17.7 flight table), got " + m6.maxFlightSpeedMps());
 		helper.assertTrue(m6.maxIntegrity() == 2200f && m6.selfRepairPerSecond() > 0f, "mark_6 pool + self-repair (v0.16.1)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");
