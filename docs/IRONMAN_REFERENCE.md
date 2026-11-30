@@ -4157,3 +4157,54 @@ snapping; 2:16.2 the body stands without its helmet; 2:16.6-2:17.0 the helmet pi
   player, `mk3_threequarter` over a Mk III. Harness `scratchpad/HulkbusterVeronicaHarness.v0177.java.txt`, installer
   `scratchpad/v0177/hb_veronica_harness.js`, encoder `scratchpad/v0177/hb_veronica_films.js`. The side-by-side with the film frames is
   kept in the scratch folder only (film frames never go in the repo).
+
+
+## v0.17.7 -- old portable forms removed, Mk VIII / Mk IX Sentry Mode, Stow Suit at the platform (user)
+
+**Old portable forms removed** (user: "remove every instance of it"). The Mk VI briefcase (`mark_v_suitcase`), Mk VII backpack
+(`centurion_backpack`), Mk VIII thruster pack (`space_thruster_pack`, with `ThrusterPackFlight` and its pack flight) and Mk IX heat case
+(`mark_9_heat_case`) are gone: their `PortableForms` entries, `PortableDeploy` deploy / fold / pack / backpack code, the
+`IronManSuitUpManager` case suit-up / fold (`beginSuitUpFromCase` / `beginSuitDownToCase` / `packIntoCase`, `transitionToCase /
+FromCase / Portable`), `SummonType.SUITCASE_ITEM`, `SuitUpType.SUITCASE_MOVIE`, Shift+right-click packing of loose pieces (only the
+Hulkbuster's send-to-orbit is left), the platform's pack / unpack (`packSuitcase` / `storeSuitcase`, `PackStart` / `UnpackStart`,
+the side pack tab, menu button 3), the props (`BackpackProp`, `Mk6BriefcaseProp`, `Mk9HeatCaseProp`, `MarkVSuitcase*` GeckoLib item),
+`IRON_MAN_BACK_PACK` / `IRON_MAN_PACK_TANKS`, the recipes, the HUD / I page / Guidebook text and lang keys, and their tests
+(`IronManPortableFormGameTests`, `IronManBackpackFormGameTests`, `IronManMk9HeatCaseGameTests`, `IronManPlatformPackGameTests`).
+The Mk VI is a normal Era II suit now (`MECHANICAL_REMOTE` / `FLYING_SET`: called, worn like armour, Gantry). Kept: the Mk III / Mk V /
+Mk VI attache fold, the Hulkbuster's drop crate (the only real `PortableForm` left). `PortableForms` keeps the retired pose-kind slots
+(`retire(n)`) so the crate and the attache forms keep their synced pose kinds (crate 106, attache unfold 110 / fold 113).
+* **Migration:** the four ids stay registered as `item.RetiredSuitFormItem` (the Black Panther legacy pattern: no recipe, not in the
+  creative tab, hidden from JEI, "Old Mk VI Briefcase" etc.). In a player's inventory (armour / offhand too) it turns into the suit's
+  four armour pieces -- the stacks it held, stamped with the pack's integrity / energy, or a fresh suit for a never-used one; the first
+  piece takes its slot, the rest go to the inventory or the feet (`convertAll`; stacks in chests convert when picked up). A platform
+  saved mid pack / unpack ignores the old keys: the pieces were on the rack, so the suit just stands there.
+* Quick call (`IronManSuitCall.callBest`): with the Mk VI callable, a suit on a platform bound to you beats one on an unclaimed
+  platform, and a registry record whose chunk is loaded but holds no such suit is dropped.
+
+**Mk VIII / Mk IX Sentry Mode** (`ability/era1/SentryShiftC`): Shift + hold C (`HOLD_TICKS` = the Mk VII's 10) steps out into the
+shared three-mode sentry; `EraOneMk7Moves.MODE_SENTRY_SUITS` = Mk VII, Mk VI, `mark_vii`, `mark_9`; `ownsShiftC` / `shiftCKey` /
+`holdingShiftC` route the two suits to `SentryShiftC` (HUD SENTRY cell, I page `sentryLines`, unsuited C / Sneak+C, right-click walk-in
+all follow). Guns (`IronManSentryEntity.engageSpaceOrInferno`): Mk VIII Repulsor Blast 16 every 1.5 s and a Solar Lance shot
+(`EraTwoMk8Moves.sentryLance`, 2 x the lance tick = 20, 30 in sunlight at the sentry, piercing, beam kind 31, a one-tick bolt so no
+BeamClash) every 3 s past 6 blocks; Mk IX Fire Blast (`IronManMark9.sentryFireBlast`, 21 + fire, splash 8 within 2, no heat) every
+1.2 s. Hold C / plain C keep their moves. Tests: `IronManSentryMk89GameTests`, `IronManRetiredFormsGameTests`.
+
+**Stow Suit** (user: "an arm should go onto a piece of the armour and stay on the center of it ... fold to the center ... a compact
+piece ... puts the armour piece onto the suit platform ... 2 pieces at once"). Platform screen tab "Stow Suit" (`STOW_BUTTON` 9, shown
+by `IronManSuitPlatformMenu.offersStow` while you wear a suit and the rack is empty and idle) -> `IronManSuitPlatformBlockEntity.beginStow`
+(refusals: busy, holds a suit, not yours, no suit, the Hulkbuster, mid suit-up / fold / flight, too far, the spot blocked). The player is
+teleported to `stowSpot()` (1.35 in front of the pad, facing it) and frozen. Timetable `fabricator.PlatformStow` (121 ticks): arms rise
+0-8; per piece a 50-tick window (reach 10, fold 14, carry 16, unfold 10); right arm chest (8) then legs (58), left arm helmet (11) then
+boots (61). At `takeAt(slot)` the real stack leaves the armour slot for the rack, stamped with the live integrity / energy; at the end
+all racked pieces get one stamp. Saved as `StowAge` / `StowFor` / `StowSuit` / `StowMask` / `StowTaken` (resumes like the intake).
+Safety: logout finishes at once (`PlatformStow.initialize` DISCONNECT -> `finishStowNow`); dead / other dimension / pushed more than
+2.5 from the spot ends it where it is (racked stays racked, worn stays worn); a broken platform releases the freeze
+(`releaseStrayFreeze`). Abilities (`PortableDeploy.running`) and armour slots (`IronManHandEquip.locked`) are locked meanwhile.
+`intakeStart` / `stowStart` use a `NO_START` sentinel (a young world's game time made `Math.max(1, ...)` clamp the age).
+Client `client.ironman.PlatformStowClient` (FACING frame): arms at scale 0.85 reach to `bodyGrip(slot)`; the worn piece is hidden from
+the grip (`hidesWorn`: `IronManSuitReveal` transparent texture, glow layer, skin overlay bare) and drawn on a stand squashing toward the
+jaws while four plates of its own texture swing shut into a 0.26 block (`drawFoldBlock`); carried on an arc; on the rack the plates open
+and the piece grows to the rack scale. Lang `screen.projecthero.suit_platform.stow(_tip)`, `message.projecthero.suit_platform.stow_*`,
+`projecthero.ironman_page.wear.stow`, Guidebook platform body. Tests: `IronManPlatformStowGameTests`. Harness
+`scratchpad/PlatformStowHarness.v0177.java.txt` (`platform_stow_harness.js` / `platform_stow_films.js`); films
+`docs/screenshots/v0177/platform_stow/`.
