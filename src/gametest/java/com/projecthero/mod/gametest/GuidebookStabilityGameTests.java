@@ -298,6 +298,13 @@ public class GuidebookStabilityGameTests implements FabricGameTest {
 			}
 		}
 		helper.assertTrue(ironMan >= 0 && "in_progress".equals(listedUnder.get(ironMan)), "Iron Man is In progress (v0.17.7, user)");
+		int maxSteel = -1;
+		for (int i = 0; i < all.size(); i++) {
+			if ("projecthero.guide.max_steel".equals(HeroPackGuide.titleKey(i))) {
+				maxSteel = i;
+			}
+		}
+		helper.assertTrue(maxSteel >= 0 && "in_progress".equals(listedUnder.get(maxSteel)), "Max Steel is In progress (v0.17.7, user)");
 		int[] bc = HeroPackGuide.balancedCount();
 		helper.assertTrue(bc[0] == Rebalance.BALANCED.size() && bc[1] == powers, "balancedCount " + bc[0] + " / " + bc[1]);
 		boolean aka = false;
