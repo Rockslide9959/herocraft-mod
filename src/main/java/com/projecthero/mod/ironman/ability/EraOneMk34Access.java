@@ -94,6 +94,11 @@ public final class EraOneMk34Access {
 		return IronManComicFx.hit(p, e, damage);
 	}
 
+	/** v0.17.7 (user) Mk IX: a fire hit that also sets it burning for {@code fireTicks} (never the owner / squad / pets). */
+	public static boolean burn(ServerPlayer p, LivingEntity e, float damage, int fireTicks) {
+		return IronManComicFx.burn(p, e, damage, fireTicks);
+	}
+
 	public static void shove(LivingEntity e, Vec3 from, double strength, double up) {
 		IronManComicFx.shove(e, from, strength, up);
 	}

@@ -2318,7 +2318,7 @@ public class IronManSentryEntity extends Entity {
 	/**
 	 * v0.17.7 (user): the Mk VIII / Mk IX sentry's guns (in range, in sight, its fire cooldown done). Mk VIII: a Solar Lance shot
 	 * ({@code EraTwoMk8Moves.sentryLance}) every 3 s at a target past 6 blocks, else a Repulsor Blast (16) every 1.5 s. Mk IX: its
-	 * Fire Blast ({@code IronManMark9.sentryFireBlast}, 21 + fire, splash 8) every 1.2 s.
+	 * Fire Blast ({@code EraTwoMk9Moves.sentryFireBlast}, 18 + fire, splash 8) every 1.2 s.
 	 */
 	private void engageSpaceOrInferno(ServerLevel level, ServerPlayer owner, LivingEntity t, Vec3 origin, Vec3 end) {
 		boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId());
@@ -2328,7 +2328,7 @@ public class IronManSentryEntity extends Entity {
 			fireCooldown = MIN_SHOT_COOLDOWN;
 			IronManSounds.play(this, IronManSounds.LASER, 0.8f, 1.7f);
 		} else {
-			int kind = mk8 ? 0 : com.projecthero.mod.ironman.ability.IronManMark9.SENTRY_BEAM_KIND;
+			int kind = mk8 ? 0 : com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SENTRY_BEAM_KIND;
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, kind);
 			for (ServerPlayer viewer : level.players()) {
 				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
@@ -2340,8 +2340,8 @@ public class IronManSentryEntity extends Entity {
 				fireCooldown = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SENTRY_REPULSOR_TICKS;
 				IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 1.0f);
 			} else {
-				com.projecthero.mod.ironman.ability.IronManMark9.sentryFireBlast(owner, origin, t);
-				fireCooldown = com.projecthero.mod.ironman.ability.IronManMark9.SENTRY_BLAST_TICKS;
+				com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.sentryFireBlast(owner, origin, t);
+				fireCooldown = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SENTRY_BLAST_TICKS;
 				level.playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.BLAZE_SHOOT,
 						net.minecraft.sounds.SoundSource.NEUTRAL, 0.9f, 0.85f);
 			}
