@@ -32,6 +32,37 @@ public class MartianRaiderEntity extends SpaceHostile {
 		this.xpReward = 8;
 	}
 
+	/**
+	 * A leap at the target that keeps the same height and reach in low gravity: vanilla's fixed 0.4 / 0.35 b/t launch would carry
+	 * a Raider ten blocks up and twenty across at Mars's 0.38 g, so both parts are scaled by sqrt(gravity).
+	 */
+	static final class LowGravityLeapGoal extends LeapAtTargetGoal {
+		private final net.minecraft.world.entity.Mob mob;
+		private final float yd;
+
+		LowGravityLeapGoal(net.minecraft.world.entity.Mob mob, float yd) {
+			super(mob, yd);
+			this.mob = mob;
+			this.yd = yd;
+		}
+
+		@Override
+		public void start() {
+			LivingEntity t = mob.getTarget();
+			if (t == null) {
+				return;
+			}
+			double g = Math.max(0.05, com.projecthero.mod.space.SpaceGravity.factor(mob.level(), mob.getX(), mob.getY(), mob.getZ()));
+			double k = Math.sqrt(Math.min(1.0, g));
+			net.minecraft.world.phys.Vec3 v = mob.getDeltaMovement();
+			net.minecraft.world.phys.Vec3 flat = new net.minecraft.world.phys.Vec3(t.getX() - mob.getX(), 0, t.getZ() - mob.getZ());
+			if (flat.lengthSqr() > 1.0e-7) {
+				flat = flat.normalize().scale(0.4 * k).add(v.scale(0.2));
+			}
+			mob.setDeltaMovement(flat.x, yd * k, flat.z);
+		}
+	}
+
 	public static AttributeSupplier.Builder createAttributes() {
 		return Monster.createMonsterAttributes()
 				.add(Attributes.MAX_HEALTH, 26.0)
@@ -44,7 +75,7 @@ public class MartianRaiderEntity extends SpaceHostile {
 
 	@Override
 	protected void registerCombatGoals() {
-		goalSelector.addGoal(2, new LeapAtTargetGoal(this, 0.35f));
+		goalSelector.addGoal(2, new LowGravityLeapGoal(this, 0.35f));
 		goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.15, false));
 	}
 
