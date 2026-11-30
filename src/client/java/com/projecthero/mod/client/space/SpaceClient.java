@@ -25,8 +25,8 @@ import org.joml.Vector3f;
  * {@code SpaceOverworldSkyMixin}), the seamless-hand-off flag ({@code SpaceSeamlessScreenMixin}) and the HUD ({@link SpaceHud}).
  *
  * <pre>
- *   overworld Y 320..6500  vanilla sky + the space layers fading in (navy, black, stars, the Earth curve, the planets)
- *   overworld Y 6500+      the space sky only -- identical to space's at the hand-off line
+ *   overworld Y 320..3900  vanilla sky + the space layers fading in (navy, black, stars, the Earth curve, the planets)
+ *   overworld Y 3900+      the space sky only -- identical to space's at the hand-off line
  *   space                  black, stars, Milky Way, a hard white sun, the Earth below, the planets at their coordinates
  *   Moon                   black sky, the Earth hanging overhead with phases, a hard sun
  *   Mars                   butterscotch day sky / brown-black night, a small sun with a blue halo, two tiny moons, dusty haze
@@ -175,7 +175,7 @@ public final class SpaceClient {
 	// ---------------------------------------------------------------- the overworld above the build limit
 
 	/**
-	 * The overworld sky above Y 320: {@code full} = vanilla's sky is skipped (Y 6500+) and the space sky drawn whole; otherwise the
+	 * The overworld sky above Y 320: {@code full} = vanilla's sky is skipped (Y 3900+) and the space sky drawn whole; otherwise the
 	 * space layers go over vanilla's at their fades. Below Y 320 this is never called, so the game looks exactly vanilla.
 	 */
 	public static void renderOverworld(Matrix4f view, Matrix4f proj, float pt, Camera camera, boolean full) {

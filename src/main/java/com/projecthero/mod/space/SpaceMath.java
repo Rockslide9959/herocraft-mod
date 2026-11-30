@@ -7,18 +7,18 @@ import net.minecraft.world.phys.Vec3;
  * the gametests can check them without the datapack dimensions (GameTestServer has none).
  *
  * <h2>The space frame</h2>
- * Space ({@code projecthero:space}, Y 0..1024) sits on top of the Earth: below its Y 0 is the overworld's Y 10,000. Leaving
- * Earth at overworld (x, 10000, z) puts you at space ({@link #wrap}(x), {@link #SPACE_ARRIVAL_Y}, {@link #wrap}(z)), so every
+ * Space ({@code projecthero:space}, Y 0..1024) sits on top of the Earth: below its Y 0 is the overworld's Y 6,000. Leaving
+ * Earth at overworld (x, 6000, z) puts you at space ({@link #wrap}(x), {@link #SPACE_ARRIVAL_Y}, {@link #wrap}(z)), so every
  * base on Earth comes up within {@link #WRAP_HALF} blocks of the solar system's centre and the Moon is about a minute away.
  * Coming back down, the overworld X/Z is your entry point plus how far you moved in space, 1:1 ({@link #unwrap}).
  */
 public final class SpaceMath {
 	/** Overworld Y where the hand-off to space happens. */
-	public static final double EARTH_SPACE_Y = 10_000.0;
+	public static final double EARTH_SPACE_Y = 6_000.0; // v0.17.7 (user): "lower the height from 10k to 6k"
 	/** Space Y you arrive at from Earth (a few blocks above the space floor, so you don't bounce straight back). */
 	public static final double SPACE_ARRIVAL_Y = 8.0;
 	/** Overworld Y you arrive at from space (a few blocks below the hand-off line). */
-	public static final double EARTH_ARRIVAL_Y = 9_992.0;
+	public static final double EARTH_ARRIVAL_Y = EARTH_SPACE_Y - 8.0; // v0.17.7: just under the hand-off line (5,992)
 	/** Below this space Y you fall back to Earth. */
 	public static final double SPACE_FLOOR_Y = 0.0;
 	/** Earth coordinates are folded into a window this many blocks either side of the space origin. */
@@ -29,7 +29,7 @@ public final class SpaceMath {
 	/** The overworld sky starts changing above the build limit. */
 	public static final double SKY_START_Y = 320.0;
 
-	/** The rendered Earth: a sphere this big whose top is the overworld's Y 0 (space Y -10,000). */
+	/** The rendered Earth: a sphere this big whose top is the overworld's Y 0 (space Y -6,000). */
 	public static final double EARTH_RADIUS = 64_000.0;
 	/** The Earth's centre in space coordinates. */
 	public static final Vec3 EARTH_CENTRE = new Vec3(0, -EARTH_SPACE_Y - EARTH_RADIUS, 0);
@@ -78,7 +78,7 @@ public final class SpaceMath {
 	}
 
 	/**
-	 * Altitude above the Earth's surface (the overworld's Y 0) for the HUD and the skies: the overworld Y on Earth, 10,000 + Y in
+	 * Altitude above the Earth's surface (the overworld's Y 0) for the HUD and the skies: the overworld Y on Earth, 6,000 + Y in
 	 * space. NaN elsewhere.
 	 */
 	public static double earthAltitude(boolean overworld, boolean space, double y) {
@@ -104,47 +104,50 @@ public final class SpaceMath {
 		return t * t * (3 - 2 * t);
 	}
 
-	/** Sky blue to deep navy, Y 320 -> 2000. */
+	/** Sky blue to deep navy, Y 320 -> 1200 (v0.17.7: the climb is 6,000, every band scaled x0.6). */
 	public static float navyFade(double y) {
-		return (float) smooth(SKY_START_Y, 2000, y);
+		return (float) smooth(SKY_START_Y, 1200, y);
 	}
 
-	/** Navy to black, Y 2000 -> 6000. */
+	/** Navy to black, Y 1200 -> 3600. */
 	public static float blackFade(double y) {
-		return (float) smooth(2000, 6000, y);
+		return (float) smooth(1200, 3600, y);
 	}
 
-	/** Stars in daylight and the hard white sun, Y 2000 -> 6000. */
+	/** Stars in daylight and the hard white sun, Y 1200 -> 3600. */
 	public static float starFade(double y) {
-		return (float) smooth(2000, 6000, y);
+		return (float) smooth(1200, 3600, y);
 	}
 
-	/** The curved Earth below the world edge, Y 1600 -> 4500. */
+	/** The curved Earth below the world edge, Y 960 -> 2700. */
 	public static float earthFade(double y) {
-		return (float) smooth(1600, 4500, y);
+		return (float) smooth(960, 2700, y);
 	}
 
-	/** The Moon and the planets as discs, Y 5000 -> 7500. */
+	/** The Moon and the planets as discs, Y 3000 -> 4500. */
 	public static float planetFade(double y) {
-		return (float) smooth(5000, 7500, y);
+		return (float) smooth(3000, 4500, y);
 	}
 
-	/** The fog thins out, Y 320 -> 2000. */
+	/** The fog thins out, Y 320 -> 1200. */
 	public static float fogThin(double y) {
-		return (float) smooth(SKY_START_Y, 2000, y);
+		return (float) smooth(SKY_START_Y, 1200, y);
 	}
+
+	/** v0.17.7: the air starts thinning here on Earth (was 3000 with the 10,000 climb). */
+	public static final double AIR_THIN_START_Y = 1800.0;
 
 	/** Vanilla's own sky is fully covered above this altitude (the overworld draws only the space sky). */
 	public static boolean fullSpaceSky(double y) {
-		return y >= 6500;
+		return y >= 3900;
 	}
 
-	/** Air thinness on Earth: 0 up to Y 3000, linear to 1 (none) at Y 10,000. */
+	/** Air thinness on Earth: 0 up to Y 1800, linear to 1 (none) at Y 6,000. */
 	public static float earthAirThinness(double y) {
-		if (y <= 3000) {
+		if (y <= AIR_THIN_START_Y) {
 			return 0f;
 		}
-		return (float) Math.min(1.0, (y - 3000) / (EARTH_SPACE_Y - 3000));
+		return (float) Math.min(1.0, (y - AIR_THIN_START_Y) / (EARTH_SPACE_Y - AIR_THIN_START_Y));
 	}
 
 	// ---------------------------------------------------------------- planets: arrival and departure

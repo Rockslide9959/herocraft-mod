@@ -105,7 +105,8 @@ public class OmnitrixAutoGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	// its own batch: a neighbouring test's zombie that targets this mock player is a fight, and a fight outranks the dial
+	@GameTest(template = EMPTY_STRUCTURE, batch = "omnitrixauto_dial")
 	public void autoPicksForFallingFireAndTheDial(GameTestHelper helper) {
 		ServerPlayer p = human(helper);
 		String dial = Omnitrix.state(p).selected;

@@ -655,7 +655,10 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		HellflameMoves.prominenceBurn(p);
 		int n = HellflameMoves.prominenceForTest(p, true);
 		helper.assertTrue(n == 1, "the detonation hit");
-		near(helper, taken(z, 300), 300 * HellflameConfig.BOSS_MAX_FRACTION_PER_HIT, "a boss takes at most 10% (45 x 1.3 is capped)");
+		// v0.17.7 City tier: the blast is 23 now (was 45), so on a 300-health target x1.3 stays under the 10% boss cap
+		float hit = taken(z, 300);
+		helper.assertTrue(hit >= HellflameConfig.PROM_BLAST_DAMAGE * 0.9f && hit <= 300 * HellflameConfig.BOSS_MAX_FRACTION_PER_HIT + EPS,
+				"the blast lands whole and never past the 10% boss cap, took " + hit);
 		helper.assertTrue(HellflameMoves.burntOut(p) && Hellflame.burntOut(p), "burnt out");
 		helper.assertTrue(HellflameMoves.coolDown(p) == -1 && Quirks.overloaded(p), "Heat Vent is refused while burnt out");
 		helper.assertTrue(QuirkKits.of(Quirk.HELLFLAME).keyLocked(p, AbilitySlot.SLOT_5, false), "the HUD shows the keys locked");
