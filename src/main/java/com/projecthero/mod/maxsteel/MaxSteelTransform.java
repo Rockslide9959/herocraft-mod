@@ -254,6 +254,9 @@ public final class MaxSteelTransform {
 			case SPEED -> MaxSteelConfig.SPEED_ACTIVATION_COST;
 			case FLIGHT -> MaxSteelConfig.FLIGHT_ACTIVATION_COST;
 			case STEALTH -> MaxSteelConfig.STEALTH_ACTIVATION_COST;
+			case CANNON -> MaxSteelConfig.CANNON_MODE_ACTIVATION_COST;
+			case SPIKE -> MaxSteelConfig.SPIKE_ACTIVATION_COST;
+			case SCUBA -> MaxSteelConfig.SCUBA_ACTIVATION_COST;
 			default -> 0f;
 		};
 	}
