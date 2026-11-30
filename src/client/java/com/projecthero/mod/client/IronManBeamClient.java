@@ -84,7 +84,11 @@ public final class IronManBeamClient {
 				? new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1.0f, 0.05f, 0.05f), 0.7f)
 				: ParticleTypes.END_ROD;
 		ParticleOptions spark = redLaser ? ParticleTypes.FLAME
-				: beam.kind() == 0 ? ParticleTypes.ELECTRIC_SPARK : beam.kind() == 12 ? ParticleTypes.FLAME : ParticleTypes.GLOW; // v0.16.7: Mk IX Fire Blast
+				: beam.kind() == 0 ? ParticleTypes.ELECTRIC_SPARK : beam.kind() == 12 ? ParticleTypes.FLAME // v0.16.7: Mk IX Fire Blast
+				// v0.17.7 (user): the Mk V's red Repulsor Blast throws red sparks
+				: beam.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR
+						? new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1.0f, 0.15f, 0.1f), 0.8f)
+				: ParticleTypes.GLOW;
 
 		// v0.14.26: a real rendered beam (IronManAbilityVisuals) instead of a dense particle line -- a few sparks remain
 		com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(a, b, beam.kind());

@@ -180,6 +180,13 @@ public final class ModNetworking {
 				case TOGGLE_FACEPLATE -> com.projecthero.mod.ironman.IronManFaceplate.toggle(context.player());
 				// v0.17.7 round 2 (user): the Mk IV Hydro Boost (double-tap sprint while sprint-flying underwater; re-validated)
 				case HYDRO_BOOST -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.requestWaterBoost(context.player());
+				// v0.17.7 (user): the Mk V's Shift+hold C picker (re-validated in EraOneMk5Cloak)
+				case MK5_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
+						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.SUITCASE);
+				case MK5_CLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
+						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK);
+				case MK5_DECLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
+						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.DECLOAK);
 			}
 		});
 

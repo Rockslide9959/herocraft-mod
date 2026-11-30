@@ -401,7 +401,8 @@ public final class IronManBattleDamage {
 		}
 		RandomSource rnd = level.getRandom();
 		for (Player p : level.players()) {
-			if (p.isInvisible() || p.distanceToSqr(mc.player) > 48 * 48) {
+			if (p.isInvisible() || com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(p) // v0.17.7 (user): Mk V Cloak
+					|| p.distanceToSqr(mc.player) > 48 * 48) {
 				continue;
 			}
 			int tier = tierOf(p);

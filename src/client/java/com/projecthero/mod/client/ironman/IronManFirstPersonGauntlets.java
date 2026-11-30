@@ -161,9 +161,23 @@ public final class IronManFirstPersonGauntlets {
 			int full = LightTexture.FULL_BRIGHT;
 			float[] palm = palm(setId); // {inner face x, fist end y} of this design, right arm
 			float palmX = right ? palm[0] : -palm[0]; // palm = the inner face of the hand
-			IronManBoxes.glowQuad(pose, glow, 0, right ? 1 : -1, palmX, 8.6f, 0f, 1.25f, full, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+			// v0.17.7 (user: the Mk V's Repulsor Blast is red, "hand glow" included): the Mk V's palm repulsors glow red
+			boolean mk5 = "mark_v".equals(setId);
+			IronManBoxes.glowQuad(pose, glow, 0, right ? 1 : -1, palmX, 8.6f, 0f, 1.25f, full, OverlayTexture.NO_OVERLAY, mk5 ? 0xFFFF4A3A : 0xFFFFFFFF);
 			float endX = right ? -1f : 1f;
-			IronManBoxes.glowQuad(pose, glow, 1, 1, endX, palm[1], 0f, 1.1f, full, OverlayTexture.NO_OVERLAY, 0xE0FFFFFF);
+			IronManBoxes.glowQuad(pose, glow, 1, 1, endX, palm[1], 0f, 1.1f, full, OverlayTexture.NO_OVERLAY, mk5 ? 0xE0FF4A3A : 0xE0FFFFFF);
+			if (mk5) {
+				// firing the Repulsor Blast from this hand: a big red flare on the palm for a few ticks
+				IronManAbilityPose.Play play = IronManAbilityPose.current(player);
+				if (play != null && (play.anim() == (right ? com.projecthero.mod.ironman.IronManAbilityFx.MK5_BLAST
+						: com.projecthero.mod.ironman.IronManAbilityFx.MK5_BLAST_LEFT))) {
+					float k = 1f - Math.min(1f, IronManAbilityPose.age(play) / 6f);
+					if (k > 0f) {
+						IronManBoxes.glowQuad(pose, glow, 0, right ? 1 : -1, palmX + (right ? 0.06f : -0.06f), 8.6f, 0f, 3.2f * k, full,
+								OverlayTexture.NO_OVERLAY, (Math.round(0xC0 * k) << 24) | 0xFF2A1E);
+					}
+				}
+			}
 			// v0.16.7 (user) flight VFX: while flying the palm repulsor burns -- a big flickering suit-tinted halo on the palm
 			// and the fist end, so first-person flight reads too (not the Stealth's air jets, not the Mk II's boot hover)
 			com.projecthero.mod.ironman.IronManFlightLook.ThrusterStyle st = com.projecthero.mod.ironman.IronManFlightLook.style(setId);

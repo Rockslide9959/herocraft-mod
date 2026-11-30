@@ -240,6 +240,21 @@ public final class ModAttachments {
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
 	/**
+	 * v0.17.7 (user): the Mk V Stealth's CLOAK ({@code EraOneMk5Cloak}) -- the worn suit is not drawn, the wearer looks like a
+	 * normal player. Not persisted (a relog decloaks); synced to everyone so every viewer stops drawing the armour.
+	 */
+	public static final AttachmentType<Boolean> IRON_MAN_MK5_CLOAKED = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_mk5_cloaked"),
+			builder -> builder.initializer(() -> false)
+					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
+
+	/** v0.17.7 (user): damage taken while cloaked (the cloak breaks at 20), synced to the wearer only for the HUD chip. */
+	public static final AttachmentType<Float> IRON_MAN_MK5_CLOAK_TAKEN = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_mk5_cloak_taken"),
+			builder -> builder.initializer(() -> 0f)
+					.syncWith(ByteBufCodecs.FLOAT, AttachmentSyncPredicate.targetOnly()));
+
+	/**
 	 * v0.15.4: the Iron Man mob highlight's on/off state, synced to the WEARER ONLY ({@code targetOnly}). The server's
 	 * truth stays {@code TonyStarkState#mobHighlightOn}, but that state is synced to every player (other clients render
 	 * battle damage / flight poses from it), so {@code TonyStarkState#SYNC_CODEC} always sends the highlight as off and

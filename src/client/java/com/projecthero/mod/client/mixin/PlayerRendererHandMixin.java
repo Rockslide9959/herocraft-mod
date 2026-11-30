@@ -85,6 +85,9 @@ public abstract class PlayerRendererHandMixin {
 		if (!(chest.getItem() instanceof SuperheroArmorItem piece)) {
 			return;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)) {
+			return; // v0.17.7 (user): the Mk V's Cloak -- your own bare arm and sleeve, no gauntlet
+		}
 		// The Punisher tactical vest is deliberately "clothing only" -- bare forearms, no gauntlet.
 		// Its texture has no data at the shared crimson_vanguard arm UVs, so drawing the armoured
 		// forearm here was rendering a flat grey sleeve over the hand. Let the vanilla hand show.

@@ -34,9 +34,9 @@ import net.minecraft.world.phys.Vec3;
  * ambush power, quiet everything.
  * <pre>
  *   R        Air Repulsor        6, a quiet compressed-air puff (clear ripple rings, no glow); pushes back; keeps camo
- *   Shift+R  Repulsor Blast      8, a weaker normal repulsor blast -- visible and loud: BREAKS camo
- *   G        Silent Takedown     14 at melee reach (28 from behind or on an unaware mob; from behind also a 2 s stun); keeps camo
- *   Shift+G  Silenced Darts      3 darts x 4 + Slowness II 3 s + Weakness 3 s; silent small projectiles; keeps camo
+ *   Shift+R  Repulsor Blast      8, a weaker RED repulsor blast (1 s cooldown) -- visible and loud: BREAKS camo
+ *   G        Silent Takedown     15 at melee reach (30 from behind or on an unaware mob; from behind also a 2 s stun); keeps camo
+ *   Shift+G  Silenced Darts      3 darts x 8 + Slowness II 3 s + Weakness 3 s; silent small projectiles; keeps camo
  *   Z        Holo Decoy          a hologram of you in the Mk V that WALKS away along your look (~1 block/s) for 8 s; hostiles go for it
  *   Shift+Z  Phantom Strike      ULTIMATE: invisible, blink between up to 5 targets marked by the Scan (else the 5 nearest hostiles
  *                                within 16) for 20 each (no ambush x2), then back where you started (~2 s)
@@ -46,6 +46,8 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+V  Signal Jammer       a 6 s field (radius 8): hostiles inside lose their target and cannot take one; mob projectiles fizzle
  *   C        Smoke Pellet        tap: a small 5 s smoke cloud (the Mk I's cloud + its hide rule)
  *   hold C   Reactor Overload    held 1 s: the next hit x2 (the shared overload) -- breaks camo
+ *   Shift+hold C  Suitcase / Cloak  a two-option picker ({@link EraOneMk5Cloak}): fold into the Mk III's attache case, or CLOAK
+ *                                (the suit goes invisible, you look like yourself; 20 damage taken reveals it); held again: decloak
  * </pre>
  * Passives (in {@link EraOneMk5Stealth}): silent (no steps / vibrations, the old mixins), quiet clear-air flight, AMBUSH (the
  * first hit on a mob that is not targeting you does x2, once per mob per {@link #AMBUSH_REARM_TICKS}), and mobs notice you from
@@ -78,15 +80,22 @@ public final class EraOneMk5Moves {
 	public static final double AIR_LIFT = 0.2;
 	public static final String BLAST_ID = "e1mk5_repulsor_blast";
 	public static final float BLAST_DAMAGE = 8f;
-	public static final int BLAST_COOLDOWN_TICKS = 3 * 20;
+	/** v0.17.7 (user): 1 s (was 3 s). */
+	public static final int BLAST_COOLDOWN_TICKS = 20;
 	public static final float BLAST_ENERGY = 8f;
 	public static final double BLAST_RANGE = 32.0;
 	public static final double BLAST_KNOCK = 0.6;
+	/**
+	 * v0.17.7 (user: "Repulsor Blast is red for the Mark 5"): its own beam kind -- a red bolt with a red palm flare (client
+	 * {@code IronManAbilityVisuals} / {@code IronManMk5Visuals}).
+	 */
+	public static final int BEAM_RED_REPULSOR = 22;
 
 	// ------------------------------------------------------------------ G: Silent Takedown / Silenced Darts
 	public static final String TAKEDOWN_ID = "e1mk5_silent_takedown";
-	public static final float TAKEDOWN_DAMAGE = 14f;
-	/** From behind or on an unaware mob: x2 (= 28). The ambush x2 never stacks on top. */
+	/** v0.17.7 (user): 15 (was 14). */
+	public static final float TAKEDOWN_DAMAGE = 15f;
+	/** From behind or on an unaware mob: x2 (= 30). The ambush x2 never stacks on top. */
 	public static final float TAKEDOWN_MULT = 2f;
 	/** From behind: also a stun (no AI, no target) this long. */
 	public static final int TAKEDOWN_STUN_TICKS = 2 * 20;
@@ -95,7 +104,8 @@ public final class EraOneMk5Moves {
 	public static final float TAKEDOWN_ENERGY = 10f;
 	public static final String DARTS_ID = "e1mk5_silenced_darts";
 	public static final int DART_COUNT = 3;
-	public static final float DART_DAMAGE = 4f;
+	/** v0.17.7 (user): 8 a dart (was 4); the 8 s cooldown is unchanged. */
+	public static final float DART_DAMAGE = 8f;
 	public static final int DART_SLOW_TICKS = 3 * 20;
 	public static final int DART_SLOW_AMPLIFIER = 1;
 	public static final int DART_WEAK_TICKS = 3 * 20;
@@ -170,6 +180,7 @@ public final class EraOneMk5Moves {
 
 	private static final DustParticleOptions AIR = new DustParticleOptions(new org.joml.Vector3f(0.85f, 0.9f, 0.95f), 0.6f);
 	private static final DustParticleOptions SHADOW = new DustParticleOptions(new org.joml.Vector3f(0.08f, 0.1f, 0.13f), 1.1f);
+	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(1.0f, 0.12f, 0.08f), 0.9f);
 	private static final DustParticleOptions CYAN = new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1.0f), 0.7f);
 
 	private EraOneMk5Moves() {
@@ -177,6 +188,7 @@ public final class EraOneMk5Moves {
 
 	static void init() {
 		EraOneMk5Stealth.initialize();
+		EraOneMk5Cloak.initialize(); // v0.17.7 (user): Shift+hold C -- the suitcase / cloak picker
 		EraOneMk3Moves.tap(AIR_ID, (p, suit, m) -> airRepulsor(p));
 		EraOneMk3Moves.tap(BLAST_ID, (p, suit, m) -> repulsorBlast(p));
 		EraOneMk3Moves.tap(TAKEDOWN_ID, (p, suit, m) -> silentTakedown(p));
@@ -321,9 +333,9 @@ public final class EraOneMk5Moves {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), BLAST_RANGE);
-		EraOneMk34Access.beam(p, from, dir, BLAST_RANGE, 0.6, false, EraOneMk34Access.BEAM_REPULSOR, BLAST_DAMAGE, BLAST_KNOCK);
+		EraOneMk34Access.beam(p, from, dir, BLAST_RANGE, 0.6, false, BEAM_RED_REPULSOR, BLAST_DAMAGE, BLAST_KNOCK);
 		ServerLevel level = IronManComicMk5Access.level(p);
-		level.sendParticles(ParticleTypes.END_ROD, from.x, from.y, from.z, 4, 0.05, 0.05, 0.05, 0.05);
+		level.sendParticles(RED, from.x, from.y, from.z, 6, 0.06, 0.06, 0.06, 0.0); // v0.17.7 (user): a red muzzle flash
 		level.sendParticles(ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
 		IronManComicMk5Access.pose(p, left ? IronManAbilityFx.MK5_BLAST_LEFT : IronManAbilityFx.MK5_BLAST, IronManAbilityFx.MK5_BLAST_TICKS);
 		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_BLAST, 1.0f, 1.0f + p.getRandom().nextFloat() * 0.1f);

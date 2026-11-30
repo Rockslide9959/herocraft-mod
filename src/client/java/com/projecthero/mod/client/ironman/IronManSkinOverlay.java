@@ -26,6 +26,9 @@ public final class IronManSkinOverlay {
 		if (player.level() == null) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)) {
+			return true; // v0.17.7 (user): the Mk V's Cloak -- no suit drawn, the whole skin (hat, jacket, sleeves, trousers) shows
+		}
 		IronManSuitFx fx = IronManSuitFx.of(player);
 		int kind = fx.poseKind();
 		float age = fx.poseAge(player.level().getGameTime(), 0f);
