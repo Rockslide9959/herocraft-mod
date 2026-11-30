@@ -100,6 +100,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.ironman.suit.IronManManualSuitUp.initialize(); // v0.15.11: hand-built suit-up safety hooks
 		com.projecthero.mod.ironman.suit.PortableDeploy.initialize(); // v0.16.7 (user) Era II: portable-form safety hooks
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.initialize(); // v0.17.7 (user): Mk VIII / Mk IX Sentry Mode hold
+		com.projecthero.mod.ironman.fabricator.PlatformStow.initialize(); // v0.17.7 (user): the Suit Platform stow (logout finishes it)
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity.initialize(); // v0.16.7 (user): finish a mid-air build on logout
 		com.projecthero.mod.ironman.HulkbusterInnerSuit.initialize(); // v0.16.7 (user): the suit worn under a Hulkbuster (death drop)
 		ModEntityTypes.initialize();

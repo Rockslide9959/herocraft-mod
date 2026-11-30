@@ -173,6 +173,31 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 	// v0.17.7 (user): button 3 (the side pack tab: fold the racked suit into its briefcase / backpack / thruster pack / heat case)
 	// is retired with the portable forms.
 
+	/** v0.17.7 (user): menu button id of the side "Stow Suit" tab -- the arms take the worn suit off onto this rack. */
+	public static final int STOW_BUTTON = 9;
+
+	/**
+	 * v0.17.7 (user: "if player is wearing an armour ... an option to stow the suit away should pop up in the menu"): offer the Stow
+	 * Suit tab? While {@code player} wears an Iron Man piece (not the Hulkbuster) and this rack is empty and idle. The server re-checks
+	 * everything ({@link IronManSuitPlatformBlockEntity#stowRefusal}) when it is clicked.
+	 */
+	public boolean offersStow(Player player) {
+		String worn = com.projecthero.mod.ironman.IronManArmor.wornSuitId(player);
+		if (worn == null || com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(worn)) {
+			return false;
+		}
+		IronManSuitPlatformBlockEntity be = liveBE();
+		if (be != null && be.locked()) {
+			return false;
+		}
+		for (int i = 0; i < IronManSuitPlatformBlockEntity.SIZE; i++) {
+			if (!getSlot(i).getItem().isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** v0.16.7 (user): the racked suit's id (the block entity's, else read off the synced slots), or null. */
 	public String rackedSuitId() {
 		IronManSuitPlatformBlockEntity be = liveBE();
@@ -236,6 +261,17 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 						.withStyle(net.minecraft.ChatFormatting.GOLD), true);
 			}
 			return packed;
+		}
+		if (player instanceof ServerPlayer sp && id == STOW_BUTTON) {
+			// v0.17.7 (user): the arms take the worn suit off, two pieces at a time, onto this rack (PlatformStow)
+			String why = access.evaluate((level, pos) -> level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be
+					? be.beginStow(sp) : "message.projecthero.suit_platform.stow_busy", "message.projecthero.suit_platform.stow_busy");
+			if (why != null) {
+				sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(why).withStyle(net.minecraft.ChatFormatting.RED), true);
+				return false;
+			}
+			sp.closeContainer(); // step back and watch the arms work
+			return true;
 		}
 		// v0.16.7 (user): BRACELETS_BUTTON (2) is retired -- the platform hands out no bracelets any more
 		return false;

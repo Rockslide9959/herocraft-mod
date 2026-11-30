@@ -248,6 +248,7 @@
       "com.projecthero.mod.gametest.IronManFoldPolishGameTests",
       "com.projecthero.mod.gametest.IronManRetiredFormsGameTests",
       "com.projecthero.mod.gametest.IronManSentryMk89GameTests",
+      "com.projecthero.mod.gametest.IronManPlatformStowGameTests",
       "com.projecthero.mod.gametest.IronManDroneV01429GameTests",
       "com.projecthero.mod.gametest.IronManSentryV0159GameTests",
       "com.projecthero.mod.gametest.IronManSentryV01515GameTests",

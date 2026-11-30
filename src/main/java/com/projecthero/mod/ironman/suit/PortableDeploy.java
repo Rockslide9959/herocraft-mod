@@ -61,7 +61,8 @@ public final class PortableDeploy {
 	public static boolean running(ServerPlayer player) {
 		return com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(player) // v0.16.7 (user): the Hulkbuster crate fold
 				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player) // v0.17.7 (user): the attache unfold
-				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player); // and its fold (round 2)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player) // and its fold (round 2)
+				|| com.projecthero.mod.ironman.fabricator.PlatformStow.stowing(player); // v0.17.7 (user): a Suit Platform stowing the suit
 	}
 
 	/** Is {@code player} holding Shift+C toward a fold right now? */
