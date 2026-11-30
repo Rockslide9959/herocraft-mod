@@ -96,7 +96,13 @@ public final class IronManComicMoves {
 				// v0.17.7 (user): the Mk V's C (tap Smoke Pellet, hold Reactor Overload) pays inside
 				|| "e1mk5_smoke_pellet".equals(m.id())
 				// v0.17.7 (user): the Mk VI's C (tap Turbo Ram, hold Reactor Overload) pays inside
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id())
+				// v0.17.7 (user): the Mk VIII's C (tap Zero-G Field, hold Reactor Overload), Z (each wheel weapon checks and pays its own),
+				// the Gravity Tether (the shared beam checks on the latch, so the press that lets go always gets through) and the free wheel
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id())
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.TETHER_ID.equals(m.id())
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
@@ -200,21 +206,7 @@ public final class IronManComicMoves {
 			case "mk5_decoy_swap" -> decoySwap(p);
 			// ---------------- Mark 6 SILVER CENTURION
 			// ---------------- (v0.17.7 (user): the Mark 6 Silver Centurion moved to era1.EraOneMk7Moves)
-			case "mk7_repulsor" -> {
-				IronManComicFx.repulsor(p, d, 50.0, IronManComicFx.BEAM_REPULSOR);
-				yield true;
-			}
-			case "mk7_dash" -> IronManDash.start(p, d, 0f, 0);
-			// ---------------- Mark 7 SPACE
-			case "mk7_vacuum_missiles" -> vacuumMissiles(p, d);
-			case "mk7_orbital_strike" -> orbitalStrike(p, d);
-			case IronManSpaceBoost.MOVE -> IronManSpaceBoost.toggle(p); // v0.16.7 (user): replaces Booster Rockets
-			case "mk7_meteor_dive" -> meteorDive(p);
-			case "mk7_solar_beam" -> solarBeam(p, d);
-			case "mk7_solar_flare" -> burst360(p, 10.0, d, 1.4, true);
-			case "mk7_gravity_tether" -> tether(p, d);
-			case "mk7_zero_g_field" -> zeroG(p);
-			case "mk7_singularity" -> singularity(p, d); // v0.16.7 (user)
+			// ---------------- (v0.17.7 (user): the Mk VIII Space moved to era1.EraTwoMk8Moves)
 			// ---------------- Mark 8 HULKBUSTER
 			case "mk8_punch_combo" -> punchCombo(p, d);
 			case "mk8_rocket_fist" -> rocketFist(p, d);
@@ -1061,235 +1053,8 @@ public final class IronManComicMoves {
 		return true;
 	}
 
-	/** A 360-degree burst around the wearer (Overload Burst; Solar Flare also sets fire and blinds). */
-	private static boolean burst360(ServerPlayer p, double radius, float damage, double knock, boolean solar) {
-		ServerLevel level = IronManComicFx.level(p);
-		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		for (LivingEntity e : IronManComicFx.around(p, c, radius)) {
-			if (solar) {
-				IronManComicFx.burn(p, e, damage, 100);
-				IronManComicFx.control(e, MobEffects.BLINDNESS, 60, 0);
-			} else {
-				IronManComicFx.hit(p, e, damage);
-			}
-			IronManComicFx.shove(e, c, knock, 0.4);
-		}
-		for (int i = 1; i <= 3; i++) {
-			IronManComicFx.ring(level, c, radius * i / 3.0, solar ? ParticleTypes.FLAME : ParticleTypes.ELECTRIC_SPARK, 20 + i * 12);
-		}
-		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(solar ? ParticleTypes.LAVA : ParticleTypes.END_ROD, c.x, c.y, c.z, 30, 1.0, 1.0, 1.0, 0.2);
-		IronManComicFx.pose(p, IronManAbilityFx.COMIC_FLARE, 14);
-		IronManComicFx.soundAt(level, c, SoundEvents.GENERIC_EXPLODE, 1.0f, solar ? 1.3f : 0.9f);
-		return true;
-	}
-
-	// ================================================================== MARK 7 SPACE
-
-	private static boolean vacuumMissiles(ServerPlayer p, float damage) {
-		List<LivingEntity> targets = IronManComicFx.frontTargets(p, 48.0, 6);
-		IronManComicFx.pose(p, IronManAbilityFx.MISSILES, 20);
-		IronManComicFx.sound(p, IronManSounds.MISSILE_POD, 1.0f, 0.9f);
-		for (int i = 0; i < 6; i++) {
-			final int n = i;
-			IronManComicState.later(p, 1 + i * 2, w -> {
-				if (!IronManComicState.suited(w)) {
-					return;
-				}
-				Vec3 from = IronManComicFx.shoulder(w, n);
-				LivingEntity t = targets.isEmpty() ? null : targets.get(n % targets.size());
-				Vec3 dir = t != null ? IronManComicFx.centre(t).subtract(from).normalize().add(0, 0.2, 0).normalize()
-						: w.getLookAngle().add(0, 0.15, 0).normalize();
-				IronManMissileEntity m = IronManComicFx.missile(w, from, dir, 1.0, damage, damage * 0.4f, 1.4f).withVacuum();
-				if (t != null && t.isAlive()) {
-					m.withTarget(t);
-				} else {
-					m.withHoming();
-				}
-				IronManComicFx.spawn(w, m);
-				IronManSounds.play(w, IronManSounds.MISSILE_LAUNCH, 0.7f, 1.0f + (n % 3) * 0.1f);
-			});
-		}
-		return true;
-	}
-
-	private static boolean orbitalStrike(ServerPlayer p, float damage) {
-		Vec3 at = IronManComicFx.groundAt(p, IronManComicFx.aimPoint(p, 64.0));
-		ServerLevel level = IronManComicFx.level(p);
-		IronManComicFx.ring(level, at.add(0, 0.2, 0), 5.0, new DustParticleOptions(new org.joml.Vector3f(1f, 0.2f, 0.2f), 1.5f), 36);
-		IronManComicFx.pose(p, IronManAbilityFx.COMIC_SKY, 20);
-		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 1.0f, 0.8f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.orbital"), true);
-		for (int i = 0; i < 6; i++) {
-			IronManComicState.later(p, 1 + i * 5, w -> IronManComicFx.ring(IronManComicFx.level(w), at.add(0, 0.2, 0), 5.0,
-					new DustParticleOptions(new org.joml.Vector3f(1f, 0.2f, 0.2f), 1.5f), 36));
-		}
-		for (int i = 0; i < 12; i++) {
-			IronManComicState.later(p, 30 + i * 5, w -> {
-				double a = w.getRandom().nextDouble() * Math.PI * 2;
-				double r = Math.sqrt(w.getRandom().nextDouble()) * 5.0;
-				Vec3 hit = at.add(Math.cos(a) * r, 0, Math.sin(a) * r);
-				Vec3 from = hit.add(0, 32, 0);
-				IronManMissileEntity m = IronManComicFx.missile(w, from, new Vec3(0, -1, 0), 2.0, damage, damage * 0.55f, 1.8f);
-				IronManComicFx.spawn(w, m);
-			});
-		}
-		return true;
-	}
-
-	private static boolean meteorDive(ServerPlayer p) {
-		Vec3 ground = groundFar(p, 64.0);
-		double height = p.getY() - ground.y;
-		if (p.onGround() || height < 4.0) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.dive_too_low"), true);
-			return false;
-		}
-		Rt r = IronManComicState.rt(p);
-		r.diving = true;
-		r.diveStartY = p.getY();
-		r.diveStart = p.level().getGameTime();
-		if (IronManFlight.isFlying(p)) {
-			IronManFlight.setFlying(p, false);
-		}
-		Vec3 look = p.getLookAngle();
-		IronManComicFx.launch(p, new Vec3(look.x * 0.6, -3.0, look.z * 0.6));
-		IronManComicFx.sound(p, IronManSounds.SUPERSONIC, 1.2f, 0.7f);
-		return true;
-	}
-
-	static void tickDive(ServerPlayer p, IronManSuit suit, Rt r) {
-		ServerLevel level = IronManComicFx.level(p);
-		IronManAbilityFx.hold(p, IronManAbilityFx.COMIC_DIVE);
-		p.resetFallDistance();
-		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 6, 0.3, 0.6, 0.3, 0.02);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.5, p.getZ(), 3, 0.3, 0.6, 0.3, 0.02);
-		boolean landed = p.onGround() || p.isInWater() || p.level().getGameTime() - r.diveStart > 100;
-		if (!landed) {
-			if (p.getDeltaMovement().y > -2.5) {
-				IronManComicFx.launch(p, new Vec3(p.getDeltaMovement().x, -3.0, p.getDeltaMovement().z));
-			}
-			return;
-		}
-		r.diving = false;
-		double fallen = Math.max(0.0, r.diveStartY - p.getY());
-		IronManComicKit.Move m = IronManComicKit.byId("mk7_meteor_dive");
-		float damage = meteorDamage(m == null ? 15f : m.damage(), fallen);
-		double radius = Math.min(8.0, 4.0 + fallen * 0.08);
-		Vec3 c = p.position();
-		for (LivingEntity e : IronManComicFx.around(p, c.add(0, 0.5, 0), radius)) {
-			IronManComicFx.hit(p, e, damage);
-			IronManComicFx.shove(e, c, 1.6, 0.8);
-		}
-		IronManComicFx.groundRing(level, c, radius * 0.5, 20);
-		IronManComicFx.groundRing(level, c, radius, 28);
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, 20, radius * 0.3, 0.2, radius * 0.3, 0.1);
-		IronManComicFx.soundAt(level, c, SoundEvents.GENERIC_EXPLODE, 1.6f, 0.6f);
-		IronManComicFx.pose(p, IronManAbilityFx.GROUND_POUND, 12);
-	}
-
-	/** The ground up to {@code reach} blocks straight below (or the position itself with none). */
-	private static Vec3 groundFar(ServerPlayer p, double reach) {
-		Vec3 from = p.position();
-		var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, from.subtract(0, reach, 0),
-				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.ANY, p));
-		return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? from.subtract(0, reach, 0) : hit.getLocation();
-	}
-
-	/** The Meteor Dive's impact: {@code base} + 1.5 per block fallen, capped at 80. */
-	public static float meteorDamage(float base, double fallen) {
-		return (float) Math.min(80.0, base + 1.5 * fallen);
-	}
-
-	private static boolean solarBeam(ServerPlayer p, float damage) {
-		boolean sun = p.level().isDay() && p.level().canSeeSky(p.blockPosition().above());
-		float dmg = sun ? damage * 1.5f : damage;
-		Vec3 from = IronManComicFx.chest(p);
-		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 50);
-		List<LivingEntity> hits = IronManComicFx.beam(p, from, dir, 50.0, 1.3, true, IronManComicFx.BEAM_SOLAR, dmg, 1.0);
-		for (LivingEntity e : hits) {
-			e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), sun ? 80 : 40));
-		}
-		IronManComicFx.pose(p, IronManAbilityFx.UNIBEAM, 16);
-		IronManComicFx.sound(p, IronManSounds.UNIBEAM_CHARGE, 1.0f, sun ? 1.4f : 1.0f);
-		return true;
-	}
-
-	private static boolean tether(ServerPlayer p, float damage) {
-		LivingEntity t = IronManComicFx.target(p, 30.0);
-		if (t == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.no_target"), true);
-			return false;
-		}
-		boolean boss = com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(t);
-		IronManComicFx.hit(p, t, damage);
-		Rt r = IronManComicState.rt(p);
-		startHold(p, r, HoldKind.TETHER, t, boss ? 30 : 4 * 20);
-		r.holdAnchor = t.position().add(0, 3.0, 0);
-		IronManComicFx.pose(p, IronManAbilityFx.COMIC_MAGNET, 12);
-		IronManComicFx.sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 0.6f);
-		return true;
-	}
-
-	/**
-	 * Singularity: a gravity grenade pitched up to 24 blocks. It lands, drags every enemy within
-	 * {@link #SINGULARITY_PULL_RADIUS} into its centre for 1.5 s, then implodes for the move's damage in 4.5 blocks.
-	 */
-	public static final double SINGULARITY_RANGE = 24.0;
-	public static final double SINGULARITY_PULL_RADIUS = 7.0;
-	public static final int SINGULARITY_LAND = 6;
-	public static final int SINGULARITY_IMPLODE = 38;
-
-	private static boolean singularity(ServerPlayer p, float damage) {
-		Vec3 from = IronManComicFx.palm(p);
-		Vec3 at = IronManComicFx.aimPoint(p, SINGULARITY_RANGE);
-		IronManComicFx.pose(p, IronManAbilityFx.COMIC_SINGULARITY, 14);
-		IronManComicFx.sound(p, SoundEvents.ENDER_EYE_LAUNCH, 1.0f, 0.6f);
-		// the orb's flight: a dark streak along the throw
-		for (int i = 1; i <= SINGULARITY_LAND; i++) {
-			final double f0 = (i - 1) / (double) SINGULARITY_LAND;
-			final double f1 = i / (double) SINGULARITY_LAND;
-			IronManComicState.later(p, i, w -> IronManComicFx.line(IronManComicFx.level(w), from.lerp(at, f0).add(0, Math.sin(f0 * Math.PI) * 1.5, 0),
-					from.lerp(at, f1).add(0, Math.sin(f1 * Math.PI) * 1.5, 0), ParticleTypes.REVERSE_PORTAL, 4.0));
-		}
-		IronManComicState.later(p, SINGULARITY_LAND, w -> IronManComicFx.soundAt(IronManComicFx.level(w), at, SoundEvents.BEACON_ACTIVATE, 1.2f, 0.4f));
-		// the pull: every 2 ticks, enemies dragged in, a shrinking ring and a dark core
-		for (int t = SINGULARITY_LAND + 2; t < SINGULARITY_IMPLODE; t += 2) {
-			final double k = (t - SINGULARITY_LAND) / (double) (SINGULARITY_IMPLODE - SINGULARITY_LAND);
-			IronManComicState.later(p, t, w -> {
-				ServerLevel level = IronManComicFx.level(w);
-				for (LivingEntity e : IronManComicFx.around(w, at, SINGULARITY_PULL_RADIUS)) {
-					if (!com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(e)) {
-						IronManComicFx.pull(e, at, 0.35);
-					}
-				}
-				IronManComicFx.ring(level, at, SINGULARITY_PULL_RADIUS * (1.0 - k) + 0.6, ParticleTypes.REVERSE_PORTAL, 24);
-				level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.3, at.z, 3, 0.15, 0.15, 0.15, 0.0);
-				level.sendParticles(ParticleTypes.PORTAL, at.x, at.y + 0.3, at.z, 10, 1.2, 1.2, 1.2, -0.6);
-			});
-		}
-		IronManComicState.later(p, SINGULARITY_IMPLODE, w -> {
-			ServerLevel level = IronManComicFx.level(w);
-			for (LivingEntity e : IronManComicFx.around(w, at, 4.5)) {
-				IronManComicFx.hit(w, e, damage);
-				IronManComicFx.shove(e, at, 0.4, 0.6);
-			}
-			level.sendParticles(ParticleTypes.FLASH, at.x, at.y + 0.3, at.z, 1, 0, 0, 0, 0);
-			level.sendParticles(ParticleTypes.SONIC_BOOM, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
-			level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 0.3, at.z, 30, 0.2, 0.2, 0.2, 0.35);
-			IronManComicFx.soundAt(level, at, SoundEvents.GENERIC_EXPLODE, 1.0f, 0.5f);
-			IronManComicFx.soundAt(level, at, SoundEvents.BEACON_DEACTIVATE, 1.2f, 0.5f);
-		});
-		return true;
-	}
-
-	private static boolean zeroG(ServerPlayer p) {
-		Vec3 at = IronManComicFx.groundAt(p, IronManComicFx.aimPoint(p, 30.0));
-		IronManComicState.area(p, AreaKind.ZERO_G, at, 6.0, 6 * 20);
-		IronManComicFx.pose(p, IronManAbilityFx.COMIC_MAGNET, 12);
-		IronManComicFx.soundAt(IronManComicFx.level(p), at, SoundEvents.BEACON_ACTIVATE, 1.0f, 0.5f);
-		return true;
-	}
+	// (v0.17.7 (user): the old comic Mk VIII moves -- vacuum missiles, orbital strike, meteor dive, solar beam / flare, gravity tether,
+	// singularity, zero-g field -- are gone; the suit's own moveset is era1.EraTwoMk8Moves)
 
 	// ================================================================== MARK 8 HULKBUSTER
 	// Every move plays its clip on the Hulkbuster body (IronManAbilityFx.HB_*, client IronManHulkbusterAnimatable) and lands

@@ -256,13 +256,22 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	@Override
 	public void renderCubesOfBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer,
 			int packedLight, int packedOverlay, int colour) {
-		// v0.17.7 (user) Mk IV round 3: the Hydro's glass dome lifting off for the eject / swung open on the standing suit / going back
-		// on after the climb in -- the helmet's other cubes as usual (back doors and all), the dome cube moved (IronManMk4DomeClient)
-		if (!bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem dm
+		// v0.17.7 (user: "make the bowl on the head fall off the player forwards ... it gets put back on when going back inside"): the
+		// Hydro's glass dome tipping forward off the head / off the head altogether (lying in front of the standing suit, rising back
+		// on) -- the helmet's other cubes as usual (back doors and all), the dome cube tipped or left out (IronManMk4DomeClient);
+		// a loose dome (GlassDomeRenderer) draws ONLY the dome cube
+		boolean domeOnly = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeOnly;
+		if (domeOnly || !bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem dm
 				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(dm.armorSetId()) && "helmet".equals(bone.getName())) {
+			int idx = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeIndex(bone);
+			if (domeOnly) {
+				if (idx >= 0 && !bone.isHidden()) {
+					renderCube(poseStack, bone.getCubes().get(idx), buffer, packedLight, packedOverlay, colour);
+				}
+				return;
+			}
 			float open = com.projecthero.mod.client.ironman.IronManMk4DomeClient.open(getCurrentEntity());
-			int idx = open > 0.001f ? com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeIndex(bone) : -1;
-			if (idx >= 0) {
+			if (idx >= 0 && (open > 0.001f || open < 0f)) {
 				java.util.List<software.bernie.geckolib.cache.object.GeoCube> cubes = bone.getCubes();
 				software.bernie.geckolib.cache.object.GeoCube dome = cubes.remove(idx);
 				try {
@@ -270,10 +279,12 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				} finally {
 					cubes.add(idx, dome);
 				}
-				poseStack.pushPose();
-				com.projecthero.mod.client.ironman.IronManMk4DomeClient.apply(poseStack, open);
-				renderCube(poseStack, dome, buffer, packedLight, packedOverlay, colour);
-				poseStack.popPose();
+				if (open > 0f) {
+					poseStack.pushPose();
+					com.projecthero.mod.client.ironman.IronManMk4DomeClient.apply(poseStack, open);
+					renderCube(poseStack, dome, buffer, packedLight, packedOverlay, colour);
+					poseStack.popPose();
+				}
 				return;
 			}
 		}

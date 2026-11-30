@@ -20,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 
@@ -36,6 +37,12 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 	private static final Map<StandingSuitEntity, ArmorStand> STANDS = new WeakHashMap<>();
 	/** The readout shows within this distance. */
 	private static final double READOUT_RANGE = 8.0;
+	/** A first-person camera this close (horizontally) to the suit's middle is inside it: it is not drawn then. */
+	private static final double CAMERA_CLEAR = 0.55;
+	/** For its first {@link #LAUNCH_TICKS} (the eject launch) the berth is wider, so the first-person view never has the back of
+	 * the helmet filling it while the wearer flies clear; its readout waits that long too. */
+	private static final double LAUNCH_CLEAR = 1.0;
+	private static final int LAUNCH_TICKS = 10;
 
 	public StandingSuitRenderer(EntityRendererProvider.Context context) {
 		super(context);
@@ -44,7 +51,7 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 
 	@Override
 	public void render(StandingSuitEntity e, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
-		if (e.level() == null) {
+		if (e.level() == null || handedOverAndWorn(e) || cameraInside(e, partialTick)) {
 			return;
 		}
 		ArmorStand stand = STANDS.computeIfAbsent(e, StandingSuitRenderer::makeStand);
@@ -76,7 +83,8 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 		dispatcher.setRenderShadow(false);
 		IronManSentryClient.openDegBySlot = open;
 		IronManSentryClient.dark = !lit;
-		IronManMk4DomeClient.standOpen = e.domeOpen(); // v0.17.7 Mk IV round 3: the glass dome stays swung open while it stands
+		// v0.17.7 (user): a standing Mk IV's glass dome is not on its helmet -- it lies on the ground in front (GlassDomeRenderer)
+		IronManMk4DomeClient.standOpen = e.hasDome() ? IronManMk4DomeClient.HIDDEN : 0f;
 		IronManBattleDamage.renderingIntegrity = Mth.clamp(e.integrity() / Math.max(1f, e.maxIntegrity()), 0f, 1f);
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
@@ -92,10 +100,43 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 		super.render(e, entityYaw, partialTick, pose, buffers, packedLight);
 	}
 
+	/**
+	 * v0.17.7 (user: the wearer showed without armour for a frame or two after the climb in): the server keeps a handed-over stand
+	 * for a few ticks ({@code StandingSuitEntity#HANDOVER_TICKS}); it is drawn until the wearer's own armour is there on this client
+	 * and not a frame longer, so exactly one suit shows at every frame whichever packet lands first.
+	 */
+	private static boolean handedOverAndWorn(StandingSuitEntity e) {
+		if (!e.handedOver()) {
+			return false;
+		}
+		String id = e.suitId();
+		return e.level().getEntity(e.entererId()) instanceof LivingEntity wearer
+				&& wearer.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a
+				&& a.suitId().equals(id);
+	}
+
+	/**
+	 * v0.17.7 (user: at the eject the first-person camera was briefly inside the standing suit): the stand spawns where the wearer
+	 * stood and the launch takes a tick or two to carry the camera out, so a camera inside its body never draws it (the same holds
+	 * for anyone walking through it, and for the last steps of a first-person climb in).
+	 */
+	private static boolean cameraInside(StandingSuitEntity e, float partialTick) {
+		var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+		if (!camera.isInitialized() || camera.isDetached()) {
+			return false;
+		}
+		var c = camera.getPosition();
+		double dx = c.x - Mth.lerp(partialTick, e.xo, e.getX());
+		double dz = c.z - Mth.lerp(partialTick, e.zo, e.getZ());
+		double dy = c.y - Mth.lerp(partialTick, e.yo, e.getY());
+		double clear = e.tickCount < LAUNCH_TICKS ? LAUNCH_CLEAR : CAMERA_CLEAR; // the launch: a wider berth while the wearer flies clear
+		return dx * dx + dz * dz < clear * clear && dy > -0.2 && dy < e.getBbHeight() + 0.3;
+	}
+
 	/** "Mk I -- Integrity 64%" over the suit for anyone close (not while it is being climbed into). */
 	private void readout(StandingSuitEntity e, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
 		var cam = Minecraft.getInstance().getCameraEntity();
-		if (cam == null || e.entering() || cam.distanceToSqr(e) > READOUT_RANGE * READOUT_RANGE || Minecraft.getInstance().options.hideGui) {
+		if (cam == null || e.entering() || e.tickCount < LAUNCH_TICKS * 2 || cam.distanceToSqr(e) > READOUT_RANGE * READOUT_RANGE || Minecraft.getInstance().options.hideGui) {
 			return;
 		}
 		String id = e.suitId();

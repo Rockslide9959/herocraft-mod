@@ -275,6 +275,16 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		registration.addItemStackInfo(mk6, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_2"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_2.picker"));
+		// v0.17.7 (user): the Mk VIII Space armour's own moveset -- one info page for its four pieces
+		java.util.List<ItemStack> space = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+				space.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_vii", t)));
+			}
+		}
+		registration.addItemStackInfo(space, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.wheel"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.passives"));
 	}
 
 	@Override

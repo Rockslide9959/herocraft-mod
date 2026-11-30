@@ -119,6 +119,20 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("standing_suit"));
 
+	/**
+	 * v0.17.7 (user): the Mk IV's glass dome while it is off the head -- falling off forwards at the eject, lying in front of the
+	 * standing suit, rising back onto the head after the climb in. Only drawn (never an item); not saved (the stand lays it again).
+	 */
+	public static final EntityType<com.projecthero.mod.ironman.crate.GlassDomeEntity> GLASS_DOME = register("glass_dome",
+			EntityType.Builder.<com.projecthero.mod.ironman.crate.GlassDomeEntity>of(
+					com.projecthero.mod.ironman.crate.GlassDomeEntity::new, MobCategory.MISC)
+					.sized(0.6f, 0.58f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.noSave()
+					.build("glass_dome"));
+
 	/** v0.17.7 (user): the Mk I's Shift+V Scrap Mine (arms after 1 s, bursts when a hostile steps near; never saved). */
 	public static final EntityType<ScrapMineEntity> SCRAP_MINE = register("scrap_mine",
 			EntityType.Builder.<ScrapMineEntity>of(ScrapMineEntity::new, MobCategory.MISC)

@@ -98,8 +98,22 @@ public class StandingSuitEntity extends Entity {
 	private static final EntityDataAccessor<Integer> ENTERER = SynchedEntityData.defineId(StandingSuitEntity.class, EntityDataSerializers.INT);
 	/** A cancelled entry's panels swinging shut again: ticks left (client draws it). */
 	private static final EntityDataAccessor<Integer> SHUTTING = SynchedEntityData.defineId(StandingSuitEntity.class, EntityDataSerializers.INT);
+	/**
+	 * v0.17.7 (user: the wearer showed WITHOUT armour for a frame or two after the climb in): ticks since the suit was handed to
+	 * the wearer, -1 before. The stand is not removed the moment the armour goes on: it stays (unusable, never saved) for
+	 * {@link #HANDOVER_TICKS}, so its removal always reaches the client AFTER the equipped armour, and the client draws it until the
+	 * wearer's own armour is there ({@code StandingSuitRenderer}) -- the suit never vanishes for a frame.
+	 */
+	private static final EntityDataAccessor<Integer> HANDOVER = SynchedEntityData.defineId(StandingSuitEntity.class, EntityDataSerializers.INT);
+	/** The handed-over stand lingers this long (server ticks) before it is removed. */
+	public static final int HANDOVER_TICKS = 5;
+	/** v0.17.7 (user): where the Mk IV's dome lies when the stand has to lay it again (no fallen one): this far in front. */
+	public static final double DOME_REST_AHEAD = 0.9;
 
 	private UUID owner;
+	/** v0.17.7 (user): the Mk IV's glass dome lying in front of it ({@link GlassDomeEntity}) and where it lies (local, saved). */
+	private UUID dome;
+	private double domeAhead = DOME_REST_AHEAD, domeSide, domeUp;
 	private int airborne;
 	/** The stacks have left (worn / packed / dropped): never drop them again. */
 	private boolean emptied;
@@ -129,6 +143,7 @@ public class StandingSuitEntity extends Entity {
 		builder.define(ENTRY, -1);
 		builder.define(ENTERER, -1);
 		builder.define(SHUTTING, 0);
+		builder.define(HANDOVER, -1);
 	}
 
 	// ------------------------------------------------------------------ data
@@ -198,12 +213,72 @@ public class StandingSuitEntity extends Entity {
 	}
 
 	/**
-	 * v0.17.7 (user) Mk IV round 3: how far this suit's glass dome is open (the renderer): a standing Mk IV keeps it swung open
-	 * behind the helmet the whole time (it came off before the eject and goes back on only once the wearer is inside again,
-	 * {@code EraOneEject#startDomeOn}); 0 for a suit without a dome or without its helmet.
+	 * v0.17.7 (user: "make the bowl on the head fall off the player forwards"): does this standing suit own a glass dome (a Mk IV
+	 * with its helmet)? Its dome is never drawn on the helmet while it stands: it lies on the ground in front of it
+	 * ({@link GlassDomeEntity}) until the climb in puts it back on the wearer's head.
 	 */
-	public float domeOpen() {
-		return com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suitId()) && stack(0).getItem() instanceof IronManArmorItem ? 1f : 0f;
+	public boolean hasDome() {
+		return com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suitId()) && stack(0).getItem() instanceof IronManArmorItem;
+	}
+
+	/** The dome lying in front of it, or null (none yet / not loaded). Server. */
+	public GlassDomeEntity domeEntity() {
+		if (dome == null || !(level() instanceof ServerLevel sl)) {
+			return null;
+		}
+		return sl.getEntity(dome) instanceof GlassDomeEntity d && d.isAlive() ? d : null;
+	}
+
+	/** The eject: adopt the dome that just fell off {@code p}'s head (or lay one in front if it never fell). */
+	public void adoptFallenDome(ServerPlayer p) {
+		if (!hasDome() || !(level() instanceof ServerLevel sl)) {
+			return;
+		}
+		GlassDomeEntity best = null;
+		for (GlassDomeEntity d : sl.getEntitiesOfClass(GlassDomeEntity.class, getBoundingBox().inflate(6))) {
+			if (d.isAlive() && d.falling() && p.getUUID().equals(d.ownerId()) && d.standId() == null) {
+				best = d;
+			}
+		}
+		if (best != null) {
+			best.linkTo(this);
+			dome = best.getUUID();
+		} else {
+			ensureDome(sl);
+		}
+	}
+
+	/** A Mk IV standing without its dome entity (after a reload, or an eject that skipped the dome move): lay it where it lay. */
+	private void ensureDome(ServerLevel sl) {
+		if (!hasDome() || handedOver() || domeEntity() != null) {
+			return;
+		}
+		GlassDomeEntity d = GlassDomeEntity.lying(sl, domeCentre(), getYRot(), stack(0), this);
+		dome = d.getUUID();
+	}
+
+	/** Where the dome lies (its centre), from the remembered local offset. */
+	private Vec3 domeCentre() {
+		Vec3 fwd = forward();
+		Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
+		return position().add(fwd.scale(domeAhead)).add(side.scale(domeSide)).add(0, domeUp + GlassDomeEntity.HALF, 0);
+	}
+
+	/** Remember where the (landed) dome lies, relative to the suit, for laying it again after a reload. */
+	private void trackDome(GlassDomeEntity d) {
+		if (!d.landed()) {
+			return;
+		}
+		Vec3 rel = d.position().subtract(position());
+		Vec3 fwd = forward();
+		domeAhead = rel.x * fwd.x + rel.z * fwd.z;
+		domeSide = rel.x * -fwd.z + rel.z * fwd.x;
+		domeUp = rel.y;
+	}
+
+	/** The suit has been handed to the wearer (the climb in is done) and this stand is about to go. */
+	public boolean handedOver() {
+		return entityData.get(HANDOVER) >= 0;
 	}
 
 	/** The entry's tick, -1 when nobody is getting in. */
@@ -449,6 +524,24 @@ public class StandingSuitEntity extends Entity {
 		if (!(level() instanceof ServerLevel sl)) {
 			return;
 		}
+		int handover = entityData.get(HANDOVER);
+		if (handover >= 0) {
+			// the suit is on the wearer: linger until that has surely reached every client, then go (see HANDOVER)
+			if (handover + 1 >= HANDOVER_TICKS) {
+				discard();
+			} else {
+				entityData.set(HANDOVER, handover + 1);
+			}
+			return;
+		}
+		if (hasDome()) {
+			GlassDomeEntity d = domeEntity();
+			if (d == null) {
+				ensureDome(sl);
+			} else {
+				trackDome(d);
+			}
+		}
 		if (getY() < sl.getMinBuildHeight() - 8) {
 			dropAsCrate(sl, true);
 			return;
@@ -537,9 +630,22 @@ public class StandingSuitEntity extends Entity {
 		IronManSounds.playAt(sl, at.x, at.y + 1.0, at.z, IronManSounds.POWER_UP, 0.8f, 0.8f);
 		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 16, 0.3, 0.5, 0.3, 0.1);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.suited").withStyle(ChatFormatting.AQUA), true);
-		// v0.17.7 (user) Mk IV round 3: the wearer is in -- now the glass dome swings over and seals on again
-		com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeOn(p);
-		discard();
+		// v0.17.7 (user: "then it gets put back on when going back inside the armour"): the wearer is in -- the dome lying in front
+		// rises off the ground and seats back onto the head, then seals (EraOneEject.startDomeOn)
+		if (com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(id)) {
+			GlassDomeEntity d = domeEntity();
+			if (d == null && stack(0).getItem() instanceof IronManArmorItem) {
+				d = GlassDomeEntity.lying(sl, domeCentre(), yaw, stack(0), this);
+			}
+			if (d != null) {
+				d.beginRise(p);
+			}
+			dome = null;
+			com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeOn(p);
+		}
+		// v0.17.7 (user): not discarded yet -- handed over; it lingers (drawn until the wearer's armour shows on the client), then goes
+		entityData.set(HANDOVER, 0);
+		entityData.set(SHUTTING, 0);
 	}
 
 	private void cancelEntry(ServerLevel sl, ServerPlayer p) {
@@ -581,6 +687,12 @@ public class StandingSuitEntity extends Entity {
 
 	@Override
 	public void remove(RemovalReason reason) {
+		// v0.17.7 (user: packed into a crate / picked up -> "the dome goes with it"): its glass dome lying in front goes too (it is
+		// only ever drawn; the helmet stack keeps the dome). Unloading also takes it -- the stand lays it again when it loads.
+		GlassDomeEntity d = domeEntity();
+		if (d != null && !d.rising()) {
+			d.discard();
+		}
 		// never lose the suit: killed / discarded any other way -> the Suit Crate item drops here
 		if (!emptied && reason.shouldDestroy() && level() instanceof ServerLevel sl) {
 			boolean any = false;
@@ -608,7 +720,12 @@ public class StandingSuitEntity extends Entity {
 
 	@Override
 	public boolean isPickable() {
-		return !isRemoved();
+		return !isRemoved() && !handedOver();
+	}
+
+	@Override
+	public boolean shouldBeSaved() {
+		return !emptied && super.shouldBeSaved(); // a handed-over stand (its stacks are on the wearer) must never come back from disk
 	}
 
 	@Override
@@ -629,6 +746,11 @@ public class StandingSuitEntity extends Entity {
 		}
 		owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
 		entityData.set(ENTRY, -1); // an entry never survives a reload: the wearer was put back on the ground
+		if (tag.contains("DomeAhead")) {
+			domeAhead = tag.getDouble("DomeAhead");
+			domeSide = tag.getDouble("DomeSide");
+			domeUp = tag.getDouble("DomeUp");
+		}
 	}
 
 	@Override
@@ -642,5 +764,8 @@ public class StandingSuitEntity extends Entity {
 		if (owner != null) {
 			tag.putUUID("Owner", owner);
 		}
+		tag.putDouble("DomeAhead", domeAhead);
+		tag.putDouble("DomeSide", domeSide);
+		tag.putDouble("DomeUp", domeUp);
 	}
 }

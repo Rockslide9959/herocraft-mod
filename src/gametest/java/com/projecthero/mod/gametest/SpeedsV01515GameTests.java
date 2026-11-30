@@ -78,7 +78,7 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 		h.assertTrue(flown(DirectionalFlightModel.greenLantern(boostFly, true, true)) > 40.0, "Boost still beats sprint flight");
 
 		Object[][] marks = {
-				// v0.16.1 comic rework (the Mark 1 only glides at its 8 b/s cruise; the Hulkbuster has no sprint flight)
+				// v0.16.1 comic rework (the Mark 1 only glides at its 8 b/s cruise)
 				{ IronManSuits.MARK_1, 8.0, 8.0 },
 				{ IronManSuits.MARK_1_V2, 12.0, 18.0 },
 				{ IronManSuits.MARK_2, 15.0, 35.0 }, // v0.17.7 Mk VI round (user): 15 / 35, the Mk IV underwater numbers
@@ -86,8 +86,8 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
 				{ IronManSuits.MARK_V, 20.0, 34.0 },
 				{ IronManSuits.MARK_6, 20.0, 40.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
-				{ IronManSuits.MARK_VII, 24.0, 44.0 },
-				{ IronManSuits.MARK_8, 10.0, 10.0 } };
+				{ IronManSuits.MARK_VII, 25.0, 45.0 }, // v0.17.7 (user) Mk VIII Space moveset
+				{ IronManSuits.MARK_8, 15.0, 25.0 } }; // v0.17.7 (user): the Hulkbuster flies 15 / 25
 		for (Object[] m : marks) {
 			IronManSuit suit = (IronManSuit) m[0];
 			near(h, suit.id() + " cruise", flown(ironMan(suit, false)), (Double) m[1]);

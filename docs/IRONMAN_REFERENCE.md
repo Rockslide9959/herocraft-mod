@@ -2751,6 +2751,29 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
     completed = the fold plays with both keys released, a press mid-fold changes nothing, packs at the end, the clock runs the end
     beat then stops; `abortFold` leaves the suit on, once). `EraOneMk3GameTests` attache test: not the FULL suit at 1.5 s.
   * Films / stills: `docs/screenshots/v0177/ironman_mk3_attache2` (round 2); the first round's are in `ironman_mk3_attache`.
+* **Attache case onto a Suit Platform** (v0.17.7 user: "the player should drop the armour on the floor and arms from the suit
+  platform should pick up with armour, unfold it and place the parts 1 by 1"). Right-click (not sneaking) a Suit Platform with a
+  `stark_attache` -> `IronManSuitPlatformBlock.rackAttache` -> `IronManSuitPlatformBlockEntity.storeAttache`. The four stamped
+  stacks move onto the rack and the case is used up IN THAT TICK (saved with the BE, dropped with it if the block breaks -- no
+  loss / dupe); the rack stays `locked()` (`intaking()`) until the animation ends, so it can't be called, deployed, gantried or
+  emptied meanwhile. Refusals (action bar, nothing moves): busy (packing / unpacking / intaking), already holds a suit, someone
+  else's case, empty case, or the player is mid fold / unfold. Timetable `fabricator.PlatformAttacheIntake` (114 ticks, 5.7 s):
+  set down on the pad front 0-10, arms rise and grip 10-22, lift to chest height 22-34, split open (halves swing 90 degrees,
+  the suit glowing inside) 34-44, each arm stands its half on a front pad corner 44-54, then four 12-tick windows (boots,
+  legs, chest, helmet; arm +1 boots / chest, -1 legs / helmet): reach into the half, grip, carry it up (the carried piece grows
+  40% -> 100%), clamp on at 75% (`placeAt`: server sparks, clamp + weld hiss), let go; 102-114 the halves close and sink into the
+  pad, arms fold away. The BE saves the intake's AGE (`IntakeAge`), resolved against the clock on first use, so a chunk unloaded
+  mid-way resumes where it was; the client gets the same age in the update tag. Renderer: `IronManSuitPlatformRenderer.renderIntake`
+  in the FACING frame (not the spin frame -- the FACING-frame gotcha), the welding arms (`StarkGantryRenderer.drawWeldingArm`),
+  the case via `client.ironman.AttacheCaseRender` (the prop's models), the rack showing only `placed` slots. Tests:
+  `IronManAttachePlatformGameTests`. Films: `docs/screenshots/v0177/attache_platform/`.
+* **Mk V case colours** (v0.17.7 user: "match the colours of the mark 5 suitcase to the mark 5 itself, match the colours in the
+  animation aswell"). Same item, picked by the case's suit id: `StarkAttacheItem.isMk5` -> client item property
+  `projecthero:attache_mk5` -> override `item/stark_attache_mk5` (held, dropped, framed, GUI). `textures/item/stark_attache_mk5.png`
+  and the three `stark_attache_mk5*` models come from `gen_stark_attache_model.js` (the Mk III art recoloured from
+  `armor/mark_v.png` + glowmask: red body -> gunmetal navy, gold -> steel blue, arc blue -> the Mk V red glow). `Mk3AttacheProp`
+  draws every frame (case, halves, handle, arc light, chest chips, origami panels) from `tex()` / `stack()` per player
+  (`mk5For`: the worn suit, else the case in hand); the HUD Shift+C icon and the platform intake follow it too. The Mk III stays red-gold.
 * **C key:** `e1mk3_turbo_ram` is HOLD with no kit cooldown / energy and in `IronManComicMoves.skipsEnergyGate`; `ramOrOverload`
   checks and pays each half itself and always returns false to the router (Mk I / Mk II pattern). HUD: the C cell fills over the hold,
   the overload's cooldown rides the lower bar, the Alt row reads "Turbo Ram / hold: Reactor Overload"; the Shift+C cell shows the
@@ -3625,7 +3648,7 @@ flier to `IronManMk3Flight.targets` (the old four tiers are only a fallback befo
 |---|---|---|---|
 | Mk III `mark_iii` | 1.0 / 1.6 (its own numbers, unchanged) | yes | 1 / 1 / 1 |
 | Every other flying suit (`mark_2` Mk VI, `mark_4` Mk IV, `mark_v` Mk V, `mark_6` Mk VII, `mark_vii` Mk VIII, `mark_9` Mk IX) | its own `flightSpeeds` / 20 (e.g. Mk VIII 1.2 / 2.2) | its `sprintFlight()` | 1 / 1 / 1 |
-| Hulkbuster `mark_8` | 0.5 / 0.5 | no | 0.5 / 0.55 / 0.6 |
+| Hulkbuster `mark_8` | 0.75 / 1.25 (15 / 25 b/s since the arms fix below; was 0.5 / 0.5) | no | 0.5 / 0.55 / 0.6 |
 | Mk I `mark_1` (rocket hops) | 0.4 / 0.8 | no | 0.6 / 0.7 / 1 |
 | Mk II `mark_1_v2` (boot-jet glide) | 0.6 / 0.9 | no (a fast dive out of a glide still lies him out) | 1 / 0.9 / 1 |
 
@@ -3648,9 +3671,30 @@ for every suit flier (`recordMk3Trail`). The ground ripple follows the average t
 frame before the GeckoLib render (`IronManHulkbusterRenderer.flightTilt`, hip height 1.0 x scale); the locators are captured
 relative to the render origin set before it, so its jets (boots, palms and the back pack, which now burns with the boots) follow the
 tilted body. The limbs: `IronManMk3Flight.hulkbusterOffsets` = the shared flight limb targets minus a still hover's, x tuning limbs
-0.6 x the flight blend, added over its hover clip in `IronManHulkbusterModel.setCustomAnimations` on `shoulder_r` / `shoulder_l` /
+0.6 x the flight blend, added over its hover clip in `IronManHulkbusterModel.setCustomAnimations` on `arm_r` / `arm_l` /
 `thigh_r` / `thigh_l` (vanilla -> GeckoLib: x and y rotations flip sign, z stays). Jets sized by its scale x `jetScale` 1.3. Its own
 first-person arms stay (`firstPersonWeight` is 0 for it).
+
+**Hulkbuster flight arms fix + speed (v0.17.7, user: "fix the arms in the flying animations please"; "15 b/s cruise and 25 sprint").**
+* The bug: the arm offsets went on `shoulder_r` / `shoulder_l`, which the `jet_hover` clip never keys. GeckoLib clears its
+  "bone changed" marks at the END of `AnimationProcessor.tickAnimation`, before `setCustomAnimations`, so a bone we touch there and no
+  clip keys is never reset next frame -- the relative `getRot() - offset` piled up every frame and the arms windmilled round (raised
+  overhead, thrown forward, a T-pose hovering; any offset at all, even the hover's micro-trims, made them drift). Rule for every GeckoLib
+  model here: a RELATIVE change in `setCustomAnimations` only on a bone every playing clip keys; a bone no clip keys must be set
+  absolutely (like `head` / `flinch`).
+* The fix: the offsets go on `arm_r` / `arm_l` (same pivot as the shoulders, keyed by every Hulkbuster clip), so they are fresh each
+  frame. On top, flying brings the arms to the Mk III's "down at the sides, a touch back" (`IronManMk3Flight.HB_ARM_IN` 0.15 rad in,
+  `HB_ARM_BACK` 0.12 back, x blend) and straightens the clip's 32-degree forearm bend (`HB_FOREARM_HOVER` 0.35, +`HB_FOREARM_MOVING` 0.18
+  once moving, on `forearm_*`; `hulkbusterOffsets` now writes 14 values, [12] / [13] the forearms). The palm / boot locators follow the
+  bones, so the jets stay in the hands. First person is untouched (its own forearm renderer).
+* Speed: `mark_8` `flightSpeeds(15, 25)`, `maxFlightSpeed(25)`, sprint flight on (no more `noSprintFlight`; still `noFlightLean`, no
+  sprint boost). `Mk3FlightLook.tuning` Hulkbuster = `Tuning(0.75, 1.25, false, 0.5, 0.55, 0.6)` (never laid flat; the cruise pose
+  flat out). The I-menu page now shows "15 cruising, 25 sprinting" (`passive.flight`), the compare panel 25; Guidebook text updated.
+  Tests: `SpeedsV01515GameTests` / `IronManV01511GameTests` expect 15 / 25.
+* Films: `docs/screenshots/v0177/hulkbuster_flight/` -- `before_*` (the windmilling arms) and `after_*`, side and front for launch /
+  climb / hover / cruise / sprint / bank / brake / dive / landing, plus first person (`*_fp`); MP4 + frame sheet each. Harness
+  `scratchpad/HulkbusterFlightHarness.v0177.java.txt`, installer `scratchpad/v0177/hb_flight_harness.js`, encoder
+  `scratchpad/v0177/hb_flight_films.js before|after`. (The before films already fly the new speeds.)
 
 **Mk I / Mk II air moves** (no sustained flight, mechanics untouched): `IronManFlightPose.Anim.airMove` -- the flight pose and the
 drawn thrusters play without the flight flag (no take-off burst, landing event, thruster loop or ground ripple; the moves keep their
@@ -3850,6 +3894,126 @@ client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoo
 * **Films:** `docs/screenshots/v0177/ironman_centurion/` (MP4 + frame sheet each: repulsor, pulse_bolt, tri_beam, energy_redirect,
   pressor_burst, pulse_barrage, afterburner_dash, chameleon, module_blades, module_shield, module_tractor, sentry_stay, sentry_defense;
   `hud_shield_absorb.png`); harness `scratchpad/v0177/im_mk7_harness.js` + `im_mk7_plan.java.txt`, encoder `im_mk7_films.js` (removed after the run).
+
+## v0.17.7 -- standing suit fixes + the Mk IV dome falls off forwards
+
+User: "when ejecting from the suit make the bowl on the head fall off the player forwards instead and then it gets put back on when
+going back inside the armour", plus the two standing-suit glitches seen in the Mk IV eject films. This replaces the lift-and-swing-back
+hinge from "Mark 4 eject + round 3" (`DOME_LIFT_PX` / `DOME_OPEN_DEG` / `domeOpenAt` / `StandingSuitEntity.domeOpen` are gone).
+
+* **Glitch A (armourless frame after the climb in).** Root cause: `StandingSuitEntity.finishEntry` equipped the armour and discarded
+  the stand in the same tick. The removal packet goes out at once; the wearer's own armour reaches their client through the inventory
+  menu sync (and other players' through the equipment broadcast) slightly later, so a client could draw a frame with neither. Fix:
+  the stand is **handed over** instead (`HANDOVER` synced, `handedOver()`): `emptied`, not pickable, never saved (`shouldBeSaved`), and
+  discarded `HANDOVER_TICKS` (5) later, so its removal always arrives after the armour. Client side, `StandingSuitRenderer` keeps
+  drawing a handed-over stand until the wearer (`entererId`) shows that suit's chestplate, and not a frame longer, so exactly one suit
+  is on screen whichever packet lands first.
+* **Glitch B (first-person camera inside the stand at the eject).** The stand spawns where the wearer stood and the launch takes a tick
+  or two to carry the client out. Fix: `StandingSuitRenderer.cameraInside` skips drawing it while a first-person camera is inside
+  its body (`CAMERA_CLEAR` 0.55 horizontally, within its height). It's the general rule, so it also covers walking through it and the
+  last steps of a first-person climb in.
+* **The dome falls off forwards** (`EraOneEject`): Shift+C hold done -> `startDomeEject` (suit still worn, moves locked, pose
+  `MK4_DOME_OFF`: both hands push the dome forwards). Over `DOME_RELEASE_TICK` (6) the dome tips forwards `DOME_TIP_DEG` (35) on its
+  front rim (`domeTipAt`, drawn by `IronManMk4DomeClient.apply`). Then it lets go: a `crate.GlassDomeEntity` (`GlassDomeEntity.fallFrom`,
+  starting from exactly that tipped pose on the head, `headCentre`) drops off the front with a little drift, rolls onto its face
+  (`LYING_PITCH` 90), gives one or two small glass bounces and settles about a block in front. At `DOME_OFF_TICKS` (20) `ejectSuit`
+  shoots the wearer out and the new stand adopts the dome (`StandingSuitEntity.adoptFallenDome`).
+* **The dome is never an item.** The helmet stack keeps its dome. `GlassDomeEntity` only draws the `glass_dome` cube of
+  `mark_4.geo.json` elsewhere (client `GlassDomeRenderer`: the helmet stack on an invisible armour stand with
+  `IronManMk4DomeClient.domeOnly`, so `SuperheroArmorRenderer` draws just that cube at the player-model scale). The geo and texture are
+  unchanged. It is not saved: the stand remembers where its dome lies (`DomeAhead/Side/Up` in its NBT) and lays a fresh one there
+  when it loads, or when an eject skipped the dome move (`ensureDome`). It goes with the stand on any removal (packed into a crate,
+  dropped, unloaded), and discards itself if its stand is gone or the eject never came (`UNCLAIMED_TICKS`).
+* **The worn / standing helmet hides its dome** whenever it is somewhere else: `IronManMk4DomeClient.open` returns `HIDDEN` while a
+  dome entity is `carriedFor` that player (falling off, or rising back on and not yet `seated`). A standing Mk IV always draws its
+  helmet without the dome (`standOpen = HIDDEN`).
+* **Back on after the climb in.** `finishEntry` hands the suit over, then `dome.beginRise(p)` and `EraOneEject.startDomeOn` (pose
+  `MK4_DOME_ON`: the hands come up from low in front and press the dome on overhead). Over `DOME_ON_TICKS` (20) the client flies the
+  dome from the ground in a small arc to the wearer's live head pose (`headCentre` with no tip). The frame it is seated it stops
+  drawing and the helmet draws its own dome again, because both read the same `seated` clock. Then the server discards it, and the
+  glass clink, amethyst chime and seal hiss play as before. Neither dome pose touches the head rotation, so the dome's start / seat
+  poses match the head exactly.
+* Gametests: `EraOneMk4GameTests.ejectTipsTheDomeOffForwardsThenLeavesTheSuitStanding` (still worn when it lets go, off the FRONT,
+  no item, adopted by the stand, lying in front, settles on its face, gone when the stand is packed) and
+  `climbingBackInPutsTheDomeBackOnAfterwards` (an eject without the dome move still lays it, it stays down during the climb in, then
+  rises bound to the wearer and is gone once sealed). `EraOneMk12GameTests.climbInHandsTheSuitOverBeforeTheStandGoes`: worn the same
+  tick the climb in ends while the stand is still alive and handed over, can't be packed or saved, and is gone `HANDOVER_TICKS` later
+  with no drop. The existing "the stand is gone" checks wait the extra `HANDOVER_TICKS`.
+  For its first 10 ticks (the launch) the berth is wider (`LAUNCH_CLEAR` 1.0) and the integrity readout waits 1 s, so the
+  first-person view never fills with the back of the helmet or a huge readout while the wearer flies clear.
+* Films: `docs/screenshots/v0177/standing_suit_fixes/` (MP4 + frame sheet each): `eject_fp_mk1` (every rendered frame) / `eject_fp_mk1_ticks`
+  / `eject_fp_mk4`, `dome_falls_off_side`, `standing_dome_on_ground`, `climb_in_dome_back_on`, `handover_close_mk4` / `handover_close_mk1`
+  (every rendered frame across the hand-over: the stand, then the worn suit, never neither) / `handover_close_mk4_ticks`. Harness:
+  `scratchpad/StandingSuitFixHarness.v0177.java.txt`, `scratchpad/v0177/standfix_harness.js` / `standfix_films.js`. Still there and not
+  new: during the step-in (entry ticks 160-200) the wearer's own skin draws over the open stand, because the skin-tight suits
+  overlap at the same size.
+
+## v0.17.7 -- Mk VIII Space moveset (user-approved, from the comics' Space Armour)
+
+The Mk VIII Space (`mark_vii`, an Era II suit -- it keeps its Thruster Pack fold on Shift+C) is off the shared comic kit and has its own
+move class like the Mk VI / Mk VII: `ability/era1/EraTwoMk8Moves` (handlers registered through `IronManEraOne`, ids `e2mk8_*`, every number
+a named constant there; running state is the class's own UUID maps / position lists, cleared by `ServerStateReset` and on logout). The kit
+row is `IronManComicKit` `kit6("mark_vii", ...)` (reads those constants); the seven wheel weapons and the overload are registered there too,
+outside the kit, for their names / icons / energy / cooldowns. Removed: the old comic moves (`mk7_repulsor`, `mk7_dash`,
+`mk7_vacuum_missiles`, `mk7_orbital_strike`, `mk7_flight_boost`, `mk7_meteor_dive`, `mk7_solar_beam`, `mk7_solar_flare`,
+`mk7_gravity_tether`, `mk7_singularity`, `mk7_zero_g_field`) from the kit, `IronManComicMoves` (and the comic dive tick in
+`IronManComicState`) and the lang; the `IronManSpaceBoost` Flight Boost toggle is deleted (Escape Velocity is the shared sprint boost; a
+stale synced `mk7_flight_boost_on` flag is cleared off old saves). Old cooldown keys expire, a stale binding resolves by slot.
+
+| Key | Move (id) | Numbers | Energy |
+|---|---|---|---|
+| R | Repulsor Blast (`e2mk8_repulsor`) | 16 to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); cd 0.5 s | 10 |
+| Shift+R | Solar Lance (`e2mk8_solar_lance`, HOLD) | a thin gold beam from one palm (36 blocks, pierces): 10 every 0.5 s, 15 in sunlight; no cooldown; `BeamClash.report` every live tick (nothing hit while locked); beam kind 31 | 5 + 6/s |
+| G | Unibeam (`e2mk8_unibeam`, HOLD) | the chest beam (40 blocks, width 1, pierces): 18 every 0.5 s, x1.5 in sunlight; lets go at 5 s / dry reactor; cd 8 s from the release; BeamClash; beam kind 32 | 15 + 20/s |
+| Shift+G | Solar Flare (`e2mk8_solar_flare`) | 15 + Blindness 3 s to everything within 8; non-boss mobs on you drop you; cd 10 s | 20 |
+| X | Thruster Dash (`e2mk8_thruster_dash`) | 1.7 b/t along the look for 8 ticks (grounded: never down); cd 3 s | 10 |
+| Shift+X | Meteor Dive (`e2mk8_meteor_dive`) | from 4+ blocks up only: launched straight down; on landing 15 + 1.5 a block fallen (max 60) within 5, shockwave rings, a radius-2 crater only with `mobGriefing` + the mod's terrain switch (`AbilityHelpers.canGrief`); cd 10 s | 20 |
+| Z | Fire Weapon (`e2mk8_weapon`, HOLD, kit cd 0, skips the energy gate) | fires the weapon-wheel pick (below); each weapon checks and pays its own | -- |
+| Shift+Z | Solar Supernova (`e2mk8_supernova`, HOLD, ULTIMATE) | hold 1.5 s (you hover in place; a gold aura grows and brightens, synced `mark_vii/e2mk8_nova_at`), let go: 50 within 12 (x1.5 in sunlight), shove 2.5 / lift 0.8, flash + shockwave rings; held 5 s it goes off by itself; let go before 1.5 s = fizzle (free); cd 90 s | 60 (on the blast) |
+| V | Gravity Tether (`e2mk8_gravity_tether`) | the shared Mk IV tractor beam (`EraOneMk4Moves.tractorKey` / `tickTractorForSuit`, its scroll distance, struggle-out and 10 s cooldown from the release) under this id, plus a zero-g look (orbiting reverse-portal motes, Slow Falling on the held target) | 5/s |
+| Shift+V | Weapon Wheel (`e2mk8_weapon_wheel`) | sends `IronManWeaponWheelPayload("space:mark_vii")`; `IronManWeaponWheelScreen.space()` (7 wedges, the hold-V / release-to-pick rule); the C2S pick goes to `EraTwoMk8Moves.selectWeapon` (synced `mark_vii/e2mk8_weapon_pick`) | free |
+| C | Zero-G Field (`e2mk8_zero_g_field`, HOLD, kit cd 0, skips the energy gate) | tap: the comic ZERO_G area (8 blocks round you, 6 s: mobs inside levitate helplessly) plus an immediate lift; own cd 20 s | 25 |
+| hold C | Reactor Overload (`e2mk8_reactor_overload`) | held 1 s: the shared Era I overload (next hit x2); own cd 20 s | 50 |
+| Shift+C | fold into the Mk VIII Thruster Pack | unchanged (Era II) | -- |
+
+**The weapon wheel (Z), in wedge order** (`EraTwoMk8Moves.WEAPONS`; ids `e2mk8_w_*`):
+1. Vacuum Micro-missiles: 6 x 12 (exact blast, no splash, no terrain, through the hurt cooldown), each locked to one of the targets nearest the aim, else homing; cd 6 s, 20.
+2. Orbital Strike: marks the ground under the aim (64 blocks); 2 s later a column from the sky (beam kind 33) lands 40 within 4. Refused, free, without open sky over the spot (`openSky`: nothing that blocks movement between it and the top of the world -- barriers ignored); cd 15 s, 35.
+3. Particle Cannon (HOLD): 1.5 s charge (a violet orb at the palms, synced `e2mk8_cannon_at`), then it fires itself: 35 to everything on a 48-block line (pierces, beam kind 34). Let go early = cancelled, free; cd 8 s, 30.
+4. Coolant Spray (HOLD): an 8-block 20-degree jet, 2 every 0.5 s (4/s) + Slowness II; after 2 s of spray a target is frozen solid 3 s (Slowness X, no movement, frost); 5/s, no cooldown.
+5. Mag-Mines: 3 virtual mines thrown in a fan; they stick to a block or a mob (riding it) and go off 2 s later (6 s max), 14 each within 2.5; cd 8 s, 20.
+6. Satellite Drone: 15 s; a small satellite (drawn client-side at `dronePos`, the same spot the server shoots from) fires a 4-damage bolt (beam kind 35) every 0.75 s at whatever you hit in the last 5 s within 20; cd 25 s, 25.
+7. Flares: 4 flares drift down behind you for 4 s; every homing projectile (shulker bullets, `IronManMissileEntity`, Behemoth fireballs, Parademon bolts, Omega beams, crescent darts) within 16 that isn't yours or a squadmate's is pulled onto the nearest flare and pops there; mobs within 8 are blinded 4 s and drop you; cd 12 s, 15.
+
+**Passives:**
+* **Sealed Life Support**: `lifeSupportBlocks` (called first in `IronManDamage.onAllowDamage`) cancels drowning, in-wall (suffocation), cramming, freezing and wither damage; `mixin.SpaceLifeSupportMixin` (`LivingEntity.canBeAffected`) refuses poison and wither; the tick also clears them and any frost. Full-speed flight underwater: the shared directional flight already skips vanilla's water travel for the Mk VIII (only the Mk IV has its own underwater tune) -- unchanged.
+* **Solar Cells**: `IronManEnergy.rechargeStep` x `solarMultiplier` -- x2 in sunlight (sky visible from the head, daytime, not raining), x0.5 at night (a dimension with a day cycle), else x1. HUD: a gold "☀ SOLAR" pill top left while x2.
+* **Flight**: `IronManSuits` 25 / 45 b/s (was 24 / 44). Escape Velocity = `IronManSprintBoost.register("mark_vii", 75)` (double-tap Left Ctrl while sprint-flying; the HUD tag reads ESCAPE VELOCITY; the sonic-boom ring of the old boost kept in `IronManFlightFxClient`, the FOV kick is the shared one); drains 10/s (`flightDrainPerSecond`). Above y 200 every flight speed is x1.2 (`altitudeMultiplier`, multiplied in `DirectionalFlight`, so 30 / 54 / 90).
+* **Radiation Shielding** (`radiation` / `incomingFactor`, after the comic factors in `IronManDamage`): x0.5 on Ghost Rider hellfire (`GhostRiderCombat.isAbilityHit`, his projectiles, any hit from a transformed Ghost Rider), anything from the Galactus event's entities (`com.projecthero.mod.galactus` attacker or projectile), Kryptonian heat vision (a fire-tagged hit from a player with heat vision on) and boss beams (a boss -- `EraOneMk5Moves.boss` -- that reported a beam to BeamClash within 2 ticks, or the mod's `omega_beam` / `sentry_light` / `sentry_void` types from a boss). The Space suit's old fire / freezing immunity steps aside for these (`shieldsRadiation`), so heat vision and hellfire now deal 50% to it instead of 0 (my call: the user's 50% spec).
+* Melee 7 (unchanged `.strength(7)`), immune to fire / lava / freezing otherwise, no altitude ceiling, repairs 15/s out of combat.
+
+**Poses** `IronManAbilityFx.MK8S_*` 310-330 (`isMkEightSpacePose`; 290-303 are the Mk VII's): client `IronManSpacePose` (straight-arm palm
+snaps, the braced lance grip, chest-out Unibeam, the flare burst, streamlined dash, the dive and three-point landing, launcher kick, arm to
+the sky, cannon charge / thrust, coolant arm, underarm toss, flares shrug, the curled Supernova charge / spread-wide ready / burst, zero-g
+palms up, the overload charge drawn like the Mk I's). The tether uses the Mk IV's `MK4_TRACTOR` pose and first-person hands. FX:
+`client.ironman.IronManSpaceClient` (Supernova aura, the satellite, the cannon orb); beams 31-35 in `IronManAbilityVisuals` /
+`IronManBeamClient` (31 / 32 hide while a clash draws them).
+
+**HUD / pages:** Z box = the equipped weapon's icon, its name tag (MISSILES / ORBITAL / CANNON / COOLANT / MINES / DRONE / FLARES) and its
+own cooldown, lit while the coolant / cannon run; R / G lit while the lance / Unibeam are held; V shows the tether distance like the Mk IV
+beam; C fills over the 1 s hold with the overload's cooldown on its lower bar; Alt row "Zero-G Field / hold: Reactor Overload". Column
+Meters: Supernova charge, then its 90 s cooldown; Cannon charge; Drone time left. I page / Guidebook (`IronManSuitPage`, from the kit): the
+seven "[Z wheel]" weapon lines with their numbers, the beam / Supernova / dive extras, the hold-C overload, an Escape Velocity passive;
+lore / passive / hud / tips rewritten. JEI: an info page on the four Mk VIII pieces (`projecthero.jei.ironman_mark_vii*`).
+
+**Tests:** `IronManSpaceGameTests` (kit table + numbers, Repulsor 16 + its energy, solar x1.5 lance / Unibeam / Supernova, Unibeam
+energy + BeamClash + release cooldown, Solar Cells x2 / x0.5, all 7 wheel weapons bound to Z via the C2S pick + the 7-sector hit test,
+wheel text wraps at 320x240 / 426x240 / 960x540, Orbital Strike roof refusal + 2 s delay + radius, Particle Cannon cancel / charge / pierce,
+Coolant slow then freeze, Mag-Mine fuse, drone bolts at what you hit, flares eating a homing missile, Supernova fizzle / 50 / 75 / 90 s +
+the hover + sync, Solar Flare, Meteor Dive refusal + scaling, Zero-G Field, hold-C overload, the tether, life-support immunities,
+Radiation Shielding on boss beams only, 25 / 45 / 75 and x1.2 above y 200). Updated: `IronManBoostLandingPackGameTests` (Escape Velocity
+instead of the toggle), `IronManEraTwoEnergyGameTests`, `IronManComicV0161GameTests`, `IronManMk9KitGameTests`,
+`IronManMk9InfernoGameTests`, `IronManV01511GameTests`, `SpeedsV01515GameTests`, `EraOneMk3GameTests`.
 
 ## v0.17.7 -- Mark 6 / Mark 7 round (user)
 

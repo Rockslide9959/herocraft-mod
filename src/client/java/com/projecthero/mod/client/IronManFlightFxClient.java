@@ -216,14 +216,12 @@ public final class IronManFlightFxClient {
 				level.playLocalSound(player.getX(), player.getY(), player.getZ(), POWER_DOWN, SoundSource.PLAYERS,
 						0.55f, 1.0f, false);
 			}
-			// v0.16.7 (user): the Mk VIII Flight Boost kicking in -- a sonic-boom ring (and, for you, the FOV kick)
-			boolean boosting = a.flying && com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
+			// v0.16.7 (user): the Mk VIII Flight Boost kicking in -- a sonic-boom ring. v0.17.7 (user): now the Mk VIII's Escape Velocity
+			// (the shared double-tap sprint boost); its FOV kick is IronManSprintBoostClient's, so none is added here
+			boolean boosting = a.flying && com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.escaping(player);
 			if (boosting && BOOSTED.add(player.getUUID())) {
 				if (!hidden) {
 					spaceBoom(level, player, a);
-				}
-				if (player == client.player) {
-					localBoostStart = now;
 				}
 			} else if (!boosting && BOOSTED.remove(player.getUUID()) && player == client.player) {
 				localBoostStart = -1L;

@@ -116,6 +116,9 @@ public final class EraOneAttache {
 	private static final Map<UUID, Long> FOLDING = new ConcurrentHashMap<>();
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.08f, 0.06f), 1.0f);
 	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.0f);
+	/** v0.17.7 (user: "match the colours in the animation"): the Mk V's dust -- its gunmetal steel and red glow. */
+	private static final DustParticleOptions MK5_STEEL = new DustParticleOptions(new org.joml.Vector3f(0.36f, 0.45f, 0.55f), 1.0f);
+	private static final DustParticleOptions MK5_GLOW = new DustParticleOptions(new org.joml.Vector3f(0.84f, 0.12f, 0.07f), 1.0f);
 	private static final EquipmentSlot[] EQUIP = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static boolean initialized;
 
@@ -491,7 +494,8 @@ public final class EraOneAttache {
 			ServerLevel level = p.serverLevel();
 			Vec3 at = p.position();
 			double spread = Math.min(1.0, (t - 12) / 30.0);
-			level.sendParticles(t % 4 == 0 ? RED : GOLD, at.x, at.y + 1.25, at.z, 2, 0.12 + 0.2 * spread, 0.1 + 0.6 * spread,
+			boolean mk5 = StarkAttacheItem.isMk5Suit(u.suitId);
+			level.sendParticles(t % 4 == 0 ? (mk5 ? MK5_GLOW : RED) : (mk5 ? MK5_STEEL : GOLD), at.x, at.y + 1.25, at.z, 2, 0.12 + 0.2 * spread, 0.1 + 0.6 * spread,
 					0.12 + 0.2 * spread, 0.0);
 		}
 		// v0.17.7 round 4 (user: "remove the unfolding percentage"): no "Unfolding... x%" on the action bar any more -- the

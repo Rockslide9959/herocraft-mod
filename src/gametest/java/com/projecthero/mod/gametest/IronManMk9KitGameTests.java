@@ -139,7 +139,7 @@ public class IronManMk9KitGameTests implements FabricGameTest {
 				&& kit.key(6).shift() == null, "C = Thermal Siphon (Shift+C is still the fold)");
 		h.assertTrue(IronManEnergy.capacity(MK9) == 1700f, "an Era II reactor");
 		// on the Era II scale: between the Mk VIII Space and the Hulkbuster
-		h.assertTrue(IronManComicKit.byId("mk9_fire_blast").damage() >= IronManComicKit.byId("mk7_repulsor").damage()
+		h.assertTrue(IronManComicKit.byId("mk9_fire_blast").damage() >= IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.REPULSOR_ID).damage()
 				&& IronManComicKit.byId("mk9_fire_blast").damage() < IronManComicKit.byId("mk8_punch_combo").damage(), "R on the Era II scale");
 		h.succeed();
 	}
@@ -315,7 +315,7 @@ public class IronManMk9KitGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMk9TextFitsTheHud(GameTestHelper h) {
 		int widest = 0;
-		for (String id : new String[] { com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID, "mk8_earthquake_stomp", "mk7_vacuum_missiles" }) {
+		for (String id : new String[] { com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID, "mk8_earthquake_stomp", com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.W_MISSILES }) {
 			widest = Math.max(widest, IronManUiLayout.approxWidth(t(IronManComicKit.byId(id).nameKey())));
 		}
 		for (IronManComicKit.Key key : IronManComicKit.kit(MK9).keys()) {

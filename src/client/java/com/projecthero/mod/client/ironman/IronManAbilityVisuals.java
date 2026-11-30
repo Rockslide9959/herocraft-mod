@@ -86,6 +86,10 @@ public final class IronManAbilityVisuals {
 			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
 			case 30 -> 3; // v0.17.7 (user) Mk VII Tri-Beam Unibeam (re-sent every 2 ticks while it fires)
 			case 22 -> 3; // v0.17.7 (user) Mk VI held Wrist Lasers (re-sent every 2 ticks while held)
+			case 31, 32 -> 3; // v0.17.7 (user) Mk VIII Solar Lance / Unibeam (re-sent every 2 ticks while held)
+			case 33 -> 12; // v0.17.7 (user) Mk VIII Orbital Strike column
+			case 34 -> 9; // v0.17.7 (user) Mk VIII Particle Cannon
+			case 35 -> 4; // v0.17.7 (user) Mk VIII Satellite Drone bolt
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
@@ -159,6 +163,8 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK7_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk VI Suitcase moveset (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK6_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					// v0.17.7 (user): the Mk VIII Space moveset (its overload charge draws like the Mk I's)
+					case IronManAbilityFx.MK8S_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
@@ -272,6 +278,28 @@ public final class IronManAbilityVisuals {
 				colour = 0xFF3020;
 				fade = 1f;
 			}
+			case 31 -> { // v0.17.7 (user) Mk VIII Solar Lance -- a thin, steady gold beam with a shimmer
+				width = 0.11f + 0.015f * Mth.sin(now * 2.7f);
+				colour = 0xFFD24A;
+				fade = 1f;
+			}
+			case 32 -> { // v0.17.7 (user) Mk VIII Unibeam -- a thick white-gold chest beam
+				width = 0.6f + 0.05f * Mth.sin(now * 2.1f);
+				colour = 0xFFE7A0;
+				fade = 1f;
+			}
+			case 33 -> { // v0.17.7 (user) Mk VIII Orbital Strike -- a fat white-gold column from the sky
+				width = 1.6f;
+				colour = 0xFFE9A8;
+			}
+			case 34 -> { // v0.17.7 (user) Mk VIII Particle Cannon -- a violet-white bolt
+				width = 0.5f;
+				colour = 0xC8A0FF;
+			}
+			case 35 -> { // v0.17.7 (user) Mk VIII Satellite Drone bolt -- a thin gold streak
+				width = 0.06f;
+				colour = 0xFFD860;
+			}
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR -> { // v0.17.7 (user) Mk V: a RED repulsor blast
 				width = 0.26f;
 				colour = 0xFF2A1E;
@@ -287,7 +315,7 @@ public final class IronManAbilityVisuals {
 		// v0.15.4: the red laser keeps a hot-red core (not white) so it reads unmistakably red (v0.17.7: the Mk V's red blast too)
 		BeamDraw.beam(vc, glow, pose, b.a(), b.b(), cam, w, glow ? colour : b.kind() == 5 || b.kind() == 13 || red ? 0xFF8A8A : b.kind() == 12 ? 0xFFE08A : 0xFFFFFF, fade);
 		// a flare ring at the palm / chest
-		if (b.kind() != 3 && b.kind() != 4) {
+		if (b.kind() != 3 && b.kind() != 4 && b.kind() != 33 && b.kind() != 35) { // (v0.17.7: not at the Mk VIII's sky / drone end)
 			ring(vc, glow, pose, b.a(), b.b().subtract(b.a()).normalize(), width * (1.2f + (1f - fade) * 1.5f), glow ? colour : red ? 0xFFB0A8 : 0xFFFFFF,
 					fade * 0.9f, cam, 16);
 		}

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.fabricator.PlatformAttacheIntake;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -12,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
@@ -70,6 +72,12 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 		if (unpackAge >= 0f) {
 			float back = IronManSuitPlatformBlockEntity.PACK_TICKS - Math.min(unpackAge, IronManSuitPlatformBlockEntity.UNPACK_TICKS);
 			renderPack(be, rack, Math.max(0f, back), partialTick, pose, buffers, packedLight);
+			return;
+		}
+		// v0.17.7 (user): an attache case racked by the arms -- set down, picked up, unfolded, the pieces clamped on one by one
+		float intakeAge = be.intakeAge(partialTick);
+		if (intakeAge >= 0f) {
+			renderIntake(be, rack, level, Math.min(intakeAge, PlatformAttacheIntake.TOTAL), partialTick, pose, buffers, packedLight);
 			return;
 		}
 		float time = level.getGameTime() + partialTick;
@@ -294,6 +302,300 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 			com.projecthero.mod.client.ironman.MarkVSuitcaseRenderer.openness = 0f;
 		}
 		pose.popPose();
+	}
+
+	// ---------------- v0.17.7 (user): the arms rack an attache case ----------------
+	//
+	// "when player right clicks the attache suitcases into the suit platforms the player should drop the armour on the floor
+	// and arms from the suit platform should pick up with armour, unfold it and place the parts 1 by 1 onto the suit platform".
+	// Timetable: PlatformAttacheIntake. Everything is drawn in the platform's FACING frame (origin = the pad centre at the
+	// suit's feet, +Z = the open front), never the rack's spin frame -- the arms would poke through the back panel otherwise.
+
+	private static final Map<IronManSuitPlatformBlockEntity, ArmorStand> CARRY = new WeakHashMap<>();
+	/** Blocks per case pixel on the pad. */
+	private static final float CASE_PX = 0.55f / 16f;
+	private static final net.minecraft.world.phys.Vec3 CASE_FROM = new net.minecraft.world.phys.Vec3(0, 0.62, 0.78);
+	private static final net.minecraft.world.phys.Vec3 CASE_REST = new net.minecraft.world.phys.Vec3(0, 0.01, 0.30);
+	private static final net.minecraft.world.phys.Vec3 CASE_HOLD = new net.minecraft.world.phys.Vec3(0, 0.46, 0.42);
+
+	private void renderIntake(IronManSuitPlatformBlockEntity be, ArmorStand rack, Level level, float age, float partialTick,
+			PoseStack pose, MultiBufferSource buffers, int light) {
+		boolean mk5 = com.projecthero.mod.ironman.item.StarkAttacheItem.isMk5Suit(be.rackedSuitId());
+		var state = be.getBlockState();
+		float facingYaw = state.hasProperty(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING)
+				? -state.getValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING).toYRot() : 0f;
+		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+		dispatcher.setRenderShadow(false);
+		pose.pushPose();
+		pose.translate(0.5, DISPLAY_Y_OFFSET, 0.5);
+		pose.mulPose(Axis.YP.rotationDegrees(facingYaw));
+		try {
+			// the rack faces out and shows only the pieces already clamped on
+			for (int i = 0; i < 4; i++) {
+				ItemStack want = PlatformAttacheIntake.placed(i, age) ? be.getItem(i) : ItemStack.EMPTY;
+				if (!ItemStack.matches(rack.getItemBySlot(SLOTS[i]), want)) {
+					rack.setItemSlot(SLOTS[i], want);
+				}
+			}
+			pose.pushPose();
+			pose.scale(RACK_SCALE, RACK_SCALE, RACK_SCALE);
+			dispatcher.render(rack, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, light);
+			pose.popPose();
+			drawIntakeCase(be, age, pose, buffers, light, mk5);
+			drawIntakeArms(be, age, pose, buffers, light);
+			drawCarried(be, level, age, partialTick, pose, buffers, light);
+		} finally {
+			pose.popPose();
+			dispatcher.setRenderShadow(true);
+		}
+	}
+
+	/** The closed case's bottom centre (platform frame) at {@code age} while it is whole; its forward tilt (radians) in [1]. */
+	private static net.minecraft.world.phys.Vec3 closedAt(float age) {
+		if (age < PlatformAttacheIntake.REACH) {
+			// set down: from the player's hand onto the front of the pad, a little settle as it lands
+			float t = Math.min(1f, age / 8f);
+			double y = Mth.lerp(t * t, CASE_FROM.y, CASE_REST.y);
+			if (age > 8f) {
+				y += 0.025 * Math.sin(Math.PI * (age - 8f) / 2f);
+			}
+			return new net.minecraft.world.phys.Vec3(0, y, Mth.lerp(smooth(t), CASE_FROM.z, CASE_REST.z));
+		}
+		if (age < PlatformAttacheIntake.LIFT) {
+			return CASE_REST;
+		}
+		if (age < PlatformAttacheIntake.OPEN) {
+			float t = smooth((age - PlatformAttacheIntake.LIFT) / (PlatformAttacheIntake.OPEN - PlatformAttacheIntake.LIFT));
+			return CASE_REST.lerp(CASE_HOLD, t).add(0, 0.05 * Math.sin(Math.PI * t), 0);
+		}
+		// the close: back at rest, sinking into the pad hatch
+		float sink = smooth((age - PlatformAttacheIntake.CLOSE - 6f) / 6f);
+		return CASE_REST.add(0, -0.12 * sink, 0);
+	}
+
+	/** Half {@code s}'s centre (platform frame) when the closed case's bottom centre is at {@code c}. */
+	private static net.minecraft.world.phys.Vec3 halfOfClosed(int s, net.minecraft.world.phys.Vec3 c) {
+		// the case frame is turned 180 degrees (its front, -z, faces the open front): case +x = platform -x
+		return c.add(-s * com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_W * 0.5 * CASE_PX,
+				com.projecthero.mod.client.ironman.AttacheCaseRender.H * 0.5 * CASE_PX, 0);
+	}
+
+	private static net.minecraft.world.phys.Vec3 halfOpenInAir(int s) {
+		return CASE_HOLD.add(-s * (com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_W + 1.2) * CASE_PX,
+				com.projecthero.mod.client.ironman.AttacheCaseRender.H * 0.5 * CASE_PX, 0.02);
+	}
+
+	private static net.minecraft.world.phys.Vec3 halfOnCorner(int s) {
+		return new net.minecraft.world.phys.Vec3(-s * 0.31, com.projecthero.mod.client.ironman.AttacheCaseRender.H * 0.5 * CASE_PX + 0.01,
+				0.27);
+	}
+
+	/** Is the case split into halves at {@code age}? */
+	private static boolean split(float age) {
+		return age >= PlatformAttacheIntake.OPEN && age < PlatformAttacheIntake.CLOSE + 6f;
+	}
+
+	/** Half {@code s}'s centre at {@code age} (only while {@link #split}). */
+	private static net.minecraft.world.phys.Vec3 halfAt(int s, float age) {
+		if (age < PlatformAttacheIntake.SET_HALVES) {
+			float o = smooth((age - PlatformAttacheIntake.OPEN) / (PlatformAttacheIntake.SET_HALVES - PlatformAttacheIntake.OPEN));
+			return halfOfClosed(s, CASE_HOLD).lerp(halfOpenInAir(s), o);
+		}
+		if (age < PlatformAttacheIntake.CLOSE) {
+			float d = smooth((age - PlatformAttacheIntake.SET_HALVES) / (PlatformAttacheIntake.PIECES - PlatformAttacheIntake.SET_HALVES));
+			return halfOpenInAir(s).lerp(halfOnCorner(s), d).add(0, 0.06 * Math.sin(Math.PI * d), 0);
+		}
+		float c = smooth((age - PlatformAttacheIntake.CLOSE) / 6f);
+		return halfOnCorner(s).lerp(halfOfClosed(s, CASE_REST), c).add(0, 0.05 * Math.sin(Math.PI * c), 0);
+	}
+
+	/** Half {@code s}'s swing (degrees): 0 closed .. 90 open, its inside facing the open front. */
+	private static float halfTurn(float age) {
+		if (age < PlatformAttacheIntake.SET_HALVES) {
+			return 90f * smooth((age - PlatformAttacheIntake.OPEN) / (PlatformAttacheIntake.SET_HALVES - PlatformAttacheIntake.OPEN));
+		}
+		if (age < PlatformAttacheIntake.CLOSE) {
+			return 90f;
+		}
+		return 90f * (1f - smooth((age - PlatformAttacheIntake.CLOSE) / 6f));
+	}
+
+	private void drawIntakeCase(IronManSuitPlatformBlockEntity be, float age, PoseStack pose, MultiBufferSource buffers, int light,
+			boolean mk5) {
+		org.joml.Matrix4f base = new org.joml.Matrix4f(pose.last().pose());
+		float hw = com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_W, h = com.projecthero.mod.client.ironman.AttacheCaseRender.H;
+		float ht = com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_T;
+		if (!split(age)) {
+			net.minecraft.world.phys.Vec3 c = closedAt(age);
+			float k = age >= PlatformAttacheIntake.CLOSE + 6f ? 1f - smooth((age - PlatformAttacheIntake.CLOSE - 6f) / 6f) : 1f;
+			if (k <= 0.02f) {
+				return;
+			}
+			float tilt = age < 8f ? -0.45f * (1f - smooth(age / 8f)) : 0f; // set down tipped a little, then upright
+			org.joml.Matrix4f m = new org.joml.Matrix4f(base).translate((float) c.x, (float) c.y, (float) c.z).rotateY((float) Math.PI)
+					.rotateX(tilt).scale(CASE_PX * k);
+			com.projecthero.mod.client.ironman.AttacheCaseRender.drawWhole(pose, buffers, light, m, mk5);
+			return;
+		}
+		float turn = halfTurn(age);
+		for (int s = -1; s <= 1; s += 2) {
+			net.minecraft.world.phys.Vec3 p = halfAt(s, age);
+			org.joml.Matrix4f m = new org.joml.Matrix4f(base).translate((float) p.x, (float) p.y, (float) p.z).rotateY((float) Math.PI)
+					.scale(CASE_PX).rotateY((float) Math.toRadians(-s * turn)).translate(-s * hw * 0.5f, -h * 0.5f, 0f);
+			com.projecthero.mod.client.ironman.AttacheCaseRender.drawHalf(pose, buffers, light, m, s, mk5);
+			// the folded suit glowing inside the open half, until its arm has lifted the last piece out of it
+			int arm = -s;
+			float glowUntil = PlatformAttacheIntake.SET_HALVES;
+			for (int k = 0; k < PlatformAttacheIntake.ORDER.length; k++) {
+				int slot = PlatformAttacheIntake.ORDER[k];
+				if (PlatformAttacheIntake.armOf(slot) == arm && !be.getItem(slot).isEmpty()) {
+					glowUntil = Math.max(glowUntil, PlatformAttacheIntake.windowStart(k) + PlatformAttacheIntake.PIECE_WINDOW * 0.36f);
+				}
+			}
+			if (turn > 20f && age < glowUntil) {
+				float x0 = s > 0 ? 0.05f - 0.35f : -0.05f + 0.05f, x1 = s > 0 ? 0.05f - 0.05f : -0.05f + 0.35f;
+				com.projecthero.mod.client.ironman.AttacheCaseRender.drawGlow(pose, buffers, m, x0, 1f, -ht + 0.5f, x1, h - 1f, ht - 0.5f, mk5);
+			}
+		}
+	}
+
+	/** Arm shoulders ride up out of the pad's front corners (as the welders) and fold back in at the end. */
+	private static float armsUp(float age) {
+		if (age < PlatformAttacheIntake.CLOSE + 6f) {
+			return smooth((age - PlatformAttacheIntake.REACH) / 6f);
+		}
+		return 1f - smooth((age - PlatformAttacheIntake.CLOSE - 6f) / 7f);
+	}
+
+	private static net.minecraft.world.phys.Vec3 shoulder(int a, float age) {
+		return new net.minecraft.world.phys.Vec3(a * 0.38, -0.12 + 0.30 * armsUp(age), 0.38);
+	}
+
+	private static net.minecraft.world.phys.Vec3 ready(int a, float age) {
+		return new net.minecraft.world.phys.Vec3(a * 0.30, 0.55 + 0.02 * Math.sin(age * 0.3 + a), 0.42);
+	}
+
+	/** Where the jaws hold piece {@code slot} at the moment it goes onto the rack (the front of it, at its height). */
+	private static net.minecraft.world.phys.Vec3 gripOf(int slot) {
+		return new net.minecraft.world.phys.Vec3(PlatformAttacheIntake.armOf(slot) * 0.04, IronManSuitPlatformBlockEntity.SLOT_HEIGHT[slot],
+				0.17);
+	}
+
+	/** The jaws on half {@code -a}'s outer face (arm {@code a} holds the half on its own side). */
+	private static net.minecraft.world.phys.Vec3 onHalf(int a, float age) {
+		float turn = halfTurn(age) / 90f;
+		double out = Mth.lerp(turn, com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_W * 0.5, com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_T)
+				* CASE_PX + 0.015;
+		return halfAt(-a, age).add(a * out, 0, 0);
+	}
+
+	/** Into the open half on arm {@code a}'s corner, just over its inside. */
+	private static net.minecraft.world.phys.Vec3 pick(int a) {
+		return halfOnCorner(-a).add(0, com.projecthero.mod.client.ironman.AttacheCaseRender.H * 0.5 * CASE_PX + 0.03, -0.02);
+	}
+
+	/** Arm {@code a}'s jaw tip at {@code age}. */
+	private static net.minecraft.world.phys.Vec3 tipOf(IronManSuitPlatformBlockEntity be, int a, float age) {
+		net.minecraft.world.phys.Vec3 sh = shoulder(a, age);
+		net.minecraft.world.phys.Vec3 tucked = sh.add(-a * 0.05, 0.12, -0.05);
+		float hw = com.projecthero.mod.client.ironman.AttacheCaseRender.HALF_W, h = com.projecthero.mod.client.ironman.AttacheCaseRender.H;
+		if (age < PlatformAttacheIntake.REACH) {
+			return tucked;
+		}
+		if (age < PlatformAttacheIntake.OPEN) {
+			net.minecraft.world.phys.Vec3 c = closedAt(age);
+			net.minecraft.world.phys.Vec3 grip = c.add(a * (hw * CASE_PX + 0.015), h * 0.5 * CASE_PX, 0);
+			float g = smooth((age - PlatformAttacheIntake.REACH - 2f) / 9f);
+			return tucked.lerp(grip, g);
+		}
+		if (age < PlatformAttacheIntake.PIECES) {
+			return onHalf(a, age);
+		}
+		if (age < PlatformAttacheIntake.CLOSE) {
+			for (int k = 0; k < PlatformAttacheIntake.ORDER.length; k++) {
+				int slot = PlatformAttacheIntake.ORDER[k];
+				if (PlatformAttacheIntake.armOf(slot) != a || be.getItem(slot).isEmpty()) {
+					continue;
+				}
+				float f = (age - PlatformAttacheIntake.windowStart(k)) / PlatformAttacheIntake.PIECE_WINDOW;
+				if (f < 0f || f >= 1f) {
+					continue;
+				}
+				net.minecraft.world.phys.Vec3 from = k == 0 ? onHalf(a, PlatformAttacheIntake.PIECES) : ready(a, age);
+				net.minecraft.world.phys.Vec3 into = pick(a), onto = gripOf(slot);
+				if (f < 0.3f) {
+					return from.lerp(into, smooth(f / 0.3f));
+				}
+				if (f < 0.4f) {
+					return into.add(0, -0.03 * Math.sin(Math.PI * (f - 0.3f) / 0.1f), 0);
+				}
+				if (f < 0.75f) {
+					float e = smooth((f - 0.4f) / 0.35f);
+					return into.lerp(onto, e).add(0, 0.10 * Math.sin(Math.PI * e), 0.08 * Math.sin(Math.PI * e));
+				}
+				return onto.lerp(ready(a, age), smooth((f - 0.75f) / 0.25f));
+			}
+			if (age < PlatformAttacheIntake.PIECES + 4f) {
+				return onHalf(a, PlatformAttacheIntake.PIECES).lerp(ready(a, age), smooth((age - PlatformAttacheIntake.PIECES) / 4f));
+			}
+			return ready(a, age);
+		}
+		if (age < PlatformAttacheIntake.CLOSE + 6f) {
+			// back down onto the halves, swinging them shut
+			float g = smooth((age - PlatformAttacheIntake.CLOSE) / 3f);
+			return ready(a, age).lerp(onHalf(a, age), g);
+		}
+		net.minecraft.world.phys.Vec3 c = closedAt(age);
+		net.minecraft.world.phys.Vec3 grip = c.add(a * (hw * CASE_PX + 0.015), h * 0.5 * CASE_PX, 0);
+		return grip.lerp(tucked, smooth((age - PlatformAttacheIntake.CLOSE - 6f) / 5f));
+	}
+
+	private void drawIntakeArms(IronManSuitPlatformBlockEntity be, float age, PoseStack pose, MultiBufferSource buffers, int light) {
+		float up = armsUp(age);
+		if (up <= 0.001f && age > PlatformAttacheIntake.REACH) {
+			return;
+		}
+		float s = ARM_SCALE * (0.2f + 0.8f * up); // they unfold out of the pad hatch as they rise
+		for (int a = -1; a <= 1; a += 2) {
+			net.minecraft.world.phys.Vec3 sh = shoulder(a, age), tip = tipOf(be, a, age);
+			pose.pushPose();
+			pose.scale(s, s, s);
+			StarkGantryRenderer.drawWeldingArm(pose, buffers, light, sh.scale(1.0 / s), tip.scale(1.0 / s),
+					new net.minecraft.world.phys.Vec3(a * 0.8, 0.6, 0.6));
+			pose.popPose();
+		}
+	}
+
+	/** The piece in an arm's jaws: lifted out of the half small, growing to full size as it reaches its place on the rack. */
+	private void drawCarried(IronManSuitPlatformBlockEntity be, Level level, float age, float partialTick, PoseStack pose,
+			MultiBufferSource buffers, int light) {
+		for (int k = 0; k < PlatformAttacheIntake.ORDER.length; k++) {
+			int slot = PlatformAttacheIntake.ORDER[k];
+			ItemStack piece = be.getItem(slot);
+			float f = (age - PlatformAttacheIntake.windowStart(k)) / PlatformAttacheIntake.PIECE_WINDOW;
+			if (piece.isEmpty() || f < 0.33f || age >= PlatformAttacheIntake.placeAt(slot)) {
+				continue;
+			}
+			int a = PlatformAttacheIntake.armOf(slot);
+			ArmorStand carry = CARRY.computeIfAbsent(be, x -> makeStand(level));
+			for (int i = 0; i < 4; i++) {
+				ItemStack want = i == slot ? piece : ItemStack.EMPTY;
+				if (!ItemStack.matches(carry.getItemBySlot(SLOTS[i]), want)) {
+					carry.setItemSlot(SLOTS[i], want);
+				}
+			}
+			float e = smooth((f - 0.33f) / 0.42f);
+			float g = 0.4f + 0.6f * e;
+			net.minecraft.world.phys.Vec3 tip = tipOf(be, a, age), grip = gripOf(slot);
+			pose.pushPose();
+			pose.translate(tip.x, tip.y, tip.z);
+			pose.mulPose(Axis.YP.rotationDegrees(a * 35f * (1f - e)));
+			pose.scale(g, g, g);
+			pose.translate(-grip.x, -grip.y, -grip.z);
+			pose.scale(RACK_SCALE, RACK_SCALE, RACK_SCALE);
+			Minecraft.getInstance().getEntityRenderDispatcher().render(carry, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, light);
+			pose.popPose();
+		}
 	}
 
 	/** v0.16.7 (user): one display stack per packed item (render thread only). */

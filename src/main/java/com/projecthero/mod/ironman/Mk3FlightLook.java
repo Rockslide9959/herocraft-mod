@@ -111,8 +111,8 @@ public final class Mk3FlightLook {
 				return new Tuning(0.4, 0.8, false, 0.6f, 0.7f, 1f);
 			case "mark_1_v2": // the Mk II: its boot-jet glide (0.5 b/t, a dive 0.85) -- a cruise lean, never the sprint pose
 				return new Tuning(0.6, 0.9, false, 1f, 0.9f, 1f);
-			case HULKBUSTER: // the Hulkbuster: 10 b/s, no sprint flight -- a heavy, shallow lean and bank
-				return new Tuning(0.5, 0.5, false, 0.5f, 0.55f, 0.6f);
+			case HULKBUSTER: // the Hulkbuster: 15 b/s, 25 sprinting (v0.17.7 user) -- never laid flat, a heavy, shallow lean and bank
+				return new Tuning(0.75, 1.25, false, 0.5f, 0.55f, 0.6f);
 			default:
 				break;
 		}

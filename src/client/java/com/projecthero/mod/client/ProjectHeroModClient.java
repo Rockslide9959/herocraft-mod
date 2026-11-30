@@ -318,6 +318,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
+					// v0.17.7 (user): "space:mark_vii" opens the Mk VIII Space wheel (its seven Z weapons)
+					if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.isWheelPayload(payload.ability())) {
+						context.client().setScreen(com.projecthero.mod.client.gui.IronManWeaponWheelScreen.space());
+						return;
+					}
 					// v0.15.4: "mk6:mark_6" / "mk6:mark_vii" open the Mark 6 / Mark 7 arsenal wheel
 					String modern = com.projecthero.mod.ironman.ability.IronManMark6.wheelSuit(payload.ability());
 					context.client().setScreen(modern != null

@@ -268,9 +268,6 @@ public final class IronManHud {
 		}
 		// v0.17.7 (user, with a screenshot of "abs 15%": "remove that for all armour huds"): no absorb share on any suit's HUD
 		if (reactor && !brownout && !low) {
-			if (com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
-				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.boost_drain").getString(), IronManGui.GOLD));
-			}
 			// v0.17.7 (user: "remove the +whatever from every HUD please and the gantry +50 ... from every iron man armour HUD"): the
 			// reactor's regen ("+1/s") and the gantry's charge ("Gantry +50/s") are no longer shown
 		}
@@ -290,6 +287,10 @@ public final class IronManHud {
 		if (overheated) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.overheated").getString(),
 					(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
+		}
+		// v0.17.7 (user) Mk VIII Solar Cells: a sun marker while they charge at the sunlight rate (x2)
+		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarOn(player)) {
+			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.e2mk8.solar_tag").getString(), IronManGui.GOLD));
 		}
 		if (!visorClosed) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.chip.visor_open").getString(), IronManGui.TEXT_DIM));
@@ -433,6 +434,33 @@ public final class IronManHud {
 						lock / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCKOUT_TICKS, IronManGui.RED, label, IronManGui.RED));
 			}
 		}
+		// v0.17.7 (user) Mk VIII: the Solar Supernova's charge, then its 90 s cooldown (like the Mk VI Overcharge's Meter); the Particle
+		// Cannon's charge and the Satellite Drone's time left
+		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId)) {
+			long novaAt = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.novaSynced(state);
+			String novaKey = suitId + "/" + com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUPERNOVA_ID;
+			Long novaReady = state.abilityReadyAt.get(novaKey);
+			if (novaAt > 0L) {
+				float k = IronManUiLayout.clamp01((now - novaAt) / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUPERNOVA_CHARGE_TICKS);
+				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk8.supernova_charge"), pctText(k), k,
+						k >= 1f && (now / 4) % 2 == 0 ? 0xFFFFFFFF : 0xFFFFC844, label, 0xFFFFE7A0));
+			} else if (novaReady != null && novaReady > now) {
+				long left = novaReady - now;
+				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk8.supernova"), IronManUiLayout.secs(left),
+						cooldownFrac(novaKey, novaReady, now), 0xFFFFC844, label, 0xFFFFE7A0));
+			}
+			long cannonAt = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.cannonSynced(state);
+			if (cannonAt > 0L) {
+				float k = IronManUiLayout.clamp01((now - cannonAt) / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.CANNON_CHARGE_TICKS);
+				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk8.cannon"), pctText(k), k, 0xFFB48CFF,
+						label, 0xFFD8C4FF));
+			}
+			long drone = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.droneLeft(state, now);
+			if (drone > 0L) {
+				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk8.drone"), IronManUiLayout.secs(drone),
+						drone / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.DRONE_TICKS, 0xFF5AA8FF, label, 0xFFB8DCFF));
+			}
+		}
 		if (!retro && state.timedFlightUntil > now) {
 			long left = state.timedFlightUntil - now;
 			meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.flight"), IronManUiLayout.secs(left),
@@ -499,14 +527,16 @@ public final class IronManHud {
 		// v0.17.7 (user): the Mk VI Flight Boost ("BOOST") and the per-suit double-tap sprint boost (Mk III, "FLIGHT BOOST")
 		boolean mk6 = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player);
 		boolean sprintBoost = !hydro && !mk6 && com.projecthero.mod.ironman.IronManSprintBoost.boosting(player);
-		if (!hydro && !mk6 && !sprintBoost && !com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suit.id())) {
+		if (!hydro && !mk6 && !sprintBoost) {
 			return;
 		}
-		boolean on = hydro || mk6 || sprintBoost || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
+		boolean on = true;
 		String tag = IronManGui.fit(font, Component.translatable(hydro ? "hud.projecthero.ironman.e1mk4.boost_tag"
-				: mk6 ? "hud.projecthero.ironman.e2mk6.boost_tag" : sprintBoost ? (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id()) ? "hud.projecthero.ironman.e2mk7.afterburner_tag" : "hud.projecthero.ironman.sprint_boost_tag")
-				: on ? "hud.projecthero.ironman.status.boost"
-				: "hud.projecthero.ironman.status.boost_armed").getString(), Math.min(IronManUiLayout.HUD_W, g.guiWidth() - 32) - 12);
+				: mk6 ? "hud.projecthero.ironman.e2mk6.boost_tag" : sprintBoost ? (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id()) ? "hud.projecthero.ironman.e2mk7.afterburner_tag"
+						// v0.17.7 (user): the Mk VIII's sprint boost is Escape Velocity
+						: com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id()) ? "hud.projecthero.ironman.e2mk8.escape_tag"
+						: "hud.projecthero.ironman.sprint_boost_tag")
+				: "hud.projecthero.ironman.sprint_boost_tag").getString(), Math.min(IronManUiLayout.HUD_W, g.guiWidth() - 32) - 12);
 		int w = font.width(tag) + 12;
 		int h = 13;
 		// centred just under the crosshair, clear of the corner readouts at any window size
@@ -696,14 +726,30 @@ public final class IronManHud {
 		}
 		var shown = kitKey.get(shift);
 		var other = kitKey.get(!shift);
+		// v0.17.7 (user) Mk VIII: the Z key fires the weapon-wheel pick -- its icon, name and cooldown stand in for the kit's "Fire Weapon"
+		boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId);
+		var mk8Weapon = mk8 && o + 1 == 4 ? com.projecthero.mod.ironman.ability.IronManComicKit.byId(
+				com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.selectedWeapon(state)) : null;
+		if (mk8Weapon != null && !shift) {
+			shown = mk8Weapon;
+		} else if (mk8Weapon != null) {
+			other = mk8Weapon;
+		}
 		String cdKey = suitId + "/" + shown.cooldownKey();
 		Long readyAt = state.abilityReadyAt.get(cdKey);
 		long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
 		String otherKey = suitId + "/" + other.cooldownKey();
 		Long otherAt = state.abilityReadyAt.get(otherKey);
 		long otherLeft = otherAt == null ? 0 : Math.max(0, otherAt - now);
-		boolean boostArmed = com.projecthero.mod.ironman.ability.IronManSpaceBoost.MOVE.equals(shown.id())
-				&& com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suitId);
+		boolean boostArmed = false; // (v0.17.7: the Mk VIII's old Flight Boost toggle is gone -- Escape Velocity is the shared sprint boost)
+		// v0.17.7 (user) Mk VIII: the Z box lit while the Coolant Spray / Particle Cannon run, the R box while the Solar Lance does, the G
+		// box while the Unibeam does (all need reactor left)
+		boolean mk8Powered = mk8 && !state.brownout.contains(suitId) && state.suitEnergy.getOrDefault(suitId, 1f) > 0f
+				&& Minecraft.getInstance().screen == null;
+		boolean mk8Lit = mk8Powered && (o + 1 == 4 && !shift && (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.cannonSynced(state) > 0L
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.W_COOLANT.equals(shown.id()) && ModKeyBindings.ABILITY_SLOTS[3].isDown())
+				|| o + 1 == 1 && shift && ModKeyBindings.ABILITY_SLOTS[0].isDown()
+				|| o + 1 == 2 && !shift && ModKeyBindings.ABILITY_SLOTS[1].isDown());
 		boolean blocked = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId) && com.projecthero.mod.ironman.HulkbusterParts
 				.blockedBy(shown.id(), com.projecthero.mod.ironman.HulkbusterParts.of(player)) != null;
 
@@ -724,7 +770,8 @@ public final class IronManHud {
 		int mk5Marks = mk5 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IV: the V box lit (an aqua wash + the hold distance, "12m") while the Tractor Beam holds something
 		float mk4Tractor = o + 1 == 5 && (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)) ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId) || mk8) // v0.17.7: + the Mk VIII Gravity Tether
+				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
 		// v0.17.7 round 2 (user) Mk IV: the Z box lit (a steel-blue wash + REEL) while the harpoon is stuck in something -- Z reels it in
 		int mk4Harpoon = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
 				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(state) : 0;
@@ -750,7 +797,16 @@ public final class IronManHud {
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
 				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f || mk4Harpoon >= 2
-						|| mk6Lasers || mk6Beam || mk6Over || mk7Out) && !offline);
+						|| mk6Lasers || mk6Beam || mk6Over || mk7Out || mk8Lit) && !offline);
+		if (mk8Weapon != null && !shift && !offline) {
+			// v0.17.7 (user) Mk VIII: the equipped wheel weapon's name along the Z cell
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk8.weapon_tag."
+					+ com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.weaponTag(mk8Weapon.id())).getString());
+		}
+		if (mk8Lit && !offline) {
+			VanillaHudExtras.tint(s, i, o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.W_COOLANT.equals(shown.id())
+					? 0x4080D8FF : o + 1 == 4 ? 0x40B48CFF : 0x40FFC844);
+		}
 		if (mk7V && !offline) {
 			if (mk7Out) {
 				VanillaHudExtras.tint(s, i, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.blockingSynced(state) ? 0x508FD8FF : 0x30C8E8FF);
@@ -819,9 +875,6 @@ public final class IronManHud {
 				hold(s, i, Math.min(1f, held / (float) com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_HOLD_TICKS));
 			}
 		}
-		if (boostArmed && com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
-			VanillaHudExtras.tint(s, i, 0x40FF8020); // v0.16.7 (user): orange while the Flight Boost runs
-		}
 		if (offline && left <= 0) {
 			VanillaHudExtras.tint(s, i, 0x70500000);
 		}
@@ -843,7 +896,7 @@ public final class IronManHud {
 				? Component.translatable("hud.projecthero.ironman.e1mk2.x_shift_move", Component.translatable(kitKey.shift().nameKey()),
 						Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_ID))
 				: Component.translatable(kitKey.shift().nameKey());
-		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable(kitKey.tap().nameKey()),
+		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable(mk8Weapon != null ? mk8Weapon.nameKey() : kitKey.tap().nameKey()),
 				shiftName, left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
 	}
 
@@ -886,8 +939,9 @@ public final class IronManHud {
 		String key = VanillaHud.keyLabel(slot);
 		if (shift) {
 			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
-			VanillaHudExtras.icon(s, i, new ItemStack(mk7Sentry ? net.minecraft.world.item.Items.ARMOR_STAND
-					: fold != null ? fold.packedItem().get() : attacheIcon ? IronManItems.STARK_ATTACHE : IronManItems.SUIT_CRATE));
+			VanillaHudExtras.icon(s, i, mk7Sentry ? new ItemStack(net.minecraft.world.item.Items.ARMOR_STAND)
+					: fold != null ? new ItemStack(fold.packedItem().get())
+					: attacheIcon ? com.projecthero.mod.ironman.item.StarkAttacheItem.display(suitId) : new ItemStack(IronManItems.SUIT_CRATE)); // v0.17.7: Mk V colours
 			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
 			// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker (cloaked: the decloak), filling over the picker hold;
 			// Mk VI round: the Mk VI's is the suitcase / sentry picker
@@ -932,8 +986,10 @@ public final class IronManHud {
 			boolean mk6 = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId);
 			float otherFrac = 0f;
 			boolean mk7 = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Sentry Mode, hold = Reactor Overload
-			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7) {
-				String oKey = suitId + "/" + (mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID : mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID
+			boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Zero-G Field, hold = Reactor Overload
+			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8) {
+				String oKey = suitId + "/" + (mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
+						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID : mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_ID
 						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_ID : mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
@@ -950,6 +1006,7 @@ public final class IronManHud {
 						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_HOLD_TICKS
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_HOLD_TICKS
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_HOLD_TICKS
+						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_HOLD_TICKS
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_HOLD_TICKS
 						: mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_HOLD_TICKS
 						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
@@ -981,6 +1038,9 @@ public final class IronManHud {
 				: com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId) // v0.17.7 (user): Turbo Ram / hold Overload
 						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID))
+				: com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId) // v0.17.7 (user): Zero-G Field / hold Overload
+						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
+								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID))
 				: Component.translatable(tap.nameKey());
 		// v0.17.7 (user): the Mk III's Shift+C folds it into a Stark attache case
 		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);

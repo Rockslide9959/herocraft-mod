@@ -423,6 +423,65 @@ public final class IronManAbilityFx {
 		return anim >= MK7_REPULSOR && anim <= MK7_OVERLOAD_CHARGE;
 	}
 
+	// ---- v0.17.7 (user-approved) Mk VIII Space moveset (ability.era1.EraTwoMk8Moves); client IronManSpacePose. 310-330 (290-303 are the
+	// Mk VII's, 260-274 the Mk VI's).
+	/** R Repulsor Blast: a straight-arm palm snap (the left: {@link #MK8S_REPULSOR_LEFT}). */
+	public static final int MK8S_REPULSOR = 310;
+	public static final int MK8S_REPULSOR_LEFT = 311;
+	/** Shift+R Solar Lance (held): one arm locked out on the aim, the other hand steadying the wrist. */
+	public static final int MK8S_LANCE = 312;
+	public static final int MK8S_LANCE_LEFT = 313;
+	/** G Unibeam (held): chest out, arms spread back. */
+	public static final int MK8S_UNIBEAM = 314;
+	/** Shift+G Solar Flare: arms flung wide from a crouch. */
+	public static final int MK8S_FLARE = 315;
+	/** X Thruster Dash: streamlined, arms back. */
+	public static final int MK8S_DASH = 316;
+	/** Shift+X Meteor Dive (held): fists down, legs together, diving. */
+	public static final int MK8S_DIVE = 317;
+	/** The Meteor Dive's landing: a three-point crouch. */
+	public static final int MK8S_DIVE_LAND = 318;
+	/** Z weapons: the shoulder pods / forearm launcher kick. */
+	public static final int MK8S_WEAPON = 319;
+	/** Orbital Strike mark / Satellite Drone launch: one arm raised to the sky. */
+	public static final int MK8S_SKY = 320;
+	/** Particle Cannon charging (held): both palms cupped at the hip. */
+	public static final int MK8S_CANNON_CHARGE = 321;
+	/** Particle Cannon fired: both palms thrust out. */
+	public static final int MK8S_CANNON_FIRE = 322;
+	/** Coolant Spray (held): the right forearm levelled, the left bracing it. */
+	public static final int MK8S_COOLANT = 323;
+	/** Mag-Mines: an underarm toss. */
+	public static final int MK8S_THROW = 324;
+	/** Flares: shoulders shrugged back, arms out low (the pods pop behind). */
+	public static final int MK8S_FLARES = 325;
+	/** Shift+Z Solar Supernova charging (held): curled in, fists to the chest. */
+	public static final int MK8S_NOVA_CHARGE = 326;
+	/** The Supernova charged and waiting (held): spread wide, trembling. */
+	public static final int MK8S_NOVA_READY = 327;
+	/** The Supernova's release: everything thrown open. */
+	public static final int MK8S_NOVA_BLAST = 328;
+	/** C Zero-G Field: both palms pushed up and out. */
+	public static final int MK8S_ZERO_G = 329;
+	/** hold C: the Reactor Overload charge (drawn like the Mk I's). */
+	public static final int MK8S_OVERLOAD_CHARGE = 330;
+	public static final int MK8S_SHOT_TICKS = 9;
+	public static final int MK8S_FLARE_TICKS = 14;
+	public static final int MK8S_DASH_TICKS = 10;
+	public static final int MK8S_DIVE_LAND_TICKS = 14;
+	public static final int MK8S_WEAPON_TICKS = 12;
+	public static final int MK8S_SKY_TICKS = 16;
+	public static final int MK8S_CANNON_FIRE_TICKS = 12;
+	public static final int MK8S_THROW_TICKS = 10;
+	public static final int MK8S_FLARES_TICKS = 12;
+	public static final int MK8S_NOVA_BLAST_TICKS = 18;
+	public static final int MK8S_ZERO_G_TICKS = 14;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk VIII Space poses ({@link #MK8S_REPULSOR}..{@link #MK8S_OVERLOAD_CHARGE})? */
+	public static boolean isMkEightSpacePose(int anim) {
+		return anim >= MK8S_REPULSOR && anim <= MK8S_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;
