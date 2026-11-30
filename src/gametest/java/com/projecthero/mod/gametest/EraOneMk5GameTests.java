@@ -1,16 +1,22 @@
 package com.projecthero.mod.gametest;
 
-import com.projecthero.mod.hero.power.AbilityHelpers;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicMk5Access;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
-import com.projecthero.mod.ironman.ability.IronManComicState;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk12State;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth;
+import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuits;
-import com.projecthero.mod.ultron.UltronEntityTypes;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -26,22 +32,26 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.16.7 (user) Iron Man Era I, Mk V Stealth: one test per move, each checking its server effect -- the dart's poison +
- * slowness, the sleeper dart's sleep (no target, a hit wakes it, bosses resist), the takedown's x3 from behind / unaware,
- * the shadow strike landing behind, the blink, Active Camo (v0.16.7 (user), replaced the glide), the EMP's 3 s / 6 s shutdown, the decoy pulling a mob off,
- * radar, thermal vision and Silent Running (no target until an attack breaks it).
+ * v0.17.7 (user-approved) Iron Man Era I, the Mk V Stealth moveset: the kit table, the Ambush x2 (unaware only, once), half detection
+ * range, Air Repulsor 6 keeps the camo / Repulsor Blast 8 breaks it, Silent Takedown 14 / 28 / the stun from behind, Silenced Darts
+ * 3 x 4 + Slowness II + Weakness, the walking Holo Decoy pulling aggro, the Phantom Strike (20 each, the 5 marked, back home), the
+ * Shadow Dash through a mob, Active Camo (drain, the 2-block notice range, what breaks it), the Scan's marks, the Signal Jammer
+ * (targets dropped, a mob's arrow fizzles), the Smoke Pellet hiding you and the hold-C overload.
  */
 public class EraOneMk5GameTests implements FabricGameTest {
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
 			ArmorItem.Type.BOOTS };
 	private static final int R = 1, G = 2, X = 3, Z = 4, V = 5, C = 6;
+	private static final float HP = 60f;
 
 	private static ServerPlayer tony(GameTestHelper h) {
 		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
@@ -54,6 +64,7 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		}
 		TonyStark.setActiveSuit(p, "mark_v");
 		IronManEnergy.setIntegrity(p, "mark_v", IronManEnergy.maxIntegrity("mark_v"));
+		IronManEnergy.setEnergy(p, "mark_v", IronManSuits.MARK_V.energyCapacity());
 		BlockPos at = h.absolutePos(new BlockPos(1, 2, 4)); // inside the 8x8x8 empty test cage, mid-z
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
 		p.setYRot(-90f); // facing +x
@@ -65,6 +76,14 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		return IronManComicRouter.fireForTests(p, IronManSuits.MARK_V, slot, shift);
 	}
 
+	/** Clears the Mk V's move cooldowns (keeps the synced camo / marks flags). */
+	private static void cool(ServerPlayer p) {
+		TonyStarkState c = TonyStark.state(p).copy();
+		c.abilityReadyAt.keySet().removeIf(k -> k.startsWith("mark_v/e1mk5_") && !k.endsWith(EraOneMk5Stealth.CAMO_FLAG)
+				&& !k.endsWith(EraOneMk5Stealth.MARKS_KEY));
+		p.setAttached(ModAttachments.TONY_STARK_STATE, c);
+	}
+
 	private static void leave(GameTestHelper h, ServerPlayer p) {
 		EraOneMk5Stealth.shutDownForTests(p);
 		if (!p.isRemoved()) {
@@ -72,16 +91,14 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		}
 	}
 
-	/** A mob {@code dx} blocks along +x from the player, at the player's height, with {@code hp} health. */
-	private static <T extends Mob> T mob(GameTestHelper h, ServerPlayer p, EntityType<T> type, double dx, float hp, boolean noAi) {
+	/** A mob {@code dx} along +x and {@code dz} along +z from the player, at the player's height, with {@link #HP} health. */
+	private static <T extends Mob> T mob(GameTestHelper h, ServerPlayer p, EntityType<T> type, double dx, double dz) {
 		T m = type.create(h.getLevel());
-		m.moveTo(p.getX() + dx, p.getY(), p.getZ(), 0f, 0f);
-		m.setNoAi(noAi);
+		m.moveTo(p.getX() + dx, p.getY(), p.getZ() + dz, 0f, 0f);
+		m.setNoAi(true);
 		m.setPersistenceRequired();
-		if (hp > 0f) {
-			m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
-			m.setHealth(hp);
-		}
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+		m.setHealth(HP);
 		h.getLevel().addFreshEntity(m);
 		return m;
 	}
@@ -97,86 +114,203 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		p.lookAt(EntityAnchorArgument.Anchor.EYES, IronManComicMk5Access.centre(m));
 	}
 
-	// ------------------------------------------------------------------ R
+	private static float taken(Mob m) {
+		return HP - m.getHealth();
+	}
+
+	// ------------------------------------------------------------------ the kit
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void silencedDartPoisonsAndSlows(GameTestHelper h) {
+	public void kitTableNumbersAndEnergy(GameTestHelper h) {
+		String[][] keys = { { EraOneMk5Moves.AIR_ID, EraOneMk5Moves.BLAST_ID }, { EraOneMk5Moves.TAKEDOWN_ID, EraOneMk5Moves.DARTS_ID },
+				{ EraOneMk5Moves.DASH_ID, EraOneMk5Moves.CAMO_ID }, { EraOneMk5Moves.DECOY_ID, EraOneMk5Moves.PHANTOM_ID },
+				{ EraOneMk5Moves.SCAN_ID, EraOneMk5Moves.JAMMER_ID } };
+		for (int slot = 1; slot <= 5; slot++) {
+			h.assertTrue(keys[slot - 1][0].equals(IronManComicKit.move("mark_v", slot, false).id()), "tap " + slot);
+			h.assertTrue(keys[slot - 1][1].equals(IronManComicKit.move("mark_v", slot, true).id()), "shift " + slot);
+		}
+		h.assertTrue(EraOneMk5Moves.SMOKE_ID.equals(IronManComicKit.kit("mark_v").key(C).tap().id())
+				&& IronManComicKit.kit("mark_v").key(C).tap().input() == IronManComicKit.Input.HOLD, "C = Smoke Pellet (a HOLD key)");
+		float[] dmg = { 6f, 8f, 14f, 4f, 0f, 0f, 0f, 20f, 0f, 0f };
+		float[] cost = { 4f, 8f, 10f, 10f, 8f, 0f, 15f, 50f, 10f, 20f };
+		int[] cd = { 10, 60, 120, 160, 60, 20, 300, 1200, 240, 360 };
+		for (int i = 0; i < 10; i++) {
+			IronManComicKit.Move m = IronManComicKit.byId(keys[i / 2][i % 2]);
+			h.assertTrue(m.damage() == dmg[i], m.id() + " damage " + m.damage());
+			h.assertTrue(IronManComicKit.energyCost(m.id()) == cost[i], m.id() + " energy " + IronManComicKit.energyCost(m.id()));
+			h.assertTrue(m.cooldownTicks() == cd[i], m.id() + " cooldown " + m.cooldownTicks());
+		}
+		h.assertTrue(IronManComicKit.energyPerSecond(EraOneMk5Moves.CAMO_ID) == 2f, "camo 2 energy a second");
+		for (String old : new String[] { "e1mk5_silenced_dart", "e1mk5_sleeper_dart", "e1mk5_shadow_strike", "e1mk5_light_bend_blink",
+				"e1mk5_emp", "e1mk5_radar", "e1mk5_thermal_vision", "e1mk5_silent_running" }) {
+			h.assertTrue(IronManComicKit.byId(old) == null, old + " is gone");
+		}
+		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ passives
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void ambushDoublesTheFirstHitOnAnUnawareMobOnly(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Mob v = mob(h, p, EntityType.VINDICATOR, 4.0, 60f, true);
-		lookAt(p, v);
-		h.assertTrue(fire(p, R, false), "the dart fires");
-		h.assertTrue(v.getHealth() <= 60f - 5f && v.getHealth() >= 60f - 7f, "6 damage, got " + (60f - v.getHealth()));
-		MobEffectInstance poison = v.getEffect(MobEffects.POISON);
-		MobEffectInstance slow = v.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-		h.assertTrue(poison != null && poison.getAmplifier() == 1 && poison.getDuration() > 60, "Poison II for 4 s");
-		h.assertTrue(slow != null && slow.getAmplifier() == 1 && slow.getDuration() > 60, "Slowness II for 4 s");
+		Mob unaware = mob(h, p, EntityType.VINDICATOR, 3.0, 0.0);
+		lookAt(p, unaware);
+		h.assertTrue(fire(p, R, false), "Air Repulsor fires");
+		h.assertTrue(Math.abs(taken(unaware) - 12f) < 0.01f, "unaware: 6 x2 = 12, got " + taken(unaware));
+		cool(p);
+		unaware.moveTo(p.getX() + 3.0, p.getY(), p.getZ());
+		lookAt(p, unaware);
+		fire(p, R, false);
+		h.assertTrue(Math.abs(taken(unaware) - 18f) < 0.01f, "only the first hit is an ambush: +6, got " + taken(unaware));
+		Mob aware = mob(h, p, EntityType.VINDICATOR, 3.0, 2.5);
+		aware.setTarget(p);
+		cool(p);
+		lookAt(p, aware);
+		fire(p, R, false);
+		h.assertTrue(Math.abs(taken(aware) - 6f) < 0.01f, "a mob on you: plain 6, got " + taken(aware));
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sleeperDartSleepsUntilHitAndBossesResist(GameTestHelper h) {
+	public void mobsNoticeTheWearerFromHalfTheRange(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Mob v = mob(h, p, EntityType.VINDICATOR, 4.0, 0f, false);
-		lookAt(p, v);
-		h.assertTrue(fire(p, R, true), "the sleeper dart fires");
-		h.assertTrue(EraOneMk5Stealth.asleep(v), "the mob is asleep");
-		v.setTarget(p);
-		h.assertTrue(v.getTarget() == null, "a sleeping mob takes no target");
-		AbilityHelpers.hurtBurst(p, v, 1f);
-		h.assertTrue(!EraOneMk5Stealth.asleep(v), "any hit wakes it");
-		v.discard();
-		// a boss shrugs it off
-		ServerPlayer q = tony(h);
-		Mob boss = mob(h, q, EntityType.VINDICATOR, 4.0, 2000f, true);
-		lookAt(q, boss);
-		fire(q, R, true);
-		h.assertTrue(!EraOneMk5Stealth.asleep(boss) && EraOneMk5Moves.boss(boss), "bosses never sleep");
+		Mob zombie = mob(h, p, EntityType.VINDICATOR, 0.0, 0.0);
+		h.assertTrue(Math.abs(EraOneMk5Stealth.detectionFactor(p) - 0.5) < 1e-6, "half range");
+		TargetingConditions sees = TargetingConditions.forCombat().range(16.0).ignoreLineOfSight();
+		zombie.moveTo(p.getX() + 10.0, p.getY(), p.getZ());
+		h.assertFalse(sees.test(zombie, p), "16-block detection halved: not noticed at 10");
+		zombie.moveTo(p.getX() + 6.0, p.getY(), p.getZ());
+		h.assertTrue(sees.test(zombie, p), "noticed at 6 (inside 8)");
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		zombie.moveTo(p.getX() + 10.0, p.getY(), p.getZ());
+		h.assertTrue(sees.test(zombie, p), "without the Mk V: noticed at 10");
 		leave(h, p);
-		leave(h, q);
+		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ R
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void airRepulsorKeepsCamoRepulsorBlastBreaksIt(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		Mob near = mob(h, p, EntityType.VINDICATOR, 1.5, 0.0);
+		near.setTarget(p);
+		h.assertTrue(fire(p, X, true) && EraOneMk5Stealth.camoHidden(p), "camo on");
+		h.assertTrue(near.getTarget() == p, "a mob within 2 blocks still has you");
+		lookAt(p, near);
+		h.assertTrue(fire(p, R, false), "Air Repulsor");
+		h.assertTrue(Math.abs(taken(near) - 6f) < 0.01f, "Air Repulsor 6, got " + taken(near));
+		h.assertTrue(EraOneMk5Stealth.camoHidden(p), "the Air Repulsor keeps the camo");
+		near.discard();
+		Mob next = mob(h, p, EntityType.VINDICATOR, 1.5, 0.0);
+		next.setTarget(p);
+		lookAt(p, next);
+		h.assertTrue(fire(p, R, true), "Repulsor Blast");
+		h.assertTrue(Math.abs(taken(next) - 8f) < 0.01f, "Repulsor Blast 8, got " + taken(next));
+		h.assertTrue(EraOneMk5Stealth.camoBroken(p) && !EraOneMk5Stealth.camoHidden(p), "the Repulsor Blast breaks the camo");
+		leave(h, p);
 		h.succeed();
 	}
 
 	// ------------------------------------------------------------------ G
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void silentTakedownTriplesFromBehindOrUnaware(GameTestHelper h) {
+	public void silentTakedown14Or28FromBehindWithAStun(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		// aware (on the player) and facing him: the plain 15
-		Mob aware = mob(h, p, EntityType.VINDICATOR, 2.0, 100f, true);
-		face(aware, 90f); // facing -x, at the player
-		aware.setTarget(p);
-		lookAt(p, aware);
-		h.assertTrue(fire(p, G, false), "the takedown lands");
-		float plain = 100f - aware.getHealth();
-		h.assertTrue(plain >= 13f && plain <= 17f, "15 on an aware mob facing you, got " + plain);
-		aware.discard();
-		// unaware and facing away: x3
-		ServerPlayer q = tony(h);
-		Mob prey = mob(h, q, EntityType.VINDICATOR, 2.0, 100f, true);
-		face(prey, -90f); // facing +x, away from the player
-		lookAt(q, prey);
-		h.assertTrue(EraOneMk5Moves.behind(q, prey), "the player is behind it");
-		h.assertTrue(fire(q, G, false), "the silent takedown lands");
-		float silent = 100f - prey.getHealth();
-		h.assertTrue(silent >= 40f && silent <= 50f, "45 from behind, got " + silent);
+		Mob front = mob(h, p, EntityType.VINDICATOR, 1.6, 0.0);
+		face(front, 90f); // facing -x, at the player
+		front.setTarget(p);
+		lookAt(p, front);
+		h.assertTrue(fire(p, G, false), "takedown");
+		h.assertTrue(Math.abs(taken(front) - 14f) < 0.01f, "from the front on an aware mob: 14, got " + taken(front));
+		h.assertFalse(EraOneMk5Stealth.frozen(front), "no stun from the front");
+		front.discard();
+		cool(p);
+		Mob back = mob(h, p, EntityType.VINDICATOR, 1.6, 0.0);
+		face(back, -90f); // facing +x, away from the player
+		back.setTarget(p);
+		lookAt(p, back);
+		h.assertTrue(EraOneMk5Moves.behind(p, back), "the player is behind it");
+		fire(p, G, false);
+		h.assertTrue(Math.abs(taken(back) - 28f) < 0.01f, "from behind: 28, got " + taken(back));
+		h.assertTrue(EraOneMk5Stealth.frozen(back), "stunned from behind");
+		back.discard();
+		cool(p);
+		Mob unaware = mob(h, p, EntityType.VINDICATOR, 1.6, 0.0);
+		face(unaware, 90f);
+		lookAt(p, unaware);
+		fire(p, G, false);
+		h.assertTrue(Math.abs(taken(unaware) - 28f) < 0.01f, "unaware: 28 (no ambush x2 on top), got " + taken(unaware));
+		h.assertFalse(EraOneMk5Stealth.frozen(unaware), "the stun is only from behind");
 		leave(h, p);
-		leave(h, q);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void shadowStrikeBlinksBehindAndStrikes(GameTestHelper h) {
+	public void silencedDartsThreeTimesFourWithSlowAndWeakness(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Mob v = mob(h, p, EntityType.VINDICATOR, 3.5, 100f, true);
-		face(v, 90f); // facing the player
+		Mob v = mob(h, p, EntityType.VINDICATOR, 4.0, 0.0);
+		v.setTarget(p);
 		lookAt(p, v);
-		h.assertTrue(!EraOneMk5Moves.behind(p, v), "starts in front of it");
-		h.assertTrue(IronManComicMk5Access.target(p, EraOneMk5Moves.SHADOW_RANGE) == v, "it is the aimed target");
-		h.assertTrue(fire(p, G, true), "the shadow strike goes off (room behind it)");
-		h.assertTrue(EraOneMk5Moves.behind(p, v), "now behind it: p " + p.position() + " v " + v.position() + " body " + v.yBodyRot);
-		h.assertTrue(p.distanceTo(v) < 3.0, "right at its back, " + p.distanceTo(v));
-		h.assertTrue(100f - v.getHealth() >= 40f, "the x3 takedown blow, got " + (100f - v.getHealth()));
+		h.assertTrue(fire(p, G, true), "darts fired");
+		h.assertTrue(EraOneMk5Stealth.dartsInFlight(p) == 3, "three darts in flight");
+		for (int i = 0; i < 10; i++) {
+			EraOneMk5Stealth.tickDartsForTests(h.getLevel().getServer());
+		}
+		h.assertTrue(Math.abs(taken(v) - 12f) < 0.01f, "3 x 4 = 12, got " + taken(v));
+		MobEffectInstance slow = v.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+		MobEffectInstance weak = v.getEffect(MobEffects.WEAKNESS);
+		h.assertTrue(slow != null && slow.getAmplifier() == 1 && slow.getDuration() > 40, "Slowness II for 3 s");
+		h.assertTrue(weak != null && weak.getDuration() > 40, "Weakness for 3 s");
+		h.assertTrue(EraOneMk5Stealth.dartsInFlight(p) == 0, "all spent");
+		leave(h, p);
+		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ Z
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void holoDecoyPullsAggroAndWalksOff(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		Mob zombie = mob(h, p, EntityType.VINDICATOR, 2.0, 2.5);
+		zombie.setTarget(p);
+		Vec3 start = p.position();
+		h.assertTrue(fire(p, Z, false), "the decoy goes up");
+		List<IronManHoloDecoyEntity> decoys = h.getLevel().getEntitiesOfClass(IronManHoloDecoyEntity.class, p.getBoundingBox().inflate(8.0));
+		h.assertTrue(decoys.size() == 1 && decoys.get(0).style() == IronManHoloDecoyEntity.STYLE_STEALTH, "one stealth decoy");
+		IronManHoloDecoyEntity d = decoys.get(0);
+		h.assertTrue(zombie.getTarget() == d, "the mob left the wearer for the decoy");
+		double x0 = d.getX();
+		h.runAfterDelay(40, () -> {
+			h.assertTrue(d.isAlive() && d.getX() - x0 > 1.2, "it walked along the look (~1 block/s): moved " + (d.getX() - x0));
+			h.assertTrue(p.position().distanceTo(start) < 0.01, "the wearer stayed put");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	// its own batch: the Scan reaches 40 blocks, so a neighbouring test's mob could be one of the five nearest
+	@GameTest(template = EMPTY_STRUCTURE, batch = "era1_mk5_phantom")
+	public void phantomStrikeHitsTheFiveMarkedAndComesHome(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		double[][] at = { { 0.8, -1.5 }, { 0.8, 1.5 }, { 2.0, -1.5 }, { 2.0, 1.5 }, { 3.0, -1.5 }, { 3.6, 0.0 }, { 3.4, 1.5 } };
+		List<Mob> mobs = new ArrayList<>();
+		for (double[] a : at) {
+			mobs.add(mob(h, p, EntityType.VINDICATOR, a[0], a[1]));
+		}
+		Vec3 home = p.position();
+		h.assertTrue(fire(p, V, false), "scan");
+		h.assertTrue(EraOneMk5Stealth.markCount(p) == 5, "the 5 nearest hostiles are marked, got " + EraOneMk5Stealth.markCount(p));
+		h.assertTrue(EraOneMk5Stealth.marksSynced(TonyStark.state(p)) == 5, "the HUD count is synced");
+		h.assertTrue(fire(p, Z, true), "Phantom Strike");
+		EraOneMk5Stealth.finishPhantomForTests(p);
+		for (int i = 0; i < 5; i++) {
+			h.assertTrue(Math.abs(taken(mobs.get(i)) - 20f) < 0.01f, "marked #" + i + " took 20 (no ambush), got " + taken(mobs.get(i)) + " all " + mobs.stream().map(m -> taken(m) + "@" + m.position()).toList() + " p " + p.position());
+		}
+		h.assertTrue(taken(mobs.get(5)) == 0f && taken(mobs.get(6)) == 0f, "the two unmarked are untouched (max 5)");
+		h.assertTrue(p.position().distanceTo(home) < 0.3, "back where it started, off by " + p.position().distanceTo(home));
+		h.assertFalse(EraOneMk5Stealth.phantomRunning(p), "over");
 		leave(h, p);
 		h.succeed();
 	}
@@ -184,96 +318,50 @@ public class EraOneMk5GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ X
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void lightBendBlinkDashesInvisible(GameTestHelper h) {
+	public void shadowDashPassesThroughMobsAndKeepsCamo(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Vec3 was = p.position();
-		h.assertTrue(fire(p, X, false), "the blink goes off");
-		double moved = p.position().distanceTo(was);
-		h.assertTrue(moved >= 4.0 && moved <= 8.6, "dashed up to 8 blocks, moved " + moved);
-		h.assertTrue(p.hasEffect(MobEffects.INVISIBILITY), "invisible after the blink");
+		Mob zombie = mob(h, p, EntityType.VINDICATOR, 2.0, 0.0);
+		Vec3 zAt = zombie.position();
+		fire(p, X, true);
+		h.assertTrue(fire(p, X, false), "dash");
+		EraOneMk5Stealth.finishDashForTests(p);
+		h.assertTrue(p.getX() > zombie.getX() + 0.5, "past the mob: p.x " + p.getX() + " mob " + zombie.getX());
+		h.assertTrue(taken(zombie) == 0f && zombie.position().distanceTo(zAt) < 0.01, "the mob was not hit or pushed");
+		h.assertTrue(EraOneMk5Stealth.camoHidden(p), "the dash keeps the camo");
 		leave(h, p);
 		h.succeed();
 	}
 
-	/** v0.16.7 (user): Shift+X Active Camo -- invisible suit and all, mobs lose you, 3/s, a hit breaks it, never browned out. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void activeCamoHidesTheSuitDrainsAndBreaksOnHits(GameTestHelper h) {
+	public void activeCamoDrainsNoticeRangeAndWhatBreaksIt(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		com.projecthero.mod.ironman.ability.IronManComicKit.Move camo = com.projecthero.mod.ironman.ability.IronManComicKit.byId("e1mk5_active_camo");
-		h.assertTrue(camo != null && com.projecthero.mod.ironman.ability.IronManComicKit.byId("e1mk5_silent_glide") == null,
-				"Shift+X is Active Camo now (the glide is gone)");
-		h.assertTrue(Math.abs(com.projecthero.mod.ironman.ability.IronManComicKit.energyPerSecond("e1mk5_active_camo") - 3f) < 1e-4f,
-				"it costs 3 energy a second");
-		Mob zombie = mob(h, p, EntityType.ZOMBIE, 4.0, 60f, true);
-		zombie.setTarget(p);
-		IronManEnergy.setEnergy(p, "mark_v", 500f);
-		h.assertTrue(fire(p, X, true), "Active Camo on");
-		h.assertTrue(EraOneMk5Stealth.camo(p) && EraOneMk5Stealth.camoHidden(p), "camo running");
-		h.assertTrue(p.hasEffect(MobEffects.INVISIBILITY), "the wearer is invisible (the shared flag follows on his next tick)");
-		// an invisible Iron Man's armour layers / GeckoLib suit are not drawn for anyone (HumanoidArmorLayerMixin)
-		h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p), "the hidden-armour rule applies to this wearer");
-		h.assertTrue(zombie.getTarget() == null, "a mob already on you loses you");
-		zombie.setTarget(p);
-		h.assertTrue(zombie.getTarget() == null, "nothing can pick you while it holds");
-		float before = IronManEnergy.energy(p, "mark_v");
-		for (int t = 0; t < 20; t++) {
-			EraOneMk5Stealth.tickForTests(p);
-		}
-		float spent = before - IronManEnergy.energy(p, "mark_v");
-		h.assertTrue(Math.abs(spent - 3f) < 0.05f, "drains 3 energy a second, spent " + spent);
-		h.assertTrue(p.hasEffect(MobEffects.INVISIBILITY), "still invisible after a second");
-		// a hit given breaks it for 5 s
-		AbilityHelpers.hurtBurst(p, zombie, 1f);
-		h.assertTrue(EraOneMk5Stealth.camoBroken(p), "attacking breaks it");
-		h.assertTrue(!p.hasEffect(MobEffects.INVISIBILITY), "visible while broken");
-		zombie.setTarget(p);
-		h.assertTrue(zombie.getTarget() == p, "broken: mobs can target you again");
-		// a second press switches it off (straight through the handler: the toggle's 1 s cooldown is running)
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, IronManSuits.MARK_V, camo, true), "switched off");
-		h.assertTrue(!EraOneMk5Stealth.camo(p) && !p.hasEffect(MobEffects.INVISIBILITY), "camo off, visible");
-		// a hit taken breaks it too
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, IronManSuits.MARK_V, camo, true), "on again");
-		EraOneMk5Stealth.damagedForTests(p, zombie); // the AFTER_DAMAGE hook (mock players never fire it themselves)
-		h.assertTrue(EraOneMk5Stealth.camoBroken(p), "taking a hit breaks it");
-		// a dry reactor ends it; a browned-out suit cannot switch it on
-		IronManEnergy.setEnergy(p, "mark_v", 0.05f);
+		Mob near = mob(h, p, EntityType.VINDICATOR, 1.5, 0.0);
+		Mob far = mob(h, p, EntityType.VINDICATOR, 5.0, 0.0);
+		far.setTarget(p);
+		h.assertTrue(fire(p, X, true) && EraOneMk5Stealth.camoHidden(p) && p.hasEffect(MobEffects.INVISIBILITY), "camo on, invisible");
+		h.assertTrue(EraOneMk5Stealth.camoSynced(TonyStark.state(p)), "the HUD flag is up");
+		h.assertTrue(far.getTarget() == null, "the far mob dropped you");
+		near.setTarget(p);
+		far.setTarget(p);
+		h.assertTrue(near.getTarget() == p && far.getTarget() == null, "only noticed within 2 blocks");
+		float e0 = IronManEnergy.energy(p, "mark_v");
 		EraOneMk5Stealth.tickForTests(p);
-		h.assertTrue(!EraOneMk5Stealth.camo(p) && !p.hasEffect(MobEffects.INVISIBILITY), "running dry ends it");
-		h.assertTrue(IronManEnergy.brownedOut(p, "mark_v"), "browned out");
-		h.assertFalse(fire(p, X, true) && EraOneMk5Stealth.camo(p), "no camo while browned out");
-		leave(h, p);
-		h.succeed();
-	}
-
-	// ------------------------------------------------------------------ Z
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void empShutsMobsThreeSecondsAndMachinesSix(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		Mob zombie = mob(h, p, EntityType.ZOMBIE, 3.0, 0f, false);
-		Mob drone = mob(h, p, UltronEntityTypes.SENTRY, -3.0, 40f, false);
-		h.assertTrue(EraOneMk5Moves.machine(drone) && !EraOneMk5Moves.machine(zombie), "the Ultron sentry is a machine");
-		h.assertTrue(fire(p, Z, false), "the EMP goes off");
-		h.assertTrue(EraOneMk5Stealth.frozen(zombie) && EraOneMk5Stealth.frozen(drone), "both shut down");
-		zombie.setTarget(p);
-		h.assertTrue(zombie.getTarget() == null, "a shut-down mob takes no target");
-		h.runAfterDelay(80, () -> {
-			h.assertTrue(!EraOneMk5Stealth.frozen(zombie), "the zombie is back after 3 s");
-			h.assertTrue(EraOneMk5Stealth.frozen(drone), "the machine is still out at 4 s");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void decoyPullsMobsOffTheWearer(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		Mob zombie = mob(h, p, EntityType.ZOMBIE, 4.0, 0f, true);
-		zombie.setTarget(p);
-		h.assertTrue(fire(p, Z, true), "the decoy goes up");
-		h.assertTrue(IronManComicMk5Access.decoyAt(p) != null, "a decoy stands");
-		IronManComicState.tickServerForTests(h.getLevel().getServer());
-		h.assertTrue(zombie.getTarget() != p, "the mob left the wearer for the decoy");
+		h.assertTrue(Math.abs(e0 - IronManEnergy.energy(p, "mark_v") - 0.1f) < 0.02f, "2 energy a second = 0.1 a tick");
+		EraOneMk5Stealth.damagedForTests(p, 3f);
+		h.assertTrue(EraOneMk5Stealth.camoHidden(p), "a small hit keeps it");
+		EraOneMk5Stealth.damagedForTests(p, EraOneMk5Moves.CAMO_BIG_HIT);
+		h.assertTrue(EraOneMk5Stealth.camoBroken(p), "a big hit breaks it");
+		cool(p);
+		fire(p, X, true);
+		h.assertFalse(EraOneMk5Stealth.camo(p), "toggled off");
+		cool(p);
+		fire(p, X, true);
+		h.assertTrue(EraOneMk5Stealth.camoHidden(p), "on again");
+		h.assertTrue(EraOneMk5Moves.cKeyForTests(p, EraOneMk5Moves.OVERLOAD_HOLD_TICKS), "overload");
+		h.assertTrue(EraOneMk5Stealth.camoBroken(p), "Reactor Overload breaks it");
+		IronManEnergy.setEnergy(p, "mark_v", 0.01f);
+		EraOneMk5Stealth.tickForTests(p);
+		h.assertTrue(!EraOneMk5Stealth.camo(p) && !EraOneMk5Stealth.camoSynced(TonyStark.state(p)), "running dry ends it");
 		leave(h, p);
 		h.succeed();
 	}
@@ -281,15 +369,22 @@ public class EraOneMk5GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ V
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void radarAndThermalVisionArePrivateScans(GameTestHelper h) {
+	public void signalJammerDropsTargetsAndFizzlesMobShots(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Mob zombie = mob(h, p, EntityType.ZOMBIE, 6.0, 0f, true);
-		h.assertTrue(fire(p, V, false), "radar pings");
-		h.assertTrue(!zombie.isCurrentlyGlowing() && !zombie.hasGlowingTag(), "nothing glows for anyone else");
-		h.assertTrue(fire(p, V, true), "thermal vision comes on");
-		h.assertTrue(EraOneMk5Stealth.thermal(p), "thermal vision running");
-		EraOneMk5Stealth.tickForTests(p);
-		h.assertTrue(!zombie.hasGlowingTag(), "still no glow flag on the mob");
+		Mob zombie = mob(h, p, EntityType.VINDICATOR, 3.0, 0.0);
+		Mob skeleton = mob(h, p, EntityType.SKELETON, 3.0, 2.0);
+		zombie.setTarget(p);
+		h.assertTrue(fire(p, V, true), "jammer");
+		h.assertTrue(zombie.getTarget() == null, "the zombie inside lost its target");
+		zombie.setTarget(p);
+		h.assertTrue(zombie.getTarget() == null, "and cannot take one inside the field");
+		Arrow arrow = new Arrow(EntityType.ARROW, h.getLevel());
+		arrow.setOwner(skeleton);
+		arrow.moveTo(skeleton.getX() - 1.0, skeleton.getY() + 1.5, skeleton.getZ());
+		arrow.setDeltaMovement(-1.0, 0, 0);
+		h.getLevel().addFreshEntity(arrow);
+		EraOneMk5Stealth.tickJammersForTests(h.getLevel().getServer());
+		h.assertTrue(arrow.isRemoved(), "a mob's arrow inside the field fizzles");
 		leave(h, p);
 		h.succeed();
 	}
@@ -297,18 +392,20 @@ public class EraOneMk5GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ C
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void silentRunningHidesUntilYouAttack(GameTestHelper h) {
+	public void smokePelletHidesAndHoldCOverloads(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		Mob zombie = mob(h, p, EntityType.ZOMBIE, 4.0, 60f, true);
+		Mob zombie = mob(h, p, EntityType.VINDICATOR, 2.0, 0.0);
 		zombie.setTarget(p);
-		h.assertTrue(fire(p, C, false), "Silent Running on");
-		h.assertTrue(zombie.getTarget() == null, "a mob already on you loses you");
+		h.assertTrue(fire(p, C, false) || EraOneMk1Smoke.active(p), "the pellet goes off on a tap");
+		h.assertTrue(EraOneMk1Smoke.active(p), "a smoke cloud is up");
+		h.assertTrue(zombie.getTarget() == null, "the mob lost you in the smoke");
 		zombie.setTarget(p);
-		h.assertTrue(zombie.getTarget() == null, "nothing can pick you while it runs");
-		AbilityHelpers.hurtBurst(p, zombie, 1f);
-		h.assertTrue(EraOneMk5Stealth.runningBroken(p), "attacking breaks it");
-		zombie.setTarget(p);
-		h.assertTrue(zombie.getTarget() == p, "broken: mobs can target you again");
+		h.assertTrue(zombie.getTarget() == null, "and cannot take you inside it");
+		h.assertTrue(!TonyStark.abilityReady(p, "mark_v", EraOneMk5Moves.SMOKE_ID), "the pellet's own cooldown");
+		h.assertTrue(TonyStark.abilityReady(p, "mark_v", EraOneMk5Moves.OVERLOAD_ID), "the overload is not blocked by it");
+		h.assertTrue(EraOneMk5Moves.cKeyForTests(p, EraOneMk5Moves.OVERLOAD_HOLD_TICKS), "hold C 1 s");
+		h.assertTrue(EraOneMk12State.overloadArmed(p), "the next hit x2 is armed");
+		h.assertTrue(!TonyStark.abilityReady(p, "mark_v", EraOneMk5Moves.OVERLOAD_ID), "its own cooldown");
 		leave(h, p);
 		h.succeed();
 	}

@@ -63,13 +63,34 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 		return 0.85f + 0.15f * Mth.sin(age * 0.6f);
 	}
 
+	/** v0.17.7 (user) Mk V Holo Decoy: the Stealth suit's own skin texture (one wide texture for every wearer). */
+	private static final ResourceLocation MK5_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_v.png");
+	private boolean stealth;
+
 	@Override
 	public void render(IronManHoloDecoyEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-		this.model = skinOf(entity).model() == PlayerSkin.Model.SLIM ? slim : wide;
+		stealth = entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH;
 		float vis = presence(entity, partialTick);
 		if (vis <= 0.02f) {
 			return;
 		}
+		if (stealth) {
+			// v0.17.7 (user) Mk V: the matte-black Stealth suit, barely there -- its own shading kept, a cold cyan cast, and a faint
+			// shimmer shell a size up that ripples as it walks
+			this.model = wide;
+			float shimmer = 0.5f + 0.5f * Mth.sin((entity.tickCount + partialTick) * 0.45f);
+			tint = argb(0.7f * vis, 0x9FDFFF);
+			super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
+			pose.pushPose();
+			pose.translate(0, entity.getBbHeight() * 0.5, 0);
+			pose.scale(1.05f, 1.02f, 1.05f);
+			pose.translate(0, -entity.getBbHeight() * 0.5, 0);
+			tint = argb((0.1f + 0.12f * shimmer) * vis, 0xC8F4FF);
+			super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
+			pose.popPose();
+			return;
+		}
+		this.model = skinOf(entity).model() == PlayerSkin.Model.SLIM ? slim : wide;
 		// the body: the owner's skin washed gold, see-through
 		tint = argb(0.62f * vis, 0xFFD27A);
 		super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
@@ -89,7 +110,8 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 
 	private MultiBufferSource tinted(MultiBufferSource buffers) {
 		int c = tint;
-		return type -> new Tinted(buffers.getBuffer(type), c);
+		boolean keep = stealth;
+		return type -> new Tinted(buffers.getBuffer(type), c, keep);
 	}
 
 	@Override
@@ -99,6 +121,9 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 
 	@Override
 	public ResourceLocation getTextureLocation(IronManHoloDecoyEntity entity) {
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH) {
+			return MK5_SUIT;
+		}
 		return skinOf(entity).texture();
 	}
 
@@ -111,9 +136,12 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 	private static final class Tinted implements VertexConsumer {
 		private final VertexConsumer to;
 		private final int a, r, g, b;
+		/** v0.17.7 (user) Mk V: keep the texture's own (dark) shading, only cast toward the tint, instead of the gold wash. */
+		private final boolean keep;
 
-		Tinted(VertexConsumer to, int argb) {
+		Tinted(VertexConsumer to, int argb, boolean keep) {
 			this.to = to;
+			this.keep = keep;
 			this.a = (argb >>> 24) & 255;
 			this.r = (argb >> 16) & 255;
 			this.g = (argb >> 8) & 255;
@@ -128,6 +156,11 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 
 		@Override
 		public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+			if (keep) {
+				to.setColor(Math.min(255, red * 150 / 255 + r * 105 / 255), Math.min(255, green * 150 / 255 + g * 105 / 255),
+						Math.min(255, blue * 150 / 255 + b * 105 / 255), alpha * a / 255);
+				return this;
+			}
 			// the skin's texels are multiplied by the vertex colour: push it gold, a little of the original shade kept
 			int rr = (red * 60 / 255 + 195) * r / 255;
 			int gg = (green * 60 / 255 + 195) * g / 255;

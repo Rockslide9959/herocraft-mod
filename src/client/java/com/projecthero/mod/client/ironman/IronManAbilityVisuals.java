@@ -149,9 +149,13 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK1_SMASH_WINDUP -> mk1Windup(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk III Classic moveset (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK3_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					// v0.17.7 (user): the Mk V Stealth moveset (its overload charge draws like the Mk I's)
+					case IronManAbilityFx.MK5_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
+						} else if (IronManAbilityFx.isMkFivePose(play.anim())) {
+							IronManMk5Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
 						}
 					}
 				}
