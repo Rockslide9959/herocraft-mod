@@ -113,7 +113,7 @@ public final class EraTwoMk6Moves {
 	public static final float REPULSOR_DAMAGE = 14f;
 	public static final float REPULSOR_ENERGY = 6f;
 	/** v0.17.7 Mk VI round (user): a 0.3 s cooldown (the kit's, shown on the HUD). */
-	public static final int REPULSOR_COOLDOWN_TICKS = 6;
+	public static final int REPULSOR_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s for the Mk VI and up
 	/** The same 0.3 s as a fire-rate floor in the move code (a shot fired outside the router still can't come faster). */
 	public static final int REPULSOR_MIN_INTERVAL_TICKS = REPULSOR_COOLDOWN_TICKS;
 	public static final double REPULSOR_RANGE = 40.0;

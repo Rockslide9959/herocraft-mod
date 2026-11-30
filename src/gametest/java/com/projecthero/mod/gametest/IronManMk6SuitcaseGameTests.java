@@ -144,7 +144,7 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		for (String id : new String[] { EraTwoMk6Moves.LASERS_ID, EraTwoMk6Moves.UNIBEAM_ID, EraTwoMk6Moves.ROCKETS_ID }) {
 			h.assertTrue(IronManComicKit.byId(id).cooldownTicks() == 0, id + " has no cooldown");
 		}
-		h.assertTrue(IronManComicKit.byId(EraTwoMk6Moves.REPULSOR_ID).cooldownTicks() == 6, "Repulsor cd 0.3 s");
+		h.assertTrue(IronManComicKit.byId(EraTwoMk6Moves.REPULSOR_ID).cooldownTicks() == 15, "Repulsor cd 0.75 s");
 		h.assertTrue(IronManComicKit.energyCost(EraTwoMk6Moves.REPULSOR_ID) == 6f && IronManComicKit.energyPerSecond(EraTwoMk6Moves.LASERS_ID) == 8f
 				&& IronManComicKit.energyPerSecond(EraTwoMk6Moves.UNIBEAM_ID) == 25f && IronManComicKit.energyCost(EraTwoMk6Moves.ROCKETS_ID) == 12f,
 				"Repulsor 6 a shot, Lasers 8/s, Unibeam 25/s, Rockets 12 a volley");

@@ -115,7 +115,7 @@ public final class EraTwoMk8Moves {
 	// ------------------------------------------------------------------ R: Repulsor Blast / Solar Lance
 	public static final String REPULSOR_ID = "e2mk8_repulsor";
 	public static final float REPULSOR_DAMAGE = 16f;
-	public static final int REPULSOR_COOLDOWN_TICKS = 10;
+	public static final int REPULSOR_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s for the Mk VI and up
 	public static final float REPULSOR_ENERGY = 10f;
 	public static final double REPULSOR_RANGE = 40.0;
 	public static final double REPULSOR_KNOCK = 0.6;
