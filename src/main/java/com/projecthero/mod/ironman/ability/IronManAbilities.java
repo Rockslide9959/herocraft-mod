@@ -280,20 +280,8 @@ public final class IronManAbilities {
 			case UNIBEAM -> { if (pressed) startUnibeam(player, suit); }
 			case SUIT_TOGGLE -> {
 				if (pressed) {
-					// "changes 15": the Mark 5 folds into its suitcase item instead of storing four pieces in the
-					// inventory. v0.14.29: on plain C too (was sneak + C only) -- it never stores as loose pieces.
-					// v0.16.7 (user) Era II stage 2: a BACKPACK form (Mk VII / Mk VIII) is an extra way to carry the suit -- plain C
-					// keeps its old store (pod / bracelets / Suit Platform), only hold Shift+C folds it into the pack
-					com.projecthero.mod.ironman.suit.PortableForm pf = com.projecthero.mod.ironman.suit.PortableForms.byId(suit.id());
-					if (pf != null && pf.rest() != com.projecthero.mod.ironman.suit.PortableForm.Place.BACK) {
-						// v0.16.7 (user) Era II: C deploys, HOLD Shift+C folds (IronManAbilityManager) -- plain C just says so
-						player.displayClientMessage(Component.translatable("message.projecthero.ironman.portable_fold_hint")
-								.withStyle(net.minecraft.ChatFormatting.GRAY), true);
-					} else if (suit.summonType() == com.projecthero.mod.ironman.suit.SummonType.SUITCASE_ITEM) {
-						IronManSuitUpManager.beginSuitDownToCase(player, suit.id());
-					} else {
-						IronManSuitUpManager.beginSuitDown(player, suit.id());
-					}
+					// v0.17.7 (user): the old briefcase / backpack / heat case folds are gone -- C stores the suit as any other
+					IronManSuitUpManager.beginSuitDown(player, suit.id());
 				}
 			}
 			case STRONG_PUNCH -> {

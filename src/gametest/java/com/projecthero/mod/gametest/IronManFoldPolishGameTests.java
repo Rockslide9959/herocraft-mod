@@ -97,63 +97,9 @@ public class IronManFoldPolishGameTests implements FabricGameTest {
 				p.discard();
 				continue;
 			}
-			h.assertTrue(SuitcaseContents.nonEmpty(c).size() == 4, form.suitId() + ": it holds all four");
-			if (form.rest() == PortableForm.Place.BACK) {
-				h.assertFalse(p.getInventory().getSelected().is(packed), form.suitId() + ": a pack goes on the back, not in the hand");
-			}
-			p.discard();
+			h.fail(form.suitId() + ": v0.17.7 -- only the Hulkbuster's crate is a portable form now");
 		}
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void packingFillsAnEmptiedPackedItem(GameTestHelper h) {
-		for (PortableForm form : PortableForms.all()) {
-			if (form.rest() == PortableForm.Place.BLOCK) {
-				continue; // v0.16.7 (user): the Hulkbuster's Uplink holds no stacks (a key to its orbit slot)
-			}
-			ServerPlayer p = player(h);
-			Item packed = form.packedItem().get();
-			ItemStack empty = new ItemStack(packed);
-			SuitcaseContents.write(empty, NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY));
-			p.getInventory().items.set(20, empty);
-			loose(p, form.suitId());
-			ItemStack worn = p.getInventory().items.get(3);
-			float half = IronManEnergy.maxIntegrity(form.suitId()) * 0.5f;
-			IronManEnergy.stampStack(worn, IronManEnergy.capacity(form.suitId()), half);
-			h.assertTrue(IronManArmorItem.packLoose(p, form.suitId()), form.suitId() + ": packs");
-			h.assertTrue(count(p, packed) == 1, form.suitId() + ": the emptied one is filled, no second one made");
-			ItemStack c = p.getInventory().items.get(20);
-			h.assertTrue(c.is(packed) && SuitcaseContents.nonEmpty(c).size() == 4, form.suitId() + ": the emptied one holds the suit");
-			h.assertTrue(Math.abs(IronManEnergy.stackIntegrity(c, form.suitId()) - half) < 1f,
-					form.suitId() + ": with the most worn piece's integrity");
-			p.discard();
-		}
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyPackedItemHasAnEmptyRecipe(GameTestHelper h) {
-		for (PortableForm form : PortableForms.all()) {
-			if (form.rest() == PortableForm.Place.BLOCK) {
-				continue; // v0.16.7 (user): no recipe -- a Suit Platform cuts the Hulkbuster's Uplink (Uplink tab / Re-link)
-			}
-			Item packed = form.packedItem().get();
-			String path = BuiltInRegistries.ITEM.getKey(packed).getPath();
-			Recipe<?> r = h.getLevel().getRecipeManager().byKey(ProjectHeroMod.id(path)).<Recipe<?>>map(x -> x.value()).orElse(null);
-			h.assertTrue(r != null, path + " has a crafting recipe");
-			ItemStack out = r.getResultItem(h.getLevel().registryAccess()).copy();
-			h.assertTrue(out.is(packed) && out.getCount() == 1, path + ": makes one");
-			h.assertFalse(SuitcaseContents.isLegacyEmpty(out), path + ": crafted EMPTY, never a never-used one (a free suit)");
-			h.assertTrue(SuitcaseContents.isEmpty(out), path + ": holds nothing");
-			// a crafted one alone never deploys a suit
-			ServerPlayer p = player(h);
-			p.getInventory().items.set(0, out);
-			p.getInventory().selected = 0;
-			h.assertFalse(PortableDeploy.deployFromC(p), path + ": an empty one deploys nothing");
-			h.assertFalse(IronManSuitUpManager.inTransition(p), path + ": no sequence started");
-			p.discard();
-		}
-		h.succeed();
-	}
 }

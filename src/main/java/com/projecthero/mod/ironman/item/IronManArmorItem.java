@@ -63,16 +63,12 @@ public class IronManArmorItem extends SuperheroArmorItem {
 	}
 
 	/**
-	 * v0.14.29: the Mark 5 only ever deploys from its suitcase, so right-clicking any loose Mark 5 piece while all four
-	 * are in your inventory packs them into a fresh Mark 5 Suitcase (hand, hotbar, inventory, else at your feet)
-	 * instead of strapping on one piece. v0.17.7 (user): that pack is Shift + right-click now; a plain right-click equips the
-	 * piece like vanilla armour (swapping with the worn one).
+	 * v0.17.7 (user): a plain right-click equips the piece like vanilla armour (swapping with the worn one). Shift + right-click
+	 * a loose Hulkbuster piece with all four in the inventory sends them back up to orbit (its Uplink); the old packing of the
+	 * Mk VI / VII / VIII / IX into their briefcase / backpack / thruster pack / heat case is gone with those forms.
 	 */
 	@Override
 	public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, net.minecraft.world.InteractionHand hand) {
-		// v0.16.7 (user) Era II fold polish: EVERY suit with a portable form packs this way -- the Mk VI into its briefcase,
-		// the Mk VII / Mk VIII into their packs, the Mk IX into its heat case, the Hulkbuster into its Uplink.
-		// v0.17.7 (user): plain right-click now puts the piece on (below), so packing moved to Shift + right-click.
 		if (player.isShiftKeyDown() && com.projecthero.mod.ironman.suit.PortableForms.byId(suitId) != null) {
 			if (player instanceof ServerPlayer sp && packLoose(sp, suitId)) {
 				return net.minecraft.world.InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), false);
@@ -96,17 +92,8 @@ public class IronManArmorItem extends SuperheroArmorItem {
 	}
 
 	/**
-	 * Moves one of each loose briefcase-suit (Mk VI) piece out of the inventory into its case. Returns false (no change)
-	 * unless all four are there. v0.16.7 (user): the shared {@link #packLoose(ServerPlayer, String)}.
-	 */
-	public static boolean packLooseMarkV(ServerPlayer player) {
-		return packLoose(player, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT);
-	}
-
-	/**
-	 * v0.16.7 (user) Era II fold polish: right-click a loose piece of any suit with a portable form, with all four in your
-	 * inventory, to pack them into that form's packed item (the action-bar line names it). False (no change) unless the
-	 * suit has a form and all four pieces are there.
+	 * v0.16.7 (user): Shift + right-click a loose Hulkbuster piece with all four in the inventory -- they go back up into their
+	 * orbit slot (or a new one, with a new Uplink), as they are. False (no change) for any other suit or a missing piece.
 	 */
 	public static boolean packLoose(ServerPlayer player, String suit) {
 		com.projecthero.mod.ironman.suit.PortableForm form = com.projecthero.mod.ironman.suit.PortableForms.byId(suit);
@@ -135,34 +122,7 @@ public class IronManArmorItem extends SuperheroArmorItem {
 			com.projecthero.mod.ironman.crate.HulkbusterCrate.toOrbit(player.serverLevel(), player, taken, integrity, player.position());
 			return true;
 		}
-		String message = switch (form.rest()) {
-			case BACK -> "message.projecthero.ironman.pack_packed";
-			case BLOCK -> "message.projecthero.ironman.uplink_packed";
-			default -> "message.projecthero.ironman.case_packed";
-		};
-		return packLoose(player, suit, form.packedItem().get(), message);
-	}
-
-	/**
-	 * v0.16.7 (user) Era II fold polish: an EMPTIED packed item of {@code packedItem} in the inventory (one crafted empty,
-	 * or an Uplink whose suit is down) to fill first, so packing never strands an empty one -- the selected slot first.
-	 * Index, or -1.
-	 */
-	static int emptiedPacked(Player player, net.minecraft.world.item.Item packedItem) {
-		var inv = player.getInventory();
-		if (inv.selected >= 0 && inv.selected < 9) {
-			ItemStack sel = inv.items.get(inv.selected);
-			if (sel.is(packedItem) && !SuitcaseContents.isLegacyEmpty(sel) && SuitcaseContents.isEmpty(sel)) {
-				return inv.selected;
-			}
-		}
-		for (int i = 0; i < inv.items.size(); i++) {
-			ItemStack st = inv.items.get(i);
-			if (st.is(packedItem) && !SuitcaseContents.isLegacyEmpty(st) && SuitcaseContents.isEmpty(st)) {
-				return i;
-			}
-		}
-		return -1;
+		return false;
 	}
 
 	/** v0.16.7 (user) Era II: are all four loose pieces of {@code suit} in the main inventory? */
@@ -174,54 +134,6 @@ public class IronManArmorItem extends SuperheroArmorItem {
 			}
 		}
 		return have[0] && have[1] && have[2] && have[3];
-	}
-
-	/**
-	 * v0.16.7 (user) Era II: {@link #packLooseMarkV} for any suit with a packed item -- one of each loose piece of
-	 * {@code suit} leaves the inventory for a fresh {@code packedItem} (hand, hotbar, inventory, else at your feet). False
-	 * (no change) unless all four are there. v0.16.7 (user) fold polish: an emptied {@code packedItem} already carried is
-	 * filled instead of making a new one, and a backpack goes on the back (never into the hand, {@code placePack}).
-	 */
-	public static boolean packLoose(ServerPlayer player, String suit, net.minecraft.world.item.Item packedItem, String message) {
-		if (!hasAllLoose(player, suit)) {
-			return false;
-		}
-		var inv = player.getInventory();
-		int emptied = emptiedPacked(player, packedItem);
-		net.minecraft.core.NonNullList<ItemStack> slots = net.minecraft.core.NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY);
-		for (int i = 0; i < inv.items.size(); i++) {
-			ItemStack s = inv.items.get(i);
-			if (s.getItem() instanceof IronManArmorItem a && suit.equals(a.suitId)) {
-				int idx = SuitcaseContents.slotOf(a.getType());
-				if (slots.get(idx).isEmpty()) {
-					slots.set(idx, s.split(1));
-				}
-			}
-		}
-		ItemStack packed = emptied >= 0 ? inv.items.get(emptied) : new ItemStack(packedItem);
-		SuitcaseContents.write(packed, slots);
-		// the case carries the suit's integrity: the most worn piece's (the deploy loads it from the case)
-		float integrity = Float.MAX_VALUE;
-		float energy = Float.MAX_VALUE; // v0.16.7 (user) Era II: and its reactor charge (the emptiest piece's)
-		for (ItemStack piece : slots) {
-			integrity = Math.min(integrity, com.projecthero.mod.ironman.IronManEnergy.stackIntegrity(piece, suit));
-			if (!piece.isEmpty()) {
-				energy = Math.min(energy, com.projecthero.mod.ironman.IronManEnergy.stackEnergy(piece, suit));
-			}
-		}
-		com.projecthero.mod.ironman.IronManEnergy.stampStack(packed,
-				energy == Float.MAX_VALUE ? com.projecthero.mod.ironman.IronManEnergy.capacity(suit) : energy, integrity);
-		if (emptied < 0) {
-			com.projecthero.mod.ironman.suit.PortableForm form = com.projecthero.mod.ironman.suit.PortableForms.byItem(packedItem);
-			if (form != null && form.rest() == com.projecthero.mod.ironman.suit.PortableForm.Place.BACK) {
-				com.projecthero.mod.ironman.suit.PortableDeploy.placePack(player, packed);
-			} else {
-				com.projecthero.mod.ironman.suit.IronManSuitUpManager.placeSuitcase(player, packed);
-			}
-		}
-		inv.setChanged();
-		player.displayClientMessage(Component.translatable(message, packed.getHoverName()).withStyle(ChatFormatting.AQUA), true);
-		return true;
 	}
 
 	@Override

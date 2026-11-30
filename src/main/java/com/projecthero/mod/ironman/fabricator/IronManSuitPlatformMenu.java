@@ -170,8 +170,8 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 		return false;
 	}
 
-	/** v0.15.6: menu button id of the side pack tab (v0.16.7: any Era II suit with a carried form). */
-	public static final int SUITCASE_BUTTON = 3;
+	// v0.17.7 (user): button 3 (the side pack tab: fold the racked suit into its briefcase / backpack / thruster pack / heat case)
+	// is retired with the portable forms.
 
 	/** v0.16.7 (user): the racked suit's id (the block entity's, else read off the synced slots), or null. */
 	public String rackedSuitId() {
@@ -185,23 +185,6 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 			}
 		}
 		return id;
-	}
-
-	/**
-	 * v0.16.7 (user): the form the racked suit packs into (Mk VI briefcase, Mk VII backpack, Mk VIII thruster pack, Mk IX
-	 * heat case), or null -- the pack tab is shown only then. Never the Hulkbuster (its Uplink has its own path).
-	 */
-	public com.projecthero.mod.ironman.suit.PortableForm packForm() {
-		IronManSuitPlatformBlockEntity be = liveBE();
-		if (be != null && be.locked()) {
-			return null; // already folding / unfolding
-		}
-		return IronManSuitPlatformBlockEntity.platformForm(rackedSuitId());
-	}
-
-	/** v0.15.6: is a suit that packs racked here, so the pack tab is offered? (v0.16.7: any of the four Era II forms.) */
-	public boolean offersSuitcase() {
-		return packForm() != null;
 	}
 
 	/** v0.16.7 (user): menu button id of the side "Uplink" tab (only while the whole Hulkbuster is racked). */
@@ -227,7 +210,7 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 
 	/** v0.16.7 (user): offer "Re-link" (same spot as the Uplink tab, never both)? */
 	public boolean offersRelink() {
-		return !offersUplink() && !offersSuitcase() && relink.get() == 1;
+		return !offersUplink() && relink.get() == 1;
 	}
 
 	@Override
@@ -254,24 +237,6 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 			}
 			return packed;
 		}
-		if (player instanceof ServerPlayer sp && id == SUITCASE_BUTTON) {
-			// v0.15.6: fold the racked suit back into its packed form and hand it over (v0.16.7: any Era II form)
-			com.projecthero.mod.ironman.suit.PortableForm form = packForm();
-			boolean packed = form != null && access.evaluate((level, pos) -> level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be
-					&& be.packSuitcase(sp), false);
-			net.minecraft.network.chat.Component msg = packed
-					? net.minecraft.network.chat.Component.translatable("message.projecthero.suit_platform.suitcase_packed",
-							net.minecraft.network.chat.Component.translatable(
-									com.projecthero.mod.ironman.suit.IronManSuits.byId(form.suitId()).nameKey()),
-							new ItemStack(form.packedItem().get()).getHoverName())
-					: net.minecraft.network.chat.Component.translatable("message.projecthero.suit_platform.suitcase_refused");
-			sp.displayClientMessage(msg.copy().withStyle(packed ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD), true);
-			if (packed) {
-				com.projecthero.mod.ironman.IronManSounds.play(sp, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.2f);
-				sp.closeContainer(); // v0.15.8: step back and watch the suit fold itself up into its case
-			}
-			return packed;
-		}
 		// v0.16.7 (user): BRACELETS_BUTTON (2) is retired -- the platform hands out no bracelets any more
 		return false;
 	}
@@ -294,12 +259,6 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 			if (!moveItemStackTo(stack, platformSlots, platformSlots + 36, true)) {
 				return ItemStack.EMPTY;
 			}
-		} else if (IronManSuitPlatformBlockEntity.platformForm(stack) != null) {
-			// v0.14.30: shift-clicking the Mark 5 Suitcase unfolds it onto the rack (v0.16.7: any Era II packed item)
-			if (container instanceof IronManSuitPlatformBlockEntity be && be.storeSuitcase(player, stack)) {
-				slot.setChanged();
-			}
-			return ItemStack.EMPTY;
 		} else if (stack.is(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_UPLINK)) {
 			// v0.16.7 (user): shift-clicking a loaded Uplink racks the Hulkbuster (the Uplink stays, emptied)
 			if (container instanceof IronManSuitPlatformBlockEntity be && be.getLevel() != null && !be.getLevel().isClientSide()) {

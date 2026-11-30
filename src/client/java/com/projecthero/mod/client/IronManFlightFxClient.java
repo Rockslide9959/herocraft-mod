@@ -246,7 +246,7 @@ public final class IronManFlightFxClient {
 			// v0.17.7 round 4 (user: "remove the particle effects from the repulsor flights"): no thrust puffs, exhaust, contrail,
 			// vapour cone, heat haze, ground dust / water wake or pack puffs any more -- the drawn jets, glows, light trails and
 			// shock rings stay (render pass + SHOCKS / FLASHES)
-			if (!hidden && !com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(player)) {
+			if (!hidden) {
 				if (a.evBoost) {
 					boostBurst(level, player, a);
 				}
@@ -564,43 +564,6 @@ public final class IronManFlightFxClient {
 		return dir.scale(-1.0);
 	}
 
-	/**
-	 * v0.16.7 (user): the carried Mk VIII Thruster Pack's two nozzles (relative to the feet), at the bottom of the pack on
-	 * the back -- through the same body yaw / lean chain as {@link #bodyCentre}. Returns the (downward) jet direction.
-	 */
-	private static Vec3 packNozzles(Player player, float partial, Vec3[] out) {
-		float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
-		float lean = FlightPoseHelper.lean(player, partial);
-		Matrix4f m = new Matrix4f()
-				.rotateY((180.0f - yaw) * Mth.DEG_TO_RAD)
-				.scale(player.getScale())
-				.rotateX(-lean * Mth.DEG_TO_RAD)
-				.scale(-0.9375f, -0.9375f, 0.9375f)
-				.translate(0.0f, -1.501f, 0.0f);
-		for (int k = 0; k < 2; k++) {
-			Vector3f v = m.transformPosition((k == 0 ? -2.6f : 2.6f) / 16f, 12.5f / 16f, 5.2f / 16f, new Vector3f());
-			out[k] = new Vec3(v.x(), v.y(), v.z());
-		}
-		Vector3f d = m.transformDirection(0f, 1f, 0.25f, new Vector3f()).normalize();
-		return new Vec3(d.x(), d.y(), d.z());
-	}
-
-	/** v0.16.7 (user): the Thruster Pack's nozzle glows and short flames (drawn instead of the boot jets). */
-	private static void renderPack(VertexConsumer vc, PoseStack.Pose pose, Player player, double fx, double fy, double fz, Vec3 cam,
-			Vector3f left, Vector3f up, float time, float partial) {
-		Vec3[] nz = new Vec3[2];
-		Vec3 d = packNozzles(player, partial, nz);
-		int tint = IronManFlightLook.thrustColour("mark_vii");
-		for (int k = 0; k < 2; k++) {
-			float f = IronManFlightLook.flicker(time, 8 + k);
-			Vec3 at = new Vec3(fx + nz[k].x, fy + nz[k].y, fz + nz[k].z);
-			BeamDraw.segment(vc, pose, at, at.add(d.scale(0.32 * f)), cam, 0.045f * f, 0.01f, tint, 0.6f, 0f);
-			BeamDraw.segment(vc, pose, at, at.add(d.scale(0.16 * f)), cam, 0.02f * f, 0.005f, 0xFFFFFF, 0.9f, 0f);
-			glow(vc, pose, at, left, up, 0.07f * f, 0xFFFFFF, 0.9f);
-			glow(vc, pose, at, left, up, 0.2f * f, tint, 0.45f);
-		}
-	}
-
 	/** Two unit vectors perpendicular to {@code n} and each other. */
 	private static Vec3[] basis(Vec3 n) {
 		Vec3 helper = Math.abs(n.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
@@ -845,9 +808,7 @@ public final class IronManFlightFxClient {
 			double fy = Mth.lerp(partial, player.yo, player.getY());
 			double fz = Mth.lerp(partial, player.zo, player.getZ());
 			ThrusterStyle st = style(a);
-			if (com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(player)) {
-				renderPack(vc, pose, player, fx, fy, fz, cam, left, up, time, partial); // v0.16.7 (user)
-			} else if (IronManMk3Flight.owns(player)) {
+			if (IronManMk3Flight.owns(player)) {
 				// v0.17.7 (user): the Mk III's reactive thrusters, every suit in its own style / colour
 				renderMk3Jets(client, vc, pose, player, a, st, count, fx, fy, fz, cam, left, up, time, partial);
 			} else if (st == ThrusterStyle.ROCKET) {

@@ -15,7 +15,6 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
-import com.projecthero.mod.ironman.suit.ThrusterPackFlight;
 import com.projecthero.mod.item.ModDataComponents;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -272,57 +271,19 @@ public class IronManBoostLandingPackGameTests implements FabricGameTest {
 		});
 	}
 
-	// ------------------------------------------------------------------ Thruster Pack flight
-
-	private static ItemStack pack(float charge) {
-		ItemStack st = new ItemStack(IronManItems.SPACE_THRUSTER_PACK);
-		st.set(ModDataComponents.SUIT_ENERGY, charge);
-		return st;
-	}
+	// ------------------------------------------------------------------ v0.17.7 (user): the Thruster Pack is gone
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void thrusterPackFliesOnlyWhileCarried(GameTestHelper h) {
+	public void retiredThrusterPackNoLongerFlies(GameTestHelper h) {
 		ServerPlayer p = tony(h, null);
 		p.setOnGround(false);
-		h.assertFalse(RepulsorBoots.toggle(p), "no pack, no flight");
-		p.getInventory().add(pack(100f));
-		h.assertTrue(ThrusterPackFlight.available(p), "a carried charged pack");
-		h.assertTrue(RepulsorBoots.toggle(p), "double-tap: takes off");
-		h.assertTrue(RepulsorBoots.isFlying(p) && ThrusterPackFlight.packFlying(p), "pack flight on");
-		h.assertTrue(p.getAbilities().flying, "creative-style flight (no fall damage)");
-		// the pack leaves the inventory: it ends
-		p.getInventory().clearContent();
-		RepulsorBoots.tick(p);
-		h.assertFalse(RepulsorBoots.isFlying(p), "pack gone -> flight over");
-		// suited up: no pack flight
-		p.getInventory().add(pack(100f));
-		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor("mark_6", ArmorItem.Type.CHESTPLATE)));
-		h.assertFalse(ThrusterPackFlight.available(p), "not with a suit on");
-		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-		// no Tony Stark power: no flight (the pack's own rule)
-		TonyStark.revoke(p);
-		h.assertFalse(RepulsorBoots.toggle(p), "the pack answers only to Tony Stark");
+		ItemStack st = new ItemStack(IronManItems.RETIRED_MK8_THRUSTER_PACK);
+		st.set(ModDataComponents.SUIT_ENERGY, 100f);
+		p.getInventory().add(st);
+		h.assertFalse(RepulsorBoots.toggle(p), "no Repulsor boots: a carried old pack does not fly any more");
+		h.assertFalse(RepulsorBoots.isFlying(p), "no pack flight");
 		leave(h, p);
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void thrusterPackDrainsAndStopsAtZero(GameTestHelper h) {
-		ServerPlayer p = tony(h, null);
-		p.setOnGround(false);
-		p.getInventory().add(pack(2f));
-		h.assertTrue(RepulsorBoots.toggle(p), "takes off on 2 charge");
-		for (int t = 1; t <= 70; t++) {
-			h.runAfterDelay(t, () -> RepulsorBoots.tick(p));
-		}
-		h.runAfterDelay(25, () -> h.assertTrue(ThrusterPackFlight.charge(p) <= 1.01f, "1 charge a second"));
-		h.runAfterDelay(75, () -> {
-			h.assertTrue(ThrusterPackFlight.charge(p) <= 0f, "drained to 0");
-			h.assertFalse(RepulsorBoots.isFlying(p), "and dropped out of the air");
-			h.assertFalse(ThrusterPackFlight.available(p), "no take-off on an empty pack");
-			h.assertTrue(p.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false) == false, "flag cleared");
-			leave(h, p);
-			h.succeed();
-		});
-	}
 }

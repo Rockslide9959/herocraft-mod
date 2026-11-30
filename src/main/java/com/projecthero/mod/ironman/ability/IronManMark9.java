@@ -924,4 +924,42 @@ public final class IronManMark9 {
 			}
 		}
 	}
+
+	// ================================================================== v0.17.7 (user): Sentry Mode (SentryShiftC)
+
+	/** The Mk IX sentry fires its Fire Blast this often (the worn move's cooldown is 0.6 s; the sentry paces itself). */
+	public static final int SENTRY_BLAST_TICKS = 24;
+	/** The beam kind the sentry's Fire Blast is drawn with (the worn Fire Blast's orange fire bolt). */
+	public static final int SENTRY_BEAM_KIND = IronManComicFx.BEAM_FIRE;
+
+	/** The Fire Blast's damage (the kit's R move). */
+	public static float fireBlastDamage() {
+		IronManComicKit.Move m = IronManComicKit.byId("mk9_fire_blast");
+		return m == null ? 21f : m.damage();
+	}
+
+	/**
+	 * The sentry's Fire Blast at {@code t}: {@link #fireBlastDamage} + 4 s of fire to it (shoved), {@link #BLAST_SPLASH} + 3 s of fire
+	 * to everything else harmable within 2 blocks of it -- the worn move's numbers, credited to the owner, no heat (the sentry's sink
+	 * is not the wearer's). Returns how many it hit. Public for the tests.
+	 */
+	public static int sentryFireBlast(ServerPlayer owner, Vec3 origin, LivingEntity t) {
+		ServerLevel level = owner.serverLevel();
+		Vec3 end = IronManComicFx.centre(t);
+		int n = 0;
+		if (IronManComicFx.burn(owner, t, fireBlastDamage(), 80)) {
+			n++;
+		}
+		IronManComicFx.shove(t, origin, 0.6, 0.15);
+		for (LivingEntity e : IronManComicFx.around(owner, end, 2.0)) {
+			if (e != t && IronManComicFx.burn(owner, e, BLAST_SPLASH, 60)) {
+				n++;
+			}
+		}
+		level.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 18, 0.3, 0.3, 0.3, 0.08);
+		level.sendParticles(ParticleTypes.LAVA, end.x, end.y, end.z, 4, 0.2, 0.2, 0.2, 0.0);
+		level.sendParticles(ParticleTypes.SMALL_FLAME, origin.x, origin.y, origin.z, 8, 0.05, 0.05, 0.05, 0.04);
+		IronManComicFx.soundAt(level, end, SoundEvents.FIRECHARGE_USE, 0.7f, 1.0f);
+		return n;
+	}
 }

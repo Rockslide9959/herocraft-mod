@@ -4,7 +4,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import com.projecthero.mod.ironman.item.IronManArmorItem;
-import com.projecthero.mod.ironman.item.MarkVSuitcaseItem;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -52,7 +51,7 @@ public final class IronManCrafting {
 	/** True if {@code stack} is a finished Iron Man suit, i.e. something only Tony Stark may build. */
 	public static boolean requiresTonyStark(ItemStack stack) {
 		Item item = stack.getItem();
-		return item instanceof IronManArmorItem || item instanceof MarkVSuitcaseItem;
+		return item instanceof IronManArmorItem;
 	}
 
 	/** True if {@code player} is allowed to craft {@code result}. */

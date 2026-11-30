@@ -65,17 +65,8 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 
 	private final NonNullList<ItemStack> pieces = NonNullList.withSize(SIZE, ItemStack.EMPTY);
 	private UUID owner;
-	/**
-	 * v0.15.8: the racked Mark 5 folding itself into its case -- the game time it started (0 = not packing) and who gets
-	 * the case. Saved and synced, so every viewer sees the fold; the rack is locked until it is done.
-	 */
-	private long packStart;
-	private UUID packFor;
-	/**
-	 * v0.15.9: a Mark 5 Suitcase just docked here unfolding into the armour on the rack (the packing fold played in
-	 * reverse) -- the game time it started, 0 = not unpacking. Saved and synced; the rack is locked until it is done.
-	 */
-	private long unpackStart;
+	// v0.17.7 (user): the packed-form fold / unfold on the rack (PackStart / UnpackStart) is gone with the forms. An old save's
+	// keys are ignored: the pieces were still on the rack, so the suit simply stands there unlocked.
 	/**
 	 * v0.17.7 (user): a Stark attache case (folded Mk III / Mk V) being racked by the platform's arms
 	 * ({@link PlatformAttacheIntake}) -- the game time it started (0 = none). Saved as its AGE, so a chunk unloaded mid-way
@@ -134,12 +125,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			be.tryAdoptOwner(serverLevel);
 		}
 
-		if (be.packStart > 0L && level.getGameTime() - be.packStart >= PACK_TICKS) {
-			be.finishPack(serverLevel);
-		}
-		if (be.unpackStart > 0L && level.getGameTime() - be.unpackStart >= UNPACK_TICKS) {
-			be.finishUnpack();
-		}
 		float intake = be.intakeAge(0f); // v0.17.7 (user): the arms racking an attache case
 		if (intake >= 0f) {
 			be.intakeFx(serverLevel, (int) intake);
@@ -398,24 +383,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		return true;
 	}
 
-	// ---------------- v0.16.7 (user): Era II packed forms on the platform ----------------
-	//
-	// The Mk VI briefcase (mark_2), Mk VII backpack (mark_6), Mk VIII thruster pack (mark_vii) and Mk IX heat case
-	// (mark_9) all pack / unpack here through the same two calls (storeSuitcase / packSuitcase, names kept from v0.15.x).
-	// The Hulkbuster (mark_8, a BLOCK form: the Uplink + drop crate) is NOT handled here -- it has its own platform path.
-
-	/** v0.16.7 (user): the portable form a rack can fold {@code suitId} into / unfold it out of, or null (none / BLOCK). */
-	public static com.projecthero.mod.ironman.suit.PortableForm platformForm(String suitId) {
-		com.projecthero.mod.ironman.suit.PortableForm f = com.projecthero.mod.ironman.suit.PortableForms.byId(suitId);
-		return f != null && f.rest() != com.projecthero.mod.ironman.suit.PortableForm.Place.BLOCK ? f : null;
-	}
-
-	/** v0.16.7 (user): the platform form whose packed item {@code stack} is, or null. */
-	public static com.projecthero.mod.ironman.suit.PortableForm platformForm(ItemStack stack) {
-		com.projecthero.mod.ironman.suit.PortableForm f = com.projecthero.mod.ironman.suit.PortableForms.byStack(stack);
-		return f != null && f.rest() != com.projecthero.mod.ironman.suit.PortableForm.Place.BLOCK ? f : null;
-	}
-
 	/** v0.16.7 (user): the racked suit's id even while it is folding / unfolding (the renderer needs it), or null. */
 	public String rackedSuitId() {
 		for (ItemStack stack : pieces) {
@@ -424,63 +391,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			}
 		}
 		return null;
-	}
-
-	/**
-	 * v0.14.30, explicit user request: a Mark 5 Suitcase handed to the platform (right-click it with the case, Sneak +
-	 * right-click "retrieve" while carrying one, or shift-click it in the platform screen) unfolds into the four armour
-	 * pieces on the rack. All-or-nothing: nothing moves unless every piece has a free slot on a rack that can hold the
-	 * suit. A never-used (legacy) case unfolds a fresh suit. Uses up the case. v0.16.7 (user): any Era II packed item
-	 * ({@link #platformForm(ItemStack)}: briefcase, backpack, thruster pack, heat case) docks the same way, and the
-	 * integrity / energy stamped on the packed item go onto the racked pieces.
-	 */
-	public boolean storeSuitcase(Player player, ItemStack caseStack) {
-		com.projecthero.mod.ironman.suit.PortableForm form = platformForm(caseStack);
-		if (form == null || locked() || !matchesStoredSuit(form.suitId())) {
-			return false;
-		}
-		String formSuit = form.suitId();
-		java.util.List<ItemStack> contents = new java.util.ArrayList<>();
-		if (com.projecthero.mod.ironman.item.SuitcaseContents.isLegacyEmpty(caseStack)) {
-			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
-					ArmorItem.Type.BOOTS }) {
-				contents.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(formSuit, t)));
-			}
-		} else {
-			contents.addAll(com.projecthero.mod.ironman.item.SuitcaseContents.nonEmpty(caseStack));
-		}
-		if (contents.isEmpty()) {
-			return false;
-		}
-		for (ItemStack piece : contents) {
-			if (!(piece.getItem() instanceof IronManArmorItem a) || !formSuit.equals(a.suitId()) || slotOf(a.getType()) < 0
-					|| !pieces.get(slotOf(a.getType())).isEmpty()) {
-				return false;
-			}
-		}
-		// the packed item's stamps are the suit's (a deploy loads them from it): carry them onto the racked pieces
-		Float packedInteg = caseStack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY);
-		Float packedEnergy = caseStack.get(com.projecthero.mod.item.ModDataComponents.SUIT_ENERGY);
-		for (ItemStack piece : contents) {
-			ItemStack racked = piece.copyWithCount(1);
-			if (packedInteg != null || packedEnergy != null) {
-				IronManEnergy.stampStack(racked,
-						packedEnergy != null ? packedEnergy : IronManEnergy.stackEnergy(racked, formSuit),
-						packedInteg != null ? packedInteg : IronManEnergy.stackIntegrity(racked, formSuit));
-			}
-			pieces.set(slotOf(((IronManArmorItem) piece.getItem()).getType()), racked);
-		}
-		if (owner == null) {
-			owner = player.getUUID();
-		}
-		caseStack.shrink(1);
-		if (level != null) {
-			// v0.15.9, user request: the case lands on the rack and unfolds into the armour -- the Suitcase tab's fold played
-			// backwards; the rack is locked (and the suit can't be called or put on) until it stands complete
-			unpackStart = Math.max(1L, level.getGameTime());
-		}
-		afterContentsChanged();
-		return true;
 	}
 
 	// ---------------- v0.16.7 (user): the Hulkbuster's Uplink ----------------
@@ -586,25 +496,10 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		return true;
 	}
 
-	/** v0.15.9: the unfold onto the rack lasts exactly as long as the Suitcase tab's fold, of which it is the reverse. */
-	public static final int UNPACK_TICKS = IronManSuitPlatformBlockEntity.PACK_TICKS;
 
-	/** v0.15.9: is a docked Mark 5 Suitcase unfolding into the armour on the rack right now? */
-	public boolean unpacking() {
-		return unpackStart > 0L;
-	}
-
-	/** v0.15.9: ticks into the unfold (client: with the partial tick), or -1 when not unpacking. */
-	public float unpackAge(float partialTick) {
-		if (unpackStart <= 0L || level == null) {
-			return -1f;
-		}
-		return Math.max(0f, level.getGameTime() - unpackStart + partialTick);
-	}
-
-	/** v0.15.9: packing or unpacking -- the rack is locked and its suit hidden from calls, the gantry and the menu. */
+	/** The rack is locked (its suit hidden from calls, the gantry and the menu) while the arms intake a case or stow a suit. */
 	public boolean locked() {
-		return packStart > 0L || unpackStart > 0L || intaking();
+		return intaking();
 	}
 
 	// ---------------- v0.17.7 (user): an attache case racked by the arms ----------------
@@ -760,110 +655,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 	}
 
-	/** v0.15.9: the unfold is over -- the Mark 5 stands on the rack like any racked suit. */
-	public void finishUnpack() {
-		if (unpackStart > 0L) {
-			unpackStart = 0L;
-			afterContentsChanged();
-		}
-	}
-
-	/** v0.15.8: the fold -- the Mark 5 suit-down played backwards on the rack at double speed (frames 134 -> 26)... */
-	public static final int PACK_FOLD_TICKS = 54;
-	/** ...then the case forms at the chest, drops to the pad and hops to the player. */
-	public static final int PACK_TICKS = PACK_FOLD_TICKS + 16;
-
-	/** v0.15.8: is the racked Mark 5 folding into its case right now? */
-	public boolean packing() {
-		return packStart > 0L;
-	}
-
-	/** v0.15.8: ticks into the fold (client: with the partial tick), or -1 when not packing. */
-	public float packAge(float partialTick) {
-		if (packStart <= 0L || level == null) {
-			return -1f;
-		}
-		return Math.max(0f, level.getGameTime() - packStart + partialTick);
-	}
-
-	/**
-	 * v0.15.6, explicit user request: the reverse of {@link #storeSuitcase} -- fold every racked Mark 5 piece back into a
-	 * Mark 5 Suitcase and hand it to {@code player}. v0.15.8, user request: it is animated -- the suit folds itself up on
-	 * the rack and the case is handed over {@link #PACK_TICKS} later ({@link #finishPack}); the rack is locked meanwhile.
-	 * The pieces keep their own charge and integrity inside the case. False (nothing happens) unless a Mark 5 is racked
-	 * here, nothing is packing yet and the player may use this platform.
-	 */
-	public boolean packSuitcase(net.minecraft.server.level.ServerPlayer player) {
-		// v0.16.7 (user): any Era II suit with a carried form (Mk VI / VII / VIII / IX), not just the briefcase suit
-		if (platformForm(storedSuitId()) == null || owner != null && !owner.equals(player.getUUID()) || level == null) {
-			return false;
-		}
-		packStart = Math.max(1L, level.getGameTime());
-		packFor = player.getUUID();
-		afterContentsChanged();
-		return true;
-	}
-
-	/** v0.15.8: the fold is over -- the pieces go into a case for whoever asked (their pack, else dropped on the pad). */
-	public void finishPack(ServerLevel level) {
-		UUID to = packFor;
-		packStart = 0L;
-		packFor = null;
-		// v0.16.7 (user): the racked suit's own packed item (briefcase / backpack / thruster pack / heat case)
-		String suitId = rackedSuitId();
-		com.projecthero.mod.ironman.suit.PortableForm form = platformForm(suitId);
-		if (form == null) {
-			afterContentsChanged(); // nothing that packs is racked (cleared mid-fold): just unlock
-			return;
-		}
-		ItemStack ref = referencePiece();
-		float energy = ref == null ? IronManEnergy.capacity(suitId) : IronManEnergy.stackEnergy(ref, suitId);
-		float integrity = ref == null ? IronManEnergy.maxIntegrity(suitId) : IronManEnergy.stackIntegrity(ref, suitId);
-		ItemStack caseStack = new ItemStack(form.packedItem().get());
-		NonNullList<ItemStack> slots = NonNullList.withSize(com.projecthero.mod.ironman.item.SuitcaseContents.SLOTS, ItemStack.EMPTY);
-		for (int i = 0; i < SIZE; i++) {
-			ItemStack s = pieces.get(i);
-			if (s.getItem() instanceof IronManArmorItem a) {
-				ItemStack out = s.copyWithCount(1);
-				IronManEnergy.stampStack(out, energy, integrity);
-				slots.set(com.projecthero.mod.ironman.item.SuitcaseContents.slotOf(a.getType()), out);
-			}
-		}
-		com.projecthero.mod.ironman.item.SuitcaseContents.write(caseStack, slots);
-		stampPacked(caseStack, suitId, energy, integrity);
-		for (int i = 0; i < SIZE; i++) {
-			pieces.set(i, ItemStack.EMPTY);
-		}
-		afterContentsChanged();
-		ServerPlayer player = to == null ? null : level.getServer().getPlayerList().getPlayer(to);
-		if (player != null && player.level() == level && player.blockPosition().closerThan(worldPosition, 24.0)) {
-			if (form.rest() == com.projecthero.mod.ironman.suit.PortableForm.Place.BACK) {
-				com.projecthero.mod.ironman.suit.PortableDeploy.placePack(player, caseStack); // a pack goes on the back
-			} else if (!player.getInventory().add(caseStack)) {
-				player.drop(caseStack, false);
-			}
-			com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.4f);
-			return;
-		}
-		net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(level,
-				worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, caseStack);
-		drop.setDefaultPickUpDelay();
-		level.addFreshEntity(drop);
-	}
-
-	/**
-	 * v0.16.7 (user): stamp a packed item with its suit's integrity -- and its energy when that suit's energy is real
-	 * ({@link IronManEnergy#real}; {@code stampStack} alone drops energy on a non-armour stack) -- so a deploy out of it,
-	 * or docking it back here, loads exactly what was racked.
-	 */
-	public static void stampPacked(ItemStack packed, String suitId, float energy, float integrity) {
-		IronManEnergy.stampStack(packed, energy, integrity);
-		if (IronManEnergy.real(suitId)) {
-			packed.set(com.projecthero.mod.item.ModDataComponents.SUIT_ENERGY,
-					Math.max(0f, Math.min(IronManEnergy.capacity(suitId), energy)));
-		}
-	}
-	// ---------------- end v0.16.7 (user) Era II packed forms ----------------
 
 	// ---------------- v0.15.4: suiting up / down is the Stark Gantry's job ----------------
 	//
@@ -990,9 +781,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	}
 
 	private void afterContentsChanged() {
-		if (unpackStart > 0L && isEmptyPlatform()) {
-			unpackStart = 0L; // v0.15.9: nothing left to unfold (cleared out by a command / a test)
-		}
 		if (intaking() && isEmptyPlatform()) {
 			intakeStart = 0L; // v0.17.7: nothing left to rack
 			intakePendingAge = -1;
@@ -1109,9 +897,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		pieces.clear();
 		ContainerHelper.loadAllItems(tag, pieces, registries);
 		owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-		packStart = tag.getLong("PackStart");
-		packFor = tag.hasUUID("PackFor") ? tag.getUUID("PackFor") : null;
-		unpackStart = tag.getLong("UnpackStart");
 		// v0.17.7: an attache intake resumes from its saved age (resolved against this side's clock on first use)
 		intakeStart = 0L;
 		intakePendingAge = tag.contains("IntakeAge") ? Math.max(0, tag.getInt("IntakeAge")) : -1;
@@ -1129,15 +914,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		ContainerHelper.saveAllItems(tag, pieces, registries);
 		if (owner != null) {
 			tag.putUUID("Owner", owner);
-		}
-		if (packStart > 0L) {
-			tag.putLong("PackStart", packStart);
-			if (packFor != null) {
-				tag.putUUID("PackFor", packFor);
-			}
-		}
-		if (unpackStart > 0L) {
-			tag.putLong("UnpackStart", unpackStart);
 		}
 		if (intaking()) {
 			float age = intakeAge(0f);

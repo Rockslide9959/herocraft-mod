@@ -21,26 +21,6 @@ import net.minecraft.world.level.GameType;
 /** v0.14.30: flat flight drains, the Mark 5 Suitcase unfolding onto a Suit Platform, and hand-equipping Iron Man armour (blocked in v0.14.30, allowed again in v0.17.7). */
 public class IronManV01430GameTests implements FabricGameTest {
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void markFiveSuitcaseUnfoldsOntoAPlatform(GameTestHelper h) {
-		ServerPlayer p = h.makeMockServerPlayerInLevel();
-		TonyStark.grant(p);
-		BlockPos rel = new BlockPos(2, 1, 2);
-		h.setBlock(rel, IronManBlocks.IRON_MAN_SUIT_PLATFORM);
-		IronManSuitPlatformBlockEntity be = (IronManSuitPlatformBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(rel));
-		ItemStack caseStack = new ItemStack(IronManItems.MARK_V_SUITCASE); // a never-used case unfolds a fresh suit
-		h.assertTrue(be.storeSuitcase(p, caseStack), "the case unfolds onto the empty platform");
-		h.assertTrue(caseStack.isEmpty(), "the case is used up");
-		// v0.16.1: the briefcase carries the Mark 2 now
-		for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
-			h.assertTrue(be.holds(com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT, t), "platform holds the Mark 2 " + t);
-		}
-		ItemStack second = new ItemStack(IronManItems.MARK_V_SUITCASE);
-		h.assertFalse(be.storeSuitcase(p, second), "a full platform refuses a second case");
-		h.assertTrue(second.getCount() == 1, "and the refused case is untouched");
-		h.succeed();
-	}
-
 	/** v0.17.7 (user): Iron Man armour goes on like vanilla armour (was v0.14.30: not by hand). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void ironManArmourEquipsByHandLikeVanilla(GameTestHelper h) {

@@ -10,7 +10,6 @@ public enum SummonType {
 	/** Each piece launches from storage and flies to the player as its own courier entity. */
 	FLYING_SET,
 	/** A delivery pod carries the set, lands behind the player and fires the pieces onto them (Mark VII). */
-	TRACKING_POD,
-	/** No travel -- the suit is carried as the Mark V Suitcase item and deploys from hand. */
-	SUITCASE_ITEM;
+	TRACKING_POD;
+	// v0.17.7 (user): SUITCASE_ITEM (the Mk VI carried as its briefcase) is gone with the old portable forms
 }

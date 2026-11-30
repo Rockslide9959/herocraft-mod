@@ -63,52 +63,6 @@ public class IronManMk5V01429GameTests implements FabricGameTest {
 		return n;
 	}
 
-	private static int caseSlot(ServerPlayer p) {
-		var items = p.getInventory().items;
-		for (int i = 0; i < items.size(); i++) {
-			if (items.get(i).is(IronManItems.MARK_V_SUITCASE)) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void mk5StoreFoldsIntoACaseInTheMainHand(GameTestHelper h) {
-		ServerPlayer p = player(h);
-		wear(p, BRIEFCASE); // v0.16.1: the briefcase carries the Mark 2
-		IronManEnergy.setIntegrity(p, BRIEFCASE, 456f);
-		p.getInventory().selected = 2;
-		// v0.16.7 (user) Era II: plain C no longer folds the Mk VI -- HOLD Shift+C does (PortableDeploy)
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true); // plain C
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "plain C only says to hold Shift+C");
-		p.setShiftKeyDown(true);
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true); // Shift+C, held
-		long t0 = p.level().getGameTime();
-		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(p, t0 + com.projecthero.mod.ironman.suit.PortableDeploy.FOLD_HOLD_TICKS);
-		p.setShiftKeyDown(false);
-		// v0.17.7 Mk VI round (user): the worn Mk VI no longer folds into the briefcase on Shift+C (its picker's Suitcase is the attache);
-		// the briefcase fold itself still exists for an existing briefcase
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "Shift+C held: no briefcase fold any more");
-		h.assertTrue(com.projecthero.mod.ironman.suit.PortableDeploy.fold(p, BRIEFCASE), "the briefcase fold still runs when called");
-		h.assertTrue(IronManSuitUpManager.inTransition(p), "the fold runs");
-		h.assertTrue(TonyStark.state(p).transitionTotal == com.projecthero.mod.ironman.suit.PortableForms.MK6_BRIEFCASE.beats().total(),
-				"v0.16.7: the fold is the briefcase deploy backwards");
-		h.assertTrue(IronManArmor.wearingFullSuit(p, BRIEFCASE), "the pieces stay on until the fold ends");
-		runSequence(p);
-		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "folded away");
-		h.assertTrue(p.getInventory().items.get(2).is(IronManItems.MARK_V_SUITCASE), "the case lands in the empty main hand");
-		for (int i = 0; i < p.getInventory().items.size(); i++) {
-			h.assertFalse(p.getInventory().items.get(i).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem,
-					"no loose pieces in the inventory");
-		}
-		ItemStack c = p.getInventory().items.get(2);
-		h.assertTrue(SuitcaseContents.nonEmpty(c).size() == 4, "the case holds all four pieces");
-		h.assertTrue(Math.abs(IronManEnergy.stackIntegrity(c, BRIEFCASE) - 456f) < 1f, "and the suit's integrity");
-		h.succeed();
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void mk5CaseGoesToHotbarThenInventoryThenFeet(GameTestHelper h) {
 		ServerPlayer p = player(h);
@@ -116,37 +70,20 @@ public class IronManMk5V01429GameTests implements FabricGameTest {
 		p.getInventory().selected = 0;
 		items.set(0, new ItemStack(Items.STONE));
 		items.set(1, new ItemStack(Items.STONE));
-		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.MARK_V_SUITCASE)) == 2,
+		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.HULKBUSTER_UPLINK)) == 2,
 				"busy hand -> the first free hotbar slot");
 		for (int i = 0; i < 9; i++) {
 			items.set(i, new ItemStack(Items.STONE));
 		}
-		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.MARK_V_SUITCASE)) == 9,
+		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.HULKBUSTER_UPLINK)) == 9,
 				"full hotbar -> the first free inventory slot");
 		for (int i = 0; i < 36; i++) {
 			items.set(i, new ItemStack(Items.STONE));
 		}
-		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.MARK_V_SUITCASE)) == -1,
+		h.assertTrue(IronManSuitUpManager.placeSuitcase(p, new ItemStack(IronManItems.HULKBUSTER_UPLINK)) == -1,
 				"full inventory -> dropped");
 		h.assertTrue(!h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(p.blockPosition()).inflate(3),
-				e -> e.getItem().is(IronManItems.MARK_V_SUITCASE)).isEmpty(), "at the player's feet, never lost");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void cNeverDeploysTheMk5(GameTestHelper h) {
-		// v0.16.1: the briefcase suit is the Mark 2 now -- C never deploys it from loose pieces or its case
-		ServerPlayer p = player(h);
-		for (ArmorItem.Type t : TYPES) {
-			p.getInventory().add(new ItemStack(IronManItems.armor(BRIEFCASE, t)));
-		}
-		ItemStack packed = new ItemStack(IronManItems.MARK_V_SUITCASE); // a legacy case = a whole briefcase suit
-		p.getInventory().add(packed);
-		h.assertFalse(IronManSuitCall.autoEquipInventorySuit(p), "plain C ignores the Mark 2 pieces and its case");
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "nothing started");
-		h.assertTrue(IronManSuitCall.assemblableSuits(p).stream().noneMatch(o -> o.suitId().equals(BRIEFCASE)),
-				"the Sneak+C picker never lists the Mark 2");
-		h.assertFalse(IronManSuitUpManager.beginSuitUp(p, BRIEFCASE), "no inventory suit-up path for the Mark 2");
+				e -> e.getItem().is(IronManItems.HULKBUSTER_UPLINK)).isEmpty(), "at the player's feet, never lost");
 		h.succeed();
 	}
 
@@ -160,33 +97,6 @@ public class IronManMk5V01429GameTests implements FabricGameTest {
 		// v0.16.7 (user): the Era I Mk V Stealth goes on only in a Stark Gantry -- plain C just says so
 		h.assertTrue(IronManSuitCall.autoEquipInventorySuit(p), "plain C answers (the Gantry message)");
 		h.assertFalse(IronManSuitUpManager.inTransition(p), "no suit-up starts off a Gantry");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void rightClickTheCaseDeploysTheMkSix(GameTestHelper h) {
-		ServerPlayer p = player(h);
-		p.getInventory().selected = 0;
-		p.getInventory().items.set(0, new ItemStack(IronManItems.MARK_V_SUITCASE));
-		IronManItems.MARK_V_SUITCASE.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
-		h.assertTrue(IronManSuitUpManager.inTransition(p) && IronManSuitUpManager.assembling(p), "right-click starts the build");
-		// v0.16.7 (user) Era II: the Mk VI briefcase drops, flips open and the suit climbs on boots first (PortableDeploy)
-		var form = com.projecthero.mod.ironman.suit.PortableForms.MK6_BRIEFCASE;
-		h.assertTrue(TonyStark.state(p).transitionTotal == form.beats().total(), "the briefcase deploy clock");
-		IronManSuitFx fx = IronManSuitFx.of(p);
-		h.assertTrue(fx.poseKind() == com.projecthero.mod.ironman.suit.PortableForms.poseKind(form, true)
-				&& fx.style() == IronManSuitFx.STYLE_PORTABLE, "the portable pose + style");
-		for (int i = 0; i < form.pieceOnAt(3) - 1; i++) {
-			IronManSuitUpManager.tick(p);
-		}
-		h.assertTrue(p.getItemBySlot(EquipmentSlot.FEET).isEmpty(), "the case is still dropping / opening");
-		IronManSuitUpManager.tick(p);
-		h.assertTrue(IronManArmor.isPieceWorn(p, EquipmentSlot.FEET, BRIEFCASE) && p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
-				&& p.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "the boots go on first");
-		h.assertTrue(IronManSuitUpManager.blockedWhileAssembling(p, true), "abilities stay locked while it builds");
-		runSequence(p);
-		h.assertTrue(IronManArmor.wearingFullSuit(p, BRIEFCASE), "the whole Mark 2 is on (v0.16.1: the briefcase suit)");
-		h.assertTrue(caseSlot(p) < 0, "the case is used up");
 		h.succeed();
 	}
 

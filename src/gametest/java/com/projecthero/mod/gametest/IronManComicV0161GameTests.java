@@ -289,21 +289,6 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ delivery remap
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void theBriefcaseCarriesTheMarkTwo(GameTestHelper h) {
-		h.assertTrue("mark_2".equals(IronManSuitUpManager.BRIEFCASE_SUIT), "the briefcase is the Mark 2's");
-		h.assertTrue(IronManSuits.MARK_2.summonType() == SummonType.SUITCASE_ITEM, "the Mark 2 travels in the case");
-		h.assertTrue(IronManSuits.MARK_V.summonType() == SummonType.FLYING_SET, "the Mark 5 Stealth is an ordinary suit now");
-		h.assertTrue(IronManSuits.MARK_VII.summonType() == SummonType.TRACKING_POD, "the Mark 7 keeps its orbital pod");
-		ServerPlayer p = tony(h);
-		h.assertFalse(IronManSuitUpManager.beginSuitUp(p, "mark_2", true), "the Mark 2 never goes on by hand");
-		h.assertFalse(IronManSuitUpManager.beginSuitUpFromCase(p, "mark_v"), "the Mark 5 has no case");
-		p.getInventory().setItem(0, new ItemStack(IronManItems.MARK_V_SUITCASE));
-		h.assertTrue(IronManSuitUpManager.beginSuitUpFromCase(p, "mark_2"), "right-clicking the briefcase builds the Mark 2");
-		h.succeedWhen(() -> h.assertTrue("mark_2".equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))
-				&& com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_2"), "the full Mark 2 is on"));
-	}
-
 	// ------------------------------------------------------------------ tap vs Shift, one per Mark
 
 	/** {@code slot} on {@code suitId}: tap and Shift are different moves, and each has its own cooldown. */

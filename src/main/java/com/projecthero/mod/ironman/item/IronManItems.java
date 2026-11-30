@@ -92,19 +92,20 @@ public final class IronManItems {
 	// ---- special ----
 	public static final Item ARC_REACTOR = register("arc_reactor", new ArcReactorItem(
 			new Item.Properties().rarity(Rarity.EPIC).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
-	public static final Item MARK_V_SUITCASE = register("mark_v_suitcase", new MarkVSuitcaseItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
-	// v0.16.7 (user) Era II stage 2: the Mk VII / Mk VIII packed forms, worn on the back while carried (PortableForms)
-	public static final Item CENTURION_BACKPACK = register("centurion_backpack", new IronManPackItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.RARE), "mark_6"));
-	public static final Item SPACE_THRUSTER_PACK = register("space_thruster_pack", new IronManPackItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.RARE), "mark_vii"));
+	// v0.17.7 (user): the old portable forms are gone -- the Mk VI briefcase, Mk VII backpack, Mk VIII thruster pack and Mk IX heat
+	// case ids stay registered ONLY so stacks in old saves load; each turns into its four armour pieces in a player's inventory
+	// (RetiredSuitFormItem). No recipe, not in the creative tab, hidden from JEI.
+	public static final Item RETIRED_MK6_BRIEFCASE = register("mark_v_suitcase", new RetiredSuitFormItem(
+			new Item.Properties().stacksTo(1), "mark_2"));
+	public static final Item RETIRED_MK7_BACKPACK = register("centurion_backpack", new RetiredSuitFormItem(
+			new Item.Properties().stacksTo(1), "mark_6"));
+	public static final Item RETIRED_MK8_THRUSTER_PACK = register("space_thruster_pack", new RetiredSuitFormItem(
+			new Item.Properties().stacksTo(1), "mark_vii"));
+	public static final Item RETIRED_MK9_HEAT_CASE = register("mark_9_heat_case", new RetiredSuitFormItem(
+			new Item.Properties().stacksTo(1).fireResistant(), "mark_9"));
 	/** v0.16.7 (user) Era II: the beacon the Hulkbuster I waits "in orbit" in (holds its four stacks); C calls the drop crate. */
 	public static final Item HULKBUSTER_UPLINK = register("hulkbuster_uplink", new HulkbusterUplinkItem(
 			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-	// ---- v0.16.7 (user) Era II stage 2: Mk IX heat case (PortableForms.MK9_HEAT_CASE); never burns
-	public static final Item MARK_9_HEAT_CASE = register("mark_9_heat_case", new MarkIXHeatCaseItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
 	/** v0.17.7 (user): the Stark attache case the Mk III Classic folds into on Shift+C (ability.era1.EraOneAttache); never burns. */
 	public static final Item STARK_ATTACHE = register("stark_attache", new StarkAttacheItem(
 			new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant()));
@@ -279,6 +280,11 @@ public final class IronManItems {
 		return item instanceof IronManArmorItem;
 	}
 
+	/** v0.17.7: the retired portable-form items (old saves only; kept out of JEI). */
+	public static Item[] retiredFormItems() {
+		return new Item[] { RETIRED_MK6_BRIEFCASE, RETIRED_MK7_BACKPACK, RETIRED_MK8_THRUSTER_PACK, RETIRED_MK9_HEAT_CASE };
+	}
+
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(ARC_REACTOR);
 		output.accept(com.projecthero.mod.ironman.IronManBlocks.STARK_FABRICATOR_ITEM);
@@ -286,11 +292,7 @@ public final class IronManItems {
 		output.accept(com.projecthero.mod.ironman.IronManBlocks.STARK_GANTRY_FLOOR_ITEM); // v0.15.4
 		output.accept(com.projecthero.mod.ironman.sorter.StarkSorter.STATION_ITEM); // v0.14.16
 		output.accept(REACTOR_CORE);
-		output.accept(MARK_V_SUITCASE);
-		output.accept(CENTURION_BACKPACK); // v0.16.7 (user) Era II stage 2
-		output.accept(SPACE_THRUSTER_PACK);
 		output.accept(HULKBUSTER_UPLINK); // v0.16.7 (user) Era II
-		output.accept(MARK_9_HEAT_CASE); // v0.16.7 (user) Era II: the Mk IX heat case
 		output.accept(SUIT_CRATE); // v0.16.7
 		output.accept(STARK_ATTACHE); // v0.17.7 (user): the Mk III's fold case (an empty one from here holds nothing)
 		output.accept(STARK_GLASSES); // v0.15.1

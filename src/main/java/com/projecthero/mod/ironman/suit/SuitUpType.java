@@ -8,11 +8,7 @@ package com.projecthero.mod.ironman.suit;
 public enum SuitUpType {
 	/** Marks 1-6 (except V): mechanical armour -- pieces lock on boots-up. */
 	MECHANICAL_REMOTE(50),
-	/**
-	 * Mark V ("changes 15"): the movie suitcase build -- ~4 s, assembling <b>chest first</b>, then legs, then feet, then
-	 * the helmet last, unfolding out of the Mark V Suitcase in the right hand.
-	 */
-	SUITCASE_MOVIE(80),
+	// v0.17.7 (user): SUITCASE_MOVIE (the briefcase build) is gone with the old portable forms
 	/**
 	 * Mark VII: an inventory suit-up is staged like {@link #MECHANICAL_REMOTE}; a call off a platform comes in the
 	 * delivery pod ({@link SummonType#TRACKING_POD}, {@code IronManDeliveryPodEntity}), which lands behind the player and

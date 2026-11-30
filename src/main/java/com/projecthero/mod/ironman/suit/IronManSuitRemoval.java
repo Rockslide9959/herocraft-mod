@@ -750,8 +750,6 @@ public final class IronManSuitRemoval {
 		Schedule sch = schedule(kind, mask);
 		s.transitionSuit = suit.id();
 		s.transitionUp = false;
-		s.transitionToCase = false;
-		s.transitionFromCase = false;
 		s.transitionBracelet = false;
 		s.transitionManual = code(kind);
 		s.transitionPlan = mask;

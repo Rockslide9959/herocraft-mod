@@ -306,6 +306,9 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk8Moves.OVERLOAD_ID),
 							stats(0f, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk8Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk8Moves.OVERLOAD_ID);
+					sentryLines(out, label, "e2mk8_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
+				} else if ("mark_9".equals(suit.id())) {
+					sentryLines(out, label, "mk9_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
 				} else if ("mark_8".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
 							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
@@ -313,7 +316,8 @@ public final class IronManSuitPage {
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
 				if (EraOneMk7Moves.ownsShiftC(suit.id())) {
-					// v0.17.7 Mk VII round (user): the backpack fold is gone -- Shift + hold C is Sentry Mode (listed above)
+					// v0.17.7 Mk VII round (user): the backpack fold is gone -- Shift + hold C is Sentry Mode (listed above); v0.17.7 (user):
+					// the Mk VIII / Mk IX likewise (their thruster pack / heat case are gone)
 				} else if (EraTwoMk6Moves.ownsShiftC(suit.id())) {
 					// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C is a two-option picker -- the attache fold or Sentry Mode
 					String hold = Component.translatable(P + "move.hold_s",
@@ -567,6 +571,20 @@ public final class IronManSuitPage {
 		return out;
 	}
 
+	/**
+	 * v0.17.7 (user): the Mk VIII / Mk IX Sentry Mode rows -- "[Shift+hold C 0.5 s] Sentry Mode" with this suit's guns
+	 * ({@code P + "move." + descId + ".desc"}), then the unsuited C / Sneak+C modes line the Mk VII uses.
+	 */
+	private static void sentryLines(List<Component> out, String label, String descId) {
+		line(out, Component.translatable(P + "move.shift_hold_s", label,
+				String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS / 20f)).getString(),
+				Component.translatable(P + "move.sentry_mode"), Component.translatable(P + "move.free").getString(),
+				P + "move." + descId + ".desc");
+		line(out, Component.translatable(P + "move.unsuited", label).getString(),
+				Component.translatable(P + "move.e2mk7_sentry_modes"), Component.translatable(P + "move.free").getString(),
+				P + "move.e2mk7_sentry_modes.desc");
+	}
+
 	// ------------------------------------------------------------------ HUD
 
 	/** What the helmet HUD shows in this suit. */
@@ -581,7 +599,11 @@ public final class IronManSuitPage {
 			out.add(bullet(Component.translatable(P + "hud.scanner")));
 		}
 		out.add(bullet(Component.translatable(P + "hud." + (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())
-				? "mk5_pick" : suit.eraOne() ? "eject" : "fold")))); // v0.17.7 (user): the Mk V's suitcase / cloak picker
+				? "mk5_pick" : suit.eraOne() ? "eject"
+				// v0.17.7 (user): Shift + hold C is Sentry Mode on the Mk VII / VIII / IX (their portable forms are gone)
+				: EraOneMk7Moves.ownsShiftC(suit.id()) ? "sentry"
+				: EraTwoMk6Moves.ownsShiftC(suit.id()) ? "mk6_pick"
+				: com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suit.id()) ? "fold" : "shift_c_none")))); // v0.17.7 (user): the Mk V's suitcase / cloak picker
 		if (HUD_EXTRA.contains(suit.id())) {
 			out.add(bullet(Component.translatable(P + suit.id() + ".hud")));
 		}

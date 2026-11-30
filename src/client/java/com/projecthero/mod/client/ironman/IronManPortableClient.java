@@ -81,11 +81,8 @@ public final class IronManPortableClient {
 	}
 
 	public static void initialize() {
-		registerProp(PortableForms.MK6_BRIEFCASE.propId(), new Mk6BriefcaseProp());
-		// v0.16.7 (user) Era II stage 2: the Mk VII / Mk VIII backpacks (one shared prop, per-suit style)
-		registerProp(PortableForms.MK7_BACKPACK.propId(), new BackpackProp(BackpackProp.MK7));
-		registerProp(PortableForms.MK8_THRUSTER_PACK.propId(), new BackpackProp(BackpackProp.MK8));
-		registerProp(PortableForms.MK9_HEAT_CASE.propId(), new Mk9HeatCaseProp()); // v0.16.7 (user) Era II: Mk IX heat case
+		// v0.17.7 (user): the Mk VI briefcase / Mk VII backpack / Mk VIII thruster pack / Mk IX heat case props are gone with
+		// their forms
 		// v0.17.7 (user): the Mk III attache case (visual-only forms driven by EraOneAttache)
 		registerProp(PortableForms.MK3_ATTACHE_UNFOLD.propId(), new Mk3AttacheProp(false));
 		registerProp(PortableForms.MK3_ATTACHE_FOLD.propId(), new Mk3AttacheProp(true));
@@ -260,7 +257,6 @@ public final class IronManPortableClient {
 		}
 		float partial = context.tickCounter().getGameTimeDeltaPartialTick(false);
 		Vec3 cam = context.camera().getPosition();
-		renderOwnStraps(context, mc, partial, cam);
 		for (AbstractClientPlayer player : mc.level.players()) {
 			PortableForm form = form(player);
 			if (form == null || player.isInvisible()) {
@@ -286,54 +282,6 @@ public final class IronManPortableClient {
 		}
 	}
 
-	/**
-	 * v0.16.7 (user) fix: in plain first person (no full-body view running) a carried Mk VII / Mk VIII pack shows as its
-	 * shoulder straps down your chest when you look down ({@link BackpackProp#renderOwnStraps}), drawn in the same body
-	 * frame the player renderer would use (feet, body yaw, the crouch lean).
-	 */
-	private static void renderOwnStraps(WorldRenderContext context, Minecraft mc, float partial, Vec3 cam) {
-		AbstractClientPlayer p = mc.player;
-		if (p == null || !viewedFromInside(p) || p.isInvisible() || p.isSpectator() || p.isSleeping() || p.isSwimming()
-				|| p.isFallFlying() || active(p) || com.projecthero.mod.client.fpbody.FirstPersonBody.active()) {
-			return;
-		}
-		String carried = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_BACK_PACK, "");
-		if (carried.isEmpty()) {
-			return;
-		}
-		var chest = p.getItemBySlot(EquipmentSlot.CHEST);
-		if (chest.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
-			return; // never over an Iron Man suit (as on the back)
-		}
-		PortableForm packed = PortableForms.byId(carried);
-		if (packed == null || !(PROPS.get(packed.propId()) instanceof BackpackProp bp)) {
-			return;
-		}
-		if (p.getViewXRot(partial) < 25f) {
-			return; // only when looking down (they would sit below the view anyway)
-		}
-		Vec3 at = p.getPosition(partial);
-		// the view's yaw, not the body's: no body is drawn in first person, and a standing body lags up to ~50 degrees
-		// behind the head -- the straps must run straight down the middle of your view
-		float bodyYaw = p.getViewYRot(partial);
-		PoseStack pose = context.matrixStack();
-		pose.pushPose();
-		pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-		// LivingEntityRenderer's model frame
-		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - bodyYaw));
-		pose.scale(-1f, -1f, 1f);
-		pose.translate(0f, -1.501f, 0f);
-		if (p.isCrouching()) {
-			pose.translate(0f, 3.2f / 16f, 0f); // the crouched body: lower and leaning forward (PlayerModel)
-			pose.mulPose(com.mojang.math.Axis.XP.rotation(0.5f));
-		}
-		if (!chest.isEmpty()) {
-			pose.translate(0f, 0f, -1.1f / 16f); // over a worn chestplate
-		}
-		int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, p.blockPosition().above());
-		bp.renderOwnStraps(pose, context.consumers(), light);
-		pose.popPose();
-	}
 
 	/** The body pass: a player render layer. */
 	static final class BodyLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -349,7 +297,6 @@ public final class IronManPortableClient {
 			}
 			PortableForm form = form(player);
 			if (form == null) {
-				renderBack(pose, buffers, light, player);
 				return;
 			}
 			PortableProp prop = PROPS.get(form.propId());
@@ -358,33 +305,5 @@ public final class IronManPortableClient {
 			}
 		}
 
-		/**
-		 * v0.16.7 (user) Era II stage 2, outside a sequence: a carried backpack is worn on the back (the synced
-		 * {@code IRON_MAN_BACK_PACK}; pushed out over a worn chestplate, never drawn over an Iron Man suit), and a Mk VIII
-		 * deployed out of its thruster pack keeps its O2 tanks ({@code IRON_MAN_PACK_TANKS}).
-		 */
-		private void renderBack(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player) {
-			PlayerModel<AbstractClientPlayer> model = getParentModel();
-			if (player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_PACK_TANKS, false)
-					&& BackpackProp.wearsMk8Chest(player)) {
-				// v0.17.5: a worn backpack goes over the flush O2 tanks (their bottoms would poke out under it), so they are not drawn
-				if (com.projecthero.mod.client.backpack.BackpackLayer.worn(player) == null) {
-					BackpackProp.renderWornTanks(pose, buffers, light, model);
-				}
-				return;
-			}
-			String carried = player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_BACK_PACK, "");
-			if (carried.isEmpty()) {
-				return;
-			}
-			var chest = player.getItemBySlot(EquipmentSlot.CHEST);
-			if (chest.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
-				return;
-			}
-			PortableForm packed = PortableForms.byId(carried);
-			if (packed != null && PROPS.get(packed.propId()) instanceof BackpackProp bp) {
-				bp.renderPacked(pose, buffers, light, model, chest.isEmpty() ? 0f : 1.1f);
-			}
-		}
 	}
 }
