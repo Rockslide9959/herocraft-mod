@@ -153,20 +153,23 @@ public final class IronManMk4Pose {
 				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.3f);
 			}
 			case IronManAbilityFx.MK4_DOME_OFF -> {
-				// v0.17.7 round 3 (the eject): both hands up to the sides of the dome, lifting it, then pushing it back over the head
-				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS;
-				float back = smooth((k - 0.3f) / 0.7f);
-				set(m.rightArm, w, -2.75f - 0.55f * back, -0.1f, 0.5f - 0.2f * back);
-				set(m.leftArm, w, -2.75f - 0.55f * back, 0.1f, -0.5f + 0.2f * back);
-				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.15f * back);
+				// v0.17.7 (user: the dome falls off forwards): both hands up at the sides of the dome, pushing it forward off the front
+				// of the head until it lets go (DOME_RELEASE_TICK), then the arms come down after it. The head is left alone: the
+				// falling dome starts from the head's own pose (GlassDomeEntity.fallFrom)
+				float push = smooth(t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_RELEASE_TICK);
+				float after = smooth((t - com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_RELEASE_TICK) / 8f);
+				float x = -2.75f + 0.95f * push + 0.4f * after;
+				set(m.rightArm, w, x, -0.1f, 0.5f - 0.35f * push);
+				set(m.leftArm, w, x, 0.1f, -0.5f + 0.35f * push);
 			}
 			case IronManAbilityFx.MK4_DOME_ON -> {
-				// v0.17.7 round 3 (back in): the hands reach back over the head, draw the dome over and press it down onto the seal
+				// v0.17.7 (user: "it gets put back on when going back inside"): the hands reach forward and down to the dome rising off
+				// the ground, follow it up and press it down onto the head (head left alone: the dome flies to the head's own pose)
 				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS;
-				float back = 1f - smooth(k / 0.75f);
-				set(m.rightArm, w, -2.75f - 0.55f * back, -0.1f, 0.5f - 0.2f * back);
-				set(m.leftArm, w, -2.75f - 0.55f * back, 0.1f, -0.5f + 0.2f * back);
-				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.15f * back);
+				float up = smooth(k / 0.85f);
+				float x = -1.1f - 1.65f * up;
+				set(m.rightArm, w, x, -0.1f, 0.15f + 0.35f * up);
+				set(m.leftArm, w, x, 0.1f, -0.15f - 0.35f * up);
 			}
 			default -> {
 			}

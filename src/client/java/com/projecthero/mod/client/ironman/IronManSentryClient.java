@@ -87,6 +87,7 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.SENTRY, IronManSentryRenderer::new);
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
+		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
 		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		// v0.15.15: short-lived thruster jets (vanilla flames live ~1 s and settled on the ground as little fires)

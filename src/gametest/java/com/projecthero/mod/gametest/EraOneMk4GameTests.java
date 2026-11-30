@@ -804,71 +804,115 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		return list.isEmpty() ? null : list.get(0);
 	}
 
+	private static java.util.List<com.projecthero.mod.ironman.crate.GlassDomeEntity> domesNear(GameTestHelper h, ServerPlayer p) {
+		return h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.GlassDomeEntity.class, p.getBoundingBox().inflate(8));
+	}
+
 	/**
-	 * v0.17.7 (user) round 3: the Mk IV ejects like the Mk II (left standing, same system) -- but its glass dome comes off FIRST
-	 * (still worn, nothing fires), and only then is the wearer shot out; the standing suit keeps the dome swung open.
+	 * v0.17.7 (user: "when ejecting from the suit make the bowl on the head fall off the player forwards instead and then it gets
+	 * put back on when going back inside the armour"): the Mk IV ejects like the Mk II (left standing, same system), but FIRST its
+	 * glass dome tips forward and falls off the front of the head (still worn, nothing fires); it lands on the ground in front --
+	 * a visible part, never an item -- and only then is the wearer shot out. The standing suit keeps the dome lying there, and it
+	 * goes with the suit when the suit is packed.
 	 */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eject", timeoutTicks = 80)
-	public void ejectLiftsTheDomeOffThenLeavesTheSuitStanding(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eject", timeoutTicks = 100)
+	public void ejectTipsTheDomeOffForwardsThenLeavesTheSuitStanding(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		IronManEnergy.setIntegrity(p, MK4, 900f);
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(MK4)
 				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(MK4), "the Mk IV stands after its eject and wears the dome");
-		// the dome's move: it lifts first, then swings back on its hinge
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(true, 0f, 20) == 0f
-				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(true, 20f, 20) == 1f
-				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(false, 20f, 20) == 0f, "off: 0 -> 1, on: 1 -> 0");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeHingeDeg(0.25f) == 0f
-				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeLiftPx(0.3f) > 2f
-				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeHingeDeg(1f) > 90f, "lift first, then the swing back");
+		final int release = com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_RELEASE_TICK;
+		final int off = com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS;
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeTipAt(0f) == 0f
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeTipAt(release) == 1f && release < off,
+				"it tips forward, lets go, and has time to land before the eject");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeEject(p), "the dome starts coming off");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeComingOff(p)
 				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "dome coming off (moves locked)");
 		h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4), "still in the suit while the dome comes off");
 		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.launched(p), "not shot out yet");
 		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeEject(p), "a second start is refused");
-		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS / 2, () -> {
+		h.assertTrue(domesNear(h, p).isEmpty(), "still on the head while it tips");
+		final double startZ = p.getZ();
+		final com.projecthero.mod.ironman.crate.GlassDomeEntity[] fell = new com.projecthero.mod.ironman.crate.GlassDomeEntity[1];
+		h.runAfterDelay(release + 2, () -> {
+			var domes = domesNear(h, p);
+			h.assertTrue(domes.size() == 1, "the dome has let go of the head: " + domes.size());
+			var d = domes.get(0);
+			fell[0] = d;
+			h.assertTrue(d.falling() && p.getUUID().equals(d.ownerId()), "falling off the wearer's head");
+			h.assertTrue(d.getZ() > startZ + 0.15, "off the FRONT of the head (facing +Z): dz " + (d.getZ() - startZ));
 			h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4) && standingNear(h, p) == null,
-					"halfway: still worn, no standing suit");
+					"the wearer is still inside, no standing suit yet");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8)).isEmpty(), "no item drop");
 		});
-		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS + 3, () -> {
+		h.runAfterDelay(off + 3, () -> {
 			h.assertFalse(com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p), "then the suit came off");
 			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.launched(p), "shot out of the back (fall-safe)");
 			h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "the dome move is over");
 			var s = standingNear(h, p);
 			h.assertTrue(s != null && MK4.equals(s.suitId()), "the Mk IV is left standing");
-			h.assertTrue(s.domeOpen() == 1f, "with its dome swung open");
+			h.assertTrue(s.hasDome(), "it owns its dome");
+			var d = s.domeEntity();
+			h.assertTrue(d != null && d == fell[0], "the dome that fell is the one lying in front of it");
+			h.assertTrue(domesNear(h, p).size() == 1, "one dome, no copy");
+			h.assertTrue(d.getZ() - s.getZ() > 0.3 && d.getY() < s.getY() + 0.6, "on the ground in front of the suit: dz "
+					+ (d.getZ() - s.getZ()) + ", dy " + (d.getY() - s.getY()));
 			near(h, s.integrity(), 900f, "keeping its integrity");
 			h.assertTrue(h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.SuitCrateFoldEntity.class,
 					s.getBoundingBox().inflate(8)).isEmpty(), "no folding crate");
-			s.discard();
-			leave(h, p);
-			h.succeed();
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, s.getBoundingBox().inflate(8)).isEmpty(), "no item drop");
+		});
+		h.runAfterDelay(off + 20, () -> {
+			var s = standingNear(h, p);
+			var d = s.domeEntity();
+			h.assertTrue(d != null && d.landed() && d.getDeltaMovement().lengthSqr() < 1.0e-6, "settled after its little bounce");
+			h.assertTrue(Math.abs(d.domePitch() - com.projecthero.mod.ironman.crate.GlassDomeEntity.LYING_PITCH) < 0.5f, "lying on its face");
+			// packed into a crate: the dome goes with the suit
+			p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+			h.assertTrue(s.use(p, ItemStack.EMPTY, true), "the owner packs it");
+			h.runAfterDelay(2, () -> {
+				h.assertFalse(d.isAlive(), "the dome went with it");
+				h.assertTrue(domesNear(h, p).isEmpty(), "no dome left lying there");
+				leave(h, p);
+				h.succeed();
+			});
 		});
 	}
 
-	/** v0.17.7 (user) round 3: iron repairs the standing Mk IV; climbing back in seals the dome on again AFTER you are inside. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_reenter", timeoutTicks = 80)
-	public void climbingBackInSealsTheDomeOnAfterwards(GameTestHelper h) {
+	/**
+	 * v0.17.7 (user): iron repairs the standing Mk IV; climbing back in picks the dome up off the ground and seats it back on the
+	 * head AFTER you are inside, then it seals. The suit is on the wearer the same tick the climb in ends, while the stand is still
+	 * there (handed over, drawn until the worn armour shows) -- no armourless frame.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_reenter", timeoutTicks = 100)
+	public void climbingBackInPutsTheDomeBackOnAfterwards(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		IronManEnergy.setIntegrity(p, MK4, 700f);
 		net.minecraft.world.entity.Entity e = com.projecthero.mod.ironman.ability.era1.EraOneEject.ejectSuit(p);
 		h.assertTrue(e instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity, "standing, got " + e);
 		var s = (com.projecthero.mod.ironman.crate.StandingSuitEntity) e;
+		var lying = s.domeEntity();
+		h.assertTrue(lying != null && lying.landed() && !lying.rising(), "an eject without the dome move still lays the dome in front");
+		h.assertTrue(lying.getZ() - s.getZ() > 0.5, "in front of the suit: dz " + (lying.getZ() - s.getZ()));
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		h.assertTrue(s.use(p, new ItemStack(Items.IRON_INGOT), false), "iron repairs the Mk IV too");
 		near(h, s.integrity(), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR, "+400");
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
-		h.assertTrue(s.domeOpen() == 1f, "the dome stays open while you climb in");
+		h.assertTrue(!lying.rising() && lying.isAlive(), "the dome stays on the ground while you climb in");
 		s.setEntryTickForTests(com.projecthero.mod.ironman.crate.StandingSuitEntity.ENTRY_TICKS - 1);
-		h.runAfterDelay(4, () -> {
-			h.assertFalse(s.isAlive(), "the stand is gone");
+		h.runAfterDelay(2, () -> {
 			h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4), "wearing the Mk IV again");
+			h.assertTrue(s.isAlive() && s.handedOver(), "the stand is still there, handed over (no frame without a suit)");
+			h.assertTrue(lying.isAlive() && lying.rising() && lying.boundId() == p.getId(), "the dome is rising back onto the head");
 			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p)
 					&& !com.projecthero.mod.ironman.ability.era1.EraOneEject.domeComingOff(p), "inside -- now the dome is going back on");
 		});
-		h.runAfterDelay(4 + com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS + 4, () -> {
+		h.runAfterDelay(2 + com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS + 4, () -> {
 			h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "sealed");
+			h.assertFalse(lying.isAlive(), "seated: the loose dome is gone (the helmet shows it again)");
+			h.assertTrue(domesNear(h, p).isEmpty(), "no dome left on the ground");
+			h.assertFalse(s.isAlive(), "the stand is gone");
 			near(h, IronManEnergy.integrity(p, MK4), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR,
 					"with the repaired integrity");
 			leave(h, p);

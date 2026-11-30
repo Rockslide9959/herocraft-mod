@@ -641,7 +641,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS / 2, () -> {
 			h.assertTrue(s.isAlive() && !IronManArmor.wearingAnyIronMan(p), "not suited at 5 s");
 		});
-		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS + 6, () -> {
+		h.runAfterDelay(StandingSuitEntity.ENTRY_TICKS + 6 + StandingSuitEntity.HANDOVER_TICKS, () -> {
 			h.assertFalse(s.isAlive(), "the standing suit is gone");
 			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1"), "wearing the Mk I again");
 			near(h, IronManEnergy.integrity(p, "mark_1"), 500f, "with the stand's integrity");
@@ -692,10 +692,44 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+400");
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
 		s.setEntryTickForTests(StandingSuitEntity.ENTRY_TICKS - 1);
-		h.runAfterDelay(4, () -> {
+		h.runAfterDelay(4 + StandingSuitEntity.HANDOVER_TICKS, () -> {
 			h.assertFalse(s.isAlive(), "the stand is gone");
 			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1_v2"), "wearing the Mk II again");
 			near(h, IronManEnergy.integrity(p, "mark_1_v2"), 600f + StandingSuitEntity.INGOT_REPAIR, "with the repaired integrity");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/**
+	 * v0.17.7 (user: right after the climb in the wearer showed WITHOUT armour for a frame or two): the hand-over is seamless --
+	 * the armour is on the wearer the same tick the climb in ends while the stand is still there (handed over: drawn on the client
+	 * until the worn armour has synced, unusable, never saved), and it goes only {@link StandingSuitEntity#HANDOVER_TICKS} later,
+	 * so its removal always reaches the client after the equipped armour. Nothing can be packed or dropped from it meanwhile.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_handover", timeoutTicks = 60)
+	public void climbInHandsTheSuitOverBeforeTheStandGoes(GameTestHelper h) {
+		ServerPlayer p = tony(h, "mark_1");
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 800f);
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		p.getInventory().clearContent();
+		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
+		h.assertFalse(s.handedOver(), "not handed over while climbing in");
+		s.setEntryTickForTests(StandingSuitEntity.ENTRY_TICKS - 1);
+		h.runAfterDelay(2, () -> {
+			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1"), "the suit is on the wearer");
+			h.assertTrue(s.isAlive() && s.handedOver(), "and the stand is still there (handed over), so one suit always shows");
+			h.assertFalse(s.isPickable(), "it can't be aimed at any more");
+			h.assertFalse(s.shouldBeSaved(), "nor saved (no copy after a reload)");
+			h.assertFalse(s.use(p, ItemStack.EMPTY, true), "nor packed (no dupe)");
+			for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+				h.assertFalse(p.getInventory().getItem(i).is(IronManItems.SUIT_CRATE), "no Suit Crate copy");
+			}
+		});
+		h.runAfterDelay(2 + StandingSuitEntity.HANDOVER_TICKS + 2, () -> {
+			h.assertFalse(s.isAlive(), "then the stand goes");
+			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1"), "still suited");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(6)).isEmpty(), "nothing dropped (no copy)");
 			leave(h, p);
 			h.succeed();
 		});

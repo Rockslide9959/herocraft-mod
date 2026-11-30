@@ -175,14 +175,14 @@ public final class IronManMk4FirstPerson {
 				return mix(REST, f(0.25f, -0.35f, 0.1f, -30f, -20f, 20f), ease(t / 4f));
 			}
 			case IronManAbilityFx.MK4_DOME_OFF -> {
-				// v0.17.7 round 3: both hands rise to the dome above the view and push it up and back
-				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS;
-				return mix(f(-0.12f, 0.45f, 0.05f, 55f, 12f, 0f), f(-0.1f, 0.75f, 0.25f, 80f, 10f, 0f), ease((k - 0.3f) / 0.7f));
+				// v0.17.7 (user: the dome falls off forwards): the hands at the dome above the view push it out forwards and down
+				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_RELEASE_TICK;
+				return mix(f(-0.12f, 0.45f, 0.05f, 55f, 12f, 0f), f(-0.12f, 0.2f, -0.35f, 25f, 12f, 0f), ease(k));
 			}
 			case IronManAbilityFx.MK4_DOME_ON -> {
-				// v0.17.7 round 3: the hands come down from over the head, drawing the dome on, then settle
+				// v0.17.7 (user): the hands come up from low in front with the dome rising off the ground and press it on overhead
 				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS;
-				return mix(f(-0.1f, 0.75f, 0.25f, 80f, 10f, 0f), f(-0.12f, 0.4f, 0.05f, 50f, 12f, 0f), ease(k / 0.8f));
+				return mix(f(-0.12f, 0.05f, -0.35f, 15f, 12f, 0f), f(-0.12f, 0.45f, 0.05f, 55f, 12f, 0f), ease(k / 0.85f));
 			}
 			default -> {
 				return REST;

@@ -3850,3 +3850,56 @@ client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoo
 * **Films:** `docs/screenshots/v0177/ironman_centurion/` (MP4 + frame sheet each: repulsor, pulse_bolt, tri_beam, energy_redirect,
   pressor_burst, pulse_barrage, afterburner_dash, chameleon, module_blades, module_shield, module_tractor, sentry_stay, sentry_defense;
   `hud_shield_absorb.png`); harness `scratchpad/v0177/im_mk7_harness.js` + `im_mk7_plan.java.txt`, encoder `im_mk7_films.js` (removed after the run).
+
+## v0.17.7 -- standing suit fixes + the Mk IV dome falls off forwards
+
+User: "when ejecting from the suit make the bowl on the head fall off the player forwards instead and then it gets put back on when
+going back inside the armour", plus the two standing-suit glitches seen in the Mk IV eject films. This replaces the lift-and-swing-back
+hinge from "Mark 4 eject + round 3" (`DOME_LIFT_PX` / `DOME_OPEN_DEG` / `domeOpenAt` / `StandingSuitEntity.domeOpen` are gone).
+
+* **Glitch A (armourless frame after the climb in).** Root cause: `StandingSuitEntity.finishEntry` equipped the armour and discarded
+  the stand in the same tick. The removal packet goes out at once; the wearer's own armour reaches their client through the inventory
+  menu sync (and other players' through the equipment broadcast) slightly later, so a client could draw a frame with neither. Fix:
+  the stand is **handed over** instead (`HANDOVER` synced, `handedOver()`): `emptied`, not pickable, never saved (`shouldBeSaved`), and
+  discarded `HANDOVER_TICKS` (5) later, so its removal always arrives after the armour. Client side, `StandingSuitRenderer` keeps
+  drawing a handed-over stand until the wearer (`entererId`) shows that suit's chestplate, and not a frame longer, so exactly one suit
+  is on screen whichever packet lands first.
+* **Glitch B (first-person camera inside the stand at the eject).** The stand spawns where the wearer stood and the launch takes a tick
+  or two to carry the client out. Fix: `StandingSuitRenderer.cameraInside` skips drawing it while a first-person camera is inside
+  its body (`CAMERA_CLEAR` 0.55 horizontally, within its height). It's the general rule, so it also covers walking through it and the
+  last steps of a first-person climb in.
+* **The dome falls off forwards** (`EraOneEject`): Shift+C hold done -> `startDomeEject` (suit still worn, moves locked, pose
+  `MK4_DOME_OFF`: both hands push the dome forwards). Over `DOME_RELEASE_TICK` (6) the dome tips forwards `DOME_TIP_DEG` (35) on its
+  front rim (`domeTipAt`, drawn by `IronManMk4DomeClient.apply`). Then it lets go: a `crate.GlassDomeEntity` (`GlassDomeEntity.fallFrom`,
+  starting from exactly that tipped pose on the head, `headCentre`) drops off the front with a little drift, rolls onto its face
+  (`LYING_PITCH` 90), gives one or two small glass bounces and settles about a block in front. At `DOME_OFF_TICKS` (20) `ejectSuit`
+  shoots the wearer out and the new stand adopts the dome (`StandingSuitEntity.adoptFallenDome`).
+* **The dome is never an item.** The helmet stack keeps its dome. `GlassDomeEntity` only draws the `glass_dome` cube of
+  `mark_4.geo.json` elsewhere (client `GlassDomeRenderer`: the helmet stack on an invisible armour stand with
+  `IronManMk4DomeClient.domeOnly`, so `SuperheroArmorRenderer` draws just that cube at the player-model scale). The geo and texture are
+  unchanged. It is not saved: the stand remembers where its dome lies (`DomeAhead/Side/Up` in its NBT) and lays a fresh one there
+  when it loads, or when an eject skipped the dome move (`ensureDome`). It goes with the stand on any removal (packed into a crate,
+  dropped, unloaded), and discards itself if its stand is gone or the eject never came (`UNCLAIMED_TICKS`).
+* **The worn / standing helmet hides its dome** whenever it is somewhere else: `IronManMk4DomeClient.open` returns `HIDDEN` while a
+  dome entity is `carriedFor` that player (falling off, or rising back on and not yet `seated`). A standing Mk IV always draws its
+  helmet without the dome (`standOpen = HIDDEN`).
+* **Back on after the climb in.** `finishEntry` hands the suit over, then `dome.beginRise(p)` and `EraOneEject.startDomeOn` (pose
+  `MK4_DOME_ON`: the hands come up from low in front and press the dome on overhead). Over `DOME_ON_TICKS` (20) the client flies the
+  dome from the ground in a small arc to the wearer's live head pose (`headCentre` with no tip). The frame it is seated it stops
+  drawing and the helmet draws its own dome again, because both read the same `seated` clock. Then the server discards it, and the
+  glass clink, amethyst chime and seal hiss play as before. Neither dome pose touches the head rotation, so the dome's start / seat
+  poses match the head exactly.
+* Gametests: `EraOneMk4GameTests.ejectTipsTheDomeOffForwardsThenLeavesTheSuitStanding` (still worn when it lets go, off the FRONT,
+  no item, adopted by the stand, lying in front, settles on its face, gone when the stand is packed) and
+  `climbingBackInPutsTheDomeBackOnAfterwards` (an eject without the dome move still lays it, it stays down during the climb in, then
+  rises bound to the wearer and is gone once sealed). `EraOneMk12GameTests.climbInHandsTheSuitOverBeforeTheStandGoes`: worn the same
+  tick the climb in ends while the stand is still alive and handed over, can't be packed or saved, and is gone `HANDOVER_TICKS` later
+  with no drop. The existing "the stand is gone" checks wait the extra `HANDOVER_TICKS`.
+  For its first 10 ticks (the launch) the berth is wider (`LAUNCH_CLEAR` 1.0) and the integrity readout waits 1 s, so the
+  first-person view never fills with the back of the helmet or a huge readout while the wearer flies clear.
+* Films: `docs/screenshots/v0177/standing_suit_fixes/` (MP4 + frame sheet each): `eject_fp_mk1` (every rendered frame) / `eject_fp_mk1_ticks`
+  / `eject_fp_mk4`, `dome_falls_off_side`, `standing_dome_on_ground`, `climb_in_dome_back_on`, `handover_close_mk4` / `handover_close_mk1`
+  (every rendered frame across the hand-over: the stand, then the worn suit, never neither) / `handover_close_mk4_ticks`. Harness:
+  `scratchpad/StandingSuitFixHarness.v0177.java.txt`, `scratchpad/v0177/standfix_harness.js` / `standfix_films.js`. Still there and not
+  new: during the step-in (entry ticks 160-200) the wearer's own skin draws over the open stand, because the skin-tight suits
+  overlap at the same size.

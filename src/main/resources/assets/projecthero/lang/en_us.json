@@ -1593,6 +1593,7 @@
   "block.projecthero.suit_crate": "Suit Crate",
   "entity.projecthero.suit_crate_fold": "Ejected Suit",
   "entity.projecthero.standing_suit": "Standing Suit",
+  "entity.projecthero.glass_dome": "Glass Dome",
   "entity.projecthero.standing_suit.readout": "%s -- Integrity %s%%",
   "entity.projecthero.scrap_mine": "Scrap Mine",
   "message.projecthero.ironman.standing_suit.not_yours": "This suit is not yours (squadmates may still repair it with iron)",

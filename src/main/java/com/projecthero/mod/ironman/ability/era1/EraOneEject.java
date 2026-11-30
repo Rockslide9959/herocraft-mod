@@ -59,19 +59,20 @@ public final class EraOneEject {
 
 	/**
 	 * v0.17.7 (user) Mk IV round 3: "the Mark 4 has a glass dome around the helmet. When ejecting, the dome comes off first, then
-	 * the player is shot out. When getting back in, the reverse: the player goes in, then the dome goes back on." The dome lifts
-	 * off over {@link #DOME_OFF_TICKS} (still worn: the wearer's hands push it up and back on its rear hinge, pose
-	 * {@code IronManAbilityFx.MK4_DOME_OFF}), and only then {@link #ejectSuit} shoots them out; the standing suit keeps it swung
-	 * open behind the head; after the climb in it closes again over {@link #DOME_ON_TICKS} ({@code MK4_DOME_ON}). Nothing fires
-	 * while it moves ({@link #domeBusy}).
+	 * the player is shot out. When getting back in, the reverse: the player goes in, then the dome goes back on." v0.17.7 (user:
+	 * "make the bowl on the head fall off the player forwards instead and then it gets put back on when going back inside the
+	 * armour"): still worn, the wearer's hands push the dome forwards -- it tips on its front rim over {@link #DOME_RELEASE_TICK}
+	 * ({@link #DOME_TIP_DEG}), lets go and drops off the front of the head as a {@code crate.GlassDomeEntity} (a small bounce,
+	 * then it lies on its face in front of the suit); at {@link #DOME_OFF_TICKS} {@link #ejectSuit} shoots the wearer out and the
+	 * standing suit adopts the dome lying there. After the climb in the dome rises off the ground and seats back onto the head
+	 * over {@link #DOME_ON_TICKS} ({@code MK4_DOME_ON}), then seals. Nothing fires while it moves ({@link #domeBusy}).
 	 */
 	public static final int DOME_OFF_TICKS = 20;
 	public static final int DOME_ON_TICKS = 20;
-	/** The dome's lift (first part of the move, px straight up) and how far it then swings back on its rear hinge (degrees). */
-	public static final float DOME_LIFT_PX = 2.5f;
-	public static final float DOME_OPEN_DEG = 110f;
-	/** Share of the move spent lifting before it swings. */
-	public static final float DOME_LIFT_SHARE = 0.3f;
+	/** The dome tips forward on its front rim until this tick of the eject, then lets go of the head and falls. */
+	public static final int DOME_RELEASE_TICK = 6;
+	/** How far it has tipped forward (degrees) when it lets go. */
+	public static final float DOME_TIP_DEG = 35f;
 	/** The suits wearing the glass dome (the Mk IV Hydro; {@code GantryTimeline.DOME_SUIT}). */
 	public static final java.util.Set<String> DOMED = java.util.Set.of(com.projecthero.mod.ironman.gantry.GantryTimeline.DOME_SUIT);
 
@@ -195,30 +196,18 @@ public final class EraOneEject {
 	}
 
 	/**
-	 * How far the dome is off, 0 (sealed on the helmet) .. 1 (swung open behind the head), {@code t} ticks into a move of
-	 * {@code ticks}: coming off ({@code off}) or going back on. Shared by the server (gametests) and the client renderer.
+	 * How far the dome has tipped forward on its front rim, 0 (sealed) .. 1 ({@link #DOME_TIP_DEG}, the moment it lets go),
+	 * {@code t} ticks into the eject's dome move. Shared by the server (gametests) and the client renderer.
 	 */
-	public static float domeOpenAt(boolean off, float t, int ticks) {
-		float k = Math.max(0f, Math.min(1f, t / Math.max(1, ticks)));
-		k = k * k * (3f - 2f * k);
-		return off ? k : 1f - k;
-	}
-
-	/** The dome's straight lift (px) at open fraction {@code open}: it rises first... */
-	public static float domeLiftPx(float open) {
-		float k = Math.max(0f, Math.min(1f, open / DOME_LIFT_SHARE));
-		return DOME_LIFT_PX * k;
-	}
-
-	/** ...then swings back on its rear hinge (degrees). */
-	public static float domeHingeDeg(float open) {
-		float k = Math.max(0f, Math.min(1f, (open - DOME_LIFT_SHARE) / (1f - DOME_LIFT_SHARE)));
-		return DOME_OPEN_DEG * k * k * (3f - 2f * k);
+	public static float domeTipAt(float t) {
+		float k = Math.max(0f, Math.min(1f, t / DOME_RELEASE_TICK));
+		return k * k * (3f - 2f * k);
 	}
 
 	/**
-	 * The Mk IV's eject, part one (public for the gametests): the dome unseals and lifts off while the suit is still worn; after
-	 * {@link #DOME_OFF_TICKS} {@link #tick} carries on with {@link #ejectSuit} (the wearer shot out, the suit left standing).
+	 * The Mk IV's eject, part one (public for the gametests): the dome unseals, tips forward and drops off the front of the head
+	 * while the suit is still worn; after {@link #DOME_OFF_TICKS} {@link #tick} carries on with {@link #ejectSuit} (the wearer
+	 * shot out, the suit left standing with its dome lying in front of it).
 	 */
 	public static boolean startDomeEject(ServerPlayer player) {
 		String worn = IronManArmor.wornSuitId(player);
@@ -231,10 +220,10 @@ public final class EraOneEject {
 		}
 		DOME.put(player.getUUID(), new DomeRun(player.level().getGameTime(), true));
 		com.projecthero.mod.ironman.ability.EraOneMk34Access.pose(player, com.projecthero.mod.ironman.IronManAbilityFx.MK4_DOME_OFF,
-				DOME_OFF_TICKS + 4); // a little past the eject, so the dome never flashes shut before the suit comes off
+				DOME_OFF_TICKS + 4); // a little past the eject, so the arms never snap back before the suit comes off
 		ServerLevel level = player.serverLevel();
 		Vec3 head = player.position().add(0, 1.8, 0);
-		// the seal lets go: a hiss of air, a glass knock, the hinge clicking free
+		// the seal lets go: a hiss of air, a glass knock, the latch clicking free
 		level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
 				net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.6f);
 		level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.GLASS_HIT,
@@ -246,8 +235,9 @@ public final class EraOneEject {
 	}
 
 	/**
-	 * v0.17.7 Mk IV round 3 (from {@code StandingSuitEntity}'s climb in, public for the gametests): the wearer is back inside --
-	 * now the dome swings over and seals on again over {@link #DOME_ON_TICKS}.
+	 * v0.17.7 (from {@code StandingSuitEntity}'s climb in, public for the gametests): the wearer is back inside -- the dome lying
+	 * in front of the suit rises off the ground and seats back onto the head over {@link #DOME_ON_TICKS} (the
+	 * {@code GlassDomeEntity} flies; the stand starts it), then the seal shuts.
 	 */
 	public static boolean startDomeOn(ServerPlayer player) {
 		if (!domed(IronManArmor.wornSuitId(player))) {
@@ -256,9 +246,6 @@ public final class EraOneEject {
 		DOME.put(player.getUUID(), new DomeRun(player.level().getGameTime(), false));
 		com.projecthero.mod.ironman.ability.EraOneMk34Access.pose(player, com.projecthero.mod.ironman.IronManAbilityFx.MK4_DOME_ON,
 				DOME_ON_TICKS);
-		Vec3 head = player.position().add(0, 1.8, 0);
-		player.serverLevel().playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
-				net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1.5f);
 		return true;
 	}
 
@@ -275,13 +262,15 @@ public final class EraOneEject {
 		ServerLevel level = player.serverLevel();
 		Vec3 head = player.position().add(0, 1.8, 0);
 		if (r.off()) {
-			if (since == DOME_OFF_TICKS / 2) {
+			if (since == DOME_RELEASE_TICK) {
+				// tipped far enough: it lets go of the head and drops off the front
+				com.projecthero.mod.ironman.crate.GlassDomeEntity.fallFrom(player, player.getItemBySlot(EquipmentSlot.HEAD));
 				level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,
-						net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
+						net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1.6f);
 			}
 			if (since >= DOME_OFF_TICKS) {
 				DOME.remove(player.getUUID());
-				ejectSuit(player); // the dome is open: now out of the back
+				ejectSuit(player); // the dome is on the ground: now out of the back
 			}
 			return;
 		}
@@ -350,6 +339,11 @@ public final class EraOneEject {
 		ServerLevel level = player.serverLevel();
 		net.minecraft.world.entity.Entity suit = stands ? StandingSuitEntity.spawn(level, at, yaw, player.getUUID(), slots)
 				: SuitCrateFoldEntity.spawn(level, at, yaw, slots);
+		if (suit instanceof StandingSuitEntity stand) {
+			// v0.17.7 (user): the Mk IV's dome that just fell off in front -- the standing suit keeps it lying there (and lays a
+			// fresh one in front of itself if there is none, e.g. an eject that skipped the dome move)
+			stand.adoptFallenDome(player);
+		}
 		launch(player, yaw);
 		level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1.0, at.z, 14, 0.3, 0.5, 0.3, 0.06);
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 14, 0.3, 0.5, 0.3, 0.14);
