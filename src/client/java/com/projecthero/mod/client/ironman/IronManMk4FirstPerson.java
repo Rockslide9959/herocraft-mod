@@ -41,11 +41,14 @@ public final class IronManMk4FirstPerson {
 	}
 
 	private static IronManAbilityPose.Play play(AbstractClientPlayer player) {
-		if (!EraOneMk4Moves.SUIT.equals(IronManArmor.wornSuitId(player))) {
+		String worn = IronManArmor.wornSuitId(player);
+		boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(worn);
+		if (!EraOneMk4Moves.SUIT.equals(worn) && !mk3) {
 			return null;
 		}
 		IronManAbilityPose.Play play = IronManAbilityPose.current(player);
-		return play != null && IronManAbilityFx.isMkFourPose(play.anim()) ? play : null;
+		// v0.17.7 (user): the Mk III's V is the Mk IV's Tractor Beam -- its hands too
+		return play != null && IronManAbilityFx.isMkFourPose(play.anim()) && (!mk3 || play.anim() == IronManAbilityFx.MK4_TRACTOR) ? play : null;
 	}
 
 	/** Moves the first-person hand {@code arm} for the Mk IV move playing now; true if anything was applied. */

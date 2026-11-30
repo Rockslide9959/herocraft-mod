@@ -82,7 +82,7 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				{ IronManSuits.MARK_1, 8.0, 8.0 },
 				{ IronManSuits.MARK_1_V2, 12.0, 18.0 },
 				{ IronManSuits.MARK_2, 25.0, 40.0 }, // v0.17.7 (user): the Mk VI moveset -- the Mk III +25%
-				{ IronManSuits.MARK_III, 20.0, 32.0 },
+				{ IronManSuits.MARK_III, 15.0, 30.0 }, // v0.17.7 (user)
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
 				{ IronManSuits.MARK_V, 20.0, 34.0 },
 				{ IronManSuits.MARK_6, 22.0, 38.0 },

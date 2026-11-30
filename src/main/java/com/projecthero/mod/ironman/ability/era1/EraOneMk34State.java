@@ -154,6 +154,9 @@ public final class EraOneMk34State {
 		float tractorDist;
 		float tractorWant;
 		int tractorLosLost;
+		/** v0.17.7 (user): the suit and move id that latched it (the Mk IV's Shift+V or the Mk III's V share the beam). */
+		String tractorSuit;
+		String tractorMove;
 		/** The Mk IV's C (tap Sonar Ping, hold Reactor Overload) -- its own fields (the Mk III's are cleared while it is not worn). */
 		long m4cDownAt;
 		boolean m4cHeld;
@@ -198,6 +201,21 @@ public final class EraOneMk34State {
 
 	static P of(ServerPlayer p) {
 		return STATE.computeIfAbsent(p.getUUID(), k -> new P());
+	}
+
+	/** v0.17.7: whoever's tractor beam holds {@code held} (same level), or null. */
+	static ServerPlayer tractorHolder(ServerPlayer held) {
+		MinecraftServer server = held.getServer();
+		if (server == null || STATE.isEmpty()) {
+			return null;
+		}
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			P s = p == held ? null : STATE.get(p.getUUID());
+			if (s != null && s.tractorTarget == held.getId() && p.level() == held.level()) {
+				return p;
+			}
+		}
+		return null;
 	}
 
 	static P peek(ServerPlayer p) {

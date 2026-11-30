@@ -41,7 +41,8 @@ public final class IronManMk4TractorClient {
 	public static boolean onScroll(double yOffset) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.screen != null || yOffset == 0 || !EraOneMk4Moves.SUIT.equals(IronManArmor.wornSuitId(p))) {
+		if (p == null || mc.screen != null || yOffset == 0 || !EraOneMk4Moves.SUIT.equals(IronManArmor.wornSuitId(p))
+				&& !com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(IronManArmor.wornSuitId(p))) { // v0.17.7: the Mk III's V too
 			return false;
 		}
 		float d = distance(p);

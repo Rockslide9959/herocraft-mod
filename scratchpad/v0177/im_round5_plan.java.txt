@@ -1,0 +1,90 @@
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- Mk III V: the Mk IV's Tractor Beam (latch a husk, scroll it in to 3, out to 10, let go)
+		at(t, () -> {
+			suit = "mark_iii";
+			pitch = 4f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				husk(p, 0, 7);
+			});
+		});
+		at(t + 6, () -> cam(70f, 9.0f, 3.0f, 1.0f));
+		at(t + 12, () -> key(mc, "comic_v", false, true));
+		at(t + 13, () -> key(mc, "comic_v", false, false));
+		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.setTractorDistance(p, 3f)));
+		at(t + 60, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.setTractorDistance(p, 10f)));
+		at(t + 75, () -> pitch = -20f);
+		at(t + 95, () -> key(mc, "comic_v", false, true));
+		at(t + 96, () -> key(mc, "comic_v", false, false));
+		film(mc, "mk3_tractor", t + 8, t + 120);
+		t += 124;
+		// ---- Mk III flight 15 / 30 b/s, then the 45 b/s Flight Boost (the double tap, asked for here on the server), chase cam
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 4, base.getZ() + 0.5, 0f, 0f);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+			});
+		});
+		at(t + 6, () -> cam(160f, 7.0f, 2.4f, 0.9f));
+		at(t + 10, () -> walk = true);
+		at(t + 40, () -> sprint = true);
+		at(t + 70, () -> server(mc, p -> System.out.println("[HARNESS] boost " + com.projecthero.mod.ironman.IronManSprintBoost.request(p))));
+		at(t + 110, () -> {
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "mk3_flight_boost", t + 8, t + 120);
+		t += 124;
+		// ---- the boost in first person: the FLIGHT BOOST tag under the crosshair
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 4, base.getZ() + 0.5, 0f, 0f);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+			});
+			firstPerson();
+		});
+		at(t + 6, () -> {
+			walk = true;
+			sprint = true;
+		});
+		at(t + 16, () -> server(mc, p -> com.projecthero.mod.ironman.IronManSprintBoost.request(p)));
+		at(t + 50, () -> {
+			walk = false;
+			sprint = false;
+		});
+		film(mc, "mk3_boost_first_person", t + 8, t + 50);
+		t += 54;
+		// ---- Mk II Shift+R: the Charged Repulsor -- hold 1 s, let go: right palm, then the left palm 4 ticks later
+		at(t, () -> {
+			suit = "mark_1_v2";
+			pitch = 3f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				husk(p, 0, 7);
+			});
+		});
+		at(t + 6, () -> cam(75f, 6.5f, 2.2f, 1.2f));
+		at(t + 12, () -> key(mc, "comic_r", true, true));
+		at(t + 36, () -> key(mc, "comic_r", true, false));
+		film(mc, "mk2_charged_double", t + 30, t + 60);
+		t += 64;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+

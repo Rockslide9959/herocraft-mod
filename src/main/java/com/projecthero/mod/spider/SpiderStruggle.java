@@ -57,7 +57,52 @@ public final class SpiderStruggle {
 	/** player -> their struggle (server; only while it has something to drain). */
 	private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
 
+	/**
+	 * v0.17.7 (user: "players caught by the tractor beam can struggle out, like Spider-Man's web struggle"): something other than a
+	 * cocoon that holds a player and can be struggled out of with the same minigame (the Iron Man Mk III / Mk IV Tractor Beam).
+	 * {@code holds} says whether it holds that player right now; {@code breakOut} lets go when the bar fills.
+	 */
+	public interface Hold {
+		boolean holds(ServerPlayer player);
+
+		void breakOut(ServerPlayer player);
+	}
+
+	/** The extra holds (registered once at mod init: code, never worlds or entities, so nothing to clear on a world switch). */
+	private static final java.util.List<Hold> HOLDS = new java.util.concurrent.CopyOnWriteArrayList<>();
+	/** The sync payload's {@code good} for "held by an extra hold, nothing changed" (the client shows the bar while these arrive). */
+	public static final int HELD_KEEPALIVE = 3;
+
 	private SpiderStruggle() {
+	}
+
+	/** Registers another way of being held that the struggle breaks (see {@link Hold}). */
+	public static void registerHold(Hold hold) {
+		HOLDS.add(hold);
+	}
+
+	/** Is this player held by anything the struggle can break: a cocoon or a registered {@link Hold}? */
+	public static boolean held(ServerPlayer player) {
+		if (SpiderWrap.isWrapped(player)) {
+			return true;
+		}
+		for (Hold h : HOLDS) {
+			if (h.holds(player)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Called every few ticks by an extra hold while it holds {@code player}: tells their client to show the struggle bar (with the
+	 * current progress). A cocoon needs none (the client sees the cocoon itself).
+	 */
+	public static void keepAlive(ServerPlayer player) {
+		if (!cfg().enabled) {
+			return;
+		}
+		send(player, progress(player), HELD_KEEPALIVE);
 	}
 
 	public static void initialize() {
@@ -84,7 +129,7 @@ public final class SpiderStruggle {
 	 */
 	public static boolean press(ServerPlayer player, int key) {
 		SpiderManConfig.Struggle c = cfg();
-		if (!c.enabled || (key != LEFT && key != RIGHT) || !SpiderWrap.isWrapped(player) || !player.isAlive()) {
+		if (!c.enabled || (key != LEFT && key != RIGHT) || !held(player) || !player.isAlive()) {
 			return false;
 		}
 		State s = STATES.get(player.getUUID());
@@ -121,6 +166,16 @@ public final class SpiderStruggle {
 	/** Full bar: the cocoon tears open with a burst, and any web still holding them lets go. */
 	private static void breakOut(ServerPlayer player) {
 		STATES.remove(player.getUUID());
+		if (!SpiderWrap.isWrapped(player)) {
+			// v0.17.7: an extra hold (the Iron Man Tractor Beam) -- it lets go and plays its own break-free effects
+			for (Hold h : HOLDS) {
+				if (h.holds(player)) {
+					h.breakOut(player);
+				}
+			}
+			send(player, 0.0f, 2); // 2 = broke out
+			return;
+		}
 		SpiderWrap.release(player, true);
 		com.projecthero.mod.spider.web.WebStructures.tearFree(player);
 		if (player.level() instanceof ServerLevel level) {
@@ -141,7 +196,7 @@ public final class SpiderStruggle {
 		STATES.entrySet().removeIf(en -> {
 			State s = en.getValue();
 			ServerPlayer p = s.player;
-			if (p.isRemoved() || !p.isAlive() || !SpiderWrap.isWrapped(p)) {
+			if (p.isRemoved() || !p.isAlive() || !held(p)) {
 				if (!p.isRemoved()) {
 					send(p, 0.0f, 0); // freed some other way: the bar goes
 				}

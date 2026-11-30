@@ -56,17 +56,17 @@ import net.minecraft.world.phys.Vec3;
  * red and gold, light, true flight, repulsors, magnetic tricks, the briefcase fold and recharging from electricity.
  * <pre>
  *   R        Repulsor Blast           12, a quick palm blast
- *   Shift+R  Repulsor Blast Barrage   hold: 5 shots x 5 over 1 s, alternating palms (stops on release)
- *   G        Servo Punch              14; in the air a flying punch that carries you into the target
- *   Shift+G  Dive Strike              from the air: rocket down where you aim, 16 within 4 (ground: a hop, then 16 within 3)
+ *   Shift+R  Repulsor Blast Barrage   hold: 10 shots x 7 over 1.5 s, alternating palms (stops on release)
+ *   G        Servo Punch              15; in the air a flying punch that carries you into the target
+ *   Shift+G  Dive Strike              from the air: rocket down where you aim, 20 within 4 (ground: a hop, then 20 within 3)
  *   Z        Oil Slick (round 3)      HOLD: spray oil down ahead from the oil reserve (100, 5/s spraying, +3/s back); puddles
  *                                     r 2.5 growing to 3 for 20 s: Slowness III + sliding; a Repulsor Blast through it
  *                                     explodes (10 within 3) and leaves it burning: 8/s + set alight, spreading along the oil
- *   Shift+Z  Unibeam (round 3)        2 s chest beam along the aim, 24 blocks, pierces: 12 every 0.25 s (BeamClash)
+ *   Shift+Z  Unibeam (round 3)        2 s chest beam along the aim, 24 blocks, pierces: 20 every 0.25 s (BeamClash)
  *   X        Jet Boost                a fast ~8-block burst along the aim (flying: a short x1.8 speed boost)
- *   Shift+X  Hover Strike (round 3)   rise and hover 0.5 s locking onto the aim, then jet-dive into it: 14 to everything on
+ *   Shift+X  Hover Strike (round 3)   rise and hover 0.5 s locking onto the aim, then jet-dive into it: 16 to everything on
  *                                     the path (up to 14 blocks)
- *   V        Magnetic Pull (round 3)  mobs (not bosses / players) and items within 14 in a 30-degree cone yanked to you
+ *   V        Tractor Beam (v0.17.7)   the Mk IV's toggle beam (shared code): hold what you aim at, scroll the distance
  *   Shift+V  Power Tap                channel 3 s: +40% reactor next to redstone (within 2), +10% elsewhere; moving cancels
  *   C        Turbo Ram          tap: 15 to everything along a shoulder-first jet charge (10 blocks in the air, 6 on the ground)
  *   hold C   Reactor Overload   held 1 s: the next hit x2 (the Mk I's shared overload)
@@ -84,15 +84,16 @@ public final class EraOneMk3Moves {
 	public static final int REPULSOR_COOLDOWN_TICKS = 20;
 	public static final float REPULSOR_ENERGY = 8f;
 	public static final double REPULSOR_RANGE = 40.0;
-	/** Barrage: 5 shots of 5, one every 4 ticks (all five inside 1 s), alternating palms; 4 energy a shot; cd 6 s. */
-	public static final float BARRAGE_SHOT_DAMAGE = 5f;
-	public static final int BARRAGE_SHOTS = 5;
-	public static final int BARRAGE_INTERVAL_TICKS = 4;
+	/** Barrage (v0.17.7 user: 7 a shot, 10 shots): one every 3 ticks (all ten in 1.5 s), alternating palms; 2 energy a shot (20 in all, as before); cd 6 s. */
+	public static final String BARRAGE_ID = "e1mk3_repulsor_barrage";
+	public static final float BARRAGE_SHOT_DAMAGE = 7f;
+	public static final int BARRAGE_SHOTS = 10;
+	public static final int BARRAGE_INTERVAL_TICKS = 3;
 	public static final int BARRAGE_COOLDOWN_TICKS = 6 * 20;
-	public static final float BARRAGE_SHOT_ENERGY = 4f;
+	public static final float BARRAGE_SHOT_ENERGY = 2f;
 
 	// ------------------------------------------------------------------ G: Servo Punch / Dive Strike
-	public static final float SERVO_PUNCH_DAMAGE = 14f;
+	public static final float SERVO_PUNCH_DAMAGE = 15f; // v0.17.7 (user): 15 (was 14)
 	public static final int SERVO_PUNCH_COOLDOWN_TICKS = 2 * 20;
 	public static final float SERVO_PUNCH_ENERGY = 10f;
 	public static final double SERVO_REACH = 4.0;
@@ -101,7 +102,7 @@ public final class EraOneMk3Moves {
 	public static final double SERVO_AIR_REACH = 7.0;
 	public static final double SERVO_AIR_CARRY_SPEED = 1.1;
 	public static final double SERVO_AIR_LUNGE_SPEED = 0.9;
-	public static final float DIVE_DAMAGE = 16f;
+	public static final float DIVE_DAMAGE = 20f; // v0.17.7 (user): 20 (was 16)
 	public static final double DIVE_RADIUS = 4.0;
 	public static final double DIVE_GROUND_RADIUS = 3.0;
 	public static final int DIVE_COOLDOWN_TICKS = 8 * 20;
@@ -177,7 +178,7 @@ public final class EraOneMk3Moves {
 
 	public static final String UNIBEAM_ID = "e1mk3_unibeam";
 	/** v0.17.7 round 3 (user): a 2 s chest beam, 24 blocks, pierces: 12 to everything on it every 0.25 s. */
-	public static final float UNIBEAM_DAMAGE = 12f;
+	public static final float UNIBEAM_DAMAGE = 20f; // v0.17.7 (user): 20 a damage tick (was 12)
 	public static final int UNIBEAM_TICKS = 2 * 20;
 	public static final int UNIBEAM_PULSE_TICKS = 5;
 	public static final double UNIBEAM_RANGE = 24.0;
@@ -199,6 +200,11 @@ public final class EraOneMk3Moves {
 	public static final double JET_BOOST_FLY_KICK = 1.2;
 	/** The flying boost's timer rides in the synced cooldown map under this key, so the client's flight can read it. */
 	public static final String FLIGHT_BOOST_KEY = "e1mk3_flight_boost_on";
+	/**
+	 * v0.17.7 (user): flight 15 b/s, sprint flight 30 b/s ({@code IronManSuits.MARK_III}); a double tap of the sprint key while
+	 * sprint-flying boosts it to this until the sprint flight ends ({@link com.projecthero.mod.ironman.IronManSprintBoost}).
+	 */
+	public static final double FLIGHT_BOOST_BPS = 45.0;
 	/** No fall damage this long after a boost / dive / strike / ram (it ends on landing). */
 	public static final int FALL_SAFE_TICKS = 100;
 	public static final String HOVER_STRIKE_ID = "e1mk3_hover_strike";
@@ -208,7 +214,7 @@ public final class EraOneMk3Moves {
 	 * along the line into it at 1.6 b/t (by its own clock, up to 14 blocks, 1.5 past the target, wall-clipped): 14 to everything
 	 * within 1.4 of the path, each once, knocked on along it and up. Works from the ground or the air; fall-safe; cd 6 s, 15 energy.
 	 */
-	public static final float HOVER_STRIKE_DAMAGE = 14f;
+	public static final float HOVER_STRIKE_DAMAGE = 16f; // v0.17.7 (user): 16 (was 14)
 	public static final int HOVER_STRIKE_HOVER_TICKS = 10;
 	public static final double HOVER_STRIKE_RISE_VY = 0.45;
 	public static final double HOVER_STRIKE_LOCK_RANGE = 16.0;
@@ -221,22 +227,13 @@ public final class EraOneMk3Moves {
 	public static final int HOVER_STRIKE_COOLDOWN_TICKS = 6 * 20;
 	public static final float HOVER_STRIKE_ENERGY = 15f;
 
-	// ------------------------------------------------------------------ V: Magnetic Pull (round 3) / Power Tap
-	public static final String MAG_PULL_ID = "e1mk3_magnetic_pull";
+	// ------------------------------------------------------------------ V: Tractor Beam (v0.17.7 user; was Magnetic Pull) / Power Tap
 	/**
-	 * v0.17.7 round 3 (user: "make magnetic grapple the magnetic pull ability"): every mob (not bosses, not players) and loose
-	 * item within 14 blocks inside a 30-degree cone round the aim is yanked toward a spot 2 blocks in front of you (harder the
-	 * further out, knockback resistance counts). Nothing in the cone = refused, no cooldown. cd 6 s, 8 energy.
+	 * v0.17.7 (user: "replace the Magnetic Pull ability with the Mark 4's tractor beam"): the Mk IV's beam on the Mk III's V -- the
+	 * same code ({@link EraOneMk4Moves#tractorKey}), range, scroll distance, 4 energy a second, 10 s cooldown from the release, and a
+	 * caught player struggles out the same way. Its own id so its cooldown is the Mk III's.
 	 */
-	public static final double MAG_PULL_RANGE = 14.0;
-	public static final double MAG_PULL_CONE_DEG = 30.0;
-	public static final double MAG_PULL_TO = 2.0;
-	public static final double MAG_PULL_BASE = 0.35;
-	public static final double MAG_PULL_PER_BLOCK = 0.12;
-	public static final double MAG_PULL_MAX = 2.2;
-	public static final double MAG_PULL_LIFT = 0.3;
-	public static final int MAG_PULL_COOLDOWN_TICKS = 6 * 20;
-	public static final float MAG_PULL_ENERGY = 8f;
+	public static final String TRACTOR_ID = "e1mk3_tractor_beam";
 	public static final int POWER_TAP_TICKS = 3 * 20;
 	public static final float POWER_TAP_REDSTONE_SHARE = 0.40f;
 	public static final float POWER_TAP_BASE_SHARE = 0.10f;
@@ -281,14 +278,16 @@ public final class EraOneMk3Moves {
 		EraOneMk34State.initialize();
 		hooks();
 		tap("e1mk3_repulsor", (p, suit, m) -> repulsorRay(p, m.damage()));
-		IronManEraOne.register("e1mk3_repulsor_barrage", (p, suit, m, pressed) -> barrage(p, suit, pressed));
+		IronManEraOne.register(BARRAGE_ID, (p, suit, m, pressed) -> barrage(p, suit, pressed));
 		tap("e1mk3_servo_punch", (p, suit, m) -> servoPunch(p, m.damage()));
 		tap("e1mk3_dive_strike", (p, suit, m) -> diveStrike(p));
 		IronManEraOne.register(OIL_ID, (p, suit, m, pressed) -> oilKey(p, pressed));
 		tap(UNIBEAM_ID, (p, suit, m) -> unibeam(p));
 		tap("e1mk3_jet_boost", (p, suit, m) -> jetBoost(p));
 		tap(HOVER_STRIKE_ID, (p, suit, m) -> hoverStrike(p));
-		tap(MAG_PULL_ID, (p, suit, m) -> magneticPull(p));
+		tap(TRACTOR_ID, (p, suit, m) -> EraOneMk4Moves.tractorKey(p, suit, TRACTOR_ID));
+		// v0.17.7 (user): double-tap sprint while sprint-flying = the 45 b/s flight boost (the shared per-suit helper)
+		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, FLIGHT_BOOST_BPS);
 		tap(POWER_TAP_ID, (p, suit, m) -> powerTap(p));
 		IronManEraOne.register(RAM_ID, EraOneMk3Moves::ramOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
@@ -913,8 +912,13 @@ public final class EraOneMk3Moves {
 					}
 				}
 			}
-			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box(sl), e -> e.isAlive() && e != owner && inSlick(sl, e.position()))) {
-				if (!HeroTargets.canHarm(owner, e)) {
+			// v0.17.7 (user: "the oil slick affects its own user too"): the wearer slips, slows and burns in it like anyone else
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box(sl), e -> e.isAlive() && inSlick(sl, e.position()))) {
+				boolean self = e == owner;
+				if (!self && !HeroTargets.canHarm(owner, e)) {
+					continue;
+				}
+				if (self && (owner.getAbilities().invulnerable || owner.isSpectator())) {
 					continue;
 				}
 				if (seen.add(e.getId())) {
@@ -934,7 +938,13 @@ public final class EraOneMk3Moves {
 					Long next = EraOneMk34State.OIL_BURN_NEXT.get(e.getId());
 					if (next == null || now >= next) {
 						EraOneMk34State.OIL_BURN_NEXT.put(e.getId(), now + OIL_BURN_EVERY);
-						com.projecthero.mod.ironman.ability.IronManComicAccess.burn(owner, e, OIL_BURN_DAMAGE, OIL_FIRE_TICKS);
+						if (self) {
+							// your own fire: plain burning-oil damage (the attacker path never hurts yourself)
+							e.hurt(level.damageSources().inFire(), OIL_BURN_DAMAGE);
+							e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), OIL_FIRE_TICKS));
+						} else {
+							com.projecthero.mod.ironman.ability.IronManComicAccess.burn(owner, e, OIL_BURN_DAMAGE, OIL_FIRE_TICKS);
+						}
 					}
 				}
 			}
@@ -1292,73 +1302,8 @@ public final class EraOneMk3Moves {
 		return s == null ? 0 : s.strikePhase;
 	}
 
-	// ================================================================== V: magnetic pull (round 3)
-
-	private static boolean pullable(LivingEntity e) {
-		return !com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(e) && !(e instanceof net.minecraft.world.entity.player.Player);
-	}
-
-	/** Pull {@code e} toward {@code to}: harder the further out, knockback resistance counts. */
-	private static void pullToward(Entity e, Vec3 to) {
-		Vec3 d = to.subtract(e.position());
-		double len = d.length();
-		if (len < 0.8) {
-			return;
-		}
-		double resist = e instanceof LivingEntity le ? 1.0 - Math.min(0.8, le.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)) : 1.0;
-		double strength = Math.min(MAG_PULL_MAX, MAG_PULL_BASE + len * MAG_PULL_PER_BLOCK) * resist;
-		e.setDeltaMovement(d.scale(strength / len).add(0, MAG_PULL_LIFT, 0));
-		e.hurtMarked = true;
-		e.hasImpulse = true;
-		if (e instanceof Mob m) {
-			m.getNavigation().stop();
-		}
-	}
-
-	/** Is {@code at} inside the pull cone from the eyes? */
-	private static boolean inCone(Vec3 eye, Vec3 look, Vec3 at) {
-		Vec3 to = at.subtract(eye);
-		double len = to.length();
-		return len <= MAG_PULL_RANGE && (len < 0.8 || to.scale(1.0 / len).dot(look) >= Math.cos(Math.toRadians(MAG_PULL_CONE_DEG)));
-	}
-
-	/** Everything loose or alive (not bosses, not players) in the cone round the aim is yanked in toward you. */
-	private static boolean magneticPull(ServerPlayer p) {
-		Vec3 eye = p.getEyePosition();
-		Vec3 look = p.getLookAngle().normalize();
-		Vec3 to = p.position().add(EraOneMk1Moves.flatLook(p).scale(MAG_PULL_TO));
-		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 hand = EraOneMk34Access.leftPalm(p);
-		int n = 0;
-		for (LivingEntity e : EraOneMk34Access.cone(p, eye, look, MAG_PULL_RANGE, MAG_PULL_CONE_DEG)) {
-			if (!pullable(e)) {
-				continue;
-			}
-			pullToward(e, to);
-			if (n < 6) {
-				EraOneMk34Access.broadcastBeam(p, hand, EraOneMk34Access.centre(e), EraOneMk34Access.BEAM_TRACTOR);
-			}
-			EraOneMk34Access.line(level, hand, EraOneMk34Access.centre(e), ParticleTypes.ELECTRIC_SPARK, 2.0);
-			n++;
-		}
-		for (net.minecraft.world.entity.item.ItemEntity it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-				p.getBoundingBox().inflate(MAG_PULL_RANGE), it -> it.isAlive() && inCone(eye, look, it.position()))) {
-			pullToward(it, to);
-			n++;
-		}
-		if (n == 0) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.pull_nothing"), true);
-			return false;
-		}
-		Vec3 mid = eye.add(look.scale(3.0));
-		EraOneMk34Access.ring(level, mid, 1.2, ParticleTypes.ELECTRIC_SPARK, 20);
-		EraOneMk34Access.ring(level, eye.add(look.scale(6.0)), 2.2, ParticleTypes.ELECTRIC_SPARK, 28);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK3_MAGNETIC_PULL, IronManAbilityFx.MK3_PULL_TICKS);
-		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_ZAP, 0.8f, 0.7f);
-		EraOneMk34Access.soundAt(level, p.position(), SoundEvents.BEACON_ACTIVATE, 0.8f, 1.9f);
-		IronManSounds.play(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.6f, 1.5f);
-		return true;
-	}
+	// ================================================================== V: Tractor Beam (v0.17.7 user: replaces the Magnetic Pull)
+	// the Mk IV's beam, shared: EraOneMk4Moves.tractorKey / tickTractorFor (latch, scroll distance, 4 energy a second, struggle-out)
 
 	// ================================================================== Shift+V: power tap
 
@@ -1666,11 +1611,13 @@ public final class EraOneMk3Moves {
 			s.tapStart = 0L;
 			s.ramming = false;
 			s.cHeld = false;
+			EraOneMk4Moves.tickTractorFor(p, s, now, SUIT, false); // v0.17.7: the shared beam lets go with the suit
 			if (s.fallSafeUntil > now) {
 				p.resetFallDistance();
 			}
 			return;
 		}
+		EraOneMk4Moves.tickTractorFor(p, s, now, SUIT, true); // v0.17.7 (user): V Tractor Beam (the Mk IV's, shared)
 		tickBarrage(p, s, now);
 		if (s.diving) {
 			tickDive(p, s, now);

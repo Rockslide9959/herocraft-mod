@@ -81,15 +81,22 @@ public final class SpiderStruggleClient {
 			}
 		} else if (p.good() == -1) {
 			slipUntil = now + 220L;
+		} else if (p.good() == SpiderStruggle.HELD_KEEPALIVE) {
+			heldUntil = now + 600L; // v0.17.7: still held by a tractor beam (the server repeats this while it holds you)
 		} else if (p.good() == 2) {
+			heldUntil = 0L;
 			freedUntil = now + 1200L;
 			serverProgress = 0.0f;
 			shown = 0.0f;
 		}
 	}
 
+	/** v0.17.7: held by something other than a cocoon (the Iron Man Tractor Beam) until this time -- the server keeps it alive. */
+	private static long heldUntil;
+
 	private static boolean cocooned(Minecraft mc) {
-		return mc.player != null && mc.level != null && mc.player.isAlive() && SpiderWrap.isWrapped(mc.player);
+		return mc.player != null && mc.level != null && mc.player.isAlive()
+				&& (SpiderWrap.isWrapped(mc.player) || Util.getMillis() < heldUntil); // v0.17.7: or a tractor beam holds you
 	}
 
 	// ---------------------------------------------------------------- input

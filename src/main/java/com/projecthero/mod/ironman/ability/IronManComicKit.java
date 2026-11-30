@@ -168,7 +168,7 @@ public final class IronManComicKit {
 
 		// MK III CLASSIC: the comics' Model 02 era -- red and gold, light, true flight, repulsors, magnetic tricks, the briefcase
 		// fold, recharging from electricity. v0.17.7 (user) moveset: R Repulsor Blast / hold Repulsor Blast Barrage, G Servo Punch /
-		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Magnetic Pull / Power Tap, C tap Turbo
+		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Tractor Beam (v0.17.7; was Magnetic Pull) / Power Tap, C tap Turbo
 		// Ram / hold Reactor Overload; Shift+C folds the suit into a Stark attache case. Every number is a named constant in
 		// EraOneMk3Moves; C is a HOLD key with no kit cooldown or energy (the tap and the hold each check and pay their own).
 		kit6("mark_iii",
@@ -182,7 +182,8 @@ public final class IronManComicKit {
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_DAMAGE, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ENERGY)),
 				key(hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ENERGY)),
-				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_COOLDOWN_TICKS, 0f, Items.LODESTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ENERGY),
+				// v0.17.7 (user): V Tractor Beam (the Mk IV's, shared code; was Magnetic Pull) -- a toggle, own cooldown from the release
+				key(enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TRACTOR_ID, 0, 0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ENERGY_PER_SECOND),
 						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 

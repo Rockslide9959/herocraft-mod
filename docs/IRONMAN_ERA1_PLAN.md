@@ -91,6 +91,8 @@ Passives: normal walking speed (no slowdown), melee +7, absorbs 32%. Removed in 
 timed Jet Skates (Shift+Z) and Magnetic Shield (the old cooldown keys just expire; `e1mk2_reactor_overload` stays a registered handler).
 
 ### Mk III Classic (`mark_iii`, ids `e1mk3_*`)
+v0.17.7 Mark 2/3 round (user, see IRONMAN_REFERENCE "Mark 2/3 round + tractor struggle"): V is now the Mk IV's Tractor Beam (was Magnetic Pull); Barrage 10 x 7; Servo Punch 15; Dive Strike 20; Hover Strike 16; Unibeam 20 a tick; flight 15 / 30 b/s + a 45 b/s double-tap sprint boost; the oil hits its own wearer. Mk II: Charged Repulsor 12 + 12, Ground Pound 20. The table below is the original approved set.
+
 v0.17.7 (user-approved moveset, the comics' Model 02 era: red and gold, light, true flight, repulsors, magnetic tricks, the
 briefcase fold, recharging from electricity; every number is a named constant in `EraOneMk3Moves`; en = the v0.17.7 low scale):
 | Key | Tap | Shift |

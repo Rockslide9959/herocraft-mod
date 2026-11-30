@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
  * The Mk I rebuilt in gold, lighter (normal walking speed), no sustained flight:
  * <pre>
  *   R        Repulsor           12, a quick palm bolt
- *   Shift+R  Charged Repulsor   hold 1 s: 24 from BOTH palms (two beams meeting on the aim), pierces one enemy (hits two)
+ *   Shift+R  Charged Repulsor   hold 1 s: 12 + 12 (24) -- the right palm, then the left 4 ticks later; pierces one enemy (hits two)
  *   G        Golden Uppercut    14, launches the target
  *   Shift+G  Skate Charge       15 to everything along a ~10-block charge (~14 with the skates out), knocked aside
  *   X        Boot Jets          (round 2) ~8 blocks up, then a steerable glide; one mid-air re-boost per launch; no fall damage
@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+Z  Image Reproducer   two gold holograms of you for 6 s that hostile mobs go for instead
  *   V        Magnetic Pull      mobs and items within 14 blocks yanked in
  *   Shift+V  Reverse Magnetism  10 within 5 blocks, everything thrown back, projectiles turned for 3 s
- *   C        Ground Pound       tap: 16 within 4 from the air (a dive), 10 within 3 on the ground
+ *   C        Ground Pound       tap: 20 within 4 (from the air a dive; on the ground a launch up first, then the dive)
  *   hold C   Reactor Overload   held 1 s: the next hit x2 (the Mk I's overload)
  * </pre>
  * Every number the user sets is a named constant here (the damage figures are also the kit table's {@code move.damage()};
@@ -72,6 +72,13 @@ public final class EraOneMk2Moves {
 	public static final boolean CHARGED_BOTH_HANDS = true;
 	/** How far out to each side of the eye line the two palms sit (blocks, scaled with the wearer). */
 	public static final double CHARGED_PALM_SPREAD = 0.35;
+	/**
+	 * v0.17.7 (user: "Charged Repulsor Blast hits the target twice, 24 damage total (12 + 12, a few ticks apart)"): the right palm's
+	 * bolt lands first, the left palm's {@value #CHARGED_SECOND_DELAY_TICKS} ticks later on the same targets (wherever they were
+	 * knocked); {@link #CHARGED_DAMAGE} is split evenly over the {@value #CHARGED_HITS} hits. Only the second knocks back.
+	 */
+	public static final int CHARGED_HITS = 2;
+	public static final int CHARGED_SECOND_DELAY_TICKS = 4;
 
 	// ------------------------------------------------------------------ G: Golden Uppercut / Skate Charge
 	public static final float UPPERCUT_DAMAGE = 14f;
@@ -190,10 +197,10 @@ public final class EraOneMk2Moves {
 	public static final double DEFLECT_RADIUS = 3.5;
 
 	// ------------------------------------------------------------------ C: Ground Pound (tap) / Reactor Overload (hold)
-	/** v0.17.7 (user) Ground Pound: from the air a dive and 16 within 4 blocks; on the ground 10 within 3. Own 8 s / 15 energy. */
-	public static final float POUND_AIR_DAMAGE = 16f;
+	/** v0.17.7 (user) Ground Pound: from the air a dive and 20 within 4 blocks (v0.17.7 user: was 16). Own 8 s / 15 energy. */
+	public static final float POUND_AIR_DAMAGE = 20f; // v0.17.7 (user): 20 (was 16)
 	public static final double POUND_AIR_RADIUS = 4.0;
-	public static final float POUND_GROUND_DAMAGE = 10f;
+	public static final float POUND_GROUND_DAMAGE = 20f; // v0.17.7 (user): 20 (unused since round 3: the floor pound launches first)
 	public static final double POUND_GROUND_RADIUS = 3.0;
 	public static final int POUND_COOLDOWN_TICKS = 8 * 20;
 	public static final float POUND_ENERGY = 15f;
@@ -320,7 +327,17 @@ public final class EraOneMk2Moves {
 		Vec3[] palms = chargedPalms(p);
 		Vec3 from = palms[0].add(palms[1]).scale(0.5);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), CHARGED_RANGE).normalize();
-		chargedBolt(p, from, dir, dmg, full);
+		// v0.17.7 (user): two hits of half -- the right palm now, the left palm a few ticks later on the same targets
+		float each = dmg / CHARGED_HITS;
+		List<LivingEntity> hits = chargedBolt(p, from, dir, each, full, new Vec3[] { palms[0] }, false);
+		r.secondAt = now + CHARGED_SECOND_DELAY_TICKS;
+		r.secondDamage = each;
+		r.secondFull = full;
+		r.secondDir = dir;
+		r.secondIds.clear();
+		for (LivingEntity e : hits) {
+			r.secondIds.add(e.getId());
+		}
 		IronManComicAccess.pose(p, IronManAbilityFx.MK2_CHARGED_BLAST, IronManAbilityFx.MK2_BLAST_TICKS);
 		IronManComicAccess.sound(p, IronManSounds.REPULSOR_CHARGED_BLAST, 1.1f, full ? 0.8f : 1.1f);
 	}
@@ -344,6 +361,11 @@ public final class EraOneMk2Moves {
 	 * Public for the tests.
 	 */
 	public static List<LivingEntity> chargedBolt(ServerPlayer p, Vec3 from, Vec3 dir, float dmg, boolean full) {
+		return chargedBolt(p, from, dir, dmg, full, CHARGED_BOTH_HANDS ? chargedPalms(p) : new Vec3[] { from }, true);
+	}
+
+	/** One bolt drawn from {@code palms}; {@code knock} = the hits are knocked back (the Charged Repulsor's second hit only). */
+	static List<LivingEntity> chargedBolt(ServerPlayer p, Vec3 from, Vec3 dir, float dmg, boolean full, Vec3[] palms, boolean knock) {
 		double len = IronManComicAccess.wallDistance(p, from, dir, CHARGED_RANGE);
 		List<LivingEntity> line = new ArrayList<>(IronManComicAccess.along(p, from, from.add(dir.scale(len)), CHARGED_WIDTH));
 		line.removeIf(e -> e instanceof IronManHoloDecoyEntity);
@@ -352,7 +374,7 @@ public final class EraOneMk2Moves {
 		double drawn = hits.size() >= CHARGED_PIERCE ? IronManComicAccess.centre(hits.get(hits.size() - 1)).distanceTo(from) : len;
 		Vec3 end = from.add(dir.scale(drawn));
 		ServerLevel level = IronManComicAccess.level(p);
-		for (Vec3 palm : CHARGED_BOTH_HANDS ? chargedPalms(p) : new Vec3[] { from }) {
+		for (Vec3 palm : palms) {
 			Vec3 to = end.subtract(palm);
 			double l = to.length();
 			if (l > 1.0e-3) {
@@ -364,7 +386,7 @@ public final class EraOneMk2Moves {
 			level.sendParticles(GOLD, palm.x, palm.y, palm.z, 4, 0.08, 0.08, 0.08, 0.0);
 		}
 		for (LivingEntity e : hits) {
-			if (IronManComicAccess.hit(p, e, dmg)) {
+			if (IronManComicAccess.hit(p, e, dmg) && knock) {
 				IronManComicAccess.shove(e, from, full ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
 			}
 			Vec3 c = IronManComicAccess.centre(e);
@@ -373,6 +395,45 @@ public final class EraOneMk2Moves {
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
 		}
 		return new ArrayList<>(hits);
+	}
+
+	/**
+	 * v0.17.7 (user): the Charged Repulsor's second hit -- the left palm's bolt onto the targets the first one hit (wherever they
+	 * are now, if still in range and in sight of the palm), the other half of the damage, knocked back. Missed with the first =
+	 * the second bolt only draws along the same line.
+	 */
+	static void chargedSecond(ServerPlayer p, EraOneMk2State.Rt r) {
+		r.secondAt = 0L;
+		Vec3 palm = chargedPalms(p)[1];
+		ServerLevel level = IronManComicAccess.level(p);
+		int landed = 0;
+		for (int id : r.secondIds) {
+			if (!(level.getEntity(id) instanceof LivingEntity e) || !e.isAlive() || e.distanceTo(p) > CHARGED_RANGE + 4.0) {
+				continue;
+			}
+			Vec3 c = IronManComicAccess.centre(e);
+			Vec3 to = c.subtract(palm);
+			double l = to.length();
+			if (l > 1.0e-3) {
+				IronManComicAccess.beam(p, palm, to.scale(1.0 / l), l, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+			}
+			e.invulnerableTime = 0; // a separate hit a few ticks after the first, never eaten by its hurt cooldown
+			if (IronManComicAccess.hit(p, e, r.secondDamage)) {
+				IronManComicAccess.shove(e, palm, r.secondFull ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
+			}
+			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+			level.sendParticles(GOLD, c.x, c.y, c.z, 10, 0.3, 0.3, 0.3, 0.0);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
+			landed++;
+		}
+		if (landed == 0 && r.secondDir != null) {
+			double len = IronManComicAccess.wallDistance(p, palm, r.secondDir, CHARGED_RANGE);
+			IronManComicAccess.beam(p, palm, r.secondDir, len, r.secondFull ? 0.8 : 0.55, true, IronManComicAccess.BEAM_CHARGED, 0f, 0);
+		}
+		r.secondIds.clear();
+		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
+		level.sendParticles(GOLD, palm.x, palm.y, palm.z, 4, 0.08, 0.08, 0.08, 0.0);
+		IronManComicAccess.sound(p, IronManSounds.REPULSOR_CHARGED_BLAST, 0.9f, r.secondFull ? 0.9f : 1.2f);
 	}
 
 	// ================================================================== G: golden uppercut / skate charge

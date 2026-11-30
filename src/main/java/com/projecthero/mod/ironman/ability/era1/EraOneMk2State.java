@@ -78,6 +78,12 @@ public final class EraOneMk2State {
 	static final class Rt {
 		String suit;
 		long chargeStart;
+		/** v0.17.7 (user) Charged Repulsor: the left palm's second hit is due (0 = none), its damage, full charge, targets, line. */
+		long secondAt;
+		float secondDamage;
+		boolean secondFull;
+		final List<Integer> secondIds = new ArrayList<>();
+		Vec3 secondDir;
 		/** Skate Charge: the path (start, level direction, length), its own tick clock, the damage and who it already hit. */
 		Vec3 chargeFrom;
 		Vec3 chargeDir;
@@ -125,7 +131,7 @@ public final class EraOneMk2State {
 		boolean cOverloadDone;
 
 		boolean idle(long now) {
-			return chargeStart == 0L && !charging && chargeSafeUntil <= now && !skates && jetsSafeUntil <= now && !light && lights.isEmpty()
+			return chargeStart == 0L && secondAt == 0L && !charging && chargeSafeUntil <= now && !skates && jetsSafeUntil <= now && !light && lights.isEmpty()
 					&& decoys.isEmpty() && deflectUntil <= now && !pounding && !cHeld && !xHeld && !swinging && swingSafeUntil <= now;
 		}
 	}
@@ -321,6 +327,9 @@ public final class EraOneMk2State {
 		IronManSuit suit = IronManSuits.byId(r.suit);
 		if (r.chargeStart != 0L) {
 			EraOneMk2Moves.chargeWindup(p, r, now);
+		}
+		if (r.secondAt != 0L && now >= r.secondAt) {
+			EraOneMk2Moves.chargedSecond(p, r);
 		}
 		if (r.charging) {
 			r.charging = EraOneMk2Moves.chargeTick(p, r);
@@ -744,6 +753,8 @@ public final class EraOneMk2State {
 	/** The suit came off / was swapped / was disabled / its wearer died: every running status ends, held wind-ups are dropped. */
 	static void shutDown(ServerPlayer p, Rt r) {
 		r.chargeStart = 0L;
+		r.secondAt = 0L;
+		r.secondIds.clear();
 		r.charging = false;
 		r.chargeSafeUntil = 0L;
 		r.cHeld = false;

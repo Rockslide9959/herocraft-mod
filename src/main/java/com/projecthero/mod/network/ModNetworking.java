@@ -189,6 +189,7 @@ public final class ModNetworking {
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK);
 				case MK5_DECLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.DECLOAK);
+				case SPRINT_BOOST -> com.projecthero.mod.ironman.IronManSprintBoost.request(context.player()); // v0.17.7 (user)
 			}
 		});
 

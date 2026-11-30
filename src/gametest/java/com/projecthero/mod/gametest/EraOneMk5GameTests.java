@@ -425,7 +425,7 @@ public class EraOneMk5GameTests implements FabricGameTest {
 	public void repulsorBlastIsRedWithAOneSecondCooldown(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		h.assertTrue(EraOneMk5Moves.BLAST_COOLDOWN_TICKS == 20, "1 s cooldown");
-		h.assertTrue(EraOneMk5Moves.BEAM_RED_REPULSOR == 22 && EraOneMk5Moves.BEAM_RED_REPULSOR != EraOneMk34Access.BEAM_REPULSOR,
+		h.assertTrue(EraOneMk5Moves.BEAM_RED_REPULSOR == 23 && EraOneMk5Moves.BEAM_RED_REPULSOR != EraOneMk34Access.BEAM_REPULSOR,
 				"its own (red) beam kind, not the shared blue-white repulsor");
 		h.assertTrue(EraOneMk5Moves.TAKEDOWN_DAMAGE == 15f && EraOneMk5Moves.DART_DAMAGE == 8f && EraOneMk5Moves.DARTS_COOLDOWN_TICKS == 160,
 				"Takedown 15, darts 8 each (their 8 s cooldown unchanged)");

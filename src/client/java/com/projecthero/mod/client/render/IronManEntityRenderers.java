@@ -15,6 +15,7 @@ public final class IronManEntityRenderers {
 		EntityRendererRegistry.register(IronManEntityTypes.HYDRO_TORPEDO, IronManMissileRenderer::new);
 		com.projecthero.mod.client.ironman.IronManMk4HydroClient.initialize();
 		com.projecthero.mod.client.ironman.IronManMk6Client.initialize(); // v0.17.7 (user): the Mk VI Flight Boost + Overcharge look
+		com.projecthero.mod.client.ironman.IronManSprintBoostClient.initialize(); // v0.17.7 (user): per-suit double-tap sprint boost
 		// v0.14.21: the Mark VII delivery pod + the Mark V suitcase model / layer
 		EntityRendererRegistry.register(IronManEntityTypes.DELIVERY_POD,
 				com.projecthero.mod.client.ironman.IronManDeliveryPodRenderer::new);

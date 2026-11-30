@@ -947,6 +947,46 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		});
 	}
 
+	/**
+	 * v0.17.7 (user: "players caught by the tractor beam can struggle out, like Spider-Man's web struggle"): the held player mashes
+	 * A / D alternately (the cocoon minigame, {@code SpiderStruggle}); not too easy -- still held after 2 s -- and free within 6 s
+	 * at 10 presses a second; the wearer's cooldown runs from the break.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 180)
+	public void aPlayerInTheTractorBeamStrugglesFree(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		ServerPlayer mate = h.makeMockServerPlayerInLevel();
+		mate.setGameMode(GameType.SURVIVAL);
+		SquadManager squads = SquadManager.get(h.getLevel().getServer());
+		Squad squad = squads.create("strg" + p.getUUID().toString().substring(0, 6), p.getUUID());
+		squads.addMember(squad, mate.getUUID());
+		h.runAfterDelay(1, () -> mate.teleportTo(p.getX(), p.getY(), p.getZ() + 3));
+		boolean[] latched = new boolean[1];
+		h.runAfterDelay(4, () -> {
+			// everything is scheduled at the top level: a delayed step that fails an assertion is re-run the next tick
+			if (!latched[0]) {
+				latched[0] = fire(p, 5, true);
+			}
+			h.assertTrue(latched[0] && EraOneMk4Moves.tractorHeld(p) == mate, "latches onto the player");
+			h.assertTrue(com.projecthero.mod.spider.SpiderStruggle.held(mate), "held: the struggle counts");
+		});
+		for (int i = 0; i < 70; i++) {
+			int key = i % 2 == 0 ? com.projecthero.mod.spider.SpiderStruggle.LEFT : com.projecthero.mod.spider.SpiderStruggle.RIGHT;
+			h.runAfterDelay(6 + (long) i * 2, () -> com.projecthero.mod.spider.SpiderStruggle.press(mate, key));
+		}
+		h.runAfterDelay(45, () -> h.assertTrue(EraOneMk4Moves.tractorHeld(p) == mate,
+				"not too easy: still held after 2 s of mashing (" + com.projecthero.mod.spider.SpiderStruggle.progress(mate) + ")"));
+		h.runAfterDelay(130, () -> {
+			h.assertTrue(EraOneMk4Moves.tractorHeld(p) == null, "struggled free within 6 s");
+			h.assertFalse(com.projecthero.mod.spider.SpiderStruggle.held(mate), "nothing holds them now");
+			h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.TRACTOR_ID), "the beam's cooldown runs from the break");
+			squads.disband(squad);
+			leave(h, mate);
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	// ================================================================== C
 
 	@GameTest(template = EMPTY_STRUCTURE)

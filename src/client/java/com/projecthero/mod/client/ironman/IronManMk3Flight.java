@@ -198,7 +198,8 @@ public final class IronManMk3Flight {
 		boolean boostOn = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player)
 				// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint while sprint-flying)
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player));
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player)
+				|| com.projecthero.mod.ironman.IronManSprintBoost.boosting(player)); // v0.17.7 (user): the per-suit sprint boost
 		if (jet && !s.jetBoosting) {
 			s.evJetBoost = true;
 			s.jetBoostStart = now;

@@ -833,7 +833,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged", timeoutTicks = 100)
-	public void mkTwoChargedRepulsorHitsTwentyFourAfterASecond(GameTestHelper h) {
+	public void mkTwoChargedRepulsorHitsTwiceTwelvePlusTwelveAfterASecond(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(6, 1, 3));
 		face(p, 12f);
@@ -842,10 +842,14 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneMk2Moves.CHARGE_TICKS + 2, () -> {
 			h.assertTrue(dealt(s) < EPS, "nothing lands while it charges");
 			edge(p, mk2(), "e1mk2_charged_repulsor", false);
-			near(h, dealt(s), 24f, "a full Charged Repulsor");
+			// v0.17.7 (user): two hits -- 12 from the right palm now, 12 from the left a few ticks later (24 in all)
+			near(h, dealt(s), 12f, "the first hit of a full Charged Repulsor");
 			h.assertFalse(EraOneMk2State.charging(p), "spent");
-			leave(h, p);
-			h.succeed();
+			h.runAfterDelay(EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS + 2, () -> {
+				near(h, dealt(s), 24f, "the second hit lands: 12 + 12");
+				leave(h, p);
+				h.succeed();
+			});
 		});
 	}
 
@@ -1087,7 +1091,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneMk2Moves.POUND_LAUNCH_MAX_TICKS + 4, () -> {
 			h.assertFalse(EraOneMk2State.pounding(p), "dived from the top and pounded");
 			h.assertTrue(p.fallDistance == 0f, "no fall damage");
-			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "16 within 4 after the launch");
+			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "20 within 4 after the launch");
 			h.assertTrue(dealt(far) < EPS, "nothing past 4");
 			leave(h, p);
 			h.succeed();
@@ -1115,7 +1119,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 		h.runAfterDelay(5, () -> {
 			h.assertFalse(EraOneMk2State.pounding(p), "landed");
-			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "16 within 4 from the air");
+			near(h, dealt(s), EraOneMk2Moves.POUND_AIR_DAMAGE, "20 within 4 from the air");
 			leave(h, p);
 			h.succeed();
 		});
@@ -1287,6 +1291,9 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		}
 		h.assertTrue(Math.abs(palms[0].y - palms[1].y) < 1.0e-6, "level with each other");
 		h.assertTrue(EraOneMk2Moves.CHARGED_DAMAGE == 24f && EraOneMk2Moves.CHARGED_PIERCE == 2, "still 24, pierces one (hits two)");
+		h.assertTrue(EraOneMk2Moves.CHARGED_HITS == 2 && EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS > 0
+				&& EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS <= 6, "v0.17.7 (user): two hits a few ticks apart");
+		h.assertTrue(EraOneMk2Moves.POUND_AIR_DAMAGE == 20f, "v0.17.7 (user): Ground Pound 20");
 		h.succeed();
 	}
 

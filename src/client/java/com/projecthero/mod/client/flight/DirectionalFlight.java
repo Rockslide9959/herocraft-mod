@@ -322,7 +322,9 @@ public final class DirectionalFlight {
 											sprint && suit.sprintFlight())
 									// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint, x1.6 sprint flight) and its flying Jet Boost kick
 									* com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.flightSpeedMultiplier(player, ts, suit.id(),
-											sprint && suit.sprintFlight()));
+											sprint && suit.sprintFlight())
+									// v0.17.7 (user): the per-suit double-tap sprint boost (Mk III: 30 -> 45 b/s)
+									* com.projecthero.mod.ironman.IronManSprintBoost.multiplier(player, suit, sprint && suit.sprintFlight()));
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {
 			if (com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(player)) {

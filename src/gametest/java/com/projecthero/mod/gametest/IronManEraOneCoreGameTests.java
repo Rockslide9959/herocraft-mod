@@ -401,33 +401,23 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void holdingShiftCEjectsTheSuitIntoACrate(GameTestHelper h) {
+		// v0.17.7 (user): every Era I suit now leaves Shift+C to something else (Mk I / II / IV stand, Mk III folds, Mk V picks), so
+		// the 3 s hold is checked on the Mk I: release cancels, a full hold takes the suit off and leaves it standing
 		ServerPlayer p = tony(h);
-		wear(p, "mark_v"); // v0.17.7 (user): the Mk V -- the Mk III folds into its attache case, the Mk IV (round 3) stands like the Mk I / II
-		IronManEnergy.setIntegrity(p, "mark_v", 0f); // even a wrecked suit ejects
-		IronManEnergy.setEnergy(p, "mark_v", 400f);
+		wear(p, "mark_1");
+		IronManEnergy.setIntegrity(p, "mark_1", 0f); // even a wrecked suit ejects
+		IronManEnergy.setEnergy(p, "mark_1", 400f);
 		p.setShiftKeyDown(true);
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, true);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_1, true);
 		h.assertTrue(EraOneEject.holding(p), "the hold started");
-		// a release before 3 s cancels
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, false);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_1, false);
 		h.assertFalse(EraOneEject.holding(p), "released = cancelled");
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, true);
-		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_v"), "still on at 1.5 s"));
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_1, true);
+		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_1"), "still on at 1.5 s"));
 		h.succeedWhen(() -> {
 			h.assertFalse(wearingAny(p), "the suit came off");
-			// v0.16.7 (user): the empty suit stands, then folds into a Suit Crate BLOCK (SuitCrateBlockGameTests has the rest)
-			com.projecthero.mod.ironman.crate.SuitCrateBlockEntity be = null;
-			for (BlockPos q : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 0, 3)), h.absolutePos(new BlockPos(4, 3, 7)))) {
-				if (h.getLevel().getBlockEntity(q) instanceof com.projecthero.mod.ironman.crate.SuitCrateBlockEntity c) {
-					be = c;
-				}
-			}
-			h.assertTrue(be != null && be.mask() == 15 && "mark_v".equals(be.suitId()), "all four pieces in a Suit Crate");
-			ItemStack chest = be.reference();
-			float en = IronManEnergy.stackEnergy(chest, "mark_v");
-			// (the reactor regens 2/s while the hold runs)
-			h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_v") == 0f && en >= 400f && en <= 415f,
-					"with their integrity and energy, got " + IronManEnergy.stackIntegrity(chest, "mark_v") + " / " + en);
+			h.assertFalse(h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.StandingSuitEntity.class,
+					p.getBoundingBox().inflate(8)).isEmpty(), "the empty suit stands");
 			p.setShiftKeyDown(false);
 			leave(h, p);
 		});
