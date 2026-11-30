@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:polished_martian_rock"
+    }
+  },
+  "result": {
+    "id": "projecthero:martian_rock_bricks",
+    "count": 4
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "replace": false,
+  "values": [
+    "projecthero:moon_rock",
+    "projecthero:polished_moon_rock",
+    "projecthero:moon_rock_bricks",
+    "projecthero:helium3_ore",
+    "projecthero:martian_rock",
+    "projecthero:polished_martian_rock",
+    "projecthero:martian_rock_bricks",
+    "projecthero:martian_iron_ore",
+    "projecthero:ares_crystal_ore",
+    "projecthero:cryo_ice",
+    "projecthero:frozen_methane",
+    "projecthero:asteroid_rock",
+    "projecthero:meteoric_iron_ore",
+    "projecthero:stardust_ore",
+    "projecthero:moon_rock_slab",
+    "projecthero:moon_rock_stairs",
+    "projecthero:polished_moon_rock_slab",
+    "projecthero:polished_moon_rock_stairs",
+    "projecthero:moon_rock_brick_slab",
+    "projecthero:moon_rock_brick_stairs",
+    "projecthero:martian_rock_slab",
+    "projecthero:martian_rock_stairs",
+    "projecthero:polished_martian_rock_slab",
+    "projecthero:polished_martian_rock_stairs",
+    "projecthero:martian_rock_brick_slab",
+    "projecthero:martian_rock_brick_stairs"
+  ]
+}

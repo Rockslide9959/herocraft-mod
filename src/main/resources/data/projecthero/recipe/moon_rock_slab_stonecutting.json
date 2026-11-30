@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "projecthero:moon_rock"
+  },
+  "result": {
+    "id": "projecthero:moon_rock_slab",
+    "count": 2
+  }
+}

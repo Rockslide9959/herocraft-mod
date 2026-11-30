@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "projecthero:omnitrix_containment_pod",
-    "projecthero:star_forge"
+    "projecthero:star_forge",
+    "#projecthero:space_needs_diamond_tool"
   ]
 }

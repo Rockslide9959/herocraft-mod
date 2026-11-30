@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "projecthero:block/polished_martian_rock_slab"
+    },
+    "type=top": {
+      "model": "projecthero:block/polished_martian_rock_slab_top"
+    },
+    "type=double": {
+      "model": "projecthero:block/polished_martian_rock"
+    }
+  }
+}

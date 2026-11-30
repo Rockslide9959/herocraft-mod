@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:oxygen_tank"
+    },
+    {
+      "item": "projecthero:cryo_ice"
+    }
+  ],
+  "result": {
+    "id": "projecthero:oxygen_tank",
+    "count": 1
+  }
+}

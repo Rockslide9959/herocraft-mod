@@ -57,6 +57,7 @@
     "projecthero:security_camera",
     "projecthero:laser_tripwire",
     "projecthero:launch_pad",
-    "projecthero:star_forge"
+    "projecthero:star_forge",
+    "#projecthero:space_mineable_pickaxe"
   ]
 }
