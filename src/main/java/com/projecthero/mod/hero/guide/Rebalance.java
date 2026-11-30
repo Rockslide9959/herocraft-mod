@@ -23,7 +23,8 @@ public final class Rebalance {
 			"projecthero.guide.thor",
 			"projecthero.guide.shazam",
 			"projecthero.guide.spin",
-			"projecthero.guide.cyborg");
+			"projecthero.guide.cyborg",
+			"projecthero.guide.max_steel");
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {
