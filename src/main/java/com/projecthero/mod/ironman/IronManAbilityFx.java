@@ -325,6 +325,50 @@ public final class IronManAbilityFx {
 	public static final int MK5_JAMMER_TICKS = 16;
 	public static final int MK5_SMOKE_TICKS = 10;
 
+	// v0.17.7 (user) Mk VI Suitcase moveset (ability.era1.EraTwoMk6Moves): an upgraded Mk III -- client IronManMk6Pose /
+	// IronManMk6Visuals / IronManMk6FirstPerson. Numbered 260+ to stay clear of every other pose id.
+	/** R: a sharp palm snap on the aim (right / left -- the hand is picked 50/50 per shot). */
+	public static final int MK6_REPULSOR = 260;
+	public static final int MK6_REPULSOR_LEFT = 261;
+	/** Shift+R held: both palms forward together, spinning up (held). */
+	public static final int MK6_CHARGING = 262;
+	/** The charged release: both palms thrown out, a big kick. */
+	public static final int MK6_CHARGED_BLAST = 263;
+	/** G held: both forearms levelled on the aim, wrists cocked (held). */
+	public static final int MK6_WRIST_LASERS = 264;
+	/** Shift+G: a spin with both arms out wide, the lasers sweeping a 120-degree arc. */
+	public static final int MK6_LASER_SLICE = 265;
+	/** Z held: chest out, arms swept back (held). */
+	public static final int MK6_UNIBEAM = 266;
+	/** Shift+Z: arms flung wide, head back, the reactor bursting. */
+	public static final int MK6_OVERCHARGE = 267;
+	/** X: palms back like thrusters, body leaning into the burst. */
+	public static final int MK6_JET_BOOST = 268;
+	/** Shift+X: arms tucked, body rolled to the side (right / left). */
+	public static final int MK6_BARREL_ROLL = 269;
+	public static final int MK6_BARREL_ROLL_LEFT = 270;
+	/** V: shoulders squared, both hands low and back while the shoulder pods fire. */
+	public static final int MK6_MINI_ROCKETS = 271;
+	/** Shift+V: two fingers to the temple, the head sweeping. */
+	public static final int MK6_TARGETING = 272;
+	/** C tap: shoulder-first ram. */
+	public static final int MK6_TURBO_RAM = 273;
+	/** Hold C: the hand to the reactor, charging the overload (held). */
+	public static final int MK6_OVERLOAD_CHARGE = 274;
+	public static final int MK6_SHOT_TICKS = 8;
+	public static final int MK6_BLAST_TICKS = 14;
+	public static final int MK6_SLICE_TICKS = 12;
+	public static final int MK6_OVERCHARGE_TICKS = 20;
+	public static final int MK6_BOOST_TICKS = 12;
+	public static final int MK6_ROCKETS_TICKS = 12;
+	public static final int MK6_TARGETING_TICKS = 16;
+	public static final int MK6_RAM_TICKS = 12;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk VI moveset poses ({@link #MK6_REPULSOR}..{@link #MK6_OVERLOAD_CHARGE})? */
+	public static boolean isMkSixPose(int anim) {
+		return anim >= MK6_REPULSOR && anim <= MK6_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk V moveset poses ({@link #MK5_AIR_REPULSOR}..{@link #MK5_OVERLOAD_CHARGE})? */
 	public static boolean isMkFivePose(int anim) {
 		return anim >= MK5_AIR_REPULSOR && anim <= MK5_OVERLOAD_CHARGE;

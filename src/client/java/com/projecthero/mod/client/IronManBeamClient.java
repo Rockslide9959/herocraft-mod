@@ -56,8 +56,14 @@ public final class IronManBeamClient {
 			return;
 		}
 		// v0.17.7 round 3: the held chest beams (the Mk III Unibeam, the mega-beam) go hidden while a beam clash draws them
-		if ((beam.kind() == 16 || beam.kind() == 11 || beam.kind() == 19) && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
-			return; // v0.17.7 (user): + the Mk IV Tractor Beam (kind 19)
+		if ((beam.kind() == 16 || beam.kind() == 11 || beam.kind() == 19 || beam.kind() == 22)
+				&& com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+			return; // v0.17.7 (user): + the Mk IV Tractor Beam (kind 19), the Mk VI Wrist Lasers (kind 22)
+		}
+		// v0.17.7 (user) Mk VI Wrist Lasers (kind 22): drawn steady, re-sent every 2 ticks -- no flash / spark spam at the muzzle
+		if (beam.kind() == 22) {
+			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());
+			return;
 		}
 		// v0.17.7 (user) Mk IV Hydro (kinds 17-21): drawn whole by IronManMk4Visuals -- no repulsor sparks or flash (the air blasts
 		// must read as clear air, the cable as steel)

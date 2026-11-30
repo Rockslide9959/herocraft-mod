@@ -192,9 +192,13 @@ public final class IronManMk3Flight {
 		TonyStarkState ts = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 		boolean jet = active && !s.air && ts != null
 				&& (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, a.suitId, now) > 1.0
-						|| com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, a.suitId, now));
+						|| com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, a.suitId, now)
+						// v0.17.7 (user): the Mk VI's flying Jet Boost kick
+						|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.jetKicking(ts, a.suitId, now));
 		boolean boostOn = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player)
+				// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint while sprint-flying)
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player));
 		if (jet && !s.jetBoosting) {
 			s.evJetBoost = true;
 			s.jetBoostStart = now;

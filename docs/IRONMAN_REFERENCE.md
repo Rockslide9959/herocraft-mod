@@ -3508,6 +3508,65 @@ oil: overlapping dark discs with gaps between them and bright green / purple / o
 * Films: `docs/screenshots/v0177/ironman_round4/` (harness `scratchpad/IronManRound4Harness.v0177.java.txt`, built from the round 3
   one by `scratchpad/v0177/im_round4_harness.js build` with `im_round4_plan.java.txt`; encoder `im_round4_films.js`).
 
+## v0.17.7 -- Mark 6 (Mk VI Suitcase) moveset (user-approved)
+
+The "Mark 6" is the Mk VI Suitcase (`mark_2`, an Era II suit with the briefcase portable form). User: an upgraded Mk III -- no
+cooldowns on the main weapons (energy instead), better flight; "change the flight boost to double tap ctrl please while sprinting
+similar to the mark 4 armour please". Every number is a named constant in `ability/era1/EraTwoMk6Moves` (registered through
+`IronManEraOne`, so the router dispatches it like the Era I kits); the kit row is `IronManComicKit` `kit6("mark_2", ...)`; running
+state is the class's own UUID map (`ServerStateReset`, logout).
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| R | Repulsor Blast (`e2mk6_repulsor`) | 14 to the first thing (40 blocks), random hand (`RepulsorArm`); NO cooldown -- a 3-tick fire-rate floor (`REPULSOR_MIN_INTERVAL_TICKS`, ~6.7 a second) against macro spam | 6 a shot | glowstone dust |
+| Shift+R | Charged Repulsor Blast (`e2mk6_charged_repulsor`, HOLD) | 1 s charge -> 28 from BOTH palms (Mk II palms), pierces 2; early release x0.5..1, a 3 s hold fires itself; cd 3 s (from the press) | 20 | glowstone |
+| G | Wrist Lasers (`e2mk6_wrist_lasers`, HOLD) | twin thin red lasers from both wrists along the aim (28 blocks), sweepable: 6 to everything on the line every 0.25 s while held; NO cooldown; `BeamClash.report` every live tick (no damage while locked); beam kind 22 (hidden in a clash) | 4 / s | redstone |
+| Shift+G | Laser Slice (`e2mk6_laser_slice`) | 18 to everything within 6 in the 120-degree arc in front (level, within 2.5 up/down), knocked out; drawn laser arcs; cd 6 s | 15 | shears |
+| Z | Unibeam (`e2mk6_unibeam`, HOLD) | the chest beam (32 blocks, width 1, pierces): 14 every 0.25 s for as long as it is held / the reactor lasts; NO cooldown; BeamClash (beam kind 16, the Mk III's) | 10 / s | beacon |
+| Shift+Z | Repulsor Overcharge (`e2mk6_overcharge`, ULTIMATE) | 40 to everything within 8, thrown 1.8; then 6 s of x2 on every hit you deal (synced `e2mk6_overcharge_until`: HUD timer, reactor / eyes glow); cd 90 s | 50 | end crystal |
+| X | Jet Boost (`e2mk6_jet_boost`) | not flying: `ballisticLaunch` 10 blocks along the aim (grounded: never down); flying: a 1.6 kick + 1 s at x1.5 flight speed (`e2mk6_jet_kick`); cd 2 s | 8 | firework rocket |
+| Shift+X | Barrel Roll Dodge (`e2mk6_barrel_roll`) | air: thrown sideways 1.4 b/t (forward motion x0.6 kept); ground: a 1.0 sidestep + 0.2 hop; sides alternate (the strafe key wins when the server knows it); 0.3 s of i-frames (`ALLOW_DAMAGE` cancels everything but the bypasses); cd 3 s | 8 | feather |
+| V | Mini Rockets (`e2mk6_mini_rockets`) | 4 shoulder rockets x 8 (exact blast, no splash, no terrain, through the hurt cooldown), each locked to a target round-robin: Targeting marks first (nearest the crosshair), then hostiles in a 25-degree cone within 32, then the lock; none = straight; NO cooldown -- a 10-tick volley floor | 12 a volley | firework star |
+| Shift+V | Targeting System (`e2mk6_targeting`) | every hostile within 32 marked 8 s (private outlines, `IronManComicMarkPayload`); rockets and repulsor shots (R and the charged) home onto a mark within 20 degrees of the crosshair; synced count `e2mk6_marks`; cd 12 s | 10 | spyglass |
+| C | Turbo Ram (`e2mk6_turbo_ram`, HOLD, kit cd 0) | tap: 12 blocks in the air / 8 on the ground at 1.6 b/t (the Mk III's 10 / 6 at 1.25): 18 to everything on the path once, knocked aside; own cd 5 s | 15 | iron chestplate |
+| hold C | Reactor Overload (`e2mk6_reactor_overload` cooldown key) | held 1 s: the shared x2 next hit (`EraOneMk1Moves.reactorOverload`); own cd 20 s | 50 | -- |
+| Shift+C | the briefcase fold (hold 1.5 s) | unchanged (`PortableDeploy`) | -- | -- |
+
+* **Passives:** flight 25 b/s cruise / 40 sprinting (the Mk III's 20 / 32 +25%), acceleration 0.11 (Mk III 0.08: quicker take-off,
+  tighter turns); reactor 1400, +6 a second (was 2.5) to feed the no-cooldown weapons; melee 8 (MeleeBonus); absorbs 30%.
+* **Flight Boost:** two presses of the physical sprint key (Left Ctrl) within 7 ticks while the Mk VI sprint-flies
+  (`client.ironman.IronManMk6Client`, the Mk IV Hydro Boost's gesture) send `IronManActionPayload.MK6_FLIGHT_BOOST`; the server
+  re-checks (worn, flying, sprinting, powered) and sets `mark_2/e2mk6_flight_boost` = MAX. `DirectionalFlight` multiplies the sprint
+  flight by x1.6 (`flightSpeedMultiplier`) = **64 b/s**; no time limit; it drains 10 a second instead of the sprint flight's 4
+  (`IronManEnergy.flightDrainTick`); it ends the tick sprint-flight stops (sprint let go, landed, flight off, suit down). Look: an FOV
+  kick (x1.18 then x1.09, `IronManSpaceBoostFovMixin`), long drawn flame jets off the boots and palms and a fading ribbon trail (no
+  particles), the HUD "BOOST" tag under the crosshair. It also feeds the shared flight look's boost weight.
+* **Overcharge vs Reactor Overload (my call):** they do not multiply -- x2 is the cap. While overcharged the armed overload is not
+  spent; it waits for the first hit after the window (`IronManComicState.outgoingMultiplier`).
+* **HUD:** BOOST tag; an "Overcharge (s)" Meter in the bottom-right column and "x2" on the Z box while it runs; the G box glows red
+  while the Wrist Lasers fire, the Z box blue while the Unibeam does; the V box shows the live mark count; the C box fills over the
+  hold, the overload's cooldown on its lower bar; Alt row "Turbo Ram / hold: Reactor Overload".
+* **I page / Guidebook** (`IronManSuitPage`, built from the kit): "no cooldown, 6 energy, up to 6.7 a second" for R (and "up to 2
+  a second" for the rockets), "hold, 6 damage, no cooldown, 4 energy/s" for the lasers, "1 s charge, pierces 2" on the charged
+  shot; the hold-C overload line; `TAP_LIKE_HOLDS` has the ram; `mark_2` in `HUD_EXTRA`; lore / passive / hud / tips rewritten.
+* **Poses** (`IronManAbilityFx.MK6_*` 260-274, `isMkSixPose`; client `IronManMk6Pose` via `IronManAbilityPose`, FX `IronManMk6Visuals`
+  via `IronManAbilityVisuals`, first person `IronManMk6FirstPerson` + `mixin.ItemInHandRendererIronManMk6Mixin`): palm snap either hand,
+  two-palm charge / blast, both forearms levelled for the lasers, the full-turn Laser Slice spin, chest-out Unibeam, the Overcharge
+  clench-and-fling (ground shock rings to 8), thrusters-back Jet Boost, the tucked Barrel Roll (spiral), squared-shoulder rockets,
+  fingers-to-temple Targeting (sweep ring, own view), shoulder ram, overload charge (the Mk I rings). The user's repulsor sound for R.
+* **Removed** (kit rows, handlers, lang): the shared repulsor slot (tap / hold charged), Dash, Tractor Beam, Pressor Blast, Flares,
+  Supersonic Boost, the round Unibeam, Unibeam Flash, Wrist Laser (tap), JARVIS Scan, Mob Highlight. Old cooldown keys expire; a stale
+  binding resolves by slot to the new move.
+* **Tests:** `IronManMk6SuitcaseGameTests` (kit table + numbers, R 14 no cooldown + floor + drains, refusals on an empty / short
+  reactor, charged 28 pierces 2, Wrist Lasers 6 / 0.25 s + drain + BeamClash, Laser Slice 18 in the arc only, Unibeam 14 / 0.25 s +
+  BeamClash + no time limit, Overcharge 40 + x2 (not x4, the overload kept armed) + the window closing, Jet Boost + flying kick,
+  Barrel Roll i-frames, Targeting marks + rockets 4 x 8 homing onto the marks + the volley floor, Turbo Ram 18, hold-C overload,
+  faster than the Mk III, the boost at 64 b/s ending with sprint flight and draining 10/s). `IronManEraTwoEnergyGameTests`,
+  `IronManComicV0161GameTests`, `IronManV01511GameTests`, `SpeedsV01515GameTests` updated for the new kit / speeds.
+* **Films:** `docs/screenshots/v0177/ironman_mk6/` (MP4 + frame sheet per move, the Flight Boost and a first-person clip; harness
+  `scratchpad/IronManMk6Harness.v0177.java.txt`, built by `scratchpad/v0177/im_mk6_harness.js build` from the all-suits flight harness +
+  `im_mk6_plan.java.txt`; encoder `im_mk6_films.js`). Rockets launch toward their own target (close marks are not overshot).
+
 ## v0.17.7 -- Mark 3 flight for every suit
 
 User: "Give the mark 3s improved flight to every iron man armour please". Every suit now flies with the Mk III flight model of

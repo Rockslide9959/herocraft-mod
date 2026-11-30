@@ -22,7 +22,9 @@ public record IronManActionPayload(Action action) implements CustomPacketPayload
 		/** "changes 19": open / close the worn helmet's faceplate (H key). */
 		TOGGLE_FACEPLATE,
 		/** v0.17.7 round 2 (user): the Mk IV Hydro Boost -- two sprint-key presses while sprint-flying underwater. */
-		HYDRO_BOOST
+		HYDRO_BOOST,
+		/** v0.17.7 (user): the Mk VI Flight Boost -- two sprint-key presses while sprint-flying. */
+		MK6_FLIGHT_BOOST
 	}
 
 	public static final CustomPacketPayload.Type<IronManActionPayload> TYPE =

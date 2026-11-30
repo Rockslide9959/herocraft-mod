@@ -233,6 +233,10 @@ public final class IronManEnergy {
 				// v0.16.7 (user): the Mk VIII Flight Boost -- 2.5x the sprint-flight drain while it runs
 				perSecond = ERA_ONE_SPRINT_FLIGHT_PER_SECOND * com.projecthero.mod.ironman.ability.IronManSpaceBoost.DRAIN_MULTIPLIER;
 			}
+			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boostingServer(player)) {
+				// v0.17.7 (user): the Mk VI Flight Boost burns its own rate instead of the sprint-flight drain
+				perSecond = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.BOOST_ENERGY_PER_SECOND;
+			}
 			if (!drainRunning(player, suit.id(), perSecond / 20f)) {
 				com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
 			}

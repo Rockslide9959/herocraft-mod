@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -37,11 +38,12 @@ public final class IronManSuitPage {
 	public static final String[] DEFAULT_KEYS = { "R", "G", "X", "Z", "V", "C" };
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
-	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
+	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk6_energy_shield", "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
-			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
-	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3)
+	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
+			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
 
 	private IronManSuitPage() {
 	}
@@ -255,6 +257,12 @@ public final class IronManSuitPage {
 							stats(0f, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_COOLDOWN_TICKS,
 									com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID);
+				} else if (EraTwoMk6Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk VI's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk6Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk6Moves.OVERLOAD_ID),
+							stats(0f, EraTwoMk6Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk6Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraTwoMk6Moves.OVERLOAD_ID);
 				} else if ("mark_6".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic.mk6_overload_burst"),
 							stats(IronManComicMoves.BURST_DAMAGE, IronManComicMoves.BURST_COOLDOWN_TICKS, IronManComicMoves.BURST_ENERGY, 0f, false),
@@ -300,7 +308,10 @@ public final class IronManSuitPage {
 		int cd = m.cooldownTicks();
 		float cost = IronManComicKit.energyCost(m.id());
 		switch (m.id()) {
-			case "mk2_repulsor" -> cd = suit.repulsorTapCooldownTicks();
+			case EraTwoMk6Moves.RAM_ID -> { // v0.17.7 (user): the Mk VI's C tap keeps its own cooldown / energy
+				cd = EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS;
+				cost = EraTwoMk6Moves.TURBO_RAM_ENERGY;
+			}
 			case "mk6_energy_shield" -> {
 				cd = IronManComicMoves.SHIELD_COOLDOWN_TICKS;
 				cost = IronManComicMoves.SHIELD_ENERGY;
@@ -344,8 +355,16 @@ public final class IronManSuitPage {
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
-		if ("mk2_repulsor".equals(m.id())) {
-			s += ", " + Component.translatable(P + "move.charged", fmt(suit.chargedRepulsorDamage())).getString();
+		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
+		if (EraTwoMk6Moves.REPULSOR_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.REPULSOR_MIN_INTERVAL_TICKS)).getString();
+		}
+		if (EraTwoMk6Moves.ROCKETS_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.ROCKETS_MIN_INTERVAL_TICKS)).getString();
+		}
+		if (EraTwoMk6Moves.CHARGED_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.charge_pierce", fmt(EraTwoMk6Moves.CHARGE_TICKS / 20.0), EraTwoMk6Moves.CHARGED_PIERCE)
+					.getString();
 		}
 		if (EraOneMk4Moves.TRACTOR_ID.equals(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
 			s += ", " + Component.translatable(P + "move.tractor", fmt(EraOneMk4Moves.TRACTOR_RANGE), fmt(EraOneMk4Moves.TRACTOR_MIN_DISTANCE),

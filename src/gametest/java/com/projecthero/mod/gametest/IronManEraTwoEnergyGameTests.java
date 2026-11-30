@@ -44,7 +44,7 @@ import net.minecraft.world.phys.AABB;
 public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	private static final String[] SUITS = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" };
 	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 2500f };
-	private static final String[] C_MOVES = { "mk2_highlight", "mk6_energy_shield", "mk7_zero_g_field", "mk9_thermal_siphon",
+	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, "mk6_energy_shield", "mk7_zero_g_field", "mk9_thermal_siphon",
 			"mk8_hydraulic_brace" };
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -112,7 +112,9 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			IronManSuit s = IronManSuits.byId(SUITS[i]);
 			h.assertTrue(s.hasReactor() && !s.eraOne() && IronManEraOne.isEraTwo(SUITS[i]), SUITS[i] + " is an Era II reactor suit");
 			h.assertTrue(s.energyCapacity() == CAPS[i], SUITS[i] + " capacity " + CAPS[i] + ", got " + s.energyCapacity());
-			h.assertTrue(s.energyRegenPerSecond() == 2.5f, SUITS[i] + " regenerates 2.5/s");
+			// v0.17.7 (user): the Mk VI regenerates faster (its main weapons have no cooldown)
+			float regen = "mark_2".equals(SUITS[i]) ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND : 2.5f;
+			h.assertTrue(s.energyRegenPerSecond() == regen, SUITS[i] + " regenerates " + regen + "/s");
 			h.assertTrue(IronManEnergy.platformEnergyPerSecond(s) == IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND,
 					SUITS[i] + " charges faster on a rack");
 		}
@@ -139,11 +141,14 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					boolean free = "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id())
 							|| "mk6_energy_shield".equals(m.id())
 							// v0.16.7 (user): the Mk VIII Flight Boost pays through the x2.5 flight drain, not on the press
-							|| com.projecthero.mod.ironman.ability.IronManSpaceBoost.MOVE.equals(m.id());
+							|| com.projecthero.mod.ironman.ability.IronManSpaceBoost.MOVE.equals(m.id())
+							// v0.17.7 (user): the Mk VI's C (Turbo Ram / hold Reactor Overload) pays inside
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
-					h.assertTrue(cost <= 50f && perSecond < 10f, m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
+					// v0.17.7 (user): up to 10 a second (the Mk VI's held, no-cooldown Unibeam)
+					h.assertTrue(cost <= 50f && perSecond <= 10f, m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
 				}
 			}
 		}
@@ -226,7 +231,9 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			h.assertTrue(C_MOVES[i].equals(c.tap().id()) && c.shift() == null, SUITS[i] + ": C = " + C_MOVES[i] + ", Shift+C = the fold");
 			h.assertTrue(PortableForms.byId(SUITS[i]) != null, SUITS[i] + " still has a portable form for Shift+C");
 		}
-		h.assertTrue("mk2_wrist_laser".equals(IronManComicKit.move("mark_2", 5, false).id()), "Mk VI V = Wrist Laser");
+		// v0.17.7 (user): the Mk VI's kit was rebuilt (IronManMk6SuitcaseGameTests): V = Mini Rockets
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ID.equals(IronManComicKit.move("mark_2", 5, false).id()),
+				"Mk VI V = Mini Rockets");
 		h.assertTrue("mk6_deploy_blades".equals(IronManComicKit.move("mark_6", 5, false).id())
 				&& "mk6_blade_whirl".equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = Deploy Blades / Blade Whirl");
 		h.assertTrue("mk7_singularity".equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = Singularity");
@@ -236,14 +243,15 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theMkSixHighlightIsOnCAndTheWristLaserCuts(GameTestHelper h) {
+	public void theMkSixRepulsorPaysItsEnergy(GameTestHelper h) {
+		// v0.17.7 (user): the Mk VI's kit was rebuilt (EraTwoMk6GameTests has every move); its R still pays energy like any Era II move
 		ServerPlayer p = tony(h, "mark_2");
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_2, 6, false), "C toggles the highlight");
 		LivingEntity husk = husk(h, p, 0, 6);
 		float before = IronManEnergy.energy(p, "mark_2");
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_2, 5, false), "V fires the Wrist Laser");
-		h.assertTrue(husk.getHealth() < HP, "the laser cut the husk (" + husk.getHealth() + ")");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_2"), before - 15f), "and cost 15");
+		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_2, 1, false), "R fires the Repulsor Blast");
+		h.assertTrue(husk.getHealth() < HP, "the blast hit the husk (" + husk.getHealth() + ")");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_2"), before - com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
+				"and cost its energy");
 		leave(h, p);
 		h.succeed();
 	}

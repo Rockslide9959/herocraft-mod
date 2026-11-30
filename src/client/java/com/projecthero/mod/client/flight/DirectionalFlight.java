@@ -319,6 +319,9 @@ public final class DirectionalFlight {
 									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
 									// v0.16.7 (user): the Mk VIII Flight Boost -- x2 while sprint-flying
 									* com.projecthero.mod.ironman.ability.IronManSpaceBoost.speedMultiplier(ts, suit.id(), true,
+											sprint && suit.sprintFlight())
+									// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint, x1.6 sprint flight) and its flying Jet Boost kick
+									* com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.flightSpeedMultiplier(player, ts, suit.id(),
 											sprint && suit.sprintFlight()));
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {

@@ -99,6 +99,7 @@ public final class IronManEraOne {
 			EraOneMk3Moves.init();
 			EraOneMk4Moves.init();
 			EraOneMk5Moves.init();
+			EraTwoMk6Moves.init(); // v0.17.7 (user): the Mk VI Suitcase (an Era II suit) registers its moves here too
 		}
 	}
 

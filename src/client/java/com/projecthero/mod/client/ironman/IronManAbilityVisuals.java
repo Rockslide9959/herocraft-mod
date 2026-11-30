@@ -84,6 +84,7 @@ public final class IronManAbilityVisuals {
 			case 13 -> 5; // v0.16.7 (user) Mk VI Wrist Laser
 			case 15 -> 8; // v0.16.7 (user) Hulkbuster Palm Cannon
 			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
+			case 22 -> 3; // v0.17.7 (user) Mk VI held Wrist Lasers (re-sent every 2 ticks while held)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
@@ -152,6 +153,8 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK3_OVERLOAD_CHARGE, IronManAbilityFx.MK4_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk V Stealth moveset (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK5_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					// v0.17.7 (user): the Mk VI Suitcase moveset (its overload charge draws like the Mk I's)
+					case IronManAbilityFx.MK6_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
@@ -159,6 +162,8 @@ public final class IronManAbilityVisuals {
 							IronManMk4Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk IV Hydro
 						} else if (IronManAbilityFx.isMkFivePose(play.anim())) {
 							IronManMk5Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
+						} else if (IronManAbilityFx.isMkSixPose(play.anim())) {
+							IronManMk6Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk VI
 						}
 					}
 				}
@@ -250,6 +255,11 @@ public final class IronManAbilityVisuals {
 			case 16 -> { // v0.17.7 round 3 (user) Mk III chest Unibeam -- a thick steady white-blue beam with a slight flicker
 				width = 0.62f + 0.05f * Mth.sin(now * 2.3f);
 				colour = 0xA8E6FF;
+				fade = 1f;
+			}
+			case 22 -> { // v0.17.7 (user) Mk VI held Wrist Lasers -- thin, hot, steady red cutting beams with a faint shimmer
+				width = 0.075f + 0.012f * Mth.sin(now * 3.1f);
+				colour = 0xFF3020;
 				fade = 1f;
 			}
 			default -> {
