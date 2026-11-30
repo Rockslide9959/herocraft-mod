@@ -76,12 +76,14 @@ public class StandingSuitRenderer extends EntityRenderer<StandingSuitEntity> {
 		dispatcher.setRenderShadow(false);
 		IronManSentryClient.openDegBySlot = open;
 		IronManSentryClient.dark = !lit;
+		IronManMk4DomeClient.standOpen = e.domeOpen(); // v0.17.7 Mk IV round 3: the glass dome stays swung open while it stands
 		IronManBattleDamage.renderingIntegrity = Mth.clamp(e.integrity() / Math.max(1f, e.maxIntegrity()), 0f, 1f);
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		} finally {
 			IronManSentryClient.openDegBySlot = null;
 			IronManSentryClient.dark = false;
+			IronManMk4DomeClient.standOpen = 0f;
 			IronManBattleDamage.renderingIntegrity = Float.NaN;
 			dispatcher.setRenderShadow(true);
 			pose.popPose();

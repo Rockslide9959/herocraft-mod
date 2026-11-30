@@ -256,6 +256,27 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	@Override
 	public void renderCubesOfBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone, VertexConsumer buffer,
 			int packedLight, int packedOverlay, int colour) {
+		// v0.17.7 (user) Mk IV round 3: the Hydro's glass dome lifting off for the eject / swung open on the standing suit / going back
+		// on after the climb in -- the helmet's other cubes as usual (back doors and all), the dome cube moved (IronManMk4DomeClient)
+		if (!bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem dm
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(dm.armorSetId()) && "helmet".equals(bone.getName())) {
+			float open = com.projecthero.mod.client.ironman.IronManMk4DomeClient.open(getCurrentEntity());
+			int idx = open > 0.001f ? com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeIndex(bone) : -1;
+			if (idx >= 0) {
+				java.util.List<software.bernie.geckolib.cache.object.GeoCube> cubes = bone.getCubes();
+				software.bernie.geckolib.cache.object.GeoCube dome = cubes.remove(idx);
+				try {
+					renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+				} finally {
+					cubes.add(idx, dome);
+				}
+				poseStack.pushPose();
+				com.projecthero.mod.client.ironman.IronManMk4DomeClient.apply(poseStack, open);
+				renderCube(poseStack, dome, buffer, packedLight, packedOverlay, colour);
+				poseStack.popPose();
+				return;
+			}
+		}
 		if (!slimArmCubes && slimSymbioteArm(bone)) {
 			slimArmCubes = true;
 			try {

@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
  *   R        Repulsor Blast (air)   12, a compressed-air shockwave (no glowing beam), knockback; random hand
  *   Shift+R  Pressure Cannon        HOLD: charge 1 s, release = 22 to everything on a ~20-block line, strong knockback
  *   G        Underwater Missile     (round 2, user) a torpedo along the aim: fast and straight in water, slower and arcing in air;
- *                                   16 to what it strikes, 8 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
+ *                                   23 to what it strikes, 12 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
  *   Shift+G  Whirlpool              (round 2, my design) a vortex where you aim (16 blocks) for 5 s: pulls and spins everything
  *                                   within 5 (7 underwater) to its centre, 3 every 0.5 s
  *   Z        Harpoon                (round 2, user) fired along the aim (24 blocks, hit or miss); it sticks into a creature (20) or a
@@ -67,8 +67,9 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+Z  Abyssal Crush          ULTIMATE: charge 1 s, then 60 at the centre falling to 20 at 8 blocks + Slowness III 4 s;
  *                                   underwater / in rain: radius 12 and everything is dragged in first
  *   X        Hydro Jets             a jet burst along the aim: ~6 blocks on land, a 16-block dash underwater; fall-safe
- *   Shift+X  Depth Dive             rocket along the aim (down into a slam, up out of the water for a breach); 12 within 3
- *   V        Ink Screen             a 6 s ink cloud: mobs cannot target you / your squad in it (the Mk I smoke rules), blinded
+ *   Shift+X  Depth Dive             rocket along the aim (down into a slam, up out of the water for a breach); 15 within 3
+ *   V        Ink Screen             a 6 s ink cloud: mobs cannot target you / your squad in it (the Mk I smoke rules), blinded;
+ *                                   round 3 (user): much more ink, and the Smoke Bomb effect inside it (mobs blinded, lose any target)
  *   Shift+V  Tractor Beam           a TOGGLE: latch onto what you aim at within 30 (items, players, squadmates, mobs) and hold
  *                                   it out along your look; the scroll wheel sets the distance (2-30); 4 energy a second
  *   C        Sonar Ping             tap: every mob within 32 outlined 6 s (yours only), ores within 16 shown
@@ -148,8 +149,8 @@ public final class EraOneMk4Moves {
 	// round 2 (user): "replace his eel abilities with an underwater missle that destroys blocks please and another ability"
 	public static final String MISSILE_ID = "e1mk4_underwater_missile";
 	/** To the creature it strikes / to everything else whose centre is within {@link #MISSILE_SPLASH_RADIUS} of the blast. */
-	public static final float MISSILE_DAMAGE = 16f;
-	public static final float MISSILE_SPLASH_DAMAGE = 8f;
+	public static final float MISSILE_DAMAGE = 23f; // v0.17.7 (user) round 3: 23 (was 16)
+	public static final float MISSILE_SPLASH_DAMAGE = 12f; // v0.17.7 round 3: scaled with the direct hit (8 x 23/16 = 11.5, rounded to 12)
 	public static final double MISSILE_SPLASH_RADIUS = 3.0;
 	/** The block-breaking blast (a TNT-style explosion of this power that hurts nobody; mobGriefing + the terrain config). */
 	public static final float MISSILE_BLOCK_POWER = 2.5f;
@@ -233,7 +234,7 @@ public final class EraOneMk4Moves {
 	public static final int JETS_COOLDOWN_TICKS = 3 * 20;
 	public static final float JETS_ENERGY = 8f;
 	public static final String DIVE_ID = "e1mk4_depth_dive";
-	public static final float DIVE_DAMAGE = 12f;
+	public static final float DIVE_DAMAGE = 15f; // v0.17.7 (user) round 3: 15 (was 12)
 	public static final double DIVE_RADIUS = 3.0;
 	public static final double DIVE_SPEED = 1.8;
 	public static final int DIVE_MAX_TICKS = 40;

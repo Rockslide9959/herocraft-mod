@@ -3184,13 +3184,13 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
 |---|---|---|---|---|
 | R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; random hand (`RepulsorArm`); cd 1 s | 8 | wind charge |
 | Shift+R | Pressure Cannon (`e1mk4_pressure_cannon`, HOLD) | the press commits (cd 6 s + energy), charge `CANNON_CHARGE_TICKS` 20; the release (or 3 s) fires: 22 x `cannonShare` (0.5..1) to everything on a 20-block line (width 1.1, pierces), knock 2.4 x share + 0.4 lift; a small recoil | 20 | breeze rod |
-| G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 16 to what it strikes, exactly 8 within 3, a block blast of power 2.5; cd 5 s | 15 | firework rocket |
+| G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 23 to what it strikes (round 3, was 16), exactly 12 within 3 (was 8), a block blast of power 2.5; cd 5 s | 15 | firework rocket |
 | Shift+G | Whirlpool (`e1mk4_whirlpool`, round 2) | a vortex at the aimed creature / block (16; on the ground in air) for 5 s: drag 0.3 b/t (0.45 underwater) + spin 0.3 within 5 (7 underwater), 3 every 0.5 s, bosses x0.2; cd 14 s | 20 | conduit |
 | X | Hydro Jets (`e1mk4_hydro_jets`) | land: `ballisticLaunch` 6 blocks along the aim (grounded: never down); underwater: a 16-block dash at 1.6 b/t by its own clock, wall-clipped, ends leaving the water; fall-safe; cd 3 s | 8 | nautilus shell |
-| Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 12 within 3, shoved; fall-safe; cd 8 s | 15 | trident |
+| Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 15 within 3 (round 3, was 12), shoved; fall-safe; cd 8 s | 15 | trident |
 | Z | Harpoon (`e1mk4_harpoon`, round 2) | a shot along the aim, hit or miss: 2 b/t, 24 blocks of cable; sticks into a creature (20) or a block and waits; Z again reels (light mob to you 1.1 b/t; you to a boss / big mob / block 1.3 b/t; max 1.5 s); lets go after 6 s or past 32; kit cd 0 -- its own 6 s from when it is back | 10 | fishing rod |
 | Shift+Z | Abyssal Crush (`e1mk4_abyssal_crush`, ULTIMATE) | charge 1 s (held pose, water rings closing in), then 60 within 2 falling linearly to 20 at the edge (round 2; was 30 / 10) (8; 12 underwater or in rain, decided at the press) + Slowness III 4 s, shoved; wet / rain: everything (not bosses) is dragged toward you during the charge; cd 90 s | 60 | heart of the sea |
-| V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); cd 14 s | 15 | ink sac |
+| V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); round 3: much more ink + the Smoke Bomb effect (every mob inside blinded and loses any target, bosses excepted); cd 14 s | 15 | ink sac |
 | Shift+V | Tractor Beam (`e1mk4_tractor_beam`, TOGGLE) | see below; 4 energy a second, no time limit; cd 10 s from the release | 4/s | lead |
 | C | Sonar Ping (`e1mk4_sonar_ping`, HOLD, kit cd 0) | tap: every mob within 32 privately outlined 6 s (`privateMark`), ores (`c:ores`) within 16 shown with private forced particles 4 times over 3 s; own cd 12 s | 10 (`SONAR_ENERGY`) | echo shard |
 | hold C | Reactor Overload (`e1mk4_reactor_overload` cooldown key) | held 1 s: the shared Mk I overload (x2 next hit); own cd 20 s | 50 | -- |
@@ -3632,3 +3632,43 @@ first-person move (Mk I / II / IV / V) or the Centurion blade wins over them.
   (take-off -> hover -> sprint with a bank -> brake for Mk VI / Mk IV / Mk V / Mk VII / Mk VIII / Mk IX / Hulkbuster, the Mk II boot
   jets + glide + re-boost, the Mk I rocket jump + leap, a first-person Mk VII), installer `scratchpad/v0177/im_flight_all_harness.js`,
   encoder `scratchpad/v0177/im_flight_all_films.js` -> `docs/screenshots/v0177/ironman_flight_all/`.
+
+## v0.17.7 -- Mark 4 eject + round 3
+
+User request: the Mk IV gets the Mk II's ejection + standing / sentry system, with its glass dome coming off first; Underwater
+Missile 23, Depth Dive 15; Ink Screen with much more ink and the Smoke Bomb's effect.
+
+* **Eject (Shift+C, hold 3 s) -- the same system, not a fork.** `EraOneEject.STANDING_EJECT` now holds `mark_4` as well as the Mk I /
+  Mk II, so the empty suit is a `crate.StandingSuitEntity` (right-click to open the back panels and climb in over 10 s, iron repairs
+  +400 / +3600, sneak + right-click packs it into a Suit Crate, never lost). The repair amounts are the shared ones (25% of the Mk IV's
+  1600 per ingot).
+* **The dome comes off first.** `EraOneEject.DOMED` = `GantryTimeline.DOME_SUIT` (`mark_4`). When the hold completes, `tick` calls
+  `startDomeEject` instead of `ejectSuit`: the suit is still worn, every running system is shut down, and for `DOME_OFF_TICKS` (20, 1 s)
+  the dome unseals (air hiss, glass knock, release click, a puff of bubbles) and the wearer's hands push it up and back (pose
+  `IronManAbilityFx.MK4_DOME_OFF` = 230, sent for 24 ticks so it never flashes shut before the suit comes off; first person: both
+  hands rise out of the top of the view). Then `ejectSuit` runs as for the Mk I / Mk II -- shot out of the back, the suit left
+  standing. Nothing fires while the dome moves (`domeBusy`, checked in `IronManAbilityManager.handle`); a second hold can't start.
+* **Back in: the dome goes on last.** `StandingSuitEntity.finishEntry` calls `EraOneEject.startDomeOn` once the suit is worn again:
+  pose `MK4_DOME_ON` (231) for `DOME_ON_TICKS` (20) -- the hands reach back over the head and draw the dome over and down -- then a
+  glass clink, an amethyst chime and the seal hissing shut. The whole climb in is 10 s + 1 s for the Mk IV.
+* **How the dome is drawn (the suit's own model and texture).** The dome is the `glass_dome` cube on the `helmet` bone of
+  `geo/mark_4.geo.json` (`IronManAssemblyPlan.DOME_CUBE`); the geo is unchanged. `SuperheroArmorRenderer.renderCubesOfBone`, for a
+  domed suit's helmet bone with the dome open, takes that cube out of the bone's list for the normal pass (so the back doors and
+  everything else draw as usual), puts it back, and draws it once more moved by `client.ironman.IronManMk4DomeClient.apply`: up
+  `DOME_LIFT_PX` (2.5 px) over the first 30% of the move, then swung back `DOME_OPEN_DEG` (110 deg) on a hinge along the back of its rim
+  (y 23.4, z +5), so it hangs open behind the head like a canopy. The amount: on a player, from the pose clock (`EraOneEject.domeOpenAt`);
+  on the standing suit, `StandingSuitEntity.domeOpen()` = 1 (open the whole time it stands; `StandingSuitRenderer` sets
+  `IronManMk4DomeClient.standOpen`). The glow pass re-renders through the same hook, so it matches.
+* **Underwater Missile 23** direct (was 16); the splash scaled with it: 8 x 23 / 16 = 11.5 -> **12** within 3. **Depth Dive 15**
+  within 3 (was 12). The kit reads the constants, so the I-menu, HUD and JEI numbers follow; lang lines updated key by key.
+* **Ink Screen.** Much more ink (`EraOneMk1Smoke.INK_BURST_PUFFS` 100, doubled underwater, was 40; `INK_PUFFS_PER_TICK` 12 / `INK_WET_PUFFS_PER_TICK`
+  18, were 5 / 8; bigger ink blots, squid ink on every puff, a second ring). It keeps the Mk I smoke rules (you and your squad can't be
+  targeted inside, mobs on you drop you) and adds the **Smoke Bomb** effect (`gear.SmokeCloudEntity.blind`): every `SMOKE_BOMB_EVERY` (3)
+  ticks every mob inside is blinded 3 s and loses whatever it was after -- goal target, brain attack memory, anger, last attacker --
+  even when that was not you; bosses (over 100 max health / `c:bosses`) keep their target, the Smoke Bomb rule. Squadmates' and your
+  pets are left alone (`IronManComicAccess.around`).
+* Lang: `projecthero.ironman_page.move.eject_stand_dome.desc` (new, the Mk IV's Shift+C line on the I page), the Guidebook eject body,
+  and the missile / dive / ink guide lines. Gametests (`EraOneMk4GameTests`): `ejectLiftsTheDomeOffThenLeavesTheSuitStanding`,
+  `climbingBackInSealsTheDomeOnAfterwards`, `inkScreenHasTheSmokeBombEffect`, the renamed missile / dive tests and the kit table. The
+  Suit Crate fold test (`SuitCrateBlockGameTests`) moved from the Mk IV to the Mk V, the last Era I suit that still folds into a crate.
+* Films: `docs/screenshots/v0177/ironman_mk4_eject/` (MP4 + frame sheet each): `eject_side` (dome lifts + swings back, then out of the back), `standing_front` / `standing_back` (the dome hanging open), `climb_in_dome_on`, `dome_on_close`, `eject_fp`. Harness: `scratchpad/IronManMk4EjectHarness.v0177.java.txt`, `scratchpad/v0177/im_mk4_eject_harness.js` / `im_mk4_eject_films.js`. Seen in the films (the shared stand system, not new): for a frame or two after the climb in finishes the wearer shows without armour (the stand is gone before the worn armour syncs), and at the eject the first-person camera is briefly inside the stand.

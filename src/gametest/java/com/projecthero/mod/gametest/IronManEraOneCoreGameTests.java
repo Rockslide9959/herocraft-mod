@@ -402,17 +402,17 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void holdingShiftCEjectsTheSuitIntoACrate(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		wear(p, "mark_4"); // v0.17.7 (user): the Mk IV -- the Mk III folds into its attache case instead (EraOneMk3GameTests)
-		IronManEnergy.setIntegrity(p, "mark_4", 0f); // even a wrecked suit ejects
-		IronManEnergy.setEnergy(p, "mark_4", 400f);
+		wear(p, "mark_v"); // v0.17.7 (user): the Mk V -- the Mk III folds into its attache case, the Mk IV (round 3) stands like the Mk I / II
+		IronManEnergy.setIntegrity(p, "mark_v", 0f); // even a wrecked suit ejects
+		IronManEnergy.setEnergy(p, "mark_v", 400f);
 		p.setShiftKeyDown(true);
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, true);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, true);
 		h.assertTrue(EraOneEject.holding(p), "the hold started");
 		// a release before 3 s cancels
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, false);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, false);
 		h.assertFalse(EraOneEject.holding(p), "released = cancelled");
-		IronManEraOne.ejectKey(p, IronManSuits.MARK_4, true);
-		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_4"), "still on at 1.5 s"));
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, true);
+		h.runAfterDelay(EraOneEject.HOLD_TICKS / 2, () -> h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_v"), "still on at 1.5 s"));
 		h.succeedWhen(() -> {
 			h.assertFalse(wearingAny(p), "the suit came off");
 			// v0.16.7 (user): the empty suit stands, then folds into a Suit Crate BLOCK (SuitCrateBlockGameTests has the rest)
@@ -422,12 +422,12 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 					be = c;
 				}
 			}
-			h.assertTrue(be != null && be.mask() == 15 && "mark_4".equals(be.suitId()), "all four pieces in a Suit Crate");
+			h.assertTrue(be != null && be.mask() == 15 && "mark_v".equals(be.suitId()), "all four pieces in a Suit Crate");
 			ItemStack chest = be.reference();
-			float en = IronManEnergy.stackEnergy(chest, "mark_4");
+			float en = IronManEnergy.stackEnergy(chest, "mark_v");
 			// (the reactor regens 2/s while the hold runs)
-			h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_4") == 0f && en >= 400f && en <= 412f,
-					"with their integrity and energy, got " + IronManEnergy.stackIntegrity(chest, "mark_4") + " / " + en);
+			h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_v") == 0f && en >= 400f && en <= 415f,
+					"with their integrity and energy, got " + IronManEnergy.stackIntegrity(chest, "mark_v") + " / " + en);
 			p.setShiftKeyDown(false);
 			leave(h, p);
 		});

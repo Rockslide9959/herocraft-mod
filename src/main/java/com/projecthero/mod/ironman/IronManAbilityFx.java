@@ -270,6 +270,10 @@ public final class IronManAbilityFx {
 	public static final int MK4_SONAR = 215;
 	/** Reactor Overload charge (held C): the right hand on the chest reactor. */
 	public static final int MK4_OVERLOAD_CHARGE = 216;
+	/** v0.17.7 (user) round 3, the Mk IV eject: both hands up to the glass dome, pushing it up and back off the helmet (EraOneEject). */
+	public static final int MK4_DOME_OFF = 230;
+	/** v0.17.7 (user) round 3, back in the Mk IV: both hands reaching back over the head, drawing the dome over and down. */
+	public static final int MK4_DOME_ON = 231;
 	public static final int MK4_SHOT_TICKS = 10;
 	public static final int MK4_BLAST_TICKS = 14;
 	public static final int MK4_MISSILE_TICKS = 12;
@@ -283,7 +287,8 @@ public final class IronManAbilityFx {
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk IV moveset poses ({@link #MK4_AIR_BLAST}..{@link #MK4_OVERLOAD_CHARGE})? */
 	public static boolean isMkFourPose(int anim) {
-		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE;
+		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE
+				|| anim == MK4_DOME_OFF || anim == MK4_DOME_ON; // v0.17.7 round 3: the dome off / on
 	}
 
 	// v0.17.7 (user) Mk V Stealth moveset (ability.era1.EraOneMk5Moves): quiet, low, close -- client IronManMk5Pose /
