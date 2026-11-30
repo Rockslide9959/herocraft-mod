@@ -156,6 +156,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 		buildFrame = HulkbusterBuildClient.texture(player, partialTick); // v0.16.7 (user): building on, gantry style
 		buildTexture = buildFrame != null;
 		poseStack.pushPose();
+		flightTilt(player, partialTick, poseStack);
 		poseStack.scale(1f / s, 1f / s, 1f / s);
 		try {
 			render(player, entityYaw, partialTick, poseStack, buffer, packedLight);
@@ -165,6 +166,33 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			buildTexture = false;
 		}
 	}
+
+	/**
+	 * v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): the shared flight look on the Hulkbuster body
+	 * -- the hover bob, the bank into turns / slides and the forward lean ({@code IronManFlightPose#bootsBob} / {@code #bootsRoll},
+	 * {@code FlightPoseHelper#lean}; tuned shallow for its weight by {@code Mk3FlightLook#tuning}), turned about its hips in the body's
+	 * own frame, before the GeckoLib render. The locators are captured relative to {@link #origin} (set before this), so the thruster
+	 * VFX follow the tilted body. The limbs go on as offsets over its hover clip ({@code IronManHulkbusterModel}).
+	 */
+	private static void flightTilt(AbstractClientPlayer player, float partialTick, PoseStack poseStack) {
+		float lean = com.projecthero.mod.client.FlightPoseHelper.lean(player, partialTick);
+		float roll = IronManFlightPose.bootsRoll(player, partialTick);
+		float bob = IronManFlightPose.bootsBob(player, partialTick);
+		if (Math.abs(lean) < 0.05f && Math.abs(roll) < 0.05f && Math.abs(bob) < 1.0e-4f) {
+			return;
+		}
+		float yaw = net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+		float pivot = HIP_HEIGHT * player.getScale();
+		poseStack.translate(0f, bob + pivot, 0f);
+		poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - yaw));
+		poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-roll));
+		poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-lean));
+		poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180f));
+		poseStack.translate(0f, -pivot, 0f);
+	}
+
+	/** The Hulkbuster's hips over its feet at scale 1 (blocks): the body turns about them flying. */
+	private static final float HIP_HEIGHT = 1.0f;
 
 	/** The baked model is shared with the Rocket Fist / first-person arms, which hide bones: show everything again. */
 	@Override

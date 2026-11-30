@@ -84,7 +84,9 @@ public final class IronManAbilityPose {
 		}
 		float t = age(p);
 		float w = Mth.clamp(Math.min(t / 2f, (p.ticks() - t) / 2f), 0f, 1f);
-		if (w <= 0f) {
+		// v0.17.7 (all suits): the Mk I rocket hop / Mk II boot-jet launch and glide hand over to the shared flight pose
+		w *= 1f - IronManFlightPose.airMoveBlend(player, p.anim());
+		if (w <= 0.001f) {
 			return;
 		}
 		if (IronManAbilityFx.isMkTwoPose(p.anim())) {

@@ -52,6 +52,12 @@ import net.minecraft.world.entity.player.Player;
  * sprint flag, worn boots, the synced {@code TonyStarkState.supersonicUntil} and the interpolated position (speed and
  * landing speed come from per-tick position deltas, like {@link FlightPoseHelper}) -- so other players see the same
  * poses. All transitions are eased per tick and interpolated across the partial tick.
+ *
+ * <p>v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): every suit's limbs now come from the
+ * Mk III flight model ({@link IronManMk3Flight#targets}, tuned per suit); the four tiers below are only the fallback while no flight
+ * state exists yet. The suits without sustained flight get the same look for their air moves ({@link Anim#airMove}: the Mk I's
+ * Rocket Jump / Leap, the Mk II's Boot Jets launch and glide) -- a pose / thruster look only, no flight flag, no take-off or landing
+ * events, no thruster loop (those moves keep their own sounds).
  */
 public final class IronManFlightPose {
 	public enum Kind { NONE, SUIT, MARK_ONE, BOOTS }
@@ -117,6 +123,16 @@ public final class IronManFlightPose {
 		/** v0.16.7 (user): the worn boots' suit id (null = bare Repulsor Boots) -- picks the thruster style / colour. */
 		public String suitId;
 		private boolean sprintFlying;
+		/**
+		 * v0.17.7 (all suits): an air move is running without the flight flag -- the Mk I's Rocket Jump / Leap (from its
+		 * {@code COMIC_LAUNCH} pose until it lands) or the Mk II's Boot Jets launch / glide ({@code MK2_BOOT_JETS} past the crouch,
+		 * {@code MK2_GLIDE}). The flight pose and the drawn thrusters play for it; nothing else flight does.
+		 */
+		public boolean airMove;
+		/** v0.17.7: how hard the air move's jets burn (the Mk I's rocket burns for the launch, then it is ballistic). */
+		public float airBurn = 1f;
+		private long hopStart = Long.MIN_VALUE / 4;
+		private long hopPlay = Long.MIN_VALUE / 4;
 
 		float blend;
 		float blendPrev;
@@ -217,6 +233,16 @@ public final class IronManFlightPose {
 			a.shownKind = kind;
 			a.suitId = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
 		}
+		// v0.17.7 (all suits): the Mk I / Mk II air moves fly with the shared flight look
+		boolean air = !a.flying && airMove(player, a, now);
+		if (air) {
+			if (!a.airMove && a.flightStart < a.hopStart) {
+				a.flightStart = a.hopStart; // the launch envelope (arms driven down, full blast) from the hop
+			}
+			a.shownKind = Kind.SUIT;
+			a.suitId = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
+		}
+		a.airMove = air;
 		// v0.16.7 (user): the sprint-flight boost burst -- sprinting in the air after flying along without it
 		boolean sprintFlying = a.flying && a.moving && a.sprinting && !a.backward;
 		a.evBoost = sprintFlying && !a.sprintFlying && settled && wasFlying && now - a.flightStart > 6;
@@ -282,11 +308,75 @@ public final class IronManFlightPose {
 		IronManMk3Flight.tick(level, player, a, dx, dy, dz, now);
 
 		a.blendPrev = a.blend;
-		float target = a.flying ? 1f : 0f;
+		float target = a.flying || a.airMove ? 1f : 0f;
 		a.blend += (target - a.blend) * BLEND_EASE;
 		if (Math.abs(a.blend - target) < 0.002f) {
 			a.blend = target;
 		}
+	}
+
+	/** Ticks of a Mk I rocket hop the rocket burns full, and by when it has gone dark (the server's trail runs 14). */
+	private static final int ROCKET_BURN_TICKS = 14, ROCKET_DARK_TICKS = 20;
+	/** The longest a Mk I hop counts as in the air (a safety net; it ends on landing). */
+	private static final int ROCKET_HOP_MAX_TICKS = 100;
+
+	/**
+	 * v0.17.7 (all suits): is {@code player} in one of the air moves that fly with the shared flight look? The Mk I: from 2 ticks
+	 * into its {@code COMIC_LAUNCH} pose (Rocket Jump / Rocket Leap) until it lands or touches water. The Mk II: its
+	 * {@code MK2_BOOT_JETS} pose past the 3-tick crouch (the launch, a re-boost, the Ground Pound's launch) and its
+	 * {@code MK2_GLIDE}, until it lands. Sets {@link Anim#airBurn} and, on a new launch, {@link Anim#flightStart}.
+	 */
+	private static boolean airMove(Player player, Anim a, long now) {
+		String suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
+		IronManAbilityPose.Play play = suit == null ? null : IronManAbilityPose.current(player);
+		if ("mark_1".equals(suit)) {
+			if (play != null && play.anim() == com.projecthero.mod.ironman.IronManAbilityFx.COMIC_LAUNCH && play.start() != a.hopPlay) {
+				a.hopPlay = play.start();
+				a.hopStart = play.start();
+				a.flightStart = play.start();
+			}
+			long t = now - a.hopStart;
+			boolean on = a.hopStart != Long.MIN_VALUE / 4 && t >= 2 && t < ROCKET_HOP_MAX_TICKS && !player.isInWater()
+					&& (t < 6 || !player.onGround());
+			if (!on && t >= 6) {
+				a.hopStart = Long.MIN_VALUE / 4;
+			}
+			a.airBurn = t < ROCKET_BURN_TICKS ? 1f : t < ROCKET_DARK_TICKS ? 1f - (t - ROCKET_BURN_TICKS) / (float) (ROCKET_DARK_TICKS - ROCKET_BURN_TICKS) : 0f;
+			return on;
+		}
+		if ("mark_1_v2".equals(suit) && play != null && !player.isInWater()) {
+			long age = now - play.start();
+			boolean launch = play.anim() == com.projecthero.mod.ironman.IronManAbilityFx.MK2_BOOT_JETS && age >= 3;
+			boolean glide = play.anim() == com.projecthero.mod.ironman.IronManAbilityFx.MK2_GLIDE;
+			if ((launch || glide) && (age < 6 || !player.onGround())) {
+				if (launch && play.start() != a.hopPlay) {
+					a.hopPlay = play.start();
+					a.hopStart = now;
+					a.flightStart = now; // a launch / re-boost drives the arms down again
+				}
+				a.airBurn = launch ? 1f : 0.7f;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * v0.17.7 (all suits): how much the shared flight pose has taken over this ability pose (0 = not at all) -- the Mk I's
+	 * {@code COMIC_LAUNCH} and the Mk II's {@code MK2_BOOT_JETS} / {@code MK2_GLIDE} fade out under it ({@code IronManAbilityPose},
+	 * {@code IronManMk2FirstPerson}).
+	 */
+	public static float airMoveBlend(Player player, int anim) {
+		Anim a = ANIMS.get(player.getUUID());
+		if (a == null || a.flying || (anim != com.projecthero.mod.ironman.IronManAbilityFx.COMIC_LAUNCH
+				&& anim != com.projecthero.mod.ironman.IronManAbilityFx.MK2_BOOT_JETS && anim != com.projecthero.mod.ironman.IronManAbilityFx.MK2_GLIDE)) {
+			return 0f;
+		}
+		if (!a.airMove && a.blend <= 0.001f) {
+			return 0f;
+		}
+		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		return Mth.lerp(partial, a.blendPrev, a.blend);
 	}
 
 	/** v0.15.9: eases the Repulsor Boots body-frame velocity and the lean / roll it drives (both toward 0 off the boots). */
@@ -325,8 +415,8 @@ public final class IronManFlightPose {
 	/** v0.15.9: the Repulsor Boots hover bob (blocks), fading out with speed and with the flight blend. */
 	public static float bootsBob(Player player, float partial) {
 		Anim a = ANIMS.get(player.getUUID());
-		if (a != null && a.shownKind == Kind.SUIT) {
-			return IronManMk3Flight.bob(player, partial); // v0.17.7: the Mk III's hover bob (0 for every other suit)
+		if (a != null && a.shownKind != Kind.BOOTS && a.shownKind != Kind.NONE) {
+			return IronManMk3Flight.bob(player, partial); // v0.17.7: the shared (Mk III) hover bob, every suit
 		}
 		if (a == null || a.shownKind != Kind.BOOTS) {
 			return 0f;
@@ -471,8 +561,8 @@ public final class IronManFlightPose {
 		out[11] = Mth.lerp(crouch, -legZ, -0.10f);
 		if (kind == Kind.BOOTS) {
 			bootsTargets(a, partial, age, out);
-		} else if (kind == Kind.SUIT && a.id != null) {
-			IronManMk3Flight.targets(a.id, a, partial, age, out); // v0.17.7: the Mk III's own flight limbs (no-op for other suits)
+		} else if (kind != Kind.NONE && a.id != null) {
+			IronManMk3Flight.targets(a.id, a, partial, age, out); // v0.17.7: the shared (Mk III) flight limbs, every suit
 		}
 	}
 

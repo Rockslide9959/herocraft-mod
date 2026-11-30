@@ -56,6 +56,10 @@ public final class IronManMk2FirstPerson {
 			return null;
 		}
 		IronManAbilityPose.Play play = IronManAbilityPose.current(player);
+		// v0.17.7 (all suits): the boot-jet launch / glide hand the hands over to the shared flight's first-person pose
+		if (play != null && IronManFlightPose.airMoveBlend(player, play.anim()) > 0.5f) {
+			return null;
+		}
 		return play != null && IronManAbilityFx.isMkTwoPose(play.anim()) ? play : null;
 	}
 

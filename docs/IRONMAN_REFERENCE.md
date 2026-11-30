@@ -3379,7 +3379,7 @@ by `clearSessionState`, already called from `ServerStateReset`). Key table: `doc
 
 User: "Improve the flying animations for the mark 3 armour, make it look cool and immersive similar to how shazams feels, also make
 the vfx for the flight look better please, make the repulsor beams reactive to how the player flies". Look only: speeds, drain and
-the kit are unchanged. User follow-up: "dont give it the same flying animations as shazam i just said i wanted the same immersive feel, players arms should be down next to them when doing repulsor flight" -- so the arms stay DOWN at the sides in every state (only small angle changes), nothing is raised forward, in third or first person. Mk III (`mark_iii`) only -- every other suit keeps the v0.14.21 / v0.16.7 flight look; the switch is
+the kit are unchanged. User follow-up: "dont give it the same flying animations as shazam i just said i wanted the same immersive feel, players arms should be down next to them when doing repulsor flight" -- so the arms stay DOWN at the sides in every state (only small angle changes), nothing is raised forward, in third or first person. (Superseded: every suit flies with this model since "Mark 3 flight for every suit" below.) Mk III (`mark_iii`) only -- every other suit keeps the v0.14.21 / v0.16.7 flight look; the switch is
 `Mk3FlightLook.appliesTo(suitId)` (a suit opting in would get this model in its own `IronManFlightLook` colour / style).
 
 **Where.** Pure numbers in common `ironman/Mk3FlightLook` (lean, bank, camera roll, pose envelopes, per-nozzle thrust; gametest
@@ -3507,3 +3507,69 @@ oil: overlapping dark discs with gaps between them and bright green / purple / o
   the spray test aims 22 degrees down (the 7-block reach would land past its floor).
 * Films: `docs/screenshots/v0177/ironman_round4/` (harness `scratchpad/IronManRound4Harness.v0177.java.txt`, built from the round 3
   one by `scratchpad/v0177/im_round4_harness.js build` with `im_round4_plan.java.txt`; encoder `im_round4_films.js`).
+
+## v0.17.7 -- Mark 3 flight for every suit
+
+User: "Give the mark 3s improved flight to every iron man armour please". Every suit now flies with the Mk III flight model of
+"Mark 3 flight" above (arms down at the sides in every state, the continuous hover / cruise / sprint / bank / climb-dive / launch /
+brake / landing-flare poses, smooth blending, the reactive per-thruster strengths, the drawn thrusters and light trails, the
+first-person palm glow low in the corners, the gentle bank camera roll behind the flight menu's camera-roll setting, an FOV kick on
+boosts), each suit in its OWN thruster style and colour (`IronManFlightLook.style` / `thrustColour` / `jetScale`). Look only:
+no speed, drain, key or ability changed. Still no flight particles (round 4); the Mk IV Hydro Boost's bubble wake stays.
+
+**The switch.** `Mk3FlightLook.appliesTo(suitId)` is true for every suit (null = bare Repulsor Boots, which keep their own v0.15.9
+pose); `wears` / `flying` cover any suit's boots, so `FlightPoseHelper` drives no tier lean for any suit flier and
+`LivingEntityRepulsorFlightMixin` turns every suit flier's body with the look. `IronManFlightPose.targets` hands every non-boots
+flier to `IronManMk3Flight.targets` (the old four tiers are only a fallback before a state exists).
+
+**Per-suit tuning** (`Mk3FlightLook.tuning(suitId)` -> `Tuning(cruise, sprint, sprintPose, lean, bank, limbs)`):
+
+| Suit | cruise / sprint (b/t) the poses are normalised to | sprint pose | lean / bank / limbs |
+|---|---|---|---|
+| Mk III `mark_iii` | 1.0 / 1.6 (its own numbers, unchanged) | yes | 1 / 1 / 1 |
+| Every other flying suit (`mark_2` Mk VI, `mark_4` Mk IV, `mark_v` Mk V, `mark_6` Mk VII, `mark_vii` Mk VIII, `mark_9` Mk IX) | its own `flightSpeeds` / 20 (e.g. Mk VIII 1.2 / 2.2) | its `sprintFlight()` | 1 / 1 / 1 |
+| Hulkbuster `mark_8` | 0.5 / 0.5 | no | 0.5 / 0.55 / 0.6 |
+| Mk I `mark_1` (rocket hops) | 0.4 / 0.8 | no | 0.6 / 0.7 / 1 |
+| Mk II `mark_1_v2` (boot-jet glide) | 0.6 / 0.9 | no (a fast dive out of a glide still lies him out) | 1 / 0.9 / 1 |
+
+**Boosts** drive the boost weight (full blast, flat out) for whichever suit has them: the Mk III X Jet Boost
+(`EraOneMk3Moves.flightBoostMultiplier`), the supersonic boost (`IronManFlares.boosting`), the supersonic burst
+(`TonyStarkState.supersonicUntil`), the Mk VIII Flight Boost (`IronManSpaceBoost.boosting`) and the Mk IV Hydro Boost
+(`EraOneMk4Moves.waterBoosting`). The Jet Boost burst (white + tinted ring, `jetBoostBurst`) fires for the Jet Boost and the
+supersonic boost; the other boosts keep their own bursts. FOV kick: `IronManMk3Flight.fovFactor` for the Jet Boost, the supersonic
+boost and the supersonic burst (x1.14 for 5 ticks, x1.07 while it runs); the Mk VIII and Mk IV keep their own kicks (no double kick).
+
+**Thrusters** (`IronManFlightFxClient.renderMk3Jets`, now `ThrusterStyle`-aware; `renderJets` is left for bare Repulsor Boots):
+REPULSOR (Mk VI, Mk VII ice blue, Mk VIII, Mk IX fiery orange, Hulkbuster) and HYDRO (Mk IV aqua; dimmed underwater with no trail or
+diamonds, where its bubble wake is `IronManMk4HydroClient`'s) exactly as the Mk III; AIR (Mk V) a clear reactive air jet (length /
+alpha follow the thrust) and the faintest pale trail -- no flame, core, glow or diamonds, still near-silent; ROCKET (Mk I) fire-coloured
+cones x1.15 with a hot yellow-white core and fire-coloured light trails, no shock diamonds, dark once the rocket stops burning. The
+Mk VIII Flight Boost keeps its two back thrusters (`renderBackThrusters`, shared with `renderJets`). Light-trail history is recorded
+for every suit flier (`recordMk3Trail`). The ground ripple follows the average thrust for every suit.
+
+**Hulkbuster** (a GeckoLib body, no player model): the lean, bank and hover bob turn the whole body about its hips in the body's
+frame before the GeckoLib render (`IronManHulkbusterRenderer.flightTilt`, hip height 1.0 x scale); the locators are captured
+relative to the render origin set before it, so its jets (boots, palms and the back pack, which now burns with the boots) follow the
+tilted body. The limbs: `IronManMk3Flight.hulkbusterOffsets` = the shared flight limb targets minus a still hover's, x tuning limbs
+0.6 x the flight blend, added over its hover clip in `IronManHulkbusterModel.setCustomAnimations` on `shoulder_r` / `shoulder_l` /
+`thigh_r` / `thigh_l` (vanilla -> GeckoLib: x and y rotations flip sign, z stays). Jets sized by its scale x `jetScale` 1.3. Its own
+first-person arms stay (`firstPersonWeight` is 0 for it).
+
+**Mk I / Mk II air moves** (no sustained flight, mechanics untouched): `IronManFlightPose.Anim.airMove` -- the flight pose and the
+drawn thrusters play without the flight flag (no take-off burst, landing event, thruster loop or ground ripple; the moves keep their
+own sounds and server FX). Mk I: from 2 ticks into its `COMIC_LAUNCH` pose (Rocket Jump / Rocket Leap) until it lands / touches water
+(cap 100 ticks); the launch envelope drives the arms straight down; `airBurn` 1 for 14 ticks, fading to 0 by 20 (ballistic: boots
+dark). Mk II: its `MK2_BOOT_JETS` pose past the 3-tick crouch (launch, mid-air re-boost -- which replays the launch -- and the Ground
+Pound's launch) and its `MK2_GLIDE`, until it lands; burn 1 launching, 0.7 gliding; boots only (`bootsOnly`). The ability poses fade
+out under the flight blend (`IronManFlightPose.airMoveBlend`, read by `IronManAbilityPose.apply`; `IronManMk2FirstPerson` hands
+first person over past half blend). An air move never bobs.
+
+**First person** (`ItemInHandRendererIronManMk3Mixin`): the flight hands for every suit but the Hulkbuster; another suit's own
+first-person move (Mk I / II / IV / V) or the Centurion blade wins over them.
+
+* **Tests:** `EraOneMk3GameTests.everySuitFliesWithTheMk3Look` (every registered suit applies, bare boots do not; the Mk III keeps
+  1.0 / 1.6; the Mk VIII is normalised to 24 / 44 b/s; the Hulkbuster stays heavy; no sprint pose for the Mk I / Mk II).
+* Films: not filmed this round -- the user's game was running, so code only. Harness ready: `scratchpad/IronManFlightAllHarness.v0177.java.txt`
+  (take-off -> hover -> sprint with a bank -> brake for Mk VI / Mk IV / Mk V / Mk VII / Mk VIII / Mk IX / Hulkbuster, the Mk II boot
+  jets + glide + re-boost, the Mk I rocket jump + leap, a first-person Mk VII), installer `scratchpad/v0177/im_flight_all_harness.js`,
+  encoder `scratchpad/v0177/im_flight_all_films.js` -> `docs/screenshots/v0177/ironman_flight_all/`.

@@ -40,6 +40,15 @@ public abstract class ItemInHandRendererIronManMk3Mixin {
 		if (w <= 0.001f && fly <= 0.001f) {
 			return;
 		}
+		// v0.17.7 (all suits fly with the Mk III look): another suit's own first-person move (Mk I / II / IV / V) or the Centurion
+		// blade wins over the flight hands -- leave the hand to its mixin
+		if (w <= 0.001f && (com.projecthero.mod.client.ironman.IronManMk1FirstPerson.weight(player) > 0.001f
+				|| com.projecthero.mod.client.ironman.IronManMk2FirstPerson.weight(player) > 0.001f
+				|| com.projecthero.mod.client.ironman.IronManMk4FirstPerson.weight(player) > 0.001f
+				|| com.projecthero.mod.client.ironman.IronManMk5FirstPerson.weight(player) > 0.001f
+				|| com.projecthero.mod.ironman.IronManBladeLook.visible(com.projecthero.mod.client.ironman.IronManBladeClient.extension(player, partialTick)))) {
+			return;
+		}
 		boolean main = hand == InteractionHand.MAIN_HAND;
 		HumanoidArm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
 		pose.pushPose();

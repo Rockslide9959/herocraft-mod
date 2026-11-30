@@ -43,6 +43,13 @@ import net.minecraft.world.phys.Vec3;
  * It also eases how hard each thruster burns ({@link #thrust}, for {@code IronManFlightFxClient}), keeps the light-trail history of
  * the four nozzles, and poses the first-person hands. Client-only, keyed by UUID, trimmed to the players present and cleared with
  * {@link IronManFlightPose#clear()} (no worlds or entities held).
+ *
+ * <p>v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): every suit now flies with this model, tuned
+ * per suit ({@link Mk3FlightLook#tuning}: its own cruise / sprint speeds, no sprint pose without sprint flight, a stiffer lean for
+ * the Hulkbuster and the Mk I). The suits without sustained flight get it for their air moves ({@link IronManFlightPose.Anim#airMove}):
+ * the Mk I's Rocket Jump / Leap (the rocket burn, then ballistic -- the boots go dark after the burn) and the Mk II's Boot Jets
+ * launch and glide. The boost weight follows every suit's flight boost: the Mk III X Jet Boost, the supersonic burst / boost, the
+ * Mk VIII Flight Boost and the Mk IV Hydro Boost.
  */
 public final class IronManMk3Flight {
 
@@ -56,6 +63,10 @@ public final class IronManMk3Flight {
 
 	public static final class State {
 		public boolean active;
+		/** v0.17.7: driven by an air move (Mk I rocket hop, Mk II boot jets), not sustained flight. */
+		public boolean air;
+		/** v0.17.7: how much the air move's jets burn (1 = the rocket / boot jets firing, 0 = ballistic, dark). */
+		float burn = 1f, burnPrev = 1f;
 		float fwd, fwdPrev, right, rightPrev, up, upPrev;
 		float accF, accR;
 		double rawFwdPrev, rawRightPrev;
@@ -79,6 +90,9 @@ public final class IronManMk3Flight {
 		public boolean evJetBoost;
 		long jetBoostStart = Long.MIN_VALUE / 4;
 		boolean jetBoosting;
+		/** v0.17.7: a boost this class gives the FOV kick for (the Jet Boost, a supersonic burst / boost); the Mk VIII / Mk IV have their own. */
+		boolean fovBoosting;
+		long fovBoostStart = Long.MIN_VALUE / 4;
 		/** World positions of the four nozzles over the last {@link #TRAIL} ticks (newest at {@code trailHead - 1}). */
 		public final double[][] trail = new double[4][TRAIL * 3];
 		public int trailHead;
@@ -89,12 +103,18 @@ public final class IronManMk3Flight {
 		return STATES.get(player.getUUID());
 	}
 
-	/** The Mk III state for a flier who flies (or last flew, still fading) in it; null otherwise. */
+	/** The flight state for a flier who flies (or last flew, still fading) in any suit; null otherwise (bare Repulsor Boots, no flight). */
 	static State shown(Player player, IronManFlightPose.Anim a) {
-		if (a == null || !Mk3FlightLook.appliesTo(a.suitId) || (a.flying ? a.kind : a.shownKind) != IronManFlightPose.Kind.SUIT) {
-			return null;
+		return suited(a) ? STATES.get(player.getUUID()) : null;
+	}
+
+	/** v0.17.7: true when {@code a} is (or was last) a suit flight / air move -- not bare Repulsor Boots. */
+	private static boolean suited(IronManFlightPose.Anim a) {
+		if (a == null || !Mk3FlightLook.appliesTo(a.suitId)) {
+			return false;
 		}
-		return STATES.get(player.getUUID());
+		IronManFlightPose.Kind k = a.flying ? a.kind : a.shownKind;
+		return k != IronManFlightPose.Kind.BOOTS && k != IronManFlightPose.Kind.NONE;
 	}
 
 	/** True when the Mk III look drives this flier's flight pose. */
@@ -115,7 +135,8 @@ public final class IronManMk3Flight {
 
 	/** From {@link IronManFlightPose}'s tick, after its own state, for every player ({@code d*} = this tick's position delta). */
 	static void tick(ClientLevel level, Player player, IronManFlightPose.Anim a, double dx, double dy, double dz, long now) {
-		boolean active = a.flying && a.kind == IronManFlightPose.Kind.SUIT && Mk3FlightLook.appliesTo(a.suitId);
+		boolean suitFlight = a.flying && a.kind != IronManFlightPose.Kind.BOOTS && a.kind != IronManFlightPose.Kind.NONE;
+		boolean active = (suitFlight || a.airMove) && Mk3FlightLook.appliesTo(a.suitId);
 		State s = STATES.get(player.getUUID());
 		if (s == null) {
 			if (!active) {
@@ -125,18 +146,20 @@ public final class IronManMk3Flight {
 			STATES.put(player.getUUID(), s);
 		}
 		s.active = active;
+		s.air = active && !suitFlight;
 		s.evJetBoost = false;
+		Mk3FlightLook.Tuning tu = Mk3FlightLook.tuning(a.suitId);
 
 		float yaw = player.yBodyRot;
 		double rawFwd = com.projecthero.mod.ironman.RepulsorFlightLook.forward(dx, dz, yaw);
 		double rawRight = com.projecthero.mod.ironman.RepulsorFlightLook.right(dx, dz, yaw);
 		double horizontal = Math.hypot(dx, dz);
-		double fullSpeed = a.sprinting ? Mk3FlightLook.SPRINT : Mk3FlightLook.CRUISE;
+		double fullSpeed = a.sprinting && tu.sprintPose() ? tu.sprint() : tu.cruise();
 		s.fwdPrev = s.fwd;
 		s.rightPrev = s.right;
 		s.upPrev = s.up;
 		s.fwd = Mk3FlightLook.ease(s.fwd, active ? (float) Mth.clamp(rawFwd / fullSpeed, -1.0, 1.0) : 0f, Mk3FlightLook.VELOCITY_EASE);
-		s.right = Mk3FlightLook.ease(s.right, active ? (float) Mth.clamp(rawRight / Mk3FlightLook.CRUISE, -1.0, 1.0) : 0f, Mk3FlightLook.VELOCITY_EASE);
+		s.right = Mk3FlightLook.ease(s.right, active ? (float) Mth.clamp(rawRight / tu.cruise(), -1.0, 1.0) : 0f, Mk3FlightLook.VELOCITY_EASE);
 		s.up = Mk3FlightLook.ease(s.up, active ? (float) Mth.clamp(dy / 0.6, -1.0, 1.0) : 0f, Mk3FlightLook.VELOCITY_EASE);
 		float af = s.hasRaw ? (float) Mth.clamp((rawFwd - s.rawFwdPrev) / Mk3FlightLook.FULL_ACCEL, -1.0, 1.0) : 0f;
 		float ar = s.hasRaw ? (float) Mth.clamp((rawRight - s.rawRightPrev) / Mk3FlightLook.FULL_ACCEL, -1.0, 1.0) : 0f;
@@ -163,20 +186,39 @@ public final class IronManMk3Flight {
 			}
 		}
 
-		// the X Jet Boost (synced Tony Stark state, so others see it too)
+		// the boosts (all synced, so others see them too): the Mk III X Jet Boost and the supersonic boost get the Jet Boost burst
+		// here; the supersonic burst, the Mk VIII Flight Boost and the Mk IV Hydro Boost have their own bursts -- every one of them
+		// drives the boost weight (full blast, flat out)
 		TonyStarkState ts = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
-		boolean jet = active && ts != null
-				&& com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, Mk3FlightLook.SUIT, now) > 1.0;
+		boolean jet = active && !s.air && ts != null
+				&& (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, a.suitId, now) > 1.0
+						|| com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, a.suitId, now));
+		boolean boostOn = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
 		if (jet && !s.jetBoosting) {
 			s.evJetBoost = true;
 			s.jetBoostStart = now;
 		}
 		s.jetBoosting = jet;
+		boolean fovBoost = jet || active && !s.air && a.supersonic;
+		if (fovBoost && !s.fovBoosting) {
+			s.fovBoostStart = now;
+		}
+		s.fovBoosting = fovBoost;
+		// an air move's burn (the Mk I's rocket only burns for the launch; the Mk II's boot jets hold the glide up)
+		s.burnPrev = s.burn;
+		s.burn = Mk3FlightLook.ease(s.burn, s.air ? a.airBurn : 1f, 0.35f);
 
 		// pose weights
 		float tFlight = a.flightStart == Long.MIN_VALUE / 4 ? 1.0e6f : now - a.flightStart;
 		float hoverT = active ? Mk3FlightLook.hoverWeight(horizontal) : 1f;
-		float sprintT = active && (a.sprinting || jet) && rawFwd > 0.3 ? 1f : 0f;
+		float sprintT;
+		if (s.air) {
+			// a fast dive out of a glide / leap lies him out along the path
+			sprintT = dy < -0.15 && Math.sqrt(horizontal * horizontal + dy * dy) > 0.7 && rawFwd > 0.2 ? 1f : 0f;
+		} else {
+			sprintT = active && tu.sprintPose() && (a.sprinting || boostOn) && rawFwd > 0.3 * Math.min(1.0, tu.cruise()) ? 1f : 0f;
+		}
 		float brakeT = 0f;
 		if (active) {
 			float slowing = Mth.clamp(-s.accF * 1.6f, 0f, 1f) * (float) Mth.clamp(rawFwd / 0.25, 0.0, 1.0);
@@ -196,19 +238,19 @@ public final class IronManMk3Flight {
 		s.brake = Mk3FlightLook.ease(s.brake, brakeT, brakeT > s.brake ? 0.3f : 0.12f);
 		s.flare = Mk3FlightLook.ease(s.flare, flareT, 0.25f);
 		s.launch = Mk3FlightLook.ease(s.launch, launchT, 0.45f);
-		s.boost = Mk3FlightLook.ease(s.boost, jet ? 1f : 0f, jet ? 0.4f : 0.12f);
+		s.boost = Mk3FlightLook.ease(s.boost, boostOn ? 1f : 0f, boostOn ? 0.4f : 0.12f);
 
 		// body lean / bank
 		double vh = horizontal;
 		float dive = Mk3FlightLook.pathDive(vh, dy);
-		float leanT = active ? Mk3FlightLook.targetLean(s.fwd, s.sprint, s.brake, s.flare, dive) * (1f - s.launch) : 0f;
+		float leanT = active ? Mk3FlightLook.targetLean(s.fwd, s.sprint, s.brake, s.flare, dive) * (1f - s.launch) * tu.lean() : 0f;
 		s.leanPrev = s.lean;
 		s.lean = Mk3FlightLook.ease(s.lean, leanT, s.sprint > 0.5f || s.brake > 0.3f ? 0.24f : Mk3FlightLook.BODY_EASE);
 		if (IronManFlightPose.settleLean(player)) {
 			s.lean *= 0.35f; // a superhero landing straightens him at once
 		}
-		float pace = (float) Mth.clamp(Math.sqrt(vh * vh + dy * dy) / Mk3FlightLook.SPRINT, 0.0, 1.0);
-		float rollT = active ? Mk3FlightLook.targetBank(s.yawRate, s.right, Math.max(pace, s.sprint * 0.8f)) * (1f - s.launch) : 0f;
+		float pace = (float) Mth.clamp(Math.sqrt(vh * vh + dy * dy) / tu.sprint(), 0.0, 1.0);
+		float rollT = active ? Mk3FlightLook.targetBank(s.yawRate, s.right, Math.max(pace, s.sprint * 0.8f)) * (1f - s.launch) * tu.bank() : 0f;
 		s.rollPrev = s.roll;
 		s.roll = Mk3FlightLook.ease(s.roll, rollT, 0.2f);
 
@@ -217,7 +259,7 @@ public final class IronManMk3Flight {
 		Mk3FlightLook.thrust(s.fwd, s.right, s.up, s.accF, s.accR, s.turn, s.hover, s.sprint, s.brake, s.flare, s.launch, s.boost, want);
 		for (int i = 0; i < 4; i++) {
 			s.thrustPrev[i] = s.thrust[i];
-			s.thrust[i] = Mk3FlightLook.ease(s.thrust[i], active ? want[i] : 0f, Mk3FlightLook.THRUST_EASE);
+			s.thrust[i] = Mk3FlightLook.ease(s.thrust[i], active ? want[i] * s.burn : 0f, Mk3FlightLook.THRUST_EASE);
 		}
 	}
 
@@ -270,7 +312,7 @@ public final class IronManMk3Flight {
 			return 0f;
 		}
 		float h = lerp(partial, s.hoverPrev, s.hover) * (1f - lerp(partial, s.launchPrev, s.launch)) * (1f - lerp(partial, s.flarePrev, s.flare));
-		if (h <= 0.001f || !s.active) {
+		if (h <= 0.001f || !s.active || s.air) { // an air move (a rocket hop, a glide) never bobs
 			return 0f;
 		}
 		float t = player.tickCount + partial;
@@ -324,7 +366,7 @@ public final class IronManMk3Flight {
 	 * jets agree. Returns false if this flier isn't flying the Mk III.
 	 */
 	static boolean targets(UUID id, IronManFlightPose.Anim a, float partial, float age, float[] out) {
-		State s = a == null || !Mk3FlightLook.appliesTo(a.suitId) || (a.flying ? a.kind : a.shownKind) != IronManFlightPose.Kind.SUIT ? null : STATES.get(id);
+		State s = suited(a) ? STATES.get(id) : null;
 		if (s == null) {
 			return false;
 		}
@@ -409,10 +451,10 @@ public final class IronManMk3Flight {
 			return 1f;
 		}
 		State s = STATES.get(mc.player.getUUID());
-		if (s == null || !s.jetBoosting) {
+		if (s == null || !s.fovBoosting) {
 			return 1f;
 		}
-		long age = mc.level.getGameTime() - s.jetBoostStart;
+		long age = mc.level.getGameTime() - s.fovBoostStart;
 		return age < 5 ? 1.14f : 1.07f;
 	}
 
@@ -423,10 +465,37 @@ public final class IronManMk3Flight {
 			return 0f;
 		}
 		IronManFlightPose.Anim a = IronManFlightPose.anim(player);
-		if (a == null || shown(player, a) == null) {
-			return 0f;
+		if (a == null || shown(player, a) == null || Mk3FlightLook.HULKBUSTER.equals(a.suitId)) {
+			return 0f; // the Hulkbuster draws its own first-person arms
 		}
 		return Mth.lerp(partial, a.blendPrev, a.blend);
+	}
+
+	/** The hover pose's limb targets with no motion at all -- the Hulkbuster's offsets are measured from it (its clip is the hover). */
+	private static final float[] HOVER_TARGETS = { HOVER[0], HOVER[1], HOVER[2], HOVER[3], -HOVER[1], -HOVER[4], HOVER[5], 0f, HOVER[7],
+			HOVER[6], 0f, -HOVER[7] };
+	private static final float[] HB_SCRATCH = new float[12];
+
+	/**
+	 * v0.17.7 (all suits): the Hulkbuster's flight limb offsets -- what the shared flight pose does beyond a still hover (the sweep back
+	 * cruising, the flare into a bank, the launch, the brake, the landing flare), scaled by its tuning, times the flight blend. Written
+	 * into {@code out} in the {@link IronManFlightPose#targets} layout (vanilla model-space radians); false (and zeros) when none.
+	 */
+	public static boolean hulkbusterOffsets(Player player, float partial, float[] out) {
+		java.util.Arrays.fill(out, 0f);
+		IronManFlightPose.Anim a = IronManFlightPose.anim(player);
+		if (a == null || !Mk3FlightLook.HULKBUSTER.equals(a.suitId)) {
+			return false;
+		}
+		float blend = Mth.lerp(partial, a.blendPrev, a.blend);
+		if (blend <= 0.001f || !targets(player.getUUID(), a, partial, player.tickCount + partial, HB_SCRATCH)) {
+			return false;
+		}
+		float k = blend * Mk3FlightLook.tuning(a.suitId).limbs();
+		for (int i = 0; i < 12; i++) {
+			out[i] = (HB_SCRATCH[i] - HOVER_TARGETS[i]) * k;
+		}
+		return true;
 	}
 
 	/**

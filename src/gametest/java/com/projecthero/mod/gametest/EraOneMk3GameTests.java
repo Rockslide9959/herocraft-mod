@@ -737,4 +737,33 @@ public class EraOneMk3GameTests implements FabricGameTest {
 				&& com.projecthero.mod.ironman.Mk3FlightLook.flare(8.0, -0.3) == 0f, "flares only sinking near the ground");
 		h.succeed();
 	}
+
+	/**
+	 * v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): every suit flies with the Mk III look (bare
+	 * Repulsor Boots keep theirs), each tuned to its own speeds: the Mk III keeps its numbers, a suit's cruise / sprint come from its
+	 * own flight speeds, the suits without sprint flight (Hulkbuster, Mk I, Mk II glide) never lie flat, the Hulkbuster leans and banks
+	 * shallower with smaller limb offsets.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everySuitFliesWithTheMk3Look(GameTestHelper h) {
+		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
+			h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.appliesTo(suit.id()), "flies with the Mk III look: " + suit.id());
+			com.projecthero.mod.ironman.Mk3FlightLook.Tuning t = com.projecthero.mod.ironman.Mk3FlightLook.tuning(suit.id());
+			h.assertTrue(t.cruise() > 0.0 && t.sprint() >= t.cruise(), "sane speeds for " + suit.id() + ": " + t);
+			h.assertTrue(t.lean() > 0f && t.lean() <= 1f && t.bank() > 0f && t.bank() <= 1f, "lean / bank in range for " + suit.id());
+		}
+		h.assertTrue(!com.projecthero.mod.ironman.Mk3FlightLook.appliesTo(null), "bare Repulsor Boots keep their own pose");
+		com.projecthero.mod.ironman.Mk3FlightLook.Tuning mk3 = com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_iii");
+		h.assertTrue(Math.abs(mk3.cruise() - com.projecthero.mod.ironman.Mk3FlightLook.CRUISE) < 1.0e-6
+				&& Math.abs(mk3.sprint() - com.projecthero.mod.ironman.Mk3FlightLook.SPRINT) < 1.0e-6 && mk3.sprintPose() && mk3.lean() == 1f,
+				"the Mk III keeps its own numbers: " + mk3);
+		com.projecthero.mod.ironman.Mk3FlightLook.Tuning space = com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_vii");
+		h.assertTrue(Math.abs(space.cruise() - 24.0 / 20.0) < 1.0e-6 && Math.abs(space.sprint() - 44.0 / 20.0) < 1.0e-6,
+				"the Mk VIII is normalised against its own 24 / 44 b/s: " + space);
+		com.projecthero.mod.ironman.Mk3FlightLook.Tuning hb = com.projecthero.mod.ironman.Mk3FlightLook.tuning(com.projecthero.mod.ironman.Mk3FlightLook.HULKBUSTER);
+		h.assertTrue(!hb.sprintPose() && hb.lean() < 1f && hb.bank() < 1f && hb.limbs() < 1f, "the Hulkbuster stays heavy: " + hb);
+		h.assertTrue(!com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_1").sprintPose()
+				&& !com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_1_v2").sprintPose(), "no sprint pose for the Mk I / Mk II air moves");
+		h.succeed();
+	}
 }

@@ -26,6 +26,8 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 	public static final ResourceLocation ANIMATION = ProjectHeroMod.id("animations/ironman/hulkbuster_body.animation.json");
 	/** v0.16.7 (user): how far the Hulkbuster's head turns / tips with the look (degrees). */
 	static final float HEAD_YAW_LIMIT = 70f, HEAD_PITCH_LIMIT = 50f;
+	/** v0.17.7: scratch for the flight limb offsets (render thread only). */
+	private static final float[] FLIGHT_OFFSETS = new float[12];
 
 	@Override
 	public ResourceLocation getModelResource(T animatable) {
@@ -72,6 +74,22 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 			}
 			flinch.setRotX(0.22f * jolt);
 		});
+		// v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): the shared flight pose's limbs on the
+		// worn Hulkbuster -- what it does beyond a still hover (arms swept back cruising, the outer arm flaring into a bank, driven down
+		// for the launch, the brake / landing flare), scaled down for its bulk, added over the hover clip. Vanilla model space ->
+		// GeckoLib: x and y rotations flip sign, z stays.
+		if (state.getData(DataTickets.ENTITY) instanceof net.minecraft.world.entity.player.Player flier
+				&& IronManMk3Flight.hulkbusterOffsets(flier, state.getPartialTick(), FLIGHT_OFFSETS)) {
+			String[] bones = { "shoulder_r", "shoulder_l", "thigh_r", "thigh_l" };
+			for (int k = 0; k < 4; k++) {
+				final int o = k * 3;
+				getBone(bones[k]).ifPresent(b -> {
+					b.setRotX(b.getRotX() - FLIGHT_OFFSETS[o]);
+					b.setRotY(b.getRotY() - FLIGHT_OFFSETS[o + 1]);
+					b.setRotZ(b.getRotZ() + FLIGHT_OFFSETS[o + 2]);
+				});
+			}
+		}
 		// v0.16.7 (user) Veronica: the mid-air build -- pieces in flight from the pod onto the body
 		if (state.getData(DataTickets.ENTITY) instanceof net.minecraft.world.entity.player.Player player) {
 			HulkbusterVeronicaClient.BuildPose build = HulkbusterVeronicaClient.buildPose(player, state.getPartialTick());

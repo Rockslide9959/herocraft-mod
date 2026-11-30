@@ -210,7 +210,7 @@ public final class FlightPoseHelper {
 		// 12") -- checked via the target-synced Tony Stark state so this reads correctly for every
 		// player the client can see, not just the local one.
 		boolean noLean = ironManFlying && noFlightLean(player);
-		// v0.17.7 (user): the Mk III drives its own continuous lean (client.ironman.IronManMk3Flight, added in through #lean via
+		// v0.17.7 (user): every suit (the Mk III look, all suits since the all-suits round) drives its own continuous lean (client.ironman.IronManMk3Flight, added in through #lean via
 		// IronManFlightPose#bootsLean), so the tier lean stays out of it
 		if (ironManFlying && com.projecthero.mod.ironman.Mk3FlightLook.wears(player)) {
 			noLean = true;

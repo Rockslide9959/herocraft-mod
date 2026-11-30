@@ -34,7 +34,7 @@ public abstract class LivingEntityRepulsorFlightMixin {
 
 	@ModifyVariable(method = "tickHeadTurn", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float projecthero$repulsorBodyFollowsLook(float travelYaw) {
-		// v0.17.7 (user, Mk III flight): the Mk III's body follows the look too, so a strafe reads as a banked slide with the outer
+		// v0.17.7 (user, Mk III flight; every suit since the all-suits round): an Iron Man flier's body follows the look too, so a strafe reads as a banked slide with the outer
 		// palm pushing, not a crabwise twist
 		if ((Object) this instanceof Player player && (RepulsorBoots.blocksSprint(player) || com.projecthero.mod.ironman.Mk3FlightLook.flying(player))) {
 			return player.getYRot();

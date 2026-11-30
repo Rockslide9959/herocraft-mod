@@ -17,13 +17,20 @@ import net.minecraft.world.entity.player.Player;
  * <p>Everything is driven by what every client knows about every flier: the synced flight flag, the worn boots, the synced sprint
  * flag, the look pitch, the yaw and the interpolated position (velocity and acceleration are per-tick deltas), so other players see
  * the same flight. Body-frame axes: forward along the body yaw, right, up; speeds in blocks a tick.
+ *
+ * <p>v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): no longer Mk III only -- every suit flies
+ * with this model ({@link #appliesTo} is true for any suit), each in its own thruster style / colour ({@code IronManFlightLook}) and
+ * tuned by {@link #tuning}: the speeds the pose weights are normalised against (the suit's own cruise / sprint), whether it has a
+ * sprint pose at all, and how far the body leans / banks (the Hulkbuster and the Mk I prototype stay stiffer). Mechanics are untouched.
  */
 public final class Mk3FlightLook {
 	private Mk3FlightLook() {
 	}
 
-	/** The suit this flight look is for. */
+	/** The suit this flight look was first made for (its X Jet Boost still drives the boost weight). */
 	public static final String SUIT = "mark_iii";
+	/** The Hulkbuster (a GeckoLib body: the lean / bank / bob turn the whole body, the limbs go on as offsets over its hover clip). */
+	public static final String HULKBUSTER = "mark_8";
 
 	/** Nozzle indices (same order as the thruster FX): right boot, left boot, right palm, left palm. */
 	public static final int R_BOOT = 0, L_BOOT = 1, R_PALM = 2, L_PALM = 3;
@@ -67,19 +74,55 @@ public final class Mk3FlightLook {
 	/** Sinking at least this fast (blocks a tick) counts as coming in to land. */
 	public static final double FLARE_SINK = 0.08;
 
-	/** True while {@code player} flies in the Mk III (synced flag + worn boots: right on every client and the server). */
+	/** True while {@code player} flies in an Iron Man suit (synced flag + worn suit boots: right on every client and the server). */
 	public static boolean flying(Player player) {
 		return player.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false) && wears(player);
 	}
 
-	/** True if {@code player}'s boots are the Mk III's. */
+	/** True if {@code player}'s boots are an Iron Man suit's (any suit flies with this look since the v0.17.7 all-suits round). */
 	public static boolean wears(Player player) {
-		return player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece && SUIT.equals(piece.suitId());
+		return player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece && appliesTo(piece.suitId());
 	}
 
-	/** True if this suit id flies with the Mk III look. */
+	/** True if this suit id flies with the Mk III look: every suit (null = bare Repulsor Boots, which keep their own pose). */
 	public static boolean appliesTo(String suitId) {
-		return SUIT.equals(suitId);
+		return suitId != null && !suitId.isEmpty();
+	}
+
+	/**
+	 * Per-suit tuning of the shared flight look. {@code cruise} / {@code sprint}: the speeds (blocks a tick) the forward speed is
+	 * normalised against (the suit's own flight speeds, so a 10 b/s Hulkbuster at full speed reads as full cruise);
+	 * {@code sprintPose}: whether sprint-flight lays the body flat (suits without sprint flight / the Mk II glide never do);
+	 * {@code lean} / {@code bank}: scale on the body lean and bank; {@code limbs}: scale on the limb offsets (the Hulkbuster's go on
+	 * over its own hover clip).
+	 */
+	public record Tuning(double cruise, double sprint, boolean sprintPose, float lean, float bank, float limbs) {
+	}
+
+	private static final Tuning DEFAULT = new Tuning(CRUISE, SPRINT, true, 1f, 1f, 1f);
+
+	/** The tuning for {@code suitId} (the Mk III's numbers for an unknown / null suit). */
+	public static Tuning tuning(String suitId) {
+		if (suitId == null) {
+			return DEFAULT;
+		}
+		switch (suitId) {
+			case "mark_1": // the cave prototype: no sustained flight, rocket hops only -- stiff, never laid flat
+				return new Tuning(0.4, 0.8, false, 0.6f, 0.7f, 1f);
+			case "mark_1_v2": // the Mk II: its boot-jet glide (0.5 b/t, a dive 0.85) -- a cruise lean, never the sprint pose
+				return new Tuning(0.6, 0.9, false, 1f, 0.9f, 1f);
+			case HULKBUSTER: // the Hulkbuster: 10 b/s, no sprint flight -- a heavy, shallow lean and bank
+				return new Tuning(0.5, 0.5, false, 0.5f, 0.55f, 0.6f);
+			default:
+				break;
+		}
+		com.projecthero.mod.ironman.suit.IronManSuit suit = com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
+		if (suit == null) {
+			return DEFAULT;
+		}
+		double cruise = suit.flightNormalBps() > 0.0 ? suit.flightNormalBps() / 20.0 : CRUISE;
+		double sprint = suit.flightSprintBps() > 0.0 ? suit.flightSprintBps() / 20.0 : SPRINT;
+		return new Tuning(cruise, Math.max(cruise, sprint), suit.sprintFlight(), 1f, 1f, 1f);
 	}
 
 	/** 0..1, how much of the hover pose applies for this horizontal speed (1 = dead still). */
