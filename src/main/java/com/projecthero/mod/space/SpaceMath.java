@@ -30,7 +30,7 @@ public final class SpaceMath {
 	public static final double SKY_START_Y = 320.0;
 
 	/** The rendered Earth: a sphere this big whose top is the overworld's Y 0 (space Y -10,000). */
-	public static final double EARTH_RADIUS = 12_000.0;
+	public static final double EARTH_RADIUS = 64_000.0;
 	/** The Earth's centre in space coordinates. */
 	public static final Vec3 EARTH_CENTRE = new Vec3(0, -EARTH_SPACE_Y - EARTH_RADIUS, 0);
 
