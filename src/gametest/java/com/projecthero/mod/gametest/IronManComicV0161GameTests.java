@@ -350,7 +350,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markSevenTapAndShiftAreSeparate(GameTestHelper h) {
-		tapAndShift(h, "mark_vii", 4); // Solar Beam / Solar Flare
+		tapAndShift(h, "mark_vii", 2); // v0.17.7 (user): Unibeam (its cooldown from the release) / Solar Flare (the Mk VIII moveset)
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

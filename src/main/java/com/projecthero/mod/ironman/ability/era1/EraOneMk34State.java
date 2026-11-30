@@ -222,6 +222,12 @@ public final class EraOneMk34State {
 		return STATE.get(p.getUUID());
 	}
 
+	/** v0.17.7 (user) Mk VIII: the move id that latched {@code p}'s tractor beam (the Gravity Tether draws its zero-g look), or null. */
+	static String tractorMoveOf(ServerPlayer p) {
+		P s = STATE.get(p.getUUID());
+		return s == null || s.tractorTarget < 0 ? null : s.tractorMove;
+	}
+
 	/** Logout: the player's running moves and oil go with them. */
 	static void forget(UUID id, MinecraftServer server) {
 		STATE.remove(id);

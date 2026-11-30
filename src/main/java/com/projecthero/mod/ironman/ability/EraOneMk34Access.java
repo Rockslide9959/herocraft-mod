@@ -187,6 +187,11 @@ public final class EraOneMk34Access {
 		IronManComicState.area(p, IronManComicState.AreaKind.WHIRLPOOL, centre, radius, ticks);
 	}
 
+	/** v0.17.7 (user) Mk VIII Zero-G Field: the comic kit's zero-gravity area (everything harmable inside floats helplessly). */
+	public static void zeroG(ServerPlayer p, Vec3 centre, double radius, int ticks) {
+		IronManComicState.area(p, IronManComicState.AreaKind.ZERO_G, centre, radius, ticks);
+	}
+
 	public static boolean suited(ServerPlayer p) {
 		return IronManComicState.suited(p);
 	}

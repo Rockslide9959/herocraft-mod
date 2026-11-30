@@ -14,6 +14,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -41,7 +42,8 @@ public final class IronManSuitPage {
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
-			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID,
+			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID); // v0.17.7: + the Mk VIII's C and Z
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
 			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
@@ -225,6 +227,16 @@ public final class IronManSuitPage {
 						stats(0f, 0, 0f, skates == null ? 0f : IronManComicKit.energyPerSecond(skates.id()), false),
 						"projecthero.guide.iron_man.comic." + EraOneMk2Moves.SKATES_ID);
 			}
+			if (slot == 4 && EraTwoMk8Moves.SUIT.equals(suit.id())) {
+				// v0.17.7 (user): the Mk VIII's Z fires the weapon-wheel pick -- the seven weapons, each with its own numbers
+				for (String w : EraTwoMk8Moves.WEAPONS) {
+					IronManComicKit.Move wm = IronManComicKit.byId(w);
+					line(out, Component.translatable(P + "move.wheel_weapon", label).getString(), Component.translatable(wm.nameKey()),
+							stats(wm.damage(), wm.cooldownTicks(), IronManComicKit.energyCost(w), IronManComicKit.energyPerSecond(w),
+									wm.input() == IronManComicKit.Input.HOLD),
+							wm.descKey());
+				}
+			}
 			if (slot == 6) {
 				// the C key's extras: the hold moves, then Shift+C
 				if ("mark_1".equals(suit.id())) {
@@ -282,6 +294,12 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk6Moves.OVERLOAD_ID),
 							stats(0f, EraTwoMk6Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk6Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk6Moves.OVERLOAD_ID);
+				} else if (EraTwoMk8Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk VIII's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk8Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk8Moves.OVERLOAD_ID),
+							stats(0f, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk8Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraTwoMk8Moves.OVERLOAD_ID);
 				} else if ("mark_8".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
 							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
@@ -341,6 +359,32 @@ public final class IronManSuitPage {
 			case EraOneMk7Moves.SENTRY_ID -> { // v0.17.7 (user): the Mk VII's C tap (Sentry Mode) is free, no cooldown
 				cd = 0;
 				cost = 0f;
+			}
+			case EraTwoMk8Moves.ZERO_G_ID -> { // v0.17.7 (user): the Mk VIII's C tap keeps its own cooldown / energy
+				cd = EraTwoMk8Moves.ZERO_G_COOLDOWN_TICKS;
+				cost = EraTwoMk8Moves.ZERO_G_ENERGY;
+			}
+			case EraTwoMk8Moves.WEAPON_ID -> { // v0.17.7 (user): the Mk VIII's Z -- the wheel pick's numbers are listed under it
+				return Component.translatable(P + "move.e2mk8_weapon_stats").getString();
+			}
+			case EraTwoMk8Moves.UNIBEAM_ID -> { // v0.17.7 (user): a damage tick every 0.5 s, up to 5 s, x1.5 in sunlight; cooldown from the release
+				return stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()), true) + ", "
+						+ Component.translatable(P + "move.e2mk8_beam", fmt(EraTwoMk8Moves.UNIBEAM_HIT_EVERY / 20.0),
+								fmt(EraTwoMk8Moves.unibeamDamage(true))).getString();
+			}
+			case EraTwoMk8Moves.LANCE_ID -> { // v0.17.7 (user): 10 a damage tick, 15 in sunlight
+				return stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()), true) + ", "
+						+ Component.translatable(P + "move.e2mk8_beam", fmt(EraTwoMk8Moves.LANCE_HIT_EVERY / 20.0),
+								fmt(EraTwoMk8Moves.lanceDamage(true))).getString();
+			}
+			case EraTwoMk8Moves.SUPERNOVA_ID -> { // v0.17.7 (user): ULTIMATE -- a 1.5 s charge, 12 blocks, x1.5 in sunlight
+				return stats(m.damage(), cd, cost, 0f, true) + ", " + Component.translatable(P + "move.e2mk8_supernova",
+						fmt(EraTwoMk8Moves.SUPERNOVA_CHARGE_TICKS / 20.0), fmt(EraTwoMk8Moves.SUPERNOVA_RADIUS),
+						fmt(EraTwoMk8Moves.supernovaDamage(true))).getString();
+			}
+			case EraTwoMk8Moves.DIVE_ID -> { // v0.17.7 (user): 15 + 1.5 a block, max 60
+				return stats(m.damage(), cd, cost, 0f, false) + ", " + Component.translatable(P + "move.e2mk8_dive",
+						fmt(EraTwoMk8Moves.DIVE_PER_BLOCK), fmt(EraTwoMk8Moves.DIVE_MAX_DAMAGE)).getString();
 			}
 			case "mk8_hydraulic_brace" -> {
 				cd = IronManComicMoves.BRACE_COOLDOWN_TICKS;
@@ -455,7 +499,7 @@ public final class IronManSuitPage {
 					? Component.translatable(P + "passive.flight", fmt(suit.flightNormalBps()), fmt(suit.flightSprintBps()))
 					: Component.translatable(P + "passive.flight_hover", fmt(suit.flightNormalBps()))));
 			if (suit.sprintFlight() && com.projecthero.mod.ironman.IronManSprintBoost.supports(suit.id())) { // v0.17.7 (user)
-				out.add(bullet(Component.translatable(P + "passive.sprint_boost",
+				out.add(bullet(Component.translatable(P + (EraTwoMk8Moves.SUIT.equals(suit.id()) ? "passive.e2mk8_escape" : "passive.sprint_boost"),
 						fmt(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(suit.id())))));
 			}
 		} else {

@@ -76,6 +76,14 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 * reverse) -- the game time it started, 0 = not unpacking. Saved and synced; the rack is locked until it is done.
 	 */
 	private long unpackStart;
+	/**
+	 * v0.17.7 (user): a Stark attache case (folded Mk III / Mk V) being racked by the platform's arms
+	 * ({@link PlatformAttacheIntake}) -- the game time it started (0 = none). Saved as its AGE, so a chunk unloaded mid-way
+	 * resumes where it was ({@link #intakePendingAge} holds a loaded age until the level is known). The pieces are already on
+	 * the rack; the rack stays locked until it is done.
+	 */
+	private long intakeStart;
+	private int intakePendingAge = -1;
 	private long lastRegistrySync = Long.MIN_VALUE;
 	/**
 	 * v0.15.20, user request: the racked suit is below max integrity and being repaired -- the welding arms rise out of
@@ -131,6 +139,13 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 		if (be.unpackStart > 0L && level.getGameTime() - be.unpackStart >= UNPACK_TICKS) {
 			be.finishUnpack();
+		}
+		float intake = be.intakeAge(0f); // v0.17.7 (user): the arms racking an attache case
+		if (intake >= 0f) {
+			be.intakeFx(serverLevel, (int) intake);
+			if (intake >= PlatformAttacheIntake.TOTAL) {
+				be.finishIntake(serverLevel);
+			}
 		}
 		String suitId = be.storedSuitId();
 		if (suitId != null) {
@@ -375,7 +390,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			return false;
 		}
 		int idx = slotOf(piece.getType());
-		if (idx < 0 || !pieces.get(idx).isEmpty() || !matchesStoredSuit(piece.suitId())) {
+		if (idx < 0 || locked() || !pieces.get(idx).isEmpty() || !matchesStoredSuit(piece.suitId())) {
 			return false;
 		}
 		pieces.set(idx, stack.split(1));
@@ -421,7 +436,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 */
 	public boolean storeSuitcase(Player player, ItemStack caseStack) {
 		com.projecthero.mod.ironman.suit.PortableForm form = platformForm(caseStack);
-		if (form == null || !matchesStoredSuit(form.suitId())) {
+		if (form == null || locked() || !matchesStoredSuit(form.suitId())) {
 			return false;
 		}
 		String formSuit = form.suitId();
@@ -589,7 +604,160 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 
 	/** v0.15.9: packing or unpacking -- the rack is locked and its suit hidden from calls, the gantry and the menu. */
 	public boolean locked() {
-		return packStart > 0L || unpackStart > 0L;
+		return packStart > 0L || unpackStart > 0L || intaking();
+	}
+
+	// ---------------- v0.17.7 (user): an attache case racked by the arms ----------------
+
+	/** v0.17.7: are the arms racking an attache case right now? */
+	public boolean intaking() {
+		return intakeStart > 0L || intakePendingAge >= 0;
+	}
+
+	/** v0.17.7: ticks into the attache intake (client: with the partial tick), or -1 when none is running. */
+	public float intakeAge(float partialTick) {
+		if (intakePendingAge >= 0 && level != null) {
+			// a loaded (or freshly synced) age: resume from it on this side's clock
+			intakeStart = Math.max(1L, level.getGameTime() - intakePendingAge);
+			intakePendingAge = -1;
+		}
+		if (intakeStart <= 0L || level == null) {
+			return -1f;
+		}
+		return Math.max(0f, level.getGameTime() - intakeStart + partialTick);
+	}
+
+	/**
+	 * v0.17.7 (user): right-click with a Stark attache case -- the case is set down, the arms pick it up, unfold it and clamp the
+	 * pieces onto the rack one by one ({@link PlatformAttacheIntake}). The four real stacks (stamped with the suit's integrity
+	 * and energy by the fold) move onto the rack NOW and the case is used up; the animation only decides what is shown and when
+	 * the rack unlocks, so nothing can be lost or duplicated. Returns null on success, else the lang key saying why not
+	 * (nothing moves): busy, already holding a suit, someone else's case, an empty case.
+	 */
+	public String storeAttache(Player player, ItemStack caseStack) {
+		if (!(caseStack.getItem() instanceof com.projecthero.mod.ironman.item.StarkAttacheItem) || level == null) {
+			return "message.projecthero.suit_platform.attache_busy";
+		}
+		if (locked()) {
+			return "message.projecthero.suit_platform.attache_busy";
+		}
+		if (!isEmptyPlatform()) {
+			return "message.projecthero.suit_platform.attache_occupied";
+		}
+		UUID caseOwner = com.projecthero.mod.ironman.ability.era1.EraOneAttache.owner(caseStack);
+		if (caseOwner != null && !caseOwner.equals(player.getUUID())) {
+			return "message.projecthero.ironman.e1mk3.not_owner";
+		}
+		String suitId = com.projecthero.mod.ironman.ability.era1.EraOneAttache.suitId(caseStack);
+		java.util.List<ItemStack> contents = com.projecthero.mod.ironman.item.SuitcaseContents.nonEmpty(caseStack);
+		if (suitId == null || contents.isEmpty()) {
+			return "message.projecthero.ironman.e1mk3.case_empty";
+		}
+		int seen = 0;
+		for (ItemStack piece : contents) {
+			if (!(piece.getItem() instanceof IronManArmorItem a) || !suitId.equals(a.suitId()) || slotOf(a.getType()) < 0
+					|| (seen & (1 << slotOf(a.getType()))) != 0) {
+				return "message.projecthero.ironman.e1mk3.case_empty";
+			}
+			seen |= 1 << slotOf(a.getType());
+		}
+		for (ItemStack piece : contents) {
+			pieces.set(slotOf(((IronManArmorItem) piece.getItem()).getType()), piece.copyWithCount(1));
+		}
+		if (owner == null) {
+			owner = player.getUUID();
+		}
+		caseStack.shrink(1);
+		player.getInventory().setChanged();
+		intakeStart = Math.max(1L, level.getGameTime());
+		intakePendingAge = -1;
+		afterContentsChanged();
+		return null;
+	}
+
+	/** v0.17.7: the intake is over -- the suit stands on the rack like any racked suit (and starts repairing / charging). */
+	public void finishIntake(ServerLevel level) {
+		if (!intaking()) {
+			return;
+		}
+		intakeStart = 0L;
+		intakePendingAge = -1;
+		afterContentsChanged();
+		level.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SUIT_STORED,
+				net.minecraft.sounds.SoundSource.BLOCKS, 0.9f, 1.0f);
+	}
+
+	/** v0.17.7: gametests -- jump the running intake to {@code age} ticks. */
+	public void setIntakeAgeForTests(int age) {
+		if (intaking() && level != null) {
+			intakeStart = Math.max(1L, level.getGameTime() - age);
+			intakePendingAge = -1;
+		}
+	}
+
+	/** Where (world) rack slot {@code slot}'s piece is clamped on: the front of the racked suit at that piece's height. */
+	private net.minecraft.world.phys.Vec3 rackPoint(double y, double z) {
+		net.minecraft.core.Direction f = getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
+				? getBlockState().getValue(IronManSuitPlatformBlock.FACING) : net.minecraft.core.Direction.NORTH;
+		return new net.minecraft.world.phys.Vec3(worldPosition.getX() + 0.5 + f.getStepX() * z, worldPosition.getY() + 0.2 + y,
+				worldPosition.getZ() + 0.5 + f.getStepZ() * z);
+	}
+
+	/** Rack-frame height (blocks above the pad top) of the middle of each slot's piece on the 0.62-scale rack. */
+	public static final double[] SLOT_HEIGHT = { 1.06, 0.74, 0.42, 0.10 };
+
+	/** v0.17.7: one server tick of the intake's sounds and sparks (everyone near hears / sees them). */
+	private void intakeFx(ServerLevel sl, int age) {
+		net.minecraft.sounds.SoundSource src = net.minecraft.sounds.SoundSource.BLOCKS;
+		if (age == 0) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_IRON.value(), src, 0.7f, 0.8f);
+		} else if (age == PlatformAttacheIntake.REACH - 1) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.NETHERITE_BLOCK_PLACE, src, 0.7f, 1.3f); // set down
+		} else if (age == PlatformAttacheIntake.REACH + 1) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, src, 0.5f, 1.4f); // hatches
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, src, 0.7f, 1.2f);
+		} else if (age == PlatformAttacheIntake.LIFT - 1) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CLAMP, src, 0.7f, 1.3f); // grip
+		} else if (age == PlatformAttacheIntake.LIFT + 1) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, src, 0.8f, 0.95f); // lift
+		} else if (age == PlatformAttacheIntake.OPEN) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CASE_UNFOLD, src, 1.0f, 1.0f); // latches
+		} else if (age == PlatformAttacheIntake.OPEN + 2 || age == PlatformAttacheIntake.OPEN + 4) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN, src, 0.7f,
+					1.25f + (age - PlatformAttacheIntake.OPEN) * 0.05f);
+		} else if (age == PlatformAttacheIntake.SET_HALVES + 1) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, src, 0.6f, 1.1f);
+		} else if (age == PlatformAttacheIntake.PIECES - 1) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CLAMP, src, 0.6f, 0.9f); // halves down
+		} else if (age == PlatformAttacheIntake.CLOSE + 2) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, src, 0.7f, 1.3f); // halves shut
+		} else if (age == PlatformAttacheIntake.CLOSE + 6) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, src, 0.5f, 1.4f); // into the pad
+		}
+		for (int k = 0; k < PlatformAttacheIntake.ORDER.length; k++) {
+			int slot = PlatformAttacheIntake.ORDER[k];
+			if (pieces.get(slot).isEmpty()) {
+				continue;
+			}
+			int start = PlatformAttacheIntake.windowStart(k), place = PlatformAttacheIntake.placeAt(slot);
+			if (age == start) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, src, 0.5f,
+						1.05f + sl.random.nextFloat() * 0.25f); // reach into the case
+			} else if (age == start + 4) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.RELEASE, src, 0.5f, 1.5f); // grip
+			} else if (age == place) {
+				// clamped onto the rack: a weld flash, sparks and the clamp
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CLAMP, src, 0.9f, 1.0f + 0.08f * k);
+				sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE.value(), src, 0.6f, 1.1f);
+				net.minecraft.world.phys.Vec3 at = rackPoint(SLOT_HEIGHT[slot], 0.14);
+				sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 8, 0.12, 0.08, 0.12, 0.08);
+				sl.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 2, 0.05, 0.05, 0.05, 0.01);
+			} else if (age > place && age <= place + 2) {
+				sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, src, 0.12f, 1.7f); // weld hiss
+				net.minecraft.world.phys.Vec3 at = rackPoint(SLOT_HEIGHT[slot], 0.14);
+				sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 3, 0.1, 0.06, 0.1, 0.05);
+			}
+		}
 	}
 
 	/** v0.15.9: the unfold is over -- the Mark 5 stands on the rack like any racked suit. */
@@ -825,6 +993,10 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		if (unpackStart > 0L && isEmptyPlatform()) {
 			unpackStart = 0L; // v0.15.9: nothing left to unfold (cleared out by a command / a test)
 		}
+		if (intaking() && isEmptyPlatform()) {
+			intakeStart = 0L; // v0.17.7: nothing left to rack
+			intakePendingAge = -1;
+		}
 		setChanged();
 		if (level instanceof ServerLevel sl) {
 			syncRegistry(sl);
@@ -940,6 +1112,9 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		packStart = tag.getLong("PackStart");
 		packFor = tag.hasUUID("PackFor") ? tag.getUUID("PackFor") : null;
 		unpackStart = tag.getLong("UnpackStart");
+		// v0.17.7: an attache intake resumes from its saved age (resolved against this side's clock on first use)
+		intakeStart = 0L;
+		intakePendingAge = tag.contains("IntakeAge") ? Math.max(0, tag.getInt("IntakeAge")) : -1;
 		gantryNear = tag.getBoolean("GantryNear"); // v0.16.7
 		boolean wasRepairing = repairing;
 		repairing = tag.getBoolean("Repairing");
@@ -963,6 +1138,10 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 		if (unpackStart > 0L) {
 			tag.putLong("UnpackStart", unpackStart);
+		}
+		if (intaking()) {
+			float age = intakeAge(0f);
+			tag.putInt("IntakeAge", age >= 0f ? (int) age : Math.max(0, intakePendingAge));
 		}
 		if (repairing) {
 			tag.putBoolean("Repairing", true);

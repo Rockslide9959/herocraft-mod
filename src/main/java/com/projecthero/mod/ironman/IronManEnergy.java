@@ -229,9 +229,9 @@ public final class IronManEnergy {
 	public static void flightDrainTick(ServerPlayer player, IronManSuit suit) {
 		if (suit != null && suit.hasReactor() && suit.manualFlight() && com.projecthero.mod.ironman.IronManFlight.isFlying(player)) {
 			float perSecond = player.isSprinting() ? ERA_ONE_SPRINT_FLIGHT_PER_SECOND : ERA_ONE_FLIGHT_PER_SECOND;
-			if (com.projecthero.mod.ironman.ability.IronManSpaceBoost.engagedServer(player)) {
-				// v0.16.7 (user): the Mk VIII Flight Boost -- 2.5x the sprint-flight drain while it runs
-				perSecond = ERA_ONE_SPRINT_FLIGHT_PER_SECOND * com.projecthero.mod.ironman.ability.IronManSpaceBoost.DRAIN_MULTIPLIER;
+			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id())) {
+				// v0.17.7 (user): the Mk VIII's Escape Velocity (the shared sprint boost) burns its own rate (the old Flight Boost is gone)
+				perSecond = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.flightDrainPerSecond(player, perSecond);
 			}
 			if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id())) {
 				// v0.17.7 (user): the Mk VII Silver Centurion drains more (x1.5, the Afterburner 10 a second)
@@ -256,7 +256,10 @@ public final class IronManEnergy {
 			return;
 		}
 		boolean gantry = com.projecthero.mod.ironman.ability.era1.EraOneGantry.onGantryFloor(player);
-		addEnergy(player, suit.id(), gantry ? GANTRY_CHARGE_PER_SECOND : suit.energyRegenPerSecond());
+		// v0.17.7 (user): the Mk VIII's Solar Cells -- x2 in sunlight, x0.5 at night (1 for every other suit)
+		addEnergy(player, suit.id(), gantry ? GANTRY_CHARGE_PER_SECOND
+				: suit.energyRegenPerSecond() * (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id())
+						? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f));
 		if (gantry) {
 			float max = suit.maxIntegrity();
 			float cur = integrity(player, suit.id());

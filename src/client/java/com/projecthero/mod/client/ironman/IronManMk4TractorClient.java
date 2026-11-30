@@ -43,7 +43,8 @@ public final class IronManMk4TractorClient {
 		LocalPlayer p = mc.player;
 		if (p == null || mc.screen != null || yOffset == 0 || !EraOneMk4Moves.SUIT.equals(IronManArmor.wornSuitId(p))
 				&& !com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(IronManArmor.wornSuitId(p)) // v0.17.7: the Mk III's V too
-				&& !com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(IronManArmor.wornSuitId(p))) { // + the Mk VII module
+				&& !com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(IronManArmor.wornSuitId(p)) // + the Mk VII module
+				&& !com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(IronManArmor.wornSuitId(p))) { // + the Mk VIII Gravity Tether
 			return false;
 		}
 		float d = distance(p);

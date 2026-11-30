@@ -10,7 +10,8 @@ import com.projecthero.mod.ironman.RepulsorBoots;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
-import com.projecthero.mod.ironman.ability.IronManSpaceBoost;
+import com.projecthero.mod.ironman.IronManSprintBoost;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
@@ -30,7 +31,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * v0.16.7 (user): the Mk VIII Space Flight Boost ("doubled flight speed while player is sprint flying, it automatically
+ * v0.17.7 (user): the Mk VIII Space armour's Escape Velocity (the shared double-tap sprint boost at 75 b/s; it replaced the
+ * v0.16.7 Flight Boost toggle). Before that: the Mk VIII Space Flight Boost ("doubled flight speed while player is sprint flying, it automatically
  * disables itself after players stop sprint flying, it makes flight cost 2.5x as much energy"), the Hulkbuster's landing
  * animation trigger, and the Mk VIII Thruster Pack's carried slow flight.
  */
@@ -74,72 +76,41 @@ public class IronManBoostLandingPackGameTests implements FabricGameTest {
 		return Math.abs(a - b) < 0.05f;
 	}
 
-	// ------------------------------------------------------------------ Flight Boost
+	// ------------------------------------------------------------------ Escape Velocity (v0.17.7: replaces the Flight Boost toggle)
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightBoostReplacesBoosterRocketsOnX(GameTestHelper h) {
-		h.assertTrue(IronManComicKit.byId("mk7_booster_rockets") == null, "Booster Rockets are gone");
-		h.assertTrue(IronManSpaceBoost.MOVE.equals(IronManComicKit.move("mark_vii", 3, false).id()), "X tap = Flight Boost");
-		h.assertTrue("mk7_meteor_dive".equals(IronManComicKit.move("mark_vii", 3, true).id()), "Shift+X still Meteor Dive");
+	public void flightBoostToggleIsRetiredForEscapeVelocity(GameTestHelper h) {
+		h.assertTrue(IronManComicKit.byId("mk7_booster_rockets") == null && IronManComicKit.byId("mk7_flight_boost") == null,
+				"Booster Rockets and the old Flight Boost toggle are gone");
+		h.assertTrue(EraTwoMk8Moves.DASH_ID.equals(IronManComicKit.move("mark_vii", 3, false).id()), "X tap = Thruster Dash");
+		h.assertTrue(EraTwoMk8Moves.DIVE_ID.equals(IronManComicKit.move("mark_vii", 3, true).id()), "Shift+X = Meteor Dive");
+		h.assertTrue(IronManSprintBoost.speedFor("mark_vii") == EraTwoMk8Moves.ESCAPE_VELOCITY_BPS && EraTwoMk8Moves.ESCAPE_VELOCITY_BPS == 75.0,
+				"Escape Velocity is the shared sprint boost at 75 b/s");
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightBoostDoublesSpeedOnlyWhileSprintFlying(GameTestHelper h) {
+	public void escapeVelocityOnlyWhileSprintFlying(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_vii");
 		IronManSuit suit = IronManSuits.MARK_VII;
-		// armed on the ground: waits, no speed change
-		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, false), "X arms the boost");
-		h.assertTrue(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "armed");
-		IronManSpaceBoost.tick(p);
-		h.assertTrue(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "still armed while not sprint-flying");
-		h.assertFalse(IronManSpaceBoost.engagedServer(p), "not engaged on the ground");
-		// flying, not sprinting: x1
+		h.assertFalse(IronManSprintBoost.request(p), "not on the ground");
 		p.setOnGround(false);
 		IronManFlight.setFlying(p, true);
 		p.setSprinting(false);
-		IronManSpaceBoost.tick(p);
-		h.assertTrue(IronManSpaceBoost.speedMultiplier(TonyStark.state(p), "mark_vii", true, false) == 1.0, "x1 flying slowly");
-		h.assertTrue(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "armed, waiting for sprint flight");
-		// sprint-flying: engaged, x2 -- and only on the Mk VIII
+		h.assertFalse(IronManSprintBoost.request(p), "not flying slowly");
 		p.setSprinting(true);
-		IronManSpaceBoost.tick(p);
-		h.assertTrue(IronManSpaceBoost.engagedServer(p), "engaged sprint-flying");
-		h.assertTrue(IronManSpaceBoost.speedMultiplier(TonyStark.state(p), "mark_vii", true, true) == 2.0, "x2 sprint-flying");
-		h.assertTrue(IronManSpaceBoost.boosting(p), "boosting (either-side check)");
-		h.assertTrue(IronManSpaceBoost.speedMultiplier(TonyStark.state(p), "mark_6", true, true) == 1.0, "never another suit");
+		h.assertTrue(IronManSprintBoost.request(p), "sprint-flying: on");
+		h.assertTrue(EraTwoMk8Moves.escaping(p), "escaping (either-side check)");
+		h.assertTrue(Math.abs(IronManSprintBoost.multiplier(p, suit, true) - 75.0 / 45.0) < 1.0e-6, "75 over the 45 sprint speed");
+		p.setSprinting(false);
+		IronManSprintBoost.tick(p);
+		h.assertFalse(IronManSprintBoost.on(p), "off as soon as sprint flight stops");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightBoostSwitchesItselfOffWhenSprintFlightStops(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_vii");
-		IronManSuit suit = IronManSuits.MARK_VII;
-		p.setOnGround(false);
-		IronManFlight.setFlying(p, true);
-		p.setSprinting(true);
-		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, false), "X while sprint-flying");
-		IronManSpaceBoost.tick(p);
-		h.assertTrue(IronManSpaceBoost.engagedServer(p), "engaged at once");
-		p.setSprinting(false);
-		IronManSpaceBoost.tick(p);
-		h.assertFalse(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "off as soon as sprint flight stops");
-		p.setSprinting(true);
-		IronManSpaceBoost.tick(p);
-		h.assertFalse(IronManSpaceBoost.engagedServer(p), "and it stays off");
-		// X again while armed switches it off by hand (free)
-		h.runAfterDelay(25, () -> h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, false), "re-armed"));
-		h.runAfterDelay(50, () -> {
-			IronManComicRouter.fireForTests(p, suit, 3, false);
-			h.assertFalse(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "X again switches it off");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightBoostDrainsTwoAndAHalfTimes(GameTestHelper h) {
+	public void escapeVelocityDrainsTenASecond(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_vii");
 		IronManSuit suit = IronManSuits.MARK_VII;
 		p.setOnGround(false);
@@ -151,33 +122,29 @@ public class IronManBoostLandingPackGameTests implements FabricGameTest {
 		}
 		float plain = start - IronManEnergy.energy(p, "mark_vii");
 		h.assertTrue(near(plain, IronManEnergy.ERA_ONE_SPRINT_FLIGHT_PER_SECOND), "plain sprint flight: 4/s (" + plain + ")");
-		IronManComicRouter.fireForTests(p, suit, 3, false);
-		IronManSpaceBoost.tick(p);
+		h.assertTrue(IronManSprintBoost.request(p), "Escape Velocity on");
 		float mid = IronManEnergy.energy(p, "mark_vii");
 		for (int i = 0; i < 20; i++) {
 			IronManEnergy.flightDrainTick(p, suit);
 		}
 		float boosted = mid - IronManEnergy.energy(p, "mark_vii");
-		h.assertTrue(near(boosted, plain * 2.5f), "boosted: 2.5x = 10/s (" + boosted + ")");
+		h.assertTrue(near(boosted, EraTwoMk8Moves.ESCAPE_DRAIN_PER_SECOND), "Escape Velocity: 10/s (" + boosted + ")");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightBoostCutsOutOnBrownout(GameTestHelper h) {
+	public void escapeVelocityCutsOutOnBrownout(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_vii");
-		IronManSuit suit = IronManSuits.MARK_VII;
 		p.setOnGround(false);
 		IronManFlight.setFlying(p, true);
 		p.setSprinting(true);
-		IronManComicRouter.fireForTests(p, suit, 3, false);
-		IronManSpaceBoost.tick(p);
-		h.assertTrue(IronManSpaceBoost.engagedServer(p), "engaged");
+		h.assertTrue(IronManSprintBoost.request(p), "on");
 		IronManEnergy.setEnergy(p, "mark_vii", 0f);
-		IronManSpaceBoost.tick(p);
+		IronManSprintBoost.tick(p);
 		h.assertTrue(IronManEnergy.brownedOut(p, "mark_vii"), "browned out");
-		h.assertFalse(IronManSpaceBoost.armed(TonyStark.state(p), "mark_vii"), "the boost is off at 0 energy");
-		h.assertFalse(IronManComicRouter.fireForTests(p, suit, 3, false), "and cannot be armed browned out");
+		h.assertFalse(IronManSprintBoost.on(p), "Escape Velocity is off at 0 energy");
+		h.assertFalse(IronManSprintBoost.request(p), "and cannot come back on browned out");
 		leave(h, p);
 		h.succeed();
 	}
