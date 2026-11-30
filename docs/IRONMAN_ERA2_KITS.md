@@ -4,6 +4,11 @@ Stage 3 (2026-10-22) added the **Mk IX Inferno** kit next to the v0.16.1 Mk VI /
 The **energy + C utility round** (2026-10-22, below) then gave every Era II suit a reactor and a six-key kit, and the
 Silver Centurion its blades. The final key tables for all five suits are in "The five Era II kits (final)".
 
+> **v0.17.7 (user):** the Mk VII Silver Centurion (`mark_6`) rows below are superseded -- it has its own moveset class now
+> (`ability/era1/EraOneMk7Moves`: Repulsor Blast / Pulse Bolt, Tri-Beam Unibeam / Energy Redirect, Afterburner Dash / Chameleon,
+> Pressor Burst / Pulse Barrage, the Blades / Energy Shield / Tractor Beam weapon module on V / Shift+V, C Sentry Mode / hold Reactor
+> Overload). See `docs/IRONMAN_REFERENCE.md` "Mk VII Silver Centurion moveset".
+
 ## Energy + C utility round (v0.16.7 (user), 2026-10-22)
 
 The user: "why do the era 2 armours not have energy like the era 1 armours, all the armours should have energy levels";

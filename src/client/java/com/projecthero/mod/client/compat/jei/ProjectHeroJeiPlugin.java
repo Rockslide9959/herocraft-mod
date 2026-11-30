@@ -256,6 +256,16 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		// v0.17.7 (user): the Stark attache case the Mk III Classic folds into (Shift+C) and unfolds from (right-click)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.stark_attache.jei"));
+		// v0.17.7 (user): the Mk VII Silver Centurion's own moveset -- one info page for its four pieces
+		java.util.List<ItemStack> centurion = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+				centurion.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", t)));
+			}
+		}
+		registration.addItemStackInfo(centurion, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6.modules"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_6.sentry"));
 	}
 
 	@Override

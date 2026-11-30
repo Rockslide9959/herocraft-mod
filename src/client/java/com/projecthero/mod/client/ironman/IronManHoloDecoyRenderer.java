@@ -66,10 +66,13 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 	/** v0.17.7 (user) Mk V Holo Decoy: the Stealth suit's own skin texture (one wide texture for every wearer). */
 	private static final ResourceLocation MK5_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_v.png");
 	private boolean stealth;
+	/** v0.17.7 (user) Mk VII Chameleon Effect decoy: the Silver Centurion's own skin texture, a silver-white cast. */
+	private static final ResourceLocation MK7_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_6.png");
 
 	@Override
 	public void render(IronManHoloDecoyEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-		stealth = entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH;
+		boolean centurion = entity.style() == IronManHoloDecoyEntity.STYLE_CENTURION;
+		stealth = entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH || centurion;
 		float vis = presence(entity, partialTick);
 		if (vis <= 0.02f) {
 			return;
@@ -79,13 +82,13 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 			// shimmer shell a size up that ripples as it walks
 			this.model = wide;
 			float shimmer = 0.5f + 0.5f * Mth.sin((entity.tickCount + partialTick) * 0.45f);
-			tint = argb(0.7f * vis, 0x9FDFFF);
+			tint = argb((centurion ? 0.8f : 0.7f) * vis, centurion ? 0xE8F2FF : 0x9FDFFF);
 			super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
 			pose.pushPose();
 			pose.translate(0, entity.getBbHeight() * 0.5, 0);
 			pose.scale(1.05f, 1.02f, 1.05f);
 			pose.translate(0, -entity.getBbHeight() * 0.5, 0);
-			tint = argb((0.1f + 0.12f * shimmer) * vis, 0xC8F4FF);
+			tint = argb((0.1f + 0.12f * shimmer) * vis, centurion ? 0xFFFFFF : 0xC8F4FF);
 			super.render(entity, yaw, partialTick, pose, tinted(buffers), LightTexture.FULL_BRIGHT);
 			pose.popPose();
 			return;
@@ -123,6 +126,9 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 	public ResourceLocation getTextureLocation(IronManHoloDecoyEntity entity) {
 		if (entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH) {
 			return MK5_SUIT;
+		}
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_CENTURION) {
+			return MK7_SUIT;
 		}
 		return skinOf(entity).texture();
 	}

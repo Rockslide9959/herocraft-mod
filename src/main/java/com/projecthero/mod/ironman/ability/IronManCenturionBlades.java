@@ -30,6 +30,10 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Shift+V</b> -- Blade Whirl: snaps the blades out if they are in, lunges forward, then two full spinning slashes
  *       ({@code move.damage()} each) round you, 4.5 blocks, with knockback.</li>
  * </ul>
+ * <p>v0.17.7 (user): the blades are now one of the Mk VII's three weapon modules ({@code era1.EraOneMk7Moves}: V deploys / retracts
+ * the equipped module and pays its drain, Shift+V cycles Blades / Energy Shield / Tractor Beam) and the Blade Whirl moved to
+ * right-click while they are out; {@link #deploy} / {@link #retract} / {@link #whirl} are its hooks (the V / Shift+V notes above
+ * are the old kit). The melee sweep is unchanged.
  * The blades share the {@code IRON_MAN_BLADES} flag with the old Mark V blades (synced to every viewer).
  */
 public final class IronManCenturionBlades {
@@ -59,18 +63,25 @@ public final class IronManCenturionBlades {
 		return SUIT.equals(IronManArmor.wornSuitId(p)) && IronManBlade.active(p);
 	}
 
-	/** V: deploy (true -- the router pays 10 and starts the 1 s cooldown) or retract (false: free). */
-	static boolean toggle(ServerPlayer p) {
-		if (IronManBlade.active(p)) {
-			p.setAttached(ModAttachments.IRON_MAN_BLADES, false);
-			IronManComicFx.pose(p, IronManAbilityFx.COMIC_BLADE_DEPLOY, DEPLOY_TICKS);
-			IronManSounds.move(p, IronManSounds.BLADE_RETRACT, 0.9f, 0.85f);
-			snikt(p, 1.15f);
-			p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.blades_in"), true);
-			return false;
+	/** v0.17.7 (user) the Mk VII weapon module ({@code era1.EraOneMk7Moves}): slide the blades out. */
+	public static void deploy(ServerPlayer p) {
+		if (!IronManBlade.active(p)) {
+			extend(p, true);
 		}
-		extend(p, true);
-		return true;
+	}
+
+	/** v0.17.7 (user) the Mk VII weapon module: slide the blades back in (free). */
+	public static void retract(ServerPlayer p, boolean announce) {
+		if (!IronManBlade.active(p)) {
+			return;
+		}
+		p.setAttached(ModAttachments.IRON_MAN_BLADES, false);
+		IronManComicFx.pose(p, IronManAbilityFx.COMIC_BLADE_DEPLOY, DEPLOY_TICKS);
+		IronManSounds.move(p, IronManSounds.BLADE_RETRACT, 0.9f, 0.85f);
+		snikt(p, 1.15f);
+		if (announce) {
+			p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.blades_in"), true);
+		}
 	}
 
 	private static void extend(ServerPlayer p, boolean announce) {
@@ -98,8 +109,8 @@ public final class IronManCenturionBlades {
 				net.minecraft.sounds.SoundSource.PLAYERS, 0.3f, pitch + 0.25f);
 	}
 
-	/** Shift+V: the Blade Whirl. */
-	static boolean whirl(ServerPlayer p, float damage) {
+	/** The Blade Whirl (v0.17.7 (user): right-click while the Mk VII's blades module is out). */
+	public static boolean whirl(ServerPlayer p, float damage) {
 		if (!IronManBlade.active(p)) {
 			extend(p, false);
 		}

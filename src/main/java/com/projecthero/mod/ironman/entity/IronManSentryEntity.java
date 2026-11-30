@@ -426,7 +426,7 @@ public class IronManSentryEntity extends Entity {
 		IronManSounds.play(s, IronManSounds.SERVO, 0.7f, 0.8f);
 		if (announce) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.deployed",
-					modeName(s.mode())).withStyle(ChatFormatting.AQUA), true);
+					s.modeLabel()).withStyle(ChatFormatting.AQUA), true);
 		}
 		return s;
 	}
@@ -787,6 +787,54 @@ public class IronManSentryEntity extends Entity {
 		});
 	}
 
+	/** v0.17.7 (user): this sentry's mode name -- the Silver Centurion calls its modes Stay / Defense / Follow. */
+	public Component modeLabel() {
+		if (!centurion()) {
+			return modeName(mode());
+		}
+		return Component.translatable("message.projecthero.ironman.sentry.mode." + switch (mode()) {
+			case DEFENSIVE -> "defense";
+			case FOLLOW -> "follow";
+			default -> "stay";
+		});
+	}
+
+	/**
+	 * v0.17.7 (user) "This suit should have the sentry mode, the suit stays powered on tho and has 3 different modes, stay follow and
+	 * defense": is this the Mk VII Silver Centurion? It keeps the shared sentry (step out, powered, walk back in) with its own rules
+	 * ({@link #tickCenturion}): Stay ({@link #REGULAR}) holds its spot and shoots hostiles that come in range, Follow walks / flies
+	 * after its owner and fights with them, Defense ({@link #DEFENSIVE}) guards its owner -- shoots whatever hurts them or whatever
+	 * they attack and plants itself between them and it. No auto-defend switching (the owner picks the mode).
+	 */
+	public boolean centurion() {
+		return com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId());
+	}
+
+	/** v0.17.7 (user): the next mode (Sneak + right-click, or the Centurion's unsuited C), with its name on the action bar. */
+	public void cycleMode(ServerPlayer owner) {
+		setMode(mode() + 1);
+		endAuto(); // the owner picked a mode: no going back to the pre-fight one
+		target = null;
+		if (mode() == DEFENSIVE) {
+			rescueArmed = owner.getHealth() > RESCUE_HEALTH;
+		}
+		IronManSounds.play(this, IronManSounds.WEAPON_SELECT, 0.8f, 1.0f + mode() * 0.1f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.mode", modeLabel())
+				.withStyle(ChatFormatting.AQUA), true);
+	}
+
+	/**
+	 * v0.17.7 (user) the Centurion's way back in (its plain right-click, or Sneak+C unsuited): within {@link #STEP_REACH} the back
+	 * opens and the owner walks in (the shared step-in). False if it is busy or too far.
+	 */
+	public boolean recall(ServerPlayer owner) {
+		if (phase != PHASE_IDLE || isRemoved() || !canWrap(owner) || owner.distanceTo(this) > STEP_REACH) {
+			return false;
+		}
+		beginStepIn(owner);
+		return true;
+	}
+
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		builder.define(HEAD, ItemStack.EMPTY);
@@ -931,15 +979,16 @@ public class IronManSentryEntity extends Entity {
 			return true;
 		}
 		if (sneak) {
-			setMode(mode() + 1);
-			endAuto(); // the owner picked a mode: no going back to the pre-fight one
-			target = null;
-			if (mode() == DEFENSIVE) {
-				rescueArmed = owner.getHealth() > RESCUE_HEALTH;
+			cycleMode(owner);
+			return true;
+		}
+		if (centurion()) {
+			// v0.17.7 (user): the Silver Centurion's plain right-click walks you straight back in (like the Mk I / Mk II standing suit)
+			if (!recall(owner)) {
+				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.cant_enter")
+						.withStyle(ChatFormatting.RED), true);
+				return false;
 			}
-			IronManSounds.play(this, IronManSounds.WEAPON_SELECT, 0.8f, 1.0f + mode() * 0.1f);
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.mode", modeName(mode()))
-					.withStyle(ChatFormatting.AQUA), true);
 			return true;
 		}
 		boolean open = !isOpen();
@@ -1332,8 +1381,8 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (!crated) {
-			autoDefend(level, owner); // v0.16.7 (user): a crated Hulkbuster stays put in its crate
+		if (!crated && !centurion()) {
+			autoDefend(level, owner); // v0.16.7 (user): a crated Hulkbuster stays put in its crate; v0.17.7: the Centurion's owner picks
 		}
 		int mode = mode();
 		if (owner != null && mode != REGULAR) {
@@ -1352,6 +1401,10 @@ public class IronManSentryEntity extends Entity {
 				walk(Vec3.ZERO);
 				return;
 			}
+		}
+		if (owner != null && centurion()) {
+			tickCenturion(level, owner, mode); // v0.17.7 (user): Stay / Follow / Defense, powered on
+			return;
 		}
 		if (owner == null || mode == REGULAR) {
 			target = null;
@@ -2094,6 +2147,170 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	// ------------------------------------------------------------------ defending
+
+	// ------------------------------------------------------------------ v0.17.7 (user) the Silver Centurion's modes
+
+	private int boltCooldown;
+
+	/**
+	 * One idle tick of a powered Silver Centurion sentry (lit: eyes, reactor and the light block). Stay holds its spot and shoots
+	 * hostiles within {@code SENTRY_STAY_RANGE} of itself; Follow walks / flies after its owner and shoots what threatens them;
+	 * Defense shoots whatever hurts its owner or whatever they attack and plants itself between them. Guns: a Repulsor Blast every
+	 * 1.5 s, a Pulse Bolt every 4 s at a target past 8 blocks, a punch up close (EraOneMk7Moves). Never the owner / squad / pets.
+	 */
+	private void tickCenturion(ServerLevel level, ServerPlayer owner, int mode) {
+		updateLight(level);
+		if (boltCooldown > 0) {
+			boltCooldown--;
+		}
+		if (isOpen()) {
+			walk(Vec3.ZERO); // waiting for its owner to step in
+			faceTowards(owner.position());
+			return;
+		}
+		boolean retarget = target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0;
+		if (mode == REGULAR) {
+			if (retarget || distanceTo(target) > com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE) {
+				target = pickStayTarget(level, owner);
+			}
+			walk(Vec3.ZERO); // Stay: it holds its spot
+		} else {
+			if (retarget) {
+				target = pickGuardTarget(level, owner);
+			}
+			if (mode == DEFENSIVE && target != null && distanceTo(owner) < FLY_RANGE) {
+				bodyBlock(owner, target);
+			} else {
+				follow(level, owner);
+			}
+		}
+		if (target != null) {
+			engageCenturion(level, owner, target);
+		}
+	}
+
+	/** Stay: the hostile nearest the suit within its range that it can see. */
+	private LivingEntity pickStayTarget(ServerLevel level, ServerPlayer owner) {
+		double r = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE;
+		LivingEntity best = null;
+		double bestSq = r * r;
+		for (LivingEntity e : HeroTargets.hostiles(level, owner, HeroTargets.around(position(), r))) {
+			double d = e.distanceToSqr(this);
+			if (d < bestSq && validTarget(owner, e) && canSee(level, e)) {
+				bestSq = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/** Follow / Defense: whoever hurt the owner lately, else what the owner is attacking, else the hostile nearest the owner. */
+	private LivingEntity pickGuardTarget(ServerLevel level, ServerPlayer owner) {
+		LivingEntity hurtBy = owner.getLastHurtByMob();
+		if (hurtBy != null && owner.tickCount - owner.getLastHurtByMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS
+				&& validTarget(owner, hurtBy)) {
+			return hurtBy;
+		}
+		LivingEntity attacking = owner.getLastHurtMob();
+		if (attacking != null && owner.tickCount - owner.getLastHurtMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS
+				&& validTarget(owner, attacking)) {
+			return attacking;
+		}
+		double r = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_GUARD_RANGE;
+		LivingEntity best = null;
+		double bestSq = r * r;
+		for (LivingEntity e : HeroTargets.hostiles(level, owner, HeroTargets.around(owner.position(), r))) {
+			double d = e.distanceToSqr(owner);
+			if (d < bestSq && validTarget(owner, e)) {
+				bestSq = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/** Defense: walk to the spot just off the owner on the threat's side (body-blocking), facing the threat. */
+	private void bodyBlock(ServerPlayer owner, LivingEntity threat) {
+		Vec3 toward = threat.position().subtract(owner.position()).multiply(1, 0, 1);
+		Vec3 spot = toward.lengthSqr() < 1.0e-4 ? owner.position()
+				: owner.position().add(toward.normalize().scale(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BLOCK_GAP));
+		Vec3 go = spot.subtract(position()).multiply(1, 0, 1);
+		walk(go.length() < 0.35 ? Vec3.ZERO : go.normalize().scale(WALK_SPEED * 1.3));
+		faceTowards(threat.position());
+	}
+
+	/** Public for the gametests: the Defense spot for {@code threat} (just off the owner on its side). */
+	public Vec3 blockSpot(ServerPlayer owner, LivingEntity threat) {
+		Vec3 toward = threat.position().subtract(owner.position()).multiply(1, 0, 1);
+		return toward.lengthSqr() < 1.0e-4 ? owner.position()
+				: owner.position().add(toward.normalize().scale(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BLOCK_GAP));
+	}
+
+	private void engageCenturion(ServerLevel level, ServerPlayer owner, LivingEntity t) {
+		faceTowards(t.position());
+		if (fireCooldown > 0 || energy <= 0f) {
+			return;
+		}
+		if (distanceTo(t) <= MELEE_RANGE) {
+			punch(level, owner, t);
+			return;
+		}
+		if (!canSee(level, t)) {
+			return;
+		}
+		Vec3 end = t.position().add(0, t.getBbHeight() * 0.5, 0);
+		Vec3 eye = getEyePosition();
+		Vec3 look = end.subtract(eye).normalize();
+		Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
+		Vec3 origin = eye.add(look.scale(0.6)).add(right.scale(0.35)).add(0, -0.35, 0);
+		if (boltCooldown <= 0 && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_MIN_RANGE) {
+			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.launchBolt(owner, origin, look, 1f);
+			boltCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_TICKS;
+			fireCooldown = MIN_SHOT_COOLDOWN;
+			IronManSounds.play(this, IronManSounds.REPULSOR_CHARGE, 0.7f, 1.6f);
+		} else {
+			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+			for (ServerPlayer viewer : level.players()) {
+				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
+					ServerPlayNetworking.send(viewer, beam);
+				}
+			}
+			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.sentryRepulsor(owner, origin, t);
+			IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 0.95f);
+			fireCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_REPULSOR_TICKS;
+		}
+		shotsFired++;
+		getEntityData().set(SHOTS, getEntityData().get(SHOTS) + 1);
+		firePose = FIRE_POSE_TICKS;
+		getEntityData().set(FIRING, true);
+	}
+
+	/** Gametests: run {@code n} idle ticks of this sentry now (as its owner sees it). */
+	public void idleTicksForTests(int n) {
+		if (!(level() instanceof ServerLevel level)) {
+			return;
+		}
+		for (int i = 0; i < n; i++) {
+			tickCount++;
+			if (fireCooldown > 0) {
+				fireCooldown--;
+			}
+			tickIdle(level, owner(level));
+		}
+	}
+
+	/** Gametests: skip the step-out (the suit closed and idle). */
+	public void finishEjectForTests() {
+		if (phase == PHASE_EJECT && level() instanceof ServerLevel level) {
+			ServerPlayer o = owner(level);
+			if (o != null) {
+				closeAfterEject(o);
+				STEPPING.remove(o.getUUID());
+			}
+			setPhase(PHASE_IDLE);
+			setOpen(false);
+		}
+	}
 
 	/** Whoever hurt the owner most recently (still a threat, in range), else the threat closest to the owner. */
 	private LivingEntity pickTarget(ServerLevel level, ServerPlayer owner) {

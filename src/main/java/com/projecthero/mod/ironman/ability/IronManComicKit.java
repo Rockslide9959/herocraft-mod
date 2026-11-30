@@ -4,6 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
+
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -244,19 +246,33 @@ public final class IronManComicKit {
 				key(en(tap("mk2_wrist_laser", s(5), 18f, Items.REDSTONE), 15f), en(tap("mk2_jarvis_scan", s(15), 0f, Items.SPYGLASS), 10f)),
 				en(tap("mk2_highlight", s(1), 0f, Items.ENDER_EYE), 2f));
 
-		// MK VII SILVER CENTURION (mark_6): pulse storms, ricochets, the chameleon effect and the heavy Unibeam.
+		// MK VII SILVER CENTURION (mark_6): v0.17.7 (user-approved, from the comics) its own moveset -- EraOneMk7Moves (every number a
+		// named constant there). Hits harder than the Mk VI and drains more (about 1.5x the Mk III / Mk VI costs). R Repulsor Blast /
+		// Pulse Bolt, G hold Tri-Beam Unibeam / Energy Redirect, X Afterburner Dash / Chameleon Effect, Z Pressor Burst / Pulse Barrage,
+		// V deploy / retract the weapon module / Shift+V cycle it (Blades, Energy Shield, Tractor Beam), C tap Sentry Mode / hold
+		// Reactor Overload (a HOLD key with no kit cooldown or energy -- each half checks and pays its own). The module's right-click
+		// moves (Blade Whirl, shield block / Shield Bash, tractor grab / throw) and the overload are registered here too, outside the
+		// kit, for their names, energy and drains.
+		en(tap(EraOneMk7Moves.WHIRL_ID, EraOneMk7Moves.WHIRL_COOLDOWN_TICKS, EraOneMk7Moves.WHIRL_DAMAGE, Items.NETHERITE_SWORD), EraOneMk7Moves.WHIRL_ENERGY);
+		en(tap(EraOneMk7Moves.BASH_ID, EraOneMk7Moves.BASH_COOLDOWN_TICKS, EraOneMk7Moves.BASH_DAMAGE, Items.SHIELD), EraOneMk7Moves.BASH_ENERGY);
+		enPerSecond(tap(EraOneMk7Moves.SHIELD_BLOCK_ID, 0, 0f, Items.SHIELD), EraOneMk7Moves.SHIELD_BLOCK_ENERGY_PER_SECOND);
+		enPerSecond(tap(EraOneMk7Moves.TRACTOR_ID, 0, 0f, Items.LEAD), EraOneMk7Moves.TRACTOR_ENERGY_PER_SECOND);
+		en(tap(EraOneMk7Moves.OVERLOAD_ID, EraOneMk7Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraOneMk7Moves.OVERLOAD_ENERGY);
 		kit6("mark_6",
-				key(en(tap("mk6_repulsor", s(0.5), 17f, Items.GLOWSTONE_DUST), 5f), en(tap("mk6_dash", s(7), 22f, Items.FEATHER), 15f)),
-				key(en(tap("mk6_pulse_bolts", s(1.2), 10f, Items.AMETHYST_SHARD), 8f), en(tap("mk6_pulse_storm", s(12), 8f, Items.AMETHYST_CLUSTER), 30f)),
-				key(en(tap("mk6_ricochet", s(6), 20f, Items.PRISMARINE_SHARD), 15f), en(tap("mk6_chameleon", s(20), 0f, Items.GLASS_PANE), 20f)),
-				key(en(tap("mk6_heavy_unibeam", s(12), 40f, Items.BEACON), 40f), en(tap("mk6_unibeam_overcharge", s(25), 75f, Items.END_CRYSTAL), 50f)),
-				// v0.16.7 (user) "the silver centurion armour should have a blade ability": V = Deploy Blades (the mode toggle:
-				// 10 to deploy + 1/s while out) / Shift+V = Blade Whirl (the new attack). IronManCenturionBlades.
-				key(enPerSecond(en(tap("mk6_deploy_blades", s(1), 0f, Items.IRON_SWORD), 10f), 1f),
-						en(tap("mk6_blade_whirl", s(7), 16f, Items.NETHERITE_SWORD), 25f)),
-				// C: tap = Energy Shield (moved off V; 15 s, 25 energy), hold 1 s = Overload Burst (moved off Shift+V; 14 s,
-				// 30 energy) -- both keep their own cooldown / energy in IronManComicMoves.shieldOrBurst
-				reg(new Move("mk6_energy_shield", Input.HOLD, 0, 0f, Items.SHIELD, "mk6_energy_shield")));
+				key(en(tap(EraOneMk7Moves.REPULSOR_ID, EraOneMk7Moves.REPULSOR_COOLDOWN_TICKS, EraOneMk7Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), EraOneMk7Moves.REPULSOR_ENERGY),
+						en(tap(EraOneMk7Moves.PULSE_ID, EraOneMk7Moves.PULSE_COOLDOWN_TICKS, EraOneMk7Moves.PULSE_MAX_DAMAGE, Items.AMETHYST_SHARD), EraOneMk7Moves.PULSE_ENERGY)),
+				key(enPerSecond(en(hold(EraOneMk7Moves.TRI_BEAM_ID, EraOneMk7Moves.TRI_BEAM_COOLDOWN_TICKS, EraOneMk7Moves.TRI_BEAM_DAMAGE, Items.BEACON), EraOneMk7Moves.TRI_BEAM_ENERGY),
+						EraOneMk7Moves.TRI_BEAM_ENERGY_PER_SECOND),
+						en(tap(EraOneMk7Moves.REDIRECT_ID, EraOneMk7Moves.REDIRECT_COOLDOWN_TICKS, EraOneMk7Moves.ABSORB_MAX, Items.END_CRYSTAL), EraOneMk7Moves.REDIRECT_ENERGY)),
+				key(en(tap(EraOneMk7Moves.DASH_ID, EraOneMk7Moves.DASH_COOLDOWN_TICKS, EraOneMk7Moves.DASH_DAMAGE, Items.FIREWORK_ROCKET), EraOneMk7Moves.DASH_ENERGY),
+						en(tap(EraOneMk7Moves.CHAMELEON_ID, EraOneMk7Moves.CHAMELEON_COOLDOWN_TICKS, 0f, Items.GLASS_PANE), EraOneMk7Moves.CHAMELEON_ENERGY)),
+				key(en(tap(EraOneMk7Moves.PRESSOR_ID, EraOneMk7Moves.PRESSOR_COOLDOWN_TICKS, EraOneMk7Moves.PRESSOR_DAMAGE, Items.PISTON), EraOneMk7Moves.PRESSOR_ENERGY),
+						en(tap(EraOneMk7Moves.BARRAGE_ID, EraOneMk7Moves.BARRAGE_COOLDOWN_TICKS, EraOneMk7Moves.BARRAGE_MAX_DAMAGE, Items.AMETHYST_CLUSTER), EraOneMk7Moves.BARRAGE_ENERGY)),
+				// V deploys / retracts the equipped module (pays to deploy, then a second while out); Shift+V cycles Blades -> Energy
+				// Shield -> Tractor Beam
+				key(enPerSecond(en(tap(EraOneMk7Moves.MODULE_ID, EraOneMk7Moves.MODULE_COOLDOWN_TICKS, 0f, Items.IRON_SWORD), EraOneMk7Moves.MODULE_DEPLOY_ENERGY), EraOneMk7Moves.MODULE_ENERGY_PER_SECOND),
+						tap(EraOneMk7Moves.CYCLE_ID, EraOneMk7Moves.CYCLE_COOLDOWN_TICKS, 0f, Items.COMPARATOR)),
+				hold(EraOneMk7Moves.SENTRY_ID, 0, 0f, Items.ARMOR_STAND));
 
 		// MK VIII SPACE (mark_vii): vacuum missiles, the orbital strike, the Flight Boost, the meteor dive, solar power and gravity.
 		kit6("mark_vii",

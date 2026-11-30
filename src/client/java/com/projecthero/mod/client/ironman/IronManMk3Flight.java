@@ -194,13 +194,15 @@ public final class IronManMk3Flight {
 				&& (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, a.suitId, now) > 1.0
 						|| com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, a.suitId, now));
 		boolean boostOn = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player)
+				// v0.17.7 (user): the Mk VII Afterburner (60 b/s)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburning(player));
 		if (jet && !s.jetBoosting) {
 			s.evJetBoost = true;
 			s.jetBoostStart = now;
 		}
 		s.jetBoosting = jet;
-		boolean fovBoost = jet || active && !s.air && a.supersonic;
+		boolean fovBoost = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburning(player));
 		if (fovBoost && !s.fovBoosting) {
 			s.fovBoostStart = now;
 		}

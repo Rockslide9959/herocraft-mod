@@ -1,0 +1,220 @@
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- R: Repulsor Blast x3 into a husk
+		at(t, () -> {
+			suit = "mark_6";
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 6, false);
+			});
+		});
+		at(t + 6, () -> cam(-62f, 5.5f, 2.2f, 1.3f));
+		for (int i = 0; i < 3; i++) {
+			at(t + 12 + i * 12, () -> key(mc, "comic_r", false, true));
+			at(t + 13 + i * 12, () -> key(mc, "comic_r", false, false));
+		}
+		film(mc, "repulsor", t + 8, t + 56);
+		t += 60;
+		// ---- Shift+R: a slow Pulse Bolt to a husk 14 out (side view)
+		at(t, () -> {
+			pitch = 2f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 14, false);
+			});
+		});
+		at(t + 6, () -> camFixed(7.0, 2.5, 7.0, 0, 1.2, 7.0));
+		at(t + 12, () -> key(mc, "comic_r", true, true));
+		at(t + 13, () -> key(mc, "comic_r", true, false));
+		film(mc, "pulse_bolt", t + 8, t + 34);
+		t += 38;
+		// ---- G: Tri-Beam Unibeam held 2.5 s through two husks
+		at(t, () -> {
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 6, false);
+				husk(p, 0.3, 10, false);
+			});
+		});
+		at(t + 6, () -> cam(-55f, 6.0f, 2.4f, 1.3f));
+		at(t + 12, () -> key(mc, "comic_g", false, true));
+		at(t + 62, () -> key(mc, "comic_g", false, false));
+		film(mc, "tri_beam", t + 8, t + 72);
+		t += 76;
+		// ---- Shift+G: Energy Redirect -- a full Absorb bar fired back
+		at(t, () -> {
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 7, false);
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.addAbsorb(p, 50f);
+			});
+		});
+		at(t + 6, () -> cam(-60f, 5.5f, 2.2f, 1.3f));
+		at(t + 14, () -> key(mc, "comic_g", true, true));
+		at(t + 15, () -> key(mc, "comic_g", true, false));
+		film(mc, "energy_redirect", t + 8, t + 36);
+		t += 40;
+		// ---- Z: Pressor Burst into three husks
+		at(t, () -> {
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -1.2, 3, true);
+				husk(p, 1.2, 3.5, true);
+				husk(p, 0, 4.5, true);
+			});
+		});
+		at(t + 6, () -> cam(-70f, 6.5f, 2.5f, 1.0f));
+		at(t + 12, () -> key(mc, "comic_z", false, true));
+		at(t + 13, () -> key(mc, "comic_z", false, false));
+		film(mc, "pressor_burst", t + 8, t + 40);
+		t += 44;
+		// ---- Shift+Z: Pulse Barrage at a line of husks
+		at(t, () -> {
+			pitch = 3f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -2, 10, false);
+				husk(p, 0, 11, false);
+				husk(p, 2, 10, false);
+			});
+		});
+		at(t + 6, () -> cam(-35f, 6.0f, 3.0f, 1.2f));
+		at(t + 12, () -> key(mc, "comic_z", true, true));
+		at(t + 13, () -> key(mc, "comic_z", true, false));
+		film(mc, "pulse_barrage", t + 8, t + 34);
+		t += 38;
+		// ---- X: Afterburner Dash into a husk
+		at(t, () -> {
+			pitch = 2f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 8, false);
+			});
+		});
+		at(t + 6, () -> camFixed(7.0, 2.4, 4.0, 0, 1.0, 4.0));
+		at(t + 12, () -> key(mc, "comic_x", false, true));
+		at(t + 13, () -> key(mc, "comic_x", false, false));
+		film(mc, "afterburner_dash", t + 8, t + 34);
+		t += 38;
+		// ---- Shift+X: Chameleon Effect -- the suit vanishes, a hologram stays, live husks go for it
+		at(t, () -> {
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -4, 7, true);
+				husk(p, 4, 7, true);
+			});
+		});
+		at(t + 6, () -> cam(140f, 8.0f, 3.5f, 1.0f));
+		at(t + 14, () -> key(mc, "comic_x", true, true));
+		at(t + 15, () -> key(mc, "comic_x", true, false));
+		at(t + 20, () -> server(mc, p -> p.connection.teleport(base.getX() + 4.5, base.getY(), base.getZ() - 2.5, 0f, 4f)));
+		film(mc, "chameleon", t + 8, t + 100);
+		t += 104;
+		// ---- V / right-click: Blades out, Blade Whirl
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -1.5, 2, false);
+				husk(p, 1.5, 2.5, false);
+			});
+		});
+		at(t + 6, () -> cam(-60f, 5.0f, 2.0f, 1.1f));
+		at(t + 12, () -> key(mc, "comic_v", false, true));
+		at(t + 13, () -> key(mc, "comic_v", false, false));
+		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, true)));
+		at(t + 32, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, false)));
+		film(mc, "module_blades", t + 8, t + 56);
+		t += 60;
+		// ---- Shift+V to the Energy Shield, raise it (held right-click)
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> reset(p));
+		});
+		at(t + 6, () -> cam(-40f, 4.5f, 1.9f, 1.3f));
+		at(t + 10, () -> key(mc, "comic_v", true, true));
+		at(t + 11, () -> key(mc, "comic_v", true, false));
+		at(t + 16, () -> key(mc, "comic_v", false, true));
+		at(t + 17, () -> key(mc, "comic_v", false, false));
+		at(t + 26, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, true)));
+		at(t + 70, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, false)));
+		film(mc, "module_shield", t + 8, t + 76);
+		t += 80;
+		// ---- Shift+V to the Tractor Beam: grab a husk, lift it, throw it
+		at(t, () -> {
+			pitch = -2f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 6, false);
+			});
+		});
+		at(t + 6, () -> cam(-75f, 7.0f, 2.5f, 1.5f));
+		at(t + 10, () -> key(mc, "comic_v", true, true));
+		at(t + 11, () -> key(mc, "comic_v", true, false));
+		at(t + 14, () -> key(mc, "comic_v", true, true));
+		at(t + 15, () -> key(mc, "comic_v", true, false));
+		at(t + 18, () -> key(mc, "comic_v", false, true));
+		at(t + 19, () -> key(mc, "comic_v", false, false));
+		at(t + 24, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, true)));
+		at(t + 30, () -> pitch = -14f);
+		at(t + 64, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(p, false)));
+		film(mc, "module_tractor", t + 8, t + 90);
+		t += 94;
+		// ---- the HUD: first person, the shield module out, the Absorb bar part full
+		at(t, () -> {
+			pitch = 4f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.addAbsorb(p, 32f);
+			});
+		});
+		at(t + 4, () -> firstPerson());
+		at(t + 8, () -> key(mc, "comic_v", true, true));
+		at(t + 9, () -> key(mc, "comic_v", true, false));
+		at(t + 14, () -> key(mc, "comic_v", false, true));
+		at(t + 15, () -> key(mc, "comic_v", false, false));
+		at(t + 30, () -> shot(mc, "c7hud_shield_absorb"));
+		t += 34;
+		// ---- C: Sentry Mode -- step out, the suit stays powered (Stay), shoots a live husk walking in
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> reset(p));
+		});
+		at(t + 6, () -> camFixed(6.0, 3.5, -5.0, 0, 1.0, 3.0));
+		at(t + 10, () -> key(mc, "comic_c", false, true));
+		at(t + 12, () -> key(mc, "comic_c", false, false));
+		at(t + 60, () -> server(mc, p -> {
+			husk(p, 3, 14, true);
+			p.connection.teleport(base.getX() - 3.5, base.getY(), base.getZ() - 2.5, 0f, 5f);
+		}));
+		film(mc, "sentry_stay", t + 8, t + 160);
+		t += 164;
+		// ---- unsuited C: Defense -- it walks between you and a husk
+		at(t, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p)));
+		at(t + 2, () -> server(mc, p -> {
+			husk(p, 4, 6, true);
+		}));
+		film(mc, "sentry_defense", t + 4, t + 110);
+		at(t + 120, () -> {
+			Runtime.getRuntime().halt(0);
+		});
+	}

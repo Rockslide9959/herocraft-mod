@@ -84,6 +84,7 @@ public final class IronManAbilityVisuals {
 			case 13 -> 5; // v0.16.7 (user) Mk VI Wrist Laser
 			case 15 -> 8; // v0.16.7 (user) Hulkbuster Palm Cannon
 			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
+			case 30 -> 3; // v0.17.7 (user) Mk VII Tri-Beam Unibeam (re-sent every 2 ticks while it fires)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
@@ -152,6 +153,8 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK3_OVERLOAD_CHARGE, IronManAbilityFx.MK4_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk V Stealth moveset (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK5_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					// v0.17.7 (user): the Mk VII Silver Centurion (its overload charge draws like the Mk I's)
+					case IronManAbilityFx.MK7_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
@@ -159,6 +162,8 @@ public final class IronManAbilityVisuals {
 							IronManMk4Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk IV Hydro
 						} else if (IronManAbilityFx.isMkFivePose(play.anim())) {
 							IronManMk5Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
+						} else if (IronManAbilityFx.isMkSevenPose(play.anim())) {
+							IronManMk7Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk VII
 						}
 					}
 				}
@@ -178,6 +183,10 @@ public final class IronManAbilityVisuals {
 		if (IronManMk4Visuals.owns(b.kind())) {
 			// v0.17.7 (user) Mk IV Hydro: the clear air shockwaves, the eel arcs, the tractor beam and the harpoon cable
 			IronManMk4Visuals.beam(vc, glow, pose, b.a(), b.b(), b.kind(), age, b.born(), cam);
+			return;
+		}
+		if (b.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.BEAM_TRI) {
+			IronManMk7Visuals.triBeam(vc, glow, pose, b.a(), b.b(), now, cam); // v0.17.7 (user) Mk VII Tri-Beam Unibeam
 			return;
 		}
 		float width;

@@ -262,7 +262,7 @@ public class IronManV01511GameTests implements FabricGameTest {
 		check(h, IronManSuits.MARK_III, 20.0, 32.0);
 		check(h, IronManSuits.MARK_4, 14.0, 22.0);
 		check(h, IronManSuits.MARK_V, 20.0, 34.0);
-		check(h, IronManSuits.MARK_6, 22.0, 38.0);
+		check(h, IronManSuits.MARK_6, 20.0, 40.0); // v0.17.7 (user): the Mk VII moveset flies 20 / 40
 		check(h, IronManSuits.MARK_VII, 24.0, 44.0);
 		check(h, IronManSuits.MARK_8, 10.0, 10.0);
 		// the Mark 1 glide: 8 b/s, no sprint flight

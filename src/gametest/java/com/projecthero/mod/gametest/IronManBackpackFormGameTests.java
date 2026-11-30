@@ -233,12 +233,15 @@ public class IronManBackpackFormGameTests implements FabricGameTest {
 		p.getInventory().items.set(10, pack(MK8, 500f));
 		wear(p, MK7.suitId());
 		h.assertFalse(PortableDeploy.deploy(p, MK8.suitId()), "not while another suit is worn");
-		// plain C on the worn Mk VII is a kit move now (v0.16.7 (user): tap = Energy Shield, hold = Overload Burst) -- never the fold
+		// plain C on the worn Mk VII is a kit move (v0.17.7 (user): tap = Sentry Mode, hold = Reactor Overload) -- never the fold
 		p.getInventory().items.set(10, ItemStack.EMPTY);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
 		h.assertFalse(PortableDeploy.running(p), "plain C is not the fold");
-		h.assertTrue(IronManArmor.wearingFullSuit(p, MK7.suitId()), "and the suit stays on");
+		java.util.List<com.projecthero.mod.ironman.entity.IronManSentryEntity> sentries = h.getLevel().getEntities(
+				com.projecthero.mod.ironman.entity.IronManEntityTypes.SENTRY, p.getBoundingBox().inflate(8), s -> p.getUUID().equals(s.ownerId()));
+		h.assertTrue(sentries.size() == 1, "the tap stepped out into Sentry Mode instead");
+		sentries.forEach(net.minecraft.world.entity.Entity::discard);
 		run(p);
 		h.assertTrue(count(p, IronManItems.CENTURION_BACKPACK) == 0, "and makes no pack");
 		ServerPlayer q = player(h);

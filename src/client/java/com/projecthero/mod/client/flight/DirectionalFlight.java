@@ -308,6 +308,11 @@ public final class DirectionalFlight {
 				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
 						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
 			}
+			// v0.17.7 (user) Mk VII Silver Centurion: the Afterburner (double-tap sprint while sprint-flying) -- 60 b/s
+			if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id()) && sprint && suit.sprintFlight()
+					&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburning(player)) {
+				return com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburnerTune(suit);
+			}
 			// v0.14.27: per-suit fixed cruise (Mark 1: 8 b/s), no sprint flight, and the Mark 2 supersonic boost (x2)
 			boolean boost =com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), player.level().getGameTime());
 			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(),

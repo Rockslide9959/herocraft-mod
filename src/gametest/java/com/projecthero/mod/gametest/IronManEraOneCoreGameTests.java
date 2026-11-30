@@ -220,7 +220,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertFalse(IronManEnergy.brownedOut(p, "mark_iii"), "back online at 10%");
 		h.assertTrue(IronManEraOne.canPay(p, suit, repulsor), "moves again");
 		// a later suit never pays anything
-		h.assertTrue(IronManEraOne.canPay(p, IronManSuits.MARK_6, IronManComicKit.byId("mk6_repulsor")), "no energy on the Centurion");
+		h.assertTrue(IronManEraOne.canPay(p, IronManSuits.MARK_6, IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.REPULSOR_ID)), "no energy on the Centurion");
 		leave(h, p);
 		h.succeed();
 	}

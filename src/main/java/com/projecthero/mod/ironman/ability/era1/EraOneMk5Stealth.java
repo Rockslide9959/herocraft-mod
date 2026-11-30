@@ -250,6 +250,10 @@ public final class EraOneMk5Stealth {
 		if (frozen(self)) {
 			return true;
 		}
+		// v0.17.7 (user) Mk VII Silver Centurion Radar Stealth: hostiles further than 16 blocks cannot take its wearer
+		if (EraOneMk7Moves.radarHides(self, target)) {
+			return true;
+		}
 		if (!JAMMERS.isEmpty() && !EraOneMk5Moves.boss(self) && self instanceof Enemy) {
 			if (jammed(self) || target instanceof Player tp && shieldedByJammer(tp)) {
 				return true;

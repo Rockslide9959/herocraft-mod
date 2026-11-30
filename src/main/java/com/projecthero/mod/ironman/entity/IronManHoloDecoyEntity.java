@@ -46,6 +46,8 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 	/** v0.17.7 (user): the look -- the Mk II's gold copy of its owner, or the Mk V's stealth-suit hologram (faint cyan shimmer). */
 	public static final int STYLE_GOLD = 0;
 	public static final int STYLE_STEALTH = 1;
+	/** v0.17.7 (user): the Mk VII Silver Centurion's Chameleon Effect decoy (its suit skin, a silver-white cast). */
+	public static final int STYLE_CENTURION = 2;
 	private static final EntityDataAccessor<Integer> STYLE =
 			SynchedEntityData.defineId(IronManHoloDecoyEntity.class, EntityDataSerializers.INT);
 	private static final DustParticleOptions CYAN = new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 0.8f);
@@ -175,7 +177,7 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 			lure();
 		}
 		if (life % 6 == 0 && level() instanceof ServerLevel sl) {
-			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 1, 0.25, 0.6, 0.25, 0.0);
+			sl.sendParticles(style() != STYLE_GOLD ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 1, 0.25, 0.6, 0.25, 0.0);
 		}
 	}
 
@@ -203,7 +205,7 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 		}
 		if (level() instanceof ServerLevel sl) {
 			Vec3 c = position().add(0, 1.0, 0);
-			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, c.x, c.y, c.z, 24, 0.3, 0.6, 0.3, 0.0);
+			sl.sendParticles(style() != STYLE_GOLD ? CYAN : GOLD, c.x, c.y, c.z, 24, 0.3, 0.6, 0.3, 0.0);
 			sl.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 10, 0.25, 0.5, 0.25, 0.03);
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 12, 0.3, 0.6, 0.3, 0.1);
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.7f, 1.7f);
@@ -219,7 +221,7 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 		if (!level().isClientSide && !isRemoved() && level() instanceof ServerLevel sl) {
 			// the blow passes through light: a spark and a flicker, nothing more
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.1);
-			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 6, 0.3, 0.5, 0.3, 0.0);
+			sl.sendParticles(style() != STYLE_GOLD ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 6, 0.3, 0.5, 0.3, 0.0);
 		}
 		return false;
 	}

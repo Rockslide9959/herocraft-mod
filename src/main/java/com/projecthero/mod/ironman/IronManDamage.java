@@ -133,6 +133,9 @@ public final class IronManDamage {
 		}
 		// v0.16.1: the comic Energy Shields / Hydraulic Brace (a share of the hit is stopped outright)
 		float factor = IronManComicState.incomingFactor(player, suit, source);
+		// v0.17.7 (user) Mk VII Silver Centurion: Energy Absorption (energy hits x0.5) and the raised Energy Shield (frontal x0.2);
+		// what they block fills its Absorb bar
+		factor *= com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.incomingFactor(player, suit, source, scaled * factor);
 		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield)
 		if (HulkbusterShield.take(player, suit, source, scaled * factor)) {
 			IronManIntegrity.markCombat(player);

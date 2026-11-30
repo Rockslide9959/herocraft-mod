@@ -1422,7 +1422,15 @@ public final class EraOneMk4Moves {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.tractor_nothing"), true);
 			return false;
 		}
+		latch(p, s, t, SUIT, TRACTOR_ID);
+		return true;
+	}
+
+	/** Take hold of {@code t} for {@code suitId}'s tractor beam, its drain charged under {@code drainId}. */
+	private static void latch(ServerPlayer p, EraOneMk34State.P s, Entity t, String suitId, String drainId) {
 		s.tractorTarget = t.getId();
+		s.tractorSuit = suitId;
+		s.tractorDrainId = drainId;
 		float d = (float) Math.max(TRACTOR_MIN_DISTANCE, Math.min(TRACTOR_MAX_DISTANCE, p.getEyePosition().distanceTo(t.position())));
 		s.tractorDist = d;
 		s.tractorWant = d;
@@ -1431,7 +1439,61 @@ public final class EraOneMk4Moves {
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_TRACTOR, 8);
 		IronManSounds.play(p, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
 		IronManSounds.play(p, IronManSounds.REPULSOR_CHARGE, 0.6f, 1.4f);
+	}
+
+	/**
+	 * v0.17.7 (user) the shared tractor beam for another suit (the Mk VII Silver Centurion's Tractor Beam module): latch onto what
+	 * {@code p} aims at with {@code suit}'s reactor paying {@code drainId}'s per-second cost while it holds. Same reach, hold, scroll
+	 * distance, BeamClash and release rules as the Mk IV's; no Mk IV cooldown. False (nothing latched) if nothing is on the aim, the
+	 * reactor is dry or it already holds something.
+	 */
+	public static boolean tractorGrab(ServerPlayer p, IronManSuit suit, String drainId) {
+		EraOneMk34State.P s = EraOneMk34State.of(p);
+		if (s.tractorTarget >= 0 || suit == null || !IronManEraOne.canPayAmount(p, suit, 0f)) {
+			return false;
+		}
+		Entity t = tractorPick(p);
+		if (t == null) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.tractor_nothing"), true);
+			return false;
+		}
+		latch(p, s, t, suit.id(), drainId);
 		return true;
+	}
+
+	/**
+	 * v0.17.7 (user) the shared tractor beam: let go, flinging what it held along the look at {@code throwSpeed} blocks a tick (0 =
+	 * just drop it). Returns what was thrown, or null if it held nothing.
+	 */
+	public static Entity tractorThrow(ServerPlayer p, double throwSpeed) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		if (s == null || s.tractorTarget < 0) {
+			return null;
+		}
+		Entity t = p.level().getEntity(s.tractorTarget);
+		releaseTractor(p, s, true);
+		if (t != null && throwSpeed > 0.0) {
+			Vec3 v = p.getLookAngle().normalize().scale(throwSpeed).add(0, 0.25, 0);
+			double factor = t instanceof LivingEntity le && com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(le) ? TRACTOR_BOSS_FACTOR : 1.0;
+			t.setDeltaMovement(v.scale(factor));
+			t.hurtMarked = true;
+			t.hasImpulse = true;
+			IronManSounds.play(p, SoundEvents.WIND_CHARGE_BURST.value(), 0.7f, 1.3f);
+		}
+		return t;
+	}
+
+	/** Is {@code p}'s tractor beam (any suit's) holding something? */
+	public static boolean tractorHolding(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s != null && s.tractorTarget >= 0;
+	}
+
+	/** The shared tractor beam keeps running on another suit while that suit is worn, whole and working. */
+	private static boolean sharedTractorUp(ServerPlayer p, EraOneMk34State.P s) {
+		String worn = IronManArmor.wornSuitId(p);
+		return s.tractorSuit != null && !SUIT.equals(s.tractorSuit) && s.tractorSuit.equals(worn) && p.isAlive()
+				&& IronManArmor.hasChestplate(p, worn) && !com.projecthero.mod.ironman.IronManIntegrity.disabled(p, worn);
 	}
 
 	/** The scroll wheel (C2S): the distance the tractor beam holds its target at, clamped to 2..30. */
@@ -1460,7 +1522,9 @@ public final class EraOneMk4Moves {
 		}
 		s.tractorTarget = -1;
 		syncTractor(p, s);
-		cooldown(p, TRACTOR_ID, TRACTOR_COOLDOWN_TICKS);
+		if (s.tractorSuit == null || SUIT.equals(s.tractorSuit)) {
+			cooldown(p, TRACTOR_ID, TRACTOR_COOLDOWN_TICKS); // the Mk IV's own cooldown (the Mk VII module has none)
+		}
 		if (sound) {
 			IronManSounds.play(p, SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.6f);
 		}
@@ -1496,13 +1560,13 @@ public final class EraOneMk4Moves {
 	private static void tickTractor(ServerPlayer p, EraOneMk34State.P s, long now) {
 		ServerLevel level = EraOneMk34Access.level(p);
 		Entity t = level.getEntity(s.tractorTarget);
-		IronManSuit suit = mk4();
+		IronManSuit suit = s.tractorSuit == null ? mk4() : IronManSuits.byId(s.tractorSuit);
 		if (t == null || !t.isAlive() || t.isRemoved() || t.level() != level || t.distanceTo(p) > TRACTOR_RANGE + 2.0
 				|| t instanceof Player pl && (pl.isSpectator() || pl.getAbilities().invulnerable)) {
 			releaseTractor(p, s, true);
 			return;
 		}
-		if (!IronManEraOne.drainTick(p, suit, TRACTOR_ID)) {
+		if (!IronManEraOne.drainTick(p, suit, s.tractorDrainId == null ? TRACTOR_ID : s.tractorDrainId)) {
 			releaseTractor(p, s, true);
 			return;
 		}
@@ -1738,7 +1802,11 @@ public final class EraOneMk4Moves {
 			s.diveActive = false;
 			s.m4cHeld = false;
 			if (s.tractorTarget >= 0) {
-				releaseTractor(p, s, false);
+				if (sharedTractorUp(p, s)) {
+					tickTractor(p, s, now); // v0.17.7 (user): the Mk VII's Tractor Beam module runs on the same beam
+				} else {
+					releaseTractor(p, s, false);
+				}
 			}
 			return;
 		}

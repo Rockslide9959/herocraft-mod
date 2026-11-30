@@ -190,4 +190,14 @@ public final class EraOneMk34Access {
 	public static boolean suited(ServerPlayer p) {
 		return IronManComicState.suited(p);
 	}
+
+	/** v0.17.7 (user) Mk VII Chameleon Effect: the comic cloak (invisible, mobs drop you, any hit you land ends it) for {@code ticks}. */
+	public static boolean cloak(ServerPlayer p, int ticks) {
+		return IronManComicMoves.cloak(p, ticks);
+	}
+
+	/** Is the comic cloak (Chameleon Effect) on? */
+	public static boolean cloaked(ServerPlayer p) {
+		return IronManComicState.cloaked(p);
+	}
 }

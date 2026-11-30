@@ -44,7 +44,7 @@ import net.minecraft.world.phys.AABB;
 public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	private static final String[] SUITS = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" };
 	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 2500f };
-	private static final String[] C_MOVES = { "mk2_highlight", "mk6_energy_shield", "mk7_zero_g_field", "mk9_thermal_siphon",
+	private static final String[] C_MOVES = { "mk2_highlight", com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, "mk7_zero_g_field", "mk9_thermal_siphon",
 			"mk8_hydraulic_brace" };
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -137,13 +137,16 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					}
 					// the Replacement Pod is free (the field repair); the two hold-C keys pay inside (brace / shield / burst)
 					boolean free = "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id())
-							|| "mk6_energy_shield".equals(m.id())
+							// v0.17.7 (user): the Mk VII's C (Sentry Mode free, the overload pays inside) and its module cycle are free
+						|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(m.id())
 							// v0.16.7 (user): the Mk VIII Flight Boost pays through the x2.5 flight drain, not on the press
 							|| com.projecthero.mod.ironman.ability.IronManSpaceBoost.MOVE.equals(m.id());
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
-					h.assertTrue(cost <= 50f && perSecond < 10f, m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
+					// v0.17.7 (user): the Mk VII Tri-Beam is the one heavy held drain ("hits harder ... drains more")
+					h.assertTrue(cost <= 50f && (perSecond < 10f || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id())),
+							m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
 				}
 			}
 		}
@@ -190,12 +193,12 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		for (int i = 0; i < 20; i++) {
 			IronManEnergy.flightDrainTick(p, IronManSuits.MARK_6);
 		}
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), before - 2f), "2 a second hovering (" + IronManEnergy.energy(p, "mark_6") + ")");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), before - 3f), "v0.17.7: the Mk VII drains 3 a second hovering (" + IronManEnergy.energy(p, "mark_6") + ")");
 		p.setSprinting(true);
 		for (int i = 0; i < 20; i++) {
 			IronManEnergy.flightDrainTick(p, IronManSuits.MARK_6);
 		}
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), before - 6f), "4 a second sprint-flying");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), before - 9f), "and 6 a second sprint-flying (x1.5 the Mk III)");
 		leave(h, p);
 		h.succeed();
 	}
@@ -227,8 +230,8 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			h.assertTrue(PortableForms.byId(SUITS[i]) != null, SUITS[i] + " still has a portable form for Shift+C");
 		}
 		h.assertTrue("mk2_wrist_laser".equals(IronManComicKit.move("mark_2", 5, false).id()), "Mk VI V = Wrist Laser");
-		h.assertTrue("mk6_deploy_blades".equals(IronManComicKit.move("mark_6", 5, false).id())
-				&& "mk6_blade_whirl".equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = Deploy Blades / Blade Whirl");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID.equals(IronManComicKit.move("mark_6", 5, false).id())
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = weapon module / cycle (v0.17.7)");
 		h.assertTrue("mk7_singularity".equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = Singularity");
 		h.assertTrue("mk9_molten_lash".equals(IronManComicKit.move("mark_9", 5, true).id()), "Mk IX Shift+V = Molten Lash");
 		h.assertTrue("mk8_palm_cannon".equals(IronManComicKit.move("mark_8", 5, false).id()), "Hulkbuster V = Palm Cannon");
@@ -300,58 +303,50 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.17.7 (user): the Mk VII's C -- held 1 s = Reactor Overload (75 energy, its own cooldown); tap = Sentry Mode (CenturionGameTests). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theCenturionCIsShieldOrOverloadBurst(GameTestHelper h) {
+	public void theCenturionHoldCIsTheReactorOverload(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_6");
-		IronManSuit m6 = IronManSuits.MARK_6;
 		float e0 = IronManEnergy.energy(p, "mark_6");
-		h.assertTrue(IronManComicMoves.centurionCForTests(p, m6, 2), "C tap: Energy Shield");
-		h.assertTrue(IronManComicState.shielded(p), "shield up");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - IronManComicMoves.SHIELD_ENERGY), "paid 25");
-		LivingEntity husk = husk(h, p, 2, 2);
-		h.assertTrue(IronManComicMoves.centurionCForTests(p, m6, IronManComicMoves.SENTRY_HOLD_TICKS + 1), "C held: Overload Burst");
-		h.assertTrue(husk.getHealth() <= HP - IronManComicMoves.BURST_DAMAGE + 0.5f, "the burst hit for 30 (" + husk.getHealth() + ")");
-		h.assertFalse(TonyStark.abilityReady(p, "mark_6", "mk6_overload_burst") || TonyStark.abilityReady(p, "mark_6", "mk6_energy_shield"),
-				"each on its own cooldown");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.cKeyForTests(p, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_HOLD_TICKS + 1), "C held: Reactor Overload");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ENERGY), "paid 75");
+		h.assertFalse(TonyStark.abilityReady(p, "mark_6", com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID), "on its own cooldown");
 		leave(h, p);
 		h.succeed();
 	}
 
 	// ------------------------------------------------------------------ the Silver Centurion's blades
 
+	/** v0.17.7 (user): the blades are the Mk VII's first weapon module -- V deploys (15, then 1.5 a second), sweeps, V stows (free). */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void centurionBladesDeployDrainSweepAndRetract(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_6");
 		IronManSuit m6 = IronManSuits.MARK_6;
+		com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.resetForTests(p);
 		float e0 = IronManEnergy.energy(p, "mark_6");
-		h.assertTrue(IronManComicRouter.fireForTests(p, m6, 5, false), "V deploys the blades");
+		h.assertTrue(IronManComicRouter.fireForTests(p, m6, 5, false), "V deploys the module (the blades)");
 		h.assertTrue(IronManBlade.active(p) && IronManCenturionBlades.out(p), "blades out");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - 10f), "deploying costs 10");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_DEPLOY_ENERGY), "deploying costs 15");
 		for (int i = 0; i < 20; i++) {
+			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.tickForTests(p);
 			IronManBlade.tick(p);
 		}
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - 11f), "then 1 a second (" + IronManEnergy.energy(p, "mark_6") + ")");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_DEPLOY_ENERGY - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ENERGY_PER_SECOND),
+				"then 1.5 a second (" + IronManEnergy.energy(p, "mark_6") + ")");
 		var mod = p.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_blade_strength"));
 		h.assertTrue(mod != null && mod.amount() == IronManBlade.CENTURION_MELEE_BONUS, "+6 melee while out");
-		// a connected swing sweeps the enemies round the target
 		LivingEntity target = husk(h, p, 0, 2);
 		LivingEntity beside = husk(h, p, 1.2, 2.5);
 		IronManCenturionBlades.sweepForTests(p, target);
 		h.assertTrue(beside.getHealth() <= HP - IronManCenturionBlades.SWEEP_DAMAGE + 0.5f, "the sweep slashed the husk beside it");
-		// V again retracts, free
 		var st = TonyStark.state(p).copy();
-		st.abilityReadyAt.clear();
+		st.abilityReadyAt.keySet().removeIf(k -> k.startsWith("mark_6/") && !k.contains("module"));
+		st.abilityReadyAt.remove("mark_6/" + com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID);
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, st);
 		float e1 = IronManEnergy.energy(p, "mark_6");
 		IronManComicRouter.fireForTests(p, m6, 5, false);
-		h.assertFalse(IronManBlade.active(p), "V again retracts them");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e1), "retracting is free");
-		// Shift+V: the Blade Whirl snaps them out
-		h.assertTrue(IronManComicRouter.fireForTests(p, m6, 5, true), "Shift+V: Blade Whirl");
-		h.assertTrue(IronManBlade.active(p), "the whirl deploys the blades");
-		// a brownout retracts them
-		IronManEnergy.setEnergy(p, "mark_6", 0f);
-		h.assertFalse(IronManBlade.active(p), "a brownout pulls the blades in");
+		h.assertFalse(IronManBlade.active(p), "V again stows them");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e1), "stowing is free");
 		leave(h, p);
 		h.succeed();
 	}

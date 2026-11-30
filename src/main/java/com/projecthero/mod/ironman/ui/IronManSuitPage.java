@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -37,7 +38,7 @@ public final class IronManSuitPage {
 	public static final String[] DEFAULT_KEYS = { "R", "G", "X", "Z", "V", "C" };
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
-	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", "mk6_energy_shield", "mk8_hydraulic_brace",
+	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", EraOneMk7Moves.SENTRY_ID, "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
 			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
@@ -255,10 +256,24 @@ public final class IronManSuitPage {
 							stats(0f, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_COOLDOWN_TICKS,
 									com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID);
-				} else if ("mark_6".equals(suit.id())) {
-					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic.mk6_overload_burst"),
-							stats(IronManComicMoves.BURST_DAMAGE, IronManComicMoves.BURST_COOLDOWN_TICKS, IronManComicMoves.BURST_ENERGY, 0f, false),
-							P + "move.mk6_overload_burst");
+				} else if (EraOneMk7Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk VII's C held 1 s = Reactor Overload (its own cooldown / energy); then the sentry's
+					// modes and the right-click moves of each weapon module
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk7Moves.OVERLOAD_ID),
+							stats(0f, EraOneMk7Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk7Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraOneMk7Moves.OVERLOAD_ID);
+					line(out, Component.translatable(P + "move.unsuited", label).getString(),
+							Component.translatable(P + "move.e2mk7_sentry_modes"), Component.translatable(P + "move.free").getString(),
+							P + "move.e2mk7_sentry_modes.desc");
+					for (String id : new String[] { EraOneMk7Moves.WHIRL_ID, EraOneMk7Moves.SHIELD_BLOCK_ID, EraOneMk7Moves.BASH_ID,
+							EraOneMk7Moves.TRACTOR_ID }) {
+						IronManComicKit.Move mm = IronManComicKit.byId(id);
+						line(out, Component.translatable(P + "move.right_click").getString(), Component.translatable(mm.nameKey()),
+								stats(mm.damage(), mm.cooldownTicks(), IronManComicKit.energyCost(id), IronManComicKit.energyPerSecond(id),
+										EraOneMk7Moves.SHIELD_BLOCK_ID.equals(id) || EraOneMk7Moves.TRACTOR_ID.equals(id)),
+								mm.descKey());
+					}
 				} else if ("mark_8".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
 							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
@@ -301,9 +316,9 @@ public final class IronManSuitPage {
 		float cost = IronManComicKit.energyCost(m.id());
 		switch (m.id()) {
 			case "mk2_repulsor" -> cd = suit.repulsorTapCooldownTicks();
-			case "mk6_energy_shield" -> {
-				cd = IronManComicMoves.SHIELD_COOLDOWN_TICKS;
-				cost = IronManComicMoves.SHIELD_ENERGY;
+			case EraOneMk7Moves.SENTRY_ID -> { // v0.17.7 (user): the Mk VII's C tap (Sentry Mode) is free, no cooldown
+				cd = 0;
+				cost = 0f;
 			}
 			case "mk8_hydraulic_brace" -> {
 				cd = IronManComicMoves.BRACE_COOLDOWN_TICKS;

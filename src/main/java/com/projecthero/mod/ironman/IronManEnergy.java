@@ -233,6 +233,10 @@ public final class IronManEnergy {
 				// v0.16.7 (user): the Mk VIII Flight Boost -- 2.5x the sprint-flight drain while it runs
 				perSecond = ERA_ONE_SPRINT_FLIGHT_PER_SECOND * com.projecthero.mod.ironman.ability.IronManSpaceBoost.DRAIN_MULTIPLIER;
 			}
+			if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id())) {
+				// v0.17.7 (user): the Mk VII Silver Centurion drains more (x1.5, the Afterburner 10 a second)
+				perSecond = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.flightDrainPerSecond(player, perSecond);
+			}
 			if (!drainRunning(player, suit.id(), perSecond / 20f)) {
 				com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
 			}

@@ -99,6 +99,7 @@ public final class IronManEraOne {
 			EraOneMk3Moves.init();
 			EraOneMk4Moves.init();
 			EraOneMk5Moves.init();
+			EraOneMk7Moves.init(); // v0.17.7 (user): the Mk VII Silver Centurion (an Era II suit) has its own moveset class too
 		}
 	}
 
@@ -107,6 +108,8 @@ public final class IronManEraOne {
 		bootstrap();
 		EraOneEject.initialize(); // v0.16.7 (user): no fall damage while shot out of the back of an ejected suit
 		EraOneAttache.initialize(); // v0.17.7 (user): the Mk III's attache case unfold
+		EraOneMk7Moves.initialize(); // v0.17.7 (user): the Mk VII Silver Centurion (bolts, module, Afterburner)
+		com.projecthero.mod.network.CenturionActionPayload.registerServer(); // v0.17.7 (user): Mk VII right-click / Afterburner
 	}
 
 	public static boolean has(String moveId) {

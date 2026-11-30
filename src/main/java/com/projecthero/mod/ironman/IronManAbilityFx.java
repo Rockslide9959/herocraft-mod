@@ -330,6 +330,50 @@ public final class IronManAbilityFx {
 		return anim >= MK5_AIR_REPULSOR && anim <= MK5_OVERLOAD_CHARGE;
 	}
 
+	// ---- v0.17.7 (user-approved) Mk VII Silver Centurion moveset (ability.era1.EraOneMk7Moves); client IronManMk7Pose. 270-285.
+	/** R Repulsor Blast: a hard palm snap from the right hand (the left: {@link #MK7_REPULSOR_LEFT}). */
+	public static final int MK7_REPULSOR = 270;
+	public static final int MK7_REPULSOR_LEFT = 271;
+	/** Shift+R Pulse Bolt: the right palm drawn back to the shoulder, then pushed out (a slow lob of plasma). */
+	public static final int MK7_PULSE = 272;
+	/** G Tri-Beam Unibeam (held): chest thrust forward, arms swept back and braced, legs planted. */
+	public static final int MK7_TRI_BEAM = 273;
+	/** Shift+G Energy Redirect: both palms together at the chest, then thrust out. */
+	public static final int MK7_REDIRECT = 274;
+	/** Z Pressor Burst: both palms shoved forward low. */
+	public static final int MK7_PRESSOR = 275;
+	/** Shift+Z Pulse Barrage: both arms sweeping across, palms flaring one after another. */
+	public static final int MK7_BARRAGE = 276;
+	/** X Afterburner Dash: shoulder-first, fists back. */
+	public static final int MK7_DASH = 277;
+	/** Shift+X Chameleon Effect: hands drawn down the chest plate. */
+	public static final int MK7_CHAMELEON = 278;
+	/** V / Shift+V: the module deploy / swap flourish (forearms crossed, then snapped apart). */
+	public static final int MK7_MODULE = 279;
+	/** Energy Shield raised (held): the left forearm up across the face, the right fist back. */
+	public static final int MK7_SHIELD_BLOCK = 280;
+	/** Shield Bash: the left forearm driven forward. */
+	public static final int MK7_SHIELD_BASH = 281;
+	/** Tractor Beam held: the right palm locked out (the Mk IV's {@link #MK4_TRACTOR} pose is used while the beam holds). */
+	public static final int MK7_THROW = 282;
+	/** hold C: the Reactor Overload charge (drawn like the Mk I's). */
+	public static final int MK7_OVERLOAD_CHARGE = 283;
+	public static final int MK7_SHOT_TICKS = 9;
+	public static final int MK7_PULSE_TICKS = 12;
+	public static final int MK7_REDIRECT_TICKS = 14;
+	public static final int MK7_PRESSOR_TICKS = 12;
+	public static final int MK7_BARRAGE_TICKS = 16;
+	public static final int MK7_DASH_TICKS = 10;
+	public static final int MK7_CHAMELEON_TICKS = 12;
+	public static final int MK7_MODULE_TICKS = 10;
+	public static final int MK7_BASH_TICKS = 10;
+	public static final int MK7_THROW_TICKS = 10;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk VII Silver Centurion poses ({@link #MK7_REPULSOR}..{@link #MK7_OVERLOAD_CHARGE})? */
+	public static boolean isMkSevenPose(int anim) {
+		return anim >= MK7_REPULSOR && anim <= MK7_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;

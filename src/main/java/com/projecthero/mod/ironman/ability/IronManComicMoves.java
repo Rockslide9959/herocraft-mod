@@ -47,10 +47,8 @@ public final class IronManComicMoves {
 	public static final int BRACE_TICKS = 5 * 20;
 	/** The Mark 3 / Mark 6 Energy Shields: 75% / 80% of every hit stopped, 6 s. */
 	public static final float MK3_SHIELD_FACTOR = 0.25f;
-	public static final float MK6_SHIELD_FACTOR = 0.2f;
 	public static final int SHIELD_TICKS = 6 * 20;
 	public static final int CLOAK_TICKS = 10 * 20;
-	public static final int CHAMELEON_TICKS = 6 * 20;
 	public static final int GLIDE_TICKS = 10 * 20;
 	/** The Replacement Pod brings back this share of the Hulkbuster's max integrity. */
 	public static final float POD_REPAIR_FRACTION = 0.30f;
@@ -77,7 +75,7 @@ public final class IronManComicMoves {
 	 */
 	static boolean skipsEnergyGate(IronManComicKit.Move m) {
 		// v0.17.7 (user): the Mk I's C pays inside too (tap = Smoke Screen, hold 1 s = Reactor Overload)
-		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id()) || "mk6_energy_shield".equals(m.id())
+		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id())
 				|| "e1mk1_smoke_screen".equals(m.id())
 				|| "e1mk2_ground_pound".equals(m.id()) // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
 				// v0.17.7 round 2 (user): the Mk II's X (Boot Jets + the mid-air re-boost) and Shift+X (tap Magnetic Swing, hold 2 s
@@ -96,13 +94,6 @@ public final class IronManComicMoves {
 				// v0.17.7 (user): the Mk V's C (tap Smoke Pellet, hold Reactor Overload) pays inside
 				|| "e1mk5_smoke_pellet".equals(m.id());
 	}
-
-	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */
-	public static final int SHIELD_COOLDOWN_TICKS = 15 * 20;
-	public static final float SHIELD_ENERGY = 25f;
-	public static final int BURST_COOLDOWN_TICKS = 14 * 20;
-	public static final float BURST_ENERGY = 30f;
-	public static final float BURST_DAMAGE = 30f;
 
 	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
 	public static final int SENTRY_HOLD_TICKS = 20;
@@ -144,7 +135,6 @@ public final class IronManComicMoves {
 				}
 				case "mk2_tractor_beam" -> tractor(p, pressed, d);
 				case "mk8_hydraulic_brace" -> braceOrSentry(p, suit, pressed); // v0.16.7 (user): the Hulkbuster's C
-				case "mk6_energy_shield" -> shieldOrBurst(p, suit, pressed); // v0.16.7 (user): the Silver Centurion's C
 				default -> false;
 			};
 		}
@@ -226,21 +216,12 @@ public final class IronManComicMoves {
 			case "mk5_holo_decoy" -> decoy(p);
 			case "mk5_decoy_swap" -> decoySwap(p);
 			// ---------------- Mark 6 SILVER CENTURION
-			case "mk6_repulsor", "mk7_repulsor" -> {
+			// ---------------- (v0.17.7 (user): the Mark 6 Silver Centurion moved to era1.EraOneMk7Moves)
+			case "mk7_repulsor" -> {
 				IronManComicFx.repulsor(p, d, 50.0, IronManComicFx.BEAM_REPULSOR);
 				yield true;
 			}
-			case "mk6_dash", "mk7_dash" -> IronManDash.start(p, d, 0f, 0);
-			case "mk6_pulse_bolts" -> pulseBolt(p, d, 26f);
-			case "mk6_pulse_storm" -> pulseStorm(p, d);
-			case "mk6_ricochet" -> ricochet(p, d);
-			case "mk6_chameleon" -> cloak(p, CHAMELEON_TICKS);
-			case "mk6_heavy_unibeam" -> unibeam(p, d, 44.0, 1.8, IronManComicFx.BEAM_CHARGED);
-			case "mk6_unibeam_overcharge" -> overcharge(p, d);
-			case "mk6_energy_shield" -> energyShield(p, MK6_SHIELD_FACTOR);
-			case "mk6_overload_burst" -> burst360(p, 8.0, d, 2.0, false);
-			case "mk6_deploy_blades" -> IronManCenturionBlades.toggle(p); // v0.16.7 (user)
-			case "mk6_blade_whirl" -> IronManCenturionBlades.whirl(p, d); // v0.16.7 (user)
+			case "mk7_dash" -> IronManDash.start(p, d, 0f, 0);
 			// ---------------- Mark 7 SPACE
 			case "mk7_vacuum_missiles" -> vacuumMissiles(p, d);
 			case "mk7_orbital_strike" -> orbitalStrike(p, d);
@@ -957,7 +938,7 @@ public final class IronManComicMoves {
 		return true;
 	}
 
-	private static boolean cloak(ServerPlayer p, int ticks) {
+	static boolean cloak(ServerPlayer p, int ticks) {
 		Rt r = IronManComicState.rt(p);
 		r.cloakUntil = p.level().getGameTime() + ticks;
 		p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 10, 0, true, false, false));
@@ -1095,147 +1076,6 @@ public final class IronManComicMoves {
 		level.sendParticles(ParticleTypes.GLOW, p.getX(), p.getY() + 1, p.getZ(), 20, 0.3, 0.7, 0.3, 0.02);
 		IronManSounds.play(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.4f, 1.0f);
 		return true;
-	}
-
-	// ================================================================== MARK 6 SILVER CENTURION
-
-	private static boolean pulseStorm(ServerPlayer p, float damage) {
-		IronManComicFx.pose(p, IronManAbilityFx.MINIGUN, 20);
-		for (int i = 0; i < 8; i++) {
-			IronManComicState.later(p, 1 + i * 2, w -> {
-				if (IronManComicState.suited(w)) {
-					Vec3 from = IronManComicFx.palm(w);
-					Vec3 dir = IronManTargeting.aim(w, from, w.getLookAngle(), 50).add(
-							(w.getRandom().nextDouble() - 0.5) * 0.06, (w.getRandom().nextDouble() - 0.5) * 0.06,
-							(w.getRandom().nextDouble() - 0.5) * 0.06);
-					List<LivingEntity> hits = IronManComicFx.beam(w, from, dir, 50.0, 0.8, false, IronManComicFx.BEAM_PULSE, damage, 0.2);
-					if (!hits.isEmpty()) {
-						stackPulse(w, hits.get(0), 26f);
-					}
-					IronManSounds.play(w, IronManSounds.REPULSOR_ZAP, 0.6f, 1.6f);
-				}
-			});
-		}
-		return true;
-	}
-
-	private static boolean ricochet(ServerPlayer p, float damage) {
-		LivingEntity first = IronManComicFx.target(p, 40.0);
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
-		Vec3 from = RepulsorArm.palm(p, left);
-		IronManComicFx.pose(p, RepulsorArm.pose(left), 10);
-		IronManComicFx.sound(p, IronManSounds.REPULSOR_BLAST, 1.0f, 1.2f);
-		if (first == null) {
-			Vec3 dir = p.getLookAngle();
-			IronManAbilities.broadcastBeam(p, from, from.add(dir.scale(IronManComicFx.wallDistance(p, from, dir, 40))),
-					IronManComicFx.BEAM_REPULSOR);
-			return true;
-		}
-		List<LivingEntity> chain = new ArrayList<>();
-		chain.add(first);
-		LivingEntity cur = first;
-		while (chain.size() < 4) {
-			LivingEntity next = null;
-			double best = 100.0;
-			for (LivingEntity e : IronManComicFx.around(p, IronManComicFx.centre(cur), 10.0)) {
-				if (chain.contains(e)) {
-					continue;
-				}
-				double d2 = e.distanceToSqr(cur);
-				if (d2 < best) {
-					best = d2;
-					next = e;
-				}
-			}
-			if (next == null) {
-				break;
-			}
-			chain.add(next);
-			cur = next;
-		}
-		Vec3 a = from;
-		float dmg = damage;
-		for (LivingEntity e : chain) {
-			Vec3 b = IronManComicFx.centre(e);
-			IronManAbilities.broadcastBeam(p, a, b, IronManComicFx.BEAM_REPULSOR);
-			IronManComicFx.hit(p, e, dmg);
-			IronManComicFx.shove(e, a, 0.6, 0.15);
-			IronManComicFx.level(p).sendParticles(ParticleTypes.ELECTRIC_SPARK, b.x, b.y, b.z, 10, 0.2, 0.2, 0.2, 0.1);
-			a = b;
-			dmg *= 0.85f;
-		}
-		return true;
-	}
-
-	private static boolean overcharge(ServerPlayer p, float damage) {
-		IronManComicFx.pose(p, IronManAbilityFx.UNIBEAM, 36);
-		IronManComicFx.sound(p, IronManSounds.UNIBEAM_CHARGE, 1.2f, 0.7f);
-		for (int i = 0; i < 6; i++) {
-			IronManComicState.later(p, 1 + i * 5, w -> {
-				Vec3 c = IronManComicFx.chest(w);
-				IronManComicFx.level(w).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 10, 0.3, 0.3, 0.3, 0.1);
-				IronManComicFx.level(w).sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 4, 0.5, 0.5, 0.5, -0.05);
-			});
-		}
-		IronManComicState.later(p, 30, w -> {
-			if (!IronManComicState.suited(w)) {
-				return;
-			}
-			Vec3 from = IronManComicFx.chest(w);
-			Vec3 dir = IronManTargeting.aim(w, from, w.getLookAngle(), 50);
-			IronManComicFx.beam(w, from, dir, 50.0, 2.5, true, IronManComicFx.BEAM_MEGA, damage, 2.0);
-			IronManComicFx.sound(w, IronManSounds.REPULSOR_CHARGED_BLAST, 1.4f, 0.5f);
-		});
-		return true;
-	}
-
-	/**
-	 * v0.16.7 (user): the Silver Centurion's C. The press marks the time; the release decides -- under
-	 * {@link #SENTRY_HOLD_TICKS} = Energy Shield, longer = Overload Burst. Each keeps its own cooldown and energy, so one
-	 * cooling down never blocks the other. True when either went off.
-	 */
-	private static boolean shieldOrBurst(ServerPlayer p, IronManSuit suit, boolean pressed) {
-		Rt r = IronManComicState.rt(p);
-		long now = p.level().getGameTime();
-		if (pressed) {
-			r.cPressAt = now;
-			r.cHeld = true;
-			return false;
-		}
-		long at = r.cPressAt;
-		boolean held = r.cHeld;
-		r.cHeld = false;
-		r.cPressAt = 0L; // (a game-time 0 press is real -- the flag says whether C is down)
-		if (!held) {
-			return false;
-		}
-		boolean burst = now - at >= SENTRY_HOLD_TICKS;
-		String key = burst ? "mk6_overload_burst" : "mk6_energy_shield";
-		if (!com.projecthero.mod.ironman.TonyStark.abilityReady(p, suit.id(), key)) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.on_cooldown",
-					String.format(java.util.Locale.ROOT, "%.1f",
-							com.projecthero.mod.ironman.TonyStark.abilityCooldownRemaining(p, suit.id(), key) / 20.0f)), true);
-			return false;
-		}
-		float cost = burst ? BURST_ENERGY : SHIELD_ENERGY;
-		if (!com.projecthero.mod.ironman.ability.era1.IronManEraOne.canPayAmount(p, suit, cost)) {
-			return false;
-		}
-		if (burst) {
-			burst360(p, 8.0, BURST_DAMAGE, 2.0, false);
-		} else {
-			energyShield(p, MK6_SHIELD_FACTOR);
-		}
-		com.projecthero.mod.ironman.TonyStark.triggerCooldown(p, suit.id(), key, burst ? BURST_COOLDOWN_TICKS : SHIELD_COOLDOWN_TICKS);
-		com.projecthero.mod.ironman.ability.era1.IronManEraOne.payAmount(p, suit, cost);
-		return true;
-	}
-
-	/** Gametests: the Silver Centurion's C as a tap ({@code holdTicks} < 20) or a hold. */
-	public static boolean centurionCForTests(ServerPlayer p, IronManSuit suit, int holdTicks) {
-		IronManComicState.rt(p).cPressAt = p.level().getGameTime() - holdTicks;
-		IronManComicState.rt(p).cHeld = true;
-		return shieldOrBurst(p, suit, false);
 	}
 
 	/** A 360-degree burst around the wearer (Overload Burst; Solar Flare also sets fire and blinds). */

@@ -154,6 +154,12 @@ public final class EraOneMk34State {
 		float tractorDist;
 		float tractorWant;
 		int tractorLosLost;
+		/**
+		 * v0.17.7 (user) the shared tractor beam: which suit is holding it (the Mk IV's Shift+V, or the Mk VII Silver Centurion's
+		 * Tractor Beam module -- {@link EraOneMk4Moves#tractorGrab}) and the move id its per-second drain is charged under.
+		 */
+		String tractorSuit = EraOneMk4Moves.SUIT;
+		String tractorDrainId = EraOneMk4Moves.TRACTOR_ID;
 		/** The Mk IV's C (tap Sonar Ping, hold Reactor Overload) -- its own fields (the Mk III's are cleared while it is not worn). */
 		long m4cDownAt;
 		boolean m4cHeld;

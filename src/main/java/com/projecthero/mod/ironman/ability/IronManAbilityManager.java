@@ -96,6 +96,9 @@ public final class IronManAbilityManager {
 		if (!pressed) {
 			return;
 		}
+		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player)) {
+			return; // v0.17.7 (user): your Silver Centurion sentry nearby -- C cycles Stay / Defense / Follow, Sneak+C calls it back in
+		}
 		if (slot == AbilitySlot.SLOT_6) {
 			// "changes 19": plain C auto-equips a full inventory suit; sneak + C opens the picker.
 			// v0.15.7: with the Colantotte Bracelets on, plain C calls the Mark 7

@@ -3573,3 +3573,99 @@ first-person move (Mk I / II / IV / V) or the Centurion blade wins over them.
   (take-off -> hover -> sprint with a bank -> brake for Mk VI / Mk IV / Mk V / Mk VII / Mk VIII / Mk IX / Hulkbuster, the Mk II boot
   jets + glide + re-boost, the Mk I rocket jump + leap, a first-person Mk VII), installer `scratchpad/v0177/im_flight_all_harness.js`,
   encoder `scratchpad/v0177/im_flight_all_films.js` -> `docs/screenshots/v0177/ironman_flight_all/`.
+
+## v0.17.7 -- Mk VII Silver Centurion moveset (user-approved, from the comics)
+
+The Mk VII Silver Centurion (`mark_6`, an Era II suit -- it keeps its backpack fold on Shift+C and is NOT in
+`IronManEraOne.SUITS`) is off the shared comic kit and has its own move class like Marks 1-5: `ability/era1/EraOneMk7Moves`
+(handlers registered through `IronManEraOne.register`, ids `e2mk7_*`, every number a named constant there). The kit row is
+`IronManComicKit` `kit6("mark_6", ...)` (reads those constants). The old comic kit (`mk6_*`: pulse storm, ricochet, heavy Unibeam /
+overcharge, C Energy Shield / Overload Burst, V Deploy Blades / Shift+V Blade Whirl) is gone from the kit, `IronManComicMoves` and
+the lang; old cooldown keys expire, a stale binding resolves by slot. User's rule: hits harder than the Mk VI (Repulsor 14 /
+Laser Slice 18 / Overcharge 40) and drains more -- energy costs are about 1.5x the Mk III / Mk VI equivalents, flight included.
+
+| Key | Move (id) | Numbers | Energy |
+|---|---|---|---|
+| R | Repulsor Blast (`e2mk7_repulsor`) | 17 to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); cd 0.5 s | 12 |
+| Shift+R | Pulse Bolt (`e2mk7_pulse_bolt`) | a virtual plasma bolt (no entity) at 1 b/t, out to 42 blocks: `pulseDamage` 10 at point blank growing linearly to 28 at 30 blocks travelled (capped); cd 2 s | 15 |
+| G | Tri-Beam Unibeam (`e2mk7_tri_beam`, HOLD) | the press pays 15 and lights it; 22 to everything on the line (width 1, pierces) every 10 ticks; 30 energy a second; lets go at 5 s / dry reactor; cd 8 s from the release. `BeamClash.report` every live tick, nothing hit while `locked`; beam kind 30 (`BEAM_TRI`) | 15 + 30/s |
+| Shift+G | Energy Redirect (`e2mk7_energy_redirect`) | fires the whole Absorb bar as one piercing blast (kind 1): damage = what is stored (max 50), empties it; refused on an empty bar (no cost); cd 4 s | 15 |
+| X | Afterburner Dash (`e2mk7_afterburner_dash`) | 1.9 b/t along the look for 8 ticks (grounded: never down); the first thing rammed takes 22 + a shove and ends the dash; cd 4 s | 18 |
+| Shift+X | Chameleon Effect (`e2mk7_chameleon`) | the comic cloak (`EraOneMk34Access.cloak`: Invisibility each tick -- armour hidden by `HumanoidArmorLayerMixin` -- mobs within 32 drop you each tick, any hit you land ends it) for 10 s, plus a standing hologram of the suit where you vanished for 8 s (`IronManHoloDecoyEntity.STYLE_CENTURION`, the mark_6 skin with a silver-white cast; it lures hostiles); cd 25 s | 30 |
+| Z | Pressor Burst (`e2mk7_pressor_burst`) | 7-block 40-degree cone: 15 + shove 2.6 / lift 0.5; cd 5 s | 15 |
+| Shift+Z | Pulse Barrage (`e2mk7_pulse_barrage`) | 6 pulse bolts fanned 5 degrees apart from alternating palms, each the Pulse Bolt scaling x0.6 (6 .. 16.8); cd 10 s | 30 |
+| V | Weapon module (`e2mk7_module`) | deploy / retract the equipped module; deploy pays 15 (router), then 1.5 a second while out (`drainTick`, retracts on a dry reactor); retract free; cd 1 s | 15 + 1.5/s |
+| Shift+V | Cycle module (`e2mk7_module_cycle`) | Blades -> Energy Shield -> Tractor Beam; a deployed module swaps in place for free; action-bar toast "Weapon module: X"; cd 0.5 s | -- |
+| C | Sentry Mode (`e2mk7_sentry`, HOLD, kit cd 0, skips the energy gate like the Era I C keys) | tap: `IronManSentryEntity.deploy` -- step out, the suit stays powered (see below) | free |
+| hold C | Reactor Overload (`e2mk7_reactor_overload`) | held 1 s: the shared Era I overload (next hit x2); own cd 20 s | 75 |
+| Shift+C | fold into the Mk VII Backpack | unchanged (Era II) | -- |
+
+**Right-click with a module out** (client `IronManMk7Client` sends `network.CenturionActionPayload` USE_DOWN / USE_UP while the use key
+is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
+* **Blades** (`IronManCenturionBlades`, now the module's hooks `deploy` / `retract` / `whirl`; the melee sweep 6 within 2.5 and the
+  +6 melee are unchanged): right-click = Blade Whirl (`e2mk7_blade_whirl`, 16 x2 within 4.5, cd 7 s, 30 energy).
+  `IronManBlade.tick` keeps them out only while the Blades module is the deployed one (no drain there any more).
+* **Energy Shield**: held past 5 ticks = raised (`e2mk7_shield_block`, 4 energy a second): 80% of a frontal hit (source position
+  within 90 degrees of the flat look) is blocked and the blocked share fills the Absorb bar; a release before it rose = Shield
+  Bash (`e2mk7_shield_bash`, 16 + shove 1.6 to the first thing within 3.5, cd 3 s, 15 energy). Drawn as a hexagonal light pane over
+  the left forearm (`client.ironman.IronManMk7Visuals`, pose `MK7_SHIELD_BLOCK`).
+* **Tractor Beam**: the shared Mk IV beam -- `EraOneMk4Moves.tractorGrab(p, suit, drainId)` / `tractorThrow(p, speed)` (generalised:
+  `EraOneMk34State.P.tractorSuit` / `tractorDrainId`; same 30-block reach, scroll distance (`IronManMk4TractorClient` now scrolls in
+  the Mk VII too; the distance stays synced under `mark_4/e1mk4_tractor_dist`), BeamClash, line-of-sight / range release; no Mk IV
+  cooldown for the Mk VII; it keeps ticking from the Mk IV tick's inactive branch while its own suit is worn). Press grabs, release
+  throws at 1.8 b/t (bosses x0.2). 6 energy a second while it holds (`e2mk7_tractor`).
+
+**Passives:**
+* **Energy Absorption** (`EraOneMk7Moves.incomingFactor`, called by `IronManDamage.onAllowDamage` after the comic factors): `energyDamage`
+  = fire / explosion / lightning tags, magic, indirect magic, dragon breath, sonic boom, the mod's `omega_beam` / `sentry_light` /
+  `shazam_lightning` / `alien_fire` types, any attacker that reported a beam to BeamClash within 2 ticks, and a suited Tony Stark hitting
+  from beyond 4.5 blocks without a projectile entity (repulsors). x0.5; everything blocked (and the shield's 80%) fills the **Absorb**
+  bar, max 50, synced `mark_6/e2mk7_absorb` (tenths).
+* **Radar Stealth**: `radarHides` in `EraOneMk5Stealth.refusesTarget` (the `Mob.setTarget` hook) refuses a hostile (`Enemy`), non-boss
+  mob more than 16 blocks away; every 10 ticks such mobs already on him drop him. Bosses keep the shared threat table (my call).
+* **Flight**: `IronManSuits` 20 b/s, 40 sprinting (max 40). **Afterburner**: a double tap of the physical sprint key within 7 ticks while
+  sprint-flying out of the water (`IronManMk7Client`, the Hydro Boost's gesture) -> `CenturionActionPayload.AFTERBURNER` ->
+  `requestAfterburner` (re-checked) sets `mark_6/e2mk7_afterburner`; `DirectionalFlight` uses `afterburnerTune` (60 b/s); it ends with
+  the sprint flight / water / landing. Look: the shared Mk III flight boost weight and FOV kick (`IronManMk3Flight`), HUD
+  "AFTERBURNER" in the boost tag slot. Drain (`IronManEnergy.flightDrainTick` -> `flightDrainPerSecond`): the Mk III's x1.5 (3/s,
+  6/s sprinting), 10/s on the Afterburner.
+* Melee 9 (unchanged `.strength(9)`), Resistance I, self-repair 8/s as before.
+
+**Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the usual back-opens walk-out); it
+stays powered (eyes / reactor lit by the renderer while powered, a light block) and runs `tickCenturion` instead of the shared idle:
+* **Stay** (`REGULAR`): holds its spot, shoots the nearest visible hostile within 20 of itself.
+* **Follow**: the shared follow (walk / fly / teleport) and fights: whoever hurt the owner lately, else what the owner attacked
+  (`getLastHurtMob`), else the hostile nearest the owner within 16.
+* **Defense** (`DEFENSIVE`): the same targets; within 12 of the owner it walks to the spot 1.6 blocks off the owner on the threat's side
+  (body-blocking, `blockSpot`), else follows.
+* Guns: a Repulsor Blast (17, credited to the owner, drawn as the sentry's repulsor beam) every 1.5 s, a full Pulse Bolt every 4 s at
+  a target past 8 blocks, a punch up close. Never the owner / squad / pets (`HeroTargets.isHostile` + `AbilityHelpers.hurt`). No
+  auto-defend switching for the Centurion (the owner picks). The boss threat table is not used (it does not fit a player-owned
+  sentry).
+* **Controls (my picks)**: Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
+  you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
+  64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you walk in, further it switches
+  to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
+  backpack, the bracelets, the glasses picker). Mode names on the action bar: `message.projecthero.ironman.sentry.mode.stay /
+  defense / follow`.
+
+**Poses** `IronManAbilityFx.MK7_*` 270-283 (`isMkSevenPose`; 260-269 left free for the Mk VI branch): client `IronManMk7Pose` (hard palm
+snaps, the lobbed pulse bolt, the braced Tri-Beam chest thrust, palms-together redirect, two-palm pressor, barrage sweep, shoulder-first
+dash, chameleon hand sweep, module flourish, raised forearm / bash, tractor throw, the Mk I-style overload charge); FX
+`IronManMk7Visuals` (the Tri-Beam: a core plus three beams on a turning triangle, the triangle's rim at the chest; the arm shield).
+The tractor hold reuses the Mk IV's `MK4_TRACTOR` pose. No new first-person hands (the Centurion blade hands are unchanged).
+
+**HUD / pages:** concept A HUD (`IronManHud`): an ice-blue **Absorb** Meter row under Reactor (always shown in the Mk VII, white when
+full); the V box shows the equipped module's icon (sword / shield / lead) with a BLADES / SHIELD / TRACTOR tag, lit while it is out (an
+ice wash while the shield is raised); the C box fills over the 1 s hold with the overload's cooldown on its lower bar; Alt row
+"Sentry Mode / hold: Reactor Overload"; AFTERBURNER tag. I page / Guidebook (`IronManSuitPage`, from the kit): the hold-C overload, an
+"[Unsuited: C] Sentry Modes" line and the four right-click module moves with their stats; lore / passive / hud / tips / guide body /
+the spec-sheet special rewritten. JEI: an info page on the four Mk VII pieces (`projecthero.jei.ironman_mark_6*`).
+
+**Tests:** `IronManCenturionGameTests` (kit numbers above the Mk VI and >= 1.5x the Mk III costs; flight 20 / 40 and the 3 / 6 / 10
+drains; Repulsor 17; Pulse Bolt ~10 at 3 blocks, ~25 after 26 blocks, barrage 60%; Tri-Beam 2 x 22 in 11 ticks + its drain +
+BeamClash report + cooldown on release; fire halved filling the bar, punches not, cap 50, Redirect 50 and empty-bar refusal; module
+cycle / deploy / swap in place / stow; shield 0.2 frontal + fill, nothing from behind; Radar Stealth; sentry Stay holds and shoots,
+Follow follows, Defense targets the owner's attacker with its block spot between). Updated: `IronManEraTwoEnergyGameTests`,
+`IronManComicV0161GameTests`, `IronManEraOneCoreGameTests`, `IronManMk9KitGameTests`, `IronManV01511GameTests`,
+`IronManBackpackFormGameTests`.

@@ -76,8 +76,11 @@ public final class IronManBlade {
 				&& IronManArmor.canOperate(player)
 				&& IronManEnergy.energy(player, worn) > 0f
 				&& !TonyStark.overloaded(player);
-		if (want && centurion && !com.projecthero.mod.ironman.ability.era1.IronManEraOne.drainTick(player,
-				com.projecthero.mod.ironman.suit.IronManSuits.byId(worn), "mk6_deploy_blades")) {
+		// v0.17.7 (user): the Mk VII's blades are a weapon module now -- EraOneMk7Moves drains the module (and retracts it on a dry
+		// reactor); here they only stay out while that module is the deployed one
+		if (want && centurion && !(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOut(player)
+				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.module(player)
+						== com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_BLADES)) {
 			want = false;
 		}
 		float bonus = centurion ? CENTURION_MELEE_BONUS : MELEE_BONUS;

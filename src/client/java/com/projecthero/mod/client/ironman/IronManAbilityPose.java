@@ -105,6 +105,10 @@ public final class IronManAbilityPose {
 			IronManMk5Pose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk V Stealth moveset's own poses
 			return;
 		}
+		if (IronManAbilityFx.isMkSevenPose(p.anim())) {
+			IronManMk7Pose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk VII Silver Centurion moveset's own poses
+			return;
+		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;
 		float aimY = m.head.yRot;
 		switch (p.anim()) {
