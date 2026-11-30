@@ -69,7 +69,7 @@ public final class IronManDiveHandsHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			String[] f = Files.readString(flag).trim().split("\|");
+			String[] f = Files.readString(flag).trim().split("[|]");
 			out = new File(f[0]);
 			prefix = f.length > 1 ? f[1] : "after";
 		} catch (Exception e) {
