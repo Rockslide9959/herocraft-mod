@@ -1,0 +1,413 @@
+// TEMP-HARNESS copy (v0.17.7 Max Steel revamp: the Turbo Mode wheel and each mode's moves). To use:
+//   node scratchpad/v0177/maxsteel_harness.js install
+//   write run/maxsteel.flag = "maxsteel_out"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/maxsteel_film.js
+//   node scratchpad/v0177/maxsteel_harness.js remove
+// Moves are fired through AbilityRouter.handleInput (the real key path); modes are picked through MaxSteelModes.select (the wheel's server path).
+
+// ===== MaxSteelFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.maxsteel.MaxSteel;
+import com.projecthero.mod.maxsteel.MaxSteelMode;
+import com.projecthero.mod.maxsteel.MaxSteelModes;
+import com.projecthero.mod.maxsteel.MaxSteelTransform;
+import com.projecthero.mod.maxsteel.data.MaxSteelState;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Max Steel revamp. Enabled by run/maxsteel.flag. */
+public final class MaxSteelFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int film0 = -1, filmEnd = -1;
+	private static String filmDir = "film";
+	private static float camAngle, camDist, camH, camLookAhead, camLookH = 1.1f;
+	private static boolean camOn, camFollow;
+	private static float faceYaw = 0f, facePitch = 8f;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("maxsteel.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MaxSteelFilmHarness::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> placeCam(mc));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "maxsteel-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		new File(out, "screenshots/" + name + ".png").getParentFile().mkdirs();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam3(float angle, float dist, float h, float lookAhead, float lookH, boolean follow) {
+		camAngle = angle;
+		camDist = dist;
+		camH = h;
+		camLookAhead = lookAhead;
+		camLookH = lookH;
+		camOn = true;
+		camFollow = follow;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		placeCam(mc);
+	}
+
+	private static void fp() {
+		camOn = false;
+		camPose = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	public static volatile double[] camPose;
+
+	private static void placeCam(Minecraft mc) {
+		if (!camOn || mc.player == null || mc.level == null || base == null) {
+			camPose = null;
+			return;
+		}
+		Vec3 c = camFollow ? mc.player.position() : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+		double r = Math.toRadians(camAngle);
+		Vec3 eye = c.add(Math.sin(r) * camDist, camH, Math.cos(r) * camDist);
+		Vec3 look = c.add(0, camLookH, camLookAhead);
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+		float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(faceYaw);
+		p.yRotO = faceYaw;
+		p.setXRot(facePitch);
+		p.xRotO = facePitch;
+		p.yHeadRot = faceYaw;
+		p.yHeadRotO = faceYaw;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		for (int x = -16; x <= 16; x++) {
+			for (int z = -10; z <= 40; z++) {
+				level.setBlock(base.offset(x, -1, z), (x + z) % 2 == 0 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.POLISHED_ANDESITE.defaultBlockState(), 3);
+			}
+		}
+		// a pool for Scuba, off to the side (x 6..12, z 4..12, 3 deep)
+		for (int x = 6; x <= 12; x++) {
+			for (int z = 4; z <= 12; z++) {
+				for (int y = -3; y <= -1; y++) {
+					level.setBlock(base.offset(x, y, z), Blocks.WATER.defaultBlockState(), 3);
+				}
+			}
+		}
+		p.getInventory().clearContent();
+		MaxSteel.bond(p);
+		MaxSteelTransform.beginSuitUp(p, false);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void energy(ServerPlayer p) {
+		MaxSteelState s = MaxSteel.state(p).copy();
+		s.turboEnergy = 250f;
+		s.lockoutUntil = 0L;
+		s.abilityReadyAt.clear();
+		MaxSteel.save(p, s);
+	}
+
+	/** Back to the start: every old mob gone, full energy, no cooldowns, standing at the base in Base mode. */
+	private static void reset(ServerPlayer p, double x, double z) {
+		ServerLevel level = p.serverLevel();
+		for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(base).inflate(64))) {
+			m.discard();
+		}
+		MaxSteelModes.exitToBase(p, false);
+		energy(p);
+		p.removeAllEffects();
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 0f, 8f);
+	}
+
+	private static Husk husk(ServerPlayer p, double x, double y, double z) {
+		ServerLevel level = p.serverLevel();
+		Husk h = new Husk(EntityType.HUSK, level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+		h.setHealth(250);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		level.addFreshEntity(h);
+		return h;
+	}
+
+	private static void group(ServerPlayer p) {
+		husk(p, 0.0, 0, 2.6);
+		husk(p, 1.8, 0, 4.0);
+		husk(p, -1.8, 0, 4.4);
+		husk(p, 0.6, 0, 7.0);
+	}
+
+	/** A key through the real router: press, then release {@code holdTicks} later (0 = a tap, released at once). */
+	private static void key(Minecraft mc, int at, int slot, int holdTicks) {
+		at(at, () -> server(mc, p -> com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, true)));
+		at(at + Math.max(0, holdTicks), () -> server(mc, p -> com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, false)));
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = dir;
+		});
+	}
+
+	private static void report(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder b = new StringBuilder("[HARNESS] " + what + ": mode=" + MaxSteel.mode(p) + " energy="
+					+ Math.round(MaxSteel.state(p).turboEnergy) + " husk damage:");
+			for (Husk h : p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(48))) {
+				b.append(String.format(" %.0f", 250 - h.getHealth()));
+			}
+			System.out.println(b);
+		});
+	}
+
+	/** One mode segment: reset, pick the mode on the wheel's server path, a group of husks, the camera, then the moves. */
+	private static int segment(Minecraft mc, int t, MaxSteelMode mode, double sx, double sz, int length, int[][] keys, float camAngle) {
+		final int t0 = t;
+		at(t0, () -> {
+			faceYaw = 0f;
+			facePitch = 8f;
+			server(mc, p -> {
+				reset(p, sx, sz);
+				if (mode != MaxSteelMode.BASE) {
+					System.out.println("[HARNESS] select " + mode + ": " + MaxSteelModes.select(p, mode));
+				}
+				group(p);
+			});
+		});
+		at(t0 + 2, () -> cam3(camAngle, 5.2f, 2.0f, 2.5f, 1.0f, true));
+		film(t0 + 8, t0 + 8 + length, "film_" + mode.lower());
+		for (int[] k : keys) {
+			key(mc, t0 + 14 + k[0], k[1], k[2]);
+		}
+		at(t0 + 8 + length - 1, () -> report(mc, mode.lower()));
+		return t0 + 8 + length + 4;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- 0. the wheel: let the suit settle, open the Turbo Mode wheel, hover each mode for a still, then a short film sweep
+		at(t, () -> server(mc, p -> {
+			energy(p);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+		}));
+		at(t + 2, () -> cam3(160f, 4.0f, 1.6f, 0.0f, 1.1f, true));
+		at(t + 30, () -> {
+			com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen.stayOpen = true;
+			com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen.forceHover = -1;
+			mc.setScreen(new com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen());
+		});
+		for (int i = 0; i < 8; i++) {
+			final int hover = i;
+			at(t + 40 + i * 6, () -> com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen.forceHover = hover);
+			at(t + 44 + i * 6, () -> shot(mc, "wheel_" + hover + "_" + MaxSteelMode.WHEEL[hover].lower()));
+		}
+		film(t + 38, t + 90, "film_wheel");
+		at(t + 92, () -> {
+			com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen.stayOpen = false;
+			com.projecthero.mod.client.maxsteel.MaxSteelModeWheelScreen.forceHover = -1;
+			mc.setScreen(null);
+		});
+		t += 96;
+		// slots: 1 R, 2 G, 3 X, 4 Z, 5 V, 6 C. {delay, slot, hold}
+		t = segment(mc, t, MaxSteelMode.BASE, 0, 0, 70, new int[][] { { 0, 2, 0 }, { 8, 2, 0 }, { 16, 2, 0 }, { 30, 4, 0 }, { 46, 6, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.STRENGTH, 0, 0, 70, new int[][] { { 0, 2, 0 }, { 20, 4, 0 }, { 40, 6, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.SPEED, 0, 0, 70, new int[][] { { 0, 2, 0 }, { 20, 4, 0 }, { 42, 6, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.FLIGHT, 0, -2, 80, new int[][] { { 4, 6, 0 }, { 26, 4, 0 }, { 50, 2, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.STEALTH, 0, 0, 60, new int[][] { { 0, 6, 0 }, { 18, 2, 0 }, { 34, 4, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.CANNON, 0, -2, 110, new int[][] { { 0, 2, 30 }, { 44, 6, 22 }, { 86, 4, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.SPIKE, 0, -2, 70, new int[][] { { 0, 2, 0 }, { 16, 4, 0 }, { 38, 6, 0 } }, 150f);
+		t = segment(mc, t, MaxSteelMode.SCUBA, 0, -2, 70, new int[][] { { 0, 4, 0 }, { 16, 6, 0 }, { 40, 2, 0 } }, 150f);
+		final int end = t;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MaxSteelFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, MaxSteelFilmHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			server(mc, p -> p.setHealth(p.getMaxHealth()));
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s >= film0 && s < filmEnd) {
+			shot(mc, String.format(filmDir + "/f%03d", s - film0));
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("MAXSTEEL_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/MaxSteelFilmHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the MaxSteelFilmHarness's camera. */
+@Mixin(Camera.class)
+public abstract class MaxSteelFilmHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.MaxSteelFilmHarness.camPose;
+		if (c != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

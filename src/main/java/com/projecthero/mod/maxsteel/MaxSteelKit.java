@@ -396,7 +396,7 @@ public final class MaxSteelKit {
 	/** The first enemy in front within {@code range} (crosshair ray, then a short cone fallback). */
 	static LivingEntity front(ServerPlayer p, double range) {
 		LivingEntity hit = AbilityHelpers.raycastEntity(p, range);
-		if (hit != null) {
+		if (hit != null && !isDecoy(hit)) {
 			return hit;
 		}
 		Vec3 eye = p.getEyePosition();
@@ -404,6 +404,9 @@ public final class MaxSteelKit {
 		LivingEntity best = null;
 		double bestDot = 0.8;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, eye, range)) {
+			if (isDecoy(e)) {
+				continue;
+			}
 			Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
 			double d = to.normalize().dot(look);
 			if (d > bestDot && p.hasLineOfSight(e)) {
@@ -412,6 +415,11 @@ public final class MaxSteelKit {
 			}
 		}
 		return best;
+	}
+
+	/** Max Steel's own (or anyone's) holographic decoy is never a target -- moves look past it. */
+	private static boolean isDecoy(LivingEntity e) {
+		return e instanceof com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity;
 	}
 
 	private static Vec3 flatLook(ServerPlayer p) {
@@ -866,7 +874,7 @@ public final class MaxSteelKit {
 			e.push(0, 0.5, 0);
 		}
 		ServerLevel level = p.serverLevel();
-		level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + 0.2, c.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y + 0.6, c.z, 1, 0, 0, 0, 0); // blue-teal, not grey smoke (Max Steel stays blue)
 		ring(level, c, MaxSteelConfig.CANNON_SLAM_RADIUS);
 		ring(level, c, MaxSteelConfig.CANNON_SLAM_RADIUS * 0.6);
 		AbilityHelpers.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.9f, 0.8f);
@@ -941,7 +949,8 @@ public final class MaxSteelKit {
 		p.hurtMarked = true;
 		p.resetFallDistance();
 		ServerLevel level = p.serverLevel();
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 3, 0.8, 0.5, 0.8, 0); // blue-teal, not grey smoke (Max Steel stays blue)
+		ring(level, c.add(0, -0.9, 0), MaxSteelConfig.CANNONBALL_RADIUS);
 		blueBurst(level, c, 40, 1.2);
 		AbilityHelpers.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 1.1f, 0.9f);
 	}
