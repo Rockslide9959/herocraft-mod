@@ -155,10 +155,6 @@ public final class TonyStarkState {
 	public transient boolean transitionUp = true;
 	/** bitmask of armour slots still to equip/remove this sequence (bit 0 HEAD .. bit 3 FEET). */
 	public transient int transitionMask = 0;
-	/** "changes 15": this suit-down folds the pieces into the Mark V Suitcase item instead of the inventory. */
-	public transient boolean transitionToCase = false;
-	/** "changes 15": this suit-up materialises the pieces from the Mark V Suitcase, not the inventory. */
-	public transient boolean transitionFromCase = false;
 	/** v0.14.21: suit-down pieces whose plates are breaking away right now, removed once their release finishes (bit 0 HEAD .. 3 FEET). */
 	public transient int transitionReleaseMask = 0;
 	/** v0.14.27: the pieces a sequential (3 s per piece) suit-up planned at its start (bit 0 HEAD .. 3 FEET); 0 = none. */
@@ -170,8 +166,6 @@ public final class TonyStarkState {
 	 * Marks 2-7 workshop build (the kind + 1).
 	 */
 	public transient int transitionManual = 0;
-	/** v0.16.7 (user) Era II: this sequence is a portable-form deploy / fold ({@code ironman.suit.PortableDeploy}). */
-	public transient boolean transitionPortable = false;
 	/** game time the R-slot (slot 1) hold started, or 0 if not held -- drives the charged-repulsor spin-up. */
 	public transient long chargeStartTick = 0L;
 	/** true once the current R-hold has crossed the charged threshold, so the "ready" cue only fires once. */
@@ -259,13 +253,10 @@ public final class TonyStarkState {
 		c.transitionTotal = transitionTotal;
 		c.transitionUp = transitionUp;
 		c.transitionMask = transitionMask;
-		c.transitionToCase = transitionToCase;
-		c.transitionFromCase = transitionFromCase;
 		c.transitionReleaseMask = transitionReleaseMask;
 		c.transitionPlan = transitionPlan;
 		c.transitionBracelet = transitionBracelet;
 		c.transitionManual = transitionManual;
-		c.transitionPortable = transitionPortable;
 		c.chargeStartTick = chargeStartTick;
 		c.chargeReadyPinged = chargeReadyPinged;
 		c.unibeamUntil = unibeamUntil;

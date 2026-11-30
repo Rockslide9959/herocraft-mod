@@ -46,7 +46,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  *   <li>right-click with an Iron Man armour piece: store it;</li>
  *   <li>(v0.14.27: the platform has no reserve -- every docked suit charges + repairs at a flat 10/s)</li>
  *   <li>right-click empty-handed (Tony Stark): open the platform GUI (slots + energy);</li>
- *   <li>sneak + right-click: unfold a carried Mark 5 Suitcase onto the rack.</li>
  *   <li>v0.15.4: suiting up / down is done on a Stark Gantry Floor within 20 blocks
  *       ({@link com.projecthero.mod.ironman.gantry.StarkGantry}), no longer at the platform itself.</li>
  * </ul>
@@ -166,12 +165,6 @@ public class IronManSuitPlatformBlock extends BaseEntityBlock {
 			}
 			return ItemInteractionResult.sidedSuccess(level.isClientSide());
 		}
-		if (IronManSuitPlatformBlockEntity.platformForm(stack) != null) { // v0.14.30: the case unfolds onto the rack (v0.16.7: any Era II packed item)
-			if (!level.isClientSide()) {
-				unfoldCase(level, pos, be, player, stack);
-			}
-			return ItemInteractionResult.sidedSuccess(level.isClientSide());
-		}
 		if (stack.is(IronManItems.HULKBUSTER_UPLINK)) { // v0.16.7 (user): a loaded Uplink racks the Hulkbuster
 			if (!level.isClientSide()) {
 				rackUplink(level, pos, be, player, stack);
@@ -244,18 +237,6 @@ public class IronManSuitPlatformBlock extends BaseEntityBlock {
 		return true;
 	}
 
-	/** v0.14.30: unfold a Mark 5 Suitcase into its armour on this platform, with feedback either way. */
-	private static void unfoldCase(Level level, BlockPos pos, IronManSuitPlatformBlockEntity be, Player player, ItemStack caseStack) {
-		// v0.16.7 (user): any Era II packed item -- the messages name it (they used to say "Mark 5 Suitcase")
-		Component name = caseStack.getHoverName().copy();
-		if (be.storeSuitcase(player, caseStack)) {
-			((ServerLevel) level).playSound(null, pos, SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.9f, 0.8f);
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.case_to_platform", name).withStyle(ChatFormatting.AQUA), true);
-		} else {
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.case_platform_full").withStyle(ChatFormatting.RED), true);
-		}
-	}
-
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
 			BlockHitResult hit) {
@@ -272,15 +253,8 @@ public class IronManSuitPlatformBlock extends BaseEntityBlock {
 			return InteractionResult.SUCCESS;
 		}
 		if (player.isShiftKeyDown()) {
-			// v0.14.30: a carried Mark 5 Suitcase unfolds onto the rack. (v0.15.4: the old Sneak + right-click retrieve is
-			// gone -- a worn suit comes off on a Stark Gantry Floor, which says so here.)
-			for (ItemStack carried : serverPlayer.getInventory().items) {
-				if (IronManSuitPlatformBlockEntity.platformForm(carried) != null // v0.16.7: any Era II packed item holding a suit
-						&& (com.projecthero.mod.ironman.item.SuitcaseContents.isLegacyEmpty(carried) || !com.projecthero.mod.ironman.item.SuitcaseContents.isEmpty(carried))) {
-					unfoldCase(level, pos, be, serverPlayer, carried);
-					return InteractionResult.SUCCESS;
-				}
-			}
+			// v0.15.4: the old Sneak + right-click retrieve is gone -- a worn suit comes off on a Stark Gantry Floor (v0.17.7: or
+			// through the screen's Stow Suit button), which says so here
 			serverPlayer.displayClientMessage(Component.translatable("message.projecthero.ironman.platform_use_gantry")
 					.withStyle(ChatFormatting.AQUA), true);
 			return InteractionResult.SUCCESS;

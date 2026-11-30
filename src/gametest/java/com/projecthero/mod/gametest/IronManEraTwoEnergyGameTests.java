@@ -215,21 +215,6 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void theFoldedFormCarriesTheCharge(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_2");
-		IronManEnergy.setEnergy(p, "mark_2", 700f);
-		ItemStack packed = PortableDeploy.pack(p, PortableForms.byId("mark_2"));
-		h.assertTrue(!packed.isEmpty() && near(IronManEnergy.stackEnergy(packed, "mark_2"), 700f),
-				"the briefcase is stamped with 700 (" + IronManEnergy.stackEnergy(packed, "mark_2") + ")");
-		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "packed away");
-		IronManEnergy.setEnergy(p, "mark_2", 1400f);
-		h.assertTrue(PortableDeploy.deploy(p, "mark_2"), "deploys again");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_2"), 700f), "and the reactor comes back at 700");
-		leave(h, p);
-		h.succeed();
-	}
-
 	// ------------------------------------------------------------------ C = a utility, the vacated slot = a new attack
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -238,8 +223,10 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			IronManSuit s = IronManSuits.byId(SUITS[i]);
 			h.assertTrue(IronManComicKit.SLOT_C.equals(s.abilityInSlot(6)), SUITS[i] + ": C is a kit key");
 			IronManComicKit.Key c = IronManComicKit.kit(SUITS[i]).key(6);
-			h.assertTrue(C_MOVES[i].equals(c.tap().id()) && c.shift() == null, SUITS[i] + ": C = " + C_MOVES[i] + ", Shift+C = the fold");
-			h.assertTrue(PortableForms.byId(SUITS[i]) != null, SUITS[i] + " still has a portable form for Shift+C");
+			h.assertTrue(C_MOVES[i].equals(c.tap().id()) && c.shift() == null, SUITS[i] + ": C = " + C_MOVES[i]);
+			// v0.17.7 (user): the briefcase / backpack / thruster pack / heat case are gone -- only the Hulkbuster keeps a form
+			h.assertTrue((PortableForms.byId(SUITS[i]) != null) == "mark_8".equals(SUITS[i]),
+					SUITS[i] + ": a portable form only for the Hulkbuster's crate");
 		}
 		// v0.17.7 (user): the Mk VI's kit was rebuilt (IronManMk6SuitcaseGameTests): V = Mini Rockets
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ID.equals(IronManComicKit.move("mark_2", 5, false).id()),

@@ -327,9 +327,6 @@ public final class DirectionalFlight {
 									* com.projecthero.mod.ironman.IronManSprintBoost.multiplier(player, suit, sprint && suit.sprintFlight()));
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {
-			if (com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(player)) {
-				return DirectionalFlightModel.thrusterPack(); // v0.16.7 (user): the Mk VIII Thruster Pack's slow flight
-			}
 			return DirectionalFlightModel.repulsorBoots(false); // v0.14.26: boots only -- no sprint flight
 		}
 		// v0.17.7 Thor x Super Soldier: flying with a lent Mjolnir / Stormbreaker -- Thor's handling, a little slower

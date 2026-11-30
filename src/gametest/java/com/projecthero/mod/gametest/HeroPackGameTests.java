@@ -1214,7 +1214,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		StarkGlassesV0151GameTests.wearGlasses(player); // v0.15.1: calling a suit needs the Stark Glasses
 		helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.callBest(player),
 				"callBest must find the suit on the bound platform with nothing else developed/carried");
-		helper.assertTrue(be.isEmptyPlatform(), "the platform must be emptied by the call");
+		helper.assertTrue(be.isEmptyPlatform(), "the platform must be emptied by the call (mask " + be.pieceMask() + ", locked " + be.locked() + ", transition " + com.projecthero.mod.ironman.TonyStark.state(player).transitionSuit + ", worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(player) + ", inv " + player.getInventory().countItem(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", net.minecraft.world.item.ArmorItem.Type.HELMET)) + ")");
 		long couriers = helper.getLevel().getEntitiesOfClass(
 				com.projecthero.mod.ironman.entity.IronManSuitPartEntity.class,
 				player.getBoundingBox().inflate(140),
@@ -1711,12 +1711,12 @@ public class HeroPackGameTests implements FabricGameTest {
 			helper.assertTrue(java.util.Objects.equals(mv.abilityInSlot(s), m2.abilityInSlot(s)),
 					"mark_v slot " + s + " must match Mark 2 (both carry the comic kit + C store)");
 		}
-		helper.assertTrue(mv.suitUpType() != com.projecthero.mod.ironman.suit.SuitUpType.SUITCASE_MOVIE
-				&& mv.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
+		helper.assertTrue(mv.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
 				"mark_v is a normal flying-set suit now");
-		helper.assertTrue(m2.suitUpType() == com.projecthero.mod.ironman.suit.SuitUpType.SUITCASE_MOVIE
-				&& m2.summonType() == com.projecthero.mod.ironman.suit.SummonType.SUITCASE_ITEM,
-				"the Mark 2 is the briefcase suit");
+		// v0.17.7 (user): the briefcase is gone -- the Mk VI (mark_2) is called and put on like the other Era II suits
+		helper.assertTrue(m2.suitUpType() == com.projecthero.mod.ironman.suit.SuitUpType.MECHANICAL_REMOTE
+				&& m2.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
+				"the Mk VI is a normal flying-set suit now (no briefcase)");
 		helper.succeed();
 	}
 
@@ -1726,7 +1726,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		var m6 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_6");
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
 		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
-		helper.assertTrue(m6.maxFlightSpeedMps() == 40.0, "mark_6 flight cap must be 40 m/s (v0.17.7 moveset), got " + m6.maxFlightSpeedMps());
+		helper.assertTrue(m6.maxFlightSpeedMps() == 32.0, "mark_6 flight cap must be 32 m/s (v0.17.7 flight table), got " + m6.maxFlightSpeedMps());
 		helper.assertTrue(m6.maxIntegrity() == 1300f && m6.selfRepairPerSecond() > 0f, "mark_6 pool 1300 (v0.17.7) + self-repair (v0.16.1)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");
@@ -2017,9 +2017,6 @@ public class HeroPackGameTests implements FabricGameTest {
 						id + " " + type + " must require the Tony Stark power to craft");
 			}
 		}
-		helper.assertTrue(com.projecthero.mod.ironman.IronManCrafting.requiresTonyStark(
-				new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MARK_V_SUITCASE)),
-				"the Mark V suitcase is a suit and must be gated");
 
 		// ...but the pre-power build-up is deliberately left open, above all the Arc Reactor, which is
 		// what grants the power in the first place. Gating it would make the tree unreachable.

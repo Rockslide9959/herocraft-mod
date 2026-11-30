@@ -44,8 +44,6 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 	private static final int MX = IronManUiLayout.PLAT_METER_X;
 	private static final int MW = IronManUiLayout.PLAT_METER_W;
 	private final long openedAt = Util.getMillis();
-	/** v0.15.6 / v0.16.7 (user): the side tab that packs the racked Era II suit into its briefcase / pack / case. */
-	private IronManGui.StarkButton suitcase;
 
 	public IronManSuitPlatformScreen(IronManSuitPlatformMenu menu, Inventory inv, Component title) {
 		super(menu, inv, title);
@@ -59,27 +57,6 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 	@Override
 	protected void init() {
 		super.init();
-		// v0.16.7 (user): the Bracelets tab is gone (the Era II Mk VII / Mk VIII pack into their backpacks instead).
-		// v0.15.6 -> v0.16.7 (user): a tab off the right edge of the panel (the panel has no free row) packs the racked
-		// Era II suit into its carried form -- "Pack into Briefcase / Backpack / Thruster Pack / Heat Case", wrapped onto
-		// two lines. On a screen too narrow for it on the right it sits off the left edge instead.
-		int tabX = leftPos + imageWidth + 2 + PACK_W <= width ? leftPos + imageWidth + 2 : Math.max(0, leftPos - 2 - PACK_W);
-		suitcase = new IronManGui.StarkButton(tabX, topPos + 94, PACK_W, PACK_H, Component.empty(),
-				() -> click(IronManSuitPlatformMenu.SUITCASE_BUTTON)) {
-			@Override
-			protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-				super.renderWidget(g, mouseX, mouseY, partialTick); // the frame; its own (empty) label draws nothing
-				var lines = font.split(packLabel(), getWidth() - 6);
-				int n = Math.min(2, lines.size());
-				int ty = getY() + (getHeight() - n * 9) / 2 + 1;
-				for (int i = 0; i < n; i++) {
-					g.drawString(font, lines.get(i), getX() + (getWidth() - font.width(lines.get(i))) / 2, ty + i * 9,
-							isHoveredOrFocused() ? 0xFFFFFFFF : IronManGui.TEXT, false);
-				}
-			}
-		};
-		suitcase.visible = menu.offersSuitcase();
-		addRenderableWidget(suitcase);
 		// v0.16.7 (user): the same spot hands a racked Hulkbuster over as its Uplink (call it down in its drop crate)
 		uplink = new IronManGui.StarkButton(leftPos + imageWidth + 2, topPos + 98, UPLINK_W, 15,
 				Component.translatable("screen.projecthero.suit_platform.uplink"),
@@ -92,22 +69,36 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				() -> click(IronManSuitPlatformMenu.RELINK_BUTTON));
 		relink.visible = menu.offersRelink();
 		addRenderableWidget(relink);
+		// v0.17.7 (user): "Stow Suit" -- a tab off the right edge (off the left on a screen too narrow), the label wrapped to the
+		// tab's width (TooltipWrap rule), shown while you wear a suit and the rack is empty and idle
+		int tabX = leftPos + imageWidth + 2 + STOW_W <= width ? leftPos + imageWidth + 2 : Math.max(0, leftPos - 2 - STOW_W);
+		stow = new IronManGui.StarkButton(tabX, topPos + 70, STOW_W, STOW_H, Component.empty(),
+				() -> click(IronManSuitPlatformMenu.STOW_BUTTON)) {
+			@Override
+			protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+				super.renderWidget(g, mouseX, mouseY, partialTick); // the frame; its own (empty) label draws nothing
+				var lines = font.split(Component.translatable("screen.projecthero.suit_platform.stow"), getWidth() - 6);
+				int n = Math.min(2, lines.size());
+				int ty = getY() + (getHeight() - n * 9) / 2 + 1;
+				for (int i = 0; i < n; i++) {
+					g.drawString(font, lines.get(i), getX() + (getWidth() - font.width(lines.get(i))) / 2, ty + i * 9,
+							isHoveredOrFocused() ? 0xFFFFFFFF : IronManGui.TEXT, false);
+				}
+			}
+		};
+		stow.visible = minecraft != null && minecraft.player != null && menu.offersStow(minecraft.player);
+		addRenderableWidget(stow);
 	}
+
+	/** v0.17.7 (user): the side tab that has the arms take the worn suit off onto this rack. */
+	private IronManGui.StarkButton stow;
+	/** v0.17.7: size of the Stow Suit tab (up to two wrapped lines). */
+	public static final int STOW_W = 70;
+	public static final int STOW_H = 24;
 
 	/** v0.16.7 (user): the side tab that re-cuts a lost Uplink. */
 	private IronManGui.StarkButton relink;
 
-	/** v0.16.7 (user): size of the pack tab (two wrapped lines: "Pack into" / "Thruster Pack"). */
-	public static final int PACK_W = 86;
-	public static final int PACK_H = 24;
-
-	/** v0.16.7 (user): "Pack into Backpack" etc. for the racked suit's form. */
-	private Component packLabel() {
-		var form = menu.packForm();
-		return Component.translatable("screen.projecthero.suit_platform.pack_into", form == null
-				? Component.translatable("screen.projecthero.suit_platform.suitcase")
-				: Component.translatable("screen.projecthero.suit_platform.form." + form.suitId()));
-	}
 	/** v0.16.7 (user): the side tab that packs the racked Hulkbuster into its Uplink. */
 	private IronManGui.StarkButton uplink;
 	/** v0.16.7: width of the Uplink tab (where the Bracelets tab was). */
@@ -245,30 +236,26 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		if (suitcase != null) {
-			suitcase.visible = menu.offersSuitcase(); // v0.16.7: only while an Era II suit with a carried form is racked
-		}
 		if (uplink != null) {
 			uplink.visible = menu.offersUplink(); // v0.16.7 (user): only while the whole Hulkbuster is racked
 		}
 		if (relink != null) {
 			relink.visible = menu.offersRelink();
 		}
+		if (stow != null) {
+			stow.visible = minecraft != null && minecraft.player != null && menu.offersStow(minecraft.player); // v0.17.7 (user)
+		}
 		super.render(g, mouseX, mouseY, partialTick);
 		this.renderTooltip(g, mouseX, mouseY);
 		if (relink != null && relink.visible && relink.isHovered()) {
 			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.relink_tip"), 160), mouseX, mouseY);
 		}
+		if (stow != null && stow.visible && stow.isHovered()) {
+			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.stow_tip"), 160), mouseX, mouseY);
+		}
 		if (uplink != null && uplink.visible && uplink.isHovered()) {
 			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.uplink_tip"), 160),
 					mouseX, mouseY);
-		}
-		var form = menu.packForm();
-		if (suitcase != null && suitcase.visible && suitcase.isHovered() && form != null) {
-			IronManSuit s = IronManSuits.byId(form.suitId());
-			Component suitName = s == null ? Component.literal(form.suitId()) : Component.translatable(s.nameKey());
-			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.suitcase_tip", suitName,
-					new ItemStack(form.packedItem().get()).getHoverName()), 160), mouseX, mouseY);
 		}
 		if (mouseX >= leftPos + 136 && mouseX < leftPos + 170 && mouseY >= topPos + 29 && mouseY < topPos + 51) {
 			// v0.16.7: wrapped (the tip is longer now -- TooltipWrap rule)

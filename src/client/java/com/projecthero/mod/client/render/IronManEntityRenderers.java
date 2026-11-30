@@ -21,8 +21,8 @@ public final class IronManEntityRenderers {
 		// v0.14.21: the Mark VII delivery pod + the Mark V suitcase model / layer
 		EntityRendererRegistry.register(IronManEntityTypes.DELIVERY_POD,
 				com.projecthero.mod.client.ironman.IronManDeliveryPodRenderer::new);
-		com.projecthero.mod.client.ironman.MarkVSuitcaseClient.initialize();
 		com.projecthero.mod.client.ironman.IronManPortableClient.initialize(); // v0.16.7 (user) Era II portable forms
+		com.projecthero.mod.client.ironman.PlatformStowClient.initialize(); // v0.17.7 (user): the Suit Platform stow
 		// v0.16.1: the Hulkbuster Rocket Fist in flight
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_FIST, com.projecthero.mod.client.ironman.HulkbusterFistRenderer::new);
 		// v0.16.7 (user) Era II: the Hulkbuster I drop crate

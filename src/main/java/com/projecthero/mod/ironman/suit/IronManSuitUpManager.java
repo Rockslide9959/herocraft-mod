@@ -9,7 +9,6 @@ import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
-import com.projecthero.mod.ironman.item.SuitcaseContents;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -39,9 +38,7 @@ import net.minecraft.world.item.ItemStack;
  * <em>reserves</em> pieces, each is moved from the inventory onto the body in the very tick its stage fires, so a piece
  * is always in exactly one place (no loss window on logout / death / crash, no duplication window) and keeps its
  * charge, enchantments, custom name and every other component. Couriers, the delivery pod and the Suit Platform hand
- * their real stacks to {@link #receivePart}. The Mark V Suitcase now stores the four real stacks
- * ({@link SuitcaseContents}); a piece moves between case and body in its stage's tick, so the case and the body
- * between them always hold the whole suit.
+ * their real stacks to {@link #receivePart}. (v0.17.7: the old briefcase suit-up / fold into a case is gone.)
  */
 public final class IronManSuitUpManager {
 	// slot index used in transitionMask: 0 HEAD, 1 CHEST, 2 LEGS, 3 FEET
@@ -101,12 +98,6 @@ public final class IronManSuitUpManager {
 		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId)) {
 			return false;
 		}
-		if (suit.summonType() == SummonType.SUITCASE_ITEM) {
-			// v0.14.29: the Mark 5 only ever suits up by right-clicking its suitcase (beginSuitUpFromCase)
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.mk5_use_case")
-					.withStyle(ChatFormatting.GRAY), true);
-			return false;
-		}
 		// You can wear a suit you have developed OR simply have all four pieces of (creative, a gift, a Hall of Armor
 		// you inherited) -- physically having the armour is authorisation enough.
 		if (!TonyStark.hasBuilt(player, suitId) && TonyStark.techLevel(player) < suit.techLevel()
@@ -154,7 +145,7 @@ public final class IronManSuitUpManager {
 			IronManManualSuitUp.start(player, suit, handKind, mask); // v0.15.11: put on by hand
 			return true;
 		}
-		start(player, suit, true, mask, false, false, braceletSuitUp(player, suit));
+		start(player, suit, true, mask, braceletSuitUp(player, suit));
 		return true;
 	}
 
@@ -212,95 +203,12 @@ public final class IronManSuitUpManager {
 			IronManSuitRemoval.start(player, suit, removal, mask);
 			return true;
 		}
-		start(player, suit, false, mask, false, false, false);
+		start(player, suit, false, mask, false);
 		return true;
 	}
 
-	// ---------------- Mark 5 suitcase ("changes 15", real contents v0.14.21) ----------------
-
-	/** The suitcase item for a suit that stows as one ({@code mark_v}), or {@code null} for any other suit. */
-	private static net.minecraft.world.item.Item suitcaseItemFor(String suitId) {
-		return BRIEFCASE_SUIT.equals(suitId) ? IronManItems.MARK_V_SUITCASE : null;
-	}
-
-	/**
-	 * v0.16.1 comic delivery remap: the suit the briefcase (the old Mark V Suitcase item, id kept for saves) carries --
-	 * the classic MARK 2. The Mark 5 Stealth armour is worn and called like any other suit now.
-	 */
+	/** v0.16.1: the suit the old briefcase (item id {@code mark_v_suitcase}, retired in v0.17.7) carried -- the Mk VI. */
 	public static final String BRIEFCASE_SUIT = "mark_2";
-
-	/**
-	 * C (or right-click the case) while wearing the Mark 5: fold the suit away into the Mark V Suitcase rather than
-	 * storing four pieces in the inventory. v0.14.29: a 4 s fold ({@link IronManMk5Suitcase#DOWN_TICKS}); the pieces
-	 * stay in their armour slots (hidden once they have come apart) until the very last tick, when all of them move into
-	 * a fresh case in one go ({@link #packIntoCase}) -- so a logout / death mid-fold can never lose or duplicate one.
-	 */
-	public static boolean beginSuitDownToCase(ServerPlayer player, String suitId) {
-		if (inTransition(player)) {
-			return false;
-		}
-		if (PortableForms.byId(suitId) != null) {
-			return PortableDeploy.fold(player, suitId); // v0.16.7 (user) Era II: the portable-form fold (Mk VI briefcase)
-		}
-		IronManSuit suit = IronManSuits.byId(suitId);
-		if (suit == null || suitcaseItemFor(suitId) == null) {
-			return beginSuitDown(player, suitId); // no case for this mark -- fall back to the normal store
-		}
-		int mask = wornMask(player, suitId);
-		if (mask == 0) {
-			return false;
-		}
-		if (IronManFlight.isFlying(player)) {
-			IronManFlight.setFlying(player, false);
-		}
-		start(player, suit, false, mask, true, false, false);
-		return true;
-	}
-
-	/**
-	 * Right-click the Mark V Suitcase: build the suit around the player out of the case -- v0.14.29: 6 s, the case held
-	 * out first, then chest, arms, legs, head, faceplate ({@link IronManMk5Suitcase}). The case
-	 * stays in the inventory until its last piece has come out; each stage takes that piece out of the case and onto
-	 * the body in one tick. A legacy case (never had a suit folded into it) is first filled with a fresh Mark V.
-	 */
-	public static boolean beginSuitUpFromCase(ServerPlayer player, String suitId) {
-		if (PortableForms.byId(suitId) != null) {
-			return PortableDeploy.deploy(player, suitId); // v0.16.7 (user) Era II: drop, open, climb on (Mk VI briefcase)
-		}
-		IronManSuit suit = IronManSuits.byId(suitId);
-		if (suit == null || !TonyStark.hasPower(player) || inTransition(player)) {
-			return false;
-		}
-		if (IronManArmor.wearingAnyIronMan(player)) {
-			return false;
-		}
-		int caseIdx = findDeployableCase(player, suitId);
-		if (caseIdx < 0) {
-			return false;
-		}
-		ItemStack caseStack = player.getInventory().getItem(caseIdx);
-		if (SuitcaseContents.isLegacyEmpty(caseStack)) {
-			net.minecraft.core.NonNullList<ItemStack> fresh =
-					net.minecraft.core.NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY);
-			for (int bit = 0; bit < 4; bit++) {
-				fresh.set(bit, new ItemStack(IronManItems.armor(suitId, typeOf(SLOT_BY_BIT[bit]))));
-			}
-			SuitcaseContents.write(caseStack, fresh);
-		}
-		IronManEnergy.setEnergy(player, suitId, IronManEnergy.stackEnergy(caseStack, suitId));
-		IronManEnergy.setIntegrity(player, suitId, IronManEnergy.stackIntegrity(caseStack, suitId));
-		int mask = 0;
-		var slots = SuitcaseContents.read(caseStack);
-		for (int bit = 0; bit < 4; bit++) {
-			if (!slots.get(bit).isEmpty()) {
-				mask |= 1 << bit;
-			}
-		}
-		TonyStark.setActiveSuit(player, suitId);
-		start(player, suit, true, mask, false, true, false);
-		IronManSounds.play(player, IronManSounds.CASE_UNFOLD, 1.0f, 1.0f);
-		return true;
-	}
 
 	/**
 	 * v0.14.27: the order a sequential suit-up builds its pieces in -- boots, leggings, chestplate, helmet (bits 3, 2, 1,
@@ -355,13 +263,10 @@ public final class IronManSuitUpManager {
 	}
 
 	/** Shared start of every staged sequence: transition state + the synced pose clock + the launch FX. */
-	private static void start(ServerPlayer player, IronManSuit suit, boolean up, int mask, boolean toCase, boolean fromCase,
-			boolean bracelet) {
+	private static void start(ServerPlayer player, IronManSuit suit, boolean up, int mask, boolean bracelet) {
 		TonyStarkState s = TonyStark.state(player);
 		s.transitionSuit = suit.id();
 		s.transitionUp = up;
-		s.transitionToCase = toCase;
-		s.transitionFromCase = fromCase;
 		s.transitionBracelet = bracelet && up;
 		if (s.transitionBracelet) {
 			// v0.15.4: the Mark 7 bracelet wrap-on -- its own 4 s per-piece timetable, pose and style
@@ -379,87 +284,16 @@ public final class IronManSuitUpManager {
 		// one is fully built; the Mark V case build and every suit-down keep the staged timeline
 		// v0.14.28: ...and an ordinary C suit-down un-builds them one after another, 3 s each, helmet first -- exactly as
 		// long as the suit-up (the Mark V fold into the case keeps its quick staged timeline)
-		boolean sequential = up ? !fromCase : !toCase;
-		s.transitionPlan = sequential ? mask : 0;
-		s.transitionTotal = sequential ? buildSequenceTicks(Integer.bitCount(mask)) : sequenceTicks(suit.suitUpType(), up);
+		s.transitionPlan = mask;
+		s.transitionTotal = buildSequenceTicks(Integer.bitCount(mask));
 		s.transitionTicks = s.transitionTotal;
 		s.transitionMask = mask;
 		s.transitionReleaseMask = 0;
-		boolean casePose = toCase || fromCase;
-		if (casePose) {
-			// v0.14.29: the Mark 5 suitcase build (6 s) / fold (4 s) -- its own per-piece timetable, pose and style
-			s.transitionTotal = up ? IronManMk5Suitcase.UP_TICKS : IronManMk5Suitcase.DOWN_TICKS;
-			s.transitionTicks = s.transitionTotal;
-			IronManSuitFx.startPose(player, up ? IronManSuitFx.POSE_MK5_UP : IronManSuitFx.POSE_MK5_DOWN,
-					s.transitionTotal, IronManSuitFx.STYLE_MK5, 0);
-			launchFx(player, up);
-			return;
-		}
-		int kind = up ? (casePose ? IronManSuitFx.POSE_CASE_UP : IronManSuitFx.POSE_SUIT_UP)
-				: (casePose ? IronManSuitFx.POSE_CASE_DOWN : IronManSuitFx.POSE_SUIT_DOWN);
-		int style = casePose ? IronManSuitFx.STYLE_CASE : up ? IronManSuitFx.STYLE_PLATES : IronManSuitFx.STYLE_UNBUILD;
+		int kind = up ? IronManSuitFx.POSE_SUIT_UP : IronManSuitFx.POSE_SUIT_DOWN;
+		int style = up ? IronManSuitFx.STYLE_PLATES : IronManSuitFx.STYLE_UNBUILD;
 		// v0.14.28: no random pose variant any more -- the pose is a pure function of the piece building right now
 		IronManSuitFx.startPose(player, kind, s.transitionTotal + (up ? IronManSuitFx.FACEPLATE_TICKS : 0), style, 0);
 		launchFx(player, up);
-	}
-
-	static int findDeployableCase(ServerPlayer player, String suitId) {
-		net.minecraft.world.item.Item caseItem = suitcaseItemFor(suitId);
-		if (caseItem == null) {
-			return -1;
-		}
-		var inv = player.getInventory();
-		// prefer the case in hand, then any case that actually holds pieces, then a legacy one
-		if (inv.selected >= 0 && inv.selected < 9 && deployable(inv.getItem(inv.selected), caseItem)) {
-			return inv.selected;
-		}
-		int legacy = -1;
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack st = inv.getItem(i);
-			if (st.is(caseItem) && !SuitcaseContents.isLegacyEmpty(st) && !SuitcaseContents.isEmpty(st)) {
-				return i;
-			}
-			if (legacy < 0 && st.is(caseItem) && SuitcaseContents.isLegacyEmpty(st)) {
-				legacy = i;
-			}
-		}
-		return legacy;
-	}
-
-	private static boolean deployable(ItemStack st, net.minecraft.world.item.Item caseItem) {
-		return st.is(caseItem) && (SuitcaseContents.isLegacyEmpty(st) || !SuitcaseContents.isEmpty(st));
-	}
-
-	/** A case the next fold can go into: an empty modern one (never a legacy case -- that already stands for a suit). */
-	private static int findFoldTargetCase(ServerPlayer player, String suitId) {
-		net.minecraft.world.item.Item caseItem = suitcaseItemFor(suitId);
-		if (caseItem == null) {
-			return -1;
-		}
-		var inv = player.getInventory();
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack st = inv.getItem(i);
-			if (st.is(caseItem) && !SuitcaseContents.isLegacyEmpty(st) && SuitcaseContents.isEmpty(st)) {
-				return i;
-			}
-		}
-		// a partly filled case whose free slots cover what is being folded also works (an interrupted fold)
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack st = inv.getItem(i);
-			if (st.is(caseItem) && !SuitcaseContents.isLegacyEmpty(st)) {
-				var slots = SuitcaseContents.read(st);
-				boolean fits = true;
-				for (int bit = 0; bit < 4; bit++) {
-					if (IronManArmor.isPieceWorn(player, SLOT_BY_BIT[bit], suitId) && !slots.get(bit).isEmpty()) {
-						fits = false;
-					}
-				}
-				if (fits) {
-					return i;
-				}
-			}
-		}
-		return -1;
 	}
 
 	/**
@@ -543,10 +377,6 @@ public final class IronManSuitUpManager {
 			}
 			return;
 		}
-		if (s.transitionPortable) {
-			PortableDeploy.tick(player, s); // v0.16.7 (user) Era II: a portable-form deploy / fold runs its own clock
-			return;
-		}
 		if (s.transitionManual != 0) {
 			IronManManualSuitUp.tick(player, s); // v0.15.11: a suit being put on by hand runs its own timetable
 			return;
@@ -559,24 +389,21 @@ public final class IronManSuitUpManager {
 		int elapsed = s.transitionTotal - s.transitionTicks;
 
 		boolean sequential = s.transitionPlan != 0;
-		// v0.14.29: the Mark 5 suitcase build / fold runs on its own per-piece timetable
-		boolean mk5 = s.transitionFromCase || s.transitionToCase;
 		// v0.15.4: the Mark 7 bracelet wrap-on runs on its own per-piece timetable too
 		boolean bracelet = s.transitionBracelet && s.transitionUp;
 		int releaseTicks = sequential ? IronManSuitFx.BUILD_TICKS : IronManSuitFx.RELEASE_TICKS;
 		for (int bit = 0; bit < 4; bit++) {
 			EquipmentSlot slot = SLOT_BY_BIT[bit];
 			int stage = bracelet ? IronManBraceletSuitUp.upStart(bit)
-					: mk5 ? (s.transitionUp ? IronManMk5Suitcase.upStart(bit) : IronManMk5Suitcase.downStart(bit))
 					: !sequential ? stageTick(bit, s.transitionUp, type)
 					: s.transitionUp ? buildStageTick(bit, s.transitionPlan) : unbuildStageTick(bit, s.transitionPlan);
-			int buildTicks = mk5 ? IronManMk5Suitcase.upWindow(bit) : IronManSuitFx.BUILD_TICKS;
+			int buildTicks = IronManSuitFx.BUILD_TICKS;
 			if (bracelet) {
 				// the clasp: the halves have just shut (body) / the helmet has just landed
 				buildTicks = Math.round(IronManBraceletSuitUp.upWindow(bit)
 						* (bit == 0 ? IronManBraceletSuitUp.HELMET_LAND : IronManBraceletSuitUp.CLOSE_END)) + 1;
 			}
-			if ((sequential || mk5 || bracelet) && s.transitionUp && stage >= 0 && elapsed == stage + buildTicks - 1
+			if ((sequential || bracelet) && s.transitionUp && stage >= 0 && elapsed == stage + buildTicks - 1
 					&& player.getItemBySlot(slot).getItem() instanceof IronManArmorItem) {
 				// v0.14.27: the piece has finished building itself on -- it clamps home (sparks + the clamp sound)
 				stageFx(player, slot, true);
@@ -599,7 +426,7 @@ public final class IronManSuitUpManager {
 						// v0.15.4: the helmet comes without its faceplate -- it is up, and closes last (FACEPLATE_CLOSE_AT)
 						player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, true);
 					}
-					if (sequential || mk5 || bracelet) {
+					if (sequential || bracelet) {
 						// v0.14.27: the piece starts building on -- a servo whirr now, the clamp when it is done
 						IronManSounds.play(player, IronManSounds.SERVO, 0.7f, 0.85f + bit * 0.08f);
 					} else {
@@ -612,9 +439,8 @@ public final class IronManSuitUpManager {
 					IronManSounds.play(player, IronManSounds.RELEASE, 0.7f, 1.0f + bit * 0.05f);
 				}
 			}
-			// 2. a released piece whose break-away has finished (or the sequence is ending). v0.14.29: not the Mark 5 fold
-			// -- its pieces all move into the case together when it finishes (packIntoCase)
-			if (!s.transitionToCase && (s.transitionReleaseMask & (1 << bit)) != 0
+			// 2. a released piece whose break-away has finished (or the sequence is ending)
+			if ((s.transitionReleaseMask & (1 << bit)) != 0
 					&& (elapsed >= stage + releaseTicks || s.transitionTicks <= 0)) {
 				s.transitionReleaseMask &= ~(1 << bit);
 				removeForSuitDown(player, s, slot);
@@ -639,7 +465,7 @@ public final class IronManSuitUpManager {
 			}
 		}
 
-		if (s.transitionTicks <= 0 && s.transitionUp && s.transitionPlan == 0 && !s.transitionFromCase && !bracelet
+		if (s.transitionTicks <= 0 && s.transitionUp && s.transitionPlan == 0 && !bracelet
 				&& stillBuilding(player)) {
 			// v0.14.27: a suit-up whose pieces arrived some other way (couriers, the pod, the platform) completes only
 			// once the last piece has finished building itself on
@@ -661,30 +487,20 @@ public final class IronManSuitUpManager {
 		ServerLevel level = (ServerLevel) player.level();
 		s.transitionMask = 0;
 		if (s.transitionUp) {
-			if (s.transitionFromCase) {
-				discardEmptyCase(player, s.transitionSuit);
-			}
 			// v0.15.4: a bracelet wrap-on has already closed its faceplate (FACEPLATE_CLOSE_AT) -- no second seal
 			if (IronManArmor.wearingFullSuit(player, s.transitionSuit)
 					&& (!s.transitionBracelet || player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false))) {
 				faceplateClose(player, s.transitionSuit);
 			}
-			if (!s.transitionFromCase) {
-				// v0.14.28: the suit is on -- drop the pose clock now (the body pose itself already eases out within
-				// 0.25 s of the last piece finishing, see IronManSuitPoses), so nothing holds the suit-up pose afterwards
-				IronManSuitFx.endPose(player);
-			}
+			// v0.14.28: the suit is on -- drop the pose clock now (the body pose itself already eases out within
+			// 0.25 s of the last piece finishing, see IronManSuitPoses), so nothing holds the suit-up pose afterwards
+			IronManSuitFx.endPose(player);
 		} else {
-			if (s.transitionToCase) {
-				packIntoCase(player, s.transitionSuit); // v0.14.29: the whole suit becomes the case in one tick
-			}
 			level.playSound(null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.NETHERITE_BLOCK_BREAK, SoundSource.PLAYERS, 0.6f, 0.9f);
 			IronManSounds.play(player, IronManSounds.SUIT_STORED, 0.8f, IronManSounds.markPitch(s.transitionSuit)); // v0.14.31
 			IronManSuitFx.endPose(player);
 		}
-		s.transitionToCase = false;
-		s.transitionFromCase = false;
 		s.transitionReleaseMask = 0;
 		s.transitionPlan = 0;
 		s.transitionBracelet = false;
@@ -696,21 +512,13 @@ public final class IronManSuitUpManager {
 		}
 	}
 
-	/** Suit-up: the real stack for this slot -- out of the suitcase (Mark V) or the inventory. EMPTY if it is gone. */
+	/** Suit-up: the real stack for this slot, out of the inventory. EMPTY if it is gone. */
 	private static ItemStack takeForSuitUp(ServerPlayer player, TonyStarkState s, EquipmentSlot slot) {
-		if (s.transitionFromCase) {
-			int idx = findCaseHolding(player, s.transitionSuit, typeOf(slot));
-			if (idx < 0) {
-				return ItemStack.EMPTY;
-			}
-			ItemStack caseStack = player.getInventory().getItem(idx);
-			return SuitcaseContents.take(caseStack, typeOf(slot));
-		}
 		int idx = findInInventory(player, s.transitionSuit, typeOf(slot));
 		return idx < 0 ? ItemStack.EMPTY : player.getInventory().removeItem(idx, 1);
 	}
 
-	/** Suit-down: take the piece off the body into the case (Mark V) or the main inventory, charge stamped on. */
+	/** Suit-down: take the piece off the body into the main inventory, charge stamped on. */
 	static void removeForSuitDown(ServerPlayer player, TonyStarkState s, EquipmentSlot slot) {
 		ItemStack removed = player.getItemBySlot(slot);
 		if (!(removed.getItem() instanceof IronManArmorItem)) {
@@ -720,13 +528,6 @@ public final class IronManSuitUpManager {
 		IronManEnergy.stampStack(out, IronManEnergy.energy(player, s.transitionSuit),
 				IronManEnergy.integrity(player, s.transitionSuit));
 		player.setItemSlot(slot, ItemStack.EMPTY);
-		if (s.transitionToCase) {
-			int caseIdx = findFoldTargetCase(player, s.transitionSuit);
-			if (caseIdx >= 0 && SuitcaseContents.put(player.getInventory().getItem(caseIdx), out)) {
-				return;
-			}
-			// the case went missing mid-fold: the piece goes to the pack instead, never into thin air
-		}
 		// Main inventory only, never the hotbar (spec "changes 12"); the drop fallback only guards an inventory that
 		// filled up mid-sequence.
 		if (!addToMainInventoryOnly(player, out) && !player.getInventory().add(out)) {
@@ -735,41 +536,7 @@ public final class IronManSuitUpManager {
 	}
 
 	/**
-	 * v0.14.29: the end of the Mark 5 fold -- every worn piece of {@code suitId} (charge + integrity stamped on, every
-	 * other component kept) goes into a fresh suitcase, which then lands in the main hand, else the first free hotbar
-	 * slot, else the first free inventory slot, else at the player's feet ({@link #placeSuitcase}) -- never lost.
-	 */
-	public static ItemStack packIntoCase(ServerPlayer player, String suitId) {
-		net.minecraft.world.item.Item caseItem = suitcaseItemFor(suitId);
-		if (caseItem == null) {
-			return ItemStack.EMPTY;
-		}
-		float energy = IronManEnergy.energy(player, suitId);
-		float integrity = IronManEnergy.integrity(player, suitId);
-		net.minecraft.core.NonNullList<ItemStack> slots =
-				net.minecraft.core.NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY);
-		for (int bit = 0; bit < 4; bit++) {
-			EquipmentSlot slot = SLOT_BY_BIT[bit];
-			if (!IronManArmor.isPieceWorn(player, slot, suitId)) {
-				continue;
-			}
-			ItemStack out = player.getItemBySlot(slot).copy();
-			IronManEnergy.stampStack(out, energy, integrity);
-			player.setItemSlot(slot, ItemStack.EMPTY);
-			slots.set(SuitcaseContents.slotOf(typeOf(slot)), out);
-		}
-		ItemStack caseStack = new ItemStack(caseItem);
-		SuitcaseContents.write(caseStack, slots);
-		IronManEnergy.stampStack(caseStack, energy, integrity);
-		placeSuitcase(player, caseStack);
-		IronManSounds.play(player, IronManSounds.CASE_UNFOLD, 0.9f, 0.8f);
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.folded_to_case",
-				Component.translatable(IronManSuits.byId(suitId).nameKey())).withStyle(ChatFormatting.AQUA), true);
-		return caseStack;
-	}
-
-	/**
-	 * v0.14.29: where a freshly packed suitcase goes -- the main hand if it is empty, else the first free hotbar slot,
+	 * v0.14.29: where a freshly packed case (v0.17.7: the Hulkbuster Uplink, now) goes -- the main hand if it is empty, else the first free hotbar slot,
 	 * else the first free main-inventory slot, else dropped at the player's feet. Returns the inventory index, or -1 if
 	 * it was dropped.
 	 */
@@ -793,38 +560,6 @@ public final class IronManSuitUpManager {
 		return idx;
 	}
 
-	/** After a from-case suit-up: the now-empty case is used up (it IS the folded suit). */
-	private static void discardEmptyCase(ServerPlayer player, String suitId) {
-		net.minecraft.world.item.Item caseItem = suitcaseItemFor(suitId);
-		if (caseItem == null) {
-			return;
-		}
-		var inv = player.getInventory();
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack st = inv.getItem(i);
-			if (st.is(caseItem) && !SuitcaseContents.isLegacyEmpty(st) && SuitcaseContents.isEmpty(st)) {
-				inv.removeItem(i, 1);
-				return;
-			}
-		}
-	}
-
-	private static int findCaseHolding(ServerPlayer player, String suitId, ArmorItem.Type type) {
-		net.minecraft.world.item.Item caseItem = suitcaseItemFor(suitId);
-		if (caseItem == null) {
-			return -1;
-		}
-		var inv = player.getInventory();
-		int slot = SuitcaseContents.slotOf(type);
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack st = inv.getItem(i);
-			if (st.is(caseItem) && slot >= 0 && !SuitcaseContents.read(st).get(slot).isEmpty()) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	// ---------------- FX ----------------
 
 	/** The tick (into the sequence) at which the piece in {@code bit} reaches / starts to leave the body. */
@@ -835,16 +570,9 @@ public final class IronManSuitUpManager {
 	private static float stageThreshold(int bit, boolean up, SuitUpType type) {
 		// bit: 0 HEAD 1 CHEST 2 LEGS 3 FEET
 		if (up) {
-			if (type == SuitUpType.SUITCASE_MOVIE) {
-				// chest first, then legs, then feet, then helmet last ("changes 15")
-				return switch (bit) { case 1 -> 0.10f; case 2 -> 0.45f; case 3 -> 0.60f; default -> 0.85f; };
-			}
 			return switch (bit) { case 3 -> 0.15f; case 2 -> 0.35f; case 1 -> 0.60f; default -> 0.85f; };
 		}
 		// suit-down: helmet comes away first
-		if (type == SuitUpType.SUITCASE_MOVIE) {
-			return switch (bit) { case 0 -> 0.10f; case 3 -> 0.40f; case 2 -> 0.55f; default -> 0.85f; };
-		}
 		return switch (bit) { case 0 -> 0.10f; case 1 -> 0.35f; case 2 -> 0.60f; default -> 0.80f; };
 	}
 

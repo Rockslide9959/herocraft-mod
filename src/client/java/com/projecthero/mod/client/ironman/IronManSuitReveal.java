@@ -119,6 +119,10 @@ public final class IronManSuitReveal {
 	/** The texture to draw an Iron Man piece in {@code slot} with right now (the plain one outside a lock-on / release). */
 	public static ResourceLocation texture(Player player, String setId, EquipmentSlot slot, ResourceLocation base,
 			float partialTick) {
+		// v0.17.7 (user): a Suit Platform's arm has this piece -- the arm's folding copy is drawn, not the worn one
+		if (PlatformStowClient.hidesWorn(player, slot)) {
+			return PlatformStowClient.hiddenTexture();
+		}
 		// v0.15.5: on a Stark Gantry the suit goes on / comes off part by part (IronManGantryBuild)
 		ResourceLocation gantry = IronManGantryBuild.texture(player, setId, slot, base, partialTick);
 		if (gantry != null) {

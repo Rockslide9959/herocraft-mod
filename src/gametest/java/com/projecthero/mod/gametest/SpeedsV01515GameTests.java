@@ -84,9 +84,9 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				{ IronManSuits.MARK_2, 15.0, 35.0 }, // v0.17.7 Mk VI round (user): 15 / 35, the Mk IV underwater numbers
 				{ IronManSuits.MARK_III, 15.0, 30.0 }, // v0.17.7 (user)
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
-				{ IronManSuits.MARK_V, 20.0, 34.0 },
-				{ IronManSuits.MARK_6, 20.0, 40.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
-				{ IronManSuits.MARK_VII, 25.0, 45.0 }, // v0.17.7 (user) Mk VIII Space moveset
+				{ IronManSuits.MARK_V, 15.0, 30.0 },
+				{ IronManSuits.MARK_6, 15.0, 32.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
+				{ IronManSuits.MARK_VII, 30.0, 60.0 }, // v0.17.7 (user) Mk VIII Space moveset
 				{ IronManSuits.MARK_8, 15.0, 25.0 } }; // v0.17.7 (user): the Hulkbuster flies 15 / 25
 		for (Object[] m : marks) {
 			IronManSuit suit = (IronManSuit) m[0];

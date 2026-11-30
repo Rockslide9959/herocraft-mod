@@ -115,6 +115,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.RepulsorArm.clear(); // v0.17.7 (user): last repulsor hand per player
 		com.projecthero.mod.ironman.IronManHandEquip.clearSessionState(); // v0.17.7 (user): last worn pieces per player
 		com.projecthero.mod.ironman.suit.PortableDeploy.clearSessionState(); // v0.16.7 (user) Era II: Shift+C fold holds
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.clearSessionState(); // v0.17.7 (user): Mk VIII / Mk IX Sentry Mode holds
+		com.projecthero.mod.ironman.fabricator.PlatformStow.clearSessionState(); // v0.17.7 (user): who is being stowed at which Suit Platform
 		com.projecthero.mod.ironman.crate.HulkbusterCrate.clearSessionState(); // v0.16.7 (user) Era II: Hulkbuster crate folds
 		com.projecthero.mod.ironman.HulkbusterShield.clearSessionState(); // v0.16.7 (user): Hulkbuster hit i-frames
 		com.projecthero.mod.ironman.entity.HulkbusterPodEntity.clearSessionState(); // v0.16.7 (user): Hulkbuster mid-air builds

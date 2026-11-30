@@ -66,25 +66,29 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 
 	private final NonNullList<ItemStack> pieces = NonNullList.withSize(SIZE, ItemStack.EMPTY);
 	private UUID owner;
-	/**
-	 * v0.15.8: the racked Mark 5 folding itself into its case -- the game time it started (0 = not packing) and who gets
-	 * the case. Saved and synced, so every viewer sees the fold; the rack is locked until it is done.
-	 */
-	private long packStart;
-	private UUID packFor;
-	/**
-	 * v0.15.9: a Mark 5 Suitcase just docked here unfolding into the armour on the rack (the packing fold played in
-	 * reverse) -- the game time it started, 0 = not unpacking. Saved and synced; the rack is locked until it is done.
-	 */
-	private long unpackStart;
+	// v0.17.7 (user): the packed-form fold / unfold on the rack (PackStart / UnpackStart) is gone with the forms. An old save's
+	// keys are ignored: the pieces were still on the rack, so the suit simply stands there unlocked.
 	/**
 	 * v0.17.7 (user): a Stark attache case (folded Mk III / Mk V) being racked by the platform's arms
 	 * ({@link PlatformAttacheIntake}) -- the game time it started (0 = none). Saved as its AGE, so a chunk unloaded mid-way
 	 * resumes where it was ({@link #intakePendingAge} holds a loaded age until the level is known). The pieces are already on
 	 * the rack; the rack stays locked until it is done.
 	 */
-	private long intakeStart;
+	/** v0.17.7: "no clock running" for intakeStart / stowStart (a start can be any game time, even 0 or below in a young world). */
+	private static final long NO_START = Long.MIN_VALUE;
+	private long intakeStart = NO_START;
 	private int intakePendingAge = -1;
+	/**
+	 * v0.17.7 (user): a worn suit being stowed onto this (empty) rack by the arms ({@link PlatformStow}) -- the game time it started
+	 * (0 = none), saved as its AGE like the intake ({@link #stowPendingAge}); who is being stowed, which rack slots take part (the
+	 * pieces they wore of {@link #stowSuit} at the start) and which have already come off onto the rack.
+	 */
+	private long stowStart = NO_START;
+	private int stowPendingAge = -1;
+	private UUID stowFor;
+	private String stowSuit = "";
+	private int stowMask;
+	private int stowTaken;
 	private long lastRegistrySync = Long.MIN_VALUE;
 	/**
 	 * v0.15.20, user request: the racked suit is below max integrity and being repaired -- the welding arms rise out of
@@ -135,11 +139,9 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			be.tryAdoptOwner(serverLevel);
 		}
 
-		if (be.packStart > 0L && level.getGameTime() - be.packStart >= PACK_TICKS) {
-			be.finishPack(serverLevel);
-		}
-		if (be.unpackStart > 0L && level.getGameTime() - be.unpackStart >= UNPACK_TICKS) {
-			be.finishUnpack();
+		float stowAge = be.stowAge(0f); // v0.17.7 (user): the arms stowing a worn suit
+		if (stowAge >= 0f) {
+			be.stowTick(serverLevel, (int) stowAge);
 		}
 		float intake = be.intakeAge(0f); // v0.17.7 (user): the arms racking an attache case
 		if (intake >= 0f) {
@@ -399,24 +401,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		return true;
 	}
 
-	// ---------------- v0.16.7 (user): Era II packed forms on the platform ----------------
-	//
-	// The Mk VI briefcase (mark_2), Mk VII backpack (mark_6), Mk VIII thruster pack (mark_vii) and Mk IX heat case
-	// (mark_9) all pack / unpack here through the same two calls (storeSuitcase / packSuitcase, names kept from v0.15.x).
-	// The Hulkbuster (mark_8, a BLOCK form: the Uplink + drop crate) is NOT handled here -- it has its own platform path.
-
-	/** v0.16.7 (user): the portable form a rack can fold {@code suitId} into / unfold it out of, or null (none / BLOCK). */
-	public static com.projecthero.mod.ironman.suit.PortableForm platformForm(String suitId) {
-		com.projecthero.mod.ironman.suit.PortableForm f = com.projecthero.mod.ironman.suit.PortableForms.byId(suitId);
-		return f != null && f.rest() != com.projecthero.mod.ironman.suit.PortableForm.Place.BLOCK ? f : null;
-	}
-
-	/** v0.16.7 (user): the platform form whose packed item {@code stack} is, or null. */
-	public static com.projecthero.mod.ironman.suit.PortableForm platformForm(ItemStack stack) {
-		com.projecthero.mod.ironman.suit.PortableForm f = com.projecthero.mod.ironman.suit.PortableForms.byStack(stack);
-		return f != null && f.rest() != com.projecthero.mod.ironman.suit.PortableForm.Place.BLOCK ? f : null;
-	}
-
 	/** v0.16.7 (user): the racked suit's id even while it is folding / unfolding (the renderer needs it), or null. */
 	public String rackedSuitId() {
 		for (ItemStack stack : pieces) {
@@ -425,63 +409,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 			}
 		}
 		return null;
-	}
-
-	/**
-	 * v0.14.30, explicit user request: a Mark 5 Suitcase handed to the platform (right-click it with the case, Sneak +
-	 * right-click "retrieve" while carrying one, or shift-click it in the platform screen) unfolds into the four armour
-	 * pieces on the rack. All-or-nothing: nothing moves unless every piece has a free slot on a rack that can hold the
-	 * suit. A never-used (legacy) case unfolds a fresh suit. Uses up the case. v0.16.7 (user): any Era II packed item
-	 * ({@link #platformForm(ItemStack)}: briefcase, backpack, thruster pack, heat case) docks the same way, and the
-	 * integrity / energy stamped on the packed item go onto the racked pieces.
-	 */
-	public boolean storeSuitcase(Player player, ItemStack caseStack) {
-		com.projecthero.mod.ironman.suit.PortableForm form = platformForm(caseStack);
-		if (form == null || locked() || !matchesStoredSuit(form.suitId())) {
-			return false;
-		}
-		String formSuit = form.suitId();
-		java.util.List<ItemStack> contents = new java.util.ArrayList<>();
-		if (com.projecthero.mod.ironman.item.SuitcaseContents.isLegacyEmpty(caseStack)) {
-			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
-					ArmorItem.Type.BOOTS }) {
-				contents.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(formSuit, t)));
-			}
-		} else {
-			contents.addAll(com.projecthero.mod.ironman.item.SuitcaseContents.nonEmpty(caseStack));
-		}
-		if (contents.isEmpty()) {
-			return false;
-		}
-		for (ItemStack piece : contents) {
-			if (!(piece.getItem() instanceof IronManArmorItem a) || !formSuit.equals(a.suitId()) || slotOf(a.getType()) < 0
-					|| !pieces.get(slotOf(a.getType())).isEmpty()) {
-				return false;
-			}
-		}
-		// the packed item's stamps are the suit's (a deploy loads them from it): carry them onto the racked pieces
-		Float packedInteg = caseStack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY);
-		Float packedEnergy = caseStack.get(com.projecthero.mod.item.ModDataComponents.SUIT_ENERGY);
-		for (ItemStack piece : contents) {
-			ItemStack racked = piece.copyWithCount(1);
-			if (packedInteg != null || packedEnergy != null) {
-				IronManEnergy.stampStack(racked,
-						packedEnergy != null ? packedEnergy : IronManEnergy.stackEnergy(racked, formSuit),
-						packedInteg != null ? packedInteg : IronManEnergy.stackIntegrity(racked, formSuit));
-			}
-			pieces.set(slotOf(((IronManArmorItem) piece.getItem()).getType()), racked);
-		}
-		if (owner == null) {
-			owner = player.getUUID();
-		}
-		caseStack.shrink(1);
-		if (level != null) {
-			// v0.15.9, user request: the case lands on the rack and unfolds into the armour -- the Suitcase tab's fold played
-			// backwards; the rack is locked (and the suit can't be called or put on) until it stands complete
-			unpackStart = Math.max(1L, level.getGameTime());
-		}
-		afterContentsChanged();
-		return true;
 	}
 
 	// ---------------- v0.16.7 (user): the Hulkbuster's Uplink ----------------
@@ -587,42 +514,27 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		return true;
 	}
 
-	/** v0.15.9: the unfold onto the rack lasts exactly as long as the Suitcase tab's fold, of which it is the reverse. */
-	public static final int UNPACK_TICKS = IronManSuitPlatformBlockEntity.PACK_TICKS;
 
-	/** v0.15.9: is a docked Mark 5 Suitcase unfolding into the armour on the rack right now? */
-	public boolean unpacking() {
-		return unpackStart > 0L;
-	}
-
-	/** v0.15.9: ticks into the unfold (client: with the partial tick), or -1 when not unpacking. */
-	public float unpackAge(float partialTick) {
-		if (unpackStart <= 0L || level == null) {
-			return -1f;
-		}
-		return Math.max(0f, level.getGameTime() - unpackStart + partialTick);
-	}
-
-	/** v0.15.9: packing or unpacking -- the rack is locked and its suit hidden from calls, the gantry and the menu. */
+	/** The rack is locked (its suit hidden from calls, the gantry and the menu) while the arms intake a case or stow a suit. */
 	public boolean locked() {
-		return packStart > 0L || unpackStart > 0L || intaking();
+		return intaking() || stowing();
 	}
 
 	// ---------------- v0.17.7 (user): an attache case racked by the arms ----------------
 
 	/** v0.17.7: are the arms racking an attache case right now? */
 	public boolean intaking() {
-		return intakeStart > 0L || intakePendingAge >= 0;
+		return intakeStart != NO_START || intakePendingAge >= 0;
 	}
 
 	/** v0.17.7: ticks into the attache intake (client: with the partial tick), or -1 when none is running. */
 	public float intakeAge(float partialTick) {
 		if (intakePendingAge >= 0 && level != null) {
 			// a loaded (or freshly synced) age: resume from it on this side's clock
-			intakeStart = Math.max(1L, level.getGameTime() - intakePendingAge);
+			intakeStart = level.getGameTime() - intakePendingAge;
 			intakePendingAge = -1;
 		}
-		if (intakeStart <= 0L || level == null) {
+		if (intakeStart == NO_START || level == null) {
 			return -1f;
 		}
 		return Math.max(0f, level.getGameTime() - intakeStart + partialTick);
@@ -670,7 +582,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 		caseStack.shrink(1);
 		player.getInventory().setChanged();
-		intakeStart = Math.max(1L, level.getGameTime());
+		intakeStart = level.getGameTime();
 		intakePendingAge = -1;
 		afterContentsChanged();
 		return null;
@@ -681,7 +593,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		if (!intaking()) {
 			return;
 		}
-		intakeStart = 0L;
+		intakeStart = NO_START;
 		intakePendingAge = -1;
 		afterContentsChanged();
 		level.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SUIT_STORED,
@@ -691,10 +603,304 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	/** v0.17.7: gametests -- jump the running intake to {@code age} ticks. */
 	public void setIntakeAgeForTests(int age) {
 		if (intaking() && level != null) {
-			intakeStart = Math.max(1L, level.getGameTime() - age);
+			intakeStart = level.getGameTime() - age;
 			intakePendingAge = -1;
 		}
 	}
+
+	// ---------------- v0.17.7 (user): stow a worn suit onto the rack (PlatformStow) ----------------
+
+	/** v0.17.7: are the arms stowing a worn suit right now? */
+	public boolean stowing() {
+		return stowStart != NO_START || stowPendingAge >= 0;
+	}
+
+	/** v0.17.7: ticks into the stow (client: with the partial tick), or -1 when none is running. */
+	public float stowAge(float partialTick) {
+		if (stowPendingAge >= 0 && level != null) {
+			stowStart = level.getGameTime() - stowPendingAge;
+			stowPendingAge = -1;
+		}
+		if (stowStart == NO_START || level == null) {
+			return -1f;
+		}
+		return Math.max(0f, level.getGameTime() - stowStart + partialTick);
+	}
+
+	/** v0.17.7: who is being stowed (null when no stow runs). */
+	public UUID stowPlayer() {
+		return stowing() ? stowFor : null;
+	}
+
+	/** v0.17.7: the suit being stowed ("" when none). */
+	public String stowSuit() {
+		return stowing() ? stowSuit : "";
+	}
+
+	/** v0.17.7: rack slots (bit 0 HEAD .. 3 FEET) taking part in the stow / already moved onto the rack. */
+	public int stowMask() {
+		return stowMask;
+	}
+
+	public int stowTaken() {
+		return stowTaken;
+	}
+
+	/** v0.17.7: the spot (world, feet) the stowed player is held at -- in front of the pad, along FACING. */
+	public net.minecraft.world.phys.Vec3 stowSpot() {
+		net.minecraft.core.Direction f = getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
+				? getBlockState().getValue(IronManSuitPlatformBlock.FACING) : net.minecraft.core.Direction.NORTH;
+		return new net.minecraft.world.phys.Vec3(worldPosition.getX() + 0.5 + f.getStepX() * PlatformStow.PLAYER_DISTANCE,
+				worldPosition.getY(), worldPosition.getZ() + 0.5 + f.getStepZ() * PlatformStow.PLAYER_DISTANCE);
+	}
+
+	/** v0.17.7: the yaw that faces the stowed player at the pad. */
+	public float stowYaw() {
+		net.minecraft.core.Direction f = getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
+				? getBlockState().getValue(IronManSuitPlatformBlock.FACING) : net.minecraft.core.Direction.NORTH;
+		return f.getOpposite().toYRot();
+	}
+
+	/**
+	 * v0.17.7 (user): the platform screen's Stow Suit button. Could {@code player} start a stow here right now? Null if so, else the
+	 * lang key saying why not (nothing happens): the platform is busy or holds a suit, it is someone else's, no suit is worn (or the
+	 * Hulkbuster, which goes home through its Uplink), the player is mid suit-up / fold / flight, too far, or the spot in front of
+	 * the pad is blocked.
+	 */
+	public String stowRefusal(ServerPlayer player) {
+		if (level == null || locked()) {
+			return "message.projecthero.suit_platform.stow_busy";
+		}
+		if (!isEmptyPlatform()) {
+			return "message.projecthero.suit_platform.stow_occupied";
+		}
+		if (owner != null && !owner.equals(player.getUUID())) {
+			return "message.projecthero.suit_platform.stow_not_yours";
+		}
+		String suit = com.projecthero.mod.ironman.IronManArmor.wornSuitId(player);
+		if (suit == null || IronManSuits.byId(suit) == null || stowWornMask(player, suit) == 0) {
+			return "message.projecthero.suit_platform.stow_no_suit";
+		}
+		if (com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(suit)) {
+			return "message.projecthero.suit_platform.stow_hulkbuster";
+		}
+		if (com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(player)
+				|| com.projecthero.mod.ironman.suit.PortableDeploy.running(player) || PlatformStow.stowing(player)
+				|| com.projecthero.mod.ironman.IronManFlight.isFlying(player) || player.isPassenger() || player.isSleeping()) {
+			return "message.projecthero.suit_platform.stow_hold_still";
+		}
+		net.minecraft.world.phys.Vec3 spot = stowSpot();
+		if (player.level() != level || player.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) > PlatformStow.START_RANGE) {
+			return "message.projecthero.suit_platform.stow_too_far";
+		}
+		net.minecraft.world.phys.AABB box = player.getDimensions(player.getPose()).makeBoundingBox(spot);
+		if (!level.noCollision(player, box)) {
+			return "message.projecthero.suit_platform.stow_blocked";
+		}
+		return null;
+	}
+
+	/** Rack-slot mask of the pieces of {@code suit} {@code player} wears. */
+	private static int stowWornMask(ServerPlayer player, String suit) {
+		int mask = 0;
+		for (int slot = 0; slot < SIZE; slot++) {
+			if (com.projecthero.mod.ironman.IronManArmor.isPieceWorn(player, STOW_EQUIP[slot], suit)) {
+				mask |= 1 << slot;
+			}
+		}
+		return mask;
+	}
+
+	/** Rack slot -> armour slot (0 HEAD .. 3 FEET). */
+	public static final net.minecraft.world.entity.EquipmentSlot[] STOW_EQUIP = { net.minecraft.world.entity.EquipmentSlot.HEAD,
+			net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+			net.minecraft.world.entity.EquipmentSlot.FEET };
+
+	/**
+	 * v0.17.7 (user): start stowing {@code player}'s worn suit onto this rack. Null on success (the player is put on the spot in front
+	 * of the pad facing it and held there; the arms take over), else the refusal key ({@link #stowRefusal}) and nothing happens. The
+	 * pieces stay on the player until each one's {@link PlatformStow#takeAt}, so a piece is always in exactly one place.
+	 */
+	public String beginStow(ServerPlayer player) {
+		String why = stowRefusal(player);
+		if (why != null) {
+			return why;
+		}
+		ServerLevel sl = (ServerLevel) level;
+		String suit = com.projecthero.mod.ironman.IronManArmor.wornSuitId(player);
+		stowFor = player.getUUID();
+		stowSuit = suit;
+		stowMask = stowWornMask(player, suit);
+		stowTaken = 0;
+		stowStart = level.getGameTime();
+		stowPendingAge = -1;
+		if (owner == null) {
+			owner = player.getUUID();
+		}
+		net.minecraft.world.phys.Vec3 spot = stowSpot();
+		player.stopRiding();
+		player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		player.teleportTo(sl, spot.x, spot.y, spot.z, stowYaw(), 0f);
+		player.setYHeadRot(stowYaw());
+		setFrozen(player, true);
+		PlatformStow.mark(player.getUUID(), sl, worldPosition);
+		player.displayClientMessage(Component.translatable("message.projecthero.suit_platform.stow_started",
+				Component.translatable(IronManSuits.byId(suit).nameKey())).withStyle(net.minecraft.ChatFormatting.AQUA), true);
+		sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.1f);
+		afterContentsChanged();
+		return null;
+	}
+
+	/** v0.17.7: one server tick of a running stow -- hold the player, move each piece at its take tick, the sounds, the end. */
+	private void stowTick(ServerLevel sl, int age) {
+		ServerPlayer p = stowFor == null ? null : sl.getServer().getPlayerList().getPlayer(stowFor);
+		net.minecraft.world.phys.Vec3 spot = stowSpot();
+		if (p == null || !p.isAlive() || p.level() != sl || p.position().distanceTo(spot) > PlatformStow.DRIFT_ABORT) {
+			// gone (logged out with the chunk reloaded later, died, changed dimension, knocked away): stop where it is -- what is
+			// on the rack stays racked, what is still worn stays worn; nothing is lost or copied
+			endStow(p);
+			return;
+		}
+		setFrozen(p, true);
+		if (p.position().distanceToSqr(spot) > 0.04) {
+			p.teleportTo(sl, spot.x, spot.y, spot.z, p.getYRot(), p.getXRot());
+		}
+		for (int slot = 0; slot < SIZE; slot++) {
+			int bit = 1 << slot;
+			if ((stowMask & bit) == 0 || (stowTaken & bit) != 0) {
+				continue;
+			}
+			if (age >= PlatformStow.takeAt(slot)) {
+				takeStowPiece(p, slot);
+			}
+		}
+		stowFx(sl, age);
+		if (age >= PlatformStow.TOTAL) {
+			finishStowNow(p);
+		}
+	}
+
+	/** Move rack slot {@code slot}'s piece off {@code p}'s body onto the rack (if they still wear it), stamped with the suit's state. */
+	private void takeStowPiece(ServerPlayer p, int slot) {
+		stowTaken |= 1 << slot;
+		net.minecraft.world.entity.EquipmentSlot eq = STOW_EQUIP[slot];
+		if (!com.projecthero.mod.ironman.IronManArmor.isPieceWorn(p, eq, stowSuit) || !pieces.get(slot).isEmpty()) {
+			afterContentsChanged(); // taken off some other way meanwhile: nothing to move (never conjure one)
+			return;
+		}
+		ItemStack piece = p.getItemBySlot(eq).copy();
+		IronManEnergy.stampStack(piece, IronManEnergy.energy(p, stowSuit), IronManEnergy.integrity(p, stowSuit));
+		p.setItemSlot(eq, ItemStack.EMPTY);
+		pieces.set(slot, piece);
+		if (slot == 0) {
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		}
+		if (!com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p)) {
+			TonyStark.setActiveSuit(p, "");
+		}
+		afterContentsChanged();
+	}
+
+	/**
+	 * v0.17.7: end the stow now -- every piece of the suit {@code p} still wears from the stow goes onto the rack (logout, the end of the
+	 * timetable), the racked pieces are stamped with one integrity / energy, the player is let go. Safe to call twice.
+	 */
+	public void finishStowNow(ServerPlayer p) {
+		if (!stowing()) {
+			return;
+		}
+		if (p != null) {
+			for (int slot = 0; slot < SIZE; slot++) {
+				if ((stowMask & (1 << slot)) != 0 && (stowTaken & (1 << slot)) == 0) {
+					takeStowPiece(p, slot);
+				}
+			}
+		}
+		ItemStack ref = referencePiece();
+		if (ref != null) {
+			stampAllPieces(IronManEnergy.stackEnergy(ref, stowSuit), IronManEnergy.stackIntegrity(ref, stowSuit));
+		}
+		if (level instanceof ServerLevel sl) {
+			sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SUIT_STORED,
+					net.minecraft.sounds.SoundSource.BLOCKS, 0.9f, 1.0f);
+		}
+		if (p != null) {
+			p.displayClientMessage(Component.translatable("message.projecthero.suit_platform.stow_done",
+					IronManSuits.byId(stowSuit) == null ? Component.literal(stowSuit) : Component.translatable(IronManSuits.byId(stowSuit).nameKey())).withStyle(net.minecraft.ChatFormatting.AQUA), true);
+		}
+		endStow(p);
+	}
+
+	/** Clear the stow state and let the player go (whatever has moved stays where it is). */
+	private void endStow(ServerPlayer p) {
+		UUID who = stowFor;
+		stowStart = NO_START;
+		stowPendingAge = -1;
+		stowFor = null;
+		stowSuit = "";
+		stowMask = 0;
+		stowTaken = 0;
+		PlatformStow.unmark(who);
+		if (p != null) {
+			setFrozen(p, false);
+		}
+		afterContentsChanged();
+	}
+
+	/** v0.17.7: gametests -- jump the running stow to {@code age} ticks (the next server tick acts on it). */
+	public void setStowAgeForTests(int age) {
+		if (stowing() && level != null) {
+			stowStart = level.getGameTime() - age;
+			stowPendingAge = -1;
+		}
+	}
+
+	/** v0.17.7: gametests -- run one stow tick now at its current age. */
+	public void stowTickForTests() {
+		float age = stowAge(0f);
+		if (age >= 0f && level instanceof ServerLevel sl) {
+			stowTick(sl, (int) age);
+		}
+	}
+
+	/** v0.17.7: the stow's sounds and sparks (everyone near hears / sees them). */
+	private void stowFx(ServerLevel sl, int age) {
+		net.minecraft.sounds.SoundSource src = net.minecraft.sounds.SoundSource.BLOCKS;
+		if (age == 1) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, src, 0.6f, 1.3f); // hatches open
+		} else if (age == PlatformStow.TOTAL - 8) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, src, 0.5f, 1.4f); // arms fold away
+		}
+		net.minecraft.world.phys.Vec3 spot = stowSpot();
+		for (int slot = 0; slot < SIZE; slot++) {
+			if ((stowMask & (1 << slot)) == 0) {
+				continue;
+			}
+			float pitch = 1.0f + 0.07f * slot;
+			if (age == PlatformStow.start(slot)) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.SERVO, src, 0.55f, pitch + 0.15f); // reach
+			} else if (age == PlatformStow.gripAt(slot)) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CLAMP, src, 0.8f, pitch + 0.2f); // grip
+				net.minecraft.world.phys.Vec3 at = spot.add(0, STOW_BODY_HEIGHT[slot], 0);
+				sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.1, 0.08, 0.1, 0.05);
+			} else if (age > PlatformStow.gripAt(slot) && age < PlatformStow.takeAt(slot) && (age - PlatformStow.gripAt(slot)) % 4 == 2) {
+				// the plates folding in: quick mechanical clicks
+				sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, src, 0.35f, 1.6f + 0.05f * slot);
+			} else if (age == PlatformStow.takeAt(slot)) {
+				sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE.value(), src, 0.7f, 1.2f); // off
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.RELEASE, src, 0.6f, pitch);
+			} else if (age == PlatformStow.placeAt(slot)) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CLAMP, src, 0.9f, pitch); // set on the rack
+				net.minecraft.world.phys.Vec3 at = rackPoint(SLOT_HEIGHT[slot], 0.14);
+				sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 8, 0.12, 0.08, 0.12, 0.08);
+			} else if (age == PlatformStow.placeAt(slot) + 2) {
+				sl.playSound(null, worldPosition, com.projecthero.mod.ironman.IronManSounds.CASE_UNFOLD, src, 0.55f, 1.3f + 0.05f * slot);
+			}
+		}
+	}
+
+	/** Height (blocks above the feet) of the centre of each worn piece on a standing player (0 HEAD .. 3 FEET). */
+	public static final double[] STOW_BODY_HEIGHT = { 1.62, 1.12, 0.62, 0.16 };
 
 	/** Where (world) rack slot {@code slot}'s piece is clamped on: the front of the racked suit at that piece's height. */
 	private net.minecraft.world.phys.Vec3 rackPoint(double y, double z) {
@@ -761,110 +967,6 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		}
 	}
 
-	/** v0.15.9: the unfold is over -- the Mark 5 stands on the rack like any racked suit. */
-	public void finishUnpack() {
-		if (unpackStart > 0L) {
-			unpackStart = 0L;
-			afterContentsChanged();
-		}
-	}
-
-	/** v0.15.8: the fold -- the Mark 5 suit-down played backwards on the rack at double speed (frames 134 -> 26)... */
-	public static final int PACK_FOLD_TICKS = 54;
-	/** ...then the case forms at the chest, drops to the pad and hops to the player. */
-	public static final int PACK_TICKS = PACK_FOLD_TICKS + 16;
-
-	/** v0.15.8: is the racked Mark 5 folding into its case right now? */
-	public boolean packing() {
-		return packStart > 0L;
-	}
-
-	/** v0.15.8: ticks into the fold (client: with the partial tick), or -1 when not packing. */
-	public float packAge(float partialTick) {
-		if (packStart <= 0L || level == null) {
-			return -1f;
-		}
-		return Math.max(0f, level.getGameTime() - packStart + partialTick);
-	}
-
-	/**
-	 * v0.15.6, explicit user request: the reverse of {@link #storeSuitcase} -- fold every racked Mark 5 piece back into a
-	 * Mark 5 Suitcase and hand it to {@code player}. v0.15.8, user request: it is animated -- the suit folds itself up on
-	 * the rack and the case is handed over {@link #PACK_TICKS} later ({@link #finishPack}); the rack is locked meanwhile.
-	 * The pieces keep their own charge and integrity inside the case. False (nothing happens) unless a Mark 5 is racked
-	 * here, nothing is packing yet and the player may use this platform.
-	 */
-	public boolean packSuitcase(net.minecraft.server.level.ServerPlayer player) {
-		// v0.16.7 (user): any Era II suit with a carried form (Mk VI / VII / VIII / IX), not just the briefcase suit
-		if (platformForm(storedSuitId()) == null || owner != null && !owner.equals(player.getUUID()) || level == null) {
-			return false;
-		}
-		packStart = Math.max(1L, level.getGameTime());
-		packFor = player.getUUID();
-		afterContentsChanged();
-		return true;
-	}
-
-	/** v0.15.8: the fold is over -- the pieces go into a case for whoever asked (their pack, else dropped on the pad). */
-	public void finishPack(ServerLevel level) {
-		UUID to = packFor;
-		packStart = 0L;
-		packFor = null;
-		// v0.16.7 (user): the racked suit's own packed item (briefcase / backpack / thruster pack / heat case)
-		String suitId = rackedSuitId();
-		com.projecthero.mod.ironman.suit.PortableForm form = platformForm(suitId);
-		if (form == null) {
-			afterContentsChanged(); // nothing that packs is racked (cleared mid-fold): just unlock
-			return;
-		}
-		ItemStack ref = referencePiece();
-		float energy = ref == null ? IronManEnergy.capacity(suitId) : IronManEnergy.stackEnergy(ref, suitId);
-		float integrity = ref == null ? IronManEnergy.maxIntegrity(suitId) : IronManEnergy.stackIntegrity(ref, suitId);
-		ItemStack caseStack = new ItemStack(form.packedItem().get());
-		NonNullList<ItemStack> slots = NonNullList.withSize(com.projecthero.mod.ironman.item.SuitcaseContents.SLOTS, ItemStack.EMPTY);
-		for (int i = 0; i < SIZE; i++) {
-			ItemStack s = pieces.get(i);
-			if (s.getItem() instanceof IronManArmorItem a) {
-				ItemStack out = s.copyWithCount(1);
-				IronManEnergy.stampStack(out, energy, integrity);
-				slots.set(com.projecthero.mod.ironman.item.SuitcaseContents.slotOf(a.getType()), out);
-			}
-		}
-		com.projecthero.mod.ironman.item.SuitcaseContents.write(caseStack, slots);
-		stampPacked(caseStack, suitId, energy, integrity);
-		for (int i = 0; i < SIZE; i++) {
-			pieces.set(i, ItemStack.EMPTY);
-		}
-		afterContentsChanged();
-		ServerPlayer player = to == null ? null : level.getServer().getPlayerList().getPlayer(to);
-		if (player != null && player.level() == level && player.blockPosition().closerThan(worldPosition, 24.0)) {
-			if (form.rest() == com.projecthero.mod.ironman.suit.PortableForm.Place.BACK) {
-				com.projecthero.mod.ironman.suit.PortableDeploy.placePack(player, caseStack); // a pack goes on the back
-			} else if (!player.getInventory().add(caseStack)) {
-				player.drop(caseStack, false);
-			}
-			com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.4f);
-			return;
-		}
-		net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(level,
-				worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, caseStack);
-		drop.setDefaultPickUpDelay();
-		level.addFreshEntity(drop);
-	}
-
-	/**
-	 * v0.16.7 (user): stamp a packed item with its suit's integrity -- and its energy when that suit's energy is real
-	 * ({@link IronManEnergy#real}; {@code stampStack} alone drops energy on a non-armour stack) -- so a deploy out of it,
-	 * or docking it back here, loads exactly what was racked.
-	 */
-	public static void stampPacked(ItemStack packed, String suitId, float energy, float integrity) {
-		IronManEnergy.stampStack(packed, energy, integrity);
-		if (IronManEnergy.real(suitId)) {
-			packed.set(com.projecthero.mod.item.ModDataComponents.SUIT_ENERGY,
-					Math.max(0f, Math.min(IronManEnergy.capacity(suitId), energy)));
-		}
-	}
-	// ---------------- end v0.16.7 (user) Era II packed forms ----------------
 
 	// ---------------- v0.15.4: suiting up / down is the Stark Gantry's job ----------------
 	//
@@ -934,6 +1036,13 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 * always holds the player's suit-up state, and that hold expires on its own, so this can never strand anyone.
 	 */
 	public static void releaseStrayFreeze(ServerPlayer player) {
+		// v0.17.7 (user): a stow holds its player still (until its platform ends it -- or is gone: broken, unloaded)
+		if (PlatformStow.stowing(player)) {
+			if (PlatformStow.platformOf(player) != null) {
+				return;
+			}
+			PlatformStow.unmark(player.getUUID());
+		}
 		// v0.17.7 (user): the Mk III attache unfold holds the player still without a suit-up transition
 		if (isFrozen(player) && !com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player)
 				&& !com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player)) {
@@ -991,11 +1100,8 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	}
 
 	private void afterContentsChanged() {
-		if (unpackStart > 0L && isEmptyPlatform()) {
-			unpackStart = 0L; // v0.15.9: nothing left to unfold (cleared out by a command / a test)
-		}
-		if (intaking() && isEmptyPlatform()) {
-			intakeStart = 0L; // v0.17.7: nothing left to rack
+		if (intaking() && isEmptyPlatform() && !stowing()) {
+			intakeStart = NO_START; // v0.17.7: nothing left to rack
 			intakePendingAge = -1;
 		}
 		setChanged();
@@ -1110,12 +1216,19 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		pieces.clear();
 		ContainerHelper.loadAllItems(tag, pieces, registries);
 		owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-		packStart = tag.getLong("PackStart");
-		packFor = tag.hasUUID("PackFor") ? tag.getUUID("PackFor") : null;
-		unpackStart = tag.getLong("UnpackStart");
 		// v0.17.7: an attache intake resumes from its saved age (resolved against this side's clock on first use)
-		intakeStart = 0L;
+		intakeStart = NO_START;
 		intakePendingAge = tag.contains("IntakeAge") ? Math.max(0, tag.getInt("IntakeAge")) : -1;
+		// v0.17.7: a stow resumes from its saved age the same way
+		stowStart = NO_START;
+		stowPendingAge = tag.contains("StowAge") ? Math.max(0, tag.getInt("StowAge")) : -1;
+		stowFor = tag.hasUUID("StowFor") ? tag.getUUID("StowFor") : null;
+		stowSuit = tag.getString("StowSuit");
+		stowMask = tag.getInt("StowMask");
+		stowTaken = tag.getInt("StowTaken");
+		if (stowPendingAge >= 0 && stowFor == null) {
+			stowPendingAge = -1; // a broken tag: nothing to resume
+		}
 		gantryNear = tag.getBoolean("GantryNear"); // v0.16.7
 		boolean wasRepairing = repairing;
 		repairing = tag.getBoolean("Repairing");
@@ -1131,18 +1244,17 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		if (owner != null) {
 			tag.putUUID("Owner", owner);
 		}
-		if (packStart > 0L) {
-			tag.putLong("PackStart", packStart);
-			if (packFor != null) {
-				tag.putUUID("PackFor", packFor);
-			}
-		}
-		if (unpackStart > 0L) {
-			tag.putLong("UnpackStart", unpackStart);
-		}
 		if (intaking()) {
 			float age = intakeAge(0f);
 			tag.putInt("IntakeAge", age >= 0f ? (int) age : Math.max(0, intakePendingAge));
+		}
+		if (stowing()) {
+			float age = stowAge(0f);
+			tag.putInt("StowAge", age >= 0f ? (int) age : Math.max(0, stowPendingAge));
+			tag.putUUID("StowFor", stowFor);
+			tag.putString("StowSuit", stowSuit);
+			tag.putInt("StowMask", stowMask);
+			tag.putInt("StowTaken", stowTaken);
 		}
 		if (repairing) {
 			tag.putBoolean("Repairing", true);

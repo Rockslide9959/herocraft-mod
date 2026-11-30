@@ -324,6 +324,10 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.blackpanther.item.BlackPantherItems.legacyItems()) {
 			legacy.add(new ItemStack(i));
 		}
+		// v0.17.7 (user): the retired Iron Man portable-form items (old saves only: they turn back into their armour)
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.ironman.item.IronManItems.retiredFormItems()) {
+			legacy.add(new ItemStack(i));
+		}
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);
 		if (!com.projecthero.mod.omnitrix.OmnitrixFeature.enabled()) {
 			// v0.17.1: the Omnitrix is not public yet -- its items stay out of JEI's list

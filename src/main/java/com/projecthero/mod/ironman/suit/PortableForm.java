@@ -47,8 +47,6 @@ public record PortableForm(String suitId, Supplier<Item> packedItem, Place rest,
 	public enum Place {
 		/** Carried in the right hand (an item). */
 		HAND,
-		/** Worn on the back. */
-		BACK,
 		/** On the floor in front of the wearer, anchored where the deploy / fold started. */
 		FLOOR,
 		/** A placed block (the Hulkbuster crate). */

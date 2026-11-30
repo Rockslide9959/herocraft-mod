@@ -97,9 +97,9 @@ public final class EraOneMk7Moves {
 	/** Radar Stealth: hostile mobs further than this lose their target on you. */
 	public static final double RADAR_RANGE = 16.0;
 	/** Flight: 20 b/s, sprint 40 b/s (IronManSuits), the Afterburner 60 b/s. */
-	public static final double FLIGHT_CRUISE_BPS = 20.0;
-	public static final double FLIGHT_SPRINT_BPS = 40.0;
-	public static final double AFTERBURNER_BPS = 60.0;
+	public static final double FLIGHT_CRUISE_BPS = 15.0; // v0.17.7 (user) flight table: 15 / 32 / 50
+	public static final double FLIGHT_SPRINT_BPS = 32.0;
+	public static final double AFTERBURNER_BPS = 50.0;
 	/** Flight drain: the Mk III's (2 / sprint 4 a second) x this; the Afterburner drains this a second. */
 	public static final float FLIGHT_DRAIN_MULTIPLIER = 1.5f;
 	public static final float AFTERBURNER_DRAIN_PER_SECOND = 10f;
@@ -233,7 +233,8 @@ public final class EraOneMk7Moves {
 	 * The suits whose sentry is the powered three-mode one (Stay / Defense / Follow, lit, the unsuited C / Sneak+C controls):
 	 * the Mk VII Silver Centurion and, v0.17.7 Mk VI round (user), the Mk VI with its own guns ({@link EraTwoMk6Moves}).
 	 */
-	public static final Set<String> MODE_SENTRY_SUITS = Set.of(SUIT, EraTwoMk6Moves.SUIT);
+	public static final Set<String> MODE_SENTRY_SUITS = Set.of(SUIT, EraTwoMk6Moves.SUIT,
+			EraTwoMk8Moves.SUIT, "mark_9"); // v0.17.7 (user): + the Mk VIII Space and the Mk IX Inferno (SentryShiftC)
 
 	// ------------------------------------------------------------------ sentry (IronManSentryEntity, Centurion rules)
 	/** Stay: shoots hostiles within this of itself. Follow / Defense: threats within this of the owner. */
@@ -1077,13 +1078,19 @@ public final class EraOneMk7Moves {
 		return false;
 	}
 
-	/** Does Shift+C on this suit belong to {@link #shiftCKey} (Sentry Mode), not a fold? */
+	/**
+	 * Does Shift+C on this suit belong to {@link #shiftCKey} (Sentry Mode), not a fold? v0.17.7 (user): the Mk VIII and Mk IX too
+	 * ({@link SentryShiftC}).
+	 */
 	public static boolean ownsShiftC(String suitId) {
-		return SUIT.equals(suitId);
+		return SUIT.equals(suitId) || SentryShiftC.owns(suitId);
 	}
 
 	/** Is Shift+C being held toward Sentry Mode right now (server)? Its release must reach {@link #shiftCKey} too. */
 	public static boolean holdingShiftC(ServerPlayer p) {
+		if (SentryShiftC.holding(p)) {
+			return true;
+		}
 		C7 s = peek(p);
 		return s != null && s.shiftCDownAt >= 0L;
 	}
@@ -1094,11 +1101,20 @@ public final class EraOneMk7Moves {
 	 * you out into Sentry Mode ({@link #tickShiftC}); a release before that does nothing.
 	 */
 	public static void shiftCKey(ServerPlayer p, boolean pressed) {
-		C7 s = state(p);
+		// v0.17.7 (user): the Mk VIII / Mk IX hold lives in SentryShiftC (the release always reaches both)
 		if (!pressed) {
-			s.shiftCDownAt = -1L;
+			SentryShiftC.key(p, false);
+			C7 held = peek(p);
+			if (held != null) {
+				held.shiftCDownAt = -1L;
+			}
 			return;
 		}
+		if (SentryShiftC.owns(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))) {
+			SentryShiftC.key(p, true);
+			return;
+		}
+		C7 s = state(p);
 		if (s.shiftCDownAt >= 0L || !working(p)) {
 			return;
 		}

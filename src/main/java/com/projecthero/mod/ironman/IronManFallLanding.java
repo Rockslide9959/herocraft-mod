@@ -56,8 +56,7 @@ public final class IronManFallLanding {
 	public static void tick(ServerPlayer p) {
 		UUID uuid = p.getUUID();
 		if (suitOf(p) == null || IronManFlight.isFlying(p) || p.getAbilities().flying || p.isInWater() || p.isPassenger()
-				|| p.onClimbable() || p.isFallFlying() || p.isSpectator()
-				|| com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(p)) {
+				|| p.onClimbable() || p.isFallFlying() || p.isSpectator()) {
 			FALL_PEAK.remove(uuid);
 			return;
 		}

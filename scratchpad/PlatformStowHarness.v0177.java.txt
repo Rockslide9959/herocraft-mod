@@ -1,0 +1,397 @@
+// TEMP-HARNESS copy (v0.17.7 Suit Platform stow + Mk VIII / Mk IX Sentry Mode). To use:
+//   node scratchpad/v0177/platform_stow_harness.js install
+//   write run/pstow.flag = "screenshots"   (frames land in run/screenshots/screenshots/ps_*)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/platform_stow_harness.js remove ; node scratchpad/v0177/platform_stow_films.js
+// Real client: the real stow path (IronManSuitPlatformBlockEntity.beginStow) filmed a frame per tick from fixed cameras; then the
+// Mk VIII / Mk IX Shift + hold C sentries fighting two dummies.
+
+// ===== PlatformStowHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManBlocks;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.era1.EraOneAttache;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/pstow.flag = "<out dir>". */
+public final class PlatformStowHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base, plat;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 10f, headYaw = 0f;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("pstow.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(PlatformStowHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "pstow-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	/** A fixed camera, coordinates relative to the block centre of {@code base} (feet level). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(headYaw);
+		p.yRotO = headYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = headYaw;
+		p.yBodyRot = headYaw;
+		p.yBodyRotO = headYaw;
+	}
+
+	private static void wear(ServerPlayer p, String suit) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, suit);
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.8f);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		plat = base.offset(0, 0, 2);
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		// the platform two blocks in front of the player, its open side facing them
+		level.setBlockAndUpdate(plat, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
+				.setValue(IronManSuitPlatformBlock.FACING, Direction.NORTH));
+		if (level.getBlockEntity(plat) instanceof IronManSuitPlatformBlockEntity be) {
+			be.bindTo(p.getUUID());
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 10f);
+	}
+
+	private static IronManSuitPlatformBlockEntity platform(ServerPlayer p) {
+		return p.serverLevel().getBlockEntity(plat) instanceof IronManSuitPlatformBlockEntity be ? be : null;
+	}
+
+	/** Start: empty rack, the suit worn, standing a step in front of the platform. */
+	private static void readyStow(ServerPlayer p, String suit) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(24), e -> e != p)) {
+			e.discard();
+		}
+		IronManSuitPlatformBlockEntity be = platform(p);
+		if (be != null) {
+			be.finishStowNow(null);
+			be.takeAllPieces();
+		}
+		p.getInventory().clearContent();
+		wear(p, suit);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.6, headYaw, pitch);
+	}
+
+	private static void stow(ServerPlayer p) {
+		IronManSuitPlatformBlockEntity be = platform(p);
+		String why = be == null ? "no platform" : be.beginStow(p);
+		System.out.println("[HARNESS] stow: " + (why == null ? "started" : why));
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("ps_%s_%03d", tag, n)));
+		}
+	}
+
+	/** The stow from {@code view}; returns the next free tick. Coordinates: base block centre, the platform at z 2 facing -z. */
+	private static int stowRun(Minecraft mc, int t, String suit, String view) {
+		Runnable camera = switch (view) {
+			// front: from beside the platform, looking at the player's front and both arms reaching across
+			case "front" -> () -> camFixed(1.55, 1.75, 3.0, 0.0, 0.85, 1.05);
+			// three-quarter: from the player's right-front, the arms and the rack beyond
+			case "threequarter" -> () -> camFixed(2.5, 1.5, 0.25, 0.0, 0.75, 1.45);
+			// low side: the arcs from the body to the rack
+			default -> () -> camFixed(-2.9, 1.05, 1.35, 0.0, 0.75, 1.35);
+		};
+		at(t, () -> {
+			pitch = 15f;
+			server(mc, p -> readyStow(p, suit));
+		});
+		at(t + 8, camera);
+		at(t + 16, () -> server(mc, PlatformStowHarness::stow));
+		film(mc, "stow_" + suit + "_" + view, t + 12, t + 16 + com.projecthero.mod.ironman.fabricator.PlatformStow.TOTAL + 14);
+		return t + 16 + com.projecthero.mod.ironman.fabricator.PlatformStow.TOTAL + 24;
+	}
+
+	private static net.minecraft.world.entity.Mob dummy(ServerLevel level, double x, double z) {
+		net.minecraft.world.entity.Mob m = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+		m.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
+		m.setHealth(400f);
+		level.addFreshEntity(m);
+		return m;
+	}
+
+	/** Shift + hold C in {@code suit}, then the sentry fights two dummies (one near, one far); returns the next free tick. */
+	private static int sentryRun(Minecraft mc, int t, String suit) {
+		at(t, () -> {
+			pitch = 10f;
+			server(mc, p -> {
+				readyStow(p, suit);
+				p.server.setDifficulty(Difficulty.NORMAL, true);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 3.0, 180f, pitch);
+			});
+		});
+		at(t + 6, () -> camFixed(4.2, 2.4, -5.2, 0.0, 0.8, -1.0));
+		at(t + 14, () -> server(mc, p -> {
+			p.setShiftKeyDown(true);
+			System.out.println("[HARNESS] sentry " + suit + ": " + com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p,
+					com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS));
+			p.setShiftKeyDown(false);
+			p.connection.teleport(base.getX() + 2.0, base.getY(), base.getZ() - 4.5, 180f, pitch);
+		}));
+		at(t + 40, () -> server(mc, p -> {
+			dummy(p.serverLevel(), -1.5, 1.2);
+			dummy(p.serverLevel(), 1.0, 6.5);
+		}));
+		film(mc, "sentry_" + suit, t + 10, t + 170);
+		at(t + 172, () -> server(mc, p -> {
+			p.server.setDifficulty(Difficulty.PEACEFUL, true);
+			for (var e : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, new AABB(base).inflate(24))) {
+				e.discard();
+			}
+		}));
+		return t + 180;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		t = stowRun(mc, t, "mark_6", "front");
+		t = stowRun(mc, t, "mark_6", "threequarter");
+		t = stowRun(mc, t, "mark_vii", "side");
+		t = sentryRun(mc, t, "mark_vii");
+		t = sentryRun(mc, t, "mark_9");
+		final int s = t;
+		at(s, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(PlatformStowHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(3);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, PlatformStowHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		// stray keyboard input into the window (chat, the pause menu) must not cover a film or pause the world
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)) {
+			mc.setScreen(null);
+		}
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("PSTOW_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/PlatformStowHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the PlatformStowHarness camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class PlatformStowHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$pstowCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.PlatformStowHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.PlatformStowHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

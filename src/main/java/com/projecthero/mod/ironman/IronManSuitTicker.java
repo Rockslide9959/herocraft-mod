@@ -40,7 +40,7 @@ public final class IronManSuitTicker {
 		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the Shift+C emergency eject hold
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(player); // v0.16.7 (user) Era II: the Shift+C fold hold
-		com.projecthero.mod.ironman.suit.PortableDeploy.backTick(player); // v0.16.7 (user) Era II: the backpack worn on the back
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.tick(player); // v0.17.7 (user): the Mk VIII / Mk IX Shift + hold C Sentry Mode
 		JarvisDialogue.tick(player); // v0.14.29 agent F: JARVIS voice lines
 		// "changes 19": a lifted faceplate / extended blades must not survive the armour coming off.
 		IronManFaceplate.reconcile(player);

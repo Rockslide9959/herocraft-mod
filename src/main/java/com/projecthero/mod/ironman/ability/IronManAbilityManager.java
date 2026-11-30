@@ -78,7 +78,7 @@ public final class IronManAbilityManager {
 				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.shiftCKey(player, pressed);
 				return;
 			}
-			// v0.16.7 (user) Era II: on a suit with a portable form (Mk VI briefcase ...), HOLD Shift+C folds it back in
+			// v0.16.7 (user) Era II: on a suit with a portable form (v0.17.7: only the Hulkbuster's crate), HOLD Shift+C folds it back in
 			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suit.id())
 					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(player))) {
 				com.projecthero.mod.ironman.suit.PortableDeploy.foldKey(player, suit, pressed);

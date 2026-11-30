@@ -97,9 +97,9 @@ public final class EraTwoMk8Moves {
 
 	// ------------------------------------------------------------------ passives
 	/** Flight: 25 b/s, 45 sprinting (IronManSuits); Escape Velocity (double-tap sprint while sprint-flying) 75. */
-	public static final double FLIGHT_CRUISE_BPS = 25.0;
-	public static final double FLIGHT_SPRINT_BPS = 45.0;
-	public static final double ESCAPE_VELOCITY_BPS = 75.0;
+	public static final double FLIGHT_CRUISE_BPS = 30.0; // v0.17.7 (user) flight table: the fastest suit, 30 / 60 / 120
+	public static final double FLIGHT_SPRINT_BPS = 60.0;
+	public static final double ESCAPE_VELOCITY_BPS = 120.0;
 	/** Above this height every flight speed is x{@link #HIGH_ALTITUDE_MULTIPLIER}. */
 	public static final double HIGH_ALTITUDE_Y = 200.0;
 	public static final double HIGH_ALTITUDE_MULTIPLIER = 1.2;
@@ -2125,5 +2125,65 @@ public final class EraTwoMk8Moves {
 	/** Gametests: the pulled-projectile pass now (returns how many were pulled). */
 	public static int pullForTests(ServerPlayer p) {
 		return pullProjectiles(p, p.level().getGameTime());
+	}
+
+	// ================================================================== v0.17.7 (user): Sentry Mode (SentryShiftC)
+
+	/** The Mk VIII sentry: a Repulsor Blast every this many ticks; a Solar Lance shot at a target past {@link #SENTRY_LANCE_MIN_RANGE} every this many. */
+	public static final int SENTRY_REPULSOR_TICKS = 30;
+	public static final int SENTRY_LANCE_TICKS = 60;
+	public static final double SENTRY_LANCE_MIN_RANGE = 6.0;
+	/** A sentry lance shot lands this many of the held lance's damage ticks at once ({@link #lanceDamage}: 2 x 10, 2 x 15 in sunlight). */
+	public static final int SENTRY_LANCE_HITS = 2;
+
+	/** The sentry's Repulsor Blast: {@link #REPULSOR_DAMAGE} to {@code t}, shoved (credited to the owner). Public for the tests. */
+	public static void sentryRepulsor(ServerPlayer owner, Vec3 origin, LivingEntity t) {
+		Vec3 end = EraOneMk34Access.centre(t);
+		if (EraOneMk34Access.hit(owner, t, REPULSOR_DAMAGE)) {
+			EraOneMk34Access.shove(t, origin, REPULSOR_KNOCK, 0.2);
+		}
+		owner.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 10, 0.3, 0.3, 0.3, 0.05);
+	}
+
+	/** Is {@code at} in sunlight (day, no rain, open sky) -- the sentry's own Solar Cells. */
+	public static boolean sunAt(Level level, Vec3 at) {
+		if (sunOverride != null) {
+			return sunOverride;
+		}
+		if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime() || !level.isDay() || level.isRaining()) {
+			return false;
+		}
+		return level.canSeeSky(BlockPos.containing(at));
+	}
+
+	/** The sentry lance's damage to each thing on its line: {@link #SENTRY_LANCE_HITS} x {@link #lanceDamage}. */
+	public static float sentryLanceDamage(boolean sun) {
+		return SENTRY_LANCE_HITS * lanceDamage(sun);
+	}
+
+	/**
+	 * The sentry's Solar Lance shot: a thin gold beam from {@code origin} at {@code t}, out to {@link #LANCE_RANGE} or the first wall,
+	 * piercing everything harmable on it for {@link #sentryLanceDamage} (sunlight at the sentry). A one-tick shot (a bolt, not a held beam, so it never
+	 * enters a beam clash), drawn as the lance (beam kind {@link #BEAM_LANCE}). Returns how many it hit. Public for the tests.
+	 */
+	public static int sentryLance(ServerPlayer owner, net.minecraft.world.entity.Entity sentry, Vec3 origin, LivingEntity t) {
+		Vec3 dir = EraOneMk34Access.centre(t).subtract(origin).normalize();
+		double len = EraOneMk34Access.wallDistance(owner, origin, dir, LANCE_RANGE);
+		Vec3 end = origin.add(dir.scale(len));
+		EraOneMk34Access.broadcastBeam(owner, origin, end, BEAM_LANCE);
+		float dmg = sentryLanceDamage(sunAt(sentry.level(), sentry.getEyePosition()));
+		int n = 0;
+		ServerLevel level = owner.serverLevel();
+		for (LivingEntity e : EraOneMk34Access.along(owner, origin, end, LANCE_WIDTH)) {
+			if (e == sentry) {
+				continue;
+			}
+			EraOneMk34Access.hit(owner, e, dmg);
+			Vec3 c = EraOneMk34Access.centre(e);
+			level.sendParticles(GOLD_SMALL, c.x, c.y, c.z, 6, 0.15, 0.2, 0.15, 0.0);
+			n++;
+		}
+		level.sendParticles(GOLD, end.x, end.y, end.z, 4, 0.08, 0.08, 0.08, 0.0);
+		return n;
 	}
 }
