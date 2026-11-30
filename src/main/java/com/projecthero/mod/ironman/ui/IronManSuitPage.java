@@ -270,6 +270,8 @@ public final class IronManSuitPage {
 						Component.translatable(P + "move.hold_s", suit.eraOne() && !attache ? "3" : "1.5").getString(),
 						// v0.17.7 (user): the Mk I / Mk II are left standing (StandingSuitEntity), not folded into a crate
 						P + "move." + (attache ? "attache"
+								// v0.17.7 (user) round 3: the Mk IV stands too, its glass dome coming off first and back on after the climb in
+								: com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suit.id()) ? "eject_stand_dome"
 								: com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"
 								: suit.eraOne() ? "eject" : "fold") + ".desc");
 			}

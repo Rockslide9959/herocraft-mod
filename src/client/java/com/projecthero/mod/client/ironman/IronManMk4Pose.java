@@ -152,9 +152,30 @@ public final class IronManMk4Pose {
 				HipBend.pitch(m, w, -0.12f);
 				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.3f);
 			}
+			case IronManAbilityFx.MK4_DOME_OFF -> {
+				// v0.17.7 round 3 (the eject): both hands up to the sides of the dome, lifting it, then pushing it back over the head
+				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS;
+				float back = smooth((k - 0.3f) / 0.7f);
+				set(m.rightArm, w, -2.75f - 0.55f * back, -0.1f, 0.5f - 0.2f * back);
+				set(m.leftArm, w, -2.75f - 0.55f * back, 0.1f, -0.5f + 0.2f * back);
+				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.15f * back);
+			}
+			case IronManAbilityFx.MK4_DOME_ON -> {
+				// v0.17.7 round 3 (back in): the hands reach back over the head, draw the dome over and press it down onto the seal
+				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS;
+				float back = 1f - smooth(k / 0.75f);
+				set(m.rightArm, w, -2.75f - 0.55f * back, -0.1f, 0.5f - 0.2f * back);
+				set(m.leftArm, w, -2.75f - 0.55f * back, 0.1f, -0.5f + 0.2f * back);
+				m.head.xRot = Mth.lerp(w, m.head.xRot, -0.15f * back);
+			}
 			default -> {
 			}
 		}
+	}
+
+	private static float smooth(float x) {
+		x = Mth.clamp(x, 0f, 1f);
+		return x * x * (3f - 2f * x);
 	}
 
 	private static void set(ModelPart part, float w, float x, float y, float z) {

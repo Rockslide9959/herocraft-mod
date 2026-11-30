@@ -48,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
  * the suit doesn't become a crate immediately, the suit stays standing as the suit model, when the player right clicks they
  * manually open up each piece in the back and then step inside, the entire process should take 10 seconds, while the suit is
  * standing in this unpowered "sentry mode" the player can right click the armour with iron in order to repair it"): the
- * Mk I / Mk II left STANDING after its Shift+C emergency eject ({@code EraOneEject#STANDING_EJECT}).
+ * Mk I / Mk II (v0.17.7 round 3: + the Mk IV, its glass dome swung open while it stands) left STANDING after its Shift+C emergency eject ({@code EraOneEject#STANDING_EJECT}).
  *
  * <p>It holds the four real armour stacks (stamped with the suit's integrity and energy; synced for the renderer, saved with
  * the entity, so it survives relogs and restarts). They leave it in exactly these ways:
@@ -195,6 +195,15 @@ public class StandingSuitEntity extends Entity {
 				entityData.set(SLOTS[i], s);
 			}
 		}
+	}
+
+	/**
+	 * v0.17.7 (user) Mk IV round 3: how far this suit's glass dome is open (the renderer): a standing Mk IV keeps it swung open
+	 * behind the helmet the whole time (it came off before the eject and goes back on only once the wearer is inside again,
+	 * {@code EraOneEject#startDomeOn}); 0 for a suit without a dome or without its helmet.
+	 */
+	public float domeOpen() {
+		return com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suitId()) && stack(0).getItem() instanceof IronManArmorItem ? 1f : 0f;
 	}
 
 	/** The entry's tick, -1 when nobody is getting in. */
@@ -528,6 +537,8 @@ public class StandingSuitEntity extends Entity {
 		IronManSounds.playAt(sl, at.x, at.y + 1.0, at.z, IronManSounds.POWER_UP, 0.8f, 0.8f);
 		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 16, 0.3, 0.5, 0.3, 0.1);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.suited").withStyle(ChatFormatting.AQUA), true);
+		// v0.17.7 (user) Mk IV round 3: the wearer is in -- now the glass dome swings over and seals on again
+		com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeOn(p);
 		discard();
 	}
 

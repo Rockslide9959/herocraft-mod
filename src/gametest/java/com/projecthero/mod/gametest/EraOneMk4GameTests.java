@@ -163,8 +163,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk4Moves.AIR_BLAST_DAMAGE == 12f && EraOneMk4Moves.AIR_BLAST_COOLDOWN_TICKS == 20, "Repulsor Blast 12, 1 s");
 		h.assertTrue(EraOneMk4Moves.CANNON_DAMAGE == 22f && EraOneMk4Moves.CANNON_CHARGE_TICKS == 20 && EraOneMk4Moves.CANNON_COOLDOWN_TICKS == 120,
 				"Pressure Cannon 22, 1 s charge, 6 s");
-		h.assertTrue(EraOneMk4Moves.MISSILE_DAMAGE == 16f && EraOneMk4Moves.MISSILE_SPLASH_DAMAGE == 8f && EraOneMk4Moves.MISSILE_SPLASH_RADIUS == 3.0
-				&& EraOneMk4Moves.MISSILE_BLOCK_POWER == 2.5f && EraOneMk4Moves.MISSILE_COOLDOWN_TICKS == 100, "Underwater Missile 16 / 8 within 3, power 2.5, 5 s");
+		h.assertTrue(EraOneMk4Moves.MISSILE_DAMAGE == 23f && EraOneMk4Moves.MISSILE_SPLASH_DAMAGE == 12f && EraOneMk4Moves.MISSILE_SPLASH_RADIUS == 3.0
+				&& EraOneMk4Moves.MISSILE_BLOCK_POWER == 2.5f && EraOneMk4Moves.MISSILE_COOLDOWN_TICKS == 100, "Underwater Missile 23 / 12 within 3 (round 3), power 2.5, 5 s");
 		h.assertTrue(EraOneMk4Moves.WHIRLPOOL_DAMAGE == 3f && EraOneMk4Moves.WHIRLPOOL_HIT_INTERVAL_TICKS == 10 && EraOneMk4Moves.WHIRLPOOL_TICKS == 100
 				&& EraOneMk4Moves.whirlpoolRadius(false) == 5.0 && EraOneMk4Moves.whirlpoolRadius(true) == 7.0 && EraOneMk4Moves.WHIRLPOOL_COOLDOWN_TICKS == 280,
 				"Whirlpool 3 / 0.5 s for 5 s, radius 5 / 7, 14 s");
@@ -177,8 +177,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 				&& EraOneMk4Moves.eelFieldDamage(true) == 6f && EraOneMk4Moves.EEL_FIELD_INTERVAL_TICKS == 10, "Eel Field 4 / 6 every 0.5 s within 2 / 3.5");
 		h.assertTrue(EraOneMk4Moves.jetsBlocks(false) == 6.0 && EraOneMk4Moves.jetsBlocks(true) == 16.0 && EraOneMk4Moves.JETS_COOLDOWN_TICKS == 60,
 				"Hydro Jets 6 / 16 blocks, 3 s");
-		h.assertTrue(EraOneMk4Moves.DIVE_DAMAGE == 12f && EraOneMk4Moves.DIVE_RADIUS == 3.0 && EraOneMk4Moves.DIVE_COOLDOWN_TICKS == 160,
-				"Depth Dive 12 within 3, 8 s");
+		h.assertTrue(EraOneMk4Moves.DIVE_DAMAGE == 15f && EraOneMk4Moves.DIVE_RADIUS == 3.0 && EraOneMk4Moves.DIVE_COOLDOWN_TICKS == 160,
+				"Depth Dive 15 within 3 (round 3), 8 s");
 		h.assertTrue(EraOneMk4Moves.INK_TICKS == 120 && EraOneMk4Moves.INK_COOLDOWN_TICKS == 280, "Ink 6 s, 14 s");
 		h.assertTrue(EraOneMk4Moves.TRACTOR_RANGE == 30.0 && EraOneMk4Moves.TRACTOR_MIN_DISTANCE == 2f && EraOneMk4Moves.TRACTOR_MAX_DISTANCE == 30f
 				&& IronManComicKit.energyPerSecond(EraOneMk4Moves.TRACTOR_ID) == 4f, "Tractor 30 blocks, 2-30, 4/s");
@@ -472,7 +472,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 	// ================================================================== G / Shift+G
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_missile", timeoutTicks = 60)
-	public void underwaterMissileHitsSixteenAndSplashesEight(GameTestHelper h) {
+	public void underwaterMissileHitsTwentyThreeAndSplashesTwelve(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity t = husk(h, p, 0, 5);
 		LivingEntity side = husk(h, p, 2, 5.5);
@@ -483,8 +483,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.assertTrue(!h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HydroTorpedoEntity.class, p.getBoundingBox().inflate(4)).isEmpty(),
 				"a torpedo is out");
 		h.runAfterDelay(14, () -> {
-			near(h, lost(t), EraOneMk4Moves.MISSILE_DAMAGE, "16 to what it strikes");
-			near(h, lost(side), EraOneMk4Moves.MISSILE_SPLASH_DAMAGE, "8 to the one beside it (within 3)");
+			near(h, lost(t), EraOneMk4Moves.MISSILE_DAMAGE, "23 to what it strikes");
+			near(h, lost(side), EraOneMk4Moves.MISSILE_SPLASH_DAMAGE, "12 to the one beside it (within 3)");
 			h.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "never the shooter");
 			leave(h, p);
 			h.succeed();
@@ -728,7 +728,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void depthDiveSlamsTwelveWithinThree(GameTestHelper h) {
+	public void depthDiveSlamsFifteenWithinThree(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setXRot(80f); // aimed down at the floor
 		LivingEntity t = husk(h, p, 0, 2);
@@ -737,7 +737,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk4Moves.diving(p), "diving");
 		h.runAfterDelay(5, () -> {
 			h.assertFalse(EraOneMk4Moves.diving(p), "slammed on impact");
-			near(h, lost(t), EraOneMk4Moves.DIVE_DAMAGE, "12 within 3");
+			near(h, lost(t), EraOneMk4Moves.DIVE_DAMAGE, "15 within 3");
 			near(h, lost(far), 0f, "nothing further out");
 			leave(h, p);
 			h.succeed();
@@ -759,6 +759,118 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk1Smoke.hidden(p), "hidden");
 		h.runAfterDelay(12, () -> {
 			h.assertTrue(z.hasEffect(MobEffects.BLINDNESS), "blinded inside the ink");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/**
+	 * v0.17.7 (user) round 3: the ink has the Smoke Bomb's effect -- a mob inside loses ANY target (not only you), and is blinded;
+	 * a boss keeps its target (the Smoke Bomb rule); and there is much more ink than the old 40 / 5 / 8.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_ink_bomb", timeoutTicks = 40)
+	public void inkScreenHasTheSmokeBombEffect(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		Mob z = EntityType.ZOMBIE.create(h.getLevel()); // a regular 20 HP zombie (over 100 max health counts as a boss)
+		z.moveTo(p.getX() + 1.5, p.getY(), p.getZ() + 2, 180f, 0f);
+		z.setNoAi(true);
+		h.getLevel().addFreshEntity(z);
+		Mob boss = mob(h, EntityType.ZOMBIE, p, -1.5, 2); // 200 HP: shrugs gadgets off
+		Mob villagerHater = z;
+		LivingEntity villager = EntityType.VILLAGER.create(h.getLevel());
+		villager.moveTo(p.getX(), p.getY(), p.getZ() + 6, 0f, 0f);
+		h.getLevel().addFreshEntity(villager);
+		villagerHater.setTarget(villager);
+		boss.setTarget(villager);
+		h.assertTrue(fire(p, 5, false), "fires");
+		h.assertTrue(villagerHater.getTarget() == null, "a mob in the ink loses its target even when it is not you (the Smoke Bomb)");
+		h.assertTrue(villagerHater.hasEffect(MobEffects.BLINDNESS), "and is blinded at once");
+		h.assertTrue(boss.getTarget() == villager, "a boss-sized mob keeps its target (the Smoke Bomb rule)");
+		h.assertTrue(EraOneMk1Smoke.INK_BURST_PUFFS > 40 && EraOneMk1Smoke.INK_PUFFS_PER_TICK > 5 && EraOneMk1Smoke.INK_WET_PUFFS_PER_TICK > 8,
+				"noticeably more ink than before (40 / 5 / 8)");
+		villagerHater.setTarget(villager);
+		h.runAfterDelay(EraOneMk1Smoke.SMOKE_BOMB_EVERY * 2 + 1, () -> {
+			h.assertTrue(villagerHater.getTarget() == null, "it keeps losing it while it stands in the ink");
+			villager.discard();
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	// ================================================================== round 3: the eject (dome off, standing, dome on)
+
+	private static com.projecthero.mod.ironman.crate.StandingSuitEntity standingNear(GameTestHelper h, ServerPlayer p) {
+		var list = h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.StandingSuitEntity.class, p.getBoundingBox().inflate(8));
+		return list.isEmpty() ? null : list.get(0);
+	}
+
+	/**
+	 * v0.17.7 (user) round 3: the Mk IV ejects like the Mk II (left standing, same system) -- but its glass dome comes off FIRST
+	 * (still worn, nothing fires), and only then is the wearer shot out; the standing suit keeps the dome swung open.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eject", timeoutTicks = 80)
+	public void ejectLiftsTheDomeOffThenLeavesTheSuitStanding(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		IronManEnergy.setIntegrity(p, MK4, 900f);
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(MK4)
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(MK4), "the Mk IV stands after its eject and wears the dome");
+		// the dome's move: it lifts first, then swings back on its hinge
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(true, 0f, 20) == 0f
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(true, 20f, 20) == 1f
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeOpenAt(false, 20f, 20) == 0f, "off: 0 -> 1, on: 1 -> 0");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeHingeDeg(0.25f) == 0f
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeLiftPx(0.3f) > 2f
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeHingeDeg(1f) > 90f, "lift first, then the swing back");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeEject(p), "the dome starts coming off");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeComingOff(p)
+				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "dome coming off (moves locked)");
+		h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4), "still in the suit while the dome comes off");
+		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.launched(p), "not shot out yet");
+		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.startDomeEject(p), "a second start is refused");
+		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS / 2, () -> {
+			h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4) && standingNear(h, p) == null,
+					"halfway: still worn, no standing suit");
+		});
+		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS + 3, () -> {
+			h.assertFalse(com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p), "then the suit came off");
+			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.launched(p), "shot out of the back (fall-safe)");
+			h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "the dome move is over");
+			var s = standingNear(h, p);
+			h.assertTrue(s != null && MK4.equals(s.suitId()), "the Mk IV is left standing");
+			h.assertTrue(s.domeOpen() == 1f, "with its dome swung open");
+			near(h, s.integrity(), 900f, "keeping its integrity");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.crate.SuitCrateFoldEntity.class,
+					s.getBoundingBox().inflate(8)).isEmpty(), "no folding crate");
+			s.discard();
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.17.7 (user) round 3: iron repairs the standing Mk IV; climbing back in seals the dome on again AFTER you are inside. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_reenter", timeoutTicks = 80)
+	public void climbingBackInSealsTheDomeOnAfterwards(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		IronManEnergy.setIntegrity(p, MK4, 700f);
+		net.minecraft.world.entity.Entity e = com.projecthero.mod.ironman.ability.era1.EraOneEject.ejectSuit(p);
+		h.assertTrue(e instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity, "standing, got " + e);
+		var s = (com.projecthero.mod.ironman.crate.StandingSuitEntity) e;
+		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
+		h.assertTrue(s.use(p, new ItemStack(Items.IRON_INGOT), false), "iron repairs the Mk IV too");
+		near(h, s.integrity(), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR, "+400");
+		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
+		h.assertTrue(s.domeOpen() == 1f, "the dome stays open while you climb in");
+		s.setEntryTickForTests(com.projecthero.mod.ironman.crate.StandingSuitEntity.ENTRY_TICKS - 1);
+		h.runAfterDelay(4, () -> {
+			h.assertFalse(s.isAlive(), "the stand is gone");
+			h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, MK4), "wearing the Mk IV again");
+			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p)
+					&& !com.projecthero.mod.ironman.ability.era1.EraOneEject.domeComingOff(p), "inside -- now the dome is going back on");
+		});
+		h.runAfterDelay(4 + com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS + 4, () -> {
+			h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(p), "sealed");
+			near(h, IronManEnergy.integrity(p, MK4), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR,
+					"with the repaired integrity");
 			leave(h, p);
 			h.succeed();
 		});
