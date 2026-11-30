@@ -4189,7 +4189,7 @@
   "item.projecthero.stark_attache.holds": "Holds: %s (%s pieces)",
   "item.projecthero.stark_attache.empty": "Empty",
   "item.projecthero.stark_attache.hint": "Right-click: press it to your chest and the suit spreads out from the arc reactor (3 s). Sneak or switch items to stop. Only its owner can open it.",
-  "item.projecthero.stark_attache.jei": "The Mk III Classic folds into this case: hold Shift+C in the suit until the bar fills (half a second) and it packs itself away over 3 s, integrity and energy kept, straight into your hand or inventory. Right-click the case to put the suit back on over 3 s (sneak or switch item to stop). Only the Tony Stark who folded it can open it, and the suit is only ever in one place: the case is used up as the suit goes on.",
+  "item.projecthero.stark_attache.jei": "The Mk III Classic folds into this case: hold Shift+C in the suit until the bar fills (1.5 seconds) and it packs itself away over 3 s, integrity and energy kept, straight into your hand or inventory. Right-click the case to put the suit back on over 3 s (sneak or switch item to stop). Only the Tony Stark who folded it can open it, and the suit is only ever in one place: the case is used up as the suit goes on.",
   "hud.projecthero.ironman.comic.e1mk4_torpedo": "Torpedo",
   "projecthero.guide.iron_man.comic.e1mk4_torpedo": "A straight torpedo: 30. Fast in water; out of water it drops.",
   "hud.projecthero.ironman.comic.e1mk4_homing_torpedo": "Homing Torpedo",

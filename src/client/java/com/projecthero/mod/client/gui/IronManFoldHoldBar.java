@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * v0.16.7 (user) Iron Man Era II fold polish: the HUD fill for the <b>Shift+C fold hold</b> of a suit with a portable form
- * ({@link PortableDeploy#FOLD_HOLD_TICKS}, 0.5 s). A Gauge beside the C box of the left key column: the packed item's icon,
+ * ({@link PortableDeploy#FOLD_HOLD_TICKS}, 1.5 s). A Gauge beside the C box of the left key column: the packed item's icon,
  * "FOLD INTO MK IX HEAT CASE" (wrapped to the bar's width, never running off), and a cyan bar that fills as you hold. It
  * mirrors the server's timing -- the hold starts on a C press with Shift already down, and lets go when either key does --
  * and disappears the moment the fold starts. The server times the real fold; this only shows it. v0.17.7 (user) round 2: the

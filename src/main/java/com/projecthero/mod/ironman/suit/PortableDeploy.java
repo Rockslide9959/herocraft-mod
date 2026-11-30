@@ -46,8 +46,8 @@ import net.minecraft.world.item.ItemStack;
  * per-player state ({@link #clearSessionState} in {@code ServerStateReset}, {@link #forget} on disconnect).
  */
 public final class PortableDeploy {
-	/** Hold Shift+C this long (0.5 s) to start a fold. */
-	public static final int FOLD_HOLD_TICKS = 10;
+	/** Hold Shift+C this long (1.5 s; v0.17.7 user: "Make it 1.5 s", was 0.5 s) to start a fold -- every suit's fold and the Mk III attache. */
+	public static final int FOLD_HOLD_TICKS = 30;
 	/** A fold's synced clock outlives the fold by this long (see {@link #begin}). */
 	public static final int END_HOLD = 10;
 
