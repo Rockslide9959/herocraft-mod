@@ -4086,3 +4086,55 @@ the fold itself still runs through `PortableDeploy.fold`), `IronManV01511GameTes
   mk6_picker_sentry, mk6_sentry, mk6_repulsor_vault, mk6_unibeam_overheat_hud, mk6_unibeam_overheat, mk7_pulse_bolt, mk7_pulse_bolt_close,
   mk7_shift_hold_c_sentry; stills mk6_skin_front.png / mk6_skin_back.png); harness `scratchpad/v0177/im_mk67_harness.js` + `im_mk67_plan.java.txt`,
   encoder `im_mk67_films.js`.
+
+## v0.17.7 -- Veronica build, plate by plate (user)
+
+User: "for the veronica suitup midair with the hulkbuster, make it look better, make each face of the armour come and build itself onto
+the armour 1 by one similar to how it looks in the avengers age of ultron movie"; then "I dont want the black underarmour thing so be
+there for the transformation, make it look good with the player please". Visual only: the pod's server timing (`BUILD_ARRIVE` 30,
+`BUILD_DONE` 112 = 5.6 s), refusal rules, inner suit and damage are unchanged.
+
+**Reference beats** (the user's clip; times in the clip): 0:43 HUD call, a hologram of the suit; 0:46-0:51 Veronica releases the pod,
+its clamps unfold, it fires and falls; 1:06.5 the pod comes down on contrails; 1:07.6 it splits, the segments spread out round a long
+torso/spine "cradle"; 1:09.3-1:10.0 the cradle opens like a clamshell, Iron Man flies into it, limb shells and the gauntlet orbit in;
+1:10.0-1:10.3 the shells close round him (fast, overlapping, jets lighting); 1:10.3-1:12.8 the closed suit streaks off, the last bits
+snapping; 2:16.2 the body stands without its helmet; 2:16.6-2:17.0 the helmet pieces come down from above and close over the head;
+2:17.3 the reactor brightens, 2:17.5 the eyes light.
+
+**What it does now** (`ironman/HulkbusterPlateSchedule` = the shared timetable, `client/ironman/HulkbusterBuildClient` = drawing + fx):
+* No inner frame / under-suit any more (the v0.16.7 gunmetal frame, its steam and the pilot tuck are gone). The pilot is drawn as they
+  are, at normal size, and the pod lifts them up into the suit (`PILOT_LIFT` 0.85 blocks over ticks 8..26, render only,
+  `PlayerRendererHulkbusterMixin` / `pilotLift`): head inside the Hulkbuster helmet, body in its chest, legs in its hips. **Size
+  difference:** the Hulkbuster is 3 blocks, a player 1.8; standing in its boots the player only reached its chest and looked tiny in
+  an empty shell. Lifted, the player sits where Tony sits in the film -- the suit's legs and arms extend below and round a normal-sized
+  pilot, and every plate that locks hides part of them until the faceplate closes over their face. Nothing of the player sticks out of
+  the finished volume (head 0.5 in a 0.82 helmet, torso 0.25 deep in a 0.45 chest).
+* Every face of every bone of `hulkbuster_body.geo.json` is its own plate (base cube + raised plate cube together): 33 groups, 100+
+  faces, no geo change. `IronManHulkbusterRenderer#renderCubesOfBone` draws each quad by its group's state: hidden before launch;
+  in flight from the pod's hatch (where the pod was at launch, a little apart per group) on a quadratic arc whose control point is lifted
+  and pushed out along the plate's face normal, so each plate comes in from outside and presses on; a tumble dying into line;
+  CLAMSHELL halves (limb fronts / backs, the chest front) swing shut on their outer side edge over the last 45%, the VISOR (faceplate)
+  swings down on its top edge; then a 5-tick clamp (push in 0.06 and rebound, a small shake). Each quad's world transform is
+  `origin * M * origin^-1 * bonePose`, with `M` built in world axes from the feet, so the plates follow the animated bones and every
+  viewer gets the same frames from the pod's age.
+* Order: chest back + bottom (30), sides (33/34), the front clamshell (37, 12 ticks), back unit (44); legs thigh -> shin -> boot,
+  left / right alternating, front/back pair then the sides (40..58); arms shoulder shell -> forearm -> gauntlet (57..76); a pause with
+  the body standing; helmet back (82), sides (85), crown (88), faceplate (91 -> locked 103). Lights dark until `POWER_ON` 104, a flicker,
+  steady at 109 (the glow layer is gated by `lightsOn`); the real suit goes on at 112 as before. Plate cascade 30 -> 103 = 3.65 s, the
+  whole build still 5.6 s.
+* FX per group as it locks (client tick, `HulkbusterBuildClient.tick`): electric sparks + a crit + a wisp of steam at the plate, the
+  `ironman_clamp` clank (pitch varies per plate), a heavier netherite clank for the chest clamshell, a servo whirr at the hatch every
+  third launch, `faceplate_seal` on the faceplate, `power_up` + an end-rod burst at the reactor on power-on. The server's six old
+  whole-piece clangs were removed (the client voices each plate).
+* First person: the view rises with the pilot (`HulkbusterBuildCameraMixin`, the same lift), so you watch from about where the
+  suit's head goes; the head / torso plates and the legs' top caps are seen flying in and vanish at 70% of their flight (they would fill
+  the view / lie across it like a floor); your arms, gauntlets and legs build on round you.
+* GeckoLib rule kept: the build no longer touches any bone (no root-bone offsets at all), so nothing can leave an unkeyed bone (the
+  shoulders) off its rest pose; the old per-part `BuildPose` offsets and the shoulder reset after the build are gone.
+* Tests: `IronManHulkbusterVeronicaGameTests.thePlateCascadeFitsTheServerBuild` (server length unchanged, 30+ groups, nothing before
+  the pod arrives, torso first, faceplate last, helmet after the body, lights after the last plate and before the let-go, the lifted
+  pilot's head inside the helmet) and `everyFaceOfTheBodyIsAPlate` (reads the geo: every face of every cube in exactly one group).
+* Films: `docs/screenshots/v0177/hulkbuster_veronica/` (MP4 + frame sheet each): `front`, `side`, `threequarter`, `fp` over a bare
+  player, `mk3_threequarter` over a Mk III. Harness `scratchpad/HulkbusterVeronicaHarness.v0177.java.txt`, installer
+  `scratchpad/v0177/hb_veronica_harness.js`, encoder `scratchpad/v0177/hb_veronica_films.js`. The side-by-side with the film frames is
+  kept in the scratch folder only (film frames never go in the repo).

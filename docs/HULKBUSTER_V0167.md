@@ -116,6 +116,10 @@ delivery pod's model and clips at 1.6x.
 
 ### Mid-air build
 
+> **v0.17.7 (user):** the mid-air build is now plate by plate (every face of the body flies on from the pod, the Age of Ultron
+> way) and the inner frame / under-suit and the pilot tuck are gone (the pilot is lifted into the suit's torso instead). The
+> "pieces fly on whole", "inner frame" and "build-on" notes below are history; see `IRONMAN_REFERENCE.md`, "Veronica build, plate by plate".
+
 `HulkbusterPodEntity` (MODE_BUILD). The Uplink used while flying (or with a 2.5-block drop under you,
 `HulkbusterUplinkItem.airborne`) calls it instead of the crate.
 

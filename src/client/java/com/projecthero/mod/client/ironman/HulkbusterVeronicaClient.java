@@ -21,8 +21,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>broken parts smoke and spark at the part (worn bodies and Sentries, everyone sees it);</li>
  *   <li>the Replacement Pod's welding sparks where each plate is being welded on;</li>
- *   <li>the mid-air build: which pieces of the Hulkbuster body round the held player have arrived / are in flight, and
- *       where (offsets for the body's bones, {@link #buildPose}).</li>
+ *   <li>the mid-air build: whether one runs on a player ({@link #buildPose}); v0.17.7 the plates themselves are
+ *       {@link HulkbusterBuildClient}.</li>
  * </ul>
  */
 public final class HulkbusterVeronicaClient {
@@ -96,73 +96,17 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
-	/** One frame of the build: which parts show and their bone offsets (model px) / extra rotation (radians). */
+	/**
+	 * One frame of the build. v0.17.7 (user): the plates are drawn face by face by {@link HulkbusterBuildClient}; the body
+	 * itself stands at rest, so this only says that a build is running (every part is there to be drawn).
+	 */
 	public static final class BuildPose {
-		public int visible;
-		public final float[][] pos = new float[HulkbusterParts.COUNT][3];
-		public final float[][] rot = new float[HulkbusterParts.COUNT][3];
+		public int visible = HulkbusterPartRender.ALL;
 	}
 
-	/** The body's rest pivot of each part's root bone (bedrock px: x, y, z) -- see hulkbuster_body.geo.json. */
-	private static final float[][] PIVOT = {
-			{ 0f, 36f, 0f },    // head
-			{ 0f, 27f, 0f },    // chest
-			{ 7.5f, 33f, 0f },  // shoulder_l
-			{ -7.5f, 33f, 0f }, // shoulder_r
-			{ 3f, 18f, 0f },    // thigh_l
-			{ -3f, 18f, 0f } }; // thigh_r
-
-	/**
-	 * The build pose of {@code p} this frame, or null when no build is running. Each piece leaves the pod's open hatch at
-	 * its launch tick, arcs over and settles onto its joint ({@link HulkbusterPodEntity#PIECE_FLIGHT} ticks, eased, with a
-	 * decaying tumble), then clamps on with a small settle.
-	 */
+	/** The build pose of {@code p} this frame, or null when no build is running. */
 	public static BuildPose buildPose(Player p, float partial) {
-		HulkbusterPodEntity pod = buildPod(p);
-		if (pod == null) {
-			return null;
-		}
-		BuildPose out = new BuildPose();
-		float age = pod.age(partial);
-		Vec3 body = p.getPosition(partial);
-		Vec3 hatch = pod.podAt(age).add(0, 1.3, 0);
-		float yaw = pod.buildYaw();
-		// world -> the body's render space (GeckoLib turns the body by 180 - yaw about +y)
-		Vec3 local = hatch.subtract(body).yRot(-(float) Math.toRadians(180f - yaw));
-		for (int k = 0; k < HulkbusterPodEntity.BUILD_ORDER.length; k++) {
-			int part = HulkbusterPodEntity.BUILD_ORDER[k];
-			float launch = HulkbusterPodEntity.pieceLaunch(k);
-			if (age < launch) {
-				continue;
-			}
-			out.visible |= 1 << part;
-			float u = Mth.clamp((age - launch) / HulkbusterPodEntity.PIECE_FLIGHT, 0f, 1f);
-			if (u < 1f) {
-				// eased in-out; the piece starts AT the hatch and travels in render space to its rest pivot
-				float e = u * u * (3f - 2f * u);
-				float rx = -PIVOT[part][0] / 16f, ry = PIVOT[part][1] / 16f, rz = PIVOT[part][2] / 16f; // GeckoLib mirrors x
-				double dx = (local.x - rx) * (1f - e);
-				double dy = (local.y - ry) * (1f - e) + 0.9 * Mth.sin(u * Mth.PI); // an arc over the top
-				double dz = (local.z - rz) * (1f - e);
-				out.pos[part][0] = (float) (-dx * 16.0);
-				out.pos[part][1] = (float) (dy * 16.0);
-				out.pos[part][2] = (float) (dz * 16.0);
-				float spin = (1f - e) * (1f - e);
-				// v0.16.7 (user) "the head is upside down or at a weird angle": the helmet flies in upright, only turning
-				// a little to face front -- no tumble over (it read as an upside-down head on the body)
-				boolean helmet = part == HulkbusterParts.HEAD;
-				out.rot[part][0] = helmet ? 0f : spin * (part % 2 == 0 ? 1.6f : -1.4f);
-				out.rot[part][1] = spin * (helmet ? 1.2f : 2.2f);
-				out.rot[part][2] = helmet ? 0f : spin * 0.9f;
-			} else {
-				// clamped on: a short settle (down a hair and back)
-				float s = age - launch - HulkbusterPodEntity.PIECE_FLIGHT;
-				if (s < 6f) {
-					out.pos[part][1] = -0.7f * Mth.sin(s / 6f * Mth.PI) * (1f - s / 6f);
-				}
-			}
-		}
-		return out;
+		return buildPod(p) == null ? null : new BuildPose();
 	}
 
 	// ======================================================================== per tick
