@@ -102,16 +102,16 @@ public final class IronManPassives {
 			}
 		}
 		// v0.17.7 (user) Mk IV Hydro (replaces the old Slowness I on land): ~25% slower walking and lower jumps on its feet out of
-		// the water (flying on land is unchanged); in water it walks like on land (mixin.LivingEntityHydroWalkMixin) and its
-		// sprint-swim is much faster
+		// the water (flying on land is unchanged); in water it walks like on land (mixin.LivingEntityHydroWalkMixin: lower gravity,
+		// higher jumps, a slow fall) and never swims (mixin.PlayerHydroNoSwimMixin) -- flying is its swimming
 		boolean mk4 = hydro && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suit.id());
 		boolean land = mk4 && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.landPenalty(player);
 		set(player, Attributes.MOVEMENT_SPEED, HYDRO_LAND_WALK, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.LAND_WALK_PENALTY,
 				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, land);
 		set(player, Attributes.JUMP_STRENGTH, HYDRO_LAND_JUMP, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.LAND_JUMP_PENALTY,
 				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, land);
-		set(player, Attributes.MOVEMENT_SPEED, HYDRO_SWIM_SPEED, com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SWIM_SPEED_BONUS,
-				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, mk4 && player.isInWater() && player.isSwimming());
+		// round 2 (user): the Mk IV never swims (it walks the seabed and flies) -- the old sprint-swim boost is only ever taken off
+		set(player, Attributes.MOVEMENT_SPEED, HYDRO_SWIM_SPEED, 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, false);
 		// v0.16.7 (user) Era II: the Mk IX Inferno's wearer never catches fire (the damage itself is stopped in IronManDamage)
 		if (powered && suit != null && suit.fireImmune() && frac >= 1.0 && player.isOnFire()) {
 			player.clearFire();

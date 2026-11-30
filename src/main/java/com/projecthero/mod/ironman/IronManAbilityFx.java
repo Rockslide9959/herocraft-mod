@@ -244,10 +244,10 @@ public final class IronManAbilityFx {
 	public static final int MK4_CANNON_CHARGE = 202;
 	/** Pressure Cannon: both palms driven out together on the aim, a heavy recoil back onto the rear foot. */
 	public static final int MK4_CANNON_BLAST = 203;
-	/** Eel Lash: the right arm whipped across from high left to low right, fingers splayed. */
-	public static final int MK4_EEL_LASH = 204;
-	/** Eel Discharge: curled in, fists at the chest, then flung wide and down, the body arched. */
-	public static final int MK4_EEL_DISCHARGE = 205;
+	/** Underwater Missile (round 2, was Eel Lash): the right forearm raised level on the aim, the launcher kicking the arm back. */
+	public static final int MK4_MISSILE = 204;
+	/** Whirlpool (round 2, was Eel Discharge): the right palm down and out, circling, the left arm sweeping round with it. */
+	public static final int MK4_WHIRLPOOL = 205;
 	/** Harpoon: the right forearm snapped up level on the aim, the left hand under it, a kick. */
 	public static final int MK4_HARPOON = 206;
 	/** Harpoon reel (held): both fists hauling the cable in hand over hand. */
@@ -272,8 +272,8 @@ public final class IronManAbilityFx {
 	public static final int MK4_OVERLOAD_CHARGE = 216;
 	public static final int MK4_SHOT_TICKS = 10;
 	public static final int MK4_BLAST_TICKS = 14;
-	public static final int MK4_LASH_TICKS = 12;
-	public static final int MK4_DISCHARGE_TICKS = 16;
+	public static final int MK4_MISSILE_TICKS = 12;
+	public static final int MK4_WHIRLPOOL_TICKS = 18;
 	public static final int MK4_HARPOON_TICKS = 10;
 	public static final int MK4_CRUSH_TICKS = 18;
 	public static final int MK4_JETS_TICKS = 12;

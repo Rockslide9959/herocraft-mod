@@ -111,11 +111,27 @@ public final class EraOneMk34State {
 		// ---- Mk IV Hydro (v0.17.7 user moveset; the fall safety above is shared)
 		/** Pressure Cannon: charging since (0 = not). */
 		long cannonStart;
-		/** Harpoon: 0 none / 1 reeling a mob / 2 reeled to a heavy mob / 3 reeled to a block; the target id, the hook point, when. */
+		/**
+		 * Harpoon (round 2: a real shot): 0 none / 1 reeling a mob / 2 reeled to a heavy mob / 3 reeled to a block / 4 flying / 5 stuck
+		 * in a creature / 6 stuck in a block; the target id, the hook point, when the phase began, the flying head, its line and how
+		 * far it has gone.
+		 */
 		int harpoonPhase;
 		int harpoonTarget = -1;
 		Vec3 harpoonPoint;
 		long harpoonStart;
+		Vec3 harpoonHead;
+		Vec3 harpoonDir;
+		double harpoonFlown;
+		/** Round 2 Eel Field: when each creature (entity id) in it is next shocked; shocks landed (gametests). */
+		final Map<Integer, Long> eelNext = new HashMap<>();
+		int eelShocks;
+		/** Gametests only: the field switched off (so close-range move tests count only the move's own damage). */
+		boolean eelOff;
+		/** Round 2 Whirlpool: its centre (null = none), when it opened, whether it opened in water. */
+		Vec3 whirlCentre;
+		long whirlStart;
+		boolean whirlWet;
 		/** Abyssal Crush: charging since (0 = not), underwater / in rain at the press. */
 		long crushStart;
 		boolean crushSoaked;
@@ -198,7 +214,9 @@ public final class EraOneMk34State {
 	private static void serverTick(MinecraftServer server) {
 		// v0.17.7 (user): every Mk III wearer has state (the rain / lightning top-up runs without a move being used)
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			if (EraOneMk3Moves.SUIT.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)) && !STATE.containsKey(p.getUUID())) {
+			String wornId = com.projecthero.mod.ironman.IronManArmor.wornSuitId(p);
+			// v0.17.7 round 2 (user): every Mk IV wearer too (its Eel Field runs without a move being used)
+			if ((EraOneMk3Moves.SUIT.equals(wornId) || EraOneMk4Moves.SUIT.equals(wornId)) && !STATE.containsKey(p.getUUID())) {
 				of(p);
 			}
 		}

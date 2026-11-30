@@ -1,10 +1,8 @@
 package com.projecthero.mod.ironman.ability.era1;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.combat.HeroTargets;
@@ -27,6 +25,7 @@ import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -51,14 +50,21 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.7 (user-approved) Era I: the Mk IV HYDRO moveset ({@code mark_4}, ids {@code e1mk4_*}) -- the deep-sea suit: compressed-air
- * repulsors, electric-eel arcs, a harpoon, water-pressure crushes, jets, an ink screen, a tractor beam and a sonar ping.
+ * repulsors, an electric-eel field, an underwater missile, a whirlpool, a harpoon, water-pressure crushes, jets, an ink screen, a
+ * tractor beam and a sonar ping.
  * <pre>
+ *   passive  Eel Field              (round 2, user) a shock field round the suit: anything harmable within 2 blocks (3.5
+ *                                   underwater) takes 4 (6 underwater) every 0.5 s, a 0.5 s stun on first touch
  *   R        Repulsor Blast (air)   12, a compressed-air shockwave (no glowing beam), knockback; random hand
  *   Shift+R  Pressure Cannon        HOLD: charge 1 s, release = 22 to everything on a ~20-block line, strong knockback
- *   G        Eel Lash               10 + arcs to 2 more nearby (6 each), 1 s stun; underwater also every mob in water within 4 (6)
- *   Shift+G  Eel Discharge          14 within 5 (10 underwater), 1 s stun
- *   Z        Harpoon                10; a mob is reeled in (a boss / big mob reels YOU in), a block pulls you to it; fall-safe
- *   Shift+Z  Abyssal Crush          ULTIMATE: charge 1 s, then 30 at the centre falling to 10 at 8 blocks + Slowness III 4 s;
+ *   G        Underwater Missile     (round 2, user) a torpedo along the aim: fast and straight in water, slower and arcing in air;
+ *                                   16 to what it strikes, 8 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
+ *   Shift+G  Whirlpool              (round 2, my design) a vortex where you aim (16 blocks) for 5 s: pulls and spins everything
+ *                                   within 5 (7 underwater) to its centre, 3 every 0.5 s
+ *   Z        Harpoon                (round 2, user) fired along the aim (24 blocks, hit or miss); it sticks into a creature (20) or a
+ *                                   block and holds; Z again reels it in (a boss / big mob / block reels YOU in); 6 s or out of
+ *                                   range lets go; the cooldown starts when it is back
+ *   Shift+Z  Abyssal Crush          ULTIMATE: charge 1 s, then 60 at the centre falling to 20 at 8 blocks + Slowness III 4 s;
  *                                   underwater / in rain: radius 12 and everything is dragged in first
  *   X        Hydro Jets             a jet burst along the aim: ~6 blocks on land, a 16-block dash underwater; fall-safe
  *   Shift+X  Depth Dive             rocket along the aim (down into a slam, up out of the water for a breach); 12 within 3
@@ -68,9 +74,12 @@ import net.minecraft.world.phys.Vec3;
  *   C        Sonar Ping             tap: every mob within 32 outlined 6 s (yours only), ores within 16 shown
  *   hold C   Reactor Overload       held 1 s: the next hit x2 (the Mk I's shared overload)
  * </pre>
- * Passives (here + {@code IronManPassives} + {@code mixin.LivingEntityHydroWalkMixin}): 25% slower walking and lower jumps on
- * land; in water it walks like on land (land physics, no float), sprint-swims much faster, flies faster; clear water vision;
- * unlimited air; the faceplate stays sealed. Every number the user sets is a named constant here (the kit reads them).
+ * Passives (here + {@code IronManPassives} + {@code mixin.LivingEntityHydroWalkMixin} / {@code mixin.PlayerHydroNoSwimMixin}): 25%
+ * slower walking and lower jumps on land; round 2 (user) underwater it never swims -- it walks the seabed with land physics, jumps
+ * higher (~2.5 blocks) and falls slower (40% gravity, capped fall speed); flying underwater is its swimming: 15 b/s cruise, 35
+ * sprinting, and a double tap of the sprint key while sprint-flying underwater boosts it to 55 (no time limit, ends when the sprint
+ * flight does); clear water vision; unlimited air; the faceplate stays sealed; the Eel Field. Every number the user sets is a
+ * named constant here (the kit reads them).
  */
 public final class EraOneMk4Moves {
 	public static final String SUIT = "mark_4";
@@ -80,10 +89,37 @@ public final class EraOneMk4Moves {
 	public static final double LAND_WALK_PENALTY = -0.25;
 	/** Jumping on land: -8% jump strength (~1.06 blocks instead of 1.25, a full block still clears). */
 	public static final double LAND_JUMP_PENALTY = -0.08;
-	/** Sprint-swimming: +50% movement speed on top of the full water efficiency and Dolphin's Grace. */
-	public static final double SWIM_SPEED_BONUS = 0.5;
-	/** Flying underwater: x1.6 flight speed. */
-	public static final double WATER_FLIGHT_MULTIPLIER = 1.6;
+	// round 2 (user): "when the player is underwater ... player cant swim ... just walks underwater and jumps ... as if theyre above
+	// ground, player jumps higher and falls down slower underwater ... player can fly underwater and this acts as their swimming"
+	/** Underwater (walking, not flying): gravity x this (land physics otherwise) -- a normal jump then rises ~2.5 blocks. */
+	public static final double UNDERWATER_GRAVITY_FACTOR = 0.4;
+	/** Underwater jump strength x this (1 = the land jump; the lower gravity alone lifts it to ~2.5 blocks). */
+	public static final double UNDERWATER_JUMP_MULTIPLIER = 1.0;
+	/** Underwater the fall speed is capped here (blocks a tick; 10 b/s -- land falls reach ~78 b/s). */
+	public static final double UNDERWATER_MAX_FALL_SPEED = 0.5;
+	/** Flying underwater: the cruise / sprint-flight / boosted speeds, blocks a second. */
+	public static final double WATER_FLIGHT_CRUISE_BPS = 15.0;
+	public static final double WATER_FLIGHT_SPRINT_BPS = 35.0;
+	public static final double WATER_FLIGHT_BOOST_BPS = 55.0;
+	/** The boost: two presses of the sprint key within this many ticks while sprint-flying underwater (client). */
+	public static final int WATER_BOOST_DOUBLE_TAP_TICKS = 7;
+	/** Synced ({@code TonyStarkState.abilityReadyAt}, {@code mark_4/<key>} = {@link Long#MAX_VALUE}) while the boost is on. */
+	public static final String WATER_BOOST_KEY = "e1mk4_water_boost";
+
+	// ---------------------------------------------------------------- passive: the Eel Field (round 2, user)
+	// "the hydro armour is supposed to have an eel like electric field that harms creatures that get close or touch him"
+	/** Reach of the field: anything whose box comes within this of the chest (blocks); bigger underwater. */
+	public static final double EEL_FIELD_RADIUS = 2.0;
+	public static final double EEL_FIELD_WATER_RADIUS = 3.5;
+	/** The shock each creature in the field takes every {@link #EEL_FIELD_INTERVAL_TICKS}; harder underwater. */
+	public static final float EEL_FIELD_DAMAGE = 4f;
+	public static final float EEL_FIELD_WATER_DAMAGE = 6f;
+	public static final int EEL_FIELD_INTERVAL_TICKS = 10;
+	/** First touch: a brief stun (a creature that left the field for {@link #EEL_FIELD_STUN_REARM_TICKS} gets it again). */
+	public static final int EEL_FIELD_STUN_TICKS = 10;
+	public static final int EEL_FIELD_STUN_REARM_TICKS = 60;
+	/** At most this many arcs drawn per pulse (all of them are still shocked). */
+	public static final int EEL_FIELD_MAX_ARCS = 6;
 
 	// ---------------------------------------------------------------- R / Shift+R
 	public static final String AIR_BLAST_ID = "e1mk4_air_blast";
@@ -94,6 +130,7 @@ public final class EraOneMk4Moves {
 	public static final double AIR_BLAST_WIDTH = 0.8;
 	public static final double AIR_BLAST_KNOCK = 1.3;
 	public static final String CANNON_ID = "e1mk4_pressure_cannon";
+	/** Pressure Cannon: 22 (round 2: the user briefly asked for 15, then "make pressure cannons damage 22 again"). */
 	public static final float CANNON_DAMAGE = 22f;
 	public static final int CANNON_COOLDOWN_TICKS = 6 * 20;
 	public static final float CANNON_ENERGY = 20f;
@@ -108,30 +145,62 @@ public final class EraOneMk4Moves {
 	public static final float CANNON_MIN_SHARE = 0.5f;
 
 	// ---------------------------------------------------------------- G / Shift+G
-	public static final String EEL_LASH_ID = "e1mk4_eel_lash";
-	public static final float EEL_LASH_DAMAGE = 10f;
-	public static final float EEL_CHAIN_DAMAGE = 6f;
-	public static final int EEL_CHAIN_COUNT = 2;
-	public static final double EEL_CHAIN_RADIUS = 6.0;
-	public static final double EEL_WATER_ARC_RADIUS = 4.0;
-	public static final int EEL_STUN_TICKS = 20;
-	public static final double EEL_RANGE = 20.0;
-	public static final int EEL_LASH_COOLDOWN_TICKS = 5 * 20;
-	public static final float EEL_LASH_ENERGY = 12f;
-	public static final String DISCHARGE_ID = "e1mk4_eel_discharge";
-	public static final float DISCHARGE_DAMAGE = 14f;
-	public static final double DISCHARGE_RADIUS = 5.0;
-	public static final double DISCHARGE_WATER_RADIUS = 10.0;
-	public static final int DISCHARGE_STUN_TICKS = 20;
-	public static final int DISCHARGE_COOLDOWN_TICKS = 10 * 20;
-	public static final float DISCHARGE_ENERGY = 20f;
+	// round 2 (user): "replace his eel abilities with an underwater missle that destroys blocks please and another ability"
+	public static final String MISSILE_ID = "e1mk4_underwater_missile";
+	/** To the creature it strikes / to everything else whose centre is within {@link #MISSILE_SPLASH_RADIUS} of the blast. */
+	public static final float MISSILE_DAMAGE = 16f;
+	public static final float MISSILE_SPLASH_DAMAGE = 8f;
+	public static final double MISSILE_SPLASH_RADIUS = 3.0;
+	/** The block-breaking blast (a TNT-style explosion of this power that hurts nobody; mobGriefing + the terrain config). */
+	public static final float MISSILE_BLOCK_POWER = 2.5f;
+	/** Speeds (blocks a tick): a straight run underwater, a slower lob in the air that falls {@link #MISSILE_AIR_GRAVITY} a tick. */
+	public static final double MISSILE_WATER_SPEED = 1.8;
+	public static final double MISSILE_AIR_SPEED = 1.1;
+	public static final double MISSILE_AIR_GRAVITY = 0.035;
+	/** Goes off by itself after this long. */
+	public static final int MISSILE_MAX_TICKS = 80;
+	/** The blast shoves what it catches (harder underwater: the water itself is thrown out). */
+	public static final double MISSILE_SHOVE = 0.6;
+	public static final double MISSILE_WATER_SHOVE = 1.1;
+	public static final int MISSILE_COOLDOWN_TICKS = 5 * 20;
+	public static final float MISSILE_ENERGY = 15f;
+	// round 2 (my design for "another ability"): the Whirlpool
+	public static final String WHIRLPOOL_ID = "e1mk4_whirlpool";
+	/** Where it opens: the first creature / block on the aim within this, else this far out (on the ground in the air). */
+	public static final double WHIRLPOOL_RANGE = 16.0;
+	public static final int WHIRLPOOL_TICKS = 5 * 20;
+	public static final double WHIRLPOOL_RADIUS = 5.0;
+	public static final double WHIRLPOOL_WATER_RADIUS = 7.0;
+	/** Every {@link #WHIRLPOOL_HIT_INTERVAL_TICKS}: this to everything inside (6 a second, 30 over the full 5 s). */
+	public static final float WHIRLPOOL_DAMAGE = 3f;
+	public static final int WHIRLPOOL_HIT_INTERVAL_TICKS = 10;
+	/** The drag toward the centre and the spin round it (blocks a tick), the lift in the middle; bosses move at a fraction. */
+	public static final double WHIRLPOOL_PULL = 0.3;
+	public static final double WHIRLPOOL_WATER_PULL = 0.45;
+	public static final double WHIRLPOOL_SPIN = 0.3;
+	public static final double WHIRLPOOL_LIFT = 0.05;
+	public static final double WHIRLPOOL_BOSS_FACTOR = 0.2;
+	public static final int WHIRLPOOL_COOLDOWN_TICKS = 14 * 20;
+	public static final float WHIRLPOOL_ENERGY = 20f;
 
 	// ---------------------------------------------------------------- Z / Shift+Z
 	public static final String HARPOON_ID = "e1mk4_harpoon";
-	public static final float HARPOON_DAMAGE = 10f;
+	/** Round 2 (user): "increase harpoon damage to 20". */
+	public static final float HARPOON_DAMAGE = 20f;
 	public static final double HARPOON_RANGE = 24.0;
+	/** Round 2 (user): the harpoon is a real shot now -- it flies this fast (blocks a tick) along the aim, hit or miss. */
+	public static final double HARPOON_SPEED = 2.0;
+	/** How close (blocks) it must pass a creature's box to stick in. */
+	public static final double HARPOON_HIT_MARGIN = 0.3;
+	/** Stuck in something and not reeled in within this long: it lets go. */
+	public static final int HARPOON_ATTACH_TICKS = 6 * 20;
+	/** Stuck in something that gets further away than this: the cable lets go. */
+	public static final double HARPOON_SNAP_RANGE = 32.0;
+	/** The cooldown, from when the harpoon is back (a miss, a release, the end of a reel). */
 	public static final int HARPOON_COOLDOWN_TICKS = 6 * 20;
 	public static final float HARPOON_ENERGY = 10f;
+	/** Synced ({@code mark_4/<key>}): 1 flying, 2 stuck in something, 3 reeling; absent = none (the HUD's Z box reads it). */
+	public static final String HARPOON_STATE_KEY = "e1mk4_harpoon_state";
 	/** Reel speeds (blocks a tick) and when the reel stops. */
 	public static final double HARPOON_PULL_MOB_SPEED = 1.1;
 	public static final double HARPOON_PULL_SELF_SPEED = 1.3;
@@ -141,8 +210,9 @@ public final class EraOneMk4Moves {
 	public static final double HARPOON_HEAVY_WIDTH = 1.4;
 	public static final double HARPOON_HEAVY_HEIGHT = 2.6;
 	public static final String CRUSH_ID = "e1mk4_abyssal_crush";
-	public static final float CRUSH_DAMAGE = 30f;
-	public static final float CRUSH_EDGE_DAMAGE = 10f;
+	/** Round 2 (user): "increase abyssal crush damage to 60" -- the edge keeps the 3:1 falloff (was 30 / 10). */
+	public static final float CRUSH_DAMAGE = 60f;
+	public static final float CRUSH_EDGE_DAMAGE = 20f;
 	/** Full damage out to here, then falling off to {@link #CRUSH_EDGE_DAMAGE} at the edge. */
 	public static final double CRUSH_FULL_RADIUS = 2.0;
 	public static final double CRUSH_RADIUS = 8.0;
@@ -217,7 +287,6 @@ public final class EraOneMk4Moves {
 	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
 	public static final float OVERLOAD_ENERGY = 50f;
 
-	private static final DustParticleOptions EEL = new DustParticleOptions(new org.joml.Vector3f(0.55f, 0.85f, 1f), 0.9f);
 	private static final DustParticleOptions ORE = new DustParticleOptions(new org.joml.Vector3f(0.25f, 1f, 0.85f), 1.4f);
 	private static final DustParticleOptions WATER = new DustParticleOptions(new org.joml.Vector3f(0.15f, 0.45f, 0.85f), 1.6f);
 
@@ -238,9 +307,9 @@ public final class EraOneMk4Moves {
 		hooks();
 		EraOneMk3Moves.tap(AIR_BLAST_ID, (p, suit, m) -> airBlast(p, m.damage()));
 		IronManEraOne.register(CANNON_ID, (p, suit, m, pressed) -> cannonKey(p, pressed));
-		EraOneMk3Moves.tap(EEL_LASH_ID, (p, suit, m) -> eelLash(p));
-		EraOneMk3Moves.tap(DISCHARGE_ID, (p, suit, m) -> eelDischarge(p));
-		EraOneMk3Moves.tap(HARPOON_ID, (p, suit, m) -> harpoon(p));
+		EraOneMk3Moves.tap(MISSILE_ID, (p, suit, m) -> underwaterMissile(p, m.damage()));
+		EraOneMk3Moves.tap(WHIRLPOOL_ID, (p, suit, m) -> whirlpool(p));
+		EraOneMk3Moves.tap(HARPOON_ID, (p, suit, m) -> harpoonKey(p, suit));
 		EraOneMk3Moves.tap(CRUSH_ID, (p, suit, m) -> abyssalCrush(p));
 		EraOneMk3Moves.tap(JETS_ID, (p, suit, m) -> hydroJets(p));
 		EraOneMk3Moves.tap(DIVE_ID, (p, suit, m) -> depthDive(p));
@@ -278,12 +347,49 @@ public final class EraOneMk4Moves {
 	}
 
 	/**
-	 * Does this player walk underwater like on land right now (the full Mk IV, in water, not sprint-swimming, not flying)? Either
-	 * side: {@code mixin.LivingEntityHydroWalkMixin} gives them the land physics in water (no drag, normal gravity, seabed jumps).
+	 * Does this player walk underwater like on land right now (the full Mk IV, in water, not flying)? Either side:
+	 * {@code mixin.LivingEntityHydroWalkMixin} gives them the land physics in water (no drag, no float) with
+	 * {@link #UNDERWATER_GRAVITY_FACTOR} gravity, the capped fall and the seabed jumps.
 	 */
 	public static boolean walksUnderwater(Player p) {
-		return p.isInWater() && !p.isSwimming() && !p.getAbilities().flying && !p.isSpectator() && !p.isPassenger()
+		return p.isInWater() && !p.getAbilities().flying && !p.isSpectator() && !p.isPassenger()
 				&& !p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false) && wearing(p);
+	}
+
+	/** Round 2 (user): "player cant swim": the full Mk IV never swims (no swim pose, no sprint-swim). Either side. */
+	public static boolean noSwimming(Player p) {
+		return p != null && !p.isSpectator() && wearing(p);
+	}
+
+	/** Gravity this tick for {@code p} given vanilla's {@code gravity} ({@link #UNDERWATER_GRAVITY_FACTOR} walking underwater). */
+	public static double underwaterGravity(Player p, double gravity) {
+		return walksUnderwater(p) ? gravity * UNDERWATER_GRAVITY_FACTOR : gravity;
+	}
+
+	/** Is the Hydro Boost switched on (synced flag)? Either side. */
+	public static boolean waterBoostOn(TonyStarkState state) {
+		return state != null && state.abilityReadyAt.getOrDefault(SUIT + "/" + WATER_BOOST_KEY, 0L) == Long.MAX_VALUE;
+	}
+
+	/** Boosting right now: the flag, the full Mk IV, flying, sprinting, in water. Either side (the client flight reads it). */
+	public static boolean waterBoosting(Player p) {
+		return p != null && p.isInWater() && p.isSprinting() && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)
+				&& waterBoostOn(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null)) && wearing(p);
+	}
+
+	/** Underwater flight speed, blocks a second: {@link #WATER_FLIGHT_CRUISE_BPS} / sprinting / boosted. */
+	public static double waterFlightBps(boolean sprint, boolean boost) {
+		return sprint ? (boost ? WATER_FLIGHT_BOOST_BPS : WATER_FLIGHT_SPRINT_BPS) : WATER_FLIGHT_CRUISE_BPS;
+	}
+
+	/**
+	 * The directional-flight numbers while the Mk IV flies underwater (the client's {@code DirectionalFlight} uses these in water,
+	 * the suit's own air flight elsewhere): the suit's handling at {@link #waterFlightBps}.
+	 */
+	public static com.projecthero.mod.flight.DirectionalFlightModel.Tune waterFlightTune(IronManSuit suit, boolean sprint, boolean boost) {
+		IronManSuit s = suit != null ? suit : mk4();
+		return com.projecthero.mod.flight.DirectionalFlightModel.ironManSuit(s.flightSpeed(), s.flightAcceleration(), s.maxFlightSpeedMps(),
+				waterFlightBps(sprint, sprint && boost), sprint, false, 1.0);
 	}
 
 	/** Clear water vision (no water fog, full water brightness): the full Mk IV with its eyes under water. Either side. */
@@ -294,11 +400,6 @@ public final class EraOneMk4Moves {
 	/** The land penalty applies (the full Mk IV on its feet out of the water, not flying). */
 	public static boolean landPenalty(Player p) {
 		return !p.isInWater() && !p.getAbilities().flying && !p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false);
-	}
-
-	/** The client flight's speed multiplier underwater ({@link #WATER_FLIGHT_MULTIPLIER} in water, else 1). */
-	public static double waterFlightMultiplier(Player p) {
-		return p != null && SUIT.equals(IronManArmor.wornSuitId(p)) && p.isInWater() ? WATER_FLIGHT_MULTIPLIER : 1.0;
 	}
 
 	/** In water (the fluid at the feet / body, not only the synced flag -- works the tick you jump in). */
@@ -470,108 +571,259 @@ public final class EraOneMk4Moves {
 		return s != null && s.cannonStart != 0L;
 	}
 
-	// ================================================================== G: Eel Lash / Shift+G: Eel Discharge
+	// ================================================================== passive: the Eel Field (round 2, user)
 
-	private static LivingEntity aimTarget(ServerPlayer p, double range) {
-		LivingEntity t = EraOneMk34Access.target(p, range);
-		if (t == null) {
-			List<LivingEntity> c = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), range, 12.0);
-			t = c.isEmpty() ? null : c.get(0);
-		}
-		return t;
+	/** The field's reach: {@link #EEL_FIELD_RADIUS}, {@link #EEL_FIELD_WATER_RADIUS} underwater. */
+	public static double eelFieldRadius(boolean wet) {
+		return wet ? EEL_FIELD_WATER_RADIUS : EEL_FIELD_RADIUS;
 	}
 
-	private static void shock(ServerPlayer p, LivingEntity e, float damage, int stunTicks) {
-		EraOneMk34Access.hit(p, e, damage);
-		if (e instanceof Mob m) {
-			EraOneMk34Access.stun(m, stunTicks);
+	/** The shock per pulse: {@link #EEL_FIELD_DAMAGE}, {@link #EEL_FIELD_WATER_DAMAGE} underwater. */
+	public static float eelFieldDamage(boolean wet) {
+		return wet ? EEL_FIELD_WATER_DAMAGE : EEL_FIELD_DAMAGE;
+	}
+
+	/** How far {@code e}'s box is from {@code c} (0 when {@code c} is inside it). */
+	private static double boxGap(LivingEntity e, Vec3 c) {
+		AABB b = e.getBoundingBox();
+		double dx = Math.max(0.0, Math.max(b.minX - c.x, c.x - b.maxX));
+		double dy = Math.max(0.0, Math.max(b.minY - c.y, c.y - b.maxY));
+		double dz = Math.max(0.0, Math.max(b.minZ - c.z, c.z - b.maxZ));
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+	}
+
+	/** What the field reaches now: everything harmable ({@code around}: never you, squadmates, pets, armour stands) near the chest. */
+	public static List<LivingEntity> eelFieldTargets(ServerPlayer p) {
+		boolean wet = wet(p);
+		double r = eelFieldRadius(wet);
+		Vec3 c = EraOneMk34Access.chest(p);
+		List<LivingEntity> out = new ArrayList<>();
+		for (LivingEntity e : EraOneMk34Access.around(p, c, r + 3.0)) {
+			if (boxGap(e, c) <= r) {
+				out.add(e);
+			}
 		}
-		Vec3 c = EraOneMk34Access.centre(e);
-		EraOneMk34Access.level(p).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.4, 0.3, 0.15);
+		return out;
 	}
 
 	/**
-	 * {@link #EEL_LASH_DAMAGE} + a 1 s stun to the target, then it arcs on to the {@link #EEL_CHAIN_COUNT} nearest others within
-	 * {@link #EEL_CHAIN_RADIUS} ({@link #EEL_CHAIN_DAMAGE} each); in water also to every mob in water within
-	 * {@link #EEL_WATER_ARC_RADIUS} of the target.
+	 * Every tick while the Mk IV is worn and working: each creature in the field takes {@link #eelFieldDamage} every
+	 * {@link #EEL_FIELD_INTERVAL_TICKS} (its own clock, from when it first touched the field), a short stun on first touch, a
+	 * blue-white arc from the suit to it and a crackle. No energy cost. A faint spark haze round the suit shows the field.
 	 */
-	private static boolean eelLash(ServerPlayer p) {
-		LivingEntity t = aimTarget(p, EEL_RANGE);
-		Vec3 from = EraOneMk34Access.palm(p);
+	private static void tickEelField(ServerPlayer p, EraOneMk34State.P s, long now) {
 		ServerLevel level = EraOneMk34Access.level(p);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_EEL_LASH, IronManAbilityFx.MK4_LASH_TICKS);
-		EraOneMk34Access.soundAt(level, from, SoundEvents.TRIDENT_THUNDER, 0.35f, 1.9f);
-		IronManSounds.play(p, IronManSounds.REPULSOR_ZAP, 0.9f, 0.6f);
-		if (t == null) {
-			Vec3 end = from.add(p.getLookAngle().scale(EraOneMk34Access.wallDistance(p, from, p.getLookAngle(), EEL_RANGE * 0.5)));
-			EraOneMk34Access.broadcastBeam(p, from, end, BEAM_EEL);
-			return true; // a whiff still costs the move
+		boolean wet = wet(p);
+		Vec3 c = EraOneMk34Access.chest(p);
+		if (now % 4 == 0) {
+			double r = eelFieldRadius(wet) * 0.45;
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y - 0.2, c.z, wet ? 3 : 1, r, 0.6, r, 0.02);
 		}
-		Set<Integer> done = new HashSet<>();
-		done.add(t.getId());
-		shock(p, t, EEL_LASH_DAMAGE, EEL_STUN_TICKS);
-		EraOneMk34Access.broadcastBeam(p, from, EraOneMk34Access.centre(t), BEAM_EEL);
-		Vec3 tc = EraOneMk34Access.centre(t);
-		List<LivingEntity> near = new ArrayList<>(EraOneMk34Access.around(p, tc, EEL_CHAIN_RADIUS));
-		near.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(t)));
-		LivingEntity prev = t;
-		int chained = 0;
-		for (LivingEntity e : near) {
-			if (chained >= EEL_CHAIN_COUNT) {
-				break;
+		List<LivingEntity> in = eelFieldTargets(p);
+		if (in.isEmpty()) {
+			if (!s.eelNext.isEmpty() && now % 20 == 0) {
+				s.eelNext.values().removeIf(t -> t < now - EEL_FIELD_STUN_REARM_TICKS);
 			}
-			if (!done.add(e.getId())) {
+			return;
+		}
+		float damage = eelFieldDamage(wet);
+		int arcs = 0;
+		boolean zapped = false;
+		for (LivingEntity e : in) {
+			Long next = s.eelNext.get(e.getId());
+			if (next != null && next > now) {
 				continue;
 			}
-			shock(p, e, EEL_CHAIN_DAMAGE, EEL_STUN_TICKS);
-			EraOneMk34Access.broadcastBeam(p, EraOneMk34Access.centre(prev), EraOneMk34Access.centre(e), BEAM_EEL);
-			prev = e;
-			chained++;
-		}
-		if (wet(p) || t.isInWater()) {
-			for (LivingEntity e : EraOneMk34Access.around(p, tc, EEL_WATER_ARC_RADIUS)) {
-				if (e.isInWater() && done.add(e.getId())) {
-					shock(p, e, EEL_CHAIN_DAMAGE, EEL_STUN_TICKS);
-					EraOneMk34Access.broadcastBeam(p, tc, EraOneMk34Access.centre(e), BEAM_EEL);
-				}
+			boolean fresh = next == null || next < now - EEL_FIELD_STUN_REARM_TICKS;
+			s.eelNext.put(e.getId(), now + EEL_FIELD_INTERVAL_TICKS);
+			if (!EraOneMk34Access.hit(p, e, damage)) {
+				continue;
 			}
-			level.sendParticles(ParticleTypes.BUBBLE, tc.x, tc.y, tc.z, 30, EEL_WATER_ARC_RADIUS * 0.4, 0.6, EEL_WATER_ARC_RADIUS * 0.4, 0.05);
+			zapped = true;
+			s.eelShocks++;
+			if (fresh && e instanceof Mob m) {
+				EraOneMk34Access.stun(m, EEL_FIELD_STUN_TICKS);
+			}
+			Vec3 ec = EraOneMk34Access.centre(e);
+			if (arcs++ < EEL_FIELD_MAX_ARCS) {
+				EraOneMk34Access.broadcastBeam(p, c, ec, BEAM_EEL);
+			}
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, ec.x, ec.y, ec.z, 8, 0.25, 0.35, 0.25, 0.12);
+			if (wet) {
+				level.sendParticles(ParticleTypes.BUBBLE, ec.x, ec.y, ec.z, 6, 0.3, 0.3, 0.3, 0.05);
+			}
 		}
-		EraOneMk34Access.soundAt(level, tc, SoundEvents.GUARDIAN_ATTACK, 0.6f, 1.8f);
-		return true;
+		if (zapped) {
+			EraOneMk34Access.soundAt(level, c, IronManSounds.REPULSOR_ZAP, 0.45f, 1.7f + p.getRandom().nextFloat() * 0.2f);
+			EraOneMk34Access.soundAt(level, c, SoundEvents.CANDLE_EXTINGUISH, 0.6f, 0.6f);
+		}
 	}
 
-	/** The Eel Discharge's radius: {@link #DISCHARGE_RADIUS}, doubled underwater. */
-	public static double dischargeRadius(boolean wet) {
-		return wet ? DISCHARGE_WATER_RADIUS : DISCHARGE_RADIUS;
+	/** Gametests: how many shocks the Eel Field has landed for this player. */
+	public static int eelShocks(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s == null ? 0 : s.eelShocks;
 	}
 
-	private static boolean eelDischarge(ServerPlayer p) {
-		boolean wet = wet(p);
-		double r = dischargeRadius(wet);
-		Vec3 c = p.position().add(0, 1.0, 0);
+	/** Gametests only: switch the Eel Field off / on for this player (close-range move tests count only the move). */
+	public static void eelFieldForTests(ServerPlayer p, boolean on) {
+		EraOneMk34State.of(p).eelOff = !on;
+	}
+
+	// ================================================================== G: Underwater Missile (round 2, user)
+
+	/**
+	 * A torpedo from the palm along the aim ({@link com.projecthero.mod.ironman.entity.HydroTorpedoEntity}): a straight fast run in
+	 * water, a slower falling lob in the air; on impact {@code damage} to what it strikes, {@link #MISSILE_SPLASH_DAMAGE} within
+	 * {@link #MISSILE_SPLASH_RADIUS}, and a block-breaking blast of {@link #MISSILE_BLOCK_POWER}.
+	 */
+	private static boolean underwaterMissile(ServerPlayer p, float damage) {
 		ServerLevel level = EraOneMk34Access.level(p);
-		int n = 0;
-		for (LivingEntity e : EraOneMk34Access.around(p, c, r)) {
-			shock(p, e, DISCHARGE_DAMAGE, DISCHARGE_STUN_TICKS);
-			if (n++ < 8) {
-				EraOneMk34Access.broadcastBeam(p, c, EraOneMk34Access.centre(e), BEAM_EEL);
-			}
-		}
-		for (int i = 1; i <= 3; i++) {
-			EraOneMk34Access.ring(level, c, r * i / 3.0, i == 3 ? ParticleTypes.ELECTRIC_SPARK : EEL, 16 + i * 10);
-		}
+		Vec3 from = EraOneMk34Access.palm(p);
+		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 64.0).normalize();
+		com.projecthero.mod.ironman.entity.HydroTorpedoEntity t = com.projecthero.mod.ironman.entity.HydroTorpedoEntity.fire(p, from, dir,
+				damage, MISSILE_SPLASH_DAMAGE, MISSILE_SPLASH_RADIUS, MISSILE_BLOCK_POWER);
+		level.addFreshEntity(t);
+		boolean wet = wet(p) || wetAt(level, from);
+		Vec3 back = from.subtract(dir.scale(0.5));
+		level.sendParticles(wet ? ParticleTypes.BUBBLE_COLUMN_UP : ParticleTypes.CLOUD, back.x, back.y, back.z, wet ? 20 : 8, 0.15, 0.15, 0.15, 0.08);
+		level.sendParticles(wet ? ParticleTypes.BUBBLE : ParticleTypes.SMOKE, from.x, from.y, from.z, 10, 0.08, 0.08, 0.08, 0.05);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_MISSILE, IronManAbilityFx.MK4_MISSILE_TICKS);
 		if (wet) {
-			level.sendParticles(ParticleTypes.BUBBLE, c.x, c.y, c.z, 80, r * 0.4, 1.0, r * 0.4, 0.1);
+			EraOneMk34Access.soundAt(level, from, SoundEvents.TRIDENT_RIPTIDE_1, 1.0f, 0.7f);
+		} else {
+			EraOneMk34Access.soundAt(level, from, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0f, 0.7f);
 		}
-		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_EEL_DISCHARGE, IronManAbilityFx.MK4_DISCHARGE_TICKS);
-		EraOneMk34Access.soundAt(level, c, SoundEvents.TRIDENT_THUNDER, 0.6f, 1.6f);
-		IronManSounds.play(p, IronManSounds.REPULSOR_CHARGED_BLAST, 0.7f, 1.6f);
+		IronManSounds.move(p, IronManSounds.ROCKET_LAUNCH, 0.9f, wet ? 0.7f : 0.9f);
 		return true;
 	}
 
-	// ================================================================== Z: Harpoon
+	// ================================================================== Shift+G: Whirlpool (round 2, my design)
+
+	/** The Whirlpool's radius: {@link #WHIRLPOOL_RADIUS}, {@link #WHIRLPOOL_WATER_RADIUS} when it opens in water. */
+	public static double whirlpoolRadius(boolean wet) {
+		return wet ? WHIRLPOOL_WATER_RADIUS : WHIRLPOOL_RADIUS;
+	}
+
+	/** Where the vortex opens: the first creature / block on the aim within {@link #WHIRLPOOL_RANGE}; in the air, on the ground. */
+	static Vec3 whirlpoolCentre(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 dir = IronManTargeting.aim(p, eye, p.getLookAngle(), WHIRLPOOL_RANGE).normalize();
+		Vec3 far = eye.add(dir.scale(WHIRLPOOL_RANGE));
+		BlockHitResult bh = p.level().clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		Vec3 stop = bh.getType() == HitResult.Type.MISS ? far : bh.getLocation();
+		EntityHitResult eh = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p.level(), p, eye, stop,
+				new AABB(eye, stop).inflate(1.0), e -> e instanceof LivingEntity le && e != p && le.isAlive() && HeroTargets.canHarm(p, e), 0.3f);
+		Vec3 at;
+		if (eh != null && eh.getEntity() instanceof LivingEntity t) {
+			at = t.position().add(0, 0.2, 0);
+		} else if (bh.getType() == HitResult.Type.BLOCK) {
+			at = bh.getLocation().add(Vec3.atLowerCornerOf(bh.getDirection().getNormal()).scale(0.5));
+		} else {
+			at = far;
+		}
+		if (!wetAt(EraOneMk34Access.level(p), at)) {
+			at = EraOneMk34Access.groundAt(p, at).add(0, 0.1, 0); // in the air it spins up off the ground (a water spout)
+		}
+		return at;
+	}
+
+	private static boolean whirlpool(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.of(p);
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 c = whirlpoolCentre(p);
+		s.whirlCentre = c;
+		s.whirlStart = level.getGameTime();
+		s.whirlWet = wetAt(level, c) || wetAt(level, c.add(0, 0.6, 0));
+		Vec3 hand = EraOneMk34Access.palm(p);
+		EraOneMk34Access.line(level, hand, c, s.whirlWet ? ParticleTypes.BUBBLE : ParticleTypes.SPLASH, 2.0);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_WHIRLPOOL, IronManAbilityFx.MK4_WHIRLPOOL_TICKS);
+		EraOneMk34Access.soundAt(level, c, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 1.4f, 0.7f);
+		EraOneMk34Access.soundAt(level, hand, SoundEvents.TRIDENT_RIPTIDE_2, 0.8f, 1.1f);
+		return true;
+	}
+
+	/**
+	 * The running vortex: everything harmable within the radius is dragged toward the centre and swung round it (a lift in the
+	 * middle; bosses at {@link #WHIRLPOOL_BOSS_FACTOR}), {@link #WHIRLPOOL_DAMAGE} every {@link #WHIRLPOOL_HIT_INTERVAL_TICKS}.
+	 */
+	private static void tickWhirlpool(ServerPlayer p, EraOneMk34State.P s, long now) {
+		long age = now - s.whirlStart;
+		if (age >= WHIRLPOOL_TICKS) {
+			s.whirlCentre = null;
+			return;
+		}
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 c = s.whirlCentre;
+		double r = whirlpoolRadius(s.whirlWet);
+		double pull = s.whirlWet ? WHIRLPOOL_WATER_PULL : WHIRLPOOL_PULL;
+		boolean hitTick = age % WHIRLPOOL_HIT_INTERVAL_TICKS == 0;
+		for (LivingEntity e : EraOneMk34Access.around(p, c.add(0, 1.0, 0), r + 1.0)) {
+			Vec3 to = c.subtract(e.position());
+			Vec3 flat = new Vec3(to.x, 0, to.z);
+			double d = flat.length();
+			if (d > r || Math.abs(to.y) > r) {
+				continue;
+			}
+			if (hitTick) {
+				EraOneMk34Access.hit(p, e, WHIRLPOOL_DAMAGE); // first: the hit's own knockback must not undo the drag set below
+			}
+			double factor = com.projecthero.mod.kryptonian.KryptonianCombat.isBoss(e) ? WHIRLPOOL_BOSS_FACTOR : 1.0;
+			Vec3 in = d < 1.0e-3 ? Vec3.ZERO : flat.scale(1.0 / d);
+			Vec3 spin = new Vec3(-in.z, 0, in.x); // counter-clockwise seen from above
+			double inward = d > 0.8 ? Math.min(pull, d * 0.25) : 0.0;
+			double lift = d < 1.6 ? WHIRLPOOL_LIFT * 2.0 : WHIRLPOOL_LIFT * 0.4;
+			Vec3 v = in.scale(inward).add(spin.scale(WHIRLPOOL_SPIN * Math.min(1.0, d / 1.5))).add(0, lift + (s.whirlWet ? to.y * 0.08 : 0.0), 0);
+			e.setDeltaMovement(e.getDeltaMovement().scale(0.35).add(v.scale(factor)));
+			e.hurtMarked = true;
+			e.hasImpulse = true;
+			e.resetFallDistance();
+			if (e instanceof Mob m && factor >= 1.0) {
+				m.getNavigation().stop();
+			}
+		}
+		// the look: a spiral of bubbles (spray and cloud in the air) climbing round the centre, a ring at its foot
+		ParticleOptions swirl = s.whirlWet ? ParticleTypes.BUBBLE : ParticleTypes.SPLASH;
+		double spinA = age * 0.45;
+		for (int i = 0; i < 10; i++) {
+			double h = (i / 10.0) * (s.whirlWet ? r : 3.5);
+			double rr = (0.4 + (i / 10.0) * (r - 0.4)) * (s.whirlWet ? 1.0 : 0.6);
+			double a = spinA + i * 0.9;
+			Vec3 pt = c.add(Math.cos(a) * rr, h, Math.sin(a) * rr);
+			Vec3 tan = new Vec3(-Math.sin(a), 0.15, Math.cos(a)).scale(0.25);
+			level.sendParticles(swirl, pt.x, pt.y, pt.z, 0, tan.x, tan.y, tan.z, 1.0);
+			if (!s.whirlWet && i % 3 == 0) {
+				level.sendParticles(ParticleTypes.CLOUD, pt.x, pt.y, pt.z, 0, tan.x, tan.y, tan.z, 0.6);
+			}
+		}
+		if (age % 3 == 0) {
+			EraOneMk34Access.ring(level, c.add(0, 0.15, 0), r * (0.55 + 0.45 * ((age / 3) % 4) / 3.0), s.whirlWet ? ParticleTypes.BUBBLE : ParticleTypes.SPLASH,
+					24 + (int) (r * 3));
+		}
+		if (s.whirlWet && age % 2 == 0) {
+			level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, c.x, c.y + 0.3, c.z, 6, 0.4, 0.2, 0.4, 0.15);
+		}
+		if (age % 15 == 0) {
+			EraOneMk34Access.soundAt(level, c, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, 1.2f, 0.8f);
+		}
+	}
+
+	/** Gametests: is a Whirlpool running, and where. */
+	public static Vec3 whirlpoolAt(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s == null ? null : s.whirlCentre;
+	}
+
+	// ================================================================== Z: Harpoon (round 2, user)
+
+	/** Harpoon phases ({@link #harpoonPhase}). */
+	public static final int HARPOON_NONE = 0;
+	public static final int HARPOON_REEL_MOB = 1;
+	public static final int HARPOON_REEL_TO_HEAVY = 2;
+	public static final int HARPOON_REEL_TO_BLOCK = 3;
+	public static final int HARPOON_FLYING = 4;
+	public static final int HARPOON_STUCK_MOB = 5;
+	public static final int HARPOON_STUCK_BLOCK = 6;
 
 	/** Too heavy to reel in (a boss, or wider / taller than the harpoon can drag): the wearer goes to it instead. */
 	public static boolean heavy(LivingEntity e) {
@@ -580,59 +832,196 @@ public final class EraOneMk4Moves {
 	}
 
 	/**
-	 * A harpoon on a cable along the aim (hit-scan, {@link #HARPOON_RANGE}): a mob takes {@link #HARPOON_DAMAGE} and is reeled to
-	 * you (a heavy one reels you to it); a block reels you to it. Nothing in range: refused, no cooldown.
+	 * Z (user: "make it so that the player can shoot the harpoon even if its not targeted on something, dont make the player reel
+	 * in things instantly, make it so that the player can press Z again after the harpoon attaches to something and this chooses to
+	 * reel in the creature or not"): no harpoon out -- fire one along the aim (true: the router pays its energy); stuck in
+	 * something -- reel it in; still flying -- pull it back. The cooldown runs from when it is back (its own, the kit row has none).
 	 */
-	private static boolean harpoon(ServerPlayer p) {
+	private static boolean harpoonKey(ServerPlayer p, IronManSuit suit) {
 		EraOneMk34State.P s = EraOneMk34State.of(p);
-		Vec3 eye = p.getEyePosition();
-		Vec3 dir = IronManTargeting.aim(p, eye, p.getLookAngle(), HARPOON_RANGE).normalize();
-		Vec3 far = eye.add(dir.scale(HARPOON_RANGE));
-		BlockHitResult bh = p.level().clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		Vec3 stop = bh.getType() == HitResult.Type.MISS ? far : bh.getLocation();
-		EntityHitResult eh = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p.level(), p, eye, stop,
-				new AABB(eye, stop).inflate(1.0), e -> e instanceof LivingEntity le && e != p && le.isAlive() && HeroTargets.canHarm(p, e), 0.3f);
-		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 hand = EraOneMk34Access.palm(p);
-		long now = p.level().getGameTime();
-		if (eh != null && eh.getEntity() instanceof LivingEntity t) {
-			EraOneMk34Access.hit(p, t, HARPOON_DAMAGE);
-			s.harpoonTarget = t.getId();
-			s.harpoonPhase = heavy(t) ? 2 : 1;
-			s.harpoonPoint = EraOneMk34Access.centre(t);
-			EraOneMk34Access.soundAt(level, s.harpoonPoint, SoundEvents.TRIDENT_HIT, 1.0f, 0.9f);
-		} else if (bh.getType() == HitResult.Type.BLOCK) {
-			s.harpoonTarget = -1;
-			s.harpoonPhase = 3;
-			s.harpoonPoint = bh.getLocation();
-			EraOneMk34Access.soundAt(level, s.harpoonPoint, SoundEvents.TRIDENT_HIT_GROUND, 1.0f, 1.0f);
-		} else {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.harpoon_nothing"), true);
+		switch (s.harpoonPhase) {
+			case HARPOON_STUCK_MOB, HARPOON_STUCK_BLOCK -> {
+				startReel(p, s);
+				return false;
+			}
+			case HARPOON_FLYING -> {
+				releaseHarpoon(p, s);
+				return false;
+			}
+			case HARPOON_NONE -> {
+			}
+			default -> {
+				return false; // reeling
+			}
+		}
+		if (!cooledDown(p, HARPOON_ID) || !IronManEraOne.canPayAmount(p, suit, HARPOON_ENERGY)) {
 			return false;
 		}
-		s.harpoonStart = now;
-		if (s.harpoonPhase != 1) {
-			fallSafe(p, s);
-		}
-		EraOneMk34Access.broadcastBeam(p, hand, s.harpoonPoint, BEAM_HARPOON);
-		level.sendParticles(ParticleTypes.CRIT, s.harpoonPoint.x, s.harpoonPoint.y, s.harpoonPoint.z, 10, 0.2, 0.2, 0.2, 0.2);
+		Vec3 hand = EraOneMk34Access.palm(p);
+		Vec3 eye = p.getEyePosition();
+		Vec3 dir = IronManTargeting.aim(p, eye, p.getLookAngle(), HARPOON_RANGE).normalize();
+		s.harpoonPhase = HARPOON_FLYING;
+		s.harpoonHead = eye.add(dir.scale(0.4));
+		s.harpoonDir = dir;
+		s.harpoonFlown = 0.0;
+		s.harpoonTarget = -1;
+		s.harpoonStart = p.level().getGameTime();
+		syncHarpoon(p, s);
+		ServerLevel level = EraOneMk34Access.level(p);
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_HARPOON, IronManAbilityFx.MK4_HARPOON_TICKS);
 		EraOneMk34Access.soundAt(level, hand, SoundEvents.CROSSBOW_SHOOT, 1.0f, 0.7f);
 		EraOneMk34Access.soundAt(level, hand, SoundEvents.TRIDENT_THROW, 0.9f, 0.8f);
+		flyHarpoon(p, s); // the first stretch goes out right away (point-blank shots land this tick)
 		return true;
+	}
+
+	/** One tick of flight: {@link #HARPOON_SPEED} along the line; it sticks into the first creature / block, or runs out of cable. */
+	private static void flyHarpoon(ServerPlayer p, EraOneMk34State.P s) {
+		ServerLevel level = EraOneMk34Access.level(p);
+		double step = Math.min(HARPOON_SPEED, HARPOON_RANGE - s.harpoonFlown);
+		Vec3 from = s.harpoonHead;
+		Vec3 to = from.add(s.harpoonDir.scale(step));
+		BlockHitResult bh = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		Vec3 stop = bh.getType() == HitResult.Type.MISS ? to : bh.getLocation();
+		LivingEntity best = null;
+		double bestSq = Double.MAX_VALUE;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, stop).inflate(1.0 + HARPOON_HIT_MARGIN),
+				e -> e != p && e.isAlive() && HeroTargets.canHarm(p, e))) {
+			AABB box = e.getBoundingBox().inflate(HARPOON_HIT_MARGIN);
+			if (box.contains(from) || box.clip(from, stop).isPresent()) {
+				double d = e.distanceToSqr(from);
+				if (d < bestSq) {
+					bestSq = d;
+					best = e;
+				}
+			}
+		}
+		Vec3 hand = EraOneMk34Access.palm(p);
+		if (best != null) {
+			EraOneMk34Access.hit(p, best, HARPOON_DAMAGE);
+			s.harpoonPhase = HARPOON_STUCK_MOB;
+			s.harpoonTarget = best.getId();
+			s.harpoonPoint = EraOneMk34Access.centre(best);
+			s.harpoonStart = level.getGameTime();
+			level.sendParticles(ParticleTypes.CRIT, s.harpoonPoint.x, s.harpoonPoint.y, s.harpoonPoint.z, 12, 0.2, 0.2, 0.2, 0.2);
+			EraOneMk34Access.soundAt(level, s.harpoonPoint, SoundEvents.TRIDENT_HIT, 1.0f, 0.9f);
+			attachedNote(p);
+			syncHarpoon(p, s);
+		} else if (bh.getType() == HitResult.Type.BLOCK) {
+			s.harpoonPhase = HARPOON_STUCK_BLOCK;
+			s.harpoonPoint = bh.getLocation();
+			s.harpoonStart = level.getGameTime();
+			level.sendParticles(ParticleTypes.CRIT, s.harpoonPoint.x, s.harpoonPoint.y, s.harpoonPoint.z, 8, 0.15, 0.15, 0.15, 0.15);
+			EraOneMk34Access.soundAt(level, s.harpoonPoint, SoundEvents.TRIDENT_HIT_GROUND, 1.0f, 1.0f);
+			attachedNote(p);
+			syncHarpoon(p, s);
+		} else {
+			s.harpoonHead = to;
+			s.harpoonFlown += step;
+			if (wet(p) || wetAt(level, to)) {
+				level.sendParticles(ParticleTypes.BUBBLE, to.x, to.y, to.z, 3, 0.05, 0.05, 0.05, 0.02);
+			}
+			if (s.harpoonFlown >= HARPOON_RANGE - 1.0e-3) {
+				// a miss: the cable runs out and it winds back
+				EraOneMk34Access.broadcastBeam(p, hand, to, BEAM_HARPOON);
+				releaseHarpoon(p, s);
+				return;
+			}
+		}
+		EraOneMk34Access.broadcastBeam(p, hand, s.harpoonPhase == HARPOON_FLYING ? s.harpoonHead : s.harpoonPoint, BEAM_HARPOON);
+	}
+
+	private static void attachedNote(ServerPlayer p) {
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.harpoon_attached").withStyle(ChatFormatting.AQUA), true);
+	}
+
+	/** Z again while stuck in something: reel -- a light creature to you, you to a heavy one or the block. */
+	private static void startReel(ServerPlayer p, EraOneMk34State.P s) {
+		ServerLevel level = EraOneMk34Access.level(p);
+		if (s.harpoonPhase == HARPOON_STUCK_MOB) {
+			Entity t = level.getEntity(s.harpoonTarget);
+			if (!(t instanceof LivingEntity le) || !le.isAlive()) {
+				releaseHarpoon(p, s);
+				return;
+			}
+			s.harpoonPhase = heavy(le) ? HARPOON_REEL_TO_HEAVY : HARPOON_REEL_MOB;
+		} else {
+			s.harpoonPhase = HARPOON_REEL_TO_BLOCK;
+		}
+		s.harpoonStart = level.getGameTime();
+		if (s.harpoonPhase != HARPOON_REEL_MOB) {
+			fallSafe(p, s);
+		}
+		syncHarpoon(p, s);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_HARPOON_REEL, 8);
+		IronManSounds.play(p, SoundEvents.CROSSBOW_LOADING_END.value(), 0.9f, 0.7f);
+	}
+
+	/** The harpoon is back (a miss, a release, a reel done): off, and the cooldown starts. */
+	private static void releaseHarpoon(ServerPlayer p, EraOneMk34State.P s) {
+		boolean was = s.harpoonPhase != HARPOON_NONE;
+		s.harpoonPhase = HARPOON_NONE;
+		s.harpoonTarget = -1;
+		syncHarpoon(p, s);
+		if (was) {
+			cooldown(p, HARPOON_ID, HARPOON_COOLDOWN_TICKS);
+			IronManSounds.play(p, SoundEvents.CHAIN_PLACE, 0.8f, 1.2f);
+		}
+	}
+
+	/** The synced harpoon state for the HUD: 1 flying, 2 stuck, 3 reeling; absent = none. */
+	private static void syncHarpoon(ServerPlayer p, EraOneMk34State.P s) {
+		Long want = switch (s.harpoonPhase) {
+			case HARPOON_FLYING -> 1L;
+			case HARPOON_STUCK_MOB, HARPOON_STUCK_BLOCK -> 2L;
+			case HARPOON_NONE -> null;
+			default -> 3L;
+		};
+		syncKey(p, HARPOON_STATE_KEY, want);
+	}
+
+	/** HUD (either side): 1 flying, 2 stuck in something (Z reels it in), 3 reeling, 0 none. */
+	public static int harpoonSynced(TonyStarkState state) {
+		if (state == null) {
+			return 0;
+		}
+		Long v = state.abilityReadyAt.get(SUIT + "/" + HARPOON_STATE_KEY);
+		return v == null ? 0 : v.intValue();
 	}
 
 	private static void tickHarpoon(ServerPlayer p, EraOneMk34State.P s, long now) {
 		ServerLevel level = EraOneMk34Access.level(p);
-		Entity t = s.harpoonTarget >= 0 ? level.getEntity(s.harpoonTarget) : null;
-		if (s.harpoonPhase != 3 && (t == null || !t.isAlive())) {
-			s.harpoonPhase = 0;
+		if (s.harpoonPhase == HARPOON_FLYING) {
+			flyHarpoon(p, s);
 			return;
 		}
-		Vec3 to = s.harpoonPhase == 3 ? s.harpoonPoint : EraOneMk34Access.centre((LivingEntity) t);
+		boolean onMob = s.harpoonPhase == HARPOON_STUCK_MOB || s.harpoonPhase == HARPOON_REEL_MOB || s.harpoonPhase == HARPOON_REEL_TO_HEAVY;
+		Entity t = onMob ? level.getEntity(s.harpoonTarget) : null;
+		if (onMob && (t == null || !t.isAlive() || t.isRemoved())) {
+			releaseHarpoon(p, s);
+			return;
+		}
+		Vec3 to = onMob ? EraOneMk34Access.centre((LivingEntity) t) : s.harpoonPoint;
+		if (onMob) {
+			s.harpoonPoint = to;
+		}
 		Vec3 hand = EraOneMk34Access.palm(p);
+		if (s.harpoonPhase == HARPOON_STUCK_MOB || s.harpoonPhase == HARPOON_STUCK_BLOCK) {
+			// stuck in, waiting for Z: the cable just hangs there
+			if (now - s.harpoonStart > HARPOON_ATTACH_TICKS || to.distanceTo(p.getEyePosition()) > HARPOON_SNAP_RANGE) {
+				releaseHarpoon(p, s);
+				return;
+			}
+			if (now % 2 == 0) {
+				EraOneMk34Access.broadcastBeam(p, hand, to, BEAM_HARPOON);
+			}
+			if (now % 20 == 0) {
+				attachedNote(p);
+			}
+			return;
+		}
 		boolean done = now - s.harpoonStart > HARPOON_MAX_TICKS;
-		if (s.harpoonPhase == 1) {
+		if (s.harpoonPhase == HARPOON_REEL_MOB) {
 			// reel the mob in to just in front of you
 			Vec3 front = p.position().add(EraOneMk1Moves.flatLook(p).scale(1.4)).add(0, 0.2, 0);
 			Vec3 d = front.subtract(t.position());
@@ -665,15 +1054,75 @@ public final class EraOneMk4Moves {
 			IronManSounds.play(p, SoundEvents.FISHING_BOBBER_RETRIEVE, 0.6f, 0.8f);
 		}
 		if (done) {
-			s.harpoonPhase = 0;
-			IronManSounds.play(p, SoundEvents.CHAIN_PLACE, 0.8f, 1.2f);
+			releaseHarpoon(p, s);
 		}
 	}
 
-	/** Gametests: 0 none / 1 reeling a mob in / 2 reeled to a heavy mob / 3 reeled to a block. */
+	/** Gametests: {@link #HARPOON_NONE} .. {@link #HARPOON_STUCK_BLOCK}. */
 	public static int harpoonPhase(ServerPlayer p) {
 		EraOneMk34State.P s = EraOneMk34State.peek(p);
 		return s == null ? 0 : s.harpoonPhase;
+	}
+
+	/** Gametests: how far the flying harpoon has gone. */
+	public static double harpoonFlown(ServerPlayer p) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		return s == null ? 0.0 : s.harpoonFlown;
+	}
+
+	/** Put (value) or remove (null) a synced {@code mark_4/<key>} entry (only when it changes). */
+	private static void syncKey(ServerPlayer p, String key, Long want) {
+		String k = SUIT + "/" + key;
+		TonyStarkState st = TonyStark.state(p);
+		if (java.util.Objects.equals(st.abilityReadyAt.get(k), want)) {
+			return;
+		}
+		TonyStarkState c = st.copy();
+		if (want == null) {
+			c.abilityReadyAt.remove(k);
+		} else {
+			c.abilityReadyAt.put(k, want);
+		}
+		p.setAttached(ModAttachments.TONY_STARK_STATE, c);
+	}
+
+	// ================================================================== the Hydro Boost (round 2, user)
+
+	/**
+	 * The client asked for the boost (two sprint-key presses while sprint-flying underwater): on if the full Mk IV is flying,
+	 * sprinting and in water. It stays on with no time limit and ends when the sprint flight does ({@link #tickBoost}).
+	 */
+	public static void requestWaterBoost(ServerPlayer p) {
+		if (!wearing(p) || !TonyStark.hasPower(p) || !com.projecthero.mod.ironman.IronManFlight.isFlying(p) || !p.isSprinting() || !wet(p)
+				|| com.projecthero.mod.ironman.IronManEnergy.brownedOut(p, SUIT) || com.projecthero.mod.ironman.IronManIntegrity.disabled(p, SUIT)) {
+			return;
+		}
+		if (waterBoostOn(TonyStark.state(p))) {
+			return;
+		}
+		syncKey(p, WATER_BOOST_KEY, Long.MAX_VALUE);
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
+		level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, back.x, back.y, back.z, 40, 0.5, 0.5, 0.5, 0.3);
+		EraOneMk34Access.ring(level, back, 1.4, ParticleTypes.BUBBLE, 28);
+		EraOneMk34Access.soundAt(level, p.position(), SoundEvents.TRIDENT_RIPTIDE_3, 1.0f, 1.2f);
+		IronManSounds.play(p, IronManSounds.SUPERSONIC, 0.7f, 0.8f);
+	}
+
+	/** The boost ends when the sprint flight underwater does (sprint let go, landed, flight off, out of the water, suit down). */
+	private static void tickBoost(ServerPlayer p, boolean active) {
+		if (!waterBoostOn(TonyStark.state(p))) {
+			return;
+		}
+		if (!active || !com.projecthero.mod.ironman.IronManFlight.isFlying(p) || !p.isSprinting() || !wet(p)) {
+			syncKey(p, WATER_BOOST_KEY, null);
+			IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.3f, 1.6f);
+		}
+	}
+
+	/** Gametests / either side: is the boost flag on for this player? */
+	public static boolean waterBoostOn(ServerPlayer p) {
+		return waterBoostOn(TonyStark.state(p));
 	}
 
 	// ================================================================== Shift+Z: Abyssal Crush (ULTIMATE)
@@ -1277,9 +1726,13 @@ public final class EraOneMk4Moves {
 	/** Per server tick for a player with state ({@code active} = the Mk IV is worn and working). */
 	static void tick(ServerPlayer p, EraOneMk34State.P s, boolean active) {
 		long now = p.level().getGameTime();
+		tickBoost(p, active);
 		if (!active) {
 			s.cannonStart = 0L;
-			s.harpoonPhase = 0;
+			if (s.harpoonPhase != HARPOON_NONE) {
+				releaseHarpoon(p, s);
+			}
+			s.whirlCentre = null;
 			s.crushStart = 0L;
 			s.jetting = false;
 			s.diveActive = false;
@@ -1310,9 +1763,16 @@ public final class EraOneMk4Moves {
 		if (s.m4cHeld) {
 			cHoldTick(p, s, now);
 		}
+		if (s.whirlCentre != null) {
+			tickWhirlpool(p, s, now);
+		}
+		if (!s.eelOff && wearing(p) && !p.isSpectator() && !com.projecthero.mod.ironman.IronManEnergy.brownedOut(p, SUIT)) {
+			tickEelField(p, s, now);
+		}
 		if (s.fallSafeUntil > now) {
 			p.resetFallDistance();
-			if (now - s.fallSafeStart > 6 && !s.diveActive && !s.jetting && s.harpoonPhase == 0 && (p.onGround() || p.isInWater())) {
+			boolean reeling = s.harpoonPhase >= HARPOON_REEL_MOB && s.harpoonPhase <= HARPOON_REEL_TO_BLOCK;
+			if (now - s.fallSafeStart > 6 && !s.diveActive && !s.jetting && !reeling && (p.onGround() || p.isInWater())) {
 				s.fallSafeUntil = 0L;
 			}
 		}

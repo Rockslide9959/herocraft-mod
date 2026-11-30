@@ -94,6 +94,7 @@
 		"IronManMk5VisibilityMixin",
 		"IronManSmokeMobMixin",
 		"LivingEntityHydroWalkMixin",
+		"PlayerHydroNoSwimMixin",
 		"IronManTractorFlightKickMixin",
 		"PowderSnowBlockMixin",
 		"PowderSnowSlowMixin",

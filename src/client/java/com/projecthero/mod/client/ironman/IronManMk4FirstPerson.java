@@ -105,16 +105,21 @@ public final class IronManMk4FirstPerson {
 				float kick = t < 6 ? (6 - t) / 6f : 0f;
 				return mix(REST, f(-0.22f, 0.12f + kick * 0.05f, -0.45f + kick * 0.3f, 25f + kick * 25f, 14f, 0f), 1f - ease((t - 9f) / 5f));
 			}
-			case IronManAbilityFx.MK4_EEL_LASH -> {
+			case IronManAbilityFx.MK4_MISSILE -> {
+				// round 2: the forearm launcher up in the view, a hard kick as it fires
 				if (!lead) {
-					return mix(REST, f(0.1f, -0.15f, 0.1f, -10f, 0f, 0f), ease(t / 3f));
+					return mix(REST, f(-0.2f, -0.1f, -0.05f, 10f, 30f, 0f), ease(t / 3f));
 				}
-				float k = ease(t / 4f);
-				return mix(f(0.25f, 0.25f, 0.05f, 40f, -40f, -30f), f(-0.35f, -0.3f, -0.35f, -20f, 35f, 30f), k);
+				float kick = t < 5 ? (5 - t) / 5f : 0f;
+				return mix(REST, f(-0.1f, 0.06f + kick * 0.06f, -0.3f + kick * 0.25f, 15f + kick * 28f, 0f, 0f), 1f - ease((t - 8f) / 4f));
 			}
-			case IronManAbilityFx.MK4_EEL_DISCHARGE -> {
-				float open = ease((t - 3f) / 3f);
-				return mix(f(-0.2f, -0.1f, 0.1f, -10f, 30f, 0f), f(0.35f, -0.45f, 0.2f, -40f, -30f, 40f), open);
+			case IronManAbilityFx.MK4_WHIRLPOOL -> {
+				// round 2: the palm turned down, stirring a circle
+				float a = Math.min(1f, t / 14f) * Mth.TWO_PI;
+				if (!lead) {
+					return mix(REST, f(0.1f, -0.15f, 0.05f, -10f, 0f, 0f), ease(t / 3f));
+				}
+				return mix(REST, f(-0.15f + Mth.cos(a) * 0.12f, -0.12f + Mth.sin(a) * 0.06f, -0.3f, -60f, 0f, 20f), 1f - ease((t - 14f) / 4f));
 			}
 			case IronManAbilityFx.MK4_HARPOON -> {
 				if (!lead) {

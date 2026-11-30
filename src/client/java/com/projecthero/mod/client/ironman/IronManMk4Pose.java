@@ -9,8 +9,8 @@ import net.minecraft.util.Mth;
 
 /**
  * v0.17.7 (user) Mk IV Hydro moveset, third person: the MK4_* move poses (driven by the server pose clock,
- * {@link IronManAbilityPose}, which hands them over here). A heavy deep-sea suit: flat-palm air shoves, a two-handed cannon, an
- * eel whip, a harpoon shot and hand-over-hand reel, a crushing two-fist slam, a torpedo dive and a locked-out tractor palm.
+ * {@link IronManAbilityPose}, which hands them over here). A heavy deep-sea suit: flat-palm air shoves, a two-handed cannon, a
+ * forearm missile launch and a stirring whirlpool palm (round 2), a harpoon shot and hand-over-hand reel, a crushing two-fist slam, a torpedo dive and a locked-out tractor palm.
  */
 public final class IronManMk4Pose {
 	private IronManMk4Pose() {
@@ -52,20 +52,20 @@ public final class IronManMk4Pose {
 				set(m.rightLeg, w, 0.4f, 0f, 0.08f);
 				set(m.leftLeg, w, -0.3f, 0f, -0.08f);
 			}
-			case IronManAbilityFx.MK4_EEL_LASH -> {
-				// the right arm whipped across from high on the left to low on the right
-				float k = Mth.clamp(t / 4f, 0f, 1f);
-				set(m.rightArm, w, Mth.lerp(k, -2.6f, -0.9f), Mth.lerp(k, 0.7f, -0.6f), Mth.lerp(k, -0.3f, 0.4f));
-				set(m.leftArm, w, 0.35f, 0f, -0.35f);
-				m.body.yRot = Mth.lerp(w, m.body.yRot, Mth.lerp(k, 0.4f, -0.35f));
+			case IronManAbilityFx.MK4_MISSILE -> {
+				// round 2: the forearm launcher raised level on the aim, the left hand bracing the elbow, a hard kick back as it fires
+				float kick = t < 5 ? (5 - t) / 5f * 0.45f : 0f;
+				set(m.rightArm, w, aimX - kick, aimY - 0.08f, 0f);
+				set(m.leftArm, w, aimX + 0.55f, aimY + 0.65f, 0f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, -0.25f + kick * 0.2f);
+				HipBend.pitch(m, w, -0.08f * kick);
 			}
-			case IronManAbilityFx.MK4_EEL_DISCHARGE -> {
-				// curled in, fists at the chest, then flung wide and down, the body arched back
-				float open = Mth.clamp((t - 3f) / 3f, 0f, 1f);
-				set(m.rightArm, w, Mth.lerp(open, -1.3f, 0.2f), Mth.lerp(open, -0.6f, 0f), Mth.lerp(open, 0f, 1.0f));
-				set(m.leftArm, w, Mth.lerp(open, -1.3f, 0.2f), Mth.lerp(open, 0.6f, 0f), Mth.lerp(open, 0f, -1.0f));
-				HipBend.pitch(m, w, Mth.lerp(open, 0.3f, -0.2f));
-				m.head.xRot = Mth.lerp(w, m.head.xRot, Mth.lerp(open, 0.3f, -0.35f));
+			case IronManAbilityFx.MK4_WHIRLPOOL -> {
+				// round 2: the right palm turned down and swept round in a circle (stirring the water), the left arm following it
+				float a = Mth.clamp(t / 14f, 0f, 1f) * Mth.TWO_PI;
+				set(m.rightArm, w, aimX + 0.25f + Mth.sin(a) * 0.25f, aimY - 0.1f + Mth.cos(a) * 0.35f, -0.25f);
+				set(m.leftArm, w, -0.9f + Mth.cos(a) * 0.2f, 0.5f + Mth.sin(a) * 0.25f, 0.2f);
+				m.body.yRot = Mth.lerp(w, m.body.yRot, Mth.sin(a) * 0.25f);
 			}
 			case IronManAbilityFx.MK4_HARPOON -> {
 				// the right forearm snapped level on the aim, the left hand under it, a kick

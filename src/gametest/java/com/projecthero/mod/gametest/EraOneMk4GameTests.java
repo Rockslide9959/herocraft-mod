@@ -80,6 +80,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		TonyStark.setActiveSuit(p, MK4);
 		IronManEnergy.setIntegrity(p, MK4, IronManEnergy.maxIntegrity(MK4));
 		IronManEnergy.setEnergy(p, MK4, IronManEnergy.capacity(MK4));
+		EraOneMk4Moves.eelFieldForTests(p, false); // the move tests count only the move (the Eel Field has its own tests)
 		return p;
 	}
 
@@ -148,7 +149,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void mk4KitIsTheApprovedTable(GameTestHelper h) {
 		String[][] ids = {
-				{ EraOneMk4Moves.AIR_BLAST_ID, EraOneMk4Moves.CANNON_ID }, { EraOneMk4Moves.EEL_LASH_ID, EraOneMk4Moves.DISCHARGE_ID },
+				{ EraOneMk4Moves.AIR_BLAST_ID, EraOneMk4Moves.CANNON_ID }, { EraOneMk4Moves.MISSILE_ID, EraOneMk4Moves.WHIRLPOOL_ID },
 				{ EraOneMk4Moves.JETS_ID, EraOneMk4Moves.DIVE_ID }, { EraOneMk4Moves.HARPOON_ID, EraOneMk4Moves.CRUSH_ID },
 				{ EraOneMk4Moves.INK_ID, EraOneMk4Moves.TRACTOR_ID }, { EraOneMk4Moves.SONAR_ID, null } };
 		IronManComicKit.Kit kit = IronManComicKit.kit(MK4);
@@ -158,19 +159,22 @@ public class EraOneMk4GameTests implements FabricGameTest {
 			h.assertTrue(ids[slot - 1][1] == null ? key.shift() == null : key.shift().id().equals(ids[slot - 1][1]),
 					"slot " + slot + " Shift is " + ids[slot - 1][1]);
 		}
-		// the user's numbers
+		// the user's numbers (round 2: Harpoon 20, Abyssal Crush 60)
 		h.assertTrue(EraOneMk4Moves.AIR_BLAST_DAMAGE == 12f && EraOneMk4Moves.AIR_BLAST_COOLDOWN_TICKS == 20, "Repulsor Blast 12, 1 s");
 		h.assertTrue(EraOneMk4Moves.CANNON_DAMAGE == 22f && EraOneMk4Moves.CANNON_CHARGE_TICKS == 20 && EraOneMk4Moves.CANNON_COOLDOWN_TICKS == 120,
 				"Pressure Cannon 22, 1 s charge, 6 s");
-		h.assertTrue(EraOneMk4Moves.EEL_LASH_DAMAGE == 10f && EraOneMk4Moves.EEL_CHAIN_DAMAGE == 6f && EraOneMk4Moves.EEL_CHAIN_COUNT == 2
-				&& EraOneMk4Moves.EEL_STUN_TICKS == 20 && EraOneMk4Moves.EEL_LASH_COOLDOWN_TICKS == 100, "Eel Lash 10 + 2 x 6, 1 s stun, 5 s");
-		h.assertTrue(EraOneMk4Moves.DISCHARGE_DAMAGE == 14f && EraOneMk4Moves.dischargeRadius(false) == 5.0 && EraOneMk4Moves.dischargeRadius(true) == 10.0
-				&& EraOneMk4Moves.DISCHARGE_COOLDOWN_TICKS == 200, "Eel Discharge 14 within 5 / 10, 10 s");
-		h.assertTrue(EraOneMk4Moves.HARPOON_DAMAGE == 10f && EraOneMk4Moves.HARPOON_RANGE == 24.0 && EraOneMk4Moves.HARPOON_COOLDOWN_TICKS == 120,
-				"Harpoon 10, 24 blocks, 6 s");
-		h.assertTrue(EraOneMk4Moves.CRUSH_DAMAGE == 30f && EraOneMk4Moves.crushRadius(false) == 8.0 && EraOneMk4Moves.crushRadius(true) == 12.0
-				&& EraOneMk4Moves.CRUSH_COOLDOWN_TICKS == 90 * 20 && EraOneMk4Moves.CRUSH_SLOW_TICKS == 80 && EraOneMk4Moves.CRUSH_SLOW_AMPLIFIER == 2,
-				"Abyssal Crush 30, 8 / 12, 90 s, Slowness III 4 s");
+		h.assertTrue(EraOneMk4Moves.MISSILE_DAMAGE == 16f && EraOneMk4Moves.MISSILE_SPLASH_DAMAGE == 8f && EraOneMk4Moves.MISSILE_SPLASH_RADIUS == 3.0
+				&& EraOneMk4Moves.MISSILE_BLOCK_POWER == 2.5f && EraOneMk4Moves.MISSILE_COOLDOWN_TICKS == 100, "Underwater Missile 16 / 8 within 3, power 2.5, 5 s");
+		h.assertTrue(EraOneMk4Moves.WHIRLPOOL_DAMAGE == 3f && EraOneMk4Moves.WHIRLPOOL_HIT_INTERVAL_TICKS == 10 && EraOneMk4Moves.WHIRLPOOL_TICKS == 100
+				&& EraOneMk4Moves.whirlpoolRadius(false) == 5.0 && EraOneMk4Moves.whirlpoolRadius(true) == 7.0 && EraOneMk4Moves.WHIRLPOOL_COOLDOWN_TICKS == 280,
+				"Whirlpool 3 / 0.5 s for 5 s, radius 5 / 7, 14 s");
+		h.assertTrue(EraOneMk4Moves.HARPOON_DAMAGE == 20f && EraOneMk4Moves.HARPOON_RANGE == 24.0 && EraOneMk4Moves.HARPOON_COOLDOWN_TICKS == 120
+				&& EraOneMk4Moves.HARPOON_ATTACH_TICKS == 120, "Harpoon 20, 24 blocks, 6 s cooldown, lets go after 6 s");
+		h.assertTrue(EraOneMk4Moves.CRUSH_DAMAGE == 60f && EraOneMk4Moves.CRUSH_EDGE_DAMAGE == 20f && EraOneMk4Moves.crushRadius(false) == 8.0
+				&& EraOneMk4Moves.crushRadius(true) == 12.0 && EraOneMk4Moves.CRUSH_COOLDOWN_TICKS == 90 * 20 && EraOneMk4Moves.CRUSH_SLOW_TICKS == 80
+				&& EraOneMk4Moves.CRUSH_SLOW_AMPLIFIER == 2, "Abyssal Crush 60 -> 20 (the 3:1 falloff kept), 8 / 12, 90 s, Slowness III 4 s");
+		h.assertTrue(EraOneMk4Moves.eelFieldRadius(false) == 2.0 && EraOneMk4Moves.eelFieldRadius(true) == 3.5 && EraOneMk4Moves.eelFieldDamage(false) == 4f
+				&& EraOneMk4Moves.eelFieldDamage(true) == 6f && EraOneMk4Moves.EEL_FIELD_INTERVAL_TICKS == 10, "Eel Field 4 / 6 every 0.5 s within 2 / 3.5");
 		h.assertTrue(EraOneMk4Moves.jetsBlocks(false) == 6.0 && EraOneMk4Moves.jetsBlocks(true) == 16.0 && EraOneMk4Moves.JETS_COOLDOWN_TICKS == 60,
 				"Hydro Jets 6 / 16 blocks, 3 s");
 		h.assertTrue(EraOneMk4Moves.DIVE_DAMAGE == 12f && EraOneMk4Moves.DIVE_RADIUS == 3.0 && EraOneMk4Moves.DIVE_COOLDOWN_TICKS == 160,
@@ -182,15 +186,16 @@ public class EraOneMk4GameTests implements FabricGameTest {
 				&& EraOneMk4Moves.SONAR_COOLDOWN_TICKS == 240, "Sonar 32 / 6 s / ores 16, 12 s");
 		h.assertTrue(EraOneMk4Moves.OVERLOAD_HOLD_TICKS == 20 && EraOneMk4Moves.OVERLOAD_COOLDOWN_TICKS == 400, "Overload 1 s hold, 20 s");
 		// energy (Mk I-style low costs)
-		float[] want = { 8, 20, 12, 20, 10, 60, 8, 15, 15 };
-		String[] who = { EraOneMk4Moves.AIR_BLAST_ID, EraOneMk4Moves.CANNON_ID, EraOneMk4Moves.EEL_LASH_ID, EraOneMk4Moves.DISCHARGE_ID,
+		float[] want = { 8, 20, 15, 20, 10, 60, 8, 15, 15 };
+		String[] who = { EraOneMk4Moves.AIR_BLAST_ID, EraOneMk4Moves.CANNON_ID, EraOneMk4Moves.MISSILE_ID, EraOneMk4Moves.WHIRLPOOL_ID,
 				EraOneMk4Moves.HARPOON_ID, EraOneMk4Moves.CRUSH_ID, EraOneMk4Moves.JETS_ID, EraOneMk4Moves.DIVE_ID, EraOneMk4Moves.INK_ID };
 		for (int i = 0; i < who.length; i++) {
 			h.assertTrue(IronManComicKit.energyCost(who[i]) == want[i], who[i] + " costs " + want[i]);
 		}
 		h.assertTrue(EraOneMk4Moves.SONAR_ENERGY == 10f && EraOneMk4Moves.OVERLOAD_ENERGY == 50f, "sonar 10, overload 50");
-		// the old moves are gone
-		for (String old : new String[] { "e1mk4_torpedo", "e1mk4_headlamps", "e1mk4_bubble_shield", "e1mk4_mine_field" }) {
+		// the old moves are gone (round 2: the eel moves became the passive Eel Field)
+		for (String old : new String[] { "e1mk4_torpedo", "e1mk4_headlamps", "e1mk4_bubble_shield", "e1mk4_mine_field", "e1mk4_eel_lash",
+				"e1mk4_eel_discharge" }) {
 			h.assertTrue(IronManComicKit.byId(old) == null && !IronManEraOne.has(old), old + " removed");
 		}
 		h.succeed();
@@ -214,27 +219,42 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		water(h, p);
 		IronManPassives.tick(p);
 		h.assertFalse(hasModifier(p, Attributes.MOVEMENT_SPEED, "iron_man_hydro_land_walk"), "in water: no land penalty");
-		h.assertFalse(hasModifier(p, Attributes.JUMP_STRENGTH, "iron_man_hydro_land_jump"), "in water: normal jumps");
-		h.assertFalse(hasModifier(p, Attributes.MOVEMENT_SPEED, "iron_man_hydro_swim_speed"), "walking, not swimming");
-		p.setSwimming(true);
-		IronManPassives.tick(p);
-		h.assertTrue(hasModifier(p, Attributes.MOVEMENT_SPEED, "iron_man_hydro_swim_speed"), "sprint-swimming: the swim boost");
-		h.assertTrue(p.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY) >= 1.0 && p.hasEffect(MobEffects.DOLPHINS_GRACE),
-				"full water efficiency + Dolphin's Grace");
+		h.assertFalse(hasModifier(p, Attributes.JUMP_STRENGTH, "iron_man_hydro_land_jump"), "in water: normal jump strength");
+		h.assertFalse(hasModifier(p, Attributes.MOVEMENT_SPEED, "iron_man_hydro_swim_speed"), "no swim boost -- it never swims");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void underwaterItWalksTheSeabedLikeLand(GameTestHelper h) {
+	public void underwaterItNeverSwims(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		water(h, p);
+		h.assertTrue(p.isUnderWater() && EraOneMk4Moves.noSwimming(p), "underwater in the full Mk IV");
+		p.setSprinting(true);
+		p.setSwimming(true);
+		p.updateSwimming();
+		h.assertFalse(p.isSwimming(), "sprinting underwater never starts a swim (no swim pose, no sprint-swim)");
+		h.assertTrue(EraOneMk4Moves.walksUnderwater(p), "it walks the seabed instead");
+		// without the full suit: vanilla swimming
+		p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+		p.updateSwimming();
+		h.assertTrue(p.isSwimming(), "without the full suit a sprint underwater is a swim");
+		p.setSprinting(false);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void underwaterItWalksTheSeabedLikeLandWithLowGravity(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		water(h, p);
 		h.assertTrue(p.isInWater() && EraOneMk4Moves.walksUnderwater(p), "walking underwater in the Mk IV");
 		p.setDeltaMovement(Vec3.ZERO);
 		p.travel(Vec3.ZERO);
 		double hydro = p.getDeltaMovement().y;
-		h.assertTrue(hydro < -0.07, "land gravity underwater (no float), got " + hydro);
-		// a seabed jump is a normal land jump, not swimming up
+		double want = -0.08 * EraOneMk4Moves.UNDERWATER_GRAVITY_FACTOR * 0.98;
+		h.assertTrue(Math.abs(hydro - want) < 0.004, "land physics with 40% gravity underwater (no float): want " + want + ", got " + hydro);
+		// a seabed jump is a land jump, not swimming up
 		p.setDeltaMovement(Vec3.ZERO);
 		p.setOnGround(true);
 		p.setJumping(true);
@@ -247,12 +267,105 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		p.setDeltaMovement(Vec3.ZERO);
 		p.travel(Vec3.ZERO);
 		h.assertTrue(p.getDeltaMovement().y > -0.03, "vanilla water drag otherwise, got " + p.getDeltaMovement().y);
-		// sprint-swimming keeps the (boosted) water physics
-		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(MK4, ArmorItem.Type.HELMET)));
-		p.setSwimming(true);
-		h.assertFalse(EraOneMk4Moves.walksUnderwater(p), "swimming is swimming");
 		leave(h, p);
 		h.succeed();
+	}
+
+	/** A deep water column over the wearer (relative x 2..4, z 0..2, y 2..9) with the fluid flags brought up to date. */
+	private static void deepWater(GameTestHelper h, ServerPlayer p) {
+		for (int x = 2; x <= 4; x++) {
+			for (int z = 0; z <= 2; z++) {
+				for (int y = 2; y <= 9; y++) {
+					h.setBlock(new BlockPos(x, y, z), Blocks.WATER);
+				}
+			}
+		}
+		p.baseTick();
+		p.baseTick();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void underwaterItJumpsHigherAndFallsSlower(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		deepWater(h, p);
+		h.assertTrue(EraOneMk4Moves.walksUnderwater(p), "on the seabed");
+		double floor = p.getY();
+		p.setDeltaMovement(Vec3.ZERO);
+		p.setOnGround(true);
+		p.setJumping(true);
+		p.aiStep();
+		p.setJumping(false);
+		double top = p.getY();
+		for (int t = 0; t < 80; t++) {
+			p.travel(Vec3.ZERO);
+			top = Math.max(top, p.getY());
+			if (t > 3 && p.onGround()) {
+				break;
+			}
+		}
+		double jump = top - floor;
+		System.out.println("[e1mk4 movement] underwater jump height " + String.format(java.util.Locale.ROOT, "%.2f", jump) + " blocks (land 1.25)");
+		h.assertTrue(jump > 2.2 && jump < 2.9, "an underwater jump rises ~2.5 blocks (land ~1.25), got " + jump);
+		// a fall from 5 blocks up: slow -- 40% gravity, capped at 10 b/s
+		p.teleportTo(p.getX(), floor + 5.0, p.getZ());
+		p.setDeltaMovement(Vec3.ZERO);
+		p.setOnGround(false);
+		double fastest = 0.0;
+		double at8 = 0.0;
+		int ticks = 0;
+		for (int t = 1; t <= 80 && !p.onGround(); t++) {
+			p.travel(Vec3.ZERO);
+			fastest = Math.min(fastest, p.getDeltaMovement().y);
+			if (t == 8) {
+				at8 = p.getDeltaMovement().y;
+			}
+			ticks = t;
+		}
+		System.out.println("[e1mk4 movement] 5-block underwater fall: " + ticks + " ticks, fastest " + String.format(java.util.Locale.ROOT, "%.2f", -fastest * 20)
+				+ " b/s, after 8 ticks " + String.format(java.util.Locale.ROOT, "%.2f", -at8 * 20) + " b/s");
+		h.assertTrue(at8 > -0.3, "after 8 ticks it is still sinking gently (land: ~11 b/s), got " + at8 * 20 + " b/s");
+		h.assertTrue(fastest >= -EraOneMk4Moves.UNDERWATER_MAX_FALL_SPEED - 1.0e-6, "never faster than 10 b/s, got " + fastest * 20);
+		h.assertTrue(ticks > 14, "a 5-block fall takes a while underwater (land ~12 ticks), took " + ticks);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void underwaterFlightIsFifteenThirtyFiveAndBoostFiftyFive(GameTestHelper h) {
+		double cruise = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, false));
+		double sprint = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, false));
+		double boost = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, true));
+		System.out.println("[e1mk4 movement] underwater flight measured: cruise " + String.format(java.util.Locale.ROOT, "%.2f", cruise) + ", sprint "
+				+ String.format(java.util.Locale.ROOT, "%.2f", sprint) + ", boost " + String.format(java.util.Locale.ROOT, "%.2f", boost) + " b/s");
+		h.assertTrue(Math.abs(cruise - 15.0) < 0.5, "cruise 15 b/s, got " + cruise);
+		h.assertTrue(Math.abs(sprint - 35.0) < 0.5, "sprint 35 b/s, got " + sprint);
+		h.assertTrue(Math.abs(boost - 55.0) < 0.5, "boost 55 b/s, got " + boost);
+		h.assertTrue(SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, true)) < 15.5, "the boost needs sprint flight");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void hydroBoostNeedsSprintFlightUnderwaterAndEndsWithIt(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		deepWater(h, p);
+		p.setOnGround(false);
+		com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+		p.setSprinting(false);
+		EraOneMk4Moves.requestWaterBoost(p);
+		h.assertFalse(EraOneMk4Moves.waterBoostOn(p), "not sprint-flying: no boost");
+		p.setSprinting(true);
+		EraOneMk4Moves.requestWaterBoost(p);
+		h.assertTrue(EraOneMk4Moves.waterBoostOn(p) && EraOneMk4Moves.waterBoosting(p), "sprint-flying underwater: boosted");
+		h.runAfterDelay(10, () -> {
+			h.assertTrue(EraOneMk4Moves.waterBoostOn(p), "no time limit: still on while it sprint-flies");
+			p.setSprinting(false);
+			h.runAfterDelay(2, () -> {
+				h.assertFalse(EraOneMk4Moves.waterBoostOn(p), "stopping the sprint flight ends it");
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				leave(h, p);
+				h.succeed();
+			});
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -267,14 +380,55 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		IronManAirTank.tick(p, mk4());
 		h.assertTrue(mk4().waterBreathing() && p.getAirSupply() == p.getMaxAirSupply(),
 				"unlimited air (underwater " + p.isUnderWater() + ", air " + p.getAirSupply() + ")");
-		h.assertTrue(EraOneMk4Moves.waterFlightMultiplier(p) == EraOneMk4Moves.WATER_FLIGHT_MULTIPLIER && EraOneMk4Moves.WATER_FLIGHT_MULTIPLIER > 1.0,
-				"faster flight underwater");
 		// H never opens the sealed dome
 		h.assertTrue(IronManFaceplate.sealed(p), "the dome is sealed");
 		h.assertFalse(IronManFaceplate.toggle(p), "H refuses");
 		h.assertFalse(IronManFaceplate.isOpen(p), "still closed");
 		leave(h, p);
 		h.succeed();
+	}
+
+	// ================================================================== the Eel Field (passive)
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eel", timeoutTicks = 60)
+	public void eelFieldShocksWhatComesCloseButNeverSquadmates(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		EraOneMk4Moves.eelFieldForTests(p, true);
+		LivingEntity close = husk(h, p, 0, 2.0);
+		LivingEntity far = husk(h, p, 0, 4.8);
+		ServerPlayer mate = h.makeMockServerPlayerInLevel();
+		mate.setGameMode(GameType.SURVIVAL);
+		mate.teleportTo(p.getX() - 1.2, p.getY(), p.getZ());
+		SquadManager squads = SquadManager.get(h.getLevel().getServer());
+		Squad squad = squads.create("eel" + p.getUUID().toString().substring(0, 6), p.getUUID());
+		squads.addMember(squad, mate.getUUID());
+		float mateHp = mate.getHealth();
+		h.runAfterDelay(25, () -> {
+			float got = lost(close);
+			// a pulse every 0.5 s: two or three in 25 ticks, 4 each
+			h.assertTrue(got >= 2 * EraOneMk4Moves.EEL_FIELD_DAMAGE - 0.6f && got <= 3 * EraOneMk4Moves.EEL_FIELD_DAMAGE + 0.6f,
+					"the creature within 2 blocks is shocked every 0.5 s (4 each), lost " + got);
+			near(h, lost(far), 0f, "nothing outside the field");
+			h.assertTrue(mate.getHealth() >= mateHp, "never a squadmate");
+			h.assertTrue(EraOneMk4Moves.eelShocks(p) >= 2, "shocks counted");
+			squads.disband(squad);
+			leave(h, mate);
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eel_wet", timeoutTicks = 40)
+	public void eelFieldIsBiggerAndHarderUnderwater(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		EraOneMk4Moves.eelFieldForTests(p, true);
+		water(h, p);
+		LivingEntity mid = husk(h, p, 0, 3.3); // its box ~3.0 from the chest: outside 2, inside 3.5
+		h.runAfterDelay(4, () -> {
+			near(h, lost(mid), EraOneMk4Moves.EEL_FIELD_WATER_DAMAGE, "underwater: one 6 pulse at 3 blocks");
+			leave(h, p);
+			h.succeed();
+		});
 	}
 
 	// ================================================================== R / Shift+R
@@ -306,8 +460,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneMk4Moves.CANNON_CHARGE_TICKS + 2, () -> {
 			edge(p, EraOneMk4Moves.CANNON_ID, false);
 			h.assertFalse(EraOneMk4Moves.cannonCharging(p), "fired on release");
-			near(h, lost(a), EraOneMk4Moves.CANNON_DAMAGE, "the first in line");
-			near(h, lost(b), EraOneMk4Moves.CANNON_DAMAGE, "and the one behind (pierce)");
+			near(h, lost(a), 22f, "the first in line: 22");
+			near(h, lost(b), 22f, "and the one behind (pierce)");
 			near(h, lost(aside), 0f, "nothing off the line");
 			h.assertTrue(b.getDeltaMovement().z > 1.0, "strong knockback, got " + b.getDeltaMovement());
 			leave(h, p);
@@ -317,76 +471,196 @@ public class EraOneMk4GameTests implements FabricGameTest {
 
 	// ================================================================== G / Shift+G
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void eelLashHitsTenAndArcsToTwoMore(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_missile", timeoutTicks = 60)
+	public void underwaterMissileHitsSixteenAndSplashesEight(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity t = husk(h, p, 0, 4);
-		LivingEntity c1 = husk(h, p, 1.5, 4);
-		LivingEntity c2 = husk(h, p, -1.5, 4.5);
-		LivingEntity c3 = husk(h, p, 2.5, 5.5);
+		LivingEntity t = husk(h, p, 0, 5);
+		LivingEntity side = husk(h, p, 2, 5.5);
+		float e0 = IronManEnergy.energy(p, MK4);
 		h.assertTrue(fire(p, 2, false), "fires");
-		near(h, lost(t), EraOneMk4Moves.EEL_LASH_DAMAGE, "the target");
-		near(h, lost(c1), EraOneMk4Moves.EEL_CHAIN_DAMAGE, "first arc");
-		near(h, lost(c2), EraOneMk4Moves.EEL_CHAIN_DAMAGE, "second arc");
-		near(h, lost(c3), 0f, "only two arcs on land");
-		h.assertTrue(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) || ((Mob) t).isNoAi(), "stunned");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void eelLashUnderwaterArcsToEveryMobInTheWater(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		water(h, p);
-		LivingEntity t = husk(h, p, 0, 4);
-		LivingEntity c1 = husk(h, p, 1.5, 4);
-		LivingEntity c2 = husk(h, p, -1.5, 4.5);
-		LivingEntity c3 = husk(h, p, 2.5, 5.5);
-		for (LivingEntity e : new LivingEntity[] { t, c1, c2, c3 }) {
-			h.getLevel().setBlockAndUpdate(e.blockPosition(), Blocks.WATER.defaultBlockState());
-		}
-		h.runAfterDelay(3, () -> {
-			h.assertTrue(c3.isInWater(), "the far one stands in water");
-			h.assertTrue(fire(p, 2, false), "fires");
-			near(h, lost(t), EraOneMk4Moves.EEL_LASH_DAMAGE, "the target");
-			near(h, lost(c3), EraOneMk4Moves.EEL_CHAIN_DAMAGE, "underwater it also arcs to every mob in water within 4");
+		near(h, IronManEnergy.energy(p, MK4), e0 - EraOneMk4Moves.MISSILE_ENERGY, "15 energy");
+		h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.MISSILE_ID), "5 s cooldown");
+		h.assertTrue(!h.getLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HydroTorpedoEntity.class, p.getBoundingBox().inflate(4)).isEmpty(),
+				"a torpedo is out");
+		h.runAfterDelay(14, () -> {
+			near(h, lost(t), EraOneMk4Moves.MISSILE_DAMAGE, "16 to what it strikes");
+			near(h, lost(side), EraOneMk4Moves.MISSILE_SPLASH_DAMAGE, "8 to the one beside it (within 3)");
+			h.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "never the shooter");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
-	// the big area moves get batches of their own, so they never reach a neighbouring test's mobs
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_discharge")
-	public void eelDischargeFourteenWithinFiveTenUnderwater(GameTestHelper h) {
+	/** A 3x3 stone wall at relative z 5 (x 2..4, y 2..4); how many of its blocks are still stone. */
+	private static int wall(GameTestHelper h, boolean build) {
+		int n = 0;
+		for (int x = 2; x <= 4; x++) {
+			for (int y = 2; y <= 4; y++) {
+				BlockPos b = new BlockPos(x, y, 5);
+				if (build) {
+					h.setBlock(b, Blocks.STONE);
+				}
+				n += h.getBlockState(b).is(Blocks.STONE) ? 1 : 0;
+			}
+		}
+		return n;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_missile_blocks")
+	public void underwaterMissileBreaksBlocksOnlyWithMobGriefing(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity close = husk(h, p, 0, 3);
-		LivingEntity far = husk(h, p, 0, 6.3);
-		h.assertTrue(fire(p, 2, true), "fires");
-		near(h, lost(close), EraOneMk4Moves.DISCHARGE_DAMAGE, "14 within 5");
-		near(h, lost(far), 0f, "nothing at 6 on land");
-		water(h, p);
-		h.assertTrue(EraOneMk4Moves.wet(p), "underwater");
-		edge(p, EraOneMk4Moves.DISCHARGE_ID, true);
-		near(h, lost(far), EraOneMk4Moves.DISCHARGE_DAMAGE, "the radius doubles underwater (10)");
+		net.minecraft.server.level.ServerLevel level = h.getLevel();
+		net.minecraft.world.level.GameRules.BooleanValue rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING);
+		boolean was = rule.get();
+		boolean cfg = com.projecthero.mod.hero.HeroConfig.get().abilityTerrainDamage;
+		try {
+			com.projecthero.mod.hero.HeroConfig.get().abilityTerrainDamage = true;
+			Vec3 face = Vec3.atCenterOf(h.absolutePos(new BlockPos(3, 3, 5))).add(0, 0, -0.6);
+			// mobGriefing on: the blast breaks the wall
+			rule.set(true, level.getServer());
+			h.assertTrue(wall(h, true) == 9, "a whole wall");
+			torpedo(p, face).detonateForTests(face);
+			int left = wall(h, false);
+			h.assertTrue(left < 9, "mobGriefing on: blocks broken, " + left + " of 9 left");
+			// mobGriefing off: nothing breaks
+			rule.set(false, level.getServer());
+			wall(h, true);
+			torpedo(p, face).detonateForTests(face);
+			h.assertTrue(wall(h, false) == 9, "mobGriefing off: no block broken");
+			// underwater too (a vanilla blast breaks nothing in water) -- and the holes fill back with water
+			rule.set(true, level.getServer());
+			for (int x = 2; x <= 4; x++) {
+				for (int y = 2; y <= 4; y++) {
+					for (int z = 3; z <= 4; z++) {
+						h.setBlock(new BlockPos(x, y, z), Blocks.WATER);
+					}
+				}
+			}
+			wall(h, true);
+			torpedo(p, face).detonateForTests(face);
+			int wetLeft = wall(h, false);
+			h.assertTrue(wetLeft < 9, "underwater it still breaks blocks, " + wetLeft + " of 9 left");
+			boolean refilled = false;
+			for (int x = 2; x <= 4; x++) {
+				for (int y = 2; y <= 4; y++) {
+					refilled |= h.getBlockState(new BlockPos(x, y, 5)).is(Blocks.WATER);
+				}
+			}
+			h.assertTrue(refilled, "the holes fill with water (no air pockets)");
+		} finally {
+			rule.set(was, level.getServer());
+			com.projecthero.mod.hero.HeroConfig.get().abilityTerrainDamage = cfg;
+		}
 		leave(h, p);
 		h.succeed();
 	}
 
+	private static com.projecthero.mod.ironman.entity.HydroTorpedoEntity torpedo(ServerPlayer p, Vec3 at) {
+		return com.projecthero.mod.ironman.entity.HydroTorpedoEntity.fire(p, at, new Vec3(0, 0, 1), EraOneMk4Moves.MISSILE_DAMAGE,
+				EraOneMk4Moves.MISSILE_SPLASH_DAMAGE, EraOneMk4Moves.MISSILE_SPLASH_RADIUS, EraOneMk4Moves.MISSILE_BLOCK_POWER);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_whirlpool", timeoutTicks = 60)
+	public void whirlpoolDragsInSpinsAndHurts(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		float e0 = IronManEnergy.energy(p, MK4);
+		h.assertTrue(fire(p, 2, true), "opens");
+		Vec3 c = EraOneMk4Moves.whirlpoolAt(p);
+		h.assertTrue(c != null, "a whirlpool is running");
+		near(h, IronManEnergy.energy(p, MK4), e0 - EraOneMk4Moves.WHIRLPOOL_ENERGY, "20 energy");
+		h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.WHIRLPOOL_ID), "14 s cooldown");
+		Mob t = EntityType.HUSK.create(h.getLevel());
+		double side = c.x > p.getX() ? -2.5 : 2.5;
+		t.moveTo(c.x + side, c.y, c.z, 0f, 0f);
+		t.setNoAi(true);
+		t.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		t.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+		t.setHealth(HP);
+		h.getLevel().addFreshEntity(t);
+		h.runAfterDelay(1, () -> {
+			Vec3 v = t.getDeltaMovement();
+			Vec3 in = new Vec3(c.x - t.getX(), 0, c.z - t.getZ()).normalize();
+			h.assertTrue(v.horizontalDistance() > 0.1 && (v.x * in.x + v.z * in.z > 0.05 || t.position().distanceTo(c) < 2.4),
+					"dragged toward the centre and spun, got " + v + " at " + t.position() + ", centre " + c);
+		});
+		h.runAfterDelay(22, () -> {
+			float got = lost(t);
+			h.assertTrue(got >= 2 * EraOneMk4Moves.WHIRLPOOL_DAMAGE - 0.6f && got <= 3 * EraOneMk4Moves.WHIRLPOOL_DAMAGE + 0.6f,
+					"3 every 0.5 s inside it, lost " + got);
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	// ================================================================== Z / Shift+Z
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void harpoonReelsAMobInOrYouToABigOne(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40, skyAccess = true)
+	public void harpoonFiresWithNoTargetAndWindsBackOnAMiss(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity t = husk(h, p, 0, 5);
+		p.setXRot(-89f); // straight up into the open sky (no barrier ceiling)
+		float e0 = IronManEnergy.energy(p, MK4);
+		h.assertTrue(fire(p, 4, false), "fires with nothing aimed at");
+		h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_FLYING, "the harpoon is flying on its cable");
+		near(h, IronManEnergy.energy(p, MK4), e0 - EraOneMk4Moves.HARPOON_ENERGY, "10 energy");
+		h.assertTrue(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.HARPOON_ID), "no cooldown while it is out");
+		h.runAfterDelay(16, () -> {
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_NONE, "24 blocks of cable, then it winds back");
+			h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.HARPOON_ID), "the cooldown starts when it is back");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void harpoonSticksForTwentyWaitsAndZAgainReelsIn(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		LivingEntity t = husk(h, p, 0, 5.5);
 		h.assertTrue(fire(p, 4, false), "fires");
-		near(h, lost(t), EraOneMk4Moves.HARPOON_DAMAGE, "10");
-		h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == 1, "a small mob is reeled in");
-		h.runAfterDelay(1, () -> {
-			h.assertTrue(t.getDeltaMovement().z < -0.2 || t.getZ() < p.getZ() + 4.5, "pulled toward you, got " + t.getDeltaMovement());
-			t.discard();
-			Mob big = mob(h, EntityType.RAVAGER, p, 0, 5);
+		h.runAfterDelay(5, () -> {
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_STUCK_MOB, "stuck in the husk");
+			near(h, lost(t), EraOneMk4Moves.HARPOON_DAMAGE, "20");
+			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(TonyStark.state(p)) == 2, "the HUD knows (REEL)");
+		});
+		h.runAfterDelay(25, () -> {
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_STUCK_MOB, "not reeled in by itself -- it waits for Z");
+			h.assertTrue(t.getZ() > p.getZ() + 4.5, "the husk was not pulled, at " + (t.getZ() - p.getZ()));
+			h.assertTrue(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.HARPOON_ID), "no cooldown while it holds");
 			edge(p, EraOneMk4Moves.HARPOON_ID, true);
-			h.assertTrue(EraOneMk4Moves.heavy(big) && EraOneMk4Moves.harpoonPhase(p) == 2, "a big mob reels YOU in");
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_REEL_MOB, "Z again: reeling it in");
+			h.runAfterDelay(1, () -> h.assertTrue(t.getDeltaMovement().z < -0.2 || t.getZ() < p.getZ() + 5.0,
+					"pulled toward you, got " + t.getDeltaMovement()));
+			h.runAfterDelay(EraOneMk4Moves.HARPOON_MAX_TICKS + 4, () -> {
+				h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_NONE, "the reel ends");
+				h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.HARPOON_ID), "and the cooldown runs from then");
+				leave(h, p);
+				h.succeed();
+			});
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void harpoonLetsGoAfterSixSecondsUnreeled(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.setBlock(new BlockPos(3, 3, 6), Blocks.STONE);
+		h.assertTrue(fire(p, 4, false), "fires at the wall");
+		h.runAfterDelay(4, () -> h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_STUCK_BLOCK, "stuck in the block"));
+		h.runAfterDelay(EraOneMk4Moves.HARPOON_ATTACH_TICKS + 8, () -> {
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_NONE, "no Z within 6 s: it lets go");
+			h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.HARPOON_ID), "the cooldown starts");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void harpoonReelsYouToABigMobOrABlock(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		Mob big = mob(h, EntityType.RAVAGER, p, 0, 5);
+		h.assertTrue(fire(p, 4, false), "fires");
+		h.runAfterDelay(4, () -> {
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_STUCK_MOB && EraOneMk4Moves.heavy(big), "stuck in the ravager");
+			edge(p, EraOneMk4Moves.HARPOON_ID, true);
+			h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == EraOneMk4Moves.HARPOON_REEL_TO_HEAVY, "a big mob reels YOU in");
 			h.assertTrue(fallSafe(p), "fall-safe");
 			h.runAfterDelay(1, () -> {
 				h.assertTrue(p.getDeltaMovement().z > 0.3, "you fly at it, got " + p.getDeltaMovement());
@@ -397,21 +671,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
-	public void harpoonIntoABlockPullsYouToIt(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		h.setBlock(new BlockPos(3, 3, 6), Blocks.STONE);
-		h.assertTrue(fire(p, 4, false), "fires at the wall");
-		h.assertTrue(EraOneMk4Moves.harpoonPhase(p) == 3, "hooked a block");
-		h.runAfterDelay(1, () -> {
-			h.assertTrue(p.getDeltaMovement().z > 0.3, "pulled to it, got " + p.getDeltaMovement());
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_crush", timeoutTicks = 80)
-	public void abyssalCrushThirtyAtTheCentreWithSlownessThree(GameTestHelper h) {
+	public void abyssalCrushSixtyAtTheCentreWithSlownessThree(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity close = husk(h, p, 0, 1.5);
 		LivingEntity mid = husk(h, p, 0, 5.5);
@@ -420,7 +681,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		near(h, lost(close), 0f, "nothing during the charge");
 		h.runAfterDelay(EraOneMk4Moves.CRUSH_CHARGE_TICKS + 3, () -> {
 			h.assertFalse(EraOneMk4Moves.crushCharging(p), "went off");
-			near(h, lost(close), EraOneMk4Moves.CRUSH_DAMAGE, "30 at the centre");
+			near(h, lost(close), 60f, "60 at the centre");
 			float m = lost(mid);
 			h.assertTrue(m > EraOneMk4Moves.CRUSH_EDGE_DAMAGE - 0.6f && m < EraOneMk4Moves.CRUSH_DAMAGE - 2f, "falling off with distance, got " + m);
 			MobEffectInstance slow = close.getEffect(MobEffects.MOVEMENT_SLOWDOWN);

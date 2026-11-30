@@ -448,11 +448,14 @@ public final class IronManHud {
 	 * runs, a dim cyan "BOOST ARMED" while it waits for sprint flight.
 	 */
 	private static void boostTag(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, long now) {
-		if (!com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suit.id())) {
+		// v0.17.7 round 2 (user): the Mk IV Hydro Boost (underwater, sprint flight + a double tap of sprint) shows the same tag
+		boolean hydro = com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player);
+		if (!hydro && !com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suit.id())) {
 			return;
 		}
-		boolean on = com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
-		String tag = IronManGui.fit(font, Component.translatable(on ? "hud.projecthero.ironman.status.boost"
+		boolean on = hydro || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
+		String tag = IronManGui.fit(font, Component.translatable(hydro ? "hud.projecthero.ironman.e1mk4.boost_tag"
+				: on ? "hud.projecthero.ironman.status.boost"
 				: "hud.projecthero.ironman.status.boost_armed").getString(), Math.min(IronManUiLayout.HUD_W, g.guiWidth() - 32) - 12);
 		int w = font.width(tag) + 12;
 		int h = 13;
@@ -671,10 +674,18 @@ public final class IronManHud {
 		int mk5Marks = mk5 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IV: the V box lit (an aqua wash + the hold distance, "12m") while the Tractor Beam holds something
 		float mk4Tractor = o + 1 == 5 && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
+		// v0.17.7 round 2 (user) Mk IV: the Z box lit (a steel-blue wash + REEL) while the harpoon is stuck in something -- Z reels it in
+		int mk4Harpoon = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
+				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(state) : 0;
 		VanillaHudExtras.icon(s, i, new ItemStack(shown.icon()));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
-				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f) && !offline);
+				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f || mk4Harpoon >= 2) && !offline);
+		if (mk4Harpoon >= 2 && !offline) {
+			VanillaHudExtras.tint(s, i, 0x3070A0D0);
+			cellTag(s, font, i, Component.translatable(mk4Harpoon == 2 ? "hud.projecthero.ironman.e1mk4.harpoon_tag"
+					: "hud.projecthero.ironman.e1mk4.reeling_tag").getString());
+		}
 		if (mk3Lit && !offline) {
 			VanillaHudExtras.tint(s, i, 0x40A07838);
 		}
