@@ -2230,7 +2230,7 @@
   "item.projecthero.arc_reactor.unlock": "Right-click to unlock:",
   "item.projecthero.mark_v_suitcase": "Mk VI Briefcase",
   "item.projecthero.hulkbuster_uplink": "Hulkbuster Uplink",
-  "item.projecthero.hulkbuster_uplink.hint": "C or right-click calls it. On the ground its drop crate falls where you look: walk into the suit's open back. In the air a pod builds it round you, over any suit you wear. Used while the suit is down, it recalls the suit to orbit. Folding (hold Shift+C) sends it back up as it is.",
+  "item.projecthero.hulkbuster_uplink.hint": "C or right-click calls it. On the ground its drop crate falls where you look: walk into the suit's open back. In the air a pod builds it round you plate by plate, over any suit you wear. Used while the suit is down, it recalls the suit to orbit. Folding (hold Shift+C) sends it back up as it is.",
   "item.projecthero.hulkbuster_uplink.reusable": "Calls the Hulkbuster from orbit. Put it back in a Suit Platform to bring the suit home.",
   "item.projecthero.hulkbuster_uplink.down": "Hulkbuster I is down (use the Uplink to recall it to orbit)",
   "item.projecthero.hulkbuster_uplink.unlinked": "Unlinked: a newer Uplink was made for this suit. Put this one in a Suit Platform to recycle it.",

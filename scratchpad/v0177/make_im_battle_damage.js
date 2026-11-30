@@ -44,7 +44,7 @@ const SETS = ['mark_1', 'mark_1_v2', 'mark_iii', 'mark_4', 'mark_v', 'mark_2', '
 const NAMES = { mark_1: 'MK I', mark_1_v2: 'MK II', mark_iii: 'MK III', mark_4: 'MK IV HYDRO', mark_v: 'MK V', mark_2: 'MK VI',
 	mark_6: 'MK VII CENTURION', mark_vii: 'MK VIII SPACE', mark_9: 'MK IX INFERNO', mark_8: 'HULKBUSTER I', hulkbuster_body: 'HULKBUSTER' };
 /** Suits whose lifted faceplate has its own texture corner (make_im_suits.js paintPlate). */
-const PLATE_SETS = new Set(['mark_1', 'mark_1_v2', 'mark_iii', 'mark_4', 'mark_v', 'mark_2', 'mark_6']);
+const PLATE_SETS = new Set(['mark_1', 'mark_1_v2', 'mark_iii', 'mark_4', 'mark_v', 'mark_2', 'mark_6', 'mark_vii', 'mark_9']);
 const TIERS = 9, LIGHTS_TIER = 4, PLATE_TIER = 6;
 const THRESHOLDS = [0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15, 0.10, 0.05];
 const tierOf = f => THRESHOLDS.filter(t => f <= t + 1e-4).length;

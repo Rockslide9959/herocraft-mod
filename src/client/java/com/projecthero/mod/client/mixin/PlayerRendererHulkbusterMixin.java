@@ -42,16 +42,19 @@ public abstract class PlayerRendererHulkbusterMixin {
 	}
 
 	/**
-	 * v0.16.7 (user) "you dont really see the player while the suits building itself": the Hulkbuster's inner frame closes
-	 * round the pilot ({@code HulkbusterBuildClient#frameTextures}); as it locks shut the pilot is drawn tucked a little
-	 * narrower so no elbow or faceplate pokes through it (the frame is the Hulkbuster's own torso, a touch shallower than a
-	 * player's head). Never invisible: before the frame is up they are drawn as normal.
+	 * v0.17.7 (user): during the Veronica build the pilot is drawn lifted into the Hulkbuster's torso
+	 * ({@code HulkbusterBuildClient#pilotLift}) at their normal size, so the plates close round a player sitting in the suit's
+	 * chest rather than one standing in its boots. Never invisible: the plates hide them as they lock on.
 	 */
 	@Inject(method = "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("TAIL"))
 	private void projecthero$tuckPilot(AbstractClientPlayer player, PoseStack poseStack, float partialTick, CallbackInfo ci) {
-		float k = com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotTuck(player, partialTick);
-		if (k > 0f) {
-			poseStack.scale(1f - 0.3f * k, 1f - 0.05f * k, 1f - 0.34f * k);
+		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): no under-frame and no
+		// tuck any more -- the pilot, at their normal size, is held up into the suit's torso (head in its helmet, body in its chest,
+		// legs in its hips) while the plates close round them. Here the model is upside down (scale -1 -1 1) and scaled by the
+		// entity's scale and the player renderer's 0.9375, so the lift in blocks is divided back out.
+		float lift = com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotLift(player, partialTick);
+		if (lift > 0f) {
+			poseStack.translate(0f, -lift / (0.9375f * Math.max(0.01f, player.getScale())), 0f);
 		}
 	}
 

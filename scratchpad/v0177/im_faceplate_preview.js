@@ -20,7 +20,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const SUITS = [
 	{ set: 'mark_1', src: 'mark1' }, { set: 'mark_iii', src: 'mark3' }, { set: 'mark_4', src: 'mark4_hydro' },
-	{ set: 'mark_2', src: 'mark6_renaissance' }, { set: 'mark_6', src: 'mark7_centurion' }, { set: 'mark_1_v2', geo: 'mark_1', src: null },
+	{ set: 'mark_2', src: 'mark_2_pentagon' }, { set: 'mark_6', src: 'mark7_centurion' }, { set: 'mark_1_v2', geo: 'mark_1', src: null },
+	{ set: 'mark_vii', src: 'mark_vii_deepspace' }, { set: 'mark_9', src: 'mark_9_model42' }, // v0.17.7 Mk VIII / Mk IX skins
 ];
 const HINGE = [0, 32.1, -4.92], RAISED = 90;
 const S = 20; // screen pixels per model pixel

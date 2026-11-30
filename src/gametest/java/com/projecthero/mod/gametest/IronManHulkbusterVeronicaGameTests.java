@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.projecthero.mod.ironman.HulkbusterInnerSuit;
 import com.projecthero.mod.ironman.HulkbusterParts;
+import com.projecthero.mod.ironman.HulkbusterPlateSchedule;
 import com.projecthero.mod.ironman.HulkbusterShield;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManBlocks;
@@ -634,6 +635,84 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(podAt).inflate(4)).isEmpty(), "nothing dropped");
 		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "and nothing was put on");
 		leave(h, p);
+		h.succeed();
+	}
+	// ------------------------------------------------------------------ v0.17.7 (user) plate-by-plate build
+
+	/**
+	 * v0.17.7 (user: "make each face of the armour come and build itself onto the armour 1 by one"): the plate cascade fits
+	 * inside the unchanged server build -- nothing leaves the pod before it has arrived, the torso shell goes first, the
+	 * faceplate last, the lights come on after it, and all of it before the pilot is let go.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePlateCascadeFitsTheServerBuild(GameTestHelper h) {
+		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
+		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 112, "server build length unchanged (5.6 s)");
+		h.assertTrue(groups.size() >= 30, "split into many plate groups, not a few big parts");
+		int first = Integer.MAX_VALUE;
+		for (HulkbusterPlateSchedule.Group g : groups) {
+			h.assertTrue(g.launch() >= HulkbusterPodEntity.BUILD_ARRIVE, g.bone() + " " + g.faces() + " leaves only once the pod is there");
+			h.assertTrue(g.flight() >= 8 && g.flight() <= 14, g.bone() + " flies 0.4-0.7 s");
+			h.assertTrue(g.lock() < HulkbusterPlateSchedule.POWER_ON, g.bone() + " " + g.faces() + " is on before the power-on");
+			first = Math.min(first, g.launch());
+		}
+		h.assertTrue(groups.get(0).bone().equals("chest") && groups.get(0).launch() == first, "the torso shell goes first");
+		HulkbusterPlateSchedule.Group last = groups.get(groups.size() - 1);
+		h.assertTrue(last.bone().equals("head") && last.faces().equals("N") && last.kind() == HulkbusterPlateSchedule.VISOR
+				&& last.lock() == HulkbusterPlateSchedule.lastLock(), "the faceplate closes last");
+		for (HulkbusterPlateSchedule.Group g : groups) {
+			if (g.part() == HulkbusterParts.HEAD) {
+				continue;
+			}
+			h.assertTrue(g.launch() < groups.stream().filter(x -> x.part() == HulkbusterParts.HEAD).mapToInt(HulkbusterPlateSchedule.Group::launch)
+					.min().orElse(0), "the helmet only once the body is built: " + g.bone());
+		}
+		h.assertTrue(HulkbusterPlateSchedule.POWER_ON + HulkbusterPlateSchedule.POWER_FLICKER <= HulkbusterPodEntity.BUILD_DONE,
+				"the eyes and reactor are lit before the pilot is let go");
+		h.assertFalse(HulkbusterPlateSchedule.lightsOn(HulkbusterPlateSchedule.POWER_ON - 1), "dark while building");
+		h.assertTrue(HulkbusterPlateSchedule.lightsOn(HulkbusterPlateSchedule.POWER_ON + HulkbusterPlateSchedule.POWER_FLICKER),
+				"steady once powered");
+		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): the normal-sized pilot is
+		// held up into the 3-block suit -- a 0.5-block head (1.5..2.0 standing) inside the Hulkbuster helmet (35.45..48.55 px)
+		float headLow = 1.5f + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.0f + HulkbusterPlateSchedule.PILOT_LIFT;
+		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f, "the pilot's head sits in the helmet");
+		h.succeed();
+	}
+
+	/** Every face of every cube of the Hulkbuster body belongs to exactly one plate group (nothing pops in at the end). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyFaceOfTheBodyIsAPlate(GameTestHelper h) {
+		com.google.gson.JsonObject root;
+		try (java.io.InputStream in = IronManHulkbusterVeronicaGameTests.class
+				.getResourceAsStream("/assets/projecthero/geo/ironman/hulkbuster_body.geo.json")) {
+			h.assertTrue(in != null, "the body geo is on the classpath");
+			root = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
+					.getAsJsonObject();
+		} catch (java.io.IOException e) {
+			throw new net.minecraft.gametest.framework.GameTestAssertException("geo unreadable: " + e);
+		}
+		int faces = 0;
+		for (com.google.gson.JsonElement be : root.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+			com.google.gson.JsonObject bone = be.getAsJsonObject();
+			if (!bone.has("cubes")) {
+				continue;
+			}
+			String name = bone.get("name").getAsString();
+			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
+				for (String face : ce.getAsJsonObject().getAsJsonObject("uv").keySet()) {
+					char c = Character.toUpperCase(face.charAt(0));
+					int hits = 0;
+					for (HulkbusterPlateSchedule.Group g : HulkbusterPlateSchedule.GROUPS) {
+						if (g.bone().equals(name) && g.faces().indexOf(c) >= 0) {
+							hits++;
+						}
+					}
+					h.assertTrue(hits == 1, name + " " + face + " is in exactly one plate group (" + hits + ")");
+					faces++;
+				}
+			}
+		}
+		h.assertTrue(faces > 100, "the whole body is covered (" + faces + " faces)");
 		h.succeed();
 	}
 }

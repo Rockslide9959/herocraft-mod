@@ -73,9 +73,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * "if the player is wearing another armour and uses the uplink while flying the pod deploys and float above and behind the
  * player and then the hulkbuster pieces fly one by one and build itself around the players armour". The caller rides the
  * pod (held at the spot they called from, standing); the pod arrives above and behind them in {@link #BUILD_ARRIVE}
- * ticks, then the legs, torso, arms and helmet leave it {@link #PIECE_GAP} ticks apart and each flies
- * {@link #PIECE_FLIGHT} ticks onto the body (the client draws the arrived / flying pieces of the Hulkbuster body round the
- * player). At {@link #BUILD_DONE} (5.6 s) the real pieces go on (the worn armour is kept as the inner suit,
+ * ticks, then the suit builds round them plate by plate (v0.17.7 user: face by face, the Age of Ultron way --
+ * {@link com.projecthero.mod.ironman.HulkbusterPlateSchedule}, drawn and voiced by the client from this pod's age, so every
+ * viewer sees and hears the same build). At {@link #BUILD_DONE} (5.6 s) the real pieces go on (the worn armour is kept as the inner suit,
  * {@link HulkbusterInnerSuit}), the pilot is let go flying, and the pod leaves. Let go early (sneak, a teleport) and the
  * rest snaps on at once; a logout / server stop finishes it too; a death drops the pieces. Never lost.
  */
@@ -591,19 +591,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			return;
 		}
 		p.resetFallDistance();
-		for (int k = 0; k < BUILD_ORDER.length; k++) {
-			int launch = pieceLaunch(k);
-			if (t == launch) {
-				Vec3 a = podAt(t);
-				level.playSound(null, a.x, a.y, a.z, SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 0.8f, 0.8f + 0.05f * k);
-			}
-			if (t == launch + PIECE_FLIGHT) {
-				Vec3 at = HulkbusterParts.partPos(p, BUILD_ORDER[k]);
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 16, 0.3, 0.3, 0.3, 0.15);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0f, 0.7f);
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.CLAMP, 1.0f, 0.9f + 0.04f * k);
-			}
-		}
+		// v0.17.7 (user): the per-plate clanks, sparks and the power-on are the client's (HulkbusterBuildClient), timed to each plate
 		if (t >= BUILD_DONE) {
 			finishBuild(level, p);
 		}

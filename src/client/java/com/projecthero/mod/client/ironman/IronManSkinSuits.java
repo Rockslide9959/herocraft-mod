@@ -11,7 +11,9 @@ import net.minecraft.world.entity.player.Player;
  * v0.17.7 (user: "Use these skins for the iron man suits"): the Iron Man suits drawn as a PlanetMinecraft skin worn skin-tight --
  * Mk I ({@code mark_1}), Mk III ({@code mark_iii}), Mk IV Hydro ({@code mark_4}, + its glass dome), Mk V Stealth ({@code mark_v},
  * PMC "Iron Man - Model 6 || Stealth Suit", an Alex skin widened to Steve arms), Mk VI ({@code mark_2}, PMC "Iron Man Model 9 - Neo
- * Classic Armor") and Mk VII Silver Centurion ({@code mark_6}); the Mk II Golden Avenger ({@code mark_1_v2}) shares the Mk I's rig
+ * Classic Armor"), Mk VII Silver Centurion ({@code mark_6}), Mk VIII Space ({@code mark_vii}, PMC "Iron Man Model 45 - Deep Space
+ * Armor", https://www.planetminecraft.com/skin/iron-man-model-45-deep-space-armor/) and Mk IX Inferno ({@code mark_9}, PMC "Iron Man
+ * Model 42", https://www.planetminecraft.com/skin/iron-man-model-42-6824167/, its lights glowing lava-orange); the Mk II Golden Avenger ({@code mark_1_v2}) shares the Mk I's rig
  * and is the Mk I skin recoloured in the Mk III's golds. Textures, glowmasks and the thin rigs ({@code geo/<set>.geo.json}: base layer 0.05 px over the body, outer layer
  * at vanilla's overlay inflation) come from {@code scratchpad/v0177/make_im_suits.js}; the sources are listed there.
  *
@@ -21,7 +23,7 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class IronManSkinSuits {
 	/** The suits on the skin-tight PMC skins. */
-	public static final Set<String> SETS = Set.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6");
+	public static final Set<String> SETS = Set.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9");
 	/** The suit drawn translucent: the Mk IV Hydro's glass dome. */
 	public static final String GLASS_HELMET = "mark_4";
 

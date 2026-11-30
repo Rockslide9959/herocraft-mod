@@ -83,6 +83,7 @@
 		"QuirkBodyTurnMixin",
 		"QuirkCameraShakeMixin",
 		"HeroLandingCameraMixin",
+		"HulkbusterBuildCameraMixin",
 		"QuirkFovPunchMixin",
 		"QuirkFirstPersonPoseMixin",
 		"SaiyanKitPoseMixin",
