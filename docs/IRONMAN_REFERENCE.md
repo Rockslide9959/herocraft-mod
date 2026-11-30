@@ -3847,3 +3847,6 @@ client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoo
   `mk3_boost_first_person` (the FLIGHT BOOST tag), `mk2_charged_double`. The struggle bar itself is not filmed (it shows on the held
   player's screen; one client is the wearer). Harness: `scratchpad/IronManRound5Harness.v0177.java.txt`, installer
   `scratchpad/v0177/im_round5_harness.js`, encoder `scratchpad/v0177/im_round5_films.js`.
+* **Films:** `docs/screenshots/v0177/ironman_centurion/` (MP4 + frame sheet each: repulsor, pulse_bolt, tri_beam, energy_redirect,
+  pressor_burst, pulse_barrage, afterburner_dash, chameleon, module_blades, module_shield, module_tractor, sentry_stay, sentry_defense;
+  `hud_shield_absorb.png`); harness `scratchpad/v0177/im_mk7_harness.js` + `im_mk7_plan.java.txt`, encoder `im_mk7_films.js` (removed after the run).
