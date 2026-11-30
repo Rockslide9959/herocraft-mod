@@ -79,6 +79,8 @@ public final class IronManFlightPose {
 
 	/** Per-player animation + event state. Read by {@code IronManFlightFxClient} and the thruster sound. */
 	public static final class Anim {
+		/** v0.17.7: whose animation this is (the Mk III flight state is looked up by it). */
+		UUID id;
 		public Kind kind = Kind.NONE;
 		/** The last non-NONE kind -- what to keep fading out as after flight ends. */
 		public Kind shownKind = Kind.NONE;
@@ -165,13 +167,16 @@ public final class IronManFlightPose {
 			tickPlayer(level, player, ANIMS.computeIfAbsent(player.getUUID(), id -> new Anim()), now);
 		}
 		ANIMS.keySet().retainAll(present);
+		IronManMk3Flight.retain(present);
 	}
 
 	public static void clear() {
 		ANIMS.clear();
+		IronManMk3Flight.clear();
 	}
 
 	private static void tickPlayer(ClientLevel level, Player player, Anim a, long now) {
+		a.id = player.getUUID();
 		a.evTakeoff = a.evHardLand = a.evSoftLand = a.evSupersonic = a.evBoost = a.evFallSoft = false;
 		boolean settled = a.seenTicks >= 5;
 		if (a.seenTicks < 1000) {
@@ -273,6 +278,8 @@ public final class IronManFlightPose {
 			a.w[i] += (target - a.w[i]) * TIER_EASE;
 		}
 		tickBoots(player, a, dx, dy, dz);
+		// v0.17.7 (user): the Mk III's own continuous flight model (pose weights, lean, bank, reactive thrust)
+		IronManMk3Flight.tick(level, player, a, dx, dy, dz, now);
 
 		a.blendPrev = a.blend;
 		float target = a.flying ? 1f : 0f;
@@ -304,18 +311,23 @@ public final class IronManFlightPose {
 	/** v0.15.9: the Repulsor Boots body lean (degrees, + = forward), added into {@link FlightPoseHelper#lean}. */
 	public static float bootsLean(Player player, float partial) {
 		Anim a = ANIMS.get(player.getUUID());
-		return a == null ? 0f : Mth.lerp(partial, a.bLeanPrev, a.bLean);
+		// v0.17.7: plus the Mk III flight's lean (FlightPoseHelper drives no tier lean for a Mk III flier)
+		return (a == null ? 0f : Mth.lerp(partial, a.bLeanPrev, a.bLean)) + IronManMk3Flight.lean(player, partial);
 	}
 
 	/** v0.15.9: the Repulsor Boots body bank (degrees, + = toward the flier's right), applied by {@code PlayerRendererMixin}. */
 	public static float bootsRoll(Player player, float partial) {
 		Anim a = ANIMS.get(player.getUUID());
-		return a == null ? 0f : Mth.lerp(partial, a.bRollPrev, a.bRoll);
+		// v0.17.7: plus the Mk III flight's bank into turns and slides
+		return (a == null ? 0f : Mth.lerp(partial, a.bRollPrev, a.bRoll)) + IronManMk3Flight.roll(player, partial);
 	}
 
 	/** v0.15.9: the Repulsor Boots hover bob (blocks), fading out with speed and with the flight blend. */
 	public static float bootsBob(Player player, float partial) {
 		Anim a = ANIMS.get(player.getUUID());
+		if (a != null && a.shownKind == Kind.SUIT) {
+			return IronManMk3Flight.bob(player, partial); // v0.17.7: the Mk III's hover bob (0 for every other suit)
+		}
 		if (a == null || a.shownKind != Kind.BOOTS) {
 			return 0f;
 		}
@@ -459,6 +471,8 @@ public final class IronManFlightPose {
 		out[11] = Mth.lerp(crouch, -legZ, -0.10f);
 		if (kind == Kind.BOOTS) {
 			bootsTargets(a, partial, age, out);
+		} else if (kind == Kind.SUIT && a.id != null) {
+			IronManMk3Flight.targets(a.id, a, partial, age, out); // v0.17.7: the Mk III's own flight limbs (no-op for other suits)
 		}
 	}
 
@@ -528,7 +542,9 @@ public final class IronManFlightPose {
 			float[] t = SCRATCH;
 			targets(a, partial, ageInTicks, t);
 			boolean boots = (a.flying ? a.kind : a.shownKind) == Kind.BOOTS;
-			if (!boots) {
+			if (!boots && firstPersonHand && IronManMk3Flight.owns(player)) {
+				// v0.17.7: the Mk III's first-person hands are posed by IronManMk3Flight#firstPerson, not the body pose
+			} else if (!boots) {
 				set(m.rightArm, blend, t[0], t[1], t[2]);
 				set(m.leftArm, blend, t[3], t[4], t[5]);
 			} else if (!firstPersonHand) {

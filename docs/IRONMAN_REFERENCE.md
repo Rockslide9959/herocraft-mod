@@ -3235,3 +3235,67 @@ by `clearSessionState`, already called from `ServerStateReset`). Key table: `doc
   and home (own batch: the Scan's 40 blocks reach neighbouring tests), Shadow Dash through a mob keeping camo, camo drain / 2-block
   notice / small vs big hit / overload breaks / dry ends, Jammer clears + refuses targets and fizzles a skeleton's arrow, Smoke Pellet
   hides + hold-C overload with separate cooldowns). Vindicators (0 armour) so the numbers are exact.
+## v0.17.7 -- Mark 3 flight (animations, thrusters, reactive repulsors)
+
+User: "Improve the flying animations for the mark 3 armour, make it look cool and immersive similar to how shazams feels, also make
+the vfx for the flight look better please, make the repulsor beams reactive to how the player flies". Look only: speeds, drain and
+the kit are unchanged. User follow-up: "dont give it the same flying animations as shazam i just said i wanted the same immersive feel, players arms should be down next to them when doing repulsor flight" -- so the arms stay DOWN at the sides in every state (only small angle changes), nothing is raised forward, in third or first person. Mk III (`mark_iii`) only -- every other suit keeps the v0.14.21 / v0.16.7 flight look; the switch is
+`Mk3FlightLook.appliesTo(suitId)` (a suit opting in would get this model in its own `IronManFlightLook` colour / style).
+
+**Where.** Pure numbers in common `ironman/Mk3FlightLook` (lean, bank, camera roll, pose envelopes, per-nozzle thrust; gametest
+`EraOneMk3GameTests.mk3FlightLookReactsToMotion`). Per-player client state in `client/ironman/IronManMk3Flight` (ticked from
+`IronManFlightPose.tick`, keyed by UUID, trimmed to the players present and cleared with `IronManFlightPose.clear`). Everything is
+derived from state every client has for every flier (synced `IRON_MAN_FLYING`, worn boots, sprint flag, yaw / pitch, interpolated
+position, the synced `TonyStarkState` Jet Boost timer), so other players see the same flight.
+
+**Body.** A continuous model instead of `IronManFlightPose`'s four tiers: body-frame velocity (forward / right / up, eased 0.35/t),
+acceleration (eased 0.25/t, a 0.08 b/t change = full) and yaw rate drive eased pose weights (hover, sprint, brake, flare, launch,
+boost). The lean goes in through `IronManFlightPose.bootsLean` (so `FlightPoseHelper.lean`, the head levelling, the cape and the
+jet positions all follow it; `FlightPoseHelper` drives no tier lean for a Mk III flier), the bank through `bootsRoll` (applied
+before the lean by `PlayerRendererMixin`, mirrored by the nozzle chain), the hover bob through `bootsBob` (now also in the nozzle
+chain). While Mk III-flying the body follows the look (`LivingEntityRepulsorFlightMixin`, as the Repulsor Boots), so a strafe is a
+banked slide rather than a crabwise twist.
+
+| State | Body | Arms | Legs |
+|---|---|---|---|
+| hover | upright, slow bob (0.045), leans up to 9 deg with a drift | down, a little out and back, palms to the ground; drifting / pushing forward swings them back, climbing tucks them straight down, sinking flares them | slightly apart, slow sway |
+| cruise | 22-38 deg with speed, +-path pitch | swept back along the body, palms aft | trailing |
+| sprint | flat (88 deg) along the path: a dive tips him past 90, a climb stands him up (12..168) | tucked back at the sides, palms aft, fine wind flutter | together, flutter |
+| turn / slide | banks with the yaw rate (full at 9 deg/tick) and the slide: up to 16 deg hovering, 48 flat out | outer arm flares out (its palm pushing), inner tucks in | outer leg out a touch |
+| take-off launch (first 12 ticks) | snapped upright | driven straight down, palms down | locked together (no knee tuck -- the v0.15.1 user note still stands) |
+| brake (slowing hard / flying backward) | thrown back to -22 deg | still low at the sides, swung a little forward so the palms tilt forward | swung forward |
+| landing flare (sinking within 3.2 of the ground) | stood up (-12 deg) | down and out, palms pushing at the ground | forward, apart |
+
+The shared superhero landing (`IronManFlightPose.applyLanding`) still plays on a hard touch-down; the Mk III lean snaps upright
+for it like the tier lean. Ability poses still override the flight arms while they play.
+
+**Reactive repulsors** (`Mk3FlightLook.thrust`, eased 0.3/t per nozzle, read by `IronManMk3Flight.thrust`): 1 = an ordinary jet,
+0.18..2.2. Boots and palms both steady hovering (palms 0.85, the stabilisers), with a small idle trim flicker and the odd micro-burst;
+accelerating forward both grow (the palms now point back with the swept arms); braking the palms blaze (x2) and the boots back off;
+turning / strafing the outer hand burns up to 45% harder and the inner one backs off (boots 22%); climbing everything harder,
+sinking softer; the launch, the landing flare and the X Jet Boost are full blast. The jets point wherever the posed limbs point (the
+nozzles are rederived from `IronManFlightPose.targets`, which now returns the Mk III limbs), so direction and strength come out of
+the same motion.
+
+**Thrusters** (`IronManFlightFxClient.emitMk3` / `renderMk3Jets`, Mk III only, its own suit colour): per nozzle a white-hot core
+(longer with thrust) in a two-layer tinted flame cone whose length and brightness follow the thrust and stretch with speed, a
+wobbling heat-shimmer sheath, shock diamonds strung along a jet burning past 1.1, a nozzle glow that swells with thrust; a light
+trail ribbon along the last 12 ticks of each boot's (and, fast, each palm's) real positions -- it curves through turns and
+stretches with speed; heat-haze puffs off hard-burning boots; a faint vapour contrail off the boots (and wingtip vortices off the
+hands flat out) above 0.85 b/t. Bursts: the take-off ring (shared), the sprint
+boost (shared) and the X Jet Boost (sprint burst + a wide white and a tight tinted ring + vapour flung out). The ground wash
+scales with the average thrust (a launch / flare blasts the ground, a light hover barely stirs it); skimming water above 0.35 b/t
+throws a wake to both sides. LOD: past 40 blocks particles every other tick at half count and no contrail / haze; past 64 no
+trail ribbons or shimmer; vanilla's particle setting still thins the puffs.
+
+**First person** (`ItemInHandRendererIronManMk3Mixin` -> `IronManMk3Flight.firstPerson`, main hand empty, a move still wins):
+no hands thrust out in front -- only the gauntlet tips (with their palm glow) low in the two bottom corners (the off hand rises in
+as the flight blends in): hovering a slow trim, flat out swept back and down further, braking tilted a touch (still low), the
+launch drives them down out of view, turning the outer hand pushes out. (A fists-forward variant was filmed first and dropped on
+the user's correction.) The body pose skips the arms in the first-person hand pass (`IronManFlightPose
+.firstPersonHand`). Camera: a gentle roll with the bank (18%, at most 6 deg; first person only; off with the flight menu's camera
+roll setting, `FlightSettings.cameraRoll`, via `PhysicsFlight.cameraRoll`), and an FOV kick when the X Jet Boost fires (x1.14 for
+5 ticks, x1.07 while it runs; `IronManSpaceBoostFovMixin`).
+
+Films: `docs/screenshots/v0177/ironman_mk3_flight/` (harness `scratchpad/IronManMk3FlightHarness.v0177.java.txt`, installer /
+encoder `scratchpad/v0177/im_mk3_flight_*.js`).

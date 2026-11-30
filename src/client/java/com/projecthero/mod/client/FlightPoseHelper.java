@@ -210,6 +210,11 @@ public final class FlightPoseHelper {
 		// 12") -- checked via the target-synced Tony Stark state so this reads correctly for every
 		// player the client can see, not just the local one.
 		boolean noLean = ironManFlying && noFlightLean(player);
+		// v0.17.7 (user): the Mk III drives its own continuous lean (client.ironman.IronManMk3Flight, added in through #lean via
+		// IronManFlightPose#bootsLean), so the tier lean stays out of it
+		if (ironManFlying && com.projecthero.mod.ironman.Mk3FlightLook.wears(player)) {
+			noLean = true;
+		}
 
 		// Targets fall back to "stand normally" when not flying, so landing eases out of the pose
 		// instead of snapping upright the frame flight ends. The raised/extended arm is FAST

@@ -98,6 +98,11 @@ public final class PhysicsFlight {
 			if (falcon != 0f) {
 				return falcon;
 			}
+			// v0.17.7 (user): the Mk III flight rolls the first-person view gently with its bank (a fifth of it, at most 6 degrees)
+			float mk3 = com.projecthero.mod.client.ironman.IronManMk3Flight.cameraRoll();
+			if (mk3 != 0f) {
+				return mk3;
+			}
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (roll == 0f || !FlightSettings.cameraRoll() || mc.player == null || mc.getCameraEntity() != mc.player

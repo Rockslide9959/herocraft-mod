@@ -1,0 +1,495 @@
+// TEMP-HARNESS copy (v0.17.7 Mark 3 flight films: hover, take-off, slow flight, sprint flight with banking turns, climb / dive,
+// braking, landing, the Jet Boost, water skim -- third person side / behind + first person). Adapted from IronManRound3Harness.v0177.
+//   node scratchpad/v0177/im_mk3_flight_harness.js install
+//   write run/imfl.flag = "screenshots"   (frames land in run/screenshots/screenshots/fl_*)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0177/im_mk3_flight_harness.js remove ; node scratchpad/v0177/im_mk3_flight_films.js
+// Real client: Tony Stark in the Mk III, flight switched on through IronManFlight.setFlying, flown with the real movement keys
+// (W / sprint / jump / sneak / strafe through DirectionalFlight), the look driven every tick, filmed a frame per tick.
+
+// ===== IronManMk3FlightHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Mk III flight. Enabled by run/imfl.flag = "<out dir>". */
+public final class IronManMk3FlightHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 0f, headYaw = 0f, yawStep = 0f, prevYaw = 0f;
+	private static boolean walk, sprint, jump, sneak, left, right;
+	private static final String SUIT = "mark_iii";
+	/** A following camera at {angle relative to the facing, dist, h, lookH}, re-aimed every tick; null = none. */
+	private static float[] follow;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("imfl.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronManMk3FlightHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "imfl-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A camera following the player at {@code angle} degrees round from his facing (0 = in front, 90 = his left, 180 = behind). */
+	private static void cam(float angle, float dist, float h, float lookH) {
+		follow = new float[] { angle, dist, h, lookH };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		aim();
+	}
+
+	private static void aim() {
+		if (follow == null) {
+			return;
+		}
+		// facing yaw y looks along (-sin y, cos y); "angle" turns the offset round from in front, counter-clockwise from above
+		double r = Math.toRadians(headYaw + follow[0]);
+		double dx = -Math.sin(r) * follow[1], dz = Math.cos(r) * follow[1];
+		double ldx = -dx, ldy = follow[3] - follow[2], ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, follow[2], dz, yaw, pt };
+	}
+
+	private static void firstPerson() {
+		follow = null;
+		camPose = null;
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	private static void keys(boolean w, boolean sp, boolean j, boolean sn) {
+		walk = w;
+		sprint = sp;
+		jump = j;
+		sneak = sn;
+	}
+
+	/** The look every tick; a turn ({@code yawStep} degrees a tick) keeps last tick's yaw in the *O fields so the turn sees it. */
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		headYaw += yawStep;
+		p.setYRot(headYaw);
+		p.yRotO = prevYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = prevYaw;
+		prevYaw = headYaw;
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(sprint);
+		mc.options.keyJump.setDown(jump);
+		mc.options.keyShift.setDown(sneak);
+		mc.options.keyLeft.setDown(left);
+		mc.options.keyRight.setDown(right);
+		p.setSprinting(sprint && walk);
+		aim();
+	}
+
+	private static void wear(ServerPlayer p, String id) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(id, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(id, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(id, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(id, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, id);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		wear(p, SUIT);
+		// a few landmarks so the motion reads, and a long pool to skim over (x -3..3, z 30..70)
+		for (int i = 0; i < 12; i++) {
+			BlockPos post = base.offset((i % 2 == 0 ? -6 : 6), 0, -40 + i * 12);
+			for (int y = 0; y < 4; y++) {
+				level.setBlockAndUpdate(post.above(y), Blocks.GOLD_BLOCK.defaultBlockState());
+			}
+		}
+		for (int x = -4; x <= 4; x++) {
+			for (int z = 30; z <= 90; z++) {
+				level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.WATER.defaultBlockState());
+			}
+		}
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p) + " suit " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+	}
+
+	/** Before each shot: back to the start (or {@code up} blocks above it), still, full reactor, flight off unless {@code fly}. */
+	private static void reset(ServerPlayer p, double up, double z, boolean fly) {
+		if (!SUIT.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))) {
+			wear(p, SUIT);
+		}
+		IronManFlight.setFlying(p, false);
+		p.connection.teleport(base.getX() + 0.5, base.getY() + up, base.getZ() + 0.5 + z, headYaw, pitch);
+		p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		p.resetFallDistance();
+		p.setHealth(p.getMaxHealth());
+		IronManEnergy.setEnergy(p, SUIT, IronManEnergy.capacity(SUIT));
+		IronManEnergy.setIntegrity(p, SUIT, IronManEnergy.maxIntegrity(SUIT));
+		TonyStark.triggerCooldown(p, SUIT, "e1mk3_jet_boost", 1);
+		if (fly) {
+			IronManFlight.setFlying(p, true);
+		}
+	}
+
+	private static void key(Minecraft mc, String slot, boolean shift, boolean pressed) {
+		server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManComicRouter.trigger(p, IronManSuits.byId(SUIT), slot, pressed);
+			p.setShiftKeyDown(false);
+		});
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("fl_%s_%03d", tag, n)));
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- take-off from the ground into a low hover (side), drifting left / right / forward / back to show the hover corrections
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 0, 0, false));
+		});
+		at(t + 4, () -> cam(80f, 4.2f, 1.5f, 1.2f));
+		at(t + 14, () -> {
+			jump = true;
+			server(mc, p -> IronManFlight.setFlying(p, true));
+		});
+		at(t + 32, () -> jump = false);
+		at(t + 50, () -> right = true);
+		at(t + 62, () -> right = false);
+		at(t + 74, () -> left = true);
+		at(t + 86, () -> left = false);
+		at(t + 96, () -> walk = true);
+		at(t + 102, () -> walk = false);
+		film(mc, "takeoff_hover", t + 8, t + 125);
+		t += 130;
+		// ---- slow (cruise) flight seen from the side, then letting go: the brake
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 4, -30, true));
+		});
+		at(t + 4, () -> cam(90f, 3.6f, 1.1f, 0.9f));
+		at(t + 14, () -> walk = true);
+		at(t + 60, () -> walk = false);
+		film(mc, "cruise_brake", t + 8, t + 90);
+		t += 94;
+		// ---- sprint flight from behind and a little above: flat out, banking hard right, then left
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 6, -40, true));
+		});
+		at(t + 4, () -> cam(180f, 3.4f, 1.3f, 0.3f));
+		at(t + 10, () -> keys(true, true, false, false));
+		at(t + 30, () -> yawStep = 4.5f);
+		at(t + 50, () -> yawStep = 0f);
+		at(t + 56, () -> yawStep = -4.5f);
+		at(t + 76, () -> yawStep = 0f);
+		at(t + 90, () -> keys(false, false, false, false));
+		film(mc, "sprint_bank_behind", t + 8, t + 105);
+		t += 110;
+		// ---- sprint flight side profile: the flat pose, then a climb and a dive
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 8, -40, true));
+		});
+		at(t + 4, () -> cam(90f, 3.8f, 0.6f, 0.3f));
+		at(t + 10, () -> keys(true, true, false, false));
+		at(t + 40, () -> pitch = -40f);
+		at(t + 62, () -> pitch = 0f);
+		at(t + 70, () -> pitch = 38f);
+		at(t + 90, () -> pitch = 0f);
+		at(t + 100, () -> keys(false, false, false, false));
+		film(mc, "sprint_climb_dive", t + 8, t + 120);
+		t += 125;
+		// ---- coming in to land: forward, then letting go and sinking -> the flare -> the superhero landing
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 7, -20, true));
+		});
+		at(t + 4, () -> cam(75f, 4.2f, 1.0f, 1.0f));
+		at(t + 8, () -> keys(true, false, false, false));
+		at(t + 26, () -> keys(false, false, false, true));
+		film(mc, "land_flare", t + 6, t + 80);
+		t += 86;
+		// ---- a dive straight into the ground: the superhero landing
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 10, -30, true));
+		});
+		at(t + 4, () -> cam(80f, 5.0f, 0.6f, 0.6f));
+		at(t + 10, () -> keys(true, true, false, false));
+		at(t + 24, () -> pitch = 45f);
+		at(t + 50, () -> keys(false, false, false, false));
+		film(mc, "land_dive", t + 6, t + 70);
+		t += 76;
+		// ---- the X Jet Boost mid-flight (from the side)
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 5, -40, true));
+		});
+		at(t + 4, () -> cam(110f, 5.0f, 1.2f, 0.6f));
+		at(t + 10, () -> walk = true);
+		at(t + 22, () -> key(mc, "comic_x", false, true));
+		at(t + 23, () -> key(mc, "comic_x", false, false));
+		at(t + 70, () -> walk = false);
+		film(mc, "jet_boost", t + 8, t + 80);
+		t += 84;
+		// ---- skimming the water fast (a three-quarter view)
+		at(t, () -> {
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			keys(false, false, false, false);
+			server(mc, p -> reset(p, 1.2, 18, true));
+		});
+		at(t + 4, () -> cam(135f, 4.0f, 1.4f, 0.3f));
+		at(t + 8, () -> keys(true, true, false, false));
+		film(mc, "water_skim", t + 6, t + 52);
+		t += 56;
+		// ---- first person (the hands stay down: only the gauntlet tips / palm glow at the lower corners): hover, sprint with turns, brake
+		for (int k = 0; k < 1; k++) {
+			final boolean fwd = k == 0;
+			at(t, () -> {
+				pitch = 0f;
+				headYaw = 0f;
+				yawStep = 0f;
+				keys(false, false, false, false);
+				server(mc, p -> reset(p, 12, -60, true));
+			});
+			at(t + 4, IronManMk3FlightHarness::firstPerson);
+			at(t + 24, () -> keys(true, true, false, false));
+			at(t + 50, () -> yawStep = 3.5f);
+			at(t + 66, () -> yawStep = -3.5f);
+			at(t + 82, () -> yawStep = 0f);
+			at(t + 96, () -> keys(false, false, false, false));
+			film(mc, fwd ? "fp" : "fp_back", t + 6, t + 120);
+			t += 124;
+		}
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(IronManMk3FlightHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(1.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, IronManMk3FlightHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("IMFL_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/IronManMk3FlightHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the IronManMk3FlightHarness's camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class IronManMk3FlightHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.IronManMk3FlightHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.IronManMk3FlightHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}
