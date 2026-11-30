@@ -78,8 +78,11 @@ import net.minecraft.world.phys.Vec3;
  * The unfold / fold maps are static per-world state, cleared in {@code ServerStateReset} and per player on logout.
  */
 public final class EraOneAttache {
-	/** One line to add a suit. */
-	public static final Set<String> ATTACHE_FOLD = Set.of(EraOneMk3Moves.SUIT);
+	/**
+	 * One line to add a suit. v0.17.7 (user): + the Mk V -- its Shift+hold C picker's "Suitcase" runs this same fold
+	 * ({@link EraOneMk5Cloak}; the Mk V never starts the Shift+C hold itself).
+	 */
+	public static final Set<String> ATTACHE_FOLD = Set.of(EraOneMk3Moves.SUIT, EraOneMk5Moves.SUIT);
 	/** The unfold back onto the body (3 s) -- the unfold form's whole clock. */
 	public static final int UNFOLD_TICKS = 60;
 	/** v0.17.7 (user) round 2: the fold animation (3 s) that plays by itself once the Shift+C fold hold is done. */
@@ -533,7 +536,9 @@ public final class EraOneAttache {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.2, at.z, 12, 0.3, 0.5, 0.3, 0.1);
 		IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.9f, 1.0f);
 		IronManSounds.play(p, IronManSounds.POWER_UP, 0.8f, 1.1f);
-		tell(p, "message.projecthero.ironman.e1mk3.unfolded", ChatFormatting.AQUA);
+		// v0.17.7 (user): the Mk V folds into the same case -- its own "online" line
+		tell(p, EraOneMk5Moves.SUIT.equals(u.suitId) ? "message.projecthero.ironman.e1mk5.unfolded" : "message.projecthero.ironman.e1mk3.unfolded",
+				ChatFormatting.AQUA);
 	}
 
 	/**

@@ -23,6 +23,8 @@ final class IronManMk5Visuals {
 	private static final int AIR = 0xE6F2FF;
 	private static final int ARC = 0x9FE8FF;
 	private static final int STATIC = 0x9AF2C4;
+	/** v0.17.7 (user): the Mk V's Repulsor Blast is red -- its muzzle ring and palm flare. */
+	private static final int RED = 0xFF2A1E;
 
 	private IronManMk5Visuals() {
 	}
@@ -56,8 +58,14 @@ final class IronManMk5Visuals {
 				if (age <= 5f) {
 					float k = Mth.clamp(age / 5f, 0f, 1f);
 					Vec3 hand = eye.add(look.scale(0.9)).add(right.scale(left ? -0.3 : 0.3)).add(0, -0.35, 0);
-					ring(vc, pose, hand.add(look.scale(k * 0.6)), look, 0.15f + k * 0.6f, glow ? ARC : 0xFFFFFF, (1f - k) * 0.85f, cam, 18,
+					ring(vc, pose, hand.add(look.scale(k * 0.6)), look, 0.15f + k * 0.6f, glow ? RED : 0xFFB0A8, (1f - k) * 0.85f, cam, 18,
 							glow ? 0.05f : 0.018f);
+					// the red palm flare: a small bright red disc of rings at the hand, fading out
+					if (glow) {
+						for (int i = 1; i <= 3; i++) {
+							ring(vc, pose, hand, look, 0.05f * i, RED, (1f - k) * 0.9f, cam, 12, 0.05f);
+						}
+					}
 				}
 			}
 			case IronManAbilityFx.MK5_DASH -> {

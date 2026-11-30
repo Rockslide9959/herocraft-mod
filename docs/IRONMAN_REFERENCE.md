@@ -3375,6 +3375,44 @@ by `clearSessionState`, already called from `ServerStateReset`). Key table: `doc
   and home (own batch: the Scan's 40 blocks reach neighbouring tests), Shadow Dash through a mob keeping camo, camo drain / 2-block
   notice / small vs big hit / overload breaks / dry ends, Jammer clears + refuses targets and fizzles a skeleton's arrow, Smoke Pellet
   hides + hold-C overload with separate cooldowns). Vindicators (0 armour) so the numbers are exact.
+
+### Mark 5 cloak/suitcase (v0.17.7, user)
+
+* **Numbers:** Repulsor Blast cooldown 3 s -> **1 s** (`BLAST_COOLDOWN_TICKS` 20), Silent Takedown 14 -> **15** (30 from behind /
+  unaware), Silenced Darts 4 -> **8 a dart** (the user wrote "increase dart cooldown to 8 damage each dart": read as damage; the
+  8 s cooldown is unchanged).
+* **Red Repulsor Blast:** its own beam kind `EraOneMk5Moves.BEAM_RED_REPULSOR` (22) -- `IronManAbilityVisuals.drawBeam` red bolt
+  (0xFF2A1E glow, pink-red core, red flare ring), red dust sparks in `IronManBeamClient`, red server muzzle dust, a red muzzle ring +
+  palm flare in `IronManMk5Visuals`, and the Mk V's first-person palm glow is red (`IronManFirstPersonGauntlets`, a big red flare on
+  the firing palm for 6 ticks). Third-person palm glow is the shared glowmask (eyes / reactor / palms together), left as it is.
+* **Shift + hold C = a two-option picker** (`client/ironman/IronManMk5CPicker`, steering via `mixin.IronManMk5PickerMouseMixin`):
+  hold `EraOneMk5Cloak.PICK_HOLD_TICKS` (10, 0.5 s; the C cell fills, tag PICK), mouse left = Suitcase, right = Cloak, release C or
+  click to pick (centre = nothing). Text is wrapped to the boxes with `Font.split`. The choice goes up as
+  `IronManActionPayload.MK5_SUITCASE / MK5_CLOAK / MK5_DECLOAK`; `EraOneMk5Cloak.choose` re-checks (Mk V worn, alive, not
+  suiting up / folding / unfolding). `EraOneEject.key` ignores a Mk V Shift+C press, so the old 3 s eject never starts on the Mk V
+  (`EraOneMk5Cloak.ownsShiftC`). Plain C / hold C (Smoke Pellet / Reactor Overload) are untouched -- the router only sends
+  Shift+C to the eject path.
+* **Suitcase** = the Mk III's fold, not a fork: `mark_v` is in `EraOneAttache.ATTACHE_FOLD`, the pick calls `beginFold` (3 s fold
+  animation, the case into the hand), right-click the case unfolds it the same way. The only Mk V-specific line is the "Mk V
+  online" message at the end of the unfold.
+* **Cloak:** synced, non-persistent attachments `IRON_MAN_MK5_CLOAKED` (all viewers) and `IRON_MAN_MK5_CLOAK_TAKEN` (wearer, HUD).
+  Not drawn while cloaked: the armour layer (`HumanoidArmorLayerMixin`, so the glow layer goes too), the first-person gauntlet
+  (`PlayerRendererHandMixin`), battle-damage sparks; `IronManSkinOverlay.bare` returns true so the hat / jacket / sleeve / trouser
+  layers show. HUD: only a `CLOAKED x / 20` chip and the key column (no visor, telemetry, paper doll, scanner). Still worn = still
+  protects; keys still work and do not decloak. **Breaks** at `BREAK_DAMAGE` **20** damage taken -- each hit's full size, summed, counted
+  in `IronManDamage.onAllowDamage` before the suit soaks its share (`EraOneMk5Cloak.onIncoming`; hits inside the hurt cooldown and
+  things the suit is immune to, like falls, don't count; `AFTER_DAMAGE` would only see the 85% reissue and nothing for a fully
+  soaked hit), then `RECLOAK_COOLDOWN_TICKS` 10 s before it can go up again (cooldown key
+  `mark_v/e1mk5_cloak`). Shift + hold C while cloaked decloaks at once (no picker, no wait). Ends quietly if the Mk V comes off, is
+  disabled, or folds. Reveal FX: server shimmer dust / sparks / reverse portal + mirror-move and chime sounds, and the client
+  `IronManMk5CloakClient` draws a refracting band sweeping down the body (cloak) or up it (decloak) when the synced flag flips.
+  Flight jets are not hidden by the cloak (flight code is owned elsewhere).
+* **Tests** (`EraOneMk5GameTests`): kit numbers updated, `repulsorBlastIsRedWithAOneSecondCooldown`,
+  `shiftCOnTheMkVNeverStartsTheEject`, `cloakHidesTheSuitButKeepsItOnAndDecloaksByHand`, `cloakFailsAtTwentyDamageTaken`,
+  `cloakCountsFullHitsThroughTheDamageHook`, `cloakEndsWhenTheMkVComesOff`, `suitcaseFoldsTheMkVIntoTheAttacheCase`. Films:
+  `docs/screenshots/v0177/ironman_mk5_cloak/` (harness `scratchpad/IronManMk5CloakHarness.v0177.java.txt`,
+  `scratchpad/v0177/im_mk5_cloak_harness.js` / `im_mk5_cloak_films.js`). The suitcase fold draws the Mk III's red-gold case prop
+  (the same item).
 ## v0.17.7 -- Mark 3 flight (animations, thrusters, reactive repulsors)
 
 User: "Improve the flying animations for the mark 3 armour, make it look cool and immersive similar to how shazams feels, also make

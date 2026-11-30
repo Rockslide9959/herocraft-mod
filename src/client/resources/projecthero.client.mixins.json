@@ -241,6 +241,7 @@
 		"CatNoirAllFoursMixin",
 		"MoonKnightInvisibleSuitMixin",
 		"MoonKnightPickerMouseMixin",
+		"IronManMk5PickerMouseMixin",
 		"PunisherLockOnMouseMixin",
 		"PunisherKickCameraMixin",
 		"MiraculousSequenceCameraMixin",

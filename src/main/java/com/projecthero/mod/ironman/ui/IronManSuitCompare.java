@@ -162,6 +162,8 @@ public final class IronManSuitCompare {
 					out.add(kit.key(slot).tap().nameKey());
 					// v0.16.7: an Era I C key has no Shift move (Shift+C is the emergency eject)
 					out.add(kit.key(slot).shift() != null ? kit.key(slot).shift().nameKey()
+							// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker
+							: com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id()) ? "hud.projecthero.ironman.e1mk5.pick_move"
 							: suit.eraOne() ? "hud.projecthero.ironman.era1.eject_move" : "hud.projecthero.ironman.era2.fold_move");
 				}
 				continue;

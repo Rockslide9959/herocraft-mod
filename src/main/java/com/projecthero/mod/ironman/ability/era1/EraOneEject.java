@@ -134,6 +134,11 @@ public final class EraOneEject {
 
 	/** A Shift+C edge on a worn Era I suit ({@link IronManEraOne#ejectKey}). */
 	public static void key(ServerPlayer player, IronManSuit suit, boolean pressed) {
+		if (pressed && suit != null && EraOneMk5Cloak.ownsShiftC(suit.id())) {
+			// v0.17.7 (user): the Mk V's Shift+hold C is the client's suitcase / cloak picker (its choice arrives as a payload,
+			// EraOneMk5Cloak) -- no eject hold
+			return;
+		}
 		if (!pressed) {
 			HOLD_START.remove(player.getUUID());
 			return;

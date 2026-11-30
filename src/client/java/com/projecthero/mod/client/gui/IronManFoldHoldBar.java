@@ -53,7 +53,9 @@ public final class IronManFoldHoldBar {
 		PortableForm form = suit == null || suit.eraOne() ? null : PortableForms.byId(suit.id());
 		// v0.17.7 (user) round 2: the Mk III's attache fold uses the same hold and the same bar
 		ItemStack packed = form != null ? new ItemStack(form.packedItem().get())
+				// v0.17.7 (user): not the Mk V -- its Shift+hold C opens the Suitcase / Cloak picker (IronManMk5CPicker) instead
 				: suit != null && com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id())
+						&& !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())
 						? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE) : null;
 		boolean can = packed != null && mc.screen == null && player.isShiftKeyDown()
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player);

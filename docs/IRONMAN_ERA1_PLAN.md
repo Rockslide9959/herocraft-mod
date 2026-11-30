@@ -124,9 +124,9 @@ not targeting you x2, once per mob per 10 s; not on the Takedown / Phantom Strik
 | Key | Move | Numbers | Energy |
 |---|---|---|---|
 | R | `air_repulsor` Air Repulsor | 6, range 16, push back; quiet, no glow; keeps camo; random hand; cd 0.5 s | 4 |
-| Shift+R | `repulsor_blast` Repulsor Blast | 8, range 32, the user's repulsor blast sound; BREAKS camo; cd 3 s | 8 |
-| G | `silent_takedown` Silent Takedown | 14 at reach 3.5; 28 from behind or on an unaware mob (+2 s stun from behind); keeps camo; cd 6 s | 10 |
-| Shift+G | `silenced_darts` Silenced Darts | 3 darts x 4 (2.5 b/t, 32 blocks, 2-degree fan) + Slowness II 3 s + Weakness 3 s; keeps camo; cd 8 s | 10 |
+| Shift+R | `repulsor_blast` Repulsor Blast | 8, range 32, RED beam (v0.17.7 user), the user's repulsor blast sound; BREAKS camo; cd 1 s | 8 |
+| G | `silent_takedown` Silent Takedown | 15 at reach 3.5; 30 from behind or on an unaware mob (+2 s stun from behind); keeps camo; cd 6 s | 10 |
+| Shift+G | `silenced_darts` Silenced Darts | 3 darts x 8 (2.5 b/t, 32 blocks, 2-degree fan) + Slowness II 3 s + Weakness 3 s; keeps camo; cd 8 s | 10 |
 | Z | `decoy` Holo Decoy | 1 Mk V hologram, 8 s, walks along your look at 1 block/s; hostiles target it; cd 15 s | 15 |
 | Shift+Z | `phantom_strike` Phantom Strike (ULTIMATE) | invisible, a blink every 7 ticks to up to 5 Scan-marked targets (within 40; none = the 5 nearest hostiles within 16), 20 each (no ambush), then home; ~2 s; safe spots only (unreachable = skipped); breaks camo at the end; cd 60 s | 50 |
 | X | `shadow_dash` Shadow Dash | ~8 blocks along the aim over 4 ticks, through mobs (no hit / push); keeps camo; no fall damage; cd 3 s | 8 |
@@ -135,7 +135,7 @@ not targeting you x2, once per mob per 10 s; not on the Takedown / Phantom Strik
 | Shift+V | `signal_jammer` Signal Jammer | 6 s field, radius 8: hostiles inside lose their target and cannot take one, mob projectiles inside fizzle; bosses only lose their target once; cd 18 s | 20 |
 | C | `smoke_pellet` Smoke Pellet (tap) | a 5 s smoke cloud, radius 3 (the Mk I cloud + hide rule); own cd 12 s | 10 |
 | hold C | `reactor_overload` Reactor Overload | held 1 s: the next hit x2 (shared); breaks camo; own cd 20 s | 50 |
-| Shift+C | (eject) | unchanged | -- |
+| Shift+hold C | Suitcase / Cloak picker (v0.17.7 user) | hold 0.5 s, pick: the Mk III's attache fold, or Cloak (no suit drawn, you look like yourself; 20 damage reveals it, 10 s before it can go up again); cloaked: the hold decloaks. Replaces the Mk V's eject. See IRONMAN_REFERENCE "Mark 5 cloak/suitcase" | -- |
 
 Removed (v0.17.7): `silenced_dart`, `sleeper_dart`, `shadow_strike`, `light_bend_blink`, `emp`, `radar`, `thermal_vision`,
 `silent_running` (old cooldown keys expire; a binding resolves by slot).

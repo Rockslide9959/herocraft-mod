@@ -273,6 +273,15 @@ public final class IronManSuitPage {
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
+				if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())) {
+					// v0.17.7 (user): the Mk V's Shift+hold C is a two-option picker -- the attache fold or the Cloak
+					String hold = Component.translatable(P + "move.hold_s",
+							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.PICK_HOLD_TICKS / 20f)).getString();
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.mk5_suitcase"), hold, P + "move.mk5_suitcase.desc");
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.mk5_cloak"), hold
+							+ ", " + Component.translatable(P + "move.mk5_cloak.breaks", (int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString(),
+							P + "move.mk5_cloak.desc");
+				} else
 				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (attache ? "attache" : suit.eraOne() ? "eject" : "fold")),
 						// v0.17.7 (user) round 2: the attache fold uses the Era II fold hold (then plays by itself)
 						Component.translatable(P + "move.hold_s", suit.eraOne() && !attache ? "3" : "1.5").getString(),
@@ -471,7 +480,8 @@ public final class IronManSuitPage {
 		if (!"mark_1".equals(suit.id())) {
 			out.add(bullet(Component.translatable(P + "hud.scanner")));
 		}
-		out.add(bullet(Component.translatable(P + "hud." + (suit.eraOne() ? "eject" : "fold"))));
+		out.add(bullet(Component.translatable(P + "hud." + (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())
+				? "mk5_pick" : suit.eraOne() ? "eject" : "fold")))); // v0.17.7 (user): the Mk V's suitcase / cloak picker
 		if (HUD_EXTRA.contains(suit.id())) {
 			out.add(bullet(Component.translatable(P + suit.id() + ".hud")));
 		}

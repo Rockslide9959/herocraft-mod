@@ -138,6 +138,20 @@ public final class IronManHud {
 		// v0.11.12, explicit user request: Mark 1's HUD is deliberately stripped down to ENERGY, INTEGRITY, the
 		// ability list and its own mob-highlight duration -- no altitude, speed, clock, target readout or Phoenix.
 		boolean minimalHud = "mark_1".equals(suitId);
+		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)) {
+			// v0.17.7 (user): the Mk V's Cloak -- no visor, telemetry, paper doll or scanner; one chip with how much the cloak can
+			// still take, and the keys
+			float left = Math.max(0f, com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE
+					- com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.taken(player));
+			String chip = Component.translatable("hud.projecthero.ironman.e1mk5.cloaked_chip", (int) Math.ceil(left),
+					(int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString();
+			if (font.width(chip) > w - 8) {
+				chip = font.plainSubstrByWidth(chip, w - 8); // never sprawl past the chip
+			}
+			IronManGui.chip(g, font, x, IronManUiLayout.HUD_Y, w, chip, IronManGui.CYAN);
+			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
+			return;
+		}
 		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through
@@ -808,12 +822,22 @@ public final class IronManHud {
 			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
 			VanillaHudExtras.icon(s, i, new ItemStack(fold != null ? fold.packedItem().get() : attacheIcon ? IronManItems.STARK_ATTACHE : IronManItems.SUIT_CRATE));
 			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
-			if (fold == null && ejectHeldSince >= 0L) {
+			// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker (cloaked: the decloak), filling over the picker hold
+			boolean mk5Pick = com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suitId);
+			if (mk5Pick) {
+				float p = com.projecthero.mod.client.ironman.IronManMk5CPicker.holdProgress();
+				if (p > 0f) {
+					hold(s, i, p);
+				}
+			} else if (fold == null && ejectHeldSince >= 0L) {
 				// v0.17.7 (user) round 2: the Mk III's attache fold fills over the Era II fold hold, the eject over 3 s
 				hold(s, i, Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.holdTicks(suitId)));
 			}
 			// small (x0.6) so the word fits the 16 px cell
-			String e = Component.translatable(fold != null || attacheIcon ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
+			String e = Component.translatable(mk5Pick
+					? (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player) ? "hud.projecthero.ironman.e1mk5.decloak_tag"
+							: "hud.projecthero.ironman.e1mk5.pick_tag")
+					: fold != null || attacheIcon ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
 			float sc = Math.min(0.6f, 16f / Math.max(1, font.width(e)));
 			s.g.pose().pushPose();
 			s.g.pose().translate(VanillaHudExtras.cellX(s, i) + 8f, VanillaHudExtras.cellY(s) + 11f, 220f);
@@ -885,6 +909,8 @@ public final class IronManHud {
 		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);
 		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
 				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move"
+						// v0.17.7 (user): the Mk V's Shift+hold C picker (Suitcase / Cloak)
+						: com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suitId) ? "hud.projecthero.ironman.e1mk5.pick_move"
 						: attache ? "hud.projecthero.ironman.e1mk3.attache_move" : "hud.projecthero.ironman.era1.eject_move"),
 				left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
 	}
