@@ -55,7 +55,7 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *   passive  Eel Field              (round 2, user) a shock field round the suit: anything harmable within 2 blocks (3.5
  *                                   underwater) takes 4 (6 underwater) every 0.5 s, a 0.5 s stun on first touch
- *   R        Repulsor Blast (air)   12, a compressed-air shockwave (no glowing beam), knockback; random hand
+ *   R        Repulsor Blast (air)   12, a compressed-air shockwave (no glowing beam), knockback; alternating hands
  *   Shift+R  Pressure Cannon        HOLD: charge 1 s, release = 22 to everything on a ~20-block line, strong knockback
  *   G        Underwater Missile     (round 2, user) a torpedo along the aim: fast and straight in water, slower and arcing in air;
  *                                   23 to what it strikes, 12 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
@@ -498,7 +498,7 @@ public final class EraOneMk4Moves {
 	}
 
 	private static boolean airBlast(ServerPlayer p, float damage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		airShot(p, from, AIR_BLAST_RANGE, AIR_BLAST_WIDTH, false, damage, AIR_BLAST_KNOCK, 0.2, BEAM_AIR);
 		ServerLevel level = EraOneMk34Access.level(p);

@@ -61,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
  * {@code e2mk7_*}). The user's rule: it hits harder than the Mk VI but drains more -- every number is above the Mk VI's (Repulsor
  * 14 / Laser Slice 18 / Overcharge 40) and every energy cost is about 1.5x the Mk VI / Mk III equivalent, flight included.
  * <pre>
- *   R        Repulsor Blast      17, cd 0.3 s, a random palm
+ *   R        Repulsor Blast      17, cd 0.3 s, alternating palms
  *   Shift+R  Pulse Bolt          a slow glowing violet-white plasma orb (drawn: IronManPulseBoltClient) that homes gently on the
  *                                target nearest the crosshair (a max turn rate, so it can be dodged); 10 at point blank growing to
  *                                28 at 50 blocks travelled, range 50
@@ -580,7 +580,7 @@ public final class EraOneMk7Moves {
 
 	// ================================================================== R
 
-	/** R: a heavy repulsor blast from a random palm -- {@link #REPULSOR_DAMAGE} to the first thing on the aim, shoved. */
+	/** R: a heavy repulsor blast from alternating palms -- {@link #REPULSOR_DAMAGE} to the first thing on the aim, shoved. */
 	static boolean repulsorBlast(ServerPlayer p) {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
@@ -593,7 +593,7 @@ public final class EraOneMk7Moves {
 		return true;
 	}
 
-	/** Shift+R: one slow plasma bolt from a random palm (its damage grows with the distance it flies: {@link #pulseDamage}). */
+	/** Shift+R: one slow plasma bolt from alternating palms (its damage grows with the distance it flies: {@link #pulseDamage}). */
 	static boolean pulseBolt(ServerPlayer p) {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);

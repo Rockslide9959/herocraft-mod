@@ -499,3 +499,5 @@ preview.render(sheetNight, path.join(SHOTS, 'suits_glow_at_night.png'));
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify(report));
+// v0.17.7: the item icons follow the textures (cut from them, im_suit_icons.js)
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'im_suit_icons.js')], { stdio: 'inherit' });
