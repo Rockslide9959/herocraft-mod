@@ -529,6 +529,14 @@ public class SteelBallEntity extends Projectile {
 		return hand;
 	}
 
+	/**
+	 * v0.17.7: the move that threw this ball already hit {@code target} (Ball Breaker's mark, the Golden Spin's line), so the
+	 * returning ball passes it by instead of hitting it a second time -- the same rule a thrown ball's own hit gets.
+	 */
+	public void alreadyStruck(LivingEntity target) {
+		struck.add(target.getUUID());
+	}
+
 	@Override
 	protected boolean canHitEntity(Entity e) {
 		if (!(e instanceof LivingEntity) || e instanceof Player pl && pl.isSpectator() || !e.isAlive() || !e.isPickable()) {

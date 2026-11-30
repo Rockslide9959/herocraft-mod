@@ -209,7 +209,8 @@ public class QuirkExplosionGameTests implements FabricGameTest {
 		helper.runAfterDelay(ExplosionConfig.HOWITZER_RISE_TICKS + ExplosionConfig.HOWITZER_SPIN_TICKS + 4, () -> {
 			helper.assertTrue(!Explosion.spinning(p), "it detonated");
 			float t = taken(z, 250);
-			helper.assertTrue(t >= 20f, "a huge blast (30 x 1.4 at the centre), took " + t);
+			// v0.17.7 City tier: the blast is 15 (was 30), x1.4 at the very centre, MAX_HIT 30
+			helper.assertTrue(t >= ExplosionConfig.HOWITZER_DAMAGE - 1f && t <= 30f + 0.01f, "a big blast (15, up to x1.4 at the centre), took " + t);
 			helper.assertTrue(p.getHealth() >= p.getMaxHealth(), "he is untouched");
 			helper.succeed();
 		});
