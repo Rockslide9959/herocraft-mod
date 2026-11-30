@@ -4,6 +4,9 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"EyeBeamHeadCaptureMixin",
+		"SpaceOverworldSkyMixin",
+		"SpaceFogMixin",
+		"SpaceSeamlessScreenMixin",
 		"ThorAcquireLiftPoseMixin",
 		"BifrostRaisePoseMixin",
 		"BifrostRaiseGripMixin",

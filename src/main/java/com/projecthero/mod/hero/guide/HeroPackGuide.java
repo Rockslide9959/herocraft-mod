@@ -2645,6 +2645,8 @@ public final class HeroPackGuide {
 		}
 		// v0.17.7: the Rebalance chapter (rebalanceChapterIndex), last so no index moves; it is filed second on the home page
 		out.add(rebalanceChapter(out));
+		// v0.17.7: Space travel (spaceChapterIndex), after Rebalance so no index moves; filed under World. Phases 2/3 add to it.
+		out.add(spaceChapter());
 		return out;
 	}
 
@@ -2775,6 +2777,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == rebalanceChapterIndex()) {
 			return "minecraft:anvil"; // v0.17.7
+		}
+		if (chapterIndex == spaceChapterIndex()) {
+			return "projecthero:space_helmet"; // v0.17.7
 		}
 		if (chapterIndex >= CH_QUIRK_BASE && chapterIndex < CH_VIPERION) { // only the Quirk chapters (v0.17.3: chapters added after them, like Shazam, crashed here)
 			return "projecthero:quirk_serum_" + com.projecthero.mod.quirk.Quirk.values()[chapterIndex - CH_QUIRK_BASE].id;
@@ -3021,6 +3026,7 @@ public final class HeroPackGuide {
 		link(world, "projecthero.guide.hideouts", CH_HIDEOUTS); // v0.17.5
 		link(world, "projecthero.guide.city", CH_CITY);
 		link(world, "projecthero.guide.city_services", CH_CITY_SERVICES);
+		link(world, "projecthero.guide.space", spaceChapterIndex()); // v0.17.7
 
 		List<IndexEntry> systems = map.get(Category.SYSTEMS);
 		link(systems, "projecthero.guide.squads", CH_SQUADS);
@@ -3035,6 +3041,31 @@ public final class HeroPackGuide {
 	public static final String LINK = "projecthero:goto:";
 
 	/** The Rebalance chapter (after every power chapter, so no earlier index moves; filed second on the home page). */
+	/** v0.17.7: the Space chapter (right after Rebalance). */
+	public static int spaceChapterIndex() {
+		return rebalanceChapterIndex() + 1;
+	}
+
+	/**
+	 * v0.17.7 space travel (docs/SPACE_DESIGN.md): how to get there, air and life support, gravity, the places and the new
+	 * items. Phase 2 (terrain, structures) and phase 3 (mobs, the Ares Colossus) add sections to {@link #SPACE_SECTIONS}.
+	 */
+	private static Chapter spaceChapter() {
+		return chapter("projecthero.guide.space", lines -> {
+			para(lines, "projecthero.guide.space.body");
+			blank(lines);
+			for (String section : SPACE_SECTIONS) {
+				head(lines, "projecthero.guide.space." + section);
+				para(lines, "projecthero.guide.space." + section + ".body");
+				blank(lines);
+			}
+		});
+	}
+
+	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
+	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "air", "life_support", "items",
+			"gravity", "moon", "mars", "giant", "icy_moon", "belt", "hud");
+
 	public static int rebalanceChapterIndex() {
 		return CHAPTER_POWER_BASE + Powers.enabled().size();
 	}

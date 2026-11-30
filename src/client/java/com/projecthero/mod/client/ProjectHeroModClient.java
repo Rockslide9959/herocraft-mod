@@ -356,6 +356,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		// v0.14.4: white Symbiote eyes on infested / Symbiote Pet wolves, cats and cows
 		com.projecthero.mod.client.symbiote.SymbioteSkin.registerLayers();
 		com.projecthero.mod.client.symbiote.SymbioteSuitClient.initialize(); // v0.17.5: coloured suit icons + texture cache resets
+		com.projecthero.mod.client.space.SpaceClient.initialize(); // v0.17.7: space travel -- skies, seamless hand-off, oxygen / nav HUD
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register(
 				(entityType, entityRenderer, registrationHelper, context) -> {
 					if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer playerRenderer) {

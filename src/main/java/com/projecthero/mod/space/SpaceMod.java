@@ -32,7 +32,7 @@ public final class SpaceMod {
 	 * Gate while phase 1 lands piece by piece: until the skies, the HUD and the hand-offs are all in, the transitions, the
 	 * oxygen drain and {@code /phspace} stay off (the blocks and items work regardless).
 	 */
-	public static final boolean TRAVEL_OPEN = false;
+	public static final boolean TRAVEL_OPEN = true;
 
 	private SpaceMod() {
 	}

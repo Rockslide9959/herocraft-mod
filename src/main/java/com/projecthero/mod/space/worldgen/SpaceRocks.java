@@ -15,16 +15,16 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  * through {@link #asteroidAt} / a structure on top). Everything else in space is empty.
  *
  * <pre>
- *   Asteroid belt  one cell every 48 blocks in the belt's annulus (r 3400..4000, Y 380..820); about 45% of the cells in the
- *                  middle of the band hold an asteroid of radius 4..16, its outline roughened by 3D noise. Asteroid Rock,
+ *   Asteroid belt  one cell every 36 blocks in the belt's annulus (r 3400..4000, Y 380..820); about 55% of the cells in the
+ *                  middle of the band hold an asteroid of radius 4..15, its outline roughened by 3D noise. Asteroid Rock,
  *                  with Meteoric Iron Ore (4.5%) and Stardust Ore (2.5%) at least 2 blocks in.
  *   Ring band      round the ringed giant's equator (r 700..900, Y 600 +- 4): a cell every 10 blocks, half of them a squashed
  *                  chunk of packed ice, cryo ice or asteroid rock, radius 1.5..4.5 -- close enough to hop between.
  * </pre>
  */
 public final class SpaceRocks {
-	public static final int ASTEROID_CELL = 48;
-	public static final double ASTEROID_MIN_R = 4, ASTEROID_MAX_R = 16, ASTEROID_DENSITY = 0.45;
+	public static final int ASTEROID_CELL = 36;
+	public static final double ASTEROID_MIN_R = 4, ASTEROID_MAX_R = 15, ASTEROID_DENSITY = 0.55;
 	public static final double METEORIC_CHANCE = 0.045, STARDUST_CHANCE = 0.025;
 	public static final int RING_CELL = 10;
 	public static final double RING_CHUNK_CHANCE = 0.5, RING_MIN_R = 1.5, RING_MAX_R = 4.5;
