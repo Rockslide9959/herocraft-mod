@@ -86,7 +86,7 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
 				{ IronManSuits.MARK_V, 20.0, 34.0 },
 				{ IronManSuits.MARK_6, 20.0, 40.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
-				{ IronManSuits.MARK_VII, 24.0, 44.0 },
+				{ IronManSuits.MARK_VII, 25.0, 45.0 }, // v0.17.7 (user) Mk VIII Space moveset
 				{ IronManSuits.MARK_8, 15.0, 25.0 } }; // v0.17.7 (user): the Hulkbuster flies 15 / 25
 		for (Object[] m : marks) {
 			IronManSuit suit = (IronManSuit) m[0];

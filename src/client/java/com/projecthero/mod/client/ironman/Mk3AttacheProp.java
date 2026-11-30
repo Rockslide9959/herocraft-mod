@@ -71,7 +71,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	static final float MPX = 1f / S;
 
 	// texture cells (4x4 texels on the 64 x 32 sheet)
-	private static final int[] GOLD_DARK = { 60, 4 }, HANDLE = { 56, 8 }, PLATE_RED = { 56, 20 }, PLATE_GOLD = { 60, 20 },
+	static final int[] GOLD_DARK = { 60, 4 }, HANDLE = { 56, 8 }, PLATE_RED = { 56, 20 }, PLATE_GOLD = { 60, 20 },
 			ARC = { 56, 12 };
 
 	private record Capture(Matrix4f matrix, long frame) {
@@ -80,7 +80,6 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	private static final Map<Integer, Capture> HAND = new HashMap<>();
 	private static long renderFrame;
 	private static boolean hooked;
-	private static ItemStack stack;
 
 	private final boolean fold;
 
@@ -99,14 +98,49 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 
 	/** The split halves are extra models (not items): loaded with the resources. */
 	static void registerModels() {
-		ModelLoadingPlugin.register(plugin -> plugin.addModels(HALF_NEG, HALF_POS));
+		ModelLoadingPlugin.register(plugin -> plugin.addModels(HALF_NEG, HALF_POS, HALF_NEG_MK5, HALF_POS_MK5));
+		// v0.17.7 (user): a case holding the Mk V draws the Mk V-coloured model (the override in item/stark_attache.json)
+		net.minecraft.client.renderer.item.ItemProperties.register(IronManItems.STARK_ATTACHE, ProjectHeroMod.id("attache_mk5"),
+				(s, level, entity, seed) -> com.projecthero.mod.ironman.item.StarkAttacheItem.isMk5(s) ? 1f : 0f);
+	}
+
+	// ---------------- v0.17.7 (user): "match the colours of the mark 5 suitcase to the mark 5 itself" ----------------
+	//
+	// The Mk V folds into the same item, recoloured from its stealth armour (gen_stark_attache_model.js: gunmetal navy body,
+	// steel-blue trim, the red glow where the Mk III's arc blue is). Every piece of the prop -- the held case, the halves, the
+	// handle, the arc light, the plates flying out of / into the chest and the origami panels -- is drawn from {@link #tex()}
+	// and {@link #stack()}, so a frame set to the Mk V ({@link #mk5}) draws all of it in the Mk V's colours.
+
+	static final ResourceLocation TEXTURE_MK5 = ProjectHeroMod.id("textures/item/stark_attache_mk5.png");
+	static final ResourceLocation HALF_NEG_MK5 = ProjectHeroMod.id("item/stark_attache_mk5_half_neg");
+	static final ResourceLocation HALF_POS_MK5 = ProjectHeroMod.id("item/stark_attache_mk5_half_pos");
+	/** The colours this frame is drawn in (render thread only): set per player / per platform before drawing. */
+	static boolean mk5;
+
+	static ResourceLocation tex() {
+		return mk5 ? TEXTURE_MK5 : TEXTURE;
 	}
 
 	private static ItemStack stack() {
-		if (stack == null) {
-			stack = new ItemStack(IronManItems.STARK_ATTACHE);
+		return com.projecthero.mod.ironman.item.StarkAttacheItem.display(
+				mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT : null);
+	}
+
+	/**
+	 * Which case this player's fold / unfold shows: the worn suit's while any of it is on, else the case in a hand (the start of
+	 * an unfold, the end of a fold).
+	 */
+	static boolean mk5For(AbstractClientPlayer player) {
+		String worn = com.projecthero.mod.ironman.IronManArmor.wornSuitId(player);
+		if (worn != null) {
+			return com.projecthero.mod.ironman.item.StarkAttacheItem.isMk5Suit(worn);
 		}
-		return stack;
+		for (ItemStack held : new ItemStack[] { player.getMainHandItem(), player.getOffhandItem() }) {
+			if (held.getItem() instanceof com.projecthero.mod.ironman.item.StarkAttacheItem) {
+				return com.projecthero.mod.ironman.item.StarkAttacheItem.isMk5(held);
+			}
+		}
+		return false;
 	}
 
 	// ================================================================ the body pass
@@ -115,6 +149,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	public void renderBody(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
 			PlayerModel<AbstractClientPlayer> model, PortableForm form, float frame) {
 		PortableForm.Beats b = form.beats();
+		mk5 = mk5For(player); // v0.17.7 (user): the Mk V's case and plates in the Mk V's colours
 		boolean inside = IronManPortableClient.viewedFromInside(player);
 		drawPanels(pose, buffers, light, model, form, frame, inside);
 		chestChips(pose, buffers, light, form, frame, inside);
@@ -207,7 +242,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 		// the arc reactor lights behind the seam as the case opens, and fades into the finished chest plate
 		float glow = smooth((frame - b.dropTo()) / 3f) * (1f - smooth((frame - b.openTo() - 2f) / 6f));
 		if (glow > 0.01f) {
-			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(tex()));
 			pose.pushPose();
 			pose.last().pose().set(body);
 			pose.last().normal().set(new Matrix3f(body).normal());
@@ -227,7 +262,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 		if (frame < first || frame > last + flight) {
 			return;
 		}
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(tex()));
 		int n = (int) ((last - first) / every);
 		for (int i = 0; i < n; i++) {
 			float launch = first + i * every;
@@ -361,7 +396,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 			float prog = Mth.clamp((frame - a) / Math.max(1f, b - a), 0f, 1f);
 			float sink = Mth.clamp((frame - b) / SINK, 0f, 1f);
 			if (vc == null) {
-				vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+				vc = buffers.getBuffer(RenderType.entityCutoutNoCull(tex()));
 			}
 			net.minecraft.client.model.geom.ModelPart part = switch (s.part()) {
 				case HEAD -> model.head;
@@ -467,6 +502,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 		if (fold || !IronManPortableClient.viewedFromInside(player) || frame >= b.dropTo()) {
 			return; // everything else is drawn on the body
 		}
+		mk5 = mk5For(player); // v0.17.7 (user)
 		// held low on the right in your view (as the held item draws it), raised from there to the chest point -- the body
 		// pass's chest frame mapped into the anchor frame (model: y down, -z forward; anchor: y up, +z forward)
 		Matrix4f hand = new Matrix4f(IronManPortableClient.firstPersonHand(anchor)).rotateY((float) Math.toRadians(-20))
@@ -489,13 +525,13 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	// ================================================================ drawing the case
 
 	/** The whole case at {@code m} (an absolute case-pixel frame): both halves and the handle. */
-	private static void drawWhole(PoseStack pose, MultiBufferSource buffers, int light, Matrix4f m) {
+	static void drawWhole(PoseStack pose, MultiBufferSource buffers, int light, Matrix4f m) {
 		drawHalf(pose, buffers, light, m, -1);
 		drawHalf(pose, buffers, light, m, 1);
 		pose.pushPose();
 		pose.last().pose().set(m);
 		pose.last().normal().set(new Matrix3f(m).normal());
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(tex()));
 		for (int s = -1; s <= 1; s += 2) {
 			float p0 = s > 0 ? 2.2f : -3.2f, p1 = s > 0 ? 3.2f : -2.2f;
 			emit(pose.last(), vc, p0, H, -0.6f, p1, H + 1.5f, 0.6f, GOLD_DARK, 255, light);
@@ -506,8 +542,9 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	}
 
 	/** One half model ({@code side} -1 / +1) at {@code m} (an absolute case-pixel frame). */
-	private static void drawHalf(PoseStack pose, MultiBufferSource buffers, int light, Matrix4f m, int side) {
-		BakedModel model = Minecraft.getInstance().getModelManager().getModel(side < 0 ? HALF_NEG : HALF_POS);
+	static void drawHalf(PoseStack pose, MultiBufferSource buffers, int light, Matrix4f m, int side) {
+		BakedModel model = Minecraft.getInstance().getModelManager().getModel(mk5 ? (side < 0 ? HALF_NEG_MK5 : HALF_POS_MK5)
+				: side < 0 ? HALF_NEG : HALF_POS);
 		if (model == null || model == Minecraft.getInstance().getModelManager().getMissingModel()) {
 			return;
 		}
@@ -543,7 +580,7 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 
 	// ---------------- geometry helpers
 
-	private static void emit(PoseStack.Pose p, VertexConsumer vc, float x0, float y0, float z0, float x1, float y1, float z1,
+	static void emit(PoseStack.Pose p, VertexConsumer vc, float x0, float y0, float z0, float x1, float y1, float z1,
 			int[] cell, int a, int light) {
 		float u0 = (cell[0] + 0.5f) / 64f, u1 = (cell[0] + 3.5f) / 64f, v0 = (cell[1] + 0.5f) / 32f, v1 = (cell[1] + 3.5f) / 32f;
 		float[][] faces = {

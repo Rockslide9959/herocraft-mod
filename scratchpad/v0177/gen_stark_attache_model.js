@@ -5,6 +5,8 @@
 //                                           frame / GUI (a real 3D item -- the GUI icon is the model itself)
 //   models/item/stark_attache_half_neg.json the -x half without the handle (client Mk3AttacheProp splits the case with them)
 //   models/item/stark_attache_half_pos.json the +x half
+//   textures/item/stark_attache_mk5.png + models/item/stark_attache_mk5(_half_neg|_half_pos).json: the Mk V's own case (the
+//                                           same art in the Mk V stealth colours; picked by the projecthero:attache_mk5 override)
 // The case frame ("prop pixels", Mk3AttacheProp): X across, Y up from the bottom, Z through (front face at -Z); 1 unit = 1 px.
 // The json models are the same boxes moved by OFFSET. Keep Mk3AttacheProp's constants in step (HALF_W, H, HALF_T, handle).
 // Usage: node scratchpad/v0177/gen_stark_attache_model.js <resources/assets/projecthero dir>
@@ -137,6 +139,34 @@ cell('gunmetal', 60, 28, bevel([70, 74, 82]));
 
 fs.writeFileSync(path.join(ROOT, 'textures/item/stark_attache.png'), encodePng(TW, TH, px));
 
+// ---------------- v0.17.7 (user) the Mk V's own case: "match the colours of the mark 5 suitcase to the mark 5 itself" ----------------
+// The same art recoloured from the Mk V stealth armour (textures/armor/mark_v.png + its glowmask): the red body becomes the
+// suit's dark gunmetal navy (sampled ramp 4,8,14 .. 46,72,98), the gold trim its steel-blue panel highlights, and the
+// arc-blue emblem / lock light the Mk V's red glow (glowmask 192,0,0 / 224,32,16). Neutral greys (handle, seam, silver,
+// interior) are cooled toward the suit's blue-black.
+const MK5_NAVY = [[0, [4, 8, 14]], [0.4, [14, 26, 40]], [0.81, [24, 44, 64]], [1.0, [46, 72, 98]]];
+const MK5_STEEL = [[0, [40, 52, 66]], [0.5, [56, 72, 90]], [0.75, [92, 116, 140]], [1.0, [150, 174, 196]]];
+const MK5_GLOW = [214, 30, 18], MK5_GLOW_CORE = [255, 150, 120];
+const ramp = (stops, v) => {
+	v = Math.max(0, Math.min(1, v));
+	for (let i = 1; i < stops.length; i++) {
+		if (v <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (v - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+	}
+	return stops[stops.length - 1][1];
+};
+function mk5Colour(r, g, b) {
+	if (b > r && b > 100) return mix(MK5_GLOW, MK5_GLOW_CORE, Math.max(0, Math.min(1, (r - 120) / 108))); // arc -> red glow
+	if (r > 1.6 * g && r > 1.6 * b) return ramp(MK5_NAVY, r / 208); // red body -> gunmetal navy
+	if (r >= g && r > 1.8 * b && g > 1.3 * b) return ramp(MK5_STEEL, g / 224); // gold trim -> steel blue
+	return [Math.round(r * 0.78), Math.round(g * 0.86), Math.min(255, Math.round(b * 1.02))]; // greys, cooled
+}
+const pxMk5 = Buffer.from(px);
+for (let i = 0; i < TW * TH; i++) {
+	const c = mk5Colour(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+	pxMk5[i * 4] = c[0]; pxMk5[i * 4 + 1] = c[1]; pxMk5[i * 4 + 2] = c[2];
+}
+fs.writeFileSync(path.join(ROOT, 'textures/item/stark_attache_mk5.png'), encodePng(TW, TH, pxMk5));
+
 // ---------------- geometry (prop pixels) ----------------
 const HALF_W = 6, H = 9, HALF_T = 2, GAP = 0.05;
 const OFFSET = [8, 2.5, 8];
@@ -179,11 +209,11 @@ for (const s of [-1, 1]) {
 	box(s, true, [h0, H + 1.5, -0.7], [h1, H + 2.6, 0.7], all6('handle'));
 }
 
-function json(elems, withDisplay) {
+function json(elems, withDisplay, tex = 'stark_attache', overrides = null) {
 	const out = {
 		credit: 'Project Hero v0.17.7 (user) Mk III attache -- scratchpad/v0177/gen_stark_attache_model.js (same boxes as Mk3AttacheProp, moved by [8, 2.5, 8])',
 		texture_size: [TW, TH],
-		textures: { case: 'projecthero:item/stark_attache', particle: 'projecthero:item/stark_attache' },
+		textures: { case: 'projecthero:item/' + tex, particle: 'projecthero:item/' + tex },
 		elements: elems.map(e => {
 			const faces = {};
 			for (const [k, uv] of Object.entries(e.faces)) faces[k] = { uv: uv.map(v => +v.toFixed(4)), texture: '#case' };
@@ -207,10 +237,19 @@ function json(elems, withDisplay) {
 			head: { rotation: [0, 180, 0], translation: [0, 8, 0], scale: [0.8, 0.8, 0.8] },
 		};
 	}
+	if (overrides) {
+		out.overrides = overrides;
+	}
 	return JSON.stringify(out, null, 2).replace(/\n/g, '\r\n') + '\r\n';
 }
 const M = path.join(ROOT, 'models/item');
-fs.writeFileSync(path.join(M, 'stark_attache.json'), json(elements, true));
+// v0.17.7 (user): a case holding the Mk V (custom data suit "mark_v") shows the Mk V colours -- item property
+// projecthero:attache_mk5 (client IronManAttacheVariant), so held, dropped, framed and GUI all switch
+const MK5_OVERRIDE = [{ predicate: { 'projecthero:attache_mk5': 1 }, model: 'projecthero:item/stark_attache_mk5' }];
+fs.writeFileSync(path.join(M, 'stark_attache.json'), json(elements, true, 'stark_attache', MK5_OVERRIDE));
 fs.writeFileSync(path.join(M, 'stark_attache_half_neg.json'), json(elements.filter(e => e.half < 0 && !e.handle), false));
 fs.writeFileSync(path.join(M, 'stark_attache_half_pos.json'), json(elements.filter(e => e.half > 0 && !e.handle), false));
-console.log('wrote texture + 3 models; cells:', JSON.stringify(CELLS));
+fs.writeFileSync(path.join(M, 'stark_attache_mk5.json'), json(elements, true, 'stark_attache_mk5'));
+fs.writeFileSync(path.join(M, 'stark_attache_mk5_half_neg.json'), json(elements.filter(e => e.half < 0 && !e.handle), false, 'stark_attache_mk5'));
+fs.writeFileSync(path.join(M, 'stark_attache_mk5_half_pos.json'), json(elements.filter(e => e.half > 0 && !e.handle), false, 'stark_attache_mk5'));
+console.log('wrote 2 textures + 6 models; cells:', JSON.stringify(CELLS));

@@ -29,6 +29,37 @@ public class StarkAttacheItem extends Item {
 		super(properties);
 	}
 
+	/**
+	 * v0.17.7 (user: "match the colours of the mark 5 suitcase to the mark 5 itself"): is this the Mk V's case? Same item and
+	 * mechanics -- the suit id in its custom data picks the look (item property {@code projecthero:attache_mk5} -> the
+	 * {@code item/stark_attache_mk5} model in the Mk V's stealth gunmetal / red; the fold / unfold prop follows it too).
+	 */
+	public static boolean isMk5(ItemStack stack) {
+		return stack.getItem() instanceof StarkAttacheItem && isMk5Suit(EraOneAttache.suitId(stack));
+	}
+
+	/** v0.17.7 (user): does {@code suitId} fold into the Mk V-coloured case? */
+	public static boolean isMk5Suit(String suitId) {
+		return com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT.equals(suitId);
+	}
+
+	private static ItemStack displayMk3, displayMk5;
+
+	/** v0.17.7 (user): an (empty) display case in {@code suitId}'s colours, for icons and props (never handed to anyone). */
+	public static ItemStack display(String suitId) {
+		if (isMk5Suit(suitId)) {
+			if (displayMk5 == null) {
+				displayMk5 = EraOneAttache.makeCase(net.minecraft.core.NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY), null,
+						com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT);
+			}
+			return displayMk5;
+		}
+		if (displayMk3 == null) {
+			displayMk3 = new ItemStack(IronManItems.STARK_ATTACHE);
+		}
+		return displayMk3;
+	}
+
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
