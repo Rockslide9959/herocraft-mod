@@ -82,7 +82,8 @@ public final class EraOneAttache {
 	 * One line to add a suit. v0.17.7 (user): + the Mk V -- its Shift+hold C picker's "Suitcase" runs this same fold
 	 * ({@link EraOneMk5Cloak}; the Mk V never starts the Shift+C hold itself).
 	 */
-	public static final Set<String> ATTACHE_FOLD = Set.of(EraOneMk3Moves.SUIT, EraOneMk5Moves.SUIT);
+	public static final Set<String> ATTACHE_FOLD = Set.of(EraOneMk3Moves.SUIT, EraOneMk5Moves.SUIT,
+			EraTwoMk6Moves.SUIT); // v0.17.7 Mk VI round (user): the Mk VI's picker "Suitcase" (its old briefcase fold is gone)
 	/** The unfold back onto the body (3 s) -- the unfold form's whole clock. */
 	public static final int UNFOLD_TICKS = 60;
 	/** v0.17.7 (user) round 2: the fold animation (3 s) that plays by itself once the Shift+C fold hold is done. */

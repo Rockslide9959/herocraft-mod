@@ -27,6 +27,11 @@
 //   mark_2_neoclassic_original.png "Iron Man Model 9 - Neo Classic Armor" (Steve)
 //                                    https://www.planetminecraft.com/skin/iron-man-model-9-neo-classic-armor/  (file 19463764)
 //   mark6_renaissance_original.png is no longer used (the Mk VI wears the Neo Classic skin now); kept for history.
+// v0.17.7 Mk VI / Mk VII round (user asked for it explicitly):
+//   mark_2_pentagon_original.png   "Iron Man Model 25 - Pentagon Armor" (Steve)
+//                                    https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/  (file 19463778,
+//                                    image https://static.planetminecraft.com/files/resource_media/skin/model-25-19463778.png,
+//                                    sha256 2a2cf697...1ce2b8). mark_2_neoclassic_original.png is no longer used; kept for history.
 // The Mk II (mark_1_v2) has no PMC skin of its own: it is mark1_original.png recoloured into mark3_original.png's golds.
 //
 // Mapping (the user's names -> the mod's suits; item / suit ids unchanged):
@@ -104,7 +109,7 @@ const SUITS = [
 	{ src: 'mark1', set: 'mark_1', palms: false },
 	{ src: 'mark3', set: 'mark_iii', palms: true },
 	{ src: 'mark4_hydro', set: 'mark_4', palms: true, dome: true },
-	{ src: 'mark_2_neoclassic', set: 'mark_2', palms: true },
+	{ src: 'mark_2_pentagon', set: 'mark_2', palms: true }, // v0.17.7 Mk VI round: the Pentagon Armor skin (was mark_2_neoclassic)
 	{ src: 'mark7_centurion', set: 'mark_6', palms: true },
 	{ src: 'mark_v_stealth', set: 'mark_v', palms: true, slim: true, glow: 'red' },
 ];

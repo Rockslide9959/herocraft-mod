@@ -30,7 +30,10 @@ public record IronManActionPayload(Action action) implements CustomPacketPayload
 		MK5_CLOAK,
 		MK5_DECLOAK,
 		/** v0.17.7 (user): the per-suit sprint-flight boost (Mk III, ...) -- two sprint-key presses while sprint-flying. */
-		SPRINT_BOOST
+		SPRINT_BOOST,
+		/** v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker -- fold into the attache case / step out into Sentry Mode. */
+		MK6_SUITCASE,
+		MK6_SENTRY
 	}
 
 	public static final CustomPacketPayload.Type<IronManActionPayload> TYPE =

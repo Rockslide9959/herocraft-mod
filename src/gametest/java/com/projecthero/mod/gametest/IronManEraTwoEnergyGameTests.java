@@ -148,9 +148,10 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
-					// v0.17.7 (user): up to 10 a second (the Mk VI's held, no-cooldown Unibeam); the Mk VII Tri-Beam is the one heavy held
-					// drain ("hits harder ... drains more")
-					h.assertTrue(cost <= 50f && (perSecond <= 10f || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id())),
+					// v0.17.7 (user): up to 10 a second; the heavy held drains are the Mk VII Tri-Beam ("hits harder ... drains more") and,
+					// v0.17.7 Mk VI round (user: "increase its drain a lot"), the Mk VI Unibeam at 25 a second (it overheats at 6 s)
+					h.assertTrue(cost <= 50f && (perSecond <= 10f || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id())
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())),
 							m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
 				}
 			}

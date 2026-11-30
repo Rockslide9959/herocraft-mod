@@ -155,9 +155,11 @@ public class IronManPortableFormGameTests implements FabricGameTest {
 		p.setShiftKeyDown(true);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		long t0 = p.level().getGameTime();
-		PortableDeploy.holdTick(p, t0 + PortableDeploy.FOLD_HOLD_TICKS - 1);
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "not before the hold has lasted");
 		PortableDeploy.holdTick(p, t0 + PortableDeploy.FOLD_HOLD_TICKS);
+		// v0.17.7 Mk VI round (user): the worn Mk VI no longer folds into the briefcase on Shift+C (its picker's Suitcase is the attache)
+		h.assertFalse(IronManSuitUpManager.inTransition(p) || PortableDeploy.holdingFold(p), "Shift+C held: no briefcase fold any more");
+		// the briefcase fold itself (an existing briefcase still deploys / racks through it)
+		h.assertTrue(PortableDeploy.fold(p, SUIT), "the briefcase fold still runs when called");
 		h.assertTrue(PortableDeploy.running(p) && !IronManSuitUpManager.assembling(p), "the fold runs");
 		h.assertTrue(IronManSuitFx.of(p).poseKind() == PortableForms.poseKind(MK6, false), "the synced fold clock");
 		p.setShiftKeyDown(false);

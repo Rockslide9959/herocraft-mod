@@ -127,10 +127,12 @@ public class IronManCenturionGameTests implements FabricGameTest {
 			h.assertTrue(keys[slot - 1][1].equals(IronManComicKit.move(SUIT, slot, true).id()), "shift " + slot);
 		}
 		IronManComicKit.Move c = IronManComicKit.kit(SUIT).key(C).tap();
-		h.assertTrue(EraOneMk7Moves.SENTRY_ID.equals(c.id()) && c.input() == IronManComicKit.Input.HOLD, "C = Sentry Mode / hold Overload");
+		h.assertTrue(EraOneMk7Moves.SENTRY_ID.equals(c.id()) && c.input() == IronManComicKit.Input.HOLD && IronManComicKit.kit(SUIT).key(C).shift() == null,
+				"C = hold Overload (Shift + hold C = Sentry Mode, outside the kit)");
 		// the user's numbers
 		h.assertTrue(IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).damage() == 17f
-				&& IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).cooldownTicks() == 10, "Repulsor Blast 17, 0.5 s");
+				&& IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).cooldownTicks() == 6, "Repulsor Blast 17, 0.3 s");
+		h.assertTrue(EraOneMk7Moves.PULSE_MAX_RANGE == 50.0 && EraOneMk7Moves.PULSE_FULL_DISTANCE == 50.0, "Pulse Bolt range 50, 10 -> 28 over 50");
 		h.assertTrue(EraOneMk7Moves.TRI_BEAM_DAMAGE == 22f && EraOneMk7Moves.PRESSOR_DAMAGE == 15f && EraOneMk7Moves.DASH_DAMAGE == 22f
 				&& EraOneMk7Moves.ABSORB_MAX == 50f && EraOneMk7Moves.BASH_DAMAGE == 16f && EraOneMk7Moves.MELEE == 9f, "the table");
 		h.assertTrue(IronManSuits.MARK_6.strengthBonus() == 9f, "melee 9");
@@ -179,8 +181,8 @@ public class IronManCenturionGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void pulseBoltGrowsWithDistance(GameTestHelper h) {
-		h.assertTrue(near(EraOneMk7Moves.pulseDamage(0), 10f) && near(EraOneMk7Moves.pulseDamage(30), 28f)
-				&& near(EraOneMk7Moves.pulseDamage(15), 19f) && near(EraOneMk7Moves.pulseDamage(60), 28f), "10 -> 28 over 30 blocks, capped");
+		h.assertTrue(near(EraOneMk7Moves.pulseDamage(0), 10f) && near(EraOneMk7Moves.pulseDamage(50), 28f)
+				&& near(EraOneMk7Moves.pulseDamage(25), 19f) && near(EraOneMk7Moves.pulseDamage(100), 28f), "10 -> 28 over 50 blocks, capped");
 		ServerPlayer p = tony(h);
 		Mob close = mob(h, p, EntityType.VINDICATOR, 3, 0);
 		p.lookAt(EntityAnchorArgument.Anchor.EYES, close.position().add(0, 1.0, 0));
@@ -195,16 +197,65 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		Vec3 from = far.position().add(-1.5, 1.0, 0);
 		EraOneMk7Moves.launchBoltForTests(p, from, new Vec3(1, 0, 0), 1f, 25.0);
 		EraOneMk7Moves.tickBoltsForTests(h.getLevel().getServer(), 5);
-		h.assertTrue(taken(far) > 24f && taken(far) < 27.5f, "about 25 after 26 blocks: " + taken(far));
+		h.assertTrue(taken(far) > 18.5f && taken(far) < 21.5f, "about 19.5 after 26.5 blocks of the 50: " + taken(far));
 		// the barrage's bolts at 60%
 		Mob b = mob(h, p, EntityType.VINDICATOR, 3, -2);
-		EraOneMk7Moves.launchBoltForTests(p, b.position().add(-1.5, 1.0, 0), new Vec3(1, 0, 0), EraOneMk7Moves.BARRAGE_SCALE, 30.0);
+		EraOneMk7Moves.launchBoltForTests(p, b.position().add(-1.5, 1.0, 0), new Vec3(1, 0, 0), EraOneMk7Moves.BARRAGE_SCALE, 49.0);
 		EraOneMk7Moves.tickBoltsForTests(h.getLevel().getServer(), 5);
 		h.assertTrue(near(taken(b), 28f * 0.6f), "a barrage bolt is 60%: " + taken(b));
 		leave(h, p);
 		close.discard();
 		far.discard();
 		b.discard();
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void pulseBoltHomesGentlyTowardItsTarget(GameTestHelper h) {
+		// the turn itself: capped per tick, keeps the speed, snaps on once inside the cap
+		Vec3 v = new Vec3(1, 0, 0);
+		Vec3 t1 = EraOneMk7Moves.turnToward(v, new Vec3(0, 0, 1), EraOneMk7Moves.PULSE_TURN_DEG);
+		double turned = Math.toDegrees(Math.acos(t1.normalize().dot(v)));
+		h.assertTrue(Math.abs(turned - EraOneMk7Moves.PULSE_TURN_DEG) < 0.05 && Math.abs(t1.length() - 1.0) < 1.0e-6,
+				"turns at most " + EraOneMk7Moves.PULSE_TURN_DEG + " degrees a tick, same speed: " + turned);
+		Vec3 t2 = EraOneMk7Moves.turnToward(v, new Vec3(1, 0, 0.02), EraOneMk7Moves.PULSE_TURN_DEG);
+		h.assertTrue(t2.normalize().distanceTo(new Vec3(1, 0, 0.02).normalize()) < 1.0e-6, "a small error is closed at once");
+		// a live bolt fired 10 degrees off a vindicator 5.5 blocks away bends toward it, a little each tick
+		ServerPlayer p = tony(h);
+		Mob target = mob(h, p, EntityType.VINDICATOR, 5.5, 0);
+		Vec3 from = p.getEyePosition();
+		Vec3 toTarget = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(from).normalize();
+		Vec3 off = Vec3.directionFromRotation(0f, -90f + 10f); // 10 degrees round from +x
+		EraOneMk7Moves.launchHomingBoltForTests(p, from, off, target);
+		double before = Math.toDegrees(Math.acos(Math.min(1.0, EraOneMk7Moves.boltHeadingForTests(p).dot(toTarget))));
+		EraOneMk7Moves.tickBoltsForTests(h.getLevel().getServer(), 1);
+		Vec3 head = EraOneMk7Moves.boltHeadingForTests(p);
+		h.assertTrue(head != null, "still flying after a step");
+		double after = Math.toDegrees(Math.acos(Math.min(1.0, head.dot(toTarget))));
+		h.assertTrue(after < before - 1.0 && after > before - EraOneMk7Moves.PULSE_TURN_DEG - 1.5,
+				"it turned toward the target by about the turn rate: " + before + " -> " + after);
+		EraOneMk7Moves.tickBoltsForTests(h.getLevel().getServer(), 20);
+		h.assertTrue(taken(target) > 0f, "and curved onto it: " + taken(target));
+		// the same shot with no target flies straight
+		EraOneMk7Moves.launchBoltForTests(p, from.add(0, 2, 0), off, 1f, 0.0);
+		EraOneMk7Moves.tickBoltsForTests(h.getLevel().getServer(), 1);
+		Vec3 straight = EraOneMk7Moves.boltHeadingForTests(p);
+		h.assertTrue(straight != null && straight.distanceTo(off.normalize()) < 1.0e-6, "no target: straight");
+		leave(h, p);
+		target.discard();
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void mk7HasNoBackpackFold(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(SUIT), "no Shift+C fold on the Mk VII");
+		p.setShiftKeyDown(true);
+		com.projecthero.mod.ironman.suit.PortableDeploy.foldKey(p, IronManSuits.MARK_6, true);
+		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(p), "Shift+C never starts the backpack fold hold");
+		h.assertTrue(com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC("mark_vii"), "the Mk VIII keeps its pack");
+		p.setShiftKeyDown(false);
+		leave(h, p);
 		h.succeed();
 	}
 
@@ -335,7 +386,12 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		ServerPlayer p = tony(h);
 		BlockPos at = h.absolutePos(new BlockPos(2, 2, 2));
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-		h.assertTrue(EraOneMk7Moves.cKeyForTests(p, 2), "C tap: Sentry Mode");
+		h.assertFalse(EraOneMk7Moves.cKeyForTests(p, 2), "C tap: nothing now");
+		h.assertTrue(EraOneMk7Moves.wearing(p), "still suited after a tap");
+		p.setShiftKeyDown(true);
+		h.assertFalse(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS - 2), "Shift+C let go early: nothing");
+		h.assertTrue(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS), "Shift + hold C (0.5 s): Sentry Mode");
+		p.setShiftKeyDown(false);
 		IronManSentryEntity s = sentry(h, p);
 		h.assertTrue(s.centurion() && s.powered(), "a powered Centurion sentry");
 		s.finishEjectForTests();

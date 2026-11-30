@@ -1,0 +1,517 @@
+// TEMP-HARNESS copy (v0.17.7 Iron Man Mark 6 / Mark 7 round films: the Mk VI Pentagon Armor look, its Shift+hold C
+// picker -> attache fold / Sentry Mode, the Repulsor Vault, the Unibeam overheat; the Mk VII Pulse Bolt VFX + homing and its
+// Shift+hold C Sentry Mode). Built from IronManRound4Harness.v0177.java.txt by scratchpad/v0177/im_mk67_harness.js build
+// (plan: im_mk67_plan.java.txt).
+
+// ===== IronManMk67Harness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Mk II round 2. Enabled by run/imr67.flag = "<out dir>". */
+public final class IronManMk67Harness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 5f, headYaw = 0f, yawStep = 0f, prevYaw = 0f;
+	private static boolean walk, sprint, jump;
+	private static String suit = "mark_1_v2";
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	private static final String[] KEYS = { "e2mk6_repulsor", "e2mk6_repulsor_vault", "e2mk6_unibeam_overheat", "e2mk6_jet_boost", "e2mk7_pulse_bolt", "e2mk7_repulsor", "e2mk7_reactor_overload" };
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("imr67.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(IronManMk67Harness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "imr67-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A camera following the player: {@code angle} degrees round from in front (+Z), {@code dist} out, {@code h} up, looking at {@code lookH}. */
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	/** A fixed camera at base + (x, y, z) looking at base + (lx, ly, lz). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void firstPerson() {
+		camPose = null;
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	/** The look every tick; a turn ({@code yawStep} degrees a tick) keeps last tick's yaw in the *O fields so the turn lean sees it. */
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		headYaw += yawStep;
+		p.setYRot(headYaw);
+		p.yRotO = prevYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = prevYaw;
+		p.yBodyRot = headYaw;
+		p.yBodyRotO = prevYaw;
+		prevYaw = headYaw;
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(sprint);
+		mc.options.keyJump.setDown(jump);
+		p.setSprinting(sprint && walk);
+	}
+
+	private static void wear(ServerPlayer p, String id) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(id, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(id, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(id, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(id, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, id);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		p.getInventory().clearContent();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		wear(p, suit);
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p) + " suit " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f);
+	}
+
+	/** Before each move: back to the start, mobs cleared, full reactor and integrity, every cooldown ready. */
+	private static void reset(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(40), e -> e != p)) {
+			e.discard();
+		}
+		if (!suit.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))) {
+			wear(p, suit);
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
+		p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		p.resetFallDistance();
+		p.clearFire();
+		com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.clearOilForTests(p);
+		p.setHealth(p.getMaxHealth());
+		p.getInventory().items.replaceAll(st -> ItemStack.EMPTY); // the hand only (clearContent takes the suit off too)
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		for (String k : KEYS) {
+			TonyStark.triggerCooldown(p, suit, k, 1);
+		}
+	}
+
+	private static void husk(ServerPlayer p, double x, double z) {
+		ServerLevel level = p.serverLevel();
+		Husk h = EntityType.HUSK.create(level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+		h.setHealth(400);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		h.setYBodyRot(180f);
+		level.addFreshEntity(h);
+	}
+
+	/** One key edge through the real router (Shift set on the server for the press). */
+	private static void key(Minecraft mc, String slot, boolean shift, boolean pressed) {
+		server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManComicRouter.trigger(p, IronManSuits.byId(suit), slot, pressed);
+			p.setShiftKeyDown(false);
+		});
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("r67_%s_%03d", tag, n)));
+		}
+	}
+
+	/** A camera straight down from (x, y, z) in world coordinates. */
+	private static void camTop(double x, double y, double z) {
+		camPose = null;
+		camAbs = new double[] { x, y, z, 0f, 89.9f };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static double startZ;
+
+	private static boolean cKey, shiftKey;
+
+	/** The client's own C / Shift keys (the real input path: the picker, the ability packets, sneaking). */
+	private static void keys(Minecraft mc) {
+		com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[5].setDown(cKey);
+		mc.options.keyShift.setDown(shiftKey);
+	}
+
+	private static void still(Minecraft mc, String tag, int at) {
+		at(at, () -> shot(mc, String.format("r67_%s_%03d", "still_" + tag, 0)));
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- the new Mk VI look (Pentagon Armor): front and back stills, then a slow turn
+		at(t, () -> {
+			suit = "mark_2";
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, p -> reset(p));
+		});
+		at(t + 6, () -> cam(0f, 3.2f, 1.3f, 1.0f));
+		still(mc, "mk6_skin_front", t + 14);
+		at(t + 16, () -> cam(180f, 3.2f, 1.3f, 1.0f));
+		still(mc, "mk6_skin_back", t + 24);
+		at(t + 26, () -> {
+			cam(0f, 3.4f, 1.3f, 1.0f);
+			yawStep = 4f;
+		});
+		at(t + 116, () -> yawStep = 0f);
+		film(mc, "mk6_skin_turn", t + 26, t + 116);
+		t += 120;
+		// ---- Shift + hold C: the picker (first person, HUD on) -> Suitcase; then the attache fold from outside
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 5f;
+			server(mc, p -> reset(p));
+			firstPerson();
+		});
+		at(t + 8, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 22, () -> com.projecthero.mod.client.ironman.IronManMk5CPicker.onMouseMoved(-90, 0)); // steer left: Suitcase
+		at(t + 34, () -> cKey = false); // let go: pick it
+		at(t + 36, () -> shiftKey = false);
+		film(mc, "mk6_picker_suitcase", t + 6, t + 36);
+		at(t + 38, () -> cam(35f, 4.2f, 1.6f, 1.0f));
+		film(mc, "mk6_attache_fold", t + 38, t + 112);
+		t += 116;
+		// ---- the picker -> Sentry Mode: step out, the suit stays lit and guards (Stay), shooting a husk
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 5f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 4, 9);
+			});
+			firstPerson();
+		});
+		at(t + 8, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 22, () -> com.projecthero.mod.client.ironman.IronManMk5CPicker.onMouseMoved(90, 0)); // steer right: Sentry Mode
+		at(t + 34, () -> cKey = false);
+		at(t + 36, () -> shiftKey = false);
+		film(mc, "mk6_picker_sentry", t + 6, t + 36);
+		at(t + 38, () -> camFixed(-4.5, 2.6, 5.5, 1.0, 1.0, 3.0));
+		film(mc, "mk6_sentry", t + 38, t + 150);
+		t += 154;
+		// ---- Shift+X: the Repulsor Vault -- sidestep out of three husks, the charge left behind bursts on them
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 3f;
+			server(mc, p -> {
+				for (var s : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, new AABB(base).inflate(30))) {
+					s.discard();
+				}
+				reset(p);
+				husk(p, 1.6, 1.2);
+				husk(p, -1.6, 1.0);
+				husk(p, 0, 2.2);
+			});
+		});
+		at(t + 8, () -> camFixed(0.0, 3.2, 8.5, 0.0, 0.8, 0.0));
+		at(t + 16, () -> key(mc, "comic_x", true, true));
+		film(mc, "mk6_repulsor_vault", t + 10, t + 46);
+		t += 50;
+		// ---- Z held to the 6 s overheat: the heat Meter (first person, HUD), the cut-out, the vent and the lockout
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> reset(p));
+			firstPerson();
+		});
+		at(t + 6, () -> key(mc, "comic_z", false, true));
+		at(t + 140, () -> key(mc, "comic_z", false, false));
+		film(mc, "mk6_unibeam_overheat_hud", t + 8, t + 150);
+		t += 154;
+		// ---- the same overheat from outside: the vent at the chest
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> {
+				reset(p);
+				TonyStark.triggerCooldown(p, suit, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCK_KEY, 1);
+			});
+		});
+		at(t + 6, () -> cam(60f, 5.0f, 1.8f, 1.2f));
+		at(t + 10, () -> key(mc, "comic_z", false, true));
+		at(t + 150, () -> key(mc, "comic_z", false, false));
+		film(mc, "mk6_unibeam_overheat", t + 100, t + 150);
+		t += 154;
+		// ---- Mk VII Shift+R: the Pulse Bolt -- the drawn violet orb, its ribbon, curving onto a husk off the crosshair, the impact ring
+		at(t, () -> {
+			suit = "mark_6";
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 3.2, 15);
+			});
+		});
+		at(t + 8, () -> camFixed(9.5, 3.5, 7.5, 0.5, 1.2, 8.0));
+		at(t + 14, () -> key(mc, "comic_r", true, true));
+		film(mc, "mk7_pulse_bolt", t + 10, t + 40);
+		at(t + 44, () -> server(mc, p -> TonyStark.triggerCooldown(p, suit, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.PULSE_ID, 1)));
+		at(t + 46, () -> camFixed(2.0, 2.0, 11.0, 1.5, 1.3, 1.0)); // near the target, looking back at the shooter
+		at(t + 50, () -> key(mc, "comic_r", true, true));
+		film(mc, "mk7_pulse_bolt_close", t + 48, t + 72);
+		t += 76;
+		// ---- Mk VII Shift + hold C (the real keys, sneaking): Sentry Mode, the sentry's homing Pulse Bolts at a far husk
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 3f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -3, 13);
+			});
+		});
+		at(t + 6, () -> cam(130f, 5.5f, 2.2f, 1.0f));
+		at(t + 10, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 26, () -> {
+			cKey = false;
+			shiftKey = false;
+		});
+		at(t + 30, () -> camFixed(5.0, 3.0, -3.0, -1.0, 1.0, 6.0));
+		film(mc, "mk7_shift_hold_c_sentry", t + 8, t + 150);
+		t += 154;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(IronManMk67Harness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, IronManMk67Harness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		keys(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("IMR67_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/IronManMk67HarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the IronManMk67Harness's camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class IronManMk67HarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.IronManMk67Harness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.IronManMk67Harness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

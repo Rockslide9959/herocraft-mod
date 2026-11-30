@@ -98,6 +98,19 @@ public final class PortableDeploy {
 		return FOLD_HOLD.containsKey(player.getUUID());
 	}
 
+	/**
+	 * v0.17.7 Mk VI / Mk VII round (user): suits whose portable form is no longer a Shift+C fold. The Mk VI (mark_2) folds into the
+	 * Stark attache case through its Shift + hold C picker instead of the briefcase, and the Mk VII's (mark_6) backpack
+	 * transformation is gone (its Shift + hold C is Sentry Mode). Their forms stay registered so existing packed items still
+	 * deploy / rack (pose kinds are append-only), but a worn suit never folds back into them.
+	 */
+	public static final java.util.Set<String> NO_SHIFT_C_FOLD = java.util.Set.of("mark_2", "mark_6");
+
+	/** Does Shift+C (held) fold this worn suit into its portable form? */
+	public static boolean foldsOnShiftC(String suitId) {
+		return suitId != null && PortableForms.byId(suitId) != null && !NO_SHIFT_C_FOLD.contains(suitId);
+	}
+
 	// ======================================================================== deploy
 
 	/**
@@ -206,7 +219,7 @@ public final class PortableDeploy {
 			FOLD_HOLD.remove(player.getUUID());
 			return;
 		}
-		if (suit == null || PortableForms.byId(suit.id()) == null || IronManSuitUpManager.inTransition(player)
+		if (suit == null || !foldsOnShiftC(suit.id()) || IronManSuitUpManager.inTransition(player)
 				|| FOLD_HOLD.containsKey(player.getUUID())) {
 			return;
 		}
@@ -231,7 +244,7 @@ public final class PortableDeploy {
 			return;
 		}
 		String worn = IronManArmor.wornSuitId(player);
-		if (!player.isAlive() || !player.isShiftKeyDown() || PortableForms.byId(worn) == null
+		if (!player.isAlive() || !player.isShiftKeyDown() || !foldsOnShiftC(worn)
 				|| IronManSuitUpManager.inTransition(player)) {
 			FOLD_HOLD.remove(player.getUUID());
 			return;

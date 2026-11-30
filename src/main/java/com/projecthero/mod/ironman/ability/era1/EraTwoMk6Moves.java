@@ -53,22 +53,30 @@ import net.minecraft.world.phys.Vec3;
  * weapons have NO cooldown (they cost energy instead, with a tiny fire-rate floor against macro spam), the reactor regenerates
  * faster to feed them, and the flight is quicker with a double-tap-sprint Flight Boost.
  * <pre>
- *   R          Repulsor Blast           14, no cooldown, 6 energy a shot (3-tick fire-rate floor), random hand
- *   Shift+R    Charged Repulsor Blast   hold: 1 s charge -> 28 from both palms, pierces 2; cd 3 s
- *   G          Wrist Lasers             hold: twin wrist lasers along the aim, 6 every 0.25 s, no cooldown, 4 energy a second (BeamClash)
- *   Shift+G    Laser Slice              18 to everything in a 120-degree arc within 6; cd 6 s
- *   Z          Unibeam                  hold: the chest beam, 14 every 0.25 s, pierces, no cooldown, 10 energy a second (BeamClash)
- *   Shift+Z    Repulsor Overcharge      ULTIMATE: 40 to everything within 8, then 6 s of x2 damage on all your weapons; cd 90 s
- *   X          Jet Boost                a fast burst along the aim (flying: a speed kick); cd 2 s
- *   Shift+X    Barrel Roll Dodge        a quick sideways roll (air) / sidestep (ground), 0.3 s of i-frames; cd 3 s
+ *   R          Repulsor Blast           14, cd 0.3 s, 6 energy a shot, random hand
+ *   Shift+R    Charged Repulsor Blast   hold: 1 s charge -> 14 + 14 (right palm, then the left 4 ticks later on the same targets),
+ *                                       pierces 2; cd 3 s
+ *   G          Wrist Lasers             hold: twin wrist lasers along the aim, 6 every 0.25 s, no cooldown, 8 energy a second (BeamClash)
+ *   Shift+G    Laser Slice              20 to everything in a 120-degree arc within 6; cd 6 s
+ *   Z          Unibeam                  hold: the chest beam, 14 every 0.25 s, pierces, no cooldown, 25 energy a second (BeamClash);
+ *                                       held 6 s it OVERHEATS: forced stop, a heat vent, locked out 5 s (a Meter heat bar on the HUD)
+ *   Shift+Z    Repulsor Overcharge      ULTIMATE: 60 to everything within 8, then 6 s of x2 damage on all your weapons; cd 90 s
+ *   X          Jet Dash                 a plain dash along the aim (ground: a 10-block burst, air: a 1.6 b/t kick); cd 2 s -- the
+ *                                       flight boost is the double-tap sprint only
+ *   Shift+X    Repulsor Vault           a repulsor-propelled sidestep (0.25 s of i-frames) that leaves a charged repulsor burst where
+ *                                       you stood: 0.4 s later it goes off, 12 to everything within 3 (never you); cd 4 s
  *   V          Mini Rockets             4 homing shoulder rockets x 8 (marked targets first), no cooldown, 12 energy (10-tick floor)
  *   Shift+V    Targeting System         marks every enemy within 32 for 8 s (private outlines); rockets and repulsors home on them; cd 12 s
- *   C          Turbo Ram                tap: 18, a harder, faster Mk III ram; cd 5 s
+ *   C          Turbo Ram                tap: 20, a harder, faster Mk III ram; cd 5 s
  *   hold C     Reactor Overload         held 1 s: the next hit x2 (the shared overload); cd 20 s
- *   Shift+C    the briefcase fold (unchanged, PortableDeploy)
- *   Flight     25 b/s cruise, 40 sprinting (the Mk III's 20 / 32 +25%), quicker pick-up; double-tap sprint while sprint-flying =
- *              the Flight Boost (x1.6 = 64 b/s, no time limit, 10 energy a second, ends with the sprint flight)
+ *   Shift+hold C  picker: Sentry Mode (the Mk VII's powered Stay / Defense / Follow sentry, IronManSentryEntity) or Suitcase (the
+ *              Mk III / Mk V attache fold, EraOneAttache) -- client IronManMk5CPicker, choice here ({@link #choose})
+ *   Flight     15 b/s cruise, 35 sprinting (the Mk IV's underwater numbers), quicker pick-up; double-tap sprint while sprint-flying =
+ *              the Flight Boost (55 b/s, no time limit, 10 energy a second, ends with the sprint flight)
  * </pre>
+ * Suit look (v0.17.7 Mk VI round, user asked for it explicitly): the PlanetMinecraft skin "Iron Man Model 25 - Pentagon Armor",
+ * https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/ (built by scratchpad/v0177/make_im_suits.js into
+ * textures/armor/mark_2.png; borrowed skins ship publicly).
  * Every number the user sets is a named constant here ({@link IronManComicKit} and {@link IronManSuits} read them). Running state is
  * this class's own map ({@link #clearSessionState} from {@code ServerStateReset}, per player on logout); it holds UUIDs and numbers
  * only, never worlds or entities.
@@ -77,9 +85,9 @@ public final class EraTwoMk6Moves {
 	public static final String SUIT = "mark_2";
 
 	// ------------------------------------------------------------------ passives
-	/** Flight: the Mk III's 20 / 32 b/s, +25%. */
-	public static final double FLIGHT_CRUISE_BPS = 25.0;
-	public static final double FLIGHT_SPRINT_BPS = 40.0;
+	/** v0.17.7 Mk VI round (user): flight on par with the Mk IV underwater -- 15 cruise, 35 sprinting (the Mk III flies 15 / 30). */
+	public static final double FLIGHT_CRUISE_BPS = 15.0;
+	public static final double FLIGHT_SPRINT_BPS = 35.0;
 	/** Flight pick-up (the suit's flight acceleration; the Mk III's is 0.08): quicker take-off, tighter turns. */
 	public static final float FLIGHT_ACCELERATION = 0.11f;
 	/** Reactor: 1400, +6 a second (the old Mk VI regen was 2.5) to feed the no-cooldown weapons. */
@@ -89,8 +97,10 @@ public final class EraTwoMk6Moves {
 	public static final float MELEE = 8f;
 
 	// ------------------------------------------------------------------ Flight Boost (double-tap sprint while sprint-flying)
-	/** The boost's top speed: sprint flight x this (40 x 1.6 = 64 b/s). */
-	public static final double BOOST_MULTIPLIER = 1.6;
+	/** v0.17.7 Mk VI round (user): the boost flies at 55 b/s (the Mk IV's Hydro Boost; the Mk III's boost is 45). */
+	public static final double BOOST_BPS = 55.0;
+	/** The boost's top speed: sprint flight x this (35 x 55/35 = 55 b/s). */
+	public static final double BOOST_MULTIPLIER = BOOST_BPS / FLIGHT_SPRINT_BPS;
 	/** What the boosted flight drains a second instead of the sprint-flight 4. */
 	public static final float BOOST_ENERGY_PER_SECOND = 10f;
 	/** Two presses of the sprint key within this many ticks (client). */
@@ -102,15 +112,20 @@ public final class EraTwoMk6Moves {
 	public static final String REPULSOR_ID = "e2mk6_repulsor";
 	public static final float REPULSOR_DAMAGE = 14f;
 	public static final float REPULSOR_ENERGY = 6f;
-	/** No cooldown -- only this fire-rate floor between shots (3 ticks, ~6.7 shots a second), against macro spam. */
-	public static final int REPULSOR_MIN_INTERVAL_TICKS = 3;
+	/** v0.17.7 Mk VI round (user): a 0.3 s cooldown (the kit's, shown on the HUD). */
+	public static final int REPULSOR_COOLDOWN_TICKS = 6;
+	/** The same 0.3 s as a fire-rate floor in the move code (a shot fired outside the router still can't come faster). */
+	public static final int REPULSOR_MIN_INTERVAL_TICKS = REPULSOR_COOLDOWN_TICKS;
 	public static final double REPULSOR_RANGE = 40.0;
 	public static final double REPULSOR_WIDTH = 0.6;
 	public static final double REPULSOR_KNOCK = 0.9;
 	/** A marked target within this many degrees of the crosshair pulls repulsor shots onto it. */
 	public static final double MARK_HOMING_DEG = 20.0;
 	public static final String CHARGED_ID = "e2mk6_charged_repulsor";
+	/** v0.17.7 Mk VI round (user): 28 in total as two hits of 14 -- the right palm's bolt now, the left palm's a moment later. */
 	public static final float CHARGED_DAMAGE = 28f;
+	public static final int CHARGED_HITS = 2;
+	public static final int CHARGED_SECOND_DELAY_TICKS = 4;
 	public static final int CHARGE_TICKS = 20;
 	/** A hold this long fires by itself; let go before {@link #CHARGE_TICKS} = scaled down to half. */
 	public static final int CHARGE_MAX_HOLD_TICKS = 60;
@@ -125,7 +140,8 @@ public final class EraTwoMk6Moves {
 	public static final String LASERS_ID = "e2mk6_wrist_lasers";
 	public static final float LASER_DAMAGE = 6f;
 	public static final int LASER_PULSE_TICKS = 5;
-	public static final float LASER_ENERGY_PER_SECOND = 4f;
+	/** v0.17.7 Mk VI round (user: drain more): 8 a second (was 4). */
+	public static final float LASER_ENERGY_PER_SECOND = 8f;
 	public static final double LASER_RANGE = 28.0;
 	public static final double LASER_WIDTH = 0.45;
 	/** How far either side of the eye line each wrist sits. */
@@ -135,7 +151,7 @@ public final class EraTwoMk6Moves {
 	/** The held twin lasers' beam kind ({@code IronManBeamPayload}; drawn thin and red, hidden in a beam clash). */
 	public static final int BEAM_LASER = 22;
 	public static final String SLICE_ID = "e2mk6_laser_slice";
-	public static final float SLICE_DAMAGE = 18f;
+	public static final float SLICE_DAMAGE = 20f;
 	public static final double SLICE_RADIUS = 6.0;
 	public static final double SLICE_ARC_DEG = 120.0;
 	public static final double SLICE_KNOCK = 0.8;
@@ -146,14 +162,22 @@ public final class EraTwoMk6Moves {
 	public static final String UNIBEAM_ID = "e2mk6_unibeam";
 	public static final float UNIBEAM_DAMAGE = 14f;
 	public static final int UNIBEAM_PULSE_TICKS = 5;
-	public static final float UNIBEAM_ENERGY_PER_SECOND = 10f;
+	/** v0.17.7 Mk VI round (user: "increase its drain a lot"): 25 a second (was 10). */
+	public static final float UNIBEAM_ENERGY_PER_SECOND = 25f;
+	/** Held this long the Unibeam OVERHEATS: a forced stop, a heat vent and a {@link #UNIBEAM_LOCKOUT_TICKS} lockout. */
+	public static final int UNIBEAM_MAX_HOLD_TICKS = 6 * 20;
+	public static final int UNIBEAM_LOCKOUT_TICKS = 5 * 20;
+	/** Synced ({@code abilityReadyAt}, {@code mark_2/<key>} = the tick it started) while it fires: the HUD's heat Meter. */
+	public static final String UNIBEAM_HEAT_KEY = "e2mk6_unibeam_heat";
+	/** The lockout's cooldown key (its own, so the HUD's Z box shows the vent timer). */
+	public static final String UNIBEAM_LOCK_KEY = "e2mk6_unibeam_overheat";
 	public static final double UNIBEAM_RANGE = 32.0;
 	public static final double UNIBEAM_WIDTH = 1.0;
 	public static final double UNIBEAM_KNOCK = 0.25;
 	public static final float UNIBEAM_CLASH_POWER = 1.5f;
 	public static final int UNIBEAM_COLOUR = 0xBFEFFF;
 	public static final String OVERCHARGE_ID = "e2mk6_overcharge";
-	public static final float OVERCHARGE_DAMAGE = 40f;
+	public static final float OVERCHARGE_DAMAGE = 60f;
 	public static final double OVERCHARGE_RADIUS = 8.0;
 	public static final double OVERCHARGE_KNOCK = 1.8;
 	/** After the blast: this long of x{@link #OVERCHARGE_MULTIPLIER} on every hit you deal. */
@@ -164,26 +188,35 @@ public final class EraTwoMk6Moves {
 	/** Synced ({@code abilityReadyAt}, {@code mark_2/<key>} = the tick it ends) for the HUD timer and the glow. */
 	public static final String OVERCHARGE_KEY = "e2mk6_overcharge_until";
 
-	// ------------------------------------------------------------------ X: Jet Boost / Barrel Roll Dodge
+	// ------------------------------------------------------------------ X: Jet Dash / Repulsor Vault
+	/** v0.17.7 Mk VI round (user: "X becomes a plain dash"): the id is kept so old bindings / cooldowns still resolve. */
 	public static final String JET_BOOST_ID = "e2mk6_jet_boost";
 	public static final double JET_BOOST_BLOCKS = 10.0;
 	public static final int JET_BOOST_COOLDOWN_TICKS = 2 * 20;
 	public static final float JET_BOOST_ENERGY = 8f;
-	/** Flying: a kick along the aim plus 1 s at x1.5 flight speed. */
-	public static final double JET_BOOST_FLY_KICK = 1.6;
-	public static final int JET_BOOST_FLY_TICKS = 20;
-	public static final double JET_BOOST_FLY_MULTIPLIER = 1.5;
-	public static final String JET_KICK_KEY = "e2mk6_jet_kick";
-	public static final String ROLL_ID = "e2mk6_barrel_roll";
+	/** In the air / flying: a kick along the aim at this speed -- nothing else (no flight speed bonus: the boost is the double tap). */
+	public static final double JET_DASH_AIR_SPEED = 1.6;
+	/**
+	 * v0.17.7 Mk VI round (user: "Shift+X becomes a combat movement ability, replacing Barrel Roll"; my design): the REPULSOR VAULT --
+	 * both palms fire down and to the side, throwing you clear (a sidestep on the ground, a sideways kick in the air) with
+	 * {@link #VAULT_IFRAME_TICKS} of i-frames, and the charge they leave where you stood goes off {@link #VAULT_BURST_DELAY_TICKS}
+	 * later: {@link #VAULT_BURST_DAMAGE} to everything within {@link #VAULT_BURST_RADIUS} of that spot, knocked away (never you).
+	 * Dodge out of a swarm and the swarm takes the hit.
+	 */
+	public static final String ROLL_ID = "e2mk6_repulsor_vault";
 	/** In the air: thrown sideways at this speed (forward motion kept); on the ground a sidestep at the other with a small hop. */
 	public static final double ROLL_AIR_SPEED = 1.4;
-	public static final double ROLL_GROUND_SPEED = 1.0;
-	public static final double ROLL_GROUND_HOP = 0.2;
-	/** 0.3 s of i-frames from the start of the roll (nothing hurts you). */
-	public static final int ROLL_IFRAME_TICKS = 6;
+	public static final double ROLL_GROUND_SPEED = 1.1;
+	public static final double ROLL_GROUND_HOP = 0.25;
+	/** 0.25 s of i-frames from the start of the vault (nothing hurts you). */
+	public static final int ROLL_IFRAME_TICKS = 5;
 	public static final int ROLL_POSE_TICKS = 10;
-	public static final int ROLL_COOLDOWN_TICKS = 3 * 20;
-	public static final float ROLL_ENERGY = 8f;
+	public static final int ROLL_COOLDOWN_TICKS = 4 * 20;
+	public static final float ROLL_ENERGY = 12f;
+	public static final int VAULT_BURST_DELAY_TICKS = 8;
+	public static final float VAULT_BURST_DAMAGE = 12f;
+	public static final double VAULT_BURST_RADIUS = 3.0;
+	public static final double VAULT_BURST_KNOCK = 1.0;
 
 	// ------------------------------------------------------------------ V: Mini Rockets / Targeting System
 	public static final String ROCKETS_ID = "e2mk6_mini_rockets";
@@ -207,7 +240,7 @@ public final class EraTwoMk6Moves {
 	// ------------------------------------------------------------------ C: Turbo Ram (tap) / Reactor Overload (hold)
 	public static final String RAM_ID = "e2mk6_turbo_ram";
 	public static final String OVERLOAD_ID = "e2mk6_reactor_overload";
-	public static final float TURBO_RAM_DAMAGE = 18f;
+	public static final float TURBO_RAM_DAMAGE = 20f;
 	public static final int TURBO_RAM_COOLDOWN_TICKS = 5 * 20;
 	public static final float TURBO_RAM_ENERGY = 15f;
 	public static final double TURBO_RAM_AIR_BLOCKS = 12.0;
@@ -219,6 +252,17 @@ public final class EraTwoMk6Moves {
 	public static final int OVERLOAD_HOLD_TICKS = 20;
 	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
 	public static final float OVERLOAD_ENERGY = 50f;
+
+	// ------------------------------------------------------------------ Shift + hold C: the picker (Sentry Mode / Suitcase)
+	/** Picker choices (IronManActionPayload MK6_SUITCASE / MK6_SENTRY). */
+	public static final int PICK_SUITCASE = 0;
+	public static final int PICK_SENTRY = 1;
+
+	// ------------------------------------------------------------------ the sentry's guns (IronManSentryEntity, the shared mode sentry)
+	/** A Repulsor Blast every this many ticks; a Mini Rocket volley at a target past {@link #SENTRY_ROCKET_MIN_RANGE} every this many. */
+	public static final int SENTRY_REPULSOR_TICKS = 30;
+	public static final int SENTRY_ROCKET_TICKS = 80;
+	public static final double SENTRY_ROCKET_MIN_RANGE = 6.0;
 
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(1f, 0.15f, 0.1f), 1.0f);
 	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.1f);
@@ -250,6 +294,15 @@ public final class EraTwoMk6Moves {
 		boolean cOverloadDone;
 		long iframesUntil;
 		boolean rollLeft;
+		// the Charged Repulsor's second (left palm) hit
+		long secondAt;
+		float secondDamage;
+		boolean secondFull;
+		Vec3 secondDir;
+		final List<Integer> secondIds = new ArrayList<>();
+		// the Repulsor Vault's burst left behind
+		Vec3 vaultAt;
+		long vaultBoomAt;
 	}
 
 	private static final Map<UUID, S> STATE = new HashMap<>();
@@ -438,10 +491,15 @@ public final class EraTwoMk6Moves {
 	}
 
 	/**
-	 * The piercing two-palm bolt: the first {@link #CHARGED_PIERCE} on the line take {@code dmg} each; drawn as one beam from each
-	 * palm meeting where it stops. Returns the hits. Public for the tests.
+	 * v0.17.7 Mk VI round (user: "both hits land on the target, 28 total, like the Mark 2's two-palm double hit"): the piercing
+	 * charged bolt as TWO hits -- the right palm's bolt now (the first {@link #CHARGED_PIERCE} on the line take {@code dmg} /
+	 * {@link #CHARGED_HITS}, no knockback), the left palm's {@link #CHARGED_SECOND_DELAY_TICKS} later onto the same targets
+	 * wherever they are (the hurt cooldown cleared so it always lands, with the knockback). Returns the first bolt's hits. Public
+	 * for the tests.
 	 */
 	public static List<LivingEntity> chargedBolt(ServerPlayer p, Vec3 from, Vec3 dir, float dmg, boolean full) {
+		float each = dmg / CHARGED_HITS;
+		Vec3[] palms = EraOneMk2Moves.chargedPalms(p);
 		double len = EraOneMk34Access.wallDistance(p, from, dir, CHARGED_RANGE);
 		List<LivingEntity> line = new ArrayList<>(EraOneMk34Access.along(p, from, from.add(dir.scale(len)), CHARGED_WIDTH));
 		line.removeIf(e -> e instanceof com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity);
@@ -449,24 +507,67 @@ public final class EraTwoMk6Moves {
 		double drawn = hits.size() >= CHARGED_PIERCE ? EraOneMk34Access.centre(hits.get(hits.size() - 1)).distanceTo(from) : len;
 		Vec3 end = from.add(dir.scale(drawn));
 		ServerLevel level = EraOneMk34Access.level(p);
-		for (Vec3 palm : EraOneMk2Moves.chargedPalms(p)) {
-			Vec3 to = end.subtract(palm);
-			double l = to.length();
-			if (l > 1.0e-3) {
-				EraOneMk34Access.beam(p, palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
-			}
-			level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
-			level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 6, 0.05, 0.05, 0.05, 0.08);
+		Vec3 palm = palms[0];
+		Vec3 to = end.subtract(palm);
+		double l = to.length();
+		if (l > 1.0e-3) {
+			EraOneMk34Access.beam(p, palm, to.scale(1.0 / l), l, full ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
 		}
+		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.END_ROD, palm.x, palm.y, palm.z, 6, 0.05, 0.05, 0.05, 0.08);
 		for (LivingEntity e : hits) {
-			if (EraOneMk34Access.hit(p, e, dmg)) {
-				EraOneMk34Access.shove(e, from, full ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
-			}
+			EraOneMk34Access.hit(p, e, each);
 			Vec3 c = EraOneMk34Access.centre(e);
 			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
 		}
+		S s = of(p);
+		s.secondAt = p.level().getGameTime() + CHARGED_SECOND_DELAY_TICKS;
+		s.secondDamage = each;
+		s.secondFull = full;
+		s.secondDir = dir;
+		s.secondIds.clear();
+		for (LivingEntity e : hits) {
+			s.secondIds.add(e.getId());
+		}
 		return hits;
+	}
+
+	/** The Charged Repulsor's second hit (the left palm): the other half onto the first bolt's targets, knocked back. */
+	static void chargedSecond(ServerPlayer p, S s) {
+		s.secondAt = 0L;
+		if (!p.isAlive()) {
+			s.secondIds.clear();
+			return;
+		}
+		Vec3 palm = EraOneMk2Moves.chargedPalms(p)[1];
+		ServerLevel level = EraOneMk34Access.level(p);
+		int landed = 0;
+		for (int id : s.secondIds) {
+			if (!(level.getEntity(id) instanceof LivingEntity e) || !e.isAlive() || e.distanceTo(p) > CHARGED_RANGE + 4.0) {
+				continue;
+			}
+			Vec3 c = EraOneMk34Access.centre(e);
+			Vec3 to = c.subtract(palm);
+			double l = to.length();
+			if (l > 1.0e-3) {
+				EraOneMk34Access.beam(p, palm, to.scale(1.0 / l), l, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
+			}
+			e.invulnerableTime = 0; // a separate hit a few ticks after the first, never eaten by its hurt cooldown
+			if (EraOneMk34Access.hit(p, e, s.secondDamage)) {
+				EraOneMk34Access.shove(e, palm, s.secondFull ? CHARGED_KNOCK : CHARGED_KNOCK * 0.6, 0.2);
+			}
+			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.3, 0.3, 0.2);
+			landed++;
+		}
+		if (landed == 0 && s.secondDir != null) {
+			double len = EraOneMk34Access.wallDistance(p, palm, s.secondDir, CHARGED_RANGE);
+			EraOneMk34Access.beam(p, palm, s.secondDir, len, s.secondFull ? 0.8 : 0.55, true, EraOneMk34Access.BEAM_CHARGED, 0f, 0);
+		}
+		s.secondIds.clear();
+		level.sendParticles(ParticleTypes.FLASH, palm.x, palm.y, palm.z, 1, 0, 0, 0, 0);
+		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_CHARGED_BLAST, 0.9f, s.secondFull ? 0.95f : 1.2f);
 	}
 
 	// ================================================================== G: Wrist Lasers (HOLD) / Laser Slice
@@ -591,7 +692,7 @@ public final class EraTwoMk6Moves {
 		S s = of(p);
 		if (!pressed) {
 			if (s.unibeamHeld) {
-				s.unibeamHeld = false;
+				stopUnibeam(p, s);
 				IronManSounds.play(p, IronManSounds.UNIBEAM_END, 0.9f, 1.1f);
 			}
 			return false;
@@ -599,8 +700,16 @@ public final class EraTwoMk6Moves {
 		if (s.unibeamHeld) {
 			return false;
 		}
+		if (!TonyStark.abilityReady(p, SUIT, UNIBEAM_LOCK_KEY)) {
+			// still venting after an overheat
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e2mk6.unibeam_venting",
+					String.format(Locale.ROOT, "%.1f", TonyStark.abilityCooldownRemaining(p, SUIT, UNIBEAM_LOCK_KEY) / 20.0f))
+					.withStyle(ChatFormatting.GOLD), true);
+			return false;
+		}
 		s.unibeamHeld = true;
 		s.unibeamStart = p.level().getGameTime();
+		syncKey(p, UNIBEAM_HEAT_KEY, s.unibeamStart);
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK6_UNIBEAM, 6);
 		EraOneMk34Access.sound(p, IronManSounds.UNIBEAM_CHARGE, 1.0f, 1.15f);
 		Vec3 c = EraOneMk34Access.chest(p);
@@ -614,8 +723,12 @@ public final class EraTwoMk6Moves {
 			return; // the press already ran this tick's step
 		}
 		s.unibeamLast = now;
+		if (now - s.unibeamStart >= UNIBEAM_MAX_HOLD_TICKS) {
+			overheat(p, s);
+			return;
+		}
 		if (now != s.unibeamStart && !IronManEraOne.drainTick(p, mk6(), UNIBEAM_ID)) {
-			s.unibeamHeld = false;
+			stopUnibeam(p, s);
 			IronManSounds.play(p, IronManSounds.UNIBEAM_END, 0.9f, 1.0f);
 			return;
 		}
@@ -643,6 +756,43 @@ public final class EraTwoMk6Moves {
 	public static boolean unibeaming(ServerPlayer p) {
 		S s = peek(p);
 		return s != null && s.unibeamHeld;
+	}
+
+	private static void stopUnibeam(ServerPlayer p, S s) {
+		s.unibeamHeld = false;
+		syncKey(p, UNIBEAM_HEAT_KEY, null);
+	}
+
+	/**
+	 * Held {@link #UNIBEAM_MAX_HOLD_TICKS}: the chest reactor OVERHEATS -- the beam cuts out, the chest vents steam and sparks with a
+	 * hiss, and the Unibeam is locked for {@link #UNIBEAM_LOCKOUT_TICKS} (its own cooldown key, shown on the Z box).
+	 */
+	static void overheat(ServerPlayer p, S s) {
+		stopUnibeam(p, s);
+		TonyStark.triggerCooldown(p, SUIT, UNIBEAM_LOCK_KEY, UNIBEAM_LOCKOUT_TICKS);
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 c = EraOneMk34Access.chest(p);
+		Vec3 look = p.getLookAngle();
+		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 18, 0.25, 0.25, 0.25, 0.08);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 10, 0.2, 0.3, 0.2, 0.04);
+		level.sendParticles(ParticleTypes.LAVA, c.x + look.x * 0.3, c.y, c.z + look.z * 0.3, 4, 0.15, 0.1, 0.15, 0.0);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 16, 0.3, 0.3, 0.3, 0.12);
+		EraOneMk34Access.pose(p, IronManAbilityFx.MK6_OVERLOAD_CHARGE, 12);
+		EraOneMk34Access.sound(p, SoundEvents.FIRE_EXTINGUISH, 1.0f, 0.7f);
+		IronManSounds.play(p, SoundEvents.LAVA_EXTINGUISH, 0.9f, 0.9f);
+		IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.7f, 1.2f);
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.e2mk6.unibeam_overheat", UNIBEAM_LOCKOUT_TICKS / 20)
+				.withStyle(ChatFormatting.RED), true);
+	}
+
+	/** Either side (the HUD's heat Meter): the tick the Unibeam started firing, or 0 when it is not. */
+	public static long unibeamHeatSince(TonyStarkState state) {
+		return state == null ? 0L : state.abilityReadyAt.getOrDefault(SUIT + "/" + UNIBEAM_HEAT_KEY, 0L);
+	}
+
+	/** Gametests: is the Unibeam locked out (venting after an overheat)? */
+	public static boolean unibeamLocked(ServerPlayer p) {
+		return !TonyStark.abilityReady(p, SUIT, UNIBEAM_LOCK_KEY);
 	}
 
 	/** Shift+Z: the reactor blast ({@link #OVERCHARGE_DAMAGE} within {@link #OVERCHARGE_RADIUS}), then the x2 window. */
@@ -711,13 +861,17 @@ public final class EraTwoMk6Moves {
 		return AbilityHelpers.ballisticLaunch(dir.normalize(), JET_BOOST_BLOCKS, grounded);
 	}
 
+	/**
+	 * X: the Jet Dash -- a plain dash along the aim. On the ground the 10-block burst ({@link #jetBoostVelocity}); in the air or
+	 * flying a {@link #JET_DASH_AIR_SPEED} kick. v0.17.7 Mk VI round (user): it no longer boosts the flight speed (the Flight Boost
+	 * is the double-tap sprint only).
+	 */
 	private static boolean jetBoost(ServerPlayer p) {
 		boolean flying = IronManFlight.isFlying(p);
-		if (flying) {
-			TonyStark.triggerCooldown(p, SUIT, JET_KICK_KEY, JET_BOOST_FLY_TICKS);
-			EraOneMk34Access.launch(p, p.getLookAngle().scale(JET_BOOST_FLY_KICK));
+		if (flying || !p.onGround()) {
+			EraOneMk34Access.launch(p, p.getLookAngle().normalize().scale(JET_DASH_AIR_SPEED));
 		} else {
-			EraOneMk34Access.launch(p, jetBoostVelocity(p.getLookAngle(), p.onGround()));
+			EraOneMk34Access.launch(p, jetBoostVelocity(p.getLookAngle(), true));
 		}
 		p.resetFallDistance();
 		ServerLevel level = EraOneMk34Access.level(p);
@@ -745,8 +899,10 @@ public final class EraTwoMk6Moves {
 	}
 
 	/**
-	 * Shift+X: in the air a quick sideways barrel roll ({@link #ROLL_AIR_SPEED}, forward motion kept), on the ground a sidestep
-	 * ({@link #ROLL_GROUND_SPEED} with a small hop) -- and {@link #ROLL_IFRAME_TICKS} of i-frames from the start.
+	 * Shift+X: the REPULSOR VAULT (my design for the user's "combat movement ability" replacing the Barrel Roll). Both palms fire down
+	 * and to the side: in the air a sideways kick ({@link #ROLL_AIR_SPEED}, forward motion kept), on the ground a sidestep
+	 * ({@link #ROLL_GROUND_SPEED} with a hop) -- {@link #ROLL_IFRAME_TICKS} of i-frames from the start -- and the charge they leave where
+	 * you stood goes off {@link #VAULT_BURST_DELAY_TICKS} later ({@link #vaultBurst}).
 	 */
 	private static boolean barrelRoll(ServerPlayer p) {
 		S s = of(p);
@@ -757,16 +913,72 @@ public final class EraTwoMk6Moves {
 		Vec3 v = p.getDeltaMovement();
 		Vec3 out = grounded ? side.scale(ROLL_GROUND_SPEED).add(0, ROLL_GROUND_HOP, 0)
 				: new Vec3(v.x * 0.6, v.y * 0.6, v.z * 0.6).add(side.scale(ROLL_AIR_SPEED));
+		Vec3 spot = p.position().add(0, 0.6, 0);
 		EraOneMk34Access.launch(p, out);
-		s.iframesUntil = p.level().getGameTime() + ROLL_IFRAME_TICKS;
+		long now = p.level().getGameTime();
+		s.iframesUntil = now + ROLL_IFRAME_TICKS;
+		s.vaultAt = spot;
+		s.vaultBoomAt = now + VAULT_BURST_DELAY_TICKS;
 		p.resetFallDistance();
 		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 c = p.position().add(0, 0.9, 0);
-		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 8, 0.3, 0.3, 0.3, 0.05);
+		// the palms' push-off: a flash at the feet on the side you left, a small blue-white ring on the ground
+		level.sendParticles(ParticleTypes.FLASH, spot.x, spot.y, spot.z, 1, 0, 0, 0, 0);
+		level.sendParticles(BLUE, spot.x, spot.y, spot.z, 12, 0.25, 0.2, 0.25, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, spot.x, spot.y, spot.z, 6, 0.1, 0.1, 0.1, 0.04);
+		EraOneMk34Access.ring(level, p.position().add(0, 0.1, 0), 0.8, ParticleTypes.ELECTRIC_SPARK, 12);
 		EraOneMk34Access.pose(p, left ? IronManAbilityFx.MK6_BARREL_ROLL_LEFT : IronManAbilityFx.MK6_BARREL_ROLL, ROLL_POSE_TICKS);
-		EraOneMk34Access.sound(p, IronManSounds.DASH, 0.9f, 1.4f);
+		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_BLAST, 0.8f, 1.5f);
 		IronManSounds.play(p, IronManSounds.THRUSTER, 0.7f, 1.5f);
+		IronManSounds.play(p, IronManSounds.REPULSOR_CHARGE, 0.6f, 1.7f);
 		return true;
+	}
+
+	/** The vault's charge, ticking down where you stood: a pulsing glow, then the burst. */
+	private static void tickVault(ServerPlayer p, S s, long now) {
+		if (s.vaultAt == null) {
+			return;
+		}
+		Vec3 at = s.vaultAt;
+		if (now < s.vaultBoomAt) {
+			ServerLevel level = EraOneMk34Access.level(p);
+			level.sendParticles(BLUE, at.x, at.y, at.z, 3, 0.12, 0.12, 0.12, 0.0);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0.03);
+			return;
+		}
+		s.vaultAt = null;
+		vaultBurst(p, at);
+	}
+
+	/**
+	 * The Repulsor Vault's burst at {@code at}: {@link #VAULT_BURST_DAMAGE} to everything within {@link #VAULT_BURST_RADIUS}, knocked
+	 * away from it; never the wearer (the shared {@code around} skips him). Returns how many it hit. Public for the tests.
+	 */
+	public static int vaultBurst(ServerPlayer p, Vec3 at) {
+		ServerLevel level = EraOneMk34Access.level(p);
+		int n = 0;
+		for (LivingEntity e : EraOneMk34Access.around(p, at, VAULT_BURST_RADIUS)) {
+			if (e == p) {
+				continue;
+			}
+			if (EraOneMk34Access.hit(p, e, VAULT_BURST_DAMAGE)) {
+				EraOneMk34Access.shove(e, at, VAULT_BURST_KNOCK, 0.35);
+			}
+			n++;
+		}
+		level.sendParticles(ParticleTypes.FLASH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 24, 0.2, 0.2, 0.2, 0.25);
+		level.sendParticles(BLUE, at.x, at.y, at.z, 20, 0.6, 0.4, 0.6, 0.0);
+		EraOneMk34Access.ring(level, at.add(0, -0.5, 0), VAULT_BURST_RADIUS, ParticleTypes.END_ROD, 28);
+		EraOneMk34Access.ring(level, at.add(0, -0.5, 0), VAULT_BURST_RADIUS * 0.5, ParticleTypes.ELECTRIC_SPARK, 16);
+		EraOneMk34Access.soundAt(level, at, IronManSounds.ENERGY_IMPACT, 1.0f, 0.9f);
+		EraOneMk34Access.soundAt(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.6f);
+		return n;
+	}
+
+	/** Gametests: is a vault charge waiting to go off? */
+	public static boolean vaultPending(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.vaultAt != null;
 	}
 
 	/** Are the roll's i-frames up for {@code p}? */
@@ -1065,21 +1277,15 @@ public final class EraTwoMk6Moves {
 				&& boostOn(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null)) && wearing(p);
 	}
 
-	/** The client flight's speed multiplier for {@code suitId}: the boost (sprint flight only) times a flying Jet Boost's kick. */
+	/**
+	 * The client flight's speed multiplier for {@code suitId}: the Flight Boost (sprint flight only). v0.17.7 Mk VI round (user): the X
+	 * dash no longer adds a flight speed kick.
+	 */
 	public static double flightSpeedMultiplier(Player p, TonyStarkState state, String suitId, boolean sprinting) {
 		if (state == null || !SUIT.equals(suitId)) {
 			return 1.0;
 		}
-		double m = sprinting && boostOn(state) ? BOOST_MULTIPLIER : 1.0;
-		if (state.abilityReadyAt.getOrDefault(SUIT + "/" + JET_KICK_KEY, 0L) > p.level().getGameTime()) {
-			m *= JET_BOOST_FLY_MULTIPLIER;
-		}
-		return m;
-	}
-
-	/** Either side (the shared flight look): is a flying Jet Boost's kick running? */
-	public static boolean jetKicking(TonyStarkState state, String suitId, long gameTime) {
-		return state != null && SUIT.equals(suitId) && state.abilityReadyAt.getOrDefault(SUIT + "/" + JET_KICK_KEY, 0L) > gameTime;
+		return sprinting && boostOn(state) ? BOOST_MULTIPLIER : 1.0;
 	}
 
 	/** The boosted top speed, blocks a second (sprint flight x the boost). */
@@ -1164,10 +1370,16 @@ public final class EraTwoMk6Moves {
 	static void tick(ServerPlayer p, S s, boolean active) {
 		long now = p.level().getGameTime();
 		tickBoost(p, active);
+		if (s.secondAt != 0L && now >= s.secondAt) {
+			chargedSecond(p, s); // the Charged Repulsor's left-palm hit lands even if the suit just came off
+		}
+		tickVault(p, s, now);
 		if (!active) {
 			s.chargeStart = 0L;
 			s.lasersHeld = false;
-			s.unibeamHeld = false;
+			if (s.unibeamHeld) {
+				stopUnibeam(p, s);
+			}
 			s.ramming = false;
 			s.cHeld = false;
 		} else {
@@ -1214,5 +1426,69 @@ public final class EraTwoMk6Moves {
 	/** The suit the moves belong to (gametests). */
 	public static IronManSuit suit() {
 		return mk6();
+	}
+
+	// ================================================================== Shift + hold C: the picker
+
+	/** Does Shift+C on this suit belong to the client picker (no fold hold on the server)? */
+	public static boolean ownsShiftC(String suitId) {
+		return SUIT.equals(suitId);
+	}
+
+	/**
+	 * v0.17.7 Mk VI round (user): a choice from the Shift + hold C picker (client {@code IronManMk5CPicker}, re-checked here).
+	 * {@link #PICK_SUITCASE}: the Mk III / Mk V attache fold ({@link EraOneAttache#beginFold}; {@code mark_2} is in
+	 * {@link EraOneAttache#ATTACHE_FOLD}). {@link #PICK_SENTRY}: step out and leave the suit standing as the powered Stay / Defense /
+	 * Follow sentry ({@code IronManSentryEntity}, the Mk VII's rules with this suit's guns). True when it went through.
+	 */
+	public static boolean choose(ServerPlayer p, int choice) {
+		if (!p.isAlive() || !wearing(p) || com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p)
+				|| EraOneAttache.foldAnimating(p) || EraOneAttache.unfolding(p)) {
+			return false;
+		}
+		S s = of(p);
+		if (s.unibeamHeld) {
+			stopUnibeam(p, s);
+		}
+		s.lasersHeld = false;
+		s.chargeStart = 0L;
+		return switch (choice) {
+			case PICK_SUITCASE -> EraOneAttache.beginFold(p);
+			case PICK_SENTRY -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p) != null;
+			default -> false;
+		};
+	}
+
+	// ================================================================== the sentry's guns (IronManSentryEntity, the shared mode sentry)
+
+	/** The sentry's Repulsor Blast at {@code t} from {@code origin} (the sentry draws the beam): {@link #REPULSOR_DAMAGE}, credited to its owner. */
+	public static void sentryRepulsor(ServerPlayer owner, Vec3 origin, LivingEntity t) {
+		Vec3 end = EraOneMk34Access.centre(t);
+		if (EraOneMk34Access.hit(owner, t, REPULSOR_DAMAGE)) {
+			EraOneMk34Access.shove(t, origin, REPULSOR_KNOCK, 0.2);
+		}
+		owner.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 10, 0.3, 0.3, 0.3, 0.05);
+	}
+
+	/**
+	 * The sentry's Mini Rocket volley: {@link #ROCKET_COUNT} shoulder rockets x {@link #ROCKET_DAMAGE}, all locked on {@code t},
+	 * launched from the sentry's shoulders ({@code shoulders} left / right of {@code origin}, the same exact-blast rockets as V).
+	 * Returns the rockets launched. Public for the tests.
+	 */
+	public static int sentryRockets(ServerPlayer owner, Vec3 origin, Vec3 right, LivingEntity t) {
+		ServerLevel level = owner.serverLevel();
+		for (int i = 0; i < ROCKET_COUNT; i++) {
+			Vec3 from = origin.add(right.scale(i % 2 == 0 ? 0.35 : -0.35)).add(0, 0.25 + 0.1 * (i / 2), 0);
+			Vec3 at = EraOneMk34Access.centre(t).subtract(from).normalize();
+			Vec3 dir = at.add(right.scale((i % 2 == 0 ? 0.08 : -0.08) * (1 + i / 2))).add(0, 0.08, 0).normalize();
+			IronManMissileEntity m = EraOneMk34Access.missile(owner, from, dir, ROCKET_SPEED, ROCKET_DAMAGE, 0f, 0f).withExactBlast()
+					.withoutTerrain().ignoringIframes();
+			m.setPos(from.x, from.y, from.z);
+			m.setDeltaMovement(dir.scale(ROCKET_SPEED));
+			m.withTarget(t);
+			EraOneMk34Access.spawn(owner, m);
+			level.sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 4, 0.05, 0.05, 0.05, 0.02);
+		}
+		return ROCKET_COUNT;
 	}
 }

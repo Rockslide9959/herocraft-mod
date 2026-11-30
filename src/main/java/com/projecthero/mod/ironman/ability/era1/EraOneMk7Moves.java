@@ -61,8 +61,10 @@ import net.minecraft.world.phys.Vec3;
  * {@code e2mk7_*}). The user's rule: it hits harder than the Mk VI but drains more -- every number is above the Mk VI's (Repulsor
  * 14 / Laser Slice 18 / Overcharge 40) and every energy cost is about 1.5x the Mk VI / Mk III equivalent, flight included.
  * <pre>
- *   R        Repulsor Blast      17, cd 0.5 s, a random palm
- *   Shift+R  Pulse Bolt          a slow glowing plasma bolt: 10 at point blank growing to 28 at 30 blocks travelled
+ *   R        Repulsor Blast      17, cd 0.3 s, a random palm
+ *   Shift+R  Pulse Bolt          a slow glowing violet-white plasma orb (drawn: IronManPulseBoltClient) that homes gently on the
+ *                                target nearest the crosshair (a max turn rate, so it can be dodged); 10 at point blank growing to
+ *                                28 at 50 blocks travelled, range 50
  *   G        Tri-Beam Unibeam    HOLD: the triangular chest beam, 22 a damage tick (every 0.5 s), pierces; heavy drain; BeamClash
  *   Shift+G  Energy Redirect     fires the whole Absorb bar as one blast (damage = what is stored, up to 50) and empties it
  *   X        Afterburner Dash    a fast boost where you look; 22 to the first thing you ram
@@ -71,8 +73,9 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+Z  Pulse Barrage       6 pulse bolts fanned at the aim, each the Pulse Bolt's distance scaling at 60%
  *   V        Weapon module       deploy / retract the equipped module (15 to deploy, 1.5 a second while out)
  *   Shift+V  Cycle module        Blades -> Energy Shield -> Tractor Beam (swaps a deployed one in place)
- *   C        Sentry Mode         tap: step out; the suit stays powered (Stay / Follow / Defense) -- IronManSentryEntity
- *   hold C   Reactor Overload    held 1 s: the next hit x2 (the shared Era I overload)
+ *   hold C   Reactor Overload    held 1 s: the next hit x2 (the shared Era I overload); a tap does nothing
+ *   Shift + hold C  Sentry Mode  held 0.5 s: step out; the suit stays powered (Stay / Follow / Defense) -- IronManSentryEntity
+ *                                (v0.17.7 Mk VII round, user: was tap C; the backpack fold is gone)
  * </pre>
  * Right-click with a module out: Blades = Blade Whirl; Energy Shield = hold to raise it (80% of frontal hits blocked, the blocked
  * damage fills the Absorb bar), a quick tap = Shield Bash 16; Tractor Beam = hold to grab (the shared Mk IV beam), let go to throw.
@@ -105,18 +108,29 @@ public final class EraOneMk7Moves {
 	// ------------------------------------------------------------------ R: Repulsor Blast / Pulse Bolt
 	public static final String REPULSOR_ID = "e2mk7_repulsor";
 	public static final float REPULSOR_DAMAGE = 17f;
-	public static final int REPULSOR_COOLDOWN_TICKS = 10;
+	/** v0.17.7 Mk VII round (user): 0.3 s (was 0.5 s). */
+	public static final int REPULSOR_COOLDOWN_TICKS = 6;
 	public static final float REPULSOR_ENERGY = 12f;
 	public static final double REPULSOR_RANGE = 40.0;
 	public static final double REPULSOR_KNOCK = 0.7;
 	public static final String PULSE_ID = "e2mk7_pulse_bolt";
 	public static final float PULSE_MIN_DAMAGE = 10f;
 	public static final float PULSE_MAX_DAMAGE = 28f;
-	/** The bolt reaches {@link #PULSE_MAX_DAMAGE} after this many blocks travelled. */
-	public static final double PULSE_FULL_DISTANCE = 30.0;
-	/** Slow: this many blocks a tick, out to {@link #PULSE_MAX_RANGE}. */
+	/** The bolt reaches {@link #PULSE_MAX_DAMAGE} after this many blocks travelled (v0.17.7 Mk VII round: 50, was 30). */
+	public static final double PULSE_FULL_DISTANCE = 50.0;
+	/** Slow: this many blocks a tick, out to {@link #PULSE_MAX_RANGE} (v0.17.7 Mk VII round: 50, was 42). */
 	public static final double PULSE_SPEED = 1.0;
-	public static final double PULSE_MAX_RANGE = 42.0;
+	public static final double PULSE_MAX_RANGE = 50.0;
+	/**
+	 * v0.17.7 Mk VII round (user: "auto-tracks the target to a point"): at launch the bolt locks the valid target nearest the
+	 * crosshair within this many degrees (and range, in sight); in flight it turns toward it by at most {@link #PULSE_TURN_DEG} a
+	 * tick (so a strafing target can dodge it), and stops homing once within {@link #PULSE_HOMING_STOP} blocks or after
+	 * {@link #PULSE_HOMING_TICKS}.
+	 */
+	public static final double PULSE_HOMING_CONE_DEG = 15.0;
+	public static final double PULSE_TURN_DEG = 3.0;
+	public static final double PULSE_HOMING_STOP = 2.5;
+	public static final int PULSE_HOMING_TICKS = 40;
 	public static final double PULSE_WIDTH = 0.35;
 	public static final int PULSE_COOLDOWN_TICKS = 2 * 20;
 	public static final float PULSE_ENERGY = 15f;
@@ -213,6 +227,13 @@ public final class EraOneMk7Moves {
 	public static final float OVERLOAD_ENERGY = 75f;
 	/** Unsuited, C / Sneak+C reach your own Centurion sentry this far away. */
 	public static final double SENTRY_KEY_RANGE = 64.0;
+	/** v0.17.7 Mk VII round (user): Shift + C held this long steps out into Sentry Mode (the Mk V / Mk VI picker's hold). */
+	public static final int SENTRY_HOLD_TICKS = EraOneMk5Cloak.PICK_HOLD_TICKS;
+	/**
+	 * The suits whose sentry is the powered three-mode one (Stay / Defense / Follow, lit, the unsuited C / Sneak+C controls):
+	 * the Mk VII Silver Centurion and, v0.17.7 Mk VI round (user), the Mk VI with its own guns ({@link EraTwoMk6Moves}).
+	 */
+	public static final Set<String> MODE_SENTRY_SUITS = Set.of(SUIT, EraTwoMk6Moves.SUIT);
 
 	// ------------------------------------------------------------------ sentry (IronManSentryEntity, Centurion rules)
 	/** Stay: shoots hostiles within this of itself. Follow / Defense: threats within this of the owner. */
@@ -250,18 +271,25 @@ public final class EraOneMk7Moves {
 		boolean cHeld;
 		long cDownAt;
 		boolean cOverloadDone;
+		/** Shift + C held down (Sentry Mode after {@link #SENTRY_HOLD_TICKS}); -1 = not. */
+		long shiftCDownAt = -1L;
 	}
 
 	/** A pulse bolt in flight (a virtual projectile: no entity, stepped every tick). */
 	static final class Bolt {
+		final int id;
 		final UUID owner;
 		final ResourceKey<Level> dim;
 		Vec3 pos;
-		final Vec3 vel;
+		Vec3 vel;
 		double travelled;
 		final float scale;
+		/** The homing target's entity id, or -1. */
+		int target = -1;
+		int age;
 
 		Bolt(UUID owner, ResourceKey<Level> dim, Vec3 pos, Vec3 vel, float scale) {
+			this.id = nextBoltId++;
 			this.owner = owner;
 			this.dim = dim;
 			this.pos = pos;
@@ -269,6 +297,8 @@ public final class EraOneMk7Moves {
 			this.scale = scale;
 		}
 	}
+
+	private static int nextBoltId = 1;
 
 	private static final Map<UUID, C7> PLAYERS = new HashMap<>();
 	private static final List<Bolt> BOLTS = new ArrayList<>();
@@ -567,22 +597,80 @@ public final class EraOneMk7Moves {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), PULSE_MAX_RANGE).normalize();
-		launchBolt(p, from, dir, 1f);
+		launchBolt(p, from, dir, 1f, homingTarget(p, p.getEyePosition(), p.getLookAngle()));
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK7_PULSE, IronManAbilityFx.MK7_PULSE_TICKS);
 		EraOneMk34Access.sound(p, IronManSounds.REPULSOR_CHARGE, 0.7f, 1.6f);
 		EraOneMk34Access.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
 		return true;
 	}
 
-	/** A pulse bolt's damage after {@code travelled} blocks: {@link #PULSE_MIN_DAMAGE} at point blank to {@link #PULSE_MAX_DAMAGE} at 30. */
+	/** A pulse bolt's damage after {@code travelled} blocks: {@link #PULSE_MIN_DAMAGE} at point blank to {@link #PULSE_MAX_DAMAGE} at 50. */
 	public static float pulseDamage(double travelled) {
 		float k = (float) Mth.clamp(travelled / PULSE_FULL_DISTANCE, 0.0, 1.0);
 		return PULSE_MIN_DAMAGE + (PULSE_MAX_DAMAGE - PULSE_MIN_DAMAGE) * k;
 	}
 
-	/** Fly a pulse bolt for {@code owner} from {@code from} along {@code dir} at {@code scale} of the damage (the sentry uses it too). */
+	/** Fly a pulse bolt for {@code owner} from {@code from} along {@code dir} at {@code scale} of the damage (no homing target). */
 	public static void launchBolt(ServerPlayer owner, Vec3 from, Vec3 dir, float scale) {
-		BOLTS.add(new Bolt(owner.getUUID(), owner.level().dimension(), from, dir.normalize().scale(PULSE_SPEED), scale));
+		launchBolt(owner, from, dir, scale, null);
+	}
+
+	/** Fly a pulse bolt that homes gently on {@code target} (null = straight). The sentry passes its own target. */
+	public static void launchBolt(ServerPlayer owner, Vec3 from, Vec3 dir, float scale, LivingEntity target) {
+		Bolt b = new Bolt(owner.getUUID(), owner.level().dimension(), from, dir.normalize().scale(PULSE_SPEED), scale);
+		b.target = target == null ? -1 : target.getId();
+		BOLTS.add(b);
+	}
+
+	/**
+	 * The bolt's homing target: the valid (harmable, alive, in sight) target nearest the aim line from {@code eye} along {@code look},
+	 * within {@link #PULSE_HOMING_CONE_DEG} and {@link #PULSE_MAX_RANGE}; null if none.
+	 */
+	public static LivingEntity homingTarget(ServerPlayer p, Vec3 eye, Vec3 look) {
+		LivingEntity lock = IronManTargeting.lockedWithin(p, PULSE_MAX_RANGE);
+		if (lock != null && lock.isAlive() && HeroTargets.canHarm(p, lock)) {
+			return lock;
+		}
+		Vec3 l = look.normalize();
+		double cos = Math.cos(Math.toRadians(PULSE_HOMING_CONE_DEG));
+		LivingEntity best = null;
+		double bestDot = cos;
+		for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(PULSE_MAX_RANGE),
+				e -> e.isAlive() && e != p && !(e instanceof IronManHoloDecoyEntity) && HeroTargets.canHarm(p, e))) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+			double d = to.length();
+			if (d < 1.0e-3 || d > PULSE_MAX_RANGE) {
+				continue;
+			}
+			double dot = to.scale(1.0 / d).dot(l);
+			if (dot > bestDot && p.hasLineOfSight(e)) {
+				bestDot = dot;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * Turn {@code vel} toward {@code want} (a direction) by at most {@code maxDeg}, keeping its speed. Public for the tests.
+	 */
+	public static Vec3 turnToward(Vec3 vel, Vec3 want, double maxDeg) {
+		double speed = vel.length();
+		if (speed < 1.0e-6 || want.lengthSqr() < 1.0e-8) {
+			return vel;
+		}
+		Vec3 a = vel.scale(1.0 / speed);
+		Vec3 b = want.normalize();
+		double ang = Math.acos(Mth.clamp(a.dot(b), -1.0, 1.0));
+		double max = Math.toRadians(maxDeg);
+		if (ang <= max) {
+			return b.scale(speed);
+		}
+		// slerp a -> b by max / ang
+		double t = max / ang;
+		double sin = Math.sin(ang);
+		Vec3 out = a.scale(Math.sin((1 - t) * ang) / sin).add(b.scale(Math.sin(t * ang) / sin));
+		return out.normalize().scale(speed);
 	}
 
 	// ================================================================== G
@@ -963,7 +1051,10 @@ public final class EraOneMk7Moves {
 
 	// ================================================================== C: Sentry Mode (tap) / Reactor Overload (hold 1 s)
 
-	/** The C key (the Era I pattern): the press marks the time; held 1 s = the overload; let go sooner = Sentry Mode. */
+	/**
+	 * The C key (the Era I pattern): the press marks the time; held 1 s = the overload. v0.17.7 Mk VII round (user): letting go sooner
+	 * does nothing now (Sentry Mode moved to Shift + hold C, {@link #shiftCKey}).
+	 */
 	private static boolean sentryOrOverload(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
 		C7 s = state(p);
 		long now = p.level().getGameTime();
@@ -982,10 +1073,56 @@ public final class EraOneMk7Moves {
 		}
 		if (now - s.cDownAt >= OVERLOAD_HOLD_TICKS) {
 			tryOverload(p, suit);
-		} else {
-			sentryMode(p);
 		}
 		return false;
+	}
+
+	/** Does Shift+C on this suit belong to {@link #shiftCKey} (Sentry Mode), not a fold? */
+	public static boolean ownsShiftC(String suitId) {
+		return SUIT.equals(suitId);
+	}
+
+	/** Is Shift+C being held toward Sentry Mode right now (server)? Its release must reach {@link #shiftCKey} too. */
+	public static boolean holdingShiftC(ServerPlayer p) {
+		C7 s = peek(p);
+		return s != null && s.shiftCDownAt >= 0L;
+	}
+
+	/**
+	 * v0.17.7 Mk VII round (user: "Keep Sentry Mode, but on Shift + HOLD C"): an edge of Shift+C on the worn Mk VII (from
+	 * {@code IronManAbilityManager}). The press starts the hold; {@link #SENTRY_HOLD_TICKS} later, Shift still down, the suit steps
+	 * you out into Sentry Mode ({@link #tickShiftC}); a release before that does nothing.
+	 */
+	public static void shiftCKey(ServerPlayer p, boolean pressed) {
+		C7 s = state(p);
+		if (!pressed) {
+			s.shiftCDownAt = -1L;
+			return;
+		}
+		if (s.shiftCDownAt >= 0L || !working(p)) {
+			return;
+		}
+		s.shiftCDownAt = p.level().getGameTime();
+	}
+
+	private static void tickShiftC(ServerPlayer p, C7 s, long now) {
+		if (s.shiftCDownAt < 0L) {
+			return;
+		}
+		if (!p.isShiftKeyDown()) {
+			s.shiftCDownAt = -1L;
+			return;
+		}
+		if (now - s.shiftCDownAt >= SENTRY_HOLD_TICKS) {
+			s.shiftCDownAt = -1L;
+			sentryMode(p);
+		}
+	}
+
+	/** Gametests: 0..1 of the Shift+C hold (for the HUD too, server side), 0 when not holding. */
+	public static float shiftCProgress(ServerPlayer p) {
+		C7 s = peek(p);
+		return s == null || s.shiftCDownAt < 0L ? 0f : Math.min(1f, (p.level().getGameTime() - s.shiftCDownAt) / (float) SENTRY_HOLD_TICKS);
 	}
 
 	private static void cHoldTick(ServerPlayer p, C7 s, long now) {
@@ -1027,12 +1164,27 @@ public final class EraOneMk7Moves {
 		return IronManSentryEntity.deploy(p) != null;
 	}
 
-	/** Gametests: C as a tap ({@code holdTicks} under 20) or a hold, released now. True when either went off. */
+	/**
+	 * Gametests: C as a tap ({@code holdTicks} under 20 -- nothing now) or a hold, released now. True when the overload went off.
+	 */
 	public static boolean cKeyForTests(ServerPlayer p, int holdTicks) {
 		C7 s = state(p);
 		s.cHeld = false;
 		s.cOverloadDone = false;
-		return holdTicks >= OVERLOAD_HOLD_TICKS ? tryOverload(p, mk7()) : sentryMode(p);
+		return holdTicks >= OVERLOAD_HOLD_TICKS && tryOverload(p, mk7());
+	}
+
+	/** Gametests: Shift+C held {@code holdTicks} (Shift down the whole time), then the tick runs. True when the sentry stepped out. */
+	public static boolean shiftCHoldForTests(ServerPlayer p, int holdTicks) {
+		C7 s = state(p);
+		s.shiftCDownAt = -1L;
+		shiftCKey(p, true);
+		s.shiftCDownAt = p.level().getGameTime() - holdTicks;
+		boolean before = wearing(p);
+		tickShiftC(p, s, p.level().getGameTime());
+		boolean out = before && !wearing(p);
+		shiftCKey(p, false);
+		return out;
 	}
 
 	/**
@@ -1061,7 +1213,7 @@ public final class EraOneMk7Moves {
 		IronManSentryEntity best = null;
 		double bestSq = SENTRY_KEY_RANGE * SENTRY_KEY_RANGE;
 		for (IronManSentryEntity e : p.level().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(SENTRY_KEY_RANGE),
-				e -> e.centurion() && e.isOwner(p) && !e.isRemoved())) {
+				e -> e.modeSentry() && e.isOwner(p) && !e.isRemoved())) {
 			double d = e.distanceToSqr(p);
 			if (d < bestSq) {
 				bestSq = d;
@@ -1103,8 +1255,13 @@ public final class EraOneMk7Moves {
 			retract(p, s, false);
 			stopTriBeam(p, s);
 			s.cHeld = false;
+			s.shiftCDownAt = -1L;
 			s.dashLeft = 0;
 			return;
+		}
+		tickShiftC(p, s, now);
+		if (!wearing(p)) {
+			return; // stepped out into Sentry Mode just now
 		}
 		if (s.triBeam) {
 			tickTriBeam(p, s, now);
@@ -1187,6 +1344,8 @@ public final class EraOneMk7Moves {
 
 	/** One step of a bolt; true = it is spent (hit something, a wall, or ran out of range). */
 	static boolean stepBolt(ServerLevel level, ServerPlayer owner, Bolt b) {
+		steer(level, b);
+		b.age++;
 		Vec3 from = b.pos;
 		Vec3 to = from.add(b.vel);
 		BlockHitResult wall = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
@@ -1201,22 +1360,79 @@ public final class EraOneMk7Moves {
 			EraOneMk34Access.hit(owner, t, dmg);
 			EraOneMk34Access.shove(t, from, 0.5, 0.15);
 			Vec3 c = eh.getLocation();
+			fx(level, b, c, dmg / PULSE_MAX_DAMAGE, com.projecthero.mod.network.PulseBoltPayload.IMPACT);
 			level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-			level.sendParticles(PLASMA, c.x, c.y, c.z, 10, 0.25, 0.25, 0.25, 0.0);
+			level.sendParticles(PLASMA, c.x, c.y, c.z, 6, 0.25, 0.25, 0.25, 0.0);
 			EraOneMk34Access.soundAt(level, c, IronManSounds.ENERGY_IMPACT, 0.8f, 1.3f);
+			EraOneMk34Access.soundAt(level, c, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 0.6f + 0.6f * dmg / PULSE_MAX_DAMAGE);
 			return true;
 		}
 		b.travelled += from.distanceTo(stop);
 		b.pos = stop;
-		level.sendParticles(PLASMA, stop.x, stop.y, stop.z, 2, 0.05, 0.05, 0.05, 0.0);
-		level.sendParticles(PLASMA_CORE, stop.x, stop.y, stop.z, 1, 0.0, 0.0, 0.0, 0.0);
-		level.sendParticles(ParticleTypes.END_ROD, stop.x, stop.y, stop.z, 1, 0.02, 0.02, 0.02, 0.0);
-		if (wall.getType() != HitResult.Type.MISS) {
+		boolean hitWall = wall.getType() != HitResult.Type.MISS;
+		boolean spent = hitWall || b.travelled >= PULSE_MAX_RANGE;
+		fx(level, b, stop, pulseDamage(b.travelled) * b.scale / PULSE_MAX_DAMAGE,
+				spent ? com.projecthero.mod.network.PulseBoltPayload.FIZZLE : com.projecthero.mod.network.PulseBoltPayload.FLYING);
+		if (b.age % 3 == 0) {
+			level.sendParticles(PLASMA_CORE, stop.x, stop.y, stop.z, 1, 0.04, 0.04, 0.04, 0.0); // a faint glitter left in the air
+		}
+		if (b.age % 8 == 1) {
+			EraOneMk34Access.soundAt(level, stop, SoundEvents.BEACON_AMBIENT, 0.5f, 1.9f);
+		}
+		if (hitWall) {
 			level.sendParticles(PLASMA, stop.x, stop.y, stop.z, 8, 0.2, 0.2, 0.2, 0.0);
 			EraOneMk34Access.soundAt(level, stop, IronManSounds.ENERGY_IMPACT, 0.5f, 1.6f);
-			return true;
 		}
-		return b.travelled >= PULSE_MAX_RANGE;
+		return spent;
+	}
+
+	/**
+	 * Homing "to a point" (user): turn toward the locked target by at most {@link #PULSE_TURN_DEG} a tick, only while it is alive in
+	 * the same level, further than {@link #PULSE_HOMING_STOP} and the bolt younger than {@link #PULSE_HOMING_TICKS}; after that it
+	 * flies straight (so a target that sidesteps late is missed).
+	 */
+	static void steer(ServerLevel level, Bolt b) {
+		if (b.target < 0) {
+			return;
+		}
+		if (b.age >= PULSE_HOMING_TICKS || !(level.getEntity(b.target) instanceof LivingEntity t) || !t.isAlive()) {
+			b.target = -1;
+			return;
+		}
+		Vec3 c = t.position().add(0, t.getBbHeight() * 0.5, 0);
+		Vec3 to = c.subtract(b.pos);
+		if (to.length() <= PULSE_HOMING_STOP) {
+			b.target = -1; // close: committed, no last-moment swerve
+			return;
+		}
+		b.vel = turnToward(b.vel, to, PULSE_TURN_DEG);
+	}
+
+	/** Every viewer within 96 blocks draws this step (IronManPulseBoltClient). */
+	private static void fx(ServerLevel level, Bolt b, Vec3 at, float power, int phase) {
+		com.projecthero.mod.network.PulseBoltPayload pl = new com.projecthero.mod.network.PulseBoltPayload(b.id, at,
+				Mth.clamp(power, 0f, 1.5f), phase);
+		for (ServerPlayer viewer : level.players()) {
+			if (viewer.distanceToSqr(at) < 96 * 96
+					&& net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(viewer, com.projecthero.mod.network.PulseBoltPayload.TYPE)) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(viewer, pl);
+			}
+		}
+	}
+
+	/** Gametests: the heading (unit velocity) of this player's first bolt in flight, or null. */
+	public static Vec3 boltHeadingForTests(ServerPlayer p) {
+		for (Bolt b : BOLTS) {
+			if (b.owner.equals(p.getUUID())) {
+				return b.vel.normalize();
+			}
+		}
+		return null;
+	}
+
+	/** Gametests: launch a bolt homing on {@code target}. */
+	public static void launchHomingBoltForTests(ServerPlayer owner, Vec3 from, Vec3 dir, LivingEntity target) {
+		launchBolt(owner, from, dir, 1f, target);
 	}
 
 	/** Gametests: step every bolt in flight up to {@code ticks} times (stops early once none are left). */

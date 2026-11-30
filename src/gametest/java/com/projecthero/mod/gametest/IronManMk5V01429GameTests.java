@@ -86,11 +86,13 @@ public class IronManMk5V01429GameTests implements FabricGameTest {
 		p.setShiftKeyDown(true);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true); // Shift+C, held
 		long t0 = p.level().getGameTime();
-		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(p, t0 + 1);
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "a tap of Shift+C is not enough");
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(p, t0 + com.projecthero.mod.ironman.suit.PortableDeploy.FOLD_HOLD_TICKS);
 		p.setShiftKeyDown(false);
-		h.assertTrue(IronManSuitUpManager.inTransition(p), "holding Shift+C starts the fold");
+		// v0.17.7 Mk VI round (user): the worn Mk VI no longer folds into the briefcase on Shift+C (its picker's Suitcase is the attache);
+		// the briefcase fold itself still exists for an existing briefcase
+		h.assertFalse(IronManSuitUpManager.inTransition(p), "Shift+C held: no briefcase fold any more");
+		h.assertTrue(com.projecthero.mod.ironman.suit.PortableDeploy.fold(p, BRIEFCASE), "the briefcase fold still runs when called");
+		h.assertTrue(IronManSuitUpManager.inTransition(p), "the fold runs");
 		h.assertTrue(TonyStark.state(p).transitionTotal == com.projecthero.mod.ironman.suit.PortableForms.MK6_BRIEFCASE.beats().total(),
 				"v0.16.7: the fold is the briefcase deploy backwards");
 		h.assertTrue(IronManArmor.wearingFullSuit(p, BRIEFCASE), "the pieces stay on until the fold ends");

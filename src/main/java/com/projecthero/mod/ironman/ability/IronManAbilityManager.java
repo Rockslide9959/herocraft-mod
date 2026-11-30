@@ -67,8 +67,19 @@ public final class IronManAbilityManager {
 			if (com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(player)) {
 				return;
 			}
+			// v0.17.7 Mk VI / Mk VII round (user): no portable fold on these two any more -- the Mk VI's Shift + hold C is the client's
+			// Sentry Mode / Suitcase picker (its choice comes as an IronManActionPayload), the Mk VII's is Sentry Mode (held 0.5 s)
+			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ownsShiftC(suit.id())
+					&& player.isShiftKeyDown()) {
+				return;
+			}
+			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.ownsShiftC(suit.id())
+					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.holdingShiftC(player))) {
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.shiftCKey(player, pressed);
+				return;
+			}
 			// v0.16.7 (user) Era II: on a suit with a portable form (Mk VI briefcase ...), HOLD Shift+C folds it back in
-			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.PortableForms.byId(suit.id()) != null
+			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suit.id())
 					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(player))) {
 				com.projecthero.mod.ironman.suit.PortableDeploy.foldKey(player, suit, pressed);
 				return;

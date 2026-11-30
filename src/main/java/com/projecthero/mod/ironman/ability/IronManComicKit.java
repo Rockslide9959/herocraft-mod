@@ -235,15 +235,15 @@ public final class IronManComicKit {
 		// left holds a new attack. Shift+C (hold) is still the fold into the portable form (IronManAbilityManager).
 
 		// MK VI SUITCASE (mark_2). v0.17.7 (user-approved) moveset -- an upgraded Mk III: R Repulsor Blast / hold Charged Repulsor
-		// Blast, G hold Wrist Lasers / Laser Slice, Z hold Unibeam / Repulsor Overcharge (ultimate), X Jet Boost / Barrel Roll Dodge,
-		// V Mini Rockets / Targeting System, C tap Turbo Ram / hold Reactor Overload; Shift+C still folds it into the briefcase. The
-		// main weapons (Repulsor, Wrist Lasers, Unibeam, Mini Rockets) have NO cooldown -- energy instead, with a tiny fire-rate floor
-		// in the move code. Every number is a named constant in EraTwoMk6Moves. C is a HOLD key with no kit cooldown or energy (the tap
+		// Blast, G hold Wrist Lasers / Laser Slice, Z hold Unibeam / Repulsor Overcharge (ultimate), X Jet Dash / Repulsor Vault
+		// (v0.17.7 Mk VI round; was Jet Boost / Barrel Roll Dodge), V Mini Rockets / Targeting System, C tap Turbo Ram / hold Reactor
+		// Overload; Shift + hold C = the Sentry Mode / Suitcase picker (the attache fold; the briefcase fold is gone). Wrist Lasers,
+		// Unibeam (it overheats at 6 s) and Mini Rockets have NO cooldown -- energy instead; the Repulsor has a 0.3 s cooldown. Every number is a named constant in EraTwoMk6Moves. C is a HOLD key with no kit cooldown or energy (the tap
 		// and the hold each check and pay their own there). The old ids (mk2_repulsor, mk2_dash, mk2_tractor_beam, mk2_pressor_blast,
 		// mk2_flares, mk2_supersonic, mk2_unibeam, mk2_unibeam_flash, mk2_wrist_laser, mk2_jarvis_scan, mk2_highlight) are gone: their
 		// cooldowns expire, a binding resolves by slot.
 		kit6("mark_2",
-				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
 						en(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ENERGY)),
 				key(enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASERS_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_DAMAGE, Items.REDSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_ENERGY_PER_SECOND),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_DAMAGE, Items.SHEARS), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ENERGY)),
@@ -258,8 +258,9 @@ public final class IronManComicKit {
 		// MK VII SILVER CENTURION (mark_6): v0.17.7 (user-approved, from the comics) its own moveset -- EraOneMk7Moves (every number a
 		// named constant there). Hits harder than the Mk VI and drains more (about 1.5x the Mk III / Mk VI costs). R Repulsor Blast /
 		// Pulse Bolt, G hold Tri-Beam Unibeam / Energy Redirect, X Afterburner Dash / Chameleon Effect, Z Pressor Burst / Pulse Barrage,
-		// V deploy / retract the weapon module / Shift+V cycle it (Blades, Energy Shield, Tractor Beam), C tap Sentry Mode / hold
-		// Reactor Overload (a HOLD key with no kit cooldown or energy -- each half checks and pays its own). The module's right-click
+		// V deploy / retract the weapon module / Shift+V cycle it (Blades, Energy Shield, Tractor Beam), C hold Reactor Overload (a
+		// HOLD key with no kit cooldown or energy -- it checks and pays its own; v0.17.7 Mk VII round: a tap does nothing, Sentry Mode
+		// moved to Shift + hold C and the backpack fold is gone -- EraOneMk7Moves.shiftCKey). The module's right-click
 		// moves (Blade Whirl, shield block / Shield Bash, tractor grab / throw) and the overload are registered here too, outside the
 		// kit, for their names, energy and drains.
 		en(tap(EraOneMk7Moves.WHIRL_ID, EraOneMk7Moves.WHIRL_COOLDOWN_TICKS, EraOneMk7Moves.WHIRL_DAMAGE, Items.NETHERITE_SWORD), EraOneMk7Moves.WHIRL_ENERGY);
@@ -281,7 +282,8 @@ public final class IronManComicKit {
 				// Shield -> Tractor Beam
 				key(enPerSecond(en(tap(EraOneMk7Moves.MODULE_ID, EraOneMk7Moves.MODULE_COOLDOWN_TICKS, 0f, Items.IRON_SWORD), EraOneMk7Moves.MODULE_DEPLOY_ENERGY), EraOneMk7Moves.MODULE_ENERGY_PER_SECOND),
 						tap(EraOneMk7Moves.CYCLE_ID, EraOneMk7Moves.CYCLE_COOLDOWN_TICKS, 0f, Items.COMPARATOR)),
-				hold(EraOneMk7Moves.SENTRY_ID, 0, 0f, Items.ARMOR_STAND));
+				// v0.17.7 Mk VII round (user): C is the hold-only Reactor Overload now (Sentry Mode is Shift + hold C), so its icon too
+				hold(EraOneMk7Moves.SENTRY_ID, 0, 0f, Items.REDSTONE_BLOCK));
 
 		// MK VIII SPACE (mark_vii): vacuum missiles, the orbital strike, the Flight Boost, the meteor dive, solar power and gravity.
 		kit6("mark_vii",

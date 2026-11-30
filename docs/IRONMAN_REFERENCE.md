@@ -3850,3 +3850,75 @@ client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoo
 * **Films:** `docs/screenshots/v0177/ironman_centurion/` (MP4 + frame sheet each: repulsor, pulse_bolt, tri_beam, energy_redirect,
   pressor_burst, pulse_barrage, afterburner_dash, chameleon, module_blades, module_shield, module_tractor, sentry_stay, sentry_defense;
   `hud_shield_absorb.png`); harness `scratchpad/v0177/im_mk7_harness.js` + `im_mk7_plan.java.txt`, encoder `im_mk7_films.js` (removed after the run).
+
+## v0.17.7 -- Mark 6 / Mark 7 round (user)
+
+User's lists for the "Mark 6" (Mk VI, `mark_2`, `ability/era1/EraTwoMk6Moves`) and the "Mark 7" (Mk VII Silver Centurion, `mark_6`,
+`EraOneMk7Moves`). Every number is a named constant there and reaches the kit, HUD, I page, Guidebook, JEI and `en_us.json`.
+
+**Mark 6 (`mark_2`):**
+* Repulsor Blast: a real 0.3 s cooldown (`REPULSOR_COOLDOWN_TICKS` 6, in the kit; the move-code floor is the same 6).
+* Charged Repulsor Blast: 28 as two hits, 14 + 14 (`CHARGED_HITS` 2): the right palm's bolt on release (no knockback), the left
+  palm's `CHARGED_SECOND_DELAY_TICKS` (4) later onto the same targets wherever they are, hurt cooldown cleared, with the knockback
+  (the Mk II pattern, `chargedSecond`). Still pierces 2.
+* Wrist Lasers 4 -> **8 energy / s**; Laser Slice **20**; Repulsor Overcharge **60**; Turbo Ram **20**.
+* Unibeam 10 -> **25 energy / s**, max hold `UNIBEAM_MAX_HOLD_TICKS` 6 s, then it OVERHEATS (`overheat`): forced stop, chest vent
+  (cloud / large smoke / lava drips / sparks, fire + lava extinguish hiss, power-fail), the overload-charge pose, and a 5 s lockout on
+  its own cooldown key `mark_2/e2mk6_unibeam_overheat` (a press during it is refused with "Unibeam still venting"). HUD: while it fires
+  a **Meter** row "Unibeam Heat" (0-100%, yellow -> orange -> red) from the synced start tick `mark_2/e2mk6_unibeam_heat`; during the
+  lockout an "Unibeam Vent" Meter counting down and the Z box tinted red with a VENT tag.
+* X = **Jet Dash**: a plain dash (ground: the 10-block ballistic burst; air / flying: a 1.6 b/t kick along the look). The flying x1.5
+  flight-speed kick (`JET_KICK_KEY`, `jetKicking`) is removed -- the flight boost is the double-tap sprint only. Id kept
+  (`e2mk6_jet_boost`).
+* Shift+X = **Repulsor Vault** (my design, id `e2mk6_repulsor_vault`, replaces Barrel Roll): both palms fire down and to the side --
+  ground sidestep 1.1 b/t + 0.25 hop / air sideways 1.4 b/t (forward motion x0.6 kept), sides alternate unless a strafe key is held,
+  0.25 s i-frames (`ALLOW_DAMAGE`), and the charge left where you stood bursts 0.4 s later: 12 to everything within 3 blocks, knocked
+  away 1.0, never the wearer (`vaultBurst`). cd 4 s, 12 energy. Pose / FX reuse the old roll ids (`MK6_BARREL_ROLL*`).
+* Flight 25 / 40 / boost 64 -> **15 / 35 / boost 55** (`BOOST_MULTIPLIER` = 55 / 35).
+* Shift + hold C = a **two-option picker** (the Mk V's, generalised per suit: `client/ironman/IronManMk5CPicker.optionsFor`): left
+  Suitcase, right Sentry Mode; payloads `IronManActionPayload.MK6_SUITCASE / MK6_SENTRY` -> `EraTwoMk6Moves.choose` (re-checked).
+  * Suitcase = the Mk III / Mk V attache fold: `mark_2` is in `EraOneAttache.ATTACHE_FOLD`; `EraOneEject.packSuit` now also packs an
+    attache-fold suit that is not Era I.
+  * The old briefcase fold is gone for the worn suit (`PortableDeploy.NO_SHIFT_C_FOLD` / `foldsOnShiftC`; the server ignores a Mk VI
+    Shift+C, `IronManAbilityManager`). The `MK6_BRIEFCASE` form stays registered (pose kinds are append-only) so an existing briefcase
+    still deploys / racks.
+  * Sentry Mode = the Mk VII's sentry, generalised by suit: `EraOneMk7Moves.MODE_SENTRY_SUITS` (`mark_6`, `mark_2`) and
+    `IronManSentryEntity.modeSentry()` replace the Centurion-only checks (mode names, right-click walk-in, no auto-defend, the
+    Stay / Defense / Follow tick, the unsuited C / Sneak+C controls). Only the guns differ (`engageCenturion`): the Mk VI sentry fires
+    `EraTwoMk6Moves.sentryRepulsor` (14, every 1.5 s) and a Mini Rocket volley (`sentryRockets`, 4 x 8 locked on, every 4 s at a
+    target past 6 blocks).
+* Skin: PlanetMinecraft "Iron Man Model 25 - Pentagon Armor" (https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/,
+  file 19463778). The page sits behind Cloudflare, so the PNG was fetched in a browser tab; original kept untouched as
+  `scratchpad/v0177/im_skins/mark_2_pentagon_original.png` (Steve, 64x64). `make_im_suits.js` now builds `mark_2` from it
+  (only `mark_2.png` / `_glowmask.png` changed; the rig is unchanged), then `make_im_battle_damage.js` re-ran (only the `mark_2`
+  atlases changed). Previews refreshed in `docs/screenshots/v0177/ironman_suits/` and `ironman_damage/`.
+
+**Mark 7 (`mark_6`):**
+* The backpack transformation is gone (`PortableDeploy.NO_SHIFT_C_FOLD`; HUD / fold bar / I page no longer offer it). The
+  `MK7_BACKPACK` form stays registered for existing packs.
+* Sentry Mode moved to **Shift + hold C** (`SENTRY_HOLD_TICKS` = the picker's 10 ticks, `shiftCKey` / `tickShiftC`; the HUD C cell
+  shows an armour-stand icon with a SENTRY tag and fills over the hold). Hold C stays Reactor Overload; a tap of C does nothing (the C
+  kit move keeps its id `e2mk7_sentry`, renamed "Reactor Overload (hold)", icon redstone block). The unsuited C / Sneak+C sentry
+  controls are unchanged.
+* Repulsor Blast cooldown 0.5 -> **0.3 s**.
+* Pulse Bolt: range 42 -> **50**, damage 10 -> 28 now over **50** blocks. Homing "to a point": at launch it locks the target lock, else
+  the harmable target nearest the crosshair within 15 degrees and 50 blocks (in sight); each tick it turns toward it by at most
+  `PULSE_TURN_DEG` 3 degrees (slerp, speed kept), and stops homing within 2.5 blocks or after 40 ticks. The sentry's bolts home on the
+  sentry's target; the barrage's bolts fly straight.
+* Pulse Bolt VFX: every step is sent as `network.PulseBoltPayload` (id, position, power = damage now / 28, phase FLYING / IMPACT /
+  FIZZLE) to players within 96 blocks; `client/ironman/IronManPulseBoltClient` draws it in `IronManAbilityVisuals`'s two passes: a
+  violet halo that flickers like a light source, a lilac shell and a white-hot core pulsing ~3 times a second, a turning light cross,
+  a tapering violet ribbon with a white thread and three afterimage orbs, and on impact a white flash, an expanding violet shock ring +
+  a crossed ring and eight spokes, all sized by the damage (a wall is a small pop), plus a few client sparks. The old server dust trail
+  is down to a faint glitter every 3 ticks; an amethyst resonate on impact, a beacon hum in flight.
+
+**Tests:** `IronManMk6SuitcaseGameTests` (kit table + every new number, 0.3 s repulsor cooldown, charged 14 then 14 on the same
+targets, Jet Dash never boosts flight, Repulsor Vault i-frames + burst, Unibeam overheat at 6 s + lockout + re-fire, 15 / 35 / 55,
+picker Suitcase -> attache case, picker Sentry -> powered mode sentry with Mk VI guns + unsuited C), `IronManCenturionGameTests`
+(0.3 s, range 50, pulse scaling over 50, `pulseBoltHomesGentlyTowardItsTarget`, `mk7HasNoBackpackFold`, tap C nothing / Shift + hold C
+sentry). Updated: `IronManBackpackFormGameTests`, `IronManPortableFormGameTests`, `IronManMk5V01429GameTests` (Shift+C no longer folds;
+the fold itself still runs through `PortableDeploy.fold`), `IronManV01511GameTests`, `SpeedsV01515GameTests`.
+* **Films:** `docs/screenshots/v0177/ironman_mk6_mk7_round/` (MP4 + frame sheet each: mk6_skin_turn, mk6_picker_suitcase, mk6_attache_fold,
+  mk6_picker_sentry, mk6_sentry, mk6_repulsor_vault, mk6_unibeam_overheat_hud, mk6_unibeam_overheat, mk7_pulse_bolt, mk7_pulse_bolt_close,
+  mk7_shift_hold_c_sentry; stills mk6_skin_front.png / mk6_skin_back.png); harness `scratchpad/v0177/im_mk67_harness.js` + `im_mk67_plan.java.txt`,
+  encoder `im_mk67_films.js`.

@@ -252,7 +252,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			}
 		});
 		IronManBeamClient.register();
-		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V Shift+hold C suitcase / cloak picker
+		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V / Mk VI Shift+hold C pickers
+		com.projecthero.mod.client.ironman.IronManPulseBoltClient.initialize(); // v0.17.7 Mk VII round (user): the drawn Pulse Bolts
 		com.projecthero.mod.client.ironman.IronManMk5CloakClient.initialize(); // v0.17.7 (user): Mk V cloak / decloak shimmer
 		com.projecthero.mod.client.ironman.IronManOilRenderer.initialize(); // v0.17.7 round 3: Mk III oil puddles on the ground
 		com.projecthero.mod.client.ironman.IronManTargetScanner.initialize(); // v0.14.26: Iron Man target scanner + Mark III lock

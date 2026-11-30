@@ -50,6 +50,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(ThorWeaponTogglePayload.TYPE, ThorWeaponTogglePayload.CODEC); // v0.15.3
 		PayloadTypeRegistry.playC2S().register(FlightAttitudePayload.TYPE, FlightAttitudePayload.CODEC); // v0.16.2
 		PayloadTypeRegistry.playS2C().register(IronManBeamPayload.TYPE, IronManBeamPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(PulseBoltPayload.TYPE, PulseBoltPayload.CODEC); // v0.17.7 Mk VII round: the drawn Pulse Bolt
 		PayloadTypeRegistry.playS2C().register(IronManOilPayload.TYPE, IronManOilPayload.CODEC); // v0.17.7 round 3: Mk III oil puddles
 		PayloadTypeRegistry.playS2C().register(IronManLockPayload.TYPE, IronManLockPayload.CODEC); // v0.14.26
 		PayloadTypeRegistry.playS2C().register(IronManComicMarkPayload.TYPE, IronManComicMarkPayload.CODEC); // v0.16.1 comic kit
@@ -190,6 +191,11 @@ public final class ModNetworking {
 				case MK5_DECLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.DECLOAK);
 				case SPRINT_BOOST -> com.projecthero.mod.ironman.IronManSprintBoost.request(context.player()); // v0.17.7 (user)
+				// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker (re-validated in EraTwoMk6Moves.choose)
+				case MK6_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.choose(context.player(),
+						com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.PICK_SUITCASE);
+				case MK6_SENTRY -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.choose(context.player(),
+						com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.PICK_SENTRY);
 			}
 		});
 

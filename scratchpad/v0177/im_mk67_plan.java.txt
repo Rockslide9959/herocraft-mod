@@ -1,0 +1,162 @@
+	private static boolean cKey, shiftKey;
+
+	/** The client's own C / Shift keys (the real input path: the picker, the ability packets, sneaking). */
+	private static void keys(Minecraft mc) {
+		com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[5].setDown(cKey);
+		mc.options.keyShift.setDown(shiftKey);
+	}
+
+	private static void still(Minecraft mc, String tag, int at) {
+		at(at, () -> shot(mc, String.format("r67_%s_%03d", "still_" + tag, 0)));
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- the new Mk VI look (Pentagon Armor): front and back stills, then a slow turn
+		at(t, () -> {
+			suit = "mark_2";
+			pitch = 0f;
+			headYaw = 0f;
+			yawStep = 0f;
+			server(mc, p -> reset(p));
+		});
+		at(t + 6, () -> cam(0f, 3.2f, 1.3f, 1.0f));
+		still(mc, "mk6_skin_front", t + 14);
+		at(t + 16, () -> cam(180f, 3.2f, 1.3f, 1.0f));
+		still(mc, "mk6_skin_back", t + 24);
+		at(t + 26, () -> {
+			cam(0f, 3.4f, 1.3f, 1.0f);
+			yawStep = 4f;
+		});
+		at(t + 116, () -> yawStep = 0f);
+		film(mc, "mk6_skin_turn", t + 26, t + 116);
+		t += 120;
+		// ---- Shift + hold C: the picker (first person, HUD on) -> Suitcase; then the attache fold from outside
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 5f;
+			server(mc, p -> reset(p));
+			firstPerson();
+		});
+		at(t + 8, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 22, () -> com.projecthero.mod.client.ironman.IronManMk5CPicker.onMouseMoved(-90, 0)); // steer left: Suitcase
+		at(t + 34, () -> cKey = false); // let go: pick it
+		at(t + 36, () -> shiftKey = false);
+		film(mc, "mk6_picker_suitcase", t + 6, t + 36);
+		at(t + 38, () -> cam(35f, 4.2f, 1.6f, 1.0f));
+		film(mc, "mk6_attache_fold", t + 38, t + 112);
+		t += 116;
+		// ---- the picker -> Sentry Mode: step out, the suit stays lit and guards (Stay), shooting a husk
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 5f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 4, 9);
+			});
+			firstPerson();
+		});
+		at(t + 8, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 22, () -> com.projecthero.mod.client.ironman.IronManMk5CPicker.onMouseMoved(90, 0)); // steer right: Sentry Mode
+		at(t + 34, () -> cKey = false);
+		at(t + 36, () -> shiftKey = false);
+		film(mc, "mk6_picker_sentry", t + 6, t + 36);
+		at(t + 38, () -> camFixed(-4.5, 2.6, 5.5, 1.0, 1.0, 3.0));
+		film(mc, "mk6_sentry", t + 38, t + 150);
+		t += 154;
+		// ---- Shift+X: the Repulsor Vault -- sidestep out of three husks, the charge left behind bursts on them
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 3f;
+			server(mc, p -> {
+				for (var s : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, new AABB(base).inflate(30))) {
+					s.discard();
+				}
+				reset(p);
+				husk(p, 1.6, 1.2);
+				husk(p, -1.6, 1.0);
+				husk(p, 0, 2.2);
+			});
+		});
+		at(t + 8, () -> camFixed(0.0, 3.2, 8.5, 0.0, 0.8, 0.0));
+		at(t + 16, () -> key(mc, "comic_x", true, true));
+		film(mc, "mk6_repulsor_vault", t + 10, t + 46);
+		t += 50;
+		// ---- Z held to the 6 s overheat: the heat Meter (first person, HUD), the cut-out, the vent and the lockout
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> reset(p));
+			firstPerson();
+		});
+		at(t + 6, () -> key(mc, "comic_z", false, true));
+		at(t + 140, () -> key(mc, "comic_z", false, false));
+		film(mc, "mk6_unibeam_overheat_hud", t + 8, t + 150);
+		t += 154;
+		// ---- the same overheat from outside: the vent at the chest
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> {
+				reset(p);
+				TonyStark.triggerCooldown(p, suit, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCK_KEY, 1);
+			});
+		});
+		at(t + 6, () -> cam(60f, 5.0f, 1.8f, 1.2f));
+		at(t + 10, () -> key(mc, "comic_z", false, true));
+		at(t + 150, () -> key(mc, "comic_z", false, false));
+		film(mc, "mk6_unibeam_overheat", t + 100, t + 150);
+		t += 154;
+		// ---- Mk VII Shift+R: the Pulse Bolt -- the drawn violet orb, its ribbon, curving onto a husk off the crosshair, the impact ring
+		at(t, () -> {
+			suit = "mark_6";
+			headYaw = 0f;
+			pitch = 2f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 3.2, 15);
+			});
+		});
+		at(t + 8, () -> camFixed(9.5, 3.5, 7.5, 0.5, 1.2, 8.0));
+		at(t + 14, () -> key(mc, "comic_r", true, true));
+		film(mc, "mk7_pulse_bolt", t + 10, t + 40);
+		at(t + 44, () -> server(mc, p -> TonyStark.triggerCooldown(p, suit, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.PULSE_ID, 1)));
+		at(t + 46, () -> camFixed(2.0, 2.0, 11.0, 1.5, 1.3, 1.0)); // near the target, looking back at the shooter
+		at(t + 50, () -> key(mc, "comic_r", true, true));
+		film(mc, "mk7_pulse_bolt_close", t + 48, t + 72);
+		t += 76;
+		// ---- Mk VII Shift + hold C (the real keys, sneaking): Sentry Mode, the sentry's homing Pulse Bolts at a far husk
+		at(t, () -> {
+			headYaw = 0f;
+			pitch = 3f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -3, 13);
+			});
+		});
+		at(t + 6, () -> cam(130f, 5.5f, 2.2f, 1.0f));
+		at(t + 10, () -> {
+			shiftKey = true;
+			cKey = true;
+		});
+		at(t + 26, () -> {
+			cKey = false;
+			shiftKey = false;
+		});
+		at(t + 30, () -> camFixed(5.0, 3.0, -3.0, -1.0, 1.0, 6.0));
+		film(mc, "mk7_shift_hold_c_sentry", t + 8, t + 150);
+		t += 154;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+

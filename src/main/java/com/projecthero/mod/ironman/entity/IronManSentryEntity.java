@@ -789,7 +789,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.17.7 (user): this sentry's mode name -- the Silver Centurion calls its modes Stay / Defense / Follow. */
 	public Component modeLabel() {
-		if (!centurion()) {
+		if (!modeSentry()) {
 			return modeName(mode());
 		}
 		return Component.translatable("message.projecthero.ironman.sentry.mode." + switch (mode()) {
@@ -808,6 +808,15 @@ public class IronManSentryEntity extends Entity {
 	 */
 	public boolean centurion() {
 		return com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId());
+	}
+
+	/**
+	 * v0.17.7 Mk VI round (user: "give it the same sentry as the Mark 7 ... using this suit's model and weapons"): the Centurion's
+	 * sentry rules generalised by suit ({@code EraOneMk7Moves.MODE_SENTRY_SUITS}: the Mk VII and the Mk VI) -- powered and lit, Stay /
+	 * Defense / Follow, right-click walks you in, the unsuited C / Sneak+C controls. Only the guns differ ({@link #engageCenturion}).
+	 */
+	public boolean modeSentry() {
+		return com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId());
 	}
 
 	/** v0.17.7 (user): the next mode (Sneak + right-click, or the Centurion's unsuited C), with its name on the action bar. */
@@ -982,8 +991,8 @@ public class IronManSentryEntity extends Entity {
 			cycleMode(owner);
 			return true;
 		}
-		if (centurion()) {
-			// v0.17.7 (user): the Silver Centurion's plain right-click walks you straight back in (like the Mk I / Mk II standing suit)
+		if (modeSentry()) {
+			// v0.17.7 (user): the Silver Centurion's (and, Mk VI round, the Mk VI's) plain right-click walks you straight back in (like the Mk I / Mk II standing suit)
 			if (!recall(owner)) {
 				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.cant_enter")
 						.withStyle(ChatFormatting.RED), true);
@@ -1381,7 +1390,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (!crated && !centurion()) {
+		if (!crated && !modeSentry()) {
 			autoDefend(level, owner); // v0.16.7 (user): a crated Hulkbuster stays put in its crate; v0.17.7: the Centurion's owner picks
 		}
 		int mode = mode();
@@ -1402,7 +1411,7 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 		}
-		if (owner != null && centurion()) {
+		if (owner != null && modeSentry()) {
 			tickCenturion(level, owner, mode); // v0.17.7 (user): Stay / Follow / Defense, powered on
 			return;
 		}
@@ -2263,11 +2272,22 @@ public class IronManSentryEntity extends Entity {
 		Vec3 look = end.subtract(eye).normalize();
 		Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
 		Vec3 origin = eye.add(look.scale(0.6)).add(right.scale(0.35)).add(0, -0.35, 0);
-		if (boltCooldown <= 0 && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_MIN_RANGE) {
-			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.launchBolt(owner, origin, look, 1f);
-			boltCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_TICKS;
+		// v0.17.7 Mk VI round (user): the same sentry, this suit's weapons -- the Mk VII's Pulse Bolt, the Mk VI's Mini Rockets
+		boolean mk6 = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId());
+		double heavyMin = mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_MIN_RANGE
+				: com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_MIN_RANGE;
+		if (boltCooldown <= 0 && distanceTo(t) > heavyMin) {
+			if (mk6) {
+				Vec3 shoulders = eye.add(look.scale(0.3)).add(0, -0.2, 0);
+				com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRockets(owner, shoulders, right, t);
+				boltCooldown = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_TICKS;
+				IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.9f, 1.3f);
+			} else {
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.launchBolt(owner, origin, look, 1f, t); // homes on its target
+				boltCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_TICKS;
+				IronManSounds.play(this, IronManSounds.REPULSOR_CHARGE, 0.7f, 1.6f);
+			}
 			fireCooldown = MIN_SHOT_COOLDOWN;
-			IronManSounds.play(this, IronManSounds.REPULSOR_CHARGE, 0.7f, 1.6f);
 		} else {
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
 			for (ServerPlayer viewer : level.players()) {
@@ -2275,9 +2295,14 @@ public class IronManSentryEntity extends Entity {
 					ServerPlayNetworking.send(viewer, beam);
 				}
 			}
-			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.sentryRepulsor(owner, origin, t);
-			IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 0.95f);
-			fireCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_REPULSOR_TICKS;
+			if (mk6) {
+				com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRepulsor(owner, origin, t);
+				fireCooldown = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_REPULSOR_TICKS;
+			} else {
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.sentryRepulsor(owner, origin, t);
+				fireCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_REPULSOR_TICKS;
+			}
+			IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, mk6 ? 1.05f : 0.95f);
 		}
 		shotsFired++;
 		getEntityData().set(SHOTS, getEntityData().get(SHOTS) + 1);

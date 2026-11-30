@@ -7,6 +7,7 @@ import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.network.IronManActionPayload;
 
@@ -23,27 +24,44 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.17.7 (user) Mk V Stealth: the <b>Shift + hold C</b> picker -- two options either side of the crosshair, Suitcase (left) and
- * Cloak (right), the Moon Knight alter picker's controls:
+ * v0.17.7 (user) the <b>Shift + hold C</b> two-option picker -- options either side of the crosshair, the Moon Knight alter picker's
+ * controls. Per suit ({@link #optionsFor}):
+ * <ul>
+ *   <li><b>Mk V Stealth</b>: Suitcase (left) / Cloak (right); while cloaked the same hold DECLOAKS straight away (no picker).</li>
+ *   <li><b>Mk VI</b> (v0.17.7 Mk VI round, user): Suitcase (left, the Mk III / Mk V attache fold) / Sentry Mode (right, the Mk VII's
+ *       powered Stay / Defense / Follow sentry with the Mk VI's guns).</li>
+ * </ul>
  * <ol>
  *   <li>hold Shift+C for {@link EraOneMk5Cloak#PICK_HOLD_TICKS}: the picker opens and the camera holds still;</li>
  *   <li>move the mouse toward an option (the mouse steers a small cursor, {@code mixin.IronManMk5PickerMouseMixin}) -- it lights up;</li>
  *   <li>let go of C, or click, to pick it. Letting go with the cursor still in the middle picks nothing.</li>
  * </ol>
- * While cloaked the same hold DECLOAKS straight away (no picker). Plain C (no Shift) is never this -- it stays the Smoke Pellet /
- * hold Reactor Overload. The choice goes to the server as an {@link IronManActionPayload}; {@link EraOneMk5Cloak} re-checks it.
- * Every line of text is wrapped to its box ({@link Font#split}), per the TooltipWrap rule.
+ * Plain C (no Shift) is never this. The choice goes to the server as an {@link IronManActionPayload}, re-checked there
+ * ({@code EraOneMk5Cloak.choose} / {@code EraTwoMk6Moves.choose}). Every line of text is wrapped to its box ({@link Font#split}), per
+ * the TooltipWrap rule.
  */
 public final class IronManMk5CPicker {
 	public static final int NONE = -1;
-	public static final int SUITCASE = 0;
-	public static final int CLOAK = 1;
+	public static final int LEFT = 0;
+	public static final int RIGHT = 1;
+	/** Kept for the Mk V callers: its left option is the Suitcase, its right the Cloak. */
+	public static final int SUITCASE = LEFT;
+	public static final int CLOAK = RIGHT;
 	private static final double CURSOR_MAX = 60.0;
 	private static final double DEAD_ZONE = 12.0;
 	private static final double MOUSE_SCALE = 0.35;
 	private static final int OFFSET = 66;
 	private static final int BOX_W = 100;
 	private static final int PAD = 5;
+
+	/** One suit's two options: the payload each sends and their lang keys. */
+	private record Options(IronManActionPayload.Action left, IronManActionPayload.Action right, String leftKey, String rightKey) {
+	}
+
+	private static final Options MK5 = new Options(IronManActionPayload.Action.MK5_SUITCASE, IronManActionPayload.Action.MK5_CLOAK,
+			"hud.projecthero.ironman.e1mk5.pick_suitcase", "hud.projecthero.ironman.e1mk5.pick_cloak");
+	private static final Options MK6 = new Options(IronManActionPayload.Action.MK6_SUITCASE, IronManActionPayload.Action.MK6_SENTRY,
+			"hud.projecthero.ironman.e2mk6.pick_suitcase", "hud.projecthero.ironman.e2mk6.pick_sentry");
 
 	private static boolean wasDown;
 	private static boolean shiftPress;
@@ -53,6 +71,7 @@ public final class IronManMk5CPicker {
 	private static int openTicks;
 	private static double cursorX;
 	private static int highlighted = NONE;
+	private static Options opened;
 
 	private IronManMk5CPicker() {
 	}
@@ -60,6 +79,21 @@ public final class IronManMk5CPicker {
 	public static void initialize() {
 		ClientTickEvents.END_CLIENT_TICK.register(IronManMk5CPicker::tick);
 		HudRenderCallback.EVENT.register(IronManMk5CPicker::render);
+	}
+
+	/** Does this suit's Shift + hold C open the picker (the Mk V, the Mk VI)? Either side. */
+	public static boolean hasPicker(String suitId) {
+		return optionsFor(suitId) != null;
+	}
+
+	private static Options optionsFor(String suitId) {
+		if (EraOneMk5Moves.SUIT.equals(suitId)) {
+			return MK5;
+		}
+		if (EraTwoMk6Moves.SUIT.equals(suitId)) {
+			return MK6;
+		}
+		return null;
 	}
 
 	public static boolean isOpen() {
@@ -71,14 +105,18 @@ public final class IronManMk5CPicker {
 		return shiftPress && wasDown && !done ? Math.min(1f, heldTicks / (float) EraOneMk5Cloak.PICK_HOLD_TICKS) : open ? 1f : 0f;
 	}
 
-	private static boolean usable(Minecraft mc) {
+	private static String wornPickerSuit(Minecraft mc) {
 		Player p = mc.player;
-		return p != null && mc.screen == null && p.isAlive() && EraOneMk5Moves.SUIT.equals(IronManArmor.wornSuitId(p))
-				&& IronManArmor.hasChestplate(p, EraOneMk5Moves.SUIT);
+		if (p == null || mc.screen != null || !p.isAlive()) {
+			return null;
+		}
+		String suit = IronManArmor.wornSuitId(p);
+		return hasPicker(suit) && IronManArmor.hasChestplate(p, suit) ? suit : null;
 	}
 
 	private static void tick(Minecraft mc) {
-		if (!usable(mc)) {
+		String suit = wornPickerSuit(mc);
+		if (suit == null) {
 			reset();
 			wasDown = false;
 			return;
@@ -93,12 +131,13 @@ public final class IronManMk5CPicker {
 		if (down && shiftPress && !done) {
 			heldTicks++;
 			if (!open && heldTicks >= EraOneMk5Cloak.PICK_HOLD_TICKS) {
-				if (EraOneMk5Cloak.cloaked(player)) {
-					// cloaked: the hold decloaks, no picker
+				if (EraOneMk5Moves.SUIT.equals(suit) && EraOneMk5Cloak.cloaked(player)) {
+					// the Mk V cloaked: the hold decloaks, no picker
 					ClientPlayNetworking.send(new IronManActionPayload(IronManActionPayload.Action.MK5_DECLOAK));
 					done = true;
 				} else {
 					open = true;
+					opened = optionsFor(suit);
 					openTicks = 0;
 					cursorX = 0.0;
 					highlighted = NONE;
@@ -118,9 +157,8 @@ public final class IronManMk5CPicker {
 
 	/** Pick the highlighted option (if any) and close. Also the mouse-click path. */
 	public static void confirm() {
-		if (open && highlighted != NONE) {
-			ClientPlayNetworking.send(new IronManActionPayload(highlighted == SUITCASE ? IronManActionPayload.Action.MK5_SUITCASE
-					: IronManActionPayload.Action.MK5_CLOAK));
+		if (open && highlighted != NONE && opened != null) {
+			ClientPlayNetworking.send(new IronManActionPayload(highlighted == LEFT ? opened.left() : opened.right()));
 		}
 		boolean stillDown = wasDown;
 		reset();
@@ -141,10 +179,10 @@ public final class IronManMk5CPicker {
 	/** Raw mouse movement while open (from the MouseHandler mixin): left / right picks the side; the camera does not turn. */
 	public static void onMouseMoved(double dx, double dy) {
 		cursorX = Math.max(-CURSOR_MAX, Math.min(CURSOR_MAX, cursorX + dx * MOUSE_SCALE));
-		highlighted = Math.abs(cursorX) < DEAD_ZONE ? NONE : cursorX < 0 ? SUITCASE : CLOAK;
+		highlighted = Math.abs(cursorX) < DEAD_ZONE ? NONE : cursorX < 0 ? LEFT : RIGHT;
 	}
 
-	/** Seconds until the cloak can go up again (after it failed to damage), 0 when ready. */
+	/** Seconds until the Mk V's cloak can go up again (after it failed to damage), 0 when ready. */
 	private static float cloakWait(Player p) {
 		TonyStarkState st = p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 		if (st == null || p.level() == null) {
@@ -157,7 +195,7 @@ public final class IronManMk5CPicker {
 	/** HudRenderCallback: the two option boxes either side of the crosshair, their text wrapped to the box. */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!open || mc.player == null || mc.options.hideGui) {
+		if (!open || opened == null || mc.player == null || mc.options.hideGui) {
 			return;
 		}
 		Font font = mc.font;
@@ -169,15 +207,21 @@ public final class IronManMk5CPicker {
 		g.fill(cx - (int) CURSOR_MAX / 2, cy + 1, cx + (int) CURSOR_MAX / 2, cy + 2, argb(a / 3, 0x9FE8FF));
 		int kx = cx + (int) Math.round(cursorX * 0.5);
 		g.fill(kx - 1, cy - 1, kx + 2, cy + 4, argb(a, 0xFFFFFF));
-		float wait = cloakWait(mc.player);
-		int b1 = option(g, font, cx - OFFSET - BOX_W / 2, cy, a, highlighted == SUITCASE,
-				Component.translatable("hud.projecthero.ironman.e1mk5.pick_suitcase"),
-				Component.translatable("hud.projecthero.ironman.e1mk5.pick_suitcase.desc"), true);
-		int b2 = option(g, font, cx + OFFSET - BOX_W / 2, cy, a, highlighted == CLOAK,
-				Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak"),
-				wait > 0f ? Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.wait", String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(wait)))
-						: Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.desc", (int) EraOneMk5Cloak.BREAK_DAMAGE),
-				wait <= 0f);
+		Component rightDesc;
+		boolean rightReady = true;
+		if (opened == MK5) {
+			float wait = cloakWait(mc.player);
+			rightReady = wait <= 0f;
+			rightDesc = wait > 0f
+					? Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.wait", String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(wait)))
+					: Component.translatable("hud.projecthero.ironman.e1mk5.pick_cloak.desc", (int) EraOneMk5Cloak.BREAK_DAMAGE);
+		} else {
+			rightDesc = Component.translatable(opened.rightKey() + ".desc");
+		}
+		int b1 = option(g, font, cx - OFFSET - BOX_W / 2, cy, a, highlighted == LEFT, Component.translatable(opened.leftKey()),
+				Component.translatable(opened.leftKey() + ".desc"), true);
+		int b2 = option(g, font, cx + OFFSET - BOX_W / 2, cy, a, highlighted == RIGHT, Component.translatable(opened.rightKey()), rightDesc,
+				rightReady);
 		List<FormattedCharSequence> hint = font.split(Component.translatable("hud.projecthero.ironman.e1mk5.pick_hint"), OFFSET * 2 + BOX_W);
 		int hy = Math.max(b1, b2) + 6; // under the taller box, never over it
 		for (FormattedCharSequence line : hint) {

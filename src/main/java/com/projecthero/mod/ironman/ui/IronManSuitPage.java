@@ -211,7 +211,8 @@ public final class IronManSuitPage {
 				continue;
 			}
 			String label = k[slot - 1];
-			if (key.tap() != null) {
+			// v0.17.7 Mk VII round (user): the Mk VII's C tap does nothing now (hold = overload, Shift + hold = Sentry Mode, below)
+			if (key.tap() != null && !(slot == 6 && EraOneMk7Moves.SUIT.equals(suit.id()))) {
 				move(out, suit, "[" + label + "]", key.tap());
 			}
 			if (key.shift() != null) {
@@ -265,6 +266,11 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + EraOneMk7Moves.OVERLOAD_ID),
 							stats(0f, EraOneMk7Moves.OVERLOAD_COOLDOWN_TICKS, EraOneMk7Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraOneMk7Moves.OVERLOAD_ID);
+					// v0.17.7 Mk VII round (user): Sentry Mode on Shift + hold C (was tap C); no backpack fold any more
+					line(out, Component.translatable(P + "move.shift_hold_s", label,
+							String.format(java.util.Locale.ROOT, "%.1f", EraOneMk7Moves.SENTRY_HOLD_TICKS / 20f)).getString(),
+							Component.translatable(P + "move.sentry_mode"), Component.translatable(P + "move.free").getString(),
+							P + "move.e2mk7_sentry.desc");
 					line(out, Component.translatable(P + "move.unsuited", label).getString(),
 							Component.translatable(P + "move.e2mk7_sentry_modes"), Component.translatable(P + "move.free").getString(),
 							P + "move.e2mk7_sentry_modes.desc");
@@ -288,7 +294,18 @@ public final class IronManSuitPage {
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
-				if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())) {
+				if (EraOneMk7Moves.ownsShiftC(suit.id())) {
+					// v0.17.7 Mk VII round (user): the backpack fold is gone -- Shift + hold C is Sentry Mode (listed above)
+				} else if (EraTwoMk6Moves.ownsShiftC(suit.id())) {
+					// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C is a two-option picker -- the attache fold or Sentry Mode
+					String hold = Component.translatable(P + "move.hold_s",
+							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.PICK_HOLD_TICKS / 20f)).getString();
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.mk5_suitcase"), hold, P + "move.e2mk6_suitcase.desc");
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.sentry_mode"), hold, P + "move.e2mk6_sentry.desc");
+					line(out, Component.translatable(P + "move.unsuited", label).getString(),
+							Component.translatable(P + "move.e2mk7_sentry_modes"), Component.translatable(P + "move.free").getString(),
+							P + "move.e2mk7_sentry_modes.desc");
+				} else if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())) {
 					// v0.17.7 (user): the Mk V's Shift+hold C is a two-option picker -- the attache fold or the Cloak
 					String hold = Component.translatable(P + "move.hold_s",
 							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.PICK_HOLD_TICKS / 20f)).getString();
@@ -382,8 +399,14 @@ public final class IronManSuitPage {
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
 		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
-		if (EraTwoMk6Moves.REPULSOR_ID.equals(m.id())) {
-			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.REPULSOR_MIN_INTERVAL_TICKS)).getString();
+		// (v0.17.7 Mk VI round: the Mk VI Repulsor has a real 0.3 s cooldown now, shown with the stats)
+		if (EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())) { // v0.17.7 Mk VI round (user): overheats after 6 s, 5 s lockout
+			s += ", " + Component.translatable(P + "move.overheat", fmt(EraTwoMk6Moves.UNIBEAM_MAX_HOLD_TICKS / 20.0),
+					fmt(EraTwoMk6Moves.UNIBEAM_LOCKOUT_TICKS / 20.0)).getString();
+		}
+		if (EraTwoMk6Moves.ROLL_ID.equals(m.id())) { // v0.17.7 Mk VI round: the Repulsor Vault's burst
+			s += ", " + Component.translatable(P + "move.vault_burst", fmt(EraTwoMk6Moves.VAULT_BURST_DAMAGE), fmt(EraTwoMk6Moves.VAULT_BURST_RADIUS))
+					.getString();
 		}
 		if (EraTwoMk6Moves.ROCKETS_ID.equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.ROCKETS_MIN_INTERVAL_TICKS)).getString();
@@ -391,6 +414,11 @@ public final class IronManSuitPage {
 		if (EraTwoMk6Moves.CHARGED_ID.equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.charge_pierce", fmt(EraTwoMk6Moves.CHARGE_TICKS / 20.0), EraTwoMk6Moves.CHARGED_PIERCE)
 					.getString();
+			// v0.17.7 Mk VI round (user): two hits of 14
+			s += ", " + Component.translatable(P + "move.two_hits", fmt(EraTwoMk6Moves.CHARGED_DAMAGE / EraTwoMk6Moves.CHARGED_HITS)).getString();
+		}
+		if (EraOneMk7Moves.PULSE_ID.equals(m.id())) { // v0.17.7 Mk VII round (user): homing, range 50
+			s += ", " + Component.translatable(P + "move.pulse_homing", fmt(EraOneMk7Moves.PULSE_MAX_RANGE)).getString();
 		}
 		if (EraOneMk3Moves.BARRAGE_ID.equals(m.id())) { // v0.17.7 (user): 7 a shot, 10 shots
 			s += ", " + Component.translatable(P + "move.shots", EraOneMk3Moves.BARRAGE_SHOTS).getString();

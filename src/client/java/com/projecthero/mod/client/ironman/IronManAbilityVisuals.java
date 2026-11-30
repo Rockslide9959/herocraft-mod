@@ -125,6 +125,7 @@ public final class IronManAbilityVisuals {
 			for (Beam b : BEAMS) {
 				drawBeam(vc, glow, last, b, now, cam);
 			}
+			IronManPulseBoltClient.draw(vc, glow, last, now, pt, cam); // v0.17.7 Mk VII round (user): the drawn Pulse Bolts
 			for (Player p : users) {
 				IronManAbilityPose.Play play = IronManAbilityPose.current(p);
 				if (play == null) {

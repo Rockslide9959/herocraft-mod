@@ -170,9 +170,13 @@ public class IronManBackpackFormGameTests implements FabricGameTest {
 		p.setShiftKeyDown(true);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		long t0 = p.level().getGameTime();
-		PortableDeploy.holdTick(p, t0 + PortableDeploy.FOLD_HOLD_TICKS - 1);
-		h.assertFalse(IronManSuitUpManager.inTransition(p), "not before the hold has lasted");
 		PortableDeploy.holdTick(p, t0 + PortableDeploy.FOLD_HOLD_TICKS);
+		// v0.17.7 Mk VII round (user): the worn Mk VII no longer folds on Shift+C (its Shift + hold C is Sentry Mode)
+		h.assertFalse(IronManSuitUpManager.inTransition(p) || PortableDeploy.holdingFold(p), "Shift+C held: no backpack fold any more");
+		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
+		p.setShiftKeyDown(false);
+		// the fold itself (an existing pack still deploys / racks through it)
+		h.assertTrue(PortableDeploy.fold(p, suit), "the pack fold still runs when called");
 		h.assertTrue(PortableDeploy.running(p) && IronManSuitFx.of(p).poseKind() == PortableForms.poseKind(MK7, false),
 				"the fold runs on its synced clock");
 		p.setShiftKeyDown(false);
@@ -233,14 +237,15 @@ public class IronManBackpackFormGameTests implements FabricGameTest {
 		p.getInventory().items.set(10, pack(MK8, 500f));
 		wear(p, MK7.suitId());
 		h.assertFalse(PortableDeploy.deploy(p, MK8.suitId()), "not while another suit is worn");
-		// plain C on the worn Mk VII is a kit move (v0.17.7 (user): tap = Sentry Mode, hold = Reactor Overload) -- never the fold
+		// plain C on the worn Mk VII is a kit move (v0.17.7 Mk VII round (user): hold = Reactor Overload, a tap does nothing; Sentry
+		// Mode is Shift + hold C) -- never the fold
 		p.getInventory().items.set(10, ItemStack.EMPTY);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
 		h.assertFalse(PortableDeploy.running(p), "plain C is not the fold");
 		java.util.List<com.projecthero.mod.ironman.entity.IronManSentryEntity> sentries = h.getLevel().getEntities(
 				com.projecthero.mod.ironman.entity.IronManEntityTypes.SENTRY, p.getBoundingBox().inflate(8), s -> p.getUUID().equals(s.ownerId()));
-		h.assertTrue(sentries.size() == 1, "the tap stepped out into Sentry Mode instead");
+		h.assertTrue(sentries.isEmpty() && IronManArmor.wearingAnyIronMan(p), "a tap of C does nothing now (still suited)");
 		sentries.forEach(net.minecraft.world.entity.Entity::discard);
 		run(p);
 		h.assertTrue(count(p, IronManItems.CENTURION_BACKPACK) == 0, "and makes no pack");

@@ -258,7 +258,7 @@ public class IronManV01511GameTests implements FabricGameTest {
 	public void flightSpeedsAreExactBlocksPerSecond(GameTestHelper h) {
 		// v0.16.1 comic rework: per-mark cruise / sprint speeds (the Hulkbuster has no sprint flight)
 		check(h, IronManSuits.MARK_1_V2, 12.0, 18.0);
-		check(h, IronManSuits.MARK_2, 25.0, 40.0); // v0.17.7 (user): the Mk VI moveset -- the Mk III +25%
+		check(h, IronManSuits.MARK_2, 15.0, 35.0); // v0.17.7 Mk VI round (user): 15 / 35, the Mk IV underwater numbers
 		check(h, IronManSuits.MARK_III, 15.0, 30.0); // v0.17.7 (user): 15 / 30
 		check(h, IronManSuits.MARK_4, 14.0, 22.0);
 		check(h, IronManSuits.MARK_V, 20.0, 34.0);

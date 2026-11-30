@@ -81,7 +81,7 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				// v0.16.1 comic rework (the Mark 1 only glides at its 8 b/s cruise; the Hulkbuster has no sprint flight)
 				{ IronManSuits.MARK_1, 8.0, 8.0 },
 				{ IronManSuits.MARK_1_V2, 12.0, 18.0 },
-				{ IronManSuits.MARK_2, 25.0, 40.0 }, // v0.17.7 (user): the Mk VI moveset -- the Mk III +25%
+				{ IronManSuits.MARK_2, 15.0, 35.0 }, // v0.17.7 Mk VI round (user): 15 / 35, the Mk IV underwater numbers
 				{ IronManSuits.MARK_III, 15.0, 30.0 }, // v0.17.7 (user)
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
 				{ IronManSuits.MARK_V, 20.0, 34.0 },

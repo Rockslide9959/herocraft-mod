@@ -50,12 +50,14 @@ public final class IronManFoldHoldBar {
 		boolean cDown = ModKeyBindings.ABILITY_SLOTS[5].isDown();
 		boolean pressEdge = cDown && !cWasDown;
 		cWasDown = cDown;
-		PortableForm form = suit == null || suit.eraOne() ? null : PortableForms.byId(suit.id());
+		// v0.17.7 Mk VI / Mk VII round: not the Mk VI / Mk VII any more (no portable fold on Shift+C)
+		PortableForm form = suit == null || suit.eraOne() || !com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suit.id()) ? null
+				: PortableForms.byId(suit.id());
 		// v0.17.7 (user) round 2: the Mk III's attache fold uses the same hold and the same bar
 		ItemStack packed = form != null ? new ItemStack(form.packedItem().get())
-				// v0.17.7 (user): not the Mk V -- its Shift+hold C opens the Suitcase / Cloak picker (IronManMk5CPicker) instead
+				// v0.17.7 (user): not the Mk V / Mk VI -- their Shift+hold C opens a picker (IronManMk5CPicker) instead
 				: suit != null && com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id())
-						&& !com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())
+						&& !com.projecthero.mod.client.ironman.IronManMk5CPicker.hasPicker(suit.id())
 						? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE) : null;
 		boolean can = packed != null && mc.screen == null && player.isShiftKeyDown()
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player);

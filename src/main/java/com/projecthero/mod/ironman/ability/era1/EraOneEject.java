@@ -367,7 +367,8 @@ public final class EraOneEject {
 	public static NonNullList<ItemStack> packSuit(ServerPlayer player) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || !suit.eraOne()) {
+		// v0.17.7 Mk VI round: an attache-fold suit too (the Mk VI is Era II but folds into the attache case like the Mk III / Mk V)
+		if (suit == null || !suit.eraOne() && !EraOneAttache.folds(suitId)) {
 			return null;
 		}
 		float energy = IronManEnergy.energy(player, suitId);
