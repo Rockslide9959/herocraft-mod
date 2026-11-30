@@ -153,6 +153,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		h.assertTrue(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false) >= EraTwoMk8Moves.SUPERNOVA_DAMAGE,
 				"a full-bar Nova >= the Supernova");
 		h.assertTrue(EraTwoMk9Moves.SLAM_DAMAGE >= EraTwoMk8Moves.DIVE_BASE_DAMAGE, "the slam >= the Meteor Dive's base");
+		h.assertTrue(IronManComicKit.byId(EraTwoMk9Moves.BLAST_ID).cooldownTicks() == 15, "Fire Blast cooldown 0.75 s (user: Mk VI and up)");
 		h.assertTrue(EraTwoMk9Moves.MELEE == 7f && mk9().strengthBonus() == 7f, "melee 7");
 		h.assertTrue(mk9().flightNormalBps() == 15.0 && mk9().flightSprintBps() == 35.0 && IronManSprintBoost.speedFor(MK9) == 55.0,
 				"flies 15 / 35 / 55");

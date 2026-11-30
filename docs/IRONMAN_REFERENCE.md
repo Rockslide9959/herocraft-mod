@@ -4297,7 +4297,7 @@ placeholders at or above the Mk VIII's.
 
 | Key | Move (id) | Numbers (placeholders) | Energy | Heat |
 |---|---|---|---|---|
-| R | Fire Blast (`e2mk9_fire_blast`) | 18 + 4 s fire to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); beam kind 36 (orange-pink bolt); cd 0.5 s | 10 | +4 |
+| R | Fire Blast (`e2mk9_fire_blast`) | 18 + 4 s fire to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); beam kind 36 (orange-pink bolt); cd 0.75 s (user: every Repulsor Blast from the Mk VI up) | 10 | +4 |
 | Shift+R | Inferno Stream (`e2mk9_inferno_stream`, HOLD) | a 10-block flamethrower beam from the palm: 12 + fire to everything in an 18-degree cone every 0.5 s; no cooldown; `BeamClash.report` every live tick (nothing hit while `locked`); beam kind 37, hidden by `BeamClashClient.hidesFrom` | 5 + 8/s | +15/s |
 | G | Magma Fist (`e2mk9_magma_fist`) | 3 ticks after the press: 22 + fire to the target 4 blocks out (shoved), 8 + fire to everything else within 2.5 of the fist; cd 1.5 s | 12 | +6 |
 | Shift+G | Molten Lash (`e2mk9_molten_lash`) | 4 ticks after: the nearest enemy in a 10-block, 30-degree cone takes 18 + fire and is yanked to you at 1.1 b/t (bosses x0.2); cd 5 s | 15 | +6 |
@@ -4354,7 +4354,9 @@ spec-sheet special rewritten. JEI: an info page on the four Mk IX pieces (`proje
 the stream / lava as step sizes, cooling, blaze hits, suit off; White-Hot x1.5 on the Magma Fist + burning ground + no fire block; overheat
 lockout vs Heat Dump; the Heat Dump cone + Blindness + scaling; the Nova's half-bar refusal (no cooldown / energy), 60 -> 50, White-Hot 105
 and no overheat, the blast's number; Thermal Siphon; fireball deflection; Lava Diving speeds + clear vision; Fire Blast, lash yank, bomb
-patch, trail, geyser launch, state reset; the stream's BeamClash report + damage ticks; hold-C overload; UI text widths). Updated:
+patch, trail, geyser launch, state reset; the stream's BeamClash report + damage ticks; hold-C overload; UI text widths; Fire Blast cooldown 0.75 s).
+
+**Films** (`docs/screenshots/v0177/ironman_mk9/`, MP4 + frame sheet each, plus stills): every move, the Heat Shield, the HUD (Heat / NOVA ready, White-Hot, overheated), and the Nether clips `lava_dive_fp` (first person: clear vision through lava), `lava_dive`, `lava_fly`, `lava_leap`. Harness `scratchpad/InfernoFilmHarness.v0177.java.txt`, encoder `scratchpad/v0177/inferno_films.js`. In the third-person-back stream clip the beam is mostly hidden behind the suit; the burning husks and the Heat climbing show it working. Updated:
 `IronManEraTwoEnergyGameTests` (C = `e2mk9_c`, Shift+V = Heat Dump, the lash on Shift+G), `IronManFixesV0167GameTests` (the lava drive is
 the Eruption Leap's; the Heat Dump squad test as a forward cone), `IronManSentryMk89GameTests` (Fire Blast 18). Deleted:
 `IronManMk9KitGameTests`.
