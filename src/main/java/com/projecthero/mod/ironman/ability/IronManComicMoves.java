@@ -102,7 +102,9 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.TETHER_ID.equals(m.id())
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id())
+				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
@@ -122,10 +124,6 @@ public final class IronManComicMoves {
 		// v0.16.7 Era I: every Era I move lives in its suit's own class (ability.era1)
 		if (com.projecthero.mod.ironman.ability.era1.IronManEraOne.has(m.id())) {
 			return com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
-		}
-		// v0.16.7 (user) Era II stage 3: the Mk IX Inferno's kit lives in IronManMark9 (heat sink, stream, bombs, pools)
-		if (m.id().startsWith("mk9_")) {
-			return IronManMark9.fire(p, suit, m, pressed);
 		}
 		float d = m.damage();
 		if (m.input() == IronManComicKit.Input.HOLD) {

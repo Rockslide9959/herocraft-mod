@@ -111,16 +111,14 @@ public class FogRendererMixin {
 			RenderSystem.setShaderFogEnd(end);
 			return;
 		}
-		// v0.16.7 (user) Era II: the full Mk IX Inferno's lava visor -- lava fog pushed out to 24 blocks (vanilla: 1, 5 with
-		// Fire Resistance)
+		// v0.17.7 (user-approved) Mk IX Lava Diving: clear vision inside lava -- the lava fog removed (pushed out to the render
+		// distance, like open air; vanilla: 1 block, 5 with Fire Resistance)
 		if (camera.getFluidInCamera() == net.minecraft.world.level.material.FogType.LAVA
-				&& camera.getEntity() instanceof net.minecraft.world.entity.player.Player lavaViewer) {
-			float visor = com.projecthero.mod.client.ironman.IronManMk9Client.lavaVisor(lavaViewer);
-			if (visor > 0.0f) {
-				RenderSystem.setShaderFogStart(0.5f);
-				RenderSystem.setShaderFogEnd(visor);
-				return;
-			}
+				&& camera.getEntity() instanceof net.minecraft.world.entity.player.Player lavaViewer
+				&& com.projecthero.mod.client.ironman.IronManMk9Client.clearLava(lavaViewer)) {
+			RenderSystem.setShaderFogStart(farPlaneDistance * 0.75f);
+			RenderSystem.setShaderFogEnd(farPlaneDistance);
+			return;
 		}
 		// v0.17.5: the Void nearby closes a black fog in (rework 2: to 112 blocks, so the destruction 50 below stays in sight)
 		float voidSky = com.projecthero.mod.client.sentry.VoidTakeoverClient.skyStrength();

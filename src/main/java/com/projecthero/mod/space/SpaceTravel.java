@@ -139,7 +139,7 @@ public final class SpaceTravel {
 						SpaceMath.arrivalVelocity(vel), now);
 				return;
 			}
-			if (SpaceBodies.inStorm(pos)) {
+			if (SpaceBodies.inStorm(pos, now)) {
 				storm(p, pos, now);
 			}
 			return;

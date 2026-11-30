@@ -117,6 +117,10 @@ public final class IronManAbilityPose {
 			IronManSpacePose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk VIII Space moveset's own poses
 			return;
 		}
+		if (IronManAbilityFx.isMkNineInfernoPose(p.anim())) {
+			IronManInfernoPose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk IX Inferno moveset's own poses
+			return;
+		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;
 		float aimY = m.head.yRot;
 		switch (p.anim()) {

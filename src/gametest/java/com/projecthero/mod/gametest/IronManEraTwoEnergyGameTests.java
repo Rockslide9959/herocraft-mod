@@ -10,7 +10,6 @@ import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicMoves;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
 import com.projecthero.mod.ironman.ability.IronManComicState;
-import com.projecthero.mod.ironman.ability.IronManMark9;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -44,7 +43,7 @@ import net.minecraft.world.phys.AABB;
 public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	private static final String[] SUITS = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" };
 	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 2500f };
-	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID, "mk9_thermal_siphon",
+	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID,
 			"mk8_hydraulic_brace" };
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -148,7 +147,10 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 							// Reactor Overload) pay inside or are free
 							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 							// v0.17.7 (user): the Mk VI's C (Turbo Ram / hold Reactor Overload) pays inside
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id())
+							// v0.17.7 (user): the Mk IX's Thermal Siphon refills the reactor (free) and its hold-C overload pays inside
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SIPHON_ID.equals(m.id())
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
@@ -234,7 +236,7 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID.equals(IronManComicKit.move("mark_6", 5, false).id())
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = weapon module / cycle (v0.17.7)");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = the weapon wheel (v0.17.7)");
-		h.assertTrue("mk9_molten_lash".equals(IronManComicKit.move("mark_9", 5, true).id()), "Mk IX Shift+V = Molten Lash");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.DUMP_ID.equals(IronManComicKit.move("mark_9", 5, true).id()), "Mk IX Shift+V = Heat Dump (v0.17.7)");
 		h.assertTrue("mk8_palm_cannon".equals(IronManComicKit.move("mark_8", 5, false).id()), "Hulkbuster V = Palm Cannon");
 		h.succeed();
 	}
@@ -255,12 +257,14 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void theMoltenLashBurnsTheArcAndHeatsTheSink(GameTestHelper h) {
+		// v0.17.7 (user): the Molten Lash is Shift+G now (EraTwoMk9Moves)
 		ServerPlayer p = tony(h, "mark_9");
-		IronManMark9.setHeat(p, 0f);
-		LivingEntity husk = husk(h, p, 1.0, 4);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_9, 5, true), "Shift+V cracks the Molten Lash");
-		h.assertTrue(IronManMark9.heat(p) >= IronManMark9.LASH_HEAT - 0.01f, "it puts heat in the sink");
-		h.runAfterDelay(IronManMark9.LASH_HIT + 3, () -> {
+		com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.resetForTests(p);
+		LivingEntity husk = husk(h, p, 0, 4);
+		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_9, 2, true), "Shift+G cracks the Molten Lash");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.heat(p) >= com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.LASH_HEAT - 0.01f,
+				"it builds Heat");
+		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.LASH_HIT_DELAY + 3, () -> {
 			h.assertTrue(husk.getHealth() < HP && husk.getRemainingFireTicks() > 0, "the lash hit and set it burning");
 			leave(h, p);
 			h.succeed();
