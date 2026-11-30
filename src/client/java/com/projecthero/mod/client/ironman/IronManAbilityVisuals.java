@@ -85,6 +85,7 @@ public final class IronManAbilityVisuals {
 			case 15 -> 8; // v0.16.7 (user) Hulkbuster Palm Cannon
 			case 16 -> 3; // v0.17.7 round 3 (user) Mk III Unibeam (re-sent every 2 ticks while it fires)
 			case 30 -> 3; // v0.17.7 (user) Mk VII Tri-Beam Unibeam (re-sent every 2 ticks while it fires)
+			case 22 -> 3; // v0.17.7 (user) Mk VI held Wrist Lasers (re-sent every 2 ticks while held)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
@@ -155,6 +156,8 @@ public final class IronManAbilityVisuals {
 					case IronManAbilityFx.MK5_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					// v0.17.7 (user): the Mk VII Silver Centurion (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK7_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
+					// v0.17.7 (user): the Mk VI Suitcase moveset (its overload charge draws like the Mk I's)
+					case IronManAbilityFx.MK6_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
 						if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
@@ -164,6 +167,8 @@ public final class IronManAbilityVisuals {
 							IronManMk5Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
 						} else if (IronManAbilityFx.isMkSevenPose(play.anim())) {
 							IronManMk7Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk VII
+						} else if (IronManAbilityFx.isMkSixPose(play.anim())) {
+							IronManMk6Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk VI
 						}
 					}
 				}
@@ -261,18 +266,28 @@ public final class IronManAbilityVisuals {
 				colour = 0xA8E6FF;
 				fade = 1f;
 			}
+			case 22 -> { // v0.17.7 (user) Mk VI held Wrist Lasers -- thin, hot, steady red cutting beams with a faint shimmer
+				width = 0.075f + 0.012f * Mth.sin(now * 3.1f);
+				colour = 0xFF3020;
+				fade = 1f;
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR -> { // v0.17.7 (user) Mk V: a RED repulsor blast
+				width = 0.26f;
+				colour = 0xFF2A1E;
+			}
 			default -> {
 				width = 0.2f;
 				colour = 0x9FE8FF;
 			}
 		}
+		boolean red = b.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR;
 		// the beam thins as it fades
 		float w = width * (0.5f + 0.5f * fade);
-		// v0.15.4: the red laser keeps a hot-red core (not white) so it reads unmistakably red
-		BeamDraw.beam(vc, glow, pose, b.a(), b.b(), cam, w, glow ? colour : b.kind() == 5 || b.kind() == 13 ? 0xFF8A8A : b.kind() == 12 ? 0xFFE08A : 0xFFFFFF, fade);
+		// v0.15.4: the red laser keeps a hot-red core (not white) so it reads unmistakably red (v0.17.7: the Mk V's red blast too)
+		BeamDraw.beam(vc, glow, pose, b.a(), b.b(), cam, w, glow ? colour : b.kind() == 5 || b.kind() == 13 || red ? 0xFF8A8A : b.kind() == 12 ? 0xFFE08A : 0xFFFFFF, fade);
 		// a flare ring at the palm / chest
 		if (b.kind() != 3 && b.kind() != 4) {
-			ring(vc, glow, pose, b.a(), b.b().subtract(b.a()).normalize(), width * (1.2f + (1f - fade) * 1.5f), glow ? colour : 0xFFFFFF,
+			ring(vc, glow, pose, b.a(), b.b().subtract(b.a()).normalize(), width * (1.2f + (1f - fade) * 1.5f), glow ? colour : red ? 0xFFB0A8 : 0xFFFFFF,
 					fade * 0.9f, cam, 16);
 		}
 	}

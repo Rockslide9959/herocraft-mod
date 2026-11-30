@@ -308,11 +308,6 @@ public final class DirectionalFlight {
 				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
 						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
 			}
-			// v0.17.7 (user) Mk VII Silver Centurion: the Afterburner (double-tap sprint while sprint-flying) -- 60 b/s
-			if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id()) && sprint && suit.sprintFlight()
-					&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburning(player)) {
-				return com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburnerTune(suit);
-			}
 			// v0.14.27: per-suit fixed cruise (Mark 1: 8 b/s), no sprint flight, and the Mark 2 supersonic boost (x2)
 			boolean boost =com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), player.level().getGameTime());
 			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(),
@@ -324,7 +319,12 @@ public final class DirectionalFlight {
 									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
 									// v0.16.7 (user): the Mk VIII Flight Boost -- x2 while sprint-flying
 									* com.projecthero.mod.ironman.ability.IronManSpaceBoost.speedMultiplier(ts, suit.id(), true,
-											sprint && suit.sprintFlight()));
+											sprint && suit.sprintFlight())
+									// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint, x1.6 sprint flight) and its flying Jet Boost kick
+									* com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.flightSpeedMultiplier(player, ts, suit.id(),
+											sprint && suit.sprintFlight())
+									// v0.17.7 (user): the per-suit double-tap sprint boost (Mk III: 30 -> 45 b/s)
+									* com.projecthero.mod.ironman.IronManSprintBoost.multiplier(player, suit, sprint && suit.sprintFlight()));
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {
 			if (com.projecthero.mod.ironman.suit.ThrusterPackFlight.packFlying(player)) {

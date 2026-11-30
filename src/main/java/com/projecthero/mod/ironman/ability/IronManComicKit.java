@@ -170,7 +170,7 @@ public final class IronManComicKit {
 
 		// MK III CLASSIC: the comics' Model 02 era -- red and gold, light, true flight, repulsors, magnetic tricks, the briefcase
 		// fold, recharging from electricity. v0.17.7 (user) moveset: R Repulsor Blast / hold Repulsor Blast Barrage, G Servo Punch /
-		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Magnetic Pull / Power Tap, C tap Turbo
+		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Tractor Beam (v0.17.7; was Magnetic Pull) / Power Tap, C tap Turbo
 		// Ram / hold Reactor Overload; Shift+C folds the suit into a Stark attache case. Every number is a named constant in
 		// EraOneMk3Moves; C is a HOLD key with no kit cooldown or energy (the tap and the hold each check and pay their own).
 		kit6("mark_iii",
@@ -184,7 +184,8 @@ public final class IronManComicKit {
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_DAMAGE, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ENERGY)),
 				key(hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ENERGY)),
-				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_COOLDOWN_TICKS, 0f, Items.LODESTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.MAG_PULL_ENERGY),
+				// v0.17.7 (user): V Tractor Beam (the Mk IV's, shared code; was Magnetic Pull) -- a toggle, own cooldown from the release
+				key(enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TRACTOR_ID, 0, 0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ENERGY_PER_SECOND),
 						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
@@ -233,18 +234,26 @@ public final class IronManComicKit {
 		// the suit to C while giving the suits another attack ability": C (tap) = a utility moved off V, and the slot it
 		// left holds a new attack. Shift+C (hold) is still the fold into the portable form (IronManAbilityManager).
 
-		// MK VI SUITCASE (mark_2): repulsors, the tractor beam, flares, the round Unibeam and JARVIS.
+		// MK VI SUITCASE (mark_2). v0.17.7 (user-approved) moveset -- an upgraded Mk III: R Repulsor Blast / hold Charged Repulsor
+		// Blast, G hold Wrist Lasers / Laser Slice, Z hold Unibeam / Repulsor Overcharge (ultimate), X Jet Boost / Barrel Roll Dodge,
+		// V Mini Rockets / Targeting System, C tap Turbo Ram / hold Reactor Overload; Shift+C still folds it into the briefcase. The
+		// main weapons (Repulsor, Wrist Lasers, Unibeam, Mini Rockets) have NO cooldown -- energy instead, with a tiny fire-rate floor
+		// in the move code. Every number is a named constant in EraTwoMk6Moves. C is a HOLD key with no kit cooldown or energy (the tap
+		// and the hold each check and pay their own there). The old ids (mk2_repulsor, mk2_dash, mk2_tractor_beam, mk2_pressor_blast,
+		// mk2_flares, mk2_supersonic, mk2_unibeam, mk2_unibeam_flash, mk2_wrist_laser, mk2_jarvis_scan, mk2_highlight) are gone: their
+		// cooldowns expire, a binding resolves by slot.
 		kit6("mark_2",
-				// R tap = quick repulsor, hold 1 s and release = charged (20) -- the shared repulsor slot code and its cooldowns
-				// (it pays its 5 itself on the press: IronManComicMoves)
-				key(en(reg(new Move("mk2_repulsor", Input.HOLD, 0, 11f, Items.GLOWSTONE_DUST, IronManAbilities.REPULSOR_BLAST)), 5f),
-						en(tap("mk2_dash", s(8), 16f, Items.FEATHER), 15f)),
-				key(en(hold("mk2_tractor_beam", s(9), 8f, Items.LEAD), 10f), en(tap("mk2_pressor_blast", s(7), 10f, Items.PISTON), 10f)),
-				key(en(tap("mk2_flares", s(10), 5f, Items.FIREWORK_STAR), 10f), en(tap("mk2_supersonic", s(25), 0f, Items.ELYTRA), 20f)),
-				key(en(tap("mk2_unibeam", s(12), 26f, Items.BEACON), 35f), en(tap("mk2_unibeam_flash", s(10), 8f, Items.GLOWSTONE), 20f)),
-				// v0.16.7 (user): V tap = the new Wrist Laser (Highlight moved to C)
-				key(en(tap("mk2_wrist_laser", s(5), 18f, Items.REDSTONE), 15f), en(tap("mk2_jarvis_scan", s(15), 0f, Items.SPYGLASS), 10f)),
-				en(tap("mk2_highlight", s(1), 0f, Items.ENDER_EYE), 2f));
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
+						en(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ENERGY)),
+				key(enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASERS_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_DAMAGE, Items.REDSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_ENERGY_PER_SECOND),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_DAMAGE, Items.SHEARS), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_COOLDOWN_TICKS, 0f, Items.FEATHER), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_ENERGY)),
+				key(enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ENERGY_PER_SECOND),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_DAMAGE, Items.END_CRYSTAL), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKET_DAMAGE, Items.FIREWORK_STAR), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_COOLDOWN_TICKS, 0f, Items.SPYGLASS), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_ENERGY)),
+				hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
 		// MK VII SILVER CENTURION (mark_6): v0.17.7 (user-approved, from the comics) its own moveset -- EraOneMk7Moves (every number a
 		// named constant there). Hits harder than the Mk VI and drains more (about 1.5x the Mk III / Mk VI costs). R Repulsor Blast /

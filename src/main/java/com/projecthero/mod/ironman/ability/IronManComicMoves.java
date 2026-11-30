@@ -89,10 +89,14 @@ public final class IronManComicMoves {
 				// v0.17.7 (user): the Mk IV's C (tap Sonar Ping, hold Reactor Overload) pays inside; its Tractor Beam toggle checks
 				// its own energy on the latch, so the press that lets go always gets through
 				|| "e1mk4_sonar_ping".equals(m.id()) || "e1mk4_tractor_beam".equals(m.id())
+				// v0.17.7 (user): the Mk III's V is the same Tractor Beam
+				|| "e1mk3_tractor_beam".equals(m.id())
 				// v0.17.7 round 2 (user): the Mk IV Harpoon checks its own energy on the shot, so the press that reels in always gets through
 				|| "e1mk4_harpoon".equals(m.id())
 				// v0.17.7 (user): the Mk V's C (tap Smoke Pellet, hold Reactor Overload) pays inside
-				|| "e1mk5_smoke_pellet".equals(m.id());
+				|| "e1mk5_smoke_pellet".equals(m.id())
+				// v0.17.7 (user): the Mk VI's C (tap Turbo Ram, hold Reactor Overload) pays inside
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
@@ -124,16 +128,7 @@ public final class IronManComicMoves {
 					IronManAbilities.flamethrowerKey(p, suit, pressed);
 					yield false;
 				}
-				case "mk2_repulsor" -> {
-					if (pressed) {
-						// v0.16.7 (user) Era II: the shared repulsor slot keeps its own cooldowns -- the router checked the
-						// energy on the press, the shot pays it here
-						com.projecthero.mod.ironman.ability.era1.IronManEraOne.payAmount(p, suit, IronManComicKit.energyCost(m.id()));
-					}
-					IronManAbilities.repulsorSlot(p, suit, pressed);
-					yield false;
-				}
-				case "mk2_tractor_beam" -> tractor(p, pressed, d);
+				// (v0.17.7 (user): the Mk VI's old repulsor slot / tractor beam went with its new moveset -- EraTwoMk6Moves)
 				case "mk8_hydraulic_brace" -> braceOrSentry(p, suit, pressed); // v0.16.7 (user): the Hulkbuster's C
 				default -> false;
 			};
@@ -169,19 +164,7 @@ public final class IronManComicMoves {
 			case "mk1v2_searchlight" -> searchlight(p, 40.0, 14.0, 12 * 20, IronManComicFx.BEAM_LIGHT);
 			case "mk1v2_oil_slick" -> oilSlick(p);
 			case "mk1v2_ignite_slick" -> igniteSlick(p, d);
-			// ---------------- Mark 2
-			case "mk2_dash" -> IronManDash.start(p, d, 0f, 0);
-			case "mk2_pressor_blast" -> pressor(p, 12.0, 28.0, d, 2.2, IronManAbilityFx.COMIC_MAGNET);
-			case "mk2_flares" -> IronManFlares.fire(p, true, 0, d);
-			case "mk2_supersonic" -> IronManFlares.supersonicBoost(p, 20 * 20, 0f);
-			case "mk2_unibeam" -> unibeam(p, d, 40.0, 1.2, IronManComicFx.BEAM_UNIBEAM);
-			case "mk2_unibeam_flash" -> unibeamFlash(p, d);
-			case "mk2_highlight" -> {
-				IronManAbilities.toggleMobHighlight(p, suit);
-				yield true;
-			}
-			case "mk2_jarvis_scan" -> jarvisScan(p, suit);
-			case "mk2_wrist_laser" -> wristLaser(p, d); // v0.16.7 (user)
+			// ---------------- Mark 2 (v0.17.7 (user): the Mk VI Suitcase's kit lives in era1.EraTwoMk6Moves now)
 			// ---------------- Mark 3
 			case "mk3_rapid_repulsors" -> rapidRepulsors(p, d, 3);
 			case "mk3_dash" -> IronManDash.start(p, d, 0f, 0);

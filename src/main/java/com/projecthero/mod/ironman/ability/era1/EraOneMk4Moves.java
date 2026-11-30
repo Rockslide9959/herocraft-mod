@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
  *   R        Repulsor Blast (air)   12, a compressed-air shockwave (no glowing beam), knockback; random hand
  *   Shift+R  Pressure Cannon        HOLD: charge 1 s, release = 22 to everything on a ~20-block line, strong knockback
  *   G        Underwater Missile     (round 2, user) a torpedo along the aim: fast and straight in water, slower and arcing in air;
- *                                   16 to what it strikes, 8 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
+ *                                   23 to what it strikes, 12 within 3, breaks blocks (power 2.5, mobGriefing + terrain config)
  *   Shift+G  Whirlpool              (round 2, my design) a vortex where you aim (16 blocks) for 5 s: pulls and spins everything
  *                                   within 5 (7 underwater) to its centre, 3 every 0.5 s
  *   Z        Harpoon                (round 2, user) fired along the aim (24 blocks, hit or miss); it sticks into a creature (20) or a
@@ -67,8 +67,9 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+Z  Abyssal Crush          ULTIMATE: charge 1 s, then 60 at the centre falling to 20 at 8 blocks + Slowness III 4 s;
  *                                   underwater / in rain: radius 12 and everything is dragged in first
  *   X        Hydro Jets             a jet burst along the aim: ~6 blocks on land, a 16-block dash underwater; fall-safe
- *   Shift+X  Depth Dive             rocket along the aim (down into a slam, up out of the water for a breach); 12 within 3
- *   V        Ink Screen             a 6 s ink cloud: mobs cannot target you / your squad in it (the Mk I smoke rules), blinded
+ *   Shift+X  Depth Dive             rocket along the aim (down into a slam, up out of the water for a breach); 15 within 3
+ *   V        Ink Screen             a 6 s ink cloud: mobs cannot target you / your squad in it (the Mk I smoke rules), blinded;
+ *                                   round 3 (user): much more ink, and the Smoke Bomb effect inside it (mobs blinded, lose any target)
  *   Shift+V  Tractor Beam           a TOGGLE: latch onto what you aim at within 30 (items, players, squadmates, mobs) and hold
  *                                   it out along your look; the scroll wheel sets the distance (2-30); 4 energy a second
  *   C        Sonar Ping             tap: every mob within 32 outlined 6 s (yours only), ores within 16 shown
@@ -148,8 +149,8 @@ public final class EraOneMk4Moves {
 	// round 2 (user): "replace his eel abilities with an underwater missle that destroys blocks please and another ability"
 	public static final String MISSILE_ID = "e1mk4_underwater_missile";
 	/** To the creature it strikes / to everything else whose centre is within {@link #MISSILE_SPLASH_RADIUS} of the blast. */
-	public static final float MISSILE_DAMAGE = 16f;
-	public static final float MISSILE_SPLASH_DAMAGE = 8f;
+	public static final float MISSILE_DAMAGE = 23f; // v0.17.7 (user) round 3: 23 (was 16)
+	public static final float MISSILE_SPLASH_DAMAGE = 12f; // v0.17.7 round 3: scaled with the direct hit (8 x 23/16 = 11.5, rounded to 12)
 	public static final double MISSILE_SPLASH_RADIUS = 3.0;
 	/** The block-breaking blast (a TNT-style explosion of this power that hurts nobody; mobGriefing + the terrain config). */
 	public static final float MISSILE_BLOCK_POWER = 2.5f;
@@ -233,7 +234,7 @@ public final class EraOneMk4Moves {
 	public static final int JETS_COOLDOWN_TICKS = 3 * 20;
 	public static final float JETS_ENERGY = 8f;
 	public static final String DIVE_ID = "e1mk4_depth_dive";
-	public static final float DIVE_DAMAGE = 12f;
+	public static final float DIVE_DAMAGE = 15f; // v0.17.7 (user) round 3: 15 (was 12)
 	public static final double DIVE_RADIUS = 3.0;
 	public static final double DIVE_SPEED = 1.8;
 	public static final int DIVE_MAX_TICKS = 40;
@@ -271,6 +272,8 @@ public final class EraOneMk4Moves {
 	public static final int TRACTOR_COOLDOWN_TICKS = 10 * 20;
 	public static final float TRACTOR_CLASH_POWER = 0.8f;
 	public static final int TRACTOR_COLOUR = 0x7FFFE8;
+	/** v0.17.7 (user): a player who struggles free (the Spider-Man cocoon minigame) is thrown clear of the beam at this speed. */
+	public static final double TRACTOR_BREAK_FLING = 0.6;
 	/** Synced (TonyStarkState.abilityReadyAt, {@code mark_4/<key>}): the hold distance in tenths while latched; absent = off. */
 	public static final String TRACTOR_DIST_KEY = "e1mk4_tractor_dist";
 
@@ -314,7 +317,7 @@ public final class EraOneMk4Moves {
 		EraOneMk3Moves.tap(JETS_ID, (p, suit, m) -> hydroJets(p));
 		EraOneMk3Moves.tap(DIVE_ID, (p, suit, m) -> depthDive(p));
 		EraOneMk3Moves.tap(INK_ID, (p, suit, m) -> inkScreen(p));
-		EraOneMk3Moves.tap(TRACTOR_ID, (p, suit, m) -> tractorKey(p, suit));
+		EraOneMk3Moves.tap(TRACTOR_ID, (p, suit, m) -> tractorKey(p, suit, TRACTOR_ID));
 		IronManEraOne.register(SONAR_ID, EraOneMk4Moves::sonarOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		EraOneMk3Moves.tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));
@@ -328,6 +331,18 @@ public final class EraOneMk4Moves {
 		hooked = true;
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p
 				&& source.is(DamageTypeTags.IS_FALL) && tractorGrace(p)));
+		// v0.17.7 (user): a player held by a tractor beam struggles out with the Spider-Man cocoon minigame (A / D alternately)
+		com.projecthero.mod.spider.SpiderStruggle.registerHold(new com.projecthero.mod.spider.SpiderStruggle.Hold() {
+			@Override
+			public boolean holds(ServerPlayer player) {
+				return EraOneMk34State.tractorHolder(player) != null;
+			}
+
+			@Override
+			public void breakOut(ServerPlayer player) {
+				tractorStruggledFree(player);
+			}
+		});
 	}
 
 	private static IronManSuit mk4() {
@@ -1407,30 +1422,37 @@ public final class EraOneMk4Moves {
 		return eh == null ? null : eh.getEntity();
 	}
 
-	/** Shift+V: latch onto what you aim at (refused with no cooldown if nothing), or let go if already holding something. */
-	private static boolean tractorKey(ServerPlayer p, IronManSuit suit) {
+	/** Is {@code moveId} a Tractor Beam (the Mk IV's Shift+V or, v0.17.7 user, the Mk III's V)? */
+	public static boolean isTractor(String moveId) {
+		return TRACTOR_ID.equals(moveId) || EraOneMk3Moves.TRACTOR_ID.equals(moveId);
+	}
+
+	/**
+	 * Shift+V (Mk IV) / V (Mk III, v0.17.7 user: replaces its Magnetic Pull): latch onto what you aim at (refused with no cooldown
+	 * if nothing), or let go if already holding something. The beam's cooldown / per-second energy are the {@code moveId}'s.
+	 */
+	static boolean tractorKey(ServerPlayer p, IronManSuit suit, String moveId) {
 		EraOneMk34State.P s = EraOneMk34State.of(p);
 		if (s.tractorTarget >= 0) {
 			releaseTractor(p, s, true);
 			return false;
 		}
-		if (!cooledDown(p, TRACTOR_ID) || !IronManEraOne.canPayAmount(p, suit, 0f)) {
+		if (!TonyStark.abilityReady(p, suit.id(), moveId)) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.on_cooldown",
+					String.format(Locale.ROOT, "%.1f", TonyStark.abilityCooldownRemaining(p, suit.id(), moveId) / 20.0f)), true);
 			return false;
 		}
+		if (!IronManEraOne.canPayAmount(p, suit, 0f)) {
+			return false;
+		}
+		s.tractorSuit = suit.id();
+		s.tractorMove = moveId;
 		Entity t = tractorPick(p);
 		if (t == null) {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.tractor_nothing"), true);
 			return false;
 		}
-		latch(p, s, t, SUIT, TRACTOR_ID);
-		return true;
-	}
-
-	/** Take hold of {@code t} for {@code suitId}'s tractor beam, its drain charged under {@code drainId}. */
-	private static void latch(ServerPlayer p, EraOneMk34State.P s, Entity t, String suitId, String drainId) {
 		s.tractorTarget = t.getId();
-		s.tractorSuit = suitId;
-		s.tractorDrainId = drainId;
 		float d = (float) Math.max(TRACTOR_MIN_DISTANCE, Math.min(TRACTOR_MAX_DISTANCE, p.getEyePosition().distanceTo(t.position())));
 		s.tractorDist = d;
 		s.tractorWant = d;
@@ -1439,31 +1461,12 @@ public final class EraOneMk4Moves {
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_TRACTOR, 8);
 		IronManSounds.play(p, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
 		IronManSounds.play(p, IronManSounds.REPULSOR_CHARGE, 0.6f, 1.4f);
-	}
-
-	/**
-	 * v0.17.7 (user) the shared tractor beam for another suit (the Mk VII Silver Centurion's Tractor Beam module): latch onto what
-	 * {@code p} aims at with {@code suit}'s reactor paying {@code drainId}'s per-second cost while it holds. Same reach, hold, scroll
-	 * distance, BeamClash and release rules as the Mk IV's; no Mk IV cooldown. False (nothing latched) if nothing is on the aim, the
-	 * reactor is dry or it already holds something.
-	 */
-	public static boolean tractorGrab(ServerPlayer p, IronManSuit suit, String drainId) {
-		EraOneMk34State.P s = EraOneMk34State.of(p);
-		if (s.tractorTarget >= 0 || suit == null || !IronManEraOne.canPayAmount(p, suit, 0f)) {
-			return false;
-		}
-		Entity t = tractorPick(p);
-		if (t == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk4.tractor_nothing"), true);
-			return false;
-		}
-		latch(p, s, t, suit.id(), drainId);
 		return true;
 	}
 
 	/**
-	 * v0.17.7 (user) the shared tractor beam: let go, flinging what it held along the look at {@code throwSpeed} blocks a tick (0 =
-	 * just drop it). Returns what was thrown, or null if it held nothing.
+	 * v0.17.7 (user) the Mk VII Silver Centurion's Tractor Beam module: let go of what the shared beam holds, flinging it along the
+	 * look at {@code throwSpeed} blocks a tick (0 = just drop it). Returns what was thrown, or null if it held nothing.
 	 */
 	public static Entity tractorThrow(ServerPlayer p, double throwSpeed) {
 		EraOneMk34State.P s = EraOneMk34State.peek(p);
@@ -1483,17 +1486,23 @@ public final class EraOneMk4Moves {
 		return t;
 	}
 
-	/** Is {@code p}'s tractor beam (any suit's) holding something? */
+	/** Is {@code p}'s shared tractor beam holding something? */
 	public static boolean tractorHolding(ServerPlayer p) {
 		EraOneMk34State.P s = EraOneMk34State.peek(p);
 		return s != null && s.tractorTarget >= 0;
 	}
 
-	/** The shared tractor beam keeps running on another suit while that suit is worn, whole and working. */
-	private static boolean sharedTractorUp(ServerPlayer p, EraOneMk34State.P s) {
-		String worn = IronManArmor.wornSuitId(p);
-		return s.tractorSuit != null && !SUIT.equals(s.tractorSuit) && s.tractorSuit.equals(worn) && p.isAlive()
-				&& IronManArmor.hasChestplate(p, worn) && !com.projecthero.mod.ironman.IronManIntegrity.disabled(p, worn);
+	/** v0.17.7 (user): the Mk VII ticks the shared beam from its own tick ({@code active} = worn and working). */
+	public static void tickTractorForSuit(ServerPlayer p, String suitId, boolean active) {
+		EraOneMk34State.P s = EraOneMk34State.peek(p);
+		if (s != null) {
+			tickTractorFor(p, s, p.level().getGameTime(), suitId, active);
+		}
+	}
+
+	/** v0.17.7 (user): the Mk VII's grab -- the shared {@link #tractorKey} (only ever latches here, never lets go). */
+	public static boolean tractorGrab(ServerPlayer p, IronManSuit suit, String moveId) {
+		return !tractorHolding(p) && tractorKey(p, suit, moveId);
 	}
 
 	/** The scroll wheel (C2S): the distance the tractor beam holds its target at, clamped to 2..30. */
@@ -1522,9 +1531,8 @@ public final class EraOneMk4Moves {
 		}
 		s.tractorTarget = -1;
 		syncTractor(p, s);
-		if (s.tractorSuit == null || SUIT.equals(s.tractorSuit)) {
-			cooldown(p, TRACTOR_ID, TRACTOR_COOLDOWN_TICKS); // the Mk IV's own cooldown (the Mk VII module has none)
-		}
+		TonyStark.triggerCooldown(p, s.tractorSuit != null ? s.tractorSuit : SUIT, s.tractorMove != null ? s.tractorMove : TRACTOR_ID,
+				TRACTOR_COOLDOWN_TICKS);
 		if (sound) {
 			IronManSounds.play(p, SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.6f);
 		}
@@ -1557,18 +1565,66 @@ public final class EraOneMk4Moves {
 		return v == null ? -1f : v / 10f;
 	}
 
+	/**
+	 * Per tick for a latched beam: {@code wornSuit} is the suit whose moves just ticked ({@code active} = it is worn and working).
+	 * Only the suit that latched the beam drives (or, switched off / taken off, lets go of) it.
+	 */
+	static void tickTractorFor(ServerPlayer p, EraOneMk34State.P s, long now, String wornSuit, boolean active) {
+		if (s.tractorTarget < 0 || !wornSuit.equals(s.tractorSuit != null ? s.tractorSuit : SUIT)) {
+			return;
+		}
+		if (active) {
+			tickTractor(p, s, now);
+		} else {
+			releaseTractor(p, s, false);
+		}
+	}
+
+	/**
+	 * v0.17.7 (user: "players caught by the tractor beam can struggle out, like Spider-Man's web struggle"): the struggle bar fills
+	 * from mashing the strafe keys ({@code spider.SpiderStruggle}); full, the beam lets go of them with a burst and they are thrown
+	 * clear. The wearer's cooldown runs from the release as usual.
+	 */
+	private static void tractorStruggledFree(ServerPlayer held) {
+		ServerPlayer holder = EraOneMk34State.tractorHolder(held);
+		if (holder == null) {
+			return;
+		}
+		EraOneMk34State.P s = EraOneMk34State.peek(holder);
+		if (s == null) {
+			return;
+		}
+		releaseTractor(holder, s, true);
+		ServerLevel level = EraOneMk34Access.level(holder);
+		Vec3 c = held.position().add(0, held.getBbHeight() * 0.5, 0);
+		Vec3 away = held.position().subtract(holder.position());
+		away = new Vec3(away.x, 0, away.z);
+		away = away.lengthSqr() < 1.0e-4 ? Vec3.ZERO : away.normalize();
+		held.setDeltaMovement(held.getDeltaMovement().add(away.scale(TRACTOR_BREAK_FLING)).add(0, 0.25, 0));
+		held.hurtMarked = true;
+		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 24, 0.4, 0.6, 0.4, 0.15);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.6, 0.4, 0.3);
+		EraOneMk34Access.soundAt(level, c, SoundEvents.CHAIN_BREAK, 1.2f, 0.8f);
+		EraOneMk34Access.soundAt(level, c, SoundEvents.BEACON_DEACTIVATE, 0.8f, 1.8f);
+		holder.displayClientMessage(Component.translatable("message.projecthero.ironman.tractor_broke_free", held.getDisplayName())
+				.withStyle(ChatFormatting.RED), true);
+	}
+
 	private static void tickTractor(ServerPlayer p, EraOneMk34State.P s, long now) {
 		ServerLevel level = EraOneMk34Access.level(p);
 		Entity t = level.getEntity(s.tractorTarget);
-		IronManSuit suit = s.tractorSuit == null ? mk4() : IronManSuits.byId(s.tractorSuit);
+		IronManSuit suit = s.tractorSuit != null ? IronManSuits.byId(s.tractorSuit) : mk4();
 		if (t == null || !t.isAlive() || t.isRemoved() || t.level() != level || t.distanceTo(p) > TRACTOR_RANGE + 2.0
 				|| t instanceof Player pl && (pl.isSpectator() || pl.getAbilities().invulnerable)) {
 			releaseTractor(p, s, true);
 			return;
 		}
-		if (!IronManEraOne.drainTick(p, suit, s.tractorDrainId == null ? TRACTOR_ID : s.tractorDrainId)) {
+		if (!IronManEraOne.drainTick(p, suit, s.tractorMove != null ? s.tractorMove : TRACTOR_ID)) {
 			releaseTractor(p, s, true);
 			return;
+		}
+		if (t instanceof ServerPlayer caught && now % 5 == 0) {
+			com.projecthero.mod.spider.SpiderStruggle.keepAlive(caught); // v0.17.7 (user): a held player can struggle out
 		}
 		Vec3 eye = p.getEyePosition();
 		Vec3 tc = t.position().add(0, t.getBbHeight() * 0.5, 0);
@@ -1801,13 +1857,7 @@ public final class EraOneMk4Moves {
 			s.jetting = false;
 			s.diveActive = false;
 			s.m4cHeld = false;
-			if (s.tractorTarget >= 0) {
-				if (sharedTractorUp(p, s)) {
-					tickTractor(p, s, now); // v0.17.7 (user): the Mk VII's Tractor Beam module runs on the same beam
-				} else {
-					releaseTractor(p, s, false);
-				}
-			}
+			tickTractorFor(p, s, now, SUIT, false);
 			return;
 		}
 		if (s.cannonStart != 0L) {
@@ -1825,9 +1875,7 @@ public final class EraOneMk4Moves {
 		if (s.diveActive) {
 			tickDive(p, s, now);
 		}
-		if (s.tractorTarget >= 0) {
-			tickTractor(p, s, now);
-		}
+		tickTractorFor(p, s, now, SUIT, true);
 		if (s.m4cHeld) {
 			cHoldTick(p, s, now);
 		}

@@ -237,6 +237,10 @@ public final class IronManEnergy {
 				// v0.17.7 (user): the Mk VII Silver Centurion drains more (x1.5, the Afterburner 10 a second)
 				perSecond = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.flightDrainPerSecond(player, perSecond);
 			}
+			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boostingServer(player)) {
+				// v0.17.7 (user): the Mk VI Flight Boost burns its own rate instead of the sprint-flight drain
+				perSecond = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.BOOST_ENERGY_PER_SECOND;
+			}
 			if (!drainRunning(player, suit.id(), perSecond / 20f)) {
 				com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
 			}

@@ -114,40 +114,25 @@ public class SuitCrateBlockGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void ejectShootsYouOutAndTheSuitFoldsIntoACrateBlock(GameTestHelper h) {
+		// v0.17.7 (user): no Era I suit folds into a crate on eject any more (Mk I / II / IV stand, Mk III and Mk V fold into the
+		// attache case); the launch is checked on the Mk I, whose standing suit sneak + right-click packs into a crate
 		ServerPlayer p = tony(h);
 		p.setYRot(0f); // facing +Z (south): out of the back is -Z
-		wear(p, "mark_4"); // v0.17.7: the Mk III folds into a Stark Attache Case now -- the crate eject is tested on the Mk IV
-		IronManEnergy.setIntegrity(p, "mark_4", 600f);
-		IronManEnergy.setEnergy(p, "mark_4", 500f);
-		SuitCrateFoldEntity fold = EraOneEject.eject(p);
-		h.assertTrue(fold != null && !IronManArmor.wearingAnyIronMan(p), "the suit came off and stands on its own");
-		h.assertTrue(fold.stack(1).getItem() instanceof IronManArmorItem a && "mark_4".equals(a.suitId()), "holding the Mk IV");
-		// shot out of the back: backwards and a little up
+		wear(p, "mark_1");
+		IronManEnergy.setIntegrity(p, "mark_1", 400f);
+		IronManEnergy.setEnergy(p, "mark_1", 300f);
+		net.minecraft.world.entity.Entity left = EraOneEject.ejectSuit(p);
+		h.assertTrue(left instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity && !IronManArmor.wearingAnyIronMan(p),
+				"the suit came off and stands on its own, got " + left);
 		Vec3 v = p.getDeltaMovement();
 		h.assertTrue(v.z < -0.5 && v.y > 0.3 && Math.abs(v.x) < 0.05, "launched out of the back, got " + v);
-		// fall-safe until they land
 		h.assertTrue(EraOneEject.launched(p), "the launch is fall-safe");
 		float hp = p.getHealth();
 		h.assertFalse(p.hurt(p.damageSources().fall(), 12f), "no fall damage while launched");
 		h.assertTrue(p.getHealth() == hp, "health unchanged");
 		p.fallDistance = 30f;
-		h.runAfterDelay(2, () -> h.assertTrue(p.fallDistance == 0f, "the fall distance is reset while launched, got " + p.fallDistance));
-		h.runAfterDelay(SuitCrateFoldEntity.STAND_TICKS / 2, () -> {
-			h.assertTrue(fold.isAlive() && findCrateBlock(h) == null, "the empty suit stands for a second first");
-		});
-		h.runAfterDelay(SuitCrateFoldEntity.STAND_TICKS + SuitCrateFoldEntity.FOLD_TICKS / 2, () -> {
-			h.assertTrue(fold.isAlive() && fold.foldProgress(0f) > 0f && fold.target() != null, "folding, its crate's spot picked");
-		});
-		h.runAfterDelay(SuitCrateFoldEntity.STAND_TICKS + SuitCrateFoldEntity.FOLD_TICKS + 10, () -> {
-			h.assertFalse(fold.isAlive(), "the standing suit is gone");
-			SuitCrateBlockEntity be = findCrateBlock(h);
-			h.assertTrue(be != null, "a Suit Crate block stands where the suit stood");
-			h.assertTrue(be.getBlockPos().distManhattan(h.absolutePos(new BlockPos(2, 1, 4))) <= 2, "next to the eject spot: " + be.getBlockPos());
-			h.assertTrue(be.mask() == 15 && "mark_4".equals(be.suitId()), "all four Mk IV pieces inside");
-			h.assertTrue(Math.abs(be.integrity() - 600f) < 0.01f, "with the suit's integrity, got " + be.integrity());
-			h.assertTrue(be.energy() >= 500f && be.energy() <= 502f, "and its energy, got " + be.energy());
-			h.assertTrue(be.getBlockState().getValue(SuitCrateBlock.FACING) == Direction.SOUTH, "facing the way the suit faced");
-			h.assertTrue(dropsNear(h, new BlockPos(2, 1, 4)).isEmpty(), "nothing dropped as loose items");
+		h.runAfterDelay(2, () -> {
+			h.assertTrue(p.fallDistance == 0f, "the fall distance is reset while launched, got " + p.fallDistance);
 			leave(h, p);
 			h.succeed();
 		});

@@ -50,6 +50,10 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 	 * breaks blocks. Not saved.
 	 */
 	private boolean exactBlast;
+	/** v0.17.7 (user) Mk VI Mini Rockets: the exact blast without the terrain blast. Not saved. */
+	private boolean noTerrain;
+	/** v0.17.7 (user) Mk VI Mini Rockets: the direct hit ignores the target's hurt cooldown (a volley can land 4 on one). Not saved. */
+	private boolean ignoreIframes;
 	private LivingEntity struck;
 	/** Where it really struck (vanilla calls onHit before the tick's move, up to a step short of the target). Not saved. */
 	private Vec3 impact;
@@ -165,6 +169,18 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 	/** v0.17.7 (user) Mk I Arm Rocket: the exact direct / splash blast (see {@link #exactBlast}). */
 	public IronManMissileEntity withExactBlast() {
 		this.exactBlast = true;
+		return this;
+	}
+
+	/** v0.17.7 (user) Mk VI Mini Rockets: never break blocks, even with an exact blast. */
+	public IronManMissileEntity withoutTerrain() {
+		this.noTerrain = true;
+		return this;
+	}
+
+	/** v0.17.7 (user) Mk VI Mini Rockets: the direct hit lands through the target's hurt cooldown. */
+	public IronManMissileEntity ignoringIframes() {
+		this.ignoreIframes = true;
 		return this;
 	}
 
@@ -311,6 +327,9 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 			AABB b = le.getBoundingBox();
 			impact = new Vec3(net.minecraft.util.Mth.clamp(getX(), b.minX, b.maxX), net.minecraft.util.Mth.clamp(getY(), b.minY, b.maxY),
 					net.minecraft.util.Mth.clamp(getZ(), b.minZ, b.maxZ));
+			if (ignoreIframes) {
+				le.invulnerableTime = 0;
+			}
 			le.hurt(damageSources().mobProjectile(this, getOwner() instanceof LivingEntity o ? o : null), directDamage);
 		}
 		detonate();
@@ -416,7 +435,9 @@ public class IronManMissileEntity extends AbstractHurtingProjectile {
 			e.setDeltaMovement(e.getDeltaMovement().add(flat.scale(0.5)).add(0, 0.25, 0));
 			e.hurtMarked = true;
 		}
-		breakBlocksExactly(level, owner);
+		if (!noTerrain) {
+			breakBlocksExactly(level, owner);
+		}
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		level.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 24, 0.6, 0.4, 0.6, 0.08);
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY(), getZ(), 16, 0.8, 0.5, 0.8, 0.03);

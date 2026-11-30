@@ -11,17 +11,10 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * v0.17.7 (user) Mk VII Silver Centurion, the client's inputs ({@link CenturionActionPayload}, every one re-checked by the server):
- * <ul>
- *   <li>The Afterburner: two presses of the physical sprint key (Left Ctrl) within {@link EraOneMk7Moves#AFTERBURNER_DOUBLE_TAP_TICKS}
- *       while sprint-flying out of the water (the Mk IV Hydro Boost's gesture). The speed is {@code DirectionalFlight} reading
- *       {@link EraOneMk7Moves#afterburning}; the look is the shared Mk III flight boost weight + FOV kick.</li>
- *   <li>Right-click (the use key) down / up while a weapon module is out: Blade Whirl, the shield's block / bash, the tractor's
- *       grab / throw.</li>
- * </ul>
+ * Right-click (the use key) down / up while a weapon module is out: Blade Whirl, the shield's block / bash, the tractor's grab /
+ * throw. (The Afterburner is the shared IronManSprintBoost: IronManSprintBoostClient sends its double tap.)
  */
 public final class IronManMk7Client {
-	private static boolean sprintWasDown;
-	private static int sinceSprintPress = Integer.MAX_VALUE;
 	private static boolean useSent;
 
 	private IronManMk7Client() {
@@ -38,22 +31,6 @@ public final class IronManMk7Client {
 			return;
 		}
 		boolean suited = EraOneMk7Moves.wearing(p);
-		// ---- the Afterburner gesture
-		if (sinceSprintPress != Integer.MAX_VALUE) {
-			sinceSprintPress++;
-		}
-		boolean down = mc.screen == null && com.projecthero.mod.client.speedforce.SpeedForceSprintKey.physicallyDown(mc);
-		boolean pressed = down && !sprintWasDown;
-		sprintWasDown = down;
-		if (pressed) {
-			boolean second = sinceSprintPress <= EraOneMk7Moves.AFTERBURNER_DOUBLE_TAP_TICKS;
-			sinceSprintPress = 0;
-			if (second && suited && p.isSprinting() && !p.isInWater() && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)
-					&& !EraOneMk7Moves.afterburning(p) && ClientPlayNetworking.canSend(CenturionActionPayload.TYPE)) {
-				ClientPlayNetworking.send(new CenturionActionPayload(CenturionActionPayload.Action.AFTERBURNER));
-				sinceSprintPress = Integer.MAX_VALUE;
-			}
-		}
 		// ---- right-click with a module out
 		boolean want = suited && mc.screen == null && mc.options.keyUse.isDown()
 				&& EraOneMk7Moves.moduleOutSynced(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null));

@@ -91,6 +91,8 @@ Passives: normal walking speed (no slowdown), melee +7, absorbs 32%. Removed in 
 timed Jet Skates (Shift+Z) and Magnetic Shield (the old cooldown keys just expire; `e1mk2_reactor_overload` stays a registered handler).
 
 ### Mk III Classic (`mark_iii`, ids `e1mk3_*`)
+v0.17.7 Mark 2/3 round (user, see IRONMAN_REFERENCE "Mark 2/3 round + tractor struggle"): V is now the Mk IV's Tractor Beam (was Magnetic Pull); Barrage 10 x 7; Servo Punch 15; Dive Strike 20; Hover Strike 16; Unibeam 20 a tick; flight 15 / 30 b/s + a 45 b/s double-tap sprint boost; the oil hits its own wearer. Mk II: Charged Repulsor 12 + 12, Ground Pound 20. The table below is the original approved set.
+
 v0.17.7 (user-approved moveset, the comics' Model 02 era: red and gold, light, true flight, repulsors, magnetic tricks, the
 briefcase fold, recharging from electricity; every number is a named constant in `EraOneMk3Moves`; en = the v0.17.7 low scale):
 | Key | Tap | Shift |
@@ -110,10 +112,10 @@ Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 | Key | Tap | Shift |
 |---|---|---|
 | R | `air_blast` Repulsor Blast (compressed air) 12 + knockback, random hand; cd 1, en 8 | `pressure_cannon` HOLD: charge 1 s, release = 22 to everything on a 20-block line, strong knockback (early release x0.5..1); cd 6, en 20 |
-| G | `underwater_missile` (round 2, replaced Eel Lash) torpedo along the aim, fast + straight in water, slower lob in air; 16 direct / 8 within 3, breaks blocks (power 2.5, mobGriefing + terrain config); cd 5, en 15 | `whirlpool` (round 2, replaced Eel Discharge) vortex at the aim (16 blocks) for 5 s: drags + spins everything within 5 (7 underwater), 3 every 0.5 s; cd 14, en 20 |
-| X | `hydro_jets` ~6 blocks on land, a 16-block dash underwater, fall-safe; cd 3, en 8 | `depth_dive` rocket along the aim, slam 12 within 3 on impact (up out of water = a breach launch); cd 8, en 15 |
+| G | `underwater_missile` (round 2, replaced Eel Lash) torpedo along the aim, fast + straight in water, slower lob in air; 23 direct / 12 within 3 (round 3, was 16 / 8), breaks blocks (power 2.5, mobGriefing + terrain config); cd 5, en 15 | `whirlpool` (round 2, replaced Eel Discharge) vortex at the aim (16 blocks) for 5 s: drags + spins everything within 5 (7 underwater), 3 every 0.5 s; cd 14, en 20 |
+| X | `hydro_jets` ~6 blocks on land, a 16-block dash underwater, fall-safe; cd 3, en 8 | `depth_dive` rocket along the aim, slam 15 within 3 on impact (round 3, was 12) (up out of water = a breach launch); cd 8, en 15 |
 | Z | `harpoon` (round 2) fired along the aim, hit or miss (24 blocks at 2 b/t); sticks into a creature (20) or block and holds; Z again reels (mob in / you to a boss, big mob or block); lets go after 6 s or past 32 blocks; cd 6 from when it is back, en 10 | `abyssal_crush` ULTIMATE: charge 1 s, 60 at the centre to 20 at 8 blocks + Slowness III 4 s; underwater / rain 12 + drag in; cd 90, en 60 |
-| V | `ink_screen` 6 s ink cloud r 5 (7 underwater): Mk I smoke targeting rules + blindness; cd 14, en 15 | `tractor_beam` TOGGLE: latch on within 30 (items, players incl. squadmates, mobs, bosses slowed), held along the look, scroll 2-30; 4 en/s, no time limit; cd 10 from release |
+| V | `ink_screen` 6 s ink cloud r 5 (7 underwater): Mk I smoke targeting rules + blindness, round 3: much more ink + the Smoke Bomb effect; cd 14, en 15 | `tractor_beam` TOGGLE: latch on within 30 (items, players incl. squadmates, mobs, bosses slowed), held along the look, scroll 2-30; 4 en/s, no time limit; cd 10 from release |
 | C | `sonar_ping` tap: mobs within 32 outlined 6 s (private) + ores within 16; cd 12, en 10 / hold 1 s `reactor_overload` x2 next hit; cd 20, en 50 | (eject) |
 
 ### Mk V Stealth (`mark_v`, ids `e1mk5_*`)
@@ -124,9 +126,9 @@ not targeting you x2, once per mob per 10 s; not on the Takedown / Phantom Strik
 | Key | Move | Numbers | Energy |
 |---|---|---|---|
 | R | `air_repulsor` Air Repulsor | 6, range 16, push back; quiet, no glow; keeps camo; random hand; cd 0.5 s | 4 |
-| Shift+R | `repulsor_blast` Repulsor Blast | 8, range 32, the user's repulsor blast sound; BREAKS camo; cd 3 s | 8 |
-| G | `silent_takedown` Silent Takedown | 14 at reach 3.5; 28 from behind or on an unaware mob (+2 s stun from behind); keeps camo; cd 6 s | 10 |
-| Shift+G | `silenced_darts` Silenced Darts | 3 darts x 4 (2.5 b/t, 32 blocks, 2-degree fan) + Slowness II 3 s + Weakness 3 s; keeps camo; cd 8 s | 10 |
+| Shift+R | `repulsor_blast` Repulsor Blast | 8, range 32, RED beam (v0.17.7 user), the user's repulsor blast sound; BREAKS camo; cd 1 s | 8 |
+| G | `silent_takedown` Silent Takedown | 15 at reach 3.5; 30 from behind or on an unaware mob (+2 s stun from behind); keeps camo; cd 6 s | 10 |
+| Shift+G | `silenced_darts` Silenced Darts | 3 darts x 8 (2.5 b/t, 32 blocks, 2-degree fan) + Slowness II 3 s + Weakness 3 s; keeps camo; cd 8 s | 10 |
 | Z | `decoy` Holo Decoy | 1 Mk V hologram, 8 s, walks along your look at 1 block/s; hostiles target it; cd 15 s | 15 |
 | Shift+Z | `phantom_strike` Phantom Strike (ULTIMATE) | invisible, a blink every 7 ticks to up to 5 Scan-marked targets (within 40; none = the 5 nearest hostiles within 16), 20 each (no ambush), then home; ~2 s; safe spots only (unreachable = skipped); breaks camo at the end; cd 60 s | 50 |
 | X | `shadow_dash` Shadow Dash | ~8 blocks along the aim over 4 ticks, through mobs (no hit / push); keeps camo; no fall damage; cd 3 s | 8 |
@@ -135,7 +137,7 @@ not targeting you x2, once per mob per 10 s; not on the Takedown / Phantom Strik
 | Shift+V | `signal_jammer` Signal Jammer | 6 s field, radius 8: hostiles inside lose their target and cannot take one, mob projectiles inside fizzle; bosses only lose their target once; cd 18 s | 20 |
 | C | `smoke_pellet` Smoke Pellet (tap) | a 5 s smoke cloud, radius 3 (the Mk I cloud + hide rule); own cd 12 s | 10 |
 | hold C | `reactor_overload` Reactor Overload | held 1 s: the next hit x2 (shared); breaks camo; own cd 20 s | 50 |
-| Shift+C | (eject) | unchanged | -- |
+| Shift+hold C | Suitcase / Cloak picker (v0.17.7 user) | hold 0.5 s, pick: the Mk III's attache fold, or Cloak (no suit drawn, you look like yourself; 20 damage reveals it, 10 s before it can go up again); cloaked: the hold decloaks. Replaces the Mk V's eject. See IRONMAN_REFERENCE "Mark 5 cloak/suitcase" | -- |
 
 Removed (v0.17.7): `silenced_dart`, `sleeper_dart`, `shadow_strike`, `light_bend_blink`, `emp`, `radar`, `thermal_vision`,
 `silent_running` (old cooldown keys expire; a binding resolves by slot).

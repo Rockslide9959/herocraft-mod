@@ -11,13 +11,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * v0.17.7 (user) client -&gt; server gestures of the Mk VII Silver Centurion ({@code ironman.ability.era1.EraOneMk7Moves}): the
- * Afterburner (two sprint-key presses while sprint-flying) and the use key (right-click) going down / up while a weapon module is
+ * v0.17.7 (user) client -&gt; server gestures of the Mk VII Silver Centurion ({@code ironman.ability.era1.EraOneMk7Moves}): the use key (right-click) going down / up while a weapon module is
  * out (Blade Whirl, the Energy Shield's block / bash, the Tractor Beam's grab / throw). Everything is re-validated server-side.
  */
 public record CenturionActionPayload(Action action) implements CustomPacketPayload {
 	public enum Action {
-		AFTERBURNER,
 		USE_DOWN,
 		USE_UP
 	}
@@ -45,7 +43,6 @@ public record CenturionActionPayload(Action action) implements CustomPacketPaylo
 		PayloadTypeRegistry.playC2S().register(TYPE, CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
 			switch (payload.action()) {
-				case AFTERBURNER -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.requestAfterburner(context.player());
 				case USE_DOWN -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(context.player(), true);
 				case USE_UP -> com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.useKey(context.player(), false);
 			}

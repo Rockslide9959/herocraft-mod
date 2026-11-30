@@ -100,6 +100,7 @@ public final class IronManEraOne {
 			EraOneMk4Moves.init();
 			EraOneMk5Moves.init();
 			EraOneMk7Moves.init(); // v0.17.7 (user): the Mk VII Silver Centurion (an Era II suit) has its own moveset class too
+			EraTwoMk6Moves.init(); // v0.17.7 (user): the Mk VI Suitcase (an Era II suit) registers its moves here too
 		}
 	}
 

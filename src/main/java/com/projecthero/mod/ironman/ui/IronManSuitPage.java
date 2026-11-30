@@ -13,6 +13,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -38,11 +39,12 @@ public final class IronManSuitPage {
 	public static final String[] DEFAULT_KEYS = { "R", "G", "X", "Z", "V", "C" };
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
-	private static final Set<String> TAP_LIKE_HOLDS = Set.of("mk2_repulsor", EraOneMk7Moves.SENTRY_ID, "mk8_hydraulic_brace",
+	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, "mk8_hydraulic_brace",
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
-			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID);
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
-	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3)
+	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
+			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
 
 	private IronManSuitPage() {
 	}
@@ -274,17 +276,34 @@ public final class IronManSuitPage {
 										EraOneMk7Moves.SHIELD_BLOCK_ID.equals(id) || EraOneMk7Moves.TRACTOR_ID.equals(id)),
 								mm.descKey());
 					}
+				} else if (EraTwoMk6Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk VI's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk6Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk6Moves.OVERLOAD_ID),
+							stats(0f, EraTwoMk6Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk6Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraTwoMk6Moves.OVERLOAD_ID);
 				} else if ("mark_8".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
 							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
+				if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())) {
+					// v0.17.7 (user): the Mk V's Shift+hold C is a two-option picker -- the attache fold or the Cloak
+					String hold = Component.translatable(P + "move.hold_s",
+							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.PICK_HOLD_TICKS / 20f)).getString();
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.mk5_suitcase"), hold, P + "move.mk5_suitcase.desc");
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.mk5_cloak"), hold
+							+ ", " + Component.translatable(P + "move.mk5_cloak.breaks", (int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString(),
+							P + "move.mk5_cloak.desc");
+				} else
 				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (attache ? "attache" : suit.eraOne() ? "eject" : "fold")),
 						// v0.17.7 (user) round 2: the attache fold uses the Era II fold hold (then plays by itself)
 						Component.translatable(P + "move.hold_s", suit.eraOne() && !attache ? "3" : "1.5").getString(),
 						// v0.17.7 (user): the Mk I / Mk II are left standing (StandingSuitEntity), not folded into a crate
 						P + "move." + (attache ? "attache"
+								// v0.17.7 (user) round 3: the Mk IV stands too, its glass dome coming off first and back on after the climb in
+								: com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(suit.id()) ? "eject_stand_dome"
 								: com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"
 								: suit.eraOne() ? "eject" : "fold") + ".desc");
 			}
@@ -315,7 +334,10 @@ public final class IronManSuitPage {
 		int cd = m.cooldownTicks();
 		float cost = IronManComicKit.energyCost(m.id());
 		switch (m.id()) {
-			case "mk2_repulsor" -> cd = suit.repulsorTapCooldownTicks();
+			case EraTwoMk6Moves.RAM_ID -> { // v0.17.7 (user): the Mk VI's C tap keeps its own cooldown / energy
+				cd = EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS;
+				cost = EraTwoMk6Moves.TURBO_RAM_ENERGY;
+			}
 			case EraOneMk7Moves.SENTRY_ID -> { // v0.17.7 (user): the Mk VII's C tap (Sentry Mode) is free, no cooldown
 				cd = 0;
 				cost = 0f;
@@ -348,7 +370,7 @@ public final class IronManSuitPage {
 				cd = EraOneMk4Moves.SONAR_COOLDOWN_TICKS;
 				cost = EraOneMk4Moves.SONAR_ENERGY;
 			}
-			case EraOneMk4Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
+			case EraOneMk4Moves.TRACTOR_ID, EraOneMk3Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
 			case EraOneMk4Moves.HARPOON_ID -> cd = EraOneMk4Moves.HARPOON_COOLDOWN_TICKS; // v0.17.7 round 2 (user): from when it is back
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID -> { // v0.17.7 (user): the Mk V's C tap keeps its own
 				cd = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_COOLDOWN_TICKS;
@@ -359,10 +381,27 @@ public final class IronManSuitPage {
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
+		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
+		if (EraTwoMk6Moves.REPULSOR_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.REPULSOR_MIN_INTERVAL_TICKS)).getString();
+		}
+		if (EraTwoMk6Moves.ROCKETS_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.rate", fmt(20.0 / EraTwoMk6Moves.ROCKETS_MIN_INTERVAL_TICKS)).getString();
+		}
+		if (EraTwoMk6Moves.CHARGED_ID.equals(m.id())) {
+			s += ", " + Component.translatable(P + "move.charge_pierce", fmt(EraTwoMk6Moves.CHARGE_TICKS / 20.0), EraTwoMk6Moves.CHARGED_PIERCE)
+					.getString();
+		}
+		if (EraOneMk3Moves.BARRAGE_ID.equals(m.id())) { // v0.17.7 (user): 7 a shot, 10 shots
+			s += ", " + Component.translatable(P + "move.shots", EraOneMk3Moves.BARRAGE_SHOTS).getString();
+		}
+		if ("e1mk2_charged_repulsor".equals(m.id())) { // v0.17.7 (user): two hits of 12
+			s += ", " + Component.translatable(P + "move.two_hits", fmt(EraOneMk2Moves.CHARGED_DAMAGE / EraOneMk2Moves.CHARGED_HITS)).getString();
+		}
 		if ("mk2_repulsor".equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.charged", fmt(suit.chargedRepulsorDamage())).getString();
 		}
-		if (EraOneMk4Moves.TRACTOR_ID.equals(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
+		if (EraOneMk4Moves.isTractor(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
 			s += ", " + Component.translatable(P + "move.tractor", fmt(EraOneMk4Moves.TRACTOR_RANGE), fmt(EraOneMk4Moves.TRACTOR_MIN_DISTANCE),
 					fmt(EraOneMk4Moves.TRACTOR_MAX_DISTANCE)).getString();
 		}
@@ -415,6 +454,10 @@ public final class IronManSuitPage {
 			out.add(bullet(suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()
 					? Component.translatable(P + "passive.flight", fmt(suit.flightNormalBps()), fmt(suit.flightSprintBps()))
 					: Component.translatable(P + "passive.flight_hover", fmt(suit.flightNormalBps()))));
+			if (suit.sprintFlight() && com.projecthero.mod.ironman.IronManSprintBoost.supports(suit.id())) { // v0.17.7 (user)
+				out.add(bullet(Component.translatable(P + "passive.sprint_boost",
+						fmt(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(suit.id())))));
+			}
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.no_flight")));
 		}
@@ -465,7 +508,8 @@ public final class IronManSuitPage {
 		if (!"mark_1".equals(suit.id())) {
 			out.add(bullet(Component.translatable(P + "hud.scanner")));
 		}
-		out.add(bullet(Component.translatable(P + "hud." + (suit.eraOne() ? "eject" : "fold"))));
+		out.add(bullet(Component.translatable(P + "hud." + (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id())
+				? "mk5_pick" : suit.eraOne() ? "eject" : "fold")))); // v0.17.7 (user): the Mk V's suitcase / cloak picker
 		if (HUD_EXTRA.contains(suit.id())) {
 			out.add(bullet(Component.translatable(P + suit.id() + ".hud")));
 		}

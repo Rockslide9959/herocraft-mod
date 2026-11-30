@@ -93,21 +93,25 @@ public final class IronManSuits {
 			.tech(0, 2)
 			.maxIntegrity(1000f)
 			.absorb(0.30f)
-			.energy(1400f, 0f) // v0.16.7 (user) Era II: an Arc Reactor Mk2 -- the Era I energy rules (IronManEraOne.hasReactor)
-			.energyRegen(2.5f)
+			.energy(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_CAPACITY, 0f) // v0.16.7 (user) Era II: an Arc Reactor Mk2
+			// v0.17.7 (user) Mk VI moveset: faster regen (was 2.5) to feed the no-cooldown weapons
+			.energyRegen(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ENERGY_REGEN_PER_SECOND)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.targeting()
 			.waterBreathing()
-			.flight(1.0f, 0.08f)
-			.flightSpeeds(18.0, 28.0)
-			.maxFlightSpeed(28.0)
+			// v0.17.7 (user) Mk VI moveset: ~25% faster than the Mk III (20 / 32 -> 25 / 40), quicker take-off and tighter turns
+			// (acceleration 0.08 -> 0.11); the double-tap-sprint Flight Boost is x1.6 on top (EraTwoMk6Moves)
+			.flight(1.0f, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_ACCELERATION)
+			.flightSpeeds(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_CRUISE_BPS,
+					com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_SPRINT_BPS)
+			.maxFlightSpeed(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_SPRINT_BPS)
 			// R: tap = quick repulsor, hold 1 s = charged (the shared repulsor slot code), Shift = dash
 			.repulsorTap(11.0f, 0f, 16)
 			.repulsorCharged(20.0f, 0f, 50, 20)
 			.dash(16.0f, 0f, 160)
 			.unibeam(20.0f)
 			.missiles(0, 0f, 0f)
-			.strength(8.0f) // v0.17.7 (user): Mk VI melee 8 -- bare punch 8, a weapon / tool its damage + 8 (MeleeBonus)
+			.strength(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.MELEE) // v0.17.7 (user): Mk VI melee 8 -- bare punch 8, a weapon / tool its damage + 8 (MeleeBonus)
 			.altitudeCeiling(320.0)
 			.ceilingFreeze()
 			.targetScanRange(40.0)
@@ -125,8 +129,8 @@ public final class IronManSuits {
 			.waterBreathing()
 			.targeting()
 			.flight(1.0f, 0.08f)
-			.flightSpeeds(20.0, 32.0)
-			.maxFlightSpeed(32.0)
+			.flightSpeeds(15.0, 30.0) // v0.17.7 (user): 15 b/s, 30 sprinting (45 with the double-tap sprint boost, IronManSprintBoost)
+			.maxFlightSpeed(30.0)
 			.repulsorTap(14.0f, 0f, 10)
 			.repulsorCharged(22.0f, 0f, 50, 20)
 			.dash(19.0f, 0f, 160)

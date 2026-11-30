@@ -97,8 +97,6 @@ public final class EraOneMk7Moves {
 	public static final double FLIGHT_CRUISE_BPS = 20.0;
 	public static final double FLIGHT_SPRINT_BPS = 40.0;
 	public static final double AFTERBURNER_BPS = 60.0;
-	/** The Afterburner gesture: two presses of the sprint key within this many ticks while sprint-flying (the Hydro Boost's). */
-	public static final int AFTERBURNER_DOUBLE_TAP_TICKS = 7;
 	/** Flight drain: the Mk III's (2 / sprint 4 a second) x this; the Afterburner drains this a second. */
 	public static final float FLIGHT_DRAIN_MULTIPLIER = 1.5f;
 	public static final float AFTERBURNER_DRAIN_PER_SECOND = 10f;
@@ -232,7 +230,6 @@ public final class EraOneMk7Moves {
 	public static final String MODULE_KEY = "e2mk7_module_pick";
 	public static final String MODULE_OUT_KEY = "e2mk7_module_out";
 	public static final String BLOCKING_KEY = "e2mk7_blocking";
-	public static final String AFTERBURNER_KEY = "e2mk7_afterburner";
 
 	private static final DustParticleOptions PLASMA = new DustParticleOptions(new org.joml.Vector3f(0.55f, 0.85f, 1.0f), 1.6f);
 	private static final DustParticleOptions PLASMA_CORE = new DustParticleOptions(new org.joml.Vector3f(0.9f, 0.97f, 1.0f), 0.9f);
@@ -253,7 +250,6 @@ public final class EraOneMk7Moves {
 		boolean cHeld;
 		long cDownAt;
 		boolean cOverloadDone;
-		boolean afterburner;
 	}
 
 	/** A pulse bolt in flight (a virtual projectile: no entity, stepped every tick). */
@@ -291,6 +287,8 @@ public final class EraOneMk7Moves {
 	}
 
 	static void init() {
+		// the Afterburner is the shared per-suit sprint boost (double-tap sprint while sprint-flying): 60 b/s
+		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, AFTERBURNER_BPS);
 		EraOneMk3Moves.tap(REPULSOR_ID, (p, suit, m) -> repulsorBlast(p));
 		EraOneMk3Moves.tap(PULSE_ID, (p, suit, m) -> pulseBolt(p));
 		IronManEraOne.register(TRI_BEAM_ID, EraOneMk7Moves::triBeamKey);
@@ -390,15 +388,14 @@ public final class EraOneMk7Moves {
 		return flag(state, BLOCKING_KEY) == Long.MAX_VALUE;
 	}
 
-	/** Either side: is the Afterburner flag on? */
+	/** Either side: is the Afterburner (the shared sprint boost's flag for the Mk VII) on? */
 	public static boolean afterburnerOn(TonyStarkState state) {
-		return flag(state, AFTERBURNER_KEY) == Long.MAX_VALUE;
+		return com.projecthero.mod.ironman.IronManSprintBoost.on(state, SUIT);
 	}
 
-	/** Afterburning right now: the flag, the Centurion, flying, sprinting, out of the water. Either side (the client flight reads it). */
+	/** Afterburning right now: the Centurion boosting through the shared sprint boost (flying, sprinting). Either side. */
 	public static boolean afterburning(Player p) {
-		return p != null && !p.isInWater() && p.isSprinting() && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)
-				&& afterburnerOn(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null)) && wearing(p);
+		return wearing(p) && com.projecthero.mod.ironman.IronManSprintBoost.boosting(p);
 	}
 
 	/** Lang key tail of a module ({@code blades} / {@code shield} / {@code tractor}). */
@@ -548,30 +545,6 @@ public final class EraOneMk7Moves {
 			return AFTERBURNER_DRAIN_PER_SECOND;
 		}
 		return base * FLIGHT_DRAIN_MULTIPLIER;
-	}
-
-	/** The directional-flight numbers under the Afterburner: the suit's handling at {@link #AFTERBURNER_BPS}. */
-	public static com.projecthero.mod.flight.DirectionalFlightModel.Tune afterburnerTune(IronManSuit suit) {
-		IronManSuit s = suit != null ? suit : mk7();
-		return com.projecthero.mod.flight.DirectionalFlightModel.ironManSuit(s.flightSpeed(), s.flightAcceleration(), s.maxFlightSpeedMps(),
-				AFTERBURNER_BPS, true, false, 1.0);
-	}
-
-	/**
-	 * The client asked for the Afterburner (two sprint-key presses while sprint-flying): on if the Centurion is flying, sprinting,
-	 * out of the water and not browned out. It ends with the sprint flight.
-	 */
-	public static void requestAfterburner(ServerPlayer p) {
-		if (!working(p) || !IronManFlight.isFlying(p) || !p.isSprinting() || p.isInWater() || afterburnerOn(TonyStark.state(p))) {
-			return;
-		}
-		syncKey(p, AFTERBURNER_KEY, Long.MAX_VALUE);
-		state(p).afterburner = true;
-		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
-		level.sendParticles(ParticleTypes.FLASH, back.x, back.y, back.z, 1, 0, 0, 0, 0);
-		EraOneMk34Access.ring(level, back, 1.4, ParticleTypes.END_ROD, 24);
-		IronManSounds.play(p, IronManSounds.SUPERSONIC, 0.8f, 1.0f);
 	}
 
 	// ================================================================== R
@@ -1126,19 +1099,17 @@ public final class EraOneMk7Moves {
 	static void tickPlayer(ServerPlayer p, C7 s) {
 		long now = p.level().getGameTime();
 		if (!working(p)) {
+			EraOneMk4Moves.tickTractorForSuit(p, SUIT, false);
 			retract(p, s, false);
 			stopTriBeam(p, s);
 			s.cHeld = false;
 			s.dashLeft = 0;
-			if (s.afterburner || afterburnerOn(TonyStark.state(p))) {
-				s.afterburner = false;
-				syncKey(p, AFTERBURNER_KEY, null);
-			}
 			return;
 		}
 		if (s.triBeam) {
 			tickTriBeam(p, s, now);
 		}
+		EraOneMk4Moves.tickTractorForSuit(p, SUIT, true); // the shared Mk IV beam, latched by the Tractor Beam module
 		if (s.dashLeft > 0) {
 			tickDash(p, s);
 		}
@@ -1153,11 +1124,6 @@ public final class EraOneMk7Moves {
 			} else if (s.module == MODULE_BLADES && !com.projecthero.mod.ironman.IronManBlade.active(p)) {
 				retract(p, s, false); // the blades went in some other way (IronManBlade.tick)
 			}
-		}
-		if (afterburnerOn(TonyStark.state(p)) && (!IronManFlight.isFlying(p) || !p.isSprinting() || p.isInWater())) {
-			s.afterburner = false;
-			syncKey(p, AFTERBURNER_KEY, null);
-			IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.3f, 1.6f);
 		}
 		if (now % 10 == 0) {
 			radarShake(p);

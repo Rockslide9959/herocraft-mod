@@ -41,11 +41,14 @@ public final class IronManMk4FirstPerson {
 	}
 
 	private static IronManAbilityPose.Play play(AbstractClientPlayer player) {
-		if (!EraOneMk4Moves.SUIT.equals(IronManArmor.wornSuitId(player))) {
+		String worn = IronManArmor.wornSuitId(player);
+		boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(worn);
+		if (!EraOneMk4Moves.SUIT.equals(worn) && !mk3) {
 			return null;
 		}
 		IronManAbilityPose.Play play = IronManAbilityPose.current(player);
-		return play != null && IronManAbilityFx.isMkFourPose(play.anim()) ? play : null;
+		// v0.17.7 (user): the Mk III's V is the Mk IV's Tractor Beam -- its hands too
+		return play != null && IronManAbilityFx.isMkFourPose(play.anim()) && (!mk3 || play.anim() == IronManAbilityFx.MK4_TRACTOR) ? play : null;
 	}
 
 	/** Moves the first-person hand {@code arm} for the Mk IV move playing now; true if anything was applied. */
@@ -170,6 +173,16 @@ public final class IronManMk4FirstPerson {
 					return mix(REST, f(-0.3f, -0.18f + tremble, 0.2f, -10f, 35f, 0f), ease(t / 4f));
 				}
 				return mix(REST, f(0.25f, -0.35f, 0.1f, -30f, -20f, 20f), ease(t / 4f));
+			}
+			case IronManAbilityFx.MK4_DOME_OFF -> {
+				// v0.17.7 round 3: both hands rise to the dome above the view and push it up and back
+				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_OFF_TICKS;
+				return mix(f(-0.12f, 0.45f, 0.05f, 55f, 12f, 0f), f(-0.1f, 0.75f, 0.25f, 80f, 10f, 0f), ease((k - 0.3f) / 0.7f));
+			}
+			case IronManAbilityFx.MK4_DOME_ON -> {
+				// v0.17.7 round 3: the hands come down from over the head, drawing the dome on, then settle
+				float k = t / com.projecthero.mod.ironman.ability.era1.EraOneEject.DOME_ON_TICKS;
+				return mix(f(-0.1f, 0.75f, 0.25f, 80f, 10f, 0f), f(-0.12f, 0.4f, 0.05f, 50f, 12f, 0f), ease(k / 0.8f));
 			}
 			default -> {
 				return REST;

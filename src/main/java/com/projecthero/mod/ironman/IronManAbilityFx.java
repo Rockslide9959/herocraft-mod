@@ -270,6 +270,10 @@ public final class IronManAbilityFx {
 	public static final int MK4_SONAR = 215;
 	/** Reactor Overload charge (held C): the right hand on the chest reactor. */
 	public static final int MK4_OVERLOAD_CHARGE = 216;
+	/** v0.17.7 (user) round 3, the Mk IV eject: both hands up to the glass dome, pushing it up and back off the helmet (EraOneEject). */
+	public static final int MK4_DOME_OFF = 230;
+	/** v0.17.7 (user) round 3, back in the Mk IV: both hands reaching back over the head, drawing the dome over and down. */
+	public static final int MK4_DOME_ON = 231;
 	public static final int MK4_SHOT_TICKS = 10;
 	public static final int MK4_BLAST_TICKS = 14;
 	public static final int MK4_MISSILE_TICKS = 12;
@@ -283,7 +287,8 @@ public final class IronManAbilityFx {
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk IV moveset poses ({@link #MK4_AIR_BLAST}..{@link #MK4_OVERLOAD_CHARGE})? */
 	public static boolean isMkFourPose(int anim) {
-		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE;
+		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE
+				|| anim == MK4_DOME_OFF || anim == MK4_DOME_ON; // v0.17.7 round 3: the dome off / on
 	}
 
 	// v0.17.7 (user) Mk V Stealth moveset (ability.era1.EraOneMk5Moves): quiet, low, close -- client IronManMk5Pose /
@@ -325,39 +330,83 @@ public final class IronManAbilityFx {
 	public static final int MK5_JAMMER_TICKS = 16;
 	public static final int MK5_SMOKE_TICKS = 10;
 
+	// v0.17.7 (user) Mk VI Suitcase moveset (ability.era1.EraTwoMk6Moves): an upgraded Mk III -- client IronManMk6Pose /
+	// IronManMk6Visuals / IronManMk6FirstPerson. Numbered 260+ to stay clear of every other pose id.
+	/** R: a sharp palm snap on the aim (right / left -- the hand is picked 50/50 per shot). */
+	public static final int MK6_REPULSOR = 260;
+	public static final int MK6_REPULSOR_LEFT = 261;
+	/** Shift+R held: both palms forward together, spinning up (held). */
+	public static final int MK6_CHARGING = 262;
+	/** The charged release: both palms thrown out, a big kick. */
+	public static final int MK6_CHARGED_BLAST = 263;
+	/** G held: both forearms levelled on the aim, wrists cocked (held). */
+	public static final int MK6_WRIST_LASERS = 264;
+	/** Shift+G: a spin with both arms out wide, the lasers sweeping a 120-degree arc. */
+	public static final int MK6_LASER_SLICE = 265;
+	/** Z held: chest out, arms swept back (held). */
+	public static final int MK6_UNIBEAM = 266;
+	/** Shift+Z: arms flung wide, head back, the reactor bursting. */
+	public static final int MK6_OVERCHARGE = 267;
+	/** X: palms back like thrusters, body leaning into the burst. */
+	public static final int MK6_JET_BOOST = 268;
+	/** Shift+X: arms tucked, body rolled to the side (right / left). */
+	public static final int MK6_BARREL_ROLL = 269;
+	public static final int MK6_BARREL_ROLL_LEFT = 270;
+	/** V: shoulders squared, both hands low and back while the shoulder pods fire. */
+	public static final int MK6_MINI_ROCKETS = 271;
+	/** Shift+V: two fingers to the temple, the head sweeping. */
+	public static final int MK6_TARGETING = 272;
+	/** C tap: shoulder-first ram. */
+	public static final int MK6_TURBO_RAM = 273;
+	/** Hold C: the hand to the reactor, charging the overload (held). */
+	public static final int MK6_OVERLOAD_CHARGE = 274;
+	public static final int MK6_SHOT_TICKS = 8;
+	public static final int MK6_BLAST_TICKS = 14;
+	public static final int MK6_SLICE_TICKS = 12;
+	public static final int MK6_OVERCHARGE_TICKS = 20;
+	public static final int MK6_BOOST_TICKS = 12;
+	public static final int MK6_ROCKETS_TICKS = 12;
+	public static final int MK6_TARGETING_TICKS = 16;
+	public static final int MK6_RAM_TICKS = 12;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk VI moveset poses ({@link #MK6_REPULSOR}..{@link #MK6_OVERLOAD_CHARGE})? */
+	public static boolean isMkSixPose(int anim) {
+		return anim >= MK6_REPULSOR && anim <= MK6_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk V moveset poses ({@link #MK5_AIR_REPULSOR}..{@link #MK5_OVERLOAD_CHARGE})? */
 	public static boolean isMkFivePose(int anim) {
 		return anim >= MK5_AIR_REPULSOR && anim <= MK5_OVERLOAD_CHARGE;
 	}
 
-	// ---- v0.17.7 (user-approved) Mk VII Silver Centurion moveset (ability.era1.EraOneMk7Moves); client IronManMk7Pose. 270-285.
+	// ---- v0.17.7 (user-approved) Mk VII Silver Centurion moveset (ability.era1.EraOneMk7Moves); client IronManMk7Pose. 290-303 (260-274 are the Mk VI's).
 	/** R Repulsor Blast: a hard palm snap from the right hand (the left: {@link #MK7_REPULSOR_LEFT}). */
-	public static final int MK7_REPULSOR = 270;
-	public static final int MK7_REPULSOR_LEFT = 271;
+	public static final int MK7_REPULSOR = 290;
+	public static final int MK7_REPULSOR_LEFT = 291;
 	/** Shift+R Pulse Bolt: the right palm drawn back to the shoulder, then pushed out (a slow lob of plasma). */
-	public static final int MK7_PULSE = 272;
+	public static final int MK7_PULSE = 292;
 	/** G Tri-Beam Unibeam (held): chest thrust forward, arms swept back and braced, legs planted. */
-	public static final int MK7_TRI_BEAM = 273;
+	public static final int MK7_TRI_BEAM = 293;
 	/** Shift+G Energy Redirect: both palms together at the chest, then thrust out. */
-	public static final int MK7_REDIRECT = 274;
+	public static final int MK7_REDIRECT = 294;
 	/** Z Pressor Burst: both palms shoved forward low. */
-	public static final int MK7_PRESSOR = 275;
+	public static final int MK7_PRESSOR = 295;
 	/** Shift+Z Pulse Barrage: both arms sweeping across, palms flaring one after another. */
-	public static final int MK7_BARRAGE = 276;
+	public static final int MK7_BARRAGE = 296;
 	/** X Afterburner Dash: shoulder-first, fists back. */
-	public static final int MK7_DASH = 277;
+	public static final int MK7_DASH = 297;
 	/** Shift+X Chameleon Effect: hands drawn down the chest plate. */
-	public static final int MK7_CHAMELEON = 278;
+	public static final int MK7_CHAMELEON = 298;
 	/** V / Shift+V: the module deploy / swap flourish (forearms crossed, then snapped apart). */
-	public static final int MK7_MODULE = 279;
+	public static final int MK7_MODULE = 299;
 	/** Energy Shield raised (held): the left forearm up across the face, the right fist back. */
-	public static final int MK7_SHIELD_BLOCK = 280;
+	public static final int MK7_SHIELD_BLOCK = 300;
 	/** Shield Bash: the left forearm driven forward. */
-	public static final int MK7_SHIELD_BASH = 281;
+	public static final int MK7_SHIELD_BASH = 301;
 	/** Tractor Beam held: the right palm locked out (the Mk IV's {@link #MK4_TRACTOR} pose is used while the beam holds). */
-	public static final int MK7_THROW = 282;
+	public static final int MK7_THROW = 302;
 	/** hold C: the Reactor Overload charge (drawn like the Mk I's). */
-	public static final int MK7_OVERLOAD_CHARGE = 283;
+	public static final int MK7_OVERLOAD_CHARGE = 303;
 	public static final int MK7_SHOT_TICKS = 9;
 	public static final int MK7_PULSE_TICKS = 12;
 	public static final int MK7_REDIRECT_TICKS = 14;

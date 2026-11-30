@@ -340,7 +340,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markTwoTapAndShiftAreSeparate(GameTestHelper h) {
-		tapAndShift(h, "mark_2", 4); // Unibeam / Unibeam Flash
+		tapAndShift(h, "mark_2", 3); // v0.17.7 (user): Jet Boost / Barrel Roll Dodge (the Unibeam has no cooldown now)
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

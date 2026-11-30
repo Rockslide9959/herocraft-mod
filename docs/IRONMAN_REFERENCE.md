@@ -3184,13 +3184,13 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
 |---|---|---|---|---|
 | R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; random hand (`RepulsorArm`); cd 1 s | 8 | wind charge |
 | Shift+R | Pressure Cannon (`e1mk4_pressure_cannon`, HOLD) | the press commits (cd 6 s + energy), charge `CANNON_CHARGE_TICKS` 20; the release (or 3 s) fires: 22 x `cannonShare` (0.5..1) to everything on a 20-block line (width 1.1, pierces), knock 2.4 x share + 0.4 lift; a small recoil | 20 | breeze rod |
-| G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 16 to what it strikes, exactly 8 within 3, a block blast of power 2.5; cd 5 s | 15 | firework rocket |
+| G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 23 to what it strikes (round 3, was 16), exactly 12 within 3 (was 8), a block blast of power 2.5; cd 5 s | 15 | firework rocket |
 | Shift+G | Whirlpool (`e1mk4_whirlpool`, round 2) | a vortex at the aimed creature / block (16; on the ground in air) for 5 s: drag 0.3 b/t (0.45 underwater) + spin 0.3 within 5 (7 underwater), 3 every 0.5 s, bosses x0.2; cd 14 s | 20 | conduit |
 | X | Hydro Jets (`e1mk4_hydro_jets`) | land: `ballisticLaunch` 6 blocks along the aim (grounded: never down); underwater: a 16-block dash at 1.6 b/t by its own clock, wall-clipped, ends leaving the water; fall-safe; cd 3 s | 8 | nautilus shell |
-| Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 12 within 3, shoved; fall-safe; cd 8 s | 15 | trident |
+| Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 15 within 3 (round 3, was 12), shoved; fall-safe; cd 8 s | 15 | trident |
 | Z | Harpoon (`e1mk4_harpoon`, round 2) | a shot along the aim, hit or miss: 2 b/t, 24 blocks of cable; sticks into a creature (20) or a block and waits; Z again reels (light mob to you 1.1 b/t; you to a boss / big mob / block 1.3 b/t; max 1.5 s); lets go after 6 s or past 32; kit cd 0 -- its own 6 s from when it is back | 10 | fishing rod |
 | Shift+Z | Abyssal Crush (`e1mk4_abyssal_crush`, ULTIMATE) | charge 1 s (held pose, water rings closing in), then 60 within 2 falling linearly to 20 at the edge (round 2; was 30 / 10) (8; 12 underwater or in rain, decided at the press) + Slowness III 4 s, shoved; wet / rain: everything (not bosses) is dragged toward you during the charge; cd 90 s | 60 | heart of the sea |
-| V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); cd 14 s | 15 | ink sac |
+| V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); round 3: much more ink + the Smoke Bomb effect (every mob inside blinded and loses any target, bosses excepted); cd 14 s | 15 | ink sac |
 | Shift+V | Tractor Beam (`e1mk4_tractor_beam`, TOGGLE) | see below; 4 energy a second, no time limit; cd 10 s from the release | 4/s | lead |
 | C | Sonar Ping (`e1mk4_sonar_ping`, HOLD, kit cd 0) | tap: every mob within 32 privately outlined 6 s (`privateMark`), ores (`c:ores`) within 16 shown with private forced particles 4 times over 3 s; own cd 12 s | 10 (`SONAR_ENERGY`) | echo shard |
 | hold C | Reactor Overload (`e1mk4_reactor_overload` cooldown key) | held 1 s: the shared Mk I overload (x2 next hit); own cd 20 s | 50 | -- |
@@ -3375,6 +3375,44 @@ by `clearSessionState`, already called from `ServerStateReset`). Key table: `doc
   and home (own batch: the Scan's 40 blocks reach neighbouring tests), Shadow Dash through a mob keeping camo, camo drain / 2-block
   notice / small vs big hit / overload breaks / dry ends, Jammer clears + refuses targets and fizzles a skeleton's arrow, Smoke Pellet
   hides + hold-C overload with separate cooldowns). Vindicators (0 armour) so the numbers are exact.
+
+### Mark 5 cloak/suitcase (v0.17.7, user)
+
+* **Numbers:** Repulsor Blast cooldown 3 s -> **1 s** (`BLAST_COOLDOWN_TICKS` 20), Silent Takedown 14 -> **15** (30 from behind /
+  unaware), Silenced Darts 4 -> **8 a dart** (the user wrote "increase dart cooldown to 8 damage each dart": read as damage; the
+  8 s cooldown is unchanged).
+* **Red Repulsor Blast:** its own beam kind `EraOneMk5Moves.BEAM_RED_REPULSOR` (22) -- `IronManAbilityVisuals.drawBeam` red bolt
+  (0xFF2A1E glow, pink-red core, red flare ring), red dust sparks in `IronManBeamClient`, red server muzzle dust, a red muzzle ring +
+  palm flare in `IronManMk5Visuals`, and the Mk V's first-person palm glow is red (`IronManFirstPersonGauntlets`, a big red flare on
+  the firing palm for 6 ticks). Third-person palm glow is the shared glowmask (eyes / reactor / palms together), left as it is.
+* **Shift + hold C = a two-option picker** (`client/ironman/IronManMk5CPicker`, steering via `mixin.IronManMk5PickerMouseMixin`):
+  hold `EraOneMk5Cloak.PICK_HOLD_TICKS` (10, 0.5 s; the C cell fills, tag PICK), mouse left = Suitcase, right = Cloak, release C or
+  click to pick (centre = nothing). Text is wrapped to the boxes with `Font.split`. The choice goes up as
+  `IronManActionPayload.MK5_SUITCASE / MK5_CLOAK / MK5_DECLOAK`; `EraOneMk5Cloak.choose` re-checks (Mk V worn, alive, not
+  suiting up / folding / unfolding). `EraOneEject.key` ignores a Mk V Shift+C press, so the old 3 s eject never starts on the Mk V
+  (`EraOneMk5Cloak.ownsShiftC`). Plain C / hold C (Smoke Pellet / Reactor Overload) are untouched -- the router only sends
+  Shift+C to the eject path.
+* **Suitcase** = the Mk III's fold, not a fork: `mark_v` is in `EraOneAttache.ATTACHE_FOLD`, the pick calls `beginFold` (3 s fold
+  animation, the case into the hand), right-click the case unfolds it the same way. The only Mk V-specific line is the "Mk V
+  online" message at the end of the unfold.
+* **Cloak:** synced, non-persistent attachments `IRON_MAN_MK5_CLOAKED` (all viewers) and `IRON_MAN_MK5_CLOAK_TAKEN` (wearer, HUD).
+  Not drawn while cloaked: the armour layer (`HumanoidArmorLayerMixin`, so the glow layer goes too), the first-person gauntlet
+  (`PlayerRendererHandMixin`), battle-damage sparks; `IronManSkinOverlay.bare` returns true so the hat / jacket / sleeve / trouser
+  layers show. HUD: only a `CLOAKED x / 20` chip and the key column (no visor, telemetry, paper doll, scanner). Still worn = still
+  protects; keys still work and do not decloak. **Breaks** at `BREAK_DAMAGE` **20** damage taken -- each hit's full size, summed, counted
+  in `IronManDamage.onAllowDamage` before the suit soaks its share (`EraOneMk5Cloak.onIncoming`; hits inside the hurt cooldown and
+  things the suit is immune to, like falls, don't count; `AFTER_DAMAGE` would only see the 85% reissue and nothing for a fully
+  soaked hit), then `RECLOAK_COOLDOWN_TICKS` 10 s before it can go up again (cooldown key
+  `mark_v/e1mk5_cloak`). Shift + hold C while cloaked decloaks at once (no picker, no wait). Ends quietly if the Mk V comes off, is
+  disabled, or folds. Reveal FX: server shimmer dust / sparks / reverse portal + mirror-move and chime sounds, and the client
+  `IronManMk5CloakClient` draws a refracting band sweeping down the body (cloak) or up it (decloak) when the synced flag flips.
+  Flight jets are not hidden by the cloak (flight code is owned elsewhere).
+* **Tests** (`EraOneMk5GameTests`): kit numbers updated, `repulsorBlastIsRedWithAOneSecondCooldown`,
+  `shiftCOnTheMkVNeverStartsTheEject`, `cloakHidesTheSuitButKeepsItOnAndDecloaksByHand`, `cloakFailsAtTwentyDamageTaken`,
+  `cloakCountsFullHitsThroughTheDamageHook`, `cloakEndsWhenTheMkVComesOff`, `suitcaseFoldsTheMkVIntoTheAttacheCase`. Films:
+  `docs/screenshots/v0177/ironman_mk5_cloak/` (harness `scratchpad/IronManMk5CloakHarness.v0177.java.txt`,
+  `scratchpad/v0177/im_mk5_cloak_harness.js` / `im_mk5_cloak_films.js`). The suitcase fold draws the Mk III's red-gold case prop
+  (the same item).
 ## v0.17.7 -- Mark 3 flight (animations, thrusters, reactive repulsors)
 
 User: "Improve the flying animations for the mark 3 armour, make it look cool and immersive similar to how shazams feels, also make
@@ -3508,6 +3546,65 @@ oil: overlapping dark discs with gaps between them and bright green / purple / o
 * Films: `docs/screenshots/v0177/ironman_round4/` (harness `scratchpad/IronManRound4Harness.v0177.java.txt`, built from the round 3
   one by `scratchpad/v0177/im_round4_harness.js build` with `im_round4_plan.java.txt`; encoder `im_round4_films.js`).
 
+## v0.17.7 -- Mark 6 (Mk VI Suitcase) moveset (user-approved)
+
+The "Mark 6" is the Mk VI Suitcase (`mark_2`, an Era II suit with the briefcase portable form). User: an upgraded Mk III -- no
+cooldowns on the main weapons (energy instead), better flight; "change the flight boost to double tap ctrl please while sprinting
+similar to the mark 4 armour please". Every number is a named constant in `ability/era1/EraTwoMk6Moves` (registered through
+`IronManEraOne`, so the router dispatches it like the Era I kits); the kit row is `IronManComicKit` `kit6("mark_2", ...)`; running
+state is the class's own UUID map (`ServerStateReset`, logout).
+
+| Key | Move (id) | Numbers | Energy | Icon |
+|---|---|---|---|---|
+| R | Repulsor Blast (`e2mk6_repulsor`) | 14 to the first thing (40 blocks), random hand (`RepulsorArm`); NO cooldown -- a 3-tick fire-rate floor (`REPULSOR_MIN_INTERVAL_TICKS`, ~6.7 a second) against macro spam | 6 a shot | glowstone dust |
+| Shift+R | Charged Repulsor Blast (`e2mk6_charged_repulsor`, HOLD) | 1 s charge -> 28 from BOTH palms (Mk II palms), pierces 2; early release x0.5..1, a 3 s hold fires itself; cd 3 s (from the press) | 20 | glowstone |
+| G | Wrist Lasers (`e2mk6_wrist_lasers`, HOLD) | twin thin red lasers from both wrists along the aim (28 blocks), sweepable: 6 to everything on the line every 0.25 s while held; NO cooldown; `BeamClash.report` every live tick (no damage while locked); beam kind 22 (hidden in a clash) | 4 / s | redstone |
+| Shift+G | Laser Slice (`e2mk6_laser_slice`) | 18 to everything within 6 in the 120-degree arc in front (level, within 2.5 up/down), knocked out; drawn laser arcs; cd 6 s | 15 | shears |
+| Z | Unibeam (`e2mk6_unibeam`, HOLD) | the chest beam (32 blocks, width 1, pierces): 14 every 0.25 s for as long as it is held / the reactor lasts; NO cooldown; BeamClash (beam kind 16, the Mk III's) | 10 / s | beacon |
+| Shift+Z | Repulsor Overcharge (`e2mk6_overcharge`, ULTIMATE) | 40 to everything within 8, thrown 1.8; then 6 s of x2 on every hit you deal (synced `e2mk6_overcharge_until`: HUD timer, reactor / eyes glow); cd 90 s | 50 | end crystal |
+| X | Jet Boost (`e2mk6_jet_boost`) | not flying: `ballisticLaunch` 10 blocks along the aim (grounded: never down); flying: a 1.6 kick + 1 s at x1.5 flight speed (`e2mk6_jet_kick`); cd 2 s | 8 | firework rocket |
+| Shift+X | Barrel Roll Dodge (`e2mk6_barrel_roll`) | air: thrown sideways 1.4 b/t (forward motion x0.6 kept); ground: a 1.0 sidestep + 0.2 hop; sides alternate (the strafe key wins when the server knows it); 0.3 s of i-frames (`ALLOW_DAMAGE` cancels everything but the bypasses); cd 3 s | 8 | feather |
+| V | Mini Rockets (`e2mk6_mini_rockets`) | 4 shoulder rockets x 8 (exact blast, no splash, no terrain, through the hurt cooldown), each locked to a target round-robin: Targeting marks first (nearest the crosshair), then hostiles in a 25-degree cone within 32, then the lock; none = straight; NO cooldown -- a 10-tick volley floor | 12 a volley | firework star |
+| Shift+V | Targeting System (`e2mk6_targeting`) | every hostile within 32 marked 8 s (private outlines, `IronManComicMarkPayload`); rockets and repulsor shots (R and the charged) home onto a mark within 20 degrees of the crosshair; synced count `e2mk6_marks`; cd 12 s | 10 | spyglass |
+| C | Turbo Ram (`e2mk6_turbo_ram`, HOLD, kit cd 0) | tap: 12 blocks in the air / 8 on the ground at 1.6 b/t (the Mk III's 10 / 6 at 1.25): 18 to everything on the path once, knocked aside; own cd 5 s | 15 | iron chestplate |
+| hold C | Reactor Overload (`e2mk6_reactor_overload` cooldown key) | held 1 s: the shared x2 next hit (`EraOneMk1Moves.reactorOverload`); own cd 20 s | 50 | -- |
+| Shift+C | the briefcase fold (hold 1.5 s) | unchanged (`PortableDeploy`) | -- | -- |
+
+* **Passives:** flight 25 b/s cruise / 40 sprinting (the Mk III's 20 / 32 +25%), acceleration 0.11 (Mk III 0.08: quicker take-off,
+  tighter turns); reactor 1400, +6 a second (was 2.5) to feed the no-cooldown weapons; melee 8 (MeleeBonus); absorbs 30%.
+* **Flight Boost:** two presses of the physical sprint key (Left Ctrl) within 7 ticks while the Mk VI sprint-flies
+  (`client.ironman.IronManMk6Client`, the Mk IV Hydro Boost's gesture) send `IronManActionPayload.MK6_FLIGHT_BOOST`; the server
+  re-checks (worn, flying, sprinting, powered) and sets `mark_2/e2mk6_flight_boost` = MAX. `DirectionalFlight` multiplies the sprint
+  flight by x1.6 (`flightSpeedMultiplier`) = **64 b/s**; no time limit; it drains 10 a second instead of the sprint flight's 4
+  (`IronManEnergy.flightDrainTick`); it ends the tick sprint-flight stops (sprint let go, landed, flight off, suit down). Look: an FOV
+  kick (x1.18 then x1.09, `IronManSpaceBoostFovMixin`), long drawn flame jets off the boots and palms and a fading ribbon trail (no
+  particles), the HUD "BOOST" tag under the crosshair. It also feeds the shared flight look's boost weight.
+* **Overcharge vs Reactor Overload (my call):** they do not multiply -- x2 is the cap. While overcharged the armed overload is not
+  spent; it waits for the first hit after the window (`IronManComicState.outgoingMultiplier`).
+* **HUD:** BOOST tag; an "Overcharge (s)" Meter in the bottom-right column and "x2" on the Z box while it runs; the G box glows red
+  while the Wrist Lasers fire, the Z box blue while the Unibeam does; the V box shows the live mark count; the C box fills over the
+  hold, the overload's cooldown on its lower bar; Alt row "Turbo Ram / hold: Reactor Overload".
+* **I page / Guidebook** (`IronManSuitPage`, built from the kit): "no cooldown, 6 energy, up to 6.7 a second" for R (and "up to 2
+  a second" for the rockets), "hold, 6 damage, no cooldown, 4 energy/s" for the lasers, "1 s charge, pierces 2" on the charged
+  shot; the hold-C overload line; `TAP_LIKE_HOLDS` has the ram; `mark_2` in `HUD_EXTRA`; lore / passive / hud / tips rewritten.
+* **Poses** (`IronManAbilityFx.MK6_*` 260-274, `isMkSixPose`; client `IronManMk6Pose` via `IronManAbilityPose`, FX `IronManMk6Visuals`
+  via `IronManAbilityVisuals`, first person `IronManMk6FirstPerson` + `mixin.ItemInHandRendererIronManMk6Mixin`): palm snap either hand,
+  two-palm charge / blast, both forearms levelled for the lasers, the full-turn Laser Slice spin, chest-out Unibeam, the Overcharge
+  clench-and-fling (ground shock rings to 8), thrusters-back Jet Boost, the tucked Barrel Roll (spiral), squared-shoulder rockets,
+  fingers-to-temple Targeting (sweep ring, own view), shoulder ram, overload charge (the Mk I rings). The user's repulsor sound for R.
+* **Removed** (kit rows, handlers, lang): the shared repulsor slot (tap / hold charged), Dash, Tractor Beam, Pressor Blast, Flares,
+  Supersonic Boost, the round Unibeam, Unibeam Flash, Wrist Laser (tap), JARVIS Scan, Mob Highlight. Old cooldown keys expire; a stale
+  binding resolves by slot to the new move.
+* **Tests:** `IronManMk6SuitcaseGameTests` (kit table + numbers, R 14 no cooldown + floor + drains, refusals on an empty / short
+  reactor, charged 28 pierces 2, Wrist Lasers 6 / 0.25 s + drain + BeamClash, Laser Slice 18 in the arc only, Unibeam 14 / 0.25 s +
+  BeamClash + no time limit, Overcharge 40 + x2 (not x4, the overload kept armed) + the window closing, Jet Boost + flying kick,
+  Barrel Roll i-frames, Targeting marks + rockets 4 x 8 homing onto the marks + the volley floor, Turbo Ram 18, hold-C overload,
+  faster than the Mk III, the boost at 64 b/s ending with sprint flight and draining 10/s). `IronManEraTwoEnergyGameTests`,
+  `IronManComicV0161GameTests`, `IronManV01511GameTests`, `SpeedsV01515GameTests` updated for the new kit / speeds.
+* **Films:** `docs/screenshots/v0177/ironman_mk6/` (MP4 + frame sheet per move, the Flight Boost and a first-person clip; harness
+  `scratchpad/IronManMk6Harness.v0177.java.txt`, built by `scratchpad/v0177/im_mk6_harness.js build` from the all-suits flight harness +
+  `im_mk6_plan.java.txt`; encoder `im_mk6_films.js`). Rockets launch toward their own target (close marks are not overshot).
+
 ## v0.17.7 -- Mark 3 flight for every suit
 
 User: "Give the mark 3s improved flight to every iron man armour please". Every suit now flies with the Mk III flight model of
@@ -3609,11 +3706,10 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
   within 90 degrees of the flat look) is blocked and the blocked share fills the Absorb bar; a release before it rose = Shield
   Bash (`e2mk7_shield_bash`, 16 + shove 1.6 to the first thing within 3.5, cd 3 s, 15 energy). Drawn as a hexagonal light pane over
   the left forearm (`client.ironman.IronManMk7Visuals`, pose `MK7_SHIELD_BLOCK`).
-* **Tractor Beam**: the shared Mk IV beam -- `EraOneMk4Moves.tractorGrab(p, suit, drainId)` / `tractorThrow(p, speed)` (generalised:
-  `EraOneMk34State.P.tractorSuit` / `tractorDrainId`; same 30-block reach, scroll distance (`IronManMk4TractorClient` now scrolls in
-  the Mk VII too; the distance stays synced under `mark_4/e1mk4_tractor_dist`), BeamClash, line-of-sight / range release; no Mk IV
-  cooldown for the Mk VII; it keeps ticking from the Mk IV tick's inactive branch while its own suit is worn). Press grabs, release
-  throws at 1.8 b/t (bosses x0.2). 6 energy a second while it holds (`e2mk7_tractor`).
+* **Tractor Beam**: the shared Mk IV beam (`EraOneMk4Moves.tractorKey` / `tickTractorFor`, with its struggle-out and its 10 s
+  cooldown from the release, under the module's own move id `e2mk7_tractor`): `tractorGrab` latches on the press, the new
+  `tractorThrow` lets go and flings it along the look at 1.8 b/t (bosses x0.2) on the release; `tickTractorForSuit` drives it from
+  the Mk VII's tick. The scroll distance works in the Mk VII too (`IronManMk4TractorClient`). 6 energy a second while it holds.
 
 **Passives:**
 * **Energy Absorption** (`EraOneMk7Moves.incomingFactor`, called by `IronManDamage.onAllowDamage` after the comic factors): `energyDamage`
@@ -3623,12 +3719,11 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
   bar, max 50, synced `mark_6/e2mk7_absorb` (tenths).
 * **Radar Stealth**: `radarHides` in `EraOneMk5Stealth.refusesTarget` (the `Mob.setTarget` hook) refuses a hostile (`Enemy`), non-boss
   mob more than 16 blocks away; every 10 ticks such mobs already on him drop him. Bosses keep the shared threat table (my call).
-* **Flight**: `IronManSuits` 20 b/s, 40 sprinting (max 40). **Afterburner**: a double tap of the physical sprint key within 7 ticks while
-  sprint-flying out of the water (`IronManMk7Client`, the Hydro Boost's gesture) -> `CenturionActionPayload.AFTERBURNER` ->
-  `requestAfterburner` (re-checked) sets `mark_6/e2mk7_afterburner`; `DirectionalFlight` uses `afterburnerTune` (60 b/s); it ends with
-  the sprint flight / water / landing. Look: the shared Mk III flight boost weight and FOV kick (`IronManMk3Flight`), HUD
-  "AFTERBURNER" in the boost tag slot. Drain (`IronManEnergy.flightDrainTick` -> `flightDrainPerSecond`): the Mk III's x1.5 (3/s,
-  6/s sprinting), 10/s on the Afterburner.
+* **Flight**: `IronManSuits` 20 b/s, 40 sprinting (max 40). **Afterburner** = the shared per-suit sprint boost
+  (`IronManSprintBoost.register("mark_6", 60)`: double-tap sprint while sprint-flying via `IronManSprintBoostClient`; its flight
+  multiplier, the Mk III boost weight / FOV kick and the HUD tag, which reads AFTERBURNER in the Mk VII). Drain
+  (`IronManEnergy.flightDrainTick` -> `EraOneMk7Moves.flightDrainPerSecond`): the Mk III's x1.5 (3/s, 6/s sprinting), 10/s while
+  the Afterburner runs.
 * Melee 9 (unchanged `.strength(9)`), Resistance I, self-repair 8/s as before.
 
 **Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the usual back-opens walk-out); it
@@ -3649,7 +3744,7 @@ stays powered (eyes / reactor lit by the renderer while powered, a light block) 
   backpack, the bracelets, the glasses picker). Mode names on the action bar: `message.projecthero.ironman.sentry.mode.stay /
   defense / follow`.
 
-**Poses** `IronManAbilityFx.MK7_*` 270-283 (`isMkSevenPose`; 260-269 left free for the Mk VI branch): client `IronManMk7Pose` (hard palm
+**Poses** `IronManAbilityFx.MK7_*` 290-303 (`isMkSevenPose`; 260-274 are the Mk VI's): client `IronManMk7Pose` (hard palm
 snaps, the lobbed pulse bolt, the braced Tri-Beam chest thrust, palms-together redirect, two-palm pressor, barrage sweep, shoulder-first
 dash, chameleon hand sweep, module flourish, raised forearm / bash, tractor throw, the Mk I-style overload charge); FX
 `IronManMk7Visuals` (the Tri-Beam: a core plus three beams on a turning triangle, the triangle's rim at the chest; the arm shield).
@@ -3669,3 +3764,86 @@ cycle / deploy / swap in place / stow; shield 0.2 frontal + fill, nothing from b
 Follow follows, Defense targets the owner's attacker with its block spot between). Updated: `IronManEraTwoEnergyGameTests`,
 `IronManComicV0161GameTests`, `IronManEraOneCoreGameTests`, `IronManMk9KitGameTests`, `IronManV01511GameTests`,
 `IronManBackpackFormGameTests`.
+## v0.17.7 -- Mark 4 eject + round 3
+
+User request: the Mk IV gets the Mk II's ejection + standing / sentry system, with its glass dome coming off first; Underwater
+Missile 23, Depth Dive 15; Ink Screen with much more ink and the Smoke Bomb's effect.
+
+* **Eject (Shift+C, hold 3 s) -- the same system, not a fork.** `EraOneEject.STANDING_EJECT` now holds `mark_4` as well as the Mk I /
+  Mk II, so the empty suit is a `crate.StandingSuitEntity` (right-click to open the back panels and climb in over 10 s, iron repairs
+  +400 / +3600, sneak + right-click packs it into a Suit Crate, never lost). The repair amounts are the shared ones (25% of the Mk IV's
+  1600 per ingot).
+* **The dome comes off first.** `EraOneEject.DOMED` = `GantryTimeline.DOME_SUIT` (`mark_4`). When the hold completes, `tick` calls
+  `startDomeEject` instead of `ejectSuit`: the suit is still worn, every running system is shut down, and for `DOME_OFF_TICKS` (20, 1 s)
+  the dome unseals (air hiss, glass knock, release click, a puff of bubbles) and the wearer's hands push it up and back (pose
+  `IronManAbilityFx.MK4_DOME_OFF` = 230, sent for 24 ticks so it never flashes shut before the suit comes off; first person: both
+  hands rise out of the top of the view). Then `ejectSuit` runs as for the Mk I / Mk II -- shot out of the back, the suit left
+  standing. Nothing fires while the dome moves (`domeBusy`, checked in `IronManAbilityManager.handle`); a second hold can't start.
+* **Back in: the dome goes on last.** `StandingSuitEntity.finishEntry` calls `EraOneEject.startDomeOn` once the suit is worn again:
+  pose `MK4_DOME_ON` (231) for `DOME_ON_TICKS` (20) -- the hands reach back over the head and draw the dome over and down -- then a
+  glass clink, an amethyst chime and the seal hissing shut. The whole climb in is 10 s + 1 s for the Mk IV.
+* **How the dome is drawn (the suit's own model and texture).** The dome is the `glass_dome` cube on the `helmet` bone of
+  `geo/mark_4.geo.json` (`IronManAssemblyPlan.DOME_CUBE`); the geo is unchanged. `SuperheroArmorRenderer.renderCubesOfBone`, for a
+  domed suit's helmet bone with the dome open, takes that cube out of the bone's list for the normal pass (so the back doors and
+  everything else draw as usual), puts it back, and draws it once more moved by `client.ironman.IronManMk4DomeClient.apply`: up
+  `DOME_LIFT_PX` (2.5 px) over the first 30% of the move, then swung back `DOME_OPEN_DEG` (110 deg) on a hinge along the back of its rim
+  (y 23.4, z +5), so it hangs open behind the head like a canopy. The amount: on a player, from the pose clock (`EraOneEject.domeOpenAt`);
+  on the standing suit, `StandingSuitEntity.domeOpen()` = 1 (open the whole time it stands; `StandingSuitRenderer` sets
+  `IronManMk4DomeClient.standOpen`). The glow pass re-renders through the same hook, so it matches.
+* **Underwater Missile 23** direct (was 16); the splash scaled with it: 8 x 23 / 16 = 11.5 -> **12** within 3. **Depth Dive 15**
+  within 3 (was 12). The kit reads the constants, so the I-menu, HUD and JEI numbers follow; lang lines updated key by key.
+* **Ink Screen.** Much more ink (`EraOneMk1Smoke.INK_BURST_PUFFS` 100, doubled underwater, was 40; `INK_PUFFS_PER_TICK` 12 / `INK_WET_PUFFS_PER_TICK`
+  18, were 5 / 8; bigger ink blots, squid ink on every puff, a second ring). It keeps the Mk I smoke rules (you and your squad can't be
+  targeted inside, mobs on you drop you) and adds the **Smoke Bomb** effect (`gear.SmokeCloudEntity.blind`): every `SMOKE_BOMB_EVERY` (3)
+  ticks every mob inside is blinded 3 s and loses whatever it was after -- goal target, brain attack memory, anger, last attacker --
+  even when that was not you; bosses (over 100 max health / `c:bosses`) keep their target, the Smoke Bomb rule. Squadmates' and your
+  pets are left alone (`IronManComicAccess.around`).
+* Lang: `projecthero.ironman_page.move.eject_stand_dome.desc` (new, the Mk IV's Shift+C line on the I page), the Guidebook eject body,
+  and the missile / dive / ink guide lines. Gametests (`EraOneMk4GameTests`): `ejectLiftsTheDomeOffThenLeavesTheSuitStanding`,
+  `climbingBackInSealsTheDomeOnAfterwards`, `inkScreenHasTheSmokeBombEffect`, the renamed missile / dive tests and the kit table. The
+  Suit Crate fold test (`SuitCrateBlockGameTests`) moved from the Mk IV to the Mk V, the last Era I suit that still folds into a crate.
+* Films: `docs/screenshots/v0177/ironman_mk4_eject/` (MP4 + frame sheet each): `eject_side` (dome lifts + swings back, then out of the back), `standing_front` / `standing_back` (the dome hanging open), `climb_in_dome_on`, `dome_on_close`, `eject_fp`. Harness: `scratchpad/IronManMk4EjectHarness.v0177.java.txt`, `scratchpad/v0177/im_mk4_eject_harness.js` / `im_mk4_eject_films.js`. Seen in the films (the shared stand system, not new): for a frame or two after the climb in finishes the wearer shows without armour (the stand is gone before the worn armour syncs), and at the eject the first-person camera is briefly inside the stand.
+## v0.17.7 -- Mark 2/3 round + tractor struggle
+
+User's numbers, exact. Every figure is a named constant (`EraOneMk2Moves`, `EraOneMk3Moves`, `EraOneMk4Moves`) and reaches the kit
+table, the I page (`IronManSuitPage`), the Guidebook and `en_us.json` from there.
+
+**Tractor struggle (Mk IV Shift+V, Mk III V).** A player held by a tractor beam struggles out with the Spider-Man cocoon minigame:
+mash the strafe keys (A / D) one after the other, the same bar under the crosshair, same tuning (`SpiderManConfig.struggle`).
+`SpiderStruggle` grew a `Hold` registry (`registerHold`, `held`, `keepAlive`): the beam registers one (`EraOneMk4Moves.hooks`);
+while it holds a player it sends a keep-alive every 5 ticks (`SpiderStruggleSyncPayload` good = 3, `HELD_KEEPALIVE`), so the
+client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoon. At full the beam lets go
+(`tractorStruggledFree`): an END_ROD / spark burst, a chain-break sound, the player thrown 0.6 clear, the wearer told
+("... struggled out of your tractor beam") and the beam's 10 s cooldown starts. Holders are found per call
+(`EraOneMk34State.tractorHolder`), nothing new is stored.
+
+**Mark 2.**
+* Charged Repulsor Blast: two hits, 12 + 12 (`CHARGED_HITS` 2, `CHARGED_DAMAGE` 24 split). The right palm's bolt lands on release
+  (no knockback), the left palm's 4 ticks later (`CHARGED_SECOND_DELAY_TICKS`) on the same targets wherever they are, with the
+  knockback; the hurt cooldown is cleared for it so it always lands. Still pierces one enemy (hits two). Early release scales both.
+* Ground Pound 20 (`POUND_AIR_DAMAGE`; the unused ground value set to 20 too).
+
+**Mark 3.**
+* Flight 15 b/s, sprint 30 (`IronManSuits.MARK_III`, cap 30); the flight look's normalising `Mk3FlightLook.CRUISE / SPRINT`
+  follow (0.75 / 1.5 b/t). **Flight Boost:** double-tap sprint while sprint-flying = 45 b/s, no time limit, ends with the sprint
+  flight. Generic per suit: `IronManSprintBoost.register(suitId, bps)` (Mk III registers 45 in `EraOneMk3Moves.init`), client
+  `IronManSprintBoostClient` (double tap -> `IronManActionPayload.Action.SPRINT_BOOST`, FOV kick), `DirectionalFlight` multiplies by
+  `IronManSprintBoost.multiplier`, the Mk III flight look gets the boost weight, the HUD shows "FLIGHT BOOST" (the Hydro Boost tag
+  slot), the I page a Flight Boost passive. Another suit gets it with one `register` call.
+* Repulsor Barrage 10 shots of 7, one every 3 ticks (1.5 s); 2 energy a shot so the whole barrage still costs 20.
+* Servo Punch 15, Dive Strike 20, Hover Strike 16, Unibeam 20 a damage tick (every 0.25 s).
+* Oil Slick hits its own wearer too: Slowness III, the slip and the burning (8 a second + set alight, plain fire damage) like
+  anyone else; creative / spectator wearers are left alone.
+* V is now the Mk IV's **Tractor Beam** (`e1mk3_tractor_beam`, replaces Magnetic Pull): the same code
+  (`EraOneMk4Moves.tractorKey(p, suit, moveId)` / `tickTractorFor`, the state remembers which suit and move latched it), the same
+  range / scroll distance / 4 energy a second / 10 s cooldown from the release, its own cooldown key, the HUD V box and scroll
+  wheel, the Mk IV pose and first-person hands. Magnetic Pull's code and constants are gone.
+
+* **Tests:** `EraOneMk12GameTests` (charged 12 then 12 a few ticks later, Ground Pound 20), `EraOneMk3GameTests` (kit table numbers,
+  10 x 7 barrage, 15 / 20 / 16 / 20, `mk3TractorBeamIsTheMk4BeamOnV`, `oilSlowsAndBurnsItsOwnWearerToo`,
+  `mk3FlightIsFifteenThirtyAndTheSprintBoostFortyFive`), `EraOneMk4GameTests.aPlayerInTheTractorBeamStrugglesFree`,
+  speed tables in `IronManV01511GameTests` / `SpeedsV01515GameTests`.
+* Films: `docs/screenshots/v0177/ironman_mk2_mk3_round/` (MP4 + frame sheet each): `mk3_tractor`, `mk3_flight_boost`,
+  `mk3_boost_first_person` (the FLIGHT BOOST tag), `mk2_charged_double`. The struggle bar itself is not filmed (it shows on the held
+  player's screen; one client is the wearer). Harness: `scratchpad/IronManRound5Harness.v0177.java.txt`, installer
+  `scratchpad/v0177/im_round5_harness.js`, encoder `scratchpad/v0177/im_round5_films.js`.

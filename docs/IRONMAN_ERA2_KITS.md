@@ -20,7 +20,7 @@ silver centurion armour should have a blade ability where it deploys blades to u
 
 | Suit | id | Capacity | Regen /s | Flight /s (sprint) | Rack charge /s |
 |---|---|---|---|---|---|
-| Mk VI Suitcase | `mark_2` | 1400 | 2.5 | 2 (4) | 25 (50 by a Stark Gantry) |
+| Mk VI Suitcase | `mark_2` | 1400 | 6 (v0.17.7 moveset; was 2.5) | 2 (4; Flight Boost 10) | 25 (50 by a Stark Gantry) |
 | Mk VII Silver Centurion | `mark_6` | 1800 | 2.5 | 2 (4) | 25 (50) |
 | Mk VIII Space | `mark_vii` | 1600 | 2.5 | 2 (4) | 25 (50) |
 | Mk IX Inferno | `mark_9` | 1700 | 2.5 | 2 (4) | 25 (50) |
@@ -57,7 +57,7 @@ silver centurion armour should have a blade ability where it deploys blades to u
 
 | Suit | C (tap) | Moved from | New attack (slot) |
 |---|---|---|---|
-| Mk VI | **Mob Highlight** (toggle) | V tap | **Wrist Laser** (V tap) |
+| Mk VI | ~~Mob Highlight~~ (v0.17.7: C = Turbo Ram / hold Reactor Overload, see IRONMAN_REFERENCE "Mark 6 moveset") | V tap | ~~Wrist Laser~~ (V = Mini Rockets) |
 | Mk VII | **Energy Shield**; **hold 1 s: Overload Burst** | V tap / Shift+V | **Blade Whirl** (Shift+V), with **Deploy Blades** on V tap |
 | Mk VIII | **Zero-G Field** | Shift+V | **Singularity** (Shift+V) |
 | Mk IX | **Thermal Siphon** | Shift+V | **Molten Lash** (Shift+V) |

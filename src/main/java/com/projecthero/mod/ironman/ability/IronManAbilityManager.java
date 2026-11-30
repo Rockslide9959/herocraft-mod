@@ -63,6 +63,10 @@ public final class IronManAbilityManager {
 			if (com.projecthero.mod.ironman.suit.PortableDeploy.running(player)) {
 				return;
 			}
+			// v0.17.7 (user) Mk IV round 3: nor while its glass dome lifts off for the eject / seals on again after the climb in
+			if (com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(player)) {
+				return;
+			}
 			// v0.16.7 (user) Era II: on a suit with a portable form (Mk VI briefcase ...), HOLD Shift+C folds it back in
 			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.PortableForms.byId(suit.id()) != null
 					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(player))) {

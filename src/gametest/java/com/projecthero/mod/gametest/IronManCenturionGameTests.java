@@ -154,7 +154,8 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		h.assertTrue(near(sprint, 6f) && sprint > IronManEnergy.ERA_ONE_SPRINT_FLIGHT_PER_SECOND, "sprint drains 6/s (Mk III 4): " + sprint);
 		h.assertTrue(EraOneMk7Moves.AFTERBURNER_DRAIN_PER_SECOND > sprint && EraOneMk7Moves.AFTERBURNER_BPS == 60.0, "the Afterburner: 60, 10/s");
 		h.assertFalse(EraOneMk7Moves.afterburning(p), "no Afterburner on the ground");
-		EraOneMk7Moves.requestAfterburner(p);
+		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(SUIT) == 60.0, "the Afterburner is the shared sprint boost at 60");
+		com.projecthero.mod.ironman.IronManSprintBoost.request(p);
 		h.assertFalse(EraOneMk7Moves.afterburnerOn(TonyStark.state(p)), "refused without sprint flight");
 		leave(h, p);
 		h.succeed();

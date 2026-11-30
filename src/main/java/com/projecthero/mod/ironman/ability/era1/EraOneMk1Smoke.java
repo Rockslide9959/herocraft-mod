@@ -61,6 +61,17 @@ public final class EraOneMk1Smoke {
 	public static final int BURST_PUFFS = 40;
 	/** The cloud thins out over its last this-many ticks. */
 	public static final int FADE_TICKS = 20;
+	/**
+	 * v0.17.7 (user) Mk IV round 3 Ink Screen: "spawn noticeably more ink" -- the opening squirt (doubled underwater) and the puffs a
+	 * tick on land / underwater (were 40 / 5 / 8), each puff a bigger blot of ink.
+	 */
+	public static final int INK_BURST_PUFFS = 100;
+	public static final int INK_PUFFS_PER_TICK = 12;
+	public static final int INK_WET_PUFFS_PER_TICK = 18;
+	/** v0.17.7 (user) Mk IV round 3: the Smoke Bomb's effect inside the ink ({@code gear.SmokeCloudEntity}): every this-many ticks... */
+	public static final int SMOKE_BOMB_EVERY = 3;
+	/** ...every mob inside is blinded this long and loses whatever it was after (bosses keep their target, as with the Smoke Bomb). */
+	public static final int SMOKE_BOMB_BLIND_TICKS = 60;
 
 	private EraOneMk1Smoke() {
 	}
@@ -144,6 +155,7 @@ public final class EraOneMk1Smoke {
 		inkBurst(level, c);
 		dropTargets(level, c);
 		blind(level, c);
+		smokeBomb(level, c);
 	}
 
 	/** Gametests: is an ink cloud of {@code p}'s up? */
@@ -231,6 +243,9 @@ public final class EraOneMk1Smoke {
 			if (now % BLIND_EVERY == 0) {
 				blind(level, c);
 			}
+			if (now % SMOKE_BOMB_EVERY == 0) {
+				smokeBomb(level, c);
+			}
 			return;
 		}
 		int puffs = Math.max(1, Math.round(PUFFS_PER_TICK * fade));
@@ -278,6 +293,24 @@ public final class EraOneMk1Smoke {
 		}
 	}
 
+	/**
+	 * v0.17.7 (user) Mk IV round 3 ("give it the same effect as the smoke bomb"): inside an ink cloud every mob gets the Smoke Bomb's
+	 * treatment ({@code gear.SmokeCloudEntity#blind}) -- blinded and made to lose whatever it was after (goal target, brain attack
+	 * memory, anger, the last attacker), not just you and your squad; bosses stay locked on, as with the Smoke Bomb. Never the
+	 * owner's squadmates or pets ({@code IronManComicAccess.around}).
+	 */
+	private static void smokeBomb(ServerLevel level, Cloud c) {
+		ServerPlayer owner = level.getServer().getPlayerList().getPlayer(c.owner);
+		if (owner == null || owner.level() != level) {
+			return;
+		}
+		for (LivingEntity e : IronManComicAccess.around(owner, c.centre.add(0, 1.0, 0), c.radius + 0.5)) {
+			if (e instanceof Mob mob && c.contains(e.position())) {
+				com.projecthero.mod.gear.SmokeCloudEntity.blind(mob, SMOKE_BOMB_BLIND_TICKS);
+			}
+		}
+	}
+
 	/** Every mob within {@link #DROP_RANGE} that is on a player this cloud hides drops them. */
 	private static void dropTargets(ServerLevel level, Cloud c) {
 		for (ServerPlayer pl : level.players()) {
@@ -319,30 +352,29 @@ public final class EraOneMk1Smoke {
 	}
 
 	private static final net.minecraft.core.particles.DustParticleOptions INK_BLACK = new net.minecraft.core.particles.DustParticleOptions(
-			new org.joml.Vector3f(0.02f, 0.02f, 0.04f), 1.4f);
+			new org.joml.Vector3f(0.02f, 0.02f, 0.04f), 2.2f);
 	private static final net.minecraft.core.particles.DustParticleOptions INK_BLUE = new net.minecraft.core.particles.DustParticleOptions(
-			new org.joml.Vector3f(0.04f, 0.06f, 0.2f), 1.2f);
+			new org.joml.Vector3f(0.04f, 0.06f, 0.2f), 1.9f);
 
 	/** The ink cloud's opening squirt: the whole cloud at once. */
 	private static void inkBurst(ServerLevel level, Cloud c) {
 		RandomSource rnd = level.getRandom();
-		for (int i = 0; i < BURST_PUFFS * (c.wet ? 2 : 1); i++) {
+		for (int i = 0; i < INK_BURST_PUFFS * (c.wet ? 2 : 1); i++) { // v0.17.7 round 3: was BURST_PUFFS (40)
 			Vec3 at = inkSpot(rnd, c);
 			level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 3, 0.4, 0.4, 0.4, 0.08);
 			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 5, 0.45, 0.35, 0.45, 0.0);
 		}
-		IronManComicAccess.ring(level, c.centre.add(0, 0.6, 0), c.radius, ParticleTypes.SQUID_INK, 36);
+		IronManComicAccess.ring(level, c.centre.add(0, 0.6, 0), c.radius, ParticleTypes.SQUID_INK, 60);
+		IronManComicAccess.ring(level, c.centre.add(0, 1.4, 0), c.radius * 0.6, ParticleTypes.SQUID_INK, 36);
 	}
 
 	/** One tick of an ink cloud: dense black / dark-blue ink puffs filling it (a billowing ball underwater). */
 	private static void tickInk(ServerLevel level, Cloud c, long now, float fade, RandomSource rnd) {
-		int puffs = Math.max(1, Math.round((c.wet ? 8 : PUFFS_PER_TICK) * fade));
+		int puffs = Math.max(1, Math.round((c.wet ? INK_WET_PUFFS_PER_TICK : INK_PUFFS_PER_TICK) * fade)); // v0.17.7 round 3: was 8 / 5
 		for (int i = 0; i < puffs; i++) {
 			Vec3 at = inkSpot(rnd, c);
 			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 5, 0.5, 0.4, 0.5, 0.0);
-			if (i % 2 == 0) {
-				level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 1, 0.3, 0.3, 0.3, 0.02);
-			}
+			level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 1, 0.3, 0.3, 0.3, 0.02); // round 3: every puff (was every other)
 		}
 		if (!c.wet && now % 3 == 0) {
 			Vec3 at = inkSpot(rnd, c);

@@ -57,6 +57,30 @@ public final class EraOneEject {
 	private static final Map<UUID, Long> LAUNCHED = new ConcurrentHashMap<>();
 	private static boolean hooked;
 
+	/**
+	 * v0.17.7 (user) Mk IV round 3: "the Mark 4 has a glass dome around the helmet. When ejecting, the dome comes off first, then
+	 * the player is shot out. When getting back in, the reverse: the player goes in, then the dome goes back on." The dome lifts
+	 * off over {@link #DOME_OFF_TICKS} (still worn: the wearer's hands push it up and back on its rear hinge, pose
+	 * {@code IronManAbilityFx.MK4_DOME_OFF}), and only then {@link #ejectSuit} shoots them out; the standing suit keeps it swung
+	 * open behind the head; after the climb in it closes again over {@link #DOME_ON_TICKS} ({@code MK4_DOME_ON}). Nothing fires
+	 * while it moves ({@link #domeBusy}).
+	 */
+	public static final int DOME_OFF_TICKS = 20;
+	public static final int DOME_ON_TICKS = 20;
+	/** The dome's lift (first part of the move, px straight up) and how far it then swings back on its rear hinge (degrees). */
+	public static final float DOME_LIFT_PX = 2.5f;
+	public static final float DOME_OPEN_DEG = 110f;
+	/** Share of the move spent lifting before it swings. */
+	public static final float DOME_LIFT_SHARE = 0.3f;
+	/** The suits wearing the glass dome (the Mk IV Hydro; {@code GantryTimeline.DOME_SUIT}). */
+	public static final java.util.Set<String> DOMED = java.util.Set.of(com.projecthero.mod.ironman.gantry.GantryTimeline.DOME_SUIT);
+
+	/** A dome move under way: started when, coming off ({@code off}) or going back on. */
+	private record DomeRun(long start, boolean off) {
+	}
+
+	private static final Map<UUID, DomeRun> DOME = new ConcurrentHashMap<>();
+
 	private EraOneEject() {
 	}
 
@@ -73,10 +97,12 @@ public final class EraOneEject {
 	public static void clearSessionState() {
 		HOLD_START.clear();
 		LAUNCHED.clear();
+		DOME.clear();
 	}
 
 	public static void forget(UUID player) {
 		HOLD_START.remove(player);
+		DOME.remove(player);
 		LAUNCHED.remove(player);
 	}
 
@@ -108,12 +134,17 @@ public final class EraOneEject {
 
 	/** A Shift+C edge on a worn Era I suit ({@link IronManEraOne#ejectKey}). */
 	public static void key(ServerPlayer player, IronManSuit suit, boolean pressed) {
+		if (pressed && suit != null && EraOneMk5Cloak.ownsShiftC(suit.id())) {
+			// v0.17.7 (user): the Mk V's Shift+hold C is the client's suitcase / cloak picker (its choice arrives as a payload,
+			// EraOneMk5Cloak) -- no eject hold
+			return;
+		}
 		if (!pressed) {
 			HOLD_START.remove(player.getUUID());
 			return;
 		}
 		if (suit == null || !suit.eraOne() || IronManSuitUpManager.inTransition(player) || HOLD_START.containsKey(player.getUUID())
-				|| EraOneAttache.foldAnimating(player)) {
+				|| EraOneAttache.foldAnimating(player) || DOME.containsKey(player.getUUID())) {
 			return;
 		}
 		HOLD_START.put(player.getUUID(), player.level().getGameTime());
@@ -123,6 +154,7 @@ public final class EraOneEject {
 	/** Per player tick (from {@code IronManSuitTicker}): the launch's fall safety, then finish (or drop) a running hold. */
 	public static void tick(ServerPlayer player) {
 		tickLaunch(player);
+		tickDome(player);
 		Long start = HOLD_START.get(player.getUUID());
 		if (start == null) {
 			return;
@@ -136,9 +168,133 @@ public final class EraOneEject {
 			HOLD_START.remove(player.getUUID());
 			if (EraOneAttache.folds(worn)) {
 				EraOneAttache.beginFold(player); // v0.17.7 (user) round 2: the hold is done -- the fold plays by itself
+			} else if (domed(worn)) {
+				startDomeEject(player); // v0.17.7 (user) Mk IV round 3: the glass dome comes off first, then the eject
 			} else {
 				ejectSuit(player);
 			}
+		}
+	}
+
+	// ------------------------------------------------------------------ v0.17.7 Mk IV round 3: the glass dome
+
+	/** Does this suit wear the glass dome (the Mk IV Hydro)? */
+	public static boolean domed(String suitId) {
+		return suitId != null && DOMED.contains(suitId);
+	}
+
+	/** Is the dome coming off / going back on for this player right now (nothing fires meanwhile)? */
+	public static boolean domeBusy(ServerPlayer player) {
+		return DOME.containsKey(player.getUUID());
+	}
+
+	/** Gametests: is the dome coming OFF (the eject's first part) for this player? */
+	public static boolean domeComingOff(ServerPlayer player) {
+		DomeRun r = DOME.get(player.getUUID());
+		return r != null && r.off();
+	}
+
+	/**
+	 * How far the dome is off, 0 (sealed on the helmet) .. 1 (swung open behind the head), {@code t} ticks into a move of
+	 * {@code ticks}: coming off ({@code off}) or going back on. Shared by the server (gametests) and the client renderer.
+	 */
+	public static float domeOpenAt(boolean off, float t, int ticks) {
+		float k = Math.max(0f, Math.min(1f, t / Math.max(1, ticks)));
+		k = k * k * (3f - 2f * k);
+		return off ? k : 1f - k;
+	}
+
+	/** The dome's straight lift (px) at open fraction {@code open}: it rises first... */
+	public static float domeLiftPx(float open) {
+		float k = Math.max(0f, Math.min(1f, open / DOME_LIFT_SHARE));
+		return DOME_LIFT_PX * k;
+	}
+
+	/** ...then swings back on its rear hinge (degrees). */
+	public static float domeHingeDeg(float open) {
+		float k = Math.max(0f, Math.min(1f, (open - DOME_LIFT_SHARE) / (1f - DOME_LIFT_SHARE)));
+		return DOME_OPEN_DEG * k * k * (3f - 2f * k);
+	}
+
+	/**
+	 * The Mk IV's eject, part one (public for the gametests): the dome unseals and lifts off while the suit is still worn; after
+	 * {@link #DOME_OFF_TICKS} {@link #tick} carries on with {@link #ejectSuit} (the wearer shot out, the suit left standing).
+	 */
+	public static boolean startDomeEject(ServerPlayer player) {
+		String worn = IronManArmor.wornSuitId(player);
+		if (!domed(worn) || DOME.containsKey(player.getUUID())) {
+			return false;
+		}
+		IronManSuit suit = IronManSuits.byId(worn);
+		if (suit != null) {
+			IronManSuitTicker.shutDownAllSystems(player, TonyStark.state(player), suit); // flight, holds, running moves
+		}
+		DOME.put(player.getUUID(), new DomeRun(player.level().getGameTime(), true));
+		com.projecthero.mod.ironman.ability.EraOneMk34Access.pose(player, com.projecthero.mod.ironman.IronManAbilityFx.MK4_DOME_OFF,
+				DOME_OFF_TICKS + 4); // a little past the eject, so the dome never flashes shut before the suit comes off
+		ServerLevel level = player.serverLevel();
+		Vec3 head = player.position().add(0, 1.8, 0);
+		// the seal lets go: a hiss of air, a glass knock, the hinge clicking free
+		level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+				net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.6f);
+		level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.GLASS_HIT,
+				net.minecraft.sounds.SoundSource.PLAYERS, 0.9f, 0.8f);
+		IronManSounds.play(player, IronManSounds.RELEASE, 0.6f, 1.2f);
+		level.sendParticles(ParticleTypes.CLOUD, head.x, head.y + 0.2, head.z, 6, 0.25, 0.05, 0.25, 0.02);
+		level.sendParticles(ParticleTypes.BUBBLE_POP, head.x, head.y, head.z, 10, 0.3, 0.1, 0.3, 0.02);
+		return true;
+	}
+
+	/**
+	 * v0.17.7 Mk IV round 3 (from {@code StandingSuitEntity}'s climb in, public for the gametests): the wearer is back inside --
+	 * now the dome swings over and seals on again over {@link #DOME_ON_TICKS}.
+	 */
+	public static boolean startDomeOn(ServerPlayer player) {
+		if (!domed(IronManArmor.wornSuitId(player))) {
+			return false;
+		}
+		DOME.put(player.getUUID(), new DomeRun(player.level().getGameTime(), false));
+		com.projecthero.mod.ironman.ability.EraOneMk34Access.pose(player, com.projecthero.mod.ironman.IronManAbilityFx.MK4_DOME_ON,
+				DOME_ON_TICKS);
+		Vec3 head = player.position().add(0, 1.8, 0);
+		player.serverLevel().playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
+				net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1.5f);
+		return true;
+	}
+
+	private static void tickDome(ServerPlayer player) {
+		DomeRun r = DOME.get(player.getUUID());
+		if (r == null) {
+			return;
+		}
+		long since = player.level().getGameTime() - r.start();
+		if (!player.isAlive() || !domed(IronManArmor.wornSuitId(player))) {
+			DOME.remove(player.getUUID()); // died / the suit came off some other way
+			return;
+		}
+		ServerLevel level = player.serverLevel();
+		Vec3 head = player.position().add(0, 1.8, 0);
+		if (r.off()) {
+			if (since == DOME_OFF_TICKS / 2) {
+				level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,
+						net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
+			}
+			if (since >= DOME_OFF_TICKS) {
+				DOME.remove(player.getUUID());
+				ejectSuit(player); // the dome is open: now out of the back
+			}
+			return;
+		}
+		if (since >= DOME_ON_TICKS) {
+			DOME.remove(player.getUUID());
+			// sealed: a glass clink, an amethyst ring and the pressure seal hissing shut
+			level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.GLASS_PLACE,
+					net.minecraft.sounds.SoundSource.PLAYERS, 0.9f, 1.2f);
+			level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+					net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 1.0f);
+			level.playSound(null, head.x, head.y, head.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+					net.minecraft.sounds.SoundSource.PLAYERS, 0.4f, 1.8f);
+			IronManSounds.play(player, IronManSounds.CLAMP, 0.6f, 1.3f);
 		}
 	}
 
@@ -168,7 +324,7 @@ public final class EraOneEject {
 	 * ({@link StandingSuitEntity}: right-click to open the back piece by piece and step in over 10 s, iron repairs it, sneak +
 	 * right-click packs it into a Suit Crate). Every other Era I suit still folds into its crate.
 	 */
-	public static final java.util.Set<String> STANDING_EJECT = java.util.Set.of("mark_1", "mark_1_v2");
+	public static final java.util.Set<String> STANDING_EJECT = java.util.Set.of("mark_1", "mark_1_v2", "mark_4"); // v0.17.7 (user) round 3: + the Mk IV (its dome comes off first)
 
 	/** Does this suit stay standing after its eject (instead of folding into a crate)? */
 	public static boolean standsAfterEject(String suitId) {

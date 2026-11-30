@@ -9,6 +9,13 @@ import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicMk5Access;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.ability.EraOneMk34Access;
+import com.projecthero.mod.ironman.ability.era1.EraOneAttache;
+import com.projecthero.mod.ironman.ability.era1.EraOneEject;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
+import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
+import com.projecthero.mod.ironman.item.SuitcaseContents;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk12State;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
@@ -41,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.7 (user-approved) Iron Man Era I, the Mk V Stealth moveset: the kit table, the Ambush x2 (unaware only, once), half detection
- * range, Air Repulsor 6 keeps the camo / Repulsor Blast 8 breaks it, Silent Takedown 14 / 28 / the stun from behind, Silenced Darts
- * 3 x 4 + Slowness II + Weakness, the walking Holo Decoy pulling aggro, the Phantom Strike (20 each, the 5 marked, back home), the
+ * range, Air Repulsor 6 keeps the camo / Repulsor Blast 8 breaks it, Silent Takedown 15 / 30 / the stun from behind, Silenced Darts
+ * 3 x 8 + Slowness II + Weakness, the walking Holo Decoy pulling aggro, the Phantom Strike (20 each, the 5 marked, back home), the
  * Shadow Dash through a mob, Active Camo (drain, the 2-block notice range, what breaks it), the Scan's marks, the Signal Jammer
  * (targets dropped, a mob's arrow fizzles), the Smoke Pellet hiding you and the hold-C overload.
  */
@@ -86,6 +93,7 @@ public class EraOneMk5GameTests implements FabricGameTest {
 
 	private static void leave(GameTestHelper h, ServerPlayer p) {
 		EraOneMk5Stealth.shutDownForTests(p);
+		EraOneMk5Cloak.resetForTests(p);
 		if (!p.isRemoved()) {
 			h.getLevel().getServer().getPlayerList().remove(p);
 		}
@@ -131,9 +139,10 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		}
 		h.assertTrue(EraOneMk5Moves.SMOKE_ID.equals(IronManComicKit.kit("mark_v").key(C).tap().id())
 				&& IronManComicKit.kit("mark_v").key(C).tap().input() == IronManComicKit.Input.HOLD, "C = Smoke Pellet (a HOLD key)");
-		float[] dmg = { 6f, 8f, 14f, 4f, 0f, 0f, 0f, 20f, 0f, 0f };
+		// v0.17.7 (user): Repulsor Blast 1 s cooldown, Silent Takedown 15, darts 8 each
+		float[] dmg = { 6f, 8f, 15f, 8f, 0f, 0f, 0f, 20f, 0f, 0f };
 		float[] cost = { 4f, 8f, 10f, 10f, 8f, 0f, 15f, 50f, 10f, 20f };
-		int[] cd = { 10, 60, 120, 160, 60, 20, 300, 1200, 240, 360 };
+		int[] cd = { 10, 20, 120, 160, 60, 20, 300, 1200, 240, 360 };
 		for (int i = 0; i < 10; i++) {
 			IronManComicKit.Move m = IronManComicKit.byId(keys[i / 2][i % 2]);
 			h.assertTrue(m.damage() == dmg[i], m.id() + " damage " + m.damage());
@@ -216,14 +225,14 @@ public class EraOneMk5GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ G
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void silentTakedown14Or28FromBehindWithAStun(GameTestHelper h) {
+	public void silentTakedown15Or30FromBehindWithAStun(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		Mob front = mob(h, p, EntityType.VINDICATOR, 1.6, 0.0);
 		face(front, 90f); // facing -x, at the player
 		front.setTarget(p);
 		lookAt(p, front);
 		h.assertTrue(fire(p, G, false), "takedown");
-		h.assertTrue(Math.abs(taken(front) - 14f) < 0.01f, "from the front on an aware mob: 14, got " + taken(front));
+		h.assertTrue(Math.abs(taken(front) - 15f) < 0.01f, "from the front on an aware mob: 15, got " + taken(front));
 		h.assertFalse(EraOneMk5Stealth.frozen(front), "no stun from the front");
 		front.discard();
 		cool(p);
@@ -233,7 +242,7 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		lookAt(p, back);
 		h.assertTrue(EraOneMk5Moves.behind(p, back), "the player is behind it");
 		fire(p, G, false);
-		h.assertTrue(Math.abs(taken(back) - 28f) < 0.01f, "from behind: 28, got " + taken(back));
+		h.assertTrue(Math.abs(taken(back) - 30f) < 0.01f, "from behind: 30, got " + taken(back));
 		h.assertTrue(EraOneMk5Stealth.frozen(back), "stunned from behind");
 		back.discard();
 		cool(p);
@@ -241,14 +250,14 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		face(unaware, 90f);
 		lookAt(p, unaware);
 		fire(p, G, false);
-		h.assertTrue(Math.abs(taken(unaware) - 28f) < 0.01f, "unaware: 28 (no ambush x2 on top), got " + taken(unaware));
+		h.assertTrue(Math.abs(taken(unaware) - 30f) < 0.01f, "unaware: 30 (no ambush x2 on top), got " + taken(unaware));
 		h.assertFalse(EraOneMk5Stealth.frozen(unaware), "the stun is only from behind");
 		leave(h, p);
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void silencedDartsThreeTimesFourWithSlowAndWeakness(GameTestHelper h) {
+	public void silencedDartsThreeTimesEightWithSlowAndWeakness(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		Mob v = mob(h, p, EntityType.VINDICATOR, 4.0, 0.0);
 		v.setTarget(p);
@@ -258,7 +267,7 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		for (int i = 0; i < 10; i++) {
 			EraOneMk5Stealth.tickDartsForTests(h.getLevel().getServer());
 		}
-		h.assertTrue(Math.abs(taken(v) - 12f) < 0.01f, "3 x 4 = 12, got " + taken(v));
+		h.assertTrue(Math.abs(taken(v) - 24f) < 0.01f, "3 x 8 = 24, got " + taken(v));
 		MobEffectInstance slow = v.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
 		MobEffectInstance weak = v.getEffect(MobEffects.WEAKNESS);
 		h.assertTrue(slow != null && slow.getAmplifier() == 1 && slow.getDuration() > 40, "Slowness II for 3 s");
@@ -408,5 +417,136 @@ public class EraOneMk5GameTests implements FabricGameTest {
 		h.assertTrue(!TonyStark.abilityReady(p, "mark_v", EraOneMk5Moves.OVERLOAD_ID), "its own cooldown");
 		leave(h, p);
 		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ v0.17.7 (user): red 1 s Repulsor Blast, Shift+hold C picker
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void repulsorBlastIsRedWithAOneSecondCooldown(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Moves.BLAST_COOLDOWN_TICKS == 20, "1 s cooldown");
+		h.assertTrue(EraOneMk5Moves.BEAM_RED_REPULSOR == 23 && EraOneMk5Moves.BEAM_RED_REPULSOR != EraOneMk34Access.BEAM_REPULSOR,
+				"its own (red) beam kind, not the shared blue-white repulsor");
+		h.assertTrue(EraOneMk5Moves.TAKEDOWN_DAMAGE == 15f && EraOneMk5Moves.DART_DAMAGE == 8f && EraOneMk5Moves.DARTS_COOLDOWN_TICKS == 160,
+				"Takedown 15, darts 8 each (their 8 s cooldown unchanged)");
+		Mob v = mob(h, p, EntityType.VINDICATOR, 3.0, 0.0);
+		v.setTarget(p);
+		lookAt(p, v);
+		h.assertTrue(fire(p, R, true), "Repulsor Blast");
+		int left = TonyStark.abilityCooldownRemaining(p, "mark_v", EraOneMk5Moves.BLAST_ID);
+		h.assertTrue(left > 0 && left <= 20, "on cooldown for at most 1 s, got " + left);
+		h.assertFalse(fire(p, R, true), "not again straight away");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void shiftCOnTheMkVNeverStartsTheEject(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Cloak.ownsShiftC("mark_v") && !EraOneMk5Cloak.ownsShiftC("mark_iii") && !EraOneMk5Cloak.ownsShiftC("mark_4"),
+				"only the Mk V's Shift+C is the picker");
+		h.assertTrue(EraOneAttache.folds("mark_v"), "its Suitcase is the attache fold");
+		p.setShiftKeyDown(true);
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, true);
+		h.assertFalse(EraOneEject.holding(p), "no eject hold on the Mk V");
+		IronManEraOne.ejectKey(p, IronManSuits.MARK_V, false);
+		p.setShiftKeyDown(false);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cloakHidesTheSuitButKeepsItOnAndDecloaksByHand(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "not cloaked to start");
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "Cloak picked");
+		h.assertTrue(EraOneMk5Cloak.cloaked(p) && p.getAttachedOrElse(ModAttachments.IRON_MAN_MK5_CLOAKED, false), "cloaked (synced flag)");
+		h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_v"), "the suit is still worn (it still protects)");
+		h.assertTrue(EraOneMk5Cloak.taken(p) == 0f, "nothing taken yet");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "not twice");
+		h.assertTrue(fire(p, V, false), "the keys still work while cloaked");
+		h.assertTrue(EraOneMk5Cloak.cloaked(p), "and using them keeps the cloak");
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.DECLOAK), "Shift+hold C again: decloak");
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "decloaked");
+		h.assertTrue(TonyStark.abilityReady(p, "mark_v", EraOneMk5Cloak.CLOAK_ID), "no wait after decloaking by hand");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.DECLOAK), "nothing to decloak");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cloakFailsAtTwentyDamageTaken(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Cloak.BREAK_DAMAGE == 20f, "breaks at 20 damage");
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked");
+		EraOneMk5Cloak.damagedForTests(p, 8f);
+		EraOneMk5Cloak.damagedForTests(p, 11f);
+		h.assertTrue(EraOneMk5Cloak.cloaked(p) && Math.abs(EraOneMk5Cloak.taken(p) - 19f) < 1e-4f, "19 taken: still cloaked");
+		EraOneMk5Cloak.damagedForTests(p, 1f);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "the 20th point of damage reveals the suit");
+		h.assertTrue(EraOneMk5Cloak.taken(p) == 0f, "the count resets");
+		h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_v"), "the suit is still on");
+		int wait = TonyStark.abilityCooldownRemaining(p, "mark_v", EraOneMk5Cloak.CLOAK_ID);
+		h.assertTrue(wait > 0 && wait <= EraOneMk5Cloak.RECLOAK_COOLDOWN_TICKS, "it can't go straight back up, got " + wait);
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "recharging");
+		// one big hit does it too
+		cool(p);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked again");
+		EraOneMk5Cloak.damagedForTests(p, 25f);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "a single 25 hit reveals it");
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** The real incoming-hit hook counts each hit's FULL size (the suit soaks 15% of it, and the soaked share still counts). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cloakCountsFullHitsThroughTheDamageHook(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked");
+		for (int i = 0; i < 2; i++) {
+			p.invulnerableTime = 0;
+			com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 7f);
+		}
+		h.assertTrue(EraOneMk5Cloak.cloaked(p) && Math.abs(EraOneMk5Cloak.taken(p) - 14f) < 1e-3f,
+				"two hits of 7 count 14 (not the 85% that lands), got " + EraOneMk5Cloak.taken(p));
+		p.invulnerableTime = 15;
+		EraOneMk5Cloak.onIncoming(p, p.damageSources().generic(), 7f);
+		h.assertTrue(Math.abs(EraOneMk5Cloak.taken(p) - 14f) < 1e-3f, "a hit inside the hurt cooldown is not counted");
+		p.invulnerableTime = 0;
+		com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 7f);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "the third hit (21) reveals the suit");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cloakEndsWhenTheMkVComesOff(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked");
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		EraOneMk5Cloak.tickForTests(p);
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "no Mk V chest: no cloak");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "and it can't go up without the suit");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
+	public void suitcaseFoldsTheMkVIntoTheAttacheCase(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK), "cloaked first");
+		h.assertTrue(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.SUITCASE), "Suitcase picked");
+		h.assertFalse(EraOneMk5Cloak.cloaked(p), "folding drops the cloak");
+		h.assertTrue(EraOneAttache.foldAnimating(p), "the Mk III's fold animation runs");
+		h.assertFalse(EraOneMk5Cloak.choose(p, EraOneMk5Cloak.SUITCASE) || EraOneMk5Cloak.choose(p, EraOneMk5Cloak.CLOAK),
+				"nothing else while it folds");
+		h.runAfterDelay(EraOneAttache.FOLD_TICKS + 6, () -> {
+			h.assertFalse(EraOneAttache.foldAnimating(p) || IronManArmor.wearingAnyIronMan(p), "folded away");
+			ItemStack c = p.getMainHandItem();
+			h.assertTrue(c.is(IronManItems.STARK_ATTACHE) && SuitcaseContents.nonEmpty(c).size() == 4, "the case, all four pieces in it");
+			h.assertTrue("mark_v".equals(EraOneAttache.suitId(c)) && p.getUUID().equals(EraOneAttache.owner(c)), "a Mk V case, yours");
+			leave(h, p);
+			h.succeed();
+		});
 	}
 }
