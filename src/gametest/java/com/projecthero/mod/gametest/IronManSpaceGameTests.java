@@ -571,8 +571,8 @@ public class IronManSpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void speedsEscapeVelocityAndTheHighAltitudeBonus(GameTestHelper h) {
-		h.assertTrue(MK8.flightNormalBps() == 25.0 && MK8.flightSprintBps() == 45.0, "25 / 45");
-		h.assertTrue(IronManSprintBoost.speedFor(SUIT) == 75.0, "Escape Velocity 75 (the shared double-tap boost)");
+		h.assertTrue(MK8.flightNormalBps() == 30.0 && MK8.flightSprintBps() == 60.0, "30 / 60");
+		h.assertTrue(IronManSprintBoost.speedFor(SUIT) == 120.0, "Escape Velocity 120 (the shared double-tap boost)");
 		ServerPlayer p = tony(h);
 		h.assertTrue(EraTwoMk8Moves.altitudeMultiplier(p) == 1.0, "x1 down here");
 		p.teleportTo(p.getX(), EraTwoMk8Moves.HIGH_ALTITUDE_Y + 10, p.getZ());
@@ -583,10 +583,10 @@ public class IronManSpaceGameTests implements FabricGameTest {
 		DirectionalFlightModel.Tune sprint = DirectionalFlightModel.ironManSuit(MK8.flightSpeed(), MK8.flightAcceleration(), MK8.maxFlightSpeedMps(),
 				MK8.flightCruiseFor(true), true, false, k);
 		DirectionalFlightModel.Tune escape = DirectionalFlightModel.ironManSuit(MK8.flightSpeed(), MK8.flightAcceleration(), MK8.maxFlightSpeedMps(),
-				MK8.flightCruiseFor(true), true, false, k * 75.0 / 45.0);
-		h.assertTrue(Math.abs(cruise.speed() * 20 - 30.0) < 0.01, "cruise 25 -> 30 up high: " + cruise.speed() * 20);
-		h.assertTrue(Math.abs(sprint.speed() * 20 - 54.0) < 0.01, "sprint 45 -> 54 up high: " + sprint.speed() * 20);
-		h.assertTrue(Math.abs(escape.speed() * 20 - 90.0) < 0.01, "Escape Velocity 75 -> 90 up high: " + escape.speed() * 20);
+				MK8.flightCruiseFor(true), true, false, k * 120.0 / 60.0);
+		h.assertTrue(Math.abs(cruise.speed() * 20 - 36.0) < 0.01, "cruise 30 -> 36 up high: " + cruise.speed() * 20);
+		h.assertTrue(Math.abs(sprint.speed() * 20 - 72.0) < 0.01, "sprint 60 -> 72 up high: " + sprint.speed() * 20);
+		h.assertTrue(Math.abs(escape.speed() * 20 - 144.0) < 0.01, "Escape Velocity 120 -> 144 up high: " + escape.speed() * 20);
 		leave(h, p);
 		h.succeed();
 	}

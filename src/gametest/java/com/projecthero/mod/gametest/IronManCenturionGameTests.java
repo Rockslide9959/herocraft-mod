@@ -149,14 +149,14 @@ public class IronManCenturionGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void flightIsFasterAndDrainsMoreThanTheMkThree(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		h.assertTrue(IronManSuits.MARK_6.flightNormalBps() == 20.0 && IronManSuits.MARK_6.flightSprintBps() == 40.0, "flies 20 / 40");
+		h.assertTrue(IronManSuits.MARK_6.flightNormalBps() == 15.0 && IronManSuits.MARK_6.flightSprintBps() == 32.0, "flies 15 / 32");
 		float cruise = EraOneMk7Moves.flightDrainPerSecond(p, IronManEnergy.ERA_ONE_FLIGHT_PER_SECOND);
 		float sprint = EraOneMk7Moves.flightDrainPerSecond(p, IronManEnergy.ERA_ONE_SPRINT_FLIGHT_PER_SECOND);
 		h.assertTrue(near(cruise, 3f) && cruise > IronManEnergy.ERA_ONE_FLIGHT_PER_SECOND, "cruise drains 3/s (Mk III 2): " + cruise);
 		h.assertTrue(near(sprint, 6f) && sprint > IronManEnergy.ERA_ONE_SPRINT_FLIGHT_PER_SECOND, "sprint drains 6/s (Mk III 4): " + sprint);
-		h.assertTrue(EraOneMk7Moves.AFTERBURNER_DRAIN_PER_SECOND > sprint && EraOneMk7Moves.AFTERBURNER_BPS == 60.0, "the Afterburner: 60, 10/s");
+		h.assertTrue(EraOneMk7Moves.AFTERBURNER_DRAIN_PER_SECOND > sprint && EraOneMk7Moves.AFTERBURNER_BPS == 50.0, "the Afterburner: 50, 10/s");
 		h.assertFalse(EraOneMk7Moves.afterburning(p), "no Afterburner on the ground");
-		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(SUIT) == 60.0, "the Afterburner is the shared sprint boost at 60");
+		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(SUIT) == 50.0, "the Afterburner is the shared sprint boost at 50");
 		com.projecthero.mod.ironman.IronManSprintBoost.request(p);
 		h.assertFalse(EraOneMk7Moves.afterburnerOn(TonyStark.state(p)), "refused without sprint flight");
 		leave(h, p);
