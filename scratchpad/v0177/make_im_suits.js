@@ -125,7 +125,7 @@ const SUITS = [
 	// v0.17.7 Mk VIII / Mk IX skins: their lights sit all over the suit (back thrusters, arm / leg / body sides), so the light test runs
 	// on the whole skin (anywhere: true) -- only the skins' light colours pass it
 	{ src: 'mark_vii_deepspace', set: 'mark_vii', palms: true, anywhere: true },
-	{ src: 'mark_9_model42', set: 'mark_9', palms: true, anywhere: true, glow: 'lava' },
+	{ src: 'mark_9_model42', set: 'mark_9', palms: true, anywhere: true, glow: 'pink' }, // v0.17.7 (user): the skin's own pink-red lights, not lava orange
 ];
 
 // ---------------------------------------------------------------- skin layout
@@ -220,19 +220,20 @@ const PALM_WHITE = [205, 240, 255, 255], PALM_RED = [235, 40, 30, 255];
 const lavaLight = ([r, g, b, a]) => a > 0 && r > 230 && g < 170 && b < 170;
 const lavaColour = c => c[1] > 100 ? [255, 196, 110] : [255, 92, 18];
 const PALM_LAVA = [255, 150, 50, 255];
+const PALM_PINK = [255, 120, 150, 255]; // v0.17.7 (user): Mk IX palms in the skin's pink-red
 
 function glowmask(t, palms, kind, only, anywhere) {
 	const g = new Img(64, 64);
 	let n = 0;
-	const red = kind === 'red', lava = kind === 'lava';
+	const red = kind === 'red', lava = kind === 'lava', pink = kind === 'pink';
 	const areas = red ? GLOW_AREAS.concat(RED_AREAS) : GLOW_AREAS;
 	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 		const c = t.get(x, y);
 		const inArea = anywhere ? used(x, y) : areas.some(r => inRect(x, y, r));
-		const lit = only ? only.has(x + ',' + y) : inArea && (red ? redLight(c) : lava ? lavaLight(c) : bright(c));
+		const lit = only ? only.has(x + ',' + y) : inArea && (red ? redLight(c) : (lava || pink) ? lavaLight(c) : bright(c));
 		if (lit) { g.set(x, y, lava ? lavaColour(c).concat([255]) : [c[0], c[1], c[2], 255]); n++; }
 	}
-	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red ? PALM_RED : lava ? PALM_LAVA : PALM_WHITE); n++; }
+	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red ? PALM_RED : lava ? PALM_LAVA : pink ? PALM_PINK : PALM_WHITE); n++; }
 	return { g, n };
 }
 
