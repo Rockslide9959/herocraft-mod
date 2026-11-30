@@ -97,9 +97,9 @@ public final class EraTwoMk8Moves {
 
 	// ------------------------------------------------------------------ passives
 	/** Flight: 25 b/s, 45 sprinting (IronManSuits); Escape Velocity (double-tap sprint while sprint-flying) 75. */
-	public static final double FLIGHT_CRUISE_BPS = 25.0;
-	public static final double FLIGHT_SPRINT_BPS = 45.0;
-	public static final double ESCAPE_VELOCITY_BPS = 75.0;
+	public static final double FLIGHT_CRUISE_BPS = 30.0; // v0.17.7 (user) flight table: the fastest suit, 30 / 60 / 120
+	public static final double FLIGHT_SPRINT_BPS = 60.0;
+	public static final double ESCAPE_VELOCITY_BPS = 120.0;
 	/** Above this height every flight speed is x{@link #HIGH_ALTITUDE_MULTIPLIER}. */
 	public static final double HIGH_ALTITUDE_Y = 200.0;
 	public static final double HIGH_ALTITUDE_MULTIPLIER = 1.2;

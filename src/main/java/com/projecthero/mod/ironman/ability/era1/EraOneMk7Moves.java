@@ -97,9 +97,9 @@ public final class EraOneMk7Moves {
 	/** Radar Stealth: hostile mobs further than this lose their target on you. */
 	public static final double RADAR_RANGE = 16.0;
 	/** Flight: 20 b/s, sprint 40 b/s (IronManSuits), the Afterburner 60 b/s. */
-	public static final double FLIGHT_CRUISE_BPS = 20.0;
-	public static final double FLIGHT_SPRINT_BPS = 40.0;
-	public static final double AFTERBURNER_BPS = 60.0;
+	public static final double FLIGHT_CRUISE_BPS = 15.0; // v0.17.7 (user) flight table: 15 / 32 / 50
+	public static final double FLIGHT_SPRINT_BPS = 32.0;
+	public static final double AFTERBURNER_BPS = 50.0;
 	/** Flight drain: the Mk III's (2 / sprint 4 a second) x this; the Afterburner drains this a second. */
 	public static final float FLIGHT_DRAIN_MULTIPLIER = 1.5f;
 	public static final float AFTERBURNER_DRAIN_PER_SECOND = 10f;

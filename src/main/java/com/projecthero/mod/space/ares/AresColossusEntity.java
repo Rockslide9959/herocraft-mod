@@ -205,10 +205,8 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		if (action() != ACT_BEAM) {
 			return null;
 		}
-		int t = tickCount - actionTick();
-		if (t < BEAM_CHARGE || t > BEAM_END + 1) {
-			return null;
-		}
+		// the end point is only set while the beam fires (zero while charging and after): tickCount is not synced, so the client
+		// can't time it from actionTick()
 		Vector3f v = entityData.get(DATA_BEAM);
 		return v.lengthSquared() < 1.0e-6 ? null : new Vec3(v.x, v.y, v.z);
 	}
