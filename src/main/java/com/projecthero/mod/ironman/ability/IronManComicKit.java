@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -283,17 +284,36 @@ public final class IronManComicKit {
 						tap(EraOneMk7Moves.CYCLE_ID, EraOneMk7Moves.CYCLE_COOLDOWN_TICKS, 0f, Items.COMPARATOR)),
 				hold(EraOneMk7Moves.SENTRY_ID, 0, 0f, Items.ARMOR_STAND));
 
-		// MK VIII SPACE (mark_vii): vacuum missiles, the orbital strike, the Flight Boost, the meteor dive, solar power and gravity.
+		// MK VIII SPACE (mark_vii): v0.17.7 (user-approved, from the comics' Space Armour) its own moveset -- EraTwoMk8Moves (every number
+		// a named constant there). R Repulsor Blast / hold Solar Lance, G hold Unibeam / Solar Flare, X Thruster Dash / Meteor Dive, Z fire
+		// the weapon-wheel weapon (HOLD; each weapon checks and pays its own) / hold Solar Supernova (ULTIMATE, pays on the release), V
+		// Gravity Tether (the shared tractor beam) / Shift+V the weapon wheel, C tap Zero-G Field / hold Reactor Overload. The seven wheel
+		// weapons and the overload are registered here too, outside the kit, for their names, icons, energy and cooldowns. The old comic
+		// ids (mk7_repulsor, mk7_dash, mk7_vacuum_missiles, mk7_orbital_strike, mk7_flight_boost, mk7_meteor_dive, mk7_solar_beam,
+		// mk7_solar_flare, mk7_gravity_tether, mk7_singularity, mk7_zero_g_field) are gone: their cooldowns expire, a binding resolves by slot.
+		en(tap(EraTwoMk8Moves.W_MISSILES, EraTwoMk8Moves.MISSILE_COOLDOWN_TICKS, EraTwoMk8Moves.MISSILE_DAMAGE, Items.FIREWORK_ROCKET), EraTwoMk8Moves.MISSILE_ENERGY);
+		en(tap(EraTwoMk8Moves.W_ORBITAL, EraTwoMk8Moves.ORBITAL_COOLDOWN_TICKS, EraTwoMk8Moves.ORBITAL_DAMAGE, Items.TARGET), EraTwoMk8Moves.ORBITAL_ENERGY);
+		en(hold(EraTwoMk8Moves.W_CANNON, EraTwoMk8Moves.CANNON_COOLDOWN_TICKS, EraTwoMk8Moves.CANNON_DAMAGE, Items.LIGHTNING_ROD), EraTwoMk8Moves.CANNON_ENERGY);
+		enPerSecond(hold(EraTwoMk8Moves.W_COOLANT, 0, EraTwoMk8Moves.COOLANT_DAMAGE * 20f / EraTwoMk8Moves.COOLANT_HIT_EVERY, Items.BLUE_ICE),
+				EraTwoMk8Moves.COOLANT_ENERGY_PER_SECOND);
+		en(tap(EraTwoMk8Moves.W_MINES, EraTwoMk8Moves.MINE_COOLDOWN_TICKS, EraTwoMk8Moves.MINE_DAMAGE, Items.TRIPWIRE_HOOK), EraTwoMk8Moves.MINE_ENERGY);
+		en(tap(EraTwoMk8Moves.W_DRONE, EraTwoMk8Moves.DRONE_COOLDOWN_TICKS, EraTwoMk8Moves.DRONE_DAMAGE, Items.DAYLIGHT_DETECTOR), EraTwoMk8Moves.DRONE_ENERGY);
+		en(tap(EraTwoMk8Moves.W_FLARES, EraTwoMk8Moves.FLARES_COOLDOWN_TICKS, 0f, Items.REDSTONE_TORCH), EraTwoMk8Moves.FLARES_ENERGY);
+		en(tap(EraTwoMk8Moves.OVERLOAD_ID, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraTwoMk8Moves.OVERLOAD_ENERGY);
 		kit6("mark_vii",
-				key(en(tap("mk7_repulsor", s(0.5), 20f, Items.GLOWSTONE_DUST), 5f), en(tap("mk7_dash", s(7), 25f, Items.FEATHER), 15f)),
-				key(en(tap("mk7_vacuum_missiles", s(10), 20f, Items.FIREWORK_ROCKET), 25f), en(tap("mk7_orbital_strike", s(22), 18f, Items.TARGET), 45f)),
-				// v0.16.7 (user): X = Flight Boost (replaces Booster Rockets) -- a toggle: arming is free, its price is the
-				// x2.5 sprint-flight drain while it runs (IronManSpaceBoost)
-				key(tap(IronManSpaceBoost.MOVE, s(1), 0f, Items.FIREWORK_ROCKET), en(tap("mk7_meteor_dive", s(10), 15f, Items.FIRE_CHARGE), 20f)),
-				key(en(tap("mk7_solar_beam", s(10), 30f, Items.SUNFLOWER), 30f), en(tap("mk7_solar_flare", s(16), 22f, Items.BLAZE_POWDER), 30f)),
-				// v0.16.7 (user): Shift+V = the new Singularity (Zero-G Field moved to C)
-				key(en(tap("mk7_gravity_tether", s(12), 6f, Items.LEAD), 15f), en(tap("mk7_singularity", s(14), 22f, Items.CRYING_OBSIDIAN), 35f)),
-				en(tap("mk7_zero_g_field", s(20), 0f, Items.PHANTOM_MEMBRANE), 20f));
+				key(en(tap(EraTwoMk8Moves.REPULSOR_ID, EraTwoMk8Moves.REPULSOR_COOLDOWN_TICKS, EraTwoMk8Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), EraTwoMk8Moves.REPULSOR_ENERGY),
+						enPerSecond(en(hold(EraTwoMk8Moves.LANCE_ID, 0, EraTwoMk8Moves.LANCE_DAMAGE, Items.SPECTRAL_ARROW), EraTwoMk8Moves.LANCE_ENERGY),
+								EraTwoMk8Moves.LANCE_ENERGY_PER_SECOND)),
+				key(enPerSecond(en(hold(EraTwoMk8Moves.UNIBEAM_ID, EraTwoMk8Moves.UNIBEAM_COOLDOWN_TICKS, EraTwoMk8Moves.UNIBEAM_DAMAGE, Items.BEACON), EraTwoMk8Moves.UNIBEAM_ENERGY),
+						EraTwoMk8Moves.UNIBEAM_ENERGY_PER_SECOND),
+						en(tap(EraTwoMk8Moves.FLARE_ID, EraTwoMk8Moves.FLARE_COOLDOWN_TICKS, EraTwoMk8Moves.FLARE_DAMAGE, Items.SUNFLOWER), EraTwoMk8Moves.FLARE_ENERGY)),
+				key(en(tap(EraTwoMk8Moves.DASH_ID, EraTwoMk8Moves.DASH_COOLDOWN_TICKS, 0f, Items.FEATHER), EraTwoMk8Moves.DASH_ENERGY),
+						en(tap(EraTwoMk8Moves.DIVE_ID, EraTwoMk8Moves.DIVE_COOLDOWN_TICKS, EraTwoMk8Moves.DIVE_BASE_DAMAGE, Items.FIRE_CHARGE), EraTwoMk8Moves.DIVE_ENERGY)),
+				key(hold(EraTwoMk8Moves.WEAPON_ID, 0, 0f, Items.COMPASS),
+						en(hold(EraTwoMk8Moves.SUPERNOVA_ID, EraTwoMk8Moves.SUPERNOVA_COOLDOWN_TICKS, EraTwoMk8Moves.SUPERNOVA_DAMAGE, Items.NETHER_STAR), EraTwoMk8Moves.SUPERNOVA_ENERGY)),
+				key(enPerSecond(tap(EraTwoMk8Moves.TETHER_ID, 0, 0f, Items.LEAD), EraTwoMk8Moves.TETHER_ENERGY_PER_SECOND),
+						tap(EraTwoMk8Moves.WHEEL_ID, 0, 0f, Items.CLOCK)),
+				hold(EraTwoMk8Moves.ZERO_G_ID, 0, 0f, Items.PHANTOM_MEMBRANE));
 
 		// MK IX INFERNO (mark_9): the Nether suit. Every move feeds or vents the heat sink (IronManMark9) -- a second meter on
 		// top of the reactor. Lava swimming is passive.

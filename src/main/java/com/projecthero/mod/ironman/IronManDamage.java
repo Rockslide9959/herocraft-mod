@@ -120,8 +120,15 @@ public final class IronManDamage {
 		if (com.projecthero.mod.firearm.Gunfire.active()) {
 			return false;
 		}
-		// v0.16.1: the Space armour shrugs off fire, lava and freezing
-		if (suit.hazardImmune() && isHazard(source)) {
+		// v0.17.7 (user) Mk VIII Sealed Life Support: no drowning, suffocation, freezing or wither damage
+		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.lifeSupportBlocks(player, suit, source)) {
+			player.setTicksFrozen(0);
+			return false;
+		}
+		// v0.16.1: the Space armour shrugs off fire, lava and freezing. v0.17.7 (user): except a radiation hit (Ghost Rider hellfire, heat
+		// vision...) -- its Radiation Shielding takes half of that instead (below)
+		if (suit.hazardImmune() && isHazard(source)
+				&& !com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.shieldsRadiation(player, suit, source)) {
 			player.clearFire();
 			return false;
 		}
@@ -138,6 +145,8 @@ public final class IronManDamage {
 		// v0.17.7 (user) Mk VII Silver Centurion: Energy Absorption (energy hits x0.5) and the raised Energy Shield (frontal x0.2);
 		// what they block fills its Absorb bar
 		factor *= com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.incomingFactor(player, suit, source, scaled * factor);
+		// v0.17.7 (user) Mk VIII Radiation Shielding: hellfire, Galactus, heat vision and boss beams x0.5
+		factor *= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.incomingFactor(player, suit, source);
 		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield)
 		if (HulkbusterShield.take(player, suit, source, scaled * factor)) {
 			IronManIntegrity.markCombat(player);

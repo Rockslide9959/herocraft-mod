@@ -61,6 +61,21 @@ public final class IronManBeamClient {
 				&& com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
 			return; // v0.17.7 (user): + the Mk IV Tractor Beam (kind 19), the Mk VI Wrist Lasers (kind 22), the Mk VII Tri-Beam (kind 30)
 		}
+		// v0.17.7 (user) Mk VIII Space: the Solar Lance (31) and the Unibeam (32) hide while a beam clash draws them; the orbital column
+		// (33), the Particle Cannon (34) and the drone's bolts (35) are drawn whole by IronManAbilityVisuals (no repulsor sparks)
+		if (beam.kind() >= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.BEAM_LANCE
+				&& beam.kind() <= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.BEAM_DRONE) {
+			boolean held = beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.BEAM_LANCE
+					|| beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.BEAM_UNIBEAM;
+			if (held && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+				return;
+			}
+			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());
+			if (beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.BEAM_ORBITAL) {
+				level.addParticle(ParticleTypes.FLASH, beam.end().x, beam.end().y + 0.5, beam.end().z, 0, 0, 0);
+			}
+			return;
+		}
 		if (beam.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.BEAM_TRI) {
 			// v0.17.7 (user) Mk VII Tri-Beam: drawn whole by IronManMk7Visuals, a few sparks where it lands
 			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());

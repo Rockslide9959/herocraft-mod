@@ -534,9 +534,7 @@ public final class IronManComicState {
 		} else if (r.glideUntil != 0L) {
 			IronManComicMoves.endGlide(p, r);
 		}
-		if (r.diving) {
-			IronManComicMoves.tickDive(p, suit, r);
-		}
+		// (v0.17.7 (user): the comic Meteor Dive went with the old Mk VIII kit -- era1.EraTwoMk8Moves has its own)
 		if (r.hold != null) {
 			IronManComicMoves.tickHold(p, suit, r);
 		}

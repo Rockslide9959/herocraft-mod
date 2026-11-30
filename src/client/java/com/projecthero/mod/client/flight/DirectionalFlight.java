@@ -317,9 +317,9 @@ public final class DirectionalFlight {
 							: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, suit.id(), player.level().getGameTime())
 									// v0.16.7 (user) Veronica: a broken Hulkbuster leg's boot jet -- x0.7, x0.45 with both
 									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
-									// v0.16.7 (user): the Mk VIII Flight Boost -- x2 while sprint-flying
-									* com.projecthero.mod.ironman.ability.IronManSpaceBoost.speedMultiplier(ts, suit.id(), true,
-											sprint && suit.sprintFlight())
+									// v0.17.7 (user): the Mk VIII -- +20% on every flight speed above y 200 (its old Flight Boost toggle
+									// is gone: Escape Velocity is the shared sprint boost below)
+									* com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player)
 									// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint, x1.6 sprint flight) and its flying Jet Boost kick
 									* com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.flightSpeedMultiplier(player, ts, suit.id(),
 											sprint && suit.sprintFlight())

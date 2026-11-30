@@ -92,7 +92,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.moonknight.ability.MoonKnightCombat.clearSessionState();
 		// v0.14.27 Iron Man landing slam (motion history + cooldowns)
 		com.projecthero.mod.ironman.IronManLandingSlam.clearSessionState();
-		com.projecthero.mod.ironman.ability.IronManSpaceBoost.clearSessionState(); // v0.16.7 (user): the Mk VIII Flight Boost
+		com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.clearSessionState(); // v0.17.7 Mk VIII moveset: beams, mines, flares, strikes, chilled mobs (UUIDs + dimension keys)
+		com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.clearSessionState(); // v0.17.7 Mk VII moveset: players + pulse bolts (UUIDs + dimension keys)
 		com.projecthero.mod.ironman.HulkbusterLanding.clearSessionState(); // v0.16.7 (user): the Hulkbuster landing
 		com.projecthero.mod.ironman.IronManFallLanding.clearSessionState(); // v0.16.7 (user): the fall landing, every suit
 		CraterAmbience.clearSessionState();

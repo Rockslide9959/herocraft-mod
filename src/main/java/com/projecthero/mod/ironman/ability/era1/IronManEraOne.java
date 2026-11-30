@@ -101,6 +101,7 @@ public final class IronManEraOne {
 			EraOneMk5Moves.init();
 			EraOneMk7Moves.init(); // v0.17.7 (user): the Mk VII Silver Centurion (an Era II suit) has its own moveset class too
 			EraTwoMk6Moves.init(); // v0.17.7 (user): the Mk VI Suitcase (an Era II suit) registers its moves here too
+			EraTwoMk8Moves.init(); // v0.17.7 (user): the Mk VIII Space armour's own moveset
 		}
 	}
 
@@ -110,6 +111,7 @@ public final class IronManEraOne {
 		EraOneEject.initialize(); // v0.16.7 (user): no fall damage while shot out of the back of an ejected suit
 		EraOneAttache.initialize(); // v0.17.7 (user): the Mk III's attache case unfold
 		EraOneMk7Moves.initialize(); // v0.17.7 (user): the Mk VII Silver Centurion (bolts, module, Afterburner)
+		EraTwoMk8Moves.initialize(); // v0.17.7 (user): the Mk VIII Space (beams, wheel weapons, mines, flares, strikes)
 		com.projecthero.mod.network.CenturionActionPayload.registerServer(); // v0.17.7 (user): Mk VII right-click / Afterburner
 	}
 

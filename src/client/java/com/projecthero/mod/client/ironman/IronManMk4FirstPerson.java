@@ -42,7 +42,9 @@ public final class IronManMk4FirstPerson {
 
 	private static IronManAbilityPose.Play play(AbstractClientPlayer player) {
 		String worn = IronManArmor.wornSuitId(player);
-		boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(worn);
+		// v0.17.7 (user): the Mk VIII's Gravity Tether is the same beam -- its hands too
+		boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(worn)
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(worn);
 		if (!EraOneMk4Moves.SUIT.equals(worn) && !mk3) {
 			return null;
 		}
