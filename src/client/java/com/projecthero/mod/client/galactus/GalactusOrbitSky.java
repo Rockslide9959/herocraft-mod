@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.projecthero.mod.client.space.SpaceSky;
+import com.projecthero.mod.client.space.SpaceTextures;
 import com.projecthero.mod.galactus.orbit.GalactusOrbit;
 
 import net.fabricmc.fabric.api.client.rendering.v1.DimensionRenderingRegistry;
@@ -29,20 +31,23 @@ import org.joml.Vector3f;
 /**
  * v0.17.2 Galactus raid v2: the sky of the orbit ({@code projecthero:galactus_orbit}) -- a deep violet-black void with a
  * dense starfield (a static buffer, plus a bright set that twinkles), two drifting nebula bands, a white sun with a wide
- * glow and, filling the view below the arena, <b>the Earth</b>: a lit sphere (day side toward the sun, a soft blue
- * atmosphere rim) with its own slowly turning cloud layer. As World Consumption climbs (Stage 2) a drained, cracked grey
- * Earth fades in over the living one, and a violet "feed" ribbon rises from it. Every texture is generated here at start-up
+ * glow and, filling the view below the arena, <b>the Earth</b>: v0.17.7 a Minecraft-style cube like the space sky's (pixel
+ * faces lit by the sun, blocky drifting clouds, a cube-shaped atmosphere glow; drawn by {@link SpaceSky}). As World
+ * Consumption climbs (Stage 2) a drained, cracked grey Earth cube fades in over the living one (and the glow turns violet),
+ * and a violet "feed" ribbon rises from it. Every texture is generated here at start-up
  * from noise, so there are no image assets to keep in step.
  */
 public final class GalactusOrbitSky {
 	private static VertexBuffer stars;
 	private static VertexBuffer brightStars;
-	private static ResourceLocation earthTex, cloudTex, consumedTex, nebulaTex, glowTex;
+	private static ResourceLocation earthTex, consumedTex, nebulaTex, glowTex;
 	/** The direction the sun is in, and the Earth's centre direction (sky space, unit) and size. */
 	static final Vector3f SUN = new Vector3f(0.55f, 0.35f, -0.76f).normalize();
 	static final Vector3f EARTH = new Vector3f(-0.15f, -0.86f, 0.48f).normalize();
 	static final float EARTH_DIST = 100f;
 	static final float EARTH_R = 58f;
+	/** v0.17.7: the Earth cube's half-size (a cube reads bigger than a ball of the same width) and its spin, turns per tick. */
+	static final float EARTH_HALF = EARTH_R * 0.62f, EARTH_SPIN = 0.00012f;
 	/** Set by the raid: 0..1 World Consumption (the grey Earth), and the feed ribbon's strength. */
 	public static float consumption;
 	public static float feed;
@@ -136,21 +141,17 @@ public final class GalactusOrbitSky {
 		billboard(view, SUN, 100f, 34f, 255, 236, 200, 200);
 		billboard(view, SUN, 100f, 9f, 255, 255, 255, 255);
 
-		// the Earth (opaque blending for the body)
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShaderTexture(0, earthTex);
-		sphere(view, EARTH, EARTH_DIST, EARTH_R, time * 0.00035f, 1f, true);
-		if (consumption > 0.01f) {
-			RenderSystem.setShaderTexture(0, consumedTex);
-			sphere(view, EARTH, EARTH_DIST - 0.05f, EARTH_R + 0.02f, time * 0.00035f, Mth.clamp(consumption, 0f, 1f), true);
-		}
-		RenderSystem.setShaderTexture(0, cloudTex);
-		sphere(view, EARTH, EARTH_DIST - 0.4f, EARTH_R + 0.6f, time * 0.0006f, 0.85f * (1f - consumption * 0.8f), true);
-		// the atmosphere rim (additive)
-		RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
-		RenderSystem.setShaderTexture(0, glowTex);
+		// the Earth: a cube (v0.17.7), drawn at 0.6 scale so its back corners stay inside the far plane at 2 chunks; its glow shell behind it (additive), then the body, the grey overlay and the clouds
+		SpaceSky.Box earth = SpaceSky.tipped(EARTH, EARTH_DIST * 0.6f, EARTH_HALF * 0.6f, (time % 100_000f) * EARTH_SPIN);
 		float blue = 1f - consumption * 0.7f;
-		billboard(view, EARTH, EARTH_DIST + 2f, EARTH_R * 1.32f, (int) (90 + 120 * consumption), (int) (160 * blue), (int) (255 * blue), 130);
+		SpaceSky.glowShell(view, earth, (int) (90 + 120 * consumption), (int) (160 * blue), (int) (255 * blue), 0.75f);
+		RenderSystem.defaultBlendFunc();
+		SpaceSky.cube(view, earth, earthTex, SUN, 1f);
+		if (consumption > 0.01f) {
+			SpaceSky.cube(view, earth, consumedTex, SUN, Mth.clamp(consumption, 0f, 1f));
+		}
+		SpaceSky.clouds(view, earth, SUN, (time % 200_000f) * 0.0001f, 0.85f * (1f - consumption * 0.8f));
+		RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
 		if (feed > 0.01f) {
 			feedRibbon(view, time, feed);
 		}
@@ -212,38 +213,6 @@ public final class GalactusOrbitSky {
 		draw(bb);
 	}
 
-	/** A lit, textured sphere (lat/long), turned round its own axis by {@code spin} (texture u offset). */
-	private static void sphere(Matrix4f view, Vector3f dir, float dist, float radius, float spin, float alpha, boolean lit) {
-		Vector3f c = new Vector3f(dir).mul(dist);
-		int lon = 40, lat = 20;
-		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-		// the planet's axis is tilted a little toward the viewer
-		Vector3f axis = new Vector3f(0.3f, 0.48f, 0.86f).normalize(); // across the view, so the poles sit at the rim
-		Vector3f e1 = new Vector3f(axis).cross(new Vector3f(0, 1, 0)).normalize();
-		Vector3f e2 = new Vector3f(axis).cross(e1).normalize();
-		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
-		for (int i = 0; i < lon; i++) {
-			for (int j = 0; j < lat; j++) {
-				float[][] q = { { i, j }, { i + 1, j }, { i + 1, j + 1 }, { i, j + 1 } };
-				for (float[] v : q) {
-					float th = v[0] / lon * Mth.TWO_PI;
-					float ph = v[1] / lat * Mth.PI;
-					float sx = Mth.sin(ph) * Mth.cos(th), sy = Mth.cos(ph), sz = Mth.sin(ph) * Mth.sin(th);
-					Vector3f n = new Vector3f(e1).mul(sx).add(new Vector3f(axis).mul(sy)).add(new Vector3f(e2).mul(sz));
-					float light = 1f;
-					if (lit) {
-						float d = n.dot(SUN);
-						light = Mth.clamp(0.08f + 1.1f * Mth.clamp(d + 0.15f, 0f, 1f), 0.08f, 1f);
-					}
-					int shade = (int) (light * 255);
-					bb.addVertex(view, c.x + n.x * radius, c.y + n.y * radius, c.z + n.z * radius).setUv(v[0] / lon + spin, v[1] / lat)
-							.setColor(shade, shade, shade, al);
-				}
-			}
-		}
-		draw(bb);
-	}
-
 	/** Stage 2: a violet river of light rising from the Earth toward the arena. */
 	private static void feedRibbon(Matrix4f view, float time, float strength) {
 		RenderSystem.setShaderTexture(0, nebulaTex);
@@ -274,16 +243,21 @@ public final class GalactusOrbitSky {
 		}
 		stars = starBuffer(4200, 0.12f, 0.32f, 9001L, false);
 		brightStars = starBuffer(260, 0.3f, 0.55f, 4242L, true);
-		earthTex = register(mc, "earth", earth(512, 256, false));
-		consumedTex = register(mc, "earth_consumed", earth(512, 256, true));
-		cloudTex = register(mc, "earth_clouds", clouds(512, 256));
+		SpaceTextures.ensure(); // the shared cloud tile and glow-shell frame
+		// v0.17.7: the Earth as a cube -- 3 x 2 face atlases, nearest-filtered like a block
+		earthTex = register(mc, "earth", SpaceTextures.cubeAtlas(earth(512, 256, false), 64, true), false);
+		consumedTex = register(mc, "earth_consumed", SpaceTextures.cubeAtlas(earth(512, 256, true), 64, true), false);
 		nebulaTex = register(mc, "nebula", nebula(256, 128));
 		glowTex = register(mc, "glow", glow(128));
 	}
 
 	private static ResourceLocation register(Minecraft mc, String name, NativeImage img) {
+		return register(mc, name, img, true);
+	}
+
+	private static ResourceLocation register(Minecraft mc, String name, NativeImage img, boolean smooth) {
 		DynamicTexture t = new DynamicTexture(img);
-		t.setFilter(true, false);
+		t.setFilter(smooth, false);
 		return mc.getTextureManager().register("projecthero_orbit_" + name, t);
 	}
 
@@ -412,19 +386,6 @@ public final class GalactusOrbitSky {
 					r = (int) (14 + 20 * (1 - d)); g = (int) (52 + 60 * (1 - d)); b = (int) (120 + 70 * (1 - d)); // ocean, shallows lighter
 				}
 				img.setPixelRGBA(x, y, abgr(r, g, b, a));
-			}
-		}
-		return img;
-	}
-
-	private static NativeImage clouds(int w, int h) {
-		NativeImage img = new NativeImage(w, h, true);
-		for (int y = 0; y < h; y++) {
-			for (int x = 0; x < w; x++) {
-				double n = fbm(x / (double) w, y / (double) h * 0.5, 6, 6, 101);
-				double c = Mth.clamp((n - 0.5) * 3.2, 0, 1);
-				c *= Math.sin(y / (double) h * Math.PI); // thin toward the poles (no pinched streaks)
-				img.setPixelRGBA(x, y, abgr(255, 255, 255, (int) (c * 235)));
 			}
 		}
 		return img;

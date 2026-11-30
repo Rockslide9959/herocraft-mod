@@ -90,7 +90,7 @@ public final class SpaceTextures {
 	 * Projects an equirectangular map onto a cube: a 3n x 2n atlas of n x n faces in {@link #FACES} order. {@code equatorUp}
 	 * turns the map so its equator runs over the top face (the map's poles land on the +-Z faces). Closes {@code map}.
 	 */
-	static NativeImage cubeAtlas(NativeImage map, int n, boolean equatorUp) {
+	public static NativeImage cubeAtlas(NativeImage map, int n, boolean equatorUp) {
 		int w = map.getWidth(), h = map.getHeight();
 		NativeImage img = new NativeImage(n * 3, n * 2, true);
 		for (int f = 0; f < 6; f++) {

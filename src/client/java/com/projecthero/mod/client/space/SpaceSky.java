@@ -204,20 +204,9 @@ public final class SpaceSky {
 	 */
 	public static void fixedBody(Matrix4f view, Vector3f dir, float angle, ResourceLocation tex, float spin, Vector3f sun, float alpha,
 			boolean earthLights, boolean rings) {
-		Vector3f n = new Vector3f(dir).normalize();
-		Vector3f c = new Vector3f(n).mul(D);
 		float h = (float) (D * Math.sin(angle)) * 0.82f; // a cube reads bigger than a ball of the same width
-		Vector3f up = new Vector3f(0, 1, 0).sub(new Vector3f(n).mul(n.y));
-		if (up.lengthSquared() < 1e-4f) {
-			up.set(1, 0, 0);
-		}
-		Vector3f ey = up.normalize().add(new Vector3f(n).mul(-0.6f)).normalize();
-		Vector3f ex0 = new Vector3f(n).cross(ey).normalize();
-		Vector3f ez0 = new Vector3f(ex0).cross(ey).normalize();
-		float a = (spin % 1f) * Mth.TWO_PI, co = Mth.cos(a), si = Mth.sin(a);
-		Vector3f ex = new Vector3f(ex0).mul(co).add(new Vector3f(ez0).mul(si));
-		Vector3f ez = new Vector3f(ez0).mul(co).sub(new Vector3f(ex0).mul(si));
-		Box b = new Box(c, h, ex, ey, ez);
+		Box b = tipped(dir, D, h, spin);
+		Vector3f c = b.c(), ey = b.ey();
 		if (rings) {
 			ring(view, c, h * 1.55f, h * 2.35f, ey, sun, alpha, true);
 		}
@@ -329,8 +318,28 @@ private static Vector3f[] basis(Vector3f axis) {
 	/** Keeps nearest-filtered atlas faces from picking up their neighbours' edge texels. */
 	private static final float INSET = 0.002f;
 
+	/**
+	 * A cube {@code dist} out along {@code dir} with half-size {@code h}, its top tipped toward the viewer so the top and the
+	 * sides show, turned {@code spin} turns about its up axis. Also the Galactus orbit's Earth.
+	 */
+	public static Box tipped(Vector3f dir, float dist, float h, float spin) {
+		Vector3f n = new Vector3f(dir).normalize();
+		Vector3f c = new Vector3f(n).mul(dist);
+		Vector3f up = new Vector3f(0, 1, 0).sub(new Vector3f(n).mul(n.y));
+		if (up.lengthSquared() < 1e-4f) {
+			up.set(1, 0, 0);
+		}
+		Vector3f ey = up.normalize().add(new Vector3f(n).mul(-0.6f)).normalize();
+		Vector3f ex0 = new Vector3f(n).cross(ey).normalize();
+		Vector3f ez0 = new Vector3f(ex0).cross(ey).normalize();
+		float a = (spin % 1f) * Mth.TWO_PI, co = Mth.cos(a), si = Mth.sin(a);
+		Vector3f ex = new Vector3f(ex0).mul(co).add(new Vector3f(ez0).mul(si));
+		Vector3f ez = new Vector3f(ez0).mul(co).sub(new Vector3f(ex0).mul(si));
+		return new Box(c, h, ex, ey, ez);
+	}
+
 	/** A cube on the sky shell: centre, half-size and its three unit axes in view space. */
-	private record Box(Vector3f c, float h, Vector3f ex, Vector3f ey, Vector3f ez) {
+	public record Box(Vector3f c, float h, Vector3f ex, Vector3f ey, Vector3f ez) {
 		Vector3f axis(int[] f, int o) {
 			return new Vector3f(ex).mul(f[o]).add(new Vector3f(ey).mul(f[o + 1])).add(new Vector3f(ez).mul(f[o + 2]));
 		}
@@ -376,7 +385,7 @@ private static Vector3f[] basis(Vector3f axis) {
 	}
 
 	/** A pixel-textured cube (an atlas in {@link SpaceTextures#FACES} order), each face lit flat by {@code sun}, front faces only. */
-	private static void cube(Matrix4f view, Box b, ResourceLocation atlas, Vector3f sun, float alpha) {
+	public static void cube(Matrix4f view, Box b, ResourceLocation atlas, Vector3f sun, float alpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, atlas);
 		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
@@ -413,7 +422,7 @@ private static Vector3f[] basis(Vector3f axis) {
 	}
 
 	/** Blocky clouds over a slightly bigger cube, the tile drifting across every face by {@code scroll}. */
-	private static void clouds(Matrix4f view, Box b, Vector3f sun, float scroll, float alpha) {
+	public static void clouds(Matrix4f view, Box b, Vector3f sun, float scroll, float alpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, SpaceTextures.CLOUDS);
 		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
@@ -432,7 +441,7 @@ private static Vector3f[] basis(Vector3f axis) {
 	}
 
 	/** The cube-shaped atmosphere: a bigger shell whose faces glow along the planet's edges (all faces, drawn additively, behind). */
-	private static void glowShell(Matrix4f view, Box b, int r, int g, int bl, float alpha) {
+	public static void glowShell(Matrix4f view, Box b, int r, int g, int bl, float alpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, SpaceTextures.FRAME);
 		int al = (int) (Mth.clamp(alpha, 0f, 1f) * 255);
