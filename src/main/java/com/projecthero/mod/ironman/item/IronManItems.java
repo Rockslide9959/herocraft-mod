@@ -122,6 +122,9 @@ public final class IronManItems {
 	// v0.15.4: the Mark 7's Colantotte Bracelets -- from a Suit Platform holding a Mark 7, see ironman.gear.ColantotteBracelets
 	public static final Item COLANTOTTE_BRACELETS = register("colantotte_bracelets",
 			new com.projecthero.mod.ironman.gear.ColantotteBraceletsItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+	// v0.17.7 (user): the Subdermal Micro-Repeaters -- Stark Gear slot, call a Mk VI+ suit that builds on in twelve parts
+	public static final Item MICRO_REPEATERS = register("micro_repeaters",
+			new com.projecthero.mod.ironman.gear.MicroRepeatersItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
 	// ---- blueprints ----
 	// "changes 15": every craftable mark now has a blueprint item too (craftable at a table, and it
@@ -297,6 +300,7 @@ public final class IronManItems {
 		output.accept(STARK_ATTACHE); // v0.17.7 (user): the Mk III's fold case (an empty one from here holds nothing)
 		output.accept(STARK_GLASSES); // v0.15.1
 		output.accept(COLANTOTTE_BRACELETS); // v0.15.4
+		output.accept(MICRO_REPEATERS); // v0.17.7
 
 		output.accept(BLANK_BLUEPRINT);
 		output.accept(MARK_1_BLUEPRINT);

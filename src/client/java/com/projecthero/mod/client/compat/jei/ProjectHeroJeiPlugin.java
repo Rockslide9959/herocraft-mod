@@ -285,6 +285,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(space, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.wheel"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.passives"));
+		// v0.17.7 (user): the Subdermal Micro-Repeaters gear
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.micro_repeaters"));
 		// v0.17.7 (user, one armour system): every suit's armour, Resistance and integrity, read off its definition
 		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
 			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();

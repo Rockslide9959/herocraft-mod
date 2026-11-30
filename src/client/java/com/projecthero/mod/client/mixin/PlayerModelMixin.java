@@ -49,6 +49,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.16.7: a worn Quirk hero suit piece hides the wearer's outer layer only on the parts it covers (and the
 		// Dark Shadow bird head the hat layer)
 		com.projecthero.mod.client.quirk.QuirkCostume.hideCoveredOverlay(player, model);
+		// v0.17.7 (user): a Micro-Repeaters part latched on covers the outer layer under it
+		com.projecthero.mod.client.ironman.MicroRepeaterClient.hideOverlays(player, model);
 		// Max Steel's suit-up / suit-down is a pixel-by-pixel reveal -- the player's own skin (second
 		// layer included) must stay visible underneath while the suit forms, so do not suppress it
 		// until the reveal has settled.

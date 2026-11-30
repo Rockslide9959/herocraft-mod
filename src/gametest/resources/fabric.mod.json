@@ -264,6 +264,7 @@
       "com.projecthero.mod.gametest.EraOneMk5GameTests",
       "com.projecthero.mod.gametest.IronManCenturionGameTests",
       "com.projecthero.mod.gametest.IronManMk6SuitcaseGameTests",
+      "com.projecthero.mod.gametest.IronManMicroRepeaterGameTests",
       "com.projecthero.mod.gametest.IronManSpaceGameTests",
       "com.projecthero.mod.gametest.EraOneMk12GameTests",
       "com.projecthero.mod.gametest.IronManEraOneArmourGameTests",

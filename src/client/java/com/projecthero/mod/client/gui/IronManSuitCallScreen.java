@@ -117,6 +117,12 @@ public final class IronManSuitCallScreen extends Screen {
 				&& com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(minecraft.player);
 	}
 
+	/** v0.17.7 (user): wearing the Subdermal Micro-Repeaters (they call only a Mk VI or later). */
+	private boolean repeatersOn() {
+		return minecraft != null && minecraft.player != null
+				&& com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(minecraft.player);
+	}
+
 	/** v0.15.6: wearing the Colantotte Bracelets (they call only the Mark 7). */
 	private boolean braceletsOn() {
 		return minecraft != null && minecraft.player != null
@@ -218,9 +224,10 @@ public final class IronManSuitCallScreen extends Screen {
 		boolean locked = anyLockedPlatformCard();
 		String hint = IronManGui.fit(font, Component.translatable(!locked ? "screen.projecthero.suit_call.hint"
 				: braceletsOn() ? "screen.projecthero.suit_call.bracelets_mk7_only_hint" // v0.15.6
+				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: glassesWorn() ? "screen.projecthero.suit_call.glasses_mk8_only_hint" // v0.15.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
-		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && (braceletsOn() || glassesWorn())
+		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && (braceletsOn() || glassesWorn() || repeatersOn())
 				? IronManGui.GOLD : IronManGui.TEXT_MUTED);
 	}
 
@@ -393,6 +400,7 @@ public final class IronManSuitCallScreen extends Screen {
 				? Component.translatable(IronManUiLayout.locationKey(c.source), c.distance).getString()
 				: c.source == IronManSuitListPayload.SOURCE_PLATFORM // v0.15.1: reachable, but no glasses
 						? Component.translatable(braceletsOn() ? "screen.projecthero.suit_call.bracelets_mk7_only"
+								: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only" // v0.17.7
 								: glassesWorn() ? "screen.projecthero.suit_call.glasses_mk8_only" // v0.15.7
 								: "screen.projecthero.suit_call.needs_glasses").getString()
 						: Component.translatable("screen.projecthero.suit_call.unreachable").getString();

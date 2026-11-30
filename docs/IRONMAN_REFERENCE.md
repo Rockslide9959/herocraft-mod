@@ -4279,3 +4279,57 @@ except the Hulkbuster's shield.
   `IronManComicV0161`, `IronManEraOneCore`, `IronManV01427Mark12`, `IronManV0153`, `IronManMk67V0154`, `IronManMark8V0159`,
   `IronManMk9Inferno`, `IronManHulkbusterFixes`, `IronManUiV01421`, `IronManV01427Platform`, `IronManV01430`,
   `IronManEquipMeleeV0177`, `HeroPack`, `RepulsorTrialV0159`, `EraOneMk12`, `EraOneMk4`, `EraOneMk3AttacheAnim`.
+
+## v0.17.7 -- Subdermal Micro-Repeaters (user)
+
+User: "Player equips these to their gear slot in the shift+N menu. this item lets the player call a suit from mark 6 and up to their
+location ... the suit first steps out of the suit platform and then breaks up into 12 parts ... These armour pieces fly towards the player
+and attach themselves randomly but it always ends with the faceplate last ... similar to how its done with the mk42 in iron man 3."
+
+* **Item** `micro_repeaters` (`gear/MicroRepeatersItem`, epic, stacks to 1, no durability): Stark Gear slot only (`StarkGear.isGear` /
+  `hasRepeaters`; right-click wears it and swaps out what was there). Recipe: Stark Circuit, 2 Ender Pearls, 2 Redstone, 4 Iron Nuggets.
+  Never used up, no Phoenix. Lang `item.projecthero.micro_repeaters(.tooltip*)`, JEI info `projecthero.jei.micro_repeaters`, Guidebook
+  section `micro_repeaters` in the Iron Man chapter. Icon: `scratchpad/micro_repeaters_icon_v0177.js`.
+* **Which suits:** `MicroRepeaterCall.SUITS` = Mk VI (`mark_2`), Mk VII Centurion (`mark_6`), Mk VIII Space (`mark_vii`), Mk IX Inferno
+  (`mark_9`) -- `StarkGear.canCall(player, id)` with the repeaters worn. **The Hulkbuster (`mark_8`) is left out on purpose**: it keeps its
+  own Veronica orbital drop, and its 3-block body does not split into twelve player-sized parts. Refusal `message.projecthero.micro_repeaters.mk6_only`
+  (via `StarkGear.refuseCall`), and `...none` when nothing Mk VI+ is in reach; the call picker greys other suits with
+  `screen.projecthero.suit_call.repeaters_mk6_only(_hint)`.
+* **Keys:** plain C with no suit on = `IronManSuitCall.repeaterCall` (after carried-suit auto-equip) -> `callBest` (bound platform first);
+  Sneak+C opens the picker with the repeaters on. Every existing call rule still applies (Era I Gantry-only, transition checks, cost).
+* **Server** (`suit/MicroRepeaterCall`): hooked at the top of `IronManSuitCall.deliver` -- so the near call, the far/unloaded call (after
+  its travel wait, platform loaded by ticket) and the quick call all use it -- when the repeaters are worn, the suit is on the list and
+  the platform holds all four pieces (a partial rack / pack pieces fly in the old way). The four real stacks leave the rack at once
+  (home-tagged, stamped) into `ModAttachments.MICRO_REPEATER_STACKS` (persistent, on the player -- never a static map); the timetable
+  goes into `MICRO_REPEATER_CALL` (persistent, synced to all): suit, start tick, order seed, flight ticks, step-off flag, pad, origin, the
+  pad's facing, an equipped mask. Energy / integrity from the rack become the worn pool (`chargeCall` as usual). The ordinary suit-up
+  transition runs alongside (abilities, flight and armour slots locked, `POSE_RECEIVE` arms out, `finish` seals the faceplate). Each real
+  item goes on whole (`receivePart(..., false)`) the tick its last part has finished building (`Timing.equipAt`), so the helmet is
+  always last. Latch clank + sparks, launch whoosh, servo per part are server sounds.
+* **Timetable** (`suit/MicroRepeaterSchedule`, shared): parts HELMET, FACEPLATE, CHEST, BACK, R/L SHOULDER, R/L GAUNTLET, R/L HIP,
+  R/L BOOT (helmet item = helmet + faceplate; chestplate = chest, back, shoulders, gauntlets; leggings = hips; boots = boots). Order =
+  the other eleven shuffled by the seed, faceplate appended. Step-off 24 ticks (walk 0-14, burst 14-24) when the pad is loaded,
+  entity-ticking and within 64 blocks; else the parts start 28 blocks out along the pad's bearing, 10 up. Flight 10 + 0.5/block
+  (14-30 ticks); arrivals 5 ticks apart; build 18 (3 latch + 15 unfold); the faceplate never latches before the helmet shell is done + 2.
+  Near call ~ 6 s.
+* **Safety:** logout / dimension change / a join with a saved call -> `finishNow` (everything still on its way goes on, transition ends
+  next tick); death -> `onDeath` (what was on its way drops where they died like the worn pieces, or into the kept inventory with
+  keepInventory); a second call while one runs is refused (`applies`). Nothing static on the server.
+* **Client** (`client/ironman/MicroRepeaterClient`): the walking suit is an armour stand wearing fresh copies of the four pieces
+  (legs swinging), drawn at the pad when the client has that chunk; at 14 it vanishes and twelve blocks pop out of its body and compact
+  (2.2x -> 1x of a 0.17-block cube in the part's own texture with a cyan seam cross), hover until their launch, then fly a quadratic arc
+  (lifted, swayed per part) to the part's latch point, tumbling (900 deg dying out) and turning to the body yaw; smoke + spark trail.
+  On the body (`MicroRepeaterClient.Layer`, in the bone's posed frame): the block jolts onto the latch point, then shrinks into the
+  first plates while the part unfolds -- every face of its region of the skin box split into 2 px tiles, base layer (0.05 px) and outer
+  layer (0.25 px; 0.5 on the head), vanilla box UVs, each tile growing out of its edge nearest the latch, timed by a sweep score:
+  gauntlet = latch on the outer side of the hand, wrap the hand, then roll up the forearm; shoulder = top cap then down the upper arm;
+  chest / back = out from the reactor / spine; hips = outer side of the hip, down the thigh; boots = from the heel up; helmet = back to
+  front; faceplate = swings down on its top edge (-112 deg -> shut, a small bounce) and the glowmask eyes light. First person: the arm's
+  shoulder / gauntlet on your own hand (`PlayerRendererHandMixin`). The skin's outer layer is hidden under latched parts
+  (`PlayerModelMixin` -> `hideOverlays`). A slot's parts stop drawing once its item is worn AND showing (`IronManSuitReveal.progress`).
+* **Tests:** `IronManMicroRepeaterGameTests` -- gear slot only, Mk VI+ only + Hulkbuster refused + text widths, 200 seeds random with
+  the faceplate last and the timing rules, the whole call (helmet last, 600 integrity + energy kept, never a piece lost / duplicated),
+  far origin on the bearing, logout / dimension finish + no second call, death drops, partial rack.
+* **Films:** `docs/screenshots/v0177/micro_repeaters/` (MP4 + frame sheet each). Harness `scratchpad/MicroRepeaterHarness.v0177.java.txt`,
+  installer `scratchpad/v0177/micro_repeater_harness.js`, encoder `scratchpad/v0177/micro_repeater_films.js`. Reference beats and the
+  side-by-side with the film frames stay in the scratch folder only.

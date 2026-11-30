@@ -132,10 +132,11 @@ public final class IronManSuitCall {
 	 */
 	public static void unsuitedC(ServerPlayer player) {
 		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
-		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player))) {
+		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player)
+				|| repeaterCall(player))) {
 			return;
 		}
-		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)) {
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player) || com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			openMenu(player);
 		}
 	}
@@ -813,6 +814,11 @@ public final class IronManSuitCall {
 			Vec3 origin, boolean straightFromPlatform) {
 		ServerLevel level = player.serverLevel();
 		String suitId = suit.id();
+		if (MicroRepeaterCall.applies(player, suit, be)) {
+			// v0.17.7 (user): the Subdermal Micro-Repeaters -- the suit steps off its platform and builds on in twelve parts
+			MicroRepeaterCall.start(player, suit, be, straightFromPlatform && origin != null);
+			return;
+		}
 
 		float energyFrac = 1f;
 		float integrity = IronManEnergy.maxIntegrity(suitId);
@@ -928,6 +934,21 @@ public final class IronManSuitCall {
 	 * v0.15.7: plain C with the Colantotte Bracelets on calls the Mark 7 straight away (no picker). False -- nothing
 	 * done -- without the bracelets or with no Mark 7 within reach, so the caller carries on with the usual C.
 	 */
+	/**
+	 * v0.17.7 (user): plain C with the Subdermal Micro-Repeaters on calls the best Mk VI+ suit straight away (no picker). Always
+	 * true with the repeaters on (a refusal says why), so C does nothing else; false without them.
+	 */
+	public static boolean repeaterCall(ServerPlayer player) {
+		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			return false;
+		}
+		if (!callBest(player) && gather(player).isEmpty()) {
+			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.none")
+					.withStyle(ChatFormatting.RED), true);
+		}
+		return true;
+	}
+
 	public static boolean braceletCall(ServerPlayer player) {
 		if (!com.projecthero.mod.ironman.gear.StarkGear.hasBracelets(player)) {
 			return false;
