@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "projecthero:martian_rock"
+  },
+  "result": {
+    "id": "projecthero:martian_rock_bricks",
+    "count": 1
+  }
+}

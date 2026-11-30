@@ -335,6 +335,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
+		com.projecthero.mod.space.SpaceMod.initialize(); // v0.17.7: space travel -- the Moon, Mars, the ringed giant, the belt
 		// v0.16.2 City part A: the City structure type + City Map trade (part B's CityBlocks registers the job-site blocks)
 		com.projecthero.mod.city.CityWorldgen.initialize();
 		CraterAmbience.initialize();
