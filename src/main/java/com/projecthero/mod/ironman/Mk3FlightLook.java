@@ -35,9 +35,9 @@ public final class Mk3FlightLook {
 	/** Nozzle indices (same order as the thruster FX): right boot, left boot, right palm, left palm. */
 	public static final int R_BOOT = 0, L_BOOT = 1, R_PALM = 2, L_PALM = 3;
 
-	/** Cruise (20 b/s) and sprint (32 b/s) speeds the weights are normalised against, blocks a tick. */
-	public static final double CRUISE = 1.0;
-	public static final double SPRINT = 1.6;
+	/** Cruise (15 b/s) and sprint (30 b/s) speeds the weights are normalised against, blocks a tick (v0.17.7 user: the Mk III's new speeds). */
+	public static final double CRUISE = 0.75;
+	public static final double SPRINT = 1.5;
 	/** Below this horizontal speed he counts as hovering. */
 	public static final double HOVER_SPEED = 0.06;
 	/** A change of forward speed of this much in a tick is a full-strength acceleration / brake. */

@@ -447,11 +447,13 @@ public final class IronManHud {
 	private static void boostTag(GuiGraphics g, Font font, Player player, TonyStarkState state, IronManSuit suit, long now) {
 		// v0.17.7 round 2 (user): the Mk IV Hydro Boost (underwater, sprint flight + a double tap of sprint) shows the same tag
 		boolean hydro = com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player);
-		if (!hydro && !com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suit.id())) {
+		// v0.17.7 (user): the per-suit double-tap sprint boost (Mk III 45 b/s) shows the same tag, "FLIGHT BOOST"
+		boolean sprintBoost = !hydro && com.projecthero.mod.ironman.IronManSprintBoost.boosting(player);
+		if (!hydro && !sprintBoost && !com.projecthero.mod.ironman.ability.IronManSpaceBoost.armed(state, suit.id())) {
 			return;
 		}
-		boolean on = hydro || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
-		String tag = IronManGui.fit(font, Component.translatable(hydro ? "hud.projecthero.ironman.e1mk4.boost_tag"
+		boolean on = hydro || sprintBoost || com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player);
+		String tag = IronManGui.fit(font, Component.translatable(hydro ? "hud.projecthero.ironman.e1mk4.boost_tag" : sprintBoost ? "hud.projecthero.ironman.sprint_boost_tag"
 				: on ? "hud.projecthero.ironman.status.boost"
 				: "hud.projecthero.ironman.status.boost_armed").getString(), Math.min(IronManUiLayout.HUD_W, g.guiWidth() - 32) - 12);
 		int w = font.width(tag) + 12;
@@ -670,7 +672,8 @@ public final class IronManHud {
 		boolean mk5Camo = mk5 && o + 1 == 3 && com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.camoSynced(state);
 		int mk5Marks = mk5 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IV: the V box lit (an aqua wash + the hold distance, "12m") while the Tractor Beam holds something
-		float mk4Tractor = o + 1 == 5 && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
+		float mk4Tractor = o + 1 == 5 && (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)) ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
 		// v0.17.7 round 2 (user) Mk IV: the Z box lit (a steel-blue wash + REEL) while the harpoon is stuck in something -- Z reels it in
 		int mk4Harpoon = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
 				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(state) : 0;

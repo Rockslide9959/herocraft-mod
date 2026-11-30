@@ -3573,3 +3573,48 @@ first-person move (Mk I / II / IV / V) or the Centurion blade wins over them.
   (take-off -> hover -> sprint with a bank -> brake for Mk VI / Mk IV / Mk V / Mk VII / Mk VIII / Mk IX / Hulkbuster, the Mk II boot
   jets + glide + re-boost, the Mk I rocket jump + leap, a first-person Mk VII), installer `scratchpad/v0177/im_flight_all_harness.js`,
   encoder `scratchpad/v0177/im_flight_all_films.js` -> `docs/screenshots/v0177/ironman_flight_all/`.
+
+## v0.17.7 -- Mark 2/3 round + tractor struggle
+
+User's numbers, exact. Every figure is a named constant (`EraOneMk2Moves`, `EraOneMk3Moves`, `EraOneMk4Moves`) and reaches the kit
+table, the I page (`IronManSuitPage`), the Guidebook and `en_us.json` from there.
+
+**Tractor struggle (Mk IV Shift+V, Mk III V).** A player held by a tractor beam struggles out with the Spider-Man cocoon minigame:
+mash the strafe keys (A / D) one after the other, the same bar under the crosshair, same tuning (`SpiderManConfig.struggle`).
+`SpiderStruggle` grew a `Hold` registry (`registerHold`, `held`, `keepAlive`): the beam registers one (`EraOneMk4Moves.hooks`);
+while it holds a player it sends a keep-alive every 5 ticks (`SpiderStruggleSyncPayload` good = 3, `HELD_KEEPALIVE`), so the
+client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoon. At full the beam lets go
+(`tractorStruggledFree`): an END_ROD / spark burst, a chain-break sound, the player thrown 0.6 clear, the wearer told
+("... struggled out of your tractor beam") and the beam's 10 s cooldown starts. Holders are found per call
+(`EraOneMk34State.tractorHolder`), nothing new is stored.
+
+**Mark 2.**
+* Charged Repulsor Blast: two hits, 12 + 12 (`CHARGED_HITS` 2, `CHARGED_DAMAGE` 24 split). The right palm's bolt lands on release
+  (no knockback), the left palm's 4 ticks later (`CHARGED_SECOND_DELAY_TICKS`) on the same targets wherever they are, with the
+  knockback; the hurt cooldown is cleared for it so it always lands. Still pierces one enemy (hits two). Early release scales both.
+* Ground Pound 20 (`POUND_AIR_DAMAGE`; the unused ground value set to 20 too).
+
+**Mark 3.**
+* Flight 15 b/s, sprint 30 (`IronManSuits.MARK_III`, cap 30); the flight look's normalising `Mk3FlightLook.CRUISE / SPRINT`
+  follow (0.75 / 1.5 b/t). **Flight Boost:** double-tap sprint while sprint-flying = 45 b/s, no time limit, ends with the sprint
+  flight. Generic per suit: `IronManSprintBoost.register(suitId, bps)` (Mk III registers 45 in `EraOneMk3Moves.init`), client
+  `IronManSprintBoostClient` (double tap -> `IronManActionPayload.Action.SPRINT_BOOST`, FOV kick), `DirectionalFlight` multiplies by
+  `IronManSprintBoost.multiplier`, the Mk III flight look gets the boost weight, the HUD shows "FLIGHT BOOST" (the Hydro Boost tag
+  slot), the I page a Flight Boost passive. Another suit gets it with one `register` call.
+* Repulsor Barrage 10 shots of 7, one every 3 ticks (1.5 s); 2 energy a shot so the whole barrage still costs 20.
+* Servo Punch 15, Dive Strike 20, Hover Strike 16, Unibeam 20 a damage tick (every 0.25 s).
+* Oil Slick hits its own wearer too: Slowness III, the slip and the burning (8 a second + set alight, plain fire damage) like
+  anyone else; creative / spectator wearers are left alone.
+* V is now the Mk IV's **Tractor Beam** (`e1mk3_tractor_beam`, replaces Magnetic Pull): the same code
+  (`EraOneMk4Moves.tractorKey(p, suit, moveId)` / `tickTractorFor`, the state remembers which suit and move latched it), the same
+  range / scroll distance / 4 energy a second / 10 s cooldown from the release, its own cooldown key, the HUD V box and scroll
+  wheel, the Mk IV pose and first-person hands. Magnetic Pull's code and constants are gone.
+
+* **Tests:** `EraOneMk12GameTests` (charged 12 then 12 a few ticks later, Ground Pound 20), `EraOneMk3GameTests` (kit table numbers,
+  10 x 7 barrage, 15 / 20 / 16 / 20, `mk3TractorBeamIsTheMk4BeamOnV`, `oilSlowsAndBurnsItsOwnWearerToo`,
+  `mk3FlightIsFifteenThirtyAndTheSprintBoostFortyFive`), `EraOneMk4GameTests.aPlayerInTheTractorBeamStrugglesFree`,
+  speed tables in `IronManV01511GameTests` / `SpeedsV01515GameTests`.
+* Films: `docs/screenshots/v0177/ironman_mk2_mk3_round/` (MP4 + frame sheet each): `mk3_tractor`, `mk3_flight_boost`,
+  `mk3_boost_first_person` (the FLIGHT BOOST tag), `mk2_charged_double`. The struggle bar itself is not filmed (it shows on the held
+  player's screen; one client is the wearer). Harness: `scratchpad/IronManRound5Harness.v0177.java.txt`, installer
+  `scratchpad/v0177/im_round5_harness.js`, encoder `scratchpad/v0177/im_round5_films.js`.

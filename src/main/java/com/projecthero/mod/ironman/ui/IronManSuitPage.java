@@ -333,7 +333,7 @@ public final class IronManSuitPage {
 				cd = EraOneMk4Moves.SONAR_COOLDOWN_TICKS;
 				cost = EraOneMk4Moves.SONAR_ENERGY;
 			}
-			case EraOneMk4Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
+			case EraOneMk4Moves.TRACTOR_ID, EraOneMk3Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
 			case EraOneMk4Moves.HARPOON_ID -> cd = EraOneMk4Moves.HARPOON_COOLDOWN_TICKS; // v0.17.7 round 2 (user): from when it is back
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID -> { // v0.17.7 (user): the Mk V's C tap keeps its own
 				cd = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_COOLDOWN_TICKS;
@@ -344,10 +344,16 @@ public final class IronManSuitPage {
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
+		if (EraOneMk3Moves.BARRAGE_ID.equals(m.id())) { // v0.17.7 (user): 7 a shot, 10 shots
+			s += ", " + Component.translatable(P + "move.shots", EraOneMk3Moves.BARRAGE_SHOTS).getString();
+		}
+		if ("e1mk2_charged_repulsor".equals(m.id())) { // v0.17.7 (user): two hits of 12
+			s += ", " + Component.translatable(P + "move.two_hits", fmt(EraOneMk2Moves.CHARGED_DAMAGE / EraOneMk2Moves.CHARGED_HITS)).getString();
+		}
 		if ("mk2_repulsor".equals(m.id())) {
 			s += ", " + Component.translatable(P + "move.charged", fmt(suit.chargedRepulsorDamage())).getString();
 		}
-		if (EraOneMk4Moves.TRACTOR_ID.equals(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
+		if (EraOneMk4Moves.isTractor(m.id())) { // v0.17.7 (user): a toggle, 30 blocks, scroll for 2-30
 			s += ", " + Component.translatable(P + "move.tractor", fmt(EraOneMk4Moves.TRACTOR_RANGE), fmt(EraOneMk4Moves.TRACTOR_MIN_DISTANCE),
 					fmt(EraOneMk4Moves.TRACTOR_MAX_DISTANCE)).getString();
 		}
@@ -400,6 +406,10 @@ public final class IronManSuitPage {
 			out.add(bullet(suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()
 					? Component.translatable(P + "passive.flight", fmt(suit.flightNormalBps()), fmt(suit.flightSprintBps()))
 					: Component.translatable(P + "passive.flight_hover", fmt(suit.flightNormalBps()))));
+			if (suit.sprintFlight() && com.projecthero.mod.ironman.IronManSprintBoost.supports(suit.id())) { // v0.17.7 (user)
+				out.add(bullet(Component.translatable(P + "passive.sprint_boost",
+						fmt(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(suit.id())))));
+			}
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.no_flight")));
 		}
