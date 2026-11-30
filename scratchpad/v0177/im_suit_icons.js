@@ -8,7 +8,7 @@
 //   leggings   -- the belt (torso bottom rows) + both legs' fronts with the crotch gap;
 //   boots      -- the shins' lower fronts + an outward toe.
 // The Mk IV Hydro helmet keeps its glass dome; the Hulkbuster's icons (item prefix mark_8) come from the Hulkbuster BODY
-// texture (hulkbuster_body.png), which is what the suit looks like worn.
+// texture (hulkbuster_body.png), which is what the suit looks like worn, in bulkier shapes that fill the whole square.
 //
 // Repeatable:   node scratchpad/v0177/im_suit_icons.js                 -> writes textures/item/iron_man_<mark>_<piece>.png
 //               node scratchpad/v0177/im_suit_icons.js --sheet <oldDir> <out.png>
@@ -32,7 +32,7 @@ const SUITS = [
 	{ item: 'mark_6', tex: 'mark_6', label: 'MK VII' },
 	{ item: 'mark_7', tex: 'mark_vii', label: 'MK VIII' },
 	{ item: 'mark_9', tex: 'mark_9', label: 'MK IX' },
-	{ item: 'mark_8', tex: 'hulkbuster_body', label: 'HB' },
+	{ item: 'mark_8', tex: 'hulkbuster_body', label: 'HB', bulky: true },
 ];
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
 
@@ -212,6 +212,75 @@ function boots(t) {
 	return im;
 }
 
+// ---------------------------------------------------------------- the Hulkbuster: bulky versions (user: "make the hulkbuster
+// icons look bulkier") -- every piece fills nearly the whole 16 px square: a 14-wide helmet with a heavy collar, a broad chest
+// with long armoured arms and raised shoulder pads, thick legs, big boots with heavy soles.
+function helmetBulky(t) {
+	const im = blank();
+	// head 8 -> 14 wide, 8 -> 11 tall
+	blit(im, front(t, 'head'), 1, 1, [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7], [0, 0, 1, 2, 3, 4, 5, 5, 6, 7, 7]);
+	const cut = [[1, 1], [2, 1], [14, 1], [13, 1], [1, 2], [14, 2]];
+	for (const [x, y] of cut) set(im, x, y, [0, 0, 0, 0]);
+	// the heavy collar / neck ring under the jaw: the torso's top row, widened, a little darker
+	const body = front(t, 'body');
+	[0, 0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7].forEach((sx, i) => { const c = body[0][Math.min(7, sx)]; if (c[3]) set(im, 2 + i, 12, scale([c[0], c[1], c[2], 255], 0.85)); });
+	[0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7].forEach((sx, i) => { const c = body[1][Math.min(7, sx)]; if (c[3]) set(im, 2 + i, 13, scale([c[0], c[1], c[2], 255], 0.7)); });
+	const cutSet = new Set(cut.map(([x, y]) => x + ',' + y));
+	fillHoles(im, mask16((x, y) => ((x >= 1 && x <= 14 && y >= 1 && y <= 11) && !cutSet.has(x + ',' + y)) || (x >= 2 && x <= 13 && (y === 12 || y === 13))));
+	finish(im);
+	return im;
+}
+
+function chestplateBulky(t) {
+	const im = blank();
+	// the torso 8 -> 10 wide, 12 -> 13 tall
+	blit(im, front(t, 'body'), 3, 1, [0, 0, 1, 2, 3, 4, 5, 6, 7, 7], [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+	// long armoured arms down to the hips (two outer columns each), shoulder pads one row higher
+	const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+	blit(im, front(t, 'rArm'), 1, 1, [1, 2], rows);
+	blit(im, front(t, 'lArm'), 13, 1, [1, 2], rows);
+	const ra = front(t, 'rArm'), la = front(t, 'lArm');
+	for (const [x, c] of [[1, ra[0][0]], [2, ra[0][1]], [3, ra[0][3]], [12, la[0][0]], [13, la[0][2]], [14, la[0][3]]]) if (c[3]) set(im, x, 0, [c[0], c[1], c[2], 255]);
+	fillHoles(im, mask16((x, y) => (x >= 3 && x <= 12 && y >= 1 && y <= 13) || ((x <= 2 || x >= 13) && x >= 1 && x <= 14 && y >= 0 && y <= 11) || (y === 0 && (x === 3 || x === 12))));
+	// a shallow neck notch
+	for (const x of [7, 8]) set(im, x, 1, [0, 0, 0, 0]);
+	finish(im);
+	return im;
+}
+
+function leggingsBulky(t) {
+	const im = blank();
+	const body = front(t, 'body');
+	blit(im, body, 2, 1, [0, 0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7], [10, 11]);
+	const r = front(t, 'rLeg'), l = front(t, 'lLeg');
+	const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+	blit(im, r, 2, 3, [0, 1, 1, 2, 3], rows);
+	blit(im, l, 9, 3, [0, 1, 2, 2, 3], rows);
+	for (const x of [7, 8]) { const c = x === 7 ? r[0][3] : l[0][0]; if (c[3]) { set(im, x, 3, [c[0], c[1], c[2], 255]); set(im, x, 4, scale([c[0], c[1], c[2], 255], 0.85)); } }
+	fillHoles(im, mask16((x, y) => (y >= 1 && y <= 4 && x >= 2 && x <= 13) || (y >= 5 && y <= 14 && ((x >= 2 && x <= 6) || (x >= 9 && x <= 13)))));
+	finish(im);
+	return im;
+}
+
+function bootsBulky(t) {
+	const im = blank();
+	const r = front(t, 'rLeg'), l = front(t, 'lLeg');
+	// thick shins (leg rows 3-11 over 10 rows), a broad two-texel outward toe on the bottom five rows, a heavy dark sole
+	const rows = [3, 4, 5, 6, 7, 7, 8, 9, 10, 11];
+	blit(im, r, 3, 4, null, rows);
+	blit(im, l, 9, 4, null, rows);
+	for (let i = 0; i < 5; i++) {
+		const y = 9 + i, sy = Math.min(11, 7 + i);
+		const rc = r[sy][0], lc = l[sy][3];
+		for (const x of [1, 2]) if (rc[3]) set(im, x, y, scale([rc[0], rc[1], rc[2], 255], x === 1 ? 0.8 : 0.9));
+		for (const x of [13, 14]) if (lc[3]) set(im, x, y, scale([lc[0], lc[1], lc[2], 255], x === 14 ? 0.8 : 0.9));
+	}
+	fillHoles(im, mask16((x, y) => (y >= 4 && y <= 13 && ((x >= 3 && x <= 6) || (x >= 9 && x <= 12))) || (y >= 9 && y <= 13 && (x <= 2 || x >= 13) && x >= 1 && x <= 14)));
+	for (let x = 1; x <= 14; x++) { const c = getc(im, x, 13); if (c[3]) set(im, x, 13, scale(c, 0.55)); }
+	finish(im);
+	return im;
+}
+
 function domeOverlay(im) {
 	// Mk IV Hydro: the clear glass dome over the helmet (as worn) -- pale rim outside the helmet, faint fill, glints, gold collar
 	const cx = 7.5, cy = 7.5, R = 7.3;
@@ -229,12 +298,13 @@ function domeOverlay(im) {
 
 // ---------------------------------------------------------------- build
 const MAKE = { helmet, chestplate, leggings, boots };
+const BULKY = { helmet: helmetBulky, chestplate: chestplateBulky, leggings: leggingsBulky, boots: bootsBulky };
 const icons = [];
 for (const s of SUITS) {
 	const t = k.decode(path.join(RES, 'armor', s.tex + '.png'));
 	if (t.w !== 64 || t.h !== 64) throw new Error(s.tex + ' is not a 64x64 skin layout');
 	for (const p of PIECES) {
-		const im = p === 'helmet' ? helmet(t, !!s.dome) : MAKE[p](t);
+		const im = s.bulky ? BULKY[p](t) : p === 'helmet' ? helmet(t, !!s.dome) : MAKE[p](t);
 		if (p === 'helmet' && s.dome) domeOverlay(im);
 		icons.push({ suit: s, piece: p, name: 'iron_man_' + s.item + '_' + p, im });
 	}

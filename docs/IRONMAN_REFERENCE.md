@@ -4297,7 +4297,9 @@ down, please fix that".
   neck notch; leggings = the torso's two belt rows widened to 10 + both legs' fronts (rows 0-9) with the crotch gap; boots = the
   shins' lower fronts (rows 4-11) + a two-texel outward toe. The Mk IV helmet is drawn 10 px inside its glass dome (rim, glints,
   gold collar). Item prefix -> texture: mark_1 / mark_1_v2 / mark_3 = `mark_iii` / mark_4 / mark_5 = `mark_v` / mark_2 (Mk VI) /
-  mark_6 (Mk VII) / mark_7 = `mark_vii` (Mk VIII) / mark_9 / mark_8 = **`hulkbuster_body.png`** (the Hulkbuster as worn).
+  mark_6 (Mk VII) / mark_7 = `mark_vii` (Mk VIII) / mark_9 / mark_8 = **`hulkbuster_body.png`** (the Hulkbuster as worn). The Hulkbuster gets BULKY shapes (user: "make the hulkbuster
+  icons look bulkier"): a 14-wide helmet with a heavy collar, a 10-wide chest with long two-column arms and raised shoulder
+  pads, 5-wide legs under a 12-wide belt, tall boots with broad toes and a dark sole (`*Bulky` in the script).
   `icons_v0167.js` now writes only the two creative-tab icons (pass `--old-suit-icons` to put the stale palettes back -- don't).
   JEI, the Guidebook, the Call Armour / suit screens and the creative tab draw the item textures directly, so they follow with
   no other file; no prebuilt preview image used the icons. Sheet: `docs/screenshots/v0177/im_icons_hands_dive/icons_old_vs_new.png`
