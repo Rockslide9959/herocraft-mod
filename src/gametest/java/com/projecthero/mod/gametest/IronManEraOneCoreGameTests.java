@@ -126,8 +126,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 				"mark_6", "mark_vii", "mark_9", "mark_8")), "the Fabricator build order follows it");
 		h.assertTrue("mark_v".equals(IronManItems.prerequisiteSuit("mark_2")) && "mark_4".equals(IronManItems.prerequisiteSuit("mark_v"))
 				&& "mark_2".equals(IronManItems.prerequisiteSuit("mark_6")), "blueprint prerequisites follow the order");
-		float[] integ = { 4000, 4500, 5000, 1600, 500 }; // v0.17.7 (user): Mk I / II / III 4000 / 4500 / 5000, no absorb
-		float[] absorb = { 0f, 0f, 0f, 0.40f, 0.15f };
+		float[] integ = { 600, 700, 900, 1000, 800 }; // v0.17.7 (user, one armour system): no absorb share on any suit
 		float[] cap = { 600, 800, 1200, 1200, 1000 };
 		float[] regen = { 1.0f, 1.5f, 2.0f, 2.0f, 2.5f };
 		float[] melee = { 6, 6, 7, 6, 6 }; // v0.17.7 (user): melee N (MeleeBonus)
@@ -135,7 +134,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		for (int i = 0; i < ERA_ONE.length; i++) {
 			IronManSuit s = IronManSuits.byId(ERA_ONE[i]);
 			h.assertTrue(s.eraOne() && IronManEraOne.isEraOne(ERA_ONE[i]), ERA_ONE[i] + " is Era I");
-			h.assertTrue(s.maxIntegrity() == integ[i] && s.absorbShare() == absorb[i], ERA_ONE[i] + " integrity / absorb");
+			h.assertTrue(s.maxIntegrity() == integ[i] && s.mirrorsDamage(), ERA_ONE[i] + " integrity / takes what you take");
 			h.assertTrue(s.energyCapacity() == cap[i] && s.energyRegenPerSecond() == regen[i], ERA_ONE[i] + " reactor " + s.energyCapacity());
 			h.assertTrue(s.strengthBonus() == melee[i], ERA_ONE[i] + " melee +" + melee[i]);
 			h.assertTrue(s.progressionIndex() == i, ERA_ONE[i] + " progression " + i);

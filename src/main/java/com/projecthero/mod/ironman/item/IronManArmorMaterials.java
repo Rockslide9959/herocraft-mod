@@ -35,14 +35,14 @@ public final class IronManArmorMaterials {
 			8, SoundEvents.ARMOR_EQUIP_IRON, 2.0f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_1_V2 = register("mark_1_v2", hclb(3, 8, 6, 3),
 			10, SoundEvents.ARMOR_EQUIP_GOLD, 2.0f, 0.175f, Items.GOLD_INGOT);
-	public static final Holder<ArmorMaterial> MARK_2 = register("mark_2", hclb(3, 8, 6, 3),
-			10, SoundEvents.ARMOR_EQUIP_IRON, 2.5f, 0.175f, Items.IRON_INGOT);
+	public static final Holder<ArmorMaterial> MARK_2 = register("mark_2", hclb(4, 9, 7, 4), // v0.17.7 (user): 4/9/7/4, toughness 3 (was 3/8/6/3, 2.5)
+			10, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_III = register("mark_iii", hclb(3, 8, 6, 3),
 			12, SoundEvents.ARMOR_EQUIP_IRON, 2.0f, 0.175f); // v0.17.7 (user): diamond, like the Mk I / Mk II (toughness was 3)
 	public static final Holder<ArmorMaterial> MARK_4 = register("mark_4", hclb(4, 9, 7, 3),
 			14, SoundEvents.ARMOR_EQUIP_IRON, 3.0f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_V = register("mark_v", hclb(3, 8, 6, 3),
-			12, SoundEvents.ARMOR_EQUIP_LEATHER, 3.0f, 0.175f); // the quiet one
+			12, SoundEvents.ARMOR_EQUIP_LEATHER, 2.5f, 0.175f); // the quiet one; v0.17.7 (user): toughness 2.5 (was 3)
 	public static final Holder<ArmorMaterial> MARK_6 = register("mark_6", hclb(4, 9, 7, 4),
 			15, SoundEvents.ARMOR_EQUIP_IRON, 3.5f, 0.175f, Items.IRON_INGOT);
 	public static final Holder<ArmorMaterial> MARK_VII = register("mark_vii", hclb(4, 9, 7, 4),

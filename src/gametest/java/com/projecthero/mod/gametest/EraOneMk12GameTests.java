@@ -606,7 +606,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		ItemStack ingots = new ItemStack(Items.IRON_INGOT, 3);
 		h.assertTrue(s.use(p, ingots, false), "an ingot repairs it");
-		near(h, s.integrity(), 300f + StandingSuitEntity.INGOT_REPAIR, "+400");
+		near(h, s.integrity(), 300f + StandingSuitEntity.INGOT_REPAIR, "+100");
 		h.assertTrue(ingots.getCount() == 2, "one ingot used");
 		ItemStack block = new ItemStack(Items.IRON_BLOCK, 2);
 		h.assertTrue(s.use(p, block, false), "an iron block repairs more");
@@ -689,7 +689,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		ItemStack ingot = new ItemStack(Items.IRON_INGOT);
 		h.assertTrue(s.use(p, ingot, false), "iron repairs the Mk II too");
-		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+400");
+		near(h, s.integrity(), 600f + StandingSuitEntity.INGOT_REPAIR, "+100");
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
 		s.setEntryTickForTests(StandingSuitEntity.ENTRY_TICKS - 1);
 		h.runAfterDelay(4 + StandingSuitEntity.HANDOVER_TICKS, () -> {
@@ -1369,7 +1369,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	public void mkTwoIsLighterThanTheMkOne(GameTestHelper h) {
 		h.assertTrue(IronManSuits.MARK_1_V2.walkSpeedBonus() == 0.0, "normal walking speed, no slowdown");
 		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 6f, "melee 6 (v0.17.7 user)");
-		h.assertTrue(IronManSuits.MARK_1_V2.mirrorsDamage() && IronManSuits.MARK_1_V2.absorbShare() == 0f, "v0.17.7 (user): absorbs nothing -- takes the damage you take");
+		h.assertTrue(IronManSuits.MARK_1_V2.mirrorsDamage(), "v0.17.7 (user): absorbs nothing -- takes the damage you take");
 		h.assertTrue(IronManEraOne.has("e1mk2_reactor_overload"), "the old C id stays loadable");
 		h.succeed();
 	}

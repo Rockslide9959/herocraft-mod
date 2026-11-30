@@ -292,7 +292,9 @@ public final class HulkbusterOrbit extends SavedData {
 			Slot s = new Slot(t.getUUID("Id"), t.hasUUID("Owner") ? t.getUUID("Owner") : null);
 			s.gen = t.getInt("Gen");
 			s.inOrbit = t.getBoolean("InOrbit");
-			s.integrity = t.getFloat("Integrity");
+			// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
+			s.integrity = com.projecthero.mod.ironman.IronManEnergy.rescale(HulkbusterCrate.SUIT_ID, t.getFloat("Integrity"),
+					t.contains("IntegrityMax") ? t.getFloat("IntegrityMax") : null);
 			ListTag pieces = t.getList("Pieces", Tag.TAG_COMPOUND);
 			for (int k = 0; k < 4 && k < pieces.size(); k++) {
 				s.stacks[k] = ItemStack.parseOptional(registries, pieces.getCompound(k));
@@ -314,6 +316,7 @@ public final class HulkbusterOrbit extends SavedData {
 			t.putInt("Gen", s.gen);
 			t.putBoolean("InOrbit", s.inOrbit);
 			t.putFloat("Integrity", s.integrity);
+			t.putFloat("IntegrityMax", com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID)); // v0.17.7
 			ListTag pieces = new ListTag();
 			for (ItemStack st : s.stacks) {
 				pieces.add(st.isEmpty() ? new CompoundTag() : st.save(registries));

@@ -146,9 +146,10 @@ public class RepulsorTrialV0159GameTests implements FabricGameTest {
 			String id = suit.id();
 			float max = com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(id);
 			com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, id, max);
-			// v0.16.1: the suit absorbs its Mark's share of the hit in ALLOW_DAMAGE (cancel + reissue the rest)
+			// v0.17.7 (user, one armour system): nothing comes off in ALLOW_DAMAGE (the wearer is worn in actuallyHurt) --
+			// except the Hulkbuster, whose shield takes the whole hit there
 			com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 10f);
-			float share = suit.absorbShare();
+			float share = suit.mirrorsDamage() ? 0f : 1f;
 			h.assertTrue(Math.abs(max - com.projecthero.mod.ironman.IronManEnergy.integrity(p, id) - 10f * share) < 1e-3f,
 					id + ": 10 damage = " + (10f * share) + " integrity, lost " + (max - com.projecthero.mod.ironman.IronManEnergy.integrity(p, id)));
 			// AFTER_DAMAGE no longer wears integrity (blocked or not)

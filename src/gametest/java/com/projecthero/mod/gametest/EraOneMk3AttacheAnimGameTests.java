@@ -149,7 +149,7 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
 	public void unfoldPutsThePiecesOnStageByStage(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		IronManEnergy.setIntegrity(p, MK3, 1234f);
+		IronManEnergy.setIntegrity(p, MK3, 834f);
 		ItemStack c = folded(h, p);
 		h.assertTrue(EraOneAttache.beginUnfold(p, InteractionHand.MAIN_HAND), "right-click unfolds");
 		IronManSuitFx fx = IronManSuitFx.of(p);
@@ -171,7 +171,7 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneAttache.UNFOLD_TICKS + 5, () -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, MK3) && !EraOneAttache.unfolding(p), "done");
 			h.assertTrue(p.getMainHandItem().isEmpty() && cases(p) == 0 && looseArmour(p) == 0, "the case is used up, no spares");
-			h.assertTrue(Math.abs(IronManEnergy.integrity(p, MK3) - 1234f) < 1f, "with the case's integrity");
+			h.assertTrue(Math.abs(IronManEnergy.integrity(p, MK3) - 834f) < 1f, "with the case's integrity");
 			h.assertFalse(IronManSuitPlatformBlockEntity.isFrozen(p) || PortableDeploy.running(p), "free again");
 			h.assertFalse(IronManSuitFx.of(p).poseKind() == PortableForms.poseKind(PortableForms.MK3_ATTACHE_UNFOLD, true),
 					"the clock ended");

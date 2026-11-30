@@ -116,11 +116,10 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			String header = (t(suit.nameKey()) + " " + t(suit.displayKey())).toUpperCase(java.util.Locale.ROOT);
 			int innerW = bw - 2 * IronManUiLayout.STATUS_PAD;
 			helper.assertTrue(IronManUiLayout.approxWidth(header, false) <= innerW - 9, "status header fits (bold, or regular when long) for " + suit.id() + ": " + header);
-			// the gauges beside the dial: label + percentage, then the exact value + absorb share
+			// the gauges beside the dial: label + percentage, then the exact value (v0.17.7: no absorb share on any HUD)
 			int gw = innerW - IronManUiLayout.STATUS_DIAL - 6;
 			helper.assertTrue(w(t("hud.projecthero.ironman.status.integrity")) + 4 + w("100%") <= gw, "INTEGRITY label + % fit");
-			String abs = f("hud.projecthero.ironman.status.absorb", Math.round(suit.absorbShare() * 100f));
-			helper.assertTrue(w(Math.round(maxI) + "") + 5 + w(abs) <= gw, "INTEGRITY value + absorb fit for " + suit.id());
+			helper.assertTrue(w(Math.round(maxI) + "/" + Math.round(maxI)) <= gw, "INTEGRITY value fits for " + suit.id());
 			if (suit.hasReactor()) { // v0.16.7 (user): Era I and Era II
 				helper.assertTrue(w(t("hud.projecthero.ironman.status.reactor")) + 4 + w("100%") <= gw, "REACTOR label + % fit");
 				for (String k : new String[] { "low_power", "brownout" }) {

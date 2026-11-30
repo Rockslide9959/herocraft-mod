@@ -126,27 +126,24 @@ public final class IronManPassives {
 		// effect -- refreshed every tick like the helmet's Night Vision, so it disappears on its own the
 		// instant the suit comes off/depowers instead of lingering.
 		int resistance = suit == null ? -1 : suit.resistanceAmplifier();
-		// v0.14.27: the chestplate alone carries it (was: the full suit)
-		// v0.17.7 (user): the Mk I / Mk II / Mk III (mirrorsDamage) give an infinite Resistance I with the FULL suit on; it is
-		// taken off the moment a piece comes off / the suit ejects (a stronger Resistance potion is left alone: vanilla keeps
-		// the higher amplifier, and only our ambient / hidden / no-icon instance is ever removed)
-		boolean mirror = suit != null && suit.mirrorsDamage();
-		boolean wantResistance = powered && resistance >= 0 && (mirror ? frac >= 1.0 : IronManArmor.hasChestplate(player, suitId));
-		if (wantResistance && mirror) {
-			MobEffectInstance eff = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
-			if (eff == null || eff.getAmplifier() < resistance) {
+		// v0.17.7 (user, one armour system for every suit): Resistance I with the FULL suit on (Resistance II in the Mk IX, none
+		// in the Hulkbuster) as an infinite ambient effect; taken off the moment a piece comes off / the suit ejects, and swapped
+		// when the level changes (Mk IX -> Mk I). A Resistance potion from elsewhere at least as strong is left alone (only our
+		// ambient / hidden / no-icon instance is ever removed or replaced).
+		boolean wantResistance = powered && resistance >= 0 && frac >= 1.0;
+		MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+		boolean ours = res != null && res.isAmbient() && !res.isVisible() && !res.showIcon()
+				&& (res.isInfiniteDuration() || res.getDuration() <= RESISTANCE_REFRESH_TICKS);
+		if (wantResistance) {
+			if (res == null || (ours ? res.getAmplifier() != resistance || !res.isInfiniteDuration() : res.getAmplifier() < resistance)) {
+				if (ours) {
+					player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+				}
 				player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, MobEffectInstance.INFINITE_DURATION,
 						resistance, true, false, false));
 			}
-		} else if (wantResistance) {
-			player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, RESISTANCE_REFRESH_TICKS,
-					resistance, true, false, false));
-		} else {
-			MobEffectInstance eff = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
-			if (eff != null && eff.isAmbient() && !eff.isVisible() && !eff.showIcon()
-					&& (eff.isInfiniteDuration() || eff.getDuration() <= RESISTANCE_REFRESH_TICKS)) {
-				player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
-			}
+		} else if (ours) {
+			player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
 		}
 
 		// v0.15.11, explicit user request: a full, powered suit gives Haste -- Haste I in a Mark 1 / 2 / 3, Haste II from

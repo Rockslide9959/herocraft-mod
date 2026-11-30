@@ -44,9 +44,8 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 			ArmorItem.Type.BOOTS };
 	// v0.16.7 (user) Era I: the Gantry Age order and its integrity / absorb table (the Mk VI Suitcase follows the Mk V)
 	private static final String[] ORDER = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" }; // v0.16.7: + the Era II Mk IX Inferno
-	// v0.16.7 (user): the Hulkbuster takes every hit itself (HulkbusterShield) -- 100%, was 60%
-	private static final float[] SHARES = { 0f, 0f, 0f, 0.40f, 0.15f, 0.30f, 0.45f, 0.50f, 0.55f, 1.0f };
-	private static final float[] INTEGRITY = { 4000, 4500, 5000, 1600, 500, 1000, 2200, 2600, 3200, 4500 };
+	// v0.17.7 (user, one armour system): no absorb shares any more (IronManEraOneArmourGameTests has the full table)
+	private static final float[] INTEGRITY = { 600, 700, 900, 1000, 800, 1100, 1300, 1400, 1500, 2500 };
 
 	private static ServerPlayer tony(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
@@ -84,7 +83,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		for (int i = 0; i < ORDER.length; i++) {
 			IronManSuit s = IronManSuits.byId(ORDER[i]);
 			h.assertTrue(s != null, ORDER[i] + " registered");
-			h.assertTrue(s.absorbShare() == SHARES[i], ORDER[i] + " absorbs " + SHARES[i] + ", got " + s.absorbShare());
+			h.assertTrue(s.mirrorsDamage() == !s.hulkbuster(), ORDER[i] + " takes what you take (the Hulkbuster: its shield)");
 			h.assertTrue(s.maxIntegrity() == INTEGRITY[i], ORDER[i] + " integrity " + INTEGRITY[i] + ", got " + s.maxIntegrity());
 			h.assertTrue(s.progressionIndex() == i, ORDER[i] + " progression index " + i);
 			IronManComicKit.Kit kit = IronManComicKit.kit(ORDER[i]);
@@ -139,28 +138,25 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ integrity absorption
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void eachMarkAbsorbsItsShareFromIntegrity(GameTestHelper h) {
+	public void eachMarkLosesWhatTheWearerTakes(GameTestHelper h) {
+		// v0.17.7 (user, one armour system): nothing absorbed -- integrity drops by the damage the wearer took (wearHull)
 		ServerPlayer p = tony(h);
 		for (int i = 0; i < ORDER.length; i++) {
-			IronManSuit suit = IronManSuits.byId(ORDER[i]);
 			wear(p, ORDER[i]);
-			float landed = IronManDamage.absorb(p, suit, generic(h), 20f);
-			float expectSoak = 20f * SHARES[i];
-			h.assertTrue(Math.abs(landed - (20f - expectSoak)) < 1.0e-3f, ORDER[i] + ": the wearer takes " + (20f - expectSoak) + ", got " + landed);
+			h.assertTrue(IronManDamage.wearHull(p, generic(h), 20f) == 20f, ORDER[i] + ": 20 taken = 20 lost");
 			float integ = IronManEnergy.integrity(p, ORDER[i]);
-			h.assertTrue(Math.abs(integ - (INTEGRITY[i] - expectSoak)) < 1.0e-3f, ORDER[i] + ": integrity loses " + expectSoak + " 1:1");
+			h.assertTrue(Math.abs(integ - (INTEGRITY[i] - 20f)) < 1.0e-3f, ORDER[i] + ": integrity loses 20 1:1, got " + integ);
 		}
-		// a hit bigger than what is left: the suit soaks what it has, the rest lands
-		wear(p, "mark_8");
-		IronManEnergy.setIntegrity(p, "mark_8", 2f);
-		float landed = IronManDamage.absorb(p, IronManSuits.MARK_8, generic(h), 20f);
-		h.assertTrue(Math.abs(landed - 18f) < 1.0e-3f && IronManEnergy.integrity(p, "mark_8") == 0f, "capped at the remaining integrity");
-		// falls are never absorbed
-		IronManEnergy.setIntegrity(p, "mark_8", 4500f);
-		h.assertTrue(IronManDamage.absorb(p, IronManSuits.MARK_8, h.getLevel().damageSources().fall(), 10f) == 10f, "falls bypass");
-		// onDamageTaken no longer bleeds integrity
+		// a hit bigger than what is left: the suit loses what it has
+		wear(p, "mark_6");
+		IronManEnergy.setIntegrity(p, "mark_6", 2f);
+		h.assertTrue(IronManDamage.wearHull(p, generic(h), 20f) == 2f && IronManEnergy.integrity(p, "mark_6") == 0f, "capped at the remaining integrity");
+		// falls never wear it
+		IronManEnergy.setIntegrity(p, "mark_6", 1300f);
+		h.assertTrue(IronManDamage.wearHull(p, h.getLevel().damageSources().fall(), 10f) == 0f, "falls bypass");
+		// onDamageTaken does not wear integrity
 		IronManDamage.onDamageTaken(p, generic(h), 10f);
-		h.assertTrue(IronManEnergy.integrity(p, "mark_8") == 4500f, "a landed hit does not wear integrity a second time");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_6") == 1300f, "a landed hit does not wear integrity a second time");
 		leave(h, p);
 		h.succeed();
 	}
@@ -171,7 +167,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		wear(p, "mark_vii");
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().lava(), 6f), "lava cancelled");
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().freeze(), 2f), "freezing cancelled");
-		h.assertTrue(IronManEnergy.integrity(p, "mark_vii") == 2600f, "and the suit loses nothing to it");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_vii") == 1400f, "and the suit loses nothing to it");
 		wear(p, "mark_8");
 		net.minecraft.world.entity.monster.Zombie boss = h.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(3, 1, 3));
 		boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
@@ -191,7 +187,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		IronManEnergy.setIntegrity(p, "mark_6", 0f);
 		h.assertTrue(IronManIntegrity.disabled(p, "mark_6"), "disabled at 0");
 		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_6, 4, false), "no abilities");
-		h.assertTrue(IronManDamage.absorb(p, IronManSuits.MARK_6, generic(h), 10f) == 10f, "a disabled suit absorbs nothing");
+		h.assertTrue(IronManDamage.wearHull(p, generic(h), 10f) == 0f, "a disabled suit loses nothing more");
 		com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
 		IronManSuitTicker.tick(p);
 		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "no flight");

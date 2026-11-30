@@ -173,7 +173,7 @@ public final class IronManScan {
 				(float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
 		float integrity = IronManEnergy.integrity(player, suit.id());
 		float hull = integrity <= 0f ? 0f : Math.min(integrity, afterArmour * com.projecthero.mod.ironman.IronManDamage.hullShare(suit));
-		// v0.17.7: the Mk I / II / III absorb nothing -- you take the hit and the suit loses the same amount
+		// v0.17.7: no suit absorbs a share -- you take the hit and the suit loses the same amount (the Hulkbuster's shield takes it all)
 		float toYou = suit.mirrorsDamage() ? afterArmour : Math.max(0f, afterArmour - hull);
 
 		// ---- your hits on it (your melee, or the suit's repulsor when that hits harder)

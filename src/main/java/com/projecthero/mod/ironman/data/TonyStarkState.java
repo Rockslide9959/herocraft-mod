@@ -112,11 +112,17 @@ public final class TonyStarkState {
 	 */
 	public final Set<String> brownout = new HashSet<>();
 	/**
-	 * v0.17.7 (user, Era I armour): the suit ids whose {@link #suitIntegrity} entry is already on the new 4000 / 4500 / 5000
-	 * scale of the Mk I / Mk II / Mk III. An entry saved before that is scaled up once, proportionally
-	 * ({@code IronManEnergy#migrateHull}). Saved (misc group).
+	 * v0.17.7 (user, Era I armour, superseded): the suit ids whose {@link #suitIntegrity} entry was on the 0.17.7 testing
+	 * 4000 / 4500 / 5000 scale of the Mk I / Mk II / Mk III. Only read now, to rescale those entries once
+	 * ({@code IronManEnergy#migrateHull}); {@link #hullMax} replaces it. Saved (misc group).
 	 */
 	public final Set<String> hullScaled = new HashSet<>();
+	/**
+	 * v0.17.7 (user, one armour system): the max integrity each {@link #suitIntegrity} entry was written against. When a
+	 * suit's max changes, its entry is rescaled proportionally ({@code IronManEnergy#migrateHull}: a suit at 50% stays at
+	 * 50%). Server-only (not synced). Saved (misc group).
+	 */
+	public final Map<String, Float> hullMax = new HashMap<>();
 
 	// --- transient (not persisted): the in-progress suit-up / suit-down animation ---
 	/**
@@ -241,6 +247,7 @@ public final class TonyStarkState {
 				phoenixReadyAt, suitAir);
 		c.brownout.addAll(brownout); // v0.16.7
 		c.hullScaled.addAll(hullScaled); // v0.17.7
+		c.hullMax.putAll(hullMax); // v0.17.7
 		c.supersonicUntil = supersonicUntil;
 		c.ceilingFreezeUntil = ceilingFreezeUntil;
 		c.wasAboveCeiling = wasAboveCeiling;
@@ -336,12 +343,14 @@ public final class TonyStarkState {
 	}
 
 	/** Weapon state that fits nowhere else. Add new persisted fields to a group with room (or a new group). */
-	private record Misc(float flamethrowerHeat, Set<String> wristLaserSpent, Set<String> brownout, Set<String> hullScaled) {
+	private record Misc(float flamethrowerHeat, Set<String> wristLaserSpent, Set<String> brownout, Set<String> hullScaled,
+			Map<String, Float> hullMax) {
 		static final Codec<Misc> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.FLOAT.optionalFieldOf("flamethrower_heat", 0.0f).forGetter(Misc::flamethrowerHeat),
 				STRING_SET.optionalFieldOf("wrist_laser_spent", new HashSet<>()).forGetter(Misc::wristLaserSpent),
 				STRING_SET.optionalFieldOf("brownout", new HashSet<>()).forGetter(Misc::brownout), // v0.16.7 Era I
-				STRING_SET.optionalFieldOf("hull_scaled", new HashSet<>()).forGetter(Misc::hullScaled) // v0.17.7 Era I armour
+				STRING_SET.optionalFieldOf("hull_scaled", new HashSet<>()).forGetter(Misc::hullScaled), // v0.17.7 Era I armour
+				FLOAT_MAP.optionalFieldOf("hull_max", new HashMap<>()).forGetter(Misc::hullMax) // v0.17.7 one armour system
 		).apply(i, Misc::new));
 	}
 
@@ -358,9 +367,9 @@ public final class TonyStarkState {
 			Cooldowns.CODEC.optionalFieldOf("cooldowns", new Cooldowns(new HashMap<>(), 0L, 0L, 0L, 0L))
 					.forGetter(s -> new Cooldowns(new HashMap<>(s.abilityReadyAt), s.timedFlightUntil, s.wristLaserUntil,
 							s.overloadUntil, s.phoenixReadyAt)),
-			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>(), new HashSet<>()))
+			Misc.CODEC.optionalFieldOf("misc", new Misc(0.0f, new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashMap<>()))
 					.forGetter(s -> new Misc(s.flamethrowerHeat, new HashSet<>(s.wristLaserSpent), new HashSet<>(s.brownout),
-							new HashSet<>(s.hullScaled)))
+							new HashSet<>(s.hullScaled), new HashMap<>(s.hullMax)))
 	).apply(instance, (core, suit, cd, misc) -> {
 		TonyStarkState out = new TonyStarkState(core.hasPower(), core.techLevel(), core.builtSuits(),
 				core.activeSuit(), suit.energy(), suit.integrity(), cd.abilityReadyAt(), suit.mobHighlightOn(),
@@ -368,6 +377,7 @@ public final class TonyStarkState {
 				misc.wristLaserSpent(), suit.weaponWheelChoice(), cd.phoenixReadyAt(), suit.air());
 		out.brownout.addAll(misc.brownout()); // v0.16.7
 		out.hullScaled.addAll(misc.hullScaled()); // v0.17.7
+		out.hullMax.putAll(misc.hullMax()); // v0.17.7
 		return out;
 	}));
 

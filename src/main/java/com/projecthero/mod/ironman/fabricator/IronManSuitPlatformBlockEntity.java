@@ -58,8 +58,9 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 * v0.14.27: every docked suit -- any mark -- is charged and repaired every second. The platform's own Reactor-Core
 	 * reserve is gone (an old save's {@code StoredEnergy} key is simply ignored). v0.15.20: repair is 5 integrity/s (was
 	 * 10) and the charge is the suit's own passive Arc Reactor rate ({@link IronManEnergy#platformEnergyPerSecond}).
+	 * v0.17.7 (user, one armour system): 10 integrity/s for every suit (the Mk I-III had 25/s for a while).
 	 */
-	public static final float REGEN_INTEGRITY_PER_SECOND = 5f;
+	public static final float REGEN_INTEGRITY_PER_SECOND = 10f;
 	/** Fallback capacity shown for an empty rack. */
 	public static final int MAX_ENERGY = 50_000;
 
@@ -159,7 +160,7 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 				}
 			}
 			if (suit != null) {
-				// v0.15.20: the suit's passive energy rate + a flat 5 integrity/s for every mark
+				// v0.15.20: the suit's passive energy rate + a flat integrity repair for every mark (v0.17.7: 10/s)
 				be.regenTick(suit);
 			}
 		}

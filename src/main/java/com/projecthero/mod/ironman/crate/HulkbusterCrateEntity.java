@@ -1015,7 +1015,9 @@ public class HulkbusterCrateEntity extends Entity {
 		for (int i = 0; i < 4 && i < list.size(); i++) {
 			stacks[i] = ItemStack.parseOptional(registryAccess(), list.getCompound(i));
 		}
-		integrity = tag.getFloat("Integrity");
+		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
+		integrity = com.projecthero.mod.ironman.IronManEnergy.rescale(HulkbusterCrate.SUIT_ID, tag.getFloat("Integrity"),
+				tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null);
 		recall = tag.getBoolean("Recall");
 		int p = tag.getInt("Phase");
 		// a fold that was cut off by the save resumes as a plain open crate (its wearer is not held any more)
@@ -1045,6 +1047,7 @@ public class HulkbusterCrateEntity extends Entity {
 		}
 		tag.put("Pieces", list);
 		tag.putFloat("Integrity", integrity);
+		tag.putFloat("IntegrityMax", com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID)); // v0.17.7
 		tag.putBoolean("Recall", recall);
 		tag.putInt("Phase", phase());
 		tag.putInt("Age", (int) phaseAge(0f));

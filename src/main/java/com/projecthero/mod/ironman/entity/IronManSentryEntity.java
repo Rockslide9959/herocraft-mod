@@ -2952,7 +2952,8 @@ public class IronManSentryEntity extends Entity {
 		}
 		setEnergy(tag.getFloat("Energy"));
 		reactor = tag.contains("Reactor") ? tag.getFloat("Reactor") : -1f; // v0.16.7 (user)
-		setIntegrity(tag.contains("Integrity") ? tag.getFloat("Integrity") : IronManEnergy.maxIntegrity(suitId()));
+		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
+		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
 		setOpen(tag.getBoolean("Open"));
 		crated = tag.getBoolean("Crated");
@@ -2985,6 +2986,7 @@ public class IronManSentryEntity extends Entity {
 			tag.putFloat("Reactor", reactor); // v0.16.7 (user) Era II
 		}
 		tag.putFloat("Integrity", integrity);
+		tag.putFloat("IntegrityMax", IronManEnergy.maxIntegrity(suitId())); // v0.17.7
 		tag.putInt("Mode", prevMode >= 0 ? prevMode : mode()); // v0.15.15: an auto-defend saves the mode it came from
 		tag.putBoolean("Open", isOpen());
 		tag.putBoolean("Crated", crated);

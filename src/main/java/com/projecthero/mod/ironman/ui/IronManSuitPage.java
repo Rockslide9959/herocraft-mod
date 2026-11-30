@@ -166,10 +166,7 @@ public final class IronManSuitPage {
 		if (suit.scale() != 1.0f) {
 			out.add(row(Component.translatable(P + "stat.scale"), "x" + fmt(suit.scale())));
 		}
-		if (suit.resistanceAmplifier() >= 0) {
-			out.add(row(Component.translatable(suit.mirrorsDamage() ? "screen.projecthero.ironman_info.resistance_full" // v0.17.7
-					: "screen.projecthero.ironman_info.resistance"), roman(suit.resistanceAmplifier() + 1)));
-		}
+		// v0.17.7 (user): Resistance is one of the shared comic stat rows now (IronManComicText.stats)
 		if (suit.altitudeCeiling() > 0 && suit.altitudeCeiling() < 10000) {
 			out.add(row(Component.translatable("screen.projecthero.ironman_info.ceiling"), "Y " + fmt(suit.altitudeCeiling())
 					+ (suit.ceilingFreeze() ? "  " + Component.translatable(P + "stat.ceiling_freeze").getString() : "")));
@@ -511,13 +508,14 @@ public final class IronManSuitPage {
 	/** One bullet per passive: the shared rules with this suit's numbers, then its own specials. */
 	public static List<Component> passives(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
+		// v0.17.7 (user, one armour system): every suit -- its plate + Resistance, the suit loses the damage you take; the
+		// Hulkbuster's shield takes the hits itself
+		int[] at = IronManComicText.armourTotals(suit);
 		if (suit.mirrorsDamage()) {
-			// v0.17.7 (user): the Mk I / Mk II / Mk III -- diamond armour + Resistance I, the suit takes the damage you take
-			int[] at = IronManComicText.armourTotals(suit);
 			out.add(bullet(Component.translatable(P + "passive.mirror", at[0], at[1],
 					roman(suit.resistanceAmplifier() + 1), fmt(suit.maxIntegrity()))));
 		} else {
-			out.add(bullet(Component.translatable(P + "passive.absorb", Math.round(suit.absorbShare() * 100f), fmt(suit.maxIntegrity()))));
+			out.add(bullet(Component.translatable(P + "passive.shield", at[0], at[1], fmt(suit.maxIntegrity()))));
 		}
 		if (suit.hasReactor()) {
 			out.add(bullet(Component.translatable(P + "passive.reactor", fmt(suit.energyCapacity()), fmt(suit.energyRegenPerSecond()))));
@@ -542,9 +540,6 @@ public final class IronManSuitPage {
 			out.add(bullet(Component.translatable(P + "passive.repair_self", fmt(suit.selfRepairPerSecond()))));
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.repair_platform")));
-		}
-		if (suit.resistanceAmplifier() >= 0 && !suit.mirrorsDamage()) { // the mirror suits say it in their first bullet
-			out.add(bullet(Component.translatable(P + "passive.resistance", roman(suit.resistanceAmplifier() + 1))));
 		}
 		if (suit.waterBreathing()) {
 			out.add(bullet(Component.translatable(P + "passive.water_breathing")));

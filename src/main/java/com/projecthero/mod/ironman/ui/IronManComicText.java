@@ -27,6 +27,10 @@ public final class IronManComicText {
 		return v == Math.floor(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
 	}
 
+	private static String roman(int n) {
+		return n == 1 ? "I" : n == 2 ? "II" : n == 3 ? "III" : String.valueOf(n);
+	}
+
 	/** v0.17.7: "total / t toughness-total  (helmet/chest/legs/boots)", e.g. "20 / t8  (3/8/6/3)". */
 	public static String armour(IronManSuit suit) {
 		int[] d = new int[4];
@@ -65,13 +69,14 @@ public final class IronManComicText {
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.name"), Component.translatable(suit.displayKey()).getString()));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.armour"), armour(suit)));
 		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.integrity"), fmt(suit.maxIntegrity())));
-		if (suit.mirrorsDamage()) {
-			// v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing -- the suit takes the damage you take
-			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
-					Component.translatable("screen.projecthero.ironman_comic.mirror").getString()));
-		} else {
-			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"), Math.round(suit.absorbShare() * 100f) + "%"));
-		}
+		// v0.17.7 (user, one armour system): no suit absorbs a share any more -- it loses the damage you take; the Hulkbuster's
+		// shield takes every hit itself
+		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.absorb"),
+				Component.translatable(suit.mirrorsDamage() ? "screen.projecthero.ironman_comic.mirror"
+						: "screen.projecthero.ironman_comic.shield").getString()));
+		out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.resistance"), suit.resistanceAmplifier() >= 0
+				? Component.translatable("screen.projecthero.ironman_comic.resistance_value", roman(suit.resistanceAmplifier() + 1)).getString()
+				: Component.translatable("screen.projecthero.ironman_comic.resistance_none").getString()));
 		if (suit.hasReactor()) {
 			// v0.16.7 (user) Era I / Era II: the reactor is back -- capacity and regen
 			out.add(new Row(Component.translatable("screen.projecthero.ironman_comic.energy"), Component.translatable(

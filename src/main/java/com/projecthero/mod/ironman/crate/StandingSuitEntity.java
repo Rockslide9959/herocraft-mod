@@ -78,8 +78,8 @@ public class StandingSuitEntity extends Entity {
 	public static final int CLOSE_EACH_TICKS = (ENTRY_TICKS - STEP_END) / 4;
 	/** Where the wearer stands while opening it: this far behind the suit. */
 	public static final double STEP_BEHIND = 1.0;
-	/** Repairs: an iron ingot / an iron block. v0.17.7 (user): 400 / 3600 for the 4000 / 4500 integrity pools (was 150 / 1350). */
-	public static final float INGOT_REPAIR = 400f;
+	/** Repairs: an iron ingot / an iron block. v0.17.7 (user, one armour system): 100 / 900 (was 150 / 1350; 400 / 3600 in 0.17.7 testing). */
+	public static final float INGOT_REPAIR = 100f;
 	public static final float BLOCK_REPAIR = 9 * INGOT_REPAIR;
 	/** Right-click reach. */
 	public static final double REACH = 5.0;

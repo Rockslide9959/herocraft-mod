@@ -3113,6 +3113,9 @@ lens flicker 30%, the wrecked effects 5%).
 
 ## v0.17.7 -- Era I armour (Mk I / Mk II / Mk III integrity model + the helmet overlay)
 
+> Superseded for the numbers by "v0.17.7 -- one armour system for every suit" below (every suit is on this model now; the
+> Mk I / II / III pools are 600 / 700 / 900, repair 10/s, iron +100 / +900). The helmet overlay is unchanged.
+
 User: "make it diamond level armour and give the player resistance 1 while wearing the armour, increase armour integrity to
 4000 and suit takes 100% of the damage that the player takes" (Mk I), "similar ... increase armour integrity" (Mk II, Mk III),
 and "make the mark 1 and mark 2 armour cover the players vision slightly ... like a pumpkin".
@@ -4157,3 +4160,71 @@ snapping; 2:16.2 the body stands without its helmet; 2:16.6-2:17.0 the helmet pi
   player, `mk3_threequarter` over a Mk III. Harness `scratchpad/HulkbusterVeronicaHarness.v0177.java.txt`, installer
   `scratchpad/v0177/hb_veronica_harness.js`, encoder `scratchpad/v0177/hb_veronica_films.js`. The side-by-side with the film frames is
   kept in the scratch folder only (film frames never go in the repo).
+
+## v0.17.7 -- one armour system for every suit
+
+User-approved: every suit moves to the Mk I-III "mirror" model with the user's own table; remove the absorb % from every suit
+except the Hulkbuster's shield.
+
+| Suit (id) | Armour h/c/l/b | Toughness | Resistance (full suit) | Integrity (was) |
+|---|---|---|---|---|
+| Mk I (`mark_1`) | 3/8/6/3 | 2 | I | 600 (700; 4000 in 0.17.7 testing) |
+| Mk II (`mark_1_v2`) | 3/8/6/3 | 2 | I | 700 (850; 4500 in testing) |
+| Mk III (`mark_iii`) | 3/8/6/3 | 2 | I | 900 (1400; 5000 in testing) |
+| Mk IV Hydro (`mark_4`) | 4/9/7/3 | 3 | I | 1000 (1600, absorbed 40%) |
+| Mk V Stealth (`mark_v`) | 3/8/6/3 | 2.5 (was 3) | I | 800 (500, absorbed 15%) |
+| Mk VI (`mark_2`) | 4/9/7/4 (was 3/8/6/3) | 3 (was 2.5) | I (new) | 1100 (1000, absorbed 30%) |
+| Mk VII Centurion (`mark_6`) | 4/9/7/4 | 3.5 | I (was chestplate-only) | 1300 (2200, absorbed 45%) |
+| Mk VIII Space (`mark_vii`) | 4/9/7/4 | 4 | I (new) | 1400 (2600, absorbed 50%) |
+| Mk IX Inferno (`mark_9`) | 4/9/7/4 | 4.5 | II (new) | 1500 (3200, absorbed 55%) |
+| Hulkbuster (`mark_8`) | 5/10/8/5 | 5 | none | 2500 (4500) |
+
+* **Damage.** `IronManSuit.mirrorsDamage()` is now `!hulkbuster` (the builder's `.absorb(share)` / `.mirrorsDamage()`, the
+  `absorbShare` field and `IronManDamage.absorb` are gone). `IronManDamage.onAllowDamage` takes nothing off integrity: after
+  the move-based reductions (`IronManComicState` shields / Hydraulic Brace, the Centurion's Energy Absorption x0.5 and
+  frontal shield, the Mk VIII Radiation Shielding) the hit lands on the wearer, vanilla armour / toughness / Resistance /
+  Protection apply, and `LivingEntityIronManHullMixin` -> `IronManDamage.wearHull` takes exactly the final damage off
+  integrity. `wearHull` no longer checks `mirrorsDamage`: a working full Hulkbuster never gets there (its `HulkbusterShield`
+  cancels the hit in ALLOW_DAMAGE and soaks it, pilot untouched, unchanged), and a partial / 0-integrity Hulkbuster is worn
+  like any suit. `hullShare` = 1 for every suit (JARVIS scan prediction, Ultron's +10% drain).
+* **Resistance** (`IronManPassives`): every suit's `.resistance(level)` (I; II for the Mk IX; none for the Hulkbuster) as an
+  infinite ambient effect with the WHOLE suit on (the Centurion's used to need only the chestplate). Our hidden ambient
+  instance is replaced when the level changes (Mk IX -> Mk I) and removed the tick a piece comes off; a potion at least as
+  strong is never touched. The special passives stack on top: Mk IV water, Mk V stealth, Centurion Energy Absorption,
+  Mk VIII Radiation Shielding / life support, Mk IX fire immunity.
+* **Repairs.** `IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND` = **10** and `IronManEnergy.platformIntegrityPerSecond`
+  returns it for every suit (was 25/s for the Mk I-III, 5/s for the rest; `MIRROR_SUIT_REPAIR_PER_SECOND` removed). Standing
+  suit `INGOT_REPAIR` **100**, `BLOCK_REPAIR` = 9 x = **900** (iron block). The Suit Crate's ingot stays 4% of max. The
+  out-of-combat self-repair of the Mk VII / VIII / IX (8 / 15 / 12 per s) was not part of the request and is unchanged.
+* **Saved integrity -- rescaled proportionally, not just clamped** (a suit at 50% stays at ~50%; a Mk I at 4000 / 4000 reads
+  600 / 600). One helper, `IronManEnergy.rescale(suitId, value, writtenMax)`: `writtenMax` null = the 0.17.6 pool
+  (`LEGACY_MAX_INTEGRITY`, all ten suits); the result is clamped to [0, max].
+  * Stacks: `stackIntegrity` reads `SUIT_INTEGRITY` against its stamped `SUIT_INTEGRITY_MAX` (absent = 0.17.6 pool);
+    `IronManHandEquip.stampWorn` restamps worn pieces whose stamped max is stale.
+  * Worn pool: `TonyStarkState.hullMax` (misc group, `hull_max`, server-only) records the max each `suitIntegrity` entry was
+    written against (`setIntegrity` records it). `migrateHull` (every tick from `IronManSuitTicker`, a few map reads once
+    current) rescales any entry whose recorded max differs; no record = the 0.17.6 pool, or the 0.17.7 testing pool
+    (`TESTING_MAX_INTEGRITY` 4000 / 4500 / 5000) for ids still in the old `hullScaled` set (only read now, cleared after).
+    `integrity()` also never returns more than today's max, even for the tick before the migration.
+  * Entities: `IronManSentryEntity`, `IronManDroneEntity`, `HulkbusterCrateEntity` and the `HulkbusterOrbit` slots now save
+    `IntegrityMax` beside `Integrity` and rescale on load (no key = the 0.17.6 pool).
+  Any later change to a suit's max migrates the same way, with no new code.
+* **Armour materials** (`IronManArmorMaterials`): `mark_2` 3/8/6/3 t2.5 -> 4/9/7/4 t3, `mark_v` toughness 3 -> 2.5; the rest
+  already matched. The Repulsor item still has no durability (`new Item.Properties()`, its own no-layer material) -- checked.
+* **UI.** Stat rows (`IronManComicText.stats`: I page, Guidebook, Workbench): "Absorbs of each hit" = "None -- the suit loses
+  the damage you take" (Hulkbuster: "All -- the suit takes every hit, you take none") + a new "Resistance (full suit)" row
+  (I / II / None); the separate Resistance row and bullet in `IronManSuitPage` are folded into it, and the first passive
+  bullet is `passive.mirror` (armour / toughness / Resistance / max) or the new `passive.shield` for the Hulkbuster.
+  Compare panel: the Absorb stat is replaced by **Armour** (`screen.projecthero.suit_call.cmp.armour`, the full suit's
+  points). The suit-call cards, platform screen and Gantry list drop their dead absorb-share bar branch (every suit has a
+  reactor, so that row is always the reactor). HUD: the integrity bar and "Hull x/y" read the new maxima (no absorb share
+  there since earlier in 0.17.7). JEI: every suit's four pieces get an info page with its armour, toughness, Resistance and
+  integrity (`projecthero.jei.ironman_armour` / `_shield`). Guidebook / lang: the integrity / armour-rules / platform /
+  screens pages, every suit body that quoted an absorb % or an old pool, the repair-rate strings (5 -> 10) and the
+  standing-suit iron numbers.
+* **Tests:** `IronManEraOneArmourGameTests` rewritten for all ten suits (the table, Resistance on / off / swap / potion kept,
+  wearHull exact for every suit, a real `hurt` = health lost == integrity lost for the nine mirror suits, the Hulkbuster
+  pilot takes none, stacks / worn pool / entity rescale, repair rates); old absorb / pool / repair-rate asserts updated in
+  `IronManComicV0161`, `IronManEraOneCore`, `IronManV01427Mark12`, `IronManV0153`, `IronManMk67V0154`, `IronManMark8V0159`,
+  `IronManMk9Inferno`, `IronManHulkbusterFixes`, `IronManUiV01421`, `IronManV01427Platform`, `IronManV01430`,
+  `IronManEquipMeleeV0177`, `HeroPack`, `RepulsorTrialV0159`, `EraOneMk12`, `EraOneMk4`, `EraOneMk3AttacheAnim`.
