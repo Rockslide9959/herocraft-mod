@@ -76,7 +76,7 @@ public class IronManSuitInfoScreen extends Screen {
 		for (Component line : com.projecthero.mod.ironman.ui.IronManSuitPage.intro(suit)) {
 			wrap(line, wrap);
 		}
-		// v0.16.1 comic rework: no suit energy -- integrity and its absorb share are the status
+		// the status: pieces, integrity (v0.17.7: the suit loses what you take), the reactor
 		head("screen.projecthero.ironman_info.status");
 		row(wrap, "screen.projecthero.ironman_info.pieces", pieces + " / 4");
 		row(wrap, "screen.projecthero.ironman_info.integrity", fmt(integ) + " / " + fmt(maxInt)

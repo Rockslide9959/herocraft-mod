@@ -89,12 +89,12 @@ public class IronManV01427PlatformGameTests implements FabricGameTest {
 			for (int i = 0; i < 20; i++) {
 				be.regenTick(suit);
 			}
-			// v0.16.1: no suit energy -- the platform only repairs, 5 integrity/s
-			helper.assertTrue(Math.abs(be.suitIntegrity() - 5f) < 0.05f, suitId + ": 1 s on the rack = +5 integrity, got " + be.suitIntegrity());
+			// v0.17.7 (user, one armour system): the platform repairs 10 integrity/s for every suit
+			helper.assertTrue(Math.abs(be.suitIntegrity() - 10f) < 0.05f, suitId + ": 1 s on the rack = +10 integrity, got " + be.suitIntegrity());
 			// v0.16.7: Era II suits have a reactor again -- any platform charges them 25/s
 			helper.assertTrue(IronManEnergy.platformEnergyPerSecond(suit) == IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND
-					&& IronManEnergy.platformIntegrityPerSecond(suit) == 5f,
-					suitId + ": the platform charges 25/s and repairs 5/s");
+					&& IronManEnergy.platformIntegrityPerSecond(suit) == 10f,
+					suitId + ": the platform charges 25/s and repairs 10/s");
 		}
 		helper.assertTrue(platform(helper, new BlockPos(5, 2, 1)).data.getCount() == 3,
 				"the platform menu no longer syncs a reserve value");

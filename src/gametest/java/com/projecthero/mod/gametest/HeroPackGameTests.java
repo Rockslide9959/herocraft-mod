@@ -1578,9 +1578,9 @@ public class HeroPackGameTests implements FabricGameTest {
 	public void mark2IsDiamondLevelArmor(GameTestHelper helper) {
 		net.minecraft.world.item.ArmorMaterial material = com.projecthero.mod.ironman.item.IronManArmorMaterials.MARK_2.value();
 		int total = material.defense().values().stream().mapToInt(Integer::intValue).sum();
-		helper.assertTrue(total == 20, "Mark 2's total defence should be diamond-level 20, was " + total);
-		helper.assertTrue(material.toughness() == 2.5f,
-				"Mark 2's toughness should be 2.5 (v0.16.1), was " + material.toughness());
+		helper.assertTrue(total == 24, "the Mk VI (mark_2) is 4/9/7/4 = 24 (v0.17.7 user), was " + total);
+		helper.assertTrue(material.toughness() == 3.0f,
+				"the Mk VI (mark_2) toughness should be 3 (v0.17.7 user), was " + material.toughness());
 		helper.succeed();
 	}
 
@@ -1596,15 +1596,11 @@ public class HeroPackGameTests implements FabricGameTest {
 		var eff = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
 		helper.assertTrue(eff.getAmplifier() == 0, "Resistance I is amplifier 0, got " + eff.getAmplifier());
 
-		// v0.14.27: the chestplate alone carries it -- losing the helmet keeps it, losing the chestplate drops it
+		// v0.17.7 (user, one armour system): the WHOLE suit carries it -- losing any piece (the helmet too) drops it
 		player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
 		com.projecthero.mod.ironman.IronManPassives.tick(player);
-		helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE),
-				"the chestplate alone keeps Resistance");
-		player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
-		com.projecthero.mod.ironman.IronManPassives.tick(player);
 		helper.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE),
-				"losing the chestplate drops the Resistance bonus");
+				"losing a piece drops the Resistance bonus");
 		helper.succeed();
 	}
 
@@ -1631,7 +1627,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		// user request.
 		// v0.16.1 comic rework: the nine marks' integrity pools
 		String[] ids = {"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9"};
-		float[] pools = {4000f, 4500f, 1000f, 5000f, 1600f, 500f, 2200f, 2600f, 4500f, 3200f}; // v0.16.7: the Era I table; v0.17.7 (user): Mk I / II / III 4000 / 4500 / 5000
+		float[] pools = {600f, 700f, 1100f, 900f, 1000f, 800f, 1300f, 1400f, 2500f, 1500f}; // v0.17.7 (user, one armour system)
 		for (int i = 0; i < ids.length; i++) {
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(ids[i]) == pools[i],
 					ids[i] + " max integrity must be " + pools[i] + ", got "
@@ -1642,8 +1638,8 @@ public class HeroPackGameTests implements FabricGameTest {
 
 		ServerPlayer player = survivalMockPlayer(helper);
 		com.projecthero.mod.ironman.TonyStark.grant(player);
-		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(player, "mark_iii", 9000f); // over-set -> must clamp to 5000 (v0.17.7)
-		helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii") == 5000f,
+		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(player, "mark_iii", 9000f); // over-set -> must clamp to 900 (v0.17.7)
+		helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii") == 900f,
 				"integrity must clamp to the per-suit max, got "
 						+ com.projecthero.mod.ironman.IronManEnergy.integrity(player, "mark_iii"));
 		helper.succeed();
@@ -1691,7 +1687,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		var m4 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_4");
 		helper.assertTrue(m4 != null, "mark_4 must be registered");
 		helper.assertFalse(m4.hasWristLaser(), "v0.14.29: the Mark 4 wrist laser is gone");
-		helper.assertTrue(m4.maxIntegrity() == 1600f, "mark_4 integrity must be 1600 (v0.16.7 Era I)");
+		helper.assertTrue(m4.maxIntegrity() == 1000f, "mark_4 integrity must be 1000 (v0.17.7 one armour system)");
 		helper.assertTrue(m4.hydro(), "v0.16.1: the Mark 4 is the Hydro armour");
 		var m3 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_iii"); // v0.16.1: every mark carries the comic slot ids
 		for (int s = 1; s <= 6; s++) {
@@ -1709,7 +1705,7 @@ public class HeroPackGameTests implements FabricGameTest {
 	public void markVRedefinedAsMovieMarkFive(GameTestHelper helper) {
 		var mv = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_v");
 		var m2 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_2");
-		helper.assertTrue(mv.maxIntegrity() == 500f, "mark_v integrity must be 500 (v0.16.7 Era I)");
+		helper.assertTrue(mv.maxIntegrity() == 800f, "mark_v integrity must be 800 (v0.17.7 one armour system)");
 		helper.assertTrue(mv.stealth(), "mark_v is the Stealth armour");
 		for (int s = 1; s <= 5; s++) { // v0.16.7: slot 6 differs -- the Era I Mk V's C is a kit key, the Mark 2's stores the suit
 			helper.assertTrue(java.util.Objects.equals(mv.abilityInSlot(s), m2.abilityInSlot(s)),
@@ -1731,15 +1727,15 @@ public class HeroPackGameTests implements FabricGameTest {
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
 		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
 		helper.assertTrue(m6.maxFlightSpeedMps() == 32.0, "mark_6 flight cap must be 32 m/s (v0.17.7 flight table), got " + m6.maxFlightSpeedMps());
-		helper.assertTrue(m6.maxIntegrity() == 2200f && m6.selfRepairPerSecond() > 0f, "mark_6 pool + self-repair (v0.16.1)");
+		helper.assertTrue(m6.maxIntegrity() == 1300f && m6.selfRepairPerSecond() > 0f, "mark_6 pool 1300 (v0.17.7) + self-repair (v0.16.1)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");
 
 		var m7 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_vii");
 		helper.assertTrue(m7.coloredEntityGlow(), "mark_vii entity glow must be coloured");
 		helper.assertTrue(m7.waterBreathing(), "v0.14.29: mark_vii breathes underwater indefinitely");
-		helper.assertTrue(m7.maxIntegrity() == 2600f && m7.selfRepairPerSecond() > m6.selfRepairPerSecond(),
-				"mark_vii pool 2600 + a faster self-repair than the Centurion (v0.16.1)");
+		helper.assertTrue(m7.maxIntegrity() == 1400f && m7.selfRepairPerSecond() > m6.selfRepairPerSecond(),
+				"mark_vii pool 1400 (v0.17.7) + a faster self-repair than the Centurion (v0.16.1)");
 		helper.assertTrue(m7.hazardImmune(), "v0.16.1: the Space armour ignores fire / lava / freezing");
 		helper.assertTrue(com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G.equals(m6.abilityInSlot(2))
 				&& com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_X.equals(m7.abilityInSlot(3)),
@@ -1803,8 +1799,8 @@ public class HeroPackGameTests implements FabricGameTest {
 			float energy = suit.eraOne() ? com.projecthero.mod.ironman.IronManEnergy.GANTRY_CHARGE_PER_SECOND
 					: suit.hasReactor() ? com.projecthero.mod.ironman.IronManEnergy.ERA_TWO_PLATFORM_CHARGE_PER_SECOND : 0f;
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.platformEnergyPerSecond(suit) == energy
-					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == (suit.mirrorsDamage() ? 25f : 5f),
-					"platform charge / 5/s integrity repair (v0.17.7: 25/s for the Mk I) for " + suit.id());
+					&& com.projecthero.mod.ironman.IronManEnergy.platformIntegrityPerSecond(suit) == 10f,
+					"platform charge / 10/s integrity repair (v0.17.7, every suit) for " + suit.id());
 		}
 		helper.succeed();
 	}

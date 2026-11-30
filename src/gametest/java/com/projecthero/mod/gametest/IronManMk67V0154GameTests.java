@@ -134,12 +134,12 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 	public void markSixAndSevenStatsAndKeys(GameTestHelper h) {
 		IronManSuit m6 = IronManSuits.MARK_6;
 		IronManSuit m7 = IronManSuits.MARK_VII;
-		h.assertTrue(m6.maxIntegrity() == 2200f && Math.abs(m6.absorbShare() - 0.45f) < 1e-4f, "Mark 6 (Silver Centurion): 2200 integrity, absorbs 45%");
-		h.assertTrue(m7.maxIntegrity() == 2600f && Math.abs(m7.absorbShare() - 0.50f) < 1e-4f, "Mark 7 (Space): 2600 integrity, absorbs 50%");
+		h.assertTrue(m6.maxIntegrity() == 1300f && m6.mirrorsDamage(), "Mark 6 (Silver Centurion): 1300 integrity, absorbs nothing (v0.17.7)");
+		h.assertTrue(m7.maxIntegrity() == 1400f && m7.mirrorsDamage(), "Mark 7 (Space): 1400 integrity, absorbs nothing (v0.17.7)");
 		h.assertTrue(m6.selfRepairPerSecond() > 0f && m7.selfRepairPerSecond() > m6.selfRepairPerSecond(),
 				"both self-repair out of combat, the Space armour faster");
 		h.assertTrue(m6.resistanceAmplifier() == 0, "Mark 6: Resistance I");
-		h.assertTrue(m7.resistanceAmplifier() < 0, "Mark 7: no Resistance");
+		h.assertTrue(m7.resistanceAmplifier() == 0, "Mark 7: Resistance I (v0.17.7 user)");
 		h.assertTrue(m7.hazardImmune() && !m6.hazardImmune(), "only the Space armour ignores fire / lava / freezing");
 		String[] comic = { com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_R, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G,
 				com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_X, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_Z,
@@ -197,14 +197,12 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void integrityRulesMatchTheMarkFour(GameTestHelper h) {
-		// v0.16.1: every mark absorbs its own share of a hit from integrity
+		// v0.17.7 (user, one armour system): every mark loses exactly what the wearer takes
 		for (String id : new String[] { "mark_4", M6, M7 }) {
 			ServerPlayer p = suited(h, id);
 			float before = IronManEnergy.integrity(p, id);
-			float share = IronManSuits.byId(id).absorbShare();
-			float landed = IronManDamage.absorb(p, IronManSuits.byId(id), p.damageSources().generic(), 10f);
-			h.assertTrue(Math.abs(landed - 10f * (1f - share)) < 1e-3f, id + ": the wearer takes the unabsorbed rest");
-			h.assertTrue(Math.abs(before - IronManEnergy.integrity(p, id) - 10f * share) < 1e-3f, id + ": integrity takes its share");
+			h.assertTrue(IronManDamage.wearHull(p, p.damageSources().generic(), 10f) == 10f, id + ": 10 taken = 10 lost");
+			h.assertTrue(Math.abs(before - IronManEnergy.integrity(p, id) - 10f) < 1e-3f, id + ": integrity takes the whole 10");
 			leave(h, p);
 		}
 		h.succeed();
@@ -217,14 +215,15 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 		ServerPlayer p = suited(h, M6);
 		tick(p, 1);
 		MobEffectInstance res = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
-		h.assertTrue(res != null && res.getAmplifier() == 0, "Mark 6: Resistance I with the chestplate on");
+		h.assertTrue(res != null && res.getAmplifier() == 0, "Mark 6: Resistance I with the full suit on");
 		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
 		tick(p, 1);
 		h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, "gone with the chestplate");
 		leave(h, p);
 		ServerPlayer p7 = suited(h, M7);
 		tick(p7, 1);
-		h.assertTrue(p7.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, "Mark 7: no Resistance any more");
+		MobEffectInstance res7 = p7.getEffect(MobEffects.DAMAGE_RESISTANCE);
+		h.assertTrue(res7 != null && res7.getAmplifier() == 0, "Mark 7: Resistance I (v0.17.7 user)");
 		leave(h, p7);
 		h.succeed();
 	}

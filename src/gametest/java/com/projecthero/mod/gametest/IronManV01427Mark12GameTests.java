@@ -81,42 +81,37 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- damage model
 
-	/** v0.16.1: the suit's integrity absorbs its Mark's share of a hit, 1:1; the wearer takes the rest. */
+	/** v0.17.7 (user, one armour system): integrity loses exactly what the wearer took, 1:1 -- nothing is absorbed. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void integrityAbsorbsTheMarksShareOfAHit(GameTestHelper h) {
-		String[] ids = { "mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8" };
-		float[] shares = { 0f, 0f, 0.30f, 0f, 0.40f, 0.15f, 0.45f, 0.50f, 1.0f }; // v0.16.7: the Era I table; the Hulkbuster takes every hit; v0.17.7: Mk I / II / III absorb nothing
+		String[] ids = { "mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9" };
 		for (int i = 0; i < ids.length; i++) {
-			IronManSuit suit = IronManSuits.byId(ids[i]);
-			h.assertTrue(Math.abs(suit.absorbShare() - shares[i]) < 1e-4f, ids[i] + " absorbs " + shares[i] + ", got " + suit.absorbShare());
 			ServerPlayer p = suited(h, ids[i]);
 			float integ = IronManEnergy.integrity(p, ids[i]);
-			float landed = com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, p.damageSources().magic(), 10f);
-			h.assertTrue(Math.abs(landed - 10f * (1f - shares[i])) < 0.01f, ids[i] + ": the wearer takes the rest, got " + landed);
-			h.assertTrue(Math.abs((integ - IronManEnergy.integrity(p, ids[i])) - 10f * shares[i]) < 0.01f,
-					ids[i] + ": integrity loses the absorbed share, lost " + (integ - IronManEnergy.integrity(p, ids[i])));
+			h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 10f),
+					ids[i] + ": the hit lands untouched");
+			h.assertTrue(IronManEnergy.integrity(p, ids[i]) == integ, ids[i] + ": nothing comes off before it lands");
+			h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().magic(), 10f) == 10f
+					&& Math.abs((integ - IronManEnergy.integrity(p, ids[i])) - 10f) < 0.01f,
+					ids[i] + ": integrity loses what the wearer took, lost " + (integ - IronManEnergy.integrity(p, ids[i])));
 		}
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void absorptionIsCappedAndSkipsFallsAndDisabledSuits(GameTestHelper h) {
-		ServerPlayer p = suited(h, "mark_8");
-		IronManSuit suit = IronManSuits.MARK_8;
-		// a fall is never absorbed
-		float integ = IronManEnergy.integrity(p, "mark_8");
-		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, p.damageSources().fall(), 10f) == 10f,
-				"falls are not absorbed");
-		h.assertTrue(IronManEnergy.integrity(p, "mark_8") == integ, "and cost no integrity");
-		// only what is left of the integrity is absorbed
-		IronManEnergy.setIntegrity(p, "mark_8", 2f);
-		float landed = com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, p.damageSources().magic(), 10f);
-		h.assertTrue(Math.abs(landed - 8f) < 0.01f, "a hit bigger than the integrity lands the rest, got " + landed);
-		h.assertTrue(IronManEnergy.integrity(p, "mark_8") == 0f, "integrity bottoms out at 0");
-		h.assertTrue(com.projecthero.mod.ironman.IronManIntegrity.disabled(p, "mark_8"), "a 0-integrity suit is disabled");
-		// a disabled suit absorbs nothing
-		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.absorb(p, suit, p.damageSources().magic(), 10f) == 10f,
-				"a disabled suit absorbs nothing");
+		// v0.17.7 (user, one armour system): the same caps on wearHull
+		ServerPlayer p = suited(h, "mark_6");
+		float integ = IronManEnergy.integrity(p, "mark_6");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().fall(), 10f) == 0f, "falls do not wear it");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_6") == integ, "and cost no integrity");
+		IronManEnergy.setIntegrity(p, "mark_6", 2f);
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().magic(), 10f) == 2f,
+				"a hit bigger than the integrity takes what is left");
+		h.assertTrue(IronManEnergy.integrity(p, "mark_6") == 0f, "integrity bottoms out at 0");
+		h.assertTrue(com.projecthero.mod.ironman.IronManIntegrity.disabled(p, "mark_6"), "a 0-integrity suit is disabled");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p, p.damageSources().magic(), 10f) == 0f,
+				"a disabled suit loses nothing more");
 		h.succeed();
 	}
 
@@ -137,8 +132,8 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 		// v0.17.7 (user): fire wears a Mark 4 like any hit (the Mk III no longer absorbs -- it takes the damage you take)
 		ServerPlayer p3 = suited(h, "mark_4");
 		float integ3 = IronManEnergy.integrity(p3, "mark_4");
-		float landed = com.projecthero.mod.ironman.IronManDamage.absorb(p3, IronManSuits.MARK_4, p3.damageSources().inFire(), 4f);
-		h.assertTrue(landed < 4f && IronManEnergy.integrity(p3, "mark_4") < integ3, "fire is absorbed like any hit on a Mark 4");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p3, p3.damageSources().inFire(), 4f) == 4f
+				&& IronManEnergy.integrity(p3, "mark_4") == integ3 - 4f, "fire wears a Mark 4 like any hit");
 		ServerPlayer p3b = suited(h, "mark_iii");
 		float integ3b = IronManEnergy.integrity(p3b, "mark_iii");
 		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.wearHull(p3b, p3b.damageSources().inFire(), 4f) == 4f

@@ -897,7 +897,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		h.assertTrue(lying.getZ() - s.getZ() > 0.5, "in front of the suit: dz " + (lying.getZ() - s.getZ()));
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		h.assertTrue(s.use(p, new ItemStack(Items.IRON_INGOT), false), "iron repairs the Mk IV too");
-		near(h, s.integrity(), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR, "+400");
+		near(h, s.integrity(), 700f + com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR, "+100");
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
 		h.assertTrue(!lying.rising() && lying.isAlive(), "the dome stays on the ground while you climb in");
 		s.setEntryTickForTests(com.projecthero.mod.ironman.crate.StandingSuitEntity.ENTRY_TICKS - 1);

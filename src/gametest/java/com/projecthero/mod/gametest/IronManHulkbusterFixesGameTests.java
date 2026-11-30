@@ -102,22 +102,22 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theHulkbusterTakesEveryHitNotItsPilot(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(2, 2, 2));
-		wear(p, 3000f);
+		wear(p, 2000f); // v0.17.7: the pool is 2500 now (was 4500)
 		float hp = p.getHealth();
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 20f), "the hit never reaches the pilot");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 2980f) < 1e-3f,
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 1980f) < 1e-3f,
 				"the suit takes all 20, 1:1 (" + IronManEnergy.integrity(p, SUIT) + ")");
 		h.assertTrue(p.getHealth() == hp, "the pilot is untouched");
 		// a second, smaller hit inside the i-frames is shrugged off; a bigger one only lands what it exceeds the first by
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 8f), "a weaker hit right after");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 2980f) < 1e-3f, "costs nothing (vanilla i-frames)");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 1980f) < 1e-3f, "costs nothing (vanilla i-frames)");
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 30f), "a stronger one");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 2970f) < 1e-3f, "lands only the extra 10");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 1970f) < 1e-3f, "lands only the extra 10");
 		// sealed in: drowning / suffocation never reach the pilot and don't wear the suit
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().drown(), 4f), "no drowning in the Hulkbuster");
 		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().inWall(), 4f), "no suffocating either");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 2970f) < 1e-3f, "and the suit loses nothing to them");
-		h.assertTrue(IronManSuits.MARK_8.absorbShare() == 1f, "the spec says 100%");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 1970f) < 1e-3f, "and the suit loses nothing to them");
+		h.assertTrue(!IronManSuits.MARK_8.mirrorsDamage(), "the spec says 100% (the one suit that is not worn by what you take)");
 		// a Hulkbuster at 0 (stepped back into a rebooted wreck) protects nothing: the hit lands as usual
 		HulkbusterShield.forget(p.getUUID());
 		IronManEnergy.setIntegrity(p, SUIT, 0f);
@@ -168,8 +168,8 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 		IronManGantryV0154GameTests.floor(h, centre);
 		ServerPlayer p = tony(h, new BlockPos(2, 2, 2));
 		IronManGantryV0154GameTests.standOn(h, p, centre);
-		IronManSuitPlatformBlockEntity hb = platform(h, p, new BlockPos(6, 2, 6), SUIT, 4500f);
-		platform(h, p, new BlockPos(6, 2, 2), "mark_vii", 2600f);
+		IronManSuitPlatformBlockEntity hb = platform(h, p, new BlockPos(6, 2, 6), SUIT, 2500f);
+		platform(h, p, new BlockPos(6, 2, 2), "mark_vii", 1400f);
 		h.assertFalse(StarkGantry.fits(SUIT), "the Hulkbuster doesn't fit the gantry");
 		h.assertTrue(StarkGantry.fits("mark_vii"), "the other suits do");
 		List<StarkGantryMenuPayload.Entry> list = StarkGantry.suitsFor(h.getLevel(), h.absolutePos(centre), p, null);
@@ -178,7 +178,7 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 		h.assertFalse(StarkGantry.beginEquip(p, hb.getBlockPos()), "picking it anyway is refused");
 		h.assertTrue(hb.isFull() && !IronManArmor.wearingAnyIronMan(p), "and nothing moved");
 		// worn, it can't be taken off (or swapped) on the gantry either
-		wear(p, 4000f);
+		wear(p, 2000f);
 		h.assertFalse(StarkGantry.beginUnequip(p), "no gantry removal of the Hulkbuster");
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "still in it");
 		leave(h, p);
@@ -190,7 +190,7 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void thePlatformHandsTheHulkbusterOverAsItsUplinkAndRacksItAgain(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(1, 2, 1));
-		IronManSuitPlatformBlockEntity be = platform(h, p, new BlockPos(3, 2, 3), SUIT, 3100f);
+		IronManSuitPlatformBlockEntity be = platform(h, p, new BlockPos(3, 2, 3), SUIT, 2100f);
 		h.assertTrue(be.holdsHulkbuster(), "the whole Hulkbuster is racked");
 		h.assertTrue(be.packUplink(p), "the Uplink tab");
 		h.assertTrue(be.isEmptyPlatform(), "the rack is empty");
@@ -204,12 +204,12 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 		com.projecthero.mod.ironman.crate.HulkbusterOrbit orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(h.getLevel().getServer());
 		com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot slot = uplink.isEmpty() ? null : orbit.slotOfKey(uplink);
 		h.assertTrue(slot != null && slot.inOrbit && slot.pieces().size() == 4, "an Uplink whose suit is in orbit");
-		h.assertTrue(Math.abs(slot.integrity - 3100f) < 1f, "with its integrity");
+		h.assertTrue(Math.abs(slot.integrity - 2100f) < 1f, "with its integrity");
 		h.assertFalse(be.packUplink(p), "nothing left to pack");
 		// and back onto the rack: the Uplink brings it home and is used up doing it
 		h.assertTrue(be.storeUplink(p, uplink), "an Uplink handed to the platform racks the Hulkbuster");
 		h.assertTrue(be.isFull() && SUIT.equals(be.storedSuitId()), "all four pieces on the rack");
-		h.assertTrue(Math.abs(be.suitIntegrity() - 3100f) < 1f, "integrity kept (" + be.suitIntegrity() + ")");
+		h.assertTrue(Math.abs(be.suitIntegrity() - 2100f) < 1f, "integrity kept (" + be.suitIntegrity() + ")");
 		h.assertTrue(uplink.isEmpty(), "the Uplink is used up");
 		h.assertTrue(orbit.slot(slot.id) == null, "the orbit slot is closed: the suit lives on the rack now");
 		ItemStack spent = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
@@ -221,7 +221,7 @@ public class IronManHulkbusterFixesGameTests implements FabricGameTest {
 		h.assertTrue(other.storeUplink(p, fresh) && other.isFull()
 				&& Math.abs(other.suitIntegrity() - IronManEnergy.maxIntegrity(SUIT)) < 1f, "a fresh Uplink racks a fresh Hulkbuster");
 		// it won't go onto a rack holding another suit
-		IronManSuitPlatformBlockEntity mk7 = platform(h, p, new BlockPos(6, 2, 1), "mark_vii", 2600f);
+		IronManSuitPlatformBlockEntity mk7 = platform(h, p, new BlockPos(6, 2, 1), "mark_vii", 1400f);
 		ItemStack loaded = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
 		NonNullList<ItemStack> slots = NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY);
 		for (int bit = 0; bit < 4; bit++) {

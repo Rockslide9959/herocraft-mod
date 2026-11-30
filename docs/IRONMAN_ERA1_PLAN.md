@@ -12,11 +12,11 @@ version), never release.
 
 | Era I | id | Display name | Integrity | Absorb | Energy cap | Regen /s | Movement | Melee |
 |---|---|---|---|---|---|---|---|---|
-| Mk I | `mark_1` | Mk I Cave-Forged | 4000 (v0.17.7, was 700) | none -- takes the damage you take (v0.17.7, was 30%) | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
-| Mk II | `mark_1_v2` | Mk II Golden Avenger | 4500 (v0.17.7, was 850) | none -- takes the damage you take (v0.17.7, was 32%) | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
-| Mk III | `mark_iii` | Mk III Classic | 5000 (v0.17.7, was 1400) | none -- takes the damage you take (v0.17.7, was 38%) | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
-| Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | v0.17.7 (user): in water walks the seabed like land, sprint-swims fast, flies x1.6; perfect vision + unlimited air; on land 25% slower walk + lower jumps (flight unchanged); faceplate sealed | +6 |
-| Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept); v0.17.7 moveset: Ambush x2 on unaware mobs, half detection range | +6 |
+| Mk I | `mark_1` | Mk I Cave-Forged | 600 (v0.17.7, was 700) | none -- takes the damage you take (v0.17.7, was 30%) | 600 | 1.0 | no flight: rocket jumps; walk -10%; scale 1.0 (was 1.25) | +8 |
+| Mk II | `mark_1_v2` | Mk II Golden Avenger | 700 (v0.17.7, was 850) | none -- takes the damage you take (v0.17.7, was 32%) | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
+| Mk III | `mark_iii` | Mk III Classic | 900 (v0.17.7, was 1400) | none -- takes the damage you take (v0.17.7, was 38%) | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
+| Mk IV | `mark_4` | Mk IV Hydro | 1000 (v0.17.7, was 1600) | none -- takes the damage you take (v0.17.7, was 40%) | 1200 | 2.0 | v0.17.7 (user): in water walks the seabed like land, sprint-swims fast, flies x1.6; perfect vision + unlimited air; on land 25% slower walk + lower jumps (flight unchanged); faceplate sealed | +6 |
+| Mk V | `mark_v` | Mk V Stealth | 800 (v0.17.7, was 500) | none -- takes the damage you take (v0.17.7, was 15%) | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept); v0.17.7 moveset: Ambush x2 on unaware mobs, half detection range | +6 |
 
 Progression (Workbench order): Mk I -> Mk II (upgrade: a full Mk I + gold, as the current Mark 1 V2 upgrade) -> Mk III ->
 Mk IV -> Mk V. The later suits keep working exactly as they are for now and are renamed to their future-era names:
@@ -42,15 +42,29 @@ copper). Keep it simple: if the recipe already uses those, just rename.
 
 ## Integrity + energy (Era I)
 
-* Integrity: as now (`IronManDamage.absorb` / `IronManIntegrity`) with the absorb shares above; 0 = wrecked (no moves, no
-  flight, heavy) until repaired at the Gantry.
-* v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing (`IronManSuit.mirrorsDamage`): diamond armour (3/8/6/3, toughness
-  2 a piece = 20 / 8) + Resistance I with the whole suit on; you take every hit normally and integrity drops by exactly the
-  final damage you took (`IronManDamage.wearHull`, via `LivingEntityIronManHullMixin`). Gantry repair 25/s for them (5/s
-  before); standing-suit iron +400 / +3600. See IRONMAN_REFERENCE "v0.17.7 -- Era I armour".
+* Integrity: `IronManIntegrity`; 0 = wrecked (no moves, no flight, heavy) until repaired at the Gantry.
+* v0.17.7 (user): ONE armour system for every suit (`IronManSuit.mirrorsDamage`, true for all but the Hulkbuster): no suit
+  absorbs a share; you take every hit after the suit's armour + Resistance and integrity drops by exactly the final damage you
+  took (`IronManDamage.wearHull`, via `LivingEntityIronManHullMixin`). The Hulkbuster keeps its shield (the suit soaks every
+  hit, the pilot none). Platform / Gantry repair 10/s for every suit; standing-suit iron +100 / +900. The user's table:
+
+  | Suit (id) | Armour h/c/l/b | Toughness | Resistance | Integrity |
+  |---|---|---|---|---|
+  | Mk I (`mark_1`) | 3/8/6/3 | 2 | I | 600 |
+  | Mk II (`mark_1_v2`) | 3/8/6/3 | 2 | I | 700 |
+  | Mk III (`mark_iii`) | 3/8/6/3 | 2 | I | 900 |
+  | Mk IV Hydro (`mark_4`) | 4/9/7/3 | 3 | I | 1000 |
+  | Mk V Stealth (`mark_v`) | 3/8/6/3 | 2.5 | I | 800 |
+  | Mk VI (`mark_2`) | 4/9/7/4 | 3 | I | 1100 |
+  | Mk VII Centurion (`mark_6`) | 4/9/7/4 | 3.5 | I | 1300 (Energy Absorption still halves energy hits first) |
+  | Mk VIII Space (`mark_vii`) | 4/9/7/4 | 4 | I | 1400 |
+  | Mk IX Inferno (`mark_9`) | 4/9/7/4 | 4.5 | II | 1500 (keeps its fire immunity) |
+  | Hulkbuster (`mark_8`) | 5/10/8/5 | 5 | none | 2500 (its shield takes every hit) |
+
+  See IRONMAN_REFERENCE "v0.17.7 -- one armour system for every suit".
 * Energy is back for Era I: per-suit capacity / regen above; every move costs the energy in its row below (paid when it
   goes off; not enough = "LOW POWER", the move does not fire); flight / hover drain per second; at 0 the suit **browns
-  out** (no moves, no flight / hover, armour + absorb still work) until it has 10% again. Stored on the pieces like the old
+  out** (no moves, no flight / hover, armour + Resistance still work) until it has 10% again. Stored on the pieces like the old
   energy (the stack component) so racking / the Crate keep it.
 * HUD: two thin bars above the move boxes -- INTEGRITY (red-gold) and REACTOR (cyan), in the existing Iron Man HUD style.
   The spec sheet / Workbench / platform screens show Energy + Regen again for Era I suits.
@@ -87,7 +101,7 @@ v0.17.7 (user-approved moveset; every number is a named constant in `EraOneMk2Mo
 | V | `magnetic_pull` items + mobs in 14 blocks; cd 6, en 8 | `reverse_magnetism` 10 to everything within 5, thrown back (1.8), items pushed; projectiles turned back / no projectile damage for 3 s; cd 10, en 20 |
 | C | tap: `ground_pound` from the air (1.2+ blocks up) a dive and 16 within 4, on the ground 10 within 3; own cd 8, en 15. Hold 1 s: `reactor_overload` the Mk I's (next hit within 10 s x2); own cd 20, en 50 (each keeps its own cooldown + energy; the hold fires at the 1 s mark, the release after it does nothing) | (eject) |
 
-Passives: normal walking speed (no slowdown), melee +7, absorbs 32%. Removed in v0.17.7: the 5 s boot hover, Jet Dash, Golden Glare, the
+Passives: normal walking speed (no slowdown), melee +7, absorbs nothing (v0.17.7, was 32%). Removed in v0.17.7: the 5 s boot hover, Jet Dash, Golden Glare, the
 timed Jet Skates (Shift+Z) and Magnetic Shield (the old cooldown keys just expire; `e1mk2_reactor_overload` stays a registered handler).
 
 ### Mk III Classic (`mark_iii`, ids `e1mk3_*`)
@@ -104,7 +118,7 @@ briefcase fold, recharging from electricity; every number is a named constant in
 | V | `magnetic_grapple` a magnetic line: a block within 24 pulls you to it (stops next to it, fall-safe); a small mob (<= 1.2 wide, 2.4 tall, no bosses) is yanked to you; cd 6, en 8 | `power_tap` channel 3 s standing still: +40% reactor next to redstone (redstone block, lit redstone torch, lightning rod, a powered block within 2), +10% elsewhere; moving cancels; works browned out; cd 20 (from the end), free |
 | C | tap: `turbo_ram` 15 to everything along a shoulder-first jet charge (10 blocks in the air, 6 on the ground), knocked aside; cd 7, en 15. Hold 1 s: `reactor_overload` (the Mk I's shared x2); cd 20, en 50 | Attache Fold (hold 3 s): the suit folds into a Stark attache case item (`EraOneAttache`) |
 
-Passives: full flight (2 / sprint 4 en/s), absorbs 38%, melee +8; rain tops the reactor up +1% every 2 s, a lightning strike
+Passives: full flight (2 / sprint 4 en/s), absorbs nothing (v0.17.7, was 38%), melee +8; rain tops the reactor up +1% every 2 s, a lightning strike
 within 8 blocks +15%. Removed in v0.17.7: Twin Volley, Unibeam, Unibeam Sweep, Flight Boost, Barrel Roll, Mini-Missiles,
 Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 
@@ -170,7 +184,7 @@ keyboard strip, a small arc reactor on a stand.
 
 | Agent | Owns | Lang anchor (add keys right after it) |
 |---|---|---|
-| CORE | `IronManEnergy`, `IronManIntegrity`, `IronManDamage` (absorb shares), `IronManSuits` (stats, names, order), `IronManItems` (order, Suit Crate, Arc Reactor Mk1), gantry / platform / suit-up / removal / call refusal paths, the eject + Suit Crate, the router energy spend + brownout + flight drain, `IronManHud` bars, spec sheet / platform screen energy rows, the cost test | `__anchor_ironman_era1_core` |
+| CORE | `IronManEnergy`, `IronManIntegrity`, `IronManDamage` (v0.17.7: wearHull, no absorb shares), `IronManSuits` (stats, names, order), `IronManItems` (order, Suit Crate, Arc Reactor Mk1), gantry / platform / suit-up / removal / call refusal paths, the eject + Suit Crate, the router energy spend + brownout + flight drain, `IronManHud` bars, spec sheet / platform screen energy rows, the cost test | `__anchor_ironman_era1_core` |
 | MK12 | the Mk I + Mk II moves (`ability/era1/EraOneMk1Moves`, `EraOneMk2Moves`) + their poses / FX / tests / lang | `__anchor_ironman_era1_mk12` |
 | MK34 | the Mk III + Mk IV moves (`EraOneMk3Moves`, `EraOneMk4Moves`) | `__anchor_ironman_era1_mk34` |
 | MK5 | the Mk V moves (`EraOneMk5Moves`) | `__anchor_ironman_era1_mk5` |

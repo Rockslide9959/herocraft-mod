@@ -2,12 +2,15 @@ package com.projecthero.mod.gametest;
 
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.item.ModDataComponents;
+import com.projecthero.mod.ironman.HulkbusterShield;
 import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManIntegrity;
 import com.projecthero.mod.ironman.IronManPassives;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.crate.StandingSuitEntity;
 import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -32,14 +35,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
 /**
- * v0.17.7 (user, Era I armour): the Mk I ({@code mark_1}), Mk II ({@code mark_1_v2}) and Mk III ({@code mark_iii}) are
- * diamond armour (20 armour / 8 toughness) + Resistance I while the whole suit is on; they absorb nothing -- the wearer
- * takes every hit normally and the suit's integrity (4000 / 4500 / 5000) drops by exactly the final damage taken. Every
- * other suit keeps its absorb share.
+ * v0.17.7 (user, one armour system for every suit -- began as the Mk I / II / III "Era I armour"): no suit absorbs a share
+ * of a hit. The wearer takes every hit after the suit's armour / toughness and its Resistance (I; II in the Mk IX; none in
+ * the Hulkbuster) and integrity drops by exactly the final damage taken. The Hulkbuster keeps its shield: the suit soaks
+ * every hit itself and the pilot takes none. Platform / Gantry repair 10/s for every suit, standing-suit iron +100 / +900,
+ * and integrity saved against an older max is rescaled proportionally.
  */
 public class IronManEraOneArmourGameTests implements FabricGameTest {
-	private static final String[] MIRROR = { "mark_1", "mark_1_v2", "mark_iii" };
-	private static final float[] POOLS = { 4000f, 4500f, 5000f };
+	/** The user's table: id, h/c/l/b, toughness a piece, Resistance level (0 = none), max integrity. */
+	private static final String[] IDS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
+			"mark_9", "mark_8" };
+	private static final int[][] PLATE = { { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 4, 9, 7, 3 }, { 3, 8, 6, 3 },
+			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 5, 10, 8, 5 } };
+	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 5f };
+	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0 };
+	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 2500f };
+
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
 			ArmorItem.Type.BOOTS };
@@ -53,12 +64,16 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		p.removeAllEffects();
 		BlockPos at = h.absolutePos(new BlockPos(1, 1, 3));
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+		wear(p, suit);
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		return p;
+	}
+
+	private static void wear(ServerPlayer p, String suit) {
 		for (int i = 0; i < 4; i++) {
 			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
 		}
 		TonyStark.setActiveSuit(p, suit);
-		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
-		return p;
 	}
 
 	private static void leave(GameTestHelper h, ServerPlayer p) {
@@ -73,51 +88,68 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		return h.getLevel().damageSources().mobAttack(z);
 	}
 
+	private static boolean near(float a, float b) {
+		return Math.abs(a - b) < 0.01f;
+	}
+
 	// ------------------------------------------------------------------ stats
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void eraOneArmourIsDiamondWithTheNewPools(GameTestHelper h) {
-		for (int i = 0; i < MIRROR.length; i++) {
-			IronManSuit s = IronManSuits.byId(MIRROR[i]);
-			h.assertTrue(s.mirrorsDamage() && s.absorbShare() == 0f, MIRROR[i] + " absorbs nothing");
-			h.assertTrue(s.maxIntegrity() == POOLS[i] && IronManEnergy.maxIntegrity(MIRROR[i]) == POOLS[i],
-					MIRROR[i] + " max integrity " + POOLS[i] + ", got " + s.maxIntegrity());
-			int[] total = IronManComicText.armourTotals(s);
-			h.assertTrue(total[0] == 20 && total[1] == 8, MIRROR[i] + " = diamond (20 armour / 8 toughness), got " + total[0] + " / " + total[1]);
-			int[] diamond = { 3, 8, 6, 3 };
+	public void everySuitHasTheApprovedArmourResistanceAndIntegrity(GameTestHelper h) {
+		h.assertTrue(IronManSuits.all().size() == IDS.length, "the table covers every suit: " + IronManSuits.all().size());
+		for (int i = 0; i < IDS.length; i++) {
+			IronManSuit s = IronManSuits.byId(IDS[i]);
+			h.assertTrue(s != null, IDS[i] + " exists");
+			h.assertTrue(s.mirrorsDamage() == !"mark_8".equals(IDS[i]), IDS[i] + ": takes-what-you-take unless it is the Hulkbuster");
+			h.assertTrue(s.maxIntegrity() == POOLS[i] && IronManEnergy.maxIntegrity(IDS[i]) == POOLS[i],
+					IDS[i] + " max integrity " + POOLS[i] + ", got " + s.maxIntegrity());
 			for (int k = 0; k < 4; k++) {
 				IronManArmorItem a = s.armor(TYPES[k]);
-				h.assertTrue(a.getDefense() == diamond[k] && a.getToughness() == 2f, MIRROR[i] + " " + TYPES[k].getName() + " is a diamond piece");
+				h.assertTrue(a.getDefense() == PLATE[i][k] && a.getToughness() == TOUGH[i],
+						IDS[i] + " " + TYPES[k].getName() + ": " + PLATE[i][k] + " / t" + TOUGH[i] + ", got " + a.getDefense() + " / t" + a.getToughness());
 			}
-			h.assertTrue(s.resistanceAmplifier() == 0, MIRROR[i] + " gives Resistance I");
-			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == IronManEnergy.MIRROR_SUIT_REPAIR_PER_SECOND,
-					MIRROR[i] + " repairs 25/s at the Gantry");
+			int[] total = IronManComicText.armourTotals(s);
+			int plate = PLATE[i][0] + PLATE[i][1] + PLATE[i][2] + PLATE[i][3];
+			h.assertTrue(total[0] == plate && total[1] == Math.round(TOUGH[i] * 4f), IDS[i] + " totals " + total[0] + " / " + total[1]);
+			h.assertTrue(s.resistanceAmplifier() == RESISTANCE[i] - 1, IDS[i] + " Resistance level " + RESISTANCE[i]);
+			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == 10f, IDS[i] + " repairs 10/s on a platform / at the Gantry");
 		}
-		// the other suits keep the absorb model
-		h.assertTrue(!IronManSuits.MARK_4.mirrorsDamage() && IronManSuits.MARK_4.absorbShare() == 0.40f
-				&& IronManSuits.MARK_4.maxIntegrity() == 1600f, "the Mk IV is unchanged");
-		h.assertTrue(!IronManSuits.MARK_2.mirrorsDamage() && IronManSuits.MARK_2.absorbShare() == 0.30f
-				&& IronManSuits.MARK_2.maxIntegrity() == 1000f, "the Mk VI (mark_2) is unchanged");
-		h.assertTrue(IronManEnergy.platformIntegrityPerSecond(IronManSuits.MARK_4) == 5f, "other suits still repair 5/s");
+		h.assertTrue(IronManDamage.hullShare(IronManSuits.MARK_4) == 1f && IronManDamage.hullShare(IronManSuits.MARK_8) == 1f,
+				"every suit's hull takes the whole (post-armour) hit");
 		h.succeed();
 	}
 
-	// ------------------------------------------------------------------ Resistance I
+	// ------------------------------------------------------------------ Resistance
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void resistanceOneWhileTheWholeSuitIsWornAndGoneAfter(GameTestHelper h) {
-		for (String id : MIRROR) {
+	public void resistanceLevelsWhileTheWholeSuitIsWornAndGoneAfter(GameTestHelper h) {
+		for (int i = 0; i < IDS.length; i++) {
+			String id = IDS[i];
 			ServerPlayer p = tony(h, id);
 			IronManPassives.tick(p);
 			MobEffectInstance res = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
-			h.assertTrue(res != null && res.getAmplifier() == 0 && res.isInfiniteDuration(), id + ": Resistance I (infinite) while worn");
-			IronManPassives.tick(p);
-			h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) != null, id + ": still there next tick");
-			p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-			IronManPassives.tick(p);
-			h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, id + ": gone once a piece comes off");
+			if (RESISTANCE[i] == 0) {
+				h.assertTrue(res == null, id + ": no Resistance");
+			} else {
+				h.assertTrue(res != null && res.getAmplifier() == RESISTANCE[i] - 1 && res.isInfiniteDuration(),
+						id + ": Resistance " + RESISTANCE[i] + " (infinite) while worn, got " + res);
+				IronManPassives.tick(p);
+				h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) != null, id + ": still there next tick");
+				p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+				IronManPassives.tick(p);
+				h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, id + ": gone once a piece comes off");
+			}
 			leave(h, p);
 		}
+		// Mk IX -> Mk I: the level follows the suit
+		ServerPlayer swap = tony(h, "mark_9");
+		IronManPassives.tick(swap);
+		h.assertTrue(swap.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 1, "Mk IX: Resistance II");
+		wear(swap, "mark_1");
+		IronManEnergy.setIntegrity(swap, "mark_1", 600f);
+		IronManPassives.tick(swap);
+		h.assertTrue(swap.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 0, "then the Mk I: Resistance I");
+		leave(h, swap);
 		// a stronger Resistance potion is left alone, on and after
 		ServerPlayer p = tony(h, "mark_1");
 		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 600, 1));
@@ -138,87 +170,135 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void integrityDropsByExactlyTheDamageTaken(GameTestHelper h) {
 		DamageSource hit = zombieHit(h);
-		for (int i = 0; i < MIRROR.length; i++) {
-			String id = MIRROR[i];
+		for (int i = 0; i < IDS.length; i++) {
+			String id = IDS[i];
+			if ("mark_8".equals(id)) {
+				continue; // the shield, below
+			}
 			ServerPlayer p = tony(h, id);
-			// a 5-damage hit after armour: integrity -5
 			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 5f, id + ": 5 taken = 5 lost");
 			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": integrity " + (POOLS[i] - 5f) + ", got " + IronManEnergy.integrity(p, id));
-			// ALLOW_DAMAGE lets the hit through untouched (nothing absorbed)
+			// ALLOW_DAMAGE lets a plain hit through untouched (nothing absorbed, nothing taken before it lands)
 			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
 			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": and nothing comes off before the hit lands");
-			// falls and the like never wear it
 			h.assertTrue(IronManDamage.wearHull(p, p.damageSources().fall(), 5f) == 0f, id + ": falls do not wear it");
-			// never below 0: a 5 hit on 3 left takes 3 and disables it
 			IronManEnergy.setIntegrity(p, id, 3f);
 			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 3f && IronManEnergy.integrity(p, id) == 0f, id + ": bottoms out at 0");
 			h.assertTrue(IronManIntegrity.disabled(p, id), id + ": a 0-integrity suit is disabled");
 			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 0f && IronManEnergy.integrity(p, id) == 0f, id + ": stays at 0");
 			leave(h, p);
 		}
-		// another suit: wearHull does nothing (it absorbs its share in ALLOW_DAMAGE instead)
-		ServerPlayer p4 = tony(h, "mark_4");
-		h.assertTrue(IronManDamage.wearHull(p4, hit, 5f) == 0f && IronManEnergy.integrity(p4, "mark_4") == 1600f, "the Mk IV is not worn by wearHull");
-		h.assertTrue(Math.abs(IronManDamage.absorb(p4, IronManSuits.MARK_4, hit, 10f) - 6f) < 1e-3f, "the Mk IV still absorbs 40%");
-		leave(h, p4);
 		h.succeed();
 	}
 
-	/** A real hit through {@code hurt}: the health the wearer loses is exactly what the suit loses. */
+	/** A real hit through {@code hurt}: the health the wearer loses (after armour + Resistance) is exactly what the suit loses. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void aRealHitWearsTheSuitByTheHealthLost(GameTestHelper h) {
+	public void everySuitIsWornByThePostArmourHit(GameTestHelper h) {
 		DamageSource hit = zombieHit(h);
-		for (int i = 0; i < MIRROR.length; i++) {
-			String id = MIRROR[i];
+		for (int i = 0; i < IDS.length; i++) {
+			String id = IDS[i];
+			if ("mark_8".equals(id)) {
+				continue;
+			}
 			ServerPlayer p = tony(h, id);
 			BlackPantherGameTests.noSpawnProtection(p);
 			p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
 			p.setHealth(200f);
 			p.setAbsorptionAmount(0f);
 			p.invulnerableTime = 0;
-			IronManPassives.tick(p); // Resistance I on
+			IronManPassives.tick(p); // Resistance on
 			float before = IronManEnergy.integrity(p, id);
 			h.assertTrue(p.hurt(hit, 20f), id + ": the hit lands");
 			float healthLost = 200f - p.getHealth();
 			float hullLost = before - IronManEnergy.integrity(p, id);
-			h.assertTrue(healthLost > 0f && healthLost < 20f, id + ": armour / Resistance cut the 20 down, took " + healthLost);
+			// (a mock player's armour attributes refresh on its own tick, so only Resistance is guaranteed here)
+			h.assertTrue(healthLost > 0f && healthLost < 20f, id + ": Resistance cut the 20 down, took " + healthLost);
 			h.assertTrue(Math.abs(hullLost - healthLost) < 1e-3f, id + ": the suit lost " + hullLost + ", the wearer " + healthLost);
 			leave(h, p);
 		}
 		h.succeed();
 	}
 
+	/** The Hulkbuster keeps its shield: the suit soaks the hit itself, the pilot takes none. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hulkbusterPilotTakesNoneTheSuitTakesItAll(GameTestHelper h) {
+		DamageSource hit = zombieHit(h);
+		ServerPlayer p = tony(h, "mark_8");
+		HulkbusterShield.forget(p.getUUID());
+		p.setHealth(20f);
+		IronManPassives.tick(p);
+		h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, "no Resistance in the Hulkbuster");
+		h.assertTrue(!IronManDamage.onAllowDamage(p, hit, 30f), "the hit is cancelled for the pilot");
+		h.assertTrue(p.getHealth() == 20f, "the pilot took none, health " + p.getHealth());
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_8"), 2500f - 30f), "the suit took all 30: " + IronManEnergy.integrity(p, "mark_8"));
+		HulkbusterShield.forget(p.getUUID());
+		leave(h, p);
+		h.succeed();
+	}
+
 	// ------------------------------------------------------------------ old saves
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void oldIntegrityIsScaledToTheNewPools(GameTestHelper h) {
-		// a stack stamped before v0.17.7 (no max marker): 350 of the old 700 = half of 4000
+	public void oldIntegrityIsRescaledToTheNewMaxima(GameTestHelper h) {
+		// 0.17.7 testing stamp (max 4000 recorded): full stays full, half stays half
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.CHESTPLATE));
-		chest.set(ModDataComponents.SUIT_INTEGRITY, 350f);
-		h.assertTrue(Math.abs(IronManEnergy.stackIntegrity(chest, "mark_1") - 2000f) < 1e-2f,
-				"350 / 700 -> 2000 / 4000, got " + IronManEnergy.stackIntegrity(chest, "mark_1"));
+		chest.set(ModDataComponents.SUIT_INTEGRITY, 4000f);
+		chest.set(ModDataComponents.SUIT_INTEGRITY_MAX, 4000f);
+		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 600f), "4000 / 4000 -> 600 / 600, got " + IronManEnergy.stackIntegrity(chest, "mark_1"));
+		chest.set(ModDataComponents.SUIT_INTEGRITY, 2000f);
+		h.assertTrue(near(IronManEnergy.stackIntegrity(chest, "mark_1"), 300f), "2000 / 4000 -> 300 / 600");
+		// a 0.17.6 stamp (no max recorded = the 0.17.6 pool)
+		ItemStack m1 = new ItemStack(IronManItems.armor("mark_1", ArmorItem.Type.HELMET));
+		m1.set(ModDataComponents.SUIT_INTEGRITY, 350f);
+		h.assertTrue(near(IronManEnergy.stackIntegrity(m1, "mark_1"), 300f), "350 / 700 -> 300 / 600");
+		ItemStack hb = new ItemStack(IronManItems.armor("mark_8", ArmorItem.Type.CHESTPLATE));
+		hb.set(ModDataComponents.SUIT_INTEGRITY, 4500f);
+		h.assertTrue(near(IronManEnergy.stackIntegrity(hb, "mark_8"), 2500f), "Hulkbuster 4500 / 4500 -> 2500 / 2500");
+		ItemStack mv = new ItemStack(IronManItems.armor("mark_v", ArmorItem.Type.CHESTPLATE));
+		mv.set(ModDataComponents.SUIT_INTEGRITY, 250f);
+		h.assertTrue(near(IronManEnergy.stackIntegrity(mv, "mark_v"), 400f), "Mk V 250 / 500 -> 400 / 800 (a bigger pool scales up)");
 		// stamped now: kept as is
 		IronManEnergy.stampStack(chest, 100f, 350f);
-		h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_1") == 350f, "a new stamp is on the new scale");
-		// an old stack of a suit that did not change is untouched
-		ItemStack m4 = new ItemStack(IronManItems.armor("mark_4", ArmorItem.Type.CHESTPLATE));
-		m4.set(ModDataComponents.SUIT_INTEGRITY, 800f);
-		h.assertTrue(IronManEnergy.stackIntegrity(m4, "mark_4") == 800f, "the Mk IV keeps 800");
+		h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_1") == 350f, "a new stamp is on today's scale");
+		// entity / orbit saves share the same rule
+		h.assertTrue(near(IronManEnergy.rescale("mark_8", 2250f, null), 1250f) && near(IronManEnergy.rescale("mark_8", 2250f, 2500f), 2250f),
+				"rescale: unknown max = 0.17.6 pool, today's max = untouched");
 
-		// the worn pool saved before v0.17.7: Mk III 700 of 1400 -> 2500 of 5000, once
+		// the worn pool: a 0.17.7-testing Mk I entry (hullScaled), a 0.17.6 Centurion entry, a recorded old-max Mk III entry
 		ServerPlayer p = tony(h, "mark_iii");
 		TonyStarkState s = TonyStark.state(p).copy();
-		s.suitIntegrity.put("mark_iii", 700f);
-		s.hullScaled.remove("mark_iii");
+		s.suitIntegrity.put("mark_1", 4000f);
+		s.hullMax.remove("mark_1");
+		s.hullScaled.add("mark_1");
+		s.suitIntegrity.put("mark_6", 1100f);
+		s.hullMax.remove("mark_6");
+		s.suitIntegrity.put("mark_iii", 2500f);
+		s.hullMax.put("mark_iii", 5000f);
 		p.setAttached(ModAttachments.TONY_STARK_STATE, s);
+		h.assertTrue(IronManEnergy.integrity(p, "mark_1") <= 600f, "never read above today's max, even before the migration");
 		IronManEnergy.migrateHull(p);
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 2500f) < 1e-2f, "700 / 1400 -> 2500 / 5000, got " + IronManEnergy.integrity(p, "mark_iii"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_1"), 600f), "testing Mk I 4000 / 4000 -> 600, got " + IronManEnergy.integrity(p, "mark_1"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 650f), "0.17.6 Centurion 1100 / 2200 -> 650 / 1300, got " + IronManEnergy.integrity(p, "mark_6"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_iii"), 450f), "Mk III 2500 / 5000 -> 450 / 900, got " + IronManEnergy.integrity(p, "mark_iii"));
 		IronManEnergy.migrateHull(p);
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 2500f) < 1e-2f, "only once");
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_6"), 650f) && near(IronManEnergy.integrity(p, "mark_iii"), 450f), "only once");
 		IronManEnergy.setIntegrity(p, "mark_iii", 300f);
 		IronManEnergy.migrateHull(p);
 		h.assertTrue(IronManEnergy.integrity(p, "mark_iii") == 300f, "a value written now is never scaled");
 		leave(h, p);
+		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ repairs
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void repairRatesAreTenASecondAndIronIsHundred(GameTestHelper h) {
+		h.assertTrue(IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND == 10f, "platform repair 10/s");
+		for (IronManSuit s : IronManSuits.all()) {
+			h.assertTrue(IronManEnergy.platformIntegrityPerSecond(s) == 10f, s.id() + " repairs 10/s");
+		}
+		h.assertTrue(StandingSuitEntity.INGOT_REPAIR == 100f && StandingSuitEntity.BLOCK_REPAIR == 900f,
+				"standing suit: ingot +100, block +900, got " + StandingSuitEntity.INGOT_REPAIR + " / " + StandingSuitEntity.BLOCK_REPAIR);
 		h.succeed();
 	}
 }

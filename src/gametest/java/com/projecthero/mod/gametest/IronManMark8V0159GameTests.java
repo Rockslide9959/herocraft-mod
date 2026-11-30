@@ -97,13 +97,13 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 		IronManSuit m7 = IronManSuits.MARK_VII;
 		h.assertTrue(m8 == IronManSuits.byId(M8) && m8 == IronManSuits.byMark(8), "registered as mark_8 / Mark 8");
 		// v0.16.1 comic rework: the HULKBUSTER
-		h.assertTrue(m8.maxIntegrity() == 4500f, "4500 integrity, got " + m8.maxIntegrity());
+		h.assertTrue(m8.maxIntegrity() == 2500f, "2500 integrity (v0.17.7 user), got " + m8.maxIntegrity());
 		h.assertTrue(m8.strengthBonus() == 15f, "melee 15 (v0.17.7 user), got " + m8.strengthBonus());
-		h.assertTrue(Math.abs(m8.absorbShare() - 1.0f) < 1e-4f, "takes every hit itself (v0.16.7: HulkbusterShield, was 60%)");
+		h.assertTrue(!m8.mirrorsDamage(), "takes every hit itself (v0.16.7: HulkbusterShield, was 60%)");
 		h.assertTrue(m8.selfRepairPerSecond() == 0f && m8.wornIntegrityRegenPerSecond() == 0f, "never self-repairs");
 		h.assertTrue(m8.hulkbuster() && m8.scale() == 1.45f, "the Hulkbuster, scaled x1.45");
 		h.assertTrue(m8.waterBreathing(), "breathes underwater");
-		h.assertTrue(m8.resistanceAmplifier() < 0 && m7.resistanceAmplifier() < 0, "no Resistance on the Mark 7 / 8");
+		h.assertTrue(m8.resistanceAmplifier() < 0 && m7.resistanceAmplifier() == 0, "v0.17.7 (user): no Resistance on the Hulkbuster, I on the Mk VIII");
 		// slots 1-5 are the comic kit (as on every mark); C (slot 6) is the Mark 8's Sentry Mode
 		String[] comic = { com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_R, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G,
 				com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_X, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_Z,

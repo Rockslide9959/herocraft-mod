@@ -285,6 +285,26 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(space, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.wheel"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.passives"));
+		// v0.17.7 (user, one armour system): every suit's armour, Resistance and integrity, read off its definition
+		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
+			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
+			for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+				if (t != net.minecraft.world.item.ArmorItem.Type.BODY && suit.armor(t) != null) {
+					pieces.add(new ItemStack(suit.armor(t)));
+				}
+			}
+			if (pieces.isEmpty()) {
+				continue;
+			}
+			int[] at = com.projecthero.mod.ironman.ui.IronManComicText.armourTotals(suit);
+			String integrity = String.valueOf(Math.round(suit.maxIntegrity()));
+			registration.addItemStackInfo(pieces, suit.mirrorsDamage()
+					? net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour",
+							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1],
+							suit.resistanceAmplifier() >= 0 ? (suit.resistanceAmplifier() == 1 ? "II" : "I") : "-", integrity)
+					: net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_armour_shield",
+							net.minecraft.network.chat.Component.translatable(suit.nameKey()), at[0], at[1], integrity));
+		}
 	}
 
 	@Override

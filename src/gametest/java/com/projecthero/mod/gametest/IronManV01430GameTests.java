@@ -62,13 +62,13 @@ public class IronManV01430GameTests implements FabricGameTest {
 			p.setItemSlot(com.projecthero.mod.ironman.suit.IronManSuitUpManager.slotFor(t), new ItemStack(IronManItems.armor("mark_iii", t)));
 		}
 		com.projecthero.mod.ironman.IronManEnergy.setEnergy(p, "mark_iii", 2000f);
-		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, "mark_iii", 1000f);
+		com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, "mark_iii", 800f);
 		p.invulnerableTime = 0;
 		float hp = p.getHealth();
 		ServerPlayer shooter = h.makeMockServerPlayerInLevel();
 		com.projecthero.mod.firearm.Gunfire.hit(() -> p.hurt(p.damageSources().playerAttack(shooter), 12f));
 		h.assertTrue(p.getHealth() == hp, "a bullet must not hurt an Iron Man wearer");
-		h.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(p, "mark_iii") == 1000f, "nor drain integrity");
+		h.assertTrue(com.projecthero.mod.ironman.IronManEnergy.integrity(p, "mark_iii") == 800f, "nor drain integrity");
 		for (var suit : IronManSuits.all()) {
 			float kb = 0f;
 			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {

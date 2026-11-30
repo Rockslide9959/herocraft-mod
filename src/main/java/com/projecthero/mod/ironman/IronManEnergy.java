@@ -20,9 +20,9 @@ import net.minecraft.server.level.ServerPlayer;
  * <p><b>v0.16.7 (user): energy is back for the five ERA I suits</b> (Mk I .. Mk V, the Gantry Age) -- see the section
  * comment below and {@link com.projecthero.mod.ironman.ability.era1.IronManEraOne}. Every later suit keeps the shim.
  *
- * <p><b>Integrity is the resource.</b> While the worn suit has integrity it absorbs its Mark's share of every hit
- * ({@link IronManSuit#absorbShare()}; {@link IronManDamage}), 1:1 from integrity; at 0 the suit is disabled (no flight,
- * no abilities, heavy Slowness, dark visor) until a Suit Platform / Stark Gantry repairs it. The Mark 6 and Mark 7 also
+ * <p><b>Integrity is the resource.</b> v0.17.7 (user): the worn suit absorbs nothing -- its integrity drops by exactly the
+ * damage the wearer took ({@link IronManDamage#wearHull}; the Hulkbuster's shield soaks whole hits instead); at 0 the suit
+ * is disabled (no flight, no abilities, heavy Slowness, dark visor) until a Suit Platform / Stark Gantry repairs it. The Mark 6 and Mark 7 also
  * repair themselves out of combat ({@link IronManIntegrity}); the Hulkbuster only through its Replacement Pod.
  */
 public final class IronManEnergy {
@@ -258,7 +258,7 @@ public final class IronManEnergy {
 
 	/**
 	 * v0.16.7: one second of a worn Era I suit's reactor -- its own regen, or (standing on a complete Stark Gantry floor)
-	 * +{@link #GANTRY_CHARGE_PER_SECOND} and a 5/s repair. Public for the gametests.
+	 * +{@link #GANTRY_CHARGE_PER_SECOND} and a {@link #platformIntegrityPerSecond} repair (v0.17.7: 10/s). Public for the gametests.
 	 */
 	public static void rechargeStep(ServerPlayer player, IronManSuit suit) {
 		if (suit == null || !suit.hasReactor()) {
@@ -281,48 +281,73 @@ public final class IronManEnergy {
 	// ---------------- integrity ----------------
 
 	/**
-	 * v0.17.7 (user, Era I armour): the Mk I / Mk II / Mk III max integrity BEFORE v0.17.7 (700 / 850 / 1400; now 4000 /
-	 * 4500 / 5000). Integrity saved against those pools is scaled up proportionally (a half-wrecked suit stays half-wrecked)
-	 * -- on stacks by {@link #stackIntegrity}, in the worn pool by {@link #migrateHull}.
+	 * v0.17.7: every suit's max integrity in the last release (0.17.6). Integrity saved with no record of the max it was
+	 * written against (a stack without {@code SUIT_INTEGRITY_MAX}, a worn-pool entry without a {@link TonyStarkState#hullMax})
+	 * was written against these, and is rescaled proportionally to today's pool.
 	 */
 	public static final java.util.Map<String, Float> LEGACY_MAX_INTEGRITY = java.util.Map.of(
-			"mark_1", 700f, "mark_1_v2", 850f, "mark_iii", 1400f);
+			"mark_1", 700f, "mark_1_v2", 850f, "mark_iii", 1400f, "mark_4", 1600f, "mark_v", 500f,
+			"mark_2", 1000f, "mark_6", 2200f, "mark_vii", 2600f, "mark_9", 3200f, "mark_8", 4500f);
+
+	/**
+	 * v0.17.7: the Mk I / Mk II / Mk III pools during 0.17.7 testing (4000 / 4500 / 5000) -- a worn-pool entry marked in
+	 * {@link TonyStarkState#hullScaled} was written against these (stacks from then carry their own stamped max).
+	 */
+	public static final java.util.Map<String, Float> TESTING_MAX_INTEGRITY = java.util.Map.of(
+			"mark_1", 4000f, "mark_1_v2", 4500f, "mark_iii", 5000f);
+
+	/**
+	 * v0.17.7 (user, one armour system): {@code value} written against {@code writtenMax} (null = unknown: the 0.17.6 pool,
+	 * {@link #LEGACY_MAX_INTEGRITY}), brought onto today's max proportionally and clamped to [0, max] -- a Mk I saved at
+	 * 4000 / 4000 reads 600 / 600, a suit at 50% stays at 50%. Shared by stacks, the worn pool and the sentry / drone
+	 * entities' saved integrity.
+	 */
+	public static float rescale(String suitId, float value, Float writtenMax) {
+		float max = maxIntegrity(suitId);
+		Float from = writtenMax != null ? writtenMax : suitId == null ? null : LEGACY_MAX_INTEGRITY.get(suitId);
+		float v = from != null && from > 0f && Math.abs(from - max) > 1e-3f ? value * (max / from) : value;
+		return Math.max(0f, Math.min(max, v));
+	}
 
 	public static float stackIntegrity(net.minecraft.world.item.ItemStack stack, String suitId) {
 		Float v = stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY);
-		float max = maxIntegrity(suitId);
 		if (v == null) {
-			return max;
+			return maxIntegrity(suitId);
 		}
-		// v0.17.7: rescale a value stamped against a different max (absent = stamped before v0.17.7, i.e. the legacy pool)
-		Float stampedMax = stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX);
-		Float from = stampedMax != null ? stampedMax : suitId == null ? null : LEGACY_MAX_INTEGRITY.get(suitId);
-		float value = from != null && from > 0f && from != max ? v * (max / from) : v;
-		return Math.max(0f, Math.min(max, value));
+		// v0.17.7: rescale a value stamped against a different max (absent = stamped before v0.17.7, i.e. the 0.17.6 pool)
+		return rescale(suitId, v, stack.get(com.projecthero.mod.item.ModDataComponents.SUIT_INTEGRITY_MAX));
 	}
 
 	/**
-	 * v0.17.7 (user, Era I armour): scale the worn-pool integrity of the Mk I / Mk II / Mk III saved before v0.17.7 up to
-	 * the new pools, proportionally, once per suit ({@link TonyStarkState#hullScaled}). Any {@link #setIntegrity} marks
-	 * the suit as already on the new scale. Called every server tick from {@code IronManSuitTicker} (a no-op once done).
+	 * v0.17.7 (user, one armour system): bring every worn-pool integrity entry onto its suit's current max, proportionally,
+	 * once -- an entry is written against {@link TonyStarkState#hullMax} (recorded by {@link #setIntegrity}); one with no
+	 * record was written against the 0.17.6 pool, or (marked in {@link TonyStarkState#hullScaled}) the 0.17.7 testing pool.
+	 * Called every server tick from {@code IronManSuitTicker}; a few map reads once everything is current.
 	 */
 	public static void migrateHull(ServerPlayer player) {
 		TonyStarkState cur = TonyStark.state(player);
 		boolean pending = false;
-		for (String id : LEGACY_MAX_INTEGRITY.keySet()) {
-			pending |= cur.suitIntegrity.containsKey(id) && !cur.hullScaled.contains(id);
+		for (java.util.Map.Entry<String, Float> e : cur.suitIntegrity.entrySet()) {
+			Float written = cur.hullMax.get(e.getKey());
+			pending |= written == null || Math.abs(written - maxIntegrity(e.getKey())) > 1e-3f;
 		}
 		if (!pending) {
-			return; // nothing saved on the old scale (a value written since v0.17.7 is marked by setIntegrity)
+			return;
 		}
 		TonyStarkState s = cur.copy();
-		for (java.util.Map.Entry<String, Float> e : LEGACY_MAX_INTEGRITY.entrySet()) {
-			Float v = s.suitIntegrity.get(e.getKey());
-			if (v != null && s.hullScaled.add(e.getKey())) {
-				float max = maxIntegrity(e.getKey());
-				s.suitIntegrity.put(e.getKey(), Math.max(0f, Math.min(max, v * (max / e.getValue()))));
+		for (java.util.Map.Entry<String, Float> e : s.suitIntegrity.entrySet()) {
+			String id = e.getKey();
+			float max = maxIntegrity(id);
+			Float written = s.hullMax.get(id);
+			if (written == null && s.hullScaled.contains(id)) {
+				written = TESTING_MAX_INTEGRITY.get(id);
 			}
+			if (written == null || Math.abs(written - max) > 1e-3f) {
+				e.setValue(rescale(id, e.getValue(), written));
+			}
+			s.hullMax.put(id, max);
 		}
+		s.hullScaled.clear();
 		player.setAttached(ModAttachments.TONY_STARK_STATE, s);
 	}
 
@@ -358,7 +383,8 @@ public final class IronManEnergy {
 	}
 
 	public static float integrity(ServerPlayer player, String suitId) {
-		return TonyStark.state(player).suitIntegrity.getOrDefault(suitId, maxIntegrity(suitId));
+		// v0.17.7: never above today's max, even for the tick before migrateHull rescales an old entry
+		return Math.min(maxIntegrity(suitId), TonyStark.state(player).suitIntegrity.getOrDefault(suitId, maxIntegrity(suitId)));
 	}
 
 	public static float integrityFraction(ServerPlayer player, String suitId) {
@@ -368,9 +394,8 @@ public final class IronManEnergy {
 	public static void setIntegrity(ServerPlayer player, String suitId, float value) {
 		TonyStarkState s = TonyStark.state(player).copy();
 		s.suitIntegrity.put(suitId, Math.max(0f, Math.min(maxIntegrity(suitId), value)));
-		if (LEGACY_MAX_INTEGRITY.containsKey(suitId)) {
-			s.hullScaled.add(suitId); // v0.17.7: written on the new scale -- never migrate it again
-		}
+		s.hullMax.put(suitId, maxIntegrity(suitId)); // v0.17.7: written on today's scale (migrateHull rescales it if the max changes)
+		s.hullScaled.remove(suitId);
 		player.setAttached(ModAttachments.TONY_STARK_STATE, s);
 	}
 
@@ -379,23 +404,17 @@ public final class IronManEnergy {
 	}
 
 	/**
-	 * v0.17.7 (user, Era I armour): the Gantry repair rate of the big-pool Mk I / Mk II / Mk III ({@link IronManSuit#mirrorsDamage()},
-	 * 4000-5000 integrity): 25/s, so a wrecked one is back in ~3 minutes like the old 700-1400 pools at 5/s.
-	 */
-	public static final float MIRROR_SUIT_REPAIR_PER_SECOND = 25f;
-
-	/**
-	 * Integrity per second a docked suit repairs on a Suit Platform (and an Era I suit on the Gantry floor) -- a flat 5/s
-	 * for every mark (v0.15.20); v0.17.7: {@link #MIRROR_SUIT_REPAIR_PER_SECOND} for the Mk I / Mk II / Mk III.
+	 * Integrity per second a docked suit repairs on a Suit Platform (and an Era I suit on the Gantry floor). v0.17.7 (user,
+	 * one armour system): a flat 10/s for every suit ({@code IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND};
+	 * was 25/s for the Mk I-III and 5/s for the rest).
 	 */
 	public static float platformIntegrityPerSecond(IronManSuit suit) {
-		return suit == null ? 0f : suit.mirrorsDamage() ? MIRROR_SUIT_REPAIR_PER_SECOND
-				: com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND;
+		return suit == null ? 0f : com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity.REGEN_INTEGRITY_PER_SECOND;
 	}
 
 	/**
-	 * Integrity lost per point of ABSORBED damage (v0.16.1: the suit takes its Mark's share of a hit 1:1; the wearer
-	 * takes the rest). Kept as a named constant because Ultron's hull-damage bonus scales from it.
+	 * Integrity lost per point of damage the wearer takes (v0.17.7: 1:1). Kept as a named constant because Ultron's
+	 * hull-damage bonus scales from it.
 	 */
 	public static final float INTEGRITY_PER_DAMAGE = 1.0f;
 }

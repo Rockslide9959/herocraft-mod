@@ -34,8 +34,9 @@ public final class IronManSuitCompare {
 	/** One compared figure. Every one of them reads "higher is better". */
 	public enum Stat {
 		// v0.16.1 comic rework: no suit energy -- Energy / Charge / Regen are replaced by Absorb and Self-repair
+		// v0.17.7 (user, one armour system): no absorb share any more -- Armour (the full suit's points) replaces it
 		INTEGRITY("integrity"),
-		ABSORB("absorb"),
+		ARMOUR("armour"),
 		CONDITION("condition"),
 		MELEE("melee"),
 		REPAIR("self_repair"),
@@ -100,7 +101,7 @@ public final class IronManSuitCompare {
 	public static float value(IronManSuit suit, Stat stat, float energyFrac, float integrityFrac) {
 		return switch (stat) {
 			case INTEGRITY -> IronManEnergy.maxIntegrity(suit.id());
-			case ABSORB -> suit.absorbShare() * 100f;
+			case ARMOUR -> IronManComicText.armourTotals(suit)[0];
 			case CONDITION -> integrityFrac < 0 ? -1f : IronManUiLayout.clamp01(integrityFrac) * 100f;
 			case MELEE -> suit.strengthBonus();
 			case REPAIR -> suit.selfRepairPerSecond();
@@ -114,7 +115,8 @@ public final class IronManSuitCompare {
 		}
 		return switch (stat) {
 			case INTEGRITY -> String.valueOf(Math.round(v));
-			case ABSORB, CONDITION -> Math.round(v) + "%";
+			case ARMOUR -> String.valueOf(Math.round(v));
+			case CONDITION -> Math.round(v) + "%";
 			case MELEE -> trim(v); // v0.17.7 (user): the bare punch N (a weapon: its damage + N)
 			case REPAIR -> v <= 0f ? "--" : trim(v) + "/s";
 			case FLIGHT -> Math.round(v) + " b/s";

@@ -695,7 +695,8 @@ public class IronManDroneEntity extends Entity {
 			setStack(i, tag.contains(key) ? ItemStack.parseOptional(registryAccess(), tag.getCompound(key)) : ItemStack.EMPTY);
 		}
 		setEnergy(tag.getFloat("Energy"));
-		setIntegrity(tag.contains("Integrity") ? tag.getFloat("Integrity") : IronManEnergy.maxIntegrity(suitId()));
+		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
+		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		home = tag.contains("Home") ? GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("Home")).result().orElse(null) : null;
 		// a link never survives a reload: the suit flies home to its owner (or back to its platform)
 		setState(RETURNING);
@@ -715,6 +716,7 @@ public class IronManDroneEntity extends Entity {
 		}
 		tag.putFloat("Energy", energy);
 		tag.putFloat("Integrity", integrity);
+		tag.putFloat("IntegrityMax", IronManEnergy.maxIntegrity(suitId())); // v0.17.7
 		if (home != null) {
 			GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, home).result().ifPresent(t -> tag.put("Home", t));
 		}

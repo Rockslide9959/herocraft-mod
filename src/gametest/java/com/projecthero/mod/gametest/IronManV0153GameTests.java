@@ -121,9 +121,10 @@ public class IronManV0153GameTests implements FabricGameTest {
 			h.assertFalse(IronManSuitUpManager.inTransition(p), "the suit-up finishes");
 			h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_6"), "with the suit on");
 			h.assertFalse(IronManDamage.suitUpImmune(p), "the immunity ends with it");
-			// v0.16.1: a worn suit absorbs its share of the hit (the rest is reissued), so "hits land again" = integrity wears
+			// v0.17.7 (user, one armour system): the hit lands (ALLOW_DAMAGE lets it through) and wears the suit by what is taken
+			h.assertTrue(IronManDamage.onAllowDamage(p, p.damageSources().generic(), 5f), "hits land again");
 			float before = IronManEnergy.integrity(p, "mark_6");
-			IronManDamage.onAllowDamage(p, p.damageSources().generic(), 5f);
+			IronManDamage.wearHull(p, p.damageSources().generic(), 5f);
 			h.assertTrue(IronManEnergy.integrity(p, "mark_6") < before, "hits reach the suit again");
 		});
 	}
@@ -187,13 +188,12 @@ public class IronManV0153GameTests implements FabricGameTest {
 		for (String id : FLYING_MARKS) {
 			ServerPlayer p = suited(h, id);
 			float max = IronManEnergy.maxIntegrity(id);
-			float share = IronManSuits.byId(id).absorbShare();
 			DamageSource hit = p.damageSources().generic();
-			// v0.17.7 (user): the Mk I / Mk III absorb nothing -- the hit lands untouched (integrity is worn in actuallyHurt)
-			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f) == IronManSuits.byId(id).mirrorsDamage(),
-					id + ": the hit is cancelled and the unabsorbed rest reissued (a Mk I / III lets it through)");
-			h.assertTrue(Math.abs(IronManEnergy.integrity(p, id) - (max - 10f * share)) < 1e-3f,
-					id + ": 10 damage = " + (10f * share) + " integrity, got " + (max - IronManEnergy.integrity(p, id)));
+			// v0.17.7 (user, one armour system): nothing absorbed -- the hit lands untouched (integrity is worn in actuallyHurt)
+			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit lands untouched");
+			h.assertTrue(IronManEnergy.integrity(p, id) == max, id + ": nothing comes off before it lands");
+			h.assertTrue(IronManDamage.wearHull(p, hit, 10f) == 10f && Math.abs(IronManEnergy.integrity(p, id) - (max - 10f)) < 1e-3f,
+					id + ": 10 damage taken = 10 integrity, got " + (max - IronManEnergy.integrity(p, id)));
 			float after = IronManEnergy.integrity(p, id);
 			IronManDamage.onDamageTaken(p, hit, 10f);
 			h.assertTrue(IronManEnergy.integrity(p, id) == after, id + ": onDamageTaken no longer wears integrity");

@@ -82,9 +82,9 @@ public final class UltronCombat {
 		if (suitId == null) {
 			return;
 		}
-		// v0.16.1: the suit only soaks its Mark's share of a hit now -- Ultron wears that share 10% harder
+		// Ultron wears the hull 10% harder than the hit (v0.17.7: hullShare is 1 for every suit)
 		com.projecthero.mod.ironman.suit.IronManSuit worn = com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
-		float share = com.projecthero.mod.ironman.IronManDamage.hullShare(worn); // v0.17.7: 1 for the Mk I / II / III
+		float share = com.projecthero.mod.ironman.IronManDamage.hullShare(worn);
 		float extra = (float) (amount * share * IronManEnergy.INTEGRITY_PER_DAMAGE * UltronConfig.damage().ironManDrainBonus);
 		if (extra > 0f) {
 			IronManEnergy.damageIntegrity(player, suitId, extra);

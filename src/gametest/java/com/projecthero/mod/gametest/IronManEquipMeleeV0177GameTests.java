@@ -134,25 +134,25 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 	public void equippingByHandActivatesTheSuitAndRemovalDeactivates(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		IronManHandEquip.tick(p); // the watcher has seen the player (bare)
-		IronManEnergy.setIntegrity(p, "mark_iii", 5000f);
-		// four Mk III pieces that came off a suit at 2500 integrity, put into the armour slots by hand (InventoryMenu 5..8)
+		IronManEnergy.setIntegrity(p, "mark_iii", 900f);
+		// four Mk III pieces that came off a suit at 450 integrity, put into the armour slots by hand (InventoryMenu 5..8)
 		for (int i = 0; i < 4; i++) {
 			ItemStack s = piece("mark_iii", TYPES[i]);
-			IronManEnergy.stampStack(s, 600f, 2500f);
+			IronManEnergy.stampStack(s, 600f, 450f);
 			Slot slot = p.inventoryMenu.getSlot(5 + i);
 			h.assertTrue(slot.mayPlace(s), TYPES[i] + ": its armour slot takes it");
 			slot.setByPlayer(s);
 		}
 		h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_iii"), "the whole Mk III is on");
 		IronManSuitTicker.tick(p);
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 2500f) < 0.01f,
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 450f) < 0.01f,
 				"the suit adopted the integrity its pieces carry: " + IronManEnergy.integrity(p, "mark_iii"));
 		h.assertTrue("mark_iii".equals(TonyStark.activeSuitId(p)), "it is the active suit");
 		var atk = p.getAttribute(Attributes.ATTACK_DAMAGE);
 		h.assertTrue(atk.getModifier(IronManPassives.meleeModifierId()) != null, "the suit is online: its melee is on");
 		h.assertTrue(p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) != null, "and its full-suit Resistance I");
 		// it takes damage, then comes off by hand piece by piece (shift-click out of the armour slots)
-		IronManEnergy.setIntegrity(p, "mark_iii", 2000f);
+		IronManEnergy.setIntegrity(p, "mark_iii", 400f);
 		IronManSuitTicker.tick(p); // keeps the worn pieces stamped
 		for (int i = 0; i < 4; i++) {
 			Slot slot = p.inventoryMenu.getSlot(5 + i);
@@ -167,11 +167,11 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 		for (ItemStack s : p.getInventory().items) {
 			if (s.getItem() instanceof IronManArmorItem) {
 				Float carried = s.get(ModDataComponents.SUIT_INTEGRITY);
-				h.assertTrue(carried != null && Math.abs(carried - 2000f) < 0.01f, "a removed piece carries the suit's 2000: " + carried);
+				h.assertTrue(carried != null && Math.abs(carried - 400f) < 0.01f, "a removed piece carries the suit's 400: " + carried);
 			}
 		}
-		// worn again by hand later: the 2000 comes back from the pieces even if the pool moved meanwhile
-		IronManEnergy.setIntegrity(p, "mark_iii", 5000f);
+		// worn again by hand later: the 400 comes back from the pieces even if the pool moved meanwhile
+		IronManEnergy.setIntegrity(p, "mark_iii", 900f);
 		for (int i = 0; i < 4; i++) {
 			int idx = -1;
 			for (int j = 0; j < p.getInventory().items.size(); j++) {
@@ -183,7 +183,7 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 		}
 		h.assertTrue(IronManArmor.wearingFullSuit(p, "mark_iii"), "shift-click puts all four back on");
 		IronManSuitTicker.tick(p);
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 2000f) < 0.01f, "2000 again: " + IronManEnergy.integrity(p, "mark_iii"));
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_iii") - 400f) < 0.01f, "400 again: " + IronManEnergy.integrity(p, "mark_iii"));
 		h.assertTrue(countPieces(p, "mark_iii") == 4, "still exactly four pieces");
 		h.succeed();
 	}

@@ -17,17 +17,12 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * Iron Man suit damage rules + suit integrity.
  *
- * <p><b>v0.16.1 comic rework (explicit user design): the suit ABSORBS its Mark's share of every hit while it has
- * integrity</b> ({@link IronManSuit#absorbShare()}: Mark 1 20%, Mark 1 V2 25%, Mark 2 30%, Mark 3 35%, Hydro 40%, Stealth
- * 30%, Centurion 45%, Space 50%, Hulkbuster 60%). That portion is removed from the hit the wearer takes and comes off the
- * suit's integrity instead, 1:1 ({@link #absorb}); a hit bigger than what is left of the integrity lands the rest on the
- * wearer. Ultron's hits still wear the hull 10% harder ({@code UltronCombat.drainSuit}). At 0 integrity the suit is
- * disabled ({@link IronManIntegrity}) -- it absorbs nothing until repaired. The v0.15.3 / v0.15.9 "integrity bleeds the
- * whole hit while the wearer takes it in full" rule is gone.
- *
- * <p><b>v0.17.7 (user): the Mk I / Mk II / Mk III absorb nothing</b> ({@link IronManSuit#mirrorsDamage()}): diamond armour
- * + Resistance I, the wearer takes every hit normally, and integrity (4000 / 4500 / 5000) drops by exactly the final damage
- * the wearer took ({@link #wearHull}).
+ * <p><b>v0.17.7 (user): one armour system for every suit</b> ({@link IronManSuit#mirrorsDamage()}). The suit absorbs
+ * nothing: the wearer takes every hit normally, after the suit's armour / toughness and its Resistance (I; II in the Mk IX),
+ * and integrity drops by exactly the final damage the wearer took ({@link #wearHull}). At 0 integrity the suit is disabled
+ * ({@link IronManIntegrity}) until repaired. Ultron's hits still wear the hull 10% harder ({@code UltronCombat.drainSuit}).
+ * The one exception is the Hulkbuster: its {@link HulkbusterShield} soaks every hit itself and the pilot takes none. (The
+ * v0.16.1 per-suit absorb shares -- Mk I 20% ... Hulkbuster 60% -- are gone.)
  *
  * <p>Outgoing (also here, one cancel-and-reissue): the Hulkbuster's x1.5 (v0.17.7 (user): the Mk IV Hydro's old x1.5
  * underwater is gone -- its moves deal the user's own numbers) on bosses and the Hulk, plus the comic kit's own marks (JARVIS-scanned targets, the Stealth Marked
@@ -138,7 +133,7 @@ public final class IronManDamage {
 			com.projecthero.mod.ironman.ability.IronManMark9.onFireShrugged(player, source, amount); // v0.16.7: the heat sink
 			return false;
 		}
-		// v0.17.7 (user): the Mk V's Cloak counts every hit's full size (before the suit soaks its share) toward its 20
+		// v0.17.7 (user): the Mk V's Cloak counts every hit's full size (before armour) toward its 20
 		com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.onIncoming(player, source, amount);
 		// v0.16.1: the comic Energy Shields / Hydraulic Brace (a share of the hit is stopped outright)
 		float factor = IronManComicState.incomingFactor(player, suit, source);
@@ -152,12 +147,13 @@ public final class IronManDamage {
 			IronManIntegrity.markCombat(player);
 			return false;
 		}
-		// v0.16.1: the suit absorbs its share of what is left, from integrity
-		float landed = absorb(player, suit, source, scaled * factor);
+		// v0.17.7 (user): no absorb share any more -- what is left lands on the wearer (armour + Resistance apply as for anyone)
+		// and its final size comes off integrity in wearHull (LivingEntityIronManHullMixin)
+		float landed = scaled * factor;
 		if (landed < 0.05f && amount > 0f) {
 			IronManFaceplate.autoClose(player);
 			IronManIntegrity.markCombat(player);
-			return false; // fully soaked by the suit / shield
+			return false; // fully stopped by a shield / brace
 		}
 		return settle(player, source, amount, landed);
 	}
@@ -171,32 +167,6 @@ public final class IronManDamage {
 		return false;
 	}
 
-	/**
-	 * v0.16.1: the integrity absorption. Takes the worn suit's {@link IronManSuit#absorbShare()} of {@code amount} off its
-	 * integrity (1:1, never more than it has left) and returns what lands on the wearer. A disabled suit (0 integrity)
-	 * absorbs nothing. Falls, starvation, drowning, suffocation, the world border and /kill are never absorbed. Public so
-	 * the gametests can drive it (mock players never fire the damage events).
-	 */
-	public static float absorb(ServerPlayer player, IronManSuit suit, DamageSource source, float amount) {
-		if (amount <= 0f || suit == null || !absorbable(source)) {
-			return amount;
-		}
-		float integrity = IronManEnergy.integrity(player, suit.id());
-		if (integrity <= 0f) {
-			return amount;
-		}
-		float share = Math.max(0f, Math.min(1f, suit.absorbShare()));
-		float soaked = Math.min(integrity, amount * share);
-		if (soaked <= 0f) {
-			return amount;
-		}
-		IronManEnergy.setIntegrity(player, suit.id(), integrity - soaked);
-		if (integrity - soaked <= 0f) {
-			onIntegrityFailed(player, suit);
-		}
-		return amount - soaked;
-	}
-
 	/** The suit just hit 0 integrity: the power-fail sound, the red action-bar line and the disabled-suit rules. */
 	private static void onIntegrityFailed(ServerPlayer player, IronManSuit suit) {
 		ServerLevel level = (ServerLevel) player.level();
@@ -208,12 +178,13 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * v0.17.7 (user, Era I armour): the Mk I / Mk II / Mk III ({@link IronManSuit#mirrorsDamage()}) absorb nothing -- the
+	 * v0.17.7 (user, one armour system): every suit but the Hulkbuster ({@link IronManSuit#mirrorsDamage()}) absorbs nothing -- the
 	 * wearer takes the hit normally and the suit's integrity drops by exactly the damage the wearer took. {@code taken} is
 	 * the FINAL damage, after armour and Resistance / Protection ({@code LivingEntityIronManHullMixin} calls this at the
 	 * return of {@code getDamageAfterMagicAbsorb}, inside {@code actuallyHurt}); absorption hearts count as damage taken.
 	 * Never below 0; at 0 the usual disabled-suit rules. Falls, starvation, drowning, suffocation, the border and /kill
-	 * never wear it. Returns the integrity lost. Public for the gametests.
+	 * never wear it. Returns the integrity lost. Public for the gametests. A working full Hulkbuster never gets here (its
+	 * shield cancels the hit first); a partial or shield-less one is worn like any other suit.
 	 */
 	public static float wearHull(ServerPlayer player, DamageSource source, float taken) {
 		if (taken <= 0f || !absorbable(source) || !TonyStark.hasPower(player)) {
@@ -221,7 +192,7 @@ public final class IronManDamage {
 		}
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || !suit.mirrorsDamage() || !IronManArmor.hasChestplate(player, suitId)) {
+		if (suit == null || !IronManArmor.hasChestplate(player, suitId)) {
 			return 0f;
 		}
 		float integrity = IronManEnergy.integrity(player, suitId);
@@ -238,11 +209,12 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * The share of a hit (after armour) that comes off the worn suit's integrity: 1 for the {@link IronManSuit#mirrorsDamage()}
-	 * suits (it takes what you take), else its absorb share. For predictions (the JARVIS scan) and Ultron's harder drain.
+	 * The share of a hit (after armour) that comes off the worn suit's integrity: 1 for every suit since v0.17.7 -- the
+	 * {@link IronManSuit#mirrorsDamage()} suits lose what you take, the Hulkbuster's shield soaks the whole hit. For
+	 * predictions (the JARVIS scan) and Ultron's harder drain.
 	 */
 	public static float hullShare(IronManSuit suit) {
-		return suit == null ? 0f : suit.mirrorsDamage() ? 1f : Math.max(0f, Math.min(1f, suit.absorbShare()));
+		return suit == null ? 0f : 1f;
 	}
 
 	/** What the suit's integrity may soak: everything but the "no armour helps" environmental sources. */
@@ -287,8 +259,7 @@ public final class IronManDamage {
 	}
 
 	/**
-	 * A hit has landed on the player ({@code AFTER_DAMAGE}). v0.16.1: integrity was already taken in {@link #absorb}; this
-	 * only seals an open faceplate and starts the combat clock. Public so the gametests can drive it.
+	 * A hit has landed on the player ({@code AFTER_DAMAGE}). Integrity is taken in {@link #wearHull}; this only seals an open faceplate and starts the combat clock. Public so the gametests can drive it.
 	 */
 	public static void onDamageTaken(ServerPlayer player, DamageSource source, float taken) {
 		if (taken <= 0f || !TonyStark.hasPower(player)) {
