@@ -256,7 +256,7 @@ public class IronManV01511GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void flightSpeedsAreExactBlocksPerSecond(GameTestHelper h) {
-		// v0.16.1 comic rework: per-mark cruise / sprint speeds (the Hulkbuster has no sprint flight)
+		// v0.16.1 comic rework: per-mark cruise / sprint speeds
 		check(h, IronManSuits.MARK_1_V2, 12.0, 18.0);
 		check(h, IronManSuits.MARK_2, 25.0, 40.0); // v0.17.7 (user): the Mk VI moveset -- the Mk III +25%
 		check(h, IronManSuits.MARK_III, 15.0, 30.0); // v0.17.7 (user): 15 / 30
@@ -264,7 +264,7 @@ public class IronManV01511GameTests implements FabricGameTest {
 		check(h, IronManSuits.MARK_V, 20.0, 34.0);
 		check(h, IronManSuits.MARK_6, 20.0, 40.0); // v0.17.7 (user): the Mk VII moveset flies 20 / 40
 		check(h, IronManSuits.MARK_VII, 24.0, 44.0);
-		check(h, IronManSuits.MARK_8, 10.0, 10.0);
+		check(h, IronManSuits.MARK_8, 15.0, 25.0); // v0.17.7 (user): the Hulkbuster flies 15 / 25
 		// the Mark 1 glide: 8 b/s, no sprint flight
 		h.assertTrue(Math.abs(measuredSpeed(IronManSuits.MARK_1, true) - 8.0) < 0.05, "Mark 1 glide still 8 b/s");
 		h.succeed();
