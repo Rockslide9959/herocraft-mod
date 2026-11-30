@@ -851,7 +851,8 @@ public final class IronManHud {
 		String key = VanillaHud.keyLabel(slot);
 		if (shift) {
 			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
-			VanillaHudExtras.icon(s, i, new ItemStack(fold != null ? fold.packedItem().get() : attacheIcon ? IronManItems.STARK_ATTACHE : IronManItems.SUIT_CRATE));
+			VanillaHudExtras.icon(s, i, fold != null ? new ItemStack(fold.packedItem().get())
+					: attacheIcon ? com.projecthero.mod.ironman.item.StarkAttacheItem.display(suitId) : new ItemStack(IronManItems.SUIT_CRATE)); // v0.17.7: Mk V colours
 			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
 			// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker (cloaked: the decloak), filling over the picker hold
 			boolean mk5Pick = com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suitId);

@@ -1100,5 +1100,13 @@
         0.8
       ]
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "projecthero:attache_mk5": 1
+      },
+      "model": "projecthero:item/stark_attache_mk5"
+    }
+  ]
 }

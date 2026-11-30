@@ -159,6 +159,13 @@ public class IronManSuitPlatformBlock extends BaseEntityBlock {
 		if (!(level.getBlockEntity(pos) instanceof IronManSuitPlatformBlockEntity be)) {
 			return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 		}
+		if (stack.getItem() instanceof com.projecthero.mod.ironman.item.StarkAttacheItem) {
+			// v0.17.7 (user): the folded Mk III / Mk V is set down and racked by the platform's arms
+			if (!level.isClientSide() && player instanceof ServerPlayer sp) {
+				rackAttache(level, pos, be, sp, hand, stack);
+			}
+			return ItemInteractionResult.sidedSuccess(level.isClientSide());
+		}
 		if (IronManSuitPlatformBlockEntity.platformForm(stack) != null) { // v0.14.30: the case unfolds onto the rack (v0.16.7: any Era II packed item)
 			if (!level.isClientSide()) {
 				unfoldCase(level, pos, be, player, stack);
@@ -208,6 +215,33 @@ public class IronManSuitPlatformBlock extends BaseEntityBlock {
 		} else {
 			player.displayClientMessage(Component.translatable("message.projecthero.suit_platform.uplink_refused").withStyle(ChatFormatting.RED), true);
 		}
+	}
+
+	/**
+	 * v0.17.7 (user): rack a Stark attache case (the folded Mk III / Mk V) -- it leaves the hand, the arms pick it up, unfold
+	 * it and clamp the pieces on ({@link PlatformAttacheIntake}). Refused, with the reason, while the platform is busy, holds a
+	 * suit, or the case is someone else's / empty, or while this player is mid fold / unfold. Public for the gametests.
+	 */
+	public static boolean rackAttache(Level level, BlockPos pos, IronManSuitPlatformBlockEntity be, ServerPlayer player,
+			InteractionHand hand, ItemStack caseStack) {
+		if (com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player)) {
+			player.displayClientMessage(Component.translatable("message.projecthero.suit_platform.attache_busy_you")
+					.withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		String suitId = com.projecthero.mod.ironman.ability.era1.EraOneAttache.suitId(caseStack);
+		String why = be.storeAttache(player, caseStack);
+		if (why != null) {
+			player.displayClientMessage(Component.translatable(why).withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		player.swing(hand, true);
+		com.projecthero.mod.ironman.suit.IronManSuit suit = suitId == null ? null : com.projecthero.mod.ironman.suit.IronManSuits.byId(suitId);
+		Component name = suit == null ? caseStack.getHoverName() : Component.translatable(suit.nameKey());
+		player.displayClientMessage(Component.translatable("message.projecthero.suit_platform.attache_racking", name)
+				.withStyle(ChatFormatting.AQUA), true);
+		return true;
 	}
 
 	/** v0.14.30: unfold a Mark 5 Suitcase into its armour on this platform, with feedback either way. */

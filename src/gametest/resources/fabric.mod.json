@@ -272,6 +272,7 @@
       "com.projecthero.mod.gametest.EraOneMk3GameTests",
       "com.projecthero.mod.gametest.EraOneMk4GameTests",
       "com.projecthero.mod.gametest.EraOneMk3AttacheAnimGameTests",
+      "com.projecthero.mod.gametest.IronManAttachePlatformGameTests",
       "com.projecthero.mod.gametest.NovaGameTests",
       "com.projecthero.mod.gametest.SpawnCallingGameTests",
       "com.projecthero.mod.gametest.GhostRiderGameTests",

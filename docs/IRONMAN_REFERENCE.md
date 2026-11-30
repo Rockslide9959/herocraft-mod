@@ -2751,6 +2751,29 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
     completed = the fold plays with both keys released, a press mid-fold changes nothing, packs at the end, the clock runs the end
     beat then stops; `abortFold` leaves the suit on, once). `EraOneMk3GameTests` attache test: not the FULL suit at 1.5 s.
   * Films / stills: `docs/screenshots/v0177/ironman_mk3_attache2` (round 2); the first round's are in `ironman_mk3_attache`.
+* **Attache case onto a Suit Platform** (v0.17.7 user: "the player should drop the armour on the floor and arms from the suit
+  platform should pick up with armour, unfold it and place the parts 1 by 1"). Right-click (not sneaking) a Suit Platform with a
+  `stark_attache` -> `IronManSuitPlatformBlock.rackAttache` -> `IronManSuitPlatformBlockEntity.storeAttache`. The four stamped
+  stacks move onto the rack and the case is used up IN THAT TICK (saved with the BE, dropped with it if the block breaks -- no
+  loss / dupe); the rack stays `locked()` (`intaking()`) until the animation ends, so it can't be called, deployed, gantried or
+  emptied meanwhile. Refusals (action bar, nothing moves): busy (packing / unpacking / intaking), already holds a suit, someone
+  else's case, empty case, or the player is mid fold / unfold. Timetable `fabricator.PlatformAttacheIntake` (114 ticks, 5.7 s):
+  set down on the pad front 0-10, arms rise and grip 10-22, lift to chest height 22-34, split open (halves swing 90 degrees,
+  the suit glowing inside) 34-44, each arm stands its half on a front pad corner 44-54, then four 12-tick windows (boots,
+  legs, chest, helmet; arm +1 boots / chest, -1 legs / helmet): reach into the half, grip, carry it up (the carried piece grows
+  40% -> 100%), clamp on at 75% (`placeAt`: server sparks, clamp + weld hiss), let go; 102-114 the halves close and sink into the
+  pad, arms fold away. The BE saves the intake's AGE (`IntakeAge`), resolved against the clock on first use, so a chunk unloaded
+  mid-way resumes where it was; the client gets the same age in the update tag. Renderer: `IronManSuitPlatformRenderer.renderIntake`
+  in the FACING frame (not the spin frame -- the FACING-frame gotcha), the welding arms (`StarkGantryRenderer.drawWeldingArm`),
+  the case via `client.ironman.AttacheCaseRender` (the prop's models), the rack showing only `placed` slots. Tests:
+  `IronManAttachePlatformGameTests`. Films: `docs/screenshots/v0177/attache_platform/`.
+* **Mk V case colours** (v0.17.7 user: "match the colours of the mark 5 suitcase to the mark 5 itself, match the colours in the
+  animation aswell"). Same item, picked by the case's suit id: `StarkAttacheItem.isMk5` -> client item property
+  `projecthero:attache_mk5` -> override `item/stark_attache_mk5` (held, dropped, framed, GUI). `textures/item/stark_attache_mk5.png`
+  and the three `stark_attache_mk5*` models come from `gen_stark_attache_model.js` (the Mk III art recoloured from
+  `armor/mark_v.png` + glowmask: red body -> gunmetal navy, gold -> steel blue, arc blue -> the Mk V red glow). `Mk3AttacheProp`
+  draws every frame (case, halves, handle, arc light, chest chips, origami panels) from `tex()` / `stack()` per player
+  (`mk5For`: the worn suit, else the case in hand); the HUD Shift+C icon and the platform intake follow it too. The Mk III stays red-gold.
 * **C key:** `e1mk3_turbo_ram` is HOLD with no kit cooldown / energy and in `IronManComicMoves.skipsEnergyGate`; `ramOrOverload`
   checks and pays each half itself and always returns false to the router (Mk I / Mk II pattern). HUD: the C cell fills over the hold,
   the overload's cooldown rides the lower bar, the Alt row reads "Turbo Ram / hold: Reactor Overload"; the Shift+C cell shows the
