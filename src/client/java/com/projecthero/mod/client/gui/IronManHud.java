@@ -240,10 +240,7 @@ public final class IronManHud {
 			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.vanilla.ironman.reactor_exact", Math.round(en), Math.round(cap))
 					.getString(), dim));
 		}
-		if (!mk1 && !suit.mirrorsDamage()) { // v0.17.7 (user): "remove abs 30% from the HUD"; the Mk I / II / III absorb nothing
-			notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.absorb", Math.round(suit.absorbShare() * 100f))
-					.getString(), dim));
-		}
+		// v0.17.7 (user, with a screenshot of "abs 15%": "remove that for all armour huds"): no absorb share on any suit's HUD
 		if (reactor && !brownout && !low) {
 			if (com.projecthero.mod.ironman.ability.IronManSpaceBoost.boosting(player)) {
 				notes.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.boost_drain").getString(), IronManGui.GOLD));
