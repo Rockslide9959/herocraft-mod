@@ -534,7 +534,7 @@ public class IronManRound2GameTests implements FabricGameTest {
 	}
 
 	/** v0.17.7: the suits worn skin-tight from PlanetMinecraft skins (client.ironman.IronManSkinSuits, bar mark_1_v2's shared rig). */
-	private static final Set<String> SKIN_TIGHT = Set.of("mark_1", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6");
+	private static final Set<String> SKIN_TIGHT = Set.of("mark_1", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9");
 
 	/**
 	 * v0.17.7 round 2 (user: "you broke the faceplates ... they look flat, theyre missing the mat, they are bigger than the players

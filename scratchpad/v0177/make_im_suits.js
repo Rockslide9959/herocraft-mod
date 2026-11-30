@@ -32,6 +32,14 @@
 //                                    https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/  (file 19463778,
 //                                    image https://static.planetminecraft.com/files/resource_media/skin/model-25-19463778.png,
 //                                    sha256 2a2cf697...1ce2b8). mark_2_neoclassic_original.png is no longer used; kept for history.
+// v0.17.7 Mk VIII Space / Mk IX Inferno skins (user picked them explicitly; both Steve = wide arms, checked: arm column 4 painted):
+//   mark_vii_deepspace_original.png "Iron Man Model 45 - Deep Space Armor" (Steve)
+//                                    https://www.planetminecraft.com/skin/iron-man-model-45-deep-space-armor/  (file 19463811,
+//                                    sha256 20ca0bfc...882790). Cream lights: eyes, reactor, soles, four back thrusters, arm sides.
+//   mark_9_model42_original.png    "Iron Man Model 42" (Steve; the file is the page's "model-42-revamp")
+//                                    https://www.planetminecraft.com/skin/iron-man-model-42-6824167/  (file 19463781,
+//                                    sha256 667c26dd...6e8473). Black + gold; pink-cored red lights on the eyes, reactor, body /
+//                                    arm / leg sides -- they glow lava-orange (the Mk IX's lights are orange, IronManSuitGlowLayer).
 // The Mk II (mark_1_v2) has no PMC skin of its own: it is mark1_original.png recoloured into mark3_original.png's golds.
 //
 // Mapping (the user's names -> the mod's suits; item / suit ids unchanged):
@@ -43,6 +51,8 @@
 //   "Stealth Armour"          -> mark_v    (Mk V Stealth; round 2, widened to regular arms)
 //   "mark 2"                  -> mark_1_v2 (Mk II Golden Avenger; round 2, the Mk I in the Mk III's golds, Mk I rig)
 //   "Mark 7 Silver Centurion" -> mark_6    (Mk VII Silver Centurion: the mark_6 id)
+//   Mk VIII Space             -> mark_vii  (Deep Space Armor skin; was the LAYERED Era II concept rig)
+//   Mk IX Inferno             -> mark_9    ("nether armour": the Model 42 skin; was the LAYERED Era II concept rig)
 //   Hulkbuster                -> the Hulkbuster body (textures/armor/hulkbuster_body.png, the player-shaped GeckoLib body at
 //                                Hulkbuster scale; its geo already maps every part onto the 64x64 skin layout, both layers)
 //
@@ -112,6 +122,10 @@ const SUITS = [
 	{ src: 'mark_2_pentagon', set: 'mark_2', palms: true }, // v0.17.7 Mk VI round: the Pentagon Armor skin (was mark_2_neoclassic)
 	{ src: 'mark7_centurion', set: 'mark_6', palms: true },
 	{ src: 'mark_v_stealth', set: 'mark_v', palms: true, slim: true, glow: 'red' },
+	// v0.17.7 Mk VIII / Mk IX skins: their lights sit all over the suit (back thrusters, arm / leg / body sides), so the light test runs
+	// on the whole skin (anywhere: true) -- only the skins' light colours pass it
+	{ src: 'mark_vii_deepspace', set: 'mark_vii', palms: true, anywhere: true },
+	{ src: 'mark_9_model42', set: 'mark_9', palms: true, anywhere: true, glow: 'lava' },
 ];
 
 // ---------------------------------------------------------------- skin layout
@@ -201,17 +215,24 @@ const PALM_WHITE = [205, 240, 255, 255], PALM_RED = [235, 40, 30, 255];
  * @param only if given, the texels that may glow (x,y keys) -- the Mk II's lights are exactly the Mk I's, so its gold highlights
  *        (which pass bright()) never light up
  */
-function glowmask(t, palms, kind, only) {
+// the Mk IX Inferno skin's lights: red rings (255,50,39) round pink cores (255,159,154); they glow LAVA orange (the user's Mk IX rule:
+// its lights are orange) -- the ring as molten orange, the core as a hot yellow-orange
+const lavaLight = ([r, g, b, a]) => a > 0 && r > 230 && g < 170 && b < 170;
+const lavaColour = c => c[1] > 100 ? [255, 196, 110] : [255, 92, 18];
+const PALM_LAVA = [255, 150, 50, 255];
+
+function glowmask(t, palms, kind, only, anywhere) {
 	const g = new Img(64, 64);
 	let n = 0;
-	const red = kind === 'red';
+	const red = kind === 'red', lava = kind === 'lava';
 	const areas = red ? GLOW_AREAS.concat(RED_AREAS) : GLOW_AREAS;
 	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 		const c = t.get(x, y);
-		const lit = only ? only.has(x + ',' + y) : areas.some(r => inRect(x, y, r)) && (red ? redLight(c) : bright(c));
-		if (lit) { g.set(x, y, [c[0], c[1], c[2], 255]); n++; }
+		const inArea = anywhere ? used(x, y) : areas.some(r => inRect(x, y, r));
+		const lit = only ? only.has(x + ',' + y) : inArea && (red ? redLight(c) : lava ? lavaLight(c) : bright(c));
+		if (lit) { g.set(x, y, lava ? lavaColour(c).concat([255]) : [c[0], c[1], c[2], 255]); n++; }
 	}
-	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red ? PALM_RED : PALM_WHITE); n++; }
+	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red ? PALM_RED : lava ? PALM_LAVA : PALM_WHITE); n++; }
 	return { g, n };
 }
 
@@ -417,7 +438,7 @@ for (const s of SUITS) {
 	const original = load(path.join(SRC, s.src + '_original.png'));
 	const src = s.slim ? slimToWide(original) : original;
 	const { t, counts } = suitTexture(src, !!s.dome);
-	const { g, n } = glowmask(t, s.palms, s.glow);
+	const { g, n } = glowmask(t, s.palms, s.glow, null, !!s.anywhere);
 	if (s.set === 'mark_1') mk1Lights = new Set(Object.keys(litTexels(g)));
 	t.save(path.join(RES, 'textures/armor', s.set + '.png'));
 	g.save(path.join(RES, 'textures/armor', s.set + '_glowmask.png'));

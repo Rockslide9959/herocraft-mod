@@ -2954,6 +2954,25 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
 | Stealth Armour | Mk V Stealth (`mark_v`) | "Iron Man - Model 6 \|\| Stealth Suit" (URL `iron-man-model-10-marvel-inspired-skin`), Alex skin widened (round 2) |
 | Mark 7 Silver Centurion | Mk VII Silver Centurion (`mark_6`) | Iron Man Model 7 - Silver Centurion |
 | Hulkbuster | the Hulkbuster body (`hulkbuster_body.png`) | Iron Man Model 13 |
+| Mk VIII Space | Mk VIII Space (`mark_vii`) | Iron Man Model 45 - Deep Space Armor (Mk VIII / Mk IX round) |
+| Mk IX Inferno ("nether armour") | Mk IX Inferno (`mark_9`) | Iron Man Model 42 (Mk VIII / Mk IX round) |
+
+* **Mk VIII / Mk IX skins (v0.17.7, user picked both).** Originals, untouched: `im_skins/mark_vii_deepspace_original.png`
+  (https://www.planetminecraft.com/skin/iron-man-model-45-deep-space-armor/, file 19463811) and `im_skins/mark_9_model42_original.png`
+  (https://www.planetminecraft.com/skin/iron-man-model-42-6824167/, file 19463781 "model-42-revamp"); both Steve (wide arms), fetched
+  in a browser tab (Cloudflare). Both suits left the LAYERED Era II concept rig and are ordinary skin suits now: `make_im_suits.js`
+  rewrites `geo/mark_vii` / `geo/mark_9` to the skin-tight rig (exact skin head + hat, thin plate drawn only while lifted), they joined
+  `IronManSkinSuits.SETS` (slim-wearer arm squeeze, skin-head / plate rules), first person uses `SKIN_ARM`, and `PLATE_SETS` in
+  `make_im_battle_damage.js` (re-run: only the `mark_vii` / `mark_9` atlases changed). Their lights sit all over the skin, so the
+  glow test runs on the whole skin (`anywhere`): Mk VIII = the cream eyes, reactor, soles, four back thrusters and the arm-side lights;
+  Mk IX = every red-ringed pink light (eyes, reactor, body / arm / leg sides) mapped to **lava orange** (ring 255,92,18, core
+  255,196,110; palms 255,150,50 -- the Mk IX's lights stay orange, `IronManSuitGlowLayer.ORANGE_GLOW`). The 16 px item icons are
+  hand-drawn (`icons_v0167.js`), not derived from the textures, so they were not changed. Previews: `ironman_suits/mark_vii_original_vs_suit.png`,
+  `mark_9_original_vs_suit.png`, `ironman_faceplates/mark_vii_faceplate.png` / `mark_9_faceplate.png`, refreshed sheets; in-game
+  stills (front / back / side, slim, faceplate closed / lifted, first person, night, dark room) in
+  `docs/screenshots/v0177/skins_space_inferno/` (harness `scratchpad/IronManPmcSuits3Harness.v0177.java.txt`, installed with
+  `im_suits_harness.js`). Gametests: `mark_vii` / `mark_9` joined `SKIN_TIGHT` (`IronManRound2GameTests`) and `PLATE_SETS`
+  (`IronManBattleDamageV01515GameTests`).
 
 * **Skins round 2 (v0.17.7, user: "Stealth Armour model: <PMC link> Make it regular arm player model please / make the mark 2
   armour have the same armour model as the mark 1 armour but have it made of the same golds as the mark 3 armour please / make
