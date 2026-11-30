@@ -482,9 +482,19 @@ public final class IronManMk3Flight {
 	private static final float[] HB_SCRATCH = new float[12];
 
 	/**
+	 * v0.17.7 (user: "fix the arms in the flying animations please"): the Hulkbuster's hover clip holds its arms flared about 30 degrees
+	 * with the elbows bent 32 degrees forward. Flying, the arms come in to the Mk III's "down at the sides, a touch back" (this much
+	 * tucked in and swept back, vanilla radians: + back / + out) and the forearms straighten -- more once it is moving.
+	 */
+	static final float HB_ARM_IN = 0.15f, HB_ARM_BACK = 0.12f, HB_FOREARM_HOVER = 0.35f, HB_FOREARM_MOVING = 0.18f;
+	/** {@link #hulkbusterOffsets}' output size: the 12 limb offsets, then the right / left forearm straightening. */
+	public static final int HB_OFFSETS = 14;
+
+	/**
 	 * v0.17.7 (all suits): the Hulkbuster's flight limb offsets -- what the shared flight pose does beyond a still hover (the sweep back
-	 * cruising, the flare into a bank, the launch, the brake, the landing flare), scaled by its tuning, times the flight blend. Written
-	 * into {@code out} in the {@link IronManFlightPose#targets} layout (vanilla model-space radians); false (and zeros) when none.
+	 * cruising, the flare into a bank, the launch, the brake, the landing flare), scaled by its tuning, plus the arms-down trim above,
+	 * times the flight blend. Written into {@code out} ({@link #HB_OFFSETS} long) in the {@link IronManFlightPose#targets} layout
+	 * (vanilla model-space radians), then [12] / [13] the right / left forearm straightening (+ = back); false (and zeros) when none.
 	 */
 	public static boolean hulkbusterOffsets(Player player, float partial, float[] out) {
 		java.util.Arrays.fill(out, 0f);
@@ -500,6 +510,15 @@ public final class IronManMk3Flight {
 		for (int i = 0; i < 12; i++) {
 			out[i] = (HB_SCRATCH[i] - HOVER_TARGETS[i]) * k;
 		}
+		State s = STATES.get(player.getUUID());
+		float moving = s == null ? 0f : 1f - lerp(partial, s.hoverPrev, s.hover);
+		out[0] += HB_ARM_BACK * blend;
+		out[3] += HB_ARM_BACK * blend;
+		out[2] -= HB_ARM_IN * blend; // right arm: + = out
+		out[5] += HB_ARM_IN * blend; // left arm: - = out
+		float fore = (HB_FOREARM_HOVER + HB_FOREARM_MOVING * moving) * blend;
+		out[12] = fore;
+		out[13] = fore;
 		return true;
 	}
 

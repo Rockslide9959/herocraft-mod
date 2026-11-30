@@ -3648,7 +3648,7 @@ flier to `IronManMk3Flight.targets` (the old four tiers are only a fallback befo
 |---|---|---|---|
 | Mk III `mark_iii` | 1.0 / 1.6 (its own numbers, unchanged) | yes | 1 / 1 / 1 |
 | Every other flying suit (`mark_2` Mk VI, `mark_4` Mk IV, `mark_v` Mk V, `mark_6` Mk VII, `mark_vii` Mk VIII, `mark_9` Mk IX) | its own `flightSpeeds` / 20 (e.g. Mk VIII 1.2 / 2.2) | its `sprintFlight()` | 1 / 1 / 1 |
-| Hulkbuster `mark_8` | 0.5 / 0.5 | no | 0.5 / 0.55 / 0.6 |
+| Hulkbuster `mark_8` | 0.75 / 1.25 (15 / 25 b/s since the arms fix below; was 0.5 / 0.5) | no | 0.5 / 0.55 / 0.6 |
 | Mk I `mark_1` (rocket hops) | 0.4 / 0.8 | no | 0.6 / 0.7 / 1 |
 | Mk II `mark_1_v2` (boot-jet glide) | 0.6 / 0.9 | no (a fast dive out of a glide still lies him out) | 1 / 0.9 / 1 |
 
@@ -3671,9 +3671,30 @@ for every suit flier (`recordMk3Trail`). The ground ripple follows the average t
 frame before the GeckoLib render (`IronManHulkbusterRenderer.flightTilt`, hip height 1.0 x scale); the locators are captured
 relative to the render origin set before it, so its jets (boots, palms and the back pack, which now burns with the boots) follow the
 tilted body. The limbs: `IronManMk3Flight.hulkbusterOffsets` = the shared flight limb targets minus a still hover's, x tuning limbs
-0.6 x the flight blend, added over its hover clip in `IronManHulkbusterModel.setCustomAnimations` on `shoulder_r` / `shoulder_l` /
+0.6 x the flight blend, added over its hover clip in `IronManHulkbusterModel.setCustomAnimations` on `arm_r` / `arm_l` /
 `thigh_r` / `thigh_l` (vanilla -> GeckoLib: x and y rotations flip sign, z stays). Jets sized by its scale x `jetScale` 1.3. Its own
 first-person arms stay (`firstPersonWeight` is 0 for it).
+
+**Hulkbuster flight arms fix + speed (v0.17.7, user: "fix the arms in the flying animations please"; "15 b/s cruise and 25 sprint").**
+* The bug: the arm offsets went on `shoulder_r` / `shoulder_l`, which the `jet_hover` clip never keys. GeckoLib clears its
+  "bone changed" marks at the END of `AnimationProcessor.tickAnimation`, before `setCustomAnimations`, so a bone we touch there and no
+  clip keys is never reset next frame -- the relative `getRot() - offset` piled up every frame and the arms windmilled round (raised
+  overhead, thrown forward, a T-pose hovering; any offset at all, even the hover's micro-trims, made them drift). Rule for every GeckoLib
+  model here: a RELATIVE change in `setCustomAnimations` only on a bone every playing clip keys; a bone no clip keys must be set
+  absolutely (like `head` / `flinch`).
+* The fix: the offsets go on `arm_r` / `arm_l` (same pivot as the shoulders, keyed by every Hulkbuster clip), so they are fresh each
+  frame. On top, flying brings the arms to the Mk III's "down at the sides, a touch back" (`IronManMk3Flight.HB_ARM_IN` 0.15 rad in,
+  `HB_ARM_BACK` 0.12 back, x blend) and straightens the clip's 32-degree forearm bend (`HB_FOREARM_HOVER` 0.35, +`HB_FOREARM_MOVING` 0.18
+  once moving, on `forearm_*`; `hulkbusterOffsets` now writes 14 values, [12] / [13] the forearms). The palm / boot locators follow the
+  bones, so the jets stay in the hands. First person is untouched (its own forearm renderer).
+* Speed: `mark_8` `flightSpeeds(15, 25)`, `maxFlightSpeed(25)`, sprint flight on (no more `noSprintFlight`; still `noFlightLean`, no
+  sprint boost). `Mk3FlightLook.tuning` Hulkbuster = `Tuning(0.75, 1.25, false, 0.5, 0.55, 0.6)` (never laid flat; the cruise pose
+  flat out). The I-menu page now shows "15 cruising, 25 sprinting" (`passive.flight`), the compare panel 25; Guidebook text updated.
+  Tests: `SpeedsV01515GameTests` / `IronManV01511GameTests` expect 15 / 25.
+* Films: `docs/screenshots/v0177/hulkbuster_flight/` -- `before_*` (the windmilling arms) and `after_*`, side and front for launch /
+  climb / hover / cruise / sprint / bank / brake / dive / landing, plus first person (`*_fp`); MP4 + frame sheet each. Harness
+  `scratchpad/HulkbusterFlightHarness.v0177.java.txt`, installer `scratchpad/v0177/hb_flight_harness.js`, encoder
+  `scratchpad/v0177/hb_flight_films.js before|after`. (The before films already fly the new speeds.)
 
 **Mk I / Mk II air moves** (no sustained flight, mechanics untouched): `IronManFlightPose.Anim.airMove` -- the flight pose and the
 drawn thrusters play without the flight flag (no take-off burst, landing event, thruster loop or ground ripple; the moves keep their

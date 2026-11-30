@@ -27,7 +27,15 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 	/** v0.16.7 (user): how far the Hulkbuster's head turns / tips with the look (degrees). */
 	static final float HEAD_YAW_LIMIT = 70f, HEAD_PITCH_LIMIT = 50f;
 	/** v0.17.7: scratch for the flight limb offsets (render thread only). */
-	private static final float[] FLIGHT_OFFSETS = new float[12];
+	private static final float[] FLIGHT_OFFSETS = new float[IronManMk3Flight.HB_OFFSETS];
+	/**
+	 * v0.17.7: the bones the flight offsets go on -- ones EVERY clip keys (so GeckoLib sets them afresh each frame). The arms go on
+	 * {@code arm_*} (same pivot as {@code shoulder_*}), not the shoulders: no clip keys the shoulders in flight, and a bone a clip does not
+	 * key keeps last frame's value once {@code setCustomAnimations} has touched it (GeckoLib clears the "changed" marks before calling
+	 * it), so a relative offset there piled up every frame and spun the arms round (the "wrong arms" in flight).
+	 */
+	private static final String[] FLIGHT_BONES = { "arm_r", "arm_l", "thigh_r", "thigh_l" };
+	private static final String[] FOREARM_BONES = { "forearm_r", "forearm_l" };
 
 	@Override
 	public ResourceLocation getModelResource(T animatable) {
@@ -77,17 +85,21 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 		// v0.17.7 (user: "Give the mark 3s improved flight to every iron man armour please"): the shared flight pose's limbs on the
 		// worn Hulkbuster -- what it does beyond a still hover (arms swept back cruising, the outer arm flaring into a bank, driven down
 		// for the launch, the brake / landing flare), scaled down for its bulk, added over the hover clip. Vanilla model space ->
-		// GeckoLib: x and y rotations flip sign, z stays.
+		// GeckoLib: x and y rotations flip sign, z stays. v0.17.7 (user: "fix the arms in the flying animations please"): on keyed bones
+		// only (FLIGHT_BONES), plus the arms-down trim and the forearms straightening (IronManMk3Flight#hulkbusterOffsets).
 		if (state.getData(DataTickets.ENTITY) instanceof net.minecraft.world.entity.player.Player flier
 				&& IronManMk3Flight.hulkbusterOffsets(flier, state.getPartialTick(), FLIGHT_OFFSETS)) {
-			String[] bones = { "shoulder_r", "shoulder_l", "thigh_r", "thigh_l" };
 			for (int k = 0; k < 4; k++) {
 				final int o = k * 3;
-				getBone(bones[k]).ifPresent(b -> {
+				getBone(FLIGHT_BONES[k]).ifPresent(b -> {
 					b.setRotX(b.getRotX() - FLIGHT_OFFSETS[o]);
 					b.setRotY(b.getRotY() - FLIGHT_OFFSETS[o + 1]);
 					b.setRotZ(b.getRotZ() + FLIGHT_OFFSETS[o + 2]);
 				});
+			}
+			for (int k = 0; k < 2; k++) {
+				final float straighten = FLIGHT_OFFSETS[12 + k];
+				getBone(FOREARM_BONES[k]).ifPresent(b -> b.setRotX(b.getRotX() - straighten));
 			}
 		}
 		// v0.16.7 (user) Veronica: the mid-air build -- pieces in flight from the pod onto the body

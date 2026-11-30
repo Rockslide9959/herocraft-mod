@@ -281,7 +281,7 @@ public final class IronManSuits {
 			.blueprint(IronManItems.MARK_9_BLUEPRINT)
 			.build());
 
-	/** v0.16.1: the HULKBUSTER -- about 3 blocks tall (x1.45), slow jet-hover, knockback immune, never self-repairs (its
+	/** v0.16.1: the HULKBUSTER -- about 3 blocks tall (x1.45), heavy jet flight (v0.17.7: 15 / 25 b/s), knockback immune, never self-repairs (its
 	 *  Replacement Pod is the field fix). v0.16.7 (user): C is a kit key -- tap = Hydraulic Brace, hold 1 s = Sentry Mode. */
 	public static final IronManSuit MARK_8 = register(comicKit(IronManSuit.Builder.of("mark_8"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(3, 8)
@@ -294,10 +294,9 @@ public final class IronManSuits {
 			.coloredGlow()
 			.hulkbuster()
 			.flight(1.0f, 0.06f)
-			.flightSpeeds(10.0, 10.0)
-			.noSprintFlight()
+			.flightSpeeds(15.0, 25.0) // v0.17.7 (user): 15 b/s, 25 sprinting (was a 10 b/s hover with no sprint flight)
 			.noFlightLean()
-			.maxFlightSpeed(10.0)
+			.maxFlightSpeed(25.0)
 			.repulsorTap(24.0f, 0f, 10)
 			.unibeam(30.0f)
 			.missiles(0, 0f, 0f)
