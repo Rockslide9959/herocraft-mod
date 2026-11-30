@@ -29,7 +29,7 @@ import net.minecraft.world.item.ItemStack;
  * {@link #LUNG_TICKS} of breath, the Era I suits' reserve, and what is keeping them breathing right now (for the HUD).
  *
  * <ul>
- *   <li>Air thins above Y 3000 on Earth and is gone in space and on every planet ({@link SpaceDimensions#airThinness}).</li>
+ *   <li>Air thins above Y 1800 on Earth and is gone in space and on every planet ({@link SpaceDimensions#airThinness}).</li>
  *   <li>Life support ({@link SpaceLifeSupport}) never uses air; an Era I suit spends its 60 s reserve first.</li>
  *   <li>A Space Helmet with an Oxygen Tank anywhere in the inventory breathes from the tank (1 tick of air per tick once the air
  *       is properly thin, above about Y 4750).</li>
