@@ -89,7 +89,8 @@ public final class PortableDeploy {
 		TonyStarkState s = TonyStark.state(player);
 		return s.transitionPortable && !s.transitionSuit.isEmpty()
 				|| com.projecthero.mod.ironman.crate.HulkbusterCrate.folding(player) // v0.16.7 (user): the Hulkbuster crate fold
-				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player); // v0.17.7 (user): the Mk III attache unfold
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player) // v0.17.7 (user): the Mk III attache unfold
+				|| com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player); // and its fold (round 2)
 	}
 
 	/** Is {@code player} holding Shift+C toward a fold right now? */

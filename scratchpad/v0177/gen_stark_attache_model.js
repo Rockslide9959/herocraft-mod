@@ -193,9 +193,12 @@ function json(elems, withDisplay) {
 	if (withDisplay) {
 		out.gui_light = 'front';
 		out.display = {
-			// hanging from the fist by its handle, broad face out to the side (the arm swings it like a briefcase)
-			thirdperson_righthand: { rotation: [0, 90, 0], translation: [0, -9.5, 1.5], scale: [0.75, 0.75, 0.75] },
-			thirdperson_lefthand: { rotation: [0, 90, 0], translation: [0, -9.5, 1.5], scale: [0.75, 0.75, 0.75] },
+			// v0.17.7 (user) round 2: carried like a briefcase -- the handle in the fist, the case hanging straight down along
+			// the leg (long side vertical, broad face out to the side), a pixel out from the body. Item frame in third person:
+			// +y forward along the arm's pitch, +z up toward the shoulder, +x outward. rx 72 (not 90) undoes the 18 degree
+			// forward tilt of the vanilla holding-an-item arm pose so it hangs plumb.
+			thirdperson_righthand: { rotation: [72, 90, 0], translation: [1, -3.3, -3.4], scale: [0.75, 0.75, 0.75] },
+			thirdperson_lefthand: { rotation: [72, 90, 0], translation: [1, -3.3, -3.4], scale: [0.75, 0.75, 0.75] },
 			firstperson_righthand: { rotation: [0, 60, 0], translation: [0, 1, 0], scale: [0.45, 0.45, 0.45] },
 			firstperson_lefthand: { rotation: [0, 120, 0], translation: [0, 1, 0], scale: [0.45, 0.45, 0.45] },
 			ground: { rotation: [0, 0, 0], translation: [0, 1, 0], scale: [0.5, 0.5, 0.5] },

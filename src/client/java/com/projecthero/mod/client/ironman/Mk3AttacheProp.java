@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.ironman.gantry.GantryTimeline;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.PortableForm;
 
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -35,24 +37,24 @@ import net.minecraft.world.item.ItemStack;
  * v0.17.7 (user) the Mk III Stark attache case prop -- both of its visual-only portable forms
  * ({@code PortableForms.MK3_ATTACHE_UNFOLD} / {@code MK3_ATTACHE_FOLD}, driven by {@code EraOneAttache}), drawn off the synced
  * clock. The case is the item's own json model ({@code models/item/stark_attache.json}): it splits down the middle into the
- * two half models ({@code stark_attache_half_neg / _pos}) and the handle halves are drawn here (same boxes, same texture --
+ * two half models ({@code stark_attache_half_neg / _pos}) and the handle is drawn here (same boxes, same texture --
  * {@code scratchpad/v0177/gen_stark_attache_model.js}).
  *
- * <h2>Unfold (frames count up, Iron Man 2 Mark V style)</h2>
+ * <h2>Round 2: out from the chest (user: "when putting on the armour the suit starts unfolding from the chest ... and do the
+ * same for the reverse")</h2>
+ * Both forms share one timetable and this prop draws the same picture for a frame either way -- the unfold plays the
+ * frames forwards, the fold backwards. All of it is in the body pass, so it rides the body.
  * <ol>
- *   <li>0 .. dropFrom: in the right hand (the ordinary held item is hidden meanwhile and drawn here);</li>
- *   <li>dropFrom .. dropTo: lowered out of the hand (its live position, captured from the body pass) to stand upright on
- *       the floor in front of the toes, emblem toward you;</li>
- *   <li>dropTo .. openTo: it splits down the middle, both halves tip back flat and slide under your feet as foot plates,
- *       their handle halves telescoping up into two grips at your hands;</li>
- *   <li>the plates fly up out of them to wherever the suit is building, while the foot plates fold away into the boots
- *       (closeFrom ..) and the grips sink back as the arms build.</li>
+ *   <li>0 .. dropFrom: the case in the right hand (the ordinary held item is hidden meanwhile and drawn here);</li>
+ *   <li>dropFrom .. dropTo: raised from the hand to the chest, upright, emblem out, both hands on it;</li>
+ *   <li>dropTo .. openTo: pressed flat on the chest, the arc reactor lights and the case splits down its seam, each half
+ *       swinging round to lie along a side of the torso;</li>
+ *   <li>openTo .. closeFrom: the halves sink into the torso sides while the chest plate spreads from the arc reactor;</li>
+ *   <li>meanwhile red / gold plates fly out of the chest to wherever the suit is building (arms, legs, helmet), and hinged
+ *       origami chains unfold over each part from its chest-side root ({@link #drawPanels}).</li>
  * </ol>
- *
- * <h2>Fold (frames count down) -- body pass only, so it follows you while you hold Shift+C</h2>
- * Every plate leaving the body flies into a stack growing in front of the chest (openTo .. dropTo), which compresses into
- * the case between the hands (dropTo .. closeFrom); the right hand takes it down to the side (closeFrom .. dropFrom) where it
- * is the ordinary held case.
+ * First person, unfold only: frames 0 .. dropTo are drawn by the world pass from your first-person hand (the body's hand
+ * hangs out of view) up to the chest point, where the body pass takes over.
  */
 final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/item/stark_attache.png");
@@ -63,18 +65,14 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	/** Case pixels (gen_stark_attache_model.js): half width, height, half thickness, the seam gap; the json offset. */
 	static final float HALF_W = 6f, H = 9f, HALF_T = 2f, GAP = 0.05f;
 	static final Vector3f OFFSET = new Vector3f(8f, 2.5f, 8f);
-	/** Unfold: where it stands in front of the toes, where the foot plates lie (their hinge), the grips. */
-	static final float FWD = 0.36f, FOOT_Z = -0.21f, GRIP_X = 0.36f, GRIP_Y = 0.62f;
-	/** Fold: the stack in front of the chest, in player-model space (blocks, y down, -z forward). */
-	static final float STACK_Y = 0.30f, STACK_Z = -0.50f;
-	/** Fold: how many plates make the stack (one 0.55 px layer each -- 16 of them are the case's height). */
-	static final int STACK_PLATES = 16;
-	static final float LAYER = 0.55f;
+	/** The case held to the chest, player-model space (blocks, y down, -z forward): its centre height and depth. */
+	static final float CHEST_Y = 0.32f, HOLD_Z = -0.30f, PRESS_Z = -0.225f;
+	/** Model pixels -> case pixels (1 model px = 1/16 block; 1 case px = S/16 block). */
+	static final float MPX = 1f / S;
 
 	// texture cells (4x4 texels on the 64 x 32 sheet)
 	private static final int[] GOLD_DARK = { 60, 4 }, HANDLE = { 56, 8 }, PLATE_RED = { 56, 20 }, PLATE_GOLD = { 60, 20 },
-			PLATE_SILVER = { 56, 28 }, GUNMETAL = { 60, 28 }, ARC = { 56, 12 };
-	private static final int[][] PLATE_CELLS = { PLATE_RED, PLATE_GOLD, PLATE_RED, PLATE_SILVER, PLATE_RED, GUNMETAL };
+			ARC = { 56, 12 };
 
 	private record Capture(Matrix4f matrix, long frame) {
 	}
@@ -118,51 +116,29 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 			PlayerModel<AbstractClientPlayer> model, PortableForm form, float frame) {
 		PortableForm.Beats b = form.beats();
 		boolean inside = IronManPortableClient.viewedFromInside(player);
-		drawPanels(pose, buffers, light, model, form, frame, inside); // v0.17.7 (user): the folding faces
+		drawPanels(pose, buffers, light, model, form, frame, inside);
+		chestChips(pose, buffers, light, form, frame, inside);
 		Matrix4f hand = handMatrix(pose, model, player);
-		if (!fold) {
-			HAND.put(player.getId(), new Capture(hand, renderFrame));
-			if (frame <= b.dropFrom() && !inside) {
+		// where the body pass holds the case at the chest this frame (the first-person world pass ends its lift there)
+		HAND.put(player.getId(), new Capture(new Matrix4f(pose.last().pose()).mul(chestLocal(HOLD_Z)), renderFrame));
+		// your own unfold, before the case reaches the chest: the world pass draws it from your first-person hand
+		boolean worldPassOwns = inside && !fold && frame < b.dropTo();
+		if (frame <= b.dropFrom()) {
+			if (!worldPassOwns) {
 				heldItem(pose, buffers, light, player, model);
 			}
 			return;
 		}
-		// ---- the fold (frames count down)
-		if (frame <= b.dropFrom()) {
-			heldItem(pose, buffers, light, player, model);
-			return;
-		}
-		Matrix4f stackM = new Matrix4f(pose.last().pose()).mul(stackLocal());
-		if (frame < b.closeFrom()) {
-			// the right hand takes the finished case down to the side
-			float t = smooth((b.closeFrom() - frame) / (float) (b.closeFrom() - b.dropFrom()));
-			drawWhole(pose, buffers, light, blend(stackM, hand, t));
-			return;
-		}
+		Matrix4f body = new Matrix4f(pose.last().pose());
 		if (frame < b.dropTo()) {
-			// the stack compresses into the case between the hands
-			float c = smooth((b.dropTo() - frame) / (float) (b.dropTo() - b.closeFrom()));
-			if (c < 0.5f) {
-				pose.pushPose();
-				pose.last().pose().set(stackM);
-				drawStack(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), light, STACK_PLATES, 0f, 1f - c * 2f);
-				pose.popPose();
-			} else {
-				float k = Mth.lerp((c - 0.5f) * 2f, 0.9f, 1f);
-				Matrix4f m = new Matrix4f(stackM).translate(0f, H * 0.5f, 0f).scale(k, k, k).translate(0f, -H * 0.5f, 0f);
-				drawWhole(pose, buffers, light, m);
+			if (!worldPassOwns) {
+				// raised from the hand to the chest (the fold: brought down from the chest into the hand)
+				float t = smooth((frame - b.dropFrom()) / (float) (b.dropTo() - b.dropFrom()));
+				drawWhole(pose, buffers, light, blend(hand, new Matrix4f(body).mul(chestLocal(HOLD_Z)), t));
 			}
-		} else if (frame <= b.openTo()) {
-			// plates landing on the growing stack
-			float grown = (b.openTo() - frame) / (float) (b.openTo() - b.dropTo()) * STACK_PLATES;
-			int n = Math.min(STACK_PLATES, (int) Math.ceil(grown));
-			float landing = 1f - (grown - (n - 1)); // the newest plate's last bit of fall
-			pose.pushPose();
-			pose.last().pose().set(stackM);
-			drawStack(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), light, n, Mth.clamp(landing, 0f, 1f), 1f);
-			pose.popPose();
+			return;
 		}
-		foldChips(pose, buffers, light, form, frame);
+		drawOpening(pose, buffers, light, body, b, frame);
 	}
 
 	/** The held case: the ordinary item in the right hand (as the vanilla held-item layer would draw it). */
@@ -193,88 +169,127 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 		return m;
 	}
 
-	/** Fold: the stack / case frame in front of the chest, relative to player-model space (upright, emblem forward). */
-	private static Matrix4f stackLocal() {
-		return new Matrix4f().translate(0f, STACK_Y, STACK_Z).rotateZ((float) Math.PI).scale(S / 16f).translate(0f, -H * 0.5f, 0f);
+	/**
+	 * The case frame at the chest, relative to player-model space: upright (case +y up), emblem forward, its centre
+	 * {@link #CHEST_Y} below the neck and {@code z} in front of the body's centre (case pixels, origin at the bottom centre).
+	 */
+	private static Matrix4f chestLocal(float z) {
+		return new Matrix4f().translate(0f, CHEST_Y, z).rotateZ((float) Math.PI).scale(S / 16f).translate(0f, -H * 0.5f, 0f);
 	}
 
-	/** The stacked plates (case pixels): {@code n} layers, the top one still {@code landing} (0..1) of its fall to go. */
-	private static void drawStack(PoseStack pose, VertexConsumer vc, int light, int n, float landing, float jitter) {
-		PoseStack.Pose p = pose.last();
-		for (int i = 0; i < n; i++) {
-			float y = 0.25f + i * LAYER;
-			float r1 = hash(i, 21), r2 = hash(i, 22), r3 = hash(i, 23);
-			float drop = i == n - 1 ? landing * 4f : 0f;
+	/**
+	 * dropTo .. closeFrom: pressed onto the chest, split down the seam, each half swinging round its outer edge to lie along a
+	 * side of the torso (front face out), then shrinking into it. The arc reactor glows through the seam as it opens.
+	 */
+	private static void drawOpening(PoseStack pose, MultiBufferSource buffers, int light, Matrix4f body, PortableForm.Beats b,
+			float frame) {
+		float press = smooth((frame - b.dropTo()) / 2.5f);
+		float open = smooth((frame - b.dropTo() - 1.5f) / (b.openTo() - b.dropTo() - 1.5f));
+		float sink = smooth((frame - b.openTo()) / (float) (b.closeFrom() - b.openTo()));
+		Matrix4f chest = new Matrix4f(body).mul(chestLocal(Mth.lerp(press, HOLD_Z, PRESS_Z)));
+		if (open <= 0f) {
+			drawWhole(pose, buffers, light, chest);
+		} else if (sink < 0.999f) {
+			// the case frame's z origin is PRESS_Z in front of the body's centre line
+			float torsoZ = -PRESS_Z * 16f * MPX;
+			float sideX = 4f * MPX + HALF_T; // a half's centre once it lies along a torso side
+			for (int s = -1; s <= 1; s += 2) {
+				float cx0 = s * (HALF_W * 0.5f + GAP), cx1 = s * sideX;
+				float cx = Mth.lerp(open, cx0, cx1) * (1f - 0.25f * sink);
+				float cz = Mth.lerp(open, 0f, torsoZ - 0.6f * MPX) - 1.6f * open * (1f - open) * HALF_W; // bows out round the chest
+				float k = 1f - sink;
+				Matrix4f m = new Matrix4f(chest).translate(cx, H * 0.5f, cz).rotateY((float) Math.toRadians(-s * 90f * open))
+						.scale(Mth.lerp(open, 1f, 0.8f) * k, Mth.lerp(open, 1f, 0.9f) * k, k)
+						.translate(-s * HALF_W * 0.5f, -H * 0.5f, 0f);
+				drawHalf(pose, buffers, light, m, s);
+			}
+		}
+		// the arc reactor lights behind the seam as the case opens, and fades into the finished chest plate
+		float glow = smooth((frame - b.dropTo()) / 3f) * (1f - smooth((frame - b.openTo() - 2f) / 6f));
+		if (glow > 0.01f) {
+			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 			pose.pushPose();
-			pose.translate((r1 - 0.5f) * 1.6f * jitter, y + drop, (r2 - 0.5f) * 0.9f * jitter);
-			pose.mulPose(Axis.YP.rotationDegrees((r3 - 0.5f) * 24f * jitter + (i == n - 1 ? landing * 50f : 0f)));
-			float w = HALF_W - 0.4f - 0.6f * hash(i, 24) * jitter;
-			emit(pose.last(), vc, -w, 0f, -HALF_T + 0.2f, w, LAYER * 0.92f, HALF_T - 0.2f, PLATE_CELLS[i % PLATE_CELLS.length],
-					255, light);
+			pose.last().pose().set(body);
+			pose.last().normal().set(new Matrix3f(body).normal());
+			float r = 0.03f + 0.025f * glow, y = 0.27f, z = -0.135f;
+			emit(pose.last(), vc, -r, y - r, z - 0.012f, r, y + r, z + 0.01f, ARC, 255, LightTexture.FULL_BRIGHT);
 			pose.popPose();
 		}
 	}
 
-	/** Fold: the plates flying off the body into the stack -- head, then arms, legs, torso (a pure function of the frame). */
-	private static void foldChips(PoseStack pose, MultiBufferSource buffers, int light, PortableForm form, float frame) {
-		PortableForm.Beats b = form.beats();
-		float age = b.total() - frame;
-		float first = 5f, last = b.total() - b.dropTo() - 2f, flight = 6f, every = 0.5f;
-		if (age < first || age > last + flight) {
+	/**
+	 * Red / gold plates flying out of the chest to wherever the suit is building -- the torso, the arms, the legs, the helmet
+	 * (a pure function of the frame, so the fold, running backwards, flies them back into the chest).
+	 */
+	private static void chestChips(PoseStack pose, MultiBufferSource buffers, int light, PortableForm form, float frame,
+			boolean inside) {
+		float first = form.beats().dropTo() + 2f, last = form.beats().sealAt() - 6f, flight = 5f, every = 0.5f;
+		if (frame < first || frame > last + flight) {
 			return;
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-		Matrix4f local = stackLocal();
 		int n = (int) ((last - first) / every);
 		for (int i = 0; i < n; i++) {
 			float launch = first + i * every;
-			float t = (age - launch) / flight;
+			float t = (frame - launch) / flight;
 			if (t <= 0f || t >= 1f) {
 				continue;
 			}
-			float r1 = hash(i, 31), r2 = hash(i, 32), r3 = hash(i, 33);
-			Vector3f src = foldSource(launch, r1, r2, i);
-			// to the top of the stack as it is when the plate lands
-			float landFrame = b.total() - (launch + flight);
-			float grown = Mth.clamp((b.openTo() - landFrame) / (float) (b.openTo() - b.dropTo()), 0f, 1f) * STACK_PLATES;
-			Vector3f dst = local.transformPosition(new Vector3f((r3 - 0.5f) * 6f, 0.25f + grown * LAYER + 0.5f, 0f));
+			float r1 = hash(i, 1), r2 = hash(i, 2), r3 = hash(i, 3);
+			Vector3f dst = buildSpot(form, launch + flight, i, r2, r3);
+			if (dst == null || inside && dst.y < 0.05f) {
+				continue; // nothing building then / the helmet, never in front of your own eyes
+			}
 			float e = t * t * (3f - 2f * t);
-			float x = Mth.lerp(e, src.x, dst.x), y = Mth.lerp(e, src.y, dst.y) - 0.18f * (float) Math.sin(Math.PI * t);
-			float z = Mth.lerp(e, src.z, dst.z) - 0.12f * (float) Math.sin(Math.PI * t);
-			float s = 0.045f * (1f - 0.35f * t) + 0.015f * r1;
+			float x = Mth.lerp(e, (r1 - 0.5f) * 0.08f, dst.x);
+			float y = Mth.lerp(e, 0.27f, dst.y) - 0.06f * (float) Math.sin(Math.PI * t);
+			float z = Mth.lerp(e, -0.17f, dst.z) - 0.14f * (float) Math.sin(Math.PI * t);
+			float s = 0.04f * (1f - 0.35f * t) + 0.012f * r1;
 			pose.pushPose();
 			pose.translate(x, y, z);
-			pose.mulPose(Axis.YP.rotationDegrees(360f * r3 + 380f * t));
-			pose.mulPose(Axis.XP.rotationDegrees(180f * r1 + 280f * t));
+			pose.mulPose(Axis.YP.rotationDegrees(360f * r3 + 400f * t));
+			pose.mulPose(Axis.XP.rotationDegrees(180f * r1 + 300f * t));
 			emit(pose.last(), vc, -s * 1.4f, -s * 0.4f, -s, s * 1.4f, s * 0.4f, s, i % 3 == 1 ? PLATE_GOLD : PLATE_RED, 255, light);
 			pose.popPose();
 		}
 	}
 
-	/** Fold: where on the body (player-model space) a plate launched at {@code age} comes from -- the part folding then. */
-	private static Vector3f foldSource(float age, float r1, float r2, int i) {
-		float side = (i % 2 == 0) ? -1f : 1f;
-		if (age < 16f) {
-			return new Vector3f((r1 - 0.5f) * 0.4f, -0.3f + r2 * 0.3f, 0.05f); // the helmet, down the back of the head
+	/** Where (player-model space) the suit is building at frame {@code f}, for chip {@code i}; null when nothing is. */
+	private static Vector3f buildSpot(PortableForm form, float f, int i, float r2, float r3) {
+		float side = i % 2 == 0 ? -1f : 1f;
+		int[] groups = { GantryTimeline.JACKET, GantryTimeline.R_SLEEVE, GantryTimeline.PANTS, GantryTimeline.HELMET };
+		int[] live = new int[groups.length];
+		int nLive = 0;
+		for (int g : groups) {
+			float a = form.appear(g, 0f), z = form.appear(g, 1f);
+			if (!Float.isNaN(a) && f >= a && f <= z) {
+				live[nLive++] = g;
+			}
 		}
-		if (age < 27f) {
-			return new Vector3f(side * (0.33f + 0.06f * r1), 0.1f + r2 * 0.55f, -0.05f); // the arms, up into the shoulders
+		if (nLive == 0) {
+			return null;
 		}
-		if (age < 39f) {
-			return new Vector3f(side * (0.1f + 0.06f * r1), 0.8f + r2 * 0.6f, -0.08f); // the legs, up from the soles
-		}
-		return new Vector3f((r1 - 0.5f) * 0.4f, 0.1f + r2 * 0.55f, -0.16f); // the torso
+		int g = live[(i / 2) % nLive];
+		float p = Mth.clamp((f - form.appear(g, 0f)) / Math.max(1f, form.appear(g, 1f) - form.appear(g, 0f)), 0f, 1f);
+		return switch (g) {
+			case GantryTimeline.JACKET -> new Vector3f(side * (0.06f + 0.2f * p * r3), 0.27f + (r2 - 0.5f) * 0.6f * (0.3f + p),
+					p > 0.6f && r3 > 0.5f ? 0.15f : -0.15f);
+			case GantryTimeline.R_SLEEVE -> new Vector3f(side * (0.33f + 0.06f * r3), 0.05f + 0.62f * p, -0.04f);
+			case GantryTimeline.PANTS -> new Vector3f(side * (0.12f + 0.05f * r3), 0.78f + 0.68f * p, -0.1f);
+			default -> new Vector3f((r3 - 0.5f) * 0.3f, -0.05f - 0.35f * p, 0.08f);
+		};
 	}
 
 	// ================================================================ the folding faces (both directions, the body pass)
 	//
 	// v0.17.7 (user): "it should look like the model faces itself are folding and unfolding ... combine this with the suit
 	// building and extending itself". Over every part a few hinged chains of thin red / gold plates (origami strips) ride the
-	// same frame windows as the texel build: a strip arrives as a folded stack at its root (the soles, the shoulders, the back,
-	// the nape), unfolds panel by panel along the part -- each hinge swinging ~170 degrees flat onto the surface, wrapping round
-	// the corners of the torso and over the top of the head -- with the armour building in underneath it, then the laid plates
-	// sink into the finished armour. The fold plays the same frames backwards: plates rise out of the armour, fold up hinge by
-	// hinge toward their root and the stack is gone.
+	// same frame windows as the texel build. Round 2: every chain's root is on the chest side of its part -- the torso bands
+	// start at the arc reactor and wrap round to the back, the arms at the shoulders, the legs at the hips, the helmet at the
+	// neck -- so the plates open out from the chest. A strip arrives as a folded stack at its root, unfolds panel by panel
+	// along the part (each hinge swinging ~170 degrees flat onto the surface) with the armour building in underneath it, then
+	// the laid plates sink into the finished armour. The fold plays the same frames backwards: plates rise out of the armour,
+	// fold up hinge by hinge toward the chest and are gone.
 
 	/** A hinged chain on one model part (part-local pixels, y down, -z forward). */
 	private record Strip(int part, float[] start, float[] u, float[] n, float width, float[] seg, float[] rest, int stage,
@@ -283,54 +298,46 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 
 	private static final int HEAD = 0, BODY = 1, R_ARM = 2, L_ARM = 3, R_LEG = 4, L_LEG = 5;
 	private static final float[] FOUR3 = { 3f, 3f, 3f, 3f }, NO_TURN4 = { 0f, 0f, 0f, 0f };
-	private static java.util.List<Strip> unfoldStrips, foldStrips;
+	private static java.util.List<Strip> strips;
 
-	private static java.util.List<Strip> strips(boolean foldForm) {
-		java.util.List<Strip> cached = foldForm ? foldStrips : unfoldStrips;
-		if (cached != null) {
-			return cached;
+	private static java.util.List<Strip> strips() {
+		if (strips != null) {
+			return strips;
 		}
 		java.util.List<Strip> l = new java.util.ArrayList<>();
-		int g = com.projecthero.mod.ironman.gantry.GantryTimeline.PANTS;
-		// legs: the unfold climbs from the soles, the fold (backwards) lays them on hip-down so they come off toward the hips
-		for (int leg : new int[] { R_LEG, L_LEG }) {
-			float side = leg == R_LEG ? -1f : 1f;
-			float y0 = foldForm ? 0f : 12f, uy = foldForm ? 1f : -1f;
-			l.add(new Strip(leg, v(0, y0, -2), v(0, uy, 0), v(0, 0, -1), 4f, FOUR3, NO_TURN4, g, 0.9f));
-			l.add(new Strip(leg, v(0, y0, 2), v(0, uy, 0), v(0, 0, 1), 4f, FOUR3, NO_TURN4, g, 0.9f));
-			l.add(new Strip(leg, v(2f * side, y0, 0), v(0, uy, 0), v(side, 0, 0), 4f, FOUR3, NO_TURN4, g, 0.9f));
+		// torso: bands from the chest centre round each side to the back (the arc reactor band first)
+		int jk = GantryTimeline.JACKET;
+		float[] wrapSeg = { 2f, 2f, 2f, 2f, 2f, 2f }, wrapTurn = { 0f, 0f, 90f, 0f, 90f, 0f };
+		for (float yc : new float[] { 4f, 9f }) {
+			for (float side : new float[] { -1f, 1f }) {
+				l.add(new Strip(BODY, v(0, yc, -2), v(side, 0, 0), v(0, 0, -1), yc < 6f ? 6f : 5f, wrapSeg, wrapTurn, jk, 1.3f));
+			}
 		}
 		// arms: from the shoulder down to the fingers
 		for (int arm : new int[] { R_ARM, L_ARM }) {
 			float side = arm == R_ARM ? -1f : 1f, cx = side;
-			int st = arm == R_ARM ? com.projecthero.mod.ironman.gantry.GantryTimeline.R_SLEEVE
-					: com.projecthero.mod.ironman.gantry.GantryTimeline.L_SLEEVE;
+			int st = arm == R_ARM ? GantryTimeline.R_SLEEVE : GantryTimeline.L_SLEEVE;
 			l.add(new Strip(arm, v(cx, -2, -2), v(0, 1, 0), v(0, 0, -1), 4f, FOUR3, NO_TURN4, st, 1.3f));
 			l.add(new Strip(arm, v(cx, -2, 2), v(0, 1, 0), v(0, 0, 1), 4f, FOUR3, NO_TURN4, st, 1.3f));
 			l.add(new Strip(arm, v(cx + 2f * side, -2, 0), v(0, 1, 0), v(side, 0, 0), 4f, FOUR3, NO_TURN4, st, 1.3f));
 		}
-		// torso: four bands wrap from the back centre round each side to the front centre
-		int jk = com.projecthero.mod.ironman.gantry.GantryTimeline.JACKET;
-		float[] wrapSeg = { 2f, 2f, 2f, 2f, 2f, 2f }, wrapTurn = { 0f, 0f, 90f, 0f, 90f, 0f };
-		for (float yc : new float[] { 3f, 9f }) {
-			for (float side : new float[] { -1f, 1f }) {
-				l.add(new Strip(BODY, v(0, yc, 2), v(side, 0, 0), v(0, 0, 1), 6f, wrapSeg, wrapTurn, jk, 1.3f));
-			}
+		// legs: from the hips down to the soles
+		for (int leg : new int[] { R_LEG, L_LEG }) {
+			float side = leg == R_LEG ? -1f : 1f;
+			int g = GantryTimeline.PANTS;
+			l.add(new Strip(leg, v(0, 0, -2), v(0, 1, 0), v(0, 0, -1), 4f, FOUR3, NO_TURN4, g, 0.9f));
+			l.add(new Strip(leg, v(0, 0, 2), v(0, 1, 0), v(0, 0, 1), 4f, FOUR3, NO_TURN4, g, 0.9f));
+			l.add(new Strip(leg, v(2f * side, 0, 0), v(0, 1, 0), v(side, 0, 0), 4f, FOUR3, NO_TURN4, g, 0.9f));
 		}
-		// helmet: up the back of the head, over the top, down the face; and up each side
-		int hm = com.projecthero.mod.ironman.gantry.GantryTimeline.HELMET;
+		// helmet: up from the nape, over the top, down the face; and up each side from the jaw
+		int hm = GantryTimeline.HELMET;
 		l.add(new Strip(HEAD, v(0, 0, 4), v(0, -1, 0), v(0, 0, 1), 8f, new float[] { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 },
 				new float[] { 0, 0, 0, 0, 90, 0, 0, 0, 90, 0, 0, 0 }, hm, 1.4f));
 		for (float side : new float[] { -1f, 1f }) {
 			l.add(new Strip(HEAD, v(4f * side, 0, 0), v(0, -1, 0), v(side, 0, 0), 8f, new float[] { 2, 2, 2, 2 }, NO_TURN4, hm, 1.4f));
 		}
-		l = java.util.List.copyOf(l);
-		if (foldForm) {
-			foldStrips = l;
-		} else {
-			unfoldStrips = l;
-		}
-		return l;
+		strips = java.util.List.copyOf(l);
+		return strips;
 	}
 
 	private static float[] v(float x, float y, float z) {
@@ -340,10 +347,10 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 	/** How long (frames) the laid plates take to sink into the finished armour. */
 	static final float SINK = 5f;
 
-	private void drawPanels(PoseStack pose, MultiBufferSource buffers, int light, PlayerModel<AbstractClientPlayer> model,
+	private static void drawPanels(PoseStack pose, MultiBufferSource buffers, int light, PlayerModel<AbstractClientPlayer> model,
 			PortableForm form, float frame, boolean inside) {
 		VertexConsumer vc = null;
-		for (Strip s : strips(fold)) {
+		for (Strip s : strips()) {
 			if (inside && s.part() == HEAD) {
 				continue; // never over your own eyes
 			}
@@ -451,142 +458,32 @@ final class Mk3AttacheProp implements IronManPortableClient.PortableProp {
 		}
 	}
 
-	// ================================================================ the world pass: the unfold on the floor
+	// ================================================================ the world pass: your own unfold, from the first-person hand
 
 	@Override
 	public void renderWorld(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
 			PortableForm form, float frame, IronManPortableClient.Anchor anchor) {
-		if (fold) {
-			return; // the fold is drawn on the body
-		}
 		PortableForm.Beats b = form.beats();
-		boolean inside = IronManPortableClient.viewedFromInside(player);
-		if (frame <= b.dropFrom() && !inside) {
-			return; // third person: still in the body pass's hand
+		if (fold || !IronManPortableClient.viewedFromInside(player) || frame >= b.dropTo()) {
+			return; // everything else is drawn on the body
 		}
-		if (frame < b.dropTo() || frame <= b.dropFrom()) {
+		// held low on the right in your view (as the held item draws it), raised from there to the chest point -- the body
+		// pass's chest frame mapped into the anchor frame (model: y down, -z forward; anchor: y up, +z forward)
+		Matrix4f hand = new Matrix4f(IronManPortableClient.firstPersonHand(anchor)).rotateY((float) Math.toRadians(-20))
+				.scale(S / 16f * 0.62f).translate(0f, -H * 0.85f, 0f);
+		Matrix4f chest;
+		Capture c = HAND.get(player.getId());
+		if (c != null && c.frame() == renderFrame) {
+			// the body pass's own chest frame this frame (the full-body first-person view may shift the body), into the anchor frame
 			net.minecraft.world.phys.Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 			Matrix4f here = new Matrix4f().translate((float) (anchor.pos().x - cam.x), (float) (anchor.pos().y - cam.y),
 					(float) (anchor.pos().z - cam.z)).rotateY((float) Math.toRadians(-anchor.yaw()));
-			Matrix4f m = lowered(player, b, frame, here, inside ? IronManPortableClient.firstPersonHand(anchor) : null);
-			Matrix4f abs = new Matrix4f(pose.last().pose()).mul(m);
-			drawWhole(pose, buffers, light, abs);
-			return;
-		}
-		// split into the two foot plates, then folded away into the boots
-		float open = smooth((frame - b.dropTo()) / (float) (b.openTo() - b.dropTo()));
-		float vanish = smooth((frame - b.closeFrom()) / 6f);
-		float floorScale = S / 16f;
-		if (vanish < 0.999f) {
-			for (int s = -1; s <= 1; s += 2) {
-				float angle = (float) Math.toRadians(90f) * open;
-				float flat = Mth.lerp(open, 1f, 0.4f);
-				float sc = floorScale * (1f - vanish);
-				float lift = HALF_T * sc * flat * (float) Math.sin(angle) + 0.004f + 0.5f * sc * (1f - open);
-				float z = Mth.lerp(open, FWD, FOOT_Z);
-				float x = s * 0.025f * open;
-				float land = frame - b.dropTo();
-				if (land > 0f && land < 4f) {
-					lift += 0.02f * (float) Math.sin(Math.PI * land / 4f);
-				}
-				Matrix4f m = new Matrix4f(pose.last().pose()).translate(x, lift, z).rotateX(angle).scale(sc, sc, sc * flat);
-				drawHalf(pose, buffers, light, m, s);
-			}
-		}
-		renderGrips(pose, buffers, light, b, frame);
-		renderChips(pose, buffers, light, form, frame, inside);
-	}
-
-	/** Unfold, dropFrom .. dropTo: out of the hand (live) down to stand upright on the floor in front of the toes. */
-	private static Matrix4f lowered(AbstractClientPlayer player, PortableForm.Beats b, float frame, Matrix4f here, Matrix4f fpHand) {
-		float floorScale = S / 16f;
-		Capture c = HAND.get(player.getId());
-		Matrix4f hand;
-		if (fpHand != null) {
-			// your own view: held low on the right like any held item, following the camera, set down from there
-			hand = new Matrix4f(fpHand).rotateY((float) Math.toRadians(-20)).scale(floorScale * 0.62f)
-					.translate(0f, -H * 0.85f, 0f);
-		} else if (c != null && c.frame() == renderFrame) {
-			hand = new Matrix4f(here).invert().mul(c.matrix());
+			chest = here.invert().mul(c.matrix());
 		} else {
-			hand = new Matrix4f().translate(-0.36f, 0.25f, 0.05f).rotateY((float) Math.toRadians(90)).scale(floorScale);
+			chest = new Matrix4f().translate(0f, 1.501f, 0f).rotateX((float) Math.PI).mul(chestLocal(HOLD_Z));
 		}
-		float t = Mth.clamp((frame - b.dropFrom()) / (float) (b.dropTo() - b.dropFrom()), 0f, 1f);
-		float move = smooth(t);
-		Vector3f tH = hand.getTranslation(new Vector3f());
-		float sH = hand.getScale(new Vector3f()).x;
-		Matrix3f r3 = hand.get3x3(new Matrix3f());
-		Vector3f cx = r3.getColumn(0, new Vector3f()).normalize(), cy = r3.getColumn(1, new Vector3f()).normalize();
-		Vector3f cz = new Vector3f(cx).cross(cy).normalize();
-		cy = new Vector3f(cz).cross(cx).normalize();
-		Quaternionf qH = new Quaternionf().setFromNormalized(new Matrix3f(cx, cy, cz)).normalize();
-		Vector3f pos = new Vector3f(tH).lerp(new Vector3f(0f, 0.5f * floorScale, FWD), move);
-		pos.y += 0.05f * (float) Math.sin(Math.PI * t) * (1f - t);
-		Quaternionf rot = new Quaternionf(qH).slerp(new Quaternionf(), smooth(Mth.clamp(t * 1.2f, 0f, 1f)));
-		float s = Mth.lerp(move, sH, floorScale);
-		return new Matrix4f().translationRotateScale(pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, rot.w, s, s, s);
-	}
-
-	/** The handle halves telescope up out of the foot plates into two grips at the hands, and sink back as the arms build. */
-	private static void renderGrips(PoseStack pose, MultiBufferSource buffers, int light, PortableForm.Beats b, float frame) {
-		float rise = smooth((frame - 12f) / 6f) * (1f - smooth((frame - 36f) / 5f));
-		if (rise <= 0.001f) {
-			return;
-		}
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-		for (int s = -1; s <= 1; s += 2) {
-			float x = s * Mth.lerp(rise, 0.16f, GRIP_X);
-			float top = 0.05f + rise * (GRIP_Y - 0.05f);
-			float zc = Mth.lerp(rise, FOOT_Z + 0.2f, -0.02f);
-			PoseStack.Pose p = pose.last();
-			// two telescoping rod sections and a collar
-			emit(p, vc, x - 0.02f, 0.02f, zc - 0.02f, x + 0.02f, top, zc + 0.02f, GOLD_DARK, 255, light);
-			emit(p, vc, x - 0.028f, 0.02f, zc - 0.028f, x + 0.028f, 0.02f + (top - 0.02f) * 0.5f, zc + 0.028f, GOLD_DARK, 255, light);
-			emit(p, vc, x - 0.034f, top - 0.012f, zc - 0.034f, x + 0.034f, top + 0.012f, zc + 0.034f, ARC, 255,
-					net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
-			// the grip (the handle half)
-			emit(p, vc, x - 0.03f, top, zc - 0.1f, x + 0.03f, top + 0.06f, zc + 0.1f, HANDLE, 255, light);
-		}
-	}
-
-	/** Unfold: red / gold plates fly up out of the foot plates to wherever the suit is building (pure function of the frame). */
-	private static void renderChips(PoseStack pose, MultiBufferSource buffers, int light, PortableForm form, float frame,
-			boolean inside) {
-		int first = form.pieceOnAt(3);
-		int last = form.beats().sealAt() - 5;
-		float flight = 6f, every = 0.6f;
-		if (frame < first || frame > last + flight) {
-			return;
-		}
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-		int n = (int) ((last - first) / every);
-		for (int i = 0; i < n; i++) {
-			float launch = first + i * every;
-			float t = (frame - launch) / flight;
-			if (t <= 0f || t >= 1f) {
-				continue;
-			}
-			float r1 = hash(i, 1), r2 = hash(i, 2), r3 = hash(i, 3);
-			float side = i % 2 == 0 ? -1f : 1f;
-			float sx = side * (0.1f + 0.08f * r1), sz = FOOT_Z + 0.1f + r2 * 0.25f, sy = 0.06f;
-			float h = Mk6BriefcaseProp.buildHeight(form, launch + flight);
-			boolean arms = h > 0.75f && h < 1.45f && launch > 36f;
-			float ex = arms ? side * (0.3f + 0.12f * r3) : (r3 - 0.5f) * 0.45f;
-			float ez = launch > 29f && launch < 42f ? 0.2f : 0.02f + (r2 - 0.5f) * 0.12f; // the chest and back come round from behind
-			float e = t * t * (3f - 2f * t);
-			float x = Mth.lerp(e, sx, ex), z = Mth.lerp(e, sz, ez);
-			float y = Mth.lerp(e, sy, h) + 0.25f * (float) Math.sin(Math.PI * t);
-			float s = (0.045f * (1f - 0.4f * t) + 0.015f * r1) * IronManPortableClient.nearEyeScale(inside, x, y, z);
-			if (s <= 0.001f) {
-				continue;
-			}
-			pose.pushPose();
-			pose.translate(x, y, z);
-			pose.mulPose(Axis.YP.rotationDegrees(360f * r3 + 400f * t));
-			pose.mulPose(Axis.XP.rotationDegrees(180f * r1 + 300f * t));
-			emit(pose.last(), vc, -s * 1.4f, -s * 0.4f, -s, s * 1.4f, s * 0.4f, s, i % 3 == 1 ? PLATE_GOLD : PLATE_RED, 255, light);
-			pose.popPose();
-		}
+		float t = frame <= b.dropFrom() ? 0f : smooth((frame - b.dropFrom()) / (float) (b.dropTo() - b.dropFrom()));
+		drawWhole(pose, buffers, light, new Matrix4f(pose.last().pose()).mul(blend(hand, chest, t)));
 	}
 
 	// ================================================================ drawing the case

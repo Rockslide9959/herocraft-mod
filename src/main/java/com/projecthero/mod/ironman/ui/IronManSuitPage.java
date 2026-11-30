@@ -251,7 +251,8 @@ public final class IronManSuitPage {
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
 				line(out, "[Shift+" + label + "]", Component.translatable(P + "move." + (attache ? "attache" : suit.eraOne() ? "eject" : "fold")),
-						Component.translatable(P + "move.hold_s", suit.eraOne() ? 3 : 1).getString(),
+						// v0.17.7 (user) round 2: the attache fold uses the Era II fold hold (then plays by itself)
+						Component.translatable(P + "move.hold_s", suit.eraOne() && !attache ? 3 : 1).getString(),
 						// v0.17.7 (user): the Mk I / Mk II are left standing (StandingSuitEntity), not folded into a crate
 						P + "move." + (attache ? "attache"
 								: com.projecthero.mod.ironman.ability.era1.EraOneEject.standsAfterEject(suit.id()) ? "eject_stand"

@@ -750,7 +750,8 @@ public final class IronManHud {
 			VanillaHudExtras.icon(s, i, new ItemStack(fold != null ? fold.packedItem().get() : attacheIcon ? IronManItems.STARK_ATTACHE : IronManItems.SUIT_CRATE));
 			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
 			if (fold == null && ejectHeldSince >= 0L) {
-				hold(s, i, Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.HOLD_TICKS));
+				// v0.17.7 (user) round 2: the Mk III's attache fold fills over the Era II fold hold, the eject over 3 s
+				hold(s, i, Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.holdTicks(suitId)));
 			}
 			// small (x0.6) so the word fits the 16 px cell
 			String e = Component.translatable(fold != null || attacheIcon ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
@@ -836,7 +837,7 @@ public final class IronManHud {
 		if (ejectHeldSince < 0L || ejectHeldSince > now) {
 			ejectHeldSince = now;
 		}
-		float progress = Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.HOLD_TICKS);
+		float progress = Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.holdTicks(suit.id()));
 		// v0.16.7 (user): nothing above the hotbar -- the C box in the ability column shows the eject progress
 	}
 

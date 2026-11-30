@@ -201,6 +201,9 @@ public final class IronManMk3AttacheHarness implements ClientModInitializer {
 	}
 
 	private static void holdFold(Minecraft mc, boolean pressed) {
+		// round 2: the client keys too, so the HUD's fold-hold bar fills in the first-person film
+		mc.options.keyShift.setDown(pressed);
+		ModKeyBindings.ABILITY_SLOTS[5].setDown(pressed);
 		server(mc, p -> {
 			p.setShiftKeyDown(pressed);
 			IronManEraOne.ejectKey(p, IronManSuits.byId(MK3), pressed);
@@ -219,17 +222,18 @@ public final class IronManMk3AttacheHarness implements ClientModInitializer {
 		Runnable camera = switch (view) {
 			case "front" -> () -> cam(0f, 2.7f, 1.4f, 0.95f);
 			case "threequarter" -> () -> cam(-38f, 2.6f, 1.7f, 0.9f);
-			default -> () -> firstPerson(false);
+			default -> () -> firstPerson(true); // round 2: with the HUD (the fold-hold bar, the held case)
 		};
 		at(t, () -> {
 			pitch = view.equals("fp") ? 48f : 5f;
 			server(mc, IronManMk3AttacheHarness::reset);
 		});
 		at(t + 6, camera);
+		// round 2: hold Shift+C for the fold hold (10 ticks), let go -- the fold then plays by itself
 		at(t + 20, () -> holdFold(mc, true));
-		at(t + 20 + 64, () -> holdFold(mc, false));
-		film(mc, "fold_" + view, t + 16, t + 20 + 74);
-		int u = t + 110;
+		at(t + 20 + 13, () -> holdFold(mc, false));
+		film(mc, "fold_" + view, t + 16, t + 20 + 86);
+		int u = t + 122;
 		at(u, () -> {
 			if (view.equals("fp")) {
 				pitch = 64f;
@@ -269,10 +273,38 @@ public final class IronManMk3AttacheHarness implements ClientModInitializer {
 				p.getInventory().setItem(12, c.copy());
 			});
 		});
-		at(s + 10, () -> cam(40f, 2.4f, 1.3f, 0.9f));
-		at(s + 22, () -> shot(mc, "mk3_still_hand_tp"));
-		at(s + 24, () -> cam(-25f, 2.6f, 1.2f, 0.8f));
-		at(s + 36, () -> shot(mc, "mk3_still_hand_tp2"));
+		// round 2: the case carried like a briefcase -- front, both sides, back three-quarter, the left hand, first person
+		at(s + 10, () -> cam(0f, 2.4f, 1.1f, 0.8f));
+		at(s + 22, () -> shot(mc, "mk3_still_hand_front"));
+		at(s + 24, () -> cam(-90f, 2.2f, 1.0f, 0.75f));
+		at(s + 36, () -> shot(mc, "mk3_still_hand_right_side"));
+		at(s + 38, () -> cam(30f, 2.4f, 1.3f, 0.8f));
+		at(s + 50, () -> shot(mc, "mk3_still_hand_threequarter"));
+		at(s + 52, () -> server(mc, p -> {
+			p.setItemInHand(InteractionHand.OFF_HAND, p.getMainHandItem().copy());
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		}));
+		at(s + 56, () -> cam(0f, 2.4f, 1.1f, 0.8f));
+		at(s + 68, () -> shot(mc, "mk3_still_left_hand_front"));
+		at(s + 70, () -> cam(90f, 2.2f, 1.0f, 0.75f));
+		at(s + 82, () -> shot(mc, "mk3_still_left_hand_side"));
+		at(s + 84, () -> server(mc, p -> {
+			p.setItemInHand(InteractionHand.MAIN_HAND, p.getOffhandItem().copy());
+			p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+		}));
+		at(s + 86, () -> {
+			pitch = 15f;
+			firstPerson(true);
+		});
+		at(s + 100, () -> shot(mc, "mk3_still_hand_fp_level"));
+		at(s + 102, () -> pitch = 45f);
+		at(s + 114, () -> shot(mc, "mk3_still_hand_fp_down"));
+		at(s + 116, () -> pitch = 10f);
+		plan2(mc, s + 118);
+	}
+
+	private static void plan2(Minecraft mc, int s0) {
+		final int s = s0 - 38;
 		at(s + 38, () -> camFixed(1.6, 1.1, 0.6, 1.6, 0.25, 1.8));
 		at(s + 50, () -> shot(mc, "mk3_still_ground"));
 		at(s + 52, () -> camFixed(-2.0, 1.6, 1.4, -2.0, 1.5, 2.9));

@@ -599,7 +599,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		IronManEnergy.setIntegrity(p, MK3, 100f);
 		h.assertTrue(EraOneAttache.beginUnfold(p, InteractionHand.MAIN_HAND), "right-click unfolds");
 		h.assertTrue(EraOneAttache.unfolding(p), "unfolding");
-		// v0.17.7 (user) animations: the pieces join one by one (boots first) -- not the whole suit at 1.5 s
+		// v0.17.7 (user) animations: the pieces join one by one (out from the chest, helmet last) -- not the whole suit at 1.5 s
 		h.runAfterDelay(EraOneAttache.UNFOLD_TICKS / 2, () -> h.assertFalse(IronManArmor.wearingFullSuit(p, MK3), "not all on yet at 1.5 s"));
 		h.runAfterDelay(EraOneAttache.UNFOLD_TICKS + 3, () -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, MK3), "the Mk III is back on");

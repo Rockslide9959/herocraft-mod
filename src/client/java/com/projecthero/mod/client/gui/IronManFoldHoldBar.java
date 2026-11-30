@@ -23,7 +23,8 @@ import net.minecraft.world.item.ItemStack;
  * ({@link PortableDeploy#FOLD_HOLD_TICKS}, 0.5 s). A Gauge beside the C box of the left key column: the packed item's icon,
  * "FOLD INTO MK IX HEAT CASE" (wrapped to the bar's width, never running off), and a cyan bar that fills as you hold. It
  * mirrors the server's timing -- the hold starts on a C press with Shift already down, and lets go when either key does --
- * and disappears the moment the fold starts. The server times the real fold; this only shows it.
+ * and disappears the moment the fold starts. The server times the real fold; this only shows it. v0.17.7 (user) round 2: the
+ * Mk III's attache fold uses the same hold and the same bar (the Stark attache case's icon).
  */
 public final class IronManFoldHoldBar {
 	/** The game time (and partial) this client started the hold, or NaN. */
@@ -50,7 +51,11 @@ public final class IronManFoldHoldBar {
 		boolean pressEdge = cDown && !cWasDown;
 		cWasDown = cDown;
 		PortableForm form = suit == null || suit.eraOne() ? null : PortableForms.byId(suit.id());
-		boolean can = form != null && mc.screen == null && player.isShiftKeyDown()
+		// v0.17.7 (user) round 2: the Mk III's attache fold uses the same hold and the same bar
+		ItemStack packed = form != null ? new ItemStack(form.packedItem().get())
+				: suit != null && com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id())
+						? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE) : null;
+		boolean can = packed != null && mc.screen == null && player.isShiftKeyDown()
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player);
 		float now = gameTime + partial;
 		if (!can || !cDown) {
@@ -67,11 +72,10 @@ public final class IronManFoldHoldBar {
 		if (p < 0f) {
 			return;
 		}
-		draw(g, font, form, p);
+		draw(g, font, packed, p);
 	}
 
-	private static void draw(GuiGraphics g, Font font, PortableForm form, float p) {
-		ItemStack packed = new ItemStack(form.packedItem().get());
+	private static void draw(GuiGraphics g, Font font, ItemStack packed, float p) {
 		Rect c = IronManUiLayout.abilityStrip(g.guiWidth(), g.guiHeight())[5];
 		int x = c.right() + 6;
 		int w = Math.min(IronManUiLayout.HUD_W, g.guiWidth() / 2 - x - 20); // clear of the crosshair

@@ -2,6 +2,7 @@
 //   node scratchpad/v0177/im_mk3_attache_harness.js install | remove
 const fs = require('fs');
 const src = fs.readFileSync('scratchpad/IronManMk3AttacheHarness.v0177.java.txt', 'utf8').replace(/\r\n/g, '\n');
+// (round 2 v0.17.7: Shift+C is held 13 ticks then released -- the fold plays by itself; FP films keep the HUD)
 const javaPath = 'src/client/java/com/projecthero/mod/client/IronManMk3AttacheHarness.java';
 const camPath = 'src/client/java/com/projecthero/mod/client/mixin/IronManMk3AttacheHarnessCameraMixin.java';
 const modJson = 'src/main/resources/fabric.mod.json';

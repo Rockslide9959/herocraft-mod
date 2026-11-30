@@ -16,6 +16,7 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.IronManSuits;
+import com.projecthero.mod.ironman.suit.PortableDeploy;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
@@ -92,7 +93,17 @@ public final class EraOneEject {
 	/** 0..1 of the hold done (server; for the gametests and JARVIS-style readouts). */
 	public static float progress(ServerPlayer player) {
 		Long start = HOLD_START.get(player.getUUID());
-		return start == null ? 0f : Math.min(1f, (player.level().getGameTime() - start) / (float) HOLD_TICKS);
+		return start == null ? 0f
+				: Math.min(1f, (player.level().getGameTime() - start) / (float) holdTicks(IronManArmor.wornSuitId(player)));
+	}
+
+	/**
+	 * How long Shift+C must be held on {@code suitId}: the eject's 3 s, or -- v0.17.7 (user) round 2, for a suit that folds
+	 * into an attache case -- the Era II fold hold ({@link PortableDeploy#FOLD_HOLD_TICKS}); the fold animation then plays by
+	 * itself ({@link EraOneAttache#beginFold}).
+	 */
+	public static int holdTicks(String suitId) {
+		return EraOneAttache.folds(suitId) ? PortableDeploy.FOLD_HOLD_TICKS : HOLD_TICKS;
 	}
 
 	/** A Shift+C edge on a worn Era I suit ({@link IronManEraOne#ejectKey}). */
@@ -101,7 +112,8 @@ public final class EraOneEject {
 			HOLD_START.remove(player.getUUID());
 			return;
 		}
-		if (suit == null || !suit.eraOne() || IronManSuitUpManager.inTransition(player) || HOLD_START.containsKey(player.getUUID())) {
+		if (suit == null || !suit.eraOne() || IronManSuitUpManager.inTransition(player) || HOLD_START.containsKey(player.getUUID())
+				|| EraOneAttache.foldAnimating(player)) {
 			return;
 		}
 		HOLD_START.put(player.getUUID(), player.level().getGameTime());
@@ -120,9 +132,13 @@ public final class EraOneEject {
 			HOLD_START.remove(player.getUUID());
 			return;
 		}
-		if (player.level().getGameTime() - start >= HOLD_TICKS) {
+		if (player.level().getGameTime() - start >= holdTicks(worn)) {
 			HOLD_START.remove(player.getUUID());
-			ejectSuit(player);
+			if (EraOneAttache.folds(worn)) {
+				EraOneAttache.beginFold(player); // v0.17.7 (user) round 2: the hold is done -- the fold plays by itself
+			} else {
+				ejectSuit(player);
+			}
 		}
 	}
 

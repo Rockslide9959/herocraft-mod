@@ -2674,13 +2674,13 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
 | Shift+V | Power Tap (`e1mk3_power_tap`) | channel 3 s standing still (0.35 drift cancels, no cooldown then): +40% of the reactor if a redstone block / lit redstone torch / lightning rod / powered block (`hasNeighborSignal`) is within 2 at the end, +10% otherwise; in `skipsEnergyGate` (free, works browned out); cd 20 s from the end | 0 | lightning rod |
 | C | Turbo Ram (`e1mk3_turbo_ram`, HOLD, kit cd 0) | tap (released under 1 s): along the aim (grounded: level) 10 blocks in the air / 6 on the ground, wall-clipped, 1.25 b/t by its own clock (Mk II Skate Charge pattern): 15 to everything within 1.3 of the path once, knocked aside + up; fall-safe; own cd 7 s (`TURBO_RAM_COOLDOWN_TICKS`) | 15 | iron chestplate |
 | hold C | Reactor Overload (`e1mk3_reactor_overload` cooldown key) | held 1 s: `EraOneMk1Moves.reactorOverload` (the shared x2 in `EraOneMk12State`); own cd 20 s | 50 | -- |
-| Shift+C | Attache Fold (hold 3 s) | see below | -- | stark attache |
+| Shift+C | Attache Fold (hold 0.5 s, then it plays by itself) | see below | -- | stark attache |
 
 * **Passives:** full flight as before (2 / sprint 4 en/s), absorbs 38%, melee +8. New: rain (`isRainingAt` at the eyes or feet) +1%
   of the reactor every 2 s; a lightning bolt within 8 blocks +15% (each bolt once). Every Mk III wearer gets state each tick
   (`EraOneMk34State.serverTick`) so this runs without a move being used.
 * **Attache Fold** (`ability/era1/EraOneAttache`, `EraOneAttache.ATTACHE_FOLD` = `mark_iii`; `EraOneEject.ejectSuit` hands off to
-  it): the Shift+C 3 s hold packs the suit (`EraOneEject.packSuit`, stamped integrity / energy) into a `stark_attache` item
+  it): the Shift+C fold hold (then a 3 s fold animation) packs the suit (`EraOneEject.packSuit`, stamped integrity / energy) into a `stark_attache` item
   (`item.StarkAttacheItem`): the four stacks in `minecraft:container` (`SuitcaseContents`), owner UUID + suit id in custom data
   (`projecthero_attache`). It goes into an empty main hand, else the inventory, else drops. No launch out of the back. Right-click
   (owner only -- my call: not any Tony Stark, so a squadmate cannot walk off with your suit; Tony Stark power; no Iron Man armour on):
@@ -2691,55 +2691,66 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   into the case they came from (else another of the owner's cases with room, else a fresh case to the inventory / feet) -- before
   the death drops (`ALLOW_DEATH`) and before the logout save (`DISCONNECT`). Held still (`setFrozen`; `releaseStrayFreeze` skips
   an unfolding player) and abilities locked (`PortableDeploy.running` includes `EraOneAttache.unfolding`); the armour slots are
-  locked (`IronManHandEquip.locked`: `unfolding` + `foldAnimating`) through both the unfold and the Shift+C fold hold. JEI info page
+  locked (`IronManHandEquip.locked`: `unfolding` + `foldAnimating`) through both the unfold and the fold animation. JEI info page
   (`item.projecthero.stark_attache.jei`); creative tab after the Suit Crate.
 * **Attache animations** (user: "add an animation for the armour folding into the suitcase ... make a 3d model ... an animation
-  for the armour folding back onto the players body ... similar to ... iron man 2 for the mark5 suitcase suitup"). Both ride the
-  Era II portable framework through two VISUAL-ONLY forms, `PortableForms.MK3_ATTACHE_UNFOLD` / `MK3_ATTACHE_FOLD`
-  (`registerVisual`: they get pose kinds, so the synced `IronManSuitFx` clock with `STYLE_PORTABLE`, the per-texel build, the body
-  pose keys, the skin overlay, the full-body first person and the prop pass all work; `byId` / `byItem` / `byStack` / `all()` never
-  return them, so C, Shift+C, the platform and packing never treat the Mk III as portable). New texel orders
-  (`PortableForm.Direction.WRAP` / `STOW`, `IronManGantryBuild.wrapStageOf`): legs climb from the soles, chest and back wrap from
-  the back (+z) round to the front, arms run shoulder -> fingers, the helmet comes up the back of the head and over the face, the
-  faceplate snaps down from the brow; STOW lays the legs on hips-down so, played backwards, every limb comes off toward the torso.
-  The texel cache key is now suit + prop id (two forms of one suit).
-  * **Fold** (Shift+C hold): `EraOneAttache.tick` sees `EraOneEject.holding` on a Mk III and starts the fold clock where the hold
-    started (`HOLD_TICKS + FOLD_END_HOLD` 10); letting go ends it (the suit is whole again). Order (hold ticks): faceplate lifts 4-8,
-    helmet peels back down the back of the head 6-16, gauntlets open 13-19, arm plates slide up into the shoulders 15-26, boots
-    then legs slide up toward the hips 23-39, torso last 35-47; plates fly off each part into a stack growing in front of the chest
-    (16 layers = the case's height), 46-50 the stack compresses into the case between both hands, 50-56 the right hand takes it
-    down to the side. The pieces stay worn until the hold's last tick, when `fold` packs them all at once into the case in the
-    hand; the clock runs 10 more ticks so no viewer sees the suit flash back. Sounds in step (faceplate open, releases + piston,
-    gauntlet clamps, iron-equip slides, piston folds, trapdoor compress clicks, latch snap, `SUIT_STORED`). Drawn in the body pass
-    (`client.ironman.Mk3AttacheProp`, fold mode), so it follows you while sneaking; first person shows it through the full-body view
-    (arms / hands lose their plates), and the vanilla held item is never hidden for the fold (`firstPersonHidesHeld`).
-  * **Unfold** (Iron Man 2 Mark V): 0-3 in the hand, 3-10 lowered to stand upright in front of the toes (emblem toward you), 10-16
-    it splits down the middle, both halves tip back flat and slide under the feet as foot plates while the handle halves telescope
-    up into grips at the hands (lit collars), boots 14-23 build out of the plates (which fold away into them 24-30), legs 18-31,
-    torso wraps 30-41, arms out wide as the sleeves run down 37-45, both hands raised in front of the chest while the gauntlets close
-    43-49 (seen in first person), grips sink 36-41, helmet over the head 48-55, faceplate snaps 54-57 (seal sound), power-up at 60.
-    Red / gold plates fly up from the foot plates to wherever it is building (the chest's from behind).
-  * **Folding faces** (user follow-up: "it should look like the model faces itself are folding and unfolding ... combine this
-    with the suit building and extending itself to create a completely new transformation style"): `Mk3AttacheProp.drawPanels`,
-    body pass, both directions. Hinged origami chains of thin red / dark-red / gold plates (gold hinge pin on each leading edge)
-    ride each part's stage window: legs (front, back, outer; PANTS; 4 x 3 px from the soles -- the fold form from the hips),
-    arms (front, back, outer; R/L_SLEEVE; shoulder -> fingers), torso (4 bands, JACKET; from the back centre round the side to
-    the front, 90 degree rest turns at the corners), helmet (HELMET; up the back, over the top, down the face, plus each side).
-    A chain arrives as a zig-zag stack tipped up off its root, then each hinge swings ~170 degrees open in turn so the plates
-    lay flat along the part (1.3 px out; legs 0.9) while the texels build in underneath, then they sink into the finished
-    armour over 5 frames. The fold plays it backwards (plates rise out, fold up toward their roots, gone). Head chains are not
-    drawn from your own eyes. NOT yet filmed: the user's game was running when it was added (the films in
-    `docs/screenshots/v0177/ironman_mk3_attache` show the texel build + case + stack without these plates).
+  for the armour folding back onto the players body"). Both ride the Era II portable framework through two VISUAL-ONLY forms,
+  `PortableForms.MK3_ATTACHE_UNFOLD` / `MK3_ATTACHE_FOLD` (`registerVisual`: they get pose kinds, so the synced `IronManSuitFx` clock
+  with `STYLE_PORTABLE`, the per-texel build, the body pose keys, the skin overlay, the full-body first person and the prop pass all
+  work; `byId` / `byItem` / `byStack` / `all()` never return them, so C, Shift+C, the platform and packing never treat the Mk III as
+  portable). The texel cache key is suit + prop id (two forms of one suit).
+  * **Round 2 (user):** "make it work similar to the other suit folds where player shifts and holds C for like 1 or 2 seconds and
+    then the animation happens instead of the player having to hold c ... make it so that when putting on the armour the suit
+    starts unfolding from the chest ... and do the same for the reverse ... the suitcase position is wrong, please fix it".
+  * **Trigger:** Shift+C on the Mk III is held for the Era II fold hold (`PortableDeploy.FOLD_HOLD_TICKS`, 10 ticks; my call: the
+    same constant as the other suits' folds -- `EraOneEject.holdTicks(suit)` gives it for attache suits, the 3 s eject for the
+    rest). The HUD shows the same fold-hold Gauge as the Era II suits (`IronManFoldHoldBar`, case icon, "FOLD INTO STARK ATTACHE
+    CASE") and the C cell fills over the same time. Releasing before it fills does nothing. When it fills, `EraOneEject.tick` calls
+    `EraOneAttache.beginFold`: the 3 s fold (`FOLD_TICKS` 60) then plays by itself -- C / Shift no longer matter, a fresh Shift+C is
+    ignored (`EraOneEject.key` refuses while `foldAnimating`). The wearer is held still (`setFrozen`; `releaseStrayFreeze` skips
+    a folding player), abilities locked (`PortableDeploy.running` includes `foldAnimating`), armour slots locked
+    (`IronManHandEquip.locked`). At frame 0 `fold` packs the pieces into the case (main hand if empty, else inventory, else the
+    feet) and the clock runs `FOLD_END_HOLD` 10 more ticks. Death / logout / a dimension change call `abortFold`: nothing has
+    moved yet, so the suit simply stays worn (dropped / saved like any armour) -- no dupes.
+  * **Chest-out timetable** (`PortableForm.Direction.CHEST_OUT`, `IronManGantryBuild.chestOutStageOf`; replaces WRAP / STOW). Both
+    forms share ONE beats / stages / pose table; the unfold plays it forwards, the fold the exact same frames backwards. No slide
+    plates (`gantryStages` is false for the scheme): every texel builds in order out from the arc reactor -- the torso radially
+    from the chest plate (front centre, y 20) to the back corners, the arms shoulder -> fingers, the legs / trousers / boots hips ->
+    soles, the helmet up from the neck (back a touch before the face), the faceplate down from the brow. Frames (unfold): case in
+    the right hand 0-3, raised to the chest 3-11 (both hands on it), pressed on 11-13 as the arc reactor lights behind the seam,
+    split 12-16 with each half swinging round its outer edge to lie along a torso side, the halves sink in 16-22; torso 13-26,
+    arms 21-33 (gauntlets 28-35), legs 22-38 (boots 31-38), helmet 38-50, faceplate 49-55 (seal sound), power-up at 60. Pieces go
+    on at `pieceOnAt`: chest 13, legs + boots 22, helmet 38. Fold = the reverse: faceplate lifts, the helmet folds down into the
+    neck, hands / feet fold in, the limbs collapse toward the body, the torso shrinks into the reactor, the halves swing out of the
+    torso sides, close in front of the chest and the right hand takes the case down to the side. Sounds in step on the server
+    (`EraOneAttache.step` / `foldFx`).
+  * **Prop** (`client.ironman.Mk3AttacheProp`, body pass for both forms -- it draws the same picture for a frame either way):
+    held case, hand -> chest blend, the opening (`drawOpening`: halves = the `stark_attache_half_neg / _pos` models), the arc glow,
+    plates flying out of the chest to whatever is building (`chestChips` / `buildSpot`; the fold flies them back in), and the
+    folding faces. First person, unfold only: frames 0-11 are drawn by the world pass from your first-person hand up to the chest
+    point (the body's hand is out of view), then the body pass takes over. The fold never hides the vanilla first-person held item
+    (`firstPersonHidesHeld`).
+  * **Folding faces** (`Mk3AttacheProp.drawPanels`; user follow-up: "it should look like the model faces itself are folding and
+    unfolding"): hinged origami chains of thin red / dark-red / gold plates (gold hinge pin on each leading edge) ride each part's
+    stage window, rooted on its chest side: torso bands start at the arc reactor and wrap round the sides to the back (JACKET),
+    arms shoulder -> fingers (R/L_SLEEVE), legs hips -> soles (PANTS), helmet up from the nape over the top and down the face plus
+    each side (HELMET). A chain arrives as a zig-zag stack at its root, each hinge swings ~170 degrees open in turn so the plates
+    lie flat along the part while the texels build underneath, then they sink into the armour over 5 frames; the fold plays it
+    backwards. Head chains are not drawn from your own eyes.
   * **3D case:** `models/item/stark_attache.json` -- a real json item model (hand, ground, frame, GUI all 3D): two halves split
-    down the middle (0.1 px seam), gold corner guards, front latches, foot studs, a two-post handle; 64 x 32 texture with front art
-    (gold frame, chevrons, an arc emblem across the seam), back / side / top art and 4x4 colour cells; plus the half models
-    `stark_attache_half_neg / _pos` (no handle) that the prop splits it with. All generated by
-    `scratchpad/v0177/gen_stark_attache_model.js <assets/projecthero>` (keep `Mk3AttacheProp`'s constants in step). The old flat
-    icon script `gen_stark_attache_icon.js` is superseded.
-  * **Tests:** `EraOneMk3AttacheAnimGameTests` (visual-only forms; unfold stage by stage: nothing on at 9, boots + legs at 24, + chest
-    at 40, all at 54, done + case used up + free at 65; sneaking mid-unfold puts all four back, no dupe, unfolds again; switching
-    hotbar slot restores the same case; the fold clock rides the hold, letting go ends it, a full hold folds and the clock runs
-    the end beat then stops). `EraOneMk3GameTests` attache test: not the FULL suit at 1.5 s (pieces join one by one now).
+    down the middle (0.1 px seam), gold corner guards, front latches, foot studs, a two-post handle; 64 x 32 texture; plus the half
+    models `stark_attache_half_neg / _pos` (no handle). All generated by `scratchpad/v0177/gen_stark_attache_model.js
+    <assets/projecthero>` (keep `Mk3AttacheProp`'s constants in step). **Held like a briefcase (round 2):** third person
+    `rotation [72, 90, 0]`, `translation [1, -3.3, -3.4]`, scale 0.75 (both hands; the left is mirrored by vanilla): the handle in
+    the fist, the case hanging straight down along the leg with its long side vertical and its broad face out to the side, a pixel
+    out from the leg. In the third-person item frame +y is forward along the arm, +z up toward the shoulder, +x outward; rx 72
+    rather than 90 cancels the vanilla holding-an-item arm pitch (18 degrees forward) so it hangs plumb. First person: see the json.
+  * **Tests:** `EraOneMk3AttacheAnimGameTests` (visual-only forms, chest-out order + the fold = the same windows; unfold stage by
+    stage: nothing on at 8, the chest at 17, + legs and boots at 30, all at 46, done + case used up + free at 65; sneaking mid-unfold
+    puts all four back, no dupe, unfolds again; switching hotbar slot restores the same case; the fold hold: released early = nothing,
+    completed = the fold plays with both keys released, a press mid-fold changes nothing, packs at the end, the clock runs the end
+    beat then stops; `abortFold` leaves the suit on, once). `EraOneMk3GameTests` attache test: not the FULL suit at 1.5 s.
+  * Films / stills: `docs/screenshots/v0177/ironman_mk3_attache2` (round 2); the first round's are in `ironman_mk3_attache`.
 * **C key:** `e1mk3_turbo_ram` is HOLD with no kit cooldown / energy and in `IronManComicMoves.skipsEnergyGate`; `ramOrOverload`
   checks and pays each half itself and always returns false to the router (Mk I / Mk II pattern). HUD: the C cell fills over the hold,
   the overload's cooldown rides the lower bar, the Alt row reads "Turbo Ram / hold: Reactor Overload"; the Shift+C cell shows the

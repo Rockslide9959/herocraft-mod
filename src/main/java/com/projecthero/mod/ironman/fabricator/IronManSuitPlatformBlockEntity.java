@@ -766,7 +766,8 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 */
 	public static void releaseStrayFreeze(ServerPlayer player) {
 		// v0.17.7 (user): the Mk III attache unfold holds the player still without a suit-up transition
-		if (isFrozen(player) && !com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player)) {
+		if (isFrozen(player) && !com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player)
+				&& !com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player)) {
 			setFrozen(player, false);
 		}
 	}

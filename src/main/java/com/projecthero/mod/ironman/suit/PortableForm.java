@@ -62,17 +62,12 @@ public record PortableForm(String suitId, Supplier<Item> packedItem, Place rest,
 		/** Top-down (a pack on the back wrapping down over the body). */
 		DROP,
 		/**
-		 * v0.17.7 (user) the Mk III attache unfold, Iron Man 2 Mark V style: the legs climb from the soles, the chest and back
-		 * wrap round from the back to the front, the arms run down from the shoulders to close the gauntlets round the hands,
-		 * the helmet comes up the back of the head and over the face, the faceplate snaps down last.
+		 * v0.17.7 (user) the Mk III attache, round 2 ("the suit starts unfolding from the chest ... and do the same for the
+		 * reverse"): everything spreads out from the arc reactor -- the torso radially from the chest, the arms shoulder to
+		 * fingers, the legs hips to soles, the helmet from the neck up, the faceplate last. No slide plates: every texel builds
+		 * on in that order. Played backwards (the fold) the extremities go first and it all collapses into the chest.
 		 */
-		WRAP,
-		/**
-		 * v0.17.7 (user) the Mk III attache fold (always played backwards): as {@link #WRAP}, but the legs are laid on from
-		 * the hips down -- so, backwards, every limb comes off from its far end in toward the torso, the faceplate lifts and
-		 * the helmet peels back off the face and down the back of the head.
-		 */
-		STOW
+		CHEST_OUT
 	}
 
 	/**

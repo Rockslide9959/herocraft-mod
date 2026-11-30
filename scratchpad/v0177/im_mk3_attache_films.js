@@ -6,7 +6,8 @@ const { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const root = process.cwd();
 const shots = path.join(root, 'run', 'screenshots', 'screenshots');
-const out = path.join(root, 'docs', 'screenshots', 'v0177', 'ironman_mk3_attache');
+// optional arg: the output folder name (round 2 films went to ironman_mk3_attache2)
+const out = path.join(root, 'docs', 'screenshots', 'v0177', process.argv[2] || 'ironman_mk3_attache');
 fs.mkdirSync(out, { recursive: true });
 const sheet = path.join(root, 'scratchpad', 'contact_sheet.js');
 
