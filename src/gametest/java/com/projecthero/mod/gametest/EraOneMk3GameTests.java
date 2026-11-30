@@ -803,8 +803,8 @@ public class EraOneMk3GameTests implements FabricGameTest {
 				&& Math.abs(mk3.sprint() - com.projecthero.mod.ironman.Mk3FlightLook.SPRINT) < 1.0e-6 && mk3.sprintPose() && mk3.lean() == 1f,
 				"the Mk III keeps its own numbers: " + mk3);
 		com.projecthero.mod.ironman.Mk3FlightLook.Tuning space = com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_vii");
-		h.assertTrue(Math.abs(space.cruise() - 24.0 / 20.0) < 1.0e-6 && Math.abs(space.sprint() - 44.0 / 20.0) < 1.0e-6,
-				"the Mk VIII is normalised against its own 24 / 44 b/s: " + space);
+		h.assertTrue(Math.abs(space.cruise() - 25.0 / 20.0) < 1.0e-6 && Math.abs(space.sprint() - 45.0 / 20.0) < 1.0e-6,
+				"the Mk VIII is normalised against its own 25 / 45 b/s (v0.17.7): " + space);
 		com.projecthero.mod.ironman.Mk3FlightLook.Tuning hb = com.projecthero.mod.ironman.Mk3FlightLook.tuning(com.projecthero.mod.ironman.Mk3FlightLook.HULKBUSTER);
 		h.assertTrue(!hb.sprintPose() && hb.lean() < 1f && hb.bank() < 1f && hb.limbs() < 1f, "the Hulkbuster stays heavy: " + hb);
 		h.assertTrue(!com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_1").sprintPose()

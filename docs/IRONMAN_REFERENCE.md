@@ -3850,3 +3850,70 @@ client (`SpiderStruggleClient`) shows the bar and takes the keys without a cocoo
 * **Films:** `docs/screenshots/v0177/ironman_centurion/` (MP4 + frame sheet each: repulsor, pulse_bolt, tri_beam, energy_redirect,
   pressor_burst, pulse_barrage, afterburner_dash, chameleon, module_blades, module_shield, module_tractor, sentry_stay, sentry_defense;
   `hud_shield_absorb.png`); harness `scratchpad/v0177/im_mk7_harness.js` + `im_mk7_plan.java.txt`, encoder `im_mk7_films.js` (removed after the run).
+
+## v0.17.7 -- Mk VIII Space moveset (user-approved, from the comics' Space Armour)
+
+The Mk VIII Space (`mark_vii`, an Era II suit -- it keeps its Thruster Pack fold on Shift+C) is off the shared comic kit and has its own
+move class like the Mk VI / Mk VII: `ability/era1/EraTwoMk8Moves` (handlers registered through `IronManEraOne`, ids `e2mk8_*`, every number
+a named constant there; running state is the class's own UUID maps / position lists, cleared by `ServerStateReset` and on logout). The kit
+row is `IronManComicKit` `kit6("mark_vii", ...)` (reads those constants); the seven wheel weapons and the overload are registered there too,
+outside the kit, for their names / icons / energy / cooldowns. Removed: the old comic moves (`mk7_repulsor`, `mk7_dash`,
+`mk7_vacuum_missiles`, `mk7_orbital_strike`, `mk7_flight_boost`, `mk7_meteor_dive`, `mk7_solar_beam`, `mk7_solar_flare`,
+`mk7_gravity_tether`, `mk7_singularity`, `mk7_zero_g_field`) from the kit, `IronManComicMoves` (and the comic dive tick in
+`IronManComicState`) and the lang; the `IronManSpaceBoost` Flight Boost toggle is deleted (Escape Velocity is the shared sprint boost; a
+stale synced `mk7_flight_boost_on` flag is cleared off old saves). Old cooldown keys expire, a stale binding resolves by slot.
+
+| Key | Move (id) | Numbers | Energy |
+|---|---|---|---|
+| R | Repulsor Blast (`e2mk8_repulsor`) | 16 to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); cd 0.5 s | 10 |
+| Shift+R | Solar Lance (`e2mk8_solar_lance`, HOLD) | a thin gold beam from one palm (36 blocks, pierces): 10 every 0.5 s, 15 in sunlight; no cooldown; `BeamClash.report` every live tick (nothing hit while locked); beam kind 31 | 5 + 6/s |
+| G | Unibeam (`e2mk8_unibeam`, HOLD) | the chest beam (40 blocks, width 1, pierces): 18 every 0.5 s, x1.5 in sunlight; lets go at 5 s / dry reactor; cd 8 s from the release; BeamClash; beam kind 32 | 15 + 20/s |
+| Shift+G | Solar Flare (`e2mk8_solar_flare`) | 15 + Blindness 3 s to everything within 8; non-boss mobs on you drop you; cd 10 s | 20 |
+| X | Thruster Dash (`e2mk8_thruster_dash`) | 1.7 b/t along the look for 8 ticks (grounded: never down); cd 3 s | 10 |
+| Shift+X | Meteor Dive (`e2mk8_meteor_dive`) | from 4+ blocks up only: launched straight down; on landing 15 + 1.5 a block fallen (max 60) within 5, shockwave rings, a radius-2 crater only with `mobGriefing` + the mod's terrain switch (`AbilityHelpers.canGrief`); cd 10 s | 20 |
+| Z | Fire Weapon (`e2mk8_weapon`, HOLD, kit cd 0, skips the energy gate) | fires the weapon-wheel pick (below); each weapon checks and pays its own | -- |
+| Shift+Z | Solar Supernova (`e2mk8_supernova`, HOLD, ULTIMATE) | hold 1.5 s (you hover in place; a gold aura grows and brightens, synced `mark_vii/e2mk8_nova_at`), let go: 50 within 12 (x1.5 in sunlight), shove 2.5 / lift 0.8, flash + shockwave rings; held 5 s it goes off by itself; let go before 1.5 s = fizzle (free); cd 90 s | 60 (on the blast) |
+| V | Gravity Tether (`e2mk8_gravity_tether`) | the shared Mk IV tractor beam (`EraOneMk4Moves.tractorKey` / `tickTractorForSuit`, its scroll distance, struggle-out and 10 s cooldown from the release) under this id, plus a zero-g look (orbiting reverse-portal motes, Slow Falling on the held target) | 5/s |
+| Shift+V | Weapon Wheel (`e2mk8_weapon_wheel`) | sends `IronManWeaponWheelPayload("space:mark_vii")`; `IronManWeaponWheelScreen.space()` (7 wedges, the hold-V / release-to-pick rule); the C2S pick goes to `EraTwoMk8Moves.selectWeapon` (synced `mark_vii/e2mk8_weapon_pick`) | free |
+| C | Zero-G Field (`e2mk8_zero_g_field`, HOLD, kit cd 0, skips the energy gate) | tap: the comic ZERO_G area (8 blocks round you, 6 s: mobs inside levitate helplessly) plus an immediate lift; own cd 20 s | 25 |
+| hold C | Reactor Overload (`e2mk8_reactor_overload`) | held 1 s: the shared Era I overload (next hit x2); own cd 20 s | 50 |
+| Shift+C | fold into the Mk VIII Thruster Pack | unchanged (Era II) | -- |
+
+**The weapon wheel (Z), in wedge order** (`EraTwoMk8Moves.WEAPONS`; ids `e2mk8_w_*`):
+1. Vacuum Micro-missiles: 6 x 12 (exact blast, no splash, no terrain, through the hurt cooldown), each locked to one of the targets nearest the aim, else homing; cd 6 s, 20.
+2. Orbital Strike: marks the ground under the aim (64 blocks); 2 s later a column from the sky (beam kind 33) lands 40 within 4. Refused, free, without open sky over the spot (`openSky`: nothing that blocks movement between it and the top of the world -- barriers ignored); cd 15 s, 35.
+3. Particle Cannon (HOLD): 1.5 s charge (a violet orb at the palms, synced `e2mk8_cannon_at`), then it fires itself: 35 to everything on a 48-block line (pierces, beam kind 34). Let go early = cancelled, free; cd 8 s, 30.
+4. Coolant Spray (HOLD): an 8-block 20-degree jet, 2 every 0.5 s (4/s) + Slowness II; after 2 s of spray a target is frozen solid 3 s (Slowness X, no movement, frost); 5/s, no cooldown.
+5. Mag-Mines: 3 virtual mines thrown in a fan; they stick to a block or a mob (riding it) and go off 2 s later (6 s max), 14 each within 2.5; cd 8 s, 20.
+6. Satellite Drone: 15 s; a small satellite (drawn client-side at `dronePos`, the same spot the server shoots from) fires a 4-damage bolt (beam kind 35) every 0.75 s at whatever you hit in the last 5 s within 20; cd 25 s, 25.
+7. Flares: 4 flares drift down behind you for 4 s; every homing projectile (shulker bullets, `IronManMissileEntity`, Behemoth fireballs, Parademon bolts, Omega beams, crescent darts) within 16 that isn't yours or a squadmate's is pulled onto the nearest flare and pops there; mobs within 8 are blinded 4 s and drop you; cd 12 s, 15.
+
+**Passives:**
+* **Sealed Life Support**: `lifeSupportBlocks` (called first in `IronManDamage.onAllowDamage`) cancels drowning, in-wall (suffocation), cramming, freezing and wither damage; `mixin.SpaceLifeSupportMixin` (`LivingEntity.canBeAffected`) refuses poison and wither; the tick also clears them and any frost. Full-speed flight underwater: the shared directional flight already skips vanilla's water travel for the Mk VIII (only the Mk IV has its own underwater tune) -- unchanged.
+* **Solar Cells**: `IronManEnergy.rechargeStep` x `solarMultiplier` -- x2 in sunlight (sky visible from the head, daytime, not raining), x0.5 at night (a dimension with a day cycle), else x1. HUD: a gold "☀ SOLAR" pill top left while x2.
+* **Flight**: `IronManSuits` 25 / 45 b/s (was 24 / 44). Escape Velocity = `IronManSprintBoost.register("mark_vii", 75)` (double-tap Left Ctrl while sprint-flying; the HUD tag reads ESCAPE VELOCITY; the sonic-boom ring of the old boost kept in `IronManFlightFxClient`, the FOV kick is the shared one); drains 10/s (`flightDrainPerSecond`). Above y 200 every flight speed is x1.2 (`altitudeMultiplier`, multiplied in `DirectionalFlight`, so 30 / 54 / 90).
+* **Radiation Shielding** (`radiation` / `incomingFactor`, after the comic factors in `IronManDamage`): x0.5 on Ghost Rider hellfire (`GhostRiderCombat.isAbilityHit`, his projectiles, any hit from a transformed Ghost Rider), anything from the Galactus event's entities (`com.projecthero.mod.galactus` attacker or projectile), Kryptonian heat vision (a fire-tagged hit from a player with heat vision on) and boss beams (a boss -- `EraOneMk5Moves.boss` -- that reported a beam to BeamClash within 2 ticks, or the mod's `omega_beam` / `sentry_light` / `sentry_void` types from a boss). The Space suit's old fire / freezing immunity steps aside for these (`shieldsRadiation`), so heat vision and hellfire now deal 50% to it instead of 0 (my call: the user's 50% spec).
+* Melee 7 (unchanged `.strength(7)`), immune to fire / lava / freezing otherwise, no altitude ceiling, repairs 15/s out of combat.
+
+**Poses** `IronManAbilityFx.MK8S_*` 310-330 (`isMkEightSpacePose`; 290-303 are the Mk VII's): client `IronManSpacePose` (straight-arm palm
+snaps, the braced lance grip, chest-out Unibeam, the flare burst, streamlined dash, the dive and three-point landing, launcher kick, arm to
+the sky, cannon charge / thrust, coolant arm, underarm toss, flares shrug, the curled Supernova charge / spread-wide ready / burst, zero-g
+palms up, the overload charge drawn like the Mk I's). The tether uses the Mk IV's `MK4_TRACTOR` pose and first-person hands. FX:
+`client.ironman.IronManSpaceClient` (Supernova aura, the satellite, the cannon orb); beams 31-35 in `IronManAbilityVisuals` /
+`IronManBeamClient` (31 / 32 hide while a clash draws them).
+
+**HUD / pages:** Z box = the equipped weapon's icon, its name tag (MISSILES / ORBITAL / CANNON / COOLANT / MINES / DRONE / FLARES) and its
+own cooldown, lit while the coolant / cannon run; R / G lit while the lance / Unibeam are held; V shows the tether distance like the Mk IV
+beam; C fills over the 1 s hold with the overload's cooldown on its lower bar; Alt row "Zero-G Field / hold: Reactor Overload". Column
+Meters: Supernova charge, then its 90 s cooldown; Cannon charge; Drone time left. I page / Guidebook (`IronManSuitPage`, from the kit): the
+seven "[Z wheel]" weapon lines with their numbers, the beam / Supernova / dive extras, the hold-C overload, an Escape Velocity passive;
+lore / passive / hud / tips rewritten. JEI: an info page on the four Mk VIII pieces (`projecthero.jei.ironman_mark_vii*`).
+
+**Tests:** `IronManSpaceGameTests` (kit table + numbers, Repulsor 16 + its energy, solar x1.5 lance / Unibeam / Supernova, Unibeam
+energy + BeamClash + release cooldown, Solar Cells x2 / x0.5, all 7 wheel weapons bound to Z via the C2S pick + the 7-sector hit test,
+wheel text wraps at 320x240 / 426x240 / 960x540, Orbital Strike roof refusal + 2 s delay + radius, Particle Cannon cancel / charge / pierce,
+Coolant slow then freeze, Mag-Mine fuse, drone bolts at what you hit, flares eating a homing missile, Supernova fizzle / 50 / 75 / 90 s +
+the hover + sync, Solar Flare, Meteor Dive refusal + scaling, Zero-G Field, hold-C overload, the tether, life-support immunities,
+Radiation Shielding on boss beams only, 25 / 45 / 75 and x1.2 above y 200). Updated: `IronManBoostLandingPackGameTests` (Escape Velocity
+instead of the toggle), `IronManEraTwoEnergyGameTests`, `IronManComicV0161GameTests`, `IronManMk9KitGameTests`,
+`IronManMk9InfernoGameTests`, `IronManV01511GameTests`, `SpeedsV01515GameTests`, `EraOneMk3GameTests`.

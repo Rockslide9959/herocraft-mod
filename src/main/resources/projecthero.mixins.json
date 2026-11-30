@@ -39,6 +39,7 @@
 		"BossEventAccessor",
 		"ClipContextMixin",
 		"ContagionPoisonImmunityMixin",
+		"SpaceLifeSupportMixin",
 		"CelestialSightMixin",
 		"CraftingMenuMixin",
 		"EntityHulkRideMixin",

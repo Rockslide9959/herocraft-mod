@@ -46,7 +46,6 @@ public final class IronManSuitTicker {
 		IronManFaceplate.reconcile(player);
 		IronManBlade.tick(player);
 		IronManFlight.tick(player);
-		com.projecthero.mod.ironman.ability.IronManSpaceBoost.tick(player); // v0.16.7 (user): the Mk VIII Flight Boost
 		IronManFallLanding.tick(player); // v0.16.7 (user): every suit lands a big fall with its superhero landing pose
 		IronManSuitUpManager.tick(player);
 		IronManSuitArrows.tick(player); // v0.15.9: stuck arrows fall off at the start and end of every suit-up / suit-down

@@ -52,8 +52,8 @@ public class IronManMk9InfernoGameTests implements FabricGameTest {
 		h.assertTrue(s.maxIntegrity() > IronManSuits.MARK_VII.maxIntegrity() && s.maxIntegrity() < IronManSuits.MARK_8.maxIntegrity()
 				&& s.absorbShare() > IronManSuits.MARK_VII.absorbShare() && s.absorbShare() < IronManSuits.MARK_8.absorbShare(),
 				"integrity / absorb between the Mk VIII Space and the Hulkbuster");
-		h.assertTrue(s.manualFlight() && s.flightNormalBps() == IronManSuits.MARK_VII.flightNormalBps()
-				&& s.flightSprintBps() == IronManSuits.MARK_VII.flightSprintBps(), "flies like the Mk VIII Space");
+		// v0.17.7 (user): the Mk VIII Space moved to 25 / 45 with its own moveset; the Mk IX keeps the 24 / 44 they used to share
+		h.assertTrue(s.manualFlight() && s.flightNormalBps() == 24.0 && s.flightSprintBps() == 44.0, "flies 24 / 44");
 		h.assertTrue(s.energyCapacity() == 1700f && s.hasReactor(), "v0.16.7 (user): an Era II reactor (1700)");
 		h.assertTrue(s.fireImmune() && !s.hazardImmune(), "fire / lava proof (full suit), not the Space suit's freeze immunity");
 		// progression: the blueprint comes after the Mk VIII, the Hulkbuster after it

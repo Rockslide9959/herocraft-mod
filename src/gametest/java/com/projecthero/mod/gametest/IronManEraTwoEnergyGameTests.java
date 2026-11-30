@@ -44,7 +44,7 @@ import net.minecraft.world.phys.AABB;
 public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	private static final String[] SUITS = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" };
 	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 2500f };
-	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, "mk7_zero_g_field", "mk9_thermal_siphon",
+	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID, "mk9_thermal_siphon",
 			"mk8_hydraulic_brace" };
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -120,8 +120,11 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		}
 		ServerPlayer p = tony(h, "mark_vii");
 		IronManEnergy.setEnergy(p, "mark_vii", 100f);
+		// v0.17.7 (user): the Mk VIII's Solar Cells scale it (x2 in sunlight, x0.5 at night) -- read off the same moment
+		float solar = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(p);
 		IronManEnergy.rechargeStep(p, IronManSuits.MARK_VII);
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 102.5f), "one second of regen: +2.5 (" + IronManEnergy.energy(p, "mark_vii") + ")");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 100f + 2.5f * solar), "one second of regen: +2.5 x the solar cells ("
+				+ IronManEnergy.energy(p, "mark_vii") + ")");
 		leave(h, p);
 		h.succeed();
 	}
@@ -141,8 +144,9 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					boolean free = "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id())
 							// v0.17.7 (user): the Mk VII's C (Sentry Mode free, the overload pays inside) and its module cycle are free
 						|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(m.id())
-							// v0.16.7 (user): the Mk VIII Flight Boost pays through the x2.5 flight drain, not on the press
-							|| com.projecthero.mod.ironman.ability.IronManSpaceBoost.MOVE.equals(m.id())
+							// v0.17.7 (user): the Mk VIII's Z (each wheel weapon pays its own), Shift+V (the wheel) and C (Zero-G Field / hold
+							// Reactor Overload) pay inside or are free
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 							// v0.17.7 (user): the Mk VI's C (Turbo Ram / hold Reactor Overload) pays inside
 							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
 					float cost = IronManComicKit.energyCost(m.id());
@@ -150,7 +154,9 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
 					// v0.17.7 (user): up to 10 a second (the Mk VI's held, no-cooldown Unibeam); the Mk VII Tri-Beam is the one heavy held
 					// drain ("hits harder ... drains more")
-					h.assertTrue(cost <= 50f && (perSecond <= 10f || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id())),
+					// v0.17.7 (user): the Mk VIII's held Unibeam (20/s) and its Solar Supernova ultimate (60) are the other exceptions
+					h.assertTrue((cost <= 50f || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUPERNOVA_ID.equals(m.id())) && (perSecond <= 10f
+							|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.UNIBEAM_ID.equals(m.id())),
 							m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
 				}
 			}
@@ -163,13 +169,13 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		ServerPlayer p = tony(h, "mark_vii");
 		IronManSuit suit = IronManSuits.MARK_VII;
 		float before = IronManEnergy.energy(p, "mark_vii");
-		// v0.16.7 (user): X is the Flight Boost now (free to arm -- its price is the flight drain), so the paid move is Dash
-		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 1, true), "Dash fires");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), before - IronManComicKit.energyCost("mk7_dash")),
-				"and pays 15");
+		// v0.17.7 (user): the Mk VIII's own moveset -- X is the Thruster Dash (10)
+		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, false), "Thruster Dash fires");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), before - IronManComicKit.energyCost(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.DASH_ID)),
+				"and pays 10");
 		// not enough for a move: refused, nothing paid
 		IronManEnergy.setEnergy(p, "mark_vii", 10f);
-		h.assertFalse(IronManComicRouter.fireForTests(p, suit, 2, true), "Orbital Strike (45) refused on 10");
+		h.assertFalse(IronManComicRouter.fireForTests(p, suit, 2, true), "Solar Flare (20) refused on 10");
 		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 10f), "nothing taken");
 		// 0 = brownout: every move refused, flight drops and will not start, until 10% is back
 		IronManFlight.setFlying(p, true);
@@ -239,7 +245,7 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 				"Mk VI V = Mini Rockets");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID.equals(IronManComicKit.move("mark_6", 5, false).id())
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = weapon module / cycle (v0.17.7)");
-		h.assertTrue("mk7_singularity".equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = Singularity");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = the weapon wheel (v0.17.7)");
 		h.assertTrue("mk9_molten_lash".equals(IronManComicKit.move("mark_9", 5, true).id()), "Mk IX Shift+V = Molten Lash");
 		h.assertTrue("mk8_palm_cannon".equals(IronManComicKit.move("mark_8", 5, false).id()), "Hulkbuster V = Palm Cannon");
 		h.succeed();
@@ -257,19 +263,6 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 				"and cost its energy");
 		leave(h, p);
 		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void theSingularityDragsInAndImplodes(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_vii");
-		LivingEntity a = husk(h, p, 0, 6); // under the crosshair: the grenade lands on it
-		LivingEntity b = husk(h, p, -2.5, 8);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_VII, 5, true), "Shift+V throws the Singularity");
-		h.runAfterDelay(IronManComicMoves.SINGULARITY_IMPLODE + 3, () -> {
-			h.assertTrue(a.getHealth() < HP && b.getHealth() < HP, "the implosion hurt both (" + a.getHealth() + " / " + b.getHealth() + ")");
-			leave(h, p);
-			h.succeed();
-		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
