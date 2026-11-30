@@ -17,6 +17,7 @@ import com.projecthero.mod.client.darkseid.BeamDraw;
 import com.projecthero.mod.client.ironman.HulkbusterLocators;
 import com.projecthero.mod.client.ironman.IronManFlightPose;
 import com.projecthero.mod.client.ironman.IronManFlightPose.Kind;
+import com.projecthero.mod.client.ironman.IronManMk3Flight;
 import com.projecthero.mod.client.ironman.IronManThrusterParticleClient;
 import com.projecthero.mod.client.sound.IronManThrusterSoundInstance;
 import com.projecthero.mod.ironman.IronManFlightLook;
@@ -214,7 +215,13 @@ public final class IronManFlightFxClient {
 				localBoostStart = -1L;
 			}
 			if (!a.flying) {
+				IronManMk3Flight.resetTrail(player);
 				continue;
+			}
+			// v0.17.7 (user): the Mk III's X Jet Boost firing in the air -- a burst back along the jets and a double ring
+			IronManMk3Flight.State mk3 = IronManMk3Flight.state(player);
+			if (mk3 != null && mk3.evJetBoost && !hidden) {
+				jetBoostBurst(level, player, a);
 			}
 			if (a.evSupersonic) {
 				supersonicBoom(level, player, a);
@@ -275,6 +282,8 @@ public final class IronManFlightFxClient {
 		Matrix4f base = new Matrix4f()
 				.rotateY((180.0f - yaw) * Mth.DEG_TO_RAD)
 				.scale(s)
+				// v0.17.7: the hover bob too (Repulsor Boots / Mk III), as PlayerRendererMixin#leanWhileFlying translates it
+				.translate(0.0f, IronManFlightPose.bootsBob(player, partial), 0.0f)
 				// v0.15.9: the Repulsor Boots bank, in the same order as PlayerRendererMixin#leanWhileFlying
 				.rotateZ(-IronManFlightPose.bootsRoll(player, partial) * Mth.DEG_TO_RAD)
 				.rotateX(-lean * Mth.DEG_TO_RAD)
@@ -314,6 +323,10 @@ public final class IronManFlightFxClient {
 		ThrusterStyle st = style(a);
 		if (st == ThrusterStyle.ROCKET) {
 			emitRocket(client, level, player, a);
+			return;
+		}
+		if (st == ThrusterStyle.REPULSOR && IronManMk3Flight.owns(player)) {
+			emitMk3(client, level, player, a); // v0.17.7 (user): the Mk III's reactive thrusters
 			return;
 		}
 		int count = nozzles(player, a, 1.0f);
@@ -470,8 +483,35 @@ public final class IronManFlightFxClient {
 		if (IronManFlightLook.bootsOnly(a.suitId) || a.shownKind == Kind.BOOTS) {
 			wash *= 0.6f;
 		}
+		// v0.17.7 (user): the Mk III's ground blast follows its thrust (a launch or a landing flare blasts the ground, a light hover
+		// barely stirs it), and skimming water fast throws a wake out to both sides
+		boolean mk3 = IronManMk3Flight.owns(player);
+		if (mk3) {
+			float time = level.getGameTime();
+			float push = 0.25f * (IronManMk3Flight.thrust(player, 0, 1f, time) + IronManMk3Flight.thrust(player, 1, 1f, time)
+					+ IronManMk3Flight.thrust(player, 2, 1f, time) + IronManMk3Flight.thrust(player, 3, 1f, time));
+			wash = Math.min(1.4f, wash * (0.55f + 0.5f * push));
+		}
 		if (wash <= 0.02f) {
 			return;
+		}
+		if (mk3 && a.speed > 0.35 && level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER)) {
+			Vec3 v = new Vec3(a.vx, 0, a.vz);
+			if (v.lengthSqr() > 1.0e-4) {
+				Vec3 fwd = v.normalize();
+				Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
+				double wy = hit.getLocation().y + 0.08;
+				RandomSource rr = level.random;
+				for (int k = 0; k < 2 + (int) (wash * 3); k++) {
+					double sg = (k & 1) == 0 ? 1.0 : -1.0;
+					double behind = 0.3 + rr.nextDouble() * 1.2;
+					double out = 0.18 + rr.nextDouble() * 0.12;
+					level.addParticle(ParticleTypes.SPLASH, player.getX() - fwd.x * behind + side.x * sg * 0.4, wy,
+							player.getZ() - fwd.z * behind + side.z * sg * 0.4, side.x * sg * out, 0.15 + rr.nextDouble() * 0.15, side.z * sg * out);
+					IronManThrusterParticleClient.air(level, player.getX() - fwd.x * behind, wy + 0.05, player.getZ() - fwd.z * behind,
+							side.x * sg * out * 0.5, 0.04, side.z * sg * out * 0.5, 0xF2F8FF, 0.25f * wash, 0.3f * player.getScale(), 16);
+				}
+			}
 		}
 		RandomSource r = level.random;
 		float s = player.getScale();
@@ -879,6 +919,230 @@ public final class IronManFlightFxClient {
 		return new Vec3[] { u, v };
 	}
 
+	// ---------------------------------------------------------------- v0.17.7 (user): the Mk III's reactive thrusters
+
+	/** Beyond this distance (blocks) a Mk III flier's particles are halved and its contrail dropped; its light trails past the next. */
+	private static final double MK3_LOD_NEAR = 40.0;
+	private static final double MK3_LOD_FAR = 64.0;
+	private static final double[] MK3_NOZZLES = new double[12];
+
+	/**
+	 * v0.17.7 (user: "make the vfx for the flight look better ... make the repulsor beams reactive to how the player flies"): the Mk III's
+	 * thruster particles. Each nozzle's puffs scale with how hard it burns right now ({@link IronManMk3Flight#thrust}: hovering steady,
+	 * the outer hand harder in a turn, the palms blazing forward braking ...), plus a heat shimmer off the boot flames, a faint vapour
+	 * contrail from the boots (and wingtip vortices off the hands flat out) at speed, and the light-trail history the render pass draws.
+	 * Halved past {@link #MK3_LOD_NEAR} blocks.
+	 */
+	private static void emitMk3(Minecraft client, ClientLevel level, Player player, IronManFlightPose.Anim a) {
+		int count = nozzles(player, a, 1.0f);
+		for (int i = 0; i < 4; i++) {
+			MK3_NOZZLES[i * 3] = player.getX() + POS[i].x();
+			MK3_NOZZLES[i * 3 + 1] = player.getY() + POS[i].y();
+			MK3_NOZZLES[i * 3 + 2] = player.getZ() + POS[i].z();
+		}
+		if (a.speed > 4.0) {
+			IronManMk3Flight.resetTrail(player); // a teleport, not flight
+		}
+		IronManMk3Flight.recordTrail(player, MK3_NOZZLES);
+		JetState js = a.jetState();
+		int n = IronManFlightLook.jetParticles(js);
+		double sp = IronManFlightLook.jetSpeed(js);
+		float scale = player.getScale() * IronManFlightLook.jetScale(a.suitId);
+		int tint = IronManFlightLook.thrustColour(a.suitId);
+		boolean fp = firstPersonSelf(client, player);
+		boolean wet = player.isInWater();
+		double dist = client.player == null ? 0.0 : Math.sqrt(player.distanceToSqr(client.player));
+		boolean far = dist > MK3_LOD_NEAR;
+		if (far && (level.getGameTime() + player.getId()) % 2 == 0) {
+			return; // far away: every other tick
+		}
+		float time = level.getGameTime();
+		float sprint = IronManMk3Flight.sprint(player, 1.0f);
+		RandomSource r = level.random;
+		int steps = Mth.clamp(Mth.ceil(a.speed / 0.4), 1, 4);
+		for (int i = 0; i < count; i++) {
+			boolean boot = i < 2;
+			if (fp && !boot) {
+				continue; // your own palms sit right under the camera in first person
+			}
+			float t = IronManMk3Flight.thrust(player, i, 1.0f, time);
+			Vector3f p = POS[i];
+			Vector3f d = DIR[i];
+			int puffsNow = Math.max(1, Math.round(n * Mth.clamp(t, 0.35f, 1.7f) * (boot ? 1f : 0.8f) * (far ? 0.5f : 1f)));
+			double speed = sp * (0.55 + 0.5 * t);
+			for (int j = 0; j < steps; j++) {
+				if (!boot && j > 0 && t < 0.9f) {
+					break; // a palm trimming lightly: no path fill
+				}
+				double back = (double) j / steps;
+				double x = player.getX() + p.x() - a.vx * back + d.x() * 0.05;
+				double y = player.getY() + p.y() - a.vy * back + d.y() * 0.05;
+				double z = player.getZ() + p.z() - a.vz * back + d.z() * 0.05;
+				int puffs = j == 0 ? (fp ? 1 : puffsNow) : 1;
+				for (int k = 0; k < puffs; k++) {
+					double v = speed * (0.75 + 0.5 * r.nextDouble());
+					double vx = d.x() * v + (r.nextDouble() - 0.5) * 0.025;
+					double vy = d.y() * v + (r.nextDouble() - 0.5) * 0.025;
+					double vz = d.z() * v + (r.nextDouble() - 0.5) * 0.025;
+					if (wet) {
+						level.addParticle(ParticleTypes.BUBBLE, x, y, z, vx * 1.8, vy * 1.8, vz * 1.8);
+					} else {
+						float aT = Math.min(1f, 0.55f + 0.3f * t);
+						IronManThrusterParticleClient.thrust(level, x, y, z, vx, vy, vz, tint, 0.85f * aT, (0.13f + 0.06f * Math.min(t, 1.8f)) * scale, 6);
+					}
+				}
+				if (j == 0 && !wet) {
+					// the white-hot core right at the nozzle
+					IronManThrusterParticleClient.thrust(level, x, y, z, d.x() * speed * 0.6, d.y() * speed * 0.6, d.z() * speed * 0.6,
+							IronManFlightLook.CORE_THRUST, 0.95f, (0.1f + 0.03f * Math.min(t, 1.8f)) * scale * (boot ? 1f : 0.8f), 4);
+				}
+			}
+			if (wet || fp && !boot) {
+				continue;
+			}
+			// heat shimmer off the end of a hard-burning boot flame: a faint pale haze that swells as it drifts
+			if (boot && !far && t > 0.8f && r.nextInt(2) == 0) {
+				double l = 0.5 * t;
+				IronManThrusterParticleClient.air(level, player.getX() + p.x() + d.x() * l, player.getY() + p.y() + d.y() * l,
+						player.getZ() + p.z() + d.z() * l, d.x() * 0.04 + (r.nextDouble() - 0.5) * 0.02, d.y() * 0.04 + 0.01,
+						d.z() * 0.04 + (r.nextDouble() - 0.5) * 0.02, 0xFFF4E8, 0.07f, 0.26f * scale, 9);
+			}
+			// the contrail: at speed the boots (and, flat out, the hands' wingtip vortices) leave a faint lingering vapour line
+			if (!far && a.speed > 0.85 && (boot || sprint > 0.5f)) {
+				float k = (float) Mth.clamp((a.speed - 0.85) / 0.6, 0.0, 1.0);
+				for (int j = 0; j < steps; j++) {
+					double back = (double) j / steps + 0.25;
+					IronManThrusterParticleClient.air(level, player.getX() + p.x() - a.vx * back, player.getY() + p.y() - a.vy * back,
+							player.getZ() + p.z() - a.vz * back, (r.nextDouble() - 0.5) * 0.01, 0.002, (r.nextDouble() - 0.5) * 0.01, 0xF4F8FF,
+							(boot ? 0.2f : 0.12f) * k, (boot ? 0.26f : 0.18f) * scale, boot ? 26 : 18);
+				}
+			}
+		}
+	}
+
+	/** v0.17.7 (user): the Mk III's X Jet Boost firing mid-flight -- the sprint burst plus a wide white ring and a tight tinted one. */
+	private static void jetBoostBurst(ClientLevel level, Player player, IronManFlightPose.Anim a) {
+		boostBurst(level, player, a);
+		Vec3 dir = travel(player, a);
+		float s = player.getScale();
+		Vec3 centre = player.position().add(bodyCentre(player, 1.0f)).subtract(dir.scale(0.5 * s));
+		long now = level.getGameTime();
+		int tint = IronManFlightLook.thrustColour(a.suitId);
+		SHOCKS.add(new Shock(centre, dir, now, 3.8f * s, 12, 0xF2F8FF, 0.6f));
+		SHOCKS.add(new Shock(centre.subtract(dir.scale(0.5 * s)), dir, now, 2.2f * s, 9, tint, 0.7f));
+		Vec3[] basis = basis(dir);
+		RandomSource r = level.random;
+		for (int i = 0; i < 18; i++) {
+			double ang = (Math.PI * 2 * i) / 18;
+			Vec3 radial = basis[0].scale(Math.cos(ang)).add(basis[1].scale(Math.sin(ang)));
+			Vec3 at = centre.add(radial.scale(0.5 * s));
+			Vec3 v = radial.scale(0.3 + r.nextDouble() * 0.06).subtract(dir.scale(0.08));
+			IronManThrusterParticleClient.air(level, at.x, at.y, at.z, v.x, v.y, v.z, 0xF4F8FF, 0.4f, 0.3f * s, 14);
+		}
+	}
+
+	/**
+	 * v0.17.7 (user): the Mk III's thrusters drawn -- each a white-hot core inside a suit-tinted flame cone whose length and brightness
+	 * follow {@link IronManMk3Flight#thrust} (and stretch with speed), a wobbling heat-shimmer sheath, shock diamonds in a jet burning
+	 * hard (sprint, the Jet Boost, a launch, a brake), a nozzle glow, and a light trail ribbon along where the nozzle has been (so it
+	 * curves through turns and stretches with speed). Past {@link #MK3_LOD_FAR} blocks: no trail, no shimmer.
+	 */
+	private static void renderMk3Jets(Minecraft client, VertexConsumer vc, PoseStack.Pose pose, Player player, IronManFlightPose.Anim a,
+			int count, double fx, double fy, double fz, Vec3 cam, Vector3f left, Vector3f up, float time, float partial) {
+		boolean fp = firstPersonSelf(client, player);
+		float s = player.getScale();
+		float scale = s * IronManFlightLook.jetScale(a.suitId);
+		int tint = IronManFlightLook.thrustColour(a.suitId);
+		boolean wet = player.isInWater();
+		boolean far = player.distanceToSqr(cam) > MK3_LOD_FAR * MK3_LOD_FAR;
+		float stretch = 1f + 0.3f * (float) Math.min(a.speed, 1.8);
+		IronManMk3Flight.State ms = IronManMk3Flight.state(player);
+		for (int i = 0; i < count; i++) {
+			boolean boot = i < 2;
+			if (fp && !boot) {
+				continue;
+			}
+			Vector3f p = POS[i];
+			Vector3f d = DIR[i];
+			float t = IronManMk3Flight.thrust(player, i, partial, time);
+			float f = IronManFlightLook.flicker(time, i);
+			Vec3 at = new Vec3(fx + p.x() + d.x() * 0.03, fy + p.y() + d.y() * 0.03, fz + p.z() + d.z() * 0.03);
+			Vec3 dv = new Vec3(d.x(), d.y(), d.z());
+			float l = 0.78f * scale * t * f * stretch * (boot ? 1f : 0.85f);
+			float am = Math.min(1f, 0.5f + 0.32f * t) * (wet ? 0.45f : 1f) * (fp ? 0.75f : 1f);
+			float wd = (0.85f + 0.2f * Math.min(t, 2f)) * f;
+			Vec3 mid = at.add(dv.scale(l * 0.36));
+			Vec3 end = at.add(dv.scale(l));
+			// the flame cone: a wide soft sheath, then a narrower brighter body, both widening out of the nozzle and tapering away
+			BeamDraw.segment(vc, pose, at, mid, cam, 0.08f * scale * wd, 0.18f * scale * wd, tint, 0.3f * am, 0.22f * am);
+			BeamDraw.segment(vc, pose, mid, end, cam, 0.18f * scale * wd, 0.02f * scale, tint, 0.22f * am, 0f);
+			BeamDraw.segment(vc, pose, at, mid, cam, 0.05f * scale * wd, 0.095f * scale * wd, tint, 0.75f * am, 0.55f * am);
+			BeamDraw.segment(vc, pose, mid, at.add(dv.scale(l * 0.8)), cam, 0.095f * scale * wd, 0.012f * scale, tint, 0.55f * am, 0f);
+			// the white-hot core, longer the harder it burns
+			BeamDraw.segment(vc, pose, at, at.add(dv.scale(l * (0.4f + 0.12f * Math.min(t, 2f)))), cam, 0.038f * scale * wd, 0.008f * scale, 0xFFFFFF,
+					am, 0f);
+			if (!far && !wet) {
+				// heat shimmer: two faint sheaths wobbling either side of the flame
+				Vec3[] b = basis(dv);
+				for (int k = 0; k < 2; k++) {
+					float wob = Mth.sin(time * (6.3f + k * 2.1f) + i * 1.9f) * 0.035f * scale * (0.6f + 0.4f * t);
+					Vec3 off = b[k].scale(wob);
+					BeamDraw.segment(vc, pose, at.add(off), at.add(dv.scale(l * 1.15)).add(off.scale(2.5)), cam, 0.06f * scale, 0.2f * scale,
+							0xFFF6EC, 0.06f * am, 0f);
+				}
+			}
+			// shock diamonds: bright knots strung along a jet burning hard
+			float dia = Mth.clamp((t - 1.1f) / 0.6f, 0f, 1f);
+			if (dia > 0f && !wet) {
+				for (int k = 0; k < 3; k++) {
+					float at01 = 0.26f + 0.19f * k;
+					Vec3 c = at.add(dv.scale(l * at01));
+					float fade = dia * (1f - 0.28f * k) * am;
+					glow(vc, pose, c, left, up, (0.075f - 0.012f * k) * scale * f, 0xFFFFFF, 0.8f * fade);
+					glow(vc, pose, c, left, up, (0.16f - 0.02f * k) * scale * f, tint, 0.4f * fade);
+				}
+			}
+			// the nozzle glow: a hot white centre in a soft coloured halo, both swelling with the thrust
+			glow(vc, pose, at, left, up, 0.12f * scale * f * (0.75f + 0.25f * Math.min(t, 2f)) * (boot ? 1f : 0.85f), 0xFFFFFF, 0.95f * am);
+			glow(vc, pose, at, left, up, 0.38f * scale * f * (0.65f + 0.35f * Math.min(t, 2f)) * (boot ? 1f : 0.8f), tint, 0.5f * am);
+
+			// the light trail: a ribbon back along where this nozzle has been
+			boolean trailOn = boot ? a.speed > 0.12 : a.speed > 0.55 || (ms != null && IronManMk3Flight.sprint(player, partial) > 0.3f);
+			if (far || wet || ms == null || !trailOn || ms.trailCount < 3) {
+				continue;
+			}
+			int nPts = ms.trailCount - 1; // the newest sample is a tick ahead of the drawn nozzle
+			Vec3 prev = at;
+			float wHead = (boot ? 0.075f : 0.05f) * scale;
+			float aHead = (boot ? 0.42f : 0.3f) * am * (float) Mth.clamp((a.speed - 0.1) / 0.5, 0.0, 1.0);
+			// faded out over a length that grows with speed (about 1.5 blocks cruising slowly .. 4.7 flat out), not the whole history
+			double maxLen = (boot ? 1.0 : 0.6) * (1.2 + 2.2 * Math.min(a.speed, 1.6)) * s;
+			double run = 0.0;
+			for (int k = 1; k <= nPts && run < maxLen; k++) {
+				int idx = Math.floorMod(ms.trailHead - 1 - k, IronManMk3Flight.TRAIL) * 3;
+				Vec3 q = new Vec3(ms.trail[i][idx], ms.trail[i][idx + 1], ms.trail[i][idx + 2]);
+				double seg = q.distanceTo(prev);
+				if (seg < 1.0e-4) {
+					continue;
+				}
+				if (run + seg > maxLen) {
+					q = prev.add(q.subtract(prev).scale((maxLen - run) / seg));
+					seg = maxLen - run;
+				}
+				float u0 = (float) (run / maxLen);
+				run += seg;
+				float u1 = (float) Math.min(1.0, run / maxLen);
+				float a0 = aHead * (1f - u0) * (1f - u0);
+				float a1 = aHead * (1f - u1) * (1f - u1);
+				BeamDraw.segment(vc, pose, prev, q, cam, wHead * (1f - u0 * 0.7f), wHead * (1f - u1 * 0.7f), tint, a0, a1);
+				if (u0 < 0.4f) {
+					BeamDraw.segment(vc, pose, prev, q, cam, wHead * 0.3f * (1f - u0), wHead * 0.3f * (1f - u1), 0xFFFFFF, a0 * 0.8f, a1 * 0.8f);
+				}
+				prev = q;
+			}
+		}
+	}
+
 	// ---------------------------------------------------------------- render
 
 	private static void render(WorldRenderContext context) {
@@ -926,11 +1190,13 @@ public final class IronManFlightFxClient {
 				renderPack(vc, pose, player, fx, fy, fz, cam, left, up, time, partial); // v0.16.7 (user)
 			} else if (st == ThrusterStyle.ROCKET) {
 				renderRocket(vc, pose, player, a, count, fx, fy, fz, cam, left, up, time);
+			} else if (st == ThrusterStyle.REPULSOR && IronManMk3Flight.owns(player)) {
+				renderMk3Jets(client, vc, pose, player, a, count, fx, fy, fz, cam, left, up, time, partial); // v0.17.7 (user)
 			} else {
 				renderJets(client, vc, pose, player, a, st, count, fx, fy, fz, cam, left, up, time);
 			}
 			if (a.supersonic) {
-				cone(vc, pose, player, a, partial, fx, fy, fz, time);
+				cone(vc, pose, player, a, partial, fx, fy, fz, time, 1f);
 			}
 		}
 		for (Shock shock : SHOCKS) {
@@ -1138,7 +1404,7 @@ public final class IronManFlightFxClient {
 
 	/** The supersonic vapour cone: a faint white veil flaring back from just ahead of the body. */
 	private static void cone(VertexConsumer vc, PoseStack.Pose pose, Player player, IronManFlightPose.Anim a, float partial,
-			double fx, double fy, double fz, float time) {
+			double fx, double fy, double fz, float time, float strength) {
 		Vec3 dir = travel(player, a);
 		float s = player.getScale();
 		Vec3 centre = bodyCentre(player, partial).add(fx, fy, fz);
@@ -1147,7 +1413,7 @@ public final class IronManFlightFxClient {
 		Vec3[] basis = basis(dir);
 		int seg = 20;
 		float radius = 0.95f * s;
-		float alpha = 0.16f + 0.05f * Mth.sin(time * 1.9f);
+		float alpha = (0.16f + 0.05f * Mth.sin(time * 1.9f)) * strength;
 		Vec3 prev = null;
 		Matrix4f m = pose.pose();
 		for (int i = 0; i <= seg; i++) {

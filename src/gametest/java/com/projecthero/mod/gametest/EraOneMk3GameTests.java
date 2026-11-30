@@ -635,4 +635,54 @@ public class EraOneMk3GameTests implements FabricGameTest {
 			h.succeed();
 		});
 	}
+	// ------------------------------------------------------------------ v0.17.7 (user) Mark 3 flight look
+
+	/**
+	 * The Mk III flight look (Mk3FlightLook): flat out the body lies along the path (a dive tips it past 90, a climb stands it up), a
+	 * brake throws it back, the bank follows the turn and is capped; the thrusters react -- the outer hand burns harder in a turn, the
+	 * palms blaze braking, climbing burns harder than sinking, a launch is full blast, and every value stays in range.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void mk3FlightLookReactsToMotion(GameTestHelper h) {
+		float level = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(1f, 1f, 0f, 0f, 0f);
+		float dive = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(1f, 1f, 0f, 0f, 30f);
+		float climb = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(1f, 1f, 0f, 0f, -45f);
+		h.assertTrue(Math.abs(level - com.projecthero.mod.ironman.Mk3FlightLook.LEAN_SPRINT) < 0.01f, "flat out lies flat: " + level);
+		h.assertTrue(dive > level && climb < level, "the body follows the path: dive " + dive + " climb " + climb);
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0f, 0f, 0f, 0f, 0f) == 0f, "a still hover stands upright");
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0.5f, 0f, 1f, 0f, 0f) < 0f, "a brake leans back");
+		float cruise = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0.6f, 0f, 0f, 0f, 0f);
+		h.assertTrue(cruise > 15f && cruise < 45f, "cruising leans forward: " + cruise);
+		float right = com.projecthero.mod.ironman.Mk3FlightLook.targetBank(9f, 0f, 1f);
+		h.assertTrue(right > 30f && right <= com.projecthero.mod.ironman.Mk3FlightLook.BANK_FAST_MAX, "turning right banks right: " + right);
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.targetBank(-9f, 0f, 1f) == -right, "symmetric");
+		h.assertTrue(Math.abs(com.projecthero.mod.ironman.Mk3FlightLook.targetBank(50f, 1f, 0f)) <= com.projecthero.mod.ironman.Mk3FlightLook.BANK_HOVER_MAX,
+				"hover bank capped");
+		h.assertTrue(Math.abs(com.projecthero.mod.ironman.Mk3FlightLook.cameraRoll(48f)) <= com.projecthero.mod.ironman.Mk3FlightLook.CAMERA_ROLL_MAX,
+				"camera roll gentle");
+		float[] hover = new float[4], turn = new float[4], brake = new float[4], up = new float[4], down = new float[4], launch = new float[4];
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, hover);
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0.8f, 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, turn);
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0.4f, 0f, 0f, -1f, 0f, 0f, 0.3f, 0f, 1f, 0f, 0f, 0f, brake);
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, up);
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0f, 0f, -1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, down);
+		com.projecthero.mod.ironman.Mk3FlightLook.thrust(0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, launch);
+		int rp = com.projecthero.mod.ironman.Mk3FlightLook.R_PALM, lp = com.projecthero.mod.ironman.Mk3FlightLook.L_PALM;
+		int rb = com.projecthero.mod.ironman.Mk3FlightLook.R_BOOT;
+		h.assertTrue(hover[rp] == hover[lp] && hover[rp] > 0.5f, "hover: steady even palms " + hover[rp]);
+		h.assertTrue(turn[lp] > turn[rp] * 1.5f, "turning right: the outer (left) hand burns harder " + turn[lp] + " / " + turn[rp]);
+		h.assertTrue(brake[rp] > hover[rp] && brake[rb] < hover[rb] + 0.3f, "braking: palms blaze " + brake[rp]);
+		h.assertTrue(up[rb] > down[rb] && up[rp] > down[rp], "climbing burns harder than sinking");
+		h.assertTrue(launch[rb] > hover[rb] + 0.5f, "a launch is full blast");
+		for (float[] a : new float[][] { hover, turn, brake, up, down, launch }) {
+			for (float v : a) {
+				h.assertTrue(v >= 0.18f && v <= 2.2f, "thrust in range " + v);
+			}
+		}
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.launch(3f) == 1f && com.projecthero.mod.ironman.Mk3FlightLook.launch(20f) == 0f,
+				"the launch swells then releases");
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.flare(1.0, -0.3) > 0.5f && com.projecthero.mod.ironman.Mk3FlightLook.flare(1.0, 0.1) == 0f
+				&& com.projecthero.mod.ironman.Mk3FlightLook.flare(8.0, -0.3) == 0f, "flares only sinking near the ground");
+		h.succeed();
+	}
 }
