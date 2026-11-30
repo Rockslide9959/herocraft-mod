@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/cryo_geyser_top",
+    "bottom": "projecthero:block/cryo_ice",
+    "side": "projecthero:block/cryo_geyser_side"
+  }
+}

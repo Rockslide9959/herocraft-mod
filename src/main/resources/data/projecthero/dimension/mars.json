@@ -4,8 +4,12 @@
     "type": "projecthero:planet",
     "planet": "mars",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "projecthero:mars"
+      "type": "projecthero:planet",
+      "biomes": {
+        "mars": "projecthero:mars",
+        "mars_canyon": "projecthero:mars_canyon",
+        "mars_polar": "projecthero:mars_polar"
+      }
     }
   }
 }

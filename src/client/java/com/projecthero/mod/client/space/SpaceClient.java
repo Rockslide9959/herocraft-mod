@@ -66,6 +66,7 @@ public final class SpaceClient {
 		}
 		ClientPlayNetworking.registerGlobalReceiver(SpaceSeamlessPayload.TYPE, (payload, ctx) -> seamlessUntil = System.currentTimeMillis() + 2500);
 		HudRenderCallback.EVENT.register(SpaceHud::render);
+		MarsWeatherClient.initialize(); // phase 2: Mars dust storms + dust devils, the crystal cluster render layer
 	}
 
 	/** True for a moment after the server announced a seamless dimension change: the loading screen is skipped. */
@@ -153,6 +154,7 @@ public final class SpaceClient {
 		Vector3f deimos = new Vector3f(-Mth.cos(t * 0.0003f + 2f), 0.5f, Mth.sin(t * 0.0003f + 2f)).normalize();
 		SpaceSky.fixedBody(view, phobos, (float) Math.toRadians(0.9), SpaceTextures.MOON, new Vector3f(0, 1, 0), 0, sun, 1f, false, false);
 		SpaceSky.fixedBody(view, deimos, (float) Math.toRadians(0.45), SpaceTextures.MOON, new Vector3f(0, 1, 0), 0, sun, 1f, false, false);
+		MarsWeatherClient.skyOverlay(view, day); // phase 2: the dust storm veil
 		SpaceSky.end();
 	}
 

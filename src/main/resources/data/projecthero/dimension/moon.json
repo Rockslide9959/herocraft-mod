@@ -4,8 +4,11 @@
     "type": "projecthero:planet",
     "planet": "moon",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "projecthero:moon"
+      "type": "projecthero:planet",
+      "biomes": {
+        "moon": "projecthero:moon",
+        "moon_maria": "projecthero:moon_maria"
+      }
     }
   }
 }

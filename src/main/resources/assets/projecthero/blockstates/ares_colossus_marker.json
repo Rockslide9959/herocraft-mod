@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "awake=false": {
+      "model": "projecthero:block/ares_colossus_marker"
+    },
+    "awake=true": {
+      "model": "projecthero:block/ares_colossus_marker"
+    }
+  }
+}

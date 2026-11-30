@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>The op command {@code /phspace <place>} jumps straight to a place for testing: {@code moon}, {@code mars}, {@code icy_moon},
  * {@code giant} (outside the storm), {@code ring}, {@code belt}, {@code space} (just above Earth), {@code climb} (overworld Y 9,900
- * over where you are), {@code earth} (overworld Y 9,992).
+ * over where you are), {@code earth} (overworld Y 9,992), {@code storm} / {@code calm} (start / end a Mars dust storm).
  */
 public final class SpaceMod {
 	/**
@@ -40,6 +40,8 @@ public final class SpaceMod {
 	public static void initialize() {
 		SpaceBlocks.initialize();
 		SpaceItems.initialize();
+		com.projecthero.mod.space.block.SpaceBlockEntities.initialize(); // phase 2: Cryo Geyser + structure markers
+		com.projecthero.mod.space.structure.SpaceStructures.initialize(); // phase 2: planet biome source, template structures
 		Registry.register(BuiltInRegistries.CHUNK_GENERATOR, ProjectHeroMod.id("space"), SpaceChunkGenerator.CODEC);
 		Registry.register(BuiltInRegistries.CHUNK_GENERATOR, ProjectHeroMod.id("planet"), PlanetChunkGenerator.CODEC);
 		PayloadTypeRegistry.playS2C().register(SpaceSeamlessPayload.TYPE, SpaceSeamlessPayload.CODEC);
@@ -47,6 +49,7 @@ public final class SpaceMod {
 		touch(SpaceOxygen.AIR, SpaceTravel.ENTRY);
 		SpaceTravel.initialize();
 		SpaceSpawnRules.initialize();
+		com.projecthero.mod.space.weather.MarsDustStorm.initialize(); // phase 2: Mars dust storms
 		if (!TRAVEL_OPEN) {
 			return;
 		}
@@ -54,7 +57,7 @@ public final class SpaceMod {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.argument("place", StringArgumentType.word())
 						.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] { "moon", "mars", "icy_moon", "giant", "ring", "belt",
-								"space", "climb", "earth" }, b))
+								"space", "climb", "earth", "storm", "calm" }, b))
 						.executes(c -> {
 							ServerPlayer p = c.getSource().getPlayerOrException();
 							String place = StringArgumentType.getString(c, "place");
@@ -88,6 +91,11 @@ public final class SpaceMod {
 			case "space" -> at = SpaceMath.earthToSpacePos(new Vec3(p.getX(), SpaceMath.EARTH_SPACE_Y, p.getZ()));
 			case "climb" -> {
 				SpaceTravel.seamless(p, server.overworld(), new Vec3(p.getX(), 9_900, p.getZ()), Vec3.ZERO, t);
+				return true;
+			}
+			case "storm", "calm" -> {
+				// phase 2: start or end a Mars dust storm
+				com.projecthero.mod.space.weather.MarsDustStorm.force(place.equals("storm"), 3_600);
 				return true;
 			}
 			case "earth" -> {
