@@ -350,7 +350,7 @@ public final class EraOneMk3Moves {
 	}
 
 	private static boolean repulsorRay(ServerPlayer p, float damage) {
-		boolean left = com.projecthero.mod.ironman.ability.RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = com.projecthero.mod.ironman.ability.RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = com.projecthero.mod.ironman.ability.RepulsorArm.palm(p, left);
 		bolt(p, from, damage, 0.6);
 		ServerLevel level = EraOneMk34Access.level(p);

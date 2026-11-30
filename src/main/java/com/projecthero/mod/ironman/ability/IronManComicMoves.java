@@ -635,7 +635,7 @@ public final class IronManComicMoves {
 
 	/** A pulse bolt: stacks on the target; the third stack detonates for {@code popDamage} around it. */
 	private static boolean pulseBolt(ServerPlayer p, float damage, float popDamage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		List<LivingEntity> hits = IronManComicFx.beam(p, from, IronManTargeting.aim(p, from, p.getLookAngle(), 50), 50.0, 0.7, false,
 				IronManComicFx.BEAM_PULSE, damage, 0.4);
@@ -882,7 +882,7 @@ public final class IronManComicMoves {
 	}
 
 	private static boolean silencedRepulsor(ServerPlayer p, float damage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 50);
 		LivingEntity t = IronManComicFx.target(p, 50.0);
