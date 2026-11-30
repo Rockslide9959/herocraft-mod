@@ -32,6 +32,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(SpiderStruggleSyncPayload.TYPE, SpiderStruggleSyncPayload.CODEC); // v0.16.4
 		PayloadTypeRegistry.playC2S().register(StrengthActionPayload.TYPE, StrengthActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(MaxSteelActionPayload.TYPE, MaxSteelActionPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(MaxSteelModePayload.TYPE, MaxSteelModePayload.CODEC); // v0.17.7 Max Steel mode wheel
 		PayloadTypeRegistry.playC2S().register(WolverineActionPayload.TYPE, WolverineActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(TitanShiftPayload.TYPE, TitanShiftPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(AllMightActionPayload.TYPE, AllMightActionPayload.CODEC);
@@ -262,6 +263,23 @@ public final class ModNetworking {
 				case TOGGLE_HELMET -> com.projecthero.mod.maxsteel.MaxSteelFaceplate.toggle(p);
 				case POWER_DOWN -> com.projecthero.mod.maxsteel.MaxSteelTransform.powerDown(p);
 			}
+		});
+
+		// v0.17.7 Max Steel revamp: the hold-V Turbo Mode wheel (a pick, or "the wheel opened" so V's press is not a tap)
+		ServerPlayNetworking.registerGlobalReceiver(MaxSteelModePayload.TYPE, (payload, context) -> {
+			net.minecraft.server.level.ServerPlayer p = context.player();
+			if (!com.projecthero.mod.maxsteel.MaxSteel.hasPower(p)) {
+				return;
+			}
+			if (payload.mode() == MaxSteelModePayload.WHEEL_OPENED) {
+				com.projecthero.mod.maxsteel.MaxSteelAbilityManager.modeWheelOpened(p);
+				return;
+			}
+			if (com.projecthero.mod.hero.PowerSuppression.refuse(p) || payload.mode() < 0
+					|| payload.mode() >= com.projecthero.mod.maxsteel.MaxSteelMode.values().length) {
+				return;
+			}
+			com.projecthero.mod.maxsteel.MaxSteelModes.select(p, com.projecthero.mod.maxsteel.MaxSteelMode.byOrdinal(payload.mode()));
 		});
 
 		// Titan Shifter: the Titan Shift key (H -- transform / revert). The server re-validates the unlock, phase,

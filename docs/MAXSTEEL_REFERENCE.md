@@ -4,6 +4,34 @@ Added across **v0.6.7 – v0.6.13** (Phases 1–8). Package `com.projecthero.mod
 Power id `max_steel`. A Hero Tier power, peer of Thor / Tony Stark / Spider-Man: its own attachment,
 granted server-authoritatively when Steel bonds, permanent, survives death / relog / restart.
 
+## v0.17.7 revamp: the Turbo Mode wheel
+
+User: "for his different modes make it a weapon wheel type thing where he can choose different modes". Moveset proposal approved
+2026-12-01 with 8 modes; for the open questions I picked: R = Turbo Blast in every mode, switching costs energy, 0 energy = overload
+to Base + lock-out (unchanged), Cannon has both the arm cannon (G, hold) and the Turbo Cannonball (C, hold). Every number is a
+placeholder in `MaxSteelConfig` (v0.17.7 revamp block); the user sets damage.
+
+- **Wheel:** hold V (`MODE_WHEEL_TICKS`) -> `client.maxsteel.MaxSteelModeWheelScreen` (Symbiote Form wheel layout, cyan). Handshake as
+  the Symbiote wheel: `MaxSteelKitClient` sends `MaxSteelModePayload.WHEEL_OPENED` so the pending V press is dropped server-side
+  (`MaxSteelAbilityManager.modeWheelOpened`); a pick sends the mode ordinal -> `MaxSteelModes.select` (unsuited = suit up into it).
+  Tap V = the mode utility, fired on V release.
+- **Modes:** `MaxSteelMode` gained SPIKE, SCUBA (ordinals appended); `isSpecialised` = not Base, so Cannon is now a rest-in mode.
+  `MaxSteelMode.WHEEL` is the wedge order. New forms: `max_steel_spike` / `max_steel_scuba` (geo, texture, order map) built by
+  `scratchpad/v0177/gen_maxsteel_spike_scuba.js` (the v0.14.2 pipeline, only the two new forms; still on the user's own model, blue).
+- **Kits:** `MaxSteelKit` -- `moves(mode)` = ids on G/X/Z/C/V (HUD + Guidebook read it), `handle` / `utility` / `tick`.
+  Base: Combo / Leap / Uppercut / Shoulder Bash / Steel Scan. Strength: Heavy Punch / Charging Tackle / Ground Slam / Grab & Throw /
+  Brace. Speed: Rapid Flurry / Turbo Dash / Tornado Spin / Slide Kick / Speed Lock. Flight: Dive Bomb / Afterburner / Wing Slash /
+  Bolt Barrage / Hover Lock. Stealth: Backstab / Shadow Step / Silent Takedown / Decoy (reuses `IronManHoloDecoyEntity` STYLE_STEALTH) /
+  Re-cloak. Cannon: Arm Cannon / Recoil Hop / Cannon Slam / Turbo Cannonball / Vent. Spike: Spike Lash / Whip Swing / Grapple Pull /
+  Pufferfish Burst / Spike Guard. Scuba: Torpedo Ram / Jet Surge / Sonar Pulse / Bubble Vortex / Pressure Seal.
+- **Stealth:** an attack or a hard hit only uncloaks (`MaxSteelStealth.UNCLOAKED`), the mode stays; tap V re-cloaks after the cooldown.
+- **Damage hooks** (`MaxSteelDamage`): no damage in Cannonball flight, Brace multiplies by `1 - BRACE_DAMAGE_REDUCTION`, Spike Guard thorns.
+- **HUD:** key boxes follow the mode (cooldowns via `MaxSteelKit.cooldownTicks`), T.U.R.B.O. bar is a **Gauge**, a charge Hairline for
+  the arm cannon / Cannonball (`cannonTarget == -2` = Cannonball). Left-Alt list = the current mode's moves.
+- Kit scratch maps are UUID / Vec3 only (no worlds or entities) and are cleared via `MaxSteelAbilityManager.clearSessionState`.
+- Gametests (`MaxSteelGameTests`): wheel through all 8, drain + overload for the new modes, V tap vs wheel, keys follow the mode,
+  Brace, Stealth uncloak/re-cloak, Cannonball invulnerability, every move has a lang name.
+
 ## v0.17.7 City tier
 
 Max Steel's numbers moved into the City tier (melee 11-14, abilities 11-15, top hits up to 30). `MaxSteelConfig.MAX_HIT` 30:
