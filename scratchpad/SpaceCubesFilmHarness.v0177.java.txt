@@ -1,0 +1,394 @@
+// v0.17.7 space CUBES film harness (planets as cubes; output -> node scratchpad/space_cubes_film_v0177.js). Based on the phase 1 harness. To use: copy to src/client/java/com/projecthero/mod/client/SpaceFilmHarness.java, add
+// "com.projecthero.mod.client.SpaceFilmHarness" to fabric.mod.json client entrypoints, write run/space.flag = <out dir>, run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Then node scratchpad/space_film_v0177.js.
+// Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.SpaceBodies;
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.SpaceMath;
+import com.projecthero.mod.space.SpaceMod;
+import com.projecthero.mod.space.oxygen.SpaceOxygen;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/SpaceFilmHarness.v0177.java.txt. */
+public final class SpaceFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static volatile BiConsumer<ServerPlayer, Integer> step;
+	private static volatile int stepTick;
+	private static volatile String filming;
+	private static int frame;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("space.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SpaceFilmHarness::tick);
+		ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			BiConsumer<ServerPlayer, Integer> s = step;
+			if (s != null && !srv.getPlayerList().getPlayers().isEmpty()) {
+				try {
+					s.accept(srv.getPlayerList().getPlayers().get(0), stepTick++);
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step error: " + e);
+					e.printStackTrace();
+					step = null;
+				}
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(900_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "space-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int tick, Runnable r) {
+		AT.add(tick);
+		PLAN.add(r);
+	}
+
+	private static void setStep(BiConsumer<ServerPlayer, Integer> s) {
+		stepTick = 0;
+		step = s;
+	}
+
+	private static float[] look(Vec3 from, Vec3 to) {
+		double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+		float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		return new float[] { yaw, pitch };
+	}
+
+	private static void tp(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.connection.teleport(at.x, at.y, at.z, yaw, pitch);
+	}
+
+	private static void fly(ServerPlayer p) {
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** Approach {@code body} from {@code dir} at {@code speed} b/t, land, descend to 6 above the ground, then hold looking at the horizon. */
+	private static BiConsumer<ServerPlayer, Integer> approachAndLand(SpaceBodies.Body body, Vec3 dir, double speed) {
+		final Vec3[] start = { null };
+		final int[] landed = { -1 };
+		final double[] surfaceY = { 0 };
+		return (p, i) -> {
+			var dim = p.level().dimension();
+			long t = p.server.overworld().getGameTime();
+			Vec3 c = body.centre(t);
+			if (dim == SpaceDimensions.SPACE) {
+				if (start[0] == null) {
+					double sa = p.server.overworld().getTimeOfDay(1f) * Math.PI * 2; // come in from the sunlit side
+					Vec3 sunSide = new Vec3(-Math.sin(sa), Math.max(0.15, Math.cos(sa)), 0.05).normalize().add(dir.normalize().scale(0.5));
+					start[0] = c.add(sunSide.normalize().scale(body.atmosphere() + 700));
+				}
+				Vec3 pos = start[0].add(c.subtract(start[0]).normalize().scale(speed * i));
+				float[] lk = look(pos, c);
+				tp(p, pos, lk[0], lk[1]);
+				return;
+			}
+			if (dim == body.surface()) {
+				if (landed[0] < 0) {
+					landed[0] = i;
+					System.out.println("[HARNESS] landed on " + body.id() + " at tick " + i + " pos " + p.position());
+					fly(p);
+					BlockPos bp = p.blockPosition();
+					surfaceY[0] = p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, bp.getX(), bp.getZ());
+				}
+				double y = Math.max(surfaceY[0] + 6, SpaceDimensions.PLANET_ARRIVAL_Y - (i - landed[0]) * 6.0);
+				tp(p, new Vec3(p.getX(), y, p.getZ() + 0.6), p.getYRot(), Math.min(60f, 30f + (i - landed[0]) * 0.5f));
+			}
+		};
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SpaceFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(out, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(4000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				fly(p);
+			});
+		}
+		if (tk == 60) {
+			plan(mc);
+		}
+		if (tk > 60) {
+			int s = tk - 61;
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == s) {
+					PLAN.get(i).run();
+				}
+			}
+		}
+	}
+
+	private static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	private static void plan(Minecraft mc) {
+		System.out.println("[HARNESS] TRAVEL_OPEN=" + SpaceMod.TRAVEL_OPEN);
+		int t = 0;
+		// --- the climb from Y 300 to space (the Earth cube's top face and glow edge growing below)
+		at(t += 4, () -> {
+			film("climb");
+			setStep((p, i) -> {
+				if (p.level().dimension() == Level.OVERWORLD) {
+					double y = 300 * Math.pow(10_250.0 / 300, Math.min(1.0, i / 260.0));
+					tp(p, new Vec3(0.5, y, 0.5), 0f, 40f);
+				} else {
+					tp(p, new Vec3(p.getX(), p.getY() + 2, p.getZ()), 0f, 40f);
+				}
+			});
+		});
+		at(t + 60, () -> shot(mc, "climb_a"));
+		at(t + 150, () -> shot(mc, "climb_b"));
+		at(t + 230, () -> shot(mc, "climb_c"));
+		at(t += 300, () -> {
+			shot(mc, "space_arrival");
+			filming = null;
+			setStep(null);
+		});
+		// --- a slow look round from high in space: the Earth cube below with its edges and glow
+		at(t += 4, () -> {
+			film("earth_from_space");
+			setStep((p, i) -> tp(p, new Vec3(0, 1000, 0), i * 1.2f, 50f));
+		});
+		at(t + 60, () -> shot(mc, "earth_cube_a"));
+		at(t += 150, () -> {
+			shot(mc, "earth_cube_b");
+			filming = null;
+			setStep(null);
+		});
+		// a sunset/night pass over the Earth: city lights on the night faces
+		at(t += 2, () -> {
+			film("earth_night");
+			setStep((p, i) -> {
+				p.server.overworld().setDayTime(4000L + i * 90L);
+				tp(p, new Vec3(0, 1000, 0), 30f, 55f);
+			});
+		});
+		at(t + 120, () -> shot(mc, "earth_night_side"));
+		at(t += 180, () -> {
+			filming = null;
+			setStep(null);
+			server(mc, p -> p.server.overworld().setDayTime(4000L));
+		});
+
+		// --- to the Moon and down
+		at(t += 4, () -> {
+			film("moon");
+			setStep(approachAndLand(SpaceBodies.MOON, new Vec3(0.4, 0.35, -1), 6.0));
+		});
+		at(t + 30, () -> shot(mc, "moon_approach"));
+		at(t += 230, () -> {
+			filming = null;
+			setStep(null);
+			shot(mc, "moon_surface");
+		});
+		at(t += 4, () -> server(mc, p -> {
+			Vec3 e = new Vec3(0.25, 0.72, -0.65).normalize();
+			float[] lk = look(Vec3.ZERO, e);
+			tp(p, p.position(), lk[0], lk[1] + 12f);
+		}));
+		at(t += 8, () -> shot(mc, "moon_earth_in_sky"));
+		// the Earth's phases from the Moon: run the clock
+		at(t += 2, () -> {
+			film("moon_earth_phases");
+			setStep((p, i) -> {
+				p.server.overworld().setDayTime(4000L + i * 160L);
+				Vec3 e = new Vec3(0.25, 0.72, -0.65).normalize();
+				float[] lk = look(Vec3.ZERO, e);
+				tp(p, p.position(), lk[0], lk[1]);
+			});
+		});
+		at(t + 50, () -> shot(mc, "moon_earth_phase_a"));
+		at(t + 110, () -> shot(mc, "moon_earth_phase_b"));
+		at(t += 180, () -> {
+			filming = null;
+			setStep(null);
+			server(mc, p -> p.server.overworld().setDayTime(4000L));
+		});
+
+		// --- Mars
+		at(t += 4, () -> server(mc, p -> SpaceMod.jump(p, "space")));
+		at(t += 20, () -> {
+			film("mars");
+			setStep(approachAndLand(SpaceBodies.MARS, new Vec3(-0.5, 0.4, 0.8), 6.0));
+		});
+		at(t + 30, () -> shot(mc, "mars_approach"));
+		at(t += 210, () -> {
+			filming = null;
+			setStep(null);
+			shot(mc, "mars_surface");
+		});
+
+		// --- the ringed giant: in from far out, past the ring to the storm
+		at(t += 2, () -> server(mc, p -> SpaceMod.jump(p, "space")));
+		at(t += 20, () -> {
+			film("giant");
+			setStep((p, i) -> {
+				if (p.level().dimension() != SpaceDimensions.SPACE) {
+					return;
+				}
+				Vec3 g = SpaceBodies.GIANT_CENTRE;
+				double sa = p.server.overworld().getTimeOfDay(1f) * Math.PI * 2;
+				Vec3 from = g.add(Math.signum(-Math.sin(sa)) * 2600, 250, 900); // the sunlit side, away from the icy moon
+				Vec3 pos = from.add(g.subtract(from).normalize().scale(Math.min(i * 11.0, from.distanceTo(g) - 560)));
+				float[] lk = look(pos, g);
+				tp(p, pos, lk[0], lk[1]);
+			});
+		});
+		at(t + 60, () -> shot(mc, "giant_approach_far"));
+		at(t + 200, () -> shot(mc, "giant_approach_near"));
+		at(t += 240, () -> {
+			filming = null;
+			setStep(null);
+		});
+
+		// --- the icy moon, and the giant in its sky
+		at(t += 2, () -> server(mc, p -> SpaceMod.jump(p, "giant")));
+		at(t += 30, () -> {
+			film("icy_moon");
+			setStep(approachAndLand(SpaceBodies.ICY_MOON, new Vec3(0.6, 0.3, -0.7), 6.0));
+		});
+		at(t + 30, () -> shot(mc, "icy_approach"));
+		at(t += 210, () -> {
+			filming = null;
+			setStep(null);
+			shot(mc, "icy_surface");
+		});
+		at(t += 4, () -> server(mc, p -> {
+			Vec3 g = new Vec3(-0.45, 0.52, 0.74).normalize();
+			float[] lk = look(Vec3.ZERO, g);
+			tp(p, p.position(), lk[0], lk[1] + 10f);
+		}));
+		at(t += 8, () -> shot(mc, "icy_giant_in_sky"));
+		at(t += 2, () -> {
+			film("icy_giant_sky");
+			setStep((p, i) -> {
+				p.server.overworld().setDayTime(4000L + i * 120L);
+				Vec3 g = new Vec3(-0.45, 0.52, 0.74).normalize();
+				float[] lk = look(Vec3.ZERO, g);
+				tp(p, p.position(), lk[0], lk[1] + 10f);
+			});
+		});
+		at(t += 140, () -> {
+			filming = null;
+			setStep(null);
+			System.out.println("[HARNESS] done");
+		});
+		at(t += 20, () -> Runtime.getRuntime().halt(0));
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings settings = new LevelSettings("SPACE_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.EASY, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(5175L, true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

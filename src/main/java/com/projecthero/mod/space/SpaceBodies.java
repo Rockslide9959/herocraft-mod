@@ -8,13 +8,17 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.7 space travel: the bodies of the solar system in the space frame ({@link SpaceMath}), shared by the server (landing,
- * the storm) and the client (the sky spheres, the nav HUD). Everything is a pure function of the shared game time.
+ * the storm) and the client (the sky cubes, the nav HUD). Everything is a pure function of the shared game time.
+ *
+ * <p>v0.17.7 (user: "make the planets cubes please"): every body is a cube spinning slowly about the vertical axis. "visible"
+ * is the cube's half-size, and the landing zone and the storm are cubes of half-size "landing" turning with it (see
+ * {@link #spin} and {@link #local}), so the air always sits the same distance off every face.
  *
  * <pre>
- *   body           centre (space)            visible r  landing r   notes
+ *   body           centre (space)            visible    landing     notes
  *   Moon           orbit r 300 at Y 520         90        130       one lap per 8 overworld days, round the space origin
  *   Mars           (2400, 600, -1600)          110        160
- *   Ringed giant   (5200, 600, 2200)           420         -        storm boundary r 520; walkable ring band r 700..900
+ *   Ringed giant   (5200, 600, 2200)           420         -        storm cube 480 (its corners clear the ring band); ring r 700..900
  *   Icy moon       (6250, 620, 1650)            70        110
  *   Asteroid belt  annulus r 3400..4000 round the origin, Y 380..820 (real blocks, SpaceChunkGenerator)
  * </pre>
@@ -29,8 +33,8 @@ public final class SpaceBodies {
 	/**
 	 * One body.
 	 *
-	 * @param radius     the rendered sphere's radius
-	 * @param atmosphere fly inside this and you land ({@code surface} != null); for the giant, the storm boundary
+	 * @param radius     the rendered cube's half-size
+	 * @param atmosphere the half-size of the cube you land in ({@code surface} != null); for the giant, the storm cube
 	 * @param colour     the nav HUD marker colour (RGB)
 	 */
 	public record Body(Kind kind, String id, double radius, double atmosphere, ResourceKey<Level> surface, int colour) {
@@ -49,7 +53,8 @@ public final class SpaceBodies {
 
 	public static final Body MOON = new Body(Kind.MOON, "moon", 90, 130, SpaceDimensions.MOON, 0xC8C8C8);
 	public static final Body MARS = new Body(Kind.MARS, "mars", 110, 160, SpaceDimensions.MARS, 0xE0663A);
-	public static final Body GIANT = new Body(Kind.GIANT, "giant", 420, 520, null, 0xE8C890);
+	/** The storm cube is 480, not the old sphere's 520: spinning, its corners sweep r 679 in the ring plane, clear of the band's pull (688). */
+	public static final Body GIANT = new Body(Kind.GIANT, "giant", 420, 480, null, 0xE8C890);
 	public static final Body ICY_MOON = new Body(Kind.ICY_MOON, "icy_moon", 70, 110, SpaceDimensions.ICY_MOON, 0xBFE6FF);
 	public static final List<Body> ALL = List.of(MOON, MARS, GIANT, ICY_MOON);
 
@@ -65,7 +70,42 @@ public final class SpaceBodies {
 	/** The asteroid belt (real blocks): radius round the space origin and the Y band. */
 	public static final double BELT_INNER = 3400, BELT_OUTER = 4000, BELT_MIN_Y = 380, BELT_MAX_Y = 820;
 
+	/** One turn of the cubes about the vertical axis, in ticks (the old spheres' rates): the giant turns faster. */
+	public static final long SPIN_PERIOD = 50_000L, GIANT_SPIN_PERIOD = 16_000L;
+
 	private SpaceBodies() {
+	}
+
+	/** The body's spin about the vertical axis at {@code time} (game time, partial ticks allowed), radians. */
+	public static double spin(Kind kind, double time) {
+		long period = kind == Kind.GIANT ? GIANT_SPIN_PERIOD : SPIN_PERIOD;
+		return (time % period) / period * Math.PI * 2;
+	}
+
+	/**
+	 * A space offset from a cube's centre in the cube's own frame, for a cube turned {@code angle} about Y. The cube's axes in
+	 * space are x = (cos, 0, -sin), y = up, z = (sin, 0, cos); the client sky draws with the same axes.
+	 */
+	public static Vec3 local(Vec3 offset, double angle) {
+		double c = Math.cos(angle), s = Math.sin(angle);
+		return new Vec3(offset.x * c - offset.z * s, offset.y, offset.x * s + offset.z * c);
+	}
+
+	/** The cube "radius" of a local offset: inside a cube of half-size h when this is below h. */
+	public static double cubeNorm(Vec3 l) {
+		return Math.max(Math.abs(l.x), Math.max(Math.abs(l.y), Math.abs(l.z)));
+	}
+
+	/** Whether {@code pos} is inside the body's cube of half-size {@code half} at {@code time}. */
+	public static boolean insideCube(Body b, Vec3 pos, double time, double half) {
+		return cubeNorm(local(pos.subtract(b.centre((long) time)), spin(b.kind(), time))) < half;
+	}
+
+	/** Distance from {@code pos} to the surface of the body's cube of half-size {@code half}, 0 inside. */
+	public static double cubeDistance(Body b, Vec3 pos, double time, double half) {
+		Vec3 l = local(pos.subtract(b.centre((long) time)), spin(b.kind(), time));
+		double dx = Math.max(0, Math.abs(l.x) - half), dy = Math.max(0, Math.abs(l.y) - half), dz = Math.max(0, Math.abs(l.z) - half);
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
 	public static Vec3 centre(Kind kind, long gameTime) {
@@ -90,27 +130,27 @@ public final class SpaceBodies {
 		return null;
 	}
 
-	/** The landable body whose atmosphere {@code pos} is inside, or null. */
+	/** The landable body whose atmosphere cube {@code pos} is inside, or null. */
 	public static Body landingAt(Vec3 pos, long gameTime) {
 		for (Body b : ALL) {
-			if (b.landable() && pos.distanceToSqr(b.centre(gameTime)) < b.atmosphere() * b.atmosphere()) {
+			if (b.landable() && insideCube(b, pos, gameTime, b.atmosphere())) {
 				return b;
 			}
 		}
 		return null;
 	}
 
-	/** Whether {@code pos} is inside the ringed giant's storm boundary. */
-	public static boolean inStorm(Vec3 pos) {
-		return pos.distanceToSqr(GIANT_CENTRE) < GIANT.atmosphere() * GIANT.atmosphere();
+	/** Whether {@code pos} is inside the ringed giant's storm cube. */
+	public static boolean inStorm(Vec3 pos, long gameTime) {
+		return insideCube(GIANT, pos, gameTime, GIANT.atmosphere());
 	}
 
-	/** The body whose surface is nearest {@code pos} (by distance to its visible sphere). */
+	/** The body whose surface is nearest {@code pos} (by distance to its visible cube). */
 	public static Body nearest(Vec3 pos, long gameTime) {
 		Body best = null;
 		double bestD = Double.MAX_VALUE;
 		for (Body b : ALL) {
-			double d = SpaceMath.distanceToSurface(pos, b.centre(gameTime), b.radius());
+			double d = cubeDistance(b, pos, gameTime, b.radius());
 			if (d < bestD) {
 				bestD = d;
 				best = b;

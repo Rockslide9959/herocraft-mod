@@ -161,8 +161,33 @@ public class SpaceGameTests implements FabricGameTest {
 		helper.assertTrue(SpaceBodies.landingAt(moon, t) == SpaceBodies.MOON, "inside the Moon's air you land");
 		helper.assertTrue(SpaceBodies.landingAt(moon.add(0, SpaceBodies.MOON.atmosphere() + 1, 0), t) == null, "just outside you don't");
 		helper.assertTrue(SpaceBodies.landingAt(SpaceBodies.GIANT_CENTRE, t) == null, "the giant can't be landed on");
-		helper.assertTrue(SpaceBodies.inStorm(SpaceBodies.GIANT_CENTRE.add(400, 0, 0)) && !SpaceBodies.inStorm(SpaceBodies.GIANT_CENTRE.add(600, 0, 0)),
-				"storm boundary r 520");
+		helper.assertTrue(SpaceBodies.inStorm(SpaceBodies.GIANT_CENTRE.add(400, 0, 0), t) && !SpaceBodies.inStorm(SpaceBodies.GIANT_CENTRE.add(600, 0, 0), t),
+				"storm cube 480");
+		// v0.17.7 cubes: the air and the storm are cubes turning with the planet
+		Vec3 corner = moon.add(120, 120, 120);
+		helper.assertTrue(SpaceBodies.landingAt(corner, t) == SpaceBodies.MOON, "a corner of the Moon's air cube still lands you (no sphere cut-off)");
+		helper.assertTrue(SpaceBodies.landingAt(moon.add(SpaceBodies.MOON.atmosphere() + 1, 0, 0), t) == null, "just off a face you don't");
+		long eighth = SpaceBodies.SPIN_PERIOD / 8; // a 45 degree turn: the cube's corner now points along +X
+		helper.assertTrue(near(SpaceBodies.spin(SpaceBodies.Kind.MOON, eighth), Math.PI / 4, 1e-9), "an eighth of a turn is 45 degrees");
+		Vec3 moonLater = SpaceBodies.MOON.centre(eighth);
+		helper.assertTrue(SpaceBodies.landingAt(moonLater.add(SpaceBodies.MOON.atmosphere() + 20, 0, 0), eighth) == SpaceBodies.MOON,
+				"turned 45 degrees, the air cube's corner reaches past the face distance");
+		// the visible cube always sits inside its air cube, whatever the spin
+		for (SpaceBodies.Body b : SpaceBodies.ALL) {
+			helper.assertTrue(b.atmosphere() > b.radius() + 30, b.id() + " air (or storm) sits off every face");
+		}
+		// the spinning storm cube never reaches the ring band's pull: its corners sweep r = 480 * sqrt 2 in the ring plane
+		helper.assertTrue(SpaceBodies.GIANT.atmosphere() * Math.sqrt(2) < SpaceBodies.RING_INNER - 12, "storm corners clear the ring band");
+		for (int i = 0; i < 16; i++) {
+			long ti = SpaceBodies.GIANT_SPIN_PERIOD * i / 16;
+			for (double a = 0; a < Math.PI * 2; a += Math.PI / 32) {
+				double r = SpaceBodies.RING_INNER - 12 + 0.01;
+				Vec3 p = SpaceBodies.GIANT_CENTRE.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+				helper.assertTrue(!SpaceBodies.inStorm(p, ti), "the ring band's inner edge is never in the storm");
+			}
+		}
+		helper.assertTrue(near(SpaceBodies.cubeDistance(SpaceBodies.MARS, SpaceBodies.MARS_CENTRE.add(0, 200, 0), 0, SpaceBodies.MARS.radius()), 90, 1e-9),
+				"distance to a cube's face");
 		helper.assertTrue(SpaceBodies.forSurface(SpaceDimensions.MARS) == SpaceBodies.MARS, "Mars' surface is Mars");
 		// the Moon moves a little along its orbit, never far
 		Vec3 m2 = SpaceBodies.MOON.centre(SpaceBodies.MOON_ORBIT_PERIOD / 4);
@@ -188,6 +213,14 @@ public class SpaceGameTests implements FabricGameTest {
 		Vec3 c = new Vec3(100, 500, 100);
 		Vec3 out = SpaceMath.departurePos(c, 130, spot[0], spot[1]);
 		helper.assertTrue(out.distanceTo(c) > 130, "leaving puts you outside the air (no instant re-landing)");
+		// v0.17.7 cubes: outside the air cube at every spin, from anywhere on the surface
+		for (double[] sp : new double[][] { spot, { 600, 500 }, { -900, 0 }, { 100_000, 0 }, { 0, 0 }, { 700, -700 } }) {
+			Vec3 o = SpaceMath.departurePos(c, 130, sp[0], sp[1]);
+			for (double a = 0; a < Math.PI * 2; a += Math.PI / 36) {
+				helper.assertTrue(SpaceBodies.cubeNorm(SpaceBodies.local(o.subtract(c), a)) >= 130 + 16 - 1e-6,
+						"departure clears the air cube at any spin: " + sp[0] + ", " + sp[1]);
+			}
+		}
 		Vec3 dir = SpaceMath.departureDir(130, spot[0], spot[1]);
 		helper.assertTrue(dir.y > 0 && near(dir.length(), 1, 1e-9), "heading away, upward");
 		// the spot you left from maps back near itself
