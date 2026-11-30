@@ -83,8 +83,8 @@ public class IronManBoostLandingPackGameTests implements FabricGameTest {
 				"Booster Rockets and the old Flight Boost toggle are gone");
 		h.assertTrue(EraTwoMk8Moves.DASH_ID.equals(IronManComicKit.move("mark_vii", 3, false).id()), "X tap = Thruster Dash");
 		h.assertTrue(EraTwoMk8Moves.DIVE_ID.equals(IronManComicKit.move("mark_vii", 3, true).id()), "Shift+X = Meteor Dive");
-		h.assertTrue(IronManSprintBoost.speedFor("mark_vii") == EraTwoMk8Moves.ESCAPE_VELOCITY_BPS && EraTwoMk8Moves.ESCAPE_VELOCITY_BPS == 75.0,
-				"Escape Velocity is the shared sprint boost at 75 b/s");
+		h.assertTrue(IronManSprintBoost.speedFor("mark_vii") == EraTwoMk8Moves.ESCAPE_VELOCITY_BPS && EraTwoMk8Moves.ESCAPE_VELOCITY_BPS == 120.0,
+				"Escape Velocity is the shared sprint boost at 120 b/s");
 		h.succeed();
 	}
 
@@ -100,7 +100,7 @@ public class IronManBoostLandingPackGameTests implements FabricGameTest {
 		p.setSprinting(true);
 		h.assertTrue(IronManSprintBoost.request(p), "sprint-flying: on");
 		h.assertTrue(EraTwoMk8Moves.escaping(p), "escaping (either-side check)");
-		h.assertTrue(Math.abs(IronManSprintBoost.multiplier(p, suit, true) - 75.0 / 45.0) < 1.0e-6, "75 over the 45 sprint speed");
+		h.assertTrue(Math.abs(IronManSprintBoost.multiplier(p, suit, true) - 120.0 / 60.0) < 1.0e-6, "120 over the 60 sprint speed");
 		p.setSprinting(false);
 		IronManSprintBoost.tick(p);
 		h.assertFalse(IronManSprintBoost.on(p), "off as soon as sprint flight stops");
