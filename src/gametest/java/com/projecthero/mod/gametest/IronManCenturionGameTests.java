@@ -253,7 +253,7 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		p.setShiftKeyDown(true);
 		com.projecthero.mod.ironman.suit.PortableDeploy.foldKey(p, IronManSuits.MARK_6, true);
 		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(p), "Shift+C never starts the backpack fold hold");
-		h.assertTrue(com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC("mark_vii"), "the Mk VIII keeps its pack");
+		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC("mark_vii"), "v0.17.7: the Mk VIII thruster pack is gone too (Sentry Mode)");
 		p.setShiftKeyDown(false);
 		leave(h, p);
 		h.succeed();

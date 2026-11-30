@@ -117,7 +117,7 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 		IronManSentryEntity s = sentry(h, p);
 		h.assertTrue(s.modeSentry() && !s.centurion() && s.powered() && suit.equals(s.suitId()), suit + ": a powered three-mode sentry");
 		h.assertTrue(Math.abs(s.integrity() - integ) < 0.5f, suit + ": integrity kept (" + integ + " -> " + s.integrity() + ")");
-		h.assertTrue(Math.abs(s.energy() - energy) < 0.5f, suit + ": energy kept (" + energy + " -> " + s.energy() + ")");
+		h.assertTrue(Math.abs(s.reactorCharge() - energy) < 0.5f, suit + ": reactor charge kept (" + energy + " -> " + s.reactorCharge() + ")");
 		s.finishEjectForTests();
 		return s;
 	}
