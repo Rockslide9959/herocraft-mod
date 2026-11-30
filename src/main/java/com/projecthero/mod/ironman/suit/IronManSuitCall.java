@@ -436,6 +436,16 @@ public final class IronManSuitCall {
 					registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
 			// supplement with a fresh scan of loaded platforms nearby (may not have synced yet)
 			var loaded = nearestLoadedPlatform(level, here, player.getUUID(), suitId);
+			if (loaded == null && entry.isPresent() && level.isLoaded(entry.get().blockPos())
+					&& !(level.getBlockEntity(entry.get().blockPos()) instanceof IronManSuitPlatformBlockEntity there
+							&& suitId.equals(there.storedSuitId()))) {
+				// v0.17.7: a stale record -- its chunk is loaded and no platform there holds the suit (broken / cleared / a reused
+				// area): drop it rather than list a suit that isn't there (it used to win the quick call over a real rack)
+				if (!(level.getBlockEntity(entry.get().blockPos()) instanceof IronManSuitPlatformBlockEntity)) {
+					registry.remove(level, entry.get().blockPos());
+				}
+				entry = Optional.empty();
+			}
 			if (entry.isEmpty() && loaded == null) {
 				continue;
 			}
@@ -555,12 +565,28 @@ public final class IronManSuitCall {
 				break;
 			}
 			IronManSuit suit = IronManSuits.byId(o.suitId());
-			if (pick == null || (suit != null && suit.techLevel() > IronManSuits.byId(pick.suitId()).techLevel())) {
+			// v0.17.7: a suit carried or on a platform bound to you beats one on an unclaimed platform somewhere; then the tech tier
+			int mine = boundToYou(player, o), best = pick == null ? -1 : boundToYou(player, pick);
+			if (pick == null || mine > best
+					|| mine == best && suit != null && suit.techLevel() > IronManSuits.byId(pick.suitId()).techLevel()) {
 				pick = o;
 			}
 		}
 		execute(player, pick.suitId(), pick.source());
 		return true;
+	}
+
+	/** v0.17.7: 1 if {@code o} is carried or racked on a platform bound to {@code player}, 0 if it waits on an unclaimed one. */
+	private static int boundToYou(ServerPlayer player, IronManSuitListPayload.Option o) {
+		if (o.source() != IronManSuitListPayload.SOURCE_PLATFORM) {
+			return 1;
+		}
+		IronManSuitPlatformBlockEntity be = nearestLoadedPlatform(player.serverLevel(), player.blockPosition(), player.getUUID(), o.suitId());
+		if (be != null) {
+			return be.owner().map(player.getUUID()::equals).orElse(false) ? 1 : 0;
+		}
+		return StarkPlatformRegistry.get(player.serverLevel()).nearestHolding(player.getUUID(), player.serverLevel().dimension(), o.suitId(),
+				player.blockPosition()).flatMap(StarkPlatformRegistry.Entry::owner).map(player.getUUID()::equals).orElse(false) ? 1 : 0;
 	}
 
 	// ---------------- execute a choice ----------------

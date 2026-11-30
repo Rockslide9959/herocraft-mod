@@ -1214,7 +1214,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		StarkGlassesV0151GameTests.wearGlasses(player); // v0.15.1: calling a suit needs the Stark Glasses
 		helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.callBest(player),
 				"callBest must find the suit on the bound platform with nothing else developed/carried");
-		helper.assertTrue(be.isEmptyPlatform(), "the platform must be emptied by the call");
+		helper.assertTrue(be.isEmptyPlatform(), "the platform must be emptied by the call (mask " + be.pieceMask() + ", locked " + be.locked() + ", transition " + com.projecthero.mod.ironman.TonyStark.state(player).transitionSuit + ", worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(player) + ", inv " + player.getInventory().countItem(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", net.minecraft.world.item.ArmorItem.Type.HELMET)) + ")");
 		long couriers = helper.getLevel().getEntitiesOfClass(
 				com.projecthero.mod.ironman.entity.IronManSuitPartEntity.class,
 				player.getBoundingBox().inflate(140),
