@@ -818,7 +818,9 @@ public final class IronManFlightFxClient {
 		for (Player player : level.players()) {
 			IronManFlightPose.Anim a = IronManFlightPose.anim(player);
 			// v0.17.7 (all suits): the Mk I / Mk II air moves draw their thrusters too
-			if (a == null || !(a.flying || a.airMove) || player.isInvisible() || player.distanceToSqr(cam) > 96.0 * 96.0) {
+			if (a == null || !(a.flying || a.airMove) || player.isInvisible()
+					|| com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player) // v0.17.7 (user) a cloaked Mk V shows no jets
+					|| player.distanceToSqr(cam) > 96.0 * 96.0) {
 				continue;
 			}
 			// v0.16.7 (user): your own boot jets stay drawn in first person (below you); the Mk I's rockets do not
