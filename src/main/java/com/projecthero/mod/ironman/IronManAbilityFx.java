@@ -25,7 +25,7 @@ public final class IronManAbilityFx {
 	public static final int FLARE = 9;
 	public static final int MISSILES = 10;
 	public static final int ROCKET = 11;
-	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (the hand is picked 50/50 per shot, ability.RepulsorArm). */
+	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (hands alternate per shot, ability.RepulsorArm). */
 	public static final int REPULSOR_LEFT = 12;
 	/** v0.14.27 (agent C): the Shift+R repulsor dash ({@code IronManDash}). */
 	public static final int DASH = 20;
@@ -332,7 +332,7 @@ public final class IronManAbilityFx {
 
 	// v0.17.7 (user) Mk VI Suitcase moveset (ability.era1.EraTwoMk6Moves): an upgraded Mk III -- client IronManMk6Pose /
 	// IronManMk6Visuals / IronManMk6FirstPerson. Numbered 260+ to stay clear of every other pose id.
-	/** R: a sharp palm snap on the aim (right / left -- the hand is picked 50/50 per shot). */
+	/** R: a sharp palm snap on the aim (right / left -- hands alternate per shot). */
 	public static final int MK6_REPULSOR = 260;
 	public static final int MK6_REPULSOR_LEFT = 261;
 	/** Shift+R held: both palms forward together, spinning up (held). */
@@ -480,6 +480,40 @@ public final class IronManAbilityFx {
 	/** v0.17.7 (user): is {@code anim} one of the Mk VIII Space poses ({@link #MK8S_REPULSOR}..{@link #MK8S_OVERLOAD_CHARGE})? */
 	public static boolean isMkEightSpacePose(int anim) {
 		return anim >= MK8S_REPULSOR && anim <= MK8S_OVERLOAD_CHARGE;
+	}
+
+	// ---- v0.17.7 (user-approved) Mk IX Inferno moveset (ability.era1.EraTwoMk9Moves); client IronManInfernoPose. 340-350 (310-330 are
+	// the Mk VIII's). The Magma Fist / Molten Lash / Magma Bomb lob / Thermal Siphon / slam landing reuse MK9_* 120-126.
+	/** R Fire Blast: a palm thrust with a hard recoil (the left: {@link #MK9I_BLAST_LEFT}). */
+	public static final int MK9I_BLAST = 340;
+	public static final int MK9I_BLAST_LEFT = 341;
+	/** Shift+R Inferno Stream (held): the right forearm levelled like a flamethrower, the left hand bracing the elbow. */
+	public static final int MK9I_STREAM = 342;
+	/** Shift+Z Hellfire Nova (held while the tornado spins): arms spread low, palms up, the body turning. */
+	public static final int MK9I_NOVA_CHARGE = 343;
+	/** The Nova's explosion: everything thrown open, head back. */
+	public static final int MK9I_NOVA_BURST = 344;
+	/** X Afterburner: streamlined, arms swept back. */
+	public static final int MK9I_DASH = 345;
+	/** Shift+X Eruption Leap launch: arms down at the sides, palms blasting the ground. */
+	public static final int MK9I_LEAP = 346;
+	/** The Eruption Leap's slam (held while falling): both fists driven down overhead-first. */
+	public static final int MK9I_SLAM_DIVE = 347;
+	/** Shift+V Heat Dump: both palms pushed forward, venting steam. */
+	public static final int MK9I_STEAM = 348;
+	/** hold C: the Reactor Overload charge (drawn like the Mk I's). */
+	public static final int MK9I_OVERLOAD_CHARGE = 349;
+	/** (spare) */
+	public static final int MK9I_LAST = 350;
+	public static final int MK9I_SHOT_TICKS = 9;
+	public static final int MK9I_NOVA_BURST_TICKS = 18;
+	public static final int MK9I_DASH_TICKS = 10;
+	public static final int MK9I_LEAP_TICKS = 10;
+	public static final int MK9I_STEAM_TICKS = 14;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk IX Inferno moveset poses ({@link #MK9I_BLAST}..{@link #MK9I_LAST})? */
+	public static boolean isMkNineInfernoPose(int anim) {
+		return anim >= MK9I_BLAST && anim <= MK9I_LAST;
 	}
 
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */

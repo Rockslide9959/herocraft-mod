@@ -131,7 +131,7 @@ public class IronManCenturionGameTests implements FabricGameTest {
 				"C = hold Overload (Shift + hold C = Sentry Mode, outside the kit)");
 		// the user's numbers
 		h.assertTrue(IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).damage() == 17f
-				&& IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).cooldownTicks() == 6, "Repulsor Blast 17, 0.3 s");
+				&& IronManComicKit.byId(EraOneMk7Moves.REPULSOR_ID).cooldownTicks() == 15, "Repulsor Blast 17, 0.75 s");
 		h.assertTrue(EraOneMk7Moves.PULSE_MAX_RANGE == 50.0 && EraOneMk7Moves.PULSE_FULL_DISTANCE == 50.0, "Pulse Bolt range 50, 10 -> 28 over 50");
 		h.assertTrue(EraOneMk7Moves.TRI_BEAM_DAMAGE == 22f && EraOneMk7Moves.PRESSOR_DAMAGE == 15f && EraOneMk7Moves.DASH_DAMAGE == 22f
 				&& EraOneMk7Moves.ABSORB_MAX == 50f && EraOneMk7Moves.BASH_DAMAGE == 16f && EraOneMk7Moves.MELEE == 9f, "the table");

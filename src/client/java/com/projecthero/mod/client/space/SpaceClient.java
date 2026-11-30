@@ -28,7 +28,7 @@ import org.joml.Vector3f;
  *   overworld Y 320..3900  vanilla sky + the space layers fading in (navy, black, stars, the Earth curve, the planets)
  *   overworld Y 3900+      the space sky only -- identical to space's at the hand-off line
  *   space                  black, stars, Milky Way, a hard white sun, the Earth below, the planets at their coordinates
- *   Moon                   black sky, the Earth hanging overhead with phases, a hard sun
+ *   Moon                   black sky, the Earth cube hanging overhead (lit and night faces = its phases), a hard sun
  *   Mars                   butterscotch day sky / brown-black night, a small sun with a blue halo, two tiny moons, dusty haze
  *   icy moon               black sky, the ringed giant filling a big piece of it, a far small sun
  * </pre>
@@ -131,8 +131,7 @@ public final class SpaceClient {
 		SpaceSky.dome(view, 0, 0, 0.004f, 1, 0.01f, 0.01f, 0.012f, 1);
 		SpaceSky.backdrop(view, proj, t, 0.9f, 0.8f);
 		SpaceSky.sun(view, sun, 4f, 18f, 1, 1, 1, 1);
-		SpaceSky.fixedBody(view, EARTH_FROM_MOON, EARTH_FROM_MOON_ANGLE, SpaceTextures.EARTH, new Vector3f(1f, 0.15f, 0.3f), t * 0.00004f, sun, 1f,
-				true, false);
+		SpaceSky.fixedBody(view, EARTH_FROM_MOON, EARTH_FROM_MOON_ANGLE, SpaceTextures.EARTH, t * 0.00004f, sun, 1f, true, false);
 		SpaceSky.end();
 	}
 
@@ -152,8 +151,8 @@ public final class SpaceClient {
 		// Phobos and Deimos: two small grey moons drifting across
 		Vector3f phobos = new Vector3f(Mth.cos(t * 0.0009f), 0.35f + 0.25f * Mth.sin(t * 0.0009f), Mth.sin(t * 0.0009f)).normalize();
 		Vector3f deimos = new Vector3f(-Mth.cos(t * 0.0003f + 2f), 0.5f, Mth.sin(t * 0.0003f + 2f)).normalize();
-		SpaceSky.fixedBody(view, phobos, (float) Math.toRadians(0.9), SpaceTextures.MOON, new Vector3f(0, 1, 0), 0, sun, 1f, false, false);
-		SpaceSky.fixedBody(view, deimos, (float) Math.toRadians(0.45), SpaceTextures.MOON, new Vector3f(0, 1, 0), 0, sun, 1f, false, false);
+		SpaceSky.fixedBody(view, phobos, (float) Math.toRadians(0.9), SpaceTextures.MOON, t * 0.0002f, sun, 1f, false, false);
+		SpaceSky.fixedBody(view, deimos, (float) Math.toRadians(0.45), SpaceTextures.MOON, t * 0.0001f, sun, 1f, false, false);
 		MarsWeatherClient.skyOverlay(view, day); // phase 2: the dust storm veil
 		SpaceSky.end();
 	}
@@ -167,8 +166,7 @@ public final class SpaceClient {
 		SpaceSky.dome(view, 0, 0, 0.006f, 1, 0.01f, 0.014f, 0.025f, 1);
 		SpaceSky.backdrop(view, proj, t, 1f, 0.9f);
 		SpaceSky.sun(view, sun, 2f, 9f, 1, 1, 1, 1);
-		SpaceSky.fixedBody(view, GIANT_FROM_ICY, GIANT_FROM_ICY_ANGLE, SpaceTextures.GIANT, new Vector3f(0.3f, 1f, 0.15f), t * 0.00005f, sun, 1f,
-				false, true);
+		SpaceSky.fixedBody(view, GIANT_FROM_ICY, GIANT_FROM_ICY_ANGLE, SpaceTextures.GIANT, t * 0.00005f, sun, 1f, false, true);
 		SpaceSky.end();
 	}
 

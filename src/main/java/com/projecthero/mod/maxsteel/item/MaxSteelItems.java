@@ -38,7 +38,8 @@ public final class MaxSteelItems {
 		// GeckoLib geometry + untouched form skin. armorSetId() picks which one per the wearer's mode.
 		for (String set : new String[] {
 				"max_steel", "max_steel_strength", "max_steel_speed",
-				"max_steel_flight", "max_steel_stealth", "max_steel_cannon" }) {
+				"max_steel_flight", "max_steel_stealth", "max_steel_cannon",
+				"max_steel_spike", "max_steel_scuba" }) {
 			SuperheroArmorVisuals.register(set, new ArmorVisualDefinition(
 					ProjectHeroMod.id("geo/" + set + ".geo.json"),
 					ProjectHeroMod.id("textures/armor/" + set + ".png"),

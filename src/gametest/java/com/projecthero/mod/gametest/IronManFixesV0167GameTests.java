@@ -14,7 +14,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
 import com.projecthero.mod.ironman.ability.IronManComicState;
-import com.projecthero.mod.ironman.ability.IronManMark9;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
@@ -109,22 +109,22 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 		}
 		TonyStark.setActiveSuit(p, MK9);
 		IronManEnergy.setIntegrity(p, MK9, IronManEnergy.maxIntegrity(MK9));
-		IronManMark9.setHeat(p, 0f);
+		EraTwoMk9Moves.resetForTests(p);
 		return p;
 	}
 
 	/**
-	 * Fires the Lava Geyser and follows the throw with vanilla's movement rules (the mock player is not ticked): lava =
+	 * v0.17.7 (user): the Lava Geyser became the Eruption Leap's launch (Shift+X, EraTwoMk9Moves) -- same lava drive. Fires it and follows the throw with vanilla's movement rules (the mock player is not ticked): lava =
 	 * move, then velocity x0.5 and -0.02; air = move, then (vy - 0.08) x 0.98. Returns the peak feet height.
 	 */
 	private static double geyserPeak(GameTestHelper h, ServerPlayer p) {
 		IronManSuit suit = IronManSuits.byId(MK9);
-		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, true), "Shift+X Lava Geyser fires");
+		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 3, true), "Shift+X Eruption Leap fires");
 		double peak = p.getY();
 		TRACE.setLength(0);
 		for (int t = 0; t < 60; t++) {
-			IronManMark9.tickForTests(p);
-			boolean lava = IronManMark9.inLava(p);
+			EraTwoMk9Moves.tickForTests(p);
+			boolean lava = EraTwoMk9Moves.inLava(p);
 			TRACE.append(String.format(java.util.Locale.ROOT, "[%.2f %.2f%s]", p.getY(), p.getDeltaMovement().y, lava ? "L" : ""));
 			p.setPos(p.position().add(0, p.getDeltaMovement().y, 0)); // straight up a clear column (no ceiling in the test box)
 			Vec3 v = p.getDeltaMovement();
@@ -138,7 +138,7 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void theLavaGeyserThrowsAsHighOutOfDeepLavaAsOffTheGround(GameTestHelper h) {
+	public void theEruptionLeapThrowsAsHighOutOfDeepLavaAsOffTheGround(GameTestHelper h) {
 		// on stone
 		for (int x = 0; x < 3; x++) {
 			for (int z = 0; z < 3; z++) {
@@ -161,7 +161,7 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 		}
 		ServerPlayer deep = tony(h, new BlockPos(5, 2, 1));
 		double surface = h.absolutePos(new BlockPos(5, 8, 1)).getY();
-		h.assertTrue(IronManMark9.inLava(deep), "starts at the bottom of the lava");
+		h.assertTrue(EraTwoMk9Moves.inLava(deep), "starts at the bottom of the lava");
 		double lavaRise = geyserPeak(h, deep) - surface;
 		h.getLevel().getServer().getPlayerList().remove(deep);
 		h.assertTrue(groundRise >= 8.0, "off the ground ~10 blocks, got " + groundRise + " " + groundTrace);
@@ -198,8 +198,9 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 				throw new IllegalStateException(e);
 			}
 		}
-		Vec3 a = h.absoluteVec(new Vec3(6.5, 2, 4.5));
-		Vec3 b = h.absoluteVec(new Vec3(2.5, 2, 4.5));
+		// v0.17.7 (user): the Heat Dump is a forward steam cone now (Shift+V) -- everyone stands in front of the wearer (facing +z)
+		Vec3 a = h.absoluteVec(new Vec3(5.5, 2, 7.5));
+		Vec3 b = h.absoluteVec(new Vec3(3.5, 2, 7.5));
 		mate.teleportTo(a.x, a.y, a.z);
 		stranger.teleportTo(b.x, b.y, b.z);
 		Husk husk = EntityType.HUSK.create(h.getLevel());
@@ -214,12 +215,15 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 		squads.addMember(squad, mate.getUUID());
 		float mateHp = mate.getHealth();
 		float strangerHp = stranger.getHealth();
-		IronManMark9.setHeat(p, IronManMark9.HEAT_MAX);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.byId(MK9), 5, false), "Heat Dump fires");
+		p.setYRot(0f);
+		p.setYHeadRot(0f);
+		p.setXRot(0f);
+		EraTwoMk9Moves.setHeat(p, 90f);
+		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.byId(MK9), 5, true), "Heat Dump fires");
 		h.runAfterDelay(6, () -> {
 			IronManComicState.tickServerForTests(server);
 			try {
-				h.assertTrue(husk.getHealth() < 200f, "the nova hits the husk");
+				h.assertTrue(husk.getHealth() < 200f, "the steam hits the husk");
 				h.assertTrue(mate.getHealth() == mateHp && !mate.isOnFire(), "the squadmate is spared (no damage, no fire)");
 				h.assertTrue(mate.getDeltaMovement().horizontalDistanceSqr() < 1.0e-4, "and not shoved");
 				h.assertTrue(stranger.getHealth() < strangerHp, "a stranger (ability PvP on) is hit");

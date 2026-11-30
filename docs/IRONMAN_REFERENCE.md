@@ -2966,8 +2966,8 @@ Borrowed skins ship publicly (CLAUDE.md); sources are noted in the script and `c
   `make_im_battle_damage.js` (re-run: only the `mark_vii` / `mark_9` atlases changed). Their lights sit all over the skin, so the
   glow test runs on the whole skin (`anywhere`): Mk VIII = the cream eyes, reactor, soles, four back thrusters and the arm-side lights;
   Mk IX = every red-ringed pink light (eyes, reactor, body / arm / leg sides) mapped to **lava orange** (ring 255,92,18, core
-  255,196,110; palms 255,150,50 -- the Mk IX's lights stay orange, `IronManSuitGlowLayer.ORANGE_GLOW`). The 16 px item icons are
-  hand-drawn (`icons_v0167.js`), not derived from the textures, so they were not changed. Previews: `ironman_suits/mark_vii_original_vs_suit.png`,
+  255,196,110; palms 255,150,50 -- the Mk IX's lights stay orange, `IronManSuitGlowLayer.ORANGE_GLOW`). The 16 px item icons were
+  hand-drawn (`icons_v0167.js`) at the time; since the "Suit item icons" note below they are cut from the textures. Previews: `ironman_suits/mark_vii_original_vs_suit.png`,
   `mark_9_original_vs_suit.png`, `ironman_faceplates/mark_vii_faceplate.png` / `mark_9_faceplate.png`, refreshed sheets; in-game
   stills (front / back / side, slim, faceplate closed / lifted, first person, night, dark room) in
   `docs/screenshots/v0177/skins_space_inferno/` (harness `scratchpad/IronManPmcSuits3Harness.v0177.java.txt`, installed with
@@ -3202,16 +3202,18 @@ Era I "Gantry-only" note for HAND equipping (C / calls / auto-equip still refuse
   top-up). No other suit melee modifier existed; the Mk I's Iron Fist / Gauntlet Smash and every kit move keep their own
   numbers. UI: stats row "Melee: N a punch; a weapon or tool +N" (`screen.projecthero.ironman_comic.melee_value`), Call Armour
   compare shows N, I page / Guidebook passive line `projecthero.ironman_page.passive.strength` (punch N, weapon + N, Haste).
-* **Random repulsor arm** (`ability/RepulsorArm`): every single-hand repulsor shot picks its palm 50/50 on the server
-  (`pick`), and the beam origin (`palm(p, left)`), the muzzle particles and the synced pose follow it -- the left-hand variants
+* **Alternating repulsor arm** (`ability/RepulsorArm`; was a 50/50 pick, then user: "instead of making a 50% chance for which
+  hand shoots a repulsor just make it alternating hands please"): every single-hand repulsor shot ALTERNATES palms per player on
+  the server -- right, left, right... (`pick`; the first shot after joining / a server start is the right hand; UUID -> last hand,
+  cleared in `ServerStateReset`), and the beam origin (`palm(p, left)`), the muzzle particles and the synced pose follow it -- the left-hand variants
   are their own pose ids (`IronManAbilityFx.REPULSOR_LEFT` 12, `MK3_REPULSOR_LEFT` 195, inside `isMkThreePose`), so the existing
   pose payload carries the hand and every viewer sees the same arm (client: `IronManAbilityPose`, `IronManMk3Pose`,
   `IronManMk3FirstPerson`, `IronManMk3Visuals`). Covers the shared palm repulsor (`IronManComicFx.repulsor`: Mk II, Mk VII
-  Centurion, Mk VIII Space, legacy kits), the Mk VI's tap repulsor (`IronManAbilities.fireRepulsor`, randomHand), the Mk III
+  Centurion, Mk VIII Space, legacy kits), the Mk VI's tap repulsor (`IronManAbilities.fireRepulsor`, alternateHand), the Mk III
   Repulsor Ray, the Centurion's Pulse Bolts and Ricochet and the old Stealth silenced repulsor. Two-handed moves (Unibeam,
   charged repulsors, Palm Cannon), the alternating Mk III barrage and the Repulsor gadget item keep their own hands.
-  `RepulsorArm.seedForTests` seeds the picks; the last pick per player is kept for tests (cleared on server stop).
-* Tests: `IronManEquipMeleeV0177GameTests` (seeded 50/50 arm + palms / poses, equip by hand activates + adopts the pieces'
+  `RepulsorArm.reset(p)` (tests / harness) forgets a player's last hand so the next shot is the right one.
+* Tests: `IronManEquipMeleeV0177GameTests` (alternating arm right / left / right, per player, + palms / poses, equip by hand activates + adopts the pieces'
   integrity, removal deactivates with exactly four pieces and the stamped integrity, right-click swap / non-Stark refusal /
   locked slots, dispenser fit, the melee table, bare = N and diamond sword = 7 + N for Mk I / III / VI / VII / Hulkbuster 15);
   `IronManV01430` hand tests inverted; melee numbers updated in `IronManEraOneCore`, `IronManMark8V0159`, `IronManMk67V0154`,
@@ -3227,7 +3229,7 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
 
 | Key | Move (id) | Numbers | Energy | Icon |
 |---|---|---|---|---|
-| R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; random hand (`RepulsorArm`); cd 1 s | 8 | wind charge |
+| R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; alternating hands (`RepulsorArm`); cd 1 s | 8 | wind charge |
 | Shift+R | Pressure Cannon (`e1mk4_pressure_cannon`, HOLD) | the press commits (cd 6 s + energy), charge `CANNON_CHARGE_TICKS` 20; the release (or 3 s) fires: 22 x `cannonShare` (0.5..1) to everything on a 20-block line (width 1.1, pierces), knock 2.4 x share + 0.4 lift; a small recoil | 20 | breeze rod |
 | G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 23 to what it strikes (round 3, was 16), exactly 12 within 3 (was 8), a block blast of power 2.5; cd 5 s | 15 | firework rocket |
 | Shift+G | Whirlpool (`e1mk4_whirlpool`, round 2) | a vortex at the aimed creature / block (16; on the ground in air) for 5 s: drag 0.3 b/t (0.45 underwater) + spin 0.3 within 5 (7 underwater), 3 every 0.5 s, bosses x0.2; cd 14 s | 20 | conduit |
@@ -3378,7 +3380,7 @@ by `clearSessionState`, already called from `ServerStateReset`). Key table: `doc
   taken of `CAMO_BIG_HIT` 6+ (`AFTER_DAMAGE`). Everything else -- Air Repulsor, Takedown, Darts, Decoy, Dash, Scan, Jammer, Smoke,
   plain melee -- keeps it (the old "any hit given or taken" rule is gone). Synced `mark_v/e1mk5_camo_on` = `Long.MAX_VALUE` lights
   the HUD X box (cyan wash + CAMO tag).
-* **Air Repulsor:** a hit-scan along `EraOneMk34Access.along` (no beam broadcast), `RepulsorArm.pick` hand; FX are clear ripple rings
+* **Air Repulsor:** a hit-scan along `EraOneMk34Access.along` (no beam broadcast), `RepulsorArm.pick` hand (alternating); FX are clear ripple rings
   drawn only in the translucent pass (`IronManMk5Visuals`, no additive glow) + a few pale dust motes; breeze shot sound, quiet.
 * **Repulsor Blast:** `EraOneMk34Access.beam` with `BEAM_REPULSOR` + `IronManSounds.REPULSOR_BLAST` (the user's clip).
 * **Silent Takedown:** target within 3.5 (lock / crosshair, else a 35-degree cone); `behind` (> ~105 degrees off the body facing) or
@@ -3601,7 +3603,7 @@ state is the class's own UUID map (`ServerStateReset`, logout).
 
 | Key | Move (id) | Numbers | Energy | Icon |
 |---|---|---|---|---|
-| R | Repulsor Blast (`e2mk6_repulsor`) | 14 to the first thing (40 blocks), random hand (`RepulsorArm`); NO cooldown -- a 3-tick fire-rate floor (`REPULSOR_MIN_INTERVAL_TICKS`, ~6.7 a second) against macro spam | 6 a shot | glowstone dust |
+| R | Repulsor Blast (`e2mk6_repulsor`) | 14 to the first thing (40 blocks), alternating hands (`RepulsorArm`); NO cooldown -- a 3-tick fire-rate floor (`REPULSOR_MIN_INTERVAL_TICKS`, ~6.7 a second) against macro spam | 6 a shot | glowstone dust |
 | Shift+R | Charged Repulsor Blast (`e2mk6_charged_repulsor`, HOLD) | 1 s charge -> 28 from BOTH palms (Mk II palms), pierces 2; early release x0.5..1, a 3 s hold fires itself; cd 3 s (from the press) | 20 | glowstone |
 | G | Wrist Lasers (`e2mk6_wrist_lasers`, HOLD) | twin thin red lasers from both wrists along the aim (28 blocks), sweepable: 6 to everything on the line every 0.25 s while held; NO cooldown; `BeamClash.report` every live tick (no damage while locked); beam kind 22 (hidden in a clash) | 4 / s | redstone |
 | Shift+G | Laser Slice (`e2mk6_laser_slice`) | 18 to everything within 6 in the 120-degree arc in front (level, within 2.5 up/down), knocked out; drawn laser arcs; cd 6 s | 15 | shears |
@@ -3749,7 +3751,7 @@ Laser Slice 18 / Overcharge 40) and drains more -- energy costs are about 1.5x t
 
 | Key | Move (id) | Numbers | Energy |
 |---|---|---|---|
-| R | Repulsor Blast (`e2mk7_repulsor`) | 17 to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); cd 0.5 s | 12 |
+| R | Repulsor Blast (`e2mk7_repulsor`) | 17 to the first thing on the aim (40 blocks), shoved; alternating hands (`RepulsorArm`); cd 0.5 s | 12 |
 | Shift+R | Pulse Bolt (`e2mk7_pulse_bolt`) | a virtual plasma bolt (no entity) at 1 b/t, out to 42 blocks: `pulseDamage` 10 at point blank growing linearly to 28 at 30 blocks travelled (capped); cd 2 s | 15 |
 | G | Tri-Beam Unibeam (`e2mk7_tri_beam`, HOLD) | the press pays 15 and lights it; 22 to everything on the line (width 1, pierces) every 10 ticks; 30 energy a second; lets go at 5 s / dry reactor; cd 8 s from the release. `BeamClash.report` every live tick, nothing hit while `locked`; beam kind 30 (`BEAM_TRI`) | 15 + 30/s |
 | Shift+G | Energy Redirect (`e2mk7_energy_redirect`) | fires the whole Absorb bar as one piercing blast (kind 1): damage = what is stored (max 50), empties it; refused on an empty bar (no cost); cd 4 s | 15 |
@@ -3984,7 +3986,7 @@ stale synced `mk7_flight_boost_on` flag is cleared off old saves). Old cooldown 
 
 | Key | Move (id) | Numbers | Energy |
 |---|---|---|---|
-| R | Repulsor Blast (`e2mk8_repulsor`) | 16 to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); cd 0.5 s | 10 |
+| R | Repulsor Blast (`e2mk8_repulsor`) | 16 to the first thing on the aim (40 blocks), shoved; alternating hands (`RepulsorArm`); cd 0.5 s | 10 |
 | Shift+R | Solar Lance (`e2mk8_solar_lance`, HOLD) | a thin gold beam from one palm (36 blocks, pierces): 10 every 0.5 s, 15 in sunlight; no cooldown; `BeamClash.report` every live tick (nothing hit while locked); beam kind 31 | 5 + 6/s |
 | G | Unibeam (`e2mk8_unibeam`, HOLD) | the chest beam (40 blocks, width 1, pierces): 18 every 0.5 s, x1.5 in sunlight; lets go at 5 s / dry reactor; cd 8 s from the release; BeamClash; beam kind 32 | 15 + 20/s |
 | Shift+G | Solar Flare (`e2mk8_solar_flare`) | 15 + Blindness 3 s to everything within 8; non-boss mobs on you drop you; cd 10 s | 20 |
@@ -4333,3 +4335,120 @@ and attach themselves randomly but it always ends with the faceplate last ... si
 * **Films:** `docs/screenshots/v0177/micro_repeaters/` (MP4 + frame sheet each). Harness `scratchpad/MicroRepeaterHarness.v0177.java.txt`,
   installer `scratchpad/v0177/micro_repeater_harness.js`, encoder `scratchpad/v0177/micro_repeater_films.js`. Reference beats and the
   side-by-side with the film frames stay in the scratch folder only.
+
+## v0.17.7 -- Mk IX Inferno moveset (user-approved)
+
+The Mk IX Inferno (`mark_9`, an Era II suit) is off the shared comic kit and has its own move class like the Mk VII / Mk VIII:
+`ability/era1/EraTwoMk9Moves` (handlers registered through `IronManEraOne`, ids `e2mk9_*`, every number a named constant there; running
+state is the class's own UUID map / position lists, cleared by `ServerStateReset` and on logout). The kit row is `IronManComicKit`
+`kit6("mark_9", ...)` (reads those constants; the overload id is registered outside the kit for its name / energy / cooldown). Removed:
+`ability/IronManMark9` (the heat sink, Hot Plating, saturation lock, Lava Geyser, Eruption, Firestorm, the nova Heat Dump) and every `mk9_*`
+kit id, router branch and lang key (`hud.projecthero.ironman.comic.mk9_*`, `projecthero.guide.iron_man.comic.mk9_*`,
+`hud.projecthero.ironman.heat_sink*`, `message.projecthero.ironman.mk9.*`, `hud.projecthero.vanilla.ironman.heat_sink`). Old cooldown keys
+expire, a stale binding resolves by slot. The user chose the Heat bar and the Hellfire Nova and left the damage numbers for later: they are
+placeholders at or above the Mk VIII's.
+
+| Key | Move (id) | Numbers (placeholders) | Energy | Heat |
+|---|---|---|---|---|
+| R | Fire Blast (`e2mk9_fire_blast`) | 18 + 4 s fire to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); beam kind 36 (orange-pink bolt); cd 0.75 s (user: every Repulsor Blast from the Mk VI up) | 10 | +4 |
+| Shift+R | Inferno Stream (`e2mk9_inferno_stream`, HOLD) | a 10-block flamethrower beam from the palm: 12 + fire to everything in an 18-degree cone every 0.5 s; no cooldown; `BeamClash.report` every live tick (nothing hit while `locked`); beam kind 37, hidden by `BeamClashClient.hidesFrom` | 5 + 8/s | +15/s |
+| G | Magma Fist (`e2mk9_magma_fist`) | 3 ticks after the press: 22 + fire to the target 4 blocks out (shoved), 8 + fire to everything else within 2.5 of the fist; cd 1.5 s | 12 | +6 |
+| Shift+G | Molten Lash (`e2mk9_molten_lash`) | 4 ticks after: the nearest enemy in a 10-block, 30-degree cone takes 18 + fire and is yanked to you at 1.1 b/t (bosses x0.2); cd 5 s | 15 | +6 |
+| Z | Magma Bomb (`e2mk9_magma_bomb`) | a lobbed virtual bomb (1.1 b/t + gravity) bursts on a block / mob / at 3 s: 24 within 3.5, then a burning patch r 2.5 for 5 s (4 every 0.5 s; x1.5 if thrown White-Hot); cd 6 s | 20 | +8 |
+| Shift+Z | Hellfire Nova (`e2mk9_hellfire_nova`, ULTIMATE) | needs >= 50 Heat (refused, free, no cooldown otherwise). Dumps ALL Heat (White-Hot counts as a full bar and ends with no overheat) into a 1.5 s fire tornado round you (4 + fire and a pull every 0.5 s within 10), then explodes within 10: `novaDamage` = 20 + 0.5 x Heat spent (45 at half, 70 full), x1.5 White-Hot (105); shove 2.2 / lift 0.9; cd 60 s | 40 | dumps all |
+| X | Afterburner (`e2mk9_afterburner`) | 1.8 b/t along the look for 8 ticks (grounded: never down); every tick drops a trail patch r 1.2 for 3 s (4 every 0.5 s, x1.5 White-Hot); cd 3 s | 12 | +5 |
+| Shift+X | Eruption Leap (`e2mk9_eruption_leap`) | launch 1.4 up (in lava: driven up 1.0 a tick until the feet clear, max 24 ticks, then the kick -- the old Lava Geyser drive); 12 ticks later (or at the top) a 2.5 b/t slam; landing: 20 + fire within 5, then 6 geysers on a 4-block ring (geyser 0 straight ahead): 10 + fire within 1.6 of each and launched 1.2 up (bosses x0.2); no fall damage for 5 s; cd 10 s | 25 | +10 |
+| V | Thermal Siphon (`e2mk9_thermal_siphon`) | up to 12 sources within 8: burning mobs (put out, 6 damage), fire blocks (removed -- never placed), lava / magma / lava cauldrons / lit campfires (stay), the suit's own burning patches (go out); each gives 10 reactor energy and 6 Heat (max 40 Heat a use); refused, free, when nothing is hot; cd 8 s | free | +6 / source |
+| Shift+V | Heat Dump (`e2mk9_heat_dump`) | an 8-block, 35-degree steam cone: 10 + 0.2 x Heat vented and Blindness 3 s; non-boss mobs on you drop you; vents ALL Heat and ends White-Hot with NO overheat; cd 8 s | 10 | vents all |
+| hold C | Reactor Overload (`e2mk9_c` key, `e2mk9_reactor_overload` cooldown) | held 1 s: the shared Era I overload (next hit x2); a tap does nothing (like the Mk VII); own cd 20 s; in `skipsEnergyGate` | 60 | -- |
+| Shift + hold C | Sentry Mode | unchanged (`SentryShiftC`); the sentry's Fire Blast is now `EraTwoMk9Moves.sentryFireBlast` (18 + fire, splash 8, beam kind 36) | free | -- |
+
+**Heat** (`EraTwoMk9Moves.heat` server, synced into the existing `ModAttachments.IRON_MAN_HEAT_SINK` float for the HUD; White-Hot / overheat
+ends synced as `abilityReadyAt` keys `mark_9/e2mk9_white_hot_until` / `e2mk9_overheat_until`, the stream as `e2mk9_stream_on`):
+* 0-100. Fire moves add the Heat in the table; standing in lava +15/s, in fire / on magma / a lit campfire +8/s; otherwise it cools 2/s (8/s
+  in water or rain; no cooling while the stream burns). A blaze / ghast fire hit the plating shrugs off adds 1.5 per point
+  (`onFireShrugged`, from `IronManDamage`).
+* **White-Hot** at 100: 10 s (`WHITE_HOT_TICKS`), `fireMultiplier` x1.5 on every fire move, and each fire move's impact leaves a burning
+  patch (r 1.5, 3 s, 3 every 0.5 s). The bar then reads the time left and ignores new Heat. White-Hot embers round the chest.
+* **Overheat**: White-Hot running out locks every Mk IX move for 3 s (`OVERHEAT_TICKS`; the `guarded` handler wrapper refuses with no
+  cooldown / energy, the stream is choked) and empties the bar; no Heat builds meanwhile; smoke off the suit. Heat Dump or the Nova
+  before it runs out = no overheat (my call: the Nova counts as a vent too, since it dumps the whole bar).
+* **Burning ground and geysers are visual fire + damage only** -- no fire or lava block is ever placed (the user didn't pick that option,
+  so it is the default). Patches are `Patch(owner, dim, centre, radius, born, until, damage)` records; never the owner / squad / pets
+  (`EraOneMk34Access.around` / `burn` -> `HeroTargets`).
+
+**Passives:**
+* **Inferno Plating**: the existing full-suit fire / lava immunity (`IronManDamage.fireProof`), kept.
+* **Lava Diving** (`client.ironman.IronManMk9Client`): the swim through lava is now the suit's own flight speed (`lavaSwimSpeed` = 15 b/s,
+  35 sprinting; was 8 b/s); suit flight already flies through lava at full speed (the directional flight replaces vanilla's travel, so the
+  swim steps aside while flying). Clear vision: `FogRendererMixin` pushes the lava fog to the render distance (start 0.75 x far, end far;
+  was 24 blocks) while `clearLavaVision` (the whole suit).
+* **Heat Shield** (`heatShield`, every tick): any `Fireball` (ghast `LargeFireball`, blaze / dispenser `SmallFireball`) within 3 blocks
+  heading at the full suit, not the wearer's or a squadmate's, flies back at its shooter x1.25 (or back the way it came) and becomes the
+  wearer's.
+* Flight 15 / 35 / 55 (`IronManSprintBoost.register("mark_9", 55)` moved here from `IronManEraOne`), melee 7, Resistance II, repairs 12/s
+  out of combat -- unchanged.
+
+**Poses** `IronManAbilityFx.MK9I_*` 340-350 (`isMkNineInfernoPose`; 310-330 are the Mk VIII's): client `IronManInfernoPose` (palm thrust
+with recoil either hand, the flamethrower brace, the palms-up tornado stance, the burst, streamlined dash, ground-blasting launch, overhead
+slam dive, two-palm steam push, the overload charge). The Magma Fist / Molten Lash / bomb lob / siphon / slam landing reuse `MK9_*`
+120-126. Drawn FX: beams 36 / 37 in `IronManAbilityVisuals` / `IronManBeamClient`; the Afterburner reuses the hot dash rings, the Nova burst
+the eruption rings, the overload the Mk I charge; everything else is server particles in the skin's pink-red / orange.
+
+**HUD / pages:** a **Heat** Meter row under Reactor (always shown in the Mk IX): amber, orange from 50%, red from 85%; White-Hot = a white /
+pink flashing bar draining over 10 s with the seconds left and a **WHITE-HOT** pill; overheated = a blinking red bar counting the lockout
+and an OVERHEATED pill, every key box washed red. The R box glows orange while the stream burns; the Shift+Z box lights with a **NOVA** tag
+once the bar is half full; the C box fills over the 1 s hold with the overload's cooldown on its lower bar; move list row "hold: Reactor
+Overload". The old HEAT SINK meter is gone. I page / Guidebook (`IronManSuitPage`, from the kit): the hold-C overload line, the stream /
+Nova / Heat Dump extras (`projecthero.ironman_page.move.e2mk9_stream` / `_nova` / `_dump`); lore / passive / wear / hud / tips / guide body /
+spec-sheet special rewritten. JEI: an info page on the four Mk IX pieces (`projecthero.jei.ironman_mark_9`, `.heat`, `.passives`).
+
+**Tests:** `IronManMk9MovesetGameTests` (kit table, old ids gone, numbers >= the Mk VIII's, melee 7, 15 / 35 / 55; Heat from a blast /
+the stream / lava as step sizes, cooling, blaze hits, suit off; White-Hot x1.5 on the Magma Fist + burning ground + no fire block; overheat
+lockout vs Heat Dump; the Heat Dump cone + Blindness + scaling; the Nova's half-bar refusal (no cooldown / energy), 60 -> 50, White-Hot 105
+and no overheat, the blast's number; Thermal Siphon; fireball deflection; Lava Diving speeds + clear vision; Fire Blast, lash yank, bomb
+patch, trail, geyser launch, state reset; the stream's BeamClash report + damage ticks; hold-C overload; UI text widths; Fire Blast cooldown 0.75 s).
+
+**Films** (`docs/screenshots/v0177/ironman_mk9/`, MP4 + frame sheet each, plus stills): every move, the Heat Shield, the HUD (Heat / NOVA ready, White-Hot, overheated), and the Nether clips `lava_dive_fp` (first person: clear vision through lava), `lava_dive`, `lava_fly`, `lava_leap`. Harness `scratchpad/InfernoFilmHarness.v0177.java.txt`, encoder `scratchpad/v0177/inferno_films.js`. In the third-person-back stream clip the beam is mostly hidden behind the suit; the burning husks and the Heat climbing show it working. Updated:
+`IronManEraTwoEnergyGameTests` (C = `e2mk9_c`, Shift+V = Heat Dump, the lash on Shift+G), `IronManFixesV0167GameTests` (the lava drive is
+the Eruption Leap's; the Heat Dump squad test as a forward cone), `IronManSentryMk89GameTests` (Fire Blast 18). Deleted:
+`IronManMk9KitGameTests`.
+
+## v0.17.7 suit item icons, alternating repulsor hands, the dive lean
+
+User: "update the iron man armour textures to make the new suit models please", "instead of making a 50% chance for which hand
+shoots a repulsor just make it alternating hands please", "players stand up straight when flying straight down instead of leaning
+down, please fix that".
+
+* **Suit item icons cut from the armour textures** (`node scratchpad/v0177/im_suit_icons.js`; `make_im_suits.js` runs it at
+  its end, so re-skinning a suit refreshes its icons). Every suit texture is a 64x64 player-skin layout, so each 16 px icon is a
+  small front view of the worn pieces (base layer + outer layer composited) in the old icon style -- vanilla armour silhouettes,
+  top-left light on the inner edge, a 1 px outline tinted from the neighbouring colour: helmet = head front widened 8 -> 12 (edge
+  and centre columns doubled, so the eyes stay one texel; forehead / chin rows doubled), rounded top corners and a tapered chin;
+  chestplate = the torso front 1:1 (the reactor exactly as worn) + the three inner columns of each upper arm as shoulders, a
+  neck notch; leggings = the torso's two belt rows widened to 10 + both legs' fronts (rows 0-9) with the crotch gap; boots = the
+  shins' lower fronts (rows 4-11) + a two-texel outward toe. The Mk IV helmet is drawn 10 px inside its glass dome (rim, glints,
+  gold collar). Item prefix -> texture: mark_1 / mark_1_v2 / mark_3 = `mark_iii` / mark_4 / mark_5 = `mark_v` / mark_2 (Mk VI) /
+  mark_6 (Mk VII) / mark_7 = `mark_vii` (Mk VIII) / mark_9 / mark_8 = **`hulkbuster_body.png`** (the Hulkbuster as worn). The Hulkbuster gets BULKY shapes (user: "make the hulkbuster
+  icons look bulkier"): a 14-wide helmet with a heavy collar, a 10-wide chest with long two-column arms and raised shoulder
+  pads, 5-wide legs under a 12-wide belt, tall boots with broad toes and a dark sole (`*Bulky` in the script).
+  `icons_v0167.js` now writes only the two creative-tab icons (pass `--old-suit-icons` to put the stale palettes back -- don't).
+  JEI, the Guidebook, the Call Armour / suit screens and the creative tab draw the item textures directly, so they follow with
+  no other file; no prebuilt preview image used the icons. Sheet: `docs/screenshots/v0177/im_icons_hands_dive/icons_old_vs_new.png`
+  (`im_suit_icons.js --sheet <oldDir> <out.png>`).
+* **Alternating repulsor hands**: see "Alternating repulsor arm" above (`RepulsorArm.pick` alternates per player; the hand
+  rides the existing left / right pose ids, so the shooter's own client and every viewer draw the same arm and palm glow).
+* **The dive lean** (`Mk3FlightLook.pathWeight` / `alongPath`, `IronManMk3Flight`): a straight-down dive has no horizontal
+  speed, so the forward-speed lean and the sprint pose (both need forward speed) gave nothing and the hover weight was full --
+  the body stood upright. Now a steep, fast path lays the body along it whatever the forward speed: `pathWeight` = smooth in
+  total speed (0.15 -> 0.45 b/t) x smooth in path pitch (15 -> 65 degrees), `alongPath(dive)` = 90 + dive (0 straight up, 90
+  level, capped 170 head-first straight down), blended into `targetLean` after the sprint lean and before the brake / landing
+  flare (both still win), and it takes the hover weight off (no hover bob or palms-down hover limbs in a dive). Eased (0.2 in /
+  0.14 out) with the lean easing at the fast 0.24 rate while it holds. The Hulkbuster's shallow lean scale (x0.5) gives way to
+  the path too (`lerp(path, tuning.lean, 1)`), so it dives head-first like the rest; the Mk I's rocket hops and the Mk II's glide
+  (air moves) keep their own sprint-on-a-dive rule. Straight up already stood upright (= along the path) and still does; a slow
+  sink / descent onto the ground (under 0.15 b/t) stays upright. Arms stay down at the sides (limb poses unchanged).
+  Gametest `EraOneMk3GameTests.steepDiveLeansDownAlongThePath` (straight down > 150 degrees, the lean never drops and never
+  jumps more than 25 degrees per 5 degrees of pitch from level to vertical, straight up upright, slow sink / hover / level no
+  path, flare still wins, the 5-argument lean unchanged). Films (harness `scratchpad/IronManDiveHandsHarness.v0177.java.txt`,
+  `im_dive_hands_harness.js install [--before]`, `im_dive_hands_films.js`) in `docs/screenshots/v0177/im_icons_hands_dive/`.

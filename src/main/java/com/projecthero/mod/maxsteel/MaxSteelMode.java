@@ -15,16 +15,26 @@ public enum MaxSteelMode {
 	SPEED,
 	FLIGHT,
 	STEALTH,
-	CANNON;
+	CANNON,
+	/** v0.17.7 revamp: arm whips, grapple swing, pufferfish burst. */
+	SPIKE,
+	/** v0.17.7 revamp: the underwater form. */
+	SCUBA;
+
+	/** v0.17.7 revamp: the Turbo Mode wheel's wedges, clockwise from the top. */
+	public static final MaxSteelMode[] WHEEL = { BASE, STRENGTH, SPEED, FLIGHT, STEALTH, CANNON, SPIKE, SCUBA };
 
 	public static MaxSteelMode byOrdinal(int i) {
 		MaxSteelMode[] v = values();
 		return i >= 0 && i < v.length ? v[i] : BASE;
 	}
 
-	/** One of the four rest-in specialised modes (not BASE, not the transient CANNON). */
+	/**
+	 * A rest-in mode other than Base. v0.17.7 revamp: every wheel mode, Cannon included (it used to be a transient
+	 * charge form; it is now a mode you pick on the wheel and stay in).
+	 */
 	public boolean isSpecialised() {
-		return this == STRENGTH || this == SPEED || this == FLIGHT || this == STEALTH;
+		return this != BASE;
 	}
 
 	public String lower() {

@@ -102,7 +102,9 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.TETHER_ID.equals(m.id())
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id())
+				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
@@ -122,10 +124,6 @@ public final class IronManComicMoves {
 		// v0.16.7 Era I: every Era I move lives in its suit's own class (ability.era1)
 		if (com.projecthero.mod.ironman.ability.era1.IronManEraOne.has(m.id())) {
 			return com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
-		}
-		// v0.16.7 (user) Era II stage 3: the Mk IX Inferno's kit lives in IronManMark9 (heat sink, stream, bombs, pools)
-		if (m.id().startsWith("mk9_")) {
-			return IronManMark9.fire(p, suit, m, pressed);
 		}
 		float d = m.damage();
 		if (m.input() == IronManComicKit.Input.HOLD) {
@@ -635,7 +633,7 @@ public final class IronManComicMoves {
 
 	/** A pulse bolt: stacks on the target; the third stack detonates for {@code popDamage} around it. */
 	private static boolean pulseBolt(ServerPlayer p, float damage, float popDamage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		List<LivingEntity> hits = IronManComicFx.beam(p, from, IronManTargeting.aim(p, from, p.getLookAngle(), 50), 50.0, 0.7, false,
 				IronManComicFx.BEAM_PULSE, damage, 0.4);
@@ -882,7 +880,7 @@ public final class IronManComicMoves {
 	}
 
 	private static boolean silencedRepulsor(ServerPlayer p, float damage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 50);
 		LivingEntity t = IronManComicFx.target(p, 50.0);

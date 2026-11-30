@@ -296,7 +296,7 @@ public final class EraOneMk5Moves {
 	// ================================================================== R
 
 	/**
-	 * R: a quiet compressed-air puff from a random palm -- {@link #AIR_DAMAGE} to the first thing within {@link #AIR_RANGE} of the
+	 * R: a quiet compressed-air puff from the next palm (alternating) -- {@link #AIR_DAMAGE} to the first thing within {@link #AIR_RANGE} of the
 	 * aim, pushed back. No beam, no glow: clear ripple rings (client {@code IronManMk5Visuals}) and a few faint air motes. Keeps the
 	 * camo. Fires even on a miss.
 	 */
@@ -326,7 +326,7 @@ public final class EraOneMk5Moves {
 	}
 
 	/**
-	 * Shift+R: a weaker normal repulsor blast from a random palm -- {@link #BLAST_DAMAGE}, the user's repulsor blast sound, the
+	 * Shift+R: a weaker normal repulsor blast from the next palm (alternating) -- {@link #BLAST_DAMAGE}, the user's repulsor blast sound, the
 	 * regular glowing beam. Loud and visible: it BREAKS the camo.
 	 */
 	static boolean repulsorBlast(ServerPlayer p) {

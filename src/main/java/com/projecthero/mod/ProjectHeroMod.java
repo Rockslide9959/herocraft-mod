@@ -85,7 +85,6 @@ public class ProjectHeroMod implements ModInitializer {
 		ModItems.initialize();
 		com.projecthero.mod.saiyan.SaiyanSounds.initialize(); // v0.17.3: the Saiyan power's synthesised sounds
 		IronManItems.initialize();
-		com.projecthero.mod.ironman.ability.IronManMark9.initialize(); // v0.16.7 Era II: the Mk IX Inferno heat sink / bombs tick
 		com.projecthero.mod.ironman.ability.IronManCenturionBlades.initialize(); // v0.16.7 (user): the Mk VII blades' melee sweep
 		com.projecthero.mod.ironman.ability.era1.IronManEraOne.initialize(); // v0.16.7 Era I: the moves' ticks + hooks register at startup
 		com.projecthero.mod.ironman.IronManThrusterParticles.register(); // v0.16.7 (user): repulsor thrust / air-jet puffs

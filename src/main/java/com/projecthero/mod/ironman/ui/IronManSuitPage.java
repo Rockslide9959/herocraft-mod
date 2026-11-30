@@ -15,6 +15,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -214,7 +215,8 @@ public final class IronManSuitPage {
 			}
 			String label = k[slot - 1];
 			// v0.17.7 Mk VII round (user): the Mk VII's C tap does nothing now (hold = overload, Shift + hold = Sentry Mode, below)
-			if (key.tap() != null && !(slot == 6 && EraOneMk7Moves.SUIT.equals(suit.id()))) {
+			// v0.17.7 (user): the Mk IX's C is hold-only too
+			if (key.tap() != null && !(slot == 6 && (EraOneMk7Moves.SUIT.equals(suit.id()) || EraTwoMk9Moves.SUIT.equals(suit.id())))) {
 				move(out, suit, "[" + label + "]", key.tap());
 			}
 			if (key.shift() != null) {
@@ -307,7 +309,12 @@ public final class IronManSuitPage {
 							stats(0f, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk8Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk8Moves.OVERLOAD_ID);
 					sentryLines(out, label, "e2mk8_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
-				} else if ("mark_9".equals(suit.id())) {
+				} else if (EraTwoMk9Moves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user): the Mk IX's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk9Moves)
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + EraTwoMk9Moves.OVERLOAD_ID),
+							stats(0f, EraTwoMk9Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk9Moves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + EraTwoMk9Moves.OVERLOAD_ID);
 					sentryLines(out, label, "mk9_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
 				} else if ("mark_8".equals(suit.id())) {
 					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
@@ -402,6 +409,21 @@ public final class IronManSuitPage {
 				return stats(m.damage(), cd, cost, 0f, true) + ", " + Component.translatable(P + "move.e2mk8_supernova",
 						fmt(EraTwoMk8Moves.SUPERNOVA_CHARGE_TICKS / 20.0), fmt(EraTwoMk8Moves.SUPERNOVA_RADIUS),
 						fmt(EraTwoMk8Moves.supernovaDamage(true))).getString();
+			}
+			// v0.17.7 (user) Mk IX Inferno: the stream's damage tick + Heat, the Nova's half-bar rule and scaling, the Heat Dump's scaling
+			case EraTwoMk9Moves.STREAM_ID -> {
+				return stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()), true) + ", "
+						+ Component.translatable(P + "move.e2mk9_stream", fmt(EraTwoMk9Moves.STREAM_HIT_EVERY / 20.0),
+								fmt(EraTwoMk9Moves.STREAM_HEAT_PER_SECOND)).getString();
+			}
+			case EraTwoMk9Moves.NOVA_ID -> {
+				return stats(0f, cd, cost, 0f, false) + ", " + Component.translatable(P + "move.e2mk9_nova", fmt(EraTwoMk9Moves.NOVA_MIN_HEAT),
+						fmt(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.NOVA_MIN_HEAT, false)), fmt(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false)),
+						fmt(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, true)), fmt(EraTwoMk9Moves.NOVA_RADIUS)).getString();
+			}
+			case EraTwoMk9Moves.DUMP_ID -> {
+				return stats(0f, cd, cost, 0f, false) + ", " + Component.translatable(P + "move.e2mk9_dump", fmt(EraTwoMk9Moves.DUMP_BASE_DAMAGE),
+						fmt(EraTwoMk9Moves.dumpDamage(EraTwoMk9Moves.HEAT_MAX))).getString();
 			}
 			case EraTwoMk8Moves.DIVE_ID -> { // v0.17.7 (user): 15 + 1.5 a block, max 60
 				return stats(m.damage(), cd, cost, 0f, false) + ", " + Component.translatable(P + "move.e2mk8_dive",

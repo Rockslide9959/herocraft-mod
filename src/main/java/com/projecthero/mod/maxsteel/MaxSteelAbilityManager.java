@@ -36,12 +36,17 @@ public final class MaxSteelAbilityManager {
 	public static void clearSessionState() {
 		ABILITY1_PRESSED.clear();
 		ABILITY6_PRESSED.clear();
+		V_PRESSED.clear();
+		MaxSteelKit.clearSessionState();
+		MaxSteelStealth.clearSessionState();
 	}
 
 	/** Per-player scratch cleanup -- called from {@link MaxSteel#clearTransient} on death/logout/etc. */
 	public static void onCleanup(java.util.UUID playerId) {
 		ABILITY1_PRESSED.remove(playerId);
 		ABILITY6_PRESSED.remove(playerId);
+		V_PRESSED.remove(playerId);
+		MaxSteelKit.onCleanup(playerId);
 	}
 
 	public static boolean hasContext(ServerPlayer player) {
@@ -55,67 +60,51 @@ public final class MaxSteelAbilityManager {
 	public static void handle(ServerPlayer player, AbilitySlot slot, boolean pressed) {
 		switch (slot) {
 			case SLOT_1 -> handleAbilityOne(player, pressed);
-			case SLOT_2 -> {
-				if (pressed) {
-					requireSuit(player, MaxSteelMode.STRENGTH, () -> {
-						if (MaxSteel.mode(player) == MaxSteelMode.STRENGTH) {
-							if (player.isShiftKeyDown()) {
-								MaxSteelModes.exitToBase(player, true); // Shift+G: back to Base Turbo Mode
-							} else {
-								MaxSteelStrength.slam(player); // G again: Turbo Slam
-							}
-						} else {
-							MaxSteelModes.toggle(player, MaxSteelMode.STRENGTH, MaxSteelConfig.STRENGTH_ACTIVATION_COST);
-						}
-					});
+			case SLOT_5 -> handleV(player, pressed);
+			case SLOT_2, SLOT_3, SLOT_4, SLOT_6 -> {
+				MaxSteelState s = MaxSteel.state(player);
+				if (!s.transformed && !MaxSteelTransform.isAnimating(s)) {
+					if (pressed) {
+						pressHHint(player); // v0.17.7 revamp: the wheel (hold V) or H suits up
+					}
+					return;
 				}
-			}
-			case SLOT_3 -> {
-				if (pressed) {
-					requireSuit(player, MaxSteelMode.SPEED, () -> {
-						if (MaxSteel.mode(player) == MaxSteelMode.SPEED) {
-							if (player.isShiftKeyDown()) {
-								MaxSteelModes.exitToBase(player, true); // Shift+X: back to Base Turbo Mode
-							} else {
-								MaxSteelSpeed.dash(player);
-							}
-						} else {
-							MaxSteelModes.toggle(player, MaxSteelMode.SPEED, MaxSteelConfig.SPEED_ACTIVATION_COST);
-						}
-					});
+				if (s.transformDir != MaxSteelState.DIR_IDLE) {
+					return;
 				}
+				MaxSteelKit.handle(player, slot, pressed);
 			}
-			case SLOT_4 -> {
-				if (pressed) {
-					requireSuit(player, MaxSteelMode.FLIGHT, () -> MaxSteelModes.toggle(player,
-							MaxSteelMode.FLIGHT, MaxSteelConfig.FLIGHT_ACTIVATION_COST));
-				}
-			}
-			case SLOT_5 -> {
-				if (pressed) {
-					requireSuit(player, MaxSteelMode.STEALTH, () -> MaxSteelModes.toggle(player,
-							MaxSteelMode.STEALTH, MaxSteelConfig.STEALTH_ACTIVATION_COST));
-				}
-			}
-			case SLOT_6, SLOT_7, SLOT_8 -> handleAbilitySix(player, pressed); // H / N are mutation-only (v0.13.22); never routed here
+			case SLOT_7, SLOT_8 -> {
+			} // H / N are mutation-only (v0.13.22); never routed here
 		}
 	}
 
-	/**
-	 * Run {@code action} if suited. v0.14.4: unsuited, a mode key goes straight into that Turbo Mode -- the suit forms
-	 * as that mode's form and the mode switches on the moment it settles ({@link MaxSteelTransform#beginSuitUpIntoMode}),
-	 * no stop in Base first. (v0.14.2 had made these keys only hint at H.)
-	 */
-	private static void requireSuit(ServerPlayer player, MaxSteelMode mode, Runnable action) {
-		MaxSteelState s = MaxSteel.state(player);
-		if (!s.transformed && !MaxSteelTransform.isAnimating(s)) {
-			MaxSteelTransform.beginSuitUpIntoMode(player, mode);
+	// ---------------- V: tap = the mode's utility, hold = the Turbo Mode wheel (client) ----------------
+
+	/** V press game-time per player; the release fires the utility unless the client opened the wheel meanwhile. */
+	private static final java.util.Map<java.util.UUID, Long> V_PRESSED = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static void handleV(ServerPlayer player, boolean pressed) {
+		if (pressed) {
+			V_PRESSED.put(player.getUUID(), player.level().getGameTime());
 			return;
 		}
-		if (s.transformDir != MaxSteelState.DIR_IDLE) {
-			return; // mid-animation
+		if (V_PRESSED.remove(player.getUUID()) == null) {
+			return;
 		}
-		action.run();
+		MaxSteelState s = MaxSteel.state(player);
+		if (!s.transformed || s.transformDir != MaxSteelState.DIR_IDLE) {
+			if (!s.transformed && !MaxSteelTransform.isAnimating(s)) {
+				pressHHint(player);
+			}
+			return;
+		}
+		MaxSteelKit.utility(player);
+	}
+
+	/** The client held V long enough to open the Turbo Mode wheel: the pending V press must not become a tap. */
+	public static void modeWheelOpened(ServerPlayer player) {
+		V_PRESSED.remove(player.getUUID());
 	}
 
 	/** v0.14.2: an ability key pressed while unsuited -- only H transforms now. */
@@ -182,34 +171,6 @@ public final class MaxSteelAbilityManager {
 		}
 	}
 
-	// ---------------- Ability 6 (C): Turbo Cannon (charge + release) ----------------
-
-	private static void handleAbilitySix(ServerPlayer player, boolean pressed) {
-		MaxSteelState s = MaxSteel.state(player);
-		if (!s.transformed && !MaxSteelTransform.isAnimating(s)) {
-			if (pressed) {
-				pressHHint(player);
-			}
-			return;
-		}
-		if (s.transformDir != MaxSteelState.DIR_IDLE) {
-			return;
-		}
-		if (pressed) {
-			if (MaxSteelCannon.beginCharge(player)) {
-				ABILITY6_PRESSED.put(player.getUUID(), player.level().getGameTime());
-			}
-			return;
-		}
-		Long since = ABILITY6_PRESSED.remove(player.getUUID());
-		if (since == null) {
-			return;
-		}
-		long held = player.level().getGameTime() - since;
-		float frac = Math.min(1f, (float) held / MaxSteelConfig.CANNON_MAX_CHARGE_TICKS);
-		MaxSteelCannon.release(player, frac);
-	}
-
 	// ---------------- per-player server tick ----------------
 
 	public static void serverTick(ServerPlayer player) {
@@ -230,6 +191,7 @@ public final class MaxSteelAbilityManager {
 		MaxSteelModeRuntime.tick(player);
 		MaxSteelStealth.tick(player);
 		MaxSteelCannon.tick(player);
+		MaxSteelKit.tick(player);
 		tickBlastCharge(player);
 		boolean modeDraining = s.modeEnum().isSpecialised();
 		MaxSteelEnergy.tickRegen(player, modeDraining, MaxSteelCannon.isCharging(player));
@@ -241,14 +203,9 @@ public final class MaxSteelAbilityManager {
 		MaxSteelSense.tick(player);
 	}
 
+	/** The ability on {@code slot} in Base Mode (R = Turbo Blast). The HUD reads the live mode through {@link MaxSteelKit#moves}. */
 	public static String abilityIdOf(AbilitySlot slot) {
-		return switch (slot) {
-			case SLOT_1 -> "turbo_blast";
-			case SLOT_2 -> "turbo_strength";
-			case SLOT_3 -> "turbo_speed";
-			case SLOT_4 -> "turbo_flight";
-			case SLOT_5 -> "turbo_stealth";
-			case SLOT_6, SLOT_7, SLOT_8 -> "turbo_cannon"; // H / N are mutation-only (v0.13.22); never routed here
-		};
+		int i = MaxSteelKit.moveIndex(slot);
+		return i < 0 ? MaxSteelBlast.ABILITY : MaxSteelKit.moves(MaxSteelMode.BASE)[i];
 	}
 }

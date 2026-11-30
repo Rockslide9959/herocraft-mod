@@ -130,7 +130,7 @@ public final class IronManDamage {
 		// v0.16.7 (user) Era II: the Mk IX Inferno -- fire and lava do nothing, with the whole suit on
 		if (fireProof(player, suit, source)) {
 			player.clearFire();
-			com.projecthero.mod.ironman.ability.IronManMark9.onFireShrugged(player, source, amount); // v0.16.7: the heat sink
+			com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.onFireShrugged(player, source, amount); // v0.17.7: the Heat bar
 			return false;
 		}
 		// v0.17.7 (user): the Mk V's Cloak counts every hit's full size (before armour) toward its 20

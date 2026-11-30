@@ -115,3 +115,10 @@ Every new item and block gets a texture, lang, JEI and Guidebook entry. Recipes 
 - **Static state:** every static collection holding worlds or entities is cleared in `diagnostics/ServerStateReset`.
 - **Visual checks:** film everything visual in a low-graphics client (MP4 + frame sheet), per CLAUDE.md.
 - **Performance:** the sky renderers and spheres must stay cheap; test at low graphics.
+
+## Cubes (2026-12-01)
+
+The user asked: "Space: make the planets cubes please". Every body (the Earth, the Moon, Mars, the giant, the icy moon, Phobos and
+Deimos) is now a Minecraft-style cube with pixel-textured faces, lit per face by the sun, turning slowly. The Earth keeps city
+lights, clouds (now blocky) and an atmosphere glow (a cube-shaped shell); the giant keeps its flat ring. Landing zones and the
+storm became matching cubes that turn with the planet; see SPACE_REFERENCE "The space frame".

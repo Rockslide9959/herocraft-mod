@@ -86,7 +86,7 @@ public final class SpaceMod {
 				Vec3 c = b.centre(t);
 				at = c.add(0, b.atmosphere() + 60, 0);
 			}
-			case "giant" -> at = SpaceBodies.GIANT_CENTRE.add(-SpaceBodies.GIANT.atmosphere() - 80, 0, 0);
+			case "giant" -> at = SpaceBodies.GIANT_CENTRE.add(-300, -SpaceBodies.GIANT.atmosphere() - 30, 0); // under the storm cube at any spin
 			case "ring" -> at = SpaceBodies.GIANT_CENTRE.add(-(SpaceBodies.RING_INNER + SpaceBodies.RING_OUTER) / 2, 6, 0);
 			case "belt" -> at = new Vec3((SpaceBodies.BELT_INNER + SpaceBodies.BELT_OUTER) / 2, 600, 0);
 			case "space" -> at = SpaceMath.earthToSpacePos(new Vec3(p.getX(), SpaceMath.EARTH_SPACE_Y, p.getZ()));

@@ -1186,7 +1186,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.spider_man.reserve");
 		}));
 		// Max Steel -- Hero Tier. Max McGrath bonded with the Ultralink Steel: T.U.R.B.O. Energy, a
-		// nanotech suit, and five specialised Turbo Modes.
+		// nanotech suit, and (v0.17.7 revamp) eight Turbo Modes picked on the hold-V wheel.
 		out.add(chapter("projecthero.guide.max_steel", lines -> {
 			lines.add(Component.translatable("projecthero.guide.max_steel.tier").withStyle(ChatFormatting.DARK_AQUA));
 			para(lines, "projecthero.guide.max_steel.body");
@@ -1202,14 +1202,21 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.max_steel.suit.body");
 			blank(lines);
 			head(lines, "projecthero.guide.max_steel.controls");
-			for (String slot : new String[]{"R", "G", "X", "Z", "V", "C"}) {
-				String key = switch (slot) {
-					case "R" -> "turbo_blast"; case "G" -> "turbo_strength"; case "X" -> "turbo_speed";
-					case "Z" -> "turbo_flight"; case "V" -> "turbo_stealth"; default -> "turbo_cannon";
-				};
-				lines.add(Component.literal(" " + slot + "  ").withStyle(ChatFormatting.GOLD)
-						.append(Component.translatable("projecthero.max_steel.ability." + key).withStyle(ChatFormatting.WHITE)));
-				para(lines, "projecthero.guide.max_steel.ability." + key);
+			para(lines, "projecthero.guide.max_steel.wheel"); // v0.17.7 revamp: hold V = the Turbo Mode wheel
+			lines.add(Component.literal(" R  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.max_steel.ability.turbo_blast").withStyle(ChatFormatting.WHITE)));
+			para(lines, "projecthero.guide.max_steel.ability.turbo_blast");
+			String[] keys = { "G", "X", "Z", "C", "V" };
+			for (com.projecthero.mod.maxsteel.MaxSteelMode mode : com.projecthero.mod.maxsteel.MaxSteelMode.WHEEL) {
+				blank(lines);
+				lines.add(Component.translatable("hud.projecthero.max_steel.mode_row." + mode.lower()).withStyle(ChatFormatting.AQUA));
+				para(lines, "screen.projecthero.max_steel.mode_wheel.desc." + mode.lower());
+				String[] moves = com.projecthero.mod.maxsteel.MaxSteelKit.moves(mode);
+				for (int i = 0; i < moves.length; i++) {
+					lines.add(Component.literal(" " + (i == 4 ? "tap V" : keys[i]) + "  ").withStyle(ChatFormatting.GOLD)
+							.append(Component.translatable("projecthero.max_steel.ability." + moves[i]).withStyle(ChatFormatting.WHITE)));
+					para(lines, "projecthero.guide.max_steel.move." + moves[i]);
+				}
 			}
 			blank(lines);
 			head(lines, "projecthero.guide.max_steel.hud");

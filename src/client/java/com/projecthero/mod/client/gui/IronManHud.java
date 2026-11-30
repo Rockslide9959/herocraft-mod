@@ -63,6 +63,8 @@ public final class IronManHud {
 	private static final int OIL_COLOUR = 0xFFB08A48;
 	/** v0.17.7 (user) Mk VII Absorb Meter. */
 	private static final int ABSORB_COLOUR = 0xFF8FD8FF;
+	/** v0.17.7 (user) Mk IX: the skin's pink-red (White-Hot). */
+	private static final int MK9_PINK = 0xFFFF6A80;
 
 	private IronManHud() {
 	}
@@ -257,6 +259,33 @@ public final class IronManHud {
 					String.valueOf(Math.round(ab)), aFrac, aColour, label, aColour));
 		}
 
+		// v0.17.7 (user-approved) Mk IX Inferno: the Heat Meter under Reactor, always shown in the suit -- amber, orange from 50%, red
+		// from 85%; WHITE-HOT: a pulsing white-pink bar draining over its 10 s with the seconds left; OVERHEAT: blinking red with the
+		// lockout's seconds
+		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId)) {
+			long wh = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) - now;
+			long oh = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) - now;
+			float heat = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.syncedHeat(player);
+			float hFrac = IronManUiLayout.clamp01(heat / com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.HEAT_MAX);
+			String hText;
+			int hColour;
+			if (wh > 0L) {
+				hFrac = IronManUiLayout.clamp01(wh / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.WHITE_HOT_TICKS);
+				hText = IronManUiLayout.secs(wh);
+				hColour = (now / 4) % 2 == 0 ? 0xFFFFFFFF : MK9_PINK;
+			} else if (oh > 0L) {
+				hFrac = IronManUiLayout.clamp01(oh / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERHEAT_TICKS);
+				hText = IronManUiLayout.secs(oh);
+				hColour = (now / 6) % 2 == 0 ? IronManGui.RED : 0xFF601010;
+			} else {
+				hText = pctText(hFrac);
+				hColour = hFrac >= 0.85f ? IronManGui.RED : hFrac >= 0.5f ? IronManGui.ORANGE : IronManGui.AMBER;
+			}
+			rows.add(new IronManVisorHud.Row(Component.translatable(wh > 0L ? "hud.projecthero.vanilla.ironman.e2mk9.white_hot"
+					: oh > 0L ? "hud.projecthero.vanilla.ironman.e2mk9.overheat" : "hud.projecthero.vanilla.ironman.heat"),
+					hText, hFrac, hColour, label, hColour));
+		}
+
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
@@ -287,6 +316,16 @@ public final class IronManHud {
 		if (overheated) {
 			pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.overheated").getString(),
 					(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
+		}
+		// v0.17.7 (user) Mk IX: a WHITE-HOT pill while it lasts (fire moves x1.5), an OVERHEAT pill through the lockout
+		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId)) {
+			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) > now) {
+				pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.e2mk9.white_hot_tag").getString(),
+						blink ? 0xFFFFFFFF : MK9_PINK));
+			} else if (com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) > now) {
+				pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.status.overheated").getString(),
+						(now / 10) % 2 == 0 ? IronManGui.RED : 0xFFFF9090));
+			}
 		}
 		// v0.17.7 (user) Mk VIII Solar Cells: a sun marker while they charge at the sunlight rate (x2)
 		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarOn(player)) {
@@ -394,22 +433,6 @@ public final class IronManHud {
 			int c = heatFrac > 0.8f ? IronManGui.RED : 0xFFFFA23C;
 			meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.heat"), pctText(heatFrac), heatFrac, c,
 					label, retro ? IronManGui.AMBER : c));
-		}
-		// v0.16.7 (user) Era II stage 3: the Mk IX Inferno's heat sink -- always shown while it is worn (HOT from 50, FULL at 100)
-		if (com.projecthero.mod.ironman.ability.IronManMark9.SUIT.equals(suitId)) {
-			float sink = com.projecthero.mod.ironman.ability.IronManMark9.syncedHeat(player);
-			float sinkFrac = IronManUiLayout.clamp01(sink / com.projecthero.mod.ironman.ability.IronManMark9.HEAT_MAX);
-			boolean full = sink >= com.projecthero.mod.ironman.ability.IronManMark9.HEAT_MAX - 0.5f;
-			boolean hot = sink >= com.projecthero.mod.ironman.ability.IronManMark9.HOT;
-			String sinkValue = Math.round(sink) + "%"; // whole points: the sink is a 0-100 gauge
-			if (full) {
-				sinkValue += " " + Component.translatable("hud.projecthero.ironman.heat_sink.full").getString();
-			} else if (hot) {
-				sinkValue += " " + Component.translatable("hud.projecthero.ironman.heat_sink.hot").getString();
-			}
-			int c = full ? IronManGui.RED : hot ? 0xFFFF6A1A : 0xFFFFA23C;
-			meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.heat_sink"), sinkValue, sinkFrac, c,
-					label, c));
 		}
 		// v0.17.7 (user) Mk VI: the Repulsor Overcharge's x2 window counting down (a blue-white Meter)
 		long mk6Over = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId)
@@ -788,6 +811,14 @@ public final class IronManHud {
 		boolean mk6Beam = mk6Powered && o + 1 == 4 && !shift && Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown();
 		boolean mk6Over = mk6 && o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.overchargeUntil(state) > now;
 		int mk6Marks = mk6 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.marksSynced(state) : 0;
+		// v0.17.7 (user) Mk IX: the R box lit (an orange wash) while the Inferno Stream burns; the Shift+Z box lit with a NOVA tag once
+		// the Heat bar is half full (or White-Hot); every box washed red through the overheat lockout
+		boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId);
+		boolean mk9Stream = mk9 && o + 1 == 1 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.streamSynced(state);
+		boolean mk9WhiteHot = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) > now;
+		boolean mk9Nova = mk9 && o + 1 == 4 && shift && left <= 0 && (mk9WhiteHot || com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.syncedHeat(player)
+				>= com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.NOVA_MIN_HEAT - 0.5f);
+		boolean mk9Over = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) > now;
 		net.minecraft.world.item.Item cellIcon = mk7V && !shift ? switch (mk7Module) {
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_SHIELD -> net.minecraft.world.item.Items.SHIELD;
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_TRACTOR -> net.minecraft.world.item.Items.LEAD;
@@ -797,7 +828,17 @@ public final class IronManHud {
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
 				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f || mk4Harpoon >= 2
-						|| mk6Lasers || mk6Beam || mk6Over || mk7Out || mk8Lit) && !offline);
+						|| mk6Lasers || mk6Beam || mk6Over || mk7Out || mk8Lit || mk9Stream || mk9Nova) && !offline);
+		if (mk9 && !offline) {
+			if (mk9Over) {
+				VanillaHudExtras.tint(s, i, 0x60FF2010);
+			} else if (mk9Stream) {
+				VanillaHudExtras.tint(s, i, 0x40FF7A30);
+			} else if (mk9Nova) {
+				VanillaHudExtras.tint(s, i, mk9WhiteHot ? 0x50FFD0D8 : 0x40FF5A6A);
+				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk9.nova_tag").getString());
+			}
+		}
 		if (mk8Weapon != null && !shift && !offline) {
 			// v0.17.7 (user) Mk VIII: the equipped wheel weapon's name along the Z cell
 			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk8.weapon_tag."
@@ -987,8 +1028,10 @@ public final class IronManHud {
 			float otherFrac = 0f;
 			boolean mk7 = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Sentry Mode, hold = Reactor Overload
 			boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Zero-G Field, hold = Reactor Overload
-			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8) {
-				String oKey = suitId + "/" + (mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
+			boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId); // v0.17.7 (user): hold = Reactor Overload
+			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9) {
+				String oKey = suitId + "/" + (mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
+						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID : mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_ID
@@ -1007,6 +1050,7 @@ public final class IronManHud {
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_HOLD_TICKS
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_HOLD_TICKS
 						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_HOLD_TICKS
+						: mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_HOLD_TICKS
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_HOLD_TICKS
 						: mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_HOLD_TICKS
 						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
@@ -1035,6 +1079,9 @@ public final class IronManHud {
 				: com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId) // v0.17.7 Mk VII round (user): hold Overload only
 						? Component.translatable("hud.projecthero.ironman.e2mk7.c_move",
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID))
+				: com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId) // v0.17.7 (user) Mk IX: hold Overload only
+						? Component.translatable("hud.projecthero.ironman.e2mk7.c_move",
+								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID))
 				: com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId) // v0.17.7 (user): Turbo Ram / hold Overload
 						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID))

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
+import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -317,16 +318,27 @@ public final class IronManComicKit {
 						tap(EraTwoMk8Moves.WHEEL_ID, 0, 0f, Items.CLOCK)),
 				hold(EraTwoMk8Moves.ZERO_G_ID, 0, 0f, Items.PHANTOM_MEMBRANE));
 
-		// MK IX INFERNO (mark_9): the Nether suit. Every move feeds or vents the heat sink (IronManMark9) -- a second meter on
-		// top of the reactor. Lava swimming is passive.
+		// MK IX INFERNO (mark_9): v0.17.7 (user-approved) its own moveset -- EraTwoMk9Moves (every number a named constant there; the
+		// damage numbers are placeholders for the user to tune). R Fire Blast / hold Inferno Stream, G Magma Fist / Molten Lash, Z Magma
+		// Bomb / Hellfire Nova (ULTIMATE, needs half the Heat bar), X Afterburner / Eruption Leap, V Thermal Siphon / Heat Dump, C hold
+		// Reactor Overload (a HOLD key with no kit cooldown or energy -- it checks and pays its own; Shift + hold C = Sentry Mode). The
+		// Heat bar, White-Hot and the overheat live there too. The old comic ids (mk9_*) are gone: their cooldowns expire, a binding
+		// resolves by slot.
+		en(tap(EraTwoMk9Moves.OVERLOAD_ID, EraTwoMk9Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraTwoMk9Moves.OVERLOAD_ENERGY);
 		kit6("mark_9",
-				key(en(tap("mk9_fire_blast", s(0.6), 21f, Items.FIRE_CHARGE), 5f), enPerSecond(hold("mk9_inferno_stream", s(4), 9f, Items.BLAZE_POWDER), 4f)),
-				key(en(tap("mk9_magma_fist", s(1.5), 26f, Items.MAGMA_BLOCK), 10f), en(tap("mk9_eruption", s(12), 30f, Items.MAGMA_CREAM), 35f)),
-				key(en(tap("mk9_afterburner", s(7), 24f, Items.FIREWORK_ROCKET), 15f), en(tap("mk9_lava_geyser", s(8), 16f, Items.LAVA_BUCKET), 15f)),
-				key(en(tap("mk9_magma_bomb", s(10), 24f, Items.MAGMA_CREAM), 25f), en(tap("mk9_firestorm", s(18), 16f, Items.TARGET), 40f)),
-				// v0.16.7 (user): Shift+V = the new Molten Lash (Thermal Siphon moved to C)
-				key(en(tap("mk9_heat_dump", s(6), 46f, Items.BLAZE_ROD), 20f), en(tap("mk9_molten_lash", s(5), 22f, Items.CHAIN), 20f)),
-				en(tap("mk9_thermal_siphon", s(10), 6f, Items.SOUL_CAMPFIRE), 10f));
+				key(en(tap(EraTwoMk9Moves.BLAST_ID, EraTwoMk9Moves.BLAST_COOLDOWN_TICKS, EraTwoMk9Moves.BLAST_DAMAGE, Items.FIRE_CHARGE), EraTwoMk9Moves.BLAST_ENERGY),
+						enPerSecond(en(hold(EraTwoMk9Moves.STREAM_ID, 0, EraTwoMk9Moves.STREAM_DAMAGE, Items.BLAZE_POWDER), EraTwoMk9Moves.STREAM_ENERGY),
+								EraTwoMk9Moves.STREAM_ENERGY_PER_SECOND)),
+				key(en(tap(EraTwoMk9Moves.FIST_ID, EraTwoMk9Moves.FIST_COOLDOWN_TICKS, EraTwoMk9Moves.FIST_DAMAGE, Items.MAGMA_BLOCK), EraTwoMk9Moves.FIST_ENERGY),
+						en(tap(EraTwoMk9Moves.LASH_ID, EraTwoMk9Moves.LASH_COOLDOWN_TICKS, EraTwoMk9Moves.LASH_DAMAGE, Items.CHAIN), EraTwoMk9Moves.LASH_ENERGY)),
+				key(en(tap(EraTwoMk9Moves.BURNER_ID, EraTwoMk9Moves.BURNER_COOLDOWN_TICKS, EraTwoMk9Moves.TRAIL_DAMAGE, Items.FIREWORK_ROCKET), EraTwoMk9Moves.BURNER_ENERGY),
+						en(tap(EraTwoMk9Moves.LEAP_ID, EraTwoMk9Moves.LEAP_COOLDOWN_TICKS, EraTwoMk9Moves.SLAM_DAMAGE, Items.LAVA_BUCKET), EraTwoMk9Moves.LEAP_ENERGY)),
+				key(en(tap(EraTwoMk9Moves.BOMB_ID, EraTwoMk9Moves.BOMB_COOLDOWN_TICKS, EraTwoMk9Moves.BOMB_DAMAGE, Items.MAGMA_CREAM), EraTwoMk9Moves.BOMB_ENERGY),
+						en(tap(EraTwoMk9Moves.NOVA_ID, EraTwoMk9Moves.NOVA_COOLDOWN_TICKS, EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false), Items.NETHER_STAR),
+								EraTwoMk9Moves.NOVA_ENERGY)),
+				key(tap(EraTwoMk9Moves.SIPHON_ID, EraTwoMk9Moves.SIPHON_COOLDOWN_TICKS, 0f, Items.SOUL_CAMPFIRE),
+						en(tap(EraTwoMk9Moves.DUMP_ID, EraTwoMk9Moves.DUMP_COOLDOWN_TICKS, EraTwoMk9Moves.DUMP_BASE_DAMAGE, Items.BLAZE_ROD), EraTwoMk9Moves.DUMP_ENERGY)),
+				hold(EraTwoMk9Moves.C_ID, 0, 0f, Items.REDSTONE_BLOCK));
 
 		// HULKBUSTER I (mark_8): giant fists, slams, grabs, the chest mega-beam, the palm cannon and the replacement pod.
 		kit6("mark_8",

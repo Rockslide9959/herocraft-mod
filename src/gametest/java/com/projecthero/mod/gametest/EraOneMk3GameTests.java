@@ -735,6 +735,54 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ v0.17.7 (user) Mark 3 flight look
 
 	/**
+	 * v0.17.7 (user: "players stand up straight when flying straight down instead of leaning down, please fix that"): a fast dive
+	 * straight down (no horizontal speed, no sprint, no forward speed) lays the body head-first along it; the lean rises smoothly
+	 * (never falls) with the path pitch from level to vertical at dive speed; a straight-up climb stays upright; a slow sink and a
+	 * still hover stay upright; the landing flare still stands him up.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void steepDiveLeansDownAlongThePath(GameTestHelper h) {
+		final double speed = 0.75; // the Mk III's 15 b/s cruise, blocks a tick
+		float wDown = com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(0.0, -speed);
+		h.assertTrue(wDown > 0.99f, "a fast straight-down dive is all path: " + wDown);
+		float straightDown = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0f, 0f, 0f, 0f,
+				com.projecthero.mod.ironman.Mk3FlightLook.pathDive(0.0, -speed), wDown);
+		h.assertTrue(straightDown > 150f, "straight down tips him head-first, got " + straightDown);
+		// smooth: every 5 degrees from level to straight down, at the same speed, the lean never drops and never jumps
+		float prev = -1000f;
+		for (int deg = 0; deg <= 90; deg += 5) {
+			double rad = Math.toRadians(deg);
+			double hz = speed * Math.cos(rad);
+			double vy = -speed * Math.sin(rad);
+			float fwd = (float) Math.min(1.0, hz / speed);
+			float w = com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(hz, vy);
+			float lean = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(fwd, 0f, 0f, 0f,
+					com.projecthero.mod.ironman.Mk3FlightLook.pathDive(hz, vy), w);
+			h.assertTrue(lean >= prev - 0.01f, "the lean never drops diving steeper: " + deg + " deg -> " + lean + " after " + prev);
+			if (prev > -1000f) {
+				h.assertTrue(lean - prev < 25f, "no jump at " + deg + " deg: " + prev + " -> " + lean);
+			}
+			prev = lean;
+		}
+		// straight up: along the path is upright
+		float wUp = com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(0.0, speed);
+		float up = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0f, 0f, 0f, 0f,
+				com.projecthero.mod.ironman.Mk3FlightLook.pathDive(0.0, speed), wUp);
+		h.assertTrue(Math.abs(up) < 5f, "straight up stays upright: " + up);
+		// slow sinking / a still hover: no path lean
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(0.0, -0.1) == 0f, "a slow sink is not a dive");
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(0.0, 0.0) == 0f, "a hover is not a dive");
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(speed, 0.0) == 0f, "level flight is not a dive");
+		// the landing flare still wins
+		float flared = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0f, 0f, 0f, 1f, 90f, 1f);
+		h.assertTrue(Math.abs(flared - com.projecthero.mod.ironman.Mk3FlightLook.LEAN_FLARE) < 0.01f, "the landing flare stands him up: " + flared);
+		// the five-argument form (no path) is unchanged
+		h.assertTrue(com.projecthero.mod.ironman.Mk3FlightLook.targetLean(1f, 1f, 0f, 0f, 30f) == com.projecthero.mod.ironman.Mk3FlightLook
+				.targetLean(1f, 1f, 0f, 0f, 30f, 0f), "no path = the old lean");
+		h.succeed();
+	}
+
+	/**
 	 * The Mk III flight look (Mk3FlightLook): flat out the body lies along the path (a dive tips it past 90, a climb stands it up), a
 	 * brake throws it back, the bank follows the turn and is capped; the thrusters react -- the outer hand burns harder in a turn, the
 	 * palms blaze braking, climbing burns harder than sinking, a launch is full blast, and every value stays in range.
