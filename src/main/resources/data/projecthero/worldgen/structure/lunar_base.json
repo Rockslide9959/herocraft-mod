@@ -1,0 +1,11 @@
+{
+  "type": "projecthero:space_template",
+  "biomes": "#projecthero:space/lunar_base",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {},
+  "template": "projecthero:space/lunar_base",
+  "ground": 4,
+  "flatten": true,
+  "max_slope": 18
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:martian_ruins",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 177070102,
+    "spacing": 36,
+    "separation": 14
+  }
+}

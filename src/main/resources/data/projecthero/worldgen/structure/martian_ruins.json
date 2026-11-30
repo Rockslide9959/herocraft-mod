@@ -1,0 +1,11 @@
+{
+  "type": "projecthero:space_template",
+  "biomes": "#projecthero:space/martian_ruins",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {},
+  "template": "projecthero:space/martian_ruins",
+  "ground": 16,
+  "flatten": true,
+  "max_slope": 16
+}

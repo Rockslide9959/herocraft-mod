@@ -3064,7 +3064,8 @@ public final class HeroPackGuide {
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "air", "life_support", "items",
-			"gravity", "moon", "moon_terrain", "mars", "mars_terrain", "dust_storms", "giant", "icy_moon", "icy_terrain", "belt", "hud");
+			"gravity", "moon", "moon_terrain", "lunar_base", "mars", "mars_terrain", "dust_storms", "martian_ruins", "giant", "icy_moon",
+			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud");
 
 	public static int rebalanceChapterIndex() {
 		return CHAPTER_POWER_BASE + Powers.enabled().size();
