@@ -4279,3 +4279,80 @@ except the Hulkbuster's shield.
   `IronManComicV0161`, `IronManEraOneCore`, `IronManV01427Mark12`, `IronManV0153`, `IronManMk67V0154`, `IronManMark8V0159`,
   `IronManMk9Inferno`, `IronManHulkbusterFixes`, `IronManUiV01421`, `IronManV01427Platform`, `IronManV01430`,
   `IronManEquipMeleeV0177`, `HeroPack`, `RepulsorTrialV0159`, `EraOneMk12`, `EraOneMk4`, `EraOneMk3AttacheAnim`.
+
+
+## v0.17.7 -- Mk IX Inferno moveset (user-approved)
+
+The Mk IX Inferno (`mark_9`, an Era II suit) is off the shared comic kit and has its own move class like the Mk VII / Mk VIII:
+`ability/era1/EraTwoMk9Moves` (handlers registered through `IronManEraOne`, ids `e2mk9_*`, every number a named constant there; running
+state is the class's own UUID map / position lists, cleared by `ServerStateReset` and on logout). The kit row is `IronManComicKit`
+`kit6("mark_9", ...)` (reads those constants; the overload id is registered outside the kit for its name / energy / cooldown). Removed:
+`ability/IronManMark9` (the heat sink, Hot Plating, saturation lock, Lava Geyser, Eruption, Firestorm, the nova Heat Dump) and every `mk9_*`
+kit id, router branch and lang key (`hud.projecthero.ironman.comic.mk9_*`, `projecthero.guide.iron_man.comic.mk9_*`,
+`hud.projecthero.ironman.heat_sink*`, `message.projecthero.ironman.mk9.*`, `hud.projecthero.vanilla.ironman.heat_sink`). Old cooldown keys
+expire, a stale binding resolves by slot. The user chose the Heat bar and the Hellfire Nova and left the damage numbers for later: they are
+placeholders at or above the Mk VIII's.
+
+| Key | Move (id) | Numbers (placeholders) | Energy | Heat |
+|---|---|---|---|---|
+| R | Fire Blast (`e2mk9_fire_blast`) | 18 + 4 s fire to the first thing on the aim (40 blocks), shoved; random hand (`RepulsorArm`); beam kind 36 (orange-pink bolt); cd 0.5 s | 10 | +4 |
+| Shift+R | Inferno Stream (`e2mk9_inferno_stream`, HOLD) | a 10-block flamethrower beam from the palm: 12 + fire to everything in an 18-degree cone every 0.5 s; no cooldown; `BeamClash.report` every live tick (nothing hit while `locked`); beam kind 37, hidden by `BeamClashClient.hidesFrom` | 5 + 8/s | +15/s |
+| G | Magma Fist (`e2mk9_magma_fist`) | 3 ticks after the press: 22 + fire to the target 4 blocks out (shoved), 8 + fire to everything else within 2.5 of the fist; cd 1.5 s | 12 | +6 |
+| Shift+G | Molten Lash (`e2mk9_molten_lash`) | 4 ticks after: the nearest enemy in a 10-block, 30-degree cone takes 18 + fire and is yanked to you at 1.1 b/t (bosses x0.2); cd 5 s | 15 | +6 |
+| Z | Magma Bomb (`e2mk9_magma_bomb`) | a lobbed virtual bomb (1.1 b/t + gravity) bursts on a block / mob / at 3 s: 24 within 3.5, then a burning patch r 2.5 for 5 s (4 every 0.5 s; x1.5 if thrown White-Hot); cd 6 s | 20 | +8 |
+| Shift+Z | Hellfire Nova (`e2mk9_hellfire_nova`, ULTIMATE) | needs >= 50 Heat (refused, free, no cooldown otherwise). Dumps ALL Heat (White-Hot counts as a full bar and ends with no overheat) into a 1.5 s fire tornado round you (4 + fire and a pull every 0.5 s within 10), then explodes within 10: `novaDamage` = 20 + 0.5 x Heat spent (45 at half, 70 full), x1.5 White-Hot (105); shove 2.2 / lift 0.9; cd 60 s | 40 | dumps all |
+| X | Afterburner (`e2mk9_afterburner`) | 1.8 b/t along the look for 8 ticks (grounded: never down); every tick drops a trail patch r 1.2 for 3 s (4 every 0.5 s, x1.5 White-Hot); cd 3 s | 12 | +5 |
+| Shift+X | Eruption Leap (`e2mk9_eruption_leap`) | launch 1.4 up (in lava: driven up 1.0 a tick until the feet clear, max 24 ticks, then the kick -- the old Lava Geyser drive); 12 ticks later (or at the top) a 2.5 b/t slam; landing: 20 + fire within 5, then 6 geysers on a 4-block ring (geyser 0 straight ahead): 10 + fire within 1.6 of each and launched 1.2 up (bosses x0.2); no fall damage for 5 s; cd 10 s | 25 | +10 |
+| V | Thermal Siphon (`e2mk9_thermal_siphon`) | up to 12 sources within 8: burning mobs (put out, 6 damage), fire blocks (removed -- never placed), lava / magma / lava cauldrons / lit campfires (stay), the suit's own burning patches (go out); each gives 10 reactor energy and 6 Heat (max 40 Heat a use); refused, free, when nothing is hot; cd 8 s | free | +6 / source |
+| Shift+V | Heat Dump (`e2mk9_heat_dump`) | an 8-block, 35-degree steam cone: 10 + 0.2 x Heat vented and Blindness 3 s; non-boss mobs on you drop you; vents ALL Heat and ends White-Hot with NO overheat; cd 8 s | 10 | vents all |
+| hold C | Reactor Overload (`e2mk9_c` key, `e2mk9_reactor_overload` cooldown) | held 1 s: the shared Era I overload (next hit x2); a tap does nothing (like the Mk VII); own cd 20 s; in `skipsEnergyGate` | 60 | -- |
+| Shift + hold C | Sentry Mode | unchanged (`SentryShiftC`); the sentry's Fire Blast is now `EraTwoMk9Moves.sentryFireBlast` (18 + fire, splash 8, beam kind 36) | free | -- |
+
+**Heat** (`EraTwoMk9Moves.heat` server, synced into the existing `ModAttachments.IRON_MAN_HEAT_SINK` float for the HUD; White-Hot / overheat
+ends synced as `abilityReadyAt` keys `mark_9/e2mk9_white_hot_until` / `e2mk9_overheat_until`, the stream as `e2mk9_stream_on`):
+* 0-100. Fire moves add the Heat in the table; standing in lava +15/s, in fire / on magma / a lit campfire +8/s; otherwise it cools 2/s (8/s
+  in water or rain; no cooling while the stream burns). A blaze / ghast fire hit the plating shrugs off adds 1.5 per point
+  (`onFireShrugged`, from `IronManDamage`).
+* **White-Hot** at 100: 10 s (`WHITE_HOT_TICKS`), `fireMultiplier` x1.5 on every fire move, and each fire move's impact leaves a burning
+  patch (r 1.5, 3 s, 3 every 0.5 s). The bar then reads the time left and ignores new Heat. White-Hot embers round the chest.
+* **Overheat**: White-Hot running out locks every Mk IX move for 3 s (`OVERHEAT_TICKS`; the `guarded` handler wrapper refuses with no
+  cooldown / energy, the stream is choked) and empties the bar; no Heat builds meanwhile; smoke off the suit. Heat Dump or the Nova
+  before it runs out = no overheat (my call: the Nova counts as a vent too, since it dumps the whole bar).
+* **Burning ground and geysers are visual fire + damage only** -- no fire or lava block is ever placed (the user didn't pick that option,
+  so it is the default). Patches are `Patch(owner, dim, centre, radius, born, until, damage)` records; never the owner / squad / pets
+  (`EraOneMk34Access.around` / `burn` -> `HeroTargets`).
+
+**Passives:**
+* **Inferno Plating**: the existing full-suit fire / lava immunity (`IronManDamage.fireProof`), kept.
+* **Lava Diving** (`client.ironman.IronManMk9Client`): the swim through lava is now the suit's own flight speed (`lavaSwimSpeed` = 15 b/s,
+  35 sprinting; was 8 b/s); suit flight already flies through lava at full speed (the directional flight replaces vanilla's travel, so the
+  swim steps aside while flying). Clear vision: `FogRendererMixin` pushes the lava fog to the render distance (start 0.75 x far, end far;
+  was 24 blocks) while `clearLavaVision` (the whole suit).
+* **Heat Shield** (`heatShield`, every tick): any `Fireball` (ghast `LargeFireball`, blaze / dispenser `SmallFireball`) within 3 blocks
+  heading at the full suit, not the wearer's or a squadmate's, flies back at its shooter x1.25 (or back the way it came) and becomes the
+  wearer's.
+* Flight 15 / 35 / 55 (`IronManSprintBoost.register("mark_9", 55)` moved here from `IronManEraOne`), melee 7, Resistance II, repairs 12/s
+  out of combat -- unchanged.
+
+**Poses** `IronManAbilityFx.MK9I_*` 340-350 (`isMkNineInfernoPose`; 310-330 are the Mk VIII's): client `IronManInfernoPose` (palm thrust
+with recoil either hand, the flamethrower brace, the palms-up tornado stance, the burst, streamlined dash, ground-blasting launch, overhead
+slam dive, two-palm steam push, the overload charge). The Magma Fist / Molten Lash / bomb lob / siphon / slam landing reuse `MK9_*`
+120-126. Drawn FX: beams 36 / 37 in `IronManAbilityVisuals` / `IronManBeamClient`; the Afterburner reuses the hot dash rings, the Nova burst
+the eruption rings, the overload the Mk I charge; everything else is server particles in the skin's pink-red / orange.
+
+**HUD / pages:** a **Heat** Meter row under Reactor (always shown in the Mk IX): amber, orange from 50%, red from 85%; White-Hot = a white /
+pink flashing bar draining over 10 s with the seconds left and a **WHITE-HOT** pill; overheated = a blinking red bar counting the lockout
+and an OVERHEATED pill, every key box washed red. The R box glows orange while the stream burns; the Shift+Z box lights with a **NOVA** tag
+once the bar is half full; the C box fills over the 1 s hold with the overload's cooldown on its lower bar; move list row "hold: Reactor
+Overload". The old HEAT SINK meter is gone. I page / Guidebook (`IronManSuitPage`, from the kit): the hold-C overload line, the stream /
+Nova / Heat Dump extras (`projecthero.ironman_page.move.e2mk9_stream` / `_nova` / `_dump`); lore / passive / wear / hud / tips / guide body /
+spec-sheet special rewritten. JEI: an info page on the four Mk IX pieces (`projecthero.jei.ironman_mark_9`, `.heat`, `.passives`).
+
+**Tests:** `IronManMk9MovesetGameTests` (kit table, old ids gone, numbers >= the Mk VIII's, melee 7, 15 / 35 / 55; Heat from a blast /
+the stream / lava as step sizes, cooling, blaze hits, suit off; White-Hot x1.5 on the Magma Fist + burning ground + no fire block; overheat
+lockout vs Heat Dump; the Heat Dump cone + Blindness + scaling; the Nova's half-bar refusal (no cooldown / energy), 60 -> 50, White-Hot 105
+and no overheat, the blast's number; Thermal Siphon; fireball deflection; Lava Diving speeds + clear vision; Fire Blast, lash yank, bomb
+patch, trail, geyser launch, state reset; the stream's BeamClash report + damage ticks; hold-C overload; UI text widths). Updated:
+`IronManEraTwoEnergyGameTests` (C = `e2mk9_c`, Shift+V = Heat Dump, the lash on Shift+G), `IronManFixesV0167GameTests` (the lava drive is
+the Eruption Leap's; the Heat Dump squad test as a forward cone), `IronManSentryMk89GameTests` (Fire Blast 18). Deleted:
+`IronManMk9KitGameTests`.

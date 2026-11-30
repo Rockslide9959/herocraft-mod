@@ -80,18 +80,23 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	}
 
 	private static LivingEntity husk(GameTestHelper h, ServerPlayer p, double dx, double dz) {
+		return husk(h, p, dx, dz, HP);
+	}
+
+	/** A husk with {@code hp} health (under 300 it is not a boss for the yank / launch resistance). */
+	private static LivingEntity husk(GameTestHelper h, ServerPlayer p, double dx, double dz, float hp) {
 		Mob m = EntityType.HUSK.create(h.getLevel());
 		m.moveTo(p.getX() + dx, p.getY(), p.getZ() + dz, 180f, 0f);
 		m.setNoAi(true);
 		m.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
-		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
-		m.setHealth(HP);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		m.setHealth(hp);
 		h.getLevel().addFreshEntity(m);
 		return m;
 	}
 
 	private static float lost(LivingEntity e) {
-		return HP - e.getHealth();
+		return e.getMaxHealth() - e.getHealth();
 	}
 
 	private static IronManSuit mk9() {
@@ -389,7 +394,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		h.assertTrue(Math.abs(lost(target) - EraTwoMk9Moves.BLAST_DAMAGE) < 1.0f && target.getRemainingFireTicks() > 0, "18 + set alight: " + lost(target));
 		target.discard();
 		// the lash catches the first enemy and yanks it to you
-		LivingEntity far = husk(h, p, 0, 6);
+		LivingEntity far = husk(h, p, 0, 6, 100f);
 		LivingEntity caught = EraTwoMk9Moves.lash(p, 1f);
 		h.assertTrue(caught == far, "the lash catches it");
 		h.assertTrue(far.getDeltaMovement().z < -0.5, "and yanks it toward you: " + far.getDeltaMovement());
@@ -406,7 +411,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		EraTwoMk9Moves.trail(p, p.position(), p.level().getGameTime());
 		h.assertTrue(EraTwoMk9Moves.patchesOf(p) == 1, "the dash leaves a trail patch");
 		// the slam's geysers launch what stands on them (geyser 0 is straight ahead, 4 blocks)
-		LivingEntity onGeyser = husk(h, p, 0, EraTwoMk9Moves.GEYSER_RING_RADIUS);
+		LivingEntity onGeyser = husk(h, p, 0, EraTwoMk9Moves.GEYSER_RING_RADIUS, 100f);
 		int hits = EraTwoMk9Moves.slamLanding(p);
 		h.assertTrue(hits >= 1 && onGeyser.getDeltaMovement().y > 0.8, "launched by a geyser: " + onGeyser.getDeltaMovement());
 		h.assertTrue(lost(onGeyser) >= EraTwoMk9Moves.SLAM_DAMAGE + EraTwoMk9Moves.GEYSER_DAMAGE - 2f, "slam + geyser: " + lost(onGeyser));

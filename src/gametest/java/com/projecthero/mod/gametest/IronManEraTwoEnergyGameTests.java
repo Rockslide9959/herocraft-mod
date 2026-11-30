@@ -147,7 +147,10 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 							// Reactor Overload) pay inside or are free
 							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 							// v0.17.7 (user): the Mk VI's C (Turbo Ram / hold Reactor Overload) pays inside
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id());
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id())
+							// v0.17.7 (user): the Mk IX's Thermal Siphon refills the reactor (free) and its hold-C overload pays inside
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SIPHON_ID.equals(m.id())
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
