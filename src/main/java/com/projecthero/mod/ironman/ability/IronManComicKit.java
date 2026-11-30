@@ -204,14 +204,24 @@ public final class IronManComicKit {
 						enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ID, 0, 0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ENERGY_PER_SECOND)),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SONAR_ID, 0, 0f, Items.ECHO_SHARD));
 
-		// MK V STEALTH: matte black and silent -- quiet air-jet flight, mobs lose you, Active Camo (v0.16.7 (user)); paper-thin armour.
+		// MK V STEALTH: matte black and silent -- an infiltrator: weak repulsors, ambush power, quiet clear-air flight, Active Camo.
+		// v0.17.7 (user) moveset: R Air Repulsor / Repulsor Blast, G Silent Takedown / Silenced Darts, X Shadow Dash / Active Camo
+		// (toggle), Z Holo Decoy / Phantom Strike (ultimate), V Surveillance Scan / Signal Jammer, C tap Smoke Pellet / hold Reactor
+		// Overload. Every number is a named constant in EraOneMk5Moves; C is a HOLD key with no kit cooldown or energy (the tap and the
+		// hold each check and pay their own there: SMOKE_* / OVERLOAD_*). Old ids (silenced_dart, sleeper_dart, shadow_strike,
+		// light_bend_blink, emp, radar, thermal_vision, silent_running) are gone: their cooldowns expire, a binding resolves by slot.
 		kit6("mark_v",
-				key(en(tap("e1mk5_silenced_dart", s(1.5), 6f, Items.ARROW), 5f), en(tap("e1mk5_sleeper_dart", s(12), 0f, Items.TIPPED_ARROW), 15f)),
-				key(en(tap("e1mk5_silent_takedown", s(4), 15f, Items.IRON_SWORD), 10f), en(tap("e1mk5_shadow_strike", s(10), 15f, Items.ENDER_PEARL), 25f)),
-				key(en(tap("e1mk5_light_bend_blink", s(5), 0f, Items.ENDER_PEARL), 15f), enPerSecond(tap("e1mk5_active_camo", s(1), 0f, Items.TINTED_GLASS), 3f)),
-				key(en(tap("e1mk5_emp", s(18), 0f, Items.REDSTONE_TORCH), 35f), en(tap("e1mk5_decoy", s(18), 0f, Items.ARMOR_STAND), 25f)),
-				key(en(tap("e1mk5_radar", s(10), 0f, Items.COMPASS), 10f), en(tap("e1mk5_thermal_vision", s(16), 0f, Items.SPIDER_EYE), 15f)),
-				enPerSecond(tap("e1mk5_silent_running", s(1), 0f, Items.BLACK_WOOL), 2f));
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.AIR_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.AIR_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.AIR_DAMAGE, Items.FEATHER), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.AIR_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BLAST_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BLAST_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BLAST_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BLAST_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.TAKEDOWN_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.TAKEDOWN_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.TAKEDOWN_DAMAGE, Items.IRON_SWORD), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.TAKEDOWN_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DARTS_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DARTS_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DART_DAMAGE, Items.ARROW), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DARTS_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DASH_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DASH_COOLDOWN_TICKS, 0f, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DASH_ENERGY),
+						enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.CAMO_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.CAMO_COOLDOWN_TICKS, 0f, Items.TINTED_GLASS), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.CAMO_ENERGY_PER_SECOND)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DECOY_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DECOY_COOLDOWN_TICKS, 0f, Items.ARMOR_STAND), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.DECOY_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.PHANTOM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.PHANTOM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.PHANTOM_DAMAGE, Items.ENDER_EYE), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.PHANTOM_ENERGY)),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SCAN_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SCAN_COOLDOWN_TICKS, 0f, Items.SPYGLASS), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SCAN_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.JAMMER_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.JAMMER_COOLDOWN_TICKS, 0f, Items.REDSTONE_TORCH), com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.JAMMER_ENERGY)),
+				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, 0, 0f, Items.GUNPOWDER));
 
 		// ================================================================ v0.16.7 (user) ERA II (docs/IRONMAN_ERA2_KITS.md)
 		// "all the armours should have energy levels": every Era II move costs energy on the Era I scale (en / en per s; an

@@ -43,8 +43,17 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 	/** Idle hostiles this close turn on it too. */
 	public static final double IDLE_LURE_RANGE = 10.0;
 	public static final int LURE_EVERY = 5;
+	/** v0.17.7 (user): the look -- the Mk II's gold copy of its owner, or the Mk V's stealth-suit hologram (faint cyan shimmer). */
+	public static final int STYLE_GOLD = 0;
+	public static final int STYLE_STEALTH = 1;
+	private static final EntityDataAccessor<Integer> STYLE =
+			SynchedEntityData.defineId(IronManHoloDecoyEntity.class, EntityDataSerializers.INT);
+	private static final DustParticleOptions CYAN = new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 0.8f);
 
 	private int life;
+	/** v0.17.7 (user) Mk V: the hologram walks this way at {@link #walkSpeed} blocks a tick (0 = it stands, the Mk II's). */
+	private Vec3 walkDir = Vec3.ZERO;
+	private double walkSpeed;
 
 	public IronManHoloDecoyEntity(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
@@ -77,11 +86,48 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 		return d;
 	}
 
+	/**
+	 * v0.17.7 (user) Mk V Holo Decoy: one in {@code style} that walks along {@code dir} (flattened) at {@code speed} blocks a tick,
+	 * facing where it goes.
+	 */
+	public static IronManHoloDecoyEntity spawnWalking(ServerLevel level, ServerPlayer owner, Vec3 at, int ticks, int style, Vec3 dir,
+			double speed) {
+		IronManHoloDecoyEntity d = IronManEntityTypes.HOLO_DECOY.create(level);
+		if (d == null) {
+			return null;
+		}
+		Vec3 flat = new Vec3(dir.x, 0, dir.z);
+		d.walkDir = flat.lengthSqr() < 1.0e-6 ? Vec3.ZERO : flat.normalize();
+		d.walkSpeed = speed;
+		float yaw = d.walkDir == Vec3.ZERO ? owner.getYRot()
+				: (float) (net.minecraft.util.Mth.atan2(d.walkDir.z, d.walkDir.x) * net.minecraft.util.Mth.RAD_TO_DEG) - 90f;
+		d.entityData.set(OWNER, Optional.of(owner.getUUID()));
+		d.entityData.set(MAX_LIFE, ticks);
+		d.entityData.set(STYLE, style);
+		d.moveTo(at.x, at.y, at.z, yaw, 0f);
+		d.setYHeadRot(yaw);
+		d.yBodyRot = yaw;
+		level.addFreshEntity(d);
+		d.lure();
+		return d;
+	}
+
+	/** {@link #STYLE_GOLD} or {@link #STYLE_STEALTH} (synced: the renderer picks the look). */
+	public int style() {
+		return entityData.get(STYLE);
+	}
+
+	/** Gametests: is it walking? */
+	public double walkSpeed() {
+		return walkSpeed;
+	}
+
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(OWNER, Optional.empty());
 		builder.define(MAX_LIFE, 120);
+		builder.define(STYLE, STYLE_GOLD);
 	}
 
 	@Override
@@ -117,11 +163,19 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 			vanish();
 			return;
 		}
+		if (walkSpeed > 0 && walkDir != Vec3.ZERO) {
+			// v0.17.7 (user) Mk V: it walks off along the look (blocked by walls like any mob, steps up a block edge)
+			move(net.minecraft.world.entity.MoverType.SELF, walkDir.scale(walkSpeed));
+			float yaw = (float) (net.minecraft.util.Mth.atan2(walkDir.z, walkDir.x) * net.minecraft.util.Mth.RAD_TO_DEG) - 90f;
+			setYRot(yaw);
+			yBodyRot = yaw;
+			setYHeadRot(yaw);
+		}
 		if (life % LURE_EVERY == 0) {
 			lure();
 		}
 		if (life % 6 == 0 && level() instanceof ServerLevel sl) {
-			sl.sendParticles(GOLD, getX(), getY() + 1.0, getZ(), 1, 0.25, 0.6, 0.25, 0.0);
+			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 1, 0.25, 0.6, 0.25, 0.0);
 		}
 	}
 
@@ -149,7 +203,7 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 		}
 		if (level() instanceof ServerLevel sl) {
 			Vec3 c = position().add(0, 1.0, 0);
-			sl.sendParticles(GOLD, c.x, c.y, c.z, 24, 0.3, 0.6, 0.3, 0.0);
+			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, c.x, c.y, c.z, 24, 0.3, 0.6, 0.3, 0.0);
 			sl.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 10, 0.25, 0.5, 0.25, 0.03);
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 12, 0.3, 0.6, 0.3, 0.1);
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.7f, 1.7f);
@@ -165,7 +219,7 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 		if (!level().isClientSide && !isRemoved() && level() instanceof ServerLevel sl) {
 			// the blow passes through light: a spark and a flicker, nothing more
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.1);
-			sl.sendParticles(GOLD, getX(), getY() + 1.0, getZ(), 6, 0.3, 0.5, 0.3, 0.0);
+			sl.sendParticles(style() == STYLE_STEALTH ? CYAN : GOLD, getX(), getY() + 1.0, getZ(), 6, 0.3, 0.5, 0.3, 0.0);
 		}
 		return false;
 	}

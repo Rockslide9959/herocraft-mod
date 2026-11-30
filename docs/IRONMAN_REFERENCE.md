@@ -3253,6 +3253,69 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
   Eel Discharge underwater, Harpoon, Abyssal Crush, Tractor Beam, Sonar Ping, seabed walking, first-person clear water, Hydro Jets
   and Ink Screen underwater; harness `scratchpad/IronManMk4Harness.v0177.java.txt` + `scratchpad/v0177/im_mk4_*.js`, removed).
 
+## v0.17.7 -- Mark 5 Stealth moveset (user-approved)
+
+The Mk V Stealth (`mark_v`) is rebuilt as an infiltrator: weak repulsors, ambush power, quiet everything. Every number is a named
+constant in `ability/era1/EraOneMk5Moves`; the kit row is `IronManComicKit` `kit6("mark_v", ...)` (it reads those constants);
+running state is `EraOneMk5Stealth` (players by UUID; stunned mobs; darts / jammer fields as positions + dimension keys -- all cleared
+by `clearSessionState`, already called from `ServerStateReset`). Key table: `docs/IRONMAN_ERA1_PLAN.md` "Mk V Stealth".
+
+* **Energy (my picks, Mk I scale):** Air 4, Blast 8, Takedown 10, Darts 10, Decoy 15, Phantom 50, Dash 8, Camo 2/s, Scan 10,
+  Jammer 20, Smoke 10, Overload 50.
+* **Ambush** (`EraOneMk5Stealth.ambushMultiplier`, multiplied in `IronManComicState.outgoingMultiplier` next to the shared overload):
+  a suited wearer's hit on a `Mob` whose `getTarget()` is not him (read at `ALLOW_DAMAGE`, before revenge targeting) is x2, once per
+  mob id per `AMBUSH_REARM_TICKS` (10 s; my call so the camo cannot make every hit an ambush). `withoutAmbush` switches it off for
+  the Takedown (its own x2) and the Phantom Strike.
+* **Half detection range:** `mixin.IronManMk5VisibilityMixin` scales `getVisibilityPercent` by `DETECTION_FACTOR` 0.5 for a suited
+  wearer looked at by a mob (vanilla's `TargetingConditions` multiplies the range by it). Revenge targeting is untouched.
+* **Active Camo:** as before (ambient Invisibility refreshed each tick, armour layers hidden by `HumanoidArmorLayerMixin`), but
+  `refusesTarget` now lets a mob within `CAMO_NOTICE_RANGE` 2 take the wearer, and the 5-tick shake keeps those. **What breaks it**
+  (`breakCamo`, 5 s, then it comes back while still on): the Repulsor Blast, the end of a Phantom Strike, Reactor Overload, and a hit
+  taken of `CAMO_BIG_HIT` 6+ (`AFTER_DAMAGE`). Everything else -- Air Repulsor, Takedown, Darts, Decoy, Dash, Scan, Jammer, Smoke,
+  plain melee -- keeps it (the old "any hit given or taken" rule is gone). Synced `mark_v/e1mk5_camo_on` = `Long.MAX_VALUE` lights
+  the HUD X box (cyan wash + CAMO tag).
+* **Air Repulsor:** a hit-scan along `EraOneMk34Access.along` (no beam broadcast), `RepulsorArm.pick` hand; FX are clear ripple rings
+  drawn only in the translucent pass (`IronManMk5Visuals`, no additive glow) + a few pale dust motes; breeze shot sound, quiet.
+* **Repulsor Blast:** `EraOneMk34Access.beam` with `BEAM_REPULSOR` + `IronManSounds.REPULSOR_BLAST` (the user's clip).
+* **Silent Takedown:** target within 3.5 (lock / crosshair, else a 35-degree cone); `behind` (> ~105 degrees off the body facing) or
+  `unaware` = 28; behind also `freeze` 40 ticks (the old sleeper's no-AI / no-target hold, `IronManMk5MobMixin`), never bosses.
+* **Silenced Darts:** no entity type -- virtual darts stepped in `EraOneMk5Stealth.tickDarts` (2.5 b/t, block clip, first harmable
+  thing within 0.3 of the segment, a faint dust trail, quiet arrow-hit tick). `hurtBurst` ignores i-frames so all three land.
+* **Holo Decoy:** `IronManHoloDecoyEntity.spawnWalking` -- the Mk II entity with a synced `STYLE` (`STYLE_STEALTH`) and a server-side
+  walk (`move(SELF, dir x 0.05)` each tick, facing the walk); `IronManHoloDecoyRenderer` draws style 1 with the Mk V suit skin
+  (`textures/armor/mark_v.png`, wide model) keeping its own shading with a cyan cast + a faint shimmering shell; cyan particles.
+  One stealth decoy per wearer (a new one vanishes the old). The Mk II's gold decoy is unchanged.
+* **Phantom Strike:** `phantomTargets` = live marks within 40 (else hostile mobs within 16), nearest 5. `startPhantom` stores home +
+  rotation; each step `besideSpot` tries behind, the diagonals, the sides, then the front (`fit` = no block collision, nudged up to
+  1 block) -- none fits = skipped; teleport facing the target, 20 via `withoutAmbush`, dust afterimage + reverse portal. Last hit ->
+  home `PHANTOM_RETURN_TICKS` later (if the body still fits there), invisibility dropped, `breakCamo`. Nothing to strike = refused.
+* **Shadow Dash:** destination = furthest fitting spot along the aim (grounded: never downward), covered by server teleports over
+  `DASH_TICKS` 4 (mobs never collide with players for `noCollision`, nothing is hit or pushed). Iron Man armour already takes no fall damage.
+* **Surveillance Scan:** `privateMark` all mobs 8 s + the 5 nearest `HeroTargets.isHostile` 15 s; marks are entity UUIDs in the state;
+  every 10 ticks a small red dust chevron over each, sent with `sendParticles(player, ...)` to the wearer alone; synced
+  `mark_v/e1mk5_marks` = live count for the HUD V box tag ("x3"). The sweep ring is the wearer's only (server particles + client ring).
+* **Signal Jammer:** a field at the cast spot. Every tick: hostile (`Enemy`), non-boss mobs inside lose their target / brain
+  ATTACK_TARGET; `refusesTarget` refuses any target for them, and refuses the owner / squadmates standing inside for any hostile;
+  projectiles owned by a non-boss `Mob` inside are discarded with a fizzle. Bosses: only their target is cleared once when it goes up
+  (the shared threat table may re-pick); they are never jammed and their shots never fizzle. Static particle shell, beacon hum.
+* **C key:** `e1mk5_smoke_pellet` HOLD, no kit cd / energy, in `IronManComicMoves.skipsEnergyGate`; `smokeOrOverload` / `cHoldTick`
+  (ticked by `EraOneMk5Stealth`) -- tap = `EraOneMk1Smoke.spawn` r 3 for 5 s (hidden inside: `IronManSmokeMobMixin`), hold 1 s =
+  `EraOneMk1Moves.reactorOverload` + `breakCamo`. HUD: the C cell fills over the hold, the overload cd on its lower bar, Alt row
+  "Smoke Pellet / hold: Reactor Overload". Shift+C (eject) unchanged.
+* **Poses** `IronManAbilityFx.MK5_*` 240-253 (`isMkFivePose`): client `IronManMk5Pose` (third person), `IronManMk5FirstPerson` +
+  `mixin.ItemInHandRendererIronManMk5Mixin` (empty main hand, not while invisible -- the camo's faint arm stays the gauntlet layer's),
+  `IronManMk5Visuals` (ripples, dash streak, camo sweep, decoy shimmer, private scan ring, jammer static, Blast muzzle ring; a
+  camouflaged wearer's FX at a third for others); the overload charge draws like the Mk I's.
+* **I page / Guidebook** (`IronManSuitPage`, built from the kit): the hold-C overload line, the pellet's own cd / energy, `TAP_LIKE_HOLDS`;
+  passive / HUD / tips rewritten.
+* **Removed:** Silenced Dart, Sleeper Dart, Shadow Strike, Light-Bend Blink, EMP, Radar, Thermal Vision, Silent Running (kit rows,
+  handlers, lang, the EMP / sleep freeze modes).
+* **Tests:** `EraOneMk5GameTests` (kit + energy + removed ids, ambush x2 only on unaware and only once, half detection via
+  `TargetingConditions`, Air Repulsor 6 keeps camo / Repulsor Blast 8 breaks it, Takedown 14 / 28 behind + stun / 28 unaware no
+  stun, Darts 3 x 4 + Slowness II + Weakness, decoy pulls aggro and walks while you stay put, Phantom Strike 20 to the 5 marked of 7
+  and home (own batch: the Scan's 40 blocks reach neighbouring tests), Shadow Dash through a mob keeping camo, camo drain / 2-block
+  notice / small vs big hit / overload breaks / dry ends, Jammer clears + refuses targets and fizzles a skeleton's arrow, Smoke Pellet
+  hides + hold-C overload with separate cooldowns). Vindicators (0 armour) so the numbers are exact.
 ## v0.17.7 -- Mark 3 flight (animations, thrusters, reactive repulsors)
 
 User: "Improve the flying animations for the mark 3 armour, make it look cool and immersive similar to how shazams feels, also make

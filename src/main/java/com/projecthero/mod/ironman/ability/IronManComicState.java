@@ -370,7 +370,9 @@ public final class IronManComicState {
 	public static float outgoingMultiplier(ServerPlayer attacker, LivingEntity target) {
 		// v0.16.7 Era I: an armed Reactor Overload (Mk I / Mk II) lands the next hit x2
 		// (v0.17.7 round 3: the Mk III's radar mark and Hover Lock bonuses went with those moves)
-		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target);
+		float era1 = com.projecthero.mod.ironman.ability.era1.EraOneMk12State.outgoingMultiplier(attacker, target)
+				// v0.17.7 (user) Mk V Stealth: Ambush -- the first hit on a mob that is not targeting you x2
+				* com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.ambushMultiplier(attacker, target);
 		Rt r = peek(attacker);
 		if (r == null) {
 			return era1;

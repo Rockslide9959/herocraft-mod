@@ -16,7 +16,7 @@ version), never release.
 | Mk II | `mark_1_v2` | Mk II Golden Avenger | 4500 (v0.17.7, was 850) | none -- takes the damage you take (v0.17.7, was 32%) | 800 | 1.5 | no sustained flight; v0.17.7 (user): X Jet Skates (toggle) + Shift+X Boot Jets; normal walking speed | +7 |
 | Mk III | `mark_iii` | Mk III Classic | 5000 (v0.17.7, was 1400) | none -- takes the damage you take (v0.17.7, was 38%) | 1200 | 2.0 | full flight (drains 2 energy/s, sprint-flight 4/s; v0.16.7 (user): was 6 / 12) | +8 |
 | Mk IV | `mark_4` | Mk IV Hydro | 1600 | 40% | 1200 | 2.0 | v0.17.7 (user): in water walks the seabed like land, sprint-swims fast, flies x1.6; perfect vision + unlimited air; on land 25% slower walk + lower jumps (flight unchanged); faceplate sealed | +6 |
-| Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept) | +6 |
+| Mk V | `mark_v` | Mk V Stealth | 500 | 15% | 1000 | 2.5 | v0.16.7 (user): full flight like the Mk III (2/s, sprint 4/s) on near-silent clear air jets; Shift+X Active Camo; silent (no steps / vibrations, kept); v0.17.7 moveset: Ambush x2 on unaware mobs, half detection range | +6 |
 
 Progression (Workbench order): Mk I -> Mk II (upgrade: a full Mk I + gold, as the current Mark 1 V2 upgrade) -> Mk III ->
 Mk IV -> Mk V. The later suits keep working exactly as they are for now and are renamed to their future-era names:
@@ -117,14 +117,28 @@ Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 | C | `sonar_ping` tap: mobs within 32 outlined 6 s (private) + ores within 16; cd 12, en 10 / hold 1 s `reactor_overload` x2 next hit; cd 20, en 50 | (eject) |
 
 ### Mk V Stealth (`mark_v`, ids `e1mk5_*`)
-| Key | Tap | Shift |
-|---|---|---|
-| R | `silenced_dart` 6 + Poison II 4 s + Slowness II 4 s; cd 1.5, en 20 | `sleeper_dart` mob sleeps 8 s (no AI; never bosses / players, a hit wakes it); cd 12, en 60 |
-| G | `silent_takedown` 15, x3 from behind / unaware; cd 4, en 40 | `shadow_strike` blink behind the target in 16 blocks + takedown hit; cd 10, en 80 |
-| X | `light_bend_blink` 8-block invisible dash; cd 5, en 50 | `active_camo` (v0.16.7 (user), replaced `silent_glide` once the Mk V flew) toggle: you AND the suit invisible (armour / GeckoLib suit hidden, faint first-person arm), mobs lose track and cannot target you; any hit given or taken breaks it for 5 s; 3 en/s; not while browned out; cd 1 |
-| Z | `emp` 10-block pulse: mobs stunned 3 s, drones / Ultron / sentries 6 s; cd 18, en 120 | `decoy` a hologram of you for 10 s that mobs target; cd 18, en 80 |
-| V | `radar` marks mobs within 32 for 8 s (private glow); cd 10, en 30 | `thermal_vision` see living things through walls 10 s (private); cd 16, en 60 |
-| C | `silent_running` toggle: mobs cannot pick you as a target until you attack (breaks for 5 s on attack), 5 en/s | (eject) |
+v0.17.7 (user-approved) moveset -- an infiltrator: weak repulsors, ambush power. Every number is a named constant in
+`EraOneMk5Moves`. Passives: silent (no steps / vibrations), quiet clear-air flight, **Ambush** (the first hit on a mob that is
+not targeting you x2, once per mob per 10 s; not on the Takedown / Phantom Strike), mobs notice you from **half** their normal range.
+
+| Key | Move | Numbers | Energy |
+|---|---|---|---|
+| R | `air_repulsor` Air Repulsor | 6, range 16, push back; quiet, no glow; keeps camo; random hand; cd 0.5 s | 4 |
+| Shift+R | `repulsor_blast` Repulsor Blast | 8, range 32, the user's repulsor blast sound; BREAKS camo; cd 3 s | 8 |
+| G | `silent_takedown` Silent Takedown | 14 at reach 3.5; 28 from behind or on an unaware mob (+2 s stun from behind); keeps camo; cd 6 s | 10 |
+| Shift+G | `silenced_darts` Silenced Darts | 3 darts x 4 (2.5 b/t, 32 blocks, 2-degree fan) + Slowness II 3 s + Weakness 3 s; keeps camo; cd 8 s | 10 |
+| Z | `decoy` Holo Decoy | 1 Mk V hologram, 8 s, walks along your look at 1 block/s; hostiles target it; cd 15 s | 15 |
+| Shift+Z | `phantom_strike` Phantom Strike (ULTIMATE) | invisible, a blink every 7 ticks to up to 5 Scan-marked targets (within 40; none = the 5 nearest hostiles within 16), 20 each (no ambush), then home; ~2 s; safe spots only (unreachable = skipped); breaks camo at the end; cd 60 s | 50 |
+| X | `shadow_dash` Shadow Dash | ~8 blocks along the aim over 4 ticks, through mobs (no hit / push); keeps camo; no fall damage; cd 3 s | 8 |
+| Shift+X | `active_camo` Active Camo (toggle) | invisible; mobs drop you and only notice you within 2 blocks; broken 5 s by the Repulsor Blast, the Phantom Strike's end, Reactor Overload or a hit of 6+; cd 1 s | 2/s |
+| V | `surveillance_scan` Surveillance Scan | private outlines on every mob within 40 for 8 s; the 5 nearest hostiles marked 15 s (private chevrons, HUD count); cd 12 s | 10 |
+| Shift+V | `signal_jammer` Signal Jammer | 6 s field, radius 8: hostiles inside lose their target and cannot take one, mob projectiles inside fizzle; bosses only lose their target once; cd 18 s | 20 |
+| C | `smoke_pellet` Smoke Pellet (tap) | a 5 s smoke cloud, radius 3 (the Mk I cloud + hide rule); own cd 12 s | 10 |
+| hold C | `reactor_overload` Reactor Overload | held 1 s: the next hit x2 (shared); breaks camo; own cd 20 s | 50 |
+| Shift+C | (eject) | unchanged | -- |
+
+Removed (v0.17.7): `silenced_dart`, `sleeper_dart`, `shadow_strike`, `light_bend_blink`, `emp`, `radar`, `thermal_vision`,
+`silent_running` (old cooldown keys expire; a binding resolves by slot).
 
 Reuse the existing comic move code wherever a move is the same idea (flamethrower, smoke, repel, brace, repulsor,
 charged repulsor, ground pound, dash, magnet pull, rocket skates, unibeam + sweep, missiles, tractor, torpedoes, depth

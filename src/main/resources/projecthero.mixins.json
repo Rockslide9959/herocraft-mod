@@ -91,6 +91,7 @@
 		"IronManStealthVibrationMixin",
 		"BlackPantherSilentPawsMixin",
 		"IronManMk5MobMixin",
+		"IronManMk5VisibilityMixin",
 		"IronManSmokeMobMixin",
 		"LivingEntityHydroWalkMixin",
 		"IronManTractorFlightKickMixin",

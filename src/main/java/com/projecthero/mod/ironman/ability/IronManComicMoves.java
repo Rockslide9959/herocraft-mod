@@ -90,7 +90,9 @@ public final class IronManComicMoves {
 				|| "e1mk3_oil_slick".equals(m.id())
 				// v0.17.7 (user): the Mk IV's C (tap Sonar Ping, hold Reactor Overload) pays inside; its Tractor Beam toggle checks
 				// its own energy on the latch, so the press that lets go always gets through
-				|| "e1mk4_sonar_ping".equals(m.id()) || "e1mk4_tractor_beam".equals(m.id());
+				|| "e1mk4_sonar_ping".equals(m.id()) || "e1mk4_tractor_beam".equals(m.id())
+				// v0.17.7 (user): the Mk V's C (tap Smoke Pellet, hold Reactor Overload) pays inside
+				|| "e1mk5_smoke_pellet".equals(m.id());
 	}
 
 	/** v0.16.7 (user): the Silver Centurion's C -- tap = Energy Shield, held 1 s = Overload Burst (own cooldowns / energy). */

@@ -286,6 +286,50 @@ public final class IronManAbilityFx {
 		return anim >= MK4_AIR_BLAST && anim <= MK4_OVERLOAD_CHARGE;
 	}
 
+	// v0.17.7 (user) Mk V Stealth moveset (ability.era1.EraOneMk5Moves): quiet, low, close -- client IronManMk5Pose /
+	// IronManMk5Visuals / IronManMk5FirstPerson. Ids 240+ (well clear of the other suits' blocks).
+	/** R Air Repulsor: a quick open-palm puff from the right hand (the left: {@link #MK5_AIR_REPULSOR_LEFT}). */
+	public static final int MK5_AIR_REPULSOR = 240;
+	public static final int MK5_AIR_REPULSOR_LEFT = 241;
+	/** Shift+R Repulsor Blast: a full palm snap with a kick (the left: {@link #MK5_BLAST_LEFT}). */
+	public static final int MK5_BLAST = 242;
+	public static final int MK5_BLAST_LEFT = 243;
+	/** G Silent Takedown: the left hand reaching, the right a downward chop to the neck. */
+	public static final int MK5_TAKEDOWN = 244;
+	/** Shift+G Silenced Darts: the right forearm levelled, wrist flicked three times. */
+	public static final int MK5_DARTS = 245;
+	/** Z Holo Decoy: the right hand sweeping out, projecting. */
+	public static final int MK5_DECOY = 246;
+	/** Shift+Z Phantom Strike: the strike between blinks (held while it runs). */
+	public static final int MK5_PHANTOM = 247;
+	/** X Shadow Dash: low, leaning, arms swept back. */
+	public static final int MK5_DASH = 248;
+	/** Shift+X Active Camo: both hands drawn down the chest (the light bending over the suit). */
+	public static final int MK5_CAMO = 249;
+	/** V Surveillance Scan: two fingers to the temple. */
+	public static final int MK5_SCAN = 250;
+	/** Shift+V Signal Jammer: the left palm up, a field spread from it. */
+	public static final int MK5_JAMMER = 251;
+	/** C Smoke Pellet: a pellet flicked down at the feet. */
+	public static final int MK5_SMOKE = 252;
+	/** hold C: the Reactor Overload charge (held). */
+	public static final int MK5_OVERLOAD_CHARGE = 253;
+	public static final int MK5_SHOT_TICKS = 8;
+	public static final int MK5_BLAST_TICKS = 10;
+	public static final int MK5_TAKEDOWN_TICKS = 12;
+	public static final int MK5_DARTS_TICKS = 12;
+	public static final int MK5_DECOY_TICKS = 14;
+	public static final int MK5_DASH_TICKS = 8;
+	public static final int MK5_CAMO_TICKS = 12;
+	public static final int MK5_SCAN_TICKS = 16;
+	public static final int MK5_JAMMER_TICKS = 16;
+	public static final int MK5_SMOKE_TICKS = 10;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk V moveset poses ({@link #MK5_AIR_REPULSOR}..{@link #MK5_OVERLOAD_CHARGE})? */
+	public static boolean isMkFivePose(int anim) {
+		return anim >= MK5_AIR_REPULSOR && anim <= MK5_OVERLOAD_CHARGE;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;

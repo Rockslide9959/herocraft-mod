@@ -14,9 +14,10 @@ import net.minecraft.world.entity.Mob;
 /**
  * v0.16.7 (user) Iron Man Era I Mk V Stealth, at the two mob choke points (the {@code MobMindLockMixin} pattern):
  * <ul>
- * <li>{@code setTarget}: a mob the Sleeper Dart put to sleep / the EMP shut down takes no target, and nothing picks a
- * wearer running Silent Running (until he attacks).</li>
- * <li>{@code serverAiStep}: a sleeping / shut-down mob skips its AI step entirely -- no goals, no pathing, no attacks.</li>
+ * <li>{@code setTarget} ({@link EraOneMk5Stealth#refusesTarget}, v0.17.7 moveset): a mob stunned by a Silent Takedown from behind
+ * takes no target; a hostile inside a Signal Jammer takes none (and nobody in the owner's squad inside one is taken); a wearer
+ * in Active Camo is only taken from within 2 blocks.</li>
+ * <li>{@code serverAiStep}: a stunned mob skips its AI step entirely -- no goals, no pathing, no attacks.</li>
  * </ul>
  */
 @Mixin(Mob.class)

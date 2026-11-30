@@ -664,20 +664,32 @@ public final class IronManHud {
 		boolean mk3Lit = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)
 				&& Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.oilSynced(state) >= com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MIN_TO_SPRAY;
+		// v0.17.7 (user) Mk V: the X box lit (a cold cyan wash + CAMO tag) while Active Camo is on; the V box shows how many
+		// Surveillance Scan marks are live (the Phantom Strike's targets)
+		boolean mk5 = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT.equals(suitId);
+		boolean mk5Camo = mk5 && o + 1 == 3 && com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.camoSynced(state);
+		int mk5Marks = mk5 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IV: the V box lit (an aqua wash + the hold distance, "12m") while the Tractor Beam holds something
 		float mk4Tractor = o + 1 == 5 && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
 		VanillaHudExtras.icon(s, i, new ItemStack(shown.icon()));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
-				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk4Tractor >= 0f) && !offline);
+				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f) && !offline);
 		if (mk3Lit && !offline) {
 			VanillaHudExtras.tint(s, i, 0x40A07838);
+		}
+		if (mk5Camo && !offline) {
+			VanillaHudExtras.tint(s, i, 0x3060D0FF);
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk5.camo_tag").getString());
 		}
 		if (mk4Tractor >= 0f && !offline) {
 			VanillaHudExtras.tint(s, i, 0x3060FFE0);
 			float shownDist = player instanceof net.minecraft.client.player.LocalPlayer lp
 					? com.projecthero.mod.client.ironman.IronManMk4TractorClient.distance(lp) : mk4Tractor;
 			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk4.tractor_tag", Math.round(Math.max(0f, shownDist))).getString());
+		}
+		if (mk5Marks > 0 && !offline) {
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk5.marks_tag", mk5Marks).getString());
 		}
 		if ((mk2Skates || mk2Light) && !offline) {
 			VanillaHudExtras.tint(s, i, mk2Skates ? 0x30FFC040 : 0x30FFF0B0);
@@ -777,11 +789,15 @@ public final class IronManHud {
 			boolean mk2 = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId);
 			// v0.17.7 (user): the Mk III's C too -- tap = Turbo Ram, hold 1 s = Reactor Overload
 			boolean mk3 = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId);
+			// v0.17.7 (user): the Mk V's C too -- tap = Smoke Pellet, hold 1 s = Reactor Overload
+			boolean mk5 = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT.equals(suitId);
 			// v0.17.7 (user): the Mk IV's C too -- tap = Sonar Ping, hold 1 s = Reactor Overload
 			boolean mk4 = com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId);
 			float otherFrac = 0f;
-			if (mk1 || mk2 || mk3 || mk4) {
-				String oKey = suitId + "/" + (mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_ID : mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_ID : mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
+			if (mk1 || mk2 || mk3 || mk4 || mk5) {
+				String oKey = suitId + "/" + (mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID
+						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_ID
+						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_ID : mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_ID
 						: com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID);
 				Long oAt = state.abilityReadyAt.get(oKey);
 				otherFrac = oAt != null && oAt > now ? cooldownFrac(oKey, oAt, now) : 0f;
@@ -794,6 +810,7 @@ public final class IronManHud {
 						: mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_HOLD_TICKS
 						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_HOLD_TICKS
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_HOLD_TICKS
+						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_HOLD_TICKS
 						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
 				hold(s, i, Math.min(1f, (now - cHeldSince) / (float) holdTicks));
 			}
@@ -814,6 +831,9 @@ public final class IronManHud {
 				: com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId) // v0.17.7 (user): Sonar Ping / hold Overload
 						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_ID))
+				: com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SUIT.equals(suitId) // v0.17.7 (user): Smoke Pellet / hold Overload
+						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
+								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID))
 				: Component.translatable(tap.nameKey());
 		// v0.17.7 (user): the Mk III's Shift+C folds it into a Stark attache case
 		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);
