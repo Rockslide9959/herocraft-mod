@@ -1,0 +1,162 @@
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ---- R: Air Repulsor -- quiet puffs into two husks (third person, then first person)
+		for (int k = 0; k < 2; k++) {
+			final boolean fp = k == 1;
+			at(t, () -> {
+				suit = "mark_v";
+				pitch = 4f;
+				headYaw = 0f;
+				server(mc, p -> {
+					reset(p);
+					husk(p, 0, 5, false);
+					husk(p, 1.5, 7, false);
+				});
+			});
+			at(t + 6, () -> {
+				if (fp) firstPerson(); else cam(-62f, 5.5f, 2.2f, 1.3f);
+			});
+			for (int i = 0; i < 3; i++) {
+				final int n = i;
+				at(t + 12 + i * 14, () -> {
+					headYaw = n == 2 ? 12f : 0f;
+					key(mc, "comic_r", false, true);
+				});
+				at(t + 13 + i * 14, () -> key(mc, "comic_r", false, false));
+			}
+			film(mc, fp ? "fp_air_repulsor" : "air_repulsor", t + 8, t + 64);
+			t += 68;
+		}
+		// ---- G: Silent Takedown from behind (the husk faces away), stunned
+		at(t, () -> {
+			pitch = 10f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 1.7, false).setYRot(0f);
+			});
+		});
+		at(t + 2, () -> server(mc, p -> {
+			for (var h : p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(6))) {
+				h.setYRot(0f);
+				h.setYBodyRot(0f);
+				h.setYHeadRot(0f);
+				h.yBodyRotO = 0f;
+			}
+		}));
+		at(t + 6, () -> cam(90f, 4.5f, 1.8f, 1.1f));
+		at(t + 14, () -> key(mc, "comic_g", false, true));
+		at(t + 15, () -> key(mc, "comic_g", false, false));
+		film(mc, "takedown_behind", t + 8, t + 50);
+		t += 54;
+		// ---- Shift+G: Silenced Darts at a husk 8 out (third person + first person)
+		for (int k = 0; k < 2; k++) {
+			final boolean fp = k == 1;
+			at(t, () -> {
+				pitch = 3f;
+				headYaw = 0f;
+				server(mc, p -> {
+					reset(p);
+					husk(p, 0, 8, false);
+				});
+			});
+			at(t + 6, () -> {
+				if (fp) firstPerson(); else cam(-70f, 5.0f, 2.0f, 1.3f);
+			});
+			at(t + 12, () -> key(mc, "comic_g", true, true));
+			at(t + 13, () -> key(mc, "comic_g", true, false));
+			film(mc, fp ? "fp_darts" : "darts", t + 8, t + 40);
+			t += 44;
+		}
+		// ---- Z: Holo Decoy walks off; two live husks go for it
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -6, 6, true);
+				husk(p, 6, 7, true);
+			});
+		});
+		at(t + 6, () -> cam(150f, 8.0f, 4.0f, 1.0f));
+		at(t + 14, () -> key(mc, "comic_z", false, true));
+		at(t + 15, () -> key(mc, "comic_z", false, false));
+		film(mc, "holo_decoy", t + 8, t + 150);
+		t += 154;
+		// ---- V then Shift+Z: Surveillance Scan marks, then the Phantom Strike through five husks and home
+		at(t, () -> {
+			pitch = 6f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -3, 4, false);
+				husk(p, 3, 4.5, false);
+				husk(p, -2, 8, false);
+				husk(p, 2.5, 9, false);
+				husk(p, 0, 12, false);
+				husk(p, 0, -14, false);
+			});
+		});
+		at(t + 6, () -> cam(180f, 10.0f, 6.0f, 0.5f));
+		at(t + 12, () -> key(mc, "comic_v", false, true));
+		at(t + 13, () -> key(mc, "comic_v", false, false));
+		film(mc, "scan", t + 8, t + 48);
+		at(t + 56, () -> camFixed(9.0, 6.0, -4.0, 0, 0.5, 7.0));
+		at(t + 62, () -> key(mc, "comic_z", true, true));
+		at(t + 63, () -> key(mc, "comic_z", true, false));
+		film(mc, "phantom_strike", t + 58, t + 110);
+		t += 114;
+		// ---- X: Shadow Dash straight through a husk
+		at(t, () -> {
+			pitch = 3f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 3.5, false);
+			});
+		});
+		at(t + 6, () -> camFixed(6.0, 2.4, 4.0, 0, 1.0, 4.0));
+		at(t + 14, () -> key(mc, "comic_x", false, true));
+		at(t + 15, () -> key(mc, "comic_x", false, false));
+		film(mc, "shadow_dash", t + 8, t + 40);
+		t += 44;
+		// ---- Shift+X: Active Camo on (the suit vanishes), a live husk loses you, then a Repulsor Blast breaks it
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, 0, 7, true);
+			});
+		});
+		at(t + 6, () -> cam(60f, 5.5f, 2.2f, 1.1f));
+		at(t + 20, () -> key(mc, "comic_x", true, true));
+		at(t + 21, () -> key(mc, "comic_x", true, false));
+		at(t + 80, () -> key(mc, "comic_r", true, true));
+		at(t + 81, () -> key(mc, "comic_r", true, false));
+		film(mc, "camo", t + 8, t + 120);
+		at(t + 124, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.shutDownForTests(p)));
+		t += 128;
+		// ---- Shift+V: Signal Jammer -- live husks close in, the field drops them
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			server(mc, p -> {
+				reset(p);
+				husk(p, -4, 4, true);
+				husk(p, 4, 4, true);
+				husk(p, 0, 6, true);
+			});
+		});
+		at(t + 6, () -> cam(200f, 12.0f, 7.0f, 0.5f));
+		at(t + 24, () -> key(mc, "comic_v", true, true));
+		at(t + 25, () -> key(mc, "comic_v", true, false));
+		film(mc, "jammer", t + 8, t + 130);
+		t += 134;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
