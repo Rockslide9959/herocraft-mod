@@ -36,6 +36,12 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 	 */
 	private static final String[] FLIGHT_BONES = { "arm_r", "arm_l", "thigh_r", "thigh_l" };
 	private static final String[] FOREARM_BONES = { "forearm_r", "forearm_l" };
+	/** v0.17.7: model instances mid Veronica build (render thread only; ids, not entities). */
+	private static final java.util.Set<Long> BUILDING = new java.util.HashSet<>();
+
+	private static boolean isShoulder(String bone) {
+		return "shoulder_l".equals(bone) || "shoulder_r".equals(bone);
+	}
 
 	@Override
 	public ResourceLocation getModelResource(T animatable) {
@@ -106,18 +112,43 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 		if (state.getData(DataTickets.ENTITY) instanceof net.minecraft.world.entity.player.Player player) {
 			HulkbusterVeronicaClient.BuildPose build = HulkbusterVeronicaClient.buildPose(player, state.getPartialTick());
 			if (build != null) {
+				BUILDING.add(instanceId);
 				for (int part = 0; part < com.projecthero.mod.ironman.HulkbusterParts.COUNT; part++) {
 					final float[] pos = build.pos[part];
 					final float[] rot = build.rot[part];
-					getBone(HulkbusterPartRender.rootBone(part)).ifPresent(b -> {
+					final String bone = HulkbusterPartRender.rootBone(part);
+					// v0.17.7: the shoulders are keyed by only a few clips (punches / grabs), so most frames GeckoLib leaves them
+					// at last frame's value -- a relative turn piled up every frame (the flight-arm bug). Build them from the rest pose.
+					final boolean unkeyed = isShoulder(bone);
+					getBone(bone).ifPresent(b -> {
 						b.setPosX(pos[0]);
 						b.setPosY(pos[1]);
 						b.setPosZ(pos[2]);
-						b.setRotX(b.getRotX() + rot[0]);
-						b.setRotY(b.getRotY() + rot[1]);
-						b.setRotZ(b.getRotZ() + rot[2]);
+						float bx = unkeyed ? b.getInitialSnapshot().getRotX() : b.getRotX();
+						float by = unkeyed ? b.getInitialSnapshot().getRotY() : b.getRotY();
+						float bz = unkeyed ? b.getInitialSnapshot().getRotZ() : b.getRotZ();
+						b.setRotX(bx + rot[0]);
+						b.setRotY(by + rot[1]);
+						b.setRotZ(bz + rot[2]);
 					});
 				}
+				return;
+			}
+		}
+		if (BUILDING.remove(instanceId)) {
+			// v0.17.7: the first frame after the build, put the never/rarely-keyed root bones back to their rest pose so no
+			// leftover offset from the last build frame sticks (head rotation is set absolutely above)
+			for (String bone : new String[] { "shoulder_l", "shoulder_r", "head" }) {
+				getBone(bone).ifPresent(b -> {
+					b.setPosX(b.getInitialSnapshot().getOffsetX());
+					b.setPosY(b.getInitialSnapshot().getOffsetY());
+					b.setPosZ(b.getInitialSnapshot().getOffsetZ());
+					if (isShoulder(bone)) {
+						b.setRotX(b.getInitialSnapshot().getRotX());
+						b.setRotY(b.getInitialSnapshot().getRotY());
+						b.setRotZ(b.getInitialSnapshot().getRotZ());
+					}
+				});
 			}
 		}
 	}
