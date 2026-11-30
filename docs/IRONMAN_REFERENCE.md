@@ -3248,7 +3248,10 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
   underwater; Harpoon reels a husk in, a ravager reels you, a block pulls you; Abyssal Crush 30 + falloff + Slowness III + cd,
   underwater drag; Hydro Jets land boost / water dash; Depth Dive 12 within 3; Ink Screen hides you + blinds; Tractor latch, clamp
   2..30, drain, BeamClash report, release + cd, items, squadmates, out-of-range release, held-player grace; Sonar marks + ores;
-  hold-C overload x2). `EraOneMk34GameTests` keeps the 22-move name / description check.
+  hold-C overload x2; the area moves run in batches of their own). `EraOneMk34GameTests` keeps the 22-move name / description check.
+* **Films:** `docs/screenshots/v0177/ironman_mk4/` (MP4 + frame sheet each: air blast, Pressure Cannon, Eel Lash on land + underwater,
+  Eel Discharge underwater, Harpoon, Abyssal Crush, Tractor Beam, Sonar Ping, seabed walking, first-person clear water, Hydro Jets
+  and Ink Screen underwater; harness `scratchpad/IronManMk4Harness.v0177.java.txt` + `scratchpad/v0177/im_mk4_*.js`, removed).
 
 ## v0.17.7 -- Mark 3 flight (animations, thrusters, reactive repulsors)
 

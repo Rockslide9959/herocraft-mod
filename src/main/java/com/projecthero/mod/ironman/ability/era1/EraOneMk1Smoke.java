@@ -319,9 +319,9 @@ public final class EraOneMk1Smoke {
 	}
 
 	private static final net.minecraft.core.particles.DustParticleOptions INK_BLACK = new net.minecraft.core.particles.DustParticleOptions(
-			new org.joml.Vector3f(0.02f, 0.02f, 0.04f), 3.5f);
+			new org.joml.Vector3f(0.02f, 0.02f, 0.04f), 1.4f);
 	private static final net.minecraft.core.particles.DustParticleOptions INK_BLUE = new net.minecraft.core.particles.DustParticleOptions(
-			new org.joml.Vector3f(0.04f, 0.06f, 0.2f), 3.0f);
+			new org.joml.Vector3f(0.04f, 0.06f, 0.2f), 1.2f);
 
 	/** The ink cloud's opening squirt: the whole cloud at once. */
 	private static void inkBurst(ServerLevel level, Cloud c) {
@@ -329,7 +329,7 @@ public final class EraOneMk1Smoke {
 		for (int i = 0; i < BURST_PUFFS * (c.wet ? 2 : 1); i++) {
 			Vec3 at = inkSpot(rnd, c);
 			level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 3, 0.4, 0.4, 0.4, 0.08);
-			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 2, 0.4, 0.3, 0.4, 0.0);
+			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 5, 0.45, 0.35, 0.45, 0.0);
 		}
 		IronManComicAccess.ring(level, c.centre.add(0, 0.6, 0), c.radius, ParticleTypes.SQUID_INK, 36);
 	}
@@ -339,7 +339,7 @@ public final class EraOneMk1Smoke {
 		int puffs = Math.max(1, Math.round((c.wet ? 8 : PUFFS_PER_TICK) * fade));
 		for (int i = 0; i < puffs; i++) {
 			Vec3 at = inkSpot(rnd, c);
-			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 2, 0.45, 0.35, 0.45, 0.0);
+			level.sendParticles(i % 2 == 0 ? INK_BLACK : INK_BLUE, at.x, at.y, at.z, 5, 0.5, 0.4, 0.5, 0.0);
 			if (i % 2 == 0) {
 				level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 1, 0.3, 0.3, 0.3, 0.02);
 			}

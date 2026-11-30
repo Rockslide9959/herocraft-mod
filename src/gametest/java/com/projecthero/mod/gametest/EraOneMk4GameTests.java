@@ -355,7 +355,8 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	// the big area moves get batches of their own, so they never reach a neighbouring test's mobs
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_discharge")
 	public void eelDischargeFourteenWithinFiveTenUnderwater(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity close = husk(h, p, 0, 3);
@@ -409,7 +410,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_crush", timeoutTicks = 80)
 	public void abyssalCrushThirtyAtTheCentreWithSlownessThree(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity close = husk(h, p, 0, 1.5);
@@ -430,7 +431,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_crush_wet", timeoutTicks = 60)
 	public void abyssalCrushUnderwaterIsTwelveAndDragsIn(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		water(h, p);

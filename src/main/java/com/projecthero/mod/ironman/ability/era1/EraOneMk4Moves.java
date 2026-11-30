@@ -456,7 +456,7 @@ public final class EraOneMk4Moves {
 		Vec3 from = cannonMuzzle(p);
 		airShot(p, from, CANNON_RANGE, CANNON_WIDTH, true, CANNON_DAMAGE * share, CANNON_KNOCK * share, CANNON_LIFT, BEAM_CANNON);
 		ServerLevel level = EraOneMk34Access.level(p);
-		level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, from.x, from.y, from.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.GUST_EMITTER_SMALL, from.x, from.y, from.z, 1, 0, 0, 0, 0);
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_CANNON_BLAST, IronManAbilityFx.MK4_BLAST_TICKS);
 		EraOneMk34Access.soundAt(level, from, SoundEvents.BREEZE_WIND_CHARGE_BURST, 1.3f, 0.6f + 0.2f * share);
 		EraOneMk34Access.soundAt(level, from, SoundEvents.WIND_CHARGE_BURST, 1.0f, 0.75f);

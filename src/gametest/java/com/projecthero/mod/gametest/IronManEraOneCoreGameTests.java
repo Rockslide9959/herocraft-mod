@@ -272,11 +272,11 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 			h.assertTrue(Math.abs(IronManEnergy.energy(p, id) - (500f - fly - sprint)) < 1e-3f, id + " sprint flight drains 4/s");
 			p.setSprinting(false);
 			if ("mark_4".equals(id)) {
-				// its land Slowness is for walking only: taking off drops the suit's own Slowness
-				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 20, 0,
-						true, false, false));
+				// v0.17.7 (user): its land penalty (25% slower walk, lower jumps -- no Slowness any more) is for walking only
 				com.projecthero.mod.ironman.IronManPassives.tick(p);
-				h.assertFalse(p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "no Hydro Slowness while flying");
+				h.assertTrue(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
+						.getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_hydro_land_walk")) == null
+						&& !p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "no Hydro land penalty while flying");
 			}
 			IronManEnergy.setEnergy(p, id, 0.05f);
 			IronManEnergy.flightDrainTick(p, suit);
