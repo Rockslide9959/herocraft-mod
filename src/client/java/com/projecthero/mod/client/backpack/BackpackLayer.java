@@ -75,10 +75,6 @@ public class BackpackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		if (com.projecthero.mod.powerarmour.PowerArmour.state(p) != null) {
 			return true; // inside the Power Armour (a mech drawn over a hidden body; its back modules dock on the suit)
 		}
-		if (!p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_BACK_PACK, "").isEmpty()
-				&& !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem)) {
-			return true;
-		}
 		return com.projecthero.mod.client.ironman.IronManPortableClient.form(p) != null;
 	}
 

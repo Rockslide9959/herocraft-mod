@@ -115,8 +115,10 @@ public final class IronManSuits {
 			.altitudeCeiling(320.0)
 			.ceilingFreeze()
 			.targetScanRange(40.0)
-			.suitUp(SuitUpType.SUITCASE_MOVIE)
-			.summon(SummonType.SUITCASE_ITEM)
+			// v0.17.7 (user): the old briefcase is gone (the Mk VI's Suitcase is the attache fold now) -- called and put on like the
+			// other Era II suits
+			.suitUp(SuitUpType.MECHANICAL_REMOTE)
+			.summon(SummonType.FLYING_SET)
 			.blueprint(IronManItems.MARK_2_BLUEPRINT)
 			.build());
 

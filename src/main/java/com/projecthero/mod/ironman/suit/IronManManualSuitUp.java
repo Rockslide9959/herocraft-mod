@@ -940,8 +940,6 @@ public final class IronManManualSuitUp {
 		Schedule sch = schedule(kind, mask);
 		s.transitionSuit = suit.id();
 		s.transitionUp = true;
-		s.transitionToCase = false;
-		s.transitionFromCase = false;
 		s.transitionBracelet = false;
 		s.transitionManual = kind + 1;
 		s.transitionPlan = mask;

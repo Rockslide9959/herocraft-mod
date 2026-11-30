@@ -264,54 +264,6 @@ public class IronManSuitUpV01421GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void markVCaseHoldsTheRealSuitBothWays(GameTestHelper h) {
-		ServerPlayer p = player(h);
-		for (ArmorItem.Type t : TYPES) {
-			p.setItemSlot(IronManSuitUpManager.slotFor(t), marked(h, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT, t));
-		}
-		h.assertTrue(IronManSuitUpManager.beginSuitDownToCase(p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT), "fold into the case");
-		runSequence(p);
-		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "the suit is folded away");
-		int caseIdx = -1;
-		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-			if (p.getInventory().getItem(i).is(IronManItems.MARK_V_SUITCASE)) {
-				h.assertTrue(caseIdx < 0, "exactly one case");
-				caseIdx = i;
-			}
-		}
-		h.assertTrue(caseIdx >= 0, "the case is in the inventory");
-		ItemStack caseStack = p.getInventory().getItem(caseIdx);
-		var slots = SuitcaseContents.read(caseStack);
-		for (int i = 0; i < 4; i++) {
-			h.assertTrue(isMarked(h, slots.get(i), com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT, TYPES[i]), "the case holds the real " + TYPES[i].getName());
-		}
-
-		h.assertTrue(IronManSuitUpManager.beginSuitUpFromCase(p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT), "unfold from the case");
-		runSequence(p);
-		assertWornMarked(h, p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT);
-		h.assertTrue(p.getInventory().countItem(IronManItems.MARK_V_SUITCASE) == 0, "the emptied case is used up");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void legacyCaseStillUnfoldsButAnEmptyOneDoesNot(GameTestHelper h) {
-		ServerPlayer p = player(h);
-		ItemStack empty = new ItemStack(IronManItems.MARK_V_SUITCASE);
-		SuitcaseContents.write(empty, net.minecraft.core.NonNullList.withSize(4, ItemStack.EMPTY));
-		p.getInventory().add(empty);
-		h.assertFalse(IronManSuitUpManager.beginSuitUpFromCase(p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT),
-				"an emptied (modern) case must never conjure a free suit");
-		p.getInventory().clearContent();
-
-		p.getInventory().add(new ItemStack(IronManItems.MARK_V_SUITCASE)); // crafted / creative / pre-0.14.21
-		h.assertTrue(IronManSuitUpManager.beginSuitUpFromCase(p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT), "a legacy case still unfolds");
-		runSequence(p);
-		h.assertTrue(IronManArmor.wearingFullSuit(p, com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRIEFCASE_SUIT), "into a whole Mark 2 (v0.16.1: the briefcase suit)");
-		h.assertTrue(p.getInventory().countItem(IronManItems.MARK_V_SUITCASE) == 0, "and is used up");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
 	public void returnQueueKeepsTheRealStacksThroughSaveAndLoad(GameTestHelper h) {
 		var ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
 		List<ItemStack> stacks = new ArrayList<>();
@@ -445,8 +397,9 @@ public class IronManSuitUpV01421GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void deadMark42And50CodeIsGone(GameTestHelper h) {
 		// v0.15.4: + BRACELET_QUICK (the Mark 7 with the Colantotte Bracelets)
-		h.assertTrue(SuitUpType.values().length == 4, "only MECHANICAL_REMOTE, SUITCASE_MOVIE, REMOTE_AUTOMATED, BRACELET_QUICK");
-		h.assertTrue(SummonType.values().length == 3, "only FLYING_SET, TRACKING_POD, SUITCASE_ITEM remain");
+		// v0.17.7 (user): SUITCASE_MOVIE / SUITCASE_ITEM went with the briefcase
+		h.assertTrue(SuitUpType.values().length == 3, "only MECHANICAL_REMOTE, REMOTE_AUTOMATED, BRACELET_QUICK");
+		h.assertTrue(SummonType.values().length == 2, "only FLYING_SET, TRACKING_POD remain");
 		h.assertTrue(BuiltInRegistries.ITEM.containsKey(com.projecthero.mod.ProjectHeroMod.id("modular_armor_controller"))
 				&& BuiltInRegistries.ITEM.containsKey(com.projecthero.mod.ProjectHeroMod.id("nanotech_matrix")),
 				"the dead items stay registered so old worlds keep them");

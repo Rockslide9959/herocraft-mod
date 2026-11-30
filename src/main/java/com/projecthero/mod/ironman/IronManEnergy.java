@@ -334,7 +334,7 @@ public final class IronManEnergy {
 	public static void stampStack(net.minecraft.world.item.ItemStack stack, float energy, float integrity) {
 		String suitId = stack.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a ? a.suitId() : null;
 		if (suitId == null) {
-			// v0.16.7 (user) Era II: a packed form (briefcase, backpack, heat case, Hulkbuster Uplink) carries its suit's charge
+			// v0.16.7 (user) Era II: a packed form (v0.17.7: only the Hulkbuster Uplink is left) carries its suit's charge
 			com.projecthero.mod.ironman.suit.PortableForm form = com.projecthero.mod.ironman.suit.PortableForms.byItem(stack.getItem());
 			suitId = form == null ? null : form.suitId();
 		}

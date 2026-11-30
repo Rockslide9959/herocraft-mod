@@ -131,7 +131,7 @@ public final class IronManSuitCall {
 	 * Glasses on. Without them nothing happens (silent, v0.15.7).
 	 */
 	public static void unsuitedC(ServerPlayer player) {
-		// v0.16.7 (user) Era II: C with a packed suit (the Mk VI briefcase ...) deploys it -- first, before the other C actions
+		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
 		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player))) {
 			return;
 		}
@@ -407,9 +407,6 @@ public final class IronManSuitCall {
 		suits.sort(java.util.Comparator.comparingInt(IronManSuit::progressionIndex)); // v0.16.7: the Era I order
 		for (IronManSuit suit : suits) {
 			String suitId = suit.id();
-			if (suit.summonType() == SummonType.SUITCASE_ITEM) {
-				continue; // v0.14.29: the Mark V suits up only from its suitcase (right-click), never from C / the picker
-			}
 			if (suit.eraOne()) {
 				continue; // v0.16.7 (user): an Era I suit is never called or put on by C -- only a Stark Gantry fits it
 			}
@@ -492,12 +489,11 @@ public final class IronManSuitCall {
 		if (pick != null) {
 			return orbitalDrop(player, IronManSuits.byId(pick.suitId())) || IronManSuitUpManager.beginSuitUp(player, pick.suitId(), true); // v0.15.11: by hand
 		}
-		// v0.14.29: the Mark V suitcase is no longer deployed by C -- only by right-clicking the case
 		String partial = null;
 		int best = 0;
 		for (IronManSuit suit : IronManSuits.all()) {
-			if (suit.summonType() == SummonType.SUITCASE_ITEM || suit.eraOne()) {
-				continue; // v0.14.29: never by C (v0.16.7: nor an Era I suit -- Stark Gantry only)
+			if (suit.eraOne()) {
+				continue; // v0.16.7: never an Era I suit by C -- Stark Gantry only
 			}
 			int n = 0;
 			for (ArmorItem.Type type : TYPES) {

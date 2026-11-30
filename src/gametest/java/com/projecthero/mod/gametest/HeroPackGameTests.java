@@ -1715,12 +1715,12 @@ public class HeroPackGameTests implements FabricGameTest {
 			helper.assertTrue(java.util.Objects.equals(mv.abilityInSlot(s), m2.abilityInSlot(s)),
 					"mark_v slot " + s + " must match Mark 2 (both carry the comic kit + C store)");
 		}
-		helper.assertTrue(mv.suitUpType() != com.projecthero.mod.ironman.suit.SuitUpType.SUITCASE_MOVIE
-				&& mv.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
+		helper.assertTrue(mv.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
 				"mark_v is a normal flying-set suit now");
-		helper.assertTrue(m2.suitUpType() == com.projecthero.mod.ironman.suit.SuitUpType.SUITCASE_MOVIE
-				&& m2.summonType() == com.projecthero.mod.ironman.suit.SummonType.SUITCASE_ITEM,
-				"the Mark 2 is the briefcase suit");
+		// v0.17.7 (user): the briefcase is gone -- the Mk VI (mark_2) is called and put on like the other Era II suits
+		helper.assertTrue(m2.suitUpType() == com.projecthero.mod.ironman.suit.SuitUpType.MECHANICAL_REMOTE
+				&& m2.summonType() == com.projecthero.mod.ironman.suit.SummonType.FLYING_SET,
+				"the Mk VI is a normal flying-set suit now (no briefcase)");
 		helper.succeed();
 	}
 
@@ -2021,9 +2021,6 @@ public class HeroPackGameTests implements FabricGameTest {
 						id + " " + type + " must require the Tony Stark power to craft");
 			}
 		}
-		helper.assertTrue(com.projecthero.mod.ironman.IronManCrafting.requiresTonyStark(
-				new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MARK_V_SUITCASE)),
-				"the Mark V suitcase is a suit and must be gated");
 
 		// ...but the pre-power build-up is deliberately left open, above all the Arc Reactor, which is
 		// what grants the power in the first place. Gating it would make the tree unreachable.
