@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:moon_rock"
+    }
+  },
+  "result": {
+    "id": "projecthero:polished_moon_rock",
+    "count": 4
+  }
+}

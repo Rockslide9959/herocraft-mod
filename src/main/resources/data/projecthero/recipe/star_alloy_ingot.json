@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:meteoric_iron_ingot"
+    },
+    {
+      "item": "projecthero:meteoric_iron_ingot"
+    },
+    {
+      "item": "projecthero:stardust"
+    },
+    {
+      "item": "projecthero:stardust"
+    },
+    {
+      "item": "projecthero:martian_iron_ingot"
+    }
+  ],
+  "result": {
+    "id": "projecthero:star_alloy_ingot",
+    "count": 1
+  }
+}

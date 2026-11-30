@@ -1,0 +1,11 @@
+{
+  "type": "projecthero:icy_moon",
+  "generator": {
+    "type": "projecthero:planet",
+    "planet": "icy_moon",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:icy_moon"
+    }
+  }
+}

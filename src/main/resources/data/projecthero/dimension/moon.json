@@ -1,0 +1,11 @@
+{
+  "type": "projecthero:moon",
+  "generator": {
+    "type": "projecthero:planet",
+    "planet": "moon",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:moon"
+    }
+  }
+}

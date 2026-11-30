@@ -1,0 +1,10 @@
+{
+  "type": "projecthero:space",
+  "generator": {
+    "type": "projecthero:space",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:space"
+    }
+  }
+}
