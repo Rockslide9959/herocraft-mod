@@ -109,7 +109,7 @@ public final class EraOneMk7Moves {
 	public static final String REPULSOR_ID = "e2mk7_repulsor";
 	public static final float REPULSOR_DAMAGE = 17f;
 	/** v0.17.7 Mk VII round (user): 0.3 s (was 0.5 s). */
-	public static final int REPULSOR_COOLDOWN_TICKS = 6;
+	public static final int REPULSOR_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s for the Mk VI and up
 	public static final float REPULSOR_ENERGY = 12f;
 	public static final double REPULSOR_RANGE = 40.0;
 	public static final double REPULSOR_KNOCK = 0.7;
