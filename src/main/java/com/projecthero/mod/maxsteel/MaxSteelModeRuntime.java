@@ -48,6 +48,9 @@ public final class MaxSteelModeRuntime {
 			case SPEED -> MaxSteelConfig.SPEED_DRAIN_PER_SEC / 20f;
 			case STEALTH -> MaxSteelConfig.STEALTH_DRAIN_PER_SEC / 20f;
 			case FLIGHT -> MaxSteelFlight.drainPerTick(player);
+			case CANNON -> MaxSteelConfig.CANNON_MODE_DRAIN_PER_SEC / 20f;
+			case SPIKE -> MaxSteelConfig.SPIKE_DRAIN_PER_SEC / 20f;
+			case SCUBA -> MaxSteelConfig.SCUBA_DRAIN_PER_SEC / 20f;
 			default -> 0f;
 		};
 	}

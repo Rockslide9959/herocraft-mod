@@ -76,6 +76,26 @@ public final class MaxSteelModes {
 		return true;
 	}
 
+	/**
+	 * v0.17.7 revamp: the Turbo Mode wheel picked {@code mode}. Unsuited, the suit forms straight into it (Base = a plain Go Turbo);
+	 * suited, it switches (the mode you are already in does nothing -- the wheel never toggles you out by accident).
+	 */
+	public static boolean select(ServerPlayer player, MaxSteelMode mode) {
+		MaxSteelState s = MaxSteel.state(player);
+		if (!s.transformed && !MaxSteelTransform.isAnimating(s)) {
+			return mode == MaxSteelMode.BASE ? MaxSteelTransform.beginSuitUp(player, false)
+					: MaxSteelTransform.beginSuitUpIntoMode(player, mode);
+		}
+		if (s.transformDir != MaxSteelState.DIR_IDLE || s.modeEnum() == mode) {
+			return false;
+		}
+		if (mode == MaxSteelMode.BASE) {
+			exitToBase(player, true);
+			return true;
+		}
+		return toggle(player, mode, MaxSteelTransform.activationCost(mode));
+	}
+
 	/** Drop back to Base Mode, ending the current mode's effects. */
 	public static void exitToBase(ServerPlayer player, boolean flourish) {
 		MaxSteelMode was = MaxSteel.mode(player);
@@ -117,6 +137,7 @@ public final class MaxSteelModes {
 	}
 
 	private static void clearModeEffects(ServerPlayer player) {
+		MaxSteelKit.onModeChange(player); // v0.17.7 revamp: brace, locks, swings, the cannonball...
 		MaxSteelFlight.forceStop(player, true);
 		MaxSteelStealth.forceStop(player);
 		MaxSteelSpeed.forceStop(player);
@@ -124,6 +145,7 @@ public final class MaxSteelModes {
 
 	/** Remove every mode side effect -- suit-down, energy depletion, death, respawn, logout, power loss. */
 	public static void clearAll(ServerPlayer player) {
+		MaxSteelKit.onModeChange(player);
 		MaxSteelAttributes.clearAll(player);
 		MaxSteelFlight.forceStop(player, false);
 		MaxSteelStealth.forceStop(player);
