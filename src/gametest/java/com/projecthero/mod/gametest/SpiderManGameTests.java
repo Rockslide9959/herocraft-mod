@@ -556,6 +556,9 @@ public class SpiderManGameTests implements FabricGameTest {
 		Zombie z = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(1.5, 2.0, 3.5));
 		z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100.0);
 		z.setHealth(100f);
+		// it already knows he's there: a no-AI zombie that never saw him is "unaware", and SpiderStealth's ambush would add
+		// its +50% on top of the first hit (that bonus has its own tests)
+		z.setLastHurtByMob(player);
 		float before = z.getHealth();
 		com.projecthero.mod.hero.power.AbilityHelpers.hurt(player, z, m.uppercut.damage);
 		float lost = before - z.getHealth();

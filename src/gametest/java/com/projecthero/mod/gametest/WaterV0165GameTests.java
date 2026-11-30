@@ -434,7 +434,9 @@ public class WaterV0165GameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - base) < 1e-3, "no melee bonus on land");
 		setInWater(p, true);
 		tick(p, 1);
-		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - base - 6.0) < 1e-3, "+6 melee in water");
+		// v0.17.7 City tier: +10 (an 11 bare-handed swing; was +6)
+		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - base - WaterHandlers.AQUATIC_MELEE) < 1e-3,
+				"+10 melee in water, got +" + (p.getAttributeValue(Attributes.ATTACK_DAMAGE) - base));
 		helper.assertTrue(p.hasEffect(MobEffects.NIGHT_VISION), "night vision underwater");
 		setInWater(p, false);
 		press(p, 6);

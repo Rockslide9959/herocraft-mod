@@ -490,8 +490,13 @@ public final class SpinMoves {
 				SpinMarks.spin(t, SpinConfig.SPIN_TICKS);
 			}
 		}
-		SteelBallEntity.launch(p, i, SteelBallEntity.MODE_PIERCE, look.scale(SpinConfig.BALL_SPEED * 1.8), end, false,
+		SteelBallEntity golden = SteelBallEntity.launch(p, i, SteelBallEntity.MODE_PIERCE, look.scale(SpinConfig.BALL_SPEED * 1.8), end, false,
 				SpinConfig.GOLDEN_RANGE, true);
+		if (golden != null) {
+			for (LivingEntity t : line) {
+				golden.alreadyStruck(t); // the line took its damage already: the ball coming back down it passes them by
+			}
+		}
 		fx(p, new SpinFxPayload(SpinFxPayload.GOLDEN_LINE, -1, Spin.handPos(p), end, 10, perfect, new int[0])); // fades over 0.5 s
 		Spin.sound(p, SpinSounds.GOLDEN_RELEASE, perfect ? 1.0f : 0.8f, perfect ? 1.25f : 1.0f);
 		if (perfect) {
@@ -538,8 +543,11 @@ public final class SpinMoves {
 		Vec3 from = Spin.handPos(p);
 		Vec3 dir = to.subtract(from);
 		double dist = Math.max(0.5, dir.length());
-		SteelBallEntity.launch(p, i, SteelBallEntity.MODE_BREAKER, dir.normalize().scale(Math.max(SpinConfig.BALL_SPEED, dist / SpinConfig.BREAKER_STRIKE_DELAY)),
+		SteelBallEntity ball = SteelBallEntity.launch(p, i, SteelBallEntity.MODE_BREAKER, dir.normalize().scale(Math.max(SpinConfig.BALL_SPEED, dist / SpinConfig.BREAKER_STRIKE_DELAY)),
 				to, false, SpinConfig.BREAKER_RANGE + 2, true);
+		if (ball != null) {
+			ball.alreadyStruck(t); // the figure strikes it; the ball turning back from inside it must not add a 12 on top
+		}
 		STRIKES.put(p.getUUID(), new Strike(t, Spin.now(p) + SpinConfig.BREAKER_STRIKE_DELAY));
 		fx(p, new SpinFxPayload(SpinFxPayload.BREAKER, t.getId(), from, to, SpinConfig.BREAKER_STRIKE_DELAY, true, new int[0]));
 		Spin.sound(p, SpinSounds.BALL_BREAKER, 1.0f, 1.0f);

@@ -468,6 +468,10 @@ public class OmnitrixCannonboltGameTests implements FabricGameTest {
 		for (int i = 0; i + 1 < marks.size(); i++) {
 			helper.assertTrue(marks.get(i).distanceToSqr(p) <= marks.get(i + 1).distanceToSqr(p), "the nearest first");
 		}
+		// v0.17.7: most of these stand far outside the 8x8 test box, so the test's own clean-up never removes them; left behind
+		// (persistent, no AI) they became Rampage marks for the next batch's test at the same spot ("still rolling")
+		near.forEach(Zombie::discard);
+		high.discard();
 		helper.succeed();
 	}
 
@@ -477,7 +481,7 @@ public class OmnitrixCannonboltGameTests implements FabricGameTest {
 		ServerPlayer p = cannonbolt(helper);
 		java.util.List<Zombie> marks = new java.util.ArrayList<>();
 		for (int i = 0; i < 5; i++) {
-			marks.add(zombie(helper, i % 2 == 0 ? 1.5 : 6.5, 2, 4 + i));
+			marks.add(zombie(helper, i % 2 == 0 ? 1.5 : 6.5, 2, 3 + i)); // z 3..7: inside the box (z 8 is the barrier wall)
 		}
 		tap(p, AbilitySlot.SLOT_5, false);
 		tap(p, AbilitySlot.SLOT_1, true);
@@ -500,29 +504,43 @@ public class OmnitrixCannonboltGameTests implements FabricGameTest {
 	}
 
 	/** v0.17.2 round 3: the Z move rebounds off its mark three times, 12, 12 and 17. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120, batch = "omnitrixcannonbolt_rebound") // its own batch: the mark is the nearest enemy within 24, other tests' mobs too
 	public void theReboundStrikeHitsThreeTimes(GameTestHelper helper) {
 		ServerPlayer p = cannonbolt(helper);
-		Zombie z = zombie(helper, 3.5, 2, 8);
+		// v0.17.7: inside the arena (z 7), not at z 8 -- that is the barrier wall around EMPTY_STRUCTURE, where the zombie
+		// suffocated: 1 damage every half second plus the hurt window it opened swallowed or shrank the rebound hits, so the
+		// total wandered from run to run (0, 13.6, 68.9 left of 100 on CI)
+		Zombie z = zombie(helper, 3.5, 2, 7);
 		z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100.0);
 		z.setHealth(100f);
 		p.setXRot(0f);
 		tap(p, AbilitySlot.SLOT_4, false);
 		helper.assertTrue(CannonboltKit.ball(p), "Z curls him up");
+		java.util.List<Float> hits = new java.util.ArrayList<>();
+		float[] last = { 100f };
 		helper.onEachTick(() -> {
 			if (p.getY() > helper.absoluteVec(new Vec3(0, 2, 0)).y + 0.01 || p.getDeltaMovement().y > 0) {
 				p.setDeltaMovement(p.getDeltaMovement().add(0, -0.08, 0)); // the client's gravity
 			}
 			roll(p);
+			if (z.getHealth() < last[0] - 0.01f) {
+				hits.add(last[0] - z.getHealth());
+			}
+			last[0] = z.getHealth();
 		});
+		// each hit's own size (12, 12, 17 less a zombie's 2 armour), not the total
+		float k = 1f - 0.4f / 25f;
 		helper.succeedWhen(() -> {
 			helper.assertFalse(CannonboltKit.moving(p), "still rebounding");
-			helper.assertTrue(Math.abs(z.getHealth() - 59f) < 1.2f, "12 + 12 + 17, less a zombie's bit of armour: " + z.getHealth());
+			helper.assertTrue(hits.size() == CannonboltKit.REBOUND_HITS, "three rebounds, got " + hits);
+			helper.assertTrue(Math.abs(hits.get(0) - CannonboltKit.REBOUND_DAMAGE * k) < 0.6f
+					&& Math.abs(hits.get(1) - CannonboltKit.REBOUND_DAMAGE * k) < 0.6f
+					&& Math.abs(hits.get(2) - CannonboltKit.REBOUND_LAST_DAMAGE * k) < 0.6f, "12, 12, 17 less a zombie's bit of armour: " + hits);
 		});
 	}
 
 	/** Shift+Z: dash at the target for 30, up, and down on it for another 30; 80% less damage until he lands. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200, batch = "omnitrixcannonbolt_ultimate") // its own batch, as above
 	public void ultimateDashesThenSlams(GameTestHelper helper) {
 		ServerPlayer p = cannonbolt(helper);
 		CannonboltKit kit = (CannonboltKit) Aliens.kit(CannonboltKit.ID);
