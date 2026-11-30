@@ -141,6 +141,27 @@ public class AresColossusGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aresArenaMarkerOpensTheChamberAndRaisesIt(GameTestHelper h) {
+		ServerLevel level = h.getLevel();
+		BlockPos marker = h.absolutePos(new BlockPos(4, 2, 4));
+		for (int dy = 0; dy <= 3; dy++) {
+			level.setBlock(marker.offset(2, dy, 0), net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS.defaultBlockState(), 3);
+			level.setBlock(marker.offset(-2, dy, 0), com.projecthero.mod.space.SpaceBlocks.MARTIAN_ROCK_BRICKS.defaultBlockState(), 3);
+		}
+		level.setBlock(marker.offset(0, -1, 0), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+		AresColossusEntity e = AresArena.openChamber(level, marker);
+		h.assertTrue(e != null && e.dormant() && e.home().equals(marker), "a dormant Colossus kneels on the marker, its home there");
+		h.assertTrue(level.getBlockState(marker.offset(2, 1, 0)).isAir() && level.getBlockState(marker.offset(-2, 3, 0)).isAir(), "the chamber crumbles");
+		h.assertFalse(level.getBlockState(marker.offset(0, -1, 0)).isAir(), "the floor below stays");
+		e.discard();
+		int guards = AresArena.guardCrew(level, marker.offset(0, 1, 0), null);
+		var pirates = level.getEntitiesOfClass(com.projecthero.mod.space.mob.SpacePirateEntity.class, new net.minecraft.world.phys.AABB(marker).inflate(6));
+		h.assertTrue(guards == AresArena.OUTPOST_GUARDS && pirates.size() >= guards, "the outpost marker launches its guard crew");
+		pirates.forEach(net.minecraft.world.entity.Entity::discard);
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void aresDropsItsCoreAndLoot(GameTestHelper h) {
 		AresColossusEntity e = colossus(h);

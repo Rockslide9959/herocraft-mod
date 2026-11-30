@@ -7,8 +7,12 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.structure.SpacePads;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -20,11 +24,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * v0.17.7 space travel: the chunk generator of the three surface dimensions ({@code "type": "projecthero:planet"}, with
@@ -60,6 +66,9 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 			long seed = rs.getOrCreateRandomFactory(ProjectHeroMod.id("space_terrain_" + planet.id)).at(0, 0, 0).nextLong();
 			t = new PlanetTerrain(planet, seed);
 			terrain = t;
+			if (biomeSource instanceof PlanetBiomeSource pbs) {
+				pbs.bind(t);
+			}
 		}
 		return t;
 	}
@@ -69,28 +78,84 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 		return CODEC;
 	}
 
+	/** The terrain for this world's seed, and the biome source bound to it, before structures look for a spot. */
+	@Override
+	public void createStructures(RegistryAccess access, ChunkGeneratorStructureState state, StructureManager structures, ChunkAccess chunk,
+			StructureTemplateManager templates) {
+		terrain(state.randomState());
+		super.createStructures(access, state, structures, chunk, templates);
+	}
+
+	@Override
+	public CompletableFuture<ChunkAccess> createBiomes(RandomState rs, Blender blender, StructureManager structures, ChunkAccess chunk) {
+		terrain(rs);
+		return super.createBiomes(rs, blender, structures, chunk);
+	}
+
 	@Override
 	public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState rs, StructureManager structures, ChunkAccess chunk) {
 		PlanetTerrain t = terrain(rs);
 		int minY = chunk.getMinBuildHeight();
 		int maxY = chunk.getMaxBuildHeight() - 1;
 		ChunkPos cp = chunk.getPos();
+		List<SpacePads.Pad> pads = SpacePads.near(structures, cp);
 		Heightmap ocean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
 		Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+		BlockState[] col = new BlockState[maxY - minY + 1];
 		for (int lx = 0; lx < 16; lx++) {
 			for (int lz = 0; lz < 16; lz++) {
 				int x = cp.getMinBlockX() + lx, z = cp.getMinBlockZ() + lz;
-				int top = Math.min(maxY, t.surfaceHeight(x, z));
+				PlanetTerrain.Column c = t.column(x, z);
+				if (!pads.isEmpty() && SpacePads.touches(pads, x, z, 0)) {
+					c.height = SpacePads.apply(pads, x, z, c.height);
+					c.spire = 0;
+					c.vent = false;
+				}
+				int top = Math.min(maxY, c.top());
+				java.util.Arrays.fill(col, null);
+				t.fillColumn(x, z, c, minY, top, col);
+				if (c.vent && top > minY) {
+					col[top - minY] = SpaceBlocks.CRYO_GEYSER.defaultBlockState();
+					CompoundTag be = new CompoundTag();
+					be.putString("id", "DUMMY");
+					be.putInt("x", x);
+					be.putInt("y", top);
+					be.putInt("z", z);
+					chunk.setBlockEntityNbt(be);
+				}
 				for (int y = minY; y <= top; y++) {
-					BlockState s = t.blockAt(x, y, z, top, minY);
-					LevelChunkSection sec = chunk.getSection(chunk.getSectionIndex(y));
-					sec.setBlockState(lx, y & 15, lz, s, false);
-					ocean.update(lx, y, lz, s);
-					surface.update(lx, y, lz, s);
+					BlockState s = col[y - minY];
+					if (s == null || s.isAir()) {
+						continue;
+					}
+					put(chunk, ocean, surface, lx, y, lz, s);
 				}
 			}
 		}
+		int x0 = cp.getMinBlockX(), z0 = cp.getMinBlockZ(), x1 = cp.getMaxBlockX(), z1 = cp.getMaxBlockZ();
+		t.boulders(x0, x1, z0, z1, b -> {
+			if (!pads.isEmpty() && SpacePads.touches(pads, b.x(), b.z(), 3)) {
+				return;
+			}
+			int px = (int) Math.ceil(b.rx()) + 1, py = (int) Math.ceil(b.ry()) + 1, pz = (int) Math.ceil(b.rz()) + 1;
+			for (int x = Math.max(x0, (int) Math.floor(b.x()) - px); x <= Math.min(x1, (int) Math.floor(b.x()) + px); x++) {
+				for (int z = Math.max(z0, (int) Math.floor(b.z()) - pz); z <= Math.min(z1, (int) Math.floor(b.z()) + pz); z++) {
+					for (int y = Math.max(minY, (int) Math.floor(b.y()) - py); y <= Math.min(maxY, (int) Math.floor(b.y()) + py); y++) {
+						if (b.contains(t, x, y, z)) {
+							put(chunk, ocean, surface, x - x0, y, z - z0, b.block());
+						}
+					}
+				}
+			}
+		});
 		return CompletableFuture.completedFuture(chunk);
+	}
+
+	private static void put(ChunkAccess chunk, Heightmap ocean, Heightmap surface, int lx, int y, int lz, BlockState s) {
+		LevelChunkSection sec = chunk.getSection(chunk.getSectionIndex(y));
+		sec.setBlockState(lx, y & 15, lz, s, false);
+		ocean.update(lx, y, lz, s);
+		surface.update(lx, y, lz, s);
 	}
 
 	@Override
@@ -131,11 +196,14 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 	public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState rs) {
 		PlanetTerrain t = terrain(rs);
 		int minY = level.getMinBuildHeight();
-		int top = Math.min(level.getMaxBuildHeight() - 1, t.surfaceHeight(x, z));
+		PlanetTerrain.Column c = t.column(x, z);
+		int top = Math.min(level.getMaxBuildHeight() - 1, c.top());
 		BlockState[] states = new BlockState[level.getHeight()];
+		t.fillColumn(x, z, c, minY, top, states);
 		for (int i = 0; i < states.length; i++) {
-			int y = minY + i;
-			states[i] = y <= top ? t.blockAt(x, y, z, top, minY) : Blocks.AIR.defaultBlockState();
+			if (states[i] == null) {
+				states[i] = Blocks.AIR.defaultBlockState();
+			}
 		}
 		return new NoiseColumn(minY, states);
 	}

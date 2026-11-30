@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "projecthero:blocks/cryo_geyser",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projecthero:cryo_geyser"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

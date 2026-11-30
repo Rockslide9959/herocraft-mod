@@ -4,8 +4,11 @@
     "type": "projecthero:planet",
     "planet": "icy_moon",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "projecthero:icy_moon"
+      "type": "projecthero:planet",
+      "biomes": {
+        "icy_moon": "projecthero:icy_moon",
+        "icy_geyser_fields": "projecthero:icy_geyser_fields"
+      }
     }
   }
 }

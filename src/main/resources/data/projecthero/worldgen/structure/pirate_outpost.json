@@ -1,0 +1,9 @@
+{
+  "type": "projecthero:space_template",
+  "biomes": "#projecthero:space/pirate_outpost",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {},
+  "template": "projecthero:space/pirate_outpost",
+  "mode": "belt"
+}

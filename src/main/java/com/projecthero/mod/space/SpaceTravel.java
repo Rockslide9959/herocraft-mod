@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.7 space travel (SPACE_DESIGN sections 1-3): the server side of moving between Earth, space and the planets.
  *
  * <pre>
- *   overworld Y >= 10,000         -> space, ({@link SpaceMath#wrap}(x), 8, wrap(z)), same velocity, flight and look
+ *   overworld Y >= 6,000          -> space, ({@link SpaceMath#wrap}(x), 8, wrap(z)), same velocity, flight and look
  *   space Y < 0                   -> overworld Y 9,992, X/Z = your Earth exit point + how far you moved in space (1:1)
  *   space, inside a planet's air  -> its surface dimension at Y 420 over the matching spot (offset x 8)
  *   planet Y > 1000               -> space just outside that planet, heading away

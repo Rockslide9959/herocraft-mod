@@ -1729,7 +1729,8 @@ public class HeroPackGameTests implements FabricGameTest {
 	public void markSixAndSevenAreConfigured(GameTestHelper helper) {
 		var m6 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_6");
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
-		helper.assertTrue(m6.maxFlightSpeedMps() == 38.0, "mark_6 flight cap must be 38 m/s (v0.16.1)");
+		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
+		helper.assertTrue(m6.maxFlightSpeedMps() == 40.0, "mark_6 flight cap must be 40 m/s (v0.17.7 moveset), got " + m6.maxFlightSpeedMps());
 		helper.assertTrue(m6.maxIntegrity() == 2200f && m6.selfRepairPerSecond() > 0f, "mark_6 pool + self-repair (v0.16.1)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");
@@ -1865,8 +1866,11 @@ public class HeroPackGameTests implements FabricGameTest {
 		var m2 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_2");
 		helper.assertTrue(Math.abs(com.projecthero.mod.ironman.RepulsorBoots.FLIGHT_SPEED
 				- m2.flightSpeed() / 2f) < 1e-5f, "boots fly at 50% of the Mark 2's speed");
-		helper.assertTrue(Math.abs(com.projecthero.mod.ironman.RepulsorBoots.FLIGHT_ACCELERATION
-				- m2.flightAcceleration() / 2f) < 1e-5f, "and half its acceleration");
+		// v0.17.7: the Mk VI moveset gave the Mark 2 its own quicker acceleration (0.08 -> 0.11); the boots keep the
+		// old half (0.04) -- they are a component, not the Mk VI
+		helper.assertTrue(Math.abs(com.projecthero.mod.ironman.RepulsorBoots.FLIGHT_ACCELERATION - 0.04f) < 1e-5f
+				&& com.projecthero.mod.ironman.RepulsorBoots.FLIGHT_ACCELERATION < m2.flightAcceleration(),
+				"the boots keep 0.04 acceleration, below the Mark 2's");
 		helper.succeed();
 	}
 

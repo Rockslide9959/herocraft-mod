@@ -9,6 +9,8 @@
       "com.projecthero.mod.gametest.ProjectHeroGameTests",
       "com.projecthero.mod.gametest.RegistryIdGameTest",
       "com.projecthero.mod.gametest.SpaceGameTests",
+      "com.projecthero.mod.gametest.SpaceWorldGameTests",
+      "com.projecthero.mod.gametest.SpaceStructureGameTests",
       "com.projecthero.mod.gametest.SpaceMobsGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.LootProgressionGameTests",

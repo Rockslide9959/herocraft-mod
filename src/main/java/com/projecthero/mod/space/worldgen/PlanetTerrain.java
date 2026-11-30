@@ -1,5 +1,7 @@
 package com.projecthero.mod.space.worldgen;
 
+import java.util.function.Consumer;
+
 import com.projecthero.mod.space.SpaceBlocks;
 
 import net.minecraft.util.RandomSource;
@@ -8,17 +10,25 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
 /**
- * v0.17.7 space travel: the surface shape and the blocks of each planet, as plain Java so phase 2 can deepen it (more biomes,
- * canyons, rilles, polar caps, geysers) without touching the chunk generator. Every number here is a knob.
+ * v0.17.7 space travel: the surface shape and the blocks of each planet, as plain Java (no world access), so it is testable and
+ * the chunk generator only writes it out. Every number here is a knob. Deterministic from the world seed.
  *
  * <pre>
- *   Moon      grey regolith highlands (Y ~72 +- 11), dark maria plains of moon rock (lower, flatter), small craters every ~80
- *             blocks and big ones every ~400 (bowl + raised rim). Helium-3 ore in the maria, 2-12 below the surface.
- *   Mars      red sand plains with dune ridges, terraced mesas of Martian rock up to ~30 tall. Martian Iron below the sand,
- *             Ares Crystal deep down (below Y 30).
- *   Icy moon  cryo ice plains over packed ice, narrow crevasses up to 24 deep, frozen methane pockets in the ice.
+ *   Moon      grey regolith highlands (Y ~72 +- 11) and dark maria plains of moon rock (lower, flatter, Helium-3 2-12 down).
+ *             Three crater sizes: small bowls every ~80 blocks, medium every ~420, and big complex craters every ~1300
+ *             (r 110-190: a flat floor, terraced walls, a central peak cluster). Bright regolith ejecta round the rims of
+ *             craters on the maria, bare rock crater walls, sinuous rilles (collapsed lava channels, ~10 deep) winding
+ *             through the maria, and boulder fields thickest on the ejecta ({@link #boulders}). Patches of andesite /
+ *             tuff / smooth basalt break up the grey.
+ *   Mars      red sand plains with dunes, terraced mesas, a Valles-style rift canyon network (main rifts ~46 deep with
+ *             stepped walls showing terracotta strata, a sandy floor; narrower side canyons ~20 deep), polar ice caps at
+ *             |Z| > ~900 (snow over packed ice, raised up to ~11), caves below Y 52 (tunnels + big caverns below Y 36)
+ *             lined with Ares Crystal ore and glowing Ares Crystal clusters on their floors, scattered boulders.
+ *   Icy moon  cryo ice plains over packed ice, crevasses up to 24 deep, ice spires (14-44 tall, banded blue / packed
+ *             ice), and geyser fields: frosty plains dotted with small mounds, each with a Cryo Geyser vent on top.
  * </pre>
- * Deterministic from the world seed ({@link #PlanetTerrain}).
+ * Biome variants ({@link Variant}) follow the same masks, so the biome source ({@link PlanetBiomeSource}) agrees with the
+ * ground.
  */
 public final class PlanetTerrain {
 	public enum Planet {
@@ -40,11 +50,60 @@ public final class PlanetTerrain {
 		}
 	}
 
+	/** The biome variants; {@link #biome} is the biome id's path (namespace projecthero). */
+	public enum Variant {
+		MOON_HIGHLANDS("moon"), MOON_MARIA("moon_maria"), MARS_PLAINS("mars"), MARS_CANYON("mars_canyon"), MARS_POLAR("mars_polar"),
+		ICY_PLAINS("icy_moon"), ICY_GEYSER_FIELDS("icy_geyser_fields");
+
+		public final String biome;
+
+		Variant(String biome) {
+			this.biome = biome;
+		}
+	}
+
+	/** Everything the block choice needs about one column, computed once per column. */
+	public static final class Column {
+		public double height;
+		public Variant variant;
+		// Moon
+		public double maria, wall, ejecta, rille;
+		// Mars
+		public double mesa, canyon, polar;
+		// icy moon
+		public double crevasse, spire, field, mound;
+		public boolean vent;
+
+		public int top() {
+			return (int) Math.floor(height);
+		}
+	}
+
+	/** A boulder: an ellipsoid centre, radii, block, salt. */
+	public record Boulder(double x, double y, double z, double rx, double ry, double rz, BlockState block, long salt) {
+		/** Whether (bx, by, bz) is inside (with a hashed rough edge). */
+		public boolean contains(PlanetTerrain t, int bx, int by, int bz) {
+			double dx = (bx + 0.5 - x) / rx, dy = (by + 0.5 - y) / ry, dz = (bz + 0.5 - z) / rz;
+			return dx * dx + dy * dy + dz * dz < 1 + 0.35 * (t.hash3(bx, by, bz, salt) - 0.5);
+		}
+	}
+
 	public static final int BEDROCK_LAYERS = 3;
+
+	// Moon
+	public static final int BOULDER_CELL = 11;
+	public static final double RILLE_WIDTH = 0.022, RILLE_DEPTH = 10;
+	// Mars
+	public static final double CANYON_WIDTH = 0.06, CANYON_DEPTH = 46, TRIB_WIDTH = 0.045, TRIB_DEPTH = 20;
+	public static final double POLAR_START = 880, POLAR_FULL = 1120;
+	public static final int CAVE_TOP = 52;
+	// icy moon
+	public static final int SPIRE_CELL = 52, GEYSER_CELL = 30;
 
 	private final Planet planet;
 	private final long seed;
 	private final SimplexNoise base, detail, region, shape;
+	private final SimplexNoise rilleN, warpA, warpB, canyonN, tribN, polarN, cave1, cave2, cavern, patch, field;
 
 	public PlanetTerrain(Planet planet, long seed) {
 		this.planet = planet;
@@ -53,6 +112,17 @@ public final class PlanetTerrain {
 		this.detail = new SimplexNoise(RandomSource.create(seed ^ 0x2D3E4FL));
 		this.region = new SimplexNoise(RandomSource.create(seed ^ 0x7788AAL));
 		this.shape = new SimplexNoise(RandomSource.create(seed ^ 0x1234ABL));
+		this.rilleN = new SimplexNoise(RandomSource.create(seed ^ 0x3F11E5L));
+		this.warpA = new SimplexNoise(RandomSource.create(seed ^ 0x0A0A01L));
+		this.warpB = new SimplexNoise(RandomSource.create(seed ^ 0x0B0B02L));
+		this.canyonN = new SimplexNoise(RandomSource.create(seed ^ 0xCA2109L));
+		this.tribN = new SimplexNoise(RandomSource.create(seed ^ 0x7B1B07L));
+		this.polarN = new SimplexNoise(RandomSource.create(seed ^ 0x9014A5L));
+		this.cave1 = new SimplexNoise(RandomSource.create(seed ^ 0xCA7E01L));
+		this.cave2 = new SimplexNoise(RandomSource.create(seed ^ 0xCA7E02L));
+		this.cavern = new SimplexNoise(RandomSource.create(seed ^ 0xCA7E03L));
+		this.patch = new SimplexNoise(RandomSource.create(seed ^ 0x9A7C40L));
+		this.field = new SimplexNoise(RandomSource.create(seed ^ 0xF1E1D0L));
 	}
 
 	public Planet planet() {
@@ -72,7 +142,7 @@ public final class PlanetTerrain {
 		return sum / norm;
 	}
 
-	private static double smooth(double e0, double e1, double x) {
+	static double smooth(double e0, double e1, double x) {
 		double t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
 		return t * t * (3 - 2 * t);
 	}
@@ -91,38 +161,126 @@ public final class PlanetTerrain {
 		return hash(x * 31L + y * 1_000_003L, z, salt);
 	}
 
-	// ---------------------------------------------------------------- shape
-
-	/** The top solid block's Y at (x, z). */
-	public int surfaceHeight(int x, int z) {
-		return (int) Math.floor(height(x, z));
-	}
-
-	public double height(int x, int z) {
-		return switch (planet) {
-			case MOON -> moonHeight(x, z);
-			case MARS -> marsHeight(x, z);
-			case ICY_MOON -> icyHeight(x, z);
-		};
-	}
+	// ---------------------------------------------------------------- masks (cheap; the biome source uses these)
 
 	/** 0..1: how much (x, z) is a dark mare plain (Moon only). */
 	public double maria(int x, int z) {
 		return smooth(0.15, 0.45, fbm(region, x / 700.0, z / 700.0, 3));
 	}
 
-	private double moonHeight(int x, int z) {
-		double m = maria(x, z);
-		double h = 72 + (1 - m * 0.7) * (8 * fbm(base, x / 180.0, z / 180.0, 4) + 3 * fbm(detail, x / 40.0, z / 40.0, 2)) - 6 * m;
-		h += crater(x, z, 80, 0.55, 5, 26, 11);
-		h += crater(x, z, 420, 0.5, 40, 95, 23);
-		return h;
+	/** 0..1: how far (x, z) is up a mesa (Mars only). */
+	public double mesa(int x, int z) {
+		return smooth(0.32, 0.40, fbm(region, x / 340.0, z / 340.0, 3));
 	}
 
-	/** The crater field of one cell size: a bowl inside each crater and a raised rim round it. */
-	private double crater(int x, int z, int cell, double chance, double minR, double maxR, long salt) {
+	/** 0..1: how deep a crevasse cuts at (x, z) (icy moon only). */
+	public double crevasse(int x, int z) {
+		double r = Math.abs(fbm(region, x / 220.0, z / 220.0, 2));
+		return r < 0.035 ? 1 - r / 0.035 : 0;
+	}
+
+	/** 0..1: the Moon's rille channel at (x, z) (1 = the channel floor). */
+	public double rille(int x, int z) {
+		double wx = x + 90 * fbm(warpA, x / 300.0, z / 300.0, 2), wz = z + 90 * fbm(warpB, x / 300.0, z / 300.0, 2);
+		double n = Math.abs(fbm(rilleN, wx / 650.0, wz / 650.0, 2));
+		if (n >= RILLE_WIDTH) {
+			return 0;
+		}
+		double t = n / RILLE_WIDTH;
+		return Math.min(1, (1 - t * t) * 1.6);
+	}
+
+	/** 0..1: the Mars canyon depth factor at (x, z) (1 = the floor of a main rift). Returns the depth in blocks via {@link #canyonDepth}. */
+	public double canyon(int x, int z) {
+		return canyonDepth(x, z) / CANYON_DEPTH;
+	}
+
+	/** How many blocks the Mars canyons cut at (x, z) (terraced walls, flat floor), before the polar fade. */
+	public double canyonDepth(int x, int z) {
+		double wx = x + 160 * fbm(warpA, x / 500.0, z / 500.0, 2), wz = z + 160 * fbm(warpB, x / 500.0, z / 500.0, 2);
+		double main = 0, trib = 0;
+		double n = Math.abs(fbm(canyonN, wx / 1400.0, wz / 1400.0, 2));
+		if (n < CANYON_WIDTH) {
+			main = CANYON_DEPTH * (1 - smooth(0.38, 1.0, n / CANYON_WIDTH));
+		}
+		double n2 = Math.abs(fbm(tribN, wx / 380.0, wz / 380.0, 2));
+		if (n2 < TRIB_WIDTH) {
+			trib = TRIB_DEPTH * (1 - smooth(0.3, 1.0, n2 / TRIB_WIDTH));
+		}
+		double d = Math.max(main, trib);
+		if (d > 0 && d < CANYON_DEPTH - 0.5) {
+			double step = 6;
+			double fl = Math.floor(d / step) * step;
+			d = fl + (d - fl) * 0.22; // stepped walls
+		}
+		return d * (1 - polar(x, z));
+	}
+
+	/** 0..1: the Mars polar ice cap at (x, z) (high |Z|). */
+	public double polar(int x, int z) {
+		return smooth(POLAR_START, POLAR_FULL, Math.abs(z) + 70 * fbm(polarN, x / 300.0, z / 300.0, 2));
+	}
+
+	/** 0..1: the icy moon's geyser fields. */
+	public double geyserField(int x, int z) {
+		return smooth(0.18, 0.40, fbm(field, x / 650.0, z / 650.0, 2));
+	}
+
+	/** The biome variant at (x, z) (masks only; matches {@link #column}). */
+	public Variant variant(int x, int z) {
+		return switch (planet) {
+			case MOON -> maria(x, z) > 0.5 ? Variant.MOON_MARIA : Variant.MOON_HIGHLANDS;
+			case MARS -> polar(x, z) > 0.5 ? Variant.MARS_POLAR : canyonDepth(x, z) > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
+			case ICY_MOON -> geyserField(x, z) > 0.5 ? Variant.ICY_GEYSER_FIELDS : Variant.ICY_PLAINS;
+		};
+	}
+
+	// ---------------------------------------------------------------- shape
+
+	/** The top solid block's Y at (x, z). */
+	public int surfaceHeight(int x, int z) {
+		return column(x, z).top();
+	}
+
+	public double height(int x, int z) {
+		return column(x, z).height;
+	}
+
+	/** The whole column description at (x, z). */
+	public Column column(int x, int z) {
+		Column c = new Column();
+		switch (planet) {
+			case MOON -> moonColumn(x, z, c);
+			case MARS -> marsColumn(x, z, c);
+			case ICY_MOON -> icyColumn(x, z, c);
+		}
+		return c;
+	}
+
+	private void moonColumn(int x, int z, Column c) {
+		double m = maria(x, z);
+		c.maria = m;
+		double h = 72 + (1 - m * 0.7) * (8 * fbm(base, x / 180.0, z / 180.0, 4) + 3 * fbm(detail, x / 40.0, z / 40.0, 2)) - 6 * m;
+		double[] acc = new double[3]; // height, wall, ejecta
+		crater(x, z, 80, 0.55, 5, 26, 11, acc);
+		crater(x, z, 420, 0.5, 40, 95, 23, acc);
+		crater(x, z, 1300, 0.55, 110, 190, 37, acc);
+		h += acc[0];
+		c.wall = acc[1];
+		c.ejecta = acc[2];
+		double rl = rille(x, z) * (0.3 + 0.7 * smooth(0.1, 0.55, m));
+		c.rille = rl;
+		h -= RILLE_DEPTH * rl;
+		c.height = h;
+		c.variant = m > 0.5 ? Variant.MOON_MARIA : Variant.MOON_HIGHLANDS;
+	}
+
+	/**
+	 * The crater field of one cell size. Simple craters (r < 60) are a bowl with a raised rim; complex ones get a flat floor,
+	 * terraced walls and a central peak. {@code acc}: [height, wall 0..1, ejecta 0..1].
+	 */
+	private void crater(int x, int z, int cell, double chance, double minR, double maxR, long salt, double[] acc) {
 		long cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
-		double out = 0;
 		for (long i = cx - 1; i <= cx + 1; i++) {
 			for (long j = cz - 1; j <= cz + 1; j++) {
 				if (hash(i, j, salt) > chance) {
@@ -134,78 +292,282 @@ public final class PlanetTerrain {
 				if (d > r * 1.8) {
 					continue;
 				}
-				if (d < r) {
-					double t = d / r;
-					out -= r * 0.32 * (1 - t * t);
+				double t = d / r;
+				if (r >= 60) {
+					double depth = Math.min(0.2 * r, 32);
+					if (t < 1) {
+						double wt = smooth(0.42, 1.0, t);
+						double bowl = -depth * (1 - wt);
+						if (wt > 0 && wt < 1) {
+							double fl = Math.floor(bowl / 4) * 4;
+							bowl = fl + (bowl - fl) * 0.3; // terraces
+						}
+						acc[0] += bowl;
+						acc[0] += depth * 0.75 * (0.8 + 0.4 * hash(i, j, salt + 4)) * Math.exp(-(t / 0.13) * (t / 0.13)); // central peak
+						acc[1] = Math.max(acc[1], smooth(0.42, 0.6, t) * (1 - smooth(0.93, 1.03, t)));
+					}
+					double e = (d - r) / (0.25 * r);
+					acc[0] += Math.min(r * 0.07, 12) * Math.exp(-e * e);
+				} else {
+					if (t < 1) {
+						acc[0] -= r * 0.32 * (1 - t * t);
+						if (r > 14) {
+							acc[1] = Math.max(acc[1], smooth(0.5, 0.75, t) * (1 - smooth(0.95, 1.05, t)));
+						}
+					}
+					double e = (d - r) / (0.28 * r);
+					acc[0] += r * 0.11 * Math.exp(-e * e);
 				}
-				double e = (d - r) / (0.28 * r);
-				out += r * 0.11 * Math.exp(-e * e);
+				if (t > 0.9 && t < 1.8) {
+					acc[2] = Math.max(acc[2], (1 - Math.abs(t - 1.2) / 0.6) * Math.min(1, r / 30));
+				}
 			}
 		}
-		return out;
 	}
 
-	/** 0..1: how far (x, z) is up a mesa (Mars only). */
-	public double mesa(int x, int z) {
-		return smooth(0.32, 0.40, fbm(region, x / 340.0, z / 340.0, 3));
-	}
-
-	private double marsHeight(int x, int z) {
+	private void marsColumn(int x, int z, Column c) {
 		double h = 70 + 6 * fbm(base, x / 200.0, z / 200.0, 4);
 		double me = mesa(x, z);
+		double p = polar(x, z);
+		double cd = canyonDepth(x, z);
+		c.mesa = me;
+		c.polar = p;
+		c.canyon = cd / CANYON_DEPTH;
 		if (me > 0) {
 			double raise = 30 * me;
-			h += Math.floor(raise / 6.0) * 6 + (raise % 6.0) * 0.25; // terraces
+			h += (Math.floor(raise / 6.0) * 6 + (raise % 6.0) * 0.25) * (1 - Math.min(1, c.canyon * 2)); // terraces, cut by the rift
 		} else {
 			double dune = Math.sin((x * 0.7 + z * 0.3) / 9.0 + 3 * fbm(detail, x / 80.0, z / 80.0, 2));
-			h += 2.5 * dune * smooth(0.0, 0.5, fbm(shape, x / 150.0, z / 150.0, 2) + 0.3);
+			h += 2.5 * dune * smooth(0.0, 0.5, fbm(shape, x / 150.0, z / 150.0, 2) + 0.3) * (1 - c.canyon);
 		}
-		return h;
+		h -= cd;
+		h += p * (7 + 4 * fbm(detail, x / 60.0, z / 60.0, 2));
+		c.height = h;
+		c.variant = p > 0.5 ? Variant.MARS_POLAR : cd > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
 	}
 
-	/** 0..1: how deep a crevasse cuts at (x, z) (icy moon only). */
-	public double crevasse(int x, int z) {
-		double r = Math.abs(fbm(region, x / 220.0, z / 220.0, 2));
-		return r < 0.035 ? 1 - r / 0.035 : 0;
-	}
-
-	private double icyHeight(int x, int z) {
+	private void icyColumn(int x, int z, Column c) {
 		double h = 66 + 3 * fbm(base, x / 250.0, z / 250.0, 3) + 1.2 * fbm(detail, x / 50.0, z / 50.0, 2);
-		return h - 24 * crevasse(x, z);
+		double cr = crevasse(x, z);
+		c.crevasse = cr;
+		h -= 24 * cr;
+		double f = geyserField(x, z);
+		c.field = f;
+		// spires
+		double sp = 0;
+		long sx = Math.floorDiv(x, SPIRE_CELL), sz = Math.floorDiv(z, SPIRE_CELL);
+		for (long i = sx - 1; i <= sx + 1; i++) {
+			for (long j = sz - 1; j <= sz + 1; j++) {
+				if (hash(i, j, 61) > 0.42 * (1 - 0.6 * f)) {
+					continue;
+				}
+				double ox = (i + 0.2 + 0.6 * hash(i, j, 62)) * SPIRE_CELL, oz = (j + 0.2 + 0.6 * hash(i, j, 63)) * SPIRE_CELL;
+				double rr = 2.5 + 4 * hash(i, j, 64);
+				double d = Math.sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz));
+				if (d >= rr) {
+					continue;
+				}
+				double hh = 14 + 30 * Math.pow(hash(i, j, 65), 2);
+				sp = Math.max(sp, hh * Math.pow(1 - d / rr, 1.5));
+			}
+		}
+		if (cr > 0) {
+			sp = 0;
+		}
+		c.spire = sp;
+		h += sp;
+		// geyser mounds and vents
+		if (f > 0.05 && cr == 0) {
+			long gx = Math.floorDiv(x, GEYSER_CELL), gz = Math.floorDiv(z, GEYSER_CELL);
+			for (long i = gx - 1; i <= gx + 1; i++) {
+				for (long j = gz - 1; j <= gz + 1; j++) {
+					int[] v = ventIn(i, j);
+					if (v == null) {
+						continue;
+					}
+					double d = Math.sqrt((x - v[0]) * (double) (x - v[0]) + (z - v[1]) * (double) (z - v[1]));
+					if (d < 7) {
+						c.mound = Math.max(c.mound, 3.2 * Math.exp(-(d / 4.0) * (d / 4.0)));
+						if (x == v[0] && z == v[1]) {
+							c.vent = true;
+						}
+					}
+				}
+			}
+			h += c.mound;
+		}
+		c.height = h;
+		c.variant = f > 0.5 ? Variant.ICY_GEYSER_FIELDS : Variant.ICY_PLAINS;
+	}
+
+	/** The geyser vent of cell (i, j) as {x, z}, or null (none, or not in a geyser field, or in a crevasse). */
+	public int[] ventIn(long i, long j) {
+		int vx = (int) ((i + 0.25 + 0.5 * hash(i, j, 71)) * GEYSER_CELL), vz = (int) ((j + 0.25 + 0.5 * hash(i, j, 72)) * GEYSER_CELL);
+		double f = geyserField(vx, vz);
+		if (f <= 0.05 || hash(i, j, 73) > 0.8 * f || crevasse(vx, vz) > 0) {
+			return null;
+		}
+		return new int[] { vx, vz };
+	}
+
+	// ---------------------------------------------------------------- boulders (Moon, Mars)
+
+	/** Every boulder that can reach blocks x0..x1, z0..z1 (boulders sit on the natural ground). */
+	public void boulders(int x0, int x1, int z0, int z1, Consumer<Boulder> out) {
+		if (planet == Planet.ICY_MOON) {
+			return;
+		}
+		int pad = 5;
+		for (long i = Math.floorDiv(x0 - pad, BOULDER_CELL); i <= Math.floorDiv(x1 + pad, BOULDER_CELL); i++) {
+			for (long j = Math.floorDiv(z0 - pad, BOULDER_CELL); j <= Math.floorDiv(z1 + pad, BOULDER_CELL); j++) {
+				double roll = hash(i, j, 81);
+				if (roll > 0.62) {
+					continue; // most cells: no boulder, decided before the column is computed
+				}
+				int bx = (int) ((i + hash(i, j, 82)) * BOULDER_CELL), bz = (int) ((j + hash(i, j, 83)) * BOULDER_CELL);
+				Column c = column(bx, bz);
+				double chance, size;
+				BlockState block;
+				double kind = hash(i, j, 84);
+				if (planet == Planet.MOON) {
+					chance = 0.03 + 0.55 * c.ejecta + 0.06 * c.wall;
+					size = 1.6 + 1.8 * c.ejecta;
+					block = kind < 0.68 ? SpaceBlocks.MOON_ROCK.defaultBlockState()
+							: kind < 0.88 ? Blocks.ANDESITE.defaultBlockState() : Blocks.TUFF.defaultBlockState();
+				} else {
+					if (c.polar > 0.4) {
+						continue;
+					}
+					chance = 0.03 + 0.08 * Math.min(1, c.canyon * 1.5);
+					size = 1.4 + 1.2 * c.canyon;
+					block = kind < 0.8 ? SpaceBlocks.MARTIAN_ROCK.defaultBlockState() : Blocks.GRANITE.defaultBlockState();
+				}
+				if (roll > chance) {
+					continue;
+				}
+				double r = 0.8 + Math.pow(hash(i, j, 85), 2) * size;
+				double sq = 0.65 + 0.3 * hash(i, j, 86);
+				out.accept(new Boulder(bx + 0.5, c.top() + 0.6 + r * 0.25, bz + 0.5, r * (0.9 + 0.3 * hash(i, j, 87)), r * sq,
+						r * (0.9 + 0.3 * hash(i, j, 88)), block, i * 7919L ^ j * 104729L));
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- blocks
 
 	/**
 	 * The block at (x, y, z) below a surface at {@code surface} (air above it). {@code minY}: the dimension's bottom (bedrock).
+	 * Computes the column; use {@link #blockAt(int, int, int, Column, int, int)} when filling many blocks of one column.
 	 */
 	public BlockState blockAt(int x, int y, int z, int surface, int minY) {
+		return blockAt(x, y, z, column(x, z), surface, minY);
+	}
+
+	public BlockState blockAt(int x, int y, int z, Column c, int surface, int minY) {
 		if (y < minY + BEDROCK_LAYERS && (y == minY || hash3(x, y, z, 99) < 0.5)) {
 			return Blocks.BEDROCK.defaultBlockState();
 		}
 		int depth = surface - y;
 		return switch (planet) {
-			case MOON -> moonBlock(x, y, z, depth);
-			case MARS -> marsBlock(x, y, z, depth);
-			case ICY_MOON -> icyBlock(x, y, z, depth);
+			case MOON -> moonBlock(x, y, z, depth, c);
+			case MARS -> marsBlock(x, y, z, depth, c, minY);
+			case ICY_MOON -> icyBlock(x, y, z, depth, c);
 		};
 	}
 
-	private BlockState moonBlock(int x, int y, int z, int depth) {
-		boolean mare = maria(x, z) > 0.5;
-		if (depth < 3) {
-			return (mare ? SpaceBlocks.MOON_ROCK : SpaceBlocks.REGOLITH).defaultBlockState();
+	/**
+	 * Fills {@code out[y - minY]} for minY..top with the column's blocks, then decorates it (Ares Crystal clusters on Mars cave
+	 * floors). Air stays null.
+	 */
+	public void fillColumn(int x, int z, Column c, int minY, int top, BlockState[] out) {
+		for (int y = minY; y <= top; y++) {
+			out[y - minY] = blockAt(x, y, z, c, top, minY);
 		}
-		if (mare && depth >= 2 && depth <= 12 && hash3(x, y, z, 3) < 0.035) {
+		if (planet == Planet.MARS) {
+			BlockState air = Blocks.AIR.defaultBlockState(), cluster = SpaceBlocks.ARES_CRYSTAL_CLUSTER.defaultBlockState();
+			for (int y = minY + BEDROCK_LAYERS + 1; y < top - 2; y++) {
+				BlockState here = out[y - minY], below = out[y - 1 - minY];
+				if (here == air && below != air && below != null && !below.is(Blocks.BEDROCK) && hash3(x, y, z, 41) < (below.is(SpaceBlocks.ARES_CRYSTAL_ORE) ? 0.5 : 0.03)) {
+					out[y - minY] = cluster;
+				}
+			}
+		}
+	}
+
+	private BlockState moonBlock(int x, int y, int z, int depth, Column c) {
+		boolean mare = c.maria > 0.5;
+		if (depth < 3) {
+			if (c.wall > 0.5 && depth < 2) {
+				return (patch.getValue(x / 6.0, z / 6.0) > 0.45 ? Blocks.ANDESITE : SpaceBlocks.MOON_ROCK).defaultBlockState();
+			}
+			if (mare) {
+				if (c.ejecta > 0.45 && c.rille < 0.2) {
+					return SpaceBlocks.REGOLITH.defaultBlockState(); // bright rays round the craters
+				}
+				if (depth < 1 && patch.getValue(x / 7.0, z / 7.0) > 0.5) {
+					return Blocks.SMOOTH_BASALT.defaultBlockState();
+				}
+				return SpaceBlocks.MOON_ROCK.defaultBlockState();
+			}
+			if (depth < 2 && patch.getValue(x / 9.0 + 40, z / 9.0) > 0.62) {
+				return SpaceBlocks.MOON_ROCK.defaultBlockState();
+			}
+			return SpaceBlocks.REGOLITH.defaultBlockState();
+		}
+		if (mare && depth <= 12 && hash3(x, y, z, 3) < (c.rille > 0.3 ? 0.06 : 0.035)) {
 			return SpaceBlocks.HELIUM3_ORE.defaultBlockState();
+		}
+		if (depth < 48 && patch.getValue(x / 16.0, y / 12.0, z / 16.0) > 0.6) {
+			return (mare ? Blocks.TUFF : Blocks.ANDESITE).defaultBlockState();
 		}
 		return SpaceBlocks.MOON_ROCK.defaultBlockState();
 	}
 
-	private BlockState marsBlock(int x, int y, int z, int depth) {
-		boolean onMesa = mesa(x, z) > 0.1;
-		if (depth < (onMesa ? 0 : 4)) {
+	/** Whether (x, y, z) is cave air on Mars: 0 solid, 1 near a cave (crystal shell), 2 cave air. */
+	public int marsCave(int x, int y, int z, int depth, int minY) {
+		if (y >= CAVE_TOP || y <= minY + BEDROCK_LAYERS + 2 || depth < 6) {
+			return 0;
+		}
+		double n1 = cave1.getValue(x / 48.0, y / 24.0, z / 48.0), n2 = cave2.getValue(x / 48.0, y / 24.0, z / 48.0);
+		double s = n1 * n1 + n2 * n2;
+		if (s < 0.010) {
+			return 2;
+		}
+		int out = s < 0.022 ? 1 : 0;
+		if (y < 36 && y > minY + 10) {
+			double cv = cavern.getValue(x / 90.0, y / 40.0, z / 90.0);
+			if (cv > 0.62) {
+				return 2;
+			}
+			if (cv > 0.56) {
+				out = 1;
+			}
+		}
+		return out;
+	}
+
+	private BlockState marsBlock(int x, int y, int z, int depth, Column c, int minY) {
+		if (c.polar > 0.3) {
+			int ice = (int) (1 + 7 * c.polar);
+			if (depth < ice) {
+				if (depth == 0) {
+					return (c.polar > 0.55 || hash3(x, 0, z, 12) < c.polar ? Blocks.SNOW_BLOCK : SpaceBlocks.MARTIAN_SAND).defaultBlockState();
+				}
+				return (depth < 2 && c.polar > 0.7 ? Blocks.SNOW_BLOCK : Blocks.PACKED_ICE).defaultBlockState();
+			}
+		}
+		int cave = marsCave(x, y, z, depth, minY);
+		if (cave == 2) {
+			return Blocks.AIR.defaultBlockState();
+		}
+		boolean onMesa = c.mesa > 0.1;
+		boolean wall = c.canyon > 0.04 && c.canyon < 0.93 && !onMesa;
+		int sand = onMesa ? 0 : wall ? 1 : c.canyon >= 0.93 ? 3 : 4;
+		if (depth < sand) {
 			return SpaceBlocks.MARTIAN_SAND.defaultBlockState();
+		}
+		if (cave == 1 && hash3(x, y, z, 6) < 0.07) {
+			return SpaceBlocks.ARES_CRYSTAL_ORE.defaultBlockState();
 		}
 		if (y < 30 && hash3(x, y, z, 5) < 0.0035) {
 			return SpaceBlocks.ARES_CRYSTAL_ORE.defaultBlockState();
@@ -213,11 +575,35 @@ public final class PlanetTerrain {
 		if (depth > 4 && hash3(x, y, z, 7) < 0.016) {
 			return SpaceBlocks.MARTIAN_IRON_ORE.defaultBlockState();
 		}
+		if ((c.canyon > 0.02 || onMesa) && depth < 60) {
+			int band = Math.floorMod(y + (int) Math.round(2.5 * Math.sin(x / 37.0 + z / 53.0)), 11);
+			return switch (band) {
+				case 4 -> Blocks.RED_TERRACOTTA.defaultBlockState();
+				case 7 -> Blocks.ORANGE_TERRACOTTA.defaultBlockState();
+				case 10 -> Blocks.BROWN_TERRACOTTA.defaultBlockState();
+				case 8 -> Blocks.TERRACOTTA.defaultBlockState();
+				default -> SpaceBlocks.MARTIAN_ROCK.defaultBlockState();
+			};
+		}
 		return SpaceBlocks.MARTIAN_ROCK.defaultBlockState();
 	}
 
-	private BlockState icyBlock(int x, int y, int z, int depth) {
+	private BlockState icyBlock(int x, int y, int z, int depth, Column c) {
+		if (c.spire > 1.5 && depth < c.spire) {
+			if (depth < 2) {
+				return SpaceBlocks.CRYO_ICE.defaultBlockState();
+			}
+			return (Math.floorMod(y + (int) (c.spire * 0.3), 7) < 2 ? Blocks.BLUE_ICE : Blocks.PACKED_ICE).defaultBlockState();
+		}
 		if (depth < 2) {
+			if (c.field > 0.3 && depth == 0) {
+				if (c.mound > 1.2) {
+					return SpaceBlocks.FROZEN_METHANE.defaultBlockState();
+				}
+				if (patch.getValue(x / 5.0, z / 5.0) > 0.35 * (2 - c.field)) {
+					return Blocks.SNOW_BLOCK.defaultBlockState();
+				}
+			}
 			return SpaceBlocks.CRYO_ICE.defaultBlockState();
 		}
 		if (depth > 4 && shape.getValue(x / 14.0, y / 10.0, z / 14.0) > 0.55) {

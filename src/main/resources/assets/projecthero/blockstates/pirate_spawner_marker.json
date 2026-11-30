@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "awake=false": {
+      "model": "projecthero:block/pirate_spawner_marker"
+    },
+    "awake=true": {
+      "model": "projecthero:block/pirate_spawner_marker"
+    }
+  }
+}

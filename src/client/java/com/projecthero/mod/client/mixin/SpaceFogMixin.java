@@ -34,6 +34,18 @@ public abstract class SpaceFogMixin {
 	@Inject(method = "setupColor", at = @At("TAIL"))
 	private static void projecthero$spaceFogColour(Camera camera, float partialTick, ClientLevel level, int renderDistanceChunks,
 			float darkenWorldAmount, CallbackInfo ci) {
+		if (level.dimension() == SpaceDimensions.MARS) {
+			// phase 2: a dust storm browns the haze
+			if (com.projecthero.mod.client.space.MarsWeatherClient.storm() > 0) {
+				float[] rgb = { fogRed, fogGreen, fogBlue };
+				com.projecthero.mod.client.space.MarsWeatherClient.fogColour(rgb, Mth.clamp(fogRed / 0.78f, 0f, 1f));
+				fogRed = rgb[0];
+				fogGreen = rgb[1];
+				fogBlue = rgb[2];
+				RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0f);
+			}
+			return;
+		}
 		if (level.dimension() != Level.OVERWORLD) {
 			return;
 		}
@@ -63,8 +75,11 @@ public abstract class SpaceFogMixin {
 			thin = SpaceMath.fogThin(camera.getPosition().y);
 		} else if (dim == SpaceDimensions.MARS) {
 			// the dust: a closer haze than Earth's
-			RenderSystem.setShaderFogStart(farPlaneDistance * 0.15f);
-			RenderSystem.setShaderFogEnd(farPlaneDistance * 0.85f);
+			// phase 2: a dust storm closes it in to ~28 blocks
+			float storm = com.projecthero.mod.client.space.MarsWeatherClient.storm();
+			float end = Mth.lerp(storm, farPlaneDistance * 0.85f, Math.min(farPlaneDistance * 0.85f, com.projecthero.mod.client.space.MarsWeatherClient.STORM_FOG_END));
+			RenderSystem.setShaderFogStart(Mth.lerp(storm, farPlaneDistance * 0.15f, 0f));
+			RenderSystem.setShaderFogEnd(end);
 			return;
 		} else if (SpaceDimensions.isSpaceRelated(dim)) {
 			thin = 1f;

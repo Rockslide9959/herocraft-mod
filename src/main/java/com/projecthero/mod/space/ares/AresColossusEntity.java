@@ -547,6 +547,9 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 			}
 			if (want >= 2) {
 				waveReady = SUMMON_CALL; // the storm and the first wave right after the roar
+				if (server.dimension() == com.projecthero.mod.space.SpaceDimensions.MARS) {
+					com.projecthero.mod.space.weather.MarsDustStorm.force(true, 6 * 60 * 20); // phase 2's real Mars storm (fog, wind) on top of its own local dust
+				}
 			}
 		}
 	}
@@ -867,6 +870,7 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 
 	/** Back to sleep on its dais at full health (nobody left to fight). */
 	public void resetToSleep(ServerLevel server) {
+		calmMars(server);
 		endAction();
 		waves.clear();
 		threat.clear();
@@ -880,6 +884,13 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		stopMusic(server);
 		if (bossBar != null) {
 			bossBar.clear(server);
+		}
+	}
+
+	/** Ends the Mars storm it called (if it called one). */
+	private void calmMars(ServerLevel server) {
+		if (phase() >= 2 && server.dimension() == com.projecthero.mod.space.SpaceDimensions.MARS) {
+			com.projecthero.mod.space.weather.MarsDustStorm.force(false, 0);
 		}
 	}
 
@@ -941,6 +952,7 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		if (level() instanceof ServerLevel server) {
 			server.playSound(null, getX(), getY() + 4, getZ(), SpaceMobSounds.COLOSSUS_DEATH, SoundSource.HOSTILE, 5.0f, 0.6f);
 			bossBar().clear(server);
+			calmMars(server);
 			AresStorm.stop(this);
 			stopMusic(server);
 			dropLoot(server, source);

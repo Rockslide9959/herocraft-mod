@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.7 space travel: the compact space HUD.
  *
  * <pre>
- *   top left (space, and the overworld above Y 2000), never wider than {@link #MAX_W}:
+ *   top left (space, and the overworld above Y 1200), never wider than {@link #MAX_W}:
  *     Alt 10,420 m
  *     Moon 1.2 km  (the nearest body, in its colour)
  *   markers: a small diamond and letter on screen where each body is (pinned to the screen edge when it is behind you)
@@ -43,7 +43,7 @@ public final class SpaceHud {
 		}
 		var dim = mc.level.dimension();
 		boolean space = SpaceDimensions.isSpace(dim), ow = dim == Level.OVERWORLD;
-		if (space || ow && p.getY() > 2000) {
+		if (space || ow && p.getY() > 1200) {
 			nav(g, mc, p, space, delta.getGameTimeDeltaPartialTick(false));
 		}
 		oxygen(g, mc, p);

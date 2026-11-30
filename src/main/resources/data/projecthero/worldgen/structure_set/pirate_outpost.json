@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:pirate_outpost",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 177070104,
+    "spacing": 22,
+    "separation": 8
+  }
+}

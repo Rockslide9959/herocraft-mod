@@ -1,0 +1,12 @@
+{
+  "type": "projecthero:space_template",
+  "biomes": "#projecthero:space/crashed_ship",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {},
+  "template": "projecthero:space/crashed_ship",
+  "ground": 9,
+  "flatten": false,
+  "sink": 1,
+  "max_slope": 14
+}

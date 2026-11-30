@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "projecthero:lunar_base",
+    "projecthero:martian_ruins",
+    "projecthero:crashed_ship",
+    "projecthero:pirate_outpost"
+  ]
+}

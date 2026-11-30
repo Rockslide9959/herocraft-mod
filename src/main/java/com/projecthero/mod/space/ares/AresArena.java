@@ -2,50 +2,55 @@ package com.projecthero.mod.space.ares;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceBlocks;
-import com.projecthero.mod.space.SpaceDimensions;
-import com.projecthero.mod.space.SpaceSpawnRules;
+import com.projecthero.mod.space.block.SpaceMarkerBlock;
 import com.projecthero.mod.space.mob.SpaceMobs;
+import com.projecthero.mod.space.mob.SpacePirateEntity;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * v0.17.7 space phase 3: where the Ares Colossus comes from.
+ * v0.17.7 space phase 3: where the Ares Colossus (and the Pirate Outpost's guards) come from.
  *
  * <ul>
- *   <li><b>The arena marker.</b> Phase 2's Martian Ruins boss arena places the block {@value #MARKER_ID} on the centre of its dais.
- *       Every {@link SpaceSpawnRules#INTERVAL} ticks, per player on Mars, the loaded chunks within {@link #SCAN_CHUNKS} of the
- *       player are checked for it -- cheaply: a chunk section's palette says whether the marker can be in it at all, and only a
- *       section that has one is searched. A found marker becomes the dais's centre stone ({@code polished_martian_rock}) and a
- *       dormant Colossus kneels on it ({@link #raise}), so each arena raises exactly one. The marker is looked up by id at run
- *       time, so this works the moment phase 2's block exists and does nothing before.</li>
- *   <li><b>{@code /phares summon}</b> (op): a dormant Colossus at your feet, home there -- walk away and back to wake it.
- *       {@code /phares summon awake} wakes it at once; {@code /phares reset} puts every Colossus nearby back to sleep. The spawn egg
- *       makes a dormant one too.</li>
+ *   <li><b>The arena marker</b> (phase 2's {@code projecthero:ares_colossus_marker}, in the sealed chamber on the dais at the centre
+ *       of the Martian Ruins arena). When a player first comes within 40 blocks, {@link SpaceMarkerBlock#onPlayerNear} calls
+ *       {@link #openChamber}: the chamber's stone and red glass (r {@link #CHAMBER_RADIUS}, marker Y .. +6) crumbles and a dormant
+ *       Colossus kneels on the marker spot, its home there; the marker is then woken (fires once). The Colossus itself wakes when a
+ *       player comes within its own arena radius (30).</li>
+ *   <li><b>The Pirate Outpost's spawner room</b> ({@code pirate_spawner_marker}): a guard crew of {@link #OUTPOST_GUARDS} Space
+ *       Pirates launches from the pedestal, once.</li>
+ *   <li><b>{@code /phares summon}</b> (op): a dormant Colossus at your feet, home there -- walk off and back in to wake it.
+ *       {@code /phares summon awake} wakes it at once; {@code /phares reset} puts every Colossus within 96 blocks back to sleep.
+ *       The spawn egg makes a dormant one too.</li>
  * </ul>
  */
 public final class AresArena {
-	public static final String MARKER_ID = "projecthero:ares_colossus_marker";
-	public static final int SCAN_CHUNKS = 4;
+	public static final int CHAMBER_RADIUS = 6;
+	public static final int OUTPOST_GUARDS = 4;
 
 	private AresArena() {
 	}
 
 	public static void initialize() {
-		SpaceSpawnRules.register(SpaceDimensions.MARS, AresArena::scan);
+		SpaceMarkerBlock.onPlayerNear(SpaceMarkerBlock.Kind.ARES_COLOSSUS, (level, pos, player) -> {
+			openChamber(level, pos);
+			SpaceMarkerBlock.wake(level, pos);
+		});
+		SpaceMarkerBlock.onPlayerNear(SpaceMarkerBlock.Kind.PIRATE_SPAWNER, (level, pos, player) -> {
+			guardCrew(level, pos, player);
+			SpaceMarkerBlock.wake(level, pos);
+		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, ctx, env) -> dispatcher.register(Commands.literal("phares")
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("summon")
@@ -62,11 +67,6 @@ public final class AresArena {
 					c.getSource().sendSuccess(() -> Component.literal("Reset " + fn + " Ares Colossus"), true);
 					return n;
 				}))));
-	}
-
-	/** The marker block, or null until phase 2 registers it. */
-	public static Block marker() {
-		return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(MARKER_ID)).filter(b -> b != Blocks.AIR).orElse(null);
 	}
 
 	private static int summon(ServerPlayer p, boolean awake) {
@@ -95,48 +95,59 @@ public final class AresArena {
 		return e;
 	}
 
-	/** The Mars rule: raise a Colossus on any arena marker in the loaded chunks round the player. */
-	static void scan(ServerLevel level, ServerPlayer p) {
-		Block marker = marker();
-		if (marker == null) {
-			return;
-		}
-		int pcx = SectionPos.blockToSectionCoord(p.getBlockX()), pcz = SectionPos.blockToSectionCoord(p.getBlockZ());
-		for (int dx = -SCAN_CHUNKS; dx <= SCAN_CHUNKS; dx++) {
-			for (int dz = -SCAN_CHUNKS; dz <= SCAN_CHUNKS; dz++) {
-				LevelChunk chunk = level.getChunkSource().getChunkNow(pcx + dx, pcz + dz);
-				if (chunk != null) {
-					BlockPos at = find(chunk, marker);
-					if (at != null) {
-						level.setBlock(at, SpaceBlocks.POLISHED_MARTIAN_ROCK != null ? SpaceBlocks.POLISHED_MARTIAN_ROCK.defaultBlockState()
-								: Blocks.SMOOTH_RED_SANDSTONE.defaultBlockState(), 3);
-						AresColossusEntity e = raise(level, at.above(), level.random.nextFloat() * 360f);
-						ProjectHeroMod.LOGGER.info("[ProjectHero] Ares Colossus raised at {} ({})", at, e != null);
-					}
-				}
-			}
-		}
+	/** Is this one of the sealed chamber's blocks (polished Martian rock, Martian rock bricks, red glass)? */
+	static boolean chamberBlock(BlockState s) {
+		return s.is(Blocks.RED_STAINED_GLASS) || s.is(Blocks.RED_STAINED_GLASS_PANE)
+				|| (SpaceBlocks.POLISHED_MARTIAN_ROCK != null && s.is(SpaceBlocks.POLISHED_MARTIAN_ROCK))
+				|| (SpaceBlocks.MARTIAN_ROCK_BRICKS != null && s.is(SpaceBlocks.MARTIAN_ROCK_BRICKS));
 	}
 
-	/** The first marker in this chunk, or null. Sections whose palette can't hold it are skipped without a block scan. */
-	static BlockPos find(LevelChunk chunk, Block marker) {
-		LevelChunkSection[] sections = chunk.getSections();
-		for (int i = 0; i < sections.length; i++) {
-			LevelChunkSection s = sections[i];
-			if (s == null || s.hasOnlyAir() || !s.maybeHas(st -> st.is(marker))) {
-				continue;
-			}
-			int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
-			for (int y = 0; y < 16; y++) {
-				for (int z = 0; z < 16; z++) {
-					for (int x = 0; x < 16; x++) {
-						if (s.getBlockState(x, y, z).is(marker)) {
-							return new BlockPos(chunk.getPos().getMinBlockX() + x, baseY + y, chunk.getPos().getMinBlockZ() + z);
+	/** Breaks the sealed chamber round the marker and raises the dormant Colossus on the marker spot. */
+	public static AresColossusEntity openChamber(ServerLevel level, BlockPos marker) {
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		int broken = 0;
+		for (int dy = 0; dy <= 6; dy++) {
+			for (int dx = -CHAMBER_RADIUS; dx <= CHAMBER_RADIUS; dx++) {
+				for (int dz = -CHAMBER_RADIUS; dz <= CHAMBER_RADIUS; dz++) {
+					if (dx * dx + dz * dz > CHAMBER_RADIUS * CHAMBER_RADIUS) {
+						continue;
+					}
+					m.set(marker.getX() + dx, marker.getY() + dy, marker.getZ() + dz);
+					BlockState s = level.getBlockState(m);
+					if (chamberBlock(s)) {
+						if (level.random.nextInt(4) == 0) {
+							level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s), m.getX() + 0.5, m.getY() + 0.5, m.getZ() + 0.5, 4, 0.3, 0.3, 0.3,
+									0.05);
 						}
+						level.setBlock(m, Blocks.AIR.defaultBlockState(), 3);
+						broken++;
 					}
 				}
 			}
 		}
-		return null;
+		AresColossusEntity e = raise(level, marker, level.random.nextFloat() * 360f);
+		ProjectHeroMod.LOGGER.info("[ProjectHero] Ares Colossus raised at {} ({} chamber blocks broken)", marker, broken);
+		return e;
+	}
+
+	/** The outpost's guards: a crew of Space Pirates round the spawner pedestal, already hunting whoever came near. */
+	public static int guardCrew(ServerLevel level, BlockPos marker, ServerPlayer player) {
+		int n = 0;
+		for (int i = 0; i < OUTPOST_GUARDS; i++) {
+			SpacePirateEntity p = SpaceMobs.SPACE_PIRATE.create(level);
+			if (p == null) {
+				continue;
+			}
+			double a = Math.PI * 2 * i / OUTPOST_GUARDS;
+			p.moveTo(marker.getX() + 0.5 + Math.cos(a) * 2, marker.getY() + 1.5, marker.getZ() + 0.5 + Math.sin(a) * 2, level.random.nextFloat() * 360f, 0f);
+			p.finalizeSpawn(level, level.getCurrentDifficultyAt(marker), MobSpawnType.STRUCTURE, null);
+			p.setPersistenceRequired();
+			if (player != null && !player.isCreative() && !player.isSpectator()) {
+				p.setTarget(player);
+			}
+			level.addFreshEntity(p);
+			n++;
+		}
+		return n;
 	}
 }

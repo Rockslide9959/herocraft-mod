@@ -37,19 +37,29 @@ import net.minecraft.world.phys.Vec3;
  *   <tr><td>Space Pirate</td><td>space, inside the asteroid belt</td><td>5 (8 near the Pirate Outpost)</td><td>15% (35%)</td><td>2-3</td></tr>
  * </table>
  *
- * <p>Phase 2 hooks (set by the terrain/structure code when it lands; the defaults are "nothing there"): {@link #MARS_STORM} (is a
- * dust storm on at this spot), {@link #NEAR_LUNAR_BASE} and {@link #NEAR_PIRATE_OUTPOST}.
+ * <p>Phase 2 hooks, wired to phase 2's code: {@link #MARS_STORM} ({@code MarsDustStorm.active}), {@link #NEAR_LUNAR_BASE} and
+ * {@link #NEAR_PIRATE_OUTPOST} (inside a piece of the {@code SpaceStructures} Lunar Base / Pirate Outpost).
  */
 public final class SpaceMobSpawns {
 	public static final double CAP_RADIUS = 64.0;
 	public static final int MIN_DIST = 24, MAX_DIST = 44;
 
 	/** Is a Martian dust storm blowing at this spot? (phase 2; also true inside an Ares Colossus's storm). */
-	public static volatile BiPredicate<ServerLevel, BlockPos> MARS_STORM = (l, p) -> false;
+	public static volatile BiPredicate<ServerLevel, BlockPos> MARS_STORM = (l, p) -> com.projecthero.mod.space.weather.MarsDustStorm.active(l);
 	/** Is this spot near an Abandoned Lunar Base? (phase 2) */
-	public static volatile BiPredicate<ServerLevel, BlockPos> NEAR_LUNAR_BASE = (l, p) -> false;
+	public static volatile BiPredicate<ServerLevel, BlockPos> NEAR_LUNAR_BASE = (l, p) -> inStructure(l, p, com.projecthero.mod.space.structure.SpaceStructures.LUNAR_BASE);
 	/** Is this spot near the Pirate Outpost? (phase 2) */
-	public static volatile BiPredicate<ServerLevel, BlockPos> NEAR_PIRATE_OUTPOST = (l, p) -> false;
+	public static volatile BiPredicate<ServerLevel, BlockPos> NEAR_PIRATE_OUTPOST = (l, p) -> inStructure(l, p, com.projecthero.mod.space.structure.SpaceStructures.PIRATE_OUTPOST);
+
+	/** Is {@code pos} inside a piece of that structure (phase 2's {@code SpaceStructures})? */
+	static boolean inStructure(ServerLevel level, BlockPos pos, net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.structure.Structure> key) {
+		try {
+			var s = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).get(key);
+			return s != null && level.structureManager().getStructureWithPieceAt(pos, s).isValid();
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
 
 	private SpaceMobSpawns() {
 	}

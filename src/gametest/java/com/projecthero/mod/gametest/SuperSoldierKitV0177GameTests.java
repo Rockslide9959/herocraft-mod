@@ -224,6 +224,16 @@ public class SuperSoldierKitV0177GameTests implements FabricGameTest {
 	public void blockingWithTheShieldLookingDownCancelsFallDamage(GameTestHelper helper) {
 		helper.runAfterDelay(70, () -> {
 			ServerPlayer p = soldier(helper, 2.5, 2.0, 2.5);
+			// a mock player isn't ticked, so its 3 s spawn protection may never run out (it is made after the 70-tick wait):
+			// with it still on, ServerPlayer.hurt drops the fall before any power sees it and the "it hurts" checks fail
+			// (seen in local runs; clear it so the test only checks the shield rule)
+			try {
+				java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+				f.setAccessible(true);
+				f.setInt(p, 0);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
 			p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SuperSoldierItems.ADAMANTIUM_SHIELD));
 			p.startUsingItem(InteractionHand.OFF_HAND);
 			helper.assertTrue(p.isUsingItem(), "blocking");

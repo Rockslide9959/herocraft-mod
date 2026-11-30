@@ -51,15 +51,15 @@ public class SpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void spaceHandOffLinesAndPositions(GameTestHelper helper) {
-		helper.assertTrue(!SpaceMath.earthToSpace(9_999.9) && SpaceMath.earthToSpace(10_000), "Earth -> space at Y 10,000");
+		helper.assertTrue(!SpaceMath.earthToSpace(5_999.9) && SpaceMath.earthToSpace(6_000), "Earth -> space at Y 6,000");
 		helper.assertTrue(SpaceMath.spaceToEarth(-0.1) && !SpaceMath.spaceToEarth(0), "space -> Earth below Y 0");
-		Vec3 s = SpaceMath.earthToSpacePos(new Vec3(5000, 10_000, -300));
+		Vec3 s = SpaceMath.earthToSpacePos(new Vec3(5000, 6_000, -300));
 		helper.assertTrue(near(s.y, SpaceMath.SPACE_ARRIVAL_Y, 1e-9) && !SpaceMath.spaceToEarth(s.y), "arrive above the floor (no bounce)");
 		Vec3 e = SpaceMath.spaceToEarthPos(new Vec3(s.x, -1, s.z), 5000, -300);
 		helper.assertTrue(near(e.x, 5000, 1e-6) && near(e.z, -300, 1e-6), "same column back down");
 		helper.assertTrue(!SpaceMath.earthToSpace(e.y), "arrive below the hand-off line (no bounce)");
 		// altitude is continuous across the hand-off (within the arrival offsets)
-		double before = SpaceMath.earthAltitude(true, false, 10_000), after = SpaceMath.earthAltitude(false, true, s.y);
+		double before = SpaceMath.earthAltitude(true, false, 6_000), after = SpaceMath.earthAltitude(false, true, s.y);
 		helper.assertTrue(Math.abs(after - before) <= 10, "altitude jumps at most 10 blocks: " + before + " -> " + after);
 		helper.succeed();
 	}
@@ -70,9 +70,9 @@ public class SpaceGameTests implements FabricGameTest {
 			helper.assertTrue(SpaceMath.navyFade(y) == 0 && SpaceMath.blackFade(y) == 0 && SpaceMath.starFade(y) == 0 && SpaceMath.earthFade(y) == 0
 					&& SpaceMath.planetFade(y) == 0 && SpaceMath.fogThin(y) == 0 && !SpaceMath.fullSpaceSky(y), "vanilla sky at Y " + y);
 		}
-		helper.assertTrue(SpaceMath.navyFade(2000) == 1 && SpaceMath.blackFade(6000) == 1 && SpaceMath.earthFade(4500) == 1
-				&& SpaceMath.planetFade(7500) == 1, "fades complete");
-		helper.assertTrue(SpaceMath.fullSpaceSky(9_999), "the full space sky well before the hand-off");
+		helper.assertTrue(SpaceMath.navyFade(1200) == 1 && SpaceMath.blackFade(3600) == 1 && SpaceMath.earthFade(2700) == 1
+				&& SpaceMath.planetFade(4500) == 1, "fades complete");
+		helper.assertTrue(SpaceMath.fullSpaceSky(5_999), "the full space sky well before the hand-off");
 		float last = -1;
 		for (int y = 320; y <= 7000; y += 50) {
 			float b = SpaceMath.blackFade(y);
@@ -84,9 +84,9 @@ public class SpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void spaceAirThinsAndOxygenSteps(GameTestHelper helper) {
-		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 3000) == 0f, "breathable to Y 3000");
-		helper.assertTrue(near(SpaceDimensions.airThinness(Level.OVERWORLD, 6500), 0.5, 1e-6), "half way at Y 6500");
-		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 10_000) == 1f, "none at Y 10,000");
+		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 1800) == 0f, "breathable to Y 1800");
+		helper.assertTrue(near(SpaceDimensions.airThinness(Level.OVERWORLD, 3900), 0.5, 1e-6), "half way at Y 3900");
+		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 6_000) == 1f, "none at Y 6,000");
 		for (var d : new java.util.List[] { java.util.List.of(SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON) }) {
 			for (Object k : d) {
 				@SuppressWarnings("unchecked")
@@ -230,7 +230,8 @@ public class SpaceGameTests implements FabricGameTest {
 			helper.assertTrue(a.blockAt(0, -64, 0, 70, -64).is(net.minecraft.world.level.block.Blocks.BEDROCK), planet + " bedrock floor");
 		}
 		PlanetTerrain moon = new PlanetTerrain(PlanetTerrain.Planet.MOON, 99L);
-		helper.assertTrue(moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.REGOLITH) || moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.MOON_ROCK),
+		helper.assertTrue(moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.REGOLITH) || moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.MOON_ROCK)
+				|| moon.blockAt(5, 70, 5, 71, -64).is(net.minecraft.world.level.block.Blocks.ANDESITE), // phase 2: bare crater walls
 				"the Moon's surface is regolith or moon rock");
 		helper.succeed();
 	}

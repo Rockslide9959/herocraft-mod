@@ -329,8 +329,10 @@ json(path.join(D, 'dimension_type', 'moon.json'), dimType({ has_skylight: true, 
 json(path.join(D, 'dimension_type', 'mars.json'), dimType({ has_skylight: true, ambient_light: 0.05, min_y: -64, height: 384, logical_height: 384, effects: `${NS}:mars` }));
 json(path.join(D, 'dimension_type', 'icy_moon.json'), dimType({ has_skylight: true, ambient_light: 0.1, min_y: -64, height: 384, logical_height: 384, effects: `${NS}:icy_moon` }));
 json(path.join(D, 'dimension', 'space.json'), { type: `${NS}:space`, generator: { type: `${NS}:space`, biome_source: { type: 'minecraft:fixed', biome: `${NS}:space` } } });
+// phase 2: the planets use projecthero:planet biome sources (variant -> biome); scratchpad/space_phase2_v0177_assets.js writes them
 for (const p of ['moon', 'mars', 'icy_moon'])
-  json(path.join(D, 'dimension', p + '.json'), { type: `${NS}:${p}`, generator: { type: `${NS}:planet`, planet: p, biome_source: { type: 'minecraft:fixed', biome: `${NS}:${p}` } } });
+  if (!fs.existsSync(path.join(D, 'dimension', p + '.json')))
+    json(path.join(D, 'dimension', p + '.json'), { type: `${NS}:${p}`, generator: { type: `${NS}:planet`, planet: p, biome_source: { type: 'minecraft:fixed', biome: `${NS}:${p}` } } });
 const biome = (sky, fog, temp) => ({ carvers: {}, downfall: 0.0, effects: { fog_color: fog, sky_color: sky, water_color: 4159204, water_fog_color: 329011 },
   features: [[], [], [], [], [], [], [], [], [], [], []], has_precipitation: false, spawn_costs: {},
   spawners: { ambient: [], axolotls: [], creature: [], misc: [], monster: [], underground_water_creature: [], water_ambient: [], water_creature: [] }, temperature: temp });

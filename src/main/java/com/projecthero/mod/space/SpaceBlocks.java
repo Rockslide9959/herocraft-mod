@@ -51,6 +51,13 @@ public final class SpaceBlocks {
 
 	public static Block ASTEROID_ROCK, METEORIC_IRON_ORE, STARDUST_ORE;
 
+	/**
+	 * Phase 2 (terrain / structures): the glowing Ares Crystal cluster of the Mars caves, the icy moon's Cryo Geyser vent, and
+	 * the two invisible structure markers (no items, not in {@link #ALL}; see {@link com.projecthero.mod.space.block.SpaceMarkerBlock}).
+	 */
+	public static Block ARES_CRYSTAL_CLUSTER, CRYO_GEYSER;
+	public static Block ARES_COLOSSUS_MARKER, PIRATE_SPAWNER_MARKER;
+
 	/** Every block above in registration order (the creative tab, the gametests). */
 	public static final List<Block> ALL = new ArrayList<>();
 
@@ -108,6 +115,18 @@ public final class SpaceBlocks {
 		STARDUST_ORE = register("stardust_ore", new DropExperienceBlock(UniformInt.of(3, 6), BlockBehaviour.Properties.of()
 				.mapColor(MapColor.DEEPSLATE).requiresCorrectToolForDrops().strength(4.5f, 6.0f).sound(SoundType.TUFF)
 				.lightLevel(s -> 9)));
+
+		ARES_CRYSTAL_CLUSTER = register("ares_crystal_cluster", new net.minecraft.world.level.block.AmethystClusterBlock(7.0f, 3.0f,
+				BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).forceSolidOn().noOcclusion().strength(1.5f)
+						.sound(SoundType.AMETHYST_CLUSTER).lightLevel(s -> 10).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+		CRYO_GEYSER = register("cryo_geyser", new com.projecthero.mod.space.block.CryoGeyserBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.ICE).strength(2.0f, 6.0f).sound(SoundType.GLASS).requiresCorrectToolForDrops().lightLevel(s -> 3)));
+		BlockBehaviour.Properties marker = BlockBehaviour.Properties.of().noCollission().noOcclusion().noLootTable().strength(-1.0f, 3_600_000.0f)
+				.isValidSpawn((s, l, p, e) -> false).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
+		ARES_COLOSSUS_MARKER = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("ares_colossus_marker"),
+				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.ARES_COLOSSUS, marker));
+		PIRATE_SPAWNER_MARKER = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("pirate_spawner_marker"),
+				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.PIRATE_SPAWNER, marker));
 	}
 
 	private static <T extends Block> T register(String path, T block) {

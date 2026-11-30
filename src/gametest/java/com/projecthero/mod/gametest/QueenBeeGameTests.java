@@ -149,13 +149,14 @@ public class QueenBeeGameTests implements FabricGameTest {
 		pump(helper, p);
 		helper.assertTrue(QueenBeeMoves.strike(p) == 1 && Miraculous.state(p).animId == QueenBee.ANIM_STRIKE, "press 1");
 		helper.runAfterDelay(6, () -> {
-			helper.assertTrue(Math.abs(taken(z, 100) - 7f) < EPS, "one swing, 7: took " + taken(z, 100));
+			helper.assertTrue(Math.abs(taken(z, 100) - QueenBeeConfig.STRIKE_DAMAGE) < EPS, "one swing, 12 (City tier): took " + taken(z, 100));
 			helper.assertTrue(QueenBeeMoves.strike(p) == 2, "press 2");
 			helper.runAfterDelay(6, () -> {
 				helper.assertTrue(QueenBeeMoves.strike(p) == 3, "press 3");
 				helper.assertFalse(Miraculous.ready(p, QueenBeeConfig.STRIKE), "the cooldown starts with the third");
 				helper.runAfterDelay(6, () -> {
-					helper.assertTrue(Math.abs(taken(z, 100) - 23f) < EPS, "7 + 7 + 9 = 23: took " + taken(z, 100));
+					float combo = 2 * QueenBeeConfig.STRIKE_DAMAGE + QueenBeeConfig.STRIKE_FINISHER_DAMAGE;
+						helper.assertTrue(Math.abs(taken(z, 100) - combo) < EPS, "12 + 12 + 14 = 38: took " + taken(z, 100));
 					helper.succeed();
 				});
 			});
@@ -193,7 +194,7 @@ public class QueenBeeGameTests implements FabricGameTest {
 		QueenBeeMoves.shield(p);
 		helper.assertTrue(QueenBee.shielding(p), "spinning");
 		helper.runAfterDelay(12, () -> {
-			helper.assertTrue(Math.abs(taken(z, 100) - 8f) < EPS, "two pulses of 4: took " + taken(z, 100));
+			helper.assertTrue(Math.abs(taken(z, 100) - 2 * QueenBeeConfig.SHIELD_DAMAGE) < EPS, "two pulses of 5: took " + taken(z, 100));
 			helper.succeed();
 		});
 	}
@@ -206,7 +207,7 @@ public class QueenBeeGameTests implements FabricGameTest {
 		p.setXRot(8f);
 		LivingEntity t = QueenBeeMoves.tangle(p);
 		helper.assertTrue(t == z && QueenBeeMoves.tangled(p, z) && PunisherControl.isStunned(z), "wrapped up");
-		helper.assertTrue(Math.abs(taken(z, 100) - 6f) < EPS, "6: took " + taken(z, 100));
+		helper.assertTrue(Math.abs(taken(z, 100) - QueenBeeConfig.TANGLE_DAMAGE) < EPS, "11: took " + taken(z, 100));
 		ServerPlayer q = queenBee(helper, 1.5, 2.0, 0.5);
 		Zombie boss = mob(helper, EntityType.ZOMBIE, 1.5, 2.0, 6.5, 400, false);
 		q.setXRot(8f);
@@ -248,7 +249,7 @@ public class QueenBeeGameTests implements FabricGameTest {
 		QueenBeeMoves.dive(p);
 		helper.assertTrue(QueenBee.val(p, QueenBee.V_DIVE) == 1L && Miraculous.hasSafeLanding(p), "leaping, safe landing");
 		helper.assertTrue(QueenBeeMoves.slam(p) == 1, "one within 4");
-		helper.assertTrue(Math.abs(taken(z, 100) - 17f) < EPS && taken(far, 100) < 0.01f, "17 near, none far: " + taken(z, 100));
+		helper.assertTrue(Math.abs(taken(z, 100) - QueenBeeConfig.DIVE_DAMAGE) < EPS && taken(far, 100) < 0.01f, "15 near, none far: " + taken(z, 100));
 		helper.succeed();
 	}
 
@@ -262,7 +263,7 @@ public class QueenBeeGameTests implements FabricGameTest {
 		helper.assertTrue(Miraculous.state(p).countdownEnd > 0L, "the countdown started");
 		helper.assertFalse(Miraculous.ready(p, QueenBeeConfig.VENOM), "on its cooldown");
 		helper.assertTrue(QueenBeeMoves.deliverVenom(p, z), "the punch carries it");
-		helper.assertTrue(Math.abs(taken(z, 100) - 40f) < EPS, "40: took " + taken(z, 100));
+		helper.assertTrue(Math.abs(taken(z, 100) - QueenBeeConfig.VENOM_DAMAGE) < EPS, "28: took " + taken(z, 100));
 		helper.assertTrue(QueenBeeMoves.paralysed(p, z) && PunisherControl.isStunned(z) && !QueenBee.venomArmed(p), "paralysed, Venom used up");
 		Vec3 at = z.position();
 		z.setDeltaMovement(1.0, 0, 0);
