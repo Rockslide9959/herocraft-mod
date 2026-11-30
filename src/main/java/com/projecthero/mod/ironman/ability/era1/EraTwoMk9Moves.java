@@ -120,7 +120,7 @@ public final class EraTwoMk9Moves {
 	public static final String BLAST_ID = "e2mk9_fire_blast";
 	public static final float BLAST_DAMAGE = 18f;
 	public static final int BLAST_FIRE_TICKS = 4 * 20;
-	public static final int BLAST_COOLDOWN_TICKS = 10;
+	public static final int BLAST_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s, like every Repulsor Blast from the Mk VI up
 	public static final float BLAST_ENERGY = 10f;
 	public static final float BLAST_HEAT = 4f;
 	public static final double BLAST_RANGE = 40.0;
