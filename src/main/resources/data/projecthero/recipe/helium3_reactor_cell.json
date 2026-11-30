@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CRC",
+    "CSC",
+    "CRC"
+  ],
+  "key": {
+    "C": {
+      "item": "projecthero:helium3_canister"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "projecthero:star_alloy_ingot"
+    }
+  },
+  "result": {
+    "id": "projecthero:helium3_reactor_cell",
+    "count": 1
+  }
+}

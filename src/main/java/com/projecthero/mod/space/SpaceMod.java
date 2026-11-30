@@ -47,6 +47,7 @@ public final class SpaceMod {
 		touch(SpaceOxygen.AIR, SpaceTravel.ENTRY);
 		SpaceTravel.initialize();
 		SpaceSpawnRules.initialize();
+		com.projecthero.mod.space.ares.AresPhase3.initialize(); // v0.17.7 phase 3: the space mobs, the Ares Colossus, Star Alloy gear
 		if (!TRAVEL_OPEN) {
 			return;
 		}

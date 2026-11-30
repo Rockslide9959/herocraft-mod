@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "XXX",
+    "X X"
+  ],
+  "key": {
+    "X": {
+      "item": "projecthero:star_alloy_ingot"
+    }
+  },
+  "result": {
+    "id": "projecthero:star_alloy_helmet",
+    "count": 1
+  }
+}

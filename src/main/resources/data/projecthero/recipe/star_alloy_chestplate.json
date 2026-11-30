@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X X",
+    "XCX",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "projecthero:star_alloy_ingot"
+    },
+    "C": {
+      "item": "projecthero:ares_crystal_core"
+    }
+  },
+  "result": {
+    "id": "projecthero:star_alloy_chestplate",
+    "count": 1
+  }
+}

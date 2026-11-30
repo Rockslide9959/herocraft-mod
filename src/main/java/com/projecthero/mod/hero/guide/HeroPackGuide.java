@@ -3064,7 +3064,9 @@ public final class HeroPackGuide {
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "air", "life_support", "items",
-			"gravity", "moon", "mars", "giant", "icy_moon", "belt", "hud");
+			"gravity", "moon", "mars", "giant", "icy_moon", "belt", "hud",
+			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear
+			"lunar_sentinel", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "star_alloy", "ares_items", "reactor_cell");
 
 	public static int rebalanceChapterIndex() {
 		return CHAPTER_POWER_BASE + Powers.enabled().size();

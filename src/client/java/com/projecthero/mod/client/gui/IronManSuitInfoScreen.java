@@ -83,7 +83,7 @@ public class IronManSuitInfoScreen extends Screen {
 				+ (integ <= 0f ? "  " + Component.translatable("hud.projecthero.ironman.disabled_title").getString() : ""));
 		if (suit.hasReactor()) {
 			// v0.16.7 (user) Era I (and Era II): the reactor -- live energy / capacity, regen, and a brownout flag
-			float cap = suit.energyCapacity();
+			float cap = com.projecthero.mod.ironman.IronManEnergy.capacity(p, suit.id()); // v0.17.7: + Helium-3 Reactor Cells
 			float en = st == null ? cap : Math.max(0f, Math.min(cap, st.suitEnergy.getOrDefault(suit.id(), cap)));
 			boolean out = st != null && st.brownout.contains(suit.id());
 			row(wrap, Component.translatable("screen.projecthero.ironman_comic.energy"), fmt(en) + " / " + fmt(cap) + "  +"

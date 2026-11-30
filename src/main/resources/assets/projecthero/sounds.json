@@ -4495,5 +4495,406 @@
         "pitch": 1.7
       }
     ]
+  },
+  "lunar_sentinel_ambient": {
+    "subtitle": "subtitles.projecthero.lunar_sentinel_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/ambient",
+        "pitch": 1.6,
+        "volume": 0.5
+      },
+      {
+        "name": "minecraft:block/conduit/ambient_short1",
+        "pitch": 1.4,
+        "volume": 0.6
+      }
+    ]
+  },
+  "lunar_sentinel_hurt": {
+    "subtitle": "subtitles.projecthero.lunar_sentinel_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/irongolem/hit1",
+        "pitch": 1.5,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/irongolem/hit2",
+        "pitch": 1.5,
+        "volume": 1
+      }
+    ]
+  },
+  "lunar_sentinel_death": {
+    "subtitle": "subtitles.projecthero.lunar_sentinel_death",
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/deactivate",
+        "pitch": 1.2,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/irongolem/death",
+        "pitch": 1.6,
+        "volume": 1
+      }
+    ]
+  },
+  "lunar_sentinel_shoot": {
+    "subtitle": "subtitles.projecthero.lunar_sentinel_shoot",
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/power_select",
+        "pitch": 2,
+        "volume": 0.7
+      },
+      {
+        "name": "minecraft:mob/guardian/attack_loop",
+        "pitch": 1.8,
+        "volume": 0.5
+      }
+    ]
+  },
+  "martian_raider_ambient": {
+    "subtitle": "subtitles.projecthero.martian_raider_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/piglin/angry1",
+        "pitch": 0.7,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/piglin/angry2",
+        "pitch": 0.7,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/vindicator/idle1",
+        "pitch": 0.75,
+        "volume": 1
+      }
+    ]
+  },
+  "martian_raider_hurt": {
+    "subtitle": "subtitles.projecthero.martian_raider_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/piglin_brute/hurt1",
+        "pitch": 0.8,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/piglin_brute/hurt2",
+        "pitch": 0.8,
+        "volume": 1
+      }
+    ]
+  },
+  "martian_raider_death": {
+    "subtitle": "subtitles.projecthero.martian_raider_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/piglin_brute/death1",
+        "pitch": 0.75,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/vindicator/death1",
+        "pitch": 0.7,
+        "volume": 1
+      }
+    ]
+  },
+  "martian_raider_warcry": {
+    "subtitle": "subtitles.projecthero.martian_raider_warcry",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/roar1",
+        "pitch": 1.4,
+        "volume": 1.2
+      },
+      {
+        "name": "minecraft:mob/piglin_brute/angry1",
+        "pitch": 0.6,
+        "volume": 1.4
+      }
+    ]
+  },
+  "cryo_stalker_ambient": {
+    "subtitle": "subtitles.projecthero.cryo_stalker_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/stray/idle1",
+        "pitch": 0.6,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/stray/idle2",
+        "pitch": 0.6,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:block/glass/step1",
+        "pitch": 0.5,
+        "volume": 0.5
+      }
+    ]
+  },
+  "cryo_stalker_hurt": {
+    "subtitle": "subtitles.projecthero.cryo_stalker_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:block/glass/break1",
+        "pitch": 1.3,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/stray/hurt1",
+        "pitch": 0.7,
+        "volume": 1
+      }
+    ]
+  },
+  "cryo_stalker_death": {
+    "subtitle": "subtitles.projecthero.cryo_stalker_death",
+    "sounds": [
+      {
+        "name": "minecraft:block/glass/break2",
+        "pitch": 0.7,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/stray/death1",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ]
+  },
+  "cryo_stalker_freeze": {
+    "subtitle": "subtitles.projecthero.cryo_stalker_freeze",
+    "sounds": [
+      {
+        "name": "minecraft:block/powder_snow/break1",
+        "pitch": 0.6,
+        "volume": 1.2
+      },
+      {
+        "name": "minecraft:item/trident/hit1",
+        "pitch": 1.6,
+        "volume": 0.6
+      }
+    ]
+  },
+  "space_pirate_ambient": {
+    "subtitle": "subtitles.projecthero.space_pirate_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/pillager/idle1",
+        "pitch": 0.9,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/pillager/idle2",
+        "pitch": 0.9,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/pillager/idle3",
+        "pitch": 0.9,
+        "volume": 1
+      }
+    ]
+  },
+  "space_pirate_hurt": {
+    "subtitle": "subtitles.projecthero.space_pirate_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/pillager/hurt1",
+        "pitch": 0.9,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/pillager/hurt2",
+        "pitch": 0.9,
+        "volume": 1
+      }
+    ]
+  },
+  "space_pirate_death": {
+    "subtitle": "subtitles.projecthero.space_pirate_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/pillager/death1",
+        "pitch": 0.9,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/pillager/death2",
+        "pitch": 0.9,
+        "volume": 1
+      }
+    ]
+  },
+  "space_pirate_shoot": {
+    "subtitle": "subtitles.projecthero.space_pirate_shoot",
+    "sounds": [
+      {
+        "name": "minecraft:mob/blaze/hit1",
+        "pitch": 1.9,
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:item/crossbow/shoot1",
+        "pitch": 1.6,
+        "volume": 0.8
+      }
+    ]
+  },
+  "space_pirate_jetpack": {
+    "subtitle": "subtitles.projecthero.space_pirate_jetpack",
+    "sounds": [
+      {
+        "name": "minecraft:item/firecharge/use",
+        "pitch": 1.4,
+        "volume": 0.4
+      },
+      {
+        "name": "minecraft:mob/blaze/breathe1",
+        "pitch": 1.6,
+        "volume": 0.4
+      }
+    ]
+  },
+  "space_bolt_hit": {
+    "subtitle": "subtitles.projecthero.space_bolt_hit",
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/break1",
+        "pitch": 1.6,
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/amethyst/break2",
+        "pitch": 1.6,
+        "volume": 0.6
+      }
+    ]
+  },
+  "ares_colossus_wake": {
+    "subtitle": "subtitles.projecthero.ares_colossus_wake",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/emerge",
+        "pitch": 0.6,
+        "volume": 2
+      },
+      {
+        "name": "minecraft:mob/irongolem/repair",
+        "pitch": 0.4,
+        "volume": 1.5
+      }
+    ]
+  },
+  "ares_colossus_step": {
+    "subtitle": "subtitles.projecthero.ares_colossus_step",
+    "sounds": [
+      {
+        "name": "minecraft:mob/irongolem/walk1",
+        "pitch": 0.45,
+        "volume": 1.5
+      },
+      {
+        "name": "minecraft:mob/irongolem/walk2",
+        "pitch": 0.45,
+        "volume": 1.5
+      },
+      {
+        "name": "minecraft:mob/irongolem/walk3",
+        "pitch": 0.45,
+        "volume": 1.5
+      }
+    ]
+  },
+  "ares_colossus_slam": {
+    "subtitle": "subtitles.projecthero.ares_colossus_slam",
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "pitch": 0.6,
+        "volume": 2
+      },
+      {
+        "name": "minecraft:mob/ravager/stun",
+        "pitch": 0.5,
+        "volume": 2
+      }
+    ]
+  },
+  "ares_colossus_beam": {
+    "subtitle": "subtitles.projecthero.ares_colossus_beam",
+    "sounds": [
+      {
+        "name": "minecraft:mob/guardian/attack_loop",
+        "pitch": 0.6,
+        "volume": 1.5
+      }
+    ]
+  },
+  "ares_colossus_roar": {
+    "subtitle": "subtitles.projecthero.ares_colossus_roar",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/roar1",
+        "pitch": 0.5,
+        "volume": 2.5
+      },
+      {
+        "name": "minecraft:mob/warden/roar1",
+        "pitch": 0.7,
+        "volume": 2
+      }
+    ]
+  },
+  "ares_colossus_hurt": {
+    "subtitle": "subtitles.projecthero.ares_colossus_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/irongolem/hit3",
+        "pitch": 0.5,
+        "volume": 1.5
+      },
+      {
+        "name": "minecraft:mob/irongolem/hit4",
+        "pitch": 0.5,
+        "volume": 1.5
+      }
+    ]
+  },
+  "ares_colossus_death": {
+    "subtitle": "subtitles.projecthero.ares_colossus_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/irongolem/death",
+        "pitch": 0.35,
+        "volume": 3
+      },
+      {
+        "name": "minecraft:mob/warden/death",
+        "pitch": 0.6,
+        "volume": 2.5
+      }
+    ]
+  },
+  "ares_colossus_music": {
+    "subtitle": "subtitles.projecthero.ares_colossus_music",
+    "sounds": [
+      {
+        "name": "minecraft:music/game/end/boss",
+        "pitch": 0.8,
+        "volume": 1,
+        "stream": true
+      }
+    ]
   }
 }

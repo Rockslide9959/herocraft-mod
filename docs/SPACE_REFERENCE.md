@@ -110,8 +110,72 @@ player holds still until their chunk arrives (vanilla does the same for any unlo
 (void); on a planet you arrive 300 blocks up, above the build limit. Riding players are dismounted (vehicles don't cross
 dimensions). Other mods' client state that is keyed to the old `LocalPlayer` object resets as on any dimension change.
 
+## Phase 3: mobs, the Ares Colossus, the new gear
+
+Entry point: `space/ares/AresPhase3.initialize()` (one line in `SpaceMod.initialize`). Every asset (the four skins + glow maps, the
+Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy armour layers, item models, recipes, loot tables, the
+`sounds.json` entries) comes from `scratchpad/space_v0177_phase3_assets.js`; its lang is `scratchpad/space_v0177_phase3_lang.json`
+(merged into `en_us.json` key by key).
+
+| Path | What it is |
+|---|---|
+| `space/mob/SpaceMobs` | Entity types, attributes, spawn eggs (in the Space tab), the jetpack `SpaceGravity.exempt`. |
+| `space/mob/SpaceHostile`, `FlyingSpaceHostile` | The shared base (plain hostile targeting: players and whoever hurt them, the pack is alerted; a synced action byte for poses) and the fliers' move-and-shoot goal. |
+| `space/mob/LunarSentinelEntity`, `MartianRaiderEntity`, `CryoStalkerEntity`, `SpacePirateEntity` | The four mobs. |
+| `space/mob/SpaceBoltEntity` | The Sentinels' cyan / Pirates' red energy bolt (mob-projectile damage, shields block it, never hits another space mob). |
+| `space/mob/SpaceMobSpawns` | The spawn rules (through `SpaceSpawnRules`), caps, and the phase 2 hooks `MARS_STORM`, `NEAR_LUNAR_BASE`, `NEAR_PIRATE_OUTPOST`. |
+| `space/mob/SpaceMobSounds` | 26 sound events (re-pitched vanilla sounds in `sounds.json`), including the boss music. |
+| `space/ares/AresColossusEntity` | The boss (GeckoLib, `BossThreat`, `EventBossBar`, the attack state machine). |
+| `space/ares/AresConfig` | `config/projecthero_ares_colossus.json` (`VersionedConfig`). |
+| `space/ares/AresArena` | The arena marker hook and `/phares summon [awake]` / `/phares reset`. |
+| `space/ares/AresStorm` | The Colossus's local dust storm (cleared in `ServerStateReset` via `AresPhase3.clearSessionState`). |
+| `space/gear/SpaceGear` | Star Alloy tools + armour, the Ares Charm, the Ares Crystal Core, the Helium-3 Reactor Cell. |
+| `space/gear/Helium3Boost` | The cells' per-player, per-suit attachment; `IronManEnergy.capacity(player, suit)` adds it. |
+| `client/space/mob/*` | `SpaceMobRenderer` (player model + skin + glow layer; camouflage = translucent), `SpaceBoltRenderer`, `AresColossusRenderer` (+ the Crystal Beam, skipped while `BeamClashClient.hides`). |
+
+### The mobs
+
+| Mob | Where | Health / armour | Attack | Spawns (per 40-tick check per player) | Loot |
+|---|---|---|---|---|---|
+| Lunar Drone Sentinel | Moon | 28 / 6, fire and cold immune | hovers 2.5 up, keeps 8-16 blocks, 14-tick aim then 2 cyan bolts (5 each, 1.4 b/t), every 2 s | cap 4 in 64 blocks (6 near the Lunar Base), 25% (40%), 1-2 | iron nuggets, redstone, 35% Helium-3 crystal |
+| Martian Raider | Mars | 26 / 4 | melee 6 (iron war-blade), leaps, alerts the pack | cap 8, 12% (30% in a storm: the pack spawns 12-18 blocks behind you and war-cries), packs of 3-5 | raw Martian iron, bone, 6% Ares Crystal |
+| Cryo Stalker | icy moon (on ice) | 32 / 6, KB res 0.3 | melee 5; Slowness II 3 s; a hit while slowed freezes 1.5 s (Slowness VII + frost overlay), 6 s cooldown; camouflaged on ice after 2 s still: translucent, silent, first hit x1.5 | cap 4, 20%, spawns camouflaged | Cryo Ice, Frozen Methane, 15% blue ice |
+| Space Pirate | space, in the asteroid belt | 24 / 3 | jetpack flier, circles at 10-18 blocks (flips direction), 3-bolt red bursts (4 each, 1.6 b/t) | cap 5 (8 near the Pirate Outpost), 15% (35%), crews of 2-3 | stardust, gold nuggets, 25% raw meteoric iron, 5% Helium-3 Canister |
+
+All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, block light 8+, and spots closer than 24 blocks
+(the storm ambush excepted). They exist only for the space dimensions, so nothing spawns in the overworld.
+
+### The Ares Colossus
+
+- 9 x 4 blocks; the geo model is built 4.5 blocks tall and scaled x2. Kneels dormant on its dais (`home`); a survival player within
+  `arenaRadius` (30) of home and 16 blocks of its height, or a hit, wakes it (3 s rise, boss bar, music). Nobody to fight for 30 s:
+  it walks home, kneels and heals to full.
+- 2000 HP, armour 14 (toughness 6), knockback-immune, 400 XP. Threat table: `BossThreat` filtered to the arena (radius + 12).
+- Phase 1: Ground Slam 18 (radius 5 at the fists) + a shockwave ring to radius 14 at 0.8 b/t, 10 damage to anyone on the ground in
+  it (jump it), 5 s cooldown; Crystal Beam (1.5 s charge, 2.5 s fire, 5 damage every 4 ticks, sweeps after the target at 12% a
+  tick, `BeamClash.report` every live tick, damage skipped while `BeamClash.locked`), 8 s cooldown; Stomp 12 underfoot, 2 s.
+- Phase 2 (66%): a roar, its dust storm, Martian Raider waves (3 + 1 per extra player, at most 6 alive, every 25 s).
+- Phase 3 (33%): chest plates open, core exposed: armour 4, hits on the core x1.75 (any projectile; a melee hit from within 60 degrees
+  of its front at chest height, or from more than 6 blocks), cooldowns x0.6, speed x1.35, triple slams.
+- Drops (`loot_table/entities/ares_colossus.json`): Ares Crystal Core, 6-12 Ares Crystal, 8-16 Martian iron ingots, 2-4 Star Alloy,
+  4-8 stardust, 3-6 diamonds, a Helium-3 Reactor Cell.
+- **Arena marker:** `AresArena` looks the block `projecthero:ares_colossus_marker` up by id; it raises one dormant Colossus per marker
+  found in loaded chunks within 4 chunks of a player on Mars (palette check first, so it's cheap) and turns the marker into
+  polished Martian rock.
+
+### The gear (the section 5 leftovers)
+
+| Item | Recipe | Use |
+|---|---|---|
+| Star Alloy sword / pickaxe / axe / shovel / hoe | vanilla shapes, Star Alloy ingots + sticks | tier: 1900 uses, speed 8.5, +3 damage (diamond 1561 / 8 / 3, Vibranium 2200 / 9 / 3.5), enchantability 16 |
+| Star Alloy helmet / chestplate / leggings / boots | vanilla shapes; the chestplate has an **Ares Crystal Core** in the middle | 3/8/6/3, toughness 2.5, KB res 0.05, durability x36; **a full set is life support** (`SpaceLifeSupport.register`) |
+| Ares Charm | 4 Ares Crystal, 2 string, a gold ingot | off hand: +2 attack damage, +10% attack speed |
+| Ares Crystal Core | Colossus drop | use: Ares' Fury (15 s Strength II, Speed I, Resistance I), 2 min cooldown, not used up |
+| Helium-3 Reactor Cell | 4 Helium-3 Canisters, 2 redstone, a Star Alloy ingot | worn real-reactor Iron Man suit: +100 capacity for good, 3 per suit (+300); per player per suit id. Racked suits keep only their base capacity on the stack (the extra refills when worn). |
+
 ## Tests
 
-`SpaceGameTests` (pure functions + registrations): `./gradlew runGameTest "-PtestFilter=Space"`. The film harness is
+`SpaceGameTests` (pure functions + registrations): `./gradlew runGameTest "-PtestFilter=Space"`. Phase 3: `SpaceMobsGameTests`
+and `AresColossusGameTests` (`-PtestFilter=Space|Ares`). The film harness is
 `scratchpad/SpaceFilmHarness.v0177.java.txt` (its header says how to run it), and the films are made with
 `scratchpad/space_film_v0177.js`.

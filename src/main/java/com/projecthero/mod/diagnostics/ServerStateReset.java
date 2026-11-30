@@ -267,5 +267,6 @@ public final class ServerStateReset {
 		com.projecthero.mod.hero.UniquePowers.clearSessionState(); // v0.16.1: refusal-message throttle
 		com.projecthero.mod.flight.landing.HeroLanding.clearSessionState(); // v0.17.1: hero landing tracks / holds
 		com.projecthero.mod.space.SpaceTravel.clearSessionState(); // v0.17.7: space travel per-player positions / cooldowns
+		com.projecthero.mod.space.ares.AresPhase3.clearSessionState(); // v0.17.7 space phase 3: Ares Colossus storm zones (UUIDs, dimension keys, positions)
 	}
 }

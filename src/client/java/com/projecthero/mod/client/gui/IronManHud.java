@@ -206,7 +206,7 @@ public final class IronManHud {
 		int label = retro ? IronManGui.AMBER : IronManGui.TEXT;
 		boolean reactor = suit.hasReactor();
 		float iFrac = IronManUiLayout.clamp01(integrity / Math.max(1f, maxIntegrity));
-		float cap = Math.max(1f, suit.energyCapacity());
+		float cap = Math.max(1f, IronManEnergy.capacity(player, suit.id())); // v0.17.7: + Helium-3 Reactor Cells
 		float en = reactor ? Math.max(0f, Math.min(cap, state.suitEnergy.getOrDefault(suit.id(), cap))) : 0f;
 		float eFrac = en / cap;
 		boolean brownout = state.brownout.contains(suit.id());

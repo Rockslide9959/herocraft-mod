@@ -77,7 +77,7 @@ public final class IronManEnergy {
 			return capacity(suitId);
 		}
 		Float v = TonyStark.state(player).suitEnergy.get(suitId);
-		return v == null ? capacity(suitId) : Math.max(0f, Math.min(capacity(suitId), v));
+		return v == null ? capacity(player, suitId) : Math.max(0f, Math.min(capacity(player, suitId), v));
 	}
 
 	/** A stack's carried energy: Era I -- its {@code SUIT_ENERGY} component (absent = full); later suits -- full. */
@@ -95,8 +95,17 @@ public final class IronManEnergy {
 		return suit == null ? 0f : suit.energyCapacity();
 	}
 
+	/**
+	 * v0.17.7 space: the suit's capacity for this player -- its own plus the player's Helium-3 Reactor Cells in it
+	 * ({@link com.projecthero.mod.space.gear.Helium3Boost}, +100 each, at most 3 per suit; real reactors only).
+	 */
+	public static float capacity(net.minecraft.world.entity.player.Player player, String suitId) {
+		float base = capacity(suitId);
+		return base <= 0f || !real(suitId) ? base : base + com.projecthero.mod.space.gear.Helium3Boost.bonus(player, suitId);
+	}
+
 	public static float energyFraction(ServerPlayer player, String suitId) {
-		float cap = capacity(suitId);
+		float cap = capacity(player, suitId);
 		return cap <= 0f ? 0f : Math.max(0f, Math.min(1f, energy(player, suitId) / cap));
 	}
 
@@ -105,7 +114,7 @@ public final class IronManEnergy {
 		if (!real(suitId)) {
 			return;
 		}
-		float cap = capacity(suitId);
+		float cap = capacity(player, suitId);
 		float v = Math.max(0f, Math.min(cap, value));
 		TonyStarkState s = TonyStark.state(player).copy();
 		Float old = s.suitEnergy.get(suitId);
