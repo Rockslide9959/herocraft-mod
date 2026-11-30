@@ -655,7 +655,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_pack")
 	public void mkOneStandingSuitPacksAndIsOwnersOnly(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
-		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 650f);
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 450f); // v0.17.7: the Mk I pool is 600
 		ServerPlayer other = h.makeMockServerPlayerInLevel();
 		TonyStark.grant(other);
 		other.teleportTo(s.getX() + 1.0, s.getY(), s.getZ());
@@ -672,7 +672,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 			}
 		}
 		h.assertTrue(!crate.isEmpty() && SuitCrateItem.mask(crate) == 15, "a Suit Crate with all four pieces");
-		near(h, IronManEnergy.stackIntegrity(SuitCrateItem.pieces(crate)[1], "mark_1"), 650f, "keeping the integrity");
+		near(h, IronManEnergy.stackIntegrity(SuitCrateItem.pieces(crate)[1], "mark_1"), 450f, "keeping the integrity");
 		h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, s.getBoundingBox().inflate(4)).isEmpty(), "nothing dropped (no copy)");
 		leave(h, other);
 		leave(h, p);
@@ -710,7 +710,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_handover", timeoutTicks = 60)
 	public void climbInHandsTheSuitOverBeforeTheStandGoes(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
-		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 800f);
+		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 550f); // v0.17.7: the Mk I pool is 600
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		p.getInventory().clearContent();
 		h.assertTrue(s.use(p, ItemStack.EMPTY, false), "climbing in");
