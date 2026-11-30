@@ -85,7 +85,7 @@ public class SpeedsV01515GameTests implements FabricGameTest {
 				{ IronManSuits.MARK_III, 15.0, 30.0 }, // v0.17.7 (user)
 				{ IronManSuits.MARK_4, 14.0, 22.0 },
 				{ IronManSuits.MARK_V, 20.0, 34.0 },
-				{ IronManSuits.MARK_6, 22.0, 38.0 },
+				{ IronManSuits.MARK_6, 20.0, 40.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
 				{ IronManSuits.MARK_VII, 24.0, 44.0 },
 				{ IronManSuits.MARK_8, 10.0, 10.0 } };
 		for (Object[] m : marks) {

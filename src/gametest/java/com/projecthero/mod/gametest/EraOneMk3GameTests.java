@@ -197,7 +197,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		h.runAfterDelay(EraOneMk3Moves.BARRAGE_SHOTS * EraOneMk3Moves.BARRAGE_INTERVAL_TICKS + 4, () -> {
 			near(h, lost(t), EraOneMk3Moves.BARRAGE_SHOTS * EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, "10 x 7");
 			h.assertFalse(EraOneMk3Moves.barraging(p), "done after ten");
-			nearPlus(h, IronManEnergy.energy(p, MK3), e0 - (EraOneMk3Moves.BARRAGE_SHOTS - 1) * EraOneMk3Moves.BARRAGE_SHOT_ENERGY, 3f, "shots 2-10 paid 2 each here (+ the reactor regen)");
+			nearPlus(h, IronManEnergy.energy(p, MK3), e0 - (EraOneMk3Moves.BARRAGE_SHOTS - 1) * EraOneMk3Moves.BARRAGE_SHOT_ENERGY, 6f, "shots 2-10 paid 2 each here (+ one or two reactor regen pulses, tick-alignment dependent)");
 			leave(h, p);
 			h.succeed();
 		});
