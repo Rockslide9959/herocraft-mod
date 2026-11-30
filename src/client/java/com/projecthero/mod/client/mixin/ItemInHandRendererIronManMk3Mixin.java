@@ -34,14 +34,21 @@ public abstract class ItemInHandRendererIronManMk3Mixin {
 			return;
 		}
 		float w = IronManMk3FirstPerson.weight(player);
-		if (w <= 0.001f) {
+		// v0.17.7 (user) Mk III flight: the hands stay low at the lower corners (user: arms down at the sides), posed by the flight (hover trims, swept back flat out, palms tilting
+		// braking, driven down at take-off); a move still wins over it while it plays
+		float fly = com.projecthero.mod.client.ironman.IronManMk3Flight.firstPersonWeight(player, partialTick);
+		if (w <= 0.001f && fly <= 0.001f) {
 			return;
 		}
 		boolean main = hand == InteractionHand.MAIN_HAND;
 		HumanoidArm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
 		pose.pushPose();
+		if (!main && w <= 0.001f) {
+			pose.translate(0f, -(1f - fly) * 0.7f, 0f); // the off hand (not on screen on foot) rises into view as the flight blends in
+		}
+		com.projecthero.mod.client.ironman.IronManMk3Flight.firstPerson(player, arm, partialTick, fly * (1f - Math.min(1f, w)), pose);
 		IronManMk3FirstPerson.apply(player, arm, partialTick, pose);
-		float keep = 1f - Math.min(1f, w);
+		float keep = 1f - Math.min(1f, Math.max(w, fly));
 		renderPlayerArm(pose, buffers, light, main ? equipProgress * keep : 0f, main ? swingProgress * keep : 0f, arm);
 		pose.popPose();
 		ci.cancel();
