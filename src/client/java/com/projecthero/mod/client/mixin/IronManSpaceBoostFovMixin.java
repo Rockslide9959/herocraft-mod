@@ -20,7 +20,8 @@ public abstract class IronManSpaceBoostFovMixin {
 	private void projecthero$spaceBoostFov(CallbackInfoReturnable<Float> cir) {
 		if ((Object) this == Minecraft.getInstance().player) {
 			// v0.17.7: times the Mk III Jet Boost's kick (IronManMk3Flight#fovFactor)
-			float k = IronManFlightFxClient.boostFovFactor() * com.projecthero.mod.client.ironman.IronManMk3Flight.fovFactor();
+			float k = IronManFlightFxClient.boostFovFactor() * com.projecthero.mod.client.ironman.IronManMk3Flight.fovFactor()
+					* com.projecthero.mod.client.ironman.IronManMk4HydroClient.fovFactor(); // v0.17.7 round 2: the Mk IV Hydro Boost
 			if (k != 1.0f) {
 				cir.setReturnValue(cir.getReturnValueF() * k);
 			}

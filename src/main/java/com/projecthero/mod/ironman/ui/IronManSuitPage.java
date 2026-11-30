@@ -334,6 +334,7 @@ public final class IronManSuitPage {
 				cost = EraOneMk4Moves.SONAR_ENERGY;
 			}
 			case EraOneMk4Moves.TRACTOR_ID -> cd = EraOneMk4Moves.TRACTOR_COOLDOWN_TICKS; // v0.17.7 (user): from when it lets go
+			case EraOneMk4Moves.HARPOON_ID -> cd = EraOneMk4Moves.HARPOON_COOLDOWN_TICKS; // v0.17.7 round 2 (user): from when it is back
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID -> { // v0.17.7 (user): the Mk V's C tap keeps its own
 				cd = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_COOLDOWN_TICKS;
 				cost = com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ENERGY;

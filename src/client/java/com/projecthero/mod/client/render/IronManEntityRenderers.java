@@ -11,6 +11,9 @@ public final class IronManEntityRenderers {
 	public static void initialize() {
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_PART, IronManSuitPartRenderer::new);
 		EntityRendererRegistry.register(IronManEntityTypes.MISSILE, IronManMissileRenderer::new);
+		// v0.17.7 round 2 (user): the Mk IV Underwater Missile (a torpedo, drawn like the suit missiles) + the Hydro movement / boost client
+		EntityRendererRegistry.register(IronManEntityTypes.HYDRO_TORPEDO, IronManMissileRenderer::new);
+		com.projecthero.mod.client.ironman.IronManMk4HydroClient.initialize();
 		// v0.14.21: the Mark VII delivery pod + the Mark V suitcase model / layer
 		EntityRendererRegistry.register(IronManEntityTypes.DELIVERY_POD,
 				com.projecthero.mod.client.ironman.IronManDeliveryPodRenderer::new);

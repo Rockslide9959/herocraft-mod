@@ -301,15 +301,20 @@ public final class DirectionalFlight {
 			if (suit == null) {
 				return DirectionalFlightModel.ironMan(1.0f, 0.08f, 0.0, sprint, supersonic);
 			}
+			// v0.17.7 round 2 (user) Mk IV Hydro: flying underwater is its swimming -- 15 b/s cruise, 35 sprinting, 55 with the Hydro
+			// Boost (double-tap sprint while sprint-flying underwater; client.ironman.IronManMk4HydroClient)
+			if (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suit.id()) && player.isInWater()) {
+				boolean waterSprint = sprint && suit.sprintFlight();
+				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
+						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
+			}
 			// v0.14.27: per-suit fixed cruise (Mark 1: 8 b/s), no sprint flight, and the Mark 2 supersonic boost (x2)
-			boolean boost = com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), player.level().getGameTime());
+			boolean boost =com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), player.level().getGameTime());
 			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(),
 					suit.flightCruiseFor(sprint && suit.sprintFlight()), sprint && suit.sprintFlight(), supersonic, // v0.15.11: exact per-mark speeds
 					boost ? com.projecthero.mod.ironman.ability.IronManFlares.BOOST_SPEED_MULTIPLIER // v0.15.4: no Mark 6 surge
 							// v0.16.7 Era I (user): the Mk III Flight Boost, x1.8 for 3 s
 							: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, suit.id(), player.level().getGameTime())
-									// v0.17.7 (user): the Mk IV Hydro flies faster underwater
-									* com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightMultiplier(player)
 									// v0.16.7 (user) Veronica: a broken Hulkbuster leg's boot jet -- x0.7, x0.45 with both
 									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
 									// v0.16.7 (user): the Mk VIII Flight Boost -- x2 while sprint-flying

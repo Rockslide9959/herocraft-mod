@@ -35,6 +35,15 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_missile"));
 
+	/** v0.17.7 round 2 (user): the Mk IV Hydro Underwater Missile (a torpedo that breaks blocks; drawn like the missile; not saved). */
+	public static final EntityType<HydroTorpedoEntity> HYDRO_TORPEDO = register("iron_man_hydro_torpedo",
+			EntityType.Builder.<HydroTorpedoEntity>of(HydroTorpedoEntity::new, MobCategory.MISC)
+					.sized(0.31f, 0.31f)
+					.clientTrackingRange(6)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_hydro_torpedo"));
+
 	/** v0.15.9: Sentry Mode -- the empty suit standing on its own (carries the real stacks; saved). */
 	public static final EntityType<IronManSentryEntity> SENTRY = register("iron_man_sentry",
 			EntityType.Builder.<IronManSentryEntity>of(IronManSentryEntity::new, MobCategory.MISC)

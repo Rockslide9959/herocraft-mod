@@ -110,9 +110,9 @@ Missile Barrage, Tractor Beam / Throw, Targeting HUD.
 | Key | Tap | Shift |
 |---|---|---|
 | R | `air_blast` Repulsor Blast (compressed air) 12 + knockback, random hand; cd 1, en 8 | `pressure_cannon` HOLD: charge 1 s, release = 22 to everything on a 20-block line, strong knockback (early release x0.5..1); cd 6, en 20 |
-| G | `eel_lash` 10 + 1 s stun, arcs to 2 more within 6 (6 each); in water also every mob in water within 4 of the target (6); cd 5, en 12 | `eel_discharge` 14 within 5 (10 underwater), 1 s stun; cd 10, en 20 |
+| G | `underwater_missile` (round 2, replaced Eel Lash) torpedo along the aim, fast + straight in water, slower lob in air; 16 direct / 8 within 3, breaks blocks (power 2.5, mobGriefing + terrain config); cd 5, en 15 | `whirlpool` (round 2, replaced Eel Discharge) vortex at the aim (16 blocks) for 5 s: drags + spins everything within 5 (7 underwater), 3 every 0.5 s; cd 14, en 20 |
 | X | `hydro_jets` ~6 blocks on land, a 16-block dash underwater, fall-safe; cd 3, en 8 | `depth_dive` rocket along the aim, slam 12 within 3 on impact (up out of water = a breach launch); cd 8, en 15 |
-| Z | `harpoon` 10, cable 24 blocks: mob reeled in (boss / big mob: you to it), block: you to it, fall-safe; cd 6, en 10 | `abyssal_crush` ULTIMATE: charge 1 s, 30 at the centre to 10 at 8 blocks + Slowness III 4 s; in water / rain r 12 + drag in; cd 90, en 60 |
+| Z | `harpoon` (round 2) fired along the aim, hit or miss (24 blocks at 2 b/t); sticks into a creature (20) or block and holds; Z again reels (mob in / you to a boss, big mob or block); lets go after 6 s or past 32 blocks; cd 6 from when it is back, en 10 | `abyssal_crush` ULTIMATE: charge 1 s, 60 at the centre to 20 at 8 blocks + Slowness III 4 s; underwater / rain 12 + drag in; cd 90, en 60 |
 | V | `ink_screen` 6 s ink cloud r 5 (7 underwater): Mk I smoke targeting rules + blindness; cd 14, en 15 | `tractor_beam` TOGGLE: latch on within 30 (items, players incl. squadmates, mobs, bosses slowed), held along the look, scroll 2-30; 4 en/s, no time limit; cd 10 from release |
 | C | `sonar_ping` tap: mobs within 32 outlined 6 s (private) + ores within 16; cd 12, en 10 / hold 1 s `reactor_overload` x2 next hit; cd 20, en 50 | (eject) |
 

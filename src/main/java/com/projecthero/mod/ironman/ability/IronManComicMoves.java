@@ -91,6 +91,8 @@ public final class IronManComicMoves {
 				// v0.17.7 (user): the Mk IV's C (tap Sonar Ping, hold Reactor Overload) pays inside; its Tractor Beam toggle checks
 				// its own energy on the latch, so the press that lets go always gets through
 				|| "e1mk4_sonar_ping".equals(m.id()) || "e1mk4_tractor_beam".equals(m.id())
+				// v0.17.7 round 2 (user): the Mk IV Harpoon checks its own energy on the shot, so the press that reels in always gets through
+				|| "e1mk4_harpoon".equals(m.id())
 				// v0.17.7 (user): the Mk V's C (tap Smoke Pellet, hold Reactor Overload) pays inside
 				|| "e1mk5_smoke_pellet".equals(m.id());
 	}

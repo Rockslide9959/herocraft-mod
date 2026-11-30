@@ -3184,12 +3184,12 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
 |---|---|---|---|---|
 | R | Repulsor Blast (`e1mk4_air_blast`) | 12 to the first thing on the aim (32 blocks, width 0.8), shoved 1.3 along the shot; random hand (`RepulsorArm`); cd 1 s | 8 | wind charge |
 | Shift+R | Pressure Cannon (`e1mk4_pressure_cannon`, HOLD) | the press commits (cd 6 s + energy), charge `CANNON_CHARGE_TICKS` 20; the release (or 3 s) fires: 22 x `cannonShare` (0.5..1) to everything on a 20-block line (width 1.1, pierces), knock 2.4 x share + 0.4 lift; a small recoil | 20 | breeze rod |
-| G | Eel Lash (`e1mk4_eel_lash`) | 10 + 1 s stun to the aimed target (20 blocks), arcs to the 2 nearest within 6 of it (6 + stun each); when you or the target are in water, also every mob IN water within 4 of the target (6 + stun); cd 5 s | 12 | prismarine crystals |
-| Shift+G | Eel Discharge (`e1mk4_eel_discharge`) | 14 + 1 s stun within 5 (`around`: never you / squad / pets); underwater 10; cd 10 s | 20 | lightning rod |
+| G | Underwater Missile (`e1mk4_underwater_missile`, round 2) | `entity.HydroTorpedoEntity`: 1.8 b/t straight in water, 1.1 b/t + 0.035/t drop in air; 16 to what it strikes, exactly 8 within 3, a block blast of power 2.5; cd 5 s | 15 | firework rocket |
+| Shift+G | Whirlpool (`e1mk4_whirlpool`, round 2) | a vortex at the aimed creature / block (16; on the ground in air) for 5 s: drag 0.3 b/t (0.45 underwater) + spin 0.3 within 5 (7 underwater), 3 every 0.5 s, bosses x0.2; cd 14 s | 20 | conduit |
 | X | Hydro Jets (`e1mk4_hydro_jets`) | land: `ballisticLaunch` 6 blocks along the aim (grounded: never down); underwater: a 16-block dash at 1.6 b/t by its own clock, wall-clipped, ends leaving the water; fall-safe; cd 3 s | 8 | nautilus shell |
 | Shift+X | Depth Dive (`e1mk4_depth_dive`) | rocket along the aim at 1.8 b/t (re-applied each tick, max 2 s); leaving the water going up = a breach launch (1.2 up, then ballistic); on impact (ground / wall) 12 within 3, shoved; fall-safe; cd 8 s | 15 | trident |
-| Z | Harpoon (`e1mk4_harpoon`) | hit-scan cable 24 blocks: a mob takes 10 and is reeled in to 2 blocks in front of you (1.1 b/t); a boss or a mob wider than 1.4 / taller than 2.6 reels YOU to it (1.3 b/t); a block reels you to it; max 1.5 s; fall-safe; nothing hit = refused, no cooldown; cd 6 s | 10 | fishing rod |
-| Shift+Z | Abyssal Crush (`e1mk4_abyssal_crush`, ULTIMATE) | charge 1 s (held pose, water rings closing in), then 30 within 2 falling linearly to 10 at the edge (8; 12 underwater or in rain, decided at the press) + Slowness III 4 s, shoved; wet / rain: everything (not bosses) is dragged toward you during the charge; cd 90 s | 60 | heart of the sea |
+| Z | Harpoon (`e1mk4_harpoon`, round 2) | a shot along the aim, hit or miss: 2 b/t, 24 blocks of cable; sticks into a creature (20) or a block and waits; Z again reels (light mob to you 1.1 b/t; you to a boss / big mob / block 1.3 b/t; max 1.5 s); lets go after 6 s or past 32; kit cd 0 -- its own 6 s from when it is back | 10 | fishing rod |
+| Shift+Z | Abyssal Crush (`e1mk4_abyssal_crush`, ULTIMATE) | charge 1 s (held pose, water rings closing in), then 60 within 2 falling linearly to 20 at the edge (round 2; was 30 / 10) (8; 12 underwater or in rain, decided at the press) + Slowness III 4 s, shoved; wet / rain: everything (not bosses) is dragged toward you during the charge; cd 90 s | 60 | heart of the sea |
 | V | Ink Screen (`e1mk4_ink_screen`) | a 6 s ink cloud r 5 (7 underwater, a ball not a disc): `EraOneMk1Smoke.spawnInk` -- the Mk I smoke rules (`hidden` + `IronManSmokeMobMixin`: mobs can't target you / squadmates inside, mobs on you drop you, mobs inside blinded); cd 14 s | 15 | ink sac |
 | Shift+V | Tractor Beam (`e1mk4_tractor_beam`, TOGGLE) | see below; 4 energy a second, no time limit; cd 10 s from the release | 4/s | lead |
 | C | Sonar Ping (`e1mk4_sonar_ping`, HOLD, kit cd 0) | tap: every mob within 32 privately outlined 6 s (`privateMark`), ores (`c:ores`) within 16 shown with private forced particles 4 times over 3 s; own cd 12 s | 10 (`SONAR_ENERGY`) | echo shard |
@@ -3252,6 +3252,65 @@ resolves by slot). Every number is a named constant in `ability/era1/EraOneMk4Mo
 * **Films:** `docs/screenshots/v0177/ironman_mk4/` (MP4 + frame sheet each: air blast, Pressure Cannon, Eel Lash on land + underwater,
   Eel Discharge underwater, Harpoon, Abyssal Crush, Tractor Beam, Sonar Ping, seabed walking, first-person clear water, Hydro Jets
   and Ink Screen underwater; harness `scratchpad/IronManMk4Harness.v0177.java.txt` + `scratchpad/v0177/im_mk4_*.js`, removed).
+
+## v0.17.7 -- Mark 4 Hydro round 2 (user)
+
+User: "I was wrong about the eel stuff, basically the hydro armour is supposed to have an eel like electric field that harms
+creatures that get close or touch him; replace his eel abilities with an underwater missle that destroys blocks please and another
+ability; [harpoon fires untargeted, Z again chooses to reel]; [underwater movement completely changed]; increase pressure cannon
+damage to 15 [then: "make pressure cannons damage 22 again"]; increase harpoon damage to 20; increase abyssal crush damage to 60".
+Every number is a named constant in `EraOneMk4Moves` (supersedes the G / Shift+G / Z / Shift+Z rows and the movement passives
+above).
+
+* **Eel Field (passive, `tickEelField`):** every tick while the full Mk IV is worn, working and not browned out: everything
+  `around` allows (never you, squadmates, pets, armour stands; item frames are not living) whose box comes within
+  `EEL_FIELD_RADIUS` 2 of the chest (`EEL_FIELD_WATER_RADIUS` 3.5 underwater) takes `EEL_FIELD_DAMAGE` 4 (6 underwater) every
+  `EEL_FIELD_INTERVAL_TICKS` 10 on its own clock (`EraOneMk34State.P.eelNext`, entity id -> next tick); a fresh touch (none for 3 s)
+  stuns 0.5 s; a beam-18 arc from the chest (at most 6 drawn a pulse), sparks (+ bubbles), `REPULSOR_ZAP` + a fizz; a faint spark
+  haze round the suit always. No energy. Every Mk IV wearer gets state (`EraOneMk34State.serverTick`). Gametests switch it off in
+  the move tests (`eelFieldForTests`).
+* **G Underwater Missile:** `entity.HydroTorpedoEntity` (its own type `iron_man_hydro_torpedo`, a subclass of the suit missile drawn
+  by `IronManMissileRenderer`; not saved): `accelerationPower` 0, `MISSILE_WATER_SPEED` 1.8 b/t straight in water with a bubble
+  trail, `MISSILE_AIR_SPEED` 1.1 + `MISSILE_AIR_GRAVITY` 0.035 a tick in air, off by itself after 80 ticks. Impact (contact fuse /
+  block): 16 to the creature, exactly 8 to everything else whose centre is within 3 (shoved 0.6, 1.1 underwater), then
+  `level.explode` power `MISSILE_BLOCK_POWER` 2.5 with `HydroTorpedoEntity.BLAST` (no entity damage / knockback; water never soaks
+  it up, liquids are left alone) only when `AbilityHelpers.canGrief()` and `mobGriefing`; underwater the holes with water above /
+  beside refill with water (top down). Bubble burst underwater, spray + smoke in air.
+* **Shift+G Whirlpool (my design):** picked over a depth charge (overlaps the missile) or a sonic wave (overlaps the cannon): it
+  groups mobs for the missile / crush and plays to the suit's water theme. Centre = first creature / block on the aim within 16
+  (a block hit is backed 0.5 off its face), else 16 out; outside water it drops to the ground (a water spout). 5 s; everything
+  within 5 (7 if it opened in water, 3D underwater) is dragged in (0.3 / 0.45 b/t), swung counter-clockwise (0.3) and lifted a
+  little in the middle, bosses x0.2, 3 every 10 ticks. Spiral of bubbles (spray + cloud in air), rings at its foot, bubble columns,
+  whirlpool sounds. Pose `MK4_WHIRLPOOL` 205 (was the discharge), missile pose `MK4_MISSILE` 204 (was the eel lash).
+* **Z Harpoon:** phases 4 flying / 5 stuck in a creature / 6 stuck in a block / 1-3 reeling. The press fires regardless of a target
+  (true = the router pays 10; it is in `skipsEnergyGate` and checks its own cooldown + energy) and flies `HARPOON_SPEED` 2 b/t,
+  first step at once; it sticks into the first creature (20 damage) or block; 24 blocks with nothing = it winds back. While stuck:
+  the cable is drawn, nothing is pulled, the action bar says "Harpoon attached -- Z: reel in", the HUD Z box glows blue with REEL
+  (synced `mark_4/e1mk4_harpoon_state` 1 / 2 / 3). Z again reels (the old reel code). Z while flying pulls it back. Lets go after
+  `HARPOON_ATTACH_TICKS` 6 s or past `HARPOON_SNAP_RANGE` 32 or the target dying; the 6 s cooldown starts whenever it is back.
+* **Numbers:** Harpoon 20, Abyssal Crush 60 -> 20 at the edge (3:1 kept), Pressure Cannon stays 22 (the user asked for 15 in the
+  round, then reverted it).
+* **Underwater movement** (full Mk IV in water): `mixin.PlayerHydroNoSwimMixin` (Player.updateSwimming) -- never swimming (no swim
+  pose / sprint-swim). `LivingEntityHydroWalkMixin`: the land branch in water as before, gravity x `UNDERWATER_GRAVITY_FACTOR` 0.4
+  (wrapping `getGravity` in `travel`), the fall capped at `UNDERWATER_MAX_FALL_SPEED` 0.5 b/t (TAIL), the seabed jump x
+  `UNDERWATER_JUMP_MULTIPLIER` 1 (measured ~2.5 blocks). The old +50% sprint-swim modifier is only ever removed now. **Flying
+  underwater** (`DirectionalFlight`, the Mk IV in water): `EraOneMk4Moves.waterFlightTune` = the suit's handling at 15 b/s cruise,
+  35 sprinting, 55 boosted (the old x1.6 is gone). **Hydro Boost:** `client.ironman.IronManMk4HydroClient` sees two presses of the
+  physical sprint key within 7 ticks while sprint-flying underwater and sends `IronManActionPayload.Action.HYDRO_BOOST`;
+  `requestWaterBoost` re-checks (full suit, power, flying, sprinting, wet, not browned out / disabled) and sets the synced
+  `mark_4/e1mk4_water_boost`; `tickBoost` clears it when the sprint flight underwater stops (sprint off, landed, flight off, out of
+  the water, suit off). No time limit, no extra drain (the normal sprint-flight drain). Look: a bubble ring as it kicks in, a thick
+  bubble wake, the local FOV kick (x1.15 then x1.07, via `IronManSpaceBoostFovMixin`), HUD "HYDRO BOOST" tag (the boost tag slot).
+  The server's move check allows it (2.75 b/t is far under the limit); water resets fall distance.
+* **Pages:** lang key by key (eel keys removed; missile / whirlpool names + descriptions; harpoon / crush / special / guide body /
+  lore / passive / tips / hud rewritten); the I page / Guidebook / Alt list come from the kit; the harpoon's 6 s cooldown on the
+  page via `IronManSuitPage`.
+* **Tests:** `EraOneMk4GameTests` -- kit table with the new numbers and the eel ids gone; never swims; seabed with 40% gravity;
+  jump height and slow fall measured (`travel`); underwater flight 15 / 35 / 55 measured through `DirectionalFlightModel`; boost
+  needs sprint flight and ends with it; Eel Field pulses (4 per 0.5 s within 2, nothing at 4.8, never a squadmate; 6 at 3 blocks
+  underwater); missile 16 + 8 splash, blocks break only with mobGriefing, underwater too with the holes refilled; Whirlpool drags /
+  spins / 3 per 0.5 s; harpoon misses and winds back with the cooldown after, sticks for 20 and waits, Z reels, 6 s release, a
+  ravager reels you; Crush 60.
 
 ## v0.17.7 -- Mark 5 Stealth moveset (user-approved)
 

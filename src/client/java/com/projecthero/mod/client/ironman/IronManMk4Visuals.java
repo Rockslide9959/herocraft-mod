@@ -177,16 +177,21 @@ final class IronManMk4Visuals {
 					ring(vc, true, pose, hands.add(look.scale(k * 1.2)), look, 0.3f + k * 1.4f, AIR, (1f - k) * 0.5f, cam, 26);
 				}
 			}
-			case IronManAbilityFx.MK4_EEL_LASH -> {
-				Vec3 hand = eye.add(look.scale(0.8)).add(right.scale(0.25)).add(0, -0.3, 0);
-				float pulse = 0.5f + 0.5f * Mth.sin(now * 3.1f);
-				ring(vc, glow, pose, hand, look, 0.1f + 0.05f * pulse, glow ? ARC : 0xFFFFFF, 0.8f * Mth.clamp(1f - age / 12f, 0f, 1f), cam, 10);
+			case IronManAbilityFx.MK4_MISSILE -> {
+				// round 2: the launch ring shoved off the forearm launcher
+				if (age < 6f) {
+					Vec3 hand = eye.add(look.scale(0.9)).add(right.scale(0.3)).add(0, -0.35, 0);
+					float k = age / 6f;
+					ring(vc, glow, pose, hand.add(look.scale(k * 0.5)), look, 0.12f + k * 0.4f, glow ? WATER : 0xFFFFFF, (1f - k) * 0.7f, cam, 14);
+				}
 			}
-			case IronManAbilityFx.MK4_EEL_DISCHARGE -> {
-				for (int i = 0; i < 3; i++) {
-					float k = Mth.clamp((age - 3f - i * 1.5f) / 8f, 0f, 1f);
+			case IronManAbilityFx.MK4_WHIRLPOOL -> {
+				// round 2: a small swirl of rings turning under the stirring palm
+				Vec3 hand = eye.add(look.scale(0.9)).add(right.scale(0.3)).add(0, -0.5, 0);
+				for (int i = 0; i < 2; i++) {
+					float k = Mth.clamp((age - i * 3f) / 10f, 0f, 1f);
 					if (k > 0f && k < 1f) {
-						ring(vc, glow, pose, base.add(0, 1.0, 0), up, 0.4f + 5f * k, glow ? ARC : 0xFFFFFF, (1f - k) * 0.85f, cam, 40);
+						ring(vc, glow, pose, hand, up, 0.15f + 0.5f * k, glow ? WATER : 0xFFFFFF, (1f - k) * 0.7f, cam, 18);
 					}
 				}
 			}

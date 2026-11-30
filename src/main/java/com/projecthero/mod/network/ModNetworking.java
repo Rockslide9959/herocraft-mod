@@ -178,6 +178,8 @@ public final class ModNetworking {
 				}
 				case SUMMON_SUIT -> com.projecthero.mod.ironman.suit.IronManSuitCall.callBest(context.player());
 				case TOGGLE_FACEPLATE -> com.projecthero.mod.ironman.IronManFaceplate.toggle(context.player());
+				// v0.17.7 round 2 (user): the Mk IV Hydro Boost (double-tap sprint while sprint-flying underwater; re-validated)
+				case HYDRO_BOOST -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.requestWaterBoost(context.player());
 			}
 		});
 
