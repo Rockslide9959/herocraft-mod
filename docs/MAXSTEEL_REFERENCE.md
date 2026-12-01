@@ -4,6 +4,14 @@ Added across **v0.6.7 – v0.6.13** (Phases 1–8). Package `com.projecthero.mod
 Power id `max_steel`. A Hero Tier power, peer of Thor / Tony Stark / Spider-Man: its own attachment,
 granted server-authoritatively when Steel bonds, permanent, survives death / relog / restart.
 
+## v0.17.7 back-first nanotech suit-up
+
+User: "remove the suitup pose, the suitup needs to start from his back and spread outwards ... but blue". `MaxSteelPose` no longer
+blends a suit-up / power-down / swap pose. The order maps of all 8 forms were rebuilt by `scratchpad/v0177/gen_maxsteel_back_order.js`
+(origin = middle of the back, head lag 0.3, textures and geo untouched; it refuses a form whose shipped geo differs). `MaxSteelNano`:
+EDGE 0.09, bright cyan lead + deep blue trail + white hexagon glints. Power-down runs the same map backwards; mode swaps use it too.
+The Max Steel FirstPersonBody sequence is gone, so the first-person hand shows the sleeve forming. Films: docs/screenshots/v0177/maxsteel_suitup/.
+
 ## v0.17.7 revamp: the Turbo Mode wheel
 
 User: "for his different modes make it a weapon wheel type thing where he can choose different modes". Moveset proposal approved

@@ -24,13 +24,13 @@ import net.minecraft.world.entity.player.Player;
  * v0.14.2: the Max Steel suit materialises pixel by pixel -- a real per-texel nanotech reveal, not whole bones
  * popping in. Every suit texture ships with an <b>order map</b> ({@code textures/armor/max_steel_order/<set>.png},
  * written by {@code scratchpad/gen_maxsteel_v0142.js}): each texel's red channel says when it forms, measured
- * outward from the T.U.R.B.O. core in the chest, with the armour shell and the form's extra plates lagging behind
+ * outward from the middle of the back (v0.17.7, user; was the chest core), head last, with the armour shell and the form's extra plates lagging behind
  * the undersuit. Three effects are all the same composite:
  * <ul>
  *   <li><b>Armour up</b> ({@link #reveal}): nothing -&gt; the suit. The pilot's own skin shows wherever the
  *       nanites have not reached yet.</li>
- *   <li><b>Power down</b>: the same, run backwards -- the suit draws back into the core from the hands, feet and
- *       head first.</li>
+ *   <li><b>Power down</b>: the same, run backwards -- the suit draws back into the back, the head first, then hands and
+ *       feet.</li>
  *   <li><b>Mode swap</b> ({@link #swap}): the old form -&gt; the new form, the new one's texels (and its extra
  *       armour pieces) rematerialising over the old ones from the chest out.</li>
  * </ul>
@@ -42,7 +42,7 @@ public final class MaxSteelNano {
 	/** The mode swap runs this long (ticks); the server stamps its start in {@link MaxSteelFx#swapStart()}. */
 	public static final int SWAP_TICKS = 14;
 	/** Width of the glowing leading edge, in order units (0..1). */
-	private static final float EDGE = 0.07f;
+	private static final float EDGE = 0.09f; // v0.17.7: a little wider for the two-tone band + hexagon glints
 
 	private static final Map<ResourceLocation, NativeImage> IMAGES = new HashMap<>();
 	private static final Map<ResourceLocation, int[]> ORDERS = new HashMap<>();
@@ -187,7 +187,13 @@ public final class MaxSteelNano {
 						px = to.getPixelRGBA(x, y);
 					} else if (t <= front) {
 						int base = to.getPixelRGBA(x, y);
-						px = ((base >>> 24) & 0xFF) == 0 ? 0 : edgeAbgr;
+						if (((base >>> 24) & 0xFF) == 0) {
+							px = 0;
+						} else if (hexGlint(x, y)) {
+							px = GLINT_ABGR; // v0.17.7: white hexagon sparks riding the front
+						} else {
+							px = t > front - EDGE * 0.45f ? edgeAbgr : TRAIL_ABGR; // bright cyan lead, deep blue behind it
+						}
 					} else {
 						px = from != null ? from.getPixelRGBA(x, y) : 0;
 					}
@@ -195,6 +201,20 @@ public final class MaxSteelNano {
 				out.setPixelRGBA(x, y, px);
 			}
 		}
+	}
+
+	/** v0.17.7: the deep blue trailing half of the nanite band (NativeImage ABGR of 0x2E7CFF). */
+	private static final int TRAIL_ABGR = 0xFFFF7C2E;
+	/** v0.17.7: the hexagon glints on the front (ABGR of 0xE8FFFF). */
+	private static final int GLINT_ABGR = 0xFFFFFFE8;
+
+	/** A sparse hexagonal lattice of texels (rows two apart, every other row offset by half a cell). */
+	private static boolean hexGlint(int x, int y) {
+		if ((y & 1) != 0) {
+			return false;
+		}
+		int row = y >> 1;
+		return ((x + (row & 1) * 3) % 6) == 0;
 	}
 
 	/** The nanite front colour (NativeImage ABGR) -- the same cyan for every form. */

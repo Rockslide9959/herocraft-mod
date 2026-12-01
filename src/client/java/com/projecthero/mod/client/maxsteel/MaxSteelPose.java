@@ -86,11 +86,7 @@ public final class MaxSteelPose {
 		long now = player.level().getGameTime();
 
 		if (s.transformDir != MaxSteelState.DIR_IDLE) {
-			float[][] frames = s.transformDir == MaxSteelState.DIR_SUITING_DOWN ? SUIT_DOWN : SUIT_UP;
-			float end = frames[frames.length - 1][0];
-			float tick = (now - s.transformStartTick + partial) * end / Math.max(1, s.transformDurationTicks);
-			blend(m, frames, tick, false);
-			return;
+			return; // v0.17.7 (user: "remove the suitup pose"): he moves freely while the suit spreads from his back
 		}
 		if (!s.transformed) {
 			return;
@@ -126,7 +122,7 @@ public final class MaxSteelPose {
 		if (fx.anim() != MaxSteelFx.ANIM_NONE) {
 			float tick = now - fx.animStart() + partial;
 			switch (fx.anim()) {
-				case MaxSteelFx.ANIM_SWAP -> blend(m, SWAP, tick, false);
+				// v0.17.7: no pose on a mode swap either -- the new form just spreads over him from the back
 				case MaxSteelFx.ANIM_BLAST -> blend(m, BLAST, tick, true);
 				case MaxSteelFx.ANIM_CANNON -> blend(m, CANNON, tick, true);
 				default -> {
