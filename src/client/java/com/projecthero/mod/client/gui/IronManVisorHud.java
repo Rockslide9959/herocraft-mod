@@ -253,7 +253,7 @@ public final class IronManVisorHud {
 		int rowH = stacked ? IronManUiLayout.VISOR_ROW_H + 9 : IronManUiLayout.VISOR_ROW_H;
 
 		List<FormattedCharSequence> noteLines = flowTags(font, notes, infoW);
-		int partsH = parts != null ? 24 : 0; // v0.17.7: the parts (letters + a per-part integrity bar) and the pod charges
+		int partsH = parts != null ? 30 : 0; // v0.17.7 (user): the 12-piece limb diagram with the pod charges beside it
 		int rowsTopOff = name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP; // v0.17.7: no name line = the rows start at the top
 		int rowsTop = y0 + rowsTopOff;
 		int infoH = rowsTopOff + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
@@ -314,8 +314,8 @@ public final class IronManVisorHud {
 
 		// ---- the Hulkbuster's six parts, each coloured by its own health
 		if (parts != null) {
-			hulkbusterParts(g, font, infoX, y, infoW, parts, now);
-			hulkbusterPods(g, font, player, infoX, y + 13, infoW, now);
+			hulkbusterDiagram(g, player, infoX, y, now);
+			hulkbusterPods(g, font, player, infoX + 26, y + 10, infoW - 26, now);
 			y += partsH;
 		}
 
@@ -440,6 +440,36 @@ public final class IronManVisorHud {
 				g.fill(cx, y + 9, cx + fillW, y + 11, c);
 			}
 			cx += w + 4;
+		}
+	}
+
+	/** v0.17.7 (user): one box per piece -- {x, y, w, h} in 2 px cells, front view (back = the band behind the chest's top). */
+	private static final int[][] PIECE_BOX = {
+			{ 3, 4, 4, 4 }, // chest
+			{ 3, 3, 4, 1 }, // back (the collar band above the chest)
+			{ 1, 4, 2, 2 }, // right shoulder (screen left)
+			{ 7, 4, 2, 2 }, // left shoulder
+			{ 1, 6, 2, 3 }, // right gauntlet
+			{ 7, 6, 2, 3 }, // left gauntlet
+			{ 3, 8, 2, 3 }, // right hip
+			{ 5, 8, 2, 3 }, // left hip
+			{ 3, 11, 2, 3 }, // right boot
+			{ 5, 11, 2, 3 }, // left boot
+			{ 4, 0, 2, 2 }, // helmet
+			{ 4, 2, 2, 1 } }; // faceplate
+
+	/** v0.17.7 (user): "a diagram showing the different limbs, by default theyre blue ... when they get destroyed they become red". */
+	private static void hulkbusterDiagram(GuiGraphics g, Player player, int x, int y, long now) {
+		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		int broken = HulkbusterParts.brokenPieces(chest), missing = HulkbusterParts.missingPieces(chest);
+		boolean blink = (now % 16) < 9;
+		for (int k = 0; k < PIECE_BOX.length; k++) {
+			int[] b = PIECE_BOX[k];
+			int x0 = x + b[0] * 2, y0 = y + b[1] * 2, x1 = x0 + b[2] * 2, y1 = y0 + b[3] * 2;
+			boolean gone = (missing & (1 << k)) != 0, bad = (broken & (1 << k)) != 0;
+			int c = gone ? (blink ? 0xFFB01818 : 0x60B01818) : bad ? 0xFFE03030 : 0xFF3FA9FF;
+			g.fill(x0, y0, x1, y1, 0xC0101418);
+			g.fill(x0, y0, x1 - (b[2] > 1 ? 1 : 0), y1 - (b[3] > 1 ? 1 : 0), c);
 		}
 	}
 

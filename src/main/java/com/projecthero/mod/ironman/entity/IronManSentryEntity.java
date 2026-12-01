@@ -669,6 +669,34 @@ public class IronManSentryEntity extends Entity {
 		return true;
 	}
 
+	/**
+	 * v0.17.7 (user: "player can shift+right click the armour to consume all 3 pod charges to repair the armour for 15% and make it functional
+	 * again, 3 armour pieces also get repaired"). Public for the gametests.
+	 */
+	public boolean fieldRepair(ServerPlayer owner) {
+		ItemStack chest = stack(1);
+		long now = level().getGameTime();
+		float repaired = com.projecthero.mod.ironman.HulkbusterParts.fieldRepair(chest, integrity(), now, random);
+		if (repaired < 0f) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_field_repair.charges",
+					com.projecthero.mod.ironman.HulkbusterParts.podCharges(chest, now), com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX)
+					.withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		setStack(1, chest);
+		setIntegrity(repaired);
+		wreckUntil = 0L;
+		getEntityData().set(WRECKED, false);
+		if (level() instanceof ServerLevel sl) {
+			Vec3 c = position().add(0, 1.6, 0);
+			sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 40, 0.6, 1.0, 0.6, 0.2);
+			IronManSounds.playAt(sl, c.x, c.y, c.z, IronManSounds.POWER_UP, 1.0f, 0.8f);
+		}
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_field_repair.done",
+				Math.round(repaired)).withStyle(ChatFormatting.GREEN), true);
+		return true;
+	}
+
 	/** v0.16.7 (user): a wrecked Hulkbuster repaired by its Replacement Pod reboots at once. */
 	public void rebootNow() {
 		if (wreckUntil > 0L) {
@@ -969,9 +997,9 @@ public class IronManSentryEntity extends Entity {
 		if (phase != PHASE_IDLE || isRemoved()) {
 			return false;
 		}
-		if (hulkbuster() && sneak && wreckUntil > 0L) {
-			// v0.16.7 (user) Veronica: sneak + right-click a wrecked Hulkbuster to call its Replacement Pod to it
-			return callPod(owner);
+		if (hulkbuster() && sneak && (wreckUntil > 0L || integrity() <= 0f)) {
+			// v0.17.7 (user): Shift + right-click an emptied Hulkbuster -- all 3 pod charges for 15% and up to 3 pieces, working again
+			return fieldRepair(owner);
 		}
 		if (wreckUntil > 0L) { // v0.16.7 (user): a wrecked Hulkbuster is down until it reboots
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_wreck.rebooting",

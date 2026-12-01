@@ -61,6 +61,57 @@ public final class HulkbusterPartRender {
 		return part;
 	}
 
+	/**
+	 * v0.17.7 (user): the 12 pieces over the overall damage tier -- pieces drawn wrecked (the worst tier) and pieces not drawn at all
+	 * (ejected). Set by the body renderers right before each draw (render thread).
+	 */
+	public static int wrecked, missing;
+
+	/** The pieces a bone carries (bits of {@code HulkbusterCallSchedule.PARTS}). */
+	public static int piecesOfBone(String name) {
+		return switch (name) {
+			case "chest" -> 1 << 0;
+			case "backpack" -> 1 << 1;
+			case "arm_r" -> 1 << 2;
+			case "arm_l" -> 1 << 3;
+			case "forearm_r", "hand_r" -> 1 << 4;
+			case "forearm_l", "hand_l" -> 1 << 5;
+			case "thigh_r" -> 1 << 6;
+			case "thigh_l" -> 1 << 7;
+			case "shin_r", "foot_r" -> 1 << 8;
+			case "shin_l", "foot_l" -> 1 << 9;
+			case "head" -> (1 << 10) | (1 << 11);
+			default -> 0;
+		};
+	}
+
+	/** This bone's tier this frame: -2 not drawn (its pieces ejected), the worst tier (a wrecked piece), else its part's. */
+	public static int boneTier(GeoBone bone, int[] tiers) {
+		int ps = piecesOfBone(bone.getName());
+		if (ps != 0 && (ps & ~missing) == 0) {
+			return -2;
+		}
+		if ((ps & wrecked) != 0) {
+			return IronManDamageTiers.MAX_TIER;
+		}
+		return tiers == null ? 0 : tiers[partOf(bone)];
+	}
+
+	/** Show only the visible bones at tier {@code tier} (children always walked). */
+	public static void showTier(BakedGeoModel model, int[] tiers, int visible, int tier) {
+		for (GeoBone b : model.topLevelBones()) {
+			showTier(b, tiers, visible, tier);
+		}
+	}
+
+	private static void showTier(GeoBone bone, int[] tiers, int visible, int tier) {
+		bone.setHidden((visible & (1 << partOf(bone))) == 0 || boneTier(bone, tiers) != tier);
+		bone.setChildrenHidden(false);
+		for (GeoBone c : bone.getChildBones()) {
+			showTier(c, tiers, visible, tier);
+		}
+	}
+
 	private static Integer rootPart(String name) {
 		return switch (name) {
 			case "head", "neck" -> HulkbusterParts.HEAD;
@@ -157,14 +208,14 @@ public final class HulkbusterPartRender {
 						mask |= 1 << i;
 					}
 				}
-				if (mask == 0) {
+				if (mask == 0 && !(tier == IronManDamageTiers.MAX_TIER && wrecked != 0)) {
 					continue;
 				}
 				ResourceLocation base = IronManBattleDamage.hulkbusterBody(tier, false);
 				if (base == null) {
 					continue;
 				}
-				show(bakedModel, mask);
+				showTier(bakedModel, tiers, visible, tier);
 				drew = true;
 				RenderType type = RenderType.entityCutoutNoCull(base);
 				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, type, bufferSource.getBuffer(type), partialTick,
@@ -177,7 +228,7 @@ public final class HulkbusterPartRender {
 				}
 			}
 			if (drew) {
-				show(bakedModel, baseMask(tiers, visible));
+				showTier(bakedModel, tiers, visible, 0);
 			}
 		}
 	}

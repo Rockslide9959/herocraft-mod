@@ -119,14 +119,16 @@ public class IronManSuitInfoScreen extends Screen {
 		// v0.17.7 (user): the Hulkbuster's six parts, its Veronica pods, what the missing parts have cost it
 		if (com.projecthero.mod.ironman.HulkbusterParts.wearing(p)) {
 			float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(p);
-			StringBuilder parts = new StringBuilder();
-			for (int i = 0; i < com.projecthero.mod.ironman.HulkbusterParts.COUNT; i++) {
-				if (i > 0) {
-					parts.append("  ");
+			// v0.17.7 (user): no per-piece health any more -- how many of the 12 pieces work, and which are destroyed
+			int brokenPieces = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p);
+			StringBuilder parts = new StringBuilder((com.projecthero.mod.ironman.HulkbusterParts.PIECES - Integer.bitCount(brokenPieces)) + " / " + com.projecthero.mod.ironman.HulkbusterParts.PIECES);
+			for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterParts.PIECES; k++) {
+				if ((brokenPieces & (1 << k)) != 0) {
+					parts.append(parts.indexOf("(") < 0 ? "  (" : ", ").append(Component.translatable("hud.projecthero.ironman.hb_piece." + com.projecthero.mod.ironman.HulkbusterParts.pieceName(k)).getString());
 				}
-				parts.append(Component.translatable("hud.projecthero.ironman.hb_abbr." + com.projecthero.mod.ironman.HulkbusterParts.NAMES[i]).getString()).append(" ")
-						.append(com.projecthero.mod.ironman.HulkbusterParts.broken(eff[i]) ? "--"
-								: fmt(com.projecthero.mod.ironman.HulkbusterParts.partIntegrity(eff, i)));
+			}
+			if (brokenPieces != 0) {
+				parts.append(")");
 			}
 			row(wrap, "screen.projecthero.ironman_info.hb_parts", parts.toString());
 			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "

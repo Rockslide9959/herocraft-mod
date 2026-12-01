@@ -713,10 +713,10 @@ public final class HulkbusterBuildClient {
 			int part = pod.part();
 			var r = level.random;
 			// v0.17.7: each replacement piece clanks on as it latches (Micro-Repeaters style)
-			for (int k : HulkbusterCallSchedule.piecesOf(part)) {
+			for (int k : new int[] { part }) { // v0.17.7: a pod brings one piece
 				int lock = HulkbusterCallSchedule.partLaunch(k, part) + HulkbusterCallSchedule.FLIGHT;
 				if (lock > last && lock <= t) {
-					Vec3 at = HulkbusterVeronicaClient.partWorld(p, part, 1f);
+					Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.partOf(part), 1f);
 					for (int n = 0; n < 5; n++) {
 						level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.14, 0.04 + r.nextFloat() * 0.12,
 								r.nextGaussian() * 0.14);
@@ -727,7 +727,7 @@ public final class HulkbusterBuildClient {
 			}
 			int done = HulkbusterPlateSchedule.partDone(part);
 			if (done > last && done <= t) {
-				Vec3 at = HulkbusterVeronicaClient.partWorld(p, part, 1f);
+				Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.partOf(part), 1f);
 				level.playLocalSound(at.x, at.y, at.z, IronManSounds.POWER_UP, SoundSource.PLAYERS, 0.7f, 1.1f, false);
 			}
 		}

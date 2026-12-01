@@ -88,10 +88,14 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 				IronManHulkbusterRenderer.showAll(bone);
 			}
 			float[] eff = currentEntity == null ? null : HulkbusterVeronicaClient.damageOf(currentEntity);
-			partTiers = eff == null ? null : HulkbusterPartRender.tiers(eff);
+			float whole = currentEntity == null ? 0f : 1f - currentEntity.integrity() / Math.max(1f, com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID));
+			partTiers = eff == null ? null : HulkbusterPartRender.tiers(new float[] { whole, whole, whole, whole, whole, whole });
+			net.minecraft.world.item.ItemStack chestStack = currentEntity == null ? net.minecraft.world.item.ItemStack.EMPTY : currentEntity.stack(1);
+			HulkbusterPartRender.missing = com.projecthero.mod.ironman.HulkbusterParts.missingPieces(chestStack);
+			HulkbusterPartRender.wrecked = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chestStack) & ~HulkbusterPartRender.missing;
 			visible = HulkbusterPartRender.ALL; // v0.17.7 (user): destroyed parts stay on the suit
 			if (partTiers != null) {
-				HulkbusterPartRender.show(model, HulkbusterPartRender.baseMask(partTiers, visible));
+				HulkbusterPartRender.showTier(model, partTiers, visible, 0);
 			}
 		}
 		super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);

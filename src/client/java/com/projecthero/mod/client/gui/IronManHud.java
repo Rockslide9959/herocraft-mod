@@ -91,6 +91,10 @@ public final class IronManHud {
 		int w = IronManUiLayout.HUD_W;
 
 		ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+		// v0.17.7 (user: "if head is destroyed then entire heads up display disappears"): a Hulkbuster with its helmet or faceplate destroyed
+		if (com.projecthero.mod.ironman.HulkbusterParts.wearing(player) && !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(player)) {
+			return;
+		}
 		if (!(helmet.getItem() instanceof IronManArmorItem helmetPiece)) {
 			// no helmet: a Tony Stark player who isn't suited up can always try to call the armour (the server
 			// decides whether anything is actually reachable).
@@ -438,11 +442,7 @@ public final class IronManHud {
 		}
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
-		// v0.17.7 (user: "less system functionality"): with the helmet gone the HUD is degraded -- it drops out in short flickers
-		if (hulkbuster && parts != null && com.projecthero.mod.ironman.HulkbusterParts.broken(parts[com.projecthero.mod.ironman.HulkbusterParts.HEAD])
-				&& hudFlickerOff(now)) {
-			return;
-		}
+
 		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, null, null, rows, parts, notes, pills,
 				moved ? 0 : bossBars, arcHalf, y0, now);
 	}

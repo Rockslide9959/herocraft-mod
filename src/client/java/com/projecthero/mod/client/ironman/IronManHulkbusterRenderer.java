@@ -189,17 +189,27 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			plates = null;
 			if (currentEntity != null) {
 				gone = 0;
+				HulkbusterPartRender.wrecked = 0;
+				HulkbusterPartRender.missing = 0;
 				if (IronManHulkbusterAnimatable.active(currentEntity)) {
 					float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(currentEntity);
-					partTiers = HulkbusterPartRender.tiers(eff);
+					// v0.17.7 (user): the whole suit wears its overall integrity (like the other suits); destroyed pieces wrecked, ejected ones gone
+					float whole = 1f - com.projecthero.mod.ironman.HulkbusterParts.integrityFraction(currentEntity);
+					partTiers = HulkbusterPartRender.tiers(new float[] { whole, whole, whole, whole, whole, whole });
+					net.minecraft.world.item.ItemStack chestStack = currentEntity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+					int missingPieces = com.projecthero.mod.ironman.HulkbusterParts.missingPieces(chestStack);
+					int wreckedPieces = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chestStack) & ~missingPieces;
 					// v0.17.7 (user-approved moveset): an ejected part is not there at all (the debris has it) -- unless its replacement
 					// is building on right now, plate by plate from the pod
 					gone = 0; // v0.17.7 (user): a destroyed part stays on, drawn at its worst damage tier
 					plates = HulkbusterBuildClient.beginPart(currentEntity, partialTick, origin);
 					if (plates != null) {
-						gone &= ~(1 << plates.part);
-						partTiers[plates.part] = 0;
+						// the replacement piece builds on (drawn by the plates path)
+						missingPieces &= ~(1 << plates.part);
+						wreckedPieces &= ~(1 << plates.part);
 					}
+					HulkbusterPartRender.wrecked = wreckedPieces;
+					HulkbusterPartRender.missing = missingPieces;
 					visibleParts &= ~gone;
 				} else {
 					plates = HulkbusterBuildClient.begin(currentEntity, partialTick, origin);
@@ -214,7 +224,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			fpFrame = hideNext != 0;
 			hideNext = 0;
 			if (partTiers != null || visibleParts != HulkbusterPartRender.ALL) {
-				HulkbusterPartRender.show(model, HulkbusterPartRender.baseMask(partTiers == null ? new int[6] : partTiers, visibleParts));
+				HulkbusterPartRender.showTier(model, partTiers == null ? new int[6] : partTiers, visibleParts, 0);
 			}
 		}
 		super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);

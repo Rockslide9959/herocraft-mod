@@ -32,143 +32,126 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Hulkbuster I's ({@code mark_8}) six parts -- {@link #HEAD}, {@link #TORSO} (the chest), {@link #LARM}, {@link #RARM},
- * {@link #LLEG}, {@link #RLEG}.
+ * The Hulkbuster I ({@code mark_8}): v0.17.7 (user: "every 5% damage that the armour takes a different armour piece breaks") -- ONE integrity
+ * pool (the suit's max, 1000) and 12 armour pieces, the same 12 the suit is built from ({@link HulkbusterCallSchedule#PARTS}: chest, back,
+ * the shoulders, gauntlets, hips and boots, the helmet and the faceplate). Pieces have no health of their own: every {@link #STEP} (5%) of
+ * the max lost, one more working piece breaks ({@link #onHit}: the piece is picked by where the hit landed -- {@link #route} picks the body
+ * part, then a working piece of it -- else any working one). With 12 pieces the last one goes at 60% lost (40% left).
  *
- * <h2>v0.17.7 (user-approved moveset): each part has its own integrity</h2>
- * The parts' pools ({@link #HEAD_INTEGRITY} 300, {@link #CHEST_INTEGRITY} 800, {@link #ARM_INTEGRITY} 350 x2,
- * {@link #LEG_INTEGRITY} 350 x2) add up to the suit's 2500. A hit the suit soaks ({@link HulkbusterShield}) comes off the
- * suit's integrity and off the part it struck ({@link #route}: by the hit's height and direction -- overhead = the helmet,
- * the front at chest height = the chest and arms, falls / stomps / low hits = the legs, behind = the chest). The damage is
- * kept as a 0 (whole) .. 1 (gone) fraction of the part's pool on the CHESTPLATE ({@link ModDataComponents#HULKBUSTER_PARTS},
- * saved + synced), so the sum of what the parts lost is the integrity lost. A hit bigger than what is left of its part runs on
- * into the chest; a hit on a part that is already gone lands on the chest. Repairs that only raise integrity (the Suit Platform)
- * scale the parts back ({@link #effective}).
+ * <p>A broken piece stays on the suit (drawn wrecked) and takes its body part down: the six parts ({@link #HEAD} = helmet or faceplate,
+ * {@link #TORSO} = chest or back, an arm = its shoulder or gauntlet, a leg = its hip or boot) count as broken while any of their pieces is.
+ * The penalties are the part's (an arm's blows gone, slower legs and flight, no targeting and NO HUD without the head, the chest bleeding
+ * the reactor). The broken / ejected pieces are kept on the CHESTPLATE ({@link ModDataComponents#HULKBUSTER_PIECES}, saved + synced).
  *
- * <h2>At 0 a part EJECTS ({@link #eject})</h2>
- * It blows off with a clank and smoke as a debris entity ({@code HulkbusterDebrisEntity}, never an item) and stays gone until
- * it is replaced:
- * <ul>
- *   <li><b>Arm</b>: that side's attacks are dead (the moves fire from the other side, two-fisted moves at {@link #ONE_ARM_FACTOR},
- *   nothing with both gone); the pilot's own arm shows in the gap (client).</li>
- *   <li><b>Leg</b>: -{@link #LEG_SLOW} walking speed per leg, flight x{@link #LEG_FLIGHT_FACTOR} per leg.</li>
- *   <li><b>Helmet</b>: no lock-on (the targeting / HUD reticle are off, the beam and missiles wander), the head is exposed.</li>
- *   <li><b>Chest</b>: the whole suit shuts down and the pilot is thrown out ({@code IronManSentryEntity#wreck}).</li>
- * </ul>
- *
- * <h2>Replacement</h2>
- * V (the Veronica Uplink: eject the most damaged part, chest included -- a deliberate swap never shuts the suit down) or,
- * automatically, a part breaking calls a Veronica pod ({@code HulkbusterPodEntity#callPart}); the new part flies in and
- * builds on plate by plate. Each call costs one of {@link #POD_CHARGES_MAX} charges; one regenerates every
- * {@link #POD_REGEN_TICKS} ({@link #podCharges}). With none left you fight without the part until a charge returns or a
- * Suit Platform repairs the suit.
+ * <p>Repairs: a Veronica pod (V) replaces ONE destroyed piece (random if several): the old piece is ejected 2.5 s after the call whatever
+ * happens to the pod, the new one launches at 5 s, and a docked replacement heals {@link #POD_HEAL} (10%) up to {@link #POD_HEAL_CAP} (55%).
+ * At 0 integrity the pilot is thrown out and the suit stands unpowered; Shift + right-click it spends all 3 pod charges to restore
+ * {@link #FIELD_REPAIR} (15%) and up to {@link #FIELD_REPAIR_PIECES} destroyed pieces ({@link #fieldRepair}). A full Suit Platform repair
+ * clears every piece.
  */
 public final class HulkbusterParts {
 	public static final String SUIT_ID = "mark_8";
 	public static final int HEAD = 0, TORSO = 1, LARM = 2, RARM = 3, LLEG = 4, RLEG = 5, COUNT = 6;
-
-	/** v0.17.7: each part's own integrity (placeholders for the user to tune; they add up to the suit's 2500). */
-	public static final float HEAD_INTEGRITY = 120f; // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk), the split kept: 12 / 32 / 14 x4 %
-	public static final float CHEST_INTEGRITY = 320f;
-	public static final float ARM_INTEGRITY = 140f;
-	public static final float LEG_INTEGRITY = 140f;
-	/** The pools in part order. */
-	public static final float[] POOL = { HEAD_INTEGRITY, CHEST_INTEGRITY, ARM_INTEGRITY, ARM_INTEGRITY, LEG_INTEGRITY, LEG_INTEGRITY };
-	/** Each part's share of the suit's integrity (sums to 1; the pools over their sum, so a retuned max scales them). */
-	public static final float[] SHARE = new float[COUNT];
-	/** Kept for older callers: a part is gone once it has lost its whole pool. */
-	public static final float BREAK_SHARE = 1f;
-	/** At or over this a part counts as gone (ejected). */
+	/** The 12 pieces (indices into {@link HulkbusterCallSchedule#PARTS}). */
+	public static final int PIECES = 12;
+	/** One more working piece breaks for every this share of the max integrity lost. */
+	public static final float STEP = 0.05f;
+	/** A docked replacement heals this share of the max, but never past {@link #POD_HEAL_CAP}. */
+	public static final float POD_HEAL = 0.10f, POD_HEAL_CAP = 0.55f;
+	/** The Shift + right-click field repair of an emptied suit: all 3 pod charges -> this much integrity and up to this many pieces. */
+	public static final float FIELD_REPAIR = 0.15f;
+	public static final int FIELD_REPAIR_PIECES = 3;
+	/** Hit routing weights per part when a hit has no position (head, torso, arms, legs). */
+	public static final float[] SHARE = { 0.12f, 0.32f, 0.14f, 0.14f, 0.14f, 0.14f };
+	/** Kept for older callers: a part value at or over this is broken. */
 	public static final float BROKEN = 0.999f;
-	/** Walking speed lost per missing leg (multiplied total). */
-	public static final float LEG_SLOW = 0.35f; // v0.17.7 (user: "missing parts should negatively affect the player more")
-	/** Flight thrust per missing leg (multiplied: one leg x0.7, both x0.49). */
+	/** Walking speed lost per broken leg (multiplied total). */
+	public static final float LEG_SLOW = 0.35f;
+	/** Flight thrust per broken leg (multiplied: one leg x0.6, both x0.36). */
 	public static final double LEG_FLIGHT_FACTOR = 0.6;
-	/** v0.17.7 (user): everything the suit deals is multiplied by these per missing part (arm / leg / helmet). */
+	/** Everything the suit deals is multiplied by these per broken part (arm / leg / head). */
 	public static final float ARM_DAMAGE_FACTOR = 0.75f, LEG_DAMAGE_FACTOR = 0.9f, HEAD_DAMAGE_FACTOR = 0.85f;
-	/** v0.17.7 (user): the reactor regen (2.5/s) lost in proportion to the chest damage; past this the Mega-Beam is offline. */
-	public static final float CHEST_REGEN_PER_SECOND = 2.5f, CHEST_BEAM_LIMIT = 0.5f;
-	/** A two-fisted move (Hammer, Ground Pound, Palm Cannon) with one arm left hits this hard. */
+	/** A broken chest bleeds this much reactor a second. */
+	public static final float CHEST_REGEN_PER_SECOND = 2.5f;
+	/** A two-fisted move with one arm left hits this hard. */
 	public static final float ONE_ARM_FACTOR = 0.6f;
-	/** Veronica pod charges, and how long one takes to come back (2 minutes). */
 	public static final int POD_CHARGES_MAX = 3;
 	public static final int POD_REGEN_TICKS = 2 * 60 * 20;
-	/** A part counts as damaged (V will swap it) above this. */
-	public static final float SWAP_MIN_DAMAGE = 0.05f;
-	/** v0.17.7 (user): a replacement part only adds integrity (its whole pool) while the suit is below this share of its max. */
-	public static final float LOW_INTEGRITY_HEAL = 0.15f;
 	public static final ResourceLocation LEG_SLOW_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "hulkbuster_broken_leg");
 	public static final String[] NAMES = { "head", "torso", "left_arm", "right_arm", "left_leg", "right_leg" };
-
-	static {
-		float sum = 0f;
-		for (float v : POOL) {
-			sum += v;
-		}
-		for (int i = 0; i < COUNT; i++) {
-			SHARE[i] = POOL[i] / sum;
-		}
-	}
 
 	private HulkbusterParts() {
 	}
 
-	// ======================================================================== the component
+	// ======================================================================== the pieces
 
-	/** The raw stored damage on a chestplate (6 values, all 0 when absent). Never null. */
-	public static float[] raw(ItemStack chest) {
-		float[] d = new float[COUNT];
-		List<Float> v = chest == null ? null : chest.get(ModDataComponents.HULKBUSTER_PARTS);
-		if (v != null) {
-			for (int i = 0; i < COUNT && i < v.size(); i++) {
-				Float f = v.get(i);
-				d[i] = f == null ? 0f : Mth.clamp(f, 0f, 1f);
-			}
-		}
-		return d;
+	/** The body part piece {@code k} belongs to. */
+	public static int partOf(int k) {
+		return HulkbusterCallSchedule.PARTS.get(k).part();
 	}
 
-	/** Store {@code d} on the chestplate (the component is removed when every part is whole). */
-	public static void write(ItemStack chest, float[] d) {
+	/** Piece {@code k}'s name (lang: {@code hud.projecthero.ironman.hb_piece.<name>}). */
+	public static String pieceName(int k) {
+		return HulkbusterCallSchedule.PARTS.get(k).name();
+	}
+
+	/** Bit mask of the destroyed pieces on this chestplate (bits 0-11). */
+	public static int brokenPieces(ItemStack chest) {
+		Integer v = chest == null ? null : chest.get(ModDataComponents.HULKBUSTER_PIECES);
+		return v == null ? 0 : v & 0xFFF;
+	}
+
+	/** Bit mask of the destroyed pieces already ejected (gone from the suit, a replacement on its way). */
+	public static int missingPieces(ItemStack chest) {
+		Integer v = chest == null ? null : chest.get(ModDataComponents.HULKBUSTER_PIECES);
+		return v == null ? 0 : (v >>> 12) & 0xFFF;
+	}
+
+	/** Store the masks (missing implies destroyed). */
+	public static void setPieces(ItemStack chest, int broken, int missing) {
 		if (chest == null || chest.isEmpty()) {
 			return;
 		}
-		boolean any = false;
-		List<Float> out = new ArrayList<>(COUNT);
-		for (int i = 0; i < COUNT; i++) {
-			float v = Mth.clamp(d[i], 0f, 1f);
-			// quantised to 1/1000 so tiny float noise does not resend the stack; a gone part stays exactly 1
-			v = v >= BROKEN ? 1f : Math.round(v * 1000f) / 1000f;
-			out.add(v);
-			any |= v > 0f;
-		}
-		if (any) {
-			chest.set(ModDataComponents.HULKBUSTER_PARTS, out);
+		missing &= 0xFFF;
+		broken = (broken | missing) & 0xFFF;
+		if (broken == 0) {
+			chest.remove(ModDataComponents.HULKBUSTER_PIECES);
 		} else {
-			chest.remove(ModDataComponents.HULKBUSTER_PARTS);
+			chest.set(ModDataComponents.HULKBUSTER_PIECES, broken | (missing << 12));
 		}
+		chest.remove(ModDataComponents.HULKBUSTER_PARTS); // the old per-part damage (before v0.17.7) is retired
 	}
 
-	/** Damage (in integrity fractions of the whole suit) the raw parts stand for. */
-	public static float weighted(float[] raw) {
-		float s = 0f;
-		for (int i = 0; i < COUNT; i++) {
-			s += SHARE[i] * raw[i];
+	/** Bit {@code 1 << part} for every body part with a destroyed piece. */
+	public static int partMask(int brokenPieces) {
+		int m = 0;
+		for (int k = 0; k < PIECES; k++) {
+			if ((brokenPieces & (1 << k)) != 0) {
+				m |= 1 << partOf(k);
+			}
 		}
-		return BREAK_SHARE * s;
+		return m;
+	}
+
+	/** How many pieces should be broken at this integrity: one per {@link #STEP} of the max lost (0..12). */
+	public static int piecesDueAt(float integrity, float max) {
+		if (max <= 0f) {
+			return 0;
+		}
+		float lost = Math.max(0f, max - integrity) / max;
+		return Math.min(PIECES, (int) Math.floor(lost / STEP + 1.0e-4f));
 	}
 
 	/**
-	 * The damage to show / play by: the raw parts, scaled back so they never stand for more than the integrity actually
-	 * missing ({@code 1 - integrityFraction}). A full suit is always whole; a platform repair brings an ejected part back.
+	 * The part values the rest of the mod reads: 1 for a part with a destroyed piece (broken), else the suit's overall damage
+	 * ({@code 1 - integrity fraction}, which also picks every part's battle-damage tier, like the other suits).
 	 */
-	public static float[] effective(float[] raw, float integrityFraction) {
-		float lost = 1f - Mth.clamp(integrityFraction, 0f, 1f);
-		float w = weighted(raw);
-		float k = w <= lost + 1.0e-4f || w <= 0f ? 1f : Math.max(0f, lost / w);
+	public static float[] partValues(ItemStack chest, float integrityFraction) {
+		int parts = partMask(brokenPieces(chest));
+		float d = 1f - Mth.clamp(integrityFraction, 0f, 1f);
 		float[] out = new float[COUNT];
 		for (int i = 0; i < COUNT; i++) {
-			out[i] = raw[i] * k;
+			out[i] = (parts & (1 << i)) != 0 ? 1f : Math.min(d, 0.98f);
 		}
 		return out;
 	}
@@ -177,7 +160,7 @@ public final class HulkbusterParts {
 		return v >= BROKEN;
 	}
 
-	/** Bit {@code 1 << part} for every gone (ejected) part. */
+	/** Bit {@code 1 << part} for every broken part. */
 	public static int brokenMask(float[] eff) {
 		int m = 0;
 		for (int i = 0; i < COUNT; i++) {
@@ -186,16 +169,6 @@ public final class HulkbusterParts {
 			}
 		}
 		return m;
-	}
-
-	/** A part's own max integrity on this suit. */
-	public static float pool(int part) {
-		return SHARE[part] * IronManEnergy.maxIntegrity(SUIT_ID);
-	}
-
-	/** A part's integrity left from its effective damage. */
-	public static float partIntegrity(float[] eff, int part) {
-		return pool(part) * (1f - Mth.clamp(eff[part], 0f, 1f));
 	}
 
 	// ======================================================================== reading a wearer (both sides)
@@ -216,25 +189,30 @@ public final class HulkbusterParts {
 		return v == null || max <= 0f ? 1f : Mth.clamp(v / max, 0f, 1f);
 	}
 
-	/** A worn Hulkbuster's effective part damage (all 0 when not worn). */
+	/** A worn Hulkbuster's part values ({@link #partValues}; all 0 when not worn). */
 	public static float[] of(Player p) {
 		if (!wearing(p)) {
 			return new float[COUNT];
 		}
-		return effective(raw(p.getItemBySlot(EquipmentSlot.CHEST)), integrityFraction(p));
+		return partValues(p.getItemBySlot(EquipmentSlot.CHEST), integrityFraction(p));
 	}
 
-	/** A loose / racked / Sentry chestplate's effective damage at {@code integrityFraction}. */
+	/** A loose / racked / Sentry chestplate's part values at {@code integrityFraction}. */
 	public static float[] of(ItemStack chest, float integrityFraction) {
-		return effective(raw(chest), integrityFraction);
+		return partValues(chest, integrityFraction);
 	}
 
-	/** Is that arm (right = true) of the worn suit still there? */
+	/** The worn suit's destroyed pieces (0 when not worn). */
+	public static int brokenPieces(Player p) {
+		return wearing(p) ? brokenPieces(p.getItemBySlot(EquipmentSlot.CHEST)) : 0;
+	}
+
+	/** Is that arm (right = true) of the worn suit working? */
 	public static boolean armWorks(Player p, boolean right) {
 		return !broken(of(p)[right ? RARM : LARM]);
 	}
 
-	/** How many arms the worn suit still has (0..2). */
+	/** How many arms the worn suit has working (0..2). */
 	public static int arms(Player p) {
 		float[] eff = of(p);
 		return (broken(eff[LARM]) ? 0 : 1) + (broken(eff[RARM]) ? 0 : 1);
@@ -249,7 +227,7 @@ public final class HulkbusterParts {
 		};
 	}
 
-	/** Is the worn suit's helmet there (lock-on works)? */
+	/** Is the worn suit's head (helmet and faceplate) working -- lock-on, targeting, the HUD? */
 	public static boolean helmetWorks(Player p) {
 		return !wearing(p) || !broken(of(p)[HEAD]);
 	}
@@ -258,7 +236,7 @@ public final class HulkbusterParts {
 		return (broken(eff[LLEG]) ? 1 : 0) + (broken(eff[RLEG]) ? 1 : 0);
 	}
 
-	/** Flight thrust factor from the legs (the boot jets): x{@link #LEG_FLIGHT_FACTOR} per missing leg. */
+	/** Flight thrust factor from the legs (the boot jets): x{@link #LEG_FLIGHT_FACTOR} per broken leg. */
 	public static double flightFactor(Player p) {
 		if (!wearing(p)) {
 			return 1.0;
@@ -266,11 +244,7 @@ public final class HulkbusterParts {
 		return Math.pow(LEG_FLIGHT_FACTOR, brokenLegs(of(p)));
 	}
 
-	/**
-	 * Why {@code moveId} can't fire with these parts (a lang key tail under {@code message.projecthero.ironman.hb_part.offline_}),
-	 * or null when it can. Shared by the router and the HUD (greyed key with a cross). One arm gone only takes that side's
-	 * blows away (the move code picks the other side); both gone stops every fist / palm move.
-	 */
+	/** Why {@code moveId} can't fire with these parts (a lang key tail under {@code message.projecthero.ironman.hb_part.offline_}), or null. */
 	public static String blockedBy(String moveId, float[] eff) {
 		if (moveId == null || eff == null) {
 			return null;
@@ -279,21 +253,16 @@ public final class HulkbusterParts {
 		int legsGone = brokenLegs(eff);
 		return switch (moveId) {
 			case "hbm_palm_repulsor", "hbm_hammer_combo", "hbm_grab" -> armsGone == 2 ? "arms" : null;
-			// v0.17.7 (user): the two-fisted moves need both arms
 			case "hbm_palm_cannon", "hbm_ground_pound" -> armsGone == 2 ? "arms" : armsGone == 1 ? "arm" : null;
-			// the slam needs both boot jets to land; the charge one
 			case "hbm_thruster_slam" -> legsGone > 0 ? "leg" : null;
 			case "hbm_thruster_charge" -> legsGone == 2 ? "legs" : null;
-			case "hbm_missile_swarm" -> broken(eff[HEAD]) ? "head" : null; // no targeting: the swarm can't find anything
-			case "hbm_c" -> eff[TORSO] >= CHEST_BEAM_LIMIT ? "torso" : null; // the cracked chest emitter
+			case "hbm_missile_swarm" -> broken(eff[HEAD]) ? "head" : null;
+			case "hbm_c" -> broken(eff[TORSO]) ? "torso" : null;
 			default -> null;
 		};
 	}
 
-	/**
-	 * v0.17.7 (user: "less damage"): what everything the worn suit deals is multiplied by -- x{@link #ARM_DAMAGE_FACTOR} per missing
-	 * arm, x{@link #LEG_DAMAGE_FACTOR} per missing leg, x{@link #HEAD_DAMAGE_FACTOR} without the helmet ({@code IronManDamage}).
-	 */
+	/** What everything the worn suit deals is multiplied by ({@code IronManDamage}): per broken arm / leg / the head. */
 	public static float damageFactor(Player p) {
 		if (!wearing(p)) {
 			return 1f;
@@ -396,129 +365,152 @@ public final class HulkbusterParts {
 	}
 
 	/**
-	 * A hit of {@code take} integrity landed on the worn suit (after the brace / i-frames, {@link HulkbusterShield}): the
-	 * part it struck takes it. Returns true when the CHEST is gone (the suit must shut down).
+	 * A hit took the worn suit from {@code before} to {@code after} integrity ({@link HulkbusterShield}): for every 5% step crossed, one more
+	 * working piece breaks -- one of the part the hit struck if it has any left, else a random working one. Returns the pieces broken now.
 	 */
-	public static boolean onHit(ServerPlayer p, DamageSource source, float take) {
-		if (take <= 0f || !wearing(p)) {
-			return false;
+	public static int onHit(ServerPlayer p, DamageSource source, float before, float after) {
+		if (!wearing(p) || after >= before) {
+			return 0;
 		}
-		return hit(p, route(p, source, p.getRandom()), take);
+		int part = route(p, source, p.getRandom());
+		return breakDue(p, part, after);
 	}
 
-	/**
-	 * {@code take} integrity's worth of damage onto {@code part} of the worn suit (public for the gametests). A part already
-	 * gone passes the hit to the chest; what is more than the part has left runs on into the chest. Parts reaching 0 eject.
-	 * Returns true when the chest is gone.
-	 */
-	public static boolean hit(ServerPlayer p, int part, float take) {
+	/** Break pieces until as many are broken as {@code integrity} calls for, preferring {@code part}. Public for the gametests. */
+	public static int breakDue(ServerPlayer p, int part, float integrity) {
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
-		if (!(chest.getItem() instanceof IronManArmorItem a) || !SUIT_ID.equals(a.suitId()) || take <= 0f) {
-			return false;
+		if (!(chest.getItem() instanceof IronManArmorItem a) || !SUIT_ID.equals(a.suitId())) {
+			return 0;
 		}
-		float[] d = effective(raw(chest), integrityFraction(p) + take / Math.max(1f, IronManEnergy.maxIntegrity(SUIT_ID)));
-		boolean[] was = new boolean[COUNT];
-		for (int i = 0; i < COUNT; i++) {
-			was[i] = broken(d[i]);
-		}
-		int at = broken(d[part]) ? TORSO : part;
-		float left = take;
-		for (int pass = 0; pass < 2 && left > 0f; pass++) {
-			float pool = Math.max(1f, pool(at));
-			float has = pool * (1f - d[at]);
-			if (left >= has - 1.0e-3f) {
-				d[at] = 1f;
-				left -= has;
-			} else {
-				d[at] += left / pool;
-				left = 0f;
+		int broken = brokenPieces(chest), missing = missingPieces(chest);
+		int due = piecesDueAt(integrity, IronManEnergy.maxIntegrity(SUIT_ID));
+		int made = 0;
+		while (Integer.bitCount(broken) < due) {
+			int k = pickWorking(broken, part, p.getRandom());
+			if (k < 0) {
+				break;
 			}
-			at = TORSO;
+			broken |= 1 << k;
+			made++;
+			destroyed(p, k);
+			part = -1; // a big hit that crosses several steps spreads beyond the part it struck
 		}
-		write(chest, d);
-		boolean chestGone = false;
-		for (int i = 0; i < COUNT; i++) {
-			if (!was[i] && broken(d[i])) {
-				if (i == TORSO) {
-					chestGone = true;
-				} else {
-					destroyed(p, i); // v0.17.7 (user): it stays on, at its worst damage state -- V replaces it
+		if (made > 0) {
+			setPieces(chest, broken, missing);
+		}
+		return made;
+	}
+
+	/** A working piece of {@code part} (random), else any working piece (random), else -1. */
+	public static int pickWorking(int broken, int part, RandomSource rnd) {
+		List<Integer> own = new ArrayList<>(), any = new ArrayList<>();
+		for (int k = 0; k < PIECES; k++) {
+			if ((broken & (1 << k)) == 0) {
+				any.add(k);
+				if (partOf(k) == part) {
+					own.add(k);
 				}
 			}
 		}
-		return chestGone;
+		List<Integer> from = own.isEmpty() ? any : own;
+		return from.isEmpty() ? -1 : from.get(rnd.nextInt(from.size()));
 	}
 
-	/**
-	 * Part {@code part} of the worn suit blows off: a debris entity, a clank, smoke and sparks, the jolt clip, and (unless this
-	 * was the Veronica Uplink's own swap, {@code bySwap}) an automatic replacement call. The chest only ejects as a swap (a
-	 * destroyed chest shuts the whole suit down instead -- {@link HulkbusterShield}).
-	 */
-	public static void eject(ServerPlayer p, int part, boolean bySwap) {
+	/** A piece destroyed: sparks, smoke and a clank where it is, the message. It stays on, wrecked. */
+	static void destroyed(ServerPlayer p, int k) {
 		ServerLevel level = p.serverLevel();
-		Vec3 at = partPos(p, part);
-		com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, part, at);
-		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 30, 0.3, 0.3, 0.3, 0.25);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 16, 0.3, 0.3, 0.3, 0.04);
-		level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9f, 0.55f);
-		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
-		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, 1.3f);
-		IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS);
-		if (!bySwap) {
-			IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.7f, 1.2f);
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_part.broke",
-					Component.translatable("hud.projecthero.ironman.hb_part." + NAMES[part])).withStyle(ChatFormatting.RED), true);
-			// v0.17.7 (user: "dont make veronica automatically replace broken parts"): V calls the pod
-		}
-	}
-
-	/**
-	 * v0.17.7 (user: "if a part gets destroyed it stays on the player and doesnt get ejected automatically, it just stays there with the
-	 * max damage state on"): a part at 0 -- sparks, smoke and a clank where it is, the message; it stays on (tier 9) and its penalties apply.
-	 */
-	static void destroyed(ServerPlayer p, int part) {
-		ServerLevel level = p.serverLevel();
-		Vec3 at = partPos(p, part);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 30, 0.3, 0.3, 0.3, 0.25);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 14, 0.3, 0.3, 0.3, 0.04);
+		Vec3 at = partPos(p, partOf(k));
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 24, 0.3, 0.3, 0.3, 0.25);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 10, 0.3, 0.3, 0.3, 0.04);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.8f, 0.55f);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.0f, 0.5f);
-		IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.7f, 1.2f);
+		IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.6f, 1.2f);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_part.broke",
-				Component.translatable("hud.projecthero.ironman.hb_part." + NAMES[part])).withStyle(ChatFormatting.RED), true);
+				Component.translatable("hud.projecthero.ironman.hb_piece." + pieceName(k))).withStyle(ChatFormatting.RED), true);
 	}
 
-	/** Call a pod for the first gone part if a charge is ready and no part pod is busy. True when one was called. */
-	public static boolean autoReplace(ServerPlayer p) {
-		if (!wearing(p) || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p) != null) {
-			return false;
-		}
-		float[] eff = of(p);
-		for (int i : new int[] { HEAD, LARM, RARM, LLEG, RLEG, TORSO }) {
-			if (broken(eff[i]) && podCharges(p) > 0) {
-				return com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callPart(p, i) != null;
-			}
-		}
-		return false;
-	}
-
-	/** The replacement for {@code part} has docked: whole again, and its integrity back in the suit's pool. */
-	public static void restore(ServerPlayer p, int part) {
+	/** A destroyed piece blown off (2.5 s into a replacement): debris, smoke, a clank; it is gone from the suit until the new one docks. */
+	public static void ejectPiece(ServerPlayer p, int k) {
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
 		if (!wearing(p)) {
 			return;
 		}
-		float[] d = of(p);
-		d[part] = 0f;
-		write(chest, d);
-		// v0.17.7 (user: "The suits integrity shouldnt get healed when replacing a part ... only gets healed from replacement parts if the
-		// suits integrity is below 15%"): under 15% the new part brings its whole pool back (helmet 300, chest 800, arm / leg 350)
+		int broken = brokenPieces(chest), missing = missingPieces(chest);
+		if ((broken & (1 << k)) == 0 || (missing & (1 << k)) != 0) {
+			return;
+		}
+		setPieces(chest, broken, missing | (1 << k));
+		ServerLevel level = p.serverLevel();
+		Vec3 at = partPos(p, partOf(k));
+		com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
+		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 16, 0.3, 0.3, 0.3, 0.04);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, 1.3f);
+		IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS);
+	}
+
+	/**
+	 * The replacement for piece {@code k} has docked: whole again, and the suit heals {@link #POD_HEAL} of its max -- never past
+	 * {@link #POD_HEAL_CAP} (a suit already there gains nothing).
+	 */
+	public static void restore(ServerPlayer p, int k) {
+		if (!wearing(p)) {
+			return;
+		}
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		setPieces(chest, brokenPieces(chest) & ~(1 << k), missingPieces(chest) & ~(1 << k));
 		float max = IronManEnergy.maxIntegrity(SUIT_ID);
 		float now = IronManEnergy.integrity(p, SUIT_ID);
-		if (now < max * LOW_INTEGRITY_HEAL) {
-			IronManEnergy.setIntegrity(p, SUIT_ID, Math.min(max, now + pool(part)));
+		float healed = healAfterPod(now, max);
+		if (healed > now) {
+			IronManEnergy.setIntegrity(p, SUIT_ID, healed);
 		}
+	}
+
+	/** The integrity after a docked replacement: +{@link #POD_HEAL} of the max, capped at {@link #POD_HEAL_CAP} (never lowered). */
+	public static float healAfterPod(float now, float max) {
+		return Math.max(now, Math.min(now + POD_HEAL * max, POD_HEAL_CAP * max));
+	}
+
+	/** A random destroyed (and not yet ejected) piece of the worn suit, or -1. */
+	public static int randomDestroyed(ServerPlayer p) {
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		int broken = brokenPieces(chest) & ~missingPieces(chest);
+		if (broken == 0) {
+			broken = brokenPieces(chest); // only ejected ones left (a pod was shot down): bring one of those
+		}
+		List<Integer> ks = new ArrayList<>();
+		for (int k = 0; k < PIECES; k++) {
+			if ((broken & (1 << k)) != 0) {
+				ks.add(k);
+			}
+		}
+		return ks.isEmpty() ? -1 : ks.get(p.getRandom().nextInt(ks.size()));
+	}
+
+	/**
+	 * v0.17.7 (user): Shift + right-click an emptied (0 integrity) Hulkbuster -- all 3 pod charges for {@link #FIELD_REPAIR} of its max and
+	 * up to {@link #FIELD_REPAIR_PIECES} destroyed pieces (random). Works on the suit's chestplate; returns the new integrity, or -1 with
+	 * fewer than 3 charges.
+	 */
+	public static float fieldRepair(ItemStack chest, float integrity, long now, RandomSource rnd) {
+		if (podCharges(chest, now) < POD_CHARGES_MAX) {
+			return -1f;
+		}
+		setPods(chest, 0, now);
+		int broken = brokenPieces(chest);
+		for (int i = 0; i < FIELD_REPAIR_PIECES && broken != 0; i++) {
+			List<Integer> ks = new ArrayList<>();
+			for (int k = 0; k < PIECES; k++) {
+				if ((broken & (1 << k)) != 0) {
+					ks.add(k);
+				}
+			}
+			broken &= ~(1 << ks.get(rnd.nextInt(ks.size())));
+		}
+		setPieces(chest, broken, missingPieces(chest) & broken);
+		return Math.max(integrity, FIELD_REPAIR * IronManEnergy.maxIntegrity(SUIT_ID));
 	}
 
 	/** A rough world position of {@code part} on a worn suit (server-side effects). */
@@ -592,10 +584,7 @@ public final class HulkbusterParts {
 
 	// ======================================================================== per tick (server)
 
-	/**
-	 * Every player tick: the missing-leg slow (added / removed), a charge coming back (a ping, and the waiting part's pod
-	 * is called), and the chest component tidied once full.
-	 */
+	/** Every player tick: the broken-leg slow, the cracked chest bleeding the reactor, a fully repaired suit clearing its pieces. */
 	public static void tick(ServerPlayer p) {
 		float[] eff = of(p);
 		int legs = brokenLegs(eff);
@@ -617,13 +606,15 @@ public final class HulkbusterParts {
 		}
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
 		long now = p.level().getGameTime();
-		List<Long> v = chest.get(ModDataComponents.HULKBUSTER_PODS);
-		if (v != null && podCharges(chest, now) >= POD_CHARGES_MAX) {
+		if (chest.get(ModDataComponents.HULKBUSTER_PODS) != null && podCharges(chest, now) >= POD_CHARGES_MAX) {
 			chest.remove(ModDataComponents.HULKBUSTER_PODS);
 		}
-		// v0.17.7 (user): a damaged chest bleeds the reactor regen in proportion (2.5/s at a wrecked chest)
-		if (eff[TORSO] > 0.02f) {
-			IronManEnergy.addEnergy(p, SUIT_ID, -CHEST_REGEN_PER_SECOND * eff[TORSO]);
+		if (broken(eff[TORSO])) {
+			IronManEnergy.addEnergy(p, SUIT_ID, -CHEST_REGEN_PER_SECOND);
+		}
+		// a full repair (the Suit Platform) brings every piece back
+		if (brokenPieces(chest) != 0 && IronManEnergy.integrity(p, SUIT_ID) >= IronManEnergy.maxIntegrity(SUIT_ID) - 0.5f) {
+			setPieces(chest, 0, 0);
 		}
 	}
 
@@ -639,9 +630,30 @@ public final class HulkbusterParts {
 		return r.xRot((float) pitch).normalize();
 	}
 
-	// ======================================================================== repair
 
-	/** Every damaged part (worst first) -- the Replacement Pod's work list. */
+	// ======================================================================== older callers (the whole-suit Replacement Pod of a wreck)
+
+	/** 1 for every part with a destroyed piece, else 0. */
+	public static float[] raw(ItemStack chest) {
+		return partValues(chest, 1f);
+	}
+
+	/** Parts at 0 in {@code d} get their pieces back. */
+	public static void write(ItemStack chest, float[] d) {
+		int broken = brokenPieces(chest);
+		for (int k = 0; k < PIECES; k++) {
+			if (d[partOf(k)] < 0.5f) {
+				broken &= ~(1 << k);
+			}
+		}
+		setPieces(chest, broken, missingPieces(chest) & broken);
+	}
+
+	public static float[] effective(float[] raw, float integrityFraction) {
+		return raw.clone();
+	}
+
+	/** Every broken part (the old whole-suit pod's work list). */
 	public static int[] damagedOrder(float[] eff) {
 		List<Integer> list = new ArrayList<>();
 		for (int i = 0; i < COUNT; i++) {
@@ -649,22 +661,10 @@ public final class HulkbusterParts {
 				list.add(i);
 			}
 		}
-		list.sort((a, b) -> Float.compare(eff[b], eff[a]));
 		int[] out = new int[list.size()];
 		for (int i = 0; i < out.length; i++) {
 			out[i] = list.get(i);
 		}
 		return out;
-	}
-
-	/** The part the Veronica Uplink swaps: the most damaged (gone parts first), or -1 when nothing is worth swapping. */
-	public static int mostDamaged(float[] eff) {
-		int best = -1;
-		for (int i = 0; i < COUNT; i++) {
-			if (eff[i] > SWAP_MIN_DAMAGE && (best < 0 || eff[i] > eff[best])) {
-				best = i;
-			}
-		}
-		return best;
 	}
 }

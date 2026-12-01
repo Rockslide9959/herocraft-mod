@@ -152,6 +152,16 @@ public final class ModDataComponents {
 	 * {@code [charges, since]}: the charges stored and the game time the next one started regenerating
 	 * ({@code ironman.HulkbusterParts#podCharges}). Absent = full.
 	 */
+	/**
+	 * v0.17.7 (user): the Hulkbuster I's destroyed armour pieces, on its CHESTPLATE -- bits 0-11 destroyed, bits 12-23 already ejected (a
+	 * replacement on its way). Absent = all whole. {@code ironman.HulkbusterParts}.
+	 */
+	public static final DataComponentType<Integer> HULKBUSTER_PIECES = register("hulkbuster_pieces",
+			DataComponentType.<Integer>builder()
+					.persistent(com.mojang.serialization.Codec.INT)
+					.networkSynchronized(ByteBufCodecs.VAR_INT)
+					.build());
+
 	public static final DataComponentType<java.util.List<Long>> HULKBUSTER_PODS = register("hulkbuster_pods",
 			DataComponentType.<java.util.List<Long>>builder()
 					.persistent(Codec.LONG.listOf())

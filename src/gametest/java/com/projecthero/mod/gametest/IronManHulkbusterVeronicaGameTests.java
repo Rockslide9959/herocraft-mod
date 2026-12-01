@@ -182,10 +182,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "back in orbit");
 		// worn and damaged, then folded: it goes back to ORBIT (not the platform) exactly as damaged
 		List<ItemStack> pieces = orbit.takeDown(slot);
-		HulkbusterParts.write(pieces.get(1), new float[] { 0f, 0.5f, 0.2f, 0f, 0f, 0.9f });
+		HulkbusterParts.setPieces(pieces.get(1), (1 << 4) | (1 << 9), 0); // v0.17.7: two destroyed pieces
 		HulkbusterCrate.toOrbit(h.getLevel(), p, pieces, 800f, p.position()); // what the fold's lift ends with
 		h.assertTrue(slot.inOrbit && Math.abs(slot.integrity - 800f) < 1f, "in orbit at 2000 integrity, unhealed (" + slot.integrity + ")");
-		h.assertTrue(Math.abs(HulkbusterParts.raw(slot.stacks[1])[5] - 0.9f) < 1e-3f, "the per-part damage kept");
+		h.assertTrue(HulkbusterParts.brokenPieces(slot.stacks[1]) == ((1 << 4) | (1 << 9)), "the destroyed pieces kept");
 		h.assertTrue(be.isEmptyPlatform(), "it did not fly home to the platform");
 		h.assertTrue(uplinks(p) == 1, "no extra Uplink");
 		leave(h, p);
@@ -280,24 +280,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 
 	// (v0.17.7: the worn suit's whole-suit Replacement Pod is gone -- V swaps one part, IronManHulkbusterMovesetGameTests; the wreck pod stays)
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
-	public void thePodRepairsAWreckedSentry(GameTestHelper h) {
-		floor(h);
-		ServerPlayer p = tony(h, new BlockPos(3, 2, 3));
-		wear(p, HB, 15f);
-		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 40f), "wrecked");
-		IronManSentryEntity s = h.getLevel().getEntities(IronManEntityTypes.SENTRY, new AABB(p.position(), p.position()).inflate(8),
-				e -> p.getUUID().equals(e.ownerId())).get(0);
-		h.assertTrue(s.wrecked(), "a wreck");
-		h.assertTrue(s.use(p, true), "sneak + right-click the wreck calls its pod");
-		h.assertFalse(s.callPod(p), "the pod shares the move's cooldown");
-		h.runAtTickTime(h.getTick() + HulkbusterPodEntity.ARRIVE_TICKS + HulkbusterPodEntity.REPAIR_TICKS + 4, () -> {
-			h.assertTrue(Math.abs(s.integrity() - IronManEnergy.maxIntegrity(HB)) < 1f, "repaired (" + s.integrity() + ")");
-			h.assertFalse(s.wrecked(), "and rebooted");
-			leave(h, p);
-			h.succeed();
-		});
-	}
+	// (v0.17.7 (user): a wrecked Hulkbuster is field-repaired with all 3 pod charges -- IronManHulkbusterMovesetGameTests.atZeroThePilotIsOutAndThreeChargesFieldRepairIt)
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 400)
 	public void theUplinkRecallsAWreckToOrbitAsAWreck(GameTestHelper h) {

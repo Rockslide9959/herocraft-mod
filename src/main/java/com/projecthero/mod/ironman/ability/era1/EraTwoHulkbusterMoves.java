@@ -1025,9 +1025,10 @@ public final class EraTwoHulkbusterMoves {
 	 * brings a new one (a pod charge). Refused, free, with nothing damaged, no charge left or a pod already coming.
 	 */
 	static boolean veronicaUplink(ServerPlayer p) {
-		float[] eff = HulkbusterParts.of(p);
-		int part = HulkbusterParts.mostDamaged(eff);
-		if (part < 0) {
+		// v0.17.7 (user): one pod replaces ONE destroyed piece (a random one if several). The old piece is ejected 2.5 s after the call --
+		// always, even if the pod is shot down -- and the new one leaves the pod at 5 s.
+		int piece = HulkbusterParts.randomDestroyed(p);
+		if (piece < 0) {
 			say(p, "nothing_to_swap");
 			return false;
 		}
@@ -1035,12 +1036,11 @@ public final class EraTwoHulkbusterMoves {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.busy"), true);
 			return false;
 		}
-		if (HulkbusterParts.podCharges(p) <= 0) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.no_charges"), true);
+		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callPart(p, piece) == null) {
 			return false;
 		}
-		// v0.17.7 (user): the old part stays on until the new one launches from the pod (it blows off then); no integrity changes here
-		return com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callPart(p, part) != null;
+		EraOneMk34Access.later(p, com.projecthero.mod.ironman.HulkbusterCallSchedule.EJECT_AT, w -> HulkbusterParts.ejectPiece(w, piece));
+		return true;
 	}
 
 	// ================================================================== Shift+V

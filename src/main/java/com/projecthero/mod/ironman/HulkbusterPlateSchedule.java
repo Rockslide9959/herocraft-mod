@@ -134,9 +134,9 @@ public final class HulkbusterPlateSchedule {
 	 * part's groups, shifted so its first plate leaves the pod at {@link #PART_LAUNCH} (pod age).
 	 */
 	/** v0.17.7 (user: "make the veronica pod stay there for 5 seconds before sending out the replacement part"): the wait after it lands. */
-	public static final int PART_WAIT_TICKS = 100;
+	public static final int PART_WAIT_TICKS = 60; // v0.17.7 (user): the new piece leaves 5 s after the call (the pod lands at 2 s)
 	/** Pod age the part's first plate leaves: its arrival (40), the 5 s wait, a beat. */
-	public static final int PART_LAUNCH = 40 + PART_WAIT_TICKS + 4;
+	public static final int PART_LAUNCH = 40 + PART_WAIT_TICKS;
 
 	/** The first launch of {@code part}'s groups in the full build. */
 	public static int firstLaunch(int part) {

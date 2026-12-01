@@ -4607,6 +4607,28 @@ pound and throw / the beam sweep, tap and hold C. Updated: `IronManEraTwoEnergyG
 brace-or-sentry test removed), `IronManSentryV0159GameTests` (Sentry by Shift + hold C), `IronManMk9MovesetGameTests` (width reference),
 `IronManHulkbusterVeronicaGameTests` (the broken-parts and worn whole-suit pod tests moved here / removed).
 
+### Round 8 -- twelve armour pieces replace the six part pools (user)
+
+Supersedes the per-part integrity above. The suit has ONE integrity pool (1000); `HulkbusterParts` keeps a 12-piece mask on the chestplate
+(`ModDataComponents.HULKBUSTER_PIECES`: bits 0-11 destroyed, bits 12-23 ejected; the old `HULKBUSTER_PARTS` is dropped on write). The pieces are the
+12 Micro-Repeaters call pieces in `HulkbusterCallSchedule.PARTS` order: chest, back, R/L shoulder, R/L gauntlet, R/L hip, R/L boot, helmet, faceplate.
+
+- **Every 5% lost breaks one more piece** (`piecesDueAt` = floor(lost / 5%), so all 12 are gone by 40%). `HulkbusterShield` calls `onHit(p, src, before, after)`;
+  `breakDue` picks a working piece of the part the hit was routed to, else any working piece. A piece takes its limb down with the old penalties
+  (arm: its blows, Palm Cannon / Ground Pound, x0.75 damage; leg: walk -35%, flight x0.6, no Thruster Slam; head: no HUD, no targeting/missiles, beam wobble;
+  chest/back: no Mega-Beam, reactor bleeds 2.5/s).
+- **Look:** the whole body uses the overall-integrity damage tier like the other suits; a bone with a destroyed piece renders at the wrecked tier and an
+  ejected piece is hidden (`HulkbusterPartRender.wrecked/missing`, bone map `piecesOfBone`).
+- **HUD:** `IronManVisorHud.hulkbusterDiagram` -- a limb diagram, blue = working, red = destroyed, blinking dark red = ejected; the per-part bars are gone.
+  A destroyed helmet or faceplate hides the entire Iron Man HUD (`IronManHud.render` returns early).
+- **V (Veronica Uplink):** replaces one random destroyed piece (prefers not-yet-ejected). t=0 call, t=2.5 s (`CallSchedule.EJECT_AT` 50) the old piece is
+  blown off by a player-scheduler task -- always, even if the pod dies -- t=5 s (`PART_LAUNCH` 100) the new piece launches. 20 damage destroys the waiting pod.
+  Docking heals +10% integrity, capped at 55% (`healAfterPod`; never lowers integrity above the cap).
+- **0 integrity:** the pilot is thrown out and the suit stands unpowered. Sneak + right-click it with all 3 pod charges (`IronManSentryEntity.fieldRepair`)
+  = integrity max(current, 15%), three random destroyed pieces repaired, wreck cleared; fewer charges = refused with a message.
+- A full-integrity tick (the Suit Platform) clears every piece.
+- Tests: `IronManHulkbusterMovesetGameTests` (piece every 5%, piece takes its part down, eject at 2.5 s with the pod destroyed, the 55% cap, field repair).
+
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
 
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
