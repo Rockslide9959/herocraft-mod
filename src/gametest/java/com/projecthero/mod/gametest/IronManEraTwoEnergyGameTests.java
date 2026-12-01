@@ -278,6 +278,7 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		IronManComicRouter.fireForTests(p, m6, 5, false); // V: self-managed (the router reports false)
 		h.assertTrue(IronManBlade.active(p) && IronManCenturionBlades.out(p), "blades out");
 		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_DEPLOY_ENERGY), "deploying costs 15");
+		IronManBlade.tick(p); // the +melee modifier is reconciled each tick
 		var mod = p.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_blade_strength"));
 		h.assertTrue(mod != null && mod.amount() == IronManBlade.CENTURION_MELEE_BONUS, "+6 melee while out");
 		LivingEntity target = husk(h, p, 0, 2);
@@ -287,8 +288,11 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		var st = TonyStark.state(p).copy();
 		st.abilityReadyAt.keySet().removeIf(k -> k.startsWith("mark_6/"));
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, st);
+		// (that also cleared the wheel pick: put the blades back on V)
+		com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES);
 		float e1 = IronManEnergy.energy(p, "mark_6");
 		IronManComicRouter.fireForTests(p, m6, 5, false);
+		IronManBlade.tick(p); // stowed on the next tick
 		h.assertFalse(IronManBlade.active(p), "V again stows them");
 		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e1), "stowing is free");
 		leave(h, p);

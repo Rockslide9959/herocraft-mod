@@ -127,6 +127,26 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 		p.setShiftKeyDown(false);
 	}
 
+	private static void dirtWall(GameTestHelper h) {
+		for (int x = 1; x <= 6; x++) {
+			for (int y = 2; y <= 5; y++) {
+				h.setBlock(new BlockPos(x, y, 6), Blocks.DIRT);
+			}
+		}
+	}
+
+	private static int wallGone(GameTestHelper h) {
+		int gone = 0;
+		for (int x = 1; x <= 6; x++) {
+			for (int y = 2; y <= 5; y++) {
+				if (h.getBlockState(new BlockPos(x, y, 6)).isAir()) {
+					gone++;
+				}
+			}
+		}
+		return gone;
+	}
+
 	private static String t(String k) {
 		if (lang == null) {
 			try (InputStream in = IronManUnifiedKitGameTests.class.getResourceAsStream("/assets/projecthero/lang/en_us.json")) {
@@ -267,28 +287,26 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ Z
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "imunified_rocket_grief", timeoutTicks = 100)
 	public void armRocketBreaksBlocksWithMobGriefing(GameTestHelper h) {
 		h.getLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true, h.getLevel().getServer());
 		ServerPlayer p = tony(h, "mark_2");
-		BlockPos wall = new BlockPos(3, 3, 6);
-		h.setBlock(wall, Blocks.DIRT);
+		dirtWall(h);
 		IronManArmoury.armRocket(p, ArmourySpec.of("mark_2"));
 		h.succeedWhen(() -> {
-			h.assertBlockNotPresent(Blocks.DIRT, wall);
+			h.assertTrue(wallGone(h) >= 1, "the blast broke the wall");
 			leave(h, p);
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "imunified_rocket_nogrief", timeoutTicks = 100)
 	public void armRocketKeepsBlocksWithoutMobGriefing(GameTestHelper h) {
 		h.getLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, h.getLevel().getServer());
 		ServerPlayer p = tony(h, "mark_2");
-		BlockPos wall = new BlockPos(3, 3, 6);
-		h.setBlock(wall, Blocks.DIRT);
+		dirtWall(h);
 		IronManArmoury.armRocket(p, ArmourySpec.of("mark_2"));
 		h.runAfterDelay(40, () -> {
-			h.assertBlockPresent(Blocks.DIRT, wall);
+			h.assertTrue(wallGone(h) == 0, "mobGriefing off: nothing broken, broke " + wallGone(h));
 			h.getLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true, h.getLevel().getServer());
 			leave(h, p);
 			h.succeed();

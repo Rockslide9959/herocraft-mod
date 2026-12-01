@@ -1364,6 +1364,14 @@ public final class IronManArmoury {
 					SHIELD_BROKEN_KEY, LASERS_KEY, TAP_KEY }) {
 				syncKey(p, spec.suit(), k, null);
 			}
+			// and every cooldown of the shared kit (TonyStark.triggerCooldown(..., 0) is a no-op)
+			for (String k : new String[] { spec.repulsorId(), spec.chargedId(), spec.barrageId(), spec.flashId(), spec.rocketId(), spec.unibeamId(),
+					ArmourySpec.W_MAGNETISM + "_pull", ArmourySpec.W_PRESSOR + "_barrage" }) {
+				syncKey(p, spec.suit(), k, null);
+			}
+			for (String w : ArmourySpec.ALL_WEAPONS) {
+				syncKey(p, spec.suit(), w, null);
+			}
 		}
 	}
 
