@@ -254,6 +254,9 @@ public final class IronManDamage {
 				|| target instanceof net.minecraft.world.entity.player.Player p && com.projecthero.mod.hulk.Hulk.isHulk(p))) {
 			mult *= HULKBUSTER_BOSS_MULT;
 		}
+		if (suit.hulkbuster()) {
+			mult *= HulkbusterParts.damageFactor(attacker); // v0.17.7 (user): missing parts hit weaker
+		}
 		mult *= IronManComicState.outgoingMultiplier(attacker, target);
 		return mult;
 	}

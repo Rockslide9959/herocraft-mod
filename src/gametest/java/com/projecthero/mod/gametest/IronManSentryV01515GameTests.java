@@ -154,8 +154,7 @@ public class IronManSentryV01515GameTests implements FabricGameTest {
 			// stand IN FRONT of it, facing it
 			Vec3 front = s.position().add(Vec3.directionFromRotation(0f, s.getYRot()).scale(2.0));
 			p.teleportTo(h.getLevel(), front.x, front.y, front.z, s.getYRot() + 180f, 0f);
-			s.use(p, false); // open
-			h.assertTrue(s.use(p, true), "Sneak + right-click the open suit: step in");
+			h.assertTrue(s.use(p, false), "v0.17.7 (user): a plain right-click opens it and climbs in");
 			h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "first they are walked round to its back");
 			h.succeedWhen(() -> {
 				if (s.stepKind() == IronManSentryEntity.STEP_IN || s.stepKind() == IronManSentryEntity.STEP_CLIMB_IN) {
@@ -179,71 +178,11 @@ public class IronManSentryV01515GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ drain
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void followAndDefensiveCostNothing(GameTestHelper h) {
-		// v0.16.1: no suit energy -- Follow and Defensive run for free and the sentry never powers down for power
-		floor(h);
-		ServerPlayer p = suitedTony(h, new BlockPos(1, 2, 1));
-		IronManSentryEntity s = deploy(h, p);
-		p.teleportTo(p.getX(), p.getY(), p.getZ() + 2.5);
-		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + 2, () -> {
-			s.use(p, true);
-			s.use(p, true); // Follow
-			h.assertTrue(s.mode() == IronManSentryEntity.FOLLOW, "Follow");
-			h.runAfterDelay(40, () -> {
-				h.assertTrue(s.energy() == cap() && s.powered(), "Follow costs nothing (" + s.energy() + ")");
-				s.use(p, true);
-				s.use(p, true); // Regular -> Defensive
-				h.assertTrue(s.mode() == IronManSentryEntity.DEFENSIVE, "Defensive");
-				h.runAfterDelay(40, () -> {
-					h.assertTrue(s.energy() == cap() && s.powered(), "Defensive costs nothing (" + s.energy() + ")");
-					h.assertTrue(s.mode() == IronManSentryEntity.DEFENSIVE, "and stays Defensive");
-					s.setEnergy(cap() * 0.005f);
-					h.assertTrue(s.energy() == cap(), "the sentry can't be drained any more");
-					s.discard();
-					leave(h, p);
-					h.succeed();
-				});
-			});
-		});
-	}
+	// (v0.17.7 (user): the Hulkbuster sentry is unpowered now -- followAndDefensiveCostNothing removed; see IronManHulkbusterMovesetGameTests.theEmptySuitStandsUnpoweredAndARightClickClimbsIn)
 
 	// ------------------------------------------------------------------ auto-defend
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 380)
-	public void ownerHurtSwitchesToDefensiveThenBackOnceCalm(GameTestHelper h) {
-		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
-		floor(h);
-		ServerPlayer p = suitedTony(h, new BlockPos(1, 2, 1));
-		IronManSentryEntity s = deploy(h, p);
-		p.teleportTo(p.getX(), p.getY(), p.getZ() + 2.5);
-		Zombie z = h.spawn(EntityType.ZOMBIE, new BlockPos(6, 2, 6));
-		z.setNoAi(true);
-		z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500.0);
-		z.setHealth(500f);
-		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + 2, () -> {
-			s.use(p, true);
-			s.use(p, true); // Follow
-			h.runAfterDelay(40, () -> { // past the mock player's 3 s spawn invulnerability
-				h.assertTrue(s.mode() == IronManSentryEntity.FOLLOW && !s.autoDefending(), "Follow, nothing going on");
-				p.hurt(p.damageSources().mobAttack(z), 1f);
-				h.runAfterDelay(2, () -> {
-					h.assertTrue(s.mode() == IronManSentryEntity.DEFENSIVE && s.autoDefending(), "the owner got hurt: Defensive by itself");
-					h.assertTrue(s.modeBeforeFight() == IronManSentryEntity.FOLLOW, "remembering it was in Follow");
-					z.discard(); // the fight is over
-					h.runAfterDelay(IronManSentryEntity.CALM_TICKS / 2, () -> h.assertTrue(
-							s.mode() == IronManSentryEntity.DEFENSIVE, "not before 5 s of calm"));
-					h.runAfterDelay(IronManSentryEntity.CALM_TICKS + 10, () -> {
-						h.assertTrue(s.mode() == IronManSentryEntity.FOLLOW && !s.autoDefending(),
-								"5 s with no hits and no enemy near: back to Follow (" + s.mode() + ")");
-						s.discard();
-						leave(h, p);
-						h.succeed();
-					});
-				});
-			});
-		});
-	}
+	// (v0.17.7 (user): the Hulkbuster sentry is unpowered now -- ownerHurtSwitchesToDefensiveThenBackOnceCalm removed; see IronManHulkbusterMovesetGameTests.theEmptySuitStandsUnpoweredAndARightClickClimbsIn)
 
 	// ------------------------------------------------------------------ calling + send-home
 

@@ -392,8 +392,19 @@ public final class IronManHud {
 		}
 		// v0.17.7 (user, with screenshots of "Mk I" and "Mk III Classic": "remove this part from every iron man hud please, the mark
 		// number and name of the suit"): no name line on any suit -- the paper doll and the bars say enough
+		// v0.17.7 (user: "less system functionality"): with the helmet gone the HUD is degraded -- it drops out in short flickers
+		if (hulkbuster && parts != null && com.projecthero.mod.ironman.HulkbusterParts.broken(parts[com.projecthero.mod.ironman.HulkbusterParts.HEAD])
+				&& hudFlickerOff(now)) {
+			return;
+		}
 		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, null, null, rows, parts, notes, pills,
 				moved ? 0 : bossBars, arcHalf, y0, now);
+	}
+
+	/** v0.17.7: the helmet-less Hulkbuster HUD's dropouts -- off a few ticks in every couple of seconds, irregularly. */
+	static boolean hudFlickerOff(long now) {
+		long k = now % 47;
+		return k < 3 || k >= 20 && k < 22 || now % 113 < 6;
 	}
 
 	/**
