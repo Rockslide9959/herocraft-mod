@@ -29,10 +29,16 @@ public final class SpaceMath {
 	/** The overworld sky starts changing above the build limit. */
 	public static final double SKY_START_Y = 320.0;
 
-	/** The rendered Earth: a sphere this big whose top is the overworld's Y 0 (space Y -6,000). */
-	public static final double EARTH_RADIUS = 64_000.0;
-	/** The Earth's centre in space coordinates. */
-	public static final Vec3 EARTH_CENTRE = new Vec3(0, -EARTH_SPACE_Y - EARTH_RADIUS, 0);
+	/**
+	 * The rendered Earth: a cube of this half-size whose top face is the overworld's Y 0 (space Y -6,000). v0.17.7 cubes: it was a
+	 * 64,000 sphere, which as a cube would just be a flat floor; at 6,000 the top face fills the view below at the hand-off
+	 * (edges 45 degrees down) and its sides show from the far planets.
+	 */
+	public static final double EARTH_HALF = 6_000.0;
+	/** The Earth cube's centre in space coordinates. */
+	public static final Vec3 EARTH_CENTRE = new Vec3(0, -EARTH_SPACE_Y - EARTH_HALF, 0);
+	/** One turn of the Earth cube about the vertical axis, in ticks. */
+	public static final long EARTH_SPIN_PERIOD = 50_000L;
 
 	private SpaceMath() {
 	}
@@ -163,7 +169,10 @@ public final class SpaceMath {
 	 */
 	public static Vec3 departurePos(Vec3 centre, double atmosphere, double sx, double sz) {
 		Vec3 dir = departureDir(atmosphere, sx, sz);
-		return centre.add(dir.scale(atmosphere + 16));
+		// v0.17.7 cubes: the air is a cube turning about Y, so go far enough along dir to clear it at any spin -- either above its
+		// top face or horizontally past the circle its corners sweep (a horizontal distance h is at least h / sqrt 2 on some axis)
+		double clear = Math.max(Math.abs(dir.y), Math.hypot(dir.x, dir.z) / Math.sqrt(2));
+		return centre.add(dir.scale((atmosphere + 16) / clear));
 	}
 
 	/** The outward direction (unit) you leave a planet in, from surface (sx, sz). */

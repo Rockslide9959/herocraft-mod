@@ -72,6 +72,9 @@ public final class IronManSuitCallScreen extends Screen {
 		for (IronManSuitListPayload.Option o : options) {
 			// v0.15.1: without the Stark Glasses a platform suit can't be called -- shown, greyed, unpickable
 			boolean callable = o.source() != IronManSuitListPayload.SOURCE_PLATFORM || glassesOn(o.suitId());
+			if (repeatersOn() && repeaterCall(o.source()) && o.energyFrac() < repeaterCost(o.suitId(), o.distance()) - 1.0e-4f) {
+				callable = false; // v0.17.7 (user): not enough power to fly that far
+			}
 			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable));
 			listed.add(o.suitId());
 		}
@@ -115,6 +118,22 @@ public final class IronManSuitCallScreen extends Screen {
 	private boolean glassesWorn() {
 		return minecraft != null && minecraft.player != null
 				&& com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(minecraft.player);
+	}
+
+	/** v0.17.7 (user): a card the Micro-Repeaters would call in twelve parts (a racked or sentry suit, not a carried one). */
+	private static boolean repeaterCall(int source) {
+		return source == IronManSuitListPayload.SOURCE_PLATFORM || source == IronManSuitListPayload.SOURCE_SENTRY;
+	}
+
+	/** v0.17.7 (user): the share of {@code suitId}'s energy a Micro-Repeaters call from {@code distance} blocks takes. */
+	private static float repeaterCost(String suitId, int distance) {
+		return com.projecthero.mod.ironman.suit.MicroRepeaterCall.costFraction(IronManSuits.byId(suitId), distance);
+	}
+
+	/** v0.17.7 (user): wearing the Subdermal Micro-Repeaters (they call only a Mk VI or later). */
+	private boolean repeatersOn() {
+		return minecraft != null && minecraft.player != null
+				&& com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(minecraft.player);
 	}
 
 	/** v0.15.6: wearing the Colantotte Bracelets (they call only the Mark 7). */
@@ -218,9 +237,10 @@ public final class IronManSuitCallScreen extends Screen {
 		boolean locked = anyLockedPlatformCard();
 		String hint = IronManGui.fit(font, Component.translatable(!locked ? "screen.projecthero.suit_call.hint"
 				: braceletsOn() ? "screen.projecthero.suit_call.bracelets_mk7_only_hint" // v0.15.6
+				: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only_hint" // v0.17.7
 				: glassesWorn() ? "screen.projecthero.suit_call.glasses_mk8_only_hint" // v0.15.7
 				: "screen.projecthero.suit_call.hint"), width - 12); // v0.15.7: no gear -- no nagging
-		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && (braceletsOn() || glassesWorn())
+		g.drawCenteredString(this.font, hint, width / 2, height - 35, locked && (braceletsOn() || glassesWorn() || repeatersOn())
 				? IronManGui.GOLD : IronManGui.TEXT_MUTED);
 	}
 
@@ -383,22 +403,37 @@ public final class IronManSuitCallScreen extends Screen {
 		// v0.16.7 (user): every suit has a reactor (Era I / Era II) -- the top row is its REACTOR charge (v0.17.7: the old
 		// absorb-share row for reactor-less suits is gone with the absorb share)
 		if (suit != null) {
+			// v0.17.7 (user): a Micro-Repeaters card shows what the trip costs (orange) beside the charge it comes out of
+			String cost = repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
+					? "-" + Math.round(repeaterCost(c.suitId, c.distance) * 100f) + "%" : null;
 			row(g, ix, y + 15, iw, Component.translatable("screen.projecthero.suit_platform.energy_short").getString(),
-					c.energyFrac, cap, c.energyFrac < IronManEnergy.LOW_POWER ? IronManGui.ORANGE : IronManGui.CYAN, labelCol, c.available);
+					c.energyFrac, cap, c.energyFrac < IronManEnergy.LOW_POWER ? IronManGui.ORANGE : IronManGui.CYAN, labelCol, c.available, cost);
 		}
 		row(g, ix, y + 37, iw, Component.translatable("screen.projecthero.suit_call.integrity").getString(), c.integrityFrac, maxI,
 				c.integrityFrac < 0.3f ? IronManGui.RED : IronManGui.GREEN, labelCol, c.available);
 
-		String where = c.available
+		String where = c.available && repeatersOn() && repeaterCall(c.source)
+				// v0.17.7 (user): Micro-Repeaters -- where, how far, the ETA and the energy the call takes off the suit
+				? Component.translatable("screen.projecthero.suit_call.repeater_where",
+						Component.translatable(c.source == IronManSuitListPayload.SOURCE_SENTRY ? "screen.projecthero.suit_call.repeater_sentry"
+								: "screen.projecthero.suit_call.repeater_rack"), c.distance,
+						Math.max(1, Math.round(com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.etaTicks(
+								c.source == IronManSuitListPayload.SOURCE_SENTRY, c.distance) / 20f))).getString()
+				: !c.available && repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
+						? Component.translatable("screen.projecthero.suit_call.repeater_low_power",
+								Math.round(repeaterCost(c.suitId, c.distance) * 100f)).getString()
+				: c.available
 				? Component.translatable(IronManUiLayout.locationKey(c.source), c.distance).getString()
 				: c.source == IronManSuitListPayload.SOURCE_PLATFORM // v0.15.1: reachable, but no glasses
 						? Component.translatable(braceletsOn() ? "screen.projecthero.suit_call.bracelets_mk7_only"
+								: repeatersOn() ? "screen.projecthero.suit_call.repeaters_mk6_only" // v0.17.7
 								: glassesWorn() ? "screen.projecthero.suit_call.glasses_mk8_only" // v0.15.7
 								: "screen.projecthero.suit_call.needs_glasses").getString()
 						: Component.translatable("screen.projecthero.suit_call.unreachable").getString();
 		int whereCol = !c.available ? IronManGui.TEXT_MUTED
 				: c.source == IronManSuitListPayload.SOURCE_INVENTORY ? IronManGui.GREEN
-				: c.source == IronManSuitListPayload.SOURCE_SEND_BACK ? IronManGui.GOLD : IronManGui.CYAN;
+				: c.source == IronManSuitListPayload.SOURCE_SEND_BACK || c.source == IronManSuitListPayload.SOURCE_SENTRY ? IronManGui.GOLD
+				: IronManGui.CYAN;
 		g.fill(ix, y + 61, ix + 3, y + 64, whereCol);
 		g.drawString(font, IronManGui.fit(font, where, iw - 6), ix + 6, y + 59, whereCol, false);
 	}
@@ -406,9 +441,20 @@ public final class IronManSuitCallScreen extends Screen {
 	/** Label + percentage line, then a Slab bar with the exact amount inside. A negative fraction = unknown. */
 	private void row(GuiGraphics g, int x, int y, int w, String label, float frac, float max, int fill, int labelCol,
 			boolean available) {
+		row(g, x, y, w, label, frac, max, fill, labelCol, available, null);
+	}
+
+	/** {@code cost} non-null: a short whole-number % with the cost after it in orange ("100% -3%"), so it never meets the label. */
+	private void row(GuiGraphics g, int x, int y, int w, String label, float frac, float max, int fill, int labelCol,
+			boolean available, String cost) {
 		g.drawString(font, label, x, y, labelCol, false);
-		String pct = frac < 0 ? "--" : IronManUiLayout.pct(frac);
-		g.drawString(font, pct, x + w - font.width(pct), y, available ? IronManGui.TEXT : IronManGui.TEXT_MUTED, false);
+		String pct = frac < 0 ? "--" : cost != null ? Math.round(frac * 100f) + "%" : IronManUiLayout.pct(frac);
+		int right = x + w;
+		if (cost != null) {
+			g.drawString(font, cost, right - font.width(cost), y, IronManGui.ORANGE, false);
+			right -= font.width(cost) + 3;
+		}
+		g.drawString(font, pct, right - font.width(pct), y, available ? IronManGui.TEXT : IronManGui.TEXT_MUTED, false);
 		float f = Math.max(0f, frac);
 		IronManGui.slab(g, font, x + 1, y + 10, w - 2, f, available ? fill : 0xFF3A4048,
 				frac < 0 || max <= 0 ? "" : IronManUiLayout.exact(f * max, max));

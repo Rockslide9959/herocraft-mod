@@ -143,7 +143,7 @@ public class IronManSpaceGameTests implements FabricGameTest {
 				&& IronManComicKit.byId("mk7_flight_boost") == null, "the old comic Mk VIII moves are gone");
 		// the user's numbers
 		h.assertTrue(IronManComicKit.byId(EraTwoMk8Moves.REPULSOR_ID).damage() == 16f
-				&& IronManComicKit.byId(EraTwoMk8Moves.REPULSOR_ID).cooldownTicks() == 10, "Repulsor Blast 16, 0.5 s");
+				&& IronManComicKit.byId(EraTwoMk8Moves.REPULSOR_ID).cooldownTicks() == 15, "Repulsor Blast 16, 0.75 s");
 		h.assertTrue(EraTwoMk8Moves.LANCE_DAMAGE == 10f && EraTwoMk8Moves.LANCE_SUN_DAMAGE == 15f, "Solar Lance 10 / 15 in sunlight");
 		h.assertTrue(EraTwoMk8Moves.UNIBEAM_DAMAGE == 18f && EraTwoMk8Moves.UNIBEAM_SUN_MULTIPLIER == 1.5f, "Unibeam 18, x1.5 in sunlight");
 		h.assertTrue(EraTwoMk8Moves.FLARE_DAMAGE == 15f && EraTwoMk8Moves.FLARE_RADIUS == 8.0, "Solar Flare 15 within 8");

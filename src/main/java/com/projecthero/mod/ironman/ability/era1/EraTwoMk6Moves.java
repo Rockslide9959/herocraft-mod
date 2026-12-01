@@ -53,7 +53,7 @@ import net.minecraft.world.phys.Vec3;
  * weapons have NO cooldown (they cost energy instead, with a tiny fire-rate floor against macro spam), the reactor regenerates
  * faster to feed them, and the flight is quicker with a double-tap-sprint Flight Boost.
  * <pre>
- *   R          Repulsor Blast           14, cd 0.3 s, 6 energy a shot, random hand
+ *   R          Repulsor Blast           14, cd 0.3 s, 6 energy a shot, alternating hands
  *   Shift+R    Charged Repulsor Blast   hold: 1 s charge -> 14 + 14 (right palm, then the left 4 ticks later on the same targets),
  *                                       pierces 2; cd 3 s
  *   G          Wrist Lasers             hold: twin wrist lasers along the aim, 6 every 0.25 s, no cooldown, 8 energy a second (BeamClash)
@@ -113,7 +113,7 @@ public final class EraTwoMk6Moves {
 	public static final float REPULSOR_DAMAGE = 14f;
 	public static final float REPULSOR_ENERGY = 6f;
 	/** v0.17.7 Mk VI round (user): a 0.3 s cooldown (the kit's, shown on the HUD). */
-	public static final int REPULSOR_COOLDOWN_TICKS = 6;
+	public static final int REPULSOR_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s for the Mk VI and up
 	/** The same 0.3 s as a fire-rate floor in the move code (a shot fired outside the router still can't come faster). */
 	public static final int REPULSOR_MIN_INTERVAL_TICKS = REPULSOR_COOLDOWN_TICKS;
 	public static final double REPULSOR_RANGE = 40.0;
@@ -415,7 +415,7 @@ public final class EraTwoMk6Moves {
 
 	// ================================================================== R
 
-	/** R: one bolt from a random palm. No cooldown -- refused (silently) inside the {@link #REPULSOR_MIN_INTERVAL_TICKS} floor. */
+	/** R: one bolt from the next palm (alternating). No cooldown -- refused (silently) inside the {@link #REPULSOR_MIN_INTERVAL_TICKS} floor. */
 	private static boolean repulsor(ServerPlayer p, float damage) {
 		S s = of(p);
 		long now = p.level().getGameTime();

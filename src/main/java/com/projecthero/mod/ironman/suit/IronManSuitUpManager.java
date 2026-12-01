@@ -488,7 +488,10 @@ public final class IronManSuitUpManager {
 		s.transitionMask = 0;
 		if (s.transitionUp) {
 			// v0.15.4: a bracelet wrap-on has already closed its faceplate (FACEPLATE_CLOSE_AT) -- no second seal
-			if (IronManArmor.wearingFullSuit(player, s.transitionSuit)
+			if (MicroRepeaterCall.active(player)) {
+				// v0.17.7 (user): the Micro-Repeaters faceplate has already swung shut as its last part -- seal without a second swing
+				MicroRepeaterCall.sealed(player, s.transitionSuit);
+			} else if (IronManArmor.wearingFullSuit(player, s.transitionSuit)
 					&& (!s.transitionBracelet || player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false))) {
 				faceplateClose(player, s.transitionSuit);
 			}

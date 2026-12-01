@@ -108,9 +108,15 @@ public final class StarkGear {
 		return glasses(player).getItem() instanceof ColantotteBraceletsItem;
 	}
 
-	/** v0.15.4: can {@code stack} go in the Stark Gear slot (the Stark Glasses or the Colantotte Bracelets)? */
+	/** v0.17.7 (user): true while the Subdermal Micro-Repeaters are in the Stark Gear slot. Works on both sides. */
+	public static boolean hasRepeaters(Player player) {
+		return glasses(player).getItem() instanceof MicroRepeatersItem;
+	}
+
+	/** v0.15.4: can {@code stack} go in the Stark Gear slot (the Stark Glasses, the Colantotte Bracelets, v0.17.7 the Micro-Repeaters)? */
 	public static boolean isGear(ItemStack stack) {
-		return stack.getItem() instanceof StarkGlassesItem || stack.getItem() instanceof ColantotteBraceletsItem;
+		return stack.getItem() instanceof StarkGlassesItem || stack.getItem() instanceof ColantotteBraceletsItem
+				|| stack.getItem() instanceof MicroRepeatersItem;
 	}
 
 	/** Replace the slot's contents (a copy is stored; empty clears it). Server-side -- syncs to every client. */
@@ -149,7 +155,7 @@ public final class StarkGear {
 
 	/** Whether this player may call a suit right now (only with the Stark Glasses -- v0.15.4: or the bracelets -- on). */
 	public static boolean canCall(Player player) {
-		return hasGlasses(player) || hasBracelets(player);
+		return hasGlasses(player) || hasBracelets(player) || hasRepeaters(player);
 	}
 
 	/**
@@ -161,6 +167,9 @@ public final class StarkGear {
 		if (hasGlasses(player)) {
 			IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 			return suit != null && (suit.markNumber() >= GLASSES_MIN_MARK || anyMarkForTests(glasses(player)));
+		}
+		if (hasRepeaters(player)) {
+			return com.projecthero.mod.ironman.suit.MicroRepeaterCall.callable(suitId); // v0.17.7 (user): Mk VI and later
 		}
 		return hasBracelets(player) && com.projecthero.mod.ironman.suit.IronManSuitUpManager.BRACELET_SUIT.equals(suitId);
 	}
@@ -189,6 +198,11 @@ public final class StarkGear {
 	public static void refuseCall(ServerPlayer player, String suitId) {
 		if (hasBracelets(player) && !hasGlasses(player)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.bracelets_mk7_only")
+					.withStyle(ChatFormatting.RED), true);
+		}
+		if (hasRepeaters(player)) {
+			// v0.17.7 (user): the Micro-Repeaters only home on a Mk VI or later suit (not the Hulkbuster)
+			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.mk6_only")
 					.withStyle(ChatFormatting.RED), true);
 		}
 	}

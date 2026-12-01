@@ -48,7 +48,7 @@ public final class IronManComicState {
 
 	// ------------------------------------------------------------------ per-player runtime
 
-	enum HoldKind { TRACTOR, TETHER, GRAB_POUND, GRAB_THROW, ANCHOR }
+	enum HoldKind { TRACTOR, TETHER, ANCHOR }
 
 	static final class Rt {
 		String lastSuit;
@@ -422,7 +422,7 @@ public final class IronManComicState {
 			IronManSounds.play(player, IronManSounds.SHIELD_DEFLECT, 0.6f, 1.1f);
 		}
 		if (r.braceUntil > now) {
-			f *= IronManComicMoves.BRACE_FACTOR;
+			f *= com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BRACE_FACTOR;
 		}
 		return f;
 	}
@@ -511,7 +511,9 @@ public final class IronManComicState {
 			IronManSounds.play(p, IronManSounds.SHIELD_DOWN, 0.7f, 1.0f);
 		}
 		if (r.braceUntil > now) {
-			IronManAbilityFx.hold(p, IronManAbilityFx.HB_HYDRAULIC_BRACE); // the Hulkbuster's own brace clip
+			if (com.projecthero.mod.ironman.HulkbusterParts.wearing(p)) {
+				IronManAbilityFx.hold(p, IronManAbilityFx.HBM_BRACE); // v0.17.7: the Hulkbuster's crossed-arms brace clip
+			}
 			p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 1, true, false, false));
 			if (now % 8 == 0) {
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + p.getBbHeight() * 0.5, p.getZ(), 4, 0.6, 0.8, 0.6, 0.02);
@@ -540,9 +542,6 @@ public final class IronManComicState {
 		}
 		if (r.thrownTarget >= 0) {
 			IronManComicMoves.tickThrown(p, r);
-		}
-		if (r.channel != null) {
-			IronManComicMoves.tickChannel(p, suit, r);
 		}
 		if (r.comboStep > 0 && now - r.comboAt > 40) {
 			r.comboStep = 0;
@@ -600,6 +599,11 @@ public final class IronManComicState {
 	/** Gametest helper: run every due follow-up and area once, as the server tick would. */
 	public static void tickServerForTests(MinecraftServer server) {
 		serverTick(server);
+	}
+
+	/** v0.17.7 (user-approved Hulkbuster moveset): the Hydraulic Brace for {@code ticks} (70% less damage; no knockback is the move's). */
+	public static void startBrace(ServerPlayer p, int ticks) {
+		rt(p).braceUntil = p.level().getGameTime() + ticks;
 	}
 
 	/** Gametest helper: give {@code p}'s Energy Shield / Brace state a known value. */

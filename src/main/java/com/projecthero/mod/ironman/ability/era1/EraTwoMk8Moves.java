@@ -66,7 +66,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.7 (user-approved, from the comics' Space Armour: sealed, solar-powered, a big thruster pack for orbit, radiation shielding)
  * the Mk VIII SPACE moveset ({@code mark_vii}, ids {@code e2mk8_*}; every number a named constant here so the user can tune it).
  * <pre>
- *   R        Repulsor Blast      16, cd 0.5 s, a random palm
+ *   R        Repulsor Blast      16, cd 0.5 s, alternating palms
  *   Shift+R  Solar Lance         HOLD: a thin gold beam, 10 a damage tick (15 in sunlight); BeamClash
  *   G        Unibeam             HOLD: the chest beam, 18 a damage tick (x1.5 in sunlight), up to 5 s; BeamClash
  *   Shift+G  Solar Flare         a burst of light: 15 + Blindness to everything within 8
@@ -115,7 +115,7 @@ public final class EraTwoMk8Moves {
 	// ------------------------------------------------------------------ R: Repulsor Blast / Solar Lance
 	public static final String REPULSOR_ID = "e2mk8_repulsor";
 	public static final float REPULSOR_DAMAGE = 16f;
-	public static final int REPULSOR_COOLDOWN_TICKS = 10;
+	public static final int REPULSOR_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s for the Mk VI and up
 	public static final float REPULSOR_ENERGY = 10f;
 	public static final double REPULSOR_RANGE = 40.0;
 	public static final double REPULSOR_KNOCK = 0.6;
@@ -651,7 +651,7 @@ public final class EraTwoMk8Moves {
 
 	// ================================================================== R
 
-	/** R: a repulsor blast from a random palm -- {@link #REPULSOR_DAMAGE} to the first thing on the aim, shoved. */
+	/** R: a repulsor blast from the next palm (alternating) -- {@link #REPULSOR_DAMAGE} to the first thing on the aim, shoved. */
 	static boolean repulsorBlast(ServerPlayer p) {
 		boolean left = RepulsorArm.pick(p);
 		Vec3 from = RepulsorArm.palm(p, left);

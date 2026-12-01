@@ -35,7 +35,7 @@ public final class IronManSuitTicker {
 		IronManEnergy.migrateHull(player); // v0.17.7: old-scale Mk I / II / III integrity -> the new 4000 / 4500 / 5000 pools
 		mirrorPrivateHighlight(player);
 		HulkbusterInnerSuit.tick(player); // v0.16.7 (user): the suit worn under a Hulkbuster comes back when it comes off
-		HulkbusterParts.tick(player); // v0.16.7 (user): broken-leg slow, cracked-torso reactor leak
+		HulkbusterParts.tick(player); // v0.17.7: missing-leg slow, pod charges, auto replacement
 		IronManArmor.enforce(player);
 		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the Shift+C emergency eject hold
@@ -47,6 +47,7 @@ public final class IronManSuitTicker {
 		IronManBlade.tick(player);
 		IronManFlight.tick(player);
 		IronManFallLanding.tick(player); // v0.16.7 (user): every suit lands a big fall with its superhero landing pose
+		com.projecthero.mod.ironman.suit.MicroRepeaterCall.tick(player); // v0.17.7 (user): the Micro-Repeaters twelve-part call
 		IronManSuitUpManager.tick(player);
 		IronManSuitArrows.tick(player); // v0.15.9: stuck arrows fall off at the start and end of every suit-up / suit-down
 		IronManPassives.tick(player);

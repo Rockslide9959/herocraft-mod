@@ -65,7 +65,7 @@ public final class IronManComicMoves {
 	 */
 	static boolean worksWhileDisabled(IronManComicKit.Move m) {
 		// v0.17.7 (user): the Mk I Scrap Repair is gone (iron repairs the standing suit after the eject instead)
-		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id());
+		return false; // v0.17.7: the Hulkbuster pod / brace exceptions went with its old kit (EraTwoHulkbusterMoves)
 	}
 
 	/**
@@ -75,7 +75,9 @@ public final class IronManComicMoves {
 	 */
 	static boolean skipsEnergyGate(IronManComicKit.Move m) {
 		// v0.17.7 (user): the Mk I's C pays inside too (tap = Smoke Screen, hold 1 s = Reactor Overload)
-		return "mk8_replacement_pod".equals(m.id()) || "mk8_hydraulic_brace".equals(m.id())
+		// v0.17.7 (user-approved Hulkbuster moveset): its C (tap Mega-Beam, hold Reactor Overload) and the Veronica Uplink pay inside
+		return com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(m.id())
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID.equals(m.id())
 				|| "e1mk1_smoke_screen".equals(m.id())
 				|| "e1mk2_ground_pound".equals(m.id()) // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)
 				// v0.17.7 round 2 (user): the Mk II's X (Boot Jets + the mid-air re-boost) and Shift+X (tap Magnetic Swing, hold 2 s
@@ -102,14 +104,10 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.TETHER_ID.equals(m.id())
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id())
+				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
 	}
-
-	/** v0.16.7 (user): the Hulkbuster's C held this long (1 s) is Sentry Mode instead of the Hydraulic Brace. */
-	public static final int SENTRY_HOLD_TICKS = 20;
-	/** v0.16.7 (user): the Hydraulic Brace's own cooldown and energy (kept here: its C key also has to reach Sentry Mode). */
-	public static final int BRACE_COOLDOWN_TICKS = 25 * 20;
-	public static final float BRACE_ENERGY = 15f;
 
 	/** Dispatch one move edge. Returns true when it went off (start its cooldown). */
 	static boolean fire(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m, boolean pressed) {
@@ -123,10 +121,6 @@ public final class IronManComicMoves {
 		if (com.projecthero.mod.ironman.ability.era1.IronManEraOne.has(m.id())) {
 			return com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
 		}
-		// v0.16.7 (user) Era II stage 3: the Mk IX Inferno's kit lives in IronManMark9 (heat sink, stream, bombs, pools)
-		if (m.id().startsWith("mk9_")) {
-			return IronManMark9.fire(p, suit, m, pressed);
-		}
 		float d = m.damage();
 		if (m.input() == IronManComicKit.Input.HOLD) {
 			return switch (m.id()) {
@@ -135,7 +129,6 @@ public final class IronManComicMoves {
 					yield false;
 				}
 				// (v0.17.7 (user): the Mk VI's old repulsor slot / tractor beam went with its new moveset -- EraTwoMk6Moves)
-				case "mk8_hydraulic_brace" -> braceOrSentry(p, suit, pressed); // v0.16.7 (user): the Hulkbuster's C
 				default -> false;
 			};
 		}
@@ -207,17 +200,7 @@ public final class IronManComicMoves {
 			// ---------------- Mark 6 SILVER CENTURION
 			// ---------------- (v0.17.7 (user): the Mark 6 Silver Centurion moved to era1.EraOneMk7Moves)
 			// ---------------- (v0.17.7 (user): the Mk VIII Space moved to era1.EraTwoMk8Moves)
-			// ---------------- Mark 8 HULKBUSTER
-			case "mk8_punch_combo" -> punchCombo(p, d);
-			case "mk8_rocket_fist" -> rocketFist(p, d);
-			case "mk8_pile_driver" -> pileDriver(p, d);
-			case "mk8_earthquake_stomp" -> earthquake(p, d);
-			case "mk8_grab_pound" -> grab(p, HoldKind.GRAB_POUND, d);
-			case "mk8_grab_throw" -> grab(p, HoldKind.GRAB_THROW, d);
-			case "mk8_mega_beam" -> megaBeam(p);
-			case "mk8_missile_swarm" -> missileVolley(p, 10, d, 1, 56.0, HB_MISSILES_FIRST, IronManAbilityFx.HB_MISSILE_SWARM, HB_MISSILES_TICKS);
-			case "mk8_palm_cannon" -> palmCannon(p, d); // v0.16.7 (user)
-			case "mk8_replacement_pod" -> replacementPod(p, suit);
+			// ---------------- (v0.17.7 (user-approved): the Hulkbuster moved to era1.EraTwoHulkbusterMoves)
 			default -> false;
 		};
 	}
@@ -635,7 +618,7 @@ public final class IronManComicMoves {
 
 	/** A pulse bolt: stacks on the target; the third stack detonates for {@code popDamage} around it. */
 	private static boolean pulseBolt(ServerPlayer p, float damage, float popDamage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		List<LivingEntity> hits = IronManComicFx.beam(p, from, IronManTargeting.aim(p, from, p.getLookAngle(), 50), 50.0, 0.7, false,
 				IronManComicFx.BEAM_PULSE, damage, 0.4);
@@ -882,7 +865,7 @@ public final class IronManComicMoves {
 	}
 
 	private static boolean silencedRepulsor(ServerPlayer p, float damage) {
-		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): either palm, 50/50 per shot
+		boolean left = RepulsorArm.pick(p); // v0.17.7 (user): alternating palms, right / left per shot
 		Vec3 from = RepulsorArm.palm(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), 50);
 		LivingEntity t = IronManComicFx.target(p, 50.0);
@@ -1056,362 +1039,6 @@ public final class IronManComicMoves {
 	// (v0.17.7 (user): the old comic Mk VIII moves -- vacuum missiles, orbital strike, meteor dive, solar beam / flare, gravity tether,
 	// singularity, zero-g field -- are gone; the suit's own moveset is era1.EraTwoMk8Moves)
 
-	// ================================================================== MARK 8 HULKBUSTER
-	// Every move plays its clip on the Hulkbuster body (IronManAbilityFx.HB_*, client IronManHulkbusterAnimatable) and lands
-	// on the clip's strike tick (scratchpad/hulkbuster_anim_timing.json: the "hit" ticks already include the 4-tick
-	// GeckoLib transition), so the blow connects exactly when the fist / foot does.
-
-	/** Hulkbuster strike ticks (server ticks after the key press), from the body's timing table. */
-	public static final int[] HB_PUNCH_HITS = { 10, 20, 30 };
-	public static final int HB_PUNCH_TICKS = 40;
-	public static final int HB_ROCKET_LAUNCH = 16;
-	public static final int HB_ROCKET_RETURN = 40;
-	public static final int HB_ROCKET_TICKS = 54;
-	public static final int HB_PILE_HIT = 20;
-	public static final int HB_PILE_TICKS = 36;
-	public static final int HB_QUAKE_HIT = 16;
-	public static final int HB_QUAKE_TICKS = 32;
-	/** Grab: the hands close on the target at 10; the pound / throw clip starts at 16. */
-	public static final int HB_GRAB_SEIZE = 10;
-	public static final int HB_GRAB_FOLLOW = 16;
-	public static final int[] HB_POUND_HITS = { 14, 24 };
-	public static final int HB_POUND_TICKS = 34;
-	public static final int HB_THROW_HIT = 14;
-	public static final int HB_THROW_TICKS = 28;
-	public static final int HB_BEAM_START = 14;
-	public static final int HB_BEAM_END = 42;
-	public static final int HB_BEAM_TICKS = 54;
-	/** The beam deals its damage every this many ticks between start and end (5 pulses). */
-	public static final int HB_BEAM_PULSE = 7;
-	public static final int HB_MISSILES_FIRST = 16;
-	public static final int HB_MISSILES_TICKS = 44;
-	public static final int HB_POD_TICKS = 44;
-
-	private static boolean hulkbusterOn(ServerPlayer w) {
-		return "mark_8".equals(IronManArmor.wornSuitId(w));
-	}
-
-	private static boolean punchCombo(ServerPlayer p, float damage) {
-		IronManComicFx.pose(p, IronManAbilityFx.HB_PUNCH, HB_PUNCH_TICKS);
-		IronManComicFx.sound(p, IronManSounds.SERVO, 1.0f, 0.7f);
-		for (int i = 0; i < 3; i++) {
-			final int step = i + 1;
-			IronManComicState.later(p, HB_PUNCH_HITS[i], w -> {
-				if (hulkbusterOn(w)) {
-					// v0.16.7 (user): a broken arm's blows are dead swings (1 + 3 are the right fist, 2 the left)
-					if (com.projecthero.mod.ironman.HulkbusterParts.armWorks(w, step != 2)) {
-						punchStrike(w, step, damage);
-					} else {
-						deadFist(w, step != 2);
-					}
-				}
-			});
-		}
-		return true;
-	}
-
-	/** One blow of the combo: 1 right jab, 2 left hook, 3 right uppercut finisher (x1.45 and a 3-block burst). */
-	static void punchStrike(ServerPlayer p, int step, float damage) {
-		ServerLevel level = IronManComicFx.level(p);
-		Vec3 eye = p.getEyePosition();
-		Vec3 fist = eye.add(p.getLookAngle().scale(2.2 * p.getScale())).add(0, -0.5, 0);
-		boolean finisher = step == 3;
-		float dmg = finisher ? damage * 1.45f : damage;
-		List<LivingEntity> hits = IronManComicFx.cone(p, eye, p.getLookAngle(), 5.5, finisher ? 55.0 : 35.0);
-		if (finisher) {
-			for (LivingEntity e : IronManComicFx.around(p, fist, 3.0)) {
-				if (!hits.contains(e)) {
-					hits.add(e);
-				}
-			}
-		}
-		for (LivingEntity e : hits) {
-			IronManComicFx.hit(p, e, dmg);
-			IronManComicFx.shove(e, p.position(), finisher ? 2.2 : 1.0, finisher ? 0.7 : 0.2);
-		}
-		level.sendParticles(finisher ? ParticleTypes.EXPLOSION : ParticleTypes.CRIT, fist.x, fist.y, fist.z, finisher ? 2 : 10, 0.3, 0.3,
-				0.3, 0.1);
-		IronManComicFx.sound(p, IronManSounds.PUNCH, 1.2f, finisher ? 0.6f : 0.8f);
-		if (finisher) {
-			IronManComicFx.soundAt(level, fist, SoundEvents.ANVIL_LAND, 0.9f, 0.6f);
-		}
-	}
-
-	private static boolean rocketFist(ServerPlayer p, float damage) {
-		IronManComicFx.pose(p, IronManAbilityFx.HB_ROCKET_FIST, HB_ROCKET_TICKS);
-		IronManComicFx.sound(p, IronManSounds.REPULSOR_CHARGE, 1.0f, 0.6f);
-		IronManComicState.later(p, HB_ROCKET_LAUNCH, w -> {
-			if (!hulkbusterOn(w)) {
-				return;
-			}
-			// v0.16.7 (user): the right fist flies unless that arm is broken -- then the left one does
-			Vec3 from = com.projecthero.mod.ironman.HulkbusterParts.armWorks(w, true) ? IronManComicFx.palm(w) : cannonPalm(w, 1);
-			Vec3 dir = IronManTargeting.aim(w, from, w.getLookAngle(), 48);
-			com.projecthero.mod.ironman.entity.HulkbusterFistEntity.launch(w, from, dir, damage, HB_ROCKET_RETURN - HB_ROCKET_LAUNCH);
-			IronManComicFx.sound(w, IronManSounds.ROCKET_LAUNCH, 1.3f, 0.7f);
-		});
-		return true;
-	}
-
-	private static boolean pileDriver(ServerPlayer p, float damage) {
-		if (IronManGroundPound.groundBelow(p) == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.ground_pound_no_ground"), true);
-			return false;
-		}
-		IronManComicFx.pose(p, IronManAbilityFx.HB_PILE_DRIVER, HB_PILE_TICKS);
-		IronManComicFx.sound(p, IronManSounds.SERVO, 1.0f, 0.6f);
-		IronManComicState.later(p, HB_PILE_HIT, w -> {
-			Vec3 c = IronManGroundPound.groundBelow(w);
-			if (c == null || !hulkbusterOn(w)) {
-				return;
-			}
-			ServerLevel level = IronManComicFx.level(w);
-			for (LivingEntity e : IronManComicFx.around(w, c.add(0, 0.5, 0), 5.0)) {
-				IronManComicFx.hit(w, e, damage);
-				IronManComicFx.shove(e, c, 1.4, 0.9);
-			}
-			IronManComicFx.groundRing(level, c, 2.5, 18);
-			IronManComicFx.groundRing(level, c, 5.0, 30);
-			IronManComicFx.soundAt(level, c, SoundEvents.GENERIC_EXPLODE, 1.2f, 0.6f);
-			IronManComicFx.soundAt(level, c, SoundEvents.ANVIL_LAND, 1.0f, 0.4f);
-		});
-		return true;
-	}
-
-	/** A shockwave rolling 18 blocks straight ahead along the ground, 3 wide, from the stomp's impact tick. */
-	private static boolean earthquake(ServerPlayer p, float damage) {
-		Vec3 look = p.getLookAngle();
-		Vec3 flat = new Vec3(look.x, 0, look.z);
-		if (flat.lengthSqr() < 1.0e-4) {
-			return false;
-		}
-		Vec3 dir = flat.normalize();
-		Vec3 start = p.position();
-		java.util.Set<Integer> hit = new java.util.HashSet<>();
-		IronManComicFx.pose(p, IronManAbilityFx.HB_EARTHQUAKE, HB_QUAKE_TICKS);
-		IronManComicState.later(p, HB_QUAKE_HIT, w -> {
-			IronManComicFx.soundAt(IronManComicFx.level(w), start, SoundEvents.WARDEN_SONIC_BOOM, 0.6f, 0.4f);
-			IronManComicFx.groundRing(IronManComicFx.level(w), start, 2.0, 16);
-		});
-		for (int i = 1; i <= 12; i++) {
-			final double dist = i * 1.5;
-			IronManComicState.later(p, HB_QUAKE_HIT + i, w -> {
-				ServerLevel level = IronManComicFx.level(w);
-				Vec3 at = IronManComicFx.groundAt(w, start.add(dir.scale(dist)).add(0, 1.5, 0));
-				IronManComicFx.groundRing(level, at, 1.2, 8);
-				level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 0.2, at.z, 4, 0.6, 0.1, 0.6, 0.05);
-				for (LivingEntity e : IronManComicFx.around(w, at.add(0, 0.8, 0), 2.0)) {
-					if (hit.add(e.getId())) {
-						IronManComicFx.hit(w, e, damage);
-						e.setDeltaMovement(e.getDeltaMovement().multiply(0.3, 0, 0.3).add(dir.scale(0.4)).add(0, 0.85, 0));
-						e.hurtMarked = true;
-					}
-				}
-				if (dist % 3.0 < 0.1) {
-					IronManComicFx.soundAt(level, at, SoundEvents.GENERIC_EXPLODE, 0.5f, 0.6f);
-				}
-			});
-		}
-		return true;
-	}
-
-	private static boolean grab(ServerPlayer p, HoldKind kind, float damage) {
-		LivingEntity t = IronManComicFx.target(p, 5.0 * p.getScale());
-		if (t == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.no_target"), true);
-			return false;
-		}
-		Rt r = IronManComicState.rt(p);
-		int len = HB_GRAB_FOLLOW + (kind == HoldKind.GRAB_POUND ? HB_POUND_TICKS : HB_THROW_HIT);
-		startHold(p, r, kind, t, len);
-		IronManComicFx.pose(p, IronManAbilityFx.HB_GRAB, HB_GRAB_FOLLOW);
-		IronManComicFx.sound(p, IronManSounds.SERVO, 1.0f, 0.7f);
-		return true;
-	}
-
-	private static boolean megaBeam(ServerPlayer p) {
-		Rt r = IronManComicState.rt(p);
-		long now = p.level().getGameTime();
-		r.channel = "mk8_mega_beam";
-		r.channelStart = now + HB_BEAM_START;
-		r.channelUntil = now + HB_BEAM_END + 1;
-		IronManComicFx.pose(p, IronManAbilityFx.HB_CHEST_BEAM, HB_BEAM_TICKS);
-		IronManComicFx.sound(p, IronManSounds.UNIBEAM_CHARGE, 1.4f, 0.6f);
-		return true;
-	}
-
-	static void tickChannel(ServerPlayer p, IronManSuit suit, Rt r) {
-		long now = p.level().getGameTime();
-		if (now >= r.channelStart && com.projecthero.mod.beamclash.BeamClash.locked(p)) {
-			// v0.17.5: locked in a clash -- no drain, damage or timer (the window slides forward a tick)
-			r.channelStart++;
-			r.channelUntil++;
-			Vec3 from = IronManComicFx.chest(p);
-			Vec3 dir = com.projecthero.mod.ironman.HulkbusterParts.beamWobble(p, IronManTargeting.aim(p, from, p.getLookAngle(), 44));
-			com.projecthero.mod.beamclash.BeamClash.report(p, from, dir, 44.0, 1.8f, 0x6ADFFF);
-			return;
-		}
-		if (now >= r.channelUntil) {
-			r.channel = null;
-			IronManSounds.play(p, IronManSounds.UNIBEAM_END, 1.0f, 0.7f);
-			return;
-		}
-		if (now < r.channelStart) {
-			return; // the chest plates are still opening (the clip's wind-up)
-		}
-		Vec3 from = IronManComicFx.chest(p);
-		// v0.16.7 (user): with the head broken there is no targeting -- the beam wanders
-		Vec3 dir = com.projecthero.mod.ironman.HulkbusterParts.beamWobble(p, IronManTargeting.aim(p, from, p.getLookAngle(), 44));
-		com.projecthero.mod.beamclash.BeamClash.report(p, from, dir, 44.0, 1.8f, 0x6ADFFF); // v0.17.3
-		if ((now - r.channelStart) % HB_BEAM_PULSE == 0) {
-			IronManComicKit.Move m = IronManComicKit.byId("mk8_mega_beam");
-			IronManComicFx.beam(p, from, dir, 44.0, 2.2, true, IronManComicFx.BEAM_MEGA, m == null ? 18f : m.damage(), 0.8);
-			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.9f, 0.6f);
-		} else if (now % 2 == 0) {
-			IronManAbilities.broadcastBeam(p, from, from.add(dir.scale(IronManComicFx.wallDistance(p, from, dir, 44.0))),
-					IronManComicFx.BEAM_MEGA);
-		}
-	}
-
-	/** Palm Cannon: both palms, one heavy blast each (the move's damage) + a 3-block splash of 10 where each lands. */
-	public static final int HB_CANNON_FIRE = 16;
-	public static final int HB_CANNON_TICKS = 34;
-	public static final double HB_CANNON_RANGE = 40.0;
-
-	private static boolean palmCannon(ServerPlayer p, float damage) {
-		IronManComicFx.pose(p, IronManAbilityFx.HB_PALM_CANNON, HB_CANNON_TICKS);
-		IronManComicFx.sound(p, IronManSounds.REPULSOR_CHARGE, 1.4f, 0.5f);
-		for (int i = 4; i < HB_CANNON_FIRE; i += 3) {
-			IronManComicState.later(p, i, w -> {
-				for (int side = 0; side < 2; side++) {
-					Vec3 c = cannonPalm(w, side);
-					IronManComicFx.level(w).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 3, 0.1, 0.1, 0.1, 0.08);
-				}
-			});
-		}
-		IronManComicState.later(p, HB_CANNON_FIRE, w -> {
-			if (!hulkbusterOn(w)) {
-				return;
-			}
-			ServerLevel level = IronManComicFx.level(w);
-			for (int side = 0; side < 2; side++) {
-				if (!com.projecthero.mod.ironman.HulkbusterParts.armWorks(w, side == 0)) {
-					deadFist(w, side == 0); // v0.16.7 (user): a broken arm's palm only sparks
-					continue;
-				}
-				Vec3 from = cannonPalm(w, side);
-				Vec3 dir = IronManTargeting.aim(w, from, w.getLookAngle(), HB_CANNON_RANGE).normalize();
-				List<LivingEntity> hits = IronManComicFx.beam(w, from, dir, HB_CANNON_RANGE, 1.0, false, IronManComicFx.BEAM_PALM_CANNON, damage, 1.6);
-				Vec3 end = hits.isEmpty() ? from.add(dir.scale(IronManComicFx.wallDistance(w, from, dir, HB_CANNON_RANGE)))
-						: IronManComicFx.centre(hits.get(0));
-				for (LivingEntity e : IronManComicFx.around(w, end, 3.0)) {
-					if (!hits.contains(e)) {
-						IronManComicFx.hit(w, e, 10f);
-						IronManComicFx.shove(e, end, 0.8, 0.3);
-					}
-				}
-				level.sendParticles(ParticleTypes.EXPLOSION, end.x, end.y, end.z, 2, 0.4, 0.4, 0.4, 0.0);
-				level.sendParticles(ParticleTypes.END_ROD, end.x, end.y, end.z, 14, 0.2, 0.2, 0.2, 0.2);
-			}
-			IronManComicFx.sound(w, IronManSounds.REPULSOR_CHARGED_BLAST, 1.6f, 0.55f);
-			IronManComicFx.sound(w, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 0.9f);
-			// the recoil shoves the giant suit back a little
-			Vec3 back = w.getLookAngle().multiply(1, 0, 1).normalize().scale(-0.35);
-			w.setDeltaMovement(w.getDeltaMovement().add(back));
-			w.hurtMarked = true;
-		});
-		return true;
-	}
-
-	/** v0.16.7 (user): a broken arm's blow / blast -- sparks and a grinding clank at that hand, nothing else. */
-	static void deadFist(ServerPlayer w, boolean right) {
-		Vec3 c = cannonPalm(w, right ? 0 : 1);
-		ServerLevel level = IronManComicFx.level(w);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 10, 0.15, 0.15, 0.15, 0.15);
-		level.sendParticles(ParticleTypes.SMOKE, c.x, c.y, c.z, 4, 0.1, 0.1, 0.1, 0.02);
-		IronManComicFx.soundAt(level, c, SoundEvents.CHAIN_BREAK, 0.7f, 0.6f);
-	}
-
-	/** Where one of the Hulkbuster's palms is while it holds the cannon pose: out in front at chest height. */
-	private static Vec3 cannonPalm(ServerPlayer w, int side) {
-		Vec3 look = w.getLookAngle();
-		Vec3 right = IronManAbilities.rightOf(w, look);
-		double s = w.getScale();
-		return w.getEyePosition().add(0, -0.55 * s, 0).add(look.scale(1.1 * s)).add(right.scale((side == 0 ? 0.42 : -0.42) * s));
-	}
-
-	/**
-	 * v0.16.7 (user): the Hulkbuster's C. The press only marks the time; the release decides -- held under
-	 * {@link #SENTRY_HOLD_TICKS} = the Hydraulic Brace (its own 25 s cooldown and 15 energy), held longer = Sentry Mode
-	 * (step out of the suit, free -- it works on a dead reactor too). Returns true only for the brace.
-	 */
-	private static boolean braceOrSentry(ServerPlayer p, IronManSuit suit, boolean pressed) {
-		Rt r = IronManComicState.rt(p);
-		long now = p.level().getGameTime();
-		if (pressed) {
-			r.cPressAt = now;
-			r.cHeld = true;
-			return false;
-		}
-		long at = r.cPressAt;
-		boolean held = r.cHeld;
-		r.cHeld = false;
-		r.cPressAt = 0L; // (a game-time 0 press is real -- the flag says whether C is down)
-		if (!held) {
-			return false;
-		}
-		if (now - at >= SENTRY_HOLD_TICKS) {
-			com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
-			return false;
-		}
-		if (com.projecthero.mod.ironman.IronManIntegrity.disabled(p, suit.id())) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_disabled").withStyle(ChatFormatting.RED), true);
-			return false;
-		}
-		if (!com.projecthero.mod.ironman.TonyStark.abilityReady(p, suit.id(), "mk8_hydraulic_brace")) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.on_cooldown",
-					String.format(java.util.Locale.ROOT, "%.1f",
-							com.projecthero.mod.ironman.TonyStark.abilityCooldownRemaining(p, suit.id(), "mk8_hydraulic_brace") / 20.0f)), true);
-			return false;
-		}
-		if (IronManEnergy.brownedOut(p, suit.id()) || !com.projecthero.mod.ironman.ability.era1.IronManEraOne.canPayAmount(p, suit, BRACE_ENERGY)) {
-			return false;
-		}
-		brace(p);
-		com.projecthero.mod.ironman.TonyStark.triggerCooldown(p, suit.id(), "mk8_hydraulic_brace", BRACE_COOLDOWN_TICKS);
-		com.projecthero.mod.ironman.ability.era1.IronManEraOne.payAmount(p, suit, BRACE_ENERGY);
-		return true;
-	}
-
-	/** Gametests: the Hulkbuster's C as a tap ({@code holdTicks} < 20) or a hold. */
-	public static boolean hulkbusterCForTests(ServerPlayer p, IronManSuit suit, int holdTicks) {
-		IronManComicState.rt(p).cPressAt = p.level().getGameTime() - holdTicks;
-		IronManComicState.rt(p).cHeld = true;
-		return braceOrSentry(p, suit, false);
-	}
-
-	private static boolean brace(ServerPlayer p) {
-		Rt r = IronManComicState.rt(p);
-		r.braceUntil = p.level().getGameTime() + BRACE_TICKS;
-		IronManComicFx.sound(p, IronManSounds.CLAMP, 1.2f, 0.5f);
-		IronManComicFx.sound(p, IronManSounds.SERVO, 1.0f, 0.6f);
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.brace"), true);
-		return true;
-	}
-
-	/**
-	 * v0.16.7 (user) Veronica overhaul: the Replacement Pod is a real pod now ({@code HulkbusterPodEntity}) -- it flies in
-	 * over 3 s to hover 10 blocks above where it was called, then replacement plates fly to each damaged part one at a time
-	 * and weld on over 8 s (parts and integrity restored as they land), then it leaves. The pilot keeps moving.
-	 */
-	private static boolean replacementPod(ServerPlayer p, IronManSuit suit) {
-		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callRepair(p, p) == null) {
-			return false;
-		}
-		IronManComicFx.pose(p, IronManAbilityFx.HB_REPLACEMENT_POD, HB_POD_TICKS);
-		return true;
-	}
-
 	// ================================================================== holds / throws
 
 	private static void startHold(ServerPlayer p, Rt r, HoldKind kind, LivingEntity t, int ticks) {
@@ -1481,53 +1108,7 @@ public final class IronManComicMoves {
 					r.holdTarget = -1;
 				}
 			}
-			case GRAB_POUND, GRAB_THROW -> {
-				boolean pound = r.hold == HoldKind.GRAB_POUND;
-				IronManComicKit.Move m = IronManComicKit.byId(pound ? "mk8_grab_pound" : "mk8_grab_throw");
-				float dmg = m == null ? 18f : m.damage();
-				Vec3 hands = p.getEyePosition().add(p.getLookAngle().scale(1.8 * p.getScale())).add(0, -0.6 * p.getScale(), 0);
-				if (age < HB_GRAB_SEIZE) {
-					// the hands are still reaching: the target only stops in its tracks
-					t.setDeltaMovement(t.getDeltaMovement().multiply(0.2, 1, 0.2));
-					t.hurtMarked = true;
-					return;
-				}
-				t.teleportTo(hands.x, hands.y - t.getBbHeight() * 0.5, hands.z);
-				t.setDeltaMovement(Vec3.ZERO);
-				t.resetFallDistance();
-				if (age == HB_GRAB_SEIZE) {
-					IronManComicFx.sound(p, IronManSounds.CLAMP, 1.2f, 0.7f);
-				}
-				if (age == HB_GRAB_FOLLOW) {
-					IronManComicFx.pose(p, pound ? IronManAbilityFx.HB_GRAB_POUND : IronManAbilityFx.HB_GRAB_THROW,
-							pound ? HB_POUND_TICKS : HB_THROW_TICKS);
-				}
-				if (pound) {
-					long k = age - HB_GRAB_FOLLOW;
-					if (k == HB_POUND_HITS[0] || k == HB_POUND_HITS[1]) {
-						IronManComicFx.hit(p, t, dmg);
-						level.sendParticles(ParticleTypes.CRIT, hands.x, hands.y, hands.z, 12, 0.3, 0.3, 0.3, 0.2);
-						IronManComicFx.soundAt(level, hands, SoundEvents.ANVIL_LAND, 0.6f, 0.7f + k * 0.01f);
-					}
-					if (over) {
-						r.hold = null;
-						r.holdTarget = -1;
-						IronManComicFx.shove(t, p.position(), 0.8, 0.2);
-					}
-				} else if (over) {
-					// the throw lands on the grab_throw clip's release tick
-					r.hold = null;
-					r.holdTarget = -1;
-					Vec3 look = p.getLookAngle();
-					t.setDeltaMovement(look.scale(2.8).add(0, 0.5, 0));
-					t.hurtMarked = true;
-					t.hasImpulse = true;
-					IronManComicFx.hit(p, t, dmg);
-					r.thrownTarget = t.getId();
-					r.thrownUntil = now + 40;
-					r.thrownDamage = dmg;
-					IronManComicFx.sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.2f, 0.6f);
-				}
+			default -> {
 			}
 		}
 	}

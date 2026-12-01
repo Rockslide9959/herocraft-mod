@@ -22,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -36,7 +35,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.7 (user): "when shooting with the repulsors make it a 50% chance for which arm the player shoots with", "make it so
+ * v0.17.7 (user): "when shooting with the repulsors make it a 50% chance for which arm the player shoots with" (since: "just make it alternating hands"), "make it so
  * that youre able to put on the armours as if they were regular armour", and the per-suit melee (bare punch N, a weapon its
  * damage + N, through {@link MeleeBonus}).
  */
@@ -81,29 +80,25 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ repulsor arm
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void repulsorShotsPickEitherArmFiftyFifty(GameTestHelper h) {
+	public void repulsorShotsAlternateArms(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		for (ArmorItem.Type t : TYPES) {
 			p.setItemSlot(IronManSuitUpManager.slotFor(t), piece("mark_6", t));
 		}
-		try {
-			// deterministic with a seeded random: every shot follows the same sequence as a twin random
-			RepulsorArm.seedForTests(RandomSource.create(1234L));
-			RandomSource twin = RandomSource.create(1234L);
-			int left = 0;
-			int shots = 400;
-			for (int i = 0; i < shots; i++) {
-				IronManComicAccess.repulsor(p, 1f, 30.0, IronManComicAccess.BEAM_REPULSOR);
-				Boolean got = RepulsorArm.lastLeft(p);
-				h.assertTrue(got != null && got == twin.nextBoolean(), "shot " + i + " follows the seeded pick");
-				if (got) {
-					left++;
-				}
-			}
-			h.assertTrue(left > shots * 0.4 && left < shots * 0.6, "about half the shots from each arm: " + left + " left of " + shots);
-		} finally {
-			RepulsorArm.seedForTests(null);
+		RepulsorArm.reset(p);
+		h.assertTrue(RepulsorArm.lastLeft(p) == null, "no shot yet");
+		// user: "just make it alternating hands" -- right, left, right, left... starting with the right hand
+		for (int i = 0; i < 12; i++) {
+			IronManComicAccess.repulsor(p, 1f, 30.0, IronManComicAccess.BEAM_REPULSOR);
+			Boolean got = RepulsorArm.lastLeft(p);
+			h.assertTrue(got != null && got == (i % 2 == 1), "shot " + i + " is the " + (i % 2 == 1 ? "left" : "right") + " hand, got " + got);
 		}
+		// per player: a second player starts on their own right hand and leaves the first player's hand alone
+		ServerPlayer q = tony(h);
+		RepulsorArm.reset(q);
+		h.assertFalse(RepulsorArm.pick(q), "the other player starts with the right hand");
+		h.assertTrue(RepulsorArm.lastLeft(p) == Boolean.TRUE, "the first player's last shot (12th) is still the left hand");
+		h.assertFalse(RepulsorArm.pick(p), "so the first player's next shot is the right hand");
 		// the hand drives the beam origin and the synced pose
 		Vec3 look = p.getLookAngle();
 		Vec3 right = com.projecthero.mod.ironman.ability.EraOneMk34Access.rightOf(p, look);
@@ -116,15 +111,13 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 				"left / right repulsor poses");
 		h.assertTrue(RepulsorArm.mk3Pose(true) == IronManAbilityFx.MK3_REPULSOR_LEFT && IronManAbilityFx.isMkThreePose(IronManAbilityFx.MK3_REPULSOR_LEFT),
 				"the Mk III left Repulsor Ray is a Mk III pose");
-		// unseeded: the player's own random still gives both arms
-		boolean sawLeft = false;
-		boolean sawRight = false;
-		for (int i = 0; i < 64 && !(sawLeft && sawRight); i++) {
-			boolean pick = RepulsorArm.pick(p);
-			sawLeft |= pick;
-			sawRight |= !pick;
+		// the pick itself always switches hands
+		boolean prev = RepulsorArm.pick(p);
+		for (int i = 0; i < 6; i++) {
+			boolean next = RepulsorArm.pick(p);
+			h.assertTrue(next != prev, "pick " + i + " switches hands");
+			prev = next;
 		}
-		h.assertTrue(sawLeft && sawRight, "both arms fire unseeded");
 		h.succeed();
 	}
 

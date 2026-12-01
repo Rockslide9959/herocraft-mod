@@ -1153,6 +1153,24 @@ public final class ModAttachments {
 					.syncWith(net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, AttachmentSyncPredicate.all()));
 
 	/**
+	 * v0.17.7 (user): a Subdermal Micro-Repeaters suit call under way (null = none) -- the twelve parts' timetable, synced to
+	 * everyone so every viewer draws the same frame ({@code ironman.suit.MicroRepeaterCall}). Persistent so a crash mid-call can
+	 * finish it on the next join; not copied on death (the call resolves first).
+	 */
+	public static final AttachmentType<com.projecthero.mod.ironman.suit.MicroRepeaterCall.State> MICRO_REPEATER_CALL = AttachmentRegistry.create(
+			ProjectHeroMod.id("micro_repeater_call"),
+			builder -> builder.persistent(com.projecthero.mod.ironman.suit.MicroRepeaterCall.State.CODEC)
+					.syncWith(com.projecthero.mod.ironman.suit.MicroRepeaterCall.State.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/**
+	 * v0.17.7 (user): the four REAL armour stacks of a Micro-Repeaters call that are still on their way (head, chest, legs, feet;
+	 * empty once worn). Server only, persistent -- they live on the player, never in a static map, so nothing is lost.
+	 */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> MICRO_REPEATER_STACKS = AttachmentRegistry.create(
+			ProjectHeroMod.id("micro_repeater_stacks"),
+			builder -> builder.persistent(net.minecraft.world.item.ItemStack.OPTIONAL_CODEC.listOf()));
+
+	/**
 	 * v0.15.4: how many pairs of Colantotte Bracelets this player has been issued off a Suit Platform. Each pair is bound to
 	 * its owner with the number it was issued as; only the newest pair works, an older one crumbles (see
 	 * {@code ironman.gear.ColantotteBracelets}) -- so the platform's Bracelets button can never mint spare copies.

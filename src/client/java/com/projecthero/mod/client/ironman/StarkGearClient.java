@@ -17,11 +17,13 @@ public final class StarkGearClient {
 
 	public static void initialize() {
 		MenuScreens.register(StarkGear.MENU, com.projecthero.mod.client.gui.StarkGearScreen::new);
+		MicroRepeaterClient.initialize(); // v0.17.7 (user): the Subdermal Micro-Repeaters call (step-off, flight, build-on)
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new StarkGlassesLayer(playerRenderer));
 				helper.register(new ColantotteBraceletsLayer(playerRenderer)); // v0.15.4
 				helper.register(new CenturionBladeLayer(playerRenderer)); // v0.16.7 (user): the Mk VII's forearm blades
+				helper.register(new MicroRepeaterClient.Layer(playerRenderer)); // v0.17.7 (user): Micro-Repeaters parts building on
 			}
 		});
 	}

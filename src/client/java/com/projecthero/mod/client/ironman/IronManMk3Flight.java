@@ -80,6 +80,8 @@ public final class IronManMk3Flight {
 		float flare, flarePrev;
 		float launch, launchPrev;
 		float boost, boostPrev;
+		/** v0.17.7: 0..1, a steep, fast path laying the body along it (Mk3FlightLook#pathWeight). */
+		float path, pathPrev;
 		float lean, leanPrev, roll, rollPrev;
 		float turn;
 		public final float[] thrust = { 0.6f, 0.6f, 0.85f, 0.85f };
@@ -215,7 +217,10 @@ public final class IronManMk3Flight {
 
 		// pose weights
 		float tFlight = a.flightStart == Long.MIN_VALUE / 4 ? 1.0e6f : now - a.flightStart;
-		float hoverT = active ? Mk3FlightLook.hoverWeight(horizontal) : 1f;
+		// v0.17.7 (user: "players stand up straight when flying straight down instead of leaning down"): a steep, fast path (a dive
+		// straight down, a steep climb) is never a hover, whatever the horizontal speed -- the body lies along it (Mk3FlightLook#pathWeight)
+		float pathT = active && !s.air ? Mk3FlightLook.pathWeight(horizontal, dy) : 0f;
+		float hoverT = active ? Mk3FlightLook.hoverWeight(horizontal) * (1f - pathT) : 1f;
 		float sprintT;
 		if (s.air) {
 			// a fast dive out of a glide / leap lies him out along the path
@@ -247,9 +252,13 @@ public final class IronManMk3Flight {
 		// body lean / bank
 		double vh = horizontal;
 		float dive = Mk3FlightLook.pathDive(vh, dy);
-		float leanT = active ? Mk3FlightLook.targetLean(s.fwd, s.sprint, s.brake, s.flare, dive) * (1f - s.launch) * tu.lean() : 0f;
+		s.pathPrev = s.path;
+		s.path = Mk3FlightLook.ease(s.path, pathT, pathT > s.path ? 0.2f : 0.14f);
+		// a heavy suit (the Hulkbuster, lean x0.5) still dives head-first: its shallow lean scale gives way to the path
+		float leanScale = Mth.lerp(s.path, tu.lean(), 1f);
+		float leanT = active ? Mk3FlightLook.targetLean(s.fwd, s.sprint, s.brake, s.flare, dive, s.path) * (1f - s.launch) * leanScale : 0f;
 		s.leanPrev = s.lean;
-		s.lean = Mk3FlightLook.ease(s.lean, leanT, s.sprint > 0.5f || s.brake > 0.3f ? 0.24f : Mk3FlightLook.BODY_EASE);
+		s.lean = Mk3FlightLook.ease(s.lean, leanT, s.sprint > 0.5f || s.path > 0.5f || s.brake > 0.3f ? 0.24f : Mk3FlightLook.BODY_EASE);
 		if (IronManFlightPose.settleLean(player)) {
 			s.lean *= 0.35f; // a superhero landing straightens him at once
 		}

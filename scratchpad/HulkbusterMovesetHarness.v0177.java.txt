@@ -1,0 +1,622 @@
+// TEMP-HARNESS (v0.17.7 Hulkbuster moveset films: walk / idle, every key, an arm eject + pod rebuild, a Veronica Uplink leg swap).
+// Installed by scratchpad/v0177/hb_moveset_harness.js; frames run/screenshots/screenshots/hm_*.
+//   node scratchpad/v0177/hb_moveset_harness.js install   (also writes run/hbmove.flag)
+//   node scratchpad/low_graphics_options.js run/options.txt ; timeout 600 ./gradlew runClient
+//   node scratchpad/v0177/hb_moveset_harness.js remove ; node scratchpad/v0177/hb_moveset_films.js
+// Moves go through the real router (IronManComicRouter.trigger with the slot + shift, press and release edges), so the pose
+// packets go out and the clips play. Targets: husks that can't walk / target / hurt (speed, follow range, attack 0) but can
+// still be knocked about. The harness halts the JVM when done, or after 7.5 min at the latest.
+
+// ===== HulkbusterMovesetHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import com.projecthero.mod.ironman.HulkbusterParts;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicKit;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Hulkbuster moveset. Enabled by run/hbmove.flag = "<out dir>". */
+public final class HulkbusterMovesetHarness implements ClientModInitializer {
+	private static final String HB = HulkbusterParts.SUIT_ID;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 0f;
+	private static float[] follow;
+	private static boolean walk;
+	private static float yaw = 0f, yawStep = 0f, prevYaw = 0f;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hbmove.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(HulkbusterMovesetHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(450_000L); // hard limit 7.5 min from mod init
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog halt");
+			Runtime.getRuntime().halt(3);
+		}, "hbm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A camera following the player at {@code angle} degrees round from his facing (0 = in front, +90 = his right (-x), -90 = his left). */
+	private static void cam(float angle, float dist, float h, float lookH) {
+		follow = new float[] { angle, dist, h, lookH };
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		aim();
+	}
+
+	private static void aim() {
+		if (follow == null) {
+			return;
+		}
+		// the player faces yaw 0 = +z; facing yaw y looks along (-sin y, cos y)
+		double r = Math.toRadians(yaw + follow[0]);
+		double dx = -Math.sin(r) * follow[1], dz = Math.cos(r) * follow[1];
+		double ldx = -dx, ldy = follow[3] - follow[2], ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = new double[] { dx, follow[2], dz, yaw, pt };
+	}
+
+	/** A fixed camera, coordinates relative to the block centre of {@code base} (feet level). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		follow = null;
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		yaw += yawStep;
+		p.setYRot(yaw);
+		p.yRotO = prevYaw;
+		p.yHeadRot = yaw;
+		p.yHeadRotO = prevYaw;
+		prevYaw = yaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(false);
+		mc.options.keyJump.setDown(false);
+		mc.options.keyShift.setDown(false);
+		aim();
+	}
+
+	private static void wear(ServerPlayer p) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, HB);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server); // no slam crater: the stage stays flat
+		p.server.setDifficulty(Difficulty.EASY, true); // husks need more than Peaceful
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		wear(p);
+		// landmarks so motion reads
+		for (int i = 0; i < 10; i++) {
+			BlockPos post = base.offset((i % 2 == 0 ? -12 : 12), 0, -16 + i * 6);
+			for (int y = 0; y < 3; y++) {
+				level.setBlockAndUpdate(post.above(y), Blocks.GOLD_BLOCK.defaultBlockState());
+			}
+		}
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p) + " suit " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+	}
+
+	private static final String[] COOLDOWNS = { EraTwoHulkbusterMoves.PALM_ID, EraTwoHulkbusterMoves.CANNON_ID, EraTwoHulkbusterMoves.COMBO_ID,
+			EraTwoHulkbusterMoves.GRAB_ID, EraTwoHulkbusterMoves.POUND_ID, EraTwoHulkbusterMoves.MISSILES_ID, EraTwoHulkbusterMoves.CHARGE_ID,
+			EraTwoHulkbusterMoves.SLAM_ID, EraTwoHulkbusterMoves.UPLINK_ID, EraTwoHulkbusterMoves.BRACE_ID, EraTwoHulkbusterMoves.C_ID,
+			EraTwoHulkbusterMoves.BEAM_ID, EraTwoHulkbusterMoves.OVERLOAD_ID };
+
+	/** Before each shot: everything else gone, a whole suit, full reactor / pods, cooldowns clear, back at the start. */
+	private static void reset(ServerPlayer p, double z) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(80), e -> e != p)) {
+			e.discard();
+		}
+		EraTwoHulkbusterMoves.resetForTests(p);
+		com.projecthero.mod.ironman.ability.IronManComicState.startBrace(p, 0);
+		if (!HulkbusterParts.wearing(p)) {
+			wear(p);
+		}
+		IronManFlight.setFlying(p, false);
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		HulkbusterParts.write(chest, new float[HulkbusterParts.COUNT]);
+		HulkbusterParts.setPods(chest, HulkbusterParts.POD_CHARGES_MAX, level.getGameTime());
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB));
+		IronManEnergy.setEnergy(p, HB, IronManEnergy.capacity(HB));
+		HulkbusterParts.tick(p);
+		for (String k : COOLDOWNS) {
+			TonyStark.triggerCooldown(p, HB, k, 1);
+		}
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 + z, 0f, pitch);
+		p.setDeltaMovement(Vec3.ZERO);
+		p.resetFallDistance();
+	}
+
+	/** A target: a husk that stands still and never fights back, but can be knocked about (unlike a NoAI mob). */
+	private static void husk(ServerPlayer p, double dx, double dz) {
+		husk(p, dx, dz, 1000.0);
+	}
+
+	/** A target with {@code hp} max health (300+ counts as a boss: the grab refuses it). */
+	private static void husk(ServerPlayer p, double dx, double dz, double hp) {
+		ServerLevel level = p.serverLevel();
+		Mob m = EntityType.HUSK.create(level);
+		if (m == null) {
+			return;
+		}
+		m.moveTo(base.getX() + 0.5 + dx, base.getY(), base.getZ() + 0.5 + dz, 180f, 0f);
+		m.setYHeadRot(180f);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		m.setHealth((float) hp);
+		m.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+		m.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(0.0);
+		m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(0.0);
+		m.setPersistenceRequired();
+		m.setSilent(true);
+		level.addFreshEntity(m);
+	}
+
+	/** One key edge through the real router (slot + shift), press or release. */
+	private static void key(Minecraft mc, int t, String slot, boolean shift, boolean pressed) {
+		at(t, () -> server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManComicRouter.trigger(p, IronManSuits.byId(HB), slot, pressed);
+			p.setShiftKeyDown(false);
+		}));
+	}
+
+	private static void tap(Minecraft mc, int t, String slot, boolean shift) {
+		key(mc, t, slot, shift, true);
+		key(mc, t + 2, slot, shift, false);
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("hm_%s_%03d", tag, n)));
+		}
+	}
+
+	private interface Setup {
+		void run(ServerPlayer p);
+	}
+
+	/** Shot scaffolding: reset (+ targets) at t, camera at t + 4, the action from t + 10; films t + 8 .. t + 10 + len. */
+	private static int shotAt(Minecraft mc, int t, String tag, float lookPitch, Setup targets, Runnable camera, int len) {
+		at(t, () -> {
+			pitch = lookPitch;
+			walk = false;
+			server(mc, p -> {
+				reset(p, 0);
+				if (targets != null) {
+					targets.run(p);
+				}
+			});
+		});
+		at(t + 4, camera);
+		film(mc, tag, t + 8, t + 10 + len);
+		return t + 10 + len + 6;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		final String R = IronManComicKit.SLOT_R, G = IronManComicKit.SLOT_G, X = IronManComicKit.SLOT_X, Z = IronManComicKit.SLOT_Z,
+				V = IronManComicKit.SLOT_V, C = IronManComicKit.SLOT_C;
+		Setup row = p -> {
+			husk(p, 0.8, 6);
+			husk(p, -0.6, 9);
+		};
+		Setup close = p -> husk(p, 0, 2.6);
+		int t = 0;
+		int a;
+		if (Files.exists(Path.of("hbmove_full.flag"))) {
+	
+			// 1. walk a few blocks, then stand: side view following him
+			a = t;
+			t = shotAt(mc, t, "01_walk_idle", 0f, null, () -> cam(90f, 5.5f, 2.0f, 1.5f), 130);
+			at(a + 12, () -> walk = true);
+			at(a + 72, () -> walk = false);
+	
+			// 2. R Palm Repulsor: two shots, alternating palms
+			a = t;
+			t = shotAt(mc, t, "02_palm_repulsor", 10f, row, () -> cam(50f, 5.5f, 2.4f, 1.6f), 50);
+			tap(mc, a + 12, R, false);
+			tap(mc, a + 32, R, false);
+	
+			// 3. Shift+R Palm Cannon: hold 1.5 s, release
+			a = t;
+			t = shotAt(mc, t, "03_palm_cannon", 10f, row, () -> cam(50f, 5.5f, 2.4f, 1.6f), 64);
+			key(mc, a + 12, R, true, true);
+			key(mc, a + 42, R, true, false);
+	
+			// 4. G Hammer Combo: jab, jab, hammer
+			a = t;
+			t = shotAt(mc, t, "04_hammer_combo", 15f, close, () -> cam(80f, 5.5f, 2.2f, 1.5f), 64);
+			tap(mc, a + 12, G, false);
+			tap(mc, a + 26, G, false);
+			tap(mc, a + 40, G, false);
+	
+			// 5. Shift+G Grab, G tap = pound, G held = wind-up, release = throw
+			a = t;
+			t = shotAt(mc, t, "05_grab_pound_throw", 0f, close, () -> cam(80f, 6.0f, 2.4f, 1.8f), 110);
+			key(mc, a + 12, G, true, true);
+			at(a + 14, () -> server(mc, p -> System.out.println("[HARNESS] grab held " + EraTwoHulkbusterMoves.held(p))));
+			key(mc, a + 15, G, true, false);
+			tap(mc, a + 38, G, false);
+			at(a + 58, () -> pitch = -8f);
+			key(mc, a + 64, G, false, true);
+			key(mc, a + 80, G, false, false);
+	
+			// 6. Z Ground Pound
+			a = t;
+			t = shotAt(mc, t, "06_ground_pound", 10f, p -> {
+				husk(p, 0, 3.5);
+				husk(p, -3, 2);
+				husk(p, 3, 4.5);
+			}, () -> cam(60f, 7.0f, 2.8f, 1.4f), 48);
+			tap(mc, a + 12, Z, false);
+	
+			// 7. Shift+Z Missile Swarm: aim ~9 blocks out
+			a = t;
+			t = shotAt(mc, t, "07_missile_swarm", 14f, p -> {
+				husk(p, 0, 9);
+				husk(p, -2, 10);
+				husk(p, 2, 8);
+			}, () -> cam(70f, 8.5f, 3.5f, 3.5f), 76);
+			tap(mc, a + 12, Z, true);
+	
+			// 8. X Thruster Charge
+			a = t;
+			t = shotAt(mc, t, "08_thruster_charge", 0f, p -> {
+				husk(p, 0, 5);
+				husk(p, 0.9, 9);
+			}, () -> cam(90f, 6.5f, 2.2f, 1.4f), 44);
+			tap(mc, a + 12, X, false);
+	
+			// 9. Shift+X Thruster Slam: aim ~7 blocks out; a fixed camera off his left so the arc reads
+			a = t;
+			t = shotAt(mc, t, "09_thruster_slam", 20f, p -> {
+				husk(p, 0, 7);
+				husk(p, -2.5, 8.5);
+				husk(p, 2.5, 6);
+			}, () -> camFixed(14.0, 5.0, 4.0, 0.0, 5.0, 4.0), 84);
+			tap(mc, a + 12, X, true);
+	
+			// 10. Shift+V Hydraulic Brace
+			a = t;
+			t = shotAt(mc, t, "10_hydraulic_brace", 0f, null, () -> cam(40f, 5.0f, 2.2f, 1.6f), 56);
+			tap(mc, a + 12, V, true);
+	
+			// 11. C tap Mega-Beam: from his left (the waist turn) ...
+			a = t;
+			t = shotAt(mc, t, "11_mega_beam_side", 8f, p -> {
+				husk(p, 0, 9);
+				husk(p, -5, 9);
+				husk(p, 5, 9);
+			}, () -> cam(60f, 6.0f, 2.6f, 1.7f), 92);
+			tap(mc, a + 12, C, false);
+			// ... and from high behind him: the sweep goes to his right (screen right) first, then left, then back to the middle
+			a = t;
+			t = shotAt(mc, t, "12_mega_beam_top", 8f, p -> {
+				husk(p, 0, 9);
+				husk(p, -5, 9);
+				husk(p, 5, 9);
+			}, () -> cam(180f, 5.0f, 9.0f, 0.5f), 92);
+			tap(mc, a + 12, C, false);
+	
+			// 13. hold C: Reactor Overload
+			a = t;
+			t = shotAt(mc, t, "13_reactor_overload", 0f, null, () -> cam(40f, 5.0f, 2.2f, 1.6f), 44);
+			key(mc, a + 12, C, false, true);
+			key(mc, a + 40, C, false, false);
+	
+			// 14. the right arm breaks: debris off, the pilot's arm in the gap, a pod drops in and builds the arm back plate by plate
+			a = t;
+			t = shotAt(mc, t, "14_arm_eject_rebuild", 0f, null, () -> cam(45f, 8.5f, 3.0f, 4.3f), 176);
+			at(a + 14, () -> server(mc, p -> {
+				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+				boolean wreck = HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+				System.out.println("[HARNESS] arm eject: broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]) + " wreck " + wreck
+						+ " pod " + com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p));
+			}));
+			// the same break, close on the gap from his right
+			a = t;
+			t = shotAt(mc, t, "15_arm_eject_close", 0f, null, () -> cam(95f, 3.9f, 2.2f, 1.9f), 150);
+			at(a + 14, () -> server(mc, p -> {
+				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+				HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			}));
+	
+			// 16. V Veronica Uplink: a half-wrecked right leg swapped for a new one
+			a = t;
+			t = shotAt(mc, t, "16_uplink_leg_swap", 0f, null, () -> cam(45f, 7.0f, 2.6f, 2.6f), 170);
+			at(a + 6, () -> server(mc, p -> {
+				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - 175f);
+				HulkbusterParts.hit(p, HulkbusterParts.RLEG, 175f);
+			}));
+			tap(mc, a + 16, V, false);
+			at(a + 20, () -> server(mc, p -> System.out.println("[HARNESS] uplink: leg broken "
+					+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]) + " pod "
+					+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p))));
+	
+			} else if (Files.exists(Path.of("hbmove_flight.flag"))) {
+		// v0.17.7 back thrusters: lift off into a hover (a still from directly behind), fly forward 3 s with a gentle bank right
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			walk = false;
+			yaw = 0f;
+			prevYaw = 0f;
+			yawStep = 0f;
+			server(mc, p -> reset(p, 0));
+		});
+		at(a + 4, () -> server(mc, p -> {
+			p.connection.teleport(base.getX() + 0.5, base.getY() + 4, base.getZ() + 0.5, 0f, 0f);
+			p.setDeltaMovement(Vec3.ZERO);
+			IronManFlight.setFlying(p, true);
+			System.out.println("[HARNESS] flying " + IronManFlight.isFlying(p));
+		}));
+		at(a + 6, () -> cam(180f, 5.0f, 2.2f, 1.9f)); // directly behind, level
+		at(a + 34, () -> shot(mc, "hm_still_flight"));
+		at(a + 36, () -> cam(180f, 5.0f, 3.4f, 1.6f)); // behind, a little above
+		film(mc, "17_flight_back_thrusters", a + 38, a + 140);
+		at(a + 60, () -> walk = true);
+		at(a + 92, () -> yawStep = 2f); // facing yaw 0 = +z (south); yaw 90 = west = his right
+		at(a + 112, () -> yawStep = 0f);
+		at(a + 120, () -> walk = false);
+		t = a + 146;
+		} else {
+		// round 3 (coordinator): the grab on a 250-HP husk, the right-arm eject close from the front-right, the rebuild wider
+		// a. Shift+G seize, G tap = pound, G held 0.6 s and released = throw
+		a = t;
+		t = shotAt(mc, t, "05_grab_pound_throw", 0f, p -> husk(p, 0, 2.5, 250.0), () -> cam(60f, 6.5f, 2.4f, 1.8f), 110);
+		key(mc, a + 12, G, true, true);
+		at(a + 14, () -> server(mc, p -> System.out.println("[HARNESS] grab held " + EraTwoHulkbusterMoves.held(p))));
+		key(mc, a + 15, G, true, false);
+		tap(mc, a + 38, G, false);
+		at(a + 58, () -> pitch = -8f);
+		key(mc, a + 64, G, false, true);
+		key(mc, a + 76, G, false, false);
+		at(a + 80, () -> server(mc, p -> System.out.println("[HARNESS] after throw held " + EraTwoHulkbusterMoves.held(p))));
+		if (!Files.exists(Path.of("hbmove_grabonly.flag"))) {
+		// b. the right arm breaks with no pod charge (the gap held ~2 s), then a charge back + autoReplace; camera ~4 blocks out
+		// front-right of the right shoulder (base + (-0.7, 2.1, 0)), the shoulder mid-frame
+		a = t;
+		t = shotAt(mc, t, "15_arm_eject_close", 0f, null, () -> camFixed(-0.7 - 2.83, 2.4, 2.83, -0.7, 2.0, 0.0), 150);
+		at(a + 12, () -> server(mc, p -> {
+			HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), 0, p.level().getGameTime());
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+		}));
+		at(a + 52, () -> server(mc, p -> {
+			HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), HulkbusterParts.POD_CHARGES_MAX, p.level().getGameTime());
+			System.out.println("[HARNESS] close eject: autoReplace " + HulkbusterParts.autoReplace(p));
+		}));
+		// c. the rebuild, lower and further back so the hovering pod and the plates stay in frame
+		a = t;
+		t = shotAt(mc, t, "14_arm_eject_rebuild", 0f, null, () -> cam(45f, 12.0f, 1.6f, 4.6f), 176);
+		at(a + 14, () -> server(mc, p -> {
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+		}));
+		}
+		}
+
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] plan " + end + " ticks");
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(HulkbusterMovesetHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, HulkbusterMovesetHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)) {
+			mc.setScreen(null);
+		}
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("HBM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/HulkbusterMovesetHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the HulkbusterMovesetHarness camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class HulkbusterMovesetHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$hbmCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.HulkbusterMovesetHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.HulkbusterMovesetHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

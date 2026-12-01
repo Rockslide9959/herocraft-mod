@@ -45,12 +45,13 @@ import net.minecraft.world.phys.Vec3;
  * v0.15.4: draws a running Stark Gantry from its centre tile ({@link StarkGantryFloorBlockEntity}), every frame a pure
  * function of the synced start tick ({@link GantryTimeline}), so every viewer sees the same thing:
  * <ul>
- *   <li>the <b>hatch panels</b> of the three open tiles (wearer's left, right, front) sliding apart under the
+ *   <li>the <b>hatch panels</b> of the open tiles (wearer's left, right, front; v0.17.7 behind) sliding apart under the
  *       neighbouring tiles, and the <b>lift pad</b> on its ram raising the wearer half a block -- textured from the floor's
  *       own top texture so a shut hatch looks exactly like the floor;</li>
  *   <li>two <b>arm masts</b> telescoping up out of the side hatches, each with a robotic arm (the two-bone IK arm of the
  *       old Suit Platform: shoulder hub, upper arm with hydraulic ram and status lamp, forearm, two-jaw clamp) that
- *       unfolds from a tucked fold;</li>
+ *       unfolds from a tucked fold -- v0.17.7, user request: and a taller third mast at the back of the tile behind the
+ *       wearer, whose arm works over their back (chest, leggings, helmet, the Hydro's dome) from its own rear lift;</li>
  *   <li>the <b>front elevator</b> bringing each piece up out of the floor, the arm taking it, carrying it onto the body
  *       (the other arm braces it, sparks as the clamps lock) and the elevator sinking back -- or all of it backwards
  *       while a suit comes off, each piece lowered into the floor.</li>
@@ -78,6 +79,16 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 	/** Elevator pad top sunk / up. */
 	private static final double ELEVATOR_DOWN = -0.86;
 	private static final double ELEVATOR_UP = 0.0;
+	/**
+	 * v0.17.7, the third arm: the rear mast stands at the back of the tile behind the wearer and telescopes higher than the
+	 * side masts (its shoulder level with the wearer's neck, so it works over their back); its own small lift comes up
+	 * between it and the wearer. Local frame: +Z = behind.
+	 */
+	private static final double BACK_MAST_Z = 1.28;
+	private static final double SHOULDER_UP_BACK = 2.1;
+	private static final double REAR_LIFT_Z = 0.78;
+	private static final float REAR_PAD = 4.5f / 16f;
+	private static final float FRONT_PAD = 5.5f / 16f;
 	/** Ticks a fitted piece keeps being drawn in the clamp after it went on, while the worn piece's sync lands. */
 	private static final float LINGER = 3f;
 
@@ -172,83 +183,91 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		pose.translate(0.5, 1.0, 0.5);
 		pose.mulPose(Axis.YP.rotationDegrees(theta));
 
-		double sh = Mth.lerp(GantryTimeline.rise(f, plan), SHOULDER_DOWN, SHOULDER_UP);
-		Vec3 sR = new Vec3(1, sh, 0);
-		Vec3 sL = new Vec3(-1, sh, 0);
+		float rise = GantryTimeline.rise(f, plan);
+		double sh = Mth.lerp(rise, SHOULDER_DOWN, SHOULDER_UP);
+		// v0.17.7: the two side masts and the rear mast (ARM_RIGHT / ARM_LEFT / ARM_BACK)
+		Vec3[] shoulder = { new Vec3(1, sh, 0), new Vec3(-1, sh, 0), new Vec3(0, Mth.lerp(rise, SHOULDER_DOWN, SHOULDER_UP_BACK), BACK_MAST_Z) };
+		Vec3[] foot = { new Vec3(1, MAST_FOOT, 0), new Vec3(-1, MAST_FOOT, 0), new Vec3(0, MAST_FOOT, BACK_MAST_Z) };
 		float unfold = GantryTimeline.unfold(f, plan);
-		ArmPose readyR = folded(true, sR).lerp(ready(true, sR), unfold);
-		ArmPose readyL = folded(false, sL).lerp(ready(false, sL), unfold);
-		ArmPose right = readyR;
-		ArmPose left = readyL;
+		ArmPose[] readyA = new ArmPose[GantryTimeline.ARMS];
+		for (int a = 0; a < GantryTimeline.ARMS; a++) {
+			readyA[a] = folded(a, shoulder[a]).lerp(ready(a, shoulder[a]), unfold);
+		}
+		ArmPose[] armPose = readyA.clone();
 
 		float lift = GantryTimeline.lift(f, plan);
 		Vec3 body = player != null ? toLocal(player.getPosition(partialTick).subtract(origin), theta) : new Vec3(0, lift, 0);
-		// v0.15.8, user request: the parts go on to a fixed beat, so both arms can be busy at once (a gauntlet / boot pair
-		// rides up the elevator side by side) -- each arm plays its own carry, and the pad is as high as any part needs
+		// v0.15.8, user request: the parts go on to a fixed beat, so several arms can be busy at once (a gauntlet / boot pair
+		// rides up the elevator side by side) -- each arm plays its own carry, and each lift is as high as any part on it needs
 		boolean inPlan = plan.at(f) >= 0;
-		int iR = inPlan ? plan.carrying(f, true) : -1;
-		int iL = inPlan ? plan.carrying(f, false) : -1;
+		int[] working = new int[GantryTimeline.ARMS];
 		double elevatorTop = ELEVATOR_DOWN;
-		for (int i : new int[] { iR, iL }) {
+		double rearTop = ELEVATOR_DOWN;
+		for (int a = 0; a < GantryTimeline.ARMS; a++) {
+			int i = inPlan ? plan.carrying(f, a) : -1;
+			working[a] = i;
 			if (i >= 0) {
-				elevatorTop = Math.max(elevatorTop, Mth.lerp(GantryTimeline.elevator(plan.frac(f, i)), ELEVATOR_DOWN, ELEVATOR_UP));
+				double h = Mth.lerp(GantryTimeline.elevator(plan.frac(f, i)), ELEVATOR_DOWN, ELEVATOR_UP);
+				if (a == GantryTimeline.ARM_BACK) {
+					rearTop = Math.max(rearTop, h);
+				} else {
+					elevatorTop = Math.max(elevatorTop, h);
+				}
 			}
 		}
 		java.util.List<Carry> carries = new java.util.ArrayList<>();
 		Vec3 sparkAt = null;
-		for (int armNo = 0; armNo < 2; armNo++) {
-			boolean rightArm = armNo == 0;
-			int i = rightArm ? iR : iL;
+		for (int a = 0; a < GantryTimeline.ARMS; a++) {
+			int i = working[a];
 			if (i < 0) {
 				// the second of a pair rides up beside the first and waits on the pad until its own arm reaches for it
-				int other = rightArm ? iL : iR;
+				int other = a == GantryTimeline.ARM_BACK ? -1 : working[1 - a];
 				int p = other < 0 ? -1 : plan.partner(other);
-				if (p >= 0 && f < plan.begin(p) && plan.ridesWithPartner(p)) { // v0.15.9: 1 s apart, they ride alone
+				if (p >= 0 && f < plan.begin(p) && plan.ridesWithPartner(p)) {
 					carries.add(waiting(plan, p, elevatorTop));
 				}
 				continue;
 			}
+			double padTop = a == GantryTimeline.ARM_BACK ? rearTop : elevatorTop;
 			// v0.15.8: an arm that set off straight from its last part starts its reach from where that part left it
-			ArmPose start = rightArm ? readyR : readyL;
+			ArmPose start = readyA[a];
 			int from = plan.cutFrom(i);
 			if (from >= 0) {
-				start = carry(plan, from, plan.frac(plan.begin(i), from), elevatorTop, body, rightArm ? sR : sL, rightArm ? sL : sR,
-						start, start, rightArm ? readyL : readyR, time).carry();
+				start = carry(plan, from, plan.frac(plan.begin(i), from), padTop, body, shoulder, start, readyA, time).carry();
 			}
-			Carry c = carry(plan, i, plan.frac(f, i), elevatorTop, body, rightArm ? sR : sL, rightArm ? sL : sR,
-					start, rightArm ? readyR : readyL, rightArm ? readyL : readyR, time);
+			Carry c = carry(plan, i, plan.frac(f, i), padTop, body, shoulder, start, readyA, time);
 			carries.add(c);
-			if (rightArm) {
-				right = c.carry();
-			} else {
-				left = c.carry();
-			}
+			armPose[a] = c.carry();
 			if (c.sparkAt() != null) {
 				sparkAt = c.sparkAt();
 			}
 		}
-		// a part one arm can't fit alone (chest, legs, helmet, faceplate) has the other arm bracing it, when that arm is free
+		// a part a side arm can't fit alone (the faceplate) has the other side arm bracing it, when that arm is free
 		for (Carry c : carries) {
+			int a = plan.arm(c.index());
+			if (c.assist() == null || a < 0 || a == GantryTimeline.ARM_BACK) {
+				continue;
+			}
+			int other = 1 - a;
 			// ...but not when that arm is due at its own next part before this one is done (it would have to jump)
-			if (c.assist() != null && plan.carrying(plan.end(c.index()) - 1, !plan.rightArm(c.index())) < 0) {
-				if (plan.rightArm(c.index())) {
-					if (iL < 0) {
-						left = c.assist();
-					}
-				} else if (iR < 0) {
-					right = c.assist();
-				}
+			if (working[other] < 0 && plan.carrying(plan.end(c.index()) - 1, other) < 0) {
+				armPose[other] = c.assist();
 			}
 		}
 
 		bakeArmParts();
 		VertexConsumer arms = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
-		drawMast(pose, arms, light, new Vec3(1, MAST_FOOT, 0), sR);
-		drawMast(pose, arms, light, new Vec3(-1, MAST_FOOT, 0), sL);
-		Vec3 gripR = drawArm(pose, arms, light, sR, right);
-		Vec3 gripL = drawArm(pose, arms, light, sL, left);
+		Vec3[] grip = new Vec3[GantryTimeline.ARMS];
+		for (int a = 0; a < GantryTimeline.ARMS; a++) {
+			drawMast(pose, arms, light, foot[a], shoulder[a]);
+			grip[a] = drawArm(pose, arms, light, shoulder[a], armPose[a]);
+		}
 		// re-fetched: asking the buffer source for the arms' render type ended the block-atlas batch ("Not building!")
-		drawElevator(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)), top, side, elevatorTop, LevelRenderer.getLightColor(level, pos.relative(facing).above()));
+		VertexConsumer floorVc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+		int frontLight = LevelRenderer.getLightColor(level, pos.relative(facing).above());
+		int rearLight = LevelRenderer.getLightColor(level, pos.relative(facing.getOpposite()).above());
+		drawElevator(pose, floorVc, top, side, elevatorTop, -1, FRONT_PAD, frontLight);
+		drawElevator(pose, floorVc, top, side, rearTop, REAR_LIFT_Z, REAR_PAD, rearLight);
 
 		// ---- the parts: on the elevator, in a clamp, or just fitted ----
 		for (Carry c : carries) {
@@ -274,7 +293,7 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			if (piece.isEmpty()) {
 				continue;
 			}
-			Vec3 jaws = plan.rightArm(c.index()) ? gripR : gripL;
+			Vec3 jaws = grip[Math.max(0, plan.arm(c.index()))];
 			Vec3 a = c.onElevator() || c.poseF() >= 1f ? c.carryAt()
 					: lerpV(jaws, c.carryAt(), GantryTimeline.smooth((c.poseF() - 0.5f) / 0.5f));
 			Vec3 part = c.part();
@@ -290,8 +309,8 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			pose.mulPose(Axis.YP.rotationDegrees(180f)); // a stand faces +Z; the wearer faces local -Z
 			IronManGantryBuild.solo = carryStage;
 			try {
-				dispatcher.render(s, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, c.onElevator() ? LevelRenderer.getLightColor(level,
-						pos.relative(facing).above()) : light);
+				dispatcher.render(s, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, c.onElevator() ? (plan.rear(c.index()) ? rearLight
+						: frontLight) : light);
 			} finally {
 				IronManGantryBuild.solo = -1;
 			}
@@ -319,7 +338,12 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 
 	/** Grip point of carried entry {@code i}'s part, and how high above the elevator pad top it sits. */
 	private static Vec3 partOf(int stage) {
-		double[] pp = GantryTimeline.partPoint(stage, 0.5f, 0);
+		return partOf(stage, false);
+	}
+
+	/** v0.17.7: the grip point for the rear arm ({@code back}) is on the part's back surface. */
+	private static Vec3 partOf(int stage, boolean back) {
+		double[] pp = GantryTimeline.gripPoint(stage, back);
 		return new Vec3(pp[0], pp[1], pp[2]);
 	}
 
@@ -340,17 +364,30 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 	 * close, it is carried round onto the body on a raised arc, the clamps lock (sparks), the jaws open and the arm pulls
 	 * back. A gauntlet or boot is one arm's work alone; anything else has the other arm brace the body.
 	 */
-	private static Carry carry(GantryTimeline.Plan plan, int i, float u, double elevatorTop, Vec3 body, Vec3 sC, Vec3 sA,
-			ArmPose start, ArmPose readyC, ArmPose readyA, float time) {
+	private static Carry carry(GantryTimeline.Plan plan, int i, float u, double elevatorTop, Vec3 body, Vec3[] shoulders,
+			ArmPose start, ArmPose[] readies, float time) {
 		int stage = plan.stage(i);
-		// one arm alone works a gauntlet -- v0.15.7, user request: and a boot (the other stays at its ready hover)
-		boolean limb = stage == GantryTimeline.R_GAUNTLET || stage == GantryTimeline.L_GAUNTLET
+		int armNo = Math.max(0, plan.arm(i));
+		boolean back = armNo == GantryTimeline.ARM_BACK;
+		// the bracing arm: the other side arm (the rear arm works alone; nothing braces it -- the side arms are busy with
+		// their own parts on the three-arm beat)
+		int other = back ? GantryTimeline.ARM_RIGHT : 1 - armNo;
+		Vec3 sC = shoulders[armNo];
+		Vec3 sA = shoulders[other];
+		ArmPose readyC = readies[armNo];
+		ArmPose readyA = readies[other];
+		// one arm alone works a gauntlet -- v0.15.7, user request: and a boot (the other stays at its ready hover);
+		// v0.17.7: the rear arm too
+		boolean limb = back || stage == GantryTimeline.R_GAUNTLET || stage == GantryTimeline.L_GAUNTLET
 				|| stage == GantryTimeline.R_BOOT || stage == GantryTimeline.L_BOOT;
-		Vec3 part = partOf(stage);
+		Vec3 part = partOf(stage, back);
 		double rise = riseOf(stage, part);
 		double padX = plan.padX(i);
-		Vec3 eA = new Vec3(padX, elevatorTop + rise, -1);
-		Vec3 eUp = new Vec3(padX, ELEVATOR_UP + rise, -1);
+		// the front elevator (the part's grip point over the pad's front), or (v0.17.7) the rear lift with the part's
+		// middle over the pad
+		double padZ = back ? REAR_LIFT_Z + part.z : -1;
+		Vec3 eA = new Vec3(padX, elevatorTop + rise, padZ);
+		Vec3 eUp = new Vec3(padX, ELEVATOR_UP + rise, padZ);
 		Vec3 bodyA = body.add(part);
 		ArmPose carry;
 		ArmPose assist = readyA;
@@ -449,16 +486,19 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		}
 	}
 
-	/** The front elevator: a small pad on a ram (local frame, wearer's front tile). */
+	/**
+	 * A lift: a small pad (half-width {@code r}) on a ram, centred at local z {@code zc} -- the front elevator (the wearer's
+	 * front tile, z -1) or (v0.17.7) the rear arm's lift (between the wearer and the rear mast).
+	 */
 	private static void drawElevator(PoseStack pose, VertexConsumer vc, TextureAtlasSprite top, TextureAtlasSprite side,
-			double padTop, int light) {
+			double padTop, double zc, float r, int light) {
+		float z = (float) zc;
 		float t1 = (float) padTop - 0.5f / 16f;
 		float t0 = t1 - 1.5f / 16f;
-		float r = 5.5f / 16f;
-		box(pose, vc, -r, t0, -1 - r, r, t1, -1 + r, top, 0.16f, 0.16f, 0.84f, 0.84f, side, light);
+		box(pose, vc, -r, t0, z - r, r, t1, z + r, top, 0.16f, 0.16f, 0.84f, 0.84f, side, light);
 		float foot = (float) MAST_FOOT;
 		if (t0 > foot + 0.01f) {
-			box(pose, vc, -1.5f / 16f, foot, -1 - 1.5f / 16f, 1.5f / 16f, t0, -1 + 1.5f / 16f, side, 0.3f, 0f, 0.5f, 0.2f, side, light);
+			box(pose, vc, -1.5f / 16f, foot, z - 1.5f / 16f, 1.5f / 16f, t0, z + 1.5f / 16f, side, 0.3f, 0f, 0.5f, 0.2f, side, light);
 		}
 	}
 
@@ -497,19 +537,34 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 
 	// ---------------- arm poses (local frame) ----------------
 
-	private static Vec3 inward(boolean rightArm) {
-		return new Vec3(rightArm ? -1 : 1, 0, 0);
+	/** Toward the wearer from arm {@code a}'s mast ({@link GantryTimeline#ARM_RIGHT} / ARM_LEFT / ARM_BACK). */
+	private static Vec3 inward(int a) {
+		return a == GantryTimeline.ARM_BACK ? new Vec3(0, 0, -1) : new Vec3(a == GantryTimeline.ARM_RIGHT ? -1 : 1, 0, 0);
+	}
+
+	/**
+	 * v0.17.7: the rear arm bends its elbow up and out to the wearer's right -- an elbow pointing back (away from the
+	 * wearer, as the side arms do) would swing it through its own mast as it reaches down to the rear lift.
+	 */
+	private static final Vec3 BACK_POLE = new Vec3(0.9, 0.8, 0);
+
+	private static boolean isBack(Vec3 shoulder) {
+		return shoulder.z > BACK_MAST_Z - 0.01;
 	}
 
 	/** Tucked: upper arm straight up, forearm folded back down beside it, clamp turned in toward the wearer. */
-	private static ArmPose folded(boolean rightArm, Vec3 s) {
-		Vec3 in = inward(rightArm);
-		return new ArmPose(s.add(in.scale(0.06)).add(0, 0.02, 0), in, 0.2f, new Vec3(0, 1, 0));
+	private static ArmPose folded(int a, Vec3 s) {
+		Vec3 in = inward(a);
+		return new ArmPose(s.add(in.scale(0.06)).add(0, 0.02, 0), in, 0.2f, a == GantryTimeline.ARM_BACK ? BACK_POLE : new Vec3(0, 1, 0));
 	}
 
 	/** Ready: hovering in front of and inside the mast, jaws half open, pointing forward and down. */
-	private static ArmPose ready(boolean rightArm, Vec3 s) {
-		Vec3 in = inward(rightArm);
+	private static ArmPose ready(int a, Vec3 s) {
+		if (a == GantryTimeline.ARM_BACK) {
+			// over the rear lift, behind the wearer's shoulders, jaws pointing forward and down at their back
+			return new ArmPose(s.add(0, -0.15, -0.45), new Vec3(0, -0.45, -1).normalize(), 0.5f, BACK_POLE);
+		}
+		Vec3 in = inward(a);
 		return new ArmPose(s.add(in.scale(0.30)).add(0, -0.10, -0.40), in.scale(0.4).add(0, -0.35, -1).normalize(), 0.5f,
 				in.scale(-0.5).add(0, 1, 0.2));
 	}
@@ -519,7 +574,7 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		Vec3 dir = a.subtract(shoulder);
 		dir = dir.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : dir.normalize();
 		Vec3 out = horizontal(shoulder.subtract(a));
-		return new ArmPose(a.subtract(dir.scale(JAW + 0.08)), dir, open, out.scale(0.5).add(0, 1, 0));
+		return new ArmPose(a.subtract(dir.scale(JAW + 0.08)), dir, open, isBack(shoulder) ? BACK_POLE : out.scale(0.5).add(0, 1, 0));
 	}
 
 	/** The bracing arm: jaws pressed to the wearer's side at the piece's height. */

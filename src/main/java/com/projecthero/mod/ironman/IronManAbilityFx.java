@@ -25,7 +25,7 @@ public final class IronManAbilityFx {
 	public static final int FLARE = 9;
 	public static final int MISSILES = 10;
 	public static final int ROCKET = 11;
-	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (the hand is picked 50/50 per shot, ability.RepulsorArm). */
+	/** v0.17.7 (user): {@link #REPULSOR} fired from the LEFT palm (hands alternate per shot, ability.RepulsorArm). */
 	public static final int REPULSOR_LEFT = 12;
 	/** v0.14.27 (agent C): the Shift+R repulsor dash ({@code IronManDash}). */
 	public static final int DASH = 20;
@@ -90,19 +90,59 @@ public final class IronManAbilityFx {
 	public static final int MK9_LASH = 126;
 	// v0.16.1: the Hulkbuster body's clips (client IronManHulkbusterAnimatable plays them while the full Mark 8 is worn);
 	// numbered 100+ (the body never uses the humanoid poses)
-	public static final int HB_PUNCH = 100;
-	public static final int HB_ROCKET_FIST = 101;
-	public static final int HB_PILE_DRIVER = 102;
-	public static final int HB_EARTHQUAKE = 103;
-	public static final int HB_GRAB = 104;
-	public static final int HB_GRAB_POUND = 105;
-	public static final int HB_GRAB_THROW = 106;
-	public static final int HB_CHEST_BEAM = 107;
-	public static final int HB_MISSILE_SWARM = 108;
-	public static final int HB_HYDRAULIC_BRACE = 109;
-	public static final int HB_REPLACEMENT_POD = 110;
-	/** v0.16.7 (user): both huge palms thrust out together, then the recoil (Palm Cannon). */
-	public static final int HB_PALM_CANNON = 111;
+	// v0.17.7 (user-approved Hulkbuster moveset, EraTwoHulkbusterMoves): the Hulkbuster body clips (client
+	// IronManHulkbusterAnimatable plays them while the full Mark 8 is worn); 360+ (the old comic-kit 100-111 are gone).
+	/** R Palm Repulsor from the right palm (palm_blast_r). */
+	public static final int HBM_PALM_R = 360;
+	/** R Palm Repulsor from the left palm (palm_blast_l). */
+	public static final int HBM_PALM_L = 361;
+	/** Shift+R held: both palms forward, charging (palm_cannon_charge, held). */
+	public static final int HBM_CANNON_CHARGE = 362;
+	/** Shift+R: the Palm Cannon blast and its recoil (palm_cannon_fire). */
+	public static final int HBM_CANNON_FIRE = 363;
+	/** G Hammer Combo: right jab (combo_jab_r). */
+	public static final int HBM_JAB_R = 364;
+	/** G Hammer Combo: left jab (combo_jab_l). */
+	public static final int HBM_JAB_L = 365;
+	/** G Hammer Combo: the overhead hammer-fist (combo_hammer). */
+	public static final int HBM_HAMMER = 366;
+	/** Shift+G: reach, the hand closes, the mob up by the shoulder (grab_seize, held). */
+	public static final int HBM_GRAB = 367;
+	/** Shift+G: holding the mob (grab_hold, loop). */
+	public static final int HBM_GRAB_HOLD = 368;
+	/** G while holding: the shoulder pound into the ground (grab_pound). */
+	public static final int HBM_POUND = 369;
+	/** G held while holding: the throw wind-up (throw_windup, held). */
+	public static final int HBM_THROW_WINDUP = 370;
+	/** G released: the throw (grab_throw). */
+	public static final int HBM_THROW = 371;
+	/** Z Ground Pound: both fists into the ground, the crouch and rise (ground_pound). */
+	public static final int HBM_GROUND_POUND = 372;
+	/** Shift+Z Missile Swarm: the shoulder pods open (missile_swarm). */
+	public static final int HBM_MISSILES = 373;
+	/** X Thruster Charge: the shoulder-first ram (thruster_charge, held). */
+	public static final int HBM_CHARGE = 374;
+	/** Shift+X: rocketing up (thruster_rise, held). */
+	public static final int HBM_SLAM_RISE = 375;
+	/** Shift+X: crashing down at the aim (thruster_dive, held). */
+	public static final int HBM_SLAM_DIVE = 376;
+	/** Ground Pound / Thruster Slam landing: the crouch and the rise (slam_land). */
+	public static final int HBM_SLAM_LAND = 377;
+	/** a part blowing off: the jolt (part_eject). */
+	public static final int HBM_EJECT = 378;
+	/** a replacement part docking (part_dock). */
+	public static final int HBM_DOCK = 379;
+	/** Shift+V Hydraulic Brace: arms crossed, feet planted (hydraulic_brace, held). */
+	public static final int HBM_BRACE = 380;
+	/** C tap Chest Mega-Beam: the plates open, the sweep (mega_beam). */
+	public static final int HBM_MEGA_BEAM = 381;
+	/** hold C: the Reactor Overload charge (overload_charge, held). */
+	public static final int HBM_OVERLOAD = 382;
+	public static final int HBM_LAST = 382;
+	/** Clip lengths (ticks) the server plays them for. */
+	public static final int HBM_PALM_TICKS = 12, HBM_CANNON_FIRE_TICKS = 16, HBM_JAB_TICKS = 14, HBM_HAMMER_TICKS = 24,
+			HBM_POUND_TICKS = 16, HBM_THROW_TICKS = 14, HBM_GROUND_POUND_TICKS = 30, HBM_MISSILES_TICKS = 40, HBM_SLAM_LAND_TICKS = 28,
+			HBM_EJECT_TICKS = 16, HBM_DOCK_TICKS = 30, HBM_MEGA_BEAM_TICKS = 90;
 	/** v0.16.7 (user): the heavy three-point superhero landing after a hard flight landing / big fall ({@code HulkbusterLanding}). */
 	public static final int HB_LAND_HEAVY = 112;
 	/** v0.16.7 (user): the light touchdown (a gentle hover landing) -- the knees soak it up. */
@@ -332,7 +372,7 @@ public final class IronManAbilityFx {
 
 	// v0.17.7 (user) Mk VI Suitcase moveset (ability.era1.EraTwoMk6Moves): an upgraded Mk III -- client IronManMk6Pose /
 	// IronManMk6Visuals / IronManMk6FirstPerson. Numbered 260+ to stay clear of every other pose id.
-	/** R: a sharp palm snap on the aim (right / left -- the hand is picked 50/50 per shot). */
+	/** R: a sharp palm snap on the aim (right / left -- hands alternate per shot). */
 	public static final int MK6_REPULSOR = 260;
 	public static final int MK6_REPULSOR_LEFT = 261;
 	/** Shift+R held: both palms forward together, spinning up (held). */
@@ -482,6 +522,40 @@ public final class IronManAbilityFx {
 		return anim >= MK8S_REPULSOR && anim <= MK8S_OVERLOAD_CHARGE;
 	}
 
+	// ---- v0.17.7 (user-approved) Mk IX Inferno moveset (ability.era1.EraTwoMk9Moves); client IronManInfernoPose. 340-350 (310-330 are
+	// the Mk VIII's). The Magma Fist / Molten Lash / Magma Bomb lob / Thermal Siphon / slam landing reuse MK9_* 120-126.
+	/** R Fire Blast: a palm thrust with a hard recoil (the left: {@link #MK9I_BLAST_LEFT}). */
+	public static final int MK9I_BLAST = 340;
+	public static final int MK9I_BLAST_LEFT = 341;
+	/** Shift+R Inferno Stream (held): the right forearm levelled like a flamethrower, the left hand bracing the elbow. */
+	public static final int MK9I_STREAM = 342;
+	/** Shift+Z Hellfire Nova (held while the tornado spins): arms spread low, palms up, the body turning. */
+	public static final int MK9I_NOVA_CHARGE = 343;
+	/** The Nova's explosion: everything thrown open, head back. */
+	public static final int MK9I_NOVA_BURST = 344;
+	/** X Afterburner: streamlined, arms swept back. */
+	public static final int MK9I_DASH = 345;
+	/** Shift+X Eruption Leap launch: arms down at the sides, palms blasting the ground. */
+	public static final int MK9I_LEAP = 346;
+	/** The Eruption Leap's slam (held while falling): both fists driven down overhead-first. */
+	public static final int MK9I_SLAM_DIVE = 347;
+	/** Shift+V Heat Dump: both palms pushed forward, venting steam. */
+	public static final int MK9I_STEAM = 348;
+	/** hold C: the Reactor Overload charge (drawn like the Mk I's). */
+	public static final int MK9I_OVERLOAD_CHARGE = 349;
+	/** (spare) */
+	public static final int MK9I_LAST = 350;
+	public static final int MK9I_SHOT_TICKS = 9;
+	public static final int MK9I_NOVA_BURST_TICKS = 18;
+	public static final int MK9I_DASH_TICKS = 10;
+	public static final int MK9I_LEAP_TICKS = 10;
+	public static final int MK9I_STEAM_TICKS = 14;
+
+	/** v0.17.7 (user): is {@code anim} one of the Mk IX Inferno moveset poses ({@link #MK9I_BLAST}..{@link #MK9I_LAST})? */
+	public static boolean isMkNineInfernoPose(int anim) {
+		return anim >= MK9I_BLAST && anim <= MK9I_LAST;
+	}
+
 	/** v0.17.7 (user): is {@code anim} one of the Mk I moveset poses ({@link #MK1_SMASH_WINDUP}..{@link #MK1_OVERLOAD_CHARGE})? */
 	public static boolean isMkOnePose(int anim) {
 		return anim >= MK1_SMASH_WINDUP && anim <= MK1_OVERLOAD_CHARGE;
@@ -495,18 +569,29 @@ public final class IronManAbilityFx {
 	/** v0.16.1: the Hulkbuster body clip name for a HB_* pose id, or null. */
 	public static String hulkbusterClip(int anim) {
 		return switch (anim) {
-			case HB_PUNCH -> "punch_combo";
-			case HB_ROCKET_FIST -> "rocket_fist";
-			case HB_PILE_DRIVER -> "pile_driver";
-			case HB_EARTHQUAKE -> "earthquake_stomp";
-			case HB_GRAB -> "grab";
-			case HB_GRAB_POUND -> "grab_pound";
-			case HB_GRAB_THROW -> "grab_throw";
-			case HB_CHEST_BEAM -> "chest_beam";
-			case HB_MISSILE_SWARM -> "missile_swarm";
-			case HB_HYDRAULIC_BRACE -> "hydraulic_brace";
-			case HB_REPLACEMENT_POD -> "replacement_pod";
-			case HB_PALM_CANNON -> "palm_cannon";
+			case HBM_PALM_R -> "palm_blast_r";
+			case HBM_PALM_L -> "palm_blast_l";
+			case HBM_CANNON_CHARGE -> "palm_cannon_charge";
+			case HBM_CANNON_FIRE -> "palm_cannon_fire";
+			case HBM_JAB_R -> "combo_jab_r";
+			case HBM_JAB_L -> "combo_jab_l";
+			case HBM_HAMMER -> "combo_hammer";
+			case HBM_GRAB -> "grab_seize";
+			case HBM_GRAB_HOLD -> "grab_hold";
+			case HBM_POUND -> "grab_pound";
+			case HBM_THROW_WINDUP -> "throw_windup";
+			case HBM_THROW -> "grab_throw";
+			case HBM_GROUND_POUND -> "ground_pound";
+			case HBM_MISSILES -> "missile_swarm";
+			case HBM_CHARGE -> "thruster_charge";
+			case HBM_SLAM_RISE -> "thruster_rise";
+			case HBM_SLAM_DIVE -> "thruster_dive";
+			case HBM_SLAM_LAND -> "slam_land";
+			case HBM_EJECT -> "part_eject";
+			case HBM_DOCK -> "part_dock";
+			case HBM_BRACE -> "hydraulic_brace";
+			case HBM_MEGA_BEAM -> "mega_beam";
+			case HBM_OVERLOAD -> "overload_charge";
 			case HB_LAND_HEAVY -> "superhero_land";
 			case HB_LAND_LIGHT -> "touchdown_land";
 			default -> null;

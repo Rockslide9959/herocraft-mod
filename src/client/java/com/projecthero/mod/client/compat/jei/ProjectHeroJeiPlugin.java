@@ -285,6 +285,29 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(space, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.wheel"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_vii.passives"));
+		// v0.17.7 (user): the Subdermal Micro-Repeaters gear
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.micro_repeaters"));
+		// v0.17.7 (user): the Mk IX Inferno's own moveset -- one info page for its four pieces
+		java.util.List<ItemStack> inferno = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+				inferno.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_9", t)));
+			}
+		}
+		registration.addItemStackInfo(inferno, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.heat"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.passives"));
+		// v0.17.7 (user-approved): the Hulkbuster's own moveset and its six parts / Veronica pods
+		java.util.List<ItemStack> buster = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+				buster.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_8", t)));
+			}
+		}
+		registration.addItemStackInfo(buster, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8.parts"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8.pods"));
 		// v0.17.7 (user, one armour system): every suit's armour, Resistance and integrity, read off its definition
 		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
 			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();

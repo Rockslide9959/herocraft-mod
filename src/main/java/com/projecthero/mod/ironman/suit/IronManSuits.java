@@ -255,10 +255,11 @@ public final class IronManSuits {
 	 * v0.16.7 (user) Era II stage 1: the Mk IX INFERNO -- the Nether suit. Charcoal plate, bronze trim, heat-sink fins;
 	 * fire and lava immunity while the full suit is worn and an orange jet. Flies like the Mk VIII Space; integrity /
 	 * absorb sit between the Mk VIII and the Hulkbuster. v0.16.7 (user): a real reactor now (1700, the Era I rules) on top of its heat sink. v0.16.7 (user) Era II stage 3: its kit
-	 * ({@code IronManComicKit} "mark_9", {@code IronManMark9}): fire blast / stream, magma fist / eruption, afterburner /
-	 * lava geyser, magma bomb / firestorm, heat dump / thermal siphon, the heat sink and lava swimming.
+	 * v0.17.7 (user-approved): its own moveset ({@code EraTwoMk9Moves}): Fire Blast / Inferno Stream, Magma Fist / Molten Lash, Magma
+	 * Bomb / Hellfire Nova, Afterburner / Eruption Leap, Thermal Siphon / Heat Dump, hold C Reactor Overload; the Heat bar / White-Hot,
+	 * Lava Diving and the Heat Shield.
 	 */
-	public static final IronManSuit MARK_9 = register(comicKit(IronManSuit.Builder.of("mark_9"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.16.7 (user): C = Thermal Siphon
+	public static final IronManSuit MARK_9 = register(comicKit(IronManSuit.Builder.of("mark_9"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C) // v0.17.7 (user): C = hold Reactor Overload
 			.tech(4, 9)
 			.maxIntegrity(1500f) // v0.17.7 (user, one armour system): Mk IX Inferno 1500 (was 3200, absorbed 55%); keeps its fire immunity
 			.resistance(2) // v0.17.7 (user): Resistance II with the full suit -- the only suit with II

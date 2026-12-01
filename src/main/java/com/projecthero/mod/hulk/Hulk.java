@@ -955,6 +955,14 @@ public final class Hulk {
 			if (player.isOnFire()) {
 				player.clearFire(); // fire does not touch him
 			}
+			// v0.17.7 (user): "give the hulk resistance 1 while transformed" -- a short, quiet refresh, so it lapses on its own within
+			// 2 s of changing back; a stronger Resistance from elsewhere is left alone
+			if (player.tickCount % 10 == 0) {
+				MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+				if (res == null || (res.getAmplifier() <= HulkConfig.TRANSFORMED_RESISTANCE_LEVEL && res.getDuration() < 30)) {
+					player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, HulkConfig.TRANSFORMED_RESISTANCE_LEVEL, true, false, true));
+				}
+			}
 			if (player.tickCount % 5 == 0) {
 				bounceArmour(player);
 			}

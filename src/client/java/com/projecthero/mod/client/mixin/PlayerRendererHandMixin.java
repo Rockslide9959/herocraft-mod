@@ -81,6 +81,9 @@ public abstract class PlayerRendererHandMixin {
 		// v0.16.7 (user): the Mk VII Silver Centurion's blade on the first-person arm
 		com.projecthero.mod.client.ironman.CenturionBladeLayer.renderFirstPerson(pose, buffers, light, player, arm,
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		// v0.17.7 (user): Micro-Repeaters call -- the shoulder / gauntlet parts building onto your own arm
+		com.projecthero.mod.client.ironman.MicroRepeaterClient.renderFirstPersonArm(pose, buffers, light, player, arm,
+				arm == ((PlayerRenderer) (Object) this).getModel().rightArm);
 		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
 		if (!(chest.getItem() instanceof SuperheroArmorItem piece)) {
 			return;

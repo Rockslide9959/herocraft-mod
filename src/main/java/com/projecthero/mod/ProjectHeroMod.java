@@ -85,7 +85,6 @@ public class ProjectHeroMod implements ModInitializer {
 		ModItems.initialize();
 		com.projecthero.mod.saiyan.SaiyanSounds.initialize(); // v0.17.3: the Saiyan power's synthesised sounds
 		IronManItems.initialize();
-		com.projecthero.mod.ironman.ability.IronManMark9.initialize(); // v0.16.7 Era II: the Mk IX Inferno heat sink / bombs tick
 		com.projecthero.mod.ironman.ability.IronManCenturionBlades.initialize(); // v0.16.7 (user): the Mk VII blades' melee sweep
 		com.projecthero.mod.ironman.ability.era1.IronManEraOne.initialize(); // v0.16.7 Era I: the moves' ticks + hooks register at startup
 		com.projecthero.mod.ironman.IronManThrusterParticles.register(); // v0.16.7 (user): repulsor thrust / air-jet puffs
@@ -97,6 +96,7 @@ public class ProjectHeroMod implements ModInitializer {
 		IronManEntityTypes.initialize();
 		com.projecthero.mod.ironman.drone.IronManDrones.initialize(); // v0.14.29 agent E: Remote Pilot
 		com.projecthero.mod.ironman.gear.StarkGear.initialize(); // v0.15.1: Stark Glasses / Stark Gear slot
+		com.projecthero.mod.ironman.suit.MicroRepeaterCall.initialize(); // v0.17.7 (user): Subdermal Micro-Repeaters call safety
 		com.projecthero.mod.ironman.suit.IronManManualSuitUp.initialize(); // v0.15.11: hand-built suit-up safety hooks
 		com.projecthero.mod.ironman.suit.PortableDeploy.initialize(); // v0.16.7 (user) Era II: portable-form safety hooks
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.initialize(); // v0.17.7 (user): Mk VIII / Mk IX Sentry Mode hold

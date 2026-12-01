@@ -1,6 +1,7 @@
 // v0.16.7 icons: hand-drawn 16x16 Iron Man armour item sprites (vanilla armour-icon silhouettes,
 // top-left light, 1 px dark outline) for every suit, plus the two creative-tab icon items.
-// Run from anywhere:  node scratchpad/icons_v0167.js   -> writes textures/item/*.png + the preview sheet.
+// Run from anywhere:  node scratchpad/icons_v0167.js   -> writes the two tab icons + the preview sheet.
+// v0.17.7: the SUIT icons now come from scratchpad/v0177/im_suit_icons.js (cut from each suit's armour texture).
 //
 // Templates are 16 strings of 16 chars. Each char is a ROLE, the suit palette maps roles to colours:
 //   .        transparent
@@ -376,7 +377,10 @@ icons.push({ name: 'tab_icon_iron_man', label: 'TAB', piece: 'iron man', im: tab
 icons.push({ name: 'tab_icon_superheroes', label: 'TAB', piece: 'heroes', im: tabHero });
 
 if (!process.argv.includes('--preview-only')) {
-	for (const ic of icons) fs.writeFileSync(path.join(OUT, ic.name + '.png'), k.encode(16, 16, ic.im.px));
+	// v0.17.7: the suit icons are cut from the armour textures now (scratchpad/v0177/im_suit_icons.js); this script only writes the
+	// two creative-tab icons unless --old-suit-icons is passed (which would put the stale hand-drawn palettes back)
+	const oldSuits = process.argv.includes('--old-suit-icons');
+	for (const ic of icons) if (oldSuits || ic.name.startsWith('tab_icon_')) fs.writeFileSync(path.join(OUT, ic.name + '.png'), k.encode(16, 16, ic.im.px));
 	console.log('wrote', icons.length, 'icons to', OUT);
 }
 

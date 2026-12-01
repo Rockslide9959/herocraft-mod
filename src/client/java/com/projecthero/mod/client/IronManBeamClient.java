@@ -76,6 +76,18 @@ public final class IronManBeamClient {
 			}
 			return;
 		}
+		// v0.17.7 (user) Mk IX Inferno: the Fire Blast bolt (36) and the held Inferno Stream (37, hidden while a beam clash draws it);
+		// drawn whole by IronManAbilityVisuals, a few flames where they land
+		if (beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.BEAM_BLAST
+				|| beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.BEAM_STREAM) {
+			boolean held = beam.kind() == com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.BEAM_STREAM;
+			if (held && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+				return;
+			}
+			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());
+			level.addParticle(ParticleTypes.FLAME, beam.end().x, beam.end().y, beam.end().z, 0, 0.02, 0);
+			return;
+		}
 		if (beam.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.BEAM_TRI) {
 			// v0.17.7 (user) Mk VII Tri-Beam: drawn whole by IronManMk7Visuals, a few sparks where it lands
 			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());

@@ -316,8 +316,9 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		GantryTimeline.Plan plan = g.plan();
 		h.assertTrue(plan.mask() == 15 && plan.total() == GantryTimeline.FULL.total(), "a full suit plays the full plan");
 		h.onEachTick(() -> assertEachOnce(h, p, "every tick", rack));
-		// v0.15.5: the chest first (its top half is the first part on), then the boots, the leggings, the helmet
-		int[] order = { 1, 3, 2, 0 };
+		// v0.15.5: the chest first (its top half is the first part on); v0.17.7 (three arms): then the leggings (the rear arm),
+		// the boots, the helmet
+		int[] order = { 1, 2, 3, 0 };
 		for (int i = 0; i < 4; i++) {
 			final int k = i;
 			final int idx = order[i];
@@ -365,8 +366,8 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.assertFalse(IronManDamage.suitUpImmune(p), "taking a suit off gives no immunity");
 		h.onEachTick(() -> assertEachOnce(h, p, "every tick", rack));
 		GantryTimeline.Plan plan = centre(h).plan();
-		// v0.15.5: the putting-on order backwards -- helmet, leggings, boots, and the chest last
-		int[] order = { 0, 2, 3, 1 };
+		// v0.15.5: the putting-on order backwards -- v0.17.7 (three arms): helmet, boots, leggings, and the chest last
+		int[] order = { 0, 3, 2, 1 };
 		for (int i = 0; i < 4; i++) {
 			final int left = 3 - i;
 			final int idx = order[i];
@@ -414,13 +415,13 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		standOn(h, p, CENTRE);
 		IronManSuitPlatformBlockEntity rack = platform(h, p, PLATFORM, true);
 		h.assertTrue(StarkGantry.beginEquip(p, h.absolutePos(PLATFORM)), "the gantry starts");
-		int at = GantryTimeline.FULL.equipTick(GantryTimeline.FEET) + 3; // chestplate + boots on
+		int at = GantryTimeline.FULL.equipTick(GantryTimeline.FEET) + 3; // v0.17.7: chestplate + leggings + boots on
 		h.runAfterDelay(at, () -> leave(h, p));
 		h.runAfterDelay(at + 4, () -> {
 			h.assertFalse(centre(h).running(), "the gantry stops when its wearer leaves");
 			h.assertTrue(centre(h).bufferEmpty(), "nothing is left in the floor");
-			h.assertTrue(worn(p) == 2, "chestplate + boots stay on the player, got " + worn(p));
-			h.assertTrue(racked(rack) == 2, "leggings + helmet are back on the platform, got " + racked(rack));
+			h.assertTrue(worn(p) == 3, "chestplate + leggings + boots stay on the player, got " + worn(p));
+			h.assertTrue(racked(rack) == 1, "the helmet is back on the platform, got " + racked(rack));
 			assertEachOnce(h, p, "after the logout", rack);
 			h.assertFalse(anyTileOpen(h), "the floor shut");
 			h.succeed();
@@ -453,13 +454,13 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		IronManSuitPlatformBlockEntity rack = platform(h, p, PLATFORM, false);
 		h.assertTrue(StarkGantry.beginUnequip(p), "the gantry starts");
 		h.onEachTick(() -> assertEachOnce(h, p, "every tick", rack));
-		int at = GantryTimeline.FULL.removeTick(GantryTimeline.LEGS) + 3; // helmet + leggings off
+		int at = GantryTimeline.FULL.removeTick(GantryTimeline.FEET) + 3; // v0.17.7: helmet + boots off
 		h.runAfterDelay(at, () -> p.setShiftKeyDown(true));
 		h.runAfterDelay(at + 4, () -> {
 			p.setShiftKeyDown(false);
 			assertReleased(h, p);
-			h.assertTrue(worn(p) == 2, "chestplate + boots stay on, got " + worn(p));
-			h.assertTrue(racked(rack) == 2, "helmet + leggings are racked, got " + racked(rack));
+			h.assertTrue(worn(p) == 2, "chestplate + leggings stay on, got " + worn(p));
+			h.assertTrue(racked(rack) == 2, "helmet + boots are racked, got " + racked(rack));
 			h.assertFalse(IronManFaceplate.isOpen(p), "no faceplate left open");
 			leave(h, p);
 			h.succeed();
@@ -550,8 +551,12 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		int face = hydro.indexOf(GantryTimeline.FACEPLATE);
 		int dome = hydro.indexOf(GantryTimeline.DOME);
 		// putting on: helmet, then the faceplate 1 s later, then the dome 1 s after that
+		// v0.17.7: the rear arm fits the helmet, a side arm the faceplate a beat later, then the rear arm the dome once it is free
 		h.assertTrue(hydro.fitTick(face) - hydro.fitTick(helmet) == GantryTimeline.PIECE_GAP
-				&& hydro.fitTick(dome) - hydro.fitTick(face) == GantryTimeline.PIECE_GAP, "helmet -> faceplate -> dome, 1 s apart");
+				&& hydro.fitTick(dome) - hydro.fitTick(face) >= GantryTimeline.PIECE_GAP
+				&& hydro.fitTick(dome) - hydro.fitTick(face) <= 2 * GantryTimeline.PIECE_GAP, "helmet -> faceplate -> dome, a beat apart");
+		h.assertTrue(hydro.arm(helmet) == GantryTimeline.ARM_BACK && hydro.arm(dome) == GantryTimeline.ARM_BACK
+				&& hydro.arm(face) != GantryTimeline.ARM_BACK, "the rear arm works the helmet and dome, a side arm the faceplate");
 		h.assertTrue(hydro.appear(GantryTimeline.DOME, 0f) > hydro.appear(GantryTimeline.FACEPLATE, 1f)
 				&& hydro.appear(GantryTimeline.FACEPLATE, 0f) > hydro.appear(GantryTimeline.HELMET, 1f), "no dome texel before the faceplate is on");
 		h.assertTrue(hydro.begin(dome) > hydro.begin(face) && hydro.begin(dome) + hydro.length(dome) <= hydro.total() - GantryTimeline.OUTRO,
@@ -566,14 +571,15 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.assertTrue(GantryTimeline.faceplateOn(hydro, GantryTimeline.frame(false, mid, hydro))
 				&& !GantryTimeline.faceplateOn(hydro, GantryTimeline.frame(false, faceOff + 1, hydro)),
 				"between the dome and the faceplate coming off the visor is still live");
-		h.assertTrue(total == GantryTimeline.FULL.total() + GantryTimeline.PIECE_GAP, "the dome adds one 1 s beat");
+		h.assertTrue(total > GantryTimeline.FULL.total() && total - GantryTimeline.FULL.total() <= 2 * GantryTimeline.PIECE_GAP,
+				"the dome adds under a second, got " + (total - GantryTimeline.FULL.total()));
 		// every domed plan: an arm never works two parts at once
 		for (int mask = 1; mask < 16; mask++) {
 			GantryTimeline.Plan pl = GantryTimeline.plan(mask, true);
 			h.assertTrue(((mask & 1) != 0) == (pl.indexOf(GantryTimeline.DOME) >= 0), "plan " + mask + ": a dome only with a helmet");
 			for (int a = 0; a < pl.count(); a++) {
 				for (int b = 0; b < pl.count(); b++) {
-					if (a != b && GantryTimeline.carried(pl.stage(a)) && GantryTimeline.carried(pl.stage(b)) && pl.rightArm(a) == pl.rightArm(b)
+					if (a != b && GantryTimeline.carried(pl.stage(a)) && GantryTimeline.carried(pl.stage(b)) && pl.arm(a) == pl.arm(b)
 							&& pl.begin(a) < pl.begin(b)) {
 						h.assertTrue(pl.end(a) <= pl.begin(b) && pl.fitTick(a) < pl.begin(b), "domed plan " + mask + ": arm overlap");
 					}
@@ -617,13 +623,16 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		GantryTimeline.Plan full = GantryTimeline.FULL;
 		// v0.17.7: every part but the Mk IV Hydro's glass dome (GantryTimeline.DOME, only in a domed plan)
 		h.assertTrue(full.count() == GantryTimeline.STAGES - 1 && full.indexOf(GantryTimeline.DOME) < 0, "a full suit has every part");
-		h.assertTrue(full.total() >= 220 && full.total() <= 290, "v0.15.9: about 12.5 s, got " + full.total());
-		// v0.15.8, user request: chest, +1 s a gauntlet, +1 s the other (v0.15.9: was 0.2 s), +1 s a boot, +1 s the other, +1 s the leggings,
-		// +1 s the helmet, +1 s the faceplate -- the builds run alongside at their own speed
-		int[][] beat = { { GantryTimeline.TORSO_TOP, GantryTimeline.R_GAUNTLET, 20 }, { GantryTimeline.R_GAUNTLET, GantryTimeline.L_GAUNTLET, 20 },
-				{ GantryTimeline.L_GAUNTLET, GantryTimeline.R_BOOT, 20 }, { GantryTimeline.R_BOOT, GantryTimeline.L_BOOT, 20 },
-				{ GantryTimeline.L_BOOT, GantryTimeline.THIGH_TOP, 20 }, { GantryTimeline.THIGH_TOP, GantryTimeline.HELMET, 20 },
-				{ GantryTimeline.HELMET, GantryTimeline.FACEPLATE, 20 } };
+		// v0.17.7, user request ("add a third arm ... so thats its a bit faster"): 12.5 s (250 ticks) with two arms -> about
+		// 8.8 s with three, 25-35 % shorter
+		h.assertTrue(full.total() >= 160 && full.total() <= 190 && full.total() <= 250 * 0.75f, "v0.17.7: about 8.8 s, got " + full.total());
+		// v0.17.7: the rear arm's parts woven between the side arms' -- chest, +0.5 s a gauntlet, +0.4 s the other (riding up
+		// the elevator beside it), +0.5 s the leggings, +0.5 s a boot, +0.4 s the other, +0.5 s the helmet, +0.5 s the faceplate;
+		// the builds run alongside at their own speed
+		int[][] beat = { { GantryTimeline.TORSO_TOP, GantryTimeline.R_GAUNTLET, 10 }, { GantryTimeline.R_GAUNTLET, GantryTimeline.L_GAUNTLET, 8 },
+				{ GantryTimeline.L_GAUNTLET, GantryTimeline.THIGH_TOP, 10 }, { GantryTimeline.THIGH_TOP, GantryTimeline.R_BOOT, 10 },
+				{ GantryTimeline.R_BOOT, GantryTimeline.L_BOOT, 8 }, { GantryTimeline.L_BOOT, GantryTimeline.HELMET, 10 },
+				{ GantryTimeline.HELMET, GantryTimeline.FACEPLATE, 10 } };
 		for (int[] b : beat) {
 			int gap = full.fitTick(full.indexOf(b[1])) - full.fitTick(full.indexOf(b[0]));
 			h.assertTrue(gap == b[2], "stage " + b[1] + " goes on " + b[2] + " ticks after " + b[0] + ", got " + gap);
@@ -636,13 +645,28 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.assertTrue(GantryTimeline.CARRY == 30, "original arm speed");
 		h.assertTrue(full.rightArm(full.indexOf(GantryTimeline.R_GAUNTLET)) && !full.rightArm(full.indexOf(GantryTimeline.L_GAUNTLET))
 				&& full.rightArm(full.indexOf(GantryTimeline.R_BOOT)) && !full.rightArm(full.indexOf(GantryTimeline.L_BOOT)), "each side its own arm");
+		// v0.17.7: the rear arm takes what it can reach from behind; the faceplate stays with a side arm
+		for (int s : new int[] { GantryTimeline.TORSO_TOP, GantryTimeline.THIGH_TOP, GantryTimeline.HELMET }) {
+			h.assertTrue(full.arm(full.indexOf(s)) == GantryTimeline.ARM_BACK && full.rear(full.indexOf(s)), "stage " + s + " on the rear arm");
+		}
+		h.assertTrue(full.arm(full.indexOf(GantryTimeline.FACEPLATE)) != GantryTimeline.ARM_BACK
+				&& full.arm(full.indexOf(GantryTimeline.TORSO_BOTTOM)) == -1, "the faceplate on a side arm; a build on no arm");
+		// v0.17.7: two lifts -- a lift's parts set off at least one elevator cycle apart (a pair rides up together)
+		for (int a = 0; a < full.count(); a++) {
+			for (int b = 0; b < full.count(); b++) {
+				if (a != b && full.arm(a) >= 0 && full.arm(b) >= 0 && full.rear(a) == full.rear(b) && full.begin(a) < full.begin(b)
+						&& full.partner(a) != b) {
+					h.assertTrue(full.begin(b) - full.begin(a) >= GantryTimeline.LIFT_CYCLE, "lift cycle between entries " + a + " and " + b);
+				}
+			}
+		}
 		for (int mask = 1; mask < 16; mask++) {
 			GantryTimeline.Plan pl = GantryTimeline.plan(mask);
 			for (int a = 0; a < pl.count(); a++) {
 				for (int b = 0; b < pl.count(); b++) {
 					int sa = pl.stage(a);
 					int sb = pl.stage(b);
-					if (a != b && GantryTimeline.carried(sa) && GantryTimeline.carried(sb) && pl.rightArm(a) == pl.rightArm(b)
+					if (a != b && GantryTimeline.carried(sa) && GantryTimeline.carried(sb) && pl.arm(a) == pl.arm(b)
 							&& pl.begin(a) < pl.begin(b)) {
 						h.assertTrue(pl.end(a) <= pl.begin(b) && pl.fitTick(a) < pl.begin(b),
 								"plan " + mask + ": arm overlap between stages " + sa + " and " + sb);
@@ -650,10 +674,10 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 				}
 			}
 		}
-		// v0.15.9, user request: a pair's second part goes on 1 s after the first too, so each rides up the elevator alone, centred
-		h.assertTrue(full.padX(full.indexOf(GantryTimeline.R_GAUNTLET)) == 0 && full.padX(full.indexOf(GantryTimeline.L_GAUNTLET)) == 0
-				&& !full.ridesWithPartner(full.indexOf(GantryTimeline.R_BOOT)) && full.padX(full.indexOf(GantryTimeline.HELMET)) == 0,
-				"every part rides the pad alone");
+		// v0.17.7: on the three-arm beat a gauntlet / boot pair rides up the elevator side by side again; the rest ride alone
+		h.assertTrue(full.padX(full.indexOf(GantryTimeline.R_GAUNTLET)) > 0 && full.padX(full.indexOf(GantryTimeline.L_GAUNTLET)) < 0
+				&& full.ridesWithPartner(full.indexOf(GantryTimeline.R_BOOT)) && full.padX(full.indexOf(GantryTimeline.HELMET)) == 0,
+				"a pair rides the pad together");
 		h.assertTrue(full.indexOf(GantryTimeline.L_BOOT) == full.indexOf(GantryTimeline.R_BOOT) + 1
 				&& full.removeTick(GantryTimeline.FEET) > full.total() - full.fitTick(full.indexOf(GantryTimeline.L_BOOT)),
 				"one boot at a time: right then left on, left then right off");

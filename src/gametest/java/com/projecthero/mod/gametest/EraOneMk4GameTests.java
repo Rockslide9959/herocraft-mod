@@ -442,7 +442,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 		near(h, lost(t), EraOneMk4Moves.AIR_BLAST_DAMAGE, "Repulsor Blast (air)");
 		h.assertTrue(t.getDeltaMovement().z > 0.5, "knocked back, got " + t.getDeltaMovement());
 		near(h, IronManEnergy.energy(p, MK4), e0 - 8f, "8 energy");
-		h.assertTrue(com.projecthero.mod.ironman.ability.RepulsorArm.lastLeft(p) != null, "a random hand");
+		h.assertTrue(com.projecthero.mod.ironman.ability.RepulsorArm.lastLeft(p) != null, "a hand (right or left, alternating)");
 		h.assertFalse(TonyStark.abilityReady(p, MK4, EraOneMk4Moves.AIR_BLAST_ID), "1 s cooldown");
 		leave(h, p);
 		h.succeed();

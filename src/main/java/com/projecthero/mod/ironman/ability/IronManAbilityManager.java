@@ -111,6 +111,9 @@ public final class IronManAbilityManager {
 		if (!pressed) {
 			return;
 		}
+		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.IronManSuitCall.repeaterKey(player)) {
+			return; // v0.17.7 (user): Micro-Repeaters worn -- C calls your sentry back / opens the picker, Shift+C always the picker
+		}
 		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player)) {
 			return; // v0.17.7 (user): your Silver Centurion sentry nearby -- C cycles Stay / Defense / Follow, Sneak+C calls it back in
 		}

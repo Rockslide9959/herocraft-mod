@@ -68,7 +68,7 @@ public final class SpaceHud {
 		Vec3 pos = p.getEyePosition(pt);
 		SpaceBodies.Body near = SpaceBodies.nearest(pos, t);
 		if (near != null) {
-			double d = SpaceMath.distanceToSurface(pos, near.centre(t), near.landable() ? near.atmosphere() : near.atmosphere());
+			double d = SpaceBodies.cubeDistance(near, pos, t, near.atmosphere()); // to its landing (or storm) cube
 			String s = Component.translatable("hud.projecthero.space.nearest", Component.translatable(near.langKey()), distance(d)).getString();
 			g.drawString(font, fit(font, s), 4, 15, 0xFF000000 | near.colour(), true);
 		}

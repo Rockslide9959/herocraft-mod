@@ -34,6 +34,9 @@ public final class EraOneMk34Access {
 
 	// ------------------------------------------------------------------ IronManComicFx
 
+	/** v0.17.7: the shared beam kinds the Hulkbuster moveset draws with (IronManComicFx is package-private). */
+	public static final int BEAM_MEGA = IronManComicFx.BEAM_MEGA, BEAM_PALM_CANNON = IronManComicFx.BEAM_PALM_CANNON;
+
 	public static ServerLevel level(ServerPlayer p) {
 		return IronManComicFx.level(p);
 	}
@@ -92,6 +95,11 @@ public final class EraOneMk34Access {
 
 	public static boolean hit(ServerPlayer p, LivingEntity e, float damage) {
 		return IronManComicFx.hit(p, e, damage);
+	}
+
+	/** v0.17.7 (user) Mk IX: a fire hit that also sets it burning for {@code fireTicks} (never the owner / squad / pets). */
+	public static boolean burn(ServerPlayer p, LivingEntity e, float damage, int fireTicks) {
+		return IronManComicFx.burn(p, e, damage, fireTicks);
 	}
 
 	public static void shove(LivingEntity e, Vec3 from, double strength, double up) {
