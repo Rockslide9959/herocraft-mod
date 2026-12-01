@@ -796,6 +796,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 						Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part)), secs).withStyle(ChatFormatting.AQUA), true);
 			}
 		}
+		if (t == launch) {
+			// replace the "1 s" countdown on the action bar (it would otherwise linger ~3 s while vanilla fades it)
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.launched",
+					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
+		}
 		// (v0.17.7 (user): the old piece is ejected 2.5 s after the call by the Uplink itself -- even if this pod is shot down)
 		if (t == com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH - 4) {
 			com.projecthero.mod.ironman.IronManAbilityFx.play(owner, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK_TICKS);

@@ -2279,6 +2279,7 @@
   "message.projecthero.ironman.hb_pod.part_inbound": "Veronica: new %s inbound (%s pods left)",
   "message.projecthero.ironman.hb_pod.part_docked": "%s replaced",
   "message.projecthero.ironman.hb_pod.countdown": "Veronica: new %s launching in %s s -- protect the pod",
+  "message.projecthero.ironman.hb_pod.launched": "New %s away -- building on",
   "message.projecthero.ironman.hb_pod.destroyed": "The Veronica pod was destroyed: no new %s",
   "message.projecthero.ironman.hbm.brace": "Hydraulic Brace: feet planted",
   "message.projecthero.ironman.hbm.no_target": "Nothing in reach to grab",
