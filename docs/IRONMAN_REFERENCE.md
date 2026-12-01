@@ -4775,3 +4775,24 @@ while the Unibeam charges / fires, Z washed red + VENT while locked. **I page / 
 under V, the C taps; Guidebook paragraph `projecthero.guide.iron_man.comic.armoury`. **JEI:** the Mk VI / VII / VIII / IX info pages.
 
 **Tests:** `IronManUnifiedKitGameTests`.
+
+### Follow-ups (user): repulsors light oil, Mk 7 Shoulder Miniguns
+
+* **Oil catches from energy shots** (user: "firing a repulsor blast at the oil slick should ignite the oil"): `EraOneMk3Moves.igniteOil(level,
+  shooter, from, to, hit)` (public; the old Mk III repulsor's ignite-along + ignite-under, now taking the level so sentries work). Hooked
+  into the shared beam helper `IronManComicFx.beam` (every Repulsor Blast / Barrage shot / Unibeam damage tick of every suit, the
+  Hulkbuster's beams, the Repulsor Flash path not included as it is a cone), the Charged Repulsor (both palms), the Wrist Lasers (each
+  pulse) and the sentries' shots (`IronManSentryEntity`). Any unlit puddle the shot crosses, or that the mob it hits stands in, catches:
+  one explosion where it first meets the oil (credited to the shooter), then the existing spread to touching puddles (`OIL_SPREAD_TICKS`
+  later each), burning (owner included) and burn-out. Other players' suits use the same helpers. Fire still lights it too.
+* **Shoulder Miniguns** (`imw_shoulder_miniguns`, Mk 7 only -- the Mk 9 keeps "the Mk 7's weapons minus the blades" as first asked; one
+  list entry to add it): hold V -- 8 ticks of spin-up, then a round every 2 ticks from alternating shoulders (10 a second), hitscan
+  with 2.5 deg spread, range 36, **3 damage a round (30 a second sustained**; the Mk 7 Wrist Lasers are 32, its Unibeam 34), heat vent
+  +5 a second (20 s straight to full; locked at 100 like the rest), 6 energy a second, no cooldown. Projectiles, not a beam: no
+  BeamClash; bullets don't light oil. Yellow dust tracers, a muzzle flame, the existing `ironman_minigun_spin / fire / stop` sounds,
+  the held "shoulders squared" pose. Drawn on the shoulders while picked (`client/ironman/ShoulderMinigunLayer`, every viewer): a silver
+  housing with a red stripe and a six-barrel cluster that spins up off the synced `ua_minigun` tick, the muzzles flashing while firing.
+  HUD: V lit + GUNS tag while firing.
+* **Tests** (`IronManUnifiedKitGameTests`): `repulsorsAndLasersIgniteOil` (Mk 2 / Mk 6 / Mk 9 repulsor + Mk 6 lasers),
+  `mk7ShoulderMinigunsSpinUpFireAndHeatTheVent` (spin-up, vent step, ~10 x 3 a second, release). Films in
+  `docs/screenshots/v0177/im_unified/` (`oil_*`, `mk7_shoulder_miniguns_*`); harness `scratchpad/OilMinigunFilmHarness.v0177.java.txt`.

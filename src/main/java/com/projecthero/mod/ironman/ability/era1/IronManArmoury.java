@@ -83,6 +83,8 @@ public final class IronManArmoury {
 	public static final String SHIELD_BROKEN_KEY = "ua_shield_broken";
 	public static final String LASERS_KEY = "ua_lasers";
 	public static final String TAP_KEY = "ua_power_tap";
+	/** The tick the shoulder miniguns started spinning (absent = idle): the client spins the barrels off it. */
+	public static final String MINIGUN_KEY = "ua_minigun";
 	/** The S2C wheel payload prefix ({@code "armoury:<suit>"}). */
 	public static final String OPEN_WHEEL = "armoury";
 
@@ -118,6 +120,10 @@ public final class IronManArmoury {
 		boolean wheelOpened;
 		boolean lasers;
 		long lasersStart;
+		// the shoulder miniguns (Mk 7)
+		boolean minigun;
+		long minigunStart;
+		boolean minigunLeft;
 		// the energy shield
 		boolean shieldUp;
 		float shieldHp = -1f;
@@ -305,6 +311,11 @@ public final class IronManArmoury {
 		return flag(state, suitId, LASERS_KEY) != 0L;
 	}
 
+	/** The tick the shoulder miniguns started spinning, or 0. */
+	public static long minigunSynced(TonyStarkState state, String suitId) {
+		return flag(state, suitId, MINIGUN_KEY);
+	}
+
 	public static long tapSynced(TonyStarkState state, String suitId) {
 		return flag(state, suitId, TAP_KEY);
 	}
@@ -436,6 +447,7 @@ public final class IronManArmoury {
 				end = EraOneMk34Access.centre(hits.get(hits.size() - 1));
 			}
 			EraOneMk34Access.broadcastBeam(p, from, end, EraOneMk34Access.BEAM_CHARGED);
+			EraOneMk3Moves.igniteOil(level, p, from, end, hits.isEmpty() ? null : hits.get(0)); // v0.17.7 (user): oil catches
 			for (LivingEntity e : hits) {
 				if (EraOneMk34Access.hit(p, e, dmg)) {
 					double k = scale >= 0.999f ? ArmourySpec.CHARGED_KNOCK : ArmourySpec.CHARGED_KNOCK * scale;
@@ -692,6 +704,7 @@ public final class IronManArmoury {
 			cooldown(p, spec, spec.unibeamId(), spec.unibeamCooldown());
 		}
 		stopLasers(p, spec, s);
+		stopMinigun(p, spec, s);
 		s.ventLocked = true;
 		syncKey(p, spec.suit(), VENT_LOCK_KEY, Long.MAX_VALUE);
 		ServerLevel level = EraOneMk34Access.level(p);
@@ -705,7 +718,7 @@ public final class IronManArmoury {
 	}
 
 	private static void tickVent(ServerPlayer p, ArmourySpec.Spec spec, S s, long now) {
-		boolean filling = s.ubPhase == 2 && spec.unibeam() == ArmourySpec.UnibeamKind.VENTED || s.lasers;
+		boolean filling = s.ubPhase == 2 && spec.unibeam() == ArmourySpec.UnibeamKind.VENTED || s.lasers || s.minigun;
 		if (filling || s.vent <= 0f && !s.ventLocked) {
 			return;
 		}
@@ -823,6 +836,7 @@ public final class IronManArmoury {
 				}
 			}
 			case ArmourySpec.W_LASERS -> stopLasers(p, spec, s);
+			case ArmourySpec.W_MINIGUNS -> stopMinigun(p, spec, s);
 			case ArmourySpec.W_OIL -> EraOneMk3Moves.oilKey(p, false);
 			case ArmourySpec.W_TRACTOR -> EraOneMk4Moves.tractorThrow(p, 0.0);
 			case ArmourySpec.W_BLADES -> {
@@ -905,6 +919,18 @@ public final class IronManArmoury {
 					s.lasersStart = p.level().getGameTime();
 					syncKey(p, spec.suit(), LASERS_KEY, Long.MAX_VALUE);
 					IronManSounds.play(p, IronManSounds.LASER_START, 0.8f, 1.3f);
+				}
+			}
+			case ArmourySpec.W_MINIGUNS -> {
+				if (!pressed) {
+					stopMinigun(p, spec, s);
+				} else if (s.ventLocked) {
+					say(p, "vent_locked", Math.round(s.vent));
+				} else if (IronManEraOne.canPayAmount(p, suit, 0f)) {
+					s.minigun = true;
+					s.minigunStart = p.level().getGameTime();
+					syncKey(p, spec.suit(), MINIGUN_KEY, s.minigunStart);
+					EraOneMk34Access.sound(p, IronManSounds.MINIGUN_SPIN, 0.9f, 1.0f);
 				}
 			}
 			case ArmourySpec.W_ROCKETS -> {
@@ -1031,6 +1057,7 @@ public final class IronManArmoury {
 		Vec3 end = from.add(dir.scale(EraOneMk34Access.wallDistance(p, from, dir, ArmourySpec.LASER_RANGE)));
 		if (age % ArmourySpec.LASER_PULSE_TICKS == 0) {
 			ServerLevel level = EraOneMk34Access.level(p);
+			EraOneMk3Moves.igniteOil(level, p, from, end, null); // v0.17.7 (user): the lasers light oil too
 			for (LivingEntity e : EraOneMk34Access.along(p, from, end, EraTwoMk6Moves.LASER_WIDTH)) {
 				EraOneMk34Access.hit(p, e, spec.laserDamage());
 				Vec3 c = EraOneMk34Access.centre(e);
@@ -1050,6 +1077,86 @@ public final class IronManArmoury {
 	public static boolean lasering(ServerPlayer p) {
 		S s = peek(p);
 		return s != null && s.lasers;
+	}
+
+	// ---- Shoulder Miniguns (Mk 7)
+
+	private static void stopMinigun(ServerPlayer p, ArmourySpec.Spec spec, S s) {
+		if (s.minigun) {
+			s.minigun = false;
+			syncKey(p, spec.suit(), MINIGUN_KEY, null);
+			EraOneMk34Access.sound(p, IronManSounds.MINIGUN_STOP, 0.8f, 1.0f);
+		}
+	}
+
+	/** Where a shoulder minigun's muzzle is (left or right shoulder, forward along the look). */
+	public static Vec3 minigunMuzzle(ServerPlayer p, boolean left) {
+		Vec3 look = p.getLookAngle();
+		double sc = p.getScale();
+		Vec3 side = EraOneMk34Access.rightOf(p, look).scale((left ? -0.42 : 0.42) * sc);
+		return p.position().add(0, p.getBbHeight() * 0.84, 0).add(side).add(look.scale(0.55 * sc));
+	}
+
+	private static void tickMinigun(ServerPlayer p, ArmourySpec.Spec spec, S s, long now) {
+		if (!s.minigun) {
+			return;
+		}
+		long age = now - s.minigunStart;
+		if (age > 0 && !IronManEraOne.drainTick(p, suit(spec), ArmourySpec.W_MINIGUNS)) {
+			stopMinigun(p, spec, s);
+			return;
+		}
+		IronManAbilityFx.hold(p, IronManAbilityFx.MK6_MINI_ROCKETS);
+		if (age < ArmourySpec.MINIGUN_SPINUP_TICKS) {
+			return; // the barrels spin up first
+		}
+		setVent(p, spec, s, s.vent + ArmourySpec.VENT_MINIGUN_FILL_PER_SECOND / 20f);
+		if (s.vent >= ArmourySpec.VENT_MAX - 1.0e-3f) {
+			overheat(p, spec, s);
+			return;
+		}
+		if ((age - ArmourySpec.MINIGUN_SPINUP_TICKS) % ArmourySpec.MINIGUN_EVERY_TICKS == 0) {
+			s.minigunLeft = !s.minigunLeft;
+			minigunRound(p, s.minigunLeft);
+		}
+		if (age % 8 == 0) {
+			EraOneMk34Access.sound(p, IronManSounds.MINIGUN_FIRE, 0.8f, 0.95f + p.getRandom().nextFloat() * 0.1f);
+		}
+	}
+
+	/** One round from a shoulder: a hitscan tracer with spread, {@link ArmourySpec#MINIGUN_DAMAGE} to the first thing on it. Public for the tests. */
+	public static LivingEntity minigunRound(ServerPlayer p, boolean left) {
+		Vec3 from = minigunMuzzle(p, left);
+		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.MINIGUN_RANGE).normalize();
+		double r = Math.toRadians(ArmourySpec.MINIGUN_SPREAD_DEG);
+		dir = dir.add((p.getRandom().nextDouble() - 0.5) * 2 * r, (p.getRandom().nextDouble() - 0.5) * 2 * r,
+				(p.getRandom().nextDouble() - 0.5) * 2 * r).normalize();
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 end = from.add(dir.scale(EraOneMk34Access.wallDistance(p, from, dir, ArmourySpec.MINIGUN_RANGE)));
+		List<LivingEntity> hits = EraOneMk34Access.along(p, from, end, 0.3);
+		LivingEntity e = hits.isEmpty() ? null : hits.get(0);
+		if (e != null) {
+			end = EraOneMk34Access.centre(e);
+			EraOneMk34Access.hit(p, e, ArmourySpec.MINIGUN_DAMAGE);
+			level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 3, 0.1, 0.1, 0.1, 0.05);
+		} else {
+			level.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 1, 0.05, 0.05, 0.05, 0.0);
+		}
+		// the tracer: a thin yellow streak, a flash at the muzzle
+		double len = from.distanceTo(end);
+		for (double d = 0.6; d < len; d += 1.4) {
+			Vec3 q = from.add(dir.scale(d));
+			level.sendParticles(TRACER, q.x, q.y, q.z, 1, 0, 0, 0, 0);
+		}
+		level.sendParticles(ParticleTypes.SMALL_FLAME, from.x, from.y, from.z, 1, 0.02, 0.02, 0.02, 0.01);
+		return e;
+	}
+
+	private static final DustParticleOptions TRACER = new DustParticleOptions(new org.joml.Vector3f(1f, 0.85f, 0.35f), 0.6f);
+
+	public static boolean minigunning(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.minigun;
 	}
 
 	// ---- Shoulder Rockets
@@ -1361,7 +1468,7 @@ public final class IronManArmoury {
 		STATE.remove(p.getUUID());
 		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
 			for (String k : new String[] { PICK_KEY, VENT_KEY, VENT_LOCK_KEY, CHARGE_KEY, UNIBEAM_KEY, UNIBEAM_FIRE_KEY, SHIELD_KEY, SHIELD_UP_KEY,
-					SHIELD_BROKEN_KEY, LASERS_KEY, TAP_KEY }) {
+					SHIELD_BROKEN_KEY, LASERS_KEY, TAP_KEY, MINIGUN_KEY }) {
 				syncKey(p, spec.suit(), k, null);
 			}
 			// and every cooldown of the shared kit (TonyStark.triggerCooldown(..., 0) is a no-op)
@@ -1390,6 +1497,7 @@ public final class IronManArmoury {
 		s.ubStart -= ticks;
 		s.ubFireStart -= ticks;
 		s.lasersStart -= ticks;
+		s.minigunStart -= ticks;
 		s.shieldHitAt -= ticks;
 		if (s.wheelDownAt >= 0L) {
 			s.wheelDownAt -= ticks;
@@ -1444,6 +1552,7 @@ public final class IronManArmoury {
 		tickBarrage(p, spec, s, now);
 		tickUnibeam(p, spec, s, now);
 		tickLasers(p, spec, s, now);
+		tickMinigun(p, spec, s, now);
 		tickVent(p, spec, s, now);
 		tickWheel(p, spec, s, now);
 		tickShield(p, spec, s, now);
@@ -1476,6 +1585,7 @@ public final class IronManArmoury {
 			stopUnibeam(p, spec, s);
 		}
 		stopLasers(p, spec, s);
+		stopMinigun(p, spec, s);
 		dropShield(p, spec, s, false);
 		if (s.tapStart != 0L && !p.isAlive()) {
 			endTap(p, spec, s, false);

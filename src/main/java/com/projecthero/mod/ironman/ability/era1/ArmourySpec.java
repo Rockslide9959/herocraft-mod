@@ -34,9 +34,11 @@ public final class ArmourySpec {
 	public static final String W_ROCKETS = "imw_shoulder_rockets";
 	public static final String W_PRESSOR = "imw_pressure_burst";
 	public static final String W_BLADES = "imw_blades";
+	/** v0.17.7 (user: "Mark 7: add shoulder miniguns to the weapon wheel please"). */
+	public static final String W_MINIGUNS = "imw_shoulder_miniguns";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
-			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES);
+			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -211,7 +213,7 @@ public final class ArmourySpec {
 				19f, s(3), 24f,
 				20f, s(6), 18f,
 				UnibeamKind.VENTED, 17f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_SHIELD),
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_BLADES, W_SHIELD),
 				120f, 8f, 10f, 15f));
 	}
 
@@ -303,6 +305,21 @@ public final class ArmourySpec {
 	/** Oil Slick: the Mk 3's spray on its own reserve (no energy, no cooldown). Tractor Beam: the shared Mk IV beam. */
 	public static final float TRACTOR_ENERGY_PER_SECOND = 4f;
 	public static final int TRACTOR_COOLDOWN_TICKS = 10 * 20;
+
+	/**
+	 * Shoulder Miniguns (Mk 7, my numbers on its tier): hold V -- the barrels spin up for {@link #MINIGUN_SPINUP_TICKS}, then a round every
+	 * {@link #MINIGUN_EVERY_TICKS} from alternating shoulders (10 a second), each a hitscan tracer with {@link #MINIGUN_SPREAD_DEG} of spread:
+	 * {@link #MINIGUN_DAMAGE} to the first thing on its line (30 a second sustained -- the Mk 7 lasers are 32, its Unibeam 34). They heat the
+	 * shared vent ({@link #VENT_MINIGUN_FILL_PER_SECOND}: 20 s straight to full) and drain {@link #MINIGUN_ENERGY_PER_SECOND}. Projectiles,
+	 * not a beam: no BeamClash.
+	 */
+	public static final int MINIGUN_SPINUP_TICKS = 8;
+	public static final int MINIGUN_EVERY_TICKS = 2;
+	public static final float MINIGUN_DAMAGE = 3f;
+	public static final double MINIGUN_SPREAD_DEG = 2.5;
+	public static final double MINIGUN_RANGE = 36.0;
+	public static final float VENT_MINIGUN_FILL_PER_SECOND = 5f;
+	public static final float MINIGUN_ENERGY_PER_SECOND = 6f;
 
 	/** Blades (Mk 7): deploy / retract the Centurion blades; Shift + tap V = the Blade Whirl. */
 	public static final float BLADES_DEPLOY_ENERGY = 15f;

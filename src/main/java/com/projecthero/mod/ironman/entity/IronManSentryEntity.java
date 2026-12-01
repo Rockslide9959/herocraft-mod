@@ -2323,6 +2323,7 @@ public class IronManSentryEntity extends Entity {
 			fireCooldown = MIN_SHOT_COOLDOWN;
 		} else {
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.igniteOil(level, owner, origin, end, t); // v0.17.7 (user): sentry shots light oil too
 			for (ServerPlayer viewer : level.players()) {
 				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
 					ServerPlayNetworking.send(viewer, beam);
@@ -2358,6 +2359,7 @@ public class IronManSentryEntity extends Entity {
 		} else {
 			int kind = mk8 ? 0 : com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SENTRY_BEAM_KIND;
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, kind);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.igniteOil(level, owner, origin, end, t); // v0.17.7 (user): sentry shots light oil too
 			for (ServerPlayer viewer : level.players()) {
 				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
 					ServerPlayNetworking.send(viewer, beam);
@@ -2472,6 +2474,7 @@ public class IronManSentryEntity extends Entity {
 		Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
 		Vec3 origin = eye.add(look.scale(0.6)).add(right.scale(0.35)).add(0, -0.35, 0);
 		IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+		com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.igniteOil(level, owner, origin, end, t); // v0.17.7 (user): sentry shots light oil too
 		for (ServerPlayer viewer : level.players()) {
 			if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
 				ServerPlayNetworking.send(viewer, beam);

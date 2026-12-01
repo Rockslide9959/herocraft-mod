@@ -253,6 +253,8 @@ final class IronManComicFx {
 			end = centre(hits.get(0));
 		}
 		IronManAbilities.broadcastBeam(p, from, end, kind);
+		// v0.17.7 (user): every repulsor / Unibeam shot that crosses an oil slick sets it alight
+		com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.igniteOil(level(p), p, from, end, hits.isEmpty() ? null : hits.get(0));
 		for (LivingEntity e : hits) {
 			if (hit(p, e, damage) && knock > 0) {
 				shove(e, from, knock, 0.2);

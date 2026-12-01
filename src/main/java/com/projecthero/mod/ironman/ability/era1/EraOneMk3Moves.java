@@ -792,10 +792,42 @@ public final class EraOneMk3Moves {
 	 * first meets the oil.
 	 */
 	private static void igniteAlong(ServerPlayer p, Vec3 a, Vec3 b) {
-		if (EraOneMk34State.SLICKS.isEmpty()) {
-			return;
+		igniteAlong(EraOneMk34Access.level(p), p, a, b);
+	}
+
+	/**
+	 * v0.17.7 (user: "firing a repulsor blast at the oil slick should ignite the oil"): ANY energy shot -- every suit's repulsors, the
+	 * barrage, the Charged Repulsor, the Unibeam, the Wrist Lasers, sentries and other players -- that crosses unlit oil from {@code a}
+	 * to {@code b} (or hits a mob standing in it) sets it off: an explosion where it first meets the oil, then the usual spread along
+	 * the touching puddles, burning and burn-out ({@link #tickSlicks}). {@code shooter} is credited with the explosion (may be null:
+	 * then only the oil catches). No-op when there is no oil anywhere. Returns whether anything caught.
+	 */
+	public static boolean igniteOil(ServerLevel level, ServerPlayer shooter, Vec3 a, Vec3 b, LivingEntity hit) {
+		if (EraOneMk34State.SLICKS.isEmpty() || level == null) {
+			return false;
 		}
-		ServerLevel level = EraOneMk34Access.level(p);
+		boolean lit = igniteAlong(level, shooter, a, b);
+		if (hit != null) {
+			long now = level.getGameTime();
+			boolean under = false;
+			for (EraOneMk34State.Slick sl : new ArrayList<>(EraOneMk34State.SLICKS)) {
+				if (!sl.burning() && sl.dim.equals(level.dimension()) && inSlick(sl, hit.position())) {
+					ignite(level, sl, now);
+					under = true;
+				}
+			}
+			if (under && shooter != null && shooter.level() == level) {
+				oilExplosion(shooter, level, hit.position().add(0, 0.3, 0));
+			}
+			lit |= under;
+		}
+		return lit;
+	}
+
+	private static boolean igniteAlong(ServerLevel level, ServerPlayer p, Vec3 a, Vec3 b) {
+		if (EraOneMk34State.SLICKS.isEmpty()) {
+			return false;
+		}
 		long now = level.getGameTime();
 		double len = a.distanceTo(b);
 		Vec3 dir = len < 1.0e-4 ? Vec3.ZERO : b.subtract(a).scale(1.0 / len);
@@ -817,9 +849,10 @@ public final class EraOneMk3Moves {
 				}
 			}
 		}
-		if (first != null) {
+		if (first != null && p != null && p.level() == level) {
 			oilExplosion(p, level, first);
 		}
+		return first != null;
 	}
 
 	/** The mob a Repulsor Blast hit stands in unlit oil (a tall one whose middle is above it): it goes up under the mob. */
