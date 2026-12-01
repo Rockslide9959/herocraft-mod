@@ -81,6 +81,11 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  */
 public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	public static final int MODE_REPAIR = 0, MODE_BUILD = 1;
+	/** v0.17.7 (user-approved moveset): one replacement part, built on plate by plate (PLAN = the part). */
+	public static final int MODE_PART = 2;
+	/** MODE_PART: in from the sky over 2 s, hovering this high over the suit. */
+	public static final int PART_ARRIVE = 40;
+	public static final double PART_HOVER_UP = 6.0;
 
 	public static final int ARRIVE_TICKS = 60;
 	public static final int REPAIR_TICKS = 160;
@@ -181,11 +186,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 
 	/** When it starts to leave. */
 	public int departAt() {
-		return mode() == MODE_BUILD ? BUILD_DONE + 4 : ARRIVE_TICKS + REPAIR_TICKS + 6;
+		return mode() == MODE_BUILD ? BUILD_DONE + 4 : mode() == MODE_PART ? com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(part()) + 4 : ARRIVE_TICKS + REPAIR_TICKS + 6;
 	}
 
 	public int arriveTicks() {
-		return mode() == MODE_BUILD ? BUILD_ARRIVE : ARRIVE_TICKS;
+		return mode() == MODE_BUILD ? BUILD_ARRIVE : mode() == MODE_PART ? PART_ARRIVE : ARRIVE_TICKS;
 	}
 
 	/** Where the pod is at {@code age}: in from the sky (eased out), hovering with a slow bob, then climbing away. */
@@ -208,6 +213,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		float u = Math.min(1f, (age - depart) / DEPART_TICKS);
 		return a.add(0, bob + SKY_UP * u * u * u, 0);
+	}
+
+	/** MODE_PART: the part being replaced. */
+	public int part() {
+		return Math.floorMod(entityData.get(PLAN), HulkbusterParts.COUNT);
 	}
 
 	/** REPAIR: the plan -- the plate count. */
@@ -271,6 +281,55 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			return pod;
 		}
 		return null;
+	}
+
+	/** {@code owner}'s part pod on its way / docking, or null. */
+	public static HulkbusterPodEntity activePart(ServerPlayer owner) {
+		for (HulkbusterPodEntity pod : owner.serverLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD,
+				p -> !p.isRemoved() && p.mode() == MODE_PART && !p.done() && owner.getUUID().equals(p.ownerId))) {
+			return pod;
+		}
+		return null;
+	}
+
+	/**
+	 * v0.17.7 (user-approved moveset): a Veronica pod with a new {@code part} for {@code owner}'s worn Hulkbuster -- it drops
+	 * out of the sky over {@link #PART_ARRIVE}, hovers {@link #PART_HOVER_UP} up and the part flies out and builds on plate by
+	 * plate ({@code HulkbusterPlateSchedule#partOffset}); docked = {@code HulkbusterParts#restore}. Costs one pod charge. Null
+	 * (with a reason) with no charge left or one already on its way.
+	 */
+	public static HulkbusterPodEntity callPart(ServerPlayer owner, int part) {
+		if (!HulkbusterParts.wearing(owner)) {
+			return null;
+		}
+		if (activePart(owner) != null) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.busy").withStyle(ChatFormatting.GRAY), true);
+			return null;
+		}
+		ItemStack chest = owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		if (!HulkbusterParts.spendPodCharge(chest, owner.level().getGameTime())) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.no_charges").withStyle(ChatFormatting.RED), true);
+			return null;
+		}
+		ServerLevel level = owner.serverLevel();
+		HulkbusterPodEntity pod = new HulkbusterPodEntity(IronManEntityTypes.HULKBUSTER_POD, level);
+		pod.ownerId = owner.getUUID();
+		pod.targetUuid = owner.getUUID();
+		Vec3 call = owner.position();
+		Vec3 anchor = call.add(0, PART_HOVER_UP, 0);
+		double a = owner.getRandom().nextDouble() * Math.PI * 2;
+		Vec3 from = anchor.add(Math.cos(a) * 4, SKY_UP, Math.sin(a) * 4);
+		pod.entityData.set(MODE, (byte) MODE_PART);
+		pod.entityData.set(TARGET, owner.getId());
+		pod.entityData.set(ANCHOR, new Vector3f((float) anchor.x, (float) anchor.y, (float) anchor.z));
+		pod.entityData.set(FROM, new Vector3f((float) from.x, (float) from.y, (float) from.z));
+		pod.entityData.set(PLAN, part);
+		pod.start(level, from, owner.getYRot());
+		IronManSounds.play(owner, IronManSounds.TARGET_LOCK, 1.0f, 0.6f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.part_inbound",
+				Component.translatable("hud.projecthero.ironman.hb_part." + HulkbusterParts.NAMES[part]), HulkbusterParts.podCharges(owner))
+				.withStyle(ChatFormatting.AQUA), true);
+		return pod;
 	}
 
 	/**
@@ -427,6 +486,8 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		if (mode() == MODE_BUILD) {
 			tickBuild(level, t);
+		} else if (mode() == MODE_PART) {
+			tickPart(level, t);
 		} else {
 			tickRepair(level, age);
 		}
@@ -445,6 +506,45 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		Player p = level.getPlayerByUUID(ownerId);
 		return p instanceof ServerPlayer sp && !sp.isRemoved() ? sp : null;
+	}
+
+	// ---------------- PART (v0.17.7)
+
+	private void tickPart(ServerLevel level, int t) {
+		if (done()) {
+			return;
+		}
+		ServerPlayer owner = owner(level);
+		if (owner == null || !HulkbusterParts.wearing(owner) || !owner.isAlive()) {
+			entityData.set(DONE, true); // the suit is gone: it leaves (the charge is spent)
+			long start = level.getGameTime() - departAt();
+			if (start > entityData.get(START)) {
+				entityData.set(START, start);
+			}
+			return;
+		}
+		int part = part();
+		if (t == com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH - 4) {
+			com.projecthero.mod.ironman.IronManAbilityFx.play(owner, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK_TICKS);
+		}
+		if (t >= com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(part)) {
+			HulkbusterParts.restore(owner, part);
+			entityData.set(DONE, true);
+			Vec3 c = HulkbusterParts.partPos(owner, part);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
+			IronManSounds.playAt(level, c.x, c.y, c.z, IronManSounds.POWER_UP, 0.8f, 1.1f);
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.part_docked",
+					Component.translatable("hud.projecthero.ironman.hb_part." + HulkbusterParts.NAMES[part])).withStyle(ChatFormatting.GREEN), true);
+			HulkbusterParts.autoReplace(owner); // another part waiting
+		}
+	}
+
+	/** Gametests: run a part pod to its dock now. */
+	public void finishPartForTests() {
+		if (level() instanceof ServerLevel level && mode() == MODE_PART) {
+			entityData.set(START, level.getGameTime() - com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(part()));
+			tickPart(level, (int) age(0f));
+		}
 	}
 
 	// ---------------- REPAIR

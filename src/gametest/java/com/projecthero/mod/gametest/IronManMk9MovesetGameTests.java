@@ -445,7 +445,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMk9TextFitsTheHud(GameTestHelper h) {
 		int widest = 0;
-		for (String id : new String[] { com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID, "mk8_earthquake_stomp", EraTwoMk8Moves.W_MISSILES }) {
+		for (String id : new String[] { com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID, EraTwoMk8Moves.W_MISSILES }) {
 			widest = Math.max(widest, IronManUiLayout.approxWidth(t(IronManComicKit.byId(id).nameKey())));
 		}
 		for (IronManComicKit.Key key : IronManComicKit.kit(MK9).keys()) {

@@ -90,19 +90,59 @@ public final class IronManAbilityFx {
 	public static final int MK9_LASH = 126;
 	// v0.16.1: the Hulkbuster body's clips (client IronManHulkbusterAnimatable plays them while the full Mark 8 is worn);
 	// numbered 100+ (the body never uses the humanoid poses)
-	public static final int HB_PUNCH = 100;
-	public static final int HB_ROCKET_FIST = 101;
-	public static final int HB_PILE_DRIVER = 102;
-	public static final int HB_EARTHQUAKE = 103;
-	public static final int HB_GRAB = 104;
-	public static final int HB_GRAB_POUND = 105;
-	public static final int HB_GRAB_THROW = 106;
-	public static final int HB_CHEST_BEAM = 107;
-	public static final int HB_MISSILE_SWARM = 108;
-	public static final int HB_HYDRAULIC_BRACE = 109;
-	public static final int HB_REPLACEMENT_POD = 110;
-	/** v0.16.7 (user): both huge palms thrust out together, then the recoil (Palm Cannon). */
-	public static final int HB_PALM_CANNON = 111;
+	// v0.17.7 (user-approved Hulkbuster moveset, EraTwoHulkbusterMoves): the Hulkbuster body clips (client
+	// IronManHulkbusterAnimatable plays them while the full Mark 8 is worn); 360+ (the old comic-kit 100-111 are gone).
+	/** R Palm Repulsor from the right palm (palm_blast_r). */
+	public static final int HBM_PALM_R = 360;
+	/** R Palm Repulsor from the left palm (palm_blast_l). */
+	public static final int HBM_PALM_L = 361;
+	/** Shift+R held: both palms forward, charging (palm_cannon_charge, held). */
+	public static final int HBM_CANNON_CHARGE = 362;
+	/** Shift+R: the Palm Cannon blast and its recoil (palm_cannon_fire). */
+	public static final int HBM_CANNON_FIRE = 363;
+	/** G Hammer Combo: right jab (combo_jab_r). */
+	public static final int HBM_JAB_R = 364;
+	/** G Hammer Combo: left jab (combo_jab_l). */
+	public static final int HBM_JAB_L = 365;
+	/** G Hammer Combo: the overhead hammer-fist (combo_hammer). */
+	public static final int HBM_HAMMER = 366;
+	/** Shift+G: reach, the hand closes, the mob up by the shoulder (grab_seize, held). */
+	public static final int HBM_GRAB = 367;
+	/** Shift+G: holding the mob (grab_hold, loop). */
+	public static final int HBM_GRAB_HOLD = 368;
+	/** G while holding: the shoulder pound into the ground (grab_pound). */
+	public static final int HBM_POUND = 369;
+	/** G held while holding: the throw wind-up (throw_windup, held). */
+	public static final int HBM_THROW_WINDUP = 370;
+	/** G released: the throw (grab_throw). */
+	public static final int HBM_THROW = 371;
+	/** Z Ground Pound: both fists into the ground, the crouch and rise (ground_pound). */
+	public static final int HBM_GROUND_POUND = 372;
+	/** Shift+Z Missile Swarm: the shoulder pods open (missile_swarm). */
+	public static final int HBM_MISSILES = 373;
+	/** X Thruster Charge: the shoulder-first ram (thruster_charge, held). */
+	public static final int HBM_CHARGE = 374;
+	/** Shift+X: rocketing up (thruster_rise, held). */
+	public static final int HBM_SLAM_RISE = 375;
+	/** Shift+X: crashing down at the aim (thruster_dive, held). */
+	public static final int HBM_SLAM_DIVE = 376;
+	/** Ground Pound / Thruster Slam landing: the crouch and the rise (slam_land). */
+	public static final int HBM_SLAM_LAND = 377;
+	/** a part blowing off: the jolt (part_eject). */
+	public static final int HBM_EJECT = 378;
+	/** a replacement part docking (part_dock). */
+	public static final int HBM_DOCK = 379;
+	/** Shift+V Hydraulic Brace: arms crossed, feet planted (hydraulic_brace, held). */
+	public static final int HBM_BRACE = 380;
+	/** C tap Chest Mega-Beam: the plates open, the sweep (mega_beam). */
+	public static final int HBM_MEGA_BEAM = 381;
+	/** hold C: the Reactor Overload charge (overload_charge, held). */
+	public static final int HBM_OVERLOAD = 382;
+	public static final int HBM_LAST = 382;
+	/** Clip lengths (ticks) the server plays them for. */
+	public static final int HBM_PALM_TICKS = 12, HBM_CANNON_FIRE_TICKS = 16, HBM_JAB_TICKS = 14, HBM_HAMMER_TICKS = 24,
+			HBM_POUND_TICKS = 16, HBM_THROW_TICKS = 14, HBM_GROUND_POUND_TICKS = 30, HBM_MISSILES_TICKS = 40, HBM_SLAM_LAND_TICKS = 28,
+			HBM_EJECT_TICKS = 16, HBM_DOCK_TICKS = 30, HBM_MEGA_BEAM_TICKS = 90;
 	/** v0.16.7 (user): the heavy three-point superhero landing after a hard flight landing / big fall ({@code HulkbusterLanding}). */
 	public static final int HB_LAND_HEAVY = 112;
 	/** v0.16.7 (user): the light touchdown (a gentle hover landing) -- the knees soak it up. */
@@ -529,18 +569,29 @@ public final class IronManAbilityFx {
 	/** v0.16.1: the Hulkbuster body clip name for a HB_* pose id, or null. */
 	public static String hulkbusterClip(int anim) {
 		return switch (anim) {
-			case HB_PUNCH -> "punch_combo";
-			case HB_ROCKET_FIST -> "rocket_fist";
-			case HB_PILE_DRIVER -> "pile_driver";
-			case HB_EARTHQUAKE -> "earthquake_stomp";
-			case HB_GRAB -> "grab";
-			case HB_GRAB_POUND -> "grab_pound";
-			case HB_GRAB_THROW -> "grab_throw";
-			case HB_CHEST_BEAM -> "chest_beam";
-			case HB_MISSILE_SWARM -> "missile_swarm";
-			case HB_HYDRAULIC_BRACE -> "hydraulic_brace";
-			case HB_REPLACEMENT_POD -> "replacement_pod";
-			case HB_PALM_CANNON -> "palm_cannon";
+			case HBM_PALM_R -> "palm_blast_r";
+			case HBM_PALM_L -> "palm_blast_l";
+			case HBM_CANNON_CHARGE -> "palm_cannon_charge";
+			case HBM_CANNON_FIRE -> "palm_cannon_fire";
+			case HBM_JAB_R -> "combo_jab_r";
+			case HBM_JAB_L -> "combo_jab_l";
+			case HBM_HAMMER -> "combo_hammer";
+			case HBM_GRAB -> "grab_seize";
+			case HBM_GRAB_HOLD -> "grab_hold";
+			case HBM_POUND -> "grab_pound";
+			case HBM_THROW_WINDUP -> "throw_windup";
+			case HBM_THROW -> "grab_throw";
+			case HBM_GROUND_POUND -> "ground_pound";
+			case HBM_MISSILES -> "missile_swarm";
+			case HBM_CHARGE -> "thruster_charge";
+			case HBM_SLAM_RISE -> "thruster_rise";
+			case HBM_SLAM_DIVE -> "thruster_dive";
+			case HBM_SLAM_LAND -> "slam_land";
+			case HBM_EJECT -> "part_eject";
+			case HBM_DOCK -> "part_dock";
+			case HBM_BRACE -> "hydraulic_brace";
+			case HBM_MEGA_BEAM -> "mega_beam";
+			case HBM_OVERLOAD -> "overload_charge";
 			case HB_LAND_HEAVY -> "superhero_land";
 			case HB_LAND_LIGHT -> "touchdown_land";
 			default -> null;

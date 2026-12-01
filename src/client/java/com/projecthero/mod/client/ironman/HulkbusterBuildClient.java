@@ -101,8 +101,17 @@ public final class HulkbusterBuildClient {
 		/** Parts whose plates may only be seen in flight (first person: the head / torso would fill the view). */
 		int fpHide;
 		final Vec3[] centers;
+		/** v0.17.7 (user-approved moveset): a part replacement -- only this part's groups build, shifted by {@link #offset}; -1 = the full build. */
+		final int part;
+		final int offset;
 
 		Frame(Player player, HulkbusterPodEntity pod, float partial, Matrix4f origin) {
+			this(player, pod, partial, origin, -1);
+		}
+
+		Frame(Player player, HulkbusterPodEntity pod, float partial, Matrix4f origin, int part) {
+			this.part = part;
+			this.offset = part < 0 ? 0 : HulkbusterPlateSchedule.partOffset(part);
 			this.player = player;
 			this.pod = pod;
 			this.age = pod.age(partial);
@@ -111,6 +120,22 @@ public final class HulkbusterBuildClient {
 			this.invOrigin = new Matrix4f(origin).invert();
 			this.centers = CENTERS.computeIfAbsent(player.getId(), k -> new Vec3[HulkbusterPlateSchedule.GROUPS.size()]);
 		}
+	}
+
+	/** The group's launch / lock in this frame's clock. */
+	static int launch(Frame f, HulkbusterPlateSchedule.Group gr) {
+		return gr.launch() + f.offset;
+	}
+
+	/** v0.17.7: the plate frame of a part replacement on a worn suit, or null. */
+	static Frame beginPart(Player p, float partial, Matrix4f origin) {
+		HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(p);
+		return pod == null ? null : new Frame(p, pod, partial, origin, pod.part());
+	}
+
+	/** Lights in this frame: a part replacement keeps them on; the full build powers on at the end. */
+	static boolean lights(Frame f) {
+		return f.part >= 0 || HulkbusterPlateSchedule.lightsOn(f.age);
 	}
 
 	/** The plate frame for {@code p}, or null when no build runs. */
@@ -155,17 +180,17 @@ public final class HulkbusterBuildClient {
 				}
 				char fc = face(quad.direction());
 				int g = HulkbusterPlateSchedule.groupOf(name, fc);
-				if (g < 0) {
-					if (f.age >= HulkbusterPlateSchedule.lastLock()) {
+				if (g < 0 || f.part >= 0 && groups.get(g).part() != f.part) {
+					if (f.part >= 0 || f.age >= HulkbusterPlateSchedule.lastLock()) {
 						quad(c, cn, cube, quad, buffer, light, overlay, colour);
 					}
 					continue;
 				}
 				HulkbusterPlateSchedule.Group gr = groups.get(g);
-				if (f.age < gr.launch()) {
+				if (f.age < launch(f, gr)) {
 					continue;
 				}
-				float u = (f.age - gr.launch()) / gr.flight();
+				float u = (f.age - launch(f, gr)) / gr.flight();
 				// first person: the head / torso plates are seen flying in, gone before they reach the camera; so are the legs' top caps
 				// (with the torso left out they would lie across the bottom of the view like a floor)
 				boolean flyBy = (f.fpHide & (1 << gr.part())) != 0
@@ -173,7 +198,7 @@ public final class HulkbusterBuildClient {
 				if (flyBy && u >= 0.7f) {
 					continue;
 				}
-				float since = f.age - gr.lock();
+				float since = f.age - (gr.lock() + f.offset);
 				if (since >= SETTLE) {
 					quad(c, cn, cube, quad, buffer, light, overlay, colour);
 					continue;
@@ -211,7 +236,7 @@ public final class HulkbusterBuildClient {
 		Vector3f cw = rest[0], n = rest[1];
 		f.centers[g] = new Vec3(cw.x, cw.y, cw.z);
 		// it leaves the pod's open hatch (where the pod was at its launch tick), a little apart from its neighbours
-		Vec3 hatch = f.pod.podAt(gr.launch()).add(0, 1.3, 0).subtract(f.feet);
+		Vec3 hatch = f.pod.podAt(launch(f, gr)).add(0, 1.3, 0).subtract(f.feet);
 		Vector3f s = new Vector3f((float) hatch.x + (hash(g, 1) - 0.5f) * 0.7f, (float) hatch.y + (hash(g, 2) - 0.5f) * 0.4f,
 				(float) hatch.z + (hash(g, 3) - 0.5f) * 0.7f);
 		// an arc over the top that comes in along the plate's own face, so it presses on from outside
@@ -383,7 +408,50 @@ public final class HulkbusterBuildClient {
 				}
 			}
 		}
+		partFx(mc, level);
 		LAST_TICK.keySet().removeIf(id -> level.getEntity(id) == null);
 		CENTERS.keySet().removeIf(id -> level.getEntity(id) == null);
+	}
+
+	/** Per pod id: the last whole tick handled by the part-replacement fx. */
+	private static final Map<Integer, Integer> PART_TICK = new HashMap<>();
+
+	/** v0.17.7: a part replacement -- sparks and a clank as each of its plates locks, a power-up whine when it docks. */
+	private static void partFx(Minecraft mc, ClientLevel level) {
+		for (Player p : level.players()) {
+			HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(p);
+			if (pod == null) {
+				continue;
+			}
+			int t = (int) Math.floor(pod.age(0f));
+			Integer was = PART_TICK.put(pod.getId(), t);
+			int last = was == null ? t - 1 : was;
+			if (t <= last) {
+				continue;
+			}
+			int part = pod.part();
+			int off = HulkbusterPlateSchedule.partOffset(part);
+			var r = level.random;
+			for (HulkbusterPlateSchedule.Group gr : HulkbusterPlateSchedule.GROUPS) {
+				if (gr.part() != part) {
+					continue;
+				}
+				int lock = gr.lock() + off;
+				if (lock > last && lock <= t) {
+					Vec3 at = HulkbusterVeronicaClient.partWorld(p, part, 1f);
+					for (int n = 0; n < 5; n++) {
+						level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.14, 0.04 + r.nextFloat() * 0.12,
+								r.nextGaussian() * 0.14);
+					}
+					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.5f, 0.85f + 0.3f * r.nextFloat(), false);
+				}
+			}
+			int done = HulkbusterPlateSchedule.partDone(part);
+			if (done > last && done <= t) {
+				Vec3 at = HulkbusterVeronicaClient.partWorld(p, part, 1f);
+				level.playLocalSound(at.x, at.y, at.z, IronManSounds.POWER_UP, SoundSource.PLAYERS, 0.7f, 1.1f, false);
+			}
+		}
+		PART_TICK.keySet().removeIf(id -> level.getEntity(id) == null);
 	}
 }

@@ -120,4 +120,44 @@ public final class HulkbusterPlateSchedule {
 	public static final float PILOT_LIFT = 0.85f;
 	/** When the pod lifts the pilot into place (ticks): from {@link #LIFT_START}, over {@link #LIFT_TICKS}. */
 	public static final float LIFT_START = 8f, LIFT_TICKS = 18f;
+
+	// ======================================================================== v0.17.7 (user-approved moveset): one part replaced
+
+	/**
+	 * A replacement part ({@code HulkbusterPodEntity#MODE_PART}) builds on with the same plates as the full build, only that
+	 * part's groups, shifted so its first plate leaves the pod at {@link #PART_LAUNCH} (pod age).
+	 */
+	public static final int PART_LAUNCH = 44;
+
+	/** The first launch of {@code part}'s groups in the full build. */
+	public static int firstLaunch(int part) {
+		int m = Integer.MAX_VALUE;
+		for (Group g : GROUPS) {
+			if (g.part() == part) {
+				m = Math.min(m, g.launch());
+			}
+		}
+		return m == Integer.MAX_VALUE ? 0 : m;
+	}
+
+	/** The last lock of {@code part}'s groups in the full build. */
+	public static int lastLock(int part) {
+		int m = 0;
+		for (Group g : GROUPS) {
+			if (g.part() == part) {
+				m = Math.max(m, g.lock());
+			}
+		}
+		return m;
+	}
+
+	/** What to add to a full-build group time to get its time in a part replacement of {@code part}. */
+	public static int partOffset(int part) {
+		return PART_LAUNCH - firstLaunch(part);
+	}
+
+	/** Pod age at which a replacement of {@code part} has docked (its last plate locked and settled). */
+	public static int partDone(int part) {
+		return lastLock(part) + partOffset(part) + 6;
+	}
 }

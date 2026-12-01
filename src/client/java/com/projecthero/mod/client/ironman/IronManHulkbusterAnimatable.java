@@ -24,7 +24,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * v0.16.1: the Mark 8 HULKBUSTER body drawn in place of a player wearing the full Mark 8 (like the Hulk's
  * player-replacement). One singleton; GeckoLib keys each player's animation state by entity id.
  *
- * <p>Moves: the server's {@code IronManPosePayload} for a {@code HB_*} id (every Mark 8 comic move sends one, timed so its
+ * <p>Moves: the server's {@code IronManPosePayload} for a {@code HB_*} id (every Hulkbuster move sends one, timed so its
  * strike ticks line up with the clip -- {@code scratchpad/hulkbuster_anim_timing.json}) plays that clip, restarting it
  * when a new one arrives. Otherwise locomotion: {@code jet_hover} in flight, {@code land} after a fall, {@code jump}
  * going up, {@code run} / {@code walk} by speed, {@code idle}. Transition 4 ticks (the timing table's TRANSITION).
@@ -54,15 +54,20 @@ public final class IronManHulkbusterAnimatable implements GeoReplacedEntity {
 	private static final int LAND_WAIT_TICKS = 3;
 
 	static {
-		for (String clip : new String[] { "punch_combo", "rocket_fist", "pile_driver", "earthquake_stomp", "grab_pound", "grab_throw",
-				"chest_beam", "missile_swarm", "replacement_pod", "palm_cannon" }) { // v0.16.7 (user): + the Palm Cannon
+		// v0.17.7 (user-approved moveset, EraTwoHulkbusterMoves): the one-shot clips
+		for (String clip : new String[] { "palm_blast_r", "palm_blast_l", "palm_cannon_fire", "combo_jab_r", "combo_jab_l", "combo_hammer",
+				"grab_pound", "grab_throw", "ground_pound", "missile_swarm", "slam_land", "part_eject", "part_dock", "mega_beam" }) {
 			MOVES.put(clip, RawAnimation.begin().thenPlay(P + clip));
 		}
 		// v0.16.7 (user): the landings (HulkbusterLanding) -- the heavy superhero landing and the light touchdown
 		MOVES.put(HEAVY_LAND, RawAnimation.begin().thenPlay(P + HEAVY_LAND));
 		MOVES.put(LIGHT_LAND, RawAnimation.begin().thenPlay(P + LIGHT_LAND));
-		MOVES.put("grab", RawAnimation.begin().thenPlayAndHold(P + "grab"));
-		MOVES.put("hydraulic_brace", RawAnimation.begin().thenPlayAndHold(P + "hydraulic_brace"));
+		// held poses (the server re-sends them every tick while they last)
+		for (String clip : new String[] { "palm_cannon_charge", "grab_seize", "throw_windup", "thruster_charge", "thruster_rise", "thruster_dive",
+				"hydraulic_brace", "overload_charge" }) {
+			MOVES.put(clip, RawAnimation.begin().thenPlayAndHold(P + clip));
+		}
+		MOVES.put("grab_hold", RawAnimation.begin().thenLoop(P + "grab_hold"));
 	}
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);

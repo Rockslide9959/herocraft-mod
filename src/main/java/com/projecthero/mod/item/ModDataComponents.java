@@ -148,6 +148,17 @@ public final class ModDataComponents {
 					.build());
 
 	/**
+	 * v0.17.7 (user-approved Hulkbuster moveset): the Veronica Replacement Pod charges of a Hulkbuster I, on its CHESTPLATE --
+	 * {@code [charges, since]}: the charges stored and the game time the next one started regenerating
+	 * ({@code ironman.HulkbusterParts#podCharges}). Absent = full.
+	 */
+	public static final DataComponentType<java.util.List<Long>> HULKBUSTER_PODS = register("hulkbuster_pods",
+			DataComponentType.<java.util.List<Long>>builder()
+					.persistent(Codec.LONG.listOf())
+					.networkSynchronized(ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(4)))
+					.build());
+
+	/**
 	 * v0.17.1 (user: "add all these flash suits"): which look a Flash Suit piece wears -- a
 	 * {@link com.projecthero.mod.flash.FlashSuitStyle} id, kept on each piece so it travels with the armour, into and out
 	 * of the Flash Ring (whose CONTAINER holds the pieces). Absent (or unknown) = the original suit. Synced, so every viewer

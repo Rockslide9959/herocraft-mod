@@ -39,14 +39,7 @@ public final class IronManHulkbusterFirstPerson {
 		float swing = player.getAttackAnim(partialTick);
 		float punch = Mth.sin(Mth.sqrt(swing) * Mth.PI);
 		IronManAbilityPose.Play play = IronManAbilityPose.current(player);
-		boolean fistAway = false;
-		if (play != null && play.anim() == com.projecthero.mod.ironman.IronManAbilityFx.HB_ROCKET_FIST) {
-			float t = IronManAbilityPose.age(play);
-			fistAway = t >= 13f && t <= 34f;
-			if (t < 13f) {
-				punch = Math.max(punch, t / 13f * 0.5f);
-			}
-		} else if (play != null && com.projecthero.mod.ironman.IronManAbilityFx.hulkbusterClip(play.anim()) != null) {
+		if (play != null && com.projecthero.mod.ironman.IronManAbilityFx.hulkbusterClip(play.anim()) != null) {
 			float t = IronManAbilityPose.age(play);
 			punch = Math.max(punch, 0.35f * Mth.sin(t * 0.35f) * Mth.sin(t * 0.35f));
 		}
@@ -55,10 +48,15 @@ public final class IronManHulkbusterFirstPerson {
 		float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(player);
 		renderer.rightTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.RARM];
 		renderer.leftTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.LARM];
-		if (!fistAway) {
+		// v0.17.7 (user-approved moveset): an ejected arm leaves no gauntlet in view
+		boolean rightGone = com.projecthero.mod.ironman.HulkbusterParts.broken(eff[com.projecthero.mod.ironman.HulkbusterParts.RARM]);
+		boolean leftGone = com.projecthero.mod.ironman.HulkbusterParts.broken(eff[com.projecthero.mod.ironman.HulkbusterParts.LARM]);
+		if (!rightGone) {
 			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f, -1.12f + bob, -2.0f - punch * 0.75f, punch);
 		}
-		drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f, -1.17f - bob, -2.05f, 0f);
+		if (!leftGone) {
+			drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f, -1.17f - bob, -2.05f, 0f);
+		}
 	}
 
 	private static void drawArm(PoseStack poseStack, MultiBufferSource buffer, int light, float partialTick, boolean right, float x, float y,

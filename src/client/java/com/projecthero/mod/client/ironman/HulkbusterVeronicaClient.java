@@ -96,6 +96,20 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
+	/** v0.17.7 (user-approved moveset): the part pod bringing {@code p} a new part, while it builds on (null otherwise). */
+	public static HulkbusterPodEntity partPod(Player p) {
+		if (p == null || !(p.level() instanceof ClientLevel level)) {
+			return null;
+		}
+		for (Entity e : level.entitiesForRendering()) {
+			if (e instanceof HulkbusterPodEntity pod && pod.mode() == HulkbusterPodEntity.MODE_PART && pod.targetId() == p.getId()
+					&& pod.age(0f) < com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(pod.part()) + 8) {
+				return pod;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * One frame of the build. v0.17.7 (user): the plates are drawn face by face by {@link HulkbusterBuildClient}; the body
 	 * itself stands at rest, so this only says that a build is running (every part is there to be drawn).
@@ -126,23 +140,27 @@ public final class HulkbusterVeronicaClient {
 			if (eff == null || e.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > 64 * 64) {
 				continue;
 			}
+			// v0.17.7 (user-approved moveset): each part shows its own damage -- sparks from half gone, smoke from three quarters,
+			// and an ejected part's stump smokes and sparks hard
 			for (int i = 0; i < HulkbusterParts.COUNT; i++) {
-				if (!HulkbusterParts.broken(eff[i])) {
+				float d = eff[i];
+				if (d < 0.5f) {
 					continue;
 				}
 				// in first person, not from your own head (it would fill the view)
 				if (e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && i < HulkbusterParts.LLEG) {
 					continue;
 				}
+				boolean gone = HulkbusterParts.broken(d);
 				Vec3 at = partWorld(e, i, 1f);
-				if ((e.tickCount + i * 3) % 4 == 0) {
+				if (d >= 0.75f && (e.tickCount + i * 3) % (gone ? 4 : 7) == 0) {
 					level.addParticle(ParticleTypes.SMOKE, at.x + r.nextGaussian() * 0.1, at.y, at.z + r.nextGaussian() * 0.1, 0, 0.03, 0);
 				}
-				if ((e.tickCount + i) % 9 == 0) {
+				if (gone && (e.tickCount + i) % 9 == 0) {
 					level.addParticle(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.1, at.z, 0, 0.02, 0);
 				}
-				if (r.nextInt(7) == 0) {
-					for (int n = 0; n < 3; n++) {
+				if (r.nextInt(gone ? 6 : d >= 0.75f ? 10 : 20) == 0) {
+					for (int n = 0; n < (gone ? 3 : 2); n++) {
 						level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.12, 0.05 + r.nextFloat() * 0.1,
 								r.nextGaussian() * 0.12);
 					}

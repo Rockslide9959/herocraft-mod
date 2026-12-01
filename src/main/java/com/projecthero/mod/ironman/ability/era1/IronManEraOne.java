@@ -105,6 +105,7 @@ public final class IronManEraOne {
 			EraTwoMk6Moves.init(); // v0.17.7 (user): the Mk VI Suitcase (an Era II suit) registers its moves here too
 			EraTwoMk8Moves.init(); // v0.17.7 (user): the Mk VIII Space armour's own moveset
 			EraTwoMk9Moves.init(); // v0.17.7 (user): the Mk IX Inferno's own moveset (its 55 b/s boost too)
+			EraTwoHulkbusterMoves.init(); // v0.17.7 (user-approved): the Hulkbuster's own moveset
 		}
 	}
 
@@ -116,6 +117,7 @@ public final class IronManEraOne {
 		EraOneMk7Moves.initialize(); // v0.17.7 (user): the Mk VII Silver Centurion (bolts, module, Afterburner)
 		EraTwoMk8Moves.initialize(); // v0.17.7 (user): the Mk VIII Space (beams, wheel weapons, mines, flares, strikes)
 		EraTwoMk9Moves.initialize(); // v0.17.7 (user): the Mk IX Inferno (Heat, stream, bombs, burning patches, the Nova)
+		EraTwoHulkbusterMoves.initialize(); // v0.17.7 (user-approved): the Hulkbuster (grab, charge, slam, beam, stomps)
 		com.projecthero.mod.network.CenturionActionPayload.registerServer(); // v0.17.7 (user): Mk VII right-click / Afterburner
 	}
 

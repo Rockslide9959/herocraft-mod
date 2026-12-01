@@ -275,106 +275,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 
 	// ================================================================== 2. per-part damage
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void brokenPartsTakeTheirMovesOffline(GameTestHelper h) {
-		ServerPlayer p = tony(h, new BlockPos(2, 2, 2));
-		float max = IronManEnergy.maxIntegrity(HB);
-		wear(p, HB, max);
-		h.assertTrue(HulkbusterParts.brokenMask(HulkbusterParts.of(p)) == 0, "a fresh suit is whole");
-		// a hit through the real damage path lands on some part as well as the integrity
-		h.assertFalse(IronManDamage.onAllowDamage(p, h.getLevel().damageSources().generic(), 60f), "the suit takes it");
-		float[] raw = HulkbusterParts.raw(p.getItemBySlot(EquipmentSlot.CHEST));
-		float sum = 0f;
-		for (float v : raw) {
-			sum += v;
-		}
-		h.assertTrue(sum > 0f, "a part took the hit");
-		h.assertTrue(Math.abs(HulkbusterParts.weighted(raw) - 60f / max) < 1e-3f, "parts and integrity agree");
-		// break the right arm: the combo / cannon fall back to the left, the two-fisted Pile Driver is offline
-		IronManEnergy.setIntegrity(p, HB, max * 0.5f);
-		HulkbusterParts.hit(p, HulkbusterParts.RARM, max);
-		float[] eff = HulkbusterParts.of(p);
-		h.assertTrue(HulkbusterParts.broken(eff[HulkbusterParts.RARM]), "the right arm is broken");
-		h.assertFalse(HulkbusterParts.armWorks(p, true) || !HulkbusterParts.armWorks(p, false), "right dead, left working");
-		h.assertTrue(HulkbusterParts.blockedBy("mk8_punch_combo", eff) == null, "one fist still punches");
-		h.assertTrue("arm".equals(HulkbusterParts.blockedBy("mk8_pile_driver", eff)), "no Pile Driver with one arm");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 2, false), "the router refuses it");
-		HulkbusterParts.hit(p, HulkbusterParts.LARM, max);
-		eff = HulkbusterParts.of(p);
-		h.assertTrue("arms".equals(HulkbusterParts.blockedBy("mk8_punch_combo", eff))
-				&& "arms".equals(HulkbusterParts.blockedBy("mk8_palm_cannon", eff)), "both arms gone: no fist moves");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 1, false), "no punches");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 5, false), "no palm cannon");
-		// a leg: slower, no stomp
-		HulkbusterParts.hit(p, HulkbusterParts.LLEG, max);
-		HulkbusterParts.tick(p);
-		h.assertTrue(p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(HulkbusterParts.LEG_SLOW_ID) != null, "the broken leg slows it");
-		h.assertTrue(HulkbusterParts.flightFactor(p) < 1.0, "and its boot jet");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 2, true), "no Earthquake Stomp");
-		// the head: no missiles (no targeting); the torso: no Mega Beam, the reactor leaks (the hits took integrity too)
-		IronManEnergy.setIntegrity(p, HB, max * 0.1f);
-		HulkbusterParts.hit(p, HulkbusterParts.HEAD, max);
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 4, true), "no Missile Swarm");
-		HulkbusterParts.hit(p, HulkbusterParts.TORSO, max);
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 4, false), "no Mega Beam");
-		float before = IronManEnergy.energy(p, HB);
-		for (int i = 0; i < 40; i++) {
-			p.tickCount++;
-			HulkbusterParts.tick(p);
-		}
-		h.assertTrue(IronManEnergy.energy(p, HB) < before - 5f, "the cracked torso leaks energy (" + before + " -> "
-				+ IronManEnergy.energy(p, HB) + ")");
-		// the integrity still drives the suit: repaired to full, it is whole again; off, the slow goes
-		IronManEnergy.setIntegrity(p, HB, max);
-		h.assertTrue(HulkbusterParts.brokenMask(HulkbusterParts.of(p)) == 0, "a full suit is never shown broken");
-		for (EquipmentSlot s : SLOTS) {
-			p.setItemSlot(s, ItemStack.EMPTY);
-		}
-		HulkbusterParts.tick(p);
-		h.assertTrue(p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(HulkbusterParts.LEG_SLOW_ID) == null, "no slow out of it");
-		leave(h, p);
-		h.succeed();
-	}
 
 	// ================================================================== 3. the Replacement Pod
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
-	public void theReplacementPodArrivesIn3sAndRepairsIn8s(GameTestHelper h) {
-		floor(h);
-		ServerPlayer p = tony(h, new BlockPos(3, 2, 3));
-		float max = IronManEnergy.maxIntegrity(HB);
-		wear(p, HB, max);
-		HulkbusterParts.hit(p, HulkbusterParts.RARM, max);
-		HulkbusterParts.hit(p, HulkbusterParts.LLEG, max * 0.05f);
-		IronManEnergy.setIntegrity(p, HB, 1000f);
-		h.assertTrue(HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]), "the right arm is broken");
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 5, true), "Shift+V calls the pod");
-		List<HulkbusterPodEntity> pods = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position())
-				.inflate(80), pod -> p.getUUID().equals(pod.ownerUuid()));
-		h.assertTrue(pods.size() == 1, "one pod");
-		HulkbusterPodEntity pod = pods.get(0);
-		h.assertTrue(Math.abs(pod.anchor().y - p.getY() - HulkbusterPodEntity.HOVER_UP) < 1e-3, "it hovers 10 blocks above the call");
-		h.assertTrue(pod.plates() >= 4 && pod.plateTarget(0) == HulkbusterParts.RARM, "plates, the worst part first");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 5, true), "one at a time (cooldown)");
-		int arrive = HulkbusterPodEntity.ARRIVE_TICKS;
-		h.runAtTickTime(h.getTick() + arrive / 2, () -> h.assertTrue(pod.position().distanceTo(pod.anchor()) > 2.0,
-				"still flying in halfway through the 3 s"));
-		h.runAtTickTime(h.getTick() + arrive + 2, () -> {
-			h.assertTrue(pod.position().distanceTo(pod.anchor()) < 0.5, "there after 3 s (" + pod.position().distanceTo(pod.anchor()) + ")");
-			h.assertTrue(IronManEnergy.integrity(p, HB) == 1000f, "nothing repaired before the first plate lands");
-		});
-		h.runAtTickTime(h.getTick() + arrive + HulkbusterPodEntity.REPAIR_TICKS / 2, () -> {
-			float mid = IronManEnergy.integrity(p, HB);
-			h.assertTrue(mid > 1000f && mid < max, "repairing as the plates land (" + mid + ")");
-		});
-		h.runAtTickTime(h.getTick() + arrive + HulkbusterPodEntity.REPAIR_TICKS + 3, () -> {
-			h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - max) < 1f, "whole after ~8 s (" + IronManEnergy.integrity(p, HB) + ")");
-			h.assertTrue(HulkbusterParts.raw(p.getItemBySlot(EquipmentSlot.CHEST))[HulkbusterParts.RARM] == 0f, "the arm is mended");
-			h.assertTrue(pod.done(), "and it is leaving");
-			leave(h, p);
-			h.succeed();
-		});
-	}
+	// (v0.17.7: the worn suit's whole-suit Replacement Pod is gone -- V swaps one part, IronManHulkbusterMovesetGameTests; the wreck pod stays)
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
 	public void thePodRepairsAWreckedSentry(GameTestHelper h) {

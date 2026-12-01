@@ -298,6 +298,16 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(inferno, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.heat"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.passives"));
+		// v0.17.7 (user-approved): the Hulkbuster's own moveset and its six parts / Veronica pods
+		java.util.List<ItemStack> buster = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+			if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+				buster.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_8", t)));
+			}
+		}
+		registration.addItemStackInfo(buster, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8.parts"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8.pods"));
 		// v0.17.7 (user, one armour system): every suit's armour, Resistance and integrity, read off its definition
 		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
 			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
