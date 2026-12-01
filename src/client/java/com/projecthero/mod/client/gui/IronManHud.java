@@ -1029,8 +1029,9 @@ public final class IronManHud {
 			boolean mk7 = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Sentry Mode, hold = Reactor Overload
 			boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Zero-G Field, hold = Reactor Overload
 			boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId); // v0.17.7 (user): hold = Reactor Overload
-			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9) {
-				String oKey = suitId + "/" + (mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
+			boolean hbm = com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.SUIT.equals(suitId); // v0.17.7: tap = Mega-Beam, hold = Reactor Overload
+			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9 || hbm) {
+				String oKey = suitId + "/" + (hbm ? com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID : mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
 						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID : mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID
@@ -1053,7 +1054,7 @@ public final class IronManHud {
 						: mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_HOLD_TICKS
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_HOLD_TICKS
 						: mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_HOLD_TICKS
-						: com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS;
+						: com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_HOLD_TICKS;
 				hold(s, i, Math.min(1f, (now - cHeldSince) / (float) holdTicks));
 			}
 			if (offline && left <= 0) {

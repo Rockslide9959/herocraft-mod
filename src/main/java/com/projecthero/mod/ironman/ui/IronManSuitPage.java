@@ -41,7 +41,7 @@ public final class IronManSuitPage {
 	public static final String[] DEFAULT_KEYS = { "R", "G", "X", "Z", "V", "C" };
 	private static final String P = "projecthero.ironman_page.";
 	/** Moves whose kit input is HOLD but that are used as a tap (the hold is a separate move, listed on its own). */
-	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, "mk8_hydraulic_brace",
+	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.COMBO_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_ID,
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
 			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID,
 			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID); // v0.17.7: + the Mk VIII's C and Z
@@ -316,9 +316,15 @@ public final class IronManSuitPage {
 							stats(0f, EraTwoMk9Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk9Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk9Moves.OVERLOAD_ID);
 					sentryLines(out, label, "mk9_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
-				} else if ("mark_8".equals(suit.id())) {
-					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(P + "move.sentry_mode"),
-							Component.translatable(P + "move.free").getString(), P + "move.sentry_mode.desc");
+				} else if (com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.SUIT.equals(suit.id())) {
+					// v0.17.7 (user-approved): the Hulkbuster's C held 1 s = the shared Reactor Overload; Shift + hold C = its Sentry Mode
+					line(out, Component.translatable(P + "move.hold", label).getString(),
+							Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID),
+							stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID);
+					line(out, Component.translatable(P + "move.shift_hold_s", label,
+							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS / 20f)).getString(),
+							Component.translatable(P + "move.sentry_mode"), Component.translatable(P + "move.free").getString(), P + "move.hbm_sentry.desc");
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());
@@ -429,9 +435,23 @@ public final class IronManSuitPage {
 				return stats(m.damage(), cd, cost, 0f, false) + ", " + Component.translatable(P + "move.e2mk8_dive",
 						fmt(EraTwoMk8Moves.DIVE_PER_BLOCK), fmt(EraTwoMk8Moves.DIVE_MAX_DAMAGE)).getString();
 			}
-			case "mk8_hydraulic_brace" -> {
-				cd = IronManComicMoves.BRACE_COOLDOWN_TICKS;
-				cost = IronManComicMoves.BRACE_ENERGY;
+			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID -> { // v0.17.7 (user-approved): the Hulkbuster's C tap is the Mega-Beam (its own cooldown / energy)
+				return stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_DAMAGE, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_ENERGY, 0f, false) + ", "
+						+ Component.translatable(P + "move.hbm_beam", fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_PULSE / 20.0),
+								fmt((com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_END - com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_START) / 20.0)).getString();
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.COMBO_ID -> { // jab, jab, hammer
+				return stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.JAB_DAMAGE, 0, cost, 0f, false) + ", " + Component.translatable(P + "move.hbm_hammer",
+						fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.HAMMER_DAMAGE)).getString();
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_ID -> { // the seize, then the pound / throw numbers
+				return stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_COOLDOWN_TICKS, cost, 0f, false) + ", " + Component.translatable(P + "move.hbm_grab",
+						fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.POUND_DAMAGE), fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.THROW_DAMAGE), fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.THROW_IMPACT_DAMAGE)).getString();
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID -> { // a pod charge, no energy
+				return stats(0f, cd, 0f, 0f, false) + ", " + Component.translatable(P + "move.hbm_uplink",
+						com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX,
+						fmt(com.projecthero.mod.ironman.HulkbusterParts.POD_REGEN_TICKS / 20.0)).getString();
 			}
 			case "e1mk1_smoke_screen" -> { // v0.17.7 (user): the Mk I's C tap keeps its own cooldown / energy
 				cd = EraOneMk1Moves.SMOKE_COOLDOWN_TICKS;

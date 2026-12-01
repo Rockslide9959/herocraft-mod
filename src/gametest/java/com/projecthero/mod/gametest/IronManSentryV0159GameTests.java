@@ -67,11 +67,12 @@ public class IronManSentryV0159GameTests implements FabricGameTest {
 	}
 
 	private static IronManSentryEntity deploy(GameTestHelper helper, ServerPlayer p) {
-		// v0.16.7 (user): Sentry Mode is the Hulkbuster's C held for 1 s (a tap is the Hydraulic Brace)
-		helper.assertTrue("mk8_hydraulic_brace".equals(com.projecthero.mod.ironman.ability.IronManComicKit.kit(SUIT).key(6).tap().id()),
-				"the Mark 8's C is Brace / hold: Sentry Mode");
-		com.projecthero.mod.ironman.ability.IronManComicMoves.hulkbusterCForTests(p, IronManSuits.byId(SUIT),
-				com.projecthero.mod.ironman.ability.IronManComicMoves.SENTRY_HOLD_TICKS + 2);
+		// v0.17.7 (user-approved moveset): Sentry Mode is the Hulkbuster's Shift + hold C (C is the Mega-Beam / hold Reactor Overload)
+		helper.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(com.projecthero.mod.ironman.ability.IronManComicKit.kit(SUIT).key(6).tap().id()),
+				"the Hulkbuster's C is the Mega-Beam / hold Overload");
+		p.setShiftKeyDown(true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS + 1);
+		p.setShiftKeyDown(false);
 		List<IronManSentryEntity> found = helper.getLevel().getEntities(IronManEntityTypes.SENTRY,
 				new AABB(p.position(), p.position()).inflate(3), s -> p.getUUID().equals(s.ownerId()));
 		helper.assertTrue(found.size() == 1, "C in the full suit deploys exactly one sentry (" + found.size() + ")");

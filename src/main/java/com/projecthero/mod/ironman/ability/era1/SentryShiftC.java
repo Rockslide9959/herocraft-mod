@@ -23,7 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class SentryShiftC {
 	/** The suits whose Shift + hold C is Sentry Mode through this class (the Mk VII has its own). */
-	public static final Set<String> SUITS = Set.of(EraTwoMk8Moves.SUIT, "mark_9");
+	public static final Set<String> SUITS = Set.of(EraTwoMk8Moves.SUIT, "mark_9", EraTwoHulkbusterMoves.SUIT); // v0.17.7: + the Hulkbuster (its old hold-C sentry)
 	/** The hold: the Mk VII's (= the Mk V / Mk VI picker's, 0.5 s). */
 	public static final int HOLD_TICKS = EraOneMk7Moves.SENTRY_HOLD_TICKS;
 

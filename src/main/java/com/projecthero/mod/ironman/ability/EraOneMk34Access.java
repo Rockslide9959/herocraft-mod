@@ -34,6 +34,9 @@ public final class EraOneMk34Access {
 
 	// ------------------------------------------------------------------ IronManComicFx
 
+	/** v0.17.7: the shared beam kinds the Hulkbuster moveset draws with (IronManComicFx is package-private). */
+	public static final int BEAM_MEGA = IronManComicFx.BEAM_MEGA, BEAM_PALM_CANNON = IronManComicFx.BEAM_PALM_CANNON;
+
 	public static ServerLevel level(ServerPlayer p) {
 		return IronManComicFx.level(p);
 	}

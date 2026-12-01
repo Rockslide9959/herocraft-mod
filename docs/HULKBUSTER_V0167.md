@@ -50,6 +50,10 @@ brings it home (racked, repaired there, the Uplink used up).
 
 ## 2. Per-part damage
 
+> **v0.17.7 (user-approved moveset):** each part now has its own integrity (300 / 800 / 350 x4), a part at 0 ejects as debris and a
+> Veronica pod replaces it (3 charges); the broken-part effects and the Replacement Pod key below are history -- see `IRONMAN_REFERENCE.md`,
+> "Hulkbuster moveset, six-part damage and Veronica pods".
+
 `ironman/HulkbusterParts`. Six parts: head, torso, left arm, right arm, left leg, right leg. The damage (0 whole .. 1
 broken) lives on the CHESTPLATE stack (`ModDataComponents.HULKBUSTER_PARTS`, synced), so it travels with the suit
 everywhere (worn, Sentry, crate, platform, Uplink).

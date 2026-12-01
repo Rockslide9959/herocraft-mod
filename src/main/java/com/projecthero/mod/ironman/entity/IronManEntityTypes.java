@@ -54,14 +54,14 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("iron_man_sentry"));
 
-	/** v0.16.1: the Hulkbuster's Rocket Fist -- its right forearm flying out and back (never saved). */
-	public static final EntityType<HulkbusterFistEntity> HULKBUSTER_FIST = register("hulkbuster_fist",
-			EntityType.Builder.<HulkbusterFistEntity>of(HulkbusterFistEntity::new, MobCategory.MISC)
+	/** v0.17.7: an ejected Hulkbuster part, blown off the suit (fades after 30 s, never saved). */
+	public static final EntityType<HulkbusterDebrisEntity> HULKBUSTER_DEBRIS = register("hulkbuster_debris",
+			EntityType.Builder.<HulkbusterDebrisEntity>of(HulkbusterDebrisEntity::new, MobCategory.MISC)
 					.sized(0.9f, 0.9f)
 					.clientTrackingRange(8)
 					.updateInterval(1)
 					.noSave()
-					.build("hulkbuster_fist"));
+					.build("hulkbuster_debris"));
 
 	/**
 	 * v0.16.7 (user) Era I: the empty suit left standing after a Shift+C emergency eject, folding itself into its Suit

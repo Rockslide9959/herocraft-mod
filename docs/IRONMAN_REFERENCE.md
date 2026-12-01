@@ -4507,6 +4507,117 @@ how far you are from the suit ..."
 * **Films:** `docs/screenshots/v0177/micro_repeaters/` -- `picker_*`, `still_picker.png`, `mark_vii_sentry_recall`, `mark_6_far200` and
   the slower `mark_6_side / front / threequarter / gauntlet / fp`.
 
+## v0.17.7 -- Hulkbuster moveset, six-part damage and Veronica pods (user-approved)
+
+The Hulkbuster (`mark_8`) is off the shared comic kit and has its own move class like the Mk VII / VIII / IX:
+`ability/era1/EraTwoHulkbusterMoves` (handlers registered through `IronManEraOne`, ids `hbm_*`, every number a named constant there;
+running state is the class's own UUID map, cleared by `ServerStateReset` and on logout). Kit row `IronManComicKit` `kit6("mark_8", ...)`.
+Removed: every `mk8_*` kit id, its handlers / constants in `IronManComicMoves` (punch combo, Rocket Fist, Pile Driver, Earthquake Stomp,
+grab & pound / throw, the channelled mega beam, the old Palm Cannon, the C brace-or-sentry, the worn suit's whole-suit Replacement Pod call),
+the `HB_*` pose ids 100-111 (the landings 112 / 113 stay), `HulkbusterFistEntity` / `HulkbusterFistRenderer` (the entity id
+`hulkbuster_fist` is now `hulkbuster_debris`; both are never saved), the old clips (`punch_combo`, `rocket_fist`, `pile_driver`,
+`earthquake_stomp`, `grab`, `chest_beam`, `palm_cannon`, `replacement_pod`) and the lang keys `hud.projecthero.ironman.comic.mk8_*`,
+`projecthero.guide.iron_man.comic.mk8_*`, `message.projecthero.ironman.hb_part.offline_arm / _leg / _head`. Old cooldown keys expire, a
+stale binding resolves by slot. The damage numbers are placeholders for the user. Melee 15 (unchanged).
+
+| Key | Move (id) | Numbers (placeholders) | Energy |
+|---|---|---|---|
+| R | Palm Repulsor (`hbm_palm_repulsor`) | 24 to the first thing on the aim (40 blocks, 0.9 wide), shoved; alternating palms (`RepulsorArm`), fires 3 ticks after the press (the clip's shot frame); a missing arm's turn goes to the other palm; cd 0.75 s | 12 |
+| Shift+R | Palm Cannon (`hbm_palm_cannon`, HOLD) | both palms charge 1 s (`CANNON_CHARGE_TICKS`); the release fires one piercing blast: 60 to everything on the line (48 blocks, 1.6 wide), 14 within 3 of the end, recoil 0.45; released early = fizzles free; held 5 s = fires by itself; one arm x0.6; cd 8 s (on the release) | 40 |
+| G | Hammer Combo (`hbm_hammer_combo`, HOLD key) | one blow per press: right jab, left jab (18 each, a 4.5-block 35-degree cone, hit on tick 6), then an overhead hammer-fist (hit on tick 12): 32 to everything within 3 of the impact, knocked down (slammed, Slowness IV + stun 1.5 s); next press within 1.5 s or it starts over; min gap 8 / 22 ticks; a missing arm's jab comes from the other fist, the hammer x0.6 with one arm | 8 a blow |
+| Shift+G | Grab (`hbm_grab`, HOLD) | seize the mob in front (5 blocks, not bosses) in the free hand (right first); held beside the shoulder; while held: **G tap** = pound into the ground (16, hit on tick 9, 0.7 s apart), **G held 8 ticks** = the throw wind-up, **release** = throw where you look (2.6 b/t, 20, +14 when it smacks into a wall / the ground); drops after 8 s; cd 8 s | 20 |
+| X | Thruster Charge (`hbm_thruster_charge`) | 1.6 b/t along the ground for 12 ticks; 20 to everything within 2 of the front, thrown ahead / aside; cd 4 s | 15 |
+| Shift+X | Thruster Slam (`hbm_thruster_slam`) | launch 1.6 up for 10 ticks, then dive 2.4 b/t at the aimed spot (max 40 ticks); impact 34 within 8, launched 1.0; crater radius 2 only with mobGriefing + the terrain config (`AbilityHelpers.canGrief`); no fall damage 5 s; cd 12 s | 35 |
+| Z | Ground Pound (`hbm_ground_pound`) | both fists down (hit on tick 12): 26 within 6, knocked up 0.9 and out 0.6; one arm x0.6, none = offline; cd 8 s | 30 |
+| Shift+Z | Missile Swarm (`hbm_missile_swarm`) | from tick 16, one every 2 ticks: 10 mini-missiles climb out of the shoulder pods (harmless, 8 ticks), then a warhead falls from 14 up onto its spot (golden-angle spiral over a 4.5-block area round the aim): 12 + 6 within 2.5, no terrain; no helmet = the area x1.8 and the aim wanders; cd 15 s | 40 |
+| V | Veronica Uplink (`hbm_veronica_uplink`) | the most damaged part (> 5%, gone parts first) blows off and a part pod is called (a pod charge, no energy). The part goes with what was left of it (its remaining integrity leaves the pool); the new one brings its whole share back. The chest swap is the exception: it never shuts the suit down (the chest stays working until the new one docks). Refused, free: nothing damaged / a pod already coming / no charge; cd 5 s | free |
+| Shift+V | Hydraulic Brace (`hbm_hydraulic_brace`) | 5 s: 70% less damage (`IronManComicState` brace, `BRACE_FACTOR` 0.3) and knockback resistance 1 (`hulkbuster_brace` modifier); the crossed-arms clip; cd 20 s | 15 |
+| C tap | Chest Mega-Beam (`hbm_c` key, `hbm_mega_beam` cooldown) | the plates open 16 ticks, then 60 ticks of beam (48 blocks, 2.4 wide, pierces): 14 every 4 ticks, sweeping +35 degrees right -> -35 left -> 0 (`sweep(t)`, the `mega_beam` clip's waist turn); `BeamClash.report` every live tick, the timer waits while `locked`; cd 45 s | 80 |
+| hold C | Reactor Overload (`hbm_reactor_overload`) | held 1 s: the shared Era I overload (next hit x2); own cd 20 s | 60 |
+| Shift + hold C | Sentry Mode | `SentryShiftC` (0.5 s) -- the Hulkbuster was added to its suits (it was plain hold-C). **The Shift + hold C fold into the drop crate is gone** (the two shared the key); to send the suit to orbit, step out into Sentry Mode and use the Uplink on it (the existing recall) | free |
+
+The C kit move is `Move(hbm_c, HOLD, 0, 0, BEACON, cooldownKey = hbm_mega_beam)`, so the HUD's C cell shows the beam's cooldown; the hold fills
+the cell for the overload (`IronManHud`), the Shift cell is SENTRY. `hbm_c` and `hbm_veronica_uplink` are in `skipsEnergyGate`.
+
+### Six parts, each with its own integrity (`HulkbusterParts`)
+
+* **Pools** (placeholders): helmet `HEAD_INTEGRITY` 300, chest `CHEST_INTEGRITY` 800, each arm `ARM_INTEGRITY` 350, each leg `LEG_INTEGRITY`
+  350 = the suit's 2500. `SHARE` = pool / sum, so a retuned max scales them. The damage is still the six floats on the chestplate
+  (`HULKBUSTER_PARTS`, 0 whole .. 1 gone, saved + synced); `BREAK_SHARE` is now 1 (a part is gone once it lost its whole pool), so
+  `weighted(raw)` = the integrity fraction lost and `effective` (scaled back after an integrity-only repair) is unchanged.
+* **Routing** (`route` / `routeFrom`): falls and positionless fire = the legs; overhead (top fifth of the body) or straight down from above =
+  the helmet; the chest band from the front = chest or the arm on that side (25% +- 25% each); from behind (dot < -0.35) = the chest; low
+  (bottom 42%: stomps, small mobs) = the leg on that side; no position = weighted by the pools.
+* **A hit** (`HulkbusterShield.take` -> `onHit` -> `hit`): the suit's integrity and the struck part lose the same amount; a part already gone
+  passes the hit to the chest; more than a part has left runs on into the chest. `hit` returns true when the chest is gone -> the shield
+  wrecks the suit (`IronManSentryEntity.wreck`: shut down, the pilot thrown out, the wrecked Sentry) -- the user's recommended default.
+* **Eject** (`eject`): a debris entity (`entity/HulkbusterDebrisEntity`, never an item, never saved: blasts off 0.45 out + 0.5 up, tumbles,
+  lands with a clank, smokes / sparks, gone after 30 s, shrinking away over the last 2), explosion + sparks + smoke, anvil / golem / boom
+  sounds, the `part_eject` clip, "%s EJECTED", then `autoReplace`.
+  * Arm gone: that side's blows go to the other side (`EraTwoHulkbusterMoves.side`), two-fisted moves x`ONE_ARM_FACTOR` 0.6, both gone =
+    `blockedBy` "arms" (R, Shift+R, G, Shift+G, Z offline); the pilot's own skin arm (+ sleeve) hangs from the shoulder socket
+    (`IronManHulkbusterRenderer.renderPilot`, posed by the `arm_*` bone, drawn after the body with its own render type); first person
+    draws no gauntlet for that side.
+  * Leg gone: -25% walking speed per leg (`LEG_SLOW_ID`), flight x`LEG_FLIGHT_FACTOR` 0.7 per leg (`flightFactor`), the limp clips.
+  * Helmet gone: no lock-on (`IronManTargeting` off, the scanner HUD dark -- as before), the beam / missiles / throws / slam aim wander
+    (`beamWobble`), the missile area x1.8; the pilot's head shows (not in first person).
+  * Chest gone: shut down (above). The old cracked-torso reactor leak and the head-gone missile block are gone.
+* **Damage tiers on each part:** the per-part battle-damage textures (unchanged), plus (`HulkbusterVeronicaClient`) sparks from half gone,
+  smoke from three quarters, heavy smoke and sparks at an ejected part's stump.
+
+### Veronica pods (`HulkbusterPodEntity.MODE_PART`)
+
+* **Charges:** `POD_CHARGES_MAX` 3, one back every `POD_REGEN_TICKS` 2 min (the user's pick wasn't made; my default). Stored on the chestplate
+  as `HULKBUSTER_PODS` = `[charges, since]` (new data component, saved + synced; absent = full), regenerated lazily from the game time
+  (`podCharges(stack, now)`, `nextChargeIn`, `spendPodCharge` keeps the regen progress, from full it starts now). So they travel with the
+  suit (orbit, crate, Sentry) and need no ticking. With none left you fight on without the part until one returns or a Suit Platform repairs
+  the suit (an integrity repair scales the parts back, so the part reappears).
+* **Call** (`callPart(owner, part)`): spends a charge, the pod falls from 46 up over `PART_ARRIVE` 2 s and hovers `PART_HOVER_UP` 6 above the
+  suit (it follows the call spot, the plates follow the suit). `autoReplace` (on a break, every second from `HulkbusterParts.tick`, and when
+  a pod docks) calls the first gone part (helmet, arms, legs, chest) when a charge is ready and no part pod is busy.
+* **Build:** the Veronica plate build for just that part -- `HulkbusterPlateSchedule.partOffset(part)` shifts that part's groups so its first
+  plate leaves the pod at `PART_LAUNCH` 44; `partDone` = its last lock + 6 (arm ~ 2.4 s after arrival). Client: `HulkbusterBuildClient.beginPart`
+  builds a `Frame` with `part` / `offset`; `renderBone` draws every other group normally and that part's plates from the pod (fly, hinge,
+  clamp); the renderer shows the rebuilding part (tier 0) even while it is still "gone"; lights stay on. Clank + sparks per locked plate,
+  a power-up whine on dock (`partFx`). The server plays `part_dock` 4 ticks before the first plate.
+* **Dock:** `HulkbusterParts.restore` -- the part to 0 and its pooled integrity back (capped at max). The pod leaves; the suit going away
+  mid-build sends it off (the charge is spent).
+* The worn suit's whole-suit Replacement Pod (MODE_REPAIR) is no longer on a key; it stays for a wrecked Sentry (sneak + right-click).
+
+### HUD / pages / JEI
+
+* `IronManVisorHud`: the PARTS row now has a Hairline integrity bar under each part's letters (empty + struck through when ejected) and a
+  PODS row (three charge squares + the next charge's m:ss).
+* I page / Guidebook (`IronManSuitPage`, from the kit): `hbm_c`, `hbm_hammer_combo`, `hbm_grab` are tap-like holds; extra stats
+  `move.hbm_beam` / `_hammer` / `_grab` / `_uplink`; the hold-C overload line and the Shift + hold C Sentry line (`move.hbm_sentry.desc`).
+  Rewritten: `projecthero.ironman_page.mark_8.lore / passive / wear / hud / tips`, `projecthero.guide.iron_man.mark_8.body`,
+  `screen.projecthero.ironman_comic.repair_pod`. JEI: `projecthero.jei.ironman_mark_8` (+ `.parts`, `.pods`) on the four pieces.
+
+### Animations (`hulkbuster_body.animation.json`, generator `scratchpad/v0177/hb_moveset_anims.js`, re-runnable)
+
+Pose ids `IronManAbilityFx.HBM_*` 360-382 -> clips (`hulkbusterClip`): `palm_blast_r/l` (12, fire 3), `palm_cannon_charge` (hold),
+`palm_cannon_fire` (16), `combo_jab_r/l` (14, hit 6), `combo_hammer` (24, hit 12, the whole body), `grab_seize` (hold, the hand closes at 6),
+`grab_hold` (loop), `grab_pound` (16, hit 9, a shoulder pound), `throw_windup` (hold), `grab_throw` (14, release 4), `ground_pound` (30, hit
+12, crouch and rise), `missile_swarm` (40, fixed: it started / ended off the rest pose), `thruster_charge` / `thruster_rise` / `thruster_dive`
+(holds), `slam_land` (28, impact 2, crouch and rise), `part_eject` (16), `part_dock` (30), `hydraulic_brace` (crossed arms, hold),
+`mega_beam` (90: open 0-16, waist +35 -> -35 -> 0 over 16-76), `overload_charge` (hold); `idle` (servo shifts, weight shift, an arm twitch)
+and `walk` (body drops at the heel strikes on ticks 0 / 16, hip roll, arm swing) reworked. Flight / landing / sentry / wreck / limp / run
+clips untouched. Walking also stomps (`tickStomp`): every 1.45 blocks, block dust off the block underfoot and a heavy thud. The arms are
+short for this body, so the fists reach the ground by dropping the shoulders 2.5 px and pitching the torso ~75 degrees. In GeckoLib a
+positive Y key turns the model to its own right (the beam's `sweep` matches). Frame sheets from the offline renderer
+(`scratchpad/v0177/hb_anim_render.js`, `hb_moveset_sheets.js`): `docs/screenshots/v0177/hulkbuster_moveset/anim_sheets/`.
+
+### Tests
+
+`IronManHulkbusterMovesetGameTests`: the kit table / old ids gone / melee 15 / shapes, the text, routing by height / direction + a real
+hit splitting suit and part 1:1, an arm eject (debris, never an item, the other side fires, x0.6, none = offline), a leg (slow, x0.7, the
+overflow into the chest), the chest (shut down, the pilot out), the helmet (the aim wanders), pod charges and regen (step sizes), a break
+calling a pod that restores the part and its integrity, the Veronica Uplink swap (and its refusals), the Brace (x0.3, knockback 1, cooldown),
+the numbers of the palm / cannon (pierces) / jab / hammer (knocks down) / ground pound (6-block ring, launch) / slam (8) / charge / grab
+pound and throw / the beam sweep, tap and hold C. Updated: `IronManEraTwoEnergyGameTests` (C = `hbm_c`, V = the Uplink; the palm-cannon /
+brace-or-sentry test removed), `IronManSentryV0159GameTests` (Sentry by Shift + hold C), `IronManMk9MovesetGameTests` (width reference),
+`IronManHulkbusterVeronicaGameTests` (the broken-parts and worn whole-suit pod tests moved here / removed).
+
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
 
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a

@@ -24,7 +24,7 @@ public final class IronManEntityRenderers {
 		com.projecthero.mod.client.ironman.IronManPortableClient.initialize(); // v0.16.7 (user) Era II portable forms
 		com.projecthero.mod.client.ironman.PlatformStowClient.initialize(); // v0.17.7 (user): the Suit Platform stow
 		// v0.16.1: the Hulkbuster Rocket Fist in flight
-		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_FIST, com.projecthero.mod.client.ironman.HulkbusterFistRenderer::new);
+		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_DEBRIS, com.projecthero.mod.client.ironman.HulkbusterDebrisRenderer::new);
 		// v0.16.7 (user) Era II: the Hulkbuster I drop crate
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_CRATE, com.projecthero.mod.client.ironman.HulkbusterCrateRenderer::new);
 		// v0.16.7 (user) Veronica: the Hulkbuster's Replacement Pod / mid-air build pod, its plates, part damage FX

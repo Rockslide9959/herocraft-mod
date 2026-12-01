@@ -193,19 +193,13 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "no flight");
 		MobEffectInstance slow = p.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
 		h.assertTrue(slow != null && slow.getAmplifier() >= 3, "heavy Slowness");
-		// the Hulkbuster's Replacement Pod is the one move that still works disabled
+		// v0.17.7 (user-approved moveset): the worn Hulkbuster has no whole-suit pod key any more -- a disabled Hulkbuster is a wreck,
+		// repaired by its pod from the Sentry (IronManHulkbusterVeronicaGameTests.thePodRepairsAWreckedSentry); nothing fires disabled
 		wear(p, "mark_8");
 		IronManEnergy.setIntegrity(p, "mark_8", 0f);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 5, true), "Replacement Pod fires on a disabled Hulkbuster");
-		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 5, false), "but the Palm Cannon does not");
-		// v0.16.7 (user): the pod flies in (3 s), repairs (8 s): the suit comes back whole
-		h.runAfterDelay(com.projecthero.mod.ironman.entity.HulkbusterPodEntity.ARRIVE_TICKS
-				+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.REPAIR_TICKS + 5, () -> {
-			float integ = IronManEnergy.integrity(p, "mark_8");
-			h.assertTrue(Math.abs(integ - IronManEnergy.maxIntegrity("mark_8")) < 1f, "the pod restored the suit, got " + integ);
-			leave(h, p);
-			h.succeed();
-		});
+		h.assertFalse(IronManComicRouter.fireForTests(p, IronManSuits.MARK_8, 1, false), "no Palm Repulsor on a disabled Hulkbuster");
+		leave(h, p);
+		h.succeed();
 	}
 
 	// ------------------------------------------------------------------ self-repair
