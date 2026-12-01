@@ -568,8 +568,7 @@ public final class MicroRepeaterClient {
 			return;
 		}
 		// the landing: pressed in along its face (a jolt), then the other plates fold out of it
-		float jolt = sinceLatch < MicroRepeaterSchedule.LATCH_TICKS
-				? (float) Math.sin(Math.PI * Math.max(0f, sinceLatch) / MicroRepeaterSchedule.LATCH_TICKS) * 0.7f : 0f;
+		float jolt = sinceLatch < t.latch ? (float) Math.sin(Math.PI * Math.max(0f, sinceLatch) / t.latch) * 0.7f : 0f;
 		Face mf = mainFace(p);
 		pose.pushPose();
 		pose.translate(-mf.nx * jolt * PX, -mf.ny * jolt * PX, -mf.nz * jolt * PX);

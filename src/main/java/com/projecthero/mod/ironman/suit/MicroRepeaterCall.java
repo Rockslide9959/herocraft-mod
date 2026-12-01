@@ -419,7 +419,7 @@ public final class MicroRepeaterCall {
 				IronManSounds.play(player, IronManSounds.CLAMP, 0.8f, 0.9f + level.random.nextFloat() * 0.3f);
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
 			}
-			if (age == t.arrive(p) + MicroRepeaterSchedule.LATCH_TICKS) {
+			if (age == t.arrive(p) + t.latch) {
 				IronManSounds.play(player, IronManSounds.SERVO, 0.5f, 1.1f + level.random.nextFloat() * 0.3f);
 			}
 		}

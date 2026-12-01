@@ -126,6 +126,8 @@ public final class MicroRepeaterSchedule {
 	public static final int CALM = 0, COMBAT = 1, UNDERWATER = 2, FALLING = 3;
 	/** A call started while falling rushes: the suit bursts at once (no walk) and the parts arrive this many ticks apart. */
 	public static final int RUSH_GAP = 3, RUSH_STEP_OFF = 8;
+	/** A rushed call's parts fly at most this long, latch this long and unfold this long (a fall from ~25 blocks up is caught). */
+	public static final int RUSH_MAX_FLIGHT = 12, RUSH_LATCH = 2, RUSH_UNFOLD = 8;
 
 	/**
 	 * The arrival order for {@code situation} (the faceplate always last). {@code seed} only picks which side leads.
@@ -212,11 +214,16 @@ public final class MicroRepeaterSchedule {
 		/** Ticks between arrivals. */
 		public final int gap;
 		public final boolean rush;
+		/** This call's latch / unfold / whole build per part (shorter in a rush). */
+		public final int latch, unfold, buildTicks;
 
 		/** {@code rush}: called while falling -- the suit bursts at once and the parts come {@link #RUSH_GAP} apart. */
 		public Timing(Part[] order, int flight, int kind, int travel, boolean rush) {
 			this.order = order.clone();
-			this.flight = flight;
+			this.flight = rush ? Math.min(flight, RUSH_MAX_FLIGHT) : flight;
+			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
+			this.unfold = rush ? RUSH_UNFOLD : UNFOLD_TICKS;
+			this.buildTicks = this.latch + this.unfold;
 			this.kind = kind;
 			this.stepOff = kind != KIND_FAR;
 			this.travel = Math.max(0, travel);
@@ -224,13 +231,13 @@ public final class MicroRepeaterSchedule {
 			this.walk = rush || kind == KIND_SENTRY ? (rush ? 0 : STEP_WALK) : STEP_WALK;
 			this.stepOffTicks = rush ? RUSH_STEP_OFF : STEP_OFF_TICKS;
 			this.gap = rush ? RUSH_GAP : ARRIVAL_GAP;
-			int base = (stepOff ? stepOffTicks : 0) + this.travel + flight;
+			int base = (stepOff ? stepOffTicks : 0) + this.travel + this.flight;
 			for (int i = 0; i < COUNT; i++) {
 				Part p = order[i];
 				rank[p.ordinal()] = i;
 				int at = base + i * gap;
 				if (p == Part.FACEPLATE) {
-					at = Math.max(at, arrive[Part.HELMET.ordinal()] + BUILD_TICKS + FACEPLATE_AFTER_SHELL);
+					at = Math.max(at, arrive[Part.HELMET.ordinal()] + buildTicks + FACEPLATE_AFTER_SHELL);
 				}
 				arrive[p.ordinal()] = at;
 			}
@@ -257,7 +264,7 @@ public final class MicroRepeaterSchedule {
 
 		/** The tick {@code p} has finished unfolding on the body. */
 		public int done(Part p) {
-			return arrive(p) + BUILD_TICKS;
+			return arrive(p) + buildTicks;
 		}
 
 		/** The tick the real item for {@code slot} goes on: once all of its parts have built themselves on. */
@@ -278,12 +285,12 @@ public final class MicroRepeaterSchedule {
 
 		/** 0 before the latch .. 1 built, for drawing (fractional age). */
 		public float build(Part p, float age) {
-			return clamp01((age - arrive(p)) / BUILD_TICKS);
+			return clamp01((age - arrive(p)) / buildTicks);
 		}
 
 		/** 0..1 through the unfold (after the latch jolt). */
 		public float unfold(Part p, float age) {
-			return clamp01((age - arrive(p) - LATCH_TICKS) / UNFOLD_TICKS);
+			return clamp01((age - arrive(p) - latch) / unfold);
 		}
 
 		/** 0..1 along the flight (0 before launch). */

@@ -4793,7 +4793,9 @@ is falling then the gauntlets and boosts first so that the player can start flyi
 * **Re-plan mid-call** (`resituate`, every tick): the call only escalates. When the situation becomes more urgent, the parts already
   launched keep their places and the rest follow the new order (`reorder`), so nothing in the air changes course. Jump off something
   mid-call and the boots and gauntlets come next.
-* **Rush** (called while falling): the suit bursts at once (`RUSH_STEP_OFF` 8, no walk) and the parts arrive `RUSH_GAP` 3 ticks apart.
+* **Rush** (called while falling): the suit bursts at once (`RUSH_STEP_OFF` 8, no walk), the parts fly at most `RUSH_MAX_FLIGHT` 12
+  ticks, arrive `RUSH_GAP` 3 apart and latch / unfold in 2 + 8 -- both boots are on (hovering) about 1.7 s after the call, so a fall
+  from ~25 blocks up is caught. (Filmed first at the normal build speed: from 45 blocks the player landed just before the boots.)
 * **Early abilities** (`earlyAbilities`, both sides read `built(part, age)`):
   * both gauntlets built -> **R fires the suit's own Repulsor Blast** before the rest is on (`repulsorKey`, ArmourySpec damage and cooldown;
     first in `IronManAbilityManager.handle`);

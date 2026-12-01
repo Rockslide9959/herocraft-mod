@@ -517,6 +517,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(rush.walk == 0 && rush.stepOffTicks == MicroRepeaterSchedule.RUSH_STEP_OFF, "a rush skips the walk");
 		h.assertTrue(rush.arrive(calm[1]) - rush.arrive(calm[0]) == MicroRepeaterSchedule.RUSH_GAP, "3 ticks between arrivals");
 		h.assertTrue(rush.total() < slow.total(), "a rush is quicker");
+		h.assertTrue(rush.flight == MicroRepeaterSchedule.RUSH_MAX_FLIGHT && rush.done(calm[1]) - rush.arrive(calm[1]) == 10,
+				"a rush flies 12 ticks at most and builds each part in 10");
+		h.assertTrue(rush.done(calm[1]) <= 40, "falling: both boots are on within 2 s (" + rush.done(calm[1]) + ")");
 		for (String k : new String[] { "hud.projecthero.micro_repeaters.situation.calm", "hud.projecthero.micro_repeaters.situation.combat",
 				"hud.projecthero.micro_repeaters.situation.falling", "hud.projecthero.micro_repeaters.situation.underwater",
 				"hud.projecthero.micro_repeaters.gauntlets", "hud.projecthero.micro_repeaters.boots", "hud.projecthero.micro_repeaters.chest",
