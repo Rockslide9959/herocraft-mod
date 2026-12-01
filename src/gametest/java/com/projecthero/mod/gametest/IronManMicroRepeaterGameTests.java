@@ -94,9 +94,8 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		be.bindTo(p.getUUID());
 		for (int i = 0; i < pieces; i++) {
 			ItemStack s = new ItemStack(IronManItems.armor(suitId, TYPES[i]));
-			if (integrity >= 0) {
-				IronManEnergy.stampStack(s, 0f, integrity);
-			}
+			// a full reactor (the call costs power by distance); integrity < 0 = the suit's max
+			IronManEnergy.stampStack(s, IronManEnergy.capacity(suitId), integrity >= 0 ? integrity : IronManEnergy.maxIntegrity(suitId));
 			be.store(s);
 		}
 		return be;
@@ -261,8 +260,10 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		IronManSuitCall.execute(p, MK6, IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(MicroRepeaterCall.active(p), "the repeater call starts");
 		var suit = IronManSuits.byId(MK6);
-		float expected = Math.max(0f, energyBefore - (IronManSuitCall.callCosts(suit) ? IronManSuitCall.CALL_COST_FRACTION * suit.energyCapacity() : 0f));
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, MK6) - expected) < 1f, "the rack's energy becomes the worn suit's (less any call cost)");
+		double dist = Vec3.atCenterOf(be.getBlockPos()).distanceTo(p.position());
+		float expected = Math.max(0f, energyBefore - MicroRepeaterCall.costFraction(suit, dist) * suit.energyCapacity());
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, MK6) - expected) < 1f, "the rack's energy, less the distance cost, becomes the worn suit's");
+		h.assertTrue(expected < energyBefore || suit.energyCapacity() <= 0f, "the call cost something");
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, MK6) - 600f) < 1f, "and its integrity");
 		h.assertTrue(be.isEmptyPlatform(), "the real pieces leave the platform at once");
 		h.assertTrue(pieces(h, p, MK6, be) == 4, "all four are in flight (on the player)");
@@ -336,7 +337,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
 	public void deathMidCallDropsWhatWasStillOnItsWay(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		h.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(false, h.getLevel().getServer());
@@ -361,6 +362,112 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			h.assertTrue(pieces(h, p, MK6, be) == 4, "four pieces in all");
 			h.assertTrue(t.total() > 0, "timing read");
 		});
+	}
+
+	// ------------------------------------------------------------------ v0.17.7 round 2: distance, sentries, keys
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void distanceSetsTheCostTheTravelAndTheEta(GameTestHelper h) {
+		h.assertTrue(Math.abs(MicroRepeaterSchedule.costFraction(0) - 0.03f) < 1e-4f, "3% at the door");
+		h.assertTrue(Math.abs(MicroRepeaterSchedule.costFraction(400) - 0.13f) < 1e-4f, "+1% per 40 blocks");
+		h.assertTrue(MicroRepeaterSchedule.costFraction(100000) == MicroRepeaterSchedule.COST_MAX, "capped at 30%");
+		h.assertTrue(MicroRepeaterSchedule.travelTicks(20) == 0, "no unseen travel close by");
+		h.assertTrue(MicroRepeaterSchedule.travelTicks(1028) == 450, "0.45 ticks a block beyond the far origin");
+		h.assertTrue(MicroRepeaterSchedule.travelTicks(100000) == MicroRepeaterSchedule.MAX_TRAVEL, "travel capped (30 s)");
+		int near = MicroRepeaterSchedule.etaTicks(false, 6), mid = MicroRepeaterSchedule.etaTicks(false, 300),
+				far = MicroRepeaterSchedule.etaTicks(false, 2000);
+		h.assertTrue(near < mid && mid < far, "the further the suit, the longer it takes: " + near + " / " + mid + " / " + far);
+		h.assertTrue(near >= 150, "slower build: even a suit next to you takes over 7 s (" + near + ")");
+		// step sizes, not totals
+		h.assertTrue(MicroRepeaterSchedule.etaTicks(false, 1028) - MicroRepeaterSchedule.etaTicks(false, 1008) == 9,
+				"20 more blocks far away = 9 more ticks");
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 1, 6, -1, 0);
+		for (ArmorItem.Type t : TYPES) {
+			ItemStack s = new ItemStack(IronManItems.armor("mark_6", t));
+			IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_6") * 0.02f, IronManEnergy.maxIntegrity("mark_6"));
+			be.store(s);
+		}
+		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
+		h.assertFalse(MicroRepeaterCall.active(p), "2% power cannot pay the 3% trip");
+		h.assertTrue(be.isFull(), "and the suit stays on its rack");
+		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.low_power")) <= 320, "refusal fits");
+		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.incoming_eta")) <= 320, "incoming line fits");
+		h.assertTrue(IronManUiLayout.approxWidth(String.format("%s %sm %ss", t("screen.projecthero.suit_call.repeater_sentry"),
+				"1000", "34")) <= IronManUiLayout.CARD_INFO_W - 6, "the card's where / ETA / cost line fits");
+		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeater_low_power")) <= IronManUiLayout.CARD_INFO_W - 6,
+				"the low-power line fits");
+		h.succeed();
+	}
+
+	/** Put {@code suitId} on {@code p} whole and step out into Sentry Mode; returns the sentry. */
+	private static com.projecthero.mod.ironman.entity.IronManSentryEntity sentryOut(ServerPlayer p, String suitId) {
+		for (int i = 0; i < 4; i++) {
+			ItemStack s = new ItemStack(IronManItems.armor(suitId, TYPES[i]));
+			p.setItemSlot(SLOTS[i], s);
+		}
+		TonyStark.setActiveSuit(p, suitId);
+		IronManEnergy.setEnergy(p, suitId, IronManEnergy.capacity(suitId));
+		IronManEnergy.setIntegrity(p, suitId, 1000f);
+		return com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void cCallsTheSentryYouSteppedOutOfBackInTwelveParts(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		var sentry = sentryOut(p, "mark_6");
+		h.assertTrue(sentry != null, "stepped out into Sentry Mode");
+		IronManSuitPlatformBlockEntity other = rack(h, p, "mark_9", 6, 1, -1, 4);
+		boolean[] called = { false };
+		h.onEachTick(() -> {
+			if (!called[0] && MicroRepeaterCall.sentryCallable(p, sentry)) {
+				called[0] = true;
+				h.assertTrue(MicroRepeaterCall.sentries(p).contains(sentry), "listed as callable");
+				var opts = IronManSuitCall.repeaterOptions(p);
+				h.assertTrue(opts.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_SENTRY && o.suitId().equals("mark_6")),
+						"the picker lists the sentry");
+				h.assertTrue(opts.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_PLATFORM && o.suitId().equals("mark_9")),
+						"and the racked suit");
+				// Shift+C: the picker, nothing called
+				p.setShiftKeyDown(true);
+				h.assertTrue(IronManSuitCall.repeaterKey(p), "Shift+C belongs to the repeaters");
+				p.setShiftKeyDown(false);
+				h.assertFalse(MicroRepeaterCall.active(p) || sentry.isRemoved(), "Shift+C opens the picker, it calls nothing itself");
+				// C: that sentry comes back
+				h.assertTrue(IronManSuitCall.repeaterKey(p), "C belongs to the repeaters");
+				h.assertTrue(MicroRepeaterCall.active(p), "C calls the sentry back");
+				h.assertTrue(sentry.isRemoved(), "the sentry is gone -- its pieces are in flight");
+				h.assertTrue(MicroRepeaterCall.state(p).sentry(), "a sentry close by comes apart where it stands");
+				h.assertTrue(MicroRepeaterCall.inFlight(p).stream().filter(s -> !s.isEmpty()).count() == 4, "all four in flight");
+				h.assertTrue(other.isFull(), "the racked suit stays where it is");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(called[0], "called");
+			h.assertTrue(wearingAll(p, "mark_6") && !MicroRepeaterCall.active(p), "the Centurion is back on");
+			h.assertTrue(pieces(h, p, "mark_6", null) == 4, "exactly four pieces");
+			h.assertTrue(Math.abs(IronManEnergy.integrity(p, "mark_6") - 1000f) < 20f, "the sentry's integrity came with it");
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cWithEverySuitRackedOpensThePicker(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, MK6, 1, 6, -1, 4);
+		h.assertTrue(IronManSuitCall.repeaterKey(p), "C belongs to the repeaters");
+		h.assertFalse(MicroRepeaterCall.active(p), "no sentry out: C opens the picker rather than calling");
+		h.assertTrue(be.isFull(), "the suit waits for a pick");
+		IronManSuitCall.execute(p, MK6, IronManSuitListPayload.SOURCE_PLATFORM);
+		h.assertTrue(MicroRepeaterCall.active(p), "the pick calls it");
+		h.assertTrue(IronManSuitCall.repeaterKey(p), "C again mid-call");
+		h.assertTrue(pieces(h, p, MK6, be) == 4, "does nothing twice");
+		StarkGear.setGlasses(p, ItemStack.EMPTY);
+		MicroRepeaterCall.finishNow(p);
+		h.assertFalse(IronManSuitCall.repeaterKey(p), "without the repeaters C is the usual C");
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

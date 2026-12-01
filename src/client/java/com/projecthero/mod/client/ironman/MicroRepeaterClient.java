@@ -97,6 +97,7 @@ public final class MicroRepeaterClient {
 	public static void clear() {
 		MODEL_POINTS.clear();
 		MODEL_POINTS_AT.clear();
+		MODEL_ROT.clear();
 		stand = null;
 	}
 
@@ -238,6 +239,8 @@ public final class MicroRepeaterClient {
 		final float[][] ouv = new float[4][2];
 		/** Edge to grow from (corner index a: edge a..a+1), or -1 = from the centre. */
 		int anchor = -1;
+		/** On the part's main face: part of the folded panel, in place from the landing. */
+		boolean main;
 		float start;
 		float score;
 
@@ -348,9 +351,13 @@ public final class MicroRepeaterClient {
 		for (Plate pl : out) {
 			pl.start = SPREAD * pl.score / max;
 		}
+		Face mf = mainFace(p);
+		for (Plate pl : out) {
+			pl.main = pl.face == mf; // the folded panel itself: in place from the landing
+		}
 		if (p == Part.FACEPLATE) {
 			for (Plate pl : out) {
-				pl.start = 0f; // the faceplate swings down whole
+				pl.start = 0f; // the faceplate is all panel
 			}
 		}
 		return out;
@@ -430,7 +437,7 @@ public final class MicroRepeaterClient {
 		if (suit == null) {
 			return null;
 		}
-		long key = st.seed() ^ (st.start() * 31L) ^ (st.flight() * 7919L) ^ (st.stepOff() ? 1 : 0);
+		long key = st.seed() ^ (st.start() * 31L) ^ (st.flight() * 7919L) ^ (st.kind() * 131L) ^ (st.travel() * 977L);
 		MicroRepeaterSchedule.Timing t = TIMINGS.computeIfAbsent(key, k -> st.timing());
 		if (TIMINGS.size() > 64) {
 			TIMINGS.clear();
@@ -543,40 +550,135 @@ public final class MicroRepeaterClient {
 		}
 	}
 
-	/** Part {@code p} on its bone (pose = the bone's frame, model units): the latched block, then the plates unfolding. */
+	/** Part {@code p} on its bone (pose = the bone's frame, model units): the folded panel lands on its spot, then the rest folds out. */
 	private static void drawPart(PoseStack pose, MultiBufferSource buffers, int light, Live l, Part p, boolean slim) {
 		MicroRepeaterSchedule.Timing t = l.timing();
 		float sinceLatch = l.age() - t.arrive(p);
 		float u = t.unfold(p, l.age());
 		Box b = box(boneOf(p), slim);
+		if (p == Part.FACEPLATE) {
+			List<Plate> plates = geometry(slim)[p.ordinal()];
+			drawFaceplate(pose, buffers, buffers.getBuffer(RenderType.entityCutoutNoCull(l.tex())), light, l, b, plates, u);
+			float back = 1f - smooth(u / 0.5f);
+			if (back > 0.02f) {
+				drawBacking(buffers.getBuffer(RenderType.entityCutoutNoCull(l.tex())), pose.last(), light, p, b, back);
+			}
+			return;
+		}
+		// the landing: pressed in along its face (a jolt), then the other plates fold out of it
+		float jolt = sinceLatch < MicroRepeaterSchedule.LATCH_TICKS
+				? (float) Math.sin(Math.PI * Math.max(0f, sinceLatch) / MicroRepeaterSchedule.LATCH_TICKS) * 0.7f : 0f;
+		Face mf = mainFace(p);
+		pose.pushPose();
+		pose.translate(-mf.nx * jolt * PX, -mf.ny * jolt * PX, -mf.nz * jolt * PX);
+		drawFolded(pose, buffers, light, l, p, slim, 1f - u);
+		pose.popPose();
+	}
+
+	/** The face each part folds flat onto -- the panel that flies, and the first thing of it to land on the body. */
+	static Face mainFace(Part p) {
+		return switch (p) {
+			case HELMET, BACK, RIGHT_BOOT, LEFT_BOOT -> Face.S;
+			case FACEPLATE, CHEST -> Face.N;
+			case RIGHT_SHOULDER, LEFT_SHOULDER -> Face.TOP;
+			case RIGHT_GAUNTLET, RIGHT_HIP -> Face.W;
+			case LEFT_GAUNTLET, LEFT_HIP -> Face.E;
+		};
+	}
+
+	/** The four corners (uninflated px, bone frame) of the part's main face. */
+	private static Vector3f[] mainRect(Part p, Box b) {
+		Region r = region(p, b);
+		Face f = mainFace(p);
+		boolean torso = p == Part.CHEST || p == Part.BACK;
+		float xa = torso ? -4 : b.x0(), xb = torso ? 4 : b.x0() + b.w();
+		float[] a1, a2;
+		switch (f) {
+			case N, S -> {
+				a1 = new float[] { xa, xb };
+				a2 = new float[] { r.y0(), r.y1() };
+			}
+			case W, E -> {
+				a1 = new float[] { r.z0(), r.z1() };
+				a2 = new float[] { r.y0(), r.y1() };
+			}
+			default -> {
+				a1 = new float[] { xa, xb };
+				a2 = new float[] { r.z0(), r.z1() };
+			}
+		}
+		return new Vector3f[] { point(b, f, a1[0], a2[0]), point(b, f, a1[1], a2[0]), point(b, f, a1[1], a2[1]), point(b, f, a1[0], a2[1]) };
+	}
+
+	/** The centre of the part's main face as worn (px, bone frame) -- where its panel lands. */
+	static Vector3f faceCentre(Part p, Box b) {
+		Vector3f[] r = mainRect(p, b);
+		Face f = mainFace(p);
+		return new Vector3f(r[0]).add(r[1]).add(r[2]).add(r[3]).mul(0.25f).add(f.nx * BASE_INFLATE, f.ny * BASE_INFLATE, f.nz * BASE_INFLATE);
+	}
+
+	/** The folded panel's depth (px): "slight width, just for realism". */
+	private static final float THICK = 1.1f;
+	/** Ticks the parts take to fold flat after the suit comes apart. */
+	private static final float FOLD_TICKS = 10f;
+
+	/**
+	 * Part {@code p} at fold {@code f} (pose = its bone frame): 0 = built on (every plate in place), 1 = folded flat -- only its main
+	 * face's plates, backed by a thin slab so the panel has a little depth. Between, the other plates fold in / out of the panel from
+	 * their edge nearest the latch, in the part's sweep order.
+	 */
+	private static void drawFolded(PoseStack pose, MultiBufferSource buffers, int light, Live l, Part p, boolean slim, float f) {
+		Box b = box(boneOf(p), slim);
 		List<Plate> plates = geometry(slim)[p.ordinal()];
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(l.tex()));
 		PoseStack.Pose ps = pose.last();
-		if (p == Part.FACEPLATE) {
-			drawFaceplate(pose, buffers, vc, light, l, b, plates, u);
-		} else {
-			for (Plate pl : plates) {
-				float e = smooth((u - pl.start) / PLATE_SHARE);
-				if (e <= 0.001f) {
-					continue;
-				}
-				drawPlate(vc, ps, light, b, pl, e, false);
-				drawPlate(vc, ps, light, b, pl, e, true);
+		float u = 1f - f;
+		for (Plate pl : plates) {
+			float e = pl.main ? 1f : smooth((u - pl.start) / PLATE_SHARE);
+			if (e <= 0.001f) {
+				continue;
 			}
+			drawPlate(vc, ps, light, b, pl, e, false);
+			drawPlate(vc, ps, light, b, pl, e, true);
 		}
-		// the compact block on the latch: a jolt on contact, then it shrinks away into the first plates
-		float blockScale = sinceLatch < MicroRepeaterSchedule.LATCH_TICKS ? 1f : 1f - smooth(u / 0.45f);
-		if (blockScale > 0.01f) {
-			Vector3f at = latch(p, b);
-			Vector3f n = latchNormal(p).normalize();
-			float jolt = sinceLatch < MicroRepeaterSchedule.LATCH_TICKS
-					? (float) Math.sin(Math.PI * Math.max(0f, sinceLatch) / MicroRepeaterSchedule.LATCH_TICKS) * 0.6f : 0f;
-			float half = BLOCK * 8f * blockScale; // px
-			Vector3f c = new Vector3f(at).add(new Vector3f(n).mul(half - jolt));
-			pose.pushPose();
-			pose.translate(c.x * PX, c.y * PX, c.z * PX);
-			drawCube(pose, buffers, light, l, p, slim, half * PX * 2f, sinceLatch < MicroRepeaterSchedule.LATCH_TICKS ? 0.9f : 0.9f * (1f - u));
-			pose.popPose();
+		if (f > 0.02f) {
+			drawBacking(vc, ps, light, p, b, f);
+		}
+	}
+
+	/** The panel's back and its four thin edges, {@code THICK * depth} px behind the main face, in the face's own texels (shaded). */
+	private static void drawBacking(VertexConsumer vc, PoseStack.Pose ps, int light, Part p, Box b, float depth) {
+		Face mf = mainFace(p);
+		Vector3f n = new Vector3f(mf.nx, mf.ny, mf.nz);
+		Vector3f[] r = mainRect(p, b);
+		float[][] uv = new float[4][];
+		Vector3f[] front = new Vector3f[4], back = new Vector3f[4];
+		Vector3f centre = new Vector3f();
+		for (int k = 0; k < 4; k++) {
+			uv[k] = uvOf(b, mf, r[k], b.u(), b.v());
+			front[k] = inflate(b, r[k], BASE_INFLATE);
+			back[k] = new Vector3f(front[k]).sub(new Vector3f(n).mul(THICK * depth));
+			centre.add(new Vector3f(front[k]).mul(0.25f));
+		}
+		quadPx(vc, ps, light, new Vector3f[] { back[3], back[2], back[1], back[0] }, new float[][] { uv[3], uv[2], uv[1], uv[0] },
+				new Vector3f(n).negate(), 140);
+		for (int k = 0; k < 4; k++) {
+			int k1 = (k + 1) % 4;
+			Vector3f out = new Vector3f(front[k]).add(front[k1]).mul(0.5f).sub(centre);
+			out.sub(new Vector3f(n).mul(out.dot(n)));
+			if (out.lengthSquared() < 1e-6f) {
+				continue;
+			}
+			out.normalize();
+			quadPx(vc, ps, light, new Vector3f[] { front[k], front[k1], back[k1], back[k] }, new float[][] { uv[k], uv[k1], uv[k1], uv[k] },
+					out, 175);
+		}
+	}
+
+	private static void quadPx(VertexConsumer vc, PoseStack.Pose ps, int light, Vector3f[] c, float[][] uv, Vector3f n, int shade) {
+		for (int k = 0; k < 4; k++) {
+			vc.addVertex(ps, c[k].x * PX, c[k].y * PX, c[k].z * PX).setColor(shade, shade, shade, 255).setUv(uv[k][0], uv[k][1])
+					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(ps, n.x, n.y, n.z);
 		}
 	}
 
@@ -616,14 +718,14 @@ public final class MicroRepeaterClient {
 			List<Plate> plates, float u) {
 		float e = smooth(u);
 		// overshoot a touch and bounce home (the seal)
-		float ang = -112f * (1f - e) + (u > 0.85f ? 4f * (float) Math.sin(Math.PI * (u - 0.85f) / 0.15f) : 0f);
+		float ang = -10f * (1f - e) + (u > 0.85f ? 2f * (float) Math.sin(Math.PI * (u - 0.85f) / 0.15f) : 0f);
 		float hingeY = b.y0() - b.outer(), hingeZ = b.z0() - b.outer();
 		pose.pushPose();
 		pose.translate(0, hingeY * PX, hingeZ * PX);
 		pose.mulPose(Axis.XP.rotationDegrees(ang));
 		pose.translate(0, -hingeY * PX, -hingeZ * PX);
 		PoseStack.Pose ps = pose.last();
-		float vis = smooth(u / 0.25f);
+		float vis = 1f;
 		if (vis > 0.001f) {
 			for (Plate pl : plates) {
 				drawPlate(vc, ps, light, b, pl, vis, false);
@@ -737,15 +839,20 @@ public final class MicroRepeaterClient {
 
 	// ======================================================================== in the world: step-off + flight
 
-	/** Record the posed model-space latch points of every part (blocks), for the flying blocks to aim at. */
+	private static final Map<Integer, Quaternionf[]> MODEL_ROT = new HashMap<>();
+
+	/** Record where every part's panel lands on this player's posed body (blocks, model space) and its bone's rotation. */
 	private static void recordModelPoints(Player player, PlayerModel<?> model, boolean slim) {
 		Vec3[] pts = MODEL_POINTS.computeIfAbsent(player.getId(), k -> new Vec3[MicroRepeaterSchedule.COUNT]);
+		Quaternionf[] rots = MODEL_ROT.computeIfAbsent(player.getId(), k -> new Quaternionf[MicroRepeaterSchedule.COUNT]);
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			ModelPart bone = part(model, boneOf(p));
-			Vector3f l = latch(p, box(boneOf(p), slim)).mul(PX);
-			l.rotate(new Quaternionf().rotationZYX(bone.zRot, bone.yRot, bone.xRot));
+			Quaternionf q = new Quaternionf().rotationZYX(bone.zRot, bone.yRot, bone.xRot);
+			Vector3f l = faceCentre(p, box(boneOf(p), slim)).mul(PX);
+			l.rotate(q);
 			l.add(bone.x * PX, bone.y * PX, bone.z * PX);
 			pts[p.ordinal()] = new Vec3(l.x, l.y, l.z);
+			rots[p.ordinal()] = q;
 		}
 		MODEL_POINTS_AT.put(player.getId(), player.level().getGameTime());
 	}
@@ -758,23 +865,35 @@ public final class MicroRepeaterClient {
 		return feet.add(v.x, v.y, v.z);
 	}
 
-	/** Part {@code p}'s latch point on a rest-pose body (blocks, model space). */
+	/** The rotation a body facing {@code yaw} gives a bone turned by {@code bone}: the entity turn, the model flip, the bone. */
+	private static Quaternionf frameRot(float yaw, Quaternionf bone) {
+		return new Quaternionf().rotationY((float) Math.toRadians(180f - yaw)).rotateZ((float) Math.PI).mul(bone);
+	}
+
+	/** Part {@code p}'s panel centre on a rest-pose body (blocks, model space). */
 	private static Vec3 restPoint(Part p, boolean slim) {
 		Bone bone = boneOf(p);
-		Vector3f l = latch(p, box(bone, slim));
+		Vector3f l = faceCentre(p, box(bone, slim));
 		return new Vec3((bone.px + l.x) * PX, (bone.py + l.y) * PX, (bone.pz + l.z) * PX);
 	}
 
-	/** Where part {@code p} latches on {@code player} right now (world): the posed point from the last frame drawn, else the rest pose. */
-	private static Vec3 target(Player player, Part p, float partial) {
+	/** Where (and how turned) a part's panel is drawn in the world: position, rotation, scale and how folded (1 = flat). */
+	private record Frame(Vec3 pos, Quaternionf rot, float scale, float fold) {
+	}
+
+	/** Part {@code p}'s spot on {@code player} right now: the posed body from the last frame drawn, else the rest pose. */
+	private static Frame bodyFrame(Player player, Part p, float partial) {
 		Vec3 feet = player.getPosition(partial);
 		float yaw = Mth.rotLerp(partial, ((net.minecraft.world.entity.LivingEntity) player).yBodyRotO,
 				((net.minecraft.world.entity.LivingEntity) player).yBodyRot);
 		Vec3[] pts = MODEL_POINTS.get(player.getId());
+		Quaternionf[] rots = MODEL_ROT.get(player.getId());
 		Long at = MODEL_POINTS_AT.get(player.getId());
-		Vec3 m = pts != null && at != null && player.level().getGameTime() - at <= 3 && pts[p.ordinal()] != null
-				? pts[p.ordinal()] : restPoint(p, IronManSkinSuits.slim(player));
-		return toWorld(feet, yaw, m, 0.9375f * player.getScale());
+		boolean fresh = pts != null && rots != null && at != null && player.level().getGameTime() - at <= 3 && pts[p.ordinal()] != null;
+		Vec3 m = fresh ? pts[p.ordinal()] : restPoint(p, IronManSkinSuits.slim(player));
+		Quaternionf bq = fresh ? new Quaternionf(rots[p.ordinal()]) : new Quaternionf();
+		float sc = 0.9375f * player.getScale();
+		return new Frame(toWorld(feet, yaw, m, sc), frameRot(yaw, bq), sc, 1f);
 	}
 
 	/** The stepped-off suit's feet at {@code age} (walking from the pad to the origin). */
@@ -789,57 +908,65 @@ public final class MicroRepeaterClient {
 		return from.lerp(o, w);
 	}
 
-	/** Where part {@code p}'s block is (world) at {@code age}, or null if it is not drawn as a flying block now. */
-	private static Vec3 blockPos(Player player, Live l, Part p, float partial, float[] scaleOut, float[] tumbleOut) {
+	/**
+	 * Part {@code p}'s panel in the world at {@code age}, or null when it is not a flying panel now (inside the walking suit, not yet
+	 * launched from far away, or already on the body). In sight of its source: at the burst the suit segments -- each part, drawn
+	 * whole where it was on the standing suit, folds flat into its main face over {@link #FOLD_TICKS} while drifting out -- hovers
+	 * until its turn, then flies an arc to its spot, its turn blending from the suit's to the wearer's body part with a tumble that
+	 * dies out before it lands.
+	 */
+	private static Frame partFrame(Player player, Live l, Part p, float partial) {
 		MicroRepeaterCall.State st = l.state();
 		MicroRepeaterSchedule.Timing t = l.timing();
 		float age = l.age();
 		if (age >= t.arrive(p)) {
 			return null;
 		}
+		Frame end = bodyFrame(player, p, partial);
 		Vec3 start;
-		float scale = 1f;
+		Quaternionf startRot;
+		float startScale;
 		if (st.stepOff()) {
 			if (age < MicroRepeaterSchedule.STEP_WALK) {
-				return null; // still part of the walking suit
+				return null; // still part of the walking / standing suit
 			}
 			Vec3 feet = standFeet(st, MicroRepeaterSchedule.STEP_WALK);
-			Vec3 spot = toWorld(feet, st.facingYaw(), restPoint(p, false), 1f);
-			Vec3 centre = feet.add(0, 1.0, 0);
-			Vec3 out = spot.subtract(centre);
+			Vec3 spot = toWorld(feet, st.facingYaw(), restPoint(p, IronManSkinSuits.slim(player)), 1f);
+			Vec3 out = spot.subtract(feet.add(0, 1.0, 0));
 			out = out.lengthSqr() < 1e-4 ? new Vec3(0, 0.3, 0) : out.normalize();
 			float burst = smooth((age - MicroRepeaterSchedule.STEP_WALK) / (MicroRepeaterSchedule.STEP_OFF_TICKS - MicroRepeaterSchedule.STEP_WALK));
-			start = spot.add(out.scale(0.45 * burst)).add(0, 0.25 * burst, 0);
-			// compacting: from the size of the part on the suit down to the small block
-			scale = 2.2f - 1.2f * burst;
+			float fold = smooth((age - MicroRepeaterSchedule.STEP_WALK) / FOLD_TICKS);
+			start = spot.add(out.scale(0.5 * burst)).add(0, 0.3 * burst, 0);
+			startRot = frameRot(st.facingYaw(), new Quaternionf());
+			startScale = 1f;
 			if (age < t.launch(p)) {
 				float bob = (float) Math.sin((age + p.ordinal() * 3.1f) * 0.35f) * 0.03f;
-				scaleOut[0] = scale;
-				tumbleOut[0] = (age - MicroRepeaterSchedule.STEP_WALK) * 6f + p.ordinal() * 30f;
-				return start.add(0, bob, 0);
+				return new Frame(start.add(0, bob * burst, 0), startRot, startScale, fold);
 			}
 		} else {
 			if (age < t.launch(p)) {
 				return null;
 			}
-			// spread the far origin a little per part so they are not one stream
-			double a = p.ordinal() * 2.39996;
+			double a = p.ordinal() * 2.39996; // spread the far origin a little per part so they are not one stream
 			start = st.origin().add(Math.cos(a) * 1.2, Math.sin(a * 1.7) * 0.8, Math.sin(a) * 1.2);
+			startRot = end.rot();
+			startScale = end.scale();
 		}
 		float f = t.flightProgress(p, age);
-		Vec3 end = target(player, p, partial);
-		Vec3 mid = start.lerp(end, 0.5);
-		double dist = start.distanceTo(end);
-		Vec3 dir = end.subtract(start);
+		Vec3 stop = end.pos();
+		Vec3 mid = start.lerp(stop, 0.5);
+		double dist = start.distanceTo(stop);
+		Vec3 dir = stop.subtract(start);
 		Vec3 side = new Vec3(-dir.z, 0, dir.x);
 		side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
 		double sway = ((p.ordinal() % 2 == 0) ? 1 : -1) * (0.12 + 0.05 * (p.ordinal() % 3)) * dist;
 		Vec3 ctrl = mid.add(0, 0.22 * dist + 0.6, 0).add(side.scale(sway));
 		float e = easeInOut(f);
-		Vec3 pos = start.scale((1 - e) * (1 - e)).add(ctrl.scale(2 * (1 - e) * e)).add(end.scale(e * e));
-		scaleOut[0] = scale + (1f - scale) * smooth(f / 0.3f);
-		tumbleOut[0] = (1f - f) * (1f - f) * 900f + p.ordinal() * 30f * (1f - f);
-		return pos;
+		Vec3 pos = start.scale((1 - e) * (1 - e)).add(ctrl.scale(2 * (1 - e) * e)).add(stop.scale(e * e));
+		Quaternionf rot = new Quaternionf(startRot).slerp(end.rot(), smooth(f));
+		float tumble = (1f - f) * (1f - f) * (st.stepOff() ? 360f : 540f);
+		rot.mul(new Quaternionf().rotateAxis((float) Math.toRadians(tumble), tumbleAxis(p)));
+		return new Frame(pos, rot, startScale + (end.scale() - startScale) * f, 1f);
 	}
 
 	private static void renderWorld(WorldRenderContext context) {
@@ -859,27 +986,25 @@ public final class MicroRepeaterClient {
 			}
 			MicroRepeaterCall.State st = l.state();
 			boolean slim = IronManSkinSuits.slim(player);
-			// 1. the suit walking off its pad
-			if (st.stepOff() && l.age() < MicroRepeaterSchedule.STEP_WALK && st.platform().isPresent()
-					&& level.isLoaded(st.platform().get())) {
+			// 1. the suit walking off its pad (a sentry stands where it is) -- until it segments
+			if (st.stepOff() && l.age() < MicroRepeaterSchedule.STEP_WALK
+					&& level.isLoaded(st.platform().isPresent() ? st.platform().get() : BlockPos.containing(st.origin()))) {
 				drawStand(pose, buffers, cam, l, partial);
 			}
-			// 2. the flying blocks
-			float[] sc = new float[1], tb = new float[1];
-			float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+			// 2. the parts: segmenting and folding flat, hovering, flying
 			for (Part p : MicroRepeaterSchedule.PARTS) {
-				Vec3 at = blockPos(player, l, p, partial, sc, tb);
-				if (at == null || at.distanceToSqr(cam) < 0.7 * 0.7) {
+				Frame fr = partFrame(player, l, p, partial);
+				if (fr == null || fr.pos().distanceToSqr(cam) < 0.7 * 0.7) {
 					continue; // (in first person a head part would fill the view for its last frame)
 				}
-				int light = LevelRenderer.getLightColor(level, BlockPos.containing(at));
-				float f = l.timing().flightProgress(p, l.age());
+				int light = LevelRenderer.getLightColor(level, BlockPos.containing(fr.pos()));
+				Vector3f fc = faceCentre(p, box(boneOf(p), slim));
 				pose.pushPose();
-				pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-				// settle into the wearer's facing as it arrives
-				pose.mulPose(Axis.YP.rotationDegrees(-yaw * smooth((f - 0.6f) / 0.4f)));
-				pose.mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(tb[0]), tumbleAxis(p)));
-				drawCube(pose, buffers, light, l, p, slim, BLOCK * sc[0], 0.8f);
+				pose.translate(fr.pos().x - cam.x, fr.pos().y - cam.y, fr.pos().z - cam.z);
+				pose.mulPose(fr.rot());
+				pose.scale(fr.scale(), fr.scale(), fr.scale());
+				pose.translate(-fc.x * PX, -fc.y * PX, -fc.z * PX);
+				drawFolded(pose, buffers, light, l, p, slim, fr.fold());
 				pose.popPose();
 			}
 		}
@@ -910,7 +1035,9 @@ public final class MicroRepeaterClient {
 			}
 		}
 		float age = l.age();
-		float swing = (float) Math.sin(age / MicroRepeaterSchedule.STEP_WALK * Math.PI * 2) * 28f * (1f - smooth((age - 10f) / 4f));
+		float swing = l.state().sentry() ? 0f
+				: (float) Math.sin(age / MicroRepeaterSchedule.STEP_WALK * Math.PI * 2) * 28f
+						* (1f - smooth((age - (MicroRepeaterSchedule.STEP_WALK - 6f)) / 5f));
 		stand.setLeftLegPose(new Rotations(swing, 0, 0));
 		stand.setRightLegPose(new Rotations(-swing, 0, 0));
 		stand.setLeftArmPose(new Rotations(-swing * 0.6f, 0, -4f));
@@ -920,7 +1047,11 @@ public final class MicroRepeaterClient {
 		stand.yBodyRotO = l.state().facingYaw();
 		stand.yHeadRot = l.state().facingYaw();
 		stand.yHeadRotO = l.state().facingYaw();
-		Vec3 feet = standFeet(l.state(), age).add(0, 0.04 * Math.abs(Math.sin(age / MicroRepeaterSchedule.STEP_WALK * Math.PI * 2)), 0);
+		Vec3 feet = l.state().sentry()
+				// the sentry powers up: a little lift and shiver before it comes apart
+				? standFeet(l.state(), age).add(0, 0.12 * smooth(age / MicroRepeaterSchedule.STEP_WALK)
+						+ 0.01 * Math.sin(age * 3.1), 0)
+				: standFeet(l.state(), age).add(0, 0.04 * Math.abs(Math.sin(age / MicroRepeaterSchedule.STEP_WALK * Math.PI * 2)), 0);
 		var dispatcher = mc.getEntityRenderDispatcher();
 		int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(feet.add(0, 1, 0)));
 		pose.pushPose();
@@ -945,15 +1076,15 @@ public final class MicroRepeaterClient {
 			if (l == null) {
 				continue;
 			}
-			float[] sc = new float[1], tb = new float[1];
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				if (l.age() < l.timing().launch(p)) {
 					continue;
 				}
-				Vec3 at = blockPos(player, l, p, 0f, sc, tb);
-				if (at == null) {
+				Frame fr = partFrame(player, l, p, 0f);
+				if (fr == null) {
 					continue;
 				}
+				Vec3 at = fr.pos();
 				if (((long) l.age() + p.ordinal()) % 3 == 0) {
 					level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 0, 0, 0);
 				}

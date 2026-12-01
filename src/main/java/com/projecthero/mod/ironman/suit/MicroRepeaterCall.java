@@ -13,6 +13,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.gear.StarkGear;
@@ -79,18 +80,21 @@ public final class MicroRepeaterCall {
 	}
 
 	/**
-	 * The synced timetable of one call. {@code platform} is the pad the suit stepped off ({@code stepOff}), {@code origin} the
-	 * point the parts leave from (the stepped-off suit's feet, or the far point on the platform's bearing). {@code equipped} has
-	 * a bit per slot (0 head .. 3 feet) once its real piece is worn.
+	 * The synced timetable of one call. {@code kind} ({@link MicroRepeaterSchedule#KIND_FAR} / {@code KIND_PLATFORM} /
+	 * {@code KIND_SENTRY}) says where the parts come from; {@code platform} is the pad the suit walked off (platform kind only),
+	 * {@code origin} the point the parts leave from (the stepped-off / standing suit's feet, or the far point on the source's
+	 * bearing); {@code travel} the unseen ticks a far source's parts take before they appear. {@code equipped} has a bit per slot
+	 * (0 head .. 3 feet) once its real piece is worn.
 	 */
-	public record State(String suitId, long start, long seed, int flight, boolean stepOff, Optional<BlockPos> platform,
+	public record State(String suitId, long start, long seed, int flight, int kind, int travel, Optional<BlockPos> platform,
 			double ox, double oy, double oz, float facingYaw, int equipped) {
 		public static final Codec<State> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("suit").forGetter(State::suitId),
 				Codec.LONG.fieldOf("start").forGetter(State::start),
 				Codec.LONG.fieldOf("seed").forGetter(State::seed),
 				Codec.INT.fieldOf("flight").forGetter(State::flight),
-				Codec.BOOL.fieldOf("step_off").forGetter(State::stepOff),
+				Codec.INT.optionalFieldOf("kind", MicroRepeaterSchedule.KIND_FAR).forGetter(State::kind),
+				Codec.INT.optionalFieldOf("travel", 0).forGetter(State::travel),
 				BlockPos.CODEC.optionalFieldOf("platform").forGetter(State::platform),
 				Codec.DOUBLE.fieldOf("ox").forGetter(State::ox),
 				Codec.DOUBLE.fieldOf("oy").forGetter(State::oy),
@@ -105,7 +109,8 @@ public final class MicroRepeaterCall {
 			buf.writeLong(s.start);
 			buf.writeLong(s.seed);
 			buf.writeVarInt(s.flight);
-			buf.writeBoolean(s.stepOff);
+			buf.writeVarInt(s.kind);
+			buf.writeVarInt(s.travel);
 			buf.writeOptional(s.platform, (b, p) -> b.writeBlockPos(p));
 			buf.writeDouble(s.ox);
 			buf.writeDouble(s.oy);
@@ -115,9 +120,18 @@ public final class MicroRepeaterCall {
 		}
 
 		private static State read(RegistryFriendlyByteBuf buf) {
-			return new State(buf.readUtf(), buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readBoolean(),
+			return new State(buf.readUtf(), buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
 					buf.readOptional(b -> b.readBlockPos()), buf.readDouble(), buf.readDouble(), buf.readDouble(),
 					buf.readFloat(), buf.readVarInt());
+		}
+
+		/** The parts leave a source in sight (a walking platform suit or a standing sentry), not a far point. */
+		public boolean stepOff() {
+			return kind != MicroRepeaterSchedule.KIND_FAR;
+		}
+
+		public boolean sentry() {
+			return kind == MicroRepeaterSchedule.KIND_SENTRY;
 		}
 
 		public Vec3 origin() {
@@ -125,7 +139,7 @@ public final class MicroRepeaterCall {
 		}
 
 		public MicroRepeaterSchedule.Timing timing() {
-			return new MicroRepeaterSchedule.Timing(seed, flight, stepOff);
+			return new MicroRepeaterSchedule.Timing(seed, flight, kind, travel);
 		}
 
 		public boolean worn(EquipmentSlot slot) {
@@ -133,7 +147,7 @@ public final class MicroRepeaterCall {
 		}
 
 		State withEquipped(int mask) {
-			return new State(suitId, start, seed, flight, stepOff, platform, ox, oy, oz, facingYaw, mask);
+			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, mask);
 		}
 	}
 
@@ -176,10 +190,12 @@ public final class MicroRepeaterCall {
 
 	/**
 	 * Does a call of {@code suit} off {@code be} go the Micro-Repeaters way? The repeaters are worn, the suit is on the list and
-	 * the platform holds all four of its pieces (a partial rack, or pieces from the pack, fly in the ordinary way).
+	 * the platform holds all four of its pieces and is idle (not mid stow / intake / fold -- a partial or busy rack, or pieces
+	 * from the pack, go the ordinary way).
 	 */
 	public static boolean applies(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
-		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || !callable(suit.id()) || active(player)) {
+		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || !callable(suit.id()) || active(player)
+				|| !suit.id().equals(be.storedSuitId()) || be.stowing() || be.intaking()) {
 			return false;
 		}
 		for (ArmorItem.Type t : TYPES) {
@@ -190,55 +206,137 @@ public final class MicroRepeaterCall {
 		return true;
 	}
 
+	/** Can this sentry suit be called back as twelve parts right now (owned, Mk VI+, whole, standing idle)? */
+	public static boolean sentryCallable(ServerPlayer player, IronManSentryEntity s) {
+		return s != null && !s.isRemoved() && s.isOwner(player) && callable(s.suitId()) && s.pieceCount() == 4 && !s.crated()
+				&& !s.wrecked() && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() && s.level() == player.level();
+	}
+
+	/** This player's sentry suits the repeaters could call, youngest (most recently stepped out of) first. */
+	public static List<IronManSentryEntity> sentries(ServerPlayer player) {
+		List<IronManSentryEntity> out = new ArrayList<>();
+		for (IronManSentryEntity s : player.serverLevel().getEntities(
+				net.minecraft.world.level.entity.EntityTypeTest.forClass(IronManSentryEntity.class), e -> sentryCallable(player, e))) {
+			out.add(s);
+		}
+		out.sort(java.util.Comparator.comparingInt(e -> e.tickCount));
+		return out;
+	}
+
+	/** The energy share a call from {@code distance} blocks costs this suit (none for a suit without a reactor). */
+	public static float costFraction(IronManSuit suit, double distance) {
+		return suit == null || suit.energyCapacity() <= 0f ? 0f : MicroRepeaterSchedule.costFraction(distance);
+	}
+
+	/** Refuse (with the action-bar line) when {@code energyFrac} cannot pay for a call from {@code distance}. */
+	public static boolean refuseLowPower(ServerPlayer player, IronManSuit suit, float energyFrac, double distance) {
+		float cost = costFraction(suit, distance);
+		if (cost <= 0f || energyFrac >= cost - 1.0e-4f) {
+			return false;
+		}
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.low_power",
+				Component.translatable(suit.nameKey()), Math.round(cost * 100f), (int) distance).withStyle(ChatFormatting.RED), true);
+		return true;
+	}
+
 	// ---------------------------------------------------------------- start
 
 	/**
-	 * Start the call: the four real stacks leave {@code be} for the player's in-flight store, the energy / integrity they carry
-	 * becomes the worn suit's, and the timetable starts. {@code straight}: the platform is loaded, entity-ticking and in range,
-	 * so the suit steps off it where it stands.
+	 * Start the call off a platform: the four real stacks leave {@code be} for the player's in-flight store and the timetable
+	 * starts. {@code straight}: the platform is loaded, entity-ticking and in range, so the suit walks off it where it stands;
+	 * otherwise its parts travel unseen for a time set by the real distance and come in from its bearing. Refused (false, nothing
+	 * moved) when the suit cannot pay the distance's energy cost.
 	 */
 	public static boolean start(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be, boolean straight) {
 		ServerLevel level = player.serverLevel();
 		String suitId = suit.id();
+		BlockPos pad = be.getBlockPos();
+		double dist = Vec3.atCenterOf(pad).distanceTo(player.position());
+		float energyFrac = be.suitEnergy() / Math.max(1f, suit.energyCapacity());
+		if (refuseLowPower(player, suit, energyFrac, dist)) {
+			return false;
+		}
 		if (be.owner().isEmpty()) {
 			be.bindTo(player.getUUID());
 		}
-		float energyFrac = be.suitEnergy() / Math.max(1f, suit.energyCapacity());
 		float integrity = be.suitIntegrity();
 		List<ItemStack> taken = new ArrayList<>();
 		for (ArmorItem.Type t : TYPES) {
 			ItemStack stack = be.takePieceStack(suitId, t);
 			if (!stack.isEmpty()) {
-				IronManPlatformReturn.tagHome(stack, level, be.getBlockPos());
+				IronManPlatformReturn.tagHome(stack, level, pad);
 				IronManEnergy.stampStack(stack, energyFrac * suit.energyCapacity(), integrity);
 			}
 			taken.add(stack);
 		}
-		BlockPos pad = be.getBlockPos();
 		Direction facing = be.getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
 				? be.getBlockState().getValue(IronManSuitPlatformBlock.FACING) : Direction.NORTH;
+		Vec3 stand = new Vec3(pad.getX() + 0.5 + facing.getStepX() * STEP_DISTANCE, pad.getY() + 0.2,
+				pad.getZ() + 0.5 + facing.getStepZ() * STEP_DISTANCE);
+		begin(player, suit, taken, energyFrac, integrity, Vec3.atCenterOf(pad), straight ? MicroRepeaterSchedule.KIND_PLATFORM
+				: MicroRepeaterSchedule.KIND_FAR, straight ? Optional.of(pad) : Optional.empty(), stand, facing.toYRot());
+		return true;
+	}
+
+	/**
+	 * v0.17.7 (user): call a suit standing in Sentry Mode back as twelve parts -- it bursts apart where it stands (in sight) or its
+	 * parts travel in from its bearing (far / not ticking). The sentry's own charge and integrity come with it. False (nothing
+	 * moved) if it cannot be called or cannot pay the distance's energy cost.
+	 */
+	public static boolean callSentry(ServerPlayer player, IronManSentryEntity s) {
+		if (!StarkGear.hasRepeaters(player) || active(player) || IronManSuitUpManager.inTransition(player)
+				|| IronManArmor.wearingAnyIronMan(player) || !sentryCallable(player, s)) {
+			return false;
+		}
+		IronManSuit suit = s.suit();
+		double dist = s.position().distanceTo(player.position());
+		float energyFrac = s.reactorCharge() / Math.max(1f, suit.energyCapacity());
+		if (refuseLowPower(player, suit, energyFrac, dist)) {
+			return false;
+		}
+		float integrity = s.integrity();
+		boolean inSight = dist <= MicroRepeaterSchedule.NEAR_RANGE && IronManChunkTickets.entityTicking(player.serverLevel(), s.position());
+		Vec3 feet = s.position();
+		float yaw = s.getYRot();
+		List<ItemStack> taken = new ArrayList<>(s.packIntoCrate()); // the four stamped stacks; the sentry is gone
+		while (taken.size() < 4) {
+			taken.add(ItemStack.EMPTY);
+		}
+		begin(player, suit, taken, energyFrac, integrity, feet, inSight ? MicroRepeaterSchedule.KIND_SENTRY : MicroRepeaterSchedule.KIND_FAR,
+				Optional.empty(), feet, yaw);
+		return true;
+	}
+
+	/** The shared start: store the stacks, pay the energy, set up the timetable and the suit-up transition. */
+	private static void begin(ServerPlayer player, IronManSuit suit, List<ItemStack> taken, float energyFrac, float integrity, Vec3 source,
+			int kind, Optional<BlockPos> pad, Vec3 stand, float yaw) {
+		ServerLevel level = player.serverLevel();
+		String suitId = suit.id();
+		double dist = source.distanceTo(player.position());
 		Vec3 origin;
-		if (straight) {
-			origin = new Vec3(pad.getX() + 0.5 + facing.getStepX() * STEP_DISTANCE, pad.getY() + 0.2,
-					pad.getZ() + 0.5 + facing.getStepZ() * STEP_DISTANCE);
+		int travel = 0;
+		if (kind != MicroRepeaterSchedule.KIND_FAR) {
+			origin = stand;
 		} else {
-			Vec3 d = new Vec3(pad.getX() + 0.5 - player.getX(), 0, pad.getZ() + 0.5 - player.getZ());
+			Vec3 d = new Vec3(source.x - player.getX(), 0, source.z - player.getZ());
 			if (d.lengthSqr() < 1.0e-4) {
 				double ang = level.random.nextDouble() * Math.PI * 2;
 				d = new Vec3(Math.cos(ang), 0, Math.sin(ang));
 			}
 			origin = player.position().add(d.normalize().scale(MicroRepeaterSchedule.FAR_ORIGIN_DISTANCE))
 					.add(0, MicroRepeaterSchedule.FAR_ORIGIN_HEIGHT, 0);
+			travel = MicroRepeaterSchedule.travelTicks(dist);
 		}
 		int flight = MicroRepeaterSchedule.flightTicks(origin.distanceTo(player.position()));
-		State st = new State(suitId, level.getGameTime(), level.random.nextLong(), flight, straight,
-				straight ? Optional.of(pad) : Optional.empty(), origin.x, origin.y, origin.z, facing.toYRot(), 0);
+		State st = new State(suitId, level.getGameTime(), level.random.nextLong(), flight, kind, travel, pad, origin.x, origin.y, origin.z,
+				yaw, 0);
 		player.setAttached(ModAttachments.MICRO_REPEATER_STACKS, taken);
 		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st);
 
-		IronManEnergy.setEnergy(player, suitId, energyFrac * suit.energyCapacity());
+		// v0.17.7 (user): the call drains the called suit by distance (3 % + 1 % per 40 blocks, at most 30 %)
+		float cap = suit.energyCapacity();
+		IronManEnergy.setEnergy(player, suitId, Math.max(0f, (energyFrac - costFraction(suit, dist)) * cap));
 		IronManEnergy.setIntegrity(player, suitId, integrity);
-		IronManSuitCall.chargeCall(player, suit);
 
 		int total = st.timing().total() + 2;
 		TonyStarkState s = TonyStark.state(player);
@@ -254,12 +352,12 @@ public final class MicroRepeaterCall {
 		IronManSuitFx.startPose(player, IronManSuitFx.POSE_RECEIVE, total, IronManSuitFx.STYLE_PLATES, 0);
 
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.6f, 1.6f);
-		if (straight) {
+		if (kind != MicroRepeaterSchedule.KIND_FAR) {
 			level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.NETHERITE_BLOCK_STEP, SoundSource.PLAYERS, 1.0f, 0.8f);
 		}
-		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.incoming",
-				Component.translatable(suit.nameKey())).withStyle(ChatFormatting.AQUA), true);
-		return true;
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.incoming_eta",
+				Component.translatable(suit.nameKey()), (int) dist, Math.max(1, Math.round(total / 20f)),
+				Math.round(costFraction(suit, dist) * 100f)).withStyle(ChatFormatting.AQUA), true);
 	}
 
 	// ---------------------------------------------------------------- tick
