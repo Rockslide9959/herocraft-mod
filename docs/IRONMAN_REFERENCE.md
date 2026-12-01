@@ -729,7 +729,7 @@ window, so it can never hide a piece equipped some other way later.
 * **H** as Tony Stark on the floor (no Shift; `GantryClient.wantsH`, first branch of the H chain) -> `StarkGantryActionPayload.OPEN`
   -> `StarkGantryMenuPayload`: unsuited, every suit racked on a Suit Platform within 20 blocks of the floor's edge (yours or
   unowned, nearest first); suited, "Remove armour" racked on the platform it came from, else the nearest in range with room.
-* **Timetable** `gantry.GantryTimeline`: 200 ticks; lead-in 0-40 (lift +0.5 by 14, hatches 3-15, masts 14-32, unfold 30-40), 30
+* **Timetable** (v0.17.7: three arms, 176 ticks -- see "v0.17.7 Stark Gantry third arm") `gantry.GantryTimeline`: 200 ticks; lead-in 0-40 (lift +0.5 by 14, hatches 3-15, masts 14-32, unfold 30-40), 30
   ticks per piece (elevator up 0-28%, grip 26-36%, carry 36-75%, **on the body at 75%**: 63 / 93 / 123 / 153), outro = lead-in
   mirrored. Taking off is the same timetable backwards (`frame = 200 - t`; off the body at 47 / 77 / 107 / 137, helmet first).
 * **No loss / no dupe**: equip moves the whole suit platform -> floor buffer in one tick, then each piece buffer -> slot in one
@@ -4452,3 +4452,36 @@ down, please fix that".
   jumps more than 25 degrees per 5 degrees of pitch from level to vertical, straight up upright, slow sink / hover / level no
   path, flare still wins, the 5-argument lean unchanged). Films (harness `scratchpad/IronManDiveHandsHarness.v0177.java.txt`,
   `im_dive_hands_harness.js install [--before]`, `im_dive_hands_films.js`) in `docs/screenshots/v0177/im_icons_hands_dive/`.
+
+## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
+
+* **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
+  suit off and Swap are the same timetable backwards (`GantryTimeline.frame`), so they are 30 % shorter too. Lead-in / outro (40 each),
+  `CARRY` 30, `BUILD` 16 and every carry fraction are unchanged; only the beat and who carries what changed.
+* **The rear arm** (`GantryTimeline.ARM_BACK`; `ARM_RIGHT` 0 / `ARM_LEFT` 1 / `ARM_BACK` 2, `Plan.arm(i)`, `Plan.rear(i)`; `rightArm(i)`
+  is now `arm == ARM_RIGHT`): a taller third mast at the back of the tile behind the wearer (renderer `BACK_MAST_Z` 1.28, shoulder up
+  at `SHOULDER_UP_BACK` 2.1 = neck height on the raised lift, side masts 1.2), with its own small **rear lift** between it and the
+  wearer (`REAR_LIFT_Z` 0.78, pad half-width `REAR_PAD` 4.5 px; the front pad is 5.5 px). The gantry now opens **four** hatches
+  (`StarkGantryFloorBlockEntity.hatches()` adds the tile behind; the panels slide sideways like the front tile's). The rear arm carries
+  `backArmCarries`: TORSO_TOP, THIGH_TOP, HELMET, DOME -- gripped on their **back** surface (`GantryTimeline.gripPoint(s, true)`:
+  between the shoulder blades, the small of the back, the back of the head; the dome at its crown), so it never reaches past the
+  wearer. It works alone (no brace; `Carry.assist` null). Its elbow bends **up and out to the wearer's right** (`BACK_POLE`): an elbow
+  pointing back like the side arms' would swing through its own mast reaching down to the rear lift. Server spark on lift-off comes
+  from the rear lift for its parts (`rearLiftTop()`).
+* **The beat** (`Plan` constructor, `FIT_ORDER`): chest, gauntlets, leggings, boots, helmet, faceplate, dome. Each carried part fits
+  `PIECE_GAP` (now 10) after the one before, a pair's second gauntlet / boot `PAIR_GAP` (8) after the first -- the pair rides up the
+  front elevator side by side again (`ridesWithPartner` = less than `LIFT_CYCLE` apart, `padX` +-0.2) -- but never before its lift's
+  next cycle (`LIFT_CYCLE` 20 since that lift's last part set off) or before its arm's last part is on (begin > that arm's last fit;
+  the v0.15.8 cut-short hand-off still applies per arm). Full suit fits: chest 63 (B), R gauntlet 73 (R), L gauntlet 81 (L), leggings
+  91 (B), R boot 101 (R), L boot 109 (L), helmet 119 (B), faceplate 129 (R), dome 143 (B, Hydro only). **The leggings now go on
+  before the boots** (piece order chest, legs, feet, head); the pant layer still builds down over both. The faceplate stays with a
+  side arm (whichever finished longer ago). `PIECE`/`STAGES` order, the build rules and `appear` are unchanged, so the texel build
+  (`IronManGantryBuild`) and the portable forms need nothing.
+* **Sync / multiplayer / unload**: still one pure function of (frame, mask, dome) shared by the server (stack moves at `fitTick`),
+  every client's renderer and the gametests; nothing new is saved (a reloaded centre flushes its buffer as before).
+* Gametests (`IronManGantryV0154GameTests`): new beat table, 160-190 total and <= 75 % of 250, rear arm = chest / leggings / helmet,
+  faceplate on a side arm, per-lift `LIFT_CYCLE`, per-arm no-overlap via `arm(i)`, pair rides together; the logout / sneak
+  interruption tests follow the new piece order (logout after the boots: 3 worn + helmet racked; sneak after the boots come off:
+  chest + legs worn); the Hydro: helmet -> faceplate a beat, faceplate -> dome a beat or two, dome adds under 1 s.
+* Films: harness `scratchpad/GantryArmHarness.v0177.java.txt` (`scratchpad/v0177/gantry_arm_harness.js install`, flag
+  `run/gantryarm.flag`, `scratchpad/v0177/gantry_arm_films.js gantry_third_arm <_before|_after>`) -> `docs/screenshots/v0177/gantry_third_arm/`.
