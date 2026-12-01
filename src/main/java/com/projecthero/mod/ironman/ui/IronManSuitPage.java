@@ -119,9 +119,6 @@ public final class IronManSuitPage {
 		head(out, "wear");
 		para(out, P + "wear." + (suit.eraOne() ? "era1" : "era2"));
 		para(out, P + suit.id() + ".wear");
-		if (!com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(suit.id())) {
-			para(out, P + "wear.stow"); // v0.17.7 (user): the Suit Platform stow
-		}
 		head(out, "hud");
 		out.addAll(hud(suit));
 		head(out, "tips");

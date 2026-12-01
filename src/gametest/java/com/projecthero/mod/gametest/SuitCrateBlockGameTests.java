@@ -115,7 +115,7 @@ public class SuitCrateBlockGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void ejectShootsYouOutAndTheSuitFoldsIntoACrateBlock(GameTestHelper h) {
 		// v0.17.7 (user): no Era I suit folds into a crate on eject any more (Mk I / II / IV stand, Mk III and Mk V fold into the
-		// attache case); the launch is checked on the Mk I, whose standing suit sneak + right-click packs into a crate
+		// attache case); the launch is checked on the Mk I (its standing suit no longer packs into a crate either)
 		ServerPlayer p = tony(h);
 		p.setYRot(0f); // facing +Z (south): out of the back is -Z
 		wear(p, "mark_1");

@@ -79,7 +79,6 @@ public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
 				&& (IronManGantryBuild.incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
 						|| IronManGantryBuild.mk5Incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
 						|| IronManPortableClient.incomplete(gp, armor.getCurrentSlot(), item.armorSetId(), partialTick)
-						|| PlatformStowClient.hidesWorn(gp, armor.getCurrentSlot()) // v0.17.7 (user): an arm is folding it off
 						|| IronManGantryBuild.retracting(gp))) { // v0.15.15: powered down while it retracts
 			return;
 		}
