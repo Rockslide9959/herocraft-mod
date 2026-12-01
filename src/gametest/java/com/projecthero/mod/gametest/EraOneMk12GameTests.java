@@ -651,9 +651,9 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 (user): sneak + right-click packs it into a Suit Crate item (no copy left behind); a stranger can't climb in. */
+	/** v0.17.7 (user): sneak + right-click no longer packs it into a Suit Crate -- it keeps standing; a stranger can't climb in. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_stand_pack")
-	public void mkOneStandingSuitPacksAndIsOwnersOnly(GameTestHelper h) {
+	public void mkOneStandingSuitNeverPacksAndIsOwnersOnly(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1");
 		StandingSuitEntity s = ejectStanding(h, p, "mark_1", 450f); // v0.17.7: the Mk I pool is 600
 		ServerPlayer other = h.makeMockServerPlayerInLevel();
@@ -663,16 +663,13 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertFalse(s.use(other, ItemStack.EMPTY, true), "nor pack it");
 		p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
 		p.getInventory().clearContent();
-		h.assertTrue(s.use(p, ItemStack.EMPTY, true), "the owner packs it");
-		h.assertFalse(s.isAlive(), "gone from the world");
-		ItemStack crate = ItemStack.EMPTY;
+		h.assertFalse(s.use(p, ItemStack.EMPTY, true), "sneak + right-click does not pack it");
+		h.assertTrue(s.isAlive() && !s.entering(), "still standing, nobody climbing in");
 		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-			if (p.getInventory().getItem(i).is(IronManItems.SUIT_CRATE)) {
-				crate = p.getInventory().getItem(i);
-			}
+			h.assertFalse(p.getInventory().getItem(i).is(IronManItems.SUIT_CRATE), "no Suit Crate");
 		}
-		h.assertTrue(!crate.isEmpty() && SuitCrateItem.mask(crate) == 15, "a Suit Crate with all four pieces");
-		near(h, IronManEnergy.stackIntegrity(SuitCrateItem.pieces(crate)[1], "mark_1"), 450f, "keeping the integrity");
+		near(h, s.integrity(), 450f, "keeping the integrity");
+		h.assertTrue(s.stack(1).getItem() instanceof IronManArmorItem, "all its pieces still on the stand");
 		h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, s.getBoundingBox().inflate(4)).isEmpty(), "nothing dropped (no copy)");
 		leave(h, other);
 		leave(h, p);

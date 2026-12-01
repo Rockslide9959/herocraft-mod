@@ -190,12 +190,12 @@ public final class MicroRepeaterCall {
 
 	/**
 	 * Does a call of {@code suit} off {@code be} go the Micro-Repeaters way? The repeaters are worn, the suit is on the list and
-	 * the platform holds all four of its pieces and is idle (not mid stow / intake / fold -- a partial or busy rack, or pieces
+	 * the platform holds all four of its pieces and is idle (not mid intake / fold -- a partial or busy rack, or pieces
 	 * from the pack, go the ordinary way).
 	 */
 	public static boolean applies(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
 		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || !callable(suit.id()) || active(player)
-				|| !suit.id().equals(be.storedSuitId()) || be.stowing() || be.intaking()) {
+				|| !suit.id().equals(be.storedSuitId()) || be.intaking()) {
 			return false;
 		}
 		for (ArmorItem.Type t : TYPES) {

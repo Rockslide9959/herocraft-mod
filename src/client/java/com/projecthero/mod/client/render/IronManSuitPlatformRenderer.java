@@ -40,12 +40,6 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 	public IronManSuitPlatformRenderer(BlockEntityRendererProvider.Context context) {
 	}
 
-	/** v0.17.7: the stow arms reach well out in front of the pad -- keep drawing while the block itself is just out of view. */
-	@Override
-	public boolean shouldRenderOffScreen(IronManSuitPlatformBlockEntity be) {
-		return be.stowing();
-	}
-
 	@Override
 	public void render(IronManSuitPlatformBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers,
 			int packedLight, int packedOverlay) {
@@ -61,24 +55,6 @@ public class IronManSuitPlatformRenderer implements BlockEntityRenderer<IronManS
 				rack.setItemSlot(SLOTS[i], piece);
 			}
 			any |= !piece.isEmpty();
-		}
-		// v0.17.7 (user): the arms stowing a worn suit -- they reach to it, fold each piece into a compact block, lift it off and set it
-		// on the rack, where it unfolds (PlatformStow / PlatformStowClient; the rack starts empty, so this comes before the "any" check)
-		float stowAge = be.stowAge(partialTick);
-		if (stowAge >= 0f) {
-			var st = be.getBlockState();
-			float facingYaw = st.hasProperty(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING)
-					? -st.getValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING).toYRot() : 0f;
-			pose.pushPose();
-			pose.translate(0.5, DISPLAY_Y_OFFSET, 0.5);
-			pose.mulPose(Axis.YP.rotationDegrees(facingYaw));
-			try {
-				com.projecthero.mod.client.ironman.PlatformStowClient.render(be, rack,
-						Math.min(stowAge, com.projecthero.mod.ironman.fabricator.PlatformStow.TOTAL), partialTick, pose, buffers, packedLight);
-			} finally {
-				pose.popPose();
-			}
-			return;
 		}
 		if (!any) {
 			return;
