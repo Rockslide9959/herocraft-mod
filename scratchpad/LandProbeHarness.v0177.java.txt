@@ -1,0 +1,222 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.projecthero.mod.kryptonian.Kryptonian;
+import com.projecthero.mod.kryptonian.KryptonianFlight;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped): logs what happens when a flier flies into the ground. */
+public final class LandProbeHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorld;
+	private static String phase = "";
+	static String[] KINDS = { "ironman", "nova", "shazam", "surfer", "ironman_sneak" };
+
+	private LandProbeHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("landprobe.flag"))) {
+			return;
+		}
+		try {
+			String k = Files.readString(Path.of("landprobe.flag")).trim();
+			if (!k.isEmpty()) {
+				KINDS = k.split(",");
+			}
+		} catch (Exception ignored) {
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(LandProbeHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[PROBE] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "probe-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[PROBE] error: " + e);
+						e.printStackTrace(System.out);
+					}
+				}
+			});
+		}
+	}
+
+	private static void keys(Minecraft mc, boolean fwd, boolean shift) {
+		mc.options.keyUp.setDown(fwd);
+		mc.options.keyShift.setDown(shift);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(LandProbeHarness::createWorld);
+			}
+			return;
+		}
+		inWorld++;
+		int t = inWorld - 100;
+		if (t == 0) {
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+			});
+		}
+		int idx = (t - 20) / 90;
+		int local = (t - 20) % 90;
+		if (t >= 20 && idx < KINDS.length) {
+			String k = KINDS[idx];
+			boolean sneak = k.contains(".sneak");
+			if (local == 0) {
+				phase = k;
+				setup(mc, k);
+			}
+			if (local == 10) {
+				start(mc, sneak ? 0f : k.contains(".steep") ? 75f : k.contains(".skim") ? 4f : 40f, k);
+			}
+			if (local == 25) {
+				keys(mc, !sneak, sneak);
+				mc.options.keySprint.setDown(k.contains(".sprint"));
+			}
+			if (local == 75) {
+				keys(mc, false, false);
+				mc.options.keySprint.setDown(false);
+			}
+			log(mc, t);
+		}
+		if (t == 20 + KINDS.length * 90) {
+			System.out.println("[PROBE] done");
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	static boolean flag(ServerPlayer p) {
+		return com.projecthero.mod.ironman.IronManFlight.isFlying(p) || com.projecthero.mod.nova.Nova.isFlying(p)
+				|| com.projecthero.mod.shazam.Shazam.isFlying(p) || com.projecthero.mod.silversurfer.SilverSurfer.surfing(p)
+				|| Kryptonian.isFlying(p);
+	}
+
+	private static void setup(Minecraft mc, String k) {
+		server(mc, p -> {
+			p.teleportTo(p.serverLevel(), Math.floor(p.getX()) + 0.5, -60.0, Math.floor(p.getZ()) + 0.5, 0f, 0f);
+			String base = k.split("[@.]")[0];
+			switch (base) {
+				case "ironman" -> {
+					com.projecthero.mod.ironman.TonyStark.grant(p);
+					EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+					ArmorItem.Type[] types = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+					for (int i = 0; i < 4; i++) {
+						p.setItemSlot(slots[i], new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(suitOf(k), types[i])));
+					}
+					com.projecthero.mod.ironman.TonyStark.setActiveSuit(p, suitOf(k));
+					com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, suitOf(k),
+							com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(suitOf(k)));
+				}
+				case "nova" -> {
+					clearArmour(p);
+					System.out.println("[PROBE] nova grant " + com.projecthero.mod.nova.Nova.grant(p));
+				}
+				case "shazam" -> {
+					clearArmour(p);
+					System.out.println("[PROBE] shazam grant " + com.projecthero.mod.shazam.Shazam.grant(p));
+				}
+				case "surfer" -> {
+					clearArmour(p);
+					System.out.println("[PROBE] surfer grant " + com.projecthero.mod.silversurfer.SilverSurfer.grant(p));
+				}
+				case "kryptonian" -> {
+					clearArmour(p);
+					Kryptonian.grant(p);
+				}
+				default -> {
+				}
+			}
+		});
+	}
+
+	static String suitOf(String k) {
+		if (!k.contains("@")) {
+			return "mark_iii";
+		}
+		String r = k.substring(k.indexOf('@') + 1);
+		return r.contains(".") ? r.substring(0, r.indexOf('.')) : r;
+	}
+
+	private static void clearArmour(ServerPlayer p) {
+		for (EquipmentSlot s : EquipmentSlot.values()) {
+			if (s.isArmor()) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+		}
+	}
+
+	private static void start(Minecraft mc, float pitch, String k) {
+		mc.player.setXRot(pitch);
+		mc.player.setYRot(0f);
+		server(mc, p -> {
+			p.teleportTo(p.serverLevel(), Math.floor(p.getX()) + 0.5, k.contains(".skim") ? -58.0 : k.contains(".sprint") ? -30.0 : -54.0, Math.floor(p.getZ()) + 0.5, 0f, pitch);
+			switch (k.split("[@.]")[0]) {
+				case "ironman" -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				case "nova" -> com.projecthero.mod.nova.NovaFlight.start(p);
+				case "shazam" -> com.projecthero.mod.shazam.ShazamFlight.toggle(p);
+				case "surfer" -> System.out.println("[PROBE] surf " + com.projecthero.mod.silversurfer.SilverSurferFlight.start(p));
+				default -> KryptonianFlight.start(p);
+			}
+		});
+	}
+
+	private static void log(Minecraft mc, int t) {
+		var c = mc.player;
+		String cl = String.format("t=%d %s C y=%.3f vy=%.3f og=%s fly=%s may=%s eng=%s", t, phase, c.getY(), c.getDeltaMovement().y,
+				c.onGround(), c.getAbilities().flying, c.getAbilities().mayfly,
+				com.projecthero.mod.client.flight.DirectionalFlight.engaged());
+		server(mc, p -> System.out.println("[PROBE] " + cl + String.format(" | S y=%.3f og=%s fly=%s may=%s flag=%s known=%.3f", p.getY(),
+				p.onGround(), p.getAbilities().flying, p.getAbilities().mayfly, flag(p), p.getKnownMovement().y)));
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("LP_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false,
+				Difficulty.PEACEFUL, true, new GameRules(), net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -111,6 +111,7 @@ public final class ServerStateReset {
 		ShadowManipulationHandlers.clearSessionState();
 		IronManSuitCall.clearPending();
 		com.projecthero.mod.flight.FlightLanding.clearSessionState(); // v0.15.19: take-off ticks for the landing rule
+		com.projecthero.mod.flight.FlightTouchdown.clearSessionState(); // v0.17.7: the touchdown backstop
 		com.projecthero.mod.ironman.IronManSuitArrows.clearSessionState(); // v0.15.9: last suit signature per player
 		com.projecthero.mod.ironman.ability.RepulsorArm.clear(); // v0.17.7 (user): last repulsor hand per player
 		com.projecthero.mod.ironman.IronManHandEquip.clearSessionState(); // v0.17.7 (user): last worn pieces per player
