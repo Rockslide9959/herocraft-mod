@@ -26,7 +26,7 @@ placeholder in `MaxSteelConfig` (v0.17.7 revamp block); the user sets damage.
   Pufferfish Burst / Spike Guard. Scuba: Torpedo Ram / Jet Surge / Sonar Pulse / Bubble Vortex / Pressure Seal.
 - **Stealth:** an attack or a hard hit only uncloaks (`MaxSteelStealth.UNCLOAKED`), the mode stays; tap V re-cloaks after the cooldown.
 - **Damage hooks** (`MaxSteelDamage`): no damage in Cannonball flight, Brace multiplies by `1 - BRACE_DAMAGE_REDUCTION`, Spike Guard thorns.
-- **HUD:** key boxes follow the mode (cooldowns via `MaxSteelKit.cooldownTicks`), T.U.R.B.O. bar is a **Gauge**, a charge Hairline for
+- **HUD:** key boxes follow the mode (cooldowns via `MaxSteelKit.cooldownTicks`), T.U.R.B.O. bar and the charge bars are **Meters** (user), a charge bar for
   the arm cannon / Cannonball (`cannonTarget == -2` = Cannonball). Left-Alt list = the current mode's moves.
 - Kit scratch maps are UUID / Vec3 only (no worlds or entities) and are cleared via `MaxSteelAbilityManager.clearSessionState`.
 - Gametests (`MaxSteelGameTests`): wheel through all 8, drain + overload for the new modes, V tap vs wheel, keys follow the mode,

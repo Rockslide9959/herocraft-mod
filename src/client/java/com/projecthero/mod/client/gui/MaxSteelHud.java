@@ -42,7 +42,7 @@ public final class MaxSteelHud {
 	private static final int DIM = 0xFF6F8A90;
 	private static final int BLUE = 0xFF3FA8FF;
 	private static final int WHITE = 0xFFE8FFFF;
-	private static final MutationMeters.Style HAIRLINE = MutationMeters.Style.HAIRLINE;
+	private static final MutationMeters.Style BAR = MutationMeters.Style.METER; // v0.17.7 (user): every Max Steel bar is a Meter
 
 
 	private static long warningUntil;
@@ -128,7 +128,7 @@ public final class MaxSteelHud {
 			}
 			Component cannon = Component.translatable(ball ? "hud.projecthero.max_steel.cannonball_label" : "hud.projecthero.max_steel.cannon_label");
 			st.meter(cannon, c, c >= 1f ? WHITE : BLUE, c >= 1f ? Component.translatable("hud.projecthero.max_steel.full_value").getString()
-					: pct(c) + "%", c >= 1f ? WHITE : BLUE, HAIRLINE);
+					: pct(c) + "%", c >= 1f ? WHITE : BLUE, BAR);
 		}
 
 		// ---- Turbo Blast charge (while R is held)
@@ -142,7 +142,7 @@ public final class MaxSteelHud {
 			}
 			Component label = Component.translatable("hud.projecthero.max_steel.blast_label", stage);
 			String value = c >= 1f ? Component.translatable("hud.projecthero.max_steel.full_value").getString() : pct(c) + "%";
-			st.meter(label, c, c >= 1f ? WHITE : CYAN, value, c >= 1f ? 0xFFFFFFFF : CYAN, HAIRLINE);
+			st.meter(label, c, c >= 1f ? WHITE : CYAN, value, c >= 1f ? 0xFFFFFFFF : CYAN, BAR);
 			MeterMarks.marks(st, label, value, 0xFF071820, MaxSteelConfig.BLAST_STAGES); // stage notches
 		}
 
@@ -151,7 +151,7 @@ public final class MaxSteelHud {
 			float p = Math.max(0f, Math.min(1f, (now - s.transformStartTick + pt) / Math.max(1, s.transformDurationTicks)));
 			boolean up = s.transformDir == MaxSteelState.DIR_SUITING_UP;
 			st.meter(Component.translatable(up ? "hud.projecthero.max_steel.going_turbo_label" : "hud.projecthero.max_steel.powering_down_label"),
-					up ? p : 1f - p, CYAN, pct(p) + "%", VanillaHud.WHITE, HAIRLINE);
+					up ? p : 1f - p, CYAN, pct(p) + "%", VanillaHud.WHITE, BAR);
 		}
 
 		// ---- title + status tags
@@ -219,7 +219,7 @@ public final class MaxSteelHud {
 		boolean pulseOff = (low || overloaded) && (now % 10) < 4;
 		Component label = Component.translatable("hud.projecthero.max_steel.turbo_label");
 		String value = pct(frac) + "%";
-		st.meter(label, pulseOff ? 0f : frac, CYAN, value, low || overloaded ? LOW : 0xFFA8DDE6, MutationMeters.Style.GAUGE); // v0.17.7 revamp: Gauge
+		st.meter(label, pulseOff ? 0f : frac, CYAN, value, low || overloaded ? LOW : 0xFFA8DDE6, BAR);
 		if (overloaded) {
 			MeterMarks.marks(st, label, value, 0xFFFFDD33, MaxSteelConfig.OVERLOAD_RECOVER_ENERGY / MaxSteelConfig.MAX_TURBO_ENERGY);
 		}
