@@ -179,11 +179,11 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		return level == null ? 0 : (int) (level.getGameTime() - start);
 	}
 
-	/** The world positions of the three hatch tiles: wearer's right, left, front. */
+	/** The world positions of the hatch tiles: wearer's right, left, front, and (v0.17.7, the rear arm + lift) behind. */
 	public BlockPos[] hatches() {
 		Direction f = facing();
 		return new BlockPos[] { worldPosition.relative(f.getClockWise()), worldPosition.relative(f.getCounterClockWise()),
-				worldPosition.relative(f) };
+				worldPosition.relative(f), worldPosition.relative(f.getOpposite()) };
 	}
 
 	// ---------------- server tick ----------------
@@ -499,7 +499,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 			if (t == plan.liftTick(i)) {
 				IronManSounds.play(player, IronManSounds.CLAMP, 0.55f, 1.45f);
-				Vec3 e = elevatorTop();
+				Vec3 e = plan.rear(i) ? rearLiftTop() : elevatorTop();
 				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, e.x, e.y + 0.3, e.z, 5, 0.15, 0.1, 0.15, 0.04);
 			}
 			if (t == plan.fitTick(i)) {
@@ -606,7 +606,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 			if (t == total - plan.liftTick(i)) {
 				IronManSounds.play(player, IronManSounds.CLAMP, 0.5f, 0.85f);
-				Vec3 e = elevatorTop();
+				Vec3 e = plan.rear(i) ? rearLiftTop() : elevatorTop();
 				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, e.x, e.y + 0.3, e.z, 5, 0.15, 0.1, 0.15, 0.04);
 			}
 		}
@@ -637,6 +637,11 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	/** World point at the top middle of the front (elevator) hatch. */
 	private Vec3 elevatorTop() {
 		return Vec3.atBottomCenterOf(worldPosition.relative(facing()).above());
+	}
+
+	/** v0.17.7: the rear arm's lift, on the tile behind the wearer. */
+	private Vec3 rearLiftTop() {
+		return Vec3.atBottomCenterOf(worldPosition.relative(facing().getOpposite()).above());
 	}
 
 	// ---------------- ending ----------------

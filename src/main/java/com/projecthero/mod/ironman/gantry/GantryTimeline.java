@@ -48,9 +48,21 @@ public final class GantryTimeline {
 	/**
 	 * v0.15.8, user request: ticks between one carried part going on and the next (1 s). v0.15.9, user request: the second
 	 * gauntlet / boot of a pair too (was 0.2 s) -- every carried part is 1 s after the one before.
+	 * <p>v0.17.7, user request ("add a third arm to the gantry suitup so thats its a bit faster"): a third, rear arm
+	 * ({@link #ARM_BACK}) fed by its own rear lift takes the chest, leggings, helmet and dome, so two lifts feed three arms
+	 * and the parts go on half a second apart; a gauntlet / boot pair rides the front elevator together again, the second
+	 * part {@link #PAIR_GAP} after the first. A lift only starts a new cycle {@link #LIFT_CYCLE} after its last one, and an
+	 * arm only sets off once its last part is on.
 	 */
-	public static final int PIECE_GAP = 20;
-	public static final int PAIR_GAP = PIECE_GAP;
+	public static final int PIECE_GAP = 10;
+	public static final int PAIR_GAP = 8;
+	/** v0.17.7: ticks between two parts riding up the same lift (one elevator cycle: up, hand over, sink). */
+	public static final int LIFT_CYCLE = 20;
+	/** v0.17.7: the three robotic arms -- the two side masts and the rear mast. */
+	public static final int ARM_RIGHT = 0;
+	public static final int ARM_LEFT = 1;
+	public static final int ARM_BACK = 2;
+	public static final int ARMS = 3;
 	/** v0.15.8: a gauntlet / boot pair rides up the elevator side by side -- each this far off its centre (blocks). */
 	public static final double PAIR_OFFSET = 0.2;
 	/** How high the centre lift raises the wearer (blocks). */
@@ -146,6 +158,26 @@ public final class GantryTimeline {
 		return RIGHT_ARM[stage];
 	}
 
+	/**
+	 * v0.17.7: does the rear arm carry stage {@code s}? The parts that can be taken from behind -- the chest top (gripped
+	 * between the shoulder blades), the leggings top (at the small of the back), the helmet (at the back of the head) and
+	 * the Hydro's dome (at the crown). The gauntlets, boots and faceplate stay with the side arms.
+	 */
+	public static boolean backArmCarries(int s) {
+		return s == TORSO_TOP || s == THIGH_TOP || s == HELMET || s == DOME;
+	}
+
+	/**
+	 * v0.17.7: the order the carried parts go on in -- the rear arm's parts woven between the side arms' so all three work
+	 * at once: chest, gauntlets, leggings, boots, helmet, faceplate, dome. (The leggings top now goes on before the boots;
+	 * the pant layer still builds down over both.)
+	 */
+	private static final int[] FIT_ORDER = { TORSO_TOP, R_GAUNTLET, L_GAUNTLET, THIGH_TOP, R_BOOT, L_BOOT, HELMET, FACEPLATE, DOME };
+
+	private static boolean limb(int s) {
+		return s == R_GAUNTLET || s == L_GAUNTLET || s == R_BOOT || s == L_BOOT;
+	}
+
 	/** The stage that brings piece {@code rackSlot} onto the body -- the real stack moves at its fit. */
 	public static int firstStage(int rackSlot) {
 		return switch (rackSlot) {
@@ -171,8 +203,8 @@ public final class GantryTimeline {
 	public static final class Plan {
 		private final int[] stages;
 		private final int[] begin;
-		/** v0.15.8: per entry -- which arm carries it, and the frame its carry ends (cut short by that arm's next part). */
-		private final boolean[] right;
+		/** v0.15.8: per entry -- which arm carries it (v0.17.7: {@link #ARM_RIGHT} / {@link #ARM_LEFT} / {@link #ARM_BACK}), and the frame its carry ends (cut short by that arm's next part). */
+		private final int[] arm;
 		private final int[] end;
 		private final int total;
 		private final int mask;
@@ -187,44 +219,52 @@ public final class GantryTimeline {
 			}
 			// v0.17.7: the glass dome is a part of its own only for a domed helmet (the Mk IV Hydro)
 			has[DOME] &= dome;
-			// v0.15.8, user request: the carried parts go on to a fixed beat -- each fits PIECE_GAP after the one before,
-			// the second gauntlet / boot PAIR_GAP after the first -- without waiting for the builds, which start the moment
-			// their parent part is on and run alongside the later carries at their own (unchanged) speed
+			// v0.15.8, user request: the carried parts go on to a fixed beat without waiting for the builds, which start the
+			// moment their parent part is on and run alongside the later carries at their own (unchanged) speed.
+			// v0.17.7, user request: three arms on two lifts -- each part fits PIECE_GAP after the one before (a pair's
+			// second part PAIR_GAP, riding up beside the first), but never before its lift's next cycle or before its arm
+			// has fitted its last part
 			int[] fit = new int[STAGES];
 			int[] be = new int[STAGES];
 			java.util.Arrays.fill(fit, -1);
 			int fitOffset = Math.round(CARRY * FIT);
-			boolean[] arm = new boolean[STAGES];
-			int lastR = Integer.MIN_VALUE / 2;
-			int lastL = Integer.MIN_VALUE / 2;
+			int[] armOf = new int[STAGES];
+			int[] lastFit = new int[ARMS];
+			java.util.Arrays.fill(lastFit, Integer.MIN_VALUE / 2);
+			int liftFront = Integer.MIN_VALUE / 2; // the begin of each lift's last cycle
+			int liftRear = Integer.MIN_VALUE / 2;
 			int prev = -1;
-			for (int s = 0; s < STAGES; s++) {
+			for (int s : FIT_ORDER) {
 				if (!has[s] || !CARRIED[s]) {
 					continue;
 				}
 				boolean pair = (s == L_GAUNTLET && prev == R_GAUNTLET) || (s == L_BOOT && prev == R_BOOT);
-				fit[s] = prev < 0 ? LEAD + fitOffset : fit[prev] + (pair ? PAIR_GAP : PIECE_GAP);
-				be[s] = fit[s] - fitOffset;
-				boolean limb = s == R_GAUNTLET || s == L_GAUNTLET || s == R_BOOT || s == L_BOOT;
-				if (limb) {
-					arm[s] = RIGHT_ARM[s];
-				} else if (lastR != lastL) {
-					arm[s] = lastR < lastL; // whichever arm finished its last part longer ago
+				int want = prev < 0 ? LEAD + fitOffset : fit[prev] + (pair ? PAIR_GAP : PIECE_GAP);
+				int a;
+				if (backArmCarries(s)) {
+					a = ARM_BACK;
+				} else if (limb(s)) {
+					a = RIGHT_ARM[s] ? ARM_RIGHT : ARM_LEFT;
 				} else {
-					// neither has worked yet: leave free the arm the next gauntlet / boot needs
-					int next = -1;
-					for (int n = s + 1; n < STAGES && next < 0; n++) {
-						if (has[n] && CARRIED[n]) {
-							next = n;
-						}
-					}
-					boolean nextLimb = next == R_GAUNTLET || next == L_GAUNTLET || next == R_BOOT || next == L_BOOT;
-					arm[s] = nextLimb ? !RIGHT_ARM[next] : RIGHT_ARM[s];
+					// the faceplate: whichever side arm finished its last part longer ago (tie: its own side)
+					a = lastFit[ARM_RIGHT] == lastFit[ARM_LEFT] ? (RIGHT_ARM[s] ? ARM_RIGHT : ARM_LEFT)
+							: lastFit[ARM_RIGHT] < lastFit[ARM_LEFT] ? ARM_RIGHT : ARM_LEFT;
 				}
-				if (arm[s]) {
-					lastR = fit[s];
-				} else {
-					lastL = fit[s];
+				int f = Math.max(want, lastFit[a] + fitOffset + 1);
+				boolean rear = a == ARM_BACK;
+				if (!pair) {
+					f = Math.max(f, (rear ? liftRear : liftFront) + LIFT_CYCLE + fitOffset);
+				}
+				fit[s] = f;
+				be[s] = f - fitOffset;
+				armOf[s] = a;
+				lastFit[a] = f;
+				if (!pair) {
+					if (rear) {
+						liftRear = be[s];
+					} else {
+						liftFront = be[s];
+					}
 				}
 				prev = s;
 			}
@@ -261,10 +301,10 @@ public final class GantryTimeline {
 			stages = java.util.Arrays.copyOf(st, n);
 			begin = java.util.Arrays.copyOf(bg, n);
 			total = end + OUTRO;
-			right = new boolean[n];
+			arm = new int[n];
 			this.end = new int[n];
 			for (int i = 0; i < n; i++) {
-				right[i] = arm[stages[i]];
+				arm[i] = CARRIED[stages[i]] ? armOf[stages[i]] : -1;
 				this.end[i] = begin[i] + (CARRIED[stages[i]] ? CARRY : BUILD);
 			}
 			for (int i = 0; i < n; i++) {
@@ -272,16 +312,26 @@ public final class GantryTimeline {
 					continue;
 				}
 				for (int j = 0; j < n; j++) {
-					if (j != i && CARRIED[stages[j]] && right[j] == right[i] && begin[j] > begin[i] && begin[j] < this.end[i]) {
+					if (j != i && CARRIED[stages[j]] && arm[j] == arm[i] && begin[j] > begin[i] && begin[j] < this.end[i]) {
 						this.end[i] = begin[j]; // the arm sets off for its next part
 					}
 				}
 			}
 		}
 
-		/** v0.15.8: does the right arm (true) or the left carry entry {@code i}? */
+		/** v0.15.8: does the right arm carry entry {@code i}? */
 		public boolean rightArm(int i) {
-			return right[i];
+			return arm[i] == ARM_RIGHT;
+		}
+
+		/** v0.17.7: which arm carries entry {@code i} ({@link #ARM_RIGHT} / {@link #ARM_LEFT} / {@link #ARM_BACK}; -1 = a build). */
+		public int arm(int i) {
+			return arm[i];
+		}
+
+		/** v0.17.7: does carried entry {@code i} ride up the rear lift (the rear arm's part)? */
+		public boolean rear(int i) {
+			return arm[i] == ARM_BACK;
 		}
 
 		/** v0.15.8: the frame entry {@code i} ends -- for a carry, cut short if its arm has to set off for its next part. */
@@ -292,7 +342,7 @@ public final class GantryTimeline {
 		/** v0.15.8: the same arm's carry that entry {@code i} cuts short (it starts from that arm's pose), or -1. */
 		public int cutFrom(int i) {
 			for (int j = 0; j < stages.length; j++) {
-				if (j != i && CARRIED[stages[j]] && right[j] == right[i] && end[j] == begin[i]
+				if (j != i && CARRIED[stages[j]] && arm[j] == arm[i] && end[j] == begin[i]
 						&& begin[j] + length(j) > begin[i]) {
 					return j;
 				}
@@ -354,9 +404,13 @@ public final class GantryTimeline {
 
 		/** v0.15.8: the carried entry the right ({@code true}) / left arm is working at frame {@code f}, or -1. */
 		public int carrying(float f, boolean right) {
+			return carrying(f, right ? ARM_RIGHT : ARM_LEFT);
+		}
+
+		/** v0.17.7: the carried entry arm {@code a} is working at frame {@code f}, or -1. */
+		public int carrying(float f, int a) {
 			for (int i = 0; i < stages.length; i++) {
-				int s = stages[i];
-				if (CARRIED[s] && this.right[i] == right && f >= begin[i] && f < end[i]) {
+				if (arm[i] == a && f >= begin[i] && f < end[i]) {
 					return i;
 				}
 			}
@@ -376,12 +430,12 @@ public final class GantryTimeline {
 
 		/**
 		 * v0.15.9: does entry {@code i}'s gauntlet / boot ride up the elevator together with its pair's other part? Only
-		 * when they go on less than {@link #PIECE_GAP} apart -- since v0.15.9 (every part 1 s apart) they never do and each
-		 * rides up alone, centred.
+		 * when they go on less than one {@link #LIFT_CYCLE} apart (v0.15.9-v0.17.6 every part was 1 s apart and each rode up
+		 * alone; v0.17.7's three-arm beat has a pair ride up side by side again).
 		 */
 		public boolean ridesWithPartner(int i) {
 			int p = partner(i);
-			return p >= 0 && Math.abs(begin[p] - begin[i]) < PIECE_GAP;
+			return p >= 0 && Math.abs(begin[p] - begin[i]) < LIFT_CYCLE;
 		}
 
 		/** v0.15.8: where entry {@code i}'s part sits across the elevator pad (blocks, + = the wearer's right). */
@@ -389,7 +443,7 @@ public final class GantryTimeline {
 			if (!ridesWithPartner(i)) {
 				return 0.0;
 			}
-			return right[i] ? PAIR_OFFSET : -PAIR_OFFSET;
+			return arm[i] == ARM_RIGHT ? PAIR_OFFSET : -PAIR_OFFSET;
 		}
 
 		/** How far through plan entry {@code i} frame {@code f} is (0..1, clamped). */
@@ -556,6 +610,23 @@ public final class GantryTimeline {
 			case HELMET -> px(0, 28, -1);
 			case DOME -> px(0, 33, 0); // v0.17.7: gripped at the crown and lowered over the sealed helmet
 			default -> px(0, 28, -4.4); // the faceplate
+		};
+	}
+
+	/**
+	 * v0.17.7: where an arm grips carried stage {@code s}'s part, in the wearer's frame -- {@link #partPoint} (the front
+	 * surface) for the side arms, the back surface for the rear arm (between the shoulder blades, the small of the back,
+	 * the back of the head; the dome still at its crown).
+	 */
+	public static double[] gripPoint(int s, boolean back) {
+		if (!back) {
+			return partPoint(s, 0.5f, 0);
+		}
+		return switch (s) {
+			case TORSO_TOP -> px(0, 21, 2.6);
+			case THIGH_TOP -> px(0, 10, 2.6);
+			case HELMET -> px(0, 28, 4.4);
+			default -> partPoint(s, 0.5f, 0);
 		};
 	}
 
