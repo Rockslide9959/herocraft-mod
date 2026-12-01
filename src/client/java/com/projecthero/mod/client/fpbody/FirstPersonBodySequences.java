@@ -90,15 +90,8 @@ public final class FirstPersonBodySequences {
 		// The Flash: the suit springing out of / back into the ring
 		FirstPersonBody.register(p -> FlashSuitReveal.age(p, 0f) >= 0f);
 
-		// Max Steel: the armour-up / power-down (N / H)
-		FirstPersonBody.register(p -> {
-			com.projecthero.mod.maxsteel.data.MaxSteelState s = p.getAttachedOrElse(ModAttachments.MAX_STEEL_STATE, null);
-			if (s == null || s.transformDir == com.projecthero.mod.maxsteel.data.MaxSteelState.DIR_IDLE || p.level() == null) {
-				return false;
-			}
-			long age = p.level().getGameTime() - s.transformStartTick;
-			return age > -20L && age < Math.max(1, s.transformDurationTicks);
-		});
+		// Max Steel: v0.17.7 (user: "remove the suitup pose") -- no first-person body any more: with no pose the arms hang out of view,
+		// so the normal first-person hand shows instead, and its sleeve forms from the shoulder down with the back-first nanotech spread
 
 		// v0.16.5 Elasticity (user: "show the third person model in first person when using the elasticity powers"): while an
 		// arm is stretched or coiled, or the body is the balloon, the canopy or on stilts -- the real rubber body in view
