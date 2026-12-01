@@ -10,6 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
@@ -87,7 +88,7 @@ public final class MicroRepeaterCall {
 	 * (0 head .. 3 feet) once its real piece is worn.
 	 */
 	public record State(String suitId, long start, long seed, int flight, int kind, int travel, Optional<BlockPos> platform,
-			double ox, double oy, double oz, float facingYaw, int equipped) {
+			double ox, double oy, double oz, float facingYaw, int equipped, long order, int situation, boolean rush) {
 		public static final Codec<State> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("suit").forGetter(State::suitId),
 				Codec.LONG.fieldOf("start").forGetter(State::start),
@@ -100,7 +101,10 @@ public final class MicroRepeaterCall {
 				Codec.DOUBLE.fieldOf("oy").forGetter(State::oy),
 				Codec.DOUBLE.fieldOf("oz").forGetter(State::oz),
 				Codec.FLOAT.fieldOf("yaw").forGetter(State::facingYaw),
-				Codec.INT.fieldOf("equipped").forGetter(State::equipped)).apply(i, State::new));
+				Codec.INT.fieldOf("equipped").forGetter(State::equipped),
+				Codec.LONG.optionalFieldOf("order", -1L).forGetter(State::order),
+				Codec.INT.optionalFieldOf("situation", MicroRepeaterSchedule.CALM).forGetter(State::situation),
+				Codec.BOOL.optionalFieldOf("rush", false).forGetter(State::rush)).apply(i, State::new));
 
 		public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.of(State::write, State::read);
 
@@ -117,12 +121,15 @@ public final class MicroRepeaterCall {
 			buf.writeDouble(s.oz);
 			buf.writeFloat(s.facingYaw);
 			buf.writeVarInt(s.equipped);
+			buf.writeLong(s.order);
+			buf.writeVarInt(s.situation);
+			buf.writeBoolean(s.rush);
 		}
 
 		private static State read(RegistryFriendlyByteBuf buf) {
 			return new State(buf.readUtf(), buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
 					buf.readOptional(b -> b.readBlockPos()), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-					buf.readFloat(), buf.readVarInt());
+					buf.readFloat(), buf.readVarInt(), buf.readLong(), buf.readVarInt(), buf.readBoolean());
 		}
 
 		/** The parts leave a source in sight (a walking platform suit or a standing sentry), not a far point. */
@@ -138,8 +145,18 @@ public final class MicroRepeaterCall {
 			return new Vec3(ox, oy, oz);
 		}
 
+		/** The arrival order: the situational one ({@code order}), or -- a call saved before it existed -- the seed's shuffle. */
+		public MicroRepeaterSchedule.Part[] parts() {
+			return order >= 0 ? MicroRepeaterSchedule.unpack(order) : MicroRepeaterSchedule.order(seed);
+		}
+
 		public MicroRepeaterSchedule.Timing timing() {
-			return new MicroRepeaterSchedule.Timing(seed, flight, kind, travel);
+			return new MicroRepeaterSchedule.Timing(parts(), flight, kind, travel, rush);
+		}
+
+		/** Has part {@code p} finished building on at {@code age}? (Both sides: what is online.) */
+		public boolean built(MicroRepeaterSchedule.Part p, float age) {
+			return age >= timing().done(p);
 		}
 
 		public boolean worn(EquipmentSlot slot) {
@@ -147,7 +164,12 @@ public final class MicroRepeaterCall {
 		}
 
 		State withEquipped(int mask) {
-			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, mask);
+			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, mask, order, situation, rush);
+		}
+
+		State withOrder(MicroRepeaterSchedule.Part[] parts, int sit) {
+			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, equipped,
+					MicroRepeaterSchedule.pack(parts), sit, rush);
 		}
 	}
 
@@ -328,8 +350,11 @@ public final class MicroRepeaterCall {
 			travel = MicroRepeaterSchedule.travelTicks(dist);
 		}
 		int flight = MicroRepeaterSchedule.flightTicks(origin.distanceTo(player.position()));
-		State st = new State(suitId, level.getGameTime(), level.random.nextLong(), flight, kind, travel, pad, origin.x, origin.y, origin.z,
-				yaw, 0);
+		long seed = level.random.nextLong();
+		int situation = situation(player);
+		boolean rush = situation == MicroRepeaterSchedule.FALLING; // falling: burst at once, parts close together
+		State st = new State(suitId, level.getGameTime(), seed, flight, kind, travel, pad, origin.x, origin.y, origin.z,
+				yaw, 0, MicroRepeaterSchedule.pack(MicroRepeaterSchedule.situationalOrder(situation, seed)), situation, rush);
 		player.setAttached(ModAttachments.MICRO_REPEATER_STACKS, taken);
 		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st);
 
@@ -374,7 +399,10 @@ public final class MicroRepeaterCall {
 		MicroRepeaterSchedule.Timing t = st.timing();
 		long age = player.level().getGameTime() - st.start();
 		ServerLevel level = player.serverLevel();
-		if (st.stepOff() && age == MicroRepeaterSchedule.STEP_WALK) {
+		st = resituate(player, st, age);
+		MicroRepeaterSchedule.Timing t0 = st.timing();
+		earlyAbilities(player, st, t0, age);
+		if (st.stepOff() && age == t0.walk) {
 			// the suit comes apart in front of its platform
 			Vec3 o = st.origin();
 			level.playSound(null, o.x, o.y + 1, o.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 0.9f, 1.2f);
@@ -408,6 +436,12 @@ public final class MicroRepeaterCall {
 		}
 		if (mask == 15 && age >= t.total() + LINGER_TICKS) {
 			clear(player);
+			// still in the air when the suit is on (a falling call): it is flying now, not dropping
+			IronManSuit suit = IronManSuits.byId(st.suitId());
+			if (!player.onGround() && !player.isInWater() && suit != null && suit.manualFlight() && !IronManFlight.isFlying(player)
+					&& IronManArmor.wearingFullSuit(player, st.suitId())) {
+				IronManFlight.setFlying(player, true);
+			}
 		}
 	}
 
@@ -431,6 +465,168 @@ public final class MicroRepeaterCall {
 		}
 		player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
 				Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.AQUA), true);
+	}
+
+	// ---------------------------------------------------------------- v0.17.7 (user): situations + early abilities
+
+	/** Gametests: what {@link #situation} reports for a player, when set (cleared with null). */
+	private static final java.util.Map<java.util.UUID, Integer> FORCED = new java.util.HashMap<>();
+
+	/** Gametests only: make {@link #situation} report {@code sit} for this player ({@code null} clears it). */
+	public static void forceSituation(ServerPlayer player, Integer sit) {
+		if (sit == null) {
+			FORCED.remove(player.getUUID());
+		} else {
+			FORCED.put(player.getUUID(), sit);
+		}
+	}
+
+	/** Server shutdown: drop the gametest overrides (ServerStateReset). */
+	public static void clearSessionState() {
+		FORCED.clear();
+	}
+
+	/** Ticks since the last hit by a mob that still count as "in combat". */
+	public static final int COMBAT_MEMORY_TICKS = 200;
+	/** A hostile targeting you within this range counts as combat. */
+	public static final double COMBAT_RANGE = 16.0;
+
+	/**
+	 * What the wearer is doing right now ({@link MicroRepeaterSchedule#FALLING} > {@code UNDERWATER} > {@code COMBAT} > {@code CALM}):
+	 * falling = airborne (not riding, gliding, swimming or flying) and dropping fast, 1.5+ blocks into the fall, or with no ground in
+	 * the 3 blocks below; underwater = head under water; combat = hit by a mob in the last 10 s, or a hostile within 16 blocks has you
+	 * as its target.
+	 */
+	public static int situation(ServerPlayer p) {
+		Integer forced = FORCED.get(p.getUUID());
+		if (forced != null) {
+			return forced;
+		}
+		if (!p.onGround() && !p.isInWater() && !p.isInLava() && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying
+				&& !IronManFlight.isFlying(p)
+				&& (p.fallDistance >= 1.5f || p.getDeltaMovement().y < -0.35 || noGroundBelow(p, 3))) {
+			return MicroRepeaterSchedule.FALLING;
+		}
+		if (p.isUnderWater()) {
+			return MicroRepeaterSchedule.UNDERWATER;
+		}
+		if (p.getLastHurtByMob() != null && p.tickCount - p.getLastHurtByMobTimestamp() < COMBAT_MEMORY_TICKS) {
+			return MicroRepeaterSchedule.COMBAT;
+		}
+		for (net.minecraft.world.entity.Mob m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+				p.getBoundingBox().inflate(COMBAT_RANGE), m -> m instanceof net.minecraft.world.entity.monster.Enemy && m.isAlive())) {
+			if (m.getTarget() == p) {
+				return MicroRepeaterSchedule.COMBAT;
+			}
+		}
+		return MicroRepeaterSchedule.CALM;
+	}
+
+	private static boolean noGroundBelow(ServerPlayer p, int depth) {
+		BlockPos at = p.blockPosition();
+		for (int i = 0; i <= depth; i++) {
+			BlockPos b = at.below(i);
+			if (!p.level().getBlockState(b).getCollisionShape(p.level(), b).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Each tick: if the situation has become more urgent (calm -> combat -> underwater -> falling), the parts still waiting re-plan
+	 * behind the ones already in the air -- jump off something mid-call and the boots and gauntlets come next.
+	 */
+	private static State resituate(ServerPlayer player, State st, long age) {
+		int now = situation(player);
+		if (now <= st.situation()) {
+			return st;
+		}
+		MicroRepeaterSchedule.Timing t = st.timing();
+		java.util.Set<Part> launched = java.util.EnumSet.noneOf(Part.class);
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			if (age >= t.launch(p)) {
+				launched.add(p);
+			}
+		}
+		State next = st.withOrder(MicroRepeaterSchedule.reorder(st.parts(), launched, now, st.seed()), now);
+		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, next);
+		return next;
+	}
+
+	/** Both gauntlets have built on: Repulsor Blast works before the rest of the suit. */
+	public static boolean gauntletsOnline(net.minecraft.world.entity.player.Player player) {
+		State st = state(player);
+		float age = age(player, st);
+		return st != null && st.built(Part.RIGHT_GAUNTLET, age) && st.built(Part.LEFT_GAUNTLET, age);
+	}
+
+	/** Both boots have built on: you hover (no fall damage), and fly once the suit is on. */
+	public static boolean bootsOnline(net.minecraft.world.entity.player.Player player) {
+		State st = state(player);
+		float age = age(player, st);
+		return st != null && st.built(Part.RIGHT_BOOT, age) && st.built(Part.LEFT_BOOT, age);
+	}
+
+	/** Chest and back plates have built on: their share of protection (Resistance I until the chestplate itself is worn). */
+	public static boolean chestOnline(net.minecraft.world.entity.player.Player player) {
+		State st = state(player);
+		float age = age(player, st);
+		return st != null && st.built(Part.CHEST, age) && st.built(Part.BACK, age);
+	}
+
+	/** The helmet shell has built on: air (Water Breathing until the helmet itself is worn). */
+	public static boolean helmetOnline(net.minecraft.world.entity.player.Player player) {
+		State st = state(player);
+		return st != null && st.built(Part.HELMET, age(player, st));
+	}
+
+	private static float age(net.minecraft.world.entity.player.Player player, State st) {
+		return st == null || player.level() == null ? -1f : player.level().getGameTime() - st.start();
+	}
+
+	/** Effects the early parts give: short, hidden-particle, non-ambient (so the full suit's own Resistance never mistakes them). */
+	public static final int EARLY_EFFECT_TICKS = 30;
+
+	private static void earlyAbilities(ServerPlayer player, State st, MicroRepeaterSchedule.Timing t, long age) {
+		if (st.built(Part.RIGHT_BOOT, age) && st.built(Part.LEFT_BOOT, age) && !player.onGround()) {
+			player.fallDistance = 0f; // the boots hold you up (the hover itself is the client's, MicroRepeaterClient)
+		}
+		if (st.built(Part.CHEST, age) && st.built(Part.BACK, age) && !st.worn(EquipmentSlot.CHEST)) {
+			net.minecraft.world.effect.MobEffectInstance res = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+			if (res == null || res.getAmplifier() <= 0 && res.getDuration() <= EARLY_EFFECT_TICKS - 10) {
+				player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
+						EARLY_EFFECT_TICKS, 0, false, false, true));
+			}
+		}
+		if (st.built(Part.HELMET, age) && !st.worn(EquipmentSlot.HEAD)) {
+			net.minecraft.world.effect.MobEffectInstance wb = player.getEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING);
+			if (wb == null || wb.getDuration() <= EARLY_EFFECT_TICKS - 10) {
+				player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING,
+						EARLY_EFFECT_TICKS, 0, false, false, true));
+			}
+		}
+	}
+
+	/**
+	 * R mid-call: with both gauntlets built on, the suit's own Repulsor Blast (damage and cooldown from its ArmourySpec) fires from the
+	 * bare-shouldered wearer. True when the key was the call's (so nothing else handles it).
+	 */
+	public static boolean repulsorKey(ServerPlayer player, boolean pressed) {
+		State st = state(player);
+		if (st == null || !gauntletsOnline(player)) {
+			return false;
+		}
+		if (!pressed) {
+			return true;
+		}
+		com.projecthero.mod.ironman.ability.era1.ArmourySpec.Spec spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(st.suitId());
+		if (spec == null || !TonyStark.abilityReady(player, st.suitId(), spec.repulsorId())) {
+			return true;
+		}
+		com.projecthero.mod.ironman.ability.era1.IronManArmoury.repulsorBlast(player, spec);
+		TonyStark.triggerCooldown(player, st.suitId(), spec.repulsorId(), spec.repulsorCooldown());
+		return true;
 	}
 
 	/** Rough height of a part on a standing player (blocks), for its latch sparks. */

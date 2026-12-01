@@ -4775,3 +4775,37 @@ while the Unibeam charges / fires, Z washed red + VENT while locked. **I page / 
 under V, the C taps; Guidebook paragraph `projecthero.guide.iron_man.comic.armoury`. **JEI:** the Mk VI / VII / VIII / IX info pages.
 
 **Tests:** `IronManUnifiedKitGameTests`.
+
+## v0.17.7 -- Micro-Repeaters: the suit-up follows the situation (user)
+
+User: "If player calls the armour using the micro repeaters then the suit has to suitup differently based on the situation aswell
+please, if player is in combat then maybe the chestplate for more protection or the gauntlets first to shoot repuslor blasts, if player
+is falling then the gauntlets and boosts first so that the player can start flying".
+
+* **Situation** (`MicroRepeaterCall.situation`, priority FALLING > UNDERWATER > COMBAT > CALM): falling = airborne (not riding / gliding /
+  swimming / flying) with 1.5+ blocks of fall, dropping faster than 0.35 b/t, or no ground in the 3 blocks below; underwater = head
+  under water; combat = hit by a mob in the last 10 s (`COMBAT_MEMORY_TICKS` 200), or a hostile within 16 blocks targeting you.
+* **Orders** (`MicroRepeaterSchedule.situationalOrder`, the seed only picks which side leads; faceplate always last): calm = boots, hips,
+  chest, back, shoulders, gauntlets, helmet; combat = chest, back, gauntlets, shoulders (the whole chestplate in the first six), helmet,
+  hips, boots; falling = boots, gauntlets, chest, back, hips, shoulders, helmet; underwater = helmet, chest, back, gauntlets, shoulders,
+  hips, boots. Replaces the random order. `State` gained `order` (packed, 4 bits a part), `situation` and `rush` (optional codec
+  fields; an older saved call still uses its seed's shuffle).
+* **Re-plan mid-call** (`resituate`, every tick): the call only escalates. When the situation becomes more urgent, the parts already
+  launched keep their places and the rest follow the new order (`reorder`), so nothing in the air changes course. Jump off something
+  mid-call and the boots and gauntlets come next.
+* **Rush** (called while falling): the suit bursts at once (`RUSH_STEP_OFF` 8, no walk) and the parts arrive `RUSH_GAP` 3 ticks apart.
+* **Early abilities** (`earlyAbilities`, both sides read `built(part, age)`):
+  * both gauntlets built -> **R fires the suit's own Repulsor Blast** before the rest is on (`repulsorKey`, ArmourySpec damage and cooldown;
+    first in `IronManAbilityManager.handle`);
+  * both boots built -> the real boots are on and the **boot thrusters hold you up**: client-side hover (`MicroRepeaterClient.hover`: the
+    fall eases to a 0.05 b/t sink, Jump climbs, sparks under the feet); the server keeps fall distance at 0. Still airborne when the
+    call ends -> Iron Man flight switches on (`IronManFlight.setFlying`);
+  * chest + back built (chestplate not yet worn) -> **Resistance I** (30-tick, non-ambient so `IronManPassives` leaves it alone);
+  * helmet shell built (helmet not yet worn) -> **Water Breathing**.
+* **HUD hint** (`MicroRepeaterClient.renderHud`): left middle, the situation line in gold ("Falling: boots first" ...) and a cyan line per
+  system online ("Repulsors online [R]", "Boot thrusters: hover", "Chest plating: protection", "Helmet seal: air"), wrapped at 150 px.
+* **Tests:** + `eachSituationHasItsOwnOrderFaceplateLast` (orders, pack / unpack, re-plan keeps the launched prefix, rush timing, HUD
+  widths), `theSituationIsReadFromWhatYouAreDoing`, `fallingBringsTheBootsFirstAndTheyHoldYouUp` (rush, boots worn early, fall distance
+  held at 0), `combatBringsThePlatingThenRepulsorsFirst` (Resistance with chest + back, no repulsor before the gauntlets, a real
+  Repulsor Blast mid-call), `underwaterTheHelmetComesFirstForAir`, `startFallingMidCallAndTheRestRePlan`. Gametests can force a
+  situation with `MicroRepeaterCall.forceSituation` (cleared by `ServerStateReset`).
