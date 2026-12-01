@@ -187,7 +187,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		IronManSuit suit = IronManSuits.MARK_III;
 		wear(p, "mark_iii");
 		IronManComicKit.Move dive = IronManComicKit.byId("e1mk3_dive_strike");
-		IronManComicKit.Move repulsor = IronManComicKit.byId("e1mk3_repulsor");
+		IronManComicKit.Move repulsor = IronManComicKit.byId("im3_repulsor"); // v0.17.7 (user) the unified kit
 		float beamCost = IronManComicKit.energyCost(dive.id()), boltCost = IronManComicKit.energyCost(repulsor.id());
 		float start = beamCost - 1f; // just short of a Dive Strike (v0.16.7: the costs are read from the kit, not hard-coded)
 		IronManEnergy.setEnergy(p, "mark_iii", start);
@@ -197,16 +197,16 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		float after = start - boltCost;
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - after) < 1e-3f, "paid the repulsor, got " + IronManEnergy.energy(p, "mark_iii"));
 		// a held move drains its per-second cost each tick (a 1/s toggle's id -- v0.17.7 round 3: the Mk III's Hover Lock is gone)
-		float perTick = IronManComicKit.energyPerSecond("e1mk2_searchlight") / 20f;
-		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, "e1mk2_searchlight"), "drains while there is energy");
+		float perTick = IronManComicKit.energyPerSecond(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT) / 20f;
+		h.assertTrue(perTick > 0f && IronManEraOne.drainTick(p, suit, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT), "drains while there is energy");
 		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_iii") - (after - perTick)) < 1e-3f, "the lock's per-second cost a tick");
 		// run it dry: brownout
 		IronManEnergy.setEnergy(p, "mark_iii", perTick * 1.5f); // one tick's worth and a half: the second tick runs dry
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk2_searchlight") && IronManEraOne.drainTick(p, suit, "e1mk2_searchlight"),
+		h.assertFalse(IronManEraOne.drainTick(p, suit, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT) && IronManEraOne.drainTick(p, suit, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT),
 				"the drain stops the move once the reactor is dry");
 		h.assertTrue(IronManEnergy.energy(p, "mark_iii") == 0f && IronManEnergy.brownedOut(p, "mark_iii"), "0 energy = BROWNOUT");
 		h.assertFalse(IronManEraOne.canPay(p, suit, repulsor), "no moves while browned out");
-		h.assertFalse(IronManEraOne.drainTick(p, suit, "e1mk3_unibeam"), "no toggles either");
+		h.assertFalse(IronManEraOne.drainTick(p, suit, "im3_unibeam"), "no toggles either");
 		// armour + absorb still work while browned out
 		// v0.17.7 (user): the Mk III absorbs nothing any more -- its integrity takes the damage you take, browned out or not
 		float before = IronManEnergy.integrity(p, "mark_iii");
@@ -219,7 +219,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.assertFalse(IronManEnergy.brownedOut(p, "mark_iii"), "back online at 10%");
 		h.assertTrue(IronManEraOne.canPay(p, suit, repulsor), "moves again");
 		// a later suit never pays anything
-		h.assertTrue(IronManEraOne.canPay(p, IronManSuits.MARK_6, IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.REPULSOR_ID)), "no energy on the Centurion");
+		h.assertTrue(IronManEraOne.canPay(p, IronManSuits.MARK_6, IronManComicKit.byId("im7_repulsor")), "no energy on the Centurion");
 		leave(h, p);
 		h.succeed();
 	}

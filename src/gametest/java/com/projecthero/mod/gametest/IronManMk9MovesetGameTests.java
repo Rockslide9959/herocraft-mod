@@ -133,32 +133,34 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theKitIsTheApprovedMovesetWithItsOwnNumbers(GameTestHelper h) {
 		IronManComicKit.Kit kit = IronManComicKit.kit(MK9);
-		String[][] ids = { { EraTwoMk9Moves.BLAST_ID, EraTwoMk9Moves.STREAM_ID }, { EraTwoMk9Moves.FIST_ID, EraTwoMk9Moves.LASH_ID },
-				{ EraTwoMk9Moves.BURNER_ID, EraTwoMk9Moves.LEAP_ID }, { EraTwoMk9Moves.BOMB_ID, EraTwoMk9Moves.NOVA_ID },
-				{ EraTwoMk9Moves.SIPHON_ID, EraTwoMk9Moves.DUMP_ID } };
+		// v0.17.7 (user) the unified kit: R / Shift+R, Z / Shift+Z and V / Shift+V are the shared IronManArmoury moves; Shift+G = the Nova
+		String[][] ids = { { "im9_repulsor", "im9_barrage" }, { EraTwoMk9Moves.FIST_ID, EraTwoMk9Moves.NOVA_ID },
+				{ EraTwoMk9Moves.BURNER_ID, EraTwoMk9Moves.LEAP_ID }, { "im9_arm_rocket", "im9_unibeam" }, { "im9_weapon", "im9_wheel" } };
 		for (int slot = 1; slot <= 5; slot++) {
 			h.assertTrue(ids[slot - 1][0].equals(kit.key(slot).tap().id()) && ids[slot - 1][1].equals(kit.key(slot).shift().id()),
 					"slot " + slot + " = " + ids[slot - 1][0] + " / " + ids[slot - 1][1]);
 		}
 		h.assertTrue(EraTwoMk9Moves.C_ID.equals(kit.key(6).tap().id()) && kit.key(6).shift() == null
-				&& kit.key(6).tap().input() == IronManComicKit.Input.HOLD, "C = the hold-only Reactor Overload key");
-		h.assertTrue(IronManComicKit.byId(EraTwoMk9Moves.STREAM_ID).input() == IronManComicKit.Input.HOLD, "the stream is held");
+				&& kit.key(6).tap().input() == IronManComicKit.Input.HOLD, "C = tap Heat Dump / hold Reactor Overload");
 		for (String gone : new String[] { "mk9_fire_blast", "mk9_inferno_stream", "mk9_eruption", "mk9_lava_geyser", "mk9_firestorm",
-				"mk9_thermal_siphon", "mk9_heat_dump", "mk9_molten_lash" }) {
-			h.assertTrue(IronManComicKit.byId(gone) == null, "the old comic move " + gone + " is gone");
+				"mk9_thermal_siphon", "mk9_heat_dump", "mk9_molten_lash",
+				// v0.17.7 (user) the unified kit
+				EraTwoMk9Moves.BLAST_ID, EraTwoMk9Moves.STREAM_ID, EraTwoMk9Moves.LASH_ID, EraTwoMk9Moves.BOMB_ID, EraTwoMk9Moves.SIPHON_ID, EraTwoMk9Moves.DUMP_ID }) {
+			h.assertTrue(IronManComicKit.byId(gone) == null, "the old move " + gone + " is gone");
 		}
-		// at or above the Mk VIII
-		h.assertTrue(EraTwoMk9Moves.BLAST_DAMAGE >= EraTwoMk8Moves.REPULSOR_DAMAGE, "Fire Blast >= the Mk VIII Repulsor");
-		h.assertTrue(EraTwoMk9Moves.STREAM_DAMAGE >= EraTwoMk8Moves.LANCE_DAMAGE, "Inferno Stream >= the Solar Lance");
-		h.assertTrue(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false) >= EraTwoMk8Moves.SUPERNOVA_DAMAGE,
-				"a full-bar Nova >= the Supernova");
+		// the unified kit's numbers (v0.17.7 user)
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK9);
+		h.assertTrue(spec.repulsor() == 15f && spec.repulsorCooldown() == 15, "Repulsor 15, cd 0.75 s");
+		h.assertTrue(EraTwoMk9Moves.FIST_DAMAGE == 21f, "Magma Fist 21");
+		h.assertTrue(EraTwoMk9Moves.NOVA_MIN_HEAT == 0f && EraTwoMk9Moves.NOVA_BASE_DAMAGE == 23f && EraTwoMk9Moves.NOVA_DAMAGE_PER_HEAT == 0.3f && EraTwoMk9Moves.NOVA_RADIUS == 6.0,
+				"Hellfire Nova: always usable, 23 + 0.3 a Heat point, radius 6");
+		h.assertTrue(EraTwoMk9Moves.NOVA_TORNADO_TICKS == 20 && EraTwoMk9Moves.NOVA_COOLDOWN_TICKS == 160 && IronManComicKit.energyCost(EraTwoMk9Moves.NOVA_ID) == 20f,
+				"a 1 s tornado, 8 s cooldown, 20 energy");
 		h.assertTrue(EraTwoMk9Moves.SLAM_DAMAGE >= EraTwoMk8Moves.DIVE_BASE_DAMAGE, "the slam >= the Meteor Dive's base");
-		h.assertTrue(IronManComicKit.byId(EraTwoMk9Moves.BLAST_ID).cooldownTicks() == 15, "Fire Blast cooldown 0.75 s (user: Mk VI and up)");
 		h.assertTrue(EraTwoMk9Moves.MELEE == 7f && mk9().strengthBonus() == 7f, "melee 7");
 		h.assertTrue(mk9().flightNormalBps() == 15.0 && mk9().flightSprintBps() == 35.0 && IronManSprintBoost.speedFor(MK9) == 55.0,
 				"flies 15 / 35 / 55");
-		h.assertTrue(IronManComicKit.energyCost(EraTwoMk9Moves.BLAST_ID) == EraTwoMk9Moves.BLAST_ENERGY
-				&& IronManComicKit.energyPerSecond(EraTwoMk9Moves.STREAM_ID) == EraTwoMk9Moves.STREAM_ENERGY_PER_SECOND, "the kit reads the constants");
+		h.assertTrue(IronManComicKit.energyCost(EraTwoMk9Moves.FIST_ID) == EraTwoMk9Moves.FIST_ENERGY, "the kit reads the constants");
 		h.succeed();
 	}
 
@@ -168,14 +170,9 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	public void fireMovesAndLavaBuildHeatAndItCoolsOtherwise(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		husk(h, p, 0, 5);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.BLAST_ID), "R Fire Blast fires");
-		h.assertTrue(near(EraTwoMk9Moves.heat(p), EraTwoMk9Moves.BLAST_HEAT), "+4 Heat: " + EraTwoMk9Moves.heat(p));
-		// the stream builds it fast: a step size per tick
-		EraTwoMk9Moves.resetForTests(p);
-		EraTwoMk9Moves.streamForTests(p, 20);
-		float perTick = EraTwoMk9Moves.STREAM_HEAT_PER_SECOND / 20f;
-		h.assertTrue(EraTwoMk9Moves.heat(p) >= perTick * 19 - 0.1f, "the stream builds Heat fast: " + EraTwoMk9Moves.heat(p));
-		h.assertTrue(EraTwoMk9Moves.STREAM_HEAT_PER_SECOND > EraTwoMk9Moves.BLAST_HEAT * 2, "faster than any one shot a second");
+		// v0.17.7 (user) the unified kit: the Mk IX's Repulsor burns -- each blast adds 4 Heat (self-managed: the router reports false)
+		IronManComicRouter.fireForTests(p, mk9(), 1, false);
+		h.assertTrue(near(EraTwoMk9Moves.heat(p), 4f), "+4 Heat: " + EraTwoMk9Moves.heat(p));
 		// cools when nothing heats it
 		EraTwoMk9Moves.setHeat(p, 40f);
 		EraTwoMk9Moves.tickForTests(p);
@@ -209,7 +206,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		EraTwoMk9Moves.punch(p, EraTwoMk9Moves.fireMultiplier(p));
 		float coldHit = lost(cold);
 		cold.discard();
-		h.assertTrue(coldHit >= EraTwoMk9Moves.FIST_DAMAGE - 1f, "a cold Magma Fist lands ~22: " + coldHit);
+		h.assertTrue(coldHit >= EraTwoMk9Moves.FIST_DAMAGE - 1f, "a cold Magma Fist lands ~21: " + coldHit);
 		EraTwoMk9Moves.setHeat(p, EraTwoMk9Moves.HEAT_MAX);
 		h.assertTrue(EraTwoMk9Moves.whiteHot(p), "a full bar = White-Hot");
 		h.assertTrue(EraTwoMk9Moves.fireMultiplier(p) == 1.5f, "fire moves x1.5");
@@ -239,17 +236,17 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		h.assertFalse(EraTwoMk9Moves.whiteHot(p), "White-Hot is over");
 		h.assertTrue(EraTwoMk9Moves.overheated(p), "it overheated");
 		h.assertTrue(EraTwoMk9Moves.heat(p) == 0f, "the bar is empty");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk9(), 1, false), "every move is locked while overheated");
-		h.assertTrue(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.BLAST_ID), "a locked move starts no cooldown");
+		h.assertFalse(IronManComicRouter.fireForTests(p, mk9(), 2, false), "every move is locked while overheated");
+		h.assertTrue(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.FIST_ID), "a locked move starts no cooldown");
 		EraTwoMk9Moves.addHeat(p, 30f);
 		h.assertTrue(EraTwoMk9Moves.heat(p) == 0f, "no Heat builds while overheated");
 		h.assertTrue(EraTwoMk9Moves.OVERHEAT_TICKS >= 40 && EraTwoMk9Moves.OVERHEAT_TICKS <= 120, "a few seconds");
 		EraTwoMk9Moves.endOverheatForTests(p);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.BLAST_ID), "cooled: moves work again");
+		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.FIST_ID), "cooled: moves work again");
 		// vented in time: no overheat
 		EraTwoMk9Moves.resetForTests(p);
 		EraTwoMk9Moves.setHeat(p, EraTwoMk9Moves.HEAT_MAX);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.DUMP_ID), "Shift+V Heat Dump fires while White-Hot");
+		IronManComicRouter.fireForTests(p, mk9(), 6, false); // v0.17.7 (user) the unified kit: a C tap = the Heat Dump (C pays its own)
 		h.assertFalse(EraTwoMk9Moves.whiteHot(p), "it ends White-Hot");
 		h.assertTrue(EraTwoMk9Moves.heat(p) == 0f, "and vents every point");
 		EraTwoMk9Moves.expireWhiteHotForTests(p);
@@ -264,7 +261,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		LivingEntity front = husk(h, p, 0, 4);
 		LivingEntity behind = husk(h, p, 0, -1.5);
 		EraTwoMk9Moves.setHeat(p, 50f);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.DUMP_ID), "Heat Dump fires");
+		IronManComicRouter.fireForTests(p, mk9(), 6, false); // v0.17.7 (user) the unified kit: a C tap = the Heat Dump (C pays its own)
 		h.assertTrue(Math.abs(lost(front) - EraTwoMk9Moves.dumpDamage(50f)) < 1.0f, "10 + 0.2 x 50 = 20: " + lost(front));
 		h.assertTrue(front.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), "blinded");
 		h.assertTrue(lost(behind) == 0f, "only the cone in front");
@@ -276,21 +273,21 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ Hellfire Nova
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theNovaNeedsHalfTheBarAndScalesWithHeatSpent(GameTestHelper h) {
+	public void theNovaIsAlwaysUsableAndScalesWithHeatSpent(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		// under half: refused, no cooldown, no energy
-		EraTwoMk9Moves.setHeat(p, EraTwoMk9Moves.NOVA_MIN_HEAT - 10f);
+		// v0.17.7 (user) the unified kit: Shift+G, no Heat needed (NOVA_MIN_HEAT 0) -- an empty bar is the 23 base
 		float energy = IronManEnergy.energy(p, MK9);
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk9(), 4, true), "under half a bar: refused");
-		h.assertTrue(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.NOVA_ID) && near(IronManEnergy.energy(p, MK9), energy), "no cooldown, no energy");
-		h.assertTrue(near(EraTwoMk9Moves.heat(p), EraTwoMk9Moves.NOVA_MIN_HEAT - 10f), "the Heat stays");
-		// 60: goes off, dumps it all, damage from what it spent
+		h.assertTrue(IronManComicRouter.fireForTests(p, mk9(), 2, true), "0 Heat: the Nova still goes off");
+		h.assertTrue(EraTwoMk9Moves.novaSpinning(p), "the tornado spins");
+		h.assertTrue(near(EraTwoMk9Moves.novaPending(p), 23f), "the base 23: " + EraTwoMk9Moves.novaPending(p));
+		h.assertTrue(near(IronManEnergy.energy(p, MK9), energy - EraTwoMk9Moves.NOVA_ENERGY), "paid its 20");
+		h.assertFalse(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.NOVA_ID), "its 8 s cooldown runs");
+		// 60: dumps it all, damage from what it spent
+		EraTwoMk9Moves.resetForTests(p);
 		EraTwoMk9Moves.setHeat(p, 60f);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk9(), 4, true), "60 Heat: the Nova goes off");
+		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.NOVA_ID), "60 Heat: the Nova goes off");
 		h.assertTrue(EraTwoMk9Moves.novaSpinning(p) && EraTwoMk9Moves.heat(p) == 0f, "the tornado spins and the bar is dumped");
-		h.assertTrue(near(EraTwoMk9Moves.novaPending(p), EraTwoMk9Moves.novaDamage(60f, false)), "20 + 0.5 x 60 = 50: " + EraTwoMk9Moves.novaPending(p));
-		h.assertFalse(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.NOVA_ID), "a long cooldown");
-		h.assertTrue(EraTwoMk9Moves.NOVA_COOLDOWN_TICKS >= 45 * 20, "long (" + EraTwoMk9Moves.NOVA_COOLDOWN_TICKS / 20 + " s)");
+		h.assertTrue(near(EraTwoMk9Moves.novaPending(p), 23f + 0.3f * 60f), "23 + 0.3 x 60 = 41: " + EraTwoMk9Moves.novaPending(p));
 		// scaling
 		h.assertTrue(near(EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, true), EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false) * 1.5f),
 				"White-Hot x1.5");
@@ -299,43 +296,18 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		EraTwoMk9Moves.resetForTests(p);
 		EraTwoMk9Moves.setHeat(p, EraTwoMk9Moves.HEAT_MAX);
 		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.NOVA_ID), "White-Hot Nova");
-		h.assertTrue(near(EraTwoMk9Moves.novaPending(p), EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, true)), "105: " + EraTwoMk9Moves.novaPending(p));
+		h.assertTrue(near(EraTwoMk9Moves.novaPending(p), EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, true)), "(23 + 30) x 1.5: " + EraTwoMk9Moves.novaPending(p));
 		EraTwoMk9Moves.expireWhiteHotForTests(p);
 		h.assertTrue(!EraTwoMk9Moves.whiteHot(p) && !EraTwoMk9Moves.overheated(p), "the Nova vents: no overheat");
 		// the explosion lands its number
 		LivingEntity husk = husk(h, p, 0, 4);
 		EraTwoMk9Moves.novaExplode(p, EraTwoMk9Moves.novaDamage(60f, false));
-		h.assertTrue(Math.abs(lost(husk) - EraTwoMk9Moves.novaDamage(60f, false)) < 1.0f, "the blast deals 50: " + lost(husk));
+		h.assertTrue(Math.abs(lost(husk) - EraTwoMk9Moves.novaDamage(60f, false)) < 1.0f, "the blast deals 41: " + lost(husk));
 		leave(h, p);
 		h.succeed();
 	}
 
 	// ------------------------------------------------------------------ V: Thermal Siphon
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void theThermalSiphonPutsFiresOutAndRefillsReactorAndHeat(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		BlockPos base = p.blockPosition();
-		h.getLevel().setBlockAndUpdate(base.offset(3, 0, 2), Blocks.FIRE.defaultBlockState());
-		h.getLevel().setBlockAndUpdate(base.offset(-2, 0, 3), Blocks.FIRE.defaultBlockState());
-		h.getLevel().setBlockAndUpdate(base.offset(0, -1, 4), Blocks.LAVA.defaultBlockState());
-		LivingEntity burning = husk(h, p, 1, 3);
-		burning.setRemainingFireTicks(200);
-		IronManEnergy.setEnergy(p, MK9, 500f);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.SIPHON_ID), "V Thermal Siphon fires");
-		float heat = EraTwoMk9Moves.heat(p);
-		h.assertTrue(heat >= 4 * EraTwoMk9Moves.SIPHON_HEAT_PER_SOURCE - 1e-3f, "four sources drawn: " + heat);
-		h.assertTrue(IronManEnergy.energy(p, MK9) >= 500f + 4 * EraTwoMk9Moves.SIPHON_ENERGY_PER_SOURCE - 1e-3f,
-				"the reactor refilled: " + IronManEnergy.energy(p, MK9));
-		h.assertTrue(!h.getLevel().getBlockState(base.offset(3, 0, 2)).is(Blocks.FIRE)
-				&& !h.getLevel().getBlockState(base.offset(-2, 0, 3)).is(Blocks.FIRE), "the fires went out");
-		h.assertTrue(h.getLevel().getBlockState(base.offset(0, -1, 4)).is(Blocks.LAVA), "the lava stays");
-		h.assertFalse(burning.isOnFire(), "the burning mob is put out");
-		h.getLevel().setBlockAndUpdate(base.offset(0, -1, 4), Blocks.STONE.defaultBlockState());
-		h.assertFalse(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.SIPHON_ID), "nothing hot nearby: refused");
-		leave(h, p);
-		h.succeed();
-	}
 
 	// ------------------------------------------------------------------ passives
 
@@ -388,25 +360,9 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ the moves' own effects
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theFireBlastLashBombAndGeysersDoTheirThing(GameTestHelper h) {
+	public void theAfterburnerTrailAndTheSlamGeysersDoTheirThing(GameTestHelper h) {
+		// v0.17.7 (user) the unified kit: the Fire Blast, Molten Lash and Magma Bomb are gone (R / Z are the shared kit's)
 		ServerPlayer p = tony(h);
-		LivingEntity target = husk(h, p, 0, 5);
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.BLAST_ID), "Fire Blast");
-		h.assertTrue(Math.abs(lost(target) - EraTwoMk9Moves.BLAST_DAMAGE) < 1.0f && target.getRemainingFireTicks() > 0, "18 + set alight: " + lost(target));
-		target.discard();
-		// the lash catches the first enemy and yanks it to you
-		LivingEntity far = husk(h, p, 0, 6, 100f);
-		LivingEntity caught = EraTwoMk9Moves.lash(p, 1f);
-		h.assertTrue(caught == far, "the lash catches it");
-		h.assertTrue(far.getDeltaMovement().z < -0.5, "and yanks it toward you: " + far.getDeltaMovement());
-		far.discard();
-		// the bomb bursts and leaves a burning patch
-		h.assertTrue(EraTwoMk9Moves.pressForTests(p, EraTwoMk9Moves.BOMB_ID), "Magma Bomb");
-		h.assertTrue(EraTwoMk9Moves.activeBombs() >= 1, "a bomb in flight");
-		for (int i = 0; i < 80 && EraTwoMk9Moves.activeBombs() > 0; i++) {
-			EraTwoMk9Moves.tickWorldForTests(h.getLevel().getServer(), 1);
-		}
-		h.assertTrue(EraTwoMk9Moves.patchesOf(p) >= 1, "a burning patch where it landed");
 		// the afterburner trail burns
 		EraTwoMk9Moves.resetForTests(p);
 		EraTwoMk9Moves.trail(p, p.position(), p.level().getGameTime());
@@ -424,15 +380,10 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theStreamReportsToBeamClashAndHoldCOverloads(GameTestHelper h) {
+	public void holdCOverloads(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		LivingEntity front = husk(h, p, 0, 4);
-		EraTwoMk9Moves.streamForTests(p, 11);
-		h.assertTrue(com.projecthero.mod.beamclash.BeamClash.reportedWithin(p, 2), "the stream reports to BeamClash");
-		h.assertTrue(lost(front) >= EraTwoMk9Moves.STREAM_DAMAGE * 2 - 1f, "two damage ticks in 11 ticks: " + lost(front));
-		h.assertFalse(EraTwoMk9Moves.streaming(p), "released: out");
 		float before = IronManEnergy.energy(p, MK9);
-		h.assertFalse(EraTwoMk9Moves.cKeyForTests(p, 5), "a C tap does nothing");
+		h.assertFalse(EraTwoMk9Moves.cKeyForTests(p, 5), "a C tap is not the overload (it is the Heat Dump)");
 		h.assertTrue(EraTwoMk9Moves.cKeyForTests(p, EraTwoMk9Moves.OVERLOAD_HOLD_TICKS), "held 1 s: the Reactor Overload");
 		h.assertTrue(near(IronManEnergy.energy(p, MK9), before - EraTwoMk9Moves.OVERLOAD_ENERGY), "paid its energy");
 		h.assertFalse(TonyStark.abilityReady(p, MK9, EraTwoMk9Moves.OVERLOAD_ID), "its own cooldown");
@@ -445,8 +396,15 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMk9TextFitsTheHud(GameTestHelper h) {
 		int widest = 0;
-		for (String id : new String[] { com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID, EraTwoMk8Moves.W_MISSILES }) {
-			widest = Math.max(widest, IronManUiLayout.approxWidth(t(IronManComicKit.byId(id).nameKey())));
+		// v0.17.7 (user) the unified kit: the widest name on the other Era II kits (the shared kit's names included)
+		for (String suit : new String[] { "mark_2", "mark_6", "mark_vii", "mark_8" }) {
+			for (IronManComicKit.Key key : IronManComicKit.kit(suit).keys()) {
+				for (IronManComicKit.Move m : new IronManComicKit.Move[] { key.tap(), key.shift() }) {
+					if (m != null) {
+						widest = Math.max(widest, IronManUiLayout.approxWidth(t(m.nameKey())));
+					}
+				}
+			}
 		}
 		for (IronManComicKit.Key key : IronManComicKit.kit(MK9).keys()) {
 			for (IronManComicKit.Move m : new IronManComicKit.Move[] { key.tap(), key.shift() }) {

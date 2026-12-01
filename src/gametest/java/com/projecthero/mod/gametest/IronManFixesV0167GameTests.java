@@ -198,7 +198,7 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 				throw new IllegalStateException(e);
 			}
 		}
-		// v0.17.7 (user): the Heat Dump is a forward steam cone now (Shift+V) -- everyone stands in front of the wearer (facing +z)
+		// v0.17.7 (user): the Heat Dump is a forward steam cone now (a C tap since the unified kit) -- everyone stands in front of the wearer (facing +z)
 		Vec3 a = h.absoluteVec(new Vec3(5.5, 2, 7.5));
 		Vec3 b = h.absoluteVec(new Vec3(3.5, 2, 7.5));
 		mate.teleportTo(a.x, a.y, a.z);
@@ -219,7 +219,10 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 		p.setYHeadRot(0f);
 		p.setXRot(0f);
 		EraTwoMk9Moves.setHeat(p, 90f);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.byId(MK9), 5, true), "Heat Dump fires");
+		com.projecthero.mod.ironman.IronManEnergy.setEnergy(p, MK9, IronManSuits.byId(MK9).energyCapacity());
+		// v0.17.7 (user) the unified kit: the Heat Dump is a C tap now (C checks and pays its own, so the router reports false)
+		IronManComicRouter.fireForTests(p, IronManSuits.byId(MK9), 6, false);
+		h.assertTrue(EraTwoMk9Moves.heat(p) == 0f, "Heat Dump fired (the bar vented)");
 		h.runAfterDelay(6, () -> {
 			IronManComicState.tickServerForTests(server);
 			try {

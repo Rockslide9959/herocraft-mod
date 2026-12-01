@@ -123,8 +123,8 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		// the pre-v0.16.1 helpers' own costs stay free (the kit table is the one price list)
 		h.assertTrue(IronManEnergy.spend(p, "mark_6", 1.0e6f) && IronManEnergy.has(p, "mark_6", 1.0e6f), "spend / has never refuse");
 		float before = IronManEnergy.energy(p, "mark_6");
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_6, 4, false), "Pressor Burst fires"); // v0.17.7: the Mk VII moveset
-		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_6") - (before - IronManComicKit.energyCost(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.PRESSOR_ID))) < 0.01f,
+		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_6, 4, false), "the Arm Rocket fires"); // v0.17.7 (user) the unified kit: Z = the Arm Rocket
+		h.assertTrue(Math.abs(IronManEnergy.energy(p, "mark_6") - (before - IronManComicKit.energyCost("im7_arm_rocket"))) < 0.01f,
 				"and pays its kit cost");
 		// the stamp carries the charge
 		ItemStack chest = new ItemStack(IronManItems.armor("mark_6", ArmorItem.Type.CHESTPLATE));
@@ -316,12 +316,12 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markSixTapAndShiftAreSeparate(GameTestHelper h) {
-		tapAndShift(h, "mark_6", 1); // v0.17.7 (user): Repulsor Blast / Pulse Bolt (the Mk VII moveset)
+		tapAndShift(h, "mark_6", 1); // v0.17.7 (user) the unified kit: Repulsor (its own cooldown, from the release) / Repulsor Barrage
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markSevenTapAndShiftAreSeparate(GameTestHelper h) {
-		tapAndShift(h, "mark_vii", 2); // v0.17.7 (user): Unibeam (its cooldown from the release) / Solar Flare (the Mk VIII moveset)
+		tapAndShift(h, "mark_vii", 2); // v0.17.7 (user) the unified kit: Graviton Punch / Solar Flare
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

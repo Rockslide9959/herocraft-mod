@@ -139,27 +139,18 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 					if (m == null) {
 						continue; // Shift+C is the fold
 					}
-					// the Replacement Pod is free (the field repair); the two hold-C keys pay inside (brace / shield / burst)
+					// the Replacement Pod is free (the field repair); the hold-C keys pay inside (brace / shield / burst / overload)
+					var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(id);
 					boolean free = com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID.equals(m.id()) // v0.17.7: Hulkbuster C / pod charges
-							// v0.17.7 (user): the Mk VII's C (Sentry Mode free, the overload pays inside) and its module cycle are free
-						|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(m.id())
-							// v0.17.7 (user): the Mk VIII's Z (each wheel weapon pays its own), Shift+V (the wheel) and C (Zero-G Field / hold
-							// Reactor Overload) pay inside or are free
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPON_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
-							// v0.17.7 (user): the Mk VI's C (Turbo Ram / hold Reactor Overload) pays inside
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id())
-							// v0.17.7 (user): the Mk IX's Thermal Siphon refills the reactor (free) and its hold-C overload pays inside
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SIPHON_ID.equals(m.id())
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
+							|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID.equals(m.id())
+							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id())
+							// v0.17.7 (user) the unified kit: V (the wheel weapon, each pays its own) and Shift+V (the wheel) are free keys
+							|| spec != null && (spec.weaponId().equals(m.id()) || spec.wheelId().equals(m.id()));
 					float cost = IronManComicKit.energyCost(m.id());
 					float perSecond = IronManComicKit.energyPerSecond(m.id());
 					h.assertTrue(free || cost > 0f || perSecond > 0f, m.id() + " costs energy");
-					// v0.17.7 (user): up to 10 a second; the heavy held drains are the Mk VII Tri-Beam ("hits harder ... drains more"), the Mk VIII
-					// held Unibeam (20/s) and, v0.17.7 Mk VI round (user: "increase its drain a lot"), the Mk VI Unibeam at 25/s (overheats at 6 s);
-					// the Mk VIII Solar Supernova ultimate (60) is the one cost over 50
-					h.assertTrue((cost <= 50f || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUPERNOVA_ID.equals(m.id())) && (perSecond <= 10f
-							|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.TRI_BEAM_ID.equals(m.id()) || com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.UNIBEAM_ID.equals(m.id())
-							|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())),
+					// up to 10 a second; the vented Unibeams (v0.17.7 unified kit) drain a little more on the higher suits
+					h.assertTrue(cost <= 50f && (perSecond <= 10f || spec != null && spec.unibeamId().equals(m.id()) && perSecond <= 15f),
 							m.id() + " is on the Era I scale (" + cost + " / " + perSecond + "/s)");
 				}
 			}
@@ -187,13 +178,15 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		h.assertFalse(IronManFlight.isFlying(p), "flight dropped");
 		IronManEnergy.setEnergy(p, "mark_vii", 100f);
 		h.assertTrue(IronManEnergy.brownedOut(p, "mark_vii"), "still out under 10% (100 of 1600)");
-		h.assertFalse(IronManComicRouter.fireForTests(p, suit, 1, false), "LOW POWER: even the repulsor refuses");
+		IronManComicRouter.fireForTests(p, suit, 1, false); // the unified kit's Repulsor checks and pays its own (the router reports false)
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 100f), "LOW POWER: even the repulsor refuses (nothing paid)");
 		IronManFlight.setFlying(p, true);
 		com.projecthero.mod.ironman.IronManSuitTicker.tick(p);
 		h.assertFalse(IronManFlight.isFlying(p), "no flight while browned out (the suit ticker lands it)");
 		IronManEnergy.setEnergy(p, "mark_vii", 170f);
 		h.assertFalse(IronManEnergy.brownedOut(p, "mark_vii"), "back online at 10%");
-		h.assertTrue(IronManComicRouter.fireForTests(p, suit, 1, false), "moves work again");
+		IronManComicRouter.fireForTests(p, suit, 1, false);
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_vii"), 170f - IronManComicKit.energyCost("im8_repulsor")), "moves work again (the Repulsor paid)");
 		leave(h, p);
 		h.succeed();
 	}
@@ -230,45 +223,30 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 			h.assertTrue((PortableForms.byId(SUITS[i]) != null) == "mark_8".equals(SUITS[i]),
 					SUITS[i] + ": a portable form only for the Hulkbuster's crate");
 		}
-		// v0.17.7 (user): the Mk VI's kit was rebuilt (IronManMk6SuitcaseGameTests): V = Mini Rockets
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ID.equals(IronManComicKit.move("mark_2", 5, false).id()),
-				"Mk VI V = Mini Rockets");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID.equals(IronManComicKit.move("mark_6", 5, false).id())
-				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.CYCLE_ID.equals(IronManComicKit.move("mark_6", 5, true).id()), "Mk VII V = weapon module / cycle (v0.17.7)");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(IronManComicKit.move("mark_vii", 5, true).id()), "Mk VIII Shift+V = the weapon wheel (v0.17.7)");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.DUMP_ID.equals(IronManComicKit.move("mark_9", 5, true).id()), "Mk IX Shift+V = Heat Dump (v0.17.7)");
+		// v0.17.7 (user) the unified kit: V = the wheel weapon, Shift+V = the weapon wheel on the six armoury suits
+		for (String id : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9" }) {
+			var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(id);
+			h.assertTrue(spec.weaponId().equals(IronManComicKit.move(id, 5, false).id()) && spec.wheelId().equals(IronManComicKit.move(id, 5, true).id()),
+					id + ": V = " + spec.weaponId() + " / Shift+V = " + spec.wheelId());
+		}
+		h.assertTrue("im6_weapon".equals(IronManComicKit.move("mark_2", 5, false).id()) && "im9_wheel".equals(IronManComicKit.move("mark_9", 5, true).id()),
+				"the ids");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID.equals(IronManComicKit.move("mark_8", 5, false).id()), "Hulkbuster V = Veronica Uplink (v0.17.7)");
 		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theMkSixRepulsorPaysItsEnergy(GameTestHelper h) {
-		// v0.17.7 (user): the Mk VI's kit was rebuilt (EraTwoMk6GameTests has every move); its R still pays energy like any Era II move
+		// v0.17.7 (user) the unified kit: the Mk VI's R (im6_repulsor) still pays energy like any Era II move
 		ServerPlayer p = tony(h, "mark_2");
 		LivingEntity husk = husk(h, p, 0, 6);
 		float before = IronManEnergy.energy(p, "mark_2");
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_2, 1, false), "R fires the Repulsor Blast");
+		IronManComicRouter.fireForTests(p, IronManSuits.MARK_2, 1, false); // R: the unified kit's Repulsor (self-managed: the router reports false)
 		h.assertTrue(husk.getHealth() < HP, "the blast hit the husk (" + husk.getHealth() + ")");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_2"), before - com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_2"), before - IronManComicKit.energyCost("im6_repulsor")),
 				"and cost its energy");
 		leave(h, p);
 		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void theMoltenLashBurnsTheArcAndHeatsTheSink(GameTestHelper h) {
-		// v0.17.7 (user): the Molten Lash is Shift+G now (EraTwoMk9Moves)
-		ServerPlayer p = tony(h, "mark_9");
-		com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.resetForTests(p);
-		LivingEntity husk = husk(h, p, 0, 4);
-		h.assertTrue(IronManComicRouter.fireForTests(p, IronManSuits.MARK_9, 2, true), "Shift+G cracks the Molten Lash");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.heat(p) >= com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.LASH_HEAT - 0.01f,
-				"it builds Heat");
-		h.runAfterDelay(com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.LASH_HIT_DELAY + 3, () -> {
-			h.assertTrue(husk.getHealth() < HP && husk.getRemainingFireTicks() > 0, "the lash hit and set it burning");
-			leave(h, p);
-			h.succeed();
-		});
 	}
 
 
@@ -286,22 +264,20 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ the Silver Centurion's blades
 
-	/** v0.17.7 (user): the blades are the Mk VII's first weapon module -- V deploys (15, then 1.5 a second), sweeps, V stows (free). */
+	/**
+	 * v0.17.7 (user) the unified kit: the blades are the Mk VII's wheel weapon (imw_blades) -- picked on the wheel, V deploys them (15),
+	 * they sweep, V stows them (free).
+	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void centurionBladesDeployDrainSweepAndRetract(GameTestHelper h) {
+	public void centurionBladesDeploySweepAndRetract(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_6");
 		IronManSuit m6 = IronManSuits.MARK_6;
 		com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.resetForTests(p);
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES), "the blades picked on the wheel");
 		float e0 = IronManEnergy.energy(p, "mark_6");
-		h.assertTrue(IronManComicRouter.fireForTests(p, m6, 5, false), "V deploys the module (the blades)");
+		IronManComicRouter.fireForTests(p, m6, 5, false); // V: self-managed (the router reports false)
 		h.assertTrue(IronManBlade.active(p) && IronManCenturionBlades.out(p), "blades out");
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_DEPLOY_ENERGY), "deploying costs 15");
-		for (int i = 0; i < 20; i++) {
-			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.tickForTests(p);
-			IronManBlade.tick(p);
-		}
-		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_DEPLOY_ENERGY - com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ENERGY_PER_SECOND),
-				"then 1.5 a second (" + IronManEnergy.energy(p, "mark_6") + ")");
+		h.assertTrue(near(IronManEnergy.energy(p, "mark_6"), e0 - com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_DEPLOY_ENERGY), "deploying costs 15");
 		var mod = p.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(com.projecthero.mod.ProjectHeroMod.id("iron_man_blade_strength"));
 		h.assertTrue(mod != null && mod.amount() == IronManBlade.CENTURION_MELEE_BONUS, "+6 melee while out");
 		LivingEntity target = husk(h, p, 0, 2);
@@ -309,8 +285,7 @@ public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 		IronManCenturionBlades.sweepForTests(p, target);
 		h.assertTrue(beside.getHealth() <= HP - IronManCenturionBlades.SWEEP_DAMAGE + 0.5f, "the sweep slashed the husk beside it");
 		var st = TonyStark.state(p).copy();
-		st.abilityReadyAt.keySet().removeIf(k -> k.startsWith("mark_6/") && !k.contains("module"));
-		st.abilityReadyAt.remove("mark_6/" + com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_ID);
+		st.abilityReadyAt.keySet().removeIf(k -> k.startsWith("mark_6/"));
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, st);
 		float e1 = IronManEnergy.energy(p, "mark_6");
 		IronManComicRouter.fireForTests(p, m6, 5, false);

@@ -115,6 +115,12 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	}
 
 	/** Fire a move by id straight through the Era I registry (no cooldown check -- for a HOLD edge). */
+	/** v0.17.7 (user) the unified kit: one edge of V with the Oil Slick wheel weapon (IronManArmoury). */
+	private static void oil(ServerPlayer p, boolean pressed) {
+		com.projecthero.mod.ironman.ability.era1.IronManArmoury.use(p, com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK3),
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_OIL, pressed);
+	}
+
 	private static boolean edge(ServerPlayer p, String id, boolean pressed) {
 		return IronManEraOne.fire(p, mk3(), IronManComicKit.byId(id), pressed);
 	}
@@ -143,35 +149,32 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void mk3KitIsTheApprovedTable(GameTestHelper h) {
 		IronManComicKit.Kit kit = IronManComicKit.kit(MK3);
-		String[][] ids = { { "e1mk3_repulsor", "e1mk3_repulsor_barrage" }, { "e1mk3_servo_punch", "e1mk3_dive_strike" },
-				{ "e1mk3_jet_boost", "e1mk3_hover_strike" }, { "e1mk3_oil_slick", "e1mk3_unibeam" },
-				{ "e1mk3_tractor_beam", "e1mk3_power_tap" } };
+		// v0.17.7 (user) the unified kit: R / Shift+R, Z / Shift+Z and V / Shift+V are the shared IronManArmoury moves
+		String[][] ids = { { "im3_repulsor", "im3_barrage" }, { "e1mk3_servo_punch", "e1mk3_dive_strike" },
+				{ "e1mk3_jet_boost", "e1mk3_hover_strike" }, { "im3_arm_rocket", "im3_unibeam" },
+				{ "im3_weapon", "im3_wheel" } };
 		for (int slot = 1; slot <= 5; slot++) {
 			h.assertTrue(kit.key(slot).tap().id().equals(ids[slot - 1][0]) && kit.key(slot).shift().id().equals(ids[slot - 1][1]),
 					"key " + slot + " is " + ids[slot - 1][0] + " / " + ids[slot - 1][1]);
 		}
 		h.assertTrue(kit.key(6).tap().id().equals(EraOneMk3Moves.RAM_ID) && kit.key(6).shift() == null, "C = Turbo Ram (Shift+C = the fold)");
-		h.assertTrue(IronManComicKit.byId("e1mk3_targeting_hud") == null && IronManComicKit.byId("e1mk3_hover_lock") == null
-				&& IronManComicKit.byId("e1mk3_radar_pulse") == null && IronManComicKit.byId("e1mk3_magnetic_grapple") == null
-				&& IronManComicKit.byId("e1mk3_magnetic_pull") == null, "old moves gone (v0.17.7: Magnetic Pull -> Tractor Beam)");
-		h.assertTrue(IronManComicKit.byId(EraOneMk3Moves.OIL_ID).input() == IronManComicKit.Input.HOLD, "Z is held to spray");
-		h.assertTrue(EraOneMk3Moves.REPULSOR_DAMAGE == 12f && EraOneMk3Moves.REPULSOR_COOLDOWN_TICKS == 20, "Repulsor 12, cd 1 s");
-		h.assertTrue(EraOneMk3Moves.BARRAGE_SHOTS == 10 && EraOneMk3Moves.BARRAGE_SHOT_DAMAGE == 7f && EraOneMk3Moves.BARRAGE_COOLDOWN_TICKS == 120
-				&& (EraOneMk3Moves.BARRAGE_SHOTS - 1) * EraOneMk3Moves.BARRAGE_INTERVAL_TICKS < 30, "v0.17.7 (user): Barrage 10 x 7 within 1.5 s, cd 6 s");
+		for (String old : new String[] { "e1mk3_targeting_hud", "e1mk3_hover_lock", "e1mk3_radar_pulse", "e1mk3_magnetic_grapple",
+				"e1mk3_magnetic_pull", "e1mk3_repulsor", EraOneMk3Moves.BARRAGE_ID, EraOneMk3Moves.OIL_ID, EraOneMk3Moves.UNIBEAM_ID,
+				EraOneMk3Moves.TRACTOR_ID, EraOneMk3Moves.POWER_TAP_ID }) {
+			h.assertTrue(IronManComicKit.byId(old) == null, "old move gone: " + old);
+		}
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK3);
+		h.assertTrue(spec.repulsor() == 12f && spec.repulsorCooldown() == 20, "Repulsor 12, cd 1 s");
 		h.assertTrue(EraOneMk3Moves.SERVO_PUNCH_DAMAGE == 15f && EraOneMk3Moves.SERVO_PUNCH_COOLDOWN_TICKS == 40, "Servo Punch 15, cd 2 s");
 		h.assertTrue(EraOneMk3Moves.DIVE_DAMAGE == 20f && EraOneMk3Moves.DIVE_RADIUS == 4.0 && EraOneMk3Moves.DIVE_GROUND_RADIUS == 3.0
 				&& EraOneMk3Moves.DIVE_COOLDOWN_TICKS == 160, "Dive Strike 20 within 4 (3 on the ground), cd 8 s");
 		h.assertTrue(EraOneMk3Moves.OIL_MAX == 100f && EraOneMk3Moves.OIL_DRAIN_PER_SECOND == 5f && EraOneMk3Moves.OIL_RECHARGE_PER_SECOND == 3f
 				&& EraOneMk3Moves.OIL_BURN_DAMAGE == 8f && EraOneMk3Moves.OIL_PATCH_RADIUS > 2.0, "Oil: 100, 5/s, +3/s, 8/s burning, bigger puddles");
-		h.assertTrue(EraOneMk3Moves.UNIBEAM_DAMAGE == 20f && EraOneMk3Moves.UNIBEAM_TICKS == 40 && EraOneMk3Moves.UNIBEAM_PULSE_TICKS == 5
-				&& EraOneMk3Moves.UNIBEAM_RANGE == 24.0, "Unibeam 20 every 0.25 s for 2 s, 24 blocks");
 		h.assertTrue(EraOneMk3Moves.HOVER_STRIKE_DAMAGE == 16f, "Hover Strike 16");
 		h.assertTrue(EraOneMk3Moves.TURBO_RAM_DAMAGE == 15f && EraOneMk3Moves.TURBO_RAM_COOLDOWN_TICKS == 140, "Turbo Ram 15, cd 7 s");
-		h.assertTrue(IronManComicKit.energyCost("e1mk3_repulsor") == 8f && IronManComicKit.energyCost("e1mk3_repulsor_barrage") == 2f
+		h.assertTrue(IronManComicKit.energyCost("im3_repulsor") == 8f
 				&& IronManComicKit.energyCost("e1mk3_servo_punch") == 10f && IronManComicKit.energyCost("e1mk3_dive_strike") == 20f
-				&& IronManComicKit.energyCost(EraOneMk3Moves.OIL_ID) == 0f && IronManComicKit.energyCost(EraOneMk3Moves.UNIBEAM_ID) == 30f
-				&& IronManComicKit.energyCost("e1mk3_jet_boost") == 8f && IronManComicKit.energyCost(EraOneMk3Moves.HOVER_STRIKE_ID) == 15f
-				&& IronManComicKit.energyPerSecond(EraOneMk3Moves.TRACTOR_ID) == 4f && IronManComicKit.energyCost(EraOneMk3Moves.POWER_TAP_ID) == 0f,
+				&& IronManComicKit.energyCost("e1mk3_jet_boost") == 8f && IronManComicKit.energyCost(EraOneMk3Moves.HOVER_STRIKE_ID) == 15f,
 				"the Mk I-style low energy costs");
 		h.succeed();
 	}
@@ -182,40 +185,12 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	public void repulsorRayHitsTwelve(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity t = husk(h, p, 0, 4);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "the repulsor fires");
-		near(h, lost(t), 12f, "Repulsor Ray");
+		// the unified kit's Repulsor checks and pays its own (the router reports false); a tap fires one blast
+		IronManComicRouter.fireForTests(p, mk3(), 1, false);
+		near(h, lost(t), 12f, "Repulsor Blast");
+		h.assertFalse(TonyStark.abilityReady(p, MK3, "im3_repulsor"), "its 1 s cooldown runs");
 		leave(h, p);
 		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void repulsorBarrageIsTenShotsOfSeven(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity t = husk(h, p, 0, 4);
-		float e0 = IronManEnergy.energy(p, MK3);
-		h.assertTrue(edge(p, "e1mk3_repulsor_barrage", true), "the press fires the first shot (cooldown + its energy from the router)");
-		h.runAfterDelay(EraOneMk3Moves.BARRAGE_SHOTS * EraOneMk3Moves.BARRAGE_INTERVAL_TICKS + 4, () -> {
-			near(h, lost(t), EraOneMk3Moves.BARRAGE_SHOTS * EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, "10 x 7");
-			h.assertFalse(EraOneMk3Moves.barraging(p), "done after ten");
-			nearPlus(h, IronManEnergy.energy(p, MK3), e0 - (EraOneMk3Moves.BARRAGE_SHOTS - 1) * EraOneMk3Moves.BARRAGE_SHOT_ENERGY, 6f, "shots 2-10 paid 2 each here (+ one or two reactor regen pulses, tick-alignment dependent)");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void repulsorBarrageStopsOnRelease(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity t = husk(h, p, 0, 4);
-		edge(p, "e1mk3_repulsor_barrage", true);
-		h.runAfterDelay(EraOneMk3Moves.BARRAGE_INTERVAL_TICKS + 1, () -> {
-			edge(p, "e1mk3_repulsor_barrage", false);
-			h.runAfterDelay(20, () -> {
-				near(h, lost(t), 2 * EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, "two shots, then let go");
-				leave(h, p);
-				h.succeed();
-			});
-		});
 	}
 
 	// ================================================================== G
@@ -286,7 +261,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		ServerPlayer p = tony(h);
 		p.setXRot(22f); // round 4: the reach is 7 now -- aim down a little so it lands on this test's own floor (~4 ahead)
 		EraOneMk3Moves.setOilForTests(p, 100f);
-		h.assertFalse(edge(p, EraOneMk3Moves.OIL_ID, true), "the press starts the spray (always false for the router)");
+		oil(p, true); // v0.17.7 (user): the Oil Slick is a wheel weapon on V now
 		h.assertTrue(EraOneMk3Moves.spraying(p), "spraying while Z is held");
 		h.runAfterDelay(20, () -> {
 			near(h, EraOneMk3Moves.oil(p), 100f - EraOneMk3Moves.OIL_DRAIN_PER_SECOND, "5 oil a second while spraying");
@@ -297,7 +272,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 			h.assertTrue(h.getLevel().getBlockState(BlockPos.containing(at.x, at.y + 0.1, at.z)).isAir(), "no blocks placed");
 			h.assertTrue(EraOneMk3Moves.puddleRadius(p, at) > EraOneMk3Moves.OIL_PATCH_RADIUS, "spraying on it grows the puddle");
 			h.assertTrue(EraOneMk3Moves.puddleRadius(p, at) <= EraOneMk3Moves.OIL_PATCH_MAX_RADIUS, "up to 3");
-			edge(p, EraOneMk3Moves.OIL_ID, false);
+			oil(p, false);
 			h.assertFalse(EraOneMk3Moves.spraying(p), "let go: the spray stops");
 			float stopped = EraOneMk3Moves.oil(p);
 			h.runAfterDelay(20, () -> {
@@ -368,12 +343,12 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	public void oilSprayRefusesWhenEmptyAndStopsWhenItRunsDry(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		EraOneMk3Moves.setOilForTests(p, 0f);
-		edge(p, EraOneMk3Moves.OIL_ID, true);
+		oil(p, true);
 		h.assertFalse(EraOneMk3Moves.spraying(p), "no oil: refused");
 		h.assertTrue(EraOneMk3Moves.oilSynced(TonyStark.state(p)) == 0f, "the HUD copy reads 0");
-		edge(p, EraOneMk3Moves.OIL_ID, false);
+		oil(p, false);
 		EraOneMk3Moves.setOilForTests(p, 1.2f);
-		edge(p, EraOneMk3Moves.OIL_ID, true);
+		oil(p, true);
 		h.assertTrue(EraOneMk3Moves.spraying(p), "a little left: it sprays");
 		h.runAfterDelay(10, () -> {
 			h.assertFalse(EraOneMk3Moves.spraying(p), "ran dry: the spray stops by itself while Z is still held");
@@ -384,7 +359,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void oilSlowsAndARepulsorBlastBlowsItUpThenItBurnsEightASecond(GameTestHelper h) {
+	public void oilSlowsAndOnceLitBurnsEightASecond(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity t = husk(h, p, 0, 4);
 		EraOneMk3Moves.layOilForTests(p, new Vec3(t.getX(), p.getY(), t.getZ()));
@@ -392,10 +367,12 @@ public class EraOneMk3GameTests implements FabricGameTest {
 			MobEffectInstance slow = t.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
 			h.assertTrue(slow != null && slow.getAmplifier() == EraOneMk3Moves.OIL_SLOW_AMPLIFIER, "Slowness III on the oil");
 			h.assertFalse(EraOneMk3Moves.slickBurning(p), "not lit yet");
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a Repulsor Blast into it");
-			h.assertTrue(EraOneMk3Moves.slickBurning(p), "the blast lit the oil");
+			// v0.17.7 (user) the unified kit: the old Mk III repulsor that blew the oil up is gone -- any fire lights it
+			h.getLevel().setBlockAndUpdate(BlockPos.containing(t.getX() + 1, p.getY() + 0.1, t.getZ()), Blocks.FIRE.defaultBlockState());
+		});
+		h.runAfterDelay(14, () -> {
+			h.assertTrue(EraOneMk3Moves.slickBurning(p), "the fire lit the oil");
 			float afterShot = lost(t);
-			near(h, afterShot, 12f + EraOneMk3Moves.OIL_EXPLOSION_DAMAGE, "the shot (12) + the oil explosion (10)");
 			h.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "never the wearer");
 			h.runAfterDelay(EraOneMk3Moves.OIL_BURN_EVERY * 2 + 2, () -> {
 				h.assertTrue(lost(t) - afterShot >= 2 * EraOneMk3Moves.OIL_BURN_DAMAGE - 0.6f, "8 a second in the burning oil, got "
@@ -425,28 +402,6 @@ public class EraOneMk3GameTests implements FabricGameTest {
 			h.assertTrue(EraOneMk3Moves.puddleBurning(p, a), "any fire lights it");
 			h.assertTrue(EraOneMk3Moves.puddleBurning(p, b), "the fire ran on into the touching puddle");
 			h.assertFalse(EraOneMk3Moves.puddleBurning(p, far), "a puddle far away stays unlit");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void unibeamPiercesTwelveEveryQuarterSecondForTwoSecondsAndReportsToBeamClash(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity near = husk(h, p, 0, 3);
-		LivingEntity behind = husk(h, p, 0, 6);
-		LivingEntity aside = husk(h, p, 3.5, 3);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 4, true), "the Unibeam fires");
-		h.assertTrue(EraOneMk3Moves.unibeaming(p), "firing");
-		near(h, lost(near), EraOneMk3Moves.UNIBEAM_DAMAGE, "the first pulse with the press");
-		near(h, lost(behind), EraOneMk3Moves.UNIBEAM_DAMAGE, "it pierces");
-		h.assertTrue(com.projecthero.mod.beamclash.BeamClash.reportedWithin(p, 1), "the live beam reports itself to BeamClash");
-		h.runAfterDelay(EraOneMk3Moves.UNIBEAM_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk3Moves.unibeaming(p), "over after 2 s");
-			float want = (EraOneMk3Moves.UNIBEAM_TICKS / EraOneMk3Moves.UNIBEAM_PULSE_TICKS) * EraOneMk3Moves.UNIBEAM_DAMAGE;
-			near(h, lost(near), want, "12 every 0.25 s for 2 s");
-			near(h, lost(aside), 0f, "nothing off to the side");
-			h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.UNIBEAM_ID), "its 15 s cooldown runs");
 			leave(h, p);
 			h.succeed();
 		});
@@ -505,30 +460,6 @@ public class EraOneMk3GameTests implements FabricGameTest {
 
 	// ================================================================== V
 
-	/** v0.17.7 (user): "replace the Magnetic Pull ability with the Mark 4's tractor beam" -- the same beam on the Mk III's V. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
-	public void mk3TractorBeamIsTheMk4BeamOnV(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk3(), 5, false), "nothing aimed at: refused");
-		h.assertTrue(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.TRACTOR_ID), "no cooldown after a refusal");
-		LivingEntity t = husk(h, p, 0, 4);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 5, false), "latches");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorHeld(p) == t, "holding the husk");
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(TonyStark.state(p)) > 0f,
-				"the hold distance is synced for the HUD / scroll wheel");
-		float e0 = IronManEnergy.energy(p, MK3);
-		h.runAfterDelay(20, () -> {
-			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorHeld(p) == t, "still held on the Mk III's own tick");
-			float spent = e0 - IronManEnergy.energy(p, MK3);
-			h.assertTrue(spent > 1.5f && spent < 4.6f, "about 4 energy a second (less the regen), spent " + spent);
-			edge(p, EraOneMk3Moves.TRACTOR_ID, true);
-			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorHeld(p) == null, "V again lets go");
-			h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.TRACTOR_ID), "the Mk III's own cooldown runs from the release");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
 	/** v0.17.7 (user): "the oil slick affects its own user too" -- the wearer is slowed in their own oil and burns in it. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
 	public void oilSlowsAndBurnsItsOwnWearerToo(GameTestHelper h) {
@@ -539,7 +470,10 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		h.runAfterDelay(3, () -> {
 			MobEffectInstance slow = p.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
 			h.assertTrue(slow != null && slow.getAmplifier() == EraOneMk3Moves.OIL_SLOW_AMPLIFIER, "Slowness III in your own oil");
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk3(), 1, false), "a Repulsor Blast into the oil under the husk");
+			// v0.17.7 (user) the unified kit: the old Mk III repulsor that blew the oil up is gone -- any fire lights it
+			h.getLevel().setBlockAndUpdate(BlockPos.containing(t.getX() + 1, p.getY() + 0.1, t.getZ()), Blocks.FIRE.defaultBlockState());
+		});
+		h.runAfterDelay(14, () -> {
 			h.assertTrue(EraOneMk3Moves.slickBurning(p), "lit");
 			float hp = p.getHealth();
 			h.runAfterDelay(EraOneMk3Moves.OIL_SPREAD_TICKS + EraOneMk3Moves.OIL_BURN_EVERY + 4, () -> {
@@ -584,50 +518,6 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		h.assertFalse(com.projecthero.mod.ironman.IronManSprintBoost.on(p), "ends with the sprint flight");
 		leave(h, p);
 		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void powerTapGivesFortyPercentNextToRedstone(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		h.setBlock(new BlockPos(4, 2, 1), Blocks.REDSTONE_BLOCK);
-		IronManEnergy.setEnergy(p, MK3, 300f);
-		h.assertFalse(edge(p, EraOneMk3Moves.POWER_TAP_ID, true), "the channel starts (the cooldown waits for the end)");
-		h.assertTrue(EraOneMk3Moves.tapping(p), "channelling");
-		h.runAfterDelay(EraOneMk3Moves.POWER_TAP_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk3Moves.tapping(p), "done");
-			nearPlus(h, IronManEnergy.energy(p, MK3), 300f + IronManEnergy.capacity(MK3) * EraOneMk3Moves.POWER_TAP_REDSTONE_SHARE, 8f, "+40% (+ regen)");
-			h.assertFalse(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.POWER_TAP_ID), "its 20 s cooldown runs");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void powerTapGivesTenPercentElsewhereAndWorksBrownedOut(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		IronManEnergy.setEnergy(p, MK3, 0f);
-		h.assertTrue(IronManEnergy.brownedOut(p, MK3), "browned out");
-		IronManComicRouter.fireForTests(p, mk3(), 5, true);
-		h.assertTrue(EraOneMk3Moves.tapping(p), "the Power Tap still starts on a dead reactor");
-		h.runAfterDelay(EraOneMk3Moves.POWER_TAP_TICKS + 3, () -> {
-			nearPlus(h, IronManEnergy.energy(p, MK3), IronManEnergy.capacity(MK3) * EraOneMk3Moves.POWER_TAP_BASE_SHARE, 8f, "+10% (+ regen)");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void powerTapIsCancelledByMoving(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		IronManEnergy.setEnergy(p, MK3, 300f);
-		edge(p, EraOneMk3Moves.POWER_TAP_ID, true);
-		p.teleportTo(p.getX() + 1, p.getY(), p.getZ());
-		h.runAfterDelay(3, () -> {
-			h.assertFalse(EraOneMk3Moves.tapping(p), "moving cancels");
-			h.assertTrue(TonyStark.abilityReady(p, MK3, EraOneMk3Moves.POWER_TAP_ID), "no cooldown for a cancelled tap");
-			leave(h, p);
-			h.succeed();
-		});
 	}
 
 	// ================================================================== C

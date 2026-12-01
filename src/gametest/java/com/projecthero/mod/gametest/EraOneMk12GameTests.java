@@ -856,47 +856,13 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		ServerPlayer p = tony(h, "mark_1_v2");
 		Spider s = dummy(h, new BlockPos(6, 1, 3));
 		face(p, 12f);
-		h.assertTrue(fire(p, mk2(), 1, false), "Repulsor goes off");
-		near(h, dealt(s), EraOneMk2Moves.REPULSOR_DAMAGE, "Repulsor damage");
-		near(h, IronManComicKit.energyCost("e1mk2_repulsor"), 8f, "8 energy");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged", timeoutTicks = 100)
-	public void mkTwoChargedRepulsorHitsTwiceTwelvePlusTwelveAfterASecond(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(6, 1, 3));
-		face(p, 12f);
-		h.assertTrue(edge(p, mk2(), "e1mk2_charged_repulsor", true), "the press commits the charge");
-		h.assertTrue(EraOneMk2State.charging(p), "charging");
-		h.runAfterDelay(EraOneMk2Moves.CHARGE_TICKS + 2, () -> {
-			h.assertTrue(dealt(s) < EPS, "nothing lands while it charges");
-			edge(p, mk2(), "e1mk2_charged_repulsor", false);
-			// v0.17.7 (user): two hits -- 12 from the right palm now, 12 from the left a few ticks later (24 in all)
-			near(h, dealt(s), 12f, "the first hit of a full Charged Repulsor");
-			h.assertFalse(EraOneMk2State.charging(p), "spent");
-			h.runAfterDelay(EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS + 2, () -> {
-				near(h, dealt(s), 24f, "the second hit lands: 12 + 12");
-				leave(h, p);
-				h.succeed();
-			});
-		});
-	}
-
-	/** v0.17.7 (user): the charged bolt pierces one enemy -- the first two on the line are hit, the third is not. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged_pierce")
-	public void mkTwoChargedRepulsorPiercesOneEnemyHittingTwo(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		var a = dummyOf(h, EntityType.SILVERFISH, new BlockPos(2, 1, 3));
-		var b = dummyOf(h, EntityType.SILVERFISH, new BlockPos(4, 1, 3));
-		var c = dummyOf(h, EntityType.SILVERFISH, new BlockPos(6, 1, 3));
-		Vec3 from = new Vec3(p.getX(), a.getY() + 0.15, p.getZ());
-		var hits = EraOneMk2Moves.chargedBolt(p, from, new Vec3(1, 0, 0), EraOneMk2Moves.CHARGED_DAMAGE, true);
-		h.assertTrue(hits.size() == EraOneMk2Moves.CHARGED_PIERCE, "two hit, got " + hits.size());
-		near(h, HP - a.getHealth(), 24f, "the first takes 24");
-		near(h, HP - b.getHealth(), 24f, "the one behind it takes 24 too");
-		h.assertTrue(HP - c.getHealth() < EPS, "the third is not hit");
+		// v0.17.7 (user) the unified kit: R = im2_repulsor (self-managed HOLD, so the router reports false; a tap fires)
+		h.assertTrue("im2_repulsor".equals(IronManComicKit.move("mark_1_v2", 1, false).id()), "R tap = the shared Repulsor");
+		h.assertTrue("im2_repulsor_flash".equals(IronManComicKit.move("mark_1_v2", 1, true).id()), "Shift+R = the Repulsor Flash");
+		fire(p, mk2(), 1, false);
+		near(h, dealt(s), com.projecthero.mod.ironman.ability.era1.ArmourySpec.of("mark_1_v2").repulsor(), "Repulsor damage");
+		near(h, dealt(s), 12f, "12");
+		near(h, IronManComicKit.energyCost("im2_repulsor"), 8f, "8 energy");
 		leave(h, p);
 		h.succeed();
 	}
@@ -1016,96 +982,6 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_searchlight", timeoutTicks = 60)
-	public void mkTwoSearchlightLightsTheWayAndMobsLoseYouOnce(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(5, 1, 3));
-		face(p, 0f);
-		s.setTarget(p);
-		h.assertTrue(fire(p, mk2(), 4, false), "the searchlight comes on");
-		h.assertTrue(EraOneMk2State.searchlight(p) && EraOneMk2Moves.searchlightOn(TonyStark.state(p), "mark_1_v2"), "on (and synced)");
-		var lights = EraOneMk2State.lightPositions(p);
-		h.assertTrue(!lights.isEmpty() && h.getLevel().getBlockState(lights.get(0)).is(Blocks.LIGHT), "a light block ahead");
-		long now = h.getLevel().getGameTime();
-		h.assertTrue(EraOneMk2State.scanBeam(p, now) >= 1, "the spider is in the beam");
-		h.assertTrue(s.getTarget() == null, "it loses you");
-		h.assertTrue(s.hasEffect(MobEffects.GLOWING), "and glows");
-		s.setTarget(p);
-		EraOneMk2State.scanBeam(p, now + 1);
-		h.assertTrue(s.getTarget() == p, "only once: not reset again every tick");
-		h.assertFalse(fire(p, mk2(), 4, false), "pressed again it goes off (no cooldown)");
-		h.assertFalse(EraOneMk2State.searchlight(p) || EraOneMk2Moves.searchlightOn(TonyStark.state(p), "mark_1_v2"), "off");
-		h.assertTrue(EraOneMk2State.lightPositions(p).isEmpty() && h.getLevel().getBlockState(lights.get(0)).isAir(), "the light block is gone");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_decoys", timeoutTicks = 200)
-	public void mkTwoImageReproducerDecoysPullAggroForSixSeconds(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(5, 1, 3));
-		s.setTarget(p);
-		h.assertTrue(fire(p, mk2(), 4, true), "Image Reproducer goes off");
-		var decoys = EraOneMk2State.decoys(p);
-		h.assertTrue(decoys.size() == EraOneMk2Moves.DECOY_COUNT, "two holograms, got " + decoys.size());
-		h.assertTrue(s.getTarget() != null && EraOneMk2State.isDecoyOf(p, s.getTarget()), "the spider goes for a hologram");
-		h.assertFalse(decoys.get(0).hurt(h.getLevel().damageSources().mobAttack(s), 10f), "they can't be hurt");
-		s.setTarget(p);
-		EraOneMk2State.lureForTests(p);
-		h.assertTrue(EraOneMk2State.isDecoyOf(p, s.getTarget()), "lured back off you while they stand");
-		h.runAfterDelay(EraOneMk2Moves.DECOY_TICKS + 4, () -> {
-			h.assertTrue(EraOneMk2State.decoys(p).isEmpty(), "gone after 6 s");
-			h.assertTrue(s.getTarget() == null, "the spider is left with nothing");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pull")
-	public void mkTwoMagneticPullYanksMobsAndItemsInFourteen(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(11, 1, 3));
-		Spider far = dummy(h, new BlockPos(17, 1, 3));
-		BlockPos ip = h.absolutePos(new BlockPos(7, 1, 3));
-		ItemEntity item = new ItemEntity(h.getLevel(), ip.getX() + 0.5, ip.getY(), ip.getZ() + 0.5, new ItemStack(Items.IRON_INGOT));
-		item.setDeltaMovement(Vec3.ZERO);
-		h.getLevel().addFreshEntity(item);
-		h.assertTrue(fire(p, mk2(), 5, false), "Magnetic Pull goes off");
-		h.assertTrue(s.getDeltaMovement().x < -1.0, "the spider 10 blocks out is yanked in, vx " + s.getDeltaMovement().x);
-		h.assertTrue(far.getDeltaMovement().lengthSqr() < 0.1, "nothing 16 blocks out");
-		h.assertTrue(item.getDeltaMovement().x < -0.3, "loose items too");
-		h.assertTrue(dealt(s) < EPS, "no damage");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_reverse", timeoutTicks = 100)
-	public void mkTwoReverseMagnetismHitsTenThrowsBackAndDeflects(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		Spider s = dummy(h, new BlockPos(3, 1, 3));
-		Spider shooter = dummy(h, new BlockPos(6, 1, 6));
-		h.assertTrue(fire(p, mk2(), 5, true), "Reverse Magnetism goes off");
-		near(h, dealt(s), EraOneMk2Moves.REVERSE_DAMAGE, "10 within 5 blocks");
-		h.assertTrue(s.getDeltaMovement().x > 0.5, "thrown back, vx " + s.getDeltaMovement().x);
-		h.assertTrue(EraOneMk2State.deflecting(p), "deflecting");
-		Arrow arrow = new Arrow(h.getLevel(), p.getX() + 2.5, p.getY() + 1.0, p.getZ(), new ItemStack(Items.ARROW), null);
-		arrow.setOwner(shooter);
-		arrow.setDeltaMovement(-0.2, 0, 0);
-		h.getLevel().addFreshEntity(arrow);
-		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		h.assertTrue(EraOneMk2Moves.deflect(p, c) == 1, "the arrow is caught");
-		h.assertTrue(arrow.getDeltaMovement().x > 0.3 && arrow.getOwner() == p, "and turned back (now yours), " + arrow.getDeltaMovement());
-		float f = IronManComicState.incomingFactor(p, mk2(), h.getLevel().damageSources().arrow(arrow, shooter));
-		h.assertTrue(f == 0f, "a projectile never hurts while it deflects");
-		near(h, IronManComicState.incomingFactor(p, mk2(), h.getLevel().damageSources().generic()), 1f, "other hits are not stopped");
-		h.runAfterDelay(EraOneMk2Moves.DEFLECT_TICKS + 3, () -> {
-			h.assertFalse(EraOneMk2State.deflecting(p), "over after 3 s");
-			arrow.discard();
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_pound", timeoutTicks = 60)
 	public void mkTwoGroundPoundOnTheFloorLaunchesThenPoundsSixteenWithinFour(GameTestHelper h) {
 		ServerPlayer p = tony(h, "mark_1_v2");
@@ -1164,7 +1040,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertTrue(EraOneMk2Moves.cKeyForTests(p, mk2(), EraOneMk2Moves.OVERLOAD_HOLD_TICKS), "held 1 s: Reactor Overload");
 		h.assertTrue(EraOneMk12State.overloadArmed(p), "armed");
 		h.assertTrue(TonyStark.abilityReady(p, "mark_1_v2", EraOneMk2Moves.POUND_ID), "the tap's cooldown untouched");
-		h.assertTrue(fire(p, mk2(), 1, false), "Repulsor");
+		fire(p, mk2(), 1, false); // the unified kit's Repulsor (self-managed: the router reports false)
 		near(h, dealt(s), 24f, "the next hit lands x2 (12 x 2)");
 		h.assertFalse(EraOneMk12State.overloadArmed(p), "spent");
 		h.assertFalse(EraOneMk2Moves.cKeyForTests(p, mk2(), EraOneMk2Moves.OVERLOAD_HOLD_TICKS), "its own 20 s cooldown");
@@ -1307,27 +1183,6 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.17.7 round 2 (user): the Charged Repulsor fires from both palms -- two palms either side, still one 24 that pierces one. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk12_charged_both")
-	public void mkTwoChargedRepulsorFiresFromBothPalms(GameTestHelper h) {
-		ServerPlayer p = tony(h, "mark_1_v2");
-		h.assertTrue(EraOneMk2Moves.CHARGED_BOTH_HANDS, "both hands");
-		Vec3[] palms = EraOneMk2Moves.chargedPalms(p);
-		h.assertTrue(palms.length == 2, "two palms");
-		double apart = palms[0].distanceTo(palms[1]);
-		h.assertTrue(Math.abs(apart - 2 * EraOneMk2Moves.CHARGED_PALM_SPREAD) < 0.01, "side by side, " + apart + " apart");
-		Vec3 look = p.getLookAngle();
-		for (Vec3 palm : palms) {
-			h.assertTrue(palm.subtract(p.getEyePosition()).dot(look) > 0.4, "out in front");
-		}
-		h.assertTrue(Math.abs(palms[0].y - palms[1].y) < 1.0e-6, "level with each other");
-		h.assertTrue(EraOneMk2Moves.CHARGED_DAMAGE == 24f && EraOneMk2Moves.CHARGED_PIERCE == 2, "still 24, pierces one (hits two)");
-		h.assertTrue(EraOneMk2Moves.CHARGED_HITS == 2 && EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS > 0
-				&& EraOneMk2Moves.CHARGED_SECOND_DELAY_TICKS <= 6, "v0.17.7 (user): two hits a few ticks apart");
-		h.assertTrue(EraOneMk2Moves.POUND_AIR_DAMAGE == 20f, "v0.17.7 (user): Ground Pound 20");
-		h.succeed();
-	}
-
 	// ================================================================== MK I round 2: the Smoke Screen hides you
 
 	/**
@@ -1368,6 +1223,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		h.assertTrue(IronManSuits.MARK_1_V2.strengthBonus() == 6f, "melee 6 (v0.17.7 user)");
 		h.assertTrue(IronManSuits.MARK_1_V2.mirrorsDamage(), "v0.17.7 (user): absorbs nothing -- takes the damage you take");
 		h.assertTrue(IronManEraOne.has("e1mk2_reactor_overload"), "the old C id stays loadable");
+		h.assertTrue(EraOneMk2Moves.POUND_AIR_DAMAGE == 20f, "v0.17.7 (user): Ground Pound 20");
 		h.succeed();
 	}
 }

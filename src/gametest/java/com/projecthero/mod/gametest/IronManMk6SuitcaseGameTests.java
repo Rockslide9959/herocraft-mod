@@ -128,45 +128,29 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_1")
 	public void mk6KitIsTheApprovedTable(GameTestHelper h) {
 		IronManComicKit.Kit kit = IronManComicKit.kit(MK6);
-		String[][] ids = { { EraTwoMk6Moves.REPULSOR_ID, EraTwoMk6Moves.CHARGED_ID }, { EraTwoMk6Moves.LASERS_ID, EraTwoMk6Moves.SLICE_ID },
-				{ EraTwoMk6Moves.JET_BOOST_ID, EraTwoMk6Moves.ROLL_ID }, { EraTwoMk6Moves.UNIBEAM_ID, EraTwoMk6Moves.OVERCHARGE_ID },
-				{ EraTwoMk6Moves.ROCKETS_ID, EraTwoMk6Moves.TARGETING_ID } };
+		// v0.17.7 (user) the unified kit: R / Shift+R, Z / Shift+Z and V / Shift+V are the shared IronManArmoury moves
+		String[][] ids = { { "im6_repulsor", "im6_barrage" }, { com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_ID, EraTwoMk6Moves.SLICE_ID },
+				{ EraTwoMk6Moves.JET_BOOST_ID, EraTwoMk6Moves.ROLL_ID }, { "im6_arm_rocket", "im6_unibeam" }, { "im6_weapon", "im6_wheel" } };
 		for (int slot = 1; slot <= 5; slot++) {
 			h.assertTrue(kit.key(slot).tap().id().equals(ids[slot - 1][0]) && kit.key(slot).shift().id().equals(ids[slot - 1][1]),
 					"key " + slot + " is " + ids[slot - 1][0] + " / " + ids[slot - 1][1]);
 		}
 		h.assertTrue(kit.key(6).tap().id().equals(EraTwoMk6Moves.RAM_ID) && kit.key(6).shift() == null, "C = Turbo Ram (Shift+C = the picker)");
 		for (String old : new String[] { "mk2_repulsor", "mk2_dash", "mk2_tractor_beam", "mk2_pressor_blast", "mk2_flares", "mk2_supersonic",
-				"mk2_unibeam", "mk2_unibeam_flash", "mk2_wrist_laser", "mk2_jarvis_scan", "mk2_highlight" }) {
+				"mk2_unibeam", "mk2_unibeam_flash", "mk2_wrist_laser", "mk2_jarvis_scan", "mk2_highlight",
+				// v0.17.7 (user) the unified kit: the Mk VI's own R / Z / V moves are gone
+				EraTwoMk6Moves.REPULSOR_ID, EraTwoMk6Moves.CHARGED_ID, EraTwoMk6Moves.LASERS_ID, EraTwoMk6Moves.UNIBEAM_ID, EraTwoMk6Moves.OVERCHARGE_ID, EraTwoMk6Moves.ROCKETS_ID, EraTwoMk6Moves.TARGETING_ID }) {
 			h.assertTrue(IronManComicKit.byId(old) == null, "old move gone: " + old);
 		}
-		// Mk VI round (user): Wrist Lasers, Unibeam and Mini Rockets have NO cooldown (energy instead); the Repulsor has 0.3 s
-		for (String id : new String[] { EraTwoMk6Moves.LASERS_ID, EraTwoMk6Moves.UNIBEAM_ID, EraTwoMk6Moves.ROCKETS_ID }) {
-			h.assertTrue(IronManComicKit.byId(id).cooldownTicks() == 0, id + " has no cooldown");
-		}
-		h.assertTrue(IronManComicKit.byId(EraTwoMk6Moves.REPULSOR_ID).cooldownTicks() == 15, "Repulsor cd 0.75 s");
-		h.assertTrue(IronManComicKit.energyCost(EraTwoMk6Moves.REPULSOR_ID) == 6f && IronManComicKit.energyPerSecond(EraTwoMk6Moves.LASERS_ID) == 8f
-				&& IronManComicKit.energyPerSecond(EraTwoMk6Moves.UNIBEAM_ID) == 25f && IronManComicKit.energyCost(EraTwoMk6Moves.ROCKETS_ID) == 12f,
-				"Repulsor 6 a shot, Lasers 8/s, Unibeam 25/s, Rockets 12 a volley");
-		h.assertTrue(EraTwoMk6Moves.REPULSOR_DAMAGE == 14f, "Repulsor 14");
-		h.assertTrue(EraTwoMk6Moves.CHARGED_DAMAGE == 28f && EraTwoMk6Moves.CHARGED_HITS == 2 && EraTwoMk6Moves.CHARGED_PIERCE == 2
-				&& EraTwoMk6Moves.CHARGE_TICKS == 20 && IronManComicKit.byId(EraTwoMk6Moves.CHARGED_ID).cooldownTicks() == 60,
-				"Charged 14 + 14 after 1 s, pierces 2, cd 3 s");
-		h.assertTrue(EraTwoMk6Moves.LASER_DAMAGE == 6f && EraTwoMk6Moves.LASER_PULSE_TICKS == 5, "Wrist Lasers 6 every 0.25 s");
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK6);
+		h.assertTrue(spec.repulsor() == 14f && spec.repulsorCooldown() == 15 && IronManComicKit.energyCost("im6_repulsor") == spec.repulsorEnergy(),
+				"Repulsor 14, cd 0.75 s, its energy from the spec");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_DAMAGE == 18f && IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_ID).cooldownTicks() == 40, "Haymaker 18, cd 2 s");
 		h.assertTrue(EraTwoMk6Moves.SLICE_DAMAGE == 20f && EraTwoMk6Moves.SLICE_RADIUS == 6.0 && EraTwoMk6Moves.SLICE_ARC_DEG == 120.0
 				&& IronManComicKit.byId(EraTwoMk6Moves.SLICE_ID).cooldownTicks() == 120, "Laser Slice 20, 120 degrees within 6, cd 6 s");
-		h.assertTrue(EraTwoMk6Moves.UNIBEAM_DAMAGE == 14f && EraTwoMk6Moves.UNIBEAM_PULSE_TICKS == 5 && EraTwoMk6Moves.UNIBEAM_MAX_HOLD_TICKS == 120
-				&& EraTwoMk6Moves.UNIBEAM_LOCKOUT_TICKS == 100, "Unibeam 14 every 0.25 s, overheats at 6 s, 5 s lockout");
-		h.assertTrue(EraTwoMk6Moves.OVERCHARGE_DAMAGE == 60f && EraTwoMk6Moves.OVERCHARGE_RADIUS == 8.0 && EraTwoMk6Moves.OVERCHARGE_TICKS == 120
-				&& EraTwoMk6Moves.OVERCHARGE_MULTIPLIER == 2f && IronManComicKit.byId(EraTwoMk6Moves.OVERCHARGE_ID).cooldownTicks() == 1800,
-				"Overcharge 60 within 8, then 6 s of x2, cd 90 s");
 		h.assertTrue(IronManComicKit.byId(EraTwoMk6Moves.JET_BOOST_ID).cooldownTicks() == 40
 				&& IronManComicKit.byId(EraTwoMk6Moves.ROLL_ID).cooldownTicks() == 80 && EraTwoMk6Moves.ROLL_IFRAME_TICKS == 5,
 				"Jet Dash cd 2 s, Repulsor Vault cd 4 s with 0.25 s i-frames");
-		h.assertTrue(EraTwoMk6Moves.ROCKET_COUNT == 4 && EraTwoMk6Moves.ROCKET_DAMAGE == 8f && EraTwoMk6Moves.ROCKETS_MIN_INTERVAL_TICKS == 10,
-				"Mini Rockets 4 x 8, 10-tick floor");
-		h.assertTrue(EraTwoMk6Moves.TARGETING_RANGE == 32.0 && EraTwoMk6Moves.TARGETING_MARK_TICKS == 160
-				&& IronManComicKit.byId(EraTwoMk6Moves.TARGETING_ID).cooldownTicks() == 240, "Targeting 32 blocks, 8 s, cd 12 s");
 		h.assertTrue(EraTwoMk6Moves.TURBO_RAM_DAMAGE == 20f && EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS == 100
 				&& EraTwoMk6Moves.OVERLOAD_COOLDOWN_TICKS == 400, "Turbo Ram 20 cd 5 s, Overload cd 20 s");
 		h.assertTrue(mk6().strengthBonus() == 8f, "melee 8");
@@ -175,20 +159,25 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 
 	// ================================================================== no cooldowns: energy
 
+	/** v0.17.7 (user) the unified kit: R = im6_repulsor -- a tap is one 14 Repulsor Blast, 0.75 s cooldown, its energy a shot. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_2", timeoutTicks = 60)
-	public void repulsorHasAPointThreeSecondCooldownAndDrainsEnergy(GameTestHelper h) {
+	public void repulsorHasACooldownAndDrainsEnergy(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		LivingEntity t = husk(h, p, 0, 4);
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK6);
 		float e0 = energy(p);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 1, false), "the first shot");
+		// the Repulsor checks and pays its own (the router always reports false for it)
+		IronManComicRouter.fireForTests(p, mk6(), 1, false);
 		near(h, lost(t), 14f, "Repulsor Blast 14");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 1, false), "the 0.3 s cooldown holds the next shot");
-		h.assertFalse(TonyStark.abilityReady(p, MK6, EraTwoMk6Moves.REPULSOR_ID), "the cooldown is set (the HUD shows it)");
-		h.runAfterDelay(EraTwoMk6Moves.REPULSOR_COOLDOWN_TICKS + 1, () -> {
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 1, false), "fires again 0.3 s later");
-			h.runAfterDelay(EraTwoMk6Moves.REPULSOR_COOLDOWN_TICKS + 1, () -> {
-				h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 1, false), "and again");
-				nearPlus(h, energy(p), e0 - 3 * EraTwoMk6Moves.REPULSOR_ENERGY, 13f, "three shots paid 6 each (+ regen pulses)");
+		h.assertFalse(TonyStark.abilityReady(p, MK6, "im6_repulsor"), "the cooldown is set (the HUD shows it)");
+		IronManComicRouter.fireForTests(p, mk6(), 1, false);
+		near(h, energy(p), e0 - spec.repulsorEnergy(), "the cooldown holds the next shot (nothing more paid)");
+		h.runAfterDelay(spec.repulsorCooldown() + 1, () -> {
+			IronManComicRouter.fireForTests(p, mk6(), 1, false);
+			h.runAfterDelay(spec.repulsorCooldown() + 1, () -> {
+				IronManComicRouter.fireForTests(p, mk6(), 1, false);
+				near(h, lost(t), 3 * 14f, "three blasts landed");
+				nearPlus(h, energy(p), e0 - 3 * spec.repulsorEnergy(), 13f, "three shots paid (+ regen pulses)");
 				leave(h, p);
 				h.succeed();
 			});
@@ -196,73 +185,20 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_3")
-	public void noCooldownMovesRefuseOnAnEmptyReactor(GameTestHelper h) {
+	public void movesRefuseOnAnEmptyReactor(GameTestHelper h) {
 		ServerPlayer p = tony(h);
+		LivingEntity t = husk(h, p, 0, 4);
 		IronManEnergy.setEnergy(p, MK6, 0f);
 		h.assertTrue(IronManEnergy.brownedOut(p, MK6), "browned out at 0");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 1, false), "Repulsor refused");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 2, false), "Wrist Lasers refused");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 4, false), "Unibeam refused");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 5, false), "Mini Rockets refused");
-		// 5 energy left is not enough for a 6-energy shot either
-		IronManEnergy.setEnergy(p, MK6, IronManEnergy.capacity(MK6) * 0.5f);
-		IronManEnergy.setEnergy(p, MK6, 5f);
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 1, false), "5 left: a 6-energy shot is refused");
+		IronManComicRouter.fireForTests(p, mk6(), 1, false);
+		near(h, lost(t), 0f, "Repulsor refused");
+		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 2, false), "Haymaker refused");
+		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 4, false), "Arm Rocket refused");
 		leave(h, p);
 		h.succeed();
 	}
 
-	// ================================================================== R / Shift+R
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_4", timeoutTicks = 80)
-	public void chargedRepulsorIsFourteenPlusFourteenAndPiercesTwo(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity a = husk(h, p, 0, 2.5);
-		LivingEntity b = husk(h, p, 0, 4.5);
-		LivingEntity c = husk(h, p, 0, 6.2); // clear of the structure's barrier wall (it suffocates)
-		// the HOLD edges (fireForTests would release at once): the press (the router pays it and starts the 3 s cooldown in play)
-		// spins it up, the release after 1 s fires
-		h.assertTrue(edge(p, EraTwoMk6Moves.CHARGED_ID, true), "the press starts the charge");
-		near(h, lost(a), 0f, "nothing fires on the press");
-		h.runAfterDelay(EraTwoMk6Moves.CHARGE_TICKS + 1, () -> {
-			edge(p, EraTwoMk6Moves.CHARGED_ID, false);
-			near(h, lost(a), 14f, "the right palm's bolt: 14");
-			near(h, lost(b), 14f, "it pierces into the second");
-			near(h, lost(c), 0f, "only 2 are hit");
-			h.runAfterDelay(EraTwoMk6Moves.CHARGED_SECOND_DELAY_TICKS + 2, () -> {
-				near(h, lost(a), 28f, "the left palm's bolt lands on the same target: 14 + 14 = 28 (the hurt cooldown cleared)");
-				near(h, lost(b), 28f, "and on the second");
-				near(h, lost(c), 0f, "still only 2");
-				leave(h, p);
-				h.succeed();
-			});
-		});
-	}
-
 	// ================================================================== G / Shift+G
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_5", timeoutTicks = 80)
-	public void wristLasersHitSixEveryQuarterSecondDrainAndReportToBeamClash(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity a = husk(h, p, 0, 3);
-		LivingEntity b = husk(h, p, 0, 5.5);
-		float e0 = energy(p);
-		h.assertTrue(edge(p, EraTwoMk6Moves.LASERS_ID, true), "the press starts the lasers");
-		h.assertTrue(EraTwoMk6Moves.lasering(p), "firing");
-		near(h, lost(a), 6f, "the first pulse with the press");
-		near(h, lost(b), 6f, "the line cuts through to the second");
-		h.assertTrue(com.projecthero.mod.beamclash.BeamClash.reportedWithin(p, 1), "the live lasers report to BeamClash");
-		h.runAfterDelay(22, () -> {
-			edge(p, EraTwoMk6Moves.LASERS_ID, false);
-			h.assertFalse(EraTwoMk6Moves.lasering(p), "the release stops them");
-			near(h, lost(a), 5 * EraTwoMk6Moves.LASER_DAMAGE, "6 every 0.25 s: 5 pulses in ~1 s");
-			nearPlus(h, energy(p), e0 - EraTwoMk6Moves.LASER_ENERGY_PER_SECOND * 21 / 20f, 13f, "8 energy a second (+ regen pulses)");
-			h.assertTrue(energy(p) < e0 + 6.5f, "it drained");
-			h.assertTrue(TonyStark.abilityReady(p, MK6, EraTwoMk6Moves.LASERS_ID), "no cooldown");
-			leave(h, p);
-			h.succeed();
-		});
-	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_6")
 	public void laserSliceHitsTwentyInTheFrontArc(GameTestHelper h) {
@@ -279,57 +215,6 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		h.assertFalse(TonyStark.abilityReady(p, MK6, EraTwoMk6Moves.SLICE_ID), "its 6 s cooldown runs");
 		leave(h, p);
 		h.succeed();
-	}
-
-	// ================================================================== Z / Shift+Z
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_7", timeoutTicks = 80)
-	public void unibeamPiercesFourteenEveryQuarterSecondAndReportsToBeamClash(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity a = husk(h, p, 0, 3);
-		LivingEntity b = husk(h, p, 0, 6);
-		LivingEntity aside = husk(h, p, 3.5, 3);
-		float e0 = energy(p);
-		h.assertTrue(edge(p, EraTwoMk6Moves.UNIBEAM_ID, true), "the press starts the beam");
-		near(h, lost(a), 14f, "the first pulse with the press");
-		near(h, lost(b), 14f, "it pierces");
-		h.assertTrue(com.projecthero.mod.beamclash.BeamClash.reportedWithin(p, 1), "the live beam reports to BeamClash");
-		h.runAfterDelay(22, () -> {
-			h.assertTrue(EraTwoMk6Moves.unibeaming(p), "still firing while held (under the 6 s overheat)");
-			edge(p, EraTwoMk6Moves.UNIBEAM_ID, false);
-			h.assertFalse(EraTwoMk6Moves.unibeaming(p), "the release stops it");
-			near(h, lost(a), 5 * EraTwoMk6Moves.UNIBEAM_DAMAGE, "14 every 0.25 s");
-			near(h, lost(aside), 0f, "nothing off to the side");
-			nearPlus(h, energy(p), e0 - EraTwoMk6Moves.UNIBEAM_ENERGY_PER_SECOND * 21 / 20f, 13f, "25 energy a second (+ regen pulses)");
-			leave(h, p);
-			h.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_8", timeoutTicks = 200)
-	public void overchargeBlastsSixtyThenDoublesEveryHitWithoutStackingTheOverload(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		LivingEntity close = husk(h, p, 2, 2);
-		LivingEntity edgeOf = husk(h, p, 0, 6.5);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 4, true), "Shift+Z fires the Overcharge");
-		near(h, lost(close), 60f, "60 close in");
-		near(h, lost(edgeOf), 60f, "60 within 8");
-		h.assertTrue(EraTwoMk6Moves.overcharged(p), "the x2 window runs");
-		h.assertTrue(EraTwoMk6Moves.overchargeUntil(TonyStark.state(p)) > p.level().getGameTime(), "synced for the HUD / glow");
-		h.assertFalse(TonyStark.abilityReady(p, MK6, EraTwoMk6Moves.OVERCHARGE_ID), "its 90 s cooldown runs");
-		// arm a Reactor Overload too: x2 is the cap, and the overload is not spent while overcharged
-		h.assertTrue(EraTwoMk6Moves.cKeyForTests(p, EraTwoMk6Moves.OVERLOAD_HOLD_TICKS), "hold C arms the overload");
-		LivingEntity t = husk(h, p, 0, 4);
-		h.runAfterDelay(25, () -> {
-			h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 1, false), "a repulsor while overcharged");
-			near(h, lost(t), 2 * EraTwoMk6Moves.REPULSOR_DAMAGE, "x2 (28), not x4");
-			h.assertTrue(EraOneMk12State.overloadArmed(p), "the overload is still armed (not spent)");
-			h.runAfterDelay(EraTwoMk6Moves.OVERCHARGE_TICKS, () -> {
-				h.assertFalse(EraTwoMk6Moves.overcharged(p), "the window closed after 6 s");
-				leave(h, p);
-				h.succeed();
-			});
-		});
 	}
 
 	// ================================================================== X / Shift+X
@@ -382,30 +267,6 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 			far.discard();
 			leave(h, p);
 			h.succeed();
-		});
-	}
-
-	// ================================================================== the Unibeam overheat
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_16", timeoutTicks = 320)
-	public void unibeamOverheatsAtSixSecondsAndLocksOut(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		h.assertTrue(edge(p, EraTwoMk6Moves.UNIBEAM_ID, true), "the press starts the beam");
-		h.assertTrue(EraTwoMk6Moves.unibeamHeatSince(TonyStark.state(p)) > 0L, "the heat clock is synced for the HUD Meter");
-		h.runAfterDelay(EraTwoMk6Moves.UNIBEAM_MAX_HOLD_TICKS - 10, () -> h.assertTrue(EraTwoMk6Moves.unibeaming(p), "still firing at 5.5 s"));
-		h.runAfterDelay(EraTwoMk6Moves.UNIBEAM_MAX_HOLD_TICKS + 3, () -> {
-			h.assertFalse(EraTwoMk6Moves.unibeaming(p), "held 6 s: overheated, the beam cut out");
-			h.assertTrue(EraTwoMk6Moves.unibeamLocked(p), "locked out (venting)");
-			h.assertTrue(EraTwoMk6Moves.unibeamHeatSince(TonyStark.state(p)) == 0L, "the heat Meter is cleared");
-			h.assertFalse(edge(p, EraTwoMk6Moves.UNIBEAM_ID, true), "a new press is refused while it vents");
-			edge(p, EraTwoMk6Moves.UNIBEAM_ID, false);
-			h.runAfterDelay(EraTwoMk6Moves.UNIBEAM_LOCKOUT_TICKS + 2, () -> {
-				h.assertFalse(EraTwoMk6Moves.unibeamLocked(p), "5 s later it is ready");
-				h.assertTrue(edge(p, EraTwoMk6Moves.UNIBEAM_ID, true), "and fires again");
-				edge(p, EraTwoMk6Moves.UNIBEAM_ID, false);
-				leave(h, p);
-				h.succeed();
-			});
 		});
 	}
 
@@ -467,38 +328,6 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		s.discard();
 		leave(h, p);
 		h.succeed();
-	}
-
-	// ================================================================== V / Shift+V
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_11", timeoutTicks = 80)
-	public void targetingMarksEveryEnemyAndRocketsHomeOnTheMarks(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		// two off to the sides (outside the rockets' crosshair cone) -- the marks make the rockets find them
-		LivingEntity left = husk(h, p, 2.2, 3.5); // ~32 degrees off the crosshair, clear of the barrier walls
-		LivingEntity right = husk(h, p, -2.2, 3.5);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 5, true), "Shift+V marks");
-		h.assertTrue(EraTwoMk6Moves.liveMarkCount(p) == 2, "both enemies within 32 are marked (own batch), got " + EraTwoMk6Moves.liveMarkCount(p));
-		h.assertTrue(EraTwoMk6Moves.marksSynced(TonyStark.state(p)) == 2, "the HUD count is synced");
-		h.assertFalse(TonyStark.abilityReady(p, MK6, EraTwoMk6Moves.TARGETING_ID), "its 12 s cooldown runs");
-		List<LivingEntity> targets = EraTwoMk6Moves.rocketTargets(p);
-		h.assertTrue(targets.contains(left) && targets.contains(right), "the marks come first for the rockets");
-		float e0 = energy(p);
-		h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 5, false), "V fires a volley");
-		h.assertFalse(IronManComicRouter.fireForTests(p, mk6(), 5, false), "the 10-tick volley floor");
-		near(h, energy(p), e0 - EraTwoMk6Moves.ROCKETS_ENERGY, "12 a volley");
-		List<IronManMissileEntity> rockets = h.getLevel().getEntitiesOfClass(IronManMissileEntity.class, p.getBoundingBox().inflate(6.0));
-		h.assertTrue(rockets.size() == EraTwoMk6Moves.ROCKET_COUNT, "4 rockets, got " + rockets.size());
-		for (IronManMissileEntity m : rockets) {
-			h.assertTrue(m.lockedTarget() == left || m.lockedTarget() == right, "each rocket is locked to a mark");
-			h.assertTrue(m.directDamage() == EraTwoMk6Moves.ROCKET_DAMAGE, "8 each");
-		}
-		h.runAfterDelay(60, () -> {
-			near(h, lost(left), 2 * EraTwoMk6Moves.ROCKET_DAMAGE, "two rockets x 8 on one mark");
-			near(h, lost(right), 2 * EraTwoMk6Moves.ROCKET_DAMAGE, "two rockets x 8 on the other");
-			leave(h, p);
-			h.succeed();
-		});
 	}
 
 	// ================================================================== C
