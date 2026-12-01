@@ -88,6 +88,23 @@ public final class IronManFlight {
 		// (client.IronManFlightFxClient) off the synced IRON_MAN_FLYING flag, so it would only double up.
 	}
 
+	/**
+	 * Touched down: the landing slam / landing pose for a hard touchdown, the Mark 1 burst ends, the flight flag drops (every
+	 * client cuts the thrusters and plays the landing off that flag). Shared by {@link #tick} and the
+	 * {@code flight.FlightTouchdown} backstop.
+	 */
+	public static void land(ServerPlayer player) {
+		if (!isFlying(player)) {
+			return;
+		}
+		IronManLandingSlam.onLanded(player); // v0.14.27: flew into the ground hard -> slam the area
+		String suitId = IronManArmor.wornSuitId(player);
+		if (suitId != null) {
+			com.projecthero.mod.ironman.ability.IronManAbilities.endTimedFlight(player, suitId);
+		}
+		setFlying(player, false);
+	}
+
 	/** Per-tick while flying: drain energy and end conditions (the thruster FX are client-side since v0.14.21). */
 	public static void tick(ServerPlayer player) {
 		if (!isFlying(player)) {
@@ -125,9 +142,7 @@ public final class IronManFlight {
 		// take-off grace (FlightLanding) and while not rising, so the burst still launches you up off the floor and a
 		// take-off from the ground still works.
 		if (com.projecthero.mod.flight.FlightLanding.landed(player, com.projecthero.mod.flight.FlightLanding.IRON_MAN)) {
-			IronManLandingSlam.onLanded(player); // v0.14.27: flew into the ground hard -> slam the area
-			com.projecthero.mod.ironman.ability.IronManAbilities.endTimedFlight(player, suitId);
-			setFlying(player, false);
+			land(player);
 			return;
 		}
 		if (timedBurst) {

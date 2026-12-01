@@ -24,7 +24,8 @@ public final class Rebalance {
 			"projecthero.guide.shazam",
 			"projecthero.guide.spin",
 			"projecthero.guide.cyborg",
-			"projecthero.guide.max_steel");
+			"projecthero.guide.max_steel",
+			"projecthero.guide.hulk"); // v0.17.7 (user): Hulk revamp in progress
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

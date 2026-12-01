@@ -86,3 +86,16 @@ fall do not; no fall damage; the hold clears on its own and early when walking; 
 Screenshots: `docs/screenshots/v0171/landing_*.png` (harness: `scratchpad/LandingHarness.v0171.java.txt` +
 `LandingHarnessCameraMixin.v0171.java.txt`; the camera mixin keeps the player as the camera entity so the client keeps
 sending its position -- an orbit camera entity stops the real dive from ever reaching the server).
+
+## Touchdown backstop (v0.17.7)
+
+User: "when player flies into the ground they should stop flying". Every flight already ends itself on touchdown through
+`FlightLanding` (on the ground, past the 10-tick take-off grace, not rising). Client probes (self-driving, Kryptonian, Iron Man
+Mk III / Mk VI / Mk VIII / Mk IX / Hulkbuster, Silver Surfer; Sneak-down, 40 and 75 degree dives, sprint dives, 4 degree sprint
+skims) all landed on the touchdown tick, so `flight.FlightTouchdown` is a server-side backstop: any registered flight still on
+after `STUCK_TICKS` = 3 ticks standing on the ground (descending, past the grace counted from when it first saw the flight) is
+ended through that system's own landing / toggle-off path (Iron Man: `IronManFlight.land` = slam / landing pose, Mark 1 burst
+ends, thrusters cut). Hovering above the ground, skimming without touching, rising off it, creative / spectator, riding, water,
+elytra are never touched. Not registered / excluded on purpose: Sentry (its dash skims the ground), Raven meditating, the
+Surfer at Light-Speed, Doctor Fate possessed, Khaji-Da driving Blue Beetle, the held-key alien thrusts. Tests:
+`FlightTouchdownGameTests`.

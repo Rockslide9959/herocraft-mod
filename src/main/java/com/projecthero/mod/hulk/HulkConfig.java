@@ -612,11 +612,11 @@ public final class HulkConfig {
 	public static final double ARMOR_BONUS = 20.0;
 	/**
 	 * v0.16.4 (user): "at 0% rage he has 2 bars of hp and at 100% he gets 3 bars" -- 1 bar = 10 hearts = 20 HP, so the bonus on
-	 * the 20 base runs from {@link #HEALTH_BONUS_MIN} (40 HP) at 0 rage to {@link #HEALTH_BONUS} (60 HP) at 100
+	 * the 20 base runs from {@link #HEALTH_BONUS_MIN} (50 HP) at 0 rage to {@link #HEALTH_BONUS} (70 HP) at 100
 	 * ({@link #healthBonusForRage}). World Breaker (rage pinned at 100) keeps 60.
 	 */
-	public static final double HEALTH_BONUS = 40.0;
-	public static final double HEALTH_BONUS_MIN = 20.0;
+	public static final double HEALTH_BONUS = 50.0; // v0.17.7 (user): +50 at full rage (was 40)
+	public static final double HEALTH_BONUS_MIN = 30.0; // v0.17.7 (user): +30 at no rage (was 20)
 	public static final double KNOCKBACK_RESISTANCE = 0.9;
 	public static final double ARMOR_TOUGHNESS_BONUS = 8.0;
 	/** A bigger stride: steps straight up a full block. v0.16.4 (user): "give hulk a 4 blocks step assist" -- 0.6 base + 3.4 =
@@ -629,6 +629,8 @@ public final class HulkConfig {
 	public static final float REGEN_AMOUNT = 0.75f;
 	/** v0.17.7 (user): Resistance while transformed (0 = Resistance I). */
 	public static final int TRANSFORMED_RESISTANCE_LEVEL = 0;
+	/** v0.17.7 (user): Resistance while Enraged ({@link #RAGE_TIER_ENRAGED}+): 1 = Resistance II. */
+	public static final int ENRAGED_RESISTANCE_LEVEL = 1;
 	/** v0.13.14: armour worn when he changes takes this much durability and falls off. */
 	public static final int ARMOUR_TEAR_DAMAGE = 50;
 	/** v0.13.14: lava and explosions only do this fraction of their damage to the Hulk (fire, arrows and falls: none). */
