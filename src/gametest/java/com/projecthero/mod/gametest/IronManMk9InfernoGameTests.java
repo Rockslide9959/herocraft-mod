@@ -49,9 +49,9 @@ public class IronManMk9InfernoGameTests implements FabricGameTest {
 		IronManSuit s = IronManSuits.byId(MK9);
 		h.assertTrue(s != null && s == IronManSuits.MARK_9, "mark_9 is registered");
 		h.assertTrue(s.markNumber() == 9 && s.techLevel() == IronManSuits.MARK_VII.techLevel() + 1, "Mark 9, one tech tier past the Mk VIII");
-		h.assertTrue(s.maxIntegrity() > IronManSuits.MARK_VII.maxIntegrity() && s.maxIntegrity() < IronManSuits.MARK_8.maxIntegrity()
+		h.assertTrue(s.maxIntegrity() > IronManSuits.MARK_VII.maxIntegrity() /* v0.17.7 (user): the Hulkbuster dropped to 1000, below the Mk IX */
 				&& s.resistanceAmplifier() == 1 && s.mirrorsDamage(),
-				"integrity between the Mk VIII Space and the Hulkbuster, Resistance II (v0.17.7 user)");
+				"integrity above the Mk VIII Space, Resistance II (v0.17.7 user)");
 		// v0.17.7 (user): the Mk VIII Space moved to 25 / 45 with its own moveset; the Mk IX keeps the 24 / 44 they used to share
 		h.assertTrue(s.manualFlight() && s.flightNormalBps() == 15.0 && s.flightSprintBps() == 35.0, "flies 15 / 35");
 		h.assertTrue(s.energyCapacity() == 1700f && s.hasReactor(), "v0.16.7 (user): an Era II reactor (1700)");
