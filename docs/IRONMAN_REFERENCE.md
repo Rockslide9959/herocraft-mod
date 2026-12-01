@@ -4452,3 +4452,57 @@ down, please fix that".
   jumps more than 25 degrees per 5 degrees of pitch from level to vertical, straight up upright, slow sink / hover / level no
   path, flare still wins, the 5-argument lean unchanged). Films (harness `scratchpad/IronManDiveHandsHarness.v0177.java.txt`,
   `im_dive_hands_harness.js install [--before]`, `im_dive_hands_films.js`) in `docs/screenshots/v0177/im_icons_hands_dive/`.
+
+## v0.17.7 -- Micro-Repeaters round 2: slower build, picker, sentry calls, distance cost / ETA (user)
+
+User: "make the micro thruster suitup slower, it should also open a menu to choose a suit to call, should also be able to call suits
+that are in sentry mode, it should drain energy based on how far the suit was called from and also take longer to reach you based on
+how far you are from the suit ..."
+
+* **Slower** (`MicroRepeaterSchedule`): step-off 24 -> 36 ticks (walk 14 -> 22), arrival gap 5 -> 9, latch 3 -> 5, unfold 15 -> 28, visible
+  flight 16 + 0.6 / block in 24..56 (was 10 + 0.5 in 14..30). A suit next to you takes ~10 s.
+* **Source kinds** (`State.kind`): `KIND_PLATFORM` (walks off its pad), `KIND_SENTRY` (a standing sentry powers up -- small lift and
+  shiver -- and comes apart where it stands), `KIND_FAR` (more than 64 blocks, or not entity-ticking: the parts travel unseen for
+  `travelTicks` = 0.45 / block beyond the 28-block far origin, at most 600 = 30 s, then come in from the source's bearing). The State
+  codec gained `kind` / `travel` (optional, so an old saved call still loads); `stepOff()` is now `kind != FAR`.
+* **Unloaded platforms** with the repeaters on skip the old courier travel wait: `callFromPlatform` loads the pad through
+  `IronManChunkTickets.loadPlatform` and starts the call at once -- the travel time lives in the timetable (one ETA, shown up front).
+* **Energy by distance** (`MicroRepeaterSchedule.costFraction`, `MicroRepeaterCall.costFraction / refuseLowPower`): 3 % + 1 % per 40
+  blocks of the called suit's capacity, at most 30 %, taken when the call starts (replaces the Mk VIII's flat 10 % for these calls). A
+  suit that cannot pay stays where it is: `message.projecthero.micro_repeaters.low_power`. The start line is now
+  `...incoming_eta` (distance, seconds, cost).
+* **Sentry calls** (`MicroRepeaterCall.sentries / sentryCallable / callSentry`): your own whole, idle, un-crated, un-wrecked Mk VI+
+  sentries in loaded chunks of your dimension, youngest first. `packIntoCrate()` hands over the four stamped stacks (reactor charge +
+  integrity) and removes the sentry, so there is never a copy left behind.
+* **Picker** (`IronManSuitCall.repeaterOptions / openRepeaterMenu`, `IronManSuitListPayload.SOURCE_SENTRY` = 3): racked (loaded or
+  registry), sentry and carried suits. Cards: location line `screen.projecthero.suit_call.repeater_where` ("Rack 42m 9s" / "Sentry
+  ..."; gold for a sentry), the trip's cost in orange beside the energy % (`-5%`), and a card that cannot pay is greyed with
+  `repeater_low_power` ("Needs 12% power"). ETA = `MicroRepeaterSchedule.etaTicks` (same timetable as the server).
+* **Keys** (`IronManSuitCall.repeaterKey`, run first from `unsuitedC` and from `IronManAbilityManager` before the Centurion sentry keys),
+  unsuited with the repeaters worn:
+  * **Shift+C** = the picker, always (a suit out on sentry duty or not).
+  * **C** = the Hulkbuster Uplink (unchanged) -> else the sentry you last stepped out of comes back as twelve parts -> else a carried suit
+    goes on (unchanged) -> else (everything racked) the picker.
+  * Mid-call, C / Shift+C do nothing. Without the repeaters every C behaves as before.
+  * **Coexistence:** suited keys are untouched (hold C Reactor Overload, Shift + hold C Sentry Mode, the kits). With the repeaters on, the
+    unsuited sentry keys move off C: a sentry's mode is cycled with Sneak + right-click on it, and its plain right-click still lets you
+    walk back in. A platform mid stow / intake / fold is skipped (`applies`), an active call or suit-up blocks a second one, the Hulkbuster
+    keeps Veronica.
+* **Tests** (`IronManMicroRepeaterGameTests`, 11): + `distanceSetsTheCostTheTravelAndTheEta` (3 % / 13 % / cap, travel steps, ETA grows
+  with distance and is over 7 s next to you, 2 % power refused, text widths), `cCallsTheSentryYouSteppedOutOfBackInTwelveParts` (picker
+  lists sentry + rack, Shift+C calls nothing, C calls the sentry, sentry gone, 4 pieces, integrity kept, the racked suit untouched),
+  `cWithEverySuitRackedOpensThePicker`.
+* **Folded panels, not cubes** (user: "I dont want the suit pieces to fold into cubes, it should basically segment itself into the
+  different parts and then fold into the flat suit model faces, give it slight width just for realism and then those pieces fly to the
+  correct part of where it would show up on the players body ... and then the armour should fold out and build itself onto the
+  player"). `MicroRepeaterClient`: every part has a main face (`mainFace`: helmet back, faceplate front, chest front, back, shoulder
+  top, gauntlet / hip outer side, boot heel). `drawFolded(f)` draws the part at fold `f`: 0 = all its plates in place, 1 = only the
+  main face's plates plus a 1.1 px backing (back + four edges, the face's own texels, shaded) -- the flat panel. At the burst
+  (`STEP_WALK`) each part appears whole where it was on the standing suit and folds flat over `FOLD_TICKS` (10) while drifting out;
+  it hovers until its turn, then flies to its main face's spot on the posed body (`recordModelPoints` now stores the face centre and
+  the bone's rotation), its rotation slerping from the suit's to the body part's (`frameRot` = entity turn * model flip * bone) with a
+  tumble that dies out, so it lands exactly in place; then the other plates fold out of it in the sweep order (`pl.main` plates stay
+  put). The faceplate lands flat over the face with a small settle (no 112-degree visor swing any more) and the eyes light. The old
+  cube (`drawCube`) is no longer drawn.
+* **Films:** `docs/screenshots/v0177/micro_repeaters/` -- `picker_*`, `still_picker.png`, `mark_vii_sentry_recall`, `mark_6_far200` and
+  the slower `mark_6_side / front / threequarter / gauntlet / fp`.

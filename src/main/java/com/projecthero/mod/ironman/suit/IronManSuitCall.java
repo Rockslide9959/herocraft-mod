@@ -132,11 +132,13 @@ public final class IronManSuitCall {
 	 */
 	public static void unsuitedC(ServerPlayer player) {
 		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
-		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player)
-				|| repeaterCall(player))) {
+		if (repeaterKey(player)) {
+			return; // v0.17.7 (user): the Micro-Repeaters own unsuited C / Shift+C
+		}
+		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player))) {
 			return;
 		}
-		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player) || com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)) {
 			openMenu(player);
 		}
 	}
@@ -601,6 +603,16 @@ public final class IronManSuitCall {
 			sendBack(player, suitId); // v0.14.27: carried pieces home to a platform
 			return;
 		}
+		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
+			// v0.17.7 (user): a Micro-Repeaters pick -- that suit's youngest sentry comes back as twelve parts
+			for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : MicroRepeaterCall.sentries(player)) {
+				if (s.suitId().equals(suitId)) {
+					MicroRepeaterCall.callSentry(player, s);
+					return;
+				}
+			}
+			return;
+		}
 		if (suit == null || IronManArmor.wearingAnyIronMan(player) || IronManSuitUpManager.inTransition(player)) {
 			return;
 		}
@@ -773,6 +785,14 @@ public final class IronManSuitCall {
 		//    the platform until it actually launches, so a restart mid-wait loses nothing.
 		Optional<StarkPlatformRegistry.Entry> entry =
 				registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
+		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)) {
+			// v0.17.7 (user): the Micro-Repeaters own the travel time (by distance, in their timetable) -- load the platform now
+			IronManSuitPlatformBlockEntity far = IronManChunkTickets.loadPlatform(level, entry.get().blockPos());
+			if (far != null && MicroRepeaterCall.applies(player, suit, far)) {
+				MicroRepeaterCall.start(player, suit, far, false);
+				return;
+			}
+		}
 		if (entry.isPresent()) {
 			if (IronManMark8Call.applies(player, suit)
 					&& IronManMark8Call.refuseLowEnergy(player, suit, entry.get().suitEnergy())) {
@@ -939,14 +959,78 @@ public final class IronManSuitCall {
 	 * true with the repeaters on (a refusal says why), so C does nothing else; false without them.
 	 */
 	public static boolean repeaterCall(ServerPlayer player) {
-		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+		return repeaterKey(player);
+	}
+
+	/**
+	 * v0.17.7 (user): unsuited C / Shift+C with the Micro-Repeaters worn. False (the key does its usual thing) without them.
+	 * <ul>
+	 *   <li>Shift+C: the picker, always -- even with a suit out in Sentry Mode, so another one can be called;</li>
+	 *   <li>C: the Hulkbuster Uplink first (unchanged), then the suit you last stepped out of into Sentry Mode comes straight
+	 *       back as twelve parts; else a suit carried in the pack goes on (unchanged); else -- every suit on its platform -- the
+	 *       picker.</li>
+	 * </ul>
+	 * (A sentry's mode cycling stays on Sneak + right-click on it, walking back in on its plain right-click.)
+	 */
+	public static boolean repeaterKey(ServerPlayer player) {
+		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) || !TonyStark.hasPower(player)
+				|| IronManArmor.wearingAnyIronMan(player)) {
 			return false;
 		}
-		if (!callBest(player) && gather(player).isEmpty()) {
+		if (MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
+			return true; // a call (or another suit-up) is already under way
+		}
+		if (player.isShiftKeyDown()) {
+			openRepeaterMenu(player);
+			return true;
+		}
+		if (PortableDeploy.deployFromC(player)) {
+			return true;
+		}
+		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);
+		if (!out.isEmpty()) {
+			MicroRepeaterCall.callSentry(player, out.get(0)); // refusals say why (low power)
+			return true;
+		}
+		if (autoEquipInventorySuit(player)) {
+			return true;
+		}
+		openRepeaterMenu(player);
+		return true;
+	}
+
+	/**
+	 * v0.17.7 (user): the Micro-Repeaters picker -- every Mk VI+ suit you could call: racked on your platforms (loaded or not) and
+	 * standing in Sentry Mode, each with its distance (the screen shows its ETA and energy cost from that); carried suits too.
+	 */
+	public static List<IronManSuitListPayload.Option> repeaterOptions(ServerPlayer player) {
+		List<IronManSuitListPayload.Option> out = new ArrayList<>();
+		for (IronManSuitListPayload.Option o : gather(player)) {
+			if (MicroRepeaterCall.callable(o.suitId()) || o.source() == IronManSuitListPayload.SOURCE_INVENTORY) {
+				out.add(o);
+			}
+		}
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : MicroRepeaterCall.sentries(player)) {
+			if (!seen.add(s.suitId())) {
+				continue; // one card per suit (the youngest sentry)
+			}
+			IronManSuit suit = s.suit();
+			out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
+					s.reactorCharge() / Math.max(1f, suit.energyCapacity()), s.integrity() / IronManEnergy.maxIntegrity(s.suitId()),
+					(int) s.position().distanceTo(player.position())));
+		}
+		return out;
+	}
+
+	public static void openRepeaterMenu(ServerPlayer player) {
+		List<IronManSuitListPayload.Option> options = repeaterOptions(player);
+		if (options.isEmpty()) {
 			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.none")
 					.withStyle(ChatFormatting.RED), true);
+			return;
 		}
-		return true;
+		ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
 	}
 
 	public static boolean braceletCall(ServerPlayer player) {

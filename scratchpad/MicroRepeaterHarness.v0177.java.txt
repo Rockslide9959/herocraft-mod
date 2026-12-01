@@ -77,7 +77,7 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(MicroRepeaterHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(600_000L);
+				Thread.sleep(900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -249,21 +249,140 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		});
 		at(t + 8, camera);
 		at(t + 14, () -> server(mc, p -> call(p, suit, far)));
-		int len = 175;
+		int len = far ? 300 : 235;
 		film(mc, suit + "_" + view + (far ? "_far" : ""), t + 12, t + 14 + len);
 		return t + 14 + len + 12;
+	}
+
+	/** A second platform 200 blocks out along +z, holding {@code suit} (the far call). */
+	private static void farRack(ServerPlayer p, String suit) {
+		ServerLevel level = p.serverLevel();
+		BlockPos far = base.offset(0, 0, 200);
+		level.getChunk(far);
+		level.setBlockAndUpdate(far, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
+				.setValue(IronManSuitPlatformBlock.FACING, Direction.NORTH));
+		if (level.getBlockEntity(far) instanceof IronManSuitPlatformBlockEntity be) {
+			be.bindTo(p.getUUID());
+			be.takeAllPieces();
+			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+				be.store(new ItemStack(IronManItems.armor(suit, t)));
+			}
+		}
+		IronManSuitPlatformBlockEntity near = platform(p);
+		if (near != null) {
+			near.takeAllPieces(); // only the far one holds the suit
+		}
+	}
+
+	/** The far call: the suit 200 blocks away travels unseen, then its parts come in from that side. */
+	private static int farRun(Minecraft mc, int t, String suit) {
+		at(t, () -> {
+			pitch = 10f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> {
+				ready(p, suit);
+				farRack(p, suit);
+			});
+		});
+		at(t + 8, () -> camFixed(-5.5, 2.2, -3.0, 0.0, 1.4, 6.0));
+		at(t + 14, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+			var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+			System.out.println("[HARNESS] far call: " + (st == null ? "NOT STARTED" : "travel " + st.travel() + " total " + st.timing().total()));
+		}));
+		film(mc, suit + "_far200", t + 12, t + 14 + 330);
+		return t + 14 + 342;
+	}
+
+	/** Step out into Sentry Mode, walk off, then plain C calls that sentry back as twelve parts. */
+	private static int sentryRun(Minecraft mc, int t, String suit) {
+		at(t, () -> {
+			pitch = 10f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> {
+				ready(p, suit);
+				IronManSuitPlatformBlockEntity be = platform(p);
+				if (be != null) {
+					be.takeAllPieces();
+				}
+				for (ArmorItem.Type ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+					p.setItemSlot(p.getEquipmentSlotForItem(new ItemStack(IronManItems.armor(suit, ty))),
+							new ItemStack(IronManItems.armor(suit, ty)));
+				}
+				TonyStark.setActiveSuit(p, suit);
+				IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 3.5, 0f, pitch);
+			});
+		});
+		at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] sentry: "
+				+ (com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p) != null))));
+		at(t + 30, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 1.5, 0f, pitch)));
+		at(t + 32, () -> camFixed(-5.0, 1.9, 1.5, 0.0, 1.0, 1.0));
+		at(t + 70, () -> server(mc, p -> System.out.println("[HARNESS] C: " + com.projecthero.mod.ironman.suit.IronManSuitCall.repeaterKey(p)
+				+ " active " + com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(p))));
+		film(mc, suit + "_sentry_recall", t + 8, t + 70 + 230);
+		return t + 70 + 242;
+	}
+
+	/** The picker: one suit racked here, one 200 blocks away, one in Sentry Mode -- Shift+C opens it. */
+	private static int pickerRun(Minecraft mc, int t) {
+		at(t, () -> {
+			pitch = 10f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> {
+				ready(p, "mark_6");
+				farRack(p, "mark_9");
+				IronManSuitPlatformBlockEntity be = platform(p);
+				if (be != null) {
+					for (ArmorItem.Type ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+						be.store(new ItemStack(IronManItems.armor("mark_6", ty)));
+					}
+				}
+				for (ArmorItem.Type ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+					ItemStack s = new ItemStack(IronManItems.armor("mark_vii", ty));
+					p.setItemSlot(p.getEquipmentSlotForItem(s), s);
+				}
+				TonyStark.setActiveSuit(p, "mark_vii");
+				IronManEnergy.setEnergy(p, "mark_vii", IronManEnergy.capacity("mark_vii") * 0.6f);
+				com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+			});
+		});
+		at(t + 12, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 2.5, 0f, pitch)));
+		at(t + 60, () -> {
+			camPose = null;
+			camAbs = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				p.setShiftKeyDown(true);
+				System.out.println("[HARNESS] shift+C: " + com.projecthero.mod.ironman.suit.IronManSuitCall.repeaterKey(p));
+				p.setShiftKeyDown(false);
+			});
+		});
+		film(mc, "picker", t + 70, t + 100);
+		at(t + 106, () -> {
+			if (mc.screen != null) {
+				mc.screen.onClose();
+			}
+		});
+		at(t + 100, () -> shot(mc, "mr_still_picker"));
+		return t + 120;
 	}
 
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
 		int t = 0;
+		t = pickerRun(mc, t);
+		t = sentryRun(mc, t, "mark_vii");
+		t = farRun(mc, t, "mark_6");
 		t = run(mc, t, "mark_6", "side", false);
 		t = run(mc, t, "mark_6", "front", false);
 		t = run(mc, t, "mark_6", "threequarter", false);
 		t = run(mc, t, "mark_6", "gauntlet", false);
 		t = run(mc, t, "mark_6", "fp", false);
-		t = run(mc, t, "mark_2", "threequarter", false);
-		t = run(mc, t, "mark_9", "back", true);
 		final int s = t;
 		at(s, () -> {
 			System.out.println("[HARNESS] done");
@@ -300,7 +419,8 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		}
 		face(mc);
 		// stray keyboard input into the window (chat, the pause menu) must not cover a film or pause the world
-		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)) {
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
+				&& !(mc.screen instanceof com.projecthero.mod.client.gui.IronManSuitCallScreen)) {
 			mc.setScreen(null);
 		}
 		int s = t - 160;
