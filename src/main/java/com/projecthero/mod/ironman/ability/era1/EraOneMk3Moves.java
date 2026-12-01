@@ -1607,7 +1607,11 @@ public final class EraOneMk3Moves {
 			s.diving = false;
 			s.strikePhase = 0;
 			s.unibeamStart = 0L;
-			s.oilHeld = false;
+			// v0.17.7 (user) the unified kit: another suit with the Oil Slick on its wheel sprays from this same state (IronManArmoury)
+			ArmourySpec.Spec other = ArmourySpec.of(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+			if (other == null || !other.has(ArmourySpec.W_OIL)) {
+				s.oilHeld = false;
+			}
 			s.tapStart = 0L;
 			s.ramming = false;
 			s.cHeld = false;
