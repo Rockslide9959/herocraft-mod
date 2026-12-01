@@ -116,6 +116,76 @@ public final class MicroRepeaterSchedule {
 		return rest.toArray(new Part[0]);
 	}
 
+	// ------------------------------------------------------------------ v0.17.7 (user): situational order
+
+	/**
+	 * What the wearer is doing when the parts come in (user: "if player is in combat then maybe the chestplate for more protection or
+	 * the gauntlets first to shoot repulsor blasts, if player is falling then the gauntlets and boots first so that the player can start
+	 * flying"). Higher = more urgent; a call only ever escalates (it never drops back to calm mid-way).
+	 */
+	public static final int CALM = 0, COMBAT = 1, UNDERWATER = 2, FALLING = 3;
+	/** A call started while falling rushes: the suit bursts at once (no walk) and the parts arrive this many ticks apart. */
+	public static final int RUSH_GAP = 3, RUSH_STEP_OFF = 8;
+
+	/**
+	 * The arrival order for {@code situation} (the faceplate always last). {@code seed} only picks which side leads.
+	 * <ul>
+	 *   <li>calm: bottom up -- boots, hips, chest, back, shoulders, gauntlets, helmet;</li>
+	 *   <li>combat: chest and back first (protection), then the gauntlets (repulsors), shoulders, helmet, hips, boots;</li>
+	 *   <li>falling: boots (hover / flight) and gauntlets first, then chest, back, hips, shoulders, helmet;</li>
+	 *   <li>underwater: the helmet first (air), then chest, back, gauntlets, shoulders, hips, boots.</li>
+	 * </ul>
+	 */
+	public static Part[] situationalOrder(int situation, long seed) {
+		boolean rightFirst = (seed & 1L) == 0L;
+		Part b1 = rightFirst ? Part.RIGHT_BOOT : Part.LEFT_BOOT, b2 = rightFirst ? Part.LEFT_BOOT : Part.RIGHT_BOOT;
+		Part h1 = rightFirst ? Part.RIGHT_HIP : Part.LEFT_HIP, h2 = rightFirst ? Part.LEFT_HIP : Part.RIGHT_HIP;
+		Part s1 = rightFirst ? Part.RIGHT_SHOULDER : Part.LEFT_SHOULDER, s2 = rightFirst ? Part.LEFT_SHOULDER : Part.RIGHT_SHOULDER;
+		Part g1 = rightFirst ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET, g2 = rightFirst ? Part.LEFT_GAUNTLET : Part.RIGHT_GAUNTLET;
+		return switch (situation) {
+			case COMBAT -> new Part[] { Part.CHEST, Part.BACK, g1, g2, s1, s2, Part.HELMET, h1, h2, b1, b2, Part.FACEPLATE };
+			case FALLING -> new Part[] { b1, b2, g1, g2, Part.CHEST, Part.BACK, h1, h2, s1, s2, Part.HELMET, Part.FACEPLATE };
+			case UNDERWATER -> new Part[] { Part.HELMET, Part.CHEST, Part.BACK, g1, g2, s1, s2, h1, h2, b1, b2, Part.FACEPLATE };
+			default -> new Part[] { b1, b2, h1, h2, Part.CHEST, Part.BACK, s1, s2, g1, g2, Part.HELMET, Part.FACEPLATE };
+		};
+	}
+
+	/**
+	 * Re-plan for a new situation mid-call: the parts that have already left keep their places at the front, the rest follow in the
+	 * new situation's order (so the timing of anything already in the air never changes).
+	 */
+	public static Part[] reorder(Part[] current, java.util.Set<Part> launched, int situation, long seed) {
+		List<Part> out = new ArrayList<>();
+		for (Part p : current) {
+			if (launched.contains(p)) {
+				out.add(p);
+			}
+		}
+		for (Part p : situationalOrder(situation, seed)) {
+			if (!out.contains(p)) {
+				out.add(p);
+			}
+		}
+		return out.toArray(new Part[0]);
+	}
+
+	/** Four bits a part, the first part in the lowest bits (48 bits for the twelve). */
+	public static long pack(Part[] order) {
+		long v = 0L;
+		for (int i = 0; i < order.length; i++) {
+			v |= ((long) order[i].ordinal()) << (4 * i);
+		}
+		return v;
+	}
+
+	public static Part[] unpack(long v) {
+		Part[] out = new Part[COUNT];
+		for (int i = 0; i < COUNT; i++) {
+			out[i] = PARTS[(int) ((v >>> (4 * i)) & 0xF) % COUNT];
+		}
+		return out;
+	}
+
 	/** One call's resolved timetable. */
 	public static final class Timing {
 		private final Part[] order;
@@ -132,16 +202,33 @@ public final class MicroRepeaterSchedule {
 		}
 
 		public Timing(long seed, int flight, int kind, int travel) {
-			this.order = MicroRepeaterSchedule.order(seed);
+			this(MicroRepeaterSchedule.order(seed), flight, kind, travel, false);
+		}
+
+		/** Ticks the suit walks off its pad before it comes apart (0 for a sentry's burst in place / a rush). */
+		public final int walk;
+		/** Ticks from the call to the burst (the step-off). */
+		public final int stepOffTicks;
+		/** Ticks between arrivals. */
+		public final int gap;
+		public final boolean rush;
+
+		/** {@code rush}: called while falling -- the suit bursts at once and the parts come {@link #RUSH_GAP} apart. */
+		public Timing(Part[] order, int flight, int kind, int travel, boolean rush) {
+			this.order = order.clone();
 			this.flight = flight;
 			this.kind = kind;
 			this.stepOff = kind != KIND_FAR;
 			this.travel = Math.max(0, travel);
-			int base = (stepOff ? STEP_OFF_TICKS : 0) + this.travel + flight;
+			this.rush = rush;
+			this.walk = rush || kind == KIND_SENTRY ? (rush ? 0 : STEP_WALK) : STEP_WALK;
+			this.stepOffTicks = rush ? RUSH_STEP_OFF : STEP_OFF_TICKS;
+			this.gap = rush ? RUSH_GAP : ARRIVAL_GAP;
+			int base = (stepOff ? stepOffTicks : 0) + this.travel + flight;
 			for (int i = 0; i < COUNT; i++) {
 				Part p = order[i];
 				rank[p.ordinal()] = i;
-				int at = base + i * ARRIVAL_GAP;
+				int at = base + i * gap;
 				if (p == Part.FACEPLATE) {
 					at = Math.max(at, arrive[Part.HELMET.ordinal()] + BUILD_TICKS + FACEPLATE_AFTER_SHELL);
 				}

@@ -90,6 +90,8 @@ public final class MicroRepeaterClient {
 		WorldRenderEvents.AFTER_ENTITIES.register(MicroRepeaterClient::renderWorld);
 		ClientTickEvents.END_CLIENT_TICK.register(MicroRepeaterClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> clear());
+		// v0.17.7 (user): what the parts that have landed already give you, while the rest come in
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(MicroRepeaterClient::renderHud);
 		// first person: the real body is drawn during the call, so your own arms / legs are seen building on
 		com.projecthero.mod.client.fpbody.FirstPersonBody.register(MicroRepeaterCall::active);
 	}
@@ -904,7 +906,8 @@ public final class MicroRepeaterClient {
 		}
 		BlockPos pad = st.platform().get();
 		Vec3 from = new Vec3(pad.getX() + 0.5, o.y, pad.getZ() + 0.5);
-		float w = smooth(age / MicroRepeaterSchedule.STEP_WALK);
+		int walk = st.timing().walk;
+		float w = walk <= 0 ? 1f : smooth(age / walk);
 		return from.lerp(o, w);
 	}
 
@@ -927,15 +930,15 @@ public final class MicroRepeaterClient {
 		Quaternionf startRot;
 		float startScale;
 		if (st.stepOff()) {
-			if (age < MicroRepeaterSchedule.STEP_WALK) {
+			if (age < t.walk) {
 				return null; // still part of the walking / standing suit
 			}
-			Vec3 feet = standFeet(st, MicroRepeaterSchedule.STEP_WALK);
+			Vec3 feet = standFeet(st, t.walk);
 			Vec3 spot = toWorld(feet, st.facingYaw(), restPoint(p, IronManSkinSuits.slim(player)), 1f);
 			Vec3 out = spot.subtract(feet.add(0, 1.0, 0));
 			out = out.lengthSqr() < 1e-4 ? new Vec3(0, 0.3, 0) : out.normalize();
-			float burst = smooth((age - MicroRepeaterSchedule.STEP_WALK) / (MicroRepeaterSchedule.STEP_OFF_TICKS - MicroRepeaterSchedule.STEP_WALK));
-			float fold = smooth((age - MicroRepeaterSchedule.STEP_WALK) / FOLD_TICKS);
+			float burst = smooth((age - t.walk) / Math.max(1f, t.stepOffTicks - t.walk));
+			float fold = smooth((age - t.walk) / FOLD_TICKS);
 			start = spot.add(out.scale(0.5 * burst)).add(0, 0.3 * burst, 0);
 			startRot = frameRot(st.facingYaw(), new Quaternionf());
 			startScale = 1f;
@@ -987,7 +990,7 @@ public final class MicroRepeaterClient {
 			MicroRepeaterCall.State st = l.state();
 			boolean slim = IronManSkinSuits.slim(player);
 			// 1. the suit walking off its pad (a sentry stands where it is) -- until it segments
-			if (st.stepOff() && l.age() < MicroRepeaterSchedule.STEP_WALK
+			if (st.stepOff() && l.age() < l.timing().walk
 					&& level.isLoaded(st.platform().isPresent() ? st.platform().get() : BlockPos.containing(st.origin()))) {
 				drawStand(pose, buffers, cam, l, partial);
 			}
@@ -1071,6 +1074,7 @@ public final class MicroRepeaterClient {
 		if (level == null || mc.isPaused()) {
 			return;
 		}
+		hover(mc);
 		for (AbstractClientPlayer player : level.players()) {
 			Live l = live(player, 0f);
 			if (l == null) {
@@ -1088,6 +1092,77 @@ public final class MicroRepeaterClient {
 				if (((long) l.age() + p.ordinal()) % 3 == 0) {
 					level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 0, 0, 0);
 				}
+			}
+		}
+	}
+
+	// ======================================================================== v0.17.7 (user): early abilities, client side
+
+	/**
+	 * Both boots built on mid-call and you are in the air: the boot thrusters hold you up -- the fall stops at a slow sink, Jump climbs
+	 * (the server keeps your fall distance at 0). Your own movement only (the server cannot steer a player smoothly).
+	 */
+	private static void hover(Minecraft mc) {
+		var p = mc.player;
+		if (p == null || p.onGround() || p.isInWater() || p.getAbilities().flying || !MicroRepeaterCall.bootsOnline(p)) {
+			return;
+		}
+		Vec3 v = p.getDeltaMovement();
+		double vy = mc.options.keyJump.isDown() ? Math.min(0.32, Math.max(v.y, 0.0) + 0.09) : Math.max(v.y * 0.55, -0.05);
+		p.setDeltaMovement(v.x * 0.96, vy, v.z * 0.96);
+		if (p.tickCount % 2 == 0) {
+			for (int s = -1; s <= 1; s += 2) {
+				double a = Math.toRadians(p.yBodyRot), ox = Math.cos(a) * 0.12 * s, oz = Math.sin(a) * 0.12 * s;
+				p.level().addParticle(ParticleTypes.ELECTRIC_SPARK, p.getX() + ox, p.getY() - 0.05, p.getZ() + oz, 0, -0.15, 0);
+			}
+		}
+	}
+
+	/** The lines of what is already online (lang keys), in the order they are shown. */
+	public static List<String> onlineKeys(Player p) {
+		List<String> out = new ArrayList<>();
+		if (MicroRepeaterCall.gauntletsOnline(p)) {
+			out.add("hud.projecthero.micro_repeaters.gauntlets");
+		}
+		if (MicroRepeaterCall.bootsOnline(p)) {
+			out.add("hud.projecthero.micro_repeaters.boots");
+		}
+		if (MicroRepeaterCall.chestOnline(p)) {
+			out.add("hud.projecthero.micro_repeaters.chest");
+		}
+		if (MicroRepeaterCall.helmetOnline(p)) {
+			out.add("hud.projecthero.micro_repeaters.helmet");
+		}
+		return out;
+	}
+
+	/** A small list under the crosshair's left: the call's situation, then each system that is online. */
+	private static void renderHud(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.options.hideGui || mc.screen != null) {
+			return;
+		}
+		MicroRepeaterCall.State st = MicroRepeaterCall.state(mc.player);
+		if (st == null) {
+			return;
+		}
+		var font = mc.font;
+		int x = 6, y = g.guiHeight() / 2 - 20, w = Math.min(150, g.guiWidth() / 3);
+		String head = net.minecraft.network.chat.Component.translatable("hud.projecthero.micro_repeaters.situation."
+				+ switch (st.situation()) {
+					case MicroRepeaterSchedule.COMBAT -> "combat";
+					case MicroRepeaterSchedule.FALLING -> "falling";
+					case MicroRepeaterSchedule.UNDERWATER -> "underwater";
+					default -> "calm";
+				}).getString();
+		g.drawString(font, com.projecthero.mod.client.gui.IronManGui.fit(font, head, w), x, y, 0xFFFFC94A, true);
+		y += 11;
+		for (String key : onlineKeys(mc.player)) {
+			String line = net.minecraft.network.chat.Component.translatable(key,
+					com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[0].getTranslatedKeyMessage()).getString();
+			for (var seq : font.split(net.minecraft.network.chat.Component.literal(line), w)) {
+				g.drawString(font, seq, x, y, 0xFF7FE6FF, true);
+				y += 10;
 			}
 		}
 	}
