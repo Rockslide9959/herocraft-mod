@@ -620,7 +620,7 @@ public final class MicroRepeaterClient {
 	/** The folded panel's depth (px): "slight width, just for realism". */
 	private static final float THICK = 1.1f;
 	/** Ticks the parts take to fold flat after the suit comes apart. */
-	private static final float FOLD_TICKS = 10f;
+	private static final float FOLD_TICKS = 7f; // inside the 10-tick burst window (STEP_WALK..STEP_OFF_TICKS)
 
 	/**
 	 * Part {@code p} at fold {@code f} (pose = its bone frame): 0 = built on (every plate in place), 1 = folded flat -- only its main

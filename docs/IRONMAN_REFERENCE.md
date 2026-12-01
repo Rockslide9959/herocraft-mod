@@ -4663,3 +4663,8 @@ brace-or-sentry test removed), `IronManSentryV0159GameTests` (Sentry by Shift + 
 * **Integrity on replacement** (user): none, unless the suit is under 15% (`LOW_INTEGRITY_HEAL`); then the new part adds its whole pool (helmet 300, chest 800, arm / leg 350), capped at the max.
 * **No passive integrity regen on any suit** (user): `IronManSuit.selfRepairPerSecond()` returns 0 (the Mk VII / VIII / IX had 8 / 15 / 12 a second out of combat). Integrity only comes back on a Suit Platform / Gantry, iron on a standing suit, or the Hulkbuster rule above. Texts and tests updated.
 * **C layout**: tap C = the Chest Mega-Beam (the damage move, 54), hold C = Reactor Overload, Shift+C = climb out (the user's "give shift+C a damage move" read as tap C, which already is one).
+
+* **Speed restored** (user: "put it back to its original speed please, its kinda too slow now"): the build-on timings are back to the
+  first version -- step-off 24 (walk 14), arrival gap 5, latch 3, unfold 15, visible flight 10 + 0.5 / block in 14..30 -- and the
+  fold-flat at the burst is 7 ticks. Everything else from round 2 stays (picker, sentry calls, distance cost, the unseen far travel
+  0.45 ticks / block and its ETA). A suit next to you is about 5-6 s again.

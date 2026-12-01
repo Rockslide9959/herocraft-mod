@@ -377,7 +377,10 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		int near = MicroRepeaterSchedule.etaTicks(false, 6), mid = MicroRepeaterSchedule.etaTicks(false, 300),
 				far = MicroRepeaterSchedule.etaTicks(false, 2000);
 		h.assertTrue(near < mid && mid < far, "the further the suit, the longer it takes: " + near + " / " + mid + " / " + far);
-		h.assertTrue(near >= 150, "slower build: even a suit next to you takes over 7 s (" + near + ")");
+		h.assertTrue(near >= 90 && near <= 140, "the first version's speed: a suit next to you takes about 5-6 s (" + near + ")");
+		h.assertTrue(MicroRepeaterSchedule.ARRIVAL_GAP == 5 && MicroRepeaterSchedule.LATCH_TICKS == 3 && MicroRepeaterSchedule.UNFOLD_TICKS == 15
+				&& MicroRepeaterSchedule.STEP_OFF_TICKS == 24 && MicroRepeaterSchedule.flightTicks(0) == 14 && MicroRepeaterSchedule.flightTicks(100) == 30,
+				"step sizes back to the first version (gap 5, latch 3, unfold 15, step-off 24, flight 10 + 0.5/block in 14..30)");
 		// step sizes, not totals
 		h.assertTrue(MicroRepeaterSchedule.etaTicks(false, 1028) - MicroRepeaterSchedule.etaTicks(false, 1008) == 9,
 				"20 more blocks far away = 9 more ticks");
