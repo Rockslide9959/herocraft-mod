@@ -86,6 +86,15 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	/** MODE_PART: in from the sky over 2 s, hovering this high over the suit. */
 	public static final int PART_ARRIVE = 40;
 	public static final double PART_HOVER_UP = 6.0;
+	/**
+	 * v0.17.7 (user: "using the uplink again calls in the pod to bring away the suit"): MODE_RECALL -- a pod comes down over the
+	 * empty standing suit (in {@link #RECALL_ARRIVE}), hovers {@link #RECALL_HOVER_UP} up, draws it up into its hatch over
+	 * {@link #RECALL_LIFT_TICKS} and takes it back to orbit.
+	 */
+	public static final int MODE_RECALL = 3;
+	public static final int RECALL_ARRIVE = 50;
+	public static final double RECALL_HOVER_UP = 6.0;
+	public static final int RECALL_LIFT_TICKS = 30;
 
 	public static final int ARRIVE_TICKS = 60;
 	public static final int REPAIR_TICKS = 160;
@@ -186,11 +195,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 
 	/** When it starts to leave. */
 	public int departAt() {
-		return mode() == MODE_BUILD ? BUILD_DONE + 4 : mode() == MODE_PART ? com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(part()) + 4 : ARRIVE_TICKS + REPAIR_TICKS + 6;
+		return mode() == MODE_RECALL ? RECALL_ARRIVE + RECALL_LIFT_TICKS + 8 : mode() == MODE_BUILD ? BUILD_DONE + 4 : mode() == MODE_PART ? com.projecthero.mod.ironman.HulkbusterPlateSchedule.partDone(part()) + 4 : ARRIVE_TICKS + REPAIR_TICKS + 6;
 	}
 
 	public int arriveTicks() {
-		return mode() == MODE_BUILD ? BUILD_ARRIVE : mode() == MODE_PART ? PART_ARRIVE : ARRIVE_TICKS;
+		return mode() == MODE_BUILD ? BUILD_ARRIVE : mode() == MODE_PART ? PART_ARRIVE : mode() == MODE_RECALL ? RECALL_ARRIVE : ARRIVE_TICKS;
 	}
 
 	/** Where the pod is at {@code age}: in from the sky (eased out), hovering with a slow bob, then climbing away. */
@@ -416,7 +425,8 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		pod.entityData.set(HOLD, new Vector3f((float) hold.x, (float) hold.y, (float) hold.z));
 		pod.entityData.set(FROM, new Vector3f((float) from.x, (float) from.y, (float) from.z));
 		pod.entityData.set(BUILD_YAW, yaw);
-		pod.wasFlying = true;
+		// v0.17.7: only a call made in the air lets you go flying at the end (the ground call keeps you standing -- it used to always fly)
+		pod.wasFlying = IronManFlight.isFlying(p) || com.projecthero.mod.ironman.item.HulkbusterUplinkItem.airborne(p);
 		pod.start(level, from, yaw);
 		if (IronManFlight.isFlying(p)) {
 			IronManFlight.setFlying(p, false); // held by the pod instead (the worn suit's flight stops, the Hulkbuster's starts after)
@@ -488,6 +498,8 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			tickBuild(level, t);
 		} else if (mode() == MODE_PART) {
 			tickPart(level, t);
+		} else if (mode() == MODE_RECALL) {
+			tickRecall(level, t);
 		} else {
 			tickRepair(level, age);
 		}
@@ -506,6 +518,91 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		Player p = level.getPlayerByUUID(ownerId);
 		return p instanceof ServerPlayer sp && !sp.isRemoved() ? sp : null;
+	}
+
+	// ---------------- RECALL (v0.17.7)
+
+	/** {@code s}'s recall pod already coming, or null. */
+	public static HulkbusterPodEntity recalling(ServerLevel level, IronManSentryEntity s) {
+		for (HulkbusterPodEntity pod : level.getEntities(IronManEntityTypes.HULKBUSTER_POD,
+				p -> !p.isRemoved() && p.mode() == MODE_RECALL && !p.done() && s.getUUID().equals(p.targetUuid))) {
+			return pod;
+		}
+		return null;
+	}
+
+	/**
+	 * v0.17.7 (user): the Uplink used again with the suit standing empty -- a Veronica pod comes down over it and takes it back to
+	 * orbit. Null (with the reason as a lang key tail in the caller) when the suit is busy or a pod is already on its way.
+	 */
+	public static HulkbusterPodEntity callRecall(ServerPlayer owner, IronManSentryEntity s) {
+		if (s.phase() != IronManSentryEntity.PHASE_IDLE || s.busy() || s.isVehicle() || s.flying() || !(s.level() instanceof ServerLevel level)
+				|| recalling(level, s) != null) {
+			return null;
+		}
+		HulkbusterPodEntity pod = new HulkbusterPodEntity(IronManEntityTypes.HULKBUSTER_POD, level);
+		pod.ownerId = owner.getUUID();
+		pod.targetUuid = s.getUUID();
+		Vec3 anchor = s.position().add(0, RECALL_HOVER_UP, 0);
+		double a = owner.getRandom().nextDouble() * Math.PI * 2;
+		Vec3 from = anchor.add(Math.cos(a) * 4, SKY_UP, Math.sin(a) * 4);
+		pod.entityData.set(MODE, (byte) MODE_RECALL);
+		pod.entityData.set(TARGET, s.getId());
+		pod.entityData.set(ANCHOR, new Vector3f((float) anchor.x, (float) anchor.y, (float) anchor.z));
+		Vec3 hold = s.position();
+		pod.entityData.set(HOLD, new Vector3f((float) hold.x, (float) hold.y, (float) hold.z));
+		pod.entityData.set(FROM, new Vector3f((float) from.x, (float) from.y, (float) from.z));
+		pod.start(level, from, s.getYRot());
+		s.setMode(IronManSentryEntity.REGULAR); // it stands still for the pod
+		IronManSounds.play(owner, IronManSounds.TARGET_LOCK, 1.0f, 0.6f);
+		return pod;
+	}
+
+	private void tickRecall(ServerLevel level, int t) {
+		if (done()) {
+			return;
+		}
+		IronManSentryEntity s = targetUuid != null && level.getEntity(targetUuid) instanceof IronManSentryEntity e && !e.isRemoved() ? e : null;
+		if (s == null || s.isVehicle()) {
+			entityData.set(DONE, true); // stepped into / gone meanwhile: the empty pod leaves
+			long start = level.getGameTime() - departAt();
+			if (start > entityData.get(START)) {
+				entityData.set(START, start);
+			}
+			return;
+		}
+		if (t < RECALL_ARRIVE) {
+			return;
+		}
+		Vec3 h = hold();
+		float u = Math.min(1f, (t - RECALL_ARRIVE) / (float) RECALL_LIFT_TICKS);
+		float e = u * u * (3f - 2f * u);
+		// drawn up into the hatch (the pod's underside is ~0.4 below its anchor; the suit is 3 tall)
+		double y = h.y + (RECALL_HOVER_UP - 3.4) * e;
+		s.setNoGravity(true);
+		s.setDeltaMovement(Vec3.ZERO);
+		s.setPos(h.x, y, h.z);
+		if (t == RECALL_ARRIVE) {
+			IronManSounds.playAt(level, h.x, h.y + 2, h.z, IronManSounds.CLAMP, 1.0f, 0.7f);
+		}
+		if (t % 4 == 0) {
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, h.x, y + 1.5, h.z, 6, 0.6, 1.2, 0.6, 0.05);
+		}
+		if (u >= 1f) {
+			float integrity = s.integrity();
+			List<ItemStack> pieces = s.packIntoCrate();
+			com.projecthero.mod.ironman.crate.HulkbusterCrate.toOrbit(level, owner(level), ownerId, pieces, integrity, position());
+			entityData.set(DONE, true);
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.PISTON_CONTRACT, SoundSource.NEUTRAL, 1.0f, 0.6f);
+		}
+	}
+
+	/** Gametests: run a recall pod to the end now. */
+	public void finishRecallForTests() {
+		if (level() instanceof ServerLevel level && mode() == MODE_RECALL) {
+			entityData.set(START, level.getGameTime() - RECALL_ARRIVE - RECALL_LIFT_TICKS);
+			tickRecall(level, (int) age(0f));
+		}
 	}
 
 	// ---------------- PART (v0.17.7)

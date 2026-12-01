@@ -523,4 +523,113 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		leave(h, p);
 		h.succeed();
 	}
+
+	// ------------------------------------------------------------------ v0.17.7 (user): exit, recall, the 12-part call
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCallIsTwelvePartsFromTheChestOutEndingWithTheFaceplate(GameTestHelper h) {
+		List<com.projecthero.mod.ironman.HulkbusterCallSchedule.Part> parts = com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS;
+		h.assertTrue(parts.size() == 12, "12 parts");
+		h.assertTrue("chest".equals(parts.get(0).name()), "the chest first");
+		h.assertTrue("faceplate".equals(parts.get(parts.size() - 1).name()), "the faceplate last");
+		int lastLaunch = -1;
+		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
+			h.assertTrue(pt.launch() >= lastLaunch, pt.name() + " leaves after the one before (chest outwards)");
+			h.assertTrue(pt.launch() >= HulkbusterPodEntity.BUILD_ARRIVE, pt.name() + " not before the pod is there");
+			h.assertTrue(pt.lock() <= HulkbusterPodEntity.BUILD_DONE, pt.name() + " on before the suit goes on for real");
+			lastLaunch = pt.launch();
+		}
+		com.projecthero.mod.ironman.HulkbusterCallSchedule.Part face = parts.get(parts.size() - 1);
+		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
+			h.assertTrue(pt == face || pt.lock() < face.lock(), pt.name() + " locks before the faceplate");
+		}
+		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.lastLock() <= HulkbusterPlateSchedule.POWER_ON, "the lights come on as the faceplate shuts");
+		// every face of every cube of the body is in exactly one part
+		com.google.gson.JsonObject geo;
+		try (InputStream in = IronManHulkbusterMovesetGameTests.class.getResourceAsStream("/assets/projecthero/geo/ironman/hulkbuster_body.geo.json")) {
+			geo = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+		int faces = 0;
+		for (com.google.gson.JsonElement be : geo.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+			com.google.gson.JsonObject bone = be.getAsJsonObject();
+			if (!bone.has("cubes")) {
+				continue;
+			}
+			String name = bone.get("name").getAsString();
+			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
+				for (String f : ce.getAsJsonObject().getAsJsonObject("uv").keySet()) {
+					char c = Character.toUpperCase(f.charAt(0));
+					int hits = 0;
+					for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
+						for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Faces fs : pt.faces()) {
+							if (fs.bone().equals(name) && fs.faces().indexOf(c) >= 0) {
+								hits++;
+							}
+						}
+					}
+					h.assertTrue(hits == 1, name + " " + f + " is in exactly one call part (" + hits + ")");
+					faces++;
+				}
+			}
+		}
+		h.assertTrue(faces > 100, "the whole body is covered (" + faces + ")");
+		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS, "the Uplink always calls the pod");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 200)
+	public void shiftCStepsOutAndTheUplinkPodTakesTheSuitAway(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		p.setShiftKeyDown(true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true); // a press, no hold
+		p.setShiftKeyDown(false);
+		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "Shift+C: out of the suit at once");
+		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> left = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
+				new AABB(p.position(), p.position()).inflate(5), x -> p.getUUID().equals(x.ownerId()));
+		h.assertTrue(left.size() == 1 && left.get(0).hulkbuster(), "the suit is left standing");
+		com.projecthero.mod.ironman.entity.IronManSentryEntity suit = left.get(0);
+		h.succeedWhen(() -> {
+		h.assertTrue(suit.phase() == com.projecthero.mod.ironman.entity.IronManSentryEntity.PHASE_IDLE, "stepped out and closed");
+		HulkbusterPodEntity pod = HulkbusterPodEntity.callRecall(p, suit);
+		h.assertTrue(pod != null && pod.mode() == HulkbusterPodEntity.MODE_RECALL, "the Uplink calls a pod for it");
+		h.assertTrue(HulkbusterPodEntity.callRecall(p, suit) == null, "one pod at a time");
+		h.assertTrue(Math.abs(pod.anchor().y - suit.getY() - HulkbusterPodEntity.RECALL_HOVER_UP) < 1e-3, "it hovers over the suit");
+		pod.finishRecallForTests();
+		h.assertTrue(suit.isRemoved(), "the suit is taken away");
+		h.assertTrue(pod.done(), "and the pod leaves with it");
+		leave(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true)
+	public void aGroundCallLeavesYouStandingSoShiftCWorks(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		for (EquipmentSlot sl : SLOTS) {
+			p.setItemSlot(sl, ItemStack.EMPTY);
+		}
+		com.projecthero.mod.ironman.crate.HulkbusterOrbit orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(h.getLevel().getServer());
+		java.util.List<ItemStack> fresh = new java.util.ArrayList<>();
+		for (ArmorItem.Type t : TYPES) {
+			fresh.add(new ItemStack(IronManItems.armor(HB, t)));
+		}
+		com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot slot = orbit.create(p.getUUID(), fresh, IronManEnergy.maxIntegrity(HB));
+		ItemStack key = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		com.projecthero.mod.ironman.crate.HulkbusterOrbit.bindKey(key, slot);
+		p.getInventory().items.set(3, key);
+		p.setOnGround(true);
+		h.assertTrue(com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false), "the Uplink calls it on the ground");
+		h.assertTrue(p.getVehicle() instanceof HulkbusterPodEntity, "the pod holds you for the 12-part call");
+		HulkbusterPodEntity pod = (HulkbusterPodEntity) p.getVehicle();
+		pod.finishBuild(h.getLevel(), p);
+		h.assertTrue(HulkbusterParts.wearing(p), "suited");
+		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "standing, not flying, after a ground call");
+		p.setShiftKeyDown(true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+		p.setShiftKeyDown(false);
+		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "so Shift+C steps out straight away");
+		leave(h, p);
+		h.succeed();
+	}
 }

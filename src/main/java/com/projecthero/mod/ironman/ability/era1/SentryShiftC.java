@@ -71,6 +71,11 @@ public final class SentryShiftC {
 		if (DOWN_AT.containsKey(p.getUUID()) || !owns(IronManArmor.wornSuitId(p)) || !p.isAlive()) {
 			return;
 		}
+		// v0.17.7 (user: "the hulkbusters shift+C should make the player exit the suit"): no hold -- out at once, the suit left standing
+		if (EraTwoHulkbusterMoves.SUIT.equals(IronManArmor.wornSuitId(p))) {
+			IronManSentryEntity.deploy(p);
+			return;
+		}
 		DOWN_AT.put(p.getUUID(), p.level().getGameTime());
 	}
 

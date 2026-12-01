@@ -326,7 +326,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		Vec3 away = s.position().add(0, 0, -6);
 		p.teleportTo(h.getLevel(), away.x, away.y, away.z, 0f, 0f);
 		h.assertTrue(HulkbusterCrate.use(p, key, false), "the Uplink recalls the wreck");
-		h.assertTrue(s.crated(), "a crate is coming down round it");
+		h.assertTrue(com.projecthero.mod.ironman.entity.HulkbusterPodEntity.recalling(h.getLevel(), s) != null, "a Veronica pod is coming for it (v0.17.7)");
 		h.succeedWhen(() -> {
 			h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "back in orbit");
 			h.assertTrue(slot.integrity < 1f, "still a wreck up there: nothing repairs it in orbit (" + slot.integrity + ")");
