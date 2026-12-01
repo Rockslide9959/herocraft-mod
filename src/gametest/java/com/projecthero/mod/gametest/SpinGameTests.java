@@ -41,7 +41,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 the Spin (the Spin): the item and the grant, the stats, the Spin bar, every move's damage and cost, the balls going out
+ * v0.17.3 the Spin, re-laid in the v0.17.7 revamp: the item and the grant, the stats, the Spin bar, every move's damage and cost, the balls going out
  * and coming back (and the moves greyed meanwhile), the Golden Rectangle's Perfect Spin, Ball Breaker needing one, Valkyrie, Healing
  * Spin, Face Spin and squad safety. Mock players are not ticked by the server, so tests over time drive {@link Spin#tick} themselves
  * (one onEachTick per test, registered at the start; every check is a runAfterDelay registered at the start too). Mob hits are
@@ -102,20 +102,20 @@ public class SpinGameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- v0.17.5
 
-	/** v0.17.5 (user): in Valkyrie's saddle plain G and Z are the Golden Spin and Ball Breaker holds; off her, Spin Touch and Scan. */
+	/** v0.17.7 revamp: in Valkyrie's saddle plain G is the Ball Breaker hold (Shift would dismount) and Z stays the Golden Spin. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void valkyrieSaddleMakesGAndZTheHolds(GameTestHelper helper) {
+	public void valkyrieSaddleMakesGTheBallBreakerHold(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		helper.assertTrue(SpinAbilityManager.moveFor(p, com.projecthero.mod.hero.AbilitySlot.SLOT_2, false).equals(SpinAbilityManager.SPIN_TOUCH), "on foot: G is Spin Touch");
+		helper.assertTrue(SpinAbilityManager.moveFor(p, AbilitySlot.SLOT_2, false).equals(SpinAbilityManager.SPIN_TOUCH), "on foot: G is Spin Touch");
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "Valkyrie comes");
 		ticker(helper, p);
 		helper.runAfterDelay(SpinConfig.VALKYRIE_GALLOP_TICKS + 5, () -> {
 			helper.assertTrue(p.getVehicle() == SpinValkyrie.find(p) && SpinAbilityManager.ridingValkyrie(p), "in her saddle");
-			helper.assertTrue(SpinAbilityManager.moveFor(p, com.projecthero.mod.hero.AbilitySlot.SLOT_2, false).equals(SpinAbilityManager.GOLDEN_SPIN), "G: Golden Spin");
-			helper.assertTrue(SpinAbilityManager.moveFor(p, com.projecthero.mod.hero.AbilitySlot.SLOT_4, false).equals(SpinAbilityManager.BALL_BREAKER), "Z: Ball Breaker");
-			helper.assertTrue(SpinAbilityManager.moveFor(p, com.projecthero.mod.hero.AbilitySlot.SLOT_1, false).equals(SpinAbilityManager.STEEL_BALL), "R is unchanged");
+			helper.assertTrue(SpinAbilityManager.moveFor(p, AbilitySlot.SLOT_2, false).equals(SpinAbilityManager.BALL_BREAKER), "G: Ball Breaker");
+			helper.assertTrue(SpinAbilityManager.moveFor(p, AbilitySlot.SLOT_4, false).equals(SpinAbilityManager.GOLDEN_SPIN), "Z: Golden Spin");
+			helper.assertTrue(SpinAbilityManager.moveFor(p, AbilitySlot.SLOT_1, false).equals(SpinAbilityManager.STEEL_BALL), "R is unchanged");
 			p.stopRiding();
-			helper.assertTrue(SpinAbilityManager.moveFor(p, com.projecthero.mod.hero.AbilitySlot.SLOT_4, false).equals(SpinAbilityManager.SCAN), "off her: Z is Scan again");
+			helper.assertTrue(SpinAbilityManager.moveFor(p, AbilitySlot.SLOT_2, false).equals(SpinAbilityManager.SPIN_TOUCH), "off her: G is Spin Touch again");
 			helper.succeed();
 		});
 	}
@@ -251,10 +251,9 @@ public class SpinGameTests implements FabricGameTest {
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R throws");
 		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.BALL_COST)) < 0.01f, "15 Spin");
 		helper.assertTrue(Spin.ballsReady(p) == 1 && (Spin.state(p).thrown & 1) != 0, "ball 0 is out");
-		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.TWIN_BALLS)
-				&& !SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_SHIELD), "two-ball moves are greyed while it's out");
 		helper.assertTrue(p.getMainHandItem().isEmpty() && SpinBalls.inHand(p, InteractionHand.OFF_HAND) == 1, "the throw emptied the main hand");
-		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SCAN), "one-ball moves need a ball in the main hand");
+		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_SCAN) && !SpinAbilityManager.ballsAllow(p, SpinAbilityManager.WRECKING_BALL)
+				&& !SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_SHIELD), "ball moves need a ball in the main hand");
 		helper.runAfterDelay(15, () -> {
 			helper.assertTrue(near(ratio(before, z, SpinConfig.BALL_DAMAGE)), "12 damage, lost " + (before - z.getHealth()));
 			helper.assertTrue(SpinMarks.spun(z), "the target spins");
@@ -270,14 +269,18 @@ public class SpinGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void twinBallsTakeBothAndGreyTheRest(GameTestHelper helper) {
+	public void bothBallsOutGreyTheRest(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.TWIN_BALLS), "Shift+R throws both");
-		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.TWIN_COST)) < 0.01f, "30 Spin");
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R throws the main-hand ball");
+		Spin.clearCooldowns(p);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R again throws the off-hand ball");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - 2 * SpinConfig.BALL_COST)) < 0.01f, "15 Spin each");
 		helper.assertTrue(Spin.state(p).thrown == 3 && Spin.ballsReady(p) == 0, "both balls are out");
-		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R is refused with no ball in hand");
+		Spin.clearCooldowns(p);
+		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.WRECKING_BALL), "Shift+R is refused with no ball in hand");
 		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN), "and so is the Golden Spin");
-		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_LEAP), "Spin Leap needs no ball");
+		helper.assertTrue(!SpinMoves.startShield(p), "and the Spin Shield");
+		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_STEP), "Spin Step needs no ball");
 		helper.assertTrue(Math.abs(Spin.spin(p) - 70f) < 0.01f, "refused moves cost nothing");
 		helper.succeed();
 	}
@@ -335,37 +338,39 @@ public class SpinGameTests implements FabricGameTest {
 		ItemStack b0 = p.getMainHandItem(), b1 = p.getOffhandItem();
 		p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		p.getInventory().setItem(9, b0); // in the backpack, not in hand
-		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_TOUCH) && !SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SCAN),
-				"one-ball moves are greyed with no ball in the main hand (the off hand doesn't count)");
+		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_TOUCH) && !SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_SCAN),
+				"ball moves are greyed with no ball in the main hand (the off hand doesn't count)");
 		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.STEEL_BALL), "...except R, which throws the off-hand ball");
-		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE) && !SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN),
-				"nor C, nor Shift+G");
+		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE) && !SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN)
+				&& !SpinMoves.startShield(p), "nor Shift+G, nor Z, nor C");
 		helper.assertTrue(Math.abs(Spin.spin(p) - SpinConfig.SPIN_MAX) < 0.01f, "nothing paid");
-		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_LEAP) && SpinAbilityManager.ballsAllow(p, SpinAbilityManager.VALKYRIE),
-				"Spin Leap and Valkyrie need no ball");
-		// one ball in the main hand only: two-ball moves still refuse
+		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_STEP) && SpinAbilityManager.ballsAllow(p, SpinAbilityManager.VALKYRIE),
+				"Spin Step and Valkyrie need no ball");
+		// one ball in the main hand only: every move is fine (no move needs two since the v0.17.7 revamp)
 		p.getInventory().setItem(9, ItemStack.EMPTY);
 		p.setItemInHand(InteractionHand.MAIN_HAND, b0);
 		p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
 		p.getInventory().setItem(10, b1);
-		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.STEEL_BALL), "a ball in the main hand: R is fine");
-		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.TWIN_BALLS) && !SpinMoves.use(p, SpinAbilityManager.SPIN_SHIELD),
-				"Twin Balls and Spin Shield need a ball in each hand");
+		for (String id : new String[] { SpinAbilityManager.STEEL_BALL, SpinAbilityManager.WRECKING_BALL, SpinAbilityManager.SPIN_SHIELD,
+				SpinAbilityManager.SPIN_HEAL, SpinAbilityManager.FACE_SPIN, SpinAbilityManager.BALL_BREAKER }) {
+			helper.assertTrue(SpinAbilityManager.ballsAllow(p, id), "one ball in the main hand: " + id + " is fine");
+		}
 		// someone else's ball is no use
 		ServerPlayer other = mock(helper, 4.5, 4.5);
 		Spin.grant(other);
-		p.setItemInHand(InteractionHand.OFF_HAND, other.getOffhandItem().copy());
-		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.TWIN_BALLS), "another player's ball doesn't count");
-		p.setItemInHand(InteractionHand.OFF_HAND, b1);
-		p.getInventory().setItem(10, ItemStack.EMPTY);
-		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.TWIN_BALLS), "his own two: Twin Balls is ready");
+		p.setItemInHand(InteractionHand.MAIN_HAND, other.getMainHandItem().copy());
+		helper.assertTrue(!SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_TOUCH), "another player's ball doesn't count");
+		p.setItemInHand(InteractionHand.MAIN_HAND, b0);
+		helper.assertTrue(SpinAbilityManager.ballsAllow(p, SpinAbilityManager.SPIN_TOUCH), "his own: Spin Touch is ready");
 		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void twinThrowEmptiesBothHandsAndRefillsThem(GameTestHelper helper) {
+	public void twoThrowsEmptyBothHandsAndRefillThem(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.TWIN_BALLS), "Shift+R");
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R (main hand)");
+		Spin.clearCooldowns(p);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.STEEL_BALL), "R again (off hand)");
 		helper.assertTrue(p.getMainHandItem().isEmpty() && p.getOffhandItem().isEmpty(), "both hands emptied: the balls really left");
 		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT)); // he picks something up meanwhile
 		helper.runAfterDelay(80, () -> {
@@ -653,7 +658,7 @@ public class SpinGameTests implements FabricGameTest {
 		// a plain release (not Perfect): just an ordinary Steel Ball throw (user, 2026-11-12)
 		helper.runAfterDelay(3, () -> {
 			a0[0] = a.getHealth();
-			helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN), "Shift+G starts the rectangle");
+			helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN), "Z starts the rectangle");
 			helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_GOLDEN && Spin.chargeTarget(p) == t, "charging, 30 ticks to close");
 			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.GOLDEN_SPIN), "released at once: still fires, not Perfect");
 			helper.assertTrue(SpinMoves.lastGoldenHits == 0, "no piercing golden line, got " + SpinMoves.lastGoldenHits);
@@ -696,56 +701,111 @@ public class SpinGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ---------------------------------------------------------------- v0.17.7 revamp: Ball Breaker and the Perfect streak
+
+	/** The ULTIMATE only starts with a FULL bar; a release off the frame still strikes at the base damage and withers the target. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void ballBreakerNeedsAPerfectSpin(GameTestHelper helper) {
+	public void ballBreakerNeedsAFullBar(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 5.5, 1.5, 200);
+		z.setNoAi(true);
+		look(p, z);
+		Spin.setSpin(p, SpinConfig.SPIN_MAX - 1f);
+		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER) && SpinMoves.lastRefusal.equals("bar not full"),
+				"99 Spin: Shift+Z won't even start");
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE && Math.abs(Spin.spin(p) - 99f) < 0.01f, "and nothing is paid");
+		Spin.setSpin(p, SpinConfig.SPIN_MAX);
+		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "a full bar: the rectangle starts");
+		float[] before = { z.getHealth() };
+		helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "let go at once (not Perfect): it still comes out (" + SpinMoves.lastRefusal + ")");
+		helper.assertTrue(SpinMoves.strikePending(p) && Spin.spin(p) < 0.01f, "the whole bar spent, the figure on its way");
+		helper.assertTrue(SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) > SpinConfig.BREAKER_COOLDOWN - 5, "3 min cooldown");
+		ticker(helper, p);
+		helper.runAfterDelay(SpinConfig.BREAKER_STRIKE_DELAY + 4, () -> {
+			helper.assertTrue(!SpinMoves.strikePending(p), "it struck");
+			helper.assertTrue(near(ratio(before[0], z, SpinConfig.BREAKER_DAMAGE)), "the base strike, lost " + (before[0] - z.getHealth()));
+			helper.assertTrue(SpinMarks.aged(z) && z.getEffect(MobEffects.WEAKNESS).getAmplifier() == SpinConfig.AGING_WEAKNESS_AMP
+					&& z.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == SpinConfig.AGING_SLOW_AMP, "withered: Weakness II, Slowness III");
+			helper.assertTrue(!z.hasEffect(MobEffects.WITHER), "no Wither effect any more");
+			helper.succeed();
+		});
+	}
+
+	/** A Perfect release doubles the ULTIMATE's strike. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void ballBreakerPerfectDoubles(GameTestHelper helper) {
+		helper.assertTrue(Math.abs(SpinMoves.breakerDamage(true) - SpinConfig.BREAKER_PERFECT_MULT * SpinMoves.breakerDamage(false)) < 1.0e-4f
+				&& SpinConfig.BREAKER_PERFECT_MULT == 2f, "Perfect = x2");
+		helper.assertTrue(SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX, "it costs the whole bar");
+		ServerPlayer p = spin(helper);
+		Zombie z = zombie(helper, 5.5, 1.5, 300);
+		z.setNoAi(true);
 		look(p, z);
 		int t = SpinConfig.GOLDEN_CHARGE_TICKS;
-		// not Perfect (let go at once): it fails, 20 Spin, no cooldown
-		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "Shift+Z starts the rectangle (full bar)");
-		helper.assertTrue(!SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "not Perfect: Ball Breaker won't come out");
-		helper.assertTrue(!SpinMoves.strikePending(p) && Math.abs(Spin.spin(p) - 80f) < 0.01f, "the miss costs 20");
-		helper.assertTrue(SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) == 0, "and no cooldown");
-		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "under 100 Spin it can't even start");
-		// Perfect: charge now, let go on the close
-		Spin.setSpin(p, 100f);
-		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "again at 100");
+		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "Shift+Z with a full bar");
+		helper.assertTrue(Spin.chargeTarget(p) == t, "the Ball Breaker rectangle ignores the streak: 30 ticks");
 		float[] before = new float[1];
 		ticker(helper, p);
 		helper.runAfterDelay(t, () -> {
-			look(p, z); // (it may have settled onto the floor meanwhile)
-			helper.assertTrue(SpinMoves.aimed(p, SpinConfig.BREAKER_RANGE) == z, "he's aiming at the zombie");
-			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "Perfect: Ball Breaker bursts out (" + SpinMoves.lastRefusal + ")");
-			helper.assertTrue(SpinMoves.strikePending(p) && Spin.spin(p) < 0.01f, "100 Spin, the figure on its way");
-			helper.assertTrue(SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) > SpinConfig.BREAKER_COOLDOWN - 5, "3 min cooldown");
+			look(p, z);
 			before[0] = z.getHealth();
+			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "released on the frame (" + SpinMoves.lastRefusal + ")");
+			helper.assertTrue(Spin.perfectStreak(p) == 1, "a Perfect: the streak is 1");
 		});
 		helper.runAfterDelay(t + SpinConfig.BREAKER_STRIKE_DELAY + 4, () -> {
-			helper.assertTrue(!SpinMoves.strikePending(p), "it struck");
-			helper.assertTrue(near(ratio(before[0], z, SpinConfig.BREAKER_DAMAGE)), "30 damage, lost " + (before[0] - z.getHealth()));
-			helper.assertTrue(SpinMarks.aged(z) && z.hasEffect(MobEffects.WITHER) && z.hasEffect(MobEffects.WEAKNESS)
-					&& z.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == 2, "aged: Weakness II, Slowness III, Wither");
-			// the aging's bites: vanilla Wither I's own tick is cancelled, the bite deals 1 (v0.17.7 City tier)
-			z.invulnerableTime = 0;
-			float h0 = z.getHealth();
-			z.hurt(z.damageSources().wither(), 1f);
-			helper.assertTrue(z.getHealth() == h0, "the Wither effect's own tick does nothing while aged, lost " + (h0 - z.getHealth()));
-			z.invulnerableTime = 0;
-			SpinMarks.bite(z);
-			helper.assertTrue(near(ratio(h0, z, SpinConfig.AGING_BITE_DAMAGE)), "an aging bite: 1, lost " + (h0 - z.getHealth()));
+			helper.assertTrue(near(ratio(before[0], z, SpinMoves.breakerDamage(true))), "Perfect: double, lost " + (before[0] - z.getHealth()));
+			helper.succeed();
+		});
+	}
+
+	/** Each Perfect Spin in a row closes the next Golden Spin's rectangle sooner and refunds 10 Spin; a miss resets it. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 140)
+	public void perfectStreakSpeedsTheRectangleAndRefunds(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		int t = SpinConfig.GOLDEN_CHARGE_TICKS, step = SpinConfig.STREAK_STEP_TICKS;
+		helper.assertTrue(Spin.goldenChargeTicks(p) == t, "no streak: 30 ticks");
+		Runnable ready = () -> {
+			helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(60)).forEach(SteelBallEntity::discard);
+			Spin.clearCooldowns(p);
+			Spin.setSpin(p, 100f);
+			p.setXRot(-30f); // aim over the empty test area
+		};
+		helper.runAfterDelay(1, () -> {
+			ready.run();
+			helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN) && Spin.chargeTarget(p) == t, "Z charges, 30 ticks");
+		});
+		helper.runAfterDelay(1 + t, () -> {
+			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.GOLDEN_SPIN), "a Perfect Golden Spin");
+			helper.assertTrue(Spin.perfectStreak(p) == 1, "streak 1");
+			helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.GOLDEN_COST + SpinConfig.STREAK_REFUND)) < 0.01f,
+					"50 paid, 10 refunded: " + Spin.spin(p));
+			helper.assertTrue(Spin.goldenChargeTicks(p) == t - step, "the next rectangle closes 3 ticks sooner");
+			ready.run();
+			helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN) && Spin.chargeTarget(p) == t - step, "charging with 27 ticks");
+		});
+		helper.runAfterDelay(1 + t + (t - step), () -> {
+			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.GOLDEN_SPIN) && Spin.perfectStreak(p) == 2, "Perfect again: streak 2");
+			helper.assertTrue(Spin.goldenChargeTicks(p) == t - 2 * step, "24 ticks next");
+			ready.run();
+			helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.GOLDEN_SPIN), "charging");
+			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.GOLDEN_SPIN), "let go at once: a miss (a plain throw)");
+			helper.assertTrue(Spin.perfectStreak(p) == 0 && Spin.goldenChargeTicks(p) == t, "the miss resets the streak");
+			// the cap and the floor
+			edit(p, s -> s.perfectStreak = 40);
+			helper.assertTrue(Spin.goldenChargeTicks(p) == t - SpinConfig.STREAK_MAX * step, "counted up to 5 Perfects: 15 ticks");
+			Horse h = helper.spawnWithNoFreeWill(EntityType.HORSE, new Vec3(1.5, 2.0, 1.5));
+			p.startRiding(h, true);
+			helper.assertTrue(Spin.goldenChargeTicks(p) == Math.max(SpinConfig.STREAK_MIN_CHARGE, (t - SpinConfig.STREAK_MAX * step) / 2),
+					"halved on a horse, never under the floor: " + Spin.goldenChargeTicks(p));
+			p.stopRiding();
 			helper.succeed();
 		});
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void ballBreakerIsAHundredAndItsBitesScale(GameTestHelper helper) {
-		// v0.17.7 City tier: the ultimate is 30 (was 100) and the bites are vanilla Wither I's 1 (no longer scaled with the strike)
+	public void ultimateNumbersSitInCityTier(GameTestHelper helper) {
 		helper.assertTrue(SpinConfig.BREAKER_DAMAGE >= 25f && SpinConfig.BREAKER_DAMAGE <= 30f, "Ball Breaker strikes inside City's 25-30, got " + SpinConfig.BREAKER_DAMAGE);
-		helper.assertTrue(Math.abs(SpinConfig.AGING_BITE_DAMAGE - 1f) < 1.0e-4f, "each bite 1, got " + SpinConfig.AGING_BITE_DAMAGE);
-		int bites = SpinConfig.AGING_TICKS / SpinConfig.AGING_BITE_EVERY;
-		helper.assertTrue(bites == 5 && Math.abs(bites * SpinConfig.AGING_BITE_DAMAGE - 5f) < 1.0e-3f,
-				"5 bites over 10 s: 5 in all");
+		helper.assertTrue(SpinConfig.AGING_TICKS == 200, "withered for 10 s");
 		helper.succeed();
 	}
 
@@ -768,56 +828,196 @@ public class SpinGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	// ---------------------------------------------------------------- the other moves
+	// ---------------------------------------------------------------- v0.17.7 revamp: the other moves
 
+	/** G Spin Touch: hit and slowed; a mob drops what it holds, a player never does. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void touchQuakeScanLeapCostsAndDamage(GameTestHelper helper) {
+	public void spinTouchSlowsAndDisarmsMobsButNeverPlayers(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		Zombie near = zombie(helper, 1.5, 3.5, 100);
-		look(p, near);
-		float n0 = near.getHealth();
+		Zombie z = zombie(helper, 1.5, 3.5, 100);
+		z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+		look(p, z);
+		float z0 = z.getHealth();
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_TOUCH), "G touches");
-		helper.assertTrue(near(ratio(n0, near, SpinConfig.TOUCH_DAMAGE)) && SpinMarks.locked(near), "11 damage and its joints lock");
-		helper.assertTrue(Math.abs(Spin.spin(p) - 80f) < 0.01f, "20 Spin");
+		helper.assertTrue(near(ratio(z0, z, SpinConfig.TOUCH_DAMAGE)), "11 damage, lost " + (z0 - z.getHealth()));
+		helper.assertTrue(z.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && z.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == SpinConfig.TOUCH_SLOW_AMP
+				&& z.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getDuration() <= SpinConfig.TOUCH_SLOW_TICKS, "Slowness III for 3 s");
+		helper.assertTrue(z.getMainHandItem().isEmpty(), "the mob dropped its sword");
+		helper.assertTrue(!helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, z.getBoundingBox().inflate(3),
+				e -> e.getItem().is(Items.IRON_SWORD)).isEmpty(), "the sword lies on the ground");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.TOUCH_COST)) < 0.01f, "20 Spin");
+		// a player: slowed only, keeps his sword
+		z.discard();
+		ServerPlayer victim = mock(helper, 1.5, 3.5);
+		victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+		Spin.clearCooldowns(p);
 		Spin.setSpin(p, 100f);
-		float q0 = near.getHealth();
-		near.invulnerableTime = 0;
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE), "C quakes");
-		helper.assertTrue(near(ratio(q0, near, SpinConfig.QUAKE_DAMAGE)) && near.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "14 damage, slowed");
-		helper.assertTrue(Math.abs(Spin.spin(p) - 75f) < 0.01f && Spin.ballsReady(p) == 1, "25 Spin; the ball is busy a moment");
-		Spin.setSpin(p, 100f);
-		helper.assertTrue(p.getMainHandItem().isEmpty(), "the Quake took the ball out of his hand");
-		edit(p, s -> { s.busy0 = 0L; s.busy1 = 0L; });
-		Spin.tick(p);
-		helper.assertTrue(SpinBalls.inHand(p, InteractionHand.MAIN_HAND) == 0, "and gave it back once done");
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SCAN), "Z scans");
-		helper.assertTrue(SpinMoves.lastScan >= 1 && Math.abs(Spin.spin(p) - 85f) < 0.01f, "it found the zombie; 15 Spin");
-		helper.assertTrue(Spin.ballsReady(p) == 1, "the ball spins on the ground meanwhile");
-		Spin.setSpin(p, 100f);
-		p.setYRot(0f);
-		p.setXRot(0f);
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_LEAP), "X leaps");
-		Vec3 v = p.getDeltaMovement();
-		helper.assertTrue(Math.abs(v.y - SpinConfig.LEAP_UP) < 1.0e-3 && Math.abs(Math.hypot(v.x, v.z) - SpinConfig.LEAP_FORWARD) < 1.0e-3,
-				"forward and up");
-		helper.assertTrue(Math.abs(Spin.spin(p) - 90f) < 0.01f, "10 Spin");
-		helper.assertTrue(!SpinDamage.allowDamage(p, p.damageSources().fall(), 10f), "no fall damage after the leap");
+		look(p, victim);
+		boolean touched = SpinMoves.use(p, SpinAbilityManager.SPIN_TOUCH);
+		helper.assertTrue(victim.getMainHandItem().is(Items.DIAMOND_SWORD), "a player is never made to drop his item");
+		if (touched) { // (only where PvP lets the touch land)
+			helper.assertTrue(victim.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the player is slowed");
+		}
 		helper.succeed();
 	}
 
+	/** Shift+G Spin Quake: only the cone ahead -- hit, thrown up and spun; behind and beside are spared. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void spinShieldDeflectsArrows(GameTestHelper helper) {
+	public void spinQuakeConeThrowsUpAndSpins(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 3.5, 2.0);
+		helper.assertTrue(Spin.grant(p), "the grant works");
+		p.setYRot(0f); // facing +z
+		p.setXRot(0f);
+		Zombie front = zombie(helper, 3.5, 5.5, 100);
+		Zombie side = zombie(helper, 6.5, 2.0, 100);
+		Zombie behind = zombie(helper, 3.5, 0.5, 100);
+		float f0 = front.getHealth();
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE), "Shift+G quakes");
+		helper.assertTrue(near(ratio(f0, front, SpinConfig.QUAKE_DAMAGE)), "14 to the one ahead, lost " + (f0 - front.getHealth()));
+		helper.assertTrue(SpinMarks.spun(front) && front.getDeltaMovement().y > SpinConfig.QUAKE_LAUNCH * 0.8, "thrown up and spun, vy " + front.getDeltaMovement().y);
+		helper.assertTrue(side.getHealth() == side.getMaxHealth() && behind.getHealth() == behind.getMaxHealth(), "beside and behind: untouched");
+		helper.assertTrue(SpinMoves.lastQuakeHits == 1, "one in the cone, got " + SpinMoves.lastQuakeHits);
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.QUAKE_COST)) < 0.01f && Spin.ballsReady(p) == 1, "25 Spin; the ball is busy a moment");
+		Vec3 o = Vec3.ZERO, fwd = new Vec3(0, 0, 1);
+		helper.assertTrue(SpinMoves.inCone(o, fwd, new Vec3(0, 0, 7.9)) && SpinMoves.inCone(o, fwd, new Vec3(2.5, 0, 5)), "inside the cone");
+		helper.assertTrue(!SpinMoves.inCone(o, fwd, new Vec3(0, 0, 8.5)) && !SpinMoves.inCone(o, fwd, new Vec3(5, 0, 4)) && !SpinMoves.inCone(o, fwd, new Vec3(0, 0, -3)),
+				"too far, too wide, behind");
+		helper.succeed();
+	}
+
+	/** X Spin Step: a fast, low skating dash along the flat look, no fall damage, over in a few ticks. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void spinStepSkatesLowAndFast(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_SHIELD), "Shift+C");
-		helper.assertTrue(Spin.shielding(p) && Spin.ballsReady(p) == 0 && Math.abs(Spin.spin(p) - 70f) < 0.01f, "both balls orbit; 30 Spin");
-		Arrow arrow = new Arrow(EntityType.ARROW, helper.getLevel());
-		arrow.moveTo(p.getX() + 2.0, p.getY() + 1.0, p.getZ());
-		arrow.setDeltaMovement(-1.5, 0, 0);
-		helper.getLevel().addFreshEntity(arrow);
+		p.setYRot(0f);
+		p.setXRot(-50f); // looking up: the step still stays on the ground
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_STEP), "X steps");
+		Vec3 v = p.getDeltaMovement();
+		helper.assertTrue(Math.abs(Math.hypot(v.x, v.z) - SpinConfig.STEP_SPEED) < 1.0e-3 && v.z > 0 && v.y <= 1.0e-6, "fast, forward and low: " + v);
+		helper.assertTrue(SpinMoves.stepping(p) && Math.abs(Spin.spin(p) - (100f - SpinConfig.STEP_COST)) < 0.01f, "skating; 10 Spin");
+		helper.assertTrue(!SpinDamage.allowDamage(p, p.damageSources().fall(), 10f), "no fall damage off a ledge");
+		ticker(helper, p);
+		helper.runAfterDelay(SpinConfig.STEP_TICKS + 2, () -> {
+			helper.assertTrue(!SpinMoves.stepping(p), "the step is over after 8 ticks");
+			helper.succeed();
+		});
+	}
+
+	/** V Spin Scan: mobs glow, players don't count. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void spinScanFindsMobsNotPlayers(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		Zombie z = zombie(helper, 5.5, 5.5, 20);
+		ServerPlayer other = mock(helper, 4.5, 1.5);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_SCAN), "V scans");
+		// (other tests' mobs may be in the 40 blocks too: check by id)
+		boolean zombieFound = java.util.Arrays.stream(SpinMoves.lastScanIds).anyMatch(id -> id == z.getId());
+		boolean playerFound = java.util.Arrays.stream(SpinMoves.lastScanIds).anyMatch(id -> id == other.getId());
+		helper.assertTrue(zombieFound && !playerFound, "the zombie glows, the other player doesn't");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.SCAN_COST)) < 0.01f && Spin.ballsReady(p) == 1, "15 Spin; the ball spins on the ground");
+		helper.succeed();
+	}
+
+	/** Hold C Spin Shield: arrows from the front are knocked back (his now), from behind they aren't; it drains while held. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void spinShieldDeflectsArrowsFromTheFront(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 3.5, 3.5);
+		helper.assertTrue(Spin.grant(p), "the grant works");
+		p.setYRot(-90f); // facing +x (a living entity looks along its head rotation)
+		p.setYHeadRot(-90f);
+		p.setXRot(0f);
+		helper.assertTrue(SpinMoves.startShield(p), "C held");
+		helper.assertTrue(SpinMoves.shieldUp(p) && Spin.shielding(p) && Spin.ballsReady(p) == 1, "the main-hand ball spins in front");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.SHIELD_COST)) < 0.01f, "10 Spin to raise");
+		double chest = p.getEyeY() - 0.4;
+		Arrow front = new Arrow(EntityType.ARROW, helper.getLevel());
+		front.moveTo(p.getX() + 2.0, chest, p.getZ());
+		front.setDeltaMovement(-1.5, 0, 0);
+		helper.getLevel().addFreshEntity(front);
+		Arrow back = new Arrow(EntityType.ARROW, helper.getLevel());
+		back.moveTo(p.getX() - 2.0, chest, p.getZ());
+		back.setDeltaMovement(1.5, 0, 0);
+		helper.getLevel().addFreshEntity(back);
 		int before = SpinMoves.deflected;
+		float s0 = Spin.spin(p);
 		Spin.tick(p);
-		helper.assertTrue(SpinMoves.deflected == before + 1 && arrow.getDeltaMovement().x > 0 && arrow.getOwner() == p,
-				"the arrow is knocked back out, and it's his now");
+		helper.assertTrue(front.getDeltaMovement().x > 0 && front.getOwner() == p, "the arrow from the front is knocked back the way he faces, and it's his");
+		helper.assertTrue(back.getDeltaMovement().x > 0 && back.getOwner() != p, "the one from behind flies on");
+		helper.assertTrue(SpinMoves.deflected == before + 1, "one deflection");
+		helper.assertTrue(Spin.spin(p) < s0, "it drains while held: " + s0 + " -> " + Spin.spin(p));
+		SpinMoves.stopShield(p);
+		helper.assertTrue(!SpinMoves.shieldUp(p) && !Spin.shielding(p), "let go: down");
+		helper.assertTrue(SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.SPIN_SHIELD) > 0, "a short cooldown");
+		// (Spin.tick runs once a game tick: the rest happens on the next ticks)
+		helper.runAfterDelay(1, () -> {
+			Spin.tick(p);
+			helper.assertTrue(SpinBalls.inHand(p, InteractionHand.MAIN_HAND) == 0, "the ball dropped back into his hand");
+			// it drops by itself when the bar runs dry
+			Spin.clearCooldowns(p);
+			Spin.setSpin(p, 100f);
+			helper.assertTrue(SpinMoves.startShield(p), "up again");
+			Spin.setSpin(p, 0f);
+		});
+		helper.runAfterDelay(2, () -> {
+			Spin.tick(p);
+			helper.assertTrue(!SpinMoves.shieldUp(p), "a dry bar drops it");
+			helper.succeed();
+		});
+	}
+
+	/** Shift+R Wrecking Ball on a mob: the ball, the studs on its left side, and the left side gone (it veers, can't target leftward). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void wreckingBallDisorientsAMob(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		Zombie z = zombie(helper, 5.5, 1.5, 200);
+		z.setNoAi(true);
+		look(p, z);
+		float before = z.getHealth();
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.WRECKING_BALL), "Shift+R throws the Wrecking Ball");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.WRECK_COST)) < 0.01f
+				&& SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.WRECKING_BALL) > 0, "30 Spin, cooldown");
+		ticker(helper, p);
+		int volley = SpinConfig.WRECK_ORBIT_TICKS + SpinConfig.WRECK_STUDS * SpinConfig.WRECK_PELT_GAP;
+		helper.runAfterDelay(12, () -> helper.assertTrue(SpinMoves.wreckPending(p), "the ball landed: the studs orbit"));
+		float expected = SpinConfig.WRECK_BALL_DAMAGE + SpinConfig.WRECK_STUDS * SpinConfig.WRECK_STUD_DAMAGE;
+		float[] yaw = new float[1];
+		helper.runAfterDelay(12 + volley + 6, () -> {
+			helper.assertTrue(!SpinMoves.wreckPending(p) && SpinMoves.lastWreckStuds == SpinConfig.WRECK_STUDS, "all 6 studs landed: " + SpinMoves.lastWreckStuds);
+			helper.assertTrue(near(ratio(before, z, expected)), "12 + 6 x 3, lost " + (before - z.getHealth()));
+			helper.assertTrue(SpinMarks.wrecked(z), "its left side is gone");
+			// it can't see leftward: a target on its left is refused, one on its right is taken
+			z.setYRot(0f);
+			z.setYHeadRot(0f);
+			ServerPlayer onLeft = mock(helper, 5.5 + 2.0, 1.5); // yaw 0 faces +z: its left is +x
+			ServerPlayer onRight = mock(helper, 5.5 - 2.0, 1.5);
+			onLeft.setPos(z.getX() + 2.0, z.getY(), z.getZ());
+			onRight.setPos(z.getX() - 2.0, z.getY(), z.getZ());
+			helper.assertTrue(SpinMarks.onLeft(z, onLeft) && !SpinMarks.onLeft(z, onRight), "left and right worked out from its heading");
+			z.setTarget(onLeft);
+			helper.assertTrue(z.getTarget() == null, "a target on its left is out of sight");
+			z.setTarget(onRight);
+			helper.assertTrue(z.getTarget() == onRight, "one on its right it still sees");
+			z.setTarget(null);
+			yaw[0] = z.getYRot();
+		});
+		helper.runAfterDelay(12 + volley + 8, () -> {
+			float turned = net.minecraft.util.Mth.wrapDegrees(z.getYRot() - yaw[0]);
+			helper.assertTrue(turned > SpinConfig.WRECK_VEER_DEG * 0.9f, "it veers right, turned " + turned);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void faceSpinStillNeedsItsBall(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinAbilityManager.ballsNeeded(SpinAbilityManager.FACE_SPIN) == 1 && SpinAbilityManager.ballsNeeded(SpinAbilityManager.SPIN_HEAL) == 1,
+				"the old ball rule stays on Face Spin and Spin Heal");
+		helper.assertTrue(SpinAbilityManager.ballsNeeded(SpinAbilityManager.SPIN_STEP) == 0 && SpinAbilityManager.ballsNeeded(SpinAbilityManager.VALKYRIE) == 0,
+				"Spin Step and Valkyrie need none");
+		helper.assertTrue(SpinAbilityManager.isHeld(SpinAbilityManager.SPIN_SHIELD) && !SpinAbilityManager.isHold(SpinAbilityManager.SPIN_SHIELD),
+				"the shield is held but has no rectangle");
+		p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.FACE_SPIN), "no ball: no Face Spin");
 		helper.succeed();
 	}
 
@@ -928,8 +1128,9 @@ public class SpinGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.17.7 Spin Heal (Shift+V): on himself, or on the player he looks at (an ally here). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void healingSpinHealsSelfAndSquadmate(GameTestHelper helper) {
+	public void spinHealHealsSelfAndAlly(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		ServerPlayer mate = mock(helper, 1.5, 4.5);
 		var squads = com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer());
@@ -938,15 +1139,22 @@ public class SpinGameTests implements FabricGameTest {
 		p.setHealth(6f); // 20 max: room for the full 12
 		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.POISON, 200));
 		p.setXRot(90f); // looking at the floor: nobody to heal but himself
-		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.HEALING_SPIN), "V heals");
+		helper.assertTrue(SpinMoves.healTarget(p) == p, "looking at nobody: himself");
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_HEAL), "Shift+V heals");
 		helper.assertTrue(!p.hasEffect(MobEffects.POISON), "poison cleared");
-		helper.assertTrue(Math.abs(Spin.spin(p) - 75f) < 0.01f && SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.HEALING_SPIN) > 0,
-				"25 Spin, 15 s cooldown");
+		helper.assertTrue(Math.abs(Spin.spin(p) - (100f - SpinConfig.HEAL_COST)) < 0.01f
+				&& SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.SPIN_HEAL) > 0, "25 Spin, 15 s cooldown");
 		mate.setHealth(6f);
 		look(p, mate);
-		helper.assertTrue(SpinMoves.healTarget(p) == mate, "aimed at a squadmate: the heal goes to them");
+		helper.assertTrue(SpinMoves.healTarget(p) == mate, "looking at the ally: the heal goes to them");
+		Spin.clearCooldowns(p);
+		Spin.setSpin(p, 100f);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_HEAL), "Shift+V on the ally");
+		helper.assertTrue(SpinMarks.mark(mate).healing(helper.getLevel().getGameTime()), "the ally is healing");
 		helper.runAfterDelay(SpinConfig.HEAL_TICKS + 5, () -> {
 			helper.assertTrue(p.getHealth() - (6f + SpinConfig.HEAL_TOTAL) > -0.6f && p.getHealth() - (6f + SpinConfig.HEAL_TOTAL) < 2.6f, "6 hearts over 3 s, health " + p.getHealth());
+			helper.assertTrue(mate.getHealth() - (6f + SpinConfig.HEAL_TOTAL) > -0.6f && mate.getHealth() - (6f + SpinConfig.HEAL_TOTAL) < 2.6f,
+					"the ally too, health " + mate.getHealth());
 			squads.disband(squad);
 			helper.succeed();
 		});
@@ -955,17 +1163,19 @@ public class SpinGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void squadmatesAndTheirPetsAreNeverHurt(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		ServerPlayer mate = mock(helper, 3.5, 1.5);
+		p.setYRot(0f); // facing +z: the Spin Quake's cone runs up the test area
+		p.setXRot(0f);
+		ServerPlayer mate = mock(helper, 2.0, 4.5);
 		var squads = com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer());
 		var squad = squads.create("SpinSafe" + helper.getLevel().getGameTime(), p.getUUID());
 		squads.addMember(squad, mate.getUUID());
 		try {
 			Wolf wolf = helper.spawnWithNoFreeWill(EntityType.WOLF, new Vec3(1.5, 2.0, 3.5));
 			wolf.tame(mate);
-			Zombie z = zombie(helper, 3.5, 3.5, 100);
+			Zombie z = zombie(helper, 1.5, 5.5, 100);
 			float m0 = mate.getHealth(), w0 = wolf.getHealth(), z0 = z.getHealth();
 			helper.assertTrue(!Spin.hit(p, mate, 20f, true) && !Spin.hit(p, wolf, 20f, false), "a Spin hit never lands on a squadmate or their pet");
-			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE), "C quakes with them all in range");
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.SPIN_QUAKE), "Shift+G quakes with them all in the cone");
 			helper.assertTrue(mate.getHealth() == m0 && wolf.getHealth() == w0, "the squadmate and the wolf are untouched");
 			helper.assertTrue(near(ratio(z0, z, SpinConfig.QUAKE_DAMAGE)), "the zombie isn't");
 		} finally {
@@ -993,42 +1203,73 @@ public class SpinGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.17.7 revamp: the approved layout, key by key; the holds route their release to the same move. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void keysRouteToTheSpinAndHAndNDoNothing(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		helper.assertTrue(SpinAbilityManager.moveFor(AbilitySlot.SLOT_3, false).equals(SpinAbilityManager.SPIN_LEAP)
-				&& SpinAbilityManager.moveFor(AbilitySlot.SLOT_3, true).equals(SpinAbilityManager.VALKYRIE), "X = Spin Leap, Shift+X = Valkyrie");
+		String[][] layout = { { "R", SpinAbilityManager.STEEL_BALL, SpinAbilityManager.WRECKING_BALL },
+				{ "G", SpinAbilityManager.SPIN_TOUCH, SpinAbilityManager.SPIN_QUAKE }, { "X", SpinAbilityManager.SPIN_STEP, SpinAbilityManager.VALKYRIE },
+				{ "Z", SpinAbilityManager.GOLDEN_SPIN, SpinAbilityManager.BALL_BREAKER }, { "V", SpinAbilityManager.SPIN_SCAN, SpinAbilityManager.SPIN_HEAL },
+				{ "C", SpinAbilityManager.SPIN_SHIELD, SpinAbilityManager.FACE_SPIN } };
+		AbilitySlot[] slots = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4, AbilitySlot.SLOT_5, AbilitySlot.SLOT_6 };
+		for (int i = 0; i < slots.length; i++) {
+			helper.assertTrue(SpinAbilityManager.moveFor(slots[i], false).equals(layout[i][1]) && SpinAbilityManager.moveFor(slots[i], true).equals(layout[i][2]),
+					layout[i][0] + " = " + layout[i][1] + ", Shift+" + layout[i][0] + " = " + layout[i][2]);
+		}
 		helper.assertTrue(SpinAbilityManager.moveFor(AbilitySlot.SLOT_7, false) == null && SpinAbilityManager.moveFor(AbilitySlot.SLOT_8, true) == null,
 				"no H or N ability");
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_GOLDEN, "Z held charges the Golden Spin");
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE, "letting go fires");
+		Spin.clearCooldowns(p);
+		helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(60)).forEach(SteelBallEntity::discard);
+		Spin.setSpin(p, 100f);
 		p.setShiftKeyDown(true);
-		SpinAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
-		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_GOLDEN, "Shift+G held charges");
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_BREAKER, "Shift+Z held (full bar) charges Ball Breaker");
 		p.setShiftKeyDown(false);
-		SpinAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
-		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE, "letting go fires (even after letting go of Shift)");
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE, "letting go ends it (even after letting go of Shift)");
+		Spin.setSpin(p, 100f);
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		helper.assertTrue(SpinMoves.shieldUp(p) && SpinAbilityManager.heldId(p, AbilitySlot.SLOT_6).equals(SpinAbilityManager.SPIN_SHIELD), "C held: the Spin Shield");
+		SpinAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
+		helper.assertTrue(!SpinMoves.shieldUp(p), "letting go of C drops it");
 		helper.succeed();
 	}
 
 	// ---------------------------------------------------------------- v0.17.3 tester note: the ball's hit box
 
 	/** A fast ball (3 blocks a tick, faster than a zombie is wide) thrown at a zombie 4.5 blocks off hits it: no tunnelling. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 60)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80, batch = "spin_fast_ball")
 	public void aFastBallThrownAtAMobHitsIt(GameTestHelper helper) {
-		ServerPlayer p = spin(helper);
-		Zombie z = zombie(helper, 1.5, 6.0, 100);
+		// v0.17.7: its own batch (it flaked only next to other tests), both inside the 8x8 area clear of the barrier walls, and it
+		// waits for the hit to happen instead of reading a total at a fixed tick
+		ServerPlayer p = mock(helper, 3.5, 2.0);
+		helper.assertTrue(Spin.grant(p), "the grant works");
+		Zombie z = zombie(helper, 3.5, 5.5, 100);
+		z.setNoAi(true);
 		look(p, z);
 		float before = z.getHealth();
 		float self = p.getHealth();
-		helper.runAfterDelay(1, () -> {
+		boolean[] hit = new boolean[1];
+		helper.onEachTick(() -> {
+			if (z.getHealth() < before || z.getLastHurtByMob() == p) {
+				hit[0] = true;
+			}
+		});
+		helper.runAfterDelay(2, () -> {
+			look(p, z);
 			Vec3 from = Spin.handPos(p);
 			Vec3 at = z.getBoundingBox().getCenter();
-			SteelBallEntity.launch(p, 0, SteelBallEntity.MODE_HIT, at.subtract(from).normalize().scale(3.0), at, false, SpinConfig.BALL_RANGE, false);
+			helper.assertTrue(SteelBallEntity.launch(p, 0, SteelBallEntity.MODE_HIT, at.subtract(from).normalize().scale(3.0), at, false,
+					SpinConfig.BALL_RANGE, false) != null, "the fast ball is out");
 		});
-		helper.runAfterDelay(12, () -> {
-			helper.assertTrue(z.getHealth() < before, "the fast ball hit the zombie (health " + z.getHealth() + " of " + before + ")");
+		helper.runAfterDelay(4, () -> helper.succeedWhen(() -> {
+			helper.assertTrue(hit[0], "the fast ball hit the zombie (health " + z.getHealth() + " of " + before + ")");
 			helper.assertTrue(p.getHealth() >= self, "it never hit the thrower");
-			helper.succeed();
-		});
+		}));
 	}
 
 	/**

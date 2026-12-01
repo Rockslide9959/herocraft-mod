@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * v0.17.3 the Spin: his hits, both ways.
  * <ul>
- *   <li><b>Taken</b>: 15% off every hit; no fall damage after a Spin Leap until he lands.</li>
+ *   <li><b>Taken</b>: 40% off every hit; no fall damage after a Spin Step until he lands.</li>
  *   <li><b>Dealt</b>: a hit he lands while disguised makes witnesses ({@link SpinDisguise#onStrike}). The riding bonus is in
  *   {@link Spin#hit} (Spin moves only).</li>
  * </ul>
@@ -33,10 +33,6 @@ public final class SpinDamage {
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
-		// Ball Breaker's aging: the Wither effect is only the look; SpinMarks' bites (scaled with the strike) are the damage
-		if (source.is(DamageTypes.WITHER) && !SpinMarks.BITING.get() && SpinMarks.aged(entity)) {
-			return false;
-		}
 		if (REENTRANT.get() || amount <= 0f || !(entity instanceof ServerPlayer victim) || !Spin.hasPower(victim)) {
 			return true;
 		}

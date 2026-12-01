@@ -31,7 +31,8 @@ import net.minecraft.util.Mth;
  *   | R  | G  | Z  | X  | C  | V  |                for) is greyed; yellow while Shift shows the Shift moves
  *   +----+----+----+----+----+----+
  * </pre>
- * And, centred on the crosshair while Shift+G / Shift+Z is held, the <b>Golden Rectangle</b>: a gold golden-ratio rectangle that
+ * v0.17.7 revamp: the strip is R G Z X C V with the new layout; tags add the Perfect streak; Ball Breaker greys out until the bar is full.
+ * And, centred on the crosshair while Z / Shift+Z is held, the <b>Golden Rectangle</b>: a gold golden-ratio rectangle that
  * shrinks onto the crosshair's fixed frame. When the two line up (the Perfect window) it flashes white-gold; past it, it turns
  * orange and keeps closing. On release a "PERFECT SPIN" (or "Missed") flash. Hold Left-Alt for the move list.
  */
@@ -79,6 +80,41 @@ public final class SpinHud {
 		}
 		float partial = delta.getGameTimeDeltaPartialTick(false);
 		goldenRectangle(g, mc, p, s, partial);
+		renderHud(g, mc, p, s);
+	}
+
+	/**
+	 * v0.17.7 Wrecking Ball: a player whose left side is gone sees a blurred, wobbling screen (the wobble is {@code SpinFx.tick}). Drawn for
+	 * anyone hit, Spin or not, before the rest of the HUD; the blur pulses and eases out over the last second, and a grey smear covers the
+	 * left of the screen.
+	 */
+	public static void renderWrecked(GuiGraphics g, DeltaTracker delta) {
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		if (p == null || mc.level == null || !com.projecthero.mod.spin.SpinMarks.playerWrecked(p)) {
+			return;
+		}
+		float partial = delta.getGameTimeDeltaPartialTick(false);
+		float fade = Math.min(1f, com.projecthero.mod.spin.SpinMarks.wreckedTicksLeft(p) / 20f);
+		g.flush();
+		net.minecraft.client.renderer.PostChain blur = ((com.projecthero.mod.client.mixin.SpinBlurAccessor) mc.gameRenderer).projecthero$spinBlur();
+		float radius = (6f + 3f * Mth.sin((p.tickCount + partial) * 0.4f)) * fade;
+		if (blur != null && radius >= 1f) {
+			blur.setUniform("Radius", radius);
+			blur.process(partial);
+			mc.getMainRenderTarget().bindWrite(false);
+		}
+		int w = g.guiWidth(), h = g.guiHeight();
+		int bands = 24;
+		int edge = (int) (w * 0.45f);
+		for (int i = 0; i < bands; i++) {
+			int x0 = edge * i / bands, x1 = edge * (i + 1) / bands;
+			int alpha = (int) (150 * fade * (1f - i / (float) bands) * (1f - i / (float) bands));
+			g.fill(x0, 0, x1, h, (alpha << 24) | 0x202020);
+		}
+	}
+
+	private static void renderHud(GuiGraphics g, Minecraft mc, LocalPlayer p, SpinState s) {
 
 		Font font = mc.font;
 		long now = mc.level.getGameTime();
@@ -107,6 +143,10 @@ public final class SpinHud {
 		List<Tag> tags = new ArrayList<>();
 		if (Spin.riding(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.spin.riding").getString(), GOLD_TEXT));
+		}
+		// v0.17.7: the Perfect streak (the next Golden Spin's rectangle closes faster)
+		if (Spin.perfectStreak(p) > 0) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.spin.streak", Spin.perfectStreak(p)).getString(), GOLD_TEXT));
 		}
 		// v0.17.4: Gyro's suit -- the bar refills 30% faster (and the balls work from the holsters)
 		if (com.projecthero.mod.spin.GyroSuitItem.suitWorn(p)) {
@@ -188,7 +228,7 @@ public final class SpinHud {
 			}
 			String shown = ids[shift && ids.length > 1 ? 1 : 0];
 			String other = ids.length > 1 ? ids[shift ? 0 : 1] : null;
-			String onHorse = SpinAbilityManager.moveFor(p, slot, shift); // v0.17.5: on Valkyrie, plain G/Z are the holds
+			String onHorse = SpinAbilityManager.moveFor(p, slot, shift); // on Valkyrie, plain G is the Ball Breaker hold
 			if (!onHorse.equals(shown)) {
 				other = shown;
 				shown = onHorse;
@@ -198,7 +238,7 @@ public final class SpinHud {
 			float otherFrac = other == null ? 0f
 					: Math.min(1f, SpinAbilityManager.cooldownRemaining(p, other) / (float) Math.max(1, SpinAbilityManager.maxCooldown(p, other)));
 			boolean usable = SpinAbilityManager.ballsAllow(p, shown) && (p.getAbilities().instabuild || s.spin + 1.0e-3f >= SpinAbilityManager.cost(shown));
-			boolean active = (slot == AbilitySlot.SLOT_6 && Spin.shielding(p)) || (slot == AbilitySlot.SLOT_5 && Spin.disguised(p))
+			boolean active = (slot == AbilitySlot.SLOT_6 && (Spin.shielding(p) || Spin.disguised(p)))
 					|| (SpinAbilityManager.isHold(shown) && Spin.charging(p) != SpinState.CHARGE_NONE);
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
 		}

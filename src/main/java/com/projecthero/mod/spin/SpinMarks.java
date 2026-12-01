@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  *   sideways and turns about -- it can't aim. A player's view drifts on his own client.</li>
  *   <li><b>Locked</b> (Spin Touch): it can't move.</li>
  *   <li><b>Aged</b> (Ball Breaker): the effects are vanilla's; the mark is the look.</li>
- *   <li><b>Healing</b> (Healing Spin): health back every tick.</li>
+ *   <li><b>Healing</b> (Spin Heal): health back every tick.</li>
  * </ul>
  * {@link #MARKED} is the creatures with a running mark, ticked once a server tick and dropped when idle; it holds entities, so
  * {@code ServerStateReset} clears it ({@link #clearSessionState}).
@@ -69,19 +69,40 @@ public final class SpinMarks {
 		e.hurtMarked = true;
 	}
 
-	/** True while {@link #tick} deals an aging bite (so {@link SpinDamage} lets that one wither hit through). */
-	static final ThreadLocal<Boolean> BITING = ThreadLocal.withInitial(() -> false);
-
 	/**
-	 * Ball Breaker's aging: Weakness II, Slowness III, Wither, and the grey cracked look. The Wither is the look (black hearts, the
-	 * icon); while aged, its own ticks are cancelled and {@link #tick} bites for {@link SpinConfig#AGING_BITE_DAMAGE} every
-	 * {@link SpinConfig#AGING_BITE_EVERY} ticks instead (1 a bite since the v0.17.7 City tier pass).
+	 * Ball Breaker leaves it withered (v0.17.7 revamp): Weakness II and Slowness III and the grey cracked look. (The old Wither effect
+	 * and its bites are gone.)
 	 */
 	public static void age(LivingEntity e, int ticks) {
 		set(e, mark(e).withAged(now(e) + ticks));
-		e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, 1));
-		e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 2));
-		e.addEffect(new MobEffectInstance(MobEffects.WITHER, ticks, 0));
+		e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, SpinConfig.AGING_WEAKNESS_AMP));
+		e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, SpinConfig.AGING_SLOW_AMP));
+	}
+
+	/**
+	 * v0.17.7 Wrecking Ball: its left side is gone for {@code ticks}. A mob veers right, stumbles, and loses (and can't take) a target
+	 * on its left ({@code mixin.SpinMobTargetMixin}); a player's client blurs and wobbles his screen.
+	 */
+	public static void wreck(LivingEntity e, int ticks) {
+		set(e, mark(e).withWrecked(now(e) + ticks));
+		if (e instanceof Mob mob && mob.getTarget() != null && onLeft(mob, mob.getTarget())) {
+			dropTarget(mob);
+		}
+	}
+
+	public static boolean wrecked(LivingEntity e) {
+		return mark(e).wrecked(now(e));
+	}
+
+	/** Is {@code other} on {@code self}'s left, past {@link SpinConfig#WRECK_BLIND_DOT}? */
+	public static boolean onLeft(LivingEntity self, net.minecraft.world.entity.Entity other) {
+		Vec3 to = other.position().subtract(self.position()).multiply(1, 0, 1);
+		if (to.lengthSqr() < 1.0e-4) {
+			return false;
+		}
+		float yaw = self.getYRot() * ((float) Math.PI / 180f);
+		Vec3 left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)); // the opposite of the usual right (-cos, 0, -sin)
+		return to.normalize().dot(left) > SpinConfig.WRECK_BLIND_DOT;
 	}
 
 	public static void heal(LivingEntity e, float perTick, int ticks) {
@@ -162,10 +183,22 @@ public final class SpinMarks {
 				mob.getNavigation().stop();
 			}
 		}
-		if (m.aged(now)) {
-			long left = m.agedUntil() - now;
-			if ((left + SpinConfig.AGING_BITE_EVERY / 2) % SpinConfig.AGING_BITE_EVERY == 0L) {
-				bite(e);
+		if (m.wrecked(now) && e instanceof Mob mob && !m.spun(now)) {
+			// no left side: it can't see what's there, its heading drifts right, and it stumbles
+			if (mob.getTarget() != null && onLeft(mob, mob.getTarget())) {
+				dropTarget(mob);
+			}
+			float yaw = e.getYRot() + SpinConfig.WRECK_VEER_DEG;
+			e.setYRot(yaw);
+			e.setYHeadRot(yaw);
+			e.yBodyRot = yaw;
+			if (e.tickCount % SpinConfig.WRECK_STUMBLE_EVERY == 0) {
+				float r = yaw * ((float) Math.PI / 180f);
+				Vec3 right = new Vec3(-Math.cos(r), 0, -Math.sin(r));
+				Vec3 v = e.getDeltaMovement();
+				double push = SpinConfig.WRECK_STUMBLE_PUSH * (0.7 + 0.6 * e.getRandom().nextDouble());
+				e.setDeltaMovement(v.x * 0.4 + right.x * push, v.y, v.z * 0.4 + right.z * push);
+				e.hurtMarked = true;
 			}
 		}
 		if (m.healing(now) && e.getHealth() < e.getMaxHealth()) {
@@ -174,14 +207,16 @@ public final class SpinMarks {
 		return true;
 	}
 
-	/** One aging bite: {@link SpinConfig#AGING_BITE_DAMAGE} as wither damage. Public for the tests. */
-	public static void bite(LivingEntity e) {
-		BITING.set(true);
-		try {
-			e.hurt(e.damageSources().wither(), SpinConfig.AGING_BITE_DAMAGE);
-		} finally {
-			BITING.set(false);
-		}
+	/** Is {@code player}'s left side gone (his client blurs and wobbles the screen)? Client-safe. */
+	public static boolean playerWrecked(Player player) {
+		SpinMark m = player.getAttachedOrElse(ModAttachments.SPIN_MARK, null);
+		return m != null && m.wrecked(player.level().getGameTime());
+	}
+
+	/** Ticks left on {@code player}'s Wrecking Ball disorientation (0 = none). Client-safe. */
+	public static int wreckedTicksLeft(Player player) {
+		SpinMark m = player.getAttachedOrElse(ModAttachments.SPIN_MARK, null);
+		return m == null ? 0 : (int) Math.max(0L, m.wreckedUntil() - player.level().getGameTime());
 	}
 
 	/** Is {@code player} spun (his client drifts his view)? Client-safe. */

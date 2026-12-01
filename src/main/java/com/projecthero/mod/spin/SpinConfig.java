@@ -103,7 +103,11 @@ public final class SpinConfig {
 	/** The reach check plans with this share of the real turn rate (a safety margin, so a planned curve always lands). */
 	public static final double CURVE_REACH_MARGIN = 0.85;
 
-	// ---------------------------------------------------------------- R / Shift+R
+	// ================================================================ v0.17.7 revamp (user-approved layout; every damage number is a
+	// placeholder the user sets later). R Steel Ball / Shift+R Wrecking Ball, G Spin Touch / Shift+G Spin Quake, hold Z Golden Spin /
+	// hold Shift+Z Ball Breaker, X Spin Step / Shift+X Valkyrie, V Spin Scan / Shift+V Spin Heal, hold C Spin Shield / Shift+C Face Spin.
+
+	// ---------------------------------------------------------------- R: Steel Ball
 	public static final float BALL_DAMAGE = 12f; // v0.17.7 City tier: was 10
 	/** v0.17.5 (user): the ball hits what it passes through on the way home too, as hard as on the way out (once per creature per throw). */
 	public static final float BALL_RETURN_DAMAGE = 12f; // v0.17.7 City tier: was 10
@@ -111,21 +115,58 @@ public final class SpinConfig {
 	public static final int BALL_COOLDOWN = 10;
 	/** A ball hit spins the target for 3 s. */
 	public static final int SPIN_TICKS = 60;
-	public static final float TWIN_COST = 30f;
-	public static final int TWIN_COOLDOWN = 20;
 
-	// ---------------------------------------------------------------- G
-	/** Spin Touch: the design gives no damage, so a light hit rides with the lock (v0.17.7 City tier: 11, was 6). */
+	// ---------------------------------------------------------------- Shift+R: Wrecking Ball
+	public static final float WRECK_COST = 30f;
+	public static final int WRECK_COOLDOWN = 6 * 20;
+	/** The ball's own hit when it lands. */
+	public static final float WRECK_BALL_DAMAGE = 12f;
+	/** Studs that pop off the ball and orbit the target... */
+	public static final int WRECK_STUDS = 6;
+	/** ...for this long... */
+	public static final int WRECK_ORBIT_TICKS = 16;
+	/** ...then pelt its left side one after another, this many ticks apart... */
+	public static final int WRECK_PELT_GAP = 3;
+	/** ...for this much each. */
+	public static final float WRECK_STUD_DAMAGE = 3f;
+	/** The first stud takes the target's left side away for this long (mobs veer and stumble; players' screens blur and wobble). */
+	public static final int WRECK_DISORIENT_TICKS = 5 * 20;
+	/** A disoriented mob's heading drifts right this much a tick... */
+	public static final float WRECK_VEER_DEG = 9f;
+	/** ...and it stumbles sideways every this many ticks, this hard. */
+	public static final int WRECK_STUMBLE_EVERY = 8;
+	public static final double WRECK_STUMBLE_PUSH = 0.28;
+	/** A target this far to a disoriented mob's left (dot of the way to it with the mob's left side) is out of sight: it loses it. */
+	public static final double WRECK_BLIND_DOT = 0.25;
+
+	// ---------------------------------------------------------------- G: Spin Touch
 	public static final float TOUCH_DAMAGE = 11f;
 	public static final float TOUCH_COST = 20f;
 	public static final double TOUCH_REACH = 4.0;
-	/** Joints locked for 2 s. */
-	public static final int TOUCH_LOCK_TICKS = 40;
+	/** The twisted muscles: Slowness III for 3 s. */
+	public static final int TOUCH_SLOW_TICKS = 3 * 20;
+	public static final int TOUCH_SLOW_AMP = 2;
+	/** A mob's dropped held item can't be picked back up for this long. Players are never made to drop anything. */
+	public static final int TOUCH_DROP_PICKUP_DELAY = 40;
 	public static final int TOUCH_COOLDOWN = 20;
 
-	// ---------------------------------------------------------------- Shift+G (hold)
+	// ---------------------------------------------------------------- Shift+G: Spin Quake (a cone)
+	public static final float QUAKE_DAMAGE = 14f;
+	public static final float QUAKE_COST = 25f;
+	/** The cone: this long... */
+	public static final double QUAKE_RANGE = 8.0;
+	/** ...and this wide either side of the look (degrees). */
+	public static final double QUAKE_CONE_DEG = 35.0;
+	/** Thrown up this hard... */
+	public static final double QUAKE_LAUNCH = 0.9;
+	/** ...and spun this long. */
+	public static final int QUAKE_SPIN_TICKS = 40;
+	public static final int QUAKE_COOLDOWN = 3 * 20;
+	public static final int QUAKE_BALL_TICKS = 10;
+
+	// ---------------------------------------------------------------- hold Z: Golden Spin
 	public static final float GOLDEN_DAMAGE = 12f; // v0.17.7 City tier: was 35 (a non-Perfect release throws a plain Steel Ball instead)
-	/** Perfect Spin: double -- 24 through armour (v0.17.7 City tier; was 70), so it stays under the Ball Breaker ultimate. */
+	/** Perfect Spin: double -- 24 through armour. */
 	public static final float GOLDEN_PERFECT_DAMAGE = 2f * GOLDEN_DAMAGE;
 	public static final float GOLDEN_COST = 50f;
 	public static final int GOLDEN_COOLDOWN = 12 * 20;
@@ -139,44 +180,42 @@ public final class SpinConfig {
 	/** Held this long past the close, the ball goes on its own (not Perfect). */
 	public static final int CHARGE_OVERHOLD = 40;
 
-	// ---------------------------------------------------------------- Z
-	public static final float SCAN_COST = 15f;
-	public static final double SCAN_RADIUS = 40.0;
-	public static final int SCAN_GLOW_TICKS = 8 * 20;
-	/** The ball spins on the ground this long, then hops back to the hand. */
-	public static final int SCAN_BALL_TICKS = 40;
-	public static final int SCAN_COOLDOWN = 8 * 20;
+	// ---------------------------------------------------------------- the Perfect streak (passive)
+	/** Each Perfect Spin in a row refunds this much Spin... */
+	public static final float STREAK_REFUND = 10f;
+	/** ...and the next Golden Spin's rectangle closes this many ticks sooner per Perfect in the streak... */
+	public static final int STREAK_STEP_TICKS = 3;
+	/** ...counting at most this many (30 -> 15 ticks on foot). A miss resets the streak. */
+	public static final int STREAK_MAX = 5;
+	/** The rectangle never closes faster than this (the Perfect window must still fit). */
+	public static final int STREAK_MIN_CHARGE = 2 * PERFECT_WINDOW + 1;
 
-	// ---------------------------------------------------------------- Shift+Z (hold)
-	/** The ultimate: 30, the top of City's 25-30 (v0.17.7 City tier; was 100, user 2026-11-12, before that 60). */
+	// ---------------------------------------------------------------- hold Shift+Z: ULTIMATE Ball Breaker
+	/** The strike; a Perfect release multiplies it by {@link #BREAKER_PERFECT_MULT}. */
 	public static final float BREAKER_DAMAGE = 30f;
-	public static final float BREAKER_COST = 100f;
+	public static final float BREAKER_PERFECT_MULT = 2f;
+	/** It takes the whole bar, and only starts charging with a FULL bar. */
+	public static final float BREAKER_COST = SPIN_MAX;
 	public static final int BREAKER_COOLDOWN = 3 * 60 * 20;
 	public static final double BREAKER_RANGE = 30.0;
-	/** A release that is not a Perfect Spin fails and costs this much (no cooldown). */
-	public static final float BREAKER_FAIL_COST = 20f;
 	/** The figure reaches the target and strikes this long after the release. */
 	public static final int BREAKER_STRIKE_DELAY = 10;
-	/** Aging: Weakness II, Slowness III, Wither for 10 s. */
+	/** Withered: Weakness II and Slowness III for 10 s (and the grey, cracked look). */
 	public static final int AGING_TICKS = 10 * 20;
-	/**
-	 * The aging's withering bites ({@link SpinMarks}): one every 2 s while aged, like vanilla Wither I: 1 a bite, 5 over the 10 s
-	 * (v0.17.7 City tier: no longer scaled with the strike -- was 1.67 a bite with the 100 strike). The Wither effect itself is shown,
-	 * not dealt (amplifier kept 0 for the black hearts; its own damage is cancelled in {@link SpinDamage}).
-	 */
-	public static final float AGING_BITE_DAMAGE = 1f;
-	public static final int AGING_BITE_EVERY = 40;
+	public static final int AGING_WEAKNESS_AMP = 1;
+	public static final int AGING_SLOW_AMP = 2;
 
-	// ---------------------------------------------------------------- X
-	public static final float LEAP_COST = 10f;
-	/** About 12 blocks forward and 5 up. */
-	public static final double LEAP_FORWARD = 1.15;
-	public static final double LEAP_UP = 1.0;
-	public static final int LEAP_COOLDOWN = 20;
+	// ---------------------------------------------------------------- X: Spin Step
+	public static final float STEP_COST = 10f;
+	/** A low skating dash: this many blocks a tick along the ground... */
+	public static final double STEP_SPEED = 1.4;
+	/** ...for this long (about 11 blocks). On a horse, the horse skates. */
+	public static final int STEP_TICKS = 8;
+	public static final int STEP_COOLDOWN = 20;
 	/** No fall damage until he lands (or this long at most). */
-	public static final int LEAP_SAFE_TICKS = 100;
+	public static final int STEP_SAFE_TICKS = 40;
 
-	// ---------------------------------------------------------------- Shift+X
+	// ---------------------------------------------------------------- Shift+X: Valkyrie
 	public static final int VALKYRIE_DEAD_COOLDOWN = 60 * 20;
 	public static final int VALKYRIE_WHISTLE_COOLDOWN = 3 * 20;
 	/** Vanilla's best horse is 0.3375; Valkyrie runs at 0.42 (about 17 blocks a second). */
@@ -200,33 +239,43 @@ public final class SpinConfig {
 	public static final String VALKYRIE_LEAVING_TAG = "projecthero_valkyrie_leaving";
 	public static final String VALKYRIE_TAG = "projecthero_valkyrie";
 
-	// ---------------------------------------------------------------- C
-	public static final float QUAKE_DAMAGE = 14f;
-	public static final float QUAKE_COST = 25f;
-	public static final double QUAKE_RADIUS = 6.0;
-	public static final int QUAKE_SLOW_TICKS = 40;
-	public static final int QUAKE_COOLDOWN = 40;
-	public static final int QUAKE_BALL_TICKS = 10;
+	// ---------------------------------------------------------------- V: Spin Scan
+	public static final float SCAN_COST = 15f;
+	public static final double SCAN_RADIUS = 40.0;
+	/** Mobs (not players) within the radius glow through walls for him this long. */
+	public static final int SCAN_GLOW_TICKS = 6 * 20;
+	/** The ball spins on the ground this long, then hops back to the hand. */
+	public static final int SCAN_BALL_TICKS = 40;
+	public static final int SCAN_COOLDOWN = 8 * 20;
 
-	// ---------------------------------------------------------------- Shift+C
-	public static final float SHIELD_COST = 30f;
-	public static final int SHIELD_TICKS = 4 * 20;
-	public static final double SHIELD_DEFLECT_RADIUS = 2.8;
-	public static final double SHIELD_HIT_RADIUS = 2.2;
-	/** 4 damage per hit; a creature is hit again every 10 ticks (vanilla's hurt window). */
-	public static final float SHIELD_DAMAGE = 4f;
-	public static final int SHIELD_HIT_GAP = 10;
-	public static final int SHIELD_COOLDOWN = 5 * 20;
-
-	// ---------------------------------------------------------------- V
+	// ---------------------------------------------------------------- Shift+V: Spin Heal
 	public static final float HEAL_COST = 25f;
 	/** 6 hearts over 3 s. */
 	public static final float HEAL_TOTAL = 12f;
 	public static final int HEAL_TICKS = 60;
 	public static final int HEAL_COOLDOWN = 15 * 20;
+	/** The player he looks at within this range is healed instead of him. */
 	public static final double HEAL_AIM_RANGE = 16.0;
 
-	// ---------------------------------------------------------------- Shift+V
+	// ---------------------------------------------------------------- hold C: Spin Shield
+	/** Paid when it goes up... */
+	public static final float SHIELD_COST = 10f;
+	/** ...then this much a tick while held (10 a second); it drops when the bar runs dry. */
+	public static final float SHIELD_DRAIN_PER_TICK = 0.5f;
+	/** It drops on its own after this long. */
+	public static final int SHIELD_MAX_TICKS = 10 * 20;
+	/** Projectiles within this range of his chest... */
+	public static final double SHIELD_DEFLECT_RADIUS = 3.0;
+	/** ...and in front of him (dot of his flat look with the flat way to the projectile above this) are knocked back. */
+	public static final double SHIELD_FRONT_DOT = 0.0;
+	/** Knocked back at least this fast. */
+	public static final double SHIELD_DEFLECT_SPEED = 1.0;
+	/** The ball spins this far in front of his chest. */
+	public static final double SHIELD_BALL_FORWARD = 0.9;
+	/** After the shield drops. */
+	public static final int SHIELD_COOLDOWN = 20;
+
+	// ---------------------------------------------------------------- Shift+C: Face Spin
 	public static final float FACE_COST = 20f;
 	public static final int FACE_TICKS = 20 * 20;
 	public static final int FACE_COOLDOWN = 5 * 20;

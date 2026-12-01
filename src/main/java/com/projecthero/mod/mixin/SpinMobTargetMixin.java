@@ -29,6 +29,10 @@ public abstract class SpinMobTargetMixin {
 		if (SpinMarks.spun(self)) {
 			return null;
 		}
+		// v0.17.7 Wrecking Ball: its left side is gone -- nothing on its left can be picked as a target
+		if (SpinMarks.wrecked(self) && SpinMarks.onLeft(self, target)) {
+			return null;
+		}
 		if (target instanceof Player player && !SpinDisguise.mayTarget(self, player)) {
 			return null;
 		}
