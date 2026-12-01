@@ -199,8 +199,8 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 				&& mk8.unibeamDamage() < mk6.unibeamDamage(), "unibeam tiers");
 		h.assertTrue(mk8.weapons().equals(mk6.weapons()), "Mk 8 = Mk 6 weapons");
 		List<String> mk7NoBlades = new java.util.ArrayList<>(mk7.weapons());
-		mk7NoBlades.remove(ArmourySpec.W_BLADES);
-		h.assertTrue(mk9.weapons().equals(mk7NoBlades), "Mk 9 = Mk 7 weapons minus the blades");
+		mk7NoBlades.remove(ArmourySpec.W_BLADES); mk7NoBlades.remove(ArmourySpec.W_MINIGUNS); // the miniguns came later, for the Mk 7 only
+		h.assertTrue(mk9.weapons().equals(mk7NoBlades), "Mk 9 = Mk 7 weapons minus the blades (and the Mk 7-only miniguns)");
 		h.assertTrue(ArmouryMelee.HAYMAKER_DAMAGE < EraTwoMk9Moves.FIST_DAMAGE && EraTwoMk9Moves.FIST_DAMAGE < ArmouryMelee.PULSE_FIST_DAMAGE
 				&& ArmouryMelee.GRAVITON_DAMAGE < ArmouryMelee.HAYMAKER_DAMAGE, "G tiers");
 		h.succeed();
@@ -506,6 +506,69 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 		h.assertTrue(IronManArmoury.hasState(p), "state while R is down");
 		com.projecthero.mod.diagnostics.ServerStateReset.clearAll();
 		h.assertFalse(IronManArmoury.hasState(p), "cleared");
+		leave(h, p);
+		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ oil catches from energy shots, the Mk 7 miniguns
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void repulsorsAndLasersIgniteOil(GameTestHelper h) {
+		for (String id : new String[] { "mark_1_v2", "mark_2", "mark_9" }) {
+			ServerPlayer p = tony(h, id);
+			net.minecraft.world.phys.Vec3 at = p.position().add(0, 0, 3);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.layOilForTests(p, at);
+			p.setXRot(28f);
+			h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.puddleBurning(p, at), id + " unlit to start");
+			IronManArmoury.repulsorBlast(p, ArmourySpec.of(id));
+			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.puddleBurning(p, at), id + " a repulsor blast lights the oil");
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.clearOilForTests(p);
+			leave(h, p);
+		}
+		// a shot at a mob standing in the oil (level aim, the bolt never dips into the puddle short of it) lights it too
+		{
+			ServerPlayer q = tony(h, "mark_2");
+			net.minecraft.world.phys.Vec3 at2 = q.position().add(0, 0, 4);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.layOilForTests(q, at2);
+			LivingEntity e = husk(h, q, 4);
+			h.assertTrue(IronManArmoury.repulsorBlast(q, ArmourySpec.of("mark_2")) == e, "the bolt hits the husk");
+			h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.puddleBurning(q, at2), "a shot at a mob standing in oil lights it");
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.clearOilForTests(q);
+			e.discard();
+			leave(h, q);
+		}
+		ServerPlayer p = tony(h, "mark_2");
+		net.minecraft.world.phys.Vec3 at = p.position().add(0, 0, 3);
+		com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.layOilForTests(p, at);
+		p.setXRot(28f);
+		h.assertTrue(IronManArmoury.selectWeapon(p, ArmourySpec.W_LASERS), "lasers");
+		IronManArmoury.use(p, ArmourySpec.of("mark_2"), ArmourySpec.W_LASERS, true);
+		tick(p, ArmourySpec.LASER_PULSE_TICKS);
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.puddleBurning(p, at), "the wrist lasers light the oil");
+		com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.clearOilForTests(p);
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void mk7ShoulderMinigunsSpinUpFireAndHeatTheVent(GameTestHelper h) {
+		h.assertTrue(ArmourySpec.of("mark_6").has(ArmourySpec.W_MINIGUNS) && !ArmourySpec.of("mark_9").has(ArmourySpec.W_MINIGUNS)
+				&& !ArmourySpec.of("mark_2").has(ArmourySpec.W_MINIGUNS), "Mk 7 only");
+		ServerPlayer p = tony(h, "mark_6");
+		ArmourySpec.Spec s = ArmourySpec.of("mark_6");
+		LivingEntity e = husk(h, p, 5);
+		h.assertTrue(IronManArmoury.selectWeapon(p, ArmourySpec.W_MINIGUNS), "pick the miniguns");
+		IronManArmoury.use(p, s, ArmourySpec.W_MINIGUNS, true);
+		tick(p, ArmourySpec.MINIGUN_SPINUP_TICKS - 1);
+		h.assertTrue(lost(e) == 0f && IronManArmoury.vent(p) == 0f, "spinning up: no rounds, no heat");
+		tick(p, 1);
+		float v = IronManArmoury.vent(p);
+		tick(p, 19);
+		h.assertTrue(near(IronManArmoury.vent(p) - v, 19 * ArmourySpec.VENT_MINIGUN_FILL_PER_SECOND / 20f), "vent step: " + (IronManArmoury.vent(p) - v));
+		h.assertTrue(lost(e) >= ArmourySpec.MINIGUN_DAMAGE * 8 - 0.1f && lost(e) <= ArmourySpec.MINIGUN_DAMAGE * 10 + 0.1f,
+				"~10 rounds of 3 in a second: " + lost(e));
+		IronManArmoury.use(p, s, ArmourySpec.W_MINIGUNS, false);
+		h.assertFalse(IronManArmoury.minigunning(p), "let go stops them");
 		leave(h, p);
 		h.succeed();
 	}

@@ -185,6 +185,8 @@ public final class IronManComicKit {
 				Items.FIREWORK_STAR), com.projecthero.mod.ironman.ability.era1.ArmourySpec.ROCKETLET_ENERGY);
 		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_PRESSOR, com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_COOLDOWN_TICKS, 0f,
 				Items.PISTON), com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_ENERGY);
+		// v0.17.7 (user): the Mk 7 Shoulder Miniguns (held; spin-up, then 10 rounds a second, on the heat vent)
+		enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MINIGUNS, 0, com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_DAMAGE, Items.CROSSBOW), com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_ENERGY_PER_SECOND);
 		enPerSecond(en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES, 0, EraOneMk7Moves.WHIRL_DAMAGE, Items.IRON_SWORD),
 				com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_DEPLOY_ENERGY), com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_ENERGY_PER_SECOND);
 	}

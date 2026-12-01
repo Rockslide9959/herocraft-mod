@@ -216,7 +216,7 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		}
 		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
 		System.out.println("[HARNESS] call " + suit + (far ? " far" : "") + ": " + (st == null ? "NOT STARTED" : "total " + st.timing().total()
-				+ " order " + java.util.Arrays.toString(st.timing().order())));
+				+ " situation " + st.situation() + " order " + java.util.Arrays.toString(st.timing().order())));
 	}
 
 	private static void film(Minecraft mc, String tag, int from, int to) {
@@ -372,17 +372,74 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		return t + 120;
 	}
 
+	/** Falling: drop from 45 blocks and call -- the suit bursts at once, the boots and gauntlets come first and hold you up. */
+	private static int fallRun(Minecraft mc, int t) {
+		at(t, () -> {
+			pitch = 15f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> ready(p, "mark_6"));
+		});
+		at(t + 8, () -> {
+			cam(100f, 4.5f, 0.6f, 0.9f);
+			mc.options.hideGui = false;
+		});
+		at(t + 12, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 45, base.getZ() + 0.5, 0f, pitch)));
+		at(t + 16, () -> server(mc, p -> call(p, "mark_6", false)));
+		film(mc, "mark_6_falling", t + 12, t + 16 + 150);
+		return t + 16 + 160;
+	}
+
+	/** Combat: two hostiles on you -- the chest and back come first, then the gauntlets, and R fires before the rest is on. */
+	private static int combatRun(Minecraft mc, int t) {
+		java.util.List<net.minecraft.world.entity.Mob> foes = new java.util.ArrayList<>();
+		at(t, () -> {
+			pitch = 5f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> {
+				ready(p, "mark_6");
+				p.server.setDifficulty(Difficulty.NORMAL, true);
+				for (double x : new double[] { -1.2, 1.4 }) {
+					net.minecraft.world.entity.Mob z = net.minecraft.world.entity.EntityType.ZOMBIE.create(p.serverLevel());
+					z.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 4.0, 180f, 0f);
+					z.setNoAi(true);
+					z.setPersistenceRequired();
+					z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(300.0);
+					z.setHealth(300f);
+					p.serverLevel().addFreshEntity(z);
+					z.setTarget(p);
+					foes.add(z);
+				}
+				p.setLastHurtByMob(foes.get(0));
+			});
+		});
+		at(t + 8, () -> {
+			camFixed(-3.6, 1.9, 0.6, 0.2, 1.0, 1.8);
+			mc.options.hideGui = false;
+		});
+		at(t + 14, () -> server(mc, p -> call(p, "mark_6", false)));
+		for (int k = 0; k < 14; k++) {
+			at(t + 60 + k * 9, () -> server(mc, p -> {
+				if (com.projecthero.mod.ironman.suit.MicroRepeaterCall.gauntletsOnline(p)) {
+					p.setYRot((p.tickCount / 9) % 2 == 0 ? -12f : 12f);
+					System.out.println("[HARNESS] R: " + com.projecthero.mod.ironman.suit.MicroRepeaterCall.repulsorKey(p, true));
+				}
+			}));
+		}
+		film(mc, "mark_6_combat", t + 12, t + 14 + 190);
+		at(t + 14 + 196, () -> server(mc, p -> {
+			p.server.setDifficulty(Difficulty.PEACEFUL, true);
+			foes.forEach(net.minecraft.world.entity.Entity::discard);
+		}));
+		return t + 14 + 200;
+	}
+
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
 		int t = 0;
-		t = pickerRun(mc, t);
-		t = sentryRun(mc, t, "mark_vii");
-		t = farRun(mc, t, "mark_6");
-		t = run(mc, t, "mark_6", "side", false);
-		t = run(mc, t, "mark_6", "front", false);
-		t = run(mc, t, "mark_6", "threequarter", false);
-		t = run(mc, t, "mark_6", "gauntlet", false);
-		t = run(mc, t, "mark_6", "fp", false);
+		t = fallRun(mc, t);
+		t = combatRun(mc, t);
 		final int s = t;
 		at(s, () -> {
 			System.out.println("[HARNESS] done");

@@ -51,6 +51,10 @@ public final class IronManAbilityManager {
 		if (com.projecthero.mod.ultron.contagion.SuitHijack.blocksAbilities(player, pressed)) {
 			return;
 		}
+		// v0.17.7 (user): a Micro-Repeaters call with both gauntlets built on -- R fires Repulsor Blasts before the rest of the suit
+		if (slot == AbilitySlot.SLOT_1 && com.projecthero.mod.ironman.suit.MicroRepeaterCall.repulsorKey(player, pressed)) {
+			return;
+		}
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 
