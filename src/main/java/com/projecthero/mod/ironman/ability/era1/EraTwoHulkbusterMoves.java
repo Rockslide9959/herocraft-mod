@@ -1039,17 +1039,7 @@ public final class EraTwoHulkbusterMoves {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.no_charges"), true);
 			return false;
 		}
-		if (!HulkbusterParts.broken(eff[part])) {
-			if (part != HulkbusterParts.TORSO) {
-				// the part goes with what was left of it: its integrity leaves the pool, the new part brings the whole share back
-				float left = HulkbusterParts.partIntegrity(eff, part);
-				float[] d = eff.clone();
-				d[part] = 1f;
-				HulkbusterParts.write(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), d);
-				IronManEnergy.setIntegrity(p, SUIT, Math.max(1f, IronManEnergy.integrity(p, SUIT) - left));
-			}
-			HulkbusterParts.eject(p, part, true);
-		}
+		// v0.17.7 (user): the old part stays on until the new one launches from the pod (it blows off then); no integrity changes here
 		return com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callPart(p, part) != null;
 	}
 

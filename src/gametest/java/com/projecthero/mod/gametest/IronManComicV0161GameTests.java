@@ -216,13 +216,9 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 			IronManIntegrity.setLastCombat(p, IronManIntegrity.OUT_OF_COMBAT_TICKS + 1);
 			boolean repaired = IronManIntegrity.repairStep(p, suit);
 			float integ = IronManEnergy.integrity(p, id);
-			switch (id) {
-				case "mark_6" -> h.assertTrue(repaired && integ == 108f, "Centurion repairs 8/s, got " + integ);
-				case "mark_vii" -> h.assertTrue(repaired && integ == 115f, "Space armour repairs 15/s, got " + integ);
-				default -> h.assertTrue(!repaired && integ == 100f, id + " never self-repairs");
-			}
+			h.assertTrue(!repaired && integ == 100f, id + " never self-repairs (v0.17.7 user: no passive integrity regen)");
 		}
-		h.assertTrue(IronManSuits.MARK_VII.selfRepairPerSecond() > IronManSuits.MARK_6.selfRepairPerSecond(), "Mark 7 faster");
+		h.assertTrue(IronManSuits.MARK_VII.selfRepairPerSecond() == 0f && IronManSuits.MARK_6.selfRepairPerSecond() == 0f, "no suit self-repairs");
 		leave(h, p);
 		h.succeed();
 	}

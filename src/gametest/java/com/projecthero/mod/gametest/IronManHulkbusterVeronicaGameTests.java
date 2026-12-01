@@ -466,10 +466,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(HulkbusterCrate.buildInAir(p), "the Uplink, used in the air, calls the build pod");
 		HulkbusterOrbit.Slot slot = HulkbusterOrbit.get(h.getLevel().getServer()).slotOfKey(p.getInventory().items.get(0));
 		h.assertTrue(slot != null && !slot.inOrbit, "the Uplink stays (v0.16.7 (user): reusable); its suit is on its way down");
-		h.assertTrue(slot.id.equals(((HulkbusterPodEntity) p.getVehicle()).carriedLink()), "the pod carries that suit");
-		h.assertTrue(p.getVehicle() instanceof HulkbusterPodEntity && HulkbusterPodEntity.building(p), "held by the pod");
+		HulkbusterPodEntity pod = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80), x -> p.getUUID().equals(x.ownerUuid())).get(0);
+		h.assertTrue(slot.id.equals(pod.carriedLink()), "the pod carries that suit");
+		h.assertTrue(p.getVehicle() == null && HulkbusterPodEntity.building(p), "v0.17.7 (user): free to move while it builds");
 		h.assertTrue(wearsMk3(p), "the Mk III stays on while the pieces fly in");
-		HulkbusterPodEntity pod = (HulkbusterPodEntity) p.getVehicle();
 		Vec3 back = Vec3.directionFromRotation(0f, p.getYRot()).scale(-1);
 		h.assertTrue(pod.anchor().subtract(p.position()).dot(back) > 1.5 && pod.anchor().y > p.getY() + 1.5, "it hovers above and behind");
 		HulkbusterInnerSuit.tick(p);
@@ -479,13 +479,13 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 			h.assertTrue(HulkbusterInnerSuit.has(p) && MK3.equals(HulkbusterInnerSuit.stashedSuit(p)), "the Mk III kept underneath");
 			h.assertFalse(p.isPassenger() || HulkbusterPodEntity.building(p), "let go");
 			h.assertTrue(IronManFlight.isFlying(p), "flying in the Hulkbuster");
-			h.assertTrue(BUILD_SECONDS_OK, "the build takes 4-6 s");
+			h.assertTrue(BUILD_SECONDS_OK, "the build takes 7.5-11 s (v0.17.7: longer)");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
-	private static final boolean BUILD_SECONDS_OK = HulkbusterPodEntity.BUILD_DONE >= 80 && HulkbusterPodEntity.BUILD_DONE <= 120;
+	private static final boolean BUILD_SECONDS_OK = HulkbusterPodEntity.BUILD_DONE >= 150 && HulkbusterPodEntity.BUILD_DONE <= 220; // v0.17.7 (user): longer
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void aLogoutMidBuildFinishesIt(GameTestHelper h) {
@@ -531,8 +531,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		p.getInventory().items.set(0, new ItemStack(IronManItems.HULKBUSTER_UPLINK));
 		h.assertTrue(HulkbusterCrate.buildInAir(p), "build started");
 		HulkbusterOrbit.Slot slot = HulkbusterOrbit.get(h.getLevel().getServer()).slotOfKey(p.getInventory().items.get(0));
-		HulkbusterPodEntity pod = (HulkbusterPodEntity) p.getVehicle();
-		p.stopRiding();
+		HulkbusterPodEntity pod = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80), x -> p.getUUID().equals(x.ownerUuid())).get(0);
 		BlockPos podAt = pod.blockPosition();
 		pod.discard(); // the pod gone (cleared away / its chunk destroyed) before the pieces went on
 		h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "the pieces went back up into the slot");
@@ -551,7 +550,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void thePlateCascadeFitsTheServerBuild(GameTestHelper h) {
 		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
-		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 112, "server build length unchanged (5.6 s)");
+		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 196, "the air build lets go at 9.8 s (v0.17.7 user: longer)");
 		h.assertTrue(groups.size() >= 30, "split into many plate groups, not a few big parts");
 		int first = Integer.MAX_VALUE;
 		for (HulkbusterPlateSchedule.Group g : groups) {

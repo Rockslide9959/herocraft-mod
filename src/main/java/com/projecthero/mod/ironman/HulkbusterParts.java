@@ -95,6 +95,8 @@ public final class HulkbusterParts {
 	public static final int POD_REGEN_TICKS = 2 * 60 * 20;
 	/** A part counts as damaged (V will swap it) above this. */
 	public static final float SWAP_MIN_DAMAGE = 0.05f;
+	/** v0.17.7 (user): a replacement part only adds integrity (its whole pool) while the suit is below this share of its max. */
+	public static final float LOW_INTEGRITY_HEAL = 0.15f;
 	public static final ResourceLocation LEG_SLOW_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "hulkbuster_broken_leg");
 	public static final String[] NAMES = { "head", "torso", "left_arm", "right_arm", "left_leg", "right_leg" };
 
@@ -440,7 +442,7 @@ public final class HulkbusterParts {
 				if (i == TORSO) {
 					chestGone = true;
 				} else {
-					eject(p, i, false);
+					destroyed(p, i); // v0.17.7 (user): it stays on, at its worst damage state -- V replaces it
 				}
 			}
 		}
@@ -471,6 +473,22 @@ public final class HulkbusterParts {
 		}
 	}
 
+	/**
+	 * v0.17.7 (user: "if a part gets destroyed it stays on the player and doesnt get ejected automatically, it just stays there with the
+	 * max damage state on"): a part at 0 -- sparks, smoke and a clank where it is, the message; it stays on (tier 9) and its penalties apply.
+	 */
+	static void destroyed(ServerPlayer p, int part) {
+		ServerLevel level = p.serverLevel();
+		Vec3 at = partPos(p, part);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 30, 0.3, 0.3, 0.3, 0.25);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 14, 0.3, 0.3, 0.3, 0.04);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.8f, 0.55f);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.0f, 0.5f);
+		IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.7f, 1.2f);
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_part.broke",
+				Component.translatable("hud.projecthero.ironman.hb_part." + NAMES[part])).withStyle(ChatFormatting.RED), true);
+	}
+
 	/** Call a pod for the first gone part if a charge is ready and no part pod is busy. True when one was called. */
 	public static boolean autoReplace(ServerPlayer p) {
 		if (!wearing(p) || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p) != null) {
@@ -492,11 +510,15 @@ public final class HulkbusterParts {
 			return;
 		}
 		float[] d = of(p);
-		float back = pool(part) * d[part];
 		d[part] = 0f;
 		write(chest, d);
+		// v0.17.7 (user: "The suits integrity shouldnt get healed when replacing a part ... only gets healed from replacement parts if the
+		// suits integrity is below 15%"): under 15% the new part brings its whole pool back (helmet 300, chest 800, arm / leg 350)
 		float max = IronManEnergy.maxIntegrity(SUIT_ID);
-		IronManEnergy.setIntegrity(p, SUIT_ID, Math.min(max, IronManEnergy.integrity(p, SUIT_ID) + back));
+		float now = IronManEnergy.integrity(p, SUIT_ID);
+		if (now < max * LOW_INTEGRITY_HEAL) {
+			IronManEnergy.setIntegrity(p, SUIT_ID, Math.min(max, now + pool(part)));
+		}
 	}
 
 	/** A rough world position of {@code part} on a worn suit (server-side effects). */

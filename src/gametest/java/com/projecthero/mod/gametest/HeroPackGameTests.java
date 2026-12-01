@@ -1727,14 +1727,14 @@ public class HeroPackGameTests implements FabricGameTest {
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
 		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
 		helper.assertTrue(m6.maxFlightSpeedMps() == 32.0, "mark_6 flight cap must be 32 m/s (v0.17.7 flight table), got " + m6.maxFlightSpeedMps());
-		helper.assertTrue(m6.maxIntegrity() == 1300f && m6.selfRepairPerSecond() > 0f, "mark_6 pool 1300 (v0.17.7) + self-repair (v0.16.1)");
+		helper.assertTrue(m6.maxIntegrity() == 1300f && m6.selfRepairPerSecond() == 0f, "mark_6 pool 1300 (v0.17.7), no self-repair (v0.17.7 user)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");
 
 		var m7 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_vii");
 		helper.assertTrue(m7.coloredEntityGlow(), "mark_vii entity glow must be coloured");
 		helper.assertTrue(m7.waterBreathing(), "v0.14.29: mark_vii breathes underwater indefinitely");
-		helper.assertTrue(m7.maxIntegrity() == 1400f && m7.selfRepairPerSecond() > m6.selfRepairPerSecond(),
+		helper.assertTrue(m7.maxIntegrity() == 1400f && m7.selfRepairPerSecond() == 0f,
 				"mark_vii pool 1400 (v0.17.7) + a faster self-repair than the Centurion (v0.16.1)");
 		helper.assertTrue(m7.hazardImmune(), "v0.16.1: the Space armour ignores fire / lava / freezing");
 		helper.assertTrue(com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G.equals(m6.abilityInSlot(2))

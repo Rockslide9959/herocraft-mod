@@ -136,8 +136,7 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 		IronManSuit m7 = IronManSuits.MARK_VII;
 		h.assertTrue(m6.maxIntegrity() == 1300f && m6.mirrorsDamage(), "Mark 6 (Silver Centurion): 1300 integrity, absorbs nothing (v0.17.7)");
 		h.assertTrue(m7.maxIntegrity() == 1400f && m7.mirrorsDamage(), "Mark 7 (Space): 1400 integrity, absorbs nothing (v0.17.7)");
-		h.assertTrue(m6.selfRepairPerSecond() > 0f && m7.selfRepairPerSecond() > m6.selfRepairPerSecond(),
-				"both self-repair out of combat, the Space armour faster");
+		h.assertTrue(m6.selfRepairPerSecond() == 0f && m7.selfRepairPerSecond() == 0f, "v0.17.7 (user): no passive integrity regen");
 		h.assertTrue(m6.resistanceAmplifier() == 0, "Mark 6: Resistance I");
 		h.assertTrue(m7.resistanceAmplifier() == 0, "Mark 7: Resistance I (v0.17.7 user)");
 		h.assertTrue(m7.hazardImmune() && !m6.hazardImmune(), "only the Space armour ignores fire / lava / freezing");
@@ -177,9 +176,8 @@ public class IronManMk67V0154GameTests implements FabricGameTest {
 			h.assertTrue(IronManEnergy.integrity(p, id) == 100f, id + " integrity unchanged in combat");
 			// out of combat: one second of self-repair
 			IronManIntegrity.setLastCombat(p, IronManIntegrity.OUT_OF_COMBAT_TICKS + 1);
-			h.assertTrue(IronManIntegrity.repairStep(p, suit), id + " repairs out of combat");
-			h.assertTrue(Math.abs(IronManEnergy.integrity(p, id) - (100f + suit.selfRepairPerSecond())) < 1e-3f,
-					id + " repairs " + suit.selfRepairPerSecond() + "/s, got " + IronManEnergy.integrity(p, id));
+			h.assertFalse(IronManIntegrity.repairStep(p, suit), id + " v0.17.7 (user): never repairs itself, even out of combat");
+			h.assertTrue(IronManEnergy.integrity(p, id) == 100f, id + " integrity unchanged");
 			// the chestplate off: nothing
 			p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
 			h.assertFalse(IronManIntegrity.repairStep(p, suit), id + " needs the chestplate on");

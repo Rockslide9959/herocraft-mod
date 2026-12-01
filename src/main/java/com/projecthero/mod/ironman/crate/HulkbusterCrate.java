@@ -333,7 +333,39 @@ public final class HulkbusterCrate {
 			refuse(player, "look_at_ground");
 			return false;
 		}
+		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY) {
+			return deliverTo(player, slot, ground);
+		}
 		return callTo(player, slot, ground);
+	}
+
+	/**
+	 * v0.17.7 (user: "When player calls the hulkbuster armour on the ground the pod lands on the floor and opens revealing the
+	 * hulkbuster armour"): a Veronica pod lands on {@code ground} and opens; the suit stands there unpowered; right-click it to climb in.
+	 */
+	static boolean deliverTo(ServerPlayer player, HulkbusterOrbit.Slot slot, Vec3 ground) {
+		if (!TonyStark.hasPower(player) || com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(player)
+				|| IronManSuitUpManager.inTransition(player)) {
+			return false;
+		}
+		ServerLevel level = player.serverLevel();
+		String problem = landingProblem(level, player, ground, true);
+		if (problem != null) {
+			refuse(player, problem);
+			return false;
+		}
+		HulkbusterOrbit orbit = HulkbusterOrbit.get(level.getServer());
+		float integrity = slot.integrity;
+		List<ItemStack> pieces = orbit.takeDown(slot);
+		for (ItemStack s : pieces) {
+			IronManEnergy.stampStack(s, IronManEnergy.stackEnergy(s, SUIT_ID), integrity);
+		}
+		if (pieces.isEmpty() || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callDeliver(player, pieces, integrity, ground) == null) {
+			orbit.store(slot, pieces, integrity);
+			return false;
+		}
+		player.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_crate.inbound").withStyle(ChatFormatting.AQUA), true);
+		return true;
 	}
 
 	/** Call the crate down onto {@code ground} with the Uplink {@code player} carries. Public for the gametests. */

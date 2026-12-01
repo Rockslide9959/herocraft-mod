@@ -89,7 +89,7 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 			}
 			float[] eff = currentEntity == null ? null : HulkbusterVeronicaClient.damageOf(currentEntity);
 			partTiers = eff == null ? null : HulkbusterPartRender.tiers(eff);
-			visible = eff == null ? HulkbusterPartRender.ALL : HulkbusterPartRender.ALL & ~com.projecthero.mod.ironman.HulkbusterParts.brokenMask(eff);
+			visible = HulkbusterPartRender.ALL; // v0.17.7 (user): destroyed parts stay on the suit
 			if (partTiers != null) {
 				HulkbusterPartRender.show(model, HulkbusterPartRender.baseMask(partTiers, visible));
 			}

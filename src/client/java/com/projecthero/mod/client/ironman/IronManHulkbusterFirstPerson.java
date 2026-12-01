@@ -49,8 +49,8 @@ public final class IronManHulkbusterFirstPerson {
 		renderer.rightTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.RARM];
 		renderer.leftTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.LARM];
 		// v0.17.7 (user-approved moveset): an ejected arm leaves no gauntlet in view
-		boolean rightGone = com.projecthero.mod.ironman.HulkbusterParts.broken(eff[com.projecthero.mod.ironman.HulkbusterParts.RARM]);
-		boolean leftGone = com.projecthero.mod.ironman.HulkbusterParts.broken(eff[com.projecthero.mod.ironman.HulkbusterParts.LARM]);
+		boolean rightGone = false; // v0.17.7 (user): a destroyed arm stays on (its damaged texture)
+		boolean leftGone = false;
 		if (!rightGone) {
 			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f, -1.12f + bob, -2.0f - punch * 0.75f, punch);
 		}

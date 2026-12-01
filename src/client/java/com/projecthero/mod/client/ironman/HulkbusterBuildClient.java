@@ -132,12 +132,13 @@ public final class HulkbusterBuildClient {
 	/** v0.17.7: the plate frame of a part replacement on a worn suit, or null. */
 	static Frame beginPart(Player p, float partial, Matrix4f origin) {
 		HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(p);
-		return pod == null ? null : new Frame(p, pod, partial, origin, pod.part());
+		// v0.17.7 (user): the old part stays on (damaged) while the pod waits; the plates only take over as the new one launches
+		return pod == null || pod.age(partial) < HulkbusterPlateSchedule.PART_LAUNCH - 1 ? null : new Frame(p, pod, partial, origin, pod.part());
 	}
 
 	/** Lights in this frame: a part replacement keeps them on; the full build powers on at the end. */
 	static boolean lights(Frame f) {
-		return f.part >= 0 || HulkbusterPlateSchedule.lightsOn(f.age);
+		return f.part >= 0 || HulkbusterCallSchedule.lightsOn(f.age);
 	}
 
 	/** The plate frame for {@code p}, or null when no build runs. */
@@ -281,7 +282,9 @@ public final class HulkbusterBuildClient {
 					m = callFlying(f, k, pt, u, cw);
 				} else if (f.age < pt.lock()) {
 					float e = smooth((f.age - pt.land()) / pt.unfold());
-					float sc = HulkbusterCallSchedule.COMPACT + (1f - HulkbusterCallSchedule.COMPACT) * e;
+					// a spring: it overshoots a touch past full size and settles (heavy plates thumping home)
+					float spring = e + 0.08f * Mth.sin(e * Mth.PI) * (1f - e * 0.5f);
+					float sc = HulkbusterCallSchedule.COMPACT + (1f - HulkbusterCallSchedule.COMPACT) * spring;
 					m = new Matrix4f().translate(cw).scale(sc).translate(-cw.x, -cw.y, -cw.z);
 					Vector3f[] rest = restOf(toWorld, quad);
 					if (pt.kind() == HulkbusterCallSchedule.VISOR) {
@@ -292,7 +295,7 @@ public final class HulkbusterBuildClient {
 				} else {
 					float kk = since / SETTLE;
 					Vector3f[] rest = restOf(toWorld, quad);
-					float push = 0.05f * Mth.sin(kk * Mth.PI) * (1f - kk);
+					float push = (k == HulkbusterCallSchedule.BIG_CLAMP ? 0.12f : 0.07f) * Mth.sin(kk * Mth.PI) * (1f - kk);
 					m = new Matrix4f().translate(new Vector3f(rest[1]).mul(-push));
 				}
 				Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
@@ -328,7 +331,8 @@ public final class HulkbusterBuildClient {
 		}
 		out.normalize().mul(1.4f);
 		Vector3f ctrl = new Vector3f(s).add(cw).mul(0.5f).add(0f, 1.0f, 0f).add(out);
-		float e = u * u * (3f - 2f * u);
+		// fast out of the hatch, braking hard into place (ease-out cubic): the parts decelerate onto the body
+		float e = 1f - (1f - u) * (1f - u) * (1f - u);
 		float a = (1f - e) * (1f - e), b = 2f * (1f - e) * e, cc = e * e;
 		Vector3f pos = new Vector3f(s).mul(a).add(new Vector3f(ctrl).mul(b)).add(new Vector3f(cw).mul(cc));
 		Vector3f axis = new Vector3f(hash(k, 23) - 0.5f, hash(k, 24) - 0.5f, hash(k, 25) - 0.5f);
@@ -510,15 +514,42 @@ public final class HulkbusterBuildClient {
 									r.nextGaussian() * 0.14);
 						}
 					}
-					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.6f, 0.8f + 0.3f * hash(k, 32), false);
 					level.playLocalSound(at.x, at.y, at.z, IronManSounds.SERVO, SoundSource.PLAYERS, 0.35f, 1.1f, false);
+				}
+				if (pt.land() + 2 > last && pt.land() + 2 <= t) {
+					level.playLocalSound(p.getX(), p.getY() + 1.5, p.getZ(), IronManSounds.SERVO, SoundSource.PLAYERS, 0.4f, 0.75f + 0.2f * hash(k, 33), false);
+				}
+				if (pt.lock() > last && pt.lock() <= t) {
+					// locked: the clamp, a jet of steam out of the seams, sparks; the chest is the big one (heavier clank + a camera nudge)
+					Vec3 at = callCenters != null && callCenters[k] != null ? p.position().add(callCenters[k])
+							: HulkbusterVeronicaClient.partWorld(p, pt.part(), 1f);
+					boolean big = k == HulkbusterCallSchedule.BIG_CLAMP;
+					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, big ? 1.0f : 0.7f, big ? 0.6f : 0.85f + 0.3f * hash(k, 32), false);
+					level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.25f, 1.6f, false);
+					if (big) {
+						level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0f, 0.6f, false);
+						if (p == mc.player) {
+							com.projecthero.mod.client.quirk.QuirkCameraFx.shake(1.2f, 6);
+						}
+					}
+					boolean nearCam2 = self && (pt.part() == HulkbusterParts.HEAD || pt.part() == HulkbusterParts.TORSO);
+					if (!nearCam2) {
+						for (int n = 0; n < (big ? 10 : 5); n++) {
+							level.addParticle(ParticleTypes.WHITE_SMOKE, at.x, at.y, at.z, r.nextGaussian() * 0.06, 0.05 + r.nextFloat() * 0.06,
+									r.nextGaussian() * 0.06);
+						}
+						for (int n = 0; n < (big ? 10 : 4); n++) {
+							level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.16, 0.06 + r.nextFloat() * 0.12,
+									r.nextGaussian() * 0.16);
+						}
+					}
 				}
 				if (pt.kind() == HulkbusterCallSchedule.VISOR && pt.lock() > last && pt.lock() <= t) {
 					Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.HEAD, 1f);
 					level.playLocalSound(at.x, at.y, at.z, IronManSounds.FACEPLATE_SEAL, SoundSource.PLAYERS, 1.0f, 0.8f, false);
 				}
 			}
-			if (HulkbusterPlateSchedule.POWER_ON > last && HulkbusterPlateSchedule.POWER_ON <= t) {
+			if (HulkbusterCallSchedule.POWER_ON > last && HulkbusterCallSchedule.POWER_ON <= t) {
 				Vec3 chest = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.TORSO, 1f);
 				level.playLocalSound(chest.x, chest.y, chest.z, IronManSounds.POWER_UP, SoundSource.PLAYERS, 1.0f, 0.75f, false);
 				if (!self) {

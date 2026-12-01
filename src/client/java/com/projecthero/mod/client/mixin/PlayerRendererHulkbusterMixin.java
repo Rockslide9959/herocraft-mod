@@ -72,6 +72,6 @@ public abstract class PlayerRendererHulkbusterMixin {
 			return;
 		}
 		var pod = com.projecthero.mod.client.ironman.HulkbusterVeronicaClient.buildPod(player);
-		renderer.renderBody(player, pod == null ? entityYaw : pod.buildYaw(), partialTicks, poseStack, buffer, packedLight);
+		renderer.renderBody(player, entityYaw, partialTicks, poseStack, buffer, packedLight); // v0.17.7: the pilot moves and turns during the build
 	}
 }
