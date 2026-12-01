@@ -20,14 +20,19 @@ public final class HulkbusterCallSchedule {
 	}
 
 	/** v0.17.7 (user): the Uplink's call is always the pod (on the ground too); the drop crate is no longer the call. */
-	public static final boolean POD_CALL_ALWAYS = false;
+	public static final boolean POD_CALL_ALWAYS = true; // v0.17.7 (user): the ground call builds onto you too (Micro-Repeaters style)
 	/** v0.17.7 (user): on the ground the pod lands and opens on the standing suit instead ({@code HulkbusterPodEntity#MODE_DELIVER}). */
-	public static final boolean GROUND_POD_DELIVERY = true;
+	public static final boolean GROUND_POD_DELIVERY = false;
 
 	/** Flies in compacted, then unfolds; the faceplate swings down on its top edge as it unfolds. */
 	public static final int PLAIN = 0, VISOR = 1;
 	/** How small a part is while it flies (it unfolds to full size on the body). */
 	public static final float COMPACT = 0.35f;
+	/** v0.17.7 (user: "make the hulkbuster suitup ... the same to how the micro repeater suitup works"): the Micro-Repeaters pace --
+	 * flight 14, 5 ticks between arrivals, 3 ticks of latch jolt, then 15 of unfolding (the {@code unfold} field holds latch + unfold). */
+	public static final int FLIGHT = 14, GAP = 5, LATCH = 3, UNFOLD = 15, BUILD = LATCH + UNFOLD;
+	/** The first piece leaves the pod here (pod age); the faceplate waits for the helmet shell + {@link #FACEPLATE_AFTER}. */
+	public static final int FIRST_LAUNCH = 34, FACEPLATE_AFTER = 2;
 
 	/** One face set of one bone. */
 	public record Faces(String bone, String faces) {
@@ -56,30 +61,29 @@ public final class HulkbusterCallSchedule {
 			LL = HulkbusterParts.LLEG, RL = HulkbusterParts.RLEG;
 
 	/**
-	 * Chest outwards, the faceplate last. v0.17.7 (user: "the hulkbuster suit building around the player should take longer, make the
-	 * animation look better aswell more similar to how it looked in avengers age of ultron"): ~1.75x the first version (the pod lets
-	 * go at 196 instead of 112). The torso is the cradle: the chest front swings shut on the pilot (the big clamp -- a camera nudge),
-	 * the back unit locks behind; then the shoulders and gauntlets left / right, the hips and boots, a held beat with the body
-	 * standing open-faced, the helmet, and the faceplate swinging down last; the eyes and reactor power on after it.
+	 * Chest outwards, the faceplate last -- 12 compact pieces out of the pod at the Micro-Repeaters pace (v0.17.7 user: "the same to how
+	 * the micro repeater suitup works ... just make the parts fly out from the hulkbuster pod"): one leaves every {@link #GAP} ticks,
+	 * flies {@link #FLIGHT}, latches ({@link #LATCH}) and unfolds ({@link #UNFOLD}); the faceplate leaves so it lands just after the
+	 * helmet shell is done. The pod lets go at {@code BUILD_DONE} 148.
 	 */
 	public static final List<Part> PARTS = List.of(
-			new Part("chest", T, 34, 16, 18, PLAIN, List.of(new Faces("chest", "NEWU"))),
-			new Part("back", T, 44, 16, 14, PLAIN, List.of(new Faces("chest", "SD"), new Faces("backpack", "NSEWUD"))),
-			new Part("right_shoulder", RA, 58, 14, 12, PLAIN, List.of(new Faces("arm_r", "NSEWUD"))),
-			new Part("left_shoulder", LA, 64, 14, 12, PLAIN, List.of(new Faces("arm_l", "NSEWUD"))),
-			new Part("right_gauntlet", RA, 74, 14, 12, PLAIN, List.of(new Faces("forearm_r", "NSEWUD"), new Faces("hand_r", "NSEWUD"))),
-			new Part("left_gauntlet", LA, 80, 14, 12, PLAIN, List.of(new Faces("forearm_l", "NSEWUD"), new Faces("hand_l", "NSEWUD"))),
-			new Part("right_hip", RL, 92, 14, 12, PLAIN, List.of(new Faces("thigh_r", "NSEWUD"))),
-			new Part("left_hip", LL, 98, 14, 12, PLAIN, List.of(new Faces("thigh_l", "NSEWUD"))),
-			new Part("right_boot", RL, 108, 14, 12, PLAIN, List.of(new Faces("shin_r", "NSEWUD"), new Faces("foot_r", "NSEWUD"))),
-			new Part("left_boot", LL, 114, 14, 12, PLAIN, List.of(new Faces("shin_l", "NSEWUD"), new Faces("foot_l", "NSEWUD"))),
-			new Part("helmet", H, 132, 16, 14, PLAIN, List.of(new Faces("head", "SEWUD"))),
-			new Part("faceplate", H, 156, 12, 14, VISOR, List.of(new Faces("head", "N"))));
+			new Part("chest", T, FIRST_LAUNCH + 0 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "NEWU"))),
+			new Part("back", T, FIRST_LAUNCH + 1 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("chest", "SD"), new Faces("backpack", "NSEWUD"))),
+			new Part("right_shoulder", RA, FIRST_LAUNCH + 2 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("arm_r", "NSEWUD"))),
+			new Part("left_shoulder", LA, FIRST_LAUNCH + 3 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("arm_l", "NSEWUD"))),
+			new Part("right_gauntlet", RA, FIRST_LAUNCH + 4 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("forearm_r", "NSEWUD"), new Faces("hand_r", "NSEWUD"))),
+			new Part("left_gauntlet", LA, FIRST_LAUNCH + 5 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("forearm_l", "NSEWUD"), new Faces("hand_l", "NSEWUD"))),
+			new Part("right_hip", RL, FIRST_LAUNCH + 6 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("thigh_r", "NSEWUD"))),
+			new Part("left_hip", LL, FIRST_LAUNCH + 7 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("thigh_l", "NSEWUD"))),
+			new Part("right_boot", RL, FIRST_LAUNCH + 8 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("shin_r", "NSEWUD"), new Faces("foot_r", "NSEWUD"))),
+			new Part("left_boot", LL, FIRST_LAUNCH + 9 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("shin_l", "NSEWUD"), new Faces("foot_l", "NSEWUD"))),
+			new Part("helmet", H, FIRST_LAUNCH + 10 * GAP, FLIGHT, BUILD, PLAIN, List.of(new Faces("head", "SEWUD"))),
+			new Part("faceplate", H, FIRST_LAUNCH + 10 * GAP + BUILD + FACEPLATE_AFTER, FLIGHT, BUILD, VISOR, List.of(new Faces("head", "N"))));
 
 	/** The part whose lock is the big clamp (a camera nudge for the pilot, a heavier clank). */
 	public static final int BIG_CLAMP = 0;
 	/** The eyes and reactor flicker on here (just after the faceplate locks), steady {@link #POWER_FLICKER} ticks later. */
-	public static final int POWER_ON = 184, POWER_FLICKER = 5;
+	public static final int POWER_ON = 138, POWER_FLICKER = 5;
 
 	/** Are the lights on at pod age {@code age}: dark until {@link #POWER_ON}, a short flicker, then steady. */
 	public static boolean lightsOn(float age) {
@@ -88,6 +92,33 @@ public final class HulkbusterCallSchedule {
 		}
 		int t = (int) (age - POWER_ON);
 		return t >= POWER_FLICKER || t == 0 || t == 2 || t == 3;
+	}
+
+	/** v0.17.7: the pieces of a replaced {@link HulkbusterParts} part (an arm = shoulder + gauntlet, a leg = hip + boot, ...), in order. */
+	public static java.util.List<Integer> piecesOf(int part) {
+		java.util.List<Integer> out = new java.util.ArrayList<>();
+		for (int i = 0; i < PARTS.size(); i++) {
+			if (PARTS.get(i).part() == part) {
+				out.add(i);
+			}
+		}
+		return out;
+	}
+
+	/** When piece {@code k} leaves the pod in a replacement of {@code part} (-1 when it is not one of its pieces). */
+	public static int partLaunch(int k, int part) {
+		java.util.List<Integer> ps = piecesOf(part);
+		int i = ps.indexOf(k);
+		return i < 0 ? -1 : HulkbusterPlateSchedule.PART_LAUNCH + i * (part == HulkbusterParts.HEAD ? BUILD + FACEPLATE_AFTER : GAP);
+	}
+
+	/** Pod age a replacement of {@code part} has docked (its last piece unfolded and settled). */
+	public static int partDone(int part) {
+		int m = 0;
+		for (int k : piecesOf(part)) {
+			m = Math.max(m, partLaunch(k, part) + FLIGHT + BUILD);
+		}
+		return m + 6;
 	}
 
 	/** The part of {@code bone}'s face {@code face} (N S E W U D), or -1. */

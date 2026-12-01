@@ -53,8 +53,17 @@ public abstract class PlayerRendererHulkbusterMixin {
 		// legs in its hips) while the plates close round them. Here the model is upside down (scale -1 -1 1) and scaled by the
 		// entity's scale and the player renderer's 0.9375, so the lift in blocks is divided back out.
 		float lift = com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotLift(player, partialTick);
+		if (lift <= 0f) {
+			float k = com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotScale(player, partialTick); // climbing in / out
+			if (k > 1.001f) {
+				poseStack.scale(k, k, k);
+			}
+		}
 		if (lift > 0f) {
 			poseStack.translate(0f, -lift / (0.9375f * Math.max(0.01f, player.getScale())), 0f);
+			// v0.17.7 (user): and drawn bigger, so the head fills the helmet, the chest the chest cavity and the legs reach the thighs
+			float k = com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotScale(player, partialTick);
+			poseStack.scale(k, k, k);
 		}
 	}
 

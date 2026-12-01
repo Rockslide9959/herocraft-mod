@@ -45,7 +45,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 	// v0.16.7 (user) Era I: the Gantry Age order and its integrity / absorb table (the Mk VI Suitcase follows the Mk V)
 	private static final String[] ORDER = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" }; // v0.16.7: + the Era II Mk IX Inferno
 	// v0.17.7 (user, one armour system): no absorb shares any more (IronManEraOneArmourGameTests has the full table)
-	private static final float[] INTEGRITY = { 600, 700, 900, 1000, 800, 1100, 1300, 1400, 1500, 2500 };
+	private static final float[] INTEGRITY = { 600, 700, 900, 1000, 800, 1100, 1300, 1400, 1500, 1000 };
 
 	private static ServerPlayer tony(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
@@ -98,8 +98,8 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 			h.assertTrue(s.armor(ArmorItem.Type.CHESTPLATE).getDefense() >= 8 && s.armor(ArmorItem.Type.HELMET).getDefense() >= 3,
 					ORDER[i] + " is at least diamond-grade");
 		}
-		h.assertTrue(IronManSuits.MARK_8.armor(ArmorItem.Type.CHESTPLATE).getDefense() == 10
-				&& IronManSuits.MARK_8.armor(ArmorItem.Type.CHESTPLATE).getToughness() == 5f, "Hulkbuster 10 chest, toughness 5");
+		h.assertTrue(IronManSuits.MARK_8.armor(ArmorItem.Type.CHESTPLATE).getDefense() == 8
+				&& IronManSuits.MARK_8.armor(ArmorItem.Type.CHESTPLATE).getToughness() == 2f, "Hulkbuster 8 chest, toughness 2 (v0.17.7 user-approved balance)");
 		h.assertTrue(IronManSuits.MARK_8.scale() == 1.45f, "Hulkbuster is about 3 blocks tall");
 		h.assertTrue(!IronManSuits.MARK_1.manualFlight(), "the Mark 1 has no sustained flight");
 		h.assertTrue(IronManSuits.MARK_III.manualFlight() && !IronManSuits.MARK_1_V2.manualFlight() && IronManSuits.MARK_4.manualFlight()

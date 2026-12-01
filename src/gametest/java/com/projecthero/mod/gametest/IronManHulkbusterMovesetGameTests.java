@@ -176,7 +176,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		for (float v : HulkbusterParts.POOL) {
 			sum += v;
 		}
-		h.assertTrue(Math.abs(sum - IronManEnergy.maxIntegrity(HB)) < 0.01f, "the six pools add up to the suit's 2500 (" + sum + ")");
+		h.assertTrue(Math.abs(sum - IronManEnergy.maxIntegrity(HB)) < 0.01f, "the six pools add up to the suit's integrity (" + sum + ")");
 		h.assertTrue(HulkbusterParts.POD_CHARGES_MAX == 3 && HulkbusterParts.POD_REGEN_TICKS == 2400, "3 pods, one back every 2 minutes");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.SentryShiftC.owns(HB), "Shift + hold C = Sentry Mode");
 		h.succeed();
@@ -229,7 +229,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(HulkbusterShield.take(p, hb(), from(h, p.position().add(0, HulkbusterParts.SUIT_HEIGHT * 1.2, 0.2)), 60f), "the suit soaks it");
 		float[] eff = HulkbusterParts.of(p);
 		h.assertTrue(Math.abs(eff[HulkbusterParts.HEAD] - 60f / HulkbusterParts.HEAD_INTEGRITY) < 0.002f, "the helmet took 60 of its 300");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 60f)) < 0.01f, "and the suit 60 of its 2500");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 60f)) < 0.01f, "and the suit 60 of its pool");
 		h.assertTrue(Math.abs(HulkbusterParts.weighted(HulkbusterParts.raw(chest(p))) - 60f / max) < 1e-3f, "parts and integrity agree");
 		leave(h, p);
 		h.succeed();
@@ -366,15 +366,15 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertFalse(h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_DEBRIS, new AABB(p.position(), p.position()).inflate(8),
 				d -> d.part() == HulkbusterParts.LARM).isEmpty(), "the old arm blew off as the new one launched");
 		// under 15%: the new part brings its whole share back
-		IronManEnergy.setIntegrity(p, HB, 300f);
+		IronManEnergy.setIntegrity(p, HB, 100f);
 		HulkbusterParts.setPods(chest(p), 3, 0L);
 		HulkbusterParts.hit(p, HulkbusterParts.HEAD, HulkbusterParts.HEAD_INTEGRITY);
-		IronManEnergy.setIntegrity(p, HB, 300f);
+		IronManEnergy.setIntegrity(p, HB, 100f);
 		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V for the helmet");
 		HulkbusterPodEntity pod2 = HulkbusterPodEntity.activePart(p);
 		pod2.finishPartForTests();
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (300f + HulkbusterParts.HEAD_INTEGRITY)) < 0.5f,
-				"below 15%: the helmet's 300 come back (" + IronManEnergy.integrity(p, HB) + ")");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (100f + HulkbusterParts.HEAD_INTEGRITY)) < 0.5f,
+				"below 15%: the helmet's share comes back (" + IronManEnergy.integrity(p, HB) + ")");
 		h.assertTrue(pod.done(), "the pod leaves");
 		leave(h, p);
 		h.succeed();
@@ -385,17 +385,17 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		ServerPlayer p = tony(h);
 		float max = IronManEnergy.maxIntegrity(HB);
 		h.assertFalse(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "nothing to swap on a whole suit");
-		IronManEnergy.setIntegrity(p, HB, max - 175f);
-		HulkbusterParts.hit(p, HulkbusterParts.RLEG, 175f); // half the leg
+		IronManEnergy.setIntegrity(p, HB, max - 70f);
+		HulkbusterParts.hit(p, HulkbusterParts.RLEG, 70f); // half the leg
 		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V swaps it");
 		h.assertFalse(HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]), "the old leg stays on until the new one launches");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 175f)) < 0.5f, "no integrity change on the call");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 70f)) < 0.5f, "no integrity change on the call");
 		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
 		h.assertTrue(pod != null && pod.part() == HulkbusterParts.RLEG, "a pod brings a new one");
 		h.assertFalse(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "one pod at a time");
 		pod.finishPartForTests();
 		h.assertFalse(HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]), "a new leg");
-		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 175f)) < 0.5f, "a new leg, but no integrity back above 15%");
+		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 70f)) < 0.5f, "a new leg, but no integrity back above 15%");
 		HulkbusterParts.setPods(chest(p), 0, h.getLevel().getGameTime());
 		IronManEnergy.setIntegrity(p, HB, max - 100f);
 		HulkbusterParts.hit(p, HulkbusterParts.HEAD, 100f);
@@ -595,7 +595,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 			}
 		}
 		h.assertTrue(faces > 100, "the whole body is covered (" + faces + ")");
-		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY, "on the ground a pod delivers the standing suit");
+		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS && !com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY, "v0.17.7 (user): the ground call builds onto you too");
 		h.succeed();
 	}
 
@@ -624,7 +624,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true)
-	public void aGroundCallLandsAPodOnTheStandingSuit(GameTestHelper h) {
+	public void aGroundCallBuildsOntoYouToo(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		for (EquipmentSlot sl : SLOTS) {
 			p.setItemSlot(sl, ItemStack.EMPTY);
@@ -643,15 +643,11 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false), "a right-click with the Uplink calls it on the ground");
 		List<HulkbusterPodEntity> pods = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80),
 				x -> p.getUUID().equals(x.ownerUuid()));
-		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_DELIVER, "a pod comes down to land on the ground");
-		h.assertTrue(p.getVehicle() == null, "nobody rides it");
-		pods.get(0).finishDeliverForTests();
-		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> suits = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
-				new AABB(p.position(), p.position()).inflate(40), x -> p.getUUID().equals(x.ownerId()));
-		h.assertTrue(suits.size() == 1 && suits.get(0).hulkbuster() && !suits.get(0).crated(), "it opens on the standing suit");
-		com.projecthero.mod.ironman.entity.IronManSentryEntity suit = suits.get(0);
-		p.teleportTo(suit.getX(), suit.getY(), suit.getZ() - 1.5);
-		h.assertTrue(suit.use(p, false), "a right-click climbs in");
+		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_BUILD, "v0.17.7 (user): on the ground too, the pod builds it onto you");
+		h.assertTrue(p.getVehicle() == null, "free to move");
+		pods.get(0).finishBuild(h.getLevel(), p);
+		h.assertTrue(HulkbusterParts.wearing(p), "built on");
+		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "standing after a ground call");
 		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.deployFromC(p), "C never calls the Hulkbuster");
 		leave(h, p);
 		h.succeed();
@@ -762,7 +758,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		float[] d = HulkbusterParts.raw(chest(p));
 		d[HulkbusterParts.TORSO] = 0.6f;
 		HulkbusterParts.write(chest(p), d);
-		IronManEnergy.setIntegrity(p, HB, 600f);
+		IronManEnergy.setIntegrity(p, HB, 100f);
 		h.assertTrue("torso".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.C_ID, HulkbusterParts.of(p))), "no Mega-Beam past half the chest");
 		float before = IronManEnergy.energy(p, HB);
 		p.tickCount = 20;

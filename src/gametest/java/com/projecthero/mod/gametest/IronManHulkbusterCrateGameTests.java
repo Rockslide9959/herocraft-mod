@@ -177,7 +177,7 @@ public class IronManHulkbusterCrateGameTests implements FabricGameTest {
 	public void walkingInEquipsTheHulkbusterWithItsIntegrity(GameTestHelper h) {
 		floor(h);
 		ServerPlayer p = tony(h, new BlockPos(0, 2, 0));
-		p.getInventory().items.set(0, uplink(2222f));
+		p.getInventory().items.set(0, uplink(888f));
 		h.assertTrue(HulkbusterCrate.callTo(p, centre(h)), "called");
 		h.startSequence()
 				.thenWaitUntil(() -> h.assertTrue(crate(h, p) != null && crate(h, p).waitingOpen() && crate(h, p).sentry() != null
@@ -189,7 +189,7 @@ public class IronManHulkbusterCrateGameTests implements FabricGameTest {
 				})
 				.thenWaitUntil(() -> h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "walking into its back equips the Hulkbuster"))
 				.thenExecute(() -> {
-					h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 2222f) < 1f, "with the integrity it had in orbit");
+					h.assertTrue(Math.abs(IronManEnergy.integrity(p, SUIT) - 888f) < 1f, "with the integrity it had in orbit");
 					h.assertTrue(crate(h, p) != null, "the empty crate waits while you stand in it");
 					Vec3 away = p.position().add(9, 0, 9);
 					p.teleportTo(h.getLevel(), away.x, away.y, away.z, 0f, 0f);
@@ -210,7 +210,7 @@ public class IronManHulkbusterCrateGameTests implements FabricGameTest {
 			p.setItemSlot(IronManSuitUpManager.slotFor(t), new ItemStack(IronManItems.armor(SUIT, t)));
 		}
 		TonyStark.setActiveSuit(p, SUIT);
-		IronManEnergy.setIntegrity(p, SUIT, 1234f);
+		IronManEnergy.setIntegrity(p, SUIT, 734f);
 		ItemStack emptied = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
 		SuitcaseContents.write(emptied, NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY));
 		p.getInventory().items.set(5, emptied);
@@ -237,7 +237,7 @@ public class IronManHulkbusterCrateGameTests implements FabricGameTest {
 					}
 					h.assertTrue(loose == 0, "no loose pieces (" + p.getInventory().items + ")");
 					h.assertTrue(slot != null && slot.inOrbit && slot.pieces().size() == 4, "a new Uplink, the suit in orbit");
-					h.assertTrue(Math.abs(slot.integrity - 1234f) < 1f, "with its integrity, unhealed (" + slot.integrity + ")");
+					h.assertTrue(Math.abs(slot.integrity - 734f) < 1f, "with its integrity, unhealed (" + slot.integrity + ")");
 					h.assertTrue(h.getLevel().getEntities(IronManEntityTypes.SENTRY, new AABB(p.position(), p.position()).inflate(20),
 							s -> p.getUUID().equals(s.ownerId())).isEmpty(), "no suit left standing");
 					cleanup(h, p);

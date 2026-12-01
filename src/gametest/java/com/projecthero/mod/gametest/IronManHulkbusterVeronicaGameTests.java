@@ -183,8 +183,8 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		// worn and damaged, then folded: it goes back to ORBIT (not the platform) exactly as damaged
 		List<ItemStack> pieces = orbit.takeDown(slot);
 		HulkbusterParts.write(pieces.get(1), new float[] { 0f, 0.5f, 0.2f, 0f, 0f, 0.9f });
-		HulkbusterCrate.toOrbit(h.getLevel(), p, pieces, 2000f, p.position()); // what the fold's lift ends with
-		h.assertTrue(slot.inOrbit && Math.abs(slot.integrity - 2000f) < 1f, "in orbit at 2000 integrity, unhealed (" + slot.integrity + ")");
+		HulkbusterCrate.toOrbit(h.getLevel(), p, pieces, 800f, p.position()); // what the fold's lift ends with
+		h.assertTrue(slot.inOrbit && Math.abs(slot.integrity - 800f) < 1f, "in orbit at 2000 integrity, unhealed (" + slot.integrity + ")");
 		h.assertTrue(Math.abs(HulkbusterParts.raw(slot.stacks[1])[5] - 0.9f) < 1e-3f, "the per-part damage kept");
 		h.assertTrue(be.isEmptyPlatform(), "it did not fly home to the platform");
 		h.assertTrue(uplinks(p) == 1, "no extra Uplink");
@@ -205,7 +205,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		for (ArmorItem.Type t : TYPES) {
 			fresh.add(new ItemStack(IronManItems.armor(HB, t)));
 		}
-		HulkbusterOrbit.Slot slot = orbit.create(p.getUUID(), fresh, 1500f);
+		HulkbusterOrbit.Slot slot = orbit.create(p.getUUID(), fresh, 600f);
 		HulkbusterOrbit.bindKey(up, slot);
 		p.getInventory().items.set(0, up);
 		// while the suit is down the platform refuses (it would double it)
@@ -213,10 +213,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertFalse(be.storeUplink(p, up), "refused while the suit is down");
 		h.assertTrue(HulkbusterCrate.rackRefusal(h.getLevel().getServer(), up).equals("uplink_down"), "and says why");
 		h.assertTrue(be.isEmptyPlatform() && !up.isEmpty(), "nothing moved");
-		orbit.store(slot, down, 1500f);
+		orbit.store(slot, down, 600f);
 		// in orbit: it comes home onto the rack, as damaged as it was, and the Uplink is used up
 		h.assertTrue(be.storeUplink(p, up), "racked");
-		h.assertTrue(be.holdsHulkbuster() && Math.abs(be.suitIntegrity() - 1500f) < 1f, "the whole suit on the rack (" + be.suitIntegrity() + ")");
+		h.assertTrue(be.holdsHulkbuster() && Math.abs(be.suitIntegrity() - 600f) < 1f, "the whole suit on the rack (" + be.suitIntegrity() + ")");
 		h.assertTrue(up.isEmpty() && uplinks(p) == 0, "the Uplink is used up");
 		h.assertTrue(orbit.slot(slot.id) == null, "the orbit slot is closed");
 		for (int i = 0; i < 4; i++) {
@@ -479,13 +479,13 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 			h.assertTrue(HulkbusterInnerSuit.has(p) && MK3.equals(HulkbusterInnerSuit.stashedSuit(p)), "the Mk III kept underneath");
 			h.assertFalse(p.isPassenger() || HulkbusterPodEntity.building(p), "let go");
 			h.assertTrue(IronManFlight.isFlying(p), "flying in the Hulkbuster");
-			h.assertTrue(BUILD_SECONDS_OK, "the build takes 7.5-11 s (v0.17.7: longer)");
+			h.assertTrue(BUILD_SECONDS_OK, "the build takes 6-8.5 s (v0.17.7: Micro-Repeaters pace)");
 			leave(h, p);
 			h.succeed();
 		});
 	}
 
-	private static final boolean BUILD_SECONDS_OK = HulkbusterPodEntity.BUILD_DONE >= 150 && HulkbusterPodEntity.BUILD_DONE <= 220; // v0.17.7 (user): longer
+	private static final boolean BUILD_SECONDS_OK = HulkbusterPodEntity.BUILD_DONE >= 120 && HulkbusterPodEntity.BUILD_DONE <= 170; // v0.17.7 (user): the Micro-Repeaters pace
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void aLogoutMidBuildFinishesIt(GameTestHelper h) {
@@ -550,7 +550,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void thePlateCascadeFitsTheServerBuild(GameTestHelper h) {
 		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
-		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 196, "the air build lets go at 9.8 s (v0.17.7 user: longer)");
+		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 148, "the build lets go at 7.4 s (v0.17.7 user: Micro-Repeaters pace)");
 		h.assertTrue(groups.size() >= 30, "split into many plate groups, not a few big parts");
 		int first = Integer.MAX_VALUE;
 		for (HulkbusterPlateSchedule.Group g : groups) {
@@ -577,7 +577,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 				"steady once powered");
 		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): the normal-sized pilot is
 		// held up into the 3-block suit -- a 0.5-block head (1.5..2.0 standing) inside the Hulkbuster helmet (35.45..48.55 px)
-		float headLow = 1.5f + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.0f + HulkbusterPlateSchedule.PILOT_LIFT;
+		float k = HulkbusterPlateSchedule.PILOT_SCALE; // v0.17.7 (user): the pilot drawn bigger so head / chest / legs line up
+		float headLow = 1.5f * k + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.0f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		float hips = 0.75f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		h.assertTrue(hips > 17.4f / 16f && hips < 27f / 16f && HulkbusterPlateSchedule.PILOT_LIFT < 18f / 16f, "the pilot's hips in the suit's waist, legs down into its thighs");
 		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f, "the pilot's head sits in the helmet");
 		h.succeed();
 	}

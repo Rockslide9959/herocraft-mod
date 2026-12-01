@@ -50,8 +50,8 @@ public final class IronManArmorMaterials {
 	// v0.16.7 (user) Era II stage 1: the Mk IX Inferno (the Nether suit) -- between the Mk VIII Space and the Hulkbuster
 	public static final Holder<ArmorMaterial> MARK_9 = register("mark_9", hclb(4, 9, 7, 4),
 			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 4.5f, 0.175f);
-	public static final Holder<ArmorMaterial> MARK_8 = register("mark_8", hclb(5, 10, 8, 5),
-			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 5.0f, 0.25f);
+	public static final Holder<ArmorMaterial> MARK_8 = register("mark_8", hclb(3, 8, 6, 3), // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 3/8/6/3 t2 (was 5/10/8/5 t5)
+			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 2.0f, 0.25f);
 
 	/** v0.16.1: defence per piece in the order the user writes it -- helmet / chestplate / leggings / boots. */
 	private static Map<ArmorItem.Type, Integer> hclb(int helmet, int chest, int legs, int boots) {

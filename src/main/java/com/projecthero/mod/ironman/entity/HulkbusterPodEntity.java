@@ -117,7 +117,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	public static final int[] BUILD_ORDER = { HulkbusterParts.LLEG, HulkbusterParts.RLEG, HulkbusterParts.TORSO, HulkbusterParts.LARM,
 			HulkbusterParts.RARM, HulkbusterParts.HEAD };
 	/** v0.17.7 (user: "should take longer"): the suit goes on for real here (9.8 s; was 112). */
-	public static final int BUILD_DONE = 196;
+	public static final int BUILD_DONE = 148; // v0.17.7 (user): the Micro-Repeaters pace (7.4 s)
 	/** Above / behind the held pilot, where the build pod hovers. */
 	public static final double BUILD_UP = 2.8, BUILD_BACK = 2.6;
 

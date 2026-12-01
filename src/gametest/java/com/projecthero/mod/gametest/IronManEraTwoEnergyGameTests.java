@@ -42,7 +42,7 @@ import net.minecraft.world.phys.AABB;
  */
 public class IronManEraTwoEnergyGameTests implements FabricGameTest {
 	private static final String[] SUITS = { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" };
-	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 2500f };
+	private static final float[] CAPS = { 1400f, 1800f, 1600f, 1700f, 1200f }; // v0.17.7: the Hulkbuster reactor 1200
 	private static final String[] C_MOVES = { com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.ZERO_G_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID,
 			com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID };
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };

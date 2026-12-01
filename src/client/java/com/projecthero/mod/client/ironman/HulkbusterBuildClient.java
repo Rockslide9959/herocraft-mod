@@ -78,6 +78,19 @@ public final class HulkbusterBuildClient {
 
 	// ======================================================================== the pilot
 
+	/** v0.17.7: how much bigger the pilot is drawn this frame (1 = normal): up to {@code PILOT_SCALE} inside the suit, with the lift. */
+	public static float pilotScale(Player p, float partial) {
+		float lift = pilotLift(p, partial);
+		if (lift <= 0f && p != null && p.getVehicle() instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.hulkbuster()) {
+			// climbing in / out of the open suit: full size inside it, normal size clear of it
+			double dx = Mth.lerp(partial, p.xo, p.getX()) - Mth.lerp(partial, s.xo, s.getX());
+			double dz = Mth.lerp(partial, p.zo, p.getZ()) - Mth.lerp(partial, s.zo, s.getZ());
+			float k = Mth.clamp((float) ((1.2 - Math.sqrt(dx * dx + dz * dz)) / 0.8), 0f, 1f);
+			return 1f + (HulkbusterPlateSchedule.PILOT_SCALE - 1f) * k;
+		}
+		return 1f + (HulkbusterPlateSchedule.PILOT_SCALE - 1f) * (lift / HulkbusterPlateSchedule.PILOT_LIFT);
+	}
+
 	/** How far (blocks) {@code p} is drawn lifted up into the suit this frame (0 with no build). */
 	public static float pilotLift(Player p, float partial) {
 		if (p == null || IronManHulkbusterAnimatable.active(p)) {
@@ -167,8 +180,10 @@ public final class HulkbusterBuildClient {
 
 	/** Draw {@code bone}'s cubes face by face as the build has them at this frame. */
 	static void renderBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
-		if (f.part < 0) {
-			renderCallBone(f, poseStack, bone, buffer, light, overlay, colour); // v0.17.7 (user): the call is 12 parts now
+		// v0.17.7 (user: "make the hulkbuster suitup and suit build animation the same to how the micro repeater suitup works"): the
+		// full call and a replacement part both build on Micro-Repeaters style (the plate-by-plate path below is kept for reference)
+		if (f.part < 0 || MICRO_REPLACEMENTS) {
+			renderCallBone(f, poseStack, bone, buffer, light, overlay, colour);
 			return;
 		}
 		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
@@ -223,6 +238,9 @@ public final class HulkbusterBuildClient {
 
 	// ======================================================================== v0.17.7: the 12-part call
 
+	/** v0.17.7: replacement parts use the Micro-Repeaters build too. */
+	static final boolean MICRO_REPLACEMENTS = true;
+
 	/** Per player id: the last drawn rest centre of each call part (from the feet, world axes), for the fx. */
 	private static final Map<Integer, Vec3[]> CALL_CENTERS = new HashMap<>();
 
@@ -244,65 +262,175 @@ public final class HulkbusterBuildClient {
 			Matrix4f c = new Matrix4f(poseStack.last().pose());
 			Matrix3f cn = new Matrix3f(poseStack.last().normal());
 			Matrix4f toWorld = null;
-			Vector3f cubeMid = null;
+			Vector3f[] box = null;
 			for (GeoQuad quad : cube.quads()) {
 				if (quad == null) {
 					continue;
 				}
 				char fc = face(quad.direction());
 				int k = HulkbusterCallSchedule.partOf(name, fc);
-				if (k < 0) {
-					if (f.age >= HulkbusterCallSchedule.lastLock()) {
+				int launch = k < 0 ? -1 : f.part < 0 ? parts.get(k).launch() : HulkbusterCallSchedule.partLaunch(k, f.part);
+				if (launch < 0) {
+					// not built in this frame: on already (a replacement's other parts), or uncovered faces after the whole call
+					if (f.part >= 0 || f.age >= HulkbusterCallSchedule.lastLock()) {
 						quad(c, cn, cube, quad, buffer, light, overlay, colour);
 					}
 					continue;
 				}
 				HulkbusterCallSchedule.Part pt = parts.get(k);
-				if (f.age < pt.launch()) {
+				float t = f.age - launch;
+				if (t < 0f) {
 					continue;
 				}
-				float u = (f.age - pt.launch()) / pt.flight();
-				// first person: the head / torso parts are only seen flying in (they would fill the view)
+				float u = t / HulkbusterCallSchedule.FLIGHT;
 				if ((f.fpHide & (1 << pt.part())) != 0 && u >= 0.7f) {
-					continue;
+					continue; // first person: the head / torso pieces are only seen flying in
 				}
-				float since = f.age - pt.lock();
+				float since = t - HulkbusterCallSchedule.FLIGHT - HulkbusterCallSchedule.BUILD;
 				if (since >= SETTLE) {
 					quad(c, cn, cube, quad, buffer, light, overlay, colour);
 					continue;
 				}
 				if (toWorld == null) {
 					toWorld = new Matrix4f(f.invOrigin).mul(c);
-					cubeMid = cubeCentre(cube);
+					box = cubeBox(cube);
 				}
-				Vector3f cw = toWorld.transformPosition(cubeMid, new Vector3f());
+				Vector3f mid = new Vector3f(box[0]).add(box[1]).mul(0.5f);
+				Vector3f cw = toWorld.transformPosition(mid, new Vector3f());
 				centers[k] = new Vec3(cw.x, cw.y, cw.z);
-				Matrix4f m;
 				if (u < 1f) {
-					m = callFlying(f, k, pt, u, cw);
-				} else if (f.age < pt.lock()) {
-					float e = smooth((f.age - pt.land()) / pt.unfold());
-					// a spring: it overshoots a touch past full size and settles (heavy plates thumping home)
-					float spring = e + 0.08f * Mth.sin(e * Mth.PI) * (1f - e * 0.5f);
-					float sc = HulkbusterCallSchedule.COMPACT + (1f - HulkbusterCallSchedule.COMPACT) * spring;
-					m = new Matrix4f().translate(cw).scale(sc).translate(-cw.x, -cw.y, -cw.z);
-					Vector3f[] rest = restOf(toWorld, quad);
-					if (pt.kind() == HulkbusterCallSchedule.VISOR) {
-						m.mul(hinge(HulkbusterPlateSchedule.VISOR, rest[0], rest[1], toWorld, quad, 1f - e));
-					} else if (Math.abs(rest[1].y) < 0.7f) {
-						m.mul(hinge(HulkbusterPlateSchedule.CLAMSHELL, rest[0], rest[1], toWorld, quad, 0.6f * (1f - e)));
-					}
-				} else {
-					float kk = since / SETTLE;
-					Vector3f[] rest = restOf(toWorld, quad);
-					float push = (k == HulkbusterCallSchedule.BIG_CLAMP ? 0.12f : 0.07f) * Mth.sin(kk * Mth.PI) * (1f - kk);
-					m = new Matrix4f().translate(new Vector3f(rest[1]).mul(-push));
+					// the compact block in flight
+					Matrix4f m = callFlying(f, k, pt, launch, u, cw);
+					Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
+					quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
+					continue;
 				}
+				float built = t - HulkbusterCallSchedule.FLIGHT;
+				if (built < HulkbusterCallSchedule.LATCH) {
+					// the latch: the block slams onto its place (a jolt in toward the body and back), still compact
+					float jl = built / HulkbusterCallSchedule.LATCH;
+					Vector3f in = new Vector3f(-cw.x, 0f, -cw.z);
+					if (in.lengthSquared() > 1.0e-4f) {
+						in.normalize().mul(0.06f * Mth.sin(jl * Mth.PI));
+					}
+					Matrix4f m = new Matrix4f().translate(in).translate(cw).scale(HulkbusterCallSchedule.COMPACT).translate(-cw.x, -cw.y, -cw.z);
+					Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
+					quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
+					continue;
+				}
+				if (built < HulkbusterCallSchedule.BUILD) {
+					// the unfold: the block shrinks away into the first plates while the face grows out tile by tile from its latch edge
+					float v = (built - HulkbusterCallSchedule.LATCH) / HulkbusterCallSchedule.UNFOLD;
+					float core = HulkbusterCallSchedule.COMPACT * (1f - v);
+					if (core > 0.02f) {
+						Matrix4f m = new Matrix4f().translate(cw).scale(core).translate(-cw.x, -cw.y, -cw.z);
+						Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
+						quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
+					}
+					Matrix4f pose = c;
+					if (pt.kind() == HulkbusterCallSchedule.VISOR) {
+						Vector3f[] rest = restOf(toWorld, quad);
+						Matrix4f hm = hinge(HulkbusterPlateSchedule.VISOR, rest[0], rest[1], toWorld, quad, 1f - smooth(v));
+						pose = new Matrix4f(f.origin).mul(hm).mul(f.invOrigin).mul(c);
+					}
+					unfoldTiles(pose, cn, cube, quad, box, sweepMode(pt.name()), v, buffer, light, overlay, colour);
+					continue;
+				}
+				// the clamp settling: a push in and a rebound
+				float kk = since / SETTLE;
+				Vector3f[] rest = restOf(toWorld, quad);
+				float push = (k == HulkbusterCallSchedule.BIG_CLAMP ? 0.1f : 0.05f) * Mth.sin(kk * Mth.PI) * (1f - kk);
+				Matrix4f m = new Matrix4f().translate(new Vector3f(rest[1]).mul(-push));
 				Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
 				quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
 			}
 			poseStack.popPose();
 		}
+	}
+
+	/** How a piece's faces unfold: 0 out from the middle (chest, back, helmet), 1 from the top down (shoulders, hips, faceplate), 2 from the bottom up (gauntlets, boots). */
+	private static int sweepMode(String piece) {
+		if (piece.endsWith("gauntlet") || piece.endsWith("boot")) {
+			return 2;
+		}
+		if (piece.endsWith("shoulder") || piece.endsWith("hip") || piece.equals("faceplate")) {
+			return 1;
+		}
+		return 0;
+	}
+
+	/** The cube's bounds in its own space: [min, max]. */
+	private static Vector3f[] cubeBox(GeoCube cube) {
+		Vector3f mn = new Vector3f(Float.MAX_VALUE), mx = new Vector3f(-Float.MAX_VALUE);
+		for (GeoQuad q : cube.quads()) {
+			if (q == null) {
+				continue;
+			}
+			for (GeoVertex v : q.vertices()) {
+				mn.min(v.position());
+				mx.max(v.position());
+			}
+		}
+		return new Vector3f[] { mn, mx };
+	}
+
+	/** Tiles of about 2 model pixels across a face. */
+	private static final float TILE = 2f / 16f;
+	/** How far behind the sweep a tile takes to grow out (0..1 of the unfold). */
+	private static final float SWEEP_WIDTH = 0.35f;
+
+	/**
+	 * The Micro-Repeaters unfold on one face: split into ~2 px tiles (positions and UVs interpolated over the quad), each growing out of
+	 * its own centre once the sweep reaches it ({@link #sweepMode}: from the middle, from the top or from the bottom of the cube).
+	 */
+	private static void unfoldTiles(Matrix4f pose, Matrix3f normalMat, GeoCube cube, GeoQuad quad, Vector3f[] box, int mode, float v,
+			VertexConsumer buffer, int light, int overlay, int colour) {
+		GeoVertex[] vs = quad.vertices();
+		if (vs.length != 4) {
+			quad(pose, normalMat, cube, quad, buffer, light, overlay, colour);
+			return;
+		}
+		Vector3f normal = normalMat.transform(new Vector3f(quad.normal()));
+		if (normal.lengthSquared() > 1.0e-8f) {
+			normal.normalize();
+		}
+		RenderUtil.fixInvertedFlatCube(cube, normal);
+		Vector3f p0 = vs[0].position(), p1 = vs[1].position(), p2 = vs[2].position(), p3 = vs[3].position();
+		int na = Mth.clamp(Math.round(p0.distance(p1) / TILE), 1, 8), nb = Mth.clamp(Math.round(p0.distance(p3) / TILE), 1, 8);
+		Vector3f mid = new Vector3f(box[0]).add(box[1]).mul(0.5f);
+		float half = Math.max(1.0e-4f, new Vector3f(box[1]).sub(box[0]).length() * 0.5f);
+		float h = Math.max(1.0e-4f, box[1].y - box[0].y);
+		for (int i = 0; i < na; i++) {
+			for (int j = 0; j < nb; j++) {
+				float a0 = i / (float) na, a1 = (i + 1) / (float) na, b0 = j / (float) nb, b1 = (j + 1) / (float) nb;
+				Vector3f cen = bilerp(p0, p1, p2, p3, (a0 + a1) * 0.5f, (b0 + b1) * 0.5f);
+				float score = switch (mode) {
+					case 1 -> (box[1].y - cen.y) / h;
+					case 2 -> (cen.y - box[0].y) / h;
+					default -> cen.distance(mid) / half;
+				};
+				float g = smooth((v * (1f + SWEEP_WIDTH) - Mth.clamp(score, 0f, 1f)) / SWEEP_WIDTH);
+				if (g <= 0.01f) {
+					continue;
+				}
+				float[][] corners = { { a0, b0 }, { a1, b0 }, { a1, b1 }, { a0, b1 } };
+				for (float[] cr : corners) {
+					float ca = (a0 + a1) * 0.5f + (cr[0] - (a0 + a1) * 0.5f) * g;
+					float cb = (b0 + b1) * 0.5f + (cr[1] - (b0 + b1) * 0.5f) * g;
+					Vector3f pos = bilerp(p0, p1, p2, p3, ca, cb);
+					float tu = Mth.lerp(cb, Mth.lerp(ca, vs[0].texU(), vs[1].texU()), Mth.lerp(ca, vs[3].texU(), vs[2].texU()));
+					float tv = Mth.lerp(cb, Mth.lerp(ca, vs[0].texV(), vs[1].texV()), Mth.lerp(ca, vs[3].texV(), vs[2].texV()));
+					Vector4f w = pose.transform(new Vector4f(pos.x, pos.y, pos.z, 1f));
+					buffer.addVertex(w.x(), w.y(), w.z(), colour, tu, tv, overlay, light, normal.x(), normal.y(), normal.z());
+				}
+			}
+		}
+	}
+
+	private static Vector3f bilerp(Vector3f p0, Vector3f p1, Vector3f p2, Vector3f p3, float a, float b) {
+		Vector3f top = new Vector3f(p0).lerp(p1, a);
+		Vector3f bot = new Vector3f(p3).lerp(p2, a);
+		return top.lerp(bot, b);
 	}
 
 	/** The middle of a cube (its own space): the mean of every vertex of its faces. */
@@ -322,8 +450,8 @@ public final class HulkbusterBuildClient {
 	}
 
 	/** A call part in flight: compacted, out of the hatch on an arc that comes in from outside the body, tumbling into line. */
-	private static Matrix4f callFlying(Frame f, int k, HulkbusterCallSchedule.Part pt, float u, Vector3f cw) {
-		Vec3 hatch = f.pod.podAt(pt.launch()).add(0, 1.3, 0).subtract(f.feet);
+	private static Matrix4f callFlying(Frame f, int k, HulkbusterCallSchedule.Part pt, int launch, float u, Vector3f cw) {
+		Vec3 hatch = f.pod.podAt(launch).add(0, 1.3, 0).subtract(f.feet);
 		Vector3f s = new Vector3f((float) hatch.x + (hash(k, 21) - 0.5f) * 0.5f, (float) hatch.y, (float) hatch.z + (hash(k, 22) - 0.5f) * 0.5f);
 		Vector3f out = new Vector3f(cw.x, 0f, cw.z);
 		if (out.lengthSquared() < 1.0e-4f) {
@@ -583,20 +711,18 @@ public final class HulkbusterBuildClient {
 				continue;
 			}
 			int part = pod.part();
-			int off = HulkbusterPlateSchedule.partOffset(part);
 			var r = level.random;
-			for (HulkbusterPlateSchedule.Group gr : HulkbusterPlateSchedule.GROUPS) {
-				if (gr.part() != part) {
-					continue;
-				}
-				int lock = gr.lock() + off;
+			// v0.17.7: each replacement piece clanks on as it latches (Micro-Repeaters style)
+			for (int k : HulkbusterCallSchedule.piecesOf(part)) {
+				int lock = HulkbusterCallSchedule.partLaunch(k, part) + HulkbusterCallSchedule.FLIGHT;
 				if (lock > last && lock <= t) {
 					Vec3 at = HulkbusterVeronicaClient.partWorld(p, part, 1f);
 					for (int n = 0; n < 5; n++) {
 						level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.14, 0.04 + r.nextFloat() * 0.12,
 								r.nextGaussian() * 0.14);
 					}
-					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.5f, 0.85f + 0.3f * r.nextFloat(), false);
+					level.addParticle(ParticleTypes.WHITE_SMOKE, at.x, at.y, at.z, 0, 0.04, 0);
+					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.6f, 0.85f + 0.3f * r.nextFloat(), false);
 				}
 			}
 			int done = HulkbusterPlateSchedule.partDone(part);

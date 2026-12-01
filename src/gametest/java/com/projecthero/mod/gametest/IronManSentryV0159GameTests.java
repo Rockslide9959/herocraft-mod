@@ -96,7 +96,7 @@ public class IronManSentryV0159GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
 	public void cDeploysASentryAndEmptiesTheArmourSlots(GameTestHelper helper) {
 		floor(helper);
-		ServerPlayer p = suitedTony(helper, new BlockPos(3, 2, 3), 3000f, 2000f);
+		ServerPlayer p = suitedTony(helper, new BlockPos(3, 2, 3), 3000f, 800f);
 		IronManSentryEntity s = deploy(helper, p);
 		helper.assertTrue(slotsEmpty(p), "every armour slot is empty -- the pieces left the player");
 		helper.assertTrue(!IronManArmor.wearingAnyIronMan(p), "the player is out of the suit");
@@ -106,7 +106,7 @@ public class IronManSentryV0159GameTests implements FabricGameTest {
 					&& a.getType() == IronManSentryEntity.TYPES[i], "piece " + i + " is the right Mark 7 piece");
 		}
 		// v0.16.1: no suit energy -- the sentry's energy is the inert full shim; it carries the suit's integrity
-		helper.assertTrue(s.energy() == IronManEnergy.FULL && Math.abs(s.integrity() - 2000f) < 0.01f,
+		helper.assertTrue(s.energy() == IronManEnergy.FULL && Math.abs(s.integrity() - 800f) < 0.01f,
 				"the sentry carries the suit's integrity (" + s.energy() + " / " + s.integrity() + ")");
 		helper.assertTrue(s.isOpen() && s.phase() == IronManSentryEntity.PHASE_EJECT, "the back is open while the owner steps out");
 		helper.assertTrue(s.mode() == IronManSentryEntity.REGULAR, "a first deploy starts in Regular mode");

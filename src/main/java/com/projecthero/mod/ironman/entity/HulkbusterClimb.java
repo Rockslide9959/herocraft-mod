@@ -26,7 +26,7 @@ public final class HulkbusterClimb {
 	/** Where the climb-out lands / the climb-in starts: this far behind the suit, on the ground. */
 	public static final double DROP_BACK = 1.7;
 	/** The pilot's feet while stood inside the suit. */
-	public static final float INSIDE_Y = 0.85f;
+	public static final float INSIDE_Y = com.projecthero.mod.ironman.HulkbusterPlateSchedule.PILOT_LIFT; // v0.17.7: the pilot's seat matches the build
 	/** The tick of the climb-out at which the pilot lets go of the plate (a hop, then the fall)... */
 	public static final int OUT_HOP = 35;
 	/** ...and lands. */

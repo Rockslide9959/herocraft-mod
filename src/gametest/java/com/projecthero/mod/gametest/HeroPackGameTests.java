@@ -1627,7 +1627,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		// user request.
 		// v0.16.1 comic rework: the nine marks' integrity pools
 		String[] ids = {"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9"};
-		float[] pools = {600f, 700f, 1100f, 900f, 1000f, 800f, 1300f, 1400f, 2500f, 1500f}; // v0.17.7 (user, one armour system)
+		float[] pools = {600f, 700f, 1100f, 900f, 1000f, 800f, 1300f, 1400f, 1000f, 1500f}; // v0.17.7 (user, one armour system; Hulkbuster 1000 user-approved balance)
 		for (int i = 0; i < ids.length; i++) {
 			helper.assertTrue(com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(ids[i]) == pools[i],
 					ids[i] + " max integrity must be " + pools[i] + ", got "

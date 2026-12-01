@@ -68,10 +68,10 @@ public final class HulkbusterParts {
 	public static final int HEAD = 0, TORSO = 1, LARM = 2, RARM = 3, LLEG = 4, RLEG = 5, COUNT = 6;
 
 	/** v0.17.7: each part's own integrity (placeholders for the user to tune; they add up to the suit's 2500). */
-	public static final float HEAD_INTEGRITY = 300f;
-	public static final float CHEST_INTEGRITY = 800f;
-	public static final float ARM_INTEGRITY = 350f;
-	public static final float LEG_INTEGRITY = 350f;
+	public static final float HEAD_INTEGRITY = 120f; // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk), the split kept: 12 / 32 / 14 x4 %
+	public static final float CHEST_INTEGRITY = 320f;
+	public static final float ARM_INTEGRITY = 140f;
+	public static final float LEG_INTEGRITY = 140f;
 	/** The pools in part order. */
 	public static final float[] POOL = { HEAD_INTEGRITY, CHEST_INTEGRITY, ARM_INTEGRITY, ARM_INTEGRITY, LEG_INTEGRITY, LEG_INTEGRITY };
 	/** Each part's share of the suit's integrity (sums to 1; the pools over their sum, so a retuned max scales them). */
