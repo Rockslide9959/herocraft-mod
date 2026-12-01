@@ -81,9 +81,13 @@ public final class HulkbusterParts {
 	/** At or over this a part counts as gone (ejected). */
 	public static final float BROKEN = 0.999f;
 	/** Walking speed lost per missing leg (multiplied total). */
-	public static final float LEG_SLOW = 0.25f;
+	public static final float LEG_SLOW = 0.35f; // v0.17.7 (user: "missing parts should negatively affect the player more")
 	/** Flight thrust per missing leg (multiplied: one leg x0.7, both x0.49). */
-	public static final double LEG_FLIGHT_FACTOR = 0.7;
+	public static final double LEG_FLIGHT_FACTOR = 0.6;
+	/** v0.17.7 (user): everything the suit deals is multiplied by these per missing part (arm / leg / helmet). */
+	public static final float ARM_DAMAGE_FACTOR = 0.75f, LEG_DAMAGE_FACTOR = 0.9f, HEAD_DAMAGE_FACTOR = 0.85f;
+	/** v0.17.7 (user): the reactor regen (2.5/s) lost in proportion to the chest damage; past this the Mega-Beam is offline. */
+	public static final float CHEST_REGEN_PER_SECOND = 2.5f, CHEST_BEAM_LIMIT = 0.5f;
 	/** A two-fisted move (Hammer, Ground Pound, Palm Cannon) with one arm left hits this hard. */
 	public static final float ONE_ARM_FACTOR = 0.6f;
 	/** Veronica pod charges, and how long one takes to come back (2 minutes). */
@@ -269,12 +273,43 @@ public final class HulkbusterParts {
 		if (moveId == null || eff == null) {
 			return null;
 		}
-		boolean noArms = broken(eff[LARM]) && broken(eff[RARM]);
+		int armsGone = (broken(eff[LARM]) ? 1 : 0) + (broken(eff[RARM]) ? 1 : 0);
+		int legsGone = brokenLegs(eff);
 		return switch (moveId) {
-			case "hbm_palm_repulsor", "hbm_palm_cannon", "hbm_hammer_combo", "hbm_grab", "hbm_ground_pound" -> noArms ? "arms" : null;
-			case "hbm_c" -> broken(eff[TORSO]) ? "torso" : null;
+			case "hbm_palm_repulsor", "hbm_hammer_combo", "hbm_grab" -> armsGone == 2 ? "arms" : null;
+			// v0.17.7 (user): the two-fisted moves need both arms
+			case "hbm_palm_cannon", "hbm_ground_pound" -> armsGone == 2 ? "arms" : armsGone == 1 ? "arm" : null;
+			// the slam needs both boot jets to land; the charge one
+			case "hbm_thruster_slam" -> legsGone > 0 ? "leg" : null;
+			case "hbm_thruster_charge" -> legsGone == 2 ? "legs" : null;
+			case "hbm_missile_swarm" -> broken(eff[HEAD]) ? "head" : null; // no targeting: the swarm can't find anything
+			case "hbm_c" -> eff[TORSO] >= CHEST_BEAM_LIMIT ? "torso" : null; // the cracked chest emitter
 			default -> null;
 		};
+	}
+
+	/**
+	 * v0.17.7 (user: "less damage"): what everything the worn suit deals is multiplied by -- x{@link #ARM_DAMAGE_FACTOR} per missing
+	 * arm, x{@link #LEG_DAMAGE_FACTOR} per missing leg, x{@link #HEAD_DAMAGE_FACTOR} without the helmet ({@code IronManDamage}).
+	 */
+	public static float damageFactor(Player p) {
+		if (!wearing(p)) {
+			return 1f;
+		}
+		float[] eff = of(p);
+		float k = 1f;
+		for (int arm : new int[] { LARM, RARM }) {
+			if (broken(eff[arm])) {
+				k *= ARM_DAMAGE_FACTOR;
+			}
+		}
+		for (int i = 0; i < brokenLegs(eff); i++) {
+			k *= LEG_DAMAGE_FACTOR;
+		}
+		if (broken(eff[HEAD])) {
+			k *= HEAD_DAMAGE_FACTOR;
+		}
+		return k;
 	}
 
 	// ======================================================================== taking hits (server)
@@ -432,7 +467,7 @@ public final class HulkbusterParts {
 			IronManSounds.play(p, IronManSounds.POWER_FAIL, 0.7f, 1.2f);
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_part.broke",
 					Component.translatable("hud.projecthero.ironman.hb_part." + NAMES[part])).withStyle(ChatFormatting.RED), true);
-			autoReplace(p);
+			// v0.17.7 (user: "dont make veronica automatically replace broken parts"): V calls the pod
 		}
 	}
 
@@ -564,8 +599,9 @@ public final class HulkbusterParts {
 		if (v != null && podCharges(chest, now) >= POD_CHARGES_MAX) {
 			chest.remove(ModDataComponents.HULKBUSTER_PODS);
 		}
-		if (brokenMask(eff) != 0) {
-			autoReplace(p);
+		// v0.17.7 (user): a damaged chest bleeds the reactor regen in proportion (2.5/s at a wrecked chest)
+		if (eff[TORSO] > 0.02f) {
+			IronManEnergy.addEnergy(p, SUIT_ID, -CHEST_REGEN_PER_SECOND * eff[TORSO]);
 		}
 	}
 

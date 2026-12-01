@@ -127,7 +127,10 @@ public final class HulkbusterPlateSchedule {
 	 * A replacement part ({@code HulkbusterPodEntity#MODE_PART}) builds on with the same plates as the full build, only that
 	 * part's groups, shifted so its first plate leaves the pod at {@link #PART_LAUNCH} (pod age).
 	 */
-	public static final int PART_LAUNCH = 44;
+	/** v0.17.7 (user: "make the veronica pod stay there for 5 seconds before sending out the replacement part"): the wait after it lands. */
+	public static final int PART_WAIT_TICKS = 100;
+	/** Pod age the part's first plate leaves: its arrival (40), the 5 s wait, a beat. */
+	public static final int PART_LAUNCH = 40 + PART_WAIT_TICKS + 4;
 
 	/** The first launch of {@code part}'s groups in the full build. */
 	public static int firstLaunch(int part) {

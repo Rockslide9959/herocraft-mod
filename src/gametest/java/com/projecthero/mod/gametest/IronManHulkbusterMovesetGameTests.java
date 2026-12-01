@@ -271,7 +271,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		HulkbusterParts.hit(p, HulkbusterParts.LLEG, HulkbusterParts.LEG_INTEGRITY + 50f); // more than it had: the rest runs into the chest
 		HulkbusterParts.tick(p);
 		h.assertTrue(p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(HulkbusterParts.LEG_SLOW_ID) != null, "slower walk");
-		h.assertTrue(Math.abs(HulkbusterParts.flightFactor(p) - 0.7) < 1e-6, "flight x0.7");
+		h.assertTrue(Math.abs(HulkbusterParts.flightFactor(p) - 0.6) < 1e-6, "flight x0.6 (v0.17.7: harsher)");
 		h.assertTrue(HulkbusterParts.of(p)[HulkbusterParts.TORSO] > 0f, "the overflow went into the chest");
 		h.assertTrue(HulkbusterParts.helmetWorks(p), "the helmet is still there");
 		leave(h, p);
@@ -347,11 +347,18 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		float max = IronManEnergy.maxIntegrity(HB);
 		IronManEnergy.setIntegrity(p, HB, max - HulkbusterParts.ARM_INTEGRITY);
 		HulkbusterParts.hit(p, HulkbusterParts.LARM, HulkbusterParts.ARM_INTEGRITY);
+		for (int i = 0; i < 40; i++) {
+			p.tickCount++;
+			HulkbusterParts.tick(p);
+		}
+		h.assertTrue(HulkbusterPodEntity.activePart(p) == null, "v0.17.7 (user): nothing is replaced on its own");
+		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls Veronica for the missing arm");
 		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
-		h.assertTrue(pod != null && pod.part() == HulkbusterParts.LARM, "the break called a pod for the left arm");
+		h.assertTrue(pod != null && pod.part() == HulkbusterParts.LARM, "a pod for the left arm");
 		h.assertTrue(HulkbusterParts.podCharges(p) == 2, "a charge spent");
 		h.assertTrue(HulkbusterPlateSchedule.partDone(HulkbusterParts.LARM) > HulkbusterPodEntity.PART_ARRIVE, "it builds on after it arrives");
-		h.assertTrue(Math.abs(pod.anchor().y - p.getY() - HulkbusterPodEntity.PART_HOVER_UP) < 1e-3, "it hovers over the suit");
+		h.assertTrue(Math.abs(pod.anchor().y - p.getY()) < 1.01 && pod.anchor().subtract(p.position()).horizontalDistance() > 3.0, "it lands beside the suit");
+		h.assertTrue(HulkbusterPlateSchedule.PART_LAUNCH - HulkbusterPodEntity.PART_ARRIVE >= 100, "and waits 5 s before the part launches");
 		pod.finishPartForTests();
 		h.assertTrue(HulkbusterParts.armWorks(p, false), "the left arm is back");
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - max) < 0.5f, "its integrity is back in the pool (" + IronManEnergy.integrity(p, HB) + ")");
@@ -677,5 +684,94 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 				"chest and arms take far more than the helmet");
 		leave(h, p);
 		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ v0.17.7 (user): the pod waits, harsher penalties, an unpowered suit
+
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true)
+	public void theWaitingPodCanBeShotDownAndThePartStaysLost(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		float max = IronManEnergy.maxIntegrity(HB);
+		IronManEnergy.setIntegrity(p, HB, max - HulkbusterParts.ARM_INTEGRITY);
+		HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls the pod");
+		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
+		h.assertFalse(pod.waiting(), "not attackable while it is still flying in");
+		h.runAfterDelay(HulkbusterPodEntity.PART_ARRIVE + 4, () -> {
+			h.assertTrue(pod.waiting() && pod.isPickable(), "landed: waiting and attackable");
+			h.assertFalse(pod.hurt(h.getLevel().damageSources().playerAttack(p), 50f), "its own pilot's blows never count");
+			h.assertTrue(pod.podDamageForTests() == 0f, "nothing taken from the pilot");
+			h.assertTrue(pod.hurt(h.getLevel().damageSources().generic(), 12f), "a mob's hit lands");
+			h.assertFalse(pod.isRemoved(), "12 is not enough");
+			pod.hurt(h.getLevel().damageSources().generic(), 8f);
+			h.assertTrue(pod.isRemoved(), "20 damage destroys it");
+			h.assertTrue(HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]), "no replacement: the arm stays gone");
+			h.assertTrue(HulkbusterParts.podCharges(p) == 2, "and the charge is spent");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void missingPartsCrippleTheSuit(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		HulkbusterParts.setPods(chest(p), 0, h.getLevel().getGameTime());
+		float max = IronManEnergy.maxIntegrity(HB);
+		h.assertTrue(HulkbusterParts.damageFactor(p) == 1f, "whole: full damage");
+		IronManEnergy.setIntegrity(p, HB, max - HulkbusterParts.ARM_INTEGRITY);
+		HulkbusterParts.hit(p, HulkbusterParts.LARM, HulkbusterParts.ARM_INTEGRITY);
+		float[] eff = HulkbusterParts.of(p);
+		h.assertTrue(Math.abs(HulkbusterParts.damageFactor(p) - HulkbusterParts.ARM_DAMAGE_FACTOR) < 1e-4f, "one arm: x0.75 damage");
+		h.assertTrue("arm".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.CANNON_ID, eff))
+				&& "arm".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.POUND_ID, eff)), "no Palm Cannon / Ground Pound with one arm");
+		h.assertTrue(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.PALM_ID, eff) == null, "the other palm still fires");
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.integrity(p, HB) - HulkbusterParts.LEG_INTEGRITY);
+		HulkbusterParts.hit(p, HulkbusterParts.RLEG, HulkbusterParts.LEG_INTEGRITY);
+		eff = HulkbusterParts.of(p);
+		h.assertTrue("leg".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.SLAM_ID, eff)), "no Thruster Slam with a leg gone");
+		h.assertTrue(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.CHARGE_ID, eff) == null, "the charge still runs on one boot");
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.integrity(p, HB) - HulkbusterParts.HEAD_INTEGRITY);
+		HulkbusterParts.hit(p, HulkbusterParts.HEAD, HulkbusterParts.HEAD_INTEGRITY);
+		eff = HulkbusterParts.of(p);
+		h.assertTrue("head".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.MISSILES_ID, eff)), "no Missile Swarm without the helmet");
+		float three = HulkbusterParts.ARM_DAMAGE_FACTOR * HulkbusterParts.LEG_DAMAGE_FACTOR * HulkbusterParts.HEAD_DAMAGE_FACTOR;
+		h.assertTrue(Math.abs(HulkbusterParts.damageFactor(p) - three) < 1e-4f && three < 0.6f, "three parts gone: under 60% damage (" + three + ")");
+		h.assertTrue(HulkbusterParts.flightFactor(p) < 0.61, "flight cut");
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.integrity(p, HB) - HulkbusterParts.LEG_INTEGRITY);
+		HulkbusterParts.hit(p, HulkbusterParts.LLEG, HulkbusterParts.LEG_INTEGRITY);
+		h.assertTrue("legs".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.CHARGE_ID, HulkbusterParts.of(p))), "no legs: no thrusters");
+		h.assertTrue(HulkbusterParts.flightFactor(p) < 0.37, "both legs: flight x0.36");
+		// a cracked chest bleeds the reactor and, past half, the beam is gone
+		float[] d = HulkbusterParts.raw(chest(p));
+		d[HulkbusterParts.TORSO] = 0.6f;
+		HulkbusterParts.write(chest(p), d);
+		IronManEnergy.setIntegrity(p, HB, 600f);
+		h.assertTrue("torso".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.C_ID, HulkbusterParts.of(p))), "no Mega-Beam past half the chest");
+		float before = IronManEnergy.energy(p, HB);
+		p.tickCount = 20;
+		HulkbusterParts.tick(p);
+		h.assertTrue(IronManEnergy.energy(p, HB) < before, "the cracked chest bleeds the reactor");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theEmptySuitStandsUnpoweredAndARightClickClimbsIn(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		p.setShiftKeyDown(true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+		p.setShiftKeyDown(false);
+		com.projecthero.mod.ironman.entity.IronManSentryEntity suit = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
+				new AABB(p.position(), p.position()).inflate(5), x -> p.getUUID().equals(x.ownerId())).get(0);
+		h.succeedWhen(() -> {
+			h.assertTrue(suit.phase() == com.projecthero.mod.ironman.entity.IronManSentryEntity.PHASE_IDLE, "climbed out, standing");
+			suit.setMode(com.projecthero.mod.ironman.entity.IronManSentryEntity.DEFENSIVE);
+			suit.tick();
+			h.assertTrue(suit.mode() == com.projecthero.mod.ironman.entity.IronManSentryEntity.REGULAR, "unpowered: no Defense / Follow, it just stands");
+			p.teleportTo(suit.getX(), suit.getY(), suit.getZ() - 1.5);
+			h.assertTrue(suit.use(p, false), "a plain right-click climbs in");
+			h.assertTrue(suit.phase() == com.projecthero.mod.ironman.entity.IronManSentryEntity.PHASE_STEP_IN, "the climb-in starts");
+			leave(h, p);
+		});
 	}
 }

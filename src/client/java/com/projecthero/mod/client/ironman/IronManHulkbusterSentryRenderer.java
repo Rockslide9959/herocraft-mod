@@ -27,11 +27,23 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 	public IronManHulkbusterSentryRenderer(EntityRendererProvider.Context context) {
 		super(context, new IronManHulkbusterModel<>(), Body.INSTANCE);
 		this.shadowRadius = 1.0f;
-		addRenderLayer(new AutoGlowingGeoLayer<>(this));
+		// v0.17.7 (user): the empty suit stands unpowered -- its eyes / reactor are dark, lit only while someone climbs in or out
+		addRenderLayer(new AutoGlowingGeoLayer<>(this) {
+			@Override
+			public void render(com.mojang.blaze3d.vertex.PoseStack poseStack, Body animatable, software.bernie.geckolib.cache.object.BakedGeoModel model,
+					net.minecraft.client.renderer.RenderType renderType, net.minecraft.client.renderer.MultiBufferSource bufferSource,
+					com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
+				IronManSentryEntity e = IronManHulkbusterSentryRenderer.this.currentEntity;
+				if (e != null && e.isOpen()) { // lit only while the back is open (someone climbing in or out)
+					super.render(poseStack, animatable, model, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+				}
+			}
+		});
 		addRenderLayer(new HulkbusterPartRender.Layer<>(this, this)); // v0.16.7 (user): each part at its own damage
 	}
 
 	private int[] partTiers;
+	private int visible = HulkbusterPartRender.ALL;
 	private final org.joml.Matrix4f origin = new org.joml.Matrix4f();
 
 	@Override
@@ -41,7 +53,7 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 
 	@Override
 	public int visibleParts() {
-		return HulkbusterPartRender.ALL;
+		return visible; // v0.17.7: an ejected part is not on the standing suit either
 	}
 
 	@Override
@@ -77,8 +89,9 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 			}
 			float[] eff = currentEntity == null ? null : HulkbusterVeronicaClient.damageOf(currentEntity);
 			partTiers = eff == null ? null : HulkbusterPartRender.tiers(eff);
+			visible = eff == null ? HulkbusterPartRender.ALL : HulkbusterPartRender.ALL & ~com.projecthero.mod.ironman.HulkbusterParts.brokenMask(eff);
 			if (partTiers != null) {
-				HulkbusterPartRender.show(model, HulkbusterPartRender.baseMask(partTiers, HulkbusterPartRender.ALL));
+				HulkbusterPartRender.show(model, HulkbusterPartRender.baseMask(partTiers, visible));
 			}
 		}
 		super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);

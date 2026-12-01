@@ -978,6 +978,21 @@ public class IronManSentryEntity extends Entity {
 					(wreckTicksLeft() + 19) / 20).withStyle(ChatFormatting.RED), true);
 			return false;
 		}
+		if (hulkbuster()) {
+			// v0.17.7 (user: "hulkbuster sentry mode should be an unpowered sentry mode similar to the mark 1"): a right-click (sneaking or
+			// not) opens the back and you climb up and in -- no modes to cycle
+			if (!canWrap(owner) || owner.distanceTo(this) > STEP_REACH) {
+				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.cant_enter")
+						.withStyle(ChatFormatting.RED), true);
+				return false;
+			}
+			if (!isOpen()) {
+				setOpen(true);
+				IronManSounds.play(this, IronManSounds.RELEASE, 0.8f, 1.0f);
+			}
+			beginStepIn(owner);
+			return true;
+		}
 		if ((sneak || crated) && isOpen()) { // v0.16.7 (user): in its drop crate a plain right-click steps in too
 			if (!canWrap(owner) || owner.distanceTo(this) > STEP_REACH) {
 				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.cant_enter")
@@ -1379,6 +1394,19 @@ public class IronManSentryEntity extends Entity {
 
 	private void tickIdle(ServerLevel level, ServerPlayer owner) {
 		getEntityData().set(TARGET_ID, target != null && target.isAlive() ? target.getId() : -1);
+		if (hulkbuster()) {
+			// v0.17.7 (user): the empty Hulkbuster stands unpowered, like the Mk I standing suit -- no Stay / Follow / Defense, no
+			// auto-defend, no light, no shots; it just stands there until you climb back in or the Uplink's pod takes it
+			target = null;
+			clearLight();
+			flying = false;
+			walk(Vec3.ZERO);
+			if (mode() != REGULAR) {
+				setMode(REGULAR);
+				endAuto();
+			}
+			return;
+		}
 		if (!powered()) {
 			target = null;
 			clearLight();

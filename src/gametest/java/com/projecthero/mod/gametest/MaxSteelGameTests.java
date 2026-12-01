@@ -581,23 +581,26 @@ public class MaxSteelGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	/** Runs after the mock player's spawn invulnerability (ServerPlayer ignores hits for its first ~60 ticks). */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
 	public void braceCutsIncomingDamage(GameTestHelper helper) {
 		ServerPlayer player = suited(helper);
 		MaxSteelModes.select(player, MaxSteelMode.STRENGTH);
-		player.setHealth(player.getMaxHealth());
-		player.invulnerableTime = 0;
-		player.hurt(player.damageSources().magic(), 6f);
-		float open = player.getMaxHealth() - player.getHealth();
-		com.projecthero.mod.maxsteel.MaxSteelKit.utility(player); // tap V in Strength = Brace
-		helper.assertTrue(com.projecthero.mod.maxsteel.MaxSteelKit.bracing(player), "tap V braces");
-		player.setHealth(player.getMaxHealth());
-		player.invulnerableTime = 0;
-		player.hurt(player.damageSources().magic(), 6f);
-		float braced = player.getMaxHealth() - player.getHealth();
-		helper.assertTrue(open > 0f && braced <= open * (1f - MaxSteelConfig.BRACE_DAMAGE_REDUCTION) + 0.05f,
-				"braced damage " + braced + " vs open " + open);
-		helper.succeed();
+		helper.runAfterDelay(70, () -> {
+			player.setHealth(player.getMaxHealth());
+			player.invulnerableTime = 0;
+			player.hurt(player.damageSources().magic(), 6f);
+			float open = player.getMaxHealth() - player.getHealth();
+			com.projecthero.mod.maxsteel.MaxSteelKit.utility(player); // tap V in Strength = Brace
+			helper.assertTrue(com.projecthero.mod.maxsteel.MaxSteelKit.bracing(player), "tap V braces");
+			player.setHealth(player.getMaxHealth());
+			player.invulnerableTime = 0;
+			player.hurt(player.damageSources().magic(), 6f);
+			float braced = player.getMaxHealth() - player.getHealth();
+			helper.assertTrue(open > 0f && braced <= open * (1f - MaxSteelConfig.BRACE_DAMAGE_REDUCTION) + 0.05f,
+					"braced damage " + braced + " vs open " + open);
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

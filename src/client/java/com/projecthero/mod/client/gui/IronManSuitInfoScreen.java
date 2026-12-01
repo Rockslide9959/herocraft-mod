@@ -116,6 +116,35 @@ public class IronManSuitInfoScreen extends Screen {
 		boolean protocol = p.getAttachedOrElse(com.projecthero.mod.ultron.contagion.SuitHijack.FIREWALL_PROTOCOL, false);
 		row(wrap, "screen.projecthero.ironman_info.firewall", Component.translatable(protocol ? "screen.projecthero.ironman_info.firewall_protocol"
 				: chip ? "screen.projecthero.ironman_info.firewall_chip" : "screen.projecthero.ironman_info.firewall_none").getString());
+		// v0.17.7 (user): the Hulkbuster's six parts, its Veronica pods, what the missing parts have cost it
+		if (com.projecthero.mod.ironman.HulkbusterParts.wearing(p)) {
+			float[] eff = com.projecthero.mod.ironman.HulkbusterParts.of(p);
+			StringBuilder parts = new StringBuilder();
+			for (int i = 0; i < com.projecthero.mod.ironman.HulkbusterParts.COUNT; i++) {
+				if (i > 0) {
+					parts.append("  ");
+				}
+				parts.append(Component.translatable("hud.projecthero.ironman.hb_abbr." + com.projecthero.mod.ironman.HulkbusterParts.NAMES[i]).getString()).append(" ")
+						.append(com.projecthero.mod.ironman.HulkbusterParts.broken(eff[i]) ? "--"
+								: fmt(com.projecthero.mod.ironman.HulkbusterParts.partIntegrity(eff, i)));
+			}
+			row(wrap, "screen.projecthero.ironman_info.hb_parts", parts.toString());
+			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "
+					+ com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX);
+			row(wrap, "screen.projecthero.ironman_info.hb_damage", Math.round(com.projecthero.mod.ironman.HulkbusterParts.damageFactor(p) * 100f) + "%");
+			StringBuilder off = new StringBuilder();
+			for (com.projecthero.mod.ironman.ability.IronManComicKit.Key key : com.projecthero.mod.ironman.ability.IronManComicKit.kit(suit.id()).keys()) {
+				for (com.projecthero.mod.ironman.ability.IronManComicKit.Move m : new com.projecthero.mod.ironman.ability.IronManComicKit.Move[] { key.tap(), key.shift() }) {
+					if (m != null && com.projecthero.mod.ironman.HulkbusterParts.blockedBy(m.id(), eff) != null) {
+						off.append(off.length() == 0 ? "" : ", ").append(Component.translatable(m.nameKey()).getString());
+					}
+				}
+			}
+			if (off.length() > 0) {
+				lines.addAll(font.split(Component.empty().append(Component.translatable("screen.projecthero.ironman_info.hb_offline").withStyle(ChatFormatting.GRAY))
+						.append(Component.literal("  " + off).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)), wrap));
+			}
+		}
 		row(wrap, "screen.projecthero.ironman_info.platform_repair",
 				String.format(java.util.Locale.ROOT, "%.1f / s", IronManEnergy.platformIntegrityPerSecond(suit)));
 
