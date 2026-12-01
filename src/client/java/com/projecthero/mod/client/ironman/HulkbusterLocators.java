@@ -32,8 +32,8 @@ public final class HulkbusterLocators {
 	 * follow the clips, the flight lean, bank and bob), no longer the {@code jet_back} locator at the bottom of the back plate (hip
 	 * height). Offsets from the chest pivot in model pixels (bedrock x: right = -x) and the push direction (down and back).
 	 */
-	static final float BACK_JET_X = 3.6f, BACK_JET_UP = 5.5f, BACK_JET_OUT = 4.2f;
-	static final float BACK_JET_DIR_DOWN = 1.0f, BACK_JET_DIR_BACK = 0.45f;
+	static final float BACK_JET_X = 4.6f, BACK_JET_UP = 4.0f, BACK_JET_OUT = 4.4f;
+	static final float BACK_JET_DIR_DOWN = 1.0f, BACK_JET_DIR_BACK = 0.85f;
 	/** A capture this many ticks old is stale. */
 	public static final int FRESH_TICKS = 3;
 	/** The palm: this far down the hand bone from its wrist pivot (model px). */
