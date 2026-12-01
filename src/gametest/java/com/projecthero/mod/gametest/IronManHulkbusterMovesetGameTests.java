@@ -500,4 +500,27 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		leave(h, p);
 		h.succeed();
 	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void shiftGThroughTheRouterGrabsButNeverABoss(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		p.getAttribute(Attributes.SCALE).setBaseValue(1.45); // the suit's size: its eyes are over a husk's head looking level
+		LivingEntity a = husk(h, p, 0, 2.5);
+		p.setShiftKeyDown(true);
+		IronManComicRouter.trigger(p, hb(), IronManComicKit.SLOT_G, true);
+		h.assertTrue(EraTwoHulkbusterMoves.held(p) == a.getId(), "Shift+G through the router seizes it");
+		IronManComicRouter.trigger(p, hb(), IronManComicKit.SLOT_G, false);
+		h.assertTrue(EraTwoHulkbusterMoves.held(p) == a.getId(), "letting go of Shift+G keeps holding it");
+		EraTwoHulkbusterMoves.resetForTests(p);
+		TonyStark.state(p).abilityReadyAt.clear();
+		a.discard();
+		LivingEntity big = husk(h, p, 0, 2.5);
+		big.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+		big.setHealth(1000f);
+		IronManComicRouter.trigger(p, hb(), IronManComicKit.SLOT_G, true);
+		h.assertTrue(EraTwoHulkbusterMoves.held(p) == -1, "a boss (300+ health) is too big to lift");
+		p.setShiftKeyDown(false);
+		leave(h, p);
+		h.succeed();
+	}
 }

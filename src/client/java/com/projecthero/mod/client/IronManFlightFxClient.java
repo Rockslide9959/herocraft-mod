@@ -116,11 +116,11 @@ public final class IronManFlightFxClient {
 	private static final int MK1_JET = 0xFF7020;
 
 	/**
-	 * Up to 6 nozzles: 0/1 = right / left boot, 2/3 = right / left palm, 4 = the Hulkbuster's back thrusters (v0.16.7
+	 * Up to 6 nozzles: 0/1 = right / left boot, 2/3 = right / left palm, 4 / 5 = the Hulkbuster's two shoulder-blade thrusters (v0.17.7, user: no more jet out of its hips) (v0.16.7
 	 * (user): drawn as VFX at the body's own locators now that its fx cubes are gone -- {@link HulkbusterLocators}).
 	 */
-	private static final Vector3f[] POS = { new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f() };
-	private static final Vector3f[] DIR = { new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f() };
+	private static final Vector3f[] POS = { new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f() };
+	private static final Vector3f[] DIR = { new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f() };
 
 	/** v0.16.7 (user): a nozzle that always runs full (boots, the Hulkbuster's back pack), not a palm. */
 	private static boolean fullJet(int i) {
@@ -280,13 +280,13 @@ public final class IronManFlightFxClient {
 			HulkbusterLocators.Frame hb = HulkbusterLocators.fresh(player);
 			if (hb != null) {
 				int[] order = { HulkbusterLocators.BOOT_R, HulkbusterLocators.BOOT_L, HulkbusterLocators.PALM_R, HulkbusterLocators.PALM_L,
-						HulkbusterLocators.BACK };
+						HulkbusterLocators.BACK, HulkbusterLocators.BACK_L };
 				for (int i = 0; i < order.length; i++) {
 					Vec3 p = hb.pos[order[i]];
 					POS[i].set((float) p.x, (float) p.y, (float) p.z);
 					DIR[i].set(hb.dir[order[i]]);
 				}
-				return 5;
+				return 6;
 			}
 		}
 		Kind kind = a.flying ? a.kind : a.shownKind;

@@ -34,7 +34,7 @@ public class HulkbusterDebrisEntity extends Entity implements GeoEntity {
 	public static final int LIFE_TICKS = 30 * 20;
 	public static final int FADE_TICKS = 40;
 	/** The blast-off speed (blocks / tick) out from the body and up. */
-	public static final double BLAST_OUT = 0.45, BLAST_UP = 0.5;
+	public static final double BLAST_OUT = 0.3, BLAST_UP = 0.32;
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	/** Tumble angle (degrees) and its speed; settles once on the ground. Client-side look only. */
@@ -89,6 +89,7 @@ public class HulkbusterDebrisEntity extends Entity implements GeoEntity {
 		if (!isNoGravity()) {
 			v = v.add(0, -0.06, 0);
 		}
+		setDeltaMovement(v); // gravity into the velocity (it used to be lost, so the parts kept rising)
 		move(MoverType.SELF, v);
 		boolean ground = onGround();
 		v = getDeltaMovement().scale(ground ? 0.55 : 0.98);

@@ -123,6 +123,8 @@ public final class EraTwoHulkbusterMoves {
 	// ------------------------------------------------------------------ Shift+G: Grab / pound / throw
 	public static final String GRAB_ID = "hbm_grab";
 	public static final double GRAB_REACH = 5.0;
+	/** With nothing on the look ray, the grab takes the nearest mob within this cone in front. */
+	public static final double GRAB_HALF_ANGLE = 40.0;
 	public static final int GRAB_SEIZE = 6;
 	/** It drops what it holds after this long. */
 	public static final int GRAB_MAX_TICKS = 8 * 20;
@@ -633,7 +635,13 @@ public final class EraTwoHulkbusterMoves {
 		if (left == null) {
 			return false;
 		}
-		LivingEntity t = EraOneMk34Access.target(p, GRAB_REACH * p.getScale() / 1.45);
+		double reach = GRAB_REACH * p.getScale() / 1.45;
+		LivingEntity t = EraOneMk34Access.target(p, reach);
+		if (t == null) {
+			// the suit's eyes are over a normal mob's head: take the nearest thing in front at chest height
+			List<LivingEntity> in = EraOneMk34Access.cone(p, EraOneMk34Access.chest(p), flatLook(p), reach, GRAB_HALF_ANGLE);
+			t = in.isEmpty() ? null : in.get(0);
+		}
 		if (t == null) {
 			say(p, "no_target");
 			return false;

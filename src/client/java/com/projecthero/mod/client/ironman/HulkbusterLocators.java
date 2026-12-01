@@ -25,7 +25,15 @@ import software.bernie.geckolib.util.RenderUtil;
  * the callers fall back to their own maths. Render-thread / client-thread state only.
  */
 public final class HulkbusterLocators {
-	public static final int BOOT_R = 0, BOOT_L = 1, PALM_R = 2, PALM_L = 3, BACK = 4, BEAM = 5, COUNT = 6;
+	public static final int BOOT_R = 0, BOOT_L = 1, PALM_R = 2, PALM_L = 3, BACK = 4, BEAM = 5, BACK_L = 6, COUNT = 7;
+	/**
+	 * v0.17.7 (user: "remove the hulkbuster shooting from its butt while flying ... add thrusters on its back"): the two back
+	 * thrusters sit on the shoulder blades -- {@link #BACK} (right) and {@link #BACK_L} -- taken off the {@code chest} bone (so they
+	 * follow the clips, the flight lean, bank and bob), no longer the {@code jet_back} locator at the bottom of the back plate (hip
+	 * height). Offsets from the chest pivot in model pixels (bedrock x: right = -x) and the push direction (down and back).
+	 */
+	static final float BACK_JET_X = 3.6f, BACK_JET_UP = 5.5f, BACK_JET_OUT = 4.2f;
+	static final float BACK_JET_DIR_DOWN = 1.0f, BACK_JET_DIR_BACK = 0.45f;
 	/** A capture this many ticks old is stale. */
 	public static final int FRESH_TICKS = 3;
 	/** The palm: this far down the hand bone from its wrist pivot (model px). */
@@ -50,7 +58,6 @@ public final class HulkbusterLocators {
 			case "jet_l" -> BOOT_L;
 			case "hand_r" -> PALM_R;
 			case "hand_l" -> PALM_L;
-			case "jet_back" -> BACK;
 			case "beam_fx" -> BEAM;
 			default -> -1;
 		};
@@ -88,6 +95,33 @@ public final class HulkbusterLocators {
 		f.pos[slot] = new Vec3(p.x, p.y, p.z);
 		f.dir[slot] = d;
 		f.tick = entity.level().getGameTime();
+	}
+
+	/** v0.17.7: record the two shoulder-blade thrusters off the {@code chest} bone (same frames as {@link #capture}). */
+	public static void captureBack(Entity entity, GeoBone chest, PoseStack poseStack, Matrix4f origin) {
+		if (entity == null || entity.level() == null) {
+			return;
+		}
+		poseStack.pushPose();
+		RenderUtil.translateMatrixToBone(poseStack, chest);
+		RenderUtil.translateToPivotPoint(poseStack, chest);
+		RenderUtil.rotateMatrixAroundBone(poseStack, chest);
+		RenderUtil.scaleMatrixForBone(poseStack, chest);
+		Matrix4f local = new Matrix4f(origin).invert().mul(poseStack.last().pose());
+		poseStack.popPose();
+		Frame f = FRAMES.computeIfAbsent(entity.getId(), k -> new Frame());
+		for (int side = 0; side < 2; side++) {
+			// GeckoLib mirrors bedrock X: the right blade (bedrock -x) is +x here
+			float x = (side == 0 ? BACK_JET_X : -BACK_JET_X) / 16f;
+			Vector3f p = local.transformPosition(x, BACK_JET_UP / 16f, BACK_JET_OUT / 16f, new Vector3f());
+			Vector3f d = local.transformDirection(0f, -BACK_JET_DIR_DOWN, BACK_JET_DIR_BACK, new Vector3f());
+			if (d.lengthSquared() > 1.0e-8f) {
+				d.normalize();
+			}
+			int slot = side == 0 ? BACK : BACK_L;
+			f.pos[slot] = new Vec3(p.x, p.y, p.z);
+			f.dir[slot] = d;
+		}
 	}
 
 	/** The fresh capture for {@code entity} with every slot filled, or null. */

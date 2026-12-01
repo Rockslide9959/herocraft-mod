@@ -163,7 +163,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 					: i == PILOT_RARM ? new net.minecraft.client.model.geom.ModelPart[] { m.rightArm, m.rightSleeve }
 					: new net.minecraft.client.model.geom.ModelPart[] { m.leftArm, m.leftSleeve };
 			for (net.minecraft.client.model.geom.ModelPart part : parts) {
-				part.setPos(i == PILOT_RARM ? 1.5f : i == PILOT_LARM ? -1.5f : 0f, i == PILOT_HEAD ? 1.5f : 1f, 0f); // tucked into the socket
+				part.setPos(i == PILOT_RARM ? -3.5f : i == PILOT_LARM ? 3.5f : 0f, i == PILOT_HEAD ? 1.5f : 2f, 0f); // hanging out of the socket, clear of the chest plates
 				part.setRotation(0f, 0f, 0f);
 				part.visible = true;
 				part.render(ps, vc, light, overlay);
@@ -230,6 +230,9 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			int slot = HulkbusterLocators.slotOf(bone);
 			if (slot >= 0) {
 				HulkbusterLocators.capture(currentEntity, slot, bone, poseStack, origin, frameTick);
+			}
+			if ("chest".equals(bone.getName())) {
+				HulkbusterLocators.captureBack(currentEntity, bone, poseStack, origin); // v0.17.7: the shoulder-blade thrusters
 			}
 			int part = HulkbusterLocators.partSlotOf(bone);
 			if (part >= 0) {
