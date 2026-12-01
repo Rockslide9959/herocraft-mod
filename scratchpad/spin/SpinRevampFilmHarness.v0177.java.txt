@@ -158,6 +158,10 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 			e.discard();
 		}
 		p.removeAttached(com.projecthero.mod.attachment.ModAttachments.SPIN_MARK);
+		// a ball still in flight (the Golden Spin's goes 40 blocks) would refuse the next move: bring it home first
+		for (var b : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.spin.entity.SteelBallEntity.class, p.getBoundingBox().inflate(80))) {
+			b.discard();
+		}
 		tp(p, new Vec3(0.5, groundY, 0.5), 0f, 8f);
 		Spin.clearCooldowns(p);
 		Spin.setSpin(p, 100f);
@@ -171,6 +175,8 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		m.setYHeadRot(180f);
 		m.setPersistenceRequired();
 		m.setNoAi(!ai);
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(60.0);
+		m.setHealth(60f);
 		level.addFreshEntity(m);
 		MOBS.add(m);
 		return m;
@@ -210,7 +216,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 			mc.options.fov().set(80);
 			mc.options.bobView().set(false);
 			mc.options.guiScale().set(2);
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> {
 				ServerLevel level = p.serverLevel();
 				level.setDayTime(6000L);
@@ -256,12 +262,12 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 
 		// --- the HUD, plain and with Shift held (first person)
 		at(t += 2, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-		at(t += 6, () -> shot(mc, "hud_plain"));
+		at(t += 110, () -> shot(mc, "hud_plain")); // (after the THE SPIN title)
 		at(t += 2, () -> SpinHud.forceShift = true);
 		at(t += 4, () -> shot(mc, "hud_shift"));
 		at(t += 2, () -> {
 			SpinHud.forceShift = false;
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 		});
 
 		// --- R Steel Ball
@@ -309,7 +315,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		at(t + 20, () -> shot(mc, "wrecked_screen"));
 		at(t += 80, () -> {
 			stop();
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 		});
 
 		// --- G Spin Touch: the vindicator drops its axe
@@ -361,7 +367,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		at(t + 3, () -> shot(mc, "golden_perfect"));
 		at(t += 30, () -> {
 			stop();
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 		});
 
 		// --- hold Shift+Z ULTIMATE Ball Breaker (full bar), Perfect: the Gyre Colossus
@@ -400,7 +406,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		at(t += 4, () -> server(mc, p -> {
 			SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER);
 		}));
-		at(t += 3, () -> server(mc, p -> {
+		at(t += 30, () -> server(mc, p -> {
 			Spin.setSpin(p, 100f);
 			System.out.println("[HARNESS] side release " + SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER) + " " + SpinMoves.lastRefusal);
 			// step the camera out to the side (the server player stays the caster: it is the figure's origin)
@@ -415,7 +421,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		at(t += 110, () -> {
 			stop();
 			mc.options.fov().set(80);
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> p.server.tickRateManager().setTickRate(20f));
 		});
 
@@ -426,6 +432,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		}));
 		at(t += 4, () -> {
 			film("spin_step");
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			use(mc, SpinAbilityManager.SPIN_STEP);
 		});
 		at(t += 30, SpinRevampFilmHarness::stop);
@@ -459,7 +466,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 					}
 				}
 			});
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
 		});
 
 		// --- Shift+V Spin Heal
@@ -470,6 +477,7 @@ public final class SpinRevampFilmHarness implements ClientModInitializer {
 		}));
 		at(t += 4, () -> {
 			film("spin_heal");
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			use(mc, SpinAbilityManager.SPIN_HEAL);
 		});
 		at(t + 10, () -> shot(mc, "spin_heal"));
