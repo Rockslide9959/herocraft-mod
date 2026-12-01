@@ -36,8 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.3 round 2: the two Steel Balls are real items he has to hold. Each {@code projecthero:steel_ball} stack carries a
  * {@link BallId} (owner, ball 0 / 1, generation). The rules:
  * <ul>
- *   <li><b>What needs what</b> ({@link SpinAbilityManager#ballsNeeded}): one own ball in the main hand for most moves, one in each
- *   hand for Twin Balls and Spin Shield, none for Spin Leap and Valkyrie.</li>
+ *   <li><b>What needs what</b> ({@link SpinAbilityManager#ballsNeeded}): one own ball in the main hand for every move but
+ *   Spin Step and Valkyrie (v0.17.7 revamp: no move needs two any more).</li>
  *   <li><b>Throwing</b> empties that hand ({@link #take}); the {@link SteelBallEntity} carries the ball's index and hand, and the catch
  *   puts it back ({@link #giveBack}): the same hand if empty, else a free slot, else the hand anyway, dropping what was there. Scan,
  *   Quake and Shield take the ball(s) out while they run ({@link Spin#takeBusy}) and give them back after ({@link #tick}).</li>

@@ -14,30 +14,31 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.17.3 the Spin: bridges the universal ability slots to the Spin. {@link com.projecthero.mod.hero.AbilityRouter} hands him
  * the slots when {@link #hasContext} is true. Shift is read server-side; a key's release goes to the same move its press did (so
- * letting go of Shift before G still fires the Golden Spin).
+ * letting go of Shift before Z still fires the Ball Breaker).
  *
  * <pre>
- *   R  Steel Ball        Shift+R  Twin Balls
- *   G  Spin Touch        Shift+G  Golden Spin (hold: the Golden Rectangle)
- *   Z  Scan              Shift+Z  Ball Breaker (hold: needs a Perfect Spin)
- *   X  Spin Leap         Shift+X  Valkyrie (tap: call her; hold 1 s while she is out: send her away)
- *   C  Spin Quake        Shift+C  Spin Shield
- *   V  Healing Spin      Shift+V  Face Spin
+ *   v0.17.7 revamp (user-approved):
+ *   R       Steel Ball            Shift+R       Wrecking Ball
+ *   G       Spin Touch            Shift+G       Spin Quake
+ *   hold Z  Golden Spin           hold Shift+Z  ULTIMATE Ball Breaker (needs a full Spin bar)
+ *   X       Spin Step             Shift+X       Valkyrie (tap: call her; hold 1 s while she is out: send her away)
+ *   V       Spin Scan             Shift+V       Spin Heal
+ *   hold C  Spin Shield           Shift+C       Face Spin
  * </pre>
  * H stays the power selector and N does nothing for him.
  */
 public final class SpinAbilityManager {
 	public static final String STEEL_BALL = "steel_ball";
-	public static final String TWIN_BALLS = "twin_balls";
+	public static final String WRECKING_BALL = "wrecking_ball";
 	public static final String SPIN_TOUCH = "spin_touch";
-	public static final String GOLDEN_SPIN = "golden_spin";
-	public static final String SCAN = "scan";
-	public static final String BALL_BREAKER = "ball_breaker";
-	public static final String SPIN_LEAP = "spin_leap";
-	public static final String VALKYRIE = "valkyrie";
 	public static final String SPIN_QUAKE = "spin_quake";
+	public static final String GOLDEN_SPIN = "golden_spin";
+	public static final String BALL_BREAKER = "ball_breaker";
+	public static final String SPIN_STEP = "spin_step";
+	public static final String VALKYRIE = "valkyrie";
+	public static final String SPIN_SCAN = "spin_scan";
+	public static final String SPIN_HEAL = "spin_heal";
 	public static final String SPIN_SHIELD = "spin_shield";
-	public static final String HEALING_SPIN = "healing_spin";
 	public static final String FACE_SPIN = "face_spin";
 
 	/** The move id each held slot's press went to (so its release reaches the same move). */
@@ -118,6 +119,8 @@ public final class SpinAbilityManager {
 				if (VALKYRIE_HOLD.remove(player.getUUID()) != null) {
 					SpinMoves.use(player, VALKYRIE);
 				}
+			} else if (SPIN_SHIELD.equals(id)) {
+				SpinMoves.stopShield(player);
 			} else if (id != null && isHold(id)) {
 				SpinMoves.releaseCharge(player, id);
 			}
@@ -129,6 +132,12 @@ public final class SpinAbilityManager {
 		}
 		String id = moveFor(player, slot, player.isShiftKeyDown());
 		if (id == null) {
+			return;
+		}
+		if (SPIN_SHIELD.equals(id)) {
+			if (SpinMoves.startShield(player)) {
+				held[i] = id;
+			}
 			return;
 		}
 		if (isHold(id)) {
@@ -146,24 +155,23 @@ public final class SpinAbilityManager {
 		SpinMoves.use(player, id);
 	}
 
-	/** Shift+G and Shift+Z are holds (the Golden Rectangle). */
+	/** Z and Shift+Z run the Golden Rectangle. (C's Spin Shield is a hold too, but not a rectangle: see {@link #isHeld}.) */
 	public static boolean isHold(String id) {
 		return GOLDEN_SPIN.equals(id) || BALL_BREAKER.equals(id);
 	}
 
+	/** Any move that runs while its key is held: the two rectangle holds and the Spin Shield. */
+	public static boolean isHeld(String id) {
+		return isHold(id) || SPIN_SHIELD.equals(id);
+	}
+
 	/**
-	 * v0.17.5 (user: "when riding valkyrie holding G or Z charges golden rotation and ball breaker"): on Valkyrie, Shift would
-	 * get him off, so plain G and Z are the Golden Spin and Ball Breaker holds (Spin Touch and Scan wait until he is down).
-	 * Client-safe (the HUD shows the swap).
+	 * v0.17.5 (user), remapped in the v0.17.7 revamp: on Valkyrie, Shift would get him off, so plain G is the Ball Breaker hold there
+	 * (plain Z is the Golden Spin anyway). Spin Touch waits until he is down. Client-safe (the HUD shows the swap).
 	 */
 	public static String moveFor(Player player, AbilitySlot slot, boolean shift) {
-		if (!shift && ridingValkyrie(player)) {
-			if (slot == AbilitySlot.SLOT_2) {
-				return GOLDEN_SPIN;
-			}
-			if (slot == AbilitySlot.SLOT_4) {
-				return BALL_BREAKER;
-			}
+		if (!shift && slot == AbilitySlot.SLOT_2 && ridingValkyrie(player)) {
+			return BALL_BREAKER;
 		}
 		return moveFor(slot, shift);
 	}
@@ -178,12 +186,12 @@ public final class SpinAbilityManager {
 	/** The move a key sends. */
 	public static String moveFor(AbilitySlot slot, boolean shift) {
 		return switch (slot) {
-			case SLOT_1 -> shift ? TWIN_BALLS : STEEL_BALL;
-			case SLOT_2 -> shift ? GOLDEN_SPIN : SPIN_TOUCH;
-			case SLOT_3 -> shift ? VALKYRIE : SPIN_LEAP;
-			case SLOT_4 -> shift ? BALL_BREAKER : SCAN;
-			case SLOT_5 -> shift ? FACE_SPIN : HEALING_SPIN;
-			case SLOT_6 -> shift ? SPIN_SHIELD : SPIN_QUAKE;
+			case SLOT_1 -> shift ? WRECKING_BALL : STEEL_BALL;
+			case SLOT_2 -> shift ? SPIN_QUAKE : SPIN_TOUCH;
+			case SLOT_3 -> shift ? VALKYRIE : SPIN_STEP;
+			case SLOT_4 -> shift ? BALL_BREAKER : GOLDEN_SPIN;
+			case SLOT_5 -> shift ? SPIN_HEAL : SPIN_SCAN;
+			case SLOT_6 -> shift ? FACE_SPIN : SPIN_SHIELD;
 			default -> null;
 		};
 	}
@@ -197,8 +205,8 @@ public final class SpinAbilityManager {
 	/** How many balls in hand a move needs (it is greyed out with fewer). */
 	public static int ballsNeeded(String id) {
 		return switch (id) {
-			case TWIN_BALLS, SPIN_SHIELD -> 2;
-			case SPIN_LEAP, VALKYRIE -> 0;
+			case SPIN_STEP, VALKYRIE -> 0; // the leg and horse moves; everything else keeps its main-hand ball rule
+
 			default -> 1;
 		};
 	}
@@ -207,33 +215,31 @@ public final class SpinAbilityManager {
 	public static float cost(String id) {
 		return switch (id) {
 			case STEEL_BALL -> SpinConfig.BALL_COST;
-			case TWIN_BALLS -> SpinConfig.TWIN_COST;
+			case WRECKING_BALL -> SpinConfig.WRECK_COST;
 			case SPIN_TOUCH -> SpinConfig.TOUCH_COST;
-			case GOLDEN_SPIN -> SpinConfig.GOLDEN_COST;
-			case SCAN -> SpinConfig.SCAN_COST;
-			case BALL_BREAKER -> SpinConfig.BREAKER_COST;
-			case SPIN_LEAP -> SpinConfig.LEAP_COST;
 			case SPIN_QUAKE -> SpinConfig.QUAKE_COST;
+			case GOLDEN_SPIN -> SpinConfig.GOLDEN_COST;
+			case BALL_BREAKER -> SpinConfig.BREAKER_COST;
+			case SPIN_STEP -> SpinConfig.STEP_COST;
+			case SPIN_SCAN -> SpinConfig.SCAN_COST;
+			case SPIN_HEAL -> SpinConfig.HEAL_COST;
 			case SPIN_SHIELD -> SpinConfig.SHIELD_COST;
-			case HEALING_SPIN -> SpinConfig.HEAL_COST;
 			case FACE_SPIN -> SpinConfig.FACE_COST;
 			default -> 0f;
 		};
 	}
 
 	/**
-	 * Usable right now as far as the balls go (the HUD's grey-out): one of his balls in the main hand for a one-ball move, one in each
-	 * hand for Twin Balls and Spin Shield. Client-safe.
+	 * Usable right now as far as the balls go (the HUD's grey-out): one of his balls in the main hand for a one-ball move. R also throws
+	 * the off-hand ball when the main hand has none (user, 2026-11-12). Client-safe.
 	 */
 	public static boolean ballsAllow(Player player, String id) {
-		return switch (ballsNeeded(id)) {
-			case 0 -> true;
-			case 1 -> Spin.readyBall(player) >= 0
-					// R throws the off-hand ball when the main hand has none (user, 2026-11-12)
-					|| (STEEL_BALL.equals(id) && Spin.hasPower(player)
-							&& SpinBalls.inHand(player, net.minecraft.world.InteractionHand.OFF_HAND) >= 0);
-			default -> Spin.ballsReady(player) >= 2;
-		};
+		if (ballsNeeded(id) == 0) {
+			return true;
+		}
+		return Spin.readyBall(player) >= 0
+				|| (STEEL_BALL.equals(id) && Spin.hasPower(player)
+						&& SpinBalls.inHand(player, net.minecraft.world.InteractionHand.OFF_HAND) >= 0);
 	}
 
 	/** Ticks left on {@code id}'s cooldown. Client-safe. */
@@ -247,18 +253,18 @@ public final class SpinAbilityManager {
 	public static int maxCooldown(Player player, String id) {
 		return switch (id) {
 			case STEEL_BALL -> SpinConfig.BALL_COOLDOWN;
-			case TWIN_BALLS -> SpinConfig.TWIN_COOLDOWN;
+			case WRECKING_BALL -> SpinConfig.WRECK_COOLDOWN;
 			case SPIN_TOUCH -> SpinConfig.TOUCH_COOLDOWN;
+			case SPIN_QUAKE -> SpinConfig.QUAKE_COOLDOWN;
 			case GOLDEN_SPIN -> SpinConfig.GOLDEN_COOLDOWN;
-			case SCAN -> SpinConfig.SCAN_COOLDOWN;
 			case BALL_BREAKER -> SpinConfig.BREAKER_COOLDOWN;
-			case SPIN_LEAP -> SpinConfig.LEAP_COOLDOWN;
+			case SPIN_STEP -> SpinConfig.STEP_COOLDOWN;
 			case VALKYRIE -> Spin.valkyrieCooldown(player) > 0 ? SpinConfig.VALKYRIE_DEAD_COOLDOWN
 					: Spin.cooldownRemaining(player, id) > SpinConfig.VALKYRIE_WHISTLE_COOLDOWN ? SpinConfig.VALKYRIE_DISMISS_COOLDOWN
 					: SpinConfig.VALKYRIE_WHISTLE_COOLDOWN;
-			case SPIN_QUAKE -> SpinConfig.QUAKE_COOLDOWN;
+			case SPIN_SCAN -> SpinConfig.SCAN_COOLDOWN;
+			case SPIN_HEAL -> SpinConfig.HEAL_COOLDOWN;
 			case SPIN_SHIELD -> SpinConfig.SHIELD_COOLDOWN;
-			case HEALING_SPIN -> SpinConfig.HEAL_COOLDOWN;
 			case FACE_SPIN -> SpinConfig.FACE_COOLDOWN;
 			default -> 1;
 		};

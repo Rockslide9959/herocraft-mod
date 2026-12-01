@@ -31,17 +31,20 @@ import net.minecraft.world.phys.Vec3;
  * then home to his hand, where it is caught ({@link Spin#setThrown} clears). The server moves it; the client only draws it
  * ({@code SteelBallRenderer}, which calls the shared {@code SteelBallRender}) and its spiralling trail.
  * <ul>
- *   <li>{@link #MODE_HIT}: R / Shift+R -- hits the first creature for {@link SpinConfig#BALL_DAMAGE} and spins it.</li>
+ *   <li>{@link #MODE_HIT}: R -- hits the first creature for {@link SpinConfig#BALL_DAMAGE} and spins it.</li>
+ *   <li>{@link #MODE_WRECK}: v0.17.7 Shift+R Wrecking Ball -- flies as R, but its hit is {@link SpinConfig#WRECK_BALL_DAMAGE} and its studs
+ *   pop off round the target ({@code SpinMoves.startWreck}).</li>
  *   <li>{@link #MODE_PIERCE}: the Golden Spin's ball -- the damage was dealt along the line already; it flies through
  *   everything to the line's end, golden.</li>
  *   <li>{@link #MODE_BREAKER}: Ball Breaker's ball -- flies to the target, where the figure bursts out.</li>
  * </ul>
- * Twin Balls steer: each starts off to one side and curves back in onto the aim point.
+ * Steering (the old Twin Balls; no move passes {@code steer} since the v0.17.7 revamp) curves a ball in onto its aim point.
  */
 public class SteelBallEntity extends Projectile {
 	public static final byte MODE_HIT = 0;
 	public static final byte MODE_PIERCE = 1;
 	public static final byte MODE_BREAKER = 2;
+	public static final byte MODE_WRECK = 3;
 
 	private static final EntityDataAccessor<Byte> INDEX = SynchedEntityData.defineId(SteelBallEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Byte> MODE = SynchedEntityData.defineId(SteelBallEntity.class, EntityDataSerializers.BYTE);
@@ -100,7 +103,7 @@ public class SteelBallEntity extends Projectile {
 		ball.start = ball.position();
 		ball.aim = aim;
 		ball.steering = steer;
-		ball.curving = mode == MODE_HIT && !golden;
+		ball.curving = (mode == MODE_HIT || mode == MODE_WRECK) && !golden;
 		ball.aimDist = aim == null ? 0.0 : aim.distanceTo(owner.getEyePosition());
 		ball.range = range;
 		ball.setDeltaMovement(velocity);
@@ -193,7 +196,7 @@ public class SteelBallEntity extends Projectile {
 			}
 			Vec3 next = pos.add(v);
 			setDeltaMovement(v);
-			if (mode() == MODE_HIT) {
+			if (mode() == MODE_HIT || mode() == MODE_WRECK) {
 				HitResult hit = sweep(pos, v);
 				if (hit.getType() == HitResult.Type.ENTITY) {
 					onHitEntity((EntityHitResult) hit);
@@ -211,7 +214,7 @@ public class SteelBallEntity extends Projectile {
 			}
 			setDeltaMovement(v);
 			setPos(next);
-			boolean arrived = mode() != MODE_HIT && aim != null && next.distanceToSqr(aim) < v.lengthSqr() + 0.25;
+			boolean arrived = mode() != MODE_HIT && mode() != MODE_WRECK && aim != null && next.distanceToSqr(aim) < v.lengthSqr() + 0.25;
 			if (arrived || next.distanceToSqr(start) > range * range) {
 				startReturn();
 			}
@@ -552,7 +555,13 @@ public class SteelBallEntity extends Projectile {
 			return;
 		}
 		struck.add(target.getUUID());
-		if (Spin.hit(p, target, SpinConfig.BALL_DAMAGE, false)) {
+		if (mode() == MODE_WRECK) {
+			// v0.17.7 Wrecking Ball: the ball's own hit, then its studs pop off round the target
+			Spin.hit(p, target, SpinConfig.WRECK_BALL_DAMAGE, false);
+			if (target.isAlive()) {
+				com.projecthero.mod.spin.SpinMoves.startWreck(p, target);
+			}
+		} else if (Spin.hit(p, target, SpinConfig.BALL_DAMAGE, false)) {
 			SpinMarks.spin(target, SpinConfig.SPIN_TICKS);
 			level().playSound(null, target.getX(), target.getY() + 1.0, target.getZ(), SpinSounds.BODY_SPIN, SoundSource.PLAYERS, 0.5f, 1.0f);
 		}
