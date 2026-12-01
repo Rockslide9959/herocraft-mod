@@ -838,6 +838,7 @@ public final class IronManHud {
 		boolean mk2Light = aV && com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT.equals(aPick)
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.searchlightOn(state, suitId);
 		boolean aLit = aV && (com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.lasersSynced(state, suitId)
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MINIGUNS.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.minigunSynced(state, suitId) > 0L
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SHIELD.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldUpSynced(state, suitId)
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES.equals(aPick) && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOutSynced(state)
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_POWER_TAP.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.tapSynced(state, suitId) > 0L)
