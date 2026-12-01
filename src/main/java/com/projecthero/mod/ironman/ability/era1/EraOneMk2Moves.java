@@ -238,9 +238,8 @@ public final class EraOneMk2Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		EraOneMk2State.initialize();
-		IronManEraOne.register("e1mk2_repulsor", EraOneMk1Moves.tap(EraOneMk2Moves::repulsor));
-		IronManEraOne.register("e1mk2_charged_repulsor", EraOneMk2Moves::chargedRepulsor);
 		IronManEraOne.register("e1mk2_gold_uppercut", EraOneMk1Moves.tap(EraOneMk2Moves::goldUppercut));
 		IronManEraOne.register("e1mk2_skate_charge", EraOneMk1Moves.tap(EraOneMk2Moves::skateCharge));
 		// v0.17.7 round 2 (user): X tap = Boot Jets, Shift+X tap = Magnetic Swing, Shift+X held 2 s = the Jet Skates toggle; the
@@ -248,10 +247,6 @@ public final class EraOneMk2Moves {
 		IronManEraOne.register(SKATES_ID, EraOneMk1Moves.tap(EraOneMk2Moves::jetSkates));
 		IronManEraOne.register(BOOT_JETS_ID, EraOneMk1Moves.tap(EraOneMk2Moves::bootJetsKey));
 		IronManEraOne.register(SWING_ID, EraOneMk2Moves::swingOrSkates);
-		IronManEraOne.register("e1mk2_searchlight", EraOneMk1Moves.tap(EraOneMk2Moves::searchlight));
-		IronManEraOne.register("e1mk2_image_reproducer", EraOneMk1Moves.tap(EraOneMk2Moves::imageReproducer));
-		IronManEraOne.register("e1mk2_magnetic_pull", EraOneMk1Moves.tap(EraOneMk2Moves::magneticPull));
-		IronManEraOne.register("e1mk2_reverse_magnetism", EraOneMk1Moves.tap(EraOneMk2Moves::reverseMagnetism));
 		IronManEraOne.register(POUND_ID, EraOneMk2Moves::poundOrOverload);
 		// the old C move id stays loadable (a stale cooldown / binding): it is the hold half of C now
 		IronManEraOne.register(OVERLOAD_ID, EraOneMk1Moves.tap((p, suit, m) -> tryOverload(p, suit)));

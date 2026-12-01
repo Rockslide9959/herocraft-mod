@@ -417,18 +417,12 @@ public final class EraTwoMk8Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		// Escape Velocity is the shared per-suit sprint boost (double-tap sprint while sprint-flying): 75 b/s
 		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, ESCAPE_VELOCITY_BPS);
-		EraOneMk3Moves.tap(REPULSOR_ID, (p, suit, m) -> repulsorBlast(p));
-		IronManEraOne.register(LANCE_ID, (p, suit, m, pressed) -> lanceKey(p, pressed));
-		IronManEraOne.register(UNIBEAM_ID, (p, suit, m, pressed) -> unibeamKey(p, suit, pressed));
 		EraOneMk3Moves.tap(FLARE_ID, (p, suit, m) -> solarFlare(p));
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> thrusterDash(p));
 		EraOneMk3Moves.tap(DIVE_ID, (p, suit, m) -> meteorDive(p));
-		IronManEraOne.register(WEAPON_ID, (p, suit, m, pressed) -> weaponKey(p, suit, pressed));
-		IronManEraOne.register(SUPERNOVA_ID, (p, suit, m, pressed) -> supernovaKey(p, suit, pressed));
-		EraOneMk3Moves.tap(TETHER_ID, (p, suit, m) -> tetherKey(p, suit));
-		EraOneMk3Moves.tap(WHEEL_ID, (p, suit, m) -> openWheel(p));
 		IronManEraOne.register(ZERO_G_ID, EraTwoMk8Moves::zeroGOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		EraOneMk3Moves.tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));

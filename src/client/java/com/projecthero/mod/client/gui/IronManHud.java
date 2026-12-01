@@ -241,7 +241,9 @@ public final class IronManHud {
 		}
 		// v0.17.7 round 3 (user: "player has oil reserves in this armour, max 100"): the Mk III's Oil, a Meter row under Reactor
 		// only while the reserve is below full (oil amber, red under 15%)
-		if (com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)) {
+		// v0.17.7 (user) the unified kit: every suit with the Oil Slick on its wheel shares the reserve
+		if (com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suitId) != null
+				&& com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suitId).has(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_OIL)) {
 			float oil = com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.oilSynced(state);
 			if (oil < com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MAX) {
 				float oFrac = IronManUiLayout.clamp01(oil / com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MAX);
@@ -826,12 +828,25 @@ public final class IronManHud {
 		// v0.17.7 (user) Mk II: the X box lit (+ a small SKATES tag) while the Jet Skates are out, the Z box while the searchlight is on
 		boolean mk2Skates = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 3
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.skatesOn(player);
-		boolean mk2Light = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 4
+		// v0.17.7 (user) the unified kit: the V box lit while the equipped weapon is running (searchlight on, oil spraying, beam holding,
+		// lasers firing, shield up, blades out), tagged with the weapon; R lit while both palms charge; Shift+Z lit while the Unibeam
+		// fires; the Z box washed red with a VENT tag while the heat vent is locked
+		boolean armoury = com.projecthero.mod.ironman.ability.era1.ArmourySpec.isArmoury(suitId);
+		String aPick = armoury ? com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectedWeapon(state, suitId) : null;
+		boolean aV = armoury && o + 1 == 5;
+		boolean vDown = Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[4].isDown();
+		boolean mk2Light = aV && com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT.equals(aPick)
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.searchlightOn(state, suitId);
+		boolean aLit = aV && (com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.lasersSynced(state, suitId)
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SHIELD.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldUpSynced(state, suitId)
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES.equals(aPick) && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOutSynced(state)
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_POWER_TAP.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.tapSynced(state, suitId) > 0L)
+				|| armoury && o + 1 == 1 && com.projecthero.mod.ironman.ability.era1.IronManArmoury.chargeSynced(state, suitId) > 0L
+				|| armoury && o + 1 == 4 && shift && com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamChargeSynced(state, suitId) > 0L;
+		boolean aVent = armoury && o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.IronManArmoury.ventLockedSynced(state, suitId);
 		// v0.17.7 round 3 (user) Mk III: the Z box lit (an oil-brown wash) while Z is held spraying with oil left (the Hover Lock /
 		// radar flags went with those moves)
-		boolean mk3Lit = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId)
-				&& Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown()
+		boolean mk3Lit = aV && !shift && com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_OIL.equals(aPick) && vDown
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.oilSynced(state) >= com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_MIN_TO_SPRAY;
 		// v0.17.7 (user) Mk V: the X box lit (a cold cyan wash + CAMO tag) while Active Camo is on; the V box shows how many
 		// Surveillance Scan marks are live (the Phantom Strike's targets)
@@ -840,87 +855,41 @@ public final class IronManHud {
 		int mk5Marks = mk5 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IV: the V box lit (an aqua wash + the hold distance, "12m") while the Tractor Beam holds something
 		float mk4Tractor = o + 1 == 5 && (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SUIT.equals(suitId) || mk8) // v0.17.7: + the Mk VIII Gravity Tether
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_TRACTOR.equals(aPick)) // v0.17.7 (user): + the unified kit's wheel Tractor Beam
 				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.tractorSynced(state) : -1f;
 		// v0.17.7 round 2 (user) Mk IV: the Z box lit (a steel-blue wash + REEL) while the harpoon is stuck in something -- Z reels it in
 		int mk4Harpoon = o + 1 == 4 && !shift && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(suitId)
 				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(state) : 0;
-		// v0.17.7 (user) Mk VII: the V box shows the equipped weapon module (sword / shield / lead) with its name, lit while it is out
-		// (an ice wash while the shield is raised); Shift shows the cycle
-		boolean mk7V = o + 1 == 5 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suitId);
-		int mk7Module = mk7V ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleSynced(state) : 0;
-		boolean mk7Out = mk7V && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOutSynced(state);
-		// v0.17.7 (user) Mk VI: the G box lit red while the Wrist Lasers are held, the Z box lit blue while the Unibeam is held (both
-		// need reactor left); the Z box shows "x2" while the Overcharge runs; the V box shows how many Targeting marks are live
-		boolean mk6 = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId);
-		boolean mk6Powered = mk6 && !state.brownout.contains(suitId) && state.suitEnergy.getOrDefault(suitId, 1f) > 0f;
-		boolean mk6Lasers = mk6Powered && o + 1 == 2 && !shift && Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[1].isDown();
-		boolean mk6Beam = mk6Powered && o + 1 == 4 && !shift && Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[3].isDown();
-		boolean mk6Over = mk6 && o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.overchargeUntil(state) > now;
-		int mk6Marks = mk6 && o + 1 == 5 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.marksSynced(state) : 0;
 		// v0.17.7 (user) Mk IX: the R box lit (an orange wash) while the Inferno Stream burns; the Shift+Z box lit with a NOVA tag once
 		// the Heat bar is half full (or White-Hot); every box washed red through the overheat lockout
 		boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId);
-		boolean mk9Stream = mk9 && o + 1 == 1 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.streamSynced(state);
 		boolean mk9WhiteHot = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) > now;
-		boolean mk9Nova = mk9 && o + 1 == 4 && shift && left <= 0 && (mk9WhiteHot || com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.syncedHeat(player)
-				>= com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.NOVA_MIN_HEAT - 0.5f);
 		boolean mk9Over = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) > now;
-		net.minecraft.world.item.Item cellIcon = mk7V && !shift ? switch (mk7Module) {
-			case com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_SHIELD -> net.minecraft.world.item.Items.SHIELD;
-			case com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_TRACTOR -> net.minecraft.world.item.Items.LEAD;
-			default -> net.minecraft.world.item.Items.IRON_SWORD;
-		} : shown.icon();
+		net.minecraft.world.item.Item cellIcon = shown.icon();
 		VanillaHudExtras.icon(s, i, new ItemStack(cellIcon));
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
 				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f || mk4Harpoon >= 2
-						|| mk6Lasers || mk6Beam || mk6Over || mk7Out || mk8Lit || mk9Stream || mk9Nova) && !offline);
+						|| aLit) && !offline);
 		if (mk9 && !offline) {
 			if (mk9Over) {
 				VanillaHudExtras.tint(s, i, 0x60FF2010);
-			} else if (mk9Stream) {
-				VanillaHudExtras.tint(s, i, 0x40FF7A30);
-			} else if (mk9Nova) {
-				VanillaHudExtras.tint(s, i, mk9WhiteHot ? 0x50FFD0D8 : 0x40FF5A6A);
-				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk9.nova_tag").getString());
 			}
+		}
+		if (aVent && !offline) {
+			VanillaHudExtras.tint(s, i, 0x60FF2010);
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk6.vent_tag").getString());
+		}
+		if (aLit && !offline) {
+			VanillaHudExtras.tint(s, i, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && aV ? 0x40FF3020 : 0x305FD8FF);
+		}
+		if (aV && aPick != null && !shift && !offline) {
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.armoury.tag." + aPick).getString());
 		}
 		if (mk8Weapon != null && !shift && !offline) {
 			// v0.17.7 (user) Mk VIII: the equipped wheel weapon's name along the Z cell
 			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk8.weapon_tag."
 					+ com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.weaponTag(mk8Weapon.id())).getString());
-		}
-		if (mk8Lit && !offline) {
-			VanillaHudExtras.tint(s, i, o + 1 == 4 && com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.W_COOLANT.equals(shown.id())
-					? 0x4080D8FF : o + 1 == 4 ? 0x40B48CFF : 0x40FFC844);
-		}
-		if (mk7V && !offline) {
-			if (mk7Out) {
-				VanillaHudExtras.tint(s, i, com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.blockingSynced(state) ? 0x508FD8FF : 0x30C8E8FF);
-			}
-			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk7.module_tag."
-					+ com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleName(mk7Module)).getString());
-		}
-		if (mk6Lasers && !offline) {
-			VanillaHudExtras.tint(s, i, 0x40FF3020);
-		}
-		if ((mk6Beam || mk6Over) && !offline) {
-			VanillaHudExtras.tint(s, i, mk6Over ? 0x509FE8FF : 0x3080D8FF);
-		}
-		if (mk6Over && !offline) {
-			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk6.overcharge_tag").getString());
-		}
-		// v0.17.7 Mk VI round (user): the Z box goes red with a VENT tag while the overheated Unibeam is locked out
-		if (mk6 && o + 1 == 4 && !shift && !offline) {
-			Long vent = state.abilityReadyAt.get(suitId + "/" + com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCK_KEY);
-			if (vent != null && vent > now) {
-				VanillaHudExtras.tint(s, i, 0x60FF2010);
-				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk6.vent_tag").getString());
-			}
-		}
-		if (mk6Marks > 0 && !offline) {
-			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e1mk5.marks_tag", mk6Marks).getString());
 		}
 		if (mk4Harpoon >= 2 && !offline) {
 			VanillaHudExtras.tint(s, i, 0x3070A0D0);

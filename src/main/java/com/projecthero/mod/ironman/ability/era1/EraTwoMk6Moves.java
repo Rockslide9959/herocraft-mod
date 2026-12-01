@@ -312,17 +312,11 @@ public final class EraTwoMk6Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		hooks();
-		EraOneMk3Moves.tap(REPULSOR_ID, (p, suit, m) -> repulsor(p, m.damage()));
-		IronManEraOne.register(CHARGED_ID, (p, suit, m, pressed) -> charged(p, pressed));
-		IronManEraOne.register(LASERS_ID, (p, suit, m, pressed) -> lasersKey(p, pressed));
 		EraOneMk3Moves.tap(SLICE_ID, (p, suit, m) -> laserSlice(p));
-		IronManEraOne.register(UNIBEAM_ID, (p, suit, m, pressed) -> unibeamKey(p, pressed));
-		EraOneMk3Moves.tap(OVERCHARGE_ID, (p, suit, m) -> overcharge(p));
 		EraOneMk3Moves.tap(JET_BOOST_ID, (p, suit, m) -> jetBoost(p));
 		EraOneMk3Moves.tap(ROLL_ID, (p, suit, m) -> barrelRoll(p));
-		EraOneMk3Moves.tap(ROCKETS_ID, (p, suit, m) -> miniRockets(p));
-		EraOneMk3Moves.tap(TARGETING_ID, (p, suit, m) -> targeting(p));
 		IronManEraOne.register(RAM_ID, EraTwoMk6Moves::ramOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		EraOneMk3Moves.tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));

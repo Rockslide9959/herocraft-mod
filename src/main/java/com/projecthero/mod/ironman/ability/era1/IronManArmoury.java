@@ -1356,6 +1356,34 @@ public final class IronManArmoury {
 		}
 	}
 
+	/** Gametests: forget everything running for this player and clear its synced flags. */
+	public static void resetForTests(ServerPlayer p) {
+		STATE.remove(p.getUUID());
+		for (ArmourySpec.Spec spec : ArmourySpec.all()) {
+			for (String k : new String[] { PICK_KEY, VENT_KEY, VENT_LOCK_KEY, CHARGE_KEY, UNIBEAM_KEY, UNIBEAM_FIRE_KEY, SHIELD_KEY, SHIELD_UP_KEY,
+					SHIELD_BROKEN_KEY, LASERS_KEY, TAP_KEY }) {
+				syncKey(p, spec.suit(), k, null);
+			}
+		}
+	}
+
+	/** Gametests: did the last Shift + V hold open the wheel (true until the next Shift + V press)? */
+	public static boolean wheelOpened(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.wheelOpened;
+	}
+
+	/** Gametests: is R charging both palms? */
+	public static boolean charging(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.charging;
+	}
+
+	/** Gametests: is there running state for this player (cleared by {@code ServerStateReset})? */
+	public static boolean hasState(ServerPlayer p) {
+		return peek(p) != null;
+	}
+
 	/** Gametests: one server tick for this player. */
 	public static void tickForTests(ServerPlayer p) {
 		S s = peek(p);

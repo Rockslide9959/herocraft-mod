@@ -213,11 +213,29 @@ public final class IronManSuitPage {
 			String label = k[slot - 1];
 			// v0.17.7 Mk VII round (user): the Mk VII's C tap does nothing now (hold = overload, Shift + hold = Sentry Mode, below)
 			// v0.17.7 (user): the Mk IX's C is hold-only too
-			if (key.tap() != null && !(slot == 6 && (EraOneMk7Moves.SUIT.equals(suit.id()) || EraTwoMk9Moves.SUIT.equals(suit.id())))) {
+			// v0.17.7 (user) the unified kit: the Mk VII's C tap is the Energy Redirect, the Mk IX's the Heat Dump (listed again)
+			if (key.tap() != null) {
 				move(out, suit, "[" + label + "]", key.tap());
+			}
+			var aSpec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suit.id());
+			if (slot == 1 && aSpec != null) {
+				// v0.17.7 (user) the unified kit: hold R = the Charged Repulsor Blast (both palms at once)
+				IronManComicKit.Move ch = IronManComicKit.byId(aSpec.chargedId());
+				line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable(ch.nameKey()),
+						stats(ch.damage() * 2f, ch.cooldownTicks(), IronManComicKit.energyCost(ch.id()), 0f, false), ch.descKey());
 			}
 			if (key.shift() != null) {
 				move(out, suit, "[Shift+" + label + "]", key.shift());
+			}
+			if (slot == 5 && aSpec != null) {
+				// v0.17.7 (user) the unified kit: the wheel's weapons (what V uses), each with its own numbers
+				for (String w : aSpec.weapons()) {
+					IronManComicKit.Move wm = IronManComicKit.byId(w);
+					line(out, Component.translatable(P + "move.wheel_weapon", label).getString(), Component.translatable(wm.nameKey()),
+							stats(wm.damage(), wm.cooldownTicks(), IronManComicKit.energyCost(w), IronManComicKit.energyPerSecond(w),
+									wm.input() == IronManComicKit.Input.HOLD),
+							wm.descKey());
+				}
 			}
 			if (slot == 3 && EraOneMk2Moves.SUIT.equals(suit.id())) {
 				// v0.17.7 round 2 (user): the Mk II's Shift+X held 2 s = the Jet Skates toggle (1 energy a second, no cooldown)
@@ -226,16 +244,6 @@ public final class IronManSuitPage {
 						Component.translatable("hud.projecthero.ironman.comic." + EraOneMk2Moves.SKATES_ID),
 						stats(0f, 0, 0f, skates == null ? 0f : IronManComicKit.energyPerSecond(skates.id()), false),
 						"projecthero.guide.iron_man.comic." + EraOneMk2Moves.SKATES_ID);
-			}
-			if (slot == 4 && EraTwoMk8Moves.SUIT.equals(suit.id())) {
-				// v0.17.7 (user): the Mk VIII's Z fires the weapon-wheel pick -- the seven weapons, each with its own numbers
-				for (String w : EraTwoMk8Moves.WEAPONS) {
-					IronManComicKit.Move wm = IronManComicKit.byId(w);
-					line(out, Component.translatable(P + "move.wheel_weapon", label).getString(), Component.translatable(wm.nameKey()),
-							stats(wm.damage(), wm.cooldownTicks(), IronManComicKit.energyCost(w), IronManComicKit.energyPerSecond(w),
-									wm.input() == IronManComicKit.Input.HOLD),
-							wm.descKey());
-				}
 			}
 			if (slot == 6) {
 				// the C key's extras: the hold moves, then Shift+C
@@ -285,14 +293,6 @@ public final class IronManSuitPage {
 					line(out, Component.translatable(P + "move.unsuited", label).getString(),
 							Component.translatable(P + "move.e2mk7_sentry_modes"), Component.translatable(P + "move.free").getString(),
 							P + "move.e2mk7_sentry_modes.desc");
-					for (String id : new String[] { EraOneMk7Moves.WHIRL_ID, EraOneMk7Moves.SHIELD_BLOCK_ID, EraOneMk7Moves.BASH_ID,
-							EraOneMk7Moves.TRACTOR_ID }) {
-						IronManComicKit.Move mm = IronManComicKit.byId(id);
-						line(out, Component.translatable(P + "move.right_click").getString(), Component.translatable(mm.nameKey()),
-								stats(mm.damage(), mm.cooldownTicks(), IronManComicKit.energyCost(id), IronManComicKit.energyPerSecond(id),
-										EraOneMk7Moves.SHIELD_BLOCK_ID.equals(id) || EraOneMk7Moves.TRACTOR_ID.equals(id)),
-								mm.descKey());
-					}
 				} else if (EraTwoMk6Moves.SUIT.equals(suit.id())) {
 					// v0.17.7 (user): the Mk VI's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk6Moves)
 					line(out, Component.translatable(P + "move.hold", label).getString(),
@@ -489,7 +489,8 @@ public final class IronManSuitPage {
 			}
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
-				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id()));
+				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id())
+						&& !m.id().matches("im[236789]_(repulsor|wheel)")); // v0.17.7 unified kit: tap R / Shift+V read as taps
 		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
 		// (v0.17.7 Mk VI round: the Mk VI Repulsor has a real 0.3 s cooldown now, shown with the stats)
 		if (EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())) { // v0.17.7 Mk VI round (user): overheats after 6 s, 5 s lockout

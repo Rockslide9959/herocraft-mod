@@ -318,18 +318,11 @@ public final class EraOneMk7Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		// the Afterburner is the shared per-suit sprint boost (double-tap sprint while sprint-flying): 60 b/s
 		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, AFTERBURNER_BPS);
-		EraOneMk3Moves.tap(REPULSOR_ID, (p, suit, m) -> repulsorBlast(p));
-		EraOneMk3Moves.tap(PULSE_ID, (p, suit, m) -> pulseBolt(p));
-		IronManEraOne.register(TRI_BEAM_ID, EraOneMk7Moves::triBeamKey);
-		EraOneMk3Moves.tap(REDIRECT_ID, (p, suit, m) -> energyRedirect(p));
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> afterburnerDash(p));
 		EraOneMk3Moves.tap(CHAMELEON_ID, (p, suit, m) -> chameleon(p));
-		EraOneMk3Moves.tap(PRESSOR_ID, (p, suit, m) -> pressorBurst(p));
-		EraOneMk3Moves.tap(BARRAGE_ID, (p, suit, m) -> pulseBarrage(p));
-		EraOneMk3Moves.tap(MODULE_ID, (p, suit, m) -> moduleKey(p, suit));
-		EraOneMk3Moves.tap(CYCLE_ID, (p, suit, m) -> cycleModule(p));
 		IronManEraOne.register(SENTRY_ID, EraOneMk7Moves::sentryOrOverload);
 	}
 

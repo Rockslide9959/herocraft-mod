@@ -320,17 +320,12 @@ public final class EraTwoMk9Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, BOOST_BPS);
-		IronManEraOne.register(BLAST_ID, guarded((p, suit, m) -> fireBlast(p)));
-		IronManEraOne.register(STREAM_ID, (p, suit, m, pressed) -> streamKey(p, pressed));
 		IronManEraOne.register(FIST_ID, guarded((p, suit, m) -> magmaFist(p)));
-		IronManEraOne.register(LASH_ID, guarded((p, suit, m) -> moltenLash(p)));
-		IronManEraOne.register(BOMB_ID, guarded((p, suit, m) -> magmaBomb(p)));
 		IronManEraOne.register(NOVA_ID, guarded((p, suit, m) -> hellfireNova(p)));
 		IronManEraOne.register(BURNER_ID, guarded((p, suit, m) -> afterburner(p)));
 		IronManEraOne.register(LEAP_ID, guarded((p, suit, m) -> eruptionLeap(p)));
-		IronManEraOne.register(SIPHON_ID, guarded((p, suit, m) -> thermalSiphon(p, suit)));
-		IronManEraOne.register(DUMP_ID, guarded((p, suit, m) -> heatDump(p)));
 		IronManEraOne.register(C_ID, EraTwoMk9Moves::cKey);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		EraOneMk3Moves.tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));

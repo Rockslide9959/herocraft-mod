@@ -275,20 +275,15 @@ public final class EraOneMk3Moves {
 	}
 
 	static void init() {
+		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
 		EraOneMk34State.initialize();
 		hooks();
-		tap("e1mk3_repulsor", (p, suit, m) -> repulsorRay(p, m.damage()));
-		IronManEraOne.register(BARRAGE_ID, (p, suit, m, pressed) -> barrage(p, suit, pressed));
 		tap("e1mk3_servo_punch", (p, suit, m) -> servoPunch(p, m.damage()));
 		tap("e1mk3_dive_strike", (p, suit, m) -> diveStrike(p));
-		IronManEraOne.register(OIL_ID, (p, suit, m, pressed) -> oilKey(p, pressed));
-		tap(UNIBEAM_ID, (p, suit, m) -> unibeam(p));
 		tap("e1mk3_jet_boost", (p, suit, m) -> jetBoost(p));
 		tap(HOVER_STRIKE_ID, (p, suit, m) -> hoverStrike(p));
-		tap(TRACTOR_ID, (p, suit, m) -> EraOneMk4Moves.tractorKey(p, suit, TRACTOR_ID));
 		// v0.17.7 (user): double-tap sprint while sprint-flying = the 45 b/s flight boost (the shared per-suit helper)
 		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, FLIGHT_BOOST_BPS);
-		tap(POWER_TAP_ID, (p, suit, m) -> powerTap(p));
 		IronManEraOne.register(RAM_ID, EraOneMk3Moves::ramOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));
