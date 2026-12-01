@@ -304,7 +304,7 @@ public final class IronManSuits {
 			.repulsorTap(24.0f, 0f, 10)
 			.unibeam(30.0f)
 			.missiles(0, 0f, 0f)
-			.strength(15.0f) // v0.17.7 (user): Hulkbuster ("Mark 10") melee 15 -- bare punch 15, a weapon / tool its damage + 15 (MeleeBonus)
+			.strength(24.0f) // v0.17.7 (user): S tier melee (21-28) -- bare punch 24, a weapon / tool its damage + 24 (MeleeBonus); was 15
 			.scale(1.45f)
 			.altitudeCeiling(320.0)
 			.targetScanRange(80.0)

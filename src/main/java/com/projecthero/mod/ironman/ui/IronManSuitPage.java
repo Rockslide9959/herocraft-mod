@@ -435,7 +435,8 @@ public final class IronManSuitPage {
 			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID -> { // v0.17.7 (user-approved): the Hulkbuster's C tap is the Mega-Beam (its own cooldown / energy)
 				return stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_DAMAGE, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_ENERGY, 0f, false) + ", "
 						+ Component.translatable(P + "move.hbm_beam", fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_PULSE / 20.0),
-								fmt((com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_END - com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_START) / 20.0)).getString();
+								fmt((com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_END - com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_START) / 20.0),
+								fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_DAMAGE * ((com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_END - com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_START) / com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.BEAM_PULSE))).getString();
 			}
 			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.COMBO_ID -> { // jab, jab, hammer
 				return stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.JAB_DAMAGE, 0, cost, 0f, false) + ", " + Component.translatable(P + "move.hbm_hammer",
@@ -444,6 +445,10 @@ public final class IronManSuitPage {
 			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_ID -> { // the seize, then the pound / throw numbers
 				return stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_COOLDOWN_TICKS, cost, 0f, false) + ", " + Component.translatable(P + "move.hbm_grab",
 						fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.POUND_DAMAGE), fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.THROW_DAMAGE), fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.THROW_IMPACT_DAMAGE)).getString();
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.MISSILES_ID -> { // per missile, and the total
+				return stats(m.damage(), cd, cost, 0f, false) + " " + Component.translatable(P + "move.hbm_missiles",
+						fmt(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.MISSILE_DAMAGE * com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.MISSILE_COUNT)).getString();
 			}
 			case com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID -> { // a pod charge, no energy
 				return stats(0f, cd, 0f, 0f, false) + ", " + Component.translatable(P + "move.hbm_uplink",

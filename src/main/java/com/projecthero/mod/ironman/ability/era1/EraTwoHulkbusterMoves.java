@@ -73,11 +73,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class EraTwoHulkbusterMoves {
 	public static final String SUIT = HulkbusterParts.SUIT_ID;
-	public static final float MELEE = 15f; // the suit's bare punch (IronManSuits .strength)
+	public static final float MELEE = 24f; // the suit's bare punch (IronManSuits .strength); v0.17.7 (user): S tier, melee 21-28
 
 	// ------------------------------------------------------------------ R: Palm Repulsor
 	public static final String PALM_ID = "hbm_palm_repulsor";
-	public static final float PALM_DAMAGE = 24f;
+	public static final float PALM_DAMAGE = 24f; // v0.17.7 (user): S tier abilities 22-30
 	public static final int PALM_FIRE_DELAY = 3; // the palm_blast clip's shot frame
 	public static final int PALM_COOLDOWN_TICKS = 15; // v0.17.7 (user): 0.75 s, like every Repulsor Blast from the Mk VI up
 	public static final float PALM_ENERGY = 12f;
@@ -90,8 +90,8 @@ public final class EraTwoHulkbusterMoves {
 	public static final int CANNON_CHARGE_TICKS = 20;
 	/** Held this long, it fires on its own. */
 	public static final int CANNON_MAX_HOLD_TICKS = 5 * 20;
-	public static final float CANNON_DAMAGE = 60f;
-	public static final float CANNON_SPLASH_DAMAGE = 14f;
+	public static final float CANNON_DAMAGE = 30f;
+	public static final float CANNON_SPLASH_DAMAGE = 22f;
 	public static final double CANNON_SPLASH_RADIUS = 3.0;
 	public static final double CANNON_RANGE = 48.0;
 	public static final double CANNON_WIDTH = 1.6;
@@ -102,8 +102,8 @@ public final class EraTwoHulkbusterMoves {
 
 	// ------------------------------------------------------------------ G: Hammer Combo
 	public static final String COMBO_ID = "hbm_hammer_combo";
-	public static final float JAB_DAMAGE = 18f;
-	public static final float HAMMER_DAMAGE = 32f;
+	public static final float JAB_DAMAGE = 22f;
+	public static final float HAMMER_DAMAGE = 28f;
 	public static final int JAB_HIT = 6;
 	public static final int HAMMER_HIT = 12;
 	/** The next press must come this soon after the last blow or the combo starts again. */
@@ -128,14 +128,14 @@ public final class EraTwoHulkbusterMoves {
 	public static final int GRAB_SEIZE = 6;
 	/** It drops what it holds after this long. */
 	public static final int GRAB_MAX_TICKS = 8 * 20;
-	public static final float POUND_DAMAGE = 16f;
+	public static final float POUND_DAMAGE = 22f;
 	public static final int POUND_HIT = 9;
 	public static final int POUND_RECOVER_TICKS = 14;
 	/** G held this long while holding a mob winds up the throw; the release throws. */
 	public static final int THROW_HOLD_TICKS = 8;
 	public static final int THROW_RELEASE = 4;
-	public static final float THROW_DAMAGE = 20f;
-	public static final float THROW_IMPACT_DAMAGE = 14f;
+	public static final float THROW_DAMAGE = 26f;
+	public static final float THROW_IMPACT_DAMAGE = 22f;
 	public static final double THROW_SPEED = 2.6;
 	public static final int GRAB_COOLDOWN_TICKS = 8 * 20;
 	public static final float GRAB_ENERGY = 20f;
@@ -153,8 +153,8 @@ public final class EraTwoHulkbusterMoves {
 	// ------------------------------------------------------------------ Shift+Z: Missile Swarm
 	public static final String MISSILES_ID = "hbm_missile_swarm";
 	public static final int MISSILE_COUNT = 10;
-	public static final float MISSILE_DAMAGE = 12f;
-	public static final float MISSILE_SPLASH_DAMAGE = 6f;
+	public static final float MISSILE_DAMAGE = 2.8f; // v0.17.7 (user): S tier -- a target caught by all 10 takes 28
+	public static final float MISSILE_SPLASH_DAMAGE = 2.8f;
 	public static final float MISSILE_SPLASH_RADIUS = 2.5f;
 	public static final double MISSILE_AREA_RADIUS = 4.5;
 	/** Helmet gone: no lock-on, the rain spreads this much wider. */
@@ -173,7 +173,7 @@ public final class EraTwoHulkbusterMoves {
 	public static final String CHARGE_ID = "hbm_thruster_charge";
 	public static final double CHARGE_SPEED = 1.6;
 	public static final int CHARGE_TICKS = 12;
-	public static final float CHARGE_DAMAGE = 20f;
+	public static final float CHARGE_DAMAGE = 24f;
 	public static final double CHARGE_KNOCK = 2.0;
 	public static final double CHARGE_HIT_RADIUS = 2.0;
 	public static final int CHARGE_COOLDOWN_TICKS = 4 * 20;
@@ -186,7 +186,7 @@ public final class EraTwoHulkbusterMoves {
 	public static final double SLAM_SPEED = 2.4;
 	public static final double SLAM_AIM_RANGE = 40.0;
 	public static final int SLAM_MAX_DIVE_TICKS = 40;
-	public static final float SLAM_DAMAGE = 34f;
+	public static final float SLAM_DAMAGE = 30f;
 	public static final double SLAM_RADIUS = 8.0;
 	public static final double SLAM_LIFT = 1.0;
 	/** Blocks broken round the impact (only with mobGriefing and the mod's terrain switch on). */
@@ -213,7 +213,7 @@ public final class EraTwoHulkbusterMoves {
 	public static final int BEAM_START = 16;
 	public static final int BEAM_END = 76;
 	public static final int BEAM_PULSE = 4;
-	public static final float BEAM_DAMAGE = 14f;
+	public static final float BEAM_DAMAGE = 3.6f; // v0.17.7 (user): S tier ultimate 45-60 -- 15 pulses, 54 to a target held in the beam
 	public static final double BEAM_RANGE = 48.0;
 	public static final double BEAM_WIDTH = 2.4;
 	/** The sweep: right this far, across to the left as far, back to the middle (the mega_beam clip's waist turn). */

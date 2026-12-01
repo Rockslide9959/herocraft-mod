@@ -294,7 +294,7 @@ public final class HulkbusterParts {
 		if (direct instanceof Projectile || direct != null && direct != att) {
 			from = direct.position().add(0, direct.getBbHeight() * 0.5, 0);
 		} else if (att instanceof LivingEntity le) {
-			from = le.getEyePosition().add(0, -0.25, 0); // a blow lands a little under the eyes
+			from = le.getEyePosition().add(0, -0.35, 0); // a blow lands a little under the attacker's eyes
 		} else if (source.getSourcePosition() != null) {
 			from = source.getSourcePosition();
 		}
@@ -311,35 +311,51 @@ public final class HulkbusterParts {
 		return routeFrom(p, from, rnd);
 	}
 
-	/** {@link #route} for a hit coming from {@code from} (public for the gametests). */
+	/** v0.17.7 (user: "the head ... is the only thing that ends up being destroyed"): the suit's real height (its body, ~3 blocks). */
+	public static final double SUIT_HEIGHT = 2.9;
+	/** Height bands as a share of {@link #SUIT_HEIGHT}: the helmet starts here, the legs end here. */
+	public static final double HEAD_BAND = 0.68, LEG_BAND = 0.40;
+	/** A hit in the helmet band still lands on the helmet only this often (the rest on the shoulders / chest top). */
+	public static final float HEAD_IN_BAND = 0.5f;
+
+	/**
+	 * {@link #route} for a hit coming from {@code from} (public for the gametests). v0.17.7 (user): measured against the suit's
+	 * own 3-block body, never the pilot's eyes, and weighted so the helmet is the minority: clearly overhead (the source above the
+	 * suit's top) = the helmet; the helmet band = helmet {@link #HEAD_IN_BAND}, else the arms / chest; the chest band from the front =
+	 * chest or the arm on that side, from behind = the chest; low = the legs (the side it came from), with a little hip / chest.
+	 */
 	public static int routeFrom(Player p, Vec3 from, RandomSource rnd) {
-		double height = Math.max(1.0, p.getBbHeight());
+		double height = Math.max(1.0, Math.max(SUIT_HEIGHT * p.getScale() / 1.45, p.getBbHeight()));
 		double h = (from.y - p.getY()) / height;
 		Vec3 flat = from.subtract(p.position()).multiply(1, 0, 1);
 		double yaw = Math.toRadians(p.getYRot());
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
-		boolean above = flat.lengthSqr() < 0.36 && h > 0.6; // straight down onto the suit
 		double side = flat.lengthSqr() < 1.0e-4 ? 0.0 : Mth.clamp(flat.normalize().dot(right), -1.0, 1.0);
 		double front = flat.lengthSqr() < 1.0e-4 ? 1.0 : flat.normalize().dot(forward);
-		if (h > 0.80 || above) {
-			return HEAD;
+		int arm = rnd.nextFloat() < 0.5 + 0.4 * side ? RARM : LARM;
+		int leg = rnd.nextFloat() < 0.5 + 0.4 * side ? RLEG : LLEG;
+		if (h > 1.02) {
+			return HEAD; // from above the suit's top: onto the helmet
 		}
-		if (h > 0.42) {
+		float r = rnd.nextFloat();
+		if (h > HEAD_BAND) {
+			if (r < HEAD_IN_BAND) {
+				return HEAD;
+			}
+			return r < HEAD_IN_BAND + 0.3f ? arm : TORSO; // the big shoulders and the chest top
+		}
+		if (h > LEG_BAND) {
 			if (front < -0.35) {
-				return TORSO; // from behind: the back plate is the chest
+				return TORSO; // the back plate
 			}
-			float r = rnd.nextFloat();
 			float rArm = (float) (0.25 + 0.25 * side), lArm = (float) (0.25 - 0.25 * side);
-			if (r < rArm) {
-				return RARM;
-			}
-			if (r < rArm + lArm) {
-				return LARM;
-			}
-			return TORSO;
+			return r < rArm ? RARM : r < rArm + lArm ? LARM : TORSO;
 		}
-		return rnd.nextFloat() < 0.5 + 0.4 * side ? RLEG : LLEG;
+		if (h > LEG_BAND * 0.6 && r < 0.25f) {
+			return front < -0.35 ? TORSO : (r < 0.12f ? TORSO : arm); // the hips / hanging fists
+		}
+		return leg;
 	}
 
 	/**

@@ -165,7 +165,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 				"mk8_grab_throw", "mk8_mega_beam", "mk8_missile_swarm", "mk8_palm_cannon", "mk8_replacement_pod", "mk8_hydraulic_brace" }) {
 			h.assertTrue(IronManComicKit.byId(old) == null, old + " is gone");
 		}
-		h.assertTrue(hb().strengthBonus() == EraTwoHulkbusterMoves.MELEE && EraTwoHulkbusterMoves.MELEE == 15f, "melee 15");
+		h.assertTrue(hb().strengthBonus() == EraTwoHulkbusterMoves.MELEE && EraTwoHulkbusterMoves.MELEE == 24f, "melee 24 (S tier)");
 		h.assertTrue(IronManComicKit.byId(EraTwoHulkbusterMoves.PALM_ID).damage() == EraTwoHulkbusterMoves.PALM_DAMAGE
 				&& IronManComicKit.byId(EraTwoHulkbusterMoves.SLAM_ID).damage() == EraTwoHulkbusterMoves.SLAM_DAMAGE, "the kit reads the constants");
 		h.assertTrue(EraTwoHulkbusterMoves.GROUND_POUND_RADIUS == 6.0 && EraTwoHulkbusterMoves.SLAM_RADIUS == 8.0
@@ -214,7 +214,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		double hgt = p.getBbHeight();
 		Vec3 front = p.position().add(0, 0, 3);
 		for (int i = 0; i < 40; i++) {
-			h.assertTrue(HulkbusterParts.routeFrom(p, front.add(0, hgt * 0.95, 0), rnd) == HulkbusterParts.HEAD, "overhead = the helmet");
+			h.assertTrue(HulkbusterParts.routeFrom(p, front.add(0, HulkbusterParts.SUIT_HEIGHT * 1.1, 0), rnd) == HulkbusterParts.HEAD, "from over the top = the helmet");
 			h.assertTrue(HulkbusterParts.routeFrom(p, p.position().add(0, hgt * 1.5, 0.2), rnd) == HulkbusterParts.HEAD, "from straight above = the helmet");
 			int mid = HulkbusterParts.routeFrom(p, front.add(0, hgt * 0.6, 0), rnd);
 			h.assertTrue(mid == HulkbusterParts.TORSO || mid == HulkbusterParts.LARM || mid == HulkbusterParts.RARM, "the front = chest / arms");
@@ -226,7 +226,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		}
 		// a real hit through the shield: the suit and the part lose the same amount
 		float max = IronManEnergy.maxIntegrity(HB);
-		h.assertTrue(HulkbusterShield.take(p, hb(), from(h, p.position().add(0, hgt * 0.95, 3)), 60f), "the suit soaks it");
+		h.assertTrue(HulkbusterShield.take(p, hb(), from(h, p.position().add(0, HulkbusterParts.SUIT_HEIGHT * 1.2, 0.2)), 60f), "the suit soaks it");
 		float[] eff = HulkbusterParts.of(p);
 		h.assertTrue(Math.abs(eff[HulkbusterParts.HEAD] - 60f / HulkbusterParts.HEAD_INTEGRITY) < 0.002f, "the helmet took 60 of its 300");
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 60f)) < 0.01f, "and the suit 60 of its 2500");
@@ -629,6 +629,52 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
 		p.setShiftKeyDown(false);
 		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "so Shift+C steps out straight away");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void typicalHitsSpreadOverThePartsAndTheHelmetIsTheMinority(GameTestHelper h) {
+		// v0.17.7 (user: "the head seems to be the only thing that really takes damage")
+		ServerPlayer p = tony(h);
+		p.getAttribute(Attributes.SCALE).setBaseValue(1.45); // the full-size suit
+		HulkbusterParts.setPods(chest(p), 0, h.getLevel().getGameTime()); // no replacements: see what breaks
+		RandomSource rnd = RandomSource.create(42);
+		int[] count = new int[HulkbusterParts.COUNT];
+		boolean[] broke = new boolean[HulkbusterParts.COUNT];
+		float max = IronManEnergy.maxIntegrity(HB);
+		float taken = 0f;
+		int n = 0;
+		for (int i = 0; i < 900; i++) {
+			double ang = rnd.nextDouble() * Math.PI * 1.4 - Math.PI * 0.7; // mostly from the front half
+			Vec3 dir = new Vec3(Math.sin(ang), 0, Math.cos(ang));
+			int part;
+			switch (i % 6) {
+				case 0 -> part = HulkbusterParts.routeFrom(p, p.position().add(dir.scale(1.2)).add(0, 1.74 - 0.35, 0), rnd); // zombie / skeleton blow
+				case 1 -> part = HulkbusterParts.routeFrom(p, p.position().add(dir.scale(0.5)).add(0, 0.6 + rnd.nextDouble() * 2.2, 0), rnd); // an arrow / bolt where it struck
+				case 2 -> part = HulkbusterParts.routeFrom(p, p.position().add(dir.scale(1.0)).add(0, 0.65 - 0.35, 0), rnd); // a spider / small mob
+				case 3 -> part = HulkbusterParts.routeFrom(p, p.position().add(dir.scale(2.0)).add(0, 0.85, 0), rnd); // a creeper blast
+				case 4 -> part = HulkbusterParts.routeFrom(p, p.position().add(dir.scale(1.5)).add(0, 2.4 - 0.35, 0), rnd); // an enderman / a tall mob
+				default -> part = HulkbusterParts.route(p, h.getLevel().damageSources().fall(), rnd);
+			}
+			count[part]++;
+			n++;
+			if (part != HulkbusterParts.TORSO && !broke[part] && taken + 25f < max - 1f) {
+				taken += 25f;
+				IronManEnergy.setIntegrity(p, HB, max - taken);
+				HulkbusterParts.hit(p, part, 25f);
+				broke[part] = HulkbusterParts.broken(HulkbusterParts.of(p)[part]);
+			}
+		}
+		for (int i = 0; i < HulkbusterParts.COUNT; i++) {
+			h.assertTrue(count[i] > n / 30, HulkbusterParts.NAMES[i] + " takes its share of hits (" + count[i] + " of " + n + ")");
+			if (i != HulkbusterParts.TORSO) {
+				h.assertTrue(broke[i], HulkbusterParts.NAMES[i] + " can be shot off");
+			}
+		}
+		h.assertTrue(count[HulkbusterParts.HEAD] < n / 5, "the helmet is the minority (" + count[HulkbusterParts.HEAD] + " of " + n + ")");
+		h.assertTrue(count[HulkbusterParts.TORSO] + count[HulkbusterParts.LARM] + count[HulkbusterParts.RARM] > count[HulkbusterParts.HEAD] * 2,
+				"chest and arms take far more than the helmet");
 		leave(h, p);
 		h.succeed();
 	}
