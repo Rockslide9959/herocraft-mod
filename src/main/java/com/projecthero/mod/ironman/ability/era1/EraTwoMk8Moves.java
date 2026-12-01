@@ -149,10 +149,10 @@ public final class EraTwoMk8Moves {
 	/** Beam kind of the Mk VIII Unibeam: a thick white-gold chest beam. */
 	public static final int BEAM_UNIBEAM = 32;
 	public static final String FLARE_ID = "e2mk8_solar_flare";
-	public static final float FLARE_DAMAGE = 15f;
+	public static final float FLARE_DAMAGE = 18f; // v0.17.7 unified kit: the Shift+G close-combat AoE (was 15)
 	public static final double FLARE_RADIUS = 8.0;
 	public static final int FLARE_BLIND_TICKS = 3 * 20;
-	public static final int FLARE_COOLDOWN_TICKS = 10 * 20;
+	public static final int FLARE_COOLDOWN_TICKS = 8 * 20;
 	public static final float FLARE_ENERGY = 20f;
 
 	// ------------------------------------------------------------------ X: Thruster Dash / Meteor Dive

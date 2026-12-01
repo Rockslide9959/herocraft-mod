@@ -1424,7 +1424,7 @@ public final class EraOneMk4Moves {
 
 	/** Is {@code moveId} a Tractor Beam (the Mk IV's Shift+V or, v0.17.7 user, the Mk III's V)? */
 	public static boolean isTractor(String moveId) {
-		return TRACTOR_ID.equals(moveId) || EraOneMk3Moves.TRACTOR_ID.equals(moveId) || EraTwoMk8Moves.TETHER_ID.equals(moveId); // v0.17.7: + Mk VIII
+		return TRACTOR_ID.equals(moveId) || EraOneMk3Moves.TRACTOR_ID.equals(moveId) || ArmourySpec.W_TRACTOR.equals(moveId); // v0.17.7 (user): the unified kit's wheel Tractor Beam
 	}
 
 	/**

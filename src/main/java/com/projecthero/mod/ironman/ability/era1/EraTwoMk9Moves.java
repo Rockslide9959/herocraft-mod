@@ -143,7 +143,7 @@ public final class EraTwoMk9Moves {
 
 	// ------------------------------------------------------------------ G
 	public static final String FIST_ID = "e2mk9_magma_fist";
-	public static final float FIST_DAMAGE = 22f;
+	public static final float FIST_DAMAGE = 21f; // v0.17.7 unified kit: between the Mk 6 Haymaker (18) and the Mk 7 Pulse Fist (24)
 	public static final float FIST_BURST_DAMAGE = 8f;
 	public static final double FIST_REACH = 4.0;
 	public static final double FIST_BURST_RADIUS = 2.5;
@@ -175,18 +175,19 @@ public final class EraTwoMk9Moves {
 	public static final float BOMB_HEAT = 8f;
 	public static final String NOVA_ID = "e2mk9_hellfire_nova";
 	/** The Nova needs at least this much Heat (half the bar). */
-	public static final float NOVA_MIN_HEAT = HEAT_MAX * 0.5f;
-	public static final float NOVA_BASE_DAMAGE = 20f;
-	public static final float NOVA_DAMAGE_PER_HEAT = 0.5f;
-	public static final double NOVA_RADIUS = 10.0;
+	// v0.17.7 unified kit: the Nova is the Shift+G close-combat AoE now -- always usable, the Heat it dumps adds to it
+	public static final float NOVA_MIN_HEAT = 0f;
+	public static final float NOVA_BASE_DAMAGE = 23f;
+	public static final float NOVA_DAMAGE_PER_HEAT = 0.3f;
+	public static final double NOVA_RADIUS = 6.0;
 	/** The tornado spins this long (pulling enemies in, small hits) before it explodes. */
-	public static final int NOVA_TORNADO_TICKS = 30;
+	public static final int NOVA_TORNADO_TICKS = 20;
 	public static final float NOVA_TORNADO_DAMAGE = 4f;
 	public static final double NOVA_PULL = 0.35;
 	public static final double NOVA_KNOCK = 2.2;
 	public static final double NOVA_LIFT = 0.9;
-	public static final int NOVA_COOLDOWN_TICKS = 60 * 20;
-	public static final float NOVA_ENERGY = 40f;
+	public static final int NOVA_COOLDOWN_TICKS = 8 * 20;
+	public static final float NOVA_ENERGY = 20f;
 
 	// ------------------------------------------------------------------ X
 	public static final String BURNER_ID = "e2mk9_afterburner";
@@ -1232,6 +1233,14 @@ public final class EraTwoMk9Moves {
 		s.cHeld = false;
 		if (!s.cOverloadDone && now - s.cDownAt >= OVERLOAD_HOLD_TICKS) {
 			tryOverload(p, suit);
+		} else if (!s.cOverloadDone) {
+			// v0.17.7 unified kit (user: "if theres an ability key that doesn't have a move give it a move"): a C tap is the Heat Dump
+			if (overheated(p)) {
+				refuseOverheated(p);
+			} else if (cooledDown(p, DUMP_ID) && IronManEraOne.canPayAmount(p, suit, DUMP_ENERGY) && heatDump(p)) {
+				cooldown(p, DUMP_ID, DUMP_COOLDOWN_TICKS);
+				IronManEraOne.payAmount(p, suit, DUMP_ENERGY);
+			}
 		}
 		return false;
 	}

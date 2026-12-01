@@ -63,6 +63,8 @@ public final class IronManHud {
 	private static final int OIL_COLOUR = 0xFFB08A48;
 	/** v0.17.7 (user) Mk VII Absorb Meter. */
 	private static final int ABSORB_COLOUR = 0xFF8FD8FF;
+	/** v0.17.7 (user) the unified kit: the Energy Shield / charge Meter colour (arc-reactor cyan). */
+	private static final int SHIELD_COLOUR = 0xFF5FD8FF;
 	/** v0.17.7 (user) Mk IX: the skin's pink-red (White-Hot). */
 	private static final int MK9_PINK = 0xFFFF6A80;
 
@@ -286,6 +288,48 @@ public final class IronManHud {
 					hText, hFrac, hColour, label, hColour));
 		}
 
+		// v0.17.7 (user) the unified kit: the Unibeam / Wrist Lasers VENT (shown while above 0: yellow -> orange -> red, blinking red while
+		// locked until it is all expelled), the Energy SHIELD's durability (shown while up, damaged or broken), the charge of both palms
+		// (hold R) and the Unibeam's 1 s charge
+		var aSpec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suitId);
+		if (aSpec != null) {
+			float vent = com.projecthero.mod.ironman.ability.era1.IronManArmoury.ventSynced(state, suitId);
+			boolean vLock = com.projecthero.mod.ironman.ability.era1.IronManArmoury.ventLockedSynced(state, suitId);
+			if (vent > 0f || vLock) {
+				float vFrac = IronManUiLayout.clamp01(vent / com.projecthero.mod.ironman.ability.era1.ArmourySpec.VENT_MAX);
+				int vColour = vLock ? ((now / 6) % 2 == 0 ? IronManGui.RED : 0xFF601010) : vFrac > 0.8f ? IronManGui.RED
+						: vFrac > 0.5f ? IronManGui.ORANGE : 0xFFFFC23C;
+				rows.add(new IronManVisorHud.Row(Component.translatable(vLock ? "hud.projecthero.vanilla.ironman.armoury.vent_locked"
+						: "hud.projecthero.vanilla.ironman.armoury.vent"), Math.round(vent) + "", vFrac, vColour, label, vColour));
+			}
+			if (aSpec.shieldMax() > 0f && aSpec.has(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SHIELD)) {
+				float hp = com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldSynced(state, suitId);
+				long broken = com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldBrokenSynced(state, suitId) - now;
+				boolean up = com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldUpSynced(state, suitId);
+				if (up || broken > 0L || hp < aSpec.shieldMax() - 0.5f) {
+					float sFrac = broken > 0L ? 1f - IronManUiLayout.clamp01(broken / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.SHIELD_BROKEN_TICKS)
+							: IronManUiLayout.clamp01(hp / aSpec.shieldMax());
+					int sColour = broken > 0L ? 0xFF7A3030 : sFrac < 0.34f ? IronManGui.RED : sFrac < 0.67f ? IronManGui.AMBER : SHIELD_COLOUR;
+					rows.add(new IronManVisorHud.Row(Component.translatable(broken > 0L ? "hud.projecthero.vanilla.ironman.armoury.shield_broken"
+							: "hud.projecthero.vanilla.ironman.armoury.shield"), broken > 0L ? IronManUiLayout.secs(broken) : Math.round(hp) + "",
+							sFrac, sColour, label, sColour));
+				}
+			}
+			long charge = com.projecthero.mod.ironman.ability.era1.IronManArmoury.chargeSynced(state, suitId);
+			if (charge > 0L && charge <= now) {
+				float cFrac = IronManUiLayout.clamp01((now - charge) / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.CHARGE_FULL_TICKS);
+				int cColour = cFrac >= 0.999f && blink ? 0xFFFFFFFF : SHIELD_COLOUR;
+				rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.armoury.charge"), pctText(cFrac), cFrac,
+						cColour, label, cColour));
+			}
+			long ub = com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamChargeSynced(state, suitId);
+			if (ub > 0L && ub <= now && com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamFireSynced(state, suitId) == 0L) {
+				float uFrac = IronManUiLayout.clamp01((now - ub) / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.UNIBEAM_CHARGE_TICKS);
+				rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.armoury.unibeam"), pctText(uFrac), uFrac,
+						0xFFBFEFFF, label, 0xFFBFEFFF));
+			}
+		}
+
 		// ---- notes: exact values, the absorb share, the reactor's regen
 		List<VanillaHud.Tag> notes = new ArrayList<>();
 		int dim = retro ? IronManGui.AMBER_DIM : IronManGui.TEXT_DIM;
@@ -451,22 +495,6 @@ public final class IronManHud {
 		if (mk6Over > 0L) {
 			meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk6.overcharge"), IronManUiLayout.secs(mk6Over),
 					mk6Over / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_TICKS, 0xFF9FE8FF, label, 0xFFCFF4FF));
-		}
-		// v0.17.7 Mk VI round (user): the Unibeam's heat while it fires (it overheats at 6 s), then the vent lockout counting down --
-		// a Meter going yellow -> orange -> red as it heats
-		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SUIT.equals(suitId)) {
-			long since = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.unibeamHeatSince(state);
-			Long lockAt = state.abilityReadyAt.get(suitId + "/" + com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCK_KEY);
-			long lock = lockAt == null ? 0L : lockAt - now;
-			if (since > 0L && since <= now) {
-				float heat = IronManUiLayout.clamp01((now - since) / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_MAX_HOLD_TICKS);
-				int c = heat > 0.8f ? IronManGui.RED : heat > 0.5f ? 0xFFFF7A1A : 0xFFFFC23C;
-				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk6.unibeam_heat"),
-						Math.round(heat * 100f) + "%", heat, c, label, c));
-			} else if (lock > 0L) {
-				meters.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.e2mk6.unibeam_vent"), IronManUiLayout.secs(lock),
-						lock / (float) com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_LOCKOUT_TICKS, IronManGui.RED, label, IronManGui.RED));
-			}
 		}
 		// v0.17.7 (user) Mk VIII: the Solar Supernova's charge, then its 90 s cooldown (like the Mk VI Overcharge's Meter); the Particle
 		// Cannon's charge and the Satellite Drone's time left
@@ -764,6 +792,14 @@ public final class IronManHud {
 		boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId);
 		var mk8Weapon = mk8 && o + 1 == 4 ? com.projecthero.mod.ironman.ability.IronManComicKit.byId(
 				com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.selectedWeapon(state)) : null;
+		// v0.17.7 (user) the unified kit: the V box shows the equipped wheel weapon (its icon, name and cooldown)
+		var aWeapon = o + 1 == 5 && com.projecthero.mod.ironman.ability.era1.ArmourySpec.isArmoury(suitId)
+				? com.projecthero.mod.ironman.ability.IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectedWeapon(state, suitId)) : null;
+		if (aWeapon != null && !shift) {
+			shown = aWeapon;
+		} else if (aWeapon != null) {
+			other = aWeapon;
+		}
 		if (mk8Weapon != null && !shift) {
 			shown = mk8Weapon;
 		} else if (mk8Weapon != null) {

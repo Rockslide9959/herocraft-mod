@@ -594,7 +594,7 @@ public final class EraOneMk2State {
 	}
 
 	private static void lightTick(ServerPlayer p, IronManSuit suit, Rt r, long now) {
-		if (suit == null || !IronManEraOne.drainTick(p, suit, "e1mk2_searchlight")) {
+		if (suit == null || !IronManEraOne.drainTick(p, suit, ArmourySpec.W_SEARCHLIGHT)) {
 			lightOff(p, r, false);
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk2.light_power"), true);
 			return;
@@ -643,6 +643,9 @@ public final class EraOneMk2State {
 			}
 			n++;
 			mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, EraOneMk2Moves.SEARCHLIGHT_GLOW_TICKS, 0, false, false, false), p);
+			// v0.17.7 (user): the lamp briefly blinds what it holds on
+			mob.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, ArmourySpec.SEARCHLIGHT_BLIND_TICKS, 0), p);
+			mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ArmourySpec.SEARCHLIGHT_BLIND_TICKS, 0), p);
 			Long again = r.loseAgainAt.get(mob.getId());
 			if (mob.getTarget() == p && (again == null || again <= now)) {
 				mob.setTarget(null);

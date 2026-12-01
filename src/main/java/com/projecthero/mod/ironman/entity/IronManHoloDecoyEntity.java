@@ -48,6 +48,8 @@ public class IronManHoloDecoyEntity extends PathfinderMob {
 	public static final int STYLE_STEALTH = 1;
 	/** v0.17.7 (user): the Mk VII Silver Centurion's Chameleon Effect decoy (its suit skin, a silver-white cast). */
 	public static final int STYLE_CENTURION = 2;
+	/** v0.17.7 (user): the Mk 2's Image Reproducer -- a clone wearing the Mk 2 armour (the suit's own skin, solid, a faint flicker). */
+	public static final int STYLE_MK2 = 3;
 	private static final EntityDataAccessor<Integer> STYLE =
 			SynchedEntityData.defineId(IronManHoloDecoyEntity.class, EntityDataSerializers.INT);
 	private static final DustParticleOptions CYAN = new DustParticleOptions(new org.joml.Vector3f(0.45f, 0.85f, 1f), 0.8f);

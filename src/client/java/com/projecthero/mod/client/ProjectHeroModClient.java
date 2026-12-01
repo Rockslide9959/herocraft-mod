@@ -315,9 +315,16 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.BifrostScreenPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> com.projecthero.mod.client.gui.BifrostScreen.receive(payload)));
 
+		com.projecthero.mod.client.ironman.IronManArmouryClient.init(); // v0.17.7 (user): the unified kit's Energy Shield bubble
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
+					// v0.17.7 (user) the unified kit: "armoury:<suit>" opens that suit's wheel (what V uses)
+					String armoury = com.projecthero.mod.ironman.ability.era1.IronManArmoury.wheelSuit(payload.ability());
+					if (armoury != null) {
+						context.client().setScreen(com.projecthero.mod.client.gui.IronManWeaponWheelScreen.armoury(armoury));
+						return;
+					}
 					// v0.17.7 (user): "space:mark_vii" opens the Mk VIII Space wheel (its seven Z weapons)
 					if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.isWheelPayload(payload.ability())) {
 						context.client().setScreen(com.projecthero.mod.client.gui.IronManWeaponWheelScreen.space());

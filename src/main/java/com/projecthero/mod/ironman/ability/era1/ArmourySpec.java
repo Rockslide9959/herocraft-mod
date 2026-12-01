@@ -1,0 +1,318 @@
+package com.projecthero.mod.ironman.ability.era1;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * v0.17.7 (user) THE UNIFIED IRON MAN KIT: "i want them all to do similar things like have the same repulsor capabilities, shoot
+ * missiles or some kind of projectile and then have the same unibeam functionality". One table of numbers per suit for the shared
+ * moves ({@link IronManArmoury}): R Repulsor Blast (tap) / Charged Repulsor Blast (hold R), Shift+R Repulsor Blast Barrage, Z Arm
+ * Rocket, Shift+Z Unibeam, V Use Weapon / Shift + hold V the weapon wheel. Every number the user wrote is here exactly; the rest are
+ * mine, placed on the user's tiers (Mk 2 &lt; Mk 3 &lt; Mk 8 &lt; Mk 6 &lt; Mk 9 &lt; Mk 7). Pure data, shared by both sides.
+ */
+public final class ArmourySpec {
+	/** How a suit's Shift+Z Unibeam works. */
+	public enum UnibeamKind {
+		/** Mk 2: charge 1 s, then one cone blast. */
+		CONE,
+		/** Mk 3: charge 1 s, then a fixed-length beam (it follows the aim) for {@link Spec#unibeamTicks}. */
+		TIMED,
+		/** Mk 6 and up: charge 1 s, then fires while held, filling the heat vent; release = cooldown, full vent = locked out. */
+		VENTED
+	}
+
+	/** Wheel weapons (shared ids; names {@code hud.projecthero.ironman.comic.<id>}). */
+	public static final String W_MAGNETISM = "imw_magnetism";
+	public static final String W_SEARCHLIGHT = "imw_searchlight";
+	public static final String W_IMAGE = "imw_image_reproducer";
+	public static final String W_OIL = "imw_oil_slick";
+	public static final String W_TRACTOR = "imw_tractor_beam";
+	public static final String W_POWER_TAP = "imw_power_tap";
+	public static final String W_SHIELD = "imw_energy_shield";
+	public static final String W_LASERS = "imw_wrist_lasers";
+	public static final String W_ROCKETS = "imw_shoulder_rockets";
+	public static final String W_PRESSOR = "imw_pressure_burst";
+	public static final String W_BLADES = "imw_blades";
+	/** Every wheel weapon, in a stable order. */
+	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
+			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES);
+
+	/**
+	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
+	 * Shift+R is the Repulsor Flash instead). Weapon numbers scale with the tier.
+	 */
+	public record Spec(String suit, String prefix,
+			float repulsor, int repulsorCooldown, float repulsorEnergy,
+			float barrageShot, int barrageCooldown, float barrageEnergy,
+			float chargedPerArm, int chargedCooldown, float chargedEnergy,
+			float rocket, int rocketCooldown, float rocketEnergy,
+			UnibeamKind unibeam, float unibeamDamage, int unibeamTicks, int unibeamCooldown, float unibeamEnergy, float unibeamPerSecond,
+			List<String> weapons,
+			float shieldMax, float laserDamage, float rocketletDamage, float pressorDamage) {
+
+		/** Move ids, one set per suit ({@code <prefix>_repulsor} ...). */
+		public String repulsorId() {
+			return prefix + "_repulsor";
+		}
+
+		public String barrageId() {
+			return prefix + "_barrage";
+		}
+
+		/** The Charged Repulsor's own cooldown key (hold R; it has no key of its own). */
+		public String chargedId() {
+			return prefix + "_charged";
+		}
+
+		public String rocketId() {
+			return prefix + "_arm_rocket";
+		}
+
+		public String unibeamId() {
+			return prefix + "_unibeam";
+		}
+
+		public String weaponId() {
+			return prefix + "_weapon";
+		}
+
+		public String wheelId() {
+			return prefix + "_wheel";
+		}
+
+		/** The Mk 2's Shift+R. */
+		public String flashId() {
+			return prefix + "_repulsor_flash";
+		}
+
+		public boolean hasBarrage() {
+			return barrageShot > 0f;
+		}
+
+		public boolean has(String weapon) {
+			return weapons.contains(weapon);
+		}
+	}
+
+	// ------------------------------------------------------------------ shared timings (all suits)
+	/** R held this long (0.3 s) stops being a tap and starts charging (only if the charge is ready). */
+	public static final int CHARGE_THRESHOLD_TICKS = 6;
+	/** Charging this long (after the threshold) = full power; let go sooner = scaled from {@link #CHARGE_MIN_SCALE}. */
+	public static final int CHARGE_FULL_TICKS = 20;
+	public static final float CHARGE_MIN_SCALE = 0.5f;
+	/** Held this long after the threshold it fires by itself. */
+	public static final int CHARGE_MAX_HOLD_TICKS = 60;
+	/** "great knockback". */
+	public static final double CHARGED_KNOCK = 2.4;
+	public static final double CHARGED_LIFT = 0.45;
+	public static final double CHARGED_RANGE = 40.0;
+	public static final int CHARGED_PIERCE = 2;
+	public static final double REPULSOR_RANGE = 40.0;
+	public static final double REPULSOR_KNOCK = 0.8;
+
+	/** The barrage: 10 shots, one every this many ticks, alternating palms; it fires on its own (not held). */
+	public static final int BARRAGE_SHOTS = 10;
+	public static final int BARRAGE_EVERY_TICKS = 3;
+	public static final double BARRAGE_SPREAD_DEG = 2.5;
+
+	/** Arm Rocket: speed, splash, blast radius (the Mk I rocket's exact blast; breaks blocks under the terrain rules). */
+	public static final double ROCKET_SPEED = 1.6;
+	public static final float ROCKET_SPLASH_SHARE = 0.5f;
+	public static final float ROCKET_RADIUS = 3.0f;
+
+	/** Every Unibeam charges 1 s first ("player charges up the unibeam for 1 second"). */
+	public static final int UNIBEAM_CHARGE_TICKS = 20;
+	/** Mk 2 cone. */
+	public static final double CONE_RANGE = 14.0;
+	public static final double CONE_HALF_DEG = 28.0;
+	public static final double CONE_KNOCK = 1.8;
+	/** A sustained Unibeam deals its damage once per damage tick of this many ticks (0.5 s). */
+	public static final int UNIBEAM_DAMAGE_EVERY_TICKS = 10;
+	public static final double UNIBEAM_RANGE = 36.0;
+	public static final double UNIBEAM_WIDTH = 1.0;
+	public static final float UNIBEAM_CLASH_POWER = 1.5f;
+
+	/** The heat vent (user: 100, fills so the beam fires 10 s straight, vents 4 a second, locked at 100 until expelled). */
+	public static final float VENT_MAX = 100f;
+	public static final float VENT_FILL_PER_SECOND = VENT_MAX / 10f;
+	public static final float VENT_COOL_PER_SECOND = 4f;
+	/** Wrist lasers share the bar: they fill it this fast (16.7 s straight). */
+	public static final float VENT_LASER_FILL_PER_SECOND = 6f;
+	/** "move goes on cooldown if player stops using it". */
+	public static final int VENT_RELEASE_COOLDOWN_TICKS = 3 * 20;
+
+	/** Shift + V held this long opens the wheel; a shorter Shift + V tap is the weapon's alt action. */
+	public static final int WHEEL_HOLD_TICKS = 6;
+
+	// ------------------------------------------------------------------ the per-suit tables
+	private static final Map<String, Spec> BY_SUIT = new LinkedHashMap<>();
+
+	private static int s(double seconds) {
+		return (int) Math.round(seconds * 20.0);
+	}
+
+	private static void put(Spec spec) {
+		BY_SUIT.put(spec.suit(), spec);
+	}
+
+	static {
+		// MARK 2 (mark_1_v2): user -- hold R 14 x2, Z 16 / 6 s, Shift+Z 1 s charge -> 50 cone / 16 s; wheel Magnetism, Searchlight,
+		// Image Reproducer. No barrage (Shift+R = Repulsor Flash).
+		put(new Spec("mark_1_v2", "im2",
+				12f, s(1), 8f,
+				0f, s(6), 10f,
+				14f, s(6), 20f,
+				16f, s(6), 15f,
+				UnibeamKind.CONE, 50f, 0, s(16), 30f, 0f,
+				List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE),
+				0f, 0f, 0f, 0f));
+		// MARK 3 (mark_iii): user -- Shift+R 10 x 7, hold R 14 x2, Z 16 / 6 s, Shift+Z 1 s charge -> 8 s at 12 a second; wheel Oil
+		// Slick, Tractor Beam, Power Tap, Searchlight, Energy Shield. 12 a second = 6 per 0.5 s damage tick.
+		put(new Spec("mark_iii", "im3",
+				12f, s(1), 8f,
+				7f, s(8), 25f,
+				14f, s(5), 20f,
+				16f, s(6), 15f,
+				UnibeamKind.TIMED, 12f * UNIBEAM_DAMAGE_EVERY_TICKS / 20f, s(8), s(20), 30f, 0f,
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
+				60f, 0f, 0f, 0f));
+		// MARK 8 (mark_vii): mine, between the Mk 3 and the Mk 6 -- Mk 6's weapons.
+		put(new Spec("mark_vii", "im8",
+				13f, 15, 8f,
+				8f, s(8), 25f,
+				15f, s(4), 20f,
+				17f, s(6), 15f,
+				UnibeamKind.VENTED, 13f, 0, VENT_RELEASE_COOLDOWN_TICKS, 15f, 10f,
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_SHIELD),
+				80f, 5f, 7f, 0f));
+		// MARK 6 (mark_2): user -- Shift+R 10 x 9, hold R 16 x2, Z 18 / 6 s, Shift+Z vented, 14 a damage tick.
+		put(new Spec("mark_2", "im6",
+				14f, 15, 8f,
+				9f, s(8), 25f,
+				16f, s(3), 20f,
+				18f, s(6), 15f,
+				UnibeamKind.VENTED, 14f, 0, VENT_RELEASE_COOLDOWN_TICKS, 15f, 10f,
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_SHIELD),
+				90f, 6f, 8f, 0f));
+		// MARK 9 (mark_9): mine, between the Mk 6 and the Mk 7 (the midpoints) -- the Mk 7's weapons minus the blades.
+		put(new Spec("mark_9", "im9",
+				15f, 15, 9f,
+				10.5f, s(8), 28f,
+				17.5f, s(3), 22f,
+				19f, s(6), 16f,
+				UnibeamKind.VENTED, 15.5f, 0, VENT_RELEASE_COOLDOWN_TICKS, 16f, 11f,
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_PRESSOR, W_SHIELD),
+				110f, 7f, 9f, 14f));
+		// MARK 7 (mark_6, Silver Centurion): user -- Shift+R 10 x 12, hold R 19 x2, Z 20 / 6 s, Shift+Z vented, 17 a damage tick.
+		put(new Spec("mark_6", "im7",
+				17f, 15, 12f,
+				12f, s(8), 30f,
+				19f, s(3), 24f,
+				20f, s(6), 18f,
+				UnibeamKind.VENTED, 17f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_SHIELD),
+				120f, 8f, 10f, 15f));
+	}
+
+	private ArmourySpec() {
+	}
+
+	/** The table for this suit, or null (not an armoury suit). */
+	public static Spec of(String suitId) {
+		return suitId == null ? null : BY_SUIT.get(suitId);
+	}
+
+	public static boolean isArmoury(String suitId) {
+		return of(suitId) != null;
+	}
+
+	/** Every armoury suit's table, in tier order Mk 2, 3, 8, 6, 9, 7. */
+	public static java.util.Collection<Spec> all() {
+		return BY_SUIT.values();
+	}
+
+	public static boolean isWeapon(String id) {
+		return id != null && ALL_WEAPONS.contains(id);
+	}
+
+	// ------------------------------------------------------------------ weapon numbers (shared; the per-tier ones are in the Spec)
+	/** Energy Shield: drains this a second while up; after a hit it waits {@link #SHIELD_REGEN_DELAY_TICKS}, then refills. */
+	public static final float SHIELD_ENERGY_PER_SECOND = 3f;
+	public static final float SHIELD_RAISE_ENERGY = 10f;
+	public static final int SHIELD_REGEN_DELAY_TICKS = 3 * 20;
+	/** Refills this share of its max a second (down or up, not broken). */
+	public static final float SHIELD_REGEN_SHARE_PER_SECOND = 0.08f;
+	/** Broken: down for this long, then back at full. */
+	public static final int SHIELD_BROKEN_TICKS = 12 * 20;
+	public static final double SHIELD_RADIUS = 1.8;
+
+	/** Wrist Lasers: a damage pulse every this many ticks, twin beams from the wrists. */
+	public static final int LASER_PULSE_TICKS = 5;
+	public static final double LASER_RANGE = 28.0;
+	public static final float LASER_ENERGY_PER_SECOND = 8f;
+	public static final float LASER_CLASH_POWER = 0.9f;
+
+	/** Shoulder Rockets: a homing volley; each breaks blocks like the Arm Rocket (smaller blast). */
+	public static final int ROCKETLET_COUNT = 4;
+	public static final double ROCKETLET_SPEED = 1.2;
+	public static final float ROCKETLET_RADIUS = 1.8f;
+	public static final int ROCKETLET_COOLDOWN_TICKS = 6 * 20;
+	public static final float ROCKETLET_ENERGY = 15f;
+	public static final double ROCKETLET_RANGE = 32.0;
+	public static final double ROCKETLET_CONE_DEG = 30.0;
+
+	/** Pressure Burst (the Centurion's pressor): a 7-block cone shove; Shift + tap V = the pulse barrage. */
+	public static final double PRESSOR_RANGE = 7.0;
+	public static final double PRESSOR_HALF_DEG = 40.0;
+	public static final double PRESSOR_KNOCK = 2.6;
+	public static final double PRESSOR_LIFT = 0.5;
+	public static final int PRESSOR_COOLDOWN_TICKS = 5 * 20;
+	public static final float PRESSOR_ENERGY = 15f;
+	public static final int PRESSOR_BARRAGE_COOLDOWN_TICKS = 10 * 20;
+	public static final float PRESSOR_BARRAGE_ENERGY = 30f;
+
+	/** Power Tap: channel 3 s; redstone power within 4 = +40%, a mob on the aim within 8 = drained (+5% a pulse), else +10%. */
+	public static final int TAP_TICKS = 3 * 20;
+	public static final int TAP_RADIUS = 4;
+	public static final double TAP_MOB_RANGE = 8.0;
+	public static final float TAP_REDSTONE_SHARE = 0.40f;
+	public static final float TAP_AMBIENT_SHARE = 0.10f;
+	public static final float TAP_MOB_SHARE_PER_PULSE = 0.05f;
+	public static final float TAP_MOB_DAMAGE = 4f;
+	public static final int TAP_PULSE_TICKS = 10;
+	public static final int TAP_COOLDOWN_TICKS = 20 * 20;
+
+	/** Chest Searchlight: Blindness / Slowness given to what it holds on (on top of the Mk 2 lamp's glow and lose-target). */
+	public static final int SEARCHLIGHT_BLIND_TICKS = 40;
+	public static final float SEARCHLIGHT_ENERGY_PER_SECOND = 1f;
+
+	/** Magnetism (Mk 2): V push (reverse magnetism), Shift + tap V pull. */
+	public static final int MAGNET_PUSH_COOLDOWN_TICKS = 10 * 20;
+	public static final float MAGNET_PUSH_ENERGY = 20f;
+	public static final float MAGNET_PUSH_DAMAGE = 10f;
+	public static final int MAGNET_PULL_COOLDOWN_TICKS = 6 * 20;
+	public static final float MAGNET_PULL_ENERGY = 8f;
+
+	/** Image Reproducer (Mk 2): clones in the Mk 2 armour. */
+	public static final int IMAGE_COUNT = 3;
+	public static final int IMAGE_TICKS = 10 * 20;
+	public static final int IMAGE_COOLDOWN_TICKS = 15 * 20;
+	public static final float IMAGE_ENERGY = 20f;
+
+	/** Oil Slick: the Mk 3's spray on its own reserve (no energy, no cooldown). Tractor Beam: the shared Mk IV beam. */
+	public static final float TRACTOR_ENERGY_PER_SECOND = 4f;
+	public static final int TRACTOR_COOLDOWN_TICKS = 10 * 20;
+
+	/** Blades (Mk 7): deploy / retract the Centurion blades; Shift + tap V = the Blade Whirl. */
+	public static final float BLADES_DEPLOY_ENERGY = 15f;
+	public static final float BLADES_ENERGY_PER_SECOND = 1.5f;
+
+	/** Mk 2 Shift+R Repulsor Flash (mine; the Mk 2 has no barrage): a short blinding palm flash. */
+	public static final float FLASH_DAMAGE = 6f;
+	public static final double FLASH_RANGE = 8.0;
+	public static final double FLASH_HALF_DEG = 40.0;
+	public static final int FLASH_BLIND_TICKS = 50;
+	public static final int FLASH_COOLDOWN_TICKS = 6 * 20;
+	public static final float FLASH_ENERGY = 10f;
+}

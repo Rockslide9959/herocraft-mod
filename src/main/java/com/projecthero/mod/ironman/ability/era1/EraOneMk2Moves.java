@@ -850,11 +850,11 @@ public final class EraOneMk2Moves {
 
 	/** Is the searchlight on for {@code suitId}? Either side (the synced flag; the HUD's lit Z box). */
 	public static boolean searchlightOn(TonyStarkState state, String suitId) {
-		return state != null && SUIT.equals(suitId) && state.abilityReadyAt.getOrDefault(SUIT + "/" + SEARCHLIGHT_FLAG, 0L) == Long.MAX_VALUE;
+		return state != null && state.abilityReadyAt.getOrDefault(SUIT + "/" + SEARCHLIGHT_FLAG, 0L) == Long.MAX_VALUE;
 	}
 
 	/** Toggle: the chest lamp floods light ahead (switching it off is free and starts no cooldown). */
-	private static boolean searchlight(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+	static boolean searchlight(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		Rt r = EraOneMk2State.rt(p, suit);
 		if (r.light) {
 			EraOneMk2State.lightOff(p, r, true);
@@ -893,7 +893,7 @@ public final class EraOneMk2Moves {
 	// ================================================================== V: magnetic pull / reverse magnetism
 
 	/** Everything loose or alive within 14 blocks is yanked in toward you (no damage). */
-	private static boolean magneticPull(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+	static boolean magneticPull(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		ServerLevel level = IronManComicAccess.level(p);
 		Vec3 to = p.position().add(EraOneMk1Moves.flatLook(p).scale(2.0));
 		for (LivingEntity e : IronManComicAccess.around(p, p.position(), PULL_RADIUS)) {
@@ -923,7 +923,7 @@ public final class EraOneMk2Moves {
 	 * The magnets flipped: {@link #REVERSE_DAMAGE} to everything within {@link #REVERSE_RADIUS}, all of it (and loose items)
 	 * thrown back, and for {@link #DEFLECT_TICKS} every projectile that comes near is turned back and never hurts you.
 	 */
-	private static boolean reverseMagnetism(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
+	static boolean reverseMagnetism(ServerPlayer p, IronManSuit suit, IronManComicKit.Move m) {
 		Rt r = EraOneMk2State.rt(p, suit);
 		ServerLevel level = IronManComicAccess.level(p);
 		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);

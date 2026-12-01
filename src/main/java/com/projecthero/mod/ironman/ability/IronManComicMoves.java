@@ -76,7 +76,9 @@ public final class IronManComicMoves {
 	static boolean skipsEnergyGate(IronManComicKit.Move m) {
 		// v0.17.7 (user): the Mk I's C pays inside too (tap = Smoke Screen, hold 1 s = Reactor Overload)
 		// v0.17.7 (user-approved Hulkbuster moveset): its C (tap Mega-Beam, hold Reactor Overload) and the Veronica Uplink pay inside
-		return com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(m.id())
+		// v0.17.7 (user) the unified kit: R, Shift+Z, V and Shift+V check and pay their own (IronManArmoury.selfManaged)
+		return com.projecthero.mod.ironman.ability.era1.IronManArmoury.selfManaged(m.id())
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID.equals(m.id())
 				|| "e1mk1_smoke_screen".equals(m.id())
 				|| "e1mk2_ground_pound".equals(m.id()) // v0.17.7 (user): the Mk II's C (tap Ground Pound, hold Reactor Overload)

@@ -127,9 +127,72 @@ public final class IronManComicKit {
 		return (int) Math.round(seconds * 20.0);
 	}
 
+	// ------------------------------------------------------------------ v0.17.7 (user) the unified kit's shared keys (ArmourySpec)
+
+	private static com.projecthero.mod.ironman.ability.era1.ArmourySpec.Spec spec(String suitId) {
+		return com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suitId);
+	}
+
+	/** R: tap Repulsor Blast / hold Charged Repulsor Blast (one HOLD move), Shift+R the Barrage (the Mk 2: the Repulsor Flash). */
+	private static Key armouryR(String suitId) {
+		var sp = spec(suitId);
+		Move r = en(reg(new Move(sp.repulsorId(), Input.HOLD, sp.repulsorCooldown(), sp.repulsor(), Items.GLOWSTONE_DUST, sp.repulsorId())),
+				sp.repulsorEnergy());
+		// the charge has no key of its own: registered for its name, numbers and cooldown cell
+		en(reg(new Move(sp.chargedId(), Input.HOLD, sp.chargedCooldown(), sp.chargedPerArm(), Items.GLOWSTONE, sp.chargedId())), sp.chargedEnergy());
+		Move shift = sp.hasBarrage()
+				? en(tap(sp.barrageId(), sp.barrageCooldown(), sp.barrageShot(), Items.AMETHYST_CLUSTER), sp.barrageEnergy())
+				: en(tap(sp.flashId(), com.projecthero.mod.ironman.ability.era1.ArmourySpec.FLASH_COOLDOWN_TICKS,
+						com.projecthero.mod.ironman.ability.era1.ArmourySpec.FLASH_DAMAGE, Items.GLOWSTONE),
+						com.projecthero.mod.ironman.ability.era1.ArmourySpec.FLASH_ENERGY);
+		return key(r, shift);
+	}
+
+	/** Z: the Arm Rocket / Shift+Z the Unibeam (a held, vented one from the Mk 6 up). */
+	private static Key armouryZ(String suitId) {
+		var sp = spec(suitId);
+		Move rocket = en(tap(sp.rocketId(), sp.rocketCooldown(), sp.rocket(), Items.FIREWORK_ROCKET), sp.rocketEnergy());
+		Move uni = sp.unibeam() == com.projecthero.mod.ironman.ability.era1.ArmourySpec.UnibeamKind.VENTED
+				? enPerSecond(en(hold(sp.unibeamId(), sp.unibeamCooldown(), sp.unibeamDamage(), Items.BEACON), sp.unibeamEnergy()), sp.unibeamPerSecond())
+				: en(tap(sp.unibeamId(), sp.unibeamCooldown(), sp.unibeamDamage(), Items.BEACON), sp.unibeamEnergy());
+		return key(rocket, uni);
+	}
+
+	/** V: use the wheel weapon (HOLD) / Shift + hold V the weapon wheel (a Shift tap = the weapon's alt action). */
+	private static Key armouryV(String suitId) {
+		var sp = spec(suitId);
+		return key(hold(sp.weaponId(), 0, 0f, Items.COMPASS), hold(sp.wheelId(), 0, 0f, Items.CLOCK));
+	}
+
+	/** The wheel weapons, once each (names, icons, energy; each checks and pays its own). */
+	private static void armouryWeapons() {
+		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MAGNETISM, com.projecthero.mod.ironman.ability.era1.ArmourySpec.MAGNET_PUSH_COOLDOWN_TICKS,
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.MAGNET_PUSH_DAMAGE, Items.LODESTONE), com.projecthero.mod.ironman.ability.era1.ArmourySpec.MAGNET_PUSH_ENERGY);
+		enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SEARCHLIGHT, 0, 0f, Items.LANTERN),
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.SEARCHLIGHT_ENERGY_PER_SECOND);
+		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_IMAGE, com.projecthero.mod.ironman.ability.era1.ArmourySpec.IMAGE_COOLDOWN_TICKS, 0f,
+				Items.ARMOR_STAND), com.projecthero.mod.ironman.ability.era1.ArmourySpec.IMAGE_ENERGY);
+		hold(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_OIL, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC);
+		enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_TRACTOR, com.projecthero.mod.ironman.ability.era1.ArmourySpec.TRACTOR_COOLDOWN_TICKS,
+				0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.ArmourySpec.TRACTOR_ENERGY_PER_SECOND);
+		tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_POWER_TAP, com.projecthero.mod.ironman.ability.era1.ArmourySpec.TAP_COOLDOWN_TICKS, 0f,
+				Items.LIGHTNING_ROD);
+		enPerSecond(en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SHIELD, 0, 0f, Items.SHIELD),
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.SHIELD_RAISE_ENERGY), com.projecthero.mod.ironman.ability.era1.ArmourySpec.SHIELD_ENERGY_PER_SECOND);
+		enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS, 0, 0f, Items.REDSTONE),
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.LASER_ENERGY_PER_SECOND);
+		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_ROCKETS, com.projecthero.mod.ironman.ability.era1.ArmourySpec.ROCKETLET_COOLDOWN_TICKS, 0f,
+				Items.FIREWORK_STAR), com.projecthero.mod.ironman.ability.era1.ArmourySpec.ROCKETLET_ENERGY);
+		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_PRESSOR, com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_COOLDOWN_TICKS, 0f,
+				Items.PISTON), com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_ENERGY);
+		enPerSecond(en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES, 0, EraOneMk7Moves.WHIRL_DAMAGE, Items.IRON_SWORD),
+				com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_DEPLOY_ENERGY), com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_ENERGY_PER_SECOND);
+	}
+
 	// ------------------------------------------------------------------ the nine kits
 
 	static {
+		armouryWeapons(); // v0.17.7 (user): the unified kit's wheel weapons
 		// ================================================================ v0.16.7 ERA I -- THE GANTRY AGE (user design)
 		// docs/IRONMAN_ERA1_PLAN.md. Every key has a tap + Shift move; C's Shift is the emergency eject. en = energy
 		// (v0.16.7, user: lowered to about a third so a reactor lasts a long mission; the Mk I's numbers are the user's).
@@ -159,16 +222,11 @@ public final class IronManComicKit {
 		// Shift+X = a HOLD key -- tap Magnetic Swing, held 2 s the Jet Skates toggle (each checks and pays its own: SWING_* /
 		// the skates' 1 a second, still registered under their own id below for the drain and an old binding).
 		enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATES_ID, 0, 0f, Items.GOLDEN_BOOTS), 1f);
-		kit6("mark_1_v2",
-				key(en(tap("e1mk2_repulsor", s(1), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), 8f),
-						en(hold("e1mk2_charged_repulsor", s(6), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.CHARGED_DAMAGE, Items.GLOWSTONE), 20f)),
+		kit6("mark_1_v2", armouryR("mark_1_v2"),
 				key(en(tap("e1mk2_gold_uppercut", s(5), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.UPPERCUT_DAMAGE, Items.GOLDEN_SWORD), 12f),
 						en(tap("e1mk2_skate_charge", s(7), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SKATE_CHARGE_DAMAGE, Items.GOLDEN_HORSE_ARMOR), 15f)),
-				key(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.BOOT_JETS_ID, 0, 0f, Items.FIREWORK_ROCKET),
-						hold(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SWING_ID, 0, 0f, Items.CHAIN)),
-				key(enPerSecond(tap("e1mk2_searchlight", 0, 0f, Items.LANTERN), 1f), en(tap("e1mk2_image_reproducer", s(15), 0f, Items.ARMOR_STAND), 20f)),
-				key(en(tap("e1mk2_magnetic_pull", s(6), 0f, Items.LODESTONE), 8f),
-						en(tap("e1mk2_reverse_magnetism", s(10), com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.REVERSE_DAMAGE, Items.SHIELD), 20f)),
+				key(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.BOOT_JETS_ID, 0, 0f, Items.FIREWORK_ROCKET), hold(com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SWING_ID, 0, 0f, Items.CHAIN)),
+				armouryZ("mark_1_v2"), armouryV("mark_1_v2"),
 				hold("e1mk2_ground_pound", 0, com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.POUND_AIR_DAMAGE, Items.ANVIL));
 
 		// MK III CLASSIC: the comics' Model 02 era -- red and gold, light, true flight, repulsors, magnetic tricks, the briefcase
@@ -176,20 +234,12 @@ public final class IronManComicKit {
 		// Dive Strike, X Jet Boost / Hover Strike, Z hold Oil Slick / Unibeam, V Tractor Beam (v0.17.7; was Magnetic Pull) / Power Tap, C tap Turbo
 		// Ram / hold Reactor Overload; Shift+C folds the suit into a Stark attache case. Every number is a named constant in
 		// EraOneMk3Moves; C is a HOLD key with no kit cooldown or energy (the tap and the hold each check and pay their own).
-		kit6("mark_iii",
-				key(en(tap("e1mk3_repulsor", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.REPULSOR_ENERGY),
-						en(hold("e1mk3_repulsor_barrage", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.BARRAGE_SHOT_ENERGY)),
+		kit6("mark_iii", armouryR("mark_iii"),
 				key(en(tap("e1mk3_servo_punch", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_DAMAGE, Items.STICKY_PISTON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.SERVO_PUNCH_ENERGY),
 						en(tap("e1mk3_dive_strike", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_DAMAGE, Items.MACE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.DIVE_ENERGY)),
-				// v0.17.7 round 3 (user): Shift+X Hover Strike (was Hover Lock), Z = HOLD Oil Slick on its own oil reserve (no kit
-				// cooldown / energy, in skipsEnergyGate), Shift+Z Unibeam (was Radar Pulse), V Magnetic Pull (was Magnetic Grapple)
 				key(en(tap("e1mk3_jet_boost", com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.JET_BOOST_ENERGY),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_DAMAGE, Items.PHANTOM_MEMBRANE), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.HOVER_STRIKE_ENERGY)),
-				key(hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OIL_BURN_DAMAGE, Items.INK_SAC),
-						en(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.UNIBEAM_ENERGY)),
-				// v0.17.7 (user): V Tractor Beam (the Mk IV's, shared code; was Magnetic Pull) -- a toggle, own cooldown from the release
-				key(enPerSecond(tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TRACTOR_ID, 0, 0f, Items.LEAD), com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.TRACTOR_ENERGY_PER_SECOND),
-						tap(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_ID, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.POWER_TAP_COOLDOWN_TICKS, 0f, Items.LIGHTNING_ROD)),
+				armouryZ("mark_iii"), armouryV("mark_iii"),
 				hold(com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
 		// MK IV HYDRO: the deep-sea suit. v0.17.7 (user) moveset: R Repulsor Blast (compressed air) / hold Pressure Cannon, G
@@ -245,17 +295,12 @@ public final class IronManComicKit {
 		// and the hold each check and pay their own there). The old ids (mk2_repulsor, mk2_dash, mk2_tractor_beam, mk2_pressor_blast,
 		// mk2_flares, mk2_supersonic, mk2_unibeam, mk2_unibeam_flash, mk2_wrist_laser, mk2_jarvis_scan, mk2_highlight) are gone: their
 		// cooldowns expire, a binding resolves by slot.
-		kit6("mark_2",
-				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.REPULSOR_ENERGY),
-						en(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_DAMAGE, Items.GLOWSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.CHARGED_ENERGY)),
-				key(enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASERS_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_DAMAGE, Items.REDSTONE), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.LASER_ENERGY_PER_SECOND),
+		kit6("mark_2", armouryR("mark_2"),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_ID, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_DAMAGE, Items.IRON_INGOT), com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_ENERGY),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_DAMAGE, Items.SHEARS), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SLICE_ENERGY)),
 				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_COOLDOWN_TICKS, 0f, Items.FIREWORK_ROCKET), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.JET_BOOST_ENERGY),
 						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_COOLDOWN_TICKS, 0f, Items.FEATHER), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROLL_ENERGY)),
-				key(enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_DAMAGE, Items.BEACON), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.UNIBEAM_ENERGY_PER_SECOND),
-						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_DAMAGE, Items.END_CRYSTAL), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERCHARGE_ENERGY)),
-				key(en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKET_DAMAGE, Items.FIREWORK_STAR), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ROCKETS_ENERGY),
-						en(tap(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_ID, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_COOLDOWN_TICKS, 0f, Items.SPYGLASS), com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TARGETING_ENERGY)),
+				armouryZ("mark_2"), armouryV("mark_2"),
 				hold(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.RAM_ID, 0, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.TURBO_RAM_DAMAGE, Items.IRON_CHESTPLATE));
 
 		// MK VII SILVER CENTURION (mark_6): v0.17.7 (user-approved, from the comics) its own moveset -- EraOneMk7Moves (every number a
@@ -267,26 +312,15 @@ public final class IronManComicKit {
 		// moves (Blade Whirl, shield block / Shield Bash, tractor grab / throw) and the overload are registered here too, outside the
 		// kit, for their names, energy and drains.
 		en(tap(EraOneMk7Moves.WHIRL_ID, EraOneMk7Moves.WHIRL_COOLDOWN_TICKS, EraOneMk7Moves.WHIRL_DAMAGE, Items.NETHERITE_SWORD), EraOneMk7Moves.WHIRL_ENERGY);
-		en(tap(EraOneMk7Moves.BASH_ID, EraOneMk7Moves.BASH_COOLDOWN_TICKS, EraOneMk7Moves.BASH_DAMAGE, Items.SHIELD), EraOneMk7Moves.BASH_ENERGY);
-		enPerSecond(tap(EraOneMk7Moves.SHIELD_BLOCK_ID, 0, 0f, Items.SHIELD), EraOneMk7Moves.SHIELD_BLOCK_ENERGY_PER_SECOND);
-		enPerSecond(tap(EraOneMk7Moves.TRACTOR_ID, 0, 0f, Items.LEAD), EraOneMk7Moves.TRACTOR_ENERGY_PER_SECOND);
 		en(tap(EraOneMk7Moves.OVERLOAD_ID, EraOneMk7Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraOneMk7Moves.OVERLOAD_ENERGY);
-		kit6("mark_6",
-				key(en(tap(EraOneMk7Moves.REPULSOR_ID, EraOneMk7Moves.REPULSOR_COOLDOWN_TICKS, EraOneMk7Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), EraOneMk7Moves.REPULSOR_ENERGY),
-						en(tap(EraOneMk7Moves.PULSE_ID, EraOneMk7Moves.PULSE_COOLDOWN_TICKS, EraOneMk7Moves.PULSE_MAX_DAMAGE, Items.AMETHYST_SHARD), EraOneMk7Moves.PULSE_ENERGY)),
-				key(enPerSecond(en(hold(EraOneMk7Moves.TRI_BEAM_ID, EraOneMk7Moves.TRI_BEAM_COOLDOWN_TICKS, EraOneMk7Moves.TRI_BEAM_DAMAGE, Items.BEACON), EraOneMk7Moves.TRI_BEAM_ENERGY),
-						EraOneMk7Moves.TRI_BEAM_ENERGY_PER_SECOND),
-						en(tap(EraOneMk7Moves.REDIRECT_ID, EraOneMk7Moves.REDIRECT_COOLDOWN_TICKS, EraOneMk7Moves.ABSORB_MAX, Items.END_CRYSTAL), EraOneMk7Moves.REDIRECT_ENERGY)),
+		kit6("mark_6", armouryR("mark_6"),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.PULSE_FIST_ID, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.PULSE_FIST_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.PULSE_FIST_DAMAGE, Items.NETHERITE_INGOT), com.projecthero.mod.ironman.ability.era1.ArmouryMelee.PULSE_FIST_ENERGY),
+						en(tap(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.SHOCKWAVE_ID, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.SHOCKWAVE_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.SHOCKWAVE_DAMAGE, Items.HEAVY_CORE), com.projecthero.mod.ironman.ability.era1.ArmouryMelee.SHOCKWAVE_ENERGY)),
 				key(en(tap(EraOneMk7Moves.DASH_ID, EraOneMk7Moves.DASH_COOLDOWN_TICKS, EraOneMk7Moves.DASH_DAMAGE, Items.FIREWORK_ROCKET), EraOneMk7Moves.DASH_ENERGY),
 						en(tap(EraOneMk7Moves.CHAMELEON_ID, EraOneMk7Moves.CHAMELEON_COOLDOWN_TICKS, 0f, Items.GLASS_PANE), EraOneMk7Moves.CHAMELEON_ENERGY)),
-				key(en(tap(EraOneMk7Moves.PRESSOR_ID, EraOneMk7Moves.PRESSOR_COOLDOWN_TICKS, EraOneMk7Moves.PRESSOR_DAMAGE, Items.PISTON), EraOneMk7Moves.PRESSOR_ENERGY),
-						en(tap(EraOneMk7Moves.BARRAGE_ID, EraOneMk7Moves.BARRAGE_COOLDOWN_TICKS, EraOneMk7Moves.BARRAGE_MAX_DAMAGE, Items.AMETHYST_CLUSTER), EraOneMk7Moves.BARRAGE_ENERGY)),
-				// V deploys / retracts the equipped module (pays to deploy, then a second while out); Shift+V cycles Blades -> Energy
-				// Shield -> Tractor Beam
-				key(enPerSecond(en(tap(EraOneMk7Moves.MODULE_ID, EraOneMk7Moves.MODULE_COOLDOWN_TICKS, 0f, Items.IRON_SWORD), EraOneMk7Moves.MODULE_DEPLOY_ENERGY), EraOneMk7Moves.MODULE_ENERGY_PER_SECOND),
-						tap(EraOneMk7Moves.CYCLE_ID, EraOneMk7Moves.CYCLE_COOLDOWN_TICKS, 0f, Items.COMPARATOR)),
-				// v0.17.7 Mk VII round (user): C is the hold-only Reactor Overload now (Sentry Mode is Shift + hold C), so its icon too
-				hold(EraOneMk7Moves.SENTRY_ID, 0, 0f, Items.REDSTONE_BLOCK));
+				armouryZ("mark_6"), armouryV("mark_6"),
+				// C: tap Energy Redirect (the combat ability), hold Reactor Overload; Shift + hold C Sentry Mode
+				reg(new Move(EraOneMk7Moves.SENTRY_ID, Input.HOLD, 0, EraOneMk7Moves.ABSORB_MAX, Items.END_CRYSTAL, EraOneMk7Moves.REDIRECT_ID)));
 
 		// MK VIII SPACE (mark_vii): v0.17.7 (user-approved, from the comics' Space Armour) its own moveset -- EraTwoMk8Moves (every number
 		// a named constant there). R Repulsor Blast / hold Solar Lance, G hold Unibeam / Solar Flare, X Thruster Dash / Meteor Dive, Z fire
@@ -295,28 +329,13 @@ public final class IronManComicKit {
 		// weapons and the overload are registered here too, outside the kit, for their names, icons, energy and cooldowns. The old comic
 		// ids (mk7_repulsor, mk7_dash, mk7_vacuum_missiles, mk7_orbital_strike, mk7_flight_boost, mk7_meteor_dive, mk7_solar_beam,
 		// mk7_solar_flare, mk7_gravity_tether, mk7_singularity, mk7_zero_g_field) are gone: their cooldowns expire, a binding resolves by slot.
-		en(tap(EraTwoMk8Moves.W_MISSILES, EraTwoMk8Moves.MISSILE_COOLDOWN_TICKS, EraTwoMk8Moves.MISSILE_DAMAGE, Items.FIREWORK_ROCKET), EraTwoMk8Moves.MISSILE_ENERGY);
-		en(tap(EraTwoMk8Moves.W_ORBITAL, EraTwoMk8Moves.ORBITAL_COOLDOWN_TICKS, EraTwoMk8Moves.ORBITAL_DAMAGE, Items.TARGET), EraTwoMk8Moves.ORBITAL_ENERGY);
-		en(hold(EraTwoMk8Moves.W_CANNON, EraTwoMk8Moves.CANNON_COOLDOWN_TICKS, EraTwoMk8Moves.CANNON_DAMAGE, Items.LIGHTNING_ROD), EraTwoMk8Moves.CANNON_ENERGY);
-		enPerSecond(hold(EraTwoMk8Moves.W_COOLANT, 0, EraTwoMk8Moves.COOLANT_DAMAGE * 20f / EraTwoMk8Moves.COOLANT_HIT_EVERY, Items.BLUE_ICE),
-				EraTwoMk8Moves.COOLANT_ENERGY_PER_SECOND);
-		en(tap(EraTwoMk8Moves.W_MINES, EraTwoMk8Moves.MINE_COOLDOWN_TICKS, EraTwoMk8Moves.MINE_DAMAGE, Items.TRIPWIRE_HOOK), EraTwoMk8Moves.MINE_ENERGY);
-		en(tap(EraTwoMk8Moves.W_DRONE, EraTwoMk8Moves.DRONE_COOLDOWN_TICKS, EraTwoMk8Moves.DRONE_DAMAGE, Items.DAYLIGHT_DETECTOR), EraTwoMk8Moves.DRONE_ENERGY);
-		en(tap(EraTwoMk8Moves.W_FLARES, EraTwoMk8Moves.FLARES_COOLDOWN_TICKS, 0f, Items.REDSTONE_TORCH), EraTwoMk8Moves.FLARES_ENERGY);
 		en(tap(EraTwoMk8Moves.OVERLOAD_ID, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraTwoMk8Moves.OVERLOAD_ENERGY);
-		kit6("mark_vii",
-				key(en(tap(EraTwoMk8Moves.REPULSOR_ID, EraTwoMk8Moves.REPULSOR_COOLDOWN_TICKS, EraTwoMk8Moves.REPULSOR_DAMAGE, Items.GLOWSTONE_DUST), EraTwoMk8Moves.REPULSOR_ENERGY),
-						enPerSecond(en(hold(EraTwoMk8Moves.LANCE_ID, 0, EraTwoMk8Moves.LANCE_DAMAGE, Items.SPECTRAL_ARROW), EraTwoMk8Moves.LANCE_ENERGY),
-								EraTwoMk8Moves.LANCE_ENERGY_PER_SECOND)),
-				key(enPerSecond(en(hold(EraTwoMk8Moves.UNIBEAM_ID, EraTwoMk8Moves.UNIBEAM_COOLDOWN_TICKS, EraTwoMk8Moves.UNIBEAM_DAMAGE, Items.BEACON), EraTwoMk8Moves.UNIBEAM_ENERGY),
-						EraTwoMk8Moves.UNIBEAM_ENERGY_PER_SECOND),
+		kit6("mark_vii", armouryR("mark_vii"),
+				key(en(tap(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.GRAVITON_ID, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.GRAVITON_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.ArmouryMelee.GRAVITON_DAMAGE, Items.ENDER_PEARL), com.projecthero.mod.ironman.ability.era1.ArmouryMelee.GRAVITON_ENERGY),
 						en(tap(EraTwoMk8Moves.FLARE_ID, EraTwoMk8Moves.FLARE_COOLDOWN_TICKS, EraTwoMk8Moves.FLARE_DAMAGE, Items.SUNFLOWER), EraTwoMk8Moves.FLARE_ENERGY)),
 				key(en(tap(EraTwoMk8Moves.DASH_ID, EraTwoMk8Moves.DASH_COOLDOWN_TICKS, 0f, Items.FEATHER), EraTwoMk8Moves.DASH_ENERGY),
 						en(tap(EraTwoMk8Moves.DIVE_ID, EraTwoMk8Moves.DIVE_COOLDOWN_TICKS, EraTwoMk8Moves.DIVE_BASE_DAMAGE, Items.FIRE_CHARGE), EraTwoMk8Moves.DIVE_ENERGY)),
-				key(hold(EraTwoMk8Moves.WEAPON_ID, 0, 0f, Items.COMPASS),
-						en(hold(EraTwoMk8Moves.SUPERNOVA_ID, EraTwoMk8Moves.SUPERNOVA_COOLDOWN_TICKS, EraTwoMk8Moves.SUPERNOVA_DAMAGE, Items.NETHER_STAR), EraTwoMk8Moves.SUPERNOVA_ENERGY)),
-				key(enPerSecond(tap(EraTwoMk8Moves.TETHER_ID, 0, 0f, Items.LEAD), EraTwoMk8Moves.TETHER_ENERGY_PER_SECOND),
-						tap(EraTwoMk8Moves.WHEEL_ID, 0, 0f, Items.CLOCK)),
+				armouryZ("mark_vii"), armouryV("mark_vii"),
 				hold(EraTwoMk8Moves.ZERO_G_ID, 0, 0f, Items.PHANTOM_MEMBRANE));
 
 		// MK IX INFERNO (mark_9): v0.17.7 (user-approved) its own moveset -- EraTwoMk9Moves (every number a named constant there; the
@@ -326,20 +345,14 @@ public final class IronManComicKit {
 		// Heat bar, White-Hot and the overheat live there too. The old comic ids (mk9_*) are gone: their cooldowns expire, a binding
 		// resolves by slot.
 		en(tap(EraTwoMk9Moves.OVERLOAD_ID, EraTwoMk9Moves.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraTwoMk9Moves.OVERLOAD_ENERGY);
-		kit6("mark_9",
-				key(en(tap(EraTwoMk9Moves.BLAST_ID, EraTwoMk9Moves.BLAST_COOLDOWN_TICKS, EraTwoMk9Moves.BLAST_DAMAGE, Items.FIRE_CHARGE), EraTwoMk9Moves.BLAST_ENERGY),
-						enPerSecond(en(hold(EraTwoMk9Moves.STREAM_ID, 0, EraTwoMk9Moves.STREAM_DAMAGE, Items.BLAZE_POWDER), EraTwoMk9Moves.STREAM_ENERGY),
-								EraTwoMk9Moves.STREAM_ENERGY_PER_SECOND)),
+		kit6("mark_9", armouryR("mark_9"),
 				key(en(tap(EraTwoMk9Moves.FIST_ID, EraTwoMk9Moves.FIST_COOLDOWN_TICKS, EraTwoMk9Moves.FIST_DAMAGE, Items.MAGMA_BLOCK), EraTwoMk9Moves.FIST_ENERGY),
-						en(tap(EraTwoMk9Moves.LASH_ID, EraTwoMk9Moves.LASH_COOLDOWN_TICKS, EraTwoMk9Moves.LASH_DAMAGE, Items.CHAIN), EraTwoMk9Moves.LASH_ENERGY)),
+						en(tap(EraTwoMk9Moves.NOVA_ID, EraTwoMk9Moves.NOVA_COOLDOWN_TICKS, EraTwoMk9Moves.NOVA_BASE_DAMAGE, Items.NETHER_STAR), EraTwoMk9Moves.NOVA_ENERGY)),
 				key(en(tap(EraTwoMk9Moves.BURNER_ID, EraTwoMk9Moves.BURNER_COOLDOWN_TICKS, EraTwoMk9Moves.TRAIL_DAMAGE, Items.FIREWORK_ROCKET), EraTwoMk9Moves.BURNER_ENERGY),
 						en(tap(EraTwoMk9Moves.LEAP_ID, EraTwoMk9Moves.LEAP_COOLDOWN_TICKS, EraTwoMk9Moves.SLAM_DAMAGE, Items.LAVA_BUCKET), EraTwoMk9Moves.LEAP_ENERGY)),
-				key(en(tap(EraTwoMk9Moves.BOMB_ID, EraTwoMk9Moves.BOMB_COOLDOWN_TICKS, EraTwoMk9Moves.BOMB_DAMAGE, Items.MAGMA_CREAM), EraTwoMk9Moves.BOMB_ENERGY),
-						en(tap(EraTwoMk9Moves.NOVA_ID, EraTwoMk9Moves.NOVA_COOLDOWN_TICKS, EraTwoMk9Moves.novaDamage(EraTwoMk9Moves.HEAT_MAX, false), Items.NETHER_STAR),
-								EraTwoMk9Moves.NOVA_ENERGY)),
-				key(tap(EraTwoMk9Moves.SIPHON_ID, EraTwoMk9Moves.SIPHON_COOLDOWN_TICKS, 0f, Items.SOUL_CAMPFIRE),
-						en(tap(EraTwoMk9Moves.DUMP_ID, EraTwoMk9Moves.DUMP_COOLDOWN_TICKS, EraTwoMk9Moves.DUMP_BASE_DAMAGE, Items.BLAZE_ROD), EraTwoMk9Moves.DUMP_ENERGY)),
-				hold(EraTwoMk9Moves.C_ID, 0, 0f, Items.REDSTONE_BLOCK));
+				armouryZ("mark_9"), armouryV("mark_9"),
+				// C: tap Heat Dump, hold Reactor Overload; Shift + hold C Sentry Mode
+				reg(new Move(EraTwoMk9Moves.C_ID, Input.HOLD, 0, EraTwoMk9Moves.DUMP_BASE_DAMAGE, Items.BLAZE_ROD, EraTwoMk9Moves.DUMP_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

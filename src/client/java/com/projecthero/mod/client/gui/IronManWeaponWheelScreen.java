@@ -66,6 +66,11 @@ public final class IronManWeaponWheelScreen extends Screen {
 	/** v0.17.7 (user): the Mk VIII Space wheel -- seven weapons for Z ({@code EraTwoMk8Moves.WEAPONS}). */
 	private final boolean space;
 
+	/** v0.17.7 (user) the unified kit: {@code suitId}'s wheel weapons (what V uses). */
+	public static IronManWeaponWheelScreen armoury(String suitId) {
+		return new IronManWeaponWheelScreen(suitId, false, true, true);
+	}
+
 	public static IronManWeaponWheelScreen space() {
 		return new IronManWeaponWheelScreen(com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT, false, true);
 	}
@@ -75,7 +80,14 @@ public final class IronManWeaponWheelScreen extends Screen {
 	}
 
 	private IronManWeaponWheelScreen(String kitSuit, boolean modern, boolean space) {
-		super(Component.translatable(space ? "screen.projecthero.weapon_wheel.space_title" : modern
+		this(kitSuit, modern, space, false);
+	}
+
+	/** v0.17.7 (user) the unified kit wheel (names / icons from the kit like the space wheel). */
+	private final boolean armoury;
+
+	private IronManWeaponWheelScreen(String kitSuit, boolean modern, boolean space, boolean armoury) {
+		super(Component.translatable(armoury ? "screen.projecthero.weapon_wheel.armoury_title" : space ? "screen.projecthero.weapon_wheel.space_title" : modern
 				? (com.projecthero.mod.ironman.ability.IronManMark7.SUIT_ID.equals(kitSuit)
 						? "screen.projecthero.weapon_wheel.mk7_title"
 						: com.projecthero.mod.ironman.ability.IronManMark7.MARK_8_ID.equals(kitSuit) // v0.15.9
@@ -86,8 +98,10 @@ public final class IronManWeaponWheelScreen extends Screen {
 		this.mark3 = kitSuit != null && !space;
 		this.modern = modern;
 		this.space = space;
+		this.armoury = armoury;
 		this.kitSuit = kitSuit;
-		this.SECTORS = space ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPONS
+		var spec = armoury ? com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(kitSuit) : null;
+		this.SECTORS = spec != null ? spec.weapons().toArray(new String[0]) : space ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WEAPONS
 				: modern ? com.projecthero.mod.ironman.ability.IronManMark6.WEAPONS : mark3 ? IronManMark3.WEAPONS : IronManAbilities.WEAPON_WHEEL_SECTORS;
 		this.lift = new float[SECTORS.length];
 	}
@@ -99,6 +113,9 @@ public final class IronManWeaponWheelScreen extends Screen {
 
 	private String currentBinding() {
 		TonyStarkState s = state();
+		if (armoury) {
+			return com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectedWeapon(s, kitSuit);
+		}
 		if (space) {
 			return com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.selectedWeapon(s);
 		}
@@ -216,13 +233,16 @@ public final class IronManWeaponWheelScreen extends Screen {
 			}
 		}
 
-		String hint = IronManGui.fit(font, Component.translatable(space ? "screen.projecthero.weapon_wheel.space_hint"
+		String hint = IronManGui.fit(font, Component.translatable(armoury ? "screen.projecthero.weapon_wheel.armoury_hint" : space ? "screen.projecthero.weapon_wheel.space_hint"
 				: mark3 ? "screen.projecthero.weapon_wheel.mk3_hint" : "screen.projecthero.weapon_wheel.hint"), width - 12);
 		g.drawCenteredString(this.font, hint, cx, Math.min(height - 12, cy + (int) outer + 10), IronManGui.TEXT_DIM);
 	}
 
 	/** v0.14.29: the Mark 4's rocket line quotes its own (+2) damage; everything else uses the shared text. */
 	private Component description(String sector) {
+		if (armoury) {
+			return Component.translatable("screen.projecthero.weapon_wheel.desc.armoury." + sector);
+		}
 		if (space) {
 			return Component.translatable("screen.projecthero.weapon_wheel.desc.space." + sector);
 		}

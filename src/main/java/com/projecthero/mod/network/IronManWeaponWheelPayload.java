@@ -37,6 +37,11 @@ public record IronManWeaponWheelPayload(String ability) implements CustomPacketP
 			com.projecthero.mod.ironman.ability.IronManAbilities.toggleEntityGlowFromWheel(player);
 			return;
 		}
+		// v0.17.7 (user) the unified kit: a wheel weapon for V on the worn Mk 2 / 3 / 6 / 7 / 8 / 9
+		if (com.projecthero.mod.ironman.ability.era1.ArmourySpec.isWeapon(ability)) {
+			com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(player, ability);
+			return;
+		}
 		// v0.17.7 (user): the Mk VIII Space wheel puts one of its seven weapons on Z
 		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.isWeapon(ability)) {
 			com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.selectWeapon(player, ability);

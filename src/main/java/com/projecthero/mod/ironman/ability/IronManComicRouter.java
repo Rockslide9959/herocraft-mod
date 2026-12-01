@@ -107,7 +107,7 @@ public final class IronManComicRouter {
 					.withStyle(ChatFormatting.RED), true);
 			return;
 		}
-		if (m.cooldownTicks() > 0 && !TonyStark.abilityReady(player, suit.id(), m.cooldownKey())) {
+		if (m.cooldownTicks() > 0 && !com.projecthero.mod.ironman.ability.era1.IronManArmoury.selfManaged(m.id()) && !TonyStark.abilityReady(player, suit.id(), m.cooldownKey())) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.on_cooldown",
 					String.format(java.util.Locale.ROOT, "%.1f",
 							TonyStark.abilityCooldownRemaining(player, suit.id(), m.cooldownKey()) / 20.0f)), true);
@@ -141,7 +141,7 @@ public final class IronManComicRouter {
 		if (partBlock(player, suit, m) != null) {
 			return false; // v0.16.7 (user): a broken Hulkbuster part
 		}
-		if (m.cooldownTicks() > 0 && !TonyStark.abilityReady(player, suit.id(), m.cooldownKey())) {
+		if (m.cooldownTicks() > 0 && !com.projecthero.mod.ironman.ability.era1.IronManArmoury.selfManaged(m.id()) && !TonyStark.abilityReady(player, suit.id(), m.cooldownKey())) {
 			return false;
 		}
 		boolean reactor = suit.hasReactor();

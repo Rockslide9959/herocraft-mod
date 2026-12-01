@@ -67,10 +67,24 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 	private static final ResourceLocation MK5_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_v.png");
 	private boolean stealth;
 	/** v0.17.7 (user) Mk VII Chameleon Effect decoy: the Silver Centurion's own skin texture, a silver-white cast. */
+	/** v0.17.7 (user) Mk 2 Image Reproducer clones: the Mk 2 suit skin. */
+	private static final ResourceLocation MK2_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_1_v2.png");
 	private static final ResourceLocation MK7_SUIT = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/mark_6.png");
 
 	@Override
 	public void render(IronManHoloDecoyEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_MK2) {
+			// v0.17.7 (user: "spawn clones that are wearing the mark 2 armour"): the Mk 2 suit itself, nearly solid, a faint flicker
+			float vis2 = presence(entity, partialTick);
+			if (vis2 <= 0.02f) {
+				return;
+			}
+			this.model = wide;
+			stealth = true;
+			tint = argb(Math.min(1f, 0.25f + vis2), 0xFFFFFF);
+			super.render(entity, yaw, partialTick, pose, tinted(buffers), light);
+			return;
+		}
 		boolean centurion = entity.style() == IronManHoloDecoyEntity.STYLE_CENTURION;
 		stealth = entity.style() == IronManHoloDecoyEntity.STYLE_STEALTH || centurion;
 		float vis = presence(entity, partialTick);
@@ -129,6 +143,9 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 		}
 		if (entity.style() == IronManHoloDecoyEntity.STYLE_CENTURION) {
 			return MK7_SUIT;
+		}
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_MK2) {
+			return MK2_SUIT;
 		}
 		return skinOf(entity).texture();
 	}

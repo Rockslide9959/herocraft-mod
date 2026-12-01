@@ -1074,6 +1074,10 @@ public final class EraOneMk7Moves {
 		}
 		if (now - s.cDownAt >= OVERLOAD_HOLD_TICKS) {
 			tryOverload(p, suit);
+		} else if (cooledDown(p, REDIRECT_ID) && IronManEraOne.canPayAmount(p, suit, REDIRECT_ENERGY) && energyRedirect(p)) {
+			// v0.17.7 unified kit (user: "C - give combat ability"): a C tap fires the Energy Redirect (the Absorb bar as one blast)
+			cooldown(p, REDIRECT_ID, REDIRECT_COOLDOWN_TICKS);
+			IronManEraOne.payAmount(p, suit, REDIRECT_ENERGY);
 		}
 		return false;
 	}

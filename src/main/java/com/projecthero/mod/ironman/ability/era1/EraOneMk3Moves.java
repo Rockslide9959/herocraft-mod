@@ -618,7 +618,7 @@ public final class EraOneMk3Moves {
 	 * The Z key (HOLD, no kit cooldown or energy: it runs on the oil reserve). The press starts the spray (refused with the
 	 * reserve under {@link #OIL_MIN_TO_SPRAY}); the release stops it. Always false for the router.
 	 */
-	private static boolean oilKey(ServerPlayer p, boolean pressed) {
+	static boolean oilKey(ServerPlayer p, boolean pressed) {
 		EraOneMk34State.P s = EraOneMk34State.of(p);
 		if (!pressed) {
 			s.oilHeld = false;
@@ -649,6 +649,11 @@ public final class EraOneMk3Moves {
 	 */
 	public static Vec3 sprayLanding(ServerPlayer p) {
 		return com.projecthero.mod.ironman.Mk3OilSpray.landing(p.level(), p, p.position(), p.getLookAngle(), p.getYRot(), p.getEyeHeight());
+	}
+
+	/** v0.17.7 (user) the unified kit: the Oil Slick on another suit ticks the same reserve ({@code IronManArmoury}). */
+	static void tickOilFor(ServerPlayer p) {
+		tickOil(p, EraOneMk34State.of(p), p.level().getGameTime());
 	}
 
 	/** One tick of the reserve: spraying drains it and lays oil; otherwise it fills back up. */

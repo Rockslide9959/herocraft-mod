@@ -129,6 +129,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.IronManHeldBeam.clearSessionState();
 		// v0.16.1 Iron Man comic rework: running comic moves / areas / follow-ups, held keys, the combat clock
 		com.projecthero.mod.ironman.ability.IronManComicState.clearSessionState();
+		com.projecthero.mod.ironman.ability.era1.IronManArmoury.clearSessionState(); // v0.17.7 unified Iron Man kit (UUID map: charge, vent, shield, tap)
 		com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.clearSessionState(); // v0.17.7: Mk IX Heat, magma bombs + burning patches
 		com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.clearSessionState(); // v0.17.7: Hulkbuster moveset (grab, charge, slam, beam, C hold -- ids only)
 		com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.clearSessionState(); // v0.16.7 (user): Mk V Active Camo / Silent Running / sleepers
