@@ -627,6 +627,8 @@ public final class HulkConfig {
 	/** v0.13.14: fast regeneration -- {@link #REGEN_AMOUNT} HP every {@link #REGEN_INTERVAL_TICKS} (3 HP a second). */
 	public static final int REGEN_INTERVAL_TICKS = 5;
 	public static final float REGEN_AMOUNT = 0.75f;
+	/** v0.17.7 (user): Resistance while transformed (0 = Resistance I). */
+	public static final int TRANSFORMED_RESISTANCE_LEVEL = 0;
 	/** v0.13.14: armour worn when he changes takes this much durability and falls off. */
 	public static final int ARMOUR_TEAR_DAMAGE = 50;
 	/** v0.13.14: lava and explosions only do this fraction of their damage to the Hulk (fire, arrows and falls: none). */
