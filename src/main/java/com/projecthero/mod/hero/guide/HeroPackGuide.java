@@ -199,9 +199,9 @@ public final class HeroPackGuide {
 	 * v0.17.3 the Spin: the chapter's control rows {key, ability id}; each shows {@code projecthero.spin.ability.<id>} and its
 	 * {@code .desc}.
 	 */
-	public static final String[][] SPIN_CONTROLS = { { "R", "steel_ball" }, { "Shift+R", "twin_balls" }, { "G", "spin_touch" },
-			{ "Shift+hold G", "golden_spin" }, { "Z", "scan" }, { "Shift+hold Z", "ball_breaker" }, { "X", "spin_leap" },
-			{ "Shift+X", "valkyrie" }, { "C", "spin_quake" }, { "Shift+C", "spin_shield" }, { "V", "healing_spin" }, { "Shift+V", "face_spin" } };
+	public static final String[][] SPIN_CONTROLS = { { "R", "steel_ball" }, { "Shift+R", "wrecking_ball" }, { "G", "spin_touch" },
+			{ "Shift+G", "spin_quake" }, { "Hold Z", "golden_spin" }, { "Shift+hold Z", "ball_breaker" }, { "X", "spin_step" },
+			{ "Shift+X", "valkyrie" }, { "V", "spin_scan" }, { "Shift+V", "spin_heal" }, { "Hold C", "spin_shield" }, { "Shift+C", "face_spin" } };
 
 	/** v0.17.3 Starfire: the chapter's control rows {key, ability id}; each shows {@code projecthero.starfire.ability.<id>} and its .desc. */
 	public static final String[][] STARFIRE_CONTROLS = { { "R", "starbolt" }, { "Shift+hold R", "star_burst" }, { "G", "grab" },
@@ -2236,7 +2236,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.spin.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.spin.body");
 			blank(lines);
-			for (String section : new String[]{"getting", "traits", "spin", "balls", "golden", "riding", "valkyrie"}) {
+			for (String section : new String[]{"getting", "traits", "spin", "balls", "golden", "streak", "riding", "valkyrie"}) {
 				head(lines, "projecthero.guide.spin." + section);
 				para(lines, "projecthero.guide.spin." + section + ".body");
 				blank(lines);

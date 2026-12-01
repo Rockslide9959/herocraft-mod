@@ -194,7 +194,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 					partTiers = HulkbusterPartRender.tiers(eff);
 					// v0.17.7 (user-approved moveset): an ejected part is not there at all (the debris has it) -- unless its replacement
 					// is building on right now, plate by plate from the pod
-					gone = com.projecthero.mod.ironman.HulkbusterParts.brokenMask(eff);
+					gone = 0; // v0.17.7 (user): a destroyed part stays on, drawn at its worst damage tier
 					plates = HulkbusterBuildClient.beginPart(currentEntity, partialTick, origin);
 					if (plates != null) {
 						gone &= ~(1 << plates.part);

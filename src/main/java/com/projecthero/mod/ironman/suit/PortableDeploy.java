@@ -81,18 +81,9 @@ public final class PortableDeploy {
 	 * carries. False (and nothing happens) if neither applies; the caller then tries its other C actions.
 	 */
 	public static boolean deployFromC(ServerPlayer player) {
-		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player) || IronManSuitUpManager.inTransition(player)) {
-			return false;
-		}
-		if (com.projecthero.mod.ironman.crate.HulkbusterCrate.recall(player)) {
-			return true;
-		}
-		var inv = player.getInventory();
-		PortableForm form = PortableForms.byStack(inv.getSelected());
-		for (int i = 0; form == null && i < inv.items.size(); i++) {
-			form = PortableForms.byStack(inv.items.get(i));
-		}
-		return form != null && deploy(player, form.suitId());
+		// v0.17.7 (user: "pressing C with hulkbuster uplink in your inventory shouldnt do anything, you need to right click with the
+		// uplink to call the suit"): the Hulkbuster's crate was the only portable form left, so C deploys / recalls nothing now
+		return false;
 	}
 
 	/** Deploy {@code suitId} out of its portable form (the Hulkbuster's drop crate). False if it cannot start. */

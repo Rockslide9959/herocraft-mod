@@ -117,7 +117,13 @@ public final class HulkbusterPlateSchedule {
 	}
 
 	/** v0.17.7 (user "make it look good with the player"): how high (blocks) the pilot is held up inside the suit during the build. */
-	public static final float PILOT_LIFT = 0.85f;
+	public static final float PILOT_LIFT = 0.35f;
+	/**
+	 * v0.17.7 (user: "make the positioning for the head and torsos match up better so that the players entire body isnt inside the
+	 * hulkbuster torso"): the pilot is drawn this much bigger inside the suit (head in the helmet, chest in the chest cavity, legs down
+	 * into the hips and thighs) -- lifted {@link #PILOT_LIFT}: feet 0.35, hips ~1.3, shoulders ~2.2, head 2.2-2.8 (the helmet 2.25-2.9).
+	 */
+	public static final float PILOT_SCALE = 1.3f;
 	/** When the pod lifts the pilot into place (ticks): from {@link #LIFT_START}, over {@link #LIFT_TICKS}. */
 	public static final float LIFT_START = 8f, LIFT_TICKS = 18f;
 
@@ -127,7 +133,10 @@ public final class HulkbusterPlateSchedule {
 	 * A replacement part ({@code HulkbusterPodEntity#MODE_PART}) builds on with the same plates as the full build, only that
 	 * part's groups, shifted so its first plate leaves the pod at {@link #PART_LAUNCH} (pod age).
 	 */
-	public static final int PART_LAUNCH = 44;
+	/** v0.17.7 (user: "make the veronica pod stay there for 5 seconds before sending out the replacement part"): the wait after it lands. */
+	public static final int PART_WAIT_TICKS = 100;
+	/** Pod age the part's first plate leaves: its arrival (40), the 5 s wait, a beat. */
+	public static final int PART_LAUNCH = 40 + PART_WAIT_TICKS + 4;
 
 	/** The first launch of {@code part}'s groups in the full build. */
 	public static int firstLaunch(int part) {
@@ -158,6 +167,6 @@ public final class HulkbusterPlateSchedule {
 
 	/** Pod age at which a replacement of {@code part} has docked (its last plate locked and settled). */
 	public static int partDone(int part) {
-		return lastLock(part) + partOffset(part) + 6;
+		return HulkbusterCallSchedule.partDone(part); // v0.17.7 (user): replacement parts build on Micro-Repeaters style too
 	}
 }

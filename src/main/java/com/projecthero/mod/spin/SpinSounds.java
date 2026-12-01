@@ -34,9 +34,9 @@ public final class SpinSounds {
 	public static final SoundEvent SCAN = register("spin_scan");
 	/** C: the ball hammering into the ground. */
 	public static final SoundEvent QUAKE = register("spin_quake");
-	/** V: Healing Spin. */
+	/** Shift+V: Spin Heal. */
 	public static final SoundEvent HEAL = register("spin_heal");
-	/** X: Spin Leap. */
+	/** X: Spin Step. */
 	public static final SoundEvent LEAP = register("spin_leap");
 	/** Shift+X: whistling for Valkyrie. */
 	public static final SoundEvent WHISTLE = register("spin_whistle");

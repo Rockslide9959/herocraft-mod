@@ -26,6 +26,7 @@ public final class SpinClient {
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	public static void initialize() {
+		HudRenderCallback.EVENT.register(SpinHud::renderWrecked); // v0.17.7 Wrecking Ball's blur, under every other HUD of ours
 		HudRenderCallback.EVENT.register(SpinHud::render);
 		GyroCapeLayer.initialize();
 		EntityRendererRegistry.register(SpinEntities.STEEL_BALL, SteelBallRenderer::new);

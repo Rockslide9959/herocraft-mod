@@ -13,11 +13,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.client.spin.model.BallBreakerModel;
+import com.projecthero.mod.client.spin.model.BreakerConstruct;
 import com.projecthero.mod.client.spin.model.SteelBallRender;
 import com.projecthero.mod.spin.Spin;
 import com.projecthero.mod.spin.SpinConfig;
 import com.projecthero.mod.spin.SpinMarks;
+import com.projecthero.mod.spin.SpinMoves;
 import com.projecthero.mod.spin.SpinSounds;
 import com.projecthero.mod.spin.data.SpinMark;
 import com.projecthero.mod.spin.data.SpinState;
@@ -46,10 +47,9 @@ import org.joml.Vector3f;
  * <ul>
  *   <li>From {@link SpinFxPayload}: Scan's ball spinning on the ground and its gold outlines (the scanner's alone,
  *   {@link #scanned}), the Golden Spin's line (a gold beam wound with a spiral; brighter on a Perfect Spin), Ball Breaker -- the
- *   lime, stud-covered figure ({@link BallBreakerModel}) that grows out of the ball, rushes the target and strikes -- the Spin
- *   Quake's ring, and the HUD's
- *   Perfect / miss flash ({@link #perfectFlash}).</li>
- *   <li>From the synced state: both balls orbiting a Spin Shield, and the golden rings twisting round every spun creature.</li>
+ *   v0.17.7 Gyre Colossus ({@link BreakerConstruct}) that grows out of the ball, corkscrews to the target and strikes -- the Spin
+ *   Quake's cone, Wrecking Ball's studs, and the HUD's Perfect / miss flash ({@link #perfectFlash}).</li>
+ *   <li>From the synced state: the ball spinning before a Spin Shield, and the golden rings twisting round every spun creature.</li>
  *   <li>Per tick: the thrown balls' spiralling trail, a spun player's view drifting (his own client only), the loop sounds.</li>
  * </ul>
  * Every ball drawn here goes through the shared {@link SteelBallRender}.
@@ -63,10 +63,13 @@ public final class SpinFx {
 	private record Line(Vec3 a, Vec3 b, long start, int life, boolean perfect) {
 	}
 
-	private record Breaker(Vec3 from, Vec3 to, int target, long start, int delay) {
+	private record Breaker(Vec3 from, Vec3 to, int target, long start, int delay, boolean perfect) {
 	}
 
-	private record Quake(Vec3 c, long start, int life) {
+	private record Quake(Vec3 c, Vec3 dir, long start, int life) {
+	}
+
+	private record Wreck(int target, long start, int orbit, int studs, int gap) {
 	}
 
 	private static final Map<Integer, Long> SCANNED = new ConcurrentHashMap<>();
@@ -74,6 +77,7 @@ public final class SpinFx {
 	private static final List<Line> LINES = new ArrayList<>();
 	private static final List<Breaker> BREAKERS = new ArrayList<>();
 	private static final List<Quake> QUAKES = new ArrayList<>();
+	private static final List<Wreck> WRECKS = new ArrayList<>();
 	private static final Set<Integer> BALL_SOUNDS = new HashSet<>();
 	private static final Map<UUID, SpinLoopSound> CHARGE_SOUNDS = new HashMap<>();
 
@@ -90,6 +94,7 @@ public final class SpinFx {
 		LINES.clear();
 		BREAKERS.clear();
 		QUAKES.clear();
+		WRECKS.clear();
 		BALL_SOUNDS.clear();
 		CHARGE_SOUNDS.clear();
 		perfectFlashAt = -1000L;
@@ -110,8 +115,10 @@ public final class SpinFx {
 				}
 			}
 			case SpinFxPayload.GOLDEN_LINE -> LINES.add(new Line(p.a(), p.b(), now, p.ticks(), p.flag()));
-			case SpinFxPayload.BREAKER -> BREAKERS.add(new Breaker(p.a(), p.b(), p.entity(), now, Math.max(1, p.ticks())));
-			case SpinFxPayload.QUAKE -> QUAKES.add(new Quake(p.a(), now, Math.max(1, p.ticks())));
+			case SpinFxPayload.BREAKER -> BREAKERS.add(new Breaker(p.a(), p.b(), p.entity(), now, Math.max(1, p.ticks()), p.flag()));
+			case SpinFxPayload.QUAKE -> QUAKES.add(new Quake(p.a(), p.b(), now, Math.max(1, p.ticks())));
+			case SpinFxPayload.WRECK -> WRECKS.add(new Wreck(p.entity(), now, p.ticks(), p.ids().length > 0 ? p.ids()[0] : 6,
+					p.ids().length > 1 ? p.ids()[1] : 3));
 			case SpinFxPayload.PERFECT -> {
 				perfectFlashAt = now;
 				perfectFlash = p.flag();
@@ -176,9 +183,17 @@ public final class SpinFx {
 			float dpitch = Mth.sin(t * 1.7f) * 0.7f;
 			me.turn(dyaw / 0.15f, dpitch / 0.15f);
 		}
+		// v0.17.7 Wrecking Ball: his left side is gone -- the view rocks and leans right (the blur is drawn by the HUD)
+		if (me != null && SpinMarks.playerWrecked(me)) {
+			float t = me.tickCount * 0.33f;
+			float dyaw = Mth.sin(t) * 1.8f + 0.5f;
+			float dpitch = Mth.sin(t * 1.4f + 1f) * 1.1f;
+			me.turn(dyaw / 0.15f, dpitch / 0.15f);
+		}
 		SCAN_BALLS.removeIf(b -> now > b.start + b.ticks + 2);
 		LINES.removeIf(l -> now > l.start + l.life);
-		BREAKERS.removeIf(b -> now > b.start + b.delay + 22);
+		BREAKERS.removeIf(b -> now > b.start + b.delay + 24);
+		WRECKS.removeIf(w -> now > w.start + w.orbit + (long) w.studs * w.gap + 6);
 		QUAKES.removeIf(q -> now > q.start + q.life);
 	}
 
@@ -200,23 +215,21 @@ public final class SpinFx {
 		// the thrown balls' spinning ribbon trails
 		SpinTrails.renderBalls(mc, buffers, view, cam, partial, time);
 
-		// Spin Shield: both balls orbit their thrower
+		// v0.17.7 Spin Shield (held): one ball spinning in front of his chest inside a whirling disc of light
 		for (Player pl : mc.level.players()) {
 			SpinState s = Spin.peek(pl);
 			if (s == null || !s.hasPower || s.shieldUntil <= now || pl.isInvisible()) {
 				continue;
 			}
-			Vec3 c = pl.getPosition(partial).add(0, 1.05, 0);
-			for (int i = 0; i < 2; i++) {
-				float ang = time * 0.55f + i * Mth.PI;
-				float bob = Mth.sin(time * 0.3f + i) * 0.25f;
-				double x = c.x + Mth.cos(ang) * 1.35, y = c.y + bob, z = c.z + Mth.sin(ang) * 1.35;
-				pose.pushPose();
-				pose.translate(x - cam.x, y - cam.y, z - cam.z);
-				SteelBallRender.render(pose, buffers, LightTexture.FULL_BRIGHT, 0.14f, (time * 60f) % 360f, false);
-				pose.popPose();
-				SpinTrails.arc(buffers, view, cam, c, 1.35f, ang, i, time); // a short ribbon arc behind each ball
+			Vec3 c = SpinMoves.shieldCentre(pl, partial);
+			if (pl == mc.player && mc.options.getCameraType().isFirstPerson()) {
+				c = c.add(pl.getViewVector(partial).scale(0.25)); // a little further out, so it isn't in his face
 			}
+			pose.pushPose();
+			pose.translate(c.x - cam.x, c.y - cam.y, c.z - cam.z);
+			SteelBallRender.render(pose, buffers, LightTexture.FULL_BRIGHT, 0.17f, (time * 90f) % 360f, false);
+			pose.popPose();
+			shieldDisc(buffers.getBuffer(RenderType.lightning()), view, cam, c, pl.getViewVector(partial), time);
 		}
 
 		// Scan: the ball spinning on the ground, a pulse ring every half second
@@ -244,15 +257,19 @@ public final class SpinFx {
 			SpinTrails.spiralLine(buffers, view, cam, l.a, l.b, time, fade * fade, l.perfect);
 		}
 
-		// Spin Quake: a gold ring racing out
+		// v0.17.7 Spin Quake: spinning gold arcs racing out through the cone
 		for (Quake q : QUAKES) {
 			float age = time - q.start;
 			if (age < 0 || age > q.life) {
 				continue;
 			}
 			float t = age / q.life;
-			float r = (float) SpinConfig.QUAKE_RADIUS * (1f - (1f - t) * (1f - t));
-			SpinTrails.shockRing(buffers, view, cam, q.c.add(0, 0.08, 0), Math.max(0.3f, r), Math.min(0.9f, Math.max(0.2f, r)), time, 0.75f * (1f - t));
+			quakeCone(buffers.getBuffer(RenderType.lightning()), view, cam, q, t, time);
+		}
+
+		// v0.17.7 Wrecking Ball: the studs orbiting their target, then pelting its left side
+		for (Wreck w : WRECKS) {
+			renderWreck(mc, pose, buffers, view, cam, w, time, partial);
 		}
 
 		// Ball Breaker
@@ -279,7 +296,13 @@ public final class SpinFx {
 		}
 	}
 
-	/** The figure: grows out of the ball (4 ticks), rushes the target, strikes, then fades. */
+	/** The Gyre Colossus is this many times its model size ({@link BreakerConstruct#HEIGHT} 6.2 -> about 7 blocks). */
+	private static final float BREAKER_SCALE = 1.15f;
+
+	/**
+	 * v0.17.7 the ULTIMATE's figure: the Gyre Colossus grows out of the ball (5 ticks), corkscrews one full turn as it rushes in so its
+	 * drill-fist lands on the target, throws the downward haymaker, then fades. Two faint afterimages trail the rush.
+	 */
 	private static void renderBreaker(Minecraft mc, PoseStack pose, MultiBufferSource buffers, Vec3 cam, Breaker b, float time) {
 		float age = time - b.start;
 		if (age < 0) {
@@ -287,36 +310,144 @@ public final class SpinFx {
 		}
 		Entity target = mc.level.getEntity(b.target);
 		Vec3 to = target != null ? target.position() : b.to.subtract(0, 0.9, 0);
-		Vec3 from = b.from.subtract(0, 1.1, 0);
+		Vec3 from = b.from.subtract(0, 1.3, 0);
 		Vec3 flat = to.subtract(from).multiply(1, 0, 1);
-		Vec3 stop = flat.lengthSqr() > 1.6 ? to.subtract(flat.normalize().scale(1.1)) : from;
+		float s = BREAKER_SCALE;
+		double reach = BreakerConstruct.REACH * s;
+		Vec3 dir = flat.lengthSqr() > 1.0e-3 ? flat.normalize() : new Vec3(0, 0, 1);
+		// the fist lands on the target's middle: the base stands REACH back, low enough that FIST_Y meets its body
+		double baseY = to.y + (target != null ? target.getBbHeight() * 0.55 : 0.9) - BreakerConstruct.FIST_Y * s;
+		Vec3 stop = new Vec3(to.x - dir.x * reach, baseY, to.z - dir.z * reach);
+		Vec3 start = flat.length() > reach ? new Vec3(from.x, baseY, from.z) : stop;
 		float rush = Mth.clamp(age / b.delay, 0f, 1f);
 		float ease = 1f - (1f - rush) * (1f - rush);
-		Vec3 pos = from.lerp(stop, ease);
-		float yaw = (float) (Mth.atan2(-flat.x, flat.z) * Mth.RAD_TO_DEG);
-		float grow = Mth.clamp(age / 4f, 0.15f, 1f);
-		float strike = Mth.clamp((age - b.delay) / 5f, 0f, 1f);
+		Vec3 pos = start.lerp(stop, ease);
+		float yaw = (float) (Mth.atan2(-dir.x, dir.z) * Mth.RAD_TO_DEG);
+		float corkscrew = (1f - ease) * 360f;
+		float grow = Mth.clamp(age / 5f, 0.1f, 1f) * s;
+		float strike = Mth.clamp((age - b.delay + 2f) / 4f, 0f, 1f);
 		float fade = age < b.delay + 6 ? 1f : Mth.clamp(1f - (age - b.delay - 6) / 16f, 0f, 1f);
 		if (fade <= 0f) {
 			return;
 		}
-		// two afterimages trailing the rush, then the figure itself
 		for (int ghost = 2; ghost >= 0; ghost--) {
-			float back = ghost * 0.12f;
+			float back = ghost * 0.14f;
 			if (ghost > 0 && rush >= 1f) {
 				continue;
 			}
-			float ge = 1f - (1f - Math.max(0f, rush - back)) * (1f - Math.max(0f, rush - back));
-			Vec3 gp = ghost == 0 ? pos : from.lerp(stop, ge);
-			// the figure itself is solid (it only fades at the end); the afterimages are faint and golden
-			float alpha = fade * (ghost == 0 ? 1f : 0.3f / ghost);
-			float glow = ghost == 0 ? 0.8f * Math.max(1f - age / 8f, strike * (1f - 0.5f * strike) * 1.6f) : 1f;
+			float gr = Math.max(0f, rush - back);
+			float ge = 1f - (1f - gr) * (1f - gr);
+			Vec3 gp = ghost == 0 ? pos : start.lerp(stop, ge);
+			float alpha = fade * (ghost == 0 ? 1f : 0.25f / ghost);
+			float glow = ghost == 0 ? Math.max(1f - age / 8f, strike * (1f - 0.5f * strike) * 1.6f) : 0.5f;
 			pose.pushPose();
 			pose.translate(gp.x - cam.x, gp.y - cam.y, gp.z - cam.z);
-			pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+			pose.mulPose(Axis.YP.rotationDegrees(-yaw + (ghost == 0 ? corkscrew : (1f - ge) * 360f)));
 			pose.scale(grow, grow, grow);
-			BallBreakerModel.render(pose, buffers, LightTexture.FULL_BRIGHT, alpha, glow, strike, time);
+			BreakerConstruct.render(pose, buffers, alpha, glow, strike, time, b.perfect);
 			pose.popPose();
+		}
+	}
+
+	/** Wrecking Ball's studs: each orbits its target until its turn, then darts into the target's left flank and is gone. */
+	private static void renderWreck(Minecraft mc, PoseStack pose, MultiBufferSource buffers, Matrix4f view, Vec3 cam, Wreck w, float time,
+			float partial) {
+		Entity e = mc.level.getEntity(w.target);
+		if (!(e instanceof LivingEntity t)) {
+			return;
+		}
+		float age = time - w.start;
+		Vec3 base = t.getPosition(partial);
+		float h = t.getBbHeight();
+		float rad = t.getBbWidth() * 0.5f + 0.7f;
+		float yaw = Mth.lerp(partial, t.yRotO, t.getYRot()) * Mth.DEG_TO_RAD;
+		Vec3 left = new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
+		Vec3 flank = base.add(0, h * 0.6, 0).add(left.scale(t.getBbWidth() * 0.5 + 0.05));
+		for (int j = 0; j < w.studs; j++) {
+			float launch = w.orbit + j * w.gap;
+			float ang = time * 0.5f + j * Mth.TWO_PI / w.studs;
+			Vec3 orbit = base.add(Mth.cos(ang) * rad, h * 0.6 + Mth.sin(time * 0.4f + j) * 0.25, Mth.sin(ang) * rad);
+			Vec3 at;
+			if (age < launch) {
+				float pop = Mth.clamp(age / 4f, 0f, 1f); // they pop off the ball and spread out to the orbit
+				at = flank.lerp(orbit, pop);
+			} else {
+				float f = (age - launch) / 2f;
+				if (f > 1f) {
+					if (f < 2.5f) { // the spark where it struck
+						float fl = 1f - (f - 1f) / 1.5f;
+						pose.pushPose();
+						pose.translate(flank.x - cam.x, flank.y - cam.y, flank.z - cam.z);
+						// (the buffer is fetched fresh: the ball renders in between switch render types)
+						ring(buffers.getBuffer(RenderType.lightning()), pose.last().pose(), 0.05f, 0.3f * (2.5f - f), 1f, 0.9f, 0.5f, 0.8f * fl);
+						pose.popPose();
+					}
+					continue;
+				}
+				at = orbit.lerp(flank, f);
+			}
+			pose.pushPose();
+			pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+			SteelBallRender.render(pose, buffers, LightTexture.FULL_BRIGHT, 0.06f, (time * 120f + j * 50f) % 360f, true);
+			pose.popPose();
+		}
+	}
+
+	/** The Spin Shield's whirling disc: spokes and a rim turning in the plane facing his look, round the ball at {@code c}. */
+	private static void shieldDisc(VertexConsumer vc, Matrix4f m, Vec3 cam, Vec3 c, Vec3 look, float time) {
+		Vec3 n = look.normalize();
+		Vec3 u = n.cross(new Vec3(0, 1, 0));
+		u = u.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : u.normalize();
+		Vec3 v = u.cross(n).normalize();
+		Vec3 o = c.subtract(cam);
+		int seg = 32;
+		float rim = 0.75f;
+		for (int i = 0; i < seg; i++) {
+			float a0 = i * Mth.TWO_PI / seg, a1 = (i + 1) * Mth.TWO_PI / seg;
+			Vec3 d0 = u.scale(Mth.cos(a0)).add(v.scale(Mth.sin(a0))), d1 = u.scale(Mth.cos(a1)).add(v.scale(Mth.sin(a1)));
+			quad(vc, m, o.add(d0.scale(rim - 0.06)), o.add(d0.scale(rim)), o.add(d1.scale(rim)), o.add(d1.scale(rim - 0.06)), 1f, 0.82f, 0.35f, 0.45f);
+		}
+		for (int k = 0; k < 3; k++) { // three curved spokes, spinning
+			float base = time * 0.6f + k * Mth.TWO_PI / 3f;
+			Vec3 prev = o;
+			for (int i = 1; i <= 8; i++) {
+				float f = i / 8f;
+				float a = base + f * 1.2f;
+				Vec3 p = o.add(u.scale(Mth.cos(a) * rim * f)).add(v.scale(Mth.sin(a) * rim * f));
+				Vec3 side = p.subtract(prev).cross(n).normalize().scale(0.035);
+				quad(vc, m, prev.subtract(side), prev.add(side), p.add(side), p.subtract(side), 1f, 0.9f, 0.55f, 0.55f * (1f - 0.5f * f));
+				prev = p;
+			}
+		}
+	}
+
+	/** Spin Quake's cone: three spinning arcs racing out through it, and its two edges flickering. {@code t} 0..1 over its life. */
+	private static void quakeCone(VertexConsumer vc, Matrix4f m, Vec3 cam, Quake q, float t, float time) {
+		Vec3 o = q.c.add(0, 0.08, 0).subtract(cam);
+		float face = (float) Mth.atan2(q.dir.z, q.dir.x);
+		float half = (float) Math.toRadians(SpinConfig.QUAKE_CONE_DEG);
+		float range = (float) SpinConfig.QUAKE_RANGE;
+		float alpha = 0.8f * (1f - t);
+		for (int k = 0; k < 3; k++) {
+			float d = range * Mth.clamp(t * 1.4f - k * 0.18f, 0f, 1f);
+			if (d < 0.3f) {
+				continue;
+			}
+			int seg = 14;
+			float wob = Mth.sin(time * 0.8f + k) * 0.15f;
+			for (int i = 0; i < seg; i++) {
+				float a0 = face - half + wob + 2 * half * i / seg, a1 = face - half + wob + 2 * half * (i + 1) / seg;
+				float in = d - 0.45f, out = d;
+				Vec3 p1 = o.add(Mth.cos(a0) * in, 0, Mth.sin(a0) * in), p2 = o.add(Mth.cos(a0) * out, 0.15, Mth.sin(a0) * out);
+				Vec3 p3 = o.add(Mth.cos(a1) * out, 0.15, Mth.sin(a1) * out), p4 = o.add(Mth.cos(a1) * in, 0, Mth.sin(a1) * in);
+				quad(vc, m, p1, p2, p3, p4, 1f, 0.8f, 0.3f, alpha * (k == 0 ? 1f : 0.6f));
+			}
+		}
+		for (int side = -1; side <= 1; side += 2) {
+			float a = face + side * half;
+			Vec3 tip = o.add(Mth.cos(a) * range * Math.min(1f, t * 1.4f), 0, Mth.sin(a) * range * Math.min(1f, t * 1.4f));
+			Vec3 w = new Vec3(-Mth.sin(a), 0, Mth.cos(a)).scale(0.06);
+			quad(vc, m, o.subtract(w), o.add(w), tip.add(w), tip.subtract(w), 1f, 0.9f, 0.5f, alpha * 0.5f);
 		}
 	}
 

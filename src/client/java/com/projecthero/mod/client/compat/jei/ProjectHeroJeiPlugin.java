@@ -49,6 +49,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.stormbreaker_head"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.thoracquire.ThorAcquire.DESTROYER_SPAWN_EGG),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.destroyer"));
+		// v0.17.7: the Spin revamp -- how to get it, and the new key layout on the ball itself
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.spin.SpinItems.ZEPPELI_STEEL_BALLS),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.zeppeli_steel_balls"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.spin.SpinItems.STEEL_BALL),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.steel_ball"));
 		// v0.17.7: Shazam acquisition -- the Wizard Shazam egg (creative / admin)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.shazam.journey.ShazamJourney.WIZARD_SPAWN_EGG),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.wizard_shazam"));

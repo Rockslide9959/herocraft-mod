@@ -341,7 +341,12 @@ public final class IronManSuit {
 	 */
 	public boolean mirrorsDamage() { return !hulkbuster; }
 	/** v0.16.1: integrity a second the worn suit repairs by itself once out of combat for 10 s (Mark 6 / Mark 7 only). */
-	public float selfRepairPerSecond() { return selfRepairPerSecond; }
+	/**
+	 * v0.17.7 (user: "Armour integrity doesnt passively heal when outside the suit platform anymore, please remove that"): no suit
+	 * repairs itself any more (the Mk VII / VIII / IX had 8 / 15 / 12 a second out of combat) -- only a Suit Platform / Gantry, iron
+	 * on a standing suit or the Hulkbuster's below-15% part rule. The builder value is kept but ignored.
+	 */
+	public float selfRepairPerSecond() { return 0f; }
 	/** v0.16.1: walking speed change while the full suit is worn (Mark 1 -0.1 = 10% slower). */
 	public double walkSpeedBonus() { return walkSpeedBonus; }
 	public boolean hydro() { return hydro; }

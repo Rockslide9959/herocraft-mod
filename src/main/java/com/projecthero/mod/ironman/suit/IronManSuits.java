@@ -289,9 +289,9 @@ public final class IronManSuits {
 	 *  Replacement Pod is the field fix). v0.16.7 (user): C is a kit key -- tap = Hydraulic Brace, hold 1 s = Sentry Mode. */
 	public static final IronManSuit MARK_8 = register(comicKit(IronManSuit.Builder.of("mark_8"), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
 			.tech(3, 8)
-			.maxIntegrity(2500f) // v0.17.7 (user, one armour system): 2500 (was 4500); no Resistance
+			.maxIntegrity(1000f) // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 1000 (was 2500, 4500 before that); no Resistance
 			// v0.16.7 (user): the suit takes every hit, not its pilot (HulkbusterShield) -- the one exception to "you take the hit"
-			.energy(2500f, 0f) // v0.16.7 (user) Era II reactor
+			.energy(1200f, 0f) // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 1200 (was 2500)
 			.energyRegen(2.5f)
 			.waterBreathing()
 			.targeting()

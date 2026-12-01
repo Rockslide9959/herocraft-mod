@@ -46,10 +46,10 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 	private static final String[] IDS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
 			"mark_9", "mark_8" };
 	private static final int[][] PLATE = { { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 4, 9, 7, 3 }, { 3, 8, 6, 3 },
-			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 5, 10, 8, 5 } };
-	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 5f };
+			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 3, 8, 6, 3 } }; // v0.17.7 (user-approved balance): the Hulkbuster 3/8/6/3 t2, 1000
+	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 2f };
 	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0 };
-	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 2500f };
+	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1000f };
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,
@@ -230,7 +230,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		h.assertTrue(p.getEffect(MobEffects.DAMAGE_RESISTANCE) == null, "no Resistance in the Hulkbuster");
 		h.assertTrue(!IronManDamage.onAllowDamage(p, hit, 30f), "the hit is cancelled for the pilot");
 		h.assertTrue(p.getHealth() == 20f, "the pilot took none, health " + p.getHealth());
-		h.assertTrue(near(IronManEnergy.integrity(p, "mark_8"), 2500f - 30f), "the suit took all 30: " + IronManEnergy.integrity(p, "mark_8"));
+		h.assertTrue(near(IronManEnergy.integrity(p, "mark_8"), 1000f - 30f), "the suit took all 30: " + IronManEnergy.integrity(p, "mark_8"));
 		HulkbusterShield.forget(p.getUUID());
 		leave(h, p);
 		h.succeed();
@@ -253,7 +253,7 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		h.assertTrue(near(IronManEnergy.stackIntegrity(m1, "mark_1"), 300f), "350 / 700 -> 300 / 600");
 		ItemStack hb = new ItemStack(IronManItems.armor("mark_8", ArmorItem.Type.CHESTPLATE));
 		hb.set(ModDataComponents.SUIT_INTEGRITY, 4500f);
-		h.assertTrue(near(IronManEnergy.stackIntegrity(hb, "mark_8"), 2500f), "Hulkbuster 4500 / 4500 -> 2500 / 2500");
+		h.assertTrue(near(IronManEnergy.stackIntegrity(hb, "mark_8"), 1000f), "Hulkbuster 4500 / 4500 -> 1000 / 1000");
 		ItemStack mv = new ItemStack(IronManItems.armor("mark_v", ArmorItem.Type.CHESTPLATE));
 		mv.set(ModDataComponents.SUIT_INTEGRITY, 250f);
 		h.assertTrue(near(IronManEnergy.stackIntegrity(mv, "mark_v"), 400f), "Mk V 250 / 500 -> 400 / 800 (a bigger pool scales up)");
@@ -261,7 +261,8 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 		IronManEnergy.stampStack(chest, 100f, 350f);
 		h.assertTrue(IronManEnergy.stackIntegrity(chest, "mark_1") == 350f, "a new stamp is on today's scale");
 		// entity / orbit saves share the same rule
-		h.assertTrue(near(IronManEnergy.rescale("mark_8", 2250f, null), 1250f) && near(IronManEnergy.rescale("mark_8", 2250f, 2500f), 2250f),
+		h.assertTrue(near(IronManEnergy.rescale("mark_8", 2250f, null), 500f) && near(IronManEnergy.rescale("mark_8", 2250f, 2500f), 900f)
+				&& near(IronManEnergy.rescale("mark_8", 900f, 1000f), 900f),
 				"rescale: unknown max = 0.17.6 pool, today's max = untouched");
 
 		// the worn pool: a 0.17.7-testing Mk I entry (hullScaled), a 0.17.6 Centurion entry, a recorded old-max Mk III entry

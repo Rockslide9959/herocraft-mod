@@ -112,3 +112,40 @@ through `Spin.hit`, which applies the riding x1.3 and then `SpinConfig.MAX_HIT` 
 | Riding bonus | x1.3, no ceiling | x1.3, capped at 30 |
 
 Toughness: 40% off every hit (was 15%). Health stays 20 (user). Test: `SpinGameTests.cityTierBallHitAndCap`.
+
+## v0.17.7 revamp (user-approved 2026-12-01)
+
+The whole key layout was redone. Damage numbers are placeholders the user sets later; every one is a named `SpinConfig` constant.
+The Spin bar (100, regen) and the two Steel Balls stay; every move but Spin Step and Valkyrie needs a ball in the main hand.
+Twin Balls, Spin Leap, the two-ball rule, the "Perfect or nothing" Ball Breaker, the aging Wither bites and the lime studded
+Ball Breaker model (`BallBreakerModel` + `ball_breaker_model.png`, deleted) are gone.
+
+| Key | Move | What it does | Numbers (`SpinConfig`) |
+|---|---|---|---|
+| R | Steel Ball | curving throw, hits, returns (unchanged) | `BALL_DAMAGE` 12, return 12, 15 Spin, 0.5 s |
+| Shift+R | Wrecking Ball | thrown like R; where it lands its studs pop off, orbit, then pelt the target's left side; the target loses its left side (mobs veer right, stumble, can't target leftward; players get a blurred, wobbling screen) | `WRECK_BALL_DAMAGE` 12, `WRECK_STUDS` 6 x `WRECK_STUD_DAMAGE` 3, orbit 0.8 s, `WRECK_DISORIENT_TICKS` 5 s, 30 Spin, 6 s |
+| G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
+| Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
+| hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
+| hold Shift+Z | ULTIMATE Ball Breaker | starts only with a FULL bar, takes it all; the Gyre Colossus strikes the aimed target and withers it (Weakness II + Slowness III 10 s); Perfect doubles | `BREAKER_DAMAGE` 30 (60 Perfect), 100 Spin, 3 min |
+| X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
+| Shift+X | Valkyrie | unchanged | |
+| V | Spin Scan | mobs (not players) within 40 blocks glow through walls 6 s | 15 Spin, 8 s |
+| Shift+V | Spin Heal | 6 hearts over 3 s + cure poison/slowness, on himself or the player he looks at | 25 Spin, 15 s |
+| hold C | Spin Shield | one ball spins in front; front projectiles knocked back the way he faces (they become his); drains while held | 10 Spin + 10/s (net 6/s with regen), 10 s max, 1 s after |
+| Shift+C | Face Spin | unchanged | 20 Spin |
+
+- **Perfect streak (new passive):** each Perfect release in a row (Golden Spin or Ball Breaker) refunds `STREAK_REFUND` 10 Spin and makes
+  the next Golden Spin rectangle close `STREAK_STEP_TICKS` 3 ticks sooner (up to `STREAK_MAX` 5: 30 -> 15 ticks, halved on a horse,
+  floor `STREAK_MIN_CHARGE` 7). A miss resets it. Saved as `perfect_streak` in the Spin state; HUD tag "Perfect xN".
+- **On Valkyrie:** plain G is the Ball Breaker hold (Shift would dismount); Z is the Golden Spin anyway.
+- **Gyre Colossus** (`client/spin/model/BreakerConstruct`): our own design, additive gold light only. No legs (a tapering 3-strand
+  helix vortex), counter-rotating diamond vertebrae, open-arc ribs, gyroscope joints, a skull of three crossed rings with white-gold
+  eye points and a V jaw, a golden-spiral halo behind the head, and a drill-fist (three spinning rings round a bright core) thrown as
+  a downward haymaker. ~7 blocks tall; it corkscrews one full turn on the way in. Perfect burns whiter.
+- **Wrecked player screen:** `SpinHud.renderWrecked` runs the game's blur pass through `SpinBlurAccessor` (pulsing radius, fades out over
+  the last second) plus a grey smear over the left 45%; `SpinFx.tick` rocks the view.
+- Tests: `SpinGameTests` (wreckingBallDisorientsAMob, spinTouchSlowsAndDisarmsMobsButNeverPlayers, spinQuakeConeThrowsUpAndSpins,
+  spinStepSkatesLowAndFast, spinScanFindsMobsNotPlayers, spinShieldDeflectsArrowsFromTheFront, spinHealHealsSelfAndAlly,
+  ballBreakerNeedsAFullBar, ballBreakerPerfectDoubles, perfectStreakSpeedsTheRectangleAndRefunds, keysRouteToTheSpinAndHAndNDoNothing).
+- Lang changes: `scratchpad/spin/spin_revamp_lang.js` (key by key).

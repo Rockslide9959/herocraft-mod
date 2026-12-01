@@ -177,7 +177,7 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 		poseStack.translate(at.x - origin.x, at.y - origin.y, at.z - origin.z);
 		IronManHulkbusterRenderer.hideNext = (1 << HulkbusterParts.HEAD) | (1 << HulkbusterParts.TORSO);
 		int bodyLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(p.level(), p.blockPosition());
-		r.renderBody(p, pod.buildYaw(), partial, poseStack, buffer, bodyLight);
+		r.renderBody(p, net.minecraft.util.Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot), partial, poseStack, buffer, bodyLight);
 		poseStack.popPose();
 	}
 

@@ -14,9 +14,12 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@link #SCAN_GLOW}: {@code ids} glow through walls for {@code ticks} (the scanning player only).</li>
  *   <li>{@link #GOLDEN_LINE}: the Golden Spin's line from {@code a} to {@code b}; {@code flag} = a Perfect Spin.</li>
  *   <li>{@link #BREAKER}: the Ball Breaker figure bursts out at {@code a} and strikes entity {@code entity} after {@code ticks}.</li>
- *   <li>{@link #QUAKE}: the Spin Quake's ring at {@code a}.</li>
+ *   <li>{@link #QUAKE}: v0.17.7 the Spin Quake's cone from {@code a} along the flat direction {@code b}.</li>
  *   <li>{@link #PERFECT}: the caster's own "Perfect Spin" flash on the HUD ({@code flag} = perfect, else a miss).</li>
+ *   <li>{@link #WRECK}: v0.17.7 Wrecking Ball's studs round entity {@code entity}: they orbit for {@code ticks}, then {@code ids[0]} of them
+ *   pelt its left side {@code ids[1]} ticks apart.</li>
  * </ul>
+ * For {@link #BREAKER}, {@code flag} = a Perfect release (the figure burns brighter).
  */
 public record SpinFxPayload(int kind, int entity, Vec3 a, Vec3 b, int ticks, boolean flag, int[] ids) implements CustomPacketPayload {
 	public static final int SCAN_BALL = 0;
@@ -25,6 +28,7 @@ public record SpinFxPayload(int kind, int entity, Vec3 a, Vec3 b, int ticks, boo
 	public static final int BREAKER = 3;
 	public static final int QUAKE = 4;
 	public static final int PERFECT = 5;
+	public static final int WRECK = 6;
 
 	public static final CustomPacketPayload.Type<SpinFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("spin_fx"));
 

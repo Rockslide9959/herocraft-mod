@@ -182,6 +182,26 @@ public final class Spin {
 		return riding(player) ? SpinConfig.GOLDEN_CHARGE_TICKS / SpinConfig.RIDING_CHARGE_DIVISOR : SpinConfig.GOLDEN_CHARGE_TICKS;
 	}
 
+	/**
+	 * v0.17.7 Perfect streak: how long the Golden Spin's rectangle takes to close right now -- {@link SpinConfig#STREAK_STEP_TICKS} sooner per
+	 * Perfect in a row (at most {@link SpinConfig#STREAK_MAX}), then halved on a horse, never under {@link SpinConfig#STREAK_MIN_CHARGE}.
+	 */
+	public static int goldenChargeTicks(Player player) {
+		SpinState s = peek(player);
+		int streak = s == null ? 0 : Math.min(s.perfectStreak, SpinConfig.STREAK_MAX);
+		int t = SpinConfig.GOLDEN_CHARGE_TICKS - streak * SpinConfig.STREAK_STEP_TICKS;
+		if (riding(player)) {
+			t /= SpinConfig.RIDING_CHARGE_DIVISOR;
+		}
+		return Math.max(SpinConfig.STREAK_MIN_CHARGE, t);
+	}
+
+	/** Perfect Spins in a row right now. Client-safe. */
+	public static int perfectStreak(Player player) {
+		SpinState s = peek(player);
+		return s == null ? 0 : s.perfectStreak;
+	}
+
 	/** Is a release after {@code elapsed} ticks of a {@code target}-tick charge a Perfect Spin? */
 	public static boolean isPerfect(int elapsed, int target) {
 		return Math.abs(elapsed - target) <= SpinConfig.PERFECT_WINDOW;
@@ -463,8 +483,8 @@ public final class Spin {
 		if (now % SpinConfig.REGEN_EVERY_TICKS == 0L && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
 			player.heal(1f);
 		}
-		// Spin Leap: safe until he lands
-		if (s.leapUntil > 0L && (now >= s.leapUntil || (player.onGround() && now - (s.leapUntil - SpinConfig.LEAP_SAFE_TICKS) > 3))) {
+		// Spin Step: safe until he lands
+		if (s.leapUntil > 0L && (now >= s.leapUntil || (player.onGround() && now - (s.leapUntil - SpinConfig.STEP_SAFE_TICKS) > SpinConfig.STEP_TICKS + 2))) {
 			SpinState n = s.copy();
 			n.leapUntil = 0L;
 			save(player, n);

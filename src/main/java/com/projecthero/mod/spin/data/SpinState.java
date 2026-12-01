@@ -30,7 +30,7 @@ public final class SpinState {
 	public long shieldUntil;
 	/** Face Spin: disguised until this time. */
 	public long disguiseUntil;
-	/** Spin Leap: no fall damage until he lands (or this time). */
+	/** Spin Step (was Spin Leap; the saved name stays): no fall damage until he lands (or this time). */
 	public long leapUntil;
 	/** Valkyrie's entity UUID ("" = none yet). */
 	public String valkyrie;
@@ -49,6 +49,11 @@ public final class SpinState {
 	/** Ball 0 / 1 was destroyed (lava, the void): a new one appears in his inventory at this time (0 = none). */
 	public long respawn0;
 	public long respawn1;
+	/**
+	 * v0.17.7 revamp: Perfect Spins in a row (Golden Spin or Ball Breaker). Each makes the next Golden Spin's rectangle close faster
+	 * ({@code SpinConfig.STREAK_*}) and refunds Spin; a missed release resets it.
+	 */
+	public int perfectStreak;
 
 	public static final int CHARGE_NONE = 0;
 	public static final int CHARGE_GOLDEN = 1;
@@ -88,9 +93,17 @@ public final class SpinState {
 		this.respawn1 = balls.respawn1();
 	}
 
+	public SpinState(boolean hasPower, float spin, int thrown, long busy0, long busy1, long chargeStart, int chargeMove, int chargeTicks,
+			long shieldUntil, long disguiseUntil, long leapUntil, String valkyrie, long valkyrieDeadUntil, Map<String, Long> abilityReadyAt,
+			Balls balls, int perfectStreak) {
+		this(hasPower, spin, thrown, busy0, busy1, chargeStart, chargeMove, chargeTicks, shieldUntil, disguiseUntil, leapUntil, valkyrie,
+				valkyrieDeadUntil, abilityReadyAt, balls);
+		this.perfectStreak = perfectStreak;
+	}
+
 	public SpinState copy() {
 		return new SpinState(hasPower, spin, thrown, busy0, busy1, chargeStart, chargeMove, chargeTicks, shieldUntil, disguiseUntil, leapUntil,
-				valkyrie, valkyrieDeadUntil, abilityReadyAt, balls());
+				valkyrie, valkyrieDeadUntil, abilityReadyAt, balls(), perfectStreak);
 	}
 
 	/** The ball-item bookkeeping as one value (saved as one field). */
@@ -178,6 +191,7 @@ public final class SpinState {
 			Codec.LONG.optionalFieldOf("valkyrie_dead_until", 0L).forGetter(s -> s.valkyrieDeadUntil),
 			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of())
 					.forGetter(s -> new HashMap<>(s.abilityReadyAt)),
-			Balls.CODEC.optionalFieldOf("balls", Balls.NONE).forGetter(SpinState::balls)
+			Balls.CODEC.optionalFieldOf("balls", Balls.NONE).forGetter(SpinState::balls),
+			Codec.INT.optionalFieldOf("perfect_streak", 0).forGetter(s -> s.perfectStreak)
 	).apply(i, SpinState::new));
 }

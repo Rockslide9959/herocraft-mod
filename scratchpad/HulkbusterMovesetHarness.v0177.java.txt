@@ -487,7 +487,318 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 					+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]) + " pod "
 					+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p))));
 	
-			} else if (Files.exists(Path.of("hbmove_call.flag"))) {
+			} else if (Files.exists(Path.of("hbmove_micro.flag"))) {
+		// v0.17.7 Micro-Repeater-style Hulkbuster build (12 compact pieces, latch, unfold tile by tile, pod lets go at 148)
+		final java.util.function.Consumer<ServerPlayer> logWorn = p -> System.out.println("[HARNESS] end: worn "
+				+ com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " flying " + IronManFlight.isFlying(p));
+		final java.util.function.Consumer<ServerPlayer> groundCall = p -> System.out.println("[HARNESS] ground call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), false));
+		final java.util.function.Consumer<ServerPlayer> airCall = p -> System.out.println("[HARNESS] air call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), true));
+		final Runnable fp = () -> {
+			follow = null;
+			camPose = null;
+			camAbs = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		};
+		// 27: ground call, close three-quarter, to pod age ~165
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			walk = false;
+			server(mc, HulkbusterMovesetHarness::bare);
+		});
+		at(a + 4, () -> cam(40f, 4.6f, 1.9f, 1.5f));
+		at(a + 12, () -> server(mc, groundCall));
+		at(a + 180, () -> server(mc, logWorn));
+		film(mc, "27_micro_build_close", a + 8, a + 180);
+		t = a + 186;
+		// 28: air call while drifting forward 8 up, camera beside
+		a = t;
+		at(a, () -> server(mc, p -> {
+			bare(p);
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 0f, 0f);
+		}));
+		at(a + 4, () -> cam(90f, 6.5f, 1.8f, 1.6f));
+		for (int k = 6; k <= 190; k++) {
+			final int kk = k;
+			at(a + k, () -> server(mc, p -> {
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5 + (kk - 6) * 0.06, 0f, 0f);
+				p.setDeltaMovement(Vec3.ZERO);
+			}));
+		}
+		at(a + 14, () -> server(mc, airCall));
+		at(a + 190, () -> server(mc, logWorn));
+		film(mc, "28_micro_build_air_moving", a + 8, a + 190);
+		at(a + 192, () -> server(mc, p -> {
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+		}));
+		t = a + 198;
+		// 29: break the right arm, V, the 5 s wait, its pieces latch and unfold
+		a = t;
+		t = shotAt(mc, t, "29_micro_replace_arm", 0f, null, () -> camFixed(-3.5, 3.0, 7.5, -1.2, 1.7, 0.0), 250);
+		at(a + 10, () -> server(mc, p -> {
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+		}));
+		at(a + 24, () -> server(mc, p -> System.out.println("[HARNESS] V: " + EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID))));
+		at(a + 256, () -> server(mc, p -> System.out.println("[HARNESS] 29 end: arm broken "
+				+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]))));
+		// 30: pilot fit -- one ground build seen from the side (pod age ~50-80) then the front (~82-112), a first-person still at ~120
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			server(mc, HulkbusterMovesetHarness::bare);
+		});
+		at(a + 4, () -> cam(90f, 4.2f, 1.9f, 1.6f));
+		at(a + 12, () -> server(mc, groundCall)); // pod age 0 ~ a + 12
+		film(mc, "30_pilot_fit_side", a + 60, a + 92);
+		at(a + 93, () -> cam(0f, 4.2f, 1.9f, 1.6f));
+		film(mc, "30_pilot_fit_front", a + 94, a + 124);
+		at(a + 126, fp);
+		at(a + 128, () -> pitch = 30f);
+		at(a + 132, () -> shot(mc, "hm_still_28_fp"));
+		at(a + 134, () -> pitch = 0f);
+		at(a + 176, () -> server(mc, logWorn));
+		// the climb-in from behind: Shift+C out (flight off first), then from behind the standing suit a right-click
+		at(a + 180, () -> server(mc, p -> {
+			IronManFlight.setFlying(p, false);
+			p.setShiftKeyDown(true);
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, false);
+			p.setShiftKeyDown(false);
+			System.out.println("[HARNESS] shift+C: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		}));
+		at(a + 182, () -> camFixed(-4.5, 2.4, -3.0, 0.0, 1.5, 0.0));
+		at(a + 200, () -> server(mc, p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(10));
+			if (list.isEmpty()) {
+				System.out.println("[HARNESS] no standing suit");
+				return;
+			}
+			var su = list.get(0);
+			Vec3 back = su.position().add(Vec3.directionFromRotation(0f, su.getYRot()).scale(-1.8));
+			p.connection.teleport(back.x, back.y, back.z, su.getYRot(), 10f);
+		}));
+		at(a + 210, () -> server(mc, p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(10));
+			System.out.println("[HARNESS] climb in: " + (list.isEmpty() ? "no sentry" : "use " + list.get(0).use(p, false)));
+		}));
+		film(mc, "30_climb_in_behind", a + 204, a + 300);
+		at(a + 300, () -> server(mc, logWorn));
+		t = a + 306;
+		} else if (Files.exists(Path.of("hbmove_build2.flag"))) {
+		// v0.17.7 longer build (pod lets go at age 196): the moving air build, a close hover build, the ground delivery + climb-in from behind
+		final java.util.function.Consumer<ServerPlayer> logWorn = p -> System.out.println("[HARNESS] end: worn "
+				+ com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " flying " + IronManFlight.isFlying(p));
+		final java.util.function.Consumer<ServerPlayer> hover = p -> {
+			bare(p);
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 0f, 0f);
+		};
+		final java.util.function.Consumer<ServerPlayer> airCall = p -> System.out.println("[HARNESS] air call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), true));
+		// 25: moving the whole time (0.06 b/t), camera beside
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			walk = false;
+			server(mc, hover);
+		});
+		at(a + 4, () -> cam(90f, 6.5f, 1.8f, 1.6f));
+		for (int k = 10; k <= 240; k++) {
+			final int kk = k;
+			at(a + k, () -> server(mc, p -> {
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5 + (kk - 10) * 0.06, 0f, 0f);
+				p.setDeltaMovement(Vec3.ZERO);
+			}));
+		}
+		at(a + 14, () -> server(mc, airCall));
+		at(a + 240, () -> server(mc, logWorn));
+		film(mc, "25_air_build_moving", a + 8, a + 240);
+		t = a + 246;
+		// 25 close: the same build in a stationary hover, a close three-quarter
+		a = t;
+		at(a, () -> server(mc, hover));
+		at(a + 4, () -> cam(40f, 4.6f, 1.9f, 1.5f));
+		for (int k = 6; k <= 240; k++) {
+			at(a + k, () -> server(mc, p -> {
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 0f, 0f);
+				p.setDeltaMovement(Vec3.ZERO);
+			}));
+		}
+		at(a + 14, () -> server(mc, airCall));
+		at(a + 240, () -> server(mc, logWorn));
+		film(mc, "25_air_build_close", a + 8, a + 240);
+		t = a + 246;
+		// 24: ground call, then from BEHIND the delivered suit a right-click; ~90 ticks after it
+		a = t;
+		at(a, () -> {
+			pitch = 15f;
+			walk = false;
+			server(mc, p -> {
+				p.getAbilities().mayfly = false;
+				p.getAbilities().flying = false;
+				p.onUpdateAbilities();
+				bare(p);
+			});
+		});
+		at(a + 4, () -> camFixed(-7.0, 3.2, 3.5, 0.0, 1.6, 5.0));
+		at(a + 12, () -> server(mc, p -> System.out.println("[HARNESS] ground call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), false))));
+		at(a + 160, () -> {
+			pitch = 10f;
+			server(mc, p -> {
+				var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(14));
+				if (list.isEmpty()) {
+					System.out.println("[HARNESS] delivered: no sentry");
+					return;
+				}
+				var su = list.get(0);
+				// behind it: it faces the player (yaw ~180, looking -z), so behind = further +z; look back at it
+				Vec3 back = su.position().add(net.minecraft.world.phys.Vec3.directionFromRotation(0f, su.getYRot()).scale(-1.8));
+				p.connection.teleport(back.x, back.y, back.z, su.getYRot(), 10f);
+				System.out.println("[HARNESS] delivered at " + su.position() + " yaw " + su.getYRot() + "; player behind at " + back);
+			});
+		});
+		at(a + 172, () -> server(mc, p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(10));
+			System.out.println("[HARNESS] climb in from behind: " + (list.isEmpty() ? "no sentry" : "use " + list.get(0).use(p, false)
+					+ " dist " + String.format("%.1f", list.get(0).distanceTo(p))));
+		}));
+		at(a + 264, () -> server(mc, logWorn));
+		film(mc, "24_ground_call_delivery", a + 8, a + 264);
+		t = a + 270;
+		} else if (Files.exists(Path.of("hbmove_deliver.flag"))) {
+		// v0.17.7 ground call = delivery pod + climb in; air call = 12-part build on a moving player; a part at 0 stays on
+		final java.util.function.Consumer<ServerPlayer> climbIn = p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(10));
+			System.out.println("[HARNESS] climb in: " + (list.isEmpty() ? "no sentry" : "use " + list.get(0).use(p, false)
+					+ " dist " + String.format("%.1f", list.get(0).distanceTo(p))));
+		};
+		// 24: look at the ground ~6 ahead, use on the ground; the pod lands and opens; walk up, right-click, climb in
+		a = t;
+		at(a, () -> {
+			pitch = 15f;
+			walk = false;
+			server(mc, HulkbusterMovesetHarness::bare);
+		});
+		at(a + 4, () -> camFixed(-7.0, 3.2, 1.5, 0.0, 1.6, 4.0));
+		at(a + 12, () -> server(mc, p -> System.out.println("[HARNESS] ground call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), false))));
+		at(a + 160, () -> server(mc, p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(14));
+			System.out.println("[HARNESS] delivered: " + (list.isEmpty() ? "no sentry" : list.get(0).position() + " player " + p.position()));
+		}));
+		at(a + 162, () -> {
+			pitch = 0f;
+			walk = true;
+		});
+		at(a + 178, () -> walk = false);
+		at(a + 186, () -> server(mc, climbIn));
+		at(a + 250, () -> server(mc, p -> System.out.println("[HARNESS] 24 end: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))));
+		film(mc, "24_ground_call_delivery", a + 8, a + 250);
+		t = a + 256;
+		// 25: the air build while he drifts forward 8 up (moved every tick), camera following beside
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			walk = false;
+			server(mc, p -> {
+				bare(p);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 0f, 0f);
+			});
+		});
+		at(a + 4, () -> cam(90f, 6.5f, 1.8f, 1.6f));
+		for (int k = 10; k <= 190; k++) {
+			final int kk = k;
+			at(a + k, () -> server(mc, p -> {
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5 + (kk - 10) * 0.08, 0f, 0f);
+				p.setDeltaMovement(Vec3.ZERO);
+			}));
+		}
+		at(a + 14, () -> server(mc, p -> System.out.println("[HARNESS] air call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), true))));
+		at(a + 190, () -> server(mc, p -> System.out.println("[HARNESS] 25 end: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)
+				+ " z moved " + String.format("%.1f", p.getZ() - base.getZ() - 0.5))));
+		film(mc, "25_air_build_moving", a + 8, a + 190);
+		at(a + 192, () -> server(mc, p -> {
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+		}));
+		t = a + 198;
+		// 26: the right arm to 0 stays on, damaged; V; the 5 s pod wait; the old arm blows off as the new one launches
+		a = t;
+		t = shotAt(mc, t, "26_part_destroyed_stays", 0f, null, () -> camFixed(-3.5, 3.4, 9.5, -1.5, 1.6, 0.0), 290);
+		at(a + 10, () -> server(mc, p -> {
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			System.out.println("[HARNESS] arm at 0: broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM])
+					+ " debris " + p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.class, p.getBoundingBox().inflate(10)).size());
+		}));
+		at(a + 64, () -> server(mc, p -> System.out.println("[HARNESS] V: "
+				+ EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID))));
+		at(a + 296, () -> server(mc, p -> System.out.println("[HARNESS] 26 end: arm broken "
+				+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]))));
+		} else if (Files.exists(Path.of("hbmove_pod.flag"))) {
+		// v0.17.7 part pod lands beside him and waits 5 s; shot down at 20 damage; the dark standing suit, climb out / in
+		final java.util.function.Consumer<ServerPlayer> breakArm = p -> {
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
+			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			System.out.println("[HARNESS] arm broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM])
+					+ " pod " + com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p));
+		};
+		final java.util.function.Consumer<ServerPlayer> pressV = p -> System.out.println("[HARNESS] V: "
+				+ EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID) + " pod "
+				+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p));
+		// 21: the wait and the replacement
+		a = t;
+		t = shotAt(mc, t, "21_pod_wait_replace", 0f, null, () -> camFixed(-2.0, 3.6, 10.0, 0.0, 1.6, 0.0), 250);
+		at(a + 10, () -> server(mc, breakArm));
+		at(a + 30, () -> server(mc, pressV));
+		at(a + 250, () -> server(mc, p -> System.out.println("[HARNESS] 21 end: arm broken "
+				+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]))));
+		// 22: the same, 20 damage to the pod ~2 s into its wait
+		a = t;
+		t = shotAt(mc, t, "22_pod_shot_down", 0f, null, () -> camFixed(-2.0, 3.6, 10.0, 0.0, 1.6, 0.0), 150);
+		at(a + 10, () -> server(mc, breakArm));
+		at(a + 30, () -> server(mc, pressV));
+		at(a + 110, () -> server(mc, p -> {
+			var pod = com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p);
+			System.out.println("[HARNESS] shoot pod " + pod + (pod == null ? "" : " hurt " + pod.hurt(p.serverLevel().damageSources().generic(), 20f)
+					+ " removed " + pod.isRemoved()));
+		}));
+		at(a + 150, () -> server(mc, p -> System.out.println("[HARNESS] 22 end: arm broken "
+				+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]) + " pod "
+				+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p))));
+		// 23: Shift+C climb out, ~2 s of the dark standing suit, right-click climb in (side three-quarter, fixed)
+		a = t;
+		t = shotAt(mc, t, "23_climb_out_in", 0f, null, () -> camFixed(-5.0, 2.4, 3.6, 0.0, 1.5, 0.0), 160);
+		at(a + 14, () -> server(mc, p -> {
+			p.setShiftKeyDown(true);
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, false);
+			p.setShiftKeyDown(false);
+			System.out.println("[HARNESS] climb out: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		}));
+		at(a + 100, () -> server(mc, p -> {
+			var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(8));
+			System.out.println("[HARNESS] climb in: " + (list.isEmpty() ? "no sentry" : "use " + list.get(0).use(p, false)));
+		}));
+		at(a + 160, () -> server(mc, p -> System.out.println("[HARNESS] 23 end: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))));
+		} else if (Files.exists(Path.of("hbmove_call.flag"))) {
 		// v0.17.7 Uplink call = Veronica pod + 12 parts; Shift+C steps out; the Uplink again = the recall pod to orbit
 		a = t;
 		at(a, () -> {

@@ -157,6 +157,7 @@
 		"SpinNameTagMixin",
 		"SpinScanGlowMixin",
 		"SpinScanColorMixin",
+		"SpinBlurAccessor",
 		"StarfireBondGlowMixin",
 		"StarfireFirstPersonPoseMixin",
 		"StarfireFirstPersonArmMixin",
