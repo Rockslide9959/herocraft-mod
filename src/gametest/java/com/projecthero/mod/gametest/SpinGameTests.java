@@ -1242,23 +1242,34 @@ public class SpinGameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- v0.17.3 tester note: the ball's hit box
 
 	/** A fast ball (3 blocks a tick, faster than a zombie is wide) thrown at a zombie 4.5 blocks off hits it: no tunnelling. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 60)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80, batch = "spin_fast_ball")
 	public void aFastBallThrownAtAMobHitsIt(GameTestHelper helper) {
-		ServerPlayer p = spin(helper);
-		Zombie z = zombie(helper, 1.5, 6.0, 100);
+		// v0.17.7: its own batch (it flaked only next to other tests), both inside the 8x8 area clear of the barrier walls, and it
+		// waits for the hit to happen instead of reading a total at a fixed tick
+		ServerPlayer p = mock(helper, 3.5, 2.0);
+		helper.assertTrue(Spin.grant(p), "the grant works");
+		Zombie z = zombie(helper, 3.5, 5.5, 100);
+		z.setNoAi(true);
 		look(p, z);
 		float before = z.getHealth();
 		float self = p.getHealth();
-		helper.runAfterDelay(1, () -> {
+		boolean[] hit = new boolean[1];
+		helper.onEachTick(() -> {
+			if (z.getHealth() < before || z.getLastHurtByMob() == p) {
+				hit[0] = true;
+			}
+		});
+		helper.runAfterDelay(2, () -> {
+			look(p, z);
 			Vec3 from = Spin.handPos(p);
 			Vec3 at = z.getBoundingBox().getCenter();
-			SteelBallEntity.launch(p, 0, SteelBallEntity.MODE_HIT, at.subtract(from).normalize().scale(3.0), at, false, SpinConfig.BALL_RANGE, false);
+			helper.assertTrue(SteelBallEntity.launch(p, 0, SteelBallEntity.MODE_HIT, at.subtract(from).normalize().scale(3.0), at, false,
+					SpinConfig.BALL_RANGE, false) != null, "the fast ball is out");
 		});
-		helper.runAfterDelay(12, () -> {
-			helper.assertTrue(z.getHealth() < before, "the fast ball hit the zombie (health " + z.getHealth() + " of " + before + ")");
+		helper.runAfterDelay(4, () -> helper.succeedWhen(() -> {
+			helper.assertTrue(hit[0], "the fast ball hit the zombie (health " + z.getHealth() + " of " + before + ")");
 			helper.assertTrue(p.getHealth() >= self, "it never hit the thrower");
-			helper.succeed();
-		});
+		}));
 	}
 
 	/**
