@@ -119,9 +119,6 @@ public final class IronManSuitPage {
 		head(out, "wear");
 		para(out, P + "wear." + (suit.eraOne() ? "era1" : "era2"));
 		para(out, P + suit.id() + ".wear");
-		if (!com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(suit.id())) {
-			para(out, P + "wear.stow"); // v0.17.7 (user): the Suit Platform stow
-		}
 		head(out, "hud");
 		out.addAll(hud(suit));
 		head(out, "tips");
@@ -322,9 +319,9 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID),
 							stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID);
-					line(out, Component.translatable(P + "move.shift_hold_s", label,
-							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS / 20f)).getString(),
-							Component.translatable(P + "move.sentry_mode"), Component.translatable(P + "move.free").getString(), P + "move.hbm_sentry.desc");
+					// v0.17.7 (user): Shift+C (a press) steps out; the Uplink used again sends a pod to take the empty suit away
+					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.hbm_exit"), Component.translatable(P + "move.free").getString(),
+							P + "move.hbm_sentry.desc");
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());

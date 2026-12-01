@@ -12,6 +12,7 @@ import org.joml.Vector4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.ironman.HulkbusterCallSchedule;
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.HulkbusterPlateSchedule;
 import com.projecthero.mod.ironman.IronManSounds;
@@ -72,6 +73,7 @@ public final class HulkbusterBuildClient {
 	public static void clear() {
 		LAST_TICK.clear();
 		CENTERS.clear();
+		CALL_CENTERS.clear();
 	}
 
 	// ======================================================================== the pilot
@@ -164,6 +166,10 @@ public final class HulkbusterBuildClient {
 
 	/** Draw {@code bone}'s cubes face by face as the build has them at this frame. */
 	static void renderBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+		if (f.part < 0) {
+			renderCallBone(f, poseStack, bone, buffer, light, overlay, colour); // v0.17.7 (user): the call is 12 parts now
+			return;
+		}
 		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
 		String name = bone.getName();
 		for (GeoCube cube : bone.getCubes()) {
@@ -212,6 +218,127 @@ public final class HulkbusterBuildClient {
 			}
 			poseStack.popPose();
 		}
+	}
+
+	// ======================================================================== v0.17.7: the 12-part call
+
+	/** Per player id: the last drawn rest centre of each call part (from the feet, world axes), for the fx. */
+	private static final Map<Integer, Vec3[]> CALL_CENTERS = new HashMap<>();
+
+	/**
+	 * v0.17.7 (user: "the suit splits into 12 parts ... called from the chest outwards and end with the faceplate", like the Micro-
+	 * Repeaters): each {@link HulkbusterCallSchedule} part leaves the pod's hatch compacted ({@link HulkbusterCallSchedule#COMPACT}),
+	 * arcs to its place on the body tumbling into line, then unfolds -- growing to full size while its side plates swing shut onto
+	 * the limb (the faceplate swings down on its top edge) -- and clamps on. Each cube of a part compacts round its own centre.
+	 */
+	static void renderCallBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+		List<HulkbusterCallSchedule.Part> parts = HulkbusterCallSchedule.PARTS;
+		Vec3[] centers = CALL_CENTERS.computeIfAbsent(f.player.getId(), k -> new Vec3[parts.size()]);
+		String name = bone.getName();
+		for (GeoCube cube : bone.getCubes()) {
+			poseStack.pushPose();
+			RenderUtil.translateToPivotPoint(poseStack, cube);
+			RenderUtil.rotateMatrixAroundCube(poseStack, cube);
+			RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
+			Matrix4f c = new Matrix4f(poseStack.last().pose());
+			Matrix3f cn = new Matrix3f(poseStack.last().normal());
+			Matrix4f toWorld = null;
+			Vector3f cubeMid = null;
+			for (GeoQuad quad : cube.quads()) {
+				if (quad == null) {
+					continue;
+				}
+				char fc = face(quad.direction());
+				int k = HulkbusterCallSchedule.partOf(name, fc);
+				if (k < 0) {
+					if (f.age >= HulkbusterCallSchedule.lastLock()) {
+						quad(c, cn, cube, quad, buffer, light, overlay, colour);
+					}
+					continue;
+				}
+				HulkbusterCallSchedule.Part pt = parts.get(k);
+				if (f.age < pt.launch()) {
+					continue;
+				}
+				float u = (f.age - pt.launch()) / pt.flight();
+				// first person: the head / torso parts are only seen flying in (they would fill the view)
+				if ((f.fpHide & (1 << pt.part())) != 0 && u >= 0.7f) {
+					continue;
+				}
+				float since = f.age - pt.lock();
+				if (since >= SETTLE) {
+					quad(c, cn, cube, quad, buffer, light, overlay, colour);
+					continue;
+				}
+				if (toWorld == null) {
+					toWorld = new Matrix4f(f.invOrigin).mul(c);
+					cubeMid = cubeCentre(cube);
+				}
+				Vector3f cw = toWorld.transformPosition(cubeMid, new Vector3f());
+				centers[k] = new Vec3(cw.x, cw.y, cw.z);
+				Matrix4f m;
+				if (u < 1f) {
+					m = callFlying(f, k, pt, u, cw);
+				} else if (f.age < pt.lock()) {
+					float e = smooth((f.age - pt.land()) / pt.unfold());
+					float sc = HulkbusterCallSchedule.COMPACT + (1f - HulkbusterCallSchedule.COMPACT) * e;
+					m = new Matrix4f().translate(cw).scale(sc).translate(-cw.x, -cw.y, -cw.z);
+					Vector3f[] rest = restOf(toWorld, quad);
+					if (pt.kind() == HulkbusterCallSchedule.VISOR) {
+						m.mul(hinge(HulkbusterPlateSchedule.VISOR, rest[0], rest[1], toWorld, quad, 1f - e));
+					} else if (Math.abs(rest[1].y) < 0.7f) {
+						m.mul(hinge(HulkbusterPlateSchedule.CLAMSHELL, rest[0], rest[1], toWorld, quad, 0.6f * (1f - e)));
+					}
+				} else {
+					float kk = since / SETTLE;
+					Vector3f[] rest = restOf(toWorld, quad);
+					float push = 0.05f * Mth.sin(kk * Mth.PI) * (1f - kk);
+					m = new Matrix4f().translate(new Vector3f(rest[1]).mul(-push));
+				}
+				Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
+				quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
+			}
+			poseStack.popPose();
+		}
+	}
+
+	/** The middle of a cube (its own space): the mean of every vertex of its faces. */
+	private static Vector3f cubeCentre(GeoCube cube) {
+		Vector3f m = new Vector3f();
+		int n = 0;
+		for (GeoQuad q : cube.quads()) {
+			if (q == null) {
+				continue;
+			}
+			for (GeoVertex v : q.vertices()) {
+				m.add(v.position());
+				n++;
+			}
+		}
+		return n == 0 ? m : m.div(n);
+	}
+
+	/** A call part in flight: compacted, out of the hatch on an arc that comes in from outside the body, tumbling into line. */
+	private static Matrix4f callFlying(Frame f, int k, HulkbusterCallSchedule.Part pt, float u, Vector3f cw) {
+		Vec3 hatch = f.pod.podAt(pt.launch()).add(0, 1.3, 0).subtract(f.feet);
+		Vector3f s = new Vector3f((float) hatch.x + (hash(k, 21) - 0.5f) * 0.5f, (float) hatch.y, (float) hatch.z + (hash(k, 22) - 0.5f) * 0.5f);
+		Vector3f out = new Vector3f(cw.x, 0f, cw.z);
+		if (out.lengthSquared() < 1.0e-4f) {
+			out.set(0f, 0f, 1f);
+		}
+		out.normalize().mul(1.4f);
+		Vector3f ctrl = new Vector3f(s).add(cw).mul(0.5f).add(0f, 1.0f, 0f).add(out);
+		float e = u * u * (3f - 2f * u);
+		float a = (1f - e) * (1f - e), b = 2f * (1f - e) * e, cc = e * e;
+		Vector3f pos = new Vector3f(s).mul(a).add(new Vector3f(ctrl).mul(b)).add(new Vector3f(cw).mul(cc));
+		Vector3f axis = new Vector3f(hash(k, 23) - 0.5f, hash(k, 24) - 0.5f, hash(k, 25) - 0.5f);
+		if (axis.lengthSquared() < 1.0e-4f) {
+			axis.set(0, 1, 0);
+		}
+		axis.normalize();
+		float spin = (1f - e) * (1f - e) * 5.0f * (hash(k, 26) < 0.5f ? -1f : 1f);
+		return new Matrix4f().translate(pos).rotate(new Quaternionf().rotationAxis(spin, axis)).scale(HulkbusterCallSchedule.COMPACT)
+				.translate(-cw.x, -cw.y, -cw.z);
 	}
 
 	/** The quad's rest centre and outward normal (world axes, from the feet). */
@@ -364,36 +491,30 @@ public final class HulkbusterBuildClient {
 				continue;
 			}
 			boolean self = p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
-			Vec3[] centers = CENTERS.get(id);
 			var r = level.random;
-			for (int g = 0; g < groups.size(); g++) {
-				HulkbusterPlateSchedule.Group gr = groups.get(g);
-				if (gr.launch() > last && gr.launch() <= t && g % 3 == 0) {
+			Vec3[] callCenters = CALL_CENTERS.get(id);
+			List<HulkbusterCallSchedule.Part> parts = HulkbusterCallSchedule.PARTS;
+			for (int k = 0; k < parts.size(); k++) {
+				HulkbusterCallSchedule.Part pt = parts.get(k);
+				if (pt.launch() > last && pt.launch() <= t) {
 					Vec3 h = pod.podAt(t).add(0, 1.3, 0);
-					level.playLocalSound(h.x, h.y, h.z, IronManSounds.SERVO, SoundSource.PLAYERS, 0.35f, 1.1f + 0.3f * hash(g, 11), false);
+					level.playLocalSound(h.x, h.y, h.z, net.minecraft.sounds.SoundEvents.DISPENSER_LAUNCH, SoundSource.PLAYERS, 0.5f, 0.8f + 0.3f * hash(k, 31), false);
 				}
-				if (gr.lock() <= last || gr.lock() > t) {
-					continue;
-				}
-				Vec3 at = centers != null && centers[g] != null ? p.position().add(centers[g])
-						: HulkbusterVeronicaClient.partWorld(p, gr.part(), 1f);
-				boolean nearCamera = self && (gr.part() == HulkbusterParts.HEAD || gr.part() == HulkbusterParts.TORSO);
-				if (!nearCamera) {
-					for (int n = 0; n < 5; n++) {
-						level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.14, 0.04 + r.nextFloat() * 0.12,
-								r.nextGaussian() * 0.14);
+				if (pt.land() > last && pt.land() <= t) {
+					Vec3 at = callCenters != null && callCenters[k] != null ? p.position().add(callCenters[k])
+							: HulkbusterVeronicaClient.partWorld(p, pt.part(), 1f);
+					boolean nearCam = self && (pt.part() == HulkbusterParts.HEAD || pt.part() == HulkbusterParts.TORSO);
+					if (!nearCam) {
+						for (int n = 0; n < 6; n++) {
+							level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, r.nextGaussian() * 0.14, 0.04 + r.nextFloat() * 0.12,
+									r.nextGaussian() * 0.14);
+						}
 					}
-					level.addParticle(ParticleTypes.CRIT, at.x, at.y, at.z, r.nextGaussian() * 0.2, 0.1, r.nextGaussian() * 0.2);
-					if (r.nextInt(2) == 0) {
-						level.addParticle(ParticleTypes.WHITE_SMOKE, at.x, at.y, at.z, 0, 0.02, 0);
-					}
+					level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.6f, 0.8f + 0.3f * hash(k, 32), false);
+					level.playLocalSound(at.x, at.y, at.z, IronManSounds.SERVO, SoundSource.PLAYERS, 0.35f, 1.1f, false);
 				}
-				level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.45f, 0.85f + 0.4f * hash(g, 12), false);
-				if (gr.part() == HulkbusterParts.TORSO && gr.kind() != HulkbusterPlateSchedule.PLAIN) {
-					level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS,
-							0.9f, 0.7f, false);
-				}
-				if (gr.kind() == HulkbusterPlateSchedule.VISOR) {
+				if (pt.kind() == HulkbusterCallSchedule.VISOR && pt.lock() > last && pt.lock() <= t) {
+					Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.HEAD, 1f);
 					level.playLocalSound(at.x, at.y, at.z, IronManSounds.FACEPLATE_SEAL, SoundSource.PLAYERS, 1.0f, 0.8f, false);
 				}
 			}
@@ -411,6 +532,7 @@ public final class HulkbusterBuildClient {
 		partFx(mc, level);
 		LAST_TICK.keySet().removeIf(id -> level.getEntity(id) == null);
 		CENTERS.keySet().removeIf(id -> level.getEntity(id) == null);
+		CALL_CENTERS.keySet().removeIf(id -> level.getEntity(id) == null);
 	}
 
 	/** Per pod id: the last whole tick handled by the part-replacement fx. */

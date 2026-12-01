@@ -2927,7 +2927,8 @@ shift+V ability". Coordinator follow-up: the Mk II (`mark_1_v2`) gets the same s
     the stand is gone. Action-bar progress. Sneaking (dismounting), dying or logging out cancels; the panels swing shut.
   * Right-click with iron (owner or a squadmate of an online owner): ingot +150, iron block +1350, capped; one item per click,
     refused at full / mid-entry; sparks, anvil + smithing sounds, the new integrity on the action bar.
-  * Sneak + right-click, empty hand (owner): packed into a Suit Crate item (inventory, else dropped). `/kill` / falling out of the
+  * Sneak + right-click: REMOVED 2026-12-01 (user: "i dont want that to happen") -- it packed the suit into a Suit Crate item; now it
+    only shows the suit's state (`info`), on every standing suit (Mk I, Mk II, Mk IV). `/kill` / falling out of the
     world: dropped as a Suit Crate item. Hits do nothing. The stacks only ever leave once (`emptied`), so nothing dupes.
   * Every other Era I suit still folds into its Suit Crate block (`SuitCrateFoldEntity`, unchanged).
 * **I page / guide**: Shift+C reads `projecthero.ironman_page.move.eject_stand.desc` for the standing suits; the Mk I HUD section adds
@@ -3839,7 +3840,7 @@ Missile 23, Depth Dive 15; Ink Screen with much more ink and the Smoke Bomb's ef
 
 * **Eject (Shift+C, hold 3 s) -- the same system, not a fork.** `EraOneEject.STANDING_EJECT` now holds `mark_4` as well as the Mk I /
   Mk II, so the empty suit is a `crate.StandingSuitEntity` (right-click to open the back panels and climb in over 10 s, iron repairs
-  +400 / +3600, sneak + right-click packs it into a Suit Crate, never lost). The repair amounts are the shared ones (25% of the Mk IV's
+  +400 / +3600, never lost; sneak + right-click packed it into a Suit Crate until 2026-12-01, removed by the user). The repair amounts are the shared ones (25% of the Mk IV's
   1600 per ingot).
 * **The dome comes off first.** `EraOneEject.DOMED` = `GantryTimeline.DOME_SUIT` (`mark_4`). When the hold completes, `tick` calls
   `startDomeEject` instead of `ejectSuit`: the suit is still worn, every running system is shut down, and for `DOME_OFF_TICKS` (20, 1 s)
@@ -4164,7 +4165,7 @@ snapping; 2:16.2 the body stands without its helmet; 2:16.6-2:17.0 the helmet pi
   kept in the scratch folder only (film frames never go in the repo).
 
 
-## v0.17.7 -- old portable forms removed, Mk VIII / Mk IX Sentry Mode, Stow Suit at the platform (user)
+## v0.17.7 -- old portable forms removed, Mk VIII / Mk IX Sentry Mode (user; the Stow Suit tab came and went)
 
 **Old portable forms removed** (user: "remove every instance of it"). The Mk VI briefcase (`mark_v_suitcase`), Mk VII backpack
 (`centurion_backpack`), Mk VIII thruster pack (`space_thruster_pack`, with `ThrusterPackFlight` and its pack flight) and Mk IX heat case
@@ -4194,25 +4195,13 @@ all follow). Guns (`IronManSentryEntity.engageSpaceOrInferno`): Mk VIII Repulsor
 BeamClash) every 3 s past 6 blocks; Mk IX Fire Blast (`IronManMark9.sentryFireBlast`, 21 + fire, splash 8 within 2, no heat) every
 1.2 s. Hold C / plain C keep their moves. Tests: `IronManSentryMk89GameTests`, `IronManRetiredFormsGameTests`.
 
-**Stow Suit** (user: "an arm should go onto a piece of the armour and stay on the center of it ... fold to the center ... a compact
-piece ... puts the armour piece onto the suit platform ... 2 pieces at once"). Platform screen tab "Stow Suit" (`STOW_BUTTON` 9, shown
-by `IronManSuitPlatformMenu.offersStow` while you wear a suit and the rack is empty and idle) -> `IronManSuitPlatformBlockEntity.beginStow`
-(refusals: busy, holds a suit, not yours, no suit, the Hulkbuster, mid suit-up / fold / flight, too far, the spot blocked). The player is
-teleported to `stowSpot()` (1.35 in front of the pad, facing it) and frozen. Timetable `fabricator.PlatformStow` (121 ticks): arms rise
-0-8; per piece a 50-tick window (reach 10, fold 14, carry 16, unfold 10); right arm chest (8) then legs (58), left arm helmet (11) then
-boots (61). At `takeAt(slot)` the real stack leaves the armour slot for the rack, stamped with the live integrity / energy; at the end
-all racked pieces get one stamp. Saved as `StowAge` / `StowFor` / `StowSuit` / `StowMask` / `StowTaken` (resumes like the intake).
-Safety: logout finishes at once (`PlatformStow.initialize` DISCONNECT -> `finishStowNow`); dead / other dimension / pushed more than
-2.5 from the spot ends it where it is (racked stays racked, worn stays worn); a broken platform releases the freeze
-(`releaseStrayFreeze`). Abilities (`PortableDeploy.running`) and armour slots (`IronManHandEquip.locked`) are locked meanwhile.
-`intakeStart` / `stowStart` use a `NO_START` sentinel (a young world's game time made `Math.max(1, ...)` clamp the age).
-Client `client.ironman.PlatformStowClient` (FACING frame): arms at scale 0.85 reach to `bodyGrip(slot)`; the worn piece is hidden from
-the grip (`hidesWorn`: `IronManSuitReveal` transparent texture, glow layer, skin overlay bare) and drawn on a stand squashing toward the
-jaws while four plates of its own texture swing shut into a 0.26 block (`drawFoldBlock`); carried on an arc; on the rack the plates open
-and the piece grows to the rack scale. Lang `screen.projecthero.suit_platform.stow(_tip)`, `message.projecthero.suit_platform.stow_*`,
-`projecthero.ironman_page.wear.stow`, Guidebook platform body. Tests: `IronManPlatformStowGameTests`. Harness
-`scratchpad/PlatformStowHarness.v0177.java.txt` (`platform_stow_harness.js` / `platform_stow_films.js`); films
-`docs/screenshots/v0177/platform_stow/`.
+**Stow Suit -- REMOVED again (user, 2026-12-01: "remove the stow suit button on the suit platform please").** It was a platform
+screen tab (button 9) that held you in front of the pad while two arms folded each worn piece off onto the rack. Gone: the tab,
+`fabricator.PlatformStow`, `client.ironman.PlatformStowClient`, the block entity's stow state / tick / sounds, the
+`PortableDeploy.running` / `IronManHandEquip` locks, the lang keys and `IronManPlatformStowGameTests`. A platform saved mid-stow
+ignores its old `StowAge` / `StowFor` / `StowSuit` / `StowMask` / `StowTaken` keys: a piece was worn until its take tick and racked
+after it, so racked stays racked and worn stays worn (nothing lost or copied); the transient freeze is lifted by `releaseStrayFreeze`.
+The attache intake keeps its `NO_START` sentinel for `intakeStart` (a young world's game time made `Math.max(1, ...)` clamp the age).
 
 ## v0.17.7 -- one armour system for every suit
 
@@ -4650,3 +4639,11 @@ brace-or-sentry test removed), `IronManSentryV0159GameTests` (Sentry by Shift + 
   chest + legs worn); the Hydro: helmet -> faceplate a beat, faceplate -> dome a beat or two, dome adds under 1 s.
 * Films: harness `scratchpad/GantryArmHarness.v0177.java.txt` (`scratchpad/v0177/gantry_arm_harness.js install`, flag
   `run/gantryarm.flag`, `scratchpad/v0177/gantry_arm_films.js gantry_third_arm <_before|_after>`) -> `docs/screenshots/v0177/gantry_third_arm/`.
+
+### Follow-ups (user, same day)
+
+* **No jet out of the hips:** the old `jet_back` locator sat at the bottom of the back plate (hip height). Now two back thrusters on the shoulder blades (`HulkbusterLocators.captureBack` off the `chest` bone: 4.6 px out, 4 px up, 4.4 px behind the chest pivot, pushing down and back), slots `BACK` / `BACK_L`; `IronManFlightFxClient` draws boots + palms + the two back jets (6 nozzles). Film `17_flight_back_thrusters`.
+* **Shift+C = exit the suit** (a press, no hold; `SentryShiftC.key`): the pilot steps out and the Hulkbuster is left standing (the Sentry entity, Regular mode = idle). Right-click it to climb back in.
+* **The Uplink used again** with the suit standing empty (or wrecked): a Veronica pod (`HulkbusterPodEntity.MODE_RECALL`, `callRecall`) drops over it in 2.5 s (`RECALL_ARRIVE`), hovers 6 up, draws it up into its hatch over 1.5 s and takes it back to orbit (`HulkbusterCrate.toOrbit`, unhealed as before). Replaces the recall crate dropped round it.
+* **The call is 12 parts** (`HulkbusterCallSchedule`, the Micro-Repeaters style): the Uplink always calls the pod now, on the ground too (`POD_CALL_ALWAYS`; the drop crate is no longer the call). Same server timing (arrive 30, on at 112). The suit leaves the pod as 12 compacted parts (x0.35) that arc to the body, tumbling into line, then unfold to full size with their side plates swinging shut: chest 30, back 36, shoulders 42 / 45, gauntlets 50 / 53, hips 58 / 61, boots 66 / 69, helmet 77, faceplate 88 (swinging down on its top edge, locked at 104 as the lights come on). Every face of every cube is in exactly one part. Client `HulkbusterBuildClient.renderCallBone` (clank + sparks + servo as each lands, the faceplate seal); a single replacement part still builds plate by plate.
+* Tests: `IronManHulkbusterMovesetGameTests` (the call timetable + coverage, Shift+C exit, the recall pod), `IronManHulkbusterVeronicaGameTests.theUplinkRecallsAWreckToOrbitAsAWreck` (a pod now).

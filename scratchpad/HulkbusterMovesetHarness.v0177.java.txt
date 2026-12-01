@@ -241,6 +241,44 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		p.resetFallDistance();
 	}
 
+	private static ItemStack uplink = ItemStack.EMPTY;
+	private static com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot lastSlot;
+
+	/** Unsuited at the start, a whole Hulkbuster in orbit bound to an Uplink in the first hotbar slot. */
+	private static void bare(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(80), e -> e != p)) {
+			e.discard();
+		}
+		EraTwoHulkbusterMoves.resetForTests(p);
+		IronManFlight.setFlying(p, false);
+		for (EquipmentSlot sl : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
+			p.setItemSlot(sl, ItemStack.EMPTY);
+		}
+		TonyStark.setActiveSuit(p, "");
+		p.getInventory().clearContent();
+		List<ItemStack> fresh = new ArrayList<>();
+		for (ArmorItem.Type ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+			fresh.add(new ItemStack(IronManItems.armor(HB, ty)));
+		}
+		var orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server);
+		var slot = orbit.create(p.getUUID(), fresh, IronManEnergy.maxIntegrity(HB));
+		lastSlot = slot;
+		uplink = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		com.projecthero.mod.ironman.crate.HulkbusterOrbit.bindKey(uplink, slot);
+		p.getInventory().items.set(0, uplink);
+		p.getInventory().selected = 0;
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static void callSuit(ServerPlayer p, String what) {
+		ItemStack key = p.getInventory().items.get(0);
+		System.out.println("[HARNESS] " + what + ": use " + com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false)
+				+ " worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+	}
+
 	/** A target: a husk that stands still and never fights back, but can be knocked about (unlike a NoAI mob). */
 	private static void husk(ServerPlayer p, double dx, double dz) {
 		husk(p, dx, dz, 1000.0);
@@ -449,7 +487,70 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 					+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]) + " pod "
 					+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p))));
 	
-			} else if (Files.exists(Path.of("hbmove_flight.flag"))) {
+			} else if (Files.exists(Path.of("hbmove_call.flag"))) {
+		// v0.17.7 Uplink call = Veronica pod + 12 parts; Shift+C steps out; the Uplink again = the recall pod to orbit
+		a = t;
+		at(a, () -> {
+			pitch = 0f;
+			walk = false;
+			server(mc, HulkbusterMovesetHarness::bare);
+		});
+		at(a + 4, () -> cam(40f, 8.0f, 2.4f, 4.0f));
+		at(a + 12, () -> server(mc, p -> callSuit(p, "call front")));
+		film(mc, "18_call_12_parts", a + 8, a + 150);
+		at(a + 150, () -> server(mc, p -> System.out.println("[HARNESS] after call worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))));
+		// the same call, close from his left side
+		a = a + 160;
+		at(a, () -> server(mc, HulkbusterMovesetHarness::bare));
+		at(a + 4, () -> cam(-90f, 4.5f, 1.9f, 1.9f));
+		at(a + 12, () -> server(mc, p -> callSuit(p, "call side")));
+		film(mc, "18_call_12_parts_side", a + 8, a + 150);
+		// Shift+C: out at once, the suit left standing (a fixed camera: the player moves)
+		a = a + 160;
+		if (Files.exists(Path.of("hbmove_exit.flag"))) {
+			// retake: the ground call ends in flight (Sentry refuses "land first"), so start suited on the ground instead:
+			// the orbit slot taken down and its pieces worn, flight off
+			AT.clear(); // drop the two call takes
+			a = 0;
+			at(a, () -> {
+				pitch = 0f;
+				walk = false;
+				server(mc, p -> {
+					bare(p);
+					var orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server);
+					for (ItemStack piece : orbit.takeDown(lastSlot)) {
+						p.setItemSlot(((ArmorItem) piece.getItem()).getEquipmentSlot(), piece);
+					}
+					TonyStark.setActiveSuit(p, HB);
+					IronManEnergy.setEnergy(p, HB, IronManEnergy.capacity(HB));
+					IronManFlight.setFlying(p, false);
+					System.out.println("[HARNESS] suited on ground: " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+				});
+			});
+			a = 30;
+		}
+		at(a, () -> camFixed(-4.0, 2.6, 4.5, 0.0, 1.5, 0.0));
+		at(a + 8, () -> server(mc, p -> {
+			p.setShiftKeyDown(true);
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+			System.out.println("[HARNESS] shift+C: worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		}));
+		at(a + 12, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, false);
+			p.setShiftKeyDown(false);
+		}));
+		film(mc, "19_shift_c_exit", a + 2, a + 70);
+		// the Uplink again with the suit standing: a pod hovers over it, draws it up, takes it to orbit
+		a = a + 76;
+		at(a, () -> server(mc, p -> {
+			p.connection.teleport(p.getX() - 3.0, p.getY(), p.getZ() - 4.0, 0f, 0f);
+			p.setDeltaMovement(Vec3.ZERO);
+		}));
+		at(a + 2, () -> camFixed(-10.0, 3.0, 6.0, 0.0, 4.5, 0.0));
+		at(a + 10, () -> server(mc, p -> callSuit(p, "recall")));
+		film(mc, "20_uplink_recall_pod", a + 6, a + 240);
+		t = a + 246;
+		} else if (Files.exists(Path.of("hbmove_flight.flag"))) {
 		// v0.17.7 back thrusters: lift off into a hover (a still from directly behind), fly forward 3 s with a gentle bank right
 		a = t;
 		at(a, () -> {

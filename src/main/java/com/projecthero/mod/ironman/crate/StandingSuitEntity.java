@@ -57,7 +57,9 @@ import net.minecraft.world.phys.Vec3;
  *       opens each back panel by hand (helmet, chest, legs, boots; {@link #OPEN_EACH_TICKS} apiece, latch clicks and iron
  *       clanks), steps in ({@link #STEP_START}..{@link #STEP_END}), the panels shut boots first, and the suit is worn again with
  *       the stand's integrity and energy. Sneaking during the entry (dismounting) cancels it; the panels swing shut.</li>
- *   <li><b>Sneak + right-click, empty hand (owner)</b>: packed into a Suit Crate item (inventory, or dropped at your feet).</li>
+ *   <li>v0.17.7 (user: "you can shift+right click the mark 1 and 2 in sentry mode to turn them into the suit crates, i dont want
+ *       that"): <b>sneak + right-click</b> no longer packs it into a Suit Crate -- it only shows the suit's state (every standing
+ *       suit: the Mk I, Mk II and Mk IV).</li>
  *   <li>{@code /kill}, falling out of the world: dropped as a Suit Crate item -- the suit is never lost.</li>
  * </ul>
  * <b>Right-click with iron</b> (owner or a squadmate): an iron ingot = +{@link #INGOT_REPAIR} integrity, an iron block =
@@ -348,7 +350,7 @@ public class StandingSuitEntity extends Entity {
 		return InteractionResult.CONSUME;
 	}
 
-	/** Every right-click (public for the gametests): iron repairs, sneak packs, an empty hand climbs in. */
+	/** Every right-click (public for the gametests): iron repairs, an empty hand climbs in, sneaking only shows its state. */
 	public boolean use(ServerPlayer p, ItemStack held, boolean sneak) {
 		if (!isAlive() || emptied || p.distanceTo(this) > REACH) {
 			return false;
@@ -360,10 +362,7 @@ public class StandingSuitEntity extends Entity {
 			tell(p, "message.projecthero.ironman.standing_suit.not_yours", ChatFormatting.GOLD);
 			return false;
 		}
-		if (sneak) {
-			return pack(p);
-		}
-		if (held.isEmpty()) {
+		if (held.isEmpty() && !sneak) { // v0.17.7 (user): sneak + right-click packs nothing any more (sneaking would cancel the climb anyway)
 			return beginEntry(p);
 		}
 		info(p);
@@ -418,25 +417,6 @@ public class StandingSuitEntity extends Entity {
 		p.swing(InteractionHand.MAIN_HAND, true);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.repaired", Math.round(next), Math.round(max),
 				Math.round(100f * next / Math.max(1f, max))).withStyle(ChatFormatting.AQUA), true);
-		return true;
-	}
-
-	/** Sneak + right-click: the suit packed into a Suit Crate item (the inventory, else dropped at your feet). */
-	public boolean pack(ServerPlayer p) {
-		if (entering()) {
-			tell(p, "message.projecthero.ironman.standing_suit.busy", ChatFormatting.GOLD);
-			return false;
-		}
-		ItemStack crate = SuitCrateItem.of(stacks());
-		emptied = true;
-		if (!p.getInventory().add(crate)) {
-			p.drop(crate, false);
-		}
-		level().playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.9f, 0.7f);
-		IronManSounds.playAt(level(), getX(), getY() + 1.0, getZ(), IronManSounds.CLAMP, 0.8f, 0.7f);
-		((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.8, getZ(), 10, 0.3, 0.5, 0.3, 0.03);
-		tell(p, "message.projecthero.ironman.standing_suit.packed", ChatFormatting.AQUA);
-		discard();
 		return true;
 	}
 

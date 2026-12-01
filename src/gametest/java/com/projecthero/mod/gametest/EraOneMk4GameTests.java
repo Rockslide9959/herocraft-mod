@@ -813,7 +813,7 @@ public class EraOneMk4GameTests implements FabricGameTest {
 	 * put back on when going back inside the armour"): the Mk IV ejects like the Mk II (left standing, same system), but FIRST its
 	 * glass dome tips forward and falls off the front of the head (still worn, nothing fires); it lands on the ground in front --
 	 * a visible part, never an item -- and only then is the wearer shot out. The standing suit keeps the dome lying there, and it
-	 * goes with the suit when the suit is packed.
+	 * goes with the suit if the suit ever leaves the world (sneak + right-click no longer packs it: v0.17.7, user).
 	 */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "e1mk4_eject", timeoutTicks = 100)
 	public void ejectTipsTheDomeOffForwardsThenLeavesTheSuitStanding(GameTestHelper h) {
@@ -868,12 +868,12 @@ public class EraOneMk4GameTests implements FabricGameTest {
 			var d = s.domeEntity();
 			h.assertTrue(d != null && d.landed() && d.getDeltaMovement().lengthSqr() < 1.0e-6, "settled after its little bounce");
 			h.assertTrue(Math.abs(d.domePitch() - com.projecthero.mod.ironman.crate.GlassDomeEntity.LYING_PITCH) < 0.5f, "lying on its face");
-			// packed into a crate: the dome goes with the suit
+			// v0.17.7 (user): sneak + right-click no longer packs a standing suit into a crate -- suit and dome stay
 			p.teleportTo(s.getX() - 1.5, s.getY(), s.getZ());
-			h.assertTrue(s.use(p, ItemStack.EMPTY, true), "the owner packs it");
+			h.assertFalse(s.use(p, ItemStack.EMPTY, true), "sneak + right-click does not pack it");
 			h.runAfterDelay(2, () -> {
-				h.assertFalse(d.isAlive(), "the dome went with it");
-				h.assertTrue(domesNear(h, p).isEmpty(), "no dome left lying there");
+				h.assertTrue(s.isAlive() && d.isAlive(), "the suit and its dome are still there");
+				h.assertTrue(domesNear(h, p).size() == 1, "one dome, no copy");
 				leave(h, p);
 				h.succeed();
 			});

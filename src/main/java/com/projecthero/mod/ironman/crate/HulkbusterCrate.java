@@ -323,7 +323,9 @@ public final class HulkbusterCrate {
 		if (!slot.inOrbit) {
 			return recallDown(player, slot);
 		}
-		if (airborne) {
+		// v0.17.7 (user: "make the hulkbusters suit calling work similar to the micro-repeater calling animation"): on the ground
+		// too, the Veronica pod comes and the suit flies onto you in 12 parts (the drop crate is no longer the call)
+		if (airborne || com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS) {
 			return buildInAir(player, slot);
 		}
 		Vec3 ground = aim(player);
@@ -430,7 +432,8 @@ public final class HulkbusterCrate {
 						return ok;
 					}
 				}
-				String problem = HulkbusterCrateEntity.pickUp(lvl, player, s);
+				// v0.17.7 (user): a Veronica pod comes down and takes the empty suit away (was: a crate dropped round it)
+				String problem = com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callRecall(player, s) == null ? "busy" : null;
 				if (problem != null) {
 					refuse(player, problem);
 					return false;
