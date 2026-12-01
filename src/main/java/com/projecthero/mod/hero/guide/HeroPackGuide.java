@@ -1132,6 +1132,7 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.iron_man.comic");
 			para(lines, "projecthero.guide.iron_man.comic.body");
 			para(lines, "projecthero.guide.iron_man.comic.integrity");
+			para(lines, "projecthero.guide.iron_man.comic.armoury"); // v0.17.7 (user): the unified kit of the Mk 2, 3, 6, 7, 8, 9
 			// v0.14.21: the animated suit-up / platform / pod / suitcase
 			head(lines, "projecthero.guide.iron_man.suit_up");
 			para(lines, "projecthero.guide.iron_man.suit_up.body");

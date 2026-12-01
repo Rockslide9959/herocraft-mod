@@ -15991,5 +15991,6 @@
   "hud.projecthero.ironman.armoury.tag.imw_wrist_lasers": "LASER",
   "hud.projecthero.ironman.armoury.tag.imw_shoulder_rockets": "ROCKET",
   "hud.projecthero.ironman.armoury.tag.imw_pressure_burst": "PRESS",
-  "hud.projecthero.ironman.armoury.tag.imw_blades": "BLADES"
+  "hud.projecthero.ironman.armoury.tag.imw_blades": "BLADES",
+  "projecthero.guide.iron_man.comic.armoury": "THE SHARED KIT (Mk 2, Mk 3, Mk 6, Mk 7, Mk 8, Mk 9): every one of these suits fights the same way, with its own numbers. Tap R for a Repulsor Blast; hold R to charge both palms and fire them together (great knockback). Shift+R fires a 10-shot Repulsor Blast Barrage on its own (the Mk 2 flashes its palms instead). Z fires the Arm Rocket, which breaks blocks. Shift+Z is the Unibeam: a cone on the Mk 2, an 8 s beam on the Mk 3, and from the Mk 6 up a held beam that fills the heat vent (10 s to full, vents 4 a second, locked at 100 until it is all vented). Shift + hold V opens the weapon wheel; V uses the weapon you picked, and a quick Shift + V is its second use."
 }

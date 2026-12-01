@@ -1367,6 +1367,33 @@ public final class IronManArmoury {
 		}
 	}
 
+	/**
+	 * Gametests: game time does not move inside one test body, so this shifts every running timer {@code ticks} into the past (as if
+	 * that much time went by); call it before each {@link #tickForTests}.
+	 */
+	public static void ageForTests(ServerPlayer p, int ticks) {
+		S s = peek(p);
+		if (s == null) {
+			return;
+		}
+		s.rDownAt -= ticks;
+		s.chargeStart -= ticks;
+		s.barrageNext -= ticks;
+		s.ubStart -= ticks;
+		s.ubFireStart -= ticks;
+		s.lasersStart -= ticks;
+		s.shieldHitAt -= ticks;
+		if (s.wheelDownAt >= 0L) {
+			s.wheelDownAt -= ticks;
+		}
+		if (s.tapStart != 0L) {
+			s.tapStart -= ticks;
+		}
+		if (s.shieldBrokenUntil != 0L) {
+			s.shieldBrokenUntil -= ticks;
+		}
+	}
+
 	/** Gametests: did the last Shift + V hold open the wheel (true until the next Shift + V press)? */
 	public static boolean wheelOpened(ServerPlayer p) {
 		S s = peek(p);

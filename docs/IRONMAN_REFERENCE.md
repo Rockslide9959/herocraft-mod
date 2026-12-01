@@ -4673,3 +4673,105 @@ brace-or-sentry test removed), `IronManSentryV0159GameTests` (Sentry by Shift + 
   first version -- step-off 24 (walk 14), arrival gap 5, latch 3, unfold 15, visible flight 10 + 0.5 / block in 14..30 -- and the
   fold-flat at the burst is 7 ticks. Everything else from round 2 stays (picker, sentry calls, distance cost, the unseen far travel
   0.45 ticks / block and its ETA). A suit next to you is about 5-6 s again.
+
+## v0.17.7 -- the unified Iron Man kit (Mk 2, 3, 6, 7, 8, 9) (user)
+
+User: "i want them all to do similar things like have the same repulsor capabilities, shoot missiles or some kind of projectile and
+then have the same unibeam functionality. Iron Man missiles should destroy blocks" -- with a per-suit spec for the Mk 2 / 3 / 6 / 7
+and "do this kind of thing for the mark 8 and 9 ... mark 8 should have the same weapons as mark 6 and mark 9 should have the same
+weapons as mark 7 except for the blades". Tiers: Mk 2 < Mk 3 < Mk 8 < Mk 6 < Mk 9 < Mk 7.
+
+**Code.** One shared kit, not copies: `ability/era1/ArmourySpec` (every number, one `Spec` row per suit, move ids
+`<prefix>_repulsor / _charged / _barrage / _arm_rocket / _unibeam / _weapon / _wheel`, prefixes im2 im3 im6 im7 im8 im9, wheel weapons
+`imw_*`), `IronManArmoury` (runtime: one UUID map, `ServerStateReset`, logout), `ArmouryMelee` (the new G / Shift+G moves). Kit rows:
+`IronManComicKit.armouryR / armouryZ / armouryV` + `armouryWeapons()`. R, Shift+Z, V and Shift+V check and pay their own cooldown /
+energy (`IronManArmoury.selfManaged`: the router skips its checks and the handler reports false). Client: `IronManArmouryClient` (the
+shield bubble), `IronManWeaponWheelScreen.armoury(suit)` (payload `armoury:<suit>`), `IronManHud` (rows + cell tags).
+
+### Shared keys
+
+| Key | Move | Rule |
+|---|---|---|
+| R (tap) | Repulsor Blast | a press under 0.3 s (`CHARGE_THRESHOLD_TICKS` 6) fires one blast from the next palm (alternating, `RepulsorArm`); its own cooldown |
+| hold R | Charged Repulsor Blast | past 0.3 s (with the charge ready and the energy) both palms charge; full in 1 s (`CHARGE_FULL_TICKS`; early = 50-100%), auto-fires after 3 s; the release fires BOTH palms at once, per-arm damage each, each bolt pierces 2, knockback 2.4 + lift 0.45 ("great knockback") |
+| Shift+R | Repulsor Blast Barrage | 10 shots on its own (not held), one every 3 ticks, alternating palms, 2.5 deg spread. Mk 2: Repulsor Flash (mine: 6 in an 8-block cone, Blindness + Slowness 2.5 s, mobs lose you, cd 6 s) |
+| Z | Arm Rocket | the Mk I rocket's exact blast: damage to the struck mob, half within 3 blocks; **breaks blocks** (power 2.2) only with mobGriefing + the mod's terrain switch, never in spawn protection; cd 6 s |
+| Shift+Z | Unibeam | always a 1 s charge first. Mk 2 CONE (14 blocks, 28 deg); Mk 3 TIMED (8 s, follows the aim); Mk 6 / 7 / 8 / 9 VENTED (held) |
+| V | Use Weapon | the wheel pick (HOLD: held weapons get the release) |
+| Shift + hold V | Weapon Wheel | held 6 ticks opens the wheel (`armoury:<suit>`); a quicker Shift + V tap = the weapon's second use (Magnetism pull, Pressure Burst barrage, Blade Whirl; others: a hint) |
+
+**Heat vent** (VENTED Unibeam + Wrist Lasers): 0-100, the Unibeam fills 10 / s (10 s straight to full), lasers 6 / s; vents 4 / s
+while neither fires; at 100 both stop and everything on the bar is locked until it is back to 0 (25 s from full); letting go of the
+Unibeam = 3 s cooldown. Damage tick = 0.5 s for every sustained Unibeam (Mk 3's "12 a second" = 6 a tick). `BeamClash.report` every
+live tick (Unibeam, lasers); the beams are the existing kinds, hidden in a clash by their renderers.
+
+### Per-suit numbers (bold = the user's)
+
+| | Mk 2 | Mk 3 | Mk 8 | Mk 6 | Mk 9 | Mk 7 |
+|---|---|---|---|---|---|---|
+| Repulsor (cd) | 12 (1 s) | 12 (1 s) | 13 (0.75) | 14 (0.75) | 15 (0.75) | 17 (0.75) |
+| Barrage per shot | -- | **7** | 8 | **9** | 10.5 | **12** |
+| Charged per arm | **14** | **14** | 15 | **16** | 17.5 | **19** |
+| Charged cd | 6 s | 5 s | 4 s | 3 s | 3 s | 3 s |
+| Arm Rocket (cd **6 s**) | **16** | **16** | 17 | **18** | 19 | **20** |
+| Unibeam | **50 cone, cd 16 s** | **12 / s for 8 s**, cd 20 s | 13 / tick | **14 / tick** | 15.5 / tick | **17 / tick** |
+| Shield durability | -- | 60 | 80 | 90 | 110 | 120 |
+| Wrist Lasers / pulse | -- | -- | 5 | 6 | 7 | 8 |
+| Shoulder Rocket each | -- | -- | 7 | 8 | 9 | 10 |
+| Pressure Burst | -- | -- | -- | -- | 14 | 15 |
+
+Wheels: Mk 2 **Magnetism, Chest Searchlight, Image Reproducer**; Mk 3 **Oil Slick, Tractor Beam, Power Tap, Chest Searchlight, Energy
+Shield**; Mk 6 = Mk 8 **+ Wrist Lasers, Shoulder Rockets**; Mk 7 **+ Pressure Burst, Blades**; Mk 9 = the Mk 7's minus the blades.
+
+### Wheel weapons (my designs where the user left it open)
+
+* **Magnetism** (Mk 2): V = the Mk II's Reverse Magnetism (10 within its radius, everything thrown back, projectiles turned for a
+  moment; cd 10 s, 20 energy); Shift + V tap = Magnetic Pull (cd 6 s, 8 energy).
+* **Chest Searchlight**: the Mk II lamp (`EraOneMk2State`, now any armoury suit), toggle, 1 energy / s; what it holds on glows, loses
+  you and now also gets Blindness + Slowness 2 s.
+* **Image Reproducer** (Mk 2): 3 clones (`IronManHoloDecoyEntity.STYLE_MK2`, drawn in the Mk 2 suit skin, nearly solid) ahead and to
+  either side; hostiles go for them; they fizzle after 10 s (hits pass through them with a spark); cd 15 s.
+* **Oil Slick**: the Mk III spray on the shared oil reserve (other suits tick it from `IronManArmoury`); the Oil Meter shows on every
+  suit that has it.
+* **Tractor Beam**: the shared Mk IV beam (`EraOneMk4Moves.tractorKey`, 4 energy / s, struggle-out, scroll distance), cd 10 s.
+* **Power Tap**: channel 3 s standing still: redstone power within 4 = +40% reactor; else the mob you aim at within 8 is drained (4
+  every 0.5 s, slowed, +5% reactor a pulse); else +10% from the air. Works browned out; cd 20 s from the end.
+* **Energy Shield**: a Nova-style `ForceBubble` (`IronManArmoury.SHIELD_STYLE`, arc-reactor cyan) toggled with V: 10 energy to raise,
+  3 / s up. It stops every projectile and blow struck in person off its own durability (table); after 3 s without a hit it refills 8%
+  of max a second (up or down). Broken = down for 12 s, then back full. The bubble cracks / reddens with its durability (the shared
+  renderer's integrity). HUD: SHIELD row (or "Shield down" + seconds).
+* **Wrist Lasers**: held twin lasers (the Mk VI's), a pulse every 5 ticks, 8 energy / s, on the heat vent.
+* **Shoulder Rockets**: 4 homing rockets from the shoulders (the Mk VI's volley) that now **break blocks** (exact blast, radius 1.8);
+  cd 6 s, 15 energy.
+* **Pressure Burst** (Mk 7 / Mk 9): the Centurion's pressor cone (7 blocks, 40 deg, knock 2.6), cd 5 s; Shift + V tap = the Pulse
+  Barrage (cd 10 s, 30 energy).
+* **Blades** (Mk 7): V deploys / retracts the Centurion blades (15 energy, 1.5 / s); Shift + V tap or right-click = the Blade Whirl.
+
+### Per-suit keys after the change
+
+| Suit | G / Shift+G | X / Shift+X | C (tap / hold / Shift + hold) |
+|---|---|---|---|
+| Mk 2 | Golden Uppercut / Skate Charge (kept) | Boot Jets / Magnetic Swing + hold Jet Skates (kept) | Ground Pound / Overload / eject (kept) |
+| Mk 3 | Servo Punch / Dive Strike (kept) | Jet Boost / Hover Strike (kept) | Turbo Ram / Overload / attache (kept) |
+| Mk 6 | **Repulsor Haymaker** (lunge + punch 18, cd 2 s) / Laser Slice 20 | Jet Dash / Repulsor Vault (kept) | Turbo Ram / Overload / picker (kept) |
+| Mk 7 | **Pulse Fist** (lunge, 24 + 8 splash r 3, cd 2 s) / **Centurion Shockwave** (26 within 6, cd 7 s) | Afterburner Dash / Chameleon (kept) | **Energy Redirect** (the combat ability) / Overload / Sentry |
+| Mk 8 | **Graviton Punch** (16, Levitation 1.5 s + slow fall, bosses just hit) / Solar Flare (now 18, cd 8 s) | Thruster Dash / Meteor Dive (kept) | Zero-G Field / Overload / Sentry (kept) |
+| Mk 9 | Magma Fist (now 21) / Hellfire Nova (now always usable: 1 s tornado, 23 + 0.3 x Heat within 6, x1.5 White-Hot, cd 8 s) | Afterburner / Eruption Leap (kept) | **Heat Dump** (tap; cd 8 s) / Overload / Sentry |
+
+Mk 9 identity: the repulsors burn (4 s fire) and add 4 Heat, the Charged Repulsor 8; White-Hot multiplies the repulsor damage too; fire
+immunity, Lava Diving, Heat Shield unchanged. Mk 8 identity: Solar Cells, life support, Radiation Shielding, Escape Velocity unchanged.
+
+**Removed** (unregistered, out of every kit, name / description keys deleted): Mk 2 old Repulsor / Charged Repulsor, Searchlight,
+Image Reproducer, Magnetic Pull, Reverse Magnetism as keys (now wheel weapons); Mk 3 Repulsor, held Barrage, Oil Slick / Unibeam /
+Tractor / Power Tap as keys; Mk 6 Repulsor, Charged, Wrist Lasers (key), Unibeam (6 s overheat), Overcharge, Mini Rockets (key),
+Targeting; Mk 7 Repulsor, Pulse Bolt, Tri-Beam, Energy Redirect (as Shift+G), Pressor / Pulse Barrage keys, module V / cycle, shield
+block / bash, tractor module; Mk 8 Repulsor, Solar Lance, Unibeam, Z weapon + Supernova, Gravity Tether, the seven-weapon Space wheel;
+Mk 9 Fire Blast, Inferno Stream, Molten Lash, Magma Bomb, Thermal Siphon, Heat Dump (as Shift+V). Their private code is still in the old
+classes where the sentries share it; it is unreachable from keys.
+
+**HUD:** rows VENT / Venting, SHIELD / Shield down, CHARGE, UNIBEAM (`hud.projecthero.vanilla.ironman.armoury.*`); the V cell shows the
+wheel weapon's icon, name and a short tag (`hud.projecthero.ironman.armoury.tag.*`), lit while it runs; R lit while charging, Shift+Z
+while the Unibeam charges / fires, Z washed red + VENT while locked. **I page / Guidebook:** hold-R line under R, the wheel weapons
+under V, the C taps; Guidebook paragraph `projecthero.guide.iron_man.comic.armoury`. **JEI:** the Mk VI / VII / VIII / IX info pages.
+
+**Tests:** `IronManUnifiedKitGameTests`.
