@@ -957,10 +957,20 @@ public final class Hulk {
 			}
 			// v0.17.7 (user): "give the hulk resistance 1 while transformed" -- a short, quiet refresh, so it lapses on its own within
 			// 2 s of changing back; a stronger Resistance from elsewhere is left alone
+			// v0.17.7 (user): Resistance II while Enraged (the angrier, the tougher), I below that
 			if (player.tickCount % 10 == 0) {
+				int resLevel = HulkConfig.rageTier(s.rage) == HulkConfig.TIER_ENRAGED
+						? HulkConfig.ENRAGED_RESISTANCE_LEVEL : HulkConfig.TRANSFORMED_RESISTANCE_LEVEL;
 				MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
-				if (res == null || (res.getAmplifier() <= HulkConfig.TRANSFORMED_RESISTANCE_LEVEL && res.getDuration() < 30)) {
-					player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, HulkConfig.TRANSFORMED_RESISTANCE_LEVEL, true, false, true));
+				// refresh ours when it is running low, or drop it to the new level as soon as he cools below Enraged;
+				// a stronger Resistance from elsewhere is left alone
+				boolean ours = res != null && res.isAmbient() && !res.isVisible() && res.getDuration() <= 40;
+				if (res == null || (res.getAmplifier() <= resLevel && res.getDuration() < 30)
+						|| (ours && res.getAmplifier() != resLevel)) {
+					if (ours && res.getAmplifier() > resLevel) {
+						player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+					}
+					player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, resLevel, true, false, true));
 				}
 			}
 			if (player.tickCount % 5 == 0) {
