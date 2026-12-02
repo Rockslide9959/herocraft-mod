@@ -116,14 +116,22 @@ public final class HulkbusterPlateSchedule {
 		return t >= POWER_FLICKER || t == 0 || t == 2 || t == 3;
 	}
 
-	/** v0.17.7 (user "make it look good with the player"): how high (blocks) the pilot is held up inside the suit during the build. */
-	public static final float PILOT_LIFT = 0.35f;
 	/**
-	 * v0.17.7 (user: "make the positioning for the head and torsos match up better so that the players entire body isnt inside the
-	 * hulkbuster torso"): the pilot is drawn this much bigger inside the suit (head in the helmet, chest in the chest cavity, legs down
-	 * into the hips and thighs) -- lifted {@link #PILOT_LIFT}: feet 0.35, hips ~1.3, shoulders ~2.2, head 2.2-2.8 (the helmet 2.25-2.9).
+	 * v0.17.7 round 9 (user: never grow the player model): the pilot is drawn at their own size inside the suit -- placed by
+	 * {@link #PILOT_LIFT} alone. (Was 1.3; kept as a constant so the build, the climb and the camera share it.)
 	 */
-	public static final float PILOT_SCALE = 1.3f;
+	public static final float PILOT_SCALE = 1.0f;
+	/** Top of the Hulkbuster's torso (blocks above its feet): the chest bone's outer shell tops out at 36.6 model px. */
+	public static final float SUIT_CHEST_TOP = 36.6f / 16f;
+	/** The player's neck (top of the body box) above their feet at scale 1 (blocks): 1.501 model units x the player renderer's 0.9375. */
+	public static final float PILOT_NECK = 1.501f * 0.9375f;
+	/**
+	 * v0.17.7 round 9 (user: "match up the top of the torso with the top of the hulkbuster torso so that the players head is coming out
+	 * of the top of the torso"): how high (blocks) the pilot is held up inside the suit during the build -- so the scaled pilot's neck
+	 * sits on the top of the suit's torso ({@link #SUIT_CHEST_TOP}, a hair above so the head's underside never fights the chest's cap).
+	 * 0.885: feet 0.89, hips 1.59 (the suit's chest 1.09-2.29), neck 2.293, head top 2.76 (inside the 2.22-3.03 helmet), eyes 2.51.
+	 */
+	public static final float PILOT_LIFT = SUIT_CHEST_TOP + 0.005f - PILOT_NECK * PILOT_SCALE;
 	/** When the pod lifts the pilot into place (ticks): from {@link #LIFT_START}, over {@link #LIFT_TICKS}. */
 	public static final float LIFT_START = 8f, LIFT_TICKS = 18f;
 

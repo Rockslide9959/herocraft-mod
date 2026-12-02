@@ -117,11 +117,12 @@ public final class IronManItems {
 	 */
 	public static Item SUIT_CRATE;
 	// v0.15.1: Tony Stark's tinted glasses -- worn in the Stark Gear slot (Sneak + N), see ironman.gear.StarkGear
-	public static final Item STARK_GLASSES = register("stark_glasses", new com.projecthero.mod.ironman.gear.StarkGlassesItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+	// v0.17.7 (user): retired -- old saves only, each turns into the Micro-Repeaters (gear.RetiredGearItem); no recipe, no tab, not in JEI
+	public static final Item STARK_GLASSES = register("stark_glasses", new com.projecthero.mod.ironman.gear.RetiredGearItem(
+			new Item.Properties().stacksTo(1)));
 	// v0.15.4: the Mark 7's Colantotte Bracelets -- from a Suit Platform holding a Mark 7, see ironman.gear.ColantotteBracelets
 	public static final Item COLANTOTTE_BRACELETS = register("colantotte_bracelets",
-			new com.projecthero.mod.ironman.gear.ColantotteBraceletsItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+			new com.projecthero.mod.ironman.gear.RetiredGearItem(new Item.Properties().stacksTo(1)));
 	// v0.17.7 (user): the Subdermal Micro-Repeaters -- Stark Gear slot, call a Mk VI+ suit that builds on in twelve parts
 	public static final Item MICRO_REPEATERS = register("micro_repeaters",
 			new com.projecthero.mod.ironman.gear.MicroRepeatersItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
@@ -285,7 +286,8 @@ public final class IronManItems {
 
 	/** v0.17.7: the retired portable-form items (old saves only; kept out of JEI). */
 	public static Item[] retiredFormItems() {
-		return new Item[] { RETIRED_MK6_BRIEFCASE, RETIRED_MK7_BACKPACK, RETIRED_MK8_THRUSTER_PACK, RETIRED_MK9_HEAT_CASE };
+		return new Item[] { RETIRED_MK6_BRIEFCASE, RETIRED_MK7_BACKPACK, RETIRED_MK8_THRUSTER_PACK, RETIRED_MK9_HEAT_CASE,
+				STARK_GLASSES, COLANTOTTE_BRACELETS }; // v0.17.7: + the retired Stark Gear
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
@@ -298,8 +300,6 @@ public final class IronManItems {
 		output.accept(HULKBUSTER_UPLINK); // v0.16.7 (user) Era II
 		output.accept(SUIT_CRATE); // v0.16.7
 		output.accept(STARK_ATTACHE); // v0.17.7 (user): the Mk III's fold case (an empty one from here holds nothing)
-		output.accept(STARK_GLASSES); // v0.15.1
-		output.accept(COLANTOTTE_BRACELETS); // v0.15.4
 		output.accept(MICRO_REPEATERS); // v0.17.7
 
 		output.accept(BLANK_BLUEPRINT);

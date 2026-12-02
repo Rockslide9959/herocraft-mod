@@ -95,11 +95,9 @@ public final class IronManSuitCall {
 		// v0.15.15, explicit user request: unsuited, the picker is the Stark Glasses' -- it opens only with them on (no
 		// glasses: silent, like every other refused call since v0.15.7) and lists only what the glasses can call, the Mark
 		// 8 and later (StarkGear.GLASSES_MIN_MARK); lower marks are no longer listed greyed out
-		if (!com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)) {
-			return;
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			openRepeaterMenu(player); // v0.17.7 (user): the Micro-Repeaters are the only call gear
 		}
-		List<IronManSuitListPayload.Option> options = new ArrayList<>(glassesOptions(player));
-		ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
 	}
 
 	/**
@@ -109,7 +107,7 @@ public final class IronManSuitCall {
 	 */
 	public static List<IronManSuitListPayload.Option> glassesOptions(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> out = new ArrayList<>();
-		if (!com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)) {
+		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			return out;
 		}
 		for (IronManSuitListPayload.Option o : gather(player)) {
@@ -126,20 +124,19 @@ public final class IronManSuitCall {
 	}
 
 	/**
-	 * v0.15.15, explicit user request: C with no suit on. Plain C calls the Mark 7 with the Colantotte Bracelets on, else
-	 * puts on a suit carried in the pack; failing that (or on Sneak+C) the call picker opens -- but only with the Stark
-	 * Glasses on. Without them nothing happens (silent, v0.15.7).
+	 * v0.15.15, explicit user request: C with no suit on. v0.17.7 (user): with the Subdermal Micro-Repeaters worn they own C /
+	 * Shift+C ({@link #repeaterKey}); without them plain C calls the Hulkbuster's crate or puts on a suit carried in the pack, and
+	 * nothing is ever called (silent, v0.15.7).
 	 */
 	public static void unsuitedC(ServerPlayer player) {
 		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
 		if (repeaterKey(player)) {
 			return; // v0.17.7 (user): the Micro-Repeaters own unsuited C / Shift+C
 		}
-		if (!player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || braceletCall(player) || autoEquipInventorySuit(player))) {
-			return;
-		}
-		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)) {
-			openMenu(player);
+		if (!player.isShiftKeyDown()) {
+			if (!PortableDeploy.deployFromC(player)) {
+				autoEquipInventorySuit(player);
+			}
 		}
 	}
 
@@ -410,8 +407,8 @@ public final class IronManSuitCall {
 		suits.sort(java.util.Comparator.comparingInt(IronManSuit::progressionIndex)); // v0.16.7: the Era I order
 		for (IronManSuit suit : suits) {
 			String suitId = suit.id();
-			if (suit.eraOne()) {
-				continue; // v0.16.7 (user): an Era I suit is never called or put on by C -- only a Stark Gantry fits it
+			if (suit.eraOne() && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+				continue; // v0.16.7 (user): an Era I suit is Gantry-only -- v0.17.7 (user): unless the Micro-Repeaters call it
 			}
 
 			// fully in the inventory?
@@ -678,7 +675,7 @@ public final class IronManSuitCall {
 	 * the pod flies twice as fast, a far platform's travel wait is halved, and the suit goes on with the quick wrap-on.
 	 */
 	public static boolean fastCall(ServerPlayer player, IronManSuit suit) {
-		return IronManSuitUpManager.braceletSuitUp(player, suit) && suit.summonType() == SummonType.TRACKING_POD;
+		return false; // v0.17.7 (user): the bracelets are gone
 	}
 
 	/** v0.15.6: fallen at least this far (blocks) counts as "falling" for the suit-call speed-up. */
@@ -785,7 +782,8 @@ public final class IronManSuitCall {
 		//    the platform until it actually launches, so a restart mid-wait loses nothing.
 		Optional<StarkPlatformRegistry.Entry> entry =
 				registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
-		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)) {
+		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)
+				&& !com.projecthero.mod.ironman.gear.StarkGear.plainCallForTests(player)) {
 			// v0.17.7 (user): the Micro-Repeaters own the travel time (by distance, in their timetable) -- load the platform now
 			IronManSuitPlatformBlockEntity far = IronManChunkTickets.loadPlatform(level, entry.get().blockPos());
 			if (far != null && MicroRepeaterCall.applies(player, suit, far)) {
@@ -802,9 +800,6 @@ public final class IronManSuitCall {
 			int delay = (int) Math.max(60, Math.min(600, dist * 0.6)); // 3 s .. 30 s of travel
 			if (TonyStark.phoenixEmergency(player)) {
 				delay = PHOENIX_DELAY; // v0.14.29: an emergency recall does not make a dying player wait 30 s
-			}
-			if (fastCall(player, suit)) {
-				delay /= 2; // v0.15.4: the Colantotte Bracelets bring the Mark 7 in twice as fast
 			}
 			PENDING.put(player.getUUID(), new PendingCall(suitId,
 					net.minecraft.core.GlobalPos.of(level.dimension(), entry.get().blockPos()), delay));
@@ -887,14 +882,10 @@ public final class IronManSuitCall {
 		int stagger = falling ? LAUNCH_STAGGER / 2 : LAUNCH_STAGGER;
 		if (launched > 0 && suit.summonType() == SummonType.TRACKING_POD) {
 			// Mark VII: one delivery pod carries the whole set and fires the pieces out at its owner
-			boolean fast = fastCall(player, suit); // v0.15.4: the Colantotte Bracelets
+			boolean fast = false; // v0.17.7: the Colantotte Bracelets (the fast pod) are gone
 			com.projecthero.mod.ironman.entity.IronManDeliveryPodEntity.spawn(level, player, taken,
 					straightFromPlatform ? origin : null, fast).falling(falling);
 			arrival = com.projecthero.mod.ironman.entity.IronManDeliveryPodEntity.ticksToLastPiece(launched, fast) + 30;
-			if (fast) {
-				// v0.15.6: the bracelets are spent on the call -- the pair is gone (claim a new one from the platform)
-				com.projecthero.mod.ironman.gear.ColantotteBracelets.consume(player);
-			}
 		} else {
 			for (int i = 0; i < taken.size(); i++) {
 				Vec3 from;
@@ -1006,9 +997,7 @@ public final class IronManSuitCall {
 	public static List<IronManSuitListPayload.Option> repeaterOptions(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> out = new ArrayList<>();
 		for (IronManSuitListPayload.Option o : gather(player)) {
-			if (MicroRepeaterCall.callable(o.suitId()) || o.source() == IronManSuitListPayload.SOURCE_INVENTORY) {
-				out.add(o);
-			}
+			out.add(o); // v0.17.7 (user): the Micro-Repeaters call every suit
 		}
 		java.util.Set<String> seen = new java.util.HashSet<>();
 		for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : MicroRepeaterCall.sentries(player)) {
@@ -1031,13 +1020,6 @@ public final class IronManSuitCall {
 			return;
 		}
 		ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
-	}
-
-	public static boolean braceletCall(ServerPlayer player) {
-		if (!com.projecthero.mod.ironman.gear.StarkGear.hasBracelets(player)) {
-			return false;
-		}
-		return commandCall(player, IronManSuitUpManager.BRACELET_SUIT);
 	}
 
 	public static boolean commandCall(ServerPlayer player, String suitId) {

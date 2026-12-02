@@ -443,20 +443,14 @@ public final class IronManVisorHud {
 		}
 	}
 
-	/** v0.17.7 (user): one box per piece -- {x, y, w, h} in 2 px cells, front view (back = the band behind the chest's top). */
+	/** v0.17.7 (user): one box per piece (head, torso, left arm, right arm, left leg, right leg) -- {x, y, w, h} in 2 px cells, front view. */
 	private static final int[][] PIECE_BOX = {
-			{ 3, 4, 4, 4 }, // chest
-			{ 3, 3, 4, 1 }, // back (the collar band above the chest)
-			{ 1, 4, 2, 2 }, // right shoulder (screen left)
-			{ 7, 4, 2, 2 }, // left shoulder
-			{ 1, 6, 2, 3 }, // right gauntlet
-			{ 7, 6, 2, 3 }, // left gauntlet
-			{ 3, 8, 2, 3 }, // right hip
-			{ 5, 8, 2, 3 }, // left hip
-			{ 3, 11, 2, 3 }, // right boot
-			{ 5, 11, 2, 3 }, // left boot
-			{ 4, 0, 2, 2 }, // helmet
-			{ 4, 2, 2, 1 } }; // faceplate
+			{ 4, 0, 2, 3 }, // head
+			{ 3, 3, 4, 5 }, // torso
+			{ 7, 3, 2, 6 }, // left arm (screen right)
+			{ 1, 3, 2, 6 }, // right arm (screen left)
+			{ 5, 8, 2, 6 }, // left leg
+			{ 3, 8, 2, 6 } }; // right leg
 
 	/** v0.17.7 (user): "a diagram showing the different limbs, by default theyre blue ... when they get destroyed they become red". */
 	private static void hulkbusterDiagram(GuiGraphics g, Player player, int x, int y, long now) {

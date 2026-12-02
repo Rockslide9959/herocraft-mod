@@ -65,7 +65,8 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+V  Hydraulic Brace    plant the feet: 70% less damage for 5 s, no knockback
  *   C tap    Chest Mega-Beam    the ultimate: a long, thick chest beam that sweeps right to left (BeamClash)
  *   hold C   Reactor Overload   held 1 s: the next hit x2 (the shared Era I overload)
- *   Shift + hold C              Sentry Mode ({@link SentryShiftC})
+ *   Shift+C  Palm Shockwave     both palms slam together: a 7-block cone shockwave, 22 damage, knockback, slowed 2 s
+ *   Shift + hold C   Climb out   held 0.9 s (a HUD fill): the back opens and you climb out, the suit left standing ({@link SentryShiftC})
  * </pre>
  * A missing arm takes that side's blows away (the move fires from the other side, two-fisted moves at
  * {@link HulkbusterParts#ONE_ARM_FACTOR}); a missing helmet means no lock-on (the beam / missiles wander). Running state is static
@@ -226,6 +227,20 @@ public final class EraTwoHulkbusterMoves {
 	public static final int OVERLOAD_HOLD_TICKS = 20;
 	public static final int OVERLOAD_COOLDOWN_TICKS = 20 * 20;
 	public static final float OVERLOAD_ENERGY = 60f;
+
+	// ------------------------------------------------------------------ Shift+C: Palm Shockwave (Shift + hold C = climb out)
+	/** v0.17.7 (user: "Give shift+C an ability and make shift+holdC the climb out move"): both palms slam together forward. */
+	public static final String CLAP_ID = "hbm_palm_shockwave";
+	public static final float CLAP_DAMAGE = 22f;
+	public static final double CLAP_RANGE = 7.0;
+	/** Half the cone's angle (degrees). */
+	public static final double CLAP_HALF_ANGLE = 35.0;
+	public static final double CLAP_SHOVE = 1.8, CLAP_LIFT = 0.35;
+	public static final int CLAP_SLOW_TICKS = 40;
+	/** The palms meet this many ticks into the pose. */
+	public static final int CLAP_HIT = 5;
+	public static final int CLAP_COOLDOWN_TICKS = 12 * 20;
+	public static final float CLAP_ENERGY = 30f;
 
 	// ------------------------------------------------------------------ walking
 	/** A heavy stomp every this many blocks walked: block dust round the foot and a thud. */
@@ -847,6 +862,73 @@ public final class EraTwoHulkbusterMoves {
 		if (!st.isAir()) {
 			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), c.x, c.y + 0.1, c.z, 40, radius * 0.4, 0.1, radius * 0.4, 0.15);
 		}
+	}
+
+	// ================================================================== Shift+C
+
+	/** Shift+C (a tap -- a hold climbs out, {@link SentryShiftC}): the Palm Shockwave. Needs both arms. */
+	public static boolean palmShockwave(ServerPlayer p) {
+		if (!working(p)) {
+			return false;
+		}
+		String block = HulkbusterParts.blockedBy(CANNON_ID, HulkbusterParts.of(p)); // two palms, like the Palm Cannon
+		if (block != null) {
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_part.offline_" + block), true);
+			return false;
+		}
+		if (!cooledDown(p, CLAP_ID)) {
+			return false;
+		}
+		if (IronManEnergy.energy(p, SUIT) < CLAP_ENERGY) {
+			return false;
+		}
+		IronManEnergy.addEnergy(p, SUIT, -CLAP_ENERGY);
+		cooldown(p, CLAP_ID, CLAP_COOLDOWN_TICKS);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HBM_CANNON_FIRE, IronManAbilityFx.HBM_CANNON_FIRE_TICKS);
+		IronManSounds.play(p, IronManSounds.SERVO, 1.0f, 0.6f);
+		EraOneMk34Access.later(p, CLAP_HIT, w -> {
+			if (wearing(w)) {
+				palmShockwaveHit(w);
+			}
+		});
+		return true;
+	}
+
+	/** The shockwave now: everything in the cone in front takes {@link #CLAP_DAMAGE}, is thrown back and slowed. Public for the tests. */
+	public static int palmShockwaveHit(ServerPlayer p) {
+		ServerLevel level = EraOneMk34Access.level(p);
+		Vec3 dir = flatLook(p);
+		Vec3 c = p.position().add(0, 1.6, 0).add(dir.scale(1.2));
+		double cos = Math.cos(Math.toRadians(CLAP_HALF_ANGLE));
+		int n = 0;
+		for (LivingEntity e : EraOneMk34Access.around(p, p.position().add(0, 1.0, 0), CLAP_RANGE)) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(p.position().add(0, 1.0, 0));
+			Vec3 flat = to.multiply(1, 0, 1);
+			if (flat.lengthSqr() > 1.0e-4 && flat.normalize().dot(dir) < cos) {
+				continue;
+			}
+			if (EraOneMk34Access.hit(p, e, CLAP_DAMAGE)) {
+				n++;
+			}
+			e.setDeltaMovement(e.getDeltaMovement().multiply(0.2, 0, 0.2).add(dir.scale(CLAP_SHOVE)).add(0, CLAP_LIFT, 0));
+			e.hurtMarked = true;
+			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, CLAP_SLOW_TICKS, 1));
+		}
+		// the clap: a white flash between the palms, a cone of air rolling out
+		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.SONIC_BOOM, c.x + dir.x * 1.5, c.y, c.z + dir.z * 1.5, 1, 0, 0, 0, 0);
+		Vec3 side = new Vec3(-dir.z, 0, dir.x);
+		for (double d = 1.5; d <= CLAP_RANGE; d += 1.25) {
+			double half = d * Math.tan(Math.toRadians(CLAP_HALF_ANGLE));
+			for (double o = -half; o <= half; o += 0.8) {
+				Vec3 at = c.add(dir.scale(d)).add(side.scale(o)).add(0, -0.6, 0);
+				level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 1, 0.05, 0.25, 0.05, 0.02);
+			}
+		}
+		EraOneMk34Access.soundAt(level, c, SoundEvents.GENERIC_EXPLODE, 0.9f, 1.4f);
+		EraOneMk34Access.soundAt(level, c, SoundEvents.ANVIL_LAND, 1.0f, 0.5f);
+		EraOneMk34Access.soundAt(level, c, SoundEvents.WARDEN_SONIC_BOOM, 0.5f, 1.6f);
+		return n;
 	}
 
 	// ================================================================== Shift+Z

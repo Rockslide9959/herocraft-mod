@@ -4629,6 +4629,32 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 - A full-integrity tick (the Suit Platform) clears every piece.
 - Tests: `IronManHulkbusterMovesetGameTests` (piece every 5%, piece takes its part down, eject at 2.5 s with the pod destroyed, the 55% cap, field repair).
 
+### Round 9 -- six pieces, a visible eject, a flickering HUD, the Uplink HUD line (user)
+
+- **Six pieces = the six parts** (`HulkbusterParts.PIECES = COUNT`, `partOf(k) = k`): head, torso, left/right arm, left/right leg. Every 5% lost breaks one;
+  all six are gone at 70% and the rest is integrity down to 0. `HULKBUSTER_PIECES` now carries a marker bit (`SIX` = 1 << 30; bits 0-5 destroyed, 12-17 ejected);
+  a value without it is an old 12-piece mask and is mapped onto the parts on read.
+- **Eject always shows:** the bone map (`HulkbusterPartRender.piecesOfBone`) now hides the whole limb (an old shoulder-only or helmet-only eject left most
+  of the limb on, so it looked like nothing came off), and the debris wears the wrecked texture (`HulkbusterDebrisRenderer.getTextureLocation`).
+- **Head destroyed = the HUD flickers** (`HudGlitch`: ~38% cut slots of 90 ms, a longer drop-out every few seconds, sideways tear, scanlines, static bars).
+  The "stuck HUD" came from `randomDestroyed` preferring pieces still on the suit: a head blown off when its pod was shot down waited behind every other
+  destroyed piece. Ejected pieces now come first. The HUD reads the worn chestplate each frame, so it returns as soon as a head docks (relog/respawn too).
+- **Replacement pods bring the whole limb**: `HulkbusterCallSchedule.partLaunch(k, part)` launches every call piece of that part `GAP` apart from `PART_LAUNCH`
+  (the faceplate after the helmet builds); `partDone(part)` waits for the last.
+- **Uplink HUD line** (`client/gui/HulkbusterUplinkHud`): in any Iron Man suit (not the Hulkbuster) with a live Uplink in the pack, top right under the
+  status-effect icons: "Hulkbuster: ready to deploy" / "deployed"; once `HulkbusterOrbit.Slot.called` (set by `takeDown`, saved, a racked suit gets a new slot)
+  a second line with integrity % and pod squares. Data is stamped on the Uplink by `HulkbusterOrbit.hudView` (inventoryTick, once a second, only on change):
+  from orbit, the worn suit, or its Sentry within 128 blocks; else the last known.
+- **Ground call = the landing pod** (`HulkbusterCallSchedule.POD_CALL_ALWAYS = false`, `GROUND_POD_DELIVERY = true`): the Uplink on the ground sends
+  `HulkbusterPodEntity.MODE_DELIVER` (where you look, else 3.5 blocks in front); it opens on the standing unpowered suit and you right-click to climb in.
+  Only the air call builds the suit onto you. No player growth anywhere.
+- **Shift+C = Palm Shockwave** (`EraTwoHulkbusterMoves.CLAP_*`: cone 7 blocks / 35 deg half-angle, 22, shove 1.8, Slowness II 2 s, 12 s, 30 energy, both arms).
+  **Shift + hold C (0.9 s, `SentryShiftC.HB_CLIMB_HOLD_TICKS` 18) = climb out**, HUD fill from `IronManFoldHoldBar` ("CLIMB OUT OF THE HULKBUSTER").
+  The climb used to be skipped because the player still held Shift: vanilla drops a sneaking passenger next tick. `PlayerMixin#wantsToStopRiding` now
+  refuses while `IronManSentryEntity.holdsClimber` (climb out / in / wrap), so the whole animation plays.
+- Final layout: C tap Mega-Beam, hold C Reactor Overload, Shift+C Palm Shockwave, Shift + hold C climb out.
+- Tests: `IronManHulkbusterMovesetGameTests.sixPiecesOldTwelvePieceSavesAndEjectedFirst`, the piece tests at 6, Veronica uplink test checks the HUD stamps.
+
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
 
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
@@ -4854,4 +4880,44 @@ is falling then the gauntlets and boosts first so that the player can start flyi
   Repulsor Blast mid-call), `underwaterTheHelmetComesFirstForAir`, `startFallingMidCallAndTheRestRePlan`. Gametests can force a
   situation with `MicroRepeaterCall.forceSituation` (cleared by `ServerStateReset`).
 
+## v0.17.7 -- Stark Gear: the Micro-Repeaters only; the Stark Glasses and Colantotte Bracelets removed; a new Stark Gear screen (user)
+
+User: "for now only have the micro repeater implant please but make the stark gear screen better" -- then picked "Remove them".
+
+* **Removed:** the Stark Glasses (night vision, Mk 8+ calls, Phoenix) and the Colantotte Bracelets (Mk VIII-only fast pod call, used up,
+  issued by the platform): `StarkGlassesItem`, `ColantotteBraceletsItem`, `ColantotteBracelets`, `StarkGlassesLayer`,
+  `ColantotteBraceletsLayer` (+ its first-person hook), the glasses recipe, creative-tab entries, the HUD's "call Mk VIII" chip, the
+  picker's glasses / bracelets lines, `IronManSuitCall.braceletCall`, the fast pod (`fastCall` is always false, nothing is consumed),
+  `IronManSuitUpManager.braceletSuitUp` (always false, so the wrap-on is never chosen; its animation code is left in place), the
+  glasses' Night Vision (`IronManSuitTicker` keeps its own `isOptic`), the Guidebook "glasses" / "bracelets" sections, and their lang
+  keys one by one (34). `ModAttachments.COLANTOTTE_SERIAL` stays registered so old saves load cleanly.
+* **Migration** (`gear.RetiredGearItem`, the RetiredSuitFormItem pattern): the `stark_glasses` / `colantotte_bracelets` ids stay
+  registered as retired items (no recipe, no tab, hidden from JEI via `IronManItems.retiredFormItems`). Each one becomes a pair of
+  **Micro-Repeaters**, one for one -- in a player's inventory (main, armour, offhand), worn in the gear slot (`StarkGear.tick`), or the
+  moment it is picked up out of a container -- with "Old Stark gear swapped for Subdermal Micro-Repeaters". Chosen over a material
+  refund so nobody who could call a suit loses that.
+* **The Micro-Repeaters call every suit** (`StarkGear.canCall` = repeaters worn; `phoenixArmed` = repeaters worn): Mk VI and later as
+  the twelve-part flight (situational order), the Mk I to Mk V by the ordinary whole-suit delivery (couriers / pending travel), the
+  Hulkbuster by its orbital drop (its Uplink unchanged). This also lifts the Era I "Gantry only" rule for calls made with the repeaters
+  (`EraOneGantry.refuses`, `IronManSuitCall.gather`) -- the user asked for Mark 1 to 9. Without the repeaters nothing is called
+  (silently, as since v0.15.7); carried-suit C, platform / Gantry suit-ups and standing suits need no gear. Shift+C without them does
+  nothing. Gametests can tag a pair `StarkGear.TEST_PLAIN_CALL` to exercise the older deliveries (couriers, pod, travel wait) for a
+  Mk VI+ suit -- the shared helper `StarkGearV0177GameTests.wearRepeaters` does; `wearRealRepeaters` is the untagged pair.
+* **The new Stark Gear screen** (`StarkGearScreen`, layout `StarkGearLayout`, 312 x 230 -- fits a 320 x 240 GUI): a holographic console
+  in three panels over the inventory -- INFO (the hovered gear item, else the worn one: name, what it does, what it calls, Phoenix; the
+  empty-slot text says what is missing), BODY (a slowly turning model of you on a blue grid with moving scanlines and a hologram tint;
+  each gear slot sits on the body with a leader line to where it is worn -- `StarkGearLayout.BODY_SLOTS`, today only the IMPLANT at the
+  right forearm; more slots are more rows, the menu adds one slot per row), STATUS (live: Suit calling ON / OFF, Protocol Phoenix
+  ARMED / mm:ss / OFFLINE, Bound platforms, Suits ready to call, Hulkbuster Uplink CARRIED / NONE). The counts come from the server
+  (`StarkGear.StatusPayload` on opening and on every slot change; `StarkPlatformRegistry.countOwnedBy`). The side panels slide in over
+  0.3 s; the gold slot rim pulses; every line is wrapped or fitted.
+* **Text:** the I page / Guidebook lines that named the glasses now name the Micro-Repeaters (controls, screens, Phoenix, Sentry, remote
+  pilot, Mk VII / Mk VIII / Mk IX pages); the Micro-Repeaters guide, JEI page and tooltip say they call every suit and arm Phoenix.
+* **Tests:** new `StarkGearV0177GameTests` (only the implant fits the slot, old glasses / bracelets refunded in the pack, offhand and
+  slot, no recipe, kept out of JEI; nothing called and Phoenix offline without the implant; every suit callable with it; a Mk IV called
+  whole and worn; the Mk I called with it; the new screen's layout and text fit; the status rows follow the state). Removed
+  `StarkGlassesV0151GameTests`, `ColantotteBraceletsV0154GameTests`, `ColantotteBraceletsV0156GameTests`; the older call tests switched
+  to the shared helper; Mark 8 / Sentry / Mk VII-call / picker tests updated to the implant.
+* **Screenshots:** `docs/screenshots/v0177/stark_gear/` (GUI scale 2): `gear_opening` (panels sliding in), `gear_worn`, `gear_worn_turned`,
+  `gear_empty`.
 * **Mk IX pink-red energy** (user: "Make the mark 9s repulsor and energy stuff the same pink red as his repulsors"): `IronManArmoury.MK9_PINK` 0xFF5A6A (its Repulsor Blast bolt, beam kind 36). Mk IX-only beam kinds 38 (Charged Repulsor bolt), 39 (held Unibeam), 40 (held Wrist Lasers), drawn pink-red with a pale-pink core in `IronManAbilityVisuals`; the held two hide in a beam clash and report the pink to BeamClash. `SHIELD_STYLE_MK9` pink bubble (`IronManArmoury.shieldStyle(suit)`, both sides); pink charge sparks, Unibeam charge rings and laser hit dust; the shared Mk VI palm / chest / wrist rings follow the wearer (`IronManMk6Visuals`); HUD Shield / Charge / Unibeam rows and the lit V cell in the pink. Repulsors, the barrage and the sentry shots were already kind 36. Fire stays fire: Heat, White-Hot, the Nova, the heat-vent steam. Test `mk9EnergyIsItsRepulsorPinkRed`; stills `mk9_pink_*` in `docs/screenshots/v0177/im_unified/`.

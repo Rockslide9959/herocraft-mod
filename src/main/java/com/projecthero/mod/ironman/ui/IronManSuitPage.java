@@ -319,9 +319,13 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID),
 							stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID);
-					// v0.17.7 (user): Shift+C (a press) steps out; the Uplink used again sends a pod to take the empty suit away
-					line(out, "[Shift+" + label + "]", Component.translatable(P + "move.hbm_exit"), Component.translatable(P + "move.free").getString(),
-							P + "move.hbm_sentry.desc");
+					// v0.17.7 (user: "Give shift+C an ability and make shift+holdC the climb out move with an animation")
+					line(out, "[Shift+" + label + "]", Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ID),
+							stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_DAMAGE, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_COOLDOWN_TICKS,
+									com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ID);
+					line(out, Component.translatable(P + "move.hold", "Shift+" + label).getString(), Component.translatable(P + "move.hbm_exit"),
+							Component.translatable(P + "move.free").getString(), P + "move.hbm_sentry.desc");
 				}
 				// v0.17.7 (user): the Mk III folds into a Stark attache case item (EraOneAttache) instead of ejecting
 				boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id());

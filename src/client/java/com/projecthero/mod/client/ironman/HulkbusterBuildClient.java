@@ -60,6 +60,22 @@ public final class HulkbusterBuildClient {
 
 	/** Ticks a plate's clamp shake lasts. */
 	static final float SETTLE = 5f;
+	/** {@link #SETTLE} for the pilot mixin: the call is whole this long after its last lock. */
+	public static final float SETTLE_TICKS = SETTLE;
+
+	/**
+	 * v0.17.7 round 9: the pod age from which every piece below the helmet has clamped on and settled -- from here only the pilot's head
+	 * is drawn (in the open helmet), so nothing of the body (or a layer drawn on it) shows through the suit's seams.
+	 */
+	public static float bodyEnclosedAt() {
+		int m = 0;
+		for (HulkbusterCallSchedule.Part p : HulkbusterCallSchedule.PARTS) {
+			if (p.part() != HulkbusterParts.HEAD) {
+				m = Math.max(m, p.lock());
+			}
+		}
+		return m + SETTLE;
+	}
 
 	/** Per player id: the last whole build tick handled by the fx; the last drawn centre of each group (from the feet, world axes). */
 	private static final Map<Integer, Integer> LAST_TICK = new HashMap<>();
@@ -78,17 +94,12 @@ public final class HulkbusterBuildClient {
 
 	// ======================================================================== the pilot
 
-	/** v0.17.7: how much bigger the pilot is drawn this frame (1 = normal): up to {@code PILOT_SCALE} inside the suit, with the lift. */
+	/**
+	 * v0.17.7: how much bigger the pilot is drawn this frame. v0.17.7 round 9 (user: never grow the player model): always 1 -- in the
+	 * build and climbing in / out alike; the pilot is placed by {@link #pilotLift} alone. Kept for the callers (renderer / camera mixins).
+	 */
 	public static float pilotScale(Player p, float partial) {
-		float lift = pilotLift(p, partial);
-		if (lift <= 0f && p != null && p.getVehicle() instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.hulkbuster()) {
-			// climbing in / out of the open suit: full size inside it, normal size clear of it
-			double dx = Mth.lerp(partial, p.xo, p.getX()) - Mth.lerp(partial, s.xo, s.getX());
-			double dz = Mth.lerp(partial, p.zo, p.getZ()) - Mth.lerp(partial, s.zo, s.getZ());
-			float k = Mth.clamp((float) ((1.2 - Math.sqrt(dx * dx + dz * dz)) / 0.8), 0f, 1f);
-			return 1f + (HulkbusterPlateSchedule.PILOT_SCALE - 1f) * k;
-		}
-		return 1f + (HulkbusterPlateSchedule.PILOT_SCALE - 1f) * (lift / HulkbusterPlateSchedule.PILOT_LIFT);
+		return HulkbusterPlateSchedule.PILOT_SCALE;
 	}
 
 	/** How far (blocks) {@code p} is drawn lifted up into the suit this frame (0 with no build). */
@@ -119,6 +130,9 @@ public final class HulkbusterBuildClient {
 		/** v0.17.7 (user-approved moveset): a part replacement -- only this part's groups build, shifted by {@link #offset}; -1 = the full build. */
 		final int part;
 		final int offset;
+		/** v0.17.7 round 9: this frame's centre (from the feet, world axes) and outward normal of each call part's folded panel. */
+		final Vector3f[] flatMain = new Vector3f[HulkbusterCallSchedule.PARTS.size()];
+		final Vector3f[] flatNormal = new Vector3f[HulkbusterCallSchedule.PARTS.size()];
 
 		Frame(Player player, HulkbusterPodEntity pod, float partial, Matrix4f origin) {
 			this(player, pod, partial, origin, -1);
@@ -182,7 +196,13 @@ public final class HulkbusterBuildClient {
 	static void renderBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
 		// v0.17.7 (user: "make the hulkbuster suitup and suit build animation the same to how the micro repeater suitup works"): the
 		// full call and a replacement part both build on Micro-Repeaters style (the plate-by-plate path below is kept for reference)
-		if (f.part < 0 || MICRO_REPLACEMENTS) {
+		if (f.part < 0) {
+			// v0.17.7 round 9 (user: "the flat part faces (slightly thicker to show its compacted) fly to the players model and then the
+			// suit builds itself"): the full call flies flat folded panels that latch on and unfold plate by plate
+			renderFlatCallBone(f, poseStack, bone, buffer, light, overlay, colour);
+			return;
+		}
+		if (MICRO_REPLACEMENTS) {
 			renderCallBone(f, poseStack, bone, buffer, light, overlay, colour);
 			return;
 		}
@@ -346,6 +366,459 @@ public final class HulkbusterBuildClient {
 			}
 			poseStack.popPose();
 		}
+	}
+
+	// ======================================================================== v0.17.7 round 9: flat folded panels (Micro-Repeaters look)
+
+	/**
+	 * Depth of a folded panel in flight (blocks): the Micro-Repeaters' 1.1 px panel scaled to the 1.5x Hulkbuster (1.65 px) and made a
+	 * bit thicker still (user: "slightly thicker to show its compacted") -- 2.4 model px.
+	 */
+	static final float FLAT_THICK = 2.4f / 16f;
+	/** Micro-Repeaters timing: a plate starts {@code SPREAD * score} into the unfold and takes {@code PLATE_SHARE} of it to grow. */
+	private static final float FLAT_SPREAD = 0.72f, FLAT_PLATE_SHARE = 0.28f;
+	/** Micro-Repeaters' 0.9 px pop / 0.7 px latch jolt / 2 px tiles / 6 px ring, scaled x1.5 to the Hulkbuster (blocks). */
+	private static final float FLAT_POP = 1.35f / 16f, FLAT_JOLT = 1.05f / 16f, FLAT_TILE = 3f / 16f, FLAT_RING = 9f / 16f;
+	/** A plate this close to the latch (blocks) grows out of its own centre instead of an edge. */
+	private static final float FLAT_NEAR = 2f / 16f;
+	/** The faceplate swings shut from this far open (radians, ~12 degrees, the Micro-Repeaters' 10 scaled up a touch for the big visor). */
+	private static final float FLAT_VISOR_OPEN = 0.21f;
+
+	/** One call part's panel geometry, in the body's rest model space (GeckoLib vertex space, blocks). */
+	static final class PartGeo {
+		/** The face it folds flat onto: N S E W U D. */
+		char main;
+		Vector3f latch, normal, mainCentre;
+		/** null = the unfold spreads out radially from the latch; else it runs along this axis from it. */
+		Vector3f axis;
+		float length = 1f, maxScore = 1f;
+		/** The faceplate's hinge (top edge of the face). */
+		Vector3f hinge;
+
+		float score(Vector3f c) {
+			Vector3f rel = new Vector3f(c).sub(latch);
+			if (axis == null) {
+				return rel.length() / length;
+			}
+			float along = rel.dot(axis);
+			Vector3f perp = new Vector3f(rel).sub(new Vector3f(axis).mul(along));
+			return Math.max(0f, along) / length + 0.35f * perp.length() / FLAT_RING;
+		}
+
+		/** 0..{@code FLAT_SPREAD}: when in the unfold a plate centred at {@code c} starts. */
+		float start(Vector3f c) {
+			return FLAT_SPREAD * Mth.clamp(score(c) / maxScore, 0f, 1f);
+		}
+	}
+
+	private static GeoBone geoRoot;
+	private static PartGeo[] partGeo;
+
+	/** The panel geometry of every call part of the body {@code any} belongs to (worked out once per baked model). */
+	static PartGeo[] partGeo(GeoBone any) {
+		GeoBone root = any;
+		while (root.getParent() != null) {
+			root = root.getParent();
+		}
+		if (root == geoRoot && partGeo != null) {
+			return partGeo;
+		}
+		List<HulkbusterCallSchedule.Part> parts = HulkbusterCallSchedule.PARTS;
+		@SuppressWarnings("unchecked")
+		List<GeoQuad>[] quads = new List[parts.size()];
+		@SuppressWarnings("unchecked")
+		List<Character>[] chars = new List[parts.size()];
+		for (int k = 0; k < parts.size(); k++) {
+			quads[k] = new java.util.ArrayList<>();
+			chars[k] = new java.util.ArrayList<>();
+		}
+		collect(root, quads, chars);
+		PartGeo[] out = new PartGeo[parts.size()];
+		for (int k = 0; k < parts.size(); k++) {
+			out[k] = buildGeo(parts.get(k).name(), quads[k], chars[k]);
+		}
+		geoRoot = root;
+		partGeo = out;
+		return out;
+	}
+
+	private static void collect(GeoBone bone, List<GeoQuad>[] quads, List<Character>[] chars) {
+		for (GeoCube cube : bone.getCubes()) {
+			for (GeoQuad q : cube.quads()) {
+				if (q == null) {
+					continue;
+				}
+				char fc = face(q.direction());
+				int k = HulkbusterCallSchedule.partOf(bone.getName(), fc);
+				if (k >= 0) {
+					quads[k].add(q);
+					chars[k].add(fc);
+				}
+			}
+		}
+		for (GeoBone c : bone.getChildBones()) {
+			collect(c, quads, chars);
+		}
+	}
+
+	private static Vector3f centreOf(GeoQuad q) {
+		Vector3f m = new Vector3f();
+		for (GeoVertex v : q.vertices()) {
+			m.add(v.position());
+		}
+		return m.div(Math.max(1, q.vertices().length));
+	}
+
+	/** Which face part {@code name} folds onto, where it latches, and which way it unfolds -- the Micro-Repeaters table, per part. */
+	private static PartGeo buildGeo(String name, List<GeoQuad> quads, List<Character> chars) {
+		PartGeo g = new PartGeo();
+		boolean outerSide = name.endsWith("gauntlet") || name.endsWith("hip");
+		if (outerSide) {
+			// the side facing away from the body (the right limb's outer side is one of E / W, the left limb's the other)
+			float e = 0f, w = 0f;
+			int ne = 0, nw = 0;
+			for (int i = 0; i < quads.size(); i++) {
+				float ax = Math.abs(centreOf(quads.get(i)).x);
+				if (chars.get(i) == 'E') {
+					e += ax;
+					ne++;
+				} else if (chars.get(i) == 'W') {
+					w += ax;
+					nw++;
+				}
+			}
+			g.main = (ne == 0 ? 0f : e / ne) >= (nw == 0 ? 0f : w / nw) ? 'E' : 'W';
+		} else if (name.endsWith("shoulder")) {
+			g.main = 'U';
+		} else if (name.equals("chest") || name.equals("faceplate")) {
+			g.main = 'N';
+		} else {
+			g.main = 'S'; // back, helmet, boots (the heel)
+		}
+		Vector3f mn = new Vector3f(Float.MAX_VALUE), mx = new Vector3f(-Float.MAX_VALUE);
+		Vector3f n = null;
+		for (int i = 0; i < quads.size(); i++) {
+			if (chars.get(i) != g.main) {
+				continue;
+			}
+			for (GeoVertex v : quads.get(i).vertices()) {
+				mn.min(v.position());
+				mx.max(v.position());
+			}
+			if (n == null) {
+				n = new Vector3f(quads.get(i).normal());
+			}
+		}
+		if (n == null || n.lengthSquared() < 1.0e-6f) {
+			n = new Vector3f(0, 0, -1);
+		}
+		n.normalize();
+		g.normal = n;
+		Vector3f c = new Vector3f(mn).add(mx).mul(0.5f);
+		float h = mx.y - mn.y;
+		float plane = -Float.MAX_VALUE;
+		for (int i = 0; i < quads.size(); i++) {
+			if (chars.get(i) == g.main) {
+				for (GeoVertex v : quads.get(i).vertices()) {
+					plane = Math.max(plane, v.position().dot(n));
+				}
+			}
+		}
+		Vector3f l = new Vector3f(c);
+		if (name.equals("chest") || name.equals("back")) {
+			l.y = mn.y + 0.72f * h; // the reactor / the spine between the shoulder blades
+		} else if (name.endsWith("gauntlet")) {
+			l.y = mn.y + 0.12f * h; // the outer side of the fist: wraps the hand, then rolls up the forearm
+		} else if (name.endsWith("boot")) {
+			l.y = mn.y + 0.15f * h; // the heel: the boot closes from the heel up
+		} else if (name.endsWith("hip")) {
+			l.y = mn.y + 0.88f * h; // the outer hip, running down the thigh
+		} else if (name.equals("faceplate")) {
+			l.y = mx.y;
+		}
+		l.add(new Vector3f(n).mul(plane - l.dot(n)));
+		g.latch = l;
+		g.mainCentre = new Vector3f(c).add(new Vector3f(n).mul(plane - c.dot(n)));
+		g.hinge = new Vector3f(c.x, mx.y, c.z); // the faceplate's top front edge
+		g.hinge.add(new Vector3f(n).mul(plane - g.hinge.dot(n)));
+		if (name.equals("helmet")) {
+			g.axis = new Vector3f(n).negate(); // back to front
+		} else if (name.endsWith("shoulder") || name.endsWith("hip")) {
+			g.axis = new Vector3f(0, -1, 0);
+		} else if (name.endsWith("gauntlet") || name.endsWith("boot")) {
+			g.axis = new Vector3f(0, 1, 0);
+		}
+		float len = 1.0e-3f;
+		for (GeoQuad q : quads) {
+			for (GeoVertex v : q.vertices()) {
+				Vector3f rel = new Vector3f(v.position()).sub(l);
+				len = Math.max(len, g.axis == null ? rel.length() : rel.dot(g.axis));
+			}
+		}
+		g.length = len;
+		float max = 1.0e-3f;
+		for (GeoQuad q : quads) {
+			max = Math.max(max, g.score(centreOf(q)));
+			for (GeoVertex v : q.vertices()) {
+				max = Math.max(max, g.score(v.position()));
+			}
+		}
+		g.maxScore = max;
+		return g;
+	}
+
+	/**
+	 * v0.17.7 round 9 (user: "change it to be the same as the micro repeater suitup ... the flat part faces (slightly thicker to show
+	 * its compacted) fly to the players model and then the suit builds itself"): each {@link HulkbusterCallSchedule} part is folded flat
+	 * onto one of its faces ({@link PartGeo#main}) -- that face at full size, backed by a {@link #FLAT_THICK} slab -- and flies out of the
+	 * pod's hatch on its own arc, tumbling into line; it lands on its spot with a jolt ({@code LATCH}), then the rest of the part folds
+	 * out of it plate by plate ({@code UNFOLD}): ~3 px tiles, each growing out of its edge nearest the latch in the part's sweep order
+	 * (the chest / back spread from the reactor / spine, gauntlets wrap the fist then roll up the forearm, boots close from the heel up,
+	 * shoulders and hips run down, the helmet closes back to front) while the slab thins away; the faceplate swings shut on its top edge.
+	 */
+	static void renderFlatCallBone(Frame f, PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+		List<HulkbusterCallSchedule.Part> parts = HulkbusterCallSchedule.PARTS;
+		PartGeo[] geo = partGeo(bone);
+		Vec3[] centers = CALL_CENTERS.computeIfAbsent(f.player.getId(), k -> new Vec3[parts.size()]);
+		String name = bone.getName();
+		for (GeoCube cube : bone.getCubes()) {
+			poseStack.pushPose();
+			RenderUtil.translateToPivotPoint(poseStack, cube);
+			RenderUtil.rotateMatrixAroundCube(poseStack, cube);
+			RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
+			Matrix4f c = new Matrix4f(poseStack.last().pose());
+			Matrix3f cn = new Matrix3f(poseStack.last().normal());
+			Matrix4f toWorld = null;
+			for (GeoQuad quad : cube.quads()) {
+				if (quad == null) {
+					continue;
+				}
+				char fc = face(quad.direction());
+				int k = HulkbusterCallSchedule.partOf(name, fc);
+				if (k < 0) {
+					if (f.age >= HulkbusterCallSchedule.lastLock()) {
+						quad(c, cn, cube, quad, buffer, light, overlay, colour);
+					}
+					continue;
+				}
+				HulkbusterCallSchedule.Part pt = parts.get(k);
+				float t = f.age - pt.launch();
+				if (t < 0f) {
+					continue;
+				}
+				float u = t / pt.flight();
+				if ((f.fpHide & (1 << pt.part())) != 0 && u >= 0.7f) {
+					continue; // first person: the head / torso pieces are only seen flying in
+				}
+				float since = t - pt.flight() - pt.unfold();
+				if (since >= SETTLE) {
+					quad(c, cn, cube, quad, buffer, light, overlay, colour);
+					continue;
+				}
+				PartGeo g = geo[k];
+				boolean main = fc == g.main;
+				if (toWorld == null) {
+					toWorld = new Matrix4f(f.invOrigin).mul(c);
+				}
+				if (f.flatMain[k] == null) {
+					// one centre per part per frame, so the panels of its bones (forearm + hand, shin + foot) fly as one
+					f.flatMain[k] = toWorld.transformPosition(new Vector3f(g.mainCentre), new Vector3f());
+					Vector3f nw = toWorld.transformDirection(new Vector3f(g.normal), new Vector3f());
+					f.flatNormal[k] = nw.lengthSquared() < 1.0e-8f ? new Vector3f(0, 0, 1) : nw.normalize();
+					centers[k] = new Vec3(f.flatMain[k].x, f.flatMain[k].y, f.flatMain[k].z);
+				}
+				if (since >= 0f) {
+					// the clamp settling: a push in and a rebound
+					float kk = since / SETTLE;
+					Vector3f[] rest = restOf(toWorld, quad);
+					float push = (k == HulkbusterCallSchedule.BIG_CLAMP ? 0.1f : 0.05f) * Mth.sin(kk * Mth.PI) * (1f - kk);
+					Matrix4f m = new Matrix4f().translate(new Vector3f(rest[1]).mul(-push));
+					Matrix4f pose = new Matrix4f(f.origin).mul(m).mul(f.invOrigin).mul(c);
+					quad(pose, pose.normal(new Matrix3f()), cube, quad, buffer, light, overlay, colour);
+					continue;
+				}
+				if (!main && u < 1f) {
+					continue; // folded away inside the panel
+				}
+				float built = t - pt.flight();
+				int latch = HulkbusterCallSchedule.LATCH;
+				float v = Mth.clamp((built - latch) / Math.max(1f, pt.unfold() - latch), 0f, 1f);
+				if (main) {
+					Matrix4f pose;
+					float depth;
+					if (u < 1f) {
+						pose = new Matrix4f(f.origin).mul(flatFlying(f, k, pt, u)).mul(f.invOrigin).mul(c);
+						depth = 1f;
+					} else if (pt.kind() == HulkbusterCallSchedule.VISOR) {
+						// the faceplate: lands at its top edge open a little, swings shut and seals with a small overshoot
+						float e = smooth(v);
+						float ang = FLAT_VISOR_OPEN * (1f - e) - (v > 0.85f ? 0.035f * Mth.sin((v - 0.85f) / 0.15f * Mth.PI) : 0f);
+						pose = new Matrix4f(c).translate(g.hinge).rotate(new Quaternionf().rotationX(ang)).translate(-g.hinge.x, -g.hinge.y,
+								-g.hinge.z);
+						depth = 1f - smooth(v / 0.5f);
+					} else {
+						// the latch: pressed in along its face, then back; the slab thins as the rest unfolds out of it
+						float jolt = built < latch ? Mth.sin(Mth.PI * Math.max(0f, built) / latch) * FLAT_JOLT : 0f;
+						pose = new Matrix4f(c).translate(new Vector3f(g.normal).mul(-jolt));
+						depth = 1f - v;
+					}
+					Matrix3f pn = pose.normal(new Matrix3f());
+					quad(pose, pn, cube, quad, buffer, light, overlay, colour);
+					if (depth > 0.02f) {
+						flatBacking(pose, pn, quad, depth, buffer, light, overlay, colour);
+					}
+					continue;
+				}
+				if (built < latch) {
+					continue;
+				}
+				flatUnfold(c, cn, quad, g, v, buffer, light, overlay, colour);
+			}
+			poseStack.popPose();
+		}
+	}
+
+	/** A folded panel in flight: out of the hatch on its own arc (in from outside the body), tumbling into line just before it lands. */
+	private static Matrix4f flatFlying(Frame f, int k, HulkbusterCallSchedule.Part pt, float u) {
+		Vector3f cw = f.flatMain[k], nw = f.flatNormal[k];
+		Vec3 hatch = f.pod.podAt(pt.launch()).add(0, 1.3, 0).subtract(f.feet);
+		Vector3f s = new Vector3f((float) hatch.x + (hash(k, 21) - 0.5f) * 0.6f, (float) hatch.y + (hash(k, 27) - 0.5f) * 0.3f,
+				(float) hatch.z + (hash(k, 22) - 0.5f) * 0.6f);
+		Vector3f dir = new Vector3f(cw).sub(s);
+		float dist = dir.length();
+		Vector3f side = new Vector3f(-dir.z, 0f, dir.x);
+		side = side.lengthSquared() < 1.0e-6f ? new Vector3f(1, 0, 0) : side.normalize();
+		float sway = (k % 2 == 0 ? 1f : -1f) * (0.12f + 0.05f * (k % 3)) * dist;
+		Vector3f ctrl = new Vector3f(s).add(cw).mul(0.5f).add(0f, 0.22f * dist + 0.6f, 0f).add(side.mul(sway))
+				.add(new Vector3f(nw.x, 0f, nw.z).mul(1.2f));
+		float e = u < 0.5f ? 2f * u * u : 1f - (-2f * u + 2f) * (-2f * u + 2f) / 2f;
+		float a = (1f - e) * (1f - e), b = 2f * (1f - e) * e, cc = e * e;
+		Vector3f pos = new Vector3f(s).mul(a).add(new Vector3f(ctrl).mul(b)).add(new Vector3f(cw).mul(cc));
+		double ax = k * 1.618;
+		Vector3f axis = new Vector3f((float) Math.cos(ax), 0.6f, (float) Math.sin(ax)).normalize();
+		float tumble = (1f - u) * (1f - u) * 2f * Mth.PI;
+		return new Matrix4f().translate(pos).rotate(new Quaternionf().rotationAxis(tumble, axis)).translate(-cw.x, -cw.y, -cw.z);
+	}
+
+	/** The panel's back and its four edges, {@code FLAT_THICK * depth} behind the face, in the face's own texels (shaded darker). */
+	private static void flatBacking(Matrix4f pose, Matrix3f normalMat, GeoQuad quad, float depth, VertexConsumer buffer, int light,
+			int overlay, int colour) {
+		GeoVertex[] vs = quad.vertices();
+		if (vs.length != 4) {
+			return;
+		}
+		Vector3f n = new Vector3f(quad.normal());
+		if (n.lengthSquared() < 1.0e-8f) {
+			return;
+		}
+		n.normalize();
+		Vector3f off = new Vector3f(n).mul(-FLAT_THICK * depth);
+		Vector3f[] front = new Vector3f[4], back = new Vector3f[4];
+		Vector3f centre = new Vector3f();
+		for (int i = 0; i < 4; i++) {
+			front[i] = new Vector3f(vs[i].position());
+			back[i] = new Vector3f(front[i]).add(off);
+			centre.add(new Vector3f(front[i]).mul(0.25f));
+		}
+		int backCol = shade(colour, 0.55f), edgeCol = shade(colour, 0.69f);
+		Vector3f bn = normalMat.transform(new Vector3f(n).negate());
+		for (int i = 3; i >= 0; i--) {
+			vertex(pose, back[i], backCol, vs[i].texU(), vs[i].texV(), overlay, light, bn, buffer);
+		}
+		for (int i = 0; i < 4; i++) {
+			int i1 = (i + 1) % 4;
+			Vector3f out = new Vector3f(front[i]).add(front[i1]).mul(0.5f).sub(centre);
+			out.sub(new Vector3f(n).mul(out.dot(n)));
+			if (out.lengthSquared() < 1.0e-8f) {
+				continue;
+			}
+			Vector3f on = normalMat.transform(out.normalize());
+			vertex(pose, front[i], edgeCol, vs[i].texU(), vs[i].texV(), overlay, light, on, buffer);
+			vertex(pose, front[i1], edgeCol, vs[i1].texU(), vs[i1].texV(), overlay, light, on, buffer);
+			vertex(pose, back[i1], edgeCol, vs[i1].texU(), vs[i1].texV(), overlay, light, on, buffer);
+			vertex(pose, back[i], edgeCol, vs[i].texU(), vs[i].texV(), overlay, light, on, buffer);
+		}
+	}
+
+	/**
+	 * One face of a part folding out of its panel (Micro-Repeaters {@code drawPlate}): split into ~3 px tiles, each appearing at its
+	 * {@link PartGeo#start} and growing over {@link #FLAT_PLATE_SHARE} of the unfold out of its edge nearest the latch (from its centre
+	 * right at the latch), standing a little proud and dark and settling in flush.
+	 */
+	private static void flatUnfold(Matrix4f pose, Matrix3f normalMat, GeoQuad quad, PartGeo g, float v, VertexConsumer buffer, int light,
+			int overlay, int colour) {
+		GeoVertex[] vs = quad.vertices();
+		if (vs.length != 4) {
+			return;
+		}
+		Vector3f ln = new Vector3f(quad.normal());
+		if (ln.lengthSquared() > 1.0e-8f) {
+			ln.normalize();
+		}
+		Vector3f normal = normalMat.transform(new Vector3f(ln));
+		if (normal.lengthSquared() > 1.0e-8f) {
+			normal.normalize();
+		}
+		Vector3f p0 = vs[0].position(), p1 = vs[1].position(), p2 = vs[2].position(), p3 = vs[3].position();
+		int na = Mth.clamp(Math.round(p0.distance(p1) / FLAT_TILE), 1, 10), nb = Mth.clamp(Math.round(p0.distance(p3) / FLAT_TILE), 1, 10);
+		for (int i = 0; i < na; i++) {
+			for (int j = 0; j < nb; j++) {
+				float a0 = i / (float) na, a1 = (i + 1) / (float) na, b0 = j / (float) nb, b1 = (j + 1) / (float) nb;
+				float[][] prm = { { a0, b0 }, { a1, b0 }, { a1, b1 }, { a0, b1 } };
+				Vector3f[] cr = new Vector3f[4];
+				float[][] uv = new float[4][2];
+				for (int q = 0; q < 4; q++) {
+					cr[q] = bilerp(p0, p1, p2, p3, prm[q][0], prm[q][1]);
+					uv[q][0] = Mth.lerp(prm[q][1], Mth.lerp(prm[q][0], vs[0].texU(), vs[1].texU()), Mth.lerp(prm[q][0], vs[3].texU(), vs[2].texU()));
+					uv[q][1] = Mth.lerp(prm[q][1], Mth.lerp(prm[q][0], vs[0].texV(), vs[1].texV()), Mth.lerp(prm[q][0], vs[3].texV(), vs[2].texV()));
+				}
+				Vector3f cen = new Vector3f(cr[0]).add(cr[1]).add(cr[2]).add(cr[3]).mul(0.25f);
+				float e = smooth((v - g.start(cen)) / FLAT_PLATE_SHARE);
+				if (e <= 0.001f) {
+					continue;
+				}
+				Vector3f[] at = new Vector3f[4];
+				for (int q = 0; q < 4; q++) {
+					at[q] = new Vector3f(cr[q]);
+				}
+				if (e < 1f) {
+					if (cen.distance(g.latch) < FLAT_NEAR) {
+						for (int q = 0; q < 4; q++) {
+							at[q] = new Vector3f(cen).lerp(cr[q], e);
+						}
+					} else {
+						int best = 0;
+						float bd = Float.MAX_VALUE;
+						for (int q = 0; q < 4; q++) {
+							float d = new Vector3f(cr[q]).add(cr[(q + 1) % 4]).mul(0.5f).distance(g.latch);
+							if (d < bd - 1.0e-5f) {
+								bd = d;
+								best = q;
+							}
+						}
+						int q0 = best, q1 = (best + 1) % 4, q2 = (best + 2) % 4, q3 = (best + 3) % 4;
+						at[q3] = new Vector3f(cr[q0]).lerp(cr[q3], e);
+						at[q2] = new Vector3f(cr[q1]).lerp(cr[q2], e);
+					}
+				}
+				Vector3f pop = new Vector3f(ln).mul((1f - e) * FLAT_POP);
+				int col = shade(colour, 0.72f + 0.28f * e);
+				for (int q = 0; q < 4; q++) {
+					vertex(pose, new Vector3f(at[q]).add(pop), col, uv[q][0], uv[q][1], overlay, light, normal, buffer);
+				}
+			}
+		}
+	}
+
+	private static void vertex(Matrix4f pose, Vector3f p, int colour, float u, float v, int overlay, int light, Vector3f n, VertexConsumer buffer) {
+		Vector4f w = pose.transform(new Vector4f(p.x, p.y, p.z, 1f));
+		buffer.addVertex(w.x(), w.y(), w.z(), colour, u, v, overlay, light, n.x(), n.y(), n.z());
+	}
+
+	/** {@code colour} (ARGB) with its RGB scaled by {@code s}. */
+	private static int shade(int colour, float s) {
+		int a = colour >>> 24, r = (colour >> 16) & 255, g = (colour >> 8) & 255, b = colour & 255;
+		return a << 24 | Math.min(255, (int) (r * s)) << 16 | Math.min(255, (int) (g * s)) << 8 | Math.min(255, (int) (b * s));
 	}
 
 	/** How a piece's faces unfold: 0 out from the middle (chest, back, helmet), 1 from the top down (shoulders, hips, faceplate), 2 from the bottom up (gauntlets, boots). */
@@ -713,8 +1186,12 @@ public final class HulkbusterBuildClient {
 			int part = pod.part();
 			var r = level.random;
 			// v0.17.7: each replacement piece clanks on as it latches (Micro-Repeaters style)
-			for (int k : new int[] { part }) { // v0.17.7: a pod brings one piece
-				int lock = HulkbusterCallSchedule.partLaunch(k, part) + HulkbusterCallSchedule.FLIGHT;
+			for (int k = 0; k < HulkbusterCallSchedule.PARTS.size(); k++) { // v0.17.7: the call pieces of the one part a pod brings
+				int launch = HulkbusterCallSchedule.partLaunch(k, part);
+				if (launch < 0) {
+					continue;
+				}
+				int lock = launch + HulkbusterCallSchedule.FLIGHT;
 				if (lock > last && lock <= t) {
 					Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.partOf(part), 1f);
 					for (int n = 0; n < 5; n++) {

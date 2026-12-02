@@ -71,7 +71,31 @@ public final class IronManHud {
 	private IronManHud() {
 	}
 
+	/**
+	 * v0.17.7 (user: "if helmet is destroyed make it so that the HUD flickers instead of full on disappears"): a Hulkbuster with its
+	 * head piece destroyed or ejected draws the HUD through {@link HudGlitch} -- cut-outs, a sideways jitter, scanlines and static. It is
+	 * read from the worn chestplate every frame, so it comes back the moment a new head docks (also after a relog or a respawn).
+	 */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
+		Player pl = Minecraft.getInstance().player;
+		if (pl != null && !Minecraft.getInstance().options.hideGui && com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
+				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl)) {
+			long ms = net.minecraft.Util.getMillis();
+			if (HudGlitch.cut(ms)) {
+				HudGlitch.overlay(g, ms, true);
+				return;
+			}
+			g.pose().pushPose();
+			g.pose().translate(HudGlitch.jitter(ms), 0f, 0f);
+			renderHud(g, delta);
+			g.pose().popPose();
+			HudGlitch.overlay(g, ms, false);
+			return;
+		}
+		renderHud(g, delta);
+	}
+
+	private static void renderHud(GuiGraphics g, DeltaTracker delta) {
 		// v0.17.5 (user): a Secondary power with the keys (Power Armour, Falcon gear, the Symbiote suit over a Primary) owns the HUD
 		if (com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud()) {
 			return;
@@ -91,10 +115,6 @@ public final class IronManHud {
 		int w = IronManUiLayout.HUD_W;
 
 		ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
-		// v0.17.7 (user: "if head is destroyed then entire heads up display disappears"): a Hulkbuster with its helmet or faceplate destroyed
-		if (com.projecthero.mod.ironman.HulkbusterParts.wearing(player) && !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(player)) {
-			return;
-		}
 		if (!(helmet.getItem() instanceof IronManArmorItem helmetPiece)) {
 			// no helmet: a Tony Stark player who isn't suited up can always try to call the armour (the server
 			// decides whether anything is actually reachable).
@@ -105,8 +125,7 @@ public final class IronManHud {
 			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
 			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
 			if (glasses && !wearingAnyIronMan(player)) {
-				String call = Component.translatable(com.projecthero.mod.ironman.gear.StarkGear.hasBracelets(player)
-						? "hud.projecthero.ironman.call_mark_7" : "hud.projecthero.ironman.call_armor",
+				String call = Component.translatable("hud.projecthero.ironman.call_armor",
 						ModKeyBindings.ABILITY_SLOTS[5].getTranslatedKeyMessage()).getString();
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);
 				y += 13;
@@ -131,6 +150,7 @@ public final class IronManHud {
 		// v0.16.7 (user) Era I: the Shift+C emergency eject bar -- drawn first, so it shows on a wrecked (dark-visor) suit too
 		ejectBar(g, font, player, suit, now);
 		IronManFoldHoldBar.render(g, font, player, suit, now, delta.getGameTimeDeltaPartialTick(false)); // v0.16.7 (user) Era II: the Shift+C fold hold
+		HulkbusterUplinkHud.render(g, font, player); // v0.17.7 (user): the Hulkbuster Uplink line, top right (not inside the Hulkbuster)
 		if (com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity.visorDark(player)) {
 			// v0.15.15, explicit user request: on a Stark Gantry the HUD goes off the moment the arms lift the faceplate
 			// away (and comes on once it is fitted) -- the display lives in the faceplate, not the helmet

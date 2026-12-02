@@ -204,7 +204,7 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 				be.store(new ItemStack(IronManItems.armor(suit, t)));
 			}
 		}
-		com.projecthero.mod.ironman.gear.StarkGear.setGlasses(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+		com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
 		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
 	}
 
@@ -435,11 +435,52 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		return t + 14 + 200;
 	}
 
+	/** v0.17.7: the redesigned Stark Gear screen (GUI scale 2 = 427 x 240): opening, the implant worn, the empty slot, hovered. */
+	private static int gearRun(Minecraft mc, int t) {
+		at(t, () -> {
+			pitch = 10f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, p -> ready(p, "mark_6"));
+		});
+		at(t + 10, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.openMenu(p)));
+		at(t + 13, () -> shot(mc, "mr_still_gear_opening"));
+		at(t + 30, () -> shot(mc, "mr_still_gear_worn"));
+		at(t + 52, () -> shot(mc, "mr_still_gear_worn_turned"));
+		at(t + 56, () -> server(mc, p -> {
+			p.closeContainer();
+			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, net.minecraft.world.item.ItemStack.EMPTY);
+			p.getInventory().add(new net.minecraft.world.item.ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS));
+		}));
+		at(t + 62, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.openMenu(p)));
+		at(t + 84, () -> shot(mc, "mr_still_gear_empty"));
+		at(t + 88, () -> {
+			if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs) {
+				// hover the implant waiting in the inventory: the info panel describes it
+				var slot = cs.getMenu().slots.get(1);
+				double sc = mc.getWindow().getGuiScale();
+				int gx = (cs.width - com.projecthero.mod.ironman.gear.StarkGearLayout.W) / 2 + slot.x + 8;
+				int gy = (cs.height - com.projecthero.mod.ironman.gear.StarkGearLayout.H) / 2 + slot.y + 8;
+				org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), gx * sc, gy * sc);
+			}
+		});
+		at(t + 96, () -> shot(mc, "mr_still_gear_hover"));
+		at(t + 100, () -> {
+			if (mc.screen != null) {
+				mc.screen.onClose();
+			}
+			mc.options.guiScale().set(3);
+			mc.resizeDisplay();
+		});
+		return t + 110;
+	}
+
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
 		int t = 0;
-		t = fallRun(mc, t);
-		t = combatRun(mc, t);
+		t = gearRun(mc, t);
 		final int s = t;
 		at(s, () -> {
 			System.out.println("[HARNESS] done");
@@ -477,7 +518,8 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		face(mc);
 		// stray keyboard input into the window (chat, the pause menu) must not cover a film or pause the world
 		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
-				&& !(mc.screen instanceof com.projecthero.mod.client.gui.IronManSuitCallScreen)) {
+				&& !(mc.screen instanceof com.projecthero.mod.client.gui.IronManSuitCallScreen)
+				&& !(mc.screen instanceof com.projecthero.mod.client.gui.StarkGearScreen)) {
 			mc.setScreen(null);
 		}
 		int s = t - 160;

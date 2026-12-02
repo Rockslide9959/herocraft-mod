@@ -89,7 +89,9 @@ public class HulkbusterUplinkItem extends Item {
 			return;
 		}
 		if (HulkbusterOrbit.isKey(stack)) {
-			HulkbusterOrbit.view(stack, HulkbusterOrbit.get(sp.getServer()).slotOfKey(stack));
+			HulkbusterOrbit.Slot s = HulkbusterOrbit.get(sp.getServer()).slotOfKey(stack);
+			HulkbusterOrbit.view(stack, s);
+			HulkbusterOrbit.hudView(stack, s, sp); // v0.17.7 (user): the Uplink HUD line
 		} else if (!SuitcaseContents.isLegacyEmpty(stack) && !SuitcaseContents.isEmpty(stack)) {
 			HulkbusterCrate.resolve(sp, stack); // a pre-key Uplink holding the stacks: they move up into an orbit slot
 		}

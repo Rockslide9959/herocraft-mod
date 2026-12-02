@@ -329,12 +329,17 @@ public final class HulkbusterCrate {
 			return buildInAir(player, slot);
 		}
 		Vec3 ground = aim(player);
+		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY) {
+			// v0.17.7 (user): on the ground the pod lands (where you look, else just in front of you), opens and reveals the suit
+			if (ground == null) {
+				Vec3 f = Vec3.directionFromRotation(0f, player.getYRot()).scale(3.5);
+				ground = player.position().add(f.x, 0, f.z);
+			}
+			return deliverTo(player, slot, ground);
+		}
 		if (ground == null) {
 			refuse(player, "look_at_ground");
 			return false;
-		}
-		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY) {
-			return deliverTo(player, slot, ground);
 		}
 		return callTo(player, slot, ground);
 	}

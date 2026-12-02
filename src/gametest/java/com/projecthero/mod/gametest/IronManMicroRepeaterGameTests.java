@@ -83,7 +83,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 	}
 
 	private static void wearRepeaters(ServerPlayer p) {
-		StarkGear.setGlasses(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+		StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
 	}
 
 	private static IronManSuitPlatformBlockEntity rack(GameTestHelper h, ServerPlayer p, String suitId, int x, int z, float integrity,
@@ -156,14 +156,13 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(p.getEquipmentSlotForItem(rep) == EquipmentSlot.MAINHAND, "it never equips into an armour slot");
 		h.assertTrue(rep.getMaxStackSize() == 1 && !rep.isDamageableItem(), "one per stack, never wears out");
 		// right-click puts it in the gear slot (and swaps what was there into the hand)
-		StarkGlassesV0151GameTests.wearGlasses(p);
+		StarkGearV0177GameTests.wearRepeaters(p);
 		p.setItemInHand(InteractionHand.MAIN_HAND, rep.copy());
 		var result = rep.getItem().use(h.getLevel(), p, InteractionHand.MAIN_HAND);
 		h.assertTrue(StarkGear.hasRepeaters(p), "right-click wears them in the Stark Gear slot");
-		h.assertTrue(result.getObject().getItem() instanceof com.projecthero.mod.ironman.gear.StarkGlassesItem,
-				"the glasses that were worn come back into the hand");
+		h.assertTrue(result.getObject().getItem() instanceof MicroRepeatersItem, "the pair that was worn comes back into the hand");
 		h.assertTrue(StarkGear.canCall(p), "with them on, suits can be called");
-		h.assertFalse(StarkGear.phoenixArmed(p), "they do not arm Protocol Phoenix (that is the glasses' job)");
+		h.assertTrue(StarkGear.phoenixArmed(p), "v0.17.7: they arm Protocol Phoenix (the glasses are gone)");
 		// a recipe
 		h.assertTrue(h.getLevel().getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id("micro_repeaters")).isPresent(),
 				"craftable");
@@ -181,13 +180,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			h.assertTrue(StarkGear.canCall(p, id), "the repeaters call " + id);
 		}
 		for (String id : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_8" }) {
-			h.assertFalse(StarkGear.canCall(p, id), "the repeaters do not call " + id);
+			h.assertTrue(StarkGear.canCall(p, id), "v0.17.7: the repeaters call " + id + " too");
+			h.assertFalse(MicroRepeaterCall.callable(id), "but not in twelve parts: " + id);
 		}
-		// the Hulkbuster on a platform stays there, refused
-		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_8", 1, 6, -1, 4);
-		IronManSuitCall.execute(p, "mark_8", IronManSuitListPayload.SOURCE_PLATFORM);
-		h.assertTrue(be.isFull(), "the Hulkbuster stays on its platform");
-		h.assertFalse(MicroRepeaterCall.active(p) || IronManSuitUpManager.inTransition(p), "no call starts");
 		// plain C with nothing Mk VI+ in reach: refused with a message, and C does nothing else
 		h.assertTrue(IronManSuitCall.repeaterCall(p), "C belongs to the repeaters");
 		h.assertFalse(MicroRepeaterCall.active(p), "but nothing comes");
@@ -201,6 +196,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		}
 		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeaters_mk6_only")) <= 120, "greyed card line fits");
 		h.assertTrue(t("projecthero.guide.iron_man.micro_repeaters.body").contains("faceplate is always last"), "the guide explains it");
+		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeaters_mk6_only")) > 0, "card line exists");
 		t("projecthero.jei.micro_repeaters");
 		for (Part part : MicroRepeaterSchedule.PARTS) {
 			t(part.langKey());
@@ -467,7 +463,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(MicroRepeaterCall.active(p), "the pick calls it");
 		h.assertTrue(IronManSuitCall.repeaterKey(p), "C again mid-call");
 		h.assertTrue(pieces(h, p, MK6, be) == 4, "does nothing twice");
-		StarkGear.setGlasses(p, ItemStack.EMPTY);
+		StarkGear.setGear(p, ItemStack.EMPTY);
 		MicroRepeaterCall.finishNow(p);
 		h.assertFalse(IronManSuitCall.repeaterKey(p), "without the repeaters C is the usual C");
 		h.succeed();

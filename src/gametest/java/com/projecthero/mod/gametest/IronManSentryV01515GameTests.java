@@ -194,7 +194,7 @@ public class IronManSentryV01515GameTests implements FabricGameTest {
 		for (ArmorItem.Type t : ALL) {
 			be.store(new ItemStack(IronManItems.armor(SUIT, t))); // fresh = full charge
 		}
-		StarkGear.equip(p, new ItemStack(IronManItems.STARK_GLASSES));
+		StarkGearV0177GameTests.wearRealRepeaters(p); // v0.17.7: the implant replaced the glasses
 		IronManSuitCall.execute(p, SUIT, IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(be.isEmptyPlatform(), "the whole suit leaves the platform");
 		h.assertTrue(!IronManSuitUpManager.inTransition(p) && !IronManArmor.wearingAnyIronMan(p), "no piece-by-piece suit-up");
@@ -227,7 +227,7 @@ public class IronManSentryV01515GameTests implements FabricGameTest {
 			IronManEnergy.stampStack(piece, cap() * 0.08f, IronManEnergy.maxIntegrity(SUIT));
 			be.store(piece);
 		}
-		StarkGear.equip(p, new ItemStack(IronManItems.STARK_GLASSES));
+		StarkGearV0177GameTests.wearRealRepeaters(p);
 		// v0.16.1: no suit energy -- an old save's low-charge stamp no longer blocks the call
 		h.assertFalse(IronManMark8Call.refuseLowEnergy(p, IronManSuits.byId(SUIT), cap() * 0.08f), "never refused for power");
 		IronManSuitCall.execute(p, SUIT, IronManSuitListPayload.SOURCE_PLATFORM);

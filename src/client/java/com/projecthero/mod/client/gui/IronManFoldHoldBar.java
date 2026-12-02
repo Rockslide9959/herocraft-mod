@@ -59,6 +59,11 @@ public final class IronManFoldHoldBar {
 				: suit != null && com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suit.id())
 						&& !com.projecthero.mod.client.ironman.IronManMk5CPicker.hasPicker(suit.id())
 						? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.STARK_ATTACHE) : null;
+		// v0.17.7 (user): the Hulkbuster's Shift + hold C climbs out -- the same bar, the Uplink's icon, 0.9 s
+		boolean hb = suit != null && com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id());
+		if (hb) {
+			packed = new ItemStack(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_UPLINK);
+		}
 		boolean can = packed != null && mc.screen == null && player.isShiftKeyDown()
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player);
 		float now = gameTime + partial;
@@ -72,14 +77,16 @@ public final class IronManFoldHoldBar {
 			}
 			heldSince = now;
 		}
-		float p = progress(heldSince, now);
+		float p = hb ? (now < heldSince ? -1f : Math.min(1f, (now - heldSince) / com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS))
+				: progress(heldSince, now);
 		if (p < 0f) {
 			return;
 		}
-		draw(g, font, packed, p);
+		draw(g, font, packed, p, hb ? Component.translatable("hud.projecthero.ironman.hb_climb_hold")
+				: Component.translatable("hud.projecthero.ironman.fold_hold", packed.getHoverName()));
 	}
 
-	private static void draw(GuiGraphics g, Font font, ItemStack packed, float p) {
+	private static void draw(GuiGraphics g, Font font, ItemStack packed, float p, Component label) {
 		Rect c = IronManUiLayout.abilityStrip(g.guiWidth(), g.guiHeight())[5];
 		int x = c.right() + 6;
 		int w = Math.min(IronManUiLayout.HUD_W, g.guiWidth() / 2 - x - 20); // clear of the crosshair
@@ -90,8 +97,7 @@ public final class IronManFoldHoldBar {
 		w = Math.max(48, w);
 		int textX = x + 20;
 		int textW = w - 20;
-		List<FormattedCharSequence> lines = font.split(Component.translatable("hud.projecthero.ironman.fold_hold",
-				packed.getHoverName()), textW);
+		List<FormattedCharSequence> lines = font.split(label, textW);
 		int textH = Math.max(16, lines.size() * 9);
 		int h = textH + 9;
 		int y = Math.max(2, Math.min(c.y() + (c.h() - h) / 2, g.guiHeight() - h - 2));

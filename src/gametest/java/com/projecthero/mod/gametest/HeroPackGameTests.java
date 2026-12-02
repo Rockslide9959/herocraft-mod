@@ -1093,7 +1093,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		player.setPos(mid.x, mid.y, mid.z);
 		com.projecthero.mod.ironman.TonyStark.grant(player);
 		com.projecthero.mod.ironman.TonyStark.markBuilt(player, com.projecthero.mod.ironman.suit.IronManSuits.MARK_6);
-		StarkGlassesV0151GameTests.wearGlasses(player); // v0.15.1: calling a suit needs the Stark Glasses
+		StarkGearV0177GameTests.wearRepeaters(player); // v0.15.1: calling a suit needs the Stark Glasses
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
 			if (com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", t) != null) {
 				player.getInventory().add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", t)));
@@ -1135,7 +1135,7 @@ public class HeroPackGameTests implements FabricGameTest {
 			}
 		}
 		// v0.14.21: through the real call path (the legacy IronManSuitSummonManager is gone)
-		StarkGlassesV0151GameTests.wearGlasses(player); // v0.15.1: calling a suit needs the Stark Glasses
+		StarkGearV0177GameTests.wearRepeaters(player); // v0.15.1: calling a suit needs the Stark Glasses
 		com.projecthero.mod.ironman.suit.IronManSuitCall.execute(player, "mark_6",
 				com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
 		// couriers spawn at (platform centre + up 1), same tick as the call
@@ -1211,7 +1211,7 @@ public class HeroPackGameTests implements FabricGameTest {
 			}
 		}
 		// no built suit, no pieces on the player -- only the bound platform. C must still call it.
-		StarkGlassesV0151GameTests.wearGlasses(player); // v0.15.1: calling a suit needs the Stark Glasses
+		StarkGearV0177GameTests.wearRepeaters(player); // v0.15.1: calling a suit needs the Stark Glasses
 		helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.callBest(player),
 				"callBest must find the suit on the bound platform with nothing else developed/carried");
 		helper.assertTrue(be.isEmptyPlatform(), "the platform must be emptied by the call (mask " + be.pieceMask() + ", locked " + be.locked() + ", transition " + com.projecthero.mod.ironman.TonyStark.state(player).transitionSuit + ", worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(player) + ", inv " + player.getInventory().countItem(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6", net.minecraft.world.item.ArmorItem.Type.HELMET)) + ")");

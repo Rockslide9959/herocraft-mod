@@ -38,6 +38,10 @@ public abstract class PlayerMixin {
 		if (com.projecthero.mod.titanshifter.entity.TitanFormEntity.isOwnerRider(self)) {
 			cir.setReturnValue(false);
 		}
+		// v0.17.7 (user): the Hulkbuster climb-out / climb-in plays to the end -- Shift (still held from Shift + hold C) no longer drops you
+		if (self.getVehicle() instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity hb && hb.holdsClimber(self)) {
+			cir.setReturnValue(false);
+		}
 		// v0.17.2 round 3: a squad mate inside Cannonbolt's ball gets out when he uncurls, not before
 		if (com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltStow.stowed(self)) {
 			cir.setReturnValue(false);

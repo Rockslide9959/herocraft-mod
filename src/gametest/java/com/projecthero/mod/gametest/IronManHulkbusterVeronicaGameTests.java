@@ -171,7 +171,14 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot.pieces().stream().allMatch(s -> slot.id.equals(HulkbusterOrbit.linkOf(s))), "every piece knows its slot");
 		h.assertTrue(SuitcaseContents.isLegacyEmpty(up), "the Uplink holds no stacks itself");
 		// calling it does NOT use it up
+		// v0.17.7 (user) the Uplink HUD line: "ready to deploy" only, until it has been called once since it left the platform
+		HulkbusterOrbit.hudView(onlyUplink(p), slot, p);
+		h.assertFalse(slot.called || onlyUplink(p).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().contains(HulkbusterOrbit.HUD_PCT_KEY),
+				"not called yet: no integrity / pods on the HUD");
 		h.assertTrue(HulkbusterCrate.callTo(p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 2, 4)))), "called");
+		HulkbusterOrbit.hudView(onlyUplink(p), slot, p);
+		net.minecraft.nbt.CompoundTag hud = onlyUplink(p).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+		h.assertTrue(slot.called && hud.getBoolean(HulkbusterOrbit.HUD_CALLED_KEY), "called once: the HUD shows its integrity and pods from now on");
 		h.assertTrue(uplinks(p) == 1 && orbit.slotOfKey(onlyUplink(p)) == slot, "the Uplink stays, still the live key");
 		h.assertTrue(!slot.inOrbit && slot.pieces().isEmpty(), "the suit left orbit");
 		h.assertFalse(HulkbusterCrate.callTo(p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 2, 4)))), "no second suit");
@@ -182,10 +189,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "back in orbit");
 		// worn and damaged, then folded: it goes back to ORBIT (not the platform) exactly as damaged
 		List<ItemStack> pieces = orbit.takeDown(slot);
-		HulkbusterParts.setPieces(pieces.get(1), (1 << 4) | (1 << 9), 0); // v0.17.7: two destroyed pieces
+		HulkbusterParts.setPieces(pieces.get(1), (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG), 0); // v0.17.7: two destroyed pieces
 		HulkbusterCrate.toOrbit(h.getLevel(), p, pieces, 800f, p.position()); // what the fold's lift ends with
 		h.assertTrue(slot.inOrbit && Math.abs(slot.integrity - 800f) < 1f, "in orbit at 2000 integrity, unhealed (" + slot.integrity + ")");
-		h.assertTrue(HulkbusterParts.brokenPieces(slot.stacks[1]) == ((1 << 4) | (1 << 9)), "the destroyed pieces kept");
+		h.assertTrue(HulkbusterParts.brokenPieces(slot.stacks[1]) == ((1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG)), "the destroyed pieces kept");
 		h.assertTrue(be.isEmptyPlatform(), "it did not fly home to the platform");
 		h.assertTrue(uplinks(p) == 1, "no extra Uplink");
 		leave(h, p);
@@ -561,10 +568,16 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): the normal-sized pilot is
 		// held up into the 3-block suit -- a 0.5-block head (1.5..2.0 standing) inside the Hulkbuster helmet (35.45..48.55 px)
 		float k = HulkbusterPlateSchedule.PILOT_SCALE; // v0.17.7 (user): the pilot drawn bigger so head / chest / legs line up
-		float headLow = 1.5f * k + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.0f * k + HulkbusterPlateSchedule.PILOT_LIFT;
-		float hips = 0.75f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		// (the player renderer draws the model at 0.9375: neck 1.501, head top 2.001 model units above the feet)
+		float headLow = HulkbusterPlateSchedule.PILOT_NECK * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		float headHigh = 2.001f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		float hips = 0.75f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
 		h.assertTrue(hips > 17.4f / 16f && hips < 27f / 16f && HulkbusterPlateSchedule.PILOT_LIFT < 18f / 16f, "the pilot's hips in the suit's waist, legs down into its thighs");
 		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f, "the pilot's head sits in the helmet");
+		// v0.17.7 round 9 (user): the pilot's neck on the top of the suit's torso, so the head comes out of it (never wholly inside the chest)
+		h.assertTrue(Math.abs(headLow - 36.6f / 16f) < 0.02f, "the pilot's neck lines up with the top of the torso: " + headLow);
+		h.assertTrue(HulkbusterPlateSchedule.LIFT_START + HulkbusterPlateSchedule.LIFT_TICKS
+				< com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.get(0).land(), "the pilot is fully lifted before the chest panel lands");
 		h.succeed();
 	}
 
