@@ -48,6 +48,8 @@ public final class HulkbusterOrbit extends SavedData {
 	/** custom_data keys of the Uplink's last-known view (for the tooltip): 1 in orbit, 2 down, 3 unlinked; integrity %. */
 	public static final String VIEW_KEY = "projecthero_hb_view", PCT_KEY = "projecthero_hb_pct";
 	public static final int VIEW_ORBIT = 1, VIEW_DOWN = 2, VIEW_UNLINKED = 3;
+	/** v0.17.7 (user) the Uplink HUD line: called since it left the platform, its integrity % and pod charges (the last known). */
+	public static final String HUD_CALLED_KEY = "projecthero_hb_called", HUD_PCT_KEY = "projecthero_hb_hud_pct", HUD_PODS_KEY = "projecthero_hb_hud_pods";
 
 	/** One orbiting (or deployed) Hulkbuster. */
 	public static final class Slot {
@@ -59,6 +61,8 @@ public final class HulkbusterOrbit extends SavedData {
 		/** Helmet, chest, legs, boots (empty while down). */
 		public final ItemStack[] stacks = { ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY };
 		public float integrity;
+		/** v0.17.7 (user): called down at least once since it left the suit platform (a racked suit gets a fresh slot). */
+		public boolean called;
 
 		Slot(UUID id, UUID owner) {
 			this.id = id;
@@ -148,6 +152,7 @@ public final class HulkbusterOrbit extends SavedData {
 			s.stacks[i] = ItemStack.EMPTY;
 		}
 		s.inOrbit = false;
+		s.called = true; // every call takes it down
 		setDirty();
 		return out;
 	}
@@ -254,6 +259,63 @@ public final class HulkbusterOrbit extends SavedData {
 		});
 	}
 
+	/**
+	 * v0.17.7 (user: "show that it is available ... it should also show its armour integrity and how many pods it has remaining but
+	 * it should only show this information if the hulkbuster has been called once already since being taken out of the suit platform"):
+	 * stamp the Uplink with what its HUD line shows -- called or not, and (once called) the suit's integrity % and pod charges, read
+	 * from orbit, from the owner wearing it, or from it standing as a Sentry nearby; otherwise the last known values stay. Only
+	 * written when something changed, so the item does not re-sync every second.
+	 */
+	public static void hudView(ItemStack key, Slot s, ServerPlayer owner) {
+		boolean called = s != null && s.called;
+		int pct = -1, pods = -1;
+		if (s != null) {
+			long now = owner.level().getGameTime();
+			float max = Math.max(1f, IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID));
+			if (s.inOrbit) {
+				pct = s.integrityPct();
+				pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(s.stacks[1], now);
+			} else if (com.projecthero.mod.ironman.HulkbusterParts.wearing(owner)
+					&& s.id.equals(linkOf(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)))) {
+				pct = Math.round(100f * IronManEnergy.integrity(owner, HulkbusterCrate.SUIT_ID) / max);
+				pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(owner);
+			} else {
+				for (com.projecthero.mod.ironman.entity.IronManSentryEntity e : owner.serverLevel().getEntitiesOfClass(
+						com.projecthero.mod.ironman.entity.IronManSentryEntity.class, owner.getBoundingBox().inflate(128.0),
+						x -> x.hulkbuster() && s.id.equals(linkOf(x.stack(1))))) {
+					pct = Math.round(100f * e.integrity() / max);
+					pods = com.projecthero.mod.ironman.HulkbusterParts.podCharges(e.stack(1), now);
+					break;
+				}
+			}
+		}
+		CustomData data = key.get(DataComponents.CUSTOM_DATA);
+		CompoundTag tag = data == null ? new CompoundTag() : data.copyTag();
+		int oldPct = tag.contains(HUD_PCT_KEY) ? tag.getInt(HUD_PCT_KEY) : -1, oldPods = tag.contains(HUD_PODS_KEY) ? tag.getInt(HUD_PODS_KEY) : -1;
+		int newPct = !called ? -1 : pct >= 0 ? Math.max(0, Math.min(100, pct)) : oldPct;
+		int newPods = !called ? -1 : pods >= 0 ? pods : oldPods;
+		if (tag.getBoolean(HUD_CALLED_KEY) == called && oldPct == newPct && oldPods == newPods) {
+			return;
+		}
+		CustomData.update(DataComponents.CUSTOM_DATA, key, t -> {
+			if (called) {
+				t.putBoolean(HUD_CALLED_KEY, true);
+			} else {
+				t.remove(HUD_CALLED_KEY);
+			}
+			if (newPct >= 0) {
+				t.putInt(HUD_PCT_KEY, newPct);
+			} else {
+				t.remove(HUD_PCT_KEY);
+			}
+			if (newPods >= 0) {
+				t.putInt(HUD_PODS_KEY, newPods);
+			} else {
+				t.remove(HUD_PODS_KEY);
+			}
+		});
+	}
+
 	/** Does {@code player} carry a live key of {@code s}? */
 	public boolean carriesKey(ServerPlayer player, Slot s) {
 		for (ItemStack st : player.getInventory().items) {
@@ -292,6 +354,7 @@ public final class HulkbusterOrbit extends SavedData {
 			Slot s = new Slot(t.getUUID("Id"), t.hasUUID("Owner") ? t.getUUID("Owner") : null);
 			s.gen = t.getInt("Gen");
 			s.inOrbit = t.getBoolean("InOrbit");
+			s.called = t.getBoolean("Called");
 			// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 			s.integrity = com.projecthero.mod.ironman.IronManEnergy.rescale(HulkbusterCrate.SUIT_ID, t.getFloat("Integrity"),
 					t.contains("IntegrityMax") ? t.getFloat("IntegrityMax") : null);
@@ -315,6 +378,7 @@ public final class HulkbusterOrbit extends SavedData {
 			}
 			t.putInt("Gen", s.gen);
 			t.putBoolean("InOrbit", s.inOrbit);
+			t.putBoolean("Called", s.called);
 			t.putFloat("Integrity", s.integrity);
 			t.putFloat("IntegrityMax", com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID)); // v0.17.7
 			ListTag pieces = new ListTag();

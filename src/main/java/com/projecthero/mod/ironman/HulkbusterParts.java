@@ -53,7 +53,7 @@ public final class HulkbusterParts {
 	public static final String SUIT_ID = "mark_8";
 	public static final int HEAD = 0, TORSO = 1, LARM = 2, RARM = 3, LLEG = 4, RLEG = 5, COUNT = 6;
 	/** The 12 pieces (indices into {@link HulkbusterCallSchedule#PARTS}). */
-	public static final int PIECES = 12;
+	public static final int PIECES = COUNT; // v0.17.7 (user): "make it simple, head, torso, right arm, right leg, left arm, left leg"
 	/** One more working piece breaks for every this share of the max integrity lost. */
 	public static final float STEP = 0.05f;
 	/** A docked replacement heals this share of the max, but never past {@link #POD_HEAL_CAP}. */
@@ -85,26 +85,47 @@ public final class HulkbusterParts {
 
 	// ======================================================================== the pieces
 
-	/** The body part piece {@code k} belongs to. */
+	/** The body part piece {@code k} is (one piece per part since the user's six-piece round). */
 	public static int partOf(int k) {
-		return HulkbusterCallSchedule.PARTS.get(k).part();
+		return k;
 	}
 
 	/** Piece {@code k}'s name (lang: {@code hud.projecthero.ironman.hb_piece.<name>}). */
 	public static String pieceName(int k) {
-		return HulkbusterCallSchedule.PARTS.get(k).name();
+		return NAMES[k];
 	}
 
-	/** Bit mask of the destroyed pieces on this chestplate (bits 0-11). */
+	/** Marks the six-piece layout in {@code HULKBUSTER_PIECES}; a value without it is the old 12-piece mask (converted on read). */
+	static final int SIX = 1 << 30;
+	/** The old 12 pieces' parts: chest, back, R/L shoulder, R/L gauntlet, R/L hip, R/L boot, helmet, faceplate. */
+	private static final int[] LEGACY_PART = { TORSO, TORSO, RARM, LARM, RARM, LARM, RLEG, LLEG, RLEG, LLEG, HEAD, HEAD };
+
+	private static int legacy(int mask12) {
+		int m = 0;
+		for (int k = 0; k < LEGACY_PART.length; k++) {
+			if ((mask12 & (1 << k)) != 0) {
+				m |= 1 << LEGACY_PART[k];
+			}
+		}
+		return m;
+	}
+
+	/** Bit mask of the destroyed pieces on this chestplate (bit {@code 1 << part}). */
 	public static int brokenPieces(ItemStack chest) {
 		Integer v = chest == null ? null : chest.get(ModDataComponents.HULKBUSTER_PIECES);
-		return v == null ? 0 : v & 0xFFF;
+		if (v == null) {
+			return 0;
+		}
+		return (v & SIX) != 0 ? v & 0x3F : legacy(v & 0xFFF);
 	}
 
 	/** Bit mask of the destroyed pieces already ejected (gone from the suit, a replacement on its way). */
 	public static int missingPieces(ItemStack chest) {
 		Integer v = chest == null ? null : chest.get(ModDataComponents.HULKBUSTER_PIECES);
-		return v == null ? 0 : (v >>> 12) & 0xFFF;
+		if (v == null) {
+			return 0;
+		}
+		return (v & SIX) != 0 ? (v >>> 12) & 0x3F : legacy((v >>> 12) & 0xFFF);
 	}
 
 	/** Store the masks (missing implies destroyed). */
@@ -112,12 +133,12 @@ public final class HulkbusterParts {
 		if (chest == null || chest.isEmpty()) {
 			return;
 		}
-		missing &= 0xFFF;
-		broken = (broken | missing) & 0xFFF;
+		missing &= 0x3F;
+		broken = (broken | missing) & 0x3F;
 		if (broken == 0) {
 			chest.remove(ModDataComponents.HULKBUSTER_PIECES);
 		} else {
-			chest.set(ModDataComponents.HULKBUSTER_PIECES, broken | (missing << 12));
+			chest.set(ModDataComponents.HULKBUSTER_PIECES, SIX | broken | (missing << 12));
 		}
 		chest.remove(ModDataComponents.HULKBUSTER_PARTS); // the old per-part damage (before v0.17.7) is retired
 	}
@@ -133,7 +154,7 @@ public final class HulkbusterParts {
 		return m;
 	}
 
-	/** How many pieces should be broken at this integrity: one per {@link #STEP} of the max lost (0..12). */
+	/** How many pieces should be broken at this integrity: one per {@link #STEP} of the max lost (0..6; all six gone at 70%, the rest is integrity). */
 	public static int piecesDueAt(float integrity, float max) {
 		if (max <= 0f) {
 			return 0;
@@ -473,12 +494,14 @@ public final class HulkbusterParts {
 		return Math.max(now, Math.min(now + POD_HEAL * max, POD_HEAL_CAP * max));
 	}
 
-	/** A random destroyed (and not yet ejected) piece of the worn suit, or -1. */
+	/** A random destroyed piece of the worn suit (an ejected one first), or -1. */
 	public static int randomDestroyed(ServerPlayer p) {
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
-		int broken = brokenPieces(chest) & ~missingPieces(chest);
+		// an ejected piece (its pod was shot down) comes first -- it is not on the suit at all; it used to wait behind every other destroyed
+		// piece, so a head ejected that way could stay gone (and the HUD with it) through several pods
+		int broken = missingPieces(chest);
 		if (broken == 0) {
-			broken = brokenPieces(chest); // only ejected ones left (a pod was shot down): bring one of those
+			broken = brokenPieces(chest);
 		}
 		List<Integer> ks = new ArrayList<>();
 		for (int k = 0; k < PIECES; k++) {

@@ -64,6 +64,14 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 		return "hips".equals(name) || "waist".equals(name) || "root".equals(name) || "flinch".equals(name);
 	}
 
+	/** v0.17.7 (user): "when a part is ejected it doesn't look like the part is ejected" -- the blown-off piece wears its wrecked look. */
+	@Override
+	public net.minecraft.resources.ResourceLocation getTextureLocation(HulkbusterDebrisEntity entity) {
+		net.minecraft.resources.ResourceLocation wrecked = com.projecthero.mod.client.ironman.IronManBattleDamage.hulkbusterBody(
+				com.projecthero.mod.ironman.IronManDamageTiers.MAX_TIER, false);
+		return wrecked != null ? wrecked : super.getTextureLocation(entity);
+	}
+
 	@Override
 	protected void applyRotations(HulkbusterDebrisEntity entity, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick,
 			float nativeScale) {

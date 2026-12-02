@@ -713,8 +713,12 @@ public final class HulkbusterBuildClient {
 			int part = pod.part();
 			var r = level.random;
 			// v0.17.7: each replacement piece clanks on as it latches (Micro-Repeaters style)
-			for (int k : new int[] { part }) { // v0.17.7: a pod brings one piece
-				int lock = HulkbusterCallSchedule.partLaunch(k, part) + HulkbusterCallSchedule.FLIGHT;
+			for (int k = 0; k < HulkbusterCallSchedule.PARTS.size(); k++) { // v0.17.7: the call pieces of the one part a pod brings
+				int launch = HulkbusterCallSchedule.partLaunch(k, part);
+				if (launch < 0) {
+					continue;
+				}
+				int lock = launch + HulkbusterCallSchedule.FLIGHT;
 				if (lock > last && lock <= t) {
 					Vec3 at = HulkbusterVeronicaClient.partWorld(p, HulkbusterParts.partOf(part), 1f);
 					for (int n = 0; n < 5; n++) {

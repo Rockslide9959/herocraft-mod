@@ -172,7 +172,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 				&& EraTwoHulkbusterMoves.MISSILE_COUNT == 10 && EraTwoHulkbusterMoves.CANNON_CHARGE_TICKS == 20
 				&& EraTwoHulkbusterMoves.BRACE_TICKS == 100 && Math.abs(EraTwoHulkbusterMoves.BRACE_FACTOR - 0.3f) < 1e-6f,
 				"the approved shapes: ring 6, crater 8, 10 missiles, 1 s charge, 5 s brace at -70%");
-		h.assertTrue(HulkbusterParts.PIECES == 12 && HulkbusterParts.STEP == 0.05f, "12 pieces, one breaks per 5% lost (v0.17.7 user)");
+		h.assertTrue(HulkbusterParts.PIECES == 6 && HulkbusterParts.STEP == 0.05f, "6 pieces (head, torso, arms, legs), one breaks per 5% lost (v0.17.7 user)");
 		h.assertTrue(HulkbusterParts.POD_CHARGES_MAX == 3 && HulkbusterParts.POD_REGEN_TICKS == 2400, "3 pods, one back every 2 minutes");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.SentryShiftC.owns(HB), "Shift + hold C = Sentry Mode");
 		h.succeed();
@@ -558,13 +558,13 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(Integer.bitCount(b) == 1 && HulkbusterParts.partOf(Integer.numberOfTrailingZeros(b)) == HulkbusterParts.HEAD,
 				"one piece broke, of the part the hit struck (the head)");
 		h.assertTrue(Math.abs(IronManEnergy.integrity(p, HB) - (max - 60f)) < 0.01f, "one pool: the suit lost the 60");
-		// step by step: every 5% another piece, all 12 by 40% left, nothing more after
-		for (int step = 2; step <= 14; step++) {
+		// step by step: every 5% another piece, all 6 by 70% left, nothing more after
+		for (int step = 2; step <= 9; step++) {
 			damageTo(p, max * (1f - step * 0.05f) - 1f, -1);
-			int due = Math.min(12, step);
+			int due = Math.min(6, step);
 			h.assertTrue(Integer.bitCount(HulkbusterParts.brokenPieces(chest(p))) == due, "at " + (100 - step * 5) + "%: " + due + " pieces broken");
 		}
-		h.assertTrue(HulkbusterParts.piecesDueAt(0.4f * max, max) == 12 && HulkbusterParts.piecesDueAt(0.96f * max, max) == 0, "12 by 40%, none before 95%");
+		h.assertTrue(HulkbusterParts.piecesDueAt(0.7f * max, max) == 6 && HulkbusterParts.piecesDueAt(0.1f * max, max) == 6 && HulkbusterParts.piecesDueAt(0.96f * max, max) == 0, "6 by 70% (and no more), none before 95%");
 		leave(h, p);
 		h.succeed();
 	}
@@ -573,22 +573,22 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	public void brokenPiecesTakeTheirPartDown(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		ItemStack c = chest(p);
-		HulkbusterParts.setPieces(c, 1 << 4, 0); // the right gauntlet
-		h.assertFalse(HulkbusterParts.armWorks(p, true), "a broken gauntlet = the right arm down");
+		HulkbusterParts.setPieces(c, 1 << HulkbusterParts.RARM, 0); // the right arm
+		h.assertFalse(HulkbusterParts.armWorks(p, true), "a broken right arm");
 		h.assertTrue(Boolean.TRUE.equals(EraTwoHulkbusterMoves.side(p, false)), "its blows come from the left");
 		h.assertTrue("arm".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.CANNON_ID, HulkbusterParts.of(p))), "no Palm Cannon with one arm");
 		h.assertTrue(Math.abs(HulkbusterParts.damageFactor(p) - HulkbusterParts.ARM_DAMAGE_FACTOR) < 1e-4f, "x0.75 damage");
-		HulkbusterParts.setPieces(c, (1 << 4) | (1 << 11), 0); // + the faceplate
-		h.assertFalse(HulkbusterParts.helmetWorks(p), "the faceplate gone = the head down (no HUD, no targeting)");
+		HulkbusterParts.setPieces(c, (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.HEAD), 0); // + the head
+		h.assertFalse(HulkbusterParts.helmetWorks(p), "the head down (a flickering HUD, no targeting)");
 		h.assertTrue("head".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.MISSILES_ID, HulkbusterParts.of(p))), "no Missile Swarm");
 		IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) * 0.5f); // (a full suit would clear its pieces on the tick)
-		HulkbusterParts.setPieces(c, (1 << 4) | (1 << 11) | (1 << 9), 0); // + the left boot
+		HulkbusterParts.setPieces(c, (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.HEAD) | (1 << HulkbusterParts.LLEG), 0); // + the left leg
 		HulkbusterParts.tick(p);
 		h.assertTrue(p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(HulkbusterParts.LEG_SLOW_ID) != null && Math.abs(HulkbusterParts.flightFactor(p) - 0.6) < 1e-6,
-				"a broken boot: slower walk, flight x0.6");
+				"a broken leg: slower walk, flight x0.6");
 		h.assertTrue("leg".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.SLAM_ID, HulkbusterParts.of(p))), "no Thruster Slam");
-		HulkbusterParts.setPieces(c, 1 << 1, 0); // the back
-		h.assertTrue("torso".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.C_ID, HulkbusterParts.of(p))), "a broken back = the chest down: no Mega-Beam");
+		HulkbusterParts.setPieces(c, 1 << HulkbusterParts.TORSO, 0); // the torso
+		h.assertTrue("torso".equals(HulkbusterParts.blockedBy(EraTwoHulkbusterMoves.C_ID, HulkbusterParts.of(p))), "a broken torso: no Mega-Beam");
 		h.assertTrue(HulkbusterParts.armWorks(p, true) && HulkbusterParts.helmetWorks(p), "the others are back");
 		leave(h, p);
 		h.succeed();
@@ -659,6 +659,34 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(Integer.bitCount(HulkbusterParts.brokenPieces(suit.stack(1))) == Math.max(0, brokenBefore - 3), "three pieces mended");
 		h.assertTrue(HulkbusterParts.podCharges(suit.stack(1), h.getLevel().getGameTime()) == 0, "every charge spent");
 		h.assertFalse(suit.wrecked(), "working again");
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sixPiecesOldTwelvePieceSavesAndEjectedFirst(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		ItemStack c = chest(p);
+		// an old (12-piece) save: the right gauntlet and the faceplate -> the right arm and the head
+		c.set(com.projecthero.mod.item.ModDataComponents.HULKBUSTER_PIECES, (1 << 4) | (1 << 11) | ((1 << 11) << 12));
+		h.assertTrue(HulkbusterParts.brokenPieces(c) == ((1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.HEAD)), "old saves map onto the six");
+		h.assertTrue(HulkbusterParts.missingPieces(c) == (1 << HulkbusterParts.HEAD), "and what was ejected stays ejected");
+		// a head blown off when its pod was shot down comes first, every time (it used to wait behind the rest)
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) * 0.5f);
+		HulkbusterParts.setPieces(c, (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG) | (1 << HulkbusterParts.HEAD), 1 << HulkbusterParts.HEAD);
+		for (int i = 0; i < 20; i++) {
+			h.assertTrue(HulkbusterParts.randomDestroyed(p) == HulkbusterParts.HEAD, "the ejected head first");
+		}
+		// a replacement arm brings both of its call pieces (shoulder, then gauntlet); nothing of the other limbs
+		int mine = 0;
+		for (int k = 0; k < com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.size(); k++) {
+			int l = com.projecthero.mod.ironman.HulkbusterCallSchedule.partLaunch(k, HulkbusterParts.RARM);
+			boolean arm = com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.get(k).part() == HulkbusterParts.RARM;
+			h.assertTrue(arm ? l >= HulkbusterPlateSchedule.PART_LAUNCH : l == -1, "call piece " + k + " in the arm replacement: " + arm);
+			mine += arm ? 1 : 0;
+		}
+		h.assertTrue(mine >= 2 && com.projecthero.mod.ironman.HulkbusterCallSchedule.partDone(HulkbusterParts.RARM) > HulkbusterPlateSchedule.PART_LAUNCH,
+				"the whole arm builds on");
 		leave(h, p);
 		h.succeed();
 	}

@@ -171,7 +171,14 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot.pieces().stream().allMatch(s -> slot.id.equals(HulkbusterOrbit.linkOf(s))), "every piece knows its slot");
 		h.assertTrue(SuitcaseContents.isLegacyEmpty(up), "the Uplink holds no stacks itself");
 		// calling it does NOT use it up
+		// v0.17.7 (user) the Uplink HUD line: "ready to deploy" only, until it has been called once since it left the platform
+		HulkbusterOrbit.hudView(onlyUplink(p), slot, p);
+		h.assertFalse(slot.called || onlyUplink(p).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().contains(HulkbusterOrbit.HUD_PCT_KEY),
+				"not called yet: no integrity / pods on the HUD");
 		h.assertTrue(HulkbusterCrate.callTo(p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 2, 4)))), "called");
+		HulkbusterOrbit.hudView(onlyUplink(p), slot, p);
+		net.minecraft.nbt.CompoundTag hud = onlyUplink(p).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+		h.assertTrue(slot.called && hud.getBoolean(HulkbusterOrbit.HUD_CALLED_KEY), "called once: the HUD shows its integrity and pods from now on");
 		h.assertTrue(uplinks(p) == 1 && orbit.slotOfKey(onlyUplink(p)) == slot, "the Uplink stays, still the live key");
 		h.assertTrue(!slot.inOrbit && slot.pieces().isEmpty(), "the suit left orbit");
 		h.assertFalse(HulkbusterCrate.callTo(p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 2, 4)))), "no second suit");
@@ -182,10 +189,10 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "back in orbit");
 		// worn and damaged, then folded: it goes back to ORBIT (not the platform) exactly as damaged
 		List<ItemStack> pieces = orbit.takeDown(slot);
-		HulkbusterParts.setPieces(pieces.get(1), (1 << 4) | (1 << 9), 0); // v0.17.7: two destroyed pieces
+		HulkbusterParts.setPieces(pieces.get(1), (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG), 0); // v0.17.7: two destroyed pieces
 		HulkbusterCrate.toOrbit(h.getLevel(), p, pieces, 800f, p.position()); // what the fold's lift ends with
 		h.assertTrue(slot.inOrbit && Math.abs(slot.integrity - 800f) < 1f, "in orbit at 2000 integrity, unhealed (" + slot.integrity + ")");
-		h.assertTrue(HulkbusterParts.brokenPieces(slot.stacks[1]) == ((1 << 4) | (1 << 9)), "the destroyed pieces kept");
+		h.assertTrue(HulkbusterParts.brokenPieces(slot.stacks[1]) == ((1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG)), "the destroyed pieces kept");
 		h.assertTrue(be.isEmptyPlatform(), "it did not fly home to the platform");
 		h.assertTrue(uplinks(p) == 1, "no extra Uplink");
 		leave(h, p);

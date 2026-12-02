@@ -94,14 +94,32 @@ public final class HulkbusterCallSchedule {
 		return t >= POWER_FLICKER || t == 0 || t == 2 || t == 3;
 	}
 
-	/** v0.17.7 (user): a Veronica pod replaces ONE piece; it leaves the pod at {@code PART_LAUNCH} (5 s after the call). */
+	/**
+	 * v0.17.7 (user): a Veronica pod replaces ONE piece = one body part (head, torso, an arm, a leg). Its call pieces leave the pod
+	 * from {@code PART_LAUNCH} (5 s after the call), {@link #GAP} apart in call order, the faceplate once the helmet has built.
+	 * {@code k} = a call piece ({@link #PARTS}), {@code piece} = the body part; -1 = not part of this replacement.
+	 */
 	public static int partLaunch(int k, int piece) {
-		return k == piece ? HulkbusterPlateSchedule.PART_LAUNCH : -1;
+		if (k < 0 || k >= PARTS.size() || PARTS.get(k).part() != piece) {
+			return -1;
+		}
+		int n = 0; // call pieces of this part before k
+		for (int i = 0; i < k; i++) {
+			if (PARTS.get(i).part() == piece) {
+				n++;
+			}
+		}
+		int off = PARTS.get(k).kind() == VISOR ? Math.max(0, n - 1) * GAP + BUILD + FACEPLATE_AFTER : n * GAP; // the faceplate once the helmet is on
+		return HulkbusterPlateSchedule.PART_LAUNCH + off;
 	}
 
-	/** Pod age a replacement of piece {@code piece} has docked (unfolded and settled). */
+	/** Pod age a replacement of body part {@code piece} has docked (every call piece of it unfolded and settled). */
 	public static int partDone(int piece) {
-		return HulkbusterPlateSchedule.PART_LAUNCH + FLIGHT + BUILD + 6;
+		int last = HulkbusterPlateSchedule.PART_LAUNCH;
+		for (int k = 0; k < PARTS.size(); k++) {
+			last = Math.max(last, partLaunch(k, piece));
+		}
+		return last + FLIGHT + BUILD + 6;
 	}
 
 	/** When piece {@code k}'s old self is ejected in a replacement (2.5 s after the call). */

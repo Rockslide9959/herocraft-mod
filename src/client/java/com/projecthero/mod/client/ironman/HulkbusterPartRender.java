@@ -69,18 +69,14 @@ public final class HulkbusterPartRender {
 
 	/** The pieces a bone carries (bits of {@code HulkbusterCallSchedule.PARTS}). */
 	public static int piecesOfBone(String name) {
+		// v0.17.7 (user): six pieces, one per part -- an ejected piece takes every bone of its limb with it
 		return switch (name) {
-			case "chest" -> 1 << 0;
-			case "backpack" -> 1 << 1;
-			case "arm_r" -> 1 << 2;
-			case "arm_l" -> 1 << 3;
-			case "forearm_r", "hand_r" -> 1 << 4;
-			case "forearm_l", "hand_l" -> 1 << 5;
-			case "thigh_r" -> 1 << 6;
-			case "thigh_l" -> 1 << 7;
-			case "shin_r", "foot_r" -> 1 << 8;
-			case "shin_l", "foot_l" -> 1 << 9;
-			case "head" -> (1 << 10) | (1 << 11);
+			case "chest", "backpack" -> 1 << HulkbusterParts.TORSO;
+			case "arm_r", "forearm_r", "hand_r" -> 1 << HulkbusterParts.RARM;
+			case "arm_l", "forearm_l", "hand_l" -> 1 << HulkbusterParts.LARM;
+			case "thigh_r", "shin_r", "foot_r" -> 1 << HulkbusterParts.RLEG;
+			case "thigh_l", "shin_l", "foot_l" -> 1 << HulkbusterParts.LLEG;
+			case "head" -> 1 << HulkbusterParts.HEAD;
 			default -> 0;
 		};
 	}

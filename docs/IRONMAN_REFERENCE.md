@@ -4629,6 +4629,24 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 - A full-integrity tick (the Suit Platform) clears every piece.
 - Tests: `IronManHulkbusterMovesetGameTests` (piece every 5%, piece takes its part down, eject at 2.5 s with the pod destroyed, the 55% cap, field repair).
 
+### Round 9 -- six pieces, a visible eject, a flickering HUD, the Uplink HUD line (user)
+
+- **Six pieces = the six parts** (`HulkbusterParts.PIECES = COUNT`, `partOf(k) = k`): head, torso, left/right arm, left/right leg. Every 5% lost breaks one;
+  all six are gone at 70% and the rest is integrity down to 0. `HULKBUSTER_PIECES` now carries a marker bit (`SIX` = 1 << 30; bits 0-5 destroyed, 12-17 ejected);
+  a value without it is an old 12-piece mask and is mapped onto the parts on read.
+- **Eject always shows:** the bone map (`HulkbusterPartRender.piecesOfBone`) now hides the whole limb (an old shoulder-only or helmet-only eject left most
+  of the limb on, so it looked like nothing came off), and the debris wears the wrecked texture (`HulkbusterDebrisRenderer.getTextureLocation`).
+- **Head destroyed = the HUD flickers** (`HudGlitch`: ~38% cut slots of 90 ms, a longer drop-out every few seconds, sideways tear, scanlines, static bars).
+  The "stuck HUD" came from `randomDestroyed` preferring pieces still on the suit: a head blown off when its pod was shot down waited behind every other
+  destroyed piece. Ejected pieces now come first. The HUD reads the worn chestplate each frame, so it returns as soon as a head docks (relog/respawn too).
+- **Replacement pods bring the whole limb**: `HulkbusterCallSchedule.partLaunch(k, part)` launches every call piece of that part `GAP` apart from `PART_LAUNCH`
+  (the faceplate after the helmet builds); `partDone(part)` waits for the last.
+- **Uplink HUD line** (`client/gui/HulkbusterUplinkHud`): in any Iron Man suit (not the Hulkbuster) with a live Uplink in the pack, top right under the
+  status-effect icons: "Hulkbuster: ready to deploy" / "deployed"; once `HulkbusterOrbit.Slot.called` (set by `takeDown`, saved, a racked suit gets a new slot)
+  a second line with integrity % and pod squares. Data is stamped on the Uplink by `HulkbusterOrbit.hudView` (inventoryTick, once a second, only on change):
+  from orbit, the worn suit, or its Sentry within 128 blocks; else the last known.
+- Tests: `IronManHulkbusterMovesetGameTests.sixPiecesOldTwelvePieceSavesAndEjectedFirst`, the piece tests at 6, Veronica uplink test checks the HUD stamps.
+
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
 
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
