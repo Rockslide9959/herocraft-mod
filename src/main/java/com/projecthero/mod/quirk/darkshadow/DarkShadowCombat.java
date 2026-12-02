@@ -214,7 +214,7 @@ public final class DarkShadowCombat {
 		if (e == p || !isTarget(p, e) || (cfg().berserk.spareVillagers && e instanceof AbstractVillager)) {
 			return false;
 		}
-		return !(e instanceof Player other && Squads.areAllies(p, other));
+		return !(e instanceof Player other && Squads.sparesFromHarm(p, other));
 	}
 
 	/** A cloud of shadow at {@code c}. */

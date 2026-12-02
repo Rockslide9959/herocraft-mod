@@ -217,7 +217,7 @@ public final class InvisibilityLightHandlers {
 			}
 			double r = range(p, 8.0);
 			for (LivingEntity e : AbilityHelpers.enemiesAround(p, p.position(), r)) {
-				if (Squads.areAllies(p, e) || e instanceof MirrorImageEntity) {
+				if (Squads.sparesFromHarm(p, e) || e instanceof MirrorImageEntity) {
 					continue;
 				}
 				com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, dmg(p, FLASH_DAMAGE));
@@ -357,7 +357,7 @@ public final class InvisibilityLightHandlers {
 				Vec3 start = p.getEyePosition();
 				LivingEntity target = AbilityHelpers.raycastEntity(p, 40.0);
 				Vec3 end;
-				if (target != null && !Squads.areAllies(p, target)) {
+				if (target != null && !Squads.sparesFromHarm(p, target)) {
 					end = target.position().add(0, target.getBbHeight() * 0.5, 0);
 					com.projecthero.mod.hero.power.MutationDamage.hurt(p, target, dmg(p, HOLY_BEAM_DAMAGE));
 				} else {
@@ -372,7 +372,7 @@ public final class InvisibilityLightHandlers {
 				if (t % 10 == 0) {
 					Vec3 impact = AbilityHelpers.aimPoint(p, 40.0);
 					for (LivingEntity e : AbilityHelpers.enemiesAround(p, impact, 5.0)) {
-						if (Squads.areAllies(p, e)) {
+						if (Squads.sparesFromHarm(p, e)) {
 							continue;
 						}
 						com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, dmg(p, HOLY_BURST_DAMAGE));
@@ -536,7 +536,7 @@ public final class InvisibilityLightHandlers {
 		int steps = (int) Math.ceil(range);
 		for (int i = 1; i <= steps; i++) {
 			for (LivingEntity e : AbilityHelpers.enemiesAround(p, eye.add(look.scale(i)), radius)) {
-				if (!Squads.areAllies(p, e) && !(e instanceof MirrorImageEntity)) {
+				if (!Squads.sparesFromHarm(p, e) && !(e instanceof MirrorImageEntity)) {
 					hit.add(e);
 				}
 			}
@@ -553,7 +553,7 @@ public final class InvisibilityLightHandlers {
 		Vec3 to = AbilityHelpers.aimPoint(p, r);
 		AbilityHelpers.line(level, from, to, ParticleTypes.END_ROD, 3.0);
 		yellowBurst(level, from, 8, 0.12);
-		if (t != null && !Squads.areAllies(p, t)) {
+		if (t != null && !Squads.sparesFromHarm(p, t)) {
 			com.projecthero.mod.hero.power.MutationDamage.hurt(p, t, dmg(p, BLAST_DAMAGE) + bonusDamage);
 			AbilityHelpers.applyControl(t, MobEffects.BLINDNESS, 80, 0);
 		}
@@ -826,7 +826,7 @@ public final class InvisibilityLightHandlers {
 			Vec3 c = player.getEyePosition().add(look.scale(0.9));
 			sl.sendParticles(BatchDFx.PRISM, c.x, c.y, c.z, 16, 0.4, 0.4, 0.4, 0.0);
 			if (source.getEntity() instanceof LivingEntity sender && sender != player && sender.isAlive()
-					&& !Squads.areAllies(player, sender)) {
+					&& !Squads.sparesFromHarm(player, sender)) {
 				AbilityHelpers.line(sl, c, BatchDFx.centre(sender), ParticleTypes.END_ROD, 2.0);
 				com.projecthero.mod.hero.power.MutationDamage.hurt(player, sender, amount * 0.6f);
 			}

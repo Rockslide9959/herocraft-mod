@@ -212,7 +212,7 @@ public final class SymbioteHunger {
 		REENTRANT.set(true);
 		try {
 			for (LivingEntity e : AbilityHelpers.enemiesAround(player, hit.position(), CLEAVE_RADIUS)) {
-				if (e != hit && !com.projecthero.mod.squad.Squads.areAllies(player, e)) {
+				if (e != hit && !com.projecthero.mod.squad.Squads.sparesFromHarm(player, e)) {
 					AbilityHelpers.hurt(player, e, taken * CLEAVE_FRACTION);
 				}
 			}

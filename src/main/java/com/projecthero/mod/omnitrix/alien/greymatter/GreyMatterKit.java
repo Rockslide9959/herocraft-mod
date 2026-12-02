@@ -614,7 +614,7 @@ public final class GreyMatterKit extends AlienKit {
 				if (now % 2 == 0) {
 					AABB box = new AABB(t.at(), t.at()).inflate(0.6, 0.1, 0.6).expandTowards(0, 0.8, 0);
 					for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, box, e -> e != p && e.isAlive() && !e.isSpectator()
-							&& !(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !com.projecthero.mod.squad.Squads.areAllies(p, e))) {
+							&& !(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !com.projecthero.mod.squad.Squads.sparesFromHarm(p, e))) {
 						spring(p, l, t, e);
 						traps.remove(t);
 						break;
@@ -949,7 +949,7 @@ public final class GreyMatterKit extends AlienKit {
 		if (now % 5 == 0) {
 			for (Mob m : l.getEntitiesOfClass(Mob.class, new AABB(head, head).inflate(SENTRY_TAUNT),
 					m -> m != s && m.isAlive() && !AlienStatus.isBoss(m) && (m instanceof Enemy || m.getTarget() == p) && !OmnitrixRiding.partners(p, m)
-							&& !com.projecthero.mod.squad.Squads.areAllies(p, m))) {
+							&& !com.projecthero.mod.squad.Squads.sparesFromHarm(p, m))) {
 				if (m.distanceToSqr(head) <= SENTRY_TAUNT * SENTRY_TAUNT && (m.getTarget() == null || m.getTarget() == p)) {
 					m.setTarget(s);
 				}

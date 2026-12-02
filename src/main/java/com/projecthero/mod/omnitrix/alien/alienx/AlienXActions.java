@@ -452,7 +452,7 @@ public final class AlienXActions {
 					|| e instanceof net.minecraft.world.entity.decoration.ArmorStand || e.distanceToSqr(at) > r * r * 1.4) {
 				continue;
 			}
-			if (com.projecthero.mod.squad.Squads.areAllies(p, e) && !com.projecthero.mod.squad.Squads.friendlyFireOn(p)) {
+			if (com.projecthero.mod.squad.Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			out.add(e);

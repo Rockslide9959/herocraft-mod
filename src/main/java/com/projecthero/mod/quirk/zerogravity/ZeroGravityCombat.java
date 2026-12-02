@@ -37,7 +37,7 @@ public final class ZeroGravityCombat {
 
 	/** May she hurt {@code e} (and float it with an area move)? Never a squadmate, never herself. */
 	public static boolean isTarget(ServerPlayer owner, LivingEntity e) {
-		return e != owner && HeroTargets.canHarm(owner, e) && !Squads.areAllies(owner, e);
+		return e != owner && HeroTargets.canHarm(owner, e) && !Squads.sparesFromHarm(owner, e);
 	}
 
 	/** One hit: damage (boss-capped), knockback away from {@code origin}, {@code lift}. True if it landed. */

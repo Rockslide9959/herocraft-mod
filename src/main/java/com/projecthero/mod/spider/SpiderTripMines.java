@@ -251,7 +251,7 @@ public final class SpiderTripMines {
 		if (owner == null) {
 			return !(e instanceof Player); // his squad can't be told apart while he is away: players walk through
 		}
-		return HeroTargets.canHarm(owner, e) && !com.projecthero.mod.squad.Squads.areAllies(owner, e);
+		return HeroTargets.canHarm(owner, e) && !com.projecthero.mod.squad.Squads.sparesFromHarm(owner, e);
 	}
 
 	private static void catchTarget(ServerLevel level, SpiderTripMineEntity mine, LivingEntity target) {

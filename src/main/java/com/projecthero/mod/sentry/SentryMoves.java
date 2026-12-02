@@ -945,7 +945,7 @@ public final class SentryMoves {
 	/** Whether a projectile is his or a friend's (the aura lets those through). */
 	static boolean friendly(ServerPlayer p, Projectile proj) {
 		Entity owner = proj.getOwner();
-		return owner == p || owner instanceof Player op && Squads.areAllies(p, op);
+		return owner == p || owner instanceof Player op && Squads.sparesFromHarm(p, op);
 	}
 
 	/** A projectile that is neither his nor a friend's (the Molecular Shield and the Umbral Shroud take those). */

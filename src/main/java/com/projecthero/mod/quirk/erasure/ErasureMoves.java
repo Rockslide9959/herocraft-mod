@@ -184,7 +184,7 @@ public final class ErasureMoves {
 			return false;
 		}
 		if (e instanceof Player other) {
-			return !Squads.areAllies(p, other) && !other.getAbilities().invulnerable;
+			return !Squads.sparesFromHarm(p, other) && !other.getAbilities().invulnerable;
 		}
 		UUID owner = HeroTargets.ownerOf(e);
 		return owner == null || !owner.equals(p.getUUID());

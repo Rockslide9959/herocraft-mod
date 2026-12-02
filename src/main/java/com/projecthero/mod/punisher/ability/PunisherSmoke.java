@@ -114,7 +114,7 @@ public final class PunisherSmoke {
 					e -> e.isAlive() && inside(c, e))) {
 				if (e instanceof Mob mob) {
 					PunisherControl.suppressTarget(mob, 2);
-				} else if (e instanceof Player p && owner != null && p != owner && !Squads.areAllies(owner, p)
+				} else if (e instanceof Player p && owner != null && p != owner && !Squads.sparesFromHarm(owner, p)
 						&& HeroTargets.canHarm(owner, p) && com.projecthero.mod.hero.HeroConfig.get().abilityPvpDamage) {
 					p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, true, false, true));
 				}
@@ -164,6 +164,6 @@ public final class PunisherSmoke {
 	/** Everything a flashbang at {@code at} catches: never the thrower, his squad or his pets. */
 	public static List<LivingEntity> flashTargets(ServerLevel level, Vec3 at, Entity thrower) {
 		return AbilityHelpers.living(level, at, PunisherConfig.FLASHBANG_RADIUS,
-				e -> e != thrower && HeroTargets.canHarm(thrower, e) && !Squads.areAllies(thrower, e));
+				e -> e != thrower && HeroTargets.canHarm(thrower, e) && !Squads.sparesFromHarm(thrower, e));
 	}
 }

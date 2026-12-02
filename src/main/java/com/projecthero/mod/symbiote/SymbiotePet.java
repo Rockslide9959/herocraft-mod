@@ -248,7 +248,7 @@ public final class SymbiotePet {
 			return true;
 		}
 		LivingEntity owner = ownable.getOwner();
-		if (owner != null && Squads.areAllies(owner, target)) {
+		if (owner != null && Squads.sparesFromHarm(owner, target)) {
 			return true;
 		}
 		if (target instanceof OwnableEntity other && other.getOwnerUUID() != null) {
@@ -256,7 +256,7 @@ public final class SymbiotePet {
 				return true;
 			}
 			LivingEntity otherOwner = other.getOwner();
-			return owner != null && otherOwner != null && Squads.areAllies(owner, otherOwner);
+			return owner != null && otherOwner != null && Squads.sparesFromHarm(owner, otherOwner);
 		}
 		return false;
 	}

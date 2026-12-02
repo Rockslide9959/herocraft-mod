@@ -204,11 +204,11 @@ public class TargetingV01420GameTests implements FabricGameTest {
 					"never a squadmate's pet");
 			helper.assertFalse(AbilityHelpers.hurt(p, own, 5.0f), "and AbilityHelpers.hurt refuses to hurt your pet");
 
-			// friendly fire on: deliberate hits land on a squadmate, automatic ones still never pick them
+			// friendly fire on: deliberate hits land on a squadmate; automatic ones treat them like any player (only once they fight, v0.17.7)
 			SquadManager.get(helper.getLevel().getServer()).setFriendlyFire(squad, true);
 			boolean pvp = HeroTargets.pvpOn(p);
 			helper.assertTrue(HeroTargets.canHarm(p, mate) == pvp, "friendly fire on: rule 1 follows the PvP setting");
-			helper.assertFalse(HeroTargets.isHostile(p, mate), "rule 2 never auto-targets a squadmate");
+			helper.assertFalse(HeroTargets.isHostile(p, mate), "rule 2 does not auto-target a squadmate who has not fought");
 		} finally {
 			SquadManager.get(helper.getLevel().getServer()).disband(squad);
 		}

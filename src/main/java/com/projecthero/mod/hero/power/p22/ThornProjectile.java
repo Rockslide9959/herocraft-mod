@@ -69,7 +69,7 @@ public class ThornProjectile extends ThrowableProjectile {
 			return false;
 		}
 		Entity owner = getOwner();
-		if (e == owner || Squads.areAllies(owner, e)) {
+		if (e == owner || Squads.sparesFromHarm(owner, e)) {
 			return false;
 		}
 		if (e instanceof Player) {

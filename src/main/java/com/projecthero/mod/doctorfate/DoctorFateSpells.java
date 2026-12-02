@@ -279,7 +279,7 @@ public final class DoctorFateSpells {
 		}
 		// v0.17.4 round 2 (user: "nabu attack nearby players even if they have commited bad actions in the past"): Nabu's own spells hit
 		// any player (whatever they've done), never a squadmate
-		return !nabu || !Squads.areAllies(p, e);
+		return !nabu || !Squads.sparesFromHarm(p, e);
 	}
 
 	// ---------------------------------------------------------------- hits

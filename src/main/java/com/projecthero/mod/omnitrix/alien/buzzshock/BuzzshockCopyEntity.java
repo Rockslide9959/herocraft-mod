@@ -252,7 +252,7 @@ public class BuzzshockCopyEntity extends Entity {
 		if (by != null && (by.getId() == ownerId() || by instanceof BuzzshockCopyEntity)) {
 			return false; // never his own shocks, nor a brother's
 		}
-		if (owner != null && by != null && com.projecthero.mod.squad.Squads.areAllies(owner, by) && !com.projecthero.mod.squad.Squads.friendlyFireOn(owner)) {
+		if (owner != null && by != null && com.projecthero.mod.squad.Squads.sparesFromHarm(owner, by)) {
 			return false;
 		}
 		level().broadcastEntityEvent(this, (byte) 2);

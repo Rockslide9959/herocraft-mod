@@ -1374,7 +1374,7 @@ public final class RipjawsKit extends AlienKit {
 				if (m.distanceToSqr(p) > 4.0) {
 					m.getNavigation().moveTo(p, 1.2);
 				}
-			} else if (m instanceof Enemy && m.hasLineOfSight(p) && !com.projecthero.mod.squad.Squads.areAllies(p, m)) {
+			} else if (m instanceof Enemy && m.hasLineOfSight(p) && !com.projecthero.mod.squad.Squads.sparesFromHarm(p, m)) {
 				// the taunt: whatever sees the light comes for him (a boss through its threat table)
 				if (AlienStatus.isBoss(m)) {
 					QuirkThreat.add(m, p, 2f);

@@ -223,7 +223,7 @@ public final class ZeroGravityMoves {
 		Quirks.setCooldown(p, ZeroGravityConfig.TOUCH, ZeroGravityConfig.TOUCH_COOLDOWN);
 		LivingEntity e = touchCreature(p, ZeroGravityConfig.TOUCH_REACH);
 		if (e != null) {
-			if (!isSquadmate(p, e)) {
+			if (!com.projecthero.mod.squad.Squads.sparesFromHarm(p, e)) { // v0.17.7: a squadmate is hurt with friendly fire on
 				ZeroGravityCombat.strike(p, e, p.position(), ZeroGravityConfig.TOUCH_DAMAGE, 0.0, 0.0);
 			}
 			return touchFloat(p, e) ? e : null;

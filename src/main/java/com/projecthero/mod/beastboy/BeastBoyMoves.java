@@ -736,7 +736,7 @@ public final class BeastBoyMoves {
 	private static boolean echolocate(ServerPlayer p) {
 		BeastBoy.animate(p, "screech", 12);
 		for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(BeastBoyConfig.BAT_PULSE_RADIUS),
-				e -> e != p && e.isAlive() && !com.projecthero.mod.squad.Squads.areAllies(p, e))) {
+				e -> e != p && e.isAlive() && !com.projecthero.mod.squad.Squads.sparesFromHarm(p, e))) {
 			e.addEffect(new MobEffectInstance(MobEffects.GLOWING, BeastBoyConfig.BAT_PULSE_TICKS, 0, false, false, true), p);
 		}
 		ring(p, 3.0);

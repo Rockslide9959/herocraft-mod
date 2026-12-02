@@ -291,7 +291,7 @@ public final class PunisherWarzone {
 	}
 
 	public static boolean canHit(ServerPlayer owner, LivingEntity e) {
-		return e != owner && HeroTargets.canHarm(owner, e) && !Squads.areAllies(owner, e);
+		return e != owner && HeroTargets.canHarm(owner, e) && !Squads.sparesFromHarm(owner, e);
 	}
 
 	/** Particles every player within {@link #VIEW_RANGE} sees, however far -- the barrage is seen from a distance. */

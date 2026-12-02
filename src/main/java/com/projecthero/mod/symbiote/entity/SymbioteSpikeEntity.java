@@ -150,7 +150,7 @@ public class SymbioteSpikeEntity extends ThrowableProjectile {
 			return false; // Carnage never spikes his own spawn
 		}
 		return super.canHitEntity(target) && target != getOwner()
-				&& !com.projecthero.mod.squad.Squads.areAllies(getOwner(), target);
+				&& !com.projecthero.mod.squad.Squads.sparesFromHarm(getOwner(), target);
 	}
 
 	@Override

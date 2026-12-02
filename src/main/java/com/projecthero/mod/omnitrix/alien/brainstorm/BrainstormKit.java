@@ -390,7 +390,9 @@ public final class BrainstormKit extends AlienKit {
 				if (now % 10 == 0) {
 					e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 15, 1, false, false, true), p);
 				}
-			} else if (!AlienStatus.isBoss(e)) {
+			}
+			// v0.17.7: the shove spares his pets and squadmates, but a squadmate only while friendly fire is off
+			if (!spared(p, e) && !AlienStatus.isBoss(e)) {
 				shove(e, c, 0.45, 0.1);
 			}
 		}
@@ -408,6 +410,11 @@ public final class BrainstormKit extends AlienKit {
 	/** A squad ally or one of his own pets. */
 	private static boolean ally(ServerPlayer p, LivingEntity e) {
 		return com.projecthero.mod.squad.Squads.areAllies(p, e) || (e instanceof OwnableEntity o && p.getUUID().equals(o.getOwnerUUID()));
+	}
+
+	/** Never shoved by his field: one of his own pets, or a squadmate while friendly fire is off. */
+	private static boolean spared(ServerPlayer p, LivingEntity e) {
+		return com.projecthero.mod.squad.Squads.sparesFromHarm(p, e) || (e instanceof OwnableEntity o && p.getUUID().equals(o.getOwnerUUID()));
 	}
 
 	// ---------------------------------------------------------------- keys

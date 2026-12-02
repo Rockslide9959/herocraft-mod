@@ -1253,7 +1253,7 @@ public final class ShockRockKit extends AlienKit {
 				continue;
 			}
 			Entity owner = pr.getOwner();
-			if (owner != null && (owner == p || inDome(p, owner.position()) || com.projecthero.mod.squad.Squads.areAllies(p, owner))) {
+			if (owner != null && (owner == p || inDome(p, owner.position()) || com.projecthero.mod.squad.Squads.sparesFromHarm(p, owner))) {
 				continue;
 			}
 			Vec3 v = pr.getDeltaMovement();

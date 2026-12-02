@@ -395,7 +395,7 @@ public final class SpiderMoves {
 
 	private static boolean harmable(ServerPlayer player, LivingEntity e) {
 		return e != player && e.isAlive() && HeroTargets.canHarm(player, e)
-				&& !com.projecthero.mod.squad.Squads.areAllies(player, e);
+				&& !com.projecthero.mod.squad.Squads.sparesFromHarm(player, e);
 	}
 
 	// ---------------- input ----------------

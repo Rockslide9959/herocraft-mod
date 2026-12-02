@@ -111,7 +111,7 @@ public final class SpiderWebPin {
 	/** Whether {@code e} can be marked by {@code player}. */
 	public static boolean markable(ServerPlayer player, LivingEntity e) {
 		return e != player && e.isAlive() && HeroTargets.canHarm(player, e)
-				&& !com.projecthero.mod.squad.Squads.areAllies(player, e);
+				&& !com.projecthero.mod.squad.Squads.sparesFromHarm(player, e);
 	}
 
 	private static boolean tooBig(LivingEntity e) {

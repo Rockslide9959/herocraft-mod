@@ -462,7 +462,7 @@ public final class UpgradeMachines {
 	/** Jukebox: a bass drop -- everything around him knocked back. */
 	private static int bass(UpgradeKit kit, ServerPlayer p, ServerLevel l) {
 		for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(BASS_RADIUS),
-				e -> e != p && e.isAlive() && e.distanceTo(p) <= BASS_RADIUS && !com.projecthero.mod.squad.Squads.areAllies(p, e))) {
+				e -> e != p && e.isAlive() && e.distanceTo(p) <= BASS_RADIUS && !com.projecthero.mod.squad.Squads.sparesFromHarm(p, e))) {
 			e.invulnerableTime = 0;
 			UpgradeKit.hurt(p, e, BASS_DAMAGE, false);
 			Vec3 away = e.position().subtract(p.position()).multiply(1, 0, 1);

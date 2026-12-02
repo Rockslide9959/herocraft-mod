@@ -29,7 +29,9 @@ public abstract class ItemInHandLayerCloakMixin {
 			float netHeadYaw, float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player && (InvisibilityLightHandlers.hideArmor(player)
 				// v0.16.7 (user): an invisible Iron Man (the Mk V's Active Camo) leaves nothing floating in his hands either
-				|| (player.isInvisible() && com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(player)))) {
+				|| (player.isInvisible() && com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(player))
+				// v0.17.7 round 9: the pilot held up inside the Hulkbuster's build -- a held item would poke out through the suit's front
+				|| com.projecthero.mod.client.ironman.HulkbusterBuildClient.pilotLift(player, partialTick) > 0f)) {
 			ci.cancel();
 		}
 	}

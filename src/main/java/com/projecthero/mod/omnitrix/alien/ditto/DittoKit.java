@@ -336,7 +336,7 @@ public final class DittoKit extends AlienKit {
 	public static boolean fair(ServerPlayer p, @Nullable LivingEntity e) {
 		return e != null && e != p && e.isAlive() && !e.isRemoved() && e.level() == p.level() && e.distanceToSqr(p) < 40 * 40
 				&& !com.projecthero.mod.omnitrix.OmnitrixRiding.partners(p, e)
-				&& !(com.projecthero.mod.squad.Squads.areAllies(p, e) && !com.projecthero.mod.squad.Squads.friendlyFireOn(p));
+				&& !com.projecthero.mod.squad.Squads.sparesFromHarm(p, e);
 	}
 
 	// ---------------------------------------------------------------- lifecycle

@@ -102,6 +102,25 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 		}
 	}
 
+	/**
+	 * v0.17.7 round 9: held up inside the Hulkbuster's build the pilot stands still -- arms straight down inside the suit's arms, legs
+	 * straight inside its thighs (a walk / flight swing would push a hand or foot out through the plates).
+	 */
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	private void projecthero$hulkbusterBuildStill(LivingEntity entity, float limbSwing, float limbSwingAmount,
+			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+		if (entity.getVehicle() instanceof com.projecthero.mod.ironman.entity.HulkbusterPodEntity pod
+				&& pod.mode() == com.projecthero.mod.ironman.entity.HulkbusterPodEntity.MODE_BUILD) {
+			HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
+			for (net.minecraft.client.model.geom.ModelPart limb : new net.minecraft.client.model.geom.ModelPart[] { m.rightArm, m.leftArm,
+					m.rightLeg, m.leftLeg }) {
+				limb.xRot = 0f;
+				limb.yRot = 0f;
+				limb.zRot = 0f;
+			}
+		}
+	}
+
 	/** v0.16.7 (user): held by the Hulkbuster's build pod mid-air -- standing, not sat. */
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
 	private void projecthero$hulkbusterPodStand(LivingEntity entity, float limbSwing, float limbSwingAmount,
@@ -110,6 +129,13 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 		if (entity.getVehicle() instanceof com.projecthero.mod.ironman.entity.HulkbusterPodEntity
 				|| entity.getVehicle() instanceof com.projecthero.mod.ironman.crate.StandingSuitEntity) {
 			((HumanoidModel<?>) (Object) this).riding = false;
+		}
+		// v0.17.7 round 9: inside the Hulkbuster's build the pilot's arms hang straight down into its arms (a held item's raised
+		// forearm would poke out through the inside of the suit's arm)
+		if (entity.getVehicle() instanceof com.projecthero.mod.ironman.entity.HulkbusterPodEntity pod
+				&& pod.mode() == com.projecthero.mod.ironman.entity.HulkbusterPodEntity.MODE_BUILD) {
+			((HumanoidModel<?>) (Object) this).rightArmPose = HumanoidModel.ArmPose.EMPTY;
+			((HumanoidModel<?>) (Object) this).leftArmPose = HumanoidModel.ArmPose.EMPTY;
 		}
 	}
 

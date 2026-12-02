@@ -376,7 +376,7 @@ public final class PyrokinesisHandlers {
 	}
 
 	private static boolean enemy(ServerPlayer p, LivingEntity e) {
-		return e != p && e.isAlive() && HeroTargets.canHarm(p, e) && !Squads.areAllies(p, e);
+		return e != p && e.isAlive() && HeroTargets.canHarm(p, e) && !Squads.sparesFromHarm(p, e);
 	}
 
 	private static boolean noBoss(LivingEntity t) {

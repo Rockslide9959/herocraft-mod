@@ -248,7 +248,7 @@ public class OmegaBeamEntity extends EnergyProjectile {
 		if (owner instanceof Player player) {
 			// the Omega Relic: never the wielder's squad
 			if (target instanceof Player other && level() instanceof ServerLevel server
-					&& com.projecthero.mod.squad.Squads.areAllies(player, other)) {
+					&& com.projecthero.mod.squad.Squads.sparesFromHarm(player, other)) {
 				return false;
 			}
 			return target instanceof LivingEntity && !(target instanceof Player p && p.isCreative());

@@ -16,8 +16,10 @@ Images, Shadow Servants, the Titan Shifter's body); a squadmate's pets; other pl
 the mod's `abilityPvpDamage` config switch).
 
 **Squadmates:** rule 1 follows the squad damage veto (`Squads.shields`): squadmates are spared unless the leader turned
-friendly fire on (or one of them is a rampaging Hulk). Rule 2 never auto-targets a squadmate (`Squads.areAllies`), friendly
-fire or not.
+friendly fire on (or one of them is a rampaging Hulk). Rule 2 never auto-targets a protected squadmate; with friendly fire
+on a squadmate counts like any other player (picked once they fight). v0.17.7: any ability that skips squadmates on its
+own must ask `Squads.sparesFromHarm` (allies **and** friendly fire off), never a raw `Squads.areAllies`, which is only for
+heals, buffs, carries and let-throughs. A squadmate's pets and summons stay protected either way.
 
 **Shared helpers:** `AbilityHelpers.enemiesAround` = rule 1, `AbilityHelpers.hostilesAround` = rule 2, and
 `AbilityHelpers.hurt` / `hurtBurst` refuse any non-player target rule 1 forbids (so an ability can never hurt your own pet,

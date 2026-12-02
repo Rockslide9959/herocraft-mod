@@ -114,7 +114,7 @@ public class TreantEntity extends PathfinderMob {
 		if (owner == null) {
 			return false;
 		}
-		return com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.areAllies(owner, t);
+		return com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.sparesFromHarm(owner, t);
 	}
 
 	@Override
@@ -147,7 +147,7 @@ public class TreantEntity extends PathfinderMob {
 	public boolean isInvulnerableTo(DamageSource source) {
 		Entity src = source.getEntity();
 		ServerPlayer owner = owner();
-		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src))) {
+		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src)) /* a summon is a pet: friendly fire never covers it */) {
 			return true;
 		}
 		return super.isInvulnerableTo(source);

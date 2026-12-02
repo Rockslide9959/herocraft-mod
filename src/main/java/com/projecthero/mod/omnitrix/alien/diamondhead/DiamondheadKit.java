@@ -2042,7 +2042,7 @@ public final class DiamondheadKit extends AlienKit {
 				pr -> pr.getOwner() != p && !pr.getTags().contains(SPIRE_TAG) && pr.distanceToSqr(c) <= r2)) {
 			pr.addTag(SPIRE_TAG);
 			pr.addTag(SEEN_TAG);
-			if (pr.getDeltaMovement().lengthSqr() < 0.01 || (pr.getOwner() != null && com.projecthero.mod.squad.Squads.areAllies(p, pr.getOwner()))) {
+			if (pr.getDeltaMovement().lengthSqr() < 0.01 || (pr.getOwner() != null && com.projecthero.mod.squad.Squads.sparesFromHarm(p, pr.getOwner()))) {
 				continue; // spent, or a friend's
 			}
 			sendBack(p, pr);

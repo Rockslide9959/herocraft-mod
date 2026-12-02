@@ -189,7 +189,7 @@ public final class ShadowManipulationHandlers {
 
 	private static boolean friendly(ServerPlayer p, LivingEntity e) {
 		// v0.14.20: squadmates, plus everything the shared rule 1 spares (own servants/pets, PvP-off players ...)
-		return Squads.areAllies(p, e) || !com.projecthero.mod.combat.HeroTargets.canHarm(p, e);
+		return Squads.sparesFromHarm(p, e) || !com.projecthero.mod.combat.HeroTargets.canHarm(p, e);
 	}
 
 	public static void register() {

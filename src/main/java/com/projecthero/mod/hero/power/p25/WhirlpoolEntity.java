@@ -88,7 +88,7 @@ public class WhirlpoolEntity extends WaterFxEntity {
 	public int spin(ServerPlayer owner) {
 		int n = 0;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(owner, position().add(0, 0.5, 0), size() + 2.0)) {
-			if (!inside(e) || Squads.areAllies(owner, e)) {
+			if (!inside(e) || Squads.sparesFromHarm(owner, e)) {
 				continue;
 			}
 			e.clearFire();
@@ -117,7 +117,7 @@ public class WhirlpoolEntity extends WaterFxEntity {
 	public int drown(ServerPlayer owner) {
 		int n = 0;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(owner, position().add(0, 0.5, 0), size() + 2.0)) {
-			if (!inside(e) || Squads.areAllies(owner, e)) {
+			if (!inside(e) || Squads.sparesFromHarm(owner, e)) {
 				continue;
 			}
 			if (com.projecthero.mod.hero.power.MutationDamage.hurtBurst(owner, e, owner.level().damageSources().source(DamageTypes.DROWN, owner),

@@ -136,7 +136,7 @@ public final class SpiderSense {
 		}
 		Vec3 to = player.getEyePosition().subtract(e.getEyePosition());
 		return to.lengthSqr() > 1.0E-4 && e.getLookAngle().dot(to.normalize()) > 0.97
-				&& !com.projecthero.mod.squad.Squads.areAllies(e, player);
+				&& !com.projecthero.mod.squad.Squads.sparesFromHarm(e, player);
 	}
 
 	// ---------------- eligibility ----------------
@@ -463,7 +463,7 @@ public final class SpiderSense {
 		// v0.16.1: another player winding up a blow at him, close and facing him (squadmates excepted)
 		for (ServerPlayer other : level.getEntitiesOfClass(ServerPlayer.class, melee,
 				o -> o != player && o.isAlive() && !o.isSpectator() && (o.swinging || o.attackAnim > 0.0f)
-						&& !com.projecthero.mod.squad.Squads.areAllies(o, player))) {
+						&& !com.projecthero.mod.squad.Squads.sparesFromHarm(o, player))) {
 			Vec3 to = player.position().subtract(other.position());
 			if (to.lengthSqr() > 1.0E-4 && other.getLookAngle().dot(to.normalize()) > 0.6) {
 				fireWarning(player, KIND_MELEE, other.position().add(0, other.getBbHeight() * 0.5, 0));

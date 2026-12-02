@@ -55,7 +55,7 @@ public final class PunisherMelee {
 	/** The living thing {@code player} is looking at within strike range that he may hit, or null. */
 	public static LivingEntity target(ServerPlayer player) {
 		LivingEntity t = AbilityHelpers.raycastEntity(player, PunisherConfig.STRIKE_RANGE);
-		if (t == null || !HeroTargets.canHarm(player, t) || Squads.areAllies(player, t)) {
+		if (t == null || !HeroTargets.canHarm(player, t) || Squads.sparesFromHarm(player, t)) {
 			return null;
 		}
 		return t;

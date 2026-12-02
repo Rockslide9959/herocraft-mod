@@ -534,7 +534,7 @@ public class DittoCopyEntity extends Entity {
 		if (by != null && (by.getId() == ownerId() || by instanceof DittoCopyEntity)) {
 			return false; // never his own fists, nor a brother's
 		}
-		if (owner != null && by != null && com.projecthero.mod.squad.Squads.areAllies(owner, by) && !com.projecthero.mod.squad.Squads.friendlyFireOn(owner)) {
+		if (owner != null && by != null && com.projecthero.mod.squad.Squads.sparesFromHarm(owner, by)) {
 			return false;
 		}
 		float taken = Math.min(amount, hp);

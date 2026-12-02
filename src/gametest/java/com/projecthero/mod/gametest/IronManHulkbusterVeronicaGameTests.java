@@ -568,10 +568,16 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): the normal-sized pilot is
 		// held up into the 3-block suit -- a 0.5-block head (1.5..2.0 standing) inside the Hulkbuster helmet (35.45..48.55 px)
 		float k = HulkbusterPlateSchedule.PILOT_SCALE; // v0.17.7 (user): the pilot drawn bigger so head / chest / legs line up
-		float headLow = 1.5f * k + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.0f * k + HulkbusterPlateSchedule.PILOT_LIFT;
-		float hips = 0.75f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		// (the player renderer draws the model at 0.9375: neck 1.501, head top 2.001 model units above the feet)
+		float headLow = HulkbusterPlateSchedule.PILOT_NECK * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		float headHigh = 2.001f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
+		float hips = 0.75f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
 		h.assertTrue(hips > 17.4f / 16f && hips < 27f / 16f && HulkbusterPlateSchedule.PILOT_LIFT < 18f / 16f, "the pilot's hips in the suit's waist, legs down into its thighs");
 		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f, "the pilot's head sits in the helmet");
+		// v0.17.7 round 9 (user): the pilot's neck on the top of the suit's torso, so the head comes out of it (never wholly inside the chest)
+		h.assertTrue(Math.abs(headLow - 36.6f / 16f) < 0.02f, "the pilot's neck lines up with the top of the torso: " + headLow);
+		h.assertTrue(HulkbusterPlateSchedule.LIFT_START + HulkbusterPlateSchedule.LIFT_TICKS
+				< com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.get(0).land(), "the pilot is fully lifted before the chest panel lands");
 		h.succeed();
 	}
 

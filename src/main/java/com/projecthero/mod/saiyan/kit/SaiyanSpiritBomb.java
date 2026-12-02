@@ -606,7 +606,7 @@ public final class SaiyanSpiritBomb {
 
 	/** Never hurts the caster, his squad, the players his squad rules shield, or his own pets. */
 	private static boolean spared(ServerPlayer caster, LivingEntity e) {
-		if (e == caster || Squads.areAllies(caster, e)) {
+		if (e == caster || Squads.sparesFromHarm(caster, e)) {
 			return true;
 		}
 		if (e instanceof Player victim && Squads.shields(caster, victim)) {
