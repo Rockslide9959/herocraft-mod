@@ -4962,3 +4962,4 @@ you can call suits from anywhere in the same dimension, even if its in unloaded 
   unloaded, recalled with C (located, found, the record gone, integrity kept, worn, no sentry left when the chunk reloads), and a Nether
   sentry refused with the other-dimension message. Updated: the Micro-Repeaters / Stark Gear suites (Mk VI-IX only, no Phoenix, death
   returns the suit), the Hulkbuster call tests use the test pair.
+* **Numbers (user):** Mk 2 Repulsor Flash 12 (was 6), Golden Uppercut 15 (was 14, still the Mk 2 G); Mk 6 / 7 / 8 / 9 Repulsor Blast tap cooldown 0.5 s (10 ticks, was 0.75 s). The Mk VI / VII / VIII / IX Guidebook bodies were rewritten for the shared kit (they still described the old moves).

@@ -150,7 +150,7 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 		}
 		// the unified kit's numbers (v0.17.7 user)
 		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK9);
-		h.assertTrue(spec.repulsor() == 15f && spec.repulsorCooldown() == 15, "Repulsor 15, cd 0.75 s");
+		h.assertTrue(spec.repulsor() == 15f && spec.repulsorCooldown() == 10, "Repulsor 15, cd 0.5 s");
 		h.assertTrue(EraTwoMk9Moves.FIST_DAMAGE == 21f, "Magma Fist 21");
 		h.assertTrue(EraTwoMk9Moves.NOVA_MIN_HEAT == 0f && EraTwoMk9Moves.NOVA_BASE_DAMAGE == 23f && EraTwoMk9Moves.NOVA_DAMAGE_PER_HEAT == 0.3f && EraTwoMk9Moves.NOVA_RADIUS == 6.0,
 				"Hellfire Nova: always usable, 23 + 0.3 a Heat point, radius 6");

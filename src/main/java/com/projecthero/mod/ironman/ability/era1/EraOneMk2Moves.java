@@ -81,7 +81,7 @@ public final class EraOneMk2Moves {
 	public static final int CHARGED_SECOND_DELAY_TICKS = 4;
 
 	// ------------------------------------------------------------------ G: Golden Uppercut / Skate Charge
-	public static final float UPPERCUT_DAMAGE = 14f;
+	public static final float UPPERCUT_DAMAGE = 15f; // v0.17.7 (user): "golden uppercut must be 15 damage"
 	public static final double UPPERCUT_REACH = 4.0;
 	/** The uppercut throws the mob straight up at this speed (~5 blocks), less its knockback resistance. */
 	public static final double UPPERCUT_LAUNCH = 1.1;
