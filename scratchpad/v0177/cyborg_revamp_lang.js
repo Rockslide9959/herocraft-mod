@@ -70,6 +70,13 @@ const set = {
 	'projecthero.cyborg.ability.hover.desc': 'Double-tap jump in the air: the jetpack builds on your back and you fly on energy jets from it, your boots and your palms. 10 blocks a second, 30 sprinting. Double-tap Left Ctrl while sprint-flying for the Flight Boost: 50 blocks a second until you stop sprint-flying. Land or double-tap jump again to stop. 4 Power Core a second.',
 	'projecthero.cyborg.ability.boom_tube.desc': 'A tool: V opens the Boom Tube menu, like the Bifrost: type coordinates in this world, or save up to 3 waypoints and travel to them from any dimension. A real Boom Tube then tears open in front of you with a BOOM. It works both ways: walk into either end to come out of the other (only players cross between worlds; your squad, mobs and items can follow you within a world). Both ends stay open 10 seconds, and every crossing keeps them open 30 more, so you can come back. 10 Power Core, 60s cooldown.',
 	'projecthero.guide.cyborg.passives.body': 'You never eat: no hunger drain at all, and no healing from food. Instead you repair yourself out of combat (faster with a high Power Core). Diamond-level armour with nothing worn (20 armour, 8 toughness) and +9 melee damage. No fall damage, no drowning. Jet Flight: double-tap jump in the air to build a jetpack and fly, 10 blocks a second, 30 sprinting; double-tap Left Ctrl while sprint-flying for the Flight Boost (50). Land or double-tap jump again to stop.',
+	// ---- v0.17.7 follow-ups 2 (user): the Mk II visor HUD, the Arm Laser at the Mk VI wrist lasers' damage
+	'hud.projecthero.cyborg.core_row': 'Power Core',
+	'hud.projecthero.cyborg.health_row': 'Health',
+	'hud.projecthero.cyborg.arsenal_ready': 'FULL ARSENAL READY',
+	'hud.projecthero.cyborg.scan_pill': 'SCAN',
+	'projecthero.cyborg.ability.arm_laser.desc': 'Hold Z: a red cutting laser from your forearm, 24 blocks. It burns whatever it touches: 6 damage every 0.25s, the same as the Iron Man Mark VI\x27s Wrist Lasers, and sets it alight. 6 Power Core a second, up to 5s, 3s cooldown. It can lock into a beam clash.',
+	'projecthero.cyborg.ability.sonic_cannon.desc': 'Tap R for a quick blast from the arm blaster (8 damage, 3 Power Core). Hold to charge (up to 1.5s, with a rising hum) and let go for the charged beam: up to 20 damage, wider, more knockback, 40 blocks, 5 Power Core. It can lock into a beam clash.',
 };
 // where new keys go: after the last existing key of their group
 const anchors = [
