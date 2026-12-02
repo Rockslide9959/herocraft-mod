@@ -4645,6 +4645,14 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
   status-effect icons: "Hulkbuster: ready to deploy" / "deployed"; once `HulkbusterOrbit.Slot.called` (set by `takeDown`, saved, a racked suit gets a new slot)
   a second line with integrity % and pod squares. Data is stamped on the Uplink by `HulkbusterOrbit.hudView` (inventoryTick, once a second, only on change):
   from orbit, the worn suit, or its Sentry within 128 blocks; else the last known.
+- **Ground call = the landing pod** (`HulkbusterCallSchedule.POD_CALL_ALWAYS = false`, `GROUND_POD_DELIVERY = true`): the Uplink on the ground sends
+  `HulkbusterPodEntity.MODE_DELIVER` (where you look, else 3.5 blocks in front); it opens on the standing unpowered suit and you right-click to climb in.
+  Only the air call builds the suit onto you. No player growth anywhere.
+- **Shift+C = Palm Shockwave** (`EraTwoHulkbusterMoves.CLAP_*`: cone 7 blocks / 35 deg half-angle, 22, shove 1.8, Slowness II 2 s, 12 s, 30 energy, both arms).
+  **Shift + hold C (0.9 s, `SentryShiftC.HB_CLIMB_HOLD_TICKS` 18) = climb out**, HUD fill from `IronManFoldHoldBar` ("CLIMB OUT OF THE HULKBUSTER").
+  The climb used to be skipped because the player still held Shift: vanilla drops a sneaking passenger next tick. `PlayerMixin#wantsToStopRiding` now
+  refuses while `IronManSentryEntity.holdsClimber` (climb out / in / wrap), so the whole animation plays.
+- Final layout: C tap Mega-Beam, hold C Reactor Overload, Shift+C Palm Shockwave, Shift + hold C climb out.
 - Tests: `IronManHulkbusterMovesetGameTests.sixPiecesOldTwelvePieceSavesAndEjectedFirst`, the piece tests at 6, Veronica uplink test checks the HUD stamps.
 
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")

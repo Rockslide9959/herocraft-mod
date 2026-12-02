@@ -933,6 +933,16 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/** v0.15.15: {@link #STEP_NONE} .. {@link #STEP_WRAP}. */
+	/**
+	 * v0.17.7 (user: "when the player presses shift+C they immediately climb out of the armour and there is no animation"): the climb is
+	 * started with Shift still held, and vanilla drops a sneaking passenger on the next tick -- so the climb-out (and climb-in) was cut
+	 * to nothing. A climbing pilot can't sneak off ({@code PlayerMixin#wantsToStopRiding}); the whole animation plays.
+	 */
+	public boolean holdsClimber(Entity e) {
+		int kind = stepKind();
+		return hulkbuster() && e.getId() == stepperId() && (kind == STEP_CLIMB_OUT || kind == STEP_CLIMB_IN || kind == STEP_WRAP);
+	}
+
 	public int stepKind() {
 		return getEntityData().get(STEP_KIND);
 	}

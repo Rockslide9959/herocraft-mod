@@ -20,9 +20,9 @@ public final class HulkbusterCallSchedule {
 	}
 
 	/** v0.17.7 (user): the Uplink's call is always the pod (on the ground too); the drop crate is no longer the call. */
-	public static final boolean POD_CALL_ALWAYS = true; // v0.17.7 (user): the ground call builds onto you too (Micro-Repeaters style)
+	public static final boolean POD_CALL_ALWAYS = false; // v0.17.7 (user: "only have the armour fly to you piece by piece if it is called in the sky")
 	/** v0.17.7 (user): on the ground the pod lands and opens on the standing suit instead ({@code HulkbusterPodEntity#MODE_DELIVER}). */
-	public static final boolean GROUND_POD_DELIVERY = false;
+	public static final boolean GROUND_POD_DELIVERY = true; // v0.17.7 (user): "call in the pod box thing that lands and reveals the armour ... anytime the armour is called on the ground"
 
 	/** Flies in compacted, then unfolds; the faceplate swings down on its top edge as it unfolds. */
 	public static final int PLAIN = 0, VISOR = 1;

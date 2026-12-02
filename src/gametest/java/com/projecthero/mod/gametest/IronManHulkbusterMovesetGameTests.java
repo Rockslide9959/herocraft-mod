@@ -430,7 +430,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 			}
 		}
 		h.assertTrue(faces > 100, "the whole body is covered (" + faces + ")");
-		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS && !com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY, "v0.17.7 (user): the ground call builds onto you too");
+		h.assertTrue(!com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS && com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY, "v0.17.7 (user): ground = the pod lands and opens; only the air call builds onto you");
 		h.succeed();
 	}
 
@@ -438,13 +438,24 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	public void shiftCStepsOutAndTheUplinkPodTakesTheSuitAway(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setShiftKeyDown(true);
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true); // a press, no hold
-		p.setShiftKeyDown(false);
-		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "Shift+C: out of the suit at once");
+		// v0.17.7 (user): a Shift+C TAP is the Palm Shockwave -- you stay in
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, false);
+		h.assertTrue(HulkbusterParts.wearing(p), "Shift+C tap: still in the suit");
+		h.assertFalse(com.projecthero.mod.ironman.TonyStark.abilityReady(p, HB, EraTwoHulkbusterMoves.CLAP_ID), "the Palm Shockwave fired (on cooldown)");
+		// Shift + HOLD C (0.9 s) climbs out -- and the climb plays even with Shift still held
+		h.assertFalse(com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS - 2),
+				"a shorter hold does not climb out");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS),
+				"Shift + hold C: climbing out");
+		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "the suit is off you");
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> left = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
 				new AABB(p.position(), p.position()).inflate(5), x -> p.getUUID().equals(x.ownerId()));
 		h.assertTrue(left.size() == 1 && left.get(0).hulkbuster(), "the suit is left standing");
 		com.projecthero.mod.ironman.entity.IronManSentryEntity suit = left.get(0);
+		h.runAfterDelay(6, () -> h.assertTrue(p.getVehicle() == suit && suit.holdsClimber(p),
+				"still climbing out a few ticks later, Shift held (Shift no longer cuts the animation)"));
+		h.runAfterDelay(7, () -> p.setShiftKeyDown(false));
 		h.succeedWhen(() -> {
 		h.assertTrue(suit.phase() == com.projecthero.mod.ironman.entity.IronManSentryEntity.PHASE_IDLE, "stepped out and closed");
 		HulkbusterPodEntity pod = HulkbusterPodEntity.callRecall(p, suit);
@@ -478,11 +489,12 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false), "a right-click with the Uplink calls it on the ground");
 		List<HulkbusterPodEntity> pods = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80),
 				x -> p.getUUID().equals(x.ownerUuid()));
-		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_BUILD, "v0.17.7 (user): on the ground too, the pod builds it onto you");
+		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_DELIVER, "v0.17.7 (user): on the ground the pod lands and opens on the suit");
 		h.assertTrue(p.getVehicle() == null, "free to move");
-		pods.get(0).finishBuild(h.getLevel(), p);
-		h.assertTrue(HulkbusterParts.wearing(p), "built on");
-		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "standing after a ground call");
+		pods.get(0).finishDeliverForTests();
+		h.assertFalse(HulkbusterParts.wearing(p), "nothing builds onto you on the ground");
+		h.assertTrue(!h.getLevel().getEntities(IronManEntityTypes.SENTRY, new AABB(p.position(), p.position()).inflate(40),
+				x -> x.hulkbuster() && p.getUUID().equals(x.ownerId())).isEmpty(), "the suit stands revealed, waiting to be climbed into");
 		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.deployFromC(p), "C never calls the Hulkbuster");
 		leave(h, p);
 		h.succeed();
@@ -497,7 +509,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	public void theEmptySuitStandsUnpoweredAndARightClickClimbsIn(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setShiftKeyDown(true);
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS); // Shift + hold C
 		p.setShiftKeyDown(false);
 		com.projecthero.mod.ironman.entity.IronManSentryEntity suit = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
 				new AABB(p.position(), p.position()).inflate(5), x -> p.getUUID().equals(x.ownerId())).get(0);

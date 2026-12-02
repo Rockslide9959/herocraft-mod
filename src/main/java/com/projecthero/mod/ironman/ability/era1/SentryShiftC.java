@@ -27,6 +27,13 @@ public final class SentryShiftC {
 	/** The hold: the Mk VII's (= the Mk V / Mk VI picker's, 0.5 s). */
 	public static final int HOLD_TICKS = EraOneMk7Moves.SENTRY_HOLD_TICKS;
 
+	/**
+	 * v0.17.7 (user: "Give shift+C an ability and make shift+holdC the climb out move with an animation"): on the Hulkbuster a Shift+C
+	 * released before this is the Palm Shockwave ({@link EraTwoHulkbusterMoves#palmShockwave}); held this long (0.9 s, a HUD fill) it
+	 * climbs you out of the back with the full animation.
+	 */
+	public static final int HB_CLIMB_HOLD_TICKS = 18;
+
 	private static final Map<UUID, Long> DOWN_AT = new ConcurrentHashMap<>();
 	private static boolean hooked;
 
@@ -65,15 +72,13 @@ public final class SentryShiftC {
 	/** An edge of Shift+C on a worn Mk VIII / Mk IX (from {@code IronManAbilityManager} via {@link EraOneMk7Moves#shiftCKey}). */
 	public static void key(ServerPlayer p, boolean pressed) {
 		if (!pressed) {
-			DOWN_AT.remove(p.getUUID());
+			Long at = DOWN_AT.remove(p.getUUID());
+			if (at != null && hulkbuster(p) && p.level().getGameTime() - at < HB_CLIMB_HOLD_TICKS) {
+				EraTwoHulkbusterMoves.palmShockwave(p); // a tap: the Shift+C move
+			}
 			return;
 		}
 		if (DOWN_AT.containsKey(p.getUUID()) || !owns(IronManArmor.wornSuitId(p)) || !p.isAlive()) {
-			return;
-		}
-		// v0.17.7 (user: "the hulkbusters shift+C should make the player exit the suit"): no hold -- out at once, the suit left standing
-		if (EraTwoHulkbusterMoves.SUIT.equals(IronManArmor.wornSuitId(p))) {
-			IronManSentryEntity.deploy(p);
 			return;
 		}
 		DOWN_AT.put(p.getUUID(), p.level().getGameTime());
@@ -94,17 +99,26 @@ public final class SentryShiftC {
 			DOWN_AT.remove(p.getUUID());
 			return false;
 		}
-		if (now - at < HOLD_TICKS) {
+		if (now - at < holdTicks(p)) {
 			return false;
 		}
 		DOWN_AT.remove(p.getUUID());
 		return IronManSentryEntity.deploy(p) != null;
 	}
 
+	private static boolean hulkbuster(ServerPlayer p) {
+		return EraTwoHulkbusterMoves.SUIT.equals(IronManArmor.wornSuitId(p));
+	}
+
+	/** The hold this suit needs: the Hulkbuster's climb-out {@link #HB_CLIMB_HOLD_TICKS}, else Sentry Mode's {@link #HOLD_TICKS}. */
+	public static int holdTicks(ServerPlayer p) {
+		return hulkbuster(p) ? HB_CLIMB_HOLD_TICKS : HOLD_TICKS;
+	}
+
 	/** 0..1 of the hold done (server), 0 when not holding. */
 	public static float progress(ServerPlayer p) {
 		Long at = DOWN_AT.get(p.getUUID());
-		return at == null ? 0f : Math.min(1f, (p.level().getGameTime() - at) / (float) HOLD_TICKS);
+		return at == null ? 0f : Math.min(1f, (p.level().getGameTime() - at) / (float) holdTicks(p));
 	}
 
 	/** Gametests: Shift+C held {@code holdTicks} (Shift down the whole time), then the tick runs. True when the sentry stepped out. */

@@ -71,7 +71,7 @@ public class IronManSentryV0159GameTests implements FabricGameTest {
 		helper.assertTrue(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID.equals(com.projecthero.mod.ironman.ability.IronManComicKit.kit(SUIT).key(6).tap().id()),
 				"the Hulkbuster's C is the Mega-Beam / hold Overload");
 		p.setShiftKeyDown(true);
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS + 1);
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS + 1); // v0.17.7 (user): the climb-out hold
 		p.setShiftKeyDown(false);
 		List<IronManSentryEntity> found = helper.getLevel().getEntities(IronManEntityTypes.SENTRY,
 				new AABB(p.position(), p.position()).inflate(3), s -> p.getUUID().equals(s.ownerId()));
