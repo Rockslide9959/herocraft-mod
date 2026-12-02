@@ -78,6 +78,8 @@ public final class CyborgMod {
 			}
 			if (payload.action() == CyborgActionPayload.Action.TOGGLE_FORM) {
 				Cyborg.toggleForm(p);
+			} else if (payload.action() == CyborgActionPayload.Action.SPRINT_BOOST) {
+				CyborgAbilities.requestBoost(p); // v0.17.7: double-tap Left Ctrl while sprint-flying
 			} else if (payload.action() == CyborgActionPayload.Action.TOGGLE_FLIGHT) {
 				// v0.16.5 (user): double-tap jump in the air takes off on the jetpack / drops out of flight
 				if (Cyborg.state(p).hovering || !p.onGround()) {

@@ -122,6 +122,19 @@ public final class CyborgTech {
 				jet(pose, buffers, 0f, 12.1f, 0f, 1.7f, 0.75f + 0.2f * Mth.sin(age * 3.1f + leg.x), age);
 				pose.popPose();
 			}
+			// v0.17.7 (user): the hand jets -- out of both palms, longer at speed and on the Flight Boost (the flight pose sweeps them back)
+			boolean boost = com.projecthero.mod.cyborg.Cyborg.boosting(player);
+			float speed = com.projecthero.mod.client.FlightPoseHelper.sprint(player, partial);
+			for (ModelPart arm : new ModelPart[] { parent.rightArm, parent.leftArm }) {
+				if (!arm.visible) {
+					continue;
+				}
+				pose.pushPose();
+				arm.translateAndRotate(pose);
+				float ax = arm == parent.rightArm ? -1f : 1f;
+				jet(pose, buffers, ax, 10.3f, 0f, 1.3f, (boost ? 1.1f : 0.45f + 0.35f * speed) + 0.15f * Mth.sin(age * 3.3f + ax), age);
+				pose.popPose();
+			}
 		}
 	}
 

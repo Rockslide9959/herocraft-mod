@@ -604,12 +604,43 @@ public final class CyborgAbilities {
 		sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.8f, 1.4f);
 	}
 
+	/**
+	 * v0.17.7 (user: "make it so that player can boost fly by double pressing ctrl while sprint flying"): the Flight Boost, 50 b/s,
+	 * on until the sprint flight ends ({@link #tickHover}). The client sends it on the double tap; this re-checks.
+	 */
+	public static boolean requestBoost(ServerPlayer p) {
+		CyborgState s = Cyborg.state(p);
+		if (!s.hasPower || !s.hovering || s.kit.boost || !p.isSprinting() || Cyborg.changing(p)) {
+			return false;
+		}
+		CyborgState n = s.copy();
+		n.kit.boost = true;
+		Cyborg.save(p, n);
+		ServerLevel level = level(p);
+		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
+		level.sendParticles(ParticleTypes.FLASH, back.x, back.y, back.z, 1, 0, 0, 0, 0);
+		level.sendParticles(Cyborg.BLUE_BIG, back.x, back.y, back.z, 16, 0.3, 0.3, 0.3, 0.0);
+		sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f, 0.7f);
+		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.6f);
+		return true;
+	}
+
+	private static void endBoost(ServerPlayer p) {
+		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
+		if (s != null && s.kit.boost) {
+			CyborgState n = s.copy();
+			n.kit.boost = false;
+			Cyborg.save(p, n);
+		}
+	}
+
 	/** Ends the hover and gives back exactly the flight it lent (creative / other powers keep theirs). */
 	public static void stopHover(ServerPlayer p) {
 		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
 		if (s != null && s.hovering) {
 			CyborgState n = s.copy();
 			n.hovering = false;
+			n.kit.boost = false; // v0.17.7: the boost ends with the flight
 			n.fx.jetChange = p.level().getGameTime();
 			Cyborg.save(p, n);
 		}
@@ -640,6 +671,10 @@ public final class CyborgAbilities {
 		if (!p.getAbilities().flying && !p.onGround()) {
 			p.getAbilities().flying = true;
 			p.onUpdateAbilities();
+		}
+		if (Cyborg.state(p).kit.boost && !p.isSprinting()) {
+			endBoost(p); // v0.17.7: the boost ends when the sprint flight does
+			sound(p, SoundEvents.BEACON_DEACTIVATE, 0.3f, 1.6f);
 		}
 		p.resetFallDistance();
 		if (now % 3 == 0) {
