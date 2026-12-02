@@ -4853,3 +4853,5 @@ is falling then the gauntlets and boosts first so that the player can start flyi
   held at 0), `combatBringsThePlatingThenRepulsorsFirst` (Resistance with chest + back, no repulsor before the gauntlets, a real
   Repulsor Blast mid-call), `underwaterTheHelmetComesFirstForAir`, `startFallingMidCallAndTheRestRePlan`. Gametests can force a
   situation with `MicroRepeaterCall.forceSituation` (cleared by `ServerStateReset`).
+
+* **Mk IX pink-red energy** (user: "Make the mark 9s repulsor and energy stuff the same pink red as his repulsors"):  0xFF5A6A (its Repulsor Blast bolt, beam kind 36). Mk IX-only beam kinds 38 (Charged Repulsor bolt), 39 (held Unibeam), 40 (held Wrist Lasers), drawn pink-red with a pale-pink core in ; the held two hide in a beam clash; their BeamClash colour is the pink too.  pink bubble (, both sides); pink charge sparks / Unibeam charge rings / laser hit dust; the shared Mk VI palm / chest / wrist rings follow the wearer (); HUD Shield / Charge / Unibeam rows and the lit V cell in the pink. Repulsors, barrage and the sentry shots were already kind 36. Fire stays fire: Heat, White-Hot, the Nova, the heat-vent steam. Test ; stills .

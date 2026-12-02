@@ -92,6 +92,8 @@ public final class IronManAbilityVisuals {
 			case 35 -> 4; // v0.17.7 (user) Mk VIII Satellite Drone bolt
 			case 36 -> 6; // v0.17.7 (user) Mk IX Fire Blast bolt
 			case 37 -> 3; // v0.17.7 (user) Mk IX Inferno Stream (re-sent every 2 ticks while held)
+			case 38 -> 8; // v0.17.7 (user) Mk IX pink-red Charged Repulsor bolt
+			case 39, 40 -> 3; // v0.17.7 (user) Mk IX pink-red Unibeam / Wrist Lasers (re-sent every 2 ticks while held)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
 		};
@@ -315,6 +317,20 @@ public final class IronManAbilityVisuals {
 				colour = 0xFF6A3C;
 				fade = 1f;
 			}
+			case 38 -> { // v0.17.7 (user) Mk IX Charged Repulsor -- a fat pink-red bolt (its repulsors' colour)
+				width = 0.52f;
+				colour = 0xFF5A6A;
+			}
+			case 39 -> { // v0.17.7 (user) Mk IX Unibeam -- a thick steady pink-red chest beam with a slight flicker
+				width = 0.62f + 0.05f * Mth.sin(now * 2.3f);
+				colour = 0xFF5A6A;
+				fade = 1f;
+			}
+			case 40 -> { // v0.17.7 (user) Mk IX Wrist Lasers -- thin, steady pink-red cutting beams
+				width = 0.075f + 0.012f * Mth.sin(now * 3.1f);
+				colour = 0xFF4A62;
+				fade = 1f;
+			}
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR -> { // v0.17.7 (user) Mk V: a RED repulsor blast
 				width = 0.26f;
 				colour = 0xFF2A1E;
@@ -328,10 +344,10 @@ public final class IronManAbilityVisuals {
 		// the beam thins as it fades
 		float w = width * (0.5f + 0.5f * fade);
 		// v0.15.4: the red laser keeps a hot-red core (not white) so it reads unmistakably red (v0.17.7: the Mk V's red blast too)
-		BeamDraw.beam(vc, glow, pose, b.a(), b.b(), cam, w, glow ? colour : b.kind() == 5 || b.kind() == 13 || red ? 0xFF8A8A : b.kind() == 12 || b.kind() == 37 ? 0xFFE08A : b.kind() == 36 ? 0xFFD0D8 : 0xFFFFFF, fade);
+		BeamDraw.beam(vc, glow, pose, b.a(), b.b(), cam, w, glow ? colour : b.kind() == 5 || b.kind() == 13 || red ? 0xFF8A8A : b.kind() == 12 || b.kind() == 37 ? 0xFFE08A : b.kind() == 36 || b.kind() == 38 || b.kind() == 39 || b.kind() == 40 ? 0xFFD0D8 : 0xFFFFFF, fade);
 		// a flare ring at the palm / chest
 		if (b.kind() != 3 && b.kind() != 4 && b.kind() != 33 && b.kind() != 35) { // (v0.17.7: not at the Mk VIII's sky / drone end)
-			ring(vc, glow, pose, b.a(), b.b().subtract(b.a()).normalize(), width * (1.2f + (1f - fade) * 1.5f), glow ? colour : red ? 0xFFB0A8 : 0xFFFFFF,
+			ring(vc, glow, pose, b.a(), b.b().subtract(b.a()).normalize(), width * (1.2f + (1f - fade) * 1.5f), glow ? colour : red ? 0xFFB0A8 : b.kind() >= 38 && b.kind() <= 40 ? 0xFFC8D0 : 0xFFFFFF,
 					fade * 0.9f, cam, 16);
 		}
 	}
