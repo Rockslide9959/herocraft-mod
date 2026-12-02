@@ -150,6 +150,8 @@
 		"QueenBeeFirstPersonArmMixin",
 		"QueenBeeArmorMixin",
 		"CyborgFirstPersonArmMixin",
+		"CyborgOriginModelMixin",
+		"CyborgCoreBarMixin",
 		"FalconFirstPersonArmMixin",
 		"FalconFovMixin",
 		"EyeGuyFarSightFovMixin",

@@ -15,12 +15,12 @@ import net.minecraft.server.level.ServerPlayer;
  * slots when {@link #hasContext} is true -- has the power and no mutation selected. Shift is read server-side.
  *
  * <pre>
- *   R (1)  Sonic Cannon (hold, release)   Shift+R  Sonic Burst
- *   G (2)  Hydraulic Punch                Shift+G  Arm Saw
+ *   R (1)  Sonic Cannon (tap / hold)      Shift+R  Sonic Burst
+ *   G (2)  Hydraulic Punch                Shift+G  Piston Slam
  *   X (3)  Jet Dash                       Shift+X  Grapple Claw
- *   Z (4)  Missile Barrage                Shift+Z  Scan
- *   V (5)  Circuit Link (tap / hold)      Shift+V  Boom Tube menu
- *   C (6)  Defense Matrix                 Shift+C  Self-Repair
+ *   Z (4)  Arm Laser (held)               Shift+Z  Missile Barrage
+ *   V (5)  the equipped arm tool          Shift + hold V  the Tool Wheel (Shift+tap: next tool)
+ *   C (6)  Defense Matrix (held)          Shift+C  Full Arsenal (v0.17.7 revamp)
  * </pre>
  * H is the hologram and double-tap jump is Jet Flight (their own payload); N does nothing.
  */
@@ -67,8 +67,9 @@ public final class CyborgAbilityManager {
 
 	public static void handle(ServerPlayer player, AbilitySlot slot, boolean pressed) {
 		// v0.16.5 (user): the blaster (R) refires as fast as its 0.5 s cooldown allows -- it skips the 25-tick repeat guard
-		// (holding it can't double-fire: a running charge / blast ignores another press)
-		if (slot != AbilitySlot.SLOT_1 && !freshPress(player, slot, pressed)) {
+		// (holding it can't double-fire: a running charge / blast ignores another press). v0.17.7: Z (the held Arm Laser) and V
+		// (the tools) skip it too, so a quick re-press works.
+		if (slot != AbilitySlot.SLOT_1 && slot != AbilitySlot.SLOT_4 && slot != AbilitySlot.SLOT_5 && !freshPress(player, slot, pressed)) {
 			return;
 		}
 		boolean shift = player.isShiftKeyDown();
@@ -85,7 +86,7 @@ public final class CyborgAbilityManager {
 			case SLOT_2 -> {
 				if (pressed) {
 					if (shift) {
-						CyborgAbilities.saw(player);
+						CyborgAbilities.slam(player);
 					} else {
 						CyborgAbilities.punch(player);
 					}
@@ -101,28 +102,29 @@ public final class CyborgAbilityManager {
 				}
 			}
 			case SLOT_4 -> {
-				if (pressed) {
-					if (shift) {
-						CyborgAbilities.scan(player);
-					} else {
-						CyborgAbilities.missiles(player);
-					}
+				if (!pressed) {
+					CyborgAbilities.stopLaser(player); // v0.17.7: the Arm Laser is held on Z
+				} else if (shift) {
+					CyborgAbilities.missiles(player);
+				} else {
+					CyborgAbilities.startLaser(player);
 				}
 			}
 			case SLOT_5 -> {
+				// v0.17.7 revamp: V uses the equipped arm tool; Shift + hold V is the Tool Wheel (client), a Shift+tap the next tool
 				if (!pressed) {
-					CyborgCircuit.release(player);
+					CyborgTools.release(player);
 				} else if (shift) {
-					CyborgBoomTube.openMenu(player);
+					CyborgTools.shiftPress(player);
 				} else {
-					CyborgCircuit.press(player);
+					CyborgTools.press(player);
 				}
 			}
 			case SLOT_6 -> {
 				if (!pressed) {
 					CyborgAbilities.lowerMatrix(player); // v0.16.5: the Matrix is held on C
 				} else if (shift) {
-					CyborgAbilities.repair(player);
+					CyborgAbilities.arsenal(player); // v0.17.7: the ultimate
 				} else {
 					CyborgAbilities.matrix(player);
 				}
@@ -132,16 +134,25 @@ public final class CyborgAbilityManager {
 		}
 	}
 
+	/** The two moves on a key (plain, Shift). V shows the equipped tool and the Tool Wheel. */
 	public static String[] idsOf(AbilitySlot slot) {
 		return switch (slot) {
 			case SLOT_1 -> new String[] { CyborgAbilities.CANNON, CyborgAbilities.BURST };
-			case SLOT_2 -> new String[] { CyborgAbilities.PUNCH, CyborgAbilities.SAW };
+			case SLOT_2 -> new String[] { CyborgAbilities.PUNCH, CyborgAbilities.SLAM };
 			case SLOT_3 -> new String[] { CyborgAbilities.DASH, CyborgAbilities.GRAPPLE };
-			case SLOT_4 -> new String[] { CyborgAbilities.MISSILES, CyborgAbilities.SCAN };
-			case SLOT_5 -> new String[] { CyborgAbilities.LINK, CyborgAbilities.BOOM };
-			case SLOT_6 -> new String[] { CyborgAbilities.MATRIX, CyborgAbilities.REPAIR };
+			case SLOT_4 -> new String[] { CyborgAbilities.LASER, CyborgAbilities.MISSILES };
+			case SLOT_5 -> new String[] { CyborgAbilities.TOOLS, CyborgAbilities.TOOLS };
+			case SLOT_6 -> new String[] { CyborgAbilities.MATRIX, CyborgAbilities.ARSENAL };
 			default -> new String[0];
 		};
+	}
+
+	/** {@link #idsOf} with V resolved to the tool {@code player} has equipped (client-safe). */
+	public static String[] idsOf(net.minecraft.world.entity.player.Player player, AbilitySlot slot) {
+		if (slot == AbilitySlot.SLOT_5) {
+			return new String[] { CyborgTools.IDS[CyborgTools.tool(player)], CyborgAbilities.TOOLS };
+		}
+		return idsOf(slot);
 	}
 
 	public static int maxCooldown(String id) {
@@ -157,7 +168,9 @@ public final class CyborgAbilityManager {
 			case CyborgAbilities.SCAN -> CyborgConfig.SCAN_COOLDOWN;
 			case CyborgAbilities.BOOM -> CyborgConfig.BOOM_COOLDOWN;
 			case CyborgAbilities.MATRIX -> CyborgConfig.MATRIX_COOLDOWN;
-			case CyborgAbilities.REPAIR -> CyborgConfig.REPAIR_COOLDOWN;
+			case CyborgAbilities.SLAM -> CyborgConfig.SLAM_COOLDOWN;
+			case CyborgAbilities.LASER -> CyborgConfig.LASER_COOLDOWN;
+			case CyborgAbilities.ARSENAL -> CyborgConfig.ARSENAL_COOLDOWN;
 			default -> 0;
 		};
 	}
@@ -173,6 +186,9 @@ public final class CyborgAbilityManager {
 			case CyborgAbilities.MISSILES -> CyborgConfig.MISSILE_COST;
 			case CyborgAbilities.LINK -> CyborgConfig.LINK_COST;
 			case CyborgAbilities.BOOM -> CyborgConfig.BOOM_COST;
+			case CyborgAbilities.SLAM -> CyborgConfig.SLAM_COST;
+			case CyborgAbilities.LASER -> CyborgConfig.LASER_COST_PER_SECOND;
+			case CyborgAbilities.ARSENAL -> CyborgConfig.CORE_MAX;
 			default -> 0f;
 		};
 	}

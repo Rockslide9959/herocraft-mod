@@ -991,6 +991,15 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.cyborg.data.CyborgState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/** v0.17.7 Cyborg revamp: the crude Mother Box sequence (blown apart, the box drags itself back, the body rebuilt). */
+	public static final AttachmentType<com.projecthero.mod.cyborg.data.CyborgOriginState> CYBORG_ORIGIN =
+			AttachmentRegistry.create(ProjectHeroMod.id("cyborg_origin"),
+					builder -> builder.persistent(com.projecthero.mod.cyborg.data.CyborgOriginState.CODEC)
+							.copyOnDeath()
+							.initializer(com.projecthero.mod.cyborg.data.CyborgOriginState::new)
+							.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.cyborg.data.CyborgOriginState.CODEC),
+									AttachmentSyncPredicate.all()));
+
 	/** v0.17.1: the Falcon (Sam Wilson) -- the power (from the worn gear), Thrust, flight, goggles, move timers and effects. */
 	public static final AttachmentType<com.projecthero.mod.falcon.data.FalconState> FALCON_STATE =
 			AttachmentRegistry.create(ProjectHeroMod.id("falcon_state"),

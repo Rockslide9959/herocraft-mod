@@ -33,6 +33,15 @@ public final class CyborgState {
 	public static final int ANIM_SAW = 14;
 	public static final int ANIM_MISSILES = 15;
 	public static final int ANIM_LINK = 16;
+	/** v0.17.7 revamp: Shift+G Piston Slam, Z Arm Laser, Shift+C Full Arsenal (its end nova), the crude Mother Box rebuild. */
+	public static final int ANIM_SLAM = 17;
+	public static final int ANIM_LASER = 18;
+	public static final int ANIM_ARSENAL = 19;
+	public static final int ANIM_NOVA = 20;
+	/** The crude Mother Box building the body back onto him: legs, arms, chest, head (CyborgOrigin). */
+	public static final int ANIM_REBUILD = 21;
+	/** A tool picked on the wheel / the tool used (V): the forearm re-forms into it. */
+	public static final int ANIM_TOOL = 22;
 
 	public boolean hasPower;
 	/** Combat form: the plates show and the kit works (H). Civilian: a hologram hides them. */
@@ -61,6 +70,55 @@ public final class CyborgState {
 	public Fx fx;
 	/** The Scan's HUD readout runs until this game time. */
 	public long scanUntil;
+	/** v0.17.7 revamp: the arm tools, the Arm Laser and Full Arsenal. */
+	public Kit kit;
+
+	/**
+	 * v0.17.7 revamp: the tool wheel (Shift + hold V) and the newer moves, nested so the codec stays inside the 16-field limit.
+	 * Tools: {@code CyborgTools}.
+	 */
+	public static final class Kit {
+		/** The equipped arm tool ({@code CyborgTools} index). */
+		public int tool;
+		/** A hand tool (drill, saw, torch, medical arm) is out on the forearm. */
+		public boolean toolOut;
+		/** Game time the forearm last re-formed (a tool picked, put out or away, or used). */
+		public long toolChange;
+		/** The Arm Laser (held Z) burns until this game time, and where it ends (x, y, z). */
+		public long laserUntil;
+		public List<Double> laserEnd;
+		/** Full Arsenal runs from {@link #arsenalStart} until this game time (then the nova). */
+		public long arsenalStart;
+		public long arsenalUntil;
+
+		public Kit() {
+			this(0, false, 0L, 0L, List.of(), 0L, 0L);
+		}
+
+		public Kit(int tool, boolean toolOut, long toolChange, long laserUntil, List<Double> laserEnd, long arsenalStart, long arsenalUntil) {
+			this.tool = tool;
+			this.toolOut = toolOut;
+			this.toolChange = toolChange;
+			this.laserUntil = laserUntil;
+			this.laserEnd = List.copyOf(laserEnd);
+			this.arsenalStart = arsenalStart;
+			this.arsenalUntil = arsenalUntil;
+		}
+
+		public Kit copy() {
+			return new Kit(tool, toolOut, toolChange, laserUntil, laserEnd, arsenalStart, arsenalUntil);
+		}
+
+		public static final Codec<Kit> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.INT.optionalFieldOf("tool", 0).forGetter(k -> k.tool),
+				Codec.BOOL.optionalFieldOf("tool_out", false).forGetter(k -> k.toolOut),
+				Codec.LONG.optionalFieldOf("tool_change", 0L).forGetter(k -> k.toolChange),
+				Codec.LONG.optionalFieldOf("laser_until", 0L).forGetter(k -> k.laserUntil),
+				Codec.DOUBLE.listOf().optionalFieldOf("laser_end", List.of()).forGetter(k -> k.laserEnd),
+				Codec.LONG.optionalFieldOf("arsenal_start", 0L).forGetter(k -> k.arsenalStart),
+				Codec.LONG.optionalFieldOf("arsenal_until", 0L).forGetter(k -> k.arsenalUntil)
+		).apply(i, Kit::new));
+	}
 
 	/** v0.16.5: the short-lived, purely visual state, nested so the codec stays inside the 16-field limit. */
 	public static final class Fx {
@@ -112,12 +170,12 @@ public final class CyborgState {
 	}
 
 	public CyborgState() {
-		this(false, false, 0L, 0f, 0, 0L, new HashMap<>(), 0L, false, 0L, 0f, List.of(), "", new Fx(), 0L);
+		this(false, false, 0L, 0f, 0, 0L, new HashMap<>(), 0L, false, 0L, 0f, List.of(), "", new Fx(), 0L, new Kit());
 	}
 
 	public CyborgState(boolean hasPower, boolean combat, long formChangeAt, float core, int animId, long animStart,
 			Map<String, Long> abilityReadyAt, long chargeStart, boolean hovering, long shieldUntil, float shieldHp, List<Double> waypoint,
-			String waypointDim, Fx fx, long scanUntil) {
+			String waypointDim, Fx fx, long scanUntil, Kit kit) {
 		this.hasPower = hasPower;
 		this.combat = combat;
 		this.formChangeAt = formChangeAt;
@@ -133,11 +191,12 @@ public final class CyborgState {
 		this.waypointDim = waypointDim;
 		this.fx = fx.copy();
 		this.scanUntil = scanUntil;
+		this.kit = kit.copy();
 	}
 
 	public CyborgState copy() {
 		return new CyborgState(hasPower, combat, formChangeAt, core, animId, animStart, abilityReadyAt, chargeStart, hovering, shieldUntil,
-				shieldHp, waypoint, waypointDim, fx, scanUntil);
+				shieldHp, waypoint, waypointDim, fx, scanUntil, kit);
 	}
 
 	public static final Codec<CyborgState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -156,6 +215,7 @@ public final class CyborgState {
 			Codec.DOUBLE.listOf().optionalFieldOf("waypoint", List.of()).forGetter(s -> s.waypoint),
 			Codec.STRING.optionalFieldOf("waypoint_dim", "").forGetter(s -> s.waypointDim),
 			Fx.CODEC.optionalFieldOf("fx", new Fx()).forGetter(s -> s.fx),
-			Codec.LONG.optionalFieldOf("scan_until", 0L).forGetter(s -> s.scanUntil)
+			Codec.LONG.optionalFieldOf("scan_until", 0L).forGetter(s -> s.scanUntil),
+			Kit.CODEC.optionalFieldOf("kit", new Kit()).forGetter(s -> s.kit)
 	).apply(i, CyborgState::new));
 }

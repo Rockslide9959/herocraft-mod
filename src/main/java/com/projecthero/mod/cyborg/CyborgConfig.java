@@ -40,7 +40,15 @@ public final class CyborgConfig {
 	public static final double TOUGHNESS_BONUS = 8.0;
 	/** v0.16.5 balance pass (user): +9 melee. */
 	public static final double MELEE_BONUS = 9.0;
-	public static final float HUNGER_FACTOR = 0.5f;
+	/**
+	 * v0.17.7 revamp (user): he never eats -- no hunger drain at all; the food bar is replaced by the Power Core on the HUD.
+	 * Self-Repair is passive: out of combat for {@link #REPAIR_CALM_TICKS} he heals {@link #REPAIR_RATE} health a second,
+	 * {@link #REPAIR_RATE_HIGH_CORE} with the core at {@link #REPAIR_HIGH_CORE} or more.
+	 */
+	public static final int REPAIR_CALM_TICKS = 100;
+	public static final float REPAIR_RATE = 0.5f;
+	public static final float REPAIR_RATE_HIGH_CORE = 1.5f;
+	public static final float REPAIR_HIGH_CORE = 75f;
 
 	// ---------------------------------------------------------------- bosses
 	public static final float BOSS_HEALTH_THRESHOLD = 300f;
@@ -54,6 +62,13 @@ public final class CyborgConfig {
 	public static final double CANNON_RANGE = 40.0;
 	public static final float CANNON_COST = 5f;
 	public static final int CANNON_COOLDOWN = 10;
+	/** v0.17.7 revamp: let go of R before this many ticks for the quick blast; held to a full charge it is the charged beam. */
+	public static final int CANNON_TAP_TICKS = 6;
+	public static final float CANNON_QUICK_DAMAGE = 8f;
+	public static final float CANNON_QUICK_COST = 3f;
+	/** The charged beam: this much damage, it stays drawn (and in a beam clash) this long. */
+	public static final float CANNON_CHARGED_DAMAGE = 20f;
+	public static final int CANNON_BEAM_TICKS = 10;
 	/** v0.16.5 balance pass (user): 24 damage, 10 Power Core. */
 	public static final float BURST_DAMAGE = 24f;
 	public static final double BURST_RANGE = 6.0;
@@ -73,6 +88,13 @@ public final class CyborgConfig {
 	public static final double SAW_BONUS = 10.0;
 	public static final float SAW_COST = 5f;
 	public static final int SAW_COOLDOWN = 300;
+	/** v0.17.7 revamp: Shift+G Piston Slam -- both fists into the ground, a shockwave ring. */
+	public static final float SLAM_DAMAGE = 18f;
+	public static final double SLAM_RADIUS = 5.0;
+	public static final float SLAM_COST = 10f;
+	public static final int SLAM_COOLDOWN = 160;
+	/** The ring's speed, blocks a tick (it reaches {@link #SLAM_RADIUS} in a few ticks). */
+	public static final double SLAM_RING_SPEED = 0.8;
 
 	// ---------------------------------------------------------------- X: Jet Dash / Shift+X: Grapple Claw / double-tap jump: Jet Flight
 	/** v0.16.5 balance pass (user): a 20-block dash on the jetpack. */
@@ -106,6 +128,16 @@ public final class CyborgConfig {
 	public static final int SCAN_TICKS = 200;
 	public static final int SCAN_MAX_ORES = 256;
 	public static final int SCAN_COOLDOWN = 300;
+	/** v0.17.7 revamp: Z Arm Laser -- a red cutting laser held from the forearm. This much damage every {@link #LASER_HIT_INTERVAL} ticks. */
+	public static final float LASER_DAMAGE = 2f;
+	public static final int LASER_HIT_INTERVAL = 4;
+	public static final double LASER_RANGE = 24.0;
+	public static final float LASER_COST_PER_SECOND = 6f;
+	public static final int LASER_MAX_TICKS = 100;
+	public static final int LASER_COOLDOWN = 60;
+	/** Seconds of burn on what it cuts. */
+	public static final int LASER_FIRE_SECONDS = 2;
+	public static final int LASER_RGB = 0xFF2A1A;
 
 	// ---------------------------------------------------------------- V: Circuit Link / Shift+V: the Boom Tube menu
 	/** v0.16.5 (user: "works with redstone"): aim at a redstone part up to 32 blocks away and work it, or power it. */
@@ -134,8 +166,49 @@ public final class CyborgConfig {
 	public static final int MATRIX_BREAK_COOLDOWN = 300;
 	/** cos of the half-angle the Matrix covers in front of him (about 70 degrees). */
 	public static final double MATRIX_ARC = 0.34;
-	public static final int REPAIR_IRON = 3;
-	public static final float REPAIR_HEAL = 8f;
-	public static final int REPAIR_TICKS = 80;
-	public static final int REPAIR_COOLDOWN = 600;
+
+	// ---------------------------------------------------------------- Shift+C: Full Arsenal (the ultimate)
+	/** v0.17.7 revamp: needs a full Power Core; 8 s of every weapon out, +50% damage, missiles at nearby hostiles, then the nova. */
+	public static final int ARSENAL_TICKS = 160;
+	public static final float ARSENAL_DAMAGE_MULT = 1.5f;
+	public static final int ARSENAL_MISSILE_INTERVAL = 10;
+	public static final double ARSENAL_MISSILE_RANGE = 24.0;
+	public static final double NOVA_RADIUS = 10.0;
+	public static final float NOVA_DAMAGE = 30f;
+	public static final int ARSENAL_COOLDOWN = 1200;
+
+	// ---------------------------------------------------------------- V: the arm tools / Shift + hold V: the Tool Wheel
+	/** Ticks Shift+V is held before the Tool Wheel opens (a shorter Shift+tap steps to the next tool). */
+	public static final int TOOL_WHEEL_TICKS = 5;
+	/** The forearm re-forming into a tool. */
+	public static final int TOOL_FORM_TICKS = 10;
+	/** Welding Torch: durability mended a second on the held / worn item, its Power Core a second, ticks to cook one food item. */
+	public static final int TORCH_REPAIR_PER_SECOND = 8;
+	public static final float TORCH_COST_PER_SECOND = 2f;
+	public static final int TORCH_COOK_TICKS = 60;
+	/** Medical Arm: health a second on the player you look at (within range) or yourself, and its Power Core a second. */
+	public static final float MEDICAL_HEAL_PER_SECOND = 2f;
+	public static final float MEDICAL_COST_PER_SECOND = 5f;
+	public static final double MEDICAL_RANGE = 8.0;
+	/** Arm Saw: chops like this tier of axe; Arm Drill: digs like this tier of pickaxe and shovel. */
+	public static final float DRILL_SPEED = 9f;
+
+	// ---------------------------------------------------------------- the crude Mother Box (the craftable origin)
+	/** How far the blast throws creatures (it never hurts anyone or breaks a block). */
+	public static final double CRUDE_BLAST_RADIUS = 6.0;
+	public static final double CRUDE_BLAST_PUSH = 1.8;
+	/** About 10 s after the blast the box shoots its tendrils out to him. */
+	public static final int CRUDE_PULL_DELAY = 200;
+	/** Dragging itself across the ground to him, blocks a tick. */
+	public static final double CRUDE_DRAG_SPEED = 0.32;
+	/** Farther than this and the box hops closer before it reaches out. */
+	public static final double CRUDE_TENDRIL_REACH = 24.0;
+	/** Building the body onto him: legs, arms, chest, head. */
+	public static final int CRUDE_BUILD_TICKS = 200;
+	/** The four build stages end at these fractions of {@link #CRUDE_BUILD_TICKS}. */
+	public static final float BUILD_LEGS_END = 0.32f, BUILD_ARMS_END = 0.56f, BUILD_CHEST_END = 0.80f;
+	/** Safety net: however it went, the power is granted this long after the blast. */
+	public static final int CRUDE_MAX_TICKS = 20 * 90;
+	/** While maimed: the crawl is this much slower. */
+	public static final double MAIMED_SLOW = -0.55;
 }

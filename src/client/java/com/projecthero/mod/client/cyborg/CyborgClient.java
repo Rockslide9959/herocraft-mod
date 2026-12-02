@@ -28,6 +28,10 @@ public final class CyborgClient {
 				helper.register(new CyborgLayer(playerRenderer));
 			}
 		});
+		// v0.17.7 revamp: the crude Mother Box -- its renderer, and the maimed player's dark, blurred, heartbeat sight (drawn first)
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.cyborg.entity.CyborgEntities.CRUDE_MOTHER_BOX,
+				CrudeMotherBoxRenderer::new);
+		HudRenderCallback.EVENT.register(CyborgOriginRender::renderVision);
 		HudRenderCallback.EVENT.register(CyborgHud::render);
 		WorldRenderEvents.AFTER_ENTITIES.register(CyborgEffectsRenderer::render);
 		ClientPlayNetworking.registerGlobalReceiver(CyborgScanPayload.TYPE, (payload, context) -> CyborgScanClient.receive(payload));

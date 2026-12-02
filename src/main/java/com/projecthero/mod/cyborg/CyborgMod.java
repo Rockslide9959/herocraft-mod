@@ -24,7 +24,40 @@ public final class CyborgMod {
 
 	public static void initialize() {
 		com.projecthero.mod.cyborg.block.CyborgBlocks.initialize();
+		// v0.17.7 revamp: the crude Mother Box (item, entity) and the Tool Wheel
+		com.projecthero.mod.cyborg.item.CyborgItems.initialize();
+		com.projecthero.mod.cyborg.entity.CyborgEntities.initialize();
 		CyborgDamage.initialize();
+		PayloadTypeRegistry.playC2S().register(com.projecthero.mod.cyborg.network.CyborgToolPayload.TYPE,
+				com.projecthero.mod.cyborg.network.CyborgToolPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.cyborg.network.CyborgToolPayload.TYPE,
+				(payload, context) -> context.server().execute(() -> {
+					ServerPlayer p = context.player();
+					if (!Cyborg.hasPower(p)) {
+						return;
+					}
+					if (payload.tool() == com.projecthero.mod.cyborg.network.CyborgToolPayload.WHEEL_OPENED) {
+						CyborgTools.wheelOpened(p);
+					} else if (!com.projecthero.mod.hero.PowerSuppression.refuse(p)) {
+						CyborgTools.select(p, payload.tool());
+					}
+				}));
+		// the Welding Torch lights fires; maimed by the crude Mother Box, he can't fight or use anything
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (CyborgOrigin.helpless(player)) {
+				return net.minecraft.world.InteractionResult.FAIL;
+			}
+			return CyborgTools.useOnBlock(player, hand, hit);
+		});
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> CyborgOrigin.helpless(player)
+				? net.minecraft.world.InteractionResultHolder.fail(player.getItemInHand(hand))
+				: net.minecraft.world.InteractionResultHolder.pass(player.getItemInHand(hand)));
+		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> CyborgOrigin.helpless(player)
+				? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> CyborgOrigin.helpless(player)
+				? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
+		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> CyborgOrigin.helpless(player)
+				? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 		PayloadTypeRegistry.playC2S().register(CyborgActionPayload.TYPE, CyborgActionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CyborgScanPayload.TYPE, CyborgScanPayload.CODEC);
 		// v0.16.5: the Boom Tube menu (Shift+V), worked like the Bifrost's
@@ -53,14 +86,25 @@ public final class CyborgMod {
 			}
 		});
 		ServerPlayerEvents.JOIN.register(Cyborg::onPlayerJoin);
+		ServerPlayerEvents.JOIN.register(CyborgOrigin::onJoin); // v0.17.7: the crude Mother Box sequence carries on
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Cyborg.onPlayerRespawn(newPlayer));
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> CyborgOrigin.onRespawn(newPlayer));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p && Cyborg.hasPower(p)) {
 				Cyborg.clearTransient(p);
 			}
+			if (entity instanceof ServerPlayer p) {
+				CyborgOrigin.onDeath(p);
+			}
 		});
-		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Cyborg.clearTransient(player));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Cyborg.clearTransient(handler.getPlayer()));
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
+			Cyborg.clearTransient(player);
+			CyborgOrigin.dropBox(player); // a new box turns up beside him in the new dimension
+		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			Cyborg.clearTransient(handler.getPlayer());
+			CyborgOrigin.dropBox(handler.getPlayer());
+		});
 	}
 
 	public static void clearSessionState() {

@@ -44,7 +44,10 @@ public final class CyborgEffectsRenderer {
 			if (s == null || !s.hasPower) {
 				continue;
 			}
-			boolean beam = s.fx.beamUntil > now - 1 && s.fx.beamEnd.size() == 3;
+			// v0.17.7: a beam locked in a beam clash is drawn by the clash itself
+			boolean clashing = com.projecthero.mod.client.beamclash.BeamClashClient.hides(player);
+			boolean beam = s.fx.beamUntil > now - 1 && s.fx.beamEnd.size() == 3 && !clashing;
+			boolean laser = s.kit.laserUntil > now - 1 && s.kit.laserEnd.size() == 3 && !clashing;
 			boolean matrix = s.shieldUntil > now && s.shieldHp > 0f;
 			boolean cable = s.fx.cableUntil > now - 1 && s.fx.cableEnd.size() == 3;
 			if (cable) {
@@ -67,7 +70,7 @@ public final class CyborgEffectsRenderer {
 				claw(vc, pose.last().pose(), cam, from, to);
 				pose.popPose();
 			}
-			if (!beam && !matrix) {
+			if (!beam && !matrix && !laser) {
 				continue;
 			}
 			if (vc == null) {
@@ -83,6 +86,19 @@ public final class CyborgEffectsRenderer {
 				Vec3 to = new Vec3(s.fx.beamEnd.get(0), s.fx.beamEnd.get(1), s.fx.beamEnd.get(2));
 				ribbon(vc, m, cam, from, to, 0.32f * life, 0.30f, 0.65f, 1.0f, 0.55f * life);
 				ribbon(vc, m, cam, from, to, 0.12f * life, 0.85f, 0.97f, 1.0f, 0.9f * life);
+			}
+			if (laser) {
+				// v0.17.7 revamp: the Arm Laser -- a thin red cutting beam with a white-hot core, flickering, a glow where it cuts
+				Vec3 from = hand(mc, player, partial, fp, camera);
+				Vec3 to = new Vec3(s.kit.laserEnd.get(0), s.kit.laserEnd.get(1), s.kit.laserEnd.get(2));
+				float flick = 0.85f + 0.15f * Mth.sin((now + partial) * 3.7f);
+				ribbon(vc, m, cam, from, to, 0.16f * flick, 1.0f, 0.12f, 0.06f, 0.55f);
+				ribbon(vc, m, cam, from, to, 0.05f, 1.0f, 0.85f, 0.75f, 0.95f);
+				Vec3 dir = to.subtract(from);
+				if (dir.lengthSqr() > 1.0e-4) {
+					Vec3 back = to.subtract(dir.normalize().scale(0.3));
+					ribbon(vc, m, cam, back, to.add(dir.normalize().scale(0.05)), 0.42f * flick, 1.0f, 0.35f, 0.1f, 0.6f);
+				}
 			}
 			if (matrix) {
 				float hp = s.shieldHp / CyborgConfig.MATRIX_HP;

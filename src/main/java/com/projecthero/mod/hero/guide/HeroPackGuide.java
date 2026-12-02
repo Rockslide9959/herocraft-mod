@@ -1975,16 +1975,18 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.cyborg.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.cyborg.body");
 			blank(lines);
-			for (String section : new String[]{"origin", "forms", "core", "passives", "titans"}) {
+			for (String section : new String[]{"origin", "forms", "core", "passives", "tools", "ultimate", "titans"}) { // v0.17.7: tools, ultimate
 				head(lines, "projecthero.guide.cyborg." + section);
 				para(lines, "projecthero.guide.cyborg." + section + ".body");
 				blank(lines);
 			}
 			head(lines, "projecthero.guide.cyborg.controls");
+			// v0.17.7 revamp: the new moveset, the seven arm tools under V, the passive Self-Repair
 			for (String[] row : new String[][] { { "R", "sonic_cannon" }, { "Shift+R", "sonic_burst" }, { "G", "hydraulic_punch" },
-					{ "Shift+G", "arm_saw" }, { "X", "jet_dash" }, { "Shift+X", "grapple_claw" }, { "Z", "missile_barrage" },
-					{ "Shift+Z", "scan" }, { "V", "circuit_link" }, { "Shift+V", "boom_tube" }, { "Space x2", "hover" }, { "C", "defense_matrix" },
-					{ "Shift+C", "self_repair" } }) {
+					{ "Shift+G", "piston_slam" }, { "Z", "arm_laser" }, { "Shift+Z", "missile_barrage" }, { "X", "jet_dash" },
+					{ "Shift+X", "grapple_claw" }, { "Space x2", "hover" }, { "V", "tool_wheel" }, { "V: 1", "arm_drill" }, { "V: 2", "arm_saw" },
+					{ "V: 3", "welding_torch" }, { "V: 4", "medical_arm" }, { "V: 5", "scan" }, { "V: 6", "circuit_link" }, { "V: 7", "boom_tube" },
+					{ "C", "defense_matrix" }, { "Shift+C", "full_arsenal" }, { "Passive", "self_repair" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.cyborg.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 				para(lines, "projecthero.cyborg.ability." + row[1] + ".desc");

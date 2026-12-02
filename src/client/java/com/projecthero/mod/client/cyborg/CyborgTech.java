@@ -48,7 +48,7 @@ public final class CyborgTech {
 	static final int DARK = 0, MID = 1, LIGHT = 2, CYAN = 3, RED = 4, BLACK = 5, SILVER = 6, CORE = 7;
 
 	/** One voxel: its corner in part space (model pixels), its edge length, its palette colour and when it appears (0..1). */
-	private record Voxel(float x, float y, float z, float size, int colour, float order) {
+	record Voxel(float x, float y, float z, float size, int colour, float order) {
 	}
 
 	private static List<Voxel> jetpack;
@@ -162,8 +162,8 @@ public final class CyborgTech {
 		if (s == null || !s.hasPower || player.level() == null) {
 			return false;
 		}
-		if (s.chargeStart != 0L) {
-			return true;
+		if (s.chargeStart != 0L || s.kit.arsenalUntil > player.level().getGameTime()) {
+			return true; // v0.17.7: Full Arsenal -- both arm cannons out
 		}
 		long age = player.level().getGameTime() - s.animStart;
 		return age >= 0 && ((s.animId == CyborgState.ANIM_CANNON && age < CyborgConfig.CANNON_CHARGE_TICKS + 24)
@@ -198,15 +198,32 @@ public final class CyborgTech {
 			arm.translateAndRotate(pose);
 			voxels(pose, buffers, light, blaster(right, slim), built, true);
 			pose.popPose();
+			if (arsenal(player)) {
+				// v0.17.7 Full Arsenal: the second arm cannon on the other forearm
+				pose.pushPose();
+				(right ? parent.leftArm : parent.rightArm).translateAndRotate(pose);
+				voxels(pose, buffers, light, blaster(!right, slim), built, true);
+				pose.popPose();
+			}
 		}
 		renderSaw(pose, buffers, light, player, arm, right, slim, partial, age);
+		CyborgToolsRender.render(pose, buffers, light, player, arm, right, slim, partial, age);
 		float pod = launcher(player, partial);
 		if (pod > 0f) {
 			pose.pushPose();
 			parent.body.translateAndRotate(pose);
 			voxels(pose, buffers, light, launcherVoxels(!right), pod, true);
+			if (arsenal(player)) {
+				voxels(pose, buffers, light, launcherVoxels(right), pod, true); // v0.17.7: both shoulder launchers
+			}
 			pose.popPose();
 		}
+	}
+
+	/** v0.17.7: Full Arsenal is running (client clock). */
+	static boolean arsenal(Player player) {
+		CyborgState s = state(player);
+		return s != null && s.hasPower && player.level() != null && s.kit.arsenalUntil > player.level().getGameTime();
 	}
 
 	/** First person: the blaster and the saw on the arm vanilla just drew. */
@@ -224,6 +241,7 @@ public final class CyborgTech {
 			pose.popPose();
 		}
 		renderSaw(pose, buffers, light, player, arm, right, slim, partial, player.tickCount + partial);
+		CyborgToolsRender.render(pose, buffers, light, player, arm, right, slim, partial, player.tickCount + partial);
 	}
 
 	private static List<Voxel> blaster(boolean right, boolean slim) {
@@ -325,8 +343,12 @@ public final class CyborgTech {
 
 	// ---------------------------------------------------------------- the Arm Saw
 
-	/** How far out the saw is, 0..1: 6 ticks to build when it starts, 6 to fold as it runs out. */
+	/** How far out the saw is, 0..1. v0.17.7 revamp: a tool on the wheel -- built while it is out, folded when put away. */
 	private static float saw(Player player, float partial) {
+		float tool = CyborgToolsRender.built(player, com.projecthero.mod.cyborg.CyborgTools.SAW, partial);
+		if (tool > 0f) {
+			return tool;
+		}
 		CyborgState s = state(player);
 		if (s == null || !s.hasPower || player.level() == null || s.fx.sawUntil <= 0L) {
 			return 0f;
@@ -386,6 +408,12 @@ public final class CyborgTech {
 	/** How far up the shoulder launcher is, 0..1: up over 4 ticks at the barrage, down 36 ticks later. */
 	private static float launcher(Player player, float partial) {
 		CyborgState s = state(player);
+		if (s != null && s.hasPower && player.level() != null && s.kit.arsenalUntil > player.level().getGameTime()) {
+			// v0.17.7 Full Arsenal: up for the whole of it
+			float a = player.level().getGameTime() - s.kit.arsenalStart + partial;
+			float left = s.kit.arsenalUntil - player.level().getGameTime() - partial;
+			return Mth.clamp(Math.min(a / 6f, left / 4f), 0f, 1f);
+		}
 		if (s == null || !s.hasPower || player.level() == null || s.animId != CyborgState.ANIM_MISSILES) {
 			return 0f;
 		}
@@ -437,7 +465,7 @@ public final class CyborgTech {
 	// ---------------------------------------------------------------- drawing
 
 	/** {@code v} ordered outward from ({@code ox}, {@code oy}, {@code oz}), scattered: a build a voxel at a time. */
-	private static List<Voxel> ordered(List<Voxel> v, float ox, float oy, float oz) {
+	static List<Voxel> ordered(List<Voxel> v, float ox, float oy, float oz) {
 		float max = 0f;
 		for (Voxel a : v) {
 			max = Math.max(max, dist(a.x() + a.size() / 2, a.y() + a.size() / 2, a.z(), ox, oy, oz));
@@ -452,7 +480,7 @@ public final class CyborgTech {
 	}
 
 	/** The voxels up to {@code built}; the newest ones of a build glow cyan. Part space, model pixels. */
-	private static void voxels(PoseStack pose, MultiBufferSource buffers, int light, List<Voxel> list, float built, boolean glowNewest) {
+	static void voxels(PoseStack pose, MultiBufferSource buffers, int light, List<Voxel> list, float built, boolean glowNewest) {
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
 		PoseStack.Pose last = pose.last();
 		for (Voxel a : list) {
@@ -491,7 +519,7 @@ public final class CyborgTech {
 	 * A cyan energy jet out of point ({@code x}, {@code y}, {@code z}) (part space, model pixels) along +y (down the part):
 	 * four crossed, tapering sheets, a pale core inside a blue glow, flickering. {@code length} in blocks.
 	 */
-	private static void jet(PoseStack pose, MultiBufferSource buffers, float x, float y, float z, float width, float length, float age) {
+	static void jet(PoseStack pose, MultiBufferSource buffers, float x, float y, float z, float width, float length, float age) {
 		VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
 		Matrix4f m = pose.last().pose();
 		float cx = x / 16f, cy = y / 16f, cz = z / 16f;
@@ -524,7 +552,7 @@ public final class CyborgTech {
 		return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
-	private static float hash(Voxel a) {
+	static float hash(Voxel a) {
 		int h = Float.floatToIntBits(a.x() * 31f + a.y() * 17f + a.z() * 7f) * 374761393;
 		h = (h ^ (h >>> 13)) * 1274126177;
 		return ((h >>> 8) & 0xFFFF) / 65536f;

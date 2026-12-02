@@ -44,6 +44,10 @@ public final class AbilityRouter {
 			return;
 		}
 		AbilitySlot slot = AbilitySlot.byNumber(slotNumber);
+		// v0.17.7: blown apart by the crude Mother Box (until it has rebuilt him) -- no power takes a key press
+		if (pressed && com.projecthero.mod.cyborg.CyborgOrigin.helpless(player)) {
+			return;
+		}
 		// v0.17.2: frozen in stopped time -- no power of any system takes a key press (releases pass so held moves end)
 		if (pressed && com.projecthero.mod.stand.TimeStop.actionsLocked(player)) { // (v0.17.4: and speedsters moving through it)
 			return;

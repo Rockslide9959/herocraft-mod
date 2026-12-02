@@ -24,6 +24,8 @@ public class CyborgLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<A
 		if (player.isInvisible()) {
 			return;
 		}
+		// v0.17.7 revamp: blown apart by the crude Mother Box -- dark-red caps on the cuts
+		CyborgOriginRender.renderStumps(pose, buffers, light, player, getParentModel(), ageInTicks);
 		CyborgRender.Anim anim = CyborgRender.anim(player, partialTick);
 		// v0.16.5 (user): the jetpack he builds on his back for Jet Flight, and the blaster for the sonic moves
 		CyborgTech.renderJetpack(pose, buffers, light, player, getParentModel(), partialTick, ageInTicks);
