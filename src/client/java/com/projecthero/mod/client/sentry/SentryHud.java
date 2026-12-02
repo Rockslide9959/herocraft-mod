@@ -3,9 +3,11 @@ package com.projecthero.mod.client.sentry;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.MeterMarks;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.hero.visual.MutationMeters;
 import com.projecthero.mod.sentry.Sentry;
 import com.projecthero.mod.sentry.SentryAbilityManager;
 import com.projecthero.mod.sentry.SentryConfig;
@@ -23,8 +25,8 @@ import net.minecraft.util.Mth;
  * <pre>
  *   Flying  Boost 0:21  Shield 0:04  Sense  Suit  Trial    status tags (wrap)
  *   THE SENTRY / THE VOID
- *   Sun  [the XP bar, tinted yellow]  82   fuels the Sentry moves (round 3: the real XP bar sprites, {@link #xpBar})
- *   Void [the XP bar, tinted red]     47   the danger: bright red low, darkening to near-black red full; 50/75/90 notches
+ *   Sun  [Meter, yellow]  82   fuels the Sentry moves (v0.17.7: the shared Meter; {@link #xpBar} stays for Thor's bar)
+ *   Void [Meter, red]     47   the danger; 50/75/90 marks, the number reddens past 50 and again past 90
  *   +----+----+----+----+----+----+           R G Z X C V: cooldowns; greyed when the Sun can't pay; yellow while Shift shows Shift
  *                                             (round 3: X shows the Flight Boost while flying, its seconds left while it runs;
  *                                             H = Let It Out / Return and 2x Space = flight are in the move list, no H box)
@@ -195,8 +197,6 @@ public final class SentryHud {
 	/** A grey copy of the vanilla progress sprite (its shading as brightness, the body at 1.0), made once from the resource pack. */
 	private static net.minecraft.resources.ResourceLocation xpGrey;
 	private static boolean xpGreyTried;
-	/** Set only by the screenshot harness: draw the old bevelled bar (for the before / after sheet). */
-	public static volatile boolean oldBars;
 
 	/**
 	 * Round 3 (user: "Make the bars look like experience bars and not these square bars please"): the real vanilla XP bar -- its
@@ -294,96 +294,24 @@ public final class SentryHud {
 		return xpGrey;
 	}
 
-	/**
-	 * v0.17.5 rework (user: "make the sentry bars look better, make the sun bar yellow and make the void bar fill up with a red and the
-	 * more full the bar gets the darker it becomes, make them both minecraft style bars"): a new vanilla-style bar, drawn with fills so
-	 * it stays crisp at every GUI scale -- the XP bar's look: a 1-px near-black outline, a dark trough (its top row darker still, like a
-	 * recess), and a 5-px fill bevelled like vanilla pixel art (a light top row, the body, a dark bottom row), with the XP bar's ten
-	 * notches. {@code rgb} is the fill body; {@code marks} are extra notches (0..1) drawn a little stronger (the Void's 50 / 75 / 90).
-	 */
-	static void bevelBar(GuiGraphics g, int x, int y, int w, float frac, int rgb, float highlight, float[] marks) {
-		g.fill(x - 1, y - 1, x + w + 1, y + 6, 0xFF0B0B0B); // outline
-		g.fill(x, y, x + w, y + 5, 0xFF2E2A26); // trough
-		g.fill(x, y, x + w, y + 1, 0xFF1C1915); // its recessed top row
-		int fill = Math.round(w * Mth.clamp(frac, 0f, 1f));
-		if (fill > 0) {
-			g.fill(x, y, x + fill, y + 5, 0xFF000000 | rgb);
-			g.fill(x, y, x + fill, y + 1, 0xFF000000 | scale(rgb, highlight));
-			g.fill(x, y + 1, x + fill, y + 2, 0xFF000000 | scale(rgb, 1f + (highlight - 1f) * 0.4f));
-			g.fill(x, y + 4, x + fill, y + 5, 0xFF000000 | scale(rgb, 0.62f));
-			g.fill(x + fill - 1, y, x + fill, y + 5, 0xFF000000 | scale(rgb, 0.8f)); // the fill's edge
-		}
-		for (int i = 1; i < 10; i++) { // the XP bar's notches
-			int nx = x + Math.round(w * i / 10f);
-			g.fill(nx, y + 1, nx + 1, y + 4, nx < x + fill ? 0x40000000 : 0x30FFFFFF);
-		}
-		for (float m : marks) {
-			int nx = x + Math.round(w * m);
-			g.fill(nx, y, nx + 1, y + 5, nx < x + fill ? 0x90000000 : 0x60FFFFFF);
-		}
-	}
+	/** v0.17.7 (user: "Sentry: change his bars to meter style bars please"): every Sentry bar is the shared Meter. */
+	private static final MutationMeters.Style BAR = MutationMeters.Style.METER;
 
-	/** {@code rgb} with every channel times {@code k} (clamped). */
-	static int scale(int rgb, float k) {
-		int r = Math.min(255, Math.round(((rgb >> 16) & 0xFF) * k));
-		int gg = Math.min(255, Math.round(((rgb >> 8) & 0xFF) * k));
-		int b = Math.min(255, Math.round((rgb & 0xFF) * k));
-		return (r << 16) | (gg << 8) | b;
-	}
-
-	static int lerp(int a, int b, float t) {
-		int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
-		int gg = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
-		int bb = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
-		return (r << 16) | (gg << 8) | bb;
-	}
-
-	/** The Void's red for a fill fraction: bright red empty-ish, deep crimson half way, near-black red full. */
-	static int voidColour(float frac) {
-		float t = Mth.clamp(frac, 0f, 1f);
-		return t < 0.55f ? lerp(0xE23030, 0x8E0F12, t / 0.55f) : lerp(0x8E0F12, 0x3A0505, (t - 0.55f) / 0.45f);
-	}
-
-	/** One labelled bar row: label left, number right, the bar between (11 px tall). */
-	private static void barRow(VanillaHud.Stack hud, Component label, String value, int valueColour, float frac, int rgb, float highlight,
-			float[] marks) {
-		GuiGraphics g = hud.g;
-		hud.reserve(11);
-		int y = hud.top() + 2;
-		// both bars start and end at the same x (the wider of the two labels)
-		int labelW = Math.max(hud.font.width(label), Math.max(hud.font.width(Component.translatable("hud.projecthero.sentry.sun")),
-				hud.font.width(Component.translatable("hud.projecthero.sentry.void"))));
-		int valueW = Math.max(hud.font.width("100"), hud.font.width(value));
-		int barX = hud.x0 + labelW + 5;
-		int barW = Math.max(20, hud.width - labelW - 5 - valueW - 4);
-		g.drawString(hud.font, label, hud.x0, y, VanillaHud.WHITE, true);
-		g.drawString(hud.font, value, hud.x0 + hud.width - hud.font.width(value), y, valueColour, true);
-		if (oldBars) {
-			bevelBar(g, barX, y + 1, barW, frac, rgb, highlight, marks);
-		} else {
-			xpBar(g, barX, y + 1, barW, frac, rgb, highlight > 1.2f ? 1f + (highlight - 1.2f) * 0.6f : 1f, marks);
-		}
-	}
-
-	/** The Sun: a warm yellow bar (#F5C518 body, #FFE14D-ish top row, dark-gold bottom row), its highlight pulsing softly when full. */
+	/** The Sun: a yellow Meter. */
 	private static void sunLine(VanillaHud.Stack hud, SentryState s, long now, float partial) {
 		float frac = Mth.clamp(s.sun / SentryConfig.SUN_MAX, 0f, 1f);
-		float hi = 1.18f;
-		if (frac >= 0.999f) {
-			hi += 0.12f * (0.5f + 0.5f * Mth.sin((now + partial) * 0.15f));
-		}
-		barRow(hud, Component.translatable("hud.projecthero.sentry.sun"), String.valueOf(Math.round(s.sun)), 0xFFFFE14D, frac, 0xF5C518, hi,
-				new float[0]);
+		hud.meter(Component.translatable("hud.projecthero.sentry.sun"), frac, 0xF5C518, String.valueOf(Math.round(s.sun)), 0xFFFFE14D, BAR);
 	}
 
-	/** The Void: a red bar that darkens as it fills (one colour for the whole fill, by the fill), the 50 / 75 / 90 notches marked. */
+	/** The Void: a red Meter with its 50 / 75 / 90 thresholds marked; the number turns pink past 50 and red past 90. */
 	private static void voidLine(VanillaHud.Stack hud, SentryState s, long now, float partial) {
 		float frac = Mth.clamp(s.voidLevel / SentryConfig.VOID_MAX, 0f, 1f);
 		int valueColour = s.voidLevel >= SentryConfig.VOID_DIMMING ? 0xFFFF5555 : s.voidLevel >= SentryConfig.VOID_WHISPERS ? 0xFFFF8A8A : VanillaHud.WHITE;
-		float hi = s.voidLevel >= SentryConfig.VOID_DIMMING ? 1.35f + 0.25f * Mth.sin((now + partial) * 0.5f) : 1.35f; // a heartbeat past 90
-		barRow(hud, Component.translatable("hud.projecthero.sentry.void"), String.valueOf(Math.round(s.voidLevel)), valueColour, frac,
-				voidColour(frac), hi, new float[] { SentryConfig.VOID_WHISPERS / SentryConfig.VOID_MAX, SentryConfig.VOID_MISFIRE / SentryConfig.VOID_MAX,
-						SentryConfig.VOID_DIMMING / SentryConfig.VOID_MAX });
+		Component label = Component.translatable("hud.projecthero.sentry.void");
+		String value = String.valueOf(Math.round(s.voidLevel));
+		hud.meter(label, frac, 0xE23030, value, valueColour, BAR);
+		MeterMarks.marks(hud, label, value, 0xFF1A0000, SentryConfig.VOID_WHISPERS / SentryConfig.VOID_MAX,
+				SentryConfig.VOID_MISFIRE / SentryConfig.VOID_MAX, SentryConfig.VOID_DIMMING / SentryConfig.VOID_MAX);
 	}
 
 	/** The Void's thresholds over the view: veins from the edges (50+), a heartbeat of darkness (90+). */

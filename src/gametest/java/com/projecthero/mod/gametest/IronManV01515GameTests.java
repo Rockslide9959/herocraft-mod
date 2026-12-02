@@ -9,7 +9,6 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.gantry.GantryTimeline;
-import com.projecthero.mod.ironman.gear.ColantotteBracelets;
 import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
@@ -229,18 +228,17 @@ public class IronManV01515GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ the Stark Glasses picker / C
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void glassesPickerListsOnlyMarkEightAndUp(GameTestHelper h) {
+	public void theImplantsPickerListsEverySuit(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		for (ArmorItem.Type t : TYPES) {
 			p.getInventory().add(new ItemStack(IronManItems.armor("mark_iii", t)));
 			p.getInventory().add(new ItemStack(IronManItems.armor("mark_8", t)));
 		}
-		h.assertTrue(IronManSuitCall.glassesOptions(p).isEmpty(), "no glasses: no picker at all");
-		StarkGear.setGlasses(p, new ItemStack(IronManItems.STARK_GLASSES));
+		h.assertTrue(IronManSuitCall.glassesOptions(p).isEmpty(), "no implant: no picker at all");
+		StarkGearV0177GameTests.wearRepeaters(p);
 		List<IronManSuitListPayload.Option> opts = IronManSuitCall.glassesOptions(p);
-		h.assertTrue(!opts.isEmpty() && opts.stream().allMatch(o -> IronManSuits.byId(o.suitId()).markNumber() >= StarkGear.GLASSES_MIN_MARK),
-				"only Mark 8 and later are listed: " + opts);
 		h.assertTrue(opts.stream().anyMatch(o -> o.suitId().equals("mark_8")), "the Mark 8 is there");
+		h.assertTrue(opts.stream().anyMatch(o -> o.suitId().equals("mark_iii")), "v0.17.7: and the Mk III -- every suit: " + opts);
 		h.succeed();
 	}
 
@@ -294,13 +292,13 @@ public class IronManV01515GameTests implements FabricGameTest {
 	public void callingTheMarkSevenIsFree(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setOnGround(true);
-		StarkGear.setGlasses(p, ColantotteBracelets.bind(new ItemStack(IronManItems.COLANTOTTE_BRACELETS), p.getUUID(), 0));
+		StarkGearV0177GameTests.wearRepeaters(p); // v0.17.7: the bracelets are gone
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_vii", 0.5f);
 		// v0.16.1: no suit energy -- no call costs anything any more
 		for (var suit : IronManSuits.all()) {
 			h.assertFalse(IronManSuitCall.callCosts(suit), suit.id() + "'s call is free");
 		}
-		h.assertTrue(IronManSuitCall.braceletCall(p), "the bracelets call the Mark 7");
+		IronManSuitCall.execute(p, "mark_vii", IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(be.isEmptyPlatform(), "it leaves its platform");
 		h.succeed();
 	}
@@ -309,10 +307,10 @@ public class IronManV01515GameTests implements FabricGameTest {
 	public void aLowChargeMarkSevenIsStillCalled(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setOnGround(true);
-		StarkGear.setGlasses(p, ColantotteBracelets.bind(new ItemStack(IronManItems.COLANTOTTE_BRACELETS), p.getUUID(), 0));
+		StarkGearV0177GameTests.wearRepeaters(p);
 		// v0.16.1: no suit energy -- an old save's 5% charge stamp no longer keeps the Mark 7 on its rack
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_vii", 0.05f);
-		h.assertTrue(IronManSuitCall.braceletCall(p), "the bracelets still call it");
+		IronManSuitCall.execute(p, "mark_vii", IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(be.isEmptyPlatform(), "the Mark 7 leaves its platform");
 		h.succeed();
 	}

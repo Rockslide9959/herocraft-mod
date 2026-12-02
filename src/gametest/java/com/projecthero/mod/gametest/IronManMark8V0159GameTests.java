@@ -161,13 +161,13 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ calling
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void starkGlassesCallTheMarkEightOffItsPlatform(GameTestHelper h) {
+	public void theImplantCallsTheMarkEightOffItsPlatform(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(1, 1, 1));
 		try {
 			IronManSuitPlatformBlockEntity be = platformWith(h, p, new BlockPos(5, 1, 5), M8);
-			StarkGear.equip(p, new ItemStack(IronManItems.STARK_GLASSES)); // real glasses (no TEST_ANY_MARK tag)
-			h.assertTrue(StarkGear.canCall(p, M8), "the glasses call a Mark 8");
-			h.assertFalse(StarkGear.canCall(p, M7), "but still not the Mark 7");
+			StarkGearV0177GameTests.wearRealRepeaters(p); // v0.17.7: the Micro-Repeaters replaced the glasses
+			h.assertTrue(StarkGear.canCall(p, M8), "the implant calls a Mark 8");
+			h.assertTrue(StarkGear.canCall(p, M7), "and every other suit");
 			IronManSuitCall.execute(p, M8, IronManSuitListPayload.SOURCE_PLATFORM);
 			h.assertTrue(be.isEmptyPlatform(), "the Mark 8 leaves its platform");
 			// v0.15.15: it flies in whole, as a Sentry (see IronManSentryV01515GameTests)
@@ -190,25 +190,14 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void braceletsNeverCallTheMarkEight(GameTestHelper h) {
-		ServerPlayer p = tony(h, new BlockPos(1, 1, 1));
-		h.assertFalse(StarkGear.canCall(p, M8), "no gear: no call");
-		StarkGear.equip(p, new ItemStack(IronManItems.COLANTOTTE_BRACELETS));
-		h.assertTrue(StarkGear.canCall(p, M7), "the bracelets call the Mark 7");
-		h.assertFalse(StarkGear.canCall(p, M8), "never the Mark 8");
-		leave(h, p);
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
 	public void protocolPhoenixPrefersTheMarkEight(GameTestHelper h) {
 		ServerPlayer p = tony(h, new BlockPos(2, 1, 2));
 		try {
 			h.assertTrue(StarkGear.phoenixEligible(M8), "the Mark 8 is a Phoenix suit (Mark 7+)");
 			packSuit(p, M7);
 			packSuit(p, M8);
-			StarkGear.equip(p, new ItemStack(IronManItems.STARK_GLASSES));
-			h.assertTrue(ProtocolPhoenix.tryActivate(p, p.damageSources().generic()), "glasses + a Mark 8: Phoenix takes over");
+			StarkGearV0177GameTests.wearRealRepeaters(p);
+			h.assertTrue(ProtocolPhoenix.tryActivate(p, p.damageSources().generic()), "the implant + a Mark 8: Phoenix takes over");
 			h.assertTrue(M8.equals(TonyStark.state(p).phoenixSuitId),
 					"and recalls the Mark 8 over the Mark 7, got " + TonyStark.state(p).phoenixSuitId);
 		} finally {

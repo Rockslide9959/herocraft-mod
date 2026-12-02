@@ -216,7 +216,8 @@ public final class MicroRepeaterCall {
 	 * from the pack, go the ordinary way).
 	 */
 	public static boolean applies(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
-		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || !callable(suit.id()) || active(player)
+		if (suit == null || be == null || !StarkGear.hasRepeaters(player) || StarkGear.plainCallForTests(player) || !callable(suit.id())
+				|| active(player)
 				|| !suit.id().equals(be.storedSuitId()) || be.intaking()) {
 			return false;
 		}

@@ -88,6 +88,17 @@ public final class IronManBeamClient {
 			level.addParticle(ParticleTypes.FLAME, beam.end().x, beam.end().y, beam.end().z, 0, 0.02, 0);
 			return;
 		}
+		// v0.17.7 (user) Mk IX pink-red energy: the Charged Repulsor bolt (38), the held Unibeam (39) and Wrist Lasers (40); the held two
+		// hide while a beam clash draws them
+		if (beam.kind() >= com.projecthero.mod.ironman.ability.era1.IronManArmoury.BEAM_MK9_CHARGED
+				&& beam.kind() <= com.projecthero.mod.ironman.ability.era1.IronManArmoury.BEAM_MK9_LASER) {
+			boolean held = beam.kind() != com.projecthero.mod.ironman.ability.era1.IronManArmoury.BEAM_MK9_CHARGED;
+			if (held && com.projecthero.mod.client.beamclash.BeamClashClient.hidesFrom(beam.start())) {
+				return;
+			}
+			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());
+			return;
+		}
 		if (beam.kind() == com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.BEAM_TRI) {
 			// v0.17.7 (user) Mk VII Tri-Beam: drawn whole by IronManMk7Visuals, a few sparks where it lands
 			com.projecthero.mod.client.ironman.IronManAbilityVisuals.addBeam(beam.start(), beam.end(), beam.kind());

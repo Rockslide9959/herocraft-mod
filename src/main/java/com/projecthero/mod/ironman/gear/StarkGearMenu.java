@@ -9,7 +9,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * v0.15.1: the Stark Gear screen's menu -- one Stark Gear slot (the glasses) plus the player's inventory and hotbar.
+ * v0.15.1: the Stark Gear screen's menu -- the Stark Gear slot (v0.17.7: the Micro-Repeaters implant) plus the player's inventory and
+ * hotbar.
  *
  * <p>On the server the gear slot reads and writes the {@link com.projecthero.mod.attachment.ModAttachments#STARK_GEAR}
  * attachment directly ({@link GearContainer}), so the item only ever lives in one place: the slot <em>is</em> the
@@ -30,10 +31,12 @@ public class StarkGearMenu extends AbstractContainerMenu {
 	private StarkGearMenu(int syncId, Inventory playerInv, Container gear) {
 		super(StarkGear.MENU, syncId);
 		this.player = playerInv.player;
-		addSlot(new Slot(gear, 0, StarkGearLayout.SLOT_X, StarkGearLayout.SLOT_Y) {
+		// v0.17.7: one slot per body slot (StarkGearLayout.BODY_SLOTS; today only the implant)
+		StarkGearLayout.BodySlot implant = StarkGearLayout.BODY_SLOTS[0];
+		addSlot(new Slot(gear, 0, implant.x(), implant.y()) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
-				return StarkGear.isGear(stack); // v0.15.4: the glasses or the Colantotte Bracelets
+				return StarkGear.isGear(stack); // v0.17.7: the Micro-Repeaters
 			}
 
 			@Override
@@ -43,11 +46,11 @@ public class StarkGearMenu extends AbstractContainerMenu {
 		});
 		for (int row = 0; row < 3; row++) {
 			for (int col = 0; col < 9; col++) {
-				addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, StarkGearLayout.INV_Y + row * 18));
+				addSlot(new Slot(playerInv, col + row * 9 + 9, StarkGearLayout.INV_X + col * 18, StarkGearLayout.INV_Y + row * 18));
 			}
 		}
 		for (int col = 0; col < 9; col++) {
-			addSlot(new Slot(playerInv, col, 8 + col * 18, StarkGearLayout.HOTBAR_Y));
+			addSlot(new Slot(playerInv, col, StarkGearLayout.INV_X + col * 18, StarkGearLayout.HOTBAR_Y));
 		}
 	}
 
@@ -99,12 +102,12 @@ public class StarkGearMenu extends AbstractContainerMenu {
 
 		@Override
 		public boolean isEmpty() {
-			return StarkGear.glasses(player).isEmpty();
+			return StarkGear.gear(player).isEmpty();
 		}
 
 		@Override
 		public ItemStack getItem(int slot) {
-			return slot == 0 ? StarkGear.glasses(player) : ItemStack.EMPTY;
+			return slot == 0 ? StarkGear.gear(player) : ItemStack.EMPTY;
 		}
 
 		@Override
@@ -112,8 +115,8 @@ public class StarkGearMenu extends AbstractContainerMenu {
 			if (slot != 0 || amount <= 0) {
 				return ItemStack.EMPTY;
 			}
-			ItemStack out = StarkGear.glasses(player).copy();
-			StarkGear.setGlasses(player, ItemStack.EMPTY);
+			ItemStack out = StarkGear.gear(player).copy();
+			StarkGear.setGear(player, ItemStack.EMPTY);
 			return out;
 		}
 
@@ -125,7 +128,7 @@ public class StarkGearMenu extends AbstractContainerMenu {
 		@Override
 		public void setItem(int slot, ItemStack stack) {
 			if (slot == 0) {
-				StarkGear.setGlasses(player, stack);
+				StarkGear.setGear(player, stack);
 			}
 		}
 
@@ -150,7 +153,7 @@ public class StarkGearMenu extends AbstractContainerMenu {
 
 		@Override
 		public void clearContent() {
-			StarkGear.setGlasses(player, ItemStack.EMPTY);
+			StarkGear.setGear(player, ItemStack.EMPTY);
 		}
 	}
 }

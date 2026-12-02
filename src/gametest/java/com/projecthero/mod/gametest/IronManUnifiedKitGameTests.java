@@ -572,4 +572,14 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 		leave(h, p);
 		h.succeed();
 	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void mk9EnergyIsItsRepulsorPinkRed(GameTestHelper h) {
+		h.assertTrue(IronManArmoury.pink("mark_9") && !IronManArmoury.pink("mark_2") && !IronManArmoury.pink("mark_6"), "only the Mk IX");
+		h.assertTrue(IronManArmoury.shieldStyle("mark_9").rgb() == IronManArmoury.MK9_PINK && IronManArmoury.shieldStyle("mark_2") == IronManArmoury.SHIELD_STYLE,
+				"pink-red shield on the Mk IX, cyan elsewhere");
+		h.assertTrue(IronManArmoury.BEAM_MK9_CHARGED != com.projecthero.mod.ironman.ability.EraOneMk34Access.BEAM_CHARGED
+				&& IronManArmoury.BEAM_MK9_UNIBEAM != com.projecthero.mod.ironman.ability.EraOneMk34Access.BEAM_MK3_UNIBEAM, "its own beam kinds");
+		h.succeed();
+	}
 }

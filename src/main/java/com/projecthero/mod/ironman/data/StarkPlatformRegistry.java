@@ -145,6 +145,17 @@ public final class StarkPlatformRegistry extends SavedData {
 		return e.owner().isEmpty() || e.owner().get().equals(player);
 	}
 
+	/** v0.17.7: how many platforms (any dimension) are bound to {@code player} -- the Stark Gear screen's status line. */
+	public int countOwnedBy(UUID player) {
+		int n = 0;
+		for (Entry e : byPos.values()) {
+			if (e.owner().isPresent() && e.owner().get().equals(player)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** Every platform callable by {@code player} in {@code dimension} that currently holds a suit. */
 	public List<Entry> platformsFor(UUID player, ResourceKey<Level> dimension) {
 		List<Entry> out = new ArrayList<>();

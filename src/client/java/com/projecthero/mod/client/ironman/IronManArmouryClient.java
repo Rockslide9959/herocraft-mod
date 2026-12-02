@@ -48,7 +48,7 @@ public final class IronManArmouryClient {
 			float integrity = IronManArmoury.shieldSynced(state, suit) / spec.shieldMax();
 			boolean self = player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
 			com.projecthero.mod.client.shield.ForceBubbleRenderer.draw(pose, buffers, context.camera().getPosition(),
-					player.getPosition(partial).add(0, player.getBbHeight() * 0.5, 0), IronManArmoury.SHIELD_STYLE,
+					player.getPosition(partial).add(0, player.getBbHeight() * 0.5, 0), IronManArmoury.shieldStyle(suit),
 					player.tickCount + partial, 1f, self, integrity);
 		}
 	}

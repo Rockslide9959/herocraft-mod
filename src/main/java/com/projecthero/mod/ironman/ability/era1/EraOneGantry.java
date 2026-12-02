@@ -75,7 +75,8 @@ public final class EraOneGantry {
 
 	/** True (and the refusal shown) when {@code suitId} is an Era I suit -- for the non-Gantry suit-up / removal paths. */
 	public static boolean refuses(ServerPlayer player, String suitId) {
-		if (IronManEraOne.isEraOne(suitId)) {
+		// v0.17.7 (user): the Subdermal Micro-Repeaters call every suit, Mark 1 to 9 -- the Gantry-only rule is for calls without them
+		if (IronManEraOne.isEraOne(suitId) && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
 			refuse(player);
 			return true;
 		}
