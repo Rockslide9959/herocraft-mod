@@ -76,7 +76,7 @@ public final class HulkbusterParts {
 	/** A two-fisted move with one arm left hits this hard. */
 	public static final float ONE_ARM_FACTOR = 0.6f;
 	public static final int POD_CHARGES_MAX = 3;
-	public static final int POD_REGEN_TICKS = 2 * 60 * 20;
+	public static final int POD_REGEN_TICKS = 60 * 20; // v0.17.7 (user): "lower the hulkbuster pod recharge to 1 minute instead of 2 minutes"
 	public static final ResourceLocation LEG_SLOW_ID = ResourceLocation.fromNamespaceAndPath("projecthero", "hulkbuster_broken_leg");
 	public static final String[] NAMES = { "head", "torso", "left_arm", "right_arm", "left_leg", "right_leg" };
 

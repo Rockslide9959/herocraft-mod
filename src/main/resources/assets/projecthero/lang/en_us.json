@@ -2284,7 +2284,7 @@
   "message.projecthero.ironman.hb_pod.repaired": "Replacement complete: the Hulkbuster is whole",
   "message.projecthero.ironman.hb_pod.build_inbound": "Hulkbuster inbound: hold still",
   "message.projecthero.ironman.hb_pod.build_done": "Veronica online",
-  "message.projecthero.ironman.hb_pod.no_charges": "No Veronica pods left: one comes back every 2 minutes",
+  "message.projecthero.ironman.hb_pod.no_charges": "No Veronica pods left: one comes back every minute",
   "message.projecthero.ironman.hb_pod.part_inbound": "Veronica: new %s inbound (%s pods left)",
   "message.projecthero.ironman.hb_pod.part_docked": "%s replaced",
   "message.projecthero.ironman.hb_pod.countdown": "Veronica: new %s launching in %s s -- protect the pod",
@@ -5571,7 +5571,7 @@
   "hud.projecthero.ironman.comic.hbm_missile_swarm": "Missile Swarm",
   "projecthero.guide.iron_man.comic.hbm_missile_swarm": "The shoulder pods fire 10 mini-missiles that climb, then rain down over the spot you aim at (2 each: 20 to a target caught by all ten). Without the helmet there is no lock-on and the swarm is offline.",
   "hud.projecthero.ironman.comic.hbm_veronica_uplink": "Veronica Uplink",
-  "projecthero.guide.iron_man.comic.hbm_veronica_uplink": "Replace a destroyed armour piece -- head, torso, an arm or a leg (a random one if several; one that was already blown off first): the pod lands beside you, the destroyed piece is blown off 2.5 s after the call (always, even if the pod is then destroyed), and the new piece flies out of the pod at 5 s and builds on. 20 damage to the waiting pod destroys it -- no new piece. A replacement heals 10% integrity, but never past 55%. Uses one of 3 pod charges (one comes back every 2 minutes).",
+  "projecthero.guide.iron_man.comic.hbm_veronica_uplink": "Replace a destroyed armour piece -- head, torso, an arm or a leg (a random one if several; one that was already blown off first): the pod lands beside you, the destroyed piece is blown off 2.5 s after the call (always, even if the pod is then destroyed), and the new piece flies out of the pod at 5 s and builds on. 20 damage to the waiting pod destroys it -- no new piece. A replacement heals 10% integrity, but never past 55%. Uses one of 3 pod charges (one comes back every minute).",
   "hud.projecthero.ironman.comic.hbm_hydraulic_brace": "Hydraulic Brace",
   "projecthero.guide.iron_man.comic.hbm_hydraulic_brace": "Plant your feet and cross your arms: 70%% less damage for 5 s and no knockback.",
   "hud.projecthero.ironman.comic.hbm_c": "Chest Mega-Beam",
@@ -5636,7 +5636,7 @@
   "projecthero.jei.ironman_mark_9.passives": "Passives: immune to fire and lava; flies and swims through lava at full speed and sees clearly in it; ghast and blaze fireballs bounce back at whoever threw them.",
   "projecthero.jei.ironman_mark_8": "Hulkbuster armour (1000 integrity, 3/8/6/3, toughness 2, reactor 1200): Palm Repulsor 18 (alternating palms), Palm Cannon 24 (hold 1 s, pierces), Hammer Combo 18 / 18 / 22 (the third knocks down), Grab (pound 18, throw 20 + 16), Ground Pound 20 within 6, Missile Swarm 10 x 2 (20), Thruster Charge 18, Thruster Slam 24 within 8, Hydraulic Brace (70% less, no knockback), Chest Mega-Beam (54 over 3 s, sweeping). Melee 24.",
   "projecthero.jei.ironman_mark_8.parts": "One integrity pool (1000). For every 5% lost one of its 6 armour pieces breaks -- head, torso, an arm or a leg -- and takes that limb down: an arm (its blows, damage x0.75), a leg (walk -35%, flight x0.6), the head (the HUD flickers, no targeting), the torso (no Mega-Beam). All six are gone by 70%; at 0 you are thrown out. Shift + right-click the empty suit with 3 pod charges for 15% and three pieces.",
-  "projecthero.jei.ironman_mark_8.pods": "Veronica pods: 3 charges, one back every 2 minutes. V replaces one destroyed piece: the old one is blown off at 2.5 s, the new one launches from the pod at 5 s (20 damage to the waiting pod destroys it). Each replacement heals 10% integrity, up to 55%.",
+  "projecthero.jei.ironman_mark_8.pods": "Veronica pods: 3 charges, one back every minute. V replaces one destroyed piece: the old one is blown off at 2.5 s, the new one launches from the pod at 5 s (20 damage to the waiting pod destroys it). Each replacement heals 10% integrity, up to 55%.",
 
   "projecthero.jei.ironman_armour": "%s armour: %s armour points, %s toughness, Resistance %s with the whole suit on, %s integrity. The suit absorbs nothing: you take each hit after the armour and Resistance and the suit loses exactly what you took. At 0 it is disabled until a Suit Platform or Stark Gantry repairs it (10 integrity a second).",
 

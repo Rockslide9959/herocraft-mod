@@ -173,7 +173,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 				&& EraTwoHulkbusterMoves.BRACE_TICKS == 100 && Math.abs(EraTwoHulkbusterMoves.BRACE_FACTOR - 0.3f) < 1e-6f,
 				"the approved shapes: ring 6, crater 8, 10 missiles, 1 s charge, 5 s brace at -70%");
 		h.assertTrue(HulkbusterParts.PIECES == 6 && HulkbusterParts.STEP == 0.05f, "6 pieces (head, torso, arms, legs), one breaks per 5% lost (v0.17.7 user)");
-		h.assertTrue(HulkbusterParts.POD_CHARGES_MAX == 3 && HulkbusterParts.POD_REGEN_TICKS == 2400, "3 pods, one back every 2 minutes");
+		h.assertTrue(HulkbusterParts.POD_CHARGES_MAX == 3 && HulkbusterParts.POD_REGEN_TICKS == 1200, "3 pods, one back every minute (v0.17.7 user)");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.SentryShiftC.owns(HB), "Shift + hold C = Sentry Mode");
 		h.succeed();
 	}
