@@ -59,6 +59,14 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped): films of the v0.17.7 Hulkbuster moveset. Enabled by run/hbmove.flag = "<out dir>". */
 public final class HulkbusterMovesetHarness implements ClientModInitializer {
 	private static final String HB = HulkbusterParts.SUIT_ID;
+	// the old part-integrity API is gone from master: the scenes that used it are inert now (round 9 does not use them)
+	private static final float STALE_ARM_INTEGRITY = 0f;
+	private static boolean staleHit(ServerPlayer p, int part, float amount) {
+		return false;
+	}
+	private static boolean staleAutoReplace(ServerPlayer p) {
+		return false;
+	}
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -87,7 +95,7 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(HulkbusterMovesetHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(450_000L); // hard limit 7.5 min from mod init
+				Thread.sleep(Files.exists(Path.of("hbmove_round9.flag")) ? 240_000L : 450_000L); // hard limit (4 min for round 9) from mod init
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -462,8 +470,8 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 			a = t;
 			t = shotAt(mc, t, "14_arm_eject_rebuild", 0f, null, () -> cam(45f, 8.5f, 3.0f, 4.3f), 176);
 			at(a + 14, () -> server(mc, p -> {
-				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-				boolean wreck = HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+				boolean wreck = staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 				System.out.println("[HARNESS] arm eject: broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM]) + " wreck " + wreck
 						+ " pod " + com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p));
 			}));
@@ -471,8 +479,8 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 			a = t;
 			t = shotAt(mc, t, "15_arm_eject_close", 0f, null, () -> cam(95f, 3.9f, 2.2f, 1.9f), 150);
 			at(a + 14, () -> server(mc, p -> {
-				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-				HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+				staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 			}));
 	
 			// 16. V Veronica Uplink: a half-wrecked right leg swapped for a new one
@@ -480,13 +488,50 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 			t = shotAt(mc, t, "16_uplink_leg_swap", 0f, null, () -> cam(45f, 7.0f, 2.6f, 2.6f), 170);
 			at(a + 6, () -> server(mc, p -> {
 				IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - 175f);
-				HulkbusterParts.hit(p, HulkbusterParts.RLEG, 175f);
+				staleHit(p, HulkbusterParts.RLEG, 175f);
 			}));
 			tap(mc, a + 16, V, false);
 			at(a + 20, () -> server(mc, p -> System.out.println("[HARNESS] uplink: leg broken "
 					+ HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RLEG]) + " pod "
 					+ com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p))));
 	
+			} else if (Files.exists(Path.of("hbmove_round9.flag"))) {
+		// v0.17.7 round 9 (user: the piece-by-piece build is the AIR call only; never grow the pilot): flat folded panels, the pilot's
+		// neck on the torso top -- the air call while drifting forward 8 up, from the front, the side, and a torso / head close-up
+		final java.util.function.Consumer<ServerPlayer> logWorn = p -> System.out.println("[HARNESS] end: worn "
+				+ com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " flying " + IronManFlight.isFlying(p));
+		final java.util.function.Consumer<ServerPlayer> airCall = p -> System.out.println("[HARNESS] air call: use "
+				+ com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, p.getInventory().items.get(0), true));
+		final float[][] cams = { { 0f, 5.6f, 1.9f, 1.8f }, { 90f, 5.6f, 1.9f, 1.8f }, { 28f, 2.7f, 2.5f, 2.35f } };
+		final String[] names = { "round9_suitup_air_front", "round9_suitup_air_side", "round9_suitup_air_fit_close" };
+		for (int s = 0; s < 3; s++) {
+			final float[] cm = cams[s];
+			a = t;
+			at(a, () -> server(mc, p -> {
+				bare(p);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 0f, 0f);
+			}));
+			at(a + 4, () -> cam(cm[0], cm[1], cm[2], cm[3]));
+			for (int k = 6; k <= 176; k++) {
+				final int kk = k;
+				at(a + k, () -> server(mc, p -> {
+					p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5 + (kk - 6) * 0.04, 0f, 0f);
+					p.setDeltaMovement(Vec3.ZERO);
+				}));
+			}
+			at(a + 10, () -> server(mc, airCall)); // pod age 0 ~ a + 10
+			film(mc, names[s], a + 8, a + 176);
+			at(a + 176, () -> server(mc, logWorn));
+			at(a + 178, () -> server(mc, p -> {
+				p.getAbilities().mayfly = false;
+				p.getAbilities().flying = false;
+				p.onUpdateAbilities();
+			}));
+			t = a + 182;
+		}
 			} else if (Files.exists(Path.of("hbmove_micro.flag"))) {
 		// v0.17.7 Micro-Repeater-style Hulkbuster build (12 compact pieces, latch, unfold tile by tile, pod lets go at 148)
 		final java.util.function.Consumer<ServerPlayer> logWorn = p -> System.out.println("[HARNESS] end: worn "
@@ -544,8 +589,8 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		a = t;
 		t = shotAt(mc, t, "29_micro_replace_arm", 0f, null, () -> camFixed(-3.5, 3.0, 7.5, -1.2, 1.7, 0.0), 250);
 		at(a + 10, () -> server(mc, p -> {
-			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+			staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 		}));
 		at(a + 24, () -> server(mc, p -> System.out.println("[HARNESS] V: " + EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID))));
 		at(a + 256, () -> server(mc, p -> System.out.println("[HARNESS] 29 end: arm broken "
@@ -743,8 +788,8 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		a = t;
 		t = shotAt(mc, t, "26_part_destroyed_stays", 0f, null, () -> camFixed(-3.5, 3.4, 9.5, -1.5, 1.6, 0.0), 290);
 		at(a + 10, () -> server(mc, p -> {
-			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+			staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 			System.out.println("[HARNESS] arm at 0: broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM])
 					+ " debris " + p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.class, p.getBoundingBox().inflate(10)).size());
 		}));
@@ -755,8 +800,8 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		} else if (Files.exists(Path.of("hbmove_pod.flag"))) {
 		// v0.17.7 part pod lands beside him and waits 5 s; shot down at 20 damage; the dark standing suit, climb out / in
 		final java.util.function.Consumer<ServerPlayer> breakArm = p -> {
-			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+			staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 			System.out.println("[HARNESS] arm broken " + HulkbusterParts.broken(HulkbusterParts.of(p)[HulkbusterParts.RARM])
 					+ " pod " + com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(p));
 		};
@@ -907,19 +952,19 @@ public final class HulkbusterMovesetHarness implements ClientModInitializer {
 		t = shotAt(mc, t, "15_arm_eject_close", 0f, null, () -> camFixed(-0.7 - 2.83, 2.4, 2.83, -0.7, 2.0, 0.0), 150);
 		at(a + 12, () -> server(mc, p -> {
 			HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), 0, p.level().getGameTime());
-			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+			staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 		}));
 		at(a + 52, () -> server(mc, p -> {
 			HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), HulkbusterParts.POD_CHARGES_MAX, p.level().getGameTime());
-			System.out.println("[HARNESS] close eject: autoReplace " + HulkbusterParts.autoReplace(p));
+			System.out.println("[HARNESS] close eject: autoReplace " + staleAutoReplace(p));
 		}));
 		// c. the rebuild, lower and further back so the hovering pod and the plates stay in frame
 		a = t;
 		t = shotAt(mc, t, "14_arm_eject_rebuild", 0f, null, () -> cam(45f, 12.0f, 1.6f, 4.6f), 176);
 		at(a + 14, () -> server(mc, p -> {
-			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - HulkbusterParts.ARM_INTEGRITY);
-			HulkbusterParts.hit(p, HulkbusterParts.RARM, HulkbusterParts.ARM_INTEGRITY);
+			IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) - STALE_ARM_INTEGRITY);
+			staleHit(p, HulkbusterParts.RARM, STALE_ARM_INTEGRITY);
 		}));
 		}
 		}

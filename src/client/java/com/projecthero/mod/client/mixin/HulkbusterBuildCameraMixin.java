@@ -35,9 +35,8 @@ public abstract class HulkbusterBuildCameraMixin {
 		}
 		float lift = HulkbusterBuildClient.pilotLift(p, partialTick);
 		if (lift > 0.001f) {
-			// v0.17.7: the eyes rise with the bigger pilot too
-			float eyes = p.getEyeHeight() * (HulkbusterBuildClient.pilotScale(p, partialTick) - 1f);
-			setPosition(getPosition().add(0, lift + eyes, 0));
+			// v0.17.7 round 9: the pilot is no longer drawn bigger, so the eyes rise by the lift alone
+			setPosition(getPosition().add(0, lift, 0));
 		}
 	}
 }
