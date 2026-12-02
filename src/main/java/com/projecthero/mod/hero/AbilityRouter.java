@@ -86,8 +86,7 @@ public final class AbilityRouter {
 		if (slot.isUtility()) {
 			// v0.13.22: H / N (slots 7-8) are mutation-only -- the client only sends them when no Hero-Tier power
 			// owns the key (or with Alt held), so they skip the whole hero chain and go straight to the mutation.
-			if (com.projecthero.mod.ironman.ProtocolPhoenix.incapacitated(player)
-					|| com.projecthero.mod.titanshifter.TitanShifter.phase(player).insideForm()
+			if (com.projecthero.mod.titanshifter.TitanShifter.phase(player).insideForm()
 					|| com.projecthero.mod.hulk.Hulk.isHulk(player)) {
 				return;
 			}
@@ -125,12 +124,6 @@ public final class AbilityRouter {
 				return;
 			}
 			dispatchExperimental(player, slot, pressed);
-			return;
-		}
-
-		// "changes 17": while Protocol Phoenix has the player incapacitated, no ability of any system
-		// can be activated -- the emergency suit is inbound and the pilot is a passenger.
-		if (com.projecthero.mod.ironman.ProtocolPhoenix.incapacitated(player)) {
 			return;
 		}
 

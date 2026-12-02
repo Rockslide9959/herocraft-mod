@@ -1941,23 +1941,6 @@ public class HeroPackGameTests implements FabricGameTest {
 	}
 
 	/** "changes 17": Protocol Phoenix cooldown is persistent and the incapacitated flag gates input. */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void protocolPhoenixCooldownState(GameTestHelper helper) {
-		ServerPlayer player = survivalMockPlayer(helper);
-		com.projecthero.mod.ironman.TonyStark.grant(player);
-		helper.assertTrue(com.projecthero.mod.ironman.TonyStark.phoenixReady(player), "Phoenix starts ready");
-		helper.assertFalse(com.projecthero.mod.ironman.ProtocolPhoenix.incapacitated(player), "not incapacitated by default");
-		com.projecthero.mod.ironman.TonyStark.setPhoenixReadyAt(player,
-				player.level().getGameTime() + com.projecthero.mod.ironman.ProtocolPhoenix.COOLDOWN_TICKS);
-		helper.assertFalse(com.projecthero.mod.ironman.TonyStark.phoenixReady(player), "Phoenix on cooldown after activation");
-		helper.assertTrue(com.projecthero.mod.ironman.TonyStark.phoenixCooldownRemaining(player) > 250 * 20,
-				"cooldown must be ~5 minutes");
-		// The cooldown survives a state copy() (the codec/sync round-trip the attachment does on every write).
-		var copied = com.projecthero.mod.ironman.TonyStark.state(player).copy();
-		helper.assertTrue(copied.phoenixReadyAt == com.projecthero.mod.ironman.TonyStark.state(player).phoenixReadyAt,
-				"phoenixReadyAt must survive a state copy");
-		helper.succeed();
-	}
 
 	// ---------------- "changes 20": Iron Man ----------------
 

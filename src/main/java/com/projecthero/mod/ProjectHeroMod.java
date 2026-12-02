@@ -414,14 +414,9 @@ public class ProjectHeroMod implements ModInitializer {
 		// Fall/lightning immunity for the Power of Thor.
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ThorPassives::onAllowDamage);
 
-		// Iron Man: Protocol Phoenix ("changes 17") gets first refusal on a Tony Stark player's death --
-		// if it takes over, the death is cancelled. (v0.15.11: the old death recovery -- the suit flying itself home
-		// to a Suit Platform -- is gone; Iron Man armour now drops on death like any other armour.)
+		// (v0.17.7 user: Protocol Phoenix removed. v0.15.11: Iron Man armour drops on death like any other armour.)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
 			if (entity instanceof net.minecraft.server.level.ServerPlayer sp) {
-				if (com.projecthero.mod.ironman.ProtocolPhoenix.tryActivate(sp, source)) {
-					return false;
-				}
 				// Max Steel: dying while unsuited pops an emergency totem -- the suit slams on around
 				// the downed pilot (v0.6.17). Costs 150 T.U.R.B.O. Energy and 20 minutes of cooldown.
 				if (com.projecthero.mod.maxsteel.MaxSteelTransform.tryEmergencyRevive(sp)) {
@@ -475,10 +470,10 @@ public class ProjectHeroMod implements ModInitializer {
 		// v0.13.19 Moon Knight: hostile kills feed Vengeance.
 		ServerLivingEntityEvents.AFTER_DEATH.register(com.projecthero.mod.moonknight.MoonKnight::onEntityKilled);
 
-		// "changes 17": while Protocol Phoenix has a player incapacitated, veto every interaction --
-		// attacking, breaking / placing / using blocks, using items, interacting with entities.
+		// v0.12.31: from inside a Titan, veto every interaction -- attacking, breaking / placing / using blocks, using items,
+		// interacting with entities (v0.17.7: Protocol Phoenix, which used this too, is gone).
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register(
-				(player, world, hand, entity, hit) -> phoenixFrozen(player)
+				(player, world, hand, entity, hit) -> titanFrozen(player)
 						? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 
 		// v0.15.11: an Iron Man melee hit seals an open faceplate
@@ -495,16 +490,16 @@ public class ProjectHeroMod implements ModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register(
-				(player, world, hand, entity, hit) -> phoenixFrozen(player)
+				(player, world, hand, entity, hit) -> titanFrozen(player)
 						? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(
-				(player, world, hand, hit) -> phoenixFrozen(player)
+				(player, world, hand, hit) -> titanFrozen(player)
 						? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
-		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> phoenixFrozen(player)
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> titanFrozen(player)
 				? net.minecraft.world.InteractionResultHolder.fail(player.getItemInHand(hand))
 				: net.minecraft.world.InteractionResultHolder.pass(player.getItemInHand(hand)));
 		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
-				(world, player, pos, state, be) -> !phoenixFrozen(player));
+				(world, player, pos, state, be) -> !titanFrozen(player));
 
 		// "changes 19": while the Mark 5's gauntlet blades are extended the pilot can't place blocks.
 		// Read via the synced attachment so this fires client-side too (no place-then-revert flicker).
@@ -532,7 +527,6 @@ public class ProjectHeroMod implements ModInitializer {
 			com.projecthero.mod.ironman.RepulsorBoots.clearStale(player);
 			com.projecthero.mod.hero.guide.GuidebookHint.onJoin(player);
 			TonyStark.onPlayerJoin(player);
-			com.projecthero.mod.ironman.ProtocolPhoenix.clearEmergency(player);
 			com.projecthero.mod.spider.SpiderMan.onPlayerJoin(player);
 			com.projecthero.mod.maxsteel.MaxSteel.onPlayerJoin(player);
 			com.projecthero.mod.punisher.Punisher.onPlayerJoin(player);
@@ -554,7 +548,6 @@ public class ProjectHeroMod implements ModInitializer {
 			IronManFlight.clearStale(newPlayer);
 			com.projecthero.mod.ironman.RepulsorBoots.clearStale(newPlayer);
 			TonyStark.onPlayerRespawn(newPlayer);
-			com.projecthero.mod.ironman.ProtocolPhoenix.clearEmergency(newPlayer);
 			com.projecthero.mod.spider.SpiderMan.onPlayerRespawn(newPlayer);
 			com.projecthero.mod.maxsteel.MaxSteel.onPlayerRespawn(newPlayer);
 			com.projecthero.mod.punisher.Punisher.onPlayerRespawn(newPlayer);
@@ -629,13 +622,11 @@ public class ProjectHeroMod implements ModInitializer {
 	}
 
 	/**
-	 * True while the player cannot attack / use / place / break: Protocol Phoenix has them incapacitated, or (v0.12.31)
-	 * they are inside a Titan -- their hands are ten blocks up and the Titan's abilities are the only way to act.
+	 * True while the player cannot attack / use / place / break: (v0.12.31) they are inside a Titan -- their hands are ten blocks
+	 * up and the Titan's abilities are the only way to act.
 	 */
-	private static boolean phoenixFrozen(net.minecraft.world.entity.player.Player player) {
-		return player.getVehicle() instanceof com.projecthero.mod.titanshifter.entity.TitanFormEntity
-				|| (player instanceof net.minecraft.server.level.ServerPlayer sp
-						&& com.projecthero.mod.ironman.ProtocolPhoenix.incapacitated(sp));
+	private static boolean titanFrozen(net.minecraft.world.entity.player.Player player) {
+		return player.getVehicle() instanceof com.projecthero.mod.titanshifter.entity.TitanFormEntity;
 	}
 
 	public static ResourceLocation id(String path) {

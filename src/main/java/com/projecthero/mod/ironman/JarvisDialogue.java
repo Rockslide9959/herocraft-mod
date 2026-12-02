@@ -21,7 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
  *
  * <p>Once per {@link #EVAL_INTERVAL} ticks it compares the suit's state with what it saw last time and reacts to the
  * <b>edges</b>: the suit coming online after a suit-up, energy dropping under 25% / 10%, integrity under 35%, the first
- * target lock, the faceplate going up or down (only now and then), Protocol Phoenix firing, going under water (the
+ * target lock, the faceplate going up or down (only now and then), going under water (the
  * suit seals up), the Mark 2 nearing its icing ceiling, and the suit being stored. Every line has its own cooldown, and
  * there is a per-player gap between any two lines; urgent lines ({@link Line#urgent}) skip the gap but never their own
  * cooldown. The first look at a player only records a baseline -- logging in already suited says nothing.
@@ -44,7 +44,6 @@ public final class JarvisDialogue {
 		TARGET_LOCK("target_lock", 30 * 20, false, null),
 		FACEPLATE_UP("faceplate_up", 90 * 20, false, null),
 		FACEPLATE_DOWN("faceplate_down", 90 * 20, false, null),
-		PHOENIX("phoenix", 30 * 20, true, null),
 		WATER("water", 45 * 20, false, null),
 		CEILING("ceiling", 30 * 20, true, null),
 		STORED("stored", 20 * 20, false, null);
@@ -72,7 +71,6 @@ public final class JarvisDialogue {
 		boolean faceOpen;
 		boolean underwater;
 		boolean nearCeiling;
-		boolean phoenix;
 		String suitId;
 		final Map<Line, Long> lineReadyAt = new HashMap<>();
 		long lastSpokenAt = Long.MIN_VALUE / 2;
@@ -99,7 +97,6 @@ public final class JarvisDialogue {
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		boolean anyWorn = IronManArmor.wearingAnyIronMan(player);
 		boolean online = suit != null && IronManArmor.wearingFullSuit(player, suitId) && !IronManSuitUpManager.inTransition(player);
-		boolean phoenix = s.phoenixEmergencyUntil != 0L;
 
 		Seen prev = SEEN.get(player.getUUID());
 		Seen cur = prev == null ? new Seen() : prev;
@@ -112,7 +109,6 @@ public final class JarvisDialogue {
 		boolean wasFace = cur.faceOpen;
 		boolean wasWater = cur.underwater;
 		boolean wasCeiling = cur.nearCeiling;
-		boolean wasPhoenix = cur.phoenix;
 		String prevSuit = cur.suitId;
 		boolean sameSuit = suitId != null && suitId.equals(prevSuit);
 
@@ -131,7 +127,6 @@ public final class JarvisDialogue {
 		cur.faceOpen = faceOpen;
 		cur.underwater = underwater;
 		cur.nearCeiling = nearCeiling;
-		cur.phoenix = phoenix;
 		if (suitId != null) {
 			cur.suitId = suitId;
 		}
@@ -142,11 +137,8 @@ public final class JarvisDialogue {
 
 		boolean crude = "mark_1".equals(suitId);
 		// strict priority: the first edge that may speak wins this evaluation
-		if (phoenix && !wasPhoenix && attempt(player, cur, Line.PHOENIX, false, now)) {
-			return;
-		}
 		if (suit == null) {
-			if (wasAny && !anyWorn && !phoenix) {
+			if (wasAny && !anyWorn) {
 				attempt(player, cur, Line.STORED, "mark_1".equals(prevSuit), now);
 			}
 			return;

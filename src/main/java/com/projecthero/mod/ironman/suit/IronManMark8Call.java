@@ -40,9 +40,9 @@ public final class IronManMark8Call {
 	private IronManMark8Call() {
 	}
 
-	/** Is this a Mark 8 call these rules cover? (Not Protocol Phoenix's emergency recall.) */
+	/** Is this a Mark 8 call these rules cover? */
 	public static boolean applies(ServerPlayer player, IronManSuit suit) {
-		return suit != null && IronManMark8.SUIT_ID.equals(suit.id()) && !TonyStark.phoenixEmergency(player);
+		return suit != null && IronManMark8.SUIT_ID.equals(suit.id());
 	}
 
 	/** The energy the suit to be called has stored: on the platform {@code be}, else on a carried chestplate. */

@@ -4921,3 +4921,44 @@ User: "for now only have the micro repeater implant please but make the stark ge
 * **Screenshots:** `docs/screenshots/v0177/stark_gear/` (GUI scale 2): `gear_opening` (panels sliding in), `gear_worn`, `gear_worn_turned`,
   `gear_empty`.
 * **Mk IX pink-red energy** (user: "Make the mark 9s repulsor and energy stuff the same pink red as his repulsors"): `IronManArmoury.MK9_PINK` 0xFF5A6A (its Repulsor Blast bolt, beam kind 36). Mk IX-only beam kinds 38 (Charged Repulsor bolt), 39 (held Unibeam), 40 (held Wrist Lasers), drawn pink-red with a pale-pink core in `IronManAbilityVisuals`; the held two hide in a beam clash and report the pink to BeamClash. `SHIELD_STYLE_MK9` pink bubble (`IronManArmoury.shieldStyle(suit)`, both sides); pink charge sparks, Unibeam charge rings and laser hit dust; the shared Mk VI palm / chest / wrist rings follow the wearer (`IronManMk6Visuals`); HUD Shield / Charge / Unibeam rows and the lit V cell in the pink. Repulsors, the barrage and the sentry shots were already kind 36. Fire stays fire: Heat, White-Hot, the Nova, the heat-vent steam. Test `mk9EnergyIsItsRepulsorPinkRed`; stills `mk9_pink_*` in `docs/screenshots/v0177/im_unified/`.
+
+## v0.17.7 -- Protocol Phoenix removed; the Micro-Repeaters back to the Mk VI-IX; calls from anywhere in the dimension (user)
+
+User: "Remove the phoenix protocol please / the micro repeater should only be able to call mark 6, 7, 8 and 9 please / make it so that
+you can call suits from anywhere in the same dimension, even if its in unloaded chunks please, this has to work".
+
+* **Protocol Phoenix removed:** `ProtocolPhoenix` deleted with every trigger (the ALLOW_DEATH takeover, the incapacitated input /
+  damage / interaction vetoes -- `ProjectHeroMod.titanFrozen` keeps only the Titan case --, its tick, the join / respawn clears),
+  `TonyStark.phoenix*`, the transient emergency fields, the JARVIS line, the HUD chips, the Stark Gear status line and info line, the
+  Guidebook section and its lang keys (15). `TonyStarkState.phoenixReadyAt` is still read / written so old saves load; nothing uses it.
+  Tests that covered it were removed (HeroPack, Mark 8, suit-up, unloaded-platform Phoenix).
+* **Scope:** `StarkGear.canCall` = the repeaters worn AND `MicroRepeaterCall.callable` (Mk VI `mark_2`, Mk VII `mark_6`, Mk VIII
+  `mark_vii`, Mk IX `mark_9`). Mk I-V and the Hulkbuster are refused with "The Micro-Repeaters only call the Mk VI, VII, VIII and IX"
+  and are not listed in the picker (a carried suit still goes on); the Era I Gantry-only rule is back as it was. Glasses / bracelets
+  stay removed. (Gametests keep a `TEST_PLAIN_CALL` pair that calls any mark by the older deliveries.)
+* **Anywhere in the dimension -- how it works:**
+  * *Platforms* (`StarkPlatformRegistry`, unchanged): a far or unloaded platform's chunk is loaded synchronously under the 100-tick
+    `projecthero_suit_call` ticket (`IronManChunkTickets.loadPlatform`), the block entity hands over its four real stacks at once
+    (home-tagged, stamped with the rack's integrity / energy) and updates the registry; the ticket lapses by itself and the chunk is
+    saved with the empty rack. Nothing walks through unloaded terrain: past 64 blocks (or not entity-ticking) the call is `KIND_FAR`
+    -- the parts travel unseen for 0.45 ticks / block beyond 28 blocks (at most 30 s, shown as the ETA) and then fly in from 28 blocks
+    out along the platform's bearing. Distance cost 3 % + 1 % / 40 blocks (cap 30 %), checked before anything moves.
+  * *Sentries* (new `data.StarkSentryRegistry`, SavedData): every sentry records its UUID, owner, suit, dimension, block and first-seen
+    time when it steps out, every second while it ticks and when it is unloaded with its chunk; it is dropped only when the sentry is
+    really gone (killed / discarded -- crated, stepped into, called back). The picker lists unloaded sentries (charge / condition "--").
+    A recall (`MicroRepeaterCall.recallFarSentry`) puts a 200-tick `projecthero_sentry_call` ticket at level 31 (entity-ticking) on its
+    chunk and waits up to 6 s (`LOCATE_TICKS`) for the entity to load (`tickLocating`, found by UUID; the ticket is refreshed while
+    waiting), then `callSentry` takes its stacks (`packIntoCrate`, the sentry is removed) and the parts come in from its bearing. A
+    record whose chunk loaded without the sentry is stale and is dropped; "%s could not be reached".
+  * *Edge cases:* a second press / a second player finds the rack empty or the sentry gone (nothing duplicated); a cross-dimension
+    suit is never listed and the empty picker says "Your suits are in another dimension" (`suitsOnlyInOtherDimensions`); dying mid-call
+    cancels it and the pieces still on their way go back to the platform they came off (`IronManPlatformReturn.depositNow`, loading
+    it if needed; no home -> keepInventory / dropped); a sentry being located is simply dropped (nothing was taken yet); logging out or
+    changing dimension mid-call puts the suit on at once; a server restart mid-call puts it on at the next join (the stacks are saved
+    on the player).
+* **Tests:** new `IronManMicroRepeaterFarGameTests` -- a Mk VII on a platform ~1,560 blocks away in a verified-unloaded chunk (listed,
+  called in twelve parts at once, far kind with the capped travel, from the platform's bearing, registry + platform empty, energy less
+  the cost and integrity kept, no duplicate from a second press, worn after), a Mk VIII sentry stepped out ~1,560 blocks away, its chunk
+  unloaded, recalled with C (located, found, the record gone, integrity kept, worn, no sentry left when the chunk reloads), and a Nether
+  sentry refused with the other-dimension message. Updated: the Micro-Repeaters / Stark Gear suites (Mk VI-IX only, no Phoenix, death
+  returns the suit), the Hulkbuster call tests use the test pair.

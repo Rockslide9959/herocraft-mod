@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -246,6 +247,120 @@ public final class MicroRepeaterCall {
 		return out;
 	}
 
+	// ---------------------------------------------------------------- v0.17.7 (user): sentries in unloaded chunks
+
+	/** Ticks a far sentry's chunk has to load and the sentry to turn up before the recall gives up. */
+	public static final int LOCATE_TICKS = 120;
+	/** Our own ticket (level 31: entity-ticking, so the sentry entity loads) on a far sentry's chunk while it is being located. */
+	public static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> SENTRY_TICKET =
+			net.minecraft.server.level.TicketType.create("projecthero_sentry_call", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 200);
+
+	/** A sentry recall waiting for the sentry's chunk to load (server only, cleared by ServerStateReset; nothing is taken until found). */
+	private record Locating(UUID sentry, BlockPos pos, long since, String suitId) {
+	}
+
+	private static final java.util.Map<UUID, Locating> LOCATING = new java.util.HashMap<>();
+
+	/** Is a far sentry being located for this player (gametests / the key routing)? */
+	public static boolean locating(ServerPlayer player) {
+		return LOCATING.containsKey(player.getUUID());
+	}
+
+	/**
+	 * This player's sentry records in their dimension the repeaters could call whose entity is NOT loaded right now (newest first) --
+	 * the ones a recall has to load first.
+	 */
+	public static List<com.projecthero.mod.ironman.data.StarkSentryRegistry.Entry> farSentries(ServerPlayer player) {
+		List<com.projecthero.mod.ironman.data.StarkSentryRegistry.Entry> out = new ArrayList<>();
+		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
+			if (e.dimension() == player.level().dimension() && callable(e.suitId()) && player.serverLevel().getEntity(e.sentry()) == null) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Recall a sentry standing in an unloaded chunk: put a short ticket on its chunk (entities load a tick or two after the chunk),
+	 * then {@link #tickLocating} finds it by UUID and hands it to {@link #callSentry} -- its parts come in from its bearing after the
+	 * distance's travel time. False if the repeaters cannot start a call now.
+	 */
+	public static boolean recallFarSentry(ServerPlayer player, com.projecthero.mod.ironman.data.StarkSentryRegistry.Entry e) {
+		if (!StarkGear.hasRepeaters(player) || active(player) || locating(player) || IronManSuitUpManager.inTransition(player)
+				|| IronManArmor.wearingAnyIronMan(player) || !callable(e.suitId())) {
+			return false;
+		}
+		if (e.dimension() != player.level().dimension()) {
+			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.other_dimension")
+					.withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(e.pos());
+		player.serverLevel().getChunkSource().addRegionTicket(SENTRY_TICKET, cp, 2, cp);
+		LOCATING.put(player.getUUID(), new Locating(e.sentry(), e.pos(), player.level().getGameTime(), e.suitId()));
+		IronManSuit suit = IronManSuits.byId(e.suitId());
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.locating",
+				suit == null ? Component.literal(e.suitId()) : Component.translatable(suit.nameKey()),
+				(int) Math.sqrt(e.pos().distSqr(player.blockPosition()))).withStyle(ChatFormatting.AQUA), true);
+		return true;
+	}
+
+	private static void tickLocating(ServerPlayer player) {
+		Locating loc = LOCATING.get(player.getUUID());
+		if (loc == null) {
+			return;
+		}
+		ServerLevel level = player.serverLevel();
+		net.minecraft.world.entity.Entity ent = level.getEntity(loc.sentry());
+		if (ent instanceof IronManSentryEntity s && sentryCallable(player, s)) {
+			LOCATING.remove(player.getUUID());
+			if (!callSentry(player, s)) {
+				IronManSuit suit = s.suit();
+				if (!active(player)) { // (callSentry says why when it is the power)
+					player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.lost",
+							suit == null ? Component.literal(loc.suitId()) : Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
+				}
+			}
+			return;
+		}
+		long waited = level.getGameTime() - loc.since();
+		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(loc.pos());
+		if (waited % 40 == 39) {
+			level.getChunkSource().addRegionTicket(SENTRY_TICKET, cp, 2, cp); // keep the chunk while we wait
+		}
+		if (waited >= LOCATE_TICKS) {
+			LOCATING.remove(player.getUUID());
+			if (ent == null && level.getChunkSource().getChunkNow(cp.x, cp.z) != null) {
+				// the chunk is here and the sentry is not: the record is stale (it was taken some other way)
+				com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).remove(loc.sentry());
+			}
+			IronManSuit suit = IronManSuits.byId(loc.suitId());
+			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.lost",
+					suit == null ? Component.literal(loc.suitId()) : Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
+		}
+	}
+
+	/** Does this player have a suit the repeaters could call, but only in another dimension (platform or sentry)? */
+	public static boolean suitsOnlyInOtherDimensions(ServerPlayer player) {
+		var here = player.level().dimension();
+		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
+			if (e.dimension() != here && callable(e.suitId())) {
+				return true;
+			}
+		}
+		for (var level : player.getServer().getAllLevels()) {
+			if (level.dimension() == here) {
+				continue;
+			}
+			for (var e : com.projecthero.mod.ironman.data.StarkPlatformRegistry.get(player.getServer()).platformsFor(player.getUUID(), level.dimension())) {
+				if (callable(e.suitId())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** The energy share a call from {@code distance} blocks costs this suit (none for a suit without a reactor). */
 	public static float costFraction(IronManSuit suit, double distance) {
 		return suit == null || suit.energyCapacity() <= 0f ? 0f : MicroRepeaterSchedule.costFraction(distance);
@@ -390,6 +505,7 @@ public final class MicroRepeaterCall {
 
 	/** Every server tick for every player (from {@code IronManSuitTicker}): latch sounds, and each piece on at its tick. */
 	public static void tick(ServerPlayer player) {
+		tickLocating(player);
 		State st = state(player);
 		if (st == null) {
 			return;
@@ -485,6 +601,7 @@ public final class MicroRepeaterCall {
 	/** Server shutdown: drop the gametest overrides (ServerStateReset). */
 	public static void clearSessionState() {
 		FORCED.clear();
+		LOCATING.clear();
 	}
 
 	/** Ticks since the last hit by a mob that still count as "in combat". */
@@ -664,6 +781,7 @@ public final class MicroRepeaterCall {
 
 	/** Logout, a dimension change or a join with a call saved mid-way: everything still on its way goes on now. */
 	public static void finishNow(ServerPlayer player) {
+		LOCATING.remove(player.getUUID());
 		if (!active(player) && player.getAttached(ModAttachments.MICRO_REPEATER_STACKS) == null) {
 			return;
 		}
@@ -682,16 +800,33 @@ public final class MicroRepeaterCall {
 	 * v0.15.19), or goes into the inventory that keepInventory carries over.
 	 */
 	public static void onDeath(ServerPlayer player) {
+		LOCATING.remove(player.getUUID()); // a sentry still being located: nothing was taken yet
 		if (!active(player) && player.getAttached(ModAttachments.MICRO_REPEATER_STACKS) == null) {
 			return;
 		}
 		List<ItemStack> left = inFlight(player);
 		clear(player);
-		boolean keep = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+		// v0.17.7 (user): the call is cancelled and the suit flies back to the platform it came off (each piece remembers it)
+		java.util.Map<net.minecraft.core.GlobalPos, List<ItemStack>> home = new java.util.LinkedHashMap<>();
+		List<ItemStack> homeless = new ArrayList<>();
 		for (ItemStack stack : left) {
 			if (stack.isEmpty()) {
 				continue;
 			}
+			Optional<net.minecraft.core.GlobalPos> at = IronManPlatformReturn.homeOf(stack);
+			if (at.isPresent()) {
+				home.computeIfAbsent(at.get(), k -> new ArrayList<>()).add(stack);
+			} else {
+				homeless.add(stack);
+			}
+		}
+		for (var e : home.entrySet()) {
+			if (!IronManPlatformReturn.depositNow(player.getServer(), player.getUUID(), e.getKey(), e.getValue())) {
+				homeless.addAll(e.getValue());
+			}
+		}
+		boolean keep = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+		for (ItemStack stack : homeless) {
 			if (keep && player.getInventory().add(stack)) {
 				continue;
 			}

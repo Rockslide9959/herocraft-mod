@@ -47,9 +47,6 @@ import net.minecraft.world.level.GameRules;
  * drops what is worn where you died, like the rest of the inventory.
  */
 public final class StarkGear {
-	/** Protocol Phoenix only recalls a suit of this mark or later. */
-	public static final int PHOENIX_MIN_MARK = 7;
-
 	public static final MenuType<StarkGearMenu> MENU = Registry.register(BuiltInRegistries.MENU,
 			ProjectHeroMod.id("stark_gear"), new MenuType<>(StarkGearMenu::new, FeatureFlags.VANILLA_SET));
 
@@ -151,14 +148,19 @@ public final class StarkGear {
 		return hasRepeaters(player);
 	}
 
-	/** v0.17.7 (user): may this player call {@code suitId}? With the Micro-Repeaters worn, any suit. Works on both sides. */
+	/**
+	 * v0.17.7 (user: "the micro repeater should only be able to call mark 6, 7, 8 and 9"): may this player call {@code suitId}? With
+	 * the Micro-Repeaters worn: the Mk VI ({@code mark_2}), Mk VII ({@code mark_6}), Mk VIII ({@code mark_vii}) and Mk IX
+	 * ({@code mark_9}) only. Works on both sides.
+	 */
 	public static boolean canCall(Player player, String suitId) {
-		return hasRepeaters(player) && suitId != null && IronManSuits.byId(suitId) != null;
+		return hasRepeaters(player) && (com.projecthero.mod.ironman.suit.MicroRepeaterCall.callable(suitId)
+				|| plainCallForTests(player) && suitId != null && IronManSuits.byId(suitId) != null);
 	}
 
 	/**
-	 * GameTests only: a pair tagged {@value #TEST_PLAIN_CALL} calls every suit by the older deliveries (couriers, the Mark 7 pod,
-	 * the unloaded platform's travel wait) instead of the twelve-part flight, so the tests of those paths keep working.
+	 * GameTests only: a pair tagged {@value #TEST_PLAIN_CALL} calls every suit (any mark) by the older deliveries (couriers, the Mark 7
+	 * pod, the unloaded platform's travel wait) instead of the twelve-part flight, so the tests of those paths keep working.
 	 */
 	public static final String TEST_PLAIN_CALL = "projecthero_test_plain_call";
 
@@ -168,23 +170,16 @@ public final class StarkGear {
 		return data != null && data.copyTag().getBoolean(TEST_PLAIN_CALL);
 	}
 
-	/** Protocol Phoenix is armed by the Micro-Repeaters. Works on both sides. */
-	public static boolean phoenixArmed(Player player) {
-		return hasRepeaters(player);
-	}
-
 	/** A refused call with no gear on says nothing (v0.15.7: no nagging). */
 	public static void refuseCall(ServerPlayer player) {
 	}
 
-	/** A refused call of {@code suitId}: silent too (with the Micro-Repeaters on, every suit is callable). */
+	/** A refused call of {@code suitId} with the Micro-Repeaters on: a suit they cannot call (Mk I to Mk V, the Hulkbuster) says so. */
 	public static void refuseCall(ServerPlayer player, String suitId) {
-	}
-
-	/** Whether Protocol Phoenix may bring in this suit (Mark {@value #PHOENIX_MIN_MARK} or later). */
-	public static boolean phoenixEligible(String suitId) {
-		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		return suit != null && suit.markNumber() >= PHOENIX_MIN_MARK;
+		if (hasRepeaters(player) && suitId != null && IronManSuits.byId(suitId) != null) {
+			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.mk6_only")
+					.withStyle(net.minecraft.ChatFormatting.RED), true);
+		}
 	}
 
 	// ---------------------------------------------------------------- tick (migration)

@@ -148,7 +148,6 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 				t("hud.projecthero.ironman.chip.blades"),
 				f("hud.projecthero.ironman.missiles", 12),
 				t("hud.projecthero.ironman.chip.visor_open"),
-				f("hud.projecthero.ironman.phoenix_cooldown", "59:59"),
 				f("hud.projecthero.ironman.call_armor", "C") };
 		int[] widths = new int[chips.length];
 		for (int i = 0; i < chips.length; i++) {

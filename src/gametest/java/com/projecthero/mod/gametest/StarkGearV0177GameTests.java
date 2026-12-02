@@ -34,8 +34,8 @@ import net.minecraft.world.level.GameType;
 
 /**
  * v0.17.7 (user: "for now only have the micro repeater implant please but make the stark gear screen better"): the Stark Glasses and
- * Colantotte Bracelets are gone (old stacks turn into Micro-Repeaters), the Micro-Repeaters are the only call gear and call every
- * suit (Mark 1 to 9) and arm Protocol Phoenix, and the redesigned Stark Gear screen fits. Also the shared helper the older call tests
+ * Colantotte Bracelets are gone (old stacks turn into Micro-Repeaters), the Micro-Repeaters are the only call gear and call only the
+ * Mk VI to Mk IX (v0.17.7 user; Protocol Phoenix removed), and the redesigned Stark Gear screen fits. Also the shared helper the older call tests
  * use to let a test Tony call ({@link #wearRepeaters}).
  */
 public class StarkGearV0177GameTests implements FabricGameTest {
@@ -122,47 +122,45 @@ public class StarkGearV0177GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void withoutTheImplantNothingIsCalledAndPhoenixIsOffline(GameTestHelper h) {
+	public void withoutTheImplantNothingIsCalledWithItOnlyMkSixToNine(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_4", 1, 6);
 		h.assertFalse(StarkGear.canCall(p) || StarkGear.canCall(p, "mark_4"), "no implant: no calling");
-		h.assertFalse(StarkGear.phoenixArmed(p), "and no Protocol Phoenix");
 		IronManSuitCall.execute(p, "mark_4", IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(be.isFull() && !IronManSuitUpManager.inTransition(p), "the suit stays on its platform");
 		h.assertFalse(IronManSuitCall.callBest(p), "the quick call refuses too");
-		wearRepeaters(p);
-		h.assertTrue(StarkGear.phoenixArmed(p), "the implant arms Protocol Phoenix");
-		for (String id : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" }) {
+		wearRealRepeaters(p);
+		for (String id : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9" }) {
 			h.assertTrue(StarkGear.canCall(p, id), "the implant calls " + id);
+		}
+		for (String id : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_8" }) {
+			h.assertFalse(StarkGear.canCall(p, id), "v0.17.7 (user): but not " + id);
 		}
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
-	public void theImplantCallsAMarkFourWhole(GameTestHelper h) {
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theImplantRefusesAMarkFour(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
-		wearRepeaters(p);
+		wearRealRepeaters(p);
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_4", 1, 6);
 		IronManSuitCall.execute(p, "mark_4", IronManSuitListPayload.SOURCE_PLATFORM);
-		h.assertTrue(be.isEmptyPlatform(), "the Mk IV leaves its platform");
-		h.assertFalse(MicroRepeaterCall.active(p), "a Mk I-V suit flies in whole, not in twelve parts");
-		h.assertTrue(IronManSuitUpManager.inTransition(p), "and is inbound");
-		h.succeedWhen(() -> {
-			for (EquipmentSlot s : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
-				h.assertTrue(p.getItemBySlot(s).getItem() instanceof IronManArmorItem a && a.suitId().equals("mark_4"), "the Mk IV is on");
-			}
-		});
+		h.assertTrue(be.isFull(), "v0.17.7 (user): the Mk IV stays on its platform");
+		h.assertFalse(MicroRepeaterCall.active(p) || IronManSuitUpManager.inTransition(p), "nothing is called");
+		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.mk6_only")) <= 320, "the refusal fits");
+		h.assertTrue(IronManSuitCall.repeaterOptions(p).stream().noneMatch(o -> o.suitId().equals("mark_4")), "and the picker does not list it");
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theImplantCallsAnEraOneSuitToo(GameTestHelper h) {
+	public void anEraOneSuitStaysGantryOnly(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_1", 1, 6);
 		IronManSuitCall.execute(p, "mark_1", IronManSuitListPayload.SOURCE_PLATFORM);
 		h.assertTrue(be.isFull(), "without the implant the Mk I stays Gantry-only");
-		wearRepeaters(p);
+		wearRealRepeaters(p);
 		IronManSuitCall.execute(p, "mark_1", IronManSuitListPayload.SOURCE_PLATFORM);
-		h.assertTrue(be.isEmptyPlatform(), "with it, even the Mk I is called (Mark 1 to 9)");
+		h.assertTrue(be.isFull(), "v0.17.7 (user): with it too -- the Mk I is not a Micro-Repeaters suit");
 		h.succeed();
 	}
 
@@ -188,7 +186,7 @@ public class StarkGearV0177GameTests implements FabricGameTest {
 		for (String k : StarkGearLayout.allValueKeys()) {
 			h.assertTrue(IronManUiLayout.approxWidth(String.format(t(k).replace("%s", "99:99"))) + 7 <= sw, "status value fits: " + k);
 		}
-		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(true, 0L, 10L, 3, 5, true);
+		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(true, 3, 5, true);
 		h.assertTrue(StarkGearLayout.PAD + 10 + rows.size() * 21 <= StarkGearLayout.PANEL_H - 3, "every status row fits the panel's height");
 		int iw = StarkGearLayout.INFO_W - 2 * StarkGearLayout.PAD;
 		int lines = IronManUiLayout.wrapLines(t("item.projecthero.micro_repeaters"), iw, IronManUiLayout::approxWidth);
@@ -202,10 +200,10 @@ public class StarkGearV0177GameTests implements FabricGameTest {
 			t(k);
 		}
 		// the rows follow the state
-		List<StarkGearLayout.Row> off = StarkGearLayout.rows(false, 0L, 10L, 0, -1, false);
-		h.assertTrue(off.get(0).tone() == StarkGearLayout.Tone.BAD && off.get(1).tone() == StarkGearLayout.Tone.BAD, "no implant: calling OFF, Phoenix OFFLINE");
-		h.assertTrue(StarkGearLayout.rows(true, 500L, 10L, 1, 2, false).get(1).tone() == StarkGearLayout.Tone.WARN, "Phoenix recharging");
-		h.assertTrue(rows.get(4).tone() == StarkGearLayout.Tone.GOOD, "Uplink carried");
+		List<StarkGearLayout.Row> off = StarkGearLayout.rows(false, 0, -1, false);
+		h.assertTrue(off.get(0).tone() == StarkGearLayout.Tone.BAD, "no implant: calling OFF");
+		h.assertTrue(rows.size() == 4 && rows.stream().noneMatch(r -> r.labelKey().contains("phoenix")), "no Protocol Phoenix line (removed)");
+		h.assertTrue(rows.get(3).tone() == StarkGearLayout.Tone.GOOD, "Uplink carried");
 		h.succeed();
 	}
 }

@@ -130,16 +130,6 @@ public final class IronManHud {
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);
 				y += 13;
 			}
-			// v0.15.7: Protocol Phoenix belongs to the glasses -- the bracelets never show it
-			boolean phoenix = com.projecthero.mod.ironman.gear.StarkGear.phoenixArmed(player);
-			long phoenixIn = state.phoenixReadyAt - now;
-			if (phoenix && phoenixIn > 0) {
-				IronManGui.chip(g, font, x, y, w, Component.translatable("hud.projecthero.ironman.phoenix_cooldown",
-						IronManUiLayout.mmss(phoenixIn)).getString(), IronManGui.GOLD);
-			} else if (phoenix) {
-				IronManGui.chip(g, font, x, y, w, Component.translatable("hud.projecthero.ironman.phoenix_armed").getString(),
-						IronManGui.GREEN);
-			}
 			return;
 		}
 		String suitId = helmetPiece.suitId();
@@ -438,11 +428,6 @@ public final class IronManHud {
 					pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.missiles", suit.missileCount()).getString(),
 							IronManGui.GOLD));
 				}
-			}
-			long phoenixIn = state.phoenixReadyAt - now;
-			if (phoenixIn > 0 && com.projecthero.mod.ironman.gear.StarkGear.phoenixArmed(player)) { // v0.15.7: glasses only
-				pills.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ironman.phoenix_cooldown",
-						IronManUiLayout.mmss(phoenixIn)).getString(), IronManGui.GOLD));
 			}
 		}
 

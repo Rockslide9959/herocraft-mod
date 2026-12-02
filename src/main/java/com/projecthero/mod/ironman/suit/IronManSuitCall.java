@@ -407,8 +407,8 @@ public final class IronManSuitCall {
 		suits.sort(java.util.Comparator.comparingInt(IronManSuit::progressionIndex)); // v0.16.7: the Era I order
 		for (IronManSuit suit : suits) {
 			String suitId = suit.id();
-			if (suit.eraOne() && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-				continue; // v0.16.7 (user): an Era I suit is Gantry-only -- v0.17.7 (user): unless the Micro-Repeaters call it
+			if (suit.eraOne()) {
+				continue; // v0.16.7 (user): an Era I suit is never called or put on by C -- only a Stark Gantry fits it
 			}
 
 			// fully in the inventory?
@@ -608,6 +608,12 @@ public final class IronManSuitCall {
 					return;
 				}
 			}
+			for (var e : MicroRepeaterCall.farSentries(player)) {
+				if (e.suitId().equals(suitId)) {
+					MicroRepeaterCall.recallFarSentry(player, e); // v0.17.7 (user): load its chunk, find it, call it
+					return;
+				}
+			}
 			return;
 		}
 		if (suit == null || IronManArmor.wearingAnyIronMan(player) || IronManSuitUpManager.inTransition(player)) {
@@ -630,10 +636,8 @@ public final class IronManSuitCall {
 			}
 			return;
 		}
-		// v0.15.1: calling a suit in needs the Stark Glasses (v0.15.6: the bracelets call only the Mark 7)
-		// v0.15.7: Protocol Phoenix's own recall is exempt (glasses + a Mark 7, though ordinary glasses calls are Mark 8+)
-		boolean phoenixRecall = TonyStark.phoenixEmergency(player) && suitId.equals(s.phoenixSuitId);
-		if (!phoenixRecall && !com.projecthero.mod.ironman.gear.StarkGear.canCall(player, suitId)) {
+		// v0.17.7 (user): calling needs the Subdermal Micro-Repeaters, and they call only the Mk VI to Mk IX
+		if (!com.projecthero.mod.ironman.gear.StarkGear.canCall(player, suitId)) {
 			com.projecthero.mod.ironman.gear.StarkGear.refuseCall(player, suitId);
 			return;
 		}
@@ -699,8 +703,6 @@ public final class IronManSuitCall {
 	private static final double ARRIVAL_DISTANCE = 26.0;
 	/** v0.14.29: a loaded platform further than this (blocks) sends its pieces in from ARRIVAL_DISTANCE instead. */
 	public static final double STRAIGHT_FLIGHT_RANGE = 64.0;
-	/** v0.14.29: Protocol Phoenix's travel time from an unloaded platform (ticks). */
-	public static final int PHOENIX_DELAY = 40;
 
 	// ---------------- v0.15.15: calling the Mark 7 costs 10% of its power ----------------
 
@@ -738,8 +740,7 @@ public final class IronManSuitCall {
 	 * with a message (never during Protocol Phoenix -- a dying player's recall is not held back over charge).
 	 */
 	public static boolean callAffordable(ServerPlayer player, IronManSuit suit) {
-		if (!callCosts(suit) || TonyStark.phoenixEmergency(player)
-				|| callEnergyFraction(player, suit) >= CALL_COST_FRACTION - 1.0e-4f) {
+		if (!callCosts(suit) || callEnergyFraction(player, suit) >= CALL_COST_FRACTION - 1.0e-4f) {
 			return true;
 		}
 		player.displayClientMessage(Component.translatable("message.projecthero.ironman.call_low_power",
@@ -798,9 +799,6 @@ public final class IronManSuitCall {
 			}
 			double dist = Math.sqrt(entry.get().blockPos().distSqr(here));
 			int delay = (int) Math.max(60, Math.min(600, dist * 0.6)); // 3 s .. 30 s of travel
-			if (TonyStark.phoenixEmergency(player)) {
-				delay = PHOENIX_DELAY; // v0.14.29: an emergency recall does not make a dying player wait 30 s
-			}
 			PENDING.put(player.getUUID(), new PendingCall(suitId,
 					net.minecraft.core.GlobalPos.of(level.dimension(), entry.get().blockPos()), delay));
 			level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -978,9 +976,17 @@ public final class IronManSuitCall {
 		if (PortableDeploy.deployFromC(player)) {
 			return true;
 		}
+		if (MicroRepeaterCall.locating(player)) {
+			return true; // a far sentry is being located
+		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);
 		if (!out.isEmpty()) {
 			MicroRepeaterCall.callSentry(player, out.get(0)); // refusals say why (low power)
+			return true;
+		}
+		var far = MicroRepeaterCall.farSentries(player);
+		if (!far.isEmpty()) {
+			MicroRepeaterCall.recallFarSentry(player, far.get(0)); // v0.17.7 (user): a sentry in an unloaded chunk
 			return true;
 		}
 		if (autoEquipInventorySuit(player)) {
@@ -997,7 +1003,9 @@ public final class IronManSuitCall {
 	public static List<IronManSuitListPayload.Option> repeaterOptions(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> out = new ArrayList<>();
 		for (IronManSuitListPayload.Option o : gather(player)) {
-			out.add(o); // v0.17.7 (user): the Micro-Repeaters call every suit
+			if (MicroRepeaterCall.callable(o.suitId()) || o.source() == IronManSuitListPayload.SOURCE_INVENTORY) {
+				out.add(o); // v0.17.7 (user): the Micro-Repeaters call only the Mk VI to Mk IX (a carried suit can always go on)
+			}
 		}
 		java.util.Set<String> seen = new java.util.HashSet<>();
 		for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : MicroRepeaterCall.sentries(player)) {
@@ -1009,13 +1017,21 @@ public final class IronManSuitCall {
 					s.reactorCharge() / Math.max(1f, suit.energyCapacity()), s.integrity() / IronManEnergy.maxIntegrity(s.suitId()),
 					(int) s.position().distanceTo(player.position())));
 		}
+		for (var e : MicroRepeaterCall.farSentries(player)) {
+			if (seen.add(e.suitId())) {
+				// v0.17.7 (user): standing in an unloaded chunk -- its charge / condition are not known until it is loaded (-1 = "--")
+				out.add(new IronManSuitListPayload.Option(e.suitId(), IronManSuitListPayload.SOURCE_SENTRY, -1f, -1f,
+						(int) Math.sqrt(e.pos().distSqr(player.blockPosition()))));
+			}
+		}
 		return out;
 	}
 
 	public static void openRepeaterMenu(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> options = repeaterOptions(player);
 		if (options.isEmpty()) {
-			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.none")
+			player.displayClientMessage(Component.translatable(MicroRepeaterCall.suitsOnlyInOtherDimensions(player)
+					? "message.projecthero.micro_repeaters.other_dimension" : "message.projecthero.micro_repeaters.none")
 					.withStyle(ChatFormatting.RED), true);
 			return;
 		}

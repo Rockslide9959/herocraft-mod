@@ -92,9 +92,6 @@ public final class IronManDamage {
 		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
 			return true;
 		}
-		if (ProtocolPhoenix.incapacitated(player)) {
-			return false;
-		}
 		if (suitUpImmune(player)) {
 			return false;
 		}

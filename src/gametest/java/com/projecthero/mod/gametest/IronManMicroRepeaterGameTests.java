@@ -162,7 +162,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(StarkGear.hasRepeaters(p), "right-click wears them in the Stark Gear slot");
 		h.assertTrue(result.getObject().getItem() instanceof MicroRepeatersItem, "the pair that was worn comes back into the hand");
 		h.assertTrue(StarkGear.canCall(p), "with them on, suits can be called");
-		h.assertTrue(StarkGear.phoenixArmed(p), "v0.17.7: they arm Protocol Phoenix (the glasses are gone)");
 		// a recipe
 		h.assertTrue(h.getLevel().getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id("micro_repeaters")).isPresent(),
 				"craftable");
@@ -180,8 +179,8 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			h.assertTrue(StarkGear.canCall(p, id), "the repeaters call " + id);
 		}
 		for (String id : new String[] { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_8" }) {
-			h.assertTrue(StarkGear.canCall(p, id), "v0.17.7: the repeaters call " + id + " too");
-			h.assertFalse(MicroRepeaterCall.callable(id), "but not in twelve parts: " + id);
+			h.assertFalse(StarkGear.canCall(p, id), "v0.17.7 (user): the repeaters do not call " + id);
+			h.assertFalse(MicroRepeaterCall.callable(id), "not in twelve parts either: " + id);
 		}
 		// plain C with nothing Mk VI+ in reach: refused with a message, and C does nothing else
 		h.assertTrue(IronManSuitCall.repeaterCall(p), "C belongs to the repeaters");
@@ -334,7 +333,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
-	public void deathMidCallDropsWhatWasStillOnItsWay(GameTestHelper h) {
+	public void deathMidCallSendsTheSuitBackToItsPlatform(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		h.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(false, h.getLevel().getServer());
 		wearRepeaters(p);
@@ -350,11 +349,12 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			MicroRepeaterCall.onDeath(p);
 			h.assertFalse(MicroRepeaterCall.active(p), "the call is cleared");
 			h.assertTrue(MicroRepeaterCall.inFlight(p).stream().allMatch(ItemStack::isEmpty), "nothing left on the player's store");
-			int dropped = 0;
-			for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, area(h))) {
-				dropped += e.getItem().getItem() instanceof IronManArmorItem a && a.suitId().equals(MK6) ? 1 : 0;
+			int racked = 0;
+			for (ItemStack s : be.pieces()) {
+				racked += s.getItem() instanceof IronManArmorItem a && a.suitId().equals(MK6) ? 1 : 0;
 			}
-			h.assertTrue(dropped == flying && flying > 0, "what was on its way lies where they died (" + dropped + ")");
+			h.assertTrue(racked == flying && flying > 0, "v0.17.7 (user): what was on its way is back on its platform (" + racked + ")");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, area(h)).isEmpty(), "nothing dropped");
 			h.assertTrue(pieces(h, p, MK6, be) == 4, "four pieces in all");
 			h.assertTrue(t.total() > 0, "timing read");
 		});
