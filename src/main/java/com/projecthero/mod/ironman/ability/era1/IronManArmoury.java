@@ -88,6 +88,32 @@ public final class IronManArmoury {
 	/** The S2C wheel payload prefix ({@code "armoury:<suit>"}). */
 	public static final String OPEN_WHEEL = "armoury";
 
+	/**
+	 * v0.17.7 (user: "Make the mark 9s repulsor and energy stuff the same pink red as his repulsors"): the Mk IX's energy colour -- its
+	 * Repulsor Blast bolt's pink-red (beam kind 36). Its Charged Repulsor, Unibeam, Wrist Lasers, shield, charge sparks and HUD accents
+	 * use it; its fire moves (Heat, White-Hot, the Nova) stay fire-coloured.
+	 */
+	public static final int MK9_PINK = 0xFF5A6A;
+	/** Mk IX-only beam kinds (drawn pink-red by the client): the Charged Repulsor bolt, the held Unibeam, the held Wrist Lasers. */
+	public static final int BEAM_MK9_CHARGED = 38, BEAM_MK9_UNIBEAM = 39, BEAM_MK9_LASER = 40;
+	private static final DustParticleOptions PINK = new DustParticleOptions(new org.joml.Vector3f(1f, 0.35f, 0.42f), 1.2f);
+	private static final DustParticleOptions PINK_HOT = new DustParticleOptions(new org.joml.Vector3f(1f, 0.75f, 0.8f), 1.0f);
+
+	/** Is this the Mk IX (whose energy effects are pink-red)? */
+	public static boolean pink(String suitId) {
+		return EraTwoMk9Moves.SUIT.equals(suitId);
+	}
+
+	/** The Mk IX's energy shield: its pink-red with a pale-pink lattice. */
+	public static final ForceBubble.Style SHIELD_STYLE_MK9 = new ForceBubble.Style(MK9_PINK, 0xFFD0D8, 0xFFB050,
+			new DustParticleOptions(new org.joml.Vector3f(1f, 0.35f, 0.42f), 1.3f),
+			new DustParticleOptions(new org.joml.Vector3f(1f, 0.5f, 0.56f), 2.2f), ArmourySpec.SHIELD_RADIUS);
+
+	/** The shield style for this suit (either side). */
+	public static ForceBubble.Style shieldStyle(String suitId) {
+		return pink(suitId) ? SHIELD_STYLE_MK9 : SHIELD_STYLE;
+	}
+
 	/** The Iron Man energy shield: arc-reactor cyan with a white lattice. */
 	public static final ForceBubble.Style SHIELD_STYLE = new ForceBubble.Style(0x5FD8FF, 0xE0FAFF, 0xFFD27A,
 			new DustParticleOptions(new org.joml.Vector3f(0.4f, 0.85f, 1f), 1.3f),
@@ -404,8 +430,12 @@ public final class IronManArmoury {
 			ServerLevel level = EraOneMk34Access.level(p);
 			for (boolean left : new boolean[] { false, true }) {
 				Vec3 palm = RepulsorArm.palm(p, left);
-				level.sendParticles(age >= ArmourySpec.CHARGE_FULL_TICKS ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK,
-						palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.01);
+				if (pink(spec.suit())) {
+					level.sendParticles(age >= ArmourySpec.CHARGE_FULL_TICKS ? PINK_HOT : PINK, palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.0);
+				} else {
+					level.sendParticles(age >= ArmourySpec.CHARGE_FULL_TICKS ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK,
+							palm.x, palm.y, palm.z, 2, 0.08, 0.08, 0.08, 0.01);
+				}
 			}
 		}
 		if (age == ArmourySpec.CHARGE_FULL_TICKS) {
@@ -446,7 +476,7 @@ public final class IronManArmoury {
 				hits = hits.subList(0, ArmourySpec.CHARGED_PIERCE);
 				end = EraOneMk34Access.centre(hits.get(hits.size() - 1));
 			}
-			EraOneMk34Access.broadcastBeam(p, from, end, EraOneMk34Access.BEAM_CHARGED);
+			EraOneMk34Access.broadcastBeam(p, from, end, pink(spec.suit()) ? BEAM_MK9_CHARGED : EraOneMk34Access.BEAM_CHARGED);
 			EraOneMk3Moves.igniteOil(level, p, from, end, hits.isEmpty() ? null : hits.get(0)); // v0.17.7 (user): oil catches
 			for (LivingEntity e : hits) {
 				if (EraOneMk34Access.hit(p, e, dmg)) {
@@ -600,8 +630,9 @@ public final class IronManArmoury {
 		if (s.ubPhase == 1) {
 			long age = now - s.ubStart;
 			if (age % 2 == 0) {
-				level.sendParticles(ParticleTypes.END_ROD, chest.x, chest.y, chest.z, 3, 0.15, 0.15, 0.15, 0.02);
-				EraOneMk34Access.ring(level, chest, 0.6 - age * 0.02, BLUE, 8);
+				boolean pk = pink(spec.suit());
+				level.sendParticles(pk ? PINK_HOT : ParticleTypes.END_ROD, chest.x, chest.y, chest.z, 3, 0.15, 0.15, 0.15, pk ? 0.0 : 0.02);
+				EraOneMk34Access.ring(level, chest, 0.6 - age * 0.02, pk ? PINK : BLUE, 8);
 			}
 			if (age < ArmourySpec.UNIBEAM_CHARGE_TICKS) {
 				return;
@@ -640,17 +671,17 @@ public final class IronManArmoury {
 			}
 		}
 		Vec3 dir = IronManTargeting.aim(p, chest, p.getLookAngle(), ArmourySpec.UNIBEAM_RANGE).normalize();
-		com.projecthero.mod.beamclash.BeamClash.report(p, chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_CLASH_POWER, 0xBFEFFF);
+		com.projecthero.mod.beamclash.BeamClash.report(p, chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_CLASH_POWER, pink(spec.suit()) ? MK9_PINK : 0xBFEFFF);
 		if (com.projecthero.mod.beamclash.BeamClash.locked(p)) {
 			return;
 		}
 		if (age % ArmourySpec.UNIBEAM_DAMAGE_EVERY_TICKS == 0) {
-			EraOneMk34Access.beam(p, chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_WIDTH, true, EraOneMk34Access.BEAM_MK3_UNIBEAM,
+			EraOneMk34Access.beam(p, chest, dir, ArmourySpec.UNIBEAM_RANGE, ArmourySpec.UNIBEAM_WIDTH, true, pink(spec.suit()) ? BEAM_MK9_UNIBEAM : EraOneMk34Access.BEAM_MK3_UNIBEAM,
 					spec.unibeamDamage(), 0.25);
 			IronManSounds.play(p, IronManSounds.BEAM_CRACKLE, 0.8f, 1.1f);
 		} else if (age % 2 == 0) {
 			EraOneMk34Access.broadcastBeam(p, chest, chest.add(dir.scale(EraOneMk34Access.wallDistance(p, chest, dir, ArmourySpec.UNIBEAM_RANGE))),
-					EraOneMk34Access.BEAM_MK3_UNIBEAM);
+					pink(spec.suit()) ? BEAM_MK9_UNIBEAM : EraOneMk34Access.BEAM_MK3_UNIBEAM);
 		}
 		if (age % 10 == 0) {
 			IronManSounds.play(p, SoundEvents.BEACON_AMBIENT, 0.7f, 1.8f);
@@ -1048,7 +1079,7 @@ public final class IronManArmoury {
 		Vec3[] w = EraTwoMk6Moves.wrists(p);
 		Vec3 from = w[0].add(w[1]).scale(0.5);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.LASER_RANGE).normalize();
-		com.projecthero.mod.beamclash.BeamClash.report(p, from, dir, ArmourySpec.LASER_RANGE, ArmourySpec.LASER_CLASH_POWER, EraTwoMk6Moves.LASER_COLOUR);
+		com.projecthero.mod.beamclash.BeamClash.report(p, from, dir, ArmourySpec.LASER_RANGE, ArmourySpec.LASER_CLASH_POWER, pink(spec.suit()) ? MK9_PINK : EraTwoMk6Moves.LASER_COLOUR);
 		IronManAbilityFx.hold(p, IronManAbilityFx.MK6_WRIST_LASERS);
 		if (com.projecthero.mod.beamclash.BeamClash.locked(p)) {
 			return;
@@ -1061,12 +1092,12 @@ public final class IronManArmoury {
 			for (LivingEntity e : EraOneMk34Access.along(p, from, end, EraTwoMk6Moves.LASER_WIDTH)) {
 				EraOneMk34Access.hit(p, e, spec.laserDamage());
 				Vec3 c = EraOneMk34Access.centre(e);
-				level.sendParticles(RED, c.x, c.y, c.z, 4, 0.15, 0.15, 0.15, 0.0);
+				level.sendParticles(pink(spec.suit()) ? PINK : RED, c.x, c.y, c.z, 4, 0.15, 0.15, 0.15, 0.0);
 			}
 		}
 		if (age % 2 == 0) {
 			for (Vec3 wrist : w) {
-				EraOneMk34Access.broadcastBeam(p, wrist, end, EraTwoMk6Moves.BEAM_LASER);
+				EraOneMk34Access.broadcastBeam(p, wrist, end, pink(spec.suit()) ? BEAM_MK9_LASER : EraTwoMk6Moves.BEAM_LASER);
 			}
 		}
 		if (age % 10 == 0) {
@@ -1366,7 +1397,7 @@ public final class IronManArmoury {
 		shieldHp(spec, s);
 		s.shieldUp = true;
 		syncKey(p, spec.suit(), SHIELD_UP_KEY, Long.MAX_VALUE);
-		ForceBubble.raise(p, SHIELD_STYLE);
+		ForceBubble.raise(p, shieldStyle(spec.suit()));
 		IronManSounds.play(p, IronManSounds.SHIELD_UP, 0.9f, 1.2f);
 	}
 
@@ -1377,7 +1408,7 @@ public final class IronManArmoury {
 		s.shieldUp = false;
 		syncKey(p, spec.suit(), SHIELD_UP_KEY, null);
 		if (sound) {
-			ForceBubble.drop(p, SHIELD_STYLE);
+			ForceBubble.drop(p, shieldStyle(spec.suit()));
 		}
 	}
 
@@ -1394,7 +1425,7 @@ public final class IronManArmoury {
 		long now = p.level().getGameTime();
 		s.shieldHitAt = now;
 		setShieldHp(p, spec, s, shieldHp(spec, s) - amount);
-		ForceBubble.absorb(p, source, SHIELD_STYLE, e -> false);
+		ForceBubble.absorb(p, source, shieldStyle(spec.suit()), e -> false);
 		if (s.shieldHp <= 0f) {
 			dropShield(p, spec, s, false);
 			s.shieldBrokenUntil = now + ArmourySpec.SHIELD_BROKEN_TICKS;
@@ -1426,7 +1457,7 @@ public final class IronManArmoury {
 			dropShield(p, spec, s, true);
 			return;
 		}
-		ForceBubble.tick(p, SHIELD_STYLE);
+		ForceBubble.tick(p, shieldStyle(spec.suit()));
 	}
 
 	/** Gametests. */
