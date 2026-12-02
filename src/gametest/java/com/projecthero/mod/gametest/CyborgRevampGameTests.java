@@ -380,4 +380,22 @@ public class CyborgRevampGameTests implements FabricGameTest {
 			helper.succeed();
 		});
 	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void armLaserMatchesMarkSixWristLasers(GameTestHelper helper) {
+		var mk6 = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of("mark_2");
+		helper.assertTrue(mk6 != null && CyborgConfig.laserDamage() == mk6.laserDamage(), "the Mk VI wrist lasers' damage, got " + CyborgConfig.laserDamage());
+		helper.assertTrue(CyborgConfig.LASER_HIT_INTERVAL == com.projecthero.mod.ironman.ability.era1.ArmourySpec.LASER_PULSE_TICKS, "and their pulse rate");
+		floor(helper);
+		ServerPlayer p = cyborg(helper, 3.5, 2.0, 1.5);
+		Zombie z = zombie(helper, 3.5, 2.0, 6.5);
+		pump(helper, p);
+		CyborgAbilities.startLaser(p);
+		helper.runAfterDelay(2, () -> {
+			float taken = 100f - z.getHealth();
+			helper.assertTrue(Math.abs(taken - mk6.laserDamage()) < 0.6f, "one pulse = one Mk VI wrist laser hit, took " + taken);
+			CyborgAbilities.stopLaser(p);
+			helper.succeed();
+		});
+	}
 }

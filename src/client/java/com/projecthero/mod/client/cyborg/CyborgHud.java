@@ -86,6 +86,8 @@ public final class CyborgHud {
 			return;
 		}
 		long now = mc.level.getGameTime();
+		// v0.17.7 (user): the Iron Man Mk II visor HUD and the red eye's side, under the key boxes
+		CyborgVisorHud.render(g, mc, p, s, now, delta.getGameTimeDeltaPartialTick(false));
 		boolean shift = p.isShiftKeyDown();
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
@@ -113,26 +115,8 @@ public final class CyborgHud {
 			st.slot(i, VanillaHud.keyLabel(slot), true, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 
-		// v0.17.7 revamp: the Power Core is drawn in place of the food bar (CyborgCoreBar); here, the equipped tool and Full Arsenal
-		int tool = com.projecthero.mod.cyborg.CyborgTools.tool(p);
-		st.line(Component.translatable(s.kit.toolOut ? "hud.projecthero.cyborg.tool_out" : "hud.projecthero.cyborg.tool",
-				Component.translatable("projecthero.cyborg.ability." + com.projecthero.mod.cyborg.CyborgTools.IDS[tool])), s.kit.toolOut ? CORE : NAME);
-		if (Cyborg.boosting(p)) {
-			st.line(Component.translatable("hud.projecthero.cyborg.boost"), ARSENAL); // v0.17.7: the Flight Boost tag
-		}
-		if (s.kit.arsenalUntil > now) {
-			float left = Mth.clamp((s.kit.arsenalUntil - now) / (float) CyborgConfig.ARSENAL_TICKS, 0f, 1f);
-			st.meter(Component.translatable("hud.projecthero.cyborg.arsenal"), left, ARSENAL,
-					String.format(java.util.Locale.ROOT, "%.1fs", (s.kit.arsenalUntil - now) / 20f), ARSENAL, MutationMeters.Style.METER);
-		}
-		if (s.chargeStart != 0L) {
-			float f = Mth.clamp((now - s.chargeStart) / (float) CyborgConfig.CANNON_CHARGE_TICKS, 0f, 1f);
-			st.meter(Component.translatable("hud.projecthero.cyborg.charge"), f, CHARGE, Math.round(f * 100) + "%", CHARGE, MutationMeters.Style.METER);
-		}
-		if (s.shieldUntil > now && s.shieldHp > 0f) {
-			st.meter(Component.translatable("hud.projecthero.cyborg.matrix"), s.shieldHp / CyborgConfig.MATRIX_HP, MATRIX,
-					String.valueOf(Math.round(s.shieldHp)), MATRIX, MutationMeters.Style.METER);
-		}
+		// v0.17.7 (user: "give cyborg the mark 2 style heads up display"): the bars, the tool and the tags are in the visor block now
+		// (CyborgVisorHud, drawn above); the Power Core is also the Meter in place of the food bar
 		st.title(Component.translatable("hud.projecthero.cyborg.title"), NAME);
 
 		if (MoveListOverlay.held()) {

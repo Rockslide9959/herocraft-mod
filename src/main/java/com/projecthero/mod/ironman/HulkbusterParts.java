@@ -33,10 +33,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Hulkbuster I ({@code mark_8}): v0.17.7 (user: "every 5% damage that the armour takes a different armour piece breaks") -- ONE integrity
- * pool (the suit's max, 1000) and 12 armour pieces, the same 12 the suit is built from ({@link HulkbusterCallSchedule#PARTS}: chest, back,
- * the shoulders, gauntlets, hips and boots, the helmet and the faceplate). Pieces have no health of their own: every {@link #STEP} (5%) of
+ * pool (the suit's max, 1500 since the user's "increase armour integrity to 1.5k") and 6 armour pieces (was 12), the same 12 the suit is built from ({@link HulkbusterCallSchedule#PARTS}: chest, back,
+ * the shoulders, gauntlets, hips and boots, the helmet and the faceplate). Pieces have no health of their own: every {@link #STEP} (15%) of
  * the max lost, one more working piece breaks ({@link #onHit}: the piece is picked by where the hit landed -- {@link #route} picks the body
- * part, then a working piece of it -- else any working one). With 12 pieces the last one goes at 60% lost (40% left).
+ * part, then a working piece of it -- else any working one). With 6 pieces the last one goes at 90% lost (10% left).
  *
  * <p>A broken piece stays on the suit (drawn wrecked) and takes its body part down: the six parts ({@link #HEAD} = helmet or faceplate,
  * {@link #TORSO} = chest or back, an arm = its shoulder or gauntlet, a leg = its hip or boot) count as broken while any of their pieces is.
@@ -55,7 +55,7 @@ public final class HulkbusterParts {
 	/** The 12 pieces (indices into {@link HulkbusterCallSchedule#PARTS}). */
 	public static final int PIECES = COUNT; // v0.17.7 (user): "make it simple, head, torso, right arm, right leg, left arm, left leg"
 	/** One more working piece breaks for every this share of the max integrity lost. */
-	public static final float STEP = 0.05f;
+	public static final float STEP = 0.15f; // v0.17.7 (user): "an armour piece breaks only every 15% of the armour integrity thats lost" (was 5%)
 	/** A docked replacement heals this share of the max, but never past {@link #POD_HEAL_CAP}. */
 	public static final float POD_HEAL = 0.10f, POD_HEAL_CAP = 0.55f;
 	/** The Shift + right-click field repair of an emptied suit: all 3 pod charges -> this much integrity and up to this many pieces. */
@@ -154,7 +154,7 @@ public final class HulkbusterParts {
 		return m;
 	}
 
-	/** How many pieces should be broken at this integrity: one per {@link #STEP} of the max lost (0..6; all six gone at 70%, the rest is integrity). */
+	/** How many pieces should be broken at this integrity: one per {@link #STEP} of the max lost (0..6; the sixth at 10% left). */
 	public static int piecesDueAt(float integrity, float max) {
 		if (max <= 0f) {
 			return 0;
@@ -386,7 +386,7 @@ public final class HulkbusterParts {
 	}
 
 	/**
-	 * A hit took the worn suit from {@code before} to {@code after} integrity ({@link HulkbusterShield}): for every 5% step crossed, one more
+	 * A hit took the worn suit from {@code before} to {@code after} integrity ({@link HulkbusterShield}): for every 15% step crossed ON THIS HIT, one more
 	 * working piece breaks -- one of the part the hit struck if it has any left, else a random working one. Returns the pieces broken now.
 	 */
 	public static int onHit(ServerPlayer p, DamageSource source, float before, float after) {
@@ -394,7 +394,16 @@ public final class HulkbusterParts {
 			return 0;
 		}
 		int part = route(p, source, p.getRandom());
-		return breakDue(p, part, after);
+		// v0.17.7: by thresholds CROSSED, not by "as many as the integrity calls for" -- a pod heal (+10%, one piece back) can leave fewer
+		// pieces broken than the integrity alone would say, and the old rule then re-broke a piece on the very next scratch
+		return breakCrossed(p, part, before, after);
+	}
+
+	/** Break one piece per {@link #STEP} threshold the drop from {@code before} to {@code after} crossed, preferring {@code part}. Public for the gametests. */
+	public static int breakCrossed(ServerPlayer p, int part, float before, float after) {
+		float max = IronManEnergy.maxIntegrity(SUIT_ID);
+		int crossed = piecesDueAt(after, max) - piecesDueAt(Math.min(before, max), max);
+		return crossed <= 0 ? 0 : breakPieces(p, part, crossed);
 	}
 
 	/** Break pieces until as many are broken as {@code integrity} calls for, preferring {@code part}. Public for the gametests. */
@@ -405,8 +414,18 @@ public final class HulkbusterParts {
 		}
 		int broken = brokenPieces(chest), missing = missingPieces(chest);
 		int due = piecesDueAt(integrity, IronManEnergy.maxIntegrity(SUIT_ID));
+		return due > Integer.bitCount(broken) ? breakPieces(p, part, due - Integer.bitCount(broken)) : 0;
+	}
+
+	/** Break {@code n} more working pieces, the first of {@code part} if it has one. */
+	private static int breakPieces(ServerPlayer p, int part, int n) {
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		if (!(chest.getItem() instanceof IronManArmorItem a) || !SUIT_ID.equals(a.suitId())) {
+			return 0;
+		}
+		int broken = brokenPieces(chest), missing = missingPieces(chest);
 		int made = 0;
-		while (Integer.bitCount(broken) < due) {
+		while (made < n) {
 			int k = pickWorking(broken, part, p.getRandom());
 			if (k < 0) {
 				break;

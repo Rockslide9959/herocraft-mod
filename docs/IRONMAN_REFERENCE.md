@@ -4688,6 +4688,14 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 * Films: harness `scratchpad/GantryArmHarness.v0177.java.txt` (`scratchpad/v0177/gantry_arm_harness.js install`, flag
   `run/gantryarm.flag`, `scratchpad/v0177/gantry_arm_films.js gantry_third_arm <_before|_after>`) -> `docs/screenshots/v0177/gantry_third_arm/`.
 
+### Round 10 -- 1500 integrity, a piece per 15% (user)
+
+* User: "make it so that an armour piece breaks only every 15% of the armour integrity thats lost please / increase armour integrity to 1.5k please".
+* `IronManSuits.MARK_8.maxIntegrity(1500f)` (was 1000). Saves written at 1000 rescale by share through `IronManEnergy.rescale` (stacks carry `SUIT_INTEGRITY_MAX`, the worn pool `hullMax`; orbit / crate / sentry loads rescale): 800 / 1000 -> 1200 / 1500.
+* `HulkbusterParts.STEP = 0.15f`: a piece at 85 / 70 / 55 / 40 / 25 / 10% left. Pod heal (+10%, cap 55%) and the 3-charge field repair (15%, three pieces) unchanged.
+* `onHit` now breaks one piece per threshold the hit CROSSES (`breakCrossed`), not "until as many are broken as the integrity calls for": a pod heal leaves fewer pieces broken than the integrity says (44% = 3 pieces; a pod -> 54%, 2 pieces) and the old rule re-broke one on the next scratch. Now the next piece goes at the next threshold (40%). `breakDue` (absolute) stays for the tests.
+* Tests: `aPieceBreaksForEveryFifteenPercentLost`, `aPodHealIsNotUndoneByTheNextScratch`; pool tables (HeroPack, ComicV0161, EraOneArmour) at 1500.
+
 ### Follow-ups (user, same day)
 
 * **No jet out of the hips:** the old `jet_back` locator sat at the bottom of the back plate (hip height). Now two back thrusters on the shoulder blades (`HulkbusterLocators.captureBack` off the `chest` bone: 4.6 px out, 4 px up, 4.4 px behind the chest pivot, pushing down and back), slots `BACK` / `BACK_L`; `IronManFlightFxClient` draws boots + palms + the two back jets (6 nozzles). Film `17_flight_back_thrusters`.

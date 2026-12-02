@@ -69,6 +69,8 @@ public final class CyborgConfig {
 	/** The charged beam: this much damage, it stays drawn (and in a beam clash) this long. */
 	public static final float CANNON_CHARGED_DAMAGE = 20f;
 	public static final int CANNON_BEAM_TICKS = 10;
+	/** v0.17.7 (user: "less annoying"): the Sonic Cannon / Burst sounds' volume (soft thumps and a low hum, no warden shriek). */
+	public static final float CANNON_SOUND_VOLUME = 0.55f;
 	/** v0.16.5 balance pass (user): 24 damage, 10 Power Core. */
 	public static final float BURST_DAMAGE = 24f;
 	public static final double BURST_RANGE = 6.0;
@@ -131,9 +133,20 @@ public final class CyborgConfig {
 	public static final int SCAN_TICKS = 200;
 	public static final int SCAN_MAX_ORES = 256;
 	public static final int SCAN_COOLDOWN = 300;
-	/** v0.17.7 revamp: Z Arm Laser -- a red cutting laser held from the forearm. This much damage every {@link #LASER_HIT_INTERVAL} ticks. */
-	public static final float LASER_DAMAGE = 2f;
-	public static final int LASER_HIT_INTERVAL = 4;
+	/**
+	 * v0.17.7 revamp: Z Arm Laser -- a red cutting laser held from the forearm. v0.17.7 (user: "make arm laser do the same damage as iron
+	 * man wrist laser"): it matches the Iron Man Mark VI's Wrist Lasers ({@code ArmourySpec} suit {@link #LASER_MATCHES_SUIT}) -- its
+	 * damage ({@link #laserDamage}) every {@link #LASER_HIT_INTERVAL} ticks -- and follows them if those numbers change.
+	 */
+	public static final String LASER_MATCHES_SUIT = "mark_2";
+	public static final int LASER_HIT_INTERVAL = com.projecthero.mod.ironman.ability.era1.ArmourySpec.LASER_PULSE_TICKS;
+	/** If the Mk VI table is ever missing: its Wrist Lasers' damage when this was written. */
+	public static final float LASER_DAMAGE_FALLBACK = 6f;
+
+	public static float laserDamage() {
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(LASER_MATCHES_SUIT);
+		return spec == null ? LASER_DAMAGE_FALLBACK : spec.laserDamage();
+	}
 	public static final double LASER_RANGE = 24.0;
 	public static final float LASER_COST_PER_SECOND = 6f;
 	public static final int LASER_MAX_TICKS = 100;
