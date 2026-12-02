@@ -758,7 +758,7 @@ public final class HawkMothAkumas {
 		if (t == null || t == b.mob || !t.isAlive() || t.isRemoved() || t == owner) {
 			return false;
 		}
-		if (t instanceof Player tp && (Squads.areAllies(owner, tp) || tp.isCreative() || tp.isSpectator())) {
+		if (t instanceof Player tp && (Squads.sparesFromHarm(owner, tp) || tp.isCreative() || tp.isSpectator())) {
 			return false;
 		}
 		if (HeroTargets.isFriendlyPet(owner, t) || isOwnedBy(t, owner.getUUID())) {
@@ -859,7 +859,7 @@ public final class HawkMothAkumas {
 		}
 		DamageSource ds = level.damageSources().source(DamageTypes.LIGHTNING_BOLT, source);
 		for (LivingEntity e : AbilityHelpers.living(level, at.add(0, 0.8, 0), HawkMothConfig.STORM_RADIUS, e -> e != source)) {
-			if (owner != null && (e == owner || Squads.areAllies(owner, e) || isOwnedBy(e, owner.getUUID()) || HeroTargets.isFriendlyPet(owner, e))) {
+			if (owner != null && (e == owner || Squads.sparesFromHarm(owner, e) || isOwnedBy(e, owner.getUUID()) || HeroTargets.isFriendlyPet(owner, e))) {
 				continue;
 			}
 			if (source instanceof ServerPlayer sp) {
@@ -989,7 +989,7 @@ public final class HawkMothAkumas {
 			return true;
 		}
 		ServerPlayer owner = ownerOf(b);
-		if (owner != null && (victim == owner || Squads.areAllies(owner, victim) || isOwnedBy(victim, owner.getUUID())
+		if (owner != null && (victim == owner || Squads.sparesFromHarm(owner, victim) || isOwnedBy(victim, owner.getUUID())
 				|| HeroTargets.isFriendlyPet(owner, victim))) {
 			return false;
 		}

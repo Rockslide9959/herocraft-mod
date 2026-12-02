@@ -302,8 +302,7 @@ public class GreyMatterMechEntity extends Mob {
 		if (attacker != null && (isOwner(attacker) || hasPassenger(attacker))) {
 			return false; // never its own pilot (or anything of his)
 		}
-		if (attacker != null && getControllingPassenger() != null && com.projecthero.mod.squad.Squads.areAllies(getControllingPassenger(), attacker)
-				&& !(getControllingPassenger() instanceof ServerPlayer sp && com.projecthero.mod.squad.Squads.friendlyFireOn(sp))) {
+		if (attacker != null && getControllingPassenger() != null && com.projecthero.mod.squad.Squads.sparesFromHarm(getControllingPassenger(), attacker)) {
 			return false;
 		}
 		return super.hurt(source, amount);

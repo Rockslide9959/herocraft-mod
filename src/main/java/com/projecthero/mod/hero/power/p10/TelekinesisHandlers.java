@@ -451,7 +451,7 @@ public final class TelekinesisHandlers {
 		hit.add(aimed);
 		hit.addAll(AbilityHelpers.enemiesAround(p, focus, PUSH_SPLASH));
 		for (LivingEntity e : hit) {
-			if (Squads.areAllies(p, e)) {
+			if (Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			Vec3 dir = e.position().subtract(eye).normalize().scale(2.0).add(0, 0.5, 0);
@@ -475,7 +475,7 @@ public final class TelekinesisHandlers {
 		}
 		ServerPlayer p = ctx.player();
 		LivingEntity t = AbilityHelpers.raycastEntity(p, RANGE);
-		if (t != null && !Squads.areAllies(p, t)) {
+		if (t != null && !Squads.sparesFromHarm(p, t)) {
 			Vec3 dir = p.position().subtract(t.position()).normalize().scale(1.6).add(0, 0.3, 0);
 			AbilityHelpers.push(t, dir);
 		}
@@ -571,7 +571,7 @@ public final class TelekinesisHandlers {
 		MutationVisuals.ensure(p, "p10.detonate_charge");
 
 		for (LivingEntity e : AbilityHelpers.hostilesAround(p, p.position(), ULT_RANGE)) {
-			if (Squads.areAllies(p, e)) {
+			if (Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			Vec3 toCaster = p.position().subtract(e.position());
@@ -622,7 +622,7 @@ public final class TelekinesisHandlers {
 		ctx.setResource("regen_slow_until", p.level().getGameTime() + ULT_REGEN_PENALTY_TICKS, 1.0e12f);
 
 		for (LivingEntity e : AbilityHelpers.hostilesAround(p, p.position(), ULT_RANGE)) {
-			if (Squads.areAllies(p, e)) {
+			if (Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			Vec3 dir = e.position().subtract(p.position()).normalize().scale(2.8).add(0, 0.6, 0);
@@ -718,7 +718,7 @@ public final class TelekinesisHandlers {
 	/** The creature or loose item under the crosshair that can join the orbit, or null. */
 	private static Entity grabbableUnderCrosshair(ServerPlayer p) {
 		LivingEntity le = AbilityHelpers.raycastEntity(p, RANGE);
-		if (le != null && AbilityHelpers.isValidGrabTarget(le, p) && !Squads.areAllies(p, le) && !inAnyOrbit(le.getId())
+		if (le != null && AbilityHelpers.isValidGrabTarget(le, p) && !Squads.sparesFromHarm(p, le) && !inAnyOrbit(le.getId())
 				&& !(le instanceof com.projecthero.mod.hero.revamp.d.MirrorImageEntity)) {
 			return le;
 		}
@@ -994,7 +994,7 @@ public final class TelekinesisHandlers {
 				return false;
 			}
 			for (LivingEntity le : level.getEntitiesOfClass(LivingEntity.class, entity.getBoundingBox().inflate(0.6),
-					x -> x != entity && com.projecthero.mod.combat.HeroTargets.canHarm(p, x) && !Squads.areAllies(p, x))) {
+					x -> x != entity && com.projecthero.mod.combat.HeroTargets.canHarm(p, x) && !Squads.sparesFromHarm(p, x))) {
 				com.projecthero.mod.hero.power.MutationDamage.hurtBurst(p, le, damage);
 				AbilityHelpers.knockbackFrom(le, entity.position(), 1.2);
 				if (entity instanceof LivingEntity thrown) {
@@ -1054,7 +1054,7 @@ public final class TelekinesisHandlers {
 	private static void mindLock(AbilityContext ctx) {
 		ServerPlayer p = ctx.player();
 		LivingEntity t = AbilityHelpers.raycastEntity(p, RANGE);
-		if (t == null || !AbilityHelpers.isValidGrabTarget(t, p) || Squads.areAllies(p, t) || inAnyOrbit(t.getId())) {
+		if (t == null || !AbilityHelpers.isValidGrabTarget(t, p) || Squads.sparesFromHarm(p, t) || inAnyOrbit(t.getId())) {
 			ctx.actionBar("message.projecthero.telekinesis.no_target");
 			return;
 		}
@@ -1140,7 +1140,7 @@ public final class TelekinesisHandlers {
 	private static void startCrush(AbilityContext ctx) {
 		ServerPlayer p = ctx.player();
 		LivingEntity target = AbilityHelpers.raycastEntity(p, RANGE);
-		if (target == null || !AbilityHelpers.isValidGrabTarget(target, p) || Squads.areAllies(p, target)) {
+		if (target == null || !AbilityHelpers.isValidGrabTarget(target, p) || Squads.sparesFromHarm(p, target)) {
 			ctx.actionBar("message.projecthero.telekinesis.no_target");
 			return;
 		}
@@ -1415,7 +1415,7 @@ public final class TelekinesisHandlers {
 			return;
 		}
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, lead.position(), 2.5)) {
-			if (Squads.areAllies(p, e)) {
+			if (Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			com.projecthero.mod.hero.power.MutationDamage.hurtBurst(p, e, CHUNK_IMPACT_DAMAGE);

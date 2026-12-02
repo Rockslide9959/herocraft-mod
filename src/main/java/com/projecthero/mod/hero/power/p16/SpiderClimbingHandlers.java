@@ -284,7 +284,7 @@ public final class SpiderClimbingHandlers {
 			return;
 		}
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, p.position().add(0, p.getBbHeight() * 0.5, 0), 1.7)) {
-			if (com.projecthero.mod.squad.Squads.areAllies(p, e)) {
+			if (com.projecthero.mod.squad.Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, POUNCE_DAMAGE);

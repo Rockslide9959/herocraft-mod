@@ -507,7 +507,7 @@ public final class SymbioteAbilityManager {
 	 */
 	public static List<LivingEntity> enemiesAround(ServerPlayer player, Vec3 center, double radius) {
 		return AbilityHelpers.enemiesAround(player, center, radius).stream()
-				.filter(e -> !Squads.areAllies(player, e)).toList();
+				.filter(e -> !Squads.sparesFromHarm(player, e)).toList();
 	}
 
 	/**
@@ -523,7 +523,7 @@ public final class SymbioteAbilityManager {
 		AABB sweep = player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.0);
 		EntityHitResult ehr = ProjectileUtil.getEntityHitResult(level, player, eye, end, sweep,
 				e -> e != player && e.isPickable() && e.isAlive() && e instanceof LivingEntity && !(e instanceof ArmorStand)
-						&& !Squads.areAllies(player, e)); // v0.13.21: tendrils pass a squadmate by
+						&& !Squads.sparesFromHarm(player, e)); // v0.13.21: tendrils pass a squadmate by
 		if (ehr != null && ehr.getEntity() instanceof LivingEntity le) {
 			hitOut[0] = le;
 			return le.position().add(0, le.getBbHeight() * 0.5, 0);
@@ -814,7 +814,7 @@ public final class SymbioteAbilityManager {
 
 	/** May this host's crush / throw hurt {@code target}? Not a squadmate, not a player PvP protects. */
 	private static boolean harmable(ServerPlayer player, LivingEntity target) {
-		return !Squads.areAllies(player, target) && com.projecthero.mod.combat.HeroTargets.canHarm(player, target);
+		return !Squads.sparesFromHarm(player, target) && com.projecthero.mod.combat.HeroTargets.canHarm(player, target);
 	}
 
 	private static void beginTendrilGrab(ServerPlayer player, long now) {
@@ -1881,7 +1881,7 @@ public final class SymbioteAbilityManager {
 	/** The nearest enemy in front of the host within {@code range} (aim first, then a narrow cone). */
 	private static LivingEntity biteTarget(ServerPlayer player, double range) {
 		LivingEntity aimed = AbilityHelpers.raycastEntity(player, range);
-		if (aimed != null && !Squads.areAllies(player, aimed) && aimed != player) {
+		if (aimed != null && !Squads.sparesFromHarm(player, aimed) && aimed != player) {
 			return aimed;
 		}
 		Vec3 eye = player.getEyePosition();
@@ -2066,7 +2066,7 @@ public final class SymbioteAbilityManager {
 	 * (each within 1.5 s of the last) throws the target back. @return true if this punch was the knockback one.
 	 */
 	public static boolean onMeleeSwing(ServerPlayer player, Entity hit) {
-		if (!(hit instanceof LivingEntity target) || !suitPassivesLive(player) || Squads.areAllies(player, target)) {
+		if (!(hit instanceof LivingEntity target) || !suitPassivesLive(player) || Squads.sparesFromHarm(player, target)) {
 			return false;
 		}
 		long now = player.level().getGameTime();
@@ -2213,7 +2213,7 @@ public final class SymbioteAbilityManager {
 
 		AABB box = player.getBoundingBox().inflate(RESURRECT_RADIUS);
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-				x -> com.projecthero.mod.combat.HeroTargets.canHarm(player, x) && !Squads.areAllies(player, x))) {
+				x -> com.projecthero.mod.combat.HeroTargets.canHarm(player, x) && !Squads.sparesFromHarm(player, x))) {
 			Vec3 away = e.position().subtract(player.position());
 			Vec3 flat = new Vec3(away.x, 0, away.z);
 			if (flat.lengthSqr() < 0.01) {

@@ -1048,7 +1048,7 @@ public final class ElasticityHandlers {
 		if (t == null) {
 			t = AbilityHelpers.raycastEntity(p, WRAP_RANGE);
 		}
-		if (!grabbable(p, t) || !HeroTargets.canHarm(p, t) || Squads.areAllies(p, t)) {
+		if (!grabbable(p, t) || !HeroTargets.canHarm(p, t) || Squads.sparesFromHarm(p, t)) {
 			ctx.actionBar("message.projecthero.elasticity.no_target");
 			return;
 		}
@@ -1275,7 +1275,7 @@ public final class ElasticityHandlers {
 		dir = dir.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : dir.normalize();
 		int hit = 0;
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(0.6),
-				e -> e != p && e.isAlive() && HeroTargets.canHarm(p, e) && !Squads.areAllies(p, e))) {
+				e -> e != p && e.isAlive() && HeroTargets.canHarm(p, e) && !Squads.sparesFromHarm(p, e))) {
 			if (com.projecthero.mod.hero.power.MutationDamage.hurt(p, e, BALL_HIT_DAMAGE)) {
 				hit++;
 				e.setDeltaMovement(e.getDeltaMovement().add(dir.scale(1.1)).add(0, 0.45, 0));

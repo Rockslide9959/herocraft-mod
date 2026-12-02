@@ -238,7 +238,7 @@ public final class SpiderPerfectDodge {
 		}
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SLOW_RADIUS),
 				x -> x != player && x != attacker && x.isAlive() && x.distanceToSqr(player) <= SLOW_RADIUS * SLOW_RADIUS)) {
-			if (HeroTargets.canHarm(player, e) && !com.projecthero.mod.squad.Squads.areAllies(player, e)
+			if (HeroTargets.canHarm(player, e) && !com.projecthero.mod.squad.Squads.sparesFromHarm(player, e)
 					&& (e instanceof net.minecraft.world.entity.monster.Enemy || (e instanceof Mob m && m.getTarget() == player)
 							|| e instanceof net.minecraft.world.entity.player.Player)) {
 				daze(player, e);
@@ -364,7 +364,7 @@ public final class SpiderPerfectDodge {
 		}
 		// another player winding up at him, close and facing him (squadmates excepted)
 		for (ServerPlayer other : level.getEntitiesOfClass(ServerPlayer.class, player.getBoundingBox().inflate(4.0),
-				o -> o != player && o.isAlive() && !o.isSpectator() && !com.projecthero.mod.squad.Squads.areAllies(o, player))) {
+				o -> o != player && o.isAlive() && !o.isSpectator() && !com.projecthero.mod.squad.Squads.sparesFromHarm(o, player))) {
 			Vec3 to = player.position().subtract(other.position());
 			if (to.lengthSqr() > 1.0E-4 && other.getLookAngle().dot(to.normalize()) > 0.8 && other.getAttackStrengthScale(0f) > 0.6f
 					&& (other.swinging || other.getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem
@@ -379,7 +379,7 @@ public final class SpiderPerfectDodge {
 		AABB near = player.getBoundingBox().inflate(32.0, 16.0, 32.0);
 		AABB body = player.getBoundingBox().inflate(0.45);
 		for (Projectile proj : level.getEntitiesOfClass(Projectile.class, near, e -> e.isAlive() && e.getOwner() != player)) {
-			if (proj.getOwner() != null && com.projecthero.mod.squad.Squads.areAllies(proj.getOwner(), player)) {
+			if (proj.getOwner() != null && com.projecthero.mod.squad.Squads.sparesFromHarm(proj.getOwner(), player)) {
 				continue;
 			}
 			int eta = projectileEta(proj, body);

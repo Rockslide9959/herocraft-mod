@@ -120,7 +120,7 @@ public final class WolverineAbilities {
 	}
 
 	private static boolean squadmates(ServerPlayer a, ServerPlayer b) {
-		return com.projecthero.mod.squad.Squads.areAllies(a, b); // v0.14.4: a rampaging Hulk is nobody's squadmate
+		return com.projecthero.mod.squad.Squads.sparesFromHarm(a, b); // v0.14.4: a rampaging Hulk is nobody's squadmate; v0.17.7: friendly fire on grabs them too
 	}
 
 	static boolean strike(ServerPlayer player, LivingEntity target, float damage, double knockback) {

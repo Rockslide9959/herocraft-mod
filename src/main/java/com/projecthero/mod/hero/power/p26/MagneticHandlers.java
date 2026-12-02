@@ -649,7 +649,7 @@ public final class MagneticHandlers {
 		ServerPlayer p = ctx.player();
 		ServerLevel level = ctx.level();
 		LivingEntity t = AbilityHelpers.raycastEntity(p, DISARM_RANGE);
-		if (t == null || Squads.areAllies(p, t) || t instanceof com.projecthero.mod.hero.revamp.d.MirrorImageEntity) {
+		if (t == null || Squads.sparesFromHarm(p, t) || t instanceof com.projecthero.mod.hero.revamp.d.MirrorImageEntity) {
 			ctx.actionBar("message.projecthero.magnetic.no_metal");
 			return;
 		}

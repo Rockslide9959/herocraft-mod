@@ -163,6 +163,7 @@
       "com.projecthero.mod.gametest.TitanAcquisitionGameTests",
       "com.projecthero.mod.gametest.ThorArmorGameTests",
       "com.projecthero.mod.gametest.ThorSquadGameTests",
+      "com.projecthero.mod.gametest.SquadFriendlyFireGameTests",
       "com.projecthero.mod.gametest.AllMightGameTests",
       "com.projecthero.mod.gametest.HulkGameTests",
       "com.projecthero.mod.gametest.GladiatorMovesGameTests",

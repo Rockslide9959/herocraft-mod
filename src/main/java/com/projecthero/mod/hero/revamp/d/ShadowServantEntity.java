@@ -112,7 +112,7 @@ public class ShadowServantEntity extends PathfinderMob {
 		}
 		// v0.14.20: the shared rule 1 on the owner's behalf -- never the owner, his pets/summons (other servants,
 		// mirror images), a squadmate, a creative player or (PvP off) any player. Whom it CHOOSES is rule 2 (retarget).
-		return com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.areAllies(owner, t);
+		return com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.sparesFromHarm(owner, t);
 	}
 
 	@Override
@@ -142,7 +142,7 @@ public class ShadowServantEntity extends PathfinderMob {
 	public boolean isInvulnerableTo(DamageSource source) {
 		Entity src = source.getEntity();
 		ServerPlayer owner = owner();
-		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src))) {
+		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src)) /* a summon is a pet: friendly fire never covers it */) {
 			return true; // the owner and their squad cannot hurt it by accident either
 		}
 		return super.isInvulnerableTo(source);

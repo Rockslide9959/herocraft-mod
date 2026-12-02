@@ -462,7 +462,7 @@ public final class Sentry {
 		if (inTakeover(player)) {
 			return VoidTakeover.canHit(player, le);
 		}
-		return !Squads.areAllies(player, le) && HeroTargets.canHarm(player, le);
+		return !Squads.sparesFromHarm(player, le) && HeroTargets.canHarm(player, le);
 	}
 
 	/** A burnt shadow under {@code target} (an erased creature, or anything hit above 90 Void). */

@@ -133,7 +133,7 @@ public class WaterDragonEntity extends WaterFxEntity {
 		}
 		if (tickCount > RISE) {
 			for (LivingEntity e : AbilityHelpers.enemiesAround(owner, position(), 1.1)) {
-				if (!Squads.areAllies(owner, e)) {
+				if (!Squads.sparesFromHarm(owner, e)) {
 					strike(level, owner, e);
 					return;
 				}
@@ -164,12 +164,12 @@ public class WaterDragonEntity extends WaterFxEntity {
 		int n = 0;
 		Vec3 dir = vel.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0, getYRot()) : vel.normalize();
 		if (owner != null) {
-			if (rammed != null && HeroTargets.canHarm(owner, rammed) && !Squads.areAllies(owner, rammed) && hit.add(rammed.getId())) {
+			if (rammed != null && HeroTargets.canHarm(owner, rammed) && !Squads.sparesFromHarm(owner, rammed) && hit.add(rammed.getId())) {
 				ram(owner, rammed, WaterHandlers.DRAGON_DAMAGE, dir, 1.0);
 				n++;
 			}
 			for (LivingEntity e : AbilityHelpers.enemiesAround(owner, position(), SPLASH_RADIUS)) {
-				if (!Squads.areAllies(owner, e) && hit.add(e.getId())) {
+				if (!Squads.sparesFromHarm(owner, e) && hit.add(e.getId())) {
 					ram(owner, e, WaterHandlers.DRAGON_DAMAGE * 0.5f, e.position().subtract(position()).add(dir).normalize(), 0.55);
 					n++;
 				}

@@ -777,7 +777,7 @@ public final class WaterHandlers {
 	private static void prison(AbilityContext ctx) {
 		ServerPlayer p = ctx.player();
 		LivingEntity t = AbilityHelpers.raycastEntity(p, PRISON_RANGE);
-		if (t == null || !AbilityHelpers.isValidGrabTarget(t, p) || !noBoss(t) || !HeroTargets.canHarm(p, t) || Squads.areAllies(p, t)) {
+		if (t == null || !AbilityHelpers.isValidGrabTarget(t, p) || !noBoss(t) || !HeroTargets.canHarm(p, t) || Squads.sparesFromHarm(p, t)) {
 			ctx.actionBar("message.projecthero.water.no_target");
 			return;
 		}
@@ -888,7 +888,7 @@ public final class WaterHandlers {
 		Vec3 side = new Vec3(-dir.z, 0, dir.x);
 		int n = 0;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, p.position().add(dir.scale(1.2)).add(0, 0.8, 0), 1.9)) {
-			if (Squads.areAllies(p, e) || !noBoss(e)) {
+			if (Squads.sparesFromHarm(p, e) || !noBoss(e)) {
 				continue;
 			}
 			double s = e.position().subtract(p.position()).dot(side) >= 0 ? 1.0 : -1.0;
@@ -1152,7 +1152,7 @@ public final class WaterHandlers {
 			return;
 		}
 		LivingEntity t = AbilityHelpers.raycastEntity(p, DRAGON_RANGE);
-		if (t != null && (!HeroTargets.canHarm(p, t) || Squads.areAllies(p, t))) {
+		if (t != null && (!HeroTargets.canHarm(p, t) || Squads.sparesFromHarm(p, t))) {
 			t = null;
 		}
 		Vec3 point = t != null ? mid(t) : AbilityHelpers.aimPoint(p, DRAGON_RANGE);

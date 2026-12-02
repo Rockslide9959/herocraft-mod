@@ -411,7 +411,7 @@ public abstract class AlienKit {
 					|| com.projecthero.mod.omnitrix.alien.upgrade.UpgradeKit.pilotPair(p, e)) { // v0.17.2 fix: nor the golem Upgrade pilots
 				continue;
 			}
-			if (com.projecthero.mod.squad.Squads.areAllies(p, e) && !com.projecthero.mod.squad.Squads.friendlyFireOn(p)) {
+			if (com.projecthero.mod.squad.Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			out.add(e);

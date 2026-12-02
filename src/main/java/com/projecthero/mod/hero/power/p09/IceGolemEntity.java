@@ -108,7 +108,7 @@ public class IceGolemEntity extends IronGolem implements OwnableEntity {
 			return false;
 		}
 		ServerPlayer owner = owner();
-		return owner != null && com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.areAllies(owner, t);
+		return owner != null && com.projecthero.mod.combat.HeroTargets.canHarm(owner, t) && !Squads.sparesFromHarm(owner, t);
 	}
 
 	@Override
@@ -148,7 +148,7 @@ public class IceGolemEntity extends IronGolem implements OwnableEntity {
 	public boolean isInvulnerableTo(DamageSource source) {
 		Entity src = source.getEntity();
 		ServerPlayer owner = owner();
-		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src))) {
+		if (src != null && owner != null && (src == owner || Squads.areAllies(owner, src)) /* a summon is a pet: friendly fire never covers it */) {
 			return true;
 		}
 		return super.isInvulnerableTo(source);

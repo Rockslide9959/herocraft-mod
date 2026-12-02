@@ -119,8 +119,8 @@ public final class IronManLandingSlam {
 			if (e == player || e.position().distanceTo(center) > RADIUS + e.getBbWidth() * 0.5) {
 				continue;
 			}
-			if (e instanceof Player other && Squads.areAllies(player, other)) {
-				continue; // never a squadmate, friendly fire or not
+			if (e instanceof Player other && Squads.sparesFromHarm(player, other)) {
+				continue; // never a squadmate (unless their squad turned friendly fire on)
 			}
 			AbilityHelpers.hurt(player, e, DAMAGE);
 			Vec3 away = e.position().subtract(center);

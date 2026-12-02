@@ -80,7 +80,7 @@ public class GeyserEntity extends WaterFxEntity {
 		int n = 0;
 		AABB box = new AABB(getX() - RADIUS, getY() - 0.5, getZ() - RADIUS, getX() + RADIUS, getY() + 3.0, getZ() + RADIUS);
 		for (LivingEntity le : level.getEntitiesOfClass(LivingEntity.class, box, le -> le != owner && le.isAlive()
-				&& com.projecthero.mod.combat.HeroTargets.canHarm(owner, le) && !com.projecthero.mod.squad.Squads.areAllies(owner, le))) {
+				&& com.projecthero.mod.combat.HeroTargets.canHarm(owner, le) && !com.projecthero.mod.squad.Squads.sparesFromHarm(owner, le))) {
 			Vec3 v = le.getDeltaMovement();
 			le.setDeltaMovement(v.x * 0.2, LAUNCH_SPEED, v.z * 0.2);
 			le.hurtMarked = true;

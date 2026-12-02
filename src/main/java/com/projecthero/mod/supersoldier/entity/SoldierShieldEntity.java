@@ -195,12 +195,12 @@ public class SoldierShieldEntity extends Entity {
 		return e instanceof Player ? e != owner : SuperSoldierAbilities.isHostile(owner, e); // creative / spectators / PvP: canHit
 	}
 
-	/** v0.17.7: what the shield may strike -- the shared rule, and never a squadmate (friendly fire or not). */
+	/** v0.17.7: what the shield may strike -- the shared rule, and never a squadmate unless their squad has friendly fire on. */
 	public static boolean canHit(ServerPlayer owner, LivingEntity e) {
 		if (!SuperSoldierAbilities.canTarget(owner, e)) {
 			return false;
 		}
-		return !(e instanceof Player other && com.projecthero.mod.squad.Squads.areAllies(owner, other));
+		return !(e instanceof Player other && com.projecthero.mod.squad.Squads.sparesFromHarm(owner, other));
 	}
 
 	private static boolean inSight(Level level, Entity viewer, Vec3 from, LivingEntity e) {

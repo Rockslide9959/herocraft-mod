@@ -560,7 +560,7 @@ public final class GreenLanternConstructAttacks {
 			return;
 		}
 		LivingEntity target = AbilityHelpers.raycastEntity(player, GreenLanternConfig.HAND_RANGE);
-		if (target == null || !AbilityHelpers.isValidGrabTarget(target, player) || Squads.areAllies(player, target)) {
+		if (target == null || !AbilityHelpers.isValidGrabTarget(target, player) || Squads.sparesFromHarm(player, target)) {
 			GreenLanternEnergy.feedback(player, "message.projecthero.ability.invalid_target");
 			return;
 		}

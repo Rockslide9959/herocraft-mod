@@ -1457,7 +1457,7 @@ public final class UpgradeKit extends AlienKit {
 		UUID up = ALLY_HOSTS.isEmpty() ? null : ALLY_HOSTS.get(host.getUUID());
 		ServerPlayer p = up == null || host.getServer() == null ? null : host.getServer().getPlayerList().getPlayer(up);
 		Merge m = p == null ? null : MERGES.get(p.getUUID());
-		if (m == null || m.kind() != MergeKind.ALLY || !target.isAlive() || target == p || com.projecthero.mod.squad.Squads.areAllies(p, target)) {
+		if (m == null || m.kind() != MergeKind.ALLY || !target.isAlive() || target == p || com.projecthero.mod.squad.Squads.sparesFromHarm(p, target)) {
 			return false;
 		}
 		long now = p.level().getGameTime();

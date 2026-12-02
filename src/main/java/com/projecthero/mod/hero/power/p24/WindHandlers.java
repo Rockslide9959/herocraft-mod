@@ -1390,7 +1390,7 @@ public final class WindHandlers {
 			if (pr.position().distanceToSqr(c) > EYE_RADIUS * EYE_RADIUS) {
 				continue;
 			}
-			if (pr.getOwner() instanceof Player o && Squads.areAllies(p, o)) {
+			if (pr.getOwner() instanceof Player o && Squads.sparesFromHarm(p, o)) {
 				continue;
 			}
 			Vec3 v = pr.getDeltaMovement();

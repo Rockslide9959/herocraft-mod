@@ -315,7 +315,7 @@ public final class UpgradeTakeover {
 
 	/** {@code e} is {@code owner}, his squad / team, or another machine he holds. */
 	static boolean friendly(ServerPlayer owner, Entity e) {
-		return e == owner || com.projecthero.mod.squad.Squads.areAllies(owner, e) || (e instanceof Player && owner.isAlliedTo(e))
+		return e == owner || com.projecthero.mod.squad.Squads.sparesFromHarm(owner, e) || (e instanceof Player && owner.isAlliedTo(e))
 				|| controlledBy(e, owner);
 	}
 

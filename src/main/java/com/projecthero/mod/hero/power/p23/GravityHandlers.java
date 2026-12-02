@@ -116,7 +116,7 @@ public final class GravityHandlers {
 
 	private static boolean friendly(ServerPlayer p, LivingEntity e) {
 		// v0.14.20: squadmates, plus everything the shared rule 1 spares (own pets, PvP-off players ...)
-		return Squads.areAllies(p, e) || !com.projecthero.mod.combat.HeroTargets.canHarm(p, e);
+		return Squads.sparesFromHarm(p, e) || !com.projecthero.mod.combat.HeroTargets.canHarm(p, e);
 	}
 
 	public static void register() {
@@ -617,7 +617,7 @@ public final class GravityHandlers {
 				if (p != null) {
 					com.projecthero.mod.hero.power.MutationDamage.hurtBurst(p, le, INVERT_CRASH_DAMAGE);
 					for (LivingEntity near : AbilityHelpers.enemiesAround(p, le.position(), 3.0)) {
-						if (near != le && !Squads.areAllies(p, near)) {
+						if (near != le && !Squads.sparesFromHarm(p, near)) {
 							com.projecthero.mod.hero.power.MutationDamage.hurt(p, near, INVERT_CRASH_DAMAGE * 0.5f);
 							AbilityHelpers.knockbackFrom(near, le.position(), 0.8);
 						}
@@ -674,7 +674,7 @@ public final class GravityHandlers {
 					x -> com.projecthero.mod.combat.HeroTargets.isHostile(owner, x))) { // v0.14.20: lingering field, rule 2
 				double dx = e.getX() - center.x;
 				double dz = e.getZ() - center.z;
-				if (dx * dx + dz * dz > HEAVY_RADIUS * HEAVY_RADIUS || Squads.areAllies(owner, e)) {
+				if (dx * dx + dz * dz > HEAVY_RADIUS * HEAVY_RADIUS || Squads.sparesFromHarm(owner, e)) {
 					continue;
 				}
 				if (e instanceof net.minecraft.world.entity.player.Player && !AbilityHelpers.enemiesAround(owner, e.position(), 0.5).contains(e)) {
@@ -747,7 +747,7 @@ public final class GravityHandlers {
 			age++;
 			// v0.14.20: a 30-block black hole is rule 2 -- it never swallows the farm or the village
 			for (LivingEntity e : AbilityHelpers.living(level, center, 30.0,
-					le -> com.projecthero.mod.combat.HeroTargets.isHostile(owner, le) && !Squads.areAllies(owner, le))) {
+					le -> com.projecthero.mod.combat.HeroTargets.isHostile(owner, le) && !Squads.sparesFromHarm(owner, le))) {
 				Vec3 pull = center.subtract(e.position());
 				double dist = pull.length();
 				if (dist > 0.3) {

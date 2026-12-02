@@ -107,7 +107,7 @@ public final class SpiderTakedown {
 	 */
 	public static boolean validTarget(ServerPlayer player, LivingEntity e, Vec3 head, float yaw) {
 		if (!(e instanceof Mob mob) || !e.isAlive() || e == player || e.isPassenger() || e.isVehicle()
-				|| !HeroTargets.canHarm(player, e) || com.projecthero.mod.squad.Squads.areAllies(player, e)
+				|| !HeroTargets.canHarm(player, e) || com.projecthero.mod.squad.Squads.sparesFromHarm(player, e)
 				|| SpiderWrap.isWrapped(e) || !unaware(mob, player)
 				|| SpiderWebs.isBoss(e) || SpiderWebs.tooHeavyToThrow(e) || SpiderWebs.ignoresWebs(e)) {
 			return false;

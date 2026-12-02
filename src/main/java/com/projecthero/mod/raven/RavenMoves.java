@@ -460,7 +460,7 @@ public final class RavenMoves {
 		for (Projectile proj : level.getEntitiesOfClass(Projectile.class, p.getBoundingBox().inflate(r + 2.0),
 				e -> e.position().distanceTo(c) <= r && !(e instanceof DarkBoltEntity) && !e.getTags().contains(REFLECTED))) {
 			Entity owner = proj.getOwner();
-			if (owner == p || (owner != null && Squads.areAllies(p, owner))) {
+			if (owner == p || (owner != null && Squads.sparesFromHarm(p, owner))) {
 				continue;
 			}
 			Vec3 v = proj.getDeltaMovement();

@@ -99,7 +99,7 @@ public final class IronManGroundPound {
 		int n = 0;
 		// a sphere around the impact (a target standing on a ledge or a step still gets hit), squadmates never
 		for (LivingEntity e : AbilityHelpers.enemiesAround(player, centre.add(0, 0.5, 0), RADIUS)) {
-			if (e == player || e instanceof Player other && Squads.areAllies(player, other)) {
+			if (e == player || e instanceof Player other && Squads.sparesFromHarm(player, other)) {
 				continue;
 			}
 			double dist = Math.sqrt(AbilityHelpers.distanceSqToBox(e, centre.add(0, 0.5, 0)));

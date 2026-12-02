@@ -844,7 +844,7 @@ public final class GhostfreakKit extends AlienKit {
 		if (player) {
 			if (!(target instanceof ServerPlayer victim) || victim.gameMode.isCreative() || victim.gameMode.getGameModeForPlayer() == GameType.SPECTATOR || !victim.isAlive()
 					|| possessorOf(victim) != null || com.projecthero.mod.hulk.Hulk.isHulk(victim)
-					|| (com.projecthero.mod.squad.Squads.areAllies(p, victim) && !com.projecthero.mod.squad.Squads.friendlyFireOn(p))) {
+					|| (com.projecthero.mod.squad.Squads.sparesFromHarm(p, victim))) {
 				p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.ghostfreak.cant_possess_player").withStyle(ChatFormatting.GRAY), true);
 				return false;
 			}

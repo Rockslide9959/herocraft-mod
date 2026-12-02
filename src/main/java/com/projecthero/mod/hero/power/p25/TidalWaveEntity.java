@@ -171,7 +171,7 @@ public class TidalWaveEntity extends WaterFxEntity {
 				continue;
 			}
 			if (e instanceof LivingEntity le) {
-				if (!com.projecthero.mod.combat.HeroTargets.canHarm(owner, le) || com.projecthero.mod.squad.Squads.areAllies(owner, le)) {
+				if (!com.projecthero.mod.combat.HeroTargets.canHarm(owner, le) || com.projecthero.mod.squad.Squads.sparesFromHarm(owner, le)) {
 					continue;
 				}
 				if (hit.add(le.getId())) {

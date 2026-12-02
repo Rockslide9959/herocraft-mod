@@ -109,7 +109,7 @@ public final class SymbioteAgentVenomAbilities {
 	public static void initialize() {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0.0f && source.getDirectEntity() instanceof ServerPlayer sp && source.getEntity() == sp
-					&& entity != sp && unleashed(sp) && !com.projecthero.mod.squad.Squads.areAllies(sp, entity)) {
+					&& entity != sp && unleashed(sp) && !com.projecthero.mod.squad.Squads.sparesFromHarm(sp, entity)) {
 				sp.heal(taken * LIFE_STEAL);
 			}
 		});
@@ -194,7 +194,7 @@ public final class SymbioteAgentVenomAbilities {
 			return;
 		}
 		LivingEntity target = AbilityHelpers.raycastEntity(player, SNATCH_RANGE);
-		if (target == null || !target.isAlive() || com.projecthero.mod.squad.Squads.areAllies(player, target)) {
+		if (target == null || !target.isAlive() || com.projecthero.mod.squad.Squads.sparesFromHarm(player, target)) {
 			return; // v0.13.21: never a squadmate
 		}
 		boolean boss = com.projecthero.mod.titanshifter.TitanCombat.isBoss(target);

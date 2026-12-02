@@ -44,7 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * pets and summons (or a squadmate's), and other players while PvP is off (server PvP or the mod's
  * {@link HeroConfig#abilityPvpDamage}). Squadmates: {@code canHarm} follows the squad damage veto
  * ({@link Squads#shields}) -- with the leader's friendly fire on, a deliberate hit lands -- while {@code isHostile}
- * never auto-targets a squadmate ({@link Squads#areAllies}). A rampaging Hulk is nobody's ally either way.
+ * never auto-targets a protected squadmate ({@link Squads#sparesFromHarm}; v0.17.7: with friendly fire on a squadmate
+ * counts like any other player). A rampaging Hulk is nobody's ally either way.
  *
  * <p>The owner may be null (an orphaned projectile or construct): then only the "never" rules about the target itself
  * apply, and nothing counts as hostile but an {@link Enemy}.
@@ -110,8 +111,8 @@ public final class HeroTargets {
 		if (!canHarm(owner, target)) {
 			return false;
 		}
-		if (owner instanceof Player op && target instanceof Player tp && Squads.areAllies(op, tp)) {
-			return false; // auto-targeting never picks a squadmate, friendly fire or not
+		if (owner instanceof Player op && target instanceof Player tp && Squads.sparesFromHarm(op, tp)) {
+			return false; // v0.17.7: never a protected squadmate; with friendly fire on they count like any other player
 		}
 		if (target instanceof Enemy) {
 			return true;

@@ -556,7 +556,7 @@ public final class JetrayKit extends AlienKit {
 		}
 		anim(p, ANIM_GRAB);
 		long now = p.level().getGameTime();
-		if (!Squads.areAllies(p, t)) {
+		if (!Squads.sparesFromHarm(p, t)) {
 			hurt(p, t, GRAB_DAMAGE, false);
 		}
 		OmnitrixState n = Omnitrix.state(p).copy();

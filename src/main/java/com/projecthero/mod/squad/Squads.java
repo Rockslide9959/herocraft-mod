@@ -141,9 +141,9 @@ public final class Squads {
 
 	/**
 	 * v0.14.16: is friendly fire switched on in {@code player}'s squad? It only ever lets <em>damage</em> through (this
-	 * class's veto, and every ability damage check that asks {@link #shields}); {@link #areAllies} is untouched, so
-	 * heals, buffs, carries, the GL dome's let-through, Thor's and the other AoE moves' "skip the squad" targeting and
-	 * the rest keep treating squadmates as friends.
+	 * class's veto, every ability damage check that asks {@link #shields}, and since v0.17.7 every harmful ability's
+	 * targeting via {@link #sparesFromHarm}); {@link #areAllies} itself is untouched, so heals, buffs, carries and the
+	 * GL dome's let-through keep treating squadmates as friends.
 	 */
 	public static boolean friendlyFireOn(Player player) {
 		if (player == null || player.getServer() == null) {
@@ -180,6 +180,18 @@ public final class Squads {
 			return false;
 		}
 		return SquadManager.get(pa.getServer()).sameSquad(pa.getUUID(), pb.getUUID()) && !rampageBreaksSquad(pa, pb);
+	}
+
+	/**
+	 * v0.17.7: the ONE "should this harmful ability pass {@code victim} by because they are {@code dealer}'s squadmate?"
+	 * check. {@link #areAllies} and friendly fire off. Every damage, crowd-control, grab, shove, debuff, DOT, projectile,
+	 * summon or decoy path uses this in place of a raw {@link #areAllies}, so a squad that switched friendly fire on can
+	 * spar with any power (a player reported Thor and Shazam skipping squadmates with it on). Heals, buffs, carries,
+	 * let-throughs and "aim at my squadmate" moves keep asking {@link #areAllies}: friendly fire never turns those off.
+	 * Accepts any entities: false unless both are players in the same squad.
+	 */
+	public static boolean sparesFromHarm(Entity dealer, Entity victim) {
+		return areAllies(dealer, victim) && !friendlyFireOn((Player) dealer);
 	}
 
 	// ---------------- sync ----------------

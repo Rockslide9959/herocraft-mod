@@ -133,7 +133,7 @@ public final class SymbioteVitalsManager {
 			// ALLOW_DAMAGE chain), one eaten by invulnerability frames, a fall -- none of them touch the bar. The
 			// squadmate check is repeated here as a belt-and-braces guard.
 			if (entity instanceof ServerPlayer host && taken > 0.0f && !source.is(DamageTypeTags.IS_FALL)
-					&& !Squads.areAllies(host, source.getEntity())) {
+					&& !Squads.sparesFromHarm(host, source.getEntity())) {
 				onHostHit(host, taken);
 			}
 
@@ -146,7 +146,7 @@ public final class SymbioteVitalsManager {
 			// Symbiote Blade: an extra armour-bypassing bite on a melee hit while it is out. v0.17.5 weapons: the Blade's alone; the
 			// Mace throws what it hits back instead (the Axe's shield break runs before the hit, in the attack callback below)
 			if (source.getEntity() instanceof ServerPlayer sp && entity instanceof LivingEntity living
-					&& living != sp && taken > 0.0f && bladeActive(sp) && !Squads.areAllies(sp, living)
+					&& living != sp && taken > 0.0f && bladeActive(sp) && !Squads.sparesFromHarm(sp, living)
 					&& source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)) {
 				SymbioteWeapon w = weapon(sp);
 				if (w == SymbioteWeapon.BLADE) {
@@ -165,7 +165,7 @@ public final class SymbioteVitalsManager {
 			if (entity instanceof ServerPlayer player && Symbiote.hasSymbiote(player)
 					&& thornsMode(player) && taken > 0.0f
 					&& source.getEntity() instanceof LivingEntity attacker && attacker != player
-					&& !Squads.areAllies(player, attacker)
+					&& !Squads.sparesFromHarm(player, attacker)
 					&& player.distanceToSqr(attacker) < 36.0 && player.getRandom().nextFloat() < 0.66f) {
 				float reflect = 2.0f + player.getRandom().nextFloat() * 2.0f;
 				attacker.hurt(player.damageSources().thorns(player), reflect);
@@ -179,7 +179,7 @@ public final class SymbioteVitalsManager {
 		// v0.17.5 weapons: an Axe punch knocks a raised shield out of a player's hands, like a vanilla axe
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, world, hand, target, hit) -> {
 			if (!world.isClientSide && p instanceof ServerPlayer sp && target instanceof Player victim && victim.isBlocking()
-					&& bladeActive(sp) && weapon(sp) == SymbioteWeapon.AXE && !Squads.areAllies(sp, victim)) {
+					&& bladeActive(sp) && weapon(sp) == SymbioteWeapon.AXE && !Squads.sparesFromHarm(sp, victim)) {
 				victim.disableShield();
 			}
 			return net.minecraft.world.InteractionResult.PASS;
@@ -915,7 +915,7 @@ public final class SymbioteVitalsManager {
 		for (AbstractArrow arrow : level.getEntitiesOfClass(AbstractArrow.class,
 				player.getBoundingBox().inflate(ARROW_CATCH_RADIUS))) {
 			// v0.13.21: a squadmate's arrow is left alone -- it cannot hurt the host anyway, and catching it cost Biomass
-			if (arrow.isRemoved() || arrow.getOwner() == player || Squads.areAllies(player, arrow.getOwner())) {
+			if (arrow.isRemoved() || arrow.getOwner() == player || Squads.sparesFromHarm(player, arrow.getOwner())) {
 				continue;
 			}
 			// A stuck / spent arrow has near-zero velocity -- only catch ones still in flight.

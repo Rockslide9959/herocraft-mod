@@ -358,7 +358,7 @@ public final class WeaponCombo {
 		if (com.projecthero.mod.combat.HeroTargets.isFriendlyPet(player, target)) { // v0.15.11: + squadmates' pets
 			return true;
 		}
-		return Squads.areAllies(player, target);
+		return Squads.sparesFromHarm(player, target); // v0.17.7: a squad with friendly fire on can spar
 	}
 
 	private static void knock(LivingEntity target, Vec3 origin, double strength, double lift) {

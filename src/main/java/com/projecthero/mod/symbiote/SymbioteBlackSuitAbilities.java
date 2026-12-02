@@ -116,7 +116,7 @@ public final class SymbioteBlackSuitAbilities {
 		SymbioteAnim.play(player, SymbioteAnim.TENDRIL_STRIKE);
 		SpiderMan.triggerCooldown(player, TENDRIL_LASH, CD_TENDRIL_LASH);
 		ServerLevel level = AbilityHelpers.level(player);
-		if (target == null || com.projecthero.mod.squad.Squads.areAllies(player, target)) {
+		if (target == null || com.projecthero.mod.squad.Squads.sparesFromHarm(player, target)) {
 			Vec3 miss = player.getEyePosition().add(player.getLookAngle().scale(LASH_RANGE));
 			com.projecthero.mod.symbiote.entity.SymbioteTendrilEntity.fromHand(player, true, miss, null, 8, 2, 0.1f);
 			SymbioteSounds.organic(player, 0.6f, 0.8f);
@@ -145,7 +145,7 @@ public final class SymbioteBlackSuitAbilities {
 		SymbioteAnim.play(player, SymbioteAnim.SPIKES_FLEX);
 		Vec3 c = player.position().add(0, 1, 0);
 		for (LivingEntity e : AbilityHelpers.enemiesAround(player, c, SPIKE_RADIUS)) {
-			if (com.projecthero.mod.squad.Squads.areAllies(player, e)) {
+			if (com.projecthero.mod.squad.Squads.sparesFromHarm(player, e)) {
 				continue;
 			}
 			if (AbilityHelpers.hurtLands(player, e, SPIKE_DAMAGE)) {
@@ -165,7 +165,7 @@ public final class SymbioteBlackSuitAbilities {
 			return;
 		}
 		LivingEntity target = AbilityHelpers.raycastEntity(player, CONSUME_RANGE);
-		if (target == null || !target.isAlive() || com.projecthero.mod.squad.Squads.areAllies(player, target)) {
+		if (target == null || !target.isAlive() || com.projecthero.mod.squad.Squads.sparesFromHarm(player, target)) {
 			return;
 		}
 		long now = player.level().getGameTime();
@@ -192,7 +192,7 @@ public final class SymbioteBlackSuitAbilities {
 		ServerLevel level = AbilityHelpers.level(player);
 		Vec3 c = player.position().add(0, 1, 0);
 		for (LivingEntity e : AbilityHelpers.enemiesAround(player, c, SHROUD_RADIUS)) {
-			if (com.projecthero.mod.squad.Squads.areAllies(player, e)) {
+			if (com.projecthero.mod.squad.Squads.sparesFromHarm(player, e)) {
 				continue;
 			}
 			AbilityHelpers.applyControl(e, MobEffects.BLINDNESS, SHROUD_TICKS, 0);
@@ -238,7 +238,7 @@ public final class SymbioteBlackSuitAbilities {
 		ServerLevel level = AbilityHelpers.level(player);
 		Vec3 center = player.position();
 		for (LivingEntity target : AbilityHelpers.enemiesAround(player, center, SLAM_RADIUS)) {
-			if (!com.projecthero.mod.squad.Squads.areAllies(player, target) && AbilityHelpers.hurtLands(player, target, damage)) {
+			if (!com.projecthero.mod.squad.Squads.sparesFromHarm(player, target) && AbilityHelpers.hurtLands(player, target, damage)) {
 				AbilityHelpers.knockbackFrom(target, center, 1.1);
 			}
 		}

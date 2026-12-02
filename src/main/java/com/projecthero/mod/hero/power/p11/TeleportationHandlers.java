@@ -583,7 +583,7 @@ public final class TeleportationHandlers {
 	}
 
 	private static boolean bamfTarget(ServerPlayer p, LivingEntity t) {
-		return t != null && HeroTargets.canHarm(p, t) && !Squads.areAllies(p, t)
+		return t != null && HeroTargets.canHarm(p, t) && !Squads.sparesFromHarm(p, t)
 				&& !(t instanceof com.projecthero.mod.hero.revamp.d.MirrorImageEntity);
 	}
 
@@ -704,7 +704,7 @@ public final class TeleportationHandlers {
 			t.teleportTo(theirs.x, theirs.y, theirs.z);
 			return;
 		}
-		if (t instanceof net.minecraft.world.entity.Mob mob && !Squads.areAllies(p, t)) {
+		if (t instanceof net.minecraft.world.entity.Mob mob && !Squads.sparesFromHarm(p, t)) {
 			AbilityHelpers.applyControl(mob, MobEffects.MOVEMENT_SLOWDOWN, 30, 1);
 			mob.getNavigation().stop();
 		}
@@ -821,7 +821,7 @@ public final class TeleportationHandlers {
 
 	/** Whether Displace may move {@code t}: a harmable non-ally that is not a boss. */
 	public static boolean canDisplace(ServerPlayer p, LivingEntity t) {
-		return t != null && HeroTargets.canHarm(p, t) && !Squads.areAllies(p, t) && AbilityHelpers.isValidGrabTarget(t, p)
+		return t != null && HeroTargets.canHarm(p, t) && !Squads.sparesFromHarm(p, t) && AbilityHelpers.isValidGrabTarget(t, p)
 				&& !com.projecthero.mod.titanshifter.TitanCombat.isBoss(t);
 	}
 

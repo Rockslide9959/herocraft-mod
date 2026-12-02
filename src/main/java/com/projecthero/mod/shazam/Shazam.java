@@ -277,7 +277,7 @@ public final class Shazam {
 	/** May an area of his (a bolt's splash, a blast) touch {@code e}: never him, never a squadmate, never a protected target. */
 	public static boolean areaVictim(ServerPlayer player, Entity e) {
 		return e instanceof LivingEntity le && le != player && le.isAlive() && !le.isSpectator()
-				&& !Squads.areAllies(player, le) && HeroTargets.canHarm(player, le);
+				&& !Squads.sparesFromHarm(player, le) && HeroTargets.canHarm(player, le); // v0.17.7: friendly fire on = squadmates hittable
 	}
 
 	/**

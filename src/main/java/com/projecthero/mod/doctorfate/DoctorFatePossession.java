@@ -160,7 +160,7 @@ public final class DoctorFatePossession {
 	public static LivingEntity target(ServerPlayer p) {
 		double r = DoctorFateConfig.POSSESSION_RANGE;
 		return p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r),
-				e -> e != p && e.distanceTo(p) <= r && !Squads.areAllies(p, e) && !DoctorFateChaos.isProtected(e)
+				e -> e != p && e.distanceTo(p) <= r && !Squads.sparesFromHarm(p, e) && !DoctorFateChaos.isProtected(e)
 						&& DoctorFateSpells.targetable(p, e, true)
 						&& (e instanceof Player || HeroTargets.isHostile(p, e) || DoctorFateChaos.isChaos(e)))
 				.stream().max(Comparator.comparingInt((LivingEntity e) -> e instanceof Player ? 1 : 0)

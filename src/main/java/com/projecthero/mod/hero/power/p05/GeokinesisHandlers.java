@@ -704,7 +704,7 @@ public final class GeokinesisHandlers {
 	/** The aimed creature within 20 blocks, or null (with a message). */
 	private static LivingEntity aimedTarget(AbilityContext ctx) {
 		LivingEntity t = AbilityHelpers.raycastEntity(ctx.player(), TARGET_RANGE);
-		if (t == null || !HeroTargets.canHarm(ctx.player(), t) || Squads.areAllies(ctx.player(), t)) {
+		if (t == null || !HeroTargets.canHarm(ctx.player(), t) || Squads.sparesFromHarm(ctx.player(), t)) {
 			ctx.actionBar("message.projecthero.geo.no_target");
 			return null;
 		}
@@ -937,7 +937,7 @@ public final class GeokinesisHandlers {
 	private static void tectonicPillar(AbilityContext ctx) {
 		ServerPlayer p = ctx.player();
 		LivingEntity t = AbilityHelpers.raycastEntity(p, TARGET_RANGE);
-		if (t != null && (!HeroTargets.canHarm(p, t) || Squads.areAllies(p, t))) {
+		if (t != null && (!HeroTargets.canHarm(p, t) || Squads.sparesFromHarm(p, t))) {
 			t = null;
 		}
 		LivingEntity rider = t != null ? t : p;
@@ -1290,7 +1290,7 @@ public final class GeokinesisHandlers {
 
 	/** The creatures a terrain hold move must never open the ground under: you, anyone it can't harm, squadmates, bosses. */
 	private static boolean shielded(ServerPlayer p, LivingEntity e) {
-		return e == p || !HeroTargets.canHarm(p, e) || Squads.areAllies(p, e) || !noBoss(e);
+		return e == p || !HeroTargets.canHarm(p, e) || Squads.sparesFromHarm(p, e) || !noBoss(e);
 	}
 
 	/** Whether any shielded creature stands over (or in) the column of {@code top} going {@code depth} down. */
@@ -1447,7 +1447,7 @@ public final class GeokinesisHandlers {
 				e -> e.isAlive() && e != owner)) {
 			double dx = e.getX() - c.x;
 			double dz = e.getZ() - c.z;
-			if (dx * dx + dz * dz > (r + 0.4) * (r + 0.4) || !HeroTargets.canHarm(owner, e) || Squads.areAllies(owner, e)) {
+			if (dx * dx + dz * dz > (r + 0.4) * (r + 0.4) || !HeroTargets.canHarm(owner, e) || Squads.sparesFromHarm(owner, e)) {
 				continue;
 			}
 			if (!noBoss(e)) {
@@ -1563,7 +1563,7 @@ public final class GeokinesisHandlers {
 		MutationVisuals.play(p, "p05.burst");
 		int n = 0;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, c.add(0, 0.5, 0), BURST_RADIUS)) {
-			if (Squads.areAllies(p, e)) {
+			if (Squads.sparesFromHarm(p, e)) {
 				continue;
 			}
 			if (com.projecthero.mod.hero.power.MutationDamage.hurtLands(p, e, BURST_DAMAGE)) {
@@ -1701,7 +1701,7 @@ public final class GeokinesisHandlers {
 		Vec3 mid = new Vec3(x + 0.5, top == null ? y : top.getY(), z + 0.5);
 		// bosses (and anyone else it may hit) standing right over the line still take the 16 -- they just don't drop
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, mid.add(0, 0.5, 0), 1.1)) {
-			if (Squads.areAllies(p, e) || !hit.add(e.getId())) {
+			if (Squads.sparesFromHarm(p, e) || !hit.add(e.getId())) {
 				continue;
 			}
 			// only what fits in the crack drops in (3 wide through the middle, 1 at the ends)
@@ -1758,7 +1758,7 @@ public final class GeokinesisHandlers {
 					e.teleportTo(e.getX(), top.getY() + 0.05, e.getZ());
 					e.setDeltaMovement(0, 0.2, 0);
 					e.hurtMarked = true;
-				} else if (owner != null && HeroTargets.canHarm(owner, e) && !Squads.areAllies(owner, e)) {
+				} else if (owner != null && HeroTargets.canHarm(owner, e) && !Squads.sparesFromHarm(owner, e)) {
 					AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, 12, 2);
 				}
 			}
@@ -1820,7 +1820,7 @@ public final class GeokinesisHandlers {
 		Vec3 c = Vec3.atBottomCenterOf(centre);
 		// shove out whatever is inside it first
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, c.add(0, 1, 0), DOME_RADIUS + 0.6)) {
-			if (Squads.areAllies(p, e) || !noBoss(e)) {
+			if (Squads.sparesFromHarm(p, e) || !noBoss(e)) {
 				continue;
 			}
 			Vec3 out = new Vec3(e.getX() - c.x, 0, e.getZ() - c.z);

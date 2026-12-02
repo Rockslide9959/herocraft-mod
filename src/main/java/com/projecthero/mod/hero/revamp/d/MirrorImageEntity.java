@@ -205,7 +205,7 @@ public class MirrorImageEntity extends PathfinderMob {
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.0f, 1.5f);
 			ServerPlayer owner = owner();
 			if (attacker != null && attacker != owner && attacker.isAlive()
-					&& (owner == null || !Squads.areAllies(owner, attacker))
+					&& (owner == null || !Squads.sparesFromHarm(owner, attacker))
 					&& attacker.distanceToSqr(this) < 6.0 * 6.0) {
 				AbilityHelpers.applyControl(attacker, MobEffects.BLINDNESS, 60, 0);
 				if (attacker instanceof Mob mob && mob.getTarget() == this) {

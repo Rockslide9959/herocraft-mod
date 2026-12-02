@@ -1067,7 +1067,7 @@ public final class IronManAbilities {
 		int n = 0;
 		for (LivingEntity e : AbilityHelpers.enemiesAround(player, impact, PUNCH_SPLASH_RADIUS)) {
 			if (e == player || e == primary || e instanceof net.minecraft.world.entity.player.Player other
-					&& com.projecthero.mod.squad.Squads.areAllies(player, other)) {
+					&& com.projecthero.mod.squad.Squads.sparesFromHarm(player, other)) {
 				continue;
 			}
 			AbilityHelpers.hurt(player, e, PUNCH_DAMAGE * PUNCH_SPLASH_FRACTION);

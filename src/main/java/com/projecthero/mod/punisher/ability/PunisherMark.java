@@ -80,7 +80,7 @@ public final class PunisherMark {
 	/** Living, harmable, not a squadmate. */
 	public static boolean canMark(ServerPlayer player, LivingEntity target) {
 		return target != player && !(target instanceof ArmorStand) && target.isAlive()
-				&& HeroTargets.canHarm(player, target) && !Squads.areAllies(player, target);
+				&& HeroTargets.canHarm(player, target) && !Squads.sparesFromHarm(player, target);
 	}
 
 	/** Mark {@code target} for {@code player}, replacing any mark he had. */
