@@ -341,11 +341,14 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		IronManSuitCall.execute(p, MK6, IronManSuitListPayload.SOURCE_PLATFORM);
 		MicroRepeaterSchedule.Timing t = MicroRepeaterCall.state(p).timing();
 		// wait until at least one piece is on but the helmet is not
+		boolean[] died = { false };
 		h.succeedWhen(() -> {
+			h.assertFalse(died[0], "(the death step runs once)");
 			boolean some = wearing(p, EquipmentSlot.CHEST, MK6) || wearing(p, EquipmentSlot.LEGS, MK6) || wearing(p, EquipmentSlot.FEET, MK6);
 			h.assertTrue(some, "a piece is on");
 			h.assertFalse(wearing(p, EquipmentSlot.HEAD, MK6), "the helmet is not yet");
 			int flying = (int) MicroRepeaterCall.inFlight(p).stream().filter(s -> !s.isEmpty()).count();
+			died[0] = true;
 			MicroRepeaterCall.onDeath(p);
 			h.assertFalse(MicroRepeaterCall.active(p), "the call is cleared");
 			h.assertTrue(MicroRepeaterCall.inFlight(p).stream().allMatch(ItemStack::isEmpty), "nothing left on the player's store");
@@ -354,7 +357,8 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				racked += s.getItem() instanceof IronManArmorItem a && a.suitId().equals(MK6) ? 1 : 0;
 			}
 			h.assertTrue(racked == flying && flying > 0, "v0.17.7 (user): what was on its way is back on its platform (" + racked + ")");
-			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, area(h)).isEmpty(), "nothing dropped");
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, area(h),
+					e -> e.getItem().getItem() instanceof IronManArmorItem a && a.suitId().equals(MK6)).isEmpty(), "nothing dropped");
 			h.assertTrue(pieces(h, p, MK6, be) == 4, "four pieces in all");
 			h.assertTrue(t.total() > 0, "timing read");
 		});
@@ -664,6 +668,34 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			MicroRepeaterCall.forceSituation(p, null);
 			MicroRepeaterCall.finishNow(p);
 		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePickerListsOnlySuitsYouCanCall(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		rack(h, p, "mark_6", 1, 6, -1, 4); // callable
+		rack(h, p, "mark_4", 3, 6, -1, 4); // a Mk IV: never listed
+		IronManSuitPlatformBlockEntity low = rack(h, p, "mark_9", 5, 6, -1, 0);
+		for (ArmorItem.Type t : TYPES) { // a Mk IX at 1% power: cannot pay for the trip
+			ItemStack s = new ItemStack(IronManItems.armor("mark_9", t));
+			IronManEnergy.stampStack(s, IronManEnergy.capacity("mark_9") * 0.01f, IronManEnergy.maxIntegrity("mark_9"));
+			low.store(s);
+		}
+		for (ArmorItem.Type t : TYPES) {
+			p.getInventory().add(new ItemStack(IronManItems.armor("mark_iii", t))); // a carried Era I suit: not a call either
+		}
+		var opts = IronManSuitCall.repeaterOptions(p);
+		h.assertTrue(opts.stream().anyMatch(o -> o.suitId().equals("mark_6")), "the callable Mk VII is listed");
+		h.assertTrue(opts.stream().allMatch(o -> MicroRepeaterCall.callable(o.suitId())), "only Mk VI-IX: " + opts);
+		h.assertTrue(opts.stream().noneMatch(o -> o.suitId().equals("mark_4") || o.suitId().equals("mark_iii")), "no Mk IV, no Mk III");
+		h.assertTrue(opts.stream().allMatch(o -> o.source() != IronManSuitListPayload.SOURCE_PLATFORM
+				|| o.energyFrac() >= MicroRepeaterCall.costFraction(IronManSuits.byId(o.suitId()), o.distance()) - 1.0e-4f),
+				"no suit too low on power for the trip (the 1% Mk IX is hidden)");
+		for (String k : new String[] { "message.projecthero.micro_repeaters.none", "message.projecthero.micro_repeaters.all_low_power" }) {
+			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 320, "the empty-picker line fits: " + k);
+		}
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

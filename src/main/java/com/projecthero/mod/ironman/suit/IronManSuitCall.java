@@ -1001,6 +1001,30 @@ public final class IronManSuitCall {
 	 * standing in Sentry Mode, each with its distance (the screen shows its ETA and energy cost from that); carried suits too.
 	 */
 	public static List<IronManSuitListPayload.Option> repeaterOptions(ServerPlayer player) {
+		// v0.17.7 (user: "dont show the suits that you cant call"): only what a press would really bring in -- a Mk VI to Mk IX
+		// (carried, racked or on sentry duty in this dimension) whose power covers the trip; nothing greyed, no Mk I-V
+		List<IronManSuitListPayload.Option> out = new ArrayList<>();
+		for (IronManSuitListPayload.Option o : repeaterCandidates(player)) {
+			if (callableNow(o)) {
+				out.add(o);
+			}
+		}
+		return out;
+	}
+
+	/** Could this candidate be called right now (a Micro-Repeaters suit, and -- off a rack / sentry -- enough power for the trip)? */
+	private static boolean callableNow(IronManSuitListPayload.Option o) {
+		if (!MicroRepeaterCall.callable(o.suitId())) {
+			return false;
+		}
+		if (o.source() == IronManSuitListPayload.SOURCE_INVENTORY || o.energyFrac() < 0f) {
+			return true; // carried: goes on with C; an unloaded sentry's charge is checked once it is found
+		}
+		return o.energyFrac() >= MicroRepeaterCall.costFraction(IronManSuits.byId(o.suitId()), o.distance()) - 1.0e-4f;
+	}
+
+	/** Everything the picker could show before the callable-now filter (the empty picker's reason reads it). */
+	static List<IronManSuitListPayload.Option> repeaterCandidates(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> out = new ArrayList<>();
 		for (IronManSuitListPayload.Option o : gather(player)) {
 			if (MicroRepeaterCall.callable(o.suitId()) || o.source() == IronManSuitListPayload.SOURCE_INVENTORY) {
@@ -1030,9 +1054,11 @@ public final class IronManSuitCall {
 	public static void openRepeaterMenu(ServerPlayer player) {
 		List<IronManSuitListPayload.Option> options = repeaterOptions(player);
 		if (options.isEmpty()) {
-			player.displayClientMessage(Component.translatable(MicroRepeaterCall.suitsOnlyInOtherDimensions(player)
-					? "message.projecthero.micro_repeaters.other_dimension" : "message.projecthero.micro_repeaters.none")
-					.withStyle(ChatFormatting.RED), true);
+			// one line saying why there is nothing to pick
+			boolean lowPower = repeaterCandidates(player).stream().anyMatch(o -> MicroRepeaterCall.callable(o.suitId()));
+			player.displayClientMessage(Component.translatable(lowPower ? "message.projecthero.micro_repeaters.all_low_power"
+					: MicroRepeaterCall.suitsOnlyInOtherDimensions(player) ? "message.projecthero.micro_repeaters.other_dimension"
+					: "message.projecthero.micro_repeaters.none").withStyle(ChatFormatting.RED), true);
 			return;
 		}
 		ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
