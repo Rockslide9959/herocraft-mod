@@ -297,6 +297,8 @@ public final class IronManHud {
 		// locked until it is all expelled), the Energy SHIELD's durability (shown while up, damaged or broken), the charge of both palms
 		// (hold R) and the Unibeam's 1 s charge
 		var aSpec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(suitId);
+		// v0.17.7 (user): the Mk IX's energy accents are its repulsors' pink-red
+		final int energyColour = com.projecthero.mod.ironman.ability.era1.IronManArmoury.pink(suitId) ? 0xFFFF5A6A : SHIELD_COLOUR;
 		if (aSpec != null) {
 			float vent = com.projecthero.mod.ironman.ability.era1.IronManArmoury.ventSynced(state, suitId);
 			boolean vLock = com.projecthero.mod.ironman.ability.era1.IronManArmoury.ventLockedSynced(state, suitId);
@@ -314,7 +316,7 @@ public final class IronManHud {
 				if (up || broken > 0L || hp < aSpec.shieldMax() - 0.5f) {
 					float sFrac = broken > 0L ? 1f - IronManUiLayout.clamp01(broken / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.SHIELD_BROKEN_TICKS)
 							: IronManUiLayout.clamp01(hp / aSpec.shieldMax());
-					int sColour = broken > 0L ? 0xFF7A3030 : sFrac < 0.34f ? IronManGui.RED : sFrac < 0.67f ? IronManGui.AMBER : SHIELD_COLOUR;
+					int sColour = broken > 0L ? 0xFF7A3030 : sFrac < 0.34f ? IronManGui.RED : sFrac < 0.67f ? IronManGui.AMBER : energyColour;
 					rows.add(new IronManVisorHud.Row(Component.translatable(broken > 0L ? "hud.projecthero.vanilla.ironman.armoury.shield_broken"
 							: "hud.projecthero.vanilla.ironman.armoury.shield"), broken > 0L ? IronManUiLayout.secs(broken) : Math.round(hp) + "",
 							sFrac, sColour, label, sColour));
@@ -323,15 +325,16 @@ public final class IronManHud {
 			long charge = com.projecthero.mod.ironman.ability.era1.IronManArmoury.chargeSynced(state, suitId);
 			if (charge > 0L && charge <= now) {
 				float cFrac = IronManUiLayout.clamp01((now - charge) / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.CHARGE_FULL_TICKS);
-				int cColour = cFrac >= 0.999f && blink ? 0xFFFFFFFF : SHIELD_COLOUR;
+				int cColour = cFrac >= 0.999f && blink ? 0xFFFFFFFF : energyColour;
 				rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.armoury.charge"), pctText(cFrac), cFrac,
 						cColour, label, cColour));
 			}
 			long ub = com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamChargeSynced(state, suitId);
 			if (ub > 0L && ub <= now && com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamFireSynced(state, suitId) == 0L) {
 				float uFrac = IronManUiLayout.clamp01((now - ub) / (float) com.projecthero.mod.ironman.ability.era1.ArmourySpec.UNIBEAM_CHARGE_TICKS);
+				int uColour = com.projecthero.mod.ironman.ability.era1.IronManArmoury.pink(suitId) ? 0xFFFF5A6A : 0xFFBFEFFF;
 				rows.add(new IronManVisorHud.Row(Component.translatable("hud.projecthero.vanilla.ironman.armoury.unibeam"), pctText(uFrac), uFrac,
-						0xFFBFEFFF, label, 0xFFBFEFFF));
+						uColour, label, uColour));
 			}
 		}
 
@@ -881,7 +884,7 @@ public final class IronManHud {
 			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e2mk6.vent_tag").getString());
 		}
 		if (aLit && !offline) {
-			VanillaHudExtras.tint(s, i, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && aV ? 0x40FF3020 : 0x305FD8FF);
+			VanillaHudExtras.tint(s, i, com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && aV ? 0x40FF3020 : com.projecthero.mod.ironman.ability.era1.IronManArmoury.pink(suitId) ? 0x40FF5A6A : 0x305FD8FF);
 		}
 		if (aV && aPick != null && !shift && !offline) {
 			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.armoury.tag." + aPick).getString());

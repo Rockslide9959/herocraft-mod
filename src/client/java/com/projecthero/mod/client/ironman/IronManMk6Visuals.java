@@ -34,13 +34,17 @@ final class IronManMk6Visuals {
 		right = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.normalize();
 		Vec3 eye = p.getEyePosition(pt);
 		Vec3 chest = base.add(0, p.getBbHeight() * 0.72, 0).add(look.x * 0.3, 0, look.z * 0.3);
+		// v0.17.7 (user): the Mk IX wears these shared moves in its repulsors' pink-red
+		boolean pk = com.projecthero.mod.ironman.ability.era1.IronManArmoury.pink(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		int arc = pk ? 0xFF5A6A : ARC;
+		int laser = pk ? 0xFF4A62 : LASER;
 		switch (anim) {
 			case IronManAbilityFx.MK6_REPULSOR, IronManAbilityFx.MK6_REPULSOR_LEFT -> {
 				boolean left = anim == IronManAbilityFx.MK6_REPULSOR_LEFT;
 				if (age <= 5f) {
 					float k = Mth.clamp(age / 5f, 0f, 1f);
 					Vec3 hand = eye.add(look.scale(0.9)).add(right.scale(left ? -0.3 : 0.3)).add(0, -0.35, 0);
-					ring(vc, pose, hand.add(look.scale(k * 0.6)), look, 0.14f + k * 0.55f, glow ? ARC : 0xFFFFFF, (1f - k) * 0.85f, cam, 16,
+					ring(vc, pose, hand.add(look.scale(k * 0.6)), look, 0.14f + k * 0.55f, glow ? arc : 0xFFFFFF, (1f - k) * 0.85f, cam, 16,
 							glow ? 0.05f : 0.018f);
 				}
 			}
@@ -50,7 +54,7 @@ final class IronManMk6Visuals {
 				for (int side = -1; side <= 1; side += 2) {
 					Vec3 hand = eye.add(look.scale(0.85)).add(right.scale(side * 0.35)).add(0, -0.35, 0);
 					float spin = now * 0.6f;
-					ring(vc, pose, hand.add(look.scale(0.1)), look, 0.08f + 0.12f * k + 0.02f * Mth.sin(spin), glow ? ARC : 0xFFFFFF, 0.5f + 0.4f * k,
+					ring(vc, pose, hand.add(look.scale(0.1)), look, 0.08f + 0.12f * k + 0.02f * Mth.sin(spin), glow ? arc : 0xFFFFFF, 0.5f + 0.4f * k,
 							cam, 12, glow ? 0.06f : 0.02f);
 				}
 			}
@@ -58,7 +62,7 @@ final class IronManMk6Visuals {
 				if (age <= 8f) {
 					float k = Mth.clamp(age / 8f, 0f, 1f);
 					Vec3 mid = eye.add(look.scale(1.0)).add(0, -0.35, 0);
-					ring(vc, pose, mid.add(look.scale(k * 1.2)), look, 0.3f + k * 1.2f, glow ? ARC : 0xFFFFFF, (1f - k) * 0.9f, cam, 24,
+					ring(vc, pose, mid.add(look.scale(k * 1.2)), look, 0.3f + k * 1.2f, glow ? arc : 0xFFFFFF, (1f - k) * 0.9f, cam, 24,
 							glow ? 0.09f : 0.03f);
 					ring(vc, pose, mid.add(look.scale(k * 0.6)), look, 0.2f + k * 0.7f, glow ? GOLD : 0xFFFFFF, (1f - k) * 0.6f, cam, 20,
 							glow ? 0.05f : 0.02f);
@@ -69,7 +73,7 @@ final class IronManMk6Visuals {
 				for (int side = -1; side <= 1; side += 2) {
 					Vec3 wrist = eye.add(look.scale(0.65)).add(right.scale(side * 0.4)).add(0, -0.42, 0);
 					float flick = 0.06f + 0.02f * Mth.sin(now * 3.3f + side);
-					ring(vc, pose, wrist, look, flick, glow ? LASER : 0xFFE0D0, 0.85f, cam, 10, glow ? 0.05f : 0.02f);
+					ring(vc, pose, wrist, look, flick, glow ? laser : 0xFFE0D0, 0.85f, cam, 10, glow ? 0.05f : 0.02f);
 				}
 			}
 			case IronManAbilityFx.MK6_LASER_SLICE -> {
@@ -87,7 +91,7 @@ final class IronManMk6Visuals {
 					Vec3 d = flat.scale(Math.cos(a)).add(r2.scale(Math.sin(a)));
 					Vec3 from = c.add(d.scale(0.5)).add(0, side * 0.08, 0);
 					Vec3 to = c.add(d.scale(EraTwoMk6Moves.SLICE_RADIUS)).add(0, side * 0.08, 0);
-					BeamDraw.beam(vc, glow, pose, from, to, cam, glow ? 0.16f : 0.12f, glow ? LASER : 0xFFD8C8, 0.9f * fade);
+					BeamDraw.beam(vc, glow, pose, from, to, cam, glow ? 0.16f : 0.12f, glow ? laser : 0xFFD8C8, 0.9f * fade);
 				}
 				// the swept arc left glowing on the air
 				Vec3 prev = null;
@@ -97,7 +101,7 @@ final class IronManMk6Visuals {
 					Vec3 d = flat.scale(Math.cos(a)).add(r2.scale(Math.sin(a)));
 					Vec3 pt2 = c.add(d.scale(EraTwoMk6Moves.SLICE_RADIUS * 0.85));
 					if (prev != null) {
-						BeamDraw.segment(vc, pose, prev, pt2, cam, glow ? 0.1f : 0.03f, glow ? 0.1f : 0.03f, glow ? LASER : 0xFFC0B0, 0.6f * fade,
+						BeamDraw.segment(vc, pose, prev, pt2, cam, glow ? 0.1f : 0.03f, glow ? 0.1f : 0.03f, glow ? laser : 0xFFC0B0, 0.6f * fade,
 								0.6f * fade);
 					}
 					prev = pt2;
@@ -105,7 +109,7 @@ final class IronManMk6Visuals {
 			}
 			case IronManAbilityFx.MK6_UNIBEAM -> {
 				float pulse = 0.25f + 0.04f * Mth.sin(now * 1.7f);
-				ring(vc, pose, chest.add(look.scale(0.2)), look, pulse, glow ? ARC : 0xFFFFFF, 0.8f, cam, 20, glow ? 0.07f : 0.025f);
+				ring(vc, pose, chest.add(look.scale(0.2)), look, pulse, glow ? arc : 0xFFFFFF, 0.8f, cam, 20, glow ? 0.07f : 0.025f);
 			}
 			case IronManAbilityFx.MK6_OVERCHARGE -> {
 				// shock rings rolling out flat along the ground to the blast's edge, a flash ring off the chest
@@ -113,12 +117,12 @@ final class IronManMk6Visuals {
 					float k = Mth.clamp((age - i * 2f) / 12f, 0f, 1f);
 					if (k > 0f && k < 1f) {
 						ring(vc, pose, base.add(0, 0.15 + i * 0.5, 0), new Vec3(0, 1, 0), 0.5f + k * (float) EraTwoMk6Moves.OVERCHARGE_RADIUS,
-								glow ? ARC : 0xFFFFFF, (1f - k) * 0.8f, cam, 48, glow ? 0.12f : 0.04f);
+								glow ? arc : 0xFFFFFF, (1f - k) * 0.8f, cam, 48, glow ? 0.12f : 0.04f);
 					}
 				}
 				if (age < 6f) {
 					float k = age / 6f;
-					ring(vc, pose, chest, look, 0.3f + k * 1.6f, glow ? ARC : 0xFFFFFF, (1f - k), cam, 24, glow ? 0.12f : 0.04f);
+					ring(vc, pose, chest, look, 0.3f + k * 1.6f, glow ? arc : 0xFFFFFF, (1f - k), cam, 24, glow ? 0.12f : 0.04f);
 				}
 			}
 			case IronManAbilityFx.MK6_JET_BOOST -> {
