@@ -78,9 +78,10 @@ public final class IronManSuitCallScreen extends Screen {
 			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable));
 			listed.add(o.suitId());
 		}
-		// built suits the server could not reach: shown, greyed, unpickable
+		// built suits the server could not reach: shown, greyed, unpickable -- v0.17.7 (user): not in the Micro-Repeaters picker, which
+		// lists only what can be called
 		TonyStarkState state = state();
-		if (state != null) {
+		if (state != null && !repeatersOn()) {
 			for (String id : state.builtSuits) {
 				IronManSuit suit = IronManSuits.byId(id);
 				if (suit == null || listed.contains(id)) {
