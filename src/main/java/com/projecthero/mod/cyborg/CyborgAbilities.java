@@ -1128,7 +1128,7 @@ public final class CyborgAbilities {
 		UUID u = p.getUUID();
 		long now = p.level().getGameTime();
 		Long fx = CONVERT_FX.get(u);
-		if (fx == null && Cyborg.changing(p)) {
+		if (fx == null && Cyborg.changing(p) && Cyborg.state(p).animId == CyborgState.ANIM_CONVERT) { // v0.17.7: not the crude box rebuild
 			fx = Cyborg.state(p).formChangeAt; // after a relog / restart: the fusion carries on where it was
 			CONVERT_FX.put(u, fx);
 		}

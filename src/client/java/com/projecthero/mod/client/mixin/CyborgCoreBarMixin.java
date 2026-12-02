@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.projecthero.mod.client.cyborg.CyborgHud;
 
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
@@ -22,5 +23,11 @@ public abstract class CyborgCoreBarMixin {
 		if (CyborgHud.renderCoreBar(g, player, y, x)) {
 			ci.cancel();
 		}
+	}
+
+	/** v0.17.7: the crude Mother Box's dark, blurred sight -- the first HUD layer, so only the world blurs (the HUD stays sharp). */
+	@Inject(method = "renderCameraOverlays", at = @At("HEAD"))
+	private void projecthero$cyborgMaimedVision(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		com.projecthero.mod.client.cyborg.CyborgOriginRender.renderVision(g, delta);
 	}
 }

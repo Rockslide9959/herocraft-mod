@@ -288,7 +288,8 @@ public final class CyborgRevampFilmHarness implements ClientModInitializer {
 		if (setup != null) {
 			at(t0 + 1, setup);
 		}
-		at(t0 + 2, () -> cam3(angle, 5.0f, 1.9f, 2.0f, 1.0f, true));
+		boolean close = name.startsWith("tool_");
+		at(t0 + 2, () -> cam3(close ? 235f : angle, close ? 2.4f : 5.0f, close ? 1.5f : 1.9f, close ? 0.3f : 2.0f, close ? 1.1f : 1.0f, true));
 		film(t0 + 6, t0 + 6 + length, "film_" + name);
 		for (Object[] m : moves) {
 			at(t0 + 10 + (Integer) m[0], (Runnable) m[1]);
