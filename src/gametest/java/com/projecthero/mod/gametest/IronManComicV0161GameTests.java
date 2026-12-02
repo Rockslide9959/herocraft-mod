@@ -45,7 +45,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 	// v0.16.7 (user) Era I: the Gantry Age order and its integrity / absorb table (the Mk VI Suitcase follows the Mk V)
 	private static final String[] ORDER = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8" }; // v0.16.7: + the Era II Mk IX Inferno
 	// v0.17.7 (user, one armour system): no absorb shares any more (IronManEraOneArmourGameTests has the full table)
-	private static final float[] INTEGRITY = { 600, 700, 900, 1000, 800, 1100, 1300, 1400, 1500, 1000 };
+	private static final float[] INTEGRITY = { 600, 700, 900, 1000, 800, 1100, 1300, 1400, 1500, 1500 }; // v0.17.7: the Hulkbuster 1500
 
 	private static ServerPlayer tony(GameTestHelper h) {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
