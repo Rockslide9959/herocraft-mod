@@ -1,0 +1,133 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.sentry.Sentry;
+import com.projecthero.mod.sentry.data.SentryAttachments;
+import com.projecthero.mod.sentry.data.SentryState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * TEMP-HARNESS (not shipped, v0.17.7): one shot of the Sentry HUD with its bars as Meters (Sun 82, Void 60 so the 50 mark is
+ * passed). Enabled by run/sentrymeter.flag = "<out dir>"; closes itself, with a 4-minute watchdog. Copy to
+ * src/client/java/com/projecthero/mod/client/SentryMeterHarness.java and add it to fabric.mod.json's client entrypoints while
+ * shooting; remove both before committing.
+ */
+public final class SentryMeterHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		java.nio.file.Path flag = java.nio.file.Path.of("sentrymeter.flag");
+		if (!java.nio.file.Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(java.nio.file.Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SentryMeterHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "sentrymeter-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					fn.accept(srv.getPlayerList().getPlayers().get(0));
+				}
+			});
+		}
+	}
+
+	private static void edit(ServerPlayer p, Consumer<SentryState> c) {
+		SentryState n = Sentry.state(p).copy();
+		c.accept(n);
+		p.setAttached(SentryAttachments.STATE, n);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(854, 480);
+				mc.execute(SentryMeterHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				com.projecthero.mod.hero.PowerGrants.grantHero(p, "sentry");
+				p.setGameMode(GameType.SURVIVAL);
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), -90f, 10f);
+				System.out.println("[HARNESS] sentry=" + Sentry.hasPower(p));
+			});
+		}
+		if (t == 80) {
+			server(mc, p -> edit(p, s -> {
+				s.sun = 82f;
+				s.voidLevel = 60f;
+				s.abilityReadyAt.clear();
+			}));
+		}
+		if (t == 100) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+			Screenshot.grab(out, "sentry_meter_bars.png", mc.getMainRenderTarget(), m -> {
+			});
+			System.out.println("[HARNESS] shot sentry_meter_bars");
+		}
+		if (t == 200) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("SENTRYMETER_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(17051L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

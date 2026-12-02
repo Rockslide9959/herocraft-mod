@@ -9,12 +9,12 @@ import net.minecraft.network.chat.Component;
  * same way {@link VanillaHud#meter} lays it out, so call it right after {@code stack.meter(label, ..., value, ...)} with the
  * same label and value (labels short enough not to be cut).
  */
-final class MeterMarks {
+public final class MeterMarks {
 	private MeterMarks() {
 	}
 
 	/** Marks at each fraction {@code at} (0..1) of the last meter's bar. */
-	static void marks(VanillaHud.Stack st, Component label, String value, int colour, float... at) {
+	public static void marks(VanillaHud.Stack st, Component label, String value, int colour, float... at) {
 		Font font = st.font;
 		int by = st.top() + 2; // the bar's top (Stack.meter leaves top at by - 2)
 		int labelW = font.width(label);
