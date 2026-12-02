@@ -253,7 +253,7 @@ public final class IronManSuitTicker {
 		// v0.15.21: only with the faceplate down, and only while it is dark (ArmorNightVision) -- lifting the visor drops it
 		if (suit.helmetNightVision() && IronManArmor.hasHelmet(player, suitId) && !IronManFaceplate.isOpen(player)
 				&& com.projecthero.mod.armor.ArmorNightVision.wanted(player,
-						com.projecthero.mod.ironman.gear.StarkGear.isOptic(player.getEffect(MobEffects.NIGHT_VISION)))) {
+						isOptic(player.getEffect(MobEffects.NIGHT_VISION)))) {
 			player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, false));
 		} else {
 			// "changes 18": the instant the helmet comes off (or this mark has no NV optic) the Night
@@ -267,12 +267,13 @@ public final class IronManSuitTicker {
 	 * ambient Night Vision with a duration of 400 ticks or less, so this never touches a Night Vision
 	 * the player got from a potion or a beacon.
 	 */
+	/** The helmet optic's Night Vision signature: ambient, no particles, no icon, at most 400 ticks (was StarkGear.isOptic). */
+	static boolean isOptic(MobEffectInstance eff) {
+		return eff != null && eff.isAmbient() && !eff.isVisible() && !eff.showIcon() && eff.getDuration() <= 400;
+	}
+
 	static void clearHelmetNightVision(ServerPlayer player) {
 		MobEffectInstance eff = player.getEffect(MobEffects.NIGHT_VISION);
-		if (com.projecthero.mod.ironman.gear.StarkGear.hasGlasses(player)
-				&& com.projecthero.mod.armor.ArmorNightVision.wanted(player, com.projecthero.mod.ironman.gear.StarkGear.isOptic(eff))) {
-			return; // v0.15.1: the Stark Glasses keep the same optic on (StarkGear.tick) -- v0.15.21: while it is dark
-		}
 		if (eff != null && eff.isAmbient() && !eff.isVisible() && !eff.showIcon() && eff.getDuration() <= 400) {
 			player.removeEffect(MobEffects.NIGHT_VISION);
 		}

@@ -68,7 +68,7 @@ public class IronManSuitUpV01421GameTests implements FabricGameTest {
 		ServerPlayer p = h.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
 		TonyStark.grant(p);
-		StarkGlassesV0151GameTests.wearGlasses(p); // v0.15.1: calling a suit needs the Stark Glasses
+		StarkGearV0177GameTests.wearRepeaters(p); // v0.15.1: calling a suit needs the Stark Glasses
 		return p;
 	}
 

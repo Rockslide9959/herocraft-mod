@@ -83,13 +83,7 @@ public class IronManFixesV0167GameTests implements FabricGameTest {
 		h.assertTrue(bad.length() == 0, "old Mark numbering left in: " + bad);
 		JsonObject l = lang();
 		h.assertTrue(l.get("projecthero.guide.iron_man.mark_8").getAsString().contains("Hulkbuster I"), "the Hulkbuster page is the Hulkbuster I");
-		// the Stark Glasses call what the code lets them call: the Mk IX Inferno and the Hulkbuster (mark number 8+)
-		String glasses = l.get("screen.projecthero.suit_call.glasses_mk8_only_hint").getAsString();
-		h.assertTrue(glasses.contains("Mk IX") && glasses.contains("Hulkbuster"), "the glasses hint names the Mk IX and the Hulkbuster");
-		h.assertTrue(IronManSuits.byId("mark_9").markNumber() >= com.projecthero.mod.ironman.gear.StarkGear.GLASSES_MIN_MARK
-				&& IronManSuits.byId("mark_8").markNumber() >= com.projecthero.mod.ironman.gear.StarkGear.GLASSES_MIN_MARK
-				&& IronManSuits.byId("mark_vii").markNumber() < com.projecthero.mod.ironman.gear.StarkGear.GLASSES_MIN_MARK,
-				"...which is what StarkGear allows");
+		// v0.17.7: the Stark Glasses (and their Mk 8+ rule) are gone -- the Micro-Repeaters call every suit (StarkGearV0177GameTests)
 		h.assertTrue(l.get("item.projecthero.repulsor.tooltip.flight").getAsString().contains("of the %s"), "repulsor tooltip names the suit");
 		h.succeed();
 	}

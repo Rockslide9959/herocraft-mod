@@ -1,104 +1,116 @@
 package com.projecthero.mod.ironman.gear;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.projecthero.mod.ironman.ui.IronManUiLayout;
 
 /**
- * v0.15.1: the pure (no client classes) layout + status rules of the Stark Gear screen, kept in the common source set so
- * gametests can check every line fits without a client (see {@link IronManUiLayout}). The client screen draws with these
- * same numbers and keys.
+ * v0.15.1, redesigned v0.17.7 (user: "make the stark gear screen better"): the pure (no client classes) layout and status rules of
+ * the Stark Gear screen, kept in the common source set so the menu places its slots with the same numbers and gametests can check
+ * every line fits without a client.
  *
  * <pre>
- *   y 5          title
- *   x 7..56      y 17..92    3D preview of the player (wearing the glasses)
- *   x 8, y 97    the Stark Gear slot + "Eyes" label
- *   x 61..168    y 17..115   status panel: three rows (label + value chip, then a wrapped hint of at most 2 lines)
- *   y 124 / 182  player inventory / hotbar
+ *   y 5                 title
+ *   x 6..110    y 16..140  INFO panel   -- the hovered / worn item: what it does, its call rules, Protocol Phoenix
+ *   x 114..198  y 16..140  BODY panel   -- a holographic, slowly turning model of you; each gear slot sits on the body where it is
+ *                                          worn ({@link #BODY_SLOTS}: today only the IMPLANT at the right forearm)
+ *   x 202..306  y 16..140  STATUS panel -- live: suit calling, Protocol Phoenix, bound platforms, suits ready, the Hulkbuster Uplink
+ *   y 148 / 206          player inventory / hotbar, centred
  * </pre>
+ * New body slots are new {@link BodySlot} rows (a place inside the body panel plus the point on the model its leader line goes
+ * to); the menu adds one slot per row, the screen draws them, nothing else moves.
  */
 public final class StarkGearLayout {
-	public static final int W = 176;
-	public static final int H = 202;
-	public static final int PREVIEW_X = 7;
-	public static final int PREVIEW_Y = 17;
-	public static final int PREVIEW_W = 50;
-	public static final int PREVIEW_H = 76;
-	public static final int SLOT_X = 8;
-	public static final int SLOT_Y = 97;
-	public static final int SLOT_LABEL_X = 28;
-	public static final int SLOT_LABEL_W = 61 - 2 - SLOT_LABEL_X; // up to the status panel
-	public static final int PANEL_X = 61;
-	public static final int PANEL_Y = 17;
-	public static final int PANEL_W = 108;
-	public static final int PANEL_H = 99;
-	public static final int PAD = 4;
-	public static final int TEXT_X = PANEL_X + PAD;
-	public static final int TEXT_W = PANEL_W - 2 * PAD;
-	public static final int ROW_Y = PANEL_Y + PAD;
-	public static final int ROW_H = 31;
-	public static final int LINE_H = 9;
-	public static final int HINT_LINES = 2;
-	/** Gap between a row's label and its value chip. */
-	public static final int LABEL_GAP = 4;
-	/** A value chip is its text plus this much padding. */
-	public static final int CHIP_PAD = 7;
-	public static final int INV_Y = 124;
-	public static final int HOTBAR_Y = 182;
+	public static final int W = 312;
+	public static final int H = 230;
+	public static final int TITLE_Y = 5;
+	public static final int PANEL_Y = 16;
+	public static final int PANEL_H = 124;
+	public static final int INFO_X = 6;
+	public static final int INFO_W = 104;
+	public static final int BODY_X = 114;
+	public static final int BODY_W = 84;
+	public static final int STATUS_X = 202;
+	public static final int STATUS_W = 104;
+	public static final int PAD = 5;
+	public static final int LINE_H = 10;
+	/** Inventory: 9 x 18 px, centred. */
+	public static final int INV_X = (W - 9 * 18) / 2 + 1;
+	public static final int INV_Y = 148;
+	public static final int HOTBAR_Y = 206;
+
+	/**
+	 * A gear slot on the body: where its 16 px slot sits (screen space, top-left) and the point on the turning model its leader
+	 * line goes to -- {@code side} blocks to the model's right (negative = its own right side) and {@code height} blocks up from the
+	 * feet.
+	 */
+	public record BodySlot(String id, String labelKey, int x, int y, float side, float height) {
+	}
+
+	/** Today: the Subdermal Micro-Repeaters implant, at the right forearm. */
+	public static final BodySlot[] BODY_SLOTS = {
+			new BodySlot("implant", "screen.projecthero.stark_gear.slot", BODY_X + BODY_W - 22, PANEL_Y + PANEL_H - 24, -0.36f, 0.78f) };
 
 	private StarkGearLayout() {
 	}
 
-	/** One status row: what it says and in which colour family. */
+	/** One status line's colour family. */
 	public enum Tone {
 		GOOD, BAD, WARN, OFF
 	}
 
-	public record Row(String labelKey, String valueKey, Object[] valueArgs, Tone tone, String hintKey) {
+	/** One status line: label, value (with its format args) and tone. */
+	public record Row(String labelKey, String valueKey, Object[] valueArgs, Tone tone) {
 	}
 
-	/** The three status rows for a player with/without the glasses, Phoenix ready at {@code phoenixReadyAt}, now = {@code now}. */
-	public static Row[] rows(boolean glasses, long phoenixReadyAt, long now) {
-		return rows(glasses, glasses, phoenixReadyAt, now);
-	}
+	private static final String P = "screen.projecthero.stark_gear.";
 
 	/**
-	 * v0.15.4: the rows for a player who {@code canCall} (glasses or Colantotte Bracelets worn) and has {@code nightVision}
-	 * (glasses only).
+	 * The live status lines: {@code repeaters} worn, Phoenix ready at {@code phoenixReadyAt} (game time, now = {@code now}),
+	 * {@code platforms} bound to you, {@code callable} suits you could call now (-1 = not known yet), and whether you carry the
+	 * Hulkbuster Uplink.
 	 */
-	public static Row[] rows(boolean canCall, boolean nightVision, long phoenixReadyAt, long now) {
-		boolean glasses = canCall;
-		String p = "screen.projecthero.stark_gear.";
-		Row calling = glasses
-				? new Row(p + "calling", p + "online", new Object[0], Tone.GOOD, p + "calling.hint_on")
-				: new Row(p + "calling", p + "offline", new Object[0], Tone.BAD, p + "calling.hint_off");
-		Row vision = nightVision
-				? new Row(p + "night_vision", p + "on", new Object[0], Tone.GOOD, p + "night_vision.hint_on")
-				: new Row(p + "night_vision", p + "off", new Object[0], Tone.OFF, p + "night_vision.hint_off");
-		Row phoenix;
-		if (!nightVision) { // v0.15.7: only the glasses (the night-vision gear) arm Protocol Phoenix, never the bracelets
-			phoenix = new Row(p + "phoenix", p + "disarmed", new Object[0], Tone.BAD, p + "phoenix.hint_off");
+	public static List<Row> rows(boolean repeaters, long phoenixReadyAt, long now, int platforms, int callable, boolean uplink) {
+		List<Row> out = new ArrayList<>();
+		out.add(repeaters ? new Row(P + "calling", P + "on", new Object[0], Tone.GOOD)
+				: new Row(P + "calling", P + "off", new Object[0], Tone.BAD));
+		if (!repeaters) {
+			out.add(new Row(P + "phoenix", P + "offline", new Object[0], Tone.BAD));
 		} else if (phoenixReadyAt > now) {
-			phoenix = new Row(p + "phoenix", p + "cooldown", new Object[] { IronManUiLayout.mmss(phoenixReadyAt - now) },
-					Tone.WARN, p + "phoenix.hint_on");
+			out.add(new Row(P + "phoenix", P + "cooldown", new Object[] { IronManUiLayout.mmss(phoenixReadyAt - now) }, Tone.WARN));
 		} else {
-			phoenix = new Row(p + "phoenix", p + "armed", new Object[0], Tone.GOOD, p + "phoenix.hint_on");
+			out.add(new Row(P + "phoenix", P + "armed", new Object[0], Tone.GOOD));
 		}
-		return new Row[] { calling, vision, phoenix };
+		out.add(new Row(P + "platforms", P + "count", new Object[] { Math.max(0, platforms) }, platforms > 0 ? Tone.GOOD : Tone.OFF));
+		if (callable < 0 || !repeaters) {
+			out.add(new Row(P + "suits", P + "none", new Object[0], Tone.OFF));
+		} else {
+			out.add(new Row(P + "suits", P + "count", new Object[] { callable }, callable > 0 ? Tone.GOOD : Tone.WARN));
+		}
+		out.add(uplink ? new Row(P + "uplink", P + "carried", new Object[0], Tone.GOOD)
+				: new Row(P + "uplink", P + "none", new Object[0], Tone.OFF));
+		return out;
+	}
+
+	/** The INFO panel's lines (lang keys, each wrapped to the panel) for the item in focus: the Micro-Repeaters, or an empty slot. */
+	public static String[] infoKeys(boolean repeaters) {
+		return repeaters
+				? new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.phoenix" }
+				: new String[] { P + "info.empty" };
 	}
 
 	/** Every key the screen can show, for the layout-fit gametest. */
 	public static String[] allLabelKeys() {
-		String p = "screen.projecthero.stark_gear.";
-		return new String[] { p + "calling", p + "night_vision", p + "phoenix" };
+		return new String[] { P + "calling", P + "phoenix", P + "platforms", P + "suits", P + "uplink" };
 	}
 
 	public static String[] allValueKeys() {
-		String p = "screen.projecthero.stark_gear.";
-		return new String[] { p + "online", p + "offline", p + "on", p + "off", p + "armed", p + "disarmed", p + "cooldown" };
+		return new String[] { P + "on", P + "off", P + "armed", P + "offline", P + "cooldown", P + "count", P + "none", P + "carried" };
 	}
 
-	public static String[] allHintKeys() {
-		String p = "screen.projecthero.stark_gear.";
-		return new String[] { p + "calling.hint_on", p + "calling.hint_off", p + "night_vision.hint_on",
-				p + "night_vision.hint_off", p + "phoenix.hint_on", p + "phoenix.hint_off" };
+	public static String[] allInfoKeys() {
+		return new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.phoenix", P + "info.empty",
+				P + "info.title", P + "status.title", P + "slot", P + "slot_tip" };
 	}
 }

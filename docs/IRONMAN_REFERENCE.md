@@ -4853,3 +4853,44 @@ is falling then the gauntlets and boosts first so that the player can start flyi
   held at 0), `combatBringsThePlatingThenRepulsorsFirst` (Resistance with chest + back, no repulsor before the gauntlets, a real
   Repulsor Blast mid-call), `underwaterTheHelmetComesFirstForAir`, `startFallingMidCallAndTheRestRePlan`. Gametests can force a
   situation with `MicroRepeaterCall.forceSituation` (cleared by `ServerStateReset`).
+
+## v0.17.7 -- Stark Gear: the Micro-Repeaters only; the Stark Glasses and Colantotte Bracelets removed; a new Stark Gear screen (user)
+
+User: "for now only have the micro repeater implant please but make the stark gear screen better" -- then picked "Remove them".
+
+* **Removed:** the Stark Glasses (night vision, Mk 8+ calls, Phoenix) and the Colantotte Bracelets (Mk VIII-only fast pod call, used up,
+  issued by the platform): `StarkGlassesItem`, `ColantotteBraceletsItem`, `ColantotteBracelets`, `StarkGlassesLayer`,
+  `ColantotteBraceletsLayer` (+ its first-person hook), the glasses recipe, creative-tab entries, the HUD's "call Mk VIII" chip, the
+  picker's glasses / bracelets lines, `IronManSuitCall.braceletCall`, the fast pod (`fastCall` is always false, nothing is consumed),
+  `IronManSuitUpManager.braceletSuitUp` (always false, so the wrap-on is never chosen; its animation code is left in place), the
+  glasses' Night Vision (`IronManSuitTicker` keeps its own `isOptic`), the Guidebook "glasses" / "bracelets" sections, and their lang
+  keys one by one (34). `ModAttachments.COLANTOTTE_SERIAL` stays registered so old saves load cleanly.
+* **Migration** (`gear.RetiredGearItem`, the RetiredSuitFormItem pattern): the `stark_glasses` / `colantotte_bracelets` ids stay
+  registered as retired items (no recipe, no tab, hidden from JEI via `IronManItems.retiredFormItems`). Each one becomes a pair of
+  **Micro-Repeaters**, one for one -- in a player's inventory (main, armour, offhand), worn in the gear slot (`StarkGear.tick`), or the
+  moment it is picked up out of a container -- with "Old Stark gear swapped for Subdermal Micro-Repeaters". Chosen over a material
+  refund so nobody who could call a suit loses that.
+* **The Micro-Repeaters call every suit** (`StarkGear.canCall` = repeaters worn; `phoenixArmed` = repeaters worn): Mk VI and later as
+  the twelve-part flight (situational order), the Mk I to Mk V by the ordinary whole-suit delivery (couriers / pending travel), the
+  Hulkbuster by its orbital drop (its Uplink unchanged). This also lifts the Era I "Gantry only" rule for calls made with the repeaters
+  (`EraOneGantry.refuses`, `IronManSuitCall.gather`) -- the user asked for Mark 1 to 9. Without the repeaters nothing is called
+  (silently, as since v0.15.7); carried-suit C, platform / Gantry suit-ups and standing suits need no gear. Shift+C without them does
+  nothing. Gametests can tag a pair `StarkGear.TEST_PLAIN_CALL` to exercise the older deliveries (couriers, pod, travel wait) for a
+  Mk VI+ suit -- the shared helper `StarkGearV0177GameTests.wearRepeaters` does; `wearRealRepeaters` is the untagged pair.
+* **The new Stark Gear screen** (`StarkGearScreen`, layout `StarkGearLayout`, 312 x 230 -- fits a 320 x 240 GUI): a holographic console
+  in three panels over the inventory -- INFO (the hovered gear item, else the worn one: name, what it does, what it calls, Phoenix; the
+  empty-slot text says what is missing), BODY (a slowly turning model of you on a blue grid with moving scanlines and a hologram tint;
+  each gear slot sits on the body with a leader line to where it is worn -- `StarkGearLayout.BODY_SLOTS`, today only the IMPLANT at the
+  right forearm; more slots are more rows, the menu adds one slot per row), STATUS (live: Suit calling ON / OFF, Protocol Phoenix
+  ARMED / mm:ss / OFFLINE, Bound platforms, Suits ready to call, Hulkbuster Uplink CARRIED / NONE). The counts come from the server
+  (`StarkGear.StatusPayload` on opening and on every slot change; `StarkPlatformRegistry.countOwnedBy`). The side panels slide in over
+  0.3 s; the gold slot rim pulses; every line is wrapped or fitted.
+* **Text:** the I page / Guidebook lines that named the glasses now name the Micro-Repeaters (controls, screens, Phoenix, Sentry, remote
+  pilot, Mk VII / Mk VIII / Mk IX pages); the Micro-Repeaters guide, JEI page and tooltip say they call every suit and arm Phoenix.
+* **Tests:** new `StarkGearV0177GameTests` (only the implant fits the slot, old glasses / bracelets refunded in the pack, offhand and
+  slot, no recipe, kept out of JEI; nothing called and Phoenix offline without the implant; every suit callable with it; a Mk IV called
+  whole and worn; the Mk I called with it; the new screen's layout and text fit; the status rows follow the state). Removed
+  `StarkGlassesV0151GameTests`, `ColantotteBraceletsV0154GameTests`, `ColantotteBraceletsV0156GameTests`; the older call tests switched
+  to the shared helper; Mark 8 / Sentry / Mk VII-call / picker tests updated to the implant.
+* **Screenshots:** `docs/screenshots/v0177/stark_gear/` (GUI scale 2): `gear_opening` (panels sliding in), `gear_worn`, `gear_worn_turned`,
+  `gear_empty`.

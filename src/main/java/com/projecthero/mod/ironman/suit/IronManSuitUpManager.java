@@ -157,8 +157,7 @@ public final class IronManSuitUpManager {
 	 * -- the Mark 7 with the Colantotte Bracelets in the Stark Gear slot?
 	 */
 	public static boolean braceletSuitUp(net.minecraft.world.entity.player.Player player, IronManSuit suit) {
-		return suit != null && BRACELET_SUIT.equals(suit.id())
-				&& com.projecthero.mod.ironman.gear.StarkGear.hasBracelets(player);
+		return false; // v0.17.7 (user): the Colantotte Bracelets are gone -- the wrap-on is never chosen any more
 	}
 
 	/** v0.15.4: the suit-up type {@code suit} actually uses for this player right now (bracelets or its own). */

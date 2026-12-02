@@ -105,8 +105,7 @@ public final class IronManHud {
 			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
 			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
 			if (glasses && !wearingAnyIronMan(player)) {
-				String call = Component.translatable(com.projecthero.mod.ironman.gear.StarkGear.hasBracelets(player)
-						? "hud.projecthero.ironman.call_mark_7" : "hud.projecthero.ironman.call_armor",
+				String call = Component.translatable("hud.projecthero.ironman.call_armor",
 						ModKeyBindings.ABILITY_SLOTS[5].getTranslatedKeyMessage()).getString();
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);
 				y += 13;
