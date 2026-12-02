@@ -102,6 +102,7 @@ public final class TonyStarkState {
 	 * 0. Persistent + synced so the cooldown survives death / relog / dimension change / dropping armour
 	 * and the HUD can count it down.
 	 */
+	/** Retired with Protocol Phoenix (v0.17.7): still read / written so old saves load, never used. */
 	public long phoenixReadyAt;
 	/** Built-in air-tank charge of the worn suit, 0..1 (1 = full). Synced for the HUD air bar. */
 	public float suitAir = 1.0f;
@@ -125,21 +126,10 @@ public final class TonyStarkState {
 	public final Map<String, Float> hullMax = new HashMap<>();
 
 	// --- transient (not persisted): the in-progress suit-up / suit-down animation ---
-	/**
-	 * While &gt; the current game-time: Protocol Phoenix has fired and the player is in the incapacitated
-	 * "emergency suit inbound" state (invulnerable, blind, frozen in place) until the suit arrives or the
-	 * failsafe elapses. 0 otherwise. Server-authoritative; the client is driven purely by action-bar
-	 * messages so this does not need to be part of the synced codec.
-	 */
-	public transient long phoenixEmergencyUntil = 0L;
 	/** "changes 17": absolute game-time a Mark 2 altitude-ceiling freeze ends, or 0. */
 	public transient long ceilingFreezeUntil = 0L;
 	/** "changes 17": was the player above the altitude ceiling last tick (so the freeze only fires on entry). */
 	public transient boolean wasAboveCeiling = false;
-	/** "changes 17": the suit id Protocol Phoenix is bringing in, or "". */
-	public transient String phoenixSuitId = "";
-	/** "changes 17": where that suit is coming from (IronManSuitListPayload.SOURCE_*). */
-	public transient int phoenixSuitSource = 0;
 	/**
 	 * "changes 16": absolute game-time a Mark 7 supersonic-flight burst ends, or 0. Not saved; v0.14.16: synced through
 	 * {@link #SYNC_CODEC} -- the client's directional flight drives the burst.
@@ -245,9 +235,6 @@ public final class TonyStarkState {
 		c.supersonicUntil = supersonicUntil;
 		c.ceilingFreezeUntil = ceilingFreezeUntil;
 		c.wasAboveCeiling = wasAboveCeiling;
-		c.phoenixEmergencyUntil = phoenixEmergencyUntil;
-		c.phoenixSuitId = phoenixSuitId;
-		c.phoenixSuitSource = phoenixSuitSource;
 		c.transitionSuit = transitionSuit;
 		c.transitionTicks = transitionTicks;
 		c.transitionTotal = transitionTotal;

@@ -119,7 +119,7 @@ public final class CyborgSkins {
 		float spread = holo || !a.anything() ? 0f : Math.min(1f, a.spread() / CyborgRender.STEPS);
 		long key = holo
 				? 2L << 40 | (long) Math.round(a.holo() * STEPS_Q) << 8 | (a.building() ? 1 << 6 : 0) | shown
-				: 1L << 40 | (long) Math.round(spread * STEPS_Q) << 8 | (fleshShows ? 1 << 7 : 0) | shown;
+				: 1L << 40 | (long) Math.round(spread * STEPS_Q) << 8 | (fleshShows ? 1 << 7 : 0) | (a.rebuild() ? 1 << 6 : 0) | shown;
 		if (key != e.key || e.id == null) {
 			byte[] mode = new byte[64 * 64];
 			int[] tint = null;
@@ -138,7 +138,9 @@ public final class CyborgSkins {
 				int q = Math.round(spread * STEPS_Q);
 				byte under = fleshShows ? CyborgSkinComposite.FLESH : CyborgSkinComposite.PLAIN;
 				for (int b = 0; b < mode.length; b++) {
-					boolean on = q >= STEPS_Q || (q > 0 && CyborgRender.convertOrder(b & 63, b >> 6) <= spread);
+					// v0.17.7: the crude Mother Box builds him legs, arms, chest, head (CyborgRender.rebuildOrder)
+					float order = a.rebuild() ? CyborgRender.rebuildOrder(b & 63, b >> 6) : CyborgRender.convertOrder(b & 63, b >> 6);
+					boolean on = q >= STEPS_Q || (q > 0 && order <= spread);
 					mode[b] = on ? CyborgSkinComposite.CYBORG : under;
 				}
 			}

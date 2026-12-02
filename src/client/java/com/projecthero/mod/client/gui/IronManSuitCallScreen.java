@@ -72,15 +72,16 @@ public final class IronManSuitCallScreen extends Screen {
 		for (IronManSuitListPayload.Option o : options) {
 			// v0.15.1: without the Stark Glasses a platform suit can't be called -- shown, greyed, unpickable
 			boolean callable = o.source() != IronManSuitListPayload.SOURCE_PLATFORM || glassesOn(o.suitId());
-			if (repeatersOn() && repeaterCall(o.source()) && o.energyFrac() < repeaterCost(o.suitId(), o.distance()) - 1.0e-4f) {
+			if (repeatersOn() && repeaterCall(o.source()) && o.energyFrac() >= 0f && o.energyFrac() < repeaterCost(o.suitId(), o.distance()) - 1.0e-4f) {
 				callable = false; // v0.17.7 (user): not enough power to fly that far
 			}
 			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable));
 			listed.add(o.suitId());
 		}
-		// built suits the server could not reach: shown, greyed, unpickable
+		// built suits the server could not reach: shown, greyed, unpickable -- v0.17.7 (user): not in the Micro-Repeaters picker, which
+		// lists only what can be called
 		TonyStarkState state = state();
-		if (state != null) {
+		if (state != null && !repeatersOn()) {
 			for (String id : state.builtSuits) {
 				IronManSuit suit = IronManSuits.byId(id);
 				if (suit == null || listed.contains(id)) {

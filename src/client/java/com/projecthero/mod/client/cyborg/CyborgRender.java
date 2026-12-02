@@ -57,10 +57,14 @@ public final class CyborgRender {
 	 *               hologram); 1 = the whole hologram (he just looks like his old self: nothing of Cyborg is drawn)
 	 * @param building the hologram is building (the forehead projector is on); false while it drains away
 	 */
-	public record Anim(float spread, boolean fresh, float holo, boolean building) {
-		static final Anim NONE = new Anim(0f, false, 0f, false);
-		static final Anim FULL = new Anim(STEPS, false, 0f, false);
-		static final Anim HOLOGRAM = new Anim(STEPS, false, 1f, false);
+	public record Anim(float spread, boolean fresh, float holo, boolean building, boolean rebuild) {
+		static final Anim NONE = new Anim(0f, false, 0f, false, false);
+		static final Anim FULL = new Anim(STEPS, false, 0f, false, false);
+		static final Anim HOLOGRAM = new Anim(STEPS, false, 1f, false, false);
+
+		public Anim(float spread, boolean fresh, float holo, boolean building) {
+			this(spread, fresh, holo, building, false);
+		}
 
 		public boolean anything() {
 			return spread > 0f && holo < 1f;
@@ -89,6 +93,10 @@ public final class CyborgRender {
 			age = 0f;
 		}
 		boolean running = s.formChangeAt > 0L && age >= 0f;
+		if (s.animId == CyborgState.ANIM_REBUILD && running && age < CyborgConfig.CRUDE_BUILD_TICKS) {
+			// v0.17.7 revamp: the crude Mother Box building him -- legs, arms, chest, then the head ({@link #rebuildOrder})
+			return new Anim(STEPS * Mth.clamp(age / CyborgConfig.CRUDE_BUILD_TICKS, 0f, 1f), false, 0f, false, true);
+		}
 		if (s.combat && s.animId == CyborgState.ANIM_CONVERT && running && age < CyborgConfig.CONVERT_TICKS) {
 			// the Mother Box fusing: the parts spread out from the chest core a pixel at a time (v0.16.5: 5 s, no glow)
 			float t = Mth.clamp(age / CyborgConfig.CONVERT_TICKS, 0f, 1f);
@@ -256,6 +264,63 @@ public final class CyborgRender {
 	}
 
 	// ---------------------------------------------------------------- the Mother Box spread
+
+	/**
+	 * v0.17.7 revamp: when skin texel ({@code u}, {@code v}) turns Cyborg as the crude Mother Box rebuilds him, 0..1 -- the legs
+	 * first (hips down), then the arms (shoulders down), then the chest plates closing from the core, the head plate last.
+	 */
+	public static float rebuildOrder(int u, int v) {
+		float h = com.projecthero.mod.client.render.OverlayStrips.height(u, v);
+		if (h < 0f) {
+			return 2f;
+		}
+		int k = u * 374761393 ^ v * 668265263;
+		k = (k ^ (k >>> 13)) * 1274126177;
+		float jitter = ((k >>> 8) & 0xFFFF) / 65536f;
+		float lo, hi, local;
+		int part = part(u, v);
+		switch (part) {
+			case 3 -> { // legs: from the hips down
+				lo = 0f;
+				hi = CyborgConfig.BUILD_LEGS_END;
+				local = (h - 20f) / 12f;
+			}
+			case 2 -> { // arms: from the shoulders to the hands
+				lo = CyborgConfig.BUILD_LEGS_END;
+				hi = CyborgConfig.BUILD_ARMS_END;
+				local = (h - 8f) / 12f;
+			}
+			case 1 -> { // the chest plates close in from the core outward
+				lo = CyborgConfig.BUILD_ARMS_END;
+				hi = CyborgConfig.BUILD_CHEST_END;
+				local = Math.abs(h - CORE_HEIGHT) / 9f;
+			}
+			default -> { // the head plate, from the jaw up (the eye's light comes on once the whole of him is done)
+				lo = CyborgConfig.BUILD_CHEST_END;
+				hi = 0.99f;
+				local = (8f - h) / 8f;
+			}
+		}
+		return lo + (hi - lo) * Mth.clamp(local * 0.88f + jitter * 0.12f, 0f, 1f);
+	}
+
+	/** Which body part a 64x64 skin texel belongs to: 0 head, 1 body, 2 arms, 3 legs (both layers). */
+	public static int part(int u, int v) {
+		if (v < 16) {
+			return 0;
+		}
+		if (v < 48) {
+			if (u < 16) {
+				return 3; // right leg / trousers
+			}
+			if (u < 40) {
+				return 1; // body / jacket
+			}
+			return 2; // right arm / sleeve
+		}
+		// the bottom row: left trousers, left leg, left arm, left sleeve
+		return u < 32 ? 3 : 2;
+	}
 
 	/**
 	 * When skin texel ({@code u}, {@code v}) (64x64 coordinates) turns Cyborg in the conversion, 0..1: outward from the chest

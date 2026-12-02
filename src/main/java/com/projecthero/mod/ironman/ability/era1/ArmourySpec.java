@@ -181,7 +181,7 @@ public final class ArmourySpec {
 				60f, 0f, 0f, 0f));
 		// MARK 8 (mark_vii): mine, between the Mk 3 and the Mk 6 -- Mk 6's weapons.
 		put(new Spec("mark_vii", "im8",
-				13f, 15, 8f,
+				13f, 10, 8f, // repulsor 0.5 s (user: "for mark 6, 7, 8 and 9 lower repulsor blast cooldown to 0.5 seconds")
 				8f, s(8), 25f,
 				15f, s(4), 20f,
 				17f, s(6), 15f,
@@ -190,7 +190,7 @@ public final class ArmourySpec {
 				80f, 5f, 7f, 0f));
 		// MARK 6 (mark_2): user -- Shift+R 10 x 9, hold R 16 x2, Z 18 / 6 s, Shift+Z vented, 14 a damage tick.
 		put(new Spec("mark_2", "im6",
-				14f, 15, 8f,
+				14f, 10, 8f,
 				9f, s(8), 25f,
 				16f, s(3), 20f,
 				18f, s(6), 15f,
@@ -199,7 +199,7 @@ public final class ArmourySpec {
 				90f, 6f, 8f, 0f));
 		// MARK 9 (mark_9): mine, between the Mk 6 and the Mk 7 (the midpoints) -- the Mk 7's weapons minus the blades.
 		put(new Spec("mark_9", "im9",
-				15f, 15, 9f,
+				15f, 10, 9f,
 				10.5f, s(8), 28f,
 				17.5f, s(3), 22f,
 				19f, s(6), 16f,
@@ -208,7 +208,7 @@ public final class ArmourySpec {
 				110f, 7f, 9f, 14f));
 		// MARK 7 (mark_6, Silver Centurion): user -- Shift+R 10 x 12, hold R 19 x2, Z 20 / 6 s, Shift+Z vented, 17 a damage tick.
 		put(new Spec("mark_6", "im7",
-				17f, 15, 12f,
+				17f, 10, 12f,
 				12f, s(8), 30f,
 				19f, s(3), 24f,
 				20f, s(6), 18f,
@@ -326,7 +326,7 @@ public final class ArmourySpec {
 	public static final float BLADES_ENERGY_PER_SECOND = 1.5f;
 
 	/** Mk 2 Shift+R Repulsor Flash (mine; the Mk 2 has no barrage): a short blinding palm flash. */
-	public static final float FLASH_DAMAGE = 6f;
+	public static final float FLASH_DAMAGE = 12f; // v0.17.7 (user): "increase repulsor flash damage to 12 damage please"
 	public static final double FLASH_RANGE = 8.0;
 	public static final double FLASH_HALF_DEG = 40.0;
 	public static final int FLASH_BLIND_TICKS = 50;

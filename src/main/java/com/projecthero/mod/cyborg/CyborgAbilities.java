@@ -57,11 +57,11 @@ import net.minecraft.world.phys.Vec3;
  *
  * <pre>
  *   R (1)  Sonic Cannon (hold to charge)   Shift+R  Sonic Burst
- *   G (2)  Hydraulic Punch                 Shift+G  Arm Saw
+ *   G (2)  Hydraulic Punch                 Shift+G  Piston Slam
  *   X (3)  Jet Dash                        Shift+X  Grapple Claw
- *   Z (4)  Missile Barrage                 Shift+Z  Scan
- *   V (5)  Circuit Link (CyborgCircuit)    Shift+V  the Boom Tube menu (CyborgBoomTube)
- *   C (6)  Defense Matrix                  Shift+C  Self-Repair
+ *   Z (4)  Arm Laser (held)                Shift+Z  Missile Barrage
+ *   V (5)  the equipped arm tool           Shift + hold V  the Tool Wheel (CyborgTools)
+ *   C (6)  Defense Matrix (held)           Shift+C  Full Arsenal (the ultimate)
  * </pre>
  * Jet Flight is double-tap jump in the air (no key).
  */
@@ -79,6 +79,11 @@ public final class CyborgAbilities {
 	public static final String BOOM = "boom_tube";
 	public static final String MATRIX = "defense_matrix";
 	public static final String REPAIR = "self_repair";
+	/** v0.17.7 revamp. */
+	public static final String SLAM = "piston_slam";
+	public static final String LASER = "arm_laser";
+	public static final String ARSENAL = "full_arsenal";
+	public static final String TOOLS = "tool_wheel";
 
 	private static final class Dash {
 		final Vec3 dir;
@@ -131,10 +136,25 @@ public final class CyborgAbilities {
 		}
 	}
 
+	/** v0.17.7 revamp: a Piston Slam's shockwave ring, spreading out from where the fists hit. */
+	private static final class Slam {
+		final Vec3 at;
+		final long start;
+		final Set<Integer> hit = new HashSet<>();
+
+		Slam(Vec3 at, long start) {
+			this.at = at;
+			this.start = start;
+		}
+	}
+
+	/** v0.17.7 revamp: the Arm Laser held since this game time. */
+	private static final Map<UUID, Long> LASERS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Slam> SLAMS = new ConcurrentHashMap<>();
+	/** Full Arsenal's auto-fired missiles in the air. */
+	private static final Map<UUID, Barrage> ARSENAL_MISSILES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Dash> DASHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Pull> PULLS = new ConcurrentHashMap<>();
-	/** Self-Repair: game time the healing ends. */
-	private static final Map<UUID, Long> REPAIRS = new ConcurrentHashMap<>();
 	/** Conversion effect start times. */
 	private static final Map<UUID, Long> CONVERT_FX = new ConcurrentHashMap<>();
 	private static final Map<UUID, Barrage> BARRAGES = new ConcurrentHashMap<>();
@@ -147,10 +167,12 @@ public final class CyborgAbilities {
 	static void clearSessionState() {
 		DASHES.clear();
 		PULLS.clear();
-		REPAIRS.clear();
 		CONVERT_FX.clear();
 		BARRAGES.clear();
 		HOVER_GRANTED.clear();
+		LASERS.clear();
+		SLAMS.clear();
+		ARSENAL_MISSILES.clear();
 		CyborgCircuit.clearSessionState();
 	}
 
@@ -158,9 +180,11 @@ public final class CyborgAbilities {
 		UUID id = p.getUUID();
 		DASHES.remove(id);
 		PULLS.remove(id);
-		REPAIRS.remove(id);
 		CONVERT_FX.remove(id);
 		BARRAGES.remove(id);
+		LASERS.remove(id);
+		SLAMS.remove(id);
+		ARSENAL_MISSILES.remove(id);
 		CyborgCircuit.forget(id);
 	}
 
@@ -171,9 +195,12 @@ public final class CyborgAbilities {
 			case DASH -> DASHES.containsKey(u);
 			case GRAPPLE -> PULLS.containsKey(u);
 			case HOVER -> Cyborg.state(p).hovering;
-			case REPAIR -> REPAIRS.containsKey(u);
+			case REPAIR -> !Cyborg.inCombat(p) && p.getHealth() < p.getMaxHealth(); // v0.17.7: passive
 			case MATRIX -> Cyborg.matrixUp(p);
-			case SAW -> Cyborg.state(p).fx.sawUntil > p.level().getGameTime();
+			case SAW -> CyborgTools.out(p, CyborgTools.SAW);
+			case LASER -> LASERS.containsKey(u);
+			case SLAM -> SLAMS.containsKey(u);
+			case ARSENAL -> Cyborg.arsenal(p);
 			case MISSILES -> BARRAGES.containsKey(u);
 			case LINK -> CyborgCircuit.holding(p);
 			default -> false;
@@ -303,8 +330,9 @@ public final class CyborgAbilities {
 		if (Cyborg.state(p).chargeStart != 0L || !begin(p, CANNON, 0f)) {
 			return;
 		}
-		if (Cyborg.core(p) + 1.0e-3f < CyborgConfig.CANNON_COST) {
-			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.CANNON_COST, (int) Math.floor(Cyborg.core(p)));
+		if (Cyborg.core(p) + 1.0e-3f < CyborgConfig.CANNON_QUICK_COST) {
+			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.CANNON_QUICK_COST,
+					(int) Math.floor(Cyborg.core(p)));
 			return;
 		}
 		long now = p.level().getGameTime();
@@ -313,32 +341,40 @@ public final class CyborgAbilities {
 		n.animId = CyborgState.ANIM_CANNON;
 		n.animStart = now;
 		Cyborg.save(p, n);
-		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.8f);
+		// v0.17.7 (user: "change sonic cannon sound effect to be less annoying"): a soft low click as the blaster wakes
+		sound(p, SoundEvents.BEACON_POWER_SELECT, CyborgConfig.CANNON_SOUND_VOLUME * 0.6f, 0.8f);
 	}
 
-	/** Released: the beam fires with whatever charge built up. */
+	/**
+	 * Released. v0.17.7 revamp (user: "tap = quick blast, hold = charged beam"): let go within {@link CyborgConfig#CANNON_TAP_TICKS}
+	 * and it is a quick blast; held longer, the beam fires with the charge built up -- a full charge is the charged beam, wider,
+	 * harder and drawn (and clashing) for {@link CyborgConfig#CANNON_BEAM_TICKS}.
+	 */
 	public static void fireCannon(ServerPlayer p) {
 		CyborgState s = Cyborg.state(p);
 		if (s.chargeStart == 0L) {
 			return;
 		}
 		long now = p.level().getGameTime();
-		float charge = Math.min(1f, (now - s.chargeStart) / (float) CyborgConfig.CANNON_CHARGE_TICKS);
+		long held = now - s.chargeStart;
+		boolean quick = held < CyborgConfig.CANNON_TAP_TICKS;
+		float charge = quick ? 0f : Math.min(1f, held / (float) CyborgConfig.CANNON_CHARGE_TICKS);
 		CyborgState n = s.copy();
 		n.chargeStart = 0L;
 		Cyborg.save(p, n);
-		if (!Cyborg.combat(p) || !Cyborg.spendCore(p, CyborgConfig.CANNON_COST)) {
+		if (!Cyborg.combat(p) || !Cyborg.spendCore(p, quick ? CyborgConfig.CANNON_QUICK_COST : CyborgConfig.CANNON_COST)) {
 			return;
 		}
 		cooldown(p, CANNON, CyborgConfig.CANNON_COOLDOWN);
 		LivingEntity[] hit = new LivingEntity[1];
 		Vec3 end = CyborgCombat.ray(p, CyborgConfig.CANNON_RANGE, 0.4 + 0.4 * charge, hit);
-		float dmg = CyborgConfig.CANNON_MIN_DAMAGE + (CyborgConfig.CANNON_MAX_DAMAGE - CyborgConfig.CANNON_MIN_DAMAGE) * charge;
-		if (hit[0] != null) {
+		float dmg = quick ? CyborgConfig.CANNON_QUICK_DAMAGE
+				: CyborgConfig.CANNON_MIN_DAMAGE + (CyborgConfig.CANNON_CHARGED_DAMAGE - CyborgConfig.CANNON_MIN_DAMAGE) * charge;
+		if (hit[0] != null && !com.projecthero.mod.beamclash.BeamClash.locked(p)) {
 			CyborgCombat.strike(p, hit[0], p.position(), dmg, 0.6 + 1.4 * charge, 0.2 + 0.3 * charge);
 		}
 		CyborgState b = Cyborg.state(p).copy();
-		b.fx.beamUntil = now + 6;
+		b.fx.beamUntil = now + (quick ? 3 : 4 + Math.round(charge * (CyborgConfig.CANNON_BEAM_TICKS - 4)));
 		b.fx.beamEnd = List.of(end.x, end.y, end.z);
 		b.animId = CyborgState.ANIM_CANNON;
 		b.animStart = now - CyborgConfig.CANNON_CHARGE_TICKS; // straight into the recoil part of the pose
@@ -346,7 +382,12 @@ public final class CyborgAbilities {
 		ServerLevel level = level(p);
 		level.sendParticles(Cyborg.BLUE_BIG, end.x, end.y, end.z, 12 + (int) (charge * 20), 0.3, 0.3, 0.3, 0.0);
 		level.sendParticles(ParticleTypes.SONIC_BOOM, end.x, end.y, end.z, 1, 0, 0, 0, 0);
-		sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.5f + 0.5f * charge, 1.6f - 0.4f * charge);
+		// v0.17.7 (user): a short punchy thump instead of the shrill warden boom; the charged beam adds a low rumble under it
+		sound(p, quick ? SoundEvents.FIREWORK_ROCKET_BLAST : SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, CyborgConfig.CANNON_SOUND_VOLUME,
+				quick ? 0.8f : 0.6f - 0.1f * charge);
+		if (!quick) {
+			sound(p, SoundEvents.WARDEN_SONIC_BOOM, CyborgConfig.CANNON_SOUND_VOLUME * 0.25f * charge, 0.5f);
+		}
 	}
 
 	private static void tickCharge(ServerPlayer p, CyborgState s, long now) {
@@ -361,8 +402,10 @@ public final class CyborgAbilities {
 			Vec3 h = hand(p);
 			level(p).sendParticles(Cyborg.BLUE, h.x, h.y, h.z, 2 + (int) Math.min(6, age / 5), 0.08, 0.08, 0.08, 0.0);
 		}
-		if (age == CyborgConfig.CANNON_CHARGE_TICKS) {
-			sound(p, SoundEvents.BEACON_ACTIVATE, 0.6f, 2.0f);
+		// v0.17.7 (user): a gentle hum rising in pitch while it charges (no shrill chime at full charge), then quiet while held
+		if (age >= CyborgConfig.CANNON_TAP_TICKS && age <= CyborgConfig.CANNON_CHARGE_TICKS && age % 8 == 0) {
+			float t = Math.min(1f, age / (float) CyborgConfig.CANNON_CHARGE_TICKS);
+			sound(p, SoundEvents.BEACON_AMBIENT, CyborgConfig.CANNON_SOUND_VOLUME * 0.7f, 0.7f + 0.5f * t);
 		}
 	}
 
@@ -388,7 +431,9 @@ public final class CyborgAbilities {
 			level.sendParticles(Cyborg.BLUE, c.x, c.y, c.z, 4 + i * 2, i * 0.12, i * 0.12, i * 0.12, 0.0);
 		}
 		level.sendParticles(ParticleTypes.SONIC_BOOM, eye.x + look.x * 2, eye.y + look.y * 2, eye.z + look.z * 2, 1, 0, 0, 0, 0);
-		sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.2f);
+		// v0.17.7 (user): softer -- a deep thump with a low rumble under it
+		sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, CyborgConfig.CANNON_SOUND_VOLUME, 0.5f);
+		sound(p, SoundEvents.WARDEN_SONIC_BOOM, CyborgConfig.CANNON_SOUND_VOLUME * 0.3f, 0.5f);
 	}
 
 	// ================================================================ G: Hydraulic Punch
@@ -569,12 +614,43 @@ public final class CyborgAbilities {
 		sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.8f, 1.4f);
 	}
 
+	/**
+	 * v0.17.7 (user: "make it so that player can boost fly by double pressing ctrl while sprint flying"): the Flight Boost, 50 b/s,
+	 * on until the sprint flight ends ({@link #tickHover}). The client sends it on the double tap; this re-checks.
+	 */
+	public static boolean requestBoost(ServerPlayer p) {
+		CyborgState s = Cyborg.state(p);
+		if (!s.hasPower || !s.hovering || s.kit.boost || !p.isSprinting() || Cyborg.changing(p)) {
+			return false;
+		}
+		CyborgState n = s.copy();
+		n.kit.boost = true;
+		Cyborg.save(p, n);
+		ServerLevel level = level(p);
+		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
+		level.sendParticles(ParticleTypes.FLASH, back.x, back.y, back.z, 1, 0, 0, 0, 0);
+		level.sendParticles(Cyborg.BLUE_BIG, back.x, back.y, back.z, 16, 0.3, 0.3, 0.3, 0.0);
+		sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f, 0.7f);
+		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.6f);
+		return true;
+	}
+
+	private static void endBoost(ServerPlayer p) {
+		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
+		if (s != null && s.kit.boost) {
+			CyborgState n = s.copy();
+			n.kit.boost = false;
+			Cyborg.save(p, n);
+		}
+	}
+
 	/** Ends the hover and gives back exactly the flight it lent (creative / other powers keep theirs). */
 	public static void stopHover(ServerPlayer p) {
 		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
 		if (s != null && s.hovering) {
 			CyborgState n = s.copy();
 			n.hovering = false;
+			n.kit.boost = false; // v0.17.7: the boost ends with the flight
 			n.fx.jetChange = p.level().getGameTime();
 			Cyborg.save(p, n);
 		}
@@ -606,6 +682,10 @@ public final class CyborgAbilities {
 			p.getAbilities().flying = true;
 			p.onUpdateAbilities();
 		}
+		if (Cyborg.state(p).kit.boost && !p.isSprinting()) {
+			endBoost(p); // v0.17.7: the boost ends when the sprint flight does
+			sound(p, SoundEvents.BEACON_DEACTIVATE, 0.3f, 1.6f);
+		}
 		p.resetFallDistance();
 		if (now % 3 == 0) {
 			// sparks off the energy jets (the jets themselves are drawn client-side)
@@ -621,20 +701,9 @@ public final class CyborgAbilities {
 	// v0.16.5 (user: "give Shift+G another move"): a buzzsaw builds on his forearm for 8 s -- +10 melee on top of his +9,
 	// and every hit with it knocks a raised shield aside (CyborgDamage). The disc is client-side (CyborgTech).
 
+	/** v0.17.7 revamp: the Arm Saw is a tool on the wheel now (gametests: equip it and put it out). */
 	public static void saw(ServerPlayer p) {
-		if (Cyborg.state(p).fx.sawUntil > p.level().getGameTime() || !begin(p, SAW, CyborgConfig.SAW_COST)) {
-			return;
-		}
-		cooldown(p, SAW, CyborgConfig.SAW_COOLDOWN);
-		long now = p.level().getGameTime();
-		CyborgState n = Cyborg.state(p).copy();
-		n.fx.sawUntil = now + CyborgConfig.SAW_TICKS;
-		n.animId = CyborgState.ANIM_SAW;
-		n.animStart = now;
-		Cyborg.save(p, n);
-		Cyborg.reconcile(p);
-		sound(p, SoundEvents.GRINDSTONE_USE, 1.0f, 1.4f);
-		sound(p, SoundEvents.PISTON_EXTEND, 0.8f, 1.6f);
+		CyborgTools.reform(p, CyborgTools.SAW, true);
 	}
 
 	private static void tickSaw(ServerPlayer p, CyborgState s, long now) {
@@ -682,17 +751,25 @@ public final class CyborgAbilities {
 
 	/** The launcher on the shoulder opposite his cannon arm. */
 	private static Vec3 launcher(ServerPlayer p) {
+		return launcher(p, p.getMainArm() != net.minecraft.world.entity.HumanoidArm.RIGHT);
+	}
+
+	/** A shoulder launcher: {@code right} = his right shoulder. */
+	private static Vec3 launcher(ServerPlayer p, boolean right) {
 		Vec3 look = p.getLookAngle();
-		Vec3 right = look.cross(new Vec3(0, 1, 0));
-		right = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.normalize();
-		double side = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? -1.0 : 1.0;
-		return p.position().add(0, 1.75, 0).add(right.scale(0.35 * side)).subtract(look.scale(0.1));
+		Vec3 r = look.cross(new Vec3(0, 1, 0));
+		r = r.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : r.normalize();
+		return p.position().add(0, 1.75, 0).add(r.scale(0.35 * (right ? 1.0 : -1.0))).subtract(look.scale(0.1));
 	}
 
 	private static void tickBarrage(ServerPlayer p, Barrage b, long now) {
+		tickBarrage(p, b, now, BARRAGES, true);
+	}
+
+	private static void tickBarrage(ServerPlayer p, Barrage b, long now, Map<UUID, Barrage> home, boolean endWhenEmpty) {
 		ServerLevel level = level(p);
 		if (!p.isAlive()) {
-			BARRAGES.remove(p.getUUID());
+			home.remove(p.getUUID());
 			return;
 		}
 		if (b.left > 0 && now >= b.next) {
@@ -756,8 +833,8 @@ public final class CyborgAbilities {
 				m.pos = next;
 			}
 		}
-		if (b.left <= 0 && b.live.isEmpty()) {
-			BARRAGES.remove(p.getUUID());
+		if (endWhenEmpty && b.left <= 0 && b.live.isEmpty()) {
+			home.remove(p.getUUID());
 		}
 	}
 
@@ -867,47 +944,227 @@ public final class CyborgAbilities {
 		sound(p, SoundEvents.BEACON_DEACTIVATE, 0.6f, 1.8f);
 	}
 
-	public static void repair(ServerPlayer p) {
-		if (REPAIRS.containsKey(p.getUUID())) {
+	// ================================================================ v0.17.7 revamp: Shift+G Piston Slam
+	//
+	// Both fists come down on pistons: a shockwave ring spreads over the ground to SLAM_RADIUS, hitting each creature once as it passes
+	// (and throwing it up).
+
+	public static void slam(ServerPlayer p) {
+		if (SLAMS.containsKey(p.getUUID()) || !begin(p, SLAM, CyborgConfig.SLAM_COST)) {
 			return;
 		}
-		if (!p.getAbilities().instabuild && p.getInventory().countItem(Items.IRON_INGOT) < CyborgConfig.REPAIR_IRON) {
-			if (Cyborg.canAct(p)) {
-				Cyborg.say(p, "message.projecthero.cyborg.need_iron", ChatFormatting.GRAY, CyborgConfig.REPAIR_IRON);
-			}
-			return;
-		}
-		if (!begin(p, REPAIR, 0f)) {
-			return;
-		}
-		if (!p.getAbilities().instabuild) {
-			int left = CyborgConfig.REPAIR_IRON;
-			for (int i = 0; i < p.getInventory().getContainerSize() && left > 0; i++) {
-				ItemStack st = p.getInventory().getItem(i);
-				if (st.is(Items.IRON_INGOT)) {
-					int take = Math.min(left, st.getCount());
-					st.shrink(take);
-					left -= take;
-				}
-			}
-		}
-		cooldown(p, REPAIR, CyborgConfig.REPAIR_COOLDOWN);
-		Cyborg.setAnim(p, CyborgState.ANIM_REPAIR);
-		REPAIRS.put(p.getUUID(), p.level().getGameTime() + CyborgConfig.REPAIR_TICKS);
-		sound(p, SoundEvents.ANVIL_USE, 0.6f, 1.6f);
+		cooldown(p, SLAM, CyborgConfig.SLAM_COOLDOWN);
+		Cyborg.setAnim(p, CyborgState.ANIM_SLAM);
+		SLAMS.put(p.getUUID(), new Slam(p.position(), p.level().getGameTime()));
+		sound(p, SoundEvents.PISTON_EXTEND, 1.2f, 0.5f);
 	}
 
-	private static void tickRepair(ServerPlayer p, long until, long now) {
-		if (now >= until || !p.isAlive()) {
-			REPAIRS.remove(p.getUUID());
+	private static void tickSlam(ServerPlayer p, Slam sl, long now) {
+		long age = now - sl.start;
+		// the fists land on tick 4
+		if (age < 4) {
 			return;
 		}
-		if (now % 10 == 0) {
-			p.heal(CyborgConfig.REPAIR_HEAL / (CyborgConfig.REPAIR_TICKS / 10f));
-			level(p).sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0, p.getZ(), 6, 0.3, 0.5, 0.3, 0.1);
-			level(p).sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1.2, p.getZ(), 2, 0.3, 0.4, 0.3, 0.0);
-			sound(p, SoundEvents.ANVIL_PLACE, 0.15f, 2.0f);
+		ServerLevel level = level(p);
+		if (age == 4) {
+			level.sendParticles(ParticleTypes.EXPLOSION, sl.at.x, sl.at.y + 0.2, sl.at.z, 2, 0.4, 0.1, 0.4, 0.0);
+			level.playSound(null, sl.at.x, sl.at.y, sl.at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.2f, 0.5f);
+			level.playSound(null, sl.at.x, sl.at.y, sl.at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 0.6f);
 		}
+		double r = Math.min(CyborgConfig.SLAM_RADIUS, (age - 4) * CyborgConfig.SLAM_RING_SPEED + 0.5);
+		BlockState ground = level.getBlockState(BlockPos.containing(sl.at.x, sl.at.y - 0.5, sl.at.z));
+		net.minecraft.core.particles.ParticleOptions dust = ground.isAir() ? ParticleTypes.CLOUD
+				: new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground);
+		int n = (int) (r * 7) + 6;
+		for (int i = 0; i < n; i++) {
+			double a = Math.PI * 2 * i / n;
+			double x = sl.at.x + Math.cos(a) * r, z = sl.at.z + Math.sin(a) * r;
+			level.sendParticles(dust, x, sl.at.y + 0.1, z, 1, 0.05, 0.05, 0.05, 0.1);
+			if (i % 2 == 0) {
+				level.sendParticles(Cyborg.BLUE, x, sl.at.y + 0.25, z, 1, 0.02, 0.05, 0.02, 0.0);
+			}
+		}
+		for (LivingEntity e : CyborgCombat.within(p, sl.at, r + 0.6, e -> CyborgCombat.isTarget(p, e) && e.getY() - sl.at.y < 1.5)) {
+			if (sl.hit.add(e.getId())) {
+				CyborgCombat.strike(p, e, sl.at, CyborgConfig.SLAM_DAMAGE, 1.1, 0.55);
+			}
+		}
+		if (r >= CyborgConfig.SLAM_RADIUS) {
+			SLAMS.remove(p.getUUID());
+		}
+	}
+
+	// ================================================================ v0.17.7 revamp: Z Arm Laser (held)
+	//
+	// A red cutting laser from the forearm while Z is held: LASER_DAMAGE every LASER_HIT_INTERVAL ticks to the first creature on it, a
+	// short burn, Power Core a second; it reports to BeamClash every tick it is live (and does nothing while locked in a clash).
+
+	public static void startLaser(ServerPlayer p) {
+		if (LASERS.containsKey(p.getUUID()) || !begin(p, LASER, 0f)) {
+			return;
+		}
+		if (Cyborg.core(p) < CyborgConfig.LASER_COST_PER_SECOND / 4f) {
+			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.LASER_COST_PER_SECOND,
+					(int) Math.floor(Cyborg.core(p)));
+			return;
+		}
+		long now = p.level().getGameTime();
+		LASERS.put(p.getUUID(), now);
+		CyborgState n = Cyborg.state(p).copy();
+		n.animId = CyborgState.ANIM_LASER;
+		n.animStart = now;
+		n.kit.laserUntil = now + 2;
+		Cyborg.save(p, n);
+		sound(p, SoundEvents.BEACON_ACTIVATE, 0.7f, 2.0f);
+	}
+
+	public static void stopLaser(ServerPlayer p) {
+		if (LASERS.remove(p.getUUID()) == null) {
+			return;
+		}
+		CyborgState n = Cyborg.state(p).copy();
+		n.kit.laserUntil = 0L;
+		n.abilityReadyAt.put(LASER, p.level().getGameTime() + CyborgConfig.LASER_COOLDOWN);
+		if (n.animId == CyborgState.ANIM_LASER) {
+			n.animId = CyborgState.ANIM_NONE;
+		}
+		Cyborg.save(p, n);
+		sound(p, SoundEvents.BEACON_DEACTIVATE, 0.5f, 2.0f);
+	}
+
+	private static void tickLaser(ServerPlayer p, long start, long now) {
+		long age = now - start;
+		if (!p.isAlive() || !Cyborg.combat(p) || Cyborg.hologram(p) || age > CyborgConfig.LASER_MAX_TICKS) {
+			stopLaser(p);
+			return;
+		}
+		boolean locked = com.projecthero.mod.beamclash.BeamClash.locked(p);
+		if (!locked && now % 5 == 0 && !Cyborg.spendCore(p, CyborgConfig.LASER_COST_PER_SECOND / 4f)) {
+			Cyborg.say(p, "message.projecthero.cyborg.core_empty", ChatFormatting.AQUA);
+			stopLaser(p);
+			return;
+		}
+		LivingEntity[] hit = new LivingEntity[1];
+		Vec3 end = CyborgCombat.ray(p, CyborgConfig.LASER_RANGE, 0.15, hit);
+		Vec3 from = hand(p);
+		com.projecthero.mod.beamclash.BeamClash.report(p, from, p.getLookAngle(), CyborgConfig.LASER_RANGE, 1f, CyborgConfig.LASER_RGB);
+		CyborgState n = Cyborg.state(p).copy();
+		n.kit.laserUntil = now + 2;
+		n.kit.laserEnd = List.of(end.x, end.y, end.z);
+		Cyborg.save(p, n);
+		ServerLevel level = level(p);
+		if (!locked && hit[0] != null && age % CyborgConfig.LASER_HIT_INTERVAL == 0) {
+			if (CyborgCombat.strike(p, hit[0], from, CyborgConfig.laserDamage(), 0.0, 0.0)) {
+				hit[0].igniteForSeconds(CyborgConfig.LASER_FIRE_SECONDS);
+			}
+		}
+		if (now % 2 == 0) {
+			level.sendParticles(ParticleTypes.SMALL_FLAME, end.x, end.y, end.z, 1, 0.05, 0.05, 0.05, 0.01);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 2, 0.05, 0.05, 0.05, 0.1);
+		}
+		if (age % 10 == 0) {
+			sound(p, SoundEvents.BEACON_AMBIENT, 0.6f, 2.0f);
+		}
+	}
+
+	// ================================================================ v0.17.7 revamp: Shift+C Full Arsenal (the ultimate)
+	//
+	// Needs a FULL Power Core and drains it: for ARSENAL_TICKS every weapon deploys (both arm cannons, both shoulder launchers -- drawn
+	// client-side), his damage is x ARSENAL_DAMAGE_MULT, and missiles auto-fire at nearby hostiles; then it ends in a huge sonic nova.
+
+	public static boolean arsenal(ServerPlayer p) {
+		if (Cyborg.arsenal(p)) {
+			return false;
+		}
+		if (Cyborg.core(p) + 1.0e-3f < CyborgConfig.CORE_MAX) {
+			if (Cyborg.canAct(p)) {
+				Cyborg.say(p, "message.projecthero.cyborg.arsenal_needs_full", ChatFormatting.AQUA, (int) Math.floor(Cyborg.core(p)));
+			}
+			return false;
+		}
+		if (!begin(p, ARSENAL, CyborgConfig.CORE_MAX)) {
+			return false;
+		}
+		long now = p.level().getGameTime();
+		CyborgState n = Cyborg.state(p).copy();
+		n.core = 0f;
+		n.kit.arsenalStart = now;
+		n.kit.arsenalUntil = now + CyborgConfig.ARSENAL_TICKS;
+		n.animId = CyborgState.ANIM_ARSENAL;
+		n.animStart = now;
+		Cyborg.save(p, n);
+		Cyborg.reconcile(p);
+		ARSENAL_MISSILES.put(p.getUUID(), new Barrage(now, new ArrayList<>()));
+		ServerLevel level = level(p);
+		level.sendParticles(Cyborg.BLUE_BIG, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.6, 0.9, 0.6, 0.0);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.3);
+		sound(p, SoundEvents.BEACON_ACTIVATE, 1.4f, 0.6f);
+		sound(p, SoundEvents.PISTON_EXTEND, 1.0f, 0.5f);
+		sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1.2f, 0.7f);
+		Cyborg.say(p, "message.projecthero.cyborg.arsenal_on", ChatFormatting.AQUA);
+		return true;
+	}
+
+	private static void tickArsenal(ServerPlayer p, CyborgState s, long now) {
+		Barrage b = ARSENAL_MISSILES.computeIfAbsent(p.getUUID(), k -> new Barrage(now, new ArrayList<>()));
+		if (s.kit.arsenalUntil > now) {
+			// missiles from both shoulders at the nearest hostiles
+			if ((now - s.kit.arsenalStart) % CyborgConfig.ARSENAL_MISSILE_INTERVAL == 5) {
+				List<LivingEntity> near = CyborgCombat.within(p, p.position(), CyborgConfig.ARSENAL_MISSILE_RANGE,
+						e -> CyborgCombat.isHostile(p, e) && e.isAlive() && p.hasLineOfSight(e));
+				near.sort((x, y) -> Double.compare(x.distanceToSqr(p), y.distanceToSqr(p)));
+				for (int side = 0; side < 2 && !near.isEmpty(); side++) {
+					LivingEntity t = near.get(side % near.size());
+					Vec3 l = launcher(p, side == 0);
+					Vec3 vel = t.position().add(0, t.getBbHeight() * 0.5, 0).subtract(l).normalize().scale(0.4).add(0, 0.45, 0);
+					b.live.add(new Missile(l, vel, t.getId(), now));
+					level(p).playSound(null, l.x, l.y, l.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.5f, 1.5f);
+				}
+			}
+			if ((now - s.kit.arsenalStart) % 20 == 0) {
+				sound(p, SoundEvents.BEACON_AMBIENT, 0.8f, 0.8f + 0.6f * (now - s.kit.arsenalStart) / CyborgConfig.ARSENAL_TICKS);
+			}
+			b.left = 0;
+			tickBarrage(p, b, now, ARSENAL_MISSILES, false);
+			return;
+		}
+		// it ends: the sonic nova
+		CyborgState n = s.copy();
+		n.kit.arsenalUntil = 0L;
+		n.kit.arsenalStart = 0L;
+		n.animId = CyborgState.ANIM_NOVA;
+		n.animStart = now;
+		n.abilityReadyAt.put(ARSENAL, now + CyborgConfig.ARSENAL_COOLDOWN);
+		Cyborg.save(p, n);
+		Cyborg.reconcile(p);
+		ARSENAL_MISSILES.remove(p.getUUID());
+		nova(p);
+	}
+
+	/** Full Arsenal's finish: a huge sonic nova round him. */
+	static void nova(ServerPlayer p) {
+		ServerLevel level = level(p);
+		Vec3 c = p.position().add(0, 1.0, 0);
+		for (LivingEntity e : CyborgCombat.within(p, c, CyborgConfig.NOVA_RADIUS, e -> CyborgCombat.isTarget(p, e))) {
+			double d = e.position().distanceTo(p.position());
+			float scale = (float) Math.max(0.4, 1.0 - d / (CyborgConfig.NOVA_RADIUS + 2.0));
+			CyborgCombat.strike(p, e, p.position(), CyborgConfig.NOVA_DAMAGE * scale, 2.6 * scale, 0.6 * scale);
+		}
+		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		for (int ring = 1; ring <= 5; ring++) {
+			double r = CyborgConfig.NOVA_RADIUS * ring / 5.0;
+			int n = 18 + ring * 10;
+			for (int i = 0; i < n; i++) {
+				double a = Math.PI * 2 * i / n;
+				level.sendParticles(Cyborg.BLUE_BIG, c.x + Math.cos(a) * r, c.y - 0.6 + ring * 0.1, c.z + Math.sin(a) * r, 1, 0.05, 0.1, 0.05, 0.0);
+			}
+			level.sendParticles(ParticleTypes.SONIC_BOOM, c.x + r * 0.7, c.y, c.z, 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.SONIC_BOOM, c.x - r * 0.7, c.y, c.z, 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z + r * 0.7, 1, 0, 0, 0, 0);
+			level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z - r * 0.7, 1, 0, 0, 0, 0);
+		}
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.5f, 0.6f);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5f, 0.7f);
 	}
 
 	// ================================================================ tick
@@ -916,7 +1173,7 @@ public final class CyborgAbilities {
 		UUID u = p.getUUID();
 		long now = p.level().getGameTime();
 		Long fx = CONVERT_FX.get(u);
-		if (fx == null && Cyborg.changing(p)) {
+		if (fx == null && Cyborg.changing(p) && Cyborg.state(p).animId == CyborgState.ANIM_CONVERT) { // v0.17.7: not the crude box rebuild
 			fx = Cyborg.state(p).formChangeAt; // after a relog / restart: the fusion carries on where it was
 			CONVERT_FX.put(u, fx);
 		}
@@ -938,13 +1195,25 @@ public final class CyborgAbilities {
 		if (pull != null) {
 			tickPull(p, pull, now);
 		}
-		Long rep = REPAIRS.get(u);
-		if (rep != null) {
-			tickRepair(p, rep, now);
-		}
 		if (s.fx.sawUntil != 0L) {
-			tickSaw(p, Cyborg.state(p), now);
+			tickSaw(p, Cyborg.state(p), now); // an old save's timed saw runs out
 		}
+		Long laser = LASERS.get(u);
+		if (laser != null) {
+			tickLaser(p, laser, now);
+		} else if (s.kit.laserUntil != 0L && s.kit.laserUntil <= now) {
+			CyborgState n = Cyborg.state(p).copy();
+			n.kit.laserUntil = 0L;
+			Cyborg.save(p, n);
+		}
+		Slam sl = SLAMS.get(u);
+		if (sl != null) {
+			tickSlam(p, sl, now);
+		}
+		if (s.kit.arsenalUntil != 0L) {
+			tickArsenal(p, Cyborg.state(p), now);
+		}
+		CyborgTools.tick(p, Cyborg.state(p), now);
 		Barrage b = BARRAGES.get(u);
 		if (b != null) {
 			tickBarrage(p, b, now);

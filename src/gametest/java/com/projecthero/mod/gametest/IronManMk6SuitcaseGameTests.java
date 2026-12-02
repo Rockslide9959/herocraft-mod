@@ -143,8 +143,8 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 			h.assertTrue(IronManComicKit.byId(old) == null, "old move gone: " + old);
 		}
 		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(MK6);
-		h.assertTrue(spec.repulsor() == 14f && spec.repulsorCooldown() == 15 && IronManComicKit.energyCost("im6_repulsor") == spec.repulsorEnergy(),
-				"Repulsor 14, cd 0.75 s, its energy from the spec");
+		h.assertTrue(spec.repulsor() == 14f && spec.repulsorCooldown() == 10 && IronManComicKit.energyCost("im6_repulsor") == spec.repulsorEnergy(),
+				"Repulsor 14, cd 0.5 s, its energy from the spec");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_DAMAGE == 18f && IronManComicKit.byId(com.projecthero.mod.ironman.ability.era1.ArmouryMelee.HAYMAKER_ID).cooldownTicks() == 40, "Haymaker 18, cd 2 s");
 		h.assertTrue(EraTwoMk6Moves.SLICE_DAMAGE == 20f && EraTwoMk6Moves.SLICE_RADIUS == 6.0 && EraTwoMk6Moves.SLICE_ARC_DEG == 120.0
 				&& IronManComicKit.byId(EraTwoMk6Moves.SLICE_ID).cooldownTicks() == 120, "Laser Slice 20, 120 degrees within 6, cd 6 s");
@@ -159,7 +159,7 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 
 	// ================================================================== no cooldowns: energy
 
-	/** v0.17.7 (user) the unified kit: R = im6_repulsor -- a tap is one 14 Repulsor Blast, 0.75 s cooldown, its energy a shot. */
+	/** v0.17.7 (user) the unified kit: R = im6_repulsor -- a tap is one 14 Repulsor Blast, 0.5 s cooldown, its energy a shot. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_2", timeoutTicks = 60)
 	public void repulsorHasACooldownAndDrainsEnergy(GameTestHelper h) {
 		ServerPlayer p = tony(h);

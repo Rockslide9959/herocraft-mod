@@ -420,6 +420,7 @@ public class IronManSentryEntity extends Entity {
 		s.setOpen(true);
 		s.setPhase(PHASE_EJECT);
 		level.addFreshEntity(s);
+		s.recordPosition(level); // v0.17.7: recallable by the Micro-Repeaters from the moment it stands
 		TonyStark.setActiveSuit(player, "");
 		player.inventoryMenu.broadcastChanges();
 		IronManSounds.play(s, IronManSounds.RELEASE, 0.9f, 0.9f);
@@ -1079,6 +1080,9 @@ public class IronManSentryEntity extends Entity {
 				discard();
 			}
 			return;
+		}
+		if (tickCount % 20 == 1) {
+			recordPosition(level); // v0.17.7 (user): the Micro-Repeaters can recall it even once its chunk unloads
 		}
 		if (pieceCount() == 0) {
 			discard();
@@ -2767,10 +2771,27 @@ public class IronManSentryEntity extends Entity {
 		super.kill();
 	}
 
+	/** v0.17.7: write this sentry's last known place to {@link com.projecthero.mod.ironman.data.StarkSentryRegistry}. */
+	public void recordPosition(ServerLevel level) {
+		if (ownerId != null && pieceCount() > 0 && level.getServer() != null) {
+			com.projecthero.mod.ironman.data.StarkSentryRegistry.get(level.getServer()).put(getUUID(), ownerId, suitId(), level.dimension(),
+					blockPosition(), level.getGameTime());
+		}
+	}
+
 	@Override
 	public void remove(RemovalReason reason) {
 		if (!level().isClientSide() && reason.shouldDestroy()) {
 			clearLight();
+		}
+		if (!level().isClientSide() && level() instanceof ServerLevel sl && sl.getServer() != null) {
+			// v0.17.7: really gone (killed / discarded: crated, stepped into, called back) -> out of the registry; unloaded with its
+			// chunk -> its last place is kept (written now) so it can still be recalled
+			if (reason.shouldDestroy()) {
+				com.projecthero.mod.ironman.data.StarkSentryRegistry.get(sl.getServer()).remove(getUUID());
+			} else if (reason == RemovalReason.UNLOADED_TO_CHUNK || reason == RemovalReason.UNLOADED_WITH_PLAYER) {
+				recordPosition(sl);
+			}
 		}
 		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT)) {
 			STEPPING.remove(ownerId); // v0.16.7: + a Hulkbuster climb-out

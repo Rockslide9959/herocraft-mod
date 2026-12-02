@@ -47,6 +47,8 @@ public final class Cyborg {
 	private static final ResourceLocation ARMOR_ID = PowerToggles.id("cyborg_plating");
 	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("cyborg_plating_toughness");
 	private static final ResourceLocation MELEE_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("cyborg_strength"));
+	/** v0.17.7 revamp: Full Arsenal's +50% on his melee too. */
+	private static final ResourceLocation ARSENAL_ID = PowerToggles.id("cyborg_full_arsenal");
 
 	public static final DustParticleOptions BLUE = new DustParticleOptions(new Vector3f(0.35f, 0.75f, 1.0f), 1.2f);
 	public static final DustParticleOptions BLUE_BIG = new DustParticleOptions(new Vector3f(0.45f, 0.85f, 1.0f), 2.2f);
@@ -55,8 +57,8 @@ public final class Cyborg {
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TOGGLE = new ConcurrentHashMap<>();
-	/** Food exhaustion seen last tick (the combat form halves every rise). */
-	private static final Map<UUID, Float> LAST_EXHAUSTION = new ConcurrentHashMap<>();
+	/** v0.17.7 revamp: game time he last hurt something or was hurt (Self-Repair waits for calm). */
+	private static final Map<UUID, Long> LAST_COMBAT = new ConcurrentHashMap<>();
 	/** Whether the redstone recharge applies (re-checked once a second). */
 	private static final Map<UUID, Boolean> NEAR_REDSTONE = new ConcurrentHashMap<>();
 
@@ -67,8 +69,10 @@ public final class Cyborg {
 		LAST_MESSAGE.clear();
 		LAST_TICK.clear();
 		LAST_TOGGLE.clear();
-		LAST_EXHAUSTION.clear();
+		LAST_COMBAT.clear();
 		NEAR_REDSTONE.clear();
+		CyborgTools.clearSessionState();
+		CyborgOrigin.clearSessionState();
 		CyborgAbilities.clearSessionState();
 		CyborgAbilityManager.clearSessionState();
 	}
@@ -106,6 +110,41 @@ public final class Cyborg {
 	public static float core(Player player) {
 		CyborgState s = peek(player);
 		return s == null ? 0f : s.core;
+	}
+
+	/** v0.17.7 (user): the Flight Boost is on and he is still sprint-flying. Client-safe. */
+	public static boolean boosting(Player player) {
+		CyborgState s = peek(player);
+		return s != null && s.hasPower && s.hovering && s.kit.boost && player.isSprinting();
+	}
+
+	/** v0.17.7 revamp: he never eats (no drain, no food healing). Client-safe. */
+	public static boolean neverEats(Player player) {
+		return hasPower(player);
+	}
+
+	/** v0.17.7 revamp: Full Arsenal is running. Client-safe. */
+	public static boolean arsenal(Player player) {
+		CyborgState s = peek(player);
+		return s != null && s.hasPower && s.kit.arsenalUntil > player.level().getGameTime();
+	}
+
+	/** What his moves' damage is multiplied by (Full Arsenal: {@link CyborgConfig#ARSENAL_DAMAGE_MULT}). */
+	public static float damageMultiplier(Player player) {
+		return arsenal(player) ? CyborgConfig.ARSENAL_DAMAGE_MULT : 1f;
+	}
+
+	/** He hurt something / was hurt: Self-Repair waits for {@link CyborgConfig#REPAIR_CALM_TICKS} of calm. */
+	public static void markCombat(Player player) {
+		if (hasPower(player)) {
+			LAST_COMBAT.put(player.getUUID(), player.level().getGameTime());
+		}
+	}
+
+	public static boolean inCombat(Player player) {
+		Long last = LAST_COMBAT.get(player.getUUID());
+		long now = player.level().getGameTime();
+		return last != null && now - last < CyborgConfig.REPAIR_CALM_TICKS && now >= last;
 	}
 
 	public static boolean matrixUp(Player player) {
@@ -189,6 +228,32 @@ public final class Cyborg {
 		return true;
 	}
 
+	/**
+	 * v0.17.7 revamp: the crude Mother Box has reached him and starts building the body on ({@link CyborgOrigin}) -- he has the power
+	 * from now, but his kit waits for the build ({@link #changing}). No blast and no flesh (the box already went off). False if he
+	 * is refused (the one-Primary / Unique rules).
+	 */
+	public static boolean grantRebuilt(ServerPlayer player) {
+		if (state(player).hasPower) {
+			return true;
+		}
+		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
+			return false;
+		}
+		HeroTiers.claimPrimary(player, KEY);
+		long now = player.level().getGameTime();
+		CyborgState s = new CyborgState();
+		s.hasPower = true;
+		s.core = CyborgConfig.CORE_MAX;
+		s.combat = true;
+		s.formChangeAt = now;
+		s.animId = CyborgState.ANIM_REBUILD;
+		s.animStart = now;
+		save(player, s);
+		reconcile(player);
+		return true;
+	}
+
 	public static void revoke(ServerPlayer player) {
 		CyborgAbilities.clear(player);
 		save(player, new CyborgState());
@@ -200,9 +265,10 @@ public final class Cyborg {
 		LAST_MESSAGE.remove(id);
 		LAST_TICK.remove(id);
 		LAST_TOGGLE.remove(id);
-		LAST_EXHAUSTION.remove(id);
+		LAST_COMBAT.remove(id);
 		NEAR_REDSTONE.remove(id);
 		CyborgAbilityManager.forget(id);
+		CyborgTools.forget(id);
 	}
 
 	// ---------------------------------------------------------------- the hologram (H)
@@ -213,6 +279,11 @@ public final class Cyborg {
 	 */
 	public static boolean changing(Player player) {
 		CyborgState s = peek(player);
+		if (s != null && s.hasPower && s.animId == CyborgState.ANIM_REBUILD) {
+			// v0.17.7 revamp: the crude Mother Box building his body back on (CyborgOrigin)
+			long age = player.level().getGameTime() - s.formChangeAt;
+			return age >= 0 && age < CyborgConfig.CRUDE_BUILD_TICKS;
+		}
 		if (s == null || !s.hasPower || s.animId != CyborgState.ANIM_CONVERT) {
 			return false;
 		}
@@ -225,7 +296,8 @@ public final class Cyborg {
 	 * Client-safe.
 	 */
 	public static boolean fleshShows(Player player) {
-		return changing(player);
+		CyborgState s = peek(player);
+		return changing(player) && s != null && s.animId == CyborgState.ANIM_CONVERT;
 	}
 
 	/** v0.16.5: the 20 s of raw flesh before the plates start (client-safe). */
@@ -291,6 +363,7 @@ public final class Cyborg {
 		CyborgState n = s.copy();
 		n.combat = false;
 		n.formChangeAt = now;
+		n.kit.toolOut = false; // v0.17.7 revamp: the hologram folds the arm tool away
 		n.animId = CyborgState.ANIM_PLATES_OFF;
 		n.animStart = now;
 		save(player, n);
@@ -311,13 +384,21 @@ public final class Cyborg {
 		if (s != null && s.hasPower) {
 			PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, CyborgConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, CyborgConfig.TOUGHNESS_BONUS, AttributeModifier.Operation.ADD_VALUE);
-			boolean saw = s.fx.sawUntil > player.level().getGameTime();
+			// v0.17.7 revamp: the Arm Saw is a tool on the wheel now -- +10 while it is out
+			boolean saw = CyborgTools.out(player, CyborgTools.SAW);
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, MELEE_ID, CyborgConfig.MELEE_BONUS + (saw ? CyborgConfig.SAW_BONUS : 0.0),
 					AttributeModifier.Operation.ADD_VALUE);
+			if (arsenal(player)) {
+				PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ARSENAL_ID, CyborgConfig.ARSENAL_DAMAGE_MULT - 1.0,
+						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			} else {
+				PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ARSENAL_ID);
+			}
 		} else {
 			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
 			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, MELEE_ID);
+			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ARSENAL_ID);
 		}
 	}
 
@@ -338,6 +419,7 @@ public final class Cyborg {
 	// ---------------------------------------------------------------- tick
 
 	public static void tick(ServerPlayer player) {
+		CyborgOrigin.tick(player); // v0.17.7 revamp: the crude Mother Box sequence (runs before he has the power)
 		CyborgState s = player.getAttachedOrElse(ModAttachments.CYBORG_STATE, null);
 		if (s == null || !s.hasPower) {
 			return;
@@ -357,9 +439,8 @@ public final class Cyborg {
 		if (player.getAirSupply() < player.getMaxAirSupply()) {
 			player.setAirSupply(player.getMaxAirSupply());
 		}
-		tickHunger(player);
-		// v0.16.5 (user): his systems feed him from his inventory, like an Iron Man suit
-		com.projecthero.mod.ironman.IronManAutoFeed.tick(player, "message.projecthero.cyborg.auto_feed");
+		tickFood(player);
+		tickSelfRepair(player, now);
 		CyborgAbilities.tick(player);
 	}
 
@@ -389,14 +470,33 @@ public final class Cyborg {
 		return false;
 	}
 
-	/** Every rise in food exhaustion is halved (his cybernetics run half his body). */
-	private static void tickHunger(ServerPlayer player) {
-		float e = player.getFoodData().getExhaustionLevel();
-		Float last = LAST_EXHAUSTION.put(player.getUUID(), e);
-		if (last != null && e > last) {
-			float halved = last + (e - last) * CyborgConfig.HUNGER_FACTOR;
-			player.getFoodData().setExhaustion(halved);
-			LAST_EXHAUSTION.put(player.getUUID(), halved);
+	/**
+	 * v0.17.7 revamp (user: "never eats"): the food bar stays full and nothing drains it (vanilla's food tick is skipped for him,
+	 * CyborgFoodMixin), so he can always sprint and never starves -- and gets no food healing.
+	 */
+	private static void tickFood(ServerPlayer player) {
+		net.minecraft.world.food.FoodData food = player.getFoodData();
+		if (food.getFoodLevel() < 20) {
+			food.setFoodLevel(20);
+		}
+		if (food.getExhaustionLevel() != 0f) {
+			food.setExhaustion(0f);
+		}
+	}
+
+	/**
+	 * v0.17.7 revamp: Self-Repair is passive -- out of combat for {@link CyborgConfig#REPAIR_CALM_TICKS} he heals
+	 * {@link CyborgConfig#REPAIR_RATE} a second, {@link CyborgConfig#REPAIR_RATE_HIGH_CORE} with a high Power Core.
+	 */
+	private static void tickSelfRepair(ServerPlayer player, long now) {
+		if (now % 20 != 0 || !player.isAlive() || player.getHealth() >= player.getMaxHealth() || inCombat(player)) {
+			return;
+		}
+		float rate = core(player) >= CyborgConfig.REPAIR_HIGH_CORE ? CyborgConfig.REPAIR_RATE_HIGH_CORE : CyborgConfig.REPAIR_RATE;
+		player.heal(rate);
+		if (now % 60 == 0) {
+			((ServerLevel) player.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 3, 0.3, 0.5,
+					0.3, 0.05);
 		}
 	}
 
@@ -423,6 +523,7 @@ public final class Cyborg {
 		n.hovering = false;
 		n.shieldUntil = 0L;
 		n.fx = new CyborgState.Fx();
+		n.kit = new CyborgState.Kit(n.kit.tool, false, 0L, 0L, java.util.List.of(), 0L, 0L); // v0.17.7: the tool stays picked
 		n.scanUntil = 0L;
 		n.formChangeAt = 0L;
 		n.animId = CyborgState.ANIM_NONE;
@@ -444,6 +545,7 @@ public final class Cyborg {
 		n.hovering = false;
 		n.shieldUntil = 0L;
 		n.fx = new CyborgState.Fx();
+		n.kit = new CyborgState.Kit(n.kit.tool, false, 0L, 0L, java.util.List.of(), 0L, 0L); // v0.17.7: the tool stays picked
 		n.scanUntil = 0L;
 		n.animId = CyborgState.ANIM_NONE;
 		n.core = Math.max(n.core, CyborgConfig.CORE_MAX * 0.5f);
@@ -458,12 +560,14 @@ public final class Cyborg {
 		CyborgAbilities.stopHover(player);
 		forget(player.getUUID());
 		CyborgState s = player.getAttachedOrElse(ModAttachments.CYBORG_STATE, null);
-		if (s != null && s.hasPower && (s.chargeStart != 0L || s.hovering || s.shieldUntil != 0L || s.fx.beamUntil != 0L || s.fx.cableUntil != 0L)) {
+		if (s != null && s.hasPower && (s.chargeStart != 0L || s.hovering || s.shieldUntil != 0L || s.fx.beamUntil != 0L || s.fx.cableUntil != 0L
+				|| s.kit.toolOut || s.kit.laserUntil != 0L || s.kit.arsenalUntil != 0L)) {
 			CyborgState n = s.copy();
 			n.chargeStart = 0L;
 			n.hovering = false;
 			n.shieldUntil = 0L;
 			n.fx = new CyborgState.Fx();
+		n.kit = new CyborgState.Kit(n.kit.tool, false, 0L, 0L, java.util.List.of(), 0L, 0L); // v0.17.7: the tool stays picked
 			save(player, n);
 		}
 	}

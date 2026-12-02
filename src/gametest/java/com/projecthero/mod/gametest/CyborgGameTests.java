@@ -173,7 +173,8 @@ public class CyborgGameTests implements FabricGameTest {
 		helper.runAfterDelay(CyborgConfig.CANNON_CHARGE_TICKS + 2, () -> {
 			CyborgAbilities.fireCannon(p);
 			float taken = 100f - z.getHealth();
-			helper.assertTrue(Math.abs(taken - CyborgConfig.CANNON_MAX_DAMAGE) < EPS, "15, took " + taken);
+			// v0.17.7 revamp: held to a full charge it is the charged beam
+			helper.assertTrue(Math.abs(taken - CyborgConfig.CANNON_CHARGED_DAMAGE) < EPS, "the charged beam's damage, took " + taken);
 			helper.assertTrue(Cyborg.state(p).fx.beamUntil > helper.getLevel().getGameTime(), "the beam shows");
 			helper.succeed();
 		});
@@ -353,31 +354,6 @@ public class CyborgGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void selfRepairSpendsIronAndHeals(GameTestHelper helper) {
-		ServerPlayer p = cyborg(helper, 2.5, 2.0, 2.5);
-		p.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
-		p.setHealth(6f);
-		pump(helper, p);
-		CyborgAbilities.repair(p);
-		helper.assertTrue(p.getInventory().countItem(Items.IRON_INGOT) == 2, "3 iron spent");
-		helper.runAfterDelay(CyborgConfig.REPAIR_TICKS + 4, () -> {
-			helper.assertTrue(Math.abs(p.getHealth() - (6f + CyborgConfig.REPAIR_HEAL)) < 0.6f, "8 healed, at " + p.getHealth());
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void systemsFeedHimFromHisInventory(GameTestHelper helper) {
-		ServerPlayer p = cyborg(helper, 2.5, 2.0, 2.5);
-		p.getFoodData().setFoodLevel(10);
-		p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 2));
-		p.tickCount = 400;
-		Cyborg.tick(p);
-		helper.assertTrue(p.getFoodData().getFoodLevel() == 18, "v0.16.5: his systems fed him a steak");
-		helper.assertTrue(p.getInventory().countItem(net.minecraft.world.item.Items.COOKED_BEEF) == 1, "one steak used");
-		helper.succeed();
-	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void motherBoxBlastsThenFleshThenPlates(GameTestHelper helper) {

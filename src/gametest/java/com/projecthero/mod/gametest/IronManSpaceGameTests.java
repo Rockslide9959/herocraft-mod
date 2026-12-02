@@ -149,7 +149,7 @@ public class IronManSpaceGameTests implements FabricGameTest {
 		}
 		// the user's numbers
 		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(SUIT);
-		h.assertTrue(spec.repulsor() == 13f && spec.repulsorCooldown() == 15, "Repulsor Blast 13, 0.75 s");
+		h.assertTrue(spec.repulsor() == 13f && spec.repulsorCooldown() == 10, "Repulsor Blast 13, 0.5 s");
 		h.assertTrue(EraTwoMk8Moves.FLARE_DAMAGE == 18f && EraTwoMk8Moves.FLARE_RADIUS == 8.0 && EraTwoMk8Moves.FLARE_COOLDOWN_TICKS == 8 * 20, "Solar Flare 18 within 8, cd 8 s");
 		h.assertTrue(EraTwoMk8Moves.ZERO_G_RADIUS == 8.0 && EraTwoMk8Moves.ZERO_G_TICKS == 6 * 20, "Zero-G Field: 8 blocks, 6 s");
 		h.assertTrue(MK8.strengthBonus() == 7f && EraTwoMk8Moves.MELEE == 7f, "melee 7");

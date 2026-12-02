@@ -3,7 +3,6 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
-import com.projecthero.mod.ironman.ProtocolPhoenix;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManAbilities;
 import com.projecthero.mod.ironman.ability.IronManAbilityManager;
@@ -165,9 +164,10 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 		ServerPlayer p = tony(h, new BlockPos(1, 1, 1));
 		try {
 			IronManSuitPlatformBlockEntity be = platformWith(h, p, new BlockPos(5, 1, 5), M8);
-			StarkGearV0177GameTests.wearRealRepeaters(p); // v0.17.7: the Micro-Repeaters replaced the glasses
-			h.assertTrue(StarkGear.canCall(p, M8), "the implant calls a Mark 8");
-			h.assertTrue(StarkGear.canCall(p, M7), "and every other suit");
+			StarkGearV0177GameTests.wearRealRepeaters(p);
+			h.assertFalse(StarkGear.canCall(p, M8), "v0.17.7 (user): the Micro-Repeaters do not call the Hulkbuster");
+			h.assertTrue(StarkGear.canCall(p, M7), "(they call the Mk VI to Mk IX)");
+			StarkGearV0177GameTests.wearRepeaters(p); // the test pair still exercises the Hulkbuster's orbital call
 			IronManSuitCall.execute(p, M8, IronManSuitListPayload.SOURCE_PLATFORM);
 			h.assertTrue(be.isEmptyPlatform(), "the Mark 8 leaves its platform");
 			// v0.15.15: it flies in whole, as a Sentry (see IronManSentryV01515GameTests)
@@ -189,24 +189,6 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void protocolPhoenixPrefersTheMarkEight(GameTestHelper h) {
-		ServerPlayer p = tony(h, new BlockPos(2, 1, 2));
-		try {
-			h.assertTrue(StarkGear.phoenixEligible(M8), "the Mark 8 is a Phoenix suit (Mark 7+)");
-			packSuit(p, M7);
-			packSuit(p, M8);
-			StarkGearV0177GameTests.wearRealRepeaters(p);
-			h.assertTrue(ProtocolPhoenix.tryActivate(p, p.damageSources().generic()), "the implant + a Mark 8: Phoenix takes over");
-			h.assertTrue(M8.equals(TonyStark.state(p).phoenixSuitId),
-					"and recalls the Mark 8 over the Mark 7, got " + TonyStark.state(p).phoenixSuitId);
-		} finally {
-			ProtocolPhoenix.clearEmergency(p);
-			TonyStark.setPhoenixReadyAt(p, 0L);
-			leave(h, p);
-		}
-		h.succeed();
-	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markEightHasItsLangAndAssets(GameTestHelper h) {

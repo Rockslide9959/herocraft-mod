@@ -163,6 +163,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.behemoth.BehemothItems.addToCreativeTab(output);
 				// v0.13.18 Darkseid Raid: Boom Tube Beacon, Omega Core/Shard, Mother Box, Omega Relic, spawn eggs.
 				com.projecthero.mod.darkseid.item.DarkseidItems.addToCreativeTab(output);
+				com.projecthero.mod.cyborg.item.CyborgItems.addToCreativeTab(output); // v0.17.7: the Crude Mother Box
 			})
 			.build();
 

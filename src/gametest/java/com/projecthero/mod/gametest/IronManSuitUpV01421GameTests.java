@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManBlocks;
-import com.projecthero.mod.ironman.ProtocolPhoenix;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManBeamRecipients;
 import com.projecthero.mod.ironman.data.StarkSuitReturnQueue;
@@ -289,22 +288,6 @@ public class IronManSuitUpV01421GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void protocolPhoenixRecallKeepsTheRealStacks(GameTestHelper h) {
-		ServerPlayer p = player(h);
-		for (ArmorItem.Type t : TYPES) {
-			p.getInventory().add(marked(h, "mark_vii", t)); // v0.15.1: Phoenix only ever recalls a Mark 7 or later
-		}
-		try {
-			h.assertTrue(ProtocolPhoenix.tryActivate(p, p.damageSources().generic()), "Phoenix takes over");
-			runSequence(p);
-			assertWornMarked(h, p, "mark_vii");
-		} finally {
-			ProtocolPhoenix.clearEmergency(p);
-			TonyStark.setPhoenixReadyAt(p, 0L);
-		}
-		h.succeed();
-	}
 
 	// ------------------------------------------------------------------ Mark VII delivery pod
 

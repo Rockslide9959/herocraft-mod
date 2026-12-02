@@ -59,12 +59,6 @@ public final class IronManSuitTicker {
 
 		TonyStarkState s = TonyStark.state(player);
 
-		// "changes 17": Protocol Phoenix -- if the emergency suit-inbound state is active, tick it (it
-		// keeps the player incapacitated + watches for the suit to finish equipping / a failsafe).
-		if (s.phoenixEmergencyUntil != 0L) {
-			ProtocolPhoenix.tick(player);
-		}
-
 		// Mark 1 flamethrower heat gauge ("changes 14"): vent it back toward zero whenever the stream
 		// isn't being held, regardless of suit/power state.
 		// v0.17.7 (user): a worn Mk I runs its own heat (flamethrower / fire / lava, EraOneMk1Heat) -- the shared vent stays out

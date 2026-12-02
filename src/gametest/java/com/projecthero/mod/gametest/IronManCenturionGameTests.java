@@ -131,7 +131,7 @@ public class IronManCenturionGameTests implements FabricGameTest {
 				"C = tap Energy Redirect / hold Overload (Shift + hold C = Sentry Mode, outside the kit)");
 		// the user's numbers
 		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(SUIT);
-		h.assertTrue(spec.repulsor() == 17f && spec.repulsorCooldown() == 15, "Repulsor Blast 17, 0.75 s");
+		h.assertTrue(spec.repulsor() == 17f && spec.repulsorCooldown() == 10, "Repulsor Blast 17, 0.5 s");
 		h.assertTrue(EraOneMk7Moves.DASH_DAMAGE == 22f && EraOneMk7Moves.ABSORB_MAX == 50f && EraOneMk7Moves.MELEE == 9f, "the table");
 		h.assertTrue(IronManSuits.MARK_6.strengthBonus() == 9f, "melee 9");
 		// above the Mk VI

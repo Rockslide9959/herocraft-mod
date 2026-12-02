@@ -873,7 +873,7 @@ public class EraOneMk12GameTests implements FabricGameTest {
 		Spider s = dummy(h, new BlockPos(3, 1, 3));
 		face(p, 30f);
 		h.assertTrue(fire(p, mk2(), 2, false), "Golden Uppercut goes off");
-		near(h, dealt(s), 14f, "Uppercut damage");
+		near(h, dealt(s), 15f, "Uppercut damage (user: 15)");
 		h.assertTrue(s.getDeltaMovement().y >= 1.0, "launched up, vy " + s.getDeltaMovement().y);
 		leave(h, p);
 		h.succeed();

@@ -177,10 +177,12 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 			h.assertTrue(s.unibeam() == ArmourySpec.UnibeamKind.CONE || ArmourySpec.UNIBEAM_CHARGE_TICKS == 20, "1 s Unibeam charge");
 		}
 		h.assertTrue(ArmourySpec.BARRAGE_SHOTS == 10, "10 shots");
+		h.assertTrue(ArmourySpec.FLASH_DAMAGE == 12f && com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.UPPERCUT_DAMAGE == 15f,
+				"Mk 2 Repulsor Flash 12, Golden Uppercut 15 (user)");
 		h.assertTrue(near(ArmourySpec.VENT_MAX, 100f) && near(ArmourySpec.VENT_MAX / ArmourySpec.VENT_FILL_PER_SECOND, 10f)
 				&& near(ArmourySpec.VENT_COOL_PER_SECOND, 4f), "vent 100, 10 s to fill, 4 a second");
 		for (ArmourySpec.Spec s : List.of(mk6, mk7, ArmourySpec.of("mark_vii"), ArmourySpec.of("mark_9"))) {
-			h.assertTrue(s.repulsorCooldown() == 15, s.suit() + " repulsor 0.75 s");
+			h.assertTrue(s.repulsorCooldown() == 10, s.suit() + " repulsor 0.5 s");
 		}
 		h.succeed();
 	}
@@ -244,7 +246,7 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 		tick(p, 2);
 		key(p, "mark_2", IronManComicKit.SLOT_R, false, false);
 		h.assertTrue(near(lost(e), s.repulsor()), "one repulsor: " + lost(e));
-		h.assertTrue(TonyStark.abilityCooldownRemaining(p, "mark_2", s.repulsorId()) == 15, "0.75 s cooldown");
+		h.assertTrue(TonyStark.abilityCooldownRemaining(p, "mark_2", s.repulsorId()) == 10, "0.5 s cooldown");
 		h.assertFalse(IronManArmoury.charging(p), "a tap never charges");
 		leave(h, p);
 		h.succeed();

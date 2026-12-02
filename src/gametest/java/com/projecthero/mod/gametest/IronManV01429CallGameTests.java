@@ -11,7 +11,6 @@ import com.google.gson.JsonParser;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
-import com.projecthero.mod.ironman.ProtocolPhoenix;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.StarkPlatformRegistry;
 import com.projecthero.mod.ironman.data.StarkSuitReturnQueue;
@@ -245,31 +244,6 @@ public class IronManV01429CallGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ Protocol Phoenix from an unloaded platform
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
-	public void protocolPhoenixRecallsASuitFromAnUnloadedPlatform(GameTestHelper helper) {
-		ServerPlayer p = tony(helper, new BlockPos(2, 2, 2));
-		ChunkPos cp = isolate(helper, p, 2900);
-		ServerLevel level = helper.getLevel();
-		BlockPos far = farPlatform(helper, p, 500, true, 0.9f, 0.9f, "mark_vii"); // v0.15.1: Phoenix recalls Mark 7+ only
-		helper.startSequence()
-				.thenWaitUntil(() -> helper.assertTrue(unloaded(level, far), "the far platform's chunk unloads"))
-				.thenExecute(() -> {
-					TonyStark.setPhoenixReadyAt(p, 0L);
-					helper.assertTrue(ProtocolPhoenix.tryActivate(p, p.damageSources().generic()), "Phoenix takes over the death");
-					helper.assertTrue(IronManSuitCall.hasPendingCall(p), "and calls the suit off the unloaded platform");
-				})
-				.thenWaitUntil(() -> {
-					helper.assertTrue(IronManArmor.wearingFullSuit(p, "mark_vii"), "the emergency suit arrives");
-					helper.assertFalse(TonyStark.phoenixEmergency(p), "and Phoenix completes");
-				})
-				.thenExecute(() -> {
-					helper.assertTrue(piecesAround(helper, p, "mark_vii") == 4, "exactly four pieces (no duplicate)");
-					helper.assertTrue(StarkPlatformRegistry.get(level).at(level, far).map(StarkPlatformRegistry.Entry::pieceMask).orElse(-1) == 0,
-							"the platform is empty");
-					release(helper, cp);
-				})
-				.thenSucceed();
-	}
 
 	// ------------------------------------------------------------------ compare panel layout
 

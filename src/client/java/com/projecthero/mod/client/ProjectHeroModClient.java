@@ -604,6 +604,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		handleGreenLanternConstructWheelHold(client);
 		com.projecthero.mod.client.symbiote.SymbioteKitClient.tickWheelHold(client); // v0.17.5 moveset v3: hold V = the Form wheel
 		com.projecthero.mod.client.maxsteel.MaxSteelKitClient.tickWheelHold(client); // v0.17.7 Max Steel revamp: hold V = the Turbo Mode wheel
+		com.projecthero.mod.client.cyborg.CyborgKitClient.tickWheelHold(client); // v0.17.7 Cyborg revamp: Shift + hold V = the Tool Wheel
 		handleTitanSprint(client);
 
 		boolean flyingNow = client.player.getAttachedOrElse(ModAttachments.FLYING, false);
@@ -639,7 +640,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 					}
 					// v0.17.5 moveset v3: the same for V opening the Symbiote Form wheel (the server lets the press lapse)
 					if (i == 4 && (com.projecthero.mod.client.symbiote.SymbioteKitClient.wheelOpenedThisHold()
-							|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.wheelOpenedThisHold())) {
+							|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.wheelOpenedThisHold()
+							|| com.projecthero.mod.client.cyborg.CyborgKitClient.wheelOpenedThisHold())) {
 						continue;
 					}
 					ClientPlayNetworking.send(new AbilityInputPayload(i + 1, false));
@@ -708,7 +710,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			// which used the C construct (user: "the C construct gets used")
 			// v0.17.5 moveset v3: the V that opened the Symbiote Form wheel, still held after it closed -- ignored until let go
 			if (i == 4 && (com.projecthero.mod.client.symbiote.SymbioteKitClient.swallowV()
-					|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.swallowV())) {
+					|| com.projecthero.mod.client.maxsteel.MaxSteelKitClient.swallowV()
+					|| com.projecthero.mod.client.cyborg.CyborgKitClient.swallowV())) {
 				while (key.consumeClick()) {
 					// swallowed
 				}

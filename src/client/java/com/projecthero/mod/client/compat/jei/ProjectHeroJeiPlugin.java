@@ -66,6 +66,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.devices.target_dummy.body"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.devices.target_dummy.stats"),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.devices.target_dummy.controls"));
+		// v0.17.7 Cyborg revamp: the Crude Mother Box (its crafting recipe shows on its own) -- what using it does
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.cyborg.item.CyborgItems.CRUDE_MOTHER_BOX),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.crude_mother_box"));
 		powerArmourInfo(registration);
 		// v0.17.5 (user): backpacks -- each tier's upgrade step plus how they work
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.backpack.BackpackMod.all()) {

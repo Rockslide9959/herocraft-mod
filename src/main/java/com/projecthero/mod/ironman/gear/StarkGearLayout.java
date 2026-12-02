@@ -12,10 +12,10 @@ import com.projecthero.mod.ironman.ui.IronManUiLayout;
  *
  * <pre>
  *   y 5                 title
- *   x 6..110    y 16..140  INFO panel   -- the hovered / worn item: what it does, its call rules, Protocol Phoenix
+ *   x 6..110    y 16..140  INFO panel   -- the hovered / worn item: what it does, what it calls, its range
  *   x 114..198  y 16..140  BODY panel   -- a holographic, slowly turning model of you; each gear slot sits on the body where it is
  *                                          worn ({@link #BODY_SLOTS}: today only the IMPLANT at the right forearm)
- *   x 202..306  y 16..140  STATUS panel -- live: suit calling, Protocol Phoenix, bound platforms, suits ready, the Hulkbuster Uplink
+ *   x 202..306  y 16..140  STATUS panel -- live: suit calling, bound platforms, suits ready, the Hulkbuster Uplink
  *   y 148 / 206          player inventory / hotbar, centred
  * </pre>
  * New body slots are new {@link BodySlot} rows (a place inside the body panel plus the point on the model its leader line goes
@@ -67,21 +67,13 @@ public final class StarkGearLayout {
 	private static final String P = "screen.projecthero.stark_gear.";
 
 	/**
-	 * The live status lines: {@code repeaters} worn, Phoenix ready at {@code phoenixReadyAt} (game time, now = {@code now}),
-	 * {@code platforms} bound to you, {@code callable} suits you could call now (-1 = not known yet), and whether you carry the
+	 * The live status lines: {@code repeaters} worn, {@code platforms} bound to you, {@code callable} suits you could call now (-1 = not known yet), and whether you carry the
 	 * Hulkbuster Uplink.
 	 */
-	public static List<Row> rows(boolean repeaters, long phoenixReadyAt, long now, int platforms, int callable, boolean uplink) {
+	public static List<Row> rows(boolean repeaters, int platforms, int callable, boolean uplink) {
 		List<Row> out = new ArrayList<>();
 		out.add(repeaters ? new Row(P + "calling", P + "on", new Object[0], Tone.GOOD)
 				: new Row(P + "calling", P + "off", new Object[0], Tone.BAD));
-		if (!repeaters) {
-			out.add(new Row(P + "phoenix", P + "offline", new Object[0], Tone.BAD));
-		} else if (phoenixReadyAt > now) {
-			out.add(new Row(P + "phoenix", P + "cooldown", new Object[] { IronManUiLayout.mmss(phoenixReadyAt - now) }, Tone.WARN));
-		} else {
-			out.add(new Row(P + "phoenix", P + "armed", new Object[0], Tone.GOOD));
-		}
 		out.add(new Row(P + "platforms", P + "count", new Object[] { Math.max(0, platforms) }, platforms > 0 ? Tone.GOOD : Tone.OFF));
 		if (callable < 0 || !repeaters) {
 			out.add(new Row(P + "suits", P + "none", new Object[0], Tone.OFF));
@@ -96,21 +88,21 @@ public final class StarkGearLayout {
 	/** The INFO panel's lines (lang keys, each wrapped to the panel) for the item in focus: the Micro-Repeaters, or an empty slot. */
 	public static String[] infoKeys(boolean repeaters) {
 		return repeaters
-				? new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.phoenix" }
+				? new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.range" }
 				: new String[] { P + "info.empty" };
 	}
 
 	/** Every key the screen can show, for the layout-fit gametest. */
 	public static String[] allLabelKeys() {
-		return new String[] { P + "calling", P + "phoenix", P + "platforms", P + "suits", P + "uplink" };
+		return new String[] { P + "calling", P + "platforms", P + "suits", P + "uplink" };
 	}
 
 	public static String[] allValueKeys() {
-		return new String[] { P + "on", P + "off", P + "armed", P + "offline", P + "cooldown", P + "count", P + "none", P + "carried" };
+		return new String[] { P + "on", P + "off", P + "count", P + "none", P + "carried" };
 	}
 
 	public static String[] allInfoKeys() {
-		return new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.phoenix", P + "info.empty",
+		return new String[] { P + "info.repeaters.what", P + "info.repeaters.calls", P + "info.repeaters.range", P + "info.empty",
 				P + "info.title", P + "status.title", P + "slot", P + "slot_tip" };
 	}
 }

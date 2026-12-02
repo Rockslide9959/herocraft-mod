@@ -30,8 +30,8 @@ import net.minecraft.world.item.ItemStack;
  * <ul>
  *   <li><b>body</b> (middle): a slowly turning model of you under a blue grid and moving scanlines; every gear slot sits on the body
  *       where it is worn, with a leader line to that point (today only the IMPLANT, at the right forearm);</li>
- *   <li><b>info</b> (left): the hovered gear item, else the worn one -- what it does, what it calls, Protocol Phoenix;</li>
- *   <li><b>status</b> (right): live -- suit calling, Protocol Phoenix, bound platforms and suits ready (sent by the server,
+ *   <li><b>info</b> (left): the hovered gear item, else the worn one -- what it does, what it calls, its range;</li>
+ *   <li><b>status</b> (right): live -- suit calling, bound platforms and suits ready (sent by the server,
  *       {@link com.projecthero.mod.client.ironman.StarkGearClient}), the Hulkbuster Uplink.</li>
  * </ul>
  * The side panels slide in when it opens. Every text line is wrapped or fitted to its panel. Layout: {@link StarkGearLayout}.
@@ -236,8 +236,7 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
 		boolean on = p != null && StarkGear.hasRepeaters(p);
 		boolean uplink = p != null && p.getInventory().contains(new ItemStack(IronManItems.HULKBUSTER_UPLINK));
-		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(on, st == null ? 0L : st.phoenixReadyAt, now,
-				com.projecthero.mod.client.ironman.StarkGearClient.platforms, com.projecthero.mod.client.ironman.StarkGearClient.callable, uplink);
+		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(on, com.projecthero.mod.client.ironman.StarkGearClient.platforms, com.projecthero.mod.client.ironman.StarkGearClient.callable, uplink);
 		for (StarkGearLayout.Row row : rows) {
 			int colour = switch (row.tone()) {
 				case GOOD -> IronManGui.GREEN;

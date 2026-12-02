@@ -343,30 +343,6 @@ public final class TonyStark {
 		save(player, c);
 	}
 
-	// ---------------- Protocol Phoenix ("changes 17") ----------------
-
-	/** True if the emergency resurrection ability is off cooldown. */
-	public static boolean phoenixReady(ServerPlayer player) {
-		return player.level().getGameTime() >= state(player).phoenixReadyAt;
-	}
-
-	/** Ticks left on the Protocol Phoenix cooldown (0 when ready). */
-	public static long phoenixCooldownRemaining(ServerPlayer player) {
-		return Math.max(0L, state(player).phoenixReadyAt - player.level().getGameTime());
-	}
-
-	/** Start (or clear, with {@code gameTime <= now}) the persistent Protocol Phoenix cooldown. */
-	public static void setPhoenixReadyAt(ServerPlayer player, long gameTime) {
-		TonyStarkState c = state(player).copy();
-		c.phoenixReadyAt = gameTime;
-		save(player, c);
-	}
-
-	/** True while the player is in the Protocol Phoenix incapacitated "emergency suit inbound" state. */
-	public static boolean phoenixEmergency(ServerPlayer player) {
-		return player.level().getGameTime() < state(player).phoenixEmergencyUntil;
-	}
-
 	public static void setSuitAir(ServerPlayer player, float fraction) {
 		float clamped = Math.max(0f, Math.min(1f, fraction));
 		if (Math.abs(state(player).suitAir - clamped) < 1.0E-4f) {

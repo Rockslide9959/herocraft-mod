@@ -49,6 +49,7 @@ public final class CyborgCombat {
 			return false;
 		}
 		boolean boss = isBoss(target);
+		damage *= Cyborg.damageMultiplier(owner); // v0.17.7 revamp: Full Arsenal +50%
 		float dmg = boss ? Math.min(damage, target.getMaxHealth() * CyborgConfig.BOSS_MAX_FRACTION_PER_HIT) : damage;
 		boolean landed;
 		ABILITY_HIT.set(true);

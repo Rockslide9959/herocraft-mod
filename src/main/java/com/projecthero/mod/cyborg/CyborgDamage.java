@@ -37,10 +37,21 @@ public final class CyborgDamage {
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
-		// the Arm Saw (Shift+G): a melee hit knocks a raised shield aside, then lands
+		// v0.17.7 revamp: Self-Repair waits while he fights (hurting something or being hurt)
+		if (amount > 0f && source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Cyborg.hasPower(attacker)) {
+			Cyborg.markCombat(attacker);
+		}
+		if (amount > 0f && entity instanceof ServerPlayer hurt && Cyborg.hasPower(hurt) && !source.is(DamageTypeTags.IS_FALL)) {
+			Cyborg.markCombat(hurt);
+		}
+		// the crude Mother Box: while it rebuilds him, the blast it left never hurts him (CyborgOrigin)
+		if (entity instanceof ServerPlayer maimed && CyborgOrigin.blocksDamage(maimed, source)) {
+			return false;
+		}
+		// the Arm Saw (v0.17.7: a tool on the wheel): a melee hit knocks a raised shield aside, then lands
 		if (!REENTRANT.get() && source.getEntity() instanceof ServerPlayer attacker && source.getDirectEntity() == attacker
 				&& entity instanceof net.minecraft.world.entity.player.Player victim && victim.isBlocking()
-				&& Cyborg.hasPower(attacker) && Cyborg.state(attacker).fx.sawUntil > attacker.level().getGameTime()) {
+				&& Cyborg.hasPower(attacker) && CyborgTools.out(attacker, CyborgTools.SAW)) {
 			victim.getCooldowns().addCooldown(net.minecraft.world.item.Items.SHIELD, 100);
 			victim.stopUsingItem();
 			victim.level().playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.0f, 0.9f);
