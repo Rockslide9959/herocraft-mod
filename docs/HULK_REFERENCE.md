@@ -258,3 +258,19 @@ it all reverts the tick the rampage ends. The server PvP setting and `abilityPvp
 (`HulkRiding`) and Healing Water still use plain squad membership. Test:
 `V0144GraveHulkGameTests#aRampagingHulksSquadCanFightBack`. The v0.14.3 test now asserts the mate *can* hit back.
 
+
+## v0.17.7: downed, not killed
+
+User: "hulk players shouldn't just die they should still get downed". Root cause: the v0.16.4 Hulk-form death ended
+in `Hulk.finalDeath`, which called `player.die()` directly. That skipped ALLOW_DEATH, so the squad knockdown (LATE phase)
+never saw it: a Hulk in a squad was the one player who just died.
+
+- **Hulk killing blow** (any type except /kill, the void and BYPASSES_INVULNERABILITY): `startDeathFall`, unchanged
+  (DEATH_LIE 40 t flat on his back as the Hulk, DEATH_REVERT 70 t change back, DEATH_FINAL_DELAY 40 t on the ground;
+  `changing` = no moves, no attacks, no damage; items refused too). Then `Hulk.getUp`: Banner on `DOWNED_BANNER_HEALTH` (6),
+  `DOWNED_SHIELD_TICKS` (2 s) untouchable (`GET_UP_SHIELD`, HulkDamage).
+- **Spent** for `DOWNED_SPENT_TICKS` (3 min), stored in `Combat.deathSaveReadyAt` (reused, persistent): hold-H locked
+  (`holdCooldownUntil`), and Banner's death is NOT caught, so it falls through to the squad knockdown or a real death.
+  That is the anti-loop rule. Cleared on respawn; clamped on login like the hold cooldown.
+- Tests: `HulkDownedGameTests` (melee, explosion, magic, wither, thrown, sonic boom, fall, /kill, void, spent Banner in a
+  squad -> knocked).

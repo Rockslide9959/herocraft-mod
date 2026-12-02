@@ -47,8 +47,11 @@ import org.joml.Vector3f;
  *   <li><b>Changing back</b> (tap H) is locked for {@link HulkConfig#DETRANSFORM_LOCK_TICKS} after he comes out; after a
  *       willing (hold-H) Hulk changes back, hold H is on a {@link HulkConfig#WILLING_COOLDOWN_TICKS} cooldown -- dying still
  *       forces the change.</li>
- *   <li><b>Dying as the Hulk</b> is cancelled too: he falls flat on his back, slowly changes back into the regular player, and
- *       dies {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} later -- a real death, which the base-form change never catches.</li>
+ *   <li><b>Dying as the Hulk</b> is cancelled too: he is DOWNED -- falls flat on his back (untouchable, can't act), slowly
+ *       changes back into the regular player and gets up as Banner {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} later on
+ *       {@link HulkConfig#DOWNED_BANNER_HEALTH} health. v0.17.7 (user: "hulk players shouldn't just die they should still get
+ *       downed"): this used to end in a real death that skipped the squad knockdown. The Hulk is then spent for
+ *       {@link HulkConfig#DOWNED_SPENT_TICKS}: no hold-H, and a killing blow on Banner is a real death (or a squad knockdown).</li>
  *   <li><b>The rampage</b> (every minute, any Hulk) lives in {@link HulkControl}; the N roar in {@link HulkRoar}.</li>
  * </ul>
  * Calming down is gone.
@@ -88,8 +91,8 @@ public final class Hulk {
 	private static final Map<UUID, Double> SHRINK_FROM = new ConcurrentHashMap<>();
 	/** v0.16.4: what dealt the Hulk's killing blow -- the final death is reported with it. */
 	private static final Map<UUID, DamageSource> DEATH_SOURCE = new ConcurrentHashMap<>();
-	/** v0.16.4: players whose real death is in progress (the base-form change must let it through). */
-	private static final Set<UUID> FINAL_DEATH = ConcurrentHashMap.newKeySet();
+	/** v0.17.7: game time a downed Banner's get-up protection ends (nothing but /kill and the void hurts him until then). */
+	private static final Map<UUID, Long> GET_UP_SHIELD = new ConcurrentHashMap<>();
 
 	private Hulk() {
 	}
@@ -98,7 +101,7 @@ public final class Hulk {
 		LAST_MESSAGE.clear();
 		SHRINK_FROM.clear();
 		DEATH_SOURCE.clear();
-		FINAL_DEATH.clear();
+		GET_UP_SHIELD.clear();
 		HulkAbilities.clearSessionState();
 		HulkGrab.clearSessionState();
 		com.projecthero.mod.hulk.gladiator.GladiatorAbilities.clearSessionState(); // v0.15.3
@@ -297,6 +300,7 @@ public final class Hulk {
 		LAST_MESSAGE.remove(id);
 		SHRINK_FROM.remove(id);
 		DEATH_SOURCE.remove(id);
+		GET_UP_SHIELD.remove(id);
 	}
 
 	// ---------------------------------------------------------------- rage
@@ -1169,14 +1173,17 @@ public final class Hulk {
 		n.rules.warnLen = 0;
 		n.rules.warnPos = 0;
 		n.rules.ringStreak = 0;
-		if (n.rules.holdCooldownUntil > now + HulkConfig.WILLING_COOLDOWN_TICKS) {
+		if (n.rules.holdCooldownUntil > now + Math.max(HulkConfig.WILLING_COOLDOWN_TICKS, HulkConfig.DOWNED_SPENT_TICKS)) {
 			n.rules.holdCooldownUntil = 0L;
+		}
+		if (n.combat.deathSaveReadyAt > now + HulkConfig.DOWNED_SPENT_TICKS) {
+			n.combat.deathSaveReadyAt = 0L; // v0.17.7: a spent Hulk's clock from another world
 		}
 		// v0.16.4: he comes back as Banner -- a World Breaker from before is over (its cooldown runs), no charge left running
 		WorldBreaker.sanitize(n, now, false);
 		n.moves.throwChargeStart = 0L;
 		if (s.dying()) {
-			// he was dying when he left: the last two seconds, then the death
+			// he was downed when he left: the last two seconds, then he gets up as Banner
 			n.rules.deathFallAt = now - HulkConfig.DEATH_LIE_TICKS - HulkConfig.DEATH_REVERT_TICKS;
 			n.formChangedAt = now - HulkConfig.DEATH_REVERT_TICKS;
 			n.animId = HulkState.ANIM_DEATH_FALL;
@@ -1207,6 +1214,7 @@ public final class Hulk {
 		n.animId = HulkState.ANIM_NONE;
 		n.abilityReadyAt.clear();
 		long cooldown = n.rules.holdCooldownUntil;
+		n.combat.deathSaveReadyAt = 0L; // v0.17.7: a real death ends the spent window -- the next Banner death brings the Hulk out
 		n.rules = new HulkState.Rules();
 		n.rules.holdCooldownUntil = cooldown;
 		// v0.16.4: nothing of a rampage survives death; the losing streak and Banner's (paused) clock do
@@ -1267,10 +1275,32 @@ public final class Hulk {
 
 	// ---------------------------------------------------------------- death
 
-	/** Client-safe: would Banner's death be turned into the change right now? v0.16.4: always, as Banner. */
+	/**
+	 * Client-safe: would Banner's death be turned into the change right now? v0.16.4: always, as Banner. v0.17.7: except
+	 * while the Hulk is spent after being downed ({@link #spent}).
+	 */
 	public static boolean deathSaveReady(Player player) {
 		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
-		return s != null && s.hasPower && !s.hulk && !s.dying();
+		return s != null && s.hasPower && !s.hulk && !s.dying() && !spent(s, player.level().getGameTime());
+	}
+
+	/**
+	 * v0.17.7: the Hulk was downed less than {@link HulkConfig#DOWNED_SPENT_TICKS} ago -- Banner's death is a real one (or a
+	 * squad knockdown) and hold-H is locked, so being downed can't loop into an immortal Hulk. Client-safe.
+	 */
+	public static boolean spent(Player player) {
+		HulkState s = player.getAttachedOrElse(ModAttachments.HULK_STATE, null);
+		return s != null && s.hasPower && spent(s, player.level().getGameTime());
+	}
+
+	private static boolean spent(HulkState s, long now) {
+		return s.combat.deathSaveReadyAt > now;
+	}
+
+	/** v0.17.7: is a downed Banner still inside his get-up protection? (HulkDamage refuses every hit but /kill and the void.) */
+	public static boolean getUpShielded(Player player) {
+		Long until = GET_UP_SHIELD.get(player.getUUID());
+		return until != null && player.level().getGameTime() < until;
 	}
 
 	/**
@@ -1279,17 +1309,20 @@ public final class Hulk {
 	 * <ul>
 	 *   <li>As Banner: the Hulk comes out -- every time, no cooldown, even on the hold-H cooldown -- at full health
 	 *       ({@link #transform} forced, a random style).</li>
-	 *   <li>As the Hulk: he does not die yet -- he falls flat on his back ({@link HulkState#ANIM_DEATH_FALL}), slowly changes
-	 *       back into the regular player and dies {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} after that ({@link #tickDeath}).</li>
+	 *   <li>As the Hulk: he is DOWNED, never killed -- whatever the damage type -- he falls flat on his back
+	 *       ({@link HulkState#ANIM_DEATH_FALL}), slowly changes back into the regular player and gets up as Banner
+	 *       {@link HulkConfig#DEATH_FINAL_DELAY_TICKS} after that ({@link #tickDeath}, {@link #getUp}), spent.</li>
+	 *   <li>As a spent Banner (v0.17.7): not caught -- a real death, or the squad knockdown if a squadmate is standing.</li>
 	 * </ul>
-	 * /kill and the void still kill at once, and so does anything that stops the Hulk coming out (inside a Titan, All Might's
-	 * Power Form) -- and the final death of the sequence is never caught.
+	 * /kill, the void and anything else that bypasses invulnerability (serum rejection, bleeding out) still kill at once, and
+	 * so does anything that stops the Hulk coming out as Banner (inside a Titan, All Might's Power Form).
 	 */
 	public static boolean tryDeathSave(ServerPlayer player, DamageSource source) {
 		HulkState s = state(player);
-		if (!s.hasPower || player.isSpectator() || player.getAbilities().invulnerable || FINAL_DEATH.contains(player.getUUID())
+		if (!s.hasPower || player.isSpectator() || player.getAbilities().invulnerable
 				|| source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
-				|| source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)) {
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)
+				|| source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
 		if (s.dying()) {
@@ -1299,6 +1332,9 @@ public final class Hulk {
 		if (s.hulk) {
 			startDeathFall(player, source);
 			return true;
+		}
+		if (spent(s, player.level().getGameTime())) {
+			return false; // v0.17.7: downed once already -- this one is real (the squad knockdown, LATE phase, may still catch it)
 		}
 		if (com.projecthero.mod.titanshifter.TitanShifter.phase(player).insideForm()
 				|| com.projecthero.mod.allmight.AllMight.isFullPower(player)) {
@@ -1411,33 +1447,37 @@ public final class Hulk {
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2f, 0.4f);
 		}
 		if (since >= HulkConfig.DEATH_REVERT_TICKS + HulkConfig.DEATH_FINAL_DELAY_TICKS) {
-			finalDeath(player);
+			getUp(player);
 		}
 	}
 
-	/** v0.16.4: the real death at the end of the sequence (drops, the death screen) -- never caught by the base-form change. */
-	static void finalDeath(ServerPlayer player) {
-		DamageSource source = DEATH_SOURCE.remove(player.getUUID());
-		if (source == null) {
-			source = player.damageSources().generic();
-		}
+	/**
+	 * v0.17.7 (user: "hulk players shouldn't just die they should still get downed"): the end of the downed sequence. It used to
+	 * be a real death through {@code die()} directly -- which also skipped the squad knockdown, so a Hulk in a squad was the one
+	 * player who just died. Now Banner gets up on {@link HulkConfig#DOWNED_BANNER_HEALTH} with
+	 * {@link HulkConfig#DOWNED_SHIELD_TICKS} of protection, and the Hulk is spent for {@link HulkConfig#DOWNED_SPENT_TICKS}
+	 * (no hold-H; Banner's next killing blow is real, or a squad knockdown).
+	 */
+	static void getUp(ServerPlayer player) {
+		long now = player.level().getGameTime();
+		DEATH_SOURCE.remove(player.getUUID());
 		HulkState n = state(player).copy();
 		n.rules.deathFallAt = 0L;
 		n.animId = HulkState.ANIM_NONE;
+		n.combat.deathSaveReadyAt = now + HulkConfig.DOWNED_SPENT_TICKS;
+		n.rules.holdCooldownUntil = Math.max(n.rules.holdCooldownUntil, now + HulkConfig.DOWNED_SPENT_TICKS);
+		n.combat.strainStart = 0L;
 		save(player, n);
 		clearChangeLock(player);
 		SHRINK_FROM.remove(player.getUUID());
-		FINAL_DEATH.add(player.getUUID());
-		try {
-			player.setHealth(0.0f);
-			player.die(source);
-		} finally {
-			FINAL_DEATH.remove(player.getUUID());
-		}
-	}
-
-	/** v0.16.4: is this player's real death going through right now? (The base-form change lets it.) */
-	public static boolean finalDeathInProgress(Player player) {
-		return FINAL_DEATH.contains(player.getUUID());
+		reconcile(player);
+		player.setHealth(Math.min(player.getMaxHealth(), HulkConfig.DOWNED_BANNER_HEALTH));
+		GET_UP_SHIELD.put(player.getUUID(), now + HulkConfig.DOWNED_SHIELD_TICKS);
+		player.clearFire();
+		player.removeEffect(MobEffects.WITHER);
+		player.removeEffect(MobEffects.POISON);
+		ServerLevel level = (ServerLevel) player.level();
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BREATH, SoundSource.PLAYERS, 1.4f, 0.7f);
+		player.displayClientMessage(Component.translatable("message.projecthero.hulk.downed_up").withStyle(ChatFormatting.GRAY), true);
 	}
 }

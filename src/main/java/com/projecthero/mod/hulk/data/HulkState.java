@@ -312,7 +312,10 @@ public final class HulkState {
 		public long promptUntil;
 		/** In the calm-down minigame. v0.16.4: calming is gone -- kept only so old saves load (always false now). */
 		public boolean calming;
-		/** Game time the "the Hulk refuses to die" save was ready again (v0.13.17: unused -- the save has no cooldown; kept so old saves load). */
+		/**
+		 * v0.17.7: game time the Hulk stops being spent after he was downed (until then Banner's death is real and hold-H is
+		 * locked). It was the death save's cooldown before v0.13.17, then unused; same save field.
+		 */
 		public long deathSaveReadyAt;
 		/**
 		 * v0.13.15: this Hulk came out on his own (rage hit the top, or the death save) rather than by the player's H. Only

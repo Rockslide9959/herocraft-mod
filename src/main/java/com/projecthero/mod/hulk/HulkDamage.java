@@ -32,8 +32,8 @@ public final class HulkDamage {
 
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(HulkDamage::allowDamage);
-		// v0.16.4 (user): Banner's death brings the Hulk out (every time); the Hulk's death is a fall, the slow change back and
-		// then a real death (Hulk#tryDeathSave)
+		// v0.16.4 (user): Banner's death brings the Hulk out (every time); v0.17.7: the Hulk's death downs him -- a fall, the
+		// slow change back, and Banner gets up spent (Hulk#tryDeathSave)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && Hulk.tryDeathSave(p, source)));
 		// v0.13.14: a squad-mate right-clicks the Hulk to climb onto his back (one rider at a time)
@@ -72,6 +72,9 @@ public final class HulkDamage {
 		});
 		UseItemCallback.EVENT.register((player, world, hand) -> {
 			ItemStack stack = player.getItemInHand(hand);
+			if (Hulk.dying(player)) {
+				return InteractionResultHolder.fail(stack); // v0.17.7: downed -- no bows, potions or pearls from the ground
+			}
 			if (Hulk.isHulk(player) && isForbidden(stack)) {
 				refuse(player);
 				return InteractionResultHolder.fail(stack);
@@ -100,6 +103,12 @@ public final class HulkDamage {
 		}
 		if (REENTRANT.get() || amount <= 0.0f) {
 			return true;
+		}
+		// v0.17.7: a downed Hulk's Banner just got up -- a moment's protection (only /kill and the void get through)
+		if (entity instanceof ServerPlayer up && Hulk.getUpShielded(up)
+				&& !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
+				&& !source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)) {
+			return false;
 		}
 		// v0.16.4 (user): every hit the Hulk deals is worth +0% (0 rage) to +66.7% (100 rage) more (punch 15 -> 25) -- punches, abilities, anything
 		// he is credited with

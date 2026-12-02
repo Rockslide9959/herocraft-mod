@@ -312,7 +312,7 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- the Hulk's death
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260)
-	public void theHulksDeathIsAFallTheChangeBackThenARealDeath(GameTestHelper helper) {
+	public void theHulksDeathIsAFallTheChangeBackThenHeGetsUpAsBanner(GameTestHelper helper) {
 		ServerPlayer p = hulk(helper);
 		helper.assertTrue(Hulk.tryDeathSave(p, p.damageSources().generic()), "the killing blow is caught");
 		helper.assertTrue(Hulk.isHulk(p) && Hulk.dying(p), "he lies there, still the Hulk");
@@ -329,8 +329,9 @@ public class HulkRulesV0164GameTests implements FabricGameTest {
 			helper.assertTrue(Hulk.dying(p) && p.isAlive(), "...slowly, still alive");
 		});
 		helper.runAfterDelay(HulkConfig.DEATH_LIE_TICKS + HulkConfig.DEATH_REVERT_TICKS + HulkConfig.DEATH_FINAL_DELAY_TICKS + 8, () -> {
-			helper.assertTrue(p.isDeadOrDying(), "and dies as the regular player");
-			helper.assertFalse(Hulk.isHulk(p), "the base-form change did not catch it");
+			helper.assertTrue(p.isAlive() && !p.isDeadOrDying(), "v0.17.7: downed, not dead -- he gets up as the regular player");
+			helper.assertFalse(Hulk.isHulk(p), "as Banner");
+			helper.assertTrue(Hulk.spent(p), "and the Hulk is spent");
 			helper.assertFalse(Hulk.dying(p), "the sequence is over");
 			helper.succeed();
 		});

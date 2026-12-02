@@ -223,7 +223,7 @@ public class HulkWorldBreakerV0164GameTests implements FabricGameTest {
 			helper.assertTrue(Hulk.scaleBonus(p) < 0.01, "not stuck at 10 blocks: back to his own size, got " + Hulk.scaleBonus(p));
 		});
 		helper.runAfterDelay(60 + HulkConfig.DEATH_LIE_TICKS + HulkConfig.DEATH_REVERT_TICKS + HulkConfig.DEATH_FINAL_DELAY_TICKS + 8, () -> {
-			helper.assertTrue(p.isDeadOrDying(), "and the death went through");
+			helper.assertTrue(p.isAlive() && !p.isDeadOrDying(), "v0.17.7: downed, not dead -- he got up as Banner");
 			helper.assertFalse(WorldBreaker.active(p), "nothing of World Breaker is left running");
 			helper.succeed();
 		});
