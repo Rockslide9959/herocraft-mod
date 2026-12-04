@@ -96,7 +96,7 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 		IronManSuit m7 = IronManSuits.MARK_VII;
 		h.assertTrue(m8 == IronManSuits.byId(M8) && m8 == IronManSuits.byMark(8), "registered as mark_8 / Mark 8");
 		// v0.16.1 comic rework: the HULKBUSTER
-		h.assertTrue(m8.maxIntegrity() == 1000f, "1000 integrity (v0.17.7 user-approved balance), got " + m8.maxIntegrity());
+		h.assertTrue(m8.maxIntegrity() == 1500f, "1500 integrity (v0.17.7 user: \"increase armour integrity to 1.5k\"), got " + m8.maxIntegrity());
 		h.assertTrue(m8.strengthBonus() == 24f, "melee 24 (v0.17.7 user: S tier), got " + m8.strengthBonus());
 		h.assertTrue(!m8.mirrorsDamage(), "takes every hit itself (v0.16.7: HulkbusterShield, was 60%)");
 		h.assertTrue(m8.selfRepairPerSecond() == 0f && m8.wornIntegrityRegenPerSecond() == 0f, "never self-repairs");

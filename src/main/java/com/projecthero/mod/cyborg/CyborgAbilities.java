@@ -341,7 +341,8 @@ public final class CyborgAbilities {
 		n.animId = CyborgState.ANIM_CANNON;
 		n.animStart = now;
 		Cyborg.save(p, n);
-		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.8f);
+		// v0.17.7 (user: "change sonic cannon sound effect to be less annoying"): a soft low click as the blaster wakes
+		sound(p, SoundEvents.BEACON_POWER_SELECT, CyborgConfig.CANNON_SOUND_VOLUME * 0.6f, 0.8f);
 	}
 
 	/**
@@ -381,7 +382,12 @@ public final class CyborgAbilities {
 		ServerLevel level = level(p);
 		level.sendParticles(Cyborg.BLUE_BIG, end.x, end.y, end.z, 12 + (int) (charge * 20), 0.3, 0.3, 0.3, 0.0);
 		level.sendParticles(ParticleTypes.SONIC_BOOM, end.x, end.y, end.z, 1, 0, 0, 0, 0);
-		sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.5f + 0.5f * charge, 1.6f - 0.4f * charge);
+		// v0.17.7 (user): a short punchy thump instead of the shrill warden boom; the charged beam adds a low rumble under it
+		sound(p, quick ? SoundEvents.FIREWORK_ROCKET_BLAST : SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, CyborgConfig.CANNON_SOUND_VOLUME,
+				quick ? 0.8f : 0.6f - 0.1f * charge);
+		if (!quick) {
+			sound(p, SoundEvents.WARDEN_SONIC_BOOM, CyborgConfig.CANNON_SOUND_VOLUME * 0.25f * charge, 0.5f);
+		}
 	}
 
 	private static void tickCharge(ServerPlayer p, CyborgState s, long now) {
@@ -396,8 +402,10 @@ public final class CyborgAbilities {
 			Vec3 h = hand(p);
 			level(p).sendParticles(Cyborg.BLUE, h.x, h.y, h.z, 2 + (int) Math.min(6, age / 5), 0.08, 0.08, 0.08, 0.0);
 		}
-		if (age == CyborgConfig.CANNON_CHARGE_TICKS) {
-			sound(p, SoundEvents.BEACON_ACTIVATE, 0.6f, 2.0f);
+		// v0.17.7 (user): a gentle hum rising in pitch while it charges (no shrill chime at full charge), then quiet while held
+		if (age >= CyborgConfig.CANNON_TAP_TICKS && age <= CyborgConfig.CANNON_CHARGE_TICKS && age % 8 == 0) {
+			float t = Math.min(1f, age / (float) CyborgConfig.CANNON_CHARGE_TICKS);
+			sound(p, SoundEvents.BEACON_AMBIENT, CyborgConfig.CANNON_SOUND_VOLUME * 0.7f, 0.7f + 0.5f * t);
 		}
 	}
 
@@ -423,7 +431,9 @@ public final class CyborgAbilities {
 			level.sendParticles(Cyborg.BLUE, c.x, c.y, c.z, 4 + i * 2, i * 0.12, i * 0.12, i * 0.12, 0.0);
 		}
 		level.sendParticles(ParticleTypes.SONIC_BOOM, eye.x + look.x * 2, eye.y + look.y * 2, eye.z + look.z * 2, 1, 0, 0, 0, 0);
-		sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.2f);
+		// v0.17.7 (user): softer -- a deep thump with a low rumble under it
+		sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, CyborgConfig.CANNON_SOUND_VOLUME, 0.5f);
+		sound(p, SoundEvents.WARDEN_SONIC_BOOM, CyborgConfig.CANNON_SOUND_VOLUME * 0.3f, 0.5f);
 	}
 
 	// ================================================================ G: Hydraulic Punch
@@ -604,12 +614,43 @@ public final class CyborgAbilities {
 		sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.8f, 1.4f);
 	}
 
+	/**
+	 * v0.17.7 (user: "make it so that player can boost fly by double pressing ctrl while sprint flying"): the Flight Boost, 50 b/s,
+	 * on until the sprint flight ends ({@link #tickHover}). The client sends it on the double tap; this re-checks.
+	 */
+	public static boolean requestBoost(ServerPlayer p) {
+		CyborgState s = Cyborg.state(p);
+		if (!s.hasPower || !s.hovering || s.kit.boost || !p.isSprinting() || Cyborg.changing(p)) {
+			return false;
+		}
+		CyborgState n = s.copy();
+		n.kit.boost = true;
+		Cyborg.save(p, n);
+		ServerLevel level = level(p);
+		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
+		level.sendParticles(ParticleTypes.FLASH, back.x, back.y, back.z, 1, 0, 0, 0, 0);
+		level.sendParticles(Cyborg.BLUE_BIG, back.x, back.y, back.z, 16, 0.3, 0.3, 0.3, 0.0);
+		sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f, 0.7f);
+		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.6f);
+		return true;
+	}
+
+	private static void endBoost(ServerPlayer p) {
+		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
+		if (s != null && s.kit.boost) {
+			CyborgState n = s.copy();
+			n.kit.boost = false;
+			Cyborg.save(p, n);
+		}
+	}
+
 	/** Ends the hover and gives back exactly the flight it lent (creative / other powers keep theirs). */
 	public static void stopHover(ServerPlayer p) {
 		CyborgState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.CYBORG_STATE, null);
 		if (s != null && s.hovering) {
 			CyborgState n = s.copy();
 			n.hovering = false;
+			n.kit.boost = false; // v0.17.7: the boost ends with the flight
 			n.fx.jetChange = p.level().getGameTime();
 			Cyborg.save(p, n);
 		}
@@ -640,6 +681,10 @@ public final class CyborgAbilities {
 		if (!p.getAbilities().flying && !p.onGround()) {
 			p.getAbilities().flying = true;
 			p.onUpdateAbilities();
+		}
+		if (Cyborg.state(p).kit.boost && !p.isSprinting()) {
+			endBoost(p); // v0.17.7: the boost ends when the sprint flight does
+			sound(p, SoundEvents.BEACON_DEACTIVATE, 0.3f, 1.6f);
 		}
 		p.resetFallDistance();
 		if (now % 3 == 0) {
@@ -1009,7 +1054,7 @@ public final class CyborgAbilities {
 		Cyborg.save(p, n);
 		ServerLevel level = level(p);
 		if (!locked && hit[0] != null && age % CyborgConfig.LASER_HIT_INTERVAL == 0) {
-			if (CyborgCombat.strike(p, hit[0], from, CyborgConfig.LASER_DAMAGE, 0.0, 0.0)) {
+			if (CyborgCombat.strike(p, hit[0], from, CyborgConfig.laserDamage(), 0.0, 0.0)) {
 				hit[0].igniteForSeconds(CyborgConfig.LASER_FIRE_SECONDS);
 			}
 		}

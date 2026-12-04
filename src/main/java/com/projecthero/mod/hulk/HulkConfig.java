@@ -666,8 +666,17 @@ public final class HulkConfig {
 	public static final int DEATH_LIE_TICKS = 40;
 	/** ...then the slow change back to the regular player... */
 	public static final int DEATH_REVERT_TICKS = 70;
-	/** ...and he dies this long after it is over. */
+	/** ...and he gets up as Banner this long after it is over (v0.17.7: it was a real death until then). */
 	public static final int DEATH_FINAL_DELAY_TICKS = 40;
+	/** v0.17.7: the health a downed Hulk's Banner gets up on (3 hearts). */
+	public static final float DOWNED_BANNER_HEALTH = 6.0f;
+	/** v0.17.7: nothing but /kill and the void hurts him for this long after he gets up. */
+	public static final int DOWNED_SHIELD_TICKS = 2 * 20;
+	/**
+	 * v0.17.7: after being downed the Hulk is spent this long (3 minutes): hold-H is locked and Banner's death is real (or a
+	 * squad knockdown) instead of bringing the Hulk out -- so downed -> Banner -> Hulk can't loop forever.
+	 */
+	public static final int DOWNED_SPENT_TICKS = 3 * 60 * 20;
 	/** N as the Hulk: the roar. Low-level mobs (max health at or under {@link #ROAR_FLEE_MAX_HEALTH}) within the radius flee. */
 	public static final double ROAR_RADIUS = 20.0;
 	public static final double ROAR_FLEE_MAX_HEALTH = 40.0;

@@ -312,4 +312,90 @@ public class CyborgRevampGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs((100f - z.getHealth()) - CyborgConfig.CANNON_QUICK_DAMAGE) < EPS, "a tap: the quick blast, took " + (100f - z.getHealth()));
 		helper.succeed();
 	}
+
+	// ---------------------------------------------------------------- v0.17.7 follow-ups: flight speeds, the Flight Boost, two-way Boom Tubes
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void flightSpeedsCruiseSprintBoost(GameTestHelper helper) {
+		double cruise = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, false, false).speed() * 20.0;
+		double sprint = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, true, false).speed() * 20.0;
+		double boost = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, true, true).speed() * 20.0;
+		double notSprinting = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, false, true).speed() * 20.0;
+		helper.assertTrue(Math.abs(cruise - 10.0) < 0.01 && Math.abs(sprint - 30.0) < 0.01 && Math.abs(boost - 50.0) < 0.01,
+				"10 / 30 / 50 b/s, got " + cruise + " / " + sprint + " / " + boost);
+		helper.assertTrue(Math.abs(notSprinting - 10.0) < 0.01, "the boost only counts while sprint-flying");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void flightBoostNeedsSprintFlightAndEndsWithIt(GameTestHelper helper) {
+		ServerPlayer p = cyborg(helper, 2.5, 4.0, 2.5);
+		p.setSprinting(true);
+		helper.assertFalse(CyborgAbilities.requestBoost(p), "not flying: no boost");
+		CyborgState n = Cyborg.state(p).copy();
+		n.hovering = true;
+		n.fx.jetChange = helper.getLevel().getGameTime();
+		p.setAttached(ModAttachments.CYBORG_STATE, n);
+		p.setSprinting(false);
+		helper.assertFalse(CyborgAbilities.requestBoost(p), "flying but not sprinting: no boost");
+		p.setSprinting(true);
+		helper.assertTrue(CyborgAbilities.requestBoost(p) && Cyborg.boosting(p), "sprint-flying: the boost is on");
+		helper.assertFalse(CyborgAbilities.requestBoost(p), "already on");
+		p.setSprinting(false);
+		helper.assertFalse(Cyborg.boosting(p), "sprint let go: no longer boosting");
+		helper.runAfterDelay(1, () -> {
+			p.tickCount++;
+			Cyborg.tick(p);
+			helper.assertFalse(Cyborg.state(p).kit.boost, "the flag clears when the sprint flight ends");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void boomTubeIsTwoWay(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = cyborg(helper, 1.5, 2.0, 1.5);
+		com.projecthero.mod.cyborg.CyborgBoomTube.saveWaypoint(p, 0, "Base");
+		Vec3 waypoint = p.position();
+		p.teleportTo(p.getX() + 4, p.getY(), p.getZ() + 4);
+		Vec3 origin = p.position();
+		helper.assertTrue(com.projecthero.mod.cyborg.CyborgBoomTube.travelToWaypoint(p, 0) == com.projecthero.mod.cyborg.CyborgBoomTube.Result.OK, "opened");
+		java.util.List<com.projecthero.mod.darkseid.entity.BoomTubePortalEntity> tubes = helper.getLevel().getEntitiesOfClass(
+				com.projecthero.mod.darkseid.entity.BoomTubePortalEntity.class, p.getBoundingBox().inflate(16));
+		com.projecthero.mod.darkseid.entity.BoomTubePortalEntity far = tubes.stream().filter(t -> !t.entrance()).findFirst().orElseThrow();
+		helper.assertTrue(far.exitFeet() != null && far.exitFeet().distanceTo(origin) < 0.01, "the far end leads back to where it was opened");
+		// he is at the waypoint already (as if he had crossed); stepping into the far end takes him back
+		helper.runAfterDelay(com.projecthero.mod.darkseid.entity.BoomTubePortalEntity.OPEN_TICKS + 2, () -> {
+			p.teleportTo(far.getX(), far.getY() - 0.9, far.getZ());
+			p.xo = p.getX();
+			p.yo = p.getY();
+			p.zo = p.getZ();
+		});
+		helper.runAfterDelay(com.projecthero.mod.darkseid.entity.BoomTubePortalEntity.OPEN_TICKS + 8, () -> {
+			helper.assertTrue(p.position().distanceTo(origin) < 1.5, "the far end took him back, at " + p.position() + " (waypoint " + waypoint + ")");
+			for (com.projecthero.mod.darkseid.entity.BoomTubePortalEntity t : tubes) {
+				helper.assertTrue(t.lifeTicks() - t.age() >= com.projecthero.mod.darkseid.entity.BoomTubePortalEntity.RETURN_TICKS - 10,
+						"a crossing keeps both ends open for the way back");
+			}
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void armLaserMatchesMarkSixWristLasers(GameTestHelper helper) {
+		var mk6 = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of("mark_2");
+		helper.assertTrue(mk6 != null && CyborgConfig.laserDamage() == mk6.laserDamage(), "the Mk VI wrist lasers' damage, got " + CyborgConfig.laserDamage());
+		helper.assertTrue(CyborgConfig.LASER_HIT_INTERVAL == com.projecthero.mod.ironman.ability.era1.ArmourySpec.LASER_PULSE_TICKS, "and their pulse rate");
+		floor(helper);
+		ServerPlayer p = cyborg(helper, 3.5, 2.0, 1.5);
+		Zombie z = zombie(helper, 3.5, 2.0, 6.5);
+		pump(helper, p);
+		CyborgAbilities.startLaser(p);
+		helper.runAfterDelay(2, () -> {
+			float taken = 100f - z.getHealth();
+			helper.assertTrue(Math.abs(taken - mk6.laserDamage()) < 0.6f, "one pulse = one Mk VI wrist laser hit, took " + taken);
+			CyborgAbilities.stopLaser(p);
+			helper.succeed();
+		});
+	}
 }

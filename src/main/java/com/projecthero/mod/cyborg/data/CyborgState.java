@@ -90,12 +90,20 @@ public final class CyborgState {
 		/** Full Arsenal runs from {@link #arsenalStart} until this game time (then the nova). */
 		public long arsenalStart;
 		public long arsenalUntil;
+		/** v0.17.7 (user): the Flight Boost (double-tap Left Ctrl while sprint-flying) is on; it ends with the sprint flight. */
+		public boolean boost;
 
 		public Kit() {
-			this(0, false, 0L, 0L, List.of(), 0L, 0L);
+			this(0, false, 0L, 0L, List.of(), 0L, 0L, false);
 		}
 
 		public Kit(int tool, boolean toolOut, long toolChange, long laserUntil, List<Double> laserEnd, long arsenalStart, long arsenalUntil) {
+			this(tool, toolOut, toolChange, laserUntil, laserEnd, arsenalStart, arsenalUntil, false);
+		}
+
+		public Kit(int tool, boolean toolOut, long toolChange, long laserUntil, List<Double> laserEnd, long arsenalStart, long arsenalUntil,
+				boolean boost) {
+			this.boost = boost;
 			this.tool = tool;
 			this.toolOut = toolOut;
 			this.toolChange = toolChange;
@@ -106,7 +114,7 @@ public final class CyborgState {
 		}
 
 		public Kit copy() {
-			return new Kit(tool, toolOut, toolChange, laserUntil, laserEnd, arsenalStart, arsenalUntil);
+			return new Kit(tool, toolOut, toolChange, laserUntil, laserEnd, arsenalStart, arsenalUntil, boost);
 		}
 
 		public static final Codec<Kit> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -116,7 +124,8 @@ public final class CyborgState {
 				Codec.LONG.optionalFieldOf("laser_until", 0L).forGetter(k -> k.laserUntil),
 				Codec.DOUBLE.listOf().optionalFieldOf("laser_end", List.of()).forGetter(k -> k.laserEnd),
 				Codec.LONG.optionalFieldOf("arsenal_start", 0L).forGetter(k -> k.arsenalStart),
-				Codec.LONG.optionalFieldOf("arsenal_until", 0L).forGetter(k -> k.arsenalUntil)
+				Codec.LONG.optionalFieldOf("arsenal_until", 0L).forGetter(k -> k.arsenalUntil),
+				Codec.BOOL.optionalFieldOf("boost", false).forGetter(k -> k.boost)
 		).apply(i, Kit::new));
 	}
 

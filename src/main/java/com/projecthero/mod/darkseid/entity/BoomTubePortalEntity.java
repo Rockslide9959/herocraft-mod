@@ -38,14 +38,18 @@ import net.minecraft.world.phys.Vec3;
  * falling away behind it (drawn by {@code BoomTubePortalRenderer}), {@link #radius} blocks across from its centre, facing
  * its synced yaw / pitch. It bursts open with the Boom, stays open {@link #lifeTicks} and snaps shut.
  *
- * <p>An <b>entrance</b> sends whatever steps through its disc to the exit (precomputed safe feet, re-checked with
+ * <p>Either end sends whatever steps through its disc to the other (precomputed safe feet, re-checked with
  * {@link PegasusTeleport#fits} as each one goes): players to any world, mobs and items only within the same world, never a
- * boss. The <b>exit</b> end only shows where they come out -- a Boom Tube is one-way. A traveller can't take another tube for
- * {@link #PASS_COOLDOWN} ticks. Used by Cyborg's Boom Tube menu and the Mother Box. Never saved.
+ * boss. v0.17.7 (user: "the boom tubes are 1 way, it shouldn't be one way"): a Boom Tube is <b>two-way</b> -- the far end leads back
+ * to where it was opened from (the opener's own spot), and every crossing keeps BOTH ends open at least {@link #RETURN_TICKS} more
+ * (30 s) so the traveller, or anyone, can step back. {@link #entrance} only marks the end that was opened in front of the opener.
+ * A traveller can't take another tube for {@link #PASS_COOLDOWN} ticks. Used by Cyborg's Boom Tube menu and the Mother Box. Never saved.
  */
 public class BoomTubePortalEntity extends Entity {
 	public static final int OPEN_TICKS = 8;
 	public static final int PASS_COOLDOWN = 40;
+	/** v0.17.7: after anyone crosses, both ends stay open at least this much longer (30 s) for the way back. */
+	public static final int RETURN_TICKS = 600;
 	/** traveller -> server tick before which it may not take a Boom Tube again. */
 	private static final Map<UUID, Integer> PASSED = new ConcurrentHashMap<>();
 
@@ -62,6 +66,9 @@ public class BoomTubePortalEntity extends Entity {
 	private @Nullable ResourceKey<Level> exitDim;
 	private @Nullable Vec3 exitFeet;
 	private float exitYaw;
+	/** v0.17.7: the other end (its UUID and world), kept open alongside this one. */
+	private @Nullable UUID partner;
+	private @Nullable ResourceKey<Level> partnerDim;
 
 	public BoomTubePortalEntity(EntityType<? extends BoomTubePortalEntity> type, Level level) {
 		super(type, level);
@@ -73,8 +80,9 @@ public class BoomTubePortalEntity extends Entity {
 	}
 
 	/**
-	 * Opens a one-way Boom Tube: an entrance {@code entranceDist} blocks in front of {@code by} (facing them) and its exit at
-	 * {@code feet} in {@code dest}, both open for {@code life} ticks. Returns the entrance.
+	 * Opens a Boom Tube: an entrance 2.2 blocks in front of {@code by} (facing them) and its far end at {@code feet} in {@code dest},
+	 * both open for {@code life} ticks (longer once someone crosses, {@link #RETURN_TICKS}). The far end leads back to where
+	 * {@code by} stood. Returns the entrance.
 	 */
 	public static BoomTubePortalEntity openPair(ServerPlayer by, ServerLevel dest, Vec3 feet, float exitYaw, int life) {
 		ServerLevel from = by.serverLevel();
@@ -89,7 +97,16 @@ public class BoomTubePortalEntity extends Entity {
 		BoomTubePortalEntity out = new BoomTubePortalEntity(DarkseidEntityTypes.BOOM_TUBE_PORTAL, dest);
 		Vec3 back = Vec3.directionFromRotation(0f, exitYaw);
 		out.setup(feet.add(back.scale(-1.2)).add(0, 1.4, 0), exitYaw, 0f, 1.6f, life, false);
+		// v0.17.7: two-way -- the far end leads back to the opener's spot, facing away from the entrance
+		out.exitDim = from.dimension();
+		out.exitFeet = by.position();
+		out.exitYaw = by.getYRot() + 180f;
+		in.partner = out.getUUID();
+		in.partnerDim = dest.dimension();
+		out.partner = in.getUUID();
+		out.partnerDim = from.dimension();
 		dest.addFreshEntity(out);
+		from.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(by.blockPosition()), 2, by.blockPosition());
 		dest.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(BlockPos.containing(feet)), 2, BlockPos.containing(feet));
 		boom(from, centre);
 		boom(dest, out.position());
@@ -189,7 +206,7 @@ public class BoomTubePortalEntity extends Entity {
 		if (age % 30 == 0) {
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.8f, 0.6f);
 		}
-		if (entrance() && exitFeet != null && openness(0f) > 0.7f) {
+		if (exitFeet != null && openness(0f) > 0.7f) { // v0.17.7: both ends
 			passThrough(sl);
 		}
 	}
@@ -243,6 +260,7 @@ public class BoomTubePortalEntity extends Entity {
 			feet = PegasusTeleport.landing(to, e, exitFeet, 1);
 		}
 		PASSED.put(e.getUUID(), tick + PASS_COOLDOWN);
+		keepOpen(from, to);
 		if (feet == null) {
 			from.sendParticles(ParticleTypes.SMOKE, e.getX(), e.getY() + 0.5, e.getZ(), 8, 0.2, 0.3, 0.2, 0.01);
 			return;
@@ -257,6 +275,27 @@ public class BoomTubePortalEntity extends Entity {
 			from.playSound(null, start.x, start.y, start.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 0.6f);
 			to.playSound(null, feet.x, feet.y, feet.z, DarkseidSounds.BOOM_TUBE, SoundSource.PLAYERS, 0.8f, 1.3f);
 		}
+	}
+
+	/** v0.17.7: someone crossed -- both ends stay open at least {@link #RETURN_TICKS} more. */
+	private void keepOpen(ServerLevel from, @Nullable ServerLevel to) {
+		extend();
+		ServerLevel pl = partnerDim == null ? null : from.getServer().getLevel(partnerDim);
+		if (pl != null && partner != null && pl.getEntity(partner) instanceof BoomTubePortalEntity other) {
+			other.extend();
+		}
+	}
+
+	private void extend() {
+		int want = age + RETURN_TICKS;
+		if (lifeTicks() < want) {
+			entityData.set(LIFE, want);
+		}
+	}
+
+	/** Gametests: where this end sends things. */
+	public @Nullable Vec3 exitFeet() {
+		return exitFeet;
 	}
 
 	@Override

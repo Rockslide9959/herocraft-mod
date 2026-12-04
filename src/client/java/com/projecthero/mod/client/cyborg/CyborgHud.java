@@ -28,9 +28,9 @@ import net.minecraft.world.phys.HitResult;
  * v0.17.3: the Cyborg HUD on the Minecraft-style look of the newest powers ({@link VanillaHud.Stack}, bottom-right):
  * <pre>
  *   CYBORG
- *   Matrix [Hairline =====---]  40      the Defense Matrix's pool, only while it is up
- *   Cannon [Hairline =======-]  70%     the Sonic Cannon charge, only while it charges
- *   Core   [Hairline ========]  84      the Power Core (blue), in the Hairline style it always had
+ *   Matrix [Meter =====---]  40      the Defense Matrix pool, only while it is up (v0.17.7: every bar is the Meter style)
+ *   Cannon [Meter =======-]  70%     the Sonic Cannon charge, only while it charges
+ *   Arsenal [Meter =====---] 4.2s   Full Arsenal left; the Power Core is a Meter where the food bar was
  *   +----+----+----+----+----+----+     R G Z X C V: shown move's cooldown (sweep + seconds), the Shift move's as the durability
  *   | R  | G  | Z  | X  | C  | V  |     bar; lit while the cannon charges / the saw spins / the jet dash / the scan / the
  *   +----+----+----+----+----+----+     matrix runs; yellow while Shift shows the Shift moves
@@ -50,38 +50,12 @@ public final class CyborgHud {
 	}
 
 	/**
-	 * v0.17.7 revamp (user: "replace the hunger bar display with the Power Core"): the core where the food bar was -- 81 x 9, ten
-	 * cells filling blue from the right like the food icons, a bright top edge, a pulsing gold rim once it is full (Full Arsenal
-	 * ready). False (vanilla draws its food bar) for anyone not Cyborg.
+	 * v0.17.7 (user: "remove the power core by his food bar please since its on the top right by his HUD"): he never eats, so his food
+	 * bar is simply not drawn (the space stays empty); the Power Core is only in the visor HUD ({@link CyborgVisorHud}). True = vanilla
+	 * skips the food bar; false (anyone not Cyborg) = vanilla draws it as usual.
 	 */
 	public static boolean renderCoreBar(GuiGraphics g, net.minecraft.world.entity.player.Player player, int y, int right) {
-		if (!Cyborg.neverEats(player)) {
-			return false;
-		}
-		CyborgState s = player.getAttachedOrElse(ModAttachments.CYBORG_STATE, null);
-		float frac = s == null ? 0f : Mth.clamp(s.core / CyborgConfig.CORE_MAX, 0f, 1f);
-		int x0 = right - 81, x1 = right, y0 = y, y1 = y + 9;
-		boolean full = frac >= 0.999f;
-		long now = player.level().getGameTime();
-		g.fill(x0, y0, x1, y1, 0xFF0A0F16);
-		int rim = full ? ((now / 6) % 2 == 0 ? 0xFFFFC040 : 0xFFB07A10) : 0xFF2A3A4A;
-		g.renderOutline(x0, y0, 81, 9, rim);
-		// ten cells, filling from the right (where the food bar's first icon sits)
-		int filled = Math.round(frac * 79);
-		for (int i = 0; i < 10; i++) {
-			int cx1 = x1 - 1 - i * 8, cx0 = Math.max(x0 + 1, cx1 - 7);
-
-			int cellStart = x1 - 1 - Math.min(filled, 79);
-			int fx0 = Math.max(cx0, cellStart);
-			if (fx0 < cx1) {
-				g.fill(fx0, y0 + 1, cx1, y1 - 1, CORE);
-				g.fill(fx0, y0 + 1, cx1, y0 + 2, 0xFFB8E8FF);
-			}
-			if (i > 0) {
-				g.fill(cx1, y0 + 1, cx1 + 1, y1 - 1, 0xFF0A0F16);
-			}
-		}
-		return true;
+		return Cyborg.neverEats(player);
 	}
 
 	public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -103,6 +77,8 @@ public final class CyborgHud {
 			return;
 		}
 		long now = mc.level.getGameTime();
+		// v0.17.7 (user): the Iron Man Mk II visor HUD and the red eye's side, under the key boxes
+		CyborgVisorHud.render(g, mc, p, s, now, delta.getGameTimeDeltaPartialTick(false));
 		boolean shift = p.isShiftKeyDown();
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
@@ -130,23 +106,8 @@ public final class CyborgHud {
 			st.slot(i, VanillaHud.keyLabel(slot), true, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 
-		// v0.17.7 revamp: the Power Core is drawn in place of the food bar (CyborgCoreBar); here, the equipped tool and Full Arsenal
-		int tool = com.projecthero.mod.cyborg.CyborgTools.tool(p);
-		st.line(Component.translatable(s.kit.toolOut ? "hud.projecthero.cyborg.tool_out" : "hud.projecthero.cyborg.tool",
-				Component.translatable("projecthero.cyborg.ability." + com.projecthero.mod.cyborg.CyborgTools.IDS[tool])), s.kit.toolOut ? CORE : NAME);
-		if (s.kit.arsenalUntil > now) {
-			float left = Mth.clamp((s.kit.arsenalUntil - now) / (float) CyborgConfig.ARSENAL_TICKS, 0f, 1f);
-			st.meter(Component.translatable("hud.projecthero.cyborg.arsenal"), left, ARSENAL,
-					String.format(java.util.Locale.ROOT, "%.1fs", (s.kit.arsenalUntil - now) / 20f), ARSENAL, MutationMeters.Style.GAUGE);
-		}
-		if (s.chargeStart != 0L) {
-			float f = Mth.clamp((now - s.chargeStart) / (float) CyborgConfig.CANNON_CHARGE_TICKS, 0f, 1f);
-			st.meter(Component.translatable("hud.projecthero.cyborg.charge"), f, CHARGE, Math.round(f * 100) + "%", CHARGE, MutationMeters.Style.HAIRLINE);
-		}
-		if (s.shieldUntil > now && s.shieldHp > 0f) {
-			st.meter(Component.translatable("hud.projecthero.cyborg.matrix"), s.shieldHp / CyborgConfig.MATRIX_HP, MATRIX,
-					String.valueOf(Math.round(s.shieldHp)), MATRIX, MutationMeters.Style.HAIRLINE);
-		}
+		// v0.17.7 (user: "give cyborg the mark 2 style heads up display"): the bars, the tool and the tags are in the visor block now
+		// (CyborgVisorHud, drawn above); the food bar is hidden (he never eats)
 		st.title(Component.translatable("hud.projecthero.cyborg.title"), NAME);
 
 		if (MoveListOverlay.held()) {

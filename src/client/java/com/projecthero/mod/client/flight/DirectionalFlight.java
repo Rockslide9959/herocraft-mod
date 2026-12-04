@@ -227,9 +227,9 @@ public final class DirectionalFlight {
 		if (com.projecthero.mod.silversurfer.SilverSurfer.surfing(player)) {
 			return com.projecthero.mod.silversurfer.SilverSurferFlight.tune(sprint, com.projecthero.mod.silversurfer.SilverSurfer.lightSpeed(player));
 		}
-		// v0.16.5: Cyborg's Jet Flight (double-tap jump) -- 18 b/s, 33 sprinting
+		// v0.16.5: Cyborg's Jet Flight (double-tap jump) -- v0.17.7: 10 b/s, 30 sprinting, 50 boosting
 		if (com.projecthero.mod.cyborg.Cyborg.flying(player)) {
-			return DirectionalFlightModel.cyborg(flyingSpeed, sprint);
+			return DirectionalFlightModel.cyborg(flyingSpeed, sprint, com.projecthero.mod.cyborg.Cyborg.boosting(player));
 		}
 		// v0.17.1 (user): Blue Beetle's wings, Hawk Moth's Swarm Flight and the Omnitrix's flying aliens, on the shared model
 		if (com.projecthero.mod.bluebeetle.BlueBeetle.flying(player)) {

@@ -39,11 +39,8 @@ public final class CyborgPose {
 		float side = rightMain ? 1f : -1f;
 
 		{ // always Cyborg (v0.16.5 rework)
-			if (s.hovering) {
-				pose(model.rightArm, 1f, 0f, 0f, 0.04f); // v0.16.5 (user): hands right by his sides in flight
-				pose(model.leftArm, 1f, 0f, 0f, -0.04f);
-				pose(model.rightLeg, 1f, 0.05f, 0f, 0.05f);
-				pose(model.leftLeg, 1f, 0.05f, 0f, -0.05f);
+			if (s.hovering && !com.projecthero.mod.client.blackpanther.BlackPantherPose.inFirstPersonHand) {
+				flightPose(player, model, partial, now);
 			}
 			if (s.chargeStart != 0L) {
 				cannon.xRot = model.head.xRot - (float) Math.PI / 2f;
@@ -199,6 +196,34 @@ public final class CyborgPose {
 			default -> {
 			}
 		}
+	}
+
+	/**
+	 * v0.17.7 (user: "his arms stick to his side while flying, fix that"): the Jet Flight pose. Hanging still, the arms hang a little
+	 * out with the palms down (the hand jets hold him up); flying along they sweep out and back, palms behind him, wider and further back
+	 * the faster he goes (sprint, then the Flight Boost); banking tucks the inner arm in and throws the outer one wide. Legs together,
+	 * trailing. The body lean is the shared FlightPoseHelper's. Not on the first-person hand.
+	 */
+	private static void flightPose(Player player, HumanoidModel<?> model, float partial, long now) {
+		float cruise = com.projecthero.mod.client.FlightPoseHelper.cruise(player, partial);
+		float sprint = com.projecthero.mod.client.FlightPoseHelper.sprint(player, partial);
+		float boost = com.projecthero.mod.cyborg.Cyborg.boosting(player) ? 1f : 0f;
+		float bank = Mth.clamp(com.projecthero.mod.client.FlightPoseHelper.bank(player, partial) / 30f, -1f, 1f);
+		float speed = Mth.clamp(cruise * 0.5f + sprint * 0.35f + boost * 0.15f, 0f, 1f);
+		float sway = 0.04f * Mth.sin((now + partial) * 0.35f);
+		// out from the body (zRot) and back along it (xRot); the inner arm of a bank tucks in, the outer one flares
+		float out = Mth.lerp(speed, 0.32f, 0.62f);
+		float back = Mth.lerp(speed, 0.12f, 0.55f);
+		model.rightArm.xRot = back + sway;
+		model.rightArm.yRot = Mth.lerp(speed, 0f, -0.25f);
+		model.rightArm.zRot = out * (1f + 0.45f * bank);
+		model.leftArm.xRot = back - sway;
+		model.leftArm.yRot = Mth.lerp(speed, 0f, 0.25f);
+		model.leftArm.zRot = -out * (1f - 0.45f * bank);
+		// legs together and trailing, a slight kick at speed
+		float legs = Mth.lerp(speed, 0.05f, 0.18f);
+		pose(model.rightLeg, 1f, legs + sway * 0.5f, 0f, 0.03f);
+		pose(model.leftLeg, 1f, legs - sway * 0.5f, 0f, -0.03f);
 	}
 
 	private static int length(int animId) {

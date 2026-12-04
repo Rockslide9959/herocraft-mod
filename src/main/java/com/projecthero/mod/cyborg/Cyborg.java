@@ -112,6 +112,12 @@ public final class Cyborg {
 		return s == null ? 0f : s.core;
 	}
 
+	/** v0.17.7 (user): the Flight Boost is on and he is still sprint-flying. Client-safe. */
+	public static boolean boosting(Player player) {
+		CyborgState s = peek(player);
+		return s != null && s.hasPower && s.hovering && s.kit.boost && player.isSprinting();
+	}
+
 	/** v0.17.7 revamp: he never eats (no drain, no food healing). Client-safe. */
 	public static boolean neverEats(Player player) {
 		return hasPower(player);

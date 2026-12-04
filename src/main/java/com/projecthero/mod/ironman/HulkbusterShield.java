@@ -88,7 +88,7 @@ public final class HulkbusterShield {
 		// v0.16.7 (user) Veronica overhaul: the part the hit struck takes it too (an arm / leg can break off)
 		// v0.17.7 (user-approved moveset): each part has its own integrity; a destroyed chest shuts the whole suit down
 		if (left > 0f) {
-			HulkbusterParts.onHit(player, source, integrity, left); // v0.17.7 (user): a piece breaks for every 5% lost
+			HulkbusterParts.onHit(player, source, integrity, left); // v0.17.7 (user): a piece breaks for every 15% lost
 		}
 		// the suit flinches and rings; the pilot inside feels nothing
 		player.serverLevel().getChunkSource().broadcastAndSend(player, new ClientboundHurtAnimationPacket(player));
