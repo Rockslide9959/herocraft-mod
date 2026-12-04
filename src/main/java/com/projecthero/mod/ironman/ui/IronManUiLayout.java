@@ -207,7 +207,45 @@ public final class IronManUiLayout {
 	/** Where the top-left rows' backing starts under the block's top (the name line above it is narrower). */
 	public static final int VISOR_ROWS_TOP = 17;
 
-	/** The widest the top telemetry strip may be (the outer clock / X Z segments are left off past this). */
+	/**
+	 * v0.17.7 (user: "it should show the players full coordinates where the 'alt' part is"): where the visor strip's segments go.
+	 * Order on screen: [coordinates] HDG [SPD] [clock]. Tries, best first: full coordinates + SPD + clock, full + SPD, compact
+	 * coordinates + SPD, compact alone, heading alone. Each try first centres HDG on the gold centre notch (sides balanced); if that
+	 * is too wide, the whole group is centred instead. Nothing ever passes {@code maxW}.
+	 *
+	 * @param xyzFull    width of "X 1234  Y 87  Z -560"
+	 * @param xyzCompact width of "X1234 Y87 Z-560"
+	 * @return the plan, or null when even the heading does not fit
+	 */
+	public static StripPlan visorStripPlan(int xyzFull, int xyzCompact, int hdg, int spd, int clock, int gap, int maxW) {
+		if (hdg > maxW) {
+			return null;
+		}
+		int[][] tries = { { 0, 1, 1 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 0, 0 }, { -1, 0, 0 } };
+		for (int[] t : tries) {
+			int left = t[0] < 0 ? 0 : (t[0] == 0 ? xyzFull : xyzCompact) + gap;
+			int right = (t[1] == 1 ? gap + spd : 0) + (t[2] == 1 ? gap + clock : 0);
+			int side = Math.max(left, right);
+			if (hdg + 2 * side <= maxW) {
+				int hdgX = -hdg / 2;
+				return new StripPlan(t[0], t[1] == 1, t[2] == 1, hdgX - left, hdg - hdg / 2 + side);
+			}
+			int total = left + hdg + right;
+			if (total <= maxW) {
+				return new StripPlan(t[0], t[1] == 1, t[2] == 1, -total / 2, total - total / 2);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The visor strip's plan: which coordinates form (0 full, 1 compact, -1 none), whether SPD and the clock show, the first
+	 * segment's left edge from the screen's centre, and how far the strip reaches from the centre (either side).
+	 */
+	public record StripPlan(int xyz, boolean spd, boolean clock, int startX, int reach) {
+	}
+
+	/** The widest the top telemetry strip may be (the clock, then SPD, then the full coordinates are left off past this). */
 	public static int visorArcMaxWidth(int screenW) {
 		return Math.max(120, Math.min(320, screenW - 2 * (HUD_X + VISOR_DOLL_W + VISOR_GAP + 60)));
 	}
