@@ -102,7 +102,10 @@ public final class IronManMk6Client {
 				continue;
 			}
 			Deque<Vec3> trail = TRAILS.computeIfAbsent(other.getUUID(), k -> new ArrayDeque<>());
-			trail.addFirst(other.position().add(0, other.getBbHeight() * 0.35, 0));
+			// v0.17.7 (user): sampled between the posed boots, so the ribbon follows the flight pose
+			Vec3[] np = new Vec3[2];
+			int nn = com.projecthero.mod.client.IronManFlightFxClient.posedNozzles(other, 1f, np, null);
+			trail.addFirst(nn >= 2 ? np[0].add(np[1]).scale(0.5) : other.position().add(0, other.getBbHeight() * 0.35, 0));
 			while (trail.size() > TRAIL_LENGTH) {
 				trail.removeLast();
 			}
@@ -173,7 +176,21 @@ public final class IronManMk6Client {
 		Vec3 up = right.cross(look).normalize();
 		double h = p.getBbHeight();
 		float flicker = 0.85f + 0.15f * Mth.sin(now * 2.9f);
-		if (!self) {
+		// v0.17.7 (user: "boosting trails for mark 6 doesnt match up properly with the players flight pose"): the jets come off the POSED
+		// boot soles and palms (the same limbs, lean, bank and bob the body is drawn with) and point out of them
+		Vec3[] np = new Vec3[4], nd = new Vec3[4];
+		int nn = com.projecthero.mod.client.IronManFlightFxClient.posedNozzles(p, pt, np, nd);
+		if (nn >= 2) {
+			for (int i = 0; i < Math.min(nn, 4); i++) {
+				boolean boot = i < 2;
+				if (self && !boot) {
+					continue; // first person: your own palms are in view -- only the boot jets below you
+				}
+				Vec3 tip = np[i].add(nd[i].scale((boot ? 2.6 : 1.4) * flicker));
+				BeamDraw.segment(vc, pose, np[i], tip, cam, glow ? (boot ? 0.28f : 0.16f) : (boot ? 0.09f : 0.05f), 0.01f, glow ? FLAME : FLAME_CORE,
+						boot ? 0.9f : 0.75f, 0f);
+			}
+		} else if (!self) {
 			// boots: at the body's trailing end (the suit flies laid out along the look)
 			Vec3 feet = base.add(0, h * 0.5, 0).add(back.scale(h * 0.5));
 			for (int side = -1; side <= 1; side += 2) {
@@ -198,7 +215,8 @@ public final class IronManMk6Client {
 		int i = 0;
 		int n = trail.size();
 		for (Vec3 at : trail) {
-			Vec3 pt2 = i == 0 ? base.add(0, h * 0.35, 0) : at;
+			// the ribbon starts between the posed boots (where the jets are), not at a fixed height
+			Vec3 pt2 = i == 0 ? (nn >= 2 ? np[0].add(np[1]).scale(0.5) : base.add(0, h * 0.35, 0)) : at;
 			if (prev != null && !(self && i < 3)) {
 				float a0 = 1f - (i - 1) / (float) n;
 				float a1 = 1f - i / (float) n;

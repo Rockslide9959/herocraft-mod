@@ -263,7 +263,7 @@ public final class IronManUiLayout {
 		if (bossBars > 0) {
 			return Math.min(screenW / 2 - 91 - 4, screenW / 2 - arcHalf - 6);
 		}
-		return screenW / 2 - 12;
+		return arcHalf > 0 ? Math.min(screenW / 2 - 12, screenW / 2 - arcHalf - 6) : screenW / 2 - 12; // never under the strip
 	}
 
 	/** How far right the top-left name line may reach (it shares the top line with the telemetry strip / boss bars). */

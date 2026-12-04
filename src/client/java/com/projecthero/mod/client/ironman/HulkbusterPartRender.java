@@ -80,6 +80,7 @@ public final class HulkbusterPartRender {
 	private static void hideOutside(GeoBone bone, int mask) {
 		if ((mask & (1 << partOf(bone))) == 0) {
 			bone.setHidden(true);
+			bone.setChildrenHidden(false); // setHidden hides the children too -- the head hangs off the chest
 		}
 		for (GeoBone c : bone.getChildBones()) {
 			hideOutside(c, mask);

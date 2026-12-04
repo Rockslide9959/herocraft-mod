@@ -149,6 +149,89 @@ public final class IronManSuitUpManager {
 		return true;
 	}
 
+	/**
+	 * v0.17.7 (user: "If a suit is in your inventory and you press C you shouldnt do that super long animation to put the armour on"): the
+	 * carried pieces of {@code suitId} go straight on, whole -- no hand suit-up, no build-on -- with a clamp / servo click, a flash at the
+	 * chest and the faceplate sealing. Same rules as {@link #beginSuitUp} (Era I suits still go on only in a Gantry; a suit you neither
+	 * developed nor carry whole is refused). Only pieces in the main inventory / offhand are taken. False if nothing went on.
+	 */
+	public static boolean quickEquip(ServerPlayer player, String suitId) {
+		IronManSuit suit = IronManSuits.byId(suitId);
+		// the Hulkbuster keeps its own suit-up (user: leave it untouched)
+		if (suit == null || !TonyStark.hasPower(player) || inTransition(player) || com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId)) {
+			return false;
+		}
+		if (!TonyStark.hasBuilt(player, suitId) && TonyStark.techLevel(player) < suit.techLevel() && !hasAllFourPieces(player, suitId)) {
+			player.displayClientMessage(Component.translatable("message.projecthero.ironman.not_developed",
+					Component.translatable(suit.nameKey())), true);
+			return false;
+		}
+		int[] at = new int[4];
+		int found = 0;
+		for (int bit = 0; bit < 4; bit++) {
+			at[bit] = IronManArmor.isPieceWorn(player, SLOT_BY_BIT[bit], suitId) ? -1 : findCarried(player, suitId, typeOf(SLOT_BY_BIT[bit]));
+			if (at[bit] >= 0) {
+				found++;
+			}
+		}
+		if (found == 0) {
+			return false;
+		}
+		if (!IronManArmor.isPieceWorn(player, EquipmentSlot.CHEST, suitId)) {
+			ItemStack src = at[bitOf(EquipmentSlot.CHEST)] >= 0 ? player.getInventory().getItem(at[bitOf(EquipmentSlot.CHEST)]) : null;
+			for (int bit = 0; src == null && bit < 4; bit++) {
+				src = at[bit] >= 0 ? player.getInventory().getItem(at[bit]) : null;
+			}
+			if (src != null) {
+				IronManEnergy.loadFromStack(player, suitId, src);
+			}
+		}
+		TonyStark.setActiveSuit(player, suitId);
+		for (int bit = 0; bit < 4; bit++) {
+			if (at[bit] >= 0) {
+				ItemStack piece = player.getInventory().getItem(at[bit]).split(1);
+				if (!receivePart(player, piece, false)) {
+					giveBack(player, piece);
+				}
+			}
+		}
+		net.minecraft.server.level.ServerLevel level = player.serverLevel();
+		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
+		level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.6, 0.3, 0.06);
+		com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.CLAMP, 1.0f, 1.1f);
+		com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.3f);
+		if (IronManArmor.wearingFullSuit(player, suitId)) {
+			faceplateClose(player, suitId);
+		}
+		player.containerMenu.broadcastChanges();
+		return true;
+	}
+
+	/** The main-inventory / offhand index of a carried {@code suitId} piece of {@code type} (never a worn armour slot), or -1. */
+	private static int findCarried(ServerPlayer player, String suitId, ArmorItem.Type type) {
+		for (int i = 0; i <= 40; i++) {
+			if (i >= 36 && i < 40) {
+				continue;
+			}
+			ItemStack stack = player.getInventory().getItem(i);
+			if (stack.getItem() instanceof IronManArmorItem piece && piece.suitId().equals(suitId) && piece.getType() == type) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static int bitOf(EquipmentSlot slot) {
+		for (int bit = 0; bit < 4; bit++) {
+			if (SLOT_BY_BIT[bit] == slot) {
+				return bit;
+			}
+		}
+		return 0;
+	}
+
 	/** v0.15.4: the one mark the Colantotte Bracelets speed up. */
 	public static final String BRACELET_SUIT = "mark_vii";
 

@@ -115,6 +115,21 @@ public final class IronManMk4HydroClient {
 
 	/** While boosting: a thick bubble wake streaming back off the boots and palms. */
 	private static void wake(ClientLevel level, Player p, Vec3 look) {
+		// v0.17.7 (user: boost effects must follow the flight pose): the bubbles stream out of the POSED boot soles and palms
+		Vec3[] np = new Vec3[4], nd = new Vec3[4];
+		int nn = com.projecthero.mod.client.IronManFlightFxClient.posedNozzles(p, 1f, np, nd);
+		if (nn >= 2) {
+			for (int i = 0; i < 6; i++) {
+				int k = i % Math.min(nn, 4);
+				Vec3 at = np[k].add(nd[k].scale(0.2 + level.random.nextDouble() * 1.2));
+				level.addParticle(ParticleTypes.BUBBLE, at.x, at.y, at.z, nd[k].x * 0.3, nd[k].y * 0.3 + 0.02, nd[k].z * 0.3);
+			}
+			if (level.getGameTime() % 2 == 0) {
+				Vec3 at = np[0].add(np[1]).scale(0.5).add(nd[0].scale(1.5));
+				level.addParticle(ParticleTypes.BUBBLE_COLUMN_UP, at.x, at.y, at.z, nd[0].x * 0.2, 0.05, nd[0].z * 0.2);
+			}
+			return;
+		}
 		Vec3 back = look.scale(-1);
 		Vec3 base = p.position();
 		double s = p.getScale();

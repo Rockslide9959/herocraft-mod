@@ -273,6 +273,30 @@ public final class IronManFlightFxClient {
 		}
 	}
 
+	/**
+	 * v0.17.7 (user: "Iron Man boosting trails for mark 6 doesnt match up properly with the players flight pose"): this flier's nozzles in
+	 * WORLD space -- 0/1 right / left boot sole, 2/3 right / left palm -- through the same posed limbs, lean, bank and bob the jets and
+	 * the body use, so boost effects drawn on top line up with the flight pose. {@code pos} / {@code dir} (out of the nozzle) are filled
+	 * up to their length; returns how many nozzles there are (0 when not flying / air-moving). Render thread only.
+	 */
+	public static int posedNozzles(Player player, float partial, Vec3[] pos, Vec3[] dir) {
+		IronManFlightPose.Anim a = IronManFlightPose.anim(player);
+		if (a == null || !(a.flying || a.airMove)) {
+			return 0;
+		}
+		int n = nozzles(player, a, partial);
+		double fx = Mth.lerp(partial, player.xo, player.getX());
+		double fy = Mth.lerp(partial, player.yo, player.getY());
+		double fz = Mth.lerp(partial, player.zo, player.getZ());
+		for (int i = 0; i < n && i < pos.length; i++) {
+			pos[i] = new Vec3(fx + POS[i].x(), fy + POS[i].y(), fz + POS[i].z());
+			if (dir != null && i < dir.length) {
+				dir[i] = new Vec3(DIR[i].x(), DIR[i].y(), DIR[i].z());
+			}
+		}
+		return n;
+	}
+
 	/** Fills {@link #POS} (relative to the feet) / {@link #DIR} for this flier's nozzles; returns how many (2 or 4). */
 	private static int nozzles(Player player, IronManFlightPose.Anim a, float partial) {
 		// v0.16.7 (user): a Hulkbuster jets from its own body's boots, palms and back pack, wherever its clip has them

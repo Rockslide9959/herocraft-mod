@@ -77,7 +77,7 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(MicroRepeaterHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(420_000L); // hard limit: the plan takes ~2.5 min
+				Thread.sleep(300_000L); // hard limit: 5 min (the plan itself is ~1 min after load)
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -477,10 +477,52 @@ public final class MicroRepeaterHarness implements ClientModInitializer {
 		return t + 110;
 	}
 
+	/**
+	 * v0.17.7 (user): falling 70 blocks with the suit racked 200 blocks away -- the boots and gauntlets rush in ahead of the rest, real
+	 * flight takes over by itself, W cruises forward while the other parts catch up and build on in the air.
+	 */
+	private static int fallFarRun(Minecraft mc, int t) {
+		at(t, () -> {
+			pitch = 15f;
+			headYaw = 0f;
+			bodyYaw = 0f;
+			server(mc, p -> {
+				ready(p, "mark_6");
+				farRack(p, "mark_6");
+			});
+		});
+		at(t + 8, () -> {
+			cam(110f, 5.0f, 0.8f, 0.9f);
+			mc.options.hideGui = false;
+		});
+		at(t + 12, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 70, base.getZ() + 0.5, 0f, pitch)));
+		at(t + 18, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, "mark_6", com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+			var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+			System.out.println("[HARNESS] fall far call: " + (st == null ? "NOT STARTED" : "kind " + st.kind() + " travel " + st.travel()
+					+ " rescue " + st.rescue() + " boots " + st.timing().equipAt(EquipmentSlot.FEET) + " total " + st.timing().total()));
+		}));
+		for (int k = 0; k < 220; k += 5) {
+			final int kk = k;
+			at(t + 18 + k, () -> server(mc, p -> System.out.println("[HARNESS] fall +" + kk + " y " + String.format("%.1f", p.getY() - base.getY())
+					+ " flying " + com.projecthero.mod.ironman.IronManFlight.isFlying(p) + " hp " + p.getHealth()
+					+ " feet " + !p.getItemBySlot(EquipmentSlot.FEET).isEmpty())));
+		}
+		// cruise forward once flying (the real flight), then let go
+		at(t + 18 + 40, () -> {
+			bodyYaw = 0f;
+			pitch = 5f;
+			net.minecraft.client.KeyMapping.set(mc.options.keyUp.getDefaultKey(), true);
+		});
+		at(t + 18 + 150, () -> net.minecraft.client.KeyMapping.set(mc.options.keyUp.getDefaultKey(), false));
+		film(mc, "mark_6_fall_far", t + 12, t + 18 + 230);
+		return t + 18 + 240;
+	}
+
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
 		int t = 0;
-		t = gearRun(mc, t);
+		t = fallFarRun(mc, t);
 		final int s = t;
 		at(s, () -> {
 			System.out.println("[HARNESS] done");

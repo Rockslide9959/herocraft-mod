@@ -70,9 +70,13 @@ public final class IronManDamage {
 		return IronManArmor.wearingAnyIronMan(player);
 	}
 
-	/** v0.15.3: nothing hurts a Tony Stark player while a suit is assembling onto them. */
+	/**
+	 * v0.15.3: nothing hurts a Tony Stark player while a suit is assembling onto them -- v0.17.7 (user: "make it so that player can
+	 * take damage while suiting up"): except a Micro-Repeaters call, where hits land normally (the pieces already on protect as usual).
+	 */
 	public static boolean suitUpImmune(ServerPlayer player) {
-		return TonyStark.hasPower(player) && com.projecthero.mod.ironman.suit.IronManSuitUpManager.assembling(player);
+		return TonyStark.hasPower(player) && com.projecthero.mod.ironman.suit.IronManSuitUpManager.assembling(player)
+				&& !com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player);
 	}
 
 	/** Fabric {@code ALLOW_DAMAGE}: false cancels the hit. Public for the gametests (mock players never fire it). */
