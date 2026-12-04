@@ -4979,3 +4979,27 @@ Call Armour cards (`IronManDroneCardButton`) and its `IronManDroneDeployPayload`
 and its four lang keys. That button was the only way to start a remote link, so players can no longer pilot a suit at all. The drone
 engine (`IronManDrones`, `IronManDroneEntity`, the input / link payloads, HUD and messages) stays so a drone out in an old save still
 links, flies home and docks; `IronManDrones.deploy` is only called by `IronManDroneV01429GameTests`.
+
+## v0.17.7 -- Micro-Repeaters: real flight mid-call, hits land, the flight parts rescue a fall (user)
+
+User: "When calling the armour and repulsor flight comes online then make it actual cruising repulsor flight ... make it so that player
+can take damage while suiting up ... if player is far from the suit and falling ... have the flight parts come a lot faster".
+
+* **Real flight mid-call:** `MicroRepeaterCall.flightOnline` = the real boots are worn and both gauntlets have built on. From then an
+  airborne wearer is put into the suit's normal flight (`IronManFlight.setFlying`: directional flight, flight pose, thrusters, energy
+  drain); the double-tap take-off is allowed too (`IronManFlight.toggle` skips `blockedWhileAssembling` for it). `IronManSuitUpPose`
+  steps aside while flying mid-call, so the arms-out call pose never fights the flight pose. The other parts keep flying to the
+  (moving) body and building on in the air.
+* **Damage:** `IronManDamage.suitUpImmune` (the v0.15.3 rule: nothing hurts a Tony Stark player while any suit assembles) now excludes a
+  Micro-Repeaters call. Every other suit-up (Stark Gantry, by hand / Mk 1 build, couriers, pod, sentry step-in via
+  `IronManSentryEntity.steppingIn`) keeps it -- deliberate there, not changed.
+* **Fall rescue:** `State.rescue` (synced, saved, default -1) is the call tick a fall started: 0 for a call made while falling, or the
+  tick `resituate` sees a fall begin mid-call. In `MicroRepeaterSchedule.Timing`, from that tick the boots then gauntlets that have not
+  left yet skip what is left of a far source's unseen travel (`RESCUE_TRAVEL` 4 ticks at most), fly in `RESCUE_FLIGHT` 8 ticks,
+  `RESCUE_GAP` 2 apart, and latch / unfold in 1 + 5 (per-part `flight(p)` / `latch(p)` / `unfold(p)`). Timing from the fall: boots
+  worn at 20 ticks (1 s) and the gauntlets (flight) at 24, whether the suit is 30 or 1,500 blocks away -- so any drop of more than ~15 blocks from where the fall
+  is noticed (a vanilla free fall covers 14.6 blocks in 20 ticks) is caught; shorter drops land first and hurt a little, as before. The other
+  parts keep their normal arrival times and the call still ends when it would have.
+* **Tests:** `IronManMicroRepeaterGameTests.hitsLandDuringTheCall`, `IronManMicroRepeaterFarGameTests.fallingFarFromTheSuitTheBootsAndGauntletsRushInFirst`
+  (1,560-block platform, boots before a 40-block fall lands, real flight starts by itself, the rest still on the 30 s trip) and
+  `aFallMidCallRushesTheFlightPartsPastTheTrip` (timetable maths).

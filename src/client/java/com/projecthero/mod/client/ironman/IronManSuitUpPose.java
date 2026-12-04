@@ -39,6 +39,10 @@ public final class IronManSuitUpPose {
 		if (fx == IronManSuitFx.EMPTY) {
 			return;
 		}
+		if (player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false)
+				&& com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player)) {
+			return; // v0.17.7 (user): flying mid-call -- the flight pose, not the arms-out call pose
+		}
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		long now = player.level().getGameTime();
 		boolean touched = false;
