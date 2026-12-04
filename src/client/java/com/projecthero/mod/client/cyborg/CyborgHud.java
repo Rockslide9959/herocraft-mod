@@ -50,21 +50,12 @@ public final class CyborgHud {
 	}
 
 	/**
-	 * v0.17.7 revamp (user: "replace the hunger bar display with the Power Core"): the core where the food bar was, as a Meter-style
-	 * bar (blue; yellow when full: Full Arsenal ready). False (vanilla draws its food bar) for anyone not Cyborg.
+	 * v0.17.7 (user: "remove the power core by his food bar please since its on the top right by his HUD"): he never eats, so his food
+	 * bar is simply not drawn (the space stays empty); the Power Core is only in the visor HUD ({@link CyborgVisorHud}). True = vanilla
+	 * skips the food bar; false (anyone not Cyborg) = vanilla draws it as usual.
 	 */
 	public static boolean renderCoreBar(GuiGraphics g, net.minecraft.world.entity.player.Player player, int y, int right) {
-		if (!Cyborg.neverEats(player)) {
-			return false;
-		}
-		CyborgState s = player.getAttachedOrElse(ModAttachments.CYBORG_STATE, null);
-		float frac = s == null ? 0f : Mth.clamp(s.core / CyborgConfig.CORE_MAX, 0f, 1f);
-		// v0.17.7 (user: "make his bars meter style bars, this includes his energy bar"): the plain Meter boss bar, 81 wide where the
-		// food bar was, blue; yellow once it is full (Full Arsenal ready)
-		boolean full = frac >= 0.999f;
-		g.flush();
-		VanillaHud.bar(g, right - 81, y + 2, 81, frac, full ? ARSENAL : CORE, MutationMeters.Style.METER);
-		return true;
+		return Cyborg.neverEats(player);
 	}
 
 	public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -116,7 +107,7 @@ public final class CyborgHud {
 		}
 
 		// v0.17.7 (user: "give cyborg the mark 2 style heads up display"): the bars, the tool and the tags are in the visor block now
-		// (CyborgVisorHud, drawn above); the Power Core is also the Meter in place of the food bar
+		// (CyborgVisorHud, drawn above); the food bar is hidden (he never eats)
 		st.title(Component.translatable("hud.projecthero.cyborg.title"), NAME);
 
 		if (MoveListOverlay.held()) {
