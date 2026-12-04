@@ -77,6 +77,8 @@ const set = {
 	'hud.projecthero.cyborg.scan_pill': 'SCAN',
 	'projecthero.cyborg.ability.arm_laser.desc': 'Hold Z: a red cutting laser from your forearm, 24 blocks. It burns whatever it touches: 6 damage every 0.25s, the same as the Iron Man Mark VI\x27s Wrist Lasers, and sets it alight. 6 Power Core a second, up to 5s, 3s cooldown. It can lock into a beam clash.',
 	'projecthero.cyborg.ability.sonic_cannon.desc': 'Tap R for a quick blast from the arm blaster (8 damage, 3 Power Core). Hold to charge (up to 1.5s, with a rising hum) and let go for the charged beam: up to 20 damage, wider, more knockback, 40 blocks, 5 Power Core. It can lock into a beam clash.',
+	// ---- v0.17.7 follow-ups 3 (user): no Power Core by the food bar (it is in the visor HUD); the food bar is hidden
+	'projecthero.guide.cyborg.core.body': 'The Power Core (0-100) is the top bar of your visor HUD, top left: it charges 2 a second, 6 next to a block of redstone, and not at all in water. A lightning strike fills it (and does no harm). When it is full it turns gold and FULL ARSENAL READY shows. You never eat, so you have no food bar.',
 };
 // where new keys go: after the last existing key of their group
 const anchors = [

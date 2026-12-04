@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.17.7 Cyborg revamp (user: "never eats; replace the hunger bar display with the Power Core"): where the food bar would be, a
- * Cyborg sees his Power Core ({@link CyborgHud#renderCoreBar}).
+ * Cyborg sees nothing: he never eats, so the food bar is hidden (v0.17.7: the Power Core is only in his visor HUD).
  */
 @Mixin(Gui.class)
 public abstract class CyborgCoreBarMixin {

@@ -15,15 +15,16 @@ public final class Rebalance {
 	/** Add a chapter key here when the user signs a power off as balanced. */
 	public static final Set<String> BALANCED = Set.of(
 			"projecthero.guide.black_panther",
-			"projecthero.guide.super_soldier");
+			"projecthero.guide.super_soldier",
+			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin"
+			"projecthero.guide.iron_man",
+			"projecthero.guide.cyborg",
+			"projecthero.guide.thor",
+			"projecthero.guide.shazam",
+			"projecthero.guide.spin");
 
 	/** v0.17.7 (user: "add iron man to the revamp section, say that hes in progress"): powers being reworked right now. */
 	public static final Set<String> IN_PROGRESS = Set.of(
-			"projecthero.guide.iron_man",
-			"projecthero.guide.thor",
-			"projecthero.guide.shazam",
-			"projecthero.guide.spin",
-			"projecthero.guide.cyborg",
 			"projecthero.guide.max_steel",
 			"projecthero.guide.hulk"); // v0.17.7 (user): Hulk revamp in progress
 
