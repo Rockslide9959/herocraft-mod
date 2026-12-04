@@ -67,6 +67,25 @@ public final class HulkbusterPartRender {
 	 */
 	public static int wrecked, missing;
 
+	/** v0.17.7: the parts whose glowmask is lit in this draw (the HUD doll's flickering eyes / sputtering reactor); ALL elsewhere. */
+	public static int glowMask = (1 << HulkbusterParts.COUNT) - 1;
+
+	/** Hide (on top of what is already hidden) every bone whose part is not in {@code mask} -- for a glow pass. */
+	public static void hideOutside(BakedGeoModel model, int mask) {
+		for (GeoBone b : model.topLevelBones()) {
+			hideOutside(b, mask);
+		}
+	}
+
+	private static void hideOutside(GeoBone bone, int mask) {
+		if ((mask & (1 << partOf(bone))) == 0) {
+			bone.setHidden(true);
+		}
+		for (GeoBone c : bone.getChildBones()) {
+			hideOutside(c, mask);
+		}
+	}
+
 	/** The pieces a bone carries (bits of {@code HulkbusterCallSchedule.PARTS}). */
 	public static int piecesOfBone(String name) {
 		// v0.17.7 (user): six pieces, one per part -- an ejected piece takes every bone of its limb with it
@@ -217,7 +236,10 @@ public final class HulkbusterPartRender {
 				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, type, bufferSource.getBuffer(type), partialTick,
 						packedLight, packedOverlay, 0xFFFFFFFF);
 				ResourceLocation glow = IronManBattleDamage.hulkbusterBody(tier, true);
-				if (glow != null) {
+				if (glow != null && (glowMask & mask) != 0) {
+					if (glowMask != ALL) {
+						hideOutside(bakedModel, glowMask);
+					}
 					RenderType eyes = RenderType.eyes(glow);
 					getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, eyes, bufferSource.getBuffer(eyes), partialTick,
 							LightTexture.FULL_SKY, packedOverlay, 0xFFFFFFFF);

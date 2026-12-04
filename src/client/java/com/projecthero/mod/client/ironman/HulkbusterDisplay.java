@@ -30,6 +30,12 @@ public final class HulkbusterDisplay {
 	public static final float HEIGHT = 3.0f;
 
 	private static IronManSentryEntity stand;
+	/**
+	 * v0.17.7 (user: "Hukbuster paper doll is missing the glowing eyes and chest reactor"): the stand-in being drawn right now as the
+	 * worn suit on the HUD's paper doll -- powered, so its eyes and reactor glow (the parked suit on a platform or a picker stays dark).
+	 * Render thread only; null outside {@link #previewWorn}.
+	 */
+	private static IronManSentryEntity poweredDoll;
 
 	private HulkbusterDisplay() {
 	}
@@ -72,6 +78,61 @@ public final class HulkbusterDisplay {
 		} finally {
 			dispatcher.setRenderShadow(true);
 		}
+	}
+
+	/** Is {@code e} the HUD doll's powered stand-in this frame (its lights on)? */
+	public static boolean poweredDoll(net.minecraft.world.entity.Entity e) {
+		return e != null && e == poweredDoll;
+	}
+
+	/**
+	 * The HUD paper doll of the worn Hulkbuster: the body with {@code wearer}'s pieces (broken ones drawn wrecked, ejected ones gone) and
+	 * damage, its eyes and arc reactor lit while it has integrity -- a destroyed head makes the eyes flicker, a destroyed torso leaves the
+	 * reactor sputtering dim ({@link #glowParts}).
+	 */
+	public static void previewWorn(GuiGraphics g, int x0, int y0, int x1, int y1, float yawDeg, net.minecraft.world.entity.player.Player wearer) {
+		Minecraft mc = Minecraft.getInstance();
+		IronManSentryEntity s = stand(mc.level);
+		if (s == null || wearer == null) {
+			preview(g, x0, y0, x1, y1, yawDeg);
+			return;
+		}
+		float max = com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(HulkbusterCrate.SUIT_ID);
+		float integrity = com.projecthero.mod.ironman.HulkbusterParts.integrityFraction(wearer) * max; // the synced suit state (client)
+		s.setDisplayChest(wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+		s.setIntegrity(integrity);
+		poweredDoll = integrity > 0f ? s : null;
+		try {
+			preview(g, x0, y0, x1, y1, yawDeg);
+		} finally {
+			poweredDoll = null;
+			HulkbusterPartRender.glowMask = HulkbusterPartRender.ALL; // never leaks into the world draw
+			s.setDisplayChest(ItemStack.EMPTY); // the shared stand-in goes back to a clean parked suit for the platform / picker previews
+			s.setIntegrity(max);
+		}
+	}
+
+	/**
+	 * Which parts' glowmask is lit this frame on a powered body with these destroyed / ejected {@code pieces}: all of them, except a
+	 * destroyed head's eyes flicker (off a few frames, irregularly) and a destroyed torso's reactor sputters (mostly dark, a weak beat).
+	 */
+	public static int glowParts(int pieces, long gameTime, float partialTick) {
+		int mask = HulkbusterPartRender.ALL;
+		long t = gameTime;
+		if ((pieces & (1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD)) != 0) {
+			long h = (t / 2) * 0x9E3779B97F4A7C15L;
+			if (((h >>> 40) & 7) < 3) {
+				mask &= ~(1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD);
+			}
+		}
+		if ((pieces & (1 << com.projecthero.mod.ironman.HulkbusterParts.TORSO)) != 0) {
+			long phase = t % 30;
+			boolean beat = phase < 3 || (phase >= 6 && phase < 8);
+			if (!beat) {
+				mask &= ~(1 << com.projecthero.mod.ironman.HulkbusterParts.TORSO);
+			}
+		}
+		return mask;
 	}
 
 	/** A turning GUI preview of the Hulkbuster body fitted into {@code x0..x1, y0..y1} ({@code IronManGui#suitPreview}). */
