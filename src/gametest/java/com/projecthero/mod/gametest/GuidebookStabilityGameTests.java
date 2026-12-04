@@ -307,6 +307,17 @@ public class GuidebookStabilityGameTests implements FabricGameTest {
 		helper.assertTrue(maxSteel >= 0 && "in_progress".equals(listedUnder.get(maxSteel)), "Max Steel is In progress (v0.17.7, user)");
 		int[] bc = HeroPackGuide.balancedCount();
 		helper.assertTrue(bc[0] == Rebalance.BALANCED.size() && bc[1] == powers, "balancedCount " + bc[0] + " / " + bc[1]);
+		// v0.17.7 (user): the card counts the powers in progress too, and its percentage gives them half credit
+		int[] rp = HeroPackGuide.rebalanceProgress();
+		long wip = listedUnder.values().stream().filter("in_progress"::equals).count();
+		helper.assertTrue(rp[0] == bc[0] && rp[1] == wip && rp[2] == bc[1], "rebalanceProgress " + java.util.Arrays.toString(rp) + " vs " + wip);
+		helper.assertTrue(HeroPackGuide.rebalancePercent(2, 7, 65) == 8 && HeroPackGuide.rebalancePercent(65, 0, 65) == 100
+				&& HeroPackGuide.rebalancePercent(0, 65, 65) == 50 && HeroPackGuide.rebalancePercent(0, 0, 0) == 0, "percent = (balanced + in progress / 2) / total");
+		int bars = 0;
+		for (Component line : all.get(rb).lines()) {
+			bars += HeroPackGuide.isRebalanceBar(line) ? 1 : 0;
+		}
+		helper.assertTrue(bars == 1, "the Rebalance chapter has its segmented bar at the top (" + bars + ")");
 		boolean aka = false;
 		for (Component line : all.get(rb).lines()) {
 			aka |= HeroPackGuide.linkTarget(line) == cap && line.getString().contains("Captain America");

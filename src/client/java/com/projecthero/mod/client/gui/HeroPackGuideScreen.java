@@ -14,6 +14,7 @@ import com.projecthero.mod.hero.guide.HeroPackGuide.Category;
 import com.projecthero.mod.hero.guide.HeroPackGuide.IndexEntry;
 import com.projecthero.mod.hero.guide.HeroPackGuide.SearchHit;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -34,7 +35,7 @@ import net.minecraft.world.item.Items;
  * <ul>
  * <li><b>Home</b>: three shelves of tiles ({@link HeroPackGuide#HOME_SHELVES}) -- <i>Start here</i> (Getting Started,
  * Rebalance), <i>Powers</i> (Marvel, DC, Quirks, Miraculous, Other) and <i>Gear, World &amp; Events</i> -- each tile with its
- * icon, colour, count and a wrapped description; the Rebalance tile carries a balanced / not-yet progress bar. "Continue
+ * icon, colour, count and a wrapped description; the Rebalance tile carries the segmented balanced / in progress / not-yet bar. "Continue
  * reading" under them. A category with one chapter (Getting Started, Rebalance) opens it straight away.</li>
  * <li><b>Category</b>: a smooth-scrolling list of chapters (icon, title, first line, and a green "Balanced" pill on every power
  * the user signed off, {@link com.projecthero.mod.hero.guide.Rebalance}) under sub-headings.</li>
@@ -71,6 +72,7 @@ public final class HeroPackGuideScreen extends Screen {
 	private static final int MATCH_FG = 0xFFFFF0A0;
 	private static final int NOT_YET_GREY = 0xFF5A5A66;
 	private static final int BALANCED = 0xFF000000 | HeroPackGuide.BALANCED_GREEN;
+	private static final int IN_PROGRESS = 0xFF000000 | HeroPackGuide.IN_PROGRESS_AMBER;
 
 	private static final int LINE_H = 10;
 	private static final int HEADER_H = 24;
@@ -114,6 +116,8 @@ public final class HeroPackGuideScreen extends Screen {
 	private final List<Boolean> rowBlank = new ArrayList<>();
 	/** v0.17.7: the chapter each row links to (-1 = not a link). */
 	private final List<Integer> rowLink = new ArrayList<>();
+	/** v0.17.7: rows drawn as the segmented Rebalance bar. */
+	private final java.util.Set<Integer> barRows = new java.util.HashSet<>();
 	private final List<int[]> pages = new ArrayList<>();
 	private int columns = 1;
 	private int colW = 100;
@@ -441,6 +445,7 @@ public final class HeroPackGuideScreen extends Screen {
 		rowLine.clear();
 		rowBlank.clear();
 		rowLink.clear();
+		barRows.clear();
 		pages.clear();
 		spread = Math.max(0, spread);
 		if (!HeroPackGuide.validChapter(chapter)) {
@@ -454,6 +459,14 @@ public final class HeroPackGuideScreen extends Screen {
 		lines.replaceAll(l -> l == null ? Component.empty() : l);
 		for (int i = 0; i < lines.size(); i++) {
 			int link = HeroPackGuide.linkTarget(lines.get(i));
+			if (HeroPackGuide.isRebalanceBar(lines.get(i))) {
+				barRows.add(rows.size()); // one row: the bar with its label on the right
+				rows.add(lines.get(i).getVisualOrderText());
+				rowLine.add(i);
+				rowBlank.add(false);
+				rowLink.add(-1);
+				continue;
+			}
 			// v0.17.7: a line that starts indented keeps its wrapped rows under the same indent (a hanging indent, like the I menu)
 			String text = lines.get(i).getString();
 			int lead = 0;
@@ -876,6 +889,7 @@ public final class HeroPackGuideScreen extends Screen {
 		super.renderBackground(g, mouseX, mouseY, partial);
 		lastMouseX = mouseX;
 		lastMouseY = mouseY;
+		tileTooltip = null;
 		String key = view + "/" + category + "/" + chapter;
 		if (failed != null && !key.equals(failedKey)) {
 			failed = null; // a new page: try drawing again
@@ -901,9 +915,14 @@ public final class HeroPackGuideScreen extends Screen {
 			drawFailedPage(g);
 		}
 		drawSafely(g, "footer", () -> drawFooter(g, mouseX, mouseY));
+		if (tileTooltip != null && view == View.HOME) {
+			g.renderTooltip(this.font, tileTooltip, mouseX, mouseY);
+		}
 	}
 
 	private String failedKey = "";
+	/** v0.17.7: the hovered Rebalance card's tooltip, drawn last (outside the page scissor). */
+	private List<FormattedCharSequence> tileTooltip;
 	private int scissorDepth;
 
 	/** Runs one part of the frame; an exception logs once, unwinds the scissor / pose stacks it left behind and marks the page failed. */
@@ -1253,8 +1272,7 @@ public final class HeroPackGuideScreen extends Screen {
 
 	private String tileCount(Category c) {
 		if (c == Category.REBALANCE) {
-			int[] bc = HeroPackGuide.balancedCount();
-			return Component.translatable("projecthero.guide.ui.balanced_count", bc[0], bc[1]).getString();
+			return rebalancePercentText(); // v0.17.7 (user): the counts go under it, the bar along the bottom
 		}
 		int n = HeroPackGuide.chapterCount(c);
 		return n == 1 ? Component.translatable("projecthero.guide.ui.one_chapter").getString()
@@ -1357,7 +1375,19 @@ public final class HeroPackGuideScreen extends Screen {
 				g.drawString(this.font, fit(count, w - 12), x + 7, dy, colour, false);
 				dy += 10;
 			}
-			int bottom = y + h - (progressBar ? 6 : 2);
+			int bottom = y + h - (progressBar ? 8 : 2);
+			if (progressBar) {
+				// "2 balanced · 7 in progress · 56 to go", wrapped, as many lines as fit above the bar
+				int[] rp = HeroPackGuide.rebalanceProgress();
+				for (FormattedCharSequence line : this.font.split(HeroPackGuide.rebalanceSummary(rp[0], rp[1], rp[2]), w - 12)) {
+					if (dy + 9 > bottom) {
+						break;
+					}
+					g.drawString(this.font, line, x + 7, dy, TEXT, false);
+					dy += 9;
+				}
+				dy += 1;
+			}
 			// the description only when all of it fits (a sentence cut off halfway reads worse than none)
 			List<FormattedCharSequence> desc = this.font.split(tileDesc(c), w - 12);
 			if (dy + desc.size() * 9 <= bottom) {
@@ -1368,19 +1398,56 @@ public final class HeroPackGuideScreen extends Screen {
 			}
 		}
 		if (progressBar) {
-			drawBalanceBar(g, x + 5, y + h - 4, w - 9);
+			drawBalanceBar(g, x + 6, y + h - (big ? 6 : 5), w - 11, big ? 3 : 2);
+			if (over) {
+				tileTooltip = rebalanceTooltip();
+			}
 		}
 	}
 
-	/** v0.17.7: a 2 px progress bar -- green for the balanced powers, grey for the ones not yet rebalanced. */
-	private void drawBalanceBar(GuiGraphics g, int x, int y, int w) {
-		int[] bc = HeroPackGuide.balancedCount();
-		if (bc[1] <= 0) {
+	/**
+	 * v0.17.7 (user: "have a percentage bar for completion that includes powers being worked on"): the segmented Rebalance bar --
+	 * green for the balanced powers, amber for the ones in progress, grey for the rest -- on a dark track with a lit top edge.
+	 */
+	private void drawBalanceBar(GuiGraphics g, int x, int y, int w, int h) {
+		int[] p = HeroPackGuide.rebalanceProgress();
+		if (p[2] <= 0 || w <= 2) {
 			return;
 		}
-		int done = bc[0] == 0 ? 0 : Math.max(2, (int) Math.round(w * bc[0] / (double) bc[1]));
-		g.fill(x, y, x + w, y + 2, NOT_YET_GREY);
-		g.fill(x, y, x + Math.min(w, done), y + 2, BALANCED);
+		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xC0000000);
+		g.fill(x, y, x + w, y + h, NOT_YET_GREY);
+		int done = p[0] == 0 ? 0 : Math.max(2, (int) Math.round(w * p[0] / (double) p[2]));
+		int wip = p[1] == 0 ? 0 : Math.max(2, (int) Math.round(w * (p[0] + p[1]) / (double) p[2]) - done);
+		done = Math.min(w, done);
+		wip = Math.min(w - done, wip);
+		g.fill(x, y, x + done, y + h, BALANCED);
+		g.fill(x + done, y, x + done + wip, y + h, IN_PROGRESS);
+		if (h >= 3) {
+			g.fill(x, y, x + w, y + 1, 0x30FFFFFF); // the lit top edge
+		}
+		if (done > 0 && done < w) {
+			g.fill(x + done, y, x + done + 1, y + h, 0x80000000); // a hairline between the segments
+		}
+		if (wip > 0 && done + wip < w) {
+			g.fill(x + done + wip, y, x + done + wip + 1, y + h, 0x80000000);
+		}
+	}
+
+	/** The card's and the chapter's percentage: "8% complete". */
+	private static String rebalancePercentText() {
+		int[] p = HeroPackGuide.rebalanceProgress();
+		return Component.translatable("projecthero.guide.rebalance.percent", HeroPackGuide.rebalancePercent(p[0], p[1], p[2])).getString();
+	}
+
+	/** The Rebalance card's hover: the three counts and how the percentage is worked out, wrapped. */
+	private List<FormattedCharSequence> rebalanceTooltip() {
+		int[] p = HeroPackGuide.rebalanceProgress();
+		List<FormattedCharSequence> out = new ArrayList<>();
+		out.add(Component.literal(rebalancePercentText()).withStyle(s -> s.withBold(true)).getVisualOrderText());
+		int wrap = Math.min(200, Math.max(80, this.width / 2 - 20));
+		out.addAll(this.font.split(HeroPackGuide.rebalanceSummary(p[0], p[1], p[2]), wrap));
+		out.addAll(this.font.split(Component.translatable("projecthero.guide.rebalance.formula").withStyle(ChatFormatting.GRAY), wrap));
+		return out;
 	}
 
 	// ---- category
@@ -1706,6 +1773,16 @@ public final class HeroPackGuideScreen extends Screen {
 				}
 				if (hoverLine >= 0 && rowLine.get(r) == hoverLine) {
 					g.fill(x - 2, y - 1, x + colW + 2, y + LINE_H - 1, ROW_HOVER); // v0.17.7: a link lights up
+				}
+				if (barRows.contains(r)) {
+					int lw = this.font.width(rows.get(r));
+					boolean label = colW - lw - 6 >= 40;
+					drawBalanceBar(g, x + 1, y + 1, label ? colW - lw - 7 : colW - 2, 6);
+					if (label) {
+						g.drawString(this.font, rows.get(r), x + colW - lw, y, 0xFFFFFFFF, true);
+					}
+					y += LINE_H;
+					continue;
 				}
 				g.drawString(this.font, rows.get(r), x, y, 0xFFD8D8E4, false);
 				if (rowLink.get(r) >= 0) {

@@ -200,33 +200,70 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.16.7 (user): the telemetry strip wraps (to at most three lines) rather than running into the status block. */
+	/**
+	 * v0.17.7 (user: "it should show the players full coordinates where the 'alt' part is ... make it fit and look good"): the
+	 * visor strip shows X / Y / Z where ALT was, HDG and SPD beside it, and never runs wider than its room -- at GUI scales 1-4
+	 * on a 1080p and a 480p window and with long negative coordinates.
+	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void telemetryStripFitsBesideTheStatusBlock(GameTestHelper helper) {
-		String[] segs = { f("hud.projecthero.ironman.strip.alt", 320), f("hud.projecthero.ironman.strip.spd", 99),
-				f("hud.projecthero.ironman.strip.pos", -29999999, 320, -29999999), f("hud.projecthero.ironman.strip.clock", "23:59", 9999) };
-		for (int[] s : SCREENS) {
-			int maxW = IronManUiLayout.stripMaxWidth(s[0]) - 10;
-			int[] widths = new int[segs.length];
-			for (int i = 0; i < segs.length; i++) {
-				widths[i] = Math.min(maxW, w(segs[i]));
-			}
-			int[] line = IronManUiLayout.flowSegments(widths, 11, maxW);
-			helper.assertTrue(line[line.length - 1] <= 2, "strip at most three lines at " + s[0] + "x" + s[1]);
-			int[] lw = new int[3];
-			for (int i = 0; i < segs.length; i++) {
-				lw[line[i]] += (lw[line[i]] > 0 ? 11 : 0) + widths[i];
-			}
-			for (int l : lw) {
-				helper.assertTrue(s[0] - IronManUiLayout.HUD_X - l - 10 >= IronManUiLayout.statusBlock(s[0], true).right(),
-						"strip line stays right of the status block at " + s[0]);
+		int gap = IronManUiLayout.VISOR_ARC_GAP;
+		int keepLeft = IronManUiLayout.HUD_X + IronManUiLayout.VISOR_DOLL_W + IronManUiLayout.VISOR_GAP + 140; // the top-left rows beside the doll
+		int hdg = w(f("hud.projecthero.ironman.strip.hdg", "359° NW"));
+		int spd = w(f("hud.projecthero.ironman.strip.spd", 99));
+		int clock = w(f("hud.projecthero.ironman.strip.clock", "23:59"));
+		int[][] coords = { { 1234, 87, -560 }, { -29999999, -64, -29999999 }, { 0, 320, 0 } };
+		for (int sw : new int[] { 1920, 960, 640, 480, 854, 427, 284, 213 }) {
+			int maxW = Math.min(IronManUiLayout.visorArcMaxWidth(sw), sw - 2 * keepLeft - 28);
+			for (int[] c : coords) {
+				int full = w(f("hud.projecthero.ironman.strip.xyz", c[0], c[1], c[2]));
+				int compact = w(f("hud.projecthero.ironman.strip.xyz_short", c[0], c[1], c[2]));
+				helper.assertTrue(compact < full, "the compact coordinates are narrower");
+				IronManUiLayout.StripPlan plan = IronManUiLayout.visorStripPlan(full, compact, hdg, spd, clock, gap, maxW);
+				if (plan == null) {
+					helper.assertTrue(hdg > maxW, "the strip only disappears when even HDG does not fit (" + sw + ")");
+					continue;
+				}
+				// lay it out the way IronManVisorHud does: [xyz] HDG [SPD] [clock], left to right from startX
+				int x = plan.startX();
+				List<int[]> boxes = new ArrayList<>();
+				if (plan.xyz() >= 0) {
+					boxes.add(new int[] { x, plan.xyz() == 0 ? full : compact });
+					x += boxes.get(boxes.size() - 1)[1] + gap;
+				}
+				boxes.add(new int[] { x, hdg });
+				x += hdg + gap;
+				if (plan.spd()) {
+					boxes.add(new int[] { x, spd });
+					x += spd + gap;
+				}
+				if (plan.clock()) {
+					boxes.add(new int[] { x, clock });
+				}
+				for (int i = 0; i < boxes.size(); i++) {
+					int[] b = boxes.get(i);
+					helper.assertTrue(b[0] >= -plan.reach() && b[0] + b[1] <= plan.reach(), "segment inside the strip's reach at " + sw);
+					if (i > 0) {
+						int[] a = boxes.get(i - 1);
+						helper.assertTrue(a[0] + a[1] + 3 < b[0] - 3, "segment backings never overlap at " + sw);
+					}
+				}
+				helper.assertTrue(2 * plan.reach() <= maxW, "the strip fits its room at " + sw + ": " + plan + " / " + maxW);
 			}
 		}
-		// a normal reading (5-digit coordinates) is one line from GUI scale 3 on a 1080p window up
-		int[] normal = { w(f("hud.projecthero.ironman.strip.alt", 64)), w(f("hud.projecthero.ironman.strip.spd", 12)),
-				w(f("hud.projecthero.ironman.strip.pos", 12345, 64, -12345)), w(f("hud.projecthero.ironman.strip.clock", "12:00", 12)) };
-		int[] line = IronManUiLayout.flowSegments(normal, 11, IronManUiLayout.stripMaxWidth(640) - 10);
-		helper.assertTrue(line[3] == 0, "one line at 640 wide");
+		// a normal reading at GUI scale 2 on a 1080p window: the full coordinates, HDG over the centre notch, and SPD
+		int full = w(f("hud.projecthero.ironman.strip.xyz", 1234, 87, -560));
+		int compact = w(f("hud.projecthero.ironman.strip.xyz_short", 1234, 87, -560));
+		IronManUiLayout.StripPlan plan = IronManUiLayout.visorStripPlan(full, compact, hdg, spd, clock, gap,
+				Math.min(IronManUiLayout.visorArcMaxWidth(960), 960 - 2 * keepLeft - 28));
+		helper.assertTrue(plan != null && plan.xyz() == 0 && plan.spd(), "full coordinates and SPD at 960 wide: " + plan);
+		helper.assertTrue(plan.startX() + full + gap == -hdg / 2, "HDG centred on the notch at 960 wide: " + plan);
+		// the longest coordinates still show (compact) at GUI scale 2
+		int lf = w(f("hud.projecthero.ironman.strip.xyz", -29999999, -64, -29999999));
+		int lc = w(f("hud.projecthero.ironman.strip.xyz_short", -29999999, -64, -29999999));
+		IronManUiLayout.StripPlan longPlan = IronManUiLayout.visorStripPlan(lf, lc, hdg, spd, clock, gap,
+				Math.min(IronManUiLayout.visorArcMaxWidth(960), 960 - 2 * keepLeft - 28));
+		helper.assertTrue(longPlan != null && longPlan.xyz() >= 0, "world-border coordinates still show at 960 wide: " + longPlan);
 		helper.succeed();
 	}
 
