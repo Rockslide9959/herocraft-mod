@@ -210,6 +210,93 @@ public final class EraOneAttache {
 		return c;
 	}
 
+	// ------------------------------------------------------------------ fold from the inventory (middle-click)
+
+	/** Inventory indices that count as "in your inventory" for the middle-click fold: the 36 main slots and the offhand (40). */
+	private static boolean carriedIndex(int index) {
+		return index >= 0 && index < 36 || index == 40;
+	}
+
+	/**
+	 * The {@code Inventory} index of a carried (not worn) piece of {@code suitId} of each type, helmet .. boots; -1 where there is none.
+	 * {@code prefer} wins for its own type (the clicked piece is the one folded).
+	 */
+	private static int[] carriedPieces(net.minecraft.world.entity.player.Player player, String suitId, int prefer) {
+		int[] at = { -1, -1, -1, -1 };
+		net.minecraft.world.entity.player.Inventory inv = player.getInventory();
+		net.minecraft.world.item.ArmorItem.Type[] types = { net.minecraft.world.item.ArmorItem.Type.HELMET,
+				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+				net.minecraft.world.item.ArmorItem.Type.BOOTS };
+		for (int i = 0; i <= 40; i++) {
+			if (!carriedIndex(i)) {
+				continue;
+			}
+			ItemStack s = inv.getItem(i);
+			if (s.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a && a.suitId().equals(suitId)) {
+				for (int t = 0; t < 4; t++) {
+					if (a.getType() == types[t] && (at[t] < 0 || i == prefer)) {
+						at[t] = i;
+					}
+				}
+			}
+		}
+		return at;
+	}
+
+	/**
+	 * v0.17.7 (user: "for the iron man armours that can transform into a suitcase, if the suit is in your inventory make it so that if the
+	 * player presses middle mouse button on any part of the armour while the full armour is in your inventory then it transforms into the
+	 * suitcase"): may the carried piece at {@code index} fold its suit into the case (an attache suit, all four pieces carried)? Either
+	 * side -- the client asks before sending, the server checks again.
+	 */
+	public static boolean canFoldFromInventory(net.minecraft.world.entity.player.Player player, int index) {
+		if (player == null || !carriedIndex(index)) {
+			return false;
+		}
+		ItemStack s = player.getInventory().getItem(index);
+		if (!(s.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a) || !folds(a.suitId())) {
+			return false;
+		}
+		for (int i : carriedPieces(player, a.suitId(), index)) {
+			if (i < 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Fold the four carried pieces into the suit's attache case: the pieces (with their stamped integrity / energy) go into the case, which
+	 * takes the clicked slot. Returns the case, or EMPTY when it could not fold.
+	 */
+	public static ItemStack foldFromInventory(ServerPlayer player, int index) {
+		if (!canFoldFromInventory(player, index) || !com.projecthero.mod.ironman.TonyStark.hasPower(player)
+				|| com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(player)) {
+			return ItemStack.EMPTY;
+		}
+		String suitId = ((com.projecthero.mod.ironman.item.IronManArmorItem) player.getInventory().getItem(index).getItem()).suitId();
+		int[] at = carriedPieces(player, suitId, index);
+		NonNullList<ItemStack> slots = NonNullList.withSize(4, ItemStack.EMPTY);
+		for (int t = 0; t < 4; t++) {
+			slots.set(t, player.getInventory().getItem(at[t]).split(1));
+		}
+		ItemStack c = makeCase(slots, player.getUUID(), suitId);
+		if (player.getInventory().getItem(index).isEmpty()) {
+			player.getInventory().setItem(index, c);
+		} else if (!player.getInventory().add(c)) {
+			player.drop(c, false);
+		}
+		player.containerMenu.broadcastChanges();
+		ServerLevel level = player.serverLevel();
+		Vec3 at0 = player.position();
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at0.x, at0.y + 0.9, at0.z, 10, 0.25, 0.3, 0.25, 0.08);
+		IronManSounds.play(player, IronManSounds.CASE_UNFOLD, 0.9f, 1.35f);
+		IronManSounds.play(player, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.8f, 1.5f);
+		IronManSounds.play(player, IronManSounds.SUIT_STORED, 0.9f, 1.0f);
+		player.displayClientMessage(Component.translatable("message.projecthero.ironman.e1mk3.folded").withStyle(ChatFormatting.GOLD), true);
+		return c;
+	}
+
 	// ------------------------------------------------------------------ fold (Shift+C)
 
 	/**

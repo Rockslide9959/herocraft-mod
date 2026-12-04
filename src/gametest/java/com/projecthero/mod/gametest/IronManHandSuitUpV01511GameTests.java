@@ -148,7 +148,8 @@ public class IronManHandSuitUpV01511GameTests implements FabricGameTest {
 
 	private static void runHandBuild(GameTestHelper h, String suit, int expectTicks) {
 		ServerPlayer p = tony(h, suit, 0b1111);
-		h.assertTrue(IronManSuitCall.autoEquipInventorySuit(p), "plain C puts the carried " + suit + " on");
+		// v0.17.7 (user): plain C now puts a carried suit on at once (quickEquip); the by-hand build is still the by-hand entry point
+		h.assertTrue(IronManSuitUpManager.beginSuitUp(p, suit, true), "the by-hand build of the carried " + suit);
 		h.assertTrue(IronManManualSuitUp.running(p), "by hand");
 		IronManSuitFx fx = IronManSuitFx.of(p);
 		h.assertTrue(fx.manual() && IronManManualSuitUp.planOf(fx.poseVariant()) == 0b1111
@@ -283,7 +284,7 @@ public class IronManHandSuitUpV01511GameTests implements FabricGameTest {
 		// v0.16.7: mark_6 (the Era I mark_iii goes on / comes off only in a Stark Gantry)
 		// only boots + chestplate carried: a shorter build, both end up on
 		ServerPlayer p = tony(h, "mark_6", 0b1010);
-		h.assertTrue(IronManSuitCall.autoEquipInventorySuit(p), "C with a partial set");
+		h.assertTrue(IronManSuitUpManager.beginSuitUp(p, "mark_6", true), "a by-hand build with a partial set");
 		int expect = IronManManualSuitUp.schedule(IronManManualSuitUp.KIND_WORKSHOP, 0b1010).total();
 		int ticks = 0;
 		while (IronManSuitUpManager.inTransition(p) && ticks < 1000) {

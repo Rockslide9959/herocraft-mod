@@ -4971,3 +4971,9 @@ you can call suits from anywhere in the same dimension, even if its in unloaded 
   sentry refused with the other-dimension message. Updated: the Micro-Repeaters / Stark Gear suites (Mk VI-IX only, no Phoenix, death
   returns the suit), the Hulkbuster call tests use the test pair.
 * **Numbers (user):** Mk 2 Repulsor Flash 12 (was 6), Golden Uppercut 15 (was 14, still the Mk 2 G); Mk 6 / 7 / 8 / 9 Repulsor Blast tap cooldown 0.5 s (10 ticks, was 0.75 s). The Mk VI / VII / VIII / IX Guidebook bodies were rewritten for the shared kit (they still described the old moves).
+
+## v0.17.7 -- carried suits: C puts them on at once, middle-click folds an attache suit (user)
+
+* **C with a suit in your pack** ( -> ): the carried pieces (main inventory / offhand only) go straight on whole (), with a clamp + servo sound, a chest flash, sparks and the faceplate seal; energy / integrity load from the chestplate (else any piece). Same gates as before: Era I suits still Gantry-only, the developed-or-carried-whole rule. Untouched: the Hulkbuster (falls back to its own build-on), the airborne Mk VIII orbital pod, a packed Mk V suitcase, the Gantry, the Suit Platform and the Micro-Repeaters. The 25 s by-hand suit-up (, ) is no longer reached from C.
+* **Middle-click fold** ( ->  -> ): in any inventory screen, middle-click a piece of an  suit (Mk III, Mk V, Mk VI) while all four pieces are carried (main inventory / offhand) and they fold into its Stark attache case, which takes the clicked slot (pieces keep their stamps inside the case). Creative: plain middle-click stays vanilla copy-stack, the fold is Shift + middle-click. Fold sounds / sparks / the folded message as the worn fold. Server re-checks everything.
+* Tests: , ; , ,  updated (the by-hand build is driven directly).

@@ -61,7 +61,10 @@ public class V01422GameTests implements FabricGameTest {
 		p.getInventory().add(new ItemStack(IronManItems.armor("mark_6", ArmorItem.Type.HELMET)));
 		p.getInventory().add(new ItemStack(IronManItems.armor("mark_6", ArmorItem.Type.CHESTPLATE)));
 		helper.assertTrue(IronManSuitCall.autoEquipInventorySuit(p), "C puts on the two Mark I pieces (tech 0, so no research gate)");
-		helper.assertTrue(IronManSuitUpManager.inTransition(p), "the suit-up has started");
+		// v0.17.7 (user): no long suit-up any more -- the carried pieces go straight on
+		helper.assertTrue(com.projecthero.mod.ironman.IronManArmor.isPieceWorn(p, net.minecraft.world.entity.EquipmentSlot.HEAD, "mark_6")
+				&& com.projecthero.mod.ironman.IronManArmor.isPieceWorn(p, net.minecraft.world.entity.EquipmentSlot.CHEST, "mark_6")
+				&& !IronManSuitUpManager.inTransition(p), "both pieces on at once");
 		helper.succeed();
 	}
 

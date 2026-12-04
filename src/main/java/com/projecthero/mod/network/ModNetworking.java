@@ -25,6 +25,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(StarkGantryActionPayload.TYPE, StarkGantryActionPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playS2C().register(StarkGantryMenuPayload.TYPE, StarkGantryMenuPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playC2S().register(IronManWeaponWheelPayload.TYPE, IronManWeaponWheelPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(AttacheFoldPayload.TYPE, AttacheFoldPayload.CODEC); // v0.17.7 (user): middle-click fold
 		PayloadTypeRegistry.playC2S().register(IronManBlueprintChoicePayload.TYPE, IronManBlueprintChoicePayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderActionPayload.TYPE, SpiderActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderStrugglePayload.TYPE, SpiderStrugglePayload.CODEC); // v0.16.4: cocoon struggle
@@ -500,6 +501,8 @@ public final class ModNetworking {
 				com.projecthero.mod.ironman.suit.IronManSuitCall.execute(context.player(), payload.suitId(), payload.source()));
 
 		// Mark 7 weapon wheel: the player picked which ability slot 3 (X) fires, or toggled entity glow.
+		ServerPlayNetworking.registerGlobalReceiver(AttacheFoldPayload.TYPE, (payload, context) ->
+				com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldFromInventory(context.player(), payload.slot()));
 		ServerPlayNetworking.registerGlobalReceiver(IronManWeaponWheelPayload.TYPE, (payload, context) ->
 				IronManWeaponWheelPayload.handleServer(context.player(), payload.ability()));
 
