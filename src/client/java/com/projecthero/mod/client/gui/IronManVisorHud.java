@@ -365,7 +365,7 @@ public final class IronManVisorHud {
 	private static void paperDoll(GuiGraphics g, Player p, boolean hulkbuster, int x0, int y0, int x1, int y1) {
 		float yaw = 180f + IronManUiLayout.VISOR_DOLL_YAW;
 		if (hulkbuster) {
-			com.projecthero.mod.client.ironman.HulkbusterDisplay.preview(g, x0, y0, x1, y1, yaw);
+			com.projecthero.mod.client.ironman.HulkbusterDisplay.previewWorn(g, x0, y0, x1, y1, yaw, p); // v0.17.7: powered (eyes + reactor lit), the pilot's damage
 			return;
 		}
 		if (p.isInvisible()) {

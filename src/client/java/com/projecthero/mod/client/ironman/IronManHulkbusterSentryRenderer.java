@@ -36,6 +36,20 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 				IronManSentryEntity e = IronManHulkbusterSentryRenderer.this.currentEntity;
 				if (e != null && e.isOpen()) { // lit only while the back is open (someone climbing in or out)
 					super.render(poseStack, animatable, model, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+				} else if (HulkbusterDisplay.poweredDoll(e)) {
+					// v0.17.7 (user: "Hukbuster paper doll is missing the glowing eyes and chest reactor"): the HUD doll is the WORN suit --
+					// powered, eyes and reactor lit; a destroyed head flickers, a destroyed torso sputters
+					int mask = HulkbusterPartRender.glowMask;
+					if (mask == 0) {
+						return;
+					}
+					if (mask != HulkbusterPartRender.ALL) {
+						HulkbusterPartRender.hideOutside(model, mask);
+					}
+					super.render(poseStack, animatable, model, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+					if (mask != HulkbusterPartRender.ALL) {
+						HulkbusterPartRender.showTier(model, partTiers, visible, 0);
+					}
 				}
 			}
 		});
@@ -93,6 +107,11 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 			net.minecraft.world.item.ItemStack chestStack = currentEntity == null ? net.minecraft.world.item.ItemStack.EMPTY : currentEntity.stack(1);
 			HulkbusterPartRender.missing = com.projecthero.mod.ironman.HulkbusterParts.missingPieces(chestStack);
 			HulkbusterPartRender.wrecked = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chestStack) & ~HulkbusterPartRender.missing;
+			// v0.17.7: the HUD doll's eyes / reactor follow its destroyed head / torso; any other body lights every part it lights
+			HulkbusterPartRender.glowMask = HulkbusterDisplay.poweredDoll(currentEntity)
+					? HulkbusterDisplay.glowParts(com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(chestStack)
+							| HulkbusterPartRender.missing, currentEntity.level().getGameTime(), partialTick)
+					: HulkbusterPartRender.ALL;
 			visible = HulkbusterPartRender.ALL; // v0.17.7 (user): destroyed parts stay on the suit
 			if (partTiers != null) {
 				HulkbusterPartRender.showTier(model, partTiers, visible, 0);
