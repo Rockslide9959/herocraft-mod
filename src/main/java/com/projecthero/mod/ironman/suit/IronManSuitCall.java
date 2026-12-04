@@ -497,7 +497,9 @@ public final class IronManSuitCall {
 			}
 		}
 		if (pick != null) {
-			return orbitalDrop(player, IronManSuits.byId(pick.suitId())) || IronManSuitUpManager.beginSuitUp(player, pick.suitId(), true); // v0.15.11: by hand
+			// v0.17.7 (user: no "super long animation" for a carried suit): the pieces go straight on; a packed Mk V suitcase keeps its own
+			return orbitalDrop(player, IronManSuits.byId(pick.suitId())) || IronManSuitUpManager.quickEquip(player, pick.suitId())
+					|| IronManSuitUpManager.beginSuitUp(player, pick.suitId(), true);
 		}
 		String partial = null;
 		int best = 0;
@@ -517,7 +519,7 @@ public final class IronManSuitCall {
 			}
 		}
 		if (partial != null) {
-			return IronManSuitUpManager.beginSuitUp(player, partial, true); // v0.15.11: by hand
+			return IronManSuitUpManager.quickEquip(player, partial) || IronManSuitUpManager.beginSuitUp(player, partial, true); // v0.17.7 (user): quick
 		}
 		// v0.16.7 (user): only Era I armour in the pack -- say where it goes on instead of doing nothing
 		for (ItemStack s : player.getInventory().items) {

@@ -670,6 +670,37 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void hitsLandDuringTheCall(GameTestHelper h) {
+		// v0.17.7 (user): "make it so that player can take damage while suiting up"
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		rack(h, p, "mark_6", 1, 6, -1, 4);
+		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.CALM);
+		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
+		h.assertTrue(MicroRepeaterCall.active(p) && IronManSuitUpManager.assembling(p), "the call is running");
+		h.assertFalse(com.projecthero.mod.ironman.IronManDamage.suitUpImmune(p), "no suit-up immunity on a Micro-Repeaters call");
+		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 4f), "a hit is allowed through");
+		long t0 = h.getLevel().getGameTime();
+		boolean[] hit = { false };
+		h.onEachTick(() -> {
+			// past the mock player's 3 s spawn protection, still mid-call
+			if (!hit[0] && h.getLevel().getGameTime() - t0 >= 65 && MicroRepeaterCall.active(p)) {
+				hit[0] = true;
+				h.assertFalse(wearingAll(p, "mark_6"), "mid-call");
+				float before = p.getHealth();
+				p.invulnerableTime = 0;
+				p.hurt(p.damageSources().generic(), 4f);
+				h.assertTrue(p.getHealth() < before, "the hit hurt (" + before + " -> " + p.getHealth() + ")");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(hit[0], "hit mid-call");
+			h.assertTrue(wearingAll(p, "mark_6") && !MicroRepeaterCall.active(p), "and the suit still went on");
+			MicroRepeaterCall.forceSituation(p, null);
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void thePickerListsOnlySuitsYouCanCall(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);

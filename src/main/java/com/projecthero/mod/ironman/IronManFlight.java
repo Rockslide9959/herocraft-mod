@@ -35,7 +35,9 @@ public final class IronManFlight {
 			return; // v0.16.1: the suit is locked by Ultron
 		}
 		// v0.14.27: no take-off until the suit-up has built every piece on
-		if (com.projecthero.mod.ironman.suit.IronManSuitUpManager.blockedWhileAssembling(player, true)) {
+		// v0.17.7: a Micro-Repeaters call can take off once its boots and gauntlets are on
+		if (!com.projecthero.mod.ironman.suit.MicroRepeaterCall.flightOnline(player)
+				&& com.projecthero.mod.ironman.suit.IronManSuitUpManager.blockedWhileAssembling(player, true)) {
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(player);

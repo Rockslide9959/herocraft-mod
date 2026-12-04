@@ -146,6 +146,105 @@ public class IronManMicroRepeaterFarGameTests implements FabricGameTest {
 				.thenSucceed();
 	}
 
+	/** Ticks a vanilla free fall from rest takes to drop {@code blocks} (gravity 0.08, drag 0.98 a tick). */
+	static int fallTicks(double blocks) {
+		double v = 0, y = 0;
+		int n = 0;
+		while (y < blocks) {
+			v = (v + 0.08) * 0.98;
+			y += v;
+			n++;
+		}
+		return n;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void fallingFarFromTheSuitTheBootsAndGauntletsRushInFirst(GameTestHelper h) {
+		// v0.17.7 (user): "if player is far from the suit and falling ... have the flight parts come a lot faster than the rest"
+		ServerPlayer p = tony(h);
+		ChunkPos home = isolate(h, p, 3600);
+		ServerLevel level = h.getLevel();
+		String suit = "mark_6";
+		BlockPos far = p.blockPosition().offset(1100, 0, 1100); // ~1,560 blocks: the 30 s travel cap
+		IronManChunkTickets.hold(level, far);
+		level.setBlockAndUpdate(far, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState());
+		IronManSuitPlatformBlockEntity rack = (IronManSuitPlatformBlockEntity) level.getBlockEntity(far);
+		rack.bindTo(p.getUUID());
+		for (ArmorItem.Type t : ALL) {
+			ItemStack s = new ItemStack(IronManItems.armor(suit, t));
+			IronManEnergy.stampStack(s, IronManSuits.byId(suit).energyCapacity(), IronManEnergy.maxIntegrity(suit));
+			rack.store(s);
+		}
+		long[] start = { -1 }, bootsAt = { -1 };
+		boolean[] flew = { false };
+		h.startSequence()
+				.thenExecute(() -> {
+					MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.FALLING);
+					p.setOnGround(false);
+					IronManSuitCall.execute(p, suit, IronManSuitListPayload.SOURCE_PLATFORM);
+					MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
+					h.assertTrue(st != null && st.kind() == MicroRepeaterSchedule.KIND_FAR && st.rescue() == 0, "a far call, rescue from the start");
+					MicroRepeaterSchedule.Timing t = st.timing();
+					int boots = t.equipAt(EquipmentSlot.FEET);
+					int fall40 = fallTicks(40);
+					h.assertTrue(boots <= 20 && boots < fall40, "the boots are on in " + boots + " ticks, before a 40-block fall lands (" + fall40 + ")");
+					h.assertTrue(t.done(MicroRepeaterSchedule.Part.LEFT_GAUNTLET) <= 24 && t.done(MicroRepeaterSchedule.Part.RIGHT_GAUNTLET) <= 24,
+							"flight (the gauntlets) right after");
+					h.assertTrue(t.arrive(MicroRepeaterSchedule.Part.CHEST) >= st.travel() && t.arrive(MicroRepeaterSchedule.Part.HELMET) >= st.travel(),
+							"the rest still take the normal trip (" + st.travel() + " ticks)");
+					start[0] = level.getGameTime();
+				})
+				.thenWaitUntil(() -> {
+					if (bootsAt[0] < 0 && p.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem) {
+						bootsAt[0] = level.getGameTime();
+					}
+					if (com.projecthero.mod.ironman.IronManFlight.isFlying(p)) {
+						flew[0] = true;
+					}
+					h.assertTrue(flew[0], "flying");
+				})
+				.thenExecute(() -> {
+					h.assertTrue(bootsAt[0] >= 0 && bootsAt[0] - start[0] <= 22, "the real boots went on " + (bootsAt[0] - start[0]) + " ticks in");
+					h.assertTrue(level.getGameTime() - start[0] <= 28, "real flight started by itself once the gauntlets were on");
+					h.assertTrue(MicroRepeaterCall.active(p) && !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem),
+							"mid-call: the rest are still on their way");
+					MicroRepeaterCall.forceSituation(p, null);
+					MicroRepeaterCall.finishNow(p);
+				})
+				.thenWaitUntil(() -> h.assertFalse(IronManSuitUpManager.inTransition(p), "the suit-up finishes"))
+				.thenExecute(() -> {
+					h.assertTrue(wearingAll(p, suit) && around(h, p, suit) == 4, "the whole suit on, four pieces");
+					level.setChunkForced(home.x, home.z, false);
+				})
+				.thenSucceed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aFallMidCallRushesTheFlightPartsPastTheTrip(GameTestHelper h) {
+		MicroRepeaterSchedule.Part[] calm = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.CALM, 3L);
+		MicroRepeaterSchedule.Timing slow = new MicroRepeaterSchedule.Timing(calm, 20, MicroRepeaterSchedule.KIND_FAR, 600, false, -1);
+		MicroRepeaterSchedule.Timing fell = new MicroRepeaterSchedule.Timing(calm, 20, MicroRepeaterSchedule.KIND_FAR, 600, false, 100);
+		h.assertTrue(fell.equipAt(EquipmentSlot.FEET) <= 120, "a fall 5 s into a 30 s trip: boots on 20 ticks later (" + fell.equipAt(EquipmentSlot.FEET) + ")");
+		h.assertTrue(fell.done(MicroRepeaterSchedule.Part.RIGHT_GAUNTLET) <= 124 && fell.done(MicroRepeaterSchedule.Part.LEFT_GAUNTLET) <= 124, "gauntlets right after");
+		h.assertTrue(fell.launch(MicroRepeaterSchedule.Part.RIGHT_BOOT) >= 100, "nothing leaves before the fall started");
+		for (MicroRepeaterSchedule.Part p : new MicroRepeaterSchedule.Part[] { MicroRepeaterSchedule.Part.CHEST, MicroRepeaterSchedule.Part.HELMET,
+				MicroRepeaterSchedule.Part.FACEPLATE, MicroRepeaterSchedule.Part.LEFT_HIP }) {
+			h.assertTrue(fell.arrive(p) == slow.arrive(p), "the " + p + " keeps its time");
+		}
+		h.assertTrue(fell.total() == slow.total(), "the whole call ends when it would have");
+		// a part already on its way is never pulled back
+		MicroRepeaterSchedule.Timing late = new MicroRepeaterSchedule.Timing(calm, 20, MicroRepeaterSchedule.KIND_FAR, 0, false, 30);
+		MicroRepeaterSchedule.Timing none = new MicroRepeaterSchedule.Timing(calm, 20, MicroRepeaterSchedule.KIND_FAR, 0, false, -1);
+		for (MicroRepeaterSchedule.Part p : MicroRepeaterSchedule.RESCUE_PARTS) {
+			if (none.launch(p) <= 30) {
+				h.assertTrue(late.arrive(p) == none.arrive(p), p + " already left: unchanged");
+			} else {
+				h.assertTrue(late.arrive(p) <= none.arrive(p) && late.launch(p) >= 30, p + " rushed, never before the fall");
+			}
+		}
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void aSentryInAnUnloadedChunkFarAwayIsRecalled(GameTestHelper h) {
 		ServerPlayer p = tony(h);
