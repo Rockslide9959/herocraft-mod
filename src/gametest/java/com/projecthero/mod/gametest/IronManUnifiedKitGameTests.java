@@ -584,4 +584,54 @@ public class IronManUnifiedKitGameTests implements FabricGameTest {
 				&& IronManArmoury.BEAM_MK9_UNIBEAM != com.projecthero.mod.ironman.ability.EraOneMk34Access.BEAM_MK3_UNIBEAM, "its own beam kinds");
 		h.succeed();
 	}
+
+	// ------------------------------------------------------------------ carried suits: quick C, middle-click fold
+
+	/** A fresh Tony with no suit worn and the four pieces of {@code suitId} in the main inventory (slots 0..3). */
+	private static ServerPlayer carrying(GameTestHelper h, String suitId) {
+		ServerPlayer p = tony(h, suitId);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], ItemStack.EMPTY);
+			p.getInventory().setItem(i, new ItemStack(IronManItems.armor(suitId, TYPES[i])));
+		}
+		return p;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void cWithACarriedSuitPutsItOnAtOnce(GameTestHelper h) {
+		ServerPlayer p = carrying(h, "mark_2");
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.autoEquipInventorySuit(p), "C equips");
+		h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_2"), "all four pieces on straight away");
+		h.assertFalse(com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p), "no suit-up sequence running");
+		for (int i = 0; i < 4; i++) {
+			h.assertTrue(p.getInventory().getItem(i).isEmpty(), "pieces left the pack");
+		}
+		leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void middleClickFoldsACarriedAttacheSuit(GameTestHelper h) {
+		ServerPlayer p = carrying(h, "mark_iii");
+		ItemStack chest = p.getInventory().getItem(1);
+		com.projecthero.mod.ironman.IronManEnergy.stampStack(chest, 300f, 450f);
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneAttache.canFoldFromInventory(p, 2), "all four carried");
+		ItemStack c = com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldFromInventory(p, 2);
+		h.assertTrue(!c.isEmpty() && p.getInventory().getItem(2) == c, "the case takes the clicked slot");
+		h.assertTrue(p.getInventory().getItem(0).isEmpty() && p.getInventory().getItem(1).isEmpty() && p.getInventory().getItem(3).isEmpty(),
+				"the other pieces are used up");
+		h.assertTrue("mark_iii".equals(com.projecthero.mod.ironman.ability.era1.EraOneAttache.suitId(c)), "a Mk III case");
+		ItemStack ref = com.projecthero.mod.ironman.ability.era1.EraOneAttache.reference(c);
+		h.assertTrue(near(com.projecthero.mod.ironman.IronManEnergy.stackIntegrity(ref, "mark_iii"), 450f), "the stamps travel with it");
+		leave(h, p);
+		ServerPlayer q = carrying(h, "mark_iii");
+		q.getInventory().setItem(3, ItemStack.EMPTY);
+		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneAttache.canFoldFromInventory(q, 1), "a piece missing: no fold");
+		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldFromInventory(q, 1).isEmpty(), "refused");
+		leave(h, q);
+		ServerPlayer r = carrying(h, "mark_1_v2");
+		h.assertFalse(com.projecthero.mod.ironman.ability.era1.EraOneAttache.canFoldFromInventory(r, 0), "the Mk II has no case");
+		leave(h, r);
+		h.succeed();
+	}
 }
