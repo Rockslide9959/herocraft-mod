@@ -128,6 +128,17 @@ public final class MicroRepeaterSchedule {
 	public static final int RUSH_GAP = 3, RUSH_STEP_OFF = 8;
 	/** A rushed call's parts fly at most this long, latch this long and unfold this long (a fall from ~25 blocks up is caught). */
 	public static final int RUSH_MAX_FLIGHT = 12, RUSH_LATCH = 2, RUSH_UNFOLD = 8;
+	/**
+	 * v0.17.7 (user: "if player is far from the suit and falling or something have the flight parts come a lot faster than the rest of
+	 * the armour so that the player can be saved"): from the tick a fall starts (the call's {@code rescue} tick -- 0 when called while
+	 * falling, or the tick a fall begins mid-call) the boots, then the gauntlets, that have not left yet skip what is left of a far
+	 * source's unseen travel (at most {@link #RESCUE_TRAVEL} ticks) and fly in {@link #RESCUE_FLIGHT} ticks, {@link #RESCUE_GAP} apart,
+	 * latching / unfolding in {@link #RESCUE_LATCH} / {@link #RESCUE_UNFOLD}. Both boots are on 20 ticks after the fall starts, the
+	 * gauntlets (flight) at 24, however far the suit is; the other parts keep their normal arrival times.
+	 */
+	public static final int RESCUE_TRAVEL = 4, RESCUE_FLIGHT = 8, RESCUE_GAP = 2, RESCUE_LATCH = 1, RESCUE_UNFOLD = 5;
+	/** The flight-critical parts, in their rescue order. */
+	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.LEFT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET };
 
 	/**
 	 * The arrival order for {@code situation} (the faceplate always last). {@code seed} only picks which side leads.
@@ -193,6 +204,10 @@ public final class MicroRepeaterSchedule {
 		private final Part[] order;
 		private final int[] arrive = new int[COUNT];
 		private final int[] rank = new int[COUNT];
+		/** Parts on the rescue schedule (see {@link #RESCUE_FLIGHT}). */
+		private final boolean[] fast = new boolean[COUNT];
+		/** The tick a fall started (the rescue), or -1. */
+		public final int rescue;
 		public final int flight;
 		public final boolean stepOff;
 		public final int kind;
@@ -219,6 +234,12 @@ public final class MicroRepeaterSchedule {
 
 		/** {@code rush}: called while falling -- the suit bursts at once and the parts come {@link #RUSH_GAP} apart. */
 		public Timing(Part[] order, int flight, int kind, int travel, boolean rush) {
+			this(order, flight, kind, travel, rush, -1);
+		}
+
+		/** {@code rescue}: the tick a fall started (the flight parts rushed in, {@link #RESCUE_FLIGHT}), or -1. */
+		public Timing(Part[] order, int flight, int kind, int travel, boolean rush, int rescue) {
+			this.rescue = rescue;
 			this.order = order.clone();
 			this.flight = rush ? Math.min(flight, RUSH_MAX_FLIGHT) : flight;
 			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
@@ -241,6 +262,47 @@ public final class MicroRepeaterSchedule {
 				}
 				arrive[p.ordinal()] = at;
 			}
+			if (rescue >= 0) {
+				int k = 0;
+				for (Part p : RESCUE_PARTS) {
+					if (arrive[p.ordinal()] - this.flight <= rescue) {
+						continue; // already on its way
+					}
+					int leave = Math.max(rescue, stepOff ? walk : 0) + (kind == KIND_FAR ? Math.min(this.travel, RESCUE_TRAVEL) : 0)
+							+ k * RESCUE_GAP;
+					int at = leave + RESCUE_FLIGHT;
+					if (at < arrive[p.ordinal()]) {
+						arrive[p.ordinal()] = at;
+						fast[p.ordinal()] = true;
+					}
+					k++;
+				}
+			}
+		}
+
+		/** Is {@code p} on the rescue schedule (faster flight, latch and unfold)? */
+		public boolean rescued(Part p) {
+			return fast[p.ordinal()];
+		}
+
+		/** {@code p}'s flight ticks. */
+		public int flight(Part p) {
+			return fast[p.ordinal()] ? RESCUE_FLIGHT : flight;
+		}
+
+		/** {@code p}'s latch ticks. */
+		public int latch(Part p) {
+			return fast[p.ordinal()] ? RESCUE_LATCH : latch;
+		}
+
+		/** {@code p}'s unfold ticks. */
+		public int unfold(Part p) {
+			return fast[p.ordinal()] ? RESCUE_UNFOLD : unfold;
+		}
+
+		/** {@code p}'s latch + unfold. */
+		public int buildTicks(Part p) {
+			return latch(p) + unfold(p);
 		}
 
 		public Part[] order() {
@@ -259,12 +321,12 @@ public final class MicroRepeaterSchedule {
 
 		/** The tick {@code p} leaves (the stepped-off suit / its far origin). */
 		public int launch(Part p) {
-			return arrive(p) - flight;
+			return arrive(p) - flight(p);
 		}
 
 		/** The tick {@code p} has finished unfolding on the body. */
 		public int done(Part p) {
-			return arrive(p) + buildTicks;
+			return arrive(p) + buildTicks(p);
 		}
 
 		/** The tick the real item for {@code slot} goes on: once all of its parts have built themselves on. */
@@ -285,17 +347,17 @@ public final class MicroRepeaterSchedule {
 
 		/** 0 before the latch .. 1 built, for drawing (fractional age). */
 		public float build(Part p, float age) {
-			return clamp01((age - arrive(p)) / buildTicks);
+			return clamp01((age - arrive(p)) / buildTicks(p));
 		}
 
 		/** 0..1 through the unfold (after the latch jolt). */
 		public float unfold(Part p, float age) {
-			return clamp01((age - arrive(p) - latch) / unfold);
+			return clamp01((age - arrive(p) - latch(p)) / unfold(p));
 		}
 
 		/** 0..1 along the flight (0 before launch). */
 		public float flightProgress(Part p, float age) {
-			return clamp01((age - launch(p)) / flight);
+			return clamp01((age - launch(p)) / flight(p));
 		}
 	}
 
