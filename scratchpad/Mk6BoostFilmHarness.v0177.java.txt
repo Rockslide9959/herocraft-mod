@@ -1,0 +1,303 @@
+// v0.17.7 unified Iron Man kit film harness. Installed / removed by scratchpad/v0177/im_boost_harness.js (copies this to
+// src/client/java/com/projecthero/mod/client/Mk6BoostFilmHarness.java, adds the client entrypoint, writes run/imboost.flag).
+// Run `node scratchpad/low_graphics_options.js run/options.txt` first, then ./gradlew runClient; the client builds a flat world, films
+// every clip, and quits by itself (12-minute watchdog). Then node scratchpad/v0177/im_boost_films.js. Remove before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicKit;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.ability.era1.ArmourySpec;
+import com.projecthero.mod.ironman.ability.era1.IronManArmoury;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/Mk6BoostFilmHarness.v0177.java.txt. */
+public final class Mk6BoostFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static volatile String filming;
+	private static int frame;
+	private static final Vec3 ARENA = new Vec3(0.5, -60, 0.5);
+	private static String suit = "mark_2";
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("imboost.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(Mk6BoostFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(720_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "imboost-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int tick, Runnable r) {
+		AT.add(tick);
+		PLAN.add(r);
+	}
+
+	private static void tp(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.connection.teleport(at.x, at.y, at.z, yaw, pitch);
+	}
+
+	private static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	private static void cam(Minecraft mc, CameraType t) {
+		mc.options.setCameraType(t);
+	}
+
+	private static void suitUp(ServerPlayer p, String id) {
+		suit = id;
+		TonyStark.grant(p);
+		EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+		ArmorItem.Type[] types = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(slots[i], new ItemStack(IronManItems.armor(id, types[i])));
+		}
+		TonyStark.setActiveSuit(p, id);
+		IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id));
+	}
+
+	/** A fresh scene in {@code id}: full reactor, no cooldowns, no mobs, the arena cleared, facing +z. */
+	private static void reset(ServerPlayer p, String id) {
+		if (!id.equals(suit) || !id.equals(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p))) {
+			suitUp(p, id);
+		}
+		ServerLevel level = p.serverLevel();
+		for (Entity e : level.getEntities((Entity) null, new AABB(ARENA, ARENA).inflate(40), e -> e instanceof Mob
+				|| e instanceof com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity || e instanceof Arrow)) {
+			e.discard();
+		}
+		for (int x = -12; x <= 12; x++) {
+			for (int z = -12; z <= 18; z++) {
+				for (int y = 0; y <= 6; y++) {
+					level.setBlockAndUpdate(BlockPos.containing(ARENA.x + x, ARENA.y + y, ARENA.z + z), Blocks.AIR.defaultBlockState());
+				}
+			}
+		}
+		IronManEnergy.setEnergy(p, id, IronManSuits.byId(id).energyCapacity());
+		IronManArmoury.resetForTests(p);
+		ArmourySpec.Spec s = ArmourySpec.of(id);
+		for (IronManComicKit.Key k : IronManComicKit.kit(id).keys()) {
+			for (IronManComicKit.Move m : new IronManComicKit.Move[] { k.tap(), k.shift() }) {
+				if (m != null) {
+					TonyStark.triggerCooldown(p, id, m.cooldownKey(), 0);
+				}
+			}
+		}
+		for (String w : s.weapons()) {
+			TonyStark.triggerCooldown(p, id, w, 0);
+		}
+		TonyStark.triggerCooldown(p, id, s.chargedId(), 0);
+		p.setDeltaMovement(Vec3.ZERO);
+		p.clearFire();
+		tp(p, ARENA, 0f, 6f);
+	}
+
+	private static Mob husk(ServerPlayer p, double dx, double dz) {
+		Mob m = EntityType.HUSK.create(p.serverLevel());
+		m.moveTo(ARENA.x + dx, ARENA.y, ARENA.z + dz, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+		m.setHealth(1000f);
+		p.serverLevel().addFreshEntity(m);
+		return m;
+	}
+
+	/** A key edge on the worn suit's kit slot (R G X Z V C = comic_r ...), Shift held or not. */
+	private static void key(ServerPlayer p, String slot, boolean shift, boolean down) {
+		p.setShiftKeyDown(shift);
+		IronManComicRouter.trigger(p, IronManSuits.byId(suit), slot, down);
+		p.setShiftKeyDown(false);
+	}
+
+	private static void wall(ServerPlayer p, int z) {
+		for (int x = -2; x <= 2; x++) {
+			for (int y = 0; y <= 3; y++) {
+				p.serverLevel().setBlockAndUpdate(BlockPos.containing(ARENA.x + x, ARENA.y + y, ARENA.z + z), Blocks.STONE_BRICKS.defaultBlockState());
+			}
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(Mk6BoostFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(out, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(4);
+			cam(mc, CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+				reset(p, "mark_2");
+			});
+		}
+		if (tk == 70) {
+			plan(mc);
+		}
+		if (tk > 70) {
+			int s = tk - 71;
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == s) {
+					PLAN.get(i).run();
+				}
+			}
+		}
+	}
+
+	private static void lay(ServerPlayer p, double dx0, double dx1, double z) {
+		for (double x = dx0; x <= dx1 + 1e-6; x += 0.8) {
+			com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.layOilForTests(p, new Vec3(ARENA.x + x, ARENA.y, ARENA.z + z));
+		}
+	}
+
+	private static void fly(Minecraft mc, boolean on) {
+		mc.options.keyUp.setDown(on);
+		mc.options.keySprint.setDown(on);
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		for (int v = 0; v < 2; v++) {
+			final boolean front = v == 1;
+			final String name = front ? "mk6_boost_front" : "mk6_boost_behind";
+			at(t, () -> {
+				cam(mc, front ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					reset(p, "mark_2");
+					tp(p, ARENA.add(0, 30, 0), 0f, 0f);
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				});
+			});
+			at(t + 6, () -> fly(mc, true));
+			at(t + 20, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.requestBoost(p)));
+			at(t + 24, () -> film(name));
+			at(t + 44, () -> shot(mc, name));
+			at(t + 50, () -> server(mc, p -> tp(p, p.position(), 30f, 0f)));
+			at(t + 64, () -> shot(mc, name + "_turning"));
+			at(t + 70, () -> server(mc, p -> tp(p, p.position(), 0f, -20f)));
+			at(t + 84, () -> shot(mc, name + "_climbing"));
+			at(t + 90, () -> {
+				filming = null;
+				fly(mc, false);
+			});
+			t += 96;
+		}
+		at(t += 4, () -> System.out.println("[HARNESS] done"));
+		at(t += 10, () -> Runtime.getRuntime().halt(0));
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(960, 540);
+		LevelSettings settings = new LevelSettings("IMBOOST_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY,
+				true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(5175L, false, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

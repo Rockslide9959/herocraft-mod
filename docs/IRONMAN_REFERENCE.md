@@ -5009,3 +5009,5 @@ can take damage while suiting up ... if player is far from the suit and falling 
 * **Tests:** `IronManMicroRepeaterGameTests.hitsLandDuringTheCall`, `IronManMicroRepeaterFarGameTests.fallingFarFromTheSuitTheBootsAndGauntletsRushInFirst`
   (1,560-block platform, boots before a 40-block fall lands, real flight starts by itself, the rest still on the 30 s trip) and
   `aFallMidCallRushesTheFlightPartsPastTheTrip` (timetable maths).
+
+* **Boost effects follow the flight pose (user):** the Mk VI Flight Boost flames and its ribbon trail, and the Mk IV Hydro boost bubble wake, now come off the POSED boot soles and palms via `IronManFlightFxClient.posedNozzles` (the same limbs, lean, bank and bob as the drawn body and the shared jets); before they were placed from the look vector as if standing. Checked: the Mk III / Mk IX / shared sprint boost draw only the posed jets, the Mk VIII back thrusters already use the leaned body centre. Films `mk6_boost_*`.
