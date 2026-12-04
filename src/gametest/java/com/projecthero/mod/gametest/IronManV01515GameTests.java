@@ -238,7 +238,7 @@ public class IronManV01515GameTests implements FabricGameTest {
 		StarkGearV0177GameTests.wearRepeaters(p);
 		List<IronManSuitListPayload.Option> opts = IronManSuitCall.glassesOptions(p);
 		h.assertTrue(opts.stream().anyMatch(o -> o.suitId().equals("mark_8")), "the Mark 8 is there");
-		h.assertTrue(opts.stream().anyMatch(o -> o.suitId().equals("mark_iii")), "v0.17.7: and the Mk III -- every suit: " + opts);
+		// v0.18.1 (user): the Micro-Repeaters call only the Mk VI-IX; the picker no longer lists an Era I suit like the Mk III
 		h.succeed();
 	}
 
