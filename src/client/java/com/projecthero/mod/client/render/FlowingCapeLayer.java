@@ -85,6 +85,15 @@ public abstract class FlowingCapeLayer extends RenderLayer<AbstractClientPlayer,
 		return 1.0F;
 	}
 
+	/**
+	 * v0.17.7: a cape that should follow the wearer's posed torso turns the pose stack (at the cape's anchor, the neck) by how far
+	 * the body part has been moved off vanilla's own pose, and returns that extra forward lean in degrees, so the cloth drapes
+	 * on the back instead of cutting into it. 0 (and the stack untouched) by default: the other capes are unchanged.
+	 */
+	protected float followBody(AbstractClientPlayer player, PoseStack pose) {
+		return 0.0F;
+	}
+
 	/** How far behind the back the cape hangs, in blocks -- clear of the suit's inflated body. */
 	protected float backOffset() {
 		return 0.125F + 0.07F;
@@ -143,6 +152,11 @@ public abstract class FlowingCapeLayer extends RenderLayer<AbstractClientPlayer,
 		} else {
 			if (player.isCrouching() && !flying) {
 				pose.translate(0.0F, CROUCH_Y, CROUCH_Z);
+			}
+			// v0.17.7: a cape that follows its wearer's posed torso (Shazam's move clips turn, lean and drop the body)
+			float bodyLean = followBody(player, pose);
+			if (bodyLean != 0.0F) {
+				swing = Math.max(swing - bodyLean, MIN_SWING);
 			}
 			pose.translate(0.0F, -0.035F, backOffset()); // over the shoulders, behind the back
 			drawCollar(vc, pose.last(), light);

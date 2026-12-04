@@ -101,6 +101,32 @@ Tackle, Achilles Stand (their ideas live on in Lightning of Zeus, Titan's Grip, 
 - **Sounds** (vanilla, layered): thunder, trident thunder, lightning impact, wind charge burst / throw, mace smash air / ground / heavy,
   breeze inhale / jump, beacon on / off for the Wrath, netherite equip for Courage, the SHAZAM word sound on the ultimate.
 
+### v0.17.7 animation pass
+
+User: "go through shazams animations please, some of the poses and vfx and things are either broken or dont match up". Visual only,
+no numbers changed. Films (before / after, MP4 + frame sheets): `docs/screenshots/v0177/shazam_anim_audit/`; harness
+`scratchpad/shazam/ShazamAnimHarness.v0177.java.txt` (hook: `anim_harness_hook.js`, flag `run/szanim.flag`).
+
+- **Shoulders follow the lean.** `ShazamPose.write` used to place the arm pivots after `HipBend` and overwrite its shoulder shift,
+  so every leaning clip (slam, blitz, dash, hurl, shove, the ultimate) hung the arms several pixels behind the torso. The twist now
+  places the shoulders first and the hip bend carries them.
+- **No snaps at clip ends.** The crosshair aim (Lightning of Zeus, Zeus's Wrath) is weighted with the clip; the leg channel no longer
+  ends on 1.3x the walk swing; arm yaw is read relative to the body turn (vanilla's attack turn was counted twice); a clip fading
+  over a crouch lands on vanilla's 0.5 lean.
+- **Held poses blend both ways.** They blend in over 4 ticks from when the hold actually began (the Haymaker's `holdStart` is the
+  key-down tick, so it used to snap into the cocked fist), and a hold that ends without its own clip (Zeus's Wrath let go or run
+  dry) fades out over 5 ticks (`ShazamPose.HOLDS`, client-only, by UUID), in third and first person.
+- **Strikes land on the hit.** The server hits on the press, so the strike keyframes moved earlier to meet the impact flash: jab /
+  cross 1.3, hook 2.8, uppercut 2.5, Haymaker release 1.5, Thunderclap 2.8, shove 2, Zeus point 3.5 (hand raised as the bolt
+  falls), Wisdom sweep 4.5, Courage plant 4. The first-person tables moved with them.
+- **Lightning from the real hands.** `ShazamHands` records the posed fists and shoulders each frame from the suit layer; Zeus's
+  Wrath's stream, the Haymaker's gathering glow (was a fixed point by the hip) and Titan's Grip's arcs (now shoulder to fist on both
+  arms) start there. First person keeps a camera-relative estimate, now pushed out past the fists and thinner, so the Wrath no
+  longer whites out the view.
+- **Cape rides the torso.** `ShazamCapeLayer.followBody` (new opt-in hook on `FlowingCapeLayer`, default off for the other capes)
+  turns the cape with the body's twist / lean / move crouch about the neck and drapes it on the back when leaning forward. Length
+  unchanged (torso-long).
+
 ## HUD and Guidebook
 
 `ShazamHud`: the key strip shows plain / Shift cooldowns, a running hold move lights its key; tags for Courage, Thunder-charged,

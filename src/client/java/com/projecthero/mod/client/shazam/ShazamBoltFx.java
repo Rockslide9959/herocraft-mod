@@ -542,8 +542,19 @@ public final class ShazamBoltFx {
 		return stop;
 	}
 
-	/** One of {@code pl}'s hands in the world, roughly where the held pose puts it (closer to the camera in first person). */
+	/**
+	 * One of {@code pl}'s hands in the world. v0.17.7 animation pass: in third person the real posed fist this frame
+	 * ({@link ShazamHands}, recorded as the suit was drawn), so the stream and the glow follow the arm through the blend, the flight
+	 * lean and the body turn; first person (the body isn't drawn) keeps the estimate near the camera.
+	 */
 	private static Vec3 handPos(Player pl, boolean lead, float partial, boolean firstPerson) {
+		if (!firstPerson) {
+			boolean right = lead == (pl.getMainArm() == HumanoidArm.RIGHT);
+			Vec3 real = ShazamHands.hand(pl, right, partial);
+			if (real != null) {
+				return real;
+			}
+		}
 		Vec3 look = pl.getViewVector(partial);
 		float yaw = Mth.lerp(partial, pl.yRotO, pl.getYRot()) * ((float) Math.PI / 180f);
 		Vec3 side = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)); // the player's right
@@ -584,15 +595,24 @@ public final class ShazamBoltFx {
 				Vec3 end = streamEnd(mc, pl, partial);
 				float on = Mth.clamp(t / 3f, 0.25f, 1f);
 				Vec3 rh = handPos(pl, true, partial, fp), lh = handPos(pl, false, partial, fp);
+				// v0.17.7 animation pass, first person: from just past the held-out fists on screen, thinner, so the stream no longer
+				// starts inside the camera and whites out the view (and the hands) with its halo
+				double wid = 1.0;
+				if (fp) {
+					Vec3 look = pl.getViewVector(partial);
+					rh = rh.add(look.scale(0.45)).add(0, -0.04, 0);
+					lh = lh.add(look.scale(0.45)).add(0, -0.04, 0);
+					wid = 0.45;
+				}
 				double len = rh.distanceTo(end);
 				int seed = pl.getId() * 7919 + frame * 104729;
 				// two twisting bolts, one from each hand, braiding into the target, and a straight hot core between them
-				drawBolt(rh, end, Math.min(1.6, len * 0.08), 6, 0.07, seed, 2, GOLD, on);
-				drawBolt(lh, end, Math.min(1.6, len * 0.08), 6, 0.07, seed + 31, 2, GOLD, on);
-				stroke(rh.add(lh).scale(0.5), end, 0.045, PALE, on * 0.65f);
+				drawBolt(rh, end, Math.min(1.6, len * 0.08), 6, 0.07 * wid, seed, 2, GOLD, on);
+				drawBolt(lh, end, Math.min(1.6, len * 0.08), 6, 0.07 * wid, seed + 31, 2, GOLD, on);
+				stroke(rh.add(lh).scale(0.5), end, 0.045 * wid, PALE, on * 0.65f);
 				// a glowing knot at each palm and a flare where it lands
-				disc(rh, 0.16, CORE, 0.85f * on);
-				disc(lh, 0.16, CORE, 0.85f * on);
+				disc(rh, 0.16 * wid, CORE, 0.85f * on);
+				disc(lh, 0.16 * wid, CORE, 0.85f * on);
 				disc(end, 0.45, CORE, 0.8f * on);
 				disc(end, 0.9, GOLD, 0.3f * on);
 				RandomSource r = RandomSource.create(seed);
@@ -603,10 +623,8 @@ public final class ShazamBoltFx {
 			}
 			case ShazamAnim.HOLD_HAYMAKER -> {
 				float f = ShazamMoves.haymakerCharge(pl);
-				Vec3 fist;
-				if (fp) {
-					fist = handPos(pl, true, partial, true).add(0, -0.1, 0);
-				} else {
+				Vec3 fist = fp ? handPos(pl, true, partial, true).add(0, -0.1, 0) : handPos(pl, true, partial, false);
+				if (!fp && ShazamHands.hand(pl, pl.getMainArm() == HumanoidArm.RIGHT, partial) == null) {
 					double by = Math.toRadians(Mth.lerp(partial, pl.yBodyRotO, pl.yBodyRot));
 					Vec3 right = new Vec3(-Math.cos(by), 0, -Math.sin(by)).scale(pl.getMainArm() == HumanoidArm.RIGHT ? 1 : -1);
 					Vec3 fwd = new Vec3(-Math.sin(by), 0, Math.cos(by));
@@ -626,9 +644,19 @@ public final class ShazamBoltFx {
 			case ShazamAnim.HOLD_GRIP -> {
 				// lightning crawling up his raised arms to the creature held overhead
 				int seed = pl.getId() * 17 + frame * 3;
-				Vec3 top = pl.getPosition(partial).add(0, pl.getBbHeight() + 0.35, 0);
-				Vec3 sh = pl.getPosition(partial).add(0, pl.getBbHeight() * 0.75, 0);
-				drawBolt(sh, top, 0.2, 3, 0.025, seed, 1, GOLD, 0.7f);
+				// v0.17.7: up each raised arm, shoulder to fist (the real posed arms; one bolt over his head when they weren't drawn)
+				Vec3 rs = ShazamHands.shoulder(pl, true, partial), rf = ShazamHands.hand(pl, true, partial);
+				Vec3 ls = ShazamHands.shoulder(pl, false, partial), lf = ShazamHands.hand(pl, false, partial);
+				if (!fp && rs != null && rf != null && ls != null && lf != null) {
+					float on = Mth.clamp(t / 4f, 0f, 1f) * 0.75f;
+					drawBolt(rs, rf, 0.12, 3, 0.022, seed, 1, GOLD, on);
+					drawBolt(ls, lf, 0.12, 3, 0.022, seed + 7, 1, GOLD, on);
+					disc(rf.add(lf).scale(0.5), 0.22, CORE, 0.5f * on);
+				} else if (!fp) {
+					Vec3 top = pl.getPosition(partial).add(0, pl.getBbHeight() + 0.35, 0);
+					Vec3 sh = pl.getPosition(partial).add(0, pl.getBbHeight() * 0.75, 0);
+					drawBolt(sh, top, 0.2, 3, 0.025, seed, 1, GOLD, 0.7f);
+				}
 			}
 			default -> {
 			}

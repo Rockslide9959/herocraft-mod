@@ -70,30 +70,30 @@ public final class ShazamPose {
 
 	/** Combo 1: a straight right, hips and shoulder behind it. */
 	private static final Clip COMBO_1 = clip(11f, 1f, 4f, guard(0, 0.2f),
-			k(2.2f, SNAP, -1.62f, 0.08f, 0f, -1.2f, 0.55f, 0.1f, -0.5f, 0.24f, -0.42f, 0.36f, 0.15f, 0.05f),
+			k(1.3f, SNAP, -1.62f, 0.08f, 0f, -1.2f, 0.55f, 0.1f, -0.5f, 0.24f, -0.42f, 0.36f, 0.15f, 0.05f),
 			k(6, SMOOTH, -1.52f, 0.12f, 0f, -1.22f, 0.55f, 0.1f, -0.42f, 0.2f, -0.38f, 0.32f, 0.12f, 0.05f));
 	/** Combo 2: the left cross, the body turning the other way. */
 	private static final Clip COMBO_2 = clip(11f, 1f, 4f, guard(0, -0.2f),
-			k(2.2f, SNAP, -1.15f, 0.55f, 0.1f, -1.62f, 0.08f, 0f, 0.55f, 0.24f, -0.42f, 0.36f, 0.15f, 0.05f),
+			k(1.3f, SNAP, -1.15f, 0.55f, 0.1f, -1.62f, 0.08f, 0f, 0.55f, 0.24f, -0.42f, 0.36f, 0.15f, 0.05f),
 			k(6, SMOOTH, -1.18f, 0.55f, 0.1f, -1.52f, 0.12f, 0f, 0.48f, 0.2f, -0.38f, 0.32f, 0.12f, 0.05f));
 	/** Combo 3, the finisher: wound far back, then a huge right hook across the body that knocks it flying. */
 	private static final Clip COMBO_3 = clip(18f, 1f, 6f,
 			k(0, SMOOTH, -0.35f, -0.55f, 0.6f, -1.3f, 0.5f, 0.1f, 0.75f, 0.05f, 0.2f, -0.2f, 0.3f, 0.1f),
-			k(3.2f, SMOOTH, -0.4f, -0.6f, 0.65f, -1.32f, 0.5f, 0.1f, 0.85f, 0.05f, 0.22f, -0.22f, 0.35f, 0.1f),
-			k(5.2f, SNAP, -1.55f, 0.95f, 0.3f, 0.5f, 0f, 0.3f, -0.85f, 0.32f, -0.6f, 0.5f, 0.2f, 0.1f),
-			k(11, SMOOTH, -1.45f, 1.05f, 0.3f, 0.45f, 0f, 0.28f, -0.9f, 0.28f, -0.55f, 0.45f, 0.18f, 0.05f));
+			k(1.2f, SMOOTH, -0.4f, -0.6f, 0.65f, -1.32f, 0.5f, 0.1f, 0.85f, 0.05f, 0.22f, -0.22f, 0.35f, 0.1f),
+			k(2.8f, SNAP, -1.55f, 0.95f, 0.3f, 0.5f, 0f, 0.3f, -0.85f, 0.32f, -0.6f, 0.5f, 0.2f, 0.1f),
+			k(9, SMOOTH, -1.45f, 1.05f, 0.3f, 0.45f, 0f, 0.28f, -0.9f, 0.28f, -0.55f, 0.45f, 0.18f, 0.05f));
 	/** Herculean Uppercut: a deep dip, then the fist driven straight up, the body rising behind it. */
 	private static final Clip UPPERCUT = clip(17f, 1f, 6f,
 			k(0, SMOOTH, 0.6f, 0.2f, 0.25f, -1.2f, 0.5f, 0.1f, 0.45f, 0.35f, -0.1f, 0.15f, 0.6f, 0.2f),
-			k(3, SMOOTH, 0.65f, 0.2f, 0.25f, -1.22f, 0.5f, 0.1f, 0.5f, 0.38f, -0.1f, 0.15f, 0.65f, 0.2f),
-			k(5, SNAP, -2.65f, 0.25f, 0f, -0.6f, 0.3f, 0.25f, -0.5f, -0.15f, -0.4f, 0.4f, 0f, -0.35f),
-			k(11, SMOOTH, -2.55f, 0.2f, 0f, -0.55f, 0.3f, 0.25f, -0.45f, -0.12f, -0.38f, 0.38f, 0f, -0.3f));
+			k(1f, SMOOTH, 0.65f, 0.2f, 0.25f, -1.22f, 0.5f, 0.1f, 0.5f, 0.38f, -0.1f, 0.15f, 0.65f, 0.2f),
+			k(2.5f, SNAP, -2.65f, 0.25f, 0f, -0.6f, 0.3f, 0.25f, -0.5f, -0.15f, -0.4f, 0.4f, 0f, -0.35f),
+			k(9, SMOOTH, -2.55f, 0.2f, 0f, -0.55f, 0.3f, 0.25f, -0.45f, -0.12f, -0.38f, 0.38f, 0f, -0.3f));
 	/** The Haymaker charging (held): fist cocked back by the hip, guard hand out, low, trembling more as it builds. */
 	private static final float[] HAYMAKER_CHARGE = { 0.95f, -0.25f, 0.35f, -1.25f, 0.55f, 0.1f, 0.7f, 0.12f, 0.35f, -0.25f, 0.45f, 0.15f };
 	/** The Haymaker released: from the cocked charge, driven straight through with everything behind it. */
 	private static final Clip HAYMAKER = clip(20f, 0f, 7f,
 			k(0, SMOOTH, 0.95f, -0.25f, 0.35f, -1.25f, 0.55f, 0.1f, 0.7f, 0.12f, 0.35f, -0.25f, 0.45f, 0.15f),
-			k(2.5f, SNAP, -1.62f, 0.12f, 0f, 0.65f, 0f, 0.25f, -0.7f, 0.32f, -0.65f, 0.55f, 0.15f, 0.1f),
+			k(1.5f, SNAP, -1.62f, 0.12f, 0f, 0.65f, 0f, 0.25f, -0.7f, 0.32f, -0.65f, 0.55f, 0.15f, 0.1f),
 			k(11, SMOOTH, -1.55f, 0.1f, 0f, 0.55f, 0f, 0.2f, -0.6f, 0.26f, -0.55f, 0.48f, 0.1f, 0.05f));
 
 	// ================================================================== G: the Power of Zeus
@@ -101,9 +101,9 @@ public final class ShazamPose {
 	/** Lightning of Zeus: the hand thrown up to the sky, then brought down to point at the target (aimed). */
 	private static final Clip ZEUS_CALL = new Clip(20f, 1f, 6f, 1, Float.NaN, new Key[] {
 			k(0, SMOOTH, -1.45f, 0f, 0.25f, -0.25f, 0f, 0.45f, 0.1f, -0.15f, -0.1f, 0.1f, 0f, -0.4f),
-			k(5, SMOOTH, -1.5f, 0f, 0.25f, -0.25f, 0f, 0.5f, 0.1f, -0.18f, -0.1f, 0.1f, 0f, -0.45f),
-			k(7, SNAP, 0f, 0f, 0f, 0.35f, 0f, 0.35f, -0.35f, 0.15f, -0.35f, 0.3f, 0.05f, 0f),
-			k(14, SMOOTH, 0.02f, 0f, 0f, 0.3f, 0f, 0.3f, -0.3f, 0.12f, -0.3f, 0.28f, 0.05f, 0f) });
+			k(1.8f, SMOOTH, -1.5f, 0f, 0.25f, -0.25f, 0f, 0.5f, 0.1f, -0.18f, -0.1f, 0.1f, 0f, -0.45f),
+			k(3.5f, SNAP, 0f, 0f, 0f, 0.35f, 0f, 0.35f, -0.35f, 0.15f, -0.35f, 0.3f, 0.05f, 0f),
+			k(12, SMOOTH, 0.02f, 0f, 0f, 0.3f, 0f, 0.3f, -0.3f, 0.12f, -0.3f, 0.28f, 0.05f, 0f) });
 	/** Thunderhead Slam: both fists raised high, held through a dive, then driven down into the ground. */
 	private static final Clip SLAM = new Clip(24f, 1f, 7f, 0, 6f, new Key[] {
 			k(0, SMOOTH, -2.9f, 0.1f, 0.25f, -2.9f, 0.1f, 0.25f, 0f, -0.22f, 0f, 0.1f, 0f, -0.35f),
@@ -122,9 +122,9 @@ public final class ShazamPose {
 	/** Thunderclap: arms flung wide, then the clap in front of him. */
 	private static final Clip CLAP = clip(17f, 1f, 6f,
 			k(0, SMOOTH, -1.35f, -0.95f, 0.35f, -1.35f, -0.95f, 0.35f, 0f, -0.12f, 0f, 0f, 0.05f, -0.1f),
-			k(4, SMOOTH, -1.4f, -1.05f, 0.4f, -1.4f, -1.05f, 0.4f, 0f, -0.15f, 0f, 0f, 0.08f, -0.12f),
-			k(5.5f, SNAP, -1.52f, 0.55f, 0f, -1.52f, 0.55f, 0f, 0f, 0.25f, -0.32f, 0.32f, 0.1f, 0.1f),
-			k(11, SMOOTH, -1.48f, 0.5f, 0f, -1.48f, 0.5f, 0f, 0f, 0.2f, -0.3f, 0.3f, 0.08f, 0.08f));
+			k(1.5f, SMOOTH, -1.4f, -1.05f, 0.4f, -1.4f, -1.05f, 0.4f, 0f, -0.15f, 0f, 0f, 0.08f, -0.12f),
+			k(2.8f, SNAP, -1.52f, 0.55f, 0f, -1.52f, 0.55f, 0f, 0f, 0.25f, -0.32f, 0.32f, 0.1f, 0.1f),
+			k(9, SMOOTH, -1.48f, 0.5f, 0f, -1.48f, 0.5f, 0f, 0f, 0.2f, -0.3f, 0.3f, 0.08f, 0.08f));
 	/** Mercury Rush, a hop's punch: right, then left on the next. */
 	private static final Clip RUSH_A = clip(8f, 0f, 3f,
 			k(0, SNAP, -1.62f, 0.1f, 0f, 0.6f, 0f, 0.3f, -0.5f, 0.35f, -0.5f, 0.45f, 0.2f, 0.05f),
@@ -151,7 +151,7 @@ public final class ShazamPose {
 	/** Titan's Grip on a boss: a low shoulder heave and a two-handed shove. */
 	private static final Clip SHOVE = clip(15f, 1f, 6f,
 			k(0, SMOOTH, -1.3f, 0.2f, 0f, -1.3f, 0.2f, 0f, 0f, 0.4f, -0.2f, 0.25f, 0.5f, 0.1f),
-			k(3, SNAP, -1.62f, 0.1f, 0f, -1.62f, 0.1f, 0f, 0f, 0.5f, -0.75f, 0.6f, 0.3f, 0.05f),
+			k(2f, SNAP, -1.62f, 0.1f, 0f, -1.62f, 0.1f, 0f, 0f, 0.5f, -0.75f, 0.6f, 0.3f, 0.05f),
 			k(9, SMOOTH, -1.55f, 0.1f, 0f, -1.55f, 0.1f, 0f, 0f, 0.45f, -0.7f, 0.55f, 0.25f, 0.05f));
 	/**
 	 * "SHAZAM!" Thunderstrike: gathered low, forearms crossed; the shout -- arms flung up to the sky, head back -- held as he rises and
@@ -181,15 +181,15 @@ public final class ShazamPose {
 	/** Wisdom of Solomon: two fingers to the temple, then the arm sweeps out across the field as the wave goes out. */
 	private static final Clip WISDOM = clip(21f, 1f, 6f,
 			k(0, SMOOTH, -2.3f, 0.95f, 0f, -0.2f, 0f, 0.1f, 0f, 0.05f, 0f, 0f, 0f, 0.15f),
-			k(6, SMOOTH, -2.35f, 1.0f, 0f, -0.2f, 0f, 0.1f, 0f, 0.05f, 0f, 0f, 0f, 0.18f),
-			k(8, SNAP, -1.5f, -0.6f, 0.45f, -0.25f, 0f, 0.2f, -0.25f, -0.05f, -0.15f, 0.15f, 0f, -0.1f),
-			k(14, SMOOTH, -1.45f, -0.65f, 0.45f, -0.25f, 0f, 0.2f, -0.25f, -0.05f, -0.15f, 0.15f, 0f, -0.1f));
+			k(3f, SMOOTH, -2.35f, 1.0f, 0f, -0.2f, 0f, 0.1f, 0f, 0.05f, 0f, 0f, 0f, 0.18f),
+			k(4.5f, SNAP, -1.5f, -0.6f, 0.45f, -0.25f, 0f, 0.2f, -0.25f, -0.05f, -0.15f, 0.15f, 0f, -0.1f),
+			k(11, SMOOTH, -1.45f, -0.65f, 0.45f, -0.25f, 0f, 0.2f, -0.25f, -0.05f, -0.15f, 0.15f, 0f, -0.1f));
 	/** Courage of Achilles: fists to the chest, then planted wide, chest out, head up. */
 	private static final Clip COURAGE = clip(23f, 1f, 7f,
 			k(0, SMOOTH, -1.6f, 1.1f, 0f, -1.6f, 1.1f, 0f, 0f, 0.15f, 0f, 0f, 0.2f, 0.15f),
-			k(5, SMOOTH, -1.62f, 1.12f, 0f, -1.62f, 1.12f, 0f, 0f, 0.18f, 0f, 0f, 0.22f, 0.18f),
-			k(7, SNAP, 0.3f, 0f, 0.55f, 0.3f, 0f, 0.55f, 0f, -0.25f, -0.35f, 0.35f, 0.25f, -0.3f),
-			k(16, SMOOTH, 0.28f, 0f, 0.52f, 0.28f, 0f, 0.52f, 0f, -0.22f, -0.32f, 0.32f, 0.22f, -0.28f));
+			k(2.5f, SMOOTH, -1.62f, 1.12f, 0f, -1.62f, 1.12f, 0f, 0f, 0.18f, 0f, 0f, 0.22f, 0.18f),
+			k(4f, SNAP, 0.3f, 0f, 0.55f, 0.3f, 0f, 0.55f, 0f, -0.25f, -0.35f, 0.35f, 0.25f, -0.3f),
+			k(13, SMOOTH, 0.28f, 0f, 0.52f, 0.28f, 0f, 0.52f, 0f, -0.22f, -0.32f, 0.32f, 0.22f, -0.28f));
 
 	private static Clip clipFor(int anim) {
 		return switch (anim) {
@@ -308,31 +308,95 @@ public final class ShazamPose {
 		}
 		float[] held = heldFor(s.hold);
 		if (held != null && heldPose(p, s, partial)) {
-			float t = p.level().getGameTime() - s.holdStart - ShazamConfig.HOLD_TICKS + partial;
-			float w = ease(SMOOTH, Mth.clamp((t + ShazamConfig.HOLD_TICKS) / 4f, 0f, 1f));
-			float build = s.hold == ShazamAnim.HOLD_HAYMAKER ? ShazamMoves.haymakerCharge(p) : 0.6f;
-			float tremble = Mth.sin((p.tickCount + partial) * 2.9f) * (0.012f + 0.05f * build);
-			float[] v = held.clone();
-			v[RX] += tremble;
-			v[LX] -= tremble * 0.7f;
-			if (s.hold == ShazamAnim.HOLD_HAYMAKER) {
-				v[TWIST] += build * 0.18f;
-				v[CROUCH] += build * 0.15f;
-			}
-			write(m, base(m, right), v, w, right, s.hold == ShazamAnim.HOLD_WRATH ? 2 : 0);
+			// v0.17.7 animation pass: blended in over HOLD_BLEND ticks from when the hold move actually began (the Haymaker's
+			// holdStart is the key-down tick, 8 ticks before it starts, so it used to snap straight into the cocked fist)
+			float w = ease(SMOOTH, Mth.clamp(holdAge(p, s, partial) / HOLD_BLEND, 0f, 1f));
+			write(m, base(m, right), heldValues(p, s.hold, partial), w, right, s.hold == ShazamAnim.HOLD_WRATH ? 2 : 0);
 			return;
 		}
 		Clip c = clipFor(s.anim);
-		if (c == null) {
-			return;
-		}
-		float age = age(p, c, s, partial);
-		float w = weight(c, age);
+		float age = c == null ? 0f : age(p, c, s, partial);
+		float w = c == null ? 0f : weight(c, age);
 		if (w <= 0.001f) {
+			// a hold that just ended with no clip of its own (Zeus's Wrath let go, a stream that ran dry): fade its pose out
+			float[] rel = released(p, partial);
+			if (rel != null) {
+				write(m, base(m, right), heldValues(p, (int) rel[0], partial), rel[1], right, (int) rel[0] == ShazamAnim.HOLD_WRATH ? 2 : 0);
+			}
 			return;
 		}
 		float[] base = base(m, right);
 		write(m, base, sample(c, age, base), w, right, c.aim);
+	}
+
+	/** Ticks a held pose takes to blend in, and to fade out when its hold ends without a clip of its own. */
+	private static final float HOLD_BLEND = 4f;
+	private static final float RELEASE_FADE = 5f;
+
+	/** Ticks since the hold move began (not since the key went down). */
+	private static float holdAge(Player p, ShazamState s, float partial) {
+		long began = s.holdStart + (s.hold == ShazamAnim.HOLD_HAYMAKER ? ShazamConfig.HOLD_TICKS : 0);
+		return p.level().getGameTime() - began + partial;
+	}
+
+	/** A hold's pose with its tremble (the Haymaker trembling and winding tighter as it charges). */
+	private static float[] heldValues(Player p, int hold, float partial) {
+		float build = hold == ShazamAnim.HOLD_HAYMAKER ? ShazamMoves.haymakerCharge(p) : 0.6f;
+		float tremble = Mth.sin((p.tickCount + partial) * 2.9f) * (0.012f + 0.05f * build);
+		float[] v = heldFor(hold).clone();
+		v[RX] += tremble;
+		v[LX] -= tremble * 0.7f;
+		if (hold == ShazamAnim.HOLD_HAYMAKER) {
+			v[TWIST] += build * 0.18f;
+			v[CROUCH] += build * 0.15f;
+		}
+		return v;
+	}
+
+	/**
+	 * Per player {hold seen last tick, hold that ended, game time it ended}: client-only, keyed by UUID (no worlds or entities held),
+	 * trimmed to the players present each tick and emptied with the level.
+	 */
+	private static final Map<UUID, long[]> HOLDS = new HashMap<>();
+
+	/** {hold, weight} of a hold that ended in the last {@link #RELEASE_FADE} ticks with no newer clip, else null. */
+	private static float[] released(Player p, float partial) {
+		long[] h = HOLDS.get(p.getUUID());
+		if (h == null || h[1] == ShazamAnim.HOLD_NONE || heldFor((int) h[1]) == null) {
+			return null;
+		}
+		float age = p.level().getGameTime() - h[2] + partial;
+		if (age < 0f || age >= RELEASE_FADE) {
+			return null;
+		}
+		return new float[] { h[1], ease(SMOOTH, 1f - age / RELEASE_FADE) };
+	}
+
+	private static void trackHolds(ClientLevel level, Player p, Set<UUID> present) {
+		ShazamState s = live(p);
+		int hold = s == null ? ShazamAnim.HOLD_NONE : s.hold;
+		long[] h = HOLDS.get(p.getUUID());
+		if (h == null) {
+			if (hold == ShazamAnim.HOLD_NONE) {
+				return;
+			}
+			h = new long[] { ShazamAnim.HOLD_NONE, ShazamAnim.HOLD_NONE, 0L };
+			HOLDS.put(p.getUUID(), h);
+		}
+		present.add(p.getUUID());
+		if (h[0] != ShazamAnim.HOLD_NONE && hold != h[0]) {
+			// ended: a clip that starts with it (the Haymaker's throw, the hurl) plays from the held pose itself, so no fade then
+			boolean ownClip = s != null && s.animStart >= level.getGameTime() - 2 && clipFor(s.anim) != null;
+			h[1] = ownClip || hold != ShazamAnim.HOLD_NONE ? ShazamAnim.HOLD_NONE : h[0];
+			h[2] = level.getGameTime();
+		}
+		h[0] = hold;
+	}
+
+	/** Disconnect: forget every player's blends. */
+	public static void clear() {
+		SPRINT.clear();
+		HOLDS.clear();
 	}
 
 	// ================================================================== sprint-flight (both fists forward)
@@ -355,9 +419,14 @@ public final class ShazamPose {
 	/** Once a client tick (ShazamClient), for every player in the level. */
 	public static void clientTick(ClientLevel level) {
 		if (level == null) {
-			SPRINT.clear();
+			clear();
 			return;
 		}
+		Set<UUID> holders = new HashSet<>();
+		for (Player p : level.players()) {
+			trackHolds(level, p, holders);
+		}
+		HOLDS.keySet().retainAll(holders);
 		Set<UUID> present = new HashSet<>();
 		for (Player p : level.players()) {
 			boolean on = sprintFlying(p);
@@ -427,14 +496,16 @@ public final class ShazamPose {
 		ModelPart la = right ? m.leftArm : m.rightArm;
 		ModelPart fl = right ? m.rightLeg : m.leftLeg;
 		ModelPart bl = right ? m.leftLeg : m.rightLeg;
+		// arm yaw relative to the body's turn (write() adds the turn back), so vanilla's attack turn isn't counted twice
 		b[RX] = ra.xRot;
-		b[RY] = -ra.yRot * mir;
+		b[RY] = -(ra.yRot - m.body.yRot) * mir;
 		b[RZ] = ra.zRot * mir;
 		b[LX] = la.xRot;
-		b[LY] = la.yRot * mir;
+		b[LY] = (la.yRot - m.body.yRot) * mir;
 		b[LZ] = -la.zRot * mir;
 		b[TWIST] = m.body.yRot * mir;
-		b[LEAN] = m.crouching ? 0f : m.body.xRot;
+		// a crouch's lean is the CROUCH channel's 0.25 plus this, so a clip fading out over a crouch lands on vanilla's 0.5 exactly
+		b[LEAN] = m.crouching ? m.body.xRot - 0.25f : m.body.xRot;
 		b[FLEG] = fl.xRot;
 		b[BLEG] = bl.xRot;
 		b[CROUCH] = m.crouching ? 1f : 0f;
@@ -466,17 +537,22 @@ public final class ShazamPose {
 			m.rightLeg.y += 0.2f * crouch;
 			m.leftLeg.y += 0.2f * crouch;
 		}
-		float lean = v[LEAN] + Mth.clamp(v[CROUCH], 0f, 1f) * 0.25f;
-		com.projecthero.mod.client.HipBend.pitch(m, 1f, lean);
+		// v0.17.7 animation pass: the twist places the shoulders first (vanilla's own attack-turn maths), THEN the hip bend carries
+		// neck, head and shoulders forward / back with the lean. (It used to overwrite the shoulders after the bend, so on every
+		// leaning move -- slam, blitz, dash, hurl, the ultimate -- the arms hung several pixels behind the torso.)
 		float twist = v[TWIST] * mir;
 		m.body.yRot = twist;
-		m.rightArm.z = Mth.sin(twist) * 5.0f + Mth.sin(lean) * 2.0f;
+		m.rightArm.z = Mth.sin(twist) * 5.0f;
 		m.rightArm.x = -Mth.cos(twist) * 5.0f;
-		m.leftArm.z = -Mth.sin(twist) * 5.0f + Mth.sin(lean) * 2.0f;
+		m.leftArm.z = -Mth.sin(twist) * 5.0f;
 		m.leftArm.x = Mth.cos(twist) * 5.0f;
+		float lean = v[LEAN] + Mth.clamp(v[CROUCH], 0f, 1f) * 0.25f;
+		com.projecthero.mod.client.HipBend.pitch(m, 1f, lean);
 
-		float aimX = aim > 0 ? -HALF_PI + headX : 0f;
-		float aimY = aim > 0 ? headY : 0f;
+		// the crosshair aim fades with the clip like every other channel (it used to stay at full strength to the last frame,
+		// then snap off: Lightning of Zeus' and Zeus's Wrath's arms jumped 90 degrees when they ended)
+		float aimX = aim > 0 ? (-HALF_PI + headX) * w : 0f;
+		float aimY = aim > 0 ? headY * w : 0f;
 		float sR = right ? 1f : -1f;
 		ra.xRot = v[RX] + aimX;
 		ra.yRot = -sR * v[RY] + twist + aimY;
@@ -485,41 +561,42 @@ public final class ShazamPose {
 		la.xRot = v[LX] + (aim == 2 ? aimX : 0f);
 		la.yRot = -sL * v[LY] + twist + (aim == 2 ? aimY : 0f);
 		la.zRot = sL * v[LZ];
-		fl.xRot = fl.xRot * 0.3f * (1f - w) + v[FLEG];
-		bl.xRot = bl.xRot * 0.3f * (1f - w) + v[BLEG];
-		m.head.xRot = headX + v[HEAD] * w;
+		// (was base * 0.3 * (1 - w) + v: 1.3x the walk swing as a clip faded out, then a jump back to 1x on its last frame)
+		fl.xRot = v[FLEG];
+		bl.xRot = v[BLEG];
+		m.head.xRot = headX + v[HEAD];
 		m.hat.copyFrom(m.head);
 	}
 
 	// ================================================================== first person
 
 	/** {tick, x, y, z, xDeg, yDeg, zDeg} for one hand. */
-	private static final float[][] FP_JAB = { { 0, 0, 0, 0, 0, 0, 0 }, { 2.2f, -0.06f, 0.08f, -0.48f, -10, 0, 0 }, { 6, -0.05f, 0.06f, -0.42f, -8, 0, 0 },
+	private static final float[][] FP_JAB = { { 0, 0, 0, 0, 0, 0, 0 }, { 1.3f, -0.06f, 0.08f, -0.48f, -10, 0, 0 }, { 6, -0.05f, 0.06f, -0.42f, -8, 0, 0 },
 			{ 11, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_HOOK = { { 0, 0.18f, -0.05f, 0.12f, 10, -35, 10 }, { 3.2f, 0.2f, -0.05f, 0.14f, 12, -40, 10 },
-			{ 5.2f, -0.35f, 0.08f, -0.4f, -10, 55, -10 }, { 11, -0.33f, 0.06f, -0.36f, -8, 55, -10 }, { 18, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_UPPER = { { 0, 0.02f, -0.35f, 0.1f, 35, 0, 0 }, { 3, 0.02f, -0.38f, 0.1f, 38, 0, 0 },
-			{ 5, -0.05f, 0.4f, -0.35f, -60, 0, 0 }, { 11, -0.05f, 0.36f, -0.33f, -55, 0, 0 }, { 17, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_HAYMAKER = { { 0, 0.05f, -0.15f, 0.3f, 25, -10, 10 }, { 2.5f, -0.06f, 0.1f, -0.55f, -12, 0, 0 },
+	private static final float[][] FP_HOOK = { { 0, 0.18f, -0.05f, 0.12f, 10, -35, 10 }, { 1.2f, 0.2f, -0.05f, 0.14f, 12, -40, 10 },
+			{ 2.8f, -0.35f, 0.08f, -0.4f, -10, 55, -10 }, { 9, -0.33f, 0.06f, -0.36f, -8, 55, -10 }, { 18, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_UPPER = { { 0, 0.02f, -0.35f, 0.1f, 35, 0, 0 }, { 1, 0.02f, -0.38f, 0.1f, 38, 0, 0 },
+			{ 2.5f, -0.05f, 0.4f, -0.35f, -60, 0, 0 }, { 9, -0.05f, 0.36f, -0.33f, -55, 0, 0 }, { 17, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_HAYMAKER = { { 0, 0.05f, -0.15f, 0.3f, 25, -10, 10 }, { 1.5f, -0.06f, 0.1f, -0.55f, -12, 0, 0 },
 			{ 11, -0.05f, 0.08f, -0.5f, -10, 0, 0 }, { 20, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_POINT = { { 0, 0, 0.55f, 0.05f, 55, 0, -10 }, { 5, 0, 0.6f, 0.05f, 58, 0, -10 },
-			{ 7, -0.05f, 0.05f, -0.45f, -8, 0, 0 }, { 14, -0.05f, 0.05f, -0.42f, -6, 0, 0 }, { 20, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_POINT = { { 0, 0, 0.55f, 0.05f, 55, 0, -10 }, { 1.8f, 0, 0.6f, 0.05f, 58, 0, -10 },
+			{ 3.5f, -0.05f, 0.05f, -0.45f, -8, 0, 0 }, { 12, -0.05f, 0.05f, -0.42f, -6, 0, 0 }, { 20, 0, 0, 0, 0, 0, 0 } };
 	private static final float[][] FP_OVERHEAD = { { 0, 0, 0.5f, 0.1f, 40, 0, -10 }, { 6, 0, 0.6f, 0.1f, 45, 0, -10 },
 			{ 8, -0.1f, -0.35f, -0.3f, -80, 0, 5 }, { 15, -0.1f, -0.3f, -0.28f, -75, 0, 5 }, { 24, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_CLAP = { { 0, 0.35f, 0.05f, 0.05f, 0, -50, 10 }, { 4, 0.4f, 0.05f, 0.05f, 0, -55, 10 },
-			{ 5.5f, -0.25f, 0.05f, -0.35f, 0, 35, -10 }, { 11, -0.24f, 0.05f, -0.33f, 0, 35, -10 }, { 17, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_CLAP = { { 0, 0.35f, 0.05f, 0.05f, 0, -50, 10 }, { 1.5f, 0.4f, 0.05f, 0.05f, 0, -55, 10 },
+			{ 2.8f, -0.25f, 0.05f, -0.35f, 0, 35, -10 }, { 9, -0.24f, 0.05f, -0.33f, 0, 35, -10 }, { 17, 0, 0, 0, 0, 0, 0 } };
 	private static final float[][] FP_THROW = { { 0, 0, 0.6f, 0.1f, 55, 0, -10 }, { 2.5f, -0.05f, 0.05f, -0.55f, -25, 0, 0 },
 			{ 9, -0.05f, 0, -0.5f, -20, 0, 0 }, { 15, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_PUSH = { { 0, -0.05f, -0.05f, -0.1f, 0, 10, 0 }, { 3, -0.08f, 0.02f, -0.55f, -10, 10, 0 },
+	private static final float[][] FP_PUSH = { { 0, -0.05f, -0.05f, -0.1f, 0, 10, 0 }, { 2, -0.08f, 0.02f, -0.55f, -10, 10, 0 },
 			{ 9, -0.07f, 0.02f, -0.5f, -8, 10, 0 }, { 15, 0, 0, 0, 0, 0, 0 } };
 	private static final float[][] FP_ULT = { { 0, -0.15f, -0.1f, 0.1f, 10, 40, 0 }, { 5, 0, 0.7f, 0.1f, 65, 0, -15 }, { 16, 0, 0.75f, 0.1f, 68, 0, -15 },
 			{ 18, 0.35f, 0.2f, 0.05f, 20, -45, 35 }, { 23.5f, 0.36f, 0.2f, 0.05f, 20, -45, 35 }, { 25, 0.4f, -0.25f, 0.05f, -20, -50, 40 },
 			{ 34, 0.38f, -0.22f, 0.05f, -18, -48, 38 }, { 44, 0, 0, 0, 0, 0, 0 } };
 	private static final float[][] FP_LEAN = { { 0, 0.05f, -0.2f, 0.15f, 30, 0, 0 }, { 6, 0.05f, -0.2f, 0.15f, 30, 0, 0 }, { 10, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_TEMPLE = { { 0, -0.1f, 0.45f, 0.15f, 60, 30, 0 }, { 6, -0.1f, 0.47f, 0.15f, 62, 30, 0 },
-			{ 8, 0.3f, 0.05f, -0.2f, 0, -40, 15 }, { 14, 0.3f, 0.05f, -0.2f, 0, -40, 15 }, { 21, 0, 0, 0, 0, 0, 0 } };
-	private static final float[][] FP_CHEST = { { 0, -0.2f, -0.05f, 0.05f, 10, 40, 0 }, { 5, -0.2f, -0.05f, 0.05f, 10, 40, 0 },
-			{ 7, 0.1f, -0.3f, 0.1f, 25, -10, 20 }, { 16, 0.1f, -0.28f, 0.1f, 24, -10, 20 }, { 23, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_TEMPLE = { { 0, -0.1f, 0.45f, 0.15f, 60, 30, 0 }, { 3, -0.1f, 0.47f, 0.15f, 62, 30, 0 },
+			{ 4.5f, 0.3f, 0.05f, -0.2f, 0, -40, 15 }, { 11, 0.3f, 0.05f, -0.2f, 0, -40, 15 }, { 21, 0, 0, 0, 0, 0, 0 } };
+	private static final float[][] FP_CHEST = { { 0, -0.2f, -0.05f, 0.05f, 10, 40, 0 }, { 2.5f, -0.2f, -0.05f, 0.05f, 10, 40, 0 },
+			{ 4, 0.1f, -0.3f, 0.1f, 25, -10, 20 }, { 13, 0.1f, -0.28f, 0.1f, 24, -10, 20 }, { 23, 0, 0, 0, 0, 0, 0 } };
 	private static final float[][] FP_STOMP = { { 0, 0.15f, -0.1f, 0.05f, 10, 0, 25 }, { 4, 0.16f, -0.1f, 0.05f, 10, 0, 25 },
 			{ 5.2f, 0.1f, -0.35f, 0.05f, 25, 0, 15 }, { 12, 0.1f, -0.33f, 0.05f, 24, 0, 15 }, { 19, 0, 0, 0, 0, 0, 0 } };
 
@@ -555,10 +632,26 @@ public final class ShazamPose {
 			return 1f;
 		}
 		Clip c = clipFor(s.anim);
-		if (c == null || fpFor(s.anim) == null) {
-			return 0f;
+		float w = c == null || fpFor(s.anim) == null ? 0f : weight(c, age(p, c, s, partial));
+		if (w <= 0.001f) {
+			float[] rel = released(p, partial);
+			return rel == null ? 0f : rel[1];
 		}
-		return weight(c, age(p, c, s, partial));
+		return w;
+	}
+
+	/** First-person hand of a held pose: {tick, x, y, z, xDeg, yDeg, zDeg} (null: that hand stays put). */
+	private static float[] fpHeld(Player p, int hold, boolean lead, float partial) {
+		float tr = Mth.sin((p.tickCount + partial) * 3.1f) * 0.012f;
+		return switch (hold) {
+			case ShazamAnim.HOLD_HAYMAKER -> {
+				float b = ShazamMoves.haymakerCharge(p);
+				yield lead ? new float[] { 0, 0.1f + tr * (1 + 3 * b), -0.15f - b * 0.05f, 0.28f + b * 0.08f, 25, -10, 10 } : null;
+			}
+			case ShazamAnim.HOLD_WRATH -> new float[] { 0, -0.12f, 0.12f + tr, -0.35f, -8, 18, 0 };
+			case ShazamAnim.HOLD_GRIP -> new float[] { 0, -0.05f, 0.65f + tr, 0.05f, 62, 10, -12 };
+			default -> null;
+		};
 	}
 
 	/** First person, in the hand's space before the arm is drawn: the move's hand motion. */
@@ -571,31 +664,28 @@ public final class ShazamPose {
 		float[] v = null;
 		float w = 0f;
 		if (heldPose(p, s, partial)) {
-			float held = p.level().getGameTime() - s.holdStart + partial;
-			w = Mth.clamp(held / 4f, 0f, 1f);
-			float tr = Mth.sin((p.tickCount + partial) * 3.1f) * 0.012f;
-			v = switch (s.hold) {
-				case ShazamAnim.HOLD_HAYMAKER -> {
-					float b = ShazamMoves.haymakerCharge(p);
-					yield lead ? new float[] { 0, 0.1f + tr * (1 + 3 * b), -0.15f - b * 0.05f, 0.28f + b * 0.08f, 25, -10, 10 } : null;
-				}
-				case ShazamAnim.HOLD_WRATH -> new float[] { 0, lead ? -0.12f : -0.12f, 0.12f + tr, -0.35f, -8, 18, 0 };
-				case ShazamAnim.HOLD_GRIP -> new float[] { 0, -0.05f, 0.65f + tr, 0.05f, 62, 10, -12 };
-				default -> null;
-			};
+			w = ease(SMOOTH, Mth.clamp(holdAge(p, s, partial) / HOLD_BLEND, 0f, 1f));
+			v = fpHeld(p, s.hold, lead, partial);
 		} else {
 			Clip c = clipFor(s.anim);
 			float[][][] t = fpFor(s.anim);
-			if (c == null || t == null) {
-				return;
+			float age = c == null ? 0f : age(p, c, s, partial);
+			float cw = c == null || t == null ? 0f : weight(c, age);
+			if (cw > 0.001f) {
+				float[][] table = lead ? t[0] : t[1];
+				if (table == null) {
+					return;
+				}
+				w = cw;
+				v = sampleFp(table, age);
+			} else {
+				float[] rel = released(p, partial);
+				if (rel == null) {
+					return;
+				}
+				w = rel[1];
+				v = fpHeld(p, (int) rel[0], lead, partial);
 			}
-			float[][] table = lead ? t[0] : t[1];
-			if (table == null) {
-				return;
-			}
-			float age = age(p, c, s, partial);
-			w = weight(c, age);
-			v = sampleFp(table, age);
 		}
 		if (v == null || w <= 0.001f) {
 			return;

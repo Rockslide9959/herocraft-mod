@@ -71,6 +71,8 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		boolean family = Shazam.isFamily(player);
 		ResourceLocation tex = family ? (slimArms ? FAMILY_SLIM : FAMILY) : (slimArms ? SUIT_SLIM : SUIT);
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY);
+		// v0.17.7 animation pass: where the posed hands are this frame, for the held lightning (ShazamBoltFx)
+		ShazamHands.record(player, getParentModel(), pose, slimArms, partialTick);
 		// v0.17.4 (user): no glowing eyes and no arcs round his hands any more (v0.17.3 drew them while charged)
 	}
 

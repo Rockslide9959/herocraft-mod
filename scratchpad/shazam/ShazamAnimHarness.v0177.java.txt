@@ -1,0 +1,437 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntConsumer;
+
+import com.projecthero.mod.shazam.Shazam;
+import com.projecthero.mod.shazam.ShazamAbilityManager;
+import com.projecthero.mod.shazam.ShazamConfig;
+import com.projecthero.mod.shazam.ShazamFlight;
+import com.projecthero.mod.shazam.ShazamMoves;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.17.7 Shazam animation audit: films every move and state of the Planet kit from the side, the
+ * front quarter and first person. Enabled by run/szanim.flag (line 1: scene filter, line 2: view filter; empty = all). Frames:
+ * run/screenshots/sza_<view>_<scene>_NNN.png. Hook in/out with scratchpad/shazam/anim_harness_hook.js; films with
+ * scratchpad/shazam/anim_films.sh. Self-closing, with a 14-minute watchdog.
+ */
+public final class ShazamAnimHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static String onlyScenes = "";
+	private static String onlyViews = "";
+	private static boolean fwd;
+	private static boolean sprint;
+
+	public static volatile Float orbitYaw;
+	public static volatile float orbitHeight = 0.3f;
+	public static volatile float orbitRadius = 4.5f;
+	public static volatile float orbitSpin = 0f;
+	public static volatile float lookHeight = 1.1f;
+
+	private ShazamAnimHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("szanim.flag"))) {
+			return;
+		}
+		try {
+			List<String> lines = Files.readAllLines(Path.of("szanim.flag"));
+			onlyScenes = lines.size() > 0 ? lines.get(0).trim() : "";
+			onlyViews = lines.size() > 1 ? lines.get(1).trim() : "";
+		} catch (Exception e) {
+			onlyScenes = "";
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(ShazamAnimHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[SZA] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "szanim-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[SZA] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(ShazamAnimHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.server.setDifficulty(Difficulty.EASY, true);
+				p.setGameMode(GameType.SURVIVAL);
+				p.removeAllEffects();
+				Shazam.grant(p);
+				origin = new Vec3(Math.floor(p.getX()) + 0.5, p.getY(), Math.floor(p.getZ()) + 0.5);
+			});
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			mc.options.keyUp.setDown(fwd);
+			mc.options.keySprint.setDown(sprint);
+			if (sprint && mc.player != null) {
+				mc.player.setSprinting(true);
+			}
+			if (recording != null) {
+				String name = String.format("sza_%s_%03d.png", recording, recFrame++);
+				Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[SZA] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("SZA_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	/** Back to the spot facing south; dummies gone; transformed (or not), full bar, no cooldowns, keys up. */
+	private static void reset(Minecraft mc, int t, float pitch, boolean transformed) {
+		at(t, () -> {
+			fwd = false;
+			sprint = false;
+		});
+		at(t, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			for (Husk h : level.getEntitiesOfClass(Husk.class, new AABB(origin, origin).inflate(64))) {
+				h.discard();
+			}
+			Shazam.clearTransient(p);
+			ShazamFlight.stop(p);
+			p.removeAllEffects();
+			p.setDeltaMovement(Vec3.ZERO);
+			p.teleportTo(level, origin.x, origin.y, origin.z, 0f, pitch);
+			p.setYHeadRot(0f);
+			p.yBodyRot = 0f;
+			p.setXRot(pitch);
+			Shazam.clearCooldowns(p);
+			if (Shazam.transformed(p) != transformed) {
+				Shazam.speak(p);
+				Shazam.clearCooldowns(p);
+			}
+			Shazam.setLightning(p, 100f);
+			p.setHealth(p.getMaxHealth());
+		}));
+	}
+
+	private static void dummy(Minecraft mc, int t, double dx, double dz) {
+		at(t, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			Husk h = EntityType.HUSK.create(level);
+			if (h == null) {
+				return;
+			}
+			h.moveTo(origin.x + dx, origin.y, origin.z + dz, 180f, 0f);
+			h.setYHeadRot(180f);
+			h.setPersistenceRequired();
+			h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+			h.setHealth(250);
+			h.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+			h.setSilent(true);
+			h.setNoAi(true);
+			level.addFreshEntity(h);
+		}));
+	}
+
+	private static void use(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.use(p, id)));
+	}
+
+	private static void holdOn(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.holdStart(p, id, p.level().getGameTime() - ShazamConfig.HOLD_TICKS)));
+	}
+
+	private static void holdOff(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.holdRelease(p, id)));
+	}
+
+	private static void aimAt(Minecraft mc, int t, double dx, double dy, double dz) {
+		at(t, () -> server(mc, p -> {
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, origin.add(dx, dy, dz));
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+		}));
+	}
+
+	private static void airborne(Minecraft mc, int t, double up) {
+		at(t, () -> server(mc, p -> {
+			p.teleportTo(p.serverLevel(), origin.x, origin.y + up, origin.z, 0f, 0f);
+			ShazamFlight.toggle(p);
+		}));
+	}
+
+	private record Scene(String name, int len, float radius, float look, boolean transformed, IntConsumer body) {
+	}
+
+	private static final List<Scene> SCENES = new ArrayList<>();
+
+	private static void scene(String name, int len, float radius, float look, IntConsumer body) {
+		SCENES.add(new Scene(name, len, radius, look, true, body));
+	}
+
+	private static void defineScenes(Minecraft mc) {
+		SCENES.add(new Scene("transform", 50, 5f, 1.1f, false, t -> at(t + 10, () -> server(mc, Shazam::speak))));
+		scene("idle", 36, 4f, 1.1f, t -> {
+		});
+		scene("walk", 30, 4f, 1.1f, t -> at(t + 4, () -> fwd = true));
+		scene("cruise", 44, 4.5f, 1.0f, t -> {
+			airborne(mc, t + 1, 4);
+			at(t + 6, () -> fwd = true);
+		});
+		scene("sprintfly", 50, 4.5f, 1.0f, t -> {
+			airborne(mc, t + 1, 4);
+			at(t + 6, () -> {
+				fwd = true;
+				sprint = true;
+			});
+			at(t + 40, () -> sprint = false);
+		});
+		scene("hover", 30, 4.5f, 1.0f, t -> airborne(mc, t + 1, 3));
+		scene("landing", 46, 6f, 1.0f, t -> {
+			airborne(mc, t + 1, 9);
+			at(t + 6, () -> {
+				fwd = true;
+				sprint = true;
+			});
+			at(t + 14, () -> {
+				fwd = false;
+				sprint = false;
+				server(mc, ShazamFlight::toggle);
+			});
+		});
+		scene("combo", 48, 5f, 1.1f, t -> {
+			dummy(mc, t + 1, 0, 2.2);
+			aimAt(mc, t + 2, 0, 1.3, 2.2);
+			use(mc, t + 8, ShazamAbilityManager.HERCULES_COMBO);
+			use(mc, t + 15, ShazamAbilityManager.HERCULES_COMBO);
+			use(mc, t + 22, ShazamAbilityManager.HERCULES_COMBO);
+		});
+		scene("uppercut", 34, 5f, 1.3f, t -> {
+			dummy(mc, t + 1, 0, 2.2);
+			aimAt(mc, t + 2, 0, 1.3, 2.2);
+			use(mc, t + 8, ShazamAbilityManager.UPPERCUT);
+		});
+		scene("haymaker", 66, 5f, 1.1f, t -> {
+			dummy(mc, t + 1, 0, 2.6);
+			aimAt(mc, t + 2, 0, 1.3, 2.6);
+			holdOn(mc, t + 6, ShazamAbilityManager.HAYMAKER);
+			holdOff(mc, t + 44, ShazamAbilityManager.HAYMAKER);
+		});
+		scene("zeus", 40, 8f, 1.5f, t -> {
+			dummy(mc, t + 1, 0, 9);
+			dummy(mc, t + 1, 3, 11);
+			dummy(mc, t + 1, -3, 12);
+			aimAt(mc, t + 2, 0, 1.0, 9);
+			use(mc, t + 8, ShazamAbilityManager.ZEUS_LIGHTNING);
+		});
+		scene("wrath", 64, 6f, 1.3f, t -> {
+			dummy(mc, t + 1, 0, 7);
+			aimAt(mc, t + 2, 0, 1.2, 7);
+			holdOn(mc, t + 6, ShazamAbilityManager.ZEUS_WRATH);
+			holdOff(mc, t + 46, ShazamAbilityManager.ZEUS_WRATH);
+		});
+		scene("slam", 40, 5f, 1.0f, t -> use(mc, t + 6, ShazamAbilityManager.THUNDERHEAD_SLAM));
+		scene("airslam", 46, 6f, 1.0f, t -> {
+			airborne(mc, t + 1, 7);
+			use(mc, t + 8, ShazamAbilityManager.THUNDERHEAD_SLAM);
+		});
+		scene("blitz", 30, 7f, 1.0f, t -> {
+			dummy(mc, t + 1, 0, 5);
+			dummy(mc, t + 1, 0.3, 9);
+			aimAt(mc, t + 2, 0, 1.0, 9);
+			use(mc, t + 8, ShazamAbilityManager.MERCURY_BLITZ);
+		});
+		scene("clap", 34, 6f, 1.2f, t -> {
+			dummy(mc, t + 1, 0, 4);
+			dummy(mc, t + 1, 2, 5);
+			use(mc, t + 8, ShazamAbilityManager.THUNDERCLAP);
+		});
+		scene("rush", 48, 7f, 1.0f, t -> {
+			dummy(mc, t + 1, 0, 4);
+			dummy(mc, t + 1, 4, 3);
+			dummy(mc, t + 1, -3, 5);
+			holdOn(mc, t + 6, ShazamAbilityManager.MERCURY_RUSH);
+			holdOff(mc, t + 34, ShazamAbilityManager.MERCURY_RUSH);
+		});
+		scene("quake", 36, 5f, 1.0f, t -> use(mc, t + 6, ShazamAbilityManager.ATLAS_QUAKE));
+		scene("grip", 60, 6f, 1.6f, t -> {
+			dummy(mc, t + 1, 0, 2.5);
+			aimAt(mc, t + 2, 0, 1.0, 2.5);
+			holdOn(mc, t + 6, ShazamAbilityManager.TITANS_GRIP);
+			aimAt(mc, t + 34, 0, 4, 12);
+			holdOff(mc, t + 38, ShazamAbilityManager.TITANS_GRIP);
+		});
+		scene("ult", 72, 9f, 2.0f, t -> {
+			for (int i = 0; i < 5; i++) {
+				double a = i * Math.PI * 2 / 5;
+				dummy(mc, t + 1, Math.sin(a) * 5, Math.cos(a) * 5);
+			}
+			use(mc, t + 6, ShazamAbilityManager.THUNDERSTRIKE);
+		});
+		scene("leap", 40, 6f, 1.5f, t -> use(mc, t + 6, ShazamAbilityManager.SONIC_LEAP));
+		scene("dash", 26, 8f, 1.0f, t -> use(mc, t + 6, ShazamAbilityManager.MERCURY_DASH));
+		scene("wisdom", 32, 4.5f, 1.2f, t -> use(mc, t + 6, ShazamAbilityManager.WISDOM));
+		scene("courage", 34, 4.5f, 1.2f, t -> use(mc, t + 6, ShazamAbilityManager.COURAGE));
+		scene("powerdown", 46, 5f, 1.1f, t -> at(t + 10, () -> server(mc, Shazam::speak)));
+	}
+
+	private static boolean wantScene(String n) {
+		if (onlyScenes.isEmpty()) {
+			return true;
+		}
+		for (String s : onlyScenes.split("[ ,]+")) {
+			if (s.equals(n)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void script(Minecraft mc) {
+		defineScenes(mc);
+		int t = 20;
+		String[] views = { "side", "front", "fp" };
+		for (String view : views) {
+			if (!onlyViews.isEmpty() && !onlyViews.contains(view)) {
+				continue;
+			}
+			for (Scene s : SCENES) {
+				if (!wantScene(s.name)) {
+					continue;
+				}
+				final int base = t;
+				// the word scenes need the 4 s gap between words
+				int pre = s.name.equals("transform") || s.name.equals("powerdown") ? 84 : 0;
+				reset(mc, base, 0f, s.transformed);
+				int st = base + pre;
+				if (pre > 0) {
+					reset(mc, st, 0f, s.transformed);
+				}
+				at(st + 1, () -> {
+					if (view.equals("fp")) {
+						orbitYaw = null;
+						mc.options.setCameraType(CameraType.FIRST_PERSON);
+						mc.options.hideGui = false;
+					} else {
+						mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+						mc.options.hideGui = true;
+						orbitYaw = view.equals("side") ? -90f : -38f;
+						orbitHeight = 0.35f;
+						orbitRadius = s.radius;
+						lookHeight = s.look;
+					}
+				});
+				s.body.accept(st);
+				record(st + 3, view + "_" + s.name, s.len);
+				t = st + s.len + 8;
+			}
+		}
+		at(t + 10, () -> {
+			System.out.println("[SZA] done");
+			mc.stop();
+		});
+	}
+}
