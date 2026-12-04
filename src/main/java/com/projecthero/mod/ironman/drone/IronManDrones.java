@@ -14,7 +14,6 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.IronManSuits;
-import com.projecthero.mod.network.IronManDroneDeployPayload;
 import com.projecthero.mod.network.IronManDroneInputPayload;
 import com.projecthero.mod.network.IronManDroneLinkPayload;
 import com.projecthero.mod.network.IronManSuitListPayload;
@@ -42,7 +41,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.14.29 Remote Pilot (Mark 42 style): deploy one of your suits as a drone from the Call Armour picker's PILOT button
+ * v0.14.29 Remote Pilot (Mark 42 style): deploy one of your suits as a drone and fly it. v0.17.7 (user): the picker's PILOT button
+ * is gone, so players can no longer start one ({@link #deploy} stays for the gametests); the rest keeps an old save's drone working.
+ * Originally: deployed from the Call Armour picker's PILOT button
  * and fly it from where you stand. Server side: the entity type, the three payloads, deploy validation, the link
  * bookkeeping and its clean-up hooks. The drone itself is {@link IronManDroneEntity}; the camera / input / HUD side is
  * the client's {@code IronManDroneClient}.
@@ -73,11 +74,10 @@ public final class IronManDrones {
 	}
 
 	public static void initialize() {
-		PayloadTypeRegistry.playC2S().register(IronManDroneDeployPayload.TYPE, IronManDroneDeployPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(IronManDroneInputPayload.TYPE, IronManDroneInputPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(IronManDroneLinkPayload.TYPE, IronManDroneLinkPayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(IronManDroneDeployPayload.TYPE, (payload, context) ->
-				context.server().execute(() -> deploy(context.player(), payload.suitId(), payload.source())));
+		// v0.17.7 (user): Remote Pilot removed from the Call Armour picker -- no deploy packet; a drone already out in an old save still
+		// links, flies home and docks as before
 		ServerPlayNetworking.registerGlobalReceiver(IronManDroneInputPayload.TYPE, (payload, context) ->
 				context.server().execute(() -> onInput(context.player(), payload)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onDisconnect(handler.getPlayer()));
