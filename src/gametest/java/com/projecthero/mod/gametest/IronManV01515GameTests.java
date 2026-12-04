@@ -252,7 +252,7 @@ public class IronManV01515GameTests implements FabricGameTest {
 			p.getInventory().add(new ItemStack(IronManItems.armor("mark_6", t)));
 		}
 		IronManSuitCall.unsuitedC(p);
-		h.assertTrue(IronManSuitUpManager.inTransition(p), "plain C still puts on the suit in the pack");
+		h.assertTrue(com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, "mark_6"), "plain C still puts on the suit in the pack (at once since v0.17.7)");
 		h.succeed();
 	}
 

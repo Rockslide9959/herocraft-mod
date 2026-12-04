@@ -4972,6 +4972,12 @@ you can call suits from anywhere in the same dimension, even if its in unloaded 
   returns the suit), the Hulkbuster call tests use the test pair.
 * **Numbers (user):** Mk 2 Repulsor Flash 12 (was 6), Golden Uppercut 15 (was 14, still the Mk 2 G); Mk 6 / 7 / 8 / 9 Repulsor Blast tap cooldown 0.5 s (10 ticks, was 0.75 s). The Mk VI / VII / VIII / IX Guidebook bodies were rewritten for the shared kit (they still described the old moves).
 
+## v0.17.7 -- carried suits: C puts them on at once, middle-click folds an attache suit (user)
+
+* **C with a suit in your pack** (`IronManSuitCall.autoEquipInventorySuit` -> `IronManSuitUpManager.quickEquip`): the carried pieces (main inventory / offhand only) go straight on whole (`receivePart(..., false)`), with a clamp + servo sound, a chest flash, sparks and the faceplate seal; energy / integrity load from the chestplate (else any piece). Same gates as before: Era I suits still Gantry-only, the developed-or-carried-whole rule. Untouched: the Hulkbuster (falls back to its own build-on), the airborne Mk VIII orbital pod, a packed Mk V suitcase, the Gantry, the Suit Platform and the Micro-Repeaters. The 25 s by-hand suit-up (`beginSuitUp(..., true)`, `IronManManualSuitUp`) is no longer reached from C.
+* **Middle-click fold** (`client.mixin.AttacheMiddleClickMixin` -> `network.AttacheFoldPayload` -> `EraOneAttache.foldFromInventory`): in any inventory screen, middle-click a piece of an `ATTACHE_FOLD` suit (Mk III, Mk V, Mk VI) while all four pieces are carried (main inventory / offhand) and they fold into its Stark attache case, which takes the clicked slot (the pieces keep their stamps inside the case). Creative: plain middle-click stays vanilla copy-stack, the fold is Shift + middle-click. Same fold sounds / sparks / message as the worn fold; the server re-checks everything.
+* Tests: `IronManUnifiedKitGameTests.cWithACarriedSuitPutsItOnAtOnce` / `middleClickFoldsACarriedAttacheSuit`; `IronManHandSuitUpV01511`, `V01422` and `IronManV01515` updated (the by-hand build is driven directly).
+
 ## v0.17.7 -- Remote Pilot removed from the Micro-Repeaters picker (user)
 
 User: "For the micro repeaters remove the ability to pilot the suits please, it doesnt make a lot of sense". The PILOT button on the
