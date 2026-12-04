@@ -25,8 +25,8 @@ import net.minecraft.world.entity.player.Player;
  * <ul>
  *   <li>{@link #visorArcs} -- curved dark visor edges top and bottom (heavier in the corners) with a faint cyan rim, thin
  *       cyan side arcs; red-blinking rims while the suit is offline.</li>
- *   <li>{@link #telemetry} -- the curved telemetry strip across the top: ALT, heading, SPD in the middle, the clock and
- *       X / Z on the outside when they fit. Drops under the boss bars when a boss is on screen.</li>
+ *   <li>{@link #telemetry} -- the curved telemetry strip across the top: X / Y / Z, heading (over the gold notch), SPD, and the
+ *       clock when it fits. Drops under the boss bars when a boss is on screen.</li>
  *   <li>{@link #reticle} -- a minimal broken ring round the crosshair.</li>
  *   <li>{@link #topLeft} -- the user's block: "have the integrity and reactor on the top left also with which armour is being
  *       worn, have those bars be meter style bars, make them slightly long and also tell the player what it is after the
@@ -126,8 +126,9 @@ public final class IronManVisorHud {
 
 	/**
 	 * The curved telemetry strip across the top: segments laid along a shallow arc (the middle highest), a thin cyan arc
-	 * under them. Segments go in by priority -- heading, then ALT + SPD, then the clock + X / Z -- each pair only while the
-	 * strip still fits {@link IronManUiLayout#visorArcMaxWidth} and stays right of {@code keepLeft} (mirrored on the right).
+	 * under them: the coordinates, HDG over the gold notch, SPD and the clock ({@link IronManUiLayout#visorStripPlan} drops the
+	 * clock, SPD and then the full coordinates form while the strip would not fit {@link IronManUiLayout#visorArcMaxWidth}
+	 * and stay right of {@code keepLeft}, mirrored on the right).
 	 * Returns the half-width it took (the top-left block keeps clear of it), 0 when nothing was drawn.
 	 */
 	public static int telemetry(GuiGraphics g, Font font, Minecraft mc, Player player, int bossBars, int keepLeft) {
@@ -142,32 +143,35 @@ public final class IronManVisorHud {
 		long dayTime = mc.level.getDayTime();
 		long tod = ((dayTime + 6000L) % 24000L + 24000L) % 24000L;
 
-		Component alt = seg("hud.projecthero.ironman.strip.alt", (int) Math.round(player.getY()));
+		// v0.17.7 (user: "have it be the players coordinates"): the full block coordinates replace ALT (Y is in them)
+		int bx = (int) Math.floor(player.getX()), by = (int) Math.floor(player.getY()), bz = (int) Math.floor(player.getZ());
+		Component xyzFull = seg("hud.projecthero.ironman.strip.xyz", bx, by, bz);
+		Component xyzCompact = seg("hud.projecthero.ironman.strip.xyz_short", bx, by, bz);
 		Component hdg = seg("hud.projecthero.ironman.strip.hdg", Math.round(heading) % 360 + "° " + dir);
 		Component spd = seg("hud.projecthero.ironman.strip.spd", (int) Math.round(speed));
 		Component clock = seg("hud.projecthero.ironman.strip.clock",
 				String.format(java.util.Locale.ROOT, "%02d:%02d", tod / 1000L, (tod % 1000L) * 60L / 1000L));
-		Component pos = seg("hud.projecthero.ironman.strip.pos", (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),
-				(int) Math.floor(player.getZ()));
 		int gap = IronManUiLayout.VISOR_ARC_GAP;
 		int maxW = Math.min(IronManUiLayout.visorArcMaxWidth(sw), sw - 2 * keepLeft - 28);
-		List<Component> segs = new ArrayList<>();
-		if (font.width(hdg) > maxW) {
+		IronManUiLayout.StripPlan plan = IronManUiLayout.visorStripPlan(font.width(xyzFull), font.width(xyzCompact), font.width(hdg),
+				font.width(spd), font.width(clock), gap, maxW);
+		if (plan == null) {
 			return 0;
 		}
-		segs.add(hdg);
-		if (widthOf(font, segs, gap) + font.width(alt) + font.width(spd) + 2 * gap <= maxW) {
-			segs.add(0, alt);
-			segs.add(spd);
-			if (widthOf(font, segs, gap) + font.width(clock) + font.width(pos) + 2 * gap <= maxW) {
-				segs.add(0, clock);
-				segs.add(pos);
-			}
+		List<Component> segs = new ArrayList<>();
+		if (plan.xyz() >= 0) {
+			segs.add(plan.xyz() == 0 ? xyzFull : xyzCompact);
 		}
-		int total = widthOf(font, segs, gap);
+		segs.add(hdg);
+		if (plan.spd()) {
+			segs.add(spd);
+		}
+		if (plan.clock()) {
+			segs.add(clock);
+		}
 		int top = IronManUiLayout.visorArcTop(bossBars, sh);
 		int cx = sw / 2;
-		int half = total / 2 + 14;
+		int half = plan.reach() + 14;
 		int depth = IronManUiLayout.VISOR_ARC_DEPTH;
 		// the arc line under the segments: highest in the middle, curving down at the ends (a dark line under it for bright skies)
 		for (int x = -half; x <= half; x++) {
@@ -189,7 +193,7 @@ public final class IronManVisorHud {
 		}
 		g.fill(cx, top + 12, cx + 1, top + 16, IronManGui.alpha(IronManGui.GOLD, 0.9f));
 		// the segments, each on the curve, on a soft dark backing for bright skies
-		int x = cx - total / 2;
+		int x = cx + plan.startX();
 		for (Component c : segs) {
 			int w = font.width(c);
 			float t = (x + w / 2f - cx) / (float) half;
@@ -199,14 +203,6 @@ public final class IronManVisorHud {
 			x += w + gap;
 		}
 		return half;
-	}
-
-	private static int widthOf(Font font, List<Component> segs, int gap) {
-		int w = 0;
-		for (Component c : segs) {
-			w += font.width(c);
-		}
-		return w + gap * Math.max(0, segs.size() - 1);
 	}
 
 	/** One strip segment: the label dim cyan, the numbers bright. */
@@ -369,7 +365,7 @@ public final class IronManVisorHud {
 	private static void paperDoll(GuiGraphics g, Player p, boolean hulkbuster, int x0, int y0, int x1, int y1) {
 		float yaw = 180f + IronManUiLayout.VISOR_DOLL_YAW;
 		if (hulkbuster) {
-			com.projecthero.mod.client.ironman.HulkbusterDisplay.preview(g, x0, y0, x1, y1, yaw);
+			com.projecthero.mod.client.ironman.HulkbusterDisplay.previewWorn(g, x0, y0, x1, y1, yaw, p); // v0.17.7: powered (eyes + reactor lit), the pilot's damage
 			return;
 		}
 		if (p.isInvisible()) {

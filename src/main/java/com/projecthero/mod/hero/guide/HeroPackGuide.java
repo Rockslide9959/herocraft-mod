@@ -1147,7 +1147,7 @@ public final class HeroPackGuide {
 			// v0.14.26: scanner, Mark III targeting, I-key spec sheet, auto-feed, the Stark cookers
 			for (String section : new String[]{"scanner", "targeting", "spec_sheet", "auto_feed", "furnaces",
 					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "platform", "gantry", "combat", "jarvis",
-					"remote_pilot", "sentry", "armour_rules", "micro_repeaters"}) { // v0.17.7: Protocol Phoenix removed // v0.17.7: Stark Glasses / Colantotte Bracelets removed // v0.17.7: + Subdermal Micro-Repeaters // v0.15.9: + Mark 8, Sentry Mode; // v0.14.29: + Mark 4 / 5 / 6 / 7, combat, JARVIS, remote pilot; v0.15.1: + armour rules; v0.15.2: + Stark Glasses, Protocol Phoenix; v0.15.4: + Stark Gantry, Colantotte Bracelets
+					"sentry", "armour_rules", "micro_repeaters"}) { // v0.17.7: Remote Pilot removed // v0.17.7: Protocol Phoenix removed // v0.17.7: Stark Glasses / Colantotte Bracelets removed // v0.17.7: + Subdermal Micro-Repeaters // v0.15.9: + Mark 8, Sentry Mode; // v0.14.29: + Mark 4 / 5 / 6 / 7, combat, JARVIS, remote pilot; v0.15.1: + armour rules; v0.15.2: + Stark Glasses, Protocol Phoenix; v0.15.4: + Stark Gantry, Colantotte Bracelets
 				head(lines, "projecthero.guide.iron_man." + section);
 				// v0.17.7 (user): a suit's section is the same page the I key shows in that suit -- era, intro, stats, every key with its
 				// numbers and description, passives, getting / wearing it, the HUD and tips (IronManSuitPage, built from the suit's data)
@@ -3151,6 +3151,54 @@ public final class HeroPackGuide {
 	}
 
 	/**
+	 * v0.17.7 (user: "have it say how many are being worked on aswell and then also have a percentage bar for completion that
+	 * includes powers being worked on"): {balanced, in progress, total} over the power chapters.
+	 */
+	public static int[] rebalanceProgress() {
+		buildCategories();
+		int balanced = 0, inProgress = 0, total = 0;
+		for (int ch : powerChapters(categoryEntries).keySet()) {
+			total++;
+			if (isBalanced(ch)) {
+				balanced++;
+			} else if (Rebalance.isInProgress(titleKey(ch))) {
+				inProgress++;
+			}
+		}
+		return new int[] { balanced, inProgress, total };
+	}
+
+	/** The Rebalance completion: balanced powers count in full, powers in progress count half. Rounded down, 0-100. */
+	public static int rebalancePercent(int balanced, int inProgress, int total) {
+		if (total <= 0) {
+			return 0;
+		}
+		return Math.max(0, Math.min(100, (int) Math.floor((balanced + 0.5 * inProgress) * 100.0 / total)));
+	}
+
+	/** "2 balanced · 7 in progress · 56 to go", each count in its group's colour. */
+	public static Component rebalanceSummary(int balanced, int inProgress, int total) {
+		Component dot = Component.literal(" \u00B7 ").withStyle(ChatFormatting.DARK_GRAY);
+		return Component.empty()
+				.append(Component.translatable("projecthero.guide.rebalance.n_balanced", balanced).withStyle(s -> s.withColor(BALANCED_GREEN)))
+				.append(dot)
+				.append(Component.translatable("projecthero.guide.rebalance.n_in_progress", inProgress).withStyle(s -> s.withColor(IN_PROGRESS_AMBER)))
+				.append(dot)
+				.append(Component.translatable("projecthero.guide.rebalance.n_to_go", Math.max(0, total - balanced - inProgress))
+						.withStyle(s -> s.withColor(REBALANCE_GREY)));
+	}
+
+	/** The not-yet-rebalanced grey (text; the bar's empty part is a darker grey). */
+	public static final int REBALANCE_GREY = 0xA0A0AC;
+
+	/** v0.17.7: a chapter line drawn as the segmented Rebalance bar (its text, "8% complete", is the bar's label). */
+	public static final String REBALANCE_BAR = "projecthero:rebalance_bar";
+
+	public static boolean isRebalanceBar(Component line) {
+		return line != null && REBALANCE_BAR.equals(line.getStyle().getInsertion());
+	}
+
+	/**
 	 * v0.17.7 (user: "remove the power tiers from the mod please, in the guidebook at a rebalance section; for now I'd say black
 	 * panther and captain america is balanced, put that in the guidebook as a way for me to keep track of things"): every power
 	 * chapter, each a link, under "Balanced" (from {@link Rebalance#BALANCED}) or "Not yet rebalanced" (grouped by franchise).
@@ -3160,6 +3208,19 @@ public final class HeroPackGuide {
 		java.util.Map<Integer, Category> powers = powerChapters(categoryMap(all));
 		return chapter("projecthero.guide.rebalance", lines -> {
 			para(lines, "projecthero.guide.rebalance.intro");
+			// v0.17.7 (user): the counts and the segmented bar at the top, the same as the home page's card
+			int b0 = 0, i0 = 0;
+			for (int ch : powers.keySet()) {
+				String k = titleKey(all.get(ch));
+				b0 += Rebalance.isBalanced(k) ? 1 : 0;
+				i0 += !Rebalance.isBalanced(k) && Rebalance.isInProgress(k) ? 1 : 0;
+			}
+			blank(lines);
+			lines.add(rebalanceSummary(b0, i0, powers.size()));
+			lines.add(Component.translatable("projecthero.guide.rebalance.percent", rebalancePercent(b0, i0, powers.size()))
+					.withStyle(s -> s.withColor(0xFFFFFF).withBold(true).withInsertion(REBALANCE_BAR)));
+			lines.add(Component.translatable("projecthero.guide.rebalance.formula").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+			blank(lines);
 			para(lines, "projecthero.guide.rebalance.hint");
 			blank(lines);
 			int balanced = 0;

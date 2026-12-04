@@ -4974,6 +4974,14 @@ you can call suits from anywhere in the same dimension, even if its in unloaded 
 
 ## v0.17.7 -- carried suits: C puts them on at once, middle-click folds an attache suit (user)
 
-* **C with a suit in your pack** ( -> ): the carried pieces (main inventory / offhand only) go straight on whole (), with a clamp + servo sound, a chest flash, sparks and the faceplate seal; energy / integrity load from the chestplate (else any piece). Same gates as before: Era I suits still Gantry-only, the developed-or-carried-whole rule. Untouched: the Hulkbuster (falls back to its own build-on), the airborne Mk VIII orbital pod, a packed Mk V suitcase, the Gantry, the Suit Platform and the Micro-Repeaters. The 25 s by-hand suit-up (, ) is no longer reached from C.
-* **Middle-click fold** ( ->  -> ): in any inventory screen, middle-click a piece of an  suit (Mk III, Mk V, Mk VI) while all four pieces are carried (main inventory / offhand) and they fold into its Stark attache case, which takes the clicked slot (pieces keep their stamps inside the case). Creative: plain middle-click stays vanilla copy-stack, the fold is Shift + middle-click. Fold sounds / sparks / the folded message as the worn fold. Server re-checks everything.
-* Tests: , ; , ,  updated (the by-hand build is driven directly).
+* **C with a suit in your pack** (`IronManSuitCall.autoEquipInventorySuit` -> `IronManSuitUpManager.quickEquip`): the carried pieces (main inventory / offhand only) go straight on whole (`receivePart(..., false)`), with a clamp + servo sound, a chest flash, sparks and the faceplate seal; energy / integrity load from the chestplate (else any piece). Same gates as before: Era I suits still Gantry-only, the developed-or-carried-whole rule. Untouched: the Hulkbuster (falls back to its own build-on), the airborne Mk VIII orbital pod, a packed Mk V suitcase, the Gantry, the Suit Platform and the Micro-Repeaters. The 25 s by-hand suit-up (`beginSuitUp(..., true)`, `IronManManualSuitUp`) is no longer reached from C.
+* **Middle-click fold** (`client.mixin.AttacheMiddleClickMixin` -> `network.AttacheFoldPayload` -> `EraOneAttache.foldFromInventory`): in any inventory screen, middle-click a piece of an `ATTACHE_FOLD` suit (Mk III, Mk V, Mk VI) while all four pieces are carried (main inventory / offhand) and they fold into its Stark attache case, which takes the clicked slot (the pieces keep their stamps inside the case). Creative: plain middle-click stays vanilla copy-stack, the fold is Shift + middle-click. Same fold sounds / sparks / message as the worn fold; the server re-checks everything.
+* Tests: `IronManUnifiedKitGameTests.cWithACarriedSuitPutsItOnAtOnce` / `middleClickFoldsACarriedAttacheSuit`; `IronManHandSuitUpV01511`, `V01422` and `IronManV01515` updated (the by-hand build is driven directly).
+
+## v0.17.7 -- Remote Pilot removed from the Micro-Repeaters picker (user)
+
+User: "For the micro repeaters remove the ability to pilot the suits please, it doesnt make a lot of sense". The PILOT button on the
+Call Armour cards (`IronManDroneCardButton`) and its `IronManDroneDeployPayload` are deleted, with the Guidebook "Remote Pilot" section
+and its four lang keys. That button was the only way to start a remote link, so players can no longer pilot a suit at all. The drone
+engine (`IronManDrones`, `IronManDroneEntity`, the input / link payloads, HUD and messages) stays so a drone out in an old save still
+links, flies home and docks; `IronManDrones.deploy` is only called by `IronManDroneV01429GameTests`.

@@ -731,6 +731,11 @@ public class IronManSentryEntity extends Entity {
 		getEntityData().set(ENERGY, energy);
 	}
 
+	/** v0.17.7 (user: "Hukbuster paper doll is missing the glowing eyes and chest reactor"): the HUD doll's stand-in wears the pilot's chestplate (its broken / ejected pieces). Display entities only. */
+	public void setDisplayChest(ItemStack chest) {
+		setStack(1, chest == null ? ItemStack.EMPTY : chest.copy());
+	}
+
 	public void setIntegrity(float v) {
 		integrity = Math.max(0f, Math.min(IronManEnergy.maxIntegrity(suitId()), v));
 		getEntityData().set(INTEGRITY, integrity);

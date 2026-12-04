@@ -214,8 +214,6 @@ public final class IronManSuitCallScreen extends Screen {
 				hovered = i;
 			}
 			renderCard(g, cards.get(i), r, hot || i == focused, secs + i * 0.7f, i == pinned);
-			// v0.14.29 agent E: Remote Pilot button (IronManDroneCardButton)
-			IronManDroneCardButton.render(this, g, font, r, cards.get(i).available, cards.get(i).source, cards.get(i).energyFrac, mouseX, mouseY);
 		}
 		g.disableScissor();
 
@@ -457,11 +455,7 @@ public final class IronManSuitCallScreen extends Screen {
 			}
 		}
 		if (button == 0 && hovered >= 0 && hovered < cards.size()) {
-			Card hc = cards.get(hovered); // v0.14.29 agent E: Remote Pilot button (IronManDroneCardButton)
-			if (IronManDroneCardButton.click(IronManSuitCompare.card(hovered, width, scroll), hc.suitId, hc.available, hc.source, hc.energyFrac, mx, my)) {
-				onClose();
-				return true;
-			}
+			// v0.17.7 (user): no PILOT button any more ("remove the ability to pilot the suits")
 			pick(cards.get(hovered));
 			return true;
 		}

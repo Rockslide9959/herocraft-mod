@@ -1,0 +1,538 @@
+// TEMP-HARNESS (v0.17.7 round 9: the Hulkbuster six-piece / eject / HUD / Uplink / Shift+C films; plan trimmed from HulkbusterMovesetHarness.v0177.java.txt, whose older films: walk / idle, every key, an arm eject + pod rebuild, a Veronica Uplink leg swap).
+// Installed by scratchpad/v0177/hb_moveset_harness.js; frames run/screenshots/screenshots/hm_*.
+//   node scratchpad/v0177/hb_moveset_harness.js install   (also writes run/hbmove.flag)
+//   node scratchpad/low_graphics_options.js run/options.txt ; timeout 600 ./gradlew runClient
+//   node scratchpad/v0177/hb_moveset_harness.js remove ; node scratchpad/v0177/hb_moveset_films.js
+// Moves go through the real router (IronManComicRouter.trigger with the slot + shift, press and release edges), so the pose
+// packets go out and the clips play. Targets: husks that can't walk / target / hurt (speed, follow range, attack 0) but can
+// still be knocked about. The harness halts the JVM when done, or after 7.5 min at the latest.
+
+// ===== HulkbusterDollHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import com.projecthero.mod.ironman.HulkbusterParts;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManComicKit;
+import com.projecthero.mod.ironman.ability.IronManComicRouter;
+import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): films of the v0.17.7 Hulkbuster moveset. Enabled by run/hbmove.flag = "<out dir>". */
+public final class HulkbusterDollHarness implements ClientModInitializer {
+	private static final String HB = HulkbusterParts.SUIT_ID;
+	// the old part-integrity API is gone from master: the scenes that used it are inert now (round 9 does not use them)
+	private static final float STALE_ARM_INTEGRITY = 0f;
+	private static boolean staleHit(ServerPlayer p, int part, float amount) {
+		return false;
+	}
+	private static boolean staleAutoReplace(ServerPlayer p) {
+		return false;
+	}
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 0f;
+	private static float[] follow;
+	private static boolean walk;
+	private static float yaw = 0f, yawStep = 0f, prevYaw = 0f;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hbdoll.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(HulkbusterDollHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(200_000L); // hard limit 4 min from mod init
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog halt");
+			Runtime.getRuntime().halt(3);
+		}, "hbm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A camera following the player at {@code angle} degrees round from his facing (0 = in front, +90 = his right (-x), -90 = his left). */
+	private static void cam(float angle, float dist, float h, float lookH) {
+		follow = new float[] { angle, dist, h, lookH };
+		camAbs = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false; // round 8: the HUD in every shot
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		aim();
+	}
+
+	private static void aim() {
+		if (follow == null) {
+			return;
+		}
+		// the player faces yaw 0 = +z; facing yaw y looks along (-sin y, cos y)
+		double r = Math.toRadians(yaw + follow[0]);
+		double dx = -Math.sin(r) * follow[1], dz = Math.cos(r) * follow[1];
+		double ldx = -dx, ldy = follow[3] - follow[2], ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = new double[] { dx, follow[2], dz, yaw, pt };
+	}
+
+	/** A fixed camera, coordinates relative to the block centre of {@code base} (feet level). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		follow = null;
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false; // round 8: the HUD in every shot
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		yaw += yawStep;
+		p.setYRot(yaw);
+		p.yRotO = prevYaw;
+		p.yHeadRot = yaw;
+		p.yHeadRotO = prevYaw;
+		prevYaw = yaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(false);
+		mc.options.keyJump.setDown(false);
+		mc.options.keyShift.setDown(sneak);
+		com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[5].setDown(cKey);
+		aim();
+	}
+
+	private static void wear(ServerPlayer p) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(HB, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, HB);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server); // no slam crater: the stage stays flat
+		p.server.setDifficulty(Difficulty.EASY, true); // husks need more than Peaceful
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		wear(p);
+		// landmarks so motion reads
+		for (int i = 0; i < 10; i++) {
+			BlockPos post = base.offset((i % 2 == 0 ? -12 : 12), 0, -16 + i * 6);
+			for (int y = 0; y < 3; y++) {
+				level.setBlockAndUpdate(post.above(y), Blocks.GOLD_BLOCK.defaultBlockState());
+			}
+		}
+		System.out.println("[HARNESS] tony: " + TonyStark.hasPower(p) + " suit " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+	}
+
+	private static final String[] COOLDOWNS = { EraTwoHulkbusterMoves.PALM_ID, EraTwoHulkbusterMoves.CANNON_ID, EraTwoHulkbusterMoves.COMBO_ID,
+			EraTwoHulkbusterMoves.GRAB_ID, EraTwoHulkbusterMoves.POUND_ID, EraTwoHulkbusterMoves.MISSILES_ID, EraTwoHulkbusterMoves.CHARGE_ID,
+			EraTwoHulkbusterMoves.SLAM_ID, EraTwoHulkbusterMoves.UPLINK_ID, EraTwoHulkbusterMoves.BRACE_ID, EraTwoHulkbusterMoves.C_ID,
+			EraTwoHulkbusterMoves.BEAM_ID, EraTwoHulkbusterMoves.OVERLOAD_ID };
+
+	/** Before each shot: everything else gone, a whole suit, full reactor / pods, cooldowns clear, back at the start. */
+	private static void reset(ServerPlayer p, double z) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(80), e -> e != p)) {
+			e.discard();
+		}
+		EraTwoHulkbusterMoves.resetForTests(p);
+		com.projecthero.mod.ironman.ability.IronManComicState.startBrace(p, 0);
+		if (!HulkbusterParts.wearing(p)) {
+			wear(p);
+		}
+		IronManFlight.setFlying(p, false);
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		HulkbusterParts.setPieces(chest, 0, 0);
+		HulkbusterParts.setPods(chest, HulkbusterParts.POD_CHARGES_MAX, level.getGameTime());
+		IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB));
+		IronManEnergy.setEnergy(p, HB, IronManEnergy.capacity(HB));
+		HulkbusterParts.tick(p);
+		for (String k : COOLDOWNS) {
+			TonyStark.triggerCooldown(p, HB, k, 1);
+		}
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 + z, 0f, pitch);
+		p.setDeltaMovement(Vec3.ZERO);
+		p.resetFallDistance();
+	}
+
+	private static ItemStack uplink = ItemStack.EMPTY;
+	private static com.projecthero.mod.ironman.crate.HulkbusterOrbit.Slot lastSlot;
+
+	/** Unsuited at the start, a whole Hulkbuster in orbit bound to an Uplink in the first hotbar slot. */
+	private static void bare(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(80), e -> e != p)) {
+			e.discard();
+		}
+		EraTwoHulkbusterMoves.resetForTests(p);
+		IronManFlight.setFlying(p, false);
+		for (EquipmentSlot sl : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
+			p.setItemSlot(sl, ItemStack.EMPTY);
+		}
+		TonyStark.setActiveSuit(p, "");
+		p.getInventory().clearContent();
+		List<ItemStack> fresh = new ArrayList<>();
+		for (ArmorItem.Type ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+			fresh.add(new ItemStack(IronManItems.armor(HB, ty)));
+		}
+		var orbit = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server);
+		var slot = orbit.create(p.getUUID(), fresh, IronManEnergy.maxIntegrity(HB));
+		lastSlot = slot;
+		uplink = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		com.projecthero.mod.ironman.crate.HulkbusterOrbit.bindKey(uplink, slot);
+		p.getInventory().items.set(0, uplink);
+		p.getInventory().selected = 0;
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static void callSuit(ServerPlayer p, String what) {
+		ItemStack key = p.getInventory().items.get(0);
+		System.out.println("[HARNESS] " + what + ": use " + com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false)
+				+ " worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
+	}
+
+	/** A target: a husk that stands still and never fights back, but can be knocked about (unlike a NoAI mob). */
+	private static void husk(ServerPlayer p, double dx, double dz) {
+		husk(p, dx, dz, 1000.0);
+	}
+
+	/** A target with {@code hp} max health (300+ counts as a boss: the grab refuses it). */
+	private static void husk(ServerPlayer p, double dx, double dz, double hp) {
+		ServerLevel level = p.serverLevel();
+		Mob m = EntityType.HUSK.create(level);
+		if (m == null) {
+			return;
+		}
+		m.moveTo(base.getX() + 0.5 + dx, base.getY(), base.getZ() + 0.5 + dz, 180f, 0f);
+		m.setYHeadRot(180f);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		m.setHealth((float) hp);
+		m.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+		m.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(0.0);
+		m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(0.0);
+		m.setPersistenceRequired();
+		m.setSilent(true);
+		level.addFreshEntity(m);
+	}
+
+	/** One key edge through the real router (slot + shift), press or release. */
+	private static void key(Minecraft mc, int t, String slot, boolean shift, boolean pressed) {
+		at(t, () -> server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManComicRouter.trigger(p, IronManSuits.byId(HB), slot, pressed);
+			p.setShiftKeyDown(false);
+		}));
+	}
+
+	private static void tap(Minecraft mc, int t, String slot, boolean shift) {
+		key(mc, t, slot, shift, true);
+		key(mc, t + 2, slot, shift, false);
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("hm_%s_%03d", tag, n)));
+		}
+	}
+
+	private interface Setup {
+		void run(ServerPlayer p);
+	}
+
+	/** Shot scaffolding: reset (+ targets) at t, camera at t + 4, the action from t + 10; films t + 8 .. t + 10 + len. */
+	private static int shotAt(Minecraft mc, int t, String tag, float lookPitch, Setup targets, Runnable camera, int len) {
+		at(t, () -> {
+			pitch = lookPitch;
+			walk = false;
+			server(mc, p -> {
+				reset(p, 0);
+				if (targets != null) {
+					targets.run(p);
+				}
+			});
+		});
+		at(t + 4, camera);
+		film(mc, tag, t + 8, t + 10 + len);
+		return t + 10 + len + 6;
+	}
+
+	private static boolean sneak, cKey;
+
+	private static float max() {
+		return IronManEnergy.maxIntegrity(HB);
+	}
+
+	private static String state(ServerPlayer p) {
+		ItemStack c = p.getItemBySlot(EquipmentSlot.CHEST);
+		return "integrity " + String.format("%.0f/%.0f", IronManEnergy.integrity(p, HB), max()) + " broken "
+				+ Integer.toBinaryString(HulkbusterParts.brokenPieces(c)) + " missing " + Integer.toBinaryString(HulkbusterParts.missingPieces(c))
+				+ " worn " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) + " scale " + String.format("%.2f", p.getScale());
+	}
+
+	private static com.projecthero.mod.ironman.entity.IronManSentryEntity standing(ServerPlayer p) {
+		var list = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(14));
+		return list.isEmpty() ? null : list.get(0);
+	}
+
+	private static void climbInFromBehind(Minecraft mc, int at) {
+		at(at, () -> server(mc, p -> {
+			var su = standing(p);
+			if (su == null) {
+				System.out.println("[HARNESS] no standing suit");
+				return;
+			}
+			Vec3 back = su.position().add(Vec3.directionFromRotation(0f, su.getYRot()).scale(-1.8));
+			p.connection.teleport(back.x, back.y, back.z, su.getYRot(), 10f);
+			System.out.println("[HARNESS] suit at " + su.position() + "; player behind, scale " + String.format("%.2f", p.getScale()));
+		}));
+		at(at + 10, () -> server(mc, p -> {
+			var su = standing(p);
+			System.out.println("[HARNESS] climb in: " + (su == null ? "no suit" : "use " + su.use(p, false)));
+		}));
+	}
+
+	/** Break one piece the way a hit routed to {@code part} would, after a 5% step. */
+	private static void damagePart(ServerPlayer p, float frac, int part) {
+		float after = max() * frac;
+		IronManEnergy.setIntegrity(p, HB, after);
+		HulkbusterParts.breakDue(p, part, after);
+	}
+
+	private static void doll(Minecraft mc, int t, String tag, Setup setup, int len) {
+		at(t, () -> {
+			pitch = 0f;
+			walk = false;
+			follow = null;
+			camPose = null;
+			camAbs = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				reset(p, 0);
+				if (setup != null) {
+					setup.run(p);
+				}
+				System.out.println("[HARNESS] " + tag + ": " + state(p));
+			});
+		});
+		for (int s = 0; s < len; s++) {
+			final int n = s;
+			at(t + 20 + s, () -> shot(mc, String.format("hd_%s_%03d", tag, n)));
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		doll(mc, t, "1_whole", null, 30);
+		t += 60;
+		doll(mc, t, "2_head", p -> damagePart(p, 0.84f, HulkbusterParts.HEAD), 60);
+		t += 90;
+		doll(mc, t, "3_torso", p -> damagePart(p, 0.84f, HulkbusterParts.TORSO), 60);
+		t += 90;
+		doll(mc, t, "4_zero", p -> IronManEnergy.setIntegrity(p, HB, 0f), 10);
+		t += 40;
+		final int end = t + 4;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] plan " + end + " ticks");
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(HulkbusterDollHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, HulkbusterDollHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)) {
+			mc.setScreen(null);
+		}
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("HBM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/HulkbusterDollHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the HulkbusterDollHarness camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class HulkbusterDollHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$hbmCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.HulkbusterDollHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.HulkbusterDollHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}
