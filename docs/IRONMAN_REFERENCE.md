@@ -4971,3 +4971,11 @@ you can call suits from anywhere in the same dimension, even if its in unloaded 
   sentry refused with the other-dimension message. Updated: the Micro-Repeaters / Stark Gear suites (Mk VI-IX only, no Phoenix, death
   returns the suit), the Hulkbuster call tests use the test pair.
 * **Numbers (user):** Mk 2 Repulsor Flash 12 (was 6), Golden Uppercut 15 (was 14, still the Mk 2 G); Mk 6 / 7 / 8 / 9 Repulsor Blast tap cooldown 0.5 s (10 ticks, was 0.75 s). The Mk VI / VII / VIII / IX Guidebook bodies were rewritten for the shared kit (they still described the old moves).
+
+## v0.17.7 -- Remote Pilot removed from the Micro-Repeaters picker (user)
+
+User: "For the micro repeaters remove the ability to pilot the suits please, it doesnt make a lot of sense". The PILOT button on the
+Call Armour cards (`IronManDroneCardButton`) and its `IronManDroneDeployPayload` are deleted, with the Guidebook "Remote Pilot" section
+and its four lang keys. That button was the only way to start a remote link, so players can no longer pilot a suit at all. The drone
+engine (`IronManDrones`, `IronManDroneEntity`, the input / link payloads, HUD and messages) stays so a drone out in an old save still
+links, flies home and docks; `IronManDrones.deploy` is only called by `IronManDroneV01429GameTests`.

@@ -1147,7 +1147,7 @@ public final class HeroPackGuide {
 			// v0.14.26: scanner, Mark III targeting, I-key spec sheet, auto-feed, the Stark cookers
 			for (String section : new String[]{"scanner", "targeting", "spec_sheet", "auto_feed", "furnaces",
 					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "platform", "gantry", "combat", "jarvis",
-					"remote_pilot", "sentry", "armour_rules", "micro_repeaters"}) { // v0.17.7: Protocol Phoenix removed // v0.17.7: Stark Glasses / Colantotte Bracelets removed // v0.17.7: + Subdermal Micro-Repeaters // v0.15.9: + Mark 8, Sentry Mode; // v0.14.29: + Mark 4 / 5 / 6 / 7, combat, JARVIS, remote pilot; v0.15.1: + armour rules; v0.15.2: + Stark Glasses, Protocol Phoenix; v0.15.4: + Stark Gantry, Colantotte Bracelets
+					"sentry", "armour_rules", "micro_repeaters"}) { // v0.17.7: Remote Pilot removed // v0.17.7: Protocol Phoenix removed // v0.17.7: Stark Glasses / Colantotte Bracelets removed // v0.17.7: + Subdermal Micro-Repeaters // v0.15.9: + Mark 8, Sentry Mode; // v0.14.29: + Mark 4 / 5 / 6 / 7, combat, JARVIS, remote pilot; v0.15.1: + armour rules; v0.15.2: + Stark Glasses, Protocol Phoenix; v0.15.4: + Stark Gantry, Colantotte Bracelets
 				head(lines, "projecthero.guide.iron_man." + section);
 				// v0.17.7 (user): a suit's section is the same page the I key shows in that suit -- era, intro, stats, every key with its
 				// numbers and description, passives, getting / wearing it, the HUD and tips (IronManSuitPage, built from the suit's data)
