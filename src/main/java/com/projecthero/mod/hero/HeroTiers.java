@@ -74,6 +74,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.shazam.Shazam.hasPower(player) // v0.17.3: Shazam
 				|| com.projecthero.mod.doctorfate.DoctorFate.hasPower(player) // v0.17.3: Doctor Fate
 				|| com.projecthero.mod.vision.Vision.hasPower(player) // v0.17.3: Vision
+				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
 				|| com.projecthero.mod.quirk.Quirks.hasPower(player) // v0.16.7: the seven Quirks
@@ -134,6 +135,7 @@ public final class HeroTiers {
 			"shazam", // v0.17.3: Shazam
 			"doctor_fate", // v0.17.3: Doctor Fate
 			"vision", // v0.17.3: Vision
+			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
 			"stand_star_platinum", // v0.17.2: a JoJo Stand (Star Platinum first)
@@ -175,6 +177,7 @@ public final class HeroTiers {
 			case "shazam" -> com.projecthero.mod.shazam.Shazam.hasPower(player); // v0.17.3
 			case "doctor_fate" -> com.projecthero.mod.doctorfate.DoctorFate.hasPower(player); // v0.17.3
 			case "vision" -> com.projecthero.mod.vision.Vision.hasPower(player); // v0.17.3
+			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
 			// v0.16.6: the three Miraculous heroes share one state; each key is "holds that Kwami"
@@ -329,6 +332,11 @@ public final class HeroTiers {
 			case "doctor_fate" -> { // v0.17.3
 				if (com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 					com.projecthero.mod.doctorfate.DoctorFate.revoke(player);
+				}
+			}
+			case "arthur" -> { // v0.18.2
+				if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
+					com.projecthero.mod.arthur.Arthur.revoke(player);
 				}
 			}
 			case "vision" -> { // v0.17.3
@@ -692,6 +700,9 @@ public final class HeroTiers {
 
 		if (!excludeHeroKeys.contains("doctor_fate") && com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("arthur") && com.projecthero.mod.arthur.Arthur.hasPower(player)) {
+			return true; // v0.18.2
 		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3

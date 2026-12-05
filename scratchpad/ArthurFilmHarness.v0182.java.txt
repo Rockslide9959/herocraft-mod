@@ -1,0 +1,499 @@
+// TEMP-HARNESS copy (v0.18.2 Arthur Pendragon: the Sword in the Stone, the suit, Excalibur, every move, the 13 Seals). To use:
+//   node scratchpad/arthur/arthur_harness.js install
+//   write run/arthur.flag = "arthur_out"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/arthur/arthur_film.js
+//   node scratchpad/arthur/arthur_harness.js remove
+// Moves go through ArthurMoves.use (the same call the key router makes). The big fight is a real 300-health husk 20 blocks away
+// (no AI), so the Seals open through the real detection; then the seal count is set to 7 and 13 to film Excalibur and the Full Release.
+// Self-closing: halts when the plan ends; a watchdog halts it after 8 minutes regardless.
+
+// ===== ArthurFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.arthur.Arthur;
+import com.projecthero.mod.arthur.ArthurAbilityManager;
+import com.projecthero.mod.arthur.ArthurItems;
+import com.projecthero.mod.arthur.ArthurMoves;
+import com.projecthero.mod.arthur.data.ArthurAttachments;
+import com.projecthero.mod.arthur.data.ArthurState;
+
+/** TEMP-HARNESS (not shipped): films of v0.18.2 Arthur Pendragon. Enabled by run/arthur.flag. */
+public final class ArthurFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int film0 = -1, filmEnd = -1;
+	private static String filmDir = "film";
+	private static float camAngle, camDist, camH, camLookAhead, camLookH = 1.1f;
+	private static boolean camOn, camFollow;
+	private static float faceYaw = 0f, facePitch = 8f;
+	private static boolean faceLock = true;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("arthur.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(ArthurFilmHarness::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> placeCam(mc));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "arthur-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		new File(out, "screenshots/" + name + ".png").getParentFile().mkdirs();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam3(float angle, float dist, float h, float lookAhead, float lookH, boolean follow) {
+		camAngle = angle;
+		camDist = dist;
+		camH = h;
+		camLookAhead = lookAhead;
+		camLookH = lookH;
+		camOn = true;
+		camFollow = follow;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		placeCam(mc);
+	}
+
+	private static void fp() {
+		camOn = false;
+		camPose = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	public static volatile double[] camPose;
+
+	private static void placeCam(Minecraft mc) {
+		if (!camOn || mc.player == null || mc.level == null || base == null) {
+			camPose = null;
+			return;
+		}
+		Vec3 c = camFollow ? mc.player.position() : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+		double r = Math.toRadians(camAngle);
+		Vec3 eye = c.add(Math.sin(r) * camDist, camH, Math.cos(r) * camDist);
+		Vec3 look = c.add(0, camLookH, camLookAhead);
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+		float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		if (!faceLock) {
+			return;
+		}
+		var p = mc.player;
+		p.setYRot(faceYaw);
+		p.yRotO = faceYaw;
+		p.setXRot(facePitch);
+		p.xRotO = facePitch;
+		p.yHeadRot = faceYaw;
+		p.yHeadRotO = faceYaw;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		for (int x = -20; x <= 20; x++) {
+			for (int z = -12; z <= 70; z++) {
+				level.setBlock(base.offset(x, -1, z), (x + z) % 2 == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.MOSS_BLOCK.defaultBlockState(), 3);
+			}
+		}
+		// the Sword in the Stone, two blocks ahead
+		level.setBlock(base.offset(0, 0, 2), ArthurItems.SWORD_IN_STONE.defaultBlockState(), 3);
+		p.getInventory().clearContent();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void full(ServerPlayer p) {
+		ArthurState s = Arthur.state(p).copy();
+		s.mana = 100f;
+		s.abilityReadyAt.clear();
+		p.setAttached(ArthurAttachments.STATE, s);
+	}
+
+	/** Back to the start: mobs gone (unless {@code keepBoss}), full mana, no cooldowns, standing at the base. */
+	private static void reset(ServerPlayer p, double x, double z, boolean keepBoss) {
+		ServerLevel level = p.serverLevel();
+		for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(base).inflate(80))) {
+			if (keepBoss && m.getMaxHealth() >= 300) {
+				m.setHealth(m.getMaxHealth());
+				continue;
+			}
+			m.discard();
+		}
+		if (Arthur.hasPower(p)) {
+			full(p);
+			Arthur.drawExcalibur(p);
+		}
+		p.removeAllEffects();
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 0f, 8f);
+	}
+
+	private static Husk husk(ServerPlayer p, double x, double z, double hp) {
+		ServerLevel level = p.serverLevel();
+		Husk h = new Husk(EntityType.HUSK, level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		h.setHealth((float) hp);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		level.addFreshEntity(h);
+		return h;
+	}
+
+	private static void group(ServerPlayer p) {
+		husk(p, 0.0, 3.0, 140);
+		husk(p, 1.8, 4.4, 120);
+		husk(p, -1.8, 4.8, 120);
+		husk(p, 0.6, 7.5, 120);
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = dir;
+		});
+	}
+
+	private static void report(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder b = new StringBuilder("[HARNESS] " + what + ": arthur=" + Arthur.hasPower(p) + " seals=" + Arthur.seals(p) + " fight="
+					+ Arthur.inBigFight(p) + " mana=" + Math.round(Arthur.mana(p)) + " excalibur=" + Arthur.excaliburCount(p) + " husk damage:");
+			for (Husk h : p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(80))) {
+				b.append(String.format(" %.0f", h.getMaxHealth() - h.getHealth()));
+			}
+			System.out.println(b);
+		});
+	}
+
+	private static Runnable use(Minecraft mc, String id) {
+		return () -> server(mc, p -> System.out.println("[HARNESS] use " + id + " -> " + ArthurMoves.use(p, id)));
+	}
+
+	/** One move segment: reset, husks, the camera, then {@code moves} at their delays. */
+	private static int segment(Minecraft mc, int t, String name, int length, float angle, float dist, boolean husks, boolean keepBoss, Runnable setup,
+			Object[][] moves) {
+		final int t0 = t;
+		at(t0, () -> {
+			faceYaw = 0f;
+			facePitch = 8f;
+			server(mc, p -> {
+				reset(p, 0, 0, keepBoss);
+				if (husks) {
+					group(p);
+				}
+			});
+		});
+		if (setup != null) {
+			at(t0 + 1, setup);
+		}
+		at(t0 + 2, () -> cam3(angle, dist, 1.9f, 2.0f, 1.0f, true));
+		film(t0 + 6, t0 + 6 + length, "film_" + name);
+		for (Object[] m : moves) {
+			at(t0 + 10 + (Integer) m[0], (Runnable) m[1]);
+		}
+		at(t0 + 6 + length - 1, () -> report(mc, name));
+		return t0 + 6 + length + 4;
+	}
+
+	private static Object[] mv(int delay, Runnable r) {
+		return new Object[] { delay, r };
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		// ================= the Sword in the Stone
+		at(t, () -> cam3(120f, 4.5f, 1.8f, 1.5f, 0.6f, false));
+		at(t + 4, () -> shot(mc, "stone_before"));
+		film(t + 6, t + 70, "film_stone_pull");
+		at(t + 20, () -> server(mc, p -> System.out.println("[HARNESS] pull -> " + ArthurItems.pull(p, base.offset(0, 0, 2)))));
+		at(t + 60, () -> shot(mc, "stone_after"));
+		t += 74;
+		at(t, () -> server(mc, p -> {
+			if (!Arthur.hasPower(p)) {
+				System.out.println("[HARNESS] pull failed, granting");
+				Arthur.grant(p);
+			}
+			p.serverLevel().setBlock(base.offset(0, 0, 2), Blocks.AIR.defaultBlockState(), 3);
+			mc.getToasts().clear();
+		}));
+		// ================= the suit: stills from four sides, Excalibur in hand (Invisible Air on), then off
+		at(t + 4, () -> server(mc, p -> reset(p, 0, 0, false)));
+		float[] sides = { 0f, 35f, 90f, 180f, 215f };
+		String[] names = { "suit_front", "suit_front_quarter", "suit_side", "suit_back", "suit_back_quarter" };
+		for (int i = 0; i < sides.length; i++) {
+			final float a = sides[i];
+			final String n = names[i];
+			at(t + 8 + i * 8, () -> cam3(a, 3.0f, 1.3f, 0f, 1.0f, true));
+			at(t + 13 + i * 8, () -> shot(mc, n));
+		}
+		t += 8 + sides.length * 8 + 4;
+		at(t, () -> cam3(325f, 1.9f, 1.4f, 0f, 1.1f, true));
+		at(t + 6, () -> shot(mc, "excalibur_air_close"));
+		film(t + 8, t + 40, "film_invisible_air");
+		at(t + 42, use(mc, ArthurAbilityManager.AIR));
+		at(t + 48, () -> shot(mc, "excalibur_bare_close"));
+		at(t + 52, use(mc, ArthurAbilityManager.AIR));
+		t += 56;
+		// first person with the HUD (no fight: seals shut)
+		at(t, () -> fp());
+		at(t + 8, () -> shot(mc, "hud_sealed_first_person"));
+		at(t + 12, use(mc, ArthurAbilityManager.AIR));
+		at(t + 18, () -> shot(mc, "first_person_bare"));
+		at(t + 20, use(mc, ArthurAbilityManager.AIR));
+		at(t + 40, () -> server(mc, p -> Arthur.clearCooldowns(p)));
+		t += 44;
+
+		// ================= the moves outside a fight
+		t = segment(mc, t, "slash_combo", 50, 140f, 5.0f, true, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.SLASH)),
+				mv(9, use(mc, ArthurAbilityManager.SLASH)), mv(18, use(mc, ArthurAbilityManager.SLASH)) });
+		t = segment(mc, t, "strike_air", 46, 140f, 5.5f, true, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.STRIKE_AIR)) });
+		t = segment(mc, t, "counter", 46, 120f, 4.5f, false, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.COUNTER)),
+				mv(8, () -> server(mc, p -> {
+					Husk h = husk(p, 0, 1.6, 60);
+					p.hurt(p.damageSources().mobAttack(h), 6f);
+				})) });
+		t = segment(mc, t, "smash", 56, 110f, 6.0f, true, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.SMASH)) });
+		t = segment(mc, t, "thrust", 36, 100f, 6.0f, true, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.THRUST)) });
+		t = segment(mc, t, "dazzling_journey", 80, 100f, 7.0f, false, false, () -> server(mc, p -> {
+			husk(p, 0, 11, 120);
+			husk(p, 1.5, 12, 120);
+		}), new Object[][] { mv(0, use(mc, ArthurAbilityManager.JOURNEY)) });
+		t = segment(mc, t, "mana_burst", 50, 150f, 5.5f, true, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.BURST)) });
+		t = segment(mc, t, "charisma", 36, 150f, 4.5f, false, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.RALLY)) });
+		t = segment(mc, t, "rhongomyniad_sealed", 70, 125f, 6.0f, true, false, () -> facePitch = 2f,
+				new Object[][] { mv(0, use(mc, ArthurAbilityManager.LANCE)) });
+		// Excalibur refused with the seals shut
+		t = segment(mc, t, "excalibur_refused", 30, 150f, 4.5f, false, false, null, new Object[][] { mv(0, use(mc, ArthurAbilityManager.EXCALIBUR)) });
+
+		// ================= the big fight: a boss 24 blocks ahead, the real detection opens Seal I
+		at(t, () -> server(mc, p -> {
+			reset(p, 0, 0, false);
+			husk(p, 0, 24, 300);
+		}));
+		at(t + 2, () -> fp());
+		film(t + 4, t + 64, "film_fight_begins_hud");
+		at(t + 50, () -> shot(mc, "hud_fight_seal_1"));
+		at(t + 56, () -> server(mc, p -> Arthur.setSeals(p, 6)));
+		at(t + 62, () -> shot(mc, "hud_fight_seal_6"));
+		at(t + 64, () -> report(mc, "fight"));
+		t += 68;
+		t = segment(mc, t, "seal_seven_opens", 40, 160f, 4.0f, false, true, null, new Object[][] { mv(0, () -> server(mc, p -> {
+			Arthur.setSeals(p, 6);
+			com.projecthero.mod.arthur.ArthurSeals.openSeal(p);
+		})) });
+		at(t, () -> fp());
+		at(t + 6, () -> shot(mc, "hud_fight_seal_7"));
+		t += 10;
+		t = segment(mc, t, "excalibur_7_seals", 110, 125f, 7.0f, true, true, () -> server(mc, p -> Arthur.setSeals(p, 7)),
+				new Object[][] { mv(0, use(mc, ArthurAbilityManager.EXCALIBUR)) });
+		t = segment(mc, t, "rhongomyniad_fight", 70, 125f, 6.0f, true, true, () -> {
+			facePitch = 2f;
+			server(mc, p -> Arthur.setSeals(p, 9));
+		}, new Object[][] { mv(0, use(mc, ArthurAbilityManager.LANCE)) });
+		t = segment(mc, t, "red_dragon", 60, 140f, 5.5f, true, true, () -> server(mc, p -> Arthur.setSeals(p, 10)),
+				new Object[][] { mv(0, use(mc, ArthurAbilityManager.DRAGON)) });
+		at(t, () -> server(mc, p -> Arthur.setSeals(p, 13)));
+		at(t + 2, () -> fp());
+		at(t + 8, () -> shot(mc, "hud_fight_seal_13"));
+		t += 12;
+		t = segment(mc, t, "excalibur_full_release", 120, 120f, 9.0f, true, true, () -> server(mc, p -> Arthur.setSeals(p, 13)),
+				new Object[][] { mv(0, use(mc, ArthurAbilityManager.EXCALIBUR)) });
+		// a wide shot of the Full Release from the side, far out
+		t = segment(mc, t, "excalibur_full_release_wide", 120, 90f, 18.0f, false, true, () -> server(mc, p -> Arthur.setSeals(p, 13)),
+				new Object[][] { mv(0, use(mc, ArthurAbilityManager.EXCALIBUR)) });
+		// the fight ends: the boss goes, the seals close one a second (shortened linger)
+		at(t, () -> server(mc, p -> {
+			reset(p, 0, 0, false);
+			ArthurState s = Arthur.state(p).copy();
+			s.fightUntil = p.serverLevel().getGameTime() + 10;
+			p.setAttached(ArthurAttachments.STATE, s);
+		}));
+		at(t + 2, () -> fp());
+		film(t + 4, t + 120, "film_seals_close_hud");
+		at(t + 118, () -> report(mc, "after"));
+		t += 124;
+		final int end = t;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(ArthurFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, ArthurFilmHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s >= film0 && s < filmEnd) {
+			shot(mc, String.format(filmDir + "/f%03d", s - film0));
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ARTHUR_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/ArthurFilmHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the ArthurFilmHarness's camera. */
+@Mixin(Camera.class)
+public abstract class ArthurFilmHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.ArthurFilmHarness.camPose;
+		if (c != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

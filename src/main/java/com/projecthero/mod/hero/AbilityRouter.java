@@ -298,6 +298,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.doctorfate.DoctorFateAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.2: Arthur Pendragon, on the same terms
+		if (com.projecthero.mod.arthur.ArthurAbilityManager.hasContext(player)) {
+			com.projecthero.mod.arthur.ArthurAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.17.3: Vision, on the same terms
 		if (com.projecthero.mod.vision.VisionAbilityManager.hasContext(player)) {
 			com.projecthero.mod.vision.VisionAbilityManager.handle(player, slot, pressed);
@@ -496,6 +501,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.shazam.Shazam.tick(player); // v0.17.3: Shazam -- passives, the Lightning bar, the moves, flight, family time
 		com.projecthero.mod.doctorfate.DoctorFate.tick(player); // v0.17.3: Doctor Fate -- Dominion, the helmet, Possession, bargains, spells
 		com.projecthero.mod.vision.Vision.tick(player); // v0.17.3: Vision -- the Mind Stone bar, the body, the toggles, flight, the moves
+		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
 		com.projecthero.mod.sentry.Sentry.tick(player); // v0.17.5: Sentry -- Sun and Void, the moves, flight, the Void's takeover
 		// v0.13.19: Moon Knight -- Vengeance drain, the Fracture, Khonshu's Resurrection recharge, the suit
 		com.projecthero.mod.moonknight.MoonKnight.tick(player);

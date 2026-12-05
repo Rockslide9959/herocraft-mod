@@ -1,0 +1,132 @@
+package com.projecthero.mod.arthur.data;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import com.mojang.serialization.Codec;
+
+import net.minecraft.nbt.CompoundTag;
+
+/**
+ * v0.18.2 Arthur Pendragon: the whole power for one player in one attachment ({@code projecthero:arthur_state}): persistent,
+ * {@code copyOnDeath} and synced to every client (the HUD, the suit, Excalibur's Invisible Air look and the beams read it). Only
+ * {@code Arthur} and its helpers change it. Mana and Resolve tick in place on the server and are re-sent every few ticks; the rest is
+ * saved through a {@link #copy()} at once. Times are game times (0 = never / none). Stored as a compound tag (more fields than a
+ * record codec group takes).
+ */
+public final class ArthurState {
+	public boolean hasPower;
+	/** 0..100. */
+	public float mana;
+	/** 0..13 open seals. */
+	public int seals;
+	/** Resolve toward the next seal. */
+	public float resolve;
+	/** The big fight lasts until this time (0 / past = no big fight). */
+	public long fightUntil;
+	/** When the seal count last changed (the HUD's flash). */
+	public long sealChangeAt;
+	/** V: Invisible Air is on. */
+	public boolean air;
+	/** Strike Air released the wind: it can't be raised until this time. */
+	public long airReleasedUntil;
+	/** Shift+C: Mana Burst lasts until this time. */
+	public long burstUntil;
+	/** G: the counter stance lasts until this time. */
+	public long counterUntil;
+	/** Z: Rhongomyniad charging since (0 = no). */
+	public long lanceStart;
+	/** Z: Rhongomyniad firing since (0 = no). */
+	public long lanceFireStart;
+	/** Shift+Z: Excalibur charging since (0 = no). */
+	public long excaliburStart;
+	/** Shift+Z: Excalibur firing since (0 = no). */
+	public long excaliburFireStart;
+	/** The open seals when Excalibur was fired (its width / Full Release). */
+	public int excaliburSeals;
+	/** C: the Red Dragon charging since (0 = no). */
+	public long dragonStart;
+	/** Shift+X: Dazzling Journey's glide until this time. */
+	public long journeyUntil;
+	/** Shift+G: the smash is waiting to land. */
+	public boolean smashing;
+	/** Instinct: the next free sidestep is ready at this time. */
+	public long dodgeReadyAt;
+	/** Instinct: last warning time (the HUD flash). */
+	public long warnAt;
+	/** R: the step of the combo the last slash was (1..3) and when. */
+	public int comboStep;
+	public long comboAt;
+	/** Move id -> game time it is ready again. */
+	public Map<String, Long> abilityReadyAt = new HashMap<>();
+
+	public ArthurState() {
+	}
+
+	public ArthurState copy() {
+		return fromTag(toTag());
+	}
+
+	public CompoundTag toTag() {
+		CompoundTag t = new CompoundTag();
+		t.putBoolean("has_power", hasPower);
+		t.putFloat("mana", mana);
+		t.putInt("seals", seals);
+		t.putFloat("resolve", resolve);
+		t.putLong("fight_until", fightUntil);
+		t.putLong("seal_change_at", sealChangeAt);
+		t.putBoolean("air", air);
+		t.putLong("air_released_until", airReleasedUntil);
+		t.putLong("burst_until", burstUntil);
+		t.putLong("counter_until", counterUntil);
+		t.putLong("lance_start", lanceStart);
+		t.putLong("lance_fire_start", lanceFireStart);
+		t.putLong("excalibur_start", excaliburStart);
+		t.putLong("excalibur_fire_start", excaliburFireStart);
+		t.putInt("excalibur_seals", excaliburSeals);
+		t.putLong("dragon_start", dragonStart);
+		t.putLong("journey_until", journeyUntil);
+		t.putBoolean("smashing", smashing);
+		t.putLong("dodge_ready_at", dodgeReadyAt);
+		t.putLong("warn_at", warnAt);
+		t.putInt("combo_step", comboStep);
+		t.putLong("combo_at", comboAt);
+		CompoundTag cds = new CompoundTag();
+		abilityReadyAt.forEach(cds::putLong);
+		t.put("ability_ready_at", cds);
+		return t;
+	}
+
+	public static ArthurState fromTag(CompoundTag t) {
+		ArthurState s = new ArthurState();
+		s.hasPower = t.getBoolean("has_power");
+		s.mana = t.getFloat("mana");
+		s.seals = t.getInt("seals");
+		s.resolve = t.getFloat("resolve");
+		s.fightUntil = t.getLong("fight_until");
+		s.sealChangeAt = t.getLong("seal_change_at");
+		s.air = t.getBoolean("air");
+		s.airReleasedUntil = t.getLong("air_released_until");
+		s.burstUntil = t.getLong("burst_until");
+		s.counterUntil = t.getLong("counter_until");
+		s.lanceStart = t.getLong("lance_start");
+		s.lanceFireStart = t.getLong("lance_fire_start");
+		s.excaliburStart = t.getLong("excalibur_start");
+		s.excaliburFireStart = t.getLong("excalibur_fire_start");
+		s.excaliburSeals = t.getInt("excalibur_seals");
+		s.dragonStart = t.getLong("dragon_start");
+		s.journeyUntil = t.getLong("journey_until");
+		s.smashing = t.getBoolean("smashing");
+		s.dodgeReadyAt = t.getLong("dodge_ready_at");
+		s.warnAt = t.getLong("warn_at");
+		s.comboStep = t.getInt("combo_step");
+		s.comboAt = t.getLong("combo_at");
+		CompoundTag cds = t.getCompound("ability_ready_at");
+		for (String k : cds.getAllKeys()) {
+			s.abilityReadyAt.put(k, cds.getLong(k));
+		}
+		return s;
+	}
+
+	public static final Codec<ArthurState> CODEC = CompoundTag.CODEC.xmap(ArthurState::fromTag, ArthurState::toTag);
+}

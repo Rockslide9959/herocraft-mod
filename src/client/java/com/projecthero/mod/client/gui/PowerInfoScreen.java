@@ -563,6 +563,9 @@ public final class PowerInfoScreen extends Screen {
 		if (com.projecthero.mod.sentry.Sentry.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.sentryChapter(); // v0.17.5
 		}
+		if (com.projecthero.mod.arthur.Arthur.hasPower(mc.player)) {
+			return com.projecthero.mod.hero.guide.HeroPackGuide.arthurChapter(); // v0.18.2
+		}
 		if (com.projecthero.mod.vision.Vision.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.visionChapter(); // v0.17.3
 		}
