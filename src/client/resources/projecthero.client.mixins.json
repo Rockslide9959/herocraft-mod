@@ -142,6 +142,7 @@
 		"PegasusArmorMixin",
 		"ViperionFirstPersonArmMixin",
 		"MandomFirstPersonArmMixin",
+		"TuskCrawlAnimMixin",
 		"ViperionArmorMixin",
 		"ViperionItemInHandMixin",
 		"ViperionItemInHandLayerMixin",

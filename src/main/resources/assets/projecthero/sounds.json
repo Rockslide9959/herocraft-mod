@@ -3381,8 +3381,8 @@
     "subtitle": "subtitles.projecthero.stand.the_world.muda_barrage",
     "sounds": [
       {
-        "name": "minecraft:entity.player.attack.crit",
-        "type": "event"
+        "name": "projecthero:stand/the_world/muda_barrage",
+        "stream": true
       }
     ]
   },
@@ -3444,8 +3444,8 @@
     "subtitle": "subtitles.projecthero.stand.the_world.time_stop",
     "sounds": [
       {
-        "name": "minecraft:block.bell.resonate",
-        "type": "event"
+        "name": "projecthero:stand/the_world/time_stop",
+        "stream": true
       }
     ]
   },
