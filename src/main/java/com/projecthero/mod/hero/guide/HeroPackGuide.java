@@ -2678,13 +2678,15 @@ public final class HeroPackGuide {
 			out.add(powerChapter(power));
 		}
 		// v0.17.7: the Rebalance chapter (rebalanceChapterIndex), last so no index moves; it is filed second on the home page
-		out.add(rebalanceChapter(out));
+		int rebalanceAt = out.size(); // v0.18.2: built last (below), once every power chapter it lists exists
+		out.add(null);
 		// v0.17.7: Space travel (spaceChapterIndex), after Rebalance so no index moves; filed under World. Phases 2/3 add to it.
 		out.add(spaceChapter());
 		// v0.18.2: Adam Warlock (adamWarlockChapterIndex), after Space so no index moves; filed under Marvel
 		out.add(adamWarlockChapter(out));
 		// v0.18.2: Arthur Pendragon (arthurChapterIndex), after Adam Warlock so no index moves; filed under Other Heroes
 		out.add(arthurChapter(out));
+		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
 

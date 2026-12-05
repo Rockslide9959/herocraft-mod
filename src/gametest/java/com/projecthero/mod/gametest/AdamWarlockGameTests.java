@@ -218,7 +218,7 @@ public class AdamWarlockGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void telepathyConfusesMobs(GameTestHelper helper) {
 		ServerPlayer p = warlock(helper, 1.5, 4.5);
-		Zombie z = zombie(helper, 5.5, 4.5, 200);
+		Zombie z = zombie(helper, 5.5, 4.5, 100); // under 150: not a boss
 		look(p, z);
 		float before = z.getHealth();
 		helper.assertTrue(AdamWarlockMoves.telepathicWave(p) >= 1, "the wave hits the zombie");
@@ -260,11 +260,13 @@ public class AdamWarlockGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void quantumStepStaysInRange(GameTestHelper helper) {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);
-		p.lookAt(EntityAnchorArgument.Anchor.EYES, helper.absoluteVec(new Vec3(6.5, 1.0, 6.5)));
+		// open air well above the test cage: a look along the horizon misses everything, so the step is the full range
+		Vec3 sky = helper.absoluteVec(new Vec3(4.5, 60.0, 4.5));
+		p.moveTo(sky.x, sky.y, sky.z, -90f, 0f);
 		Vec3 to = AdamWarlockMoves.stepDestination(p, AdamWarlockConfig.STEP_RANGE);
 		helper.assertTrue(to != null, "there is room to step");
 		double d = to.distanceTo(p.position());
-		helper.assertTrue(d > 1.0 && d <= AdamWarlockConfig.STEP_RANGE + 1.0, "a real step, within range: " + d);
+		helper.assertTrue(d > AdamWarlockConfig.STEP_RANGE - 1.0 && d <= AdamWarlockConfig.STEP_RANGE + 1.0, "a full 32-block step in the open: " + d);
 		AdamWarlock.revoke(p);
 		p.discard();
 		helper.succeed();
