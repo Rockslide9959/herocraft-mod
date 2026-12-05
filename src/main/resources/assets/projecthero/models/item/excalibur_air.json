@@ -1,0 +1,7 @@
+{
+  "parent": "projecthero:item/excalibur",
+  "textures": {
+    "layer0": "projecthero:item/excalibur_air"
+  },
+  "overrides": []
+}

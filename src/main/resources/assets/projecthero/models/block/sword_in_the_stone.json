@@ -1,0 +1,63 @@
+{
+  "parent": "projecthero:block/sword_in_the_stone_pulled",
+  "elements": [
+    { "from": [1, 0, 1], "to": [15, 8, 15],
+      "faces": {
+        "down":  { "uv": [0, 8, 8, 16], "texture": "#atlas", "cullface": "down" },
+        "up":    { "uv": [0, 0, 8, 8], "texture": "#atlas" },
+        "north": { "uv": [0, 8, 8, 12], "texture": "#atlas" },
+        "south": { "uv": [0, 8, 8, 12], "texture": "#atlas" },
+        "west":  { "uv": [0, 12, 8, 16], "texture": "#atlas" },
+        "east":  { "uv": [0, 12, 8, 16], "texture": "#atlas" }
+      }
+    },
+    { "from": [3, 8, 2], "to": [12, 11, 13],
+      "faces": {
+        "up":    { "uv": [1, 1, 7, 7], "texture": "#atlas" },
+        "north": { "uv": [0, 9, 6, 11], "texture": "#atlas" },
+        "south": { "uv": [1, 9, 7, 11], "texture": "#atlas" },
+        "west":  { "uv": [2, 13, 8, 15], "texture": "#atlas" },
+        "east":  { "uv": [0, 13, 6, 15], "texture": "#atlas" }
+      }
+    },
+    { "__comment": "the blade, standing in the stone",
+      "from": [7.5, 11, 7], "to": [8.5, 22, 9],
+      "faces": {
+        "north": { "uv": [8, 0, 9, 11], "texture": "#atlas" },
+        "south": { "uv": [8, 0, 9, 11], "texture": "#atlas" },
+        "west":  { "uv": [8, 0, 10, 11], "texture": "#atlas" },
+        "east":  { "uv": [8, 0, 10, 11], "texture": "#atlas" }
+      }
+    },
+    { "__comment": "the cross-guard",
+      "from": [7, 22, 4.5], "to": [9, 23.5, 11.5],
+      "faces": {
+        "up":    { "uv": [10, 0, 12, 7], "texture": "#atlas" },
+        "down":  { "uv": [10, 0, 12, 7], "texture": "#atlas" },
+        "north": { "uv": [10, 0, 12, 1.5], "texture": "#atlas" },
+        "south": { "uv": [10, 0, 12, 1.5], "texture": "#atlas" },
+        "west":  { "uv": [10, 0, 11, 7], "texture": "#atlas" },
+        "east":  { "uv": [10, 8, 11, 15], "texture": "#atlas" }
+      }
+    },
+    { "__comment": "the grip",
+      "from": [7.4, 23.5, 7.4], "to": [8.6, 27.5, 8.6],
+      "faces": {
+        "north": { "uv": [12, 0, 13, 4], "texture": "#atlas" },
+        "south": { "uv": [12, 0, 13, 4], "texture": "#atlas" },
+        "west":  { "uv": [12, 4, 13, 8], "texture": "#atlas" },
+        "east":  { "uv": [12, 4, 13, 8], "texture": "#atlas" }
+      }
+    },
+    { "__comment": "the pommel",
+      "from": [7.1, 27.5, 7.1], "to": [8.9, 29, 8.9],
+      "faces": {
+        "up":    { "uv": [14, 0, 15, 1], "texture": "#atlas" },
+        "north": { "uv": [14, 0, 15, 1], "texture": "#atlas" },
+        "south": { "uv": [14, 0, 15, 1], "texture": "#atlas" },
+        "west":  { "uv": [14, 8, 15, 9], "texture": "#atlas" },
+        "east":  { "uv": [14, 8, 15, 9], "texture": "#atlas" }
+      }
+    }
+  ]
+}
