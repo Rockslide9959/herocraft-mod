@@ -38,6 +38,11 @@ public final class MiraculousPhrases {
 			case MULLO -> "Multimouse"; // v0.17.1
 			case POLLEN -> "Queen Bee"; // v0.17.2
 			case LONGG -> "Ryuko"; // v0.17.3
+			case RED_ENERGEM -> "Red Ranger"; // v0.18.2
+			case BLACK_ENERGEM -> "Black Ranger";
+			case BLUE_ENERGEM -> "Blue Ranger";
+			case GREEN_ENERGEM -> "Green Ranger";
+			case PINK_ENERGEM -> "Pink Ranger";
 		};
 	}
 
@@ -54,6 +59,7 @@ public final class MiraculousPhrases {
 			case MULLO -> "Mullo, multiply!";
 			case POLLEN -> "Pollen, buzz on!";
 			case LONGG -> "Longg, bring the storm!";
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> "Dino Charger, ready! Energize!"; // v0.18.2
 		};
 	}
 
@@ -70,6 +76,7 @@ public final class MiraculousPhrases {
 			case MULLO -> "Divide!";
 			case POLLEN -> "Buzz off!";
 			case LONGG -> "Calm the storm!";
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> "Power down!"; // v0.18.2
 		};
 	}
 
@@ -99,6 +106,13 @@ public final class MiraculousPhrases {
 		String on = normalize(transformPhrase(k));
 		// v0.16.7 (user): the Kwami's name is optional ("Spots on!" works as well as "Tikki, spots on!")
 		String prefix = k.id + " ";
+		if (k.ranger()) {
+			// v0.18.2: "Dino Charger, ready! Energize!" -- or just "Energize!" -- and "Power down!"
+			if (m.equals(on) || m.equals("energize") || m.equals(on + " unleash the power") || m.equals("dino charger ready")) {
+				return Spoken.TRANSFORM;
+			}
+			return m.equals(normalize(detransformPhrase(k))) ? Spoken.DETRANSFORM : null;
+		}
 		// v0.17.1 (user): "Tikki, spots on!" in full plays the long sequence; "Spots on!" alone is the quick one -- and the
 		// same for every hero ("Plagg, claws out!" long, "Claws out!" quick)
 		if (m.equals(on) && MiraculousSequence.of(k) != null) {

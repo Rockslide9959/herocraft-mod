@@ -227,6 +227,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.hero.power.p04.SuperSpeedTimeSlow.clearSessionState();
 		// v0.16.6: the Miraculous core + kits (move sessions, summoned things)
 		com.projecthero.mod.miraculous.MiraculousMod.clearSessionState();
+		com.projecthero.mod.dinocharge.DinoCharge.clearSessionState(); // v0.18.2: Energem Trial quests (hold Messenger/Vivix ids, boss bars)
 		// v0.16.7: the Quirk core + kits, and Erasure's power suppression
 		com.projecthero.mod.quirk.QuirkMod.clearSessionState();
 		// v0.16.6: open spawn-in calling offers

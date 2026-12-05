@@ -77,6 +77,7 @@ public final class MiraculousSequenceClient {
 			case MULLO -> com.projecthero.mod.client.miraculous.multimouse.MultimouseSequenceClient.SCENE;
 			case POLLEN -> com.projecthero.mod.client.miraculous.queenbee.QueenBeeSequenceClient.SCENE; // v0.17.2
 			case LONGG -> com.projecthero.mod.client.miraculous.ryuko.RyukoSequenceClient.SCENE; // v0.17.3
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> null; // v0.18.2
 		};
 	}
 

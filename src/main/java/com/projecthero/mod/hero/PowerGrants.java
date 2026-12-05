@@ -37,7 +37,7 @@ public final class PowerGrants {
 			"speed_force_speedster", // v0.17.1
 			"omnitrix", // v0.17.1
 			"stand_star_platinum", // v0.17.2: a JoJo Stand
-			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko",
+			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger",
 			// v0.16.7: the seven Quirks
 			"quirk_hellflame", "quirk_overhaul", "quirk_engine", "quirk_dark_shadow", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity",
 			"symbiote");
@@ -337,7 +337,7 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.ghostrider.GhostRider.grant(target);
 				return new Result(ok, Component.literal(ok ? "Bound " + name + " to the Spirit of Vengeance (Ghost Rider)" : name + " already carries the Spirit of Vengeance"));
 			}
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				// v0.16.6: the Miraculous -- the jewel's Kwami pops out and introduces itself
 				com.projecthero.mod.miraculous.Kwami k = com.projecthero.mod.miraculous.Kwami.byHeroKey(hero);
 				boolean ok = com.projecthero.mod.miraculous.Miraculous.grant(target, k);
@@ -407,7 +407,7 @@ public final class PowerGrants {
 			case "vision" -> com.projecthero.mod.vision.Vision.revoke(target); // v0.17.3
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.revoke(target); // v0.17.1
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				if (HeroTiers.holdsHero(target, hero)) {
 					com.projecthero.mod.miraculous.Miraculous.revoke(target);
 				}

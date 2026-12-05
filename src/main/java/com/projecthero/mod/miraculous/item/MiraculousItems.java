@@ -120,6 +120,7 @@ public final class MiraculousItems {
 			case MULLO -> MOUSE_PENDANT;
 			case POLLEN -> BEE_COMB;
 			case LONGG -> DRAGON_CHOKER;
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> com.projecthero.mod.dinocharge.DinoChargeItems.energemOf(kwami); // v0.18.2
 		};
 	}
 
@@ -138,5 +139,6 @@ public final class MiraculousItems {
 		output.accept(CAMEMBERT);
 		output.accept(MACARON);
 		output.accept(CHEESE_WEDGE);
+		com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(output); // v0.18.2
 	}
 }

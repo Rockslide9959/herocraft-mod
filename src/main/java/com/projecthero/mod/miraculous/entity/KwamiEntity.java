@@ -348,6 +348,8 @@ public class KwamiEntity extends Entity implements GeoEntity {
 				case POLLEN -> base.add(0, owner.getEyeHeight() + 0.2, 0).add(fwd.scale(-0.3));
 				// v0.17.3: the Dragon Choker at the throat
 				case LONGG -> base.add(0, owner.getBbHeight() * 0.8, 0).add(fwd.scale(0.2));
+				// v0.18.2: the Rangers have no Kwami (never spawned); the Dino Com is on the left wrist
+				case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> base.add(0, owner.getBbHeight() * 0.44, 0).add(right.scale(-0.38));
 			};
 		}
 		boolean tired = mode == MODE_TIRED || mode == MODE_POP_TIRED;

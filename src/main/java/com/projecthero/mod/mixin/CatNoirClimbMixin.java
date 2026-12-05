@@ -19,7 +19,8 @@ import net.minecraft.world.entity.player.Player;
 public abstract class CatNoirClimbMixin {
 	@Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
 	private void projecthero$catNoirClimb(CallbackInfoReturnable<Boolean> cir) {
-		if ((Object) this instanceof Player player && CatNoir.climbing(player)) {
+		if ((Object) this instanceof Player player && (CatNoir.climbing(player)
+				|| (player.horizontalCollision && com.projecthero.mod.dinocharge.kit.BlueRangerKit.climbing(player)))) { // v0.18.2: Blue Ranger Cave Climb
 			cir.setReturnValue(true);
 		}
 	}

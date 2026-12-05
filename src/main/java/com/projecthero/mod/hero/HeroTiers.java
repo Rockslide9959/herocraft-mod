@@ -137,7 +137,7 @@ public final class HeroTiers {
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
 			"stand_star_platinum", // v0.17.2: a JoJo Stand (Star Platinum first)
-			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko",
+			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger",
 			// v0.16.7: the seven Quirks (one shared state; each key is "holds that Quirk")
 			"quirk_hellflame", "quirk_overhaul", "quirk_engine", "quirk_dark_shadow", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity");
 
@@ -188,6 +188,11 @@ public final class HeroTiers {
 			case "multimouse" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.MULLO); // v0.17.1
 			case "queen_bee" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.POLLEN); // v0.17.2
 			case "ryuko" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.LONGG); // v0.17.3
+			case "red_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.RED_ENERGEM); // v0.18.2
+			case "black_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.BLACK_ENERGEM); // v0.18.2
+			case "blue_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.BLUE_ENERGEM); // v0.18.2
+			case "green_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.GREEN_ENERGEM); // v0.18.2
+			case "pink_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.PINK_ENERGEM); // v0.18.2
 			default -> {
 				com.projecthero.mod.quirk.Quirk q = key.startsWith("quirk_") ? com.projecthero.mod.quirk.Quirk.byHeroKey(key) : null;
 				yield q != null && com.projecthero.mod.quirk.Quirks.holds(player, q);
@@ -357,7 +362,7 @@ public final class HeroTiers {
 					com.projecthero.mod.omnitrix.Omnitrix.revoke(player);
 				}
 			}
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				com.projecthero.mod.miraculous.Kwami k = com.projecthero.mod.miraculous.Kwami.byHeroKey(key);
 				if (k != null && com.projecthero.mod.miraculous.Miraculous.holds(player, k)) {
 					com.projecthero.mod.miraculous.Miraculous.revoke(player);

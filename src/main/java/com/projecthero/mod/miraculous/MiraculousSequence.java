@@ -74,6 +74,7 @@ public final class MiraculousSequence {
 			case MULLO -> com.projecthero.mod.miraculous.multimouse.MultimouseSequence.TIMELINE;
 			case POLLEN -> com.projecthero.mod.miraculous.queenbee.QueenBeeSequence.TIMELINE; // v0.17.2
 			case LONGG -> com.projecthero.mod.miraculous.ryuko.RyukoSequence.TIMELINE; // v0.17.3
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> null; // v0.18.2: the Rangers morph with the quick sequence
 		};
 	}
 

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:dino_temple",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 18082026,
+    "spacing": 40,
+    "separation": 12
+  }
+}

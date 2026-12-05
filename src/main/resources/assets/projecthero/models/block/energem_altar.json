@@ -1,0 +1,215 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"particle": "projecthero:block/energem_altar_side",
+		"side": "projecthero:block/energem_altar_side",
+		"top": "projecthero:block/energem_altar_top",
+		"bottom": "projecthero:block/energem_altar_bottom"
+	},
+	"elements": [
+		{
+			"from": [
+				1,
+				0,
+				1
+			],
+			"to": [
+				15,
+				4,
+				15
+			],
+			"faces": {
+				"down": {
+					"texture": "#bottom",
+					"uv": [
+						1,
+						1,
+						15,
+						15
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						1,
+						1,
+						15,
+						15
+					]
+				},
+				"north": {
+					"texture": "#side",
+					"uv": [
+						1,
+						12,
+						15,
+						16
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						1,
+						12,
+						15,
+						16
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						1,
+						12,
+						15,
+						16
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						1,
+						12,
+						15,
+						16
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				3,
+				4,
+				3
+			],
+			"to": [
+				13,
+				11,
+				13
+			],
+			"faces": {
+				"down": {
+					"texture": "#bottom",
+					"uv": [
+						3,
+						3,
+						13,
+						13
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						3,
+						3,
+						13,
+						13
+					]
+				},
+				"north": {
+					"texture": "#side",
+					"uv": [
+						3,
+						5,
+						13,
+						12
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						3,
+						5,
+						13,
+						12
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						3,
+						5,
+						13,
+						12
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						3,
+						5,
+						13,
+						12
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				2,
+				11,
+				2
+			],
+			"to": [
+				14,
+				14,
+				14
+			],
+			"faces": {
+				"down": {
+					"texture": "#bottom",
+					"uv": [
+						2,
+						2,
+						14,
+						14
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						2,
+						2,
+						14,
+						14
+					]
+				},
+				"north": {
+					"texture": "#side",
+					"uv": [
+						2,
+						0,
+						14,
+						3
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						2,
+						0,
+						14,
+						3
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						2,
+						0,
+						14,
+						3
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						2,
+						0,
+						14,
+						3
+					]
+				}
+			}
+		}
+	]
+}

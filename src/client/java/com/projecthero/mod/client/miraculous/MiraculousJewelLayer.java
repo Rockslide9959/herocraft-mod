@@ -75,6 +75,8 @@ public class MiraculousJewelLayer extends RenderLayer<AbstractClientPlayer, Play
 			case POLLEN -> com.projecthero.mod.client.miraculous.queenbee.QueenBeeRender.renderComb(pose, buffers, light, m.head, on);
 			// v0.17.3: the Dragon Choker at the throat
 			case LONGG -> com.projecthero.mod.client.miraculous.ryuko.RyukoRender.renderChoker(pose, buffers, light, m.body, on);
+			// v0.18.2: the Dino Com on the left wrist (detransformed; the suit paints its own Morpher)
+			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> com.projecthero.mod.client.dinocharge.RangerRender.renderDinoCom(pose, buffers, light, m.leftArm, k, on);
 			case MULLO -> {
 				if (com.projecthero.mod.client.miraculous.multimouse.MultimouseRender.cover(player, partialTick) < 0.5f) {
 					com.projecthero.mod.client.miraculous.multimouse.MultimouseRender.renderPendant(pose, buffers, light, m.body);

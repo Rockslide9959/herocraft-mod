@@ -178,6 +178,10 @@ public final class MiraculousHud {
 			noteColour = VanillaHud.GREEN;
 		} else if (!on && s.kwamiHidden) {
 			note = Component.translatable("hud.projecthero.miraculous.hidden", Component.translatable("entity.projecthero.kwami." + k.id));
+		} else if (s.hungry && k.ranger()) {
+			// v0.18.2: a Ranger's Dino Charger recharges by itself (90 s), no food
+			note = Component.translatable("hud.projecthero.dinocharge.recharging", com.projecthero.mod.dinocharge.DinoCharge.rechargeSecondsLeft(mc.player));
+			noteColour = VanillaHud.GOLD;
 		} else if (s.hungry) {
 			note = Component.translatable("hud.projecthero.miraculous.hungry." + k.id);
 			noteColour = VanillaHud.GOLD;
@@ -186,6 +190,18 @@ public final class MiraculousHud {
 		}
 		if (note != null) {
 			stack.wrapped(note, noteColour);
+		}
+		if (on && k.ranger()) {
+			// v0.18.2: Super Charge's time left and the Team Bond bonus
+			int superLeft = com.projecthero.mod.dinocharge.DinoCharge.superTicksLeft(mc.player);
+			if (superLeft > 0) {
+				stack.wrapped(Component.translatable("hud.projecthero.dinocharge.super", (superLeft + 19) / 20), VanillaHud.GOLD);
+			}
+			int bond = com.projecthero.mod.dinocharge.DinoCharge.bond(mc.player);
+			if (bond > 0) {
+				stack.wrapped(Component.translatable("hud.projecthero.dinocharge.bond", bond,
+						Math.round(bond * com.projecthero.mod.dinocharge.DinoCharge.BOND_STEP * 100)), VanillaHud.GREEN);
+			}
 		}
 
 		// v0.16.6: Left-Alt -> the shared move list, stacked above the whole HUD

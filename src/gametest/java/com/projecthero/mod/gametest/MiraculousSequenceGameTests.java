@@ -235,6 +235,9 @@ public class MiraculousSequenceGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(tl.cover(92f) - 0.84f) < 1.0e-4f && tl.cover(30f) == 0f && Math.abs(tl.spin(92f) - 720f) < 1.0e-3f
 				&& Math.abs(tl.lift(60f) - 1.0) < 1.0e-6, "the same reveal, twirl and lift");
 		for (Kwami k : Kwami.values()) {
+			if (k.ranger()) {
+				continue; // v0.18.2: the Rangers morph with the quick sequence
+			}
 			helper.assertTrue(MiraculousSequence.of(k) != null, k.id + " has a long transformation");
 		}
 		helper.succeed();

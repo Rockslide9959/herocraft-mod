@@ -27,7 +27,14 @@ public enum Kwami {
 	/** Queen Bee (v0.17.2): the Bee Comb, the spinning top, honeycomb. */
 	POLLEN("pollen", "queen_bee", "bee_comb", 0xFFF5C518),
 	/** Ryuko (v0.17.3): the Dragon Choker, the sword, cooked salmon. */
-	LONGG("longg", "ryuko", "dragon_choker", 0xFFD22A28);
+	LONGG("longg", "ryuko", "dragon_choker", 0xFFD22A28),
+	// v0.18.2: the five Dino Charge Rangers ride the Miraculous core -- the Energem is the jewel, no Kwami companion, a 90 s
+	// Charger recharge instead of food (see com.projecthero.mod.dinocharge.DinoCharge and docs/DINO_CHARGE_DESIGN.md)
+	RED_ENERGEM("red_energem", "red_ranger", "energem", 0xFFD8202A),
+	BLACK_ENERGEM("black_energem", "black_ranger", "energem", 0xFF3A3A40),
+	BLUE_ENERGEM("blue_energem", "blue_ranger", "energem", 0xFF2A62D8),
+	GREEN_ENERGEM("green_energem", "green_ranger", "energem", 0xFF2FAE3A),
+	PINK_ENERGEM("pink_energem", "pink_ranger", "energem", 0xFFE860A8);
 
 	/** The Kwami's own id ({@code tikki}): the entity variant, the state's {@code kwami} field, lang keys. */
 	public final String id;
@@ -43,6 +50,11 @@ public enum Kwami {
 		this.heroKey = heroKey;
 		this.jewel = jewel;
 		this.color = color;
+	}
+
+	/** v0.18.2: a Dino Charge Ranger (an Energem), not a Kwami: no companion entity, no food, no N. */
+	public boolean ranger() {
+		return "energem".equals(jewel);
 	}
 
 	public static @Nullable Kwami byId(String id) {
