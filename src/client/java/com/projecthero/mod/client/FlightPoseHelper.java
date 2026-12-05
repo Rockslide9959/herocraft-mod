@@ -179,6 +179,8 @@ public final class FlightPoseHelper {
 				|| com.projecthero.mod.doctorfate.DoctorFate.isFlying(player)
 				// v0.17.3: Vision's double-tap-Space flight
 				|| com.projecthero.mod.vision.Vision.isFlying(player)
+				// v0.18.2: Adam Warlock's double-tap-Space flight
+				|| com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(player)
 				// v0.17.5: Sentry's X flight
 				|| com.projecthero.mod.sentry.Sentry.selfFlying(player)
 				// v0.17.5 (user: tilt forward in flight): the Symbiote wings lean in like every other flight, arms at the sides

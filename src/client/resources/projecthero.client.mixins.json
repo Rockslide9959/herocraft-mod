@@ -339,6 +339,7 @@
 		"FateSightColorMixin",
 		"VisionPhaseClientMixin",
 		"VisionFirstPersonArmMixin",
+		"AdamWarlockFirstPersonArmMixin",
 		"SuitFirstPersonArmMixin",
 		"PowerArmourInputMixin",
 		"PowerArmourFirstPersonArmMixin",
