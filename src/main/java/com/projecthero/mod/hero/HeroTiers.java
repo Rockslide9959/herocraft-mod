@@ -74,6 +74,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.shazam.Shazam.hasPower(player) // v0.17.3: Shazam
 				|| com.projecthero.mod.doctorfate.DoctorFate.hasPower(player) // v0.17.3: Doctor Fate
 				|| com.projecthero.mod.vision.Vision.hasPower(player) // v0.17.3: Vision
+				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
@@ -135,6 +136,7 @@ public final class HeroTiers {
 			"shazam", // v0.17.3: Shazam
 			"doctor_fate", // v0.17.3: Doctor Fate
 			"vision", // v0.17.3: Vision
+			"adam_warlock", // v0.18.2: Adam Warlock
 			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
@@ -177,6 +179,7 @@ public final class HeroTiers {
 			case "shazam" -> com.projecthero.mod.shazam.Shazam.hasPower(player); // v0.17.3
 			case "doctor_fate" -> com.projecthero.mod.doctorfate.DoctorFate.hasPower(player); // v0.17.3
 			case "vision" -> com.projecthero.mod.vision.Vision.hasPower(player); // v0.17.3
+			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
@@ -342,6 +345,11 @@ public final class HeroTiers {
 			case "vision" -> { // v0.17.3
 				if (com.projecthero.mod.vision.Vision.hasPower(player)) {
 					com.projecthero.mod.vision.Vision.revoke(player);
+				}
+			}
+			case "adam_warlock" -> { // v0.18.2
+				if (com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
+					com.projecthero.mod.adamwarlock.AdamWarlock.revoke(player);
 				}
 			}
 			case "sentry" -> { // v0.17.5
@@ -706,6 +714,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("adam_warlock") && com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
+			return true; // v0.18.2
 		}
 		if (!excludeHeroKeys.contains("sentry") && com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 			return true; // v0.17.5

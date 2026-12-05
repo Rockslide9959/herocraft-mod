@@ -309,7 +309,7 @@ public final class HeroPackGuide {
 	}
 
 	public static int arthurChapterIndex() {
-		return spaceChapterIndex() + 1;
+		return adamWarlockChapterIndex() + 1; // after Adam Warlock (both v0.18.2)
 	}
 
 	/** Vision (v0.17.3). */
@@ -317,6 +317,16 @@ public final class HeroPackGuide {
 		return chapters().get(CH_VISION);
 	}
 
+
+	/** v0.18.2 Adam Warlock: the chapter's control rows {key, ability id}; each shows {@code projecthero.adam_warlock.ability.<id>} and its {@code .desc}. */
+	public static final String[][] ADAM_WARLOCK_CONTROLS = { { "2x Space", "flight" }, { "R", "quantum_blast" }, { "Hold Shift+R", "soul_beam" },
+			{ "G", "cosmic_strike" }, { "Shift+G", "transmutation" }, { "Z", "cosmic_nova" }, { "Shift+Z", "judgement" }, { "X", "quantum_step" },
+			{ "Shift+X", "quantum_portal" }, { "C", "telepathy" }, { "Shift+C", "soul_siphon" }, { "V", "awareness" }, { "Shift+V", "cocoon" } };
+
+	/** Adam Warlock (v0.18.2). */
+	public static Chapter adamWarlockChapter() {
+		return chapters().get(adamWarlockChapterIndex());
+	}
 	public static Chapter blackPantherChapter() {
 		return chapters().get(CH_BLACK_PANTHER);
 	}
@@ -2671,7 +2681,9 @@ public final class HeroPackGuide {
 		out.add(rebalanceChapter(out));
 		// v0.17.7: Space travel (spaceChapterIndex), after Rebalance so no index moves; filed under World. Phases 2/3 add to it.
 		out.add(spaceChapter());
-		// v0.18.2: Arthur Pendragon (arthurChapterIndex), after Space so no index moves; filed under Other Heroes
+		// v0.18.2: Adam Warlock (adamWarlockChapterIndex), after Space so no index moves; filed under Marvel
+		out.add(adamWarlockChapter(out));
+		// v0.18.2: Arthur Pendragon (arthurChapterIndex), after Adam Warlock so no index moves; filed under Other Heroes
 		out.add(arthurChapter(out));
 		return out;
 	}
@@ -2811,6 +2823,9 @@ public final class HeroPackGuide {
 			return "projecthero:space_helmet"; // v0.17.7
 		}
 		if (chapterIndex >= CH_QUIRK_BASE && chapterIndex < CH_VIPERION) { // only the Quirk chapters (v0.17.3: chapters added after them, like Shazam, crashed here)
+		if (chapterIndex == adamWarlockChapterIndex()) {
+			return "projecthero:sovereign_birthing_pod"; // v0.18.2
+		}
 			return "projecthero:quirk_serum_" + com.projecthero.mod.quirk.Quirk.values()[chapterIndex - CH_QUIRK_BASE].id;
 		}
 		return null;
@@ -2962,6 +2977,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
+		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2
 		link(marvel, "projecthero.guide.silver_surfer", CH_SILVER_SURFER); // v0.17.1
 
 		List<IndexEntry> dc = map.get(Category.DC);
@@ -3076,6 +3092,37 @@ public final class HeroPackGuide {
 		return rebalanceChapterIndex() + 1;
 	}
 
+
+	/** v0.18.2: Adam Warlock's chapter (right after Space). */
+	public static int adamWarlockChapterIndex() {
+		return spaceChapterIndex() + 1;
+	}
+
+	/** v0.18.2 Adam Warlock (docs/ADAM_WARLOCK_DESIGN.md): the story ("Him"), the bars, the cocoon, the controls. */
+	private static Chapter adamWarlockChapter(List<Chapter> built) {
+		return chapter("projecthero.guide.adam_warlock", lines -> {
+			lines.add(Component.translatable("projecthero.guide.adam_warlock.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.adam_warlock.body");
+			blank(lines);
+			for (String section : ADAM_WARLOCK_SECTIONS) {
+				head(lines, "projecthero.guide.adam_warlock." + section + "_head");
+				para(lines, "projecthero.guide.adam_warlock." + section + "_text");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.adam_warlock.controls");
+			for (String[] row : ADAM_WARLOCK_CONTROLS) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.adam_warlock.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.adam_warlock.ability." + row[1] + ".desc");
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.adam_warlock.commands");
+			para(lines, "projecthero.guide.adam_warlock.commands.body");
+		});
+	}
+
+	/** v0.18.2: Adam Warlock's sections, in order (each a {@code _head} and a {@code _text} key). */
+	public static final java.util.List<String> ADAM_WARLOCK_SECTIONS = java.util.List.of("him", "getting", "body", "energy", "strain", "cocoon");
 	/**
 	 * v0.17.7 space travel (docs/SPACE_DESIGN.md): how to get there, air and life support, gravity, the places and the new
 	 * items. Phase 2 (terrain, structures) and phase 3 (mobs, the Ares Colossus) add sections to {@link #SPACE_SECTIONS}.

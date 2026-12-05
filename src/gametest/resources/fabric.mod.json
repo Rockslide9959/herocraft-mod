@@ -335,6 +335,7 @@
       "com.projecthero.mod.gametest.DoctorFateGameTests",
       "com.projecthero.mod.gametest.DoctorFateHelmetGameTests",
       "com.projecthero.mod.gametest.VisionGameTests",
+      "com.projecthero.mod.gametest.AdamWarlockGameTests",
       "com.projecthero.mod.gametest.ArthurGameTests",
       "com.projecthero.mod.gametest.MiraculousCoreGameTests",
       "com.projecthero.mod.gametest.FrostGiantGameTests",

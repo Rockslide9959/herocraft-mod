@@ -1,0 +1,532 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.adamwarlock.AdamWarlock;
+import com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager;
+import com.projecthero.mod.adamwarlock.AdamWarlockFlight;
+import com.projecthero.mod.adamwarlock.AdamWarlockMoves;
+import com.projecthero.mod.adamwarlock.data.AdamWarlockState;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped): Vision on a wide (Steve, the local player) and a slim (Alex, a fake) wearer. Stills from four sides
+ * with the cape, the Human Hologram building / whole, Intangibility (half inside a wall), Diamond Density, the Mind Stone Beam,
+ * Unleashed, the Solar Lance, the HUD; films of the hologram, Phase Dash, the Density Dive (through a target, then a meteor drop) and
+ * flight. Enabled by run/adamwarlockshots.flag. Frames: run/screenshots/vis_*.
+ */
+public final class AdamWarlockHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static boolean walk;
+
+	/** Skins by player UUID (read by AdamWarlockHarnessSkinMixin). */
+	public static final Map<UUID, PlayerSkin> SKINS = new HashMap<>();
+	/** Camera: orbit round {@link #focus} (or the local player when null). */
+	public static volatile Float orbitYaw;
+	public static volatile Vec3 focus;
+	public static volatile float orbitHeight = 0.2f;
+	public static volatile float orbitRadius = 2.6f;
+	public static volatile float lookHeight = 1.0f;
+
+	private AdamWarlockHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("adamwarlockshots.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(AdamWarlockHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "aw-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static UUID uuidFor(String path) {
+		for (long i = 1; i < 20000; i++) {
+			UUID u = new UUID(0x5A5A0000L, i);
+			if (DefaultPlayerSkin.get(u).texture().getPath().contains(path)) {
+				return u;
+			}
+		}
+		throw new IllegalStateException("no uuid for " + path);
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<MinecraftServer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				try {
+					fn.accept(srv);
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] error: " + e);
+					e.printStackTrace();
+				}
+			});
+		}
+	}
+
+	private static ServerPlayer me(MinecraftServer srv) {
+		return srv.getPlayerList().getPlayer(Minecraft.getInstance().player.getUUID());
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(AdamWarlockHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			mc.options.fovEffectScale().set(0.0);
+			SKINS.put(mc.player.getUUID(), DefaultPlayerSkin.get(uuidFor("wide/steve")));
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			if (walk) {
+				mc.options.keyUp.setDown(true);
+			}
+			if (recording != null) {
+				Screenshot.grab(mc.gameDirectory, String.format("aw_%s_%03d.png", recording, recFrame++), mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[HARNESS] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("AW_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	private static void shot(int t, String name) {
+		at(t, () -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "aw_still_" + name + ".png",
+				Minecraft.getInstance().getMainRenderTarget(), c -> {
+				}));
+	}
+
+	private static void cam(int t, Vec3 at, Float yaw, float height, float radius, float look) {
+		at(t, () -> {
+			focus = at;
+			orbitYaw = yaw;
+			orbitHeight = height;
+			orbitRadius = radius;
+			lookHeight = look;
+		});
+	}
+
+	private static ServerPlayer fake(ServerLevel level, UUID id, String name, Vec3 at) {
+		GameProfile profile = new GameProfile(id, name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		level.getServer().getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.CREATIVE);
+		f.teleportTo(level, at.x, at.y, at.z, 0f, 0f);
+		return f;
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw) {
+		place(p, at, yaw, 0f);
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		p.yBodyRot = yaw;
+		p.yBodyRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static Mob target(ServerLevel level, Vec3 at) {
+		Mob m = EntityType.HUSK.create(level);
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+		m.setHealth(1000f);
+		level.addFreshEntity(m);
+		return m;
+	}
+
+	private static final double SPACING = 8.0;
+
+	private static void fill(ServerLevel level, Vec3 o, int x0, int x1, int y0, int y1, int z0, int z1,
+			net.minecraft.world.level.block.state.BlockState st) {
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					level.setBlockAndUpdate(BlockPos.containing(o.add(x, y, z)), st);
+				}
+			}
+		}
+	}
+
+	private static void use(Minecraft mc, String id) {
+		server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			AdamWarlock.clearCooldowns(p);
+			AdamWarlock.setEnergy(p, 100f);
+			System.out.println("[HARNESS] use " + id + " -> " + AdamWarlockMoves.use(p, id));
+		});
+	}
+
+	private static Mob[] husks = new Mob[4];
+
+	private static void script(Minecraft mc) {
+		UUID alex = uuidFor("slim/alex");
+		ServerPlayer[] fakes = new ServerPlayer[1];
+		origin = new Vec3(Math.floor(mc.player.getX()) + 0.5, mc.player.getY(), Math.floor(mc.player.getZ()) + 0.5);
+		at(5, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			ServerLevel level = p.serverLevel();
+			level.setDayTime(6000L);
+			level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
+			level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, srv);
+			level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, srv);
+			p.setGameMode(GameType.CREATIVE);
+			System.out.println("[HARNESS] me granted=" + AdamWarlock.grant(p));
+			fakes[0] = fake(level, alex, "Alex", origin.add(30, 0, 0));
+			System.out.println("[HARNESS] alex granted=" + AdamWarlock.grant(fakes[0]));
+		}));
+		at(60, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			place(p, origin, 0f);
+			place(fakes[0], origin.add(SPACING, 0, 0), 0f);
+			p.heal(100f);
+		}));
+		int t = 80;
+		String[] who = { "steve_wide", "alex_slim" };
+		String[] sides = { "front", "right", "back", "left" };
+		float[] yaws = { 0f, 270f, 180f, 90f };
+		for (int i = 0; i < 2; i++) {
+			for (int s = 0; s < 4; s++) {
+				final int fi = i;
+				cam(t, null, yaws[s], 0.3f, 2.4f, 1.0f);
+				at(t, () -> focus = origin.add(SPACING * fi, 0, 0));
+				if (i > 0) {
+					at(t + 1, () -> server(mc, srv -> place(fakes[0], origin.add(SPACING, 0, 0), 0f)));
+				}
+				shot(t + 6, who[i] + "_" + sides[s]);
+				t += 8;
+			}
+		}
+		at(t, () -> server(mc, srv -> {
+			place(me(srv), origin, 0f);
+			place(fakes[0], origin.add(1.6, 0, 0), 0f);
+		}));
+		cam(t, origin.add(0.8, 0, 0), 15f, 0.6f, 4.5f, 1.0f);
+		shot(t + 6, "pair_front");
+		at(t + 8, () -> orbitYaw = 200f);
+		shot(t + 14, "pair_back");
+		t += 20;
+		at(t, () -> server(mc, srv -> fakes[0].teleportTo(origin.x + 30, origin.y, origin.z)));
+
+		// ---- the birth cocoon: closes, holds, bursts open (film + stills)
+		cam(t, origin, 25f, 0.6f, 4.0f, 1.0f);
+		record(t + 2, "cocoon", 130);
+		at(t + 6, () -> server(mc, srv -> AdamWarlock.startCocoon(me(srv), AdamWarlockState.COCOON_BIRTH, 100)));
+		shot(t + 14, "cocoon_closing");
+		shot(t + 50, "cocoon_closed");
+		at(t + 52, () -> orbitYaw = 200f);
+		shot(t + 58, "cocoon_back");
+		at(t + 60, () -> orbitYaw = 25f);
+		shot(t + 108, "cocoon_open");
+		t += 140;
+
+		// ---- targets: a husk 8 blocks south
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (AdamWarlock.cocooned(p)) {
+				AdamWarlock.openCocoon(p);
+			}
+			husks[0] = target(p.serverLevel(), origin.add(0, 0, 8));
+			place(p, origin, 0f);
+		}));
+		// quantum blast (film)
+		cam(t + 2, origin.add(0, 0, 4), 270f, 0.8f, 6.5f, 1.2f);
+		record(t + 4, "blast", 24);
+		at(t + 6, () -> use(mc, AdamWarlockAbilityManager.BLAST));
+		shot(t + 8, "blast");
+		t += 30;
+		// soul gem beam
+		at(t, () -> server(mc, srv -> {
+			AdamWarlock.clearCooldowns(me(srv));
+			AdamWarlock.setEnergy(me(srv), 100f);
+			AdamWarlock.setStrain(me(srv), 0f);
+			AdamWarlockMoves.startHold(me(srv), AdamWarlockAbilityManager.BEAM);
+		}));
+		cam(t, origin.add(0, 0, 4), 270f, 0.8f, 6.5f, 1.2f);
+		shot(t + 10, "beam_side");
+		cam(t + 12, null, 160f, 0.6f, 3.0f, 1.5f);
+		shot(t + 18, "beam_behind");
+		cam(t + 20, null, 20f, 0.3f, 2.2f, 1.6f);
+		shot(t + 26, "beam_face");
+		at(t + 28, () -> server(mc, srv -> AdamWarlockMoves.release(me(srv), AdamWarlockAbilityManager.BEAM)));
+		t += 34;
+		// soul siphon, telepathy, cosmic strike (stills)
+		cam(t, origin.add(0, 0, 4), 270f, 0.8f, 6.5f, 1.2f);
+		at(t, () -> use(mc, AdamWarlockAbilityManager.SIPHON));
+		shot(t + 3, "soul_siphon");
+		at(t + 10, () -> use(mc, AdamWarlockAbilityManager.TELEPATHY));
+		shot(t + 13, "telepathy");
+		at(t + 20, () -> server(mc, srv -> place(me(srv), origin.add(0, 0, 5.5), 0f)));
+		cam(t + 20, origin.add(0, 0, 6.5), 270f, 0.6f, 5.0f, 1.2f);
+		at(t + 24, () -> use(mc, AdamWarlockAbilityManager.STRIKE));
+		shot(t + 26, "cosmic_strike");
+		t += 36;
+
+		// ---- cosmic nova (film) among three husks
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			ServerLevel level = p.serverLevel();
+			husks[0].discard();
+			husks[0] = target(level, origin.add(3, 0, 0));
+			husks[1] = target(level, origin.add(-3, 0, 1));
+			husks[2] = target(level, origin.add(0, 0, 3.5));
+			place(p, origin, 0f);
+		}));
+		cam(t + 2, origin, 30f, 2.5f, 9.0f, 1.0f);
+		record(t + 4, "nova", 30);
+		at(t + 8, () -> use(mc, AdamWarlockAbilityManager.NOVA));
+		shot(t + 10, "nova");
+		t += 40;
+
+		// ---- soul gem judgement (film)
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			ServerLevel level = p.serverLevel();
+			for (int i = 0; i < 3; i++) {
+				if (husks[i] != null) {
+					husks[i].discard();
+				}
+			}
+			husks[0] = target(level, origin.add(6, 0, 0));
+			husks[1] = target(level, origin.add(-5, 0, 3));
+			husks[2] = target(level, origin.add(1, 0, 7));
+			place(p, origin, 0f);
+			AdamWarlock.setStrain(p, 0f);
+		}));
+		cam(t + 2, origin, 40f, 4.0f, 12.0f, 1.0f);
+		record(t + 4, "judgement", 60);
+		at(t + 6, () -> use(mc, AdamWarlockAbilityManager.JUDGE));
+		shot(t + 26, "judgement_tethers");
+		shot(t + 50, "judgement_finish");
+		t += 70;
+
+		// ---- quantum portals: a husk walks into one and out the other (film)
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			for (int i = 0; i < 3; i++) {
+				if (husks[i] != null) {
+					husks[i].discard();
+				}
+			}
+			place(p, origin.add(-4, 0, 0), 0f);
+			AdamWarlockMoves.openPortals(p, origin.add(0, 0, 3), origin.add(0, 0, 12), 0f);
+		}));
+		cam(t + 2, origin.add(0, 0, 7.5), 270f, 1.5f, 11.0f, 1.2f);
+		shot(t + 10, "portals");
+		record(t + 12, "portal", 40);
+		at(t + 18, () -> server(mc, srv -> {
+			husks[0] = target(me(srv).serverLevel(), origin.add(0, 0, 1.8));
+			husks[0].setNoAi(false);
+			husks[0].setDeltaMovement(0, 0, 0.35);
+		}));
+		t += 56;
+
+		// ---- transmutation: a cobblestone wall turns to stone
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (husks[0] != null) {
+				husks[0].discard();
+			}
+			AdamWarlock.state(p);
+			fill(p.serverLevel(), origin, -1, 1, 0, 2, 5, 5, Blocks.COBBLESTONE.defaultBlockState());
+			place(p, origin, 0f, 15f);
+		}));
+		cam(t + 2, origin.add(0, 0, 4), 300f, 0.8f, 6.0f, 1.2f);
+		shot(t + 8, "transmute_before");
+		at(t + 10, () -> use(mc, AdamWarlockAbilityManager.TRANSMUTE));
+		shot(t + 14, "transmute_flash");
+		shot(t + 26, "transmute_after");
+		at(t + 28, () -> server(mc, srv -> fill(me(srv).serverLevel(), origin, -1, 1, 0, 2, 5, 5, Blocks.AIR.defaultBlockState())));
+		t += 32;
+
+		// ---- cosmic awareness + HUD (survival, Soul Strain up)
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			ServerLevel level = p.serverLevel();
+			husks[0] = target(level, origin.add(5, 0, 8));
+			husks[1] = target(level, origin.add(-6, 0, 10));
+			husks[2] = target(level, origin.add(2, 0, 14));
+			place(p, origin, 0f);
+			p.setGameMode(GameType.SURVIVAL);
+		}));
+		at(t + 2, () -> use(mc, AdamWarlockAbilityManager.AWARE));
+		at(t + 4, () -> {
+			mc.options.hideGui = false;
+			orbitYaw = 160f;
+			focus = null;
+			orbitHeight = 0.6f;
+			orbitRadius = 3.2f;
+		});
+		at(t + 5, () -> server(mc, srv -> {
+			AdamWarlock.setEnergy(me(srv), 72f);
+			AdamWarlock.setStrain(me(srv), 58f);
+		}));
+		shot(t + 12, "awareness_hud");
+		at(t + 13, () -> com.projecthero.mod.client.adamwarlock.AdamWarlockHud.forceShift = true);
+		shot(t + 16, "hud_shift");
+		at(t + 17, () -> {
+			com.projecthero.mod.client.adamwarlock.AdamWarlockHud.forceShift = false;
+			orbitYaw = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		shot(t + 24, "awareness_first_person");
+		at(t + 25, () -> server(mc, srv -> AdamWarlock.setStrain(me(srv), 92f)));
+		shot(t + 32, "magus_first_person");
+		at(t + 34, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		at(t + 34, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			p.setGameMode(GameType.CREATIVE);
+			AdamWarlock.setStrain(p, 0f);
+			for (int i = 0; i < 3; i++) {
+				husks[i].discard();
+			}
+		}));
+		t += 40;
+
+		// ---- quantum step (film)
+		at(t, () -> server(mc, srv -> place(me(srv), origin, 0f, 10f)));
+		cam(t + 2, origin.add(0, 0, 10), 270f, 1.2f, 14.0f, 1.0f);
+		record(t + 4, "quantum_step", 24);
+		at(t + 8, () -> use(mc, AdamWarlockAbilityManager.STEP));
+		t += 30;
+
+		// ---- flight (film)
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			place(p, origin.add(0, 5, 0), 0f);
+			AdamWarlockFlight.start(p);
+		}));
+		at(t + 4, () -> {
+			focus = null;
+			orbitYaw = 135f;
+			orbitHeight = 0.5f;
+			orbitRadius = 3.2f;
+		});
+		at(t + 20, () -> walk = true);
+		record(t + 6, "flight", 70);
+		at(t + 78, () -> {
+			walk = false;
+			mc.options.keyUp.setDown(false);
+		});
+		t += 84;
+		// first person: the suited arm
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			AdamWarlockFlight.stop(p);
+			place(p, origin.add(3, 0, 3), 0f, 20f);
+		}));
+		at(t + 4, () -> {
+			orbitYaw = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		shot(t + 12, "first_person");
+		at(t + 20, () -> {
+			System.out.println("[HARNESS] DONE");
+			Minecraft.getInstance().stop();
+		});
+	}
+}

@@ -82,6 +82,7 @@ public final class FlightTouchdown {
 		register("saiyan", com.projecthero.mod.saiyan.Saiyan::isFlying, com.projecthero.mod.saiyan.SaiyanFlight::stop);
 		register("starfire", com.projecthero.mod.starfire.Starfire::isFlying, com.projecthero.mod.starfire.StarfireFlight::stop);
 		register("vision", com.projecthero.mod.vision.Vision::isFlying, com.projecthero.mod.vision.VisionFlight::stop);
+		register("adam_warlock", com.projecthero.mod.adamwarlock.AdamWarlock::isFlying, com.projecthero.mod.adamwarlock.AdamWarlockFlight::stop); // v0.18.2
 		register("raven", p -> com.projecthero.mod.raven.Raven.isFlying(p) && !com.projecthero.mod.raven.Raven.meditating(p),
 				com.projecthero.mod.raven.RavenFlight::stop);
 		register("undead", com.projecthero.mod.undead.UndeadFlight::isFlying, com.projecthero.mod.undead.UndeadFlight::stop);
