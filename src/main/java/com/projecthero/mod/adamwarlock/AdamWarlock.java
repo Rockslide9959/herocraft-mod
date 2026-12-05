@@ -686,7 +686,11 @@ public final class AdamWarlock {
 			player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, false, false, true));
 			ServerLevel level = (ServerLevel) player.level();
 			Vec3 c = player.position().add(0, 1.2, 0);
-			level.sendParticles(dust(MAGUS, 1.0f), c.x, c.y, c.z, 6, 0.35, 0.6, 0.35, 0.0);
+			for (ServerPlayer viewer : level.players()) { // others only: up close they would block his own first-person view
+				if (viewer != player) {
+					level.sendParticles(viewer, dust(MAGUS, 1.0f), false, c.x, c.y, c.z, 6, 0.35, 0.6, 0.35, 0.0);
+				}
+			}
 		}
 	}
 }
