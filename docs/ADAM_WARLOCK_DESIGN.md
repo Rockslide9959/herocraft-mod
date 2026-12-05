@@ -74,9 +74,12 @@ logs -> stripped logs. Anything else is left alone. Obeys the mod's block-damage
 
 ## Look
 
-Procedural 64x64 suit (wide + slim) in the style of the other suits: gold skin, crimson suit with gold trim, gold belt, gold
-boots and gauntlets, a gold starburst on the chest, the green Soul Gem on the brow (glow layer), and a short crimson cape with
-gold lining on the shared `FlowingCapeLayer`. The cocoon is a golden egg drawn around the player (render layer), pulsing.
+User round 2 (2026-12-05): the suit is the user's PlanetMinecraft skin
+(https://www.planetminecraft.com/skin/adam-warlock-marvel-comics-6291996/, `scratchpad/adam_warlock/pmc_adam_warlock_skin.png`):
+black suit, red shoulders, gloves and boots, wide + slim (`make_adam_warlock_pmc.js`). The cape painted down its back is taken off
+the skin (back and sides repainted as the black suit) and drawn as the `FlowingCapeLayer` cloth cape instead. The head is the
+player's own, hair included, tinted slightly gold like Beast Boy's green (`AdamWarlockGoldTintLayer`), with the green Soul Gem on
+the brow (glow layer). The cocoon is a golden egg drawn around the player (render layer), pulsing.
 
 ## Not in this update (backlog)
 

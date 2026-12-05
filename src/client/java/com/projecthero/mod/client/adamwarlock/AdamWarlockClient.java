@@ -29,6 +29,7 @@ public final class AdamWarlockClient {
 	public static void initialize() {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
+				helper.register(new AdamWarlockGoldTintLayer(playerRenderer)); // his own head, tinted gold, under the suit
 				helper.register(new AdamWarlockSuitLayer(playerRenderer));
 				helper.register(new AdamWarlockCocoonLayer(playerRenderer));
 			}

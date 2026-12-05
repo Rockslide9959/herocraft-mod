@@ -1,3 +1,5 @@
+// SUPERSEDED for suit*.png, suit_glow*.png and cape.png by make_adam_warlock_pmc.js (the user's PlanetMinecraft skin): run this one
+// only for cocoon.png and the pod icon, then re-run make_adam_warlock_pmc.js.
 // v0.18.2 Adam Warlock: paints every texture of the power procedurally (no borrowed skin). Run from the repo root:
 //   node scratchpad/adam_warlock/make_adam_warlock_textures.js
 // Writes into src/main/resources/assets/projecthero/textures/:

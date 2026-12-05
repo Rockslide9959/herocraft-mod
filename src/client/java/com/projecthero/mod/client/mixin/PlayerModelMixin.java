@@ -74,7 +74,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			model.leftPants.visible = false;
 			model.rightPants.visible = false;
 			// v0.17.3 tester round: Black Panther unmasked (Shift+N) -- the suit's head isn't drawn, so the wearer's hat / hair shows
-			if (com.projecthero.mod.client.blackpanther.BlackPantherRender.showsWearerHat(player)) {
+			if (com.projecthero.mod.client.blackpanther.BlackPantherRender.showsWearerHat(player)
+					|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.showsWearerHat(player)) { // v0.18.2: his own (gold-tinted) hair
 				model.hat.visible = true;
 			}
 			return;

@@ -9,7 +9,10 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.resources.ResourceLocation;
 
-/** v0.18.2 Adam Warlock: a crimson cape with a gold edge and lining on the shared {@link FlowingCapeLayer} cloth (hidden in the cocoon). */
+/**
+ * v0.18.2 Adam Warlock: the red cape painted down the back of the user's PlanetMinecraft skin, moved onto the shared {@link FlowingCapeLayer}
+ * cloth (texture from {@code scratchpad/adam_warlock/make_adam_warlock_pmc.js}; hidden in the cocoon).
+ */
 public class AdamWarlockCapeLayer extends FlowingCapeLayer {
 	private static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/adam_warlock/cape.png");
 

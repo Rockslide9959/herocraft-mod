@@ -307,6 +307,22 @@ public final class AdamWarlockHarness {
 		at(t + 8, () -> orbitYaw = 200f);
 		shot(t + 14, "pair_back");
 		t += 20;
+		if (Files.exists(Path.of("awlook.flag"))) { // the look only: turntables, a close face, first person
+			cam(t, origin, 0f, 0.15f, 1.3f, 1.55f);
+			at(t, () -> server(mc, srv -> place(me(srv), origin, 0f)));
+			shot(t + 6, "face_close");
+			at(t + 8, () -> {
+				orbitYaw = null;
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+			});
+			at(t + 9, () -> server(mc, srv -> place(me(srv), origin, 0f, 20f)));
+			shot(t + 16, "first_person");
+			at(t + 20, () -> {
+				System.out.println("[HARNESS] DONE");
+				Minecraft.getInstance().stop();
+			});
+			return;
+		}
 		at(t, () -> server(mc, srv -> fakes[0].teleportTo(origin.x + 30, origin.y, origin.z)));
 
 		// ---- the birth cocoon: closes, holds, bursts open (film + stills)

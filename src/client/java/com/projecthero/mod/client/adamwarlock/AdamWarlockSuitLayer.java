@@ -23,10 +23,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.2 Adam Warlock's look on every player with the power (the state is synced, so every viewer sees it): a procedural suit
- * ({@code scratchpad/adam_warlock/make_adam_warlock_textures.js}) drawn as a second skin a hair over the wearer's, wide or slim to match
- * their model: gold skin and hair, the crimson suit with gold piping, belt, gauntlets and boots, the starburst on the chest. The Soul
- * Gem on his brow and his eyes glow ({@code suit_glow.png}); the gem burns brighter while a Soul Gem move runs. As the Soul Strain
+ * v0.18.2 Adam Warlock's look on every player with the power (the state is synced, so every viewer sees it): the user's PlanetMinecraft
+ * skin (planetminecraft.com/skin/adam-warlock-marvel-comics-6291996, made into textures by {@code scratchpad/adam_warlock/make_adam_warlock_pmc.js})
+ * drawn as a second skin a hair over the wearer's, wide or slim to match their model: the black suit with red shoulders, gloves and
+ * boots. Its painted cape is the cloth {@link AdamWarlockCapeLayer} instead. The head is the wearer's own, hair included, tinted gold
+ * ({@link AdamWarlockGoldTintLayer}), with the Soul Gem on his brow glowing ({@code suit_glow.png}); it burns brighter while a Soul Gem move runs. As the Soul Strain
  * nears the Magus (85+) the whole suit darkens toward violet. The wearer's outer layer is hidden while it shows
  * ({@link #hidesSkinOverlay}); the cape is {@link AdamWarlockCapeLayer}, the cocoon {@link AdamWarlockCocoonLayer}.
  */
@@ -113,8 +114,13 @@ public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, Play
 		a.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, tint(player));
 	}
 
-	/** From {@code PlayerModelMixin}: while the suit shows, the wearer's whole outer layer is hidden (the suit's head is his). */
+	/** From {@code PlayerModelMixin}: while the suit shows, the wearer's jacket, sleeves and trousers are hidden (his hair is kept: {@link #showsWearerHat}). */
 	public static boolean hidesSkinOverlay(Player player) {
+		return suitShows(player);
+	}
+
+	/** The suit has no head of its own (only the Soul Gem), so the wearer's hat layer -- his hair -- stays. */
+	public static boolean showsWearerHat(Player player) {
 		return suitShows(player);
 	}
 }
