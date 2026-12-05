@@ -54,6 +54,30 @@ Solo hobby project. The user plays and tests in a CurseForge modpack, not in thi
 - Gametest gotchas: `EMPTY_STRUCTURE` is 8x8 and walled by barriers. Other tests can leave the world on Hard,
   so assert on ratios for mob hits.
 
+## Sessions and questions (desktop app)
+
+- **The main chat is the coordinator.** Send every build item to its own session (`start_session`, in a worktree)
+  so the user can keep talking while work runs. No building, compiling or test clients in the main chat.
+- **Start a session for every listed item at once.** No cap and no queue: everything gets worked on in parallel.
+  The one exception is items that touch the same files. Those go to one session together, never to two sessions side by side.
+- **Every session in an update uses the version the user named.** Sessions don't bump past it on their own.
+- **Full briefs:** the item, the user's answers, the files and `docs/` notes to read, the CLAUDE.md rules that
+  matter for it, and the "done" checklist below. Each session merges, pushes and copies to the modpack itself.
+- **Check before reporting.** When a session reports back, look at its diff or result, then tell the user in one
+  line what's in and what's left. On "status", reply with a short table: item, session, state, in modpack yes/no.
+- New requests while sessions run go to a new session (or the queue), or to the session that already has the context.
+- **Questions are clickable buttons** (AskUserQuestion / the wrap-up box), each with a recommended answer first.
+  - Before starting: one round with everything needed. Only ask about things that change how it plays or looks.
+  - After every reply: 1–3 short button questions that would help (a pick the user might want differently,
+    a blocker, an idea). Skip them if nothing useful comes to mind; no filler questions. Don't stop work waiting.
+    Keep going on the recommended pick and switch if the user disagrees.
+- **An item is done when** it follows these rules; every menu, HUD, tooltip and Guidebook page it touches is
+  updated; it's merged, pushed and CI is running; it's tested in a client, with screenshots or an MP4 plus a frame
+  sheet sent; it's in the test modpack and Drive; and the user has been told (with a phone notification).
+- **"I'm playing"** means no test clients from any session. Stay code-only and film later.
+- **End of update:** one summary covering what's in, the choices made, what wasn't tested in-game, known issues,
+  and ideas worth adding to `docs/IDEAS_BACKLOG.md`.
+
 ## Workflow rules
 
 - **Bump `version=` on every change meant for the user's game.** The next version is the one after the newest
