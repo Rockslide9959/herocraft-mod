@@ -47,6 +47,9 @@ public final class StandFx {
 			case StandFxPayload.AURA -> 14;
 			case StandFxPayload.RISE -> 10;
 			case StandFxPayload.BEARING -> 4;
+			case StandFxPayload.ROAD_ROLLER -> Math.max(4, (int) p.size()) + 6;
+			case StandFxPayload.CLOCK -> 22;
+			case StandFxPayload.WORMHOLE -> 16;
 			default -> 26;
 		};
 		if (ACTIVE.size() > 96) {
@@ -137,11 +140,75 @@ public final class StandFx {
 						soft(vc, m, f.at.add(0, 1.2, 0), camLeft, camUp, 2.2f * (0.6f + t), fade * 0.5f);
 					}
 				}
+				case StandFxPayload.ROAD_ROLLER -> roller(vc, m, f, now);
+				case StandFxPayload.CLOCK -> {
+					Vec3 up = new Vec3(0, 1, 0);
+					Vec3 g = f.at.add(0, 0.1, 0);
+					float r = s * (1f + 10f * ease(t));
+					ring(vc, m, g, up, r, 0.25f * fade + 0.04f, PALE, fade);
+					ring(vc, m, g, up, r * 0.6f, 0.12f * fade + 0.02f, CORE, fade * 0.7f);
+					for (int i = 0; i < 12; i++) {
+						double a = i * Math.PI / 6 + t * 1.2;
+						Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
+						beam(vc, m, g.add(d.scale(r * 0.82)), g.add(d.scale(r * (i % 3 == 0 ? 1.0 : 0.92))), cam, 0.06f, fade);
+					}
+				}
+				case StandFxPayload.WORMHOLE -> {
+					Vec3 n = facing(f.dir, cam, f.at);
+					float a = Mth.sin(t * Mth.PI);
+					disc(vc, m, f.at, n, s * 0.9f * a, 0x0A0612, a * 0.95f);
+					ring(vc, m, f.at, n, s * 0.9f * a, 0.12f, GOLD, a);
+					ring(vc, m, f.at, n, s * 0.55f * a, 0.05f, PINK, a * 0.8f);
+				}
 				default -> {
 				}
 			}
 		}
 		pose.popPose();
+	}
+
+	private static final int PALE = 0x9FE8F2;
+	private static final int GOLD = 0xF2C230;
+	private static final int PINK = 0xFF7FC8;
+	private static final int YELLOW = 0xF0C419;
+
+	/** A filled disc of radius {@code r} round {@code n} (Tusk's wormhole). */
+	private static void disc(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 n, float r, int colour, float a) {
+		Vec3 u = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize() : n.cross(new Vec3(1, 0, 0)).normalize();
+		Vec3 v = n.cross(u).normalize();
+		int seg = 24;
+		for (int i = 0; i < seg; i++) {
+			float a0 = i * Mth.TWO_PI / seg, a1 = (i + 1) * Mth.TWO_PI / seg;
+			Vec3 p0 = c.add(u.scale(Mth.cos(a0) * r)).add(v.scale(Mth.sin(a0) * r));
+			Vec3 p1 = c.add(u.scale(Mth.cos(a1) * r)).add(v.scale(Mth.sin(a1) * r));
+			quad(vc, m, c, colour, a, c, colour, a, p1, colour, a, p0, colour, a);
+			quad(vc, m, c, colour, a, p0, colour, a, p1, colour, a, c, colour, a);
+		}
+	}
+
+	/** Road Roller Da!: a yellow box (the roller) dropping from 14 blocks up onto the point over the effect's fall time. */
+	private static void roller(VertexConsumer vc, Matrix4f m, Fx f, float now) {
+		float fall = Math.max(4f, f.size);
+		float t = Mth.clamp((now - f.start) / fall, 0f, 1f);
+		double y = 14.0 * (1.0 - t * t);
+		float a = now - f.start > fall + 3 ? 0.5f : 1f;
+		Vec3 c = f.at.add(0, y, 0);
+		box(vc, m, c.add(-1.6, 0, -1.0), c.add(1.6, 1.9, 1.0), YELLOW, a);
+		box(vc, m, c.add(-1.7, 0.0, 1.0), c.add(1.7, 1.0, 1.4), 0x3A3A3A, a);
+	}
+
+	private static void box(VertexConsumer vc, Matrix4f m, Vec3 lo, Vec3 hi, int col, float a) {
+		double x0 = lo.x, y0 = lo.y, z0 = lo.z, x1 = hi.x, y1 = hi.y, z1 = hi.z;
+		Vec3[] p = { new Vec3(x0, y0, z0), new Vec3(x1, y0, z0), new Vec3(x1, y0, z1), new Vec3(x0, y0, z1), new Vec3(x0, y1, z0),
+				new Vec3(x1, y1, z0), new Vec3(x1, y1, z1), new Vec3(x0, y1, z1) };
+		int dark = ((col >> 17 & 0x7F) << 16) | ((col >> 9 & 0x7F) << 8) | (col >> 1 & 0x7F);
+		int[][] faces = { { 0, 1, 2, 3 }, { 7, 6, 5, 4 }, { 0, 4, 5, 1 }, { 2, 6, 7, 3 }, { 1, 5, 6, 2 }, { 3, 7, 4, 0 } };
+		for (int i = 0; i < faces.length; i++) {
+			int c = i == 1 ? col : dark;
+			int[] q = faces[i];
+			quad(vc, m, p[q[0]], c, a, p[q[1]], c, a, p[q[2]], c, a, p[q[3]], c, a);
+			quad(vc, m, p[q[3]], c, a, p[q[2]], c, a, p[q[1]], c, a, p[q[0]], c, a);
+		}
 	}
 
 	private static float ease(float t) {

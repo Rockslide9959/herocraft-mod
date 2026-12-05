@@ -23,6 +23,12 @@ public final class StandClient {
 
 	public static void initialize() {
 		HudRenderCallback.EVENT.register(StandHud::render);
+		// v0.18.2: Mandom and Ringo's watch ride the player model (MandomLayer / MandomRender)
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
+			if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
+				helper.register(new MandomLayer(pr));
+			}
+		});
 		// (after every entity is on screen: thinned out in third person, it must not hide the user it stands behind)
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StandRender::render);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StandFx::render);
@@ -52,6 +58,13 @@ public final class StandClient {
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.BALL_BEARING,
 				BallBearingRenderer::new);
+		// v0.18.2: DIO's knives, Tusk's nails and holes
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.THROWING_KNIFE,
+				StandProjectileRenderers.Knife::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.TUSK_NAIL,
+				StandProjectileRenderers.Nail::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.SPIN_HOLE,
+				StandProjectileRenderers.Hole::new);
 	}
 
 	/** Whether plain H belongs to the Stand for this player. */

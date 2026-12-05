@@ -76,6 +76,20 @@ public final class StandAbilityManager {
 			return;
 		}
 		boolean shift = player.isShiftKeyDown();
+		// v0.18.2: each Stand its own keys (The World on Star Platinum's engine; Tusk and Mandom their own)
+		StandType type = Stands.type(player);
+		if (type == StandType.THE_WORLD) {
+			TheWorld.handle(player, slot, pressed, shift);
+			return;
+		}
+		if (type == StandType.TUSK) {
+			Tusk.handle(player, slot, pressed, shift);
+			return;
+		}
+		if (type == StandType.MANDOM) {
+			Mandom.handle(player, slot, pressed, shift);
+			return;
+		}
 		switch (slot) {
 			case SLOT_1 -> {
 				if (!pressed) {
@@ -165,12 +179,48 @@ public final class StandAbilityManager {
 	}
 
 	public static int maxCooldown(String id) {
-		StandMove m = StandType.STAR_PLATINUM.move(id);
-		return m == null ? 0 : m.cooldown();
+		return maxCooldown(StandType.STAR_PLATINUM, id);
 	}
 
 	public static float cost(String id) {
-		StandMove m = StandType.STAR_PLATINUM.move(id);
+		return cost(StandType.STAR_PLATINUM, id);
+	}
+
+	// ---------------------------------------------------------------- v0.18.2: per Stand (HUD, menu)
+
+	/** {@code type}'s two moves on one key: [plain, shift]; "" where the key has none. */
+	public static String[] idsOf(StandType type, AbilitySlot slot) {
+		if (type == null || type == StandType.STAR_PLATINUM) {
+			return idsOf(slot);
+		}
+		int s = slot.ordinal() + 1;
+		StandMove plain = type.move(s, false);
+		StandMove shift = type.move(s, true);
+		return new String[] { plain == null ? "" : plain.id(), shift == null ? "" : shift.id() };
+	}
+
+	/** {@code type}'s hold move with its own cooldown on that key (R: the barrage), or null. */
+	public static String holdIdOf(StandType type, AbilitySlot slot) {
+		if (type == null || slot != AbilitySlot.SLOT_1) {
+			return null;
+		}
+		StandMove m = type.holdMove(1);
+		return m == null ? null : m.id();
+	}
+
+	public static int maxCooldown(StandType type, String id) {
+		StandMove m = (type == null ? StandType.STAR_PLATINUM : type).move(id);
+		return m == null ? 0 : m.cooldown();
+	}
+
+	public static float cost(StandType type, String id) {
+		StandMove m = (type == null ? StandType.STAR_PLATINUM : type).move(id);
 		return m == null ? 0f : m.cost();
+	}
+
+	/** The move's name key as {@code type} calls it (The World's MUDA names for the shared moves). */
+	public static String nameKey(StandType type, String id) {
+		StandMove m = (type == null ? StandType.STAR_PLATINUM : type).move(id);
+		return m == null ? "projecthero.stand.move." + id : m.nameKey();
 	}
 }

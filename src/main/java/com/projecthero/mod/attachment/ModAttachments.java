@@ -1296,6 +1296,13 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.stand.data.StandPoseState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/**
+	 * v0.18.2 Tusk: the player is Johnny Joestar -- crippled, so on foot he crawls (the 0.6-block crawl pose, slow). Synced to
+	 * everyone (the crawl is a real body, not a Stand effect) so every client draws it and the pose mixin agrees on both sides.
+	 */
+	public static final AttachmentType<Boolean> TUSK_CRIPPLED = AttachmentRegistry.create(ProjectHeroMod.id("tusk_crippled"),
+			builder -> builder.initializer(() -> false).syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
+
 	private ModAttachments() {
 	}
 
