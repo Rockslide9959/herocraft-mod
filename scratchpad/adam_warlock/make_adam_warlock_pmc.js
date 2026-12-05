@@ -4,7 +4,7 @@
 //  - suit.png / suit_slim.png: the skin's body, arms and legs. The head is left empty (the wearer's own head shows, tinted gold)
 //    except the Soul Gem on the brow (hat layer). The cape painted down the back is taken off: the body and leg backs become the
 //    black suit (the front, mirrored), the body / leg sides continue the front's edge colours, the back overlays are cleared.
-//  - suit_glow*.png: the Soul Gem only.
+//  - suit_glow*.png: the Soul Gem only (2x1, user round 3).
 //  - cape.png (64x48, FlowingCapeLayer: outside left half, lining right half): the painted cape (body back over the leg backs, 8x24)
 //    scaled up, the lining a darker copy.
 'use strict';
@@ -24,15 +24,14 @@ class Img {
 const skin = new Img(64, 64, src.px);
 const isGold = (c) => c[3] > 0 && c[0] > 150 && c[1] > 90 && c[2] < 90 && c[1] > c[0] * 0.45 && !(c[0] > 180 && c[1] < 60);
 
-const GEM_HI = [150, 255, 170, 255], GEM = [60, 227, 106, 255], GEM_LO = [20, 150, 60, 255], GEM_RIM = [201, 150, 30, 255];
+const GEM_HI = [150, 255, 170, 255], GEM = [60, 227, 106, 255];
 
 function wide() {
 	const img = new Img(64, 64, skin.px);
 	// the head: the wearer's own (tinted gold in game); only the Soul Gem on the brow, on the hat layer (front face 40..47 x 8..15)
 	img.clear(0, 0, 32, 16);
 	img.clear(32, 0, 32, 16);
-	img.set(43, 9, GEM_HI); img.set(44, 9, GEM); img.set(43, 10, GEM); img.set(44, 10, GEM_LO);
-	img.set(42, 10, GEM_RIM); img.set(45, 10, GEM_RIM);
+	img.set(43, 10, GEM_HI); img.set(44, 10, GEM); // user: a bit smaller, nothing beside it
 	// the body back: the front mirrored, its gold neck pixels filled from the row below
 	for (let y = 0; y < 12; y++) for (let x = 0; x < 8; x++) {
 		let yy = y, c = skin.get(20 + (7 - x), 20 + yy);
@@ -94,7 +93,7 @@ function slim(w) {
 
 function glow() {
 	const img = new Img(64, 64);
-	img.set(43, 9, GEM_HI); img.set(44, 9, GEM); img.set(43, 10, GEM); img.set(44, 10, GEM_LO);
+	img.set(43, 10, GEM_HI); img.set(44, 10, GEM);
 	return img;
 }
 
@@ -109,6 +108,10 @@ function cape() {
 	}
 	// any hole (an unpainted pixel) takes the pixel above
 	for (let y = 0; y < 24; y++) for (let x = 0; x < 8; x++) if (!flat.get(x, y)[3]) flat.set(x, y, y > 0 ? flat.get(x, y - 1) : [180, 0, 0, 255]);
+	// user: "remove those 2 dark spots from the cape": the darker blotches down the middle (above the hem) become the cape's mid red
+	let mid = null;
+	for (let y = 0; y < 23 && !mid; y++) for (let x = 2; x <= 5; x++) { const c = flat.get(x, y); if (c[0] > 215 && c[0] < 245) { mid = c; break; } }
+	for (let y = 0; y < 23; y++) for (let x = 2; x <= 5; x++) if (mid && flat.get(x, y)[0] < 200) flat.set(x, y, mid);
 	const img = new Img(64, 48);
 	for (let y = 0; y < 48; y++) for (let x = 0; x < 32; x++) {
 		const c = flat.get(x >> 2, y >> 1);
