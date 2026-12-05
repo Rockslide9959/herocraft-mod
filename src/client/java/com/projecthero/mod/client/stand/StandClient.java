@@ -52,6 +52,13 @@ public final class StandClient {
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.BALL_BEARING,
 				BallBearingRenderer::new);
+		// v0.18.2: DIO's knives, Tusk's nails and holes
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.THROWING_KNIFE,
+				StandProjectileRenderers.Knife::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.TUSK_NAIL,
+				StandProjectileRenderers.Nail::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.SPIN_HOLE,
+				StandProjectileRenderers.Hole::new);
 	}
 
 	/** Whether plain H belongs to the Stand for this player. */

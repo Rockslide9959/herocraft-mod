@@ -26,6 +26,12 @@ public record StandFxPayload(int kind, double x, double y, double z, double dx, 
 	public static final int WORLD = 5;
 	/** A flicked ball bearing: a steel ball flying from the point to {@code (dx, dy, dz)}. */
 	public static final int BEARING = 6;
+	/** v0.18.2 Road Roller Da!: a yellow road roller falling onto the point over {@code size} ticks. */
+	public static final int ROAD_ROLLER = 7;
+	/** v0.18.2 Mandom's rewind: a pale clock-face ripple (rings and twelve ticks) widening from the point. */
+	public static final int CLOCK = 8;
+	/** v0.18.2 Tusk Act 3: a spinning dark hole with a gold rim, facing {@code (dx, dy, dz)}. */
+	public static final int WORMHOLE = 9;
 
 	public static final CustomPacketPayload.Type<StandFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("stand_fx"));
 

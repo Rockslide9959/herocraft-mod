@@ -10,7 +10,10 @@ import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.stand.StandAbilityManager;
 import com.projecthero.mod.stand.StandConfig;
+import com.projecthero.mod.stand.Mandom;
+import com.projecthero.mod.stand.StandType;
 import com.projecthero.mod.stand.Stands;
+import com.projecthero.mod.stand.Tusk;
 import com.projecthero.mod.stand.data.StandState;
 
 import net.minecraft.client.DeltaTracker;
@@ -71,50 +74,84 @@ public final class StandHud {
 			bottom = g.guiHeight() - 41;
 		}
 		int y0 = bottom - VanillaHud.HEIGHT;
-		keys(g, p, s, now, x0, y0);
+		StandType type = Stands.type(p);
+		keys(g, p, s, type, now, x0, y0);
 		int by = y0 - 8;
-		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.stand.stamina"), s.stamina / StandConfig.STAMINA_MAX, STAMINA,
-				String.valueOf(Math.round(s.stamina)), VanillaHud.WHITE);
+		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.stand.stamina"), s.stamina / StandConfig.STAMINA_MAX,
+				type == null ? STAMINA : type.colour(), String.valueOf(Math.round(s.stamina)), VanillaHud.WHITE);
+		// v0.18.2: Tusk's Act and XP and its nails; Mandom's cylinder
+		if (type == StandType.TUSK) {
+			int act = s.tuskAct, open = Tusk.unlocked(s.tuskXp);
+			int next = open >= 4 ? 0 : Tusk.xpFor(open + 1);
+			float frac = open >= 4 ? 1f : (s.tuskXp - Tusk.xpFor(open)) / (float) Math.max(1, next - Tusk.xpFor(open));
+			by -= 12;
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.act", act, open), frac, 0xF2C230,
+					open >= 4 ? Component.translatable("hud.projecthero.tusk.max").getString() : s.tuskXp + "/" + next, VanillaHud.WHITE);
+			by -= 12;
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.nails"), s.nails / (float) Tusk.NAILS, 0xFF7FC8,
+					String.valueOf(s.nails), VanillaHud.WHITE);
+		} else if (type == StandType.MANDOM) {
+			boolean reloading = s.reloadUntil > now;
+			by -= 12;
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.mandom.rounds"), s.rounds / (float) Mandom.ROUNDS, 0xC8B08A,
+					reloading ? Component.translatable("hud.projecthero.mandom.reloading").getString() : s.rounds + "/" + Mandom.ROUNDS,
+					reloading ? VanillaHud.GREY : VanillaHud.WHITE);
+		}
 		int top = by - 4;
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : SLOTS) {
-				String[] ids = StandAbilityManager.idsOf(slot);
-				if (ids.length > 0) {
+				String[] ids = StandAbilityManager.idsOf(type, slot);
+				if (ids.length > 0 && !(ids[0].isEmpty() && ids[1].isEmpty())) {
 					// v0.17.3: R carries two moves: "Platinum Smash / hold: ORA Barrage"
-					Component plain = slot == AbilitySlot.SLOT_1
-							? Component.translatable("hud.projecthero.stand.tap_hold", Component.translatable("projecthero.stand.move." + ids[0]),
-									Component.translatable("projecthero.stand.move." + com.projecthero.mod.stand.StandMove.ORA_BARRAGE))
-							: Component.translatable("projecthero.stand.move." + ids[0]);
+					String hold = StandAbilityManager.holdIdOf(type, slot);
+					Component plain = ids[0].isEmpty() ? Component.literal("-")
+							: hold != null
+									? Component.translatable("hud.projecthero.stand.tap_hold", Component.translatable(StandAbilityManager.nameKey(type, ids[0])),
+											Component.translatable(StandAbilityManager.nameKey(type, hold)))
+									: Component.translatable(StandAbilityManager.nameKey(type, ids[0]));
 					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
-							ids.length > 1 ? Component.translatable("projecthero.stand.move." + ids[1]) : null));
+							ids.length > 1 && !ids[1].isEmpty() ? Component.translatable(StandAbilityManager.nameKey(type, ids[1])) : null));
 				}
 			}
 			MoveListOverlay.draw(g, x0 + WIDTH, top, rows);
 		}
 	}
 
-	private static void keys(GuiGraphics g, LocalPlayer p, StandState s, long now, int x0, int y0) {
+	private static void keys(GuiGraphics g, LocalPlayer p, StandState s, StandType type, long now, int x0, int y0) {
 		boolean shift = forceShift || p.isShiftKeyDown();
 		VanillaHud.strip(g, x0, y0, SLOTS.length);
 		for (int i = 0; i < SLOTS.length; i++) {
 			AbilitySlot slot = SLOTS[i];
-			String[] ids = StandAbilityManager.idsOf(slot);
+			String[] ids = StandAbilityManager.idsOf(type, slot);
 			// v0.17.5 split cooldowns: the plain view shows the tap's cooldown, or the hold's (R: the barrage) when only it is cooling
-			String hold = StandAbilityManager.holdIdOf(slot);
+			String hold = StandAbilityManager.holdIdOf(type, slot);
 			String plain = hold != null && Stands.cooldownRemaining(p, ids[0]) <= 0 && Stands.cooldownRemaining(p, hold) > 0 ? hold : ids[0];
 			String shown = shift ? ids[1] : plain, other = shift ? plain : ids[1];
 			int cd = Stands.cooldownRemaining(p, shown);
-			float frac = Math.min(1f, cd / (float) Math.max(1, StandAbilityManager.maxCooldown(shown)));
-			float otherFrac = Math.min(1f, Stands.cooldownRemaining(p, other) / (float) Math.max(1, StandAbilityManager.maxCooldown(other)));
-			boolean active = (slot == AbilitySlot.SLOT_1 && (s.rushing || s.smashStep > 0))
+			float frac = shown.isEmpty() ? 0f : Math.min(1f, cd / (float) Math.max(1, StandAbilityManager.maxCooldown(type, shown)));
+			float otherFrac = other.isEmpty() ? 0f
+					: Math.min(1f, Stands.cooldownRemaining(p, other) / (float) Math.max(1, StandAbilityManager.maxCooldown(type, other)));
+			boolean usable = !shown.isEmpty() && (type != StandType.TUSK || tuskUsable(p, s, shown));
+			boolean humanoid = type == null || type.humanoid();
+			boolean active = !humanoid ? (type == StandType.MANDOM && slot == AbilitySlot.SLOT_1 && s.fanLeft > 0)
+					: (slot == AbilitySlot.SLOT_1 && (s.rushing || s.smashStep > 0))
 					|| (slot == AbilitySlot.SLOT_2 && s.chaseStart != 0L)
 					|| (slot == AbilitySlot.SLOT_3 && (s.leapRebounds >= 0 || s.dashUntil > now))
 					|| (slot == AbilitySlot.SLOT_4 && (s.chargeStart != 0L || com.projecthero.mod.client.stand.TimeStopClient.casterIsLocal()))
 					|| (slot == AbilitySlot.SLOT_5 && (s.guarding || s.grabbedEntity != -1))
 					|| (slot == AbilitySlot.SLOT_6 && s.inhaleUntil > now);
-			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), true, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
+			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
 		}
+	}
+
+	/** Tusk: a move of a locked Act (or Act 4 off horseback) draws greyed. */
+	private static boolean tuskUsable(LocalPlayer p, StandState s, String id) {
+		int act = Tusk.actOf(id);
+		if (act > Tusk.unlocked(s.tuskXp)) {
+			return false;
+		}
+		return act != 4 || p.getVehicle() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse;
 	}
 
 	private static String keyLabel(AbilitySlot slot) {

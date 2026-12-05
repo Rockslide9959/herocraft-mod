@@ -2102,6 +2102,34 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.stand.move." + row[1] + ".desc");
 			}
 			blank(lines);
+			// v0.18.2: The World, Tusk and Mandom -- what each is, its extra rules, then its keys (straight from its move list)
+			for (com.projecthero.mod.stand.StandType st : new com.projecthero.mod.stand.StandType[] { com.projecthero.mod.stand.StandType.THE_WORLD,
+					com.projecthero.mod.stand.StandType.TUSK, com.projecthero.mod.stand.StandType.MANDOM }) {
+				String g = "projecthero.guide.stand." + st.id();
+				head(lines, g);
+				para(lines, g + ".body");
+				String[] extra = st == com.projecthero.mod.stand.StandType.TUSK ? new String[] { "acts", "crippled" }
+						: st == com.projecthero.mod.stand.StandType.MANDOM ? new String[] { "rewind" } : new String[] { "time_stop" };
+				for (String e : extra) {
+					lines.add(Component.translatable(g + "." + e).withStyle(ChatFormatting.YELLOW));
+					para(lines, g + "." + e + ".body");
+				}
+				for (com.projecthero.mod.stand.StandMove m : st.moves()) {
+					String k = switch (m.slot()) {
+						case 1 -> "R";
+						case 2 -> "G";
+						case 3 -> "X";
+						case 4 -> "Z";
+						case 5 -> "V";
+						default -> "C";
+					};
+					k = m.shift() ? "Shift+" + k : m.held() && m.slot() == 1 ? "Hold " + k : k;
+					lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
+							.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
+					para(lines, m.descKey());
+				}
+				blank(lines);
+			}
 			head(lines, "projecthero.guide.stand.commands");
 			para(lines, "projecthero.guide.stand.commands.body");
 		}));

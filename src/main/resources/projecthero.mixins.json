@@ -140,6 +140,7 @@
 		"SpeedsterStepUpMixin",
 		"SuperSpeedPhasePoseMixin",
 		"ViperionDashPoseMixin",
+		"TuskCrawlPoseMixin",
 		"UndeadCrawlPoseMixin",
 		"UndeadFlightKickMixin",
 		"UndeadShoulderSwordMixin",

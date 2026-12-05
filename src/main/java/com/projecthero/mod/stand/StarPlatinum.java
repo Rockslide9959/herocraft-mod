@@ -220,7 +220,7 @@ public final class StarPlatinum {
 	// ---------------------------------------------------------------- shared start
 
 	/** Cooldown, Stamina, then the Stand comes out if it was away. False (with a message) if the move can't start. */
-	private static boolean begin(ServerPlayer p, String moveId, float cost) {
+	static boolean begin(ServerPlayer p, String moveId, float cost) {
 		if (Stands.state(p).chasing()) {
 			return false; // it is off chasing someone: nothing else until it is back
 		}
@@ -242,8 +242,9 @@ public final class StarPlatinum {
 		return (ServerLevel) p.level();
 	}
 
-	private static void fx(ServerPlayer p, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
-		Stands.sound(level(p), p.position().add(0, 1.0, 0), sound, volume, pitch);
+	static void fx(ServerPlayer p, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+		// v0.18.2: in the Stand's own voice (The World's MUDA for Star Platinum's ORA)
+		Stands.sound(level(p), p.position().add(0, 1.0, 0), StandSounds.of(Stands.type(p), sound), volume, pitch);
 	}
 
 	private static void anim(StandState n, int animId, long now) {
@@ -260,7 +261,9 @@ public final class StarPlatinum {
 	 */
 	public static InteractionResult onAttack(ServerPlayer p, Entity target) {
 		StandState s = Stands.state(p);
-		if (!s.isUser() || !s.summoned || s.chasing() || !p.getMainHandItem().isEmpty() || !(target instanceof LivingEntity le) || TimeStop.frozen(p)) {
+		StandType type = StandType.byId(s.standId);
+		if (!s.isUser() || type == null || !type.humanoid() || !s.summoned || s.chasing() || !p.getMainHandItem().isEmpty()
+				|| !(target instanceof LivingEntity le) || TimeStop.frozen(p)) {
 			return InteractionResult.PASS;
 		}
 		long now = p.level().getGameTime();
@@ -387,7 +390,8 @@ public final class StarPlatinum {
 
 	/** Cuts the ORA ORA ORA short for the Stand users who hear it (the barrage ended before the clip did). */
 	private static void stopBarrageSound(ServerPlayer p) {
-		var packet = new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(StandSounds.ORA_BARRAGE.getLocation(),
+		var packet = new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(
+				StandSounds.of(Stands.type(p), StandSounds.ORA_BARRAGE).getLocation(),
 				net.minecraft.sounds.SoundSource.PLAYERS);
 		double r2 = StandConfig.FX_RANGE * StandConfig.FX_RANGE;
 		for (ServerPlayer viewer : level(p).players()) {

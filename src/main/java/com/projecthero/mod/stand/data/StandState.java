@@ -90,6 +90,19 @@ public final class StandState {
 	/** v0.17.3 Stand Grab: combo punches landed on the held creature, and when the last one did. */
 	public int grabCombo;
 	public long grabComboAt;
+	/** v0.18.2 Tusk: XP from fighting (unlocks Acts 2-4), the Act shown now (1..4), nails left and when the next grows back. */
+	public int tuskXp;
+	public int tuskAct = 1;
+	public int nails = 10;
+	public long nailAt;
+	/** v0.18.2 Tusk: the Slow Dancer horse's UUID ("" = none yet); the Leap is in the air (no fall damage) since this game time (0 = not). */
+	public String horse = "";
+	public long tuskLeapAt;
+	/** v0.18.2 Mandom: revolver rounds left, the reload ends at this game time (0 = not reloading), Fan the Hammer shots still to fire. */
+	public int rounds = 6;
+	public long reloadUntil;
+	public int fanLeft;
+	public long fanAt;
 
 	public StandState() {
 		this("", false, 0f, new HashMap<>(), 0, 0L, 1, true, true, false, 0L, false, 0L, -1, 0);
@@ -135,6 +148,16 @@ public final class StandState {
 		n.regenSlowUntil = regenSlowUntil;
 		n.grabCombo = grabCombo;
 		n.grabComboAt = grabComboAt;
+		n.tuskXp = tuskXp;
+		n.tuskAct = tuskAct;
+		n.nails = nails;
+		n.nailAt = nailAt;
+		n.horse = horse;
+		n.tuskLeapAt = tuskLeapAt;
+		n.rounds = rounds;
+		n.reloadUntil = reloadUntil;
+		n.fanLeft = fanLeft;
+		n.fanAt = fanAt;
 		return n;
 	}
 
@@ -186,7 +209,7 @@ public final class StandState {
 		return s;
 	}));
 
-	public static final Codec<StandState> CODEC = RecordCodecBuilder.create(i -> i.group(
+	private static final MapCodec<StandState> EVEN_MORE = RecordCodecBuilder.mapCodec(i -> i.group(
 			MORE.forGetter(s -> s),
 			Codec.INT.optionalFieldOf("smash_step", 0).forGetter(s -> s.smashStep),
 			Codec.LONG.optionalFieldOf("smash_at", 0L).forGetter(s -> s.smashAt),
@@ -207,6 +230,33 @@ public final class StandState {
 		s.regenSlowUntil = regenSlow;
 		s.grabCombo = grabCombo;
 		s.grabComboAt = grabComboAt;
+		return s;
+	}));
+
+	/** v0.18.2: Tusk's and Mandom's fields. */
+	public static final Codec<StandState> CODEC = RecordCodecBuilder.create(i -> i.group(
+			EVEN_MORE.forGetter(s -> s),
+			Codec.INT.optionalFieldOf("tusk_xp", 0).forGetter(s -> s.tuskXp),
+			Codec.INT.optionalFieldOf("tusk_act", 1).forGetter(s -> s.tuskAct),
+			Codec.INT.optionalFieldOf("nails", 10).forGetter(s -> s.nails),
+			Codec.LONG.optionalFieldOf("nail_at", 0L).forGetter(s -> s.nailAt),
+			Codec.STRING.optionalFieldOf("horse", "").forGetter(s -> s.horse),
+			Codec.LONG.optionalFieldOf("tusk_leap_at", 0L).forGetter(s -> s.tuskLeapAt),
+			Codec.INT.optionalFieldOf("rounds", 6).forGetter(s -> s.rounds),
+			Codec.LONG.optionalFieldOf("reload_until", 0L).forGetter(s -> s.reloadUntil),
+			Codec.INT.optionalFieldOf("fan_left", 0).forGetter(s -> s.fanLeft),
+			Codec.LONG.optionalFieldOf("fan_at", 0L).forGetter(s -> s.fanAt)
+	).apply(i, (s, xp, act, nails, nailAt, horse, leapAt, rounds, reload, fanLeft, fanAt) -> {
+		s.tuskXp = xp;
+		s.tuskAct = act;
+		s.nails = nails;
+		s.nailAt = nailAt;
+		s.horse = horse;
+		s.tuskLeapAt = leapAt;
+		s.rounds = rounds;
+		s.reloadUntil = reload;
+		s.fanLeft = fanLeft;
+		s.fanAt = fanAt;
 		return s;
 	}));
 }

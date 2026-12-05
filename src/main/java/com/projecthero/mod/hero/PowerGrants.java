@@ -37,6 +37,7 @@ public final class PowerGrants {
 			"speed_force_speedster", // v0.17.1
 			"omnitrix", // v0.17.1
 			"stand_star_platinum", // v0.17.2: a JoJo Stand
+			"stand_the_world", "stand_tusk", "stand_mandom", // v0.18.2
 			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko",
 			// v0.16.7: the seven Quirks
 			"quirk_hellflame", "quirk_overhaul", "quirk_engine", "quirk_dark_shadow", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity",
@@ -94,7 +95,7 @@ public final class PowerGrants {
 			"sentry", // v0.17.5: only the Sentry Serum in The Vault's O.X.E. vat
 			"speed_force_speedster", // v0.17.1: the Speed Force takes a Speedster (the upgrade), never a serum
 			"omnitrix", // v0.17.1: the Omnitrix falls from the sky (a meteor), never from a serum
-			"stand_star_platinum"); // v0.17.2: only the Stand Arrow awakens a Stand
+			"stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom"); // v0.17.2: only the Stand Arrow awakens a Stand
 
 	/** Hero-Tier keys the player does not hold yet. */
 	public static List<String> missingHeroTiers(ServerPlayer player) {
@@ -328,10 +329,12 @@ public final class PowerGrants {
 				return new Result(ok, Component.literal(ok ? "Suited " + name + " up in the Falcon gear (Falcon, a Secondary power on top of their Primary)"
 						: name + " could not take the Falcon gear"));
 			}
-			case "stand_star_platinum" -> {
-				// v0.17.2: the Stand Arrow's pool (only Star Platinum for now)
-				boolean ok = com.projecthero.mod.stand.Stands.grant(target, com.projecthero.mod.stand.StandType.STAR_PLATINUM);
-				return new Result(ok, Component.literal(ok ? "Awakened " + name + "'s Stand (Star Platinum)" : name + " already has a Stand"));
+			case "stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom" -> {
+				// v0.17.2: the Stand Arrow's pool (v0.18.2: Star Platinum, The World, Tusk, Mandom)
+				com.projecthero.mod.stand.StandType st = com.projecthero.mod.stand.StandType.byId(hero.substring("stand_".length()));
+				boolean ok = st != null && com.projecthero.mod.stand.Stands.grant(target, st);
+				return new Result(ok, Component.literal(ok ? "Awakened " + name + "'s Stand (" + Component.translatable(st.nameKey()).getString() + ")"
+						: name + " already has a Stand"));
 			}
 			case "ghost_rider" -> {
 				boolean ok = com.projecthero.mod.ghostrider.GhostRider.grant(target);
@@ -389,7 +392,7 @@ public final class PowerGrants {
 			case "kryptonian" -> com.projecthero.mod.kryptonian.Kryptonian.revoke(target);
 			case "nova" -> com.projecthero.mod.nova.Nova.revoke(target);
 			case "ghost_rider" -> com.projecthero.mod.ghostrider.GhostRider.revoke(target);
-			case "stand_star_platinum" -> com.projecthero.mod.stand.Stands.revoke(target); // v0.17.2
+			case "stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom" -> com.projecthero.mod.stand.Stands.revoke(target); // v0.17.2
 			case "silver_surfer" -> com.projecthero.mod.silversurfer.SilverSurfer.revoke(target);
 			case "speed_force_speedster" -> com.projecthero.mod.speedforce.SpeedForceSpeedster.revoke(target);
 			case "cyborg" -> com.projecthero.mod.cyborg.Cyborg.revoke(target);
