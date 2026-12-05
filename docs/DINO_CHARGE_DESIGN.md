@@ -192,12 +192,26 @@ the controls table from the kit's `idsOf`. A `GuidebookHint` the first time you 
 - Sledge's Ship raid (event framework), with Sledge as a boss (GeckoLib, threat table).
 - Team finisher: three Rangers pressing C together combine Dino Spikes into one 40-damage javelin.
 
-## 11. Still open (recommended answer first)
+## 11. Settled (recommended answers used)
 
-1. **Minigame input:** *Recommended: Space in the Resonance screen.* Alternative: Simon-style, repeat a growing
-   sequence of the five Ranger colours.
-2. **Quest length:** *Recommended: 3 minutes, 3 waves.* Alternatives: 2 minutes (easier) or 5 minutes (harder).
-3. **Temple rarity:** *Recommended: a bit rarer than a desert pyramid (spacing 40).*
-4. **Loot besides the Energem:** *Recommended: desert-pyramid tier chests + archaeology sand.* Alternative: the
-   Energem only.
-5. **Reusing a temple after its Energem is taken:** *Recommended: no, it stays empty; find another temple.*
+1. Minigame input: Space in the Resonance screen (8 hits, arc 40 to 10 degrees, the needle speeds up and reverses
+   after 4 hits, 3 runs).
+2. Quest: 3 minutes, 3 Vivix waves (4 / 6 / 8, a Vivix Brute in the last).
+3. Temple rarity: spacing 40, separation 12 (deserts, badlands and desert-like biomes).
+4. Loot: vanilla desert-pyramid chests plus suspicious sand (desert-pyramid archaeology table).
+5. A temple stays empty once its Energem is taken.
+
+## 12. Build choices (v0.18.2)
+
+- Code: `dinocharge/` (kits, Zord Strike, Vivix, temple, trial) on top of the Miraculous core. The five Energems are
+  Kwami entries with `ranger()`, so the morph phrases, the 3-minute countdown and the power-down reuse that system.
+- Morph phrases: "Dino Charger, ready! Energize!" (or just "Energize!"), and "Power down!".
+- The Charger is spent after every power-down and recharges by itself in 90 s (the HUD shows the seconds left).
+- The Para Zord is a travelling sonic wave, not a beam, so it takes no part in beam clashes.
+- Pink's Drill Dive is simplified to 2 s underground: invulnerable and invisible.
+- The Messenger appears at the temple doorway and stands still (no AI) instead of walking out. Vivix hunt the
+  Messenger first and leave 10 s after the quest ends.
+- Hunter's Mark (+20%), Stealth (+50% on the first hit) and Flame Fist (+3, sets on fire) are applied in `RangerCombat`.
+- Recharge, Super Charge time and Team Bond are text lines on the Miraculous HUD.
+- No first-person suit sleeve yet: the first-person arm shows the player's own skin.
+- No lectern hint book in the temple. The pedestal candle stays lit after the Energem is taken.

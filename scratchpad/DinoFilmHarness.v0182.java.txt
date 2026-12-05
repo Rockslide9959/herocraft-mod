@@ -1,0 +1,551 @@
+// TEMP-HARNESS copy (v0.18.2 Power Rangers Dino Charge: temple, Resonance trial, Messenger quest, morph, moves, Zord Strikes). To use:
+//   node scratchpad/v0182/dino_harness.js install
+//   write run/dino.flag = "dino_out"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/v0182/dino_film.js
+//   node scratchpad/v0182/dino_harness.js remove
+// Self-driving, self-closing (watchdog 600 s). Moves go through AbilityRouter.handleInput; the morph through a real chat line.
+
+// ===== DinoFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.dinocharge.temple.DinoTemplePiece;
+import com.projecthero.mod.dinocharge.temple.EnergemAltarBlockEntity;
+import com.projecthero.mod.dinocharge.trial.EnergemTrial;
+import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.miraculous.Miraculous;
+
+/** TEMP-HARNESS (not shipped): films of the v0.18.2 Dino Charge build. Enabled by run/dino.flag. */
+public final class DinoFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base, temple;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int film0 = -1, filmEnd = -1;
+	private static String filmDir = "film";
+	private static float camAngle, camDist, camH, camLookH = 1.1f, camSpin;
+	private static boolean camOn, camFollow;
+	private static Vec3 camEye, camLook;
+	private static float faceYaw = 0f, facePitch = 8f;
+	private static boolean faceOn = true;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("dino.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(DinoFilmHarness::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> placeCam(mc));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "dino-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		new File(out, "screenshots/" + name + ".png").getParentFile().mkdirs();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** Orbiting third-person camera round the player (follow) or the arena centre. */
+	private static void cam3(float angle, float dist, float h, float lookH, boolean follow) {
+		camAngle = angle;
+		camDist = dist;
+		camH = h;
+		camLookH = lookH;
+		camOn = true;
+		camFollow = follow;
+		camEye = null;
+		camSpin = 0f;
+	}
+
+	/** A fixed camera at an absolute eye looking at an absolute point. */
+	private static void camAt(Vec3 eye, Vec3 look) {
+		camOn = true;
+		camEye = eye;
+		camLook = look;
+	}
+
+	public static volatile double[] camPose;
+
+	private static void placeCam(Minecraft mc) {
+		if (!camOn || mc.player == null || mc.level == null || base == null) {
+			camPose = null;
+			return;
+		}
+		Vec3 eye, look;
+		if (camEye != null) {
+			eye = camEye;
+			look = camLook;
+		} else {
+			camAngle += camSpin;
+			Vec3 c = camFollow ? mc.player.position() : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+			double r = Math.toRadians(camAngle);
+			eye = c.add(Math.sin(r) * camDist, camH, Math.cos(r) * camDist);
+			look = c.add(0, camLookH, 0);
+		}
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+		float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		if (!faceOn) {
+			return;
+		}
+		var p = mc.player;
+		p.setYRot(faceYaw);
+		p.yRotO = faceYaw;
+		p.setXRot(facePitch);
+		p.xRotO = facePitch;
+		p.yHeadRot = faceYaw;
+		p.yHeadRotO = faceYaw;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		for (int x = -16; x <= 16; x++) {
+			for (int z = -10; z <= 30; z++) {
+				level.setBlock(base.offset(x, -1, z), (x + z) % 2 == 0 ? Blocks.SMOOTH_SANDSTONE.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState(), 3);
+			}
+		}
+		// the temple sits on a sand mesa 80 blocks away (a flat world's bedrock is too close for its 15-deep chamber)
+		temple = base.offset(0, 0, 90);
+		int top = 22;
+		for (int x = -24; x <= 24; x++) {
+			for (int z = -24; z <= 30; z++) {
+				for (int y = -1; y < top; y++) {
+					level.setBlock(temple.offset(x, y, z), y < top - 4 ? Blocks.SANDSTONE.defaultBlockState() : Blocks.SAND.defaultBlockState(), 2);
+				}
+			}
+		}
+		DinoTemplePiece piece = DinoTemplePiece.buildAt(level, temple.getX(), temple.getY() + top - 1, temple.getZ(), false, 0);
+		temple = piece.center();
+		System.out.println("[HARNESS] temple centre " + temple + " altar " + piece.altarPos() + " altarBE="
+				+ (level.getBlockEntity(piece.altarPos()) instanceof EnergemAltarBlockEntity));
+		p.getInventory().clearContent();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void clearMobs(ServerPlayer p, BlockPos at) {
+		for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(at).inflate(64))) {
+			m.discard();
+		}
+	}
+
+	private static Husk husk(ServerPlayer p, double x, double z) {
+		ServerLevel level = p.serverLevel();
+		Husk h = new Husk(EntityType.HUSK, level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+		h.setHealth(250);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		level.addFreshEntity(h);
+		return h;
+	}
+
+	private static void group(ServerPlayer p) {
+		husk(p, 0.0, 5.0);
+		husk(p, 2.2, 7.0);
+		husk(p, -2.4, 7.5);
+		husk(p, 0.8, 10.0);
+		husk(p, -1.0, 12.5);
+	}
+
+	private static void key(ServerPlayer p, int slot, boolean shift) {
+		p.setShiftKeyDown(shift);
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, true);
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, false);
+		p.setShiftKeyDown(false);
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = dir;
+		});
+	}
+
+	private static void home(ServerPlayer p) {
+		clearMobs(p, base);
+		p.removeAllEffects();
+		p.setHealth(p.getMaxHealth());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void report(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder b = new StringBuilder("[HARNESS] " + what + ": kwami=" + Miraculous.kwami(p) + " on=" + Miraculous.state(p).transformed
+					+ " husks:");
+			for (Husk h : p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(48))) {
+				b.append(String.format(" (%.1f,%.1f)=%.0f", h.getX() - base.getX() - 0.5, h.getZ() - base.getZ() - 0.5, 250 - h.getHealth()));
+			}
+			System.out.println(b);
+		});
+	}
+
+	/** Puts a Ranger on (grant, settle, real chat phrase from the client when {@code chat}). */
+	private static void ranger(Minecraft mc, int t, Kwami k, boolean chat) {
+		at(t, () -> server(mc, p -> {
+			home(p);
+			System.out.println("[HARNESS] grant " + k + ": " + Miraculous.grant(p, k));
+		}));
+		at(t + 30, () -> {
+			if (chat) {
+				mc.player.connection.sendChat("Dino Charger, ready! Energize!");
+			} else {
+				server(mc, Miraculous::transform);
+			}
+		});
+	}
+
+	private static void setAge(EnergemTrial.Quest q, int age) {
+		try {
+			var f = EnergemTrial.Quest.class.getDeclaredField("age");
+			f.setAccessible(true);
+			f.setInt(q, age);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] setAge " + e);
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		final Vec3 tc = Vec3.atCenterOf(temple);
+		// ---- 1. the temple outside: a slow orbit from high up
+		at(t, () -> {
+			faceOn = false;
+			server(mc, p -> {
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 600, 0, false, false));
+				p.connection.teleport(tc.x + 0.5, tc.y - 13, tc.z + 3.5, 180f, 10f); // hidden in the chamber, keeps the temple loaded
+			});
+		});
+		for (int i = 0; i <= 80; i++) {
+			final double a = Math.toRadians(150 + i * 1.5);
+			at(t + 4 + i, () -> camAt(tc.add(Math.sin(a) * 30, 14, Math.cos(a) * 30), tc.add(0, 2, 0)));
+		}
+		film(t + 6, t + 84, "film_temple_outside");
+		at(t + 20, () -> shot(mc, "temple_front"));
+		t += 90;
+		// ---- 2. inside: the doorway, the gallery of bones, the chamber and the floating Energem
+		at(t, () -> camAt(tc.add(0, 3.2, 18), tc.add(0, 1.5, 9)));
+		at(t + 8, () -> shot(mc, "temple_doorway"));
+		at(t + 10, () -> camAt(tc.add(7.5, -2.5, 7.5), tc.add(-3, -5.5, -3)));
+		at(t + 18, () -> shot(mc, "temple_gallery"));
+		at(t + 20, () -> camAt(tc.add(9, -5, 8.5), tc.add(9, -6, 3)));
+		at(t + 28, () -> shot(mc, "temple_trap_corridor"));
+		at(t + 30, () -> camAt(tc.add(4.2, -10.6, 4.2), tc.add(0, -12.4, 0)));
+		at(t + 38, () -> shot(mc, "temple_chamber"));
+		film(t + 30, t + 60, "film_temple_altar");
+		t += 64;
+		// ---- 3. the Resonance trial: stand at the altar, right-click it (tryStart), the minigame opens
+		at(t, () -> {
+			camOn = false;
+			camPose = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				BlockPos a = temple.offset(0, DinoTemplePiece.ALTAR_DY, 0);
+				p.connection.teleport(a.getX() + 0.5, a.getY() - 1, a.getZ() + 3.5, 180f, 20f);
+			});
+		});
+		at(t + 6, () -> server(mc, p -> EnergemTrial.tryStart(p, temple.offset(0, DinoTemplePiece.ALTAR_DY, 0))));
+		film(t + 10, t + 90, "film_resonance");
+		at(t + 40, () -> shot(mc, "resonance_screen"));
+		at(t + 92, () -> mc.setScreen(null));
+		t += 96;
+		// ---- 4. the Messenger quest: outside the doorway, the Messenger and the first Vivix wave; then the Brute wave
+		at(t, () -> server(mc, p -> {
+			BlockPos a = temple.offset(0, DinoTemplePiece.ALTAR_DY, 0);
+			EnergemAltarBlockEntity be = p.serverLevel().getBlockEntity(a) instanceof EnergemAltarBlockEntity e ? e : null;
+			p.connection.teleport(tc.x + 2.5, tc.y + 1, tc.z + 14, 180f, 10f);
+			var q = EnergemTrial.startQuest(p, p.serverLevel(), a, Kwami.RED_ENERGEM, be);
+			System.out.println("[HARNESS] quest " + (q != null));
+		}));
+		at(t + 4, () -> camAt(tc.add(-7, 5, 24), tc.add(0, 1, 13)));
+		film(t + 8, t + 108, "film_quest_wave1");
+		at(t + 70, () -> shot(mc, "quest_wave1"));
+		at(t + 110, () -> server(mc, p -> {
+			var q = EnergemTrial.questOf(p);
+			if (q != null) {
+				setAge(q, EnergemTrial.WAVE_AT[2] - 5);
+				try {
+					var f = EnergemTrial.Quest.class.getDeclaredField("wave");
+					f.setAccessible(true);
+					f.setInt(q, 2);
+				} catch (Exception e) {
+					System.out.println("[HARNESS] wave " + e);
+				}
+			}
+		}));
+		film(t + 112, t + 172, "film_quest_brute");
+		at(t + 150, () -> shot(mc, "quest_brute"));
+		at(t + 174, () -> server(mc, p -> {
+			var q = EnergemTrial.questOf(p);
+			System.out.println("[HARNESS] quest wave=" + (q == null ? -1 : q.wave()) + " age=" + (q == null ? -1 : q.age()));
+			EnergemTrial.forceWin(p);
+			System.out.println("[HARNESS] after forceWin kwami=" + Miraculous.kwami(p));
+		}));
+		t += 180;
+		// ---- 5. the morph: the real chat phrase, the suit builds from the boots up
+		at(t, () -> {
+			faceOn = true;
+			faceYaw = 0f;
+			facePitch = 8f;
+			cam3(0f, 4.0f, 1.4f, 1.1f, true);
+		});
+		ranger(mc, t, Kwami.RED_ENERGEM, true);
+		film(t + 26, t + 90, "film_morph_red");
+		at(t + 88, () -> shot(mc, "red_ranger_front"));
+		at(t + 90, () -> report(mc, "morph"));
+		t += 96;
+		// ---- 6. Red: Dino Saber combo (R), T-Rex Charge (X), Spike Throw (C)
+		at(t, () -> {
+			faceYaw = 0f;
+			facePitch = 4f;
+			server(mc, p -> {
+				clearMobs(p, base);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 4f);
+				husk(p, 0.0, 2.4);
+				husk(p, 1.5, 9.0);
+				husk(p, -1.5, 10.0);
+			});
+		});
+		at(t + 2, () -> cam3(125f, 6.5f, 2.6f, 1.0f, false));
+		film(t + 6, t + 110, "film_red_moves");
+		at(t + 10, () -> server(mc, p -> key(p, 1, false)));
+		at(t + 40, () -> server(mc, p -> key(p, 3, false)));
+		at(t + 75, () -> server(mc, p -> key(p, 6, false)));
+		at(t + 108, () -> report(mc, "red moves"));
+		t += 114;
+		// ---- 7. Red's Zord Strike (Shift+Z) through a group, then Super Charge (Shift+V)
+		at(t, () -> {
+			faceYaw = 0f;
+			facePitch = 4f;
+			server(mc, p -> {
+				clearMobs(p, base);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 4f);
+				group(p);
+			});
+		});
+		at(t + 2, () -> cam3(150f, 10f, 5.5f, 1.0f, false));
+		film(t + 6, t + 60, "film_red_zord");
+		at(t + 10, () -> server(mc, p -> key(p, 4, true)));
+		at(t + 22, () -> shot(mc, "red_zord_strike"));
+		at(t + 58, () -> report(mc, "red zord"));
+		at(t + 62, () -> cam3(30f, 4.0f, 1.4f, 1.1f, true));
+		film(t + 64, t + 104, "film_red_super");
+		at(t + 66, () -> server(mc, p -> key(p, 5, true)));
+		at(t + 96, () -> shot(mc, "red_super_charge"));
+		t += 110;
+		// ---- 8. the other four Rangers: a still each, then Green's Raptor pack (Shift+Z)
+		Kwami[] others = { Kwami.BLACK_ENERGEM, Kwami.BLUE_ENERGEM, Kwami.GREEN_ENERGEM, Kwami.PINK_ENERGEM };
+		for (Kwami k : others) {
+			final Kwami kk = k;
+			at(t, () -> {
+				faceYaw = 0f;
+				facePitch = 8f;
+				cam3(20f, 3.8f, 1.3f, 1.1f, true);
+			});
+			ranger(mc, t, k, false);
+			film(t + 30, t + 78, "film_morph_" + kk.id);
+			at(t + 76, () -> shot(mc, kk.id.replace("_energem", "") + "_ranger_front"));
+			t += 82;
+		}
+		at(t, () -> {
+			faceYaw = 0f;
+			facePitch = 4f;
+			server(mc, p -> {
+				clearMobs(p, base);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 4f);
+				group(p);
+			});
+		});
+		at(t + 2, () -> cam3(150f, 10f, 5.5f, 1.0f, false));
+		film(t + 6, t + 90, "film_pink_zord");
+		at(t + 10, () -> server(mc, p -> key(p, 4, true)));
+		at(t + 30, () -> shot(mc, "pink_zord_strike"));
+		at(t + 88, () -> report(mc, "pink zord"));
+		t += 94;
+		final int end = t;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(DinoFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(6); // the temple shots need more than 2 chunks
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, DinoFilmHarness::stage);
+		}
+		if (t < 160 || base == null || temple == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			server(mc, p -> p.setHealth(p.getMaxHealth()));
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s >= film0 && s < filmEnd) {
+			shot(mc, String.format(filmDir + "/f%03d", s - film0));
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("DINO_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== DinoFilmHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the DinoFilmHarness's fixed camera. */
+@Mixin(Camera.class)
+public abstract class DinoFilmHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.DinoFilmHarness.camPose;
+		if (c != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

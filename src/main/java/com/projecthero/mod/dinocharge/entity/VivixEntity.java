@@ -45,8 +45,8 @@ public class VivixEntity extends Monster {
 
 	public static AttributeSupplier.Builder createAttributes() {
 		return Monster.createMonsterAttributes()
-				.add(Attributes.MAX_HEALTH, 30.0)
-				.add(Attributes.ATTACK_DAMAGE, 5.0)
+				.add(Attributes.MAX_HEALTH, 20.0)
+				.add(Attributes.ATTACK_DAMAGE, 3.0)
 				.add(Attributes.MOVEMENT_SPEED, 0.3)
 				.add(Attributes.FOLLOW_RANGE, 48.0)
 				.add(Attributes.ARMOR, 4.0);
@@ -65,8 +65,8 @@ public class VivixEntity extends Monster {
 	/** Makes this one the wave's Brute: 90 health, hits for 9, a size bigger (the renderer scales it 1.25). */
 	public void makeBrute() {
 		entityData.set(BRUTE, true);
-		getAttribute(Attributes.MAX_HEALTH).setBaseValue(90.0);
-		getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(9.0);
+		getAttribute(Attributes.MAX_HEALTH).setBaseValue(60.0);
+		getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(6.0);
 		getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.6);
 		setHealth(getMaxHealth());
 	}

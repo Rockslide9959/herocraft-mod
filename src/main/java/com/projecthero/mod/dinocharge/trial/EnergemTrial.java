@@ -71,6 +71,8 @@ public final class EnergemTrial {
 	public static final double LEASH = 48.0;
 	/** The fastest a real 8-hit Resonance run can be won (anything quicker is not a real run). */
 	public static final int MIN_GAME_TICKS = 50;
+	/** The Messenger's health (they also heal slowly, Regeneration I, through the quest). */
+	public static final double MESSENGER_HEALTH = 100.0;
 
 	private record Pending(ResourceKey<Level> dim, BlockPos altar, long openedAt) {
 	}
@@ -262,8 +264,10 @@ public final class EnergemTrial {
 		m.setNoAi(true);
 		m.setPersistenceRequired();
 		m.addTag("projecthero_messenger");
-		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40.0);
-		m.setHealth(40f);
+		// (playtest: 40 health fell to the first wave in ~6 s, before an unpowered player could do much)
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(MESSENGER_HEALTH);
+		m.setHealth((float) MESSENGER_HEALTH);
+		m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, QUEST_TICKS + 200, 0, false, true));
 		level.addFreshEntity(m);
 		level.sendParticles(ParticleTypes.END_ROD, m.getX(), m.getY() + 1, m.getZ(), 30, 0.3, 0.8, 0.3, 0.05);
 		level.playSound(null, m.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.NEUTRAL, 1f, 1.2f);
@@ -355,7 +359,8 @@ public final class EnergemTrial {
 				double r = outside ? 8 + level.random.nextDouble() * 5 : 3 + level.random.nextDouble() * 3;
 				BlockPos col = BlockPos.containing(m.getX() + Math.cos(a) * r, m.getY(), m.getZ() + Math.sin(a) * r);
 				BlockPos t = outside ? surface(level, col) : open(level, col);
-				if (level.getBlockState(t).isAir() && level.getBlockState(t.above()).isAir()) {
+				// on the ground near the Messenger's height, never on the temple roof
+				if (Math.abs(t.getY() - m.getBlockY()) <= 3 && level.getBlockState(t).isAir() && level.getBlockState(t.above()).isAir()) {
 					at = t;
 				}
 			}

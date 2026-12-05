@@ -16282,7 +16282,7 @@
   "projecthero.guide.dino_charge.trial_resonance": "The Trial, part 1: Resonance",
   "projecthero.guide.dino_charge.trial_resonance.body": "Right-click the Energem Altar. Press Space while the needle is inside the coloured light, 8 times in a row. A miss starts the run over. After 3 lost runs the Energem goes dark for 5 minutes.",
   "projecthero.guide.dino_charge.trial_quest": "The Trial, part 2: the Messenger",
-  "projecthero.guide.dino_charge.trial_quest.body": "The Keeper's Messenger appears outside the temple. Keep them alive for 3 minutes against three Vivix waves (4, 6, then 8 with a Brute). If they die, you die or you go more than 48 blocks away, you can try again in 2 minutes. Squadmates can help.",
+  "projecthero.guide.dino_charge.trial_quest.body": "The Keeper's Messenger appears outside the temple. Keep them alive for 3 minutes against three Vivix waves (4, 6, then 8 with a Brute). The Messenger has 100 health and heals slowly; a Vivix has 20 health, the Brute 60. If they die, you die or you go more than 48 blocks away, you can try again in 2 minutes. Squadmates can help.",
   "projecthero.guide.dino_charge.morph": "Morphing",
   "projecthero.guide.dino_charge.morph.body": "Say \"Dino Charger, ready! Energize!\" (or just \"Energize!\") in chat to morph, and \"Power down!\" to change back.",
   "projecthero.guide.dino_charge.countdown": "The countdown",

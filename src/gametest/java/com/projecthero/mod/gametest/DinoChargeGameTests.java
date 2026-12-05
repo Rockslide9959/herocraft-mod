@@ -261,9 +261,9 @@ public class DinoChargeGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void vivixAreRegistered(GameTestHelper helper) {
 		var v = DinoChargeEntities.VIVIX.create(helper.getLevel());
-		helper.assertTrue(v != null && v.getMaxHealth() == 30f, "a Vivix has 30 health");
+		helper.assertTrue(v != null && v.getMaxHealth() == 20f, "a Vivix has 20 health");
 		v.makeBrute();
-		helper.assertTrue(v.brute() && v.getMaxHealth() == 90f, "a Brute has 90");
+		helper.assertTrue(v.brute() && v.getMaxHealth() == 60f, "a Brute has 60");
 		helper.succeed();
 	}
 }
