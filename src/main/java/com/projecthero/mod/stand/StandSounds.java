@@ -43,6 +43,91 @@ public final class StandSounds {
 	public static final SoundEvent YARE_YARE = register("yare_yare");
 	public static final SoundEvent AWAKEN = register("awaken");
 
+	// ---------------------------------------------------------------- v0.18.2: The World (projecthero:stand.the_world.<name>)
+	public static final SoundEvent TW_SUMMON = tw("summon");
+	public static final SoundEvent TW_DISMISS = tw("dismiss");
+	public static final SoundEvent TW_MENACING = tw("menacing");
+	public static final SoundEvent TW_PUNCH = tw("punch");
+	public static final SoundEvent TW_MUDA = tw("muda");
+	public static final SoundEvent TW_MUDA_BARRAGE = tw("muda_barrage");
+	public static final SoundEvent TW_MUDA_FINISHER = tw("muda_finisher");
+	public static final SoundEvent TW_GRAB = tw("grab");
+	public static final SoundEvent TW_THROW = tw("throw");
+	public static final SoundEvent TW_LEAP = tw("leap");
+	public static final SoundEvent TW_BREAKER_CHARGE = tw("breaker_charge");
+	public static final SoundEvent TW_WRYYY = tw("wryyy");
+	/** "ZA WARUDO! Toki wo tomare!" -- the user's clip goes here. */
+	public static final SoundEvent TW_TIME_STOP = tw("time_stop");
+	/** "Toki wa ugoki dasu." */
+	public static final SoundEvent TW_TIME_RESUME = tw("time_resume");
+	public static final SoundEvent TW_CLOCK_TICK = tw("clock_tick");
+	public static final SoundEvent TW_GUARD = tw("guard");
+	public static final SoundEvent TW_CATCH = tw("catch");
+	public static final SoundEvent TW_KICK = tw("kick");
+	public static final SoundEvent TW_KNIFE_THROW = tw("knife_throw");
+	/** "ROAD ROLLER DA!" */
+	public static final SoundEvent TW_ROAD_ROLLER = tw("road_roller");
+	public static final SoundEvent TW_TIME_STEP = tw("time_step");
+
+	// ---------------------------------------------------------------- v0.18.2: Tusk (projecthero:stand.tusk.<name>)
+	public static final SoundEvent TUSK_SUMMON = tusk("summon");
+	public static final SoundEvent TUSK_NAIL = tusk("nail_shot");
+	public static final SoundEvent TUSK_GOLDEN = tusk("golden_nail");
+	public static final SoundEvent TUSK_HOLE = tusk("hole");
+	public static final SoundEvent TUSK_WORMHOLE = tusk("wormhole");
+	public static final SoundEvent TUSK_INFINITE = tusk("infinite_rotation");
+	public static final SoundEvent TUSK_ACT = tusk("act_change");
+	public static final SoundEvent TUSK_LEAP = tusk("leap");
+	public static final SoundEvent TUSK_WHISTLE = tusk("whistle");
+
+	// ---------------------------------------------------------------- v0.18.2: Mandom (projecthero:stand.mandom.<name>)
+	public static final SoundEvent MANDOM_SUMMON = mandom("summon");
+	public static final SoundEvent MANDOM_REWIND = mandom("rewind");
+	public static final SoundEvent MANDOM_SHOT = mandom("revolver_shot");
+	public static final SoundEvent MANDOM_RELOAD = mandom("reload");
+	public static final SoundEvent MANDOM_CLICK = mandom("empty_click");
+
+	/** Star Platinum's slot -> The World's own (so DIO never shouts ORA). Anything without its own slot plays as it is. */
+	private static final java.util.Map<SoundEvent, SoundEvent> THE_WORLD = java.util.Map.ofEntries(
+			java.util.Map.entry(SUMMON, TW_SUMMON), java.util.Map.entry(DISMISS, TW_DISMISS), java.util.Map.entry(MENACING, TW_MENACING),
+			java.util.Map.entry(PUNCH, TW_PUNCH), java.util.Map.entry(ORA, TW_MUDA), java.util.Map.entry(ORA_RUSH, TW_MUDA),
+			java.util.Map.entry(ORA_BARRAGE, TW_MUDA_BARRAGE), java.util.Map.entry(ORA_FINISHER, TW_MUDA_FINISHER),
+			java.util.Map.entry(GRAB, TW_GRAB), java.util.Map.entry(THROW, TW_THROW), java.util.Map.entry(LEAP, TW_LEAP),
+			java.util.Map.entry(DASH, TW_TIME_STEP), java.util.Map.entry(BREAKER_CHARGE, TW_BREAKER_CHARGE),
+			java.util.Map.entry(STAR_BREAKER, TW_WRYYY), java.util.Map.entry(TIME_STOP, TW_TIME_STOP),
+			java.util.Map.entry(TIME_RESUME, TW_TIME_RESUME), java.util.Map.entry(CLOCK_TICK, TW_CLOCK_TICK),
+			java.util.Map.entry(GUARD, TW_GUARD), java.util.Map.entry(CATCH, TW_CATCH), java.util.Map.entry(UPPERCUT, TW_KICK),
+			java.util.Map.entry(FLICK, TW_KNIFE_THROW), java.util.Map.entry(YARE_YARE, TW_MENACING));
+	private static final java.util.Map<SoundEvent, SoundEvent> TUSK = java.util.Map.of(SUMMON, TUSK_SUMMON, LEAP, TUSK_LEAP);
+	private static final java.util.Map<SoundEvent, SoundEvent> MANDOM = java.util.Map.of(SUMMON, MANDOM_SUMMON);
+
+	/** v0.18.2: {@code event} as {@code type} voices it (Star Platinum's slots are the shared names). */
+	public static SoundEvent of(StandType type, SoundEvent event) {
+		if (type == null || type == StandType.STAR_PLATINUM) {
+			return event;
+		}
+		java.util.Map<SoundEvent, SoundEvent> m = type == StandType.THE_WORLD ? THE_WORLD : type == StandType.TUSK ? TUSK
+				: type == StandType.MANDOM ? MANDOM : null;
+		return m == null ? event : m.getOrDefault(event, event);
+	}
+
+	private static SoundEvent tw(String name) {
+		return registerAs("stand.the_world." + name);
+	}
+
+	private static SoundEvent tusk(String name) {
+		return registerAs("stand.tusk." + name);
+	}
+
+	private static SoundEvent mandom(String name) {
+		return registerAs("stand.mandom." + name);
+	}
+
+	private static SoundEvent registerAs(String path) {
+		ResourceLocation id = ProjectHeroMod.id(path);
+		return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
+	}
+
 	private StandSounds() {
 	}
 

@@ -38,7 +38,6 @@ public final class StandMenuScreen extends Screen {
 	private static final float SMALL = 0.8f;
 	private static final String[] STAT_KEYS = { "power", "speed", "range", "stamina", "precision", "potential" };
 	private static final String[] POSES = { "pointing" };
-	private static final String[] KEYS = { "R", "Hold R", "Shift+R", "G", "Shift+G", "X", "Shift+X", "Z", "Shift+Z", "V", "Shift+V", "C", "Shift+C" };
 
 	private int pose = 1;
 	private boolean oraText = true;
@@ -72,16 +71,21 @@ public final class StandMenuScreen extends Screen {
 				rebuildWidgets();
 			}).bounds(bx, by, LEFT_W - 20, 20).tooltip(Tooltip.create(Component.translatable("screen.projecthero.stand_menu.pose." + POSES[i] + ".tip"))).build());
 		}
-		addRenderableWidget(Button.builder(toggleLabel("ora_text", oraText), b -> {
-			oraText = !oraText;
-			sendSettings();
-			b.setMessage(toggleLabel("ora_text", oraText));
-		}).bounds(left + 10, top + 184, LEFT_W - 20, 18).tooltip(Tooltip.create(Component.translatable("screen.projecthero.stand_menu.ora_text.tip"))).build());
-		addRenderableWidget(Button.builder(toggleLabel("auto_face", autoFace), b -> {
-			autoFace = !autoFace;
-			sendSettings();
-			b.setMessage(toggleLabel("auto_face", autoFace));
-		}).bounds(left + 10, top + 206, LEFT_W - 20, 18).tooltip(Tooltip.create(Component.translatable("screen.projecthero.stand_menu.auto_face.tip"))).build());
+		// v0.18.2: the barrage settings belong to the punching Stands (The World's floating text says MUDA)
+		StandType type = minecraft.player == null ? null : Stands.type(minecraft.player);
+		if (type == null || type.humanoid()) {
+			String textKey = type == StandType.THE_WORLD ? "muda_text" : "ora_text";
+			addRenderableWidget(Button.builder(toggleLabel(textKey, oraText), b -> {
+				oraText = !oraText;
+				sendSettings();
+				b.setMessage(toggleLabel(textKey, oraText));
+			}).bounds(left + 10, top + 184, LEFT_W - 20, 18).tooltip(Tooltip.create(Component.translatable("screen.projecthero.stand_menu." + textKey + ".tip"))).build());
+			addRenderableWidget(Button.builder(toggleLabel("auto_face", autoFace), b -> {
+				autoFace = !autoFace;
+				sendSettings();
+				b.setMessage(toggleLabel("auto_face", autoFace));
+			}).bounds(left + 10, top + 206, LEFT_W - 20, 18).tooltip(Tooltip.create(Component.translatable("screen.projecthero.stand_menu.auto_face.tip"))).build());
+		}
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
 				.bounds(left + LEFT_W + RIGHT_W / 2 - 40, top + PANEL_H - 26, 80, 20).build());
 		buildList();
@@ -106,29 +110,52 @@ public final class StandMenuScreen extends Screen {
 		int wrap = (int) ((RIGHT_W - 22) / SMALL);
 		List<FormattedCharSequence> lines = new ArrayList<>();
 		List<Integer> colours = new ArrayList<>();
-		String[] ids = new String[StandMove.STAR_PLATINUM.size()];
-		for (int i = 0; i < ids.length; i++) {
-			ids[i] = StandMove.STAR_PLATINUM.get(i).id();
-		}
+		StandType type = minecraft.player == null ? null : Stands.type(minecraft.player);
+		List<StandMove> moves = type == null ? StandMove.STAR_PLATINUM : type.moves();
+		boolean humanoid = type == null || type.humanoid();
 		addLines(lines, colours, Component.literal("H  ").withStyle(ChatFormatting.GOLD)
 				.append(Component.translatable("projecthero.stand.move.summon").withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
-		addLines(lines, colours, Component.translatable("projecthero.stand.move.summon.desc"), wrap, 0xFFB0A8C0);
+		addLines(lines, colours, Component.translatable(type == null || type == StandType.STAR_PLATINUM ? "projecthero.stand.move.summon.desc"
+				: "projecthero.stand.move.summon.desc_" + type.id()), wrap, 0xFFB0A8C0);
 		addLines(lines, colours, Component.literal("N  ").withStyle(ChatFormatting.GOLD)
 				.append(Component.translatable("projecthero.stand.move.pose").withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
 		addLines(lines, colours, Component.translatable("projecthero.stand.move.pose.desc"), wrap, 0xFFB0A8C0);
 		// v0.17.3: the left mouse button's two jobs (punching, mining)
-		for (String lmb : new String[] { "punch", "mining" }) {
+		for (String lmb : humanoid ? new String[] { "punch", "mining" } : new String[0]) {
 			addLines(lines, colours, Component.literal("LMB  ").withStyle(ChatFormatting.GOLD)
 					.append(Component.translatable("projecthero.stand.move." + lmb).withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
 			addLines(lines, colours, Component.translatable("projecthero.stand.move." + lmb + ".desc"), wrap, 0xFFB0A8C0);
 		}
-		for (int i = 0; i < ids.length; i++) {
-			addLines(lines, colours, Component.literal(KEYS[i] + "  ").withStyle(ChatFormatting.GOLD)
-					.append(Component.translatable("projecthero.stand.move." + ids[i]).withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
-			addLines(lines, colours, Component.translatable("projecthero.stand.move." + ids[i] + ".desc"), wrap, 0xFFB0A8C0);
+		for (StandMove m : moves) {
+			addLines(lines, colours, Component.literal(keyOf(m) + "  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
+			if (type == StandType.TUSK && com.projecthero.mod.stand.Tusk.actOf(m.id()) > 0) {
+				addLines(lines, colours, Component.translatable("screen.projecthero.stand_menu.tusk_act_tag", com.projecthero.mod.stand.Tusk.actOf(m.id())),
+						wrap, 0xFFF2C230);
+			}
+			addLines(lines, colours, Component.translatable(m.descKey()), wrap, 0xFFB0A8C0);
+		}
+		if (type == StandType.TUSK) {
+			addLines(lines, colours, Component.literal("~  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.stand.move.crippled").withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
+			addLines(lines, colours, Component.translatable("projecthero.stand.move.crippled.desc"), wrap, 0xFFB0A8C0);
 		}
 		listLines = lines;
 		listColours = colours;
+	}
+
+	/** The key a move sits on: "R", "Hold R", "Shift+G" ... */
+	private static String keyOf(StandMove m) {
+		String k = switch (m.slot()) {
+			case 1 -> "R";
+			case 2 -> "G";
+			case 3 -> "X";
+			case 4 -> "Z";
+			case 5 -> "V";
+			case 6 -> "C";
+			default -> "N";
+		};
+		return m.shift() ? "Shift+" + k : m.held() && m.slot() == 1 ? "Hold " + k : k;
 	}
 
 	private void addLines(List<FormattedCharSequence> lines, List<Integer> colours, Component text, int wrap, int colour) {
@@ -194,7 +221,11 @@ public final class StandMenuScreen extends Screen {
 		}
 		// ---- the stat card
 		g.drawString(font, Component.translatable(type.nameKey()).withStyle(ChatFormatting.BOLD), left + 10, top + 26, 0xFFFFFFFF, true);
-		String[] grades = type.stats();
+		String[] grades = type == StandType.TUSK ? com.projecthero.mod.stand.Tusk.stats(s.tuskAct) : type.stats();
+		if (type == StandType.TUSK) {
+			Component act = Component.translatable("screen.projecthero.stand_menu.tusk_act", s.tuskAct);
+			g.drawString(font, act, left + LEFT_W - 10 - font.width(act), top + 26, 0xFFF2C230, true);
+		}
 		for (int i = 0; i < 6; i++) {
 			int y = top + 40 + i * 12;
 			g.drawString(font, Component.translatable("screen.projecthero.stand_menu.stat." + STAT_KEYS[i]), left + 10, y, 0xFFB8B0C8, false);
@@ -202,11 +233,19 @@ public final class StandMenuScreen extends Screen {
 			int segs = gradeSegments(grades[i]);
 			for (int k = 0; k < 5; k++) {
 				int sx = left + 92 + k * 9;
-				g.fill(sx, y + 1, sx + 7, y + 7, k < segs ? 0xFF9A5CFF : 0xFF2A2236);
+				g.fill(sx, y + 1, sx + 7, y + 7, k < segs ? 0xFF000000 | type.colour() : 0xFF2A2236);
 			}
 		}
 		g.drawString(font, Component.translatable("screen.projecthero.stand_menu.pose"), left + 10, top + 116, 0xFFD8C2FF, true);
-		g.drawString(font, Component.translatable("screen.projecthero.stand_menu.settings"), left + 10, top + 174, 0xFFD8C2FF, false);
+		if (type.humanoid()) {
+			g.drawString(font, Component.translatable("screen.projecthero.stand_menu.settings"), left + 10, top + 174, 0xFFD8C2FF, false);
+		} else if (type == StandType.TUSK) {
+			tuskCard(g, s, left + 10, top + 170);
+		} else if (type == StandType.MANDOM) {
+			g.drawString(font, Component.translatable("screen.projecthero.stand_menu.mandom_title"), left + 10, top + 174, 0xFFD8C2FF, false);
+			drawWrapped(g, Component.translatable("screen.projecthero.stand_menu.mandom_info", com.projecthero.mod.stand.Mandom.REWIND_TICKS / 20,
+					com.projecthero.mod.stand.Mandom.REWIND_COOLDOWN / 20), left + 10, top + 186, LEFT_W - 20, 0xFFB0A8C0);
+		}
 
 		// ---- the move list (scrolls)
 		int rx = left + LEFT_W + 6;
@@ -222,6 +261,49 @@ public final class StandMenuScreen extends Screen {
 		g.pose().popPose();
 		g.disableScissor();
 		scroll.renderGlass(g, 0xFFB07CFF, mouseX, mouseY);
+	}
+
+	/** v0.18.2 Tusk: the four Acts, which are open, and the XP bar to the next. */
+	private void tuskCard(GuiGraphics g, StandState s, int x, int y) {
+		int open = com.projecthero.mod.stand.Tusk.unlocked(s.tuskXp);
+		g.drawString(font, Component.translatable("screen.projecthero.stand_menu.tusk_acts"), x, y, 0xFFD8C2FF, false);
+		int w = (LEFT_W - 20 - 6) / 4;
+		for (int a = 1; a <= 4; a++) {
+			int bx = x + (a - 1) * (w + 2);
+			boolean on = a <= open, cur = a == s.tuskAct;
+			g.fill(bx, y + 12, bx + w, y + 26, cur ? 0xFF7A4C20 : on ? 0xFF3A2A12 : 0xFF1A1622);
+			g.renderOutline(bx, y + 12, w, 14, cur ? 0xFFF2C230 : on ? 0xFF8A6A30 : 0xFF3A3446);
+			String label = "Act " + a;
+			g.drawString(font, label, bx + (w - font.width(label)) / 2, y + 15, on ? 0xFFFFE070 : 0xFF6A6478, false);
+		}
+		int next = open >= 4 ? 0 : com.projecthero.mod.stand.Tusk.xpFor(open + 1);
+		float frac = open >= 4 ? 1f : (s.tuskXp - com.projecthero.mod.stand.Tusk.xpFor(open)) / (float) Math.max(1, next - com.projecthero.mod.stand.Tusk.xpFor(open));
+		int barW = LEFT_W - 20;
+		g.fill(x, y + 31, x + barW, y + 36, 0xFF2A2236);
+		g.fill(x, y + 31, x + Math.round(barW * Mth.clamp(frac, 0f, 1f)), y + 36, 0xFFF2C230);
+		Component xp = open >= 4 ? Component.translatable("screen.projecthero.stand_menu.tusk_xp_max", s.tuskXp)
+				: Component.translatable("screen.projecthero.stand_menu.tusk_xp", s.tuskXp, next, open + 1);
+		g.pose().pushPose();
+		g.pose().translate(x, y + 40, 0);
+		g.pose().scale(SMALL, SMALL, 1f);
+		int ly = 0;
+		for (FormattedCharSequence l : font.split(xp, (int) (barW / SMALL))) {
+			g.drawString(font, l, 0, ly, 0xFFB0A8C0, false);
+			ly += 10;
+		}
+		g.pose().popPose();
+	}
+
+	private void drawWrapped(GuiGraphics g, Component text, int x, int y, int w, int colour) {
+		g.pose().pushPose();
+		g.pose().translate(x, y, 0);
+		g.pose().scale(SMALL, SMALL, 1f);
+		int ly = 0;
+		for (FormattedCharSequence l : font.split(text, (int) (w / SMALL))) {
+			g.drawString(font, l, 0, ly, colour, false);
+			ly += 10;
+		}
+		g.pose().popPose();
 	}
 
 	/** A canon grade as bar segments: A 5 .. E 1 (anything else, "None" / "?", 0). */

@@ -1,0 +1,597 @@
+package com.projecthero.mod.arthur;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.arthur.data.ArthurAttachments;
+import com.projecthero.mod.arthur.data.ArthurState;
+import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.hero.power.PowerToggles;
+
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import org.joml.Vector3f;
+
+/**
+ * v0.18.2 Arthur Pendragon, the Prototype Saber: the single server-side API of the power. Nothing else changes {@link ArthurState}
+ * (except {@link ArthurSeals} and {@link ArthurMoves}, through this class's helpers). Numbers are in {@link ArthurConfig}; see
+ * {@code docs/ARTHUR_PENDRAGON_DESIGN.md}.
+ *
+ * <ul>
+ *   <li><b>Passives</b>: 40 health, 15% off every hit; Magic Resistance (50% off magic, harmful effects wear off twice as fast);
+ *   Riding (mount buffs, +25% from the saddle); Gigantic Beast Hunt (+35% to big targets); Instinct (projectile warning and a free
+ *   sidestep every 12 s, {@link ArthurDamage}).</li>
+ *   <li><b>Mana</b> (0..100) pays for the moves.</li>
+ *   <li><b>The 13 Seals</b> on Excalibur open in big fights ({@link ArthurSeals}).</li>
+ *   <li><b>Excalibur</b>, the item, is his alone ({@link #auditExcalibur}).</li>
+ * </ul>
+ */
+public final class Arthur {
+	public static final String KEY = "arthur";
+
+	private static final ResourceLocation HEALTH_ID = PowerToggles.id("arthur_health");
+
+	/** Excalibur's gold (the beam, the seals, the HUD). */
+	public static final int GOLD = 0xFFD45A;
+	public static final int WHITE_GOLD = 0xFFF6D8;
+	/** The Holy Lance's white-blue. */
+	public static final int LANCE_BLUE = 0xBFE4FF;
+	/** Invisible Air's pale wind. */
+	public static final int WIND = 0xDDEFFF;
+	/** The Red Dragon's red. */
+	public static final int DRAGON_RED = 0xE0281E;
+
+	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();
+
+	private Arthur() {
+	}
+
+	public static void clearSessionState() {
+		LAST_MESSAGE.clear();
+		LAST_TICK.clear();
+		ArthurAbilityManager.clearSessionState();
+		ArthurMoves.clearSessionState();
+	}
+
+	static void forget(UUID id) {
+		LAST_MESSAGE.remove(id);
+		LAST_TICK.remove(id);
+		ArthurAbilityManager.forget(id);
+		ArthurMoves.forget(id);
+	}
+
+	// ---------------------------------------------------------------- state (client and server)
+
+	public static ArthurState state(ServerPlayer player) {
+		return player.getAttachedOrCreate(ArthurAttachments.STATE);
+	}
+
+	static void save(ServerPlayer player, ArthurState state) {
+		player.setAttached(ArthurAttachments.STATE, state);
+	}
+
+	public static ArthurState peek(Player player) {
+		return player.getAttachedOrElse(ArthurAttachments.STATE, null);
+	}
+
+	public static boolean hasPower(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower;
+	}
+
+	static long now(Player player) {
+		return player.level().getGameTime();
+	}
+
+	public static float mana(Player player) {
+		ArthurState s = peek(player);
+		return s == null ? 0f : s.mana;
+	}
+
+	/** Open seals (0..13). Client-safe. */
+	public static int seals(Player player) {
+		ArthurState s = peek(player);
+		return s == null || !s.hasPower ? 0 : s.seals;
+	}
+
+	/** He is in a big fight (a boss, a raid, a world event). Client-safe. */
+	public static boolean inBigFight(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.fightUntil > now(player);
+	}
+
+	/** V: Invisible Air is up. Client-safe. */
+	public static boolean invisibleAir(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.air;
+	}
+
+	/** Strike Air released the wind and it can't be raised yet. Client-safe. */
+	public static boolean airReleased(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.airReleasedUntil > now(player);
+	}
+
+	/** Shift+C: Mana Burst is on. Client-safe. */
+	public static boolean manaBurst(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.burstUntil > now(player);
+	}
+
+	/** G: in the counter stance. Client-safe. */
+	public static boolean countering(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.counterUntil > now(player);
+	}
+
+	/** Z: Rhongomyniad charging. Client-safe. */
+	public static boolean lanceCharging(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.lanceStart > 0L;
+	}
+
+	/** Z: Rhongomyniad firing. Client-safe. */
+	public static boolean lanceFiring(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.lanceFireStart > 0L;
+	}
+
+	/** Shift+Z: Excalibur charging. Client-safe. */
+	public static boolean excaliburCharging(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.excaliburStart > 0L;
+	}
+
+	/** Shift+Z: Excalibur firing. Client-safe. */
+	public static boolean excaliburFiring(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.excaliburFireStart > 0L;
+	}
+
+	/** C: the Red Dragon's mana flood. Client-safe. */
+	public static boolean dragonCharging(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.dragonStart > 0L;
+	}
+
+	/** Shift+X: gliding on the Dazzling Journey. Client-safe. */
+	public static boolean journeying(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.journeyUntil > now(player);
+	}
+
+	/** Excalibur at {@code seals} open seals is the Full Release. */
+	public static boolean fullRelease(int seals) {
+		return seals >= ArthurConfig.SEALS;
+	}
+
+	public static int cooldownRemaining(Player player, String id) {
+		ArthurState s = peek(player);
+		if (s == null) {
+			return 0;
+		}
+		Long ready = s.abilityReadyAt.get(id);
+		return ready == null ? 0 : (int) Math.max(0L, ready - now(player));
+	}
+
+	public static void startCooldown(ServerPlayer player, String id, int ticks) {
+		ArthurState n = state(player).copy();
+		n.abilityReadyAt.put(id, now(player) + ticks);
+		save(player, n);
+	}
+
+	public static void clearCooldowns(ServerPlayer player) {
+		ArthurState n = state(player).copy();
+		n.abilityReadyAt.clear();
+		save(player, n);
+	}
+
+	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
+		long now = now(player);
+		Long last = LAST_MESSAGE.get(player.getUUID());
+		if (last != null && now - last < 10 && now >= last) {
+			return;
+		}
+		LAST_MESSAGE.put(player.getUUID(), now);
+		player.displayClientMessage(Component.translatable(key, args).withStyle(colour), true);
+	}
+
+	static void sound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	static void sound(ServerLevel level, Vec3 at, SoundEvent sound, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	public static DustParticleOptions dust(int rgb, float size) {
+		return new DustParticleOptions(new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f), size);
+	}
+
+	// ---------------------------------------------------------------- mana
+
+	/** Spends mana if there is enough ("Not enough mana" otherwise). Creative never pays. */
+	public static boolean spend(ServerPlayer player, float amount) {
+		ArthurState s = state(player);
+		if (!s.hasPower) {
+			return false;
+		}
+		if (player.getAbilities().instabuild || amount <= 0f) {
+			return true;
+		}
+		if (s.mana + 1.0e-3f < amount) {
+			say(player, "message.projecthero.arthur.no_mana", ChatFormatting.GRAY);
+			return false;
+		}
+		ArthurState n = s.copy();
+		n.mana = Math.max(0f, s.mana - amount);
+		save(player, n);
+		return true;
+	}
+
+	public static void setMana(ServerPlayer player, float value) {
+		ArthurState n = state(player).copy();
+		n.mana = Math.max(0f, Math.min(ArthurConfig.MANA_MAX, value));
+		save(player, n);
+	}
+
+	/** {@code /projecthero power tune arthur seals <n>}: sets the open seals (and starts a big fight so they don't close at once). */
+	public static void setSeals(ServerPlayer player, int seals) {
+		ArthurState n = state(player).copy();
+		n.seals = Math.max(0, Math.min(ArthurConfig.SEALS, seals));
+		n.resolve = 0f;
+		n.sealChangeAt = now(player);
+		if (n.seals > 0) {
+			n.fightUntil = Math.max(n.fightUntil, now(player) + ArthurConfig.FIGHT_LINGER);
+		}
+		save(player, n);
+	}
+
+	// ---------------------------------------------------------------- targets
+
+	/** A boss for the seals: the {@code c:bosses} tag or 150+ max health. */
+	public static boolean isBoss(LivingEntity e) {
+		return e.getType().is(ConventionalEntityTypeTags.BOSSES) || e.getMaxHealth() >= ArthurConfig.BOSS_HEALTH;
+	}
+
+	/** Gigantic Beast Hunt: a boss, 100+ max health, or 2.5+ blocks tall. */
+	public static boolean isGiant(LivingEntity e) {
+		return isBoss(e) || e.getMaxHealth() >= ArthurConfig.GIANT_HEALTH || e.getBbHeight() >= ArthurConfig.GIANT_HEIGHT;
+	}
+
+	/** Every bonus on one of his hits: Mana Burst, Riding, Gigantic Beast Hunt. Public for the tests. */
+	public static float bonus(ServerPlayer player, LivingEntity target, float amount) {
+		if (manaBurst(player)) {
+			amount *= ArthurConfig.BURST_MULT;
+		}
+		if (player.getVehicle() instanceof LivingEntity) {
+			amount *= ArthurConfig.RIDING_BONUS;
+		}
+		if (target != null && isGiant(target)) {
+			amount *= ArthurConfig.GIANT_BONUS;
+		}
+		return amount;
+	}
+
+	/** One of his moves hits {@code target} for {@code amount} before bonuses (his own damage: squad rules and boss threat see him). */
+	public static boolean hit(ServerPlayer player, LivingEntity target, float amount) {
+		if (target == null || target == player || !target.isAlive() || !HeroTargets.canHarm(player, target)) {
+			return false;
+		}
+		float dmg = bonus(player, target, amount);
+		float before = target.getHealth();
+		boolean landed = com.projecthero.mod.hero.power.AbilityHelpers.hurtBurst(player, target, player.damageSources().playerAttack(player), dmg);
+		float dealt = Math.max(0f, before - target.getHealth());
+		if (dealt > 0f) {
+			ArthurSeals.onDealt(player, target, dealt);
+		}
+		return landed || dealt > 0f;
+	}
+
+	// ---------------------------------------------------------------- the power
+
+	/** The Sword in the Stone, the command. False if he is already Arthur (or someone else is, unique powers). */
+	public static boolean grant(ServerPlayer player) {
+		ArthurState old = state(player);
+		if (old.hasPower) {
+			return false;
+		}
+		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
+			return false;
+		}
+		HeroTiers.claimPrimary(player, KEY);
+		ArthurState s = new ArthurState();
+		s.hasPower = true;
+		s.mana = ArthurConfig.MANA_MAX;
+		s.air = true;
+		save(player, s);
+		reconcile(player);
+		giveExcalibur(player);
+		player.setHealth(player.getMaxHealth());
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.BEACON_ACTIVATE, 0.5f, 1.1f);
+		level.sendParticles(dust(GOLD, 1.5f), c.x, c.y, c.z, 50, 0.5, 0.9, 0.5, 0.0);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.arthur.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.arthur.subtitle").withStyle(ChatFormatting.AQUA)));
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.acquired").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.acquired_hint").withStyle(ChatFormatting.GRAY), false);
+		return true;
+	}
+
+	public static void revoke(ServerPlayer player) {
+		clearTransient(player);
+		save(player, new ArthurState());
+		reconcile(player);
+		removeExcalibur(player, 0);
+		forget(player.getUUID());
+	}
+
+	/** Death, a new world, leaving: the beams, the charges, the stance and the smash end. */
+	public static void clearTransient(ServerPlayer player) {
+		ArthurState s = peek(player);
+		if (s == null || !s.hasPower) {
+			return;
+		}
+		ArthurMoves.endAll(player);
+		ArthurState n = state(player).copy();
+		n.lanceStart = 0L;
+		n.lanceFireStart = 0L;
+		n.excaliburStart = 0L;
+		n.excaliburFireStart = 0L;
+		n.dragonStart = 0L;
+		n.counterUntil = 0L;
+		n.smashing = false;
+		n.journeyUntil = 0L;
+		save(player, n);
+		ArthurMoves.forget(player.getUUID());
+	}
+
+	public static void onPlayerJoin(ServerPlayer player) {
+		if (hasPower(player)) {
+			clearTransient(player);
+			reconcile(player);
+		}
+	}
+
+	/** A death: mana full, the seals shut, Excalibur back in hand. */
+	public static void onPlayerRespawn(ServerPlayer player) {
+		if (!hasPower(player)) {
+			return;
+		}
+		clearTransient(player);
+		ArthurState n = state(player).copy();
+		n.mana = ArthurConfig.MANA_MAX;
+		n.seals = 0;
+		n.resolve = 0f;
+		n.fightUntil = 0L;
+		n.burstUntil = 0L;
+		save(player, n);
+		reconcile(player);
+		auditExcalibur(player);
+	}
+
+	public static void reconcile(ServerPlayer player) {
+		ArthurState s = peek(player);
+		if (s == null || !s.hasPower) {
+			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
+		} else {
+			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, ArthurConfig.HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
+		}
+		if (player.getHealth() > player.getMaxHealth()) {
+			player.setHealth(player.getMaxHealth());
+		}
+	}
+
+	// ---------------------------------------------------------------- Excalibur, the item
+
+	private static List<ItemStack> allStacks(Player player) {
+		Inventory inv = player.getInventory();
+		List<ItemStack> out = new ArrayList<>(inv.items);
+		out.addAll(inv.offhand);
+		out.addAll(inv.armor);
+		return out;
+	}
+
+	public static int excaliburCount(Player player) {
+		int n = 0;
+		for (ItemStack st : allStacks(player)) {
+			if (ArthurItems.isExcalibur(st)) {
+				n += st.getCount();
+			}
+		}
+		return n;
+	}
+
+	static void giveExcalibur(ServerPlayer player) {
+		if (excaliburCount(player) > 0) {
+			return;
+		}
+		ItemStack sword = new ItemStack(ArthurItems.EXCALIBUR);
+		Inventory inv = player.getInventory();
+		if (inv.getSelected().isEmpty()) {
+			inv.setItem(inv.selected, sword);
+		} else {
+			inv.add(sword);
+		}
+	}
+
+	/** Removes Excalibur stacks beyond the first {@code keep}. */
+	private static boolean removeExcalibur(ServerPlayer player, int keep) {
+		boolean removed = false;
+		Inventory inv = player.getInventory();
+		int kept = 0;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack st = inv.getItem(i);
+			if (ArthurItems.isExcalibur(st)) {
+				if (kept < keep) {
+					kept++;
+				} else {
+					inv.setItem(i, ItemStack.EMPTY);
+					removed = true;
+				}
+			}
+		}
+		if (ArthurItems.isExcalibur(player.containerMenu.getCarried()) && kept >= keep) {
+			player.containerMenu.setCarried(ItemStack.EMPTY);
+			removed = true;
+		}
+		return removed;
+	}
+
+	/**
+	 * Once a second: Arthur always has exactly one Excalibur (a lost one comes back); anyone else (not in Creative, testing) loses
+	 * theirs. Dropped Excaliburs never become items in the world ({@code ArthurMod}'s entity-load hook).
+	 */
+	public static void auditExcalibur(ServerPlayer player) {
+		if (hasPower(player)) {
+			if (excaliburCount(player) == 0 && !ArthurItems.isExcalibur(player.containerMenu.getCarried())) {
+				giveExcalibur(player);
+			} else if (excaliburCount(player) > 1) {
+				removeExcalibur(player, 1);
+			}
+		} else if (!player.gameMode.getGameModeForPlayer().isCreative() && excaliburCount(player) > 0) {
+			removeExcalibur(player, 0);
+		}
+	}
+
+	/** A sword move: if Excalibur is on the hotbar but not in hand, switch to it (the client follows). */
+	public static void drawExcalibur(ServerPlayer player) {
+		Inventory inv = player.getInventory();
+		if (ArthurItems.isExcalibur(inv.getSelected())) {
+			return;
+		}
+		for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+			if (ArthurItems.isExcalibur(inv.getItem(i))) {
+				inv.selected = i;
+				player.connection.send(new ClientboundSetCarriedItemPacket(i));
+				return;
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- toggles
+
+	/** V: Invisible Air on / off. Refused while the wind is released (after Strike Air). */
+	public static boolean toggleAir(ServerPlayer player) {
+		ArthurState s = state(player);
+		if (!s.hasPower) {
+			return false;
+		}
+		if (!s.air && s.airReleasedUntil > now(player)) {
+			say(player, "message.projecthero.arthur.air_released", ChatFormatting.GRAY);
+			return false;
+		}
+		ArthurState n = s.copy();
+		n.air = !s.air;
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.BREEZE_IDLE_GROUND, 0.6f, n.air ? 1.2f : 0.8f);
+		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 12, 0.4, 0.5, 0.4, 0.04);
+		return true;
+	}
+
+	/** Strike Air spends the wind: Invisible Air drops and can't be raised for a while. */
+	static void releaseAir(ServerPlayer player) {
+		ArthurState n = state(player).copy();
+		n.air = false;
+		n.airReleasedUntil = now(player) + ArthurConfig.AIR_RELEASED_TICKS;
+		save(player, n);
+	}
+
+	// ---------------------------------------------------------------- tick
+
+	public static void tick(ServerPlayer player) {
+		ArthurState s = player.getAttachedOrElse(ArthurAttachments.STATE, null);
+		if (s == null || !s.hasPower) {
+			if (player.tickCount % 20 == 0 && excaliburCount(player) > 0) {
+				auditExcalibur(player);
+			}
+			return;
+		}
+		long now = now(player);
+		Long prev = LAST_TICK.put(player.getUUID(), now);
+		if (prev != null && prev == now) {
+			return;
+		}
+		// mana
+		float regen = s.seals > 0 ? ArthurConfig.MANA_REGEN_SEALED_OPEN : ArthurConfig.MANA_REGEN;
+		if (!s.hasPower || s.excaliburFireStart == 0L) {
+			s.mana = Math.min(ArthurConfig.MANA_MAX, s.mana + regen / 20f);
+		}
+		ArthurSeals.tick(player);
+		if (player.tickCount % 20 == 0) {
+			reconcile(player);
+			auditExcalibur(player);
+			magicResistance(player);
+		}
+		riding(player);
+		ArthurDamage.instinctWarn(player);
+		ArthurMoves.tick(player);
+		if (now % ArthurConfig.SYNC_INTERVAL == 0) {
+			save(player, state(player).copy());
+		}
+	}
+
+	/** Magic Resistance: every second, each harmful effect loses another second (they wear off twice as fast). */
+	static void magicResistance(ServerPlayer player) {
+		List<MobEffectInstance> harmful = new ArrayList<>();
+		for (MobEffectInstance e : player.getActiveEffects()) {
+			Holder<MobEffect> eff = e.getEffect();
+			if (eff.value().getCategory() == MobEffectCategory.HARMFUL && !e.isInfiniteDuration() && e.getDuration() > 20) {
+				harmful.add(e);
+			}
+		}
+		for (MobEffectInstance e : harmful) {
+			player.removeEffect(e.getEffect());
+			player.addEffect(new MobEffectInstance(e.getEffect(), e.getDuration() - 20, e.getAmplifier(), e.isAmbient(), e.isVisible(), e.showIcon()));
+		}
+	}
+
+	/** Riding: whatever he rides is faster, jumps higher, is tougher and never takes fall damage. */
+	static void riding(ServerPlayer player) {
+		Entity v = player.getVehicle();
+		if (!(v instanceof LivingEntity mount)) {
+			return;
+		}
+		mount.resetFallDistance();
+		if (player.tickCount % 20 == 0) {
+			mount.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 50, 1, true, false, false));
+			mount.addEffect(new MobEffectInstance(MobEffects.JUMP, 50, 1, true, false, false));
+			mount.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 50, 1, true, false, false));
+		}
+	}
+}

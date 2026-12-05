@@ -74,6 +74,8 @@ public final class HeroTiers {
 				|| com.projecthero.mod.shazam.Shazam.hasPower(player) // v0.17.3: Shazam
 				|| com.projecthero.mod.doctorfate.DoctorFate.hasPower(player) // v0.17.3: Doctor Fate
 				|| com.projecthero.mod.vision.Vision.hasPower(player) // v0.17.3: Vision
+				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
+				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
 				|| com.projecthero.mod.quirk.Quirks.hasPower(player) // v0.16.7: the seven Quirks
@@ -134,9 +136,12 @@ public final class HeroTiers {
 			"shazam", // v0.17.3: Shazam
 			"doctor_fate", // v0.17.3: Doctor Fate
 			"vision", // v0.17.3: Vision
+			"adam_warlock", // v0.18.2: Adam Warlock
+			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
 			"stand_star_platinum", // v0.17.2: a JoJo Stand (Star Platinum first)
+			"stand_the_world", "stand_tusk", "stand_mandom", // v0.18.2: three more Stands
 			"ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger",
 			// v0.16.7: the seven Quirks (one shared state; each key is "holds that Quirk")
 			"quirk_hellflame", "quirk_overhaul", "quirk_engine", "quirk_dark_shadow", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity");
@@ -160,6 +165,9 @@ public final class HeroTiers {
 			case "nova" -> com.projecthero.mod.nova.Nova.hasPower(player);
 			case "ghost_rider" -> com.projecthero.mod.ghostrider.GhostRider.hasPower(player);
 			case "stand_star_platinum" -> com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.STAR_PLATINUM); // v0.17.2
+			case "stand_the_world" -> com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.THE_WORLD); // v0.18.2
+			case "stand_tusk" -> com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.TUSK);
+			case "stand_mandom" -> com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.MANDOM);
 			case "cyborg" -> com.projecthero.mod.cyborg.Cyborg.hasPower(player);
 			case "falcon" -> com.projecthero.mod.falcon.Falcon.hasPower(player); // v0.17.1 (v0.17.5: a Secondary -- not in HERO_KEYS, asked by PowerGrants / UniquePowers)
 			case "silver_surfer" -> com.projecthero.mod.silversurfer.SilverSurfer.hasPower(player); // v0.17.1
@@ -175,6 +183,8 @@ public final class HeroTiers {
 			case "shazam" -> com.projecthero.mod.shazam.Shazam.hasPower(player); // v0.17.3
 			case "doctor_fate" -> com.projecthero.mod.doctorfate.DoctorFate.hasPower(player); // v0.17.3
 			case "vision" -> com.projecthero.mod.vision.Vision.hasPower(player); // v0.17.3
+			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
+			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
 			// v0.16.6: the three Miraculous heroes share one state; each key is "holds that Kwami"
@@ -273,8 +283,9 @@ public final class HeroTiers {
 					com.projecthero.mod.ghostrider.GhostRider.revoke(player);
 				}
 			}
-			case "stand_star_platinum" -> { // v0.17.2
-				if (com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.STAR_PLATINUM)) {
+			case "stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom" -> { // v0.17.2, v0.18.2
+				com.projecthero.mod.stand.StandType st = com.projecthero.mod.stand.StandType.byId(key.substring("stand_".length()));
+				if (st != null && com.projecthero.mod.stand.Stands.holds(player, st)) {
 					com.projecthero.mod.stand.Stands.revoke(player);
 				}
 			}
@@ -336,9 +347,19 @@ public final class HeroTiers {
 					com.projecthero.mod.doctorfate.DoctorFate.revoke(player);
 				}
 			}
+			case "arthur" -> { // v0.18.2
+				if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
+					com.projecthero.mod.arthur.Arthur.revoke(player);
+				}
+			}
 			case "vision" -> { // v0.17.3
 				if (com.projecthero.mod.vision.Vision.hasPower(player)) {
 					com.projecthero.mod.vision.Vision.revoke(player);
+				}
+			}
+			case "adam_warlock" -> { // v0.18.2
+				if (com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
+					com.projecthero.mod.adamwarlock.AdamWarlock.revoke(player);
 				}
 			}
 			case "sentry" -> { // v0.17.5
@@ -659,7 +680,8 @@ public final class HeroTiers {
 		if (!excludeHeroKeys.contains("ghost_rider") && com.projecthero.mod.ghostrider.GhostRider.hasPower(player)) {
 			return true;
 		}
-		if (!excludeHeroKeys.contains("stand_star_platinum") && com.projecthero.mod.stand.Stands.holds(player, com.projecthero.mod.stand.StandType.STAR_PLATINUM)) {
+		if (com.projecthero.mod.stand.Stands.isStandUser(player) && com.projecthero.mod.stand.Stands.type(player) != null
+				&& !excludeHeroKeys.contains(com.projecthero.mod.stand.Stands.keyFor(com.projecthero.mod.stand.Stands.type(player)))) {
 			return true; // v0.17.2
 		}
 		if (!excludeHeroKeys.contains("silver_surfer") && com.projecthero.mod.silversurfer.SilverSurfer.hasPower(player)) {
@@ -698,8 +720,14 @@ public final class HeroTiers {
 		if (!excludeHeroKeys.contains("doctor_fate") && com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 			return true; // v0.17.3
 		}
+		if (!excludeHeroKeys.contains("arthur") && com.projecthero.mod.arthur.Arthur.hasPower(player)) {
+			return true; // v0.18.2
+		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("adam_warlock") && com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
+			return true; // v0.18.2
 		}
 		if (!excludeHeroKeys.contains("sentry") && com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 			return true; // v0.17.5

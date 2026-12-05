@@ -49,7 +49,7 @@ public final class StandSwing {
 			LAST_SWING_TIME.put(id, p.swingTime);
 			WAS_SWINGING.put(id, p.swinging);
 			boolean fresh = p.swinging && (!was || p.swingTime < prev);
-			if (fresh && Stands.summoned(p) && p.getMainHandItem().isEmpty()) {
+			if (fresh && Stands.summoned(p) && p.getMainHandItem().isEmpty() && Stands.type(p) != null && Stands.type(p).humanoid()) {
 				Jab last = JABS.get(id);
 				JABS.put(id, new Jab(now, last == null || now - last.at > 20 || !last.right));
 			}

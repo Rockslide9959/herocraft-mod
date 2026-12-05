@@ -104,8 +104,14 @@ public final class HeroIdentity {
 		if (com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 			return "projecthero.squad.identity.doctor_fate"; // v0.17.3
 		}
+		if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
+			return "projecthero.squad.identity.arthur"; // v0.18.2
+		}
 		if (com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return "projecthero.squad.identity.vision"; // v0.17.3
+		}
+		if (com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
+			return "projecthero.squad.identity.adam_warlock"; // v0.18.2
 		}
 		if (com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 			return "projecthero.squad.identity.sentry"; // v0.17.5

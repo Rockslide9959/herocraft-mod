@@ -1,0 +1,316 @@
+package com.projecthero.mod.gametest;
+
+import com.projecthero.mod.arthur.Arthur;
+import com.projecthero.mod.arthur.ArthurAbilityManager;
+import com.projecthero.mod.arthur.ArthurConfig;
+import com.projecthero.mod.arthur.ArthurDamage;
+import com.projecthero.mod.arthur.ArthurItems;
+import com.projecthero.mod.arthur.ArthurMoves;
+import com.projecthero.mod.arthur.ArthurSeals;
+import com.projecthero.mod.arthur.data.ArthurAttachments;
+import com.projecthero.mod.arthur.data.ArthurState;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.2 Arthur Pendragon: the grant and Excalibur (always exactly one, his alone), the Sword in the Stone, the resistances, the 13
+ * Seals (open in a big fight one by one, close one by one after it, Excalibur needs 7), the damage scaling (step sizes), Strike Air
+ * spending the wind, the counter, Instinct, Gigantic Beast Hunt, and the Guidebook chapter. Mock players are not ticked by the server,
+ * so the tests call the power's pieces directly; mob hits are ratios (the world may be on Hard); mock players are discarded at the end.
+ */
+public class ArthurGameTests implements FabricGameTest {
+	private static ServerPlayer mock(GameTestHelper helper, double x, double z) {
+		ServerPlayer p = helper.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		Vec3 at = helper.absoluteVec(new Vec3(x, 2.0, z));
+		p.moveTo(at.x, at.y, at.z, 0f, 0f);
+		try { // a fresh mock player is spawn-protected
+			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		return p;
+	}
+
+	private static ServerPlayer arthur(GameTestHelper helper, double x, double z) {
+		ServerPlayer p = mock(helper, x, z);
+		helper.assertTrue(Arthur.grant(p), "the grant works");
+		return p;
+	}
+
+	private static void edit(ServerPlayer p, java.util.function.Consumer<ArthurState> change) {
+		ArthurState n = Arthur.state(p).copy();
+		change.accept(n);
+		p.setAttached(ArthurAttachments.STATE, n);
+	}
+
+	private static Zombie zombie(GameTestHelper helper, double x, double z, double maxHealth) {
+		Zombie zb = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(x, 2.0, z));
+		zb.getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
+		zb.setHealth((float) maxHealth);
+		return zb;
+	}
+
+	private static void look(ServerPlayer p, LivingEntity at) {
+		p.lookAt(EntityAnchorArgument.Anchor.EYES, at.position().add(0, at.getBbHeight() * 0.55, 0));
+	}
+
+	private static boolean near(float ratio) {
+		return ratio > 0.8f && ratio < 1.2f;
+	}
+
+	private static boolean close(float a, float b) {
+		return Math.abs(a - b) < 1.0e-3f;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void grantGivesExcaliburAndHealth(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(Arthur.hasPower(p), "he is Arthur");
+		helper.assertTrue(Math.abs(p.getMaxHealth() - 40f) < 0.01f, "40 health, got " + p.getMaxHealth());
+		helper.assertTrue(Arthur.excaliburCount(p) == 1, "Excalibur is in his inventory");
+		helper.assertTrue(Arthur.invisibleAir(p), "Invisible Air starts on");
+		helper.assertFalse(Arthur.grant(p), "a second grant is refused");
+		Arthur.revoke(p);
+		helper.assertFalse(Arthur.hasPower(p), "revoked");
+		helper.assertTrue(Arthur.excaliburCount(p) == 0, "revoking takes Excalibur back");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void excaliburAlwaysExactlyOne(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		p.getInventory().clearContent();
+		Arthur.auditExcalibur(p);
+		helper.assertTrue(Arthur.excaliburCount(p) == 1, "a lost Excalibur comes back");
+		p.getInventory().add(new ItemStack(ArthurItems.EXCALIBUR));
+		helper.assertTrue(Arthur.excaliburCount(p) == 2, "a second one got in");
+		Arthur.auditExcalibur(p);
+		helper.assertTrue(Arthur.excaliburCount(p) == 1, "never more than one");
+		ServerPlayer other = mock(helper, 4, 4);
+		other.getInventory().add(new ItemStack(ArthurItems.EXCALIBUR));
+		Arthur.auditExcalibur(other);
+		helper.assertTrue(Arthur.excaliburCount(other) == 0, "anyone else loses it");
+		p.discard();
+		other.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void swordInTheStoneGrantsOnce(GameTestHelper helper) {
+		BlockPos rel = new BlockPos(3, 2, 3);
+		helper.setBlock(rel.below(), Blocks.STONE);
+		helper.setBlock(rel, ArthurItems.SWORD_IN_STONE.defaultBlockState());
+		BlockPos abs = helper.absolutePos(rel);
+		ServerPlayer p = mock(helper, 2, 2);
+		helper.assertTrue(ArthurItems.pull(p, abs), "the sword comes out");
+		helper.assertTrue(Arthur.hasPower(p), "pulling makes him Arthur");
+		helper.assertTrue(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.PULLED), "the stone is left empty");
+		ServerPlayer q = mock(helper, 5, 5);
+		helper.assertFalse(ArthurItems.pull(q, abs), "an empty stone gives nothing");
+		helper.assertFalse(Arthur.hasPower(q), "the second player is not Arthur");
+		p.discard();
+		q.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void resistancesStepSizes(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		float plain = ArthurDamage.reduced(p.damageSources().generic(), 10f);
+		float magic = ArthurDamage.reduced(p.damageSources().magic(), 10f);
+		helper.assertTrue(close(plain, 10f * (1f - ArthurConfig.DAMAGE_RESIST)), "15% off a plain hit, got " + plain);
+		helper.assertTrue(close(magic, plain * (1f - ArthurConfig.MAGIC_RESIST)), "Magic Resistance halves magic on top, got " + magic);
+		helper.assertTrue(ArthurDamage.magical(p.damageSources().magic()), "magic counts");
+		helper.assertFalse(ArthurDamage.magical(p.damageSources().generic()), "a plain hit doesn't");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void sealsOpenInABigFight(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		helper.assertFalse(ArthurSeals.detect(p), "no big fight in an empty room");
+		Zombie boss = zombie(helper, 5.5, 5.5, 300);
+		helper.assertTrue(Arthur.isBoss(boss), "300 health is a boss");
+		helper.assertTrue(ArthurSeals.detect(p), "a boss nearby is a big fight");
+		helper.onEachTick(() -> ArthurSeals.tick(p));
+		helper.runAtTickTime(15, () -> {
+			helper.assertTrue(Arthur.inBigFight(p), "the fight started");
+			helper.assertTrue(Arthur.seals(p) == 1, "Seal I opens as the fight begins, got " + Arthur.seals(p));
+			int before = Arthur.seals(p);
+			ArthurSeals.addResolve(p, ArthurConfig.SEAL_RESOLVE);
+			helper.assertTrue(Arthur.seals(p) == before + 1, "40 Resolve opens exactly one more seal");
+			ArthurSeals.addResolve(p, ArthurConfig.SEAL_RESOLVE * 0.5f);
+			helper.assertTrue(Arthur.seals(p) == before + 1, "half a seal's Resolve opens nothing");
+			ArthurSeals.addResolve(p, ArthurConfig.SEAL_RESOLVE * 100f);
+			helper.assertTrue(Arthur.seals(p) == ArthurConfig.SEALS, "never more than 13");
+			boss.discard();
+			p.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sealsCloseOneByOneAfterTheFight(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		long now = p.level().getGameTime();
+		edit(p, s -> {
+			s.seals = 3;
+			s.fightUntil = 0L;
+			s.sealChangeAt = now - 100;
+		});
+		ArthurSeals.tick(p);
+		helper.assertTrue(Arthur.seals(p) == 2, "one seal closes, got " + Arthur.seals(p));
+		ArthurSeals.tick(p);
+		helper.assertTrue(Arthur.seals(p) == 2, "not two in the same second");
+		ArthurState s = Arthur.state(p);
+		helper.assertTrue(s.resolve == 0f, "Resolve is lost outside a fight");
+		ArthurSeals.addResolve(p, 1000f);
+		helper.assertTrue(Arthur.seals(p) == 2, "Resolve can't open seals outside a fight");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void excaliburNeedsSevenSeals(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		Arthur.setSeals(p, ArthurConfig.EXCALIBUR_SEALS - 1);
+		helper.assertFalse(ArthurAbilityManager.allowed(p, ArthurAbilityManager.EXCALIBUR), "6 seals: greyed");
+		helper.assertFalse(ArthurMoves.use(p, ArthurAbilityManager.EXCALIBUR), "6 seals: refused");
+		helper.assertFalse(Arthur.excaliburCharging(p), "nothing charging");
+		helper.assertTrue(Arthur.cooldownRemaining(p, ArthurAbilityManager.EXCALIBUR) == 0, "a refusal costs no cooldown");
+		Arthur.setSeals(p, ArthurConfig.EXCALIBUR_SEALS);
+		helper.assertTrue(ArthurMoves.use(p, ArthurAbilityManager.EXCALIBUR), "7 seals: released");
+		helper.assertTrue(Arthur.excaliburCharging(p), "the sword is raised");
+		helper.assertTrue(Arthur.mana(p) <= ArthurConfig.MANA_MAX - ArthurConfig.EXCALIBUR_COST + 0.01f, "it cost 60 mana");
+		helper.assertFalse(ArthurMoves.use(p, ArthurAbilityManager.SLASH), "nothing else while it charges");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void beamsScaleWithSeals(GameTestHelper helper) {
+		float step = ArthurMoves.excaliburDamage(8) - ArthurMoves.excaliburDamage(7);
+		helper.assertTrue(close(step, ArthurConfig.EXCALIBUR_DAMAGE_PER_SEAL), "each seal adds 1.5 to Excalibur, got " + step);
+		helper.assertTrue(ArthurMoves.excaliburDamage(13) > ArthurMoves.excaliburDamage(12) + ArthurConfig.EXCALIBUR_DAMAGE_PER_SEAL,
+				"the Full Release jumps");
+		helper.assertTrue(ArthurMoves.excaliburRange(13) > ArthurMoves.excaliburRange(12), "the Full Release reaches further");
+		float lstep = ArthurMoves.lanceDamage(5) - ArthurMoves.lanceDamage(4);
+		helper.assertTrue(close(lstep, ArthurConfig.LANCE_DAMAGE_PER_SEAL), "each seal adds 0.8 to Rhongomyniad, got " + lstep);
+		float dstep = ArthurMoves.dragonDamage(1) - ArthurMoves.dragonDamage(0);
+		helper.assertTrue(close(dstep, ArthurConfig.DRAGON_DAMAGE_PER_SEAL), "each seal adds 3 to the Red Dragon, got " + dstep);
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(ArthurMoves.lanceRange(p) == ArthurConfig.LANCE_RANGE_SEALED, "Rhongomyniad is short outside a big fight");
+		Arthur.setSeals(p, 1);
+		helper.assertTrue(ArthurMoves.lanceRange(p) == ArthurConfig.LANCE_RANGE, "and long in one");
+		helper.assertTrue(Math.abs(ArthurMoves.thrustStep() - ArthurConfig.THRUST_DISTANCE / ArthurConfig.THRUST_TICKS) < 1.0e-6,
+				"the thrust steps 8/6 blocks a tick");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void giganticBeastHuntAndBonuses(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		Zombie big = zombie(helper, 5.5, 5.5, 300);
+		Zombie small = zombie(helper, 6.5, 2.5, 20);
+		helper.assertTrue(close(Arthur.bonus(p, big, 10f), 10f * ArthurConfig.GIANT_BONUS), "+35% to a big target");
+		helper.assertTrue(close(Arthur.bonus(p, small, 10f), 10f), "nothing extra on a small one");
+		edit(p, s -> s.burstUntil = p.level().getGameTime() + 100);
+		helper.assertTrue(close(Arthur.bonus(p, small, 10f), 10f * ArthurConfig.BURST_MULT), "Mana Burst adds 30%");
+		big.discard();
+		small.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void slashHitsInFrontWithAirBonus(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		Zombie z = zombie(helper, 1.5, 4.0, 60);
+		look(p, z);
+		float before = z.getHealth();
+		int hits = ArthurMoves.slashHit(p, 1);
+		helper.assertTrue(hits == 1, "the slash hits the zombie in front");
+		float expected = ArthurConfig.SLASH_DAMAGE_1 + ArthurConfig.AIR_DAMAGE;
+		helper.assertTrue(near((before - z.getHealth()) / expected), "8 + 2 with Invisible Air, took " + (before - z.getHealth()));
+		z.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void strikeAirSpendsTheWind(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(Arthur.invisibleAir(p), "the wind is up");
+		ArthurMoves.strikeAirBlast(p);
+		helper.assertFalse(Arthur.invisibleAir(p), "Strike Air released it");
+		helper.assertTrue(Arthur.airReleased(p), "and it can't come back yet");
+		helper.assertFalse(Arthur.toggleAir(p), "V is refused while the wind is spent");
+		helper.assertFalse(ArthurAbilityManager.allowed(p, ArthurAbilityManager.AIR), "the HUD greys it");
+		edit(p, s -> s.airReleasedUntil = 0L);
+		helper.assertTrue(Arthur.toggleAir(p), "it comes back afterwards");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void counterCancelsAHitAndRipostes(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		Zombie z = zombie(helper, 1.5, 3.0, 60);
+		helper.assertTrue(ArthurMoves.use(p, ArthurAbilityManager.COUNTER), "the stance");
+		helper.assertTrue(Arthur.countering(p), "in the stance");
+		float mine = p.getHealth();
+		float theirs = z.getHealth();
+		p.hurt(p.damageSources().mobAttack(z), 6f);
+		helper.assertTrue(p.getHealth() == mine, "the hit is cancelled");
+		helper.assertTrue(z.getHealth() < theirs, "the attacker took the riposte");
+		helper.assertFalse(Arthur.countering(p), "one hit per stance");
+		z.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void instinctSidestepsOnceThenCoolsDown(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(ArthurDamage.instinctDodge(p), "the first projectile is sidestepped");
+		helper.assertFalse(ArthurDamage.instinctDodge(p), "not the next one");
+		helper.assertTrue(ArthurDamage.onCourse(new Vec3(0, 0, 0), new Vec3(0, 0, 1), new Vec3(0.5, 0, 6), 1.0), "on course");
+		helper.assertFalse(ArthurDamage.onCourse(new Vec3(0, 0, 0), new Vec3(0, 0, 1), new Vec3(3, 0, 6), 1.0), "wide of him");
+		helper.assertFalse(ArthurDamage.onCourse(new Vec3(0, 0, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 6), 1.0), "going away");
+		p.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void guidebookHasHisChapter(GameTestHelper helper) {
+		var ch = HeroPackGuide.arthurChapter();
+		helper.assertTrue(ch != null && !ch.lines().isEmpty(), "Arthur's chapter has content");
+		helper.assertTrue(HeroPackGuide.ARTHUR_CONTROLS.length == 12, "12 moves listed");
+		helper.assertTrue(ArthurSeals.KNIGHTS.length == ArthurConfig.SEALS, "a knight per seal");
+		for (String[] row : HeroPackGuide.ARTHUR_CONTROLS) {
+			helper.assertFalse(row[0].contains("H") || row[0].contains("N"), "no H/N moves: " + row[0]);
+		}
+		helper.succeed();
+	}
+}

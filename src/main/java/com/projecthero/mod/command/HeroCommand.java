@@ -429,7 +429,7 @@ public final class HeroCommand {
 			case "kryptonian" -> com.projecthero.mod.kryptonian.Kryptonian.revoke(target);
 			case "nova" -> com.projecthero.mod.nova.Nova.revoke(target);
 			case "ghost_rider" -> com.projecthero.mod.ghostrider.GhostRider.revoke(target);
-			case "stand_star_platinum" -> com.projecthero.mod.stand.Stands.revoke(target); // v0.17.2
+			case "stand_star_platinum", "stand_the_world", "stand_tusk", "stand_mandom" -> com.projecthero.mod.stand.Stands.revoke(target); // v0.17.2
 			case "silver_surfer" -> com.projecthero.mod.silversurfer.SilverSurfer.revoke(target);
 			case "speed_force_speedster" -> com.projecthero.mod.speedforce.SpeedForceSpeedster.revoke(target);
 			case "cyborg" -> com.projecthero.mod.cyborg.Cyborg.revoke(target);
@@ -445,6 +445,8 @@ public final class HeroCommand {
 			case "shazam" -> com.projecthero.mod.shazam.Shazam.revoke(target); // v0.17.3
 			case "doctor_fate" -> com.projecthero.mod.doctorfate.DoctorFate.revoke(target); // v0.17.3
 			case "vision" -> com.projecthero.mod.vision.Vision.revoke(target); // v0.17.3
+			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
+			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				// v0.16.6: only if they hold THAT Kwami (no jewel comes back)

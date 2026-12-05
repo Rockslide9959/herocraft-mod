@@ -93,6 +93,9 @@ public final class Stands {
 		LAST_COMBAT.clear();
 		LAST_SPEND.clear();
 		StarPlatinum.clearSessionState();
+		TheWorld.clearSessionState();
+		Tusk.clearSessionState();
+		Mandom.clearSessionState();
 		StandAbilityManager.clearSessionState();
 		StandCombat.clearSessionState();
 		TimeStop.clear();
@@ -308,6 +311,7 @@ public final class Stands {
 
 	public static void revoke(ServerPlayer player) {
 		StarPlatinum.clear(player);
+		Tusk.clear(player);
 		TimeStop.onCasterGone(player);
 		save(player, new StandState());
 		player.setAttached(ModAttachments.STAND_POSE, StandPoseState.NONE);
@@ -322,6 +326,9 @@ public final class Stands {
 		LAST_COMBAT.remove(id);
 		StandAbilityManager.forget(id);
 		StarPlatinum.forget(id);
+		TheWorld.forget(id);
+		Tusk.forget(id);
+		Mandom.forget(id);
 	}
 
 	// ---------------------------------------------------------------- H: summon / dismiss
@@ -361,8 +368,11 @@ public final class Stands {
 		// where it steps out of them (StandRender slides it back to its spot)
 		Vec3 c = player.position();
 		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, c, new Vec3(0, 1, 0), 1.0f);
-		sound(level, c.add(0, 1.0, 0), StandSounds.SUMMON, 0.6f, 1.0f);
-		sound(level, c.add(0, 1.0, 0), StandSounds.MENACING, 0.4f, 1.0f);
+		StandType type = type(player);
+		sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.SUMMON), 0.6f, 1.0f);
+		if (type != null && type.humanoid()) {
+			sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.MENACING), 0.4f, 1.0f);
+		}
 	}
 
 	public static void dismiss(ServerPlayer player) {
@@ -380,7 +390,7 @@ public final class Stands {
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
 		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, c, new Vec3(0, -1, 0), 0.8f);
-		sound(level, c.add(0, 1.0, 0), StandSounds.DISMISS, 0.5f, 1.0f);
+		sound(level, c.add(0, 1.0, 0), StandSounds.of(type(player), StandSounds.DISMISS), 0.5f, 1.0f);
 	}
 
 	/**
@@ -390,7 +400,8 @@ public final class Stands {
 	 */
 	public static boolean standMines(Player player) {
 		StandState s = peek(player);
-		return s != null && s.isUser() && s.summoned && !s.chasing() && player.getMainHandItem().isEmpty() && !player.isSpectator();
+		return s != null && s.isUser() && s.summoned && !s.chasing() && player.getMainHandItem().isEmpty() && !player.isSpectator()
+				&& StandType.byId(s.standId) != null && StandType.byId(s.standId).humanoid(); // v0.18.2: only the punching Stands mine
 	}
 
 	/** The Stand's passives on the body: +1 block of punch reach while it is out. */
@@ -487,7 +498,18 @@ public final class Stands {
 		if (regen == null || (regen.getAmplifier() == 0 && regen.getDuration() < 60)) {
 			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 0, true, false, true));
 		}
-		StarPlatinum.tick(player);
+		// v0.18.2: each Stand's own tick (The World runs on Star Platinum's engine, plus its road rollers)
+		StandType type = StandType.byId(s.standId);
+		if (type == StandType.TUSK) {
+			Tusk.tick(player);
+		} else if (type == StandType.MANDOM) {
+			Mandom.tick(player);
+		} else {
+			StarPlatinum.tick(player);
+			if (type == StandType.THE_WORLD) {
+				TheWorld.tick(player);
+			}
+		}
 	}
 
 	/** Stamina per second right now: 4 with the Stand out, 5.2 with it put away (v0.17.5), half for 20 s after a time stop. */
@@ -567,12 +589,19 @@ public final class Stands {
 		n.chasePos = java.util.List.of();
 		n.grabCombo = 0;
 		n.animId = StandState.ANIM_NONE;
+		n.fanLeft = 0;
+		n.reloadUntil = 0L;
+		n.tuskLeapAt = 0L;
+		if (n.reloadUntil == 0L && n.rounds <= 0) {
+			n.rounds = Mandom.ROUNDS;
+		}
 		return n;
 	}
 
 	/** Death / logout / dimension change: drop everything transient (the Stand stays yours). */
 	public static void clearTransient(ServerPlayer player) {
 		StarPlatinum.clear(player);
+		Mandom.forget(player.getUUID()); // the history is of this life, this dimension
 		TimeStop.onCasterGone(player);
 		forget(player.getUUID());
 		StandState s = player.getAttachedOrElse(ModAttachments.STAND_STATE, null);

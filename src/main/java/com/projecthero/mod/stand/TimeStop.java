@@ -69,6 +69,30 @@ public final class TimeStop {
 	/** A projectile the caster lets go of travels this many ticks before it stops in the air. */
 	public static final int PROJECTILE_FREE_TICKS = 3;
 
+	/**
+	 * v0.18.2: how one Stand stops time. Star Platinum's runs on its Stamina (10 a second, up to 10 s) and flies; The World's is
+	 * paid up front and lasts a flat 9 s on foot ({@code docs/THE_WORLD_DESIGN.md}).
+	 */
+	public record Profile(String moveId, int windup, float minStamina, float upfront, float drainPerSecond, int maxTicks, int cooldown,
+			float damageBonus, boolean flight) {
+	}
+
+	public static final Profile STAR_PLATINUM = new Profile(StandMove.THE_WORLD, StandConfig.TIME_STOP_WINDUP_TICKS,
+			StandConfig.TIME_STOP_MIN_STAMINA, 0f, StandConfig.TIME_STOP_STAMINA_PER_SECOND, StandConfig.TIME_STOP_TICKS,
+			StandConfig.TIME_STOP_COOLDOWN, StandConfig.TIME_STOP_DAMAGE_BONUS, true);
+	public static final Profile THE_WORLD = new Profile(StandMove.ZA_WARUDO, TheWorld.TIME_STOP_WINDUP, TheWorld.TIME_STOP_COST,
+			TheWorld.TIME_STOP_COST, 0f, TheWorld.TIME_STOP_TICKS, TheWorld.TIME_STOP_COOLDOWN, TheWorld.TIME_STOP_DAMAGE_BONUS, false);
+
+	/** The caster's Stand's way of stopping time. */
+	public static Profile profile(ServerPlayer p) {
+		return Stands.type(p) == StandType.THE_WORLD ? THE_WORLD : STAR_PLATINUM;
+	}
+
+	/** v0.18.2: this Stand can move in stopped time (Star Platinum and The World, in each other's stops too). */
+	public static boolean movesInStoppedTime(StandType type) {
+		return type == StandType.STAR_PLATINUM || type == StandType.THE_WORLD;
+	}
+
 	/** v0.17.4: how a player moves inside someone else's time stop (the ordinal is sent to clients). */
 	public enum Mobility { FROZEN, WALK, SPRINT, FREE }
 
@@ -109,6 +133,8 @@ public final class TimeStop {
 		/** The caster's flight before the stop (restored when time resumes). */
 		boolean hadMayfly, wasFlying;
 		float flySpeed = 0.05f;
+		/** v0.18.2: the caster's {@link Profile}. */
+		Profile profile = STAR_PLATINUM;
 
 		Stop(UUID caster, int casterId, ResourceKey<Level> dimension, long end, double radius, Vec3 centre) {
 			this.caster = caster;
@@ -128,7 +154,7 @@ public final class TimeStop {
 	private static final Map<ResourceKey<Level>, Stop> ACTIVE = new ConcurrentHashMap<>();
 
 	/** Shift+Z pressed, the voice line playing: the stop starts at {@code at} in {@code dimension}. */
-	private record Windup(UUID caster, ResourceKey<Level> dimension, long at, int ticks, double radius) {
+	private record Windup(UUID caster, ResourceKey<Level> dimension, long at, int ticks, double radius, Profile profile) {
 	}
 
 	/** The voice lines playing, by caster. */
@@ -229,8 +255,8 @@ public final class TimeStop {
 		if (p == null) {
 			return Mobility.FROZEN;
 		}
-		if (Stands.isStandUser(p) && Stands.type(p) == StandType.STAR_PLATINUM) {
-			return Mobility.FREE;
+		if (Stands.isStandUser(p) && movesInStoppedTime(Stands.type(p))) {
+			return Mobility.FREE; // v0.18.2: The World users too
 		}
 		if (com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p)
 				|| com.projecthero.mod.omnitrix.alien.Aliens.XLR8.id().equals(com.projecthero.mod.omnitrix.Omnitrix.active(p))) {
@@ -355,26 +381,30 @@ public final class TimeStop {
 			Stands.say(caster, "message.projecthero.stand.time_stop_busy", ChatFormatting.GRAY);
 			return false;
 		}
-		if (!Stands.ready(caster, StandMove.THE_WORLD)) {
+		Profile prof = profile(caster);
+		if (!Stands.ready(caster, prof.moveId())) {
 			Stands.say(caster, "message.projecthero.stand.cooldown", ChatFormatting.GRAY,
-					(Stands.cooldownRemaining(caster, StandMove.THE_WORLD) + 19) / 20);
+					(Stands.cooldownRemaining(caster, prof.moveId()) + 19) / 20);
 			return false;
 		}
-		if (s.stamina + 1.0e-3f < StandConfig.TIME_STOP_MIN_STAMINA) {
-			Stands.say(caster, "message.projecthero.stand.time_stop_stamina", ChatFormatting.GRAY, Math.round(StandConfig.TIME_STOP_MIN_STAMINA));
+		if (s.stamina + 1.0e-3f < prof.minStamina()) {
+			Stands.say(caster, "message.projecthero.stand.time_stop_stamina", ChatFormatting.GRAY, Math.round(prof.minStamina()));
 			return false;
 		}
 		ServerLevel level = (ServerLevel) caster.level();
 		long now = level.getGameTime();
-		int ticks = testTicks > 0 ? testTicks : StandConfig.TIME_STOP_TICKS;
+		int ticks = testTicks > 0 ? testTicks : prof.maxTicks();
 		StandState n = s.copy();
-		n.abilityReadyAt.put(StandMove.THE_WORLD, now + StandConfig.TIME_STOP_COOLDOWN);
+		n.abilityReadyAt.put(prof.moveId(), now + prof.cooldown());
 		n.animId = StandState.ANIM_THE_WORLD;
 		n.animStart = now;
+		if (prof.upfront() > 0f) {
+			n.stamina = Math.max(0f, n.stamina - prof.upfront()); // v0.18.2: The World pays its stop up front
+		}
 		Stands.save(caster, n);
 		// the voice line first; time stops on its burst (tick())
-		Stands.sound(level, caster.position().add(0, 1.2, 0), StandSounds.TIME_STOP, 0.8f, 1.0f);
-		WINDUPS.put(caster.getUUID(), new Windup(caster.getUUID(), dim, now + StandConfig.TIME_STOP_WINDUP_TICKS, ticks, testRadius));
+		Stands.sound(level, caster.position().add(0, 1.2, 0), StandSounds.of(Stands.type(caster), StandSounds.TIME_STOP), 0.8f, 1.0f);
+		WINDUPS.put(caster.getUUID(), new Windup(caster.getUUID(), dim, now + prof.windup(), ticks, testRadius, prof));
 		return true;
 	}
 
@@ -384,15 +414,20 @@ public final class TimeStop {
 			return; // (the caster changed dimension mid-line -- clearTransient drops the line -- or that dimension got stopped first)
 		}
 		long now = level.getGameTime();
-		// it lasts while the Stamina does (10 a second): the end sent to clients is that estimate (a resume always follows)
-		int ticks = Math.min(w.ticks, Math.max(1, (int) Math.ceil(Stands.stamina(caster) / (StandConfig.TIME_STOP_STAMINA_PER_SECOND / 20f))));
+		// (Star Platinum) it lasts while the Stamina does (10 a second): the end sent to clients is that estimate (a resume always follows)
+		int ticks = w.profile.drainPerSecond() > 0f
+				? Math.min(w.ticks, Math.max(1, (int) Math.ceil(Stands.stamina(caster) / (w.profile.drainPerSecond() / 20f))))
+				: w.ticks;
 		Stop stop = new Stop(caster.getUUID(), caster.getId(), level.dimension(), now + ticks, w.radius, caster.position());
+		stop.profile = w.profile;
 		var ab = caster.getAbilities();
 		stop.hadMayfly = ab.mayfly;
 		stop.wasFlying = ab.flying;
 		stop.flySpeed = ab.getFlyingSpeed();
 		ACTIVE.put(stop.dimension, stop);
-		grantFlight(caster);
+		if (stop.profile.flight()) {
+			grantFlight(caster);
+		}
 		broadcast(level.getServer());
 		Stands.vfx(level, com.projecthero.mod.stand.network.StandFxPayload.WORLD, caster.position(), new Vec3(0, 1, 0), 1.0f);
 		caster.displayClientMessage(stopMessage("message.projecthero.stand.time_stop", ticks / 20f), true);
@@ -474,13 +509,17 @@ public final class TimeStop {
 			return;
 		}
 		// v0.17.3 (user: "time stop drains 10 stamina per second"): it runs on the bar, and ends when the bar is empty
-		float st = Stands.stamina(caster) - StandConfig.TIME_STOP_STAMINA_PER_SECOND / 20f;
-		Stands.setStamina(caster, st);
-		if (st <= 0f) {
-			resume(server, s, caster);
-			return;
+		if (s.profile.drainPerSecond() > 0f) {
+			float st = Stands.stamina(caster) - s.profile.drainPerSecond() / 20f;
+			Stands.setStamina(caster, st);
+			if (st <= 0f) {
+				resume(server, s, caster);
+				return;
+			}
 		}
-		grantFlight(caster); // (another power's tick may have taken it)
+		if (s.profile.flight()) {
+			grantFlight(caster); // (another power's tick may have taken it)
+		}
 		if (now % 5 == 0 && !mobileSig(server, s).equals(s.mobileSig)) {
 			broadcast(server); // v0.17.4: someone became able (or unable) to move through the stop
 		}
@@ -488,7 +527,7 @@ public final class TimeStop {
 			// v0.17.2 (user: "make it sound like a clock is ticking during time stop like how it is in the anime"): a ringing
 			// clock tick each second, alternating tick (higher) and tock (lower)
 			boolean tock = (now / 20) % 2 == 0;
-			Stands.sound(level, caster.position(), StandSounds.CLOCK_TICK, 0.5f, tock ? 0.8f : 1.0f);
+			Stands.sound(level, caster.position(), StandSounds.of(Stands.type(caster), StandSounds.CLOCK_TICK), 0.5f, tock ? 0.8f : 1.0f);
 		}
 	}
 
@@ -497,7 +536,9 @@ public final class TimeStop {
 		WINDUPS.remove(player.getUUID());
 		Stop s = stopBy(player);
 		if (s != null && player.getServer() != null) {
-			restoreFlight(player, s);
+			if (s.profile.flight()) {
+				restoreFlight(player, s);
+			}
 			resume(player.getServer(), s, null);
 		}
 	}
@@ -515,7 +556,7 @@ public final class TimeStop {
 		for (Queued q : s.queue.values()) {
 			land(level, caster, q);
 		}
-		if (caster != null) {
+		if (caster != null && s.profile.flight()) {
 			restoreFlight(caster, s);
 		}
 		if (caster != null && Stands.isStandUser(caster)) {
@@ -524,7 +565,7 @@ public final class TimeStop {
 			Stands.save(caster, n);
 		}
 		if (caster != null && caster.isAlive() && level != null) {
-			Stands.sound(level, caster.position(), StandSounds.TIME_RESUME, 0.7f, 1.0f);
+			Stands.sound(level, caster.position(), StandSounds.of(Stands.type(caster), StandSounds.TIME_RESUME), 0.7f, 1.0f);
 		}
 	}
 
@@ -590,7 +631,7 @@ public final class TimeStop {
 	private static void queue(Stop s, UUID attacker, LivingEntity victim, float damage, Vec3 knock) {
 		Queued q = s.queue.computeIfAbsent(attacker + "/" + victim.getUUID(), k -> new Queued(victim, attacker));
 		// v0.17.3 (user: "player deals 30% increased damage during time stop"): the caster's hits only
-		float bonus = attacker.equals(s.caster) ? StandConfig.TIME_STOP_DAMAGE_BONUS : 1f;
+		float bonus = attacker.equals(s.caster) ? s.profile.damageBonus() : 1f;
 		q.damage += Math.max(0f, damage) * bonus;
 		if (knock != null) {
 			q.knock = q.knock.add(knock);

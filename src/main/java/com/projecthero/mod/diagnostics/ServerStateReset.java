@@ -222,6 +222,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ghostrider.GhostRiderMod.clearSessionState();
 		// v0.17.2: Stands -- the running time stop, move sessions, thrown things, bleeding
 		com.projecthero.mod.stand.StandMod.clearSessionState();
+		com.projecthero.mod.rewind.WorldRewind.clear(); // v0.18.2: the shared world rewind (Viperion's Second Chance, Mandom's history)
 		// v0.17.7: per-dimension time scales (Time Slow / Flash Time) and the running slows -- dimension keys and UUIDs only
 		com.projecthero.mod.time.LevelTimeScale.clearAll();
 		com.projecthero.mod.hero.power.p04.SuperSpeedTimeSlow.clearSessionState();
@@ -255,6 +256,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.doctorfate.DoctorFateMod.clearSessionState(); // v0.17.3: Doctor Fate -- chains, storms, wards, whispers, possession
 		com.projecthero.mod.sentry.SentryMod.clearSessionState(); // v0.17.5: Sentry -- combo / beam / grip / dive keys, dash hits, the Void's brains and zones (ids + positions only; the eaten world is SavedData)
 		com.projecthero.mod.vision.VisionMod.clearSessionState(); // v0.17.3: Vision -- gripped / thrown / punched creatures, dive targets, flight
+		com.projecthero.mod.adamwarlock.AdamWarlockMod.clearSessionState(); // v0.18.2: Adam Warlock -- confused mobs, portal timers, flight
+		com.projecthero.mod.arthur.ArthurMod.clearSessionState(); // v0.18.2: Arthur Pendragon -- dash / smash bookkeeping (entity ids), message clocks
 		com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.clearSessionState(); // v0.17.3: casters, thrown bombs, craters (hold levels)
 		com.projecthero.mod.beamclash.BeamClash.clearSessionState(); // v0.17.3
 		com.projecthero.mod.hulk.Hulk.clearSessionState();

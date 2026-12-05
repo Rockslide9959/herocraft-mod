@@ -3334,6 +3334,318 @@
       }
     ]
   },
+  "stand.the_world.summon": {
+    "subtitle": "subtitles.projecthero.stand.the_world.summon",
+    "sounds": [
+      {
+        "name": "projecthero:stand/star_platinum/summon"
+      }
+    ]
+  },
+  "stand.the_world.dismiss": {
+    "subtitle": "subtitles.projecthero.stand.the_world.dismiss",
+    "sounds": [
+      {
+        "name": "projecthero:stand/star_platinum/dismiss"
+      }
+    ]
+  },
+  "stand.the_world.menacing": {
+    "subtitle": "subtitles.projecthero.stand.menacing",
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.heartbeat",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.punch": {
+    "subtitle": "subtitles.projecthero.stand.punch",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.strong",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.muda": {
+    "subtitle": "subtitles.projecthero.stand.the_world.muda",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.sweep",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.muda_barrage": {
+    "subtitle": "subtitles.projecthero.stand.the_world.muda_barrage",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.crit",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.muda_finisher": {
+    "subtitle": "subtitles.projecthero.stand.the_world.muda_finisher",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.grab": {
+    "subtitle": "subtitles.projecthero.stand.grab",
+    "sounds": [
+      {
+        "name": "minecraft:entity.item_frame.add_item",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.throw": {
+    "subtitle": "subtitles.projecthero.stand.throw",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.leap": {
+    "subtitle": "subtitles.projecthero.stand.leap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.goat.long_jump",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.breaker_charge": {
+    "subtitle": "subtitles.projecthero.stand.breaker_charge",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.wryyy": {
+    "subtitle": "subtitles.projecthero.stand.the_world.wryyy",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.time_stop": {
+    "subtitle": "subtitles.projecthero.stand.the_world.time_stop",
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.resonate",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.time_resume": {
+    "subtitle": "subtitles.projecthero.stand.the_world.time_resume",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.deactivate",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.clock_tick": {
+    "subtitle": "subtitles.projecthero.stand.clock_tick",
+    "sounds": [
+      {
+        "name": "projecthero:stand/star_platinum/clock_tick"
+      }
+    ]
+  },
+  "stand.the_world.guard": {
+    "subtitle": "subtitles.projecthero.stand.guard",
+    "sounds": [
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.catch": {
+    "subtitle": "subtitles.projecthero.stand.catch",
+    "sounds": [
+      {
+        "name": "minecraft:entity.item.pickup",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.kick": {
+    "subtitle": "subtitles.projecthero.stand.the_world.kick",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.knife_throw": {
+    "subtitle": "subtitles.projecthero.stand.the_world.knife_throw",
+    "sounds": [
+      {
+        "name": "minecraft:item.trident.throw",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.road_roller": {
+    "subtitle": "subtitles.projecthero.stand.the_world.road_roller",
+    "sounds": [
+      {
+        "name": "minecraft:entity.iron_golem.damage",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.the_world.time_step": {
+    "subtitle": "subtitles.projecthero.stand.the_world.time_step",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.summon": {
+    "subtitle": "subtitles.projecthero.stand.tusk.summon",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.nail_shot": {
+    "subtitle": "subtitles.projecthero.stand.tusk.nail_shot",
+    "sounds": [
+      {
+        "name": "minecraft:entity.arrow.shoot",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.golden_nail": {
+    "subtitle": "subtitles.projecthero.stand.tusk.golden_nail",
+    "sounds": [
+      {
+        "name": "minecraft:item.trident.riptide_1",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.hole": {
+    "subtitle": "subtitles.projecthero.stand.tusk.hole",
+    "sounds": [
+      {
+        "name": "minecraft:block.grindstone.use",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.wormhole": {
+    "subtitle": "subtitles.projecthero.stand.tusk.wormhole",
+    "sounds": [
+      {
+        "name": "minecraft:block.portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.infinite_rotation": {
+    "subtitle": "subtitles.projecthero.stand.tusk.infinite_rotation",
+    "sounds": [
+      {
+        "name": "minecraft:item.trident.riptide_3",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.act_change": {
+    "subtitle": "subtitles.projecthero.stand.tusk.act_change",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.resonate",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.leap": {
+    "subtitle": "subtitles.projecthero.stand.tusk.leap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.goat.long_jump",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.tusk.whistle": {
+    "subtitle": "subtitles.projecthero.stand.tusk.whistle",
+    "sounds": [
+      {
+        "name": "minecraft:entity.horse.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.mandom.summon": {
+    "subtitle": "subtitles.projecthero.stand.mandom.summon",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.mandom.rewind": {
+    "subtitle": "subtitles.projecthero.stand.mandom.rewind",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.mandom.revolver_shot": {
+    "subtitle": "subtitles.projecthero.stand.mandom.revolver_shot",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.blast",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.mandom.reload": {
+    "subtitle": "subtitles.projecthero.stand.mandom.reload",
+    "sounds": [
+      {
+        "name": "minecraft:item.crossbow.loading_end",
+        "type": "event"
+      }
+    ]
+  },
+  "stand.mandom.empty_click": {
+    "subtitle": "subtitles.projecthero.stand.mandom.empty_click",
+    "sounds": [
+      {
+        "name": "minecraft:block.stone_button.click_on",
+        "type": "event"
+      }
+    ]
+  },
   "omnitrix_recal_prime": {
     "subtitle": "subtitles.projecthero.omnitrix_recal_prime",
     "sounds": [

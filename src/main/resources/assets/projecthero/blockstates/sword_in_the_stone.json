@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "pulled=false": { "model": "projecthero:block/sword_in_the_stone" },
+    "pulled=true": { "model": "projecthero:block/sword_in_the_stone_pulled" }
+  }
+}

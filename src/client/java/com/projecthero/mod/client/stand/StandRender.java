@@ -151,6 +151,15 @@ public final class StandRender {
 			if (type == null) {
 				continue;
 			}
+			if (!type.humanoid()) {
+				// v0.18.2: Tusk (a small spinning Stand at the shoulder) and Mandom (at the wrist) have their own little bodies
+				try {
+					SmallStandRender.render(ctx.matrixStack(), ctx.consumers(), p, s, type, partial, cam);
+				} catch (RuntimeException e) {
+					ProjectHeroMod.LOGGER.warn("[ProjectHero] Stand render failed", e);
+				}
+				continue;
+			}
 			// v0.17.3: an empty-hand swing (a left-click on anything, or mining) plays a jab (StandSwing has the why)
 			s = StandSwing.overlay(p, s, p.level().getGameTime());
 			float age = p.level().getGameTime() - s.animStart + partial;
@@ -621,7 +630,9 @@ public final class StandRender {
 				double oy = ((seed >> 16) & 255) / 255.0;
 				double oz = ((seed >> 24) & 255) / 255.0 - 0.5;
 				Vec3 at = pos.add(ox * 2.2, 1.0 + oy * 1.6, oz * 2.2);
-				drawText(pose, buffers, font, Component.literal("ORA").withStyle(net.minecraft.ChatFormatting.BOLD), at, cam, 0.035f,
+				// v0.18.2: The World shouts MUDA
+				String cry = StandType.THE_WORLD.id().equals(s.standId) ? "MUDA" : "ORA";
+				drawText(pose, buffers, font, Component.literal(cry).withStyle(net.minecraft.ChatFormatting.BOLD), at, cam, 0.035f,
 						i % 2 == 0 ? 0xFFFFF2A0 : 0xFFE6D2FF);
 			}
 		}
