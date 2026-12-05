@@ -448,6 +448,14 @@ public final class StandsV0182Harness {
 		// ======================================================== Tusk
 		as(mc, t, StandType.TUSK, 0);
 		t += 30;
+		if (want("tusk_johnny")) {
+			// Johnny's crawl close up from the side: hauling forward on the forearms, then resting propped up
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.4, 0.9, 0.9), new Vec3(0, 0.35, 0.9), true, false, 0f, null);
+			record(t + 12, "tusk_johnny", 130);
+			hold(mc.options.keyUp, t + 16, 80);
+			at(t + 100, () -> { followOff = new Vec3(-1.6, 1.1, -1.4); followLook = new Vec3(0, 0.3, 0.2); });
+			t += 150;
+		}
 		if (want("tusk_crawl")) {
 			// crawling, then running (sprint), a hop over a 1-block gap, then X Leap
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-6, 2.5, 3), new Vec3(0, 0.5, 4), true, true, 10f, p -> {

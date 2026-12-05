@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class TheWorld {
 	// ---------------------------------------------------------------- ZA WARUDO (my numbers: canon peak 9 s, paid up front)
-	/** The stop starts on the voice line's burst; the placeholder is Star Platinum's clip (its burst is at 1.93 s). Retime with the user's own clip. */
+	/** The stop lands as the user's clip finishes "ZA WARUDO" (about 1.95 s in); "toki wo tomare" then plays over the frozen world. */
 	public static final int TIME_STOP_WINDUP = 39;
 	/** DIO's record at the end of Part 3. */
 	public static final int TIME_STOP_TICKS = 9 * 20;
