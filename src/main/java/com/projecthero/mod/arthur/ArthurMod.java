@@ -1,0 +1,105 @@
+package com.projecthero.mod.arthur;
+
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+
+/**
+ * v0.18.2 Arthur Pendragon: one entry point for the whole power, called once from {@code ProjectHeroMod.onInitialize}: Excalibur and
+ * the Sword in the Stone, the damage rules, the lifecycle hooks, and a dropped Excalibur never becoming an item in the world (it comes
+ * back to its king, {@link Arthur#auditExcalibur}); plus {@code /projecthero power tune arthur (mana <0-100> | seals <0-13> |
+ * cooldowns)}. The per-player tick runs from {@code AbilityRouter.serverTick}. Static state is dropped by {@code ServerStateReset}
+ * through {@link #clearSessionState}.
+ */
+public final class ArthurMod {
+	private ArthurMod() {
+	}
+
+	public static void initialize() {
+		com.projecthero.mod.arthur.data.ArthurAttachments.initialize();
+		ArthurItems.initialize();
+		ArthurDamage.initialize();
+		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+			if (entity instanceof ItemEntity item && ArthurItems.isExcalibur(item.getItem())) {
+				item.discard();
+			}
+		});
+		ServerPlayerEvents.JOIN.register(Arthur::onPlayerJoin);
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Arthur.onPlayerRespawn(newPlayer));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer p && Arthur.hasPower(p)) {
+				Arthur.clearTransient(p);
+			}
+		});
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Arthur.clearTransient(player));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			Arthur.clearTransient(handler.getPlayer());
+			Arthur.forget(handler.getPlayer().getUUID());
+		});
+	}
+
+	public static void clearSessionState() {
+		Arthur.clearSessionState();
+	}
+
+	/** {@code /projecthero power tune arthur ...} (op only). */
+	public static LiteralArgumentBuilder<CommandSourceStack> command() {
+		return Commands.literal("arthur")
+				.requires(source -> source.hasPermission(2))
+				.then(Commands.literal("mana")
+						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, ArthurConfig.MANA_MAX))
+								.executes(c -> {
+									ServerPlayer player = arthur(c.getSource());
+									if (player == null) {
+										return 0;
+									}
+									float v = FloatArgumentType.getFloat(c, "amount");
+									Arthur.setMana(player, v);
+									c.getSource().sendSuccess(() -> Component.literal("Mana set to " + Math.round(v)), false);
+									return 1;
+								})))
+				.then(Commands.literal("seals")
+						.then(Commands.argument("count", IntegerArgumentType.integer(0, ArthurConfig.SEALS))
+								.executes(c -> {
+									ServerPlayer player = arthur(c.getSource());
+									if (player == null) {
+										return 0;
+									}
+									int v = IntegerArgumentType.getInteger(c, "count");
+									Arthur.setSeals(player, v);
+									c.getSource().sendSuccess(() -> Component.literal(v + " Seals open (they close again 30 s after the last big fight)"), false);
+									return 1;
+								})))
+				.then(Commands.literal("cooldowns").executes(c -> {
+					ServerPlayer player = arthur(c.getSource());
+					if (player == null) {
+						return 0;
+					}
+					Arthur.clearCooldowns(player);
+					c.getSource().sendSuccess(() -> Component.literal("Arthur's cooldowns cleared"), false);
+					return 1;
+				}));
+	}
+
+	private static ServerPlayer arthur(CommandSourceStack source) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		if (!Arthur.hasPower(player)) {
+			source.sendFailure(Component.literal("You aren't Arthur Pendragon"));
+			return null;
+		}
+		return player;
+	}
+}

@@ -298,6 +298,20 @@ public final class HeroPackGuide {
 		return chapters().get(CH_SENTRY);
 	}
 
+	/** v0.18.2 Arthur Pendragon: the chapter's control rows {key, ability id}; each shows {@code projecthero.arthur.ability.<id>} and its {@code .desc}. */
+	public static final String[][] ARTHUR_CONTROLS = { { "R", "slash" }, { "Shift+R", "strike_air" }, { "G", "counter" }, { "Shift+G", "smash" },
+			{ "X", "thrust" }, { "Shift+X", "journey" }, { "Z", "rhongomyniad" }, { "Shift+Z", "excalibur" }, { "C", "red_dragon" },
+			{ "Shift+C", "mana_burst" }, { "V", "invisible_air" }, { "Shift+V", "charisma" } };
+
+	/** Arthur Pendragon (v0.18.2): after Space, so no index moves. */
+	public static Chapter arthurChapter() {
+		return chapters().get(arthurChapterIndex());
+	}
+
+	public static int arthurChapterIndex() {
+		return adamWarlockChapterIndex() + 1; // after Adam Warlock (both v0.18.2)
+	}
+
 	/** Vision (v0.17.3). */
 	public static Chapter visionChapter() {
 		return chapters().get(CH_VISION);
@@ -2670,6 +2684,8 @@ public final class HeroPackGuide {
 		out.add(spaceChapter());
 		// v0.18.2: Adam Warlock (adamWarlockChapterIndex), after Space so no index moves; filed under Marvel
 		out.add(adamWarlockChapter(out));
+		// v0.18.2: Arthur Pendragon (arthurChapterIndex), after Adam Warlock so no index moves; filed under Other Heroes
+		out.add(arthurChapter(out));
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -2801,6 +2817,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == rebalanceChapterIndex()) {
 			return "minecraft:anvil"; // v0.17.7
+		}
+		if (chapterIndex == arthurChapterIndex()) {
+			return "projecthero:excalibur"; // v0.18.2
 		}
 		if (chapterIndex == spaceChapterIndex()) {
 			return "projecthero:space_helmet"; // v0.17.7
@@ -3014,6 +3033,7 @@ public final class HeroPackGuide {
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.spin"), 2, CH_SPIN)); // v0.17.3: next to Stands
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.undead"), 2, CH_UNDEAD)); // v0.17.3
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.saiyan"), 2, CH_SAIYAN)); // v0.17.3
+		other.add(new IndexEntry(Component.translatable("projecthero.guide.arthur"), 2, arthurChapterIndex())); // v0.18.2: Arthur Pendragon (Fate)
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.power_armour"), 2, CH_POWER_ARMOUR)); // v0.17.5: a Secondary power
 		sub(other, "projecthero.guide.sub.mutations");
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.mutation"), 2, CH_MUTATION));
@@ -3118,6 +3138,37 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.space." + section + ".body");
 				blank(lines);
 			}
+		});
+	}
+
+	/** v0.18.2 Arthur Pendragon's chapter (docs/ARTHUR_PENDRAGON_DESIGN.md): the sword, the 13 Seals, the passives, the moves. */
+	private static Chapter arthurChapter(List<Chapter> sofar) {
+		return chapter("projecthero.guide.arthur", lines -> {
+			lines.add(Component.translatable("projecthero.guide.arthur.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.arthur.body");
+			blank(lines);
+			for (String section : new String[] { "getting", "excalibur", "seals", "weakness", "passives", "mana" }) {
+				head(lines, "projecthero.guide.arthur." + section + "_head");
+				para(lines, "projecthero.guide.arthur." + section + "_text");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.arthur.knights_head");
+			for (int i = 0; i < com.projecthero.mod.arthur.ArthurSeals.KNIGHTS.length; i++) {
+				String k = com.projecthero.mod.arthur.ArthurSeals.KNIGHTS[i];
+				lines.add(Component.literal(" " + com.projecthero.mod.arthur.ArthurSeals.roman(i + 1) + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.arthur.knight." + k).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.arthur.seal." + k);
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.arthur.controls");
+			for (String[] row : ARTHUR_CONTROLS) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.arthur.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.arthur.ability." + row[1] + ".desc");
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.arthur.commands");
+			para(lines, "projecthero.guide.arthur.commands.body");
 		});
 	}
 

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:simple_block",
+  "config": {
+    "to_place": {
+      "type": "minecraft:simple_state_provider",
+      "state": { "Name": "projecthero:sword_in_the_stone", "Properties": { "pulled": "false" } }
+    }
+  }
+}

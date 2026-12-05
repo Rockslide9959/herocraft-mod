@@ -340,6 +340,7 @@
 		"VisionPhaseClientMixin",
 		"VisionFirstPersonArmMixin",
 		"AdamWarlockFirstPersonArmMixin",
+		"ArthurFirstPersonArmMixin",
 		"SuitFirstPersonArmMixin",
 		"PowerArmourInputMixin",
 		"PowerArmourFirstPersonArmMixin",
