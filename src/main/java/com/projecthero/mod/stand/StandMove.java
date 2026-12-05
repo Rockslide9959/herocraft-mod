@@ -93,7 +93,7 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 			new StandMove(UPPERCUT, 6, false, StandConfig.UPPERCUT_COOLDOWN, StandConfig.UPPERCUT_COST, false, "muda_kick"),
 			new StandMove(KNIFE_RING, 6, true, TheWorld.RING_COOLDOWN, TheWorld.RING_COST, false));
 
-	/** v0.18.2: Tusk (no C moves). */
+	/** v0.18.2: Tusk. Infinite Rotation is on C, not Shift+Z: Shift is the dismount key, and Act 4 only works on horseback. */
 	public static final List<StandMove> TUSK = List.of(
 			new StandMove(NAIL_SHOT, 1, false, Tusk.NAIL_COOLDOWN, 0f, false),
 			new StandMove(NAIL_VOLLEY, 1, true, Tusk.VOLLEY_COOLDOWN, Tusk.VOLLEY_COST, false),
@@ -102,7 +102,7 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 			new StandMove(TUSK_LEAP, 3, false, Tusk.LEAP_COOLDOWN, Tusk.LEAP_COST, false),
 			new StandMove(WORMHOLE_TRAVEL, 3, true, Tusk.TRAVEL_COOLDOWN, Tusk.TRAVEL_COST, false),
 			new StandMove(WORMHOLE_SHOT, 4, false, Tusk.WORMHOLE_COOLDOWN, Tusk.WORMHOLE_COST, false),
-			new StandMove(INFINITE_ROTATION, 4, true, Tusk.INFINITE_COOLDOWN, Tusk.INFINITE_COST, false),
+			new StandMove(INFINITE_ROTATION, 6, false, Tusk.INFINITE_COOLDOWN, Tusk.INFINITE_COST, false),
 			new StandMove(SLOW_DANCER, 5, false, Tusk.HORSE_COOLDOWN, 0f, false),
 			new StandMove(REGROW_NAILS, 5, true, Tusk.REGROW_COOLDOWN, Tusk.REGROW_COST, false));
 

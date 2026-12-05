@@ -141,6 +141,7 @@
 		"PegasusHorseshoeHandMixin",
 		"PegasusArmorMixin",
 		"ViperionFirstPersonArmMixin",
+		"MandomFirstPersonArmMixin",
 		"ViperionArmorMixin",
 		"ViperionItemInHandMixin",
 		"ViperionItemInHandLayerMixin",

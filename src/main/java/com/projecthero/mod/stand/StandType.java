@@ -20,6 +20,7 @@ public record StandType(String id, String power, String speed, String range, Str
 	public static final StandType STAR_PLATINUM = register(new StandType("star_platinum", "A", "A", "C", "A", "A", "A",
 			ProjectHeroMod.id("textures/entity/stand/star_platinum.png"), 0x9A5CFF, StandMove.STAR_PLATINUM));
 	/** v0.18.2: DIO's Stand (jojowiki: A/A/C/A/B/B), a gold player-model body. */
+	// The World's skin: "Dio's The World" from planetminecraft.com/skin/dio-s-the-world-jojo-s-bizarre-adventure/ (user's pick, v0.18.2)
 	public static final StandType THE_WORLD = register(new StandType("the_world", "A", "A", "C", "A", "B", "B",
 			ProjectHeroMod.id("textures/entity/stand/the_world.png"), 0xE8B923, StandMove.THE_WORLD_MOVES));
 	/** v0.18.2: Johnny's Stand, Acts 1-4 (the card shows the current Act's grades, {@link Tusk#stats}); the skin is per Act. */

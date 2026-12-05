@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li><b>Tusk</b>: a little figure floating at Johnny's shoulder (over his back while he crawls), turning slowly, its finger out
  *       when it fires; it grows with each Act (Act 1 tiny, Act 4 nearly a person, standing behind-right of the horse rider).</li>
- *   <li><b>Mandom</b>: a tiny figure riding Ringo's right wrist (his watch), spinning while it turns the world back.</li>
+ *   <li><b>Mandom</b> is not drawn here: it rides the player model ({@link MandomLayer} / {@link MandomRender}).</li>
  * </ul>
  * Not entities: each frame placed from the user's interpolated position and the synced state, like {@code StandRender}.
  */
@@ -37,12 +37,14 @@ public final class SmallStandRender {
 			ProjectHeroMod.id("textures/entity/stand/tusk_act2.png"), ProjectHeroMod.id("textures/entity/stand/tusk_act3.png"),
 			ProjectHeroMod.id("textures/entity/stand/tusk_act4.png") };
 	private static final float[] TUSK_SCALE = { 0.32f, 0.42f, 0.52f, 0.85f };
-	private static final float MANDOM_SCALE = 0.22f;
 
 	private SmallStandRender() {
 	}
 
 	static void render(PoseStack pose, MultiBufferSource buffers, Player p, StandState s, StandType type, float partial, Vec3 cam) {
+		if (type != StandType.TUSK) {
+			return; // Mandom: MandomLayer
+		}
 		Minecraft mc = Minecraft.getInstance();
 		if (model == null) {
 			model = new PlayerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
@@ -70,7 +72,7 @@ public final class SmallStandRender {
 		float scale;
 		float yaw;
 		ResourceLocation tex;
-		if (type == StandType.TUSK) {
+		{
 			int act = Mth.clamp(s.tuskAct, 1, 4);
 			scale = TUSK_SCALE[act - 1];
 			tex = TUSK[act - 1];
@@ -86,16 +88,6 @@ public final class SmallStandRender {
 				pos = at.add(0, p.getEyeHeight() - 0.35, 0).add(dir(headYaw).scale(0.8)).add(new Vec3(-dir(headYaw).z, 0, dir(headYaw).x).scale(0.5));
 			}
 			yaw = firing ? headYaw : headYaw + Mth.sin(t * 0.05f) * 25f;
-		} else {
-			scale = MANDOM_SCALE;
-			tex = type.texture();
-			boolean crawling = p.getPose() == Pose.SWIMMING;
-			pos = at.add(right.scale(0.42)).add(0, crawling ? 0.35 : p.isCrouching() ? 0.6 : 0.72, 0).add(fwd.scale(0.08));
-			if (firstPerson) {
-				pos = at.add(0, p.getEyeHeight() - 0.55, 0).add(dir(headYaw).scale(0.75)).add(new Vec3(-dir(headYaw).z, 0, dir(headYaw).x).scale(0.35));
-			}
-			boolean rewinding = s.animId == StandState.ANIM_THE_WORLD && age >= 0f && age < 20f;
-			yaw = rewinding ? bodyYaw - age * 36f : bodyYaw;
 		}
 		scale *= appear;
 		if (scale < 0.01f) {

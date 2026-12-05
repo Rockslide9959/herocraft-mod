@@ -221,12 +221,12 @@ public final class Tusk {
 				}
 			}
 			case SLOT_4 -> {
-				if (shift) {
-					infiniteRotation(p);
-				} else {
+				if (!shift) {
 					wormholeShot(p);
 				}
 			}
+			// C, not Shift+Z: on horseback Shift dismounts, and Act 4 only works on horseback
+			case SLOT_6 -> infiniteRotation(p);
 			case SLOT_5 -> {
 				if (shift) {
 					regrow(p);
