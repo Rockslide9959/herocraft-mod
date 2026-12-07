@@ -65,6 +65,11 @@ public final class QuestClient {
 		WorldRenderEvents.AFTER_ENTITIES.register(QuestClient::world);
 	}
 
+	/** A course is up: the powers may be held by the race, so the Quirk HUD leaves out its ERASED banner. */
+	public static boolean inRace() {
+		return !gates.isEmpty();
+	}
+
 	// ---------------------------------------------------------------- the HUD
 
 	private static void hud(GuiGraphics g, DeltaTracker delta) {
@@ -92,7 +97,7 @@ public final class QuestClient {
 				: Component.translatable(standing.next() == gates.size() - 1 ? "hud.projecthero.spin_quest.finish" : "hud.projecthero.spin_quest.gate", arrow,
 						standing.next(), gates.size() - 1, metres);
 		boolean first = standing.lead() >= 0;
-		Component place = !standing.running() ? Component.translatable("hud.projecthero.spin_quest.waiting") : standing.remount() > 0
+		Component place = !standing.running() ? Component.translatable(metres <= 6 && p.isPassenger() ? "hud.projecthero.spin_quest.ready" : "hud.projecthero.spin_quest.waiting") : standing.remount() > 0
 				? Component.translatable("hud.projecthero.spin_quest.remount", standing.remount())
 				: Component.translatable(first ? "hud.projecthero.spin_quest.first" : "hud.projecthero.spin_quest.second", Math.abs(standing.lead()));
 		int y = 40; // under a boss bar or two
@@ -122,7 +127,7 @@ public final class QuestClient {
 	private static void gate(VertexConsumer vc, Matrix4f m, Vec3 cam, Minecraft mc, int i, float alpha) {
 		Vec3 at = gates.get(i);
 		int bx = Mth.floor(at.x), bz = Mth.floor(at.z);
-		double y = mc.level.hasChunk(bx >> 4, bz >> 4) ? mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : at.y;
+		double y = mc.level.hasChunk(bx >> 4, bz >> 4) ? mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) : at.y; // the client has no NO_LEAVES map
 		Vec3 way = gates.get(Math.max(1, i)).subtract(gates.get(Math.max(1, i) - 1)).multiply(1, 0, 1).normalize();
 		Vec3 side = new Vec3(-way.z, 0, way.x);
 		Vec3 o = new Vec3(at.x, y - 0.5, at.z).subtract(cam);

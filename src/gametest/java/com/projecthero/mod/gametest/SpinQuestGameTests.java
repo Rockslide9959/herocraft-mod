@@ -126,6 +126,13 @@ public class SpinQuestGameTests implements FabricGameTest {
 			helper.assertTrue(SpinQuest.peek(p).fences == 1, "one fence, the same one again doesn't count: " + SpinQuest.peek(p).fences);
 		}
 
+		SpinQuest.setStage(p, QuestConfig.FENCES);
+		step(helper, p, h, 1.2, 2, 3.5);
+		step(helper, p, h, 2.4, 3.2, 3.5);
+		step(helper, p, h, 3.5, 3.5, 3.5);
+		step(helper, p, h, 6.0, 2, 3.5);
+		helper.assertTrue(SpinQuest.peek(p).fences == 1, "hooves on the top rail still make it one jump");
+
 		SpinQuest.setStage(p, QuestConfig.SADDLE_FIGHT);
 		Zombie a = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(5, 2, 5));
 		a.hurt(p.damageSources().playerAttack(p), 1000f);
@@ -226,6 +233,18 @@ public class SpinQuestGameTests implements FabricGameTest {
 			double leg = gates.get(i).subtract(gates.get(i - 1)).horizontalDistance();
 			helper.assertTrue(Math.abs(leg - 75) < 0.1 && gates.get(i).x < 48, "75 blocks, and never out of the desert");
 		}
+		List<Vec3> round = RaceCourse.plan(new RaceCourse.Ground() {
+			@Override
+			public int height(int x, int z) {
+				return 70;
+			}
+
+			@Override
+			public boolean built(int x, int z) {
+				return x > 60; // a village all along the east
+			}
+		}, 0, 0);
+		helper.assertTrue(round != null && round.stream().allMatch(g -> g.x < 80), "the course goes round buildings");
 		helper.assertTrue(RaceCourse.plan((x, z) -> Integer.MIN_VALUE, 0, 0) == null, "no desert, no course");
 		helper.assertTrue(RaceCourse.plan((x, z) -> Math.floorMod(x + z, 16) < 8 ? 60 : 90, 0, 0) == null, "no course over cliffs");
 		helper.succeed();

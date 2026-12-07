@@ -42,10 +42,10 @@ public final class QuestConfig {
 	/** A horse at full gallop covers about 43.17 x its speed attribute in blocks a second. */
 	public static final double GALLOP_PER_TICK = 43.17 / 20.0;
 	/** Gyro's pace as a share of the player's horse's own top speed, by how far ahead he is. */
-	public static final double PACE_FAR_AHEAD = 0.84;
-	public static final double PACE_AHEAD = 0.92;
-	public static final double PACE_BEHIND = 0.97;
-	public static final double PACE_FAR_BEHIND = 1.0;
+	public static final double PACE_FAR_AHEAD = 0.74;
+	public static final double PACE_AHEAD = 0.82;
+	public static final double PACE_BEHIND = 0.88;
+	public static final double PACE_FAR_BEHIND = 0.93;
 	public static final double FAR = 20.0;
 	/** Boost check: over this many ticks the horse may not cover more than twice what it can gallop. */
 	public static final int BOOST_WINDOW = 40;

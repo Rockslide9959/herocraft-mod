@@ -1,0 +1,564 @@
+// v0.18.2 Steel Ball Run film harness (self-driving, self-closing; watchdog 11 min). To use: copy to
+// src/client/java/com/projecthero/mod/client/SpinQuestFilmHarness.java, add "com.projecthero.mod.client.SpinQuestFilmHarness" to the
+// fabric.mod.json client entrypoints, write run/spinquest.flag = <out dir>, run low_graphics_options.js, ./gradlew runClient.
+// Then node scratchpad/spin/spin_quest_film_v0182.js. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+
+import com.projecthero.mod.client.spin.quest.QuestClient;
+import com.projecthero.mod.spin.Spin;
+import com.projecthero.mod.spin.SpinAbilityManager;
+import com.projecthero.mod.spin.SpinItems;
+import com.projecthero.mod.spin.SpinMoves;
+import com.projecthero.mod.spin.SpinValkyrie;
+import com.projecthero.mod.spin.quest.GyroVisit;
+import com.projecthero.mod.spin.quest.QuestConfig;
+import com.projecthero.mod.spin.quest.QuestHorses;
+import com.projecthero.mod.spin.quest.QuestItems;
+import com.projecthero.mod.spin.quest.QuestNet;
+import com.projecthero.mod.spin.quest.SpinQuest;
+import com.projecthero.mod.spin.quest.SpinRace;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class SpinQuestFilmHarness implements ClientModInitializer {
+
+	private static File out;
+	private static volatile String filming;
+	private static volatile int frame;
+	private static volatile boolean auto;
+	private static int ticks;
+	private static Vec3 lastAt = Vec3.ZERO;
+	private static int slow;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("spinquest.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SpinQuestFilmHarness::tick);
+		thread("watchdog", () -> {
+			Thread.sleep(780_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread("script", () -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(1500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(String name, Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log(name + " " + e);
+			}
+		}, "spinquest-" + name);
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		return Minecraft.getInstance().getSingleplayerServer().submit(() -> f.apply(Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void client(Runnable r) {
+		Minecraft.getInstance().submit(r).join();
+	}
+
+	private static void sleep(int t) throws InterruptedException {
+		Thread.sleep(t * 50L);
+	}
+
+	private static boolean until(String what, int max, BooleanSupplier b) throws InterruptedException {
+		for (int i = 0; i < max; i++) {
+			if (b.getAsBoolean()) {
+				log("ok: " + what + " after " + i);
+				return true;
+			}
+			sleep(1);
+		}
+		log("TIMEOUT: " + what);
+		return false;
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+		}));
+		log("shot " + name);
+	}
+
+	private static void deleteFilm(String name) {
+		File[] old = new File(out, "film_" + name + "/screenshots").listFiles();
+		for (File f : old == null ? new File[0] : old) {
+			f.delete();
+		}
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> T field(String name) {
+		try {
+			Field f = QuestClient.class.getDeclaredField(name);
+			f.setAccessible(true);
+			return (T) f.get(null);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		ticks++;
+		if (mc.player == null) {
+			return;
+		}
+		if (filming != null && ticks % 2 == 0) {
+			File dir = new File(out, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (auto) { // ride at the next gate; hop when something is in the way
+			List<Vec3> gates = field("gates");
+			QuestNet.Standing s = field("standing");
+			if (gates.isEmpty()) {
+				mc.options.keyUp.setDown(false);
+				mc.options.keyJump.setDown(false);
+				return;
+			}
+			Vec3 d = gates.get(Math.min(s.next(), gates.size() - 1)).subtract(mc.player.position());
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)) + (slow > 30 ? 60 : 0));
+			mc.player.setXRot(8);
+			mc.options.keyUp.setDown(true);
+			slow = mc.player.position().subtract(lastAt).horizontalDistance() < 0.1 ? slow + 1 : slow > 30 && slow < 50 ? slow + 1 : 0;
+			lastAt = mc.player.position();
+			mc.options.keyJump.setDown(slow > 8 && slow % 20 < 16);
+		}
+	}
+
+	private static Horse horse(ServerPlayer p, Vec3 at) {
+		Horse h = EntityType.HORSE.create(p.serverLevel());
+		h.moveTo(at.x, at.y, at.z, 0, 0);
+		h.setTamed(true);
+		h.setOwnerUUID(p.getUUID());
+		h.equipSaddle(new ItemStack(Items.SADDLE), null);
+		h.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.27);
+		h.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(0.9);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(30);
+		h.setHealth(30);
+		p.serverLevel().addFreshEntity(h);
+		p.startRiding(h, true);
+		return h;
+	}
+
+	/** A ridden horse is moved by its rider's client, so: off, both across, on again. */
+	private static void move(ServerPlayer p, Vec3 at) {
+		Horse h = (Horse) p.getVehicle();
+		p.stopRiding();
+		h.discard();
+		p.connection.teleport(at.x, at.y, at.z, 0, 10);
+		horse(p, at);
+	}
+
+	private static Vec3 top(ServerLevel l, double x, double z) {
+		return new Vec3(x, l.getChunk(BlockPos.containing(x, 0, z)) == null ? 0 : l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z)), z);
+	}
+
+	private static void action(int a) {
+		client(() -> ClientPlayNetworking.send(new QuestNet.Action(a)));
+	}
+
+	private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			sleep(10);
+		}
+		sleep(40);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> {
+			GameRules rules = new GameRules();
+			mc.createWorldOpenFlows().createFreshLevel("spinquest_" + System.currentTimeMillis(),
+					new LevelSettings("spinquest", GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT),
+					new WorldOptions(20261207L, true, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),
+					mc.screen);
+		});
+		while (mc.player == null || mc.level == null) {
+			sleep(10);
+		}
+		sleep(60);
+		client(() -> {
+			mc.options.fov().set(80);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8); // the next gate is 75 blocks off
+			mc.resizeDisplay();
+		});
+		Vec3 base = server(p -> {
+			ServerLevel l = p.serverLevel();
+			l.setDayTime(5000);
+			for (var r : List.of(GameRules.RULE_DOMOBLOOT, GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				l.getGameRules().getRule(r).set(false, p.server);
+			}
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			var hit = l.findClosestBiome3d(b -> b.is(Biomes.DESERT), p.blockPosition(), 6400, 64, 64);
+			log("desert " + hit.getFirst());
+			Vec3 at = top(l, hit.getFirst().getX() + 60.5, hit.getFirst().getZ() + 0.5);
+			p.connection.teleport(at.x, at.y, at.z, 0, 10);
+			return at;
+		});
+		sleep(400); // the desert generates
+
+		// --- the trade
+		server(p -> {
+			Villager v = EntityType.VILLAGER.create(p.serverLevel());
+			v.moveTo(top(p.serverLevel(), base.x, base.z + 2.5));
+			v.setNoAi(true);
+			v.setVillagerData(v.getVillagerData().setType(VillagerType.DESERT).setProfession(VillagerProfession.LEATHERWORKER).setLevel(2));
+			p.serverLevel().addFreshEntity(v);
+			p.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			return v;
+		});
+		sleep(20);
+		for (int i = 0; i < 20 && !server(p -> p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu); i++) {
+			client(() -> mc.level.getEntitiesOfClass(Villager.class, mc.player.getBoundingBox().inflate(6)).stream().findFirst()
+					.ifPresent(v -> mc.gameMode.interact(mc.player, v, InteractionHand.MAIN_HAND)));
+			sleep(20);
+		}
+		sleep(20);
+		shot("1_ticket_trade");
+		server(p -> { // buy it for real
+			var menu = (net.minecraft.world.inventory.MerchantMenu) p.containerMenu;
+			menu.setSelectionHint(0);
+			menu.tryMoveItems(0);
+			menu.quickMoveStack(p, 2);
+			p.closeContainer();
+			return 0;
+		});
+		sleep(10);
+		log("tickets " + server(p -> p.getInventory().countItem(QuestItems.ENTRY_TICKET)) + " emeralds " + server(p -> p.getInventory().countItem(Items.EMERALD))
+				+ " stage " + server(SpinQuest::stage));
+		server(p -> {
+			p.serverLevel().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(9)).forEach(v -> v.discard());
+			p.getInventory().clearContent();
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(QuestItems.ENTRY_TICKET));
+			return 0;
+		});
+		sleep(10);
+		client(() -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
+		sleep(15);
+		shot("2_quest_screen_start");
+		client(() -> mc.setScreen(null));
+
+		// --- quests 1 and 2 with the real keys
+		server(p -> horse(p, p.position()));
+		sleep(20);
+		log("after mounting: stage " + server(SpinQuest::stage));
+		client(() -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.keyUp.setDown(true);
+		});
+		sleep(100);
+		client(() -> mc.options.keyUp.setDown(false));
+		log("rode " + server(p -> SpinQuest.peek(p).distance + " biomes " + SpinQuest.peek(p).biomes));
+		server(p -> {
+			SpinQuest.peek(p).distance = 1640;
+			SpinQuest.sendInfo(p, true);
+			return 0;
+		});
+		sleep(15);
+		shot("3_quest_screen_ride");
+		client(() -> mc.setScreen(null));
+
+		// --- quest 3: five fences on a flat lane, with the real jump key
+		Vec3 lane = server(p -> {
+			ServerLevel l = p.serverLevel();
+			int x0 = p.blockPosition().getX(), y = p.blockPosition().getY() + 6, z0 = p.blockPosition().getZ();
+			for (int x = -3; x <= 3; x++) {
+				for (int z = -3; z <= 80; z++) {
+					l.setBlockAndUpdate(new BlockPos(x0 + x, y, z0 + z), Blocks.SMOOTH_SANDSTONE.defaultBlockState());
+					for (int k = 1; k < 8; k++) {
+						l.setBlockAndUpdate(new BlockPos(x0 + x, y + k, z0 + z), Blocks.AIR.defaultBlockState());
+					}
+				}
+			}
+			for (int i = 0; i < 4; i++) {
+				for (int x = -3; x <= 3; x++) {
+					BlockPos q = new BlockPos(x0 + x, y + 1, z0 + 14 + i * 17);
+					l.setBlockAndUpdate(q, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(Blocks.OAK_FENCE.defaultBlockState(), l, q));
+				}
+			}
+			SpinQuest.setStage(p, QuestConfig.FENCES);
+			move(p, new Vec3(x0 + 0.5, y + 1, z0 + 0.5));
+			return new Vec3(x0 + 0.5, y + 1, z0 + 0.5);
+		});
+		sleep(30);
+		film("fences");
+		client(() -> {
+			mc.player.setYRot(0);
+			mc.player.setXRot(12);
+			mc.options.keyUp.setDown(true);
+		});
+		for (int i = 0; i < 4; i++) {
+			double fence = lane.z + 14 + i * 17;
+			until("near fence " + i, 100, () -> mc.player.getZ() > fence - 9.5);
+			client(() -> mc.options.keyJump.setDown(true));
+			until("at fence " + i, 60, () -> mc.player.getZ() > fence - 3.2);
+			client(() -> mc.options.keyJump.setDown(false));
+		}
+		sleep(25);
+		client(() -> mc.options.keyUp.setDown(false));
+		filming = null;
+		log("fences " + server(p -> SpinQuest.peek(p).fences));
+
+		// --- quest 4, then Gyro rides in (quest 5)
+		server(p -> {
+			Vec3 at = top(p.serverLevel(), base.x, base.z);
+			move(p, at);
+			SpinQuest.setStage(p, QuestConfig.SADDLE_FIGHT);
+			return 0;
+		});
+		sleep(60);
+		film("gyro_lesson");
+		server(p -> {
+			for (int i = 0; i < 15; i++) {
+				Zombie z = EntityType.ZOMBIE.create(p.serverLevel());
+				z.moveTo(p.position().add(2, 0, 2));
+				p.serverLevel().addFreshEntity(z);
+				z.hurt(p.damageSources().playerAttack(p), 1000);
+			}
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			return 0;
+		});
+		log("after 15 kills: stage " + server(SpinQuest::stage) + " gyro " + server(p -> GyroVisit.horse(p) != null));
+		if (!until("Gyro lends the ball", 400, () -> server(p -> p.getInventory().countItem(QuestItems.PRACTICE_BALL)) > 0)) {
+			action(QuestNet.Action.GYRO);
+			until("Gyro lends the ball (2nd call)", 400, () -> server(p -> p.getInventory().countItem(QuestItems.PRACTICE_BALL)) > 0);
+		}
+		Vec3 gy = server(p -> GyroVisit.horse(p) == null ? p.position() : GyroVisit.horse(p).position());
+		server(p -> {
+			Vec3 d = gy.subtract(p.position());
+			p.getVehicle().setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			return 0;
+		});
+		client(() -> {
+			Vec3 d = gy.subtract(mc.player.position());
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			mc.player.setXRot(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		sleep(15);
+		shot("4_gyro");
+		Vec3 stand = server(p -> { // on foot in front of him
+			Vec3 at = gy.add(GyroVisit.horse(p).getForward().multiply(1, 0, 1).normalize().scale(3.4)).add(2.0, 0.2, 0);
+			p.getVehicle().discard();
+			Vec3 d = gy.add(0, 2.5, 0).subtract(at.add(0, 1.62, 0));
+			p.connection.teleport(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			return at;
+		});
+		sleep(5);
+		client(() -> {
+			Vec3 d = gy.add(0, 1.9, 0).subtract(mc.player.getEyePosition());
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		});
+		log("gyro at " + gy + " front " + stand);
+		client(() -> mc.options.fov().set(50));
+		sleep(12);
+		shot("4_gyro_close");
+		client(() -> mc.options.fov().set(80));
+		server(p -> horse(p, p.position()));
+		sleep(10);
+		for (int i = 0; i < 12 && server(SpinQuest::stage) == QuestConfig.RECTANGLE; i++) {
+			client(() -> mc.options.keyUse.setDown(true));
+			int target = Spin.chargeTicksFor(mc.player);
+			until("charge " + target, 80, () -> mc.player.getTicksUsingItem() >= target - 1);
+			if (i == 1) {
+				shot("5_golden_rectangle");
+			}
+			client(() -> mc.options.keyUse.setDown(false));
+			sleep(16);
+		}
+		log("lesson: stage " + server(SpinQuest::stage));
+		sleep(60);
+		filming = null;
+
+		// --- quest 6
+		client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		server(p -> {
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(QuestItems.ENTRY_TICKET));
+			return 0;
+		});
+		sleep(10);
+		client(() -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
+		sleep(15);
+		shot("6_quest_screen_race");
+		client(() -> mc.setScreen(null));
+		for (int go = 0; go < 4 && server(SpinQuest::stage) == QuestConfig.RACE; go++) { // the autopilot is no jockey
+		sleep(go == 0 ? 1 : 230);
+		if (server(p -> SpinQuest.ownHorse(p) == null)) {
+			server(p -> horse(p, p.position()));
+			sleep(20);
+		}
+		deleteFilm("race");
+		action(QuestNet.Action.GYRO);
+		if (!until("a course", 1200, () -> !QuestClientGates().isEmpty())) {
+			return;
+		}
+		log("gates " + QuestClientGates());
+		server(p -> { // (rivers on the way)
+			Vec3 g = QuestClientGates().get(0);
+			move(p, top(p.serverLevel(), g.x, g.z));
+			return 0;
+		});
+		sleep(5);
+		auto = true;
+		until("the countdown", 900, () -> server(SpinRace::racing));
+		film("race");
+		server(p -> {
+			log("keys blocked " + SpinRace.blocksKeys(p));
+			return 0;
+		});
+		sleep(50);
+		shot("7_race_start");
+		for (int i = 0; i < 2400 && server(SpinRace::racing); i++) {
+			sleep(1);
+			if (i == 300) {
+				shot("8_race_mid");
+			}
+			if (i % 100 == 0) {
+				QuestNet.Standing s = field("standing");
+				log("race " + i + " gate " + s.next() + " lead " + s.lead() + " at " + mc.player.position());
+			}
+		}
+		sleep(50);
+		shot("9_race_end");
+		filming = null;
+		auto = false;
+		log("race over: stage " + server(SpinQuest::stage) + " balls " + server(p -> p.getInventory().countItem(SpinItems.ZEPPELI_STEEL_BALLS)) + " horse bound "
+				+ server(p -> QuestHorses.isHis(p, p.getVehicle())));
+		}
+		if (server(SpinQuest::stage) != QuestConfig.DONE) {
+			return;
+		}
+
+		// --- the same again without moving: Gyro must get round by himself
+		sleep(220);
+		action(QuestNet.Action.GYRO);
+		until("a second course", 1200, () -> !QuestClientGates().isEmpty());
+		auto = true;
+		until("the second countdown", 900, () -> server(SpinRace::racing));
+		auto = false;
+		client(() -> {
+			mc.options.keyUp.setDown(false);
+			mc.options.keyJump.setDown(false);
+		});
+		long t0 = System.currentTimeMillis();
+		for (int i = 0; i < 2600 && server(SpinRace::racing); i++) {
+			sleep(1);
+			if (i % 200 == 0) {
+				QuestNet.Standing s = field("standing");
+				log("alone " + i + " lead " + s.lead());
+			}
+		}
+		log("Gyro alone took " + (System.currentTimeMillis() - t0) / 1000 + " s, player lost: " + !server(SpinRace::racing));
+
+		// --- learn the Spin and whistle
+		server(p -> {
+			p.stopRiding();
+			for (int i = 0; i < 36; i++) {
+				if (p.getInventory().getItem(i).is(SpinItems.ZEPPELI_STEEL_BALLS)) {
+					ItemStack s = p.getInventory().removeItemNoUpdate(i);
+					p.setItemInHand(InteractionHand.MAIN_HAND, s);
+					break;
+				}
+			}
+			return 0;
+		});
+		sleep(10);
+		client(() -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
+		sleep(20);
+		log("has the Spin " + server(Spin::hasPower));
+		server(p -> {
+			p.connection.teleport(p.getX() + 18, top(p.serverLevel(), p.getX() + 18, p.getZ()).y, p.getZ(), 90, 8);
+			return 0;
+		});
+		sleep(80);
+		film("whistle");
+		log("whistle " + server(p -> SpinMoves.use(p, SpinAbilityManager.VALKYRIE)) + " own horse " + server(p -> QuestHorses.isHis(p, SpinValkyrie.find(p))));
+		sleep(80);
+		filming = null;
+		shot("10_whistle");
+		log("riding his horse " + server(p -> p.getVehicle() != null && QuestHorses.isHis(p, p.getVehicle())));
+	}
+
+	private static List<Vec3> QuestClientGates() {
+		return field("gates");
+	}
+}

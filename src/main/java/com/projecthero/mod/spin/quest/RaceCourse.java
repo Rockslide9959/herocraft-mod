@@ -18,8 +18,13 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -32,18 +37,33 @@ public final class RaceCourse {
 	public interface Ground {
 		/** Surface height, or {@link Integer#MIN_VALUE} where no horse should run (water, not desert). */
 		int height(int x, int z);
+
+		/** A building may stand here (a pyramid, a village, one of the mod's sites): ride round it if there is another way. */
+		default boolean built(int x, int z) {
+			return false;
+		}
+
+		/** Ground lower than this may have a river or a pool in it: above it if there is another way. */
+		default int lowest() {
+			return Integer.MIN_VALUE;
+		}
 	}
 
-	private static final int STEP = 8;
-	private static final int MAX_LEGS_TRIED = 900;
+	/** The size of a looked-up spot. A leg is judged every second spot first, then every one. */
+	private static final int STEP = 4;
+	private static final int MAX_LEGS_TRIED = 300;
 
 	private final Ground ground;
 	private final int steepest;
-	private final Map<Long, Integer> seen = new HashMap<>();
+	private final boolean roundBuildings;
+	private final Map<Long, Integer> seen;
+	private final Map<Long, Boolean> built = new HashMap<>();
 	private int tried;
 
-	private RaceCourse(Ground ground, int steepest) {
+	private RaceCourse(Ground ground, int steepest, boolean roundBuildings, Map<Long, Integer> seen) {
 		this.ground = ground;
+		this.roundBuildings = roundBuildings;
+		this.seen = seen;
 		this.steepest = steepest;
 	}
 
@@ -54,13 +74,36 @@ public final class RaceCourse {
 	public static Ground ground(ServerLevel level) {
 		ChunkGenerator gen = level.getChunkSource().getGenerator();
 		RandomState random = level.getChunkSource().randomState();
-		return (x, z) -> {
-			int floor = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
-			if (gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) != floor) {
-				return Integer.MIN_VALUE;
+		ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+		Map<Holder<StructureSet>, Integer> near = new HashMap<>(); // surface structures a desert can have, and how far they reach in chunks
+		for (Holder<StructureSet> set : state.possibleStructureSets()) {
+			if (set.value().placement() instanceof RandomSpreadStructurePlacement spread && set.value().structures().stream()
+					.map(e -> e.structure().value()).anyMatch(s -> s.step() == GenerationStep.Decoration.SURFACE_STRUCTURES
+							&& s.biomes().stream().anyMatch(RaceCourse::isDesert))) {
+				near.put(set, set.is(BuiltinStructureSets.VILLAGES) ? 5 : spread.spacing() < 24 ? 1 : 2);
 			}
-			return isDesert(gen.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(floor), QuartPos.fromBlock(z),
-					random.sampler())) ? floor : Integer.MIN_VALUE;
+		}
+		return new Ground() {
+			@Override
+			public boolean built(int x, int z) {
+				return near.entrySet().stream().anyMatch(e -> state.hasStructureChunkInRange(e.getKey(), x >> 4, z >> 4, e.getValue()));
+			}
+
+			@Override
+			public int lowest() {
+				return level.getSeaLevel() + 4;
+			}
+
+			@Override
+			public int height(int x, int z) {
+				// cheapest first: the biome, one height, and the sea floor only where there can be water
+				if (!isDesert(gen.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(level.getSeaLevel() + 8),
+						QuartPos.fromBlock(z), random.sampler()))) {
+					return Integer.MIN_VALUE;
+				}
+				int top = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
+				return top >= lowest() || gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random) == top ? top : Integer.MIN_VALUE;
+			}
 		};
 	}
 
@@ -73,8 +116,9 @@ public final class RaceCourse {
 
 	/** The gates (start line first, finish last), starting here or up to ~90 blocks away. Null: no good ground. */
 	public static List<Vec3> plan(Ground ground, double x, double z) {
-		for (int steepest : new int[] { 3, 5 }) {
-			RaceCourse c = new RaceCourse(ground, steepest);
+		Map<Long, Integer> seen = new HashMap<>();
+		for (int pass = 0; pass < 3; pass++) { // flat and clear; hillier but clear; anything a horse can do
+			RaceCourse c = new RaceCourse(ground, pass == 0 ? 3 : 5, pass < 2, seen);
 			for (double r : new double[] { 0, 40, 90 }) {
 				for (int k = 0; k < (r == 0 ? 1 : 8); k++) {
 					double a = k * Math.PI / 4;
@@ -91,7 +135,11 @@ public final class RaceCourse {
 
 	private int height(double x, double z) {
 		int cx = Math.floorDiv((int) Math.floor(x), STEP), cz = Math.floorDiv((int) Math.floor(z), STEP);
-		return seen.computeIfAbsent(((long) cx << 32) ^ (cz & 0xFFFFFFFFL), k -> ground.height(cx * STEP + STEP / 2, cz * STEP + STEP / 2));
+		if (roundBuildings && built.computeIfAbsent(((long) (cx >> 2) << 32) ^ ((cz >> 2) & 0xFFFFFFFFL), k -> ground.built(cx * STEP, cz * STEP))) {
+			return Integer.MIN_VALUE;
+		}
+		int h = seen.computeIfAbsent(((long) cx << 32) ^ (cz & 0xFFFFFFFFL), k -> ground.height(cx * STEP + STEP / 2, cz * STEP + STEP / 2));
+		return roundBuildings && h < ground.lowest() ? Integer.MIN_VALUE : h;
 	}
 
 	private List<Vec3> from(double x, double z) {
@@ -136,20 +184,24 @@ public final class RaceCourse {
 		return false;
 	}
 
-	/** One leg: every 8 blocks dry desert and no steep step. Cost = how bumpy it is. */
+	/** One leg: dry desert all the way and no steep step. Cost = how bumpy it is. */
 	private Leg leg(List<Vec3> gates, Vec3 at, double dir) {
 		tried++;
 		double dx = Math.cos(dir), dz = Math.sin(dir);
-		int last = (int) at.y;
+		int last = 0;
 		double cost = 0;
-		for (double d = STEP; d <= QuestConfig.LEG_LENGTH + STEP; d += STEP) {
-			double along = Math.min(d, QuestConfig.LEG_LENGTH);
-			int h = height(at.x + dx * along, at.z + dz * along);
-			if (h == Integer.MIN_VALUE || Math.abs(h - last) > steepest) {
-				return null;
+		for (int step = STEP * 2; step >= STEP; step -= STEP) {
+			last = (int) at.y;
+			cost = 0;
+			for (double d = step; d < QuestConfig.LEG_LENGTH + step; d += step) {
+				double along = Math.min(d, QuestConfig.LEG_LENGTH);
+				int h = height(at.x + dx * along, at.z + dz * along);
+				if (h == Integer.MIN_VALUE || Math.abs(h - last) > steepest) {
+					return null;
+				}
+				cost += Math.abs(h - last);
+				last = h;
 			}
-			cost += Math.abs(h - last);
-			last = h;
 		}
 		Vec3 end = new Vec3(at.x + dx * QuestConfig.LEG_LENGTH, last, at.z + dz * QuestConfig.LEG_LENGTH);
 		for (int i = 0; i < gates.size() - 1; i++) {

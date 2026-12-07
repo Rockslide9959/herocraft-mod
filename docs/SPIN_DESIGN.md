@@ -162,9 +162,9 @@ archaeology (1 in 20). Balls found earlier still work, for anyone.
   5 land 5 Perfect Spins with Gyro's practice ball (`GyroVisit`, the real base timing); 6 beat Gyro (`SpinRace`).
 - **What counts:** a saddled horse he tamed himself. Not Valkyrie, Slow Dancer, donkeys or mules. A fence within 3 blocks of the last 4
   counted doesn't count again.
-- **Race:** 8 gates 75 blocks apart on fairly flat desert, planned off-thread from the generator (`RaceCourse`). Powers and machine keys are
+- **Race:** 8 gates 75 blocks apart on fairly flat desert, planned off-thread from the generator and round buildings where it can (`RaceCourse`). Powers and machine keys are
   off (`PowerSuppression`, `AbilityRouter`), and one modifier holds the horse at its own base speed (`levelSpeed`). Gyro rides at
-  0.84 to 1.0 of that speed depending on the gap. 5 s to remount, 6 min limit. A loss is a free retry; a win can be repeated.
+  0.74 to 0.93 of that speed depending on the gap (real ground keeps a well-ridden horse at about 0.87). 5 s to remount, 6 min limit. A loss is a free retry; a win can be repeated.
 - **Prize:** the balls are bound to the winner. A Spin user gets none.
 - **Quest horse (`QuestHorses`):** the horse of the first win answers Shift+X in Valkyrie's place. One exists at a time; sent away or dead it
   is kept as a snapshot and comes back with its gear. Without a quest horse Shift+X is still Valkyrie.

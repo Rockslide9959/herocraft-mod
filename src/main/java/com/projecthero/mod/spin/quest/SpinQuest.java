@@ -281,6 +281,11 @@ public final class SpinQuest {
 	private static void jump(ServerPlayer p, Horse h, Ride r, Vec3 at) {
 		ServerLevel level = p.serverLevel();
 		boolean grounded = h.isInWater() || level.getBlockCollisions(h, h.getBoundingBox().move(0, -0.06, 0)).iterator().hasNext();
+		BlockPos rail = grounded ? railUnder(level, h, at) : null;
+		if (rail != null && r.takeoff != null) { // hooves on the top rail: still the same jump
+			r.fence = rail;
+			return;
+		}
 		if (!grounded) {
 			if (r.takeoff != null && r.fence == null) {
 				r.fence = fenceUnder(level, r.last, at);
@@ -297,6 +302,22 @@ public final class SpinQuest {
 		}
 		r.takeoff = at;
 		r.fence = null;
+	}
+
+	/** The fence whose top the horse stands on or brushes, or null. */
+	private static BlockPos railUnder(ServerLevel level, Horse h, Vec3 at) {
+		var box = h.getBoundingBox();
+		int y = (int) Math.floor(at.y - 1.4);
+		if (Math.abs(y + 1.5 - at.y) > 0.1) {
+			return null;
+		}
+		for (BlockPos q : BlockPos.betweenClosed((int) Math.floor(box.minX), y, (int) Math.floor(box.minZ), (int) Math.floor(box.maxX), y,
+				(int) Math.floor(box.maxZ))) {
+			if (isFence(level.getBlockState(q))) {
+				return q.immutable();
+			}
+		}
+		return null;
 	}
 
 	private static BlockPos fenceUnder(ServerLevel level, Vec3 from, Vec3 to) {
