@@ -20,7 +20,7 @@ the look of the nails.
   `TuskBodyBoxMixin` hands out a `TuskBody.Box`: its fields are the small box (blocks read those), its `intersects / contains / clip /
   distanceToSqr` also test the body (arrows, melee, areas). One entity, so nothing counts twice. F3+B draws it in green.
 - **Act 4** stands: normal height, walks, no jump, no sprint. He can move for the first 2 s of someone else's time stop.
-- Any horse he rides runs 50% faster. Slow Dancer is plain white (`slow_dancer.png`, `SlowDancerCoatMixin`). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
+- Any horse he rides runs 50% faster. Slow Dancer is Minecraft's own white horse, no markings (the user: no coat of our own). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
 
 ## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; damage stays the same in every Act (the user's rule); Acts add moves, cooldowns and range)
 | Key | Act 1 | Act 2 | Act 3 | Act 4 |
