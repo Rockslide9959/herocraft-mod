@@ -2139,7 +2139,32 @@ public final class HeroPackGuide {
 					lines.add(Component.translatable(g + "." + e).withStyle(ChatFormatting.YELLOW));
 					para(lines, g + "." + e + ".body");
 				}
-				for (com.projecthero.mod.stand.StandMove m : st.moves()) {
+				// Tusk has a moveset per Act: each Act under its own heading, with only what is new in it
+				java.util.List<com.projecthero.mod.stand.StandMove> rows = new java.util.ArrayList<>();
+				java.util.Map<Integer, Integer> acts = new java.util.HashMap<>();
+				if (st == com.projecthero.mod.stand.StandType.TUSK) {
+					java.util.Set<String> seen = new java.util.HashSet<>();
+					for (int a = 1; a <= 4; a++) {
+						acts.put(rows.size(), a);
+						for (com.projecthero.mod.stand.StandMove m : com.projecthero.mod.stand.StandType.tuskAct(a).moves()) {
+							if (seen.add(m.nameKey())) {
+								rows.add(m);
+							}
+						}
+					}
+				} else {
+					rows.addAll(st.moves());
+				}
+				for (int i = 0; i < rows.size(); i++) {
+					com.projecthero.mod.stand.StandMove m = rows.get(i);
+					if (acts.containsKey(i)) {
+						lines.add(Component.translatable(g + ".act", acts.get(i), com.projecthero.mod.stand.Tusk.xpFor(acts.get(i))).withStyle(ChatFormatting.YELLOW));
+						if (acts.get(i) == 4) {
+							lines.add(Component.literal(" LMB  ").withStyle(ChatFormatting.GOLD)
+									.append(Component.translatable("projecthero.stand.move.tusk_fists").withStyle(ChatFormatting.WHITE)));
+							para(lines, "projecthero.stand.move.tusk_fists.desc");
+						}
+					}
 					String k = switch (m.slot()) {
 						case 1 -> "R";
 						case 2 -> "G";
@@ -2148,7 +2173,7 @@ public final class HeroPackGuide {
 						case 5 -> "V";
 						default -> "C";
 					};
-					k = m.shift() ? "Shift+" + k : m.held() && m.slot() == 1 ? "Hold " + k : k;
+					k = m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
 					lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
 							.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
 					para(lines, m.descKey());

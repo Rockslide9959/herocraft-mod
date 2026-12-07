@@ -29,8 +29,11 @@ public abstract class TuskCrawlAnimMixin<T extends LivingEntity> {
 			return;
 		}
 		HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
-		if (Tusk.crawls(p)) {
+		if (Tusk.crawls(p) || m.swimAmount > 0f && Tusk.evolveAge(p, 0f) >= 0f && !p.isPassenger()) { // (and getting up from it: the Act 4 scene)
 			TuskCrawlPose.apply(m, p, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+		}
+		if (JointedLimbs.inRender()) {
+			TuskCrawlPose.extras(m, p); // round 3: the shooting hand, Act 4's glide, standing up
 		}
 		float tea = TuskCrawlPose.teaAge(p);
 		if (tea >= 0f && JointedLimbs.inRender()) { // the first-person arm is TuskTea's

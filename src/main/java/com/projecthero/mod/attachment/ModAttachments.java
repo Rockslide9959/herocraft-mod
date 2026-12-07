@@ -1317,6 +1317,11 @@ public final class ModAttachments {
 	public static final AttachmentType<Long> TUSK_TEA_UNTIL = AttachmentRegistry.create(ProjectHeroMod.id("tusk_tea_until"),
 			builder -> builder.initializer(() -> 0L).syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
 
+	/** v0.18.2 Tusk round 3: the parts of a Tusk user everyone can see ({@link com.projecthero.mod.stand.data.TuskLook}). Not saved. */
+	public static final AttachmentType<com.projecthero.mod.stand.data.TuskLook> TUSK_LOOK = AttachmentRegistry.create(ProjectHeroMod.id("tusk_look"),
+			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskLook.NONE)
+					.syncWith(com.projecthero.mod.stand.data.TuskLook.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	private ModAttachments() {
 	}
 

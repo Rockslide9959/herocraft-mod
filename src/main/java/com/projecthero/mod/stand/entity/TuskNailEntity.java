@@ -1,12 +1,10 @@
 package com.projecthero.mod.stand.entity;
 
-import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskMoves;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -16,18 +14,34 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2: a spinning nail from Tusk (Johnny's own fingernail, so everyone sees it). {@link #kind}: 1 the plain Act 1 nail, 2 the
- * Golden Rectangle nail (it leaves a chasing hole where it hits), 3 the Wormhole Shot's nail, 4 the Act 4 Golden Spin nail (infinite
- * rotation). What a hit does is {@link Tusk#nailHit} / {@link Tusk#nailHitBlock}.
+ * v0.18.2: a spinning nail from Tusk (Johnny's own fingernail, so everyone sees it). It carries the Act that fired it (the look gets
+ * stronger with it), its {@link #style} and the finger it left ({@code StandProjectileRenderers.Nail} draws it leaving that fingertip).
+ * What a hit does is {@link TuskMoves#nailHit} / {@link TuskMoves#nailHitBlock}.
  */
 public class TuskNailEntity extends ThrowableProjectile {
+	/** A Nail Shot; a volley's nail; the Focused / Golden Rectangle Nail; the Golden Spin nail. */
+	public static final int PLAIN = 0;
+	public static final int VOLLEY = 1;
+	public static final int FOCUS = 2;
+	public static final int SPIN = 3;
+	/** Out of a wormhole: a volley's nail in Acts 3-4, a missed nail flying back (Z). */
+	public static final int HOLE = 4;
+	public static final int RETURN = 5;
+	/** Only for show: from the hand into the wormhole in front of it. */
+	public static final int DECOY = 6;
+
+	/** Act | style &lt;&lt; 4 | finger &lt;&lt; 8. */
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TuskNailEntity.class, EntityDataSerializers.INT);
 	public static final int LIFE = 40;
 
 	/** Damage this nail deals (set by whoever fires it). */
 	public float damage = 6f;
+	public int life = LIFE;
+	private int homing = -1;
+	private double turn;
 
 	public TuskNailEntity(EntityType<? extends TuskNailEntity> type, Level level) {
 		super(type, level);
@@ -38,34 +52,64 @@ public class TuskNailEntity extends ThrowableProjectile {
 		builder.define(KIND, 1);
 	}
 
-	public int kind() {
-		return entityData.get(KIND);
+	public void set(int act, int style, int finger) {
+		entityData.set(KIND, act | style << 4 | finger << 8);
 	}
 
-	public void setKind(int k) {
-		entityData.set(KIND, k);
+	public int act() {
+		return Math.max(1, Math.min(4, entityData.get(KIND) & 15));
+	}
+
+	public int style() {
+		return entityData.get(KIND) >> 4 & 15;
+	}
+
+	public int finger() {
+		return entityData.get(KIND) >> 8 & 15;
+	}
+
+	/** It left a hand (not a wormhole). */
+	public boolean fromHand() {
+		return style() != HOLE && style() != RETURN;
+	}
+
+	/** Bends after {@code target}, {@code turn} of the way round each tick. */
+	public void home(LivingEntity target, double turn) {
+		this.homing = target.getId();
+		this.turn = turn;
 	}
 
 	@Override
 	protected double getDefaultGravity() {
-		return 0.005;
+		return homing >= 0 ? 0.0 : 0.005;
 	}
 
 	@Override
 	public void tick() {
-		super.tick();
-		if (level().isClientSide()) {
-			if (kind() >= 2 && tickCount % 2 == 0) {
-				level().addParticle(kind() == 4 ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON, getX(), getY(), getZ(), 0, 0, 0);
+		if (!level().isClientSide() && homing >= 0 && tickCount > 1) {
+			if (level().getEntity(homing) instanceof LivingEntity t && t.isAlive()) {
+				Vec3 v = getDeltaMovement();
+				Vec3 to = t.getBoundingBox().getCenter().subtract(position());
+				if (v.lengthSqr() > 1.0e-4 && to.lengthSqr() > 0.04) {
+					setDeltaMovement(v.normalize().lerp(to.normalize(), turn).normalize().scale(v.length()));
+					hasImpulse = true;
+				}
+			} else {
+				homing = -1;
 			}
-		} else if (tickCount > LIFE) {
+		}
+		super.tick();
+		if (!level().isClientSide() && !isRemoved() && tickCount > life) {
+			if (getOwner() instanceof ServerPlayer sp && sp.level() == level()) {
+				TuskMoves.lost(sp, this);
+			}
 			discard();
 		}
 	}
 
 	@Override
 	protected boolean canHitEntity(Entity e) {
-		return super.canHitEntity(e) && !(e instanceof TuskNailEntity) && e != getOwner()
+		return super.canHitEntity(e) && !(e instanceof TuskNailEntity) && e != getOwner() && style() != DECOY
 				&& (!(getOwner() instanceof ServerPlayer sp) || com.projecthero.mod.stand.StandCombat.isTarget(sp, e));
 	}
 
@@ -73,18 +117,15 @@ public class TuskNailEntity extends ThrowableProjectile {
 	protected void onHitEntity(EntityHitResult hit) {
 		super.onHitEntity(hit);
 		if (!level().isClientSide() && getOwner() instanceof ServerPlayer sp && hit.getEntity() instanceof LivingEntity le) {
-			Tusk.nailHit(sp, this, le);
+			TuskMoves.nailHit(sp, this, le);
 		}
 	}
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
 		super.onHitBlock(hit);
-		if (level() instanceof ServerLevel sl) {
-			sl.sendParticles(ParticleTypes.CRIT, hit.getLocation().x, hit.getLocation().y, hit.getLocation().z, 3, 0.05, 0.05, 0.05, 0.1);
-			if (getOwner() instanceof ServerPlayer sp) {
-				Tusk.nailHitBlock(sp, this, hit);
-			}
+		if (!level().isClientSide() && getOwner() instanceof ServerPlayer sp) {
+			TuskMoves.nailHitBlock(sp, this, hit);
 		}
 	}
 

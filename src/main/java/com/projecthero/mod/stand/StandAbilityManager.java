@@ -199,12 +199,12 @@ public final class StandAbilityManager {
 		return new String[] { plain == null ? "" : plain.id(), shift == null ? "" : shift.id() };
 	}
 
-	/** {@code type}'s hold move with its own cooldown on that key (R: the barrage), or null. */
+	/** {@code type}'s hold move with its own cooldown on that key (R: the barrage, Tusk's X: Nail Glide), or null. */
 	public static String holdIdOf(StandType type, AbilitySlot slot) {
-		if (type == null || slot != AbilitySlot.SLOT_1) {
+		if (type == null) {
 			return null;
 		}
-		StandMove m = type.holdMove(1);
+		StandMove m = type.holdMove(slot.ordinal() + 1);
 		return m == null ? null : m.id();
 	}
 

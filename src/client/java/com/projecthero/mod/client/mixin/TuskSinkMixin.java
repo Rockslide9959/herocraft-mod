@@ -1,0 +1,40 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.projecthero.mod.stand.Tusk;
+
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+
+/** v0.18.2 Tusk's Wormhole Uppercut: he spins down into the hole in the ground, then is gone until he comes up. */
+@Mixin(PlayerRenderer.class)
+public abstract class TuskSinkMixin {
+	private static final float SINK = 6f;
+
+	@Inject(method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+			at = @At("HEAD"), cancellable = true)
+	private void projecthero$gone(AbstractClientPlayer p, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+		long at = Tusk.look(p).sunkAt();
+		if (at != 0L && p.level().getGameTime() - at + partial >= SINK) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("HEAD"))
+	private void projecthero$sink(AbstractClientPlayer p, PoseStack pose, float bob, float bodyYaw, float partial, float scale, CallbackInfo ci) {
+		long at = Tusk.look(p).sunkAt();
+		if (at != 0L) {
+			float x = Math.min(1f, (p.level().getGameTime() - at + partial) / SINK), s = 1f - x * 0.7f;
+			pose.translate(0f, -x * x * 1.1f, 0f);
+			pose.mulPose(Axis.YP.rotationDegrees(x * x * 420f));
+			pose.scale(s, 1f, s);
+		}
+	}
+}

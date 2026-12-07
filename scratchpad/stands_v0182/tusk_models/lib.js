@@ -101,6 +101,21 @@ class Model {
 		}
 		return this;
 	}
+	/**
+	 * A hard-edged box: centre c, size [w, h, d], in frame o.T (x, y, z axes). o.top / o.bot: [x, z] scale of that end.
+	 * mat gets f ('front' 'back' 'left' 'right' 'top' 'bottom'), lx / ly from the face's middle, hw / hh its half sizes.
+	 */
+	box(c, [w, h, d], mat, o = {}) {
+		const T = o.T || { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, t = o.top || [1, 1], b = o.bot || [1, 1];
+		const at = (x, y, z) => { const s = y > 0 ? t : b; return V.add(c, V.add(V.mul(T.x, x * w / 2 * s[0]), V.add(V.mul(T.y, y * h / 2), V.mul(T.z, z * d / 2 * s[1])))); };
+		const F = { front: [w, h, (u, v) => at(u, v, 1)], back: [w, h, (u, v) => at(-u, v, -1)], left: [d, h, (u, v) => at(1, v, -u)], right: [d, h, (u, v) => at(-1, v, u)], top: [w, d, (u, v) => at(u, 1, -v)], bottom: [w, d, (u, v) => at(u, -1, v)] };
+		for (const f in F) {
+			if (o.skip && o.skip.includes(f)) continue;
+			const [fw, fh, g] = F[f], P = [[g(-1, 1), g(1, 1)], [g(-1, -1), g(1, -1)]], loc = [[[-fw / 2, fh / 2], [fw / 2, fh / 2]], [[-fw / 2, -fh / 2], [fw / 2, -fh / 2]]];
+			this.grid(P, k => mat(Object.assign(k, { f, hw: fw / 2, hh: fh / 2 })), { centre: c, loc, line: false, key: o.key && o.key + f }, null);
+		}
+		return this;
+	}
 	ell(c, r, mat, o = {}) {
 		const nv = o.nv || 8, secs = [], ax = o.ax || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 		for (let j = 0; j <= nv; j++) {
@@ -181,7 +196,7 @@ class Model {
 		}
 		require('fs').writeFileSync(mesh, Buffer.concat(out));
 		pnglib.write(png, this.tex, this.tex, this.px);
-		require('fs').writeFileSync(png + '.mcmeta', '{ "texture": { "blur": true } }\n');
+		require('fs').writeFileSync(png + '.mcmeta', `{ "texture": { "blur": ${!this.pixel} } }\n`);
 	}
 }
 

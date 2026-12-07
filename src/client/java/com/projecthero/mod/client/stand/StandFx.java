@@ -50,6 +50,7 @@ public final class StandFx {
 			case StandFxPayload.ROAD_ROLLER -> Math.max(4, (int) p.size()) + 6;
 			case StandFxPayload.CLOCK -> 22;
 			case StandFxPayload.WORMHOLE -> 16;
+			case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL -> TuskFx.life(p.kind());
 			default -> 26;
 		};
 		if (ACTIVE.size() > 96) {
@@ -160,6 +161,7 @@ public final class StandFx {
 					ring(vc, m, f.at, n, s * 0.9f * a, 0.12f, GOLD, a);
 					ring(vc, m, f.at, n, s * 0.55f * a, 0.05f, PINK, a * 0.8f);
 				}
+				case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL -> TuskFx.draw(vc, m, f.kind, f.at, f.dir, f.size, t, f.spin, cam);
 				default -> {
 				}
 			}

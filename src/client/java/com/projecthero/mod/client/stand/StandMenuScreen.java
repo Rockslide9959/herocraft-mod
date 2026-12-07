@@ -101,6 +101,9 @@ public final class StandMenuScreen extends Screen {
 				Component.translatable(on ? "options.on" : "options.off"));
 	}
 
+	/** The Act the move list was built for (0: not Tusk). */
+	private int listAct;
+
 	private void sendSettings() {
 		ClientPlayNetworking.send(new StandActionPayload(StandActionPayload.Action.SET_SETTINGS, (oraText ? 1 : 0) | (autoFace ? 2 : 0)));
 	}
@@ -111,7 +114,10 @@ public final class StandMenuScreen extends Screen {
 		List<FormattedCharSequence> lines = new ArrayList<>();
 		List<Integer> colours = new ArrayList<>();
 		StandType type = minecraft.player == null ? null : Stands.type(minecraft.player);
-		List<StandMove> moves = type == null ? StandMove.STAR_PLATINUM : type.moves();
+		StandState state = minecraft.player == null ? null : Stands.peek(minecraft.player);
+		int act = type == StandType.TUSK && state != null ? Mth.clamp(state.tuskAct, 1, 4) : 0;
+		listAct = act;
+		List<StandMove> moves = type == null ? StandMove.STAR_PLATINUM : type.shown(state).moves(); // Tusk: the current Act's
 		boolean humanoid = type == null || type.humanoid();
 		addLines(lines, colours, Component.literal("H  ").withStyle(ChatFormatting.GOLD)
 				.append(Component.translatable("projecthero.stand.move.summon").withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
@@ -126,22 +132,41 @@ public final class StandMenuScreen extends Screen {
 					.append(Component.translatable("projecthero.stand.move." + lmb).withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
 			addLines(lines, colours, Component.translatable("projecthero.stand.move." + lmb + ".desc"), wrap, 0xFFB0A8C0);
 		}
-		for (StandMove m : moves) {
-			addLines(lines, colours, Component.literal(keyOf(m) + "  ").withStyle(ChatFormatting.GOLD)
-					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
-			if (type == StandType.TUSK && com.projecthero.mod.stand.Tusk.actOf(m.id()) > 0) {
-				addLines(lines, colours, Component.translatable("screen.projecthero.stand_menu.tusk_act_tag", com.projecthero.mod.stand.Tusk.actOf(m.id())),
-						wrap, 0xFFF2C230);
-			}
-			addLines(lines, colours, Component.translatable(m.descKey()), wrap, 0xFFB0A8C0);
+		if (act == 4) {
+			addMove(lines, colours, "LMB", "projecthero.stand.move.tusk_fists", "projecthero.stand.move.tusk_fists.desc", wrap, false);
 		}
-		if (type == StandType.TUSK) {
-			addLines(lines, colours, Component.literal("~  ").withStyle(ChatFormatting.GOLD)
-					.append(Component.translatable("projecthero.stand.move.crippled").withStyle(ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
-			addLines(lines, colours, Component.translatable("projecthero.stand.move.crippled.desc"), wrap, 0xFFB0A8C0);
+		for (StandMove m : moves) {
+			addMove(lines, colours, keyOf(m), m.nameKey(), m.descKey(), wrap, false);
+		}
+		if (act > 0) {
+			String legs = act == 4 ? "projecthero.stand.move.walking" : "projecthero.stand.move.crippled";
+			addMove(lines, colours, "~", legs, legs + ".desc", wrap, false);
+		}
+		// the next Act, dimmed: what changes when Tusk evolves
+		if (act > 0 && act < 4) {
+			addLines(lines, colours, Component.literal(" "), wrap, 0xFF000000);
+			addLines(lines, colours, Component.translatable("screen.projecthero.stand_menu.tusk_next", act + 1,
+					com.projecthero.mod.stand.Tusk.xpFor(act + 1)), wrap, 0xFFC09A3A);
+			if (act == 3) {
+				addMove(lines, colours, "LMB", "projecthero.stand.move.tusk_fists", "projecthero.stand.move.tusk_fists.desc", wrap, true);
+			}
+			for (StandMove m : StandType.tuskAct(act + 1).moves()) {
+				if (moves.stream().noneMatch(o -> o.nameKey().equals(m.nameKey()))) {
+					addMove(lines, colours, keyOf(m), m.nameKey(), m.descKey(), wrap, true);
+				}
+			}
+			if (act == 3) {
+				addMove(lines, colours, "~", "projecthero.stand.move.walking", "projecthero.stand.move.walking.desc", wrap, true);
+			}
 		}
 		listLines = lines;
 		listColours = colours;
+	}
+
+	private void addMove(List<FormattedCharSequence> lines, List<Integer> colours, String key, String name, String desc, int wrap, boolean dim) {
+		addLines(lines, colours, Component.literal(key + "  ").withStyle(dim ? ChatFormatting.DARK_GRAY : ChatFormatting.GOLD)
+				.append(Component.translatable(name).withStyle(dim ? ChatFormatting.GRAY : ChatFormatting.WHITE)), wrap, 0xFFFFFFFF);
+		addLines(lines, colours, Component.translatable(desc), wrap, dim ? 0xFF6E6880 : 0xFFB0A8C0);
 	}
 
 	/** The key a move sits on: "R", "Hold R", "Shift+G" ... */
@@ -155,7 +180,7 @@ public final class StandMenuScreen extends Screen {
 			case 6 -> "C";
 			default -> "N";
 		};
-		return m.shift() ? "Shift+" + k : m.held() && m.slot() == 1 ? "Hold " + k : k;
+		return m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
 	}
 
 	private void addLines(List<FormattedCharSequence> lines, List<Integer> colours, Component text, int wrap, int colour) {
@@ -219,6 +244,9 @@ public final class StandMenuScreen extends Screen {
 		if (s == null || type == null) {
 			return;
 		}
+		if (type == StandType.TUSK && s.tuskAct != listAct) { // Tusk evolved with the menu open
+			buildList();
+		}
 		// ---- the stat card
 		g.drawString(font, Component.translatable(type.nameKey()).withStyle(ChatFormatting.BOLD), left + 10, top + 26, 0xFFFFFFFF, true);
 		String[] grades = type == StandType.TUSK ? com.projecthero.mod.stand.Tusk.stats(s.tuskAct) : type.stats();
@@ -263,9 +291,9 @@ public final class StandMenuScreen extends Screen {
 		scroll.renderGlass(g, 0xFFB07CFF, mouseX, mouseY);
 	}
 
-	/** v0.18.2 Tusk: the four Acts, which are open, and the XP bar to the next. */
+	/** v0.18.2 Tusk: the four Acts, which one it is, and the XP bar to the next. */
 	private void tuskCard(GuiGraphics g, StandState s, int x, int y) {
-		int open = com.projecthero.mod.stand.Tusk.unlocked(s.tuskXp);
+		int open = Mth.clamp(s.tuskAct, 1, 4);
 		g.drawString(font, Component.translatable("screen.projecthero.stand_menu.tusk_acts"), x, y, 0xFFD8C2FF, false);
 		int w = (LEFT_W - 20 - 6) / 4;
 		for (int a = 1; a <= 4; a++) {

@@ -8,6 +8,7 @@ import com.projecthero.mod.stand.TheWorld;
 import com.projecthero.mod.stand.TimeStop;
 import com.projecthero.mod.stand.TimeStop.Mobility;
 import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskMoves;
 import com.projecthero.mod.stand.entity.ThrowingKnifeEntity;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -117,32 +118,150 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** A clip with an album cover in it (a Theora stream first) loads as silence: every .ogg must start with Vorbis. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void everySoundFileIsPlainVorbis(GameTestHelper helper) {
+		var root = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("projecthero").orElseThrow().findPath("assets/projecthero/sounds").orElseThrow();
+		try (var files = java.nio.file.Files.walk(root)) {
+			for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(p -> p.toString().endsWith(".ogg"))::iterator) {
+				try (var in = java.nio.file.Files.newInputStream(f)) {
+					String head = new String(in.readNBytes(35), java.nio.charset.StandardCharsets.ISO_8859_1);
+					helper.assertTrue(head.endsWith("vorbis"), f + " does not start with a Vorbis stream (it would be silent)");
+				}
+			}
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		helper.succeed();
+	}
+
+	/** The evolution scene is over: he can move and act again. */
+	private static void sceneOver(ServerPlayer p) {
+		var look = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.TUSK_LOOK, com.projecthero.mod.stand.data.TuskLook.NONE);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TUSK_LOOK, look.evolve(0, look.act(), 0L));
+	}
+
+	private static void crawlPose(ServerPlayer p) {
+		try {
+			var m = Player.class.getDeclaredMethod("updatePlayerPose");
+			m.setAccessible(true);
+			m.invoke(p);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
-	public void tuskActsUnlockAndSwitchByUse(GameTestHelper helper) {
+	public void tuskEveryActHasItsOwnMoveset(GameTestHelper helper) {
+		int[] sizes = { 8, 9, 11, 13 };
+		for (int a = 1; a <= 4; a++) {
+			StandType act = StandType.tuskAct(a);
+			helper.assertTrue(act.moves().size() == sizes[a - 1], "Act " + a + " has " + sizes[a - 1] + " moves, was " + act.moves().size());
+			helper.assertTrue((act.move(StandMove.WORMHOLE_NAILS) != null) == (a >= 2), "Z from Act 2");
+			helper.assertTrue((act.move(StandMove.WORMHOLE_UPPERCUT) != null) == (a >= 3) && (act.move(StandMove.WORMHOLE_TRAVEL) != null) == (a >= 3),
+					"C and Shift+X from Act 3");
+			helper.assertTrue((act.move(StandMove.TUSK_GOLDEN_SPIN) != null) == (a == 4) && (act.move(StandMove.ORA_BARRAGE) != null) == (a == 4),
+					"the barrage and Golden Spin in Act 4");
+			helper.assertTrue(act.holdMove(3) != null && StandMove.NAIL_GLIDE.equals(act.holdMove(3).id()), "hold X glides in Act " + a);
+			if (a > 1) {
+				for (StandMove old : StandType.tuskAct(a - 1).moves()) {
+					StandMove now = act.move(old.id());
+					helper.assertTrue(now != null && now.cooldown() <= old.cooldown() && now.cost() <= old.cost(), old.id() + " is no worse in Act " + a);
+				}
+				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] >= TuskMoves.NAIL_DAMAGE[a - 1] && TuskMoves.VOLLEY_DAMAGE[a] >= TuskMoves.VOLLEY_DAMAGE[a - 1]
+						&& TuskMoves.SLASH_DAMAGE[a] >= TuskMoves.SLASH_DAMAGE[a - 1] && TuskMoves.FOCUS_DAMAGE[a] >= TuskMoves.FOCUS_DAMAGE[a - 1]
+						&& Tusk.GLIDE_SPEED[a] > Tusk.GLIDE_SPEED[a - 1], "Act " + a + " hits and glides at least as hard");
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskEvolvesOnItsOwnAndNeverGoesBack(GameTestHelper helper) {
 		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 1.5);
 		helper.assertTrue(Stands.state(johnny).tuskAct == 1 && Stands.state(johnny).nails == Tusk.NAILS, "starts at Act 1 with 10 nails");
-		helper.assertFalse(Tusk.start(johnny, StandMove.GOLDEN_RECTANGLE, Tusk.GOLDEN_COST, 1), "Act 2 is locked at 0 XP");
-		Tusk.gainXp(johnny, Tusk.ACT2_XP);
-		helper.assertTrue(Tusk.unlocked(Stands.state(johnny).tuskXp) == 2, "150 XP opens Act 2");
-		int nails = Stands.state(johnny).nails;
-		Tusk.goldenRectangle(johnny);
-		helper.assertTrue(Stands.state(johnny).tuskAct == 2, "using Golden Rectangle switches Tusk to Act 2");
-		helper.assertTrue(nails - Stands.state(johnny).nails == 1, "one nail spent");
-		Tusk.nailShot(johnny);
-		helper.assertTrue(Stands.state(johnny).tuskAct == 1, "a Nail Shot switches back to Act 1");
-		Tusk.gainXp(johnny, Tusk.ACT4_XP);
 		float st = Stands.stamina(johnny);
-		Tusk.infiniteRotation(johnny);
-		helper.assertTrue(Stands.state(johnny).tuskAct == 1 && Stands.stamina(johnny) == st, "Act 4 refuses on foot (nothing spent)");
+		TuskMoves.wormholeNails(johnny);
+		helper.assertTrue(Stands.stamina(johnny) == st, "Act 1 has no Z move (nothing spent)");
+		Tusk.gainXp(johnny, 299);
+		helper.assertTrue(Stands.state(johnny).tuskAct == 1, "299 XP is still Act 1");
+		Tusk.gainXp(johnny, 1);
+		helper.assertTrue(Stands.state(johnny).tuskAct == 2 && Tusk.rooted(johnny), "300 XP evolves to Act 2 by itself, with the scene");
+		int nails = Stands.state(johnny).nails;
+		Tusk.handle(johnny, com.projecthero.mod.hero.AbilitySlot.SLOT_1, true, false);
+		helper.assertTrue(Stands.state(johnny).nails == nails, "no moves during the scene");
+		sceneOver(johnny);
+		TuskMoves.nailShot(johnny);
+		helper.assertTrue(Stands.state(johnny).nails == nails - 1 && Stands.state(johnny).tuskAct == 2, "a Nail Shot stays in Act 2");
+		Tusk.gainXp(johnny, 700);
+		helper.assertTrue(Stands.state(johnny).tuskAct == 3, "1,000 XP: Act 3");
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		helper.assertTrue(Tusk.crawls(johnny), "Act 3 still crawls");
+		Tusk.gainXp(johnny, 1500);
+		helper.assertTrue(Stands.state(johnny).tuskAct == 4, "2,500 XP: Act 4");
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		helper.assertFalse(Tusk.crawls(johnny), "Act 4 walks");
+		st = Stands.stamina(johnny);
+		TuskMoves.goldenSpin(johnny);
+		helper.assertTrue(Stands.stamina(johnny) == st, "Golden Spin refuses on foot (nothing spent)");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskActCommandGoesUpAndDown(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 1.5);
+		var commands = helper.getLevel().getServer().getCommands();
+		var op = johnny.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+		commands.performPrefixedCommand(op, "projecthero power tune stand act 4");
+		helper.assertTrue(Stands.state(johnny).tuskAct == 4 && Stands.state(johnny).tuskXp == 2500, "up to Act 4, XP to match");
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		helper.assertFalse(Tusk.crawls(johnny), "standing in Act 4");
+		commands.performPrefixedCommand(op.withPermission(0), "projecthero power tune stand act 1");
+		helper.assertTrue(Stands.state(johnny).tuskAct == 4, "players without permission can't");
+		commands.performPrefixedCommand(op, "projecthero power tune stand act 2");
+		helper.assertTrue(Stands.state(johnny).tuskAct == 2 && Stands.state(johnny).tuskXp == 300, "down to Act 2, XP to match");
+		Stands.tick(johnny);
+		helper.assertTrue(Tusk.crawls(johnny), "back in the crawl");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskLyingBodyIsHitAlongItsLengthAndStillFitsAGap(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		// a tunnel one block wide and one high, around the whole body (he faces +z)
+		for (int z = 2; z <= 4; z++) {
+			helper.setBlock(new BlockPos(3, 1, z), Blocks.STONE);
+			helper.setBlock(new BlockPos(2, 2, z), Blocks.STONE);
+			helper.setBlock(new BlockPos(4, 2, z), Blocks.STONE);
+			helper.setBlock(new BlockPos(3, 3, z), Blocks.STONE);
+		}
+		Stands.tick(johnny);
+		crawlPose(johnny);
+		johnny.yBodyRot = 0f;
+		AABB box = johnny.getBoundingBox();
+		helper.assertTrue(box.getXsize() < 0.7 && box.getYsize() < 0.7 && box.getZsize() < 0.7, "the small box still meets the blocks: " + box);
+		helper.assertTrue(helper.getLevel().noCollision(johnny, box), "he fits the one-block gap");
+		Vec3 feet = johnny.position().add(0, 0.2, -0.8);
+		helper.assertFalse(new AABB(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ).contains(feet), "the feet are outside the small box");
+		helper.assertTrue(box.contains(feet) && box.clip(feet.add(0, 2, 0), feet.add(0, -0.1, 0)).isPresent(), "an arrow into the legs hits");
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(ServerPlayer.class, AABB.ofSize(feet, 0.1, 0.1, 0.1), e -> e == johnny).size() == 1,
+				"an area hit on the legs finds him, once");
+		Vec3 past = johnny.position().add(0, 0.2, -1.3);
+		helper.assertTrue(!box.contains(past) && box.clip(past.add(0, 2, 0), past.add(0, -0.1, 0)).isEmpty(), "behind the feet misses");
+		Vec3 beside = johnny.position().add(0.6, 0.2, -0.8);
+		helper.assertFalse(box.contains(beside), "beside the legs misses");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void herbalTeaGivesNothingUntilTheCupIsEmpty(GameTestHelper helper) {
 		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
-		Tusk.volley(johnny);
+		TuskMoves.volley(johnny);
 		int left = Stands.state(johnny).nails;
-		helper.assertTrue(left == Tusk.NAILS - Tusk.VOLLEY_MAX, "the volley used five nails");
+		helper.assertTrue(left == Tusk.NAILS - TuskMoves.VOLLEY_MAX, "the volley used five nails");
 		float st = Stands.stamina(johnny);
 		Tusk.herbalTea(johnny);
 		helper.assertTrue(Math.abs(st - Stands.stamina(johnny) - Tusk.TEA_COST) < 0.01f, "the tea costs its Stamina");
@@ -163,7 +282,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 			var after = johnny.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
 			helper.assertTrue(after != null && after.getAmplifier() == 2 && after.getDuration() >= 130 && after.getDuration() <= 140,
 					"Regeneration III for seven seconds, was " + after);
-			Tusk.nailShot(johnny);
+			TuskMoves.nailShot(johnny);
 			helper.assertTrue(Stands.state(johnny).nails == Tusk.NAILS, "a shot in the window uses no nail");
 			helper.getLevel().getEntitiesOfClass(com.projecthero.mod.stand.entity.TuskNailEntity.class, johnny.getBoundingBox().inflate(20))
 					.forEach(n -> n.discard());

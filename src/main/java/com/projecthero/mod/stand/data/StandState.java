@@ -90,9 +90,11 @@ public final class StandState {
 	/** v0.17.3 Stand Grab: combo punches landed on the held creature, and when the last one did. */
 	public int grabCombo;
 	public long grabComboAt;
-	/** v0.18.2 Tusk: XP from fighting (unlocks Acts 2-4), the Act shown now (1..4), nails left and when the next grows back. */
+	/** v0.18.2 Tusk: XP from fighting, the Act it has evolved to (1..4, for good), nails left and when the next grows back. */
 	public int tuskXp;
 	public int tuskAct = 1;
+	/** 1: a save from before the Acts became permanent ({@code Tusk.migrate}). */
+	public int tuskVersion = 2;
 	public int nails = 10;
 	public long nailAt;
 	/** v0.18.2 Tusk: the Slow Dancer horse's UUID ("" = none yet); the Leap is in the air (no fall damage) since this game time (0 = not). */
@@ -152,6 +154,7 @@ public final class StandState {
 		n.grabComboAt = grabComboAt;
 		n.tuskXp = tuskXp;
 		n.tuskAct = tuskAct;
+		n.tuskVersion = tuskVersion;
 		n.nails = nails;
 		n.nailAt = nailAt;
 		n.horse = horse;
@@ -249,8 +252,10 @@ public final class StandState {
 			Codec.LONG.optionalFieldOf("reload_until", 0L).forGetter(s -> s.reloadUntil),
 			Codec.INT.optionalFieldOf("fan_left", 0).forGetter(s -> s.fanLeft),
 			Codec.LONG.optionalFieldOf("fan_at", 0L).forGetter(s -> s.fanAt),
-			Codec.LONG.optionalFieldOf("free_nails_until", 0L).forGetter(s -> s.freeNailsUntil)
-	).apply(i, (s, xp, act, nails, nailAt, horse, leapAt, rounds, reload, fanLeft, fanAt, freeNails) -> {
+			Codec.LONG.optionalFieldOf("free_nails_until", 0L).forGetter(s -> s.freeNailsUntil),
+			Codec.INT.optionalFieldOf("tusk_version", 1).forGetter(s -> s.tuskVersion)
+	).apply(i, (s, xp, act, nails, nailAt, horse, leapAt, rounds, reload, fanLeft, fanAt, freeNails, version) -> {
+		s.tuskVersion = version;
 		s.freeNailsUntil = freeNails;
 		s.tuskXp = xp;
 		s.tuskAct = act;

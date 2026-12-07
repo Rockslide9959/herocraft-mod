@@ -335,7 +335,7 @@ public final class Stands {
 
 	public static void toggleSummon(ServerPlayer player) {
 		StandState s = state(player);
-		if (!s.isUser() || !player.isAlive() || player.isSpectator() || TimeStop.frozen(player)) {
+		if (!s.isUser() || !player.isAlive() || player.isSpectator() || TimeStop.frozen(player) || Tusk.rooted(player)) {
 			return;
 		}
 		long now = player.level().getGameTime();
@@ -381,6 +381,9 @@ public final class Stands {
 			return;
 		}
 		StarPlatinum.clear(player);
+		if (type(player) == StandType.TUSK) {
+			Tusk.dismissed(player);
+		}
 		StandState n = state(player).copy();
 		n.summoned = false;
 		n.animId = StandState.ANIM_DISMISS;
@@ -548,6 +551,7 @@ public final class Stands {
 			long now = player.level().getGameTime();
 			StandState n = cleared(s);
 			n.summoned = false;
+			Tusk.migrate(n);
 			n.stamina = Float.isNaN(n.stamina) ? 0f : Math.max(0f, Math.min(StandConfig.STAMINA_MAX, n.stamina));
 			n.abilityReadyAt.entrySet().removeIf(e -> e.getValue() > now + StandConfig.TIME_STOP_COOLDOWN + 20L);
 			save(player, n);
@@ -602,7 +606,7 @@ public final class Stands {
 	/** Death / logout / dimension change: drop everything transient (the Stand stays yours). */
 	public static void clearTransient(ServerPlayer player) {
 		StarPlatinum.clear(player);
-		Tusk.spillTea(player);
+		Tusk.clearTransient(player);
 		Mandom.forget(player.getUUID()); // the history is of this life, this dimension
 		TimeStop.onCasterGone(player);
 		forget(player.getUUID());
