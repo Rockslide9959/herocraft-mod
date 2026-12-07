@@ -153,7 +153,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 	}
 
 	/** The nails in the forearm's frame (px, y to the end of the hand, which is 6 px down). */
-	private static Vector3f[] nails(boolean slim) {
+	static Vector3f[] nails(boolean slim) {
 		Vector3f[] out = new Vector3f[5];
 		for (int i = 0; i < 5; i++) {
 			out[i] = new Vector3f(NAILS[i] * (slim ? 0.74f : 1f), 6.5f, 0f);
@@ -175,7 +175,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		TuskStars.draw(pose, buffers, light, p, arm, getParentModel().rightSleeve, slim);
 		pose.pushPose();
 		pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
-		TuskAwakening.arm(pose, buffers, p, getParentModel().leftArm, slim, partial);
+		TuskAwakening.arm(pose, buffers, p, arm, getParentModel().leftArm, slim, partial);
 		float up = up(p, partial);
 		if (up > 0.02f) {
 			pose.pushPose();

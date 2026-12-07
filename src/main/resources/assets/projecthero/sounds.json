@@ -5220,13 +5220,40 @@
       }
     ]
   },
-  "stand.tusk.movere_crus": {
+  "stand.tusk.movere_crus_1": {
     "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
     "sounds": [
-      {
-        "name": "projecthero:stand/tusk/movere_crus",
-        "stream": true
-      }
+      "projecthero:stand/tusk/movere_crus_1"
+    ]
+  },
+  "stand.tusk.movere_crus_2": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_2"
+    ]
+  },
+  "stand.tusk.movere_crus_3": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_3"
+    ]
+  },
+  "stand.tusk.movere_crus_4": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_4"
+    ]
+  },
+  "stand.tusk.movere_crus_5": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_5"
+    ]
+  },
+  "stand.tusk.movere_crus_6": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_6"
     ]
   },
   "stand.tusk.ora_barrage": {

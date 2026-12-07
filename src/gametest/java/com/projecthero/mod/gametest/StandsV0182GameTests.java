@@ -44,7 +44,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 
 	private static ServerPlayer user(GameTestHelper helper, StandType type, double x, double y, double z) {
 		ServerPlayer p = mock(helper, x, y, z);
-		p.setAttached(ModAttachments.TUSK_AWAKENING, 2); // no 17 s scene in the way
+		p.setAttached(ModAttachments.TUSK_AWAKENING, 2); // no awakening scene in the way
 		helper.assertTrue(Stands.grant(p, type), "granted " + type.id());
 		return p;
 	}

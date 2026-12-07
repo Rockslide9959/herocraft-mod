@@ -67,7 +67,7 @@ public final class StandsV0182Harness {
 	}
 
 	/** A second player as other clients see one: a RemotePlayer 1.2 blocks to the side, fed what the server would sync. */
-	static volatile boolean ghost;
+	static volatile boolean ghost, ghostScene;
 	private static net.minecraft.client.player.RemotePlayer other;
 
 	private static void ghostTick(Minecraft mc) {
@@ -94,7 +94,14 @@ public final class StandsV0182Harness {
 			other.setItemSlot(s, me.getItemBySlot(s));
 		}
 		other.setAttached(ModAttachments.TUSK_CRIPPLED, me.getAttached(ModAttachments.TUSK_CRIPPLED));
-		other.setAttached(ModAttachments.TUSK_LOOK, me.getAttached(ModAttachments.TUSK_LOOK));
+		if (ghostScene) { // the awakening as others see it: only the remote player is in it
+			if (com.projecthero.mod.stand.Tusk.awakenAge(other, 0f) < 0f) {
+				other.setAttached(ModAttachments.TUSK_LOOK, com.projecthero.mod.stand.Tusk.look(me).evolve(0, 1, me.level().getGameTime()));
+			}
+			other.setAttached(ModAttachments.STAND_STATE, me.getAttached(ModAttachments.STAND_STATE));
+		} else {
+			other.setAttached(ModAttachments.TUSK_LOOK, me.getAttached(ModAttachments.TUSK_LOOK));
+		}
 		other.setAttached(ModAttachments.TUSK_TEA_UNTIL, me.getAttached(ModAttachments.TUSK_TEA_UNTIL));
 	}
 
@@ -903,8 +910,24 @@ public final class StandsV0182Harness {
 		if (want("aw")) { // the awakening, first person as a player has it
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
 			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
-			record(t + 14, "aw", 352);
-			t += 380;
+			record(t + 14, "aw", 590);
+			t += 620;
+		}
+		if (want("awo")) { // ...as another Stand user sees it
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(2.9, 1.1, 2.3), new Vec3(1.2, 0.5, 0.6), false, true, 0f, null);
+			at(t + 12, () -> { ghostScene = true; ghost = true; });
+			record(t + 14, "awo", 570);
+			at(t + 590, () -> { ghost = false; ghostScene = false; });
+			t += 600;
+		}
+		if (want("awl")) { // ...left-handed (the first part)
+			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
+			at(t + 4, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT); mc.options.broadcastOptions(); });
+			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
+			record(t + 14, "awl", 250);
+			hold(mc.options.keyShift, t + 270, 30); // and the skip
+			at(t + 310, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT); mc.options.broadcastOptions(); });
+			t += 320;
 		}
 		if (want("sizes")) { // the four Acts beside him
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.6, 1.1, 4.2), new Vec3(0.6, 0.8, 0), false, false, 0f, null);
