@@ -118,7 +118,7 @@ Toughness: 40% off every hit (was 15%). Health stays 20 (user). Test: `SpinGameT
 The whole key layout was redone. Damage numbers are placeholders the user sets later; every one is a named `SpinConfig` constant.
 The Spin bar (100, regen) and the two Steel Balls stay; every move but Spin Step and Valkyrie needs a ball in the main hand.
 Twin Balls, Spin Leap, the two-ball rule, the "Perfect or nothing" Ball Breaker, the aging Wither bites and the lime studded
-Ball Breaker model (`BallBreakerModel` + `ball_breaker_model.png`, deleted) are gone.
+Ball Breaker model (back in v0.18.2, see below) are gone.
 
 | Key | Move | What it does | Numbers (`SpinConfig`) |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Ball Breaker model (`BallBreakerModel` + `ball_breaker_model.png`, deleted) are 
 | G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
 | Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
 | hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
-| hold Shift+Z | ULTIMATE Ball Breaker | starts only with a FULL bar, takes it all; the Gyre Colossus strikes the aimed target and withers it (Weakness II + Slowness III 10 s); Perfect doubles | `BREAKER_DAMAGE` 30 (60 Perfect), 100 Spin, 3 min |
+| hold Shift+Z | ULTIMATE Ball Breaker | starts only with a FULL bar, takes it all; the Ball Breaker figure strikes the aimed target and withers it (Weakness II + Slowness III 10 s); Perfect doubles | `BREAKER_DAMAGE` 30 (60 Perfect), 100 Spin, 3 min |
 | X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
 | Shift+X | Valkyrie | unchanged | |
 | V | Spin Scan | mobs (not players) within 40 blocks glow through walls 6 s | 15 Spin, 8 s |
@@ -139,10 +139,11 @@ Ball Breaker model (`BallBreakerModel` + `ball_breaker_model.png`, deleted) are 
   the next Golden Spin rectangle close `STREAK_STEP_TICKS` 3 ticks sooner (up to `STREAK_MAX` 5: 30 -> 15 ticks, halved on a horse,
   floor `STREAK_MIN_CHARGE` 7). A miss resets it. Saved as `perfect_streak` in the Spin state; HUD tag "Perfect xN".
 - **On Valkyrie:** plain G is the Ball Breaker hold (Shift would dismount); Z is the Golden Spin anyway.
-- **Gyre Colossus** (`client/spin/model/BreakerConstruct`): our own design, additive gold light only. No legs (a tapering 3-strand
-  helix vortex), counter-rotating diamond vertebrae, open-arc ribs, gyroscope joints, a skull of three crossed rings with white-gold
-  eye points and a V jaw, a golden-spiral halo behind the head, and a drill-fist (three spinning rings round a bright core) thrown as
-  a downward haymaker. ~7 blocks tall; it corkscrews one full turn on the way in. Perfect burns whiter.
+- **Ball Breaker figure:** v0.17.7 drew a gold light skeleton (the Gyre Colossus). The user asked for the lime model back, so v0.18.2
+  restored `BallBreakerModel` at 7 blocks tall (`SCALE` 2.7) with twice the facets and a 4x finer texture (same generator, `K` = 4).
+  It is solid and green; the gold is a glow round it on the burst and the strike, stronger on a Perfect. It corkscrews one full turn and
+  strikes from the caster's left (or right, if a wall is in the way), so it never stands between them and the target. The palm lands
+  on the damage tick (`BREAKER_STRIKE_DELAY`). Films: `docs/screenshots/v0.18.2/ball_breaker`.
 - **Wrecked player screen:** `SpinHud.renderWrecked` runs the game's blur pass through `SpinBlurAccessor` (pulsing radius, fades out over
   the last second) plus a grey smear over the left 45%; `SpinFx.tick` rocks the view.
 - Tests: `SpinGameTests` (wreckingBallDisorientsAMob, spinTouchSlowsAndDisarmsMobsButNeverPlayers, spinQuakeConeThrowsUpAndSpins,
