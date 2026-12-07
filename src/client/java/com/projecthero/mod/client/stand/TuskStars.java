@@ -43,8 +43,13 @@ public final class TuskStars extends RenderType {
 		if (!Tusk.look(p).out() || p.isInvisible() || mc.player == null || !Stands.seesStands(mc.player)) {
 			return;
 		}
+		float scene = Tusk.awakenAge(p, mc.getTimer().getGameTimeDeltaPartialTick(false));
+		int alpha = scene < 0f ? 255 : (int) (Math.clamp((scene - 528f) / 14f, 0f, 1f) * 255f); // the awakening: they come up out of the words
+		if (alpha < 8) {
+			return;
+		}
 		VertexConsumer vc = buffers.getBuffer(slim ? SLIM : WIDE);
-		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
-		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY, alpha << 24 | 0xFFFFFF);
+		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY, alpha << 24 | 0xFFFFFF);
 	}
 }

@@ -57,11 +57,15 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
   each side of it, slim arms. Acts 1-3 are smooth meshes (the user tried half-blocky Acts 2-3 and went back).
   **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
-- **Sounds (the user's clips):** "chumimi" on every summon; `movere_crus` is the awakening scene.
-- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 16.8 s, anime episodes 7-8): plays once per player, the first time they get Tusk and are lying
-  on the ground. The wound on the left arm opens, Act 1 comes out, carves "movere crus" into the arm, looks at him, goes to his feet, the legs twitch and the
-  toenails spin and fire. He is rooted and can't be hurt; Shift held 1 s skips. Saved in `TUSK_AWAKENING`. Ops replay it in Act 1:
-  `/projecthero power tune stand awakening`.
+- **Sounds (the user's clips):** "chumimi" on every summon; the awakening uses the "movere crus" clip in six pieces (`movere_crus_1..6`, cut by
+  `scratchpad/stands_v0182/cut_movere.sh`, started at `Tusk.AWAKEN_VOICE`), plus a few quiet vanilla noises.
+- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 28.5 s, our own scene from the user's storyboard): plays once per player, the first time they get
+  Tusk and are lying on the ground. First person: the main hand aches and tears open, light pours out, Act 1 peeks, ducks, wriggles free and lands on the hand.
+  Third person: it hops round him (shoulder, side, head), points at his feet, the toenails then the fingernails start one by one, and it cuts "movere crus" into
+  the right forearm letter by letter. First person: it comes to his face, the last "chumimiii", and the words turn into the arm stars. Everything is a pure
+  function of the scene time (`Tusk.AWAKEN_*` are the shot times). Left-handers get the left hand in the first part; words and stars are always on the right
+  arm. Only Stand users see Tusk, the tear and the words. He is rooted and can't be hurt; Shift held 1 s skips and stops every piece. Saved in
+  `TUSK_AWAKENING`. Ops replay it in Act 1: `/projecthero power tune stand awakening`.
 - **Sound**: the ORA Barrage and Golden Spin play the user's clip, `sounds/stand/tusk/ora_barrage.ogg`.
 - **The crawl** (`TuskCrawlPose`, applied last by `TuskCrawlAnimMixin`): one chain from the hips, chest propped 36 degrees, two-bone
   arms that reach and haul, legs flat. `ground()` puts the body on the floor (vanilla draws crawlers 0.18 blocks above it). Cape and elytra follow. **The tea cup**: `TuskTea`, `tea_cup.mesh`.

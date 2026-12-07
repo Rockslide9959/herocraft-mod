@@ -60,9 +60,14 @@ public final class Tusk {
 	public static final int EVOLVE = 60;
 	public static final int EVOLVE_4 = 100;
 	public static final int STAND_AT = 50;
-	/** The awakening scene, cut to the user's clip (16.8 s): it comes out, carves, looks at him, goes to his feet, the toenails fire, "chumimi". */
-	public static final int AWAKEN = 336;
-	public static final int AWAKEN_OUT = 57, AWAKEN_CARVE = 106, AWAKEN_FACE = 156, AWAKEN_FEET = 192, AWAKEN_FIRE = 234, AWAKEN_SHOW = 286;
+	/** The awakening scene (28.5 s, the user's storyboard): the hand (first person), it hops round him, the feet, the fingers, the words, his face. */
+	public static final int AWAKEN = 570;
+	public static final int AWAKEN_HOP = 220, AWAKEN_FEET = 300, AWAKEN_FINGERS = 380, AWAKEN_CARVE = 420, AWAKEN_FACE = 490, AWAKEN_SHOW = 500;
+	/** The words: the first letter, and ticks a letter. */
+	public static final int AWAKEN_CUT = 433, AWAKEN_LETTER = 5;
+	/** When each piece of the user's clip plays ({@link StandSounds#TUSK_MOVERE}): four whispers, the music ({@link #AWAKEN_MUSIC}), "chumimi". */
+	public static final int[] AWAKEN_VOICE = { 68, 186, 310, 378, 430, 509 };
+	public static final int AWAKEN_MUSIC = 3;
 	/** Holding Shift this long skips it. */
 	private static final int SKIP = 20;
 	/** Saves from before round 3 have version 1 and the old thresholds (150 / 400 / 800), {@link #migrate}. */
@@ -438,7 +443,6 @@ public final class Tusk {
 			if (p.onGround() && crawls(p) && !TimeStop.active()) {
 				stopAll(p);
 				look(p, look(p).evolve(0, 1, now));
-				Stands.sound(level(p), p.position().add(0, 0.5, 0), StandSounds.TUSK_MOVERE_CRUS, 1.0f, 1.0f);
 			}
 			return;
 		}
@@ -447,11 +451,11 @@ public final class Tusk {
 		if (held == 0) {
 			SKIPPING.remove(p.getUUID());
 		}
-		if (age >= AWAKEN_FIRE && age < AWAKEN_FIRE + 8 && age % 2 == 0) {
-			Stands.sound(level(p), p.position(), StandSounds.TUSK_NAIL, 0.5f, 0.9f + age % 8 * 0.04f);
-		}
 		boolean skip = held >= SKIP;
-		if ((skip || age >= AWAKEN_SHOW) && !Stands.summoned(p)) { // it is at his shoulder now (its "chumimi" is in the clip)
+		if (!skip) {
+			awakeningSounds(p, (int) age);
+		}
+		if ((skip || age >= AWAKEN_SHOW) && !Stands.summoned(p)) { // it is at his shoulder now (its "chumimi" is one of the pieces)
 			StandState n = Stands.state(p).copy();
 			n.summoned = true;
 			n.animId = StandState.ANIM_NONE;
@@ -465,8 +469,30 @@ public final class Tusk {
 			look(p, look(p).evolve(0, 1, 0L));
 			Stands.title(p, StandType.TUSK);
 			if (skip) {
-				p.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(StandSounds.TUSK_MOVERE_CRUS.getLocation(), null));
+				for (net.minecraft.sounds.SoundEvent e : StandSounds.TUSK_MOVERE) {
+					p.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(e.getLocation(), null));
+				}
 			}
+		}
+	}
+
+	/** The user's clip in its six pieces, and quiet little noises between them. */
+	private static void awakeningSounds(ServerPlayer p, int age) {
+		Vec3 at = p.position().add(0, 0.5, 0);
+		for (int i = 0; i < AWAKEN_VOICE.length; i++) {
+			if (age == AWAKEN_VOICE[i]) {
+				Stands.sound(level(p), at, StandSounds.TUSK_MOVERE[i], 1.0f, 1.0f);
+			}
+		}
+		switch (age) {
+			case 62, 76, 88, 98, 107 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.TURTLE_EGG_CRACK, 0.35f, 0.6f + age * 0.002f); // the skin tears
+			case 126, 190 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.25f, age == 126 ? 0.9f : 0.7f); // pop
+			case 206, 233, 250, 271, 286, 312, 394, 429 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.SLIME_JUMP_SMALL, 0.14f, 1.7f); // it lands
+			default -> {
+			}
+		}
+		if (age >= AWAKEN_FEET + 32 && age < AWAKEN_FEET + 72 && age % 4 == 0 || age >= AWAKEN_FINGERS + 4 && age < AWAKEN_FINGERS + 34 && (age - AWAKEN_FINGERS) % 3 == 1) {
+			Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.35f, 1.2f + (age % 40) * 0.015f); // one more nail
 		}
 	}
 

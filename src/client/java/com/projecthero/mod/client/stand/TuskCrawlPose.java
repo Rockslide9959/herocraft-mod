@@ -199,6 +199,7 @@ public final class TuskCrawlPose {
 			}
 			skate(m, TuskHand.gliding(p, partial));
 		}
+		awakening(m, p, Tusk.awakenAge(p, partial));
 		float up = TuskHand.up(p, partial);
 		int shot = Tusk.look(p).shot();
 		if (up > 0f && shot == com.projecthero.mod.stand.data.TuskLook.SHOT_SELF) {
@@ -208,6 +209,30 @@ public final class TuskCrawlPose {
 			solve(m.rightArm, -1f, root, torso.transform(new Vector3f(0.6f, 5.2f, -3.4f)).add(m.body.x, m.body.y, m.body.z), torso.transform(new Vector3f(-1f, 0.6f, -0.2f)), up);
 		} else if (up > 0f) {
 			aim(m, p, up, TuskHand.recoil(p, partial), TuskHand.slash(p, partial));
+		}
+	}
+
+	/** The awakening: the hand he holds up and stares at, both hands as the nails start, the arm laid out to be cut. */
+	private static void awakening(HumanoidModel<?> m, Player p, float t) {
+		if (t < 0f || !Tusk.crawls(p)) {
+			return;
+		}
+		float flinch = TuskAwakening.flinch(t);
+		for (int i = 0; i < 2; i++) {
+			float side = i == 0 ? -1f : 1f; // (model space: the right arm is at -x)
+			ModelPart arm = i == 0 ? m.rightArm : m.leftArm;
+			Vector3f root = rotation(arm).transform(new Vector3f(side * centre(arm), 0f, 0f)).add(arm.x, arm.y, arm.z);
+			float up = TuskAwakening.raised(p, t, -side), spread = TuskAwakening.spread(t), laid = i == 0 ? TuskAwakening.laid(t) : 0f;
+			if (spread > 0f) {
+				solve(arm, side, root, new Vector3f(root.x + side * 0.7f, root.y - 7.6f, GROUND + 3.4f + Mth.sin(t * 1.9f + i) * 0.15f), new Vector3f(side * 0.6f, 1f, -0.5f), spread);
+			}
+			if (laid > 0f) {
+				solve(arm, side, root, new Vector3f(root.x - 0.2f + flinch * 0.5f, root.y - 7.0f + flinch * 0.35f, GROUND + 2.0f + Math.abs(flinch) * 0.6f), new Vector3f(side * 0.35f, 1f, -0.6f), laid);
+			}
+			if (up > 0f) {
+				Vector3f hand = rotation(m.head).transform(new Vector3f(side * 1.6f + flinch * 0.5f, 0.4f + flinch * 0.6f, -8.2f)).add(m.head.x, m.head.y, m.head.z);
+				solve(arm, side, root, hand, rotation(m.body).transform(new Vector3f(side * 0.9f, 1f, 0.1f)), up);
+			}
 		}
 	}
 
