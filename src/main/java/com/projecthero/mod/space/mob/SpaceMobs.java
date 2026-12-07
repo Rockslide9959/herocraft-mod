@@ -70,6 +70,7 @@ public final class SpaceMobs {
 		FabricDefaultAttributeRegistry.register(SPACE_PIRATE, SpacePirateEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ARES_COLOSSUS, AresColossusEntity.createAttributes());
 		SpaceMobSounds.initialize();
+		DustGrip.initialize(); // v0.18.2: class-loads the effect too
 
 		LUNAR_SENTINEL_EGG = egg("lunar_sentinel_spawn_egg", new SpawnEggItem(LUNAR_SENTINEL, 0xC9D2DC, 0x37E6FF, new Item.Properties()));
 		MARTIAN_RAIDER_EGG = egg("martian_raider_spawn_egg", new SpawnEggItem(MARTIAN_RAIDER, 0x8E3B24, 0xE9B04A, new Item.Properties()));

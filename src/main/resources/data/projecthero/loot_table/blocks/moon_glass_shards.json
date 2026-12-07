@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "projecthero:blocks/moon_glass_shards",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projecthero:moon_glass_shards"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

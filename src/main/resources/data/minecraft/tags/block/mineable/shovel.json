@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#projecthero:space_mineable_shovel"
+    "#projecthero:space_mineable_shovel",
+    "#projecthero:moon_mineable_shovel"
   ]
 }

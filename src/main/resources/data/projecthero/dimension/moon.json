@@ -7,7 +7,9 @@
       "type": "projecthero:planet",
       "biomes": {
         "moon": "projecthero:moon",
-        "moon_maria": "projecthero:moon_maria"
+        "moon_dunes": "projecthero:moon_dunes",
+        "moon_maria": "projecthero:moon_maria",
+        "moon_shadow": "projecthero:moon_shadow"
       }
     }
   }

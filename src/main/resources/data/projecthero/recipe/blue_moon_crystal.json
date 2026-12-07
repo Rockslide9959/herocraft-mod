@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:blue_moon_shard"
+    }
+  },
+  "result": {
+    "id": "projecthero:blue_moon_crystal",
+    "count": 1
+  }
+}

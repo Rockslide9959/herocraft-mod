@@ -58,6 +58,16 @@ public final class SpaceBlocks {
 	public static Block ARES_CRYSTAL_CLUSTER, CRYO_GEYSER;
 	public static Block ARES_COLOSSUS_MARKER, PIRATE_SPAWNER_MARKER;
 
+	/**
+	 * v0.18.2 Moon update. Silver Dunes: moon powder (a Dust Lurker can drag you into it), moon glass and its shards. Shadow Craters:
+	 * shadow rock (+ polished, bricks), lunar frost, blue moon crystal and its clusters. The shadow veil is the invisible layer that
+	 * keeps the sun off the Shadow Craters, and the marker stands in the Maw (both without items, not in {@link #ALL}).
+	 */
+	public static Block MOON_POWDER, MOON_GLASS, MOON_GLASS_SHARDS;
+	public static Block SHADOW_ROCK, POLISHED_SHADOW_ROCK, SHADOW_ROCK_BRICKS, SHADOW_ROCK_BRICK_SLAB, SHADOW_ROCK_BRICK_STAIRS, LUNAR_FROST,
+			BLUE_MOON_CRYSTAL, BLUE_MOON_CRYSTAL_CLUSTER;
+	public static Block SHADOW_VEIL, MOON_MAW_MARKER;
+
 	/** Every block above in registration order (the creative tab, the gametests). */
 	public static final List<Block> ALL = new ArrayList<>();
 
@@ -127,6 +137,40 @@ public final class SpaceBlocks {
 				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.ARES_COLOSSUS, marker));
 		PIRATE_SPAWNER_MARKER = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("pirate_spawner_marker"),
 				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.PIRATE_SPAWNER, marker));
+		moon(marker);
+	}
+
+	/** v0.18.2 Moon update (called at the end of {@link #initialize}). */
+	private static void moon(BlockBehaviour.Properties marker) {
+		MOON_POWDER = register("moon_powder", new com.projecthero.mod.space.block.MoonPowderBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.SNOW).strength(0.4f).sound(SoundType.POWDER_SNOW).speedFactor(0.92f).dynamicShape()
+				.isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
+		MOON_GLASS = register("moon_glass", new net.minecraft.world.level.block.TransparentBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.TERRACOTTA_LIGHT_GREEN).instrument(NoteBlockInstrument.HAT).strength(0.5f).sound(SoundType.GLASS).noOcclusion()
+				.isValidSpawn((s, l, p, e) -> false).isRedstoneConductor((s, l, p) -> false).isSuffocating((s, l, p) -> false)
+				.isViewBlocking((s, l, p) -> false)));
+		BlockBehaviour.Properties growth = BlockBehaviour.Properties.of().forceSolidOn().noOcclusion()
+				.pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
+		MOON_GLASS_SHARDS = register("moon_glass_shards", new net.minecraft.world.level.block.AmethystClusterBlock(6.0f, 3.0f,
+				growth.mapColor(MapColor.TERRACOTTA_LIGHT_GREEN).strength(0.3f).sound(SoundType.GLASS).noCollission()));
+		BlockBehaviour.Properties shadow = BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).instrument(NoteBlockInstrument.BASEDRUM)
+				.requiresCorrectToolForDrops().strength(2.0f, 6.0f).sound(SoundType.DEEPSLATE);
+		SHADOW_ROCK = register("shadow_rock", new Block(shadow));
+		POLISHED_SHADOW_ROCK = register("polished_shadow_rock", new Block(shadow));
+		SHADOW_ROCK_BRICKS = register("shadow_rock_bricks", new Block(shadow));
+		SHADOW_ROCK_BRICK_SLAB = register("shadow_rock_brick_slab", new SlabBlock(shadow));
+		SHADOW_ROCK_BRICK_STAIRS = register("shadow_rock_brick_stairs", new StairBlock(SHADOW_ROCK_BRICKS.defaultBlockState(), shadow));
+		LUNAR_FROST = register("lunar_frost", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.ICE).strength(0.6f).sound(SoundType.SNOW)));
+		BLUE_MOON_CRYSTAL = register("blue_moon_crystal", new net.minecraft.world.level.block.AmethystBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.COLOR_BLUE).strength(1.5f).sound(SoundType.AMETHYST).requiresCorrectToolForDrops().lightLevel(s -> 12)));
+		BLUE_MOON_CRYSTAL_CLUSTER = register("blue_moon_crystal_cluster", new net.minecraft.world.level.block.AmethystClusterBlock(7.0f, 3.0f,
+				BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE).forceSolidOn().noOcclusion().strength(1.0f).sound(SoundType.AMETHYST_CLUSTER)
+						.lightLevel(s -> 7).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+		SHADOW_VEIL = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("shadow_veil"), new com.projecthero.mod.space.block.ShadowVeilBlock(
+				BlockBehaviour.Properties.of().noCollission().noOcclusion().noLootTable().replaceable().strength(-1.0f, 3_600_000.0f)
+						.isValidSpawn((s, l, p, e) -> false).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+		MOON_MAW_MARKER = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("moon_maw_marker"),
+				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.MOON_MAW, marker));
 	}
 
 	private static <T extends Block> T register(String path, T block) {

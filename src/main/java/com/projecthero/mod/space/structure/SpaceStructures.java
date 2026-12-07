@@ -31,6 +31,11 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 public final class SpaceStructures {
 	public static StructureType<SpaceTemplateStructure> SPACE_TEMPLATE;
 	public static StructurePieceType PIECE;
+	/** v0.18.2: the Maw ({@link MoonMawStructure}), whose pit is terrain, not a template (so it is not in {@link #IDS}). */
+	public static StructureType<MoonMawStructure> MOON_MAW_TYPE;
+	public static StructurePieceType MOON_MAW_PIECE;
+	public static net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType<MoonMawStructure.Placement> MOON_MAW_PLACEMENT;
+	public static final ResourceKey<Structure> MOON_MAW = key("moon_maw");
 
 	public static final List<String> IDS = List.of("lunar_base", "martian_ruins", "crashed_ship", "pirate_outpost");
 	public static final TagKey<Structure> TAG = TagKey.create(Registries.STRUCTURE, ProjectHeroMod.id("space_structures"));
@@ -53,6 +58,9 @@ public final class SpaceStructures {
 	public static void initialize() {
 		SPACE_TEMPLATE = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ProjectHeroMod.id("space_template"), () -> SpaceTemplateStructure.CODEC);
 		PIECE = Registry.register(BuiltInRegistries.STRUCTURE_PIECE, ProjectHeroMod.id("space_template"), (StructurePieceType) SpaceTemplatePiece::new);
+		MOON_MAW_TYPE = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ProjectHeroMod.id("moon_maw"), () -> MoonMawStructure.CODEC);
+		MOON_MAW_PIECE = Registry.register(BuiltInRegistries.STRUCTURE_PIECE, ProjectHeroMod.id("moon_maw"), (StructurePieceType) MoonMawStructure.Piece::new);
+		MOON_MAW_PLACEMENT = Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, ProjectHeroMod.id("moon_maw"), () -> MoonMawStructure.Placement.CODEC);
 		Registry.register(BuiltInRegistries.BIOME_SOURCE, ProjectHeroMod.id("planet"), PlanetBiomeSource.CODEC);
 	}
 }

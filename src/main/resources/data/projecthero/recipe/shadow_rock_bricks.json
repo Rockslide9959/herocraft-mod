@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:polished_shadow_rock"
+    }
+  },
+  "result": {
+    "id": "projecthero:shadow_rock_bricks",
+    "count": 4
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "projecthero:shadow_rock",
+    "projecthero:polished_shadow_rock",
+    "projecthero:shadow_rock_bricks",
+    "projecthero:shadow_rock_brick_slab",
+    "projecthero:shadow_rock_brick_stairs",
+    "projecthero:blue_moon_crystal",
+    "projecthero:blue_moon_crystal_cluster",
+    "projecthero:moon_glass_shards"
+  ]
+}
