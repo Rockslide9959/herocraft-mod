@@ -6,6 +6,7 @@ import java.util.function.BiPredicate;
 import com.projecthero.mod.space.SpaceBodies;
 import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.SpaceSpawnRules;
+import com.projecthero.mod.space.village.MoonVillages;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Every rule: no spawns on Peaceful, for spectators or creative players, or when the cap of that mob within
  * {@link #CAP_RADIUS} of the player is reached; a spawn spot is 24-44 blocks away on the surface (in space: open air), never in
- * block light 8 or more (a lit base is safe) and never in sight-line range closer than 24.
+ * block light 8 or more (a lit base is safe), never in a Moon village's air and never in sight-line range closer than 24.
  *
  * <table>
  *   <tr><th>Mob</th><th>Where</th><th>Cap</th><th>Chance / check</th><th>Group</th></tr>
@@ -280,7 +281,8 @@ public final class SpaceMobSpawns {
 				continue;
 			}
 			BlockPos at = new BlockPos(x, y, z);
-			if (!level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir() || level.getBrightness(LightLayer.BLOCK, at) >= 8) {
+			if (!level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir() || level.getBrightness(LightLayer.BLOCK, at) >= 8
+					|| inVillage(level, at)) {
 				continue;
 			}
 			return at;
@@ -314,7 +316,15 @@ public final class SpaceMobSpawns {
 		return null;
 	}
 
+	/** In a Moon village's air, such as the floor of its open crack: nothing hostile spawns there. */
+	private static boolean inVillage(ServerLevel level, BlockPos at) {
+		return MoonVillages.hasAir(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+	}
+
 	static <T extends Mob> T spawn(ServerLevel level, EntityType<T> type, BlockPos at) {
+		if (inVillage(level, at)) {
+			return null;
+		}
 		T mob = type.create(level);
 		if (mob == null) {
 			return null;
