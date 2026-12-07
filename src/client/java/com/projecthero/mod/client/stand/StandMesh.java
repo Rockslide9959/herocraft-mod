@@ -76,10 +76,13 @@ public final class StandMesh {
 	public org.joml.Vector4f cut;
 
 	private final ResourceLocation texture;
+	/** How far the light is taken to come from all round (the normals lean up by this much): Act 1 stays one even pink, with no dark underside. */
+	private final float soft;
 	private final Bone[] bones;
 	private final Map<String, Bone> byName = new HashMap<>();
 
 	private StandMesh(String name) throws IOException {
+		soft = name.equals("tusk_act1") ? 0.6f : 0f;
 		texture = ProjectHeroMod.id("textures/entity/stand/" + name + ".png");
 		try (DataInputStream in = new DataInputStream(new BufferedInputStream(
 				Minecraft.getInstance().getResourceManager().open(ProjectHeroMod.id("stand_mesh/" + name + ".mesh"))))) {
@@ -167,7 +170,7 @@ public final class StandMesh {
 					continue;
 				}
 				b.m.transformPosition(v[o], v[o + 1], v[o + 2], p);
-				b.n.transform(v[o + 3], v[o + 4], v[o + 5], n).normalize();
+				b.n.transform(v[o + 3], v[o + 4], v[o + 5], n).normalize().add(0f, soft, 0f).normalize();
 				out.addVertex(p.x, p.y, p.z, -1, v[o + 6], v[o + 7], OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
 			}
 		}
