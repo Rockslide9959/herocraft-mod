@@ -106,8 +106,9 @@ function build() {
 		bx(arm, 16, 40, -5, 10, 20, 11, 'fur');
 		bx(arm, 14, 52, -8, 15, 10, 16, 'shag');
 		bx(arm, 15, 43, -6, 12, 11, 13, 'shag');
-		lock(arm, [s * 26, 66, 2], [s * 0.8, -0.35, 0.5], 9, 6, { seed: 20 });
-		lock(arm, [s * 25, 60, 5], [s * 0.5, -0.8, 0.8], 9, 5, { seed: 21 });
+		B(`${S}_shoulder_fur`, arm, [s * 18, 65, 0]); // hidden under the armour's wings
+		lock(`${S}_shoulder_fur`, [s * 26, 66, 2], [s * 0.8, -0.35, 0.5], 9, 6, { seed: 20 });
+		lock(`${S}_shoulder_fur`, [s * 25, 60, 5], [s * 0.5, -0.8, 0.8], 9, 5, { seed: 21 });
 		B(fore, arm, [s * 21, 42, 1], [-24, 0, s * 8]);
 		bx(fore, 15, 24, -5, 12, 19, 12, 'fur');
 		bx(fore, 14, 32, -6, 14, 11, 14, 'shag');

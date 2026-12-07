@@ -7,7 +7,7 @@ function dummy() { const M = new L.Model('player', { D: 1, TW: 128 }); M.bone('r
 	X(-4, 0, -2, 4, 12, 4, 'leg'); X(0, 0, -2, 4, 12, 4, 'leg'); X(-4, 12, -2, 8, 12, 4, 'shirt'); X(-8, 12, -2, 4, 12, 4, 'arm'); X(4, 12, -2, 4, 12, 4, 'arm'); X(-4, 24, -4, 8, 8, 8, 'head');
 	M.setHeight(1.8); M.paint((c, f, s, t, p, I) => { const C = { leg: [58, 52, 140], shirt: [0, 150, 150], arm: t < 0.35 ? [0, 140, 140] : [178, 126, 100], head: t < 0.3 || f === 'up' || f === 'south' ? [60, 38, 22] : [186, 134, 106] }; let k = C[c.paint]; if (c.paint === 'head' && f === 'north' && I.j === 4 && [1, 2, 5, 6].includes(I.i)) k = [2, 5].includes(I.i) ? [70, 60, 160] : [245, 245, 245]; return [k]; }); return M; }
 const brown = make('brown'), gold = make('gold'), P = dummy();
-const hb = c => c.bone === 'gold_mane' || c.bone === 'back_fur', hg = c => ARMOR.test(c.bone), hbn = c => hb(c) || hg(c);
+const hb = c => c.bone === 'gold_mane' || /back_fur|shoulder_fur/.test(c.bone), hg = c => ARMOR.test(c.bone), hbn = c => hb(c) || hg(c);
 const it = (M, hide, pose, o = {}) => Object.assign({ model: M, hide, pose, floorR: 2.6 }, o);
 console.log('cubes', brown.cubes().length, 'tex', brown.TW, brown.TH, 'height px', brown.restHeightPx);
 const BG = { top: [112, 120, 136], bottom: [70, 76, 88] };
