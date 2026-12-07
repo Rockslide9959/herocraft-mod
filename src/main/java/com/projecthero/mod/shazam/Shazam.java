@@ -309,7 +309,9 @@ public final class Shazam {
 		/** Within the 4 s gap: nothing happens (the word is still swallowed). */
 		TOO_SOON,
 		/** No voice: "You can't say it!". */
-		NO_VOICE
+		NO_VOICE,
+		/** v0.18.2: child-sized in a gap a grown body doesn't fit: nothing happens. */
+		NO_ROOM
 	}
 
 	/**
@@ -334,6 +336,11 @@ public final class Shazam {
 			return Spoken.TOO_SOON;
 		}
 		boolean turnBack = s.transformed;
+		if (!turnBack && !ShazamSize.canGrowIntoShazam(player)) {
+			say(player, "message.projecthero.shazam.no_room_word", ChatFormatting.RED);
+			return Spoken.NO_ROOM;
+		}
+		ShazamFx.smoke(player, 1f); // v0.18.2 (user): sent before the state, so the smoke already covers him when the suit changes
 		ShazamState n = s.copy();
 		n.lastWord = now == 0L ? 1L : now; // (0 = never spoken)
 		n.lightning = ShazamConfig.LIGHTNING_MAX; // every transform bolt refills the bar
@@ -496,6 +503,7 @@ public final class Shazam {
 	// ---------------------------------------------------------------- stats
 
 	public static void reconcile(ServerPlayer player) {
+		ShazamSize.apply(player); // v0.18.2: Billy's child size
 		if (!transformed(player)) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
@@ -570,6 +578,8 @@ public final class Shazam {
 			ShazamFlight.tick(player);
 		} else if (s.flying) {
 			ShazamFlight.stop(player);
+		} else if (s.hasPower && player.tickCount % 20 == 0) {
+			ShazamSize.apply(player);
 		}
 		if (s.hasPower && !s.family.isEmpty() && player.tickCount % 20 == 0) {
 			ShazamFamily.prune(player);

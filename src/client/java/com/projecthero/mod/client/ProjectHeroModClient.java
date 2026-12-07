@@ -1458,6 +1458,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			// Wolverine: Utility 2 (N) sniffs -- highlights everything within 40 blocks for 20 s.
 			ClientPlayNetworking.send(new com.projecthero.mod.network.WolverineActionPayload(
 					com.projecthero.mod.network.WolverineActionPayload.Action.SNIFF));
+		} else if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown()
+				&& com.projecthero.mod.shazam.ShazamSize.ownsN(client.player)
+				&& !(com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player) && com.projecthero.mod.symbiote.Symbiote.isActive(client.player))) {
+			// v0.18.2 (user): Shazam's champion in his base form -- N switches between regular and child size
+			pressUtility(8);
 		} else if (down && !maxSteelTransformWasDown && client.player != null
 				&& com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player)) {
 			// v0.11.16: Utility 2 (N) as a Symbiote host toggles Predator Vision (the glow outline).

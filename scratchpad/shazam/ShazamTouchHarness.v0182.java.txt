@@ -1,0 +1,371 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntConsumer;
+
+import com.projecthero.mod.shazam.Shazam;
+import com.projecthero.mod.shazam.ShazamAbilityManager;
+import com.projecthero.mod.shazam.ShazamConfig;
+import com.projecthero.mod.shazam.ShazamFlight;
+import com.projecthero.mod.shazam.ShazamMoves;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.18.2 Shazam touch-ups: the neckline close up on wide and slim skins, Billy's two sizes (through the
+ * real N key) and the smoke of the transformation from third and first person. Flag run/sztouch.flag, frames run/screenshots/szt_*.
+ * Hook: touch_harness_hook.js.
+ */
+public final class ShazamTouchHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static String onlyScenes = "";
+	private static String onlyViews = "";
+	private static boolean fwd;
+	private static boolean sprint;
+
+	public static volatile Float orbitYaw;
+	public static volatile float orbitHeight = 0.3f;
+	public static volatile float orbitRadius = 4.5f;
+	public static volatile float orbitSpin = 0f;
+	public static volatile float lookHeight = 1.1f;
+
+	public static volatile net.minecraft.client.resources.PlayerSkin skin;
+
+	private static void skin(String path) {
+		for (int i = 0; i < 500; i++) {
+			var k = net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.nameUUIDFromBytes(new byte[] { (byte) i, (byte) (i >> 8) }));
+			if (k.texture().getPath().contains(path)) {
+				skin = k;
+			}
+		}
+	}
+
+	private ShazamTouchHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("sztouch.flag"))) {
+			return;
+		}
+		try {
+			List<String> lines = Files.readAllLines(Path.of("sztouch.flag"));
+			onlyScenes = lines.size() > 0 ? lines.get(0).trim() : "";
+			onlyViews = lines.size() > 1 ? lines.get(1).trim() : "";
+		} catch (Exception e) {
+			onlyScenes = "";
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(ShazamTouchHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[SZA] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "sztouch-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[SZA] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(ShazamTouchHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.server.setDifficulty(Difficulty.EASY, true);
+				p.setGameMode(GameType.SURVIVAL);
+				p.removeAllEffects();
+				Shazam.grant(p);
+				origin = new Vec3(Math.floor(p.getX()) + 0.5, p.getY(), Math.floor(p.getZ()) + 0.5);
+			});
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			mc.options.keyUp.setDown(fwd);
+			mc.options.keySprint.setDown(sprint);
+			if (sprint && mc.player != null) {
+				mc.player.setSprinting(true);
+			}
+			if (recording != null) {
+				String name = String.format("szt_%s_%03d.png", recording, recFrame++);
+				Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[SZA] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("SZA_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	/** Back to the spot facing south; dummies gone; transformed (or not), full bar, no cooldowns, keys up. */
+	private static void reset(Minecraft mc, int t, float pitch, boolean transformed) {
+		at(t, () -> {
+			fwd = false;
+			sprint = false;
+		});
+		at(t, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			for (Husk h : level.getEntitiesOfClass(Husk.class, new AABB(origin, origin).inflate(64))) {
+				h.discard();
+			}
+			Shazam.clearTransient(p);
+			ShazamFlight.stop(p);
+			p.removeAllEffects();
+			p.setDeltaMovement(Vec3.ZERO);
+			p.teleportTo(level, origin.x, origin.y, origin.z, 0f, pitch);
+			p.setYHeadRot(0f);
+			p.yBodyRot = 0f;
+			p.setXRot(pitch);
+			Shazam.clearCooldowns(p);
+			if (Shazam.transformed(p) != transformed) {
+				Shazam.speak(p);
+				Shazam.clearCooldowns(p);
+			}
+			Shazam.setLightning(p, 100f);
+			p.setHealth(p.getMaxHealth());
+		}));
+	}
+
+	private static void dummy(Minecraft mc, int t, double dx, double dz) {
+		at(t, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			Husk h = EntityType.HUSK.create(level);
+			if (h == null) {
+				return;
+			}
+			h.moveTo(origin.x + dx, origin.y, origin.z + dz, 180f, 0f);
+			h.setYHeadRot(180f);
+			h.setPersistenceRequired();
+			h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+			h.setHealth(250);
+			h.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+			h.setSilent(true);
+			h.setNoAi(true);
+			level.addFreshEntity(h);
+		}));
+	}
+
+	private static void use(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.use(p, id)));
+	}
+
+	private static void holdOn(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.holdStart(p, id, p.level().getGameTime() - ShazamConfig.HOLD_TICKS)));
+	}
+
+	private static void holdOff(Minecraft mc, int t, String id) {
+		at(t, () -> server(mc, p -> ShazamMoves.holdRelease(p, id)));
+	}
+
+	private static void aimAt(Minecraft mc, int t, double dx, double dy, double dz) {
+		at(t, () -> server(mc, p -> {
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, origin.add(dx, dy, dz));
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+		}));
+	}
+
+	private static void airborne(Minecraft mc, int t, double up) {
+		at(t, () -> server(mc, p -> {
+			p.teleportTo(p.serverLevel(), origin.x, origin.y + up, origin.z, 0f, 0f);
+			ShazamFlight.toggle(p);
+		}));
+	}
+
+	private static void shot(Minecraft mc, int t, String name) {
+		at(t, () -> Screenshot.grab(mc.gameDirectory, "szt_" + name + ".png", mc.getMainRenderTarget(), c -> {
+		}));
+	}
+
+	private static void cam(Minecraft mc, int t, Float yaw, float r, float up, float look) {
+		at(t, () -> {
+			mc.options.setCameraType(yaw == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = yaw != null;
+			orbitYaw = yaw;
+			orbitRadius = r;
+			orbitHeight = up;
+			lookHeight = look;
+		});
+	}
+
+	private static void pressN(Minecraft mc, int t) {
+		at(t, () -> ModKeyBindings.MAX_STEEL_TRANSFORM.setDown(true));
+		at(t + 2, () -> ModKeyBindings.MAX_STEEL_TRANSFORM.setDown(false));
+		at(t + 8, () -> System.out.println("[SZA] N -> scale " + mc.player.getScale() + " height " + mc.player.getBbHeight() + " eye " + mc.player.getEyeHeight()));
+	}
+
+	private static void head(Minecraft mc, int t, float pitch, float yaw) {
+		for (int i = 0; i < 9; i++) {
+			at(t + i, () -> {
+				mc.player.setXRot(pitch);
+				mc.player.xRotO = pitch;
+				mc.player.setYRot(yaw);
+				mc.player.yRotO = yaw;
+				mc.player.yHeadRot = mc.player.yHeadRotO = yaw;
+				mc.player.yBodyRot = mc.player.yBodyRotO = 0f;
+			});
+		}
+	}
+
+	private static void word(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> System.out.println("[SZA] word " + Shazam.speak(p))));
+	}
+
+	private static void script(Minecraft mc) {
+		int t = 20;
+		for (String k : new String[] { "wide/steve", "slim/alex" }) {
+			String n = k.substring(5);
+			at(t, () -> skin(k));
+			reset(mc, t, 0f, true);
+			t += 60;
+			float[][] v = { { 0, 0, 0 }, { 0, -60, 0 }, { 0, 60, 0 }, { 0, -20, 45 }, { 35, -60, 0 }, { 90, -30, 0 }, { 180, 60, 0 }, { 180, 0, 0 } };
+			for (int i = 0; i < v.length; i++) {
+				cam(mc, t, v[i][0], 1.0f, i == 2 ? 0.1f : 0.25f, 1.45f);
+				head(mc, t, v[i][1], v[i][2]);
+				shot(mc, t + 7, "neck_" + n + "_" + i);
+				t += 10;
+			}
+			cam(mc, t, 25f, 2.9f, 0.2f, 1.0f);
+			head(mc, t, 0f, 0f);
+			shot(mc, t + 7, "full_" + n);
+			t += 12;
+		}
+		at(t, () -> skin("wide/steve"));
+		reset(mc, t, 0f, false);
+		t += 90;
+		cam(mc, t, 20f, 2.6f, 0.3f, 0.95f);
+		shot(mc, t + 6, "size_regular");
+		pressN(mc, t + 10);
+		shot(mc, t + 50, "size_child");
+		cam(mc, t + 52, null, 0, 0, 0);
+		shot(mc, t + 58, "hud_child");
+		t += 90;
+		// child -> Shazam -> child, third person
+		cam(mc, t, 30f, 5.2f, 0.9f, 1.4f);
+		record(t + 4, "tp_child", 60);
+		word(mc, t + 14);
+		t += 100;
+		record(t + 4, "tp_back", 60);
+		word(mc, t + 14);
+		t += 100;
+		cam(mc, t, null, 0, 0, 0);
+		record(t + 4, "fp_child", 46);
+		word(mc, t + 14);
+		t += 100;
+		record(t + 4, "fp_back", 46);
+		word(mc, t + 14);
+		t += 100;
+		// at night, regular size
+		pressN(mc, t);
+		at(t + 1, () -> server(mc, p -> p.serverLevel().setDayTime(18000L)));
+		cam(mc, t + 30, 30f, 6.5f, 1.2f, 1.3f);
+		record(t + 34, "tp_night", 60);
+		word(mc, t + 44);
+		t += 130;
+		at(t, () -> {
+			System.out.println("[SZA] done");
+			mc.stop();
+		});
+	}
+}

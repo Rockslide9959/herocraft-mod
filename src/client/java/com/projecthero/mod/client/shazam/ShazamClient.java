@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
  * v0.17.3 Shazam: the client side, called once from {@code ProjectHeroModClient}: the suit and cape layers, the HUD (with the
  * Eternity Strike darkening and Wisdom's crosshair hint), Wisdom of Solomon's world labels, the Wizard's renderer and the
  * double-tap-Space flight request (sent from {@code ProjectHeroModClient.handleDoubleJump}). The word is typed in ordinary chat
- * and handled by the server, so there is no key here; H stays the power selector and N does nothing for him. His bolts' thunder is
+ * and handled by the server, so there is no key here; H stays the power selector; N is Billy's size (v0.18.2, {@code ShazamSize}). His bolts' thunder is
  * turned down by {@code ShazamBoltSoundMixin}.
  */
 public final class ShazamClient {
@@ -37,10 +37,20 @@ public final class ShazamClient {
 		EntityRendererRegistry.register(ShazamEntities.WIZARD, WizardShazamRenderer::new);
 		// v0.17.3 effects pass: his lightning as branching bolt geometry
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shazam.network.ShazamFxPayload.TYPE,
-				(payload, context) -> ShazamBoltFx.receive(payload));
-		WorldRenderEvents.AFTER_ENTITIES.register(ShazamBoltFx::render);
+				(payload, context) -> {
+					if (payload.kind() == com.projecthero.mod.shazam.network.ShazamFxPayload.SMOKE) {
+						ShazamSmokeFx.receive(payload);
+					} else {
+						ShazamBoltFx.receive(payload);
+					}
+				});
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(ShazamSmokeFx::render); // v0.18.2: the transformation's smoke
+		HudRenderCallback.EVENT.register(ShazamSmokeFx::veil);
+		// v0.18.2: after the smoke (was AFTER_ENTITIES) -- the bolts write depth, so drawn first they cut holes in it and showed him changing
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(ShazamBoltFx::render);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ShazamBoltFx.reset();
+			ShazamSmokeFx.reset();
 			ShazamHands.clear();
 			ShazamPose.clear();
 		});

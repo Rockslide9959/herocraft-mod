@@ -87,6 +87,10 @@ public final class ShazamHud {
 		} else {
 			// Billy: the hint where the keys would be, wrapped to the column's width
 			hud.wrapped(Component.translatable("hud.projecthero.shazam.hint"), VanillaHud.GREY);
+			if (com.projecthero.mod.shazam.ShazamSize.ownsN(p)) { // v0.18.2: N, his size (the champion only)
+				hud.wrapped(Component.translatable(s.child ? "hud.projecthero.shazam.size_child" : "hud.projecthero.shazam.size_regular",
+						ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage()), VanillaHud.GREY);
+			}
 		}
 		// the Lightning bar: a Minecraft boss bar (v0.17.4, user: "make the bar the Minecraft style bar"), gold
 		float frac = Mth.clamp(s.lightning / ShazamConfig.LIGHTNING_MAX, 0f, 1f);

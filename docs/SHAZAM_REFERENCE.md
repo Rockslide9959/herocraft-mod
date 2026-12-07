@@ -10,7 +10,29 @@ him hold moves". "A" is the user's old name for **Planet** (`PowerRank.PLANET`).
 ## The word and the flight (unchanged)
 
 Type just "Shazam" in chat: magic lightning strikes, he transforms (or turns back), the bolt deals 12 within 3 blocks and refills the
-Lightning bar. 4 s between words. Double-tap Space in the air to fly. H is the power selector only; N does nothing for him.
+Lightning bar. 4 s between words. Double-tap Space in the air to fly. H is the power selector only; N is Billy's size
+(v0.18.2, below).
+
+## v0.18.2: the collar, the smoke, Billy's size
+
+User (2026-12-07): "Remove this gap from the shazam suit please. Add smoke to his transformation aswell please like how it is in the
+movies please. Also if player presses N they can choose whether to be regular minecraft player sized or child sized". Films and stills:
+`docs/screenshots/v0.18.2/shazam/`; harness `scratchpad/shazam/ShazamTouchHarness.v0182.java.txt` (hook `touch_harness_hook.js`,
+films `touch_films.sh`).
+
+- **The collar**: the suit texture's neck was cut out, so the wearer's own shirt showed there. `make_shazam_suit.js` fills it in (a gold
+  band across the top of the white V, white inside the collar, red at the back) and prints any other hole; only the hands are clear.
+- **The smoke** (`ShazamFx.smoke` -> `ShazamFxPayload.SMOKE` -> `client/shazam/ShazamSmokeFx`): billboard geometry, not particles, so the
+  particle setting doesn't matter. Sent before the state changes, and the core puffs are full size from the first frame, so the swap is
+  never seen. It follows him for 5 ticks, rolls out to about 3.5 blocks, shows him again from about tick 18-24 and is gone at 46. Lit by
+  the strike, then three flickers with arcs. His own first person: a screen veil that parts from the middle, gone in 16 ticks;
+  bystanders standing in it see out by 22. His bolts (`ShazamBoltFx`) are now drawn after the smoke: they write depth and cut holes in it.
+- **Billy's size** (`ShazamSize`, `ShazamState.child`): N as the untransformed champion switches regular (the default) / child (x0.7, 1.26
+  blocks; head drawn x1.2). Not family members, not with a mutation selected, not in Power Armour / Falcon gear / an active Symbiote
+  suit (they swallow N). A dormant Symbiote's Predator Vision gives N up to it. Saved, kept through death, gone with the power. A
+  multiplier on `Attributes.SCALE` with its own id, so it stacks with other size changes. Growing is checked first: up to 0.2 blocks
+  aside to clear a wall; N refused ("No room to grow here") where he can't stand; the word grows him lying down under a low ceiling and
+  is refused (`Spoken.NO_ROOM`) only where a grown body doesn't fit at all. The lost-power case uses the same check, best effort.
 
 ## Planet tier
 

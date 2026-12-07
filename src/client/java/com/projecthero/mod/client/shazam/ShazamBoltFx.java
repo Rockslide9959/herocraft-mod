@@ -186,6 +186,16 @@ public final class ShazamBoltFx {
 		}
 	}
 
+	/** v0.18.2: crackle inside the transformation's smoke ({@link ShazamSmokeFx}), drawn over it; {@code ends} are pairs of points. */
+	static void arcs(WorldRenderContext ctx, List<Vec3> ends, int seed, float al) {
+		vc = ctx.consumers().getBuffer(RenderType.lightning());
+		mat = ctx.matrixStack().last().pose();
+		origin = eye = ctx.camera().getPosition();
+		for (int i = 0; i + 1 < ends.size(); i += 2) {
+			drawBolt(ends.get(i), ends.get(i + 1), ends.get(i).distanceTo(ends.get(i + 1)) * 0.25, 4, 0.03, seed + i * 31, 1, GOLD, al);
+		}
+	}
+
 	/** Bright for two ticks, then a flicker that dies out. */
 	private static float flicker(float t, int life, int seed) {
 		if (t < 2f) {
