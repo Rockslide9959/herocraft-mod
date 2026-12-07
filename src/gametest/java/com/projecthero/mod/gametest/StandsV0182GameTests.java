@@ -295,7 +295,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 		TuskTravel.Way over = TuskTravel.path(helper.getLevel(), from, ceiling, net.minecraft.core.Direction.DOWN);
 		onSurfaces(helper, over, ceiling);
 		helper.assertTrue(over.normal(0).y > 0.9 && over.normal(1).y < -0.9, "up on the floor, down on the ceiling");
-		onSurfaces(helper, TuskTravel.path(helper.getLevel(), ceiling, top, net.minecraft.core.Direction.UP), top);
+		onSurfaces(helper, TuskTravel.path(helper.getLevel(), from, top, net.minecraft.core.Direction.UP), top);
 		Tusk.setAct(johnny, 3);
 		sceneOver(johnny);
 		Stands.tick(johnny);
