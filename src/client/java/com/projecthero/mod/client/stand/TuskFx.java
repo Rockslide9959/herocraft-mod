@@ -192,7 +192,7 @@ public final class TuskFx {
 
 	/** Logarithmic arms curling out of {@code c}: the swirl. */
 	static void swirl(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 n, Vec3 eye, int arms, float r, float turn, int colour, float a) {
-		Vec3[] f = plane(n);
+		Vec3[] f = plane(n.normalize());
 		for (int k = 0; k < arms; k++) {
 			List<Vec3> pts = new java.util.ArrayList<>();
 			for (int i = 0; i <= 14; i++) {
@@ -334,7 +334,7 @@ public final class TuskFx {
 					ribbon(vc, m, pts, eye, 0.028f, 0.0f, WHITE, PALE, fade, 0f);
 				}
 			}
-			case StandFxPayload.GROUND_SLASH -> groundSlash(vc, m, c, dir, t * life(kind), spin, eye);
+			case StandFxPayload.GROUND_SLASH -> groundSlash(vc, m, c, dir, Math.max(0f, t * life(kind) - (heavy ? 0.5f : 0f)), spin, eye);
 			case StandFxPayload.SPIRAL -> {
 				if (c.distanceToSqr(eye) < 1.2) {
 					return;
@@ -371,11 +371,13 @@ public final class TuskFx {
 		}
 		// the blade: tallest just behind the front, curling forward
 		int n = 5;
+		float near = Mth.clamp((float) c.distanceTo(eye) / 4f - 0.2f, 0.12f, 1f); // his own view starts inside it
 		List<Vec3> rim = new java.util.ArrayList<>();
 		Vec3 lastA = null, lastB = null;
 		float lastF = 0f;
 		for (int i = 0; i <= n; i++) {
 			float x = i / (float) n, a = age - x * 0.5f, h = a <= 0f ? 0f : Mth.clamp(a / 1.6f, 0f, 1f) * Mth.clamp(1f - (a - 2f) / 5f, 0f, 1f);
+			h *= 0.4f + 0.6f * near;
 			Vec3 base = c.add(step.scale(x)), top = base.add(up.scale(1.75 * h)).add(flat.scale(0.45 * h * h)).add(side.scale(Math.sin(spin + x * 3 + a) * 0.05));
 			rim.add(top);
 			if (lastA != null) {
@@ -390,14 +392,14 @@ public final class TuskFx {
 					float y = k / 6f;
 					edge.add(base.lerp(top, y).add(flat.scale(Math.sin(y * Math.PI) * -0.18 * h)));
 				}
-				ribbon(vc, m, edge, eye, 0.17f * h, 0f, CYAN, BLUE, 0.35f * h, 0.15f * h);
-				ribbon(vc, m, edge, eye, 0.06f * h, 0f, WHITE, PALE, 0.75f * h, 0.5f * h);
+				ribbon(vc, m, edge, eye, 0.17f * h * near, 0f, CYAN, BLUE, 0.35f * h, 0.15f * h);
+				ribbon(vc, m, edge, eye, 0.06f * h * near, 0f, WHITE, PALE, 0.75f * h, 0.5f * h);
 			}
 			lastA = base;
 			lastB = top;
 			lastF = h;
 		}
-		ribbon(vc, m, rim, eye, 0.05f, 0.05f, CYAN, CYAN, 0.8f * lastF, 0.8f * lastF);
+		ribbon(vc, m, rim, eye, 0.04f * near, 0.04f * near, CYAN, CYAN, 0.8f * lastF, 0.8f * lastF);
 		if (age < 5f) {
 			glint(vc, m, c.add(step.scale(0.5)).add(0, 0.12, 0), eye, 0.5f * (1f - age / 5f), spin, CYAN, 1f - age / 5f);
 		}

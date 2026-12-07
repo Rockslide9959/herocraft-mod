@@ -51,7 +51,8 @@ public final class StandClient {
 			}
 			// the Leap, taken right up against a step: the block eats its push, so it is given again once he is over the edge
 			if (p != null && !client.isPaused() && com.projecthero.mod.stand.Tusk.crippled(p)) {
-				long leap = p.level().getGameTime() - com.projecthero.mod.stand.Stands.peek(p).tuskLeapAt;
+				var state = com.projecthero.mod.stand.Stands.peek(p);
+				long leap = state == null ? -1L : p.level().getGameTime() - state.tuskLeapAt;
 				if (leap < 0 || leap > 14 || p.onGround() && leap > 3 || p.isPassenger()) {
 					leapBlocked = false;
 				} else {

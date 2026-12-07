@@ -222,8 +222,8 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		}
 		boolean ground = Tusk.look(p).shot() == TuskLook.SHOT_GROUND;
 		if (ground) { // pressed to the ground in front of him
-			hand.set(0.20f, -0.44f, -0.78f);
-			elbow.set(0.48f, -0.30f, -0.12f);
+			hand.set(0.21f, -0.31f, -0.80f);
+			elbow.set(0.56f, -0.20f, -0.20f);
 		}
 		hand.y -= (1f - up) * 0.7f;
 		elbow.y -= (1f - up) * 0.9f;

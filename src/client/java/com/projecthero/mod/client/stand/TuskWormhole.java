@@ -212,7 +212,7 @@ public final class TuskWormhole {
 			return;
 		}
 		StandState s = Stands.peek(p);
-		if (!StandType.TUSK.id().equals(s.standId) || s.stamina < TuskMoves.TRAVEL_COST || s.abilityReadyAt.getOrDefault(StandMove.WORMHOLE_TRAVEL, 0L) > p.level().getGameTime()) {
+		if (s == null || !StandType.TUSK.id().equals(s.standId) || s.stamina < TuskMoves.TRAVEL_COST || s.abilityReadyAt.getOrDefault(StandMove.WORMHOLE_TRAVEL, 0L) > p.level().getGameTime()) {
 			return;
 		}
 		Vec3 to = TuskTravel.spot(p, TuskMoves.TRAVEL_RANGE[Math.min(4, l.act())]);

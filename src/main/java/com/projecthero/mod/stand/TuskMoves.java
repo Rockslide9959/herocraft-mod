@@ -369,7 +369,7 @@ public final class TuskMoves {
 			}
 			s.at = next;
 			s.gone += 1.0;
-			fx(level, StandFxPayload.GROUND_SLASH, was, next.subtract(was), act(p));
+			fx(level, StandFxPayload.GROUND_SLASH, was, next.subtract(was), 1f + i * 0.5f);
 			var block = level.getBlockState(net.minecraft.core.BlockPos.containing(next.x, next.y - 0.05, next.z));
 			if (!block.isAir()) {
 				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, block), next.x, next.y + 0.1, next.z, 4, 0.15, 0.1, 0.15, 0.1);
@@ -380,7 +380,7 @@ public final class TuskMoves {
 				}
 				LivingEntity t = (LivingEntity) e;
 				t.invulnerableTime = 0;
-				if (StandCombat.hit(p, t, FOCUS_DAMAGE[1], s.dir.scale(0.2).add(0, 0.15, 0), p.damageSources().source(PIERCING, p, p))) {
+				if (StandCombat.hit(p, t, FOCUS_DAMAGE[1], s.dir.scale(0.15), p.damageSources().source(PIERCING, p, p))) {
 					fx(level, StandFxPayload.NAIL_HIT, t.getBoundingBox().getCenter(), s.dir.scale(-1), 1.5f);
 					Tusk.hitXp(p, t, FOCUS_DAMAGE[1]);
 				}

@@ -146,6 +146,7 @@
 		"TuskCapeMixin",
 		"TuskHitboxMixin",
 		"TuskArmStarsMixin",
+		"SlowDancerCoatMixin",
 		"TuskSinkMixin",
 		"TuskRootedMixin",
 		"TuskElytraMixin",

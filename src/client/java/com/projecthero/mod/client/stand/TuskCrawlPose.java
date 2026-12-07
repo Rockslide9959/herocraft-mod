@@ -240,7 +240,7 @@ public final class TuskCrawlPose {
 				dir.set(dir.x * k, dir.y * k, low);
 			}
 		}
-		straight(m.rightArm, root.sub(new Vector3f(dir).mul(kick * 0.8f * up)), dir, look.transform(new Vector3f(0f, -1f, 0f)), up);
+		straight(m.rightArm, root.sub(new Vector3f(dir).mul(kick * 0.8f * up)), dir, look.transform(new Vector3f(0f, 1f, 0f)), up);
 	}
 
 	/** (user: "the arm should be straight stretched out"): the whole arm in one line from the shoulder along {@code dir}, no elbow. */
