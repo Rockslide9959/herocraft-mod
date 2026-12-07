@@ -35,7 +35,9 @@ public class TuskNailEntity extends ThrowableProjectile {
 
 	/** Act | style &lt;&lt; 4 | finger &lt;&lt; 8. */
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TuskNailEntity.class, EntityDataSerializers.INT);
-	public static final int LIFE = 40;
+	/** Out of the hand it flies about 130 blocks (2 a tick, slowing a little); out of a wormhole it is never far from its target. */
+	public static final int LIFE = 104;
+	public static final int HOLE_LIFE = 40;
 
 	/** Damage this nail deals (set by whoever fires it). */
 	public float damage = 6f;
@@ -79,6 +81,10 @@ public class TuskNailEntity extends ThrowableProjectile {
 		this.turn = turn;
 	}
 
+	public boolean homes() {
+		return homing >= 0;
+	}
+
 	@Override
 	protected double getDefaultGravity() {
 		return homing >= 0 ? 0.0 : 0.005;
@@ -98,8 +104,12 @@ public class TuskNailEntity extends ThrowableProjectile {
 				homing = -1;
 			}
 		}
-		super.tick();
-		if (!level().isClientSide() && !isRemoved() && tickCount > life) {
+		// about to leave the part of the world that runs: it would hang there frozen, so it has missed
+		boolean edge = level() instanceof net.minecraft.server.level.ServerLevel sl && !sl.isPositionEntityTicking(net.minecraft.core.BlockPos.containing(position().add(getDeltaMovement())));
+		if (!edge) {
+			super.tick();
+		}
+		if (!level().isClientSide() && !isRemoved() && (edge || tickCount > life)) {
 			if (getOwner() instanceof ServerPlayer sp && sp.level() == level()) {
 				TuskMoves.lost(sp, this);
 			}

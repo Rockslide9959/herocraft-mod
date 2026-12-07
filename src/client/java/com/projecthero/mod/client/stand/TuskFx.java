@@ -421,7 +421,7 @@ public final class TuskFx {
 		Matrix4f m = pose.last().pose();
 		for (Player p : mc.level.players()) {
 			TuskLook l = Tusk.look(p);
-			if (l.act() <= 0 || p.isSpectator() || p.distanceToSqr(cam) > 64 * 64) {
+			if (l.act() <= 0 || p.isSpectator() || l.travelAt() == 0L && p.distanceToSqr(cam) > 64 * 64) { // (Wormhole Travel: the hole may be 100 blocks from him)
 				continue;
 			}
 			VertexConsumer vc = ctx.consumers().getBuffer(OmnitrixFxRenderType.FLAT);
