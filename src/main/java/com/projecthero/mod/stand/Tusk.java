@@ -241,7 +241,7 @@ public final class Tusk {
 
 	// ---------------------------------------------------------------- keys
 
-	static void handle(ServerPlayer p, AbilitySlot slot, boolean pressed, boolean shift) {
+	public static void handle(ServerPlayer p, AbilitySlot slot, boolean pressed, boolean shift) {
 		if (!pressed) {
 			if (slot == AbilitySlot.SLOT_1) {
 				if (StarPlatinum.rUp(p) && !busy(p)) {

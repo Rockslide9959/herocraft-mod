@@ -188,7 +188,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 		Tusk.gainXp(johnny, 1);
 		helper.assertTrue(Stands.state(johnny).tuskAct == 2 && Tusk.rooted(johnny), "300 XP evolves to Act 2 by itself, with the scene");
 		int nails = Stands.state(johnny).nails;
-		TuskMoves.nailShot(johnny);
+		Tusk.handle(johnny, com.projecthero.mod.hero.AbilitySlot.SLOT_1, true, false);
 		helper.assertTrue(Stands.state(johnny).nails == nails, "no moves during the scene");
 		sceneOver(johnny);
 		TuskMoves.nailShot(johnny);
