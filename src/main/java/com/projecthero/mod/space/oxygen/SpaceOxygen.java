@@ -88,7 +88,28 @@ public final class SpaceOxygen {
 	public static final AttachmentType<Air> AIR = AttachmentRegistry.create(ProjectHeroMod.id("space_air"),
 			b -> b.persistent(Air.CODEC).initializer(() -> Air.FULL).syncWith(Air.STREAM, AttachmentSyncPredicate.targetOnly()));
 
+	/** v0.18.2: rooms and vehicles with their own air (a rocket's cabin). Read on the server, once a tick, only where the air is thin. */
+	private static final java.util.List<java.util.function.Predicate<ServerPlayer>> CABINS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
 	private SpaceOxygen() {
+	}
+
+	/** v0.18.2: while {@code rule} holds the player breathes normally, as under a Moon village's Air Veil (the HUD says "Fresh air"). */
+	public static void registerCabin(java.util.function.Predicate<ServerPlayer> rule) {
+		CABINS.add(rule);
+	}
+
+	/** Whether this spot's air is thin but something gives this player air anyway (a Moon village, a rocket's cabin). */
+	public static boolean sheltered(ServerPlayer p) {
+		if (com.projecthero.mod.space.village.MoonVillages.hasAir(p.serverLevel(), p.getX(), p.getY(), p.getZ())) {
+			return true;
+		}
+		for (var rule : CABINS) {
+			if (rule.test(p)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static void initialize() {
@@ -141,9 +162,9 @@ public final class SpaceOxygen {
 	public static void tick(ServerPlayer p) {
 		Air old = get(p);
 		float thin = SpaceDimensions.airThinness(p.level().dimension(), p.getY());
-		boolean shelter = thin > 0f && com.projecthero.mod.space.village.MoonVillages.hasAir(p.serverLevel(), p.getX(), p.getY(), p.getZ());
+		boolean shelter = thin > 0f && sheltered(p);
 		if (shelter) {
-			thin = 0f; // v0.18.2: under a Moon village's Air Veil
+			thin = 0f; // v0.18.2: under a Moon village's Air Veil, in a rocket's cabin
 		}
 		if (!shelter && thin <= 0f && old.lungs() >= 1f && old.reserve() >= SpaceLifeSupport.ERA_ONE_RESERVE && old.supply() == 0) {
 			return; // the common case: nothing to do, nothing to sync
