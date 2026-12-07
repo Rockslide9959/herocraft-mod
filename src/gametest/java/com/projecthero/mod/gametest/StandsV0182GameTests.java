@@ -10,6 +10,7 @@ import com.projecthero.mod.stand.TimeStop;
 import com.projecthero.mod.stand.TimeStop.Mobility;
 import com.projecthero.mod.stand.Tusk;
 import com.projecthero.mod.stand.TuskMoves;
+import com.projecthero.mod.stand.TuskTravel;
 import com.projecthero.mod.stand.entity.ThrowingKnifeEntity;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -171,11 +172,13 @@ public class StandsV0182GameTests implements FabricGameTest {
 					StandMove now = act.move(old.id());
 					helper.assertTrue(now != null && now.cooldown() <= old.cooldown() && now.cost() <= old.cost(), old.id() + " is no worse in Act " + a);
 				}
-				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] == 9 && TuskMoves.VOLLEY_DAMAGE[a] == 7 && TuskMoves.FOCUS_DAMAGE[a] == 18
-						&& TuskMoves.RETURN_DAMAGE[a] == 5 && (a == 4 || TuskMoves.SLASH_DAMAGE[a] == 12) && TuskMoves.FOCUS_HOLES[a] == 1
-						&& Tusk.GLIDE_SPEED[a] == 15, "Act " + a + " hits no harder than the Act a move first came with");
+				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] == 12 && TuskMoves.VOLLEY_DAMAGE[a] == 10 && TuskMoves.FOCUS_DAMAGE[a] == 18
+						&& TuskMoves.RETURN_DAMAGE[a] == 9 && (a == 4 || TuskMoves.SLASH_DAMAGE[a] == 12) && TuskMoves.FOCUS_HOLES[a] == 1
+						&& Tusk.GLIDE_SPEED[a] == 15, "Act " + a + " keeps Act 2's numbers");
 			}
 		}
+		helper.assertTrue(TuskMoves.NAIL_DAMAGE[1] == 7 && TuskMoves.VOLLEY_DAMAGE[1] == 5, "Act 1: 7 a nail, 5 in a volley");
+		helper.assertTrue(TuskMoves.TRAVEL_RANGE[3] == 100 && TuskMoves.TRAVEL_RANGE[4] == 100 && TuskMoves.MISSED_TICKS == 300, "100 blocks; missed nails for 15 s");
 		helper.succeed();
 	}
 
@@ -190,14 +193,15 @@ public class StandsV0182GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void tuskCantJumpAndSlowDancerIsWhite(GameTestHelper helper) {
 		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
-		for (int a = 1; a <= 4; a += 3) {
+		for (int a = 1; a <= 4; a++) {
 			Tusk.setAct(johnny, a);
 			sceneOver(johnny);
 			Stands.tick(johnny);
 			johnny.setDeltaMovement(Vec3.ZERO);
 			johnny.jumpFromGround();
-			helper.assertTrue(johnny.getDeltaMovement().y == 0, "no jump in Act " + a);
+			helper.assertTrue(a == 4 == johnny.getDeltaMovement().y > 0.3, "only Act 4 jumps, Act " + a + ": " + johnny.getDeltaMovement().y);
 		}
+		johnny.setDeltaMovement(Vec3.ZERO);
 		johnny.setOnGround(false);
 		Tusk.leap(johnny);
 		helper.assertTrue(johnny.getDeltaMovement().y == 0, "no Leap in mid-air");
@@ -261,6 +265,73 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.runAfterDelay(70, () -> {
 			helper.assertTrue(johnny.position().distanceTo(want) < 1.0, "he comes out where he aimed, " + johnny.position().distanceTo(want) + " off");
 			helper.assertFalse(Tusk.rooted(johnny), "and is free again");
+			helper.succeed();
+		});
+	}
+
+	/** Every point of the way lies on a surface (a hand's breadth off it is free), and it ends where it should. */
+	private static void onSurfaces(GameTestHelper helper, TuskTravel.Way way, Vec3 to) {
+		helper.assertTrue(way.along(1).distanceTo(to) < 0.01, "it ends at the spot");
+		for (int i = 0; i <= 60; i++) {
+			Vec3 q = way.along(i / 60.0).add(way.normal(i / 60.0).scale(0.15));
+			helper.assertTrue(helper.getLevel().noCollision(new AABB(q, q).inflate(0.02)), "not through a block at " + i + "/60: " + helper.relativeVec(q));
+		}
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void tuskWormholeTravelTakesWallsAndCeilings(GameTestHelper helper) {
+		floor(helper);
+		for (int x = 1; x <= 6; x++) {
+			for (int y = 2; y <= 5; y++) {
+				helper.setBlock(new BlockPos(x, y, 6), Blocks.STONE);
+			}
+			for (int z = 2; z <= 5; z++) {
+				helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
+			}
+		}
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 2.5);
+		Vec3 from = johnny.position(), wall = helper.absoluteVec(new Vec3(4.5, 3.5, 6)), ceiling = helper.absoluteVec(new Vec3(3.5, 5, 4.5)), top = helper.absoluteVec(new Vec3(3.5, 6, 3.5));
+		onSurfaces(helper, TuskTravel.path(helper.getLevel(), from, wall, net.minecraft.core.Direction.NORTH), wall);
+		TuskTravel.Way over = TuskTravel.path(helper.getLevel(), from, ceiling, net.minecraft.core.Direction.DOWN);
+		onSurfaces(helper, over, ceiling);
+		helper.assertTrue(over.normal(0).y > 0.9 && over.normal(1).y < -0.9, "up on the floor, down on the ceiling");
+		onSurfaces(helper, TuskTravel.path(helper.getLevel(), ceiling, top, net.minecraft.core.Direction.UP), top);
+		Tusk.setAct(johnny, 3);
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		crawlPose(johnny);
+		Vec3 d = ceiling.subtract(johnny.getEyePosition());
+		johnny.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.z)));
+		TuskMoves.wormholeTravel(johnny);
+		var look = Tusk.look(johnny);
+		helper.assertTrue(look.travelAt() != 0L && look.side() == net.minecraft.core.Direction.DOWN, "off to the ceiling, was " + look.side());
+		helper.assertTrue(look.travel() <= 50, "never longer than 2.5 s");
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.succeedWhen(() -> {
+			helper.assertTrue(johnny.position().distanceTo(look.exit()) < 0.1 && johnny.position().y > from.y + 2, "he comes out under it");
+			johnny.fallDistance = 30f;
+			Stands.tick(johnny);
+			helper.assertTrue(johnny.fallDistance == 0f, "and the drop doesn't hurt");
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskWormholeNailsCallBackNailsStillFlying(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		Tusk.setAct(johnny, 2);
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		Zombie zb = dummy(helper, 3.5, 2.0, 6.0, 100);
+		johnny.setXRot(-90f);
+		TuskMoves.nailShot(johnny);
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(TuskMoves.missedNails(johnny) == 1, "one nail off into the sky (or stopped by something): it can be called back");
+			johnny.setXRot(0f);
+			allReady(johnny);
+			TuskMoves.wormholeNails(johnny);
+			helper.assertTrue(TuskMoves.missedNails(johnny) == 0, "called back, once");
+			zb.discard();
 			helper.succeed();
 		});
 	}

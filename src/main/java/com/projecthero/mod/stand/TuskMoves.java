@@ -43,22 +43,22 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.2 Tusk round 3: the attacks, one moveset per Act (user: "i want to almost give each different act of tusk a different
  * moveset ... when they evolve to a new act then they stick with that act all the time and get the upgraded moveset"). Every number
- * below is indexed by Act (index 0 unused); a move deals the same damage in every Act (user: "dont increase
- * damage as the stand acts evolve"); only effects, cooldowns and range grow. The body, XP, evolution, tea and horse are
+ * below is indexed by Act (index 0 unused); a move keeps its damage as the Acts go up (user: "dont increase
+ * damage as the stand acts evolve"), except the nails, which the user raised once, at Act 2: the rest is effects, cooldowns and range. The body, XP, evolution, tea and horse are
  * {@link Tusk}'s.
  *
  * <p>A shot first raises the hand ({@link TuskLook}), then the nail leaves ({@link #RAISE} ticks later); a volley leaves finger by
  * finger. Cooldown, nails and Stamina are paid on the press.
  */
 public final class TuskMoves {
-	public static final float[] NAIL_DAMAGE = { 0, 9, 9, 9, 9 };
+	public static final float[] NAIL_DAMAGE = { 0, 7, 12, 12, 12 };
 	public static final int[] NAIL_COOLDOWN = { 0, 6, 6, 5, 5 };
 	public static final double NAIL_SPEED = 2.0;
 	/** The hand comes up for this long before the first nail leaves; a volley's fingers follow each other this far apart. */
 	public static final int RAISE = 2;
 	public static final int FINGER_GAP = 3;
 
-	public static final float[] VOLLEY_DAMAGE = { 0, 7, 7, 7, 7 };
+	public static final float[] VOLLEY_DAMAGE = { 0, 5, 10, 10, 10 };
 	public static final int[] VOLLEY_COOLDOWN = { 0, 80, 70, 60, 60 };
 	public static final int VOLLEY_MAX = 5;
 	public static final float VOLLEY_COST = 8f;
@@ -84,13 +84,15 @@ public final class TuskMoves {
 	public static final double GROUND_RANGE = 20.0;
 	public static final int GROUND_PACE = 2;
 
-	public static final float[] RETURN_DAMAGE = { 0, 0, 5, 5, 5 };
+	public static final float[] RETURN_DAMAGE = { 0, 0, 9, 9, 9 };
 	/** Nails that come back even with none lying about (never more than {@link #MISSED_MAX} in all). */
 	public static final int[] RETURN_FREE = { 0, 0, 0, 2, 2 };
 	public static final int[] RETURN_COOLDOWN = { 0, 0, 100, 90, 80 };
 	public static final float RETURN_COST = 12f;
 	public static final double RETURN_RANGE = 32.0;
-	public static final int MISSED_TICKS = 160;
+	/** A nail that missed can be called back for this long after it stopped; one still flying counts once it has been out for {@link #FLYING_MISS} ticks. */
+	public static final int MISSED_TICKS = 300;
+	public static final int FLYING_MISS = 6;
 	public static final int MISSED_MAX = 5;
 
 	public static final float UPPERCUT_DAMAGE = 16f;
@@ -102,7 +104,7 @@ public final class TuskMoves {
 	public static final double UPPERCUT_RANGE = 16.0;
 	public static final int SINK = 12;
 
-	public static final double[] TRAVEL_RANGE = { 0, 0, 0, 14, 24 };
+	public static final double[] TRAVEL_RANGE = { 0, 0, 0, 100, 100 };
 	public static final int[] TRAVEL_COOLDOWN = { 0, 0, 0, 160, 120 };
 	public static final float TRAVEL_COST = 15f;
 
@@ -156,6 +158,10 @@ public final class TuskMoves {
 	private static final Map<UUID, Slash> SLASHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, List<Shot>> SHOTS = new ConcurrentHashMap<>();
 	private static final Map<UUID, List<Missed>> MISSED = new ConcurrentHashMap<>();
+	/** Nails from his hand still in the air. */
+	private static final Map<UUID, List<TuskNailEntity>> FLYING = new ConcurrentHashMap<>();
+	/** Dropping off a wall or a ceiling after Wormhole Travel: no fall damage until he is down. */
+	private static final java.util.Set<UUID> DROPPING = ConcurrentHashMap.newKeySet();
 	private static final Map<UUID, Upper> UPPERS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Beat> BEATS = new ConcurrentHashMap<>();
 
@@ -166,6 +172,8 @@ public final class TuskMoves {
 		SLASHES.clear();
 		SHOTS.clear();
 		MISSED.clear();
+		FLYING.clear();
+		DROPPING.clear();
 		UPPERS.clear();
 		BEATS.clear();
 	}
@@ -174,13 +182,19 @@ public final class TuskMoves {
 		SLASHES.remove(id);
 		SHOTS.remove(id);
 		MISSED.remove(id);
+		FLYING.remove(id);
+		DROPPING.remove(id);
 		UPPERS.remove(id);
 		BEATS.remove(id);
 	}
 
 	/** Every move in progress stops (a command changed the Act). */
 	static void cancel(ServerPlayer p) {
+		boolean dropping = DROPPING.contains(p.getUUID());
 		forget(p.getUUID());
+		if (dropping && p.isAlive()) {
+			DROPPING.add(p.getUUID()); // putting Tusk away half-way down doesn't make the fall hurt
+		}
 		Tusk.look(p, Tusk.look(p).sunk(0L).noTravel().beat(-1).hand(0, 0L, 0));
 	}
 
@@ -462,6 +476,13 @@ public final class TuskMoves {
 		nail.setOwner(p);
 		nail.set(act, style, finger);
 		nail.damage = damage;
+		if (style == TuskNailEntity.HOLE || style == TuskNailEntity.RETURN) {
+			nail.life = TuskNailEntity.HOLE_LIFE;
+		} else if (style == TuskNailEntity.PLAIN || style == TuskNailEntity.VOLLEY) {
+			List<TuskNailEntity> out = FLYING.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
+			out.removeIf(Entity::isRemoved);
+			out.add(nail);
+		}
 		nail.moveTo(from.x, from.y, from.z, p.getYRot(), p.getXRot());
 		nail.setDeltaMovement(velocity);
 		level(p).addFreshEntity(nail);
@@ -568,15 +589,29 @@ public final class TuskMoves {
 				out.add(m);
 			}
 		}
+		for (TuskNailEntity n : flying(p)) {
+			out.add(new Missed(p.level().dimension(), n.position(), now));
+		}
+		return out.size() > MISSED_MAX ? new ArrayList<>(out.subList(out.size() - MISSED_MAX, out.size())) : out;
+	}
+
+	/** Nails that are past whatever he shot at and still flying: Z calls them back as well, he needn't wait for them to stop. */
+	private static List<TuskNailEntity> flying(ServerPlayer p) {
+		List<TuskNailEntity> out = new ArrayList<>();
+		for (TuskNailEntity n : FLYING.getOrDefault(p.getUUID(), List.of())) {
+			if (!n.isRemoved() && n.level() == p.level() && n.tickCount >= FLYING_MISS && !n.homes()) {
+				out.add(n);
+			}
+		}
 		return out;
 	}
 
-	/** Nails lying about that Z would call back (the HUD, tests). */
+	/** Missed nails that Z would call back (tests). */
 	public static int missedNails(ServerPlayer p) {
 		return missed(p).size();
 	}
 
-	/** A nail hit nothing: it lies there for 8 s, and Wormhole Nails can call it back. */
+	/** A nail hit nothing: it lies there for 15 s, and Wormhole Nails can call it back. */
 	static void miss(ServerPlayer p, TuskNailEntity nail, Vec3 at) {
 		if (nail.style() == TuskNailEntity.RETURN || nail.style() == TuskNailEntity.DECOY) {
 			return;
@@ -614,6 +649,7 @@ public final class TuskMoves {
 			return;
 		}
 		MISSED.remove(p.getUUID());
+		flying(p).forEach(Entity::discard);
 		long now = p.level().getGameTime();
 		int n = Math.max(back.size(), Math.min(MISSED_MAX, back.size() + RETURN_FREE[a]));
 		for (int i = 0; i < n; i++) {
@@ -847,7 +883,7 @@ public final class TuskMoves {
 
 	/**
 	 * Shift+X (Act 3+): where he looks is where he comes out, fixed on the press. He fires a nail into himself, the hole it opens moves
-	 * down his body as he spins into it, slides along the ground ({@link TuskTravel}) and lets him out. He himself stays where he was,
+	 * down his body as he spins into it, slides over floors, walls and ceilings ({@link TuskTravel}) and lets him out. He himself stays where he was,
 	 * hidden and untouchable, until the hole arrives: whatever cuts it short (death, logout, another dimension) leaves him there.
 	 */
 	public static void wormholeTravel(ServerPlayer p) {
@@ -855,7 +891,7 @@ public final class TuskMoves {
 			return;
 		}
 		int a = act(p);
-		Vec3 to = TuskTravel.spot(p, TRAVEL_RANGE[a]);
+		TuskTravel.Spot to = TuskTravel.spot(p, TRAVEL_RANGE[a]);
 		if (to == null) {
 			Stands.say(p, "message.projecthero.tusk.no_room", ChatFormatting.GRAY);
 			return;
@@ -878,7 +914,7 @@ public final class TuskMoves {
 		}
 		long now = p.level().getGameTime();
 		hand(p, TuskLook.SHOT_SELF, 1);
-		Tusk.look(p, Tusk.look(p).travel(now, TuskTravel.ticks(TuskTravel.path(p.level(), feet, to)), feet, to));
+		Tusk.look(p, Tusk.look(p).travel(now, TuskTravel.path(p.level(), feet, to.hole(), to.side()).ticks(), feet, to.hole(), to.side(), to.out()));
 	}
 
 	private static void tickTravel(ServerPlayer p, long now) {
@@ -901,19 +937,40 @@ public final class TuskMoves {
 			p.setDeltaMovement(Vec3.ZERO);
 			return;
 		}
-		if (p.position().distanceToSqr(l.to()) > 1.0) {
+		if (age < there + TuskTravel.OUT) {
+			p.setDeltaMovement(Vec3.ZERO);
+		}
+		if (p.position().distanceToSqr(l.exit()) > 1.0) {
 			// (something may have been built there meanwhile: then beside it, or back where he went in)
-			Vec3 to = TuskTravel.fit(p, l.to());
+			Vec3 to = TuskTravel.exit(p, l.to(), l.side());
 			if (to == null) {
 				Tusk.look(p, l.noTravel());
 				Stands.say(p, "message.projecthero.tusk.no_room", ChatFormatting.GRAY);
 				return;
 			}
+			if (!to.equals(l.exit())) {
+				Tusk.look(p, l.travel(l.travelAt(), l.travel(), l.from(), l.to(), l.side(), to));
+			}
 			p.teleportTo(level(p), to.x, to.y, to.z, p.getYRot(), p.getXRot());
+			if (l.side() != net.minecraft.core.Direction.UP) {
+				DROPPING.add(p.getUUID());
+			}
 			Stands.sound(level(p), to, StandSounds.TUSK_WORMHOLE, 0.3f, 1.3f);
 		}
 		if (age >= there + TuskTravel.OUT) {
 			Tusk.look(p, Tusk.look(p).noTravel());
+		}
+	}
+
+	/** Off the wall or the ceiling he came out of: he just lands. */
+	private static void tickDrop(ServerPlayer p) {
+		if (DROPPING.contains(p.getUUID())) {
+			p.fallDistance = 0f;
+			// (the client's word on "on the ground" may still be from where he went in)
+			boolean down = p.onGround() && !p.level().noCollision(p, p.getBoundingBox().move(0, -0.2, 0));
+			if (down || p.isInWater() || p.isPassenger() || p.onClimbable() || p.isFallFlying() || p.getAbilities().flying) {
+				DROPPING.remove(p.getUUID());
+			}
 		}
 	}
 
@@ -1043,6 +1100,7 @@ public final class TuskMoves {
 		tickShots(p, now);
 		tickSlash(p, now);
 		tickTravel(p, now);
+		tickDrop(p);
 		tickUpper(p, now);
 		tickBeat(p, now);
 		List<Missed> m = MISSED.get(p.getUUID());

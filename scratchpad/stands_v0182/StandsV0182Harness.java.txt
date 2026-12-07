@@ -1111,6 +1111,73 @@ public final class StandsV0182Harness {
 			hold(mc.options.keySprint, t + 18, 84);
 			t += 110;
 		}
+		// ======================================================== round 8: Wormhole Travel on walls and ceilings, Act 4 jumps
+		if (scenes.contains("r8_")) {
+			as(mc, t, StandType.TUSK, 1000);
+			t += 20;
+			at(t, () -> mc.options.renderDistance().set(9));
+			for (int view = 0; view < 2; view++) { // his own view, then from outside
+				boolean own = view == 0;
+				String n = own ? "" : "_o";
+				CameraType type = own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+				if (want("r8_wall" + n)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-12, 6, 2), own ? null : new Vec3(0, 4, 9), false, true, -33f, p -> wall(p, base.add(0, 0, 12), 5, 13));
+					record(t + 14, "r8_wall" + n, 85);
+					hold(mc.options.keyShift, t + 18, 14);
+					hold(x, t + 28, 2);
+					t += 110;
+				}
+				if (want("r8_ceiling" + n)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-12, 3, 4), own ? null : new Vec3(0, 5, 9), false, true, -47f, p -> {
+						wall(p, base.add(0, 0, 14), 5, 10);
+						for (int dz = 4; dz < 14; dz++) {
+							for (int dx = -5; dx <= 5; dx++) {
+								p.serverLevel().setBlockAndUpdate(BlockPos.containing(base).offset(dx, 9, dz), Blocks.STONE_BRICKS.defaultBlockState());
+							}
+						}
+					});
+					record(t + 14, "r8_ceiling" + n, 95);
+					hold(mc.options.keyShift, t + 18, 14);
+					hold(x, t + 28, 2);
+					t += 120;
+				}
+			}
+			if (want("r8_far")) {
+				scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, -5.5f, p -> {
+					wall(p, base.add(0, 0, 30), 6, 2);
+					wall(p, base.add(2, 0, 60), 3, 3);
+					wall(p, base.add(0, 0, 97), 8, 12);
+				});
+				record(t + 54, "r8_far", 130);
+				hold(mc.options.keyShift, t + 58, 14);
+				hold(x, t + 68, 2);
+				t += 200;
+			}
+			if (want("r8_gap")) { // the underside of something that floats: across the air
+				scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, -30f, p -> {
+					for (int dz = 17; dz < 24; dz++) {
+						for (int dx = -4; dx <= 4; dx++) {
+							p.serverLevel().setBlockAndUpdate(BlockPos.containing(base).offset(dx, 12, dz), Blocks.STONE_BRICKS.defaultBlockState());
+						}
+					}
+				});
+				record(t + 14, "r8_gap", 110);
+				hold(mc.options.keyShift, t + 18, 14);
+				hold(x, t + 28, 2);
+				t += 130;
+			}
+			if (want("r8_jump")) {
+				as(mc, t, StandType.TUSK, 2500);
+				t += 20;
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 2.5, 3), new Vec3(0, 1.2, 3), false, true, 4f, p -> wall(p, base.add(0, 0, 5), 2, 1));
+				record(t + 14, "r8_jump", 70);
+				hold(mc.options.keyJump, t + 20, 3);
+				hold(mc.options.keyUp, t + 36, 40);
+				hold(mc.options.keyJump, t + 50, 26);
+				t += 100;
+			}
+			at(t, () -> mc.options.renderDistance().set(4));
+		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);
 		t += 30;

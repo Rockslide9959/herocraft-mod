@@ -29,12 +29,24 @@ public abstract class TuskCrawlPoseMixin {
 	}
 
 	/**
-	 * (user: "make it so that tusk players cant jump, they need to use the leap ability to jump"), in every Act. Swimming up, ladders, the
+	 * (user: "make it so that tusk players cant jump, they need to use the leap ability to jump") until Act 4 ("this act should be able to
+	 * jump"). Swimming up, ladders, the
 	 * horse's jump and creative flight don't come through here.
 	 */
 	@Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
 	private void projecthero$tuskNoJump(CallbackInfo ci) {
-		if (Tusk.crippled((Player) (Object) this)) {
+		Player self = (Player) (Object) this;
+		if (Tusk.crippled(self) && (!Tusk.walks(self) || Tusk.rooted(self))) {
+			ci.cancel();
+		}
+	}
+
+	/** Wormhole Travel: inside the hole, and coming out of it (perhaps under a ceiling), he hangs where he is. */
+	@Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+	private void projecthero$tuskInTheHole(net.minecraft.world.phys.Vec3 input, CallbackInfo ci) {
+		Player self = (Player) (Object) this;
+		if (Tusk.travelAge(self, 0f) >= com.projecthero.mod.stand.TuskTravel.IN) {
+			self.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 			ci.cancel();
 		}
 	}

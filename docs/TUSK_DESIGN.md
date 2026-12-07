@@ -15,32 +15,39 @@ the look of the nails.
 - Ops: `/projecthero power tune stand act <1-4> [player]`, up (with the scene) or down (at once), XP set to match.
 
 ## The body
-- **Acts 1-3 crawl** (the vanilla swim pose, 0.6 x 0.6 to the blocks, so 1-block gaps work): 1.7 b/s, 3.0 with sprint. **No Act can jump** (the user's rule): Leap is the jump.
+- **Acts 1-3 crawl** (the vanilla swim pose, 0.6 x 0.6 to the blocks, so 1-block gaps work): 1.7 b/s, 3.0 with sprint. **Acts 1-3 can't jump** (the user's rule): Leap is the jump. Act 4 jumps like anyone.
 - **What hits him is the lying body** (`TuskBody`): 0.6 wide, 0.6 high, 1.8 long, turned with him, plus the raised head (to 1.0).
   `TuskBodyBoxMixin` hands out a `TuskBody.Box`: its fields are the small box (blocks read those), its `intersects / contains / clip /
   distanceToSqr` also test the body (arrows, melee, areas). One entity, so nothing counts twice. F3+B draws it in green.
-- **Act 4** stands: normal height, walks, no jump, no sprint. He can move for the first 2 s of someone else's time stop.
+- **Act 4** stands: normal height, walks, jumps, no sprint. He can move for the first 2 s of someone else's time stop.
 - Any horse he rides runs 50% faster. Slow Dancer is Minecraft's own white horse, no markings (the user: no coat of our own). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
 
-## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; damage stays the same in every Act (the user's rule); Acts add moves, cooldowns and range)
+## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; the user set the nails' damage per Act (7/5 in Act 1, 12/10/9 from Act 2 on); every other move keeps its damage, Acts add moves and cooldowns)
 | Key | Act 1 | Act 2 | Act 3 | Act 4 |
 |---|---|---|---|---|
 | Left click | - | - | - | Tusk's fists, 8 |
-| R | nail 9, 0.3 s | golden nail 9 | 9, 0.25 s | tap 9; hold: ORA Barrage (8 a hit, 5 s at most) |
-| Shift+R (8 St) | 5 nails x 7, one after the other at the live aim, 4 s | they curve, x 7, 3.5 s | out of holes round the target, x 7, 3 s | x 7, 3 s |
+| R | nail 7, 0.3 s | golden nail 12 | 12, 0.25 s | tap 12; hold: ORA Barrage (8 a hit, 5 s at most) |
+| Shift+R (8 St) | 5 nails x 5, one after the other at the live aim, 4 s | they curve, x 10, 3.5 s | out of holes round the target, x 10, 3 s | x 10, 3 s |
 | G (6 St) | Nail Slash 12 + 1 s stun, 4 s | 12 + knockdown, 3.75 s | 12 + knockdown, 3.5 s | Heavy Punch 22, breaks guards, 3.5 s |
 | Shift+G (10 St) | Ground Slash 15, 20 blocks along the ground, ignores shields, no nails, 6 s | Golden Rectangle Nail 18, a chasing hole, 5.5 s | 18, 5 s | 18, 4.5 s |
 | X | Leap: 7 blocks, 4 St, 1 s, from the ground or water | same | same | same |
 | Hold X | Nail Glide 15 b/s, 6 St/s | 15, 5.5 | 15, 5 | 15, 4.5 |
-| Shift+X (15 St) | - | - | Wormhole Travel 14 blocks, 8 s | 24 blocks, 6 s |
-| Z (12 St) | - | Wormhole Nails: nails missed in the last 8 s (max 5) come back, x 5, 5 s | + 2 free (5 in all), x 5, 4.5 s | same, 4 s |
+| Shift+X (15 St) | - | - | Wormhole Travel 100 blocks, 8 s | 100 blocks, 6 s |
+| Z (12 St) | - | Wormhole Nails: missed nails (max 5) come back, x 9, 5 s | + 2 free (5 in all), x 9, 4.5 s | same, 4 s |
 | C (14 St) | - | - | Wormhole Uppercut 16, 8 s | three punches x 2 + 10 (16 in all), 7 s |
 | Shift+Z | - | - | - | Golden Spin, riding only: nail 10, 3 every 5 ticks for 6 s through armour, last blow 28. 30 St, 40 s |
 | V / Shift+V | Slow Dancer (10 s) / Herbal Tea (20 St, 20 s) | same | same | same |
 
+**Missed nails:** a nail flies about 130 blocks (was 66), counts as missed from its 6th tick in the air (Z needn't wait for it to stop), and for 15 s
+(was 8) after it hits a block, runs out or reaches the edge of the ticking world.
+
 **Wormhole Travel** (`TuskTravel`, `TuskWormhole`): he aims at a spot in sight (marker while Shift is held) and shoots himself. A hole opens in
-his chest, he spins into it while it sinks to his feet, and it slides over the ground (up walls to 12, down drops to 8) to the spot. He can't
-be hurt on the way; his own camera follows the hole.
+his chest, he spins into it while it sinks to his feet, and it slides to the spot, which may be a floor, a wall or a
+ceiling (the upper half of a wall's top block means the ledge on top). The way is an A* search from block face to block face (`TuskTravel.search`, at most
+3,000 faces and 1.6 times the direct way, never loads a chunk), pulled straight; where no surface leads there it crosses the gap in a straight line. 5 to 50
+ticks. Server and clients each work it out from `TuskLook` (`from`, `to`, `side`). He hangs at the exit for the 9 ticks he spins out (`TuskCrawlPoseMixin`),
+then drops without fall damage; exits over lava or the void are refused. He can't be hurt on the way; his own camera follows the hole and always
+looks at the surface from outside.
 
 Golden Spin holds its target, except bosses, which also take at most 8% of their health a hit. Holes: 6 s, 3 damage every 0.5 s.
 Ten nails; one grows back every 1.5 s. The tea takes 2 s to drink, then: ten nails, free shots for 2 s, Regeneration III for 7 s. Dying,
