@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:moonglow_cap"
+    },
+    {
+      "item": "projecthero:moonglow_cap"
+    },
+    {
+      "item": "projecthero:moonglow_cap"
+    },
+    {
+      "item": "minecraft:bowl"
+    }
+  ],
+  "result": {
+    "id": "projecthero:moonglow_stew",
+    "count": 1
+  }
+}

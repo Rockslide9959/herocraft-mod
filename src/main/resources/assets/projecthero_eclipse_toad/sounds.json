@@ -1,0 +1,140 @@
+{
+	"croak": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.croak",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:croak"
+			},
+			{
+				"name": "projecthero_eclipse_toad:croak2"
+			}
+		]
+	},
+	"roar": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.roar",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:roar",
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"wake": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.wake",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:wake",
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"slam": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.slam",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:slam",
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"bite": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.bite",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:bite"
+			}
+		]
+	},
+	"step": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.step",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:step"
+			}
+		]
+	},
+	"inhale": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.inhale",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:inhale",
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"gulp": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.gulp",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:gulp"
+			}
+		]
+	},
+	"tongue": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.tongue",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:tongue"
+			}
+		]
+	},
+	"spit": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.spit",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:spit"
+			}
+		]
+	},
+	"heart": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.heart",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:heart"
+			}
+		]
+	},
+	"death": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.death",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:death",
+				"attenuation_distance": 80
+			}
+		]
+	},
+	"music": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.music",
+		"sounds": [
+			{
+				"name": "projecthero_eclipse_toad:music",
+				"stream": true
+			}
+		]
+	},
+	"hurt": {
+		"subtitle": "subtitles.projecthero.eclipse_toad.hurt",
+		"sounds": [
+			{
+				"name": "minecraft:mob/hoglin/hurt1",
+				"pitch": 0.45,
+				"volume": 1
+			},
+			{
+				"name": "minecraft:mob/hoglin/hurt2",
+				"pitch": 0.45,
+				"volume": 1
+			},
+			{
+				"name": "minecraft:mob/hoglin/hurt3",
+				"pitch": 0.45,
+				"volume": 1
+			},
+			{
+				"name": "minecraft:mob/hoglin/hurt4",
+				"pitch": 0.45,
+				"volume": 1
+			}
+		]
+	}
+}

@@ -1,0 +1,341 @@
+package com.projecthero.mod.client;
+
+// TEMP-HARNESS copy (v0.18.2 Moon villages). To use:
+//   node scratchpad/v0182/moon_village_harness.js install
+//   write run/moonvillage.flag = "tour 3"   (looks round 3 villages; also checks 60 seeds) or "quest" or "walk"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient     -> run/mv_out/screenshots
+//   node scratchpad/v0182/moon_village_harness.js remove
+// Self-driving, self-closing (watchdog 480 s).
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.village.MoonVillageBlocks;
+import com.projecthero.mod.space.village.MoonVillagePiece;
+import com.projecthero.mod.space.village.MoonVillages;
+import com.projecthero.mod.space.village.VillageBuilder;
+import com.projecthero.mod.space.village.VillagePlan;
+import com.projecthero.mod.space.village.VillageVolume;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class MoonVillageHarness implements ClientModInitializer {
+	private static File out;
+	private static String mode = "tour";
+	private static int count = 1;
+	private static boolean created;
+	private static int wait, worldTicks;
+
+	/** One thing to do: run, then wait {@code ticks}, then (if set) until {@code ready}. */
+	record Step(Runnable run, int ticks, BooleanSupplier ready) {
+	}
+
+	private static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
+	private static Step now;
+	private static int left, over;
+	private static Vec3 eye, look;
+
+	record Found(MoonVillagePiece piece, VillageBuilder b, int x0, int z0) {
+		Vec3 at(BlockPos p) {
+			return new Vec3(p.getX() + x0 + 0.5, p.getY(), p.getZ() + z0 + 0.5);
+		}
+	}
+
+	private static final List<Found> FOUND = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("moonvillage.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] s = Files.readString(flag).trim().split(" ");
+			mode = s[0];
+			count = s.length > 1 ? Integer.parseInt(s[1]) : 1;
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out = new File("mv_out");
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MoonVillageHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		}, "mv-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				log("error: " + e);
+				e.printStackTrace(System.out);
+			}
+		});
+	}
+
+	private static void step(Runnable r, int ticks, BooleanSupplier ready) {
+		STEPS.add(new Step(r, ticks, ready));
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	/** Look from a to b, wait until it is drawn, take a picture. */
+	private static void view(String name, Vec3 a, Vec3 b) {
+		step(() -> {
+			eye = a;
+			look = b;
+			server(p -> p.teleportTo(p.server.getLevel(SpaceDimensions.MOON), a.x, a.y - 1.62, a.z, 0, 0));
+		}, 22, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+		step(() -> {
+		}, 6, null);
+		step(() -> shot(name), 2, null);
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.screen instanceof TitleScreen && !created) {
+			if (wait++ > 20) {
+				created = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				LevelSettings s = new LevelSettings("mv" + System.currentTimeMillis(), GameType.CREATIVE, false, Difficulty.NORMAL, true, rules,
+						WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(Long.getLong("mv.seed", 4242L), true, false),
+						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		worldTicks++;
+		if (worldTicks == 1) {
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(10);
+			mc.options.pauseOnLostFocus = false;
+		}
+		if (worldTicks == 40) {
+			server(MoonVillageHarness::find);
+			if (mode.equals("tour")) {
+				step(() -> {
+				}, 1, () -> FOUND.size() >= count);
+				step(MoonVillageHarness::tour, 1, null);
+			} else {
+				step(() -> {
+				}, 1, () -> FOUND.size() >= 1);
+				step(() -> MoonVillageFilms.plan(mode, FOUND.get(0)), 1, null);
+			}
+		}
+		if (worldTicks > 40) {
+			if (now != null && left > 0) {
+				left--;
+			} else if (now != null && now.ready != null && !now.ready.getAsBoolean() && over++ < 2600) {
+				// waiting
+			} else if (!STEPS.isEmpty()) {
+				now = STEPS.poll();
+				left = now.ticks;
+				over = 0;
+				now.run.run();
+			} else {
+				log("done");
+				mc.stop();
+			}
+		}
+		if (eye != null && look != null) {
+			mc.player.getAbilities().flying = true;
+			mc.player.onUpdateAbilities();
+			Vec3 d = look.subtract(eye);
+			mc.player.setPos(eye.x, eye.y - 1.62, eye.z);
+			mc.player.setDeltaMovement(Vec3.ZERO);
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			mc.player.yRotO = mc.player.getYRot();
+			mc.player.xRotO = mc.player.getXRot();
+		}
+	}
+
+	private static void find(ServerPlayer p) {
+		// 60 seeds on made-up ground: can everything be walked to?
+		if (mode.equals("tour")) {
+			int bad = 0;
+			long t0 = System.nanoTime();
+			for (int seed = 0; seed < 60; seed++) {
+				int s = seed;
+				VillageBuilder b = new VillageBuilder(seed * 7919L, 14, 58, seed * 0.7, 74, (x, z) -> 66 + (int) (4 * Math.sin((x + s) * 0.05) + 3 * Math.cos(z * 0.07)));
+				boolean[] walk = b.v.reach(b.start(), 1), folk = b.v.reach(b.start(), 2);
+				StringBuilder sb = new StringBuilder();
+				if (!b.v.reached(walk, b.mouth)) {
+					sb.append(" MOUTH");
+				}
+				if (!b.v.reached(walk, b.lookout)) {
+					sb.append(" LOOKOUT");
+				}
+				for (VillagePlan.Use u : VillagePlan.Use.values()) {
+					long ok = b.plan.of(u).stream().filter(q -> b.v.reached(folk, q.pos())).count(), all = b.plan.of(u).size();
+					sb.append(' ').append(u).append(' ').append(ok).append('/').append(all);
+					if (ok < all || all == 0) {
+						sb.append('!');
+					}
+				}
+				if (sb.toString().contains("!") || sb.toString().contains("MOUTH") || sb.toString().contains("LOOK")) {
+					bad++;
+					log("seed " + seed + " " + b.shape + " people " + b.plan.people.size() + sb);
+				}
+			}
+			log("seeds checked, bad " + bad + ", ms each " + (System.nanoTime() - t0) / 60_000_000L);
+		}
+		ServerLevel level = p.server.getLevel(SpaceDimensions.MOON);
+		var state = level.getChunkSource().getGeneratorState();
+		var st = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(MoonVillages.KEY);
+		for (var set : state.possibleStructureSets()) {
+			if (set.value().structures().stream().noneMatch(e -> e.structure().is(MoonVillages.KEY))) {
+				continue;
+			}
+			var rs = (RandomSpreadStructurePlacement) set.value().placement();
+			int tried = 0;
+			for (int i = 0; i < 8 && FOUND.size() < Math.max(1, count); i++) {
+				for (int j = 0; j < 8 && FOUND.size() < Math.max(1, count); j++) {
+					ChunkPos c = rs.getPotentialStructureChunk(state.getLevelSeed(), i * rs.spacing(), j * rs.spacing());
+					tried++;
+					var chunk = level.getChunk(c.x, c.z, ChunkStatus.STRUCTURE_STARTS);
+					StructureStart s = level.structureManager().getStartForStructure(SectionPos.bottomOf(chunk), st, chunk);
+					if (s != null && s.isValid() && s.getPieces().get(0) instanceof MoonVillagePiece v) {
+						long t = System.nanoTime();
+						VillageBuilder b = v.builder(level.getChunkSource().getGenerator(), level);
+						log("village at " + c.getMiddleBlockPosition(0) + " " + b.shape + " tried " + tried + " ms " + (System.nanoTime() - t) / 1_000_000L + " people "
+								+ b.plan.people.size() + " veil " + v.veilY() + " box " + v.getBoundingBox());
+						FOUND.add(new Found(v, b, v.getBoundingBox().minX(), v.getBoundingBox().minZ()));
+					}
+				}
+			}
+		}
+	}
+
+	private static Vec3 dir(float yaw) {
+		return Vec3.directionFromRotation(0, yaw);
+	}
+
+	private static void tour() {
+		int n = 0;
+		for (Found f : FOUND) {
+			String k = "v" + n++ + "_" + f.b.shape.name().toLowerCase() + "_";
+			Vec3 heart = f.at(f.b.heart), mouth = f.at(f.b.mouth), look = f.at(f.b.lookout);
+			Vec3 in = heart.subtract(mouth).multiply(1, 0, 1).normalize();
+			step(() -> {
+				eye = heart.add(0, 6, 0);
+				MoonVillageHarness.look = mouth;
+				server(p -> p.teleportTo(p.server.getLevel(SpaceDimensions.MOON), heart.x, heart.y + 4, heart.z, 0, 0));
+			}, 400, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+			view(k + "01_surface", mouth.add(in.scale(-26)).add(0, 14, 0), mouth);
+			view(k + "02_surface_top", mouth.add(in.scale(6)).add(8, 26, 8), mouth.add(in.scale(6)));
+			Vec3 veil = Vec3.ZERO;
+			int c = 0;
+			for (int x = 0; x < VillageVolume.SIZE; x++) {
+				for (int z = 0; z < VillageVolume.SIZE; z++) {
+					var s = f.b.v.get(x, f.piece.veilY(), z);
+					if (s != null && s.is(MoonVillageBlocks.AIR_VEIL)) {
+						veil = veil.add(x + f.x0 + 0.5, f.piece.veilY(), z + f.z0 + 0.5);
+						c++;
+					}
+				}
+			}
+			if (c > 0) {
+				veil = veil.scale(1.0 / c);
+				view(k + "03_veil", veil.add(2, 7, 2), veil.add(0, -4, 0));
+				view(k + "04_well", veil.add(0, -3, 0), veil.add(3, -14, 1));
+			}
+			view(k + "05_lookout", look.add(in.scale(-1)).add(0, 2, 0), heart.add(0, 4, 0));
+			view(k + "06_over", heart.add(in.scale(-10)).add(0, 25, 0), heart.add(in.scale(4)));
+			for (int i = 0; i < 4; i++) {
+				view(k + "07_plaza" + i, heart.add(0, 3.5, 0).add(dir(i * 90 + 20).scale(3)), heart.add(0, 5, 0).add(dir(i * 90 + 20).scale(20)));
+			}
+			for (VillagePlan.Use u : VillagePlan.Use.values()) {
+				var l = f.b.plan.of(u);
+				for (int i = 0; i < Math.min(u == VillagePlan.Use.BED ? 3 : u == VillagePlan.Use.SIT || u == VillagePlan.Use.STROLL ? 2 : 1, l.size()); i++) {
+					var s = l.get(i * 5 % l.size());
+					Vec3 at = f.at(s.pos()), fr = dir(s.yaw());
+					view(k + "08_" + u.name().toLowerCase() + i, at.add(0, 2.1, 0).add(fr.scale(u == VillagePlan.Use.ELDER ? 5 : 2.6)).add(dir(s.yaw() + 90).scale(0.8)), at.add(0, 1, 0));
+					if (u == VillagePlan.Use.ELDER || u == VillagePlan.Use.FARMER || u == VillagePlan.Use.SMITH || u == VillagePlan.Use.AIR_KEEPER || u == VillagePlan.Use.MINER) {
+						view(k + "09_" + u.name().toLowerCase() + "_room", at.add(0, 2.3, 0), at.add(0, 2, 0).add(fr.scale(10)));
+					}
+				}
+			}
+		}
+	}
+
+	/** For the films: the same tools. */
+	static final class Kit {
+		static void later(Runnable r, int ticks, BooleanSupplier ready) {
+			step(r, ticks, ready);
+		}
+
+		static void look(String name, Vec3 a, Vec3 b) {
+			view(name, a, b);
+		}
+
+		static void photo(String name) {
+			shot(name);
+		}
+
+		static void onServer(Consumer<ServerPlayer> fn) {
+			server(fn);
+		}
+
+		static void free() {
+			eye = look = null;
+		}
+
+		static void cam(Vec3 a, Vec3 b) {
+			eye = a;
+			look = b;
+		}
+	}
+}

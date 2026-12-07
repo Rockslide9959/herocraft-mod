@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "projecthero:block/moonwood_stem"
+    },
+    "axis=z": {
+      "model": "projecthero:block/moonwood_stem",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "projecthero:block/moonwood_stem",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

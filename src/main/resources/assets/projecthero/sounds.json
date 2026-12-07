@@ -5497,5 +5497,92 @@
         "volume": 0.8
       }
     ]
+  },
+  "moonfolk_ambient": {
+    "subtitle": "subtitles.projecthero.moonfolk_ambient",
+    "sounds": [
+      {
+        "name": "projecthero:moon/hum1"
+      },
+      {
+        "name": "projecthero:moon/hum2"
+      },
+      {
+        "name": "projecthero:moon/hum3"
+      }
+    ]
+  },
+  "moonfolk_yes": {
+    "subtitle": "subtitles.projecthero.moonfolk_yes",
+    "sounds": [
+      {
+        "name": "projecthero:moon/yes1"
+      },
+      {
+        "name": "projecthero:moon/yes2"
+      }
+    ]
+  },
+  "moonfolk_no": {
+    "subtitle": "subtitles.projecthero.moonfolk_no",
+    "sounds": [
+      {
+        "name": "projecthero:moon/no1"
+      }
+    ]
+  },
+  "moonfolk_hurt": {
+    "subtitle": "subtitles.projecthero.moonfolk_hurt",
+    "sounds": [
+      {
+        "name": "projecthero:moon/hurt1"
+      },
+      {
+        "name": "projecthero:moon/hurt2"
+      }
+    ]
+  },
+  "moonfolk_death": {
+    "subtitle": "subtitles.projecthero.moonfolk_death",
+    "sounds": [
+      {
+        "name": "projecthero:moon/death"
+      }
+    ]
+  },
+  "moonfolk_cheer": {
+    "subtitle": "subtitles.projecthero.moonfolk_cheer",
+    "sounds": [
+      {
+        "name": "projecthero:moon/cheer1"
+      },
+      {
+        "name": "projecthero:moon/cheer2"
+      }
+    ]
+  },
+  "air_veil": {
+    "subtitle": "subtitles.projecthero.air_veil",
+    "sounds": [
+      {
+        "name": "projecthero:moon/veil"
+      }
+    ]
+  },
+  "bone_horn": {
+    "subtitle": "subtitles.projecthero.bone_horn",
+    "sounds": [
+      {
+        "name": "projecthero:moon/horn"
+      }
+    ]
+  },
+  "maw_rumble": {
+    "subtitle": "subtitles.projecthero.maw_rumble",
+    "sounds": [
+      {
+        "name": "projecthero:moon/rumble"
+      }
+    ]
   }
 }

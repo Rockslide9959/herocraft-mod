@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "rsr",
+    "rsr"
+  ],
+  "key": {
+    "r": {
+      "item": "minecraft:string"
+    },
+    "s": {
+      "item": "projecthero:moonwood_stem"
+    }
+  },
+  "result": {
+    "id": "projecthero:rope_rail",
+    "count": 6
+  }
+}

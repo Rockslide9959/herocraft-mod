@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "projecthero:block/moonwood_stem_top",
+    "side": "projecthero:block/moonwood_stem"
+  }
+}

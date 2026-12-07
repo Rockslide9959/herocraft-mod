@@ -1,0 +1,452 @@
+{
+  "variants": {
+    "facing=north,tile=0": {
+      "model": "projecthero:block/mural/maw_0",
+      "y": 0
+    },
+    "facing=north,tile=1": {
+      "model": "projecthero:block/mural/maw_1",
+      "y": 0
+    },
+    "facing=north,tile=2": {
+      "model": "projecthero:block/mural/maw_2",
+      "y": 0
+    },
+    "facing=north,tile=3": {
+      "model": "projecthero:block/mural/maw_3",
+      "y": 0
+    },
+    "facing=north,tile=4": {
+      "model": "projecthero:block/mural/maw_4",
+      "y": 0
+    },
+    "facing=north,tile=5": {
+      "model": "projecthero:block/mural/maw_5",
+      "y": 0
+    },
+    "facing=north,tile=6": {
+      "model": "projecthero:block/mural/maw_6",
+      "y": 0
+    },
+    "facing=north,tile=7": {
+      "model": "projecthero:block/mural/maw_7",
+      "y": 0
+    },
+    "facing=north,tile=8": {
+      "model": "projecthero:block/mural/maw_8",
+      "y": 0
+    },
+    "facing=north,tile=9": {
+      "model": "projecthero:block/mural/maw_9",
+      "y": 0
+    },
+    "facing=north,tile=10": {
+      "model": "projecthero:block/mural/maw_10",
+      "y": 0
+    },
+    "facing=north,tile=11": {
+      "model": "projecthero:block/mural/maw_11",
+      "y": 0
+    },
+    "facing=north,tile=12": {
+      "model": "projecthero:block/mural/maw_12",
+      "y": 0
+    },
+    "facing=north,tile=13": {
+      "model": "projecthero:block/mural/maw_13",
+      "y": 0
+    },
+    "facing=north,tile=14": {
+      "model": "projecthero:block/mural/maw_14",
+      "y": 0
+    },
+    "facing=north,tile=15": {
+      "model": "projecthero:block/mural/maw_15",
+      "y": 0
+    },
+    "facing=north,tile=16": {
+      "model": "projecthero:block/mural/maw_16",
+      "y": 0
+    },
+    "facing=north,tile=17": {
+      "model": "projecthero:block/mural/maw_17",
+      "y": 0
+    },
+    "facing=north,tile=18": {
+      "model": "projecthero:block/mural/maw_18",
+      "y": 0
+    },
+    "facing=north,tile=19": {
+      "model": "projecthero:block/mural/maw_19",
+      "y": 0
+    },
+    "facing=north,tile=20": {
+      "model": "projecthero:block/mural/maw_20",
+      "y": 0
+    },
+    "facing=north,tile=21": {
+      "model": "projecthero:block/mural/maw_21",
+      "y": 0
+    },
+    "facing=north,tile=22": {
+      "model": "projecthero:block/mural/maw_22",
+      "y": 0
+    },
+    "facing=north,tile=23": {
+      "model": "projecthero:block/mural/maw_23",
+      "y": 0
+    },
+    "facing=north,tile=24": {
+      "model": "projecthero:block/mural/maw_24",
+      "y": 0
+    },
+    "facing=north,tile=25": {
+      "model": "projecthero:block/mural/maw_25",
+      "y": 0
+    },
+    "facing=north,tile=26": {
+      "model": "projecthero:block/mural/maw_26",
+      "y": 0
+    },
+    "facing=north,tile=27": {
+      "model": "projecthero:block/mural/maw_27",
+      "y": 0
+    },
+    "facing=east,tile=0": {
+      "model": "projecthero:block/mural/maw_0",
+      "y": 90
+    },
+    "facing=east,tile=1": {
+      "model": "projecthero:block/mural/maw_1",
+      "y": 90
+    },
+    "facing=east,tile=2": {
+      "model": "projecthero:block/mural/maw_2",
+      "y": 90
+    },
+    "facing=east,tile=3": {
+      "model": "projecthero:block/mural/maw_3",
+      "y": 90
+    },
+    "facing=east,tile=4": {
+      "model": "projecthero:block/mural/maw_4",
+      "y": 90
+    },
+    "facing=east,tile=5": {
+      "model": "projecthero:block/mural/maw_5",
+      "y": 90
+    },
+    "facing=east,tile=6": {
+      "model": "projecthero:block/mural/maw_6",
+      "y": 90
+    },
+    "facing=east,tile=7": {
+      "model": "projecthero:block/mural/maw_7",
+      "y": 90
+    },
+    "facing=east,tile=8": {
+      "model": "projecthero:block/mural/maw_8",
+      "y": 90
+    },
+    "facing=east,tile=9": {
+      "model": "projecthero:block/mural/maw_9",
+      "y": 90
+    },
+    "facing=east,tile=10": {
+      "model": "projecthero:block/mural/maw_10",
+      "y": 90
+    },
+    "facing=east,tile=11": {
+      "model": "projecthero:block/mural/maw_11",
+      "y": 90
+    },
+    "facing=east,tile=12": {
+      "model": "projecthero:block/mural/maw_12",
+      "y": 90
+    },
+    "facing=east,tile=13": {
+      "model": "projecthero:block/mural/maw_13",
+      "y": 90
+    },
+    "facing=east,tile=14": {
+      "model": "projecthero:block/mural/maw_14",
+      "y": 90
+    },
+    "facing=east,tile=15": {
+      "model": "projecthero:block/mural/maw_15",
+      "y": 90
+    },
+    "facing=east,tile=16": {
+      "model": "projecthero:block/mural/maw_16",
+      "y": 90
+    },
+    "facing=east,tile=17": {
+      "model": "projecthero:block/mural/maw_17",
+      "y": 90
+    },
+    "facing=east,tile=18": {
+      "model": "projecthero:block/mural/maw_18",
+      "y": 90
+    },
+    "facing=east,tile=19": {
+      "model": "projecthero:block/mural/maw_19",
+      "y": 90
+    },
+    "facing=east,tile=20": {
+      "model": "projecthero:block/mural/maw_20",
+      "y": 90
+    },
+    "facing=east,tile=21": {
+      "model": "projecthero:block/mural/maw_21",
+      "y": 90
+    },
+    "facing=east,tile=22": {
+      "model": "projecthero:block/mural/maw_22",
+      "y": 90
+    },
+    "facing=east,tile=23": {
+      "model": "projecthero:block/mural/maw_23",
+      "y": 90
+    },
+    "facing=east,tile=24": {
+      "model": "projecthero:block/mural/maw_24",
+      "y": 90
+    },
+    "facing=east,tile=25": {
+      "model": "projecthero:block/mural/maw_25",
+      "y": 90
+    },
+    "facing=east,tile=26": {
+      "model": "projecthero:block/mural/maw_26",
+      "y": 90
+    },
+    "facing=east,tile=27": {
+      "model": "projecthero:block/mural/maw_27",
+      "y": 90
+    },
+    "facing=south,tile=0": {
+      "model": "projecthero:block/mural/maw_0",
+      "y": 180
+    },
+    "facing=south,tile=1": {
+      "model": "projecthero:block/mural/maw_1",
+      "y": 180
+    },
+    "facing=south,tile=2": {
+      "model": "projecthero:block/mural/maw_2",
+      "y": 180
+    },
+    "facing=south,tile=3": {
+      "model": "projecthero:block/mural/maw_3",
+      "y": 180
+    },
+    "facing=south,tile=4": {
+      "model": "projecthero:block/mural/maw_4",
+      "y": 180
+    },
+    "facing=south,tile=5": {
+      "model": "projecthero:block/mural/maw_5",
+      "y": 180
+    },
+    "facing=south,tile=6": {
+      "model": "projecthero:block/mural/maw_6",
+      "y": 180
+    },
+    "facing=south,tile=7": {
+      "model": "projecthero:block/mural/maw_7",
+      "y": 180
+    },
+    "facing=south,tile=8": {
+      "model": "projecthero:block/mural/maw_8",
+      "y": 180
+    },
+    "facing=south,tile=9": {
+      "model": "projecthero:block/mural/maw_9",
+      "y": 180
+    },
+    "facing=south,tile=10": {
+      "model": "projecthero:block/mural/maw_10",
+      "y": 180
+    },
+    "facing=south,tile=11": {
+      "model": "projecthero:block/mural/maw_11",
+      "y": 180
+    },
+    "facing=south,tile=12": {
+      "model": "projecthero:block/mural/maw_12",
+      "y": 180
+    },
+    "facing=south,tile=13": {
+      "model": "projecthero:block/mural/maw_13",
+      "y": 180
+    },
+    "facing=south,tile=14": {
+      "model": "projecthero:block/mural/maw_14",
+      "y": 180
+    },
+    "facing=south,tile=15": {
+      "model": "projecthero:block/mural/maw_15",
+      "y": 180
+    },
+    "facing=south,tile=16": {
+      "model": "projecthero:block/mural/maw_16",
+      "y": 180
+    },
+    "facing=south,tile=17": {
+      "model": "projecthero:block/mural/maw_17",
+      "y": 180
+    },
+    "facing=south,tile=18": {
+      "model": "projecthero:block/mural/maw_18",
+      "y": 180
+    },
+    "facing=south,tile=19": {
+      "model": "projecthero:block/mural/maw_19",
+      "y": 180
+    },
+    "facing=south,tile=20": {
+      "model": "projecthero:block/mural/maw_20",
+      "y": 180
+    },
+    "facing=south,tile=21": {
+      "model": "projecthero:block/mural/maw_21",
+      "y": 180
+    },
+    "facing=south,tile=22": {
+      "model": "projecthero:block/mural/maw_22",
+      "y": 180
+    },
+    "facing=south,tile=23": {
+      "model": "projecthero:block/mural/maw_23",
+      "y": 180
+    },
+    "facing=south,tile=24": {
+      "model": "projecthero:block/mural/maw_24",
+      "y": 180
+    },
+    "facing=south,tile=25": {
+      "model": "projecthero:block/mural/maw_25",
+      "y": 180
+    },
+    "facing=south,tile=26": {
+      "model": "projecthero:block/mural/maw_26",
+      "y": 180
+    },
+    "facing=south,tile=27": {
+      "model": "projecthero:block/mural/maw_27",
+      "y": 180
+    },
+    "facing=west,tile=0": {
+      "model": "projecthero:block/mural/maw_0",
+      "y": 270
+    },
+    "facing=west,tile=1": {
+      "model": "projecthero:block/mural/maw_1",
+      "y": 270
+    },
+    "facing=west,tile=2": {
+      "model": "projecthero:block/mural/maw_2",
+      "y": 270
+    },
+    "facing=west,tile=3": {
+      "model": "projecthero:block/mural/maw_3",
+      "y": 270
+    },
+    "facing=west,tile=4": {
+      "model": "projecthero:block/mural/maw_4",
+      "y": 270
+    },
+    "facing=west,tile=5": {
+      "model": "projecthero:block/mural/maw_5",
+      "y": 270
+    },
+    "facing=west,tile=6": {
+      "model": "projecthero:block/mural/maw_6",
+      "y": 270
+    },
+    "facing=west,tile=7": {
+      "model": "projecthero:block/mural/maw_7",
+      "y": 270
+    },
+    "facing=west,tile=8": {
+      "model": "projecthero:block/mural/maw_8",
+      "y": 270
+    },
+    "facing=west,tile=9": {
+      "model": "projecthero:block/mural/maw_9",
+      "y": 270
+    },
+    "facing=west,tile=10": {
+      "model": "projecthero:block/mural/maw_10",
+      "y": 270
+    },
+    "facing=west,tile=11": {
+      "model": "projecthero:block/mural/maw_11",
+      "y": 270
+    },
+    "facing=west,tile=12": {
+      "model": "projecthero:block/mural/maw_12",
+      "y": 270
+    },
+    "facing=west,tile=13": {
+      "model": "projecthero:block/mural/maw_13",
+      "y": 270
+    },
+    "facing=west,tile=14": {
+      "model": "projecthero:block/mural/maw_14",
+      "y": 270
+    },
+    "facing=west,tile=15": {
+      "model": "projecthero:block/mural/maw_15",
+      "y": 270
+    },
+    "facing=west,tile=16": {
+      "model": "projecthero:block/mural/maw_16",
+      "y": 270
+    },
+    "facing=west,tile=17": {
+      "model": "projecthero:block/mural/maw_17",
+      "y": 270
+    },
+    "facing=west,tile=18": {
+      "model": "projecthero:block/mural/maw_18",
+      "y": 270
+    },
+    "facing=west,tile=19": {
+      "model": "projecthero:block/mural/maw_19",
+      "y": 270
+    },
+    "facing=west,tile=20": {
+      "model": "projecthero:block/mural/maw_20",
+      "y": 270
+    },
+    "facing=west,tile=21": {
+      "model": "projecthero:block/mural/maw_21",
+      "y": 270
+    },
+    "facing=west,tile=22": {
+      "model": "projecthero:block/mural/maw_22",
+      "y": 270
+    },
+    "facing=west,tile=23": {
+      "model": "projecthero:block/mural/maw_23",
+      "y": 270
+    },
+    "facing=west,tile=24": {
+      "model": "projecthero:block/mural/maw_24",
+      "y": 270
+    },
+    "facing=west,tile=25": {
+      "model": "projecthero:block/mural/maw_25",
+      "y": 270
+    },
+    "facing=west,tile=26": {
+      "model": "projecthero:block/mural/maw_26",
+      "y": 270
+    },
+    "facing=west,tile=27": {
+      "model": "projecthero:block/mural/maw_27",
+      "y": 270
+    }
+  }
+}

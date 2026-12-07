@@ -1,0 +1,58 @@
+{
+  "variants": {
+    "kind=0": [
+      {
+        "model": "projecthero:block/moon_jar_0",
+        "y": 0
+      },
+      {
+        "model": "projecthero:block/moon_jar_0",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/moon_jar_0",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/moon_jar_0",
+        "y": 270
+      }
+    ],
+    "kind=1": [
+      {
+        "model": "projecthero:block/moon_jar_1",
+        "y": 0
+      },
+      {
+        "model": "projecthero:block/moon_jar_1",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/moon_jar_1",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/moon_jar_1",
+        "y": 270
+      }
+    ],
+    "kind=2": [
+      {
+        "model": "projecthero:block/moon_jar_2",
+        "y": 0
+      },
+      {
+        "model": "projecthero:block/moon_jar_2",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/moon_jar_2",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/moon_jar_2",
+        "y": 270
+      }
+    ]
+  }
+}

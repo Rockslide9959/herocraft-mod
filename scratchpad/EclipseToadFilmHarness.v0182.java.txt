@@ -1,0 +1,362 @@
+// v0.18.2 Eclipse Toad film harness (self-driving, self-closing). To use: copy to src/client/java/com/projecthero/mod/client/EclipseToadFilmHarness.java,
+// add "com.projecthero.mod.client.EclipseToadFilmHarness" to the client entrypoints in fabric.mod.json, write run/toad.flag = "<out dir>|<films>"
+// (comma list of wake,crawl,bite,slam,swat,inhale,tongue,hop,leap,dive,stun,death,eat), run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/moon_film_v0182.js <mode> (out dir run/moon_out_<mode>). Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.eclipsetoad.EclipseToadEntity;
+import com.projecthero.mod.space.eclipsetoad.EclipseToadEntity.Act;
+import com.projecthero.mod.space.eclipsetoad.EclipseToads;
+import com.projecthero.mod.space.worldgen.MoonRegions;
+import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class EclipseToadFilmHarness implements ClientModInitializer {
+	private static boolean created;
+	private static int wait, ticks, frame;
+	private static File out;
+	private static List<String> films;
+	private static String filming;
+	private static Vec3 c, eye, to;
+	private static volatile EclipseToadEntity toad;
+	private static volatile IronGolem bait;
+	private static volatile boolean hold;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("toad.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] f = Files.readString(flag).trim().split("\\|");
+			out = new File(f[0]);
+			films = List.of(f[1].split(","));
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(EclipseToadFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Consumer<ServerPlayer> fn) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				e.printStackTrace();
+			}
+		});
+	}
+
+	static void at(int tick, Runnable r) {
+		AT.add(tick);
+		PLAN.add(r);
+	}
+
+	static void gap(EclipseToadEntity t, int v) {
+		try {
+			Field f = EclipseToadEntity.class.getDeclaredField("gap");
+			f.setAccessible(true);
+			f.setInt(t, v);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				created = true;
+				mc.execute(EclipseToadFilmHarness::world);
+			}
+			return;
+		}
+		int tk = ++ticks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(out, "film_toad_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.options.fov().set(52);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.particles().set(net.minecraft.client.ParticleStatus.ALL);
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(8);
+			mc.options.broadcastOptions();
+			server(p -> {
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+				var moon = ((PlanetChunkGenerator) lv.getChunkSource().getGenerator()).terrain(lv.getChunkSource().randomState());
+				int[] m = MoonRegions.nearestMaw(moon.seed(), 0, 0);
+				c = new Vec3(m[0] + 0.5, MoonRegions.MAW_FLOOR + 1, m[1] + 0.5);
+				eye = c.add(-26, 7, 20);
+				to = c.add(0, 5, 0);
+			});
+		}
+		if (tk > 60 && eye != null && tk % 1 == 0) {
+			Vec3 e = eye, l = to;
+			EclipseToadEntity t = toad;
+			server(p -> {
+				if (hold && t != null && !t.isRemoved()) {
+					gap(t, 9999);
+				}
+				if (e == null) {
+					return;
+				}
+				double dx = l.x - e.x, dy = l.y - e.y, dz = l.z - e.z;
+				float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90, pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+				if (p.serverLevel() != lv) {
+					p.teleportTo(lv, e.x, e.y - 1.62, e.z, yaw, pitch);
+				} else if (p.position().distanceToSqr(e.x, e.y - 1.62, e.z) > 0.01 || Math.abs(p.getXRot() - pitch) > 0.1) {
+					p.connection.teleport(e.x, e.y - 1.62, e.z, yaw, pitch);
+				}
+				p.getAbilities().mayfly = p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			});
+		}
+		if (tk % 40 == 0 && tk < 400) { // the random starting power's particles, whenever it arrives
+			server(p -> {
+				System.out.println("[HARNESS] powers " + com.projecthero.mod.hero.ExperimentalPowers.cooldownSnapshot(p) + " " + p.getActiveEffects());
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				p.removeAllEffects();
+			});
+		}
+		if (tk == 70) {
+			plan(mc);
+		}
+		for (int i = 0; tk > 70 && i < AT.size(); i++) {
+			if (AT.get(i) == tk - 71) {
+				PLAN.get(i).run();
+			}
+		}
+	}
+
+	private static Minecraft mc() {
+		return Minecraft.getInstance();
+	}
+
+	private static void film(String n) {
+		filming = n;
+		frame = 0;
+	}
+
+	/** The bait at (right, forward) of home, the toad home and facing south; then the attack. */
+	private static int act(int t, String name, int length, double bx, double by, double bz, Vec3 from, Vec3 look, int phase, Act a) {
+		if (!films.contains(name)) {
+			return t;
+		}
+		at(t, () -> {
+			mc().options.fov().set(a == Act.LEAP ? 70 : 52);
+			eye = c.add(from);
+			to = c.add(look);
+			server(p -> {
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+				if (toad == null || toad.isRemoved()) {
+					toad = EclipseToads.raise(lv, BlockPos.containing(c), 0);
+					toad.skipWake();
+				}
+				hold = true;
+				toad.forcePhase(phase);
+				toad.getEntityData(); // synced fields below
+				toad.moveTo(c.x, c.y, c.z, 0, 0);
+				if (bait == null || !bait.isAlive()) {
+					bait = EntityType.IRON_GOLEM.create(lv);
+					bait.setNoAi(true);
+					bait.getAttribute(Attributes.MAX_HEALTH).setBaseValue(900);
+					bait.setHealth(900);
+					bait.moveTo(c.x, c.y, c.z + 20);
+					lv.addFreshEntity(bait);
+				}
+				bait.setNoGravity(by > 1);
+				bait.moveTo(c.x + bx, c.y + by, c.z + bz, 180, 0);
+				bait.setDeltaMovement(Vec3.ZERO);
+				toad.setTarget(bait);
+			});
+		});
+		at(t + 70, () -> {
+			film(name);
+			if (a == null) {
+				server(p -> bait.moveTo(c.x + 14, c.y, c.z + 38, 180, 0));
+			} else {
+				server(p -> {
+					bait.setNoAi(a == Act.DIVE || a == Act.LEAP);
+					toad.setTarget(bait);
+					toad.moveTo(c.x, c.y, c.z, 0, 0);
+					toad.force(a);
+				});
+			}
+		});
+		at(t + 70 + length, () -> filming = null);
+		return t + 74 + length;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 260;
+		if (films.contains("wake")) {
+			at(t, () -> {
+				mc.options.fov().set(70);
+				eye = c.add(5, 2.6, 25);
+				to = c.add(-1, 7, 0);
+				film("wake");
+				server(p -> toad = EclipseToads.raise(p.server.getLevel(SpaceDimensions.MOON), BlockPos.containing(c), 0));
+				hold = true;
+			});
+			at(t += 240, () -> filming = null);
+			t += 6;
+		}
+		Vec3 side = new Vec3(-19, 9, 29), l = new Vec3(0, 5, 4);
+		if (films.contains("crawl")) {
+			t = act(t, "crawl", 150, 0, 0, 12, new Vec3(-16, 5, 36), new Vec3(4, 3, 12), 1, null);
+		}
+		t = act(t, "bite", 56, 0, 0, 13, side, l, 1, Act.BITE);
+		t = act(t, "slam", 84, 2, 0, 14, side, l, 1, Act.SLAM);
+		t = act(t, "swat", 50, -15, 0, 5, new Vec3(-24, 10, 30), l, 1, Act.SWAT_R);
+		t = act(t, "inhale", 150, 3, 0, 30, new Vec3(-26, 8, 24), new Vec3(0, 4, 12), 1, Act.INHALE);
+		t = act(t, "tongue", 110, 4, 14, 30, new Vec3(-20, 8, 30), new Vec3(1, 8, 12), 1, Act.TONGUE);
+		t = act(t, "hop", 120, 6, 0, 26, new Vec3(-30, 8, 30), new Vec3(3, 6, 14), 1, Act.LEAP);
+		t = act(t, "leap", 150, 4, 0, 18, new Vec3(-22, 5, 33), new Vec3(2, 11, 8), 2, Act.LEAP);
+		t = act(t, "dive", 190, 4, 0, 20, new Vec3(-22, 9, 34), new Vec3(2, 4, 12), 2, Act.DIVE);
+		if (films.contains("stun")) {
+			int s = t;
+			t = act(t, "stun", 220, 8, 0, 30, new Vec3(-20, 6, 26), new Vec3(0, 6, 5), 1, Act.INHALE);
+			at(s + 70 + 40, () -> server(p -> {
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+				lv.addFreshEntity(new PrimedTnt(lv, c.x, c.y + 4, c.z + 22, null));
+			}));
+		}
+		if (films.contains("eat")) {
+			// first person: swallowed by the inhale, the heart, thrown up
+			at(t, () -> {
+				eye = c.add(2, 1.62, 24);
+				to = c.add(0, 6, 0);
+				server(p -> {
+					ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+					if (bait != null) {
+						bait.discard();
+					}
+					if (toad == null || toad.isRemoved()) {
+						toad = EclipseToads.raise(lv, BlockPos.containing(c), 0);
+						toad.skipWake();
+					}
+					hold = true;
+					toad.moveTo(c.x, c.y, c.z, 0, 0);
+					toad.forcePhase(3);
+				});
+			});
+			at(t += 130, () -> {
+				eye = null;
+				mc.options.fov().set(75);
+				mc.options.hideGui = false;
+				film("eat");
+				server(p -> {
+					p.setGameMode(GameType.SURVIVAL);
+					p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(EclipseToads.MOONBITE));
+					p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 9999, 3, false, false));
+					p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 9999, 4, false, false));
+					toad.setTarget(p);
+					toad.force(Act.INHALE);
+				});
+			});
+			for (int k = 0; k < 5; k++) {
+				int fk = k;
+				at(t + 190 + k * 14, () -> server(p -> {
+					var h = toad.stomach().heart();
+					System.out.println("[HARNESS] heart " + h + " player " + p.position() + " hp " + p.getHealth());
+					if (h != null) {
+						h.invulnerableTime = 0;
+						h.hurt(p.damageSources().playerAttack(p), 24);
+						p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+					}
+				}));
+			}
+			at(t += 380, () -> {
+				filming = null;
+				server(p -> System.out.println("[HARNESS] after " + p.position() + " room " + p.serverLevel().getBlockState(BlockPos.containing(c).below(30)) + " toad hp " + toad.getHealth()));
+			});
+		}
+		if (films.contains("death")) {
+			at(t += 4, () -> {
+				mc.options.fov().set(52);
+				mc.options.hideGui = true;
+				eye = c.add(-20, 6, 27);
+				to = c.add(0, 5, 2);
+				server(p -> {
+					p.setGameMode(GameType.CREATIVE);
+					if (toad == null || toad.isRemoved()) {
+						toad = EclipseToads.raise(p.server.getLevel(SpaceDimensions.MOON), BlockPos.containing(c), 0);
+						toad.skipWake();
+					}
+					hold = true;
+					toad.moveTo(c.x, c.y, c.z, 0, 0);
+				});
+			});
+			at(t += 70, () -> {
+				film("death");
+				server(p -> toad.kill());
+			});
+			at(t += 205, () -> filming = null);
+		}
+		at(t + 10, () -> Runtime.getRuntime().halt(0));
+	}
+
+	private static void world() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings s = new LevelSettings("TOAD_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

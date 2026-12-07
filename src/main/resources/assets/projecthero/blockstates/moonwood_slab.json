@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "projecthero:block/moonwood_slab"
+    },
+    "type=top": {
+      "model": "projecthero:block/moonwood_slab_top"
+    },
+    "type=double": {
+      "model": "projecthero:block/moonwood_planks"
+    }
+  }
+}
