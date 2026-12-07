@@ -25,25 +25,18 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Act 1</b> the sad larva floating at his shoulder: ears and antennae drooping and flicking, hearts swinging.</li>
  *   <li><b>Act 2</b> the little machine beside his head: pods bobbing, spine swaying, pincers that snap when it fires.</li>
  *   <li><b>Act 3</b> the crested walker hanging in the air beside him: claws rake forward when it fires.</li>
- *   <li><b>Act 4</b> the giant behind him: the skirt of plates sways in waves; it steps up and drives its fist forward.</li>
+ *   <li><b>Act 4</b> is {@link Act4Render}.</li>
  * </ul>
  * Mandom is not drawn here ({@link MandomLayer}). Not entities: each frame placed from the user's interpolated position and the
  * synced state, like {@code StandRender}.
  */
 public final class SmallStandRender {
-	/** Blocks per model px. The user's sizes: 6, 9 and 12 pixels (0.375, 0.5625, 0.75 blocks), and Act 4 as tall as a player (1.8). */
-	private static final float[] SCALE = { 0.375f / 45.44f, 0.5625f / 44.09f, 0.75f / 55.83f, 1.8f / 27.38f };
+	/** Blocks per model px. The user's sizes: 6, 9 and 12 pixels (0.375, 0.5625, 0.75 blocks). */
+	private static final float[] SCALE = { 0.375f / 45.44f, 0.5625f / 44.09f, 0.75f / 55.83f };
 	/** The figure's middle (model px): what is placed and what it spins about. */
-	private static final float[] MIDDLE = { 16f, 16f, 27f, 13.7f };
-	private static final float[] LINE = { 0.17f, 0.17f, 0.2f, 0f };
+	private static final float[] MIDDLE = { 16f, 16f, 27f };
+	private static final float[] LINE = { 0.17f, 0.17f, 0.2f };
 	private static final float FIRE_TICKS = 14f;
-
-	/** Act 4 steps and flies between its places: where it is now, and when that was drawn. */
-	private static final java.util.Map<Integer, double[]> GIANT = new java.util.concurrent.ConcurrentHashMap<>();
-
-	static void reset() {
-		GIANT.clear();
-	}
 
 	private SmallStandRender() {
 	}
@@ -61,7 +54,7 @@ public final class SmallStandRender {
 			s = StandSwing.overlay(p, s, p.level().getGameTime());
 		}
 		float age = p.level().getGameTime() - s.animStart + partial;
-		float appear = 1f, scene = Tusk.awakenAge(p, partial);
+		float appear = 1f, grow = TuskWormhole.whole(p, partial), scene = Tusk.awakenAge(p, partial); // (grow: Wormhole Travel, in and out with him)
 		if (scene >= 0f) {
 			appear = 1f; // the awakening (TuskAwakening) says where it is
 		} else if (s.animId == StandState.ANIM_SUMMON && age >= 0f && age < StandConfig.SUMMON_ANIM_TICKS) {
@@ -72,10 +65,6 @@ public final class SmallStandRender {
 			}
 			appear = 1f - Mth.clamp(age / StandConfig.SUMMON_ANIM_TICKS, 0f, 0.95f);
 		}
-		appear *= TuskWormhole.whole(p, partial); // Wormhole Travel: in and out with him
-		if (appear < 0.03f) {
-			return;
-		}
 		int act = Mth.clamp(s.tuskAct, 1, 4);
 		float evolve = Tusk.evolveAge(p, partial);
 		if (evolve >= 0f && look.evolveFrom() > 0) {
@@ -84,11 +73,19 @@ public final class SmallStandRender {
 			if (evolve < half) {
 				act = Mth.clamp(look.evolveFrom(), 1, 4);
 				float x = Mth.clamp((evolve - half + 22f) / 22f, 0f, 1f);
-				appear = 1f - x * x * 0.97f;
+				grow = 1f - x * x * 0.97f;
 			} else {
 				float x = Mth.clamp((evolve - half) / 16f, 0f, 1f), o = x - 1f;
-				appear = Math.max(0.03f, 1f + 2.7f * o * o * o + 1.7f * o * o);
+				grow = Math.max(0.03f, 1f + 2.7f * o * o * o + 1.7f * o * o);
 			}
+		}
+		if (act == 4) {
+			Act4Render.render(pose, buffers, p, s, partial, age, grow, cam);
+			return;
+		}
+		appear *= grow;
+		if (appear < 0.03f) {
+			return;
 		}
 		StandMesh mesh = StandMesh.get("tusk_act" + act);
 		if (mesh == null) {
@@ -97,27 +94,6 @@ public final class SmallStandRender {
 		boolean firstPerson = (scene < 0f || TuskAwakening.pov(scene)) && p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
 		float t = (p.level().getGameTime() % 72000L) + partial;
 		float fire = s.animId == StandState.ANIM_FLICK && age >= 0f && age < FIRE_TICKS ? strike(age / FIRE_TICKS) : 0f;
-		// Act 4's fists: right, left, and how far one swings up
-		float right4 = 0f, left4 = 0f, up4 = 0f;
-		boolean beating = act == 4 && look.beat() >= 0 && mc.level != null && mc.level.getEntity(look.beat()) != null;
-		if (act == 4) {
-			if (beating || s.rushing) {
-				right4 = 0.5f + 0.5f * Mth.sin(t * 2.7f);
-				left4 = 1f - right4;
-				fire = 1f;
-			} else if (age >= 0f) {
-				switch (s.animId) {
-					case StandState.ANIM_PUNCH_R -> right4 = age < 9f ? strike(age / 9f) : 0f;
-					case StandState.ANIM_PUNCH_L -> left4 = age < 9f ? strike(age / 9f) : 0f;
-					case StandState.ANIM_PUNCH_HEAVY, StandState.ANIM_RUSH_FINISH -> right4 = age < 16f ? strike(age / 16f) : 0f;
-					case StandState.ANIM_UPPERCUT -> up4 = age < 18f ? strike(age / 18f) : 0f;
-					case StandState.ANIM_FLICK -> right4 = 0f;
-					default -> {
-					}
-				}
-				fire = Math.max(up4, Math.max(right4, left4));
-			}
-		}
 
 		// ---- where it is
 		Vec3 at = p.getPosition(partial);
@@ -126,7 +102,7 @@ public final class SmallStandRender {
 		boolean low = p.getPose() == Pose.SWIMMING && !p.isInWater();
 		double saddle = p.isPassenger() ? 0.35 : 0.0;
 		float bob = Mth.sin(t * 0.10f);
-		Vec3 fwd = dir(firstPerson || act == 4 && fire > 0f ? headYaw : bodyYaw);
+		Vec3 fwd = dir(firstPerson ? headYaw : bodyYaw);
 		Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
 		double ahead, side, up;
 		switch (act) {
@@ -140,83 +116,41 @@ public final class SmallStandRender {
 				side = firstPerson ? 0.95 : 0.66;
 				up = (firstPerson ? p.getEyeHeight() + 0.28 : low ? 0.85 : 1.55 + saddle) + bob * 0.04;
 			}
-			case 3 -> {
+			default -> {
 				ahead = firstPerson ? 1.8 : -0.2;
 				side = firstPerson ? 1.2 : 0.8;
 				up = (firstPerson ? p.getEyeHeight() + 0.28 : low ? 0.75 : 1.3 + saddle * 1.5) + bob * 0.05;
 			}
-			default -> {
-				float step = Mth.clamp(fire * 1.6f, 0f, 1f);
-				ahead = Mth.lerp(step, -0.75f, firstPerson ? 1.9f : 1.0f);
-				side = Mth.lerp(step, 0.85f, firstPerson ? 0.75f : 0.45f);
-				up = MIDDLE[3] * SCALE[3] + (p.isPassenger() ? 0.6 : 0.06) + bob * 0.03;
-			}
 		}
-		if (act < 4) {
-			ahead += fire * 0.22;
-		}
+		ahead += fire * 0.22;
 		Vec3 pos = at.add(fwd.scale(ahead)).add(right.scale(side)).add(0, up, 0);
 		float yaw = headYaw + (act <= 2 ? Mth.sin(t * 0.045f) * 16f * (1f - fire) : 0f);
-		if (firstPerson && act < 4) {
+		if (firstPerson) {
 			yaw -= 85f * (1f - fire); // idle it looks across the view, its face in profile; it turns ahead to fire
 		}
 
-		if (act == 4) {
-			if (beating) {
-				net.minecraft.world.entity.Entity v = mc.level.getEntity(look.beat());
-				Vec3 c = v.getPosition(partial), away = at.subtract(c);
-				away = new Vec3(away.x, 0, away.z);
-				away = away.lengthSqr() < 1.0e-4 ? fwd.scale(-1) : away.normalize();
-				pos = c.add(away.scale(0.7 + v.getBbWidth() * 0.5)).add(away.z * 0.25, MIDDLE[3] * SCALE[3] + 0.06, -away.x * 0.25);
-				yaw = (float) (Mth.atan2(away.x, -away.z) * Mth.RAD_TO_DEG);
-			}
-			double[] g = GIANT.computeIfAbsent(p.getId(), k -> new double[] { Double.NaN, 0, 0, 0 });
-			double dt = t - g[3];
-			Vec3 rel = pos.subtract(at);
-			if (Double.isNaN(g[0]) || dt < 0 || dt > 10) {
-				g[0] = rel.x;
-				g[1] = rel.y;
-				g[2] = rel.z;
-			} else {
-				double k = 1 - Math.exp(-dt * 0.55);
-				g[0] += (rel.x - g[0]) * k;
-				g[1] += (rel.y - g[1]) * k;
-				g[2] += (rel.z - g[2]) * k;
-			}
-			g[3] = t;
-			pos = at.add(g[0], g[1], g[2]);
-			right = new Vec3(right4, left4, up4);
-		}
 		if (scene >= 0f) {
 			TuskAwakening.render(pose, buffers, p, scene, partial, pos, yaw, cam);
 			return;
 		}
-		draw(pose, buffers, p, mesh, act, pos, yaw, t, fire, appear, cam, act == 4 ? right : null);
+		draw(pose, buffers, p, mesh, act, pos, yaw, t, fire, appear, cam);
 	}
 
 	/** One Act, posed for time {@code t} and strike {@code fire}, its middle at {@code pos}. */
 	public static void draw(PoseStack pose, MultiBufferSource buffers, Player p, StandMesh mesh, int act, Vec3 pos, float yaw, float t, float fire,
 			float appear, Vec3 cam) {
-		draw(pose, buffers, p, mesh, act, pos, yaw, t, fire, appear, cam, null);
-	}
-
-	/** One Act, posed for time {@code t} and strike {@code fire}, its middle at {@code pos}; Act 4's fists (right, left, uppercut) apart. */
-	private static void draw(PoseStack pose, MultiBufferSource buffers, Player p, StandMesh mesh, int act, Vec3 pos, float yaw, float t, float fire,
-			float appear, Vec3 cam, Vec3 fists) {
 		mesh.reset();
 		switch (act) {
 			case 1 -> act1(mesh, t, fire);
 			case 2 -> act2(mesh, t, fire);
-			case 3 -> act3(mesh, t, fire);
-			default -> act4(mesh, t, fists == null ? fire : (float) fists.x, fists == null ? 0f : (float) fists.y, fists == null ? 0f : (float) fists.z);
+			default -> act3(mesh, t, fire);
 		}
-		int packed = LevelRenderer.getLightColor(p.level(), BlockPos.containing(pos));
-		int light = LightTexture.pack(Math.max(LightTexture.block(packed), 8), LightTexture.sky(packed));
+		int light = light(p, pos);
 		float scale = SCALE[act - 1] * appear;
 		pose.pushPose();
 		pose.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
 		pose.mulPose(Axis.YP.rotationDegrees(-yaw - (1f - appear) * 360f)); // it spins out of nothing, like everything Tusk does
-		pose.mulPose(Axis.XP.rotation(fire * (act == 4 ? 0.16f : 0.10f)));
+		pose.mulPose(Axis.XP.rotation(fire * 0.10f));
 		pose.scale(scale, scale, scale);
 		pose.translate(0f, -MIDDLE[act - 1], 0f);
 		mesh.render(pose, buffers, light, pos.distanceToSqr(cam) < 28 * 28 ? LINE[act - 1] : 0f);
@@ -287,34 +221,10 @@ public final class SmallStandRender {
 		}
 	}
 
-	private static void act4(StandMesh m, float t, float right, float left, float up) {
-		float fire = Math.max(up, Math.max(right, left));
-		float breath = wave(t, 0.07f, 0f);
-		m.bone("body").rot(breath * 0.012f - up * 0.18f, (left - right) * 0.34f - up * 0.25f, 0f);
-		m.bone("face").rot(wave(t, 0.05f, 1f) * 0.03f, wave(t, 0.04f, 0f) * 0.04f, 0f);
-		for (int i = 0; i < 2; i++) {
-			float s = i == 0 ? 1f : -1f;
-			String l = i == 0 ? "L" : "R";
-			boolean lead = i == 1;
-			float hit = lead ? right : left, lift = lead ? up : 0f; // this fist: driven forward, or swung up past the head
-			m.bone("pad" + l).rot(0f, 0f, s * (breath * 0.025f + (hit + lift) * 0.22f));
-			m.bone("arm" + l).rot(wave(t, 0.06f, i * 0.8f) * 0.04f - hit * 1.42f - lift * 2.5f + (fire - hit - lift) * 0.25f, 0f,
-					s * (0.03f + breath * 0.02f - hit * 0.16f - lift * 0.1f));
-			m.bone("fore" + l).rot(-0.12f + wave(t, 0.06f, 0.7f + i) * 0.04f + hit * 0.14f - lift * 0.25f - (fire - hit - lift) * 0.95f, 0f, 0f);
-			m.bone("hand" + l).rot(wave(t, 0.08f, i * 1.5f) * 0.06f, 0f, 0f);
-			m.bone("leg" + l).rot(fire * (lead ? 0.06f : -0.10f), 0f, 0f);
-			m.bone("shin" + l).rot(fire * 0.10f, 0f, 0f);
-		}
-		// the strings of plates: a slow wave running round and down the skirt, thrown back when it strikes
-		for (int i = 0; i < 16; i++) {
-			float a = (i + 0.5f) / 16f * Mth.TWO_PI;
-			for (int k = 0; k < 3; k++) {
-				float out = wave(t, 0.09f, a * 2f - k * 0.9f) * (0.025f + k * 0.03f) + 0.015f;
-				float back = -fire * (0.10f + k * 0.09f);
-				// outward swing about the ring's tangent, plus a common push backwards
-				m.bone("sk" + i + "_" + k).rot(-Mth.cos(a) * out - back, 0f, Mth.sin(a) * out + wave(t, 0.07f, k * 0.8f) * 0.015f);
-			}
-		}
+	/** Always a little lit: a Stand shows in the dark. */
+	static int light(Player p, Vec3 at) {
+		int packed = LevelRenderer.getLightColor(p.level(), BlockPos.containing(at));
+		return LightTexture.pack(Math.max(LightTexture.block(packed), 8), LightTexture.sky(packed));
 	}
 
 	private static Vec3 dir(float yawDeg) {

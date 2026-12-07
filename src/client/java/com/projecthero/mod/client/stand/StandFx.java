@@ -50,9 +50,14 @@ public final class StandFx {
 			case StandFxPayload.ROAD_ROLLER -> Math.max(4, (int) p.size()) + 6;
 			case StandFxPayload.CLOCK -> 22;
 			case StandFxPayload.WORMHOLE -> 16;
-			case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL, StandFxPayload.GROUND_SLASH -> TuskFx.life(p.kind());
+			case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL, StandFxPayload.GROUND_SLASH, StandFxPayload.RIPPER, StandFxPayload.WHIRL,
+					StandFxPayload.TEAR, StandFxPayload.FIST_HOLE, StandFxPayload.GOLDEN_HIT -> TuskFx.life(p.kind());
 			default -> 26;
 		};
+		boolean grab = p.kind() == StandFxPayload.TEAR && p.size() > 1.2f;
+		if (p.kind() == StandFxPayload.FIST_HOLE || grab) {
+			Act4Render.hole(new Vec3(p.x(), p.y(), p.z()), new Vec3(p.dx(), p.dy(), p.dz()), grab || p.size() < 0.5f, grab, mc.level.getGameTime());
+		}
 		if (ACTIVE.size() > 96) {
 			ACTIVE.remove(0);
 		}
@@ -161,7 +166,8 @@ public final class StandFx {
 					ring(vc, m, f.at, n, s * 0.9f * a, 0.12f, GOLD, a);
 					ring(vc, m, f.at, n, s * 0.55f * a, 0.05f, PINK, a * 0.8f);
 				}
-				case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL, StandFxPayload.GROUND_SLASH -> TuskFx.draw(vc, m, f.kind, f.at, f.dir, f.size, t, f.spin, cam);
+				case StandFxPayload.NAIL_HIT, StandFxPayload.NAIL_SLASH, StandFxPayload.SPIRAL, StandFxPayload.GROUND_SLASH, StandFxPayload.RIPPER, StandFxPayload.WHIRL,
+						StandFxPayload.TEAR, StandFxPayload.FIST_HOLE, StandFxPayload.GOLDEN_HIT -> TuskFx.draw(vc, m, f.kind, f.at, f.dir, f.size, t, f.spin, cam);
 				default -> {
 				}
 			}

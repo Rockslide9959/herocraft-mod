@@ -3125,7 +3125,7 @@ public final class HeroPackGuide {
 			String[] own = switch (st.id()) {
 				case "star_platinum" -> new String[] { "stats", "summon", "time_stop", "menu" };
 				case "the_world" -> new String[] { "time_stop" };
-				case "tusk" -> new String[] { "acts", "crippled", "travel" };
+				case "tusk" -> new String[] { "acts", "crippled", "spin", "travel" };
 				default -> new String[] { "rewind" };
 			};
 			for (String e : own) {

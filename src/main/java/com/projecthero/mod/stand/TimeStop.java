@@ -70,7 +70,7 @@ public final class TimeStop {
 	/** A projectile the caster lets go of travels this many ticks before it stops in the air. */
 	public static final int PROJECTILE_FREE_TICKS = 3;
 	/** v0.18.2: a Tusk Act 4 user moves freely for this long in someone else's stop. */
-	public static final int TUSK_GRACE = 40;
+	public static final int TUSK_GRACE = 80;
 
 	/**
 	 * v0.18.2: how one Stand stops time. Star Platinum's runs on its Stamina (10 a second, up to 10 s) and flies; The World's is
@@ -263,7 +263,7 @@ public final class TimeStop {
 		if (Stands.isStandUser(p) && movesInStoppedTime(Stands.type(p))) {
 			return Mobility.FREE; // v0.18.2: The World users too
 		}
-		// v0.18.2: Tusk Act 4 spins on into the first two seconds of someone else's stopped time (canon: it reached Valentine anywhere)
+		// v0.18.2: Tusk Act 4 spins on into the first four seconds of someone else's stopped time (canon: it reached Valentine anywhere)
 		if (Stands.isStandUser(p) && Stands.type(p) == StandType.TUSK && Stands.state(p).tuskAct >= 4) {
 			Stop s = stopAt(p);
 			if (s != null && p.level().getGameTime() - s.start < TUSK_GRACE) {

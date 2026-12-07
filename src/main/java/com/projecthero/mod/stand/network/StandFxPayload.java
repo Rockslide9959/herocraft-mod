@@ -40,6 +40,16 @@ public record StandFxPayload(int kind, double x, double y, double z, double dx, 
 	public static final int SPIRAL = 12;
 	/** Ground Slash: one stretch of the slash running along the ground, from the point to {@code (dx, dy, dz)} further on. Sent to everyone. */
 	public static final int GROUND_SLASH = 13;
+	/** v0.18.2 Tusk Act 4's own, Stand users only. Golden Ripper: one stretch of the spiral tearing forward (size = blocks gone, +0.5 the later of two). */
+	public static final int RIPPER = 14;
+	/** Ten Spin: the victim is sent spinning (the point is its feet; size about half its height). */
+	public static final int WHIRL = 15;
+	/** Dimension Tear: space ripped open, facing {@code (dx, dy, dz)} (+0.5: his arm reaches out of it). */
+	public static final int TEAR = 16;
+	/** Wormhole Barrage: a hole at the point with his fist coming out of it along {@code (dx, dy, dz)} (size 0 right, 1 left). */
+	public static final int FIST_HOLE = 17;
+	/** A blow with the golden spin in it: rings and the spiral thrown out along {@code (dx, dy, dz)}. */
+	public static final int GOLDEN_HIT = 18;
 
 	public static final CustomPacketPayload.Type<StandFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("stand_fx"));
 

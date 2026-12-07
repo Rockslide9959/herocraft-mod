@@ -39,6 +39,8 @@ public record TuskLook(boolean out, int act, int shot, long shotAt, int shots, b
 	public static final int SHOT_GROUND = 6;
 	/** Wormhole Travel: a nail into his own chest. */
 	public static final int SHOT_SELF = 7;
+	/** Ten-Nail Storm (Act 4): the nails circle him, then leave one by one. */
+	public static final int SHOT_STORM = 8;
 
 	public static final TuskLook NONE = new TuskLook(false, 0, 0, 0L, 0, false, 0, 0L, 0L, -1, 0L, 0, Vec3.ZERO, Vec3.ZERO, Direction.UP, Vec3.ZERO);
 

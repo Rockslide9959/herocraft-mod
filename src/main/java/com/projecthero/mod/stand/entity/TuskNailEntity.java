@@ -32,6 +32,8 @@ public class TuskNailEntity extends ThrowableProjectile {
 	public static final int RETURN = 5;
 	/** Only for show: from the hand into the wormhole in front of it. */
 	public static final int DECOY = 6;
+	/** Ten-Nail Storm: out of the ring round him. */
+	public static final int STORM = 7;
 
 	/** Act | style &lt;&lt; 4 | finger &lt;&lt; 8. */
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TuskNailEntity.class, EntityDataSerializers.INT);
@@ -42,6 +44,8 @@ public class TuskNailEntity extends ThrowableProjectile {
 	/** Damage this nail deals (set by whoever fires it). */
 	public float damage = 6f;
 	public int life = LIFE;
+	/** A Golden Spin nail fired from the saddle: the full beatdown. */
+	public boolean horse;
 	private int homing = -1;
 	private double turn;
 
@@ -72,7 +76,7 @@ public class TuskNailEntity extends ThrowableProjectile {
 
 	/** It left a hand (not a wormhole). */
 	public boolean fromHand() {
-		return style() != HOLE && style() != RETURN;
+		return style() != HOLE && style() != RETURN && style() != STORM;
 	}
 
 	/** Bends after {@code target}, {@code turn} of the way round each tick. */

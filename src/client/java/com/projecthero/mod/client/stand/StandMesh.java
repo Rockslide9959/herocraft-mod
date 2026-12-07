@@ -75,14 +75,17 @@ public final class StandMesh {
 	/** A plane in the space it is drawn in (a, b, c, d): whatever is behind it is left out. Null: all of it. */
 	public org.joml.Vector4f cut;
 
+	/** {@link #renderPart}: the bones drawn (null: all). */
+	private boolean[] only;
+
 	private final ResourceLocation texture;
-	/** How far the light is taken to come from all round (the normals lean up by this much): Act 1 stays one even pink, with no dark underside. */
+	/** How far the light is taken to come from all round (the normals lean up by this much): Acts 1 and 4 stay one even pink, with no dark underside. */
 	private final float soft;
 	private final Bone[] bones;
 	private final Map<String, Bone> byName = new HashMap<>();
 
 	private StandMesh(String name) throws IOException {
-		soft = name.equals("tusk_act1") ? 0.6f : 0f;
+		soft = name.equals("tusk_act1") || name.equals("tusk_act4") ? 0.6f : 0f;
 		texture = ProjectHeroMod.id("textures/entity/stand/" + name + ".png");
 		try (DataInputStream in = new DataInputStream(new BufferedInputStream(
 				Minecraft.getInstance().getResourceManager().open(ProjectHeroMod.id("stand_mesh/" + name + ".mesh"))))) {
@@ -146,9 +149,32 @@ public final class StandMesh {
 		return cut.x * p.x + cut.y * p.y + cut.z * p.z + cut.w < 0f;
 	}
 
+	/** The point (px, at rest) carried along by the named bone, in the space it was last drawn in. */
+	public Vector3f point(String name, float x, float y, float z) {
+		return bone(name).m.transformPosition(x, y, z, new Vector3f());
+	}
+
+	/** Draws only the named bone (one without a parent) and whatever hangs on it. */
+	public void renderPart(String name, PoseStack pose, MultiBufferSource buffers, int light) {
+		Bone top = bone(name);
+		only = new boolean[bones.length];
+		for (int i = 0; i < bones.length; i++) {
+			only[i] = bones[i] == top || bones[i].parent >= 0 && only[bones[i].parent];
+		}
+		try {
+			render(pose, buffers, light, 0f);
+		} finally {
+			only = null;
+		}
+	}
+
 	/** Draws it at {@code pose} (already scaled to px, y up). {@code line}: outline width in px, 0 for none. */
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, float line) {
-		for (Bone b : bones) {
+		for (int i = 0; i < bones.length; i++) {
+			Bone b = bones[i];
+			if (only != null && !only[i]) {
+				continue;
+			}
 			if (b.parent >= 0) {
 				b.m.set(bones[b.parent].m);
 				b.n.set(bones[b.parent].n);
@@ -162,7 +188,11 @@ public final class StandMesh {
 		Vector3f p = new Vector3f();
 		Vector3f n = new Vector3f();
 		VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-		for (Bone b : bones) {
+		for (int i = 0; i < bones.length; i++) {
+			if (only != null && !only[i]) {
+				continue;
+			}
+			Bone b = bones[i];
 			float[] v = b.v;
 			for (int o = 0; o < v.length; o += 8) {
 				if (o % 32 == 0 && behind(b, o, p)) {

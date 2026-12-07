@@ -293,12 +293,13 @@ public final class Tusk {
 		if (busy(p)) {
 			return;
 		}
+		if (Stands.state(p).tuskAct >= 4 && act4(p, slot, shift)) {
+			return;
+		}
 		switch (slot) {
 			case SLOT_1 -> {
 				if (shift) {
 					TuskMoves.volley(p);
-				} else if (Stands.state(p).tuskAct >= 4 && look(p).beat() < 0) {
-					StarPlatinum.rDown(p); // Act 4: a tap is a nail, holding it the ORA Barrage
 				} else {
 					TuskMoves.nailShot(p);
 				}
@@ -320,9 +321,7 @@ public final class Tusk {
 				}
 			}
 			case SLOT_4 -> {
-				if (shift) {
-					TuskMoves.goldenSpin(p);
-				} else {
+				if (!shift) {
 					TuskMoves.wormholeNails(p);
 				}
 			}
@@ -346,6 +345,46 @@ public final class Tusk {
 			default -> {
 			}
 		}
+	}
+
+	/** Act 4's own keys ({@link TuskAct4}), true if this was one; X, V and N are the same in every Act. */
+	private static boolean act4(ServerPlayer p, AbilitySlot slot, boolean shift) {
+		switch (slot) {
+			case SLOT_1 -> {
+				if (shift) {
+					TuskAct4.nailStorm(p);
+				} else if (look(p).beat() >= 0) {
+					TuskMoves.nailShot(p);
+				} else if (!TuskAct4.busy(p)) {
+					StarPlatinum.rDown(p); // a tap is a nail, holding it the ORA Barrage
+				}
+			}
+			case SLOT_2 -> {
+				if (shift) {
+					TuskAct4.goldenRipper(p);
+				} else {
+					TuskAct4.infinitePunch(p);
+				}
+			}
+			case SLOT_4 -> {
+				if (!shift) {
+					TuskAct4.wormholeBarrage(p);
+				} else if (!TuskAct4.busy(p)) {
+					TuskMoves.goldenSpin(p);
+				}
+			}
+			case SLOT_6 -> {
+				if (shift) {
+					TuskAct4.spinCounter(p);
+				} else {
+					TuskAct4.dimensionTear(p);
+				}
+			}
+			default -> {
+				return slot == AbilitySlot.SLOT_3 && shift && TuskAct4.busy(p); // not into a wormhole in the middle of a blow
+			}
+		}
+		return true;
 	}
 
 	/** Both hands on the cup, evolving, or under the ground: no moves. */

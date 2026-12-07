@@ -38,10 +38,10 @@ public final class StandClips {
 	private static final float H = Mth.HALF_PI;
 
 	/** A keyframed clip: {@link #at} starts a key from the one before, the setters change it, {@link #snap} eases into it fast. */
-	private static final class Clip {
-		final float[] times = new float[16];
-		final float[][] keys = new float[16][];
-		final boolean[] snaps = new boolean[16];
+	static final class Clip {
+		final float[] times = new float[24];
+		final float[][] keys = new float[24][];
+		final boolean[] snaps = new boolean[24];
 		int count;
 
 		Clip(float[] start) {
@@ -354,7 +354,7 @@ public final class StandClips {
 		return m;
 	}
 
-	private static Clip mirror(Clip c) {
+	static Clip mirror(Clip c) {
 		Clip m = new Clip(mirrorPose(c.keys[0]));
 		for (int i = 1; i < c.count; i++) {
 			m.at(c.times[i], mirrorPose(c.keys[i]));
@@ -450,7 +450,7 @@ public final class StandClips {
 	}
 
 	/** The ORA Rush: both fists pistoning, each elbow folding and locking, the shoulders rolling behind them, the body driving in. */
-	private static void rushing(float t, float[] out) {
+	static void rushing(float t, float[] out) {
 		System.arraycopy(STANCE, 0, out, 0, N);
 		float ph = t * 2.4f;
 		float r = 0.5f + 0.5f * Mth.sin(ph), l = 0.5f + 0.5f * Mth.sin(ph + Mth.PI);
@@ -530,7 +530,7 @@ public final class StandClips {
 		out[AIM_L] = e;
 	}
 
-	private static void lerpTo(float[] out, int slot, float w, float... v) {
+	static void lerpTo(float[] out, int slot, float w, float... v) {
 		for (int i = 0; i < v.length; i++) {
 			out[slot + i] = Mth.lerp(w, out[slot + i], v[i]);
 		}

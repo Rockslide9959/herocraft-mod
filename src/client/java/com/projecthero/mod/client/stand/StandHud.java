@@ -143,7 +143,7 @@ public final class StandHud {
 			float frac = shown.isEmpty() ? 0f : Math.min(1f, cd / (float) Math.max(1, StandAbilityManager.maxCooldown(view, shown)));
 			float otherFrac = other.isEmpty() ? 0f
 					: Math.min(1f, Stands.cooldownRemaining(p, other) / (float) Math.max(1, StandAbilityManager.maxCooldown(view, other)));
-			boolean usable = !shown.isEmpty() && (type != StandType.TUSK || tuskUsable(p, shown));
+			boolean usable = !shown.isEmpty();
 			boolean humanoid = type == null || type.humanoid();
 			boolean active = !humanoid ? (type == StandType.MANDOM && slot == AbilitySlot.SLOT_1 && s.fanLeft > 0)
 					|| (type == StandType.TUSK && (slot == AbilitySlot.SLOT_5 && Tusk.teaAge(p, 0f) >= 0f || slot == AbilitySlot.SLOT_1 && s.rushing
@@ -157,12 +157,6 @@ public final class StandHud {
 					|| (slot == AbilitySlot.SLOT_6 && s.inhaleUntil > now);
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
 		}
-	}
-
-	/** Tusk: Golden Spin draws greyed off horseback. */
-	private static boolean tuskUsable(LocalPlayer p, String id) {
-		return !com.projecthero.mod.stand.StandMove.TUSK_GOLDEN_SPIN.equals(id)
-				|| p.getVehicle() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse;
 	}
 
 	private static String keyLabel(AbilitySlot slot) {

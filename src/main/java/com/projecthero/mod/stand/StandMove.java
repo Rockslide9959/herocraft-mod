@@ -55,6 +55,13 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 	public static final String NAIL_GLIDE = "nail_glide";
 	public static final String WORMHOLE_TRAVEL = "wormhole_travel";
 	public static final String TUSK_GOLDEN_SPIN = "tusk_golden_spin";
+	// Act 4
+	public static final String NAIL_STORM = "nail_storm";
+	public static final String INFINITE_PUNCH = "infinite_punch";
+	public static final String GOLDEN_RIPPER = "golden_ripper";
+	public static final String WORMHOLE_BARRAGE = "wormhole_barrage";
+	public static final String DIMENSION_TEAR = "dimension_tear";
+	public static final String SPIN_COUNTER = "spin_counter";
 	public static final String SLOW_DANCER = "slow_dancer";
 	public static final String HERBAL_TEA = "herbal_tea";
 	// v0.18.2: Mandom
@@ -102,26 +109,33 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 		List<StandMove> m = new java.util.ArrayList<>();
 		String n = "_a" + a;
 		m.add(new StandMove(NAIL_SHOT, 1, false, TuskMoves.NAIL_COOLDOWN[a], 0f, false, NAIL_SHOT + n));
-		if (a >= 4) {
+		if (a >= 4) { // Act 4 fights with Tusk's fists and Spin (TuskAct4)
 			m.add(new StandMove(ORA_BARRAGE, 1, false, StandConfig.BARRAGE_COOLDOWN, StandConfig.BARRAGE_STAMINA_PER_SECOND, true, "tusk_barrage"));
+			m.add(new StandMove(NAIL_STORM, 1, true, TuskAct4.STORM_COOLDOWN, TuskAct4.STORM_COST, false));
+			m.add(new StandMove(INFINITE_PUNCH, 2, false, TuskAct4.INFINITE_COOLDOWN, TuskAct4.INFINITE_COST, false));
+			m.add(new StandMove(GOLDEN_RIPPER, 2, true, TuskAct4.RIPPER_COOLDOWN, TuskAct4.RIPPER_COST, false));
+		} else {
+			m.add(new StandMove(NAIL_VOLLEY, 1, true, TuskMoves.VOLLEY_COOLDOWN[a], TuskMoves.VOLLEY_COST, false, NAIL_VOLLEY + n));
+			m.add(new StandMove(NAIL_SLASH, 2, false, TuskMoves.SLASH_COOLDOWN[a], TuskMoves.SLASH_COST, false, NAIL_SLASH + n));
+			m.add(new StandMove(FOCUSED_NAIL, 2, true, TuskMoves.FOCUS_COOLDOWN[a], TuskMoves.FOCUS_COST, false, FOCUSED_NAIL + n));
 		}
-		m.add(new StandMove(NAIL_VOLLEY, 1, true, TuskMoves.VOLLEY_COOLDOWN[a], TuskMoves.VOLLEY_COST, false, NAIL_VOLLEY + n));
-		m.add(new StandMove(NAIL_SLASH, 2, false, TuskMoves.SLASH_COOLDOWN[a], TuskMoves.SLASH_COST, false, NAIL_SLASH + n));
-		m.add(new StandMove(FOCUSED_NAIL, 2, true, TuskMoves.FOCUS_COOLDOWN[a], TuskMoves.FOCUS_COST, false, FOCUSED_NAIL + n));
 		m.add(new StandMove(TUSK_LEAP, 3, false, Tusk.LEAP_COOLDOWN, Tusk.LEAP_COST, false));
 		m.add(new StandMove(NAIL_GLIDE, 3, false, Tusk.GLIDE_COOLDOWN, Tusk.GLIDE_COST[a], true, NAIL_GLIDE + n));
 		if (a >= 3) {
 			m.add(new StandMove(WORMHOLE_TRAVEL, 3, true, TuskMoves.TRAVEL_COOLDOWN[a], TuskMoves.TRAVEL_COST, false, WORMHOLE_TRAVEL + n));
 		}
-		if (a >= 2) {
-			m.add(new StandMove(WORMHOLE_NAILS, 4, false, TuskMoves.RETURN_COOLDOWN[a], TuskMoves.RETURN_COST, false, WORMHOLE_NAILS + n));
-		}
 		if (a >= 4) {
+			m.add(new StandMove(WORMHOLE_BARRAGE, 4, false, TuskAct4.HOLES_COOLDOWN, TuskAct4.HOLES_COST, false));
 			m.add(new StandMove(TUSK_GOLDEN_SPIN, 4, true, TuskMoves.SPIN_COOLDOWN, TuskMoves.SPIN_COST, false));
+		} else if (a >= 2) {
+			m.add(new StandMove(WORMHOLE_NAILS, 4, false, TuskMoves.RETURN_COOLDOWN[a], TuskMoves.RETURN_COST, false, WORMHOLE_NAILS + n));
 		}
 		m.add(new StandMove(SLOW_DANCER, 5, false, Tusk.HORSE_COOLDOWN, 0f, false));
 		m.add(new StandMove(HERBAL_TEA, 5, true, Tusk.TEA_COOLDOWN, Tusk.TEA_COST, false));
-		if (a >= 3) {
+		if (a >= 4) {
+			m.add(new StandMove(DIMENSION_TEAR, 6, false, TuskAct4.TEAR_COOLDOWN, TuskAct4.TEAR_COST, false));
+			m.add(new StandMove(SPIN_COUNTER, 6, true, TuskAct4.COUNTER_COOLDOWN, TuskAct4.COUNTER_COST, false));
+		} else if (a == 3) {
 			m.add(new StandMove(WORMHOLE_UPPERCUT, 6, false, TuskMoves.UPPERCUT_COOLDOWN[a], TuskMoves.UPPERCUT_COST, false, WORMHOLE_UPPERCUT + n));
 		}
 		return List.copyOf(m);

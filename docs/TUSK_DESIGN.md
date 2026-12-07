@@ -19,24 +19,44 @@ the look of the nails.
 - **What hits him is the lying body** (`TuskBody`): 0.6 wide, 0.6 high, 1.8 long, turned with him, plus the raised head (to 1.0).
   `TuskBodyBoxMixin` hands out a `TuskBody.Box`: its fields are the small box (blocks read those), its `intersects / contains / clip /
   distanceToSqr` also test the body (arrows, melee, areas). One entity, so nothing counts twice. F3+B draws it in green.
-- **Act 4** stands: normal height, walks, jumps, no sprint. He can move for the first 2 s of someone else's time stop.
+- **Act 4** stands: normal height, walks, jumps, no sprint. He can move for the first 4 s of someone else's time stop.
 - Any horse he rides runs 50% faster. Slow Dancer is Minecraft's own white horse, no markings (the user: no coat of our own). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
 
-## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; the user set the nails' damage per Act (7/5 in Act 1, 12/10/9 from Act 2 on); every other move keeps its damage, Acts add moves and cooldowns)
-| Key | Act 1 | Act 2 | Act 3 | Act 4 |
-|---|---|---|---|---|
-| Left click | - | - | - | Tusk's fists, 8 |
-| R | nail 7, 0.3 s | golden nail 12 | 12, 0.25 s | tap 12; hold: ORA Barrage (8 a hit, 5 s at most) |
-| Shift+R (8 St) | 5 nails x 5, one after the other at the live aim, 4 s | they curve, x 10, 3.5 s | out of holes round the target, x 10, 3 s | x 10, 3 s |
-| G (6 St) | Nail Slash 12 + 1 s stun, 4 s | 12 + knockdown, 3.75 s | 12 + knockdown, 3.5 s | Heavy Punch 22, breaks guards, 3.5 s |
-| Shift+G (10 St) | Ground Slash 15, 20 blocks along the ground, ignores shields, no nails, 6 s | Golden Rectangle Nail 18, a chasing hole, 5.5 s | 18, 5 s | 18, 4.5 s |
-| X | Leap: 7 blocks, 4 St, 1 s, from the ground or water | same | same | same |
-| Hold X | Nail Glide 15 b/s, 6 St/s | 15, 5.5 | 15, 5 | 15, 4.5 |
-| Shift+X (15 St) | - | - | Wormhole Travel 100 blocks, 8 s | 100 blocks, 6 s |
-| Z (12 St) | - | Wormhole Nails: missed nails (max 5) come back, x 9, 5 s | + 2 free (5 in all), x 9, 4.5 s | same, 4 s |
-| C (14 St) | - | - | Wormhole Uppercut 16, 8 s | three punches x 2 + 10 (16 in all), 7 s |
-| Shift+Z | - | - | - | Golden Spin, riding only: nail 10, 3 every 5 ticks for 6 s through armour, last blow 28. 30 St, 40 s |
-| V / Shift+V | Slow Dancer (10 s) / Herbal Tea (20 St, 20 s) | same | same | same |
+## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; the user set the nails' damage per Act (7/5 in Act 1, 12/10/9 from Act 2 on); every other move keeps its damage; Act 4 has its own moveset, below)
+| Key | Act 1 | Act 2 | Act 3 |
+|---|---|---|---|
+| R | nail 7, 0.3 s | golden nail 12 | 12, 0.25 s |
+| Shift+R (8 St) | 5 nails x 5, one after the other at the live aim, 4 s | they curve, x 10, 3.5 s | out of holes round the target, x 10, 3 s |
+| G (6 St) | Nail Slash 12 + 1 s stun, 4 s | 12 + knockdown, 3.75 s | 12 + knockdown, 3.5 s |
+| Shift+G (10 St) | Ground Slash 15, 20 blocks along the ground, ignores shields, no nails, 6 s | Golden Rectangle Nail 18, a chasing hole, 5.5 s | 18, 5 s |
+| X | Leap: 7 blocks, 4 St, 1 s, from the ground or water | same | same |
+| Hold X | Nail Glide 15 b/s, 6 St/s | 15, 5.5 | 15, 5 |
+| Shift+X (15 St) | - | - | Wormhole Travel 100 blocks, 8 s |
+| Z (12 St) | - | Wormhole Nails: missed nails (max 5) come back, x 9, 5 s | + 2 free (5 in all), x 9, 4.5 s |
+| C (14 St) | - | - | Wormhole Uppercut 16, 8 s |
+| V / Shift+V | Slow Dancer (10 s) / Herbal Tea (20 St, 20 s) | same | same |
+
+### Act 4 (`TuskAct4`; the user: "tusk act 4 needs a better moveset")
+| Key | Move |
+|---|---|
+| Left click | Tusk's fists, 8, +1 Spin (only a charged swing, 70%+) |
+| R / hold R | nail 12, +1 Spin, 0.25 s / ORA Barrage 8 a hit, +1 Spin each, 5 s at most, the last punch launches |
+| Shift+R | Ten-Nail Storm: every nail circles him, then one every 3 ticks at the live aim, x 6. 12 St, 8 s |
+| G | Infinite Punch 22, breaks guards, uses up the Spin for +2 each (42 at most). 8 St, 5 s |
+| Shift+G | Golden Ripper: 30 blocks over the ground at 2 a tick, 20, through walls and shields, no block damage. 14 St, 8 s |
+| X / hold X / Shift+X | Leap / Nail Glide 15 b/s, 4.5 St/s / Wormhole Travel 100 blocks, 6 s |
+| Z | Wormhole Barrage: 6 fists out of holes round a target up to 40 blocks off, x 5, the last one launches. 16 St, 9 s |
+| Shift+Z | Golden Spin. Horse: nail 10, 3 every 5 ticks for 6 s through armour, last blow 28. On foot: 3 s, last blow 14. 30 St, 40 s |
+| C | Dimension Tear: drags a target up to 30 blocks off to a safe spot in front of him, 16. Bosses, frozen targets and no safe spot: damage only. 14 St, 10 s |
+| Shift+C | Spin Counter: 1 s; a hit with a living attacker behind it does nothing and spins them. Not for void, /kill or anything past a shield. 12 St, 12 s |
+| V / Shift+V | same |
+
+**Spin** (`TuskSpin`, a synced attachment, never saved): up to 10. At 10 the victim spins for 2 s (`TuskWhirlMixin` turns any renderer; bosses are slowed) and
+keeps the count for the Infinite Punch. Fades 1 every half second after 6 s without a hit. After a spin: no new one for 4 s (mobs) or 10 s (players).
+
+**His animation** (`TuskClips`, `Act4Render`): Star Platinum's system (keyframes, a pose that chases the wanted one, out in front to strike, back beside him)
+on the blocky mesh. `clearanceProblems()` (a gametest) checks that no arm goes through him. The dress is simulated from his own movement. Preview:
+`scratchpad/stands_v0182/tusk_models/pose_act4.js` (the same sums as the renderer).
 
 **Missed nails:** a nail flies about 130 blocks (was 66), counts as missed from its 6th tick in the air (Z needn't wait for it to stop), and for 15 s
 (was 8) after it hits a block, runs out or reaches the edge of the ticking world.

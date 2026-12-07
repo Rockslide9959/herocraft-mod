@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.miraculous.viperion.ViperionRender;
 import com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType;
 import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskClips;
 import com.projecthero.mod.stand.TuskMoves;
 import com.projecthero.mod.stand.data.TuskLook;
 
@@ -79,6 +80,9 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		if (l.shot() == TuskLook.SHOT_GROUND || l.shot() == TuskLook.SHOT_SELF) {
 			return l.shot() == TuskLook.SHOT_SELF ? com.projecthero.mod.stand.TuskTravel.SHOT : TuskMoves.GROUND_CHARGE;
 		}
+		if (l.shot() == TuskLook.SHOT_STORM) {
+			return TuskClips.STORM_UP + i * TuskClips.STORM_GAP;
+		}
 		return l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN ? TuskMoves.FOCUS_CHARGE : TuskMoves.RAISE + i * TuskMoves.FINGER_GAP;
 	}
 
@@ -96,7 +100,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		h.at = now;
 		float age = age(p, partial);
 		TuskLook l = Tusk.look(p);
-		boolean raised = age >= 0f && age < ends(l) && l.sunkAt() == 0L;
+		boolean raised = age >= (l.shot() == TuskLook.SHOT_STORM ? TuskClips.STORM_UP - 3f : 0f) && age < ends(l) && l.sunkAt() == 0L;
 		h.up = raised ? Math.min(1f, h.up + dt / 2f) : Math.max(0f, h.up - dt / 5f);
 		h.glide = l.gliding() ? Math.min(1f, h.glide + dt / 4f) : Math.max(0f, h.glide - dt / 5f);
 		return h;
@@ -255,7 +259,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		VertexConsumer vc = buffers.getBuffer(OmnitrixFxRenderType.FLAT);
 		boolean heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN;
 		for (int i = 0; i < 5 && up > 0.4f; i++) {
-			boolean loaded = age >= 0f && i < Math.max(1, l.shots()) && age < firesAt(l, i) || slash >= 0f && i < 4;
+			boolean loaded = age >= 0f && l.shot() != TuskLook.SHOT_STORM && i < Math.max(1, l.shots()) && age < firesAt(l, i) || slash >= 0f && i < 4;
 			if (loaded) {
 				TuskFx.spinningNail(vc, m, new Vec3(out[i].x, out[i].y + 0.1, out[i].z), new Vec3(0, 1, 0), eye, heavy ? 1.0f + age * 0.09f : 0.9f, time, l.act(), 1f);
 			}

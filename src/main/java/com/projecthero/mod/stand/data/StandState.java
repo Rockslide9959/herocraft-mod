@@ -42,6 +42,15 @@ public final class StandState {
 	public static final int ANIM_CHASE_THROW = 20;
 	/** v0.17.3: putting a held creature down gently. */
 	public static final int ANIM_PUT_DOWN = 21;
+	/** v0.18.2 Tusk Act 4's own moves ({@code TuskClips}; nothing on any other Stand). */
+	public static final int ANIM_TUSK_INFINITE = 22;
+	public static final int ANIM_TUSK_RIPPER = 23;
+	public static final int ANIM_TUSK_STORM = 24;
+	public static final int ANIM_TUSK_HOLES = 25;
+	public static final int ANIM_TUSK_TEAR = 26;
+	public static final int ANIM_TUSK_COUNTER = 27;
+	public static final int ANIM_TUSK_COUNTER_HIT = 28;
+	public static final int ANIM_TUSK_SPIN = 29;
 
 	/** The Stand's id ("" = not a Stand user). */
 	public String standId;

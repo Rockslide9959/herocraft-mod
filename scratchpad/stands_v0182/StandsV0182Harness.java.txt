@@ -1178,6 +1178,141 @@ public final class StandsV0182Harness {
 			}
 			at(t, () -> mc.options.renderDistance().set(4));
 		}
+		// ======================================================== round 9: Tusk Act 4's own moves, and him beside Star Platinum and The World
+		for (StandType st : new StandType[] { StandType.TUSK, StandType.STAR_PLATINUM, StandType.THE_WORLD }) {
+			String n = st == StandType.TUSK ? "" : st == StandType.STAR_PLATINUM ? "_sp" : "_tw";
+			if (!scenes.contains("r9_")) {
+				continue;
+			}
+			as(mc, t, st, 2500);
+			t += 20;
+			if (want("r9_idle" + n)) { // out, a look round, away
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.6, 1.8, 3.6), new Vec3(-0.45, 1.0, 0), false, false, 0f, null);
+				record(t + 14, "r9_idle" + n, 110);
+				at(t + 18, StandClient::pressH);
+				for (int i = 0; i < 12; i++) {
+					turn(mc, t + 52 + i, -5f * i, -2f * i);
+					turn(mc, t + 76 + i, -55f + 8f * i, -22f + 3f * i);
+				}
+				at(t + 108, StandClient::pressH);
+				t += 130;
+			}
+			if (want("r9_back" + n)) {
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, null, null, false, true, 8f, null);
+				record(t + 14, "r9_back" + n, 60);
+				t += 80;
+			}
+			if (want("r9_walk" + n)) {
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-3.4, 1.8, 1.8), new Vec3(-0.3, 1.0, -0.2), true, true, 0f, null);
+				record(t + 14, "r9_walk" + n, 90);
+				hold(mc.options.keyUp, t + 22, 36);
+				hold(mc.options.keyJump, t + 36, 2);
+				hold(mc.options.keyLeft, t + 62, 14);
+				hold(mc.options.keyRight, t + 78, 14);
+				t += 112;
+			}
+			for (int view = 0; view < 2; view++) {
+				boolean own = view == 1;
+				String q = n + (own ? "_fp" : "");
+				CameraType type = own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+				if (want("r9_combo" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.8, 2.2), own ? null : new Vec3(0, 1.1, 1.2), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 400, false));
+					record(t + 14, "r9_combo" + q, 80);
+					for (int i = 0; i < 5; i++) {
+						click(t + 18 + i * 11);
+					}
+					t += 100;
+				}
+				if (want("r9_rush" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4.4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1.4), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 400, false));
+					record(t + 14, "r9_rush" + q, 90);
+					hold(r, t + 18, 60);
+					t += 120;
+				}
+			}
+		}
+		if (scenes.contains("r9_")) {
+			as(mc, t, StandType.TUSK, 2500);
+			t += 20;
+			for (int view = 0; view < 2; view++) {
+				boolean own = view == 1;
+				String q = own ? "_fp" : "";
+				CameraType type = own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+				if (want("r9_punch" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4.2, 1.8, 2.4), own ? null : new Vec3(0, 1.1, 1.8), false, true, 4f, p -> zombie(p, base.add(0, 0, 3), 400, false));
+					record(t + 14, "r9_punch" + q, 100);
+					for (int i = 0; i < 10; i++) { // ten Spin, then the punch that uses it
+						at(t + 18 + i * 3, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(8)).forEach(e -> com.projecthero.mod.stand.TuskAct4.wind(p, e))));
+					}
+					hold(g, t + 84, 2);
+					t += 130;
+				}
+				if (want("r9_ripper" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-6, 3.4, 1), own ? null : new Vec3(0, 0.8, 5), false, true, 4f, p -> {
+						wall(p, base.add(0, 0, 7), 3, 3);
+						zombie(p, base.add(0, 0, 5), 400, false);
+						zombie(p, base.add(0, 0, 11), 400, false);
+					});
+					record(t + 14, "r9_ripper" + q, 70);
+					shiftPress(g, t + 20, 2);
+					t += 100;
+				}
+				if (want("r9_storm" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-3.4, 2.6, -2.6), own ? null : new Vec3(0, 1.1, 2), false, true, 4f, p -> {
+						zombie(p, base.add(-3, 0, 10), 400, false);
+						zombie(p, base.add(3, 0, 10), 400, false);
+					});
+					record(t + 14, "r9_storm" + q, 80);
+					shiftPress(r, t + 20, 2);
+					turn(mc, t + 30, 16f, 2f);
+					turn(mc, t + 49, -16f, 2f);
+					t += 110;
+				}
+				if (want("r9_holes" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-3.6, 2.4, 5), own ? null : new Vec3(0, 1.1, 8.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					record(t + 14, "r9_holes" + q, 70);
+					hold(z, t + 20, 2);
+					t += 100;
+				}
+				if (want("r9_holes_him") && !own) {
+					scene(mc, t, idx++, type, new Vec3(-3.4, 1.8, 2.6), new Vec3(0.1, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					record(t + 14, "r9_holes_him", 60);
+					hold(z, t + 20, 2);
+					t += 100;
+				}
+				if (want("r9_tear" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5.4, 2.6, 3), own ? null : new Vec3(0, 1.1, 4.2), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					record(t + 14, "r9_tear" + q, 60);
+					hold(c, t + 20, 2);
+					t += 90;
+				}
+				if (want("r9_counter" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 2.4), 400, false));
+					record(t + 14, "r9_counter" + q, 80);
+					shiftPress(c, t + 20, 2);
+					at(t + 34, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(8)).forEach(e -> {
+						e.swing(InteractionHand.MAIN_HAND);
+						p.hurt(p.damageSources().mobAttack(e), 4f);
+					})));
+					t += 110;
+				}
+				if (want("r9_spin" + q)) {
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.2, 3), own ? null : new Vec3(0, 1.1, 3.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 6), 400, false));
+					record(t + 14, "r9_spin" + q, 120);
+					shiftPress(z, t + 20, 2);
+					t += 150;
+				}
+				if (want("r9_ride" + q)) { // beside him in the saddle, then a punch
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.6, 3), own ? null : new Vec3(0, 1.6, 1), false, true, 10f, p -> zombie(p, base.add(0, 0, 4), 400, false));
+					horse(mc, t + 8);
+					record(t + 18, "r9_ride" + q, 60);
+					hold(g, t + 34, 2);
+					t += 90;
+					as(mc, t, StandType.TUSK, 2500);
+					t += 20;
+				}
+			}
+		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);
 		t += 30;

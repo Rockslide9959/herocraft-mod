@@ -1326,6 +1326,11 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskLook.NONE)
 					.syncWith(com.projecthero.mod.stand.data.TuskLook.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.2 Tusk Act 4: the Spin wound up on a creature ({@link com.projecthero.mod.stand.data.TuskSpin}). Synced to everyone; not saved. */
+	public static final AttachmentType<com.projecthero.mod.stand.data.TuskSpin> TUSK_SPIN = AttachmentRegistry.create(ProjectHeroMod.id("tusk_spin"),
+			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskSpin.NONE)
+					.syncWith(com.projecthero.mod.stand.data.TuskSpin.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	private ModAttachments() {
 	}
 

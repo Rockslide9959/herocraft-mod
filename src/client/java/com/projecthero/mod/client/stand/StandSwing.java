@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.stand.StandClips;
 import com.projecthero.mod.stand.Stands;
+import com.projecthero.mod.stand.TuskClips;
 import com.projecthero.mod.stand.data.StandState;
 
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -66,7 +67,8 @@ public final class StandSwing {
 		if (j == null || !p.getMainHandItem().isEmpty()) {
 			return s;
 		}
-		int len = StandClips.length(StandState.ANIM_PUNCH_R);
+		boolean tusk = Stands.type(p) == com.projecthero.mod.stand.StandType.TUSK; // (Act 4 has clips of his own)
+		float len = tusk ? TuskClips.length(StandState.ANIM_PUNCH_R) : StandClips.length(StandState.ANIM_PUNCH_R);
 		long age = now - j.at;
 		if (age < 0 || age >= len) {
 			return s;
@@ -76,7 +78,7 @@ public final class StandSwing {
 		}
 		boolean serverPunch = s.animId == StandState.ANIM_PUNCH_R || s.animId == StandState.ANIM_PUNCH_L;
 		float serverAge = now - s.animStart;
-		int serverLen = StandClips.length(s.animId);
+		float serverLen = tusk ? TuskClips.length(s.animId) : StandClips.length(s.animId);
 		boolean serverPlaying = serverLen > 0 && serverAge >= 0 && serverAge < serverLen && s.animId != StandState.ANIM_SUMMON;
 		if (serverPlaying && !(serverPunch && Math.abs(s.animStart - j.at) <= 3)) {
 			return s; // the server's own move (a heavy blow, a skill) wins

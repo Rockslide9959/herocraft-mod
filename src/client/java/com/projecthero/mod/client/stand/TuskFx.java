@@ -299,6 +299,25 @@ public final class TuskFx {
 	// ================================================================ server-sent hits (StandFx hands them over)
 
 	static int life(int kind) {
+		switch (kind) {
+			case StandFxPayload.RIPPER -> {
+				return 20;
+			}
+			case StandFxPayload.WHIRL -> {
+				return 24;
+			}
+			case StandFxPayload.TEAR -> {
+				return 18;
+			}
+			case StandFxPayload.FIST_HOLE -> {
+				return 10;
+			}
+			case StandFxPayload.GOLDEN_HIT -> {
+				return 14;
+			}
+			default -> {
+			}
+		}
 		return kind == StandFxPayload.NAIL_HIT ? 9 : kind == StandFxPayload.NAIL_SLASH ? 8 : kind == StandFxPayload.GROUND_SLASH ? 18 : 30;
 	}
 
@@ -335,6 +354,38 @@ public final class TuskFx {
 				}
 			}
 			case StandFxPayload.GROUND_SLASH -> groundSlash(vc, m, c, dir, Math.max(0f, t * life(kind) - (heavy ? 0.5f : 0f)), spin, eye);
+			case StandFxPayload.RIPPER -> ripper(vc, m, c, dir, Math.max(0f, t * life(kind) - (size - Mth.floor(size) > 0.25f ? 0.5f : 0f)), Mth.floor(size), eye);
+			case StandFxPayload.WHIRL -> {
+				// rings climbing off the victim, and the spiral opening under it
+				float a = Mth.sin(Math.min(1f, t * 1.1f) * Mth.PI), g = t * 9f;
+				Vec3 up = new Vec3(0, 1, 0);
+				goldenSpiral(vc, m, c.add(0, 0.05, 0), new Vec3(Math.cos(g), 0, Math.sin(g)), new Vec3(-Math.sin(g), 0, Math.cos(g)), eye, size * (0.8f + 0.6f * out), Math.min(1f, t * 3f), a);
+				for (int i = 0; i < 3; i++) {
+					float y = (t * 2.2f + i / 3f) % 1f;
+					ring(vc, m, c.add(0, y * size * 1.9, 0), up, size * (0.45f + 0.35f * y), 0.1f, i == 1 ? HOT : GOLD, a * (1f - y));
+				}
+			}
+			case StandFxPayload.TEAR -> tear(vc, m, c, n, t * life(kind), spin, eye);
+			case StandFxPayload.FIST_HOLE -> {
+				float a = Mth.clamp(t * 5f, 0f, 1f) * Mth.clamp((1f - t) * 3.5f, 0f, 1f);
+				disc(vc, m, c, n, 0.46f * a, 0x0A0612, a * 0.97f, a * 0.97f);
+				ring(vc, m, c, n, 0.52f * a, 0.14f, GOLD, a);
+				ring(vc, m, c.add(n.scale(0.01)), n, 0.42f * a, 0.05f, 0xFF7FC8, a * 0.8f);
+				swirl(vc, m, c, n, eye, 3, 0.85f * a, spin + t * 8f, GOLD, a * 0.8f);
+			}
+			case StandFxPayload.GOLDEN_HIT -> {
+				Vec3 face = eye.subtract(c).normalize();
+				if (c.distanceToSqr(eye) > 2.5) {
+					disc(vc, m, c, face, size * (0.3f + 0.6f * out), HOT, fade * fade * 0.8f, 0f);
+					Vec3[] f = plane(n);
+					float g = spin + t * 4f;
+					goldenSpiral(vc, m, c, f[0].scale(Math.cos(g)).add(f[1].scale(Math.sin(g))), f[0].scale(-Math.sin(g)).add(f[1].scale(Math.cos(g))), eye, size * (0.5f + 1.1f * out), Math.min(1f, t * 4f), fade);
+				}
+				swirl(vc, m, c, n, eye, 6, size * (0.5f + 1.7f * out), spin + out * 3.5f, GOLD, fade);
+				ring(vc, m, c, n, size * (0.3f + 2.2f * out), size * 0.16f * fade + 0.01f, WHITE, fade);
+				ring(vc, m, c.add(n.scale(size * 0.5 * out)), n, size * (0.2f + 1.4f * out), size * 0.1f * fade + 0.01f, GOLD, fade * 0.9f);
+				glint(vc, m, c, eye, size * 1.5f * fade, spin, GOLD, fade);
+			}
 			case StandFxPayload.SPIRAL -> {
 				if (c.distanceToSqr(eye) < 1.2) {
 					return;
@@ -405,6 +456,111 @@ public final class TuskFx {
 		}
 	}
 
+	/** One block of the Golden Ripper, {@code age} ticks after it passed: a drill of golden spin standing a man high, and the furrow it leaves. */
+	private static void ripper(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 step, float age, int gone, Vec3 eye) {
+		Vec3 up = new Vec3(0, 1, 0), along = step.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : step.normalize();
+		Vec3 flat = new Vec3(along.x, 0, along.z);
+		flat = flat.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : flat.normalize();
+		Vec3 side = new Vec3(-flat.z, 0, flat.x);
+		float cool = Mth.clamp(1f - (age - 5f) / 15f, 0f, 1f), near = Mth.clamp((float) c.distanceTo(eye) / 4f - 0.2f, 0.15f, 1f);
+		for (int k = 0; k < 3; k++) { // the furrow
+			Vec3 w = side.scale(k == 0 ? 0.55 : k == 1 ? 0.2 : 0.08), a = c.add(0, 0.02 + k * 0.006, 0), b = a.add(step);
+			int col = k == 0 ? GOLD : k == 1 ? HOT : 0x2A1404;
+			float al = cool * (k == 0 ? 0.45f : k == 1 ? 0.9f : 1f), edge = k == 0 ? 0f : al;
+			for (int s = -1; s <= 1; s += 2) {
+				v(vc, m, a, col, al);
+				v(vc, m, b, col, al);
+				v(vc, m, b.add(w.scale(s)), col, edge);
+				v(vc, m, a.add(w.scale(s)), col, edge);
+			}
+		}
+		// the drill: strands winding on from one block to the next, tallest just behind the front
+		float h = Mth.clamp(age / 1.2f, 0f, 1f) * Mth.clamp(1f - (age - 2.5f) / 6f, 0f, 1f);
+		if (h <= 0.02f) {
+			return;
+		}
+		double r = 1.05 * h * (0.5 + 0.5 * near);
+		for (int k = 0; k < 4; k++) {
+			List<Vec3> pts = new java.util.ArrayList<>();
+			for (int i = 0; i <= 8; i++) {
+				double x = i / 8.0, g = (gone + x) * 1.9 - age * 0.9 + k * Math.PI / 2;
+				pts.add(c.add(step.scale(x)).add(0, 1.0 * h, 0).add(up.scale(Math.cos(g) * r)).add(side.scale(Math.sin(g) * r * 0.8)));
+			}
+			ribbon(vc, m, pts, eye, 0.13f * h * near, 0.13f * h * near, GOLD, GOLD, 0.65f * h, 0.65f * h);
+			ribbon(vc, m, pts, eye, 0.045f * h * near, 0.045f * h * near, HOT, WHITE, h, h);
+		}
+		if (gone % 3 == 0 && near > 0.5f) { // the spiral itself, every third block, face on to where it goes
+			Vec3 mid = c.add(0, 1.0, 0);
+			float g = age * 0.8f;
+			goldenSpiral(vc, m, mid, side.scale(Math.cos(g)).add(up.scale(Math.sin(g))), side.scale(-Math.sin(g)).add(up.scale(Math.cos(g))), eye, 1.05f * h, 1f, h * 0.9f);
+		}
+		if (age < 4f) {
+			glint(vc, m, c.add(step.scale(0.5)).add(0, 0.3, 0), eye, 0.8f * (1f - age / 4f) * near, gone, GOLD, 1f - age / 4f);
+		}
+	}
+
+	/** Space torn open like cloth: a ragged upright slit, black inside, its edges gold and fraying, {@code age} ticks on (18 in all). */
+	private static void tear(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 n, float age, float spin, Vec3 eye) {
+		Vec3 up = new Vec3(0, 1, 0), side = new Vec3(-n.z, 0, n.x);
+		float open = Mth.clamp(age / 2f, 0f, 1f) * Mth.clamp((18f - age) / 4f, 0f, 1f), tall = Mth.clamp(age / 1.2f, 0f, 1f);
+		List<Vec3> l = new java.util.ArrayList<>(), r = new java.util.ArrayList<>();
+		for (int i = 0; i <= 12; i++) {
+			float y = i / 6f - 1f, w = (1f - y * y) * 0.62f * open;
+			double jag = (i % 2 == 0 ? 0.07 : -0.05) * open * (1 - y * y) + Math.sin(i * 2.3 + age * 0.9 + spin) * 0.02;
+			Vec3 mid = c.add(up.scale(y * 1.15 * tall)).add(side.scale(Math.sin(i * 1.7 + spin) * 0.05));
+			l.add(mid.subtract(side.scale(w + jag)));
+			r.add(mid.add(side.scale(w + jag)));
+		}
+		for (int i = 0; i < 12; i++) {
+			v(vc, m, l.get(i), 0x0A0612, 0.97f * open);
+			v(vc, m, r.get(i), 0x0A0612, 0.97f * open);
+			v(vc, m, r.get(i + 1), 0x0A0612, 0.97f * open);
+			v(vc, m, l.get(i + 1), 0x0A0612, 0.97f * open);
+		}
+		float a = Math.max(open, tall * Mth.clamp(1f - age / 3f, 0f, 1f));
+		for (List<Vec3> edge : List.of(l, r)) {
+			ribbon(vc, m, edge, eye, 0.1f, 0.1f, GOLD, GOLD, a * 0.6f, a * 0.6f);
+			ribbon(vc, m, edge, eye, 0.035f, 0.035f, HOT, WHITE, a, a);
+		}
+		swirl(vc, m, c, n, eye, 4, 0.5f * open, -age * 0.7f, 0xFF7FC8, open * 0.5f);
+		for (int i = 0; i < 5; i++) { // threads pulled off the edges
+			Vec3 from = (i % 2 == 0 ? l : r).get(2 + i * 2);
+			float x = Mth.clamp(age / 7f, 0f, 1f);
+			Vec3 d = side.scale(i % 2 == 0 ? -1 : 1).add(up.scale(Math.sin(i * 2.1 + spin) * 0.6));
+			ribbon(vc, m, List.of(from.add(d.scale(x * 0.5)), from.add(d.scale(x * 0.5 + 0.25 * (1 - x)))), eye, 0.03f, 0f, GOLD, HOT, 1f - x, 0f);
+		}
+	}
+
+	/** The Spin wound up on a creature: a golden coil climbing it, a tenth of the way for each, and the spiral growing under it. */
+	private static void wound(VertexConsumer vc, Matrix4f m, net.minecraft.world.entity.LivingEntity e, com.projecthero.mod.stand.data.TuskSpin s, long now, float partial, boolean self, Vec3 eye) {
+		int n = s.at(now);
+		float spun = s.spinning(now, partial);
+		if (n <= 0 && spun < 0f) {
+			return;
+		}
+		float x = Math.max(n / 10f, spun >= 0f ? 1f : 0f), hit = Mth.clamp(1f - (now - s.hitAt() + partial) / 5f, 0f, 1f), a = 0.65f + 0.35f * Math.max(hit, spun >= 0f ? 1f : 0f);
+		float turn = (now % 72000L + partial) * (0.16f + 0.3f * x + (spun >= 0f ? 0.9f : 0f));
+		Vec3 at = e.getPosition(partial);
+		double w = e.getBbWidth() * 0.5 + 0.28, tall = e.getBbHeight() * x;
+		goldenSpiral(vc, m, at.add(0, 0.06, 0), new Vec3(Math.cos(turn), 0, Math.sin(turn)), new Vec3(-Math.sin(turn), 0, Math.cos(turn)), eye, (float) w * (0.55f + 0.75f * x), x, a);
+		if (self) {
+			return;
+		}
+		for (int k = 0; k < 2; k++) {
+			List<Vec3> pts = new java.util.ArrayList<>();
+			int steps = 8 + Math.round(40 * x);
+			for (int i = 0; i <= steps; i++) {
+				double y = i / (double) steps, g = turn + k * Math.PI + y * x * 13;
+				double r = w * (1 + 0.12 * hit) * (0.85 + 0.15 * Math.cos(y * Math.PI));
+				pts.add(at.add(Math.cos(g) * r, 0.1 + y * tall, Math.sin(g) * r));
+			}
+			float thick = 0.03f + 0.035f * x + 0.03f * hit;
+			ribbon(vc, m, pts, eye, thick, thick * 0.5f, GOLD, GOLD, a * 0.55f, a * 0.55f);
+			ribbon(vc, m, pts, eye, thick * 0.4f, thick * 0.2f, HOT, WHITE, a, a);
+			glint(vc, m, pts.get(pts.size() - 1), eye, 0.14f + 0.16f * x + 0.15f * hit, turn, GOLD, a);
+		}
+	}
+
 	// ================================================================ drawn from what each player is doing
 
 	static void render(WorldRenderContext ctx) {
@@ -419,12 +575,27 @@ public final class TuskFx {
 		pose.pushPose();
 		pose.translate(-cam.x, -cam.y, -cam.z);
 		Matrix4f m = pose.last().pose();
+		boolean sees = mc.player != null && com.projecthero.mod.stand.Stands.seesStands(mc.player); // (his Stand's own effects and the Spin on a victim; the nails are real)
+		if (sees) {
+			long now = mc.level.getGameTime();
+			for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() && e.distanceToSqr(cam) < 48 * 48) {
+					var s = com.projecthero.mod.stand.TuskAct4.spin(le);
+					if (s.count() > 0 || s.spunAt() != 0L) {
+						wound(ctx.consumers().getBuffer(OmnitrixFxRenderType.FLAT), m, le, s, now, partial, e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson(), cam);
+					}
+				}
+			}
+		}
 		for (Player p : mc.level.players()) {
 			TuskLook l = Tusk.look(p);
 			if (l.act() <= 0 || p.isSpectator() || l.travelAt() == 0L && p.distanceToSqr(cam) > 64 * 64) { // (Wormhole Travel: the hole may be 100 blocks from him)
 				continue;
 			}
 			VertexConsumer vc = ctx.consumers().getBuffer(OmnitrixFxRenderType.FLAT);
+			if (l.act() == 4 && sees) {
+				Act4Render.fx(vc, m, p, partial, p.level().getGameTime() % 24000L + partial, cam);
+			}
 			float time = p.level().getGameTime() % 24000L + partial;
 			hand(vc, m, p, l, partial, time, cam);
 			if (l.gliding()) {
@@ -439,6 +610,20 @@ public final class TuskFx {
 	private static void hand(VertexConsumer vc, Matrix4f m, Player p, TuskLook l, float partial, float time, Vec3 eye) {
 		float age = TuskHand.age(p, partial);
 		if (age < 0f || l.shot() == TuskLook.SHOT_NONE || l.shot() == TuskLook.SHOT_SLASH || l.shot() == TuskLook.SHOT_SELF) {
+			return;
+		}
+		if (l.shot() == TuskLook.SHOT_STORM) {
+			// the nails still in the ring round him
+			Vec3 at = p.getPosition(partial);
+			for (int i = 0; i < l.shots(); i++) {
+				if (age < TuskHand.firesAt(l, i)) {
+					Vec3 c = at.add(com.projecthero.mod.stand.TuskAct4.stormSpot(i, l.shots(), age)), was = at.add(com.projecthero.mod.stand.TuskAct4.stormSpot(i, l.shots(), Math.max(0f, age - 2f)));
+					float near = close(c, eye) * 1.4f, grow = Mth.clamp((age - i * 0.5f) / 3f, 0f, 1f);
+					Vec3 mid = at.add(com.projecthero.mod.stand.TuskAct4.stormSpot(i, l.shots(), Math.max(0f, age - 1f)));
+					ribbon(vc, m, List.of(c, mid, was), eye, 0.07f * near, 0f, i % 2 == 0 ? GOLD : CYAN, i % 2 == 0 ? GOLD : BLUE, 0.8f * grow, 0f);
+					spinningNail(vc, m, c, new Vec3(0, 1, 0), eye, 0.12f * near * grow, time + i, 4, grow);
+				}
+			}
 			return;
 		}
 		if (l.shot() == TuskLook.SHOT_GROUND) {

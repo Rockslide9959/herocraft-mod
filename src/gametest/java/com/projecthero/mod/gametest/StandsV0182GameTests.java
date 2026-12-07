@@ -9,8 +9,11 @@ import com.projecthero.mod.stand.TheWorld;
 import com.projecthero.mod.stand.TimeStop;
 import com.projecthero.mod.stand.TimeStop.Mobility;
 import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskAct4;
+import com.projecthero.mod.stand.TuskClips;
 import com.projecthero.mod.stand.TuskMoves;
 import com.projecthero.mod.stand.TuskTravel;
+import com.projecthero.mod.stand.data.TuskSpin;
 import com.projecthero.mod.stand.entity.ThrowingKnifeEntity;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -157,26 +160,31 @@ public class StandsV0182GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void tuskEveryActHasItsOwnMoveset(GameTestHelper helper) {
-		int[] sizes = { 8, 9, 11, 13 };
+		int[] sizes = { 8, 9, 11, 14 };
 		for (int a = 1; a <= 4; a++) {
 			StandType act = StandType.tuskAct(a);
 			helper.assertTrue(act.moves().size() == sizes[a - 1], "Act " + a + " has " + sizes[a - 1] + " moves, was " + act.moves().size());
-			helper.assertTrue((act.move(StandMove.WORMHOLE_NAILS) != null) == (a >= 2), "Z from Act 2");
-			helper.assertTrue((act.move(StandMove.WORMHOLE_UPPERCUT) != null) == (a >= 3) && (act.move(StandMove.WORMHOLE_TRAVEL) != null) == (a >= 3),
-					"C and Shift+X from Act 3");
+			helper.assertTrue((act.move(StandMove.WORMHOLE_NAILS) != null) == (a == 2 || a == 3), "Wormhole Nails in Acts 2 and 3");
+			helper.assertTrue((act.move(StandMove.WORMHOLE_UPPERCUT) != null) == (a == 3) && (act.move(StandMove.WORMHOLE_TRAVEL) != null) == (a >= 3),
+					"Wormhole Uppercut in Act 3, Shift+X from Act 3");
 			helper.assertTrue((act.move(StandMove.TUSK_GOLDEN_SPIN) != null) == (a == 4) && (act.move(StandMove.ORA_BARRAGE) != null) == (a == 4),
 					"the barrage and Golden Spin in Act 4");
 			helper.assertTrue(act.holdMove(3) != null && StandMove.NAIL_GLIDE.equals(act.holdMove(3).id()), "hold X glides in Act " + a);
-			if (a > 1) {
+			if (a == 2 || a == 3) {
 				for (StandMove old : StandType.tuskAct(a - 1).moves()) {
 					StandMove now = act.move(old.id());
 					helper.assertTrue(now != null && now.cooldown() <= old.cooldown() && now.cost() <= old.cost(), old.id() + " is no worse in Act " + a);
 				}
 				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] == 12 && TuskMoves.VOLLEY_DAMAGE[a] == 10 && TuskMoves.FOCUS_DAMAGE[a] == 18
-						&& TuskMoves.RETURN_DAMAGE[a] == 9 && (a == 4 || TuskMoves.SLASH_DAMAGE[a] == 12) && TuskMoves.FOCUS_HOLES[a] == 1
+						&& TuskMoves.RETURN_DAMAGE[a] == 9 && TuskMoves.SLASH_DAMAGE[a] == 12 && TuskMoves.FOCUS_HOLES[a] == 1
 						&& Tusk.GLIDE_SPEED[a] == 15, "Act " + a + " keeps Act 2's numbers");
 			}
 		}
+		for (String id : new String[] { StandMove.NAIL_STORM, StandMove.INFINITE_PUNCH, StandMove.GOLDEN_RIPPER, StandMove.WORMHOLE_BARRAGE, StandMove.DIMENSION_TEAR,
+				StandMove.SPIN_COUNTER }) {
+			helper.assertTrue(StandType.tuskAct(4).move(id) != null && StandType.tuskAct(3).move(id) == null, id + " only in Act 4");
+		}
+		helper.assertTrue(TuskMoves.NAIL_DAMAGE[4] == 12, "Act 4's nail: 12");
 		helper.assertTrue(TuskMoves.NAIL_DAMAGE[1] == 7 && TuskMoves.VOLLEY_DAMAGE[1] == 5, "Act 1: 7 a nail, 5 in a volley");
 		helper.assertTrue(TuskMoves.TRAVEL_RANGE[3] == 100 && TuskMoves.TRAVEL_RANGE[4] == 100 && TuskMoves.MISSED_TICKS == 300, "100 blocks; missed nails for 15 s");
 		helper.succeed();
@@ -336,6 +344,100 @@ public class StandsV0182GameTests implements FabricGameTest {
 		});
 	}
 
+	private static ServerPlayer act4(GameTestHelper helper, double x, double y, double z) {
+		ServerPlayer p = user(helper, StandType.TUSK, x, y, z);
+		Tusk.setAct(p, 4);
+		sceneOver(p);
+		Stands.tick(p);
+		allReady(p);
+		return p;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskSpinTurnsThemAtTenAndWaitsForThePunch(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer johnny = act4(helper, 3.5, 2.0, 1.5);
+		Zombie zb = dummy(helper, 3.5, 2.0, 3.5, 500);
+		long now = helper.getLevel().getGameTime();
+		for (int i = 0; i < 9; i++) {
+			TuskAct4.wind(johnny, zb);
+		}
+		helper.assertTrue(TuskAct4.spin(zb).at(now) == 9 && TuskAct4.spin(zb).spunAt() == 0L, "nine: wound up, not spinning");
+		TuskAct4.wind(johnny, zb);
+		TuskSpin s = TuskAct4.spin(zb);
+		helper.assertTrue(s.spinning(now, 0f) >= 0f && s.whirl() && s.at(now) == 10, "ten: it spins, and keeps its Spin");
+		TuskAct4.wind(johnny, zb);
+		helper.assertTrue(TuskAct4.spin(zb).spunAt() == s.spunAt() && TuskAct4.spin(zb).at(now) == 10, "no second spin on top of the first, never over ten");
+		helper.assertFalse(s.canSpin(now + 119, false), "a mob is safe for 4 s after it");
+		helper.assertTrue(s.canSpin(now + 120, false) && !s.canSpin(now + 239, true) && s.canSpin(now + 240, true), "a player for 10 s");
+		helper.assertTrue(s.at(now + 119) == 10 && s.at(now + 120) == 9 && s.at(now + 130) == 8 && s.at(now + 400) == 0, "it fades after 6 s without a hit");
+		float hp = zb.getHealth();
+		TuskAct4.infinitePunch(johnny);
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(14, () -> {
+			helper.assertTrue(TuskAct4.spin(zb).at(helper.getLevel().getGameTime()) == 0, "the Infinite Punch uses the Spin up");
+			helper.assertTrue(hp - zb.getHealth() > 30f, "and hits for it: " + (hp - zb.getHealth()));
+			zb.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskSpinCounterTurnsTheAttacker(GameTestHelper helper) {
+		ServerPlayer johnny = act4(helper, 3.5, 2.0, 1.5);
+		Zombie zb = dummy(helper, 3.5, 2.0, 3.5, 100);
+		long now = helper.getLevel().getGameTime();
+		TuskAct4.spinCounter(johnny);
+		var allow = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker();
+		helper.assertTrue(allow.allowDamage(johnny, helper.getLevel().damageSources().genericKill(), 5f), "/kill still works");
+		helper.assertTrue(TuskAct4.spin(zb).spunAt() == 0L, "nobody spun by that");
+		helper.assertFalse(allow.allowDamage(johnny, helper.getLevel().damageSources().mobAttack(zb), 5f), "the blow does nothing");
+		helper.assertTrue(TuskAct4.spin(zb).spinning(now, 0f) >= 0f, "and whoever threw it spins");
+		zb.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void tuskGoldenRipperGoesThroughAWall(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer johnny = act4(helper, 3.5, 2.0, 1.5);
+		for (int x = 1; x <= 6; x++) {
+			for (int y = 2; y <= 4; y++) {
+				helper.setBlock(new BlockPos(x, y, 4), Blocks.STONE);
+			}
+		}
+		Zombie zb = dummy(helper, 3.5, 2.0, 5.8, 100);
+		TuskAct4.goldenRipper(johnny);
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(24, () -> {
+			helper.assertTrue(zb.getHealth() < 100f, "hit behind the wall");
+			helper.assertBlockPresent(Blocks.STONE, new BlockPos(3, 2, 4));
+			zb.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void tuskDimensionTearBringsThemOver(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer johnny = act4(helper, 3.5, 2.0, 1.2);
+		Zombie zb = dummy(helper, 3.5, 2.0, 6.3, 100);
+		TuskAct4.dimensionTear(johnny);
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(24, () -> {
+			helper.assertTrue(zb.getHealth() < 100f && zb.distanceTo(johnny) < 2.6, "dragged over and hurt, now " + zb.distanceTo(johnny) + " away");
+			helper.assertTrue(helper.getLevel().noCollision(zb), "not into a block");
+			zb.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskAct4ClipsKeepHisLimbsOutOfHim(GameTestHelper helper) {
+		helper.assertTrue(TuskClips.clearanceProblems().isEmpty(), "Act 4 clips: " + TuskClips.clearanceProblems());
+		helper.succeed();
+	}
+
 	private static void allReady(ServerPlayer p) {
 		var n = Stands.state(p).copy();
 		n.abilityReadyAt.clear();
@@ -399,7 +501,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.assertFalse(Tusk.crawls(johnny), "Act 4 walks");
 		st = Stands.stamina(johnny);
 		TuskMoves.goldenSpin(johnny);
-		helper.assertTrue(Stands.stamina(johnny) == st, "Golden Spin refuses on foot (nothing spent)");
+		helper.assertTrue(Stands.stamina(johnny) < st, "Golden Spin works on foot");
 		helper.succeed();
 	}
 

@@ -267,6 +267,9 @@ public final class StarPlatinum {
 				|| !(target instanceof LivingEntity le) || TimeStop.frozen(p)) {
 			return InteractionResult.PASS;
 		}
+		if (tusk && TuskAct4.busy(p)) {
+			return InteractionResult.FAIL; // his fists are in the middle of a move
+		}
 		long now = p.level().getGameTime();
 		int step = now - s.comboAt <= StandConfig.PUNCH_COMBO_WINDOW && now >= s.comboAt ? (s.comboStep + 1) % 3 : 0;
 		float strength = p.getAttackStrengthScale(0.5f);
@@ -276,7 +279,9 @@ public final class StarPlatinum {
 		float dmg = (tusk ? TuskMoves.FIST_DAMAGE : heavy ? StandConfig.PUNCH_FINISHER_DAMAGE : StandConfig.PUNCH_DAMAGE) * scale;
 		Vec3 knock = heavy ? StandCombat.away(p.position(), le, StandConfig.PUNCH_FINISHER_KNOCKBACK * scale, 0.3)
 				: StandCombat.away(p.position(), le, 0.25, 0.05);
-		StandCombat.hit(p, le, dmg, knock);
+		if (StandCombat.hit(p, le, dmg, knock) && tusk && strength >= 0.7f) {
+			TuskAct4.wind(p, le); // (a flurry of weak clicks winds nothing up)
+		}
 		StandState n = Stands.state(p).copy();
 		n.comboStep = step;
 		n.comboAt = now;
@@ -481,6 +486,9 @@ public final class StarPlatinum {
 				if (StandCombat.hit(p, e, StandConfig.BARRAGE_HIT_DAMAGE, Vec3.ZERO)) {
 					StandCombat.stun(e, StandConfig.BARRAGE_STUN_TICKS);
 					held.putIfAbsent(e.getId(), e.position());
+					if (Stands.type(p) == StandType.TUSK) {
+						TuskAct4.wind(p, e);
+					}
 				}
 			}
 		}

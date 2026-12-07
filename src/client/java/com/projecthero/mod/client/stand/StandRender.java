@@ -142,6 +142,7 @@ public final class StandRender {
 		}
 		float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 		Vec3 cam = ctx.camera().getPosition();
+		Act4Render.holes(ctx.matrixStack(), ctx.consumers(), mc.player, partial, cam);
 		for (Player p : mc.level.players()) {
 			StandState s = Stands.peek(p);
 			if (s == null || !s.isUser() || p.isSpectator() || p.distanceToSqr(cam) > 96 * 96) {
@@ -612,7 +613,7 @@ public final class StandRender {
 	}
 
 	/** ゴゴゴ on a summon; floating ORA over the rush (its user's setting). */
-	private static void renderText(PoseStack pose, MultiBufferSource buffers, Player p, StandState s, Vec3 pos, float age, float t, Vec3 cam) {
+	static void renderText(PoseStack pose, MultiBufferSource buffers, Player p, StandState s, Vec3 pos, float age, float t, Vec3 cam) {
 		Minecraft mc = Minecraft.getInstance();
 		Font font = mc.font;
 		if (s.animId == StandState.ANIM_SUMMON && age < 34f) {

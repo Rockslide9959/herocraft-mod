@@ -92,7 +92,7 @@ public final class StandClient {
 			TuskAwakening.reset();
 			TuskWormhole.reset();
 			StandProjectileRenderers.reset();
-			SmallStandRender.reset();
+			Act4Render.reset();
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.BALL_BEARING,
 				BallBearingRenderer::new);
