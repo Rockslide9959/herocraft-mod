@@ -299,7 +299,7 @@ public final class Stands {
 		Vec3 c = player.position().add(0, 1.0, 0);
 		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, player.position(), new Vec3(0, 1, 0), 1.4f);
 		if (type == StandType.TUSK && Tusk.awakens(player)) {
-			acquired(player, type); // the title comes with the scene
+			acquired(player, type); // the title comes after the scene
 			return true;
 		}
 		sound(level, c, StandSounds.AWAKEN, 1.0f, 1.0f);
@@ -381,7 +381,7 @@ public final class Stands {
 		Vec3 c = player.position();
 		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, c, new Vec3(0, 1, 0), 1.0f);
 		StandType type = type(player);
-		sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.SUMMON), 0.6f, 1.0f);
+		sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.SUMMON), type == StandType.TUSK ? 0.9f : 0.6f, 1.0f);
 		if (type != null && type.humanoid()) {
 			sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.MENACING), 0.4f, 1.0f);
 		}

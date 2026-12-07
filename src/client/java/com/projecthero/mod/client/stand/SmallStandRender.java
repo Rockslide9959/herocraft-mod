@@ -134,12 +134,12 @@ public final class SmallStandRender {
 			case 2 -> {
 				ahead = firstPerson ? 1.4 : low ? 0.0 : -0.15;
 				side = firstPerson ? 0.95 : 0.66;
-				up = (firstPerson ? p.getEyeHeight() + 0.12 : low ? 0.85 : 1.55 + saddle) + bob * 0.04;
+				up = (firstPerson ? p.getEyeHeight() + 0.28 : low ? 0.85 : 1.55 + saddle) + bob * 0.04;
 			}
 			case 3 -> {
 				ahead = firstPerson ? 1.8 : -0.2;
 				side = firstPerson ? 1.2 : 0.8;
-				up = (firstPerson ? p.getEyeHeight() + 0.05 : low ? 0.75 : 1.3 + saddle * 1.5) + bob * 0.05;
+				up = (firstPerson ? p.getEyeHeight() + 0.28 : low ? 0.75 : 1.3 + saddle * 1.5) + bob * 0.05;
 			}
 			default -> {
 				float step = Mth.clamp(fire * 1.6f, 0f, 1f);

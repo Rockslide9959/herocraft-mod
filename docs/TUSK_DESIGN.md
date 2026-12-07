@@ -51,7 +51,7 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
 - **The Acts** are custom meshes: `assets/projecthero/stand_mesh/tusk_act1..4.mesh` + `textures/entity/stand/tusk_act1..4.png`, built by
   `node scratchpad/stands_v0182/tusk_models/build.js <previewDir> [act]` (edit the generator, never the output). Stand users only.
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
-  each side of it, slim arms. Act 1 is a smooth mesh, Acts 2 and 3 are half blocky (boxes for head, body and limbs, smooth balls, claws and joints).
+  each side of it, slim arms. Acts 1-3 are smooth meshes (the user tried half-blocky Acts 2-3 and went back).
   **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
 - **Sounds (the user's clips):** "chumimi" on every summon; `movere_crus` is the awakening scene.
 - **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 16.8 s, anime episodes 7-8): plays once per player, the first time they get Tusk and are lying

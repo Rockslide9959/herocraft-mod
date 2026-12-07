@@ -31,6 +31,14 @@ public abstract class TuskSinkMixin {
 		}
 	}
 
+	/** Holding Shift draws your own body 2 px lower, as if sneaking: lying down that is into the floor. */
+	@Inject(method = "getRenderOffset(Lnet/minecraft/client/player/AbstractClientPlayer;F)Lnet/minecraft/world/phys/Vec3;", at = @At("HEAD"), cancellable = true)
+	private void projecthero$noSneak(AbstractClientPlayer p, float partial, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.phys.Vec3> cir) {
+		if (TuskCrawlPose.lying(p)) {
+			cir.setReturnValue(net.minecraft.world.phys.Vec3.ZERO);
+		}
+	}
+
 	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("TAIL"))
 	private void projecthero$ground(AbstractClientPlayer p, PoseStack pose, float bob, float bodyYaw, float partial, float scale, CallbackInfo ci) {
 		TuskCrawlPose.ground(p, pose, partial);

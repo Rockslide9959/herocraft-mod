@@ -450,12 +450,12 @@ public final class Tusk {
 			n.animStart = now;
 			Stands.save(p, n);
 			Stands.reconcile(p);
-			Stands.title(p, StandType.TUSK);
 		}
 		if (skip || age < 0 || age >= AWAKEN) {
 			SKIPPING.remove(p.getUUID());
 			p.setAttached(ModAttachments.TUSK_AWAKENING, 2);
 			look(p, look(p).evolve(0, 1, 0L));
+			Stands.title(p, StandType.TUSK);
 			if (skip) {
 				p.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(StandSounds.TUSK_MOVERE_CRUS.getLocation(), null));
 			}

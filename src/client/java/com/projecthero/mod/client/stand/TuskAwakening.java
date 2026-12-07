@@ -130,13 +130,13 @@ public final class TuskAwakening {
 		}
 		float cut = (t - Tusk.AWAKEN_CARVE - 4f) / 4f, fade = 1f - ease((t - Tusk.AWAKEN + 24f) / 18f);
 		Font font = Minecraft.getInstance().font;
-		float scale = slim ? 0.135f : 0.16f;
+		float scale = slim ? 0.105f : 0.125f;
 		for (int i = 0; i < WORDS.length() && i < cut && fade > 0.05f; i++) {
 			int line = i < FIRST_LINE ? 0 : 1, from = line == 0 ? 0 : FIRST_LINE;
 			String all = line == 0 ? WORDS.substring(0, FIRST_LINE) : WORDS.substring(FIRST_LINE), c = WORDS.substring(i, i + 1);
 			float x = font.width(WORDS.substring(from, i)) - font.width(all) / 2f, fresh = 1f - Mth.clamp((cut - i) / 3f, 0f, 1f);
 			// read from his left side: along the arm from the hand to the elbow, its top towards his chest
-			Matrix4f m = new Matrix4f(pose.last().pose()).translate(0f, 3f, -2.3f).mul(new Matrix4f(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).scale(scale, scale, scale);
+			Matrix4f m = new Matrix4f(pose.last().pose()).translate(0f, 3.7f, -2.3f).mul(new Matrix4f(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).scale(scale, scale, scale);
 			int red = (int) Mth.lerp(fresh, 0x9A, 0xFF), green = (int) Mth.lerp(fresh, 0x0C, 0xF0), blue = (int) Mth.lerp(fresh, 0x2C, 0xFF);
 			font.drawInBatch(c, x, line == 0 ? -9f : 0.5f, (int) (fade * 255) << 24 | red << 16 | green << 8 | blue, false, m, buffers,
 					Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
@@ -174,11 +174,11 @@ public final class TuskAwakening {
 		Vec3 w = wound(p, partial), o = p.getPosition(partial);
 		Vec3 fwd = at(p, partial, 1, 0, 0).subtract(o), right = at(p, partial, 0, 1, 0).subtract(o);
 		float cut = Mth.clamp((t - Tusk.AWAKEN_CARVE - 4f) / 40f, 0f, 1f);
-		// beyond the arm from the camera, bent over it, its hand going to and fro
-		Vec3 carve = w.add(fwd.scale(0.20 - cut * 0.25)).add(right.scale(0.24)).add(0, 0.2 + Mth.sin(t * 1.9f) * 0.012, 0);
-		Key[] keys = { new Key(Tusk.AWAKEN_OUT, w.add(0, 0.40 + bob, 0), body + 180f), new Key(Tusk.AWAKEN_CARVE - 6, carve, body - 90f),
+		// in front of his hand, bent over the arm, its own hand going to and fro
+		Vec3 carve = w.add(fwd.scale(0.40 - cut * 0.04)).add(right.scale(0.06 + Mth.sin(t * 1.9f) * 0.012)).add(0, 0.13, 0);
+		Key[] keys = { new Key(Tusk.AWAKEN_OUT, w.add(fwd.scale(0.22)).add(right.scale(-0.30)).add(0, 0.34 + bob, 0), body + 100f), new Key(Tusk.AWAKEN_CARVE - 12, carve, body + 180f),
 				new Key(Tusk.AWAKEN_FACE - 4, at(p, partial, 1.42, 0, 0.72 + bob), body + 180f),
-				new Key(Tusk.AWAKEN_FEET, at(p, partial, -0.95, 0, 0.75 + bob), body + 180f), new Key(Tusk.AWAKEN_SHOW - 16, rest, restYaw) };
+				new Key(Tusk.AWAKEN_FEET, at(p, partial, -1.0, 0.25, 0.58 + bob), body + 60f), new Key(Tusk.AWAKEN_SHOW - 16, rest, restYaw) };
 		Vec3 pos = w;
 		float turn = body + 180f;
 		for (int i = 0; i < keys.length; i++) {
@@ -261,12 +261,13 @@ public final class TuskAwakening {
 		} else if (t < Tusk.AWAKEN_CARVE) { // it comes out
 			float k = ease((t - Tusk.AWAKEN_OUT) / 49f);
 			cam = at(p, partial, 1.75, -1.25, 0.5).lerp(at(p, partial, 1.6, -1.2, 0.72), k);
-			look = w.add(0, 0.08 + k * 0.28, 0);
+			look = w.add(0, 0.08 + k * 0.2, 0);
 		} else if (t < Tusk.AWAKEN_FACE) { // the words
 			float k = (t - Tusk.AWAKEN_CARVE) / 50f;
 			Vec3 left = at(p, partial, 0, -1, 0).subtract(p.getPosition(partial));
-			cam = w.add(left.scale(0.42 - k * 0.04)).add(0, 0.52 - k * 0.05, 0);
-			look = w.add(left.scale(-0.04)).add(0, 0.02, 0);
+			Vec3 fwd = at(p, partial, 1, 0, 0).subtract(p.getPosition(partial));
+			cam = w.add(left.scale(0.62 - k * 0.08)).add(fwd.scale(0.34)).add(0, 0.42 - k * 0.04, 0);
+			look = w.add(fwd.scale(0.13)).add(0, 0.06, 0);
 		} else if (t < Tusk.AWAKEN_FEET) { // face to face
 			float k = ease((t - Tusk.AWAKEN_FACE) / 36f);
 			cam = at(p, partial, 1.1, -1.75 + k * 0.25, 0.72);
@@ -274,11 +275,11 @@ public final class TuskAwakening {
 		} else if (t < Tusk.AWAKEN_FIRE) { // his legs
 			float k = ease((t - Tusk.AWAKEN_FEET) / 42f);
 			cam = at(p, partial, -2.1, -1.15, 0.6).lerp(at(p, partial, -1.65, -0.8, 0.42), k);
-			look = at(p, partial, -0.75, 0, 0.28);
+			look = at(p, partial, -0.75, 0, 0.36);
 		} else if (t < Tusk.AWAKEN_SHOW) { // the nails go
 			float a = t - Tusk.AWAKEN_FIRE, k = ease((a - 6f) / 30f), shake = Math.max(0f, 1f - a / 14f) * 0.05f;
 			cam = at(p, partial, 0.5, -2.2, 0.55).add(Mth.sin(t * 5.1f) * shake, Mth.sin(t * 6.7f) * shake, Mth.cos(t * 5.9f) * shake);
-			look = at(p, partial, -1.1, 0, 0.45).lerp(at(p, partial, -4.2, 0, 2.6), k);
+			look = at(p, partial, -1.1, 0, 0.45).lerp(at(p, partial, -1.9, 0, 1.0), k);
 		} else { // Tusk
 			float k = ease((t - Tusk.AWAKEN_SHOW) / 50f);
 			cam = at(p, partial, 2.5, 0.9, 0.75).lerp(at(p, partial, 2.0, 0.8, 0.7), k);
