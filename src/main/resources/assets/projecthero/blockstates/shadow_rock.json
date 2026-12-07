@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "projecthero:block/shadow_rock"
+      },
+      {
+        "model": "projecthero:block/shadow_rock",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/shadow_rock",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/shadow_rock",
+        "y": 270
+      }
+    ]
+  }
+}

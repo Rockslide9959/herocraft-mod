@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "projecthero:block/lunar_frost"
+      },
+      {
+        "model": "projecthero:block/lunar_frost",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/lunar_frost",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/lunar_frost",
+        "y": 270
+      }
+    ]
+  }
+}

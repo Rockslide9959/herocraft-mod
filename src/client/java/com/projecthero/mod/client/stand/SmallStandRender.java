@@ -94,7 +94,7 @@ public final class SmallStandRender {
 		if (mesh == null) {
 			return;
 		}
-		boolean firstPerson = scene < 0f && p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+		boolean firstPerson = (scene < 0f || TuskAwakening.pov(scene)) && p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
 		float t = (p.level().getGameTime() % 72000L) + partial;
 		float fire = s.animId == StandState.ANIM_FLICK && age >= 0f && age < FIRE_TICKS ? strike(age / FIRE_TICKS) : 0f;
 		// Act 4's fists: right, left, and how far one swings up
@@ -188,14 +188,8 @@ public final class SmallStandRender {
 			right = new Vec3(right4, left4, up4);
 		}
 		if (scene >= 0f) {
-			TuskAwakening.Creature c = TuskAwakening.creature(p, scene, partial, pos, yaw);
-			if (c == null) {
-				return;
-			}
-			pos = c.pos();
-			yaw = c.yaw();
-			appear = c.size();
-			fire = c.fire();
+			TuskAwakening.render(pose, buffers, p, scene, partial, pos, yaw, cam);
+			return;
 		}
 		draw(pose, buffers, p, mesh, act, pos, yaw, t, fire, appear, cam, act == 4 ? right : null);
 	}
@@ -240,7 +234,7 @@ public final class SmallStandRender {
 		return Mth.sin(t * speed + phase);
 	}
 
-	private static void act1(StandMesh m, float t, float fire) {
+	static void act1(StandMesh m, float t, float fire) {
 		m.bone("body").rot(wave(t, 0.10f, 0.6f) * 0.06f, 0f, wave(t, 0.07f, 0f) * 0.05f);
 		m.bone("tail").rot(wave(t, 0.10f, -0.5f) * 0.14f + 0.06f - fire * 0.4f, 0f, wave(t, 0.085f, 1f) * 0.18f);
 		m.bone("head").rot(0.05f + wave(t, 0.06f, 0f) * 0.05f - fire * 0.16f, wave(t, 0.04f, 2f) * 0.14f, wave(t, 0.05f, 1f) * 0.06f);

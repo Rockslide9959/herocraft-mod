@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "projecthero:block/moon_glass_shards"
+  },
+  "render_type": "minecraft:cutout"
+}

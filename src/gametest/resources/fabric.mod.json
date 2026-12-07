@@ -13,6 +13,7 @@
       "com.projecthero.mod.gametest.SpaceWorldGameTests",
       "com.projecthero.mod.gametest.SpaceStructureGameTests",
       "com.projecthero.mod.gametest.SpaceMobsGameTests",
+      "com.projecthero.mod.gametest.MoonGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.LootProgressionGameTests",
       "com.projecthero.mod.gametest.GearTierGameTests",

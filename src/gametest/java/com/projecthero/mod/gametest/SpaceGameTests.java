@@ -264,7 +264,8 @@ public class SpaceGameTests implements FabricGameTest {
 		}
 		PlanetTerrain moon = new PlanetTerrain(PlanetTerrain.Planet.MOON, 99L);
 		helper.assertTrue(moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.REGOLITH) || moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.MOON_ROCK)
-				|| moon.blockAt(5, 70, 5, 71, -64).is(net.minecraft.world.level.block.Blocks.ANDESITE), // phase 2: bare crater walls
+				|| moon.blockAt(5, 70, 5, 71, -64).is(net.minecraft.world.level.block.Blocks.ANDESITE)
+				|| moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.MOON_POWDER) || moon.blockAt(5, 70, 5, 71, -64).is(SpaceBlocks.SHADOW_ROCK), // v0.18.2 regions; phase 2: bare crater walls
 				"the Moon's surface is regolith or moon rock");
 		helper.succeed();
 	}

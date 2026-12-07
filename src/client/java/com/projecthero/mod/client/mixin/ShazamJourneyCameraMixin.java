@@ -46,7 +46,7 @@ public abstract class ShazamJourneyCameraMixin {
 		if (cam == null) {
 			// v0.18.2: Tusk's awakening
 			cam = com.projecthero.mod.client.stand.TuskAwakening.camera(player, partialTick);
-			pov = false;
+			pov = cam != null && cam[5] > 0;
 		}
 		if (cam == null) {
 			// v0.18.2: Tusk's Wormhole Travel
