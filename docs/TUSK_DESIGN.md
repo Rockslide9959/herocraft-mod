@@ -51,7 +51,7 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
   first and third person, everyone sees it (`ModAttachments.TUSK_LOOK`). The nail is drawn from the end of the rendered hand.
 - **The nails** (`TuskFx`) after the anime: flat pale-cyan spinning discs, electric-blue spiral streaks with a white core, star glints;
   gold joins in from Act 2 (golden spiral and rectangle), bigger with every Act. All drawn in code.
-- **Act 1** (round 6) is after the anime: wide round head, gold star in a maroon burst, a wire to the tip of the gold cone nose, small cream eyes quartered in black
+- **Act 1** (round 6) is after the anime, **one pink all over and red hearts** (the purple in the pictures is shadow: never paint it): big wide round head on a short plump body, gold star in a maroon burst, a wire to the tip of the gold cone nose, small cream eyes quartered in black
   under thin drooping lids (bones `lidL/R` turn down to blink), one feeler per cheek hole (`scratchpad/stands_v0182/tusk_models/act1.js`).
 - **Stars on the right arm** (orange outline, warm yellow centre, about 70 small ones: dense on the hand, the last at mid-bicep; `scratchpad/stands_v0182/make_stars.js`) while Tusk is out, on the skin itself (`TuskStars`, a decal at equal depth), wide and slim, both views. Armour sleeves cover them. Stand users only.
 - **The Acts** are custom meshes: `assets/projecthero/stand_mesh/tusk_act1..4.mesh` + `textures/entity/stand/tusk_act1..4.png`, built by
