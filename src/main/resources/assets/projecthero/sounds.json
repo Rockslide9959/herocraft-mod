@@ -5220,40 +5220,23 @@
       }
     ]
   },
-  "stand.tusk.movere_crus_1": {
+  "stand.tusk.awakening": {
     "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_1"
+      { "name": "projecthero:stand/tusk/awakening", "stream": true }
     ]
   },
-  "stand.tusk.movere_crus_2": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+  "stand.tusk.hop": {
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_2"
+      "projecthero:stand/tusk/hop_1",
+      "projecthero:stand/tusk/hop_2"
     ]
   },
-  "stand.tusk.movere_crus_3": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+  "stand.tusk.bounce": {
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_3"
-    ]
-  },
-  "stand.tusk.movere_crus_4": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_4"
-    ]
-  },
-  "stand.tusk.movere_crus_5": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_5"
-    ]
-  },
-  "stand.tusk.movere_crus_6": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_6"
+      "projecthero:stand/tusk/bounce_1",
+      "projecthero:stand/tusk/bounce_2",
+      "projecthero:stand/tusk/bounce_3"
     ]
   },
   "stand.tusk.ora_barrage": {

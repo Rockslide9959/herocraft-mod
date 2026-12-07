@@ -75,6 +75,7 @@ public final class TuskAwakening {
 
 	static void reset() {
 		DRAWN.clear();
+		TuskAwakeningMusic.reset();
 		held = false;
 	}
 
@@ -207,7 +208,7 @@ public final class TuskAwakening {
 			pos = pos.add(0, -press(t, 126f) * 0.028 + press(t, 143f) * 0.02 - press(t, 190f) * 0.06 - press(t, 206f) * 0.085, 0);
 			twist += jolt(t, 126f, 0.9f, 4f) * 0.12 + Mth.sin(t * 1.25f) * 0.12 * in(t, 181f, 184f) * (1f - in(t, 188f, 191f)) + jolt(t, 206f, 0.7f, 5f) * 0.14;
 		} else { // the words, then the stars
-			float lift = in(t, Tusk.AWAKEN_FACE + 2f, Tusk.AWAKEN_FACE + 16f) * (1f - in(t, Tusk.AWAKEN - 18f, Tusk.AWAKEN - 2f));
+			float lift = in(t, Tusk.AWAKEN_FACE + 2f, Tusk.AWAKEN_FACE + 16f) * (1f - in(t, Tusk.AWAKEN_END - 18f, Tusk.AWAKEN_END - 2f));
 			pos = v(0.44, -0.70, 0.62).lerp(v(0.37, 0.06, 0.84), lift);
 			dir = v(0.02, 0.95, 0.30);
 			up = v(-0.30, 0.2, -0.9);
@@ -413,7 +414,7 @@ public final class TuskAwakening {
 			return a;
 		}
 		a.at = close(t, rest);
-		float leave = in(t, Tusk.AWAKEN - 20f, Tusk.AWAKEN - 2f), talk = in(t, 509f, 513f) * (1f - in(t, 546f, 554f));
+		float leave = in(t, Tusk.AWAKEN_END - 20f, Tusk.AWAKEN_END - 2f), talk = in(t, 509f, 513f) * (1f - in(t, 546f, 554f));
 		a.face = new Vec3(-a.at.x, 0, -a.at.z).normalize().lerp(restFace, leave).normalize();
 		a.stretch += 0.22f * bump(t, 497f, 6f) - 0.26f * press(t, 506f);
 		// its head tips over, it looks into one eye and then the other; "chumimiii" goes through all of it, to the ears
@@ -445,7 +446,7 @@ public final class TuskAwakening {
 		float f = Tusk.AWAKEN_FACE;
 		Vec3 p = v(-0.75, 0.22, 1.5).lerp(v(-0.07, -0.02, 0.66), back(Math.max(t, f), f, f + 17f)).lerp(v(-0.05, -0.03, 0.50), in(t, 518f, 530f));
 		p = p.add(Mth.sin(t * 0.17f) * 0.012, Mth.sin(t * 0.23f) * 0.012, 0);
-		float leave = in(t, Tusk.AWAKEN - 20f, Tusk.AWAKEN - 1f);
+		float leave = in(t, Tusk.AWAKEN_END - 20f, Tusk.AWAKEN_END - 1f);
 		return p.lerp(rest, leave).add(0, Mth.sin(leave * Mth.PI) * 0.06, 0);
 	}
 
@@ -468,7 +469,7 @@ public final class TuskAwakening {
 			m.bone("whisk" + l).add(0f, 0f, s * a.ears * 0.4f);
 			m.bone("arm" + l).add(i == 0 ? -a.armL : -a.armR, 0f, s * (i == 0 ? a.openL : a.openR));
 			m.bone("fore" + l).add(i == 0 ? a.foreL : a.foreR, 0f, 0f);
-			m.bone("lid" + l).move(0f, -1.55f * a.blink, 0.12f * a.blink);
+			m.bone("lid" + l).add(1.45f * a.blink, 0f, 0f);
 			m.bone("eye" + l).rot(-a.eyeY * 0.3f, a.eyeX * 0.35f, 0f);
 		}
 		for (int i = 0; i < 5; i++) {
@@ -877,8 +878,8 @@ public final class TuskAwakening {
 				sway -= press(t, 127f) * 2.2f + press(t, 192f) * 2f;
 			} else {
 				sway -= press(t, 506f) * 2f;
-				sway *= 1f - in(t, Tusk.AWAKEN - 14f, Tusk.AWAKEN);
-				turn *= 1f - in(t, Tusk.AWAKEN - 14f, Tusk.AWAKEN);
+				sway *= 1f - in(t, Tusk.AWAKEN_END - 14f, Tusk.AWAKEN_END);
+				turn *= 1f - in(t, Tusk.AWAKEN_END - 14f, Tusk.AWAKEN_END);
 			}
 			return new double[] { eye.x, eye.y, eye.z, yaw + turn, pitch + sway, 1 };
 		}
@@ -920,7 +921,7 @@ public final class TuskAwakening {
 		Minecraft mc = Minecraft.getInstance();
 		float t = Tusk.awakenAge(mc.player, delta.getGameTimeDeltaPartialTick(false));
 		int w = g.guiWidth(), h = g.guiHeight();
-		int bar = (int) (Math.max(26, h * 0.10f) * in(t, 0f, 12f) * (1f - in(t, Tusk.AWAKEN - 14f, Tusk.AWAKEN - 1f)));
+		int bar = (int) (Math.max(26, h * 0.10f) * in(t, 0f, 12f) * (1f - in(t, Tusk.AWAKEN_END - 14f, Tusk.AWAKEN_END - 1f)));
 		float flash = bump(t, finger(9) + 1f, 3f) * 0.3f + bump(t, 191f, 4f) * 0.3f;
 		if (flash > 0.02f) {
 			g.fill(0, bar, w, h - bar, (int) (flash * 255) << 24 | 0xE4FAFF);
@@ -930,7 +931,7 @@ public final class TuskAwakening {
 		for (int i = 0; i < Tusk.AWAKEN_VOICE.length; i++) {
 			int from = Tusk.AWAKEN_VOICE[i];
 			float a = Mth.clamp((t - from) / 5f, 0f, 1f) * Mth.clamp((from + 44 - t) / 6f, 0f, 1f);
-			if (a > 0.03f && i != Tusk.AWAKEN_MUSIC) {
+			if (a > 0.03f) {
 				Component c = Component.translatable(i == Tusk.AWAKEN_VOICE.length - 1 ? "subtitle.projecthero.tusk.chumimi" : "subtitle.projecthero.tusk.movere_crus")
 						.withStyle(ChatFormatting.ITALIC);
 				g.drawString(mc.font, c, (w - mc.font.width(c)) / 2, h - bar / 2 - 4, (int) (a * 255) << 24 | 0xFF9CCB, true);
