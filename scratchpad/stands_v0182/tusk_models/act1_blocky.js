@@ -1,5 +1,5 @@
 // ACT 1, the blocky take: hard boxes, one big pixel size (P) everywhere, flat hand-placed colours. Same bones as act1.js, so it swaps in.
-// Not in the game: preview_blocky.js renders it beside the smooth one. In game it wants no outline (its quads are never outlined) and a pixel texture.
+// THE ONE IN THE GAME (the user's pick; act1.js is the smooth one it replaced). No outline, a pixel texture. preview_blocky.js renders the two side by side.
 const L = require('./lib.js');
 const { V, Model, hex, both, inT } = L;
 const P = 1.8; // model units per texture pixel; every box is a whole number of these
@@ -111,5 +111,12 @@ module.exports = function () {
 	m.bake();
 	// undersides take the light of a side: the paint does the shading, and nothing goes grey
 	for (const b of m.bones) for (const q of b.quads) for (const v of q.vs) if (v.n[1] < -0.1) v.n = V.norm([v.n[0], -0.1, v.n[2] + (v.n[2] < -0.1 ? -0.2 : 0.2)]);
+	// one quad a pixel: the awakening's cut (where he comes out of the hand) leaves out whole quads
+	for (const b of m.bones) b.quads = b.quads.flatMap(q => {
+		const [a, e, f, d] = q.vs, n = (u, v) => Math.max(1, Math.round(V.len(V.sub(u.p, v.p)) / P)), nu = n(a, e), nv = n(a, d), out = [];
+		const at = (i, j) => { const u = i / nu, v = j / nv, g = k => a[k].map((_, x) => (a[k][x] * (1 - u) + e[k][x] * u) * (1 - v) + (d[k][x] * (1 - u) + f[k][x] * u) * v); return { p: g('p'), n: a.n, uv: g('uv') }; };
+		for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) out.push({ line: false, vs: [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)] });
+		return out;
+	});
 	return m;
 };

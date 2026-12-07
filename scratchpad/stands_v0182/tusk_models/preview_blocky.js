@@ -1,4 +1,4 @@
-// node scratchpad/stands_v0182/tusk_models/preview_blocky.js : renders the blocky Act 1 (and beside the smooth one) into preview_blocky/. Writes nothing to the game.
+// node scratchpad/stands_v0182/tusk_models/preview_blocky.js : renders the blocky Act 1 (and beside the smooth one) into preview_blocky/. Writes nothing to the game (build.js act1 does).
 const L = require('./lib.js'), { V } = L, out = __dirname + '/preview_blocky/', b = require('./act1_blocky.js')(), a = require('./act1.js')();
 /** The model with some bones turned, as StandMesh does it (z-y-x about the pivot). */
 function pose(m, rots) {
