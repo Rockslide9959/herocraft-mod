@@ -81,11 +81,14 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
 - **Act 1 is blocky** (the user's pick over the smooth one): hard boxes, one big pixel size (1.8 px) everywhere, no outline, flat pinks, **plain red hearts, no purple** (the purple in the pictures is shadow).
   Wide cube head, pixel star with an orange stripe to the gold beak, eyes of 2 x 2 cream / black pixels in real sockets under tilted box brows. `lidL/R` are shutters: 1.45 rad closes them.
   `scratchpad/stands_v0182/tusk_models/act1_blocky.js`; the old smooth one is `act1.js` (same bones).
+- **Acts 2 and 3 are blocky too** (`act2_blocky.js`, `act3_blocky.js`; shared paint and palette in `blocky.js`; `act2.js` / `act3.js` are the smooth spares). A pixel is the same size in the world in Acts 1-3.
+  No purple: pinks, navy, gold, red, silver. Act 2: dot eyes that blink (`lidL/R`), red-eyed pods, sunburst drum, pincers. Act 3: stepped navy crest, star shoulders, claws (`digL/R`, `thumbL/R`).
+  Idle: Act 2 looks about, tilts its head, hops, clicks its pincers; Act 3 treads the air, turns to look, works its claws (`SmallStandRender.act2 / act3`).
 - **Stars on the right arm** (orange outline, warm yellow centre, about 70 small ones: dense on the hand, the last at mid-bicep; `scratchpad/stands_v0182/make_stars.js`) while Tusk is out, on the skin itself (`TuskStars`, a decal at equal depth), wide and slim, both views. Armour sleeves cover them. Stand users only.
 - **The Acts** are custom meshes: `assets/projecthero/stand_mesh/tusk_act1..4.mesh` + `textures/entity/stand/tusk_act1..4.png`, built by
   `node scratchpad/stands_v0182/tusk_models/build.js <previewDir> [act]` (edit the generator, never the output). Stand users only.
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
-  each side of it, slim arms. Acts 2-3 are smooth meshes (the user tried half-blocky Acts 2-3 and went back).
+  each side of it, slim arms. 
   **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
 - **Sounds (the user's clips):** "chumimi" on every summon; the awakening plays one 39 s track (`awakening.ogg`, `TuskAwakeningMusic`; a skip fades it out in
   half a second) made from the "movere crus" clip by `scratchpad/stands_v0182/make_awakening_track.js`: the clip's calm phrase carried on under the whispers, then its
