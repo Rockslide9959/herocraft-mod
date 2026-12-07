@@ -51,6 +51,10 @@ public final class SpaceMod {
 		SpaceSpawnRules.initialize();
 		com.projecthero.mod.space.weather.MarsDustStorm.initialize(); // phase 2: Mars dust storms
 		com.projecthero.mod.space.ares.AresPhase3.initialize(); // v0.17.7 phase 3: the space mobs, the Ares Colossus, Star Alloy gear
+		com.projecthero.mod.space.village.MoonVillageSounds.initialize(); // v0.18.2: the Moon villages and the Moonfolk
+		com.projecthero.mod.space.village.MoonVillageBlocks.initialize();
+		com.projecthero.mod.space.village.MoonVillages.initialize();
+		com.projecthero.mod.space.moonfolk.MoonfolkMod.initialize();
 		if (!TRAVEL_OPEN) {
 			return;
 		}
