@@ -3,7 +3,10 @@
 	"package": "com.projecthero.mod.gametest.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"ConnectionChannelAccessor",
 		"GameTestFilterMixin",
+		"ListenerConnectionAccessor",
+		"MockPlayerDrainMixin",
 		"UnthrottledTicksMixin"
 	],
 	"injectors": {
