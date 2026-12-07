@@ -20,7 +20,7 @@ the look of the nails.
   `TuskBodyBoxMixin` hands out a `TuskBody.Box`: its fields are the small box (blocks read those), its `intersects / contains / clip /
   distanceToSqr` also test the body (arrows, melee, areas). One entity, so nothing counts twice. F3+B draws it in green.
 - **Act 4** stands: normal height, walks, no jump, no sprint. He can move for the first 2 s of someone else's time stop.
-- Any horse he rides runs 50% faster. Slow Dancer is plain white (`slow_dancer.png`, `SlowDancerCoatMixin`). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
+- Any horse he rides runs 50% faster. Slow Dancer is Minecraft's own white horse, no markings (the user: no coat of our own). In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
 
 ## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; damage stays the same in every Act (the user's rule); Acts add moves, cooldowns and range)
 | Key | Act 1 | Act 2 | Act 3 | Act 4 |
@@ -59,13 +59,16 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
   each side of it, slim arms. Acts 1-3 are smooth meshes (the user tried half-blocky Acts 2-3 and went back).
   **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
-- **Sounds (the user's clips):** "chumimi" on every summon; the awakening plays one 29.1 s track (`awakening.ogg`, `TuskAwakeningMusic`; a skip fades it out in
+- **Sounds (the user's clips):** "chumimi" on every summon; the awakening plays one 39 s track (`awakening.ogg`, `TuskAwakeningMusic`; a skip fades it out in
   half a second) made from the "movere crus" clip by `scratchpad/stands_v0182/make_awakening_track.js`: the clip's calm phrase carried on under the whispers, then its
-  own loud bars. Soft taps and boings on each hop and landing, plus a few quiet vanilla noises. The whispers and subtitles sit at `Tusk.AWAKEN_VOICE`.
-- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 29.1 s, our own scene from the user's storyboard): plays once per player, the first time they get
-  Tusk and are lying on the ground. First person: the main hand aches and tears open, light pours out, Act 1 peeks, ducks, wriggles free and lands on the hand.
-  Third person: it hops round him (shoulder, side, head), points at his feet, the toenails then the fingernails start one by one, and it cuts "movere crus" into
-  the right forearm letter by letter. First person: it comes to his face, the last "chumimiii", and the words turn into the arm stars. Everything is a pure
+  own loud bars. Soft taps and boings on each hop and landing, plus a few quiet vanilla noises. The whispers and subtitles sit at `Tusk.AWAKEN_VOICE`
+  (scene clock; `Tusk.scene` slows the peek and the climb): 12.9 s on the hand, 17.7 s on his head, 22.0 s at his feet, 32.2 s while it carves, "chumimiii" at 36.1 s.
+  **The user's rule:** no voice line or subtitle until all of it, tail and hearts too, is out of the hand (it lands at 12.5 s).
+- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 39 s, our own scene from the user's storyboard): plays once per player, the first time they get
+  Tusk and are lying on the ground. First person: the main hand aches and tears open, light pours out, Act 1 slowly peeks (horns, star, eyes),
+  looks to each side, ducks, climbs out, wriggles free and lands on the hand.
+  Third person: it bounces round him (shoulder, side, head; one bounce flows into the next), points at his feet, the toenails then the fingernails start one by one, and it cuts "movere crus" into
+  the right forearm letter by letter, from the hand to the elbow, the letters' feet towards him so he can read them (the user's fix). First person: the forearm lies across the view, it comes to his face, the last "chumimiii", and the words turn into the arm stars. Everything is a pure
   function of the scene time (`Tusk.AWAKEN_*` are the shot times). Left-handers get the left hand in the first part; words and stars are always on the right
   arm. Only Stand users see Tusk, the tear and the words. He is rooted and can't be hurt; Shift held 1 s skips and stops every piece. Saved in
   `TUSK_AWAKENING`. Ops replay it in Act 1: `/projecthero power tune stand awakening`.

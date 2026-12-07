@@ -227,7 +227,7 @@ public final class TuskCrawlPose {
 				solve(arm, side, root, new Vector3f(root.x + side * 0.7f, root.y - 7.6f, GROUND + 3.4f + Mth.sin(t * 1.9f + i) * 0.15f), new Vector3f(side * 0.6f, 1f, -0.5f), spread);
 			}
 			if (laid > 0f) {
-				solve(arm, side, root, new Vector3f(root.x - 0.2f + flinch * 0.5f, root.y - 7.0f + flinch * 0.35f, GROUND + 2.0f + Math.abs(flinch) * 0.6f), new Vector3f(side * 0.35f, 1f, -0.6f), laid);
+				solve(arm, side, root, new Vector3f(root.x - 6.4f + flinch * 0.5f, root.y - 7.2f + flinch * 0.35f, GROUND + 2.0f + Math.abs(flinch) * 0.6f), new Vector3f(side * -0.1f, 0.55f, -1f), laid);
 			}
 			if (up > 0f) {
 				Vector3f hand = rotation(m.head).transform(new Vector3f(side * 1.6f + flinch * 0.5f, 0.4f + flinch * 0.6f, -8.2f)).add(m.head.x, m.head.y, m.head.z);

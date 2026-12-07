@@ -202,7 +202,7 @@ public class AlarmGameTests implements FabricGameTest {
 			helper.assertFalse(helper.getBlockState(new BlockPos(6, 2, 6)).getValue(BlastDoorBlock.OPEN), "an open Blast Door shuts");
 			helper.assertTrue(helper.getBlockState(new BlockPos(1, 2, 6)).getValue(BlastDoorBlock.LOCKED), "a locked door stays locked");
 			helper.assertTrue(z.waveMobCount() >= AlarmProfiles.waveSize(2, 1), "a wave of at least " + AlarmProfiles.waveSize(2, 1) + " (got " + z.waveMobCount() + ")");
-			made.addAll(level.getEntitiesOfClass(Mob.class, z.aabb().inflate(6), m -> m.getTags().contains(AlarmGuards.WAVE_TAG)));
+			made.addAll(level.getEntitiesOfClass(Mob.class, z.aabb().inflate(48), m -> m.getTags().contains(AlarmGuards.WAVE_TAG)));
 			for (Mob m : made) {
 				m.discard();
 			}

@@ -1,7 +1,7 @@
 // ACT 1: the sad little larva, after the anime (round, wide head; gold nose); one pink all over (the purple in the pictures is shadow), red hearts
 const L = require('./lib.js');
 const { V, Model, smooth, hex, mix, ink, star, heartPoly, frame, both, stack, goldStar, stud, GOLD, ramp } = L;
-const PINK = ramp(0xEE7EB2, 0xFF92C2, 0xFFA8CE, 0.2), DEEP = hex(0xC24C86), FOLD = hex(0xD4609A), MAROON = hex(0x4A1222), LINE = hex(0x6A1C40);
+const PINK = ramp(0xEE7EB2, 0xFF92C2, 0xFFA8CE, 0.2), DEEP = hex(0xB0447C), FOLD = hex(0xC85A92), MAROON = hex(0x4A1222), LINE = hex(0x6A1C44);
 
 module.exports = function () {
 	const m = new Model('tusk_act1', 1024, 9);
@@ -94,7 +94,10 @@ module.exports = function () {
 	const heart = ramp(0xC41830, 0xF03444, 0xFF8C8C, 0.7);
 	H.forEach((h, i) => {
 		m.bone('heart' + i, 'tail', [h[0], h[1], h[2]]);
-		const e = [h[3], h[4], h[5]]; m.tube([[h[0], h[1], h[2]], [h[0] + (e[0] - h[0]) * 0.7, h[1] + 0.2, h[2] + (e[2] - h[2]) * 0.7], [e[0], e[1] + 1.5, e[2]]], [0.5, 0.38, 0.36], PINK, { nu: 6, seg: 4 });
+		const e = [h[3], h[4], h[5]]; // from inside the tail, out, and down into the heart in one round bend
+		const A = [h[0] * 0.35, h[1] + 0.5, h[2] * 0.35], B = [e[0] * 0.8, h[1] + 0.5, e[2] * 0.8], C = [e[0], e[1] + 1.2, e[2]], path = [];
+		for (let k = 0; k <= 6; k++) { const x = k / 6, y = 1 - x; path.push(A.map((q, j) => q * y * y + 2 * B[j] * x * y + C[j] * x * x)); }
+		m.tube(path, [0.55, 0.5, 0.46, 0.42, 0.4, 0.38, 0.36], PINK, { nu: 6, seg: 8 });
 		m.plate(heartPoly(1.7), 1.1, 0.75, frame(e, [e[0] * 0.12, 0, i === 4 ? -1 : 1]), heart, { back: true, bevel: 0.75, cen: [0, 0.1], key: 'heart', res: 1.8 });
 	});
 	// --- the proportions: a big head on a short, plump body (the same height over all)
