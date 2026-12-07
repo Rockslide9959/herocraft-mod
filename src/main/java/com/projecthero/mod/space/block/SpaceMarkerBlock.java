@@ -29,6 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <pre>
  *   projecthero:ares_colossus_marker   inside the sealed dais at the centre of the Martian Ruins arena: where the Ares Colossus sleeps
  *   projecthero:pirate_spawner_marker  in the Pirate Outpost's spawner room, on the pedestal: where the Space Pirate spawner goes
+ *   projecthero:moon_maw_marker        the centre of the Maw's floor (v0.18.2): where the Moon's boss rises
  * </pre>
  * The contract (docs/SPACE_REFERENCE.md, "Markers"): while {@link #AWAKE} is false, the marker's block entity checks every
  * second for a survival/adventure player within {@link Kind#radius} blocks and calls every listener registered with
@@ -39,7 +40,9 @@ public final class SpaceMarkerBlock extends BaseEntityBlock {
 	public static final BooleanProperty AWAKE = BooleanProperty.create("awake");
 
 	public enum Kind {
-		ARES_COLOSSUS(40), PIRATE_SPAWNER(24);
+		ARES_COLOSSUS(40), PIRATE_SPAWNER(24),
+		/** v0.18.2: the centre of the Maw's floor. No listener: the Moon's boss wakes from the Bone Horn, not from a player coming near. */
+		MOON_MAW(48);
 
 		public final int radius;
 		final List<Listener> listeners = new CopyOnWriteArrayList<>();

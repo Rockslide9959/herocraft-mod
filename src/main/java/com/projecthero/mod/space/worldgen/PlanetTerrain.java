@@ -19,7 +19,10 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  *             (r 110-190: a flat floor, terraced walls, a central peak cluster). Bright regolith ejecta round the rims of
  *             craters on the maria, bare rock crater walls, sinuous rilles (collapsed lava channels, ~10 deep) winding
  *             through the maria, and boulder fields thickest on the ejecta ({@link #boulders}). Patches of andesite /
- *             tuff / smooth basalt break up the grey.
+ *             tuff / smooth basalt break up the grey. v0.18.2: Silver Dunes (moon powder dunes with a steep lee side, small
+ *             impact pits of moon glass) and Shadow Craters (a ridge-walled basin of sharp black craters and needles with
+ *             frost and blue crystals, kept dark by a {@link #VEIL_Y shadow veil}); their places are {@link MoonRegions}, and
+ *             some basins hold the Maw ({@link MoonMaw}).
  *   Mars      red sand plains with dunes, terraced mesas, a Valles-style rift canyon network (main rifts ~46 deep with
  *             stepped walls showing terracotta strata, a sandy floor; narrower side canyons ~20 deep), polar ice caps at
  *             |Z| > ~900 (snow over packed ice, raised up to ~11), caves below Y 52 (tunnels + big caverns below Y 36)
@@ -52,7 +55,8 @@ public final class PlanetTerrain {
 
 	/** The biome variants; {@link #biome} is the biome id's path (namespace projecthero). */
 	public enum Variant {
-		MOON_HIGHLANDS("moon"), MOON_MARIA("moon_maria"), MARS_PLAINS("mars"), MARS_CANYON("mars_canyon"), MARS_POLAR("mars_polar"),
+		MOON_HIGHLANDS("moon"), MOON_DUNES("moon_dunes"), MOON_MARIA("moon_maria"), MOON_SHADOW("moon_shadow"),
+		MARS_PLAINS("mars"), MARS_CANYON("mars_canyon"), MARS_POLAR("mars_polar"),
 		ICY_PLAINS("icy_moon"), ICY_GEYSER_FIELDS("icy_geyser_fields");
 
 		public final String biome;
@@ -68,6 +72,11 @@ public final class PlanetTerrain {
 		public Variant variant;
 		// Moon
 		public double maria, wall, ejecta, rille;
+		/** v0.18.2: Silver Dunes and Shadow Craters 0..1, how deep in an impact-glass pit (0 = not), a crater floor's frost 0..1. */
+		public double dunes, shadow, glass, frost;
+		/** v0.18.2: how many glass / needle blocks stand on the ground here, and the Maw this column belongs to ({x, z} or null). */
+		public int spike;
+		public int[] maw;
 		// Mars
 		public double mesa, canyon, polar;
 		// icy moon
@@ -93,6 +102,9 @@ public final class PlanetTerrain {
 	// Moon
 	public static final int BOULDER_CELL = 11;
 	public static final double RILLE_WIDTH = 0.022, RILLE_DEPTH = 10;
+	/** v0.18.2: the invisible layer over the Shadow Craters that keeps the sun out ({@code shadow_veil}). */
+	public static final int VEIL_Y = 144;
+	public static final int POWDER_DEPTH = 4, GLASS_CELL = 58, NEEDLE_CELL = 38;
 	// Mars
 	public static final double CANYON_WIDTH = 0.06, CANYON_DEPTH = 46, TRIB_WIDTH = 0.045, TRIB_DEPTH = 20;
 	public static final double POLAR_START = 880, POLAR_FULL = 1120;
@@ -168,6 +180,46 @@ public final class PlanetTerrain {
 		return smooth(0.15, 0.45, fbm(region, x / 700.0, z / 700.0, 3));
 	}
 
+	/** The edge roughening shared by the dunes and the shadow basins, in blocks. */
+	private double edge(int x, int z) {
+		return 95 * fbm(warpB, x / 270.0 + 50, z / 270.0, 2) + 18 * fbm(detail, x / 55.0, z / 55.0, 2);
+	}
+
+	/** 0..1: how much (x, z) is in the Silver Dunes, before the Shadow Craters take their share (Moon only). */
+	public double dunes(int x, int z) {
+		return region(x, z, false, 38);
+	}
+
+	/** 0..1: how much (x, z) is in a Shadow Craters basin (Moon only). */
+	public double shadow(int x, int z) {
+		return region(x, z, true, 30);
+	}
+
+	private double region(int x, int z, boolean shadow, double blend) {
+		long i = Math.floorDiv(x, MoonRegions.CELL), j = Math.floorDiv(z, MoonRegions.CELL);
+		double in = -1e9; // blocks inside the nearest region's plain circle
+		for (long a = i - 1; a <= i + 1; a++) {
+			for (long b = j - 1; b <= j + 1; b++) {
+				MoonRegions.Region r = shadow ? MoonRegions.shadow(seed, a, b) : MoonRegions.dunes(seed, a, b);
+				in = Math.max(in, r.r() - r.distance(x, z));
+			}
+		}
+		return in < -155 ? 0 : in > 155 ? 1 : smooth(-blend, blend, in + edge(x, z));
+	}
+
+	private static Variant moonVariant(double shadow, double dunes, double maria) {
+		return shadow > 0.5 ? Variant.MOON_SHADOW : dunes > 0.5 ? Variant.MOON_DUNES : maria > 0.5 ? Variant.MOON_MARIA : Variant.MOON_HIGHLANDS;
+	}
+
+	/** Roughness for the Maw's walls. */
+	double wallNoise(double x, double y, double z) {
+		return shape.getValue(x, y, z);
+	}
+
+	public long seed() {
+		return seed;
+	}
+
 	/** 0..1: how far (x, z) is up a mesa (Mars only). */
 	public double mesa(int x, int z) {
 		return smooth(0.32, 0.40, fbm(region, x / 340.0, z / 340.0, 3));
@@ -229,7 +281,7 @@ public final class PlanetTerrain {
 	/** The biome variant at (x, z) (masks only; matches {@link #column}). */
 	public Variant variant(int x, int z) {
 		return switch (planet) {
-			case MOON -> maria(x, z) > 0.5 ? Variant.MOON_MARIA : Variant.MOON_HIGHLANDS;
+			case MOON -> moonVariant(shadow(x, z), dunes(x, z), maria(x, z));
 			case MARS -> polar(x, z) > 0.5 ? Variant.MARS_POLAR : canyonDepth(x, z) > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
 			case ICY_MOON -> geyserField(x, z) > 0.5 ? Variant.ICY_GEYSER_FIELDS : Variant.ICY_PLAINS;
 		};
@@ -258,21 +310,115 @@ public final class PlanetTerrain {
 	}
 
 	private void moonColumn(int x, int z, Column c) {
-		double m = maria(x, z);
+		double s = shadow(x, z), u0 = dunes(x, z), m0 = maria(x, z);
+		double u = u0 * (1 - smooth(0, 0.5, s));
+		double m = m0 * (1 - s) * (1 - u);
 		c.maria = m;
+		c.shadow = s;
+		c.dunes = u;
 		double h = 72 + (1 - m * 0.7) * (8 * fbm(base, x / 180.0, z / 180.0, 4) + 3 * fbm(detail, x / 40.0, z / 40.0, 2)) - 6 * m;
 		double[] acc = new double[3]; // height, wall, ejecta
 		crater(x, z, 80, 0.55, 5, 26, 11, acc);
 		crater(x, z, 420, 0.5, 40, 95, 23, acc);
 		crater(x, z, 1300, 0.55, 110, 190, 37, acc);
-		h += acc[0];
-		c.wall = acc[1];
-		c.ejecta = acc[2];
-		double rl = rille(x, z) * (0.3 + 0.7 * smooth(0.1, 0.55, m));
+		double keep = (1 - 0.9 * u) * (1 - 0.8 * s); // the powder buries most craters; the basins have their own
+		h += acc[0] * keep;
+		c.wall = acc[1] * keep;
+		c.ejecta = acc[2] * keep;
+		double rl = rille(x, z) * (0.3 + 0.7 * smooth(0.1, 0.55, m)) * (1 - u) * (1 - s);
 		c.rille = rl;
 		h -= RILLE_DEPTH * rl;
+		if (u > 0) {
+			h += (75 + 3.5 * fbm(base, x / 320.0, z / 320.0, 2) + dune(x, z) - h) * u;
+			glass(x, z, c);
+			h -= 2.2 * Math.min(1, c.glass * 1.6);
+		}
+		if (s > 0) {
+			h = shadowGround(x, z, c, h, s);
+		}
 		c.height = h;
-		c.variant = m > 0.5 ? Variant.MOON_MARIA : Variant.MOON_HIGHLANDS;
+		c.variant = moonVariant(s, u0, m0);
+	}
+
+	/** A dune's height at (x, z): long crests with a gentle windward slope and a steep lee, small ripples riding on them. */
+	private double dune(int x, int z) {
+		double w = fbm(warpA, x / 190.0, z / 190.0, 2);
+		double amp = 10 * (0.25 + 0.75 * smooth(-0.35, 0.4, fbm(shape, x / 150.0, z / 150.0, 2)));
+		return amp * crest((x * 0.92 + z * 0.38) / 54.0 + 1.7 * w)
+				+ 1.3 * crest((x * 0.75 - z * 0.66) / 21.0 + 2.2 * fbm(warpB, x / 110.0, z / 110.0, 2));
+	}
+
+	/** One dune profile per unit of {@code p}: 0..1, a long rise and a short fall. */
+	private static double crest(double p) {
+		double f = p - Math.floor(p);
+		return f < 0.74 ? smooth(0, 0.74, f) : 1 - smooth(0.74, 1, f);
+	}
+
+	/** The small impact pits of the dunes: a fused glass floor and a crown of glass splinters. */
+	private void glass(int x, int z, Column c) {
+		if (c.dunes < 0.75) {
+			return;
+		}
+		long gx = Math.floorDiv(x, GLASS_CELL), gz = Math.floorDiv(z, GLASS_CELL);
+		if (hash(gx, gz, 221) > 0.55) {
+			return;
+		}
+		double ox = (gx + 0.2 + 0.6 * hash(gx, gz, 222)) * GLASS_CELL, oz = (gz + 0.2 + 0.6 * hash(gx, gz, 223)) * GLASS_CELL;
+		double r = 3 + 3.5 * hash(gx, gz, 224), d = Math.sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz)) / r;
+		c.glass = Math.max(0, 1 - d);
+		if (d > 0.75 && d < 1.35 && hash(x, z, 225) < 0.22) {
+			c.spike = 1 + (int) (3.4 * hash(x, z, 226) * (1.35 - Math.abs(d - 1) * 2));
+		}
+	}
+
+	/** The Shadow Craters' ground: a ridge round the basin, then sharp craters with frost on their floors, and black needles. */
+	private double shadowGround(int x, int z, Column c, double h, double s) {
+		int[] maw = MoonRegions.nearestMaw(seed, x, z);
+		double md = Math.hypot(x - maw[0], z - maw[1]);
+		double g = 65 + 4 * fbm(base, x / 130.0, z / 130.0, 3) + 1.2 * fbm(detail, x / 22.0, z / 22.0, 2);
+		double rough = 1 + 0.1 * shape.getValue(x / 18.0, z / 18.0);
+		for (int k = 0; k < 2; k++) {
+			int cell = k == 0 ? 120 : 44;
+			long cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
+			for (long i = cx - 1; i <= cx + 1; i++) {
+				for (long j = cz - 1; j <= cz + 1; j++) {
+					if (hash(i, j, 241 + k) > (k == 0 ? 0.8 : 0.45)) {
+						continue;
+					}
+					double ox = (i + hash(i, j, 243 + k)) * cell, oz = (j + hash(i, j, 245 + k)) * cell;
+					double r = k == 0 ? 24 + 30 * hash(i, j, 247) : 6 + 9 * hash(i, j, 248);
+					double d = Math.sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz)) * rough, t = d / r;
+					if (t > 1.7) {
+						continue;
+					}
+					if (t < 1) {
+						g -= Math.min(0.32 * r, 12) * (1 - smooth(0.5, 1, t)); // a flat floor and a steep wall
+						c.frost = Math.max(c.frost, 1 - smooth(0.35, 0.75, t));
+						c.wall = Math.max(c.wall, smooth(0.5, 0.7, t));
+					}
+					g += Math.min(0.17 * r, 6.5) * Math.exp(-Math.abs(d - r) / (0.16 * r)); // a knife-edge rim
+				}
+			}
+		}
+		g = g < 54 ? 54 - (54 - g) * 0.12 : g; // the villages' rock below stays whole
+		if (s > 0.85 && md > MoonRegions.MAW_CLEAR) {
+			long nx = Math.floorDiv(x, NEEDLE_CELL), nz = Math.floorDiv(z, NEEDLE_CELL);
+			if (hash(nx, nz, 251) < 0.5) {
+				double ox = (nx + 0.15 + 0.7 * hash(nx, nz, 252)) * NEEDLE_CELL, oz = (nz + 0.15 + 0.7 * hash(nx, nz, 253)) * NEEDLE_CELL;
+				double r = 2 + 3.2 * hash(nx, nz, 254), d = Math.sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz));
+				if (d < r) {
+					c.spike = (int) ((7 + 22 * Math.pow(hash(nx, nz, 255), 2)) * Math.pow(1 - d / r, 1.3));
+				}
+			}
+		}
+		double ridge = 10 * Math.exp(-Math.pow((s - 0.45) / 0.22, 2)) * (0.75 + 0.5 * fbm(detail, x / 45.0, z / 45.0, 2));
+		h += (g - h) * s + ridge * smooth(0, 0.2, s);
+		if (md < MoonRegions.MAW_CLEAR) {
+			h = MoonMaw.ground(md, h);
+			c.frost *= smooth(90, 120, md);
+			c.maw = maw;
+		}
+		return h;
 	}
 
 	/**
@@ -430,10 +576,16 @@ public final class PlanetTerrain {
 				BlockState block;
 				double kind = hash(i, j, 84);
 				if (planet == Planet.MOON) {
+					if (c.maw != null || c.dunes > 0.5) {
+						continue; // the Maw's lip stays clean, and the powder swallowed the dunes' boulders
+					}
 					chance = 0.03 + 0.55 * c.ejecta + 0.06 * c.wall;
 					size = 1.6 + 1.8 * c.ejecta;
 					block = kind < 0.68 ? SpaceBlocks.MOON_ROCK.defaultBlockState()
 							: kind < 0.88 ? Blocks.ANDESITE.defaultBlockState() : Blocks.TUFF.defaultBlockState();
+					if (c.shadow > 0.5) {
+						block = SpaceBlocks.SHADOW_ROCK.defaultBlockState();
+					}
 				} else {
 					if (c.polar > 0.4) {
 						continue;
@@ -477,11 +629,15 @@ public final class PlanetTerrain {
 
 	/**
 	 * Fills {@code out[y - minY]} for minY..top with the column's blocks, then decorates it (Ares Crystal clusters on Mars cave
-	 * floors). Air stays null.
+	 * floors, the Moon's glass splinters, needles, crystals, the Maw and the shadow veil). Air stays null. {@code out} covers the
+	 * whole build height: decorations stand above {@code top}.
 	 */
 	public void fillColumn(int x, int z, Column c, int minY, int top, BlockState[] out) {
 		for (int y = minY; y <= top; y++) {
 			out[y - minY] = blockAt(x, y, z, c, top, minY);
+		}
+		if (planet == Planet.MOON && (c.dunes > 0 || c.shadow > 0)) {
+			moonDecor(x, z, c, minY, top, out);
 		}
 		if (planet == Planet.MARS) {
 			BlockState air = Blocks.AIR.defaultBlockState(), cluster = SpaceBlocks.ARES_CRYSTAL_CLUSTER.defaultBlockState();
@@ -494,8 +650,55 @@ public final class PlanetTerrain {
 		}
 	}
 
+	private void moonDecor(int x, int z, Column c, int minY, int top, BlockState[] out) {
+		int high = top;
+		if (c.spike > 0) {
+			BlockState spike = (c.shadow > 0.5 ? SpaceBlocks.SHADOW_ROCK : SpaceBlocks.MOON_GLASS).defaultBlockState();
+			for (int k = 1; k <= c.spike; k++) {
+				out[++high - minY] = spike;
+			}
+		} else if (c.glass == 0 && c.dunes > 0.8 && hash(x, z, 261) < 0.0035) {
+			out[top + 1 - minY] = SpaceBlocks.MOON_GLASS_SHARDS.defaultBlockState();
+		}
+		if (c.shadow > 0.6 && c.maw == null && c.spike == 0) {
+			// crystals grow in thickets, thickest on the frost
+			double grow = patch.getValue(x / 26.0 + 90, z / 26.0);
+			if (grow > 0.35 && hash(x, z, 262) < 0.05 + 0.14 * (grow - 0.35) * (1 + c.frost)) {
+				out[top + 1 - minY] = SpaceBlocks.BLUE_MOON_CRYSTAL_CLUSTER.defaultBlockState();
+			}
+		}
+		if (c.maw != null) {
+			high = MoonMaw.carve(this, x, z, c.maw[0], c.maw[1], minY, top, out);
+		}
+		if (c.variant == Variant.MOON_SHADOW && high < VEIL_Y) {
+			out[VEIL_Y - minY] = SpaceBlocks.SHADOW_VEIL.defaultBlockState();
+		}
+	}
+
 	private BlockState moonBlock(int x, int y, int z, int depth, Column c) {
 		boolean mare = c.maria > 0.5;
+		if (depth < 16 && (c.shadow > 0.05 || c.dunes > 0.05)) {
+			// the new ground breaks into the old in ragged patches
+			double mix = 0.5 + 0.38 * patch.getValue(x / 13.0 + 7, z / 13.0) + 0.12 * (hash(x, z, 263) - 0.5);
+			if (c.shadow > mix) {
+				if (depth == 0 && c.maw == null) {
+					if (c.frost * 0.75 + 0.45 * patch.getValue(x / 11.0, z / 11.0 + 60) > 0.5) {
+						return SpaceBlocks.LUNAR_FROST.defaultBlockState();
+					}
+					if (c.wall > 0.6 && hash3(x, y, z, 264) < 0.012) {
+						return SpaceBlocks.BLUE_MOON_CRYSTAL.defaultBlockState();
+					}
+				}
+				return SpaceBlocks.SHADOW_ROCK.defaultBlockState();
+			}
+			if (c.dunes > mix && depth < POWDER_DEPTH) {
+				return (c.glass > 0.22 && depth < 2 && hash(x, z, 265) < 0.5 + c.glass ? SpaceBlocks.MOON_GLASS : SpaceBlocks.MOON_POWDER)
+						.defaultBlockState();
+			}
+			if (c.dunes > mix && depth < 9) {
+				return SpaceBlocks.REGOLITH.defaultBlockState();
+			}
+		}
 		if (depth < 3) {
 			if (c.wall > 0.5 && depth < 2) {
 				return (patch.getValue(x / 6.0, z / 6.0) > 0.45 ? Blocks.ANDESITE : SpaceBlocks.MOON_ROCK).defaultBlockState();

@@ -19,6 +19,7 @@ public final class SpaceBlockEntities {
 		CRYO_GEYSER = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("cryo_geyser"),
 				BlockEntityType.Builder.of(CryoGeyserBlockEntity::new, SpaceBlocks.CRYO_GEYSER).build(null));
 		MARKER = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("space_marker"),
-				BlockEntityType.Builder.of(SpaceMarkerBlockEntity::new, SpaceBlocks.ARES_COLOSSUS_MARKER, SpaceBlocks.PIRATE_SPAWNER_MARKER).build(null));
+				BlockEntityType.Builder.of(SpaceMarkerBlockEntity::new, SpaceBlocks.ARES_COLOSSUS_MARKER, SpaceBlocks.PIRATE_SPAWNER_MARKER,
+						SpaceBlocks.MOON_MAW_MARKER).build(null));
 	}
 }

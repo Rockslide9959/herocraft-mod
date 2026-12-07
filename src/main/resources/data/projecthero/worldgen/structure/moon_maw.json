@@ -1,0 +1,6 @@
+{
+  "type": "projecthero:moon_maw",
+  "biomes": "#projecthero:space/moon_maw",
+  "step": "surface_structures",
+  "spawn_overrides": {}
+}
