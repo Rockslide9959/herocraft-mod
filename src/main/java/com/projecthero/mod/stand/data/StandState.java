@@ -98,6 +98,8 @@ public final class StandState {
 	/** v0.18.2 Tusk: the Slow Dancer horse's UUID ("" = none yet); the Leap is in the air (no fall damage) since this game time (0 = not). */
 	public String horse = "";
 	public long tuskLeapAt;
+	/** Herbal Tea: until this game time Tusk's shots use no nails (0: they do). */
+	public long freeNailsUntil;
 	/** v0.18.2 Mandom: revolver rounds left, the reload ends at this game time (0 = not reloading), Fan the Hammer shots still to fire. */
 	public int rounds = 6;
 	public long reloadUntil;
@@ -154,6 +156,7 @@ public final class StandState {
 		n.nailAt = nailAt;
 		n.horse = horse;
 		n.tuskLeapAt = tuskLeapAt;
+		n.freeNailsUntil = freeNailsUntil;
 		n.rounds = rounds;
 		n.reloadUntil = reloadUntil;
 		n.fanLeft = fanLeft;
@@ -245,8 +248,10 @@ public final class StandState {
 			Codec.INT.optionalFieldOf("rounds", 6).forGetter(s -> s.rounds),
 			Codec.LONG.optionalFieldOf("reload_until", 0L).forGetter(s -> s.reloadUntil),
 			Codec.INT.optionalFieldOf("fan_left", 0).forGetter(s -> s.fanLeft),
-			Codec.LONG.optionalFieldOf("fan_at", 0L).forGetter(s -> s.fanAt)
-	).apply(i, (s, xp, act, nails, nailAt, horse, leapAt, rounds, reload, fanLeft, fanAt) -> {
+			Codec.LONG.optionalFieldOf("fan_at", 0L).forGetter(s -> s.fanAt),
+			Codec.LONG.optionalFieldOf("free_nails_until", 0L).forGetter(s -> s.freeNailsUntil)
+	).apply(i, (s, xp, act, nails, nailAt, horse, leapAt, rounds, reload, fanLeft, fanAt, freeNails) -> {
+		s.freeNailsUntil = freeNails;
 		s.tuskXp = xp;
 		s.tuskAct = act;
 		s.nails = nails;

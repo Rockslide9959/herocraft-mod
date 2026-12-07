@@ -27,6 +27,7 @@ public final class StandClient {
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
 				helper.register(new MandomLayer(pr));
+				helper.register(new TuskTea(pr));
 			}
 		});
 		// (after every entity is on screen: thinned out in third person, it must not hide the user it stands behind)

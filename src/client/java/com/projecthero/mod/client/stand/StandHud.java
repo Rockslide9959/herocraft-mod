@@ -88,8 +88,18 @@ public final class StandHud {
 			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.act", act, open), frac, 0xF2C230,
 					open >= 4 ? Component.translatable("hud.projecthero.tusk.max").getString() : s.tuskXp + "/" + next, VanillaHud.WHITE);
 			by -= 12;
-			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.nails"), s.nails / (float) Tusk.NAILS, 0xFF7FC8,
-					String.valueOf(s.nails), VanillaHud.WHITE);
+			float tea = Tusk.teaAge(p, 0f);
+			if (Tusk.freeNails(s, now)) { // Herbal Tea: the free-nails window runs down in gold
+				float left = s.freeNailsUntil - now;
+				VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.nails_free"), left / Tusk.TEA_FREE_NAILS, 0xF2C230,
+						String.format(java.util.Locale.ROOT, "%.1fs", left / 20f), VanillaHud.WHITE);
+			} else if (tea >= 0f) {
+				VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.tea"), tea / Tusk.TEA_DRINK, 0x9CCB5A,
+						String.format(java.util.Locale.ROOT, "%.1fs", (Tusk.TEA_DRINK - tea) / 20f), VanillaHud.WHITE);
+			} else {
+				VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.tusk.nails"), s.nails / (float) Tusk.NAILS, 0xFF7FC8,
+						String.valueOf(s.nails), VanillaHud.WHITE);
+			}
 		} else if (type == StandType.MANDOM) {
 			boolean reloading = s.reloadUntil > now;
 			by -= 12;
@@ -135,6 +145,7 @@ public final class StandHud {
 			boolean usable = !shown.isEmpty() && (type != StandType.TUSK || tuskUsable(p, s, shown));
 			boolean humanoid = type == null || type.humanoid();
 			boolean active = !humanoid ? (type == StandType.MANDOM && slot == AbilitySlot.SLOT_1 && s.fanLeft > 0)
+					|| (type == StandType.TUSK && slot == AbilitySlot.SLOT_5 && Tusk.teaAge(p, 0f) >= 0f)
 					: (slot == AbilitySlot.SLOT_1 && (s.rushing || s.smashStep > 0))
 					|| (slot == AbilitySlot.SLOT_2 && s.chaseStart != 0L)
 					|| (slot == AbilitySlot.SLOT_3 && (s.leapRebounds >= 0 || s.dashUntil > now))
