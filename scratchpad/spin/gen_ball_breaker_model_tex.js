@@ -1,5 +1,7 @@
 // v0.17.3 the Spin: the swatch atlas for Candidate A of the Ball Breaker model (client/spin/model/BallBreakerModel).
-//   src/main/resources/assets/projecthero/textures/entity/spin/power/ball_breaker_model.png  (128x128, sixteen 32x32 swatches)
+//   src/main/resources/assets/projecthero/textures/entity/spin/power/ball_breaker_model.png  (512x512, sixteen 128x128 swatches)
+// v0.18.2: the figure is 7 blocks tall, so the same painting is drawn K = 4 times finer (K = 1 gives the v0.17.3 file). fn's x, y stay
+// in the old 0..32 texel units, now with fractions.
 // Every primitive of the model maps one whole swatch, so each swatch is painted as a comic-shaded "material":
 //   ROUND (ellipsoids / tubes: u = round the part, 0.5 = its front; v = top -> bottom) and PANEL (box faces) are lit from the
 //   upper left with an inked rim and a hatched shadow side, like the manga / All-Star Battle colouring.
@@ -9,16 +11,16 @@ const path = require('path');
 const png = require('../pnglib.js');
 const OUT = path.join(__dirname, '..', '..', 'src/main/resources/assets/projecthero/textures/entity/spin/power/ball_breaker_model.png');
 
-const W = 128, H = 128, px = Buffer.alloc(W * H * 4);
+const K = 4, N = 32 * K, W = N * 4, H = N * 4, px = Buffer.alloc(W * H * 4);
 const hex = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255, 255];
 const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
 const mix = (a, b, t) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t).concat([255]);
-function rnd(x, y, s = 1) { let n = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
+function rnd(x, y, s = 1) { x = Math.floor(x * K); y = Math.floor(y * K); let n = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
 function set(x, y, c) { const i = (y * W + x) * 4; px[i] = clamp(c[0]); px[i + 1] = clamp(c[1]); px[i + 2] = clamp(c[2]); px[i + 3] = c[3] === undefined ? 255 : c[3]; }
 // paint swatch k with fn(u, v, x, y) -> colour; u, v in 0..1 at texel centres
 function swatch(k, fn) {
-  const ox = (k % 4) * 32, oy = Math.floor(k / 4) * 32;
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) set(ox + x, oy + y, fn((x + 0.5) / 32, (y + 0.5) / 32, x, y));
+  const ox = (k % 4) * N, oy = Math.floor(k / 4) * N;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) set(ox + x, oy + y, fn((x + 0.5) / N, (y + 0.5) / N, x / K, y / K));
 }
 // a 4-tone toon ramp: light in 0..1 -> ink / shadow / base / highlight
 function ramp(tones, l) {
@@ -55,33 +57,33 @@ swatch(S.ROUND, (u, v, x, y) => {
   if (streak) l = 0.95;
   let c = ramp(LIME, l);
   // cross-hatch in the core shadow (manga inking)
-  if (l > 0.12 && l < 0.4 && ((x + y) % 4 === 0)) c = mix(c, LIME[0], 0.55);
+  if (l > 0.12 && l < 0.4 && ((x + y) % 4 < 1)) c = mix(c, LIME[0], 0.55);
   return mix(c, LIME[1], (rnd(x, y, 3) - 0.5) * 0.08);
 });
 swatch(S.ROUND_DK, (u, v, x, y) => {
   let l = roundLight(u, v);
   let c = ramp(LIME_DK, l);
-  if (l > 0.12 && l < 0.4 && ((x + y) % 4 === 0)) c = mix(c, LIME_DK[0], 0.5);
+  if (l > 0.12 && l < 0.4 && ((x + y) % 4 < 1)) c = mix(c, LIME_DK[0], 0.5);
   return c;
 });
 
 // PANEL: armour plates (box faces): inked border, lit upper-left, darker lower-right, a diagonal gloss stripe
 swatch(S.PANEL, (u, v, x, y) => {
-  if (x === 0 || y === 0 || x === 31 || y === 31) return LIME[0];
+  if (x < 1 || y < 1 || x >= 31 || y >= 31) return LIME[0];
   let l = 0.85 - 0.55 * (u * 0.4 + v * 0.6);
   const d = u + v * 0.6;
   if (d > 0.28 && d < 0.36) l = 0.97;
-  if (x === 1 || y === 1) l = Math.max(l, 0.93);
-  if (x === 30 || y === 30) l = Math.min(l, 0.2);
+  if (x < 2 || y < 2) l = Math.max(l, 0.93);
+  if (x >= 30 || y >= 30) l = Math.min(l, 0.2);
   let c = ramp(LIME, l);
-  if (l < 0.4 && (x - y + 64) % 4 === 0) c = mix(c, LIME[0], 0.5);
+  if (l < 0.4 && (x - y + 64) % 4 < 1) c = mix(c, LIME[0], 0.5);
   return c;
 });
 
 // RIB: dark grey flexible hose, horizontal ridges (v along the hose); also lit round the hose like ROUND
 swatch(S.RIB, (u, v, x, y) => {
   const lr = roundLight(u, 0.3);
-  const k = y % 4;  // ridge profile: lit lip, face, shadow, groove
+  const k = Math.floor(y) % 4;  // ridge profile: lit lip, face, shadow, groove
   const prof = [0.95, 0.62, 0.32, 0.06][k];
   const l = Math.max(0, Math.min(1, prof * (0.35 + 0.75 * lr)));
   let c = ramp(GREY, l);
@@ -109,7 +111,7 @@ swatch(S.BULB, (u, v, x, y) => {
 swatch(S.SILVER, (u, v, x, y) => {
   let l = 0.95 - v * 0.75;
   if (y < 3) l = 1;
-  if (y > 27) l = 0.08;
+  if (y >= 28) l = 0.08;
   return ramp(SILVER, l);
 });
 
@@ -117,15 +119,15 @@ swatch(S.SILVER, (u, v, x, y) => {
 // vertical gloss, falling to deep green at the sides and the bottom, outlined by a dark inked seam with a thin lit lip inside it
 // (as in the All-Star Battle render, where the shield reads as a smooth rounded mask)
 swatch(S.FACE, (u, v, x, y) => {
-  const e = Math.min(x, 31 - x, y, 31 - y);
+  const e = Math.floor(Math.min(x, 32 - 1 / K - x, y, 32 - 1 / K - y));
   if (e === 0 || e === 1) return LIME[0];
-  if (e === 2) return (y > 26 || x > 26) ? LIME[1] : LIME[3];
+  if (e === 2) return (y >= 27 || x >= 27) ? LIME[1] : LIME[3];
   const dx = (u - 0.42) * 1.6, dy = (v - 0.3) * 1.1;
   let l = 0.98 - (dx * dx + dy * dy) * 0.95;
   if (Math.abs(u - 0.33) < 0.03 && v > 0.12 && v < 0.7) l = 1;   // the gloss streak
   if (v > 0.82) l = Math.min(l, 0.42);                            // the lower edge rolls under into shadow
   let c = ramp(LIME, Math.max(0, Math.min(1, l)));
-  if (l < 0.38 && (x + y) % 4 === 0) c = mix(c, LIME[0], 0.45);
+  if (l < 0.38 && (x + y) % 4 < 1) c = mix(c, LIME[0], 0.45);
   return mix(c, LIME[1], (rnd(x, y, 11) - 0.5) * 0.06);
 });
 
@@ -139,7 +141,7 @@ swatch(S.DISC_TOP, (u, v, x, y) => {
   if (r > 0.86) l = 0.3;
   if (r < 0.3) l += 0.06;
   let c = ramp(LIME, Math.max(0, Math.min(1, l)));
-  if (l < 0.4 && (x + y) % 4 === 0) c = mix(c, LIME[0], 0.4);
+  if (l < 0.4 && (x + y) % 4 < 1) c = mix(c, LIME[0], 0.4);
   return c;
 });
 // DISC_UNDER: the dark underside
@@ -166,7 +168,7 @@ swatch(S.CLAW, (u, v, x, y) => {
   const l = roundLight(u, 0.3);
   let c = ramp(LIME, l);
   if (v > 0.7) c = mix(c, hex(0xF4FFD0), (v - 0.7) / 0.3 * (0.4 + 0.6 * l));
-  if (y % 11 === 10) c = mix(c, LIME[0], 0.6);  // knuckle creases
+  if (y % 11 >= 10) c = mix(c, LIME[0], 0.6);  // knuckle creases
   return c;
 });
 

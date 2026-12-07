@@ -710,7 +710,7 @@ public final class SpinMoves {
 	public static String lastRefusal = "";
 
 	/**
-	 * Shift+Z released: the ULTIMATE. It needed a full bar to start and takes all of it. The giant golden construct bursts out of the ball
+	 * Shift+Z released: the ULTIMATE. It needed a full bar to start and takes all of it. Ball Breaker, the giant lime figure, bursts out of the ball
 	 * and strikes the creature he aims at for {@link SpinConfig#BREAKER_DAMAGE} damage through armour (x{@link SpinConfig#BREAKER_PERFECT_MULT}
 	 * on a Perfect release) and leaves it withered.
 	 */
