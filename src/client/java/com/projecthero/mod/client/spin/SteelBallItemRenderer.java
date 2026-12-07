@@ -45,6 +45,9 @@ public final class SteelBallItemRenderer implements BuiltinItemRendererRegistry.
 			golden = owner != null && Spin.charging(owner) != SpinState.CHARGE_NONE
 					&& owner.getMainHandItem() == stack;
 		}
+		if (stack.is(com.projecthero.mod.spin.quest.QuestItems.PRACTICE_BALL) && mc.player != null) { // v0.18.2: Gyro's practice ball
+			golden = mc.player.isUsingItem() && mc.player.getUseItem() == stack;
+		}
 		boolean held = mode.firstPerson() || mode == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || mode == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
 		float spin = held ? (time * (golden ? 70f : 9f)) % 360f : 0f;
 		pose.pushPose();

@@ -50,6 +50,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.thoracquire.ThorAcquire.DESTROYER_SPAWN_EGG),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.destroyer"));
 		// v0.17.7: the Spin revamp -- how to get it, and the new key layout on the ball itself
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.spin.quest.QuestItems.ENTRY_TICKET), // v0.18.2: the Steel Ball Run
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.steel_ball_run_ticket"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.spin.SpinItems.ZEPPELI_STEEL_BALLS),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.zeppeli_steel_balls"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.spin.SpinItems.STEEL_BALL),

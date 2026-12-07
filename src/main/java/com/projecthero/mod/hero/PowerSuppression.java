@@ -153,6 +153,9 @@ public final class PowerSuppression {
 	}
 
 	private static void say(ServerPlayer player) {
+		if (com.projecthero.mod.spin.quest.SpinRace.blocksKeys(player)) {
+			return; // v0.18.2: the Steel Ball Run race holds the powers, with its own message
+		}
 		long now = player.level().getGameTime();
 		Long last = LAST_MESSAGE.get(player.getUUID());
 		if (last != null && now - last < 20 && now >= last) {
@@ -210,7 +213,7 @@ public final class PowerSuppression {
 			}
 			int left = remaining(player);
 			MobEffectInstance cur = player.getEffect(ErasedEffect.HOLDER);
-			if (cur == null || Math.abs(cur.getDuration() - left) > 30) {
+			if (!com.projecthero.mod.spin.quest.SpinRace.racing(player) && (cur == null || Math.abs(cur.getDuration() - left) > 30)) {
 				player.addEffect(new MobEffectInstance(ErasedEffect.HOLDER, Math.max(left, 20) + 10, 0, false, false, true));
 			}
 			if (!was) {

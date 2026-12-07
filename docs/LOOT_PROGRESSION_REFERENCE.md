@@ -148,6 +148,10 @@ Loot-table entry (as the vault tables do):
 (and add `structure.projecthero.<id>` to `en_us.json` for its display name). Tier 2 holds the 19 old sites (all but `city`);
 tier 3 and tier 4 are empty until the hideouts / the Vault exist (a tier-3/4 Locator says "No Hideout can be tracked yet").
 
+## Powers that left the loot pool
+- **The Spin (v0.18.2):** the Zeppeli Steel Balls no longer drop anywhere (they were in desert pyramid chests and trail ruins). They are the
+  prize of the Steel Ball Run quest line, started with a ticket from a desert village leatherworker. See `SPIN_DESIGN.md`.
+
 ## Guidebook / JEI
 
 - Guide chapter `projecthero.guide.loot` ("Loot & Progression", `HeroPackGuide.CH_LOOT` = 77, in the Items, Places &

@@ -57,6 +57,7 @@
 		"WebBlockSpiderMixin",
 		"ItemEntityMixin",
 		"SpinBallItemEntityMixin",
+		"QuestHorseDeathMixin",
 		"ItemEntityPickupAccessor",
 		"IronManArmorSlotMixin",
 		"ItemStackMixin",

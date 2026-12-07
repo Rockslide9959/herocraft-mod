@@ -230,6 +230,13 @@ public final class Spin {
 		save(player, n);
 	}
 
+	/** The horse Shift+X answers to from now on ("" = none out). */
+	public static void setValkyrie(ServerPlayer player, String uuid) {
+		SpinState n = state(player).copy();
+		n.valkyrie = uuid;
+		save(player, n);
+	}
+
 	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
 		long now = now(player);
 		Long last = LAST_MESSAGE.get(player.getUUID());
@@ -365,6 +372,7 @@ public final class Spin {
 		s.gen0 = old.gen0 + 1; // any ball item left over from an earlier time is stale
 		s.gen1 = old.gen1 + 1;
 		save(player, s);
+		com.projecthero.mod.spin.quest.QuestHorses.onGranted(player); // v0.18.2: the horse he won the race on answers the whistle
 		SpinBalls.giveBoth(player); // his two Steel Balls: main hand and off hand when free
 		com.projecthero.mod.stand.Stands.resyncAll(player.getServer()); // v0.17.5: a Spin user sees Stands: send him the ones already out
 		reconcile(player);
@@ -393,6 +401,7 @@ public final class Spin {
 		save(player, n);
 		reconcile(player);
 		forget(player.getUUID());
+		com.projecthero.mod.spin.quest.QuestHorses.onRevoked(player);
 	}
 
 	/** Death, a new world, leaving: the hold, the shield and the thrown balls end. */

@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.spin.data.SpinState;
+import com.projecthero.mod.spin.quest.QuestHorses;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -39,6 +40,8 @@ import net.minecraft.world.phys.Vec3;
  *   once she's out of his sight), and the call waits {@link SpinConfig#VALKYRIE_DISMISS_COOLDOWN}.</li>
  *   <li>If she dies, no whistling for 60 s; then a new Valkyrie comes.</li>
  * </ul>
+ * v0.18.2: a player who won the Steel Ball Run whistles for the horse they won it on instead ({@link QuestHorses}: never copied, never
+ * lost, keeps its looks, stats, name and armour); everyone else keeps Valkyrie.
  * A stray copy of her that loads in later (she was in an unloaded chunk when a new one came, or was leaving when he logged off)
  * is sent away ({@link #onLoad}); every call also sends away any other loaded Valkyrie of his ({@link #sweepStrays}).
  * {@link #CALLS} and {@link #LEAVING} hold horses; {@code ServerStateReset} clears them (via {@link Spin#clearSessionState}).
@@ -72,9 +75,9 @@ public final class SpinValkyrie {
 		}
 	}
 
-	/** Is {@code e} somebody's Valkyrie? */
+	/** Is {@code e} somebody's Valkyrie (or the quest horse that took her place)? */
 	public static boolean isValkyrie(Entity e) {
-		return e instanceof AbstractHorse && e.getTags().contains(SpinConfig.VALKYRIE_TAG);
+		return e instanceof AbstractHorse && (e.getTags().contains(SpinConfig.VALKYRIE_TAG) || QuestHorses.isQuestHorse(e));
 	}
 
 	/** {@code player}'s Valkyrie if she is loaded anywhere on the server (null otherwise, or while she's leaving). */
@@ -109,16 +112,17 @@ public final class SpinValkyrie {
 	static boolean whistle(ServerPlayer player) {
 		int dead = Spin.valkyrieCooldown(player);
 		if (dead > 0) {
-			Spin.say(player, "message.projecthero.spin.valkyrie_dead", ChatFormatting.RED, (dead + 19) / 20);
+			Spin.say(player, "message.projecthero.spin.valkyrie_dead", ChatFormatting.RED, QuestHorses.name(player), (dead + 19) / 20);
 			return false;
 		}
 		if (player.getVehicle() != null && isValkyrie(player.getVehicle())) {
-			Spin.say(player, "message.projecthero.spin.valkyrie_riding", ChatFormatting.GRAY);
+			Spin.say(player, "message.projecthero.spin.valkyrie_riding", ChatFormatting.GRAY, QuestHorses.name(player));
 			return false;
 		}
 		ServerLevel level = (ServerLevel) player.level();
 		AbstractHorse horse = find(player);
 		if (horse != null && horse.level() != level) {
+			QuestHorses.stow(horse);
 			horse.discard(); // she can't cross dimensions on her own: a fresh Valkyrie comes instead (still only one)
 			horse = null;
 		}
@@ -143,7 +147,7 @@ public final class SpinValkyrie {
 		Spin.sound(player, SpinSounds.WHISTLE, 0.9f, 1.0f);
 		double d = horse.distanceTo(player);
 		CALLS.put(player.getUUID(), new Call(horse, new int[] { SpinConfig.VALKYRIE_GALLOP_TICKS }, new double[] { d }, new int[] { 0 }));
-		player.displayClientMessage(Component.translatable(running ? "message.projecthero.spin.valkyrie_running" : "message.projecthero.spin.valkyrie_called")
+		player.displayClientMessage(Component.translatable(running ? "message.projecthero.spin.valkyrie_running" : "message.projecthero.spin.valkyrie_called", QuestHorses.name(player))
 				.withStyle(ChatFormatting.GOLD), true);
 		return true;
 	}
@@ -152,7 +156,7 @@ public final class SpinValkyrie {
 	private static void sweepStrays(ServerPlayer player, AbstractHorse keep) {
 		for (ServerLevel level : player.server.getAllLevels()) {
 			for (AbstractHorse h : level.getEntities(EntityTypeTest.forClass(AbstractHorse.class),
-					h -> h != keep && isValkyrie(h) && player.getUUID().equals(h.getOwnerUUID()))) {
+					h -> h != keep && (h.getTags().contains(SpinConfig.VALKYRIE_TAG) || QuestHorses.isHis(player, h)) && player.getUUID().equals(h.getOwnerUUID()))) {
 				Leave leave = LEAVING.get(player.getUUID());
 				if (leave == null || leave.horse != h) {
 					h.discard();
@@ -184,6 +188,9 @@ public final class SpinValkyrie {
 	}
 
 	private static AbstractHorse spawn(ServerPlayer player, ServerLevel level) {
+		if (QuestHorses.has(player)) {
+			return QuestHorses.restore(player, level, behind(player, level));
+		}
 		Horse horse = EntityType.HORSE.create(level);
 		if (horse == null) {
 			return null;
@@ -223,7 +230,7 @@ public final class SpinValkyrie {
 		int steps = 10;
 		int filled = Math.min(steps, held * steps / Math.max(1, SpinConfig.VALKYRIE_DISMISS_HOLD));
 		String bar = "▮".repeat(filled) + "▯".repeat(steps - filled);
-		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissing", bar).withStyle(ChatFormatting.GOLD), true);
+		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissing", QuestHorses.name(player), bar).withStyle(ChatFormatting.GOLD), true);
 	}
 
 	/** Held 1 s: she runs off and is gone; the call waits 10 s. False if she isn't out. */
@@ -237,6 +244,7 @@ public final class SpinValkyrie {
 			player.stopRiding();
 		}
 		horse.ejectPassengers();
+		QuestHorses.stow(horse);
 		horse.addTag(SpinConfig.VALKYRIE_LEAVING_TAG);
 		// she is no longer his current Valkyrie: the next call brings a new one
 		SpinState n = Spin.state(player).copy();
@@ -256,7 +264,7 @@ public final class SpinValkyrie {
 					0.8f, 1.0f);
 		}
 		Spin.sound(player, SpinSounds.WHISTLE, 0.7f, 0.75f);
-		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissed").withStyle(ChatFormatting.GOLD), true);
+		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissed", QuestHorses.name(player)).withStyle(ChatFormatting.GOLD), true);
 		return true;
 	}
 
@@ -359,7 +367,7 @@ public final class SpinValkyrie {
 		n.valkyrieDeadUntil = owner.level().getGameTime() + SpinConfig.VALKYRIE_DEAD_COOLDOWN;
 		Spin.save(owner, n);
 		CALLS.remove(owner.getUUID());
-		owner.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_fell").withStyle(ChatFormatting.RED), false);
+		owner.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_fell", QuestHorses.name(owner)).withStyle(ChatFormatting.RED), false);
 	}
 
 	/** A Valkyrie that isn't her owner's current one (an old copy from an unloaded chunk, or one that was leaving) leaves. */
@@ -373,6 +381,9 @@ public final class SpinValkyrie {
 				e.discard();
 			}
 			return;
+		}
+		if (QuestHorses.isQuestHorse(e)) {
+			return; // QuestHorses.onLoad decides
 		}
 		ServerPlayer owner = e.getServer().getPlayerList().getPlayer(h.getOwnerUUID());
 		if (owner != null && Spin.hasPower(owner) && !e.getUUID().toString().equals(Spin.state(owner).valkyrie)) {
