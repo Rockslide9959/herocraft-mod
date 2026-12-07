@@ -170,10 +170,113 @@ public class StandsV0182GameTests implements FabricGameTest {
 					StandMove now = act.move(old.id());
 					helper.assertTrue(now != null && now.cooldown() <= old.cooldown() && now.cost() <= old.cost(), old.id() + " is no worse in Act " + a);
 				}
-				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] >= TuskMoves.NAIL_DAMAGE[a - 1] && TuskMoves.VOLLEY_DAMAGE[a] >= TuskMoves.VOLLEY_DAMAGE[a - 1]
-						&& TuskMoves.SLASH_DAMAGE[a] >= TuskMoves.SLASH_DAMAGE[a - 1] && TuskMoves.FOCUS_DAMAGE[a] >= TuskMoves.FOCUS_DAMAGE[a - 1]
-						&& Tusk.GLIDE_SPEED[a] > Tusk.GLIDE_SPEED[a - 1], "Act " + a + " hits and glides at least as hard");
+				helper.assertTrue(TuskMoves.NAIL_DAMAGE[a] == 9 && TuskMoves.VOLLEY_DAMAGE[a] == 7 && TuskMoves.FOCUS_DAMAGE[a] == 18
+						&& TuskMoves.RETURN_DAMAGE[a] == 5 && (a == 4 || TuskMoves.SLASH_DAMAGE[a] == 12) && TuskMoves.FOCUS_HOLES[a] == 1
+						&& Tusk.GLIDE_SPEED[a] == 15, "Act " + a + " hits no harder than the Act a move first came with");
 			}
+		}
+		helper.succeed();
+	}
+
+	private static void floor(GameTestHelper helper) {
+		for (int x = 1; x <= 6; x++) {
+			for (int z = 1; z <= 6; z++) {
+				helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+			}
+		}
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskCantJumpAndSlowDancerIsWhite(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		for (int a = 1; a <= 4; a += 3) {
+			Tusk.setAct(johnny, a);
+			sceneOver(johnny);
+			Stands.tick(johnny);
+			johnny.setDeltaMovement(Vec3.ZERO);
+			johnny.jumpFromGround();
+			helper.assertTrue(johnny.getDeltaMovement().y == 0, "no jump in Act " + a);
+		}
+		johnny.setOnGround(false);
+		Tusk.leap(johnny);
+		helper.assertTrue(johnny.getDeltaMovement().y == 0, "no Leap in mid-air");
+		johnny.setOnGround(true);
+		Tusk.leap(johnny);
+		helper.assertTrue(johnny.getDeltaMovement().y > 0.42, "Leap goes higher than a jump");
+		Tusk.slowDancer(johnny);
+		var horse = (net.minecraft.world.entity.animal.horse.Horse) helper.getLevel().getEntity(java.util.UUID.fromString(Stands.state(johnny).horse));
+		helper.assertTrue(horse.getVariant() == net.minecraft.world.entity.animal.horse.Variant.WHITE
+				&& horse.getMarkings() == net.minecraft.world.entity.animal.horse.Markings.NONE, "Slow Dancer is plain white");
+		horse.discard();
+		Stands.revoke(johnny);
+		johnny.setDeltaMovement(Vec3.ZERO);
+		johnny.jumpFromGround();
+		helper.assertTrue(johnny.getDeltaMovement().y > 0, "without Tusk he jumps again");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void tuskGroundSlashClimbsAStepAndCutsEachOnce(GameTestHelper helper) {
+		floor(helper);
+		for (int x = 1; x <= 6; x++) {
+			helper.setBlock(new BlockPos(x, 2, 5), Blocks.STONE);
+			helper.setBlock(new BlockPos(x, 2, 6), Blocks.STONE);
+		}
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 1.5);
+		Zombie near = dummy(helper, 3.5, 2.0, 3.5, 100), up = dummy(helper, 3.5, 3.0, 5.6, 100);
+		near.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		up.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		int nails = Stands.state(johnny).nails;
+		TuskMoves.groundSlash(johnny);
+		helper.assertTrue(Stands.state(johnny).nails == nails && near.getHealth() == 100, "no nail spent, nothing cut yet");
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(40, () -> {
+			helper.assertTrue(Math.abs(near.getHealth() - 85) < 0.1, "15 damage, once: " + near.getHealth());
+			helper.assertTrue(Math.abs(up.getHealth() - 85) < 0.1, "and up the step, once: " + up.getHealth());
+			near.discard();
+			up.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void tuskWormholeTravelArrivesWhereHeAimed(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 1.5);
+		Tusk.setAct(johnny, 3);
+		sceneOver(johnny);
+		Stands.tick(johnny);
+		crawlPose(johnny);
+		Vec3 start = johnny.position(), want = start.add(0, 0, 3.5), d = want.subtract(johnny.getEyePosition());
+		johnny.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.z)));
+		TuskMoves.wormholeTravel(johnny);
+		helper.assertTrue(Tusk.look(johnny).travelAt() != 0L && Tusk.rooted(johnny) && johnny.position().equals(start), "he goes in where he lies");
+		Tusk.clearTransient(johnny);
+		helper.assertTrue(Tusk.look(johnny).travelAt() == 0L && !Tusk.rooted(johnny) && johnny.position().equals(start), "cut short (logout, death), he is still there");
+		allReady(johnny);
+		TuskMoves.wormholeTravel(johnny);
+		helper.assertTrue(Tusk.look(johnny).travelAt() != 0L, "off again");
+		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.runAfterDelay(70, () -> {
+			helper.assertTrue(johnny.position().distanceTo(want) < 1.0, "he comes out where he aimed, " + johnny.position().distanceTo(want) + " off");
+			helper.assertFalse(Tusk.rooted(johnny), "and is free again");
+			helper.succeed();
+		});
+	}
+
+	private static void allReady(ServerPlayer p) {
+		var n = Stands.state(p).copy();
+		n.abilityReadyAt.clear();
+		n.stamina = 100f;
+		p.setAttached(ModAttachments.STAND_STATE, n);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void everyStandHasItsOwnGuidebookChapter(GameTestHelper helper) {
+		for (StandType t : new StandType[] { StandType.STAR_PLATINUM, StandType.THE_WORLD, StandType.TUSK, StandType.MANDOM }) {
+			var ch = com.projecthero.mod.hero.guide.HeroPackGuide.standChapter(t);
+			helper.assertTrue(com.projecthero.mod.hero.guide.HeroPackGuide.titleKey(com.projecthero.mod.hero.guide.HeroPackGuide.standChapterIndex(t))
+					.equals("projecthero.guide.stand." + t.id()) && ch.lines().size() > 10, "a chapter of its own: " + t.id());
 		}
 		helper.succeed();
 	}

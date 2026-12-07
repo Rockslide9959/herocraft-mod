@@ -21,7 +21,7 @@ public abstract class TuskArmStarsMixin {
 	private void projecthero$tuskStars(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm,
 			ModelPart sleeve, CallbackInfo ci) {
 		if (arm == ((PlayerRenderer) (Object) this).getModel().rightArm) {
-			TuskHand.firstPersonStars(pose, buffers, light, player, arm);
+			TuskHand.firstPersonStars(pose, buffers, light, player, arm, sleeve);
 		}
 	}
 }

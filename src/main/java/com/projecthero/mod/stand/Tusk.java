@@ -46,9 +46,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>In Acts 1-3 the user is Johnny: crippled (user: "make him slow on foot as he can crawl around, give him a leap ability and he can
  * still jump 1 block gaps and he can run but hes still not very fast, hes also basically 1 block tall since hes crawling, make him fast
- * on the horse aswell") -- the crawl pose ({@code TuskCrawlPoseMixin}), a slow crawl and a slow run (attribute modifiers here), a hop
- * that carries forward, X Leap, and +50% speed for the horse he rides. At Act 4 he gets up ("Yes, walk at Act 4"): normal height,
- * walking speed and jump, but no sprinting ({@code TuskWalkMixin}).
+ * on the horse aswell") -- the crawl pose ({@code TuskCrawlPoseMixin}), a slow crawl and a slow run (attribute modifiers here), no
+ * jump (X Leap is his only one, in every Act), and +50% speed for the horse he rides. At Act 4 he gets up ("Yes, walk at Act 4"): normal height
+ * and walking speed, but no sprinting or jumping ({@code TuskWalkMixin}).
  */
 public final class Tusk {
 	// ---------------------------------------------------------------- Acts
@@ -84,14 +84,15 @@ public final class Tusk {
 	/** X held this long is the Nail Glide; let go sooner, the Leap. */
 	public static final int GLIDE_HOLD = 5;
 	/** Nail Glide per Act: blocks a second, and Stamina a second. */
-	public static final double[] GLIDE_SPEED = { 0, 7, 8, 9, 10 };
+	public static final double[] GLIDE_SPEED = { 0, 15, 15, 15, 15 };
 	public static final float[] GLIDE_COST = { 0, 6f, 5.5f, 5f, 4.5f };
 	public static final int GLIDE_COOLDOWN = 20;
 	public static final double GLIDE_STEP = 0.5;
 
 	// ---------------------------------------------------------------- the crippled body
-	public static final int LEAP_COOLDOWN = 50;
-	public static final float LEAP_COST = 6f;
+	/** His only jump, so it is quick and cheap, but needs the ground (or water) under him. */
+	public static final int LEAP_COOLDOWN = 20;
+	public static final float LEAP_COST = 4f;
 	public static final double LEAP_FORWARD = 0.8;
 	public static final double LEAP_UP = 0.5;
 	/** Crawl: x0.4 of walking (about 1.7 blocks a second). */
@@ -99,8 +100,6 @@ public final class Tusk {
 	/** Run (sprint-crawl): on top of the sprint's own +30%, about 3 blocks a second. */
 	public static final double RUN_BONUS = 0.35;
 	public static final double HORSE_BONUS = 0.5;
-	public static final double HOP_PUSH = 0.18;
-	public static final double HOP_PUSH_RUN = 0.26;
 
 	private static final ResourceLocation CRAWL_ID = ProjectHeroMod.id("tusk_crawl");
 	private static final ResourceLocation RUN_ID = ProjectHeroMod.id("tusk_run");
@@ -211,15 +210,22 @@ public final class Tusk {
 		return age < 0f || age >= STAND_AT || l.evolveFrom() >= 4;
 	}
 
-	/** Can't move or act: an evolution scene, or under the ground for the Uppercut. Client-safe. */
+	/** Can't move or act: an evolution scene, under the ground for the Uppercut, or in Wormhole Travel. Client-safe. */
 	public static boolean rooted(Player p) {
-		return crippled(p) && (evolveAge(p, 0f) >= 0f || look(p).sunkAt() != 0L);
+		return crippled(p) && (evolveAge(p, 0f) >= 0f || look(p).sunkAt() != 0L || look(p).travelAt() != 0L);
+	}
+
+	/** Ticks into Wormhole Travel, or -1. Client-safe. */
+	public static float travelAge(Player p, float partial) {
+		TuskLook l = look(p);
+		float age = l.travelAt() == 0L ? -1f : p.level().getGameTime() - l.travelAt() + partial;
+		return age >= 0f && age <= TuskTravel.IN + l.travel() + TuskTravel.OUT ? age : -1f;
 	}
 
 	/** Act 4's fists are free: its punches replace his own (empty hand, Tusk out). Client-safe. */
 	public static boolean fists(Player p) {
 		TuskLook l = look(p);
-		return l.act() >= 4 && l.out() && l.beat() < 0 && l.sunkAt() == 0L && evolveAge(p, 0f) < 0f && teaUntil(p) == 0L;
+		return l.act() >= 4 && l.out() && l.beat() < 0 && l.sunkAt() == 0L && l.travelAt() == 0L && evolveAge(p, 0f) < 0f && teaUntil(p) == 0L;
 	}
 
 	/** On foot in Acts 1-3: the crawl pose and the slow speeds. Client-safe (the pose mixin runs on both sides). */
@@ -284,7 +290,9 @@ public final class Tusk {
 				}
 			}
 			case SLOT_2 -> {
-				if (shift) {
+				if (shift && Stands.state(p).tuskAct <= 1) {
+					TuskMoves.groundSlash(p);
+				} else if (shift) {
 					TuskMoves.focusedNail(p);
 				} else {
 					TuskMoves.slash(p);
@@ -554,7 +562,7 @@ public final class Tusk {
 
 	/**
 	 * Hold X (user: "add nail glide to the moveset"): the nails on his hands and feet spin against the ground and carry him where he
-	 * looks, faster with every Act ({@link #GLIDE_SPEED}; his own client moves him, {@code TuskClient}). Other moves work meanwhile. Ends
+	 * looks, 15 blocks a second ({@link #GLIDE_SPEED}; his own client moves him, {@code TuskClient}). Other moves work meanwhile. Ends
 	 * when X is let go, the Stamina runs out, or he leaves the ground for water, a saddle or the air.
 	 */
 	public static void startGlide(ServerPlayer p) {
@@ -609,7 +617,7 @@ public final class Tusk {
 	// ---------------------------------------------------------------- X: Leap
 
 	public static void leap(ServerPlayer p) {
-		if (p.isPassenger() || cooling(p, StandMove.TUSK_LEAP) || !Stands.spendStamina(p, LEAP_COST)) {
+		if (p.isPassenger() || !p.onGround() && !p.isInWater() || cooling(p, StandMove.TUSK_LEAP) || !Stands.spendStamina(p, LEAP_COST)) {
 			return;
 		}
 		Vec3 look = p.getLookAngle();
@@ -653,7 +661,7 @@ public final class Tusk {
 			if (h == null) {
 				return;
 			}
-			h.setVariant(Variant.CHESTNUT);
+			h.setVariant(Variant.WHITE); // (user: "make slow dancer a white horse"); a new horse has no markings
 			h.setTamed(true);
 			h.setOwnerUUID(p.getUUID());
 			h.equipSaddle(new ItemStack(Items.SADDLE), null);
@@ -669,12 +677,20 @@ public final class Tusk {
 		} else {
 			horse.teleportTo(spot.x, spot.y, spot.z);
 		}
+		whiten(horse);
 		level.sendParticles(ParticleTypes.CLOUD, spot.x, spot.y + 0.5, spot.z, 12, 0.5, 0.4, 0.5, 0.02);
 		StandState n = Stands.state(p).copy();
 		n.horse = horse.getUUID().toString();
 		n.abilityReadyAt.put(StandMove.SLOW_DANCER, level.getGameTime() + HORSE_COOLDOWN);
 		Stands.save(p, n);
 		level.playSound(null, p.getX(), p.getY() + 1, p.getZ(), StandSounds.TUSK_WHISTLE, SoundSource.PLAYERS, 1.0f, 1.0f);
+	}
+
+	/** Slow Dancers from before they were white. */
+	private static void whiten(Entity e) {
+		if (e instanceof Horse h && h.getVariant() != Variant.WHITE) {
+			h.setVariant(Variant.WHITE);
+		}
 	}
 
 	private static void setBase(LivingEntity e, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> a, double v) {
@@ -828,7 +844,7 @@ public final class Tusk {
 	}
 
 	/** Death, logout, another dimension, the Stand put away: the hand drops, the glide and the moves stop. */
-	static void clearTransient(ServerPlayer p) {
+	public static void clearTransient(ServerPlayer p) {
 		spillTea(p);
 		stopGlide(p);
 		TuskLook l = look(p);
@@ -868,6 +884,13 @@ public final class Tusk {
 			n.nails = Math.min(NAILS, n.nails + 1);
 			n.nailAt = now + NAIL_REGROW;
 			Stands.save(p, n);
+		}
+		if (now % 40 == 0 && !s.horse.isEmpty()) {
+			try {
+				whiten(level(p).getEntity(UUID.fromString(s.horse)));
+			} catch (IllegalArgumentException ignored) {
+				// a bad id
+			}
 		}
 		TuskMoves.tick(p, now);
 	}

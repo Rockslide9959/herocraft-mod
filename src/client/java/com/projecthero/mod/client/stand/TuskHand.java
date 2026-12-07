@@ -10,7 +10,6 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.miraculous.viperion.ViperionRender;
-import com.projecthero.mod.client.mutation.MutationRender;
 import com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType;
 import com.projecthero.mod.stand.Tusk;
 import com.projecthero.mod.stand.TuskMoves;
@@ -20,28 +19,25 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.2 Tusk round 3 (user: "give the player an animation for putting up their hand and actually shooting the nails", "have stars be
  * on the players arm whenever tusk is active"): the shooting hand. The right arm comes up and points where he looks (crawling, riding,
- * gliding or standing), four fingers and a thumb open with a nail spinning on each tip, and every nail that leaves kicks the hand back.
- * Where each fingertip really is on screen is kept ({@link #tip}), so nails and effects start exactly there. Also the stars.
+ * gliding or standing), straight, a plain player arm (user: "Remove the fingers"), with the loaded nails spinning at the end of the hand;
+ * every nail that leaves kicks the whole arm back. Where each nail really is on screen is kept ({@link #tip}), so shots and effects
+ * start exactly there. The stars are {@link TuskStars}.
  */
 public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-	/** Across the hand, how far out, and length (px): index to little finger, then the thumb. */
-	private static final float[][] FINGERS = { { 1.35f, 0f, 2.3f }, { 0.45f, 0f, 2.6f }, { -0.45f, 0f, 2.4f }, { -1.35f, 0f, 1.9f }, { 2.0f, -1.6f, 1.6f } };
+	/** Where the five nails spin, across the end of the hand (px): the first in the middle. */
+	private static final float[] NAILS = { 0f, 0.85f, -0.85f, 1.7f, -1.7f };
 
 	/** One player's hand: how far up it is (eased frame by frame), and the fingertips last drawn (world). */
 	private static final class Hand {
@@ -51,7 +47,6 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 	}
 
 	private static final Map<Integer, Hand> HANDS = new ConcurrentHashMap<>();
-	private static ModelPart finger;
 
 	public TuskHand(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -65,7 +60,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 
 	static boolean firstPerson(Player p) {
 		Minecraft mc = Minecraft.getInstance();
-		return p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+		return p == mc.getCameraEntity() && !TuskWormhole.active() && mc.options.getCameraType().isFirstPerson();
 	}
 
 	private static float clock(Player p, float partial) {
@@ -81,11 +76,14 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 
 	/** When nail {@code i} of this shot leaves, in ticks from the press. */
 	static float firesAt(TuskLook l, int i) {
+		if (l.shot() == TuskLook.SHOT_GROUND || l.shot() == TuskLook.SHOT_SELF) {
+			return l.shot() == TuskLook.SHOT_SELF ? com.projecthero.mod.stand.TuskTravel.SHOT : TuskMoves.GROUND_CHARGE;
+		}
 		return l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN ? TuskMoves.FOCUS_CHARGE : TuskMoves.RAISE + i * TuskMoves.FINGER_GAP;
 	}
 
 	private static float ends(TuskLook l) {
-		return l.shot() == TuskLook.SHOT_SLASH ? 9f : firesAt(l, Math.max(0, l.shots() - 1)) + (l.shots() > 1 ? 6f : 9f);
+		return l.shot() == TuskLook.SHOT_SLASH ? 9f : firesAt(l, Math.max(0, l.shots() - 1)) + (l.shot() == TuskLook.SHOT_SELF ? 4f : l.shots() > 1 ? 6f : 9f);
 	}
 
 	private static Hand hand(Player p, float partial) {
@@ -125,7 +123,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 	static float recoil(Player p, float partial) {
 		float age = age(p, partial), k = 0f;
 		TuskLook l = Tusk.look(p);
-		if (age < 0f || l.shot() == TuskLook.SHOT_SLASH) {
+		if (age < 0f || l.shot() == TuskLook.SHOT_SLASH || l.shot() == TuskLook.SHOT_GROUND) {
 			return 0f;
 		}
 		for (int i = 0; i < Math.max(1, l.shots()); i++) {
@@ -154,40 +152,13 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		return p.getEyePosition(partial).add(look.scale(0.7)).add(-Mth.cos(r) * 0.3, -0.15, -Mth.sin(r) * 0.3);
 	}
 
-	private static ModelPart finger() {
-		if (finger == null) {
-			// the skin's own hand: the last rows of the right arm's front
-			finger = MutationRender.bake(CubeListBuilder.create().texOffs(44, 28).addBox(-0.42f, 0f, -0.42f, 0.84f, 2f, 0.84f), 64, 64);
-		}
-		return finger;
-	}
-
-	/** A finger's frame on the right arm, in model px: how far across for this arm's width. */
-	private static Vector3f knuckle(int i, boolean slim) {
-		float[] f = FINGERS[i];
-		return new Vector3f(f[0] * (slim ? 0.74f : 1f), 5.9f + f[1], -0.7f);
-	}
-
-	private static float spread(int i) {
-		return i == 4 ? 0.5f : (1.5f - i) * 0.07f;
-	}
-
-	/** Draws the five fingers with {@code pose} in the forearm's frame (px, y to the fingertips); the tips in that frame go to {@code out}. */
-	private static void fingers(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float open, boolean slim, Vector3f[] out) {
-		VertexConsumer vc = p.isInvisible() ? null : buffers.getBuffer(RenderType.entityCutoutNoCull(p.getSkin().texture()));
+	/** The nails in the forearm's frame (px, y to the end of the hand, which is 6 px down). */
+	private static Vector3f[] nails(boolean slim) {
+		Vector3f[] out = new Vector3f[5];
 		for (int i = 0; i < 5; i++) {
-			Vector3f k = knuckle(i, slim);
-			float len = FINGERS[i][2] * open, turn = -spread(i);
-			out[i] = new Vector3f(k.x - Mth.sin(turn) * len, k.y + Mth.cos(turn) * len, k.z);
-			if (vc != null && open > 0.05f) {
-				pose.pushPose();
-				pose.translate(k.x, k.y, k.z);
-				pose.mulPose(com.mojang.math.Axis.ZP.rotation(turn));
-				pose.scale(16f, 16f * len / 2f, 16f); // ModelPart draws in blocks
-				finger().render(pose, vc, light, OverlayTexture.NO_OVERLAY);
-				pose.popPose();
-			}
+			out[i] = new Vector3f(NAILS[i] * (slim ? 0.74f : 1f), 6.5f, 0f);
 		}
+		return out;
 	}
 
 	// ================================================================ third person
@@ -201,19 +172,16 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		}
 		ModelPart arm = getParentModel().rightArm;
 		boolean slim = ViperionRender.slim(p);
+		TuskStars.draw(pose, buffers, light, p, arm, getParentModel().rightSleeve, slim);
 		pose.pushPose();
 		pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
-		if (l.out() && !p.isInvisible()) {
-			stars(pose, buffers, light, arm, slim, armour(p.getItemBySlot(EquipmentSlot.CHEST)), true);
-		}
 		TuskAwakening.arm(pose, buffers, p, getParentModel().leftArm, slim, partial);
 		float up = up(p, partial);
 		if (up > 0.02f) {
 			pose.pushPose();
 			pose.last().pose().mul(TuskCrawlPose.forearm(arm));
 			pose.last().normal().mul(new Matrix3f(TuskCrawlPose.forearm(arm)));
-			Vector3f[] out = new Vector3f[5];
-			fingers(pose, buffers, light, p, up, slim, out);
+			Vector3f[] out = nails(slim);
 			Hand h = hand(p, partial);
 			Vec3 cam = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
 			for (int i = 0; i < 5; i++) {
@@ -229,74 +197,9 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		pose.popPose();
 	}
 
-	// ================================================================ the stars
-
-	/** Where they sit: face (0 outer, 1 front, 2 back), along the arm, across, radius, turn. */
-	private static final float[][] STARS = { { 0, 0.9f, 0f, 1.75f, 0.1f }, { 0, 5.0f, 0.5f, 1.05f, -0.3f }, { 0, 7.6f, -0.5f, 0.85f, 0.35f }, { 1, 2.2f, 0.1f, 1.15f, 0.3f },
-			{ 1, 6.2f, -0.1f, 1.15f, -0.15f }, { 2, 2.2f, 0f, 1.15f, -0.2f }, { 2, 6.2f, 0.1f, 1.15f, 0.25f } };
-
-	/** How far the stars sit off the arm: on the skin layer, or on the armour over it. */
-	private static float armour(net.minecraft.world.item.ItemStack chest) {
-		return chest.isEmpty() ? 0.32f : 1.14f;
-	}
-
-	/** Gold stars with a dark edge round the right arm ({@code pose} in model px), {@code off} px clear of it. */
-	static void stars(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean slim, float off, boolean jointed) {
-		VertexConsumer vc = buffers.getBuffer(RenderType.entitySolid(MutationRender.WHITE));
-		Matrix4f upper = TuskCrawlPose.upperArm(arm), fore = jointed ? TuskCrawlPose.forearm(arm) : new Matrix4f(upper).translate(0f, 4f, 0f);
-		float half = slim ? 1.5f : 2f;
-		for (float[] s : STARS) {
-			boolean low = s[1] > 4f;
-			Vector3f c, u, n;
-			if (s[0] == 0) {
-				// armour arms are always the wide ones: a pixel further out on a slim arm
-				c = new Vector3f(-half - off - (slim && off > 1f && !low ? 1f : 0f), s[1] - (low ? 4f : 0f), s[2]);
-				u = new Vector3f(0, 0, 1);
-				n = new Vector3f(-1, 0, 0);
-			} else {
-				float z = s[0] == 1 ? -1f : 1f;
-				c = new Vector3f(s[2], s[1] - (low ? 4f : 0f), z * (2f + off));
-				u = new Vector3f(1, 0, 0);
-				n = new Vector3f(0, 0, z);
-			}
-			float r = s[3] * (s[0] == 0 ? 1f : slim ? 0.85f : 1f);
-			pose.pushPose();
-			pose.last().pose().mul(low ? fore : upper);
-			pose.last().normal().mul(new Matrix3f(low ? fore : upper));
-			star(vc, pose, c, u, n, r * 1.32f, s[4], light, 0xFF2A1604, 0f);
-			star(vc, pose, c, u, n, r, s[4], light, 0xFFFFD23C, 0.05f);
-			star(vc, pose, c, u, n, r * 0.45f, s[4], light, 0xFFFFF0A8, 0.1f);
-			pose.popPose();
-		}
-	}
-
-	private static void star(VertexConsumer vc, PoseStack pose, Vector3f c, Vector3f u, Vector3f n, float r, float turn, int light, int argb, float lift) {
-		Vector3f w = new Vector3f(0, 1, 0), o = new Vector3f(n).mul(lift).add(c);
-		for (int i = 0; i < 5; i++) {
-			Vector3f tip = point(o, u, w, r, turn - Mth.HALF_PI + i * Mth.TWO_PI / 5f);
-			Vector3f a = point(o, u, w, r * 0.45f, turn - Mth.HALF_PI + (i - 0.5f) * Mth.TWO_PI / 5f), b = point(o, u, w, r * 0.45f, turn - Mth.HALF_PI + (i + 0.5f) * Mth.TWO_PI / 5f);
-			for (Vector3f[] q : new Vector3f[][] { { o, a, tip, b }, { o, b, tip, a } }) { // both windings: never culled away
-				for (Vector3f v : q) {
-					vc.addVertex(pose.last(), v.x, v.y, v.z).setColor(argb).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-							.setNormal(pose.last(), n.x, n.y, n.z);
-				}
-			}
-		}
-	}
-
-	private static Vector3f point(Vector3f c, Vector3f u, Vector3f w, float r, float a) {
-		return new Vector3f(u).mul(Mth.cos(a) * r).add(new Vector3f(w).mul(Mth.sin(a) * r)).add(c);
-	}
-
-	/** The first-person arm ({@code PlayerRenderer.renderHand}): the stars, over the sleeve. */
-	public static void firstPersonStars(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, ModelPart arm) {
-		if (!Tusk.look(p).out()) {
-			return;
-		}
-		pose.pushPose();
-		pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
-		stars(pose, buffers, light, arm, ViperionRender.slim(p), 0.32f, false);
-		pose.popPose();
+	/** The first-person arm ({@code PlayerRenderer.renderHand}): the stars on it. */
+	public static void firstPersonStars(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, ModelPart arm, ModelPart sleeve) {
+		TuskStars.draw(pose, buffers, light, p, arm, sleeve, ViperionRender.slim(p));
 	}
 
 	// ================================================================ first person
@@ -316,6 +219,11 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 			float x = slash * slash * (3f - 2f * slash);
 			hand.set(Mth.lerp(x, 0.62f, -0.42f), -0.20f + Mth.sin(x * Mth.PI) * 0.06f, -0.62f - Mth.sin(x * Mth.PI) * 0.22f);
 			elbow.set(Mth.lerp(x, 0.62f, 0.25f), -0.62f, -0.05f);
+		}
+		boolean ground = Tusk.look(p).shot() == TuskLook.SHOT_GROUND;
+		if (ground) { // pressed to the ground in front of him
+			hand.set(0.20f, -0.44f, -0.78f);
+			elbow.set(0.48f, -0.30f, -0.12f);
 		}
 		hand.y -= (1f - up) * 0.7f;
 		elbow.y -= (1f - up) * 0.9f;
@@ -337,8 +245,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		pose.popPose();
 		pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
 		pose.translate(0f, -6f, 0f); // the forearm's frame: its end (6 px down) at the hand
-		Vector3f[] out = new Vector3f[5];
-		fingers(pose, buffers, light, p, Math.max(0.4f, up), slim, out);
+		Vector3f[] out = nails(slim);
 
 		TuskLook l = Tusk.look(p);
 		float age = age(p, partial), time = clock(p, partial) % 24000f;

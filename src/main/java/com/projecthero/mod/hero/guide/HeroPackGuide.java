@@ -455,9 +455,17 @@ public final class HeroPackGuide {
 		return chapters().get(CH_GHOST_RIDER);
 	}
 
-	/** v0.17.2: Stands (Star Platinum). */
-	public static Chapter standChapter() {
-		return chapters().get(CH_STANDS);
+	/** v0.18.2 (user: "Give each stand its own I menu please and section in the guidebook aswell"): this Stand's own chapter. */
+	public static Chapter standChapter(com.projecthero.mod.stand.StandType type) {
+		return chapters().get(standChapterIndex(type));
+	}
+
+	private static final List<com.projecthero.mod.stand.StandType> STANDS = List.of(com.projecthero.mod.stand.StandType.STAR_PLATINUM, com.projecthero.mod.stand.StandType.THE_WORLD,
+			com.projecthero.mod.stand.StandType.TUSK, com.projecthero.mod.stand.StandType.MANDOM);
+
+	/** The four Stand chapters, right after Dino Charge. */
+	public static int standChapterIndex(com.projecthero.mod.stand.StandType type) {
+		return dinoChargeChapterIndex() + 1 + Math.max(0, STANDS.indexOf(type));
 	}
 
 	public static Chapter symbioteChapter() {
@@ -2106,82 +2114,20 @@ public final class HeroPackGuide {
 
 		out.add(miraculous(com.projecthero.mod.miraculous.Kwami.MULLO)); // CH_MULTIMOUSE (v0.17.1)
 		out.add(omnitrix()); // CH_OMNITRIX (v0.17.1)
-		// v0.17.2: Stands (CH_STANDS)
+		// v0.17.2: Stands (CH_STANDS); v0.18.2: only what all Stands share, each Stand has its own chapter (standChapterIndex)
 		out.add(chapter("projecthero.guide.stand", lines -> {
 			lines.add(Component.translatable("projecthero.guide.stand.tier").withStyle(ChatFormatting.LIGHT_PURPLE));
 			para(lines, "projecthero.guide.stand.body");
+			for (com.projecthero.mod.stand.StandType st : STANDS) {
+				lines.add(Component.literal("  \u2022 ").withStyle(ChatFormatting.GOLD).append(Component.translatable("projecthero.guide.stand." + st.id())
+						.withStyle(ChatFormatting.WHITE)).withStyle(s -> s.withInsertion(LINK + standChapterIndex(st))));
+			}
 			blank(lines);
-			for (String section : new String[]{"arrow", "rule", "stats", "stamina", "summon", "time_stop", "menu"}) {
+			for (String section : new String[]{"arrow", "rule", "stamina", "commands"}) {
 				head(lines, "projecthero.guide.stand." + section);
 				para(lines, "projecthero.guide.stand." + section + ".body");
 				blank(lines);
 			}
-			head(lines, "projecthero.guide.stand.controls");
-			for (String[] row : new String[][] { { "H", "summon" }, { "N", "pose" }, { "Shift+N", "menu" }, { "LMB", "punch" },
-					{ "LMB", "mining" }, { "R", "platinum_smash" }, { "Hold R", "ora_barrage" }, { "Shift+R", "star_finger" },
-					{ "G", "ora_chase" }, { "Shift+G", "bearing_flick" }, { "X", "stand_jump" }, { "Shift+X", "ora_rush" },
-					{ "Z", "star_breaker" }, { "Shift+Z", "the_world" }, { "V", "stand_guard" }, { "Shift+V", "stand_grab" },
-					{ "C", "super_inhale" }, { "Shift+C", "ora_uppercut" } }) {
-				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
-						.append(Component.translatable("projecthero.stand.move." + row[1]).withStyle(ChatFormatting.WHITE)));
-				para(lines, "projecthero.stand.move." + row[1] + ".desc");
-			}
-			blank(lines);
-			// v0.18.2: The World, Tusk and Mandom -- what each is, its extra rules, then its keys (straight from its move list)
-			for (com.projecthero.mod.stand.StandType st : new com.projecthero.mod.stand.StandType[] { com.projecthero.mod.stand.StandType.THE_WORLD,
-					com.projecthero.mod.stand.StandType.TUSK, com.projecthero.mod.stand.StandType.MANDOM }) {
-				String g = "projecthero.guide.stand." + st.id();
-				head(lines, g);
-				para(lines, g + ".body");
-				String[] extra = st == com.projecthero.mod.stand.StandType.TUSK ? new String[] { "acts", "crippled" }
-						: st == com.projecthero.mod.stand.StandType.MANDOM ? new String[] { "rewind" } : new String[] { "time_stop" };
-				for (String e : extra) {
-					lines.add(Component.translatable(g + "." + e).withStyle(ChatFormatting.YELLOW));
-					para(lines, g + "." + e + ".body");
-				}
-				// Tusk has a moveset per Act: each Act under its own heading, with only what is new in it
-				java.util.List<com.projecthero.mod.stand.StandMove> rows = new java.util.ArrayList<>();
-				java.util.Map<Integer, Integer> acts = new java.util.HashMap<>();
-				if (st == com.projecthero.mod.stand.StandType.TUSK) {
-					java.util.Set<String> seen = new java.util.HashSet<>();
-					for (int a = 1; a <= 4; a++) {
-						acts.put(rows.size(), a);
-						for (com.projecthero.mod.stand.StandMove m : com.projecthero.mod.stand.StandType.tuskAct(a).moves()) {
-							if (seen.add(m.nameKey())) {
-								rows.add(m);
-							}
-						}
-					}
-				} else {
-					rows.addAll(st.moves());
-				}
-				for (int i = 0; i < rows.size(); i++) {
-					com.projecthero.mod.stand.StandMove m = rows.get(i);
-					if (acts.containsKey(i)) {
-						lines.add(Component.translatable(g + ".act", acts.get(i), com.projecthero.mod.stand.Tusk.xpFor(acts.get(i))).withStyle(ChatFormatting.YELLOW));
-						if (acts.get(i) == 4) {
-							lines.add(Component.literal(" LMB  ").withStyle(ChatFormatting.GOLD)
-									.append(Component.translatable("projecthero.stand.move.tusk_fists").withStyle(ChatFormatting.WHITE)));
-							para(lines, "projecthero.stand.move.tusk_fists.desc");
-						}
-					}
-					String k = switch (m.slot()) {
-						case 1 -> "R";
-						case 2 -> "G";
-						case 3 -> "X";
-						case 4 -> "Z";
-						case 5 -> "V";
-						default -> "C";
-					};
-					k = m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
-					lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
-							.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
-					para(lines, m.descKey());
-				}
-				blank(lines);
-			}
-			head(lines, "projecthero.guide.stand.commands");
-			para(lines, "projecthero.guide.stand.commands.body");
 		}));
 		out.add(miraculous(com.projecthero.mod.miraculous.Kwami.POLLEN)); // CH_QUEEN_BEE (v0.17.2)
 		// v0.17.3: Black Panther (CH_BLACK_PANTHER)
@@ -2742,6 +2688,10 @@ public final class HeroPackGuide {
 		out.add(arthurChapter(out));
 		// v0.18.2: Power Rangers Dino Charge (dinoChargeChapterIndex), after Arthur so no index moves
 		out.add(dinoChargeChapter());
+		// v0.18.2: one chapter per Stand (standChapterIndex), after Dino Charge so no index moves
+		for (com.projecthero.mod.stand.StandType st : STANDS) {
+			out.add(standOwnChapter(st));
+		}
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -2882,6 +2832,11 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == dinoChargeChapterIndex()) {
 			return "projecthero:red_energem"; // v0.18.2
+		}
+		for (com.projecthero.mod.stand.StandType st : STANDS) {
+			if (chapterIndex == standChapterIndex(st)) {
+				return "projecthero:stand_arrow"; // v0.18.2
+			}
 		}
 		if (chapterIndex >= CH_QUIRK_BASE && chapterIndex < CH_VIPERION) { // only the Quirk chapters (v0.17.3: chapters added after them, like Shazam, crashed here)
 		if (chapterIndex == adamWarlockChapterIndex()) {
@@ -3089,6 +3044,9 @@ public final class HeroPackGuide {
 			other.add(new IndexEntry(Component.translatable("projecthero.guide.omnitrix.master"), 2, CH_MASTER_CONTROL)); // v0.17.4: hidden until woken
 		}
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.stand"), 2, CH_STANDS)); // v0.17.2
+		for (com.projecthero.mod.stand.StandType st : STANDS) {
+			other.add(new IndexEntry(Component.translatable("projecthero.guide.stand." + st.id()), 2, standChapterIndex(st))); // v0.18.2
+		}
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.spin"), 2, CH_SPIN)); // v0.17.3: next to Stands
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.undead"), 2, CH_UNDEAD)); // v0.17.3
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.saiyan"), 2, CH_SAIYAN)); // v0.17.3
@@ -3152,6 +3110,92 @@ public final class HeroPackGuide {
 	/** v0.17.7: the Space chapter (right after Rebalance). */
 	public static int spaceChapterIndex() {
 		return rebalanceChapterIndex() + 1;
+	}
+
+	/**
+	 * v0.18.2: everything about one Stand and nothing about the others -- what it is, its rules, the Stamina bar, then its keys. The I
+	 * screen shows this page to its user.
+	 */
+	private static Chapter standOwnChapter(com.projecthero.mod.stand.StandType st) {
+		String g = "projecthero.guide.stand." + st.id();
+		return chapter(g, lines -> {
+			lines.add(Component.translatable("projecthero.guide.stand.tier").withStyle(ChatFormatting.LIGHT_PURPLE));
+			para(lines, g + ".body");
+			blank(lines);
+			String[] own = switch (st.id()) {
+				case "star_platinum" -> new String[] { "stats", "summon", "time_stop", "menu" };
+				case "the_world" -> new String[] { "time_stop" };
+				case "tusk" -> new String[] { "acts", "crippled", "travel" };
+				default -> new String[] { "rewind" };
+			};
+			for (String e : own) {
+				head(lines, g + "." + e);
+				para(lines, g + "." + e + ".body");
+				blank(lines);
+			}
+			for (String e : new String[] { "stamina", "rule" }) {
+				head(lines, "projecthero.guide.stand." + e);
+				para(lines, "projecthero.guide.stand." + e + ".body");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.stand.controls");
+			if (st == com.projecthero.mod.stand.StandType.STAR_PLATINUM) {
+				for (String[] row : new String[][] { { "H", "summon" }, { "N", "pose" }, { "Shift+N", "menu" }, { "LMB", "punch" },
+						{ "LMB", "mining" }, { "R", "platinum_smash" }, { "Hold R", "ora_barrage" }, { "Shift+R", "star_finger" },
+						{ "G", "ora_chase" }, { "Shift+G", "bearing_flick" }, { "X", "stand_jump" }, { "Shift+X", "ora_rush" },
+						{ "Z", "star_breaker" }, { "Shift+Z", "the_world" }, { "V", "stand_guard" }, { "Shift+V", "stand_grab" },
+						{ "C", "super_inhale" }, { "Shift+C", "ora_uppercut" } }) {
+					lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+							.append(Component.translatable("projecthero.stand.move." + row[1]).withStyle(ChatFormatting.WHITE)));
+					para(lines, "projecthero.stand.move." + row[1] + ".desc");
+				}
+				return;
+			}
+			for (String[] row : new String[][] { { "H", "summon_any" }, { "N", "pose_any" }, { "Shift+N", "menu" } }) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.stand.move." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.stand.move." + row[1] + ".desc");
+			}
+			// Tusk has a moveset per Act: each Act under its own heading, with only what is new in it
+			java.util.List<com.projecthero.mod.stand.StandMove> rows = new java.util.ArrayList<>();
+			java.util.Map<Integer, Integer> acts = new java.util.HashMap<>();
+			if (st == com.projecthero.mod.stand.StandType.TUSK) {
+				java.util.Set<String> seen = new java.util.HashSet<>();
+				for (int a = 1; a <= 4; a++) {
+					acts.put(rows.size(), a);
+					for (com.projecthero.mod.stand.StandMove m : com.projecthero.mod.stand.StandType.tuskAct(a).moves()) {
+						if (seen.add(m.nameKey())) {
+							rows.add(m);
+						}
+					}
+				}
+			} else {
+				rows.addAll(st.moves());
+			}
+			for (int i = 0; i < rows.size(); i++) {
+				com.projecthero.mod.stand.StandMove m = rows.get(i);
+				if (acts.containsKey(i)) {
+					lines.add(Component.translatable(g + ".act", acts.get(i), com.projecthero.mod.stand.Tusk.xpFor(acts.get(i))).withStyle(ChatFormatting.YELLOW));
+					if (acts.get(i) == 4) {
+						lines.add(Component.literal(" LMB  ").withStyle(ChatFormatting.GOLD)
+								.append(Component.translatable("projecthero.stand.move.tusk_fists").withStyle(ChatFormatting.WHITE)));
+						para(lines, "projecthero.stand.move.tusk_fists.desc");
+					}
+				}
+				String k = switch (m.slot()) {
+					case 1 -> "R";
+					case 2 -> "G";
+					case 3 -> "X";
+					case 4 -> "Z";
+					case 5 -> "V";
+					default -> "C";
+				};
+				k = m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
+				lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
+				para(lines, m.descKey());
+			}
+		});
 	}
 
 	/** v0.18.2: the Power Rangers Dino Charge chapter (right after Arthur Pendragon). */
@@ -3335,7 +3379,7 @@ public final class HeroPackGuide {
 			}
 			for (IndexEntry e : map.get(c)) {
 				int ch = e.chapterIndex();
-				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL) {
+				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL) {
 					continue;
 				}
 				out.putIfAbsent(ch, c);

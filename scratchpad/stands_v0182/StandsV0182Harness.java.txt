@@ -971,6 +971,94 @@ public final class StandsV0182Harness {
 				t += 64;
 			}
 		}
+		// ---------------------------------------------------------------- round 4
+		for (String s4 : new String[] { "gslash", "gslashfp", "leap", "nostand", "horse" }) {
+			if (!want("r4_" + s4)) {
+				continue;
+			}
+			as(mc, t, StandType.TUSK, 0);
+			t += 30;
+			switch (s4) {
+				case "gslash", "gslashfp" -> {
+					boolean fp = s4.endsWith("fp");
+					scene(mc, t, idx++, fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, fp ? null : new Vec3(-9, 4, 5), fp ? null : new Vec3(0, 0.6, 8), false, true, fp ? 4f : 0f, p -> {
+						for (int k = 0; k < 3; k++) {
+							wall(p, base.add(0, 0, 11 + k), 3, 1);
+						}
+						zombie(p, base.add(0, 0, 5), 190, false);
+						zombie(p, base.add(0.3, 1, 12), 190, false);
+						zombie(p, base.add(-0.3, 0, 18), 190, false);
+					});
+					record(t + 14, "r4_" + s4, 60);
+					shiftPress(g, t + 20, 2);
+					t += 84;
+				}
+				case "leap" -> { // Space does nothing; a tap of X from right against the block gets him up it
+					scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-5, 2.4, 1), new Vec3(0, 0.8, 1.5), false, true, 0f, p -> {
+						for (int k = 0; k < 3; k++) {
+							wall(p, base.add(0, 0, 2 + k), 2, 1);
+						}
+					});
+					record(t + 14, "r4_leap", 90);
+					hold(mc.options.keyUp, t + 16, 30);
+					hold(mc.options.keyJump, t + 34, 20);
+					hold(x, t + 64, 2);
+					t += 110;
+				}
+				case "nostand" -> { // left to right: the same remote Tusk user for a viewer with a Stand, then without
+					scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-0.6, 0.9, 1.6), new Vec3(1.0, 0.45, 0.2), false, true, 0f, null);
+					at(t + 8, () -> ghost = true);
+					record(t + 26, "r4_seen", 2);
+					at(t + 32, () -> mc.player.setAttached(ModAttachments.STAND_STATE, null));
+					record(t + 36, "r4_unseen", 2);
+					at(t + 42, () -> ghost = false);
+					t += 46;
+				}
+				default -> {
+					scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-3.6, 1.8, 2.2), new Vec3(0, 1.1, 0), true, true, 0f, null);
+					hold(v, t + 16, 2);
+					at(t + 26, () -> server(mc, p -> p.startRiding(p.serverLevel().getEntity(java.util.UUID.fromString(Stands.state(p).horse)), true)));
+					record(t + 40, "r4_horse", 40);
+					hold(r, t + 50, 2);
+					shiftPress(g, t + 62, 2);
+					t += 90;
+				}
+			}
+		}
+		for (String s4 : new String[] { "t3", "t3own", "t4", "t4own", "t3wall" }) { // Wormhole Travel from outside and in his own view
+			if (!want("r4_" + s4)) {
+				continue;
+			}
+			boolean four = s4.startsWith("t4"), own = s4.endsWith("own"), climb = s4.endsWith("wall");
+			as(mc, t, StandType.TUSK, four ? 2500 : 1000);
+			t += 30;
+			scene(mc, t, idx++, own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, own ? null : new Vec3(-5.5, 3.2, 1), own ? null : new Vec3(0, 0.6, four ? 4 : 3.2), false, true, 0f, p -> {
+				if (climb) {
+					for (int k = 0; k < 3; k++) {
+						wall(p, base.add(0, 0, 4 + k), 3, 2);
+					}
+				} else if (own) {
+					wall(p, base.add(0, 0, 4), 3, 1);
+				}
+			});
+			turn(mc, t + 12, 0f, climb ? -14f : four ? 11f : own ? 1f : 2.6f);
+			record(t + 14, "r4_" + s4, 84);
+			hold(mc.options.keyShift, t + 14, 12);
+			hold(x, t + 22, 2);
+			t += 106;
+		}
+		for (StandType st : new StandType[] { StandType.TUSK, StandType.THE_WORLD, StandType.MANDOM, StandType.STAR_PLATINUM }) {
+			if (!want("r4_menus")) {
+				continue;
+			}
+			as(mc, t, st, 0);
+			t += 30;
+			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, 0f, null);
+			at(t + 16, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen()));
+			record(t + 24, "r4_menu_" + st.id(), 2);
+			at(t + 30, () -> mc.setScreen(null));
+			t += 34;
+		}
 		if (want("r3_tunnel")) {
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-5, 3.5, 1), new Vec3(0, 0.5, 3), false, true, 0f, p -> {
 				BlockPos b = BlockPos.containing(base);

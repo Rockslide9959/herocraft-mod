@@ -49,6 +49,11 @@ public abstract class ShazamJourneyCameraMixin {
 			pov = false;
 		}
 		if (cam == null) {
+			// v0.18.2: Tusk's Wormhole Travel
+			cam = com.projecthero.mod.client.stand.TuskWormhole.camera(player, partialTick);
+			pov = com.projecthero.mod.client.stand.TuskWormhole.pov();
+		}
+		if (cam == null) {
 			return;
 		}
 		this.detached = !pov;

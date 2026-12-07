@@ -28,14 +28,14 @@ public abstract class TuskCrawlPoseMixin {
 		}
 	}
 
-	/** (user: "he can still jump 1 block gaps"): a crawler's jump carries him forward too. */
-	@Inject(method = "jumpFromGround", at = @At("TAIL"))
-	private void projecthero$tuskHop(CallbackInfo ci) {
-		Player self = (Player) (Object) this;
-		if (Tusk.crawls(self)) {
-			float yaw = self.getYRot() * ((float) Math.PI / 180f);
-			double push = self.isSprinting() ? Tusk.HOP_PUSH_RUN : Tusk.HOP_PUSH;
-			self.setDeltaMovement(self.getDeltaMovement().add(-Math.sin(yaw) * push, 0, Math.cos(yaw) * push));
+	/**
+	 * (user: "make it so that tusk players cant jump, they need to use the leap ability to jump"), in every Act. Swimming up, ladders, the
+	 * horse's jump and creative flight don't come through here.
+	 */
+	@Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
+	private void projecthero$tuskNoJump(CallbackInfo ci) {
+		if (Tusk.crippled((Player) (Object) this)) {
+			ci.cancel();
 		}
 	}
 }

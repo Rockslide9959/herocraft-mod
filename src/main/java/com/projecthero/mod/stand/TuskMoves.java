@@ -43,28 +43,29 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.2 Tusk round 3: the attacks, one moveset per Act (user: "i want to almost give each different act of tusk a different
  * moveset ... when they evolve to a new act then they stick with that act all the time and get the upgraded moveset"). Every number
- * below is indexed by Act (index 0 unused); no move ever gets worse with an Act. The body, XP, evolution, tea and horse are
+ * below is indexed by Act (index 0 unused); a move deals the same damage in every Act (user: "dont increase
+ * damage as the stand acts evolve"); only effects, cooldowns and range grow. The body, XP, evolution, tea and horse are
  * {@link Tusk}'s.
  *
  * <p>A shot first raises the hand ({@link TuskLook}), then the nail leaves ({@link #RAISE} ticks later); a volley leaves finger by
  * finger. Cooldown, nails and Stamina are paid on the press.
  */
 public final class TuskMoves {
-	public static final float[] NAIL_DAMAGE = { 0, 6, 8, 9, 10 };
+	public static final float[] NAIL_DAMAGE = { 0, 9, 9, 9, 9 };
 	public static final int[] NAIL_COOLDOWN = { 0, 6, 6, 5, 5 };
 	public static final double NAIL_SPEED = 2.0;
 	/** The hand comes up for this long before the first nail leaves; a volley's fingers follow each other this far apart. */
 	public static final int RAISE = 2;
-	public static final int FINGER_GAP = 2;
+	public static final int FINGER_GAP = 3;
 
-	public static final float[] VOLLEY_DAMAGE = { 0, 5, 6, 6, 8 };
+	public static final float[] VOLLEY_DAMAGE = { 0, 7, 7, 7, 7 };
 	public static final int[] VOLLEY_COOLDOWN = { 0, 80, 70, 60, 60 };
 	public static final int VOLLEY_MAX = 5;
 	public static final float VOLLEY_COST = 8f;
 	public static final double VOLLEY_RANGE = 32.0;
 
 	/** G: Nail Slash in Acts 1-3, the Heavy Punch in Act 4. */
-	public static final float[] SLASH_DAMAGE = { 0, 11, 13, 15, 22 };
+	public static final float[] SLASH_DAMAGE = { 0, 12, 12, 12, 22 };
 	public static final int[] SLASH_COOLDOWN = { 0, 80, 75, 70, 70 };
 	public static final float SLASH_COST = 6f;
 	public static final double SLASH_REACH = 2.8;
@@ -72,15 +73,20 @@ public final class TuskMoves {
 	public static final int[] SLASH_STUN = { 0, 20, 24, 30, 20 };
 	public static final int SHIELD_BREAK = 100;
 
-	/** Shift+G: the Focused Nail (Act 1), the Golden Rectangle Nail after that. */
-	public static final float[] FOCUS_DAMAGE = { 0, 14, 18, 20, 26 };
+	/** Shift+G: the Ground Slash (Act 1), the Golden Rectangle Nail after that. */
+	public static final float[] FOCUS_DAMAGE = { 0, 15, 18, 18, 18 };
 	public static final int[] FOCUS_COOLDOWN = { 0, 120, 110, 100, 90 };
-	public static final int[] FOCUS_HOLES = { 0, 0, 1, 2, 2 };
+	public static final int[] FOCUS_HOLES = { 0, 0, 1, 1, 1 };
 	public static final float FOCUS_COST = 10f;
 	public static final int FOCUS_CHARGE = 8;
+	/** The slash leaves the ground under his nails this long after the press, and runs this many blocks a tick. */
+	public static final int GROUND_CHARGE = 7;
+	public static final double GROUND_RANGE = 20.0;
+	public static final int GROUND_PACE = 2;
 
-	public static final float[] RETURN_DAMAGE = { 0, 0, 5, 6, 7 };
-	public static final int[] RETURN_FREE = { 0, 0, 0, 2, 3 };
+	public static final float[] RETURN_DAMAGE = { 0, 0, 5, 5, 5 };
+	/** Nails that come back even with none lying about (never more than {@link #MISSED_MAX} in all). */
+	public static final int[] RETURN_FREE = { 0, 0, 0, 2, 2 };
 	public static final int[] RETURN_COOLDOWN = { 0, 0, 100, 90, 80 };
 	public static final float RETURN_COST = 12f;
 	public static final double RETURN_RANGE = 32.0;
@@ -88,7 +94,8 @@ public final class TuskMoves {
 	public static final int MISSED_MAX = 5;
 
 	public static final float UPPERCUT_DAMAGE = 16f;
-	public static final float UPPERCUT_PUNCH = 4f;
+	/** Act 4 splits the same 16: three punches of 2, then 10. */
+	public static final float UPPERCUT_PUNCH = 2f;
 	public static final int UPPERCUT_PUNCHES = 3;
 	public static final int[] UPPERCUT_COOLDOWN = { 0, 0, 0, 160, 140 };
 	public static final float UPPERCUT_COST = 14f;
@@ -138,6 +145,15 @@ public final class TuskMoves {
 	private record Beat(UUID target, ResourceKey<Level> dim, long start, Vec3 at) {
 	}
 
+	/** A Ground Slash on its way: where it is, which way, how far it has come, whom it has cut. */
+	private static final class Slash {
+		long start;
+		Vec3 at, dir;
+		double gone;
+		final java.util.Set<UUID> cut = new java.util.HashSet<>();
+	}
+
+	private static final Map<UUID, Slash> SLASHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, List<Shot>> SHOTS = new ConcurrentHashMap<>();
 	private static final Map<UUID, List<Missed>> MISSED = new ConcurrentHashMap<>();
 	private static final Map<UUID, Upper> UPPERS = new ConcurrentHashMap<>();
@@ -147,6 +163,7 @@ public final class TuskMoves {
 	}
 
 	static void clearSessionState() {
+		SLASHES.clear();
 		SHOTS.clear();
 		MISSED.clear();
 		UPPERS.clear();
@@ -154,6 +171,7 @@ public final class TuskMoves {
 	}
 
 	static void forget(UUID id) {
+		SLASHES.remove(id);
 		SHOTS.remove(id);
 		MISSED.remove(id);
 		UPPERS.remove(id);
@@ -163,7 +181,7 @@ public final class TuskMoves {
 	/** Every move in progress stops (a command changed the Act). */
 	static void cancel(ServerPlayer p) {
 		forget(p.getUUID());
-		Tusk.look(p, Tusk.look(p).sunk(0L).beat(-1).hand(0, 0L, 0));
+		Tusk.look(p, Tusk.look(p).sunk(0L).noTravel().beat(-1).hand(0, 0L, 0));
 	}
 
 	// ---------------------------------------------------------------- shared
@@ -264,8 +282,9 @@ public final class TuskMoves {
 	}
 
 	/**
-	 * Shift+R: up to five nails (as many as you have), finger by finger. Act 1: a tight fan. Act 2: they curve to the target. Acts 3
-	 * and 4: they fly into a wormhole and come out of holes all round it.
+	 * Shift+R: up to five nails (as many as you have), finger by finger. one after another, each where he is aiming as it
+	 * leaves (user: "dont shoot the nails in a horizontal line"). Act 2: they bend after what he aims at. Acts 3 and 4: they fly into a
+	 * wormhole and come out of holes all round it.
 	 */
 	public static void volley(ServerPlayer p) {
 		StandState st = Stands.state(p);
@@ -274,16 +293,15 @@ public final class TuskMoves {
 		if (!start(p, StandMove.NAIL_VOLLEY, VOLLEY_COST, Math.max(1, n))) {
 			return;
 		}
-		LivingEntity t = a >= 2 ? StarPlatinum.aimed(p, VOLLEY_RANGE) : null;
 		long now = p.level().getGameTime();
 		finish(p, StandMove.NAIL_VOLLEY, VOLLEY_COOLDOWN[a], StandState.ANIM_FLICK);
 		hand(p, TuskLook.SHOT_VOLLEY, n);
 		for (int i = 0; i < n; i++) {
-			queue(p, new Shot(now + RAISE + (long) i * FINGER_GAP, TuskNailEntity.VOLLEY, VOLLEY_DAMAGE[a], i, n, t == null ? -1 : t.getId(), null));
+			queue(p, new Shot(now + RAISE + (long) i * FINGER_GAP, TuskNailEntity.VOLLEY, VOLLEY_DAMAGE[a], i, n, -1, null));
 		}
 	}
 
-	/** Shift+G: the nail spins up on the finger, then goes through any shield. From Act 2 it leaves holes that chase. */
+	/** Shift+G from Act 2: the nail spins up on the finger, then goes through any shield and leaves a hole that chases. */
 	public static void focusedNail(ServerPlayer p) {
 		int a = act(p);
 		if (!start(p, StandMove.FOCUSED_NAIL, FOCUS_COST, 1)) {
@@ -293,6 +311,81 @@ public final class TuskMoves {
 		hand(p, TuskLook.SHOT_FOCUS, 1);
 		queue(p, new Shot(p.level().getGameTime() + FOCUS_CHARGE, TuskNailEntity.FOCUS, FOCUS_DAMAGE[a], 0, 1, -1, null));
 		sound(p, StandSounds.TUSK_GOLDEN, 0.5f, 1.5f);
+	}
+
+	/**
+	 * Shift+G in Act 1 (user: "he placed his spinning nails on the ground and then it created an energy slash that can slice people, make
+	 * it deal 15 damage and make the range 20 blocks"): his spin runs through the ground and comes up as a slash, over steps and slopes,
+	 * until 20 blocks or a wall. Cuts each thing once, from below: a shield doesn't help.
+	 */
+	public static void groundSlash(ServerPlayer p) {
+		Vec3 look = p.getLookAngle(), dir = new Vec3(look.x, 0, look.z);
+		dir = dir.lengthSqr() < 1.0e-4 ? StarPlatinum.forward(p) : dir.normalize();
+		Vec3 at = floor(p, p.position().add(dir.scale(p.isPassenger() ? 0.9 : 0.5)).add(0, 0.6, 0), 3.2);
+		if (at == null) {
+			at = floor(p, p.position().add(0, 0.3, 0), 3.0);
+		}
+		if (at == null) {
+			Stands.say(p, "message.projecthero.tusk.no_ground", ChatFormatting.GRAY);
+			return;
+		}
+		if (!start(p, StandMove.FOCUSED_NAIL, FOCUS_COST, 0)) {
+			return;
+		}
+		finish(p, StandMove.FOCUSED_NAIL, FOCUS_COOLDOWN[1], StandState.ANIM_FLICK);
+		hand(p, TuskLook.SHOT_GROUND, 5);
+		Slash s = new Slash();
+		s.start = p.level().getGameTime() + GROUND_CHARGE;
+		s.at = at;
+		s.dir = dir;
+		SLASHES.put(p.getUUID(), s);
+		sound(p, net.minecraft.sounds.SoundEvents.GRINDSTONE_USE, 0.35f, 1.7f);
+	}
+
+	/** The top of the ground below {@code from}; null if that is inside a block or there is none. */
+	private static Vec3 floor(ServerPlayer p, Vec3 from, double down) {
+		BlockHitResult hit = p.level().clip(new ClipContext(from, from.subtract(0, down, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		return hit.getType() == HitResult.Type.MISS || hit.isInside() ? null : hit.getLocation();
+	}
+
+	private static void tickSlash(ServerPlayer p, long now) {
+		Slash s = SLASHES.get(p.getUUID());
+		if (s == null || now < s.start) {
+			return;
+		}
+		ServerLevel level = level(p);
+		if (s.gone == 0) {
+			sound(p, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 0.7f);
+			sound(p, StandSounds.TUSK_NAIL, 0.7f, 0.7f);
+		}
+		for (int i = 0; i < GROUND_PACE; i++) {
+			Vec3 was = s.at, next = s.at;
+			for (int k = 0; k < 4 && next != null; k++) { // quarter blocks: up a step, down a drop
+				next = floor(p, next.add(s.dir.scale(0.25)).add(0, 1.2, 0), 4.2);
+			}
+			if (next == null || s.gone >= GROUND_RANGE) {
+				SLASHES.remove(p.getUUID()); // a wall, a pit, or the end of it
+				return;
+			}
+			s.at = next;
+			s.gone += 1.0;
+			fx(level, StandFxPayload.GROUND_SLASH, was, next.subtract(was), act(p));
+			var block = level.getBlockState(net.minecraft.core.BlockPos.containing(next.x, next.y - 0.05, next.z));
+			if (!block.isAir()) {
+				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, block), next.x, next.y + 0.1, next.z, 4, 0.15, 0.1, 0.15, 0.1);
+			}
+			for (Entity e : level.getEntities(p, new AABB(was, next).inflate(0.55, 0, 0.55).expandTowards(0, 1.7, 0))) {
+				if (e == p.getVehicle() || !StandCombat.isTarget(p, e) || !s.cut.add(e.getUUID())) {
+					continue;
+				}
+				LivingEntity t = (LivingEntity) e;
+				t.invulnerableTime = 0;
+				if (StandCombat.hit(p, t, FOCUS_DAMAGE[1], s.dir.scale(0.2).add(0, 0.15, 0), p.damageSources().source(PIERCING, p, p))) {
+					fx(level, StandFxPayload.NAIL_HIT, t.getBoundingBox().getCenter(), s.dir.scale(-1), 1.5f);
+					Tusk.hitXp(p, t, FOCUS_DAMAGE[1]);
+				}
+			}
+		}
 	}
 
 	/** Shift+Z (Act 4, on a horse): the Golden Spin nail. What it hits, Tusk Act 4 beats down. */
@@ -343,6 +436,9 @@ public final class TuskMoves {
 			returnNail(p, s, t, a);
 			return;
 		}
+		if (s.style == TuskNailEntity.VOLLEY && a >= 2) {
+			t = StarPlatinum.aimed(p, VOLLEY_RANGE); // whoever he is aiming at as this one leaves
+		}
 		if (s.style == TuskNailEntity.VOLLEY && t != null && a >= 3) {
 			// into a small wormhole in front of the hand, out of one by the target
 			TuskNailEntity in = fire(p, from, look.scale(1.2), a, TuskNailEntity.DECOY, s.finger, 0f);
@@ -352,17 +448,6 @@ public final class TuskMoves {
 		} else {
 			Vec3 dir = look;
 			double speed = s.style == TuskNailEntity.VOLLEY || s.style == TuskNailEntity.PLAIN ? NAIL_SPEED : NAIL_SPEED * 1.2;
-			if (s.style == TuskNailEntity.VOLLEY) {
-				float i = s.finger - (s.of - 1) / 2f;
-				if (t != null) {
-					// Act 2: they swing out wide and bend back in on it
-					Vec3 side = StarPlatinum.rightOf(StarPlatinum.forward(p));
-					dir = look.add(side.scale(i * 0.34)).add(0, 0.3 - Math.abs(i) * 0.1, 0).normalize();
-					speed = 1.5;
-				} else {
-					dir = look.yRot(-i * 4f * Mth.DEG_TO_RAD);
-				}
-			}
 			TuskNailEntity nail = fire(p, from, dir.scale(speed), a, s.style, s.finger, s.damage);
 			if (t != null) {
 				nail.home(t, 0.28);
@@ -405,7 +490,7 @@ public final class TuskMoves {
 		Stands.vfx(level, StandFxPayload.WORMHOLE, exit, to, 0.45f);
 		TuskNailEntity nail = fire(p, exit, to.scale(1.2), act, style, i, damage);
 		nail.home(t, 0.6);
-		Stands.sound(level, exit, StandSounds.TUSK_WORMHOLE, 0.4f, 1.5f);
+		Stands.sound(level, exit, StandSounds.TUSK_WORMHOLE, 0.15f, 1.5f);
 	}
 
 	private static boolean clear(ServerPlayer p, Vec3 a, Vec3 b) {
@@ -530,7 +615,7 @@ public final class TuskMoves {
 		}
 		MISSED.remove(p.getUUID());
 		long now = p.level().getGameTime();
-		int n = back.size() + RETURN_FREE[a];
+		int n = Math.max(back.size(), Math.min(MISSED_MAX, back.size() + RETURN_FREE[a]));
 		for (int i = 0; i < n; i++) {
 			queue(p, new Shot(now + 1 + i * 2L, TuskNailEntity.RETURN, RETURN_DAMAGE[a], i, n, t.getId(), i < back.size() ? back.get(i).at : null));
 		}
@@ -539,7 +624,7 @@ public final class TuskMoves {
 			h.huntUntil = now + HUNT_TICKS;
 		}
 		finish(p, StandMove.WORMHOLE_NAILS, RETURN_COOLDOWN[a], StandState.ANIM_FLICK);
-		Stands.sound(level(p), p.position().add(0, 1, 0), StandSounds.TUSK_HOLE, 0.8f, 1.3f);
+		Stands.sound(level(p), p.position().add(0, 1, 0), StandSounds.TUSK_HOLE, 0.3f, 1.3f);
 	}
 
 	private static void returnNail(ServerPlayer p, Shot s, LivingEntity t, int a) {
@@ -551,7 +636,7 @@ public final class TuskMoves {
 			Vec3 to = c.subtract(s.from).normalize();
 			Stands.vfx(level(p), StandFxPayload.WORMHOLE, s.from, to, 0.45f);
 			fire(p, s.from, to.add(0, 0.12, 0).normalize().scale(1.7), a, TuskNailEntity.RETURN, s.finger, s.damage).home(t, 0.5);
-			Stands.sound(level(p), s.from, StandSounds.TUSK_WORMHOLE, 0.4f, 1.6f);
+			Stands.sound(level(p), s.from, StandSounds.TUSK_WORMHOLE, 0.15f, 1.6f);
 		} else {
 			out(p, t, a, s.finger, s.of, s.damage, TuskNailEntity.RETURN);
 		}
@@ -604,7 +689,7 @@ public final class TuskMoves {
 		h.nextCut = p.level().getGameTime() + 4;
 		level(p).addFreshEntity(h);
 		Stands.vfx(level(p), StandFxPayload.WORMHOLE, at.add(0, 0.05, 0), new Vec3(0, 1, 0), 0.7f);
-		Stands.sound(level(p), at, StandSounds.TUSK_HOLE, 0.7f, 1.0f);
+		Stands.sound(level(p), at, StandSounds.TUSK_HOLE, 0.3f, 1.0f);
 	}
 
 	private static void openHoles(ServerPlayer p, Vec3 at, int count) {
@@ -677,7 +762,7 @@ public final class TuskMoves {
 		UPPERS.put(p.getUUID(), new Upper(t.getId(), now, 0));
 		Tusk.look(p, Tusk.look(p).sunk(now));
 		Stands.vfx(level(p), StandFxPayload.WORMHOLE, p.position().add(0, 0.06, 0), new Vec3(0, 1, 0), 1.5f);
-		Stands.sound(level(p), p.position(), StandSounds.TUSK_WORMHOLE, 0.9f, 0.9f);
+		Stands.sound(level(p), p.position(), StandSounds.TUSK_WORMHOLE, 0.35f, 0.9f);
 	}
 
 	private static void tickUpper(ServerPlayer p, long now) {
@@ -711,7 +796,7 @@ public final class TuskMoves {
 				}
 			}
 			Stands.vfx(level(p), StandFxPayload.WORMHOLE, p.position().add(0, 0.06, 0), new Vec3(0, 1, 0), 1.5f);
-			Stands.sound(level(p), p.position(), StandSounds.TUSK_WORMHOLE, 0.9f, 1.2f);
+			Stands.sound(level(p), p.position(), StandSounds.TUSK_WORMHOLE, 0.35f, 1.2f);
 		}
 		if (t == null) {
 			UPPERS.remove(p.getUUID());
@@ -734,7 +819,8 @@ public final class TuskMoves {
 			return;
 		}
 		UPPERS.remove(p.getUUID());
-		if (StandCombat.hit(p, t, UPPERCUT_DAMAGE, Vec3.ZERO)) {
+		float finisher = UPPERCUT_DAMAGE - punches * UPPERCUT_PUNCH;
+		if (StandCombat.hit(p, t, finisher, Vec3.ZERO)) {
 			Vec3 up = new Vec3(0, 1.0, 0);
 			if (!StandCombat.isBoss(t)) {
 				if (TimeStop.shouldQueue(p, t)) {
@@ -744,7 +830,7 @@ public final class TuskMoves {
 					t.hurtMarked = true;
 				}
 			}
-			Tusk.hitXp(p, t, UPPERCUT_DAMAGE);
+			Tusk.hitXp(p, t, finisher);
 		}
 		Stands.setAnim(p, StandState.ANIM_UPPERCUT);
 		Stands.vfx(level(p), StandFxPayload.RISE, t.position(), new Vec3(0, 1, 0), 1.2f);
@@ -759,22 +845,17 @@ public final class TuskMoves {
 
 	// ---------------------------------------------------------------- Shift+X: Wormhole Travel
 
-	/** Shift+X (Act 3+): shoots himself into his own wormhole, along the look and through walls. */
+	/**
+	 * Shift+X (Act 3+): where he looks is where he comes out, fixed on the press. He fires a nail into himself, the hole it opens moves
+	 * down his body as he spins into it, slides along the ground ({@link TuskTravel}) and lets him out. He himself stays where he was,
+	 * hidden and untouchable, until the hole arrives: whatever cuts it short (death, logout, another dimension) leaves him there.
+	 */
 	public static void wormholeTravel(ServerPlayer p) {
-		if (!needs(p, 3)) {
+		if (!needs(p, 3) || UPPERS.containsKey(p.getUUID())) {
 			return;
 		}
 		int a = act(p);
-		Vec3 from = p.position();
-		Vec3 look = p.getLookAngle();
-		Vec3 to = null;
-		for (double d = TRAVEL_RANGE[a]; d >= 2.0; d -= 0.5) {
-			Vec3 c = from.add(look.scale(d));
-			if (c.y > p.level().getMinBuildHeight() && p.level().noCollision(p, p.getBoundingBox().move(c.subtract(from)))) {
-				to = c;
-				break;
-			}
-		}
+		Vec3 to = TuskTravel.spot(p, TRAVEL_RANGE[a]);
 		if (to == null) {
 			Stands.say(p, "message.projecthero.tusk.no_room", ChatFormatting.GRAY);
 			return;
@@ -782,16 +863,58 @@ public final class TuskMoves {
 		if (!start(p, StandMove.WORMHOLE_TRAVEL, TRAVEL_COST, 1)) {
 			return;
 		}
-		ServerLevel level = level(p);
-		Stands.vfx(level, StandFxPayload.WORMHOLE, from.add(0, 0.4, 0), look, 1.2f);
 		if (p.isPassenger()) {
 			p.stopRiding();
 		}
-		p.teleportTo(level, to.x, to.y, to.z, p.getYRot(), p.getXRot());
-		p.fallDistance = 0f;
-		Stands.vfx(level, StandFxPayload.WORMHOLE, to.add(0, 0.4, 0), look, 1.2f);
+		StarPlatinum.stopBarrage(p);
+		Tusk.stopGlide(p);
 		finish(p, StandMove.WORMHOLE_TRAVEL, TRAVEL_COOLDOWN[a], StandState.ANIM_NONE);
-		Stands.sound(level, to.add(0, 0.5, 0), StandSounds.TUSK_WORMHOLE, 0.9f, 1.0f);
+		Vec3 feet = p.position();
+		if (TuskBody.lies(p)) {
+			Vec3 back = TuskBody.world(p, new Vec3(0, 0.05, -0.75));
+			if (clear(p, feet.add(0, 0.05, 0), back)) {
+				feet = back;
+			}
+		}
+		long now = p.level().getGameTime();
+		hand(p, TuskLook.SHOT_SELF, 1);
+		Tusk.look(p, Tusk.look(p).travel(now, TuskTravel.ticks(TuskTravel.path(p.level(), feet, to)), feet, to));
+	}
+
+	private static void tickTravel(ServerPlayer p, long now) {
+		TuskLook l = Tusk.look(p);
+		if (l.travelAt() == 0L) {
+			return;
+		}
+		long age = now - l.travelAt();
+		int there = TuskTravel.IN + l.travel();
+		p.fallDistance = 0f;
+		if (age < 0 || age > there + 200) {
+			Tusk.look(p, l.noTravel()); // a clock from another world
+			return;
+		}
+		if (age == TuskTravel.SHOT) {
+			sound(p, StandSounds.TUSK_NAIL, 0.5f, 1.1f);
+			Stands.sound(level(p), p.position(), StandSounds.TUSK_WORMHOLE, 0.35f, 1.0f);
+		}
+		if (age < there) {
+			p.setDeltaMovement(Vec3.ZERO);
+			return;
+		}
+		if (p.position().distanceToSqr(l.to()) > 1.0) {
+			// (something may have been built there meanwhile: then beside it, or back where he went in)
+			Vec3 to = TuskTravel.fit(p, l.to());
+			if (to == null) {
+				Tusk.look(p, l.noTravel());
+				Stands.say(p, "message.projecthero.tusk.no_room", ChatFormatting.GRAY);
+				return;
+			}
+			p.teleportTo(level(p), to.x, to.y, to.z, p.getYRot(), p.getXRot());
+			Stands.sound(level(p), to, StandSounds.TUSK_WORMHOLE, 0.3f, 1.3f);
+		}
+		if (age >= there + TuskTravel.OUT) {
+			Tusk.look(p, Tusk.look(p).noTravel());
+		}
 	}
 
 	// ---------------------------------------------------------------- Golden Spin: the beatdown
@@ -883,6 +1006,9 @@ public final class TuskMoves {
 		Vec3 v = nail.getDeltaMovement();
 		Vec3 dir = v.lengthSqr() < 1.0e-4 ? Vec3.ZERO : v.normalize();
 		boolean focus = nail.style() == TuskNailEntity.FOCUS;
+		if (nail.style() != TuskNailEntity.PLAIN && StandCombat.isTarget(p, target)) {
+			target.invulnerableTime = 0; // the nails of one volley come closer together than a player's hurt time: every one counts
+		}
 		fx(level(p), StandFxPayload.NAIL_HIT, nail.position().lerp(target.getBoundingBox().getCenter(), 0.4), dir.scale(-1),
 				nail.act() + (focus || nail.style() == TuskNailEntity.SPIN ? 0.5f : 0f));
 		if (!(focus ? StandCombat.hit(p, target, nail.damage, dir.scale(0.3), p.damageSources().source(PIERCING, nail, p))
@@ -915,6 +1041,8 @@ public final class TuskMoves {
 
 	static void tick(ServerPlayer p, long now) {
 		tickShots(p, now);
+		tickSlash(p, now);
+		tickTravel(p, now);
 		tickUpper(p, now);
 		tickBeat(p, now);
 		List<Missed> m = MISSED.get(p.getUUID());

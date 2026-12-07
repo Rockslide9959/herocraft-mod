@@ -520,7 +520,7 @@ public final class PowerInfoScreen extends Screen {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.ghostRiderChapter();
 		}
 		if (com.projecthero.mod.stand.Stands.hasPower(mc.player)) {
-			return com.projecthero.mod.hero.guide.HeroPackGuide.standChapter(); // v0.17.2
+			return com.projecthero.mod.hero.guide.HeroPackGuide.standChapter(com.projecthero.mod.stand.Stands.type(mc.player)); // v0.18.2: your own Stand only
 		}
 		if (com.projecthero.mod.silversurfer.SilverSurfer.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.silverSurferChapter(); // v0.17.1

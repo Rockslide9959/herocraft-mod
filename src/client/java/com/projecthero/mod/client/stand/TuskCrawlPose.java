@@ -200,7 +200,13 @@ public final class TuskCrawlPose {
 			skate(m, TuskHand.gliding(p, partial));
 		}
 		float up = TuskHand.up(p, partial);
-		if (up > 0f) {
+		int shot = Tusk.look(p).shot();
+		if (up > 0f && shot == com.projecthero.mod.stand.data.TuskLook.SHOT_SELF) {
+			// Wormhole Travel: the one shot that bends his arm, into his own chest
+			Vector3f root = rotation(m.rightArm).transform(new Vector3f(-centre(m.rightArm), 0f, 0f)).add(m.rightArm.x, m.rightArm.y, m.rightArm.z);
+			Quaternionf torso = rotation(m.body);
+			solve(m.rightArm, -1f, root, torso.transform(new Vector3f(0.6f, 5.2f, -3.4f)).add(m.body.x, m.body.y, m.body.z), torso.transform(new Vector3f(-1f, 0.6f, -0.2f)), up);
+		} else if (up > 0f) {
 			aim(m, p, up, TuskHand.recoil(p, partial), TuskHand.slash(p, partial));
 		}
 	}
@@ -213,18 +219,44 @@ public final class TuskCrawlPose {
 			root = rotation(m.body).transform(new Vector3f(-5f - centre(m.rightArm), m.rightArm.getInitialPose().y, 0f)).add(m.body.x, m.body.y, m.body.z);
 		}
 		Vector3f dir = new Vector3f(0.02f, 0f, -1f);
-		float reach = 9.7f - kick * 1.5f;
 		if (slash >= 0f) {
 			float a = Mth.lerp(smooth(slash), -1.35f, 1.0f); // from out on the right to across the chest
 			dir.set(Mth.sin(a), 0.08f, -Mth.cos(a));
-			reach = 9.4f;
 		}
 		dir.y -= kick * 0.22f;
-		Vector3f hand = look.transform(dir.normalize()).mul(reach).add(root);
-		if (Tusk.crawls(p)) {
-			hand.z = Math.max(hand.z, GROUND + 1.6f); // never into the floor
+		look.transform(dir.normalize());
+		boolean crawls = Tusk.crawls(p);
+		if (Tusk.look(p).shot() == com.projecthero.mod.stand.data.TuskLook.SHOT_GROUND) { // Ground Slash: down on the ground ahead of him
+			if (crawls) {
+				dir.set(0.12f, -0.6f, -1f).normalize();
+			} else {
+				dir.set(-0.3f, 0.95f, -0.45f).normalize(); // from the saddle
+			}
 		}
-		solve(m.rightArm, -1f, root, hand, look.transform(new Vector3f(-0.35f, 1f, 0.1f)), up);
+		if (crawls) {
+			float low = Mth.clamp((GROUND + 1.6f - root.z) / (UPPER + FORE), -0.95f, 0.95f); // never into the floor
+			if (dir.z < low) {
+				float flat = Math.max(1.0e-3f, Mth.sqrt(dir.x * dir.x + dir.y * dir.y)), k = Mth.sqrt(1f - low * low) / flat;
+				dir.set(dir.x * k, dir.y * k, low);
+			}
+		}
+		straight(m.rightArm, root.sub(new Vector3f(dir).mul(kick * 0.8f * up)), dir, look.transform(new Vector3f(0f, -1f, 0f)), up);
+	}
+
+	/** (user: "the arm should be straight stretched out"): the whole arm in one line from the shoulder along {@code dir}, no elbow. */
+	private static void straight(ModelPart arm, Vector3f root, Vector3f dir, Vector3f back, float w) {
+		Vector3f z = new Vector3f(back).sub(new Vector3f(dir).mul(back.dot(dir)));
+		if (z.lengthSquared() < 1.0e-4f) {
+			z.set(0.3f, 0.2f, 1f).sub(new Vector3f(dir).mul(dir.x * 0.3f + dir.y * 0.2f + dir.z));
+		}
+		z.normalize();
+		Quaternionf aim = new Quaternionf().setFromNormalized(new org.joml.Matrix3f(new Vector3f(dir).cross(z), dir, z));
+		Quaternionf q = rotation(arm).slerp(aim, w);
+		place(arm, q.transform(new Vector3f(centre(arm), 0f, 0f)).add(root), q);
+		Quaternionf bend = JointedLimbs.joint(JointedLimbs.RIGHT_ARM);
+		if (bend != null) {
+			JointedLimbs.setJoint(JointedLimbs.RIGHT_ARM, new Quaternionf(bend).slerp(new Quaternionf(), w));
+		}
 	}
 
 	/** Down on one knee ({@code k} 1) to upright (0): the end of the Act 4 scene. */

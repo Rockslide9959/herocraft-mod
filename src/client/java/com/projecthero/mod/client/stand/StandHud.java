@@ -147,7 +147,7 @@ public final class StandHud {
 			boolean humanoid = type == null || type.humanoid();
 			boolean active = !humanoid ? (type == StandType.MANDOM && slot == AbilitySlot.SLOT_1 && s.fanLeft > 0)
 					|| (type == StandType.TUSK && (slot == AbilitySlot.SLOT_5 && Tusk.teaAge(p, 0f) >= 0f || slot == AbilitySlot.SLOT_1 && s.rushing
-							|| slot == AbilitySlot.SLOT_3 && Tusk.look(p).gliding() || slot == AbilitySlot.SLOT_6 && Tusk.look(p).sunkAt() != 0L
+							|| slot == AbilitySlot.SLOT_3 && (Tusk.look(p).gliding() || Tusk.look(p).travelAt() != 0L) || slot == AbilitySlot.SLOT_6 && Tusk.look(p).sunkAt() != 0L
 							|| slot == AbilitySlot.SLOT_4 && Tusk.look(p).beat() >= 0))
 					: (slot == AbilitySlot.SLOT_1 && (s.rushing || s.smashStep > 0))
 					|| (slot == AbilitySlot.SLOT_2 && s.chaseStart != 0L)

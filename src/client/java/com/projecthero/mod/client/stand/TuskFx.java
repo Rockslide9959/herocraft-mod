@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType;
 import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskMoves;
 import com.projecthero.mod.stand.data.TuskLook;
 import com.projecthero.mod.stand.network.StandFxPayload;
 
@@ -298,7 +299,7 @@ public final class TuskFx {
 	// ================================================================ server-sent hits (StandFx hands them over)
 
 	static int life(int kind) {
-		return kind == StandFxPayload.NAIL_HIT ? 9 : kind == StandFxPayload.NAIL_SLASH ? 8 : 30;
+		return kind == StandFxPayload.NAIL_HIT ? 9 : kind == StandFxPayload.NAIL_SLASH ? 8 : kind == StandFxPayload.GROUND_SLASH ? 18 : 30;
 	}
 
 	static void draw(VertexConsumer vc, Matrix4f m, int kind, Vec3 c, Vec3 dir, float size, float t, float spin, Vec3 eye) {
@@ -333,6 +334,7 @@ public final class TuskFx {
 					ribbon(vc, m, pts, eye, 0.028f, 0.0f, WHITE, PALE, fade, 0f);
 				}
 			}
+			case StandFxPayload.GROUND_SLASH -> groundSlash(vc, m, c, dir, t * life(kind), spin, eye);
 			case StandFxPayload.SPIRAL -> {
 				if (c.distanceToSqr(eye) < 1.2) {
 					return;
@@ -344,6 +346,60 @@ public final class TuskFx {
 			}
 			default -> {
 			}
+		}
+	}
+
+	/** One block of the Ground Slash, {@code age} ticks after it passed: the blade of light standing up out of the ground, and the cut it leaves. */
+	private static void groundSlash(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 step, float age, float spin, Vec3 eye) {
+		Vec3 up = new Vec3(0, 1, 0), flat = new Vec3(step.x, 0, step.z);
+		flat = flat.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : flat.normalize();
+		Vec3 side = new Vec3(-flat.z, 0, flat.x);
+		// the cut: a dark line with a glowing lip, cooling
+		float cool = Mth.clamp(1f - (age - 6f) / 12f, 0f, 1f);
+		for (int k = 0; k < 3; k++) {
+			Vec3 w = side.scale(k == 0 ? 0.2 : k == 1 ? 0.075 : 0.03), a = c.add(0, 0.02 + k * 0.006, 0), b = a.add(step);
+			int col = k == 0 ? CYAN : k == 1 ? PALE : 0x06121E;
+			float al = cool * (k == 0 ? 0.4f : k == 1 ? 0.9f : 1f), edge = k == 0 ? 0f : al;
+			v(vc, m, a, col, al);
+			v(vc, m, b, col, al);
+			v(vc, m, b.add(w), col, edge);
+			v(vc, m, a.add(w), col, edge);
+			v(vc, m, a, col, al);
+			v(vc, m, b, col, al);
+			v(vc, m, b.subtract(w), col, edge);
+			v(vc, m, a.subtract(w), col, edge);
+		}
+		// the blade: tallest just behind the front, curling forward
+		int n = 5;
+		List<Vec3> rim = new java.util.ArrayList<>();
+		Vec3 lastA = null, lastB = null;
+		float lastF = 0f;
+		for (int i = 0; i <= n; i++) {
+			float x = i / (float) n, a = age - x * 0.5f, h = a <= 0f ? 0f : Mth.clamp(a / 1.6f, 0f, 1f) * Mth.clamp(1f - (a - 2f) / 5f, 0f, 1f);
+			Vec3 base = c.add(step.scale(x)), top = base.add(up.scale(1.75 * h)).add(flat.scale(0.45 * h * h)).add(side.scale(Math.sin(spin + x * 3 + a) * 0.05));
+			rim.add(top);
+			if (lastA != null) {
+				v(vc, m, lastA, WHITE, lastF * 0.85f);
+				v(vc, m, base, WHITE, h * 0.85f);
+				v(vc, m, top, BLUE, h * 0.3f);
+				v(vc, m, lastB, BLUE, lastF * 0.3f);
+			}
+			if (i % 2 == 0 && h > 0.05f) { // seen end-on (from behind him) the sheet is a line: an edge that always faces the eye
+				List<Vec3> edge = new java.util.ArrayList<>();
+				for (int k = 0; k <= 6; k++) {
+					float y = k / 6f;
+					edge.add(base.lerp(top, y).add(flat.scale(Math.sin(y * Math.PI) * -0.18 * h)));
+				}
+				ribbon(vc, m, edge, eye, 0.17f * h, 0f, CYAN, BLUE, 0.35f * h, 0.15f * h);
+				ribbon(vc, m, edge, eye, 0.06f * h, 0f, WHITE, PALE, 0.75f * h, 0.5f * h);
+			}
+			lastA = base;
+			lastB = top;
+			lastF = h;
+		}
+		ribbon(vc, m, rim, eye, 0.05f, 0.05f, CYAN, CYAN, 0.8f * lastF, 0.8f * lastF);
+		if (age < 5f) {
+			glint(vc, m, c.add(step.scale(0.5)).add(0, 0.12, 0), eye, 0.5f * (1f - age / 5f), spin, CYAN, 1f - age / 5f);
 		}
 	}
 
@@ -373,13 +429,24 @@ public final class TuskFx {
 				glide(vc, m, p, l, partial, time, cam);
 			}
 			evolving(vc, m, p, l, partial, time, cam);
+			TuskWormhole.render(vc, m, p, l, partial, time, cam);
 		}
 		pose.popPose();
 	}
 
 	private static void hand(VertexConsumer vc, Matrix4f m, Player p, TuskLook l, float partial, float time, Vec3 eye) {
 		float age = TuskHand.age(p, partial);
-		if (age < 0f || l.shot() == TuskLook.SHOT_NONE || l.shot() == TuskLook.SHOT_SLASH) {
+		if (age < 0f || l.shot() == TuskLook.SHOT_NONE || l.shot() == TuskLook.SHOT_SLASH || l.shot() == TuskLook.SHOT_SELF) {
+			return;
+		}
+		if (l.shot() == TuskLook.SHOT_GROUND) {
+			if (age < TuskMoves.GROUND_CHARGE + 4f && !TuskHand.firstPerson(p)) {
+				float k = Mth.clamp(age / 3f, 0f, 1f) * Mth.clamp((TuskMoves.GROUND_CHARGE + 4f - age) / 4f, 0f, 1f);
+				for (int i = 0; i < 5; i++) {
+					spinningNail(vc, m, TuskHand.tip(p, i, partial), new Vec3(0, 1, 0), eye, 0.06f * k, time + i, l.act(), k);
+				}
+				swirl(vc, m, TuskHand.tip(p, 0, partial), new Vec3(0, 1, 0), eye, 4, 0.2f + age * 0.06f, -time * 1.3f, CYAN, k);
+			}
 			return;
 		}
 		boolean first = TuskHand.firstPerson(p), heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN;

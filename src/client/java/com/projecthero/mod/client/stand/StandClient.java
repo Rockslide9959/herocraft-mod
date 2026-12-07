@@ -18,6 +18,9 @@ import net.minecraft.client.player.LocalPlayer;
  * ({@link StandSwing}) and the H request (sent from {@code ProjectHeroModClient}).
  */
 public final class StandClient {
+	/** The Leap in progress ran into a block. */
+	private static boolean leapBlocked;
+
 	private StandClient() {
 	}
 
@@ -25,6 +28,7 @@ public final class StandClient {
 		HudRenderCallback.EVENT.register(StandHud::render);
 		HudRenderCallback.EVENT.register(TuskAwakening::hud);
 		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskAwakening::active);
+		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskWormhole::active);
 		// v0.18.2: Mandom and Ringo's watch ride the player model (MandomLayer / MandomRender)
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
@@ -44,6 +48,19 @@ public final class StandClient {
 				double v = com.projecthero.mod.stand.Tusk.GLIDE_SPEED[Math.max(1, Math.min(4, com.projecthero.mod.stand.Tusk.look(p).act()))] / 20.0;
 				float r = p.getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
 				p.setDeltaMovement(-net.minecraft.util.Mth.sin(r) * v, p.getDeltaMovement().y, net.minecraft.util.Mth.cos(r) * v);
+			}
+			// the Leap, taken right up against a step: the block eats its push, so it is given again once he is over the edge
+			if (p != null && !client.isPaused() && com.projecthero.mod.stand.Tusk.crippled(p)) {
+				long leap = p.level().getGameTime() - com.projecthero.mod.stand.Stands.peek(p).tuskLeapAt;
+				if (leap < 0 || leap > 14 || p.onGround() && leap > 3 || p.isPassenger()) {
+					leapBlocked = false;
+				} else {
+					leapBlocked |= p.horizontalCollision;
+					if (leapBlocked && !p.onGround()) {
+						float r = p.getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
+						p.setDeltaMovement(-net.minecraft.util.Mth.sin(r) * 0.28, p.getDeltaMovement().y, net.minecraft.util.Mth.cos(r) * 0.28);
+					}
+				}
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.stand.network.StandFxPayload.TYPE,
@@ -71,6 +88,7 @@ public final class StandClient {
 			StandSwing.reset();
 			TuskHand.reset();
 			TuskAwakening.reset();
+			TuskWormhole.reset();
 			StandProjectileRenderers.reset();
 			SmallStandRender.reset();
 		});

@@ -72,6 +72,10 @@ public final class SmallStandRender {
 			}
 			appear = 1f - Mth.clamp(age / StandConfig.SUMMON_ANIM_TICKS, 0f, 0.95f);
 		}
+		appear *= TuskWormhole.whole(p, partial); // Wormhole Travel: in and out with him
+		if (appear < 0.03f) {
+			return;
+		}
 		int act = Mth.clamp(s.tuskAct, 1, 4);
 		float evolve = Tusk.evolveAge(p, partial);
 		if (evolve >= 0f && look.evolveFrom() > 0) {

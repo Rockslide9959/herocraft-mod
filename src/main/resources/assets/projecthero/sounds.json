@@ -3564,8 +3564,7 @@
     "subtitle": "subtitles.projecthero.stand.tusk.hole",
     "sounds": [
       {
-        "name": "minecraft:block.grindstone.use",
-        "type": "event"
+        "name": "projecthero:stand/tusk/hole"
       }
     ]
   },
@@ -3573,8 +3572,7 @@
     "subtitle": "subtitles.projecthero.stand.tusk.wormhole",
     "sounds": [
       {
-        "name": "minecraft:block.portal.trigger",
-        "type": "event"
+        "name": "projecthero:stand/tusk/wormhole"
       }
     ]
   },

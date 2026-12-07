@@ -38,6 +38,8 @@ public record StandFxPayload(int kind, double x, double y, double z, double dx, 
 	public static final int NAIL_SLASH = 11;
 	/** The golden rectangle and its spiral unrolling, facing {@code (dx, dy, dz)} (size = Act). */
 	public static final int SPIRAL = 12;
+	/** Ground Slash: one stretch of the slash running along the ground, from the point to {@code (dx, dy, dz)} further on. Sent to everyone. */
+	public static final int GROUND_SLASH = 13;
 
 	public static final CustomPacketPayload.Type<StandFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("stand_fx"));
 

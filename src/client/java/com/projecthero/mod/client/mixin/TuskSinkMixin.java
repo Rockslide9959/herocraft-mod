@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.projecthero.mod.client.stand.TuskCrawlPose;
+import com.projecthero.mod.client.stand.TuskWormhole;
 import com.projecthero.mod.stand.Tusk;
 
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -26,7 +27,7 @@ public abstract class TuskSinkMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void projecthero$gone(AbstractClientPlayer p, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
 		long at = Tusk.look(p).sunkAt();
-		if (at != 0L && p.level().getGameTime() - at + partial >= SINK) {
+		if (at != 0L && p.level().getGameTime() - at + partial >= SINK || TuskWormhole.hidden(p, partial)) {
 			ci.cancel();
 		}
 	}
@@ -46,6 +47,7 @@ public abstract class TuskSinkMixin {
 
 	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("HEAD"))
 	private void projecthero$sink(AbstractClientPlayer p, PoseStack pose, float bob, float bodyYaw, float partial, float scale, CallbackInfo ci) {
+		TuskWormhole.body(p, pose, partial);
 		long at = Tusk.look(p).sunkAt();
 		if (at != 0L) {
 			float x = Math.min(1f, (p.level().getGameTime() - at + partial) / SINK), s = 1f - x * 0.7f;

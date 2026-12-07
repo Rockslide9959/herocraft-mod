@@ -2,6 +2,7 @@ package com.projecthero.mod.stand.data;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.2 Tusk round 3: what everyone can see of a Tusk user's own body ({@code ModAttachments.TUSK_LOOK}, synced to every client,
@@ -17,17 +18,26 @@ import net.minecraft.network.codec.StreamCodec;
  * @param evolveFrom the Act he is evolving out of
  * @param evolveAt   game time the evolution scene started (0: none)
  * @param sunkAt     game time he sank into a wormhole for the Uppercut (0: not)
+ * @param travelAt   game time Wormhole Travel started (0: not)
+ * @param travel     how long its hole slides
+ * @param from       where the hole starts (his feet)
+ * @param to         where he comes out
  * @param beat       entity id Tusk Act 4 is beating down far from its user (-1: none)
  */
-public record TuskLook(boolean out, int act, int shot, long shotAt, int shots, boolean gliding, int evolveFrom, long evolveAt, long sunkAt, int beat) {
+public record TuskLook(boolean out, int act, int shot, long shotAt, int shots, boolean gliding, int evolveFrom, long evolveAt, long sunkAt, int beat,
+		long travelAt, int travel, Vec3 from, Vec3 to) {
 	public static final int SHOT_NONE = 0;
 	public static final int SHOT_NAIL = 1;
 	public static final int SHOT_VOLLEY = 2;
 	public static final int SHOT_FOCUS = 3;
 	public static final int SHOT_SPIN = 4;
 	public static final int SHOT_SLASH = 5;
+	/** Ground Slash: the nails pressed to the ground. */
+	public static final int SHOT_GROUND = 6;
+	/** Wormhole Travel: a nail into his own chest. */
+	public static final int SHOT_SELF = 7;
 
-	public static final TuskLook NONE = new TuskLook(false, 0, 0, 0L, 0, false, 0, 0L, 0L, -1);
+	public static final TuskLook NONE = new TuskLook(false, 0, 0, 0L, 0, false, 0, 0L, 0L, -1, 0L, 0, Vec3.ZERO, Vec3.ZERO);
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, TuskLook> STREAM_CODEC = StreamCodec.of((b, l) -> {
 		b.writeBoolean(l.out);
@@ -40,30 +50,48 @@ public record TuskLook(boolean out, int act, int shot, long shotAt, int shots, b
 		b.writeVarLong(l.evolveAt);
 		b.writeVarLong(l.sunkAt);
 		b.writeVarInt(l.beat + 1);
-	}, b -> new TuskLook(b.readBoolean(), b.readByte(), b.readByte(), b.readVarLong(), b.readByte(), b.readBoolean(), b.readByte(), b.readVarLong(),
-			b.readVarLong(), b.readVarInt() - 1));
+		b.writeVarLong(l.travelAt);
+		if (l.travelAt != 0L) {
+			b.writeByte(l.travel);
+			b.writeVec3(l.from);
+			b.writeVec3(l.to);
+		}
+	}, b -> {
+		TuskLook l = new TuskLook(b.readBoolean(), b.readByte(), b.readByte(), b.readVarLong(), b.readByte(), b.readBoolean(), b.readByte(), b.readVarLong(),
+				b.readVarLong(), b.readVarInt() - 1, 0L, 0, Vec3.ZERO, Vec3.ZERO);
+		long at = b.readVarLong();
+		return at == 0L ? l : l.travel(at, b.readByte(), b.readVec3(), b.readVec3());
+	});
 
 	public TuskLook body(boolean out, int act) {
-		return new TuskLook(out, act, shot, shotAt, shots, gliding, evolveFrom, evolveAt, sunkAt, beat);
+		return new TuskLook(out, act, shot, shotAt, shots, gliding, evolveFrom, evolveAt, sunkAt, beat, travelAt, travel, from, to);
 	}
 
 	public TuskLook hand(int shot, long at, int shots) {
-		return new TuskLook(out, act, shot, at, shots, gliding, evolveFrom, evolveAt, sunkAt, beat);
+		return new TuskLook(out, act, shot, at, shots, gliding, evolveFrom, evolveAt, sunkAt, beat, travelAt, travel, from, to);
 	}
 
 	public TuskLook glide(boolean on) {
-		return new TuskLook(out, act, shot, shotAt, shots, on, evolveFrom, evolveAt, sunkAt, beat);
+		return new TuskLook(out, act, shot, shotAt, shots, on, evolveFrom, evolveAt, sunkAt, beat, travelAt, travel, from, to);
 	}
 
 	public TuskLook evolve(int from, int to, long at) {
-		return new TuskLook(out, to, shot, shotAt, shots, false, from, at, sunkAt, beat);
+		return new TuskLook(out, to, shot, shotAt, shots, false, from, at, sunkAt, beat, travelAt, travel, this.from, this.to);
 	}
 
 	public TuskLook sunk(long at) {
-		return new TuskLook(out, act, shot, shotAt, shots, false, evolveFrom, evolveAt, at, beat);
+		return new TuskLook(out, act, shot, shotAt, shots, false, evolveFrom, evolveAt, at, beat, travelAt, travel, from, to);
 	}
 
 	public TuskLook beat(int id) {
-		return new TuskLook(out, act, shot, shotAt, shots, gliding, evolveFrom, evolveAt, sunkAt, id);
+		return new TuskLook(out, act, shot, shotAt, shots, gliding, evolveFrom, evolveAt, sunkAt, id, travelAt, travel, from, to);
+	}
+
+	public TuskLook travel(long at, int ticks, Vec3 from, Vec3 to) {
+		return new TuskLook(out, act, shot, shotAt, shots, false, evolveFrom, evolveAt, sunkAt, beat, at, ticks, from, to);
+	}
+
+	public TuskLook noTravel() {
+		return travelAt == 0L ? this : new TuskLook(out, act, shot, shotAt, shots, gliding, evolveFrom, evolveAt, sunkAt, beat, 0L, 0, Vec3.ZERO, Vec3.ZERO);
 	}
 }
