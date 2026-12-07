@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "com.projecthero.mod.fabricfix.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"AttachmentSyncPayloadCopyMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

@@ -407,6 +407,8 @@ public class ProjectHeroMod implements ModInitializer {
 		// so without this the previous world stayed reachable -- see ServerStateReset for the full
 		// write-up of the "it gets laggy after a long session" report this addresses.
 		com.projecthero.mod.diagnostics.ServerStateReset.initialize();
+		// v0.18.2: logs if the fix for the Fabric "attachment_sync_v1" multiplayer disconnect could not apply
+		com.projecthero.mod.fabricfix.AttachmentSyncFix.initialize();
 		// v0.16.1: the projectheroUniquePowers gamerule + its holder table, reconcile tick and join hook
 		com.projecthero.mod.hero.UniquePowers.initialize();
 		// v0.17.1: the shared superhero landing (Green Lantern, Kryptonian, Thor, Nova, the Surfer, Max Steel and the rest)

@@ -8,6 +8,7 @@
     "fabric-gametest": [
       "com.projecthero.mod.gametest.ProjectHeroGameTests",
       "com.projecthero.mod.gametest.RegistryIdGameTest",
+      "com.projecthero.mod.gametest.AttachmentSyncGameTests",
       "com.projecthero.mod.gametest.SpaceGameTests",
       "com.projecthero.mod.gametest.SpaceWorldGameTests",
       "com.projecthero.mod.gametest.SpaceStructureGameTests",
