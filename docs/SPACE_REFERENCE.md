@@ -230,7 +230,7 @@ Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy arm
 
 | Mob | Where | Health / armour | Attack | Spawns (per 40-tick check per player) | Loot |
 |---|---|---|---|---|---|
-| Lunar Drone Sentinel | Moon | 28 / 6, fire and cold immune | hovers 2.5 up, keeps 8-16 blocks, 14-tick aim then 2 cyan bolts (5 each, 1.4 b/t), every 2 s | cap 4 in 64 blocks (6 near the Lunar Base), 25% (40%), 1-2 | iron nuggets, redstone, 35% Helium-3 crystal |
+| Lunar Drone Sentinel | Moon: Dark Plains, and any region near a Lunar Base (v0.18.2) | 28 / 6, fire and cold immune | hovers 2.5 up, keeps 8-16 blocks, 14-tick aim then 2 cyan bolts (5 each, 1.4 b/t), every 2 s | cap 4 in 64 blocks (6 near the Lunar Base), 25% (40%), 1-2 | iron nuggets, redstone, 35% Helium-3 crystal |
 | Martian Raider | Mars | 26 / 4 | melee 6 (iron war-blade), leaps, alerts the pack | cap 8, 12% (30% in a storm: the pack spawns 12-18 blocks behind you and war-cries), packs of 3-5 | raw Martian iron, bone, 6% Ares Crystal |
 | Cryo Stalker | icy moon (on ice) | 32 / 6, KB res 0.3 | melee 5; Slowness II 3 s; a hit while slowed freezes 1.5 s (Slowness VII + frost overlay), 6 s cooldown; camouflaged on ice after 2 s still: translucent, silent, first hit x1.5 | cap 4, 20%, spawns camouflaged | Cryo Ice, Frozen Methane, 15% blue ice |
 | Space Pirate | space, in the asteroid belt | 24 / 3 | jetpack flier, circles at 10-18 blocks (flips direction), 3-bolt red bursts (4 each, 1.6 b/t) | cap 5 (8 near the Pirate Outpost), 15% (35%), crews of 2-3 | stardust, gold nuggets, 25% raw meteoric iron, 5% Helium-3 Canister |
@@ -267,6 +267,38 @@ All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, bl
 | Ares Charm | 4 Ares Crystal, 2 string, a gold ingot | off hand: +2 attack damage, +10% attack speed |
 | Ares Crystal Core | Colossus drop | use: Ares' Fury (15 s Strength II, Speed I, Resistance I), 2 min cooldown, not used up |
 | Helium-3 Reactor Cell | 4 Helium-3 Canisters, 2 redstone, a Star Alloy ingot | worn real-reactor Iron Man suit: +100 capacity for good, 3 per suit (+300); per player per suit id. Racked suits keep only their base capacity on the stack (the extra refills when worn). |
+
+## The Moon update (v0.18.2)
+
+Four regions. Moon chunks generated before this update keep their old ground and biomes; only new chunks have the new regions.
+
+| Region | Biome | Ground | Mob |
+|---|---|---|---|
+| Highlands | `moon` | as before | Lost Astronaut |
+| Silver Dunes | `moon_dunes` | Moon Powder dunes 4 deep over moon rock, impact pits of Moon Glass | Dust Lurker |
+| Dark Plains | `moon_maria` | as before | Lunar Drone Sentinel |
+| Shadow Craters | `moon_shadow` | a basin behind a ridge: shadow rock, frost, Blue Moon Crystals, needles | the Hollow |
+
+- `MoonRegions`: 1700-block cells, each with one Shadow Craters basin (r 260-390) and one Silver Dunes sea (r 360-530) in opposite
+  quarters. One basin in every 2 x 2 cells is bigger (r 400-460) and holds a Maw.
+- **Darkness is real:** `shadow_veil`, an invisible, shapeless block at Y 144 (`PlanetTerrain.VEIL_Y`) over `moon_shadow`, stops sky
+  light. `WORLD_SURFACE` heightmaps return it there; use `MOTION_BLOCKING`. `MoonClient` fades the sun out of the sky below it.
+- **The Maw** (`projecthero:moon_maw`): terrain, carved by `MoonMaw`. Floor Y -8, at least 80 across and over 48 high with nothing in it,
+  a 6-wide ledge winding down from the gap in the fangs. `MoonMawStructure` is only its bounding box and placement;
+  `PlanetChunkGenerator.findNearestMapStructure` answers `/locate` and skips Maws whose centre chunk is older than the update (if only
+  some of its chunks are old, the pit is cut off at their edge). `SpaceMarkerBlock.Kind.MOON_MAW` stands at the floor's centre and
+  does nothing by itself: the boss hooks onto it later.
+- **Moon Powder** is solid except for someone held by `DustGrip` (a 45-tick effect). It never suffocates, and a player found inside it
+  without the effect is lifted out.
+
+| Mob | Health / armour | Attacks | Spawns | Drops |
+|---|---|---|---|---|
+| Lost Astronaut | 26 / 4 | melee 5; a player's hit ruptures the tank (35%, always from behind): 2 s of hissing, then a burst, 9 falling to 2 over 3.5 blocks, no block damage, sets off other tanks. Killed first, no burst | cap 5, 20%, 1-3 | Astronaut Log 1 in 4 |
+| Dust Lurker | 28 / 4 | melee 5; buried, bursts out within 2.2 blocks (1.0 sneaking) and drags you 1.2 down for up to 45 ticks; hit it to get free; hitting the mound stuns it 1.5 s; fights 5 s, then tunnels back | cap 4, 22%, buried | Lurker Claw 1 in 4 |
+| Hollow | 30 / 2 | melee 6, blind; hears 25 blocks (sprinting, fighting, shooting, mining), 9 (walking), nothing (sneaking, still) beyond 1.6; landing projectiles and explosions within 16 draw it; screech calls others within 20 | cap 4 (6 at the Maw), 15%, 1-2 | Hollow Mask 1 in 4 |
+
+Assets: `scratchpad/moon_v0182_assets.js`, `moon_v0182_skins.js`. Films: `MoonFilmHarness.v0182.java.txt` + `MoonMobFilm.v0182.java.txt`,
+`moon_film_v0182.js`. Tests: `MoonGameTests`.
 
 ## Tests
 

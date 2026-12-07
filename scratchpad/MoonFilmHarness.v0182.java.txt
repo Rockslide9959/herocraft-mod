@@ -81,7 +81,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(780_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -170,7 +170,8 @@ public final class MoonFilmHarness implements ClientModInitializer {
 			mc.options.bobView().set(false);
 			mc.options.guiScale().set(2);
 			mc.options.hideGui = true;
-			mc.options.renderDistance().set(mode.equals("mobs") ? 5 : 12);
+			mc.options.renderDistance().set(mode.equals("mobs") ? 5 : 14);
+			mc.options.broadcastOptions(); // the server sends only as many chunks as the client last asked for
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> {
 				ServerLevel level = p.serverLevel();
@@ -178,6 +179,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
 				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
 				p.setGameMode(GameType.CREATIVE);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
 				fly(p);
 				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
 				moon = ((PlanetChunkGenerator) lv.getChunkSource().getGenerator()).terrain(lv.getChunkSource().randomState());
@@ -220,7 +222,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 		throw new IllegalStateException("no " + v);
 	}
 
-	private static void finish(Minecraft mc, int t) {
+	static void finish(Minecraft mc, int t) {
 		at(t, () -> {
 			filming = null;
 			System.out.println("[HARNESS] done");
@@ -239,7 +241,48 @@ public final class MoonFilmHarness implements ClientModInitializer {
 			at(t += 4, () -> server(mc, p -> view(p, ground(c[0] + 10, c[1] + 5, 3), ground(c[0] - 25, c[1] + 25, 1))));
 			at(t += 60, () -> shot(mc, v.biome + "_ground"));
 			at(t += 4, () -> server(mc, p -> view(p, ground(c[0], c[1], 110), ground(c[0] + 70, c[1], 0))));
-			at(t += 60, () -> shot(mc, v.biome + "_high"));
+			at(t += 60, () -> mc.levelRenderer.needsUpdate()); // a jump straight up leaves a stale list of visible sections
+			at(t += 100, () -> {
+				shot(mc, v.biome + "_high");
+				server(mc, p -> {
+					int empty = 0, n = 0; // loaded columns without ground
+					for (int x = -20; x <= 160; x += 3) {
+						for (int z = -90; z <= 90; z += 3) {
+							int bx = (int) c[0] + x, bz = (int) c[1] + z;
+							if (p.serverLevel().hasChunk(bx >> 4, bz >> 4)) {
+								n++;
+								empty += p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz) < 0 ? 1 : 0;
+							}
+						}
+					}
+					System.out.println("[HARNESS] " + v + ": " + n + " columns, without ground: " + empty);
+				});
+			});
+		}
+		if (java.nio.file.Files.exists(java.nio.file.Path.of("holes.flag"))) {
+			double[] d = find(PlanetTerrain.Variant.MOON_DUNES);
+			at(t += 4, () -> server(mc, p -> view(p, ground(d[0], d[1], 110), ground(d[0] + 70, d[1], 0))));
+			at(t += 300, () -> {
+				int gone = 0;
+				for (int x = -20; x <= 160; x += 16) {
+					for (int z = -90; z <= 90; z += 16) {
+						gone += mc.level.getChunkSource().hasChunk((int) d[0] + x >> 4, (int) d[1] + z >> 4) ? 0 : 1;
+					}
+				}
+				System.out.println("[HARNESS] client chunks missing " + gone + "; " + mc.levelRenderer.getSectionStatistics());
+				shot(mc, "holes_a");
+			});
+			at(t += 4, () -> mc.smartCull = false);
+			at(t += 4, () -> mc.levelRenderer.needsUpdate());
+			at(t += 200, () -> {
+				System.out.println("[HARNESS] no cull " + mc.levelRenderer.getSectionStatistics());
+				shot(mc, "holes_b_nocull");
+			});
+			at(t += 4, () -> {
+				mc.smartCull = true;
+				mc.levelRenderer.allChanged();
+			});
+			at(t += 300, () -> shot(mc, "holes_c_rebuilt"));
 		}
 		// the edge of a Shadow Craters basin and of the dunes, from outside
 		int k = 0;

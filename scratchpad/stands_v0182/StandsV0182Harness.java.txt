@@ -796,7 +796,7 @@ public final class StandsV0182Harness {
 				t += 60;
 			}
 			if (want(n + "stars")) { // stills: bare, armoured; then first person
-				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.5, up + 0.6, 0.9), new Vec3(0, up, 0.1), true, true, 0f, null);
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.05, up - 0.1, 0.75), new Vec3(-0.3, up - 0.3, 0), true, true, 0f, null);
 				at(t + 8, () -> mc.options.hideGui = true);
 				record(t + 24, n + "stars", 2);
 				at(t + 28, () -> server(mc, p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE))));
@@ -809,6 +809,7 @@ public final class StandsV0182Harness {
 					followOff = null;
 					mc.options.setCameraType(CameraType.FIRST_PERSON);
 				});
+				at(t + 66, () -> { mc.options.hideGui = false; server(mc, p -> p.getInventory().clearContent()); });
 				record(t + 76, n + "starsfp", 2);
 				at(t + 80, () -> {
 					mc.options.hideGui = false;
@@ -909,9 +910,9 @@ public final class StandsV0182Harness {
 		}
 		if (want("aw")) { // the awakening, first person as a player has it
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
-			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
-			record(t + 14, "aw", 590);
-			t += 620;
+			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "herocalling refuse"); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
+			record(t + 14, "aw", 602);
+			t += 632;
 		}
 		if (want("awo")) { // ...as another Stand user sees it
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(2.9, 1.1, 2.3), new Vec3(1.2, 0.5, 0.6), false, true, 0f, null);
@@ -923,11 +924,22 @@ public final class StandsV0182Harness {
 		if (want("awl")) { // ...left-handed (the first part)
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
 			at(t + 4, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT); mc.options.broadcastOptions(); });
-			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
-			record(t + 14, "awl", 250);
+			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "herocalling refuse"); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
+			record(t + 14, "awl", 296);
 			hold(mc.options.keyShift, t + 270, 30); // and the skip
 			at(t + 310, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT); mc.options.broadcastOptions(); });
 			t += 320;
+		}
+		if (want("face")) { // Act 1 up close: front, three-quarter, then from where you would stand
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(2.8, 0.56, 0.8), new Vec3(2.8, 0.53, 0.5), false, false, 0f, null);
+			at(t + 10, () -> { mc.options.hideGui = true; show = new double[][] { { 1, 2.8, 0.5, 0, 0, 0 } }; });
+			record(t + 16, "face", 2);
+			at(t + 20, () -> { camPos = base.add(3.0, 0.57, 0.74); });
+			record(t + 24, "faceside", 2);
+			at(t + 28, () -> { camPos = base.add(3.0, 1.0, 1.5); });
+			record(t + 32, "facefar", 2);
+			at(t + 38, () -> { mc.options.hideGui = false; show = new double[0][]; });
+			t += 44;
 		}
 		if (want("sizes")) { // the four Acts beside him
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.6, 1.1, 4.2), new Vec3(0.6, 0.8, 0), false, false, 0f, null);

@@ -32,7 +32,7 @@ public final class TuskStars extends RenderType {
 	private static RenderType type(String arm) {
 		ResourceLocation texture = ProjectHeroMod.id("textures/entity/stand/tusk_stars_" + arm + ".png");
 		return create("projecthero_tusk_stars_" + arm, DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false,
-				CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER).setTextureState(new TextureStateShard(texture, false, false))
+				CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER).setTextureState(new TextureStateShard(texture, true, false))
 						.setTransparencyState(TRANSLUCENT_TRANSPARENCY).setDepthTestState(EQUAL_DEPTH_TEST).setCullState(NO_CULL).setLightmapState(LIGHTMAP)
 						.setOverlayState(OVERLAY).setWriteMaskState(COLOR_WRITE).createCompositeState(false));
 	}
@@ -44,12 +44,58 @@ public final class TuskStars extends RenderType {
 			return;
 		}
 		float scene = Tusk.awakenAge(p, mc.getTimer().getGameTimeDeltaPartialTick(false));
-		int alpha = scene < 0f ? 255 : (int) (Math.clamp((scene - 528f) / 14f, 0f, 1f) * 255f); // the awakening: they come up out of the words
-		if (alpha < 8) {
-			return;
-		}
 		VertexConsumer vc = buffers.getBuffer(slim ? SLIM : WIDE);
-		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY, alpha << 24 | 0xFFFFFF);
-		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY, alpha << 24 | 0xFFFFFF);
+		if (scene >= 0f) { // the awakening: they come up out of the words, the hand first, then on up the arm
+			if (scene < 522f) {
+				return;
+			}
+			vc = new Spread(vc, Math.clamp((scene - 522f) / 12f, 0f, 1f), Math.clamp((scene - 534f) / 18f, 0f, 1f));
+		}
+		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY, -1);
+		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY, -1);
+	}
+
+	/** Fades the arm from the shoulder's alpha to the hand's, by where each corner lies on the skin. */
+	private record Spread(VertexConsumer to, float hand, float shoulder) implements VertexConsumer {
+		private float at(float v) {
+			float y = v * 64f; // 16-20, 20-32 the arm (its ends, its sides), 32-36, 36-48 its sleeve
+			y = y >= 33.9f || y > 32.1f ? y - 16f : y;
+			return y < 19.9f ? hand : net.minecraft.util.Mth.lerp(Math.clamp((y - 20f) / 12f, 0f, 1f), shoulder, hand);
+		}
+
+		@Override
+		public void addVertex(float x, float y, float z, int colour, float u, float v, int overlay, int light, float nx, float ny, float nz) {
+			to.addVertex(x, y, z, (int) (at(v) * 255f) << 24 | colour & 0xFFFFFF, u, v, overlay, light, nx, ny, nz);
+		}
+
+		@Override
+		public VertexConsumer addVertex(float x, float y, float z) {
+			return to.addVertex(x, y, z);
+		}
+
+		@Override
+		public VertexConsumer setColor(int r, int g, int b, int a) {
+			return to.setColor(r, g, b, a);
+		}
+
+		@Override
+		public VertexConsumer setUv(float u, float v) {
+			return to.setUv(u, v);
+		}
+
+		@Override
+		public VertexConsumer setUv1(int u, int v) {
+			return to.setUv1(u, v);
+		}
+
+		@Override
+		public VertexConsumer setUv2(int u, int v) {
+			return to.setUv2(u, v);
+		}
+
+		@Override
+		public VertexConsumer setNormal(float x, float y, float z) {
+			return to.setNormal(x, y, z);
+		}
 	}
 }

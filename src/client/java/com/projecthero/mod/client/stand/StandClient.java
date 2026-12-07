@@ -75,6 +75,7 @@ public final class StandClient {
 				return;
 			}
 			StandSwing.tick(client.level);
+			TuskAwakeningMusic.tick(client);
 			for (net.minecraft.world.entity.player.Player p : client.level.players()) {
 				var pose = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.STAND_POSE, null);
 				if (pose != null && pose.pose() != 0) {
