@@ -1,27 +1,91 @@
 package com.projecthero.mod.saiyan;
 
+import java.util.Locale;
+
 /**
- * v0.17.3 Saiyan revamp: the looks of the two forms (the numbers are in {@link SaiyanConfig}). Base, and Super Saiyan -- reached
- * only through a full Rage bar and held for exactly 3 minutes ({@link Saiyan#transform}). Shared by the server and the client
- * (hair and aura colours, form names).
+ * v0.18.2 Saiyan forms: every form, its numbers and its colours. Shared by the server and the client.
+ *
+ * <p><b>Power %</b> ({@link #power}) is the one strength number: it places every move inside that move's fixed damage and
+ * knockback range ({@link Saiyan#powered}). {@link #entryKi} is paid on entering, {@link #drain} is Ki a second while it lasts,
+ * {@link #burn} health a second (never below 1 heart, never a kill).
+ *
+ * <p>{@link #key} is the stable id: saves, lang names ({@code projecthero.saiyan.form.<key>}), commands and the aura styles all use
+ * it. Never rename one.
  */
 public enum SaiyanForm {
-	BASE("base", 0xFF1C1A1A, 0xFFEFF4FF),
-	SSJ("ssj", 0xFFFFD84A, 0xFFFFE066),
-	/** v0.17.3 the secret Ultra Instinct ({@link SaiyanUltraInstinct}): silver. Only from Super Saiyan. */
-	ULTRA("ultra", 0xFFD8DEE8, 0xFFE8F0FF);
+	BASE("base", Line.NONE, 0f, 0f, 0f, 0f, 0xFF1C1A1A, 0xFFEFF4FF),
+	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 10f, 2f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
+	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 20f, 4f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
+	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 30f, 6f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
+	SSJ("ssj", Line.SUPER, 0.30f, 20f, 1f, 0f, 0xFFFFD84A, 0xFFFFE066),
+	/** Full Power Super Saiyan: replaces SSJ once it is mastered. */
+	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 10f, 0.25f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
+	SSJ2("ssj2", Line.SUPER, 0.45f, 30f, 1.5f, 0f, 0xFFFFDC50, 0xFFFFE566),
+	SSJ3("ssj3", Line.SUPER, 0.60f, 50f, 2.25f, 0f, 0xFFFFD23C, 0xFFFFD84A),
+	SSJ4("ssj4", Line.PRIMAL, 0.65f, 50f, 2.5f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
+	/** Super Saiyan God. */
+	SSG("ssg", Line.DIVINE, 0.70f, 40f, 2.5f, 0f, 0xFFD8304A, 0xFFFF5A46),
+	SSB("ssb", Line.DIVINE, 0.80f, 15f, 3f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
+	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 15f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
+	UI_SIGN("ui_sign", Line.DIVINE, 0.85f, 15f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
+	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 15f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
+	GREAT_APE("great_ape", Line.APE, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
+	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 60f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
 
-	/** Lang name ({@code projecthero.saiyan.form.<key>}). */
+	/** The old name of the silver form, for code written before v0.18.2. */
+	public static final SaiyanForm ULTRA = MASTERED_UI;
+
+	/** What H steps along. */
+	public enum Line {
+		NONE, KAIOKEN, SUPER, PRIMAL, DIVINE, APE
+	}
+
 	public final String key;
-	/** The hair colour (ARGB) the hair renderer tints with. Base is black. */
+	public final Line line;
+	/** 0..1. */
+	public final float power;
+	public final float entryKi;
+	/** Ki a second. */
+	public final float drain;
+	/** Health a second. */
+	public final float burn;
+	/** ARGB. */
 	public final int hairColor;
-	/** The aura colour (ARGB). Base's is the plain white Ki of a charge. */
+	/** ARGB. Base's is the plain white Ki of a charge. */
 	public final int auraColor;
 
-	SaiyanForm(String key, int hairColor, int auraColor) {
+	SaiyanForm(String key, Line line, float power, float entryKi, float drain, float burn, int hairColor, int auraColor) {
 		this.key = key;
+		this.line = line;
+		this.power = power;
+		this.entryKi = entryKi;
+		this.drain = drain;
+		this.burn = burn;
 		this.hairColor = hairColor;
 		this.auraColor = auraColor;
+	}
+
+	/** Kaioken is burning: I, II, III, or on top of Super Saiyan Blue. */
+	public boolean kaioken() {
+		return burn > 0f;
+	}
+
+	/** 1..3 for Kaioken I-III, 0 otherwise. */
+	public int kaiokenLevel() {
+		return line == Line.KAIOKEN ? ordinal() - KAIOKEN_1.ordinal() + 1 : 0;
+	}
+
+	/** Super Saiyan or Full Power Super Saiyan. */
+	public boolean firstSuper() {
+		return this == SSJ || this == SSJ_FULL;
+	}
+
+	public boolean ultra() {
+		return this == UI_SIGN || this == MASTERED_UI;
+	}
+
+	public boolean ape() {
+		return line == Line.APE;
 	}
 
 	/** Kept for the aura code: every form is in play now. */
@@ -31,5 +95,20 @@ public enum SaiyanForm {
 
 	public String nameKey() {
 		return "projecthero.saiyan.form." + key;
+	}
+
+	public String shortKey() {
+		return nameKey() + ".short";
+	}
+
+	/** {@link #BASE} for an unknown key. */
+	public static SaiyanForm byKey(String key) {
+		String k = key == null ? "" : key.toLowerCase(Locale.ROOT);
+		for (SaiyanForm f : values()) {
+			if (f.key.equals(k)) {
+				return f;
+			}
+		}
+		return BASE;
 	}
 }

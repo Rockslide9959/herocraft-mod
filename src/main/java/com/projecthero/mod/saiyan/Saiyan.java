@@ -131,6 +131,21 @@ public final class Saiyan {
 		return !ssj(player) ? SaiyanForm.BASE : SaiyanUltraInstinct.active(player) ? SaiyanForm.ULTRA : SaiyanForm.SSJ;
 	}
 
+	/** v0.18.2: his tail is on (Great Ape and Super Saiyan 4 need it). Client-safe. */
+	public static boolean hasTail(Player player) {
+		return hasPower(player);
+	}
+
+	/** v0.18.2: the form's Power, 0..1. Client-safe. */
+	public static float power(Player player) {
+		return form(player).power;
+	}
+
+	/** v0.18.2: a move's value at the form's Power %: {@code at0} in Base, {@code at100} in Mastered Ultra Instinct. */
+	public static float powered(Player player, float at0, float at100) {
+		return at0 + (at100 - at0) * power(player);
+	}
+
 	/** Ticks of Super Saiyan left (0 when not transformed). Client-safe. */
 	public static int ssjTicksLeft(Player player) {
 		SaiyanState s = peek(player);
