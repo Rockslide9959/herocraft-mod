@@ -2292,7 +2292,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.spin.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.spin.body");
 			blank(lines);
-			for (String section : new String[]{"getting", "traits", "spin", "balls", "golden", "streak", "riding", "valkyrie"}) {
+			for (String section : new String[]{"getting", "quests", "race", "traits", "spin", "balls", "golden", "streak", "riding", "valkyrie"}) { // v0.18.2: the Steel Ball Run
 				head(lines, "projecthero.guide.spin." + section);
 				para(lines, "projecthero.guide.spin." + section + ".body");
 				blank(lines);

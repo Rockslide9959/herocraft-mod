@@ -171,6 +171,29 @@ public class GyroCapeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		pose.popPose();
 	}
 
+	/** v0.18.2: Gyro himself (the Steel Ball Run NPC): the brim and the cape, tilted back {@code swing} degrees. */
+	public static void renderNpc(PoseStack pose, MultiBufferSource buffers, int light, PlayerModel<?> model, float swing, float age) {
+		if (!present()) {
+			return;
+		}
+		bake();
+		VertexConsumer vc = buffers.getBuffer(RenderType.entitySolid(TEXTURE));
+		pose.pushPose();
+		model.head.translateAndRotate(pose);
+		brim.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+		pose.popPose();
+		pose.pushPose();
+		model.body.translateAndRotate(pose);
+		pose.translate(0.0F, 0.0F, 0.15F);
+		pose.mulPose(Axis.XP.rotationDegrees(swing));
+		pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+		cape.y = 0.0F;
+		cape.z = 0.0F;
+		poseTails(swing, age);
+		cape.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+		pose.popPose();
+	}
+
 	/**
 	 * The tails' hinges for this frame. In the cape's space (turned 180 degrees) -z is away from his back, so a negative xRot trails a
 	 * box back; +zRot swings a box's bottom toward -x, the left tail's side. {@code swing} is vanilla's cape tilt (6 at rest).

@@ -29,6 +29,7 @@ public final class SpinClient {
 		HudRenderCallback.EVENT.register(SpinHud::renderWrecked); // v0.17.7 Wrecking Ball's blur, under every other HUD of ours
 		HudRenderCallback.EVENT.register(SpinHud::render);
 		GyroCapeLayer.initialize();
+		com.projecthero.mod.client.spin.quest.QuestClient.initialize(); // v0.18.2: the Steel Ball Run
 		EntityRendererRegistry.register(SpinEntities.STEEL_BALL, SteelBallRenderer::new);
 		// v0.17.3 round 2: the balls are items he holds, drawn as the 3D ball (no automatic hand / belt balls any more)
 		net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry.INSTANCE.register(

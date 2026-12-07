@@ -8,8 +8,8 @@ sound clip: "take the sfx from this video"). The clip is a fan-made sound; note 
 - Hero-Tier **Primary** power, Guidebook: Other Heroes, next to Stands. Package `com.projecthero.mod.spin`, client `client/spin`.
 - Spin isn't a Stand user: the power is the **Spin** through two **Steel Balls**. **Ball Breaker** (his late Stand) only appears for the
   Shift+Z ultimate, as a ghostly figure.
-- **Getting it:** the **Zeppeli Steel Balls** item, rare loot in desert pyramid chests and trail ruins (archaeology), like the
-  Stand Arrow. Right-click to learn the Spin; it replaces the Primary power. Random serums never give it.
+- **Getting it (v0.18.2):** win the **Steel Ball Run** quest line (last section). Its prize is the **Zeppeli Steel Balls**: right-click to
+  learn the Spin; it replaces the Primary power. No loot drops them any more. Random serums never give it.
 - **Look:** a player skin of Spin (hat, "GO!GO!" teeth, two balls on the belt).
 
 ## Passives
@@ -38,7 +38,7 @@ sound clip: "take the sfx from this video"). The clip is a fan-made sound; note 
 | Z | Scan | ball spins on the ground; creatures/players within 40 blocks glow through walls 8 s. 15 Spin |
 | Shift+Z (hold) | Ball Breaker | needs a Perfect Spin; the figure bursts out and strikes: 100 dmg (was 60) + aging (Weakness II, Slowness III, Wither 10 s whose bites scale x5/3: 1.67 every 2 s, 8.33 total; skin greys and cracks). 100 Spin, 3 min cd |
 | **X** | **Spin Leap** | spin your leg muscles: ~12 blocks forward, 5 up, no fall damage after. 10 Spin |
-| **Shift+X** | **Valkyrie** | tap: whistle -- no horse out: she gallops in and you mount; already out: the same horse runs to you (stuck/far: brought to you), never a second. Hold 1 s while out: she runs off and despawns, call on 10 s cd. 60 s cd if she dies |
+| **Shift+X** | **Whistle** (Valkyrie, or the quest horse since v0.18.2) | tap: whistle -- no horse out: she gallops in and you mount; already out: the same horse runs to you (stuck/far: brought to you), never a second. Hold 1 s while out: she runs off and despawns, call on 10 s cd. 60 s cd if she dies |
 | C | Spin Quake | ball hammers the ground: 14 dmg within 6 blocks, knockdown + slow 2 s. 25 Spin |
 | Shift+C | Spin Shield | both balls orbit you 4 s, knock away arrows/bullets/fireballs, hit anything close for 4 a tick. 30 Spin |
 | V | Healing Spin | tap: heal self 6 hearts over 3 s, clear poison/slowness; aim at a squadmate to heal them. 25 Spin, 15 s cd |
@@ -149,3 +149,23 @@ Ball Breaker model (`BallBreakerModel` + `ball_breaker_model.png`, deleted) are 
   spinStepSkatesLowAndFast, spinScanFindsMobsNotPlayers, spinShieldDeflectsArrowsFromTheFront, spinHealHealsSelfAndAlly,
   ballBreakerNeedsAFullBar, ballBreakerPerfectDoubles, perfectStreakSpeedsTheRectangleAndRefunds, keysRouteToTheSpinAndHAndNDoNothing).
 - Lang changes: `scratchpad/spin/spin_revamp_lang.js` (key by key).
+
+## v0.18.2 Steel Ball Run (user-approved quest line)
+Package `spin/quest` (client `client/spin/quest`), every number in `QuestConfig`, art `scratchpad/spin/gen_quest_art.js`, text
+`scratchpad/spin/quest_lang.js`. It is the only survival way to the Spin. Removed: desert pyramid chests (1 in 12) and trail ruins rare
+archaeology (1 in 20). Balls found earlier still work, for anyone.
+
+- **Ticket:** any desert-type adult leatherworker sells it for 32 emeralds (`TicketTrade`, added when a player talks to them, so old
+  villagers have it too). Owning one starts quest 1. Progress is the player's (`ModAttachments.SPIN_QUEST`, never synced; `QuestNet`
+  sends it to its owner only).
+- **Quests:** 1 tame, saddle and ride a horse; 2 ride 2,000 blocks and 3 biomes; 3 jump 15 fences; 4 defeat 15 hostiles from the saddle;
+  5 land 5 Perfect Spins with Gyro's practice ball (`GyroVisit`, the real base timing); 6 beat Gyro (`SpinRace`).
+- **What counts:** a saddled horse he tamed himself. Not Valkyrie, Slow Dancer, donkeys or mules. A fence within 3 blocks of the last 4
+  counted doesn't count again.
+- **Race:** 8 gates 75 blocks apart on fairly flat desert, planned off-thread from the generator (`RaceCourse`). Powers and machine keys are
+  off (`PowerSuppression`, `AbilityRouter`), and one modifier holds the horse at its own base speed (`levelSpeed`). Gyro rides at
+  0.84 to 1.0 of that speed depending on the gap. 5 s to remount, 6 min limit. A loss is a free retry; a win can be repeated.
+- **Prize:** the balls are bound to the winner. A Spin user gets none.
+- **Quest horse (`QuestHorses`):** the horse of the first win answers Shift+X in Valkyrie's place. One exists at a time; sent away or dead it
+  is kept as a snapshot and comes back with its gear. Without a quest horse Shift+X is still Valkyrie.
+- **Admin:** `/projecthero power tune spin quest set <0-7> | complete | reset`.

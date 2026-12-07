@@ -1,0 +1,148 @@
+// v0.18.2 Steel Ball Run: en_us.json edited key by key (never the whole file). Run: node scratchpad/spin/quest_lang.js   (safe to re-run)
+const fs = require('fs');
+const path = 'src/main/resources/assets/projecthero/lang/en_us.json';
+const text = fs.readFileSync(path, 'utf8');
+const eol = text.includes('\r\n') ? '\r\n' : '\n';
+const lines = text.split(eol);
+const at = k => lines.findIndex(l => l.startsWith('  ' + JSON.stringify(k) + ':'));
+const set = (k, v) => {
+	const i = at(k);
+	if (i < 0) throw new Error('no key ' + k);
+	lines[i] = '  ' + JSON.stringify(k) + ': ' + JSON.stringify(v) + (lines[i].trimEnd().endsWith(',') ? ',' : '');
+};
+let anchor = 'item.projecthero.zeppeli_steel_balls';
+const add = (k, v) => {
+	if (at(k) < 0) lines.splice(at(anchor) + 1, 0, '  ' + JSON.stringify(k) + ': "",');
+	set(k, v);
+	anchor = k;
+};
+const swap = (k, a, b) => {
+	const i = at(k);
+	if (i < 0) throw new Error('no key ' + k);
+	if (lines[i].includes(b)) return;
+	if (!lines[i].includes(a)) throw new Error(k + ' has no: ' + a);
+	lines[i] = lines[i].replace(a, () => b);
+};
+
+// ---------------------------------------------------------------- items and entities
+add('item.projecthero.zeppeli_steel_balls.hint', 'Right-click to learn the Spin. It replaces your Primary power.');
+add('item.projecthero.zeppeli_steel_balls.won', 'Won by %s: nobody else can use them.');
+add('item.projecthero.steel_ball_run_ticket', 'Steel Ball Run Entry Ticket');
+add('item.projecthero.steel_ball_run_ticket.hint', 'Right-click to see your quest. Lost it? Buy another: your progress is safe.');
+add('item.projecthero.practice_steel_ball', 'Practice Steel Ball');
+add('item.projecthero.practice_steel_ball.hint', 'Hold right-click and let go as the gold rectangle lines up with the frame. On loan from Gyro.');
+add('entity.projecthero.gyro_zeppeli', 'Gyro Zeppeli');
+add('entity.projecthero.gyro_horse', "Gyro's Horse");
+
+// ---------------------------------------------------------------- the quests
+const Q = 'projecthero.spin_quest.';
+add(Q + 'title', 'STEEL BALL RUN');
+add(Q + 'q1', 'Find Your Horse');
+add(Q + 'q1.goal', 'tame a horse, saddle it and ride it');
+add(Q + 'q1.help', 'Tame a horse yourself, put a saddle on it and ride it. Pick a fast one that jumps well: you will need to clear fences and win a race.');
+add(Q + 'q2', 'Long Ride');
+add(Q + 'q2.goal', 'ride 2,000 blocks through 3 different biomes');
+add(Q + 'q2.help', 'Ride 2,000 blocks on your own horse and pass through 3 different biomes on the way. Teleporting does not count.');
+add(Q + 'q3', 'Clear the Fences');
+add(Q + 'q3.goal', 'jump 15 fences on horseback');
+add(Q + 'q3.help', 'Jump over 15 fences on your own horse. Set up at least 5, more than 3 blocks apart, and ride round. If your horse cannot clear one, tame a better jumper.');
+add(Q + 'q4', 'Fight from the Saddle');
+add(Q + 'q4.goal', 'defeat 15 hostile mobs while riding');
+add(Q + 'q4.help', 'Defeat 15 hostile mobs while riding your own horse. Any weapon or power counts.');
+add(Q + 'q5', 'The Golden Rectangle');
+add(Q + 'q5.goal', "land 5 Perfect Spins with Gyro's practice ball");
+add(Q + 'q5.help', 'Gyro lends you a practice ball. Hold right-click, then let go as the gold rectangle lines up with the frame. Land 5 Perfect Spins. Lost the ball? Call Gyro again.');
+add(Q + 'q6', 'The Race');
+add(Q + 'q6.goal', 'beat Gyro across the desert');
+add(Q + 'q6.help', 'Ride your own horse to a desert and race Gyro through 8 gates (600 blocks). No powers and no speed boosts. If you lose, try again for free.');
+add(Q + 'done', 'You won the Steel Ball Run. Right-click the Zeppeli Steel Balls to learn the Spin. Lost them? Beat Gyro again on your own horse in a desert to win another set.');
+add(Q + 'done_spin', 'You won the Steel Ball Run, and your horse answers your whistle (Shift+X). You can race Gyro again for fun.');
+add(Q + 'ride_progress', '%s / %s, biomes %s / %s');
+add(Q + 'horse', 'Riding: %s');
+add(Q + 'no_horse', 'Get on a saddled horse you tamed yourself');
+add(Q + 'call_gyro', 'Call Gyro');
+add(Q + 'race_gyro', 'Race Gyro');
+add(Q + 'rematch', 'Race Gyro again');
+add(Q + 'give_up', 'Give up the race');
+['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'].forEach((d, i) => add(Q + 'dir' + i, d));
+
+const M = 'message.projecthero.spin_quest.';
+add(M + 'started', 'You entered the Steel Ball Run! Right-click the ticket to see your first quest.');
+add(M + 'done', 'Quest complete: %s');
+add(M + 'next', 'Next: %s (%s)');
+add(M + 'gyro', '<Gyro> %s');
+add(M + 'gyro_wait', "I can't reach you there. Get out in the open and call me with your ticket.");
+add(M + 'no_room', "Gyro can't ride in here. Find open ground.");
+add(M + 'ride', 'Long Ride: %s / %s blocks, biomes %s / %s');
+add(M + 'same_fence', 'You just jumped that fence. Try another one');
+add(M + 'fences', 'Fences: %s / %s');
+add(M + 'kills', 'Saddle fights: %s / %s');
+add(M + 'perfects', 'Perfect Spins: %s / %s');
+add(M + 'full_pack', "Your bag's full. Make room and call me again.");
+add(M + 'lesson', "Take this ball. Hold it, watch the rectangle and let go when it fits the frame. Five perfect ones and you're ready. Nyo-ho!");
+add(M + 'lesson_over', "That's the Golden Rectangle! Find me a desert and race me. Win, and my family's steel balls are yours.");
+add(M + 'won', "You beat me fair and square. The Zeppeli steel balls are yours. Nyo-ho-ho!");
+add(M + 'won_spin', 'Good race! You already know the Spin. That horse of yours will come when you whistle.');
+add(M + 'your_horse', 'Your horse');
+add(M + 'not_yours', 'Someone else won these Steel Balls');
+add(M + 'no_powers', 'No powers in the Steel Ball Run');
+add(M + 'race_already', 'Your race is already set up');
+add(M + 'race_horse', 'Get on a saddled horse you tamed yourself to race Gyro');
+add(M + 'race_search', 'Looking for a course...');
+add(M + 'race_here', 'Line up at the first gate. No powers, no tricks!');
+add(M + 'race_there', "I'll be at the start, %s blocks %s. No powers, no tricks!");
+add(M + 'race_quit', 'You gave up the race.');
+add(M + 'race_broken', 'The race was called off.');
+add(M + 'race_desert', 'The race needs a desert. The nearest one is about %s blocks %s.');
+add(M + 'race_no_ground', 'No flat desert for a race here. Find a bigger desert and try again.');
+add(M + 'race_waited', 'Gyro got tired of waiting at the start.');
+add(M + 'race_horse_lost', 'You lost your horse, so the race is over.');
+add(M + 'race_time', 'Time ran out.');
+add(M + 'race_dismount', 'You were out of the saddle too long.');
+add(M + 'race_boost', "Your horse was faster than its own legs allow. Boosts aren't allowed.");
+add(M + 'race_lost', 'Gyro crossed the line first.');
+add(M + 'race_again', 'Right-click your ticket to race again. It costs nothing.');
+add(M + 'win_title', 'YOU WIN!');
+add(M + 'go', 'GO!');
+
+const H = 'hud.projecthero.spin_quest.';
+add(H + 'practice', 'Let go when the rectangles line up');
+add(H + 'to_start', '%s Start: %s m');
+add(H + 'waiting', 'Line up at the first gate');
+add(H + 'gate', '%s Gate %s / %s: %s m');
+add(H + 'finish', '%1$s Finish: %4$s m');
+add(H + 'first', '1st, %s m ahead');
+add(H + 'second', '2nd, %s m behind');
+add(H + 'remount', 'Get back on! %s');
+
+// ---------------------------------------------------------------- Valkyrie or your own horse
+set('subtitles.projecthero.spin_whistle', 'Whistle for a horse');
+set('message.projecthero.spin.valkyrie_dead', '%s fell. Whistle again in %ss');
+set('message.projecthero.spin.valkyrie_riding', "You're already riding %s");
+set('message.projecthero.spin.valkyrie_called', '%s is coming!');
+set('message.projecthero.spin.valkyrie_running', '%s is running to you!');
+set('message.projecthero.spin.valkyrie_dismissing', 'Sending away: %s %s');
+set('message.projecthero.spin.valkyrie_dismissed', '%s gallops off. You can whistle again in 10 seconds');
+set('message.projecthero.spin.valkyrie_fell', '%s has fallen. Whistle again in 60 seconds');
+set('hud.projecthero.spin.valkyrie', 'Horse');
+set('projecthero.spin.ability.valkyrie', 'Whistle');
+set('projecthero.spin.ability.valkyrie.desc', "Tap to whistle for your horse: the one you won the Steel Ball Run on, or Valkyrie if you learned the Spin without the race. If it isn't out, it gallops in and you mount. If it is, it runs to you and you mount when it arrives (stuck or far away, it is brought to you after a moment). Hold for 1 second while it's out to send it away; you can't call it for 10 seconds. If it dies, wait 60 seconds before you whistle again. On its back, plain G is the Ball Breaker hold (Shift would get you off).");
+swap('message.projecthero.spin.acquired_hint', 'whistles for your horse, Valkyrie.', 'whistles for your horse.');
+swap('projecthero.guide.spin.balls.body', 'except Spin Step and Valkyrie', 'except Spin Step and Whistle');
+set('projecthero.guide.spin.getting.body', "Win the Steel Ball Run. Buy an Entry Ticket from a leatherworker in a desert village (32 emeralds) and finish its six quests. The last is a race against Gyro Zeppeli for the Zeppeli Steel Balls. Right-click them to learn the Spin; it replaces your Primary power, so you keep your current power until then. Only the winner can use the balls they won. Steel Balls found before this update still work. Random serums never give the Spin.");
+set('projecthero.guide.spin.valkyrie', 'Your horse');
+set('projecthero.guide.spin.valkyrie.body', "Tap Shift+X to whistle for your horse. If you won the Steel Ball Run, that's the horse you first won it on, with its own speed, jump, armour and name. If you learned the Spin without the race, it's Valkyrie. It comes galloping and you mount. If it's already out, it runs to you (if it gets stuck or is too far away, it is brought to you). You only ever have one. Hold Shift+X for 1 second while it's out to send it away; you can't call it again for 10 seconds. If it dies, it can come back after 60 seconds with everything it wore. While you ride it, hold Z for the Golden Spin as usual and hold G (no Shift) for Ball Breaker, since Shift would get you off; Spin Touch comes back once you dismount.");
+anchor = 'projecthero.guide.spin.getting.body';
+add('projecthero.guide.spin.quests', 'The Steel Ball Run quests');
+add('projecthero.guide.spin.quests.body', "Right-click the ticket to see your quest and progress.\n\n1. Find Your Horse: tame a horse, saddle it and ride it.\n2. Long Ride: ride 2,000 blocks through 3 different biomes.\n3. Clear the Fences: jump 15 fences. One you just jumped doesn't count again, so use at least 5, more than 3 blocks apart.\n4. Fight from the Saddle: defeat 15 hostile mobs while riding.\n5. The Golden Rectangle: Gyro rides in and lends you a practice ball. Land 5 Perfect Spins.\n6. The Race: beat Gyro across the desert.\n\nOnly a saddled horse you tamed yourself counts. If it dies, carry on with another. If you lose the ticket, buy another: the progress is yours, not the ticket's.");
+add('projecthero.guide.spin.race', 'The race');
+add('projecthero.guide.spin.race.body', "Ride your horse in a desert and press Race Gyro on the ticket. If you're not in one, it tells you where the nearest is. Ride to the first gate, wait for the countdown, then go through 8 gates over 600 blocks. Gyro's horse is matched to yours, so any horse can win: take clean lines and keep galloping.\n\nPowers, suits and speed boosts are off for you and your horse until it ends. If you fall off you have 5 seconds to get back on. If you lose, try again for free. After you win you can race again whenever you like.");
+swap('projecthero.guide.spin.commands.body', 'cooldowns.', 'cooldowns, quest set <0-7>, quest complete, quest reset.');
+set('projecthero.jei.zeppeli_steel_balls', 'The Zeppeli Steel Balls teach the Spin (Hero-Tier Primary power). Win them by finishing the Steel Ball Run: buy an Entry Ticket from a desert village leatherworker, do its quests and beat Gyro in the race. Right-click to learn the Spin; you get two Steel Balls.');
+anchor = 'projecthero.jei.zeppeli_steel_balls';
+add('projecthero.jei.steel_ball_run_ticket', 'Sold by leatherworkers in desert villages for 32 emeralds. Starts the Steel Ball Run: six quests on horseback, ending in a race against Gyro for the Zeppeli Steel Balls. Right-click it to see your quest. If you lose it, buy another: your progress is safe.');
+swap('projecthero.jei.steel_ball', 'Shift+X Valkyrie', 'Shift+X Whistle');
+
+const out = lines.join(eol);
+JSON.parse(out);
+fs.writeFileSync(path, out);

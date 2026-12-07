@@ -1054,6 +1054,13 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.spin.data.SpinState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/** v0.18.2: the Steel Ball Run quest progress. Never synced: the owner's client is told by {@code QuestNet}. */
+	public static final AttachmentType<com.projecthero.mod.spin.quest.QuestState> SPIN_QUEST =
+			AttachmentRegistry.create(ProjectHeroMod.id("spin_quest"),
+					builder -> builder.persistent(com.projecthero.mod.spin.quest.QuestState.CODEC)
+							.copyOnDeath()
+							.initializer(com.projecthero.mod.spin.quest.QuestState::new));
+
 	/** v0.17.3: Shazam -- the champion, the transformation, the Lightning bar, the family, the Wizard's judgement. */
 	public static final AttachmentType<com.projecthero.mod.shazam.data.ShazamState> SHAZAM_STATE =
 			AttachmentRegistry.create(ProjectHeroMod.id("shazam_state"),

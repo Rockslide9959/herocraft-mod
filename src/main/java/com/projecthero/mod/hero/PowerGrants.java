@@ -87,7 +87,7 @@ public final class PowerGrants {
 	public static final java.util.Set<String> NOT_FROM_SERUMS = java.util.Set.of("falcon", "silver_surfer",
 			"black_panther", // v0.17.3: only the Heart-Shaped Herb Soup
 			"undead", // v0.17.3: only the Undead Card
-			"spin", // v0.17.3: only the Zeppeli Steel Balls (found in pyramids and trail ruins)
+			"spin", // v0.17.3: only the Zeppeli Steel Balls (v0.18.2: won in the Steel Ball Run quests)
 			"starfire", // v0.17.3: only the Tamaranean Starstone (End Cities, meteor craters)
 			"raven", // v0.17.3: only the Book of Azarath, read at night
 			"beast_boy", // v0.17.3: only the green ocelot's bite or the Sakutia Serum

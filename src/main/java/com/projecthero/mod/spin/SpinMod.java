@@ -22,7 +22,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 
 /**
  * v0.17.3 the Spin (the Spin): one entry point for the whole power, called once from {@code ProjectHeroMod.onInitialize}: the
- * sounds, the Steel Ball entity, the item hooks and loot ({@link SpinLearning}), the damage rules, the effects payload and the
+ * sounds, the Steel Ball entity, the item hook ({@link SpinLearning}), the damage rules, the effects payload and the
  * lifecycle hooks; plus {@code /projecthero power tune spin (spin <0-100> | cooldowns)}. The per-player tick runs from
  * {@code AbilityRouter.serverTick}; the marks tick once a server tick here. Static state is dropped by {@code ServerStateReset}
  * through {@link #clearSessionState}.
@@ -35,6 +35,7 @@ public final class SpinMod {
 		SpinEntities.initialize(); // (SpinSounds / SpinItems are initialised by ProjectHeroMod)
 		SpinLearning.initialize();
 		SpinDamage.initialize();
+		com.projecthero.mod.spin.quest.SpinQuest.initialize(); // v0.18.2: the Steel Ball Run
 		PayloadTypeRegistry.playS2C().register(SpinFxPayload.TYPE, SpinFxPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(server -> SpinMarks.tickAll());
 		ServerPlayerEvents.JOIN.register(Spin::onPlayerJoin);
@@ -61,6 +62,7 @@ public final class SpinMod {
 
 	public static void clearSessionState() {
 		Spin.clearSessionState();
+		com.projecthero.mod.spin.quest.SpinQuest.clearSessionState();
 	}
 
 	/** {@code /projecthero power tune spin ...} (op only). */
@@ -88,6 +90,7 @@ public final class SpinMod {
 					c.getSource().sendSuccess(() -> Component.literal("Gave you a new pair of Steel Balls (any older ones are gone)"), false);
 					return 1;
 				}))
+				.then(com.projecthero.mod.spin.quest.SpinQuest.command()) // v0.18.2: quest set <0-7> | complete | reset
 				.then(Commands.literal("cooldowns").executes(c -> {
 					ServerPlayer player = spin(c.getSource());
 					if (player == null) {

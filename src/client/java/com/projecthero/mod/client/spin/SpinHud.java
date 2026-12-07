@@ -260,13 +260,20 @@ public final class SpinHud {
 	}
 
 	private static void goldenRectangle(GuiGraphics g, Minecraft mc, LocalPlayer p, SpinState s, float partial) {
+		int move = Spin.charging(p);
+		if (move != SpinState.CHARGE_NONE) {
+			rectangle(g, mc, Spin.chargeElapsed(p) + partial, Spin.chargeTarget(p),
+					move == SpinState.CHARGE_BREAKER ? "hud.projecthero.spin.breaker_hint" : "hud.projecthero.spin.golden_hint");
+		}
+		flash(g, mc);
+	}
+
+	/** The Golden Rectangle {@code e} ticks into a {@code target}-tick charge (v0.18.2: Gyro's practice ball draws it too). */
+	public static void rectangle(GuiGraphics g, Minecraft mc, float e, int target, String hint) {
 		int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
 		Font font = mc.font;
 		long now = mc.level.getGameTime();
-		int move = Spin.charging(p);
-		if (move != SpinState.CHARGE_NONE) {
-			float e = Spin.chargeElapsed(p) + partial;
-			int target = Spin.chargeTarget(p);
+		{
 			boolean inWindow = Math.abs(e - target) <= SpinConfig.PERFECT_WINDOW + 0.5f;
 			boolean late = e > target + SpinConfig.PERFECT_WINDOW + 0.5f;
 			float sc = rectScale(e, target);
@@ -277,12 +284,17 @@ public final class SpinHud {
 			int colour = inWindow ? ((now / 2) % 2 == 0 ? 0xFFFFFFFF : 0xFFFFD84A) : late ? 0xFFFF7A30 : 0xFFF2C230;
 			frame(g, cx, cy, w, h, sc > 2f ? 2 : 1, colour);
 			goldenSquares(g, cx - w / 2, cy - h / 2, w, h, (colour & 0x00FFFFFF) | 0x70000000);
-			String label = Component.translatable(inWindow ? "hud.projecthero.spin.perfect_now"
-					: move == SpinState.CHARGE_BREAKER ? "hud.projecthero.spin.breaker_hint" : "hud.projecthero.spin.golden_hint").getString();
+			String label = Component.translatable(inWindow ? "hud.projecthero.spin.perfect_now" : hint).getString();
 			label = font.plainSubstrByWidth(label, Math.min(200, g.guiWidth() - 20));
 			g.drawString(font, label, cx - font.width(label) / 2, cy + Math.max(h / 2, RECT_H) + 6, inWindow ? 0xFFFFFFFF : GOLD_TEXT, true);
 		}
-		// the flash after a release
+	}
+
+	/** The flash after a release. */
+	public static void flash(GuiGraphics g, Minecraft mc) {
+		int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
+		Font font = mc.font;
+		long now = mc.level.getGameTime();
 		long since = now - SpinFx.perfectFlashAt;
 		if (since >= 0 && since < 24) {
 			String text = Component.translatable(SpinFx.perfectFlash ? "hud.projecthero.spin.perfect" : "hud.projecthero.spin.miss").getString();
