@@ -1,0 +1,244 @@
+// v0.18.2: the "mobs" mode of MoonFilmHarness.v0182.java.txt (copy next to it in src/client).
+package com.projecthero.mod.client;
+
+import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.mob.*;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+final class MoonMobFilm {
+	static Vec3 o;
+	static LostAstronautEntity a1, a2;
+	static DustLurkerEntity lurker;
+	static boolean fled;
+	static HollowEntity h1, h2;
+	static byte last = -1;
+	static double low;
+
+	static <T extends Mob> T put(ServerLevel lv, EntityType<T> type, double dx, double dz, float yaw, boolean ai) {
+		T m = type.create(lv);
+		double x = o.x + dx, z = o.z + dz;
+		m.moveTo(x, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z)), z, yaw, 0);
+		m.yBodyRot = m.yHeadRot = yaw;
+		m.setNoAi(!ai);
+		m.setPersistenceRequired();
+		lv.addFreshEntity(m);
+		return m;
+	}
+
+	static void clear(ServerPlayer p) {
+		p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(80)).forEach(m -> m.discard());
+	}
+
+	/** A flat stage of the region's ground round o (so the shots are comparable). */
+	static void stage(ServerLevel lv, net.minecraft.world.level.block.Block b, int r) {
+		for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(o).offset(-r, -4, -r), BlockPos.containing(o).offset(r, 12, r))) {
+			lv.setBlock(q, q.getY() < (int) o.y ? b.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+		}
+	}
+
+	/** The player becomes the actor, filmed from behind its own shoulder. */
+	static void actor(Minecraft mc, double dx, double dz, float yaw, float pitch, CameraType cam) {
+		mc.options.setCameraType(cam);
+		MoonFilmHarness.server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.connection.teleport(o.x + dx, o.y, o.z + dz, yaw, pitch);
+			for (var e : new Object[][] { { EquipmentSlot.HEAD, "star_alloy_helmet" }, { EquipmentSlot.CHEST, "star_alloy_chestplate" }, { EquipmentSlot.LEGS, "star_alloy_leggings" }, { EquipmentSlot.FEET, "star_alloy_boots" } }) {
+				p.setItemSlot((EquipmentSlot) e[0], new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id((String) e[1]))));
+			}
+			p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+		});
+	}
+
+	static void walk(ServerPlayer p, double vx, double vz) {
+		p.setDeltaMovement(vx, p.getDeltaMovement().y, vz);
+		p.hurtMarked = true;
+	}
+
+	static void hit(ServerPlayer p, LivingEntity e) {
+		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		e.invulnerableTime = 0;
+		e.hurt(p.damageSources().playerAttack(p), 3f);
+	}
+
+	static void log(ServerPlayer p, SpaceHostile m, int i) {
+		p.setHealth(Math.max(p.getHealth(), 8f));
+		if (m != null && m.action() != last) {
+			last = m.action();
+			System.out.printf("[HARNESS] t%d %s action %d, dist %.1f, player hp %.1f y %.2f grip %s%n", i, m.getType().toShortString(), last, m.distanceTo(p), p.getHealth(), p.getY() - o.y, DustGrip.sinking(p));
+		}
+	}
+
+	static void go(Minecraft mc, PlanetTerrain.Variant v) {
+		double[] c = MoonFilmHarness.find(v);
+		o = new Vec3(Math.floor(c[0]) + 0.5, MoonFilmHarness.moon.surfaceHeight((int) c[0], (int) c[1]) + 1, Math.floor(c[1]) + 0.5);
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+		MoonFilmHarness.server(mc, p -> {
+			p.setGameMode(GameType.CREATIVE);
+			clear(p);
+			MoonFilmHarness.view(p, o.add(0, 6, 8), o);
+		});
+	}
+
+	static void plan(Minecraft mc) {
+		int t = 0;
+		// ---- the line-up, front and back, by day
+		MoonFilmHarness.at(t, () -> go(mc, PlanetTerrain.Variant.MOON_HIGHLANDS));
+		MoonFilmHarness.at(t += 120, () -> MoonFilmHarness.server(mc, p -> {
+			stage(p.serverLevel(), SpaceBlocks.REGOLITH, 12);
+			put(p.serverLevel(), SpaceMobs.LOST_ASTRONAUT, -2, 0, 0, false);
+			put(p.serverLevel(), SpaceMobs.DUST_LURKER, 0, 0, 0, false);
+			put(p.serverLevel(), SpaceMobs.HOLLOW, 2, 0, 0, false);
+			MoonFilmHarness.view(p, o.add(0, 1.9, 4.2), o.add(0, 1.15, 0));
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+		}));
+		MoonFilmHarness.at(t += 40, () -> MoonFilmHarness.shot(mc, "lineup_front"));
+		MoonFilmHarness.at(t += 4, () -> MoonFilmHarness.server(mc, p -> MoonFilmHarness.view(p, o.add(-1.5, 1.9, -4.2), o.add(0, 1.15, 0))));
+		MoonFilmHarness.at(t += 20, () -> MoonFilmHarness.shot(mc, "lineup_back"));
+
+		// ---- Lost Astronaut: two come at you, one is hit from behind and takes the other with it
+		MoonFilmHarness.at(t += 4, () -> {
+			MoonFilmHarness.server(mc, MoonMobFilm::clear);
+			actor(mc, 0, 3, 188, 4, CameraType.FIRST_PERSON);
+		});
+		MoonFilmHarness.at(t += 10, () -> MoonFilmHarness.server(mc, p -> {
+			a1 = put(p.serverLevel(), SpaceMobs.LOST_ASTRONAUT, 0, -2, 0, true);
+			a2 = put(p.serverLevel(), SpaceMobs.LOST_ASTRONAUT, 1.2, -4, 0, true);
+		}));
+		MoonFilmHarness.at(t += 10, () -> {
+			MoonFilmHarness.film("lost_astronaut");
+			last = -1;
+			MoonFilmHarness.setStep((p, i) -> {
+				if (a1.isAlive()) {
+					log(p, a1, i);
+				}
+				if (!a1.ruptured() && a1.isAlive() && a1.distanceTo(p) < 2.4 && i > 20 && i % 12 == 0) {
+					hit(p, a1);
+					a1.rupture(LostAstronautEntity.FUSE);
+				}
+				if (a1.ruptured() && a1.isAlive() && p.distanceTo(a1) < 6) {
+					walk(p, 0, 0.16);
+				}
+				if (a1.isDeadOrDying() && last != 99) {
+					last = 99;
+					System.out.println("[HARNESS] t" + i + " burst; other ruptured " + a2.ruptured() + " hp " + a2.getHealth() + " player hp " + p.getHealth());
+				}
+			});
+		});
+		MoonFilmHarness.at(t += 240, () -> {
+			MoonFilmHarness.film(null);
+			MoonFilmHarness.setStep(null);
+		});
+
+		// ---- Dust Lurker: the mound, the burst and the drag, the fight, the tunnel, and the mound hit first
+		MoonFilmHarness.at(t += 4, () -> go(mc, PlanetTerrain.Variant.MOON_DUNES));
+		MoonFilmHarness.at(t += 140, () -> MoonFilmHarness.server(mc, p -> {
+			stage(p.serverLevel(), SpaceBlocks.MOON_POWDER, 12);
+			lurker = put(p.serverLevel(), SpaceMobs.DUST_LURKER, 0, 0, 0, true);
+			lurker.bury();
+			MoonFilmHarness.view(p, o.add(1.2, 1.3, 3), o.add(0, 0.2, 0));
+		}));
+		MoonFilmHarness.at(t += 40, () -> MoonFilmHarness.shot(mc, "lurker_mound"));
+		MoonFilmHarness.at(t += 4, () -> actor(mc, 0.6, 7, 215, 14, CameraType.THIRD_PERSON_BACK));
+		MoonFilmHarness.at(t += 15, () -> {
+			MoonFilmHarness.film("dust_lurker");
+			last = -1;
+			low = 0;
+			MoonFilmHarness.setStep((p, i) -> {
+				log(p, lurker, i);
+				low = Math.min(low, p.getY() - o.y);
+				if (i < 60 && lurker.buried()) {
+					walk(p, 0, -0.13);
+				}
+				if (i == 430) {
+					System.out.printf("[HARNESS] deepest %.2f, now %.2f, hp %.1f%n", low, p.getY() - o.y, p.getHealth());
+				}
+				if (i > 120 && !fled && lurker.buried()) {
+					fled = true;
+					Vec3 l = lurker.position();
+					p.connection.teleport(l.x + 1, o.y, l.z + (l.z > o.z ? -10 : 10), l.z > o.z ? 5 : 175, 22); // it has to tunnel after you
+				}
+				if (fled && i % 15 == 0) {
+					System.out.printf("[HARNESS] t%d tunnelling %s dist %.1f%n", i, lurker.buried(), lurker.distanceTo(p));
+				}
+				if (fled && lurker.buried() && lurker.distanceTo(p) < 3.1) {
+					hit(p, lurker); // the tunnelling mound, hit first
+				}
+			});
+		});
+		MoonFilmHarness.at(t + 62, () -> MoonFilmHarness.shot(mc, "lurker_drag"));
+		MoonFilmHarness.at(t += 440, () -> {
+			MoonFilmHarness.film(null);
+			MoonFilmHarness.setStep(null);
+		});
+
+		// ---- the Hollow: sneaking past, then a sprint wakes them
+		MoonFilmHarness.at(t += 4, () -> go(mc, PlanetTerrain.Variant.MOON_SHADOW));
+		MoonFilmHarness.at(t += 140, () -> MoonFilmHarness.server(mc, p -> {
+			stage(p.serverLevel(), SpaceBlocks.SHADOW_ROCK, 14);
+			for (int[] q : new int[][] { { -5, -3 }, { 5, -5 }, { -4, 4 }, { 4, 3 }, { 0, -9 } }) {
+				p.serverLevel().setBlock(BlockPos.containing(o).offset(q[0], -1, q[1]), SpaceBlocks.BLUE_MOON_CRYSTAL.defaultBlockState(), 3);
+				p.serverLevel().setBlock(BlockPos.containing(o).offset(q[0], 0, q[1]), SpaceBlocks.BLUE_MOON_CRYSTAL_CLUSTER.defaultBlockState(), 3);
+			}
+			put(p.serverLevel(), SpaceMobs.HOLLOW, 0, 0, 0, false);
+			MoonFilmHarness.view(p, o.add(0.8, 1.7, 3), o.add(0, 1.5, 0));
+		}));
+		MoonFilmHarness.at(t += 40, () -> MoonFilmHarness.shot(mc, "hollow_close"));
+		MoonFilmHarness.at(t += 4, () -> {
+			MoonFilmHarness.server(mc, MoonMobFilm::clear);
+			actor(mc, 0, 4, 188, 2, CameraType.FIRST_PERSON);
+		});
+		MoonFilmHarness.at(t += 15, () -> {
+			MoonFilmHarness.server(mc, p -> {
+				h1 = put(p.serverLevel(), SpaceMobs.HOLLOW, 0, -1, 90, true);
+				h2 = put(p.serverLevel(), SpaceMobs.HOLLOW, 2.5, -4, 90, true);
+			});
+		});
+		MoonFilmHarness.at(t += 5, () -> {
+			MoonFilmHarness.film("hollow");
+			last = -1;
+			MoonFilmHarness.setStep((p, i) -> {
+				log(p, h1, i);
+				if (i == 40) {
+					System.out.println("[HARNESS] standing still for 2 s: heard " + h1.heardAt());
+				}
+				if (i >= 40 && i < 55) {
+					p.setSprinting(true);
+					walk(p, i < 48 ? 0.28 : -0.28, 0);
+				}
+				if (i == 60) {
+					System.out.println("[HARNESS] after the sprint: " + h1.heardAt() + " / other " + h2.heardAt());
+				}
+				if (i == 130) { // out of reach and still: they should listen and give up
+					p.connection.teleport(o.x - 3, o.y, o.z + 11, 190, 4);
+				}
+				if (i == 330) {
+					System.out.println("[HARNESS] quiet for 9 s: " + h1.heardAt() + " / " + h2.heardAt());
+				}
+			});
+		});
+		MoonFilmHarness.at(t + 52, () -> MoonFilmHarness.shot(mc, "hollow_screech"));
+		MoonFilmHarness.at(t += 340, () -> {
+			MoonFilmHarness.film(null);
+			MoonFilmHarness.setStep(null);
+		});
+		MoonFilmHarness.finish(mc, t + 5);
+	}
+}

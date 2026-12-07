@@ -39,6 +39,22 @@ public final class SpaceMobSounds {
 	public static final SoundEvent COLOSSUS_HURT = register("ares_colossus_hurt");
 	public static final SoundEvent COLOSSUS_DEATH = register("ares_colossus_death");
 	public static final SoundEvent COLOSSUS_MUSIC = register("ares_colossus_music");
+	// v0.18.2 Moon update
+	public static final SoundEvent ASTRONAUT_AMBIENT = register("lost_astronaut_ambient");
+	public static final SoundEvent ASTRONAUT_HURT = register("lost_astronaut_hurt");
+	public static final SoundEvent ASTRONAUT_DEATH = register("lost_astronaut_death");
+	public static final SoundEvent ASTRONAUT_HISS = register("lost_astronaut_hiss");
+	public static final SoundEvent ASTRONAUT_BURST = register("lost_astronaut_burst");
+	public static final SoundEvent LURKER_AMBIENT = register("dust_lurker_ambient");
+	public static final SoundEvent LURKER_HURT = register("dust_lurker_hurt");
+	public static final SoundEvent LURKER_DEATH = register("dust_lurker_death");
+	public static final SoundEvent LURKER_BURROW = register("dust_lurker_burrow");
+	public static final SoundEvent LURKER_BURST = register("dust_lurker_burst");
+	public static final SoundEvent HOLLOW_AMBIENT = register("hollow_ambient");
+	public static final SoundEvent HOLLOW_HURT = register("hollow_hurt");
+	public static final SoundEvent HOLLOW_DEATH = register("hollow_death");
+	public static final SoundEvent HOLLOW_LISTEN = register("hollow_listen");
+	public static final SoundEvent HOLLOW_SCREECH = register("hollow_screech");
 
 	private SpaceMobSounds() {
 	}

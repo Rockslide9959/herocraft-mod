@@ -5,6 +5,12 @@ import java.util.Map;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.mob.DustGrip;
+import com.projecthero.mod.space.mob.DustLurkerEntity;
+import com.projecthero.mod.space.mob.HollowEntity;
+import com.projecthero.mod.space.mob.LostAstronautEntity;
+import com.projecthero.mod.space.mob.SpaceMobSpawns;
+import com.projecthero.mod.space.mob.SpaceMobs;
 import com.projecthero.mod.space.worldgen.MoonMaw;
 import com.projecthero.mod.space.worldgen.MoonRegions;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
@@ -14,7 +20,13 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /** v0.18.2 Moon update: the four regions, the Maw, the powder, the three quest drops and the three mobs. */
 public class MoonGameTests implements FabricGameTest {
@@ -23,7 +35,8 @@ public class MoonGameTests implements FabricGameTest {
 
 	private static BlockState[] fill(PlanetTerrain moon, int x, int z) {
 		BlockState[] out = new BlockState[TOP - MIN_Y];
-		moon.fillColumn(x, z, moon.column(x, z), MIN_Y, TOP, out);
+		PlanetTerrain.Column c = moon.column(x, z);
+		moon.fillColumn(x, z, c, MIN_Y, c.top(), out);
 		return out;
 	}
 
@@ -80,6 +93,79 @@ public class MoonGameTests implements FabricGameTest {
 			h.assertTrue(BuiltInRegistries.ITEM.containsKey(ProjectHeroMod.id(id)), id);
 		}
 		h.assertFalse(SpaceBlocks.MOON_POWDER.defaultBlockState().isSuffocating(h.getLevel(), h.absolutePos(net.minecraft.core.BlockPos.ZERO)), "powder never suffocates");
+		h.succeed();
+	}
+
+	private static <T extends Mob> T mob(GameTestHelper h, EntityType<T> type, double x, double z, boolean ai) {
+		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
+		for (int i = 0; i < 64; i++) {
+			h.setBlock(new BlockPos(i % 8, 1, i / 8), SpaceBlocks.MOON_POWDER);
+		}
+		T m = type.create(h.getLevel());
+		Vec3 at = h.absoluteVec(new Vec3(x, 2, z));
+		m.moveTo(at.x, at.y, at.z, 0f, 0f);
+		m.setNoAi(!ai);
+		h.getLevel().addFreshEntity(m);
+		return m;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moonMobsEachHaveTheirRegion(GameTestHelper h) {
+		h.assertTrue(SpaceMobSpawns.moonMob("moon", false) == SpaceMobs.LOST_ASTRONAUT, "Highlands");
+		h.assertTrue(SpaceMobSpawns.moonMob("moon_dunes", false) == SpaceMobs.DUST_LURKER, "Silver Dunes");
+		h.assertTrue(SpaceMobSpawns.moonMob("moon_maria", false) == SpaceMobs.LUNAR_SENTINEL, "Dark Plains");
+		h.assertTrue(SpaceMobSpawns.moonMob("moon_shadow", false) == SpaceMobs.HOLLOW, "Shadow Craters");
+		h.assertTrue(SpaceMobSpawns.moonMob("moon_dunes", true) == SpaceMobs.LUNAR_SENTINEL, "Sentinels guard a Lunar Base anywhere");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moonAstronautTankBurstsWithoutBreakingBlocks(GameTestHelper h) {
+		h.assertTrue(LostAstronautEntity.behind(Vec3.ZERO, 0f, new Vec3(0, 0, -2)) && !LostAstronautEntity.behind(Vec3.ZERO, 0f, new Vec3(0, 0, 2)), "behind");
+		h.assertTrue(LostAstronautEntity.blastDamage(0) == 9f && LostAstronautEntity.blastDamage(4) == 0f, "the burst falls off");
+		LostAstronautEntity a = mob(h, SpaceMobs.LOST_ASTRONAUT, 3.5, 3.5, false), b = mob(h, SpaceMobs.LOST_ASTRONAUT, 5, 3.5, false);
+		Husk husk = mob(h, EntityType.HUSK, 3.5, 5, false);
+		float before = husk.getHealth();
+		a.rupture(5);
+		h.assertTrue(a.ruptured(), "hissing first");
+		a.burst(h.getLevel());
+		h.assertTrue(a.isDeadOrDying() && husk.getHealth() < before, "it bursts and hurts what's near");
+		h.assertTrue(b.ruptured(), "and sets off the next tank");
+		for (int i = 0; i < 64; i++) {
+			h.assertBlockPresent(SpaceBlocks.MOON_POWDER, new BlockPos(i % 8, 1, i / 8));
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moonLurkerTrapAndItsWayOut(GameTestHelper h) {
+		h.assertTrue(DustLurkerEntity.triggers(2, 0, false, true) && !DustLurkerEntity.triggers(2, 0, true, true), "sneaking gets you closer");
+		h.assertTrue(!DustLurkerEntity.triggers(1, 0, false, false), "hopping over it is safe");
+		DustLurkerEntity l = mob(h, SpaceMobs.DUST_LURKER, 3.5, 3.5, false);
+		Husk prey = mob(h, EntityType.HUSK, 3.5, 5, false);
+		prey.setOnGround(true);
+		l.bury();
+		h.assertTrue(l.getBbHeight() < 1, "a buried Lurker is a low mound");
+		l.setTarget(prey);
+		for (int i = 0; i <= DustLurkerEntity.BURST_TICKS; i++) {
+			l.digTick();
+		}
+		h.assertTrue(l.action() == DustLurkerEntity.ACTION_GRAB && DustGrip.sinking(prey), "it bursts out and grabs: " + l.action());
+		l.invulnerableTime = 0;
+		l.hurt(h.getLevel().damageSources().mobAttack(prey), 1f);
+		h.assertTrue(!DustGrip.sinking(prey) && l.action() == DustLurkerEntity.ACTION_STUN, "a hit frees you at once");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moonHollowHuntsBySound(GameTestHelper h) {
+		h.assertTrue(HollowEntity.stepRange(0.28, true, false) == HollowEntity.LOUD && HollowEntity.stepRange(0.2, false, false) == HollowEntity.QUIET, "steps");
+		h.assertTrue(HollowEntity.stepRange(0.06, false, true) == 0 && HollowEntity.stepRange(0, false, false) == 0, "sneaking and standing still are silent");
+		HollowEntity a = mob(h, SpaceMobs.HOLLOW, 2.5, 2.5, false), b = mob(h, SpaceMobs.HOLLOW, 5.5, 5.5, false);
+		h.assertTrue(a.heardAt() == null, "calm");
+		Vec3 at = h.absoluteVec(new Vec3(6, 2, 2));
+		a.hear(at, true);
+		h.assertTrue(at.equals(a.heardAt()) && at.equals(b.heardAt()), "it goes for the sound and its screech calls the others");
 		h.succeed();
 	}
 }

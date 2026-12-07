@@ -96,7 +96,7 @@ Every new item and block gets a texture, lang, JEI and Guidebook entry. Recipes 
 
 | Mob | Where | Behaviour |
 |---|---|---|
-| Lunar Drone Sentinels (humanoid robots, player model) | Moon, around the base | ranged |
+| Lunar Drone Sentinels (humanoid robots, player model) | Moon: Dark Plains and round the base (the other three regions: v0.18.2, see SPACE_REFERENCE) | ranged |
 | Martian Raiders (humanoid aliens) | Mars | melee packs; dust-storm ambushes |
 | Cryo Stalkers (ice-armoured humanoids) | icy moon | freeze hits |
 | Space Pirates (jetpack humanoids) | asteroid belt | fly in space, ranged |

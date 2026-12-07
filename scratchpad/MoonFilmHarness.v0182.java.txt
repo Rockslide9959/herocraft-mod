@@ -81,7 +81,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(780_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -170,7 +170,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 			mc.options.bobView().set(false);
 			mc.options.guiScale().set(2);
 			mc.options.hideGui = true;
-			mc.options.renderDistance().set(mode.equals("mobs") ? 5 : 12);
+			mc.options.renderDistance().set(mode.equals("mobs") ? 5 : 14);
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> {
 				ServerLevel level = p.serverLevel();
@@ -178,6 +178,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
 				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
 				p.setGameMode(GameType.CREATIVE);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
 				fly(p);
 				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
 				moon = ((PlanetChunkGenerator) lv.getChunkSource().getGenerator()).terrain(lv.getChunkSource().randomState());
@@ -220,7 +221,7 @@ public final class MoonFilmHarness implements ClientModInitializer {
 		throw new IllegalStateException("no " + v);
 	}
 
-	private static void finish(Minecraft mc, int t) {
+	static void finish(Minecraft mc, int t) {
 		at(t, () -> {
 			filming = null;
 			System.out.println("[HARNESS] done");

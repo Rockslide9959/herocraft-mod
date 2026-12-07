@@ -143,7 +143,7 @@ public final class SpaceBlocks {
 	/** v0.18.2 Moon update (called at the end of {@link #initialize}). */
 	private static void moon(BlockBehaviour.Properties marker) {
 		MOON_POWDER = register("moon_powder", new com.projecthero.mod.space.block.MoonPowderBlock(BlockBehaviour.Properties.of()
-				.mapColor(MapColor.SNOW).strength(0.4f).sound(SoundType.POWDER_SNOW).speedFactor(0.92f).dynamicShape()
+				.mapColor(MapColor.SNOW).forceSolidOn().strength(0.4f).sound(SoundType.POWDER_SNOW).speedFactor(0.92f).dynamicShape()
 				.isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
 		MOON_GLASS = register("moon_glass", new net.minecraft.world.level.block.TransparentBlock(BlockBehaviour.Properties.of()
 				.mapColor(MapColor.TERRACOTTA_LIGHT_GREEN).instrument(NoteBlockInstrument.HAT).strength(0.5f).sound(SoundType.GLASS).noOcclusion()
