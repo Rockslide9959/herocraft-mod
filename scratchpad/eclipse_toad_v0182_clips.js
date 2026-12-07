@@ -263,7 +263,7 @@ function bake(M) {
 			if (!/^(lid|eyelid|jaw|rump|head)/.test(b) && v.every(q => q.every(x => Math.abs(x - d) < (d ? 0.002 : 0.02)))) continue; // the game adds to those bones, so they are always keyed
 			const tol = ch === 's' ? 0.004 : ch === 'p' ? 0.05 : 0.12, keep = [0]; // drop keys a straight line already covers
 			for (let i = 0; i < v.length - 1;) { let j = i + 1; while (j + 1 < v.length) { let ok = true; for (let m = i + 1; m <= j && ok; m++) ok = v[m].every((q, a) => Math.abs(q - (v[i][a] + (v[j + 1][a] - v[i][a]) * (m - i) / (j + 1 - i))) < tol); if (!ok) break; j++; } keep.push(j); i = j; }
-			const tr = {}; for (const i of keep) tr[String(i / 20)] = v[i].map(ch === 's' ? x => Math.round(x * 1000) / 1000 : R);
+			const tr = {}; /* "1.00", never "1": JS moves whole-number keys to the front, and GeckoLib plays them in file order */ for (const i of keep) tr[(i / 20).toFixed(2)] = v[i].map(ch === 's' ? x => Math.round(x * 1000) / 1000 : R);
 			(bones[b] = bones[b] || {})[ch === 's' ? 'scale' : ch === 'p' ? 'position' : 'rotation'] = tr;
 		}
 		out['animation.eclipse_toad.' + name] = { loop: c.loop ? true : 'hold_on_last_frame', animation_length: c.n / 20, bones };

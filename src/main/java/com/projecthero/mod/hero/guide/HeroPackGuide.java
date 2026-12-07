@@ -3328,7 +3328,7 @@ public final class HeroPackGuide {
 			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "lunar_base", "mars", "mars_terrain", "dust_storms", "martian_ruins", "giant", "icy_moon",
 			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud",
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear
-			"lunar_sentinel", "lost_astronaut", "dust_lurker", "hollow", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "star_alloy", "ares_items", "reactor_cell");
+			"lunar_sentinel", "lost_astronaut", "dust_lurker", "hollow", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "eclipse_toad", "moonbite", "star_alloy", "ares_items", "reactor_cell");
 
 	public static int rebalanceChapterIndex() {
 		return CHAPTER_POWER_BASE + Powers.enabled().size();

@@ -299,9 +299,29 @@ Four regions. Moon chunks generated before this update keep their old ground and
 Assets: `scratchpad/moon_v0182_assets.js`, `moon_v0182_skins.js`. Films: `MoonFilmHarness.v0182.java.txt` + `MoonMobFilm.v0182.java.txt`,
 `moon_film_v0182.js`. Tests: `MoonGameTests`.
 
+## The Eclipse Toad (v0.18.2)
+
+The boss under the Maw, package `space/eclipsetoad` (client: `client/space/eclipsetoad`), started by `EclipseToads.initialize()` from
+`SpaceMod`. Text, sounds and subtitles are in the `projecthero_eclipse_toad` resource namespace. Model, textures, clips and sounds are
+generated: `scratchpad/eclipse_toad_v0182_{assets,clips,sounds}.js` (`_look.js` draws a clip to a PNG without the game; the model itself is
+`scratchpad/concepts_moon_boss/m3_toad.js`). Film harness: `scratchpad/EclipseToadFilmHarness.v0182.java.txt`.
+
+| Class | What it does |
+|---|---|
+| `EclipseToads` | Registration, `hornBlown(level, marker, player)` (the Bone Horn's way in), rewards, `/pheclipse summon / phase <1-3> / attack <name> / reset` |
+| `EclipseToadEntity` | The fight. No pathfinder or physics: it moves itself. Each `Act` counts from -4 (the controller's blend) so its ticks are the clip's ticks. Never saved |
+| `EclipseToadPart` | Seven extra hit-boxes (snout, arms, legs, rump). They hand hits to the toad; one blast that reaches several boxes in a tick is one hit |
+| `ToadStomach` | The room people are swallowed into: 30 blocks under the fight (or 90 over it if there's no room), removed afterwards |
+| `ToadData` | Saved: the blocks under open stomachs (put back within a second if the toad is gone, a crash included) and rewards owed to dead or offline fighters |
+| `EclipseToadIk` (client) | Plants the hands and feet in the world and steps them, slides the pupils, blinks |
+
+Rules worth keeping: damage can't skip a phase; attackers outside the arena (60 blocks to the side, 56 up) do 10%; fliers get the tongue;
+only the toad's own player-pull runs on the client (`pull`); a swallowed player carries the `toad_swallowed` attachment, the spot they go
+back to if they log out inside.
+
 ## Tests
 
 `SpaceGameTests` (pure functions + registrations), `SpaceWorldGameTests` (phase 2 terrain, geysers, storms, markers) and
-`SpaceStructureGameTests` (templates, loot, tags): `./gradlew runGameTest "-PtestFilter=Space"`. Phase 3: `SpaceMobsGameTests` and `AresColossusGameTests` (`-PtestFilter=Space|Ares`). The film harness is
+`SpaceStructureGameTests` (templates, loot, tags): `./gradlew runGameTest "-PtestFilter=Space"`. `EclipseToadGameTests` (`-PtestFilter=EclipseToad`). Phase 3: `SpaceMobsGameTests` and `AresColossusGameTests` (`-PtestFilter=Space|Ares`). The film harness is
 `scratchpad/SpaceFilmHarness.v0177.java.txt` (its header says how to run it), and the films are made with
 `scratchpad/space_film_v0177.js`.

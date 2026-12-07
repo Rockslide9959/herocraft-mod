@@ -170,6 +170,7 @@ public final class EclipseToads {
 			e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
 			e.setYBodyRot(yaw);
 			e.setYHeadRot(yaw);
+			e.bury();
 			level.addFreshEntity(e);
 			e.beginWake();
 		}

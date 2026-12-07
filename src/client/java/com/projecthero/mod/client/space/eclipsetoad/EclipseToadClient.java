@@ -78,6 +78,11 @@ public final class EclipseToadClient {
 		}
 
 		@Override
+		public void render(ToadHeartEntity e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+			super.render(e, yaw, partial, pose, buffers, LightTexture.pack(15, 0));
+		}
+
+		@Override
 		public boolean shouldRender(ToadHeartEntity e, Frustum frustum, double x, double y, double z) {
 			return e.distanceToSqr(x, y, z) < 40 * 40;
 		}
@@ -126,7 +131,7 @@ public final class EclipseToadClient {
 			if (e.hiding() || e.act() == EclipseToadEntity.Act.WAKE && e.tickCount < 8) {
 				return; // still blending into the buried pose
 			}
-			light = LightTexture.pack(Math.max(LightTexture.block(light), 4), LightTexture.sky(light)); // never a black shape in the dark
+			light = LightTexture.pack(Math.max(LightTexture.block(light), 13), LightTexture.sky(light)); // the glow of the Maw's cracks: never a black shape in the dark
 			super.render(e, yaw, partial, pose, buffers, light);
 			EclipseToadIk.State s = EclipseToadIk.state(e);
 			if (s.tongue != null) {

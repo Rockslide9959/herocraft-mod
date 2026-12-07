@@ -190,14 +190,14 @@ public final class ToadStomach {
 			if (p == null || p.level() != level) {
 				continue;
 			}
-			Vec3 f = toad.facing(), want = toad.local(Mth.nextDouble(level.random, -3, 3), 0, 12), mid = toad.home().getBottomCenter();
-			Vec3 at = new Vec3(want.x, toad.ground(want.x, want.z) + 1.2, want.z);
+			Vec3 f = toad.facing(), want = toad.local(Mth.nextDouble(level.random, -3, 3), 0, 13), mid = toad.home().getBottomCenter();
+			Vec3 at = new Vec3(want.x, toad.ground(want.x, want.z) + 7, want.z);
 			if (!level.noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(at)) || at.subtract(mid).horizontalDistance() > 44) {
 				at = mid.add(0, toad.ground(mid.x, mid.z) - mid.y + 0.1, 0);
 			}
 			p.removeAttached(EclipseToads.SWALLOWED);
 			p.teleportTo(level, at.x, at.y, at.z, toad.getYRot() + 180, -10);
-			p.setDeltaMovement(f.x * 1.2, 0.5, f.z * 1.2);
+			p.setDeltaMovement(f.x * 1.1, 0.15, f.z * 1.1);
 			p.hurtMarked = true;
 			p.fallDistance = 0;
 		}

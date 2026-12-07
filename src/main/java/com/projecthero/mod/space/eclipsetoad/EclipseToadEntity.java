@@ -26,6 +26,8 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Monster;
@@ -624,7 +627,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	@Override
 	public void aiStep() {
 		super.aiStep();
-		if (!(level() instanceof ServerLevel server) || isRemoved()) {
+		if (!(level() instanceof ServerLevel server) || isRemoved() || isNoAi()) {
 			return;
 		}
 		if (home == null) {
@@ -947,7 +950,31 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 
 	private void dirt(ServerLevel server, Vec3 at, int n, double spread) {
 		far(server, dirt(), at.add(0, 0.3, 0), n, spread, 0.25, spread, 0.25);
-		far(server, ParticleTypes.CAMPFIRE_COSY_SMOKE, at.add(0, 0.4, 0), Math.max(2, n / 10), spread, 0.2, spread, 0.015);
+		far(server, ParticleTypes.POOF, at.add(0, 0.4, 0), Math.max(2, n / 4), spread, 0.2, spread, 0.05); // smoke is lit, so it can't be seen down here
+	}
+
+	/** Lumps of the floor thrown up by an impact: falling blocks that break when they land and never place or drop anything. */
+	private void rocks(ServerLevel server, Vec3 at, int n, double radius) {
+		for (int i = 0; i < n; i++) {
+			double a = random.nextDouble() * Math.PI * 2, r = radius * (0.5 + random.nextDouble() * 0.6), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, y = ground(x, z);
+			BlockState s = server.getBlockState(BlockPos.containing(x, y - 0.5, z));
+			FallingBlockEntity rock = s.isAir() || s.hasBlockEntity() ? null : EntityType.FALLING_BLOCK.create(server);
+			if (rock == null) {
+				continue;
+			}
+			CompoundTag tag = new CompoundTag();
+			tag.put("BlockState", NbtUtils.writeBlockState(s));
+			tag.putInt("Time", 1);
+			tag.putBoolean("DropItem", false);
+			tag.putBoolean("CancelDrop", true);
+			rock.load(tag);
+			rock.setUUID(UUID.randomUUID());
+			rock.moveTo(x, y + 0.3, z);
+			rock.setStartPos(BlockPos.containing(x, y, z));
+			double out = 0.12 + random.nextDouble() * 0.22;
+			rock.setDeltaMovement(Math.cos(a) * out, 0.2 + random.nextDouble() * 0.3, Math.sin(a) * out);
+			server.addFreshEntity(rock);
+		}
 	}
 
 	private void ring(ServerLevel server, ParticleOptions p, Vec3 at, double radius, int n) {
@@ -979,6 +1006,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		}
 		if (t == 158) {
 			dirt(server, floor, 140, 11);
+			rocks(server, floor, 18, 13);
 		}
 		if (t == 172) {
 			sound(EclipseToads.ROAR, 7, 0.9f);
@@ -1087,6 +1115,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 			double side = act() == Act.SWAT_R ? 1 : -1;
 			Vec3 hand = local(side * 14, 0, 5);
 			dirt(server, hand, 50, 4);
+			rocks(server, hand, 4, 4);
 			server.playSound(null, hand.x, hand.y, hand.z, EclipseToads.STEP, SoundSource.HOSTILE, 4, 1.15f);
 			AllMightShockwave.shake(server, hand, 0.5f, 7);
 			for (LivingEntity v : victims(server, position(), 24, 9)) {
@@ -1119,9 +1148,13 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		server.playSound(null, at.x, at.y, at.z, EclipseToads.SLAM, SoundSource.HOSTILE, 7, 0.95f + random.nextFloat() * 0.1f);
 		AllMightShockwave.shake(server, at, 1.7f, 18);
 		dirt(server, at, 220, radius * 0.6);
-		for (int i = 0; i < 26; i++) {
-			double a = Math.PI * 2 * i / 26;
-			far(server, ParticleTypes.CAMPFIRE_COSY_SMOKE, at.add(Math.cos(a) * radius, 0.5, Math.sin(a) * radius), 0, Math.cos(a), 0.1, Math.sin(a), 0.28);
+		rocks(server, at, 18, radius);
+		ring(server, ParticleTypes.EXPLOSION, at.add(0, 0.6, 0), radius * 0.9, 16);
+		for (int i = 0; i < 40; i++) {
+			double a = Math.PI * 2 * i / 40;
+			for (double s = 0.5; s < 1.3; s += 0.35) {
+				far(server, ParticleTypes.CLOUD, at.add(Math.cos(a) * radius * 0.8, 0.5, Math.sin(a) * radius * 0.8), 0, Math.cos(a), 0.12 + 0.1 * s, Math.sin(a), s);
+			}
 		}
 		for (LivingEntity v : victims(server, at, radius, 6)) {
 			if (strike(v, damage)) {
@@ -1171,13 +1204,20 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	/** Draws something in front of it towards its mouth; stronger the longer it breathes in. Runs on the client for its own player. */
 	private void pull(Entity e, int ticks) {
 		EclipseToadConfig.Attacks c = EclipseToadConfig.attacks();
-		Vec3 l = toLocal(e.position()), to = mouth().add(0, -3, 0).subtract(e.position());
+		Vec3 l = toLocal(e.position()), to = local(0, 9, 7).subtract(e.position());
 		double dist = to.length();
 		if (dist > c.inhaleRange + 4 || l.z < 2 || Math.abs(l.x) > 8 + l.z * 1.2 || l.y > 34) {
 			return;
 		}
 		double grow = Math.min(1, ticks / (double) c.inhaleTicks), s = (0.035 + 0.1 * grow) * (1.15 - 0.6 * dist / c.inhaleRange);
 		Vec3 dir = to.normalize(), v = e.getDeltaMovement();
+		if (l.z < 19 && grow > 0.35) {
+			// the last stretch: off your feet, over the teeth and in
+			double fast = 0.25 + 0.35 * grow;
+			e.setDeltaMovement(v.lerp(dist < 2 ? Vec3.ZERO : new Vec3(dir.x * fast * (l.y < 7 && l.z < 15 ? 0.15 : 1), l.y < 8 ? 0.55 : dir.y * fast, dir.z * fast * (l.y < 7 && l.z < 15 ? 0.15 : 1)), 0.35));
+			e.fallDistance = 0;
+			return;
+		}
 		if (v.dot(dir) < 0.95) {
 			e.setDeltaMovement(v.add(dir.x * s, dir.y * s * 0.7, dir.z * s));
 		}
@@ -1197,9 +1237,9 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		}
 		entityData.set(PULLING, true);
 		Vec3 m = mouth();
-		for (int i = 0; i < 9; i++) {
+		for (int i = 0; i < 14; i++) {
 			Vec3 p = local((random.nextDouble() - 0.5) * 34, random.nextDouble() * 12, 14 + random.nextDouble() * 22), d = m.subtract(p).normalize();
-			far(server, i % 3 == 0 ? ParticleTypes.CLOUD : ParticleTypes.WHITE_ASH, p, 0, d.x, d.y, d.z, 1.1);
+			far(server, i % 2 == 0 ? ParticleTypes.CLOUD : ParticleTypes.POOF, p, 0, d.x, d.y, d.z, 1.1);
 		}
 		for (Entity e : server.getEntities(this, new AABB(m, m).inflate(c.inhaleRange), x -> !(x instanceof Player) && !(x instanceof EclipseToadPart)
 				&& (x instanceof ItemEntity || x instanceof PrimedTnt || x instanceof Projectile || x instanceof HollowEntity || BossTargets.isVictim(this, x)))) {
@@ -1448,7 +1488,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 			AllMightShockwave.shake(server, from, 0.8f, 26);
 		}
 		if (under >= 72) {
-			float yaw = target == null ? getYRot() : (float) (Mth.atan2(target.getZ() - from.z, target.getX() - from.x) * Mth.RAD_TO_DEG) - 90;
+			float yaw = target == null || target.position().subtract(from).horizontalDistance() < 7 ? getYRot() : (float) (Mth.atan2(target.getZ() - from.z, target.getX() - from.x) * Mth.RAD_TO_DEG) - 90;
 			moveTo(from.x, from.y, from.z, yaw, 0);
 			entityData.set(HIDDEN, false);
 			start(Act.BURST);
@@ -1458,6 +1498,8 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	private void burst(ServerLevel server) {
 		if (t == 3) {
 			dirt(server, position(), 300, 8);
+			rocks(server, position(), 24, 11);
+			ring(server, ParticleTypes.EXPLOSION, position().add(0, 0.6, 0), 10, 16);
 			server.playSound(null, getX(), getY(), getZ(), EclipseToads.SLAM, SoundSource.HOSTILE, 7, 1.1f);
 			AllMightShockwave.shake(server, position(), 1.8f, 16);
 			for (LivingEntity v : victims(server, position(), 10, 10)) {
@@ -1602,6 +1644,11 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		gap = 40;
 	}
 
+	/** Before it is in the world, so nobody sees it standing there for a moment. */
+	void bury() {
+		entityData.set(ACT, Act.WAKE.ordinal());
+	}
+
 	void beginWake() {
 		start(Act.WAKE);
 	}
@@ -1627,7 +1674,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 			AllMightShockwave.shake(server, position(), t == 94 ? 1.6f : 0.8f, 16);
 		}
 		if (t > 150 && t % 3 == 0) {
-			far(server, ParticleTypes.CAMPFIRE_COSY_SMOKE, local(0, 4, 0), 14, 9, 3, 7, 0.02);
+			far(server, ParticleTypes.POOF, local(0, 4, 0), 14, 9, 3, 7, 0.02);
 			far(server, EMBER, local(0, 5, 0), 10, 9, 3, 7, 0);
 		}
 		if (t >= Act.DEATH.ticks) {

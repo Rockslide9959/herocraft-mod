@@ -15,6 +15,7 @@
       "com.projecthero.mod.gametest.SpaceMobsGameTests",
       "com.projecthero.mod.gametest.MoonGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
+      "com.projecthero.mod.gametest.EclipseToadGameTests",
       "com.projecthero.mod.gametest.LootProgressionGameTests",
       "com.projecthero.mod.gametest.GearTierGameTests",
       "com.projecthero.mod.gametest.BackpackGameTests",
