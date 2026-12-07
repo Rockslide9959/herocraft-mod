@@ -1,5 +1,6 @@
 package com.projecthero.mod.gametest;
 
+import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.stand.Mandom;
 import com.projecthero.mod.stand.StandMove;
 import com.projecthero.mod.stand.StandType;
@@ -43,6 +44,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 
 	private static ServerPlayer user(GameTestHelper helper, StandType type, double x, double y, double z) {
 		ServerPlayer p = mock(helper, x, y, z);
+		p.setAttached(ModAttachments.TUSK_AWAKENING, 2); // no 17 s scene in the way
 		helper.assertTrue(Stands.grant(p, type), "granted " + type.id());
 		return p;
 	}
@@ -173,6 +175,23 @@ public class StandsV0182GameTests implements FabricGameTest {
 						&& Tusk.GLIDE_SPEED[a] > Tusk.GLIDE_SPEED[a - 1], "Act " + a + " hits and glides at least as hard");
 			}
 		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskAwakeningPlaysOnceTheFirstTime(GameTestHelper helper) {
+		ServerPlayer johnny = mock(helper, 3.5, 2.0, 1.5);
+		helper.assertTrue(Stands.grant(johnny, StandType.TUSK) && johnny.getAttachedOrElse(ModAttachments.TUSK_AWAKENING, 0) == 1, "the first Tusk: the scene is waiting");
+		johnny.setOnGround(true);
+		Stands.tick(johnny);
+		helper.assertTrue(Tusk.awakenAge(johnny, 0f) >= 0f && Tusk.rooted(johnny) && !Stands.summoned(johnny), "it plays, he is held, Tusk is not out yet");
+		johnny.setShiftKeyDown(true);
+		for (int i = 0; i < 25; i++) {
+			Tusk.tickAwakening(johnny, johnny.level().getGameTime());
+		}
+		helper.assertTrue(Tusk.awakenAge(johnny, 0f) < 0f && Stands.summoned(johnny), "holding Shift skips it, and Tusk is out");
+		Stands.revoke(johnny);
+		helper.assertTrue(Stands.grant(johnny, StandType.TUSK) && johnny.getAttachedOrElse(ModAttachments.TUSK_AWAKENING, 0) == 2, "never again");
 		helper.succeed();
 	}
 

@@ -79,6 +79,8 @@ public final class StandSounds {
 	public static final SoundEvent TUSK_ACT = tusk("act_change");
 	/** The user's clip: Johnny's ORA ORA ORA, for Act 4's barrage and the Golden Spin beatdown. */
 	public static final SoundEvent TUSK_ORA_BARRAGE = tusk("ora_barrage");
+	/** The awakening scene (the user's clip, {@code Tusk.AWAKEN} long). */
+	public static final SoundEvent TUSK_MOVERE_CRUS = tusk("movere_crus");
 	public static final SoundEvent TUSK_LEAP = tusk("leap");
 	public static final SoundEvent TUSK_WHISTLE = tusk("whistle");
 

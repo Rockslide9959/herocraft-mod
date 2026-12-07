@@ -3538,8 +3538,7 @@
     "subtitle": "subtitles.projecthero.stand.tusk.summon",
     "sounds": [
       {
-        "name": "minecraft:block.amethyst_block.chime",
-        "type": "event"
+        "name": "projecthero:stand/tusk/chumimi"
       }
     ]
   },
@@ -5219,6 +5218,15 @@
         "name": "minecraft:music/game/end/boss",
         "pitch": 0.8,
         "volume": 1,
+        "stream": true
+      }
+    ]
+  },
+  "stand.tusk.movere_crus": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      {
+        "name": "projecthero:stand/tusk/movere_crus",
         "stream": true
       }
     ]

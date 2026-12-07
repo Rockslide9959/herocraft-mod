@@ -298,15 +298,27 @@ public final class Stands {
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position().add(0, 1.0, 0);
 		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, player.position(), new Vec3(0, 1, 0), 1.4f);
+		if (type == StandType.TUSK && Tusk.awakens(player)) {
+			acquired(player, type); // the title comes with the scene
+			return true;
+		}
 		sound(level, c, StandSounds.AWAKEN, 1.0f, 1.0f);
+		title(player, type);
+		acquired(player, type);
+		return true;
+	}
+
+	static void title(ServerPlayer player, StandType type) {
 		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
 				Component.translatable(type.nameKey()).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
 				Component.translatable("message.projecthero.stand.subtitle").withStyle(ChatFormatting.DARK_PURPLE)));
+	}
+
+	private static void acquired(ServerPlayer player, StandType type) {
 		player.displayClientMessage(Component.translatable("message.projecthero.stand.acquired", Component.translatable(type.nameKey()))
 				.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
 		player.displayClientMessage(Component.translatable("message.projecthero.stand.acquired_hint").withStyle(ChatFormatting.YELLOW), false);
-		return true;
 	}
 
 	public static void revoke(ServerPlayer player) {

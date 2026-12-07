@@ -255,3 +255,24 @@ function stack(keys, n) {
 const goldStar = (m, o, n, R, rot = 0, opt = {}) => m.plate(starPoly(R, R * 0.45), R * 0.3, R * 0.22, frame(o, n, rot), c => ink(GOLD(c), Math.abs(star(c.lx, c.ly, R, R * 0.45)), R * 0.09, hex(0x9A5A08), 0.8), opt);
 const stud = (m, p, n, r, mat, key) => { const f = frame(p, n); return m.ell(p, [r, r * 0.55, r], mat, { ax: [f.x, f.z, f.y], nu: 7, nv: 3, key, line: r > 0.9 }); };
 Object.assign(module.exports, { both, stack, goldStar, stud });
+
+// ---- block paint, for Model.box
+// [dark edge, shadow, base, light]
+const BLOCK = { pink: [0x8E1E5C, 0xD0468C, 0xF070AC, 0xFFA6CE], hot: [0x6E1044, 0xA82A6E, 0xD84A90, 0xF078B0], deep: [0x4A0A30, 0x7C1A52, 0xA82C70, 0xC84C8C], lit: [0x8E1E5C, 0xDC5C9C, 0xF88ABC, 0xFFB8D8], pale: [0xA83C74, 0xE886B4, 0xFFB0D0, 0xFFD6E6],
+	gold: [0x8A5608, 0xD89A18, 0xF8C830, 0xFFEC90], blue: [0x0C2244, 0x1E4C84, 0x3070B0, 0x62A0D8], navy: [0x060A20, 0x101A48, 0x1E2E70, 0x4A66B8], purple: [0x1E0A38, 0x44206C, 0x68389C, 0x9868CC], dark: [0x14060F, 0x1C0A16, 0x280E20, 0x38162C], silver: [0x4C5264, 0x8C94A6, 0xBCC4D2, 0xF0F4FA] };
+const SIDE = { top: 1, front: 0.62, left: 0.45, right: 0.45, back: 0.4, bottom: 0.05 };
+/** Block paint in pixels of size o.px: lit by face, lighter at the top edge, an inked outline (o.edge wide, 0: none); extra(c) paints over it. */
+const block = (name, extra, o = {}) => c0 => {
+	const px = o.px || 0.8, nx = Math.max(1, Math.round(2 * c0.hw / px)), ny = Math.max(1, Math.round(2 * c0.hh / px));
+	const tx = clamp(Math.floor((c0.lx / c0.hw + 1) / 2 * nx), 0, nx - 1), ty = clamp(Math.floor((1 - c0.ly / c0.hh) / 2 * ny), 0, ny - 1);
+	const c = Object.assign({}, c0, { tx, ty, nx, ny, lx: ((tx + 0.5) / nx * 2 - 1) * c0.hw, ly: (1 - (ty + 0.5) / ny * 2) * c0.hh });
+	const q = extra && extra(c); if (q) return q;
+	const p = BLOCK[name].map(hex), g = (Math.abs(Math.sin(tx * 12.9 + ty * 78.2 + c.f.length) * 43758.5) % 1 - 0.5) * 0.16, l = SIDE[c.f] + c.ly / c.hh * 0.2 + g;
+	let k = l > 0.8 ? p[3] : l > 0.5 ? mix(p[2], p[3], (l - 0.5) * 1.6) : mix(p[1], p[2], l * 2);
+	if (o.edge !== 0 && Math.min(c0.hw - Math.abs(c0.lx), c0.hh - Math.abs(c0.ly)) < (o.edge || 0.3)) k = mix(k, p[0], o.ink || 0.85);
+	else if (ty === 0 && ny > 2 && c.f !== 'bottom') k = mix(k, p[3], 0.6);
+	return k;
+};
+/** A point in frame T. */
+const inT = (T, x, y, z) => V.add(T.o, V.add(V.mul(T.x, x), V.add(V.mul(T.y, y), V.mul(T.z, z))));
+Object.assign(module.exports, { BLOCK, block, inT });

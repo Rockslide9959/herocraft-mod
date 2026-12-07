@@ -23,6 +23,8 @@ public final class StandClient {
 
 	public static void initialize() {
 		HudRenderCallback.EVENT.register(StandHud::render);
+		HudRenderCallback.EVENT.register(TuskAwakening::hud);
+		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskAwakening::active);
 		// v0.18.2: Mandom and Ringo's watch ride the player model (MandomLayer / MandomRender)
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
@@ -68,6 +70,7 @@ public final class StandClient {
 			StandFx.reset();
 			StandSwing.reset();
 			TuskHand.reset();
+			TuskAwakening.reset();
 			StandProjectileRenderers.reset();
 			SmallStandRender.reset();
 		});

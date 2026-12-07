@@ -55,7 +55,7 @@ public final class StandHud {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.level == null || mc.options.hideGui || !Stands.hasPower(p)) {
+		if (p == null || mc.level == null || mc.options.hideGui || !Stands.hasPower(p) || TuskAwakening.active()) {
 			return;
 		}
 		StandState s = Stands.peek(p);

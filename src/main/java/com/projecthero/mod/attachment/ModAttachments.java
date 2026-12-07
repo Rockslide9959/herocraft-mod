@@ -1317,6 +1317,10 @@ public final class ModAttachments {
 	public static final AttachmentType<Long> TUSK_TEA_UNTIL = AttachmentRegistry.create(ProjectHeroMod.id("tusk_tea_until"),
 			builder -> builder.initializer(() -> 0L).syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
 
+	/** v0.18.2 Tusk's awakening scene: 0 never had Tusk, 1 still to play (or cut short), 2 seen. Once per player, server only. */
+	public static final AttachmentType<Integer> TUSK_AWAKENING = AttachmentRegistry.create(ProjectHeroMod.id("tusk_awakening"),
+			builder -> builder.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
+
 	/** v0.18.2 Tusk round 3: the parts of a Tusk user everyone can see ({@link com.projecthero.mod.stand.data.TuskLook}). Not saved. */
 	public static final AttachmentType<com.projecthero.mod.stand.data.TuskLook> TUSK_LOOK = AttachmentRegistry.create(ProjectHeroMod.id("tusk_look"),
 			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskLook.NONE)

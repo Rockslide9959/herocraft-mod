@@ -66,6 +66,38 @@ public final class StandsV0182Harness {
 	private StandsV0182Harness() {
 	}
 
+	/** A second player as other clients see one: a RemotePlayer 1.2 blocks to the side, fed what the server would sync. */
+	static volatile boolean ghost;
+	private static net.minecraft.client.player.RemotePlayer other;
+
+	private static void ghostTick(Minecraft mc) {
+		if (other != null && (!ghost || other.level() != mc.level)) {
+			other.discard();
+			other = null;
+		}
+		if (!ghost || mc.player == null) {
+			return;
+		}
+		var me = mc.player;
+		if (other == null) {
+			other = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("wide3".getBytes()), "Remote"));
+			other.setId(-7777);
+			other.moveTo(me.getX() + 1.2, me.getY(), me.getZ(), 0f, 0f);
+			mc.level.addEntity(other);
+		}
+		other.lerpTo(me.getX() + 1.2, me.getY(), me.getZ(), me.getYRot(), me.getXRot(), 3);
+		other.lerpHeadTo(me.getYHeadRot(), 3);
+		other.setPose(me.getPose());
+		other.setOnGround(me.onGround());
+		other.setSprinting(me.isSprinting());
+		for (var s : net.minecraft.world.entity.EquipmentSlot.values()) {
+			other.setItemSlot(s, me.getItemBySlot(s));
+		}
+		other.setAttached(ModAttachments.TUSK_CRIPPLED, me.getAttached(ModAttachments.TUSK_CRIPPLED));
+		other.setAttached(ModAttachments.TUSK_LOOK, me.getAttached(ModAttachments.TUSK_LOOK));
+		other.setAttached(ModAttachments.TUSK_TEA_UNTIL, me.getAttached(ModAttachments.TUSK_TEA_UNTIL));
+	}
+
 	public static void init() {
 		Path flag = Path.of("s182.flag");
 		if (!Files.exists(flag)) {
@@ -176,6 +208,7 @@ public final class StandsV0182Harness {
 
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
+		ghostTick(mc);
 		if (mc.level == null || mc.player == null) {
 			waitTicks++;
 			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
@@ -378,6 +411,7 @@ public final class StandsV0182Harness {
 				p.stopRiding();
 			}
 			Stands.revoke(p);
+			p.setAttached(ModAttachments.TUSK_AWAKENING, 2);
 			Stands.grant(p, type);
 			StandState n = Stands.state(p).copy();
 			n.tuskXp = xp;
@@ -865,6 +899,77 @@ public final class StandsV0182Harness {
 			record(t + 46, "r3_boxturned", 2);
 			at(t + 52, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(false));
 			t += 56;
+		}
+		if (want("aw")) { // the awakening, first person as a player has it
+			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
+			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
+			record(t + 14, "aw", 352);
+			t += 380;
+		}
+		if (want("sizes")) { // the four Acts beside him
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.6, 1.1, 4.2), new Vec3(0.6, 0.8, 0), false, false, 0f, null);
+			at(t + 10, () -> show = new double[][] { { 1, 0.8, 0.5, 0, 0, 0 }, { 2, 1.4, 0.5, 0, 0, 0 }, { 3, 2.1, 0.5, 0, 0, 0 }, { 4, -1.2, 0.95, 0, 0, 0 } });
+			record(t + 16, "sizes", 2);
+			at(t + 24, () -> show = new double[0][]);
+			t += 30;
+		}
+		// on the ground? the camera at floor level. "g_*": himself; "gr_*": a second, remote player (another skin) next to a hidden him
+		for (String gs : new String[] { "still", "crawl", "run", "aim", "tea", "glide", "slab", "carpet", "armour", "box", "down" }) {
+			for (boolean remote : new boolean[] { false, true }) {
+				String name = (remote ? "gr_" : "g_") + gs;
+				if (!want(name)) {
+					continue;
+				}
+				double h = gs.equals("slab") ? 0.5 : gs.equals("carpet") ? 0.0625 : 0;
+				Vec3 low = new Vec3(remote ? 2.6 : -2.6, 0.12, 0);
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, low, new Vec3(0, 0.3, 0), true, true, 0f, p -> {
+					BlockPos b = BlockPos.containing(base);
+					for (int dz = -3; h > 0 && dz <= 4; dz++) {
+						for (int dx = -3; dx <= 3; dx++) {
+							p.serverLevel().setBlockAndUpdate(b.offset(dx, 0, dz), (gs.equals("slab") ? Blocks.SMOOTH_STONE_SLAB : Blocks.WHITE_CARPET).defaultBlockState());
+						}
+					}
+					p.teleportTo(p.serverLevel(), base.x, base.y + h, base.z, 0f, 0f);
+					if (gs.equals("armour")) {
+						p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.IRON_BOOTS));
+						p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
+						p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+					}
+				});
+				at(t + 8, () -> {
+					if (remote) {
+						ghost = true;
+					}
+					mc.getEntityRenderDispatcher().setRenderHitBoxes(gs.equals("box"));
+				});
+				record(t + 20, name, 34);
+				if (gs.equals("crawl") || gs.equals("run")) {
+					hold(mc.options.keyUp, t + 16, 40);
+				}
+				if (gs.equals("run")) {
+					hold(mc.options.keySprint, t + 16, 40);
+				}
+				if (gs.equals("aim")) {
+					hold(r, t + 24, 2);
+					shiftPress(r, t + 34, 2);
+				}
+				if (gs.equals("tea")) {
+					shiftPress(v, t + 18, 2);
+				}
+				if (gs.equals("glide")) {
+					hold(x, t + 16, 40);
+				}
+				if (gs.equals("down")) { // standing up (flying) and lying down again
+					at(t + 10, () -> server(mc, p -> { p.getAbilities().mayfly = p.getAbilities().flying = true; p.onUpdateAbilities(); }));
+					at(t + 24, () -> server(mc, p -> { p.getAbilities().mayfly = p.getAbilities().flying = false; p.onUpdateAbilities(); }));
+				}
+				at(t + 58, () -> {
+					ghost = false;
+					mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+					server(mc, p -> p.getInventory().armor.clear());
+				});
+				t += 64;
+			}
 		}
 		if (want("r3_tunnel")) {
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-5, 3.5, 1), new Vec3(0, 0.5, 3), false, true, 0f, p -> {

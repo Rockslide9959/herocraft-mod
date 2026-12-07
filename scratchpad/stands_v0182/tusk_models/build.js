@@ -3,7 +3,7 @@
 const L = require('./lib.js'), fs = require('fs');
 const out = process.argv[2], only = process.argv[3], A = process.env.OUT || 'src/main/resources/assets/projecthero/';
 fs.mkdirSync(A + 'stand_mesh', { recursive: true });
-const H = { act1: [-7, 39.5], act2: [-6, 39], act3: [-1.5, 55.5], act4: [-0.5, 67], cup: [-3, 4] };
+const H = { act1: [-7, 39.5], act2: [-6, 39], act3: [-1.5, 55.5], act4: [-0.5, 29], cup: [-3, 4] };
 for (const k of Object.keys(H)) {
 	if (only && only !== k) continue;
 	const m = require('./' + k + '.js')(), [lo, hi] = H[k], s = 640 / (hi - lo), y = 670 + lo * s, name = k === 'cup' ? 'tea_cup' : 'tusk_' + k;

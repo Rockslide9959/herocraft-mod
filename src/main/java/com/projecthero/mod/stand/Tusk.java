@@ -60,6 +60,11 @@ public final class Tusk {
 	public static final int EVOLVE = 60;
 	public static final int EVOLVE_4 = 100;
 	public static final int STAND_AT = 50;
+	/** The awakening scene, cut to the user's clip (16.8 s): it comes out, carves, looks at him, goes to his feet, the toenails fire, "chumimi". */
+	public static final int AWAKEN = 336;
+	public static final int AWAKEN_OUT = 57, AWAKEN_CARVE = 106, AWAKEN_FACE = 156, AWAKEN_FEET = 192, AWAKEN_FIRE = 234, AWAKEN_SHOW = 286;
+	/** Holding Shift this long skips it. */
+	private static final int SKIP = 20;
 	/** Saves from before round 3 have version 1 and the old thresholds (150 / 400 / 800), {@link #migrate}. */
 	public static final int VERSION = 2;
 
@@ -110,6 +115,8 @@ public final class Tusk {
 	private static final Map<UUID, Long> X_DOWN = new ConcurrentHashMap<>();
 	/** In the saddle with Shift down: since when, and whether a Shift move was used ({@link #dismounts}). */
 	private static final Map<UUID, long[]> SADDLE = new ConcurrentHashMap<>();
+	/** The awakening: ticks Shift has been held. */
+	private static final Map<UUID, Integer> SKIPPING = new ConcurrentHashMap<>();
 
 	/** Where each crawler was last tick ({@link #turnBody}). */
 	private static final Map<UUID, Vec3> LAST_POS = new ConcurrentHashMap<>();
@@ -121,6 +128,7 @@ public final class Tusk {
 		RIDDEN.clear();
 		X_DOWN.clear();
 		SADDLE.clear();
+		SKIPPING.clear();
 		LAST_POS.clear();
 		TuskMoves.clearSessionState();
 	}
@@ -129,6 +137,7 @@ public final class Tusk {
 		RIDDEN.remove(id);
 		X_DOWN.remove(id);
 		SADDLE.remove(id);
+		SKIPPING.remove(id);
 		LAST_POS.remove(id);
 		TuskMoves.forget(id);
 	}
@@ -174,7 +183,12 @@ public final class Tusk {
 	}
 
 	public static int evolveTicks(int act) {
-		return act >= 4 ? EVOLVE_4 : EVOLVE;
+		return act >= 4 ? EVOLVE_4 : act == 1 ? AWAKEN : EVOLVE; // nothing evolves into Act 1: that is the awakening
+	}
+
+	/** Ticks into the awakening scene, or -1. Client-safe. */
+	public static float awakenAge(Player p, float partial) {
+		return look(p).act() == 1 ? evolveAge(p, partial) : -1f;
 	}
 
 	/** Ticks into the evolution scene, or -1. Client-safe. */
@@ -384,9 +398,78 @@ public final class Tusk {
 		Stands.sound(level(p), p.position().add(0, 1, 0), StandSounds.TUSK_ACT, 1.0f, 0.8f);
 	}
 
+	// ---------------------------------------------------------------- the awakening
+
+	/** Tusk was just granted: is this the first time? Then the scene is on its way ({@link #tickAwakening}). */
+	static boolean awakens(ServerPlayer p) {
+		if (p.getAttachedOrElse(ModAttachments.TUSK_AWAKENING, 0) == 2) {
+			return false;
+		}
+		p.setAttached(ModAttachments.TUSK_AWAKENING, 1);
+		return true;
+	}
+
+	static void replayAwakening(ServerPlayer p) {
+		if (Stands.summoned(p)) {
+			Stands.dismiss(p);
+		}
+		p.setAttached(ModAttachments.TUSK_AWAKENING, 1);
+	}
+
+	/** Starts the scene once he is lying on the ground, and runs it. A logout in between plays it again. */
+	public static void tickAwakening(ServerPlayer p, long now) {
+		if (p.getAttachedOrElse(ModAttachments.TUSK_AWAKENING, 0) != 1) {
+			return;
+		}
+		TuskLook l = look(p);
+		if (Stands.state(p).tuskAct != 1) {
+			p.setAttached(ModAttachments.TUSK_AWAKENING, 2); // raised by command first: too late for it
+			return;
+		}
+		if (l.evolveAt() == 0L) {
+			if (p.onGround() && crawls(p) && !TimeStop.active()) {
+				stopAll(p);
+				look(p, look(p).evolve(0, 1, now));
+				Stands.sound(level(p), p.position().add(0, 0.5, 0), StandSounds.TUSK_MOVERE_CRUS, 1.0f, 1.0f);
+			}
+			return;
+		}
+		long age = now - l.evolveAt();
+		int held = p.isShiftKeyDown() ? SKIPPING.merge(p.getUUID(), 1, Integer::sum) : 0;
+		if (held == 0) {
+			SKIPPING.remove(p.getUUID());
+		}
+		if (age >= AWAKEN_FIRE && age < AWAKEN_FIRE + 8 && age % 2 == 0) {
+			Stands.sound(level(p), p.position(), StandSounds.TUSK_NAIL, 0.5f, 0.9f + age % 8 * 0.04f);
+		}
+		boolean skip = held >= SKIP;
+		if ((skip || age >= AWAKEN_SHOW) && !Stands.summoned(p)) { // it is at his shoulder now (its "chumimi" is in the clip)
+			StandState n = Stands.state(p).copy();
+			n.summoned = true;
+			n.animId = StandState.ANIM_NONE;
+			n.animStart = now;
+			Stands.save(p, n);
+			Stands.reconcile(p);
+			Stands.title(p, StandType.TUSK);
+		}
+		if (skip || age < 0 || age >= AWAKEN) {
+			SKIPPING.remove(p.getUUID());
+			p.setAttached(ModAttachments.TUSK_AWAKENING, 2);
+			look(p, look(p).evolve(0, 1, 0L));
+			if (skip) {
+				p.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(StandSounds.TUSK_MOVERE_CRUS.getLocation(), null));
+			}
+		}
+	}
+
 	private static void tickEvolve(ServerPlayer p, long now) {
+		tickAwakening(p, now);
 		TuskLook l = look(p);
 		if (l.evolveAt() == 0L) {
+			return;
+		}
+		if (l.act() == 1) {
+			p.fallDistance = 0f;
 			return;
 		}
 		long age = now - l.evolveAt();
