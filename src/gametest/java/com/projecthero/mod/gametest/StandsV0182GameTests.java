@@ -55,6 +55,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 		zb.moveTo(at.x, at.y, at.z, 180.0f, 0.0f);
 		zb.setNoAi(true);
 		zb.setPersistenceRequired();
+		zb.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, -1)); // it would burn in the sun
 		zb.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
 		zb.setHealth((float) hp);
 		helper.getLevel().addFreshEntity(zb);

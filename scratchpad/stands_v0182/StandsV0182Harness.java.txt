@@ -924,7 +924,7 @@ public final class StandsV0182Harness {
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
 			at(t + 4, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT); mc.options.broadcastOptions(); });
 			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
-			record(t + 14, "awl", 250);
+			record(t + 14, "awl", 296);
 			hold(mc.options.keyShift, t + 270, 30); // and the skip
 			at(t + 310, () -> { mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT); mc.options.broadcastOptions(); });
 			t += 320;
