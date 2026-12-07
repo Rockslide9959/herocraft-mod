@@ -46,12 +46,15 @@ public final class TuskCrawlPose {
 		if (w <= 0f) {
 			return;
 		}
-		float amt = Mth.clamp(limbSwingAmount * 3.2f, 0f, 1f);
+		float partial = partial();
+		float slide = TuskHand.gliding(player, partial); // Nail Glide: nothing hauls, he lies on his spinning nails
+		float amt = Mth.clamp(limbSwingAmount * 3.2f, 0f, 1f) * (1f - slide);
+		float rise = rise(player, partial);
 		float p = limbSwing * CADENCE;
 		float sin = Mth.sin(p) * amt;
 
 		// ---- the torso, from the hips
-		float prop = (PROP + (Mth.cos(p * 2f) * 0.05f - 0.02f) * amt + Mth.sin(ageInTicks * 0.08f) * 0.012f) * w;
+		float prop = (PROP + rise * 0.55f - slide * 0.14f + (Mth.cos(p * 2f) * 0.05f - 0.02f) * amt + Mth.sin(ageInTicks * 0.08f) * 0.012f) * w;
 		float yaw = sin * 0.13f * w; // the chest swings towards the hauling arm...
 		float roll = sin * 0.12f * w; // ...and leans on the planted one
 		float shift = Math.abs(Mth.sin(p)) * 0.5f * amt; // a small surge on every haul
@@ -69,8 +72,9 @@ public final class TuskCrawlPose {
 		m.hat.copyFrom(m.head);
 
 		// ---- the arms: shoulders are part of the torso
-		arm(m.rightArm, -1f, p, amt, torso, neck, w);
-		arm(m.leftArm, 1f, p + Mth.PI, amt, torso, neck, w);
+		float hum = Mth.sin(ageInTicks * 2.1f) * 0.12f * slide;
+		arm(m.rightArm, -1f, p, amt, torso, neck, w, slide, rise, hum);
+		arm(m.leftArm, 1f, p + Mth.PI, amt, torso, neck, w, slide, rise, -hum);
 
 		// ---- the legs: dead weight, dragged
 		float drag = Mth.sin(p - 0.9f) * 0.07f * amt;
@@ -82,12 +86,19 @@ public final class TuskCrawlPose {
 	 * One arm on its elbow: at rest the upper arm stands under the shoulder and the forearm lies ahead on the ground. Crawling, the
 	 * hand reaches ahead (lifted), plants, and drags straight back past the shoulder.
 	 */
-	private static void arm(ModelPart arm, float side, float p, float amt, Quaternionf torso, Vector3f neck, float w) {
+	private static void arm(ModelPart arm, float side, float p, float amt, Quaternionf torso, Vector3f neck, float w,
+			float slide, float rise, float hum) {
 		float u = (1f - Mth.cos(p)) * 0.5f; // 0 reaching ahead .. 1 hauled back
 		float lift = Math.max(0f, -Mth.sin(p));
 		Vector3f root = shoulder(arm, side, torso, neck, w);
 		Vector3f hand = new Vector3f(root.x + side * Mth.lerp(amt, -0.9f, Mth.lerp(u, -0.6f, 2.4f) + lift * 2.6f),
 				root.y + Mth.lerp(amt, -5.2f, Mth.lerp(u, -7.6f, 3.2f)), GROUND + 1.75f + lift * 2.8f * amt);
+		if (slide > 0f) {
+			hand.lerp(new Vector3f(root.x + side * 1.9f, root.y - 7.4f + hum, GROUND + 1.5f), slide);
+		}
+		if (rise > 0f) {
+			hand.lerp(new Vector3f(root.x + side * 0.6f, root.y - 1.2f, GROUND + 0.6f), rise); // both hands under him, pushing
+		}
 		Vector3f pole = new Vector3f(side * Mth.lerp(amt, 0.25f, 0.55f), 1f, -0.6f);
 		solve(arm, side, root, hand, pole, w);
 	}
@@ -125,6 +136,108 @@ public final class TuskCrawlPose {
 	private static void leg(ModelPart leg, float x, Vector3f hips, float splay, float w) {
 		Quaternionf flat = new Quaternionf().rotateZ(splay);
 		place(leg, new Vector3f(x, hips.y - TUCK * w, 0f), rotation(leg).slerp(flat, w));
+	}
+
+	// ================================================================ round 3: the shooting hand, the glide, getting up
+
+	private static float partial() {
+		return net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+	}
+
+	/** The Act 4 scene, still on the ground: 0-1, how far he has pushed himself up off his hands. */
+	private static float rise(Player p, float partial) {
+		float age = Tusk.look(p).act() >= 4 && Tusk.look(p).evolveFrom() < 4 ? Tusk.evolveAge(p, partial) : -1f;
+		return age < 0f ? 0f : smooth((age - 22f) / 22f) + (age > 24f && age < 48f ? Mth.sin(age * 1.7f) * 0.03f : 0f);
+	}
+
+	/** Everything that is not the crawl itself (after {@link #apply}; any pose). */
+	public static void extras(HumanoidModel<?> m, Player p) {
+		float partial = partial();
+		if (!Tusk.crawls(p) && !p.isPassenger()) {
+			float age = Tusk.look(p).act() >= 4 && Tusk.look(p).evolveFrom() < 4 ? Tusk.evolveAge(p, partial) : -1f;
+			if (age >= Tusk.STAND_AT) {
+				kneel(m, (1f - smooth((age - 66f) / 22f)) * (1f - Mth.clamp(m.swimAmount, 0f, 1f)));
+			}
+			skate(m, TuskHand.gliding(p, partial));
+		}
+		float up = TuskHand.up(p, partial);
+		if (up > 0f) {
+			aim(m, p, up, TuskHand.recoil(p, partial), TuskHand.slash(p, partial));
+		}
+	}
+
+	/** The right arm stretched out where he looks; each nail kicks it back and up. A slash swings it across instead. */
+	private static void aim(HumanoidModel<?> m, Player p, float up, float kick, float slash) {
+		Quaternionf look = rotation(m.head);
+		Vector3f root = rotation(m.rightArm).transform(new Vector3f(-centre(m.rightArm), 0f, 0f)).add(m.rightArm.x, m.rightArm.y, m.rightArm.z);
+		if (!Tusk.crawls(p)) { // the idle arm hangs at his side: swing it up from the shoulder itself
+			root = rotation(m.body).transform(new Vector3f(-5f - centre(m.rightArm), m.rightArm.getInitialPose().y, 0f)).add(m.body.x, m.body.y, m.body.z);
+		}
+		Vector3f dir = new Vector3f(0.02f, 0f, -1f);
+		float reach = 9.7f - kick * 1.5f;
+		if (slash >= 0f) {
+			float a = Mth.lerp(smooth(slash), -1.35f, 1.0f); // from out on the right to across the chest
+			dir.set(Mth.sin(a), 0.08f, -Mth.cos(a));
+			reach = 9.4f;
+		}
+		dir.y -= kick * 0.22f;
+		Vector3f hand = look.transform(dir.normalize()).mul(reach).add(root);
+		if (Tusk.crawls(p)) {
+			hand.z = Math.max(hand.z, GROUND + 1.6f); // never into the floor
+		}
+		solve(m.rightArm, -1f, root, hand, look.transform(new Vector3f(-0.35f, 1f, 0.1f)), up);
+	}
+
+	/** Down on one knee ({@code k} 1) to upright (0): the end of the Act 4 scene. */
+	private static void kneel(HumanoidModel<?> m, float k) {
+		if (k <= 0.001f || !JointedLimbs.inRender()) {
+			return;
+		}
+		float drop = 5f * k;
+		Quaternionf torso = new Quaternionf().rotateX(0.42f * k);
+		Vector3f hips = new Vector3f(0f, TORSO + drop, 1.2f * k), neck = torso.transform(new Vector3f(0f, -TORSO, 0f)).add(hips);
+		place(m.body, neck, torso);
+		place(m.head, neck, rotation(m.head).rotateX(0.35f * k));
+		m.hat.copyFrom(m.head);
+		place(m.rightLeg, new Vector3f(-1.9f, hips.y, hips.z), new Quaternionf().rotateX(-1.45f * k));
+		JointedLimbs.setJoint(JointedLimbs.RIGHT_LEG, new Quaternionf().rotationX(1.45f * k));
+		place(m.leftLeg, new Vector3f(1.9f, hips.y, hips.z), new Quaternionf().rotateX(0.12f * k));
+		JointedLimbs.setJoint(JointedLimbs.LEFT_LEG, new Quaternionf().rotationX(1.4f * k));
+		// the right hand pushes off the knee, the left off the ground
+		Vector3f knee = new Vector3f(-2.6f, hips.y - 1.6f, hips.z - 5.2f);
+		solve(m.rightArm, -1f, shoulder(m.rightArm, -1f, torso, neck, 0f), knee, new Vector3f(-1f, 0.6f, 0.4f), k);
+		solve(m.leftArm, 1f, shoulder(m.leftArm, 1f, torso, neck, 0f), new Vector3f(6.4f, 22.5f, neck.z - 2f), new Vector3f(0.6f, 0f, 1f), k);
+	}
+
+	/** Act 4's glide: low on bent knees, one foot ahead, arms back. */
+	private static void skate(HumanoidModel<?> m, float k) {
+		if (k <= 0.001f || !JointedLimbs.inRender()) {
+			return;
+		}
+		Quaternionf torso = new Quaternionf().rotateX(0.5f * k);
+		Vector3f hips = new Vector3f(0f, TORSO + 2.2f * k, 1.5f * k), neck = torso.transform(new Vector3f(0f, -TORSO, 0f)).add(hips);
+		place(m.body, neck, torso);
+		place(m.head, neck, rotation(m.head));
+		m.hat.copyFrom(m.head);
+		place(m.rightLeg, new Vector3f(-1.9f, hips.y, hips.z), rotation(m.rightLeg).slerp(new Quaternionf().rotateX(-0.95f), k));
+		JointedLimbs.setJoint(JointedLimbs.RIGHT_LEG, new Quaternionf().rotationX(0.95f * k));
+		place(m.leftLeg, new Vector3f(1.9f, hips.y, hips.z), rotation(m.leftLeg).slerp(new Quaternionf().rotateX(-0.05f), k));
+		JointedLimbs.setJoint(JointedLimbs.LEFT_LEG, new Quaternionf().rotationX(1.05f * k));
+		Vector3f r = shoulder(m.rightArm, -1f, torso, neck, 0f), l = shoulder(m.leftArm, 1f, torso, neck, 0f);
+		solve(m.rightArm, -1f, r, new Vector3f(-3.5f, 5.5f, 7f).add(r), new Vector3f(-1f, 0.4f, 0f), k);
+		solve(m.leftArm, 1f, l, new Vector3f(3.5f, 5.5f, 7f).add(l), new Vector3f(1f, 0.4f, 0f), k);
+	}
+
+	/** The upper arm's frame (px): the middle of the arm at the shoulder pivot's height, y down the arm. */
+	static org.joml.Matrix4f upperArm(ModelPart arm) {
+		return new org.joml.Matrix4f().translation(arm.x, arm.y, arm.z).rotate(rotation(arm)).translate(-centre(arm), 0f, 0f);
+	}
+
+	/** The forearm's frame: the middle of the elbow, y to the fingertips ({@link #FORE} px on), bent as the arm is bent. */
+	static org.joml.Matrix4f forearm(ModelPart arm) {
+		Quaternionf bend = JointedLimbs.joint(JointedLimbs.RIGHT_ARM);
+		org.joml.Matrix4f m = upperArm(arm).translate(0f, UPPER, 0f);
+		return bend == null ? m : m.rotate(bend);
 	}
 
 	// ================================================================ Herbal Tea

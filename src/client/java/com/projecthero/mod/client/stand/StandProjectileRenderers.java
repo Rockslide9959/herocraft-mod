@@ -69,32 +69,68 @@ public final class StandProjectileRenderers {
 		}
 	}
 
-	/** Johnny's nail: a small spinning shard -- pale pink (Act 1), gold (Golden Rectangle / Golden Spin), violet (wormhole). */
-	public static final class Nail extends EntityRenderer<TuskNailEntity> {
-		private static ModelPart shard;
+	/** Where each nail in the air has been on screen, newest first (it starts at the fingertip that fired it). */
+	private static final java.util.Map<TuskNailEntity, Track> TRACKS = new java.util.WeakHashMap<>();
 
+	private static final class Track {
+		Vec3 start;
+		final java.util.ArrayList<Vec3> path = new java.util.ArrayList<>();
+		int tick = -1;
+	}
+
+	static void reset() {
+		TRACKS.clear();
+	}
+
+	/**
+	 * Johnny's nail (round 3, {@link TuskFx}): a spinning sliver at the head of twisting streaks. It flies down the crosshair on the
+	 * server, but is drawn leaving the fingertip and easing onto that line over its first few blocks.
+	 */
+	public static final class Nail extends EntityRenderer<TuskNailEntity> {
 		public Nail(EntityRendererProvider.Context ctx) {
 			super(ctx);
 		}
 
 		@Override
+		public boolean shouldRender(TuskNailEntity e, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+			return true; // a small thing with a long trail
+		}
+
+		private static Vec3 shown(Track k, Vec3 at, Vec3 dir) {
+			double d = at.distanceTo(k.start);
+			float w = (float) Mth.clamp(d / 6.0, 0.0, 1.0);
+			return k.start.add(dir.scale(d)).lerp(at, w * w * (3f - 2f * w));
+		}
+
+		@Override
 		public void render(TuskNailEntity e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-			if (shard == null) {
-				shard = MutationRender.bake(CubeListBuilder.create()
-						.texOffs(0, 0).addBox(-1.0f, -0.4f, -1.6f, 2.0f, 0.8f, 3.2f)
-						.texOffs(0, 0).addBox(-0.6f, -0.3f, 1.6f, 1.2f, 0.6f, 0.8f), 4, 4);
+			Vec3 at = e.getPosition(partial), mid = new Vec3(0, e.getBbHeight() * 0.5, 0);
+			Vec3 v = e.getDeltaMovement(), dir = v.lengthSqr() < 1.0e-6 ? new Vec3(0, 0, 1) : v.normalize();
+			Track k = TRACKS.computeIfAbsent(e, n -> new Track());
+			if (k.start == null) {
+				k.start = e.fromHand() && e.getOwner() instanceof net.minecraft.world.entity.player.Player p ? TuskHand.tip(p, e.finger(), partial) : at.add(mid);
+				k.path.add(k.start);
 			}
-			int lit = Math.max(light, LightTexture.pack(13, 15));
-			int colour = switch (e.kind()) {
-				case 2, 4 -> MutationRender.argb(255, 242, 194, 48);
-				case 3 -> MutationRender.argb(255, 176, 124, 255);
-				default -> MutationRender.argb(255, 255, 196, 214);
-			};
+			Vec3 head = shown(k, at.add(mid), dir);
+			if (e.tickCount != k.tick) {
+				k.tick = e.tickCount;
+				k.path.add(0, shown(k, e.getPosition(0f).add(mid), dir));
+				while (k.path.size() > 8) {
+					k.path.remove(k.path.size() - 1);
+				}
+			}
+			java.util.List<Vec3> path = new java.util.ArrayList<>(k.path);
+			path.add(0, head);
+			boolean heavy = e.style() == TuskNailEntity.FOCUS || e.style() == TuskNailEntity.SPIN;
+			Vec3 eye = this.entityRenderDispatcher.camera.getPosition();
+			float time = e.tickCount + partial;
 			pose.pushPose();
-			pose.translate(0f, e.getBbHeight() * 0.5f, 0f);
-			face(pose, e.getDeltaMovement());
-			pose.mulPose(Axis.ZP.rotationDegrees((e.tickCount + partial) * 60f));
-			shard.render(pose, buffers.getBuffer(RenderType.entitySolid(MutationRender.WHITE)), lit, OverlayTexture.NO_OVERLAY, colour);
+			pose.translate(-at.x, -at.y, -at.z);
+			org.joml.Matrix4f m = pose.last().pose();
+			var vc = buffers.getBuffer(com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType.FLAT);
+			TuskFx.trail(vc, m, path, eye, time, e.act(), heavy);
+			TuskFx.spinningNail(vc, m, head, dir, eye, ((heavy ? 0.16f : 0.09f) + e.act() * 0.008f) * TuskFx.close(head, eye), time, e.act(), 1f);
+			TuskFx.glint(vc, m, head, eye, (heavy ? 0.5f : 0.3f) * TuskFx.close(head, eye), time * 0.5f, TuskFx.CYAN, 0.9f);
 			pose.popPose();
 			super.render(e, yaw, partial, pose, buffers, light);
 		}

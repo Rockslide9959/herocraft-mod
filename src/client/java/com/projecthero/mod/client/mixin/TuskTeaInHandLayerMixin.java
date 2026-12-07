@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.projecthero.mod.client.stand.TuskHand;
 import com.projecthero.mod.stand.Tusk;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -23,7 +24,8 @@ public abstract class TuskTeaInHandLayerMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void projecthero$teaHidesItem(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm, PoseStack pose,
 			MultiBufferSource buffers, int light, CallbackInfo ci) {
-		if (arm == HumanoidArm.RIGHT && entity instanceof Player p && Tusk.teaAge(p, 0f) >= 0f) {
+		if (arm == HumanoidArm.RIGHT && entity instanceof Player p
+				&& (Tusk.teaAge(p, 0f) >= 0f || TuskHand.shooting(p, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)))) {
 			ci.cancel();
 		}
 	}

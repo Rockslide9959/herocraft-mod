@@ -32,6 +32,12 @@ public record StandFxPayload(int kind, double x, double y, double z, double dx, 
 	public static final int CLOCK = 8;
 	/** v0.18.2 Tusk Act 3: a spinning dark hole with a gold rim, facing {@code (dx, dy, dz)}. */
 	public static final int WORMHOLE = 9;
+	/** v0.18.2 Tusk round 3, sent to EVERYONE (real nails, not the Stand): a nail striking (size = Act, +0.5 a heavy one). */
+	public static final int NAIL_HIT = 10;
+	/** Nail Slash: a crescent of spin along {@code (dx, dy, dz)} (size = Act). */
+	public static final int NAIL_SLASH = 11;
+	/** The golden rectangle and its spiral unrolling, facing {@code (dx, dy, dz)} (size = Act). */
+	public static final int SPIRAL = 12;
 
 	public static final CustomPacketPayload.Type<StandFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("stand_fx"));
 

@@ -77,6 +77,8 @@ public final class StandSounds {
 	public static final SoundEvent TUSK_WORMHOLE = tusk("wormhole");
 	public static final SoundEvent TUSK_INFINITE = tusk("infinite_rotation");
 	public static final SoundEvent TUSK_ACT = tusk("act_change");
+	/** The user's clip: Johnny's ORA ORA ORA, for Act 4's barrage and the Golden Spin beatdown. */
+	public static final SoundEvent TUSK_ORA_BARRAGE = tusk("ora_barrage");
 	public static final SoundEvent TUSK_LEAP = tusk("leap");
 	public static final SoundEvent TUSK_WHISTLE = tusk("whistle");
 
@@ -98,7 +100,8 @@ public final class StandSounds {
 			java.util.Map.entry(TIME_RESUME, TW_TIME_RESUME), java.util.Map.entry(CLOCK_TICK, TW_CLOCK_TICK),
 			java.util.Map.entry(GUARD, TW_GUARD), java.util.Map.entry(CATCH, TW_CATCH), java.util.Map.entry(UPPERCUT, TW_KICK),
 			java.util.Map.entry(FLICK, TW_KNIFE_THROW), java.util.Map.entry(YARE_YARE, TW_MENACING));
-	private static final java.util.Map<SoundEvent, SoundEvent> TUSK = java.util.Map.of(SUMMON, TUSK_SUMMON, LEAP, TUSK_LEAP);
+	private static final java.util.Map<SoundEvent, SoundEvent> TUSK = java.util.Map.of(SUMMON, TUSK_SUMMON, LEAP, TUSK_LEAP,
+			ORA_BARRAGE, TUSK_ORA_BARRAGE, ORA, ORA_FINISHER);
 	private static final java.util.Map<SoundEvent, SoundEvent> MANDOM = java.util.Map.of(SUMMON, MANDOM_SUMMON);
 
 	/** v0.18.2: {@code event} as {@code type} voices it (Star Platinum's slots are the shared names). */

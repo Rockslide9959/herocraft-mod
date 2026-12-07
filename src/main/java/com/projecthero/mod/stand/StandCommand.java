@@ -9,6 +9,7 @@ import com.projecthero.mod.stand.data.StandState;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -16,7 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
  * v0.17.2 admin / test commands (op only), hung off {@code /projecthero power tune}:
  * <ul>
  *   <li>{@code stand stamina <0-100>} -- sets your Stamina;</li>
- *   <li>{@code stand cooldowns} -- clears every move's cooldown.</li>
+ *   <li>{@code stand cooldowns} -- clears every move's cooldown;</li>
+ *   <li>v0.18.2: {@code stand act <1-4> [player]} -- sets a Tusk user's Act, up (with the scene) or down, and the XP to match.</li>
  * </ul>
  * The power itself is granted like every other hero's: {@code /projecthero power grant <player> stand}.
  */
@@ -30,7 +32,23 @@ public final class StandCommand {
 				.then(Commands.literal("stamina")
 						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, StandConfig.STAMINA_MAX))
 								.executes(StandCommand::stamina)))
-				.then(Commands.literal("cooldowns").executes(StandCommand::cooldowns));
+				.then(Commands.literal("cooldowns").executes(StandCommand::cooldowns))
+				.then(Commands.literal("act")
+						.then(Commands.argument("act", IntegerArgumentType.integer(1, 4))
+								.executes(c -> act(c, c.getSource().getPlayerOrException()))
+								.then(Commands.argument("player", EntityArgument.player())
+										.executes(c -> act(c, EntityArgument.getPlayer(c, "player"))))));
+	}
+
+	private static int act(CommandContext<CommandSourceStack> c, ServerPlayer target) {
+		if (!Stands.holds(target, StandType.TUSK)) {
+			c.getSource().sendFailure(Component.translatable("commands.projecthero.tusk.act.no_tusk", target.getDisplayName()));
+			return 0;
+		}
+		int act = IntegerArgumentType.getInteger(c, "act");
+		Tusk.setAct(target, act);
+		c.getSource().sendSuccess(() -> Component.translatable("commands.projecthero.tusk.act.set", target.getDisplayName(), act, Tusk.xpFor(act)), true);
+		return act;
 	}
 
 	private static ServerPlayer user(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {

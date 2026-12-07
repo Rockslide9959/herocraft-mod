@@ -262,7 +262,8 @@ public final class StarPlatinum {
 	public static InteractionResult onAttack(ServerPlayer p, Entity target) {
 		StandState s = Stands.state(p);
 		StandType type = StandType.byId(s.standId);
-		if (!s.isUser() || type == null || !type.humanoid() || !s.summoned || s.chasing() || !p.getMainHandItem().isEmpty()
+		boolean tusk = type == StandType.TUSK && Tusk.fists(p); // v0.18.2: Act 4 has fists too, 8 a punch
+		if (!s.isUser() || type == null || !type.humanoid() && !tusk || !s.summoned || s.chasing() || !p.getMainHandItem().isEmpty()
 				|| !(target instanceof LivingEntity le) || TimeStop.frozen(p)) {
 			return InteractionResult.PASS;
 		}
@@ -272,7 +273,7 @@ public final class StarPlatinum {
 		p.resetAttackStrengthTicker();
 		float scale = 0.3f + 0.7f * strength * strength;
 		boolean heavy = step == 2;
-		float dmg = (heavy ? StandConfig.PUNCH_FINISHER_DAMAGE : StandConfig.PUNCH_DAMAGE) * scale;
+		float dmg = (tusk ? TuskMoves.FIST_DAMAGE : heavy ? StandConfig.PUNCH_FINISHER_DAMAGE : StandConfig.PUNCH_DAMAGE) * scale;
 		Vec3 knock = heavy ? StandCombat.away(p.position(), le, StandConfig.PUNCH_FINISHER_KNOCKBACK * scale, 0.3)
 				: StandCombat.away(p.position(), le, 0.25, 0.05);
 		StandCombat.hit(p, le, dmg, knock);
@@ -314,6 +315,34 @@ public final class StarPlatinum {
 		}
 		if (down != null && p.level().getGameTime() - down < StandConfig.HOLD_THRESHOLD) {
 			smash(p);
+		}
+	}
+
+	/** v0.18.2 Tusk Act 4: R down / up (true: it was a tap) / the per-tick half of its tap-or-hold and barrage. */
+	static void rDown(ServerPlayer p) {
+		if (!Stands.state(p).rushing) {
+			R_DOWN.put(p.getUUID(), p.level().getGameTime());
+		}
+	}
+
+	static boolean rUp(ServerPlayer p) {
+		Long down = R_DOWN.remove(p.getUUID());
+		if (Stands.state(p).rushing) {
+			stopBarrage(p);
+			return false;
+		}
+		return down != null && p.level().getGameTime() - down < StandConfig.HOLD_THRESHOLD;
+	}
+
+	static void tickR(ServerPlayer p, long now) {
+		Long down = R_DOWN.get(p.getUUID());
+		if (down != null && now - down >= StandConfig.HOLD_THRESHOLD && !Stands.state(p).rushing) {
+			R_DOWN.remove(p.getUUID());
+			startBarrage(p);
+		}
+		StandState s = Stands.state(p);
+		if (s.rushing) {
+			tickBarrage(p, s, now);
 		}
 	}
 
@@ -389,7 +418,7 @@ public final class StarPlatinum {
 	}
 
 	/** Cuts the ORA ORA ORA short for the Stand users who hear it (the barrage ended before the clip did). */
-	private static void stopBarrageSound(ServerPlayer p) {
+	static void stopBarrageSound(ServerPlayer p) {
 		var packet = new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(
 				StandSounds.of(Stands.type(p), StandSounds.ORA_BARRAGE).getLocation(),
 				net.minecraft.sounds.SoundSource.PLAYERS);

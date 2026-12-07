@@ -1,0 +1,31 @@
+package com.projecthero.mod.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import com.projecthero.mod.stand.TuskBody;
+
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+
+/** v0.18.2 Tusk: a mob in reach of a crawling Tusk user's legs or head can hit them (its check reads the small box's corners). */
+@Mixin(Mob.class)
+public abstract class TuskBodyMeleeMixin {
+	@Shadow
+	protected abstract AABB getAttackBoundingBox();
+
+	@Inject(method = "isWithinMeleeAttackRange", at = @At("RETURN"), cancellable = true)
+	private void projecthero$tuskBody(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
+		if (!cir.getReturnValueZ() && target instanceof Player p && TuskBody.lies(p)) {
+			AABB a = getAttackBoundingBox();
+			if (TuskBody.touches(p, a.minX, a.minY, a.minZ, a.maxX, a.maxY, a.maxZ, 0, 0)) {
+				cir.setReturnValue(true);
+			}
+		}
+	}
+}

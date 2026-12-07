@@ -3355,7 +3355,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.warden.heartbeat",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3364,7 +3365,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.player.attack.strong",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3372,8 +3374,7 @@
     "subtitle": "subtitles.projecthero.stand.the_world.muda",
     "sounds": [
       {
-        "name": "minecraft:entity.player.attack.sweep",
-        "type": "event"
+        "name": "projecthero:stand/the_world/muda"
       }
     ]
   },
@@ -3391,7 +3392,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.player.attack.knockback",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3400,7 +3402,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.item_frame.add_item",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3409,7 +3412,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.player.attack.knockback",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3418,7 +3422,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.goat.long_jump",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3427,7 +3432,8 @@
     "sounds": [
       {
         "name": "minecraft:block.beacon.ambient",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3436,7 +3442,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.generic.explode",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3454,7 +3461,8 @@
     "sounds": [
       {
         "name": "minecraft:block.beacon.deactivate",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3471,7 +3479,8 @@
     "sounds": [
       {
         "name": "minecraft:item.shield.block",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3480,7 +3489,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.item.pickup",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3489,7 +3499,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.player.attack.knockback",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3498,7 +3509,8 @@
     "sounds": [
       {
         "name": "minecraft:item.trident.throw",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3507,7 +3519,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.iron_golem.damage",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -3516,7 +3529,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.enderman.teleport",
-        "type": "event"
+        "type": "event",
+        "volume": 1.7
       }
     ]
   },
@@ -5205,6 +5219,15 @@
         "name": "minecraft:music/game/end/boss",
         "pitch": 0.8,
         "volume": 1,
+        "stream": true
+      }
+    ]
+  },
+  "stand.tusk.ora_barrage": {
+    "subtitle": "subtitles.projecthero.stand.ora_barrage",
+    "sounds": [
+      {
+        "name": "projecthero:stand/tusk/ora_barrage",
         "stream": true
       }
     ]

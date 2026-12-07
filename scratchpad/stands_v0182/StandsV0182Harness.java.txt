@@ -47,6 +47,7 @@ public final class StandsV0182Harness {
 	private static int waitTicks;
 	private static int inWorldTicks;
 	private static int t0 = -1;
+	private static boolean heard;
 	private static final Map<Integer, Runnable> AT = new HashMap<>();
 	private static String recording;
 	private static int recFrame;
@@ -77,6 +78,16 @@ public final class StandsV0182Harness {
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(StandsV0182Harness::tick);
 		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(StandsV0182Harness::drawShow);
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (!heard && mc.getOverlay() == null) {
+				heard = true;
+				mc.getSoundManager().addListener((s, e, r) -> {
+					if (s.getLocation().getPath().startsWith("stand.")) {
+						System.out.println("[HARNESS] plays " + s.getLocation() + " vol=" + s.getVolume());
+					}
+				});
+			}
+		});
 		ServerTickEvents.END_SERVER_TICK.register(StandsV0182Harness::serverLog);
 		Thread wd = new Thread(() -> {
 			try {
@@ -264,6 +275,7 @@ public final class StandsV0182Harness {
 		StandState n = Stands.state(p).copy();
 		n.abilityReadyAt.clear();
 		n.stamina = 100f;
+		n.nails = 10;
 		n.regenSlowUntil = 0L;
 		n.animId = 0;
 		p.setAttached(ModAttachments.STAND_STATE, n);
@@ -369,9 +381,33 @@ public final class StandsV0182Harness {
 			Stands.grant(p, type);
 			StandState n = Stands.state(p).copy();
 			n.tuskXp = xp;
+			n.tuskAct = com.projecthero.mod.stand.Tusk.unlocked(xp);
+			n.tuskVersion = 2;
+			n.nails = 10;
 			p.setAttached(ModAttachments.STAND_STATE, n);
 			mc.execute(() -> mc.gui.setTitle(net.minecraft.network.chat.Component.empty()));
 		}));
+	}
+
+	private static void horse(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			var h = EntityType.HORSE.create(p.serverLevel());
+			h.setTamed(true);
+			h.equipSaddle(new ItemStack(net.minecraft.world.item.Items.SADDLE), null);
+			h.setNoAi(true);
+			h.moveTo(base.x, base.y, base.z, 0f, 0f);
+			p.serverLevel().addFreshEntity(h);
+			p.startRiding(h, true);
+		}));
+	}
+
+	private static void floor(ServerPlayer p, int len) {
+		BlockPos b = BlockPos.containing(base);
+		for (int dz = -3; dz <= len; dz++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				p.serverLevel().setBlockAndUpdate(b.offset(dx, -1, dz), Blocks.SMOOTH_STONE.defaultBlockState());
+			}
+		}
 	}
 
 	private static void wall(ServerPlayer p, Vec3 at, int w, int h) {
@@ -635,68 +671,217 @@ public final class StandsV0182Harness {
 			hold(x, t + 110, 2);
 			t += 170;
 		}
-		if (want("tusk_nails")) {
-			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-4, 2.0, -0.5), new Vec3(0, 0.8, 4), false, true, -4f,
-					p -> zombie(p, base.add(0, 0, 7), 300, false));
-			at(t + 10, StandClient::pressH);
-			at(t + 11, StandClient::pressH);
-			record(t + 14, "tusk_nails", 60);
-			hold(r, t + 18, 2);
-			hold(r, t + 26, 2);
-			shiftPress(r, t + 38, 2);
-			t += 80;
+		// ------------------------------------------------ round 3: an Act at a time
+		int[] xps = { 0, 0, 300, 1000, 2500 };
+		for (int a = 1; a <= 4; a++) {
+			int act = a;
+			String n = "r3_a" + a + "_";
+			as(mc, t, StandType.TUSK, xps[a]);
+			t += 30;
+			double up = a == 4 ? 1.3 : 0.6;
+			if (want(n + "shot")) { // third person, close on the hand: two shots, then the volley
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.6, up + 0.7, 1.2), new Vec3(0, up, 1.3), false, true, a == 4 ? 2f : -6f,
+						p -> zombie(p, base.add(0, 0, 7), 190, false));
+				record(t + 14, n + "shot", 70);
+				hold(r, t + 20, 2);
+				hold(r, t + 34, 2);
+				shiftPress(r, t + 50, 2);
+				t += 92;
+			}
+			if (want(n + "wide")) { // the volley from further back, where it goes
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 3.6, 1), new Vec3(0, 1, 6), false, true, a == 4 ? 2f : -6f,
+						p -> zombie(p, base.add(act == 1 ? 0 : 2.5, 0, 10), 190, false));
+				record(t + 14, n + "wide", 80);
+				turn(mc, t + 12, act == 1 ? 0f : -10f, act == 4 ? 2f : -6f);
+				hold(r, t + 18, 2);
+				shiftPress(r, t + 32, 2);
+				shiftPress(g, t + 56, 2);
+				t += 100;
+			}
+			if (want(n + "fp")) {
+				scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, a == 4 ? 4f : -6f, p -> zombie(p, base.add(0, 0, 7), 190, false));
+				record(t + 14, n + "fp", 90);
+				hold(r, t + 20, 2);
+				hold(r, t + 34, 2);
+				shiftPress(r, t + 50, 2);
+				shiftPress(g, t + 78, 2);
+				t += 110;
+			}
+			if (want(n + "slash")) { // G, then Shift+G
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-4, 2.0, 1.2), new Vec3(0, 1.0, 1.8), false, true, a == 4 ? 4f : -14f,
+						p -> zombie(p, base.add(0, 0, act == 4 ? 2.6 : 1.9), 190, false));
+				record(t + 14, n + "slash", 110);
+				hold(g, t + 20, 2);
+				shiftPress(g, t + 60, 2);
+				t += 132;
+			}
+			if (want(n + "glide")) {
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-3.4, 1.5, 1.4), new Vec3(0, 0.6, 0.6), true, true, a == 4 ? 2f : -4f, p -> {
+					floor(p, 40);
+					zombie(p, base.add(0, 0, 34), 190, false);
+				});
+				record(t + 14, n + "glide", 80);
+				hold(x, t + 20, 56);
+				hold(r, t + 44, 2);
+				hold(r, t + 54, 2);
+				hold(x, t + 84, 2);
+				t += 106;
+			}
+			if (a >= 2 && want(n + "return")) { // two misses, then Z
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 3.8, 0), new Vec3(0, 1, 6), false, true, 0f, p -> {
+					zombie(p, base.add(0, 0, 8), 190, false);
+					wall(p, base.add(0, 0, 16), 8, 6);
+				});
+				record(t + 14, n + "return", 80);
+				turn(mc, t + 14, 25f, -5f);
+				hold(r, t + 18, 2);
+				turn(mc, t + 26, -25f, -5f);
+				hold(r, t + 30, 2);
+				turn(mc, t + 40, 0f, act == 4 ? 3f : -5f);
+				hold(z, t + 52, 2);
+				t += 100;
+			}
+			if (a >= 3 && want(n + "upper")) {
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 3.4, 2), new Vec3(0, 1.4, 4.5), false, true, a == 4 ? 4f : -5f,
+						p -> zombie(p, base.add(0, 0, 8), 190, false));
+				record(t + 14, n + "upper", 80);
+				hold(c, t + 20, 2);
+				t += 100;
+			}
+			if (a >= 3 && want(n + "travel")) {
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-9, 6, 4), new Vec3(0, 1, 7), false, true, 0f, p -> wall(p, base.add(0, 0, 4), 2, 3));
+				record(t + 14, n + "travel", 40);
+				shiftPress(x, t + 18, 2);
+				t += 60;
+			}
+			if (want(n + "stars")) { // stills: bare, armoured; then first person
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.5, up + 0.6, 0.9), new Vec3(0, up, 0.1), true, true, 0f, null);
+				at(t + 8, () -> mc.options.hideGui = true);
+				record(t + 24, n + "stars", 2);
+				at(t + 28, () -> server(mc, p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE))));
+				record(t + 36, n + "starsarmour", 2);
+				at(t + 40, StandClient::pressH);
+				record(t + 56, n + "starsaway", 2);
+				at(t + 60, StandClient::pressH);
+				at(t + 61, () -> {
+					camPos = null;
+					followOff = null;
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+				});
+				record(t + 76, n + "starsfp", 2);
+				at(t + 80, () -> {
+					mc.options.hideGui = false;
+					server(mc, p -> p.getInventory().clearContent());
+				});
+				t += 84;
+			}
+			if (a < 4 && want(n + "evolve")) { // the XP runs out and Tusk evolves
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-3.2, 1.6, 3.4), new Vec3(-0.3, a == 3 ? 1.1 : 0.7, 0), false, true, 0f, null);
+				record(t + 14, n + "evolve", a == 3 ? 150 : 80);
+				at(t + 20, () -> server(mc, p -> com.projecthero.mod.stand.Tusk.gainXp(p, xps[act + 1])));
+				hold(mc.options.keyUp, t + 126, a == 3 ? 34 : 1);
+				t += a == 3 ? 176 : 106;
+				as(mc, t, StandType.TUSK, xps[a]);
+				t += 30;
+			}
+			if (want(n + "hud")) {
+				scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, 0f, null);
+				at(t + 10, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true);
+				record(t + 14, n + "hud", 2);
+				at(t + 18, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
+				at(t + 20, () -> mc.setScreen(new com.projecthero.mod.client.stand.StandMenuScreen()));
+				record(t + 26, n + "menu", 2);
+				at(t + 30, () -> mc.screen.mouseScrolled(mc.getWindow().getGuiScaledWidth() / 2.0 + 60, 100, 0, -60));
+				record(t + 50, n + "menuend", 2);
+				at(t + 54, () -> mc.setScreen(null));
+				t += 60;
+			}
 		}
-		as(mc, t, StandType.TUSK, 420);
-		t += 30;
-		if (want("tusk_golden")) {
-			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-6, 4.5, 0), new Vec3(0, 0.5, 6), false, true, -2f,
-					p -> zombie(p, base.add(0, 0, 9), 300, true));
-			record(t + 14, "tusk_golden", 110);
-			hold(g, t + 18, 2);
-			t += 130;
+		if (want("r3_fists")) { // Act 4: left click, then the barrage
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-5.5, 2.4, 1.2), new Vec3(0, 1.4, 1.2), false, true, 6f, p -> zombie(p, base.add(0, 0, 2.6), 190, false));
+			record(t + 14, "r3_fists", 100);
+			hold(r, t + 20, 50);
+			click(t + 90);
+			t += 122;
 		}
-		if (want("tusk_wormhole")) {
-			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 5, 2), new Vec3(0, 1, 7), false, true, -4f, p -> {
-				wall(p, base.add(0, 0, 4), 2, 3);
-				zombie(p, base.add(0, 0, 9), 300, false);
+		if (want("r3_giant")) { // the Act 4 model, close up from all sides
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0, 1, 5), new Vec3(0, 1, 0), false, false, 0f, p -> p.teleportTo(base.x, base.y, base.z + 14));
+			at(t + 8, () -> {
+				mc.options.hideGui = true;
+				show = new double[][] { { 4, 0, 1.5, 0, 0, 0 } };
 			});
-			record(t + 14, "tusk_wormhole", 50);
-			hold(z, t + 18, 2);
-			t += 70;
+			for (int k = 0; k < 120; k++) {
+				double a = k / 120.0 * Math.PI * 2;
+				at(t + 10 + k, () -> {
+					camPos = base.add(Math.sin(a) * 4.2, 2.0, Math.cos(a) * 4.2);
+					camLook = base.add(0, 1.5, 0);
+				});
+			}
+			record(t + 11, "r3_giant", 118);
+			at(t + 134, () -> {
+				show = new double[][] {};
+				mc.options.hideGui = false;
+			});
+			t += 138;
 		}
-		if (want("tusk_travel")) {
-			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-8, 5, 4), new Vec3(0, 1, 6), false, true, 0f,
-					p -> wall(p, base.add(0, 0, 4), 2, 3));
-			record(t + 14, "tusk_travel", 50);
-			shiftPress(x, t + 18, 2);
-			t += 70;
+		if (want("r3_sound")) { // every Stand sound really decodes and plays
+			at(t, () -> {
+				for (String id : new String[] { "stand.the_world.time_stop", "stand.the_world.muda_barrage", "stand.the_world.muda", "stand.tusk.ora_barrage", "stand.star_platinum.ora_barrage" }) {
+					var snd = mc.getSoundManager().getSoundEvent(com.projecthero.mod.ProjectHeroMod.id(id)).getSound(net.minecraft.util.RandomSource.create());
+					try (var in = new net.minecraft.client.sounds.JOrbisAudioStream(mc.getResourceManager().open(snd.getPath()))) {
+						System.out.println("[HARNESS] sound ok " + id + " bytes=" + in.readAll().remaining());
+					} catch (Exception e) {
+						System.out.println("[HARNESS] sound BAD " + id + " " + e);
+					}
+				}
+			});
+			t += 10;
 		}
-		as(mc, t, StandType.TUSK, 900);
+		if (want("r3_spin")) { // Golden Spin from the saddle
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-8, 4, 2), new Vec3(0, 1.8, 5), false, true, 6f, p -> zombie(p, base.add(0, 0, 10), 190, false));
+			horse(mc, t + 8);
+			record(t + 14, "r3_spin", 190);
+			shiftPress(z, t + 26, 2);
+			at(t + 206, () -> server(mc, p -> p.stopRiding()));
+			t += 212;
+		}
+		if (want("r3_saddle")) {
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.6, 2.6, 1.8), new Vec3(0, 1.9, 0.8), false, true, 8f, p -> zombie(p, base.add(0, 0, 8), 190, false));
+			horse(mc, t + 8);
+			record(t + 14, "r3_saddle", 60);
+			hold(r, t + 24, 2);
+			shiftPress(r, t + 40, 2);
+			at(t + 78, () -> server(mc, p -> p.stopRiding()));
+			t += 84;
+		}
+		as(mc, t, StandType.TUSK, 0);
 		t += 30;
-		if (want("tusk_horse")) {
-			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-7, 4, 0), new Vec3(0, 1.5, 6), false, true, 2f,
-					p -> zombie(p, base.add(0, 0, 10), 300, false));
-			hold(v, t + 12, 2); // whistle for Slow Dancer
-			at(t + 20, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.horse.AbstractHorse.class,
-					p.getBoundingBox().inflate(6)).stream().findFirst().ifPresent(h -> {
-						h.teleportTo(base.x, base.y, base.z);
-						h.setYRot(0f);
-						p.startRiding(h, true);
-					})));
-			record(t + 16, "tusk_horse", 120);
-			hold(c, t + 40, 2); // Act 4: Infinite Rotation (C)
-			hold(mc.options.keyUp, t + 70, 40);
-			t += 145;
+		if (want("r3_box")) { // F3+B: lying, turned, and in a one-block tunnel
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.6, 1.6, 0.9), new Vec3(0, 0.4, 0), true, true, 0f, null);
+			at(t + 8, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(true));
+			record(t + 16, "r3_box", 2);
+			turn(mc, t + 20, 50f, 0f);
+			hold(mc.options.keyUp, t + 21, 20);
+			record(t + 46, "r3_boxturned", 2);
+			at(t + 52, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(false));
+			t += 56;
 		}
-		if (want("tusk_hud")) {
-			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, 0f, null);
-			at(t + 10, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true);
-			record(t + 14, "tusk_hud", 2);
-			at(t + 18, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
-			at(t + 20, () -> mc.setScreen(new com.projecthero.mod.client.stand.StandMenuScreen()));
-			record(t + 26, "tusk_menu", 2);
-			at(t + 30, () -> mc.setScreen(null));
-			t += 36;
+		if (want("r3_tunnel")) {
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-5, 3.5, 1), new Vec3(0, 0.5, 3), false, true, 0f, p -> {
+				BlockPos b = BlockPos.containing(base);
+				for (int dz = 2; dz <= 4; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						p.serverLevel().setBlockAndUpdate(b.offset(dx, 1, dz), Blocks.GLASS.defaultBlockState());
+						if (dx != 0) {
+							p.serverLevel().setBlockAndUpdate(b.offset(dx, 0, dz), Blocks.GLASS.defaultBlockState());
+						}
+					}
+				}
+			});
+			record(t + 14, "r3_tunnel", 90);
+			hold(mc.options.keyUp, t + 18, 84);
+			hold(mc.options.keySprint, t + 18, 84);
+			t += 110;
 		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);

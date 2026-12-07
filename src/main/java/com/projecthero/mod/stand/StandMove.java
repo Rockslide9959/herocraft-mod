@@ -47,12 +47,14 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 	// v0.18.2: Tusk
 	public static final String NAIL_SHOT = "nail_shot";
 	public static final String NAIL_VOLLEY = "nail_volley";
-	public static final String GOLDEN_RECTANGLE = "golden_rectangle";
-	public static final String HOLE_HUNT = "hole_hunt";
+	public static final String NAIL_SLASH = "nail_slash";
+	public static final String FOCUSED_NAIL = "focused_nail";
+	public static final String WORMHOLE_NAILS = "wormhole_nails";
+	public static final String WORMHOLE_UPPERCUT = "wormhole_uppercut";
 	public static final String TUSK_LEAP = "tusk_leap";
+	public static final String NAIL_GLIDE = "nail_glide";
 	public static final String WORMHOLE_TRAVEL = "wormhole_travel";
-	public static final String WORMHOLE_SHOT = "wormhole_shot";
-	public static final String INFINITE_ROTATION = "infinite_rotation";
+	public static final String TUSK_GOLDEN_SPIN = "tusk_golden_spin";
 	public static final String SLOW_DANCER = "slow_dancer";
 	public static final String HERBAL_TEA = "herbal_tea";
 	// v0.18.2: Mandom
@@ -93,18 +95,37 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 			new StandMove(UPPERCUT, 6, false, StandConfig.UPPERCUT_COOLDOWN, StandConfig.UPPERCUT_COST, false, "muda_kick"),
 			new StandMove(KNIFE_RING, 6, true, TheWorld.RING_COOLDOWN, TheWorld.RING_COST, false));
 
-	/** v0.18.2: Tusk. Infinite Rotation is on C, not Shift+Z: Shift is the dismount key, and Act 4 only works on horseback. */
-	public static final List<StandMove> TUSK = List.of(
-			new StandMove(NAIL_SHOT, 1, false, Tusk.NAIL_COOLDOWN, 0f, false),
-			new StandMove(NAIL_VOLLEY, 1, true, Tusk.VOLLEY_COOLDOWN, Tusk.VOLLEY_COST, false),
-			new StandMove(GOLDEN_RECTANGLE, 2, false, Tusk.GOLDEN_COOLDOWN, Tusk.GOLDEN_COST, false),
-			new StandMove(HOLE_HUNT, 2, true, Tusk.HUNT_COOLDOWN, Tusk.HUNT_COST, false),
-			new StandMove(TUSK_LEAP, 3, false, Tusk.LEAP_COOLDOWN, Tusk.LEAP_COST, false),
-			new StandMove(WORMHOLE_TRAVEL, 3, true, Tusk.TRAVEL_COOLDOWN, Tusk.TRAVEL_COST, false),
-			new StandMove(WORMHOLE_SHOT, 4, false, Tusk.WORMHOLE_COOLDOWN, Tusk.WORMHOLE_COST, false),
-			new StandMove(INFINITE_ROTATION, 6, false, Tusk.INFINITE_COOLDOWN, Tusk.INFINITE_COST, false),
-			new StandMove(SLOW_DANCER, 5, false, Tusk.HORSE_COOLDOWN, 0f, false),
-			new StandMove(HERBAL_TEA, 5, true, Tusk.TEA_COOLDOWN, Tusk.TEA_COST, false));
+	/** v0.18.2 Tusk round 3: one moveset per Act (Acts 1-4 at index 0-3); the label carries the Act where the move changes with it. */
+	public static final List<List<StandMove>> TUSK_ACTS = List.of(tusk(1), tusk(2), tusk(3), tusk(4));
+
+	private static List<StandMove> tusk(int a) {
+		List<StandMove> m = new java.util.ArrayList<>();
+		String n = "_a" + a;
+		m.add(new StandMove(NAIL_SHOT, 1, false, TuskMoves.NAIL_COOLDOWN[a], 0f, false, NAIL_SHOT + n));
+		if (a >= 4) {
+			m.add(new StandMove(ORA_BARRAGE, 1, false, StandConfig.BARRAGE_COOLDOWN, StandConfig.BARRAGE_STAMINA_PER_SECOND, true, "tusk_barrage"));
+		}
+		m.add(new StandMove(NAIL_VOLLEY, 1, true, TuskMoves.VOLLEY_COOLDOWN[a], TuskMoves.VOLLEY_COST, false, NAIL_VOLLEY + n));
+		m.add(new StandMove(NAIL_SLASH, 2, false, TuskMoves.SLASH_COOLDOWN[a], TuskMoves.SLASH_COST, false, NAIL_SLASH + n));
+		m.add(new StandMove(FOCUSED_NAIL, 2, true, TuskMoves.FOCUS_COOLDOWN[a], TuskMoves.FOCUS_COST, false, FOCUSED_NAIL + n));
+		m.add(new StandMove(TUSK_LEAP, 3, false, Tusk.LEAP_COOLDOWN, Tusk.LEAP_COST, false));
+		m.add(new StandMove(NAIL_GLIDE, 3, false, Tusk.GLIDE_COOLDOWN, Tusk.GLIDE_COST[a], true, NAIL_GLIDE + n));
+		if (a >= 3) {
+			m.add(new StandMove(WORMHOLE_TRAVEL, 3, true, TuskMoves.TRAVEL_COOLDOWN[a], TuskMoves.TRAVEL_COST, false, WORMHOLE_TRAVEL + n));
+		}
+		if (a >= 2) {
+			m.add(new StandMove(WORMHOLE_NAILS, 4, false, TuskMoves.RETURN_COOLDOWN[a], TuskMoves.RETURN_COST, false, WORMHOLE_NAILS + n));
+		}
+		if (a >= 4) {
+			m.add(new StandMove(TUSK_GOLDEN_SPIN, 4, true, TuskMoves.SPIN_COOLDOWN, TuskMoves.SPIN_COST, false));
+		}
+		m.add(new StandMove(SLOW_DANCER, 5, false, Tusk.HORSE_COOLDOWN, 0f, false));
+		m.add(new StandMove(HERBAL_TEA, 5, true, Tusk.TEA_COOLDOWN, Tusk.TEA_COST, false));
+		if (a >= 3) {
+			m.add(new StandMove(WORMHOLE_UPPERCUT, 6, false, TuskMoves.UPPERCUT_COOLDOWN[a], TuskMoves.UPPERCUT_COST, false, WORMHOLE_UPPERCUT + n));
+		}
+		return List.copyOf(m);
+	}
 
 	/** v0.18.2: Mandom -- Ringo's revolver, the sidestep and the rewind (no Z / C moves). */
 	public static final List<StandMove> MANDOM = List.of(

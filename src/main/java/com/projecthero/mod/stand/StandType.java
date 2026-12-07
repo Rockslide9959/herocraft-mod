@@ -25,7 +25,9 @@ public record StandType(String id, String power, String speed, String range, Str
 			ProjectHeroMod.id("textures/entity/stand/the_world.png"), 0xE8B923, StandMove.THE_WORLD_MOVES));
 	/** v0.18.2: Johnny's Stand, Acts 1-4 (the card shows the current Act's grades, {@link Tusk#stats}); the skin is per Act. */
 	public static final StandType TUSK = register(new StandType("tusk", "E", "E", "E", "B", "E", "A",
-			ProjectHeroMod.id("textures/entity/stand/tusk_act1.png"), 0xFF7FC8, StandMove.TUSK));
+			ProjectHeroMod.id("textures/entity/stand/tusk_act1.png"), 0xFF7FC8, StandMove.TUSK_ACTS.get(3)));
+	/** Tusk as each Act shows it (its own moveset), for the HUD, menu and Guidebook only -- not registered, never compared with {@link #TUSK}. */
+	private static final List<StandType> TUSK_VIEWS = StandMove.TUSK_ACTS.stream().map(TUSK::with).toList();
 	/** v0.18.2: Ringo's Stand (jojowiki: None/A/None/E/None/C) -- no fighting body, a bracelet on the wrist. */
 	public static final StandType MANDOM = register(new StandType("mandom", "None", "A", "None", "E", "None", "C",
 			ProjectHeroMod.id("textures/entity/stand/mandom.png"), 0x7FD8E6, StandMove.MANDOM));
@@ -50,10 +52,24 @@ public record StandType(String id, String power, String speed, String range, Str
 		return this == STAR_PLATINUM || this == THE_WORLD;
 	}
 
-	/** v0.18.2: the move with this cooldown key and slot / shift ({@link #move(int, boolean)} returns the first, the tap). */
+	private StandType with(List<StandMove> m) {
+		return new StandType(id, power, speed, range, stamina, precision, potential, texture, colour, m);
+	}
+
+	/** v0.18.2: this Stand with the moves its user has right now (Tusk: the current Act's). For display and cooldown lookups. */
+	public StandType shown(com.projecthero.mod.stand.data.StandState s) {
+		return this == TUSK && s != null ? tuskAct(s.tuskAct) : this;
+	}
+
+	public static StandType tuskAct(int act) {
+		return TUSK_VIEWS.get(Math.max(1, Math.min(4, act)) - 1);
+	}
+
+	/** v0.18.2: the key's second plain move, the one you hold ({@link #move(int, boolean)} returns the first, the tap), or null. */
 	public StandMove holdMove(int slot) {
+		StandMove tap = move(slot, false);
 		for (StandMove m : moves) {
-			if (m.slot() == slot && !m.shift() && m.held() && slot == 1) {
+			if (m.slot() == slot && !m.shift() && m.held() && m != tap) {
 				return m;
 			}
 		}

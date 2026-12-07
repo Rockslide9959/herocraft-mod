@@ -46,6 +46,11 @@ public final class StandCombat {
 	 * recent hit's invulnerability window on mobs. In a time stop it is queued. True if it landed (or was queued).
 	 */
 	public static boolean hit(ServerPlayer owner, LivingEntity target, float damage, Vec3 knock) {
+		return hit(owner, target, damage, knock, null);
+	}
+
+	/** v0.18.2: the same, with its own damage source (Tusk's focused nail goes round a shield); null: a player attack. */
+	public static boolean hit(ServerPlayer owner, LivingEntity target, float damage, Vec3 knock, DamageSource source) {
 		if (!isTarget(owner, target)) {
 			return false;
 		}
@@ -63,7 +68,7 @@ public final class StandCombat {
 		boolean landed;
 		STAND_HIT.set(true);
 		try {
-			DamageSource src = owner.level().damageSources().playerAttack(owner);
+			DamageSource src = source != null ? source : owner.level().damageSources().playerAttack(owner);
 			landed = AbilityHelpers.hurtBurst(owner, target, src, Math.max(0.5f, dmg));
 		} finally {
 			STAND_HIT.set(false);

@@ -28,11 +28,22 @@ public final class StandClient {
 			if (entityRenderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
 				helper.register(new MandomLayer(pr));
 				helper.register(new TuskTea(pr));
+				helper.register(new TuskHand(pr)); // round 3: the shooting hand and the stars
 			}
 		});
 		// (after every entity is on screen: thinned out in third person, it must not hide the user it stands behind)
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StandRender::render);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StandFx::render);
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(TuskFx::render);
+		// v0.18.2 Nail Glide: his own client carries him where he looks (a player's movement is the client's)
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(client -> {
+			LocalPlayer p = client.player;
+			if (p != null && !client.isPaused() && com.projecthero.mod.stand.Tusk.look(p).gliding() && !p.isPassenger() && !TimeStopClient.localFrozen()) {
+				double v = com.projecthero.mod.stand.Tusk.GLIDE_SPEED[Math.max(1, Math.min(4, com.projecthero.mod.stand.Tusk.look(p).act()))] / 20.0;
+				float r = p.getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
+				p.setDeltaMovement(-net.minecraft.util.Mth.sin(r) * v, p.getDeltaMovement().y, net.minecraft.util.Mth.cos(r) * v);
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.stand.network.StandFxPayload.TYPE,
 				(payload, context) -> StandFx.receive(payload));
 		WorldRenderEvents.END.register(TimeStopClient::render);
@@ -56,6 +67,9 @@ public final class StandClient {
 			StandRender.reset();
 			StandFx.reset();
 			StandSwing.reset();
+			TuskHand.reset();
+			StandProjectileRenderers.reset();
+			SmallStandRender.reset();
 		});
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.stand.entity.StandEntities.BALL_BEARING,
 				BallBearingRenderer::new);

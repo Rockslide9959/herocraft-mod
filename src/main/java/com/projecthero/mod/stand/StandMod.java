@@ -119,6 +119,9 @@ public final class StandMod {
 			return true;
 		}
 		Stands.markCombat(p);
+		if (Tusk.rooted(p) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return false; // v0.18.2 Tusk: an evolution scene, or under the ground on the way to an Uppercut
+		}
 		if (!Stands.summoned(p) || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}

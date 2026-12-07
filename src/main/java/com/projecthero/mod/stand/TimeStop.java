@@ -58,6 +58,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@link Mobility#FREE} -- other Star Platinum users: they move and fight as if time ran for them. Their hits on frozen
  *       creatures are queued like the caster's (without the caster's +30%), their moves cost Stamina as usual, and what they
  *       throw or fire flies {@link #PROJECTILE_FREE_TICKS} ticks and then hangs, like the caster's throws.</li>
+ *       v0.18.2: The World users too, and Tusk Act 4 users for the first {@link #TUSK_GRACE} ticks of a stop.</li>
  *   <li>{@link Mobility#SPRINT} -- XLR8 and Speed Force speedsters: they move at most at a normal player's sprint speed
  *       ({@link #SPRINT_CAP}). Movement only: ability keys, attacks, item use and blocks are refused ({@link #actionsLocked}).</li>
  *   <li>{@link Mobility#WALK} -- the Super Speed mutation: the same, at walking speed ({@link #WALK_CAP}).</li>
@@ -68,6 +69,8 @@ import net.minecraft.world.phys.Vec3;
 public final class TimeStop {
 	/** A projectile the caster lets go of travels this many ticks before it stops in the air. */
 	public static final int PROJECTILE_FREE_TICKS = 3;
+	/** v0.18.2: a Tusk Act 4 user moves freely for this long in someone else's stop. */
+	public static final int TUSK_GRACE = 40;
 
 	/**
 	 * v0.18.2: how one Stand stops time. Star Platinum's runs on its Stamina (10 a second, up to 10 s) and flies; The World's is
@@ -133,6 +136,8 @@ public final class TimeStop {
 		/** The caster's flight before the stop (restored when time resumes). */
 		boolean hadMayfly, wasFlying;
 		float flySpeed = 0.05f;
+		/** v0.18.2: the game time it began. */
+		long start;
 		/** v0.18.2: the caster's {@link Profile}. */
 		Profile profile = STAR_PLATINUM;
 
@@ -257,6 +262,13 @@ public final class TimeStop {
 		}
 		if (Stands.isStandUser(p) && movesInStoppedTime(Stands.type(p))) {
 			return Mobility.FREE; // v0.18.2: The World users too
+		}
+		// v0.18.2: Tusk Act 4 spins on into the first two seconds of someone else's stopped time (canon: it reached Valentine anywhere)
+		if (Stands.isStandUser(p) && Stands.type(p) == StandType.TUSK && Stands.state(p).tuskAct >= 4) {
+			Stop s = stopAt(p);
+			if (s != null && p.level().getGameTime() - s.start < TUSK_GRACE) {
+				return Mobility.FREE;
+			}
 		}
 		if (com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p)
 				|| com.projecthero.mod.omnitrix.alien.Aliens.XLR8.id().equals(com.projecthero.mod.omnitrix.Omnitrix.active(p))) {
@@ -420,6 +432,7 @@ public final class TimeStop {
 				: w.ticks;
 		Stop stop = new Stop(caster.getUUID(), caster.getId(), level.dimension(), now + ticks, w.radius, caster.position());
 		stop.profile = w.profile;
+		stop.start = now;
 		var ab = caster.getAbilities();
 		stop.hadMayfly = ab.mayfly;
 		stop.wasFlying = ab.flying;
@@ -520,7 +533,7 @@ public final class TimeStop {
 		if (s.profile.flight()) {
 			grantFlight(caster); // (another power's tick may have taken it)
 		}
-		if (now % 5 == 0 && !mobileSig(server, s).equals(s.mobileSig)) {
+		if ((now % 5 == 0 || now - s.start == TUSK_GRACE) && !mobileSig(server, s).equals(s.mobileSig)) {
 			broadcast(server); // v0.17.4: someone became able (or unable) to move through the stop
 		}
 		if (now % 20 == 0) {
