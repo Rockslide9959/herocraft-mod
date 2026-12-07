@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "projecthero:block/crystal_lantern"
+    },
+    "hanging=true": {
+      "model": "projecthero:block/crystal_lantern_hanging"
+    }
+  }
+}

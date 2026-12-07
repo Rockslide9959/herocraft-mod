@@ -5220,40 +5220,23 @@
       }
     ]
   },
-  "stand.tusk.movere_crus_1": {
+  "stand.tusk.awakening": {
     "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_1"
+      { "name": "projecthero:stand/tusk/awakening", "stream": true }
     ]
   },
-  "stand.tusk.movere_crus_2": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+  "stand.tusk.hop": {
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_2"
+      "projecthero:stand/tusk/hop_1",
+      "projecthero:stand/tusk/hop_2"
     ]
   },
-  "stand.tusk.movere_crus_3": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+  "stand.tusk.bounce": {
     "sounds": [
-      "projecthero:stand/tusk/movere_crus_3"
-    ]
-  },
-  "stand.tusk.movere_crus_4": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_4"
-    ]
-  },
-  "stand.tusk.movere_crus_5": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_5"
-    ]
-  },
-  "stand.tusk.movere_crus_6": {
-    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
-    "sounds": [
-      "projecthero:stand/tusk/movere_crus_6"
+      "projecthero:stand/tusk/bounce_1",
+      "projecthero:stand/tusk/bounce_2",
+      "projecthero:stand/tusk/bounce_3"
     ]
   },
   "stand.tusk.ora_barrage": {
@@ -5512,6 +5495,93 @@
         "name": "minecraft:mob/ghast/scream1",
         "pitch": 0.7,
         "volume": 0.8
+      }
+    ]
+  },
+  "moonfolk_ambient": {
+    "subtitle": "subtitles.projecthero.moonfolk_ambient",
+    "sounds": [
+      {
+        "name": "projecthero:moon/hum1"
+      },
+      {
+        "name": "projecthero:moon/hum2"
+      },
+      {
+        "name": "projecthero:moon/hum3"
+      }
+    ]
+  },
+  "moonfolk_yes": {
+    "subtitle": "subtitles.projecthero.moonfolk_yes",
+    "sounds": [
+      {
+        "name": "projecthero:moon/yes1"
+      },
+      {
+        "name": "projecthero:moon/yes2"
+      }
+    ]
+  },
+  "moonfolk_no": {
+    "subtitle": "subtitles.projecthero.moonfolk_no",
+    "sounds": [
+      {
+        "name": "projecthero:moon/no1"
+      }
+    ]
+  },
+  "moonfolk_hurt": {
+    "subtitle": "subtitles.projecthero.moonfolk_hurt",
+    "sounds": [
+      {
+        "name": "projecthero:moon/hurt1"
+      },
+      {
+        "name": "projecthero:moon/hurt2"
+      }
+    ]
+  },
+  "moonfolk_death": {
+    "subtitle": "subtitles.projecthero.moonfolk_death",
+    "sounds": [
+      {
+        "name": "projecthero:moon/death"
+      }
+    ]
+  },
+  "moonfolk_cheer": {
+    "subtitle": "subtitles.projecthero.moonfolk_cheer",
+    "sounds": [
+      {
+        "name": "projecthero:moon/cheer1"
+      },
+      {
+        "name": "projecthero:moon/cheer2"
+      }
+    ]
+  },
+  "air_veil": {
+    "subtitle": "subtitles.projecthero.air_veil",
+    "sounds": [
+      {
+        "name": "projecthero:moon/veil"
+      }
+    ]
+  },
+  "bone_horn": {
+    "subtitle": "subtitles.projecthero.bone_horn",
+    "sounds": [
+      {
+        "name": "projecthero:moon/horn"
+      }
+    ]
+  },
+  "maw_rumble": {
+    "subtitle": "subtitles.projecthero.maw_rumble",
+    "sounds": [
+      {
+        "name": "projecthero:moon/rumble"
       }
     ]
   }

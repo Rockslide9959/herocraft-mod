@@ -221,7 +221,7 @@ function preview(file, W, H, views, line = 0.16) {
 			}
 		};
 		for (const bn of m.bones) for (const q of bn.quads) {
-			const mk = k => q.vs.map(v => { const r = rot(V.add(v.p, V.mul(v.n, k))), n = rot(v.n); return { s: [vw.x * SS + r[0] * S, vw.y * SS - r[1] * S, r[2] * S], uv: v.uv, l: Math.min(1, 0.45 + 0.6 * (Math.max(0, V.dot(n, V.norm([0.2, 1, -0.7]))) + Math.max(0, V.dot(n, V.norm([-0.2, 1, 0.7]))))) }; });
+			const mk = k => q.vs.map(v => { const r = rot(V.add(v.p, V.mul(v.n, k))), n = rot(V.norm(V.add(v.n, [0, vw.m.soft || 0, 0]))); return { s: [vw.x * SS + r[0] * S, vw.y * SS - r[1] * S, r[2] * S], uv: v.uv, l: Math.min(1, 0.45 + 0.6 * (Math.max(0, V.dot(n, V.norm([0.2, 1, -0.7]))) + Math.max(0, V.dot(n, V.norm([-0.2, 1, 0.7]))))) }; });
 			const a = mk(0); tri(a[0], a[1], a[2]); tri(a[0], a[2], a[3]);
 			if (q.line && line) { const b = mk(vw.line || line); tri(b[0], b[1], b[2], true); tri(b[0], b[2], b[3], true); }
 		}

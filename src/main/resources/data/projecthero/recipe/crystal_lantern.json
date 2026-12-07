@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "w",
+    "c",
+    "w"
+  ],
+  "key": {
+    "w": {
+      "item": "projecthero:moonwood_slab"
+    },
+    "c": {
+      "item": "projecthero:moon_crystal"
+    }
+  },
+  "result": {
+    "id": "projecthero:crystal_lantern",
+    "count": 1
+  }
+}

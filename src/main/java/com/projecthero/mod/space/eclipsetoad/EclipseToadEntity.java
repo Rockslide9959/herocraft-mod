@@ -15,6 +15,7 @@ import com.projecthero.mod.entity.BigHitboxes;
 import com.projecthero.mod.event.EventBossBar;
 import com.projecthero.mod.event.boss.BossTargets;
 import com.projecthero.mod.event.boss.BossThreat;
+import com.projecthero.mod.space.SpaceBlocks;
 import com.projecthero.mod.space.mob.HollowEntity;
 import com.projecthero.mod.space.mob.SpaceMobs;
 
@@ -963,7 +964,8 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 				continue;
 			}
 			CompoundTag tag = new CompoundTag();
-			tag.put("BlockState", NbtUtils.writeBlockState(s));
+			tag.put("BlockState", NbtUtils.writeBlockState(s.is(SpaceBlocks.SHADOW_ROCK) || s.is(SpaceBlocks.POLISHED_SHADOW_ROCK) || s.is(SpaceBlocks.SHADOW_ROCK_BRICKS)
+					? SpaceBlocks.MOON_ROCK.defaultBlockState() : s)); // the pale rock under the floor: the dark one reads as a hole
 			tag.putInt("Time", 1);
 			tag.putBoolean("DropItem", false);
 			tag.putBoolean("CancelDrop", true);

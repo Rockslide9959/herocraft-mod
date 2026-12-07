@@ -79,9 +79,11 @@ public final class StandSounds {
 	public static final SoundEvent TUSK_ACT = tusk("act_change");
 	/** The user's clip: Johnny's ORA ORA ORA, for Act 4's barrage and the Golden Spin beatdown. */
 	public static final SoundEvent TUSK_ORA_BARRAGE = tusk("ora_barrage");
-	/** The awakening scene: the user's clip in six pieces ({@code Tusk.AWAKEN_VOICE}). */
-	public static final SoundEvent[] TUSK_MOVERE = { tusk("movere_crus_1"), tusk("movere_crus_2"), tusk("movere_crus_3"), tusk("movere_crus_4"), tusk("movere_crus_5"),
-			tusk("movere_crus_6") };
+	/** The awakening scene's one track, made from the user's clip (scratchpad/stands_v0182/make_awakening_track.js); the client plays it. */
+	public static final SoundEvent TUSK_AWAKENING = tusk("awakening");
+	/** Act 1's soft taps in it: off the ground, and landing. */
+	public static final SoundEvent TUSK_HOP = tusk("hop");
+	public static final SoundEvent TUSK_BOUNCE = tusk("bounce");
 	public static final SoundEvent TUSK_LEAP = tusk("leap");
 	public static final SoundEvent TUSK_WHISTLE = tusk("whistle");
 

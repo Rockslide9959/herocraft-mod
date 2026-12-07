@@ -196,5 +196,6 @@ public final class EclipseToads {
 		}
 		p.giveExperiencePoints(EclipseToadConfig.stats().experience);
 		p.sendSystemMessage(Component.translatable("entity.projecthero.eclipse_toad.beaten").withStyle(ChatFormatting.GOLD));
+		com.projecthero.mod.space.village.MoonVillages.bossBeaten(java.util.List.of(p));
 	}
 }

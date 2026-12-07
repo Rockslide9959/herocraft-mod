@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "projecthero:block/moonwood_planks",
+    "top": "projecthero:block/moonwood_planks",
+    "side": "projecthero:block/moonwood_planks"
+  }
+}

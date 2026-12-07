@@ -1,4 +1,4 @@
-# Tusk (Johnny Joestar), Acts 1-4 -- design (v0.18.2, round 4)
+# Tusk (Johnny Joestar), Acts 1-4 -- design (v0.18.2, round 6)
 
 The user's rules: "i want to almost give each different act of tusk a different moveset aswell, players cant change what act theyre
 using, when they evolve to a new act then they stick with that act all the time and get the upgraded moveset, similar to how its
@@ -51,15 +51,18 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
   first and third person, everyone sees it (`ModAttachments.TUSK_LOOK`). The nail is drawn from the end of the rendered hand.
 - **The nails** (`TuskFx`) after the anime: flat pale-cyan spinning discs, electric-blue spiral streaks with a white core, star glints;
   gold joins in from Act 2 (golden spiral and rectangle), bigger with every Act. All drawn in code.
-- **Stars on the right arm** while Tusk is out, on the skin itself (`TuskStars`, a decal at equal depth), wide and slim, both views. Armour sleeves cover them. Stand users only.
+- **Act 1** (round 6) is after the anime, **one pink all over and red hearts** (the purple in the pictures is shadow: never paint it): big wide round head on a short plump body, gold star in a maroon burst, a wire to the tip of the gold cone nose, small cream eyes quartered in black
+  under thin drooping lids (bones `lidL/R` turn down to blink), one feeler per cheek hole (`scratchpad/stands_v0182/tusk_models/act1.js`).
+- **Stars on the right arm** (orange outline, warm yellow centre, about 70 small ones: dense on the hand, the last at mid-bicep; `scratchpad/stands_v0182/make_stars.js`) while Tusk is out, on the skin itself (`TuskStars`, a decal at equal depth), wide and slim, both views. Armour sleeves cover them. Stand users only.
 - **The Acts** are custom meshes: `assets/projecthero/stand_mesh/tusk_act1..4.mesh` + `textures/entity/stand/tusk_act1..4.png`, built by
   `node scratchpad/stands_v0182/tusk_models/build.js <previewDir> [act]` (edit the generator, never the output). Stand users only.
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
   each side of it, slim arms. Acts 1-3 are smooth meshes (the user tried half-blocky Acts 2-3 and went back).
   **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
-- **Sounds (the user's clips):** "chumimi" on every summon; the awakening uses the "movere crus" clip in six pieces (`movere_crus_1..6`, cut by
-  `scratchpad/stands_v0182/cut_movere.sh`, started at `Tusk.AWAKEN_VOICE`), plus a few quiet vanilla noises.
-- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 28.5 s, our own scene from the user's storyboard): plays once per player, the first time they get
+- **Sounds (the user's clips):** "chumimi" on every summon; the awakening plays one 29.1 s track (`awakening.ogg`, `TuskAwakeningMusic`; a skip fades it out in
+  half a second) made from the "movere crus" clip by `scratchpad/stands_v0182/make_awakening_track.js`: the clip's calm phrase carried on under the whispers, then its
+  own loud bars. Soft taps and boings on each hop and landing, plus a few quiet vanilla noises. The whispers and subtitles sit at `Tusk.AWAKEN_VOICE`.
+- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 29.1 s, our own scene from the user's storyboard): plays once per player, the first time they get
   Tusk and are lying on the ground. First person: the main hand aches and tears open, light pours out, Act 1 peeks, ducks, wriggles free and lands on the hand.
   Third person: it hops round him (shoulder, side, head), points at his feet, the toenails then the fingernails start one by one, and it cuts "movere crus" into
   the right forearm letter by letter. First person: it comes to his face, the last "chumimiii", and the words turn into the arm stars. Everything is a pure

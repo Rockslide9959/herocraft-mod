@@ -142,8 +142,9 @@ on a slowly veering wind, and a slowed elytra rush howls. No damage. Phase 3: `M
 | `martian_ruins` | Mars plains | 85 x 36 x 85, ground 16 (the arena floor is layer 2) | 36 / 14, ground levelled | `martian_ruins_temple`, `martian_ruins_vault` |
 | `crashed_ship` | icy moon, both biomes | 60 x 22 x 30, ground 9 | 30 / 12, set into the ground as it is (1 below the lowest corner) | `crashed_ship` |
 | `pirate_outpost` | space, the asteroid belt only (r 3490..3910) | 43 x 43 x 43 | 22 / 8, floats at Y 520..660 | `pirate_outpost`, `pirate_vault` |
+| `moon_village` (v0.18.2) | Moon, all four biomes, away from any Maw | built in code, no template: see `MOON_VILLAGE_REFERENCE.md` | 24 / 10 | `moon_village` |
 
-All four are in `#projecthero:space_structures` and the tier 3 Locator tag. `/locate structure projecthero:<id>` works from inside
+All five are in `#projecthero:space_structures` and the tier 3 Locator tag. `/locate structure projecthero:<id>` works from inside
 the matching dimension. Each template is rotated randomly round its centre column.
 
 ### Markers (the phase 3 contract)

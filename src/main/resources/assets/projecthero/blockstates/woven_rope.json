@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "projecthero:block/woven_rope"
+    },
+    "axis=z": {
+      "model": "projecthero:block/woven_rope",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "projecthero:block/woven_rope",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

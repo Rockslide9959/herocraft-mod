@@ -121,6 +121,11 @@ public final class SpaceHud {
 				value = Component.translatable("hud.projecthero.space.sealed").getString();
 				colour = 0x55FFFF;
 			}
+			case SHELTER -> {
+				frac = a.lungs();
+				value = Component.translatable("hud.projecthero.space.fresh_air").getString();
+				colour = 0x7CF0C0;
+			}
 			case SUIT_RESERVE -> {
 				frac = a.reserve() / SpaceLifeSupport.ERA_ONE_RESERVE;
 				value = Component.translatable("hud.projecthero.space.suit", clock(Math.round(a.reserve() / 20f))).getString();

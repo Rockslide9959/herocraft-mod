@@ -52,7 +52,9 @@ public final class SpaceOxygen {
 
 	/** What kept the player breathing this tick (the HUD's label). */
 	public enum Supply {
-		AIR, LUNGS, TANK, SUIT_RESERVE, SEALED
+		AIR, LUNGS, TANK, SUIT_RESERVE, SEALED,
+		/** v0.18.2: a Moon village's air. */
+		SHELTER
 	}
 
 	/**
@@ -139,7 +141,11 @@ public final class SpaceOxygen {
 	public static void tick(ServerPlayer p) {
 		Air old = get(p);
 		float thin = SpaceDimensions.airThinness(p.level().dimension(), p.getY());
-		if (thin <= 0f && old.lungs() >= 1f && old.reserve() >= SpaceLifeSupport.ERA_ONE_RESERVE && old.supply() == 0) {
+		boolean shelter = thin > 0f && com.projecthero.mod.space.village.MoonVillages.hasAir(p.serverLevel(), p.getX(), p.getY(), p.getZ());
+		if (shelter) {
+			thin = 0f; // v0.18.2: under a Moon village's Air Veil
+		}
+		if (!shelter && thin <= 0f && old.lungs() >= 1f && old.reserve() >= SpaceLifeSupport.ERA_ONE_RESERVE && old.supply() == 0) {
 			return; // the common case: nothing to do, nothing to sync
 		}
 		if (p.isCreative() || p.isSpectator()) {
@@ -158,7 +164,7 @@ public final class SpaceOxygen {
 			OxygenTankItem.setCharge(tank, charge - s.tankUse());
 			charge -= s.tankUse();
 		}
-		set(p, old, new Air(s.lungs(), s.reserve(), s.supply().ordinal(), thin, helmet && !tank.isEmpty() ? charge : -1));
+		set(p, old, new Air(s.lungs(), s.reserve(), (shelter ? Supply.SHELTER : s.supply()).ordinal(), thin, helmet && !tank.isEmpty() ? charge : -1));
 
 		if (s.lungs() <= 0f && s.supply() == Supply.LUNGS) {
 			suffocate(p);

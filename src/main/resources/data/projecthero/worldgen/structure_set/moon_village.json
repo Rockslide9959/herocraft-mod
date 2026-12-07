@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:moon_village",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 182071217,
+    "spacing": 24,
+    "separation": 10
+  }
+}

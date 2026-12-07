@@ -68,7 +68,7 @@ json(`${A}/models/item/moonbite.json`, {
 	],
 	display: {
 		thirdperson_righthand: { rotation: [0, -90, 0], translation: [0, 7, 1], scale: [0.95, 0.95, 0.95] }, thirdperson_lefthand: { rotation: [0, 90, 0], translation: [0, 7, 1], scale: [0.95, 0.95, 0.95] },
-		firstperson_righthand: { rotation: [0, -80, 12], translation: [1, 4, 0], scale: [0.6, 0.6, 0.6] }, firstperson_lefthand: { rotation: [0, 80, -12], translation: [1, 4, 0], scale: [0.6, 0.6, 0.6] },
+		firstperson_righthand: { rotation: [0, -80, 12], translation: [1.5, 2.5, 0], scale: [0.36, 0.36, 0.36] }, firstperson_lefthand: { rotation: [0, 80, -12], translation: [1.5, 2.5, 0], scale: [0.36, 0.36, 0.36] },
 		gui: { rotation: [18, -28, -42], translation: [-0.3, -0.3, 0], scale: [0.42, 0.42, 0.42] }, ground: { translation: [0, 3, 0], scale: [0.45, 0.45, 0.45] }, fixed: { rotation: [0, 180, 45], scale: [0.55, 0.55, 0.55] },
 	},
 });

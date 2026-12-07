@@ -127,7 +127,7 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 			});
 		}
 		if (tk == 40) {
-			mc.options.fov().set(75);
+			mc.options.fov().set(52);
 			mc.options.bobView().set(false);
 			mc.options.guiScale().set(2);
 			mc.options.particles().set(net.minecraft.client.ParticleStatus.ALL);
@@ -167,6 +167,13 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 				p.onUpdateAbilities();
 			});
 		}
+		if (tk % 40 == 0 && tk < 400) { // the random starting power's particles, whenever it arrives
+			server(p -> {
+				System.out.println("[HARNESS] powers " + com.projecthero.mod.hero.ExperimentalPowers.cooldownSnapshot(p) + " " + p.getActiveEffects());
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				p.removeAllEffects();
+			});
+		}
 		if (tk == 70) {
 			plan(mc);
 		}
@@ -175,6 +182,10 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 				PLAN.get(i).run();
 			}
 		}
+	}
+
+	private static Minecraft mc() {
+		return Minecraft.getInstance();
 	}
 
 	private static void film(String n) {
@@ -188,6 +199,7 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 			return t;
 		}
 		at(t, () -> {
+			mc().options.fov().set(a == Act.LEAP ? 70 : 52);
 			eye = c.add(from);
 			to = c.add(look);
 			server(p -> {
@@ -235,6 +247,7 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 		int t = 260;
 		if (films.contains("wake")) {
 			at(t, () -> {
+				mc.options.fov().set(70);
 				eye = c.add(5, 2.6, 25);
 				to = c.add(-1, 7, 0);
 				film("wake");
@@ -253,7 +266,7 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 		t = act(t, "swat", 50, -15, 0, 5, new Vec3(-24, 10, 30), l, 1, Act.SWAT_R);
 		t = act(t, "inhale", 150, 3, 0, 30, new Vec3(-26, 8, 24), new Vec3(0, 4, 12), 1, Act.INHALE);
 		t = act(t, "tongue", 110, 4, 14, 30, new Vec3(-20, 8, 30), new Vec3(1, 8, 12), 1, Act.TONGUE);
-		t = act(t, "hop", 120, 6, 0, 26, new Vec3(-22, 7, 36), new Vec3(2, 6, 12), 1, Act.LEAP);
+		t = act(t, "hop", 120, 6, 0, 26, new Vec3(-30, 8, 30), new Vec3(3, 6, 14), 1, Act.LEAP);
 		t = act(t, "leap", 150, 4, 0, 18, new Vec3(-22, 5, 33), new Vec3(2, 11, 8), 2, Act.LEAP);
 		t = act(t, "dive", 190, 4, 0, 20, new Vec3(-22, 9, 34), new Vec3(2, 4, 12), 2, Act.DIVE);
 		if (films.contains("stun")) {
@@ -285,6 +298,8 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 			});
 			at(t += 130, () -> {
 				eye = null;
+				mc.options.fov().set(75);
+				mc.options.hideGui = false;
 				film("eat");
 				server(p -> {
 					p.setGameMode(GameType.SURVIVAL);
@@ -314,6 +329,8 @@ public final class EclipseToadFilmHarness implements ClientModInitializer {
 		}
 		if (films.contains("death")) {
 			at(t += 4, () -> {
+				mc.options.fov().set(52);
+				mc.options.hideGui = true;
 				eye = c.add(-20, 6, 27);
 				to = c.add(0, 5, 2);
 				server(p -> {
