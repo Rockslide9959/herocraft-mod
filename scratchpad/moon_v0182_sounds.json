@@ -1,0 +1,17 @@
+{
+  "lost_astronaut_ambient": [["mob/husk/idle1", 0.7, 0.8], ["mob/husk/idle2", 0.7, 0.8], ["mob/husk/idle3", 0.65, 0.8]],
+  "lost_astronaut_hurt": [["mob/husk/hurt1", 0.75, 1.0], ["mob/husk/hurt2", 0.75, 1.0]],
+  "lost_astronaut_death": [["mob/husk/death1", 0.65, 1.0], ["mob/husk/death2", 0.65, 1.0]],
+  "lost_astronaut_hiss": [["random/fizz", 0.6, 1.0], ["random/fizz", 0.75, 1.0]],
+  "lost_astronaut_burst": [["random/explode2", 1.3, 1.0], ["random/explode3", 1.4, 1.0]],
+  "dust_lurker_ambient": [["mob/silverfish/say1", 0.4, 0.8], ["mob/silverfish/say2", 0.4, 0.8], ["mob/warden/ambient_5", 1.5, 0.5]],
+  "dust_lurker_hurt": [["mob/ravager/hurt1", 1.5, 0.8], ["mob/ravager/hurt2", 1.5, 0.8]],
+  "dust_lurker_death": [["mob/ravager/death1", 1.5, 0.9], ["mob/ravager/death2", 1.5, 0.9]],
+  "dust_lurker_burrow": [["block/powder_snow/step1", 0.6, 0.7], ["block/powder_snow/step2", 0.6, 0.7], ["block/powder_snow/step3", 0.6, 0.7]],
+  "dust_lurker_burst": [["block/powder_snow/break1", 0.5, 1.6], ["mob/ravager/bite1", 1.2, 1.0]],
+  "hollow_ambient": [["mob/allay/idle_without_item1", 0.35, 0.8], ["mob/allay/idle_without_item2", 0.35, 0.8], ["mob/warden/tendril_clicks_1", 0.7, 0.7]],
+  "hollow_hurt": [["mob/phantom/hurt1", 0.7, 0.9], ["mob/phantom/hurt2", 0.7, 0.9]],
+  "hollow_death": [["mob/phantom/death1", 0.5, 1.1], ["mob/phantom/death2", 0.5, 1.1]],
+  "hollow_listen": [["mob/warden/tendril_clicks_2", 0.9, 1.0], ["mob/warden/tendril_clicks_3", 0.9, 1.0]],
+  "hollow_screech": [["mob/endermen/scream1", 0.6, 1.0], ["mob/endermen/scream2", 0.6, 1.0], ["mob/ghast/scream1", 0.7, 0.8]]
+}

@@ -1,0 +1,323 @@
+// v0.18.2 Moon film harness (self-driving, self-closing). To use: copy to
+// src/client/java/com/projecthero/mod/client/MoonFilmHarness.java, add "com.projecthero.mod.client.MoonFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/moon.flag = "<out dir>|terrain" or "|maw" or "|mobs", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Films: node scratchpad/moon_film_v0182.js.
+// Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.worldgen.MoonMaw;
+import com.projecthero.mod.space.worldgen.MoonRegions;
+import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/MoonFilmHarness.v0182.java.txt. */
+public final class MoonFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, frame;
+	private static File out;
+	private static String mode = "terrain";
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static volatile BiConsumer<ServerPlayer, Integer> step;
+	private static volatile int stepTick;
+	private static volatile String filming;
+	static PlanetTerrain moon;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("moon.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] f = Files.readString(flag).trim().split("\\|");
+			out = new File(f[0]);
+			mode = f[1];
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MoonFilmHarness::tick);
+		ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			BiConsumer<ServerPlayer, Integer> s = step;
+			if (s != null && !srv.getPlayerList().getPlayers().isEmpty()) {
+				try {
+					s.accept(srv.getPlayerList().getPlayers().get(0), stepTick++);
+				} catch (Throwable e) {
+					e.printStackTrace();
+					step = null;
+				}
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "moon-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " at " + mc.player.position());
+	}
+
+	static void at(int tick, Runnable r) {
+		AT.add(tick);
+		PLAN.add(r);
+	}
+
+	static void setStep(BiConsumer<ServerPlayer, Integer> s) {
+		stepTick = 0;
+		step = s;
+	}
+
+	static float[] look(Vec3 from, Vec3 to) {
+		double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+		return new float[] { (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0), (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))) };
+	}
+
+	/** Puts the camera at {@code eye}, looking at {@code to}, on the Moon. */
+	static void view(ServerPlayer p, Vec3 eye, Vec3 to) {
+		float[] lk = look(eye, to);
+		ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+		if (p.serverLevel() != lv) {
+			p.teleportTo(lv, eye.x, eye.y - 1.62, eye.z, lk[0], lk[1]);
+		} else {
+			p.connection.teleport(eye.x, eye.y - 1.62, eye.z, lk[0], lk[1]);
+		}
+		fly(p);
+	}
+
+	static void fly(ServerPlayer p) {
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MoonFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(out, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(mode.equals("mobs") ? 5 : 12);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(24000L); // a lunar noon
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				fly(p);
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+				moon = ((PlanetChunkGenerator) lv.getChunkSource().getGenerator()).terrain(lv.getChunkSource().randomState());
+			});
+		}
+		if (tk == 70) {
+			if (mode.equals("mobs")) {
+				MoonMobFilm.plan(mc);
+			} else if (mode.equals("maw")) {
+				maw(mc);
+			} else {
+				terrain(mc);
+			}
+		}
+		if (tk > 70) {
+			int s = tk - 71;
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == s) {
+					PLAN.get(i).run();
+				}
+			}
+		}
+	}
+
+	static Vec3 ground(double x, double z, double up) {
+		return new Vec3(x, moon.height((int) Math.floor(x), (int) Math.floor(z)) + up, z);
+	}
+
+	static double[] find(PlanetTerrain.Variant v) {
+		for (int r = 0; r < 4000; r += 40) {
+			for (int k = 0; k < 16; k++) {
+				int x = (int) (r * Math.cos(k * Math.PI / 8)), z = (int) (r * Math.sin(k * Math.PI / 8));
+				PlanetTerrain.Column c = moon.column(x, z);
+				if (c.variant == v && c.maw == null && moon.variant(x + 60, z) == v && moon.variant(x - 60, z) == v && moon.variant(x, z + 60) == v
+						&& moon.variant(x, z - 60) == v) {
+					return new double[] { x, z };
+				}
+			}
+		}
+		throw new IllegalStateException("no " + v);
+	}
+
+	private static void finish(Minecraft mc, int t) {
+		at(t, () -> {
+			filming = null;
+			System.out.println("[HARNESS] done");
+		});
+		at(t + 30, () -> Runtime.getRuntime().halt(0));
+	}
+
+	private static void terrain(Minecraft mc) {
+		int t = 0;
+		for (PlanetTerrain.Variant v : new PlanetTerrain.Variant[] { PlanetTerrain.Variant.MOON_HIGHLANDS, PlanetTerrain.Variant.MOON_DUNES,
+				PlanetTerrain.Variant.MOON_MARIA, PlanetTerrain.Variant.MOON_SHADOW }) {
+			double[] c = find(v);
+			System.out.println("[HARNESS] " + v + " at " + c[0] + " " + c[1]);
+			at(t, () -> server(mc, p -> view(p, ground(c[0], c[1], 14), ground(c[0] + 60, c[1] + 30, 2))));
+			at(t += 220, () -> shot(mc, v.biome + "_low"));
+			at(t += 4, () -> server(mc, p -> view(p, ground(c[0] + 10, c[1] + 5, 3), ground(c[0] - 25, c[1] + 25, 1))));
+			at(t += 60, () -> shot(mc, v.biome + "_ground"));
+			at(t += 4, () -> server(mc, p -> view(p, ground(c[0], c[1], 110), ground(c[0] + 70, c[1], 0))));
+			at(t += 60, () -> shot(mc, v.biome + "_high"));
+		}
+		// the edge of a Shadow Craters basin and of the dunes, from outside
+		int k = 0;
+		for (PlanetTerrain.Variant v : new PlanetTerrain.Variant[] { PlanetTerrain.Variant.MOON_SHADOW, PlanetTerrain.Variant.MOON_DUNES }) {
+			double[] c = find(v);
+			double x = c[0];
+			while (moon.variant((int) x, (int) c[1]) == v) {
+				x += 4;
+			}
+			double ex = x;
+			String name = "edge_" + v.biome;
+			at(t += 4, () -> server(mc, p -> view(p, ground(ex + 55, c[1], 24), ground(ex - 40, c[1] + 10, 0))));
+			at(t += 200, () -> shot(mc, name));
+		}
+		finish(mc, t + 10);
+	}
+
+	private static void maw(Minecraft mc) {
+		int[] m = MoonRegions.nearestMaw(moon.seed(), 0, 0);
+		Vec3 c = new Vec3(m[0] + 0.5, MoonRegions.MAW_FLOOR + 1, m[1] + 0.5);
+		server(mc, p -> {
+			ServerLevel lv = p.server.getLevel(SpaceDimensions.MOON);
+			var s = lv.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(com.projecthero.mod.space.structure.SpaceStructures.MOON_MAW);
+			var f = lv.getChunkSource().getGenerator().findNearestMapStructure(lv, net.minecraft.core.HolderSet.direct(s), BlockPos.ZERO, 100, false);
+			System.out.println("[HARNESS] located " + (f == null ? null : f.getFirst()) + " expected " + c);
+		});
+		int t = 2;
+		at(t, () -> server(mc, p -> view(p, c.add(125, 115, 20), c.add(0, 70, 0))));
+		at(t += 320, () -> shot(mc, "maw_from_the_ridge"));
+		at(t += 4, () -> server(mc, p -> view(p, c.add(84, 84, 12), c.add(0, 62, 0))));
+		at(t += 40, () -> shot(mc, "maw_gate"));
+		at(t += 4, () -> server(mc, p -> view(p, c.add(30, 120, 30), c.add(-2, 0, 0))));
+		at(t += 40, () -> shot(mc, "maw_down"));
+		at(t += 4, () -> server(mc, p -> {
+			view(p, c.add(-38, 3, 8), c.add(40, 22, -5));
+			System.out.println("[HARNESS] marker " + p.serverLevel().getBlockState(BlockPos.containing(c)) + " be "
+					+ p.serverLevel().getBlockEntity(BlockPos.containing(c)));
+			int clear = 0;
+			for (int x = -40; x <= 40; x++) {
+				for (int z = -40; z <= 40; z++) {
+					if (x * x + z * z <= 40 * 40) {
+						for (int y = 0; y < 52; y++) {
+							var st = p.serverLevel().getBlockState(BlockPos.containing(c).offset(x, y, z));
+							clear += st.isAir() || st.is(com.projecthero.mod.space.SpaceBlocks.MOON_MAW_MARKER) ? 0 : 1;
+						}
+					}
+				}
+			}
+			System.out.println("[HARNESS] blocks in the arena (r 40, 52 high): " + clear);
+		}));
+		at(t += 50, () -> shot(mc, "maw_floor"));
+		at(t += 4, () -> server(mc, p -> view(p, c.add(0, 2, 20), c.add(0, 70, -14))));
+		at(t += 40, () -> shot(mc, "maw_look_up"));
+		// the walk down the spiral
+		at(t += 4, () -> {
+			film("maw_descent");
+			setStep((p, i) -> {
+				double q = Math.min(1.24, i / 420.0 * 1.24), y = MoonMaw.ledgeY(q % 1, (int) q);
+				double q2 = Math.min(1.25, q + 0.07), y2 = MoonMaw.ledgeY(q2 % 1, (int) q2);
+				double a = q * 2 * Math.PI, b = q2 * 2 * Math.PI;
+				Vec3 eye = new Vec3(c.x + Math.cos(a) * (MoonMaw.ledgeRadius(y) - 1), Math.floor(y) + 3.2, c.z + Math.sin(a) * (MoonMaw.ledgeRadius(y) - 1));
+				view(p, eye, new Vec3(c.x + Math.cos(b) * (MoonMaw.ledgeRadius(y2) - 10), y2 + 1, c.z + Math.sin(b) * (MoonMaw.ledgeRadius(y2) - 10)));
+			});
+		});
+		at(t + 170, () -> shot(mc, "maw_ledge"));
+		at(t += 440, () -> {
+			filming = null;
+			setStep(null);
+		});
+		finish(mc, t + 5);
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings settings = new LevelSettings("MOON_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(5175L, true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

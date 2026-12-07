@@ -57,6 +57,11 @@ public final class StandMesh {
 			return this;
 		}
 
+		/** On top of the turn it has. */
+		public Bone add(float rx, float ry, float rz) {
+			return rot(x + rx, y + ry, z + rz);
+		}
+
 		public Bone move(float mx, float my, float mz) {
 			dx = mx;
 			dy = my;
@@ -66,6 +71,9 @@ public final class StandMesh {
 	}
 
 	private static final Bone NONE = new Bone(-1, 0f, 0f, 0f, new float[0], new boolean[0]);
+
+	/** A plane in the space it is drawn in (a, b, c, d): whatever is behind it is left out. Null: all of it. */
+	public org.joml.Vector4f cut;
 
 	private final ResourceLocation texture;
 	private final Bone[] bones;
@@ -127,6 +135,14 @@ public final class StandMesh {
 		return this;
 	}
 
+	private boolean behind(Bone b, int o, Vector3f p) {
+		if (cut == null) {
+			return false;
+		}
+		b.m.transformPosition(b.v[o], b.v[o + 1], b.v[o + 2], p);
+		return cut.x * p.x + cut.y * p.y + cut.z * p.z + cut.w < 0f;
+	}
+
 	/** Draws it at {@code pose} (already scaled to px, y up). {@code line}: outline width in px, 0 for none. */
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, float line) {
 		for (Bone b : bones) {
@@ -146,6 +162,10 @@ public final class StandMesh {
 		for (Bone b : bones) {
 			float[] v = b.v;
 			for (int o = 0; o < v.length; o += 8) {
+				if (o % 32 == 0 && behind(b, o, p)) {
+					o += 24;
+					continue;
+				}
 				b.m.transformPosition(v[o], v[o + 1], v[o + 2], p);
 				b.n.transform(v[o + 3], v[o + 4], v[o + 5], n).normalize();
 				out.addVertex(p.x, p.y, p.z, -1, v[o + 6], v[o + 7], OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
@@ -158,7 +178,7 @@ public final class StandMesh {
 		for (Bone b : bones) {
 			float[] v = b.v;
 			for (int q = 0; q < b.line.length; q++) {
-				if (!b.line[q]) {
+				if (!b.line[q] || behind(b, q * 32, p)) {
 					continue;
 				}
 				for (int k = 3; k >= 0; k--) { // wound backwards: only the far side of the shell shows

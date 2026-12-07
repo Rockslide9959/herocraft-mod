@@ -3,16 +3,20 @@ package com.projecthero.mod.space.worldgen;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.structure.MoonMawStructure;
 import com.projecthero.mod.space.structure.SpacePads;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -30,6 +34,7 @@ import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
@@ -63,8 +68,7 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 	public PlanetTerrain terrain(RandomState rs) {
 		PlanetTerrain t = terrain;
 		if (t == null) {
-			long seed = rs.getOrCreateRandomFactory(ProjectHeroMod.id("space_terrain_" + planet.id)).at(0, 0, 0).nextLong();
-			t = new PlanetTerrain(planet, seed);
+			t = new PlanetTerrain(planet, MoonRegions.terrainSeed(rs, planet));
 			terrain = t;
 			if (biomeSource instanceof PlanetBiomeSource pbs) {
 				pbs.bind(t);
@@ -109,6 +113,8 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 				if (!pads.isEmpty() && SpacePads.touches(pads, x, z, 0)) {
 					c.height = SpacePads.apply(pads, x, z, c.height);
 					c.spire = 0;
+					c.spike = 0;
+					c.glass = 0;
 					c.vent = false;
 				}
 				int top = Math.min(maxY, c.top());
@@ -123,7 +129,19 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 					be.putInt("z", z);
 					chunk.setBlockEntityNbt(be);
 				}
-				for (int y = minY; y <= top; y++) {
+				if (c.maw != null && x == c.maw[0] && z == c.maw[1]) {
+					// v0.18.2: the boss marker, on the centre of the Maw's floor
+					int my = MoonRegions.MAW_FLOOR + 1;
+					col[my - minY] = SpaceBlocks.MOON_MAW_MARKER.defaultBlockState();
+					CompoundTag be = new CompoundTag();
+					be.putString("id", "DUMMY");
+					be.putInt("x", x);
+					be.putInt("y", my);
+					be.putInt("z", z);
+					chunk.setBlockEntityNbt(be);
+				}
+				int high = c.dunes > 0 || c.shadow > 0 ? maxY : top; // the Moon's decorations stand above the ground
+				for (int y = minY; y <= high; y++) {
 					BlockState s = col[y - minY];
 					if (s == null || s.isAir()) {
 						continue;
@@ -189,7 +207,11 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 
 	@Override
 	public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState rs) {
-		return Math.min(level.getMaxBuildHeight(), terrain(rs).surfaceHeight(x, z) + 1);
+		PlanetTerrain.Column c = terrain(rs).column(x, z);
+		if (c.maw != null && Math.hypot(x - c.maw[0], z - c.maw[1]) < MoonMaw.CLEAR_RADIUS) {
+			return MoonRegions.MAW_FLOOR + 1;
+		}
+		return Math.min(level.getMaxBuildHeight(), c.top() + 1);
 	}
 
 	@Override
@@ -206,6 +228,29 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 			}
 		}
 		return new NoiseColumn(minY, states);
+	}
+
+	/**
+	 * v0.18.2: the Maw sits where {@link MoonRegions} says, not on a vanilla spread, so finding it ({@code /locate}, the Locator, the
+	 * Elder's map) is answered here.
+	 */
+	@Override
+	public Pair<BlockPos, Holder<Structure>> findNearestMapStructure(ServerLevel level, HolderSet<Structure> wanted, BlockPos from, int radius,
+			boolean skipKnown) {
+		Pair<BlockPos, Holder<Structure>> found = super.findNearestMapStructure(level, wanted, from, radius, skipKnown);
+		if (planet != PlanetTerrain.Planet.MOON) {
+			return found;
+		}
+		for (Holder<Structure> h : wanted) {
+			if (h.value() instanceof MoonMawStructure) {
+				BlockPos maw = MoonMawStructure.nearest(level, h.value(), MoonRegions.terrainSeed(level.getChunkSource().randomState(), planet), from,
+						skipKnown);
+				if (maw != null && (found == null || from.distSqr(maw.atY(from.getY())) < from.distSqr(found.getFirst().atY(from.getY())))) {
+					found = Pair.of(maw, h);
+				}
+			}
+		}
+		return found;
 	}
 
 	@Override

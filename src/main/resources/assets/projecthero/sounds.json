@@ -5220,13 +5220,40 @@
       }
     ]
   },
-  "stand.tusk.movere_crus": {
+  "stand.tusk.movere_crus_1": {
     "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
     "sounds": [
-      {
-        "name": "projecthero:stand/tusk/movere_crus",
-        "stream": true
-      }
+      "projecthero:stand/tusk/movere_crus_1"
+    ]
+  },
+  "stand.tusk.movere_crus_2": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_2"
+    ]
+  },
+  "stand.tusk.movere_crus_3": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_3"
+    ]
+  },
+  "stand.tusk.movere_crus_4": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_4"
+    ]
+  },
+  "stand.tusk.movere_crus_5": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_5"
+    ]
+  },
+  "stand.tusk.movere_crus_6": {
+    "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
+    "sounds": [
+      "projecthero:stand/tusk/movere_crus_6"
     ]
   },
   "stand.tusk.ora_barrage": {
@@ -5235,6 +5262,256 @@
       {
         "name": "projecthero:stand/tusk/ora_barrage",
         "stream": true
+      }
+    ]
+  },
+  "lost_astronaut_ambient": {
+    "subtitle": "subtitles.projecthero.lost_astronaut_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/husk/idle1",
+        "pitch": 0.7,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/husk/idle2",
+        "pitch": 0.7,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/husk/idle3",
+        "pitch": 0.65,
+        "volume": 0.8
+      }
+    ]
+  },
+  "lost_astronaut_hurt": {
+    "subtitle": "subtitles.projecthero.lost_astronaut_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/husk/hurt1",
+        "pitch": 0.75,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/husk/hurt2",
+        "pitch": 0.75,
+        "volume": 1
+      }
+    ]
+  },
+  "lost_astronaut_death": {
+    "subtitle": "subtitles.projecthero.lost_astronaut_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/husk/death1",
+        "pitch": 0.65,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/husk/death2",
+        "pitch": 0.65,
+        "volume": 1
+      }
+    ]
+  },
+  "lost_astronaut_hiss": {
+    "subtitle": "subtitles.projecthero.lost_astronaut_hiss",
+    "sounds": [
+      {
+        "name": "minecraft:random/fizz",
+        "pitch": 0.6,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:random/fizz",
+        "pitch": 0.75,
+        "volume": 1
+      }
+    ]
+  },
+  "lost_astronaut_burst": {
+    "subtitle": "subtitles.projecthero.lost_astronaut_burst",
+    "sounds": [
+      {
+        "name": "minecraft:random/explode2",
+        "pitch": 1.3,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "pitch": 1.4,
+        "volume": 1
+      }
+    ]
+  },
+  "dust_lurker_ambient": {
+    "subtitle": "subtitles.projecthero.dust_lurker_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/silverfish/say1",
+        "pitch": 0.4,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/silverfish/say2",
+        "pitch": 0.4,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/warden/ambient_5",
+        "pitch": 1.5,
+        "volume": 0.5
+      }
+    ]
+  },
+  "dust_lurker_hurt": {
+    "subtitle": "subtitles.projecthero.dust_lurker_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/hurt1",
+        "pitch": 1.5,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/ravager/hurt2",
+        "pitch": 1.5,
+        "volume": 0.8
+      }
+    ]
+  },
+  "dust_lurker_death": {
+    "subtitle": "subtitles.projecthero.dust_lurker_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/death1",
+        "pitch": 1.5,
+        "volume": 0.9
+      },
+      {
+        "name": "minecraft:mob/ravager/death2",
+        "pitch": 1.5,
+        "volume": 0.9
+      }
+    ]
+  },
+  "dust_lurker_burrow": {
+    "subtitle": "subtitles.projecthero.dust_lurker_burrow",
+    "sounds": [
+      {
+        "name": "minecraft:block/powder_snow/step1",
+        "pitch": 0.6,
+        "volume": 0.7
+      },
+      {
+        "name": "minecraft:block/powder_snow/step2",
+        "pitch": 0.6,
+        "volume": 0.7
+      },
+      {
+        "name": "minecraft:block/powder_snow/step3",
+        "pitch": 0.6,
+        "volume": 0.7
+      }
+    ]
+  },
+  "dust_lurker_burst": {
+    "subtitle": "subtitles.projecthero.dust_lurker_burst",
+    "sounds": [
+      {
+        "name": "minecraft:block/powder_snow/break1",
+        "pitch": 0.5,
+        "volume": 1.6
+      },
+      {
+        "name": "minecraft:mob/ravager/bite1",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ]
+  },
+  "hollow_ambient": {
+    "subtitle": "subtitles.projecthero.hollow_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:mob/allay/idle_without_item1",
+        "pitch": 0.35,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/allay/idle_without_item2",
+        "pitch": 0.35,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:mob/warden/tendril_clicks_1",
+        "pitch": 0.7,
+        "volume": 0.7
+      }
+    ]
+  },
+  "hollow_hurt": {
+    "subtitle": "subtitles.projecthero.hollow_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/phantom/hurt1",
+        "pitch": 0.7,
+        "volume": 0.9
+      },
+      {
+        "name": "minecraft:mob/phantom/hurt2",
+        "pitch": 0.7,
+        "volume": 0.9
+      }
+    ]
+  },
+  "hollow_death": {
+    "subtitle": "subtitles.projecthero.hollow_death",
+    "sounds": [
+      {
+        "name": "minecraft:mob/phantom/death1",
+        "pitch": 0.5,
+        "volume": 1.1
+      },
+      {
+        "name": "minecraft:mob/phantom/death2",
+        "pitch": 0.5,
+        "volume": 1.1
+      }
+    ]
+  },
+  "hollow_listen": {
+    "subtitle": "subtitles.projecthero.hollow_listen",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/tendril_clicks_2",
+        "pitch": 0.9,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/warden/tendril_clicks_3",
+        "pitch": 0.9,
+        "volume": 1
+      }
+    ]
+  },
+  "hollow_screech": {
+    "subtitle": "subtitles.projecthero.hollow_screech",
+    "sounds": [
+      {
+        "name": "minecraft:mob/endermen/scream1",
+        "pitch": 0.6,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/endermen/scream2",
+        "pitch": 0.6,
+        "volume": 1
+      },
+      {
+        "name": "minecraft:mob/ghast/scream1",
+        "pitch": 0.7,
+        "volume": 0.8
       }
     ]
   }

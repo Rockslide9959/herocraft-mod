@@ -1,0 +1,12 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:moon_maw",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "projecthero:moon_maw",
+    "salt": 0
+  }
+}

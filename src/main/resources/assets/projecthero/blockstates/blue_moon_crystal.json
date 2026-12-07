@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "projecthero:block/blue_moon_crystal"
+      },
+      {
+        "model": "projecthero:block/blue_moon_crystal",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/blue_moon_crystal",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/blue_moon_crystal",
+        "y": 270
+      }
+    ]
+  }
+}

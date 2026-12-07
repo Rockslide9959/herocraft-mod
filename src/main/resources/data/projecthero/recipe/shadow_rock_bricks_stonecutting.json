@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "projecthero:shadow_rock"
+  },
+  "result": {
+    "id": "projecthero:shadow_rock_bricks",
+    "count": 1
+  }
+}
