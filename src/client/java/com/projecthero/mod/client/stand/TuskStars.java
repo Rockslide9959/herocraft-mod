@@ -46,10 +46,10 @@ public final class TuskStars extends RenderType {
 		float scene = Tusk.awakenAge(p, mc.getTimer().getGameTimeDeltaPartialTick(false));
 		VertexConsumer vc = buffers.getBuffer(slim ? SLIM : WIDE);
 		if (scene >= 0f) { // the awakening: they come up out of the words, the hand first, then on up the arm
-			if (scene < 522f) {
+			if (scene < 689f) {
 				return;
 			}
-			vc = new Spread(vc, Math.clamp((scene - 522f) / 12f, 0f, 1f), Math.clamp((scene - 534f) / 18f, 0f, 1f));
+			vc = new Spread(vc, Math.clamp((scene - 689f) / 14f, 0f, 1f), Math.clamp((scene - 703f) / 16f, 0f, 1f));
 		}
 		arm.render(pose, vc, light, OverlayTexture.NO_OVERLAY, -1);
 		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY, -1);

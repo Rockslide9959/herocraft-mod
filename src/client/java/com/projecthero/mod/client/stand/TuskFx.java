@@ -506,7 +506,7 @@ public final class TuskFx {
 			return;
 		}
 		if (l.act() == 1) {
-			TuskAwakening.fx(vc, m, p, age, partial, eye);
+			TuskAwakening.fx(vc, m, p, Tusk.awakenAge(p, partial), partial, eye);
 			return;
 		}
 		float x = age / Tusk.evolveTicks(l.act()), a = Mth.clamp(x * 6f, 0f, 1f) * Mth.clamp((1f - x) * 4f, 0f, 1f);

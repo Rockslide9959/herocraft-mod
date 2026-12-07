@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.2 Tusk's awakening, the user's own scene ("I want it to be its own original thing but still use the audio from the anime"):
- * first person, the main hand aches, tears open and light pours out; Tusk peeks, ducks, comes out, lands on the hand. Third person: it
+ * first person, the main hand aches, tears open and light pours out; Tusk peeks, ducks, comes out, lands on the hand and only then speaks. Third person: it
  * hops round and over him; stares at his feet until the toenails spin one by one, then the fingernails; carves "movere crus" into the
  * right arm. First person again: it comes up to his face, "chumimiii", and the words fade into the stars.
  * <p>
@@ -168,7 +168,7 @@ public final class TuskAwakening {
 	/** When the skin tears a little further. */
 	private static final float[] TEARS = { 62f, 76f, 88f, 98f, 107f };
 	private static final float[] TWITCHES = { 9f, 19f, 26f, 31f };
-	private static final float[] BLINKS = { 136f, 168f, 175f, 211f, 246f, 291f, 320f, 372f, 404f, 486f, 503f, 518f, 549f };
+	private static final float[] BLINKS = { 145f, 155f, 176f, 211f, 236f, 316f, 338f, 384f, 412f, 466f, 518f, 636f, 662f, 685f, 716f };
 
 	/** The back of the hand, the way the arm points, and where the back of the hand faces. */
 	private record Hand(Vec3 at, Vec3 dir, Vec3 back) {
@@ -204,16 +204,16 @@ public final class TuskAwakening {
 				pos = pos.add(j * 0.03, -j * 0.035, j * 0.03);
 				twist -= j * 0.26;
 			}
-			// it knocks, pops out, ducks, climbs, wriggles, lets go; then its weight
-			pos = pos.add(0, -press(t, 126f) * 0.028 + press(t, 143f) * 0.02 - press(t, 190f) * 0.06 - press(t, 206f) * 0.085, 0);
-			twist += jolt(t, 126f, 0.9f, 4f) * 0.12 + Mth.sin(t * 1.25f) * 0.12 * in(t, 181f, 184f) * (1f - in(t, 188f, 191f)) + jolt(t, 206f, 0.7f, 5f) * 0.14;
-		} else { // the words, then the stars
-			float lift = in(t, Tusk.AWAKEN_FACE + 2f, Tusk.AWAKEN_FACE + 16f) * (1f - in(t, Tusk.AWAKEN_END - 18f, Tusk.AWAKEN_END - 2f));
-			pos = v(0.44, -0.70, 0.62).lerp(v(0.37, 0.06, 0.84), lift);
-			dir = v(0.02, 0.95, 0.30);
-			up = v(-0.30, 0.2, -0.9);
+			// it knocks, climbs, wriggles, lets go; then its weight
+			pos = pos.add(0, -press(t, 114f) * 0.01 - press(t, 190f) * 0.06 - press(t, 206f) * 0.085, 0);
+			twist += jolt(t, 114f, 0.9f, 4f) * 0.05 + Mth.sin(t * 2.0f) * 0.12 * in(t, 181f, 184f) * (1f - in(t, 188f, 191f)) + jolt(t, 206f, 0.7f, 5f) * 0.14;
+		} else { // the forearm across the view, so he can read the words; then the stars
+			float lift = in(t, Tusk.AWAKEN_FACE + 6f, Tusk.AWAKEN_FACE + 30f) * (1f - in(t, Tusk.AWAKEN_END - 18f, Tusk.AWAKEN_END - 2f));
+			pos = v(0.10, -0.75, 0.62).lerp(v(0.06, -0.22, 0.70), lift);
+			dir = v(-0.9, -0.02, 0.42);
+			up = v(0.05, 0.6, -0.8);
 			shake = 0.25;
-			twist = Mth.sin(t * 0.11f) * 0.05 + jolt(t, 536f, 0.6f, 5f) * 0.12;
+			twist = Mth.sin(t * 0.11f) * 0.05 + jolt(t, 703f, 0.6f, 5f) * 0.12;
 		}
 		pos = pos.add(Mth.sin(t * 2.3f) * 0.0055 * shake, Mth.sin(t * 2.9f + 1f) * 0.0055 * shake + Mth.sin(t * 0.13f) * 0.005, 0);
 		dir = dir.normalize();
@@ -233,7 +233,7 @@ public final class TuskAwakening {
 		for (float at : TEARS) {
 			k += back(t, at, at + 5f) / TEARS.length;
 		}
-		return Math.max(0f, k * (1f + 0.35f * (press(t, 126f) + press(t, 190f))) * (1f - in(t, 198f, 214f)));
+		return Math.max(0f, k * (1f + 0.35f * press(t, 190f)) * (1f - in(t, 198f, 214f)));
 	}
 
 	// ================================================================ the creature
@@ -252,12 +252,15 @@ public final class TuskAwakening {
 
 	private static final Vec3 HEAD = v(0, 0.62, 0.95), FEET = v(0, 0.12, -0.96);
 
+	/** The laid-out right forearm, elbow to hand, and across it, away from his face: the words run against the first, their feet towards him. */
+	private static final Vec3 ALONG_ARM = new Vec3(0.6, 0, 0.8).normalize(), ACROSS_ARM = new Vec3(ALONG_ARM.z, 0, -ALONG_ARM.x);
+
 	private static Hop[] hops(Vec3 wrist) {
-		return new Hop[] { new Hop(200, 201, v(0.22, 0.45, 1.42), 0, HEAD, 0), // (off the hand)
-				new Hop(220, 233, v(0.66, 0.92, 0.95), 0.34, HEAD, 0), new Hop(238, 250, v(0.33, 0.66, 0.52), 0.36, v(0.2, 0.6, 1.3), 0),
-				new Hop(255, 271, v(-0.62, 0.95, 0.95), 0.42, HEAD, 1), new Hop(275, 286, v(0, 1.07, 0.64), 0.28, v(0, 0.3, 3), 0),
-				new Hop(298, 312, v(0.40, 0.35, -1.02), 0.45, FEET, 0), new Hop(379, 394, v(-0.52, 0.56, 1.22), 0.45, v(0, 0.1, 1.45), 1),
-				new Hop(418, 429, wrist.add(-0.07, 0.13, 0.12), 0.25, wrist.add(0.10, 0, -0.12), 0) };
+		return new Hop[] { new Hop(230, 231, v(0.22, 0.45, 1.42), 0, HEAD, 0), // (off the hand)
+				new Hop(250, 269, v(0.64, 0.74, 0.95), 0.42, HEAD, 0), new Hop(269, 288, v(-0.62, 0.78, 0.95), 0.62, HEAD, 1), // one bounce into the next
+				new Hop(288, 308, v(0, 1.07, 0.64), 0.50, v(0, 0.3, 3), 0), new Hop(350, 372, v(0.40, 0.35, -1.02), 0.55, FEET, 0),
+				new Hop(486, 506, v(-0.52, 0.56, 1.22), 0.50, v(0, 0.1, 1.45), 1),
+				new Hop(535, 557, wrist.add(ACROSS_ARM.scale(0.16)).add(0, 0.13, 0), 0.36, wrist.add(ACROSS_ARM.scale(-0.5)), 0) };
 	}
 
 	/** Where it is in the third-person shots, from his feet. */
@@ -266,7 +269,7 @@ public final class TuskAwakening {
 		for (int i = 1; i < hops.length && t >= hops[i].t0; i++) {
 			Hop h = hops[i];
 			float x = Mth.clamp((t - h.t0) / (h.t1 - h.t0), 0f, 1f);
-			p = p.lerp(h.to, x * 0.6f + ease(x) * 0.4f).add(0, h.h * 4 * x * (1 - x), 0);
+			p = p.lerp(h.to, x * 0.6f + ease(x) * 0.4f).add(0, h.h * 4 * x * (1 - x), i == 6 ? 2.6 * x * (1 - x) : 0); // (the last one round the front, not through the camera)
 		}
 		return p;
 	}
@@ -285,14 +288,17 @@ public final class TuskAwakening {
 		a.at = path(hops, t).add(0, Mth.sin(t * 0.16f) * 0.012, 0);
 		Vec3 see = hops[0].see.subtract(a.at);
 		see = new Vec3(see.x, 0, see.z).normalize();
-		for (int i = 1; i < hops.length && t >= hops[i].t0 - 5f; i++) {
+		for (int i = 1; i < hops.length && t >= hops[i].t0 - 6f; i++) {
 			Hop h = hops[i];
 			Vec3 d = h.see.subtract(a.at);
 			d = new Vec3(d.x, 0, d.z);
 			see = see.lerp(d.lengthSqr() < 1.0e-4 ? see : d.normalize(), in(t, h.t0, h.t1));
-			a.stretch -= 0.30f * in(t, h.t0 - 5f, h.t0 - 1.5f) * (1f - in(t, h.t0 - 1.5f, h.t0 + 1f)); // it crouches...
-			a.stretch += 0.34f * bump(t, h.t0 + 2f, 4f) + 0.16f * bump(t, h.t1 - 2f, 3f); // ...shoots off long...
-			a.stretch -= 0.46f * press(t, h.t1); // ...and lands flat
+			boolean flows = h.t0 == hops[i - 1].t1, on = i + 1 < hops.length && hops[i + 1].t0 == h.t1;
+			if (!flows) {
+				a.stretch -= 0.30f * in(t, h.t0 - 6f, h.t0 - 1.5f) * (1f - in(t, h.t0 - 1.5f, h.t0 + 1f)); // it crouches...
+			}
+			a.stretch += 0.30f * bump(t, h.t0 + (flows ? 5f : 3f), 4.5f) + 0.16f * bump(t, h.t1 - 4f, 3.5f); // ...shoots off long...
+			a.stretch -= on ? 0.46f * bump(t, h.t1, 3f) : 0.46f * press(t, h.t1); // ...and lands flat: straight off again, or it stays
 			a.spin += h.spin * Mth.TWO_PI * in(t, h.t0 + 1f, h.t1 - 1f);
 			float air = in(t, h.t0, h.t0 + 4f) * (1f - in(t, h.t1 - 3f, h.t1 + 2f));
 			a.openL += air;
@@ -301,18 +307,18 @@ public final class TuskAwakening {
 		}
 		a.face = see.lengthSqr() < 1.0e-3 ? new Vec3(0, 0, 1) : see.normalize();
 		a.blink = blink(t);
-		// on his back it looks about; on his head it leans over the edge to see his face
-		a.headY += 0.7f * (in(t, 251f, 253f) - in(t, 256f, 260f));
-		float peer = in(t, 288f, 292f) * (1f - in(t, 295f, 298f));
+		speak(a, t);
+		// on his head it leans over the edge to see his face
+		float peer = in(t, 318f, 326f) * (1f - in(t, 338f, 346f));
 		a.lean += peer * 0.55f;
 		a.headX += peer * 0.6f;
-		a.headZ += peer * 0.3f * Mth.sin((t - 288f) * 0.9f);
+		a.headZ += peer * 0.3f * Mth.sin((t - 318f) * 0.35f);
 		// the feet: it leans in, tips its head one way and the other, then points at one toe after the other
-		float stare = in(t, 313f, 318f) * (1f - in(t, 374f, 379f));
+		float stare = in(t, 375f, 385f) * (1f - in(t, 480f, 486f));
 		a.lean += stare * 0.28f;
 		a.headX += stare * 0.22f;
-		a.headZ += 0.42f * in(t, 315f, 319f) * (1f - in(t, 321f, 325f)) - 0.42f * in(t, 321f, 325f) * (1f - in(t, 327f, 330f));
-		float point = in(t, 326f, 330f) * (1f - in(t, 370f, 375f));
+		a.headZ += 0.42f * in(t, 378f, 386f) * (1f - in(t, 390f, 400f)) - 0.36f * in(t, 390f, 400f) * (1f - in(t, 408f, 418f));
+		float point = in(t, 420f, 432f) * (1f - in(t, 477f, 484f));
 		a.armL += point * 1.25f;
 		a.foreL += point * 0.55f;
 		for (int i = 0; i < 10; i++) {
@@ -324,7 +330,7 @@ public final class TuskAwakening {
 			a.at = a.at.add(0, bump(t, finger(i) + 1.5f, 1.8f) * 0.035, 0); // the fingers: it bounces along and claps
 			a.stretch += press(t, finger(i)) * 0.10f;
 		}
-		float joy = in(t, 396f, 400f) * (1f - in(t, 416f, 420f)), clap = 0.5f + 0.5f * Mth.sin(t * 1.5f);
+		float joy = in(t, 507f, 513f) * (1f - in(t, 528f, 534f)), clap = 0.5f + 0.5f * Mth.sin(t * 1.1f);
 		a.armL += joy * 1.35f;
 		a.armR += joy * 1.35f;
 		a.openL += joy * (clap * 0.65f - 0.35f);
@@ -332,9 +338,9 @@ public final class TuskAwakening {
 		a.headZ += joy * Mth.sin(t * 0.75f) * 0.22f;
 		a.ears += joy * 0.35f + stare * 0.25f;
 		// the words: one hand on the arm, the other cutting, a hard pull for every stroke, its head close to the work
-		float cut = in(t, 429f, 433f) * (1f - in(t, 480f, 485f));
+		float cut = in(t, 556f, 562f) * (1f - in(t, 630f, 638f));
 		float stroke = (t - Tusk.AWAKEN_CUT) / Tusk.AWAKEN_LETTER, s = stroke < 0f || stroke > WORDS.length() ? 0f : Mth.sin(Mth.frac(stroke) * Mth.PI);
-		a.at = a.at.add(0.04 * cut * Mth.clamp(stroke / WORDS.length(), 0f, 1f), cut * s * 0.014, cut * along(stroke) * 0.24); // it backs away down the arm, letter by letter
+		a.at = a.at.add(ALONG_ARM.scale(-cut * along(stroke) * 0.24)).add(0, cut * s * 0.014, 0); // it goes up the arm with the letters
 		a.lean += cut * (0.34f + s * 0.12f);
 		a.armL += cut * (0.75f + s * 0.45f);
 		a.foreL += cut * (0.1f - s * 0.45f);
@@ -344,14 +350,24 @@ public final class TuskAwakening {
 		a.headZ += cut * Mth.sin(stroke * 1.9f) * 0.16f;
 		a.ears -= cut * 0.15f;
 		// done: it sits up and looks at him
-		float done = in(t, 482f, 486f);
+		float done = in(t, 632f, 639f);
 		a.headX -= done * 0.35f;
 		a.stretch += done * 0.08f;
 		trail(a, path(hops, t), path(hops, t - 1f), path(hops, t - 2.5f), path(hops, t - 4f));
 		return a;
 	}
 
-	/** How far along its line a stroke is (-0.5 at the elbow end, 0.5 at the hand). */
+	/** While it whispers: a little life in the head, the ears and the body. */
+	private static void speak(Act a, float t) {
+		for (int i = 0; i < Tusk.AWAKEN_VOICE.length - 1; i++) {
+			float from = Tusk.AWAKEN_VOICE[i], k = in(t, from - 2f, from + 3f) * (1f - in(t, from + 34f, from + 42f));
+			a.headX += k * (Mth.sin(t * 0.8f) * 0.05f - 0.06f);
+			a.ears += k * (0.15f + Mth.sin(t * 0.7f) * 0.07f);
+			a.stretch += k * Mth.sin(t * 0.8f) * 0.025f;
+		}
+	}
+
+	/** How far along its line a stroke is (-0.5 at the hand, where the words begin, 0.5 at the elbow end). */
 	private static float along(float stroke) {
 		float x = Mth.clamp(stroke, 0f, WORDS.length());
 		return x < FIRST_LINE - 0.5f ? x / FIRST_LINE - 0.5f
@@ -368,7 +384,7 @@ public final class TuskAwakening {
 
 	/** In the first-person shots, from the eye. Null: still inside the hand. */
 	private static Act first(float t, float side, Vec3 rest, Vec3 restFace) {
-		if (t < 122f) {
+		if (t < 112f) {
 			return null;
 		}
 		Act a = new Act();
@@ -383,45 +399,44 @@ public final class TuskAwakening {
 			a.up = hand(t, side).axis().lerp(UP, out).normalize();
 			a.size = Mth.lerp(back(t, 192f, 203f), 0.72f, 1f);
 			a.face = new Vec3(-a.at.x, 0, -a.at.z).normalize();
-			// the first peek: up like a cork, eyes wide, left, right, at him -- and down again
-			float peek = in(t, 124f, 128f) * (1f - in(t, 141f, 144f));
-			a.headY += side * (0.55f * in(t, 130f, 132f) - 1.1f * in(t, 134f, 137f) + 0.55f * in(t, 138f, 140f));
-			a.eyeX += side * (0.8f * bump(t, 131f, 3f) - 0.8f * bump(t, 136f, 3f));
-			a.stretch += 0.30f * bump(t, 127f, 3f) - 0.25f * press(t, 129f) - 0.25f * bump(t, 142f, 3f);
+			speak(a, t);
+			// the peek, all of it slow: horns, star, eyes; it looks at him, one way, the other -- and sinks back
+			float peek = in(t, 127f, 138f) * (1f - in(t, 157f, 164f));
+			a.headY += side * (0.55f * in(t, 139f, 144f) - 1.1f * in(t, 146f, 152f) + 0.55f * in(t, 154f, 158f));
+			a.eyeX += side * (0.8f * bump(t, 142f, 5f) - 0.8f * bump(t, 150f, 5f));
+			a.headX -= 0.35f * peek;
 			a.ears -= inside * (0.75f - 0.75f * peek);
-			// slowly: only the eyes over the edge, then the rest, looking round
-			float slow = in(t, 164f, 170f) * (1f - in(t, 178f, 181f));
-			a.headY += slow * Mth.sin((t - 164f) * 0.42f) * 0.5f;
-			a.headZ += slow * Mth.sin((t - 160f) * 0.3f) * 0.22f;
-			a.headX += 0.25f * in(t, 152f, 158f) * (1f - in(t, 164f, 168f));
-			a.eyeY += 0.7f * in(t, 152f, 158f) * (1f - in(t, 166f, 170f));
-			a.ears += 0.8f * in(t, 166f, 174f) * inside;
+			// then up it climbs
+			float slow = in(t, 169f, 173f) * (1f - in(t, 179f, 182f));
+			a.headZ += slow * Mth.sin((t - 169f) * 0.45f) * 0.22f;
+			a.eyeY += 0.7f * in(t, 131f, 137f) * (1f - in(t, 157f, 162f));
+			a.ears += 0.8f * in(t, 170f, 178f) * inside;
 			// stuck! it plants its hands and wriggles
 			float stuck = in(t, 179f, 182f) * (1f - in(t, 189f, 191f));
-			a.headZ += stuck * Mth.sin(t * 1.35f) * 0.38f;
-			a.stretch += stuck * (Mth.sin(t * 1.35f) * 0.10f - 0.10f) + 0.5f * bump(t, 192f, 4f);
+			a.headZ += stuck * Mth.sin(t * 2.0f) * 0.34f;
+			a.stretch += stuck * (Mth.sin(t * 2.0f) * 0.10f - 0.10f) + 0.5f * bump(t, 192f, 4f);
 			a.spin += side * Mth.TWO_PI * in(t, 191f, 201f);
 			float open = stuck * 0.5f + in(t, 190f, 193f) * (1f - in(t, 204f, 207f)) * 1.2f;
 			a.openL += open;
 			a.openR += open;
 			// down on his hand
 			a.stretch -= 0.5f * press(t, 206f);
-			float hello = in(t, 208f, 211f);
-			a.headZ += hello * side * 0.3f * (1f - in(t, 214f, 216f));
+			float hello = in(t, 212f, 219f);
+			a.headZ += hello * side * 0.3f * (1f - in(t, 232f, 241f));
 			a.headX -= hello * 0.1f;
-			a.stretch -= 0.3f * in(t, 215f, 219f);
+			a.stretch -= 0.3f * in(t, 243f, 249f);
 			trail(a, small(t, side), small(t - 1f, side), small(t - 2.5f, side), small(t - 4f, side));
 			return a;
 		}
 		a.at = close(t, rest);
-		float leave = in(t, Tusk.AWAKEN_END - 20f, Tusk.AWAKEN_END - 2f), talk = in(t, 509f, 513f) * (1f - in(t, 546f, 554f));
+		float leave = in(t, Tusk.AWAKEN_END - 20f, Tusk.AWAKEN_END - 2f), talk = in(t, 676f, 680f) * (1f - in(t, 713f, 721f));
 		a.face = new Vec3(-a.at.x, 0, -a.at.z).normalize().lerp(restFace, leave).normalize();
-		a.stretch += 0.22f * bump(t, 497f, 6f) - 0.26f * press(t, 506f);
+		a.stretch += 0.18f * bump(t, 655f, 9f) - 0.2f * press(t, 670f);
 		// its head tips over, it looks into one eye and then the other; "chumimiii" goes through all of it, to the ears
-		a.headZ += 0.42f * back(t, 513f, 522f) * (1f - in(t, 534f, 541f)) - 0.22f * in(t, 536f, 542f) * (1f - in(t, 548f, 553f));
-		a.eyeX += 0.5f * in(t, 500f, 503f) - 1.0f * in(t, 507f, 510f) + 0.5f * in(t, 516f, 518f);
-		a.headX += -0.16f * talk + talk * Mth.sin(t * 2.1f) * 0.035f + 0.28f * press(t, 547f);
-		a.stretch += talk * (0.05f + Mth.sin(t * 2.1f) * 0.028f) + 0.14f * bump(t, 511f, 3f);
+		a.headZ += 0.42f * back(t, 680f, 689f) * (1f - in(t, 701f, 708f)) - 0.22f * in(t, 703f, 709f) * (1f - in(t, 715f, 720f));
+		a.eyeX += 0.5f * in(t, 662f, 666f) - 1.0f * in(t, 671f, 675f) + 0.5f * in(t, 683f, 685f);
+		a.headX += -0.16f * talk + talk * Mth.sin(t * 2.1f) * 0.035f + 0.28f * press(t, 714f);
+		a.stretch += talk * (0.05f + Mth.sin(t * 2.1f) * 0.028f) + 0.14f * bump(t, 678f, 3f);
 		a.ears += talk * (0.40f + Mth.sin(t * 1.9f) * 0.13f);
 		a.armL += talk * 0.95f + Mth.sin(t * 0.21f) * 0.1f;
 		a.armR += talk * 0.95f + Mth.sin(t * 0.21f + 1f) * 0.1f;
@@ -435,8 +450,8 @@ public final class TuskAwakening {
 	/** In, on and over the hand. */
 	private static Vec3 small(float t, float side) {
 		Hand h = hand(t, side);
-		float e = 0.60f * back(t, 124f, 129f) - 0.60f * in(t, 141f, 145f) + 0.34f * in(t, 151f, 158f) + 0.42f * in(t, 161f, 173f)
-				+ 0.05f * Mth.sin(t * 1.35f) * in(t, 180f, 183f) - 0.12f * in(t, 185f, 189f);
+		float e = 0.30f * in(t, 113f, 126f) + 0.30f * in(t, 126f, 138f) - 0.60f * in(t, 156f, 167f) + 0.76f * in(t, 167f, 181f)
+				+ 0.05f * Mth.sin(t * 2.0f) * in(t, 180f, 183f) - 0.12f * in(t, 185f, 189f);
 		Vec3 inside = h.skin().add(h.axis().scale(0.72 * (-0.185 + e * 0.36)));
 		return inside.lerp(h.at.add(0, 0.34, 0), back(t, 190f, 197f)).lerp(h.at.add(0, BACK + 0.15, 0), Mth.square(Mth.clamp((t - 199f) / 7f, 0f, 1f)));
 	}
@@ -444,7 +459,7 @@ public final class TuskAwakening {
 	/** Up to his face, and off to his shoulder. */
 	private static Vec3 close(float t, Vec3 rest) {
 		float f = Tusk.AWAKEN_FACE;
-		Vec3 p = v(-0.75, 0.22, 1.5).lerp(v(-0.07, -0.02, 0.66), back(Math.max(t, f), f, f + 17f)).lerp(v(-0.05, -0.03, 0.50), in(t, 518f, 530f));
+		Vec3 p = v(-0.75, 0.30, 1.6).lerp(v(-0.21, 0.05, 0.78), in(t, f, f + 29f)).lerp(v(-0.19, 0.045, 0.71), in(t, 685f, 699f));
 		p = p.add(Mth.sin(t * 0.17f) * 0.012, Mth.sin(t * 0.23f) * 0.012, 0);
 		float leave = in(t, Tusk.AWAKEN_END - 20f, Tusk.AWAKEN_END - 1f);
 		return p.lerp(rest, leave).add(0, Mth.sin(leave * Mth.PI) * 0.06, 0);
@@ -535,10 +550,10 @@ public final class TuskAwakening {
 		VertexConsumer vc = buffers.getBuffer(com.projecthero.mod.client.omnitrix.OmnitrixFxRenderType.FLAT);
 		if (t < Tusk.AWAKEN_HOP) {
 			lightOut(vc, pose.last().pose(), t, side);
-		} else if (t > 524f && t < 552f) { // the stars come up out of the words
+		} else if (t > 691f && t < 719f) { // the stars come up out of the words
 			Hand h = hand(t, 1f);
 			for (int i = 0; i < 6; i++) {
-				float x = Mth.sin(Mth.clamp((t - 525f - i * 2.5f) / 12f, 0f, 1f) * Mth.PI);
+				float x = Mth.sin(Mth.clamp((t - 692f - i * 2.5f) / 12f, 0f, 1f) * Mth.PI);
 				Vec3 c = h.skin().add(h.back.scale(0.01)).add(h.dir.scale(0.06 - i * 0.055)).add(h.dir.cross(h.back).scale(Mth.sin(i * 2.3f) * 0.07));
 				TuskFx.glint(vc, pose.last().pose(), turn(c, view), Vec3.ZERO, 0.09f * x, t * 0.05f + i, 0xFFD23C, x);
 			}
@@ -588,7 +603,7 @@ public final class TuskAwakening {
 		}
 		Hand h = hand(t, side);
 		Vec3 c = h.skin(), across = h.dir.cross(h.back), axis = h.axis();
-		float flare = bump(t, 126f, 6f) * 1.2f + bump(t, 191f, 7f) * 1.6f;
+		float flare = bump(t, 118f, 8f) * 0.7f + bump(t, 191f, 7f) * 1.6f;
 		for (float at : TEARS) {
 			flare += bump(t, at + 2f, 5f);
 		}
@@ -647,16 +662,16 @@ public final class TuskAwakening {
 		}
 	}
 
-	/** The words, cut letter by letter; read from his right, elbow to hand. They go gold and fade as the stars come. */
+	/** The words, cut letter by letter; his to read: from the hand to the elbow, their feet towards him. They go gold and fade as the stars come. */
 	private static void words(PoseStack pose, MultiBufferSource buffers, float t, boolean slim) {
-		float cut = (t - Tusk.AWAKEN_CUT) / Tusk.AWAKEN_LETTER, fade = 1f - in(t, 530f, 545f), gold = in(t, 520f, 532f);
+		float cut = (t - Tusk.AWAKEN_CUT) / Tusk.AWAKEN_LETTER, fade = 1f - in(t, 697f, 712f), gold = in(t, 687f, 699f);
 		Font font = Minecraft.getInstance().font;
 		float scale = slim ? 0.105f : 0.112f;
 		for (int i = 0; i < WORDS.length() && i < cut && fade > 0.05f; i++) {
 			int line = i < FIRST_LINE ? 0 : 1, from = line == 0 ? 0 : FIRST_LINE;
 			String all = line == 0 ? WORDS.substring(0, FIRST_LINE) : WORDS.substring(FIRST_LINE), c = WORDS.substring(i, i + 1);
 			float x = font.width(WORDS.substring(from, i)) - font.width(all) / 2f, fresh = Math.max(gold, 1f - Mth.clamp((cut - i) / 3f, 0f, 1f));
-			Matrix4f m = new Matrix4f(pose.last().pose()).translate(slim ? -0.3f : -0.1f, 2.9f, -2.32f).mul(new Matrix4f(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).scale(scale, scale, scale);
+			Matrix4f m = new Matrix4f(pose.last().pose()).translate(slim ? -0.3f : -0.1f, 2.9f, -2.32f).mul(new Matrix4f(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).scale(scale, scale, scale);
 			int red = (int) Mth.lerp(fresh, 0x9A, 0xFF), green = (int) Mth.lerp(fresh, 0x0C, gold > 0f ? 0xD2 : 0xF0), blue = (int) Mth.lerp(fresh, 0x2C, gold > 0f ? 0x3C : 0xFF);
 			font.drawInBatch(c, x, line == 0 ? -9f : 0.5f, (int) (fade * 255) << 24 | red << 16 | green << 8 | blue, false, m, buffers, Font.DisplayMode.POLYGON_OFFSET, 0,
 					LightTexture.FULL_BRIGHT);
@@ -710,7 +725,7 @@ public final class TuskAwakening {
 
 	/** When toenail / fingernail {@code i} (0-9) starts to spin. */
 	private static float toe(int i) {
-		return Tusk.AWAKEN_FEET + 32 + i * 4;
+		return Tusk.AWAKEN_FEET + Tusk.AWAKEN_TOES + i * 4;
 	}
 
 	private static float finger(int i) {
@@ -722,13 +737,13 @@ public final class TuskAwakening {
 		if (pov(t)) {
 			return new float[] { 4f, t < Tusk.AWAKEN_HOP ? Mth.lerp(in(t, 34f, 54f), 34f, 10f) : -4f };
 		}
-		float y = 0f, x = press(t, 286f) * 16f; // (it lands on his head)
+		float y = 0f, x = press(t, 308f) * 16f; // (it lands on his head)
 		Hop[] hops = hops(v(0.36, 0.22, 1.0));
 		for (int i = 0; i < 6; i++) { // a moment behind it, so his head follows instead of being nailed to it
 			float s = Math.max(Tusk.AWAKEN_HOP, t - 1.5f - i * 1.6f);
 			Vec3 d = path(hops, s).subtract(HEAD);
 			float turn = (float) Mth.atan2(d.x, d.z) * Mth.RAD_TO_DEG, tilt = (float) -Mth.atan2(d.y, Math.max(0.25, d.horizontalDistance())) * Mth.RAD_TO_DEG;
-			if (s > 279f && s < 300f) { // on his head: only his eyes could go higher
+			if (s > 300f && s < 352f) { // on his head: only his eyes could go higher
 				turn = 0f;
 				tilt = -14f;
 			} else if (s >= Tusk.AWAKEN_FINGERS + 4f && s < Tusk.AWAKEN_CARVE) { // his hands, one and the other
@@ -736,7 +751,7 @@ public final class TuskAwakening {
 				tilt = 34f;
 			} else if (s >= Tusk.AWAKEN_CARVE + 8f) {
 				turn = 24f;
-				tilt = 26f;
+				tilt = 28f;
 			}
 			y += Mth.clamp(turn, -46f, 46f) / 6f;
 			x += Mth.clamp(tilt, -18f, 42f) / 6f;
@@ -750,24 +765,24 @@ public final class TuskAwakening {
 		for (int n = i * 5; n < i * 5 + 5; n++) {
 			k += Math.abs(jolt(t, toe(n), 0.8f, 3.2f)) * 0.17f;
 		}
-		float on = in(t, toe(i * 5), toe(i * 5 + 4)) * (1f - in(t, 470f, 486f));
+		float on = in(t, toe(i * 5), toe(i * 5 + 4)) * (1f - in(t, 618f, 636f));
 		return k + on * (0.06f + Mth.sin(t * 0.9f + i * 2f) * 0.018f);
 	}
 
 	/** 0-1: he holds up hand {@code side} (1 right, -1 left) in front of his face. */
 	static float raised(Player p, float t, float side) {
 		boolean main = p.getMainArm() == HumanoidArm.RIGHT == side > 0;
-		return (main ? in(t, 34f, 52f) * (1f - in(t, 216f, 228f)) : 0f) + (side > 0 ? in(t, 490f, 506f) * (1f - in(t, 552f, 568f)) : 0f);
+		return (main ? in(t, 34f, 52f) * (1f - in(t, 246f, 258f)) : 0f) + (side > 0 ? in(t, 642f, 662f) * (1f - in(t, 719f, 735f)) : 0f);
 	}
 
 	/** 0-1: both hands a little off the ground, the nails spinning up. */
 	static float spread(float t) {
-		return in(t, Tusk.AWAKEN_FINGERS - 2f, Tusk.AWAKEN_FINGERS + 8f) * (1f - in(t, 412f, 421f));
+		return in(t, Tusk.AWAKEN_FINGERS - 2f, Tusk.AWAKEN_FINGERS + 8f) * (1f - in(t, 528f, 542f));
 	}
 
 	/** 0-1: the right arm laid out to be cut. */
 	static float laid(float t) {
-		return in(t, 412f, 421f) * (1f - in(t, 484f, 494f));
+		return in(t, 528f, 542f) * (1f - in(t, 640f, 650f));
 	}
 
 	/** What his hand does of itself: every tear, every stroke. */
@@ -796,7 +811,7 @@ public final class TuskAwakening {
 		}
 		Vec3 back = turn(v(0, 0, -1), body(p, partial)), side = turn(v(1, 0, 0), body(p, partial));
 		Drawn d = drawn(p);
-		float end = 1f - in(t, 468f, 486f), over = 1f - in(t, 420f, 432f);
+		float end = 1f - in(t, 616f, 636f), over = 1f - in(t, 537f, 549f);
 		for (int i = 0; i < 10; i++) {
 			int leg = i / 5, n = i % 5;
 			float on = back(t, toe(i), toe(i) + 6f) * end, hand = back(t, finger(i), finger(i) + 6f) * over;
@@ -822,7 +837,7 @@ public final class TuskAwakening {
 		}
 		// it bounces on thin air: a ring under it
 		Hop[] hops = hops(wrist(p, partial));
-		for (int i = 1; i < 4; i += 2) {
+		for (int i = 1; i < 3; i++) {
 			float a = (t - hops[i].t1) / 9f;
 			if (a >= 0f && a < 1f) {
 				TuskFx.ring(vc, m, at(p, partial, hops[i].to.add(0, -0.16, 0)), UP, 0.06f + a * 0.26f, 0.035f * (1f - a), 0xFFB8DC, 1f - a);
@@ -832,7 +847,7 @@ public final class TuskAwakening {
 		float stroke = (t - Tusk.AWAKEN_CUT) / Tusk.AWAKEN_LETTER;
 		if (stroke >= 0f && stroke < WORDS.length() && d != null && d.dir[0] != null) {
 			float along = stroke < FIRST_LINE ? stroke / FIRST_LINE - 0.5f : (stroke - FIRST_LINE) / (WORDS.length() - FIRST_LINE) - 0.5f;
-			Vec3 c = d.arm.add(d.dir[0].scale(along * 0.24)).add(side.scale(stroke < FIRST_LINE ? -0.03 : 0.04)).add(0, 0.015, 0);
+			Vec3 c = d.arm.add(d.dir[0].scale(-along * 0.24)).add(turn(ACROSS_ARM, body(p, partial)).scale(stroke < FIRST_LINE ? 0.03 : -0.04)).add(0, 0.015, 0);
 			TuskFx.glint(vc, m, c, eye, 0.05f + 0.07f * Mth.sin(Mth.frac(stroke) * Mth.PI), t * 0.6f, TuskFx.CYAN, 0.9f);
 		}
 	}
@@ -875,9 +890,9 @@ public final class TuskAwakening {
 				for (float at : TEARS) {
 					sway += jolt(t, at, 1.3f, 3f) * 1.3f; // he starts
 				}
-				sway -= press(t, 127f) * 2.2f + press(t, 192f) * 2f;
+				sway -= press(t, 192f) * 2f;
 			} else {
-				sway -= press(t, 506f) * 2f;
+				sway -= press(t, 670f) * 1.2f;
 				sway *= 1f - in(t, Tusk.AWAKEN_END - 14f, Tusk.AWAKEN_END);
 				turn *= 1f - in(t, Tusk.AWAKEN_END - 14f, Tusk.AWAKEN_END);
 			}
@@ -889,16 +904,17 @@ public final class TuskAwakening {
 			cam = v(1.85, 0.95, 1.75).lerp(v(1.0, 0.95, 2.45), ease(k * 1.15f - 0.1f));
 			look = v(0, 0.66, 0.65).lerp(path(hops(w), Math.max(Tusk.AWAKEN_HOP, t - 3f)), 0.5);
 		} else if (t < Tusk.AWAKEN_FINGERS) { // his feet
-			float k = ease((t - Tusk.AWAKEN_FEET) / 70f);
+			float k = ease((t - Tusk.AWAKEN_FEET) / 125f);
 			cam = v(-0.85, 0.62, -1.95).lerp(v(-0.42, 0.42, -1.75), k);
 			look = v(0.16, 0.30, -0.80).lerp(v(0.12, 0.24, -0.86), k);
 		} else if (t < Tusk.AWAKEN_CARVE) { // his hands
-			cam = v(0.75, 0.66, 2.55).lerp(v(0.45, 0.56, 2.3), ease((t - Tusk.AWAKEN_FINGERS) / 40f));
+			cam = v(0.75, 0.66, 2.55).lerp(v(0.45, 0.56, 2.3), ease((t - Tusk.AWAKEN_FINGERS) / 48f));
 			look = v(-0.05, 0.47, 1.1);
 		} else { // the words
 			float k = (t - Tusk.AWAKEN_CARVE) / (Tusk.AWAKEN_FACE - Tusk.AWAKEN_CARVE);
-			cam = w.add(0.56 - k * 0.06, 0.56 - k * 0.04, 0.10);
-			look = w.add(0, 0.07 + 0.05 * in(t, 480f, 488f), 0.07);
+			// from in front of his face, on his side of it: the words the right way up
+			cam = w.add(ACROSS_ARM.scale(-0.33 + k * 0.02)).add(ALONG_ARM.scale(0.10)).add(0, 0.56 - k * 0.04, 0);
+			look = w.add(ACROSS_ARM.scale(0.07)).add(ALONG_ARM.scale(0.04)).add(0, 0.05 + 0.04 * in(t, 632f, 640f), 0);
 		}
 		cam = at(p, partial, cam);
 		look = at(p, partial, look);

@@ -60,15 +60,17 @@ public final class Tusk {
 	public static final int EVOLVE = 60;
 	public static final int EVOLVE_4 = 100;
 	public static final int STAND_AT = 50;
-	/** The awakening scene (29.1 s, as long as its track, the user's storyboard): the hand (first person), it hops round him, the feet, the fingers, the words, his face. */
-	public static final int AWAKEN = 582;
-	/** The scene's own clock ({@link #awakenAge}) ends here: it dawdles for 12 ticks on the way to his face, so "chumimi" falls on the music. */
-	public static final int AWAKEN_END = 570;
-	public static final int AWAKEN_HOP = 220, AWAKEN_FEET = 300, AWAKEN_FINGERS = 380, AWAKEN_CARVE = 420, AWAKEN_FACE = 490, AWAKEN_SHOW = 500;
+	/** The awakening scene (39 s, as long as its track, the user's storyboard): the hand (first person), it hops round him, the feet, the fingers, the words, his face. */
+	public static final int AWAKEN = 781;
+	/** The scene's own clock ({@link #scene}) ends here: it dawdles while Tusk peeks and climbs out. */
+	public static final int AWAKEN_END = 737;
+	public static final int AWAKEN_HOP = 250, AWAKEN_FEET = 352, AWAKEN_FINGERS = 489, AWAKEN_CARVE = 537, AWAKEN_FACE = 642, AWAKEN_SHOW = 696;
+	/** The first toenail, after the cut to his feet. */
+	public static final int AWAKEN_TOES = 86;
 	/** The words: the first letter, and ticks a letter. */
-	public static final int AWAKEN_CUT = 433, AWAKEN_LETTER = 5;
-	/** When the voices in {@link StandSounds#TUSK_AWAKENING} speak (the scene's clock): four whispers, "chumimi". */
-	public static final int[] AWAKEN_VOICE = { 58, 193, 296, 445, 512 };
+	public static final int AWAKEN_CUT = 560, AWAKEN_LETTER = 7;
+	/** When the voices in {@link StandSounds#TUSK_AWAKENING} speak (the scene's clock): on his hand (never before it is all the way out of it), on his head, at his feet, cutting the words; "chumimi". */
+	public static final int[] AWAKEN_VOICE = { 214, 310, 396, 600, 679 };
 	/** Holding Shift this long skips it. */
 	private static final int SKIP = 20;
 	/** Saves from before round 3 have version 1 and the old thresholds (150 / 400 / 800), {@link #migrate}. */
@@ -194,7 +196,12 @@ public final class Tusk {
 	/** Ticks into the awakening scene, or -1. Client-safe. */
 	public static float awakenAge(Player p, float partial) {
 		float t = look(p).act() == 1 ? evolveAge(p, partial) : -1f;
-		return t <= AWAKEN_FACE ? t : t < AWAKEN_FACE + 31 ? AWAKEN_FACE + (t - AWAKEN_FACE) * 19f / 31f : t - 12f;
+		return scene(t);
+	}
+
+	/** Real ticks to the scene's clock: the hand a little faster, the peek and the climb (112-206) much slower, then 1 to 1. */
+	private static float scene(float t) {
+		return t <= 0f ? t : t < 98f ? t * 112f / 98f : t < 228f ? 112f + (t - 98f) * 78f / 130f : t < 250f ? 190f + (t - 228f) * 16f / 22f : t - 44f;
 	}
 
 	/** Ticks into the evolution scene, or -1. Client-safe. */
@@ -455,7 +462,7 @@ public final class Tusk {
 		}
 		boolean skip = held >= SKIP;
 		if (!skip) {
-			awakeningSounds(p, (int) age);
+			awakeningSounds(p, scene(age - 1), scene(age));
 		}
 		if ((skip || age >= AWAKEN_SHOW) && !Stands.summoned(p)) { // it is at his shoulder now (its "chumimi" is one of the pieces)
 			StandState n = Stands.state(p).copy();
@@ -474,18 +481,21 @@ public final class Tusk {
 	}
 
 	/** Quiet little noises under the track: the skin, its hops, the nails. */
-	private static void awakeningSounds(ServerPlayer p, int age) {
+	private static void awakeningSounds(ServerPlayer p, float from, float to) {
 		Vec3 at = p.position().add(0, 0.5, 0);
-		switch (age) {
-			case 62, 76, 88, 98, 107 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.TURTLE_EGG_CRACK, 0.35f, 0.6f + age * 0.002f); // the skin tears
-			case 126, 190 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.25f, age == 126 ? 0.9f : 0.7f); // pop
-			case 220, 238, 255, 275, 298, 379, 418 -> Stands.sound(level(p), at, StandSounds.TUSK_HOP, 0.15f, 0.96f + p.getRandom().nextFloat() * 0.08f); // off it goes
-			case 206, 233, 250, 271, 286, 312, 394, 429 -> Stands.sound(level(p), at, StandSounds.TUSK_BOUNCE, 0.16f, 0.96f + p.getRandom().nextFloat() * 0.08f); // and lands
-			default -> {
+		for (int t = (int) Math.floor(from) + 1; t <= to; t++) {
+			switch (t) {
+				case 62, 76, 88, 98, 107 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.TURTLE_EGG_CRACK, 0.35f, 0.6f + t * 0.002f); // the skin tears
+				case 190 -> Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.25f, 0.7f); // pop
+				case 250, 350, 486, 535 -> Stands.sound(level(p), at, StandSounds.TUSK_HOP, 0.15f, 0.96f + p.getRandom().nextFloat() * 0.08f); // off it goes
+				case 206, 269, 288, 308, 372, 506, 557 -> Stands.sound(level(p), at, StandSounds.TUSK_BOUNCE, 0.16f, 0.96f + p.getRandom().nextFloat() * 0.08f); // and lands
+				default -> {
+				}
 			}
-		}
-		if (age >= AWAKEN_FEET + 32 && age < AWAKEN_FEET + 72 && age % 4 == 0 || age >= AWAKEN_FINGERS + 4 && age < AWAKEN_FINGERS + 34 && (age - AWAKEN_FINGERS) % 3 == 1) {
-			Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.35f, 1.2f + (age % 40) * 0.015f); // one more nail
+			int toe = t - AWAKEN_FEET - AWAKEN_TOES, finger = t - AWAKEN_FINGERS - 4;
+			if (toe >= 0 && toe < 40 && toe % 4 == 0 || finger >= 0 && finger < 30 && finger % 3 == 0) {
+				Stands.sound(level(p), at, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.35f, 1.2f + (toe < 40 ? toe : finger) * 0.015f); // one more nail
+			}
 		}
 	}
 

@@ -911,15 +911,15 @@ public final class StandsV0182Harness {
 		if (want("aw")) { // the awakening, first person as a player has it
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);
 			at(t + 14, () -> server(mc, p -> { Stands.revoke(p); p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "herocalling refuse"); p.setAttached(ModAttachments.TUSK_AWAKENING, 0); Stands.grant(p, StandType.TUSK); }));
-			record(t + 14, "aw", 602);
-			t += 632;
+			record(t + 14, "aw", 801);
+			t += 831;
 		}
 		if (want("awo")) { // ...as another Stand user sees it
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(2.9, 1.1, 2.3), new Vec3(1.2, 0.5, 0.6), false, true, 0f, null);
 			at(t + 12, () -> { ghostScene = true; ghost = true; });
-			record(t + 14, "awo", 570);
-			at(t + 590, () -> { ghost = false; ghostScene = false; });
-			t += 600;
+			record(t + 14, "awo", 781);
+			at(t + 800, () -> { ghost = false; ghostScene = false; });
+			t += 810;
 		}
 		if (want("awl")) { // ...left-handed (the first part)
 			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, false, 0f, null);

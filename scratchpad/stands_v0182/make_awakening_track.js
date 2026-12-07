@@ -1,7 +1,7 @@
 // The awakening's one continuous track, made from the user's own clip: node make_awakening_track.js <ffmpeg> [previewDir]
 // The clip's calm music is a 4.73 s phrase. Its music below 400 Hz is free of voices and used as it is; the held notes above that are
-// played again from their measured pitches. Four phrases carry the scene to the fingernails, every whisper on its own beat; then the
-// clip's loud bars, the fourth whisper (the carving) and "chumimi", joined bar to bar.
+// played again from their measured pitches. Its phrases carry the scene to the fingernails, each whisper over its own
+// bar (none before 12.9 s: Tusk is out of the hand by then); then the clip's loud bars, a calm bar, the fourth whisper (the carving) and "chumimi".
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = process.argv[2], PRE = process.argv[3], SR = 44100, OUT = 'src/main/resources/assets/projecthero/sounds/stand/tusk/';
 const raw = execFileSync(FF, ['-loglevel', 'error', '-i', path.join(__dirname, 'movere_crus_whole.ogg'), '-ac', '1', '-ar', '' + SR, '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
@@ -25,24 +25,24 @@ for (let i = 0; i < calm.length; i++) {
 	for (const [a, b, f, d] of NOTES) if (t > a && t < b) v += Math.sin(2 * Math.PI * f * t + 0.35 * Math.sin(2 * Math.PI * 4.6 * t + f)) * db(d + (d < -30 && d > -36 ? 4.5 : 1.5)) * sm(a, a + 0.14, t) * (1 - sm(b - 0.22, b, t)) * (1 + 0.07 * Math.sin(2 * Math.PI * 5.3 * t + f));
 	calm[i] = v;
 }
-const LEN = 29.1, T1 = 4 * P;
-const whisper = [[2.62, 5.14], [2 * P + 0.0, 2 * P + 2.5], [2 * P + 5.22, 2 * P + 7.6]]; // output seconds where the clip itself plays
+// the calm part, piece by piece: [from, to] in the clip's two phrases. Voices: [piece, from, to]: there the clip itself plays.
+const H = P / 2, CALM = [[2 * P - 0.54, 2 * P], [0, P], [P, 2 * P], [0, P], [P, P + H], [P, 2 * P], [0, P]], SAY = [[3, 2.62, 5.14], [5, 5.22, 7.6], [6, 0, 2.5]];
+const starts = CALM.map((_, i) => CALM.slice(0, i).reduce((s, [x, y]) => s + y - x, 0)), T1 = starts[6] + P, T2 = T1 + 2.5 + 7.6 - P, T3 = T2 + 4.05, LEN = T3 + 3.06;
 const out = new Float32Array(Math.ceil(LEN * SR)), at = (x, i) => i >= 0 && i < x.length ? x[i] : 0;
-for (let i = 0; i < T1 * SR + 4410; i++) { // the calm part
-	const t = i / SR; let w = 0; whisper.forEach(([a, b]) => { w = Math.max(w, sm(a, a + 0.12, t) * (1 - sm(b - 0.12, b, t))); });
-	const c = i % Math.round(2 * P * SR), wrap = c < 2205 && i > 4410 ? sm(0, 0.05, c / SR) : 1; // round the double phrase once
-	const bed = calm[c] * Math.sin(wrap * Math.PI / 2) + (wrap < 1 ? calm[c + Math.round(2 * P * SR)] * Math.cos(wrap * Math.PI / 2) : 0);
-	out[i] = (at(clip, c) * w + bed * (1 - w)) * sm(0, 0.12, t) * Math.cos(sm(T1 - 0.02, T1 + 0.06, t) * Math.PI / 2);
-}
-const put = (src, from, to, o, fi, fo) => { for (let i = Math.round((from - fi) * SR); i < (to + fo) * SR; i++) { const t = i / SR, g = Math.sin(sm(from - fi, from + fi, t) * Math.PI / 2) * Math.cos(sm(to - fo, to + fo, t) * Math.PI / 2), q = Math.round((t - from + o) * SR); if (q >= 0 && q < out.length) out[q] += at(src, i) * g; } };
+const say = t => { let w = 0, c = 0; for (const [i, x, y] of SAY) { const o = starts[i] - CALM[i][0], k = sm(o + x, o + x + 0.12, t) * (1 - sm(o + y - 0.12, o + y, t)); if (k > w) { w = k; c = t - o; } } return [w, c]; };
+const put = (src, from, to, o, fi, fo) => { for (let i = Math.round((from - fi) * SR); i < (to + fo) * SR; i++) { const t = i / SR, g = Math.sin(sm(from - fi, from + fi, t) * Math.PI / 2) * Math.cos(sm(to - fo, to + fo, t) * Math.PI / 2), q = i + Math.round((o - from) * SR); if (q >= 0 && q < out.length) out[q] += at(src, i) * g; } };
+const X = 0.06; // the pieces lap over each other by this much
+CALM.forEach(([x, y], n) => { for (let i = 0; i < (y - x + X) * SR; i++) { const u = i / SR, q = Math.round(starts[n] * SR) + i; if (q >= out.length) break; out[q] += at(calm, Math.round(x * SR) + i) * Math.sin(sm(0, n ? X : 0.35, u) * Math.PI / 2) * Math.cos(sm(y - x, y - x + X, u) * Math.PI / 2); } });
+for (let i = 0; i < (T1 + X) * SR; i++) { const [w, c] = say(i / SR); if (w > 0) out[i] = at(clip, Math.round(c * SR)) * w + out[i] * (1 - w); }
 put(clip, 11.6, 14.1, T1, 0.04, 0.12); // the fingernails
-put(calm, 7.03, 7.6, T1 + 2.5, 0.12, 0.05); // the carving (the third whisper ends in here: without it)
-put(clip, 7.6, 11.65, T1 + 3.07, 0.05, 0.04);
-put(clip, 14.15, 16.9, T1 + 2.5 + 4.62, 0.04, 0.02); // "chumimi"
+put(calm, P, 7.6, T1 + 2.5, 0.12, 0.05); // the carving
+put(clip, 7.6, 11.65, T2, 0.05, 0.04);
+put(clip, 14.15, 16.9, T3, 0.04, 0.02); // "chumimi"
 // a little room after the last note
-const tail = [0.043, 0.071, 0.097, 0.131, 0.173]; for (let i = Math.round(28 * SR); i < out.length; i++) for (const d of tail) out[i] += out[i - Math.round(d * SR)] * 0.085;
+const tail = [0.043, 0.071, 0.097, 0.131, 0.173]; for (let i = Math.round((LEN - 1.1) * SR); i < out.length; i++) for (const d of tail) out[i] += out[i - Math.round(d * SR)] * 0.085;
 let peak = 0; for (let i = 0; i < out.length; i++) { out[i] *= 1 - sm(LEN - 0.35, LEN - 0.01, i / SR); peak = Math.max(peak, Math.abs(out[i])); }
-console.log('peak', peak.toFixed(3), 'joins at', T1.toFixed(2), (T1 + 2.5).toFixed(2), (T1 + 7.12).toFixed(2));
+const JOINS = [...starts.slice(1), ...SAY.flatMap(([i, x, y]) => [x, y].map(v => starts[i] - CALM[i][0] + v)), T1, T1 + 2.5, T2, T3].sort((x, y) => x - y);
+console.log('length', LEN.toFixed(2), 'peak', peak.toFixed(3), 'joins', JOINS.map(v => v.toFixed(2)).join(','));
 const ogg = (x, file, q = '5') => execFileSync(FF, ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', '' + SR, '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', q, '-map_metadata', '-1', file], { input: Buffer.from(x.buffer, x.byteOffset, x.byteLength) });
 // the clip's own "chumimi" is over full scale: 1 dB off everything, and a soft knee for what is left over 0.7
 for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i] * 0.89); out[i] = Math.sign(out[i]) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); }
