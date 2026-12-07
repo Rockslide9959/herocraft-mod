@@ -1303,6 +1303,13 @@ public final class ModAttachments {
 	public static final AttachmentType<Boolean> TUSK_CRIPPLED = AttachmentRegistry.create(ProjectHeroMod.id("tusk_crippled"),
 			builder -> builder.initializer(() -> false).syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
+	/**
+	 * v0.18.2 Tusk's Herbal Tea: the game time the cup is empty (0: not drinking). Synced to everyone (a real cup in a real hand);
+	 * not saved, so logging out mid-drink spills it.
+	 */
+	public static final AttachmentType<Long> TUSK_TEA_UNTIL = AttachmentRegistry.create(ProjectHeroMod.id("tusk_tea_until"),
+			builder -> builder.initializer(() -> 0L).syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
+
 	private ModAttachments() {
 	}
 

@@ -24,6 +24,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -102,8 +103,13 @@ public final class Tusk {
 	public static final float INFINITE_COST = 30f;
 
 	public static final int HORSE_COOLDOWN = 200;
-	public static final int REGROW_COOLDOWN = 400;
-	public static final float REGROW_COST = 20f;
+	/** Herbal Tea (Shift+V): two seconds to pull the cup out and drink it, then what it gives. */
+	public static final int TEA_COOLDOWN = 400;
+	public static final float TEA_COST = 20f;
+	public static final int TEA_DRINK = 40;
+	public static final int TEA_FREE_NAILS = 40;
+	public static final int TEA_REGEN = 140;
+	public static final int TEA_REGEN_AMPLIFIER = 2;
 
 	// ---------------------------------------------------------------- the crippled body
 	public static final int LEAP_COOLDOWN = 50;
@@ -148,6 +154,27 @@ public final class Tusk {
 	/** Holds Tusk (the crippled body), client-safe. */
 	public static boolean crippled(Player p) {
 		return Boolean.TRUE.equals(p.getAttachedOrElse(ModAttachments.TUSK_CRIPPLED, false));
+	}
+
+	/** Game time the cup of tea is empty (0: not drinking). Synced to everyone, so every client draws the cup. */
+	public static long teaUntil(Player p) {
+		Long until = p.getAttachedOrElse(ModAttachments.TUSK_TEA_UNTIL, 0L);
+		return until == null ? 0L : until;
+	}
+
+	/** Ticks into the drink (0..{@link #TEA_DRINK}), or -1 when not drinking. Client-safe. */
+	public static float teaAge(Player p, float partial) {
+		long until = teaUntil(p);
+		if (until == 0L) {
+			return -1f;
+		}
+		float age = p.level().getGameTime() - (until - TEA_DRINK) + partial;
+		return age >= 0f && age <= TEA_DRINK ? age : -1f;
+	}
+
+	/** Shots use no nails right now (the two seconds after a cup of tea). */
+	public static boolean freeNails(StandState s, long now) {
+		return s.freeNailsUntil > now && s.freeNailsUntil - now <= TEA_FREE_NAILS;
 	}
 
 	/** On foot: the crawl pose and the slow speeds. Client-safe (the pose mixin runs on both sides). */
@@ -195,8 +222,8 @@ public final class Tusk {
 	// ---------------------------------------------------------------- keys
 
 	static void handle(ServerPlayer p, AbilitySlot slot, boolean pressed, boolean shift) {
-		if (!pressed) {
-			return;
+		if (!pressed || teaUntil(p) != 0L) {
+			return; // both hands are busy with the cup
 		}
 		switch (slot) {
 			case SLOT_1 -> {
@@ -229,7 +256,7 @@ public final class Tusk {
 			case SLOT_6 -> infiniteRotation(p);
 			case SLOT_5 -> {
 				if (shift) {
-					regrow(p);
+					herbalTea(p);
 				} else {
 					slowDancer(p);
 				}
@@ -270,6 +297,9 @@ public final class Tusk {
 		if (act == 4 && !(p.getVehicle() instanceof AbstractHorse)) {
 			Stands.say(p, "message.projecthero.tusk.need_horse", ChatFormatting.GOLD);
 			return false;
+		}
+		if (freeNails(s, p.level().getGameTime())) {
+			nails = 0; // fresh from the tea
 		}
 		if (s.nails < nails) {
 			Stands.say(p, "message.projecthero.tusk.no_nails", ChatFormatting.GRAY);
@@ -360,7 +390,8 @@ public final class Tusk {
 
 	/** Shift+R: up to five nails at once (as many as you have), a tight fan. */
 	public static void volley(ServerPlayer p) {
-		int n = Math.min(VOLLEY_MAX, Stands.state(p).nails);
+		StandState st = Stands.state(p);
+		int n = freeNails(st, p.level().getGameTime()) ? VOLLEY_MAX : Math.min(VOLLEY_MAX, st.nails);
 		if (n <= 0) {
 			Stands.say(p, "message.projecthero.tusk.no_nails", ChatFormatting.GRAY);
 			return;
@@ -670,7 +701,7 @@ public final class Tusk {
 		level(p).playSound(null, p.getX(), p.getY(), p.getZ(), StandSounds.TUSK_LEAP, SoundSource.PLAYERS, 0.6f, 1.0f);
 	}
 
-	// ---------------------------------------------------------------- V: Slow Dancer, Shift+V: regrow
+	// ---------------------------------------------------------------- V: Slow Dancer, Shift+V: Herbal Tea
 
 	/** V: whistle for Slow Dancer -- your horse comes to you (a new one if it's gone). */
 	public static void slowDancer(ServerPlayer p) {
@@ -729,19 +760,60 @@ public final class Tusk {
 		}
 	}
 
-	/** Shift+V: all ten nails back at once. */
-	public static void regrow(ServerPlayer p) {
-		if (Stands.state(p).nails >= NAILS) {
+	/**
+	 * Shift+V (user: "Herbal Tea"): he pulls out a cup of tea and drinks it. Two seconds with his hands full (no other Tusk moves;
+	 * he can still crawl, ride and be hit), and only then {@link #finishTea}. Dying, changing dimension, logging out or losing the
+	 * Stand first spills it: nothing is given, the Stamina is gone, but the cooldown is handed back ({@link #spillTea}).
+	 */
+	public static void herbalTea(ServerPlayer p) {
+		if (teaUntil(p) != 0L || !StarPlatinum.begin(p, StandMove.HERBAL_TEA, TEA_COST)) {
 			return;
 		}
-		if (!StarPlatinum.begin(p, StandMove.REGROW_NAILS, REGROW_COST)) {
+		long now = p.level().getGameTime();
+		StandState n = Stands.state(p).copy();
+		n.abilityReadyAt.put(StandMove.HERBAL_TEA, now + TEA_COOLDOWN);
+		Stands.save(p, n);
+		p.setAttached(ModAttachments.TUSK_TEA_UNTIL, now + TEA_DRINK);
+		level(p).playSound(null, p.getX(), p.getY() + 0.5, p.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.6f, 1.3f);
+	}
+
+	private static void tickTea(ServerPlayer p, long now) {
+		long until = teaUntil(p);
+		if (until == 0L) {
 			return;
 		}
+		long left = until - now;
+		if (left <= 0L) {
+			finishTea(p, now);
+		} else if (left > TEA_DRINK) {
+			spillTea(p); // a clock from another world
+		} else if (left <= 24 && left % 6 == 0) {
+			level(p).playSound(null, p.getX(), p.getY() + 0.5, p.getZ(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 0.5f,
+					0.95f + p.getRandom().nextFloat() * 0.15f);
+		}
+	}
+
+	/** The cup is empty: ten nails, two seconds of free ones, Regeneration III for seven seconds. */
+	private static void finishTea(ServerPlayer p, long now) {
+		p.setAttached(ModAttachments.TUSK_TEA_UNTIL, 0L);
 		StandState n = Stands.state(p).copy();
 		n.nails = NAILS;
-		n.abilityReadyAt.put(StandMove.REGROW_NAILS, p.level().getGameTime() + REGROW_COOLDOWN);
+		n.freeNailsUntil = now + TEA_FREE_NAILS;
 		Stands.save(p, n);
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, TEA_REGEN, TEA_REGEN_AMPLIFIER));
 		Stands.vfx(level(p), StandFxPayload.AURA, p.position(), new Vec3(0, 1, 0), 0.5f);
+		level(p).playSound(null, p.getX(), p.getY() + 0.5, p.getZ(), SoundEvents.PLAYER_BREATH, SoundSource.PLAYERS, 0.5f, 1.2f);
+	}
+
+	/** The drink was cut short: no benefit, but the tea can be brewed again at once. */
+	static void spillTea(ServerPlayer p) {
+		if (teaUntil(p) == 0L) {
+			return;
+		}
+		p.setAttached(ModAttachments.TUSK_TEA_UNTIL, 0L);
+		StandState n = Stands.state(p).copy();
+		n.abilityReadyAt.remove(StandMove.HERBAL_TEA);
+		Stands.save(p, n);
 	}
 
 	// ---------------------------------------------------------------- the body and the tick
@@ -797,6 +869,7 @@ public final class Tusk {
 
 	/** Revoke / swap: the body back to normal. */
 	static void clear(ServerPlayer p) {
+		spillTea(p);
 		body(p, false);
 		forget(p.getUUID());
 	}
@@ -804,6 +877,7 @@ public final class Tusk {
 	static void tick(ServerPlayer p) {
 		long now = p.level().getGameTime();
 		body(p, true);
+		tickTea(p, now);
 		StandState s = Stands.state(p);
 		if (s.tuskLeapAt != 0L) {
 			if (now - s.tuskLeapAt < 60 && !p.onGround()) {

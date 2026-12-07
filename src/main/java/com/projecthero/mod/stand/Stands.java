@@ -592,6 +592,7 @@ public final class Stands {
 		n.fanLeft = 0;
 		n.reloadUntil = 0L;
 		n.tuskLeapAt = 0L;
+		n.freeNailsUntil = 0L;
 		if (n.reloadUntil == 0L && n.rounds <= 0) {
 			n.rounds = Mandom.ROUNDS;
 		}
@@ -601,6 +602,7 @@ public final class Stands {
 	/** Death / logout / dimension change: drop everything transient (the Stand stays yours). */
 	public static void clearTransient(ServerPlayer player) {
 		StarPlatinum.clear(player);
+		Tusk.spillTea(player);
 		Mandom.forget(player.getUUID()); // the history is of this life, this dimension
 		TimeStop.onCasterGone(player);
 		forget(player.getUUID());

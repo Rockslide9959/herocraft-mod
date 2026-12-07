@@ -54,7 +54,7 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 	public static final String WORMHOLE_SHOT = "wormhole_shot";
 	public static final String INFINITE_ROTATION = "infinite_rotation";
 	public static final String SLOW_DANCER = "slow_dancer";
-	public static final String REGROW_NAILS = "regrow_nails";
+	public static final String HERBAL_TEA = "herbal_tea";
 	// v0.18.2: Mandom
 	public static final String REVOLVER_SHOT = "revolver_shot";
 	public static final String FAN_THE_HAMMER = "fan_the_hammer";
@@ -104,7 +104,7 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 			new StandMove(WORMHOLE_SHOT, 4, false, Tusk.WORMHOLE_COOLDOWN, Tusk.WORMHOLE_COST, false),
 			new StandMove(INFINITE_ROTATION, 6, false, Tusk.INFINITE_COOLDOWN, Tusk.INFINITE_COST, false),
 			new StandMove(SLOW_DANCER, 5, false, Tusk.HORSE_COOLDOWN, 0f, false),
-			new StandMove(REGROW_NAILS, 5, true, Tusk.REGROW_COOLDOWN, Tusk.REGROW_COST, false));
+			new StandMove(HERBAL_TEA, 5, true, Tusk.TEA_COOLDOWN, Tusk.TEA_COST, false));
 
 	/** v0.18.2: Mandom -- Ringo's revolver, the sidestep and the rewind (no Z / C moves). */
 	public static final List<StandMove> MANDOM = List.of(

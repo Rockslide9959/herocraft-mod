@@ -138,6 +138,40 @@ public class StandsV0182GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void herbalTeaGivesNothingUntilTheCupIsEmpty(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		Tusk.volley(johnny);
+		int left = Stands.state(johnny).nails;
+		helper.assertTrue(left == Tusk.NAILS - Tusk.VOLLEY_MAX, "the volley used five nails");
+		float st = Stands.stamina(johnny);
+		Tusk.herbalTea(johnny);
+		helper.assertTrue(Math.abs(st - Stands.stamina(johnny) - Tusk.TEA_COST) < 0.01f, "the tea costs its Stamina");
+		helper.assertFalse(Stands.ready(johnny, StandMove.HERBAL_TEA), "the tea cools down");
+		long drink = Tusk.teaUntil(johnny) - helper.getLevel().getGameTime();
+		helper.assertTrue(drink == 40, "two seconds to drink it, was " + drink);
+		Stands.tick(johnny);
+		var regen = johnny.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+		helper.assertTrue(Stands.state(johnny).nails <= left + 1 && Stands.state(johnny).freeNailsUntil == 0L
+				&& (regen == null || regen.getAmplifier() < 2), "nothing is given while he drinks");
+		helper.runAfterDelay(2, () -> {
+			// the cup runs empty now
+			johnny.setAttached(com.projecthero.mod.attachment.ModAttachments.TUSK_TEA_UNTIL, helper.getLevel().getGameTime());
+			Stands.tick(johnny);
+			helper.assertTrue(Tusk.teaUntil(johnny) == 0L && Stands.state(johnny).nails == Tusk.NAILS, "all ten nails are back");
+			long free = Stands.state(johnny).freeNailsUntil - helper.getLevel().getGameTime();
+			helper.assertTrue(free == 40, "two seconds of free nails, was " + free);
+			var after = johnny.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+			helper.assertTrue(after != null && after.getAmplifier() == 2 && after.getDuration() >= 130 && after.getDuration() <= 140,
+					"Regeneration III for seven seconds, was " + after);
+			Tusk.nailShot(johnny);
+			helper.assertTrue(Stands.state(johnny).nails == Tusk.NAILS, "a shot in the window uses no nail");
+			helper.getLevel().getEntitiesOfClass(com.projecthero.mod.stand.entity.TuskNailEntity.class, johnny.getBoundingBox().inflate(20))
+					.forEach(n -> n.discard());
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void tuskUserCrawlsLowAndSlow(GameTestHelper helper) {
 		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
 		double base = johnny.getAttributeValue(Attributes.MOVEMENT_SPEED);

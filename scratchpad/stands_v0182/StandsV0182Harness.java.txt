@@ -76,6 +76,7 @@ public final class StandsV0182Harness {
 			scenes = "";
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(StandsV0182Harness::tick);
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(StandsV0182Harness::drawShow);
 		ServerTickEvents.END_SERVER_TICK.register(StandsV0182Harness::serverLog);
 		Thread wd = new Thread(() -> {
 			try {
@@ -92,6 +93,19 @@ public final class StandsV0182Harness {
 
 	/** Asked by the camera mixin every frame. */
 	static double orbitSpeed = 0, orbitR = 2.6, orbitY = 1.9, orbitLook = 1.2;
+
+	/** Posed Acts for the model stills: {act, x, y, z, yaw, fire}. */
+	static volatile double[][] show = {};
+
+	private static void drawShow(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext ctx) {
+		Minecraft mc = Minecraft.getInstance();
+		for (double[] d : show) {
+			var buf = mc.renderBuffers().bufferSource();
+			com.projecthero.mod.client.stand.SmallStandRender.draw(ctx.matrixStack(), buf, mc.player, com.projecthero.mod.client.stand.StandMesh.get("tusk_act" + (int) d[0]), (int) d[0],
+					base.add(d[1], d[2], d[3]), (float) d[4], mc.level.getGameTime() % 1000, (float) d[5], 1f, ctx.camera().getPosition());
+			buf.endBatch();
+		}
+	}
 
 	public static void updateCamera(Entity entity, float partial) {
 		if (orbitSpeed != 0 && entity != null) {
@@ -269,6 +283,8 @@ public final class StandsV0182Harness {
 	private static void scene(Minecraft mc, int t, int index, CameraType type, Vec3 cam, Vec3 look, boolean follow, boolean summoned, float pitch, Setup setup) {
 		at(t, () -> {
 			mc.gui.clear();
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
 			mc.gui.getChat().clearMessages(false);
 			base = origin.add(index * 48, 0, 0);
 			mc.options.setCameraType(type);
@@ -295,6 +311,7 @@ public final class StandsV0182Harness {
 				mc.player.xRotO = pitch;
 			}
 		});
+		at(t + 11, () -> mc.particleEngine.setLevel(mc.level)); // the grant's burst of totem sparks
 	}
 
 	private static void click(int t) {
@@ -448,6 +465,146 @@ public final class StandsV0182Harness {
 		// ======================================================== Tusk
 		as(mc, t, StandType.TUSK, 0);
 		t += 30;
+		if (want("r2_models")) {
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0, 1, 5), new Vec3(0, 1, 0), false, false, 0f, p -> p.teleportTo(base.x, base.y, base.z + 14));
+			at(t + 8, () -> mc.options.hideGui = true);
+			double[] mid = { 0.6, 0.65, 0.8, 1.48 }, dist = { 1.0, 1.35, 1.9, 4.4 };
+			t += 10;
+			for (int a = 0; a < 4; a++) {
+				int act = a + 1;
+				for (int k = 0; k < 5; k++) {
+					double yaw = new double[] { 0, 90, 180, 35, 20 }[k];
+					double[] d = { act, 0, mid[a] + 0.1, 0, yaw, k == 4 ? 1 : 0 };
+					double ds = dist[a];
+					at(t, () -> {
+						show = new double[][] { d };
+						camPos = base.add(0, d[2] + ds * 0.08, ds);
+						camLook = base.add(0, d[2], 0);
+					});
+					record(t + 2, "r2_act" + act + new String[] { "front", "side", "back", "quarter", "strike" }[k], 1);
+					t += 5;
+				}
+			}
+			at(t, () -> {
+				show = new double[][] { { 1, -1.95, 0.45, 0.9, 8, 0 }, { 2, -0.95, 0.55, 0.6, 5, 0 }, { 3, 0.35, 0.78, 0.3, 0, 0 }, { 4, 2.25, 1.5, 0, -8, 0 } };
+				camPos = base.add(0.55, 1.5, 4.5);
+				camLook = base.add(0.55, 1.4, 0);
+			});
+			record(t + 3, "r2_lineup", 2);
+			t += 8;
+			at(t, () -> {
+				show = new double[][] {};
+				mc.options.hideGui = false;
+			});
+			t += 4;
+		}
+		for (String view : new String[] { "side", "front", "back" }) {
+			if (want("r2_crawl_" + view)) {
+				Vec3 off = view.equals("side") ? new Vec3(-2.3, 0.7, 0.1) : view.equals("front") ? new Vec3(0.35, 0.7, 2.3) : new Vec3(0.9, 1.3, -1.9);
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, off, new Vec3(0, 0.4, 0), true, false, 0f, null);
+				at(t + 8, () -> mc.options.hideGui = true);
+				record(t + 12, "r2_crawl_" + view, 140);
+				hold(mc.options.keyUp, t + 26, 86);
+				hold(mc.options.keySprint, t + 74, 38);
+				turn(mc, t + 118, 0f, -50f);
+				turn(mc, t + 128, 45f, 0f);
+				turn(mc, t + 138, 0f, 40f);
+				at(t + 154, () -> mc.options.hideGui = false);
+				t += 158;
+			}
+		}
+		if (want("r2_gear")) { // gear
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.7, 1.0, 1.4), new Vec3(0, 0.4, 0), true, false, 0f, p -> {
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, p.server);
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+				p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
+			});
+			record(t + 14, "r2_gear", 60);
+			hold(mc.options.keyUp, t + 24, 40);
+			at(t + 50, () -> server(mc, p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.ELYTRA))));
+			at(t + 78, () -> server(mc, p -> p.getInventory().clearContent()));
+			t += 82;
+		}
+		if (want("r2_tea")) {
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.25, 0.85, 1.5), new Vec3(0, 0.55, 0.2), true, true, 0f, p -> {
+				StandState n = Stands.state(p).copy();
+				n.nails = 2;
+				p.setAttached(ModAttachments.STAND_STATE, n);
+			});
+			record(t + 14, "r2_tea", 90);
+			shiftPress(v, t + 20, 2);
+			hold(r, t + 66, 2);
+			hold(r, t + 76, 2);
+			t += 110;
+		}
+		if (want("r2_teafp")) {
+			scene(mc, t, idx++, CameraType.FIRST_PERSON, null, null, false, true, 5f, p -> {
+				StandState n = Stands.state(p).copy();
+				n.nails = 2;
+				p.setAttached(ModAttachments.STAND_STATE, n);
+			});
+			record(t + 14, "r2_teafp", 90);
+			shiftPress(v, t + 20, 2);
+			hold(r, t + 66, 2);
+			hold(r, t + 76, 2);
+			t += 110;
+		}
+		if (want("r2_teasaddle")) {
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-1.6, 2.1, 2.1), new Vec3(0, 1.75, 0), false, true, 0f, null);
+			at(t + 8, () -> server(mc, p -> {
+				var h = EntityType.HORSE.create(p.serverLevel());
+				h.setTamed(true);
+				h.setNoAi(true);
+				h.moveTo(base.x, base.y, base.z, 0f, 0f);
+				p.serverLevel().addFreshEntity(h);
+				p.startRiding(h, true);
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+			}));
+			record(t + 20, "r2_teasaddle", 60);
+			// no Shift here: it would dismount, so the move is called straight
+			at(t + 24, () -> server(mc, p -> com.projecthero.mod.stand.Tusk.herbalTea(p)));
+			at(t + 84, () -> server(mc, p -> { p.stopRiding(); p.getInventory().clearContent(); }));
+			t += 90;
+		}
+		for (int a = 1; a <= 4; a++) {
+			int act = a;
+			if (want("r2_world")) {
+				// each Act with Johnny, third person then his own view, firing (Act 4 in the saddle)
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, act == 4 ? new Vec3(-2.5, 2.6, 6.2) : new Vec3(-1.6, 1.4, 3.1), new Vec3(-0.5, act == 4 ? 1.6 : 0.8, 0), false, true, 0f, null);
+				at(t + 8, () -> server(mc, p -> {
+					if (act == 4) {
+						var h = EntityType.HORSE.create(p.serverLevel());
+						h.setTamed(true);
+						h.moveTo(base.x, base.y, base.z, 0f, 0f);
+						p.serverLevel().addFreshEntity(h);
+						p.startRiding(h, true);
+					}
+					StandState n = Stands.state(p).copy();
+					n.tuskAct = act;
+					p.setAttached(ModAttachments.STAND_STATE, n);
+				}));
+				Runnable fire = () -> server(mc, p -> {
+					StandState n = Stands.state(p).copy();
+					n.animId = StandState.ANIM_FLICK;
+					n.animStart = p.level().getGameTime();
+					p.setAttached(ModAttachments.STAND_STATE, n);
+				});
+				record(t + 16, "r2_world" + act, 70);
+				at(t + 26, fire);
+				at(t + 50, () -> {
+					camPos = null;
+					camLook = null;
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+				});
+				at(t + 66, fire);
+				at(t + 88, () -> server(mc, p -> p.stopRiding()));
+				t += 94;
+			}
+		}
 		if (want("tusk_johnny")) {
 			// Johnny's crawl close up from the side: hauling forward on the forearms, then resting propped up
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.4, 0.9, 0.9), new Vec3(0, 0.35, 0.9), true, false, 0f, null);

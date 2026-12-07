@@ -1,79 +1,196 @@
 package com.projecthero.mod.client.stand;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import com.projecthero.mod.client.render.JointedLimbs;
+import com.projecthero.mod.stand.Tusk;
+
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.2 (user: "create a custom crawl based on how johnny crawls in all star battle r and in the new sbr anime"): the crippled
- * Tusk user's crawl, replacing vanilla's swim-stroke crawl. Johnny drags himself on his forearms: chest propped off the ground, head
- * up and looking ahead, the arms reaching out in turn, planting and hauling the body forward in a wide sweep, the legs dead weight
- * trailing flat behind with only a limp sway. Standing still he rests on both forearms.
+ * v0.18.2 round 2 (user: "players torso is detatched, players chest and head should still be upright kinda ... he uses his arms to
+ * crawl while his legs trail behind"): the crippled Tusk user's crawl, after Johnny in All-Star Battle R.
  * <p>
- * Posed inside the vanilla prone frame (the renderer lays the model face down): model -z is the ground, +z up, -y ahead.
- * Applied at the tail of {@code HumanoidModel.setupAnim} ({@code TuskCrawlAnimMixin}) and blended in with {@code swimAmount}.
+ * One chain from the hips, so nothing can come apart: the hips lie on the ground, the torso rises from them at {@link #PROP}, and the
+ * neck and both shoulders are points <em>of the torso</em> (whatever it is doing); the legs lie flat behind with their tops inside
+ * the waist. The head is upright on the neck, looking where the player looks. The arms bend at the elbow
+ * ({@link JointedLimbs}) and are solved from shoulder to ground: each reaches ahead (lifted), plants, and drags back, half a stroke
+ * apart. Standing still he rests on both forearms.
+ * <p>
+ * The renderer lays the model face down: in model space -z is the ground (the plane z = -2), +z up, -y ahead. Everything scales in
+ * with {@code swimAmount}: at 0 the chain is exactly the standing skeleton.
+ * <p>
+ * Also the Herbal Tea's arm ({@link #tea}): out of the coat, up to the mouth, down again, crawling or in the saddle.
  */
 public final class TuskCrawlPose {
-	/** How far the chest is propped off the ground (texels at the neck; the hips stay down). */
-	private static final float PROP = 4.0f;
-	private static final float BODY_TILT = -(float) Math.asin(PROP / 12.0);
-	/** An arm reaching ahead and planted: forward and down to the ground from the raised shoulder. */
-	private static final float ARM_PLANTED = -2.70f;
-	private static final float ARM_REST_SPREAD = 0.35f;
-	private static final float SWEEP = 1.1f;
-	private static final float LIFT = 0.38f;
-	/** Pulls per block-ish of limb swing: slow, heavy hauls. */
-	private static final float CADENCE = 0.55f;
+	/** How far the torso is propped up from the hips (radians). */
+	private static final float PROP = 36f * Mth.DEG_TO_RAD;
+	private static final float TORSO = 12f;
+	/** How far the leg tops sit inside the waist, which closes the fold under the belly. */
+	private static final float TUCK = 1.3f;
+	private static final float GROUND = -2f;
+	/** Shoulder to elbow and elbow to fingertips (the bendable arm, {@link JointedLimbs}). */
+	private static final float UPPER = 4f, FORE = 6f;
+	private static final float CADENCE = 0.85f;
 
 	private TuskCrawlPose() {
 	}
 
-	public static void apply(HumanoidModel<?> m, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+	public static void apply(HumanoidModel<?> m, Player player, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
+			float headPitch) {
 		float w = Mth.clamp(m.swimAmount, 0f, 1f);
 		if (w <= 0f) {
 			return;
 		}
-		float amt = Mth.clamp(limbSwingAmount * 3.0f, 0f, 1f);
+		float amt = Mth.clamp(limbSwingAmount * 3.2f, 0f, 1f);
 		float p = limbSwing * CADENCE;
-		float breathe = Mth.sin(ageInTicks * 0.08f) * 0.25f;
+		float sin = Mth.sin(p) * amt;
 
-		// the torso: propped up on the forearms at the shoulders, hips on the ground, rolling towards the hauling arm
-		float lunge = Mth.sin(p * 2f) * 0.5f * amt; // the chest heaves up a little on each haul
-		set(m.body, 0f, 0f, PROP + lunge + breathe, BODY_TILT, Mth.sin(p) * 0.16f * amt, 0f, w);
+		// ---- the torso, from the hips
+		float prop = (PROP + (Mth.cos(p * 2f) * 0.05f - 0.02f) * amt + Mth.sin(ageInTicks * 0.08f) * 0.012f) * w;
+		float yaw = sin * 0.13f * w; // the chest swings towards the hauling arm...
+		float roll = sin * 0.12f * w; // ...and leans on the planted one
+		float shift = Math.abs(Mth.sin(p)) * 0.5f * amt; // a small surge on every haul
+		Vector3f hips = new Vector3f(0f, TORSO - (1f + shift) * w, 0f);
+		Quaternionf torso = new Quaternionf().rotateZ(yaw).rotateX(-prop).rotateY(roll);
+		Vector3f neck = torso.transform(new Vector3f(0f, -TORSO, 0f)).add(hips);
+		place(m.body, neck, torso);
 
-		// the head up off the chest, looking ahead (and a little where the player looks)
-		float look = Mth.clamp(headPitch, -40f, 50f) * Mth.DEG_TO_RAD * 0.5f;
-		float yaw = Mth.clamp(netHeadYaw, -60f, 60f) * Mth.DEG_TO_RAD;
-		set(m.head, 0f, 0f, PROP + 0.5f + lunge + breathe, -1.70f + look, 0f, -yaw * 0.8f, w);
+		// ---- the head: upright on the neck, set into it a little so chin and collar meet
+		float look = Mth.clamp(headPitch, -55f, 45f) * Mth.DEG_TO_RAD;
+		float turn = Mth.clamp(netHeadYaw, -70f, 70f) * Mth.DEG_TO_RAD;
+		Quaternionf head = new Quaternionf().rotateZ(-turn).rotateX(-Mth.HALF_PI + look + 0.05f);
+		Vector3f headAt = new Vector3f(neck).add(torso.transform(new Vector3f(0f, 0.9f * w, 0f)));
+		place(m.head, headAt, rotation(m.head).slerp(head, w));
 		m.hat.copyFrom(m.head);
 
-		// the arms: right and left half a stroke apart. Each reaches ahead (hand lifted), plants, then sweeps out and back,
-		// dragging the body forward. At rest both forearms are planted ahead in a narrow V.
-		arm(m, true, p, amt, lunge + breathe, w);
-		arm(m, false, p + Mth.PI, amt, lunge + breathe, w);
+		// ---- the arms: shoulders are part of the torso
+		arm(m.rightArm, -1f, p, amt, torso, neck, w);
+		arm(m.leftArm, 1f, p + Mth.PI, amt, torso, neck, w);
 
-		// the legs: dead weight, flat behind, feet splayed, swinging limply with the hauls
-		float drag = Mth.sin(p) * 0.07f * amt;
-		set(m.rightLeg, -1.9f, 12f, 0f, -0.06f, drag, 0.09f, w);
-		set(m.leftLeg, 1.9f, 12f, 0f, -0.06f, drag, -0.09f, w);
+		// ---- the legs: dead weight, dragged
+		float drag = Mth.sin(p - 0.9f) * 0.07f * amt;
+		leg(m.rightLeg, -1.9f, hips, 0.07f + drag, w);
+		leg(m.leftLeg, 1.9f, hips, -0.07f + drag, w);
 	}
 
-	private static void arm(HumanoidModel<?> m, boolean right, float p, float amt, float bob, float w) {
-		float sweep = (1f - Mth.cos(p)) * 0.5f * SWEEP; // 0 (reaching ahead) .. SWEEP (hauled out and back) .. 0
-		float lift = Math.max(0f, -Mth.sin(p)) * LIFT; // the hand comes up off the ground on the way forward
-		float side = right ? -1f : 1f; // outward for the right arm is a negative turn about the vertical, for the left positive
-		float xRot = Mth.lerp(amt, ARM_PLANTED, ARM_PLANTED - lift);
-		float zRot = Mth.lerp(amt, side * ARM_REST_SPREAD, side * sweep);
-		set(right ? m.rightArm : m.leftArm, right ? -5f : 5f, 2f, PROP - 0.7f + bob, xRot, 0f, zRot, w);
+	/**
+	 * One arm on its elbow: at rest the upper arm stands under the shoulder and the forearm lies ahead on the ground. Crawling, the
+	 * hand reaches ahead (lifted), plants, and drags straight back past the shoulder.
+	 */
+	private static void arm(ModelPart arm, float side, float p, float amt, Quaternionf torso, Vector3f neck, float w) {
+		float u = (1f - Mth.cos(p)) * 0.5f; // 0 reaching ahead .. 1 hauled back
+		float lift = Math.max(0f, -Mth.sin(p));
+		Vector3f root = shoulder(arm, side, torso, neck, w);
+		Vector3f hand = new Vector3f(root.x + side * Mth.lerp(amt, -0.9f, Mth.lerp(u, -0.6f, 2.4f) + lift * 2.6f),
+				root.y + Mth.lerp(amt, -5.2f, Mth.lerp(u, -7.6f, 3.2f)), GROUND + 1.75f + lift * 2.8f * amt);
+		Vector3f pole = new Vector3f(side * Mth.lerp(amt, 0.25f, 0.55f), 1f, -0.6f);
+		solve(arm, side, root, hand, pole, w);
 	}
 
-	/** Blends {@code part} towards the crawl pose by {@code w} (the transition in and out of the crawl). */
-	private static void set(net.minecraft.client.model.geom.ModelPart part, float x, float y, float z, float xRot, float yRot, float zRot,
-			float w) {
-		part.x = Mth.lerp(w, part.x, x);
-		part.y = Mth.lerp(w, part.y, y);
-		part.z = Mth.lerp(w, part.z, z);
-		part.xRot = Mth.lerp(w, part.xRot, xRot);
-		part.yRot = Mth.lerp(w, part.yRot, yRot);
-		part.zRot = Mth.lerp(w, part.zRot, zRot);
+	/** The middle of the shoulder cap as a point of the torso, set a little into the chest while crawling. */
+	private static Vector3f shoulder(ModelPart arm, float side, Quaternionf torso, Vector3f neck, float w) {
+		return torso.transform(new Vector3f(side * (5f + centre(arm) - 0.8f * w), arm.getInitialPose().y, 0f)).add(neck);
+	}
+
+	/** How far the arm box's middle is outside its pivot: 1 (wide) or 0.5 (slim: those pivots rest at 2.5). */
+	private static float centre(ModelPart arm) {
+		return arm.getInitialPose().y > 2.2f ? 0.5f : 1f;
+	}
+
+	/** Two-bone solve: shoulder at {@code root}, fingertips at {@code hand}, the elbow on the {@code pole} side; blended in by {@code w}. */
+	private static void solve(ModelPart arm, float side, Vector3f root, Vector3f hand, Vector3f pole, float w) {
+		Vector3f to = new Vector3f(hand).sub(root);
+		// never folded past about 105 degrees: a bendable limb's mitre collapses beyond that
+		float d = Mth.clamp(to.length(), 6.3f, UPPER + FORE - 0.06f);
+		to.normalize();
+		Vector3f out = new Vector3f(pole).sub(new Vector3f(to).mul(pole.dot(to))).normalize();
+		float cos = Mth.clamp((UPPER * UPPER + d * d - FORE * FORE) / (2f * UPPER * d), -1f, 1f);
+		Vector3f upper = new Vector3f(to).mul(cos).add(new Vector3f(out).mul(Mth.sqrt(1f - cos * cos)));
+		Vector3f fore = new Vector3f(to).mul(d).sub(new Vector3f(upper).mul(UPPER)).normalize();
+		float bend = (float) Math.acos(Mth.clamp(upper.dot(fore), -1f, 1f));
+		// the elbow folds towards local -z
+		Vector3f z = new Vector3f(upper).mul(upper.dot(fore)).sub(fore).normalize();
+		Vector3f x = new Vector3f(upper).cross(z);
+		Quaternionf aim = new Quaternionf().setFromNormalized(new org.joml.Matrix3f(x, upper, z));
+		Quaternionf q = rotation(arm).slerp(aim, w);
+		place(arm, q.transform(new Vector3f(-side * centre(arm), 0f, 0f)).add(root), q);
+		JointedLimbs.setJoint(side < 0f ? JointedLimbs.RIGHT_ARM : JointedLimbs.LEFT_ARM, new Quaternionf().rotationX(-bend * w));
+	}
+
+	private static void leg(ModelPart leg, float x, Vector3f hips, float splay, float w) {
+		Quaternionf flat = new Quaternionf().rotateZ(splay);
+		place(leg, new Vector3f(x, hips.y - TUCK * w, 0f), rotation(leg).slerp(flat, w));
+	}
+
+	// ================================================================ Herbal Tea
+
+	/** 0..1: the cup is in his hand. */
+	public static float cupOut(float age) {
+		return age < 0f ? 0f : smooth((age - 5f) / 3f) * (1f - smooth((age - 38f) / 2f));
+	}
+
+	/** 0..1: the cup is at his mouth. */
+	public static float cupUp(float age) {
+		return age < 0f ? 0f : smooth((age - 8f) / 8f) * (1f - smooth((age - 35f) / 5f));
+	}
+
+	/** 0..1: how far the cup (and his head) is tipped back. */
+	public static float cupTip(float age) {
+		return age < 0f ? 0f : smooth((age - 15f) / 17f) * (1f - smooth((age - 34f) / 4f));
+	}
+
+	private static float smooth(float x) {
+		x = Mth.clamp(x, 0f, 1f);
+		return x * x * (3f - 2f * x);
+	}
+
+	/** The right arm of someone drinking (after {@link #apply}; works standing, riding and crawling). */
+	public static void tea(HumanoidModel<?> m, float age) {
+		float in = smooth(age / 4f) * (1f - smooth((age - 37f) / 3f));
+		float up = cupUp(age);
+		float tip = cupTip(age);
+		Quaternionf head = rotation(m.head).rotateX(-0.38f * tip + (up > 0.9f ? Mth.sin(age * 1.05f) * 0.025f : 0f));
+		place(m.head, new Vector3f(m.head.x, m.head.y, m.head.z), head);
+		m.hat.copyFrom(m.head);
+		Quaternionf torso = rotation(m.body);
+		Vector3f root = rotation(m.rightArm).transform(new Vector3f(-centre(m.rightArm), 0f, 0f)).add(m.rightArm.x, m.rightArm.y, m.rightArm.z);
+		// into the coat at the left side of the chest, then up in front of the mouth
+		Vector3f coat = torso.transform(new Vector3f(0.5f, 6.0f, -4.0f)).add(m.body.x, m.body.y, m.body.z);
+		Vector3f mouth = head.transform(new Vector3f(-2.7f, 0.5f, -6.6f)).add(m.head.x, m.head.y, m.head.z);
+		Vector3f pole = torso.transform(new Vector3f(-0.9f, 1f, 0.1f));
+		solve(m.rightArm, -1f, root, coat.lerp(mouth, up), pole, in);
+	}
+
+	/** The right palm in model space while {@link #tea} poses it. */
+	public static Vector3f palm(ModelPart arm) {
+		Quaternionf bend = JointedLimbs.joint(JointedLimbs.RIGHT_ARM);
+		Vector3f v = new Vector3f(0f, FORE - 1f, 0f);
+		if (bend != null) {
+			bend.transform(v);
+		}
+		return rotation(arm).transform(v.add(-centre(arm), UPPER, 0f)).add(arm.x, arm.y, arm.z);
+	}
+
+	// ================================================================ parts
+
+	static Quaternionf rotation(ModelPart part) {
+		return new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
+	}
+
+	private static void place(ModelPart part, Vector3f at, Quaternionf q) {
+		// from the matrix: this JOML's Quaternionf.getEulerAnglesZYX is wrong once two axes turn (it rolled the turned head)
+		org.joml.Matrix3f r = new org.joml.Matrix3f().set(q.normalize(new Quaternionf()));
+		part.setPos(at.x, at.y, at.z);
+		part.setRotation((float) Math.atan2(r.m12, r.m22), (float) Math.asin(Mth.clamp(-r.m02, -1f, 1f)), (float) Math.atan2(r.m01, r.m00));
+	}
+
+	/** Drinking right now (any pose). */
+	public static float teaAge(Player p) {
+		return Tusk.teaAge(p, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
 	}
 }

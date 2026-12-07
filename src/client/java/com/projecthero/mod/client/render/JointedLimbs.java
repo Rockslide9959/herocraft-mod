@@ -71,6 +71,11 @@ public final class JointedLimbs {
 		clear();
 	}
 
+	/** Inside a player's third-person render (the first-person arm also runs {@code setupAnim}, but not between begin and end). */
+	public static boolean inRender() {
+		return rendering;
+	}
+
 	public static void end() {
 		rendering = false;
 		clear();
