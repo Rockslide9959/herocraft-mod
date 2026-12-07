@@ -5584,5 +5584,375 @@
         "name": "projecthero:moon/rumble"
       }
     ]
+  },
+  "saiyan_ape_heartbeat": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_heartbeat",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/heartbeat_1",
+        "pitch": 1,
+        "volume": 1,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "minecraft:mob/warden/heartbeat_2",
+        "pitch": 1,
+        "volume": 1,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "minecraft:mob/warden/heartbeat_3",
+        "pitch": 1,
+        "volume": 1,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "minecraft:mob/warden/heartbeat_4",
+        "pitch": 1,
+        "volume": 1,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "saiyan_ape_grow": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_grow",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/stun1",
+        "pitch": 0.6,
+        "volume": 0.9,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/stun2",
+        "pitch": 0.6,
+        "volume": 0.9,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/stun3",
+        "pitch": 0.6,
+        "volume": 0.9,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "saiyan_ape_roar": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_roar",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/roar1",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/ravager/roar2",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/ravager/roar3",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/ravager/roar4",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "saiyan_ape_roar_low": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_roar_low",
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "pitch": 0.7,
+        "volume": 0.8,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "pitch": 0.7,
+        "volume": 0.8,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "pitch": 0.7,
+        "volume": 0.8,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "pitch": 0.7,
+        "volume": 0.8,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "saiyan_ape_growl": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_growl",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/idle1",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/idle2",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/idle3",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/idle4",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/idle5",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "saiyan_ape_hurt": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_hurt",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/hurt1",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/hurt2",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/hurt3",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/hurt4",
+        "pitch": 0.62,
+        "volume": 1,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "saiyan_ape_step": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_step",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/step_1",
+        "pitch": 0.75,
+        "volume": 1,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "minecraft:mob/warden/step_2",
+        "pitch": 0.75,
+        "volume": 1,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "minecraft:mob/warden/step_3",
+        "pitch": 0.75,
+        "volume": 1,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "minecraft:mob/warden/step_4",
+        "pitch": 0.75,
+        "volume": 1,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "saiyan_ape_stomp": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_stomp",
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "saiyan_ape_pound": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_pound",
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "saiyan_ape_chest": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_chest",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "pitch": 0.6,
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "saiyan_ape_blast_charge": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_blast_charge",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/sonic_charge1",
+        "pitch": 0.8,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge2",
+        "pitch": 0.8,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge3",
+        "pitch": 0.8,
+        "volume": 1,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge4",
+        "pitch": 0.8,
+        "volume": 1,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "saiyan_ape_blast_fire": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_blast_fire",
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/sonic_boom1",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_boom2",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_boom3",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_boom4",
+        "pitch": 0.65,
+        "volume": 1,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "saiyan_ape_blast_boom": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_blast_boom",
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "pitch": 0.8,
+        "volume": 0.9,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "pitch": 0.8,
+        "volume": 0.9,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "pitch": 0.8,
+        "volume": 0.9,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "pitch": 0.8,
+        "volume": 0.9,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "saiyan_ape_shrink": {
+    "subtitle": "subtitles.projecthero.saiyan_ape_shrink",
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/death1",
+        "pitch": 0.75,
+        "volume": 0.8,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/death2",
+        "pitch": 0.75,
+        "volume": 0.8,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/ravager/death3",
+        "pitch": 0.75,
+        "volume": 0.8,
+        "attenuation_distance": 48
+      }
+    ]
   }
 }

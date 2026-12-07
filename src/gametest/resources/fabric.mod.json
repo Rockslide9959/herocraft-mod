@@ -314,6 +314,7 @@
       "com.projecthero.mod.gametest.BlackPantherPlaneV0177GameTests",
       "com.projecthero.mod.gametest.LevelTimeScaleV0177GameTests",
       "com.projecthero.mod.gametest.SaiyanGameTests",
+      "com.projecthero.mod.gametest.SaiyanApeGameTests",
       "com.projecthero.mod.gametest.SaiyanUltraInstinctGameTests",
       "com.projecthero.mod.gametest.BeamClashGameTests",
       "com.projecthero.mod.gametest.RyukoGameTests",
