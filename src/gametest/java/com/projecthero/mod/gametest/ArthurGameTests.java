@@ -145,7 +145,7 @@ public class ArthurGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "arthur_seals_big_fight")
 	public void sealsOpenInABigFight(GameTestHelper helper) {
 		ServerPlayer p = arthur(helper, 1.5, 1.5);
 		helper.assertFalse(ArthurSeals.detect(p), "no big fight in an empty room");

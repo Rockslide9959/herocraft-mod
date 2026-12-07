@@ -335,7 +335,7 @@ public class DoctorFateGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "fate_nabu_strongest")
 	public void nabuFightsTheStrongestHostileNeverTheProtected(GameTestHelper helper) {
 		ServerPlayer p = fate(helper, true);
 		Villager v = helper.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(2.5, 2.0, 2.5));
@@ -350,6 +350,7 @@ public class DoctorFateGameTests implements FabricGameTest {
 		DoctorFatePossession.castNow(p, strong); // the first in turn: Ankh Bolt
 		ratio(helper, before - strong.getHealth(), DoctorFateConfig.BOLT_DAMAGE * DoctorFateConfig.POSSESSION_DAMAGE_MULT, "Nabu's bolt (huge damage)");
 		helper.assertTrue(v.getHealth() >= v.getMaxHealth() && weak.isAlive(), "the villager untouched");
+		DoctorFatePossession.end(p);
 		DoctorFate.setDominion(p, 0f);
 		p.discard(); // a possessed mock player left in the world would keep casting at the next test's mobs
 		helper.succeed();
