@@ -31,7 +31,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * <table>
  *   <tr><th>Mob</th><th>Where</th><th>Cap</th><th>Chance / check</th><th>Group</th></tr>
- *   <tr><td>Lunar Drone Sentinel</td><td>Moon surface</td><td>4 (6 near the Lunar Base)</td><td>25% (40%)</td><td>1-2</td></tr>
+ *   <tr><td>Lunar Drone Sentinel</td><td>Moon: Dark Plains, and any region near a Lunar Base</td><td>4 (6 near the base)</td><td>25% (40%)</td><td>1-2</td></tr>
+ *   <tr><td>Lost Astronaut</td><td>Moon: Highlands</td><td>5</td><td>20%</td><td>1-3</td></tr>
+ *   <tr><td>Dust Lurker</td><td>Moon: Silver Dunes, on powder</td><td>4</td><td>22%</td><td>1 (buried)</td></tr>
+ *   <tr><td>Hollow</td><td>Moon: Shadow Craters</td><td>4 (6 near the Maw)</td><td>15%</td><td>1-2</td></tr>
  *   <tr><td>Martian Raider</td><td>Mars surface</td><td>8</td><td>12% (storm: 30%, an ambush from behind at 12-18)</td><td>3-5</td></tr>
  *   <tr><td>Cryo Stalker</td><td>icy moon, on ice</td><td>4</td><td>20%</td><td>1 (spawns camouflaged)</td></tr>
  *   <tr><td>Space Pirate</td><td>space, inside the asteroid belt</td><td>5 (8 near the Pirate Outpost)</td><td>15% (35%)</td><td>2-3</td></tr>
@@ -123,19 +126,72 @@ public final class SpaceMobSpawns {
 
 	// ------------------------------------------------------------------ the rules
 
-	static void moon(ServerLevel level, ServerPlayer p) {
-		if (skip(level, p)) {
-			return;
+	public static final int ASTRONAUT_CAP = 5, LURKER_CAP = 4;
+	public static final float ASTRONAUT_CHANCE = 0.20f, LURKER_CHANCE = 0.22f, HOLLOW_CHANCE = 0.15f;
+
+	public static int hollowCap(boolean nearMaw) {
+		return nearMaw ? 6 : 4;
+	}
+
+	/** The mob of a Moon region (v0.18.2); a Lunar Base is guarded by Sentinels wherever it stands. */
+	public static EntityType<? extends Mob> moonMob(String biome, boolean nearBase) {
+		if (nearBase) {
+			return SpaceMobs.LUNAR_SENTINEL;
 		}
-		boolean base = NEAR_LUNAR_BASE.test(level, p.blockPosition());
-		if (!underCap(count(level, p, LunarSentinelEntity.class), sentinelCap(base)) || level.random.nextFloat() >= sentinelChance(base)) {
+		return switch (biome) {
+			case "moon_dunes" -> SpaceMobs.DUST_LURKER;
+			case "moon_shadow" -> SpaceMobs.HOLLOW;
+			case "moon_maria" -> SpaceMobs.LUNAR_SENTINEL;
+			default -> SpaceMobs.LOST_ASTRONAUT;
+		};
+	}
+
+	static void moon(ServerLevel level, ServerPlayer p) {
+		float roll = level.random.nextFloat();
+		if (skip(level, p) || roll >= 0.40f) {
 			return;
 		}
 		BlockPos at = surfaceSpot(level, p, MIN_DIST, MAX_DIST, null);
-		if (at != null) {
-			int n = 1 + level.random.nextInt(2);
-			for (int i = 0; i < n; i++) {
-				spawn(level, SpaceMobs.LUNAR_SENTINEL, at.offset(i * 2, 3, 0));
+		if (at == null) {
+			return;
+		}
+		boolean base = NEAR_LUNAR_BASE.test(level, p.blockPosition());
+		EntityType<? extends Mob> type = moonMob(level.getBiome(at).unwrapKey().map(k -> k.location().getPath()).orElse("moon"), base);
+		if (type == SpaceMobs.LUNAR_SENTINEL) {
+			if (roll < sentinelChance(base) && underCap(count(level, p, LunarSentinelEntity.class), sentinelCap(base))) {
+				int n = 1 + level.random.nextInt(2);
+				for (int i = 0; i < n; i++) {
+					spawn(level, SpaceMobs.LUNAR_SENTINEL, at.offset(i * 2, 3, 0));
+				}
+			}
+		} else if (type == SpaceMobs.LOST_ASTRONAUT) {
+			int near = count(level, p, LostAstronautEntity.class);
+			if (roll < ASTRONAUT_CHANCE && underCap(near, ASTRONAUT_CAP)) {
+				group(level, type, at, Math.min(ASTRONAUT_CAP - near, 1 + level.random.nextInt(3)));
+			}
+		} else if (type == SpaceMobs.DUST_LURKER) {
+			if (roll < LURKER_CHANCE && underCap(count(level, p, DustLurkerEntity.class), LURKER_CAP) && DustLurkerEntity.diggable(level.getBlockState(at.below()))) {
+				DustLurkerEntity l = spawn(level, SpaceMobs.DUST_LURKER, at);
+				if (l != null) {
+					l.bury();
+				}
+			}
+		} else {
+			int near = count(level, p, HollowEntity.class);
+			int cap = hollowCap(inStructure(level, p.blockPosition(), com.projecthero.mod.space.structure.SpaceStructures.MOON_MAW));
+			if (roll < HOLLOW_CHANCE && underCap(near, cap)) {
+				group(level, type, at, Math.min(cap - near, 1 + level.random.nextInt(2)));
+			}
+		}
+	}
+
+	/** {@code n} of them round {@code at}, each on its own column's surface. */
+	private static void group(ServerLevel level, EntityType<? extends Mob> type, BlockPos at, int n) {
+		for (int i = 0; i < n; i++) {
+			BlockPos q = i == 0 ? at
+					: level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.offset(level.random.nextInt(7) - 3, 0, level.random.nextInt(7) - 3));
+			if (Math.abs(q.getY() - at.getY()) <= 6) {
+				spawn(level, type, q);
 			}
 		}
 	}
@@ -274,6 +330,7 @@ public final class SpaceMobSpawns {
 
 	/** Every space mob type (tests). */
 	public static List<EntityType<? extends Mob>> types() {
-		return List.of(SpaceMobs.LUNAR_SENTINEL, SpaceMobs.MARTIAN_RAIDER, SpaceMobs.CRYO_STALKER, SpaceMobs.SPACE_PIRATE);
+		return List.of(SpaceMobs.LUNAR_SENTINEL, SpaceMobs.MARTIAN_RAIDER, SpaceMobs.CRYO_STALKER, SpaceMobs.SPACE_PIRATE,
+				SpaceMobs.LOST_ASTRONAUT, SpaceMobs.DUST_LURKER, SpaceMobs.HOLLOW);
 	}
 }

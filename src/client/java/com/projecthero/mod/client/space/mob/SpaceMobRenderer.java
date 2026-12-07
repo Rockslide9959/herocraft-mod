@@ -34,7 +34,7 @@ public class SpaceMobRenderer extends HumanoidMobRenderer<SpaceHostile, PlayerMo
 		this.glow = ProjectHeroMod.id("textures/entity/space/" + name + "_glow.png");
 		addLayer(new HumanoidArmorLayer<>(this, new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
 				new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), ctx.getModelManager()));
-		addLayer(new GlowLayer(this, glow));
+		addLayer(new GlowLayer<>(this, glow));
 	}
 
 	@Override
@@ -68,10 +68,10 @@ public class SpaceMobRenderer extends HumanoidMobRenderer<SpaceHostile, PlayerMo
 	}
 
 	/** The skin's emissive parts, full-bright. */
-	static final class GlowLayer extends RenderLayer<SpaceHostile, PlayerModel<SpaceHostile>> {
+	static final class GlowLayer<M extends PlayerModel<SpaceHostile>> extends RenderLayer<SpaceHostile, M> {
 		private final ResourceLocation glow;
 
-		GlowLayer(RenderLayerParent<SpaceHostile, PlayerModel<SpaceHostile>> parent, ResourceLocation glow) {
+		GlowLayer(RenderLayerParent<SpaceHostile, M> parent, ResourceLocation glow) {
 			super(parent);
 			this.glow = glow;
 		}

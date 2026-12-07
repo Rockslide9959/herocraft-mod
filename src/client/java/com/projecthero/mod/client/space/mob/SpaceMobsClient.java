@@ -14,6 +14,9 @@ public final class SpaceMobsClient {
 		EntityRendererRegistry.register(SpaceMobs.MARTIAN_RAIDER, ctx -> new SpaceMobRenderer(ctx, "martian_raider"));
 		EntityRendererRegistry.register(SpaceMobs.CRYO_STALKER, ctx -> new SpaceMobRenderer(ctx, "cryo_stalker"));
 		EntityRendererRegistry.register(SpaceMobs.SPACE_PIRATE, ctx -> new SpaceMobRenderer(ctx, "space_pirate"));
+		EntityRendererRegistry.register(SpaceMobs.LOST_ASTRONAUT, ctx -> new MoonMobRenderer(ctx, "lost_astronaut"));
+		EntityRendererRegistry.register(SpaceMobs.DUST_LURKER, ctx -> new MoonMobRenderer(ctx, "dust_lurker"));
+		EntityRendererRegistry.register(SpaceMobs.HOLLOW, ctx -> new MoonMobRenderer(ctx, "hollow"));
 		EntityRendererRegistry.register(SpaceMobs.SPACE_BOLT, SpaceBoltRenderer::new);
 		EntityRendererRegistry.register(SpaceMobs.ARES_COLOSSUS, AresColossusRenderer::new);
 	}
