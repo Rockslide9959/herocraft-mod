@@ -106,6 +106,104 @@ public class ShazamGameTests implements FabricGameTest {
 		com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer()).disband(squad);
 	}
 
+	// ---------------------------------------------------------------- v0.18.2: Billy's size (N)
+
+	private static void pressN(ServerPlayer p) {
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, 8, true);
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, 8, false);
+	}
+
+	private static boolean scale(ServerPlayer p, double expected) {
+		return Math.abs(p.getScale() - expected) < 0.005;
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void nTogglesBillysSizeAndShazamIsAlwaysFullSize(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 3.5, 3.5);
+		pressN(p);
+		helper.assertTrue(scale(p, 1.0), "N does nothing without the power");
+		Shazam.grant(p);
+		helper.assertTrue(scale(p, 1.0), "regular size is the default");
+		float health = p.getMaxHealth();
+		double speed = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		double attack = p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+		pressN(p);
+		helper.assertTrue(scale(p, ShazamConfig.CHILD_SCALE) && p.getBbHeight() < 1.3f, "N makes him child-sized, hitbox too: " + p.getBbHeight());
+		helper.assertTrue(p.getMaxHealth() == health && p.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed
+				&& p.getAttributeValue(Attributes.ATTACK_DAMAGE) == attack, "only the size changes");
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED && scale(p, 1.0 + ShazamConfig.SCALE_BONUS), "Shazam is his own size: " + p.getScale());
+		pressN(p);
+		helper.assertTrue(scale(p, 1.0 + ShazamConfig.SCALE_BONUS) && Shazam.state(p).child, "N does nothing while transformed");
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TURNED_BACK && scale(p, ShazamConfig.CHILD_SCALE), "turning back returns the chosen size");
+		pressN(p);
+		helper.assertTrue(scale(p, 1.0), "N again: regular size");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void billysSizeIsSavedAndGoesWithThePower(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 3.5, 3.5);
+		Shazam.grant(p);
+		pressN(p);
+		helper.assertTrue(ShazamState.load(Shazam.state(p).save()).child, "saved");
+		Shazam.onPlayerRespawn(p);
+		helper.assertTrue(scale(p, ShazamConfig.CHILD_SCALE), "kept through death");
+		Shazam.onPlayerJoin(p);
+		helper.assertTrue(scale(p, ShazamConfig.CHILD_SCALE), "kept through a relog");
+		Shazam.revoke(p);
+		helper.assertTrue(scale(p, 1.0), "losing the power gives his size back");
+		Shazam.grant(p);
+		helper.assertTrue(scale(p, 1.0), "a new champion starts at regular size");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void growingNeverPutsHimInBlocks(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 3.5, 3.5);
+		Shazam.grant(p);
+		pressN(p);
+		// a 1.5-block gap: a child stands in it, a grown player can only crawl
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				helper.setBlock(new BlockPos(3 + dx, 3, 3 + dz), Blocks.STONE_SLAB.defaultBlockState().setValue(
+						net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP));
+			}
+		}
+		pressN(p);
+		helper.assertTrue(scale(p, ShazamConfig.CHILD_SCALE), "N is refused under a low ceiling");
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED, "the word still works there");
+		helper.assertTrue(p.getPose() == net.minecraft.world.entity.Pose.SWIMMING && p.level().noCollision(p), "he grows lying down, clear of the blocks");
+		gapOver(p);
+		Shazam.speak(p);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				helper.setBlock(new BlockPos(3 + dx, 3, 3 + dz), Blocks.AIR);
+			}
+		}
+		p.setPose(net.minecraft.world.entity.Pose.STANDING);
+		// right up against a wall: he is moved off it as he grows
+		for (int y = 2; y <= 4; y++) {
+			helper.setBlock(new BlockPos(4, y, 3), Blocks.STONE);
+		}
+		Vec3 wall = helper.absoluteVec(new Vec3(4.0 - 0.2105, 2.0, 3.5));
+		p.moveTo(wall.x, wall.y, wall.z, 0f, 0f);
+		helper.assertTrue(p.level().noCollision(p), "the child fits against the wall");
+		pressN(p);
+		helper.assertTrue(scale(p, 1.0) && p.level().noCollision(p), "grown, and clear of the wall");
+		pressN(p);
+		// a slot too narrow for a grown body: the word is refused
+		Vec3 slot = helper.absoluteVec(new Vec3(3.5, 2.0, 3.5));
+		p.moveTo(slot.x, slot.y, slot.z, 0f, 0f);
+		for (BlockPos at : new BlockPos[] { new BlockPos(2, 2, 3), new BlockPos(4, 2, 3), new BlockPos(3, 2, 2), new BlockPos(3, 2, 4) }) {
+			helper.setBlock(at, Blocks.STONE);
+		}
+		helper.setBlock(new BlockPos(3, 2, 3), Blocks.COBBLESTONE_WALL);
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.NO_ROOM && !Shazam.transformed(p), "no room at all: the word is refused");
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- the word
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)

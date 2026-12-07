@@ -30,6 +30,8 @@ public record ShazamFxPayload(int kind, float ax, float ay, float az, float bx, 
 	public static final int CRACK = 6;
 	/** v0.17.7: a punch landing at a, along b -- a gold-white starburst with short crackling spokes. */
 	public static final int IMPACT = 7;
+	/** v0.18.2: the transformation's smoke round {@code entity} at a ({@code ShazamSmokeFx}). */
+	public static final int SMOKE = 8;
 
 	public static final CustomPacketPayload.Type<ShazamFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("shazam_fx"));
 

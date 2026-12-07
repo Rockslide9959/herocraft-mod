@@ -59,6 +59,9 @@ public final class ShazamState {
 	/** Mercury Burst (X while flying) until this time. */
 	public long boostUntil;
 
+	/** v0.18.2: N in the base form -- the champion chose child size as Billy ({@code ShazamSize}). */
+	public boolean child;
+
 	/** The Wizard won't come back to him until this time. */
 	public long wizardBanUntil;
 	/** The last time he killed a villager or an iron golem. */
@@ -89,6 +92,7 @@ public final class ShazamState {
 		n.holdStart = holdStart;
 		n.thunderUntil = thunderUntil;
 		n.boostUntil = boostUntil;
+		n.child = child;
 		n.wizardBanUntil = wizardBanUntil;
 		n.innocentKillAt = innocentKillAt;
 		return n;
@@ -141,6 +145,7 @@ public final class ShazamState {
 		t.putLong("hold_start", holdStart);
 		t.putLong("thunder_until", thunderUntil);
 		t.putLong("boost_until", boostUntil);
+		t.putBoolean("child", child);
 		t.putLong("wizard_ban_until", wizardBanUntil);
 		t.putLong("innocent_kill_at", innocentKillAt);
 		return t;
@@ -174,6 +179,7 @@ public final class ShazamState {
 		s.holdStart = t.getLong("hold_start");
 		s.thunderUntil = t.getLong("thunder_until");
 		s.boostUntil = t.getLong("boost_until");
+		s.child = t.getBoolean("child");
 		s.wizardBanUntil = t.getLong("wizard_ban_until");
 		s.innocentKillAt = t.getLong("innocent_kill_at");
 		return s;

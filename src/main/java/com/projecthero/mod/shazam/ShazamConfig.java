@@ -45,6 +45,9 @@ public final class ShazamConfig {
 	public static final double SPEED_BONUS = 0.40;
 	/** 0.1 blocks taller (1.8 -> 1.9). */
 	public static final double SCALE_BONUS = 0.1 / 1.8;
+	/** v0.18.2 (user): child size as Billy (N), 1.8 -> 1.26 blocks; the head is drawn {@link #CHILD_HEAD} times bigger to match. */
+	public static final double CHILD_SCALE = 0.7;
+	public static final float CHILD_HEAD = 1.2f;
 	/** Magic hurts the champion 50% more. */
 	public static final float MAGIC_WEAKNESS = 1.5f;
 	/** A family member's share of the health bonus and of every move's damage. */

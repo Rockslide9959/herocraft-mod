@@ -295,6 +295,14 @@ public final class ShazamPose {
 		if (inFirstPersonHand || com.projecthero.mod.client.blackpanther.BlackPantherPose.inFirstPersonHand) {
 			return;
 		}
+		if (com.projecthero.mod.shazam.ShazamSize.childNow(p)) {
+			// v0.18.2: child size -- a child's proportions, the head a little bigger (HulkMorph.resetScale clears it every frame)
+			m.head.xScale *= ShazamConfig.CHILD_HEAD;
+			m.head.yScale *= ShazamConfig.CHILD_HEAD;
+			m.head.zScale *= ShazamConfig.CHILD_HEAD;
+			m.hat.copyFrom(m.head);
+			return;
+		}
 		ShazamState s = live(p);
 		if (s == null) {
 			return;

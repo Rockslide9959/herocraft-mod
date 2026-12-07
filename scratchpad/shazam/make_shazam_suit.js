@@ -11,7 +11,7 @@
 //
 // What it does to the skin:
 //  1. The character's own skin goes: the whole head + hat layer (face, hair), the bare neck on the body's top/front/back, the
-//     bare hands and palms. Those texels are transparent, so the wearer's own head and skin show through.
+//     bare hands and palms. Those texels are transparent (v0.18.2: the neck is filled in again, as collar), so the wearer's own head and skin show through.
 //  2. The painted cape goes: it is on the jacket layer (top, back, the back edges of both sides) and wraps the inner back edges
 //     of both sleeves. The jacket back is left clear so the suit's own back (red, the gold belt) shows, like the sides; the two
 //     sleeve band texels the cape's hem sat on are repainted in the band's red. The cape is a real model now.
@@ -52,6 +52,22 @@ for (let y = 16; y < 64; y++) for (let x = 0; x < 64; x++) {
 	const c = wide.get(x, y);
 	if (c[3] && SKIN.has(key(c))) { cleared.skin++; wide.clear(x, y); }
 }
+
+// v0.18.2 (user: "Remove this gap from the shazam suit"): the bare neck on the torso is closed -- left clear, the wearer's own shirt
+// showed there. The front's collar is finished with a gold band across the top row, the back is red like the rest of it, and
+// the top of the torso (seen when he looks up or down) is the collar's white inside with red shoulders. Only the hands stay clear.
+const COLLAR = [250, 175, 51], COLLAR_EDGE = [255, 213, 123], NECK_SHADE = [176, 168, 186];
+for (let x = 20; x < 28; x++) {
+	const inner = x > 21 && x < 26;
+	if (!wide.get(x, 20)[3]) wide.set(x, 20, inner ? COLLAR : COLLAR_EDGE);
+	for (let y = 16; y < 20; y++) if (!wide.get(x, y)[3]) wide.set(x, y, inner && y > 16 ? NECK_SHADE : [143, 0, 0]);
+}
+for (let x = 32; x < 40; x++) for (let y = 20; y < 24; y++) if (!wide.get(x, y)[3]) wide.set(x, y, wide.get(x, y + 1)[3] ? wide.get(x, y + 1) : [143, 0, 0]);
+// nothing of the torso or the legs may be clear, and of the arms only the hands
+for (const [n, x0, y0, w, h] of [['torso', 16, 20, 24, 12], ['torso top/bottom', 20, 16, 16, 4], ['right leg', 0, 20, 16, 12], ['right leg ends', 4, 16, 8, 4],
+	['left leg', 16, 52, 16, 12], ['left leg ends', 20, 48, 8, 4], ['right arm', 40, 20, 16, 10], ['right shoulder', 44, 16, 4, 4],
+	['left arm', 32, 52, 16, 10], ['left shoulder', 36, 48, 4, 4]])
+	for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (wide.get(x, y)[3] < 255) console.log('HOLE in the suit:', n, x, y);
 
 // ------------------------------------------------------------------ 2. the painted cape
 const capeTexels = [];

@@ -29,7 +29,8 @@ import net.minecraft.world.entity.player.Player;
  * the tap (fired on the release, the convention of {@code HoldTap} and Spider-Man), still down at 8 ticks and the hold move starts;
  * the release then ends it. Shift at key-down is the Shift move, fired at once. X has no hold move, so it fires on the press. Every
  * plain, Shift and hold move has its own cooldown. The word is chat; flight is double-tap Space. H stays the power selector and N
- * does nothing for him.
+ * is only Billy's size
+ * (v0.18.2, {@link ShazamSize}: not while transformed, so it never reaches this class).
  */
 public final class ShazamAbilityManager {
 	// R

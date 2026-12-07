@@ -62,6 +62,18 @@ public final class ShazamFx {
 		}
 	}
 
+	/**
+	 * v0.18.2 (user: "Add smoke to his transformation ... like how it is in the movies"): the smoke that swallows him, rolls outward and
+	 * clears ({@code client.shazam.ShazamSmokeFx}). {@code size} 1 is the transformation, less a puff (his size changing).
+	 */
+	public static void smoke(ServerPlayer player, float size) {
+		Vec3 at = player.position();
+		send(player.serverLevel(), ShazamFxPayload.SMOKE, at, at, size, size >= 1f ? 46 : 20, player.getId());
+		if (size >= 1f) {
+			player.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.6f, 0.55f);
+		}
+	}
+
 	/** Bolts bursting out along the ground from {@code at}. */
 	public static void burst(ServerLevel level, Vec3 at, float size) {
 		send(level, ShazamFxPayload.BURST, at, at, size, 8, -1);
