@@ -221,12 +221,20 @@ public final class TuskClips {
 		return c == null ? 0f : c.length();
 	}
 
+	/** After a punch he stays out in front this long, fists up, in case another follows. */
+	public static final float LINGER = 9f;
+
+	private static float until(int animId) {
+		boolean punch = animId == StandState.ANIM_PUNCH_R || animId == StandState.ANIM_PUNCH_L || animId == StandState.ANIM_PUNCH_HEAVY;
+		return length(animId) + (punch ? LINGER : 0f);
+	}
+
 	/** Where he does what he is doing ({@link #BESIDE}, {@link #FRONT}, {@link #ASIDE}). */
 	public static int place(StandState s, float age) {
 		if (s.rushing) {
 			return FRONT;
 		}
-		if (age < 0f || age >= length(s.animId)) {
+		if (age < 0f || age >= until(s.animId)) {
 			return BESIDE;
 		}
 		return switch (s.animId) {
@@ -248,11 +256,11 @@ public final class TuskClips {
 			out[ROLL] = 0.05f * Mth.sin(t * 1.2f);
 			return;
 		}
-		if (one == null || age < 0f || age >= one.length()) {
+		if (one == null || age < 0f || age >= until(s.animId)) {
 			idle(t, out);
 			return;
 		}
-		one.sample(age, out);
+		one.sample(Math.min(age, one.length() - 0.01f), out);
 		switch (s.animId) {
 			case StandState.ANIM_TUSK_INFINITE -> {
 				if (age > 3f && age < INFINITE_HIT - 1f) { // the power shaking in his arm
@@ -323,7 +331,7 @@ public final class TuskClips {
 			float e = Mth.clamp((f - 190f) / 14f, 0f, 1f) * Mth.clamp((246f - f) / 16f, 0f, 1f);
 			e = e * e * (3f - 2f * e);
 			float squeeze = Mth.clamp((f - 206f) / 6f, 0f, 1f);
-			StandClips.lerpTo(out, RA, e, -0.75f, 0.1f, 0.3f, 1.35f + 0.3f * squeeze);
+			StandClips.lerpTo(out, RA, e, -0.05f, 0f, 0.5f, 1.25f + 0.3f * squeeze);
 			out[BODY + 1] += -0.12f * e;
 			out[HEAD] += 0.2f * e;
 			out[HEAD + 1] += 0.25f * e;

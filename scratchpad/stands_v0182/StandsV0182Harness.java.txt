@@ -1216,7 +1216,7 @@ public final class StandsV0182Harness {
 				String q = n + (own ? "_fp" : "");
 				CameraType type = own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
 				if (want("r9_combo" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.8, 2.2), own ? null : new Vec3(0, 1.1, 1.2), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.8, 2.2), own ? null : new Vec3(0, 1.1, 1.2), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 250, false));
 					record(t + 14, "r9_combo" + q, 80);
 					for (int i = 0; i < 5; i++) {
 						click(t + 18 + i * 11);
@@ -1224,7 +1224,7 @@ public final class StandsV0182Harness {
 					t += 100;
 				}
 				if (want("r9_rush" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-4.4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1.4), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4.4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1.4), false, true, 4f, p -> zombie(p, base.add(0, 0, 2.6), 250, false));
 					record(t + 14, "r9_rush" + q, 90);
 					hold(r, t + 18, 60);
 					t += 120;
@@ -1239,7 +1239,7 @@ public final class StandsV0182Harness {
 				String q = own ? "_fp" : "";
 				CameraType type = own ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
 				if (want("r9_punch" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-4.2, 1.8, 2.4), own ? null : new Vec3(0, 1.1, 1.8), false, true, 4f, p -> zombie(p, base.add(0, 0, 3), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4.2, 1.8, 2.4), own ? null : new Vec3(0, 1.1, 1.8), false, true, 4f, p -> zombie(p, base.add(0, 0, 3), 250, false));
 					record(t + 14, "r9_punch" + q, 100);
 					for (int i = 0; i < 10; i++) { // ten Spin, then the punch that uses it
 						at(t + 18 + i * 3, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(8)).forEach(e -> com.projecthero.mod.stand.TuskAct4.wind(p, e))));
@@ -1250,8 +1250,8 @@ public final class StandsV0182Harness {
 				if (want("r9_ripper" + q)) {
 					scene(mc, t, idx++, type, own ? null : new Vec3(-6, 3.4, 1), own ? null : new Vec3(0, 0.8, 5), false, true, 4f, p -> {
 						wall(p, base.add(0, 0, 7), 3, 3);
-						zombie(p, base.add(0, 0, 5), 400, false);
-						zombie(p, base.add(0, 0, 11), 400, false);
+						zombie(p, base.add(0, 0, 5), 250, false);
+						zombie(p, base.add(0, 0, 11), 250, false);
 					});
 					record(t + 14, "r9_ripper" + q, 70);
 					shiftPress(g, t + 20, 2);
@@ -1259,8 +1259,8 @@ public final class StandsV0182Harness {
 				}
 				if (want("r9_storm" + q)) {
 					scene(mc, t, idx++, type, own ? null : new Vec3(-3.4, 2.6, -2.6), own ? null : new Vec3(0, 1.1, 2), false, true, 4f, p -> {
-						zombie(p, base.add(-3, 0, 10), 400, false);
-						zombie(p, base.add(3, 0, 10), 400, false);
+						zombie(p, base.add(-3, 0, 10), 250, false);
+						zombie(p, base.add(3, 0, 10), 250, false);
 					});
 					record(t + 14, "r9_storm" + q, 80);
 					shiftPress(r, t + 20, 2);
@@ -1269,25 +1269,25 @@ public final class StandsV0182Harness {
 					t += 110;
 				}
 				if (want("r9_holes" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-3.6, 2.4, 5), own ? null : new Vec3(0, 1.1, 8.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-3.6, 2.4, 5), own ? null : new Vec3(0, 1.1, 8.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 250, false));
 					record(t + 14, "r9_holes" + q, 70);
 					hold(z, t + 20, 2);
 					t += 100;
 				}
 				if (want("r9_holes_him") && !own) {
-					scene(mc, t, idx++, type, new Vec3(-3.4, 1.8, 2.6), new Vec3(0.1, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					scene(mc, t, idx++, type, new Vec3(-3.4, 1.8, 2.6), new Vec3(0.1, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 250, false));
 					record(t + 14, "r9_holes_him", 60);
 					hold(z, t + 20, 2);
 					t += 100;
 				}
 				if (want("r9_tear" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-5.4, 2.6, 3), own ? null : new Vec3(0, 1.1, 4.2), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5.4, 2.6, 3), own ? null : new Vec3(0, 1.1, 4.2), false, true, 3f, p -> zombie(p, base.add(0, 0, 9), 250, false));
 					record(t + 14, "r9_tear" + q, 60);
 					hold(c, t + 20, 2);
 					t += 90;
 				}
 				if (want("r9_counter" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 2.4), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-4, 1.9, 2.4), own ? null : new Vec3(0, 1.1, 1), false, true, 3f, p -> zombie(p, base.add(0, 0, 2.4), 250, false));
 					record(t + 14, "r9_counter" + q, 80);
 					shiftPress(c, t + 20, 2);
 					at(t + 34, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(8)).forEach(e -> {
@@ -1297,13 +1297,13 @@ public final class StandsV0182Harness {
 					t += 110;
 				}
 				if (want("r9_spin" + q)) {
-					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.2, 3), own ? null : new Vec3(0, 1.1, 3.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 6), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.2, 3), own ? null : new Vec3(0, 1.1, 3.5), false, true, 3f, p -> zombie(p, base.add(0, 0, 6), 250, false));
 					record(t + 14, "r9_spin" + q, 120);
 					shiftPress(z, t + 20, 2);
 					t += 150;
 				}
 				if (want("r9_ride" + q)) { // beside him in the saddle, then a punch
-					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.6, 3), own ? null : new Vec3(0, 1.6, 1), false, true, 10f, p -> zombie(p, base.add(0, 0, 4), 400, false));
+					scene(mc, t, idx++, type, own ? null : new Vec3(-5, 2.6, 3), own ? null : new Vec3(0, 1.6, 1), false, true, 10f, p -> zombie(p, base.add(0, 0, 4), 250, false));
 					horse(mc, t + 8);
 					record(t + 18, "r9_ride" + q, 60);
 					hold(g, t + 34, 2);

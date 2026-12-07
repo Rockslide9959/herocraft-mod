@@ -463,7 +463,12 @@ public final class TuskAct4 {
 		d.primed = false;
 		d.blows++;
 		t.invulnerableTime = 0;
+		Vec3 moving = t.getDeltaMovement();
 		if (StandCombat.hit(p, t, HOLES_DAMAGE, last ? StandCombat.away(p.position(), t, 0.5, 0.55) : Vec3.ZERO)) {
+			if (!last && !TimeStop.frozen(t)) { // the fists hold it between them
+				t.setDeltaMovement(StandCombat.isBoss(t) ? moving : new Vec3(0, Math.min(0, moving.y), 0));
+				t.hurtMarked = true;
+			}
 			StandCombat.stun(t, 8);
 			Tusk.hitXp(p, t, HOLES_DAMAGE);
 		}

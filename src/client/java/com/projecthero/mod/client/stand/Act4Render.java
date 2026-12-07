@@ -119,12 +119,12 @@ public final class Act4Render {
 			Vec3 c = victim.getPosition(partial), away = at.subtract(c);
 			away = new Vec3(away.x, 0, away.z);
 			away = away.lengthSqr() < 1.0e-4 ? fwdHead.scale(-1) : away.normalize();
-			want = c.add(away.scale(1.05 + victim.getBbWidth() * 0.5)).add(0, 0.05, 0);
+			want = c.add(away.scale(1.45 + victim.getBbWidth() * 0.5)).add(0, 0.05, 0);
 			wantYaw = (float) (Mth.atan2(away.x, -away.z) * Mth.RAD_TO_DEG);
 		} else if (place != TuskClips.BESIDE) {
-			want = at.add(fwdHead.scale(firstPerson ? 2.1 : rides ? 1.9 : 1.05)).add(0, rides ? 0.35 : 0.05, 0);
+			want = at.add(fwdHead.scale(firstPerson ? rides ? 2.9 : 2.2 : rides ? 1.9 : 1.05)).add(0, rides ? 0.35 : 0.05, 0);
 			if (place == TuskClips.ASIDE) {
-				want = want.add(StarPlatinum.rightOf(fwdHead).scale(firstPerson ? 1.05 : 0.8));
+				want = want.add(StarPlatinum.rightOf(fwdHead).scale(firstPerson ? 1.4 : 0.8));
 			}
 		} else {
 			want = at.add(fwdBody.scale(-0.55)).add(StarPlatinum.rightOf(fwdBody).scale(rides ? 1.1 : 0.95))

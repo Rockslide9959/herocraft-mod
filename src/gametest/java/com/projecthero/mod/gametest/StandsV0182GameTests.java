@@ -357,7 +357,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 	public void tuskSpinTurnsThemAtTenAndWaitsForThePunch(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer johnny = act4(helper, 3.5, 2.0, 1.5);
-		Zombie zb = dummy(helper, 3.5, 2.0, 3.5, 500);
+		Zombie zb = dummy(helper, 3.5, 2.0, 3.5, 200);
 		long now = helper.getLevel().getGameTime();
 		for (int i = 0; i < 9; i++) {
 			TuskAct4.wind(johnny, zb);

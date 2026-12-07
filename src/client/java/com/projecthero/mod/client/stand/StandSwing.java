@@ -68,7 +68,7 @@ public final class StandSwing {
 			return s;
 		}
 		boolean tusk = Stands.type(p) == com.projecthero.mod.stand.StandType.TUSK; // (Act 4 has clips of his own)
-		float len = tusk ? TuskClips.length(StandState.ANIM_PUNCH_R) : StandClips.length(StandState.ANIM_PUNCH_R);
+		float len = tusk ? TuskClips.length(StandState.ANIM_PUNCH_R) + TuskClips.LINGER : StandClips.length(StandState.ANIM_PUNCH_R);
 		long age = now - j.at;
 		if (age < 0 || age >= len) {
 			return s;
