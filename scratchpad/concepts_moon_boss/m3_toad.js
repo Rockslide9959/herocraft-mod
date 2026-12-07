@@ -9,7 +9,7 @@ B('body', 'root', [0, 24, 24]); B('rump', 'body', [0, 24, 34]); B('head', 'body'
 B('tongue1', 'jaw', [0, 24, -2]); B('tongue2', 'tongue1', [0, 24, -20]); B('tongue3', 'tongue2', [0, 24, -34]);
 for (const n of ['r', 'l']) {
 	const s = n === 'r' ? -1 : 1;
-	B(`eyelid_${n}`, 'head', [s * 22, 56, -30]);
+	B(`eyelid_${n}`, 'head', [s * 22, 56, -30]); B(`lid_${n}`, 'head', [s * 23, 60, -36]); B(`pupil_${n}`, 'head', [s * 23, 58.2, -40.2]);
 	B(`arm_${n}`, 'body', [s * 42, 26, 8]); B(`forearm_${n}`, `arm_${n}`, [s * 64, 28, 6]); B(`hand_${n}`, `forearm_${n}`, [s * 58, 6, -14]); for (const i of [1, 2, 3, 4]) B(`finger${i}_${n}`, `hand_${n}`, [s * (46 + i * 6), 4, -22]);
 	B(`thigh_${n}`, 'rump', [s * 30, 24, 34]); B(`shin_${n}`, `thigh_${n}`, [s * 56, 34, 22]); B(`foot_${n}`, `shin_${n}`, [s * 52, 5, 40]);
 }
@@ -34,8 +34,11 @@ M.m('head', [42.5, 38.5, -12], [6, 8, 35], 'hide', { r: [0, 0, 0], tone: 0.1, ce
 // eyes: long slits riding high over the mouth, under fat brow rolls that fall to the middle
 M.m('head', [22, 52.6, -36], [33, 8, 9], 'hide', { r: [-12, -12, -9], tone: 0.1, folds: 1, cell: 4 });          // lower lid bag
 M.m('head', [22.4, 57.2, -36], [32, 6, 7], 'horn', { r: [0, -12, -11], tone: -2.8, noEdge: true });
-M.b('head', [-23, 58.2, -40.2], [29, 1.5, 2], 'eye', { r: [0, 12, 11], pupil: 0.72 });
-M.b('head', [23, 58.2, -40.2], [29, 1.5, 2], 'eye', { r: [0, -12, -11], pupil: 0.28 });
+M.b('head', [-23, 58.2, -40.2], [29, 1.5, 2], 'eye', { r: [0, 12, 11], pupil: -1 });
+M.b('head', [23, 58.2, -40.2], [29, 1.5, 2], 'eye', { r: [0, -12, -11], pupil: -1 });
+// the pupils slide along the slits (eye tracking), the lids drop out from under the brows (blinks)
+M.b('pupil_r', [-17, 57.1, -41.9], [2.5, 1.5, 0.5], 'horn', { r: [0, 12, 11], tone: -4, noEdge: true, dust: 0 }); M.b('pupil_l', [17, 57.1, -41.9], [2.5, 1.5, 0.5], 'horn', { r: [0, -12, -11], tone: -4, noEdge: true, dust: 0 });
+M.m('lid_#', [22.6, 62.8, -38.6], [31, 4.5, 4], 'hide', { r: [0, -12, -11], tone: -0.2, cell: 3, folds: 1.6, dust: 0 });
 M.m('eyelid_#', [15, 61, -36], [21, 6, 13], 'hide', { r: [12, -8, -14], tone: -0.5, folds: 1.2 });
 M.m('eyelid_#', [32, 64.8, -31.6], [20, 7, 17], 'hide', { r: [8, -20, -12], tone: -0.6, folds: 1 });
 M.m('head', [27, 60, -20], [30, 12, 18], 'hide', { warts: 1.2, r: [-14, -8, -6], tone: -0.3 });                         // eye humps

@@ -51,6 +51,7 @@ public final class SpaceMod {
 		SpaceSpawnRules.initialize();
 		com.projecthero.mod.space.weather.MarsDustStorm.initialize(); // phase 2: Mars dust storms
 		com.projecthero.mod.space.ares.AresPhase3.initialize(); // v0.17.7 phase 3: the space mobs, the Ares Colossus, Star Alloy gear
+		com.projecthero.mod.space.eclipsetoad.EclipseToads.initialize(); // v0.18.2: the Eclipse Toad, the boss under the Maw
 		if (!TRAVEL_OPEN) {
 			return;
 		}
