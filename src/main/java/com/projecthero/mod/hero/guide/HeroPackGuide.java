@@ -3324,7 +3324,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
-	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "air", "life_support", "items",
+	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "air", "life_support", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
 			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "dust_storms", "martian_ruins", "giant", "icy_moon",
 			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud",
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear

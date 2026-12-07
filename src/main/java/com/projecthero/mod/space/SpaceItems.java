@@ -57,10 +57,10 @@ public final class SpaceItems {
 			ProjectHeroMod.id("space_oxygen"),
 			DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
-	/** The Space Helmet's armour material (iron-level head protection, its own dome texture). */
+	/** The Space Helmet's and Space Suit's armour material: iron-level protection. Drawn by {@code SpaceSuitRenderer}. */
 	public static final Holder<ArmorMaterial> SPACE_SUIT = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL,
 			ProjectHeroMod.id("space_suit"), new ArmorMaterial(enumDefense(), 12, SoundEvents.ARMOR_EQUIP_IRON,
-					() -> Ingredient.of(Items.GLASS), List.of(new ArmorMaterial.Layer(ProjectHeroMod.id("space_helmet"))), 0f, 0f));
+					() -> Ingredient.of(Items.GLASS, Items.IRON_INGOT), List.of(new ArmorMaterial.Layer(ProjectHeroMod.id("space_helmet"))), 0f, 0f));
 
 	public static Item HELIUM3_CRYSTAL, HELIUM3_CANISTER, RAW_MARTIAN_IRON, MARTIAN_IRON_INGOT, ARES_CRYSTAL, RAW_METEORIC_IRON,
 			METEORIC_IRON_INGOT, STARDUST, STAR_ALLOY_INGOT;
@@ -78,9 +78,9 @@ public final class SpaceItems {
 
 	private static java.util.Map<ArmorItem.Type, Integer> enumDefense() {
 		EnumMap<ArmorItem.Type, Integer> m = new EnumMap<>(ArmorItem.Type.class);
-		m.put(ArmorItem.Type.BOOTS, 1);
-		m.put(ArmorItem.Type.LEGGINGS, 3);
-		m.put(ArmorItem.Type.CHESTPLATE, 4);
+		m.put(ArmorItem.Type.BOOTS, 2);
+		m.put(ArmorItem.Type.LEGGINGS, 5);
+		m.put(ArmorItem.Type.CHESTPLATE, 6);
 		m.put(ArmorItem.Type.HELMET, 2);
 		m.put(ArmorItem.Type.BODY, 4);
 		return m;
@@ -114,15 +114,16 @@ public final class SpaceItems {
 				.icon(() -> new ItemStack(SPACE_HELMET))
 				.displayItems((params, output) -> {
 					// the gear first, then the materials, then the blocks by place
-					output.accept(SPACE_HELMET);
-					output.accept(OXYGEN_TANK);
+					List<Item> gear = List.of(SPACE_HELMET, com.projecthero.mod.space.suit.SpaceSuit.CHESTPLATE, com.projecthero.mod.space.suit.SpaceSuit.LEGGINGS,
+							com.projecthero.mod.space.suit.SpaceSuit.BOOTS, OXYGEN_TANK, com.projecthero.mod.space.filler.OxygenFiller.ITEM);
+					gear.forEach(output::accept);
 					for (Item i : ALL) {
-						if (i != SPACE_HELMET && i != OXYGEN_TANK && !(i instanceof BlockItem)) {
+						if (!gear.contains(i) && !(i instanceof BlockItem)) {
 							output.accept(i);
 						}
 					}
 					for (Item i : ALL) {
-						if (i instanceof BlockItem) {
+						if (!gear.contains(i) && i instanceof BlockItem) {
 							output.accept(i);
 						}
 					}

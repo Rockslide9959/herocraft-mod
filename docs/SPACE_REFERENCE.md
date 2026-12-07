@@ -320,8 +320,30 @@ Rules worth keeping: damage can't skip a phase; attackers outside the arena (60 
 only the toad's own player-pull runs on the client (`pull`); a swallowed player carries the `toad_swallowed` attachment, the spot they go
 back to if they log out inside.
 
+## The Space Suit and the Oxygen Filler (v0.18.2)
+
+For players without powers. Code: `space/suit`, `space/filler`, `client/space/suit`. The numbers are constants in `SpaceSuit` and
+`OxygenFillerBlockEntity`.
+
+- **The suit**: the Space Helmet plus `space_suit_chestplate`, `_leggings`, `_boots`. Armour 2/6/5/2 (iron). All four on
+  (`SpaceSuit.full`): a tank lasts 12 minutes instead of 4, a 5-minute reserve comes after the tanks (back in 20 s in air), no freezing.
+  The reserve and the jet fuel live on the player (`STATE`, absent = full), not on the chestpiece, so worn armour isn't resent all the time.
+- **The jets** (chestpiece): `SpaceSuitClient.fly` moves the wearer, `JetPayload` reports which jets burn, the server keeps the fuel.
+  While they burn, the server resets the fall distance and takes the client's real speed. Space: 0.6 blocks a tick at most, 15 s of
+  steering or 10 s of braking. Low gravity: 0.2 up at most, 5 s. Recharge after 1 s: 6 s from a tank or in air, 20 s without. Off in
+  any other flight (`FlightPoseHelper.airborne`, Spider-Man's swing).
+- **The boots**: `SpaceSuit.magnetised` (a block within 1.3 under the feet, in space or on the ring) makes `zeroG` false and gravity 0.6.
+- **The look**: `SpaceGearMesh` draws `assets/projecthero/space_gear/*.json`, free quads hung on the player model's parts by
+  `SpaceSuitRenderer`. Both are generated: `node scratchpad/space_gear_v0182/suit.js` (suit), `filler.js` (block model, moving parts,
+  icons, recipes), `sounds.js`. Don't edit the results by hand.
+- **The Oxygen Filler**: 4 tanks + fuel, 24 s a tank, 3 tanks of air stored. Redstone = 1 tank, coal or charcoal = 4, blocks x9, only where
+  `airAt` finds air (Earth, Moon villages). Cryo Ice, Frozen Methane, Helium-3 Canister = 1 each, anywhere. Hoppers take out only full tanks.
+  `fillWearer` is the suited right-click.
+- `SpaceOxygen.registerCabin(Predicate<ServerPlayer>)` gives a vehicle's cabin air.
+
 ## Tests
 
+`SpaceGearGameTests` covers the suit and the filler.
 `SpaceGameTests` (pure functions + registrations), `SpaceWorldGameTests` (phase 2 terrain, geysers, storms, markers) and
 `SpaceStructureGameTests` (templates, loot, tags): `./gradlew runGameTest "-PtestFilter=Space"`. `EclipseToadGameTests` (`-PtestFilter=EclipseToad`). Phase 3: `SpaceMobsGameTests` and `AresColossusGameTests` (`-PtestFilter=Space|Ares`). The film harness is
 `scratchpad/SpaceFilmHarness.v0177.java.txt` (its header says how to run it), and the films are made with

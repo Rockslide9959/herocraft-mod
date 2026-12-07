@@ -69,6 +69,9 @@ public class BackpackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		if (com.projecthero.mod.client.omnitrix.AlienClients.shown(p) != null) {
 			return true;
 		}
+		if (com.projecthero.mod.space.suit.SpaceSuit.chest(p)) {
+			return true; // v0.18.2: the Space Suit's air pack is there
+		}
 		if (com.projecthero.mod.quirk.erasure.ErasureSleepingBag.inBag(p)) {
 			return true;
 		}

@@ -6,6 +6,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.SpaceItems;
 import com.projecthero.mod.space.item.OxygenTankItem;
+import com.projecthero.mod.space.suit.SpaceSuit;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -33,6 +34,7 @@ import net.minecraft.world.item.ItemStack;
  *   <li>Life support ({@link SpaceLifeSupport}) never uses air; an Era I suit spends its 60 s reserve first.</li>
  *   <li>A Space Helmet with an Oxygen Tank anywhere in the inventory breathes from the tank (1 tick of air per tick once the air
  *       is properly thin, above about Y 4750).</li>
+ *   <li>A full Space Suit breathes from every tank carried and its own reserve, at a third of the rate ({@link SpaceSuit}).</li>
  *   <li>Otherwise your own breath drains; at zero you take vacuum damage (1 heart every second) and freeze (frost overlay,
  *       Slowness II).</li>
  *   <li>It refills in breathable air in 5 s, or from a tank (right-click it without a helmet).</li>
@@ -53,8 +55,10 @@ public final class SpaceOxygen {
 	/** What kept the player breathing this tick (the HUD's label). */
 	public enum Supply {
 		AIR, LUNGS, TANK, SUIT_RESERVE, SEALED,
-		/** v0.18.2: a Moon village's air. */
-		SHELTER
+		/** v0.18.2: a Moon village's air, a rocket's cabin. */
+		SHELTER,
+		/** v0.18.2: a full Space Suit, on its tanks and reserve. */
+		SPACE_SUIT
 	}
 
 	/**
@@ -62,9 +66,14 @@ public final class SpaceOxygen {
 	 * @param reserve the Era I suit reserve, ticks (0..{@link SpaceLifeSupport#ERA_ONE_RESERVE})
 	 * @param supply  {@link Supply} ordinal this tick
 	 * @param thin    the air's thinness this tick (0 normal .. 1 none)
-	 * @param tank    the best tank's charge in ticks (HUD), or -1 with no helmet + tank
+	 * @param tank    the best tank's charge in ticks (HUD), or -1 with no helmet + tank; in a full Space Suit all its air
+	 * @param tankMax what {@code tank} would be full
 	 */
-	public record Air(float lungs, float reserve, int supply, float thin, int tank) {
+	public record Air(float lungs, float reserve, int supply, float thin, int tank, int tankMax) {
+		public Air(float lungs, float reserve, int supply, float thin, int tank) {
+			this(lungs, reserve, supply, thin, tank, OxygenTankItem.CAPACITY);
+		}
+
 		public static final Air FULL = new Air(1f, SpaceLifeSupport.ERA_ONE_RESERVE, 0, 0f, -1);
 
 		public static final Codec<Air> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -77,7 +86,8 @@ public final class SpaceOxygen {
 			buf.writeByte(a.supply);
 			buf.writeFloat(a.thin);
 			buf.writeVarInt(a.tank + 1);
-		}, buf -> new Air(buf.readFloat(), buf.readFloat(), buf.readByte(), buf.readFloat(), buf.readVarInt() - 1));
+			buf.writeVarInt(a.tankMax);
+		}, buf -> new Air(buf.readFloat(), buf.readFloat(), buf.readByte(), buf.readFloat(), buf.readVarInt() - 1, buf.readVarInt()));
 
 		public Supply supplyKind() {
 			Supply[] v = Supply.values();
@@ -166,11 +176,17 @@ public final class SpaceOxygen {
 		if (shelter) {
 			thin = 0f; // v0.18.2: under a Moon village's Air Veil, in a rocket's cabin
 		}
+		SpaceSuit.tick(p, SpaceSuit.breathable(thin));
 		if (!shelter && thin <= 0f && old.lungs() >= 1f && old.reserve() >= SpaceLifeSupport.ERA_ONE_RESERVE && old.supply() == 0) {
 			return; // the common case: nothing to do, nothing to sync
 		}
 		if (p.isCreative() || p.isSpectator()) {
 			set(p, old, new Air(1f, SpaceLifeSupport.ERA_ONE_RESERVE, Supply.SEALED.ordinal(), thin, -1));
+			return;
+		}
+		SpaceLifeSupport.Kind kind = SpaceLifeSupport.of(p);
+		if (kind == SpaceLifeSupport.Kind.NONE && thin > 0f && SpaceSuit.full(p)) {
+			spaceSuit(p, old, thin);
 			return;
 		}
 		ItemStack tank = ItemStack.EMPTY;
@@ -179,7 +195,6 @@ public final class SpaceOxygen {
 			tank = bestTank(p.getInventory());
 		}
 		int charge = tank.isEmpty() ? 0 : OxygenTankItem.charge(tank);
-		SpaceLifeSupport.Kind kind = SpaceLifeSupport.of(p);
 		Step s = step(old.lungs(), old.reserve(), thin, kind, helmet && charge > 0, charge);
 		if (s.tankUse() > 0 && !tank.isEmpty()) {
 			OxygenTankItem.setCharge(tank, charge - s.tankUse());
@@ -187,6 +202,21 @@ public final class SpaceOxygen {
 		}
 		set(p, old, new Air(s.lungs(), s.reserve(), (shelter ? Supply.SHELTER : s.supply()).ordinal(), thin, helmet && !tank.isEmpty() ? charge : -1));
 
+		if (s.lungs() <= 0f && s.supply() == Supply.LUNGS) {
+			suffocate(p);
+		}
+	}
+
+	/** v0.18.2: one tick in a full Space Suit. Its air is all the tanks carried plus the reserve, used at a third of the rate. */
+	private static void spaceSuit(ServerPlayer p, Air old, float thin) {
+		int air = SpaceSuit.air(p);
+		Step s = step(old.lungs(), old.reserve(), thin, SpaceLifeSupport.Kind.NONE, air > 0, air);
+		if (s.tankUse() > 0) {
+			SpaceSuit.breathe(p);
+		}
+		// whole seconds: the HUD's clock needs no more, and nothing is sent in between
+		set(p, old, new Air(s.lungs(), s.reserve(), (s.supply() == Supply.TANK ? Supply.SPACE_SUIT : s.supply()).ordinal(), thin,
+				SpaceSuit.seconds(air) * 20, SpaceSuit.seconds(SpaceSuit.airCapacity(p)) * 20));
 		if (s.lungs() <= 0f && s.supply() == Supply.LUNGS) {
 			suffocate(p);
 		}
@@ -225,16 +255,20 @@ public final class SpaceOxygen {
 			return 0;
 		}
 		OxygenTankItem.setCharge(tank, OxygenTankItem.charge(tank) - take);
-		p.setAttached(AIR, new Air(Math.min(1f, a.lungs() + take / (float) LUNG_TICKS), a.reserve(), a.supply(), a.thin(), a.tank()));
+		p.setAttached(AIR, new Air(Math.min(1f, a.lungs() + take / (float) LUNG_TICKS), a.reserve(), a.supply(), a.thin(), a.tank(), a.tankMax()));
 		return take;
 	}
 
 	private static void suffocate(ServerPlayer p) {
 		// the cold: the frost overlay builds (vanilla's powder-snow freeze, synced by the entity data) and slows you
-		int need = p.getTicksRequiredToFreeze();
-		p.setTicksFrozen(Math.min(need + 20, p.getTicksFrozen() + 5));
+		boolean cold = !SpaceSuit.full(p); // v0.18.2: a full Space Suit keeps the cold out even with no air left
+		if (cold) {
+			p.setTicksFrozen(Math.min(p.getTicksRequiredToFreeze() + 20, p.getTicksFrozen() + 5));
+		}
 		if (p.tickCount % 20 == 0) {
-			p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false, true));
+			if (cold) {
+				p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false, true));
+			}
 			p.hurt(vacuum(p), 2.0f);
 		}
 	}

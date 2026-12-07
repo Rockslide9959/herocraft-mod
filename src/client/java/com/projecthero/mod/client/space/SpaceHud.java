@@ -6,6 +6,7 @@ import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.SpaceMath;
 import com.projecthero.mod.space.oxygen.SpaceLifeSupport;
 import com.projecthero.mod.space.oxygen.SpaceOxygen;
+import com.projecthero.mod.space.suit.SpaceSuit;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -47,6 +48,18 @@ public final class SpaceHud {
 			nav(g, mc, p, space, delta.getGameTimeDeltaPartialTick(false));
 		}
 		oxygen(g, mc, p);
+		jets(g, mc, p);
+	}
+
+	/** v0.18.2: the Space Suit's jet fuel, a notched Gauge over the O2 bar, wherever the jets work. */
+	private static void jets(GuiGraphics g, Minecraft mc, LocalPlayer p) {
+		if (!SpaceSuit.jetsReady(p)) {
+			return;
+		}
+		float fuel = SpaceSuit.state(p).fuel();
+		VanillaHud.meter(g, g.guiWidth() / 2 + 91 - OXY_W, g.guiHeight() - 71, OXY_W, Component.translatable("hud.projecthero.space.jets"), fuel,
+				fuel < 0.25f ? 0xFF5555 : 0xFFAA00, Math.round(fuel * 100) + "%", fuel < 0.25f ? VanillaHud.RED : VanillaHud.WHITE,
+				com.projecthero.mod.hero.visual.MutationMeters.Style.GAUGE);
 	}
 
 	static String distance(double blocks) {
@@ -130,6 +143,11 @@ public final class SpaceHud {
 				frac = a.reserve() / SpaceLifeSupport.ERA_ONE_RESERVE;
 				value = Component.translatable("hud.projecthero.space.suit", clock(Math.round(a.reserve() / 20f))).getString();
 				colour = 0xFFAA00;
+			}
+			case SPACE_SUIT -> {
+				frac = Math.max(0, a.tank()) / (float) Math.max(1, a.tankMax());
+				value = clock(Math.max(0, a.tank()) / 20);
+				colour = a.tank() < 20 * 60 ? 0xFF5555 : 0x55AAFF;
 			}
 			case TANK -> {
 				frac = Math.max(0, a.tank()) / (float) com.projecthero.mod.space.item.OxygenTankItem.CAPACITY;
