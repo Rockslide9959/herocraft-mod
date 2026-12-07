@@ -408,7 +408,11 @@ public class StandsV0182GameTests implements FabricGameTest {
 		}
 		Zombie zb = dummy(helper, 3.5, 2.0, 5.8, 100);
 		TuskAct4.goldenRipper(johnny);
-		helper.onEachTick(() -> Stands.tick(johnny));
+		helper.onEachTick(() -> {
+			if (zb.getHealth() >= 100f) { // (30 blocks would run through the neighbouring tests)
+				Stands.tick(johnny);
+			}
+		});
 		helper.runAfterDelay(24, () -> {
 			helper.assertTrue(zb.getHealth() < 100f, "hit behind the wall");
 			helper.assertBlockPresent(Blocks.STONE, new BlockPos(3, 2, 4));

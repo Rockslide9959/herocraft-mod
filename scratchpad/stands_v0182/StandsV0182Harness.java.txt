@@ -464,6 +464,7 @@ public final class StandsV0182Harness {
 		int t = 10;
 		at(t, () -> server(mc, p -> {
 			base = origin;
+			com.projecthero.mod.calling.SpawnCallings.refuse(p); // one new player in seven is offered a power, with sparks all round
 			p.setGameMode(GameType.SURVIVAL);
 		}));
 		t += 20;
