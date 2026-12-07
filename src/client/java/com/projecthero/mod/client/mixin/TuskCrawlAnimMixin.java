@@ -29,7 +29,7 @@ public abstract class TuskCrawlAnimMixin<T extends LivingEntity> {
 			return;
 		}
 		HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
-		if (Tusk.crawls(p) || m.swimAmount > 0f && Tusk.evolveAge(p, 0f) >= 0f && !p.isPassenger()) { // (and getting up from it: the Act 4 scene)
+		if (TuskCrawlPose.lying(p) && m.swimAmount > 0f) { // (and getting up from it: the Act 4 scene)
 			TuskCrawlPose.apply(m, p, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 		}
 		if (JointedLimbs.inRender()) {

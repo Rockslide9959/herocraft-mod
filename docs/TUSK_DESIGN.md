@@ -51,7 +51,13 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
 - **The Acts** are custom meshes: `assets/projecthero/stand_mesh/tusk_act1..4.mesh` + `textures/entity/stand/tusk_act1..4.png`, built by
   `node scratchpad/stands_v0182/tusk_models/build.js <previewDir> [act]` (edit the generator, never the output). Stand users only.
   **Act 4 is built from hard-edged blocks** with a pixel texture (`Model.box()` in `lib.js`): head in the centre of the chest, dotted plates
-  each side of it, slim arms. Acts 1-3 are still smooth meshes.
+  each side of it, slim arms. Act 1 is a smooth mesh, Acts 2 and 3 are half blocky (boxes for head, body and limbs, smooth balls, claws and joints).
+  **Sizes (the user's):** 6, 9 and 12 pixels (1/16 block), Act 4 as tall as a player (1.8 blocks): `SmallStandRender.SCALE`.
+- **Sounds (the user's clips):** "chumimi" on every summon; `movere_crus` is the awakening scene.
+- **The awakening** (`TuskAwakening`, `Tusk.tickAwakening`, 16.8 s, anime episodes 7-8): plays once per player, the first time they get Tusk and are lying
+  on the ground. The wound on the left arm opens, Act 1 comes out, carves "movere crus" into the arm, looks at him, goes to his feet, the legs twitch and the
+  toenails spin and fire. He is rooted and can't be hurt; Shift held 1 s skips. Saved in `TUSK_AWAKENING`. Ops replay it in Act 1:
+  `/projecthero power tune stand awakening`.
 - **Sound**: the ORA Barrage and Golden Spin play the user's clip, `sounds/stand/tusk/ora_barrage.ogg`.
 - **The crawl** (`TuskCrawlPose`, applied last by `TuskCrawlAnimMixin`): one chain from the hips, chest propped 36 degrees, two-bone
-  arms that reach and haul, legs flat. Cape and elytra follow. **The tea cup**: `TuskTea`, `tea_cup.mesh`.
+  arms that reach and haul, legs flat. `ground()` puts the body on the floor (vanilla draws crawlers 0.18 blocks above it). Cape and elytra follow. **The tea cup**: `TuskTea`, `tea_cup.mesh`.

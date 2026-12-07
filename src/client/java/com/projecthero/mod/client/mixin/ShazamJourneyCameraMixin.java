@@ -44,6 +44,11 @@ public abstract class ShazamJourneyCameraMixin {
 			pov = com.projecthero.mod.client.blackpanther.plane.AncestralPlaneClient.pov();
 		}
 		if (cam == null) {
+			// v0.18.2: Tusk's awakening
+			cam = com.projecthero.mod.client.stand.TuskAwakening.camera(player, partialTick);
+			pov = false;
+		}
+		if (cam == null) {
 			return;
 		}
 		this.detached = !pov;

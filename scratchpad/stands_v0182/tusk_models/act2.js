@@ -1,6 +1,7 @@
-// ACT 2: the little machine (after scratchpad/tusk_refs/1.png)
+// ACT 2: the little machine (after scratchpad/tusk_refs/1.png). Half blocks, half smooth (user: "kinda blocky while still having smooth
+// elements"): head, drum, spine, chest and gauntlets are boxes; the ball pods, round ends, claws, collar and spikes stay smooth.
 const L = require('./lib.js');
-const { V, Model, smooth, clamp, hex, mix, ink, star, frame, both, stack, goldStar, stud, PINK, HOT, PALE, NAVY, PURPLE, SILVER, DARK } = L;
+const { V, Model, smooth, clamp, hex, mix, ink, star, frame, both, stack, goldStar, stud, PINK, HOT, PALE, NAVY, PURPLE, SILVER, DARK, block, inT } = L;
 
 module.exports = function () {
 	const m = new Model('tusk_act2', 1024, 7.5);
@@ -11,17 +12,18 @@ module.exports = function () {
 		let k = mix(hex(0xFF7A2C), hex(0xE8303C), smooth(R * 0.5, 0, Math.hypot(y, z))); k = mix(k, NAVY(c), smooth(-0.12, 0.12, d)); return mix(k, hex(0xFFD84A), 1 - smooth(0.22, 0.42, Math.abs(d)));
 	};
 	// --- studded base drum with navy, starred ends
-	m.on('base').ell([0, 5.6, -2], [7.4, 6.0, 6.2], c => {
+	m.on('base').box([0, 5.4, -2], [10.6, 8.6, 10.6], block('hot', c => c.f === 'top' && Math.abs(c.lx) < 3.6 && Math.abs(c.ly) < 3.2 ? hex(0x1E2E70) : c.f !== 'top' && c.f !== 'bottom' && Math.abs(c.ly + 2.8) < 0.4 ? hex(0x8C1658) : null), { bot: [0.86, 0.8], top: [0.94, 0.86] });
+	both(s => m.ell([s * 5.0, 5.6, -2], [2.5, 4.5, 4.5], c => c.n[0] * s > 0.2 ? zig(c, 5.6, -2, 3.4) : NAVY(c), { nu: 22, nv: 12 }));
+	if (0) m.ell([0, 5.6, -2], [7.4, 6.0, 6.2], c => {
 		const ax = Math.abs(c.p[0]); if (ax > 5.1) return ink(zig(c, 5.6, -2, 3.6), ax - 5.1, 0.16);
 		let k = HOT(c); k = ink(k, ax - 5.1, 0.16);
 		if (c.p[1] > 9.4) k = mix(k, NAVY(c), 1 - smooth(-0.1, 0.1, Math.max(ax - 3.9, Math.abs(c.p[2] + 2) - 3.5)));
 		return ink(k, c.p[1] - 2.2, 0.06, hex(0x8C1658), 0.6);
 	}, { nu: 28, nv: 16 });
-	for (const sz of [1, -1]) for (let i = -1; i <= 1; i++) for (const y of [7.6, 4.2]) {
-		const x = i * 3.3, t = Math.sqrt(Math.max(0, 1 - (x / 7.4) ** 2 - ((y - 5.6) / 6) ** 2)), p = [x, y, -2 + sz * t * 6.2], n = [x / 55, (y - 5.6) / 36, sz * t / 6.2];
+	for (const sz of [1, -1]) for (let i = -1; i <= 1; i++) for (const y of [7.4, 4.6]) {
+		const x = i * 3.0, p = [x, y, -2 + sz * (4.78 + (y - 5.4) * 0.037)], n = [0, 0, sz];
 		stud(m, p, n, 0.95, c => ink(NAVY(c), Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) - 0.75, 0.1, hex(0xF8A8CC), 0.8));
 	}
-	for (const x of [-2.5, 2.5]) m.ring([x, 8.4, -2], [0, 0, 1], [0, 1, 0], 4.0, 4.1, 0.75, HOT, { t0: 0.02, t1: 0.48, n: 10, flatR: 1.0 });
 	// spider legs
 	[[4.2, 1.4], [-4.2, 1.4], [4.0, -5.2], [-4.0, -5.2]].forEach(([x, z], i) => {
 		m.bone('leg' + i, 'base', [x, 1.8, z]); const s = Math.sign(x), f = z > -2 ? 1 : -1;
@@ -34,7 +36,7 @@ module.exports = function () {
 	m.tube(sp, [1.7, 1.5, 1.45, 1.6], DARK, { nu: 8 });
 	for (let i = 0; i < 9; i++) {
 		const t = 0.04 + i / 8 * 0.9, f = t * 3, k = Math.min(2, Math.floor(f)), p = V.lerp(sp[k], sp[k + 1], f - k), d = V.norm(V.sub(sp[k + 1], sp[k])); p[2] -= Math.sin((f - k) * Math.PI) * 0.25;
-		m.tube([V.sub(p, V.mul(d, 0.42)), V.add(p, V.mul(d, 0.42))], [[2.25, 1.9], [2.25, 1.9]], PURPLE, { nu: 10, capLen: 0.2, key: 'vert' });
+		m.box(p, [4.2, 1.15, 3.6], block('purple', null, { edge: 0.2 }), { T: { x: [1, 0, 0], y: d, z: V.cross([1, 0, 0], d) }, key: 'vert' });
 	}
 	// --- shoulder girdle, winged collar, the little fork on the chest
 	both(s => {
@@ -43,7 +45,8 @@ module.exports = function () {
 		const wing = [[-3.2, 0.9], [-0.5, 1.5], [3.0, 1.9], [6.6, 3.0], [4.4, 0.3], [2.0, -0.9], [-1.0, -1.2], [-3.2, -0.8]].map(p => [p[0] * s, p[1]]);
 		m.plate(wing, 0.5, 0.35, { o: [s * 4.8, 25.2, -0.6], x: V.norm([1, 0.02, -s * 0.12]), y: V.norm([0, 0.55, -0.83]), z: V.norm([0, 0.83, 0.55]) }, c => ink(HOT(c), c.ly - 0.35 - Math.abs(c.lx) * 0.16, 0.09, hex(0x7C1450), 0.8), { back: true, cen: [s * 1.0, 0.4] });
 	});
-	m.on('body').tube([[0, 21.2, 0.8], [0, 16.2, 1.6]], [[2.1, 1.3], [1.6, 1.1]], c => {
+	m.on('body').box([0, 18.8, 1.2], [4.6, 5.6, 2.8], block('purple', c => c.f === 'front' && c.ty > 0 && c.ty < c.ny - 1 && c.tx > 0 && c.tx < c.nx - 1 ? hex(c.tx % 2 ? 0xD84A90 : 0x4A0A34) : null), { bot: [0.76, 0.8] });
+	if (0) m.tube([[0, 21.2, 0.8], [0, 16.2, 1.6]], [[2.1, 1.3], [1.6, 1.1]], c => {
 		let k = PURPLE(c); if (c.n[2] > 0.2 && c.p[1] < 20.6 && c.p[1] > 17.2) { const f = Math.abs(((c.p[0] + 10.55) % 1.1) - 0.55); k = mix(HOT(c), hex(0x4A0A34), 1 - smooth(0.13, 0.24, f)); } return k;
 	}, { nu: 14, e: 3.5, capLen: 0.3, res: 1.5 });
 	// --- the helmet
@@ -59,12 +62,24 @@ module.exports = function () {
 		if (c.n[2] > -0.3) k = ink(k, Math.abs(x) - 4.05, 0.09, hex(0x8C1658), 0.7);
 		return k;
 	};
-	m.on('head').loft(stack([[36.6, 0.02, 0.02, 0, -0.4], [36.2, 2.3, 2.3, 0, -0.4], [34.2, 4.2, 4.2, 0, -0.3], [31, 4.75, 4.8, 0, -0.1, 2.2], [27.6, 4.7, 4.7, 0, 0.1, 2.4], [25, 4.1, 4.1, 0, 0.2, 2.5], [23.6, 2.8, 3.0, 0, 0.1], [23.3, 0.02, 0.02, 0, 0.1]], 20), visor, { nu: 26, res: 1.5 });
-	goldStar(m, [0, 34.3, 3.75], [0, 0.6, 1], 0.95);
+	const mask = c => {
+		const x = c.lx, y = c.ly, ax = Math.abs(x);
+		if (c.f === 'front') {
+			if (ax > 1 && ax < 2 && y > 0.2 && y < 2.2) return hex(0x120818); // the eyes
+			const drip = -1.2 - [0, 0.8, 0, 0.8, 0.8, 0][Math.min(5, Math.floor(ax / 0.8))]; // the drip-shaped mouth guard
+			if (y < drip && y > drip - 0.8) return hex(0x9C1C5C);
+			if (y < drip - 0.8 && y > -4.6) return hex(Math.floor((ax + 0.4) / 0.8) % 2 ? 0x8E1450 : 0xE86CA8);
+			if (y > -1.2 && y < 3.4) return hex(y > 2.6 ? 0xFFD6E6 : 0xFFB0D0);
+		}
+		return null;
+	};
+	m.on('head').box([0, 29.4, 0], [9.4, 10.6, 9.2], block('lit', mask), { bot: [0.86, 0.88] });
+	m.box([0, 35.4, -0.3], [7.4, 1.8, 7.2], block('lit'));
+	if (0) m.on('head').loft(stack([[36.6, 0.02, 0.02, 0, -0.4], [36.2, 2.3, 2.3, 0, -0.4], [34.2, 4.2, 4.2, 0, -0.3], [31, 4.75, 4.8, 0, -0.1, 2.2], [27.6, 4.7, 4.7, 0, 0.1, 2.4], [25, 4.1, 4.1, 0, 0.2, 2.5], [23.6, 2.8, 3.0, 0, 0.1], [23.3, 0.02, 0.02, 0, 0.1]], 20), visor, { nu: 26, res: 1.5 });
+	goldStar(m, [0, 33.4, 4.75], [0, 0, 1], 1.05);
 	m.tube([[-3.2, 36.9, -0.6], [0, 37.7, -0.6], [3.2, 36.9, -0.6]], [[0.95, 1.2], [0.95, 1.2], [0.95, 1.2]], c => Math.abs(c.p[0]) < 1.1 ? HOT(c) : ink(NAVY(c), Math.abs(c.p[0]) - 1.15, 0.12), { nu: 8 });
 	both((s, S) => {
-		m.on('head').ell([s * 1.5, 30.2, 4.45], [0.36, 0.62, 0.35], () => hex(0x120818), { nu: 8, nv: 6, line: false });
-		goldStar(m, [s * 2.7, 33.6, 3.15], [s * 0.5, 0.6, 1], 0.8);
+		goldStar(m.on('head'), [s * 2.9, 33.2, 4.75], [0, 0, 1], 0.85);
 		m.ell([s * 4.5, 30.6, -0.8], [1.7, 5.0, 4.9], c => c.n[0] * s > 0.25 ? zig(c, 30.6, -0.8, 3.1) : NAVY(c), { nu: 20, nv: 12, res: 1.2 });
 		// headset arms with their navy pods
 		m.bone('pod' + S, 'head', [s * 3.8, 36.4, -0.6]);
@@ -78,12 +93,13 @@ module.exports = function () {
 	// --- jointed arms: a rod, a slotted gauntlet, a pincer
 	both((s, S) => {
 		m.bone('arm' + S, 'body', [s * 6.2, 23.2, 0.3]);
-		m.tube([[s * 6.4, 23.0, 0.4], [s * 10.6, 20.8, 0.2]], [0.75, 0.75], PURPLE, { nu: 8 }); m.ell([s * 10.9, 20.6, 0.2], [1.25, 1.25, 1.25], NAVY, { nu: 10, nv: 7 });
+		{ const y = V.norm([s * 4.2, -2.2, -0.2]), x = V.norm(V.cross(y, [0, 0, 1])); m.box([s * 8.5, 21.9, 0.3], [1.6, 4.6, 1.6], block('purple', null, { edge: 0.2 }), { T: { x, y, z: V.cross(x, y) } }); } m.ell([s * 10.9, 20.6, 0.2], [1.25, 1.25, 1.25], NAVY, { nu: 10, nv: 7 });
 		m.bone('fore' + S, 'arm' + S, [s * 10.9, 20.6, 0.2]);
 		const A = [s * 11.2, 20.9, -0.6], B = [s * 10.0, 16.4, 8.2], d = V.norm(V.sub(B, A)), at = t => V.lerp(A, B, t);
 		let U = V.norm(V.cross(d, [1, 0, 0])); if (U[1] < 0) U = V.mul(U, -1); const X = V.cross(U, d), len = V.len(V.sub(B, A));
 		m.ring(V.sub(A, V.mul(d, 1.3)), U, d, 0.9, 0.9, 0.2, SILVER, { nu: 5, n: 10 });
-		m.tube([A, at(0.33), at(0.66), B], [2.0, 2.2, 2.25, 2.1], c => {
+		m.box(at(0.5), [4.0, len + 1, 4.0], block('hot', c => (c.f === 'front' || c.f === 'back') && Math.abs(c.lx) < 1.3 && c.ty > 1 && c.ty < c.ny - 2 && c.ty % 2 ? hex(0x4A0A34) : null), { T: { x: X, y: V.mul(d, -1), z: V.cross(X, V.mul(d, -1)) } });
+		if (0) m.tube([A, at(0.33), at(0.66), B], [2.0, 2.2, 2.25, 2.1], c => {
 			let k = HOT(c); const t = V.dot(V.sub(c.p, A), d), h = V.dot(V.sub(c.p, at(t / len)), U);
 			if (h > 0.2) for (let i = 0; i < 5; i++) k = ink(k, Math.max(0, Math.abs(t - 1.8 - i * 1.15) - 0.16, Math.abs(V.dot(V.sub(c.p, A), X)) - 1.3), 0.12);
 			k = ink(k, t - 8.4, 0.12); return ink(k, t - 0.6, 0.1);

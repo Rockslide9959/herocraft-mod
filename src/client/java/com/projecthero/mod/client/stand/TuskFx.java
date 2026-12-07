@@ -190,7 +190,7 @@ public final class TuskFx {
 	}
 
 	/** Logarithmic arms curling out of {@code c}: the swirl. */
-	private static void swirl(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 n, Vec3 eye, int arms, float r, float turn, int colour, float a) {
+	static void swirl(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 n, Vec3 eye, int arms, float r, float turn, int colour, float a) {
 		Vec3[] f = plane(n);
 		for (int k = 0; k < arms; k++) {
 			List<Vec3> pts = new java.util.ArrayList<>();
@@ -269,7 +269,7 @@ public final class TuskFx {
 	}
 
 	/** The nail leaving a fingertip: {@code t} 0-1. */
-	private static void muzzle(VertexConsumer vc, Matrix4f m, Vec3 tip, Vec3 dir, Vec3 eye, float t, int act, boolean heavy, int seed, float near) {
+	static void muzzle(VertexConsumer vc, Matrix4f m, Vec3 tip, Vec3 dir, Vec3 eye, float t, int act, boolean heavy, int seed, float near) {
 		float s = (heavy ? 1.6f : 1f) * (0.85f + act * 0.1f) * near, fade = 1f - t;
 		Vec3 n = eye.subtract(tip);
 		n = n.lengthSqr() < 1.0e-6 ? dir : n.normalize();
@@ -434,6 +434,10 @@ public final class TuskFx {
 	private static void evolving(VertexConsumer vc, Matrix4f m, Player p, TuskLook l, float partial, float time, Vec3 eye) {
 		float age = Tusk.evolveAge(p, partial);
 		if (age < 0f) {
+			return;
+		}
+		if (l.act() == 1) {
+			TuskAwakening.fx(vc, m, p, age, partial, eye);
 			return;
 		}
 		float x = age / Tusk.evolveTicks(l.act()), a = Mth.clamp(x * 6f, 0f, 1f) * Mth.clamp((1f - x) * 4f, 0f, 1f);

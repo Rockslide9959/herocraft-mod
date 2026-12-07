@@ -206,6 +206,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		if (l.out() && !p.isInvisible()) {
 			stars(pose, buffers, light, arm, slim, armour(p.getItemBySlot(EquipmentSlot.CHEST)), true);
 		}
+		TuskAwakening.arm(pose, buffers, p, getParentModel().leftArm, slim, partial);
 		float up = up(p, partial);
 		if (up > 0.02f) {
 			pose.pushPose();

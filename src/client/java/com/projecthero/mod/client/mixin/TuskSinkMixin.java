@@ -7,13 +7,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.projecthero.mod.client.stand.TuskCrawlPose;
 import com.projecthero.mod.stand.Tusk;
 
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 
-/** v0.18.2 Tusk's Wormhole Uppercut: he spins down into the hole in the ground, then is gone until he comes up. */
+/**
+ * v0.18.2 Tusk's Wormhole Uppercut: he spins down into the hole in the ground, then is gone until he comes up. And the crawl's height
+ * ({@link TuskCrawlPose#ground}).
+ */
 @Mixin(PlayerRenderer.class)
 public abstract class TuskSinkMixin {
 	private static final float SINK = 6f;
@@ -25,6 +29,11 @@ public abstract class TuskSinkMixin {
 		if (at != 0L && p.level().getGameTime() - at + partial >= SINK) {
 			ci.cancel();
 		}
+	}
+
+	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("TAIL"))
+	private void projecthero$ground(AbstractClientPlayer p, PoseStack pose, float bob, float bodyYaw, float partial, float scale, CallbackInfo ci) {
+		TuskCrawlPose.ground(p, pose, partial);
 	}
 
 	@Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("HEAD"))

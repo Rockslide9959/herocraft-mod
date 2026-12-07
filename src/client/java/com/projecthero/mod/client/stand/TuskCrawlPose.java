@@ -21,7 +21,7 @@ import net.minecraft.world.entity.player.Player;
  * ({@link JointedLimbs}) and are solved from shoulder to ground: each reaches ahead (lifted), plants, and drags back, half a stroke
  * apart. Standing still he rests on both forearms.
  * <p>
- * The renderer lays the model face down: in model space -z is the ground (the plane z = -2), +z up, -y ahead. Everything scales in
+ * The renderer lays the model face down ({@link #ground}): in model space -z is the ground (the plane z = -2), +z up, -y ahead. Everything scales in
  * with {@code swimAmount}: at 0 the chain is exactly the standing skeleton.
  * <p>
  * Also the Herbal Tea's arm ({@link #tea}): out of the coat, up to the mouth, down again, crawling or in the saddle.
@@ -40,6 +40,39 @@ public final class TuskCrawlPose {
 	private TuskCrawlPose() {
 	}
 
+	/** Crawling, or still getting up from it (the Act 4 scene). */
+	public static boolean lying(Player p) {
+		return Tusk.crippled(p) && (Tusk.crawls(p) || Tusk.evolveAge(p, 0f) >= 0f && !p.isPassenger());
+	}
+
+	/**
+	 * From the end of {@code PlayerRenderer.setupRotations} (user: "tusk players arent on the ground, theyre floating above"). Vanilla
+	 * draws every crawler 0.18 blocks above the ground (it lays him down and lifts him 0.3; his front is 2 px = 0.12 below that), and
+	 * while he lies down or gets up it puts him up to half a block into it. This replaces vanilla's shift: the body tips over on its
+	 * toes and its front ends exactly on the floor, clothes and armour included.
+	 */
+	public static void ground(Player p, com.mojang.blaze3d.vertex.PoseStack pose, float partial) {
+		float w = p.getSwimAmount(partial);
+		if (w <= 0f || !lying(p) || p.isInWater() || p.isFallFlying()) {
+			return;
+		}
+		if (p.isVisuallySwimming()) {
+			pose.translate(0f, 1f, -0.3f);
+		}
+		float a = w * Mth.HALF_PI, sin = Mth.sin(a), cos = Mth.cos(a);
+		float up = (-GROUND + clothes(p)) * 0.9375f / 16f * sin; // straight up; w is how far back, so he ends centred on his feet
+		pose.translate(0f, up * cos - w * sin, up * sin + w * cos);
+	}
+
+	/** How far (px) what he wears stands out from his front: the skin's own overlay, or the armour lying on the ground. */
+	private static float clothes(Player p) {
+		return armour(p, net.minecraft.world.entity.EquipmentSlot.FEET) ? 1f : armour(p, net.minecraft.world.entity.EquipmentSlot.LEGS) ? 0.5f : 0.25f;
+	}
+
+	private static boolean armour(Player p, net.minecraft.world.entity.EquipmentSlot slot) {
+		return p.getItemBySlot(slot).getItem() instanceof net.minecraft.world.item.ArmorItem;
+	}
+
 	public static void apply(HumanoidModel<?> m, Player player, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
 			float headPitch) {
 		float w = Mth.clamp(m.swimAmount, 0f, 1f);
@@ -50,6 +83,12 @@ public final class TuskCrawlPose {
 		float slide = TuskHand.gliding(player, partial); // Nail Glide: nothing hauls, he lies on his spinning nails
 		float amt = Mth.clamp(limbSwingAmount * 3.2f, 0f, 1f) * (1f - slide);
 		float rise = rise(player, partial);
+		float scene = Tusk.awakenAge(player, partial);
+		if (scene >= 0f) { // the awakening: he looks where it goes
+			float[] gaze = TuskAwakening.gaze(scene);
+			netHeadYaw = gaze[0];
+			headPitch = gaze[1];
+		}
 		float p = limbSwing * CADENCE;
 		float sin = Mth.sin(p) * amt;
 
@@ -78,8 +117,8 @@ public final class TuskCrawlPose {
 
 		// ---- the legs: dead weight, dragged
 		float drag = Mth.sin(p - 0.9f) * 0.07f * amt;
-		leg(m.rightLeg, -1.9f, hips, 0.07f + drag, w);
-		leg(m.leftLeg, 1.9f, hips, -0.07f + drag, w);
+		leg(m.rightLeg, -1.9f, hips, 0.07f + drag, scene < 0f ? 0f : TuskAwakening.leg(scene, 0), w);
+		leg(m.leftLeg, 1.9f, hips, -0.07f + drag, scene < 0f ? 0f : TuskAwakening.leg(scene, 1), w);
 	}
 
 	/**
@@ -133,8 +172,8 @@ public final class TuskCrawlPose {
 		JointedLimbs.setJoint(side < 0f ? JointedLimbs.RIGHT_ARM : JointedLimbs.LEFT_ARM, new Quaternionf().rotationX(-bend * w));
 	}
 
-	private static void leg(ModelPart leg, float x, Vector3f hips, float splay, float w) {
-		Quaternionf flat = new Quaternionf().rotateZ(splay);
+	private static void leg(ModelPart leg, float x, Vector3f hips, float splay, float lift, float w) {
+		Quaternionf flat = new Quaternionf().rotateZ(splay).rotateX(lift);
 		place(leg, new Vector3f(x, hips.y - TUCK * w, 0f), rotation(leg).slerp(flat, w));
 	}
 
@@ -228,15 +267,23 @@ public final class TuskCrawlPose {
 		solve(m.leftArm, 1f, l, new Vector3f(3.5f, 5.5f, 7f).add(l), new Vector3f(1f, 0.4f, 0f), k);
 	}
 
-	/** The upper arm's frame (px): the middle of the arm at the shoulder pivot's height, y down the arm. */
+	/** The right upper arm's frame (px): the middle of the arm at the shoulder pivot's height, y down the arm. */
 	static org.joml.Matrix4f upperArm(ModelPart arm) {
-		return new org.joml.Matrix4f().translation(arm.x, arm.y, arm.z).rotate(rotation(arm)).translate(-centre(arm), 0f, 0f);
+		return upperArm(arm, true);
+	}
+
+	private static org.joml.Matrix4f upperArm(ModelPart arm, boolean right) {
+		return new org.joml.Matrix4f().translation(arm.x, arm.y, arm.z).rotate(rotation(arm)).translate(right ? -centre(arm) : centre(arm), 0f, 0f);
 	}
 
 	/** The forearm's frame: the middle of the elbow, y to the fingertips ({@link #FORE} px on), bent as the arm is bent. */
 	static org.joml.Matrix4f forearm(ModelPart arm) {
-		Quaternionf bend = JointedLimbs.joint(JointedLimbs.RIGHT_ARM);
-		org.joml.Matrix4f m = upperArm(arm).translate(0f, UPPER, 0f);
+		return forearm(arm, true);
+	}
+
+	static org.joml.Matrix4f forearm(ModelPart arm, boolean right) {
+		Quaternionf bend = JointedLimbs.joint(right ? JointedLimbs.RIGHT_ARM : JointedLimbs.LEFT_ARM);
+		org.joml.Matrix4f m = upperArm(arm, right).translate(0f, UPPER, 0f);
 		return bend == null ? m : m.rotate(bend);
 	}
 

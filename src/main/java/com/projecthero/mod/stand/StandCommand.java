@@ -33,6 +33,15 @@ public final class StandCommand {
 						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, StandConfig.STAMINA_MAX))
 								.executes(StandCommand::stamina)))
 				.then(Commands.literal("cooldowns").executes(StandCommand::cooldowns))
+				.then(Commands.literal("awakening").executes(c -> {
+					ServerPlayer p = c.getSource().getPlayerOrException();
+					if (!Stands.holds(p, StandType.TUSK) || Stands.state(p).tuskAct != 1) {
+						c.getSource().sendFailure(Component.translatable("commands.projecthero.tusk.awakening.act1"));
+						return 0;
+					}
+					Tusk.replayAwakening(p);
+					return 1;
+				}))
 				.then(Commands.literal("act")
 						.then(Commands.argument("act", IntegerArgumentType.integer(1, 4))
 								.executes(c -> act(c, c.getSource().getPlayerOrException()))
