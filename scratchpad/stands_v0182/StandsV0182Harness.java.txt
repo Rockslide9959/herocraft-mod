@@ -941,6 +941,38 @@ public final class StandsV0182Harness {
 			at(t + 38, () -> { mc.options.hideGui = false; show = new double[0][]; });
 			t += 44;
 		}
+		if (want("idle23")) { // Acts 2 and 3 up close, left alone for a while
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(3.0, 0.95, 1.5), new Vec3(3.0, 0.8, 0.5), false, false, 0f, null);
+			at(t + 10, () -> { mc.options.hideGui = true; show = new double[][] { { 2, 2.6, 0.75, 0.5, 12, 0 }, { 3, 3.4, 0.8, 0.4, -8, 0 } }; });
+			record(t + 16, "idle23", 340);
+			at(t + 360, () -> { mc.options.hideGui = false; show = new double[0][]; });
+			t += 366;
+		}
+		for (int a = 1; a <= 3; a++) { // the Act in the picture with him: shooting, and evolving into the next
+			int next = new int[] { 0, 300, 1000, 2500 }[a], xp = new int[] { 0, 0, 300, 1000 }[a];
+			if (want("r9_a" + a + "_shot")) {
+				as(mc, t, StandType.TUSK, xp);
+				t += 30;
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.1, 1.15, 1.9), new Vec3(-0.4, 0.65, 0.3), false, true, -6f, p -> zombie(p, base.add(0, 0, 7), 190, false));
+				at(t + 8, () -> mc.options.hideGui = true);
+				record(t + 14, "r9_a" + a + "_shot", 80);
+				at(t + 98, () -> mc.options.hideGui = false);
+				hold(r, t + 24, 2);
+				hold(r, t + 44, 2);
+				shiftPress(r, t + 62, 2);
+				t += 104;
+			}
+			if (want("r9_a" + a + "_evolve")) {
+				as(mc, t, StandType.TUSK, xp);
+				t += 30;
+				scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(-2.1, 1.2, 2.1), new Vec3(-0.4, 0.75, 0.1), false, true, 0f, null);
+				at(t + 8, () -> mc.options.hideGui = true);
+				record(t + 14, "r9_a" + a + "_evolve", 110);
+				at(t + 128, () -> mc.options.hideGui = false);
+				at(t + 20, () -> server(mc, p -> com.projecthero.mod.stand.Tusk.gainXp(p, next)));
+				t += 134;
+			}
+		}
 		if (want("sizes")) { // the four Acts beside him
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.6, 1.1, 4.2), new Vec3(0.6, 0.8, 0), false, false, 0f, null);
 			at(t + 10, () -> show = new double[][] { { 1, 0.8, 0.5, 0, 0, 0 }, { 2, 1.4, 0.5, 0, 0, 0 }, { 3, 2.1, 0.5, 0, 0, 0 }, { 4, -1.2, 0.95, 0, 0, 0 } });

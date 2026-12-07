@@ -23,8 +23,8 @@ import net.minecraft.world.phys.Vec3;
  * each Act its own modelled, textured, boned figure ({@link StandMesh}), animated here.
  * <ul>
  *   <li><b>Act 1</b> the sad larva floating at his shoulder: ears and antennae drooping and flicking, hearts swinging.</li>
- *   <li><b>Act 2</b> the little machine beside his head: pods bobbing, spine swaying, pincers that snap when it fires.</li>
- *   <li><b>Act 3</b> the crested walker hanging in the air beside him: claws rake forward when it fires.</li>
+ *   <li><b>Act 2</b> the little machine beside his head: it looks about, tilts its head, blinks, hops and clicks its pincers; they snap open when it fires.</li>
+ *   <li><b>Act 3</b> the crested walker treading the air beside him: it turns to look and works its claws; they rake forward when it fires.</li>
  *   <li><b>Act 4</b> the giant behind him: the skirt of plates sways in waves; it steps up and drives its fist forward.</li>
  * </ul>
  * Mandom is not drawn here ({@link MandomLayer}). Not entities: each frame placed from the user's interpolated position and the
@@ -252,38 +252,65 @@ public final class SmallStandRender {
 		}
 	}
 
+	/** 0 .. 1 .. 0 for {@code len} ticks out of every {@code every}, from {@code at}: the small things it does now and then. */
+	private static float now(float t, float every, float at, float len) {
+		float x = (t % every - at) / len;
+		return x <= 0f || x >= 1f ? 0f : 0.5f - 0.5f * Mth.cos(x * Mth.TWO_PI);
+	}
+
+	/** A held glance, 0 .. 1 .. 0 with a stop in the middle. */
+	private static float glance(float t, float every, float at, float len) {
+		return Mth.clamp(now(t, every, at, len) * 2.2f, 0f, 1f);
+	}
+
 	private static void act2(StandMesh m, float t, float fire) {
-		m.bone("body").rot(wave(t, 0.08f, 0f) * 0.03f, 0f, wave(t, 0.06f, 0f) * 0.04f);
-		m.bone("base").rot(wave(t, 0.08f, -0.8f) * 0.07f + fire * 0.22f, 0f, wave(t, 0.06f, -0.9f) * -0.08f);
-		m.bone("head").rot(wave(t, 0.07f, 1f) * 0.05f + fire * 0.08f, wave(t, 0.035f, 0f) * 0.22f * (1f - fire), wave(t, 0.05f, 2f) * 0.05f);
-		float snap = Math.max(0f, wave(t, 0.05f, 0f) - 0.86f) * 4f * Math.abs(wave(t, 0.7f, 0f)); // an idle click of the pincers
+		float calm = 1f - fire;
+		float look = (glance(t, 290f, 60f, 58f) - glance(t, 290f, 170f, 46f)) * calm; // looks left, later right, its eyes on arms a little behind
+		float late = (glance(t - 5f, 290f, 60f, 58f) - glance(t - 5f, 290f, 170f, 46f)) * calm;
+		float tilt = glance(t, 370f, 250f, 64f) * calm; // a puzzled tilt of the head
+		float hop = now(t, 230f, 110f, 16f) * calm;
+		m.bone("body").move(0f, hop * 1.4f, 0f).rot(wave(t, 0.10f, 0f) * 0.06f + fire * 0.10f, look * 0.16f, wave(t, 0.07f, 0f) * 0.07f);
+		m.bone("base").rot(wave(t, 0.10f, -0.9f) * 0.12f + fire * 0.22f - hop * 0.12f, -look * 0.24f, wave(t, 0.07f, -0.9f) * -0.13f);
+		m.bone("head").rot(wave(t, 0.10f, 1f) * 0.07f + fire * 0.08f, look * 0.38f + wave(t, 0.035f, 0f) * 0.10f * calm, wave(t, 0.05f, 2f) * 0.06f + tilt * 0.30f);
+		float blink = Math.max(now(t, 97f, 40f, 7f), now(t, 290f, 112f, 7f));
+		float snap = now(t, 160f, 20f, 8f) + now(t, 160f, 29f, 8f); // an idle double click of the pincers
 		for (int i = 0; i < 2; i++) {
 			float s = i == 0 ? 1f : -1f;
 			String l = i == 0 ? "L" : "R";
-			m.bone("pod" + l).rot(wave(t, 0.12f, i * 0.8f) * 0.07f, 0f, s * (wave(t, 0.12f, 0.5f + i * 0.5f) * 0.08f + fire * 0.14f));
-			m.bone("arm" + l).rot(0f, s * (wave(t, 0.06f, i) * 0.05f - fire * 0.18f), s * (wave(t, 0.08f, i * 1.1f) * 0.06f + fire * 0.10f));
-			m.bone("fore" + l).rot(wave(t, 0.09f, i * 1.6f) * 0.10f - fire * 0.48f, 0f, 0f);
-			float open = 0.14f + (i == 0 ? snap * 0.5f : snap * 0.35f) + fire * 0.62f;
+			m.bone("lid" + l).rot(1.45f * blink, 0f, 0f);
+			m.bone("pod" + l).rot(wave(t, 0.12f, i * 0.8f) * 0.10f, (look - late) * 0.5f, s * (wave(t, 0.10f, 0.5f + i * 0.5f) * 0.10f - hop * 0.16f + fire * 0.14f));
+			m.bone("arm" + l).rot(wave(t, 0.10f, 0.4f + i) * 0.08f, s * (wave(t, 0.06f, i) * 0.07f - fire * 0.18f), s * (wave(t, 0.08f, i * 1.1f) * 0.09f + hop * 0.18f + fire * 0.10f));
+			m.bone("fore" + l).rot(wave(t, 0.09f, i * 1.6f) * 0.16f - fire * 0.48f, 0f, 0f);
+			float open = 0.14f + snap * (i == 0 ? 0.42f : 0.28f) + fire * 0.62f;
 			m.bone("clawU" + l).rot(-open, 0f, 0f);
 			m.bone("clawD" + l).rot(open * 0.85f, 0f, 0f);
 		}
 		for (int i = 0; i < 4; i++) {
-			m.bone("leg" + i).rot(wave(t, 0.15f, i * 1.5f) * 0.12f, 0f, (i % 2 == 0 ? 1f : -1f) * (0.04f + wave(t, 0.13f, i * 2f) * 0.10f));
+			// it hangs in the air: the legs paddle, one pair after the other, and gather for a hop
+			m.bone("leg" + i).rot(wave(t, 0.17f, (i == 0 || i == 3 ? 0f : Mth.PI)) * 0.22f, 0f, (i % 2 == 0 ? 1f : -1f) * (0.06f + wave(t, 0.13f, i * 2f) * 0.10f + hop * 0.22f));
 		}
 	}
 
 	private static void act3(StandMesh m, float t, float fire) {
-		m.bone("body").rot(wave(t, 0.08f, 0f) * 0.03f + 0.03f, -fire * 0.22f, wave(t, 0.05f, 0f) * 0.025f);
+		float calm = 1f - fire, breath = wave(t, 0.09f, 0f);
+		float look = (glance(t, 330f, 50f, 70f) - glance(t, 330f, 200f, 60f)) * calm; // turns to one side, then the other
+		float flex = glance(t, 260f, 120f, 44f) * calm; // brings a hand up and works its claws
+		m.bone("body").rot(breath * 0.04f + 0.05f + flex * 0.07f, look * 0.42f - fire * 0.22f, wave(t, 0.055f, 0f) * 0.06f);
 		for (int i = 0; i < 2; i++) {
 			float s = i == 0 ? 1f : -1f;
 			String l = i == 0 ? "L" : "R";
 			boolean lead = i == 1;
-			m.bone("ant" + l).rot(wave(t, 0.14f, i) * 0.10f, 0f, s * wave(t, 0.16f, i * 1.4f) * 0.12f);
-			m.bone("arm" + l).rot(wave(t, 0.08f, i * 1.2f) * 0.07f - fire * (lead ? 1.25f : 0.30f), 0f, s * (0.05f + wave(t, 0.07f, i) * 0.04f + fire * (lead ? -0.12f : 0.18f)));
-			m.bone("fore" + l).rot(-0.10f + wave(t, 0.08f, 0.8f + i) * 0.09f - fire * (lead ? 0.12f : 0.45f), 0f, 0f);
-			m.bone("hand" + l).rot(wave(t, 0.10f, i * 2f) * 0.12f - fire * (lead ? 0.10f : 0.2f), wave(t, 0.06f, i) * 0.2f, 0f);
-			m.bone("leg" + l).rot(0.10f + wave(t, 0.08f, i * 2.2f) * 0.08f + fire * 0.20f, 0f, s * 0.04f);
-			m.bone("shin" + l).rot(0.22f + wave(t, 0.08f, -0.8f + i * 2.2f) * 0.10f + fire * 0.25f, 0f, 0f);
+			float up = lead ? flex : 0f, work = up * wave(t, 0.55f, 0f);
+			m.bone("ant" + l).rot(wave(t, 0.14f, i) * 0.14f, -look * 0.25f, s * wave(t, 0.16f, i * 1.4f) * 0.16f);
+			m.bone("arm" + l).rot(wave(t, 0.08f, i * 1.2f) * 0.13f - look * s * 0.16f - up * 0.35f - fire * (lead ? 1.25f : 0.30f), 0f, s * (0.07f + breath * 0.05f + fire * (lead ? -0.12f : 0.18f)));
+			m.bone("fore" + l).rot(-0.14f + wave(t, 0.08f, 0.8f + i) * 0.12f - up * 0.75f - fire * (lead ? 0.12f : 0.45f), 0f, 0f);
+			m.bone("hand" + l).rot(wave(t, 0.10f, i * 2f) * 0.14f + up * 0.35f - fire * (lead ? 0.10f : 0.2f), wave(t, 0.06f, i) * 0.2f, 0f);
+			float grip = 0.10f + wave(t, 0.10f, i * 1.7f) * 0.10f + work * 0.35f - fire * 0.45f;
+			m.bone("dig" + l).rot(grip, 0f, 0f);
+			m.bone("thumb" + l).rot(-grip, 0f, 0f);
+			float tread = wave(t, 0.085f, i * Mth.PI); // it hangs in the air and treads it slowly
+			m.bone("leg" + l).rot(0.08f + tread * 0.20f + fire * 0.20f, 0f, s * 0.04f);
+			m.bone("shin" + l).rot(0.26f + wave(t, 0.085f, -0.9f + i * Mth.PI) * 0.20f + fire * 0.25f, 0f, 0f);
 		}
 	}
 

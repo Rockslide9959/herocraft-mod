@@ -76,13 +76,13 @@ public final class StandMesh {
 	public org.joml.Vector4f cut;
 
 	private final ResourceLocation texture;
-	/** How far the light is taken to come from all round (the normals lean up by this much): Act 1 stays one even pink, with no dark underside. */
+	/** How far the light is taken to come from all round (the normals lean up by this much): the blocky Acts 1-3 keep their flat colours, with no dark underside. */
 	private final float soft;
 	private final Bone[] bones;
 	private final Map<String, Bone> byName = new HashMap<>();
 
 	private StandMesh(String name) throws IOException {
-		soft = name.equals("tusk_act1") ? 0.6f : 0f;
+		soft = name.matches("tusk_act[123]") ? 0.6f : 0f;
 		texture = ProjectHeroMod.id("textures/entity/stand/" + name + ".png");
 		try (DataInputStream in = new DataInputStream(new BufferedInputStream(
 				Minecraft.getInstance().getResourceManager().open(ProjectHeroMod.id("stand_mesh/" + name + ".mesh"))))) {

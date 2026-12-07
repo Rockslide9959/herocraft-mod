@@ -1,36 +1,10 @@
 // ACT 1, the blocky take: hard boxes, one big pixel size (P) everywhere, flat hand-placed colours. Same bones as act1.js, so it swaps in.
 // THE ONE IN THE GAME (the user's pick; act1.js is the smooth one it replaced). No outline, a pixel texture. preview_blocky.js renders the two side by side.
 const L = require('./lib.js');
-const { V, Model, hex, both, inT } = L;
-const P = 1.8; // model units per texture pixel; every box is a whole number of these
-const C = { l: 0xFFBAD9, p: 0xFF9AC8, d: 0xEE78AF, f: 0xD4558F, m: 0x5C1830, Y: 0xFFDD4A, G: 0xF6B92E, O: 0xEE8F2C, c: 0xFFF6CC, k: 0x24101E, r: 0xEE2E40, R: 0xC81C32 };
-for (const k in C) C[k] = hex(C[k]);
-/** Paint from letter maps per face, rows top down. 'side' is written front edge first and used on both sides; a short map repeats its last row / letter. */
-const paint = maps => c => {
-	const M = typeof maps === 'string' ? [maps] : maps[c.f] || (c.f === 'left' || c.f === 'right') && maps.side || maps.all || ['p'];
-	const nx = Math.round(2 * c.hw / P), ny = Math.round(2 * c.hh / P);
-	let x = Math.min(nx - 1, Math.max(0, Math.floor((c.lx + c.hw) / P))), y = Math.min(ny - 1, Math.max(0, Math.floor((c.hh - c.ly) / P)));
-	if (c.f === 'right' || maps.mirror && (c.f === 'front' || c.f === 'top' || c.f === 'bottom')) x = nx - 1 - x;
-	if (maps.mirror === false && c.f === 'back') x = nx - 1 - x;
-	const row = M[Math.min(y, M.length - 1)];
-	return C[row[Math.min(x, row.length - 1)]];
-};
-const rad = a => a * Math.PI / 180;
-/** A frame at o turned by pitch (x), yaw (y), roll (z), in degrees; its axes are the box axes. */
-function turn(o, rx = 0, ry = 0, rz = 0) {
-	const [a, b, c] = [rx, ry, rz].map(rad), R = v => {
-		let [x, y, z] = v; [y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
-		[x, z] = [x * Math.cos(b) + z * Math.sin(b), z * Math.cos(b) - x * Math.sin(b)]; return [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c), z];
-	};
-	return { o, x: R([1, 0, 0]), y: R([0, 1, 0]), z: R([0, 0, 1]) };
-}
+const { V, both, inT } = L, { C, turn, make, finish } = require('./blocky.js');
 
 module.exports = function () {
-	const m = new Model('tusk_act1', 256, 3.999 / P);
-	m.pixel = true; m.soft = 0.6;
-	/** A box in frame T: middle at (x, y, z) px, size in px. */
-	const box = (T, at, size, maps, o = {}) => m.box(inT(T, ...at.map(v => v * P)), size.map(v => v * P), paint(maps), Object.assign({ T }, o));
-	const W = turn([0, 0, 0]);
+	const { m, P, box } = make(1, 256);
 	m.bone('body', null, [0, 9.8, 0]); m.bone('tail', 'body', [0, 5, 0]); m.bone('head', 'body', [0, 14.37, 0]);
 
 	// --- the body: stacked blocks, a pale belly
@@ -108,9 +82,7 @@ module.exports = function () {
 		const h = inT(D, ...add(e, [0, -drop - 0.99, 0]).map(v => v * P)), c = Math.SQRT1_2, Q = { o: h, x: V.add(V.mul(D.x, c), V.mul(D.y, c)), y: V.sub(V.mul(D.y, c), V.mul(D.x, c)), z: D.z }, red = { front: ['r'], back: ['r'], left: ['R'], right: ['r'], all: ['R'], top: ['r'] };
 		box(Q, [0, -0.5, 0], [2, 1, 1], red); box(Q, [-0.5, 0.5, 0], [1, 1, 1], red);
 	});
-	m.bake();
-	// undersides take the light of a side: the paint does the shading, and nothing goes grey
-	for (const b of m.bones) for (const q of b.quads) for (const v of q.vs) if (v.n[1] < -0.1) v.n = V.norm([v.n[0], -0.1, v.n[2] + (v.n[2] < -0.1 ? -0.2 : 0.2)]);
+	finish(m);
 	// one quad a pixel: the awakening's cut (where he comes out of the hand) leaves out whole quads
 	for (const b of m.bones) b.quads = b.quads.flatMap(q => {
 		const [a, e, f, d] = q.vs, n = (u, v) => Math.max(1, Math.round(V.len(V.sub(u.p, v.p)) / P)), nu = n(a, e), nv = n(a, d), out = [];
