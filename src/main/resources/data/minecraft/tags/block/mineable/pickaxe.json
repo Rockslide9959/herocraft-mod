@@ -60,6 +60,11 @@
     "projecthero:star_forge",
     "#projecthero:space_mineable_pickaxe",
     "#projecthero:space2_mineable_pickaxe",
-    "#projecthero:moon_mineable_pickaxe"
+    "#projecthero:moon_mineable_pickaxe",
+    "projecthero:moon_plaster",
+    "projecthero:moon_crystal",
+    "projecthero:moon_crystal_cluster",
+    "projecthero:crystal_lantern",
+    "projecthero:ember_lantern"
   ]
 }

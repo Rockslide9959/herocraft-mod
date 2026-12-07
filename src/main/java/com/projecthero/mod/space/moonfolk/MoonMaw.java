@@ -1,9 +1,12 @@
 package com.projecthero.mod.space.moonfolk;
 
+import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.allmight.AllMightShockwave;
 import com.projecthero.mod.space.SpaceDimensions;
-import com.projecthero.mod.space.block.SpaceMarkerBlock;
+import com.projecthero.mod.space.structure.MoonMawStructure;
 import com.projecthero.mod.space.village.MoonVillageSounds;
+import com.projecthero.mod.space.worldgen.MoonRegions;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -16,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 /**
@@ -24,11 +26,18 @@ import net.minecraft.world.level.levelgen.structure.Structure;
  * {@code MOON_MAW} marker at the middle of its floor).
  */
 public final class MoonMaw {
-	public static final ResourceKey<Structure> KEY = ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("moon_maw"));
-	/** How near the marker the horn has to be blown: blocks to the side, blocks up or down. */
-	public static final int REACH = 30, REACH_Y = 16;
+	public static final ResourceKey<Structure> KEY = ResourceKey.create(Registries.STRUCTURE, ProjectHeroMod.id("moon_maw"));
+	/** How near the middle of the floor the horn has to be blown: blocks to the side, blocks up or down. */
+	public static final int REACH = 43, REACH_Y = 16;
 
 	private MoonMaw() {
+	}
+
+	/** The nearest Maw's marker, or null (off the Moon, or every Maw spot about was explored before there were Maws). */
+	public static BlockPos nearest(ServerLevel level, BlockPos from) {
+		Structure s = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(KEY);
+		return s == null || level.dimension() != SpaceDimensions.MOON ? null : MoonMawStructure.nearest(level, s,
+				MoonRegions.terrainSeed(level.getChunkSource().randomState(), PlanetTerrain.Planet.MOON), from, false);
 	}
 
 	/** The marker of the Maw whose bottom {@code at} is on, or null. */
@@ -36,22 +45,13 @@ public final class MoonMaw {
 		if (level.dimension() != SpaceDimensions.MOON) {
 			return null;
 		}
-		for (int cx = (at.getX() - REACH) >> 4; cx <= (at.getX() + REACH) >> 4; cx++) {
-			for (int cz = (at.getZ() - REACH) >> 4; cz <= (at.getZ() + REACH) >> 4; cz++) {
-				LevelChunk c = level.getChunkSource().getChunkNow(cx, cz);
-				if (c == null) {
-					continue;
-				}
-				for (BlockPos p : c.getBlockEntities().keySet()) {
-					double dx = p.getX() - at.getX(), dz = p.getZ() - at.getZ();
-					if (Math.abs(p.getY() - at.getY()) <= REACH_Y && dx * dx + dz * dz <= REACH * REACH
-							&& c.getBlockState(p).getBlock() instanceof SpaceMarkerBlock m && m.kind().name().equals("MOON_MAW")) {
-						return p.immutable();
-					}
-				}
-			}
+		// from the seed, not the marker block: the boss may use the marker up, and the horn must go on working
+		long seed = MoonRegions.terrainSeed(level.getChunkSource().randomState(), PlanetTerrain.Planet.MOON);
+		if (Math.abs(at.getY() - MoonRegions.MAW_FLOOR) > REACH_Y || MoonRegions.mawDistance(seed, at.getX(), at.getZ()) > REACH) {
+			return null;
 		}
-		return null;
+		BlockPos maw = nearest(level, at);
+		return maw != null && Math.hypot(maw.getX() - at.getX(), maw.getZ() - at.getZ()) <= REACH ? maw : null;
 	}
 
 	/**

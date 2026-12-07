@@ -3,7 +3,6 @@ package com.projecthero.mod.space.village;
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -53,6 +52,6 @@ public class VillageHeartBlock extends BaseEntityBlock {
 	@Override
 	public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
 		double a = random.nextDouble() * Math.PI * 2, r = 0.6 + random.nextDouble() * 1.2;
-		level.addParticle(ParticleTypes.END_ROD, pos.getX() + 0.5 + Math.cos(a) * r, pos.getY() + 0.2, pos.getZ() + 0.5 + Math.sin(a) * r, 0, 0.02 + random.nextDouble() * 0.02, 0);
+		level.addParticle(MoonVillageBlocks.MOTE, pos.getX() + 0.5 + Math.cos(a) * r, pos.getY() + 0.2, pos.getZ() + 0.5 + Math.sin(a) * r, 0, 0.02 + random.nextDouble() * 0.02, 0);
 	}
 }

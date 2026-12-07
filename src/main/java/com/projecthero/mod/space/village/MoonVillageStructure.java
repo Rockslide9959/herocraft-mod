@@ -3,6 +3,8 @@ package com.projecthero.mod.space.village;
 import java.util.Optional;
 
 import com.mojang.serialization.MapCodec;
+import com.projecthero.mod.space.worldgen.MoonRegions;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -17,6 +19,8 @@ public final class MoonVillageStructure extends Structure {
 	public static final MapCodec<MoonVillageStructure> CODEC = simpleCodec(MoonVillageStructure::new);
 	/** The cave's usual floor, and how far below the lowest ground over it the floor must be. */
 	public static final int FLOOR = 14, DEPTH = 47, LOWEST = -44, MAX_SLOPE = 48;
+	/** No village over or beside a Maw. */
+	public static final int MAW_DISTANCE = MoonRegions.MAW_CLEAR + 100;
 
 	public MoonVillageStructure(StructureSettings settings) {
 		super(settings);
@@ -25,6 +29,9 @@ public final class MoonVillageStructure extends Structure {
 	@Override
 	protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
 		int x0 = ctx.chunkPos().getMiddleBlockX() - VillageVolume.HALF, z0 = ctx.chunkPos().getMiddleBlockZ() - VillageVolume.HALF;
+		if (MoonRegions.mawDistance(MoonRegions.terrainSeed(ctx.randomState(), PlanetTerrain.Planet.MOON), x0 + VillageVolume.HALF, z0 + VillageVolume.HALF) < MAW_DISTANCE) {
+			return Optional.empty();
+		}
 		int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
 		for (int x = 0; x <= VillageVolume.SIZE; x += 4) {
 			for (int z = 0; z <= VillageVolume.SIZE; z += 4) {

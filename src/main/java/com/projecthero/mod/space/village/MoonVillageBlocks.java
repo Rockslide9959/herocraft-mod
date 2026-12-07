@@ -36,6 +36,9 @@ public final class MoonVillageBlocks {
 	public static Block MOONWOOD_STEM, MOONWOOD_PLANKS, MOONWOOD_SLAB, MOONWOOD_STAIRS, MOONWOOD_FENCE;
 	public static Block ROPE_RAIL, WOVEN_ROPE;
 	public static Block CRYSTAL_LANTERN, EMBER_LANTERN, MOON_CRYSTAL, MOON_CRYSTAL_CLUSTER;
+	/** The small pale motes of the air the village makes. */
+	public static final net.minecraft.core.particles.DustParticleOptions MOTE = new net.minecraft.core.particles.DustParticleOptions(
+			new org.joml.Vector3f(0.72f, 0.95f, 1f), 0.55f);
 	public static Block MOONMOSS, MOONMOSS_STRANDS, MOONGLOW_CAP_BLOCK, MOONGLOW_MUSHROOM, AIR_BLOOM;
 	public static Block MOON_PLASTER, WEAVE_INDIGO, WEAVE_OCHRE, WEAVE_ROSE, RUG_INDIGO, RUG_OCHRE, RUG_ROSE;
 	public static Block SLEEPING_MAT, MOON_JAR, DRYING_MUSHROOMS;
@@ -85,10 +88,10 @@ public final class MoonVillageBlocks {
 				.mapColor(MapColor.COLOR_LIGHT_BLUE).forceSolidOn().noOcclusion().strength(1.0f).sound(SoundType.AMETHYST_CLUSTER)
 				.lightLevel(s -> 9).pushReaction(PushReaction.DESTROY)));
 
-		MOONMOSS = add("moonmoss", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WARPED_WART_BLOCK).strength(0.4f).sound(SoundType.MOSS)));
+		MOONMOSS = add("moonmoss", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WARPED_WART_BLOCK).strength(0.4f).sound(SoundType.MOSS).lightLevel(s -> 10)));
 		MOONMOSS_STRANDS = add("moonmoss_strands", new HangingPlantBlock(plant(SoundType.HANGING_ROOTS).lightLevel(s -> 5)));
 		MOONGLOW_CAP_BLOCK = add("moonglow_cap_block", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WARPED_WART_BLOCK)
-				.strength(0.4f).sound(SoundType.WART_BLOCK).lightLevel(s -> 11)));
+				.strength(0.4f).sound(SoundType.WART_BLOCK).lightLevel(s -> 14)));
 		MOONGLOW_MUSHROOM = add("moonglow_mushroom", new MoonglowMushroomBlock(plant(SoundType.FUNGUS).randomTicks()
 				.lightLevel(s -> 3 + 2 * s.getValue(MoonglowMushroomBlock.AGE))));
 		AIR_BLOOM = add("air_bloom", new AirBloomBlock(plant(SoundType.SPORE_BLOSSOM).lightLevel(s -> 8)));

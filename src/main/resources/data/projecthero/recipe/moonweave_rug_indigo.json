@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:moonweave_indigo"
+    }
+  },
+  "result": {
+    "id": "projecthero:moonweave_rug_indigo",
+    "count": 3
+  }
+}

@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -70,7 +69,7 @@ public class AirVeilBlock extends HalfTransparentBlock {
 	@Override
 	protected void entityInside(BlockState state, Level level, BlockPos pos, Entity e) {
 		if (level.isClientSide && e.tickCount % 3 == 0) {
-			level.addParticle(ParticleTypes.END_ROD, e.getRandomX(0.8), pos.getY() + 0.5, e.getRandomZ(0.8), 0, 0.01, 0);
+			level.addParticle(MoonVillageBlocks.MOTE, e.getRandomX(0.8), pos.getY() + 0.5, e.getRandomZ(0.8), 0, 0.01, 0);
 		}
 		if (!level.isClientSide && e instanceof net.minecraft.world.entity.player.Player && e.tickCount % 12 == 0) {
 			level.playSound(null, e.getX(), pos.getY(), e.getZ(), MoonVillageSounds.VEIL, SoundSource.BLOCKS, 0.5f, 0.9f + level.random.nextFloat() * 0.2f);
@@ -80,7 +79,7 @@ public class AirVeilBlock extends HalfTransparentBlock {
 	@Override
 	public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
 		if (random.nextInt(10) == 0) {
-			level.addParticle(ParticleTypes.END_ROD, pos.getX() + random.nextDouble(), pos.getY() + 0.6, pos.getZ() + random.nextDouble(), 0,
+			level.addParticle(MoonVillageBlocks.MOTE, pos.getX() + random.nextDouble(), pos.getY() + 0.6, pos.getZ() + random.nextDouble(), 0,
 					0.04 + random.nextDouble() * 0.05, 0);
 		}
 	}

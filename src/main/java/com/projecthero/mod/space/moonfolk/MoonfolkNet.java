@@ -23,10 +23,10 @@ public final class MoonfolkNet {
 	 * @param inside in a village now (the tracker shows)
 	 * @param given  the quest items the Elder has ({@link MoonfolkQuest#ITEMS}, one bit each)
 	 * @param have   the quest items the player carries, the same way
-	 * @param flags  {@link #HORN}, {@link #BEATEN}, {@link #LOST_HORN}, {@link #SEARCHING}
+	 * @param flags  {@link #HORN}, {@link #BEATEN}, {@link #LOST_HORN}
 	 */
 	public record Info(int elder, boolean inside, int trust, int given, int have, int flags) implements CustomPacketPayload {
-		public static final int HORN = 1, BEATEN = 2, LOST_HORN = 4, SEARCHING = 8;
+		public static final int HORN = 1, BEATEN = 2, LOST_HORN = 4;
 		public static final Info NONE = new Info(0, false, 0, 0, 0, 0);
 		public static final Type<Info> TYPE = new Type<>(ProjectHeroMod.id("moonfolk_info"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Info> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Info::elder, ByteBufCodecs.BOOL,

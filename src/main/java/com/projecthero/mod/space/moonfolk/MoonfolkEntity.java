@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -193,6 +194,9 @@ public class MoonfolkEntity extends PathfinderMob {
 		}
 		if (cheerTicks > 0 && random.nextInt(90) == 0) {
 			playSound(MoonVillageSounds.FOLK_CHEER, 0.7f, getVoicePitch());
+			if (random.nextBoolean() && level() instanceof ServerLevel sl) {
+				MoonfolkQuest.rocket(sl, this, random.nextInt(2));
+			}
 		}
 		if (action() == WORK && random.nextInt(70) == 0) {
 			workSound();
@@ -264,6 +268,17 @@ public class MoonfolkEntity extends PathfinderMob {
 
 		@Override
 		public void tick() {
+			if (cheerTicks > 0 && trading.isEmpty() && home != null && home.distToCenterSqr(position()) > 36 + 9 * (slot % 5)) {
+				// everyone comes to the Hearth
+				act(IDLE);
+				if (getNavigation().isDone() || --repath <= 0) {
+					repath = 60;
+					if (!getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 1.25)) {
+						act(CHEER);
+					}
+				}
+				return;
+			}
 			if (cheerTicks > 0 || !trading.isEmpty()) {
 				getNavigation().stop();
 				act(cheerTicks > 0 ? CHEER : action() == SIT ? SIT : IDLE);
@@ -449,6 +464,9 @@ public class MoonfolkEntity extends PathfinderMob {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
+		if (source.is(net.minecraft.world.damagesource.DamageTypes.FIREWORKS)) {
+			return false; // their own party
+		}
 		boolean hit = super.hurt(source, amount);
 		if (hit && !level().isClientSide) {
 			life.wake();

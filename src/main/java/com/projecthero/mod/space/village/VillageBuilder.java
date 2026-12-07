@@ -281,6 +281,9 @@ public final class VillageBuilder {
 		CUT
 	}
 
+	/** The cells the roads are made of, with their walking height, so a bridge lands on a road without breaking its steps. */
+	private final Map<Long, Double> roadCells = new java.util.HashMap<>();
+
 	private static final class Cell {
 		double d = 99, side, h;
 		int i;
@@ -317,6 +320,17 @@ public final class VillageBuilder {
 			boolean odd = (Math.round(c.h) & 1) != 0;
 			if (kind == Deck.ROAD && c.d > half && (c.side < half * 0.6 || !v.air(x, deck, z) || !v.air(x, y, z))) {
 				continue; // beyond the road only the gap to the wall is filled in
+			}
+			if (kind == Deck.ROAD) {
+				roadCells.put(e.getKey(), c.h);
+			} else if (kind == Deck.BRIDGE) {
+				Double road = roadCells.get(e.getKey());
+				if (road != null && Math.abs(road - c.h) < 5) {
+					for (int q = feet(road); q < feet(road) + 3; q++) {
+						air(x, q, z); // the rail and any lamp give way
+					}
+					continue;
+				}
 			}
 			boolean drop = v.air(x, deck - 1, z) && v.air(x, deck - 2, z), wet = water(x, deck, z) || water(x, deck - 1, z);
 			boolean wood = kind == Deck.BRIDGE || kind == Deck.ROAD && drop || wet;
@@ -390,6 +404,17 @@ public final class VillageBuilder {
 			}
 		}
 		lay(way, half, Deck.PATH);
+		// lamp posts, now on one side, now on the other
+		for (int i = 8 + r.nextInt(6), side = r.nextBoolean() ? 1 : -1; i < way.size() - 4; i += 14 + r.nextInt(7), side = -side) {
+			P p = way.get(i), q = way.get(i + 1);
+			double l = Math.max(0.01, Math.hypot(q.x - p.x, q.z - p.z)), o = side * (half + 1.1);
+			int x = Mth.floor(p.x - (q.z - p.z) / l * o), z = Mth.floor(p.z + (q.x - p.x) / l * o), y = ground(x, z, base + 9);
+			if (bare(x, y, z) && !water(x, y - 1, z) && v.air(x, y + 1, z) && v.air(x, y + 2, z) && v.air(x, y + 3, z) && Math.abs(y - feet(p.h)) < 3) {
+				v.set(x, y, z, st(MoonVillageBlocks.MOONWOOD_FENCE));
+				v.set(x, y + 1, z, st(MoonVillageBlocks.MOONWOOD_FENCE));
+				v.set(x, y + 2, z, lantern(r.nextInt(3) > 0, false));
+			}
+		}
 	}
 
 	/** A sagging rope bridge between two points. */
@@ -471,20 +496,25 @@ public final class VillageBuilder {
 				}
 			}
 		}
-		lay(way, 1.75, Deck.CUT);
 		// the ramp down round the well's wall: half a turn at a time from the bottom up, since it passes over itself
 		double a0 = Math.atan2(endZ - wz, endX - wx), ramp = wr - 1.6;
 		List<P> spiral = new ArrayList<>();
-		double hh = h;
-		for (int i = 0; hh > 2 * ly; i++) {
-			hh = Math.max(2 * ly, h - Math.max(0, i - 4) * SLOPE);
+		// level for 2 blocks at the top and 4 at the bottom, and just long enough to end at the tunnel
+		double sweep = (12 + (h - 2 * ly) / SLOPE) * 0.5 / ramp, turn = Mth.positiveModulo(side * (a0 - entry - Math.PI), TAU);
+		while (turn < sweep) {
+			turn += TAU;
+		}
+		int steps = (int) Math.round(turn * ramp * 2);
+		for (int i = 0; i <= steps; i++) {
+			double hh = Mth.lerp(Mth.clamp((i - 4) / (double) (steps - 12), 0, 1), h, 2 * ly);
 			double a = a0 - side * i * 0.5 / ramp;
 			spiral.add(new P(wx + Math.cos(a) * ramp, wz + Math.sin(a) * ramp, hh));
 		}
 		int half = (int) Math.round(Math.PI * ramp / 0.5);
 		for (int from = (spiral.size() - 1) / half * half; from >= 0; from -= half) {
-			ledge(spiral.subList(from, Math.min(spiral.size(), from + half + 1)), wx, wz, wr);
+			ledge(spiral, from, from + half, wx, wz, wr);
 		}
+		lay(way, 1.75, Deck.CUT);
 		// the tunnel out to the look-out
 		double lx = C + ex * (w - 2.2), lz = C + ez * (w - 2.2);
 		List<P> out = new ArrayList<>();
@@ -525,6 +555,21 @@ public final class VillageBuilder {
 				v.set(x, ly, z, st(k % 3 == 0 ? MoonVillageBlocks.AIR_BLOOM : MoonVillageBlocks.MOONGLOW_MUSHROOM));
 			}
 		}
+		// lamps in little niches all the way down, a hand above the ledge
+		for (int i = 5; i < spiral.size() - 3; i += 10 + r.nextInt(4)) {
+			P p = spiral.get(i);
+			double a = Math.atan2(p.z - wz, p.x - wx);
+			int y = feet(p.h) + 2;
+			for (double d = wr - 1; d < wr + 4; d += 0.4) {
+				int x = Mth.floor(wx + Math.cos(a) * d), z = Mth.floor(wz + Math.sin(a) * d);
+				if (v.get(x, y, z) == null) {
+					if (v.get(x, y - 1, z) == null) {
+						v.set(x, y, z, lantern(true, false));
+					}
+					break;
+				}
+			}
+		}
 		hang(Mth.floor(wx), Mth.floor(wz), topY + 4, 5, false);
 		crackGlow(way, ux, uz);
 		for (int x = 0; x < SIZE; x++) {
@@ -537,21 +582,25 @@ public final class VillageBuilder {
 		}
 	}
 
-	/** Part of the well's ramp: a rock ledge along the wall. */
-	private void ledge(List<P> turn, double wx, double wz, double wr) {
+	/** Points from .. to of the well's ramp: a rock ledge along the wall. */
+	private void ledge(List<P> ramp, int from, int to, double wx, double wz, double wr) {
 		Map<Long, double[]> cells = new HashMap<>();
-		for (P p : turn) {
+		for (int i = Math.max(0, from - 8); i < Math.min(ramp.size(), to + 8); i++) {
+			P p = ramp.get(i);
 			for (int x = Mth.floor(p.x) - 3; x <= p.x + 3; x++) {
 				for (int z = Mth.floor(p.z) - 3; z <= p.z + 3; z++) {
 					double d = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z), c = Math.hypot(x + 0.5 - wx, z + 0.5 - wz);
 					long k = BlockPos.asLong(x, 0, z);
 					if (c >= wr - 3.2 && c <= wr + 0.6 && d < 2.6 && (!cells.containsKey(k) || d < cells.get(k)[0])) {
-						cells.put(k, new double[] { d, p.h });
+						cells.put(k, new double[] { d, p.h, i });
 					}
 				}
 			}
 		}
 		for (Map.Entry<Long, double[]> e : cells.entrySet()) {
+			if (e.getValue()[2] < from || e.getValue()[2] >= to) {
+				continue; // the next stretch's
+			}
 			int x = BlockPos.getX(e.getKey()), z = BlockPos.getZ(e.getKey()), y = feet(e.getValue()[1]);
 			for (int q = y; q < y + 4; q++) {
 				air(x, q, z);
@@ -592,9 +641,9 @@ public final class VillageBuilder {
 				}
 			}
 		}
-		for (int k = 0; k < 11; k++) {
+		for (int k = 0; k < 20; k++) {
 			P p = way.get(3 + r.nextInt(way.size() * 3 / 4));
-			int s = k % 2 == 0 ? 1 : -1, far = 8 + r.nextInt(9);
+			int s = k % 2 == 0 ? 1 : -1, far = 9 + r.nextInt(14);
 			double a = Math.atan2(ux * s, -uz * s) + (r.nextDouble() - 0.5) * 1.3, x = p.x, z = p.z;
 			for (int i = 0; i < far * 2; i++) {
 				a += (r.nextDouble() - 0.5) * 0.7;
@@ -611,7 +660,32 @@ public final class VillageBuilder {
 					if (!thin) {
 						air(bx, top - 1, bz);
 					}
-					v.set(bx, thin ? top - 1 : top - 2, bz, st(r.nextInt(4) == 0 ? SpaceBlocks.MOON_ROCK : MoonVillageBlocks.MOON_CRYSTAL));
+					v.set(bx, thin ? top - 1 : top - 2, bz, st(r.nextInt(9) == 0 ? SpaceBlocks.MOON_ROCK : MoonVillageBlocks.MOON_CRYSTAL));
+				}
+			}
+		}
+		// crystal shards leaning out of the rims, so the crack can be seen from far off
+		for (int k = 0; k < 13; k++) {
+			P q = way.get(8 + r.nextInt(way.size() * 3 / 4 - 8));
+			int s = k % 2 == 0 ? 1 : -1;
+			double off = 4.8 + r.nextDouble() * 3, x = q.x - uz * s * off, z = q.z + ux * s * off, lean = 0.2 + r.nextDouble() * 0.4;
+			int tall = 2 + r.nextInt(r.nextInt(3) == 0 ? 7 : 4), gx = Mth.floor(x), gz = Mth.floor(z);
+			if (gx < 4 || gz < 4 || gx > SIZE - 5 || gz > SIZE - 5 || v.get(gx, surface.applyAsInt(gx, gz), gz) != null) {
+				continue;
+			}
+			int top = surface.applyAsInt(gx, gz);
+			for (int i = -1; i <= tall; i++) {
+				double sx = x - uz * s * lean * i, sz = z + ux * s * lean * i, fat = tall > 4 ? 1.15 * (1 - i / (tall + 1.0)) : 0;
+				for (int dx = -1; dx <= 1; dx++) {
+					for (int dz = -1; dz <= 1; dz++) {
+						int bx = Mth.floor(sx) + dx, bz = Mth.floor(sz) + dz;
+						if ((dx == 0 && dz == 0 || Math.hypot(dx, dz) < fat) && bx > 1 && bz > 1 && bx < SIZE - 2 && bz < SIZE - 2) {
+							v.set(bx, top + i, bz, st(MoonVillageBlocks.MOON_CRYSTAL));
+						}
+					}
+				}
+				if (i == tall) {
+					v.set(Mth.floor(sx), top + i + 1, Mth.floor(sz), cluster(Direction.UP));
 				}
 			}
 		}
@@ -752,6 +826,12 @@ public final class VillageBuilder {
 		shell();
 		people();
 		connect();
+		for (int dy : new int[] { 0, -1, 1 }) {
+			if (v.stand(lookout.getX(), ly + dy, lookout.getZ()) != VillageVolume.NO) {
+				lookout = lookout.atY(ly + dy);
+				break;
+			}
+		}
 	}
 
 	private static boolean away(List<Integer> homes, int i) {
@@ -889,7 +969,7 @@ public final class VillageBuilder {
 				for (double t = rr - 0.6; t < rr + 1.8; t += 0.4) {
 					int x = Mth.floor(cx + wx * t), z = Mth.floor(cz + wz * t);
 					if (v.get(x, q, z) != null && !v.air(x, q, z)) {
-						v.set(x, q, z, st(Blocks.YELLOW_STAINED_GLASS));
+						v.set(x, q, z, st(Blocks.OCHRE_FROGLIGHT));
 					}
 				}
 			}
@@ -1493,7 +1573,7 @@ public final class VillageBuilder {
 			}
 		}
 		// the hanging lanterns, at all heights
-		for (int i = 0, made = 0; i < 300 && made < 18; i++) {
+		for (int i = 0, made = 0; i < 600 && made < 34; i++) {
 			double a = r.nextDouble() * TAU, d = Math.sqrt(r.nextDouble()) * wall(a) * 0.72;
 			int x = Mth.floor(C + Math.cos(a) * d), z = Mth.floor(C + Math.sin(a) * d), q = base + 20, len = 3 + r.nextInt(13);
 			if (!v.air(x, q, z)) {
@@ -1537,7 +1617,7 @@ public final class VillageBuilder {
 						continue;
 					}
 					double band = Math.sin(y * 0.9 + 3 * noise(x / 22.0, y / 22.0, z / 22.0)), patch = noise(x / 8.0 + 9, y / 8.0, z / 8.0);
-					v.set(x, y, z, st(r.nextInt(170) == 0 && y > base + 2 ? MoonVillageBlocks.MOON_CRYSTAL : band > 0.72 ? Blocks.SMOOTH_BASALT
+					v.set(x, y, z, st(r.nextInt(y < base + 14 ? 75 : 150) == 0 && y > base + 1 ? MoonVillageBlocks.MOON_CRYSTAL : band > 0.72 ? Blocks.SMOOTH_BASALT
 							: patch > 0.45 ? Blocks.TUFF : band < -0.8 ? Blocks.ANDESITE : SpaceBlocks.MOON_ROCK));
 				}
 			}
@@ -1562,7 +1642,7 @@ public final class VillageBuilder {
 			}
 		}
 		MoonfolkJob e = MoonfolkJob.ELDER, m = MoonfolkJob.MINER, k = MoonfolkJob.AIR_KEEPER, f = MoonfolkJob.FARMER, s = MoonfolkJob.SMITH, o = MoonfolkJob.FOLK;
-		MoonfolkJob[] jobs = { e, m, k, f, s, m, o, k, f, o, o, o, s, o, o };
+		MoonfolkJob[] jobs = { e, m, k, f, s, m, o, k, f, o, o, o, s, o, f, o, o, o };
 		int flip = r.nextInt(2);
 		for (int i = 0; i < jobs.length; i++) {
 			plan.people.add(new VillagePlan.Resident(jobs[i], (i * 7 / 4 + flip) % 2 == 0, i >= jobs.length - 2, r.nextInt(2), i == 0 || i > beds.size() ? -1 : beds.get(i - 1)));

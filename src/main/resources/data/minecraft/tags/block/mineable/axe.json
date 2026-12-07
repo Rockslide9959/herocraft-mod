@@ -5,6 +5,12 @@
     "projecthero:repair_bench",
     "projecthero:food_bank",
     "projecthero:parachute_crate",
-    "projecthero:oath_ballista"
+    "projecthero:oath_ballista",
+    "projecthero:moonwood_stem",
+    "projecthero:moonwood_planks",
+    "projecthero:moonwood_slab",
+    "projecthero:moonwood_stairs",
+    "projecthero:moonwood_fence",
+    "projecthero:rope_rail"
   ]
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "projecthero:block/moonglow_mushroom_1"
+  }
+}

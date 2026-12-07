@@ -25,7 +25,6 @@ public final class MoonfolkMod {
 		MoonfolkItems.initialize();
 		MoonfolkQuest.initialize();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
-			MawSearch.tick(server);
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				if ((p.tickCount & 7) == 0) {
 					MoonfolkQuest.tick(p);
@@ -35,7 +34,6 @@ public final class MoonfolkMod {
 	}
 
 	public static void clearSessionState() {
-		MawSearch.clear();
 		MoonfolkQuest.clearSessionState();
 	}
 }

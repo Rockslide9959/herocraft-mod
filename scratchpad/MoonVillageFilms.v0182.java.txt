@@ -1,0 +1,348 @@
+package com.projecthero.mod.client;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.projecthero.mod.client.MoonVillageHarness.Found;
+import com.projecthero.mod.client.MoonVillageHarness.Kit;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.moonfolk.MoonMaw;
+import com.projecthero.mod.space.moonfolk.MoonfolkEntity;
+import com.projecthero.mod.space.moonfolk.MoonfolkItems;
+import com.projecthero.mod.space.moonfolk.MoonfolkJob;
+import com.projecthero.mod.space.moonfolk.MoonfolkNet;
+import com.projecthero.mod.space.moonfolk.MoonfolkQuest;
+import com.projecthero.mod.space.village.MoonVillages;
+import com.projecthero.mod.space.village.VillageVolume;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the quest and walk runs. */
+final class MoonVillageFilms {
+	private static Found f;
+	private static volatile int elder;
+	private static volatile BlockPos maw;
+
+	static void plan(String mode, Found found) {
+		f = found;
+		Vec3 heart = f.at(f.b().heart);
+		Kit.later(() -> {
+			Kit.cam(heart.add(6, 6, 0), heart);
+			Kit.onServer(p -> p.teleportTo(p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.MOON), heart.x + 6, heart.y + 4, heart.z, 0, 0));
+		}, 500, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+		if (mode.equals("look")) {
+			for (int i = 0; i < 2; i++) {
+				spy("sleep" + i, MoonfolkEntity.SLEEP, null, i);
+				spy("miner" + i, MoonfolkEntity.WORK, MoonfolkJob.MINER, i);
+				spy("smith" + i, MoonfolkEntity.WORK, MoonfolkJob.SMITH, i);
+				spy("farmer" + i, MoonfolkEntity.WORK, MoonfolkJob.FARMER, i);
+			}
+		} else if (mode.equals("quest")) {
+			quest(heart);
+		} else {
+			walk();
+		}
+	}
+
+	private static void log(String s) {
+		MoonVillageHarness.log(s);
+	}
+
+	private static MoonfolkEntity find(ServerPlayer p, MoonfolkJob job) {
+		return p.serverLevel().getEntitiesOfClass(MoonfolkEntity.class, p.getBoundingBox().inflate(110), e -> e.job() == job && !e.child()).stream().findFirst().orElse(null);
+	}
+
+	/** Stand in front of one of them, talk, take a picture of the screen. */
+	private static void talk(String name, MoonfolkJob job, boolean keep) {
+		Kit.later(() -> Kit.onServer(p -> {
+			MoonfolkEntity e = find(p, job);
+			if (e == null) {
+				log("no " + job);
+				return;
+			}
+			if (job == MoonfolkJob.ELDER) {
+				elder = e.getId();
+			}
+			Vec3 at = e.position().add(Vec3.directionFromRotation(0, e.yBodyRot).scale(2.4)), head = e.getEyePosition();
+			Kit.cam(at.add(0, 1.62, 0), head);
+			p.teleportTo(at.x, at.y, at.z);
+		}), 25, null);
+		Kit.later(() -> Kit.photo(name + "_before"), 2, null);
+		Kit.later(() -> Kit.onServer(p -> {
+			MoonfolkEntity e = find(p, job);
+			if (e != null) {
+				p.teleportTo(e.getX() + 1.5, e.getY(), e.getZ());
+				log(name + " interact " + p.interactOn(e, InteractionHand.MAIN_HAND) + " at " + e.blockPosition() + " action " + e.action());
+			}
+		}), 14, null);
+		Kit.later(() -> Kit.photo(name), 2, null);
+		if (!keep) {
+			close();
+		}
+	}
+
+	/** Look at someone doing something, from the clearest side. */
+	private static void spy(String name, int action, MoonfolkJob job, int n) {
+		Kit.later(() -> Kit.onServer(p -> {
+			var l = p.serverLevel().getEntitiesOfClass(MoonfolkEntity.class, p.getBoundingBox().inflate(110), e -> e.action() == action && (job == null || e.job() == job));
+			if (l.size() <= n) {
+				log("nobody for " + name);
+				return;
+			}
+			MoonfolkEntity e = l.get(n);
+			Vec3 mid = e.position().add(0, 0.9, 0), best = mid;
+			for (int a = 0; a < 360; a += 15) {
+				Vec3 to = mid.add(Vec3.directionFromRotation(-22, a).scale(4.5));
+				Vec3 hit = p.level().clip(new net.minecraft.world.level.ClipContext(mid, to, net.minecraft.world.level.ClipContext.Block.VISUAL,
+						net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getLocation();
+				hit = hit.add(mid.subtract(hit).normalize().scale(0.35));
+				if (hit.distanceToSqr(mid) > best.distanceToSqr(mid)) {
+					best = hit;
+				}
+			}
+			Kit.cam(best, mid);
+			p.teleportTo(best.x, best.y - 1.62, best.z);
+			log(name + " " + e.job() + " at " + e.blockPosition() + " pose " + e.getPose());
+		}), 30, null);
+		Kit.later(() -> Kit.photo("look_" + name), 3, null);
+	}
+
+	private static void close() {
+		Kit.later(() -> {
+			if (Minecraft.getInstance().player.containerMenu != Minecraft.getInstance().player.inventoryMenu) {
+				Minecraft.getInstance().player.closeContainer();
+			}
+			Minecraft.getInstance().setScreen(null);
+		}, 4, null);
+	}
+
+	private static void state(MoonfolkQuest.State s) {
+		Kit.later(() -> Kit.onServer(p -> MoonfolkQuest.set(p, s)), 6, null);
+	}
+
+	private static void press(String name, int action) {
+		Kit.later(() -> ClientPlayNetworking.send(new MoonfolkNet.Action(elder, action)), 14, null);
+		Kit.later(() -> Kit.photo(name), 2, null);
+		Kit.later(() -> Kit.onServer(p -> log(name + " state " + MoonfolkQuest.state(p) + " horn " + p.getInventory().countItem(MoonfolkItems.BONE_HORN) + " compass "
+				+ p.getInventory().items.stream().filter(MoonfolkQuest::isMawCompass).count())), 3, null);
+	}
+
+	private static void quest(Vec3 heart) {
+		Kit.later(() -> Minecraft.getInstance().options.hideGui = false, 30, null);
+		Kit.later(() -> Kit.photo("q00_tracker"), 2, null);
+		Kit.later(() -> Kit.onServer(p -> {
+			var l = p.serverLevel().getEntitiesOfClass(MoonfolkEntity.class, p.getBoundingBox().inflate(110));
+			log("effects " + p.getActiveEffects());
+			log("moonfolk " + l.size() + " time " + p.serverLevel().getDayTime());
+			l.forEach(e -> log("  " + e.job() + " " + e.blockPosition() + " action " + e.action() + " child " + e.child()));
+			p.getInventory().add(new ItemStack(SpaceItems.HELIUM3_CRYSTAL, 64));
+		}), 10, null);
+		for (MoonfolkJob j : MoonfolkJob.values()) {
+			if (j == MoonfolkJob.MINER) {
+				talk("q01_miner", j, true);
+				Kit.later(() -> Minecraft.getInstance().getConnection().send(new ServerboundSelectTradePacket(2)), 8, null);
+				Kit.later(() -> {
+					var mc = Minecraft.getInstance();
+					mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, 2, 0, ClickType.PICKUP, mc.player);
+				}, 8, null);
+				Kit.later(() -> Kit.photo("q01_miner_bought"), 2, null);
+				Kit.later(() -> Kit.onServer(p -> log("after a trade " + MoonfolkQuest.state(p))), 2, null);
+				close();
+			} else {
+				talk("q01_" + j.name().toLowerCase(), j, false);
+			}
+		}
+		state(new MoonfolkQuest.State(4, 0, false, false, false));
+		talk("q02_elder_low", MoonfolkJob.ELDER, false);
+		Kit.later(() -> Kit.onServer(p -> p.getInventory().add(new ItemStack(SpaceItems.LURKER_CLAW))), 2, null);
+		state(new MoonfolkQuest.State(9, 0, false, false, false));
+		talk("q03_elder_asks", MoonfolkJob.ELDER, true);
+		press("q04_elder_one_given", MoonfolkNet.Action.HAND_OVER);
+		Kit.later(() -> Kit.onServer(p -> {
+			p.getInventory().add(new ItemStack(SpaceItems.ASTRONAUT_LOG));
+			p.getInventory().add(new ItemStack(SpaceItems.HOLLOW_MASK));
+		}), 12, null);
+		press("q05_elder_all_given", MoonfolkNet.Action.HAND_OVER);
+		close();
+		Kit.later(() -> {
+			Kit.cam(heart.add(8, 3, 2), heart);
+		}, 30, null);
+		Kit.later(() -> Kit.photo("q06_tracker_horn"), 2, null);
+		talk("q07_elder_after", MoonfolkJob.ELDER, false);
+		// the Maw
+		Kit.later(() -> Kit.onServer(p -> {
+			long t = System.nanoTime();
+			BlockPos at = MoonMaw.nearest(p.serverLevel(), p.blockPosition());
+			log("maw " + at + " ms " + (System.nanoTime() - t) / 1e6 + " from " + p.blockPosition());
+			if (at != null) {
+				p.serverLevel().getChunk(at);
+				BlockPos b = MoonMaw.bottom(p.serverLevel(), at);
+				log("bottom " + b);
+				maw = b == null ? at : b;
+				Kit.cam(Vec3.atBottomCenterOf(maw).add(0, 3, 0), Vec3.atBottomCenterOf(maw).add(14, 4, 2));
+				p.teleportTo(maw.getX() + 0.5, maw.getY() + 1.4, maw.getZ() + 0.5);
+			}
+		}), 400, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+		Kit.later(() -> Kit.photo("q08_maw"), 2, null);
+		Kit.later(() -> Kit.onServer(p -> {
+			for (int i = 0; i < 36; i++) {
+				if (p.getInventory().getItem(i).is(MoonfolkItems.BONE_HORN)) {
+					ItemStack s = p.getInventory().getItem(i);
+					p.getInventory().setItem(i, p.getMainHandItem());
+					p.setItemInHand(InteractionHand.MAIN_HAND, s);
+				}
+			}
+			log("horn use " + p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND).getResult());
+		}), 0, null);
+		for (int i = 0; i < 6; i++) {
+			int n = i;
+			Kit.later(() -> Kit.photo("q09_horn" + n), 18, null);
+		}
+		Kit.later(() -> Kit.onServer(p -> log("horns left " + p.getInventory().countItem(MoonfolkItems.BONE_HORN))), 2, null);
+		// the party
+		Kit.later(() -> {
+			Kit.onServer(p -> {
+				MoonVillages.bossBeaten(List.of(p));
+				p.teleportTo(heart.x + 7, heart.y + 4, heart.z + 3);
+			});
+			Kit.cam(heart.add(8, 4, 4), heart.add(0, 1, 0));
+		}, 60, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+		for (int i = 0; i < 24; i++) {
+			int n = i;
+			Kit.later(() -> Kit.photo(String.format("q10_party%02d", n)), 18, null);
+		}
+		talk("q11_smith_discount", MoonfolkJob.SMITH, false);
+		talk("q12_elder_beaten", MoonfolkJob.ELDER, false);
+		// night
+		Kit.later(() -> Kit.onServer(p -> log("state at the end " + MoonfolkQuest.state(p))), 2, null);
+	}
+
+	// ------------------------------------------------------------------ walking
+
+	private static List<BlockPos> path(BlockPos from, BlockPos to) {
+		VillageVolume v = f.b().v;
+		Map<BlockPos, BlockPos> back = new HashMap<>();
+		ArrayDeque<BlockPos> q = new ArrayDeque<>();
+		q.add(from);
+		back.put(from, from);
+		while (!q.isEmpty() && !back.containsKey(to)) {
+			BlockPos c = q.poll();
+			int h = v.stand(c.getX(), c.getY(), c.getZ());
+			for (int[] d : new int[][] { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } }) {
+				for (int dy = -1; dy <= 1; dy++) {
+					BlockPos n = c.offset(d[0], dy, d[1]);
+					int o = v.stand(n.getX(), n.getY(), n.getZ());
+					if (o != VillageVolume.NO && Math.abs(o - h) <= 1 && !back.containsKey(n)) {
+						back.put(n, c);
+						q.add(n);
+					}
+				}
+			}
+		}
+		List<BlockPos> out = new ArrayList<>();
+		for (BlockPos c = to; back.containsKey(c); c = back.get(c)) {
+			out.add(c);
+			if (c.equals(from)) {
+				break;
+			}
+		}
+		Collections.reverse(out);
+		return out;
+	}
+
+	private static List<BlockPos> way = List.of();
+	private static int at, ticks, frame, still, slow, jumps;
+	private static Vec3 last = Vec3.ZERO;
+
+	private static boolean step(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 me = mc.player.position();
+		// look a few cells ahead, so the corners of the grid are cut
+		for (int i = at; i < Math.min(way.size(), at + 5); i++) {
+			Vec3 t = f.at(way.get(i));
+			if (Math.abs(t.x - me.x) < (slow > 0 ? 0.3 : 0.9) && Math.abs(t.z - me.z) < (slow > 0 ? 0.3 : 0.9) && Math.abs(t.y - me.y) < 2) {
+				at = i + 1;
+			}
+		}
+		if (name.equals("wu")) {
+			slow = 30; // cell by cell, dead on the middle
+			still = 0;
+		}
+		boolean done = at >= way.size() || ticks++ > 2400;
+		mc.options.keyUp.setDown(!done);
+		if (done) {
+			log(name + " " + (at >= way.size() ? "arrived" : "STUCK at " + me + " of " + at + "/" + way.size()) + " after " + ticks + " ticks, jumps " + jumps + ", health " + mc.player.getHealth());
+			return true;
+		}
+		still = !name.equals("wu") && me.distanceToSqr(last) < 0.0004 ? still + 1 : 0;
+		last = me;
+		mc.options.keyJump.setDown(still > 4);
+		if (name.equals("wu") && ticks % 40 == 0) {
+			log("at " + at + " me " + me + " want " + t0() + " y " + f.b().v.stand(way.get(at).getX(), way.get(at).getY(), way.get(at).getZ()) / 2.0);
+		}
+		if (still == 5) {
+			jumps++;
+		}
+		if (still > 12) {
+			at = Math.max(0, at - 1);
+			slow = 30;
+		}
+		slow--;
+		Vec3 t = f.at(way.get(Math.min(way.size() - 1, slow > 0 ? at : at + 1))), see = f.at(way.get(Math.min(way.size() - 1, at + 7))).add(0, 1.4, 0).subtract(mc.player.getEyePosition());
+		float yaw = (float) Math.toDegrees(Math.atan2(-(t.x - me.x), t.z - me.z)), old = mc.player.getYRot();
+		mc.player.setYRot(old + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(yaw - old), slow > 0 ? -180 : -14, slow > 0 ? 180 : 14));
+		float pitch = (float) -Math.toDegrees(Math.atan2(see.y, see.horizontalDistance()));
+		mc.player.setXRot(mc.player.getXRot() + (pitch - mc.player.getXRot()) * 0.08f);
+		if (ticks % 2 == 0) {
+			Kit.photo(String.format("%s_%04d", name, frame++));
+		}
+		return false;
+	}
+
+	private static Vec3 t0() {
+		return f.at(way.get(Math.min(way.size() - 1, at)));
+	}
+
+	private static void go(String name, BlockPos from, BlockPos to) {
+		Kit.later(() -> {
+			way = path(from, to);
+			at = ticks = frame = 0;
+			log(name + " path " + way.size());
+		}, 1, () -> step(name));
+	}
+
+	private static void walk() {
+		Vec3 m = f.at(f.b().mouth);
+		Kit.later(() -> {
+			Minecraft.getInstance().options.hideGui = false;
+			Kit.cam(m.add(0, 1.62, 0), f.at(f.b().heart));
+			Kit.onServer(p -> {
+				p.teleportTo(m.x, m.y, m.z);
+				p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SpaceItems.SPACE_HELMET));
+				p.getInventory().add(new ItemStack(SpaceItems.OXYGEN_TANK));
+			});
+		}, 80, () -> Minecraft.getInstance().levelRenderer.hasRenderedAllSections());
+		Kit.later(() -> {
+			Kit.free();
+			Minecraft.getInstance().options.autoJump().set(false);
+			Kit.onServer(p -> p.setGameMode(GameType.SURVIVAL));
+		}, 20, null);
+		go("wd", f.b().mouth, f.b().start());
+		go("wu", f.b().start(), f.b().mouth);
+	}
+}

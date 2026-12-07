@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:moonwood_planks"
+    }
+  },
+  "result": {
+    "id": "projecthero:moonwood_stairs",
+    "count": 4
+  }
+}

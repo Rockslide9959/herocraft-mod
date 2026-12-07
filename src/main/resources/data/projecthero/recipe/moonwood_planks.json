@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "projecthero:moonwood_stem"
+    }
+  ],
+  "result": {
+    "id": "projecthero:moonwood_planks",
+    "count": 4
+  }
+}

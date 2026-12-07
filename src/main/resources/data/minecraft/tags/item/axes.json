@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "projecthero:kryptonite_axe"
+    "projecthero:kryptonite_axe",
+    "projecthero:crescent_axe"
   ]
 }

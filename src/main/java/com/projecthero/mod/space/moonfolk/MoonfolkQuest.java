@@ -161,8 +161,7 @@ public final class MoonfolkQuest {
 	private static MoonfolkNet.Info info(ServerPlayer p, int elder) {
 		State s = state(p);
 		return new MoonfolkNet.Info(elder, true, s.trust(), s.given(), carried(p), (s.horn() ? MoonfolkNet.Info.HORN : 0)
-				| (s.beaten() ? MoonfolkNet.Info.BEATEN : 0) | (lostHorn(p) ? MoonfolkNet.Info.LOST_HORN : 0)
-				| (MawSearch.running(p) ? MoonfolkNet.Info.SEARCHING : 0));
+				| (s.beaten() ? MoonfolkNet.Info.BEATEN : 0) | (lostHorn(p) ? MoonfolkNet.Info.LOST_HORN : 0));
 	}
 
 	/** Opens (or refreshes) the Elder's screen. */
@@ -212,22 +211,18 @@ public final class MoonfolkQuest {
 		p.getInventory().placeItemBackInInventory(s);
 	}
 
-	/** A compass to the nearest Maw; looking for it takes a moment and never holds up the server. */
+	/** A compass to the nearest Maw. Where the Maws are is worked out from the seed, so this is instant. */
 	private static void compass(ServerPlayer p) {
-		if (MawSearch.running(p)) {
+		BlockPos at = MoonMaw.nearest(p.serverLevel(), p.blockPosition());
+		if (at == null) {
+			p.sendSystemMessage(Component.translatable("message.projecthero.moonfolk.no_maw").withStyle(ChatFormatting.GRAY));
 			return;
 		}
-		MawSearch.start(p, MoonMaw.KEY, p.blockPosition(), (q, at) -> {
-			if (at == null) {
-				q.sendSystemMessage(Component.translatable("message.projecthero.moonfolk.no_maw").withStyle(ChatFormatting.GRAY));
-				return;
-			}
-			q.getInventory().clearOrCountMatchingItems(MoonfolkQuest::isMawCompass, -1, q.inventoryMenu.getCraftSlots()); // one each
-			give(q, mawCompass(at));
-			double dx = at.getX() - q.getX(), dz = at.getZ() - q.getZ();
-			q.sendSystemMessage(Component.translatable("message.projecthero.moonfolk.compass", Math.round(Math.sqrt(dx * dx + dz * dz) / 10) * 10)
-					.withStyle(ChatFormatting.AQUA));
-		});
+		p.getInventory().clearOrCountMatchingItems(MoonfolkQuest::isMawCompass, -1, p.inventoryMenu.getCraftSlots()); // one each
+		give(p, mawCompass(at));
+		double dx = at.getX() - p.getX(), dz = at.getZ() - p.getZ();
+		p.sendSystemMessage(Component.translatable("message.projecthero.moonfolk.compass", Math.round(Math.sqrt(dx * dx + dz * dz) / 10) * 10)
+				.withStyle(ChatFormatting.AQUA));
 	}
 
 	public static ItemStack mawCompass(BlockPos at) {
@@ -264,14 +259,24 @@ public final class MoonfolkQuest {
 		p.playNotifySound(MoonVillageSounds.FOLK_CHEER, SoundSource.NEUTRAL, 1f, 1f);
 		for (int i = 0; i < folk.size(); i++) {
 			MoonfolkEntity e = folk.get(i);
-			e.cheer(600);
+			e.cheer(900);
 			if (i < 8) {
-				ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-				rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(new FireworkExplosion(i % 2 == 0 ? FireworkExplosion.Shape.LARGE_BALL
-						: FireworkExplosion.Shape.BURST, IntList.of(0x7CF0FF, 0xFFD27A), IntList.of(0xF2F6FF), true, true))));
-				level.addFreshEntity(new FireworkRocketEntity(level, e.getX(), e.getY() + 2.4, e.getZ(), rocket));
+				rocket(level, e, i);
 			}
 		}
+	}
+
+	/** A harmless little rocket from someone's hand, if there is a high roof over them. */
+	static void rocket(ServerLevel level, MoonfolkEntity e, int i) {
+		for (int y = 3; y < 15; y++) {
+			if (!level.getBlockState(e.blockPosition().above(y)).isAir()) {
+				return;
+			}
+		}
+		ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+		rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(new FireworkExplosion(i % 2 == 0 ? FireworkExplosion.Shape.LARGE_BALL
+				: FireworkExplosion.Shape.BURST, IntList.of(0x7CF0FF, 0xFFD27A), IntList.of(0xF2F6FF), true, true))));
+		level.addFreshEntity(new FireworkRocketEntity(level, e.getX(), e.getY() + 2.4, e.getZ(), rocket));
 	}
 
 	// ------------------------------------------------------------------ the tracker

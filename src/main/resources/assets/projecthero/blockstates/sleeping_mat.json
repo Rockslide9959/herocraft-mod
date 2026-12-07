@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,head=false": {
+      "model": "projecthero:block/sleeping_mat",
+      "y": 0
+    },
+    "facing=north,head=true": {
+      "model": "projecthero:block/sleeping_mat_head",
+      "y": 0
+    },
+    "facing=east,head=false": {
+      "model": "projecthero:block/sleeping_mat",
+      "y": 90
+    },
+    "facing=east,head=true": {
+      "model": "projecthero:block/sleeping_mat_head",
+      "y": 90
+    },
+    "facing=south,head=false": {
+      "model": "projecthero:block/sleeping_mat",
+      "y": 180
+    },
+    "facing=south,head=true": {
+      "model": "projecthero:block/sleeping_mat_head",
+      "y": 180
+    },
+    "facing=west,head=false": {
+      "model": "projecthero:block/sleeping_mat",
+      "y": 270
+    },
+    "facing=west,head=true": {
+      "model": "projecthero:block/sleeping_mat_head",
+      "y": 270
+    }
+  }
+}
