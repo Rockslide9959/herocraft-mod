@@ -1,0 +1,1 @@
+rewind_source.mp3: the user's Mandom rewind sound (2026-12-08, their Downloads/jojo-unofficial-mandom-sfx.mp3). Shipped trimmed as sounds/stand/mandom/rewind.ogg.

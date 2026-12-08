@@ -3625,8 +3625,7 @@
     "subtitle": "subtitles.projecthero.stand.mandom.rewind",
     "sounds": [
       {
-        "name": "minecraft:block.beacon.activate",
-        "type": "event"
+        "name": "projecthero:stand/mandom/rewind"
       }
     ]
   },

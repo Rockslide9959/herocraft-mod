@@ -137,6 +137,11 @@ public final class WorldRewind {
 			this.mobs = mobs;
 		}
 
+		/** Is that player one of the squadmates this checkpoint moves back with its owner? */
+		public boolean moves(UUID player) {
+			return mates.stream().anyMatch(s -> s.id().equals(player));
+		}
+
 		public int blockCount() {
 			return blockCount;
 		}
