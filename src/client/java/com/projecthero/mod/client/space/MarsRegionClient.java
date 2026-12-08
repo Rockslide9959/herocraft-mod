@@ -219,11 +219,11 @@ public final class MarsRegionClient {
 			if (cam.distanceToSqr(q.x, q.y, q.z) > 40 * 40 || !sand(level, under)) {
 				continue;
 			}
-			int alpha = (int) (190 * Mth.clamp((PRINT_LIFE - (t - q.born)) / (float) PRINT_LIFE * 1.4f, 0f, 1f));
+			int alpha = (int) (245 * Mth.clamp((PRINT_LIFE - (t - q.born)) / (float) PRINT_LIFE * 1.4f, 0f, 1f));
 			int light = LevelRenderer.getLightColor(level, under.above());
 			ps.pushPose();
 			ps.translate(q.x - cam.x, q.y - cam.y, q.z - cam.z);
-			float c = Mth.cos(q.yaw), s = Mth.sin(q.yaw), l = 0.21f, w = q.left ? -0.11f : 0.11f;
+			float c = Mth.cos(q.yaw), s = Mth.sin(q.yaw), l = 0.28f, w = q.left ? -0.15f : 0.15f;
 			for (float[] v : new float[][] { { -l, -w, 0, 0 }, { -l, w, 0, 1 }, { l, w, 1, 1 }, { l, -w, 1, 0 } }) {
 				vc.addVertex(ps.last(), v[0] * c - v[1] * s, 0, v[0] * s + v[1] * c).setColor(255, 255, 255, alpha).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
 						.setNormal(ps.last(), 0, 1, 0);

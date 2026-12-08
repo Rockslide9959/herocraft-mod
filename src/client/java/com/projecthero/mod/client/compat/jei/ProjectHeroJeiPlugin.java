@@ -119,6 +119,21 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.refined_super_soldier_serum"));
 	}
 
+	/** v0.18.2: the Dormant X-Gene, a special recipe like the Super Soldier Serum above. */
+	private static void xGene(IRecipeRegistration registration) {
+		net.minecraft.core.NonNullList<net.minecraft.world.item.crafting.Ingredient> in = net.minecraft.core.NonNullList.create();
+		for (java.util.List<ItemStack> slot : com.projecthero.mod.mutant.XGeneRecipe.displayIngredients()) {
+			in.add(net.minecraft.world.item.crafting.Ingredient.of(slot.stream()));
+		}
+		ItemStack dormant = new ItemStack(com.projecthero.mod.mutant.XGene.DORMANT);
+		registration.addRecipes(mezz.jei.api.constants.RecipeTypes.CRAFTING, java.util.List.of(
+				new net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>(ProjectHeroMod.id("jei/dormant_x_gene"),
+						new net.minecraft.world.item.crafting.ShapelessRecipe("", net.minecraft.world.item.crafting.CraftingBookCategory.MISC, dormant, in))));
+		registration.addItemStackInfo(dormant, net.minecraft.network.chat.Component.translatable("projecthero.jei.dormant_x_gene"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.mutant.XGene.AWAKENED),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.awakened_x_gene"));
+	}
+
 	/** v0.17.5: JEI info pages for Power Armour -- the frames, platings, board, cores, charger and every module. */
 	private static void powerArmourInfo(IRecipeRegistration registration) {
 		for (com.projecthero.mod.powerarmour.ArmourTier t : com.projecthero.mod.powerarmour.ArmourTier.values()) {
@@ -190,8 +205,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup2"));
 		// v0.18.2: Wolverine -- bone claws first, then the chamber
-		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.item.WolverineItems.BONE_CLAW_SERUM),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.bone_claw_serum"));
+		xGene(registration);
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.item.WolverineItems.ADAMANTIUM_SERUM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),

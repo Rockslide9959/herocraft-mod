@@ -19,7 +19,7 @@ About 1484 ability names in all. The number after each name is how many abilitie
 - **Super Soldier** (11): Combo Strike, Uppercut Launcher, Flying Kick, Judo Takedown, Leaping Slam, Super Soldier Onslaught, Tactical Roll, High Leap, Battle Cry, Tactical Focus, Shield Throw
 - **Kryptonian** (12): Kryptonian Punch, Thunderclap, Heat Vision, Ground Pound, Freeze Breath, SOLAR FLARE, Super Dash, Sky Launch, Super-Speed Barrage, Meteor Strike, X-Ray Vision, Pick Up
 - **Nova** (12): Nova Blast, Nova Bolt Volley, Gravimetric Pulse, Gravity Slam, Force Field, NOVA OVERLOAD, Comet Dash, Orbital Launch, Gravity Well, Gravity Lock, Worldmind Scan, Nova Force Transfer
-- **Falcon** (14): Jet Flight, Jet Burn, Afterburner, Barrel Roll, Wrist Guns, Micro-Missile Volley, Wing Slash, Wing Shield, Redwing Strike, Redwing Bombing Run, Tactical Goggles, Lift & Carry, Dive Bomb, Talon Drop
+- **Falcon** (13): Jet Flight, Afterburner, Barrel Roll, Wrist Guns, Micro-Missile Volley, Wing Slash, Wing Shield, Redwing Strike, Redwing Bombing Run, Tactical Goggles, Lift & Carry, Dive Bomb, Talon Drop
 - **Ghost Rider** (11): Hellfire Blast, Hellfire Wave, Chain Whip, Chain Spin, Hell Cycle, Judgement Mark, Penance Stare, Hellfire Rush, Hellfire Eruption, Soul Shield, Rider's Wrath
 - **Cyborg** (13): Sonic Cannon, Sonic Burst, Hydraulic Punch, Arm Saw, Jet Dash, Grapple Claw, Missile Barrage, Scan, Circuit Link, Boom Tube, Defense Matrix, Self-Repair, Jet Flight
 - **Blue Beetle** (12): Plasma Blaster, Mega Cannon, Scarab Hammer, Scarab Grab, Scarab Swarm, Bubble Prison, Plasma Spikes, Shield Pulse, Energy Shield, Camouflage, Energy Blade, Khaji-Da Unleashed

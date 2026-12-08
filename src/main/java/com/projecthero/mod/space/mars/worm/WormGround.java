@@ -20,6 +20,15 @@ public final class WormGround {
 		return level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
 	}
 
+	/** The lowest ground within 4 blocks: what hides something thick on the side of a dune. */
+	public static int low(Level level, double x, double z) {
+		int y = top(level, x, z);
+		for (int i = 0; i < 8; i++) {
+			y = Math.min(y, top(level, x + Math.cos(i * Math.PI / 4) * 4, z + Math.sin(i * Math.PI / 4) * 4));
+		}
+		return y;
+	}
+
 	public static boolean sand(BlockState s) {
 		return s.is(SpaceBlocks.CRIMSON_SAND) || s.is(SpaceBlocks.MARTIAN_SAND);
 	}
