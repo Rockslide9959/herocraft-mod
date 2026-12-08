@@ -150,7 +150,7 @@ public final class RocketClient {
 		if (up < 22) { // the blast hits the ground and rolls outward
 			BlockState under = mc.level.getBlockState(BlockPos.containing(ground.x, ground.y - 0.6, ground.z));
 			BlockState top = mc.level.getBlockState(BlockPos.containing(ground.x + 3, ground.y + 0.1, ground.z));
-			int dirt = top.is(BlockTags.SNOW) ? 0xF4F8FF : under.isAir() || under.is(Rockets.LAUNCH_PAD) ? 0xB0A89C : under.is(BlockTags.DIRT) ? 0xA58A68 : under.getMapColor(mc.level, BlockPos.containing(ground)).col;
+			int dirt = top.is(BlockTags.SNOW) || mc.level.dimension() == SpaceDimensions.ICY_MOON ? 0xF4F8FF : under.isAir() || under.is(Rockets.LAUNCH_PAD) ? 0xB0A89C : under.is(BlockTags.DIRT) ? 0xA58A68 : under.getMapColor(mc.level, BlockPos.containing(ground)).col;
 			dirt = (dirt >> 1 & 0x7F7F7F) + (dirt >> 2 & 0x3F3F3F) + 0x383838; // dust is paler than its ground
 			float near = (float) (1 - up / 22);
 			int n = (int) (14 * thrust * near) + 2;
