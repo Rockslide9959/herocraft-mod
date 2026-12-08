@@ -81,20 +81,20 @@ public final class MarsFinds {
 					continue;
 				}
 				RandomSource r = RandomSource.create(s.seed);
-				find(s.kind).build(new MarsCanvas(t, s.x, s.y, s.z, Rotation.getRandom(r), sink), r);
+				Rotation turn = Rotation.getRandom(r);
+				if (s.kind == Kind.CHAINS) {
+					// the drag marks (+Z) lead towards the nearest city
+					MarsMap.Spot c = t.mars().map().nearestCity(s.x, s.z);
+					turn = out(Direction.getNearest(c.x() - s.x, 0, c.z() - s.z));
+				}
+				find(s.kind).build(new MarsCanvas(t, s.x, s.y, s.z, turn, sink), r);
 			}
 		}
 		MarsMap map = t.mars().map();
 		for (long k = MarsMap.cell(x0) - 1; k <= MarsMap.cell(x1) + 1; k++) {
 			for (MarsMap.Entrance e : map.entrances(k)) {
 				if (e.x() > x0 - 60 && e.x() < x1 + 60 && e.z() > z0 - 60 && e.z() < z1 + 60) {
-					Rotation turn = switch (e.facing()) {
-						case SOUTH -> Rotation.NONE;
-						case WEST -> Rotation.CLOCKWISE_90;
-						case NORTH -> Rotation.CLOCKWISE_180;
-						default -> Rotation.COUNTERCLOCKWISE_90;
-					};
-					door(new MarsCanvas(t, e.x(), e.y(), e.z(), turn, sink), RandomSource.create(e.x() * 31L + e.z()));
+					door(new MarsCanvas(t, e.x(), e.y(), e.z(), out(e.facing()), sink), RandomSource.create(e.x() * 31L + e.z()));
 				}
 			}
 			for (MarsMap.Shaft s : map.shafts(k)) {
@@ -103,6 +103,16 @@ public final class MarsFinds {
 				}
 			}
 		}
+	}
+
+	/** Turns a drawing's +Z to {@code d}. */
+	private static Rotation out(Direction d) {
+		return switch (d) {
+			case WEST -> Rotation.CLOCKWISE_90;
+			case NORTH -> Rotation.CLOCKWISE_180;
+			case EAST -> Rotation.COUNTERCLOCKWISE_90;
+			default -> Rotation.NONE;
+		};
 	}
 
 	private static Find find(Kind kind) {
@@ -298,7 +308,7 @@ public final class MarsFinds {
 
 	/**
 	 * An old gate, drawn looking out along +Z. The doorway is x -3..3, y 1..9 at z 0, walled up with polished rock. Behind it is a hall that
-	 * the Martians brought down when they left: the cities' real ways in are mars/city's.
+	 * the Martians brought down. Where the city below has a gate, mars/city draws its seal and passage over this.
 	 */
 	private static void door(MarsCanvas c, RandomSource r) {
 		gateHall(c, r);
