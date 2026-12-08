@@ -5,6 +5,7 @@
 	"mixins": [
 		"BifrostFlightKickMixin",
 		"MarsDeepUpgradeMixin",
+		"WormNoiseMixin",
 		"WolverineArmourPierceMixin",
 		"SpaceGravityMixin",
 		"SpaceZeroGMixin",
