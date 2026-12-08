@@ -258,7 +258,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 							}
 							int x = cx * 16 + 8, z = cz * 16 + 8;
 							mars.getChunk(x >> 4, z >> 4);
-							for (int y = -2; y > -58; y--) {
+							for (int y = -42; y > -60; y--) {
 								BlockPos b = new BlockPos(x, y, z);
 								boolean open = !mars.getBlockState(b.below()).isAir() && mars.getFluidState(b.below()).isEmpty();
 								for (int h = 0; h < 5 && open; h++) {
@@ -329,6 +329,8 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 			say("=== " + m);
 			switch (m) {
 				case "kidnap", "third", "group" -> {
+					cmd("marstrials free " + MC.player.getGameProfile().getName());
+					sleep(60);
 					toMars();
 					if (m.equals("group")) {
 						for (int i = 0; i < 3; i++) {
@@ -350,6 +352,9 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 				}
 				case "stills" -> stills();
 				case "lift" -> {
+					if (team() != null && team().phase == TrialTeam.Phase.FIGHT) {
+						cmd("marstrials lose " + MC.player.getGameProfile().getName());
+					}
 					toPrison();
 					server(p -> p.teleportTo(p.serverLevel(), TrialsPlan.originX(team().slot) + 0.5, TrialsPlan.PRISON, TrialsPlan.LIFT_Z + 0.5, 180, -20));
 					film("lift");
@@ -398,7 +403,11 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 					filming = null;
 					server(p -> check("on the surface " + p.position() + " collar off " + TrialsGuard.state(p), p.level().dimension() == SpaceDimensions.MARS && TrialsGuard.state(p) == 0));
 				}
-				case "chaos" -> chaos();
+				case "chaos" -> {
+					cmd("marstrials free " + MC.player.getGameProfile().getName());
+					sleep(60);
+					chaos();
+				}
 				default -> say("unknown mode " + m);
 			}
 		}
