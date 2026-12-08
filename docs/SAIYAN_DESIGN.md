@@ -76,12 +76,12 @@ Films: `sh scratchpad/v0182/saiyan_forms/film.sh`, in `docs/screenshots/v0.18.2/
 
 ## Flight speeds (user, 2026-12-08)
 
-Blocks a second, final: walking bonuses don't stack. Cruise is 15 in every form. User's benchmarks: Base 34 / 47, Blue 40 / 55.
+Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form. The numbers live in `flight/FlightSpeeds` (`FLIGHT_SPEEDS.md`).
 
-| | Base | Kaioken I / II / III | SSJ | Full | SSJ2 | SSJ3 | SSJ4 | God | Blue, -Sign- | Blue Kaioken | Mastered |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Sprint | 34 | 35 / 36 / 37 | 36 | 37 | 38 | 38 | 39 | 39 | 40 | 41 | 42 |
-| Boost | 47 | 48 / 49 / 50 | 50 | 51 | 52 | 53 | 53 | 54 | 55 | 56 | 57 |
+| | Base | Kaioken I / II / III | SSJ | Full | SSJ2 | SSJ3 | SSJ4 | God | -Sign- | Blue | Blue Kaioken | Mastered |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sprint | 45 | 47 / 49 / 51 | 49 | 50 | 53 | 56 | 59 | 62 | 63 | 65 | 68 | 70 |
+| Boost | 65 | 68 / 71 / 74 | 71 | 74 | 78 | 84 | 89 | 94 | 96 | 100 | 105 | 110 |
 
 **Boost**: press sprint twice while sprint-flying (toggle-sprint too). It lasts until sprinting or flight stops.
 

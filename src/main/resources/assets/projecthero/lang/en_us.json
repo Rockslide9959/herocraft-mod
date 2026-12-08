@@ -14938,6 +14938,7 @@
   "projecthero.sentry.ability.shadow_meld": "Shadow Meld",
   "projecthero.sentry.ability.shadow_meld.desc": "Shift+V: sink into the shadows for 6 s. You turn invisible and fast, and every mob hunting you within 32 blocks loses you. Using a Void attack brings you out. +0.6 Void, 30 s cooldown.",
   "hud.projecthero.sentry.boost": "Boost",
+  "hud.projecthero.sentry.x_ground": "Sonic Boom (on the ground)",
   "hud.projecthero.sentry.sense": "Sense",
   "hud.projecthero.sentry.shroud": "Shroud",
   "hud.projecthero.sentry.meld": "Meld",
