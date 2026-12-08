@@ -147,7 +147,7 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		grown(helper, false, p -> {
 			helper.assertTrue(APE.stomp(p), "R");
 			helper.assertFalse(APE.groundPound(p), "one move at a time");
-		}, 10, p -> near(helper, z, 15f));
+		}, 11, p -> near(helper, z, 15f));
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)

@@ -31,9 +31,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
@@ -131,15 +128,15 @@ public final class ApeClient {
 		int rgb = SaiyanApe.blastRgb(s.golden());
 		boolean own = ApeRenderer.firstPerson(p);
 		Vec3 look = p.getViewVector(partial);
-		Vec3 from = SaiyanApe.mouth(p, partial);
+		Vec3 from = SaiyanApe.mouth(p, partial, s.move() == SaiyanApe.MOVE_FIRE);
 		if (own) {
-			from = from.add(look.scale(1.2)).add(0, -0.9, 0); // below the eye, or it fills the view
+			from = p.getEyePosition(partial).add(look.scale(2.6)).add(0, -1.5, 0); // below the eye, or it fills the view
 		}
 		if (s.move() == SaiyanApe.MOVE_CHARGE) {
 			float charge = Mth.clamp(age / ApeConfig.BLAST_FULL_CHARGE, 0f, 1f);
 			float rad = (0.15f + 0.6f * charge) * (0.92f + 0.08f * Mth.sin(t * 2.6f)) * (own ? 0.6f : 1f);
 			sphere(pose, cam, buffers, false, from, rad * 0.5f, 0xFFFFFF, 1f);
-			sphere(pose, cam, buffers, true, from, rad, rgb, 0.65f);
+			sphere(pose, cam, buffers, false, from, rad, rgb, 0.5f);
 			sphere(pose, cam, buffers, true, from, rad * 1.8f, rgb, 0.18f);
 			if (p.getRandom().nextFloat() < 0.5f) { // motes drawn into the mouth
 				Vec3 off = new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian(), p.getRandom().nextGaussian()).normalize().scale(2.2);
@@ -147,16 +144,14 @@ public final class ApeClient {
 			}
 			return;
 		}
-		Vec3 far = p.getEyePosition(partial).add(look.scale(ApeConfig.BLAST_RANGE));
-		BlockHitResult wall = p.level().clip(new ClipContext(p.getEyePosition(partial), far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		Vec3 d = (wall.getType() == HitResult.Type.MISS ? far : wall.getLocation()).subtract(from);
+		Vec3 d = SaiyanApe.blastEnd(p, partial).getLocation().subtract(from);
 		float len = (float) d.length();
 		float fade = Mth.clamp((ApeConfig.BLAST_TICKS - age) / 5f, 0f, 1f);
 		if (len < 0.05f || fade <= 0f) {
 			return;
 		}
 		float grow = Mth.clamp(age / 3f, 0f, 1f);
-		float width = (1.6f + 0.9f * s.charge()) * fade * (own ? 0.55f : 1f);
+		float width = (1.2f + 0.6f * s.charge()) * fade * (own ? 0.55f : 1f);
 		float pulse = 1f + 0.08f * Mth.sin(t * 3.1f);
 		Vector3f dir = new Vector3f((float) d.x, (float) d.y, (float) d.z).normalize();
 		Vector3f a = new Vector3f(dir).cross(Math.abs(dir.y) > 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0)).normalize();
@@ -167,8 +162,9 @@ public final class ApeClient {
 		float reach = len * grow;
 		// narrow at the teeth, opening out
 		tube(buffer(buffers, false), m, dir, a, b, reach, 0.12f * width * pulse, 0.26f * width * pulse, 12, 0xFFFFFF, 1f);
-		tube(buffer(buffers, true), m, dir, a, b, reach, 0.25f * width * pulse, 0.48f * width * pulse, 14, rgb, 0.75f);
-		tube(buffer(buffers, true), m, dir, a, b, reach, 0.42f * width, 0.85f * width, 16, rgb, 0.22f);
+		// a solid coat of colour (pure glow washes out to white against the day sky), then the glow
+		tube(buffer(buffers, false), m, dir, a, b, reach, 0.22f * width * pulse, 0.5f * width * pulse, 14, rgb, 0.5f);
+		tube(buffer(buffers, true), m, dir, a, b, reach, 0.35f * width, 0.8f * width, 16, rgb, 0.16f);
 		for (int k = 0; k < 3; k++) {
 			helix(buffer(buffers, true), m, dir, a, b, reach, 0.6f * width, -t * 0.9f + k * Mth.TWO_PI / 3f, 0.09f);
 		}
@@ -176,9 +172,10 @@ public final class ApeClient {
 		Vec3 end = from.add(d.scale(grow));
 		float boil = 0.85f + 0.15f * Mth.sin(t * 4.7f);
 		sphere(pose, cam, buffers, false, end, 0.6f * width * boil, 0xFFFFFF, 1f);
-		sphere(pose, cam, buffers, true, end, 1.4f * width * boil, rgb, 0.45f);
+		sphere(pose, cam, buffers, false, end, 1.0f * width * boil, rgb, 0.45f);
+		sphere(pose, cam, buffers, true, end, 1.5f * width * boil, rgb, 0.2f);
 		if (!own) {
-			sphere(pose, cam, buffers, true, from, 0.5f * width, rgb, 0.6f);
+			sphere(pose, cam, buffers, true, from, 0.4f * width, rgb, 0.3f);
 		}
 	}
 

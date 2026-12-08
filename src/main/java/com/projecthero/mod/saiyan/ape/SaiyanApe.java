@@ -174,18 +174,27 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 	/** How long a move owns the body, or 0 for one that ends on its own terms. */
 	public static int moveTicks(int move) {
 		return switch (move) {
-			case MOVE_STOMP_RIGHT, MOVE_STOMP_LEFT, MOVE_LAND -> 14;
-			case MOVE_STOMP_BOTH -> 22;
-			case MOVE_POUND -> 32;
-			case MOVE_CHEST -> 46;
+			case MOVE_STOMP_RIGHT, MOVE_STOMP_LEFT, MOVE_LAND -> 16;
+			case MOVE_STOMP_BOTH -> 24;
+			case MOVE_POUND -> 34;
+			case MOVE_CHEST -> 48;
 			default -> 0;
 		};
 	}
 
-	/** Where the Mouth Blast leaves him. */
-	public static Vec3 mouth(Player player, float partial) {
+	/** Where the Mouth Blast leaves him: firing, he leans low and forward. */
+	public static Vec3 mouth(Player player, float partial, boolean firing) {
 		double size = player.getScale() / (1.0 + ApeConfig.SCALE_BONUS);
-		return player.getPosition(partial).add(0, player.getEyeHeight() - 0.35 * size, 0).add(player.getViewVector(partial).scale(1.9 * size));
+		Vec3 ahead = Vec3.directionFromRotation(0f, player.getViewYRot(partial));
+		return player.getPosition(partial).add(0, player.getEyeHeight() - (firing ? 1.6 : 0.05) * size, 0).add(ahead.scale((firing ? 1.7 : 0.3) * size))
+				.add(player.getViewVector(partial).scale(1.5 * size));
+	}
+
+	/** Where the beam ends: on the block under his crosshair, or {@link ApeConfig#BLAST_RANGE} out. */
+	public static BlockHitResult blastEnd(Player player, float partial) {
+		Vec3 eye = player.getEyePosition(partial);
+		return player.level().clip(new ClipContext(eye, eye.add(player.getViewVector(partial).scale(ApeConfig.BLAST_RANGE)),
+				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 	}
 
 	public static int blastRgb(boolean golden) {
@@ -710,17 +719,21 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 
 	private static void tickFire(Run r, ApeState s, long age) {
 		ServerPlayer p = r.player;
-		Vec3 from = mouth(p, 1f);
-		Vec3 look = p.getLookAngle();
+		Vec3 from = mouth(p, 1f, true);
+		BlockHitResult wall = blastEnd(p, 1f);
+		Vec3 end = wall.getLocation();
+		if (end.distanceToSqr(p.getEyePosition()) < 16.0) {
+			from = p.getEyePosition(); // point blank: never from the far side of a wall
+		}
 		boolean clash = BeamClash.locked(p);
 		if (!clash && age >= ApeConfig.BLAST_TICKS) {
 			if (s.golden()) {
-				goldBoom(p, s, end(p, from, look).getLocation());
+				goldBoom(p, s, end);
 			}
 			start(p, MOVE_NONE, 0f);
 			return;
 		}
-		BeamClash.report(p, from, look, ApeConfig.BLAST_RANGE, (s.golden() ? 1.8f : 1.5f) + 0.5f * s.charge(), blastRgb(s.golden()));
+		BeamClash.report(p, from, end.distanceToSqr(from) < 1.0 ? p.getLookAngle() : end.subtract(from), ApeConfig.BLAST_RANGE, (s.golden() ? 1.8f : 1.5f) + 0.5f * s.charge(), blastRgb(s.golden()));
 		if (clash) { // the clash owns the beam: its clock stands still
 			p.setAttached(STATE, s.withMove(MOVE_FIRE, s.moveAt() + 1, s.charge()));
 			return;
@@ -728,8 +741,6 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		if (age % ApeConfig.BLAST_PULSE_EVERY != 1) {
 			return;
 		}
-		BlockHitResult wall = end(p, from, look);
-		Vec3 end = wall.getLocation();
 		boolean met = wall.getType() != HitResult.Type.MISS;
 		Set<LivingEntity> hit = new HashSet<>();
 		for (LivingEntity e : HeroTargets.harmable(p.level(), p, new AABB(from, end).inflate(ApeConfig.BLAST_WIDTH + 1.5))) {
@@ -753,13 +764,6 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 				TitanCombat.breakWeakBlocks(level, new AABB(end, end).inflate(1.5), 40);
 			}
 		}
-	}
-
-	/** Where the beam stops: traced from the eye first, so a wall between the eye and the muzzle stops it too. */
-	private static BlockHitResult end(Player p, Vec3 from, Vec3 look) {
-		BlockHitResult near = p.level().clip(new ClipContext(p.getEyePosition(), from, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		return near.getType() != HitResult.Type.MISS ? near : p.level().clip(new ClipContext(from, from.add(look.scale(ApeConfig.BLAST_RANGE)),
-				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 	}
 
 	/** The golden blast goes up where it ends. */

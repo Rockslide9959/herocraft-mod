@@ -11,6 +11,7 @@ import com.projecthero.mod.saiyan.ape.SaiyanApe;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -79,12 +80,17 @@ public class ApeRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer,
 		this.scaleWidth = FIT * smooth;
 		this.scaleHeight = FIT * smooth;
 		try {
-			render(player, yaw, partial, pose, buffers, light);
+			render(player, yaw, partial, pose, buffers, glow(s, light));
 		} finally {
 			this.ghost = false;
 			this.scaleWidth = FIT;
 			this.scaleHeight = FIT;
 		}
+	}
+
+	/** Golden fur lights itself. */
+	private static int glow(ApeState s, int light) {
+		return s.golden() ? LightTexture.pack(Math.max(LightTexture.block(light), 13), LightTexture.sky(light)) : light;
 	}
 
 	@Override
@@ -116,6 +122,7 @@ public class ApeRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer,
 
 	public void renderArms(LocalPlayer player, ApeState s, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		this.ape.golden = s.golden();
+		light = glow(s, light);
 		float age = player.level().getGameTime() + partial - s.moveAt();
 		float walk = Mth.lerp(partial, player.walkDistO, player.walkDist) * 1.6f;
 		float sway = Math.min(1f, player.walkAnimation.speed(partial));

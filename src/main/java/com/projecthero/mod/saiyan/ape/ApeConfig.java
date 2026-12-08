@@ -21,16 +21,17 @@ public final class ApeConfig {
 	public static final double STEP = 1.4;
 	public static final double REACH = 3.5;
 
-	public static final int STOMP_IMPACT = 6;
+	// impacts are 2 ticks after the clip's own: one to reach the client, one to blend in
+	public static final int STOMP_IMPACT = 8;
 	/** The next stomp may start this many ticks into a light one. */
-	public static final int STOMP_CHAIN_AT = 10;
-	public static final int STOMP_BOTH_IMPACT = 10;
+	public static final int STOMP_CHAIN_AT = 12;
+	public static final int STOMP_BOTH_IMPACT = 12;
 	public static final int STOMP_COMBO_WINDOW = 30;
 	public static final float[] STOMP = { 10f, 20f };
 	public static final double STOMP_RADIUS = 3.5;
 	public static final double STOMP_BOTH_RADIUS = 5.0;
 
-	public static final int POUND_IMPACT = 16;
+	public static final int POUND_IMPACT = 18;
 	public static final float[] POUND = { 16f, 32f };
 	public static final double POUND_RADIUS = 9.0;
 
@@ -38,10 +39,10 @@ public final class ApeConfig {
 	public static final double LEAP_RADIUS = 4.5;
 	public static final int LEAP_MAX = 100;
 
-	public static final int BEAT_FROM = 10;
+	public static final int BEAT_FROM = 12;
 	public static final int BEAT_EVERY = 4;
 	public static final int BEATS = 5;
-	public static final int BELLOW_AT = 30;
+	public static final int BELLOW_AT = 32;
 	public static final double BELLOW_RADIUS = 12.0;
 	public static final int BELLOW_TICKS = 60;
 

@@ -71,6 +71,7 @@ public final class ApeAnimatable implements GeoReplacedEntity {
 		ApeState s = SaiyanApe.state(player);
 		AnimationController<ApeAnimatable> c = state.getController();
 		c.setAnimationSpeed(1.0);
+		c.transitionLength(3);
 		if (s == null) {
 			return state.setAndContinue(IDLE);
 		}
@@ -78,6 +79,7 @@ public final class ApeAnimatable implements GeoReplacedEntity {
 			return play(state, player, REVERT, s.exitAt());
 		}
 		if (SaiyanApe.growing(player)) {
+			c.transitionLength(0); // nobody sees the start of it: no blend, so the surges are on time
 			return play(state, player, TRANSFORM, s.since());
 		}
 		RawAnimation move = switch (s.move()) {
@@ -91,6 +93,7 @@ public final class ApeAnimatable implements GeoReplacedEntity {
 			default -> null;
 		};
 		if (move != null) {
+			c.transitionLength(1); // a blow lands when the server says so
 			return play(state, player, move, s.moveAt());
 		}
 		if (s.move() == SaiyanApe.MOVE_FIRE) {
