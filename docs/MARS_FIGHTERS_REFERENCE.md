@@ -25,14 +25,17 @@ On top of the arena's (10% easier per loss, more or tougher enemies per player, 
 |---|---|---|---|---|
 | 1 | Dust Hound | 22 | 5 | circles, then lunges; they take turns |
 | 2 | Recruit / Guard | 34 / 60 | 6 / 8 | shield wall takes 15% from the front, turns slowly; breaks when the captain dies |
-| 3 | Crystal Crawler | 45 | 6 | armoured; a spike under it flips it over |
-| 4 | Urgh, Sylith, Omna, Skarr | 130, 70, 80, 75 | 9, 7, 4, 7 | tank, archer, healer, blade; the last one gives up |
-| 5 | Gorehorn | 420 | 11 | hide takes 40%; a rammed pillar stuns it 7 s at 150% |
-| 6 | Dust Wraith | 40 | 7 | only solid while striking |
+| 3 | Crystal Crawler | 45 | 9 | armoured; a spike under it flips it over |
+| 4 | Urgh, Sylith, Omna, Skarr | 170, 95, 100, 95 | 13, 10, 6, 10 | tank, archer, healer, blade; the last one gives up |
+| 5 | Gorehorn | 520 | 17 | hide takes 40%; a rammed pillar stuns it 7 s at 150% |
+| 6 | Dust Wraith | 48 | 12 | only solid while striking |
 | 7 | War Chariot | 90 + crew | 10 ram | stalls on pillars, right-click to take it |
-| 8 | Cinderguard | 60 | 8 | lava rises, pillars sink; falling in puts you back on a pillar |
-| 9 | Phobos, Deimos | 240 each | 10, 9 | both down within 10 s |
+| 8 | Cinderguard | 60 | 12 | lava rises, pillars sink; falling in puts you back on a pillar |
+| 9 | Phobos, Deimos | 280 each | 12, 10 | both down within 10 s |
 | 10 | Kharak | 2600 | 17 | below |
+
+Measured with a bot that never dodges, in Protection III diamond with Sharpness IV (damage taken): 1: 13, 2: 46, 3: 23, 5: 38, 6: 36, 7: 38, 8: 44, 9: 44 to 49.
+Against Kharak it gets him to 53%. Replay: `bash scratchpad/mars_fighters/client.sh m5` (f5 films, t5 is a team of four, g5 a very strong one, `edge`, `looks`).
 
 ## Kharak
 

@@ -18,6 +18,7 @@ public abstract class MutantPoseMixin {
 	private void projecthero$mutantPose(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
 			float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player) {
+			com.projecthero.mod.client.rogue.RoguePose.pose(player, (HumanoidModel<?>) (Object) this);
 			MutantAwakeningClient.pose(player, (HumanoidModel<?>) (Object) this);
 		}
 	}

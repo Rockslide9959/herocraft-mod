@@ -32,8 +32,10 @@ public final class Rebalance {
 			// v0.18.2 (user): Saiyan, Wolverine, the new Stands, the Miraculous, Power Rangers, Arthur and the others being worked on
 			"projecthero.guide.saiyan",
 			"projecthero.guide.wolverine",
+			"projecthero.guide.rogue",
 			"projecthero.guide.spin",
 			"projecthero.guide.adam_warlock",
+			"projecthero.guide.gambit",
 			"projecthero.guide.arthur",
 			"projecthero.guide.dino_charge",
 			"projecthero.guide.stand.the_world",

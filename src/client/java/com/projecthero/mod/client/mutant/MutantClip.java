@@ -100,7 +100,25 @@ public final class MutantClip {
 			return false;
 		}
 		float w = Mth.clamp(Math.min(tick / fadeIn, hold ? 1f : (length() - tick) / fadeOut), 0f, 1f) * strength;
-		float[] p = sample(Math.min(tick, length()));
+		pose(m, sample(Math.min(tick, length())), w, 1f);
+		return true;
+	}
+
+	/** The pose at {@code tick} (held before the first and after the last key), for {@link #blend} and {@link #pose}. */
+	public float[] poseAt(float tick) {
+		return sample(Mth.clamp(tick, 0f, length()));
+	}
+
+	public static float[] blend(float[] a, float[] b, float t) {
+		float[] out = new float[COLS];
+		for (int k = 1; k < COLS; k++) {
+			out[k] = Mth.lerp(t, a[k], b[k]);
+		}
+		return out;
+	}
+
+	/** {@code legs} 0 leaves the legs to the walk. */
+	public static void pose(HumanoidModel<?> m, float[] p, float w, float legs) {
 		float aim = m.head.xRot - Mth.HALF_PI;
 		HipBend.pitch(m, w, p[BX]);
 		float yaw = p[BY] * w;
@@ -111,10 +129,10 @@ public final class MutantClip {
 		m.leftArm.z += 5f * Mth.sin(yaw);
 		turn(m.rightArm, p, RA, w, Mth.lerp(p[RAIM], p[RA], aim), Mth.lerp(p[RAIM], p[RA + 1], m.head.yRot + p[RA + 1]));
 		turn(m.leftArm, p, LA, w, Mth.lerp(p[LAIM], p[LA], aim), Mth.lerp(p[LAIM], p[LA + 1], m.head.yRot + p[LA + 1]));
-		float drop = p[SQ];
+		float drop = p[SQ] * legs;
 		float bend = (float) Math.acos(Mth.clamp(1f - drop / 12f, -1f, 1f));
-		turn(m.rightLeg, p, RL, w, p[RL] - bend, p[RL + 1]);
-		turn(m.leftLeg, p, LL, w, p[LL] - bend, p[LL + 1]);
+		turn(m.rightLeg, p, RL, w * legs, p[RL] - bend, p[RL + 1]);
+		turn(m.leftLeg, p, LL, w * legs, p[LL] - bend, p[LL + 1]);
 		for (ModelPart part : new ModelPart[] { m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg }) {
 			part.y += drop * w;
 		}
@@ -123,9 +141,8 @@ public final class MutantClip {
 		m.hat.copyFrom(m.head);
 		joint(JointedLimbs.RIGHT_ARM, -p[RE] * w);
 		joint(JointedLimbs.LEFT_ARM, -p[LE] * w);
-		joint(JointedLimbs.RIGHT_LEG, (p[RK] + 2f * bend) * w);
-		joint(JointedLimbs.LEFT_LEG, (p[LK] + 2f * bend) * w);
-		return true;
+		joint(JointedLimbs.RIGHT_LEG, (p[RK] + 2f * bend) * w * legs);
+		joint(JointedLimbs.LEFT_LEG, (p[LK] + 2f * bend) * w * legs);
 	}
 
 	private static void turn(ModelPart part, float[] p, int col, float w, float x, float y) {
@@ -143,12 +160,7 @@ public final class MutantClip {
 		for (float[] b : keys) {
 			if (tick <= b[0]) {
 				float t = b == a ? 1f : (tick - a[0]) / Math.max(1e-4f, b[0] - a[0]);
-				t = t * t * (3f - 2f * t);
-				float[] out = new float[COLS];
-				for (int k = 1; k < COLS; k++) {
-					out[k] = Mth.lerp(t, a[k], b[k]);
-				}
-				return out;
+				return blend(a, b, t * t * (3f - 2f * t));
 			}
 			a = b;
 		}

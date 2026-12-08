@@ -9,7 +9,6 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.projecthero.mod.space.mars.trials.Trials;
 import com.projecthero.mod.space.mars.trials.place.ArenaShape;
@@ -23,10 +22,10 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -44,12 +43,11 @@ import net.minecraft.world.phys.Vec3;
  */
 final class TrialsArenaFx {
 	private static final int SECTORS = 16, PHASES = 4;
-	private static final ResourceLocation LAVA = ResourceLocation.withDefaultNamespace("textures/block/lava_still.png");
 
 	/** [sector * PHASES + phase][0 sitting, 1 arms up] */
 	private static VertexBuffer[][] crowd;
 	private static boolean crowdFancy;
-	private static VertexBuffer bowl;
+	private static VertexBuffer bowl, lava;
 
 	private TrialsArenaFx() {
 	}
@@ -73,7 +71,10 @@ final class TrialsArenaFx {
 		}
 		float lava = MarsTrialsClient.lava(partial);
 		if (lava > 0.01f) {
-			lava(ps, ctx.consumers(), cam, ox, (float) (TrialsPlan.FLOOR + lava - 0.02), mc.level.getGameTime());
+			lava(ctx, cam, ox, (float) (TrialsPlan.FLOOR + lava - 0.02));
+		} else if (TrialsArenaFx.lava != null) {
+			TrialsArenaFx.lava.close(); // made anew each time: a resource reload moves the picture
+			TrialsArenaFx.lava = null;
 		}
 	}
 
@@ -318,29 +319,37 @@ final class TrialsArenaFx {
 		}
 	}
 
-	/** One strip a block wide per row, with vanilla's own lava picture running along it. */
-	private static void lava(PoseStack ps, MultiBufferSource buffers, Vec3 cam, int ox, float y, long time) {
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(LAVA));
-		int f = (int) (time / 2 % 38);
-		float v0 = (f < 20 ? f : 38 - f) / 20f + 0.0005f, v1 = v0 + 1 / 20f - 0.001f;
-		ps.pushPose();
-		ps.translate(ox + 0.5 - cam.x, y - cam.y, 0.5 - cam.z);
-		PoseStack.Pose pose = ps.last();
-		float big = TrialsPlan.FLOOR_R + 1.5f;
-		for (int z = -82; z < 82; z++) {
-			float half = (float) Math.sqrt(Math.max(0, big * big - (z + 0.5f) * (z + 0.5f)));
-			if (half <= 0) {
-				continue;
-			}
-			lavaVertex(vc, pose, -half, z, -half, v0);
-			lavaVertex(vc, pose, -half, z + 1, -half, v1);
-			lavaVertex(vc, pose, half, z + 1, half, v1);
-			lavaVertex(vc, pose, half, z, half, v0);
+	/** One square a block for the whole floor, in a buffer; the game animates its own lava picture. */
+	private static void lava(WorldRenderContext ctx, Vec3 cam, int ox, float y) {
+		if (lava == null) {
+			lava = buildLava();
 		}
-		ps.popPose();
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(true);
+		RenderSystem.disableCull();
+		RenderSystem.setShaderColor(1, 1, 1, 1);
+		RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_BLOCKS);
+		lava.bind();
+		lava.drawWithShader(new Matrix4f(ctx.positionMatrix()).translate((float) (ox - cam.x), (float) (y - cam.y), (float) -cam.z), ctx.projectionMatrix(),
+				GameRenderer.getPositionTexShader());
+		VertexBuffer.unbind();
+		RenderSystem.enableCull();
 	}
 
-	private static void lavaVertex(VertexConsumer vc, PoseStack.Pose pose, float x, float z, float u, float v) {
-		vc.addVertex(pose, x, 0, z).setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
+	private static VertexBuffer buildLava() {
+		TextureAtlasSprite t = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getBlockModel(Blocks.LAVA.defaultBlockState()).getParticleIcon();
+		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+		float big = TrialsPlan.FLOOR_R + 1.5f;
+		for (int x = -82; x < 83; x++) {
+			for (int z = -82; z < 83; z++) {
+				if (x * x + z * z < big * big) {
+					bb.addVertex(x, 0, z).setUv(t.getU0(), t.getV0());
+					bb.addVertex(x, 0, z + 1).setUv(t.getU0(), t.getV1());
+					bb.addVertex(x + 1, 0, z + 1).setUv(t.getU1(), t.getV1());
+					bb.addVertex(x + 1, 0, z).setUv(t.getU1(), t.getV0());
+				}
+			}
+		}
+		return upload(bb.buildOrThrow());
 	}
 }

@@ -75,6 +75,11 @@ public class SuperheroArmorModel extends GeoModel<SuperheroArmorItem> {
 				return com.projecthero.mod.ProjectHeroMod.id("textures/armor/wolverine_damaged_" + stage + ".png");
 			}
 		}
+		// v0.18.2: Rogue with her gloves off
+		if ("rogue".equals(animatable.armorSetId()) && renderer instanceof software.bernie.geckolib.renderer.GeoArmorRenderer<?> armor
+				&& armor.getCurrentEntity() instanceof net.minecraft.world.entity.player.Player wearer && com.projecthero.mod.rogue.Rogue.bare(wearer)) {
+			return com.projecthero.mod.ProjectHeroMod.id("textures/armor/rogue_bare.png");
+		}
 		// v0.17.1 (user: "add all these flash suits"): each Flash Suit piece wears the style stamped on its own stack
 		if (animatable instanceof com.projecthero.mod.flash.item.FlashSuitItem
 				&& renderer instanceof software.bernie.geckolib.renderer.GeoArmorRenderer<?> armor && armor.getCurrentStack() != null) {

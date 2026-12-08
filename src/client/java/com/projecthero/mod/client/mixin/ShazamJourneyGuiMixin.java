@@ -21,6 +21,14 @@ public abstract class ShazamJourneyGuiMixin {
 		}
 	}
 
+	/** The level number is a layer of its own. */
+	@Inject(method = "renderExperienceLevel", at = @At("HEAD"), cancellable = true, require = 0)
+	private void projecthero$trialsLevel(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		if (com.projecthero.mod.client.space.mars.trials.TrialsScene.holdsCamera()) {
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
 	private void projecthero$journeyCrosshair(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
 		if (JourneyClient.active() || com.projecthero.mod.client.blackpanther.plane.AncestralPlaneClient.active() || com.projecthero.mod.client.stand.TuskAwakening.active() || com.projecthero.mod.client.space.mars.trials.TrialsScene.holdsCamera()) {

@@ -131,7 +131,8 @@ public class MartianEntity extends PathfinderMob {
 		if (m != null) {
 			m.entityData.set(JOB, (byte) Job.HERALD.ordinal());
 			m.entityData.set(LOOK, (byte) (7 << 3));
-			m.getAttribute(Attributes.SCALE).setBaseValue(1.2);
+			m.getAttribute(Attributes.SCALE).setBaseValue(1.25);
+			m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MACE));
 		}
 		return m;
 	}
