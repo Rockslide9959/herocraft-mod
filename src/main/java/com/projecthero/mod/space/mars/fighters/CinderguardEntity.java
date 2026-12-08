@@ -27,7 +27,7 @@ public class CinderguardEntity extends Gladiator {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return stats(60, 8, 0.27, 6, 0.2);
+		return stats(60, 12, 0.27, 6, 0.2);
 	}
 
 	@Override

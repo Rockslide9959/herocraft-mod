@@ -209,6 +209,9 @@ public abstract class TrialMob extends Monster {
 
 	/** Goes to a spot: straight if nothing is in the way, else by path. */
 	protected void go(Vec3 to, double speed) {
+		if (match != null && getTarget() != null && gap(getTarget()) > 22) {
+			speed *= 1.55; // the ring is huge
+		}
 		Vec3 knee = position().add(0, 0.6, 0);
 		stuck = last.distanceToSqr(position()) > 0.0004 ? Math.max(0, stuck - 1) : stuck + 1;
 		last = position();

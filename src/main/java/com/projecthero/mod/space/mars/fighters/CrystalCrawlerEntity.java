@@ -30,7 +30,7 @@ public class CrystalCrawlerEntity extends TrialBeast {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return stats(45, 6, 0.24, 2, 0.8);
+		return stats(45, 9, 0.24, 2, 0.8);
 	}
 
 	@Override

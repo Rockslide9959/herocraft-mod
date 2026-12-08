@@ -440,12 +440,12 @@ public class KharakEntity extends GiantFighter {
 					}
 					if (t == h) {
 						sound(SoundEvents.PLAYER_ATTACK_STRONG, 2, 0.5f);
-						for (LivingEntity e : arc(3.9, 0.35, h == 36 ? 1.4f : 0.6f, h == 36 ? 1.6 : 0.2, h == 36 ? 0.5 : 0.05)) {
+						for (LivingEntity e : arc(3.9, 0.35, h == 36 ? 1.2f : 0.35f, h == 36 ? 1.6 : 0.2, h == 36 ? 0.5 : 0.05)) {
 							e.invulnerableTime = Math.min(e.invulnerableTime, 13);
 						}
 					}
 				}
-				done(54, 16);
+				done(54, 34); // winded: hit him now
 			}
 			case "leap_ready" -> {
 				turn(v, 14, 10);

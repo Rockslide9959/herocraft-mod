@@ -32,7 +32,7 @@ public class DustWraithEntity extends Gladiator {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return stats(40, 7, 0.33, 0, 0.2);
+		return stats(48, 12, 0.33, 0, 0.2);
 	}
 
 	/** Baked by lightning. */

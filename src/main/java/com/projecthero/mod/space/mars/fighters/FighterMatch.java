@@ -241,11 +241,16 @@ abstract class FighterMatch implements TrialMatch {
 
 	/** A gate to send the next ones through: one of the three nearest to somebody (the ring is huge), never the great one. */
 	protected int anyGate() {
+		return gatesNearby().get(arena.random().nextInt(3));
+	}
+
+	/** The side gates, nearest first. */
+	protected List<Integer> gatesNearby() {
 		List<ServerPlayer> team = arena.standing();
 		Vec3 from = team.isEmpty() ? arena.centre().getBottomCenter() : team.get(arena.random().nextInt(team.size())).position();
 		List<Integer> g = new ArrayList<>(List.of(1, 2, 3, 5, 6, 7));
 		g.sort(Comparator.comparingDouble(i -> arena.gate(i).distanceToSqr(from)));
-		return g.get(arena.random().nextInt(3));
+		return g;
 	}
 
 	/** A spot on the floor, {@code min} to {@code max} blocks from {@code from} and inside the ring. */

@@ -1,5 +1,17 @@
 	// ---------------------------------------------------------------- the bot
 
+	static final java.util.Map<String, Float> HITS = new java.util.TreeMap<>();
+
+	static {
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((e, src, base, got, blocked) -> {
+			if (e instanceof net.minecraft.server.level.ServerPlayer) {
+				String by = src.getMsgId() + (src.getEntity() == null ? "" : ":" + src.getEntity().getType().toShortString());
+				HITS.merge(by + " n", 1f, Float::sum);
+				HITS.merge(by, (float) Math.round(got), Float::sum);
+			}
+		});
+	}
+
 	private static volatile boolean bot;
 	private static int lastHurt, botTick;
 	private static float taken;
@@ -19,7 +31,7 @@
 		for (var e : MC.level.entitiesForRendering()) {
 			boolean part = e instanceof com.projecthero.mod.space.mars.fighters.FighterPart;
 			boolean foe = part || e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && !(e instanceof com.projecthero.mod.space.mars.fighters.GiantFighter);
-			if (!foe || !e.isAlive() || e instanceof com.projecthero.mod.space.mars.fighters.Gladiator g && (g.playing("kneel"))) {
+			if (!foe || !e.isAlive() || ring == null || e.position().subtract(ring).horizontalDistance() > 84 || e instanceof com.projecthero.mod.space.mars.fighters.Gladiator g && (g.playing("kneel"))) {
 				continue;
 			}
 			double d = e.distanceTo(p) + (part ? Math.abs(e.getY(0.5) - p.getEyeY()) * 1.5 : 0);
@@ -126,11 +138,22 @@
 		boolean god = m.charAt(0) == 'g';
 		int n = Integer.parseInt(m.substring(1));
 		String me = MC.player.getGameProfile().getName();
-		boolean film = m.charAt(0) == 'f';
+		boolean film = m.charAt(0) == 'f', crew = m.charAt(0) == 't';
+		if (crew && MOCKS.isEmpty()) {
+			if (team() != null) {
+				cmd("marstrials free " + me);
+				until("free", 5, () -> team() == null);
+			}
+			toMars();
+			mock("Ana", cave.add(1, 0, 0));
+			mock("Bo", cave.add(0, 0, 1));
+			mock("Cy", cave.add(-1, 0, 0));
+			sleep(10);
+		}
 		toPrison();
 		cmd("marstrials match " + me + " " + n);
 		gear(god);
-		if (film) {
+		if (film || crew) {
 			cmd("effect give " + me + " minecraft:resistance infinite 2 true");
 			cmd("effect give " + me + " minecraft:regeneration infinite 1 true");
 		}
@@ -140,6 +163,9 @@
 			MC.gui.getChat().clearMessages(true);
 		});
 		toFight();
+		if (crew) {
+			server(p -> say("team of " + arena().teamSize() + " standing " + arena().standing().size()));
+		}
 		server(p -> ring = Vec3.atBottomCenterOf(arena().centre()));
 		every = 2;
 		if (film) {
@@ -148,6 +174,7 @@
 		float[] last = { 0 }, sum = { 0 };
 		int[] ate = { 0 }, apples = { 0 };
 		long t0 = System.currentTimeMillis();
+		HITS.clear();
 		bot = true;
 		String end = "timeout";
 		for (int i = 0; i < 20 * 400; i++) {
@@ -172,7 +199,7 @@
 				}
 				if (tick % 200 == 0) {
 					TrialArena a = arena();
-					StringBuilder b = new StringBuilder("t" + tick / 20 + " hp " + (int) h + " taken " + (int) sum[0] + " apples " + apples[0] + " at " + p.position().subtract(Vec3.atBottomCenterOf(a.centre())) + " bar " + a.enemyHealth() + " |");
+					StringBuilder b = new StringBuilder("t" + tick / 20 + " hp " + (int) h + " taken " + (int) sum[0] + " apples " + apples[0] + " at " + p.position().subtract(Vec3.atBottomCenterOf(a.centre())) + " bar " + a.enemyHealth() + " hits " + HITS + " fx " + p.getActiveEffects().stream().map(x -> x.getDescriptionId().substring(x.getDescriptionId().lastIndexOf(46) + 1) + x.getAmplifier()).toList() + " |");
 					a.enemies().forEach(e -> b.append(' ').append(e.getType().toShortString().replace("mars_", "")).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
 					say(b.toString());
 				}
@@ -209,6 +236,56 @@
 		});
 	}
 
+	/** Invisible giants, flyers and hits from the ceiling against match 2. */
+	private static void edge() throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		toPrison();
+		cmd("marstrials match " + me + " 2");
+		gear(true);
+		cmd("effect give " + me + " minecraft:invisibility infinite 0 true");
+		cmd("attribute " + me + " minecraft:generic.scale base set 5");
+		toFight();
+		sleep(400);
+		server(p -> {
+			say("giant at " + p.position().subtract(Vec3.atBottomCenterOf(arena().centre())) + " hits " + HITS);
+			arena().enemies().forEach(e -> say(e.getType().toShortString() + " d" + (int) e.distanceTo(p) + " target " + (e instanceof net.minecraft.world.entity.Mob q && q.getTarget() == p)));
+		});
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		sleep(10);
+		shot("edge_giant");
+		cmd("attribute " + me + " minecraft:generic.scale base set 1");
+		server(p -> {
+			p.getAbilities().mayfly = p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			Vec3 c = Vec3.atBottomCenterOf(arena().centre());
+			p.teleportTo(p.serverLevel(), c.x, c.y + 40, c.z, 0, 60);
+		});
+		for (int i = 0; i < 6; i++) {
+			sleep(40);
+			server(p -> say("flyer " + (p.getY() - arena().centre().getY()) + " over the floor, flying " + p.getAbilities().flying));
+		}
+		sleep(60);
+		server(p -> {
+			p.getAbilities().mayfly = p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.server.tickRateManager().setFrozen(true);
+		});
+		sleep(60);
+		server(p -> {
+			p.server.tickRateManager().setFrozen(false);
+			say("after a time stop: match running " + (team().phase == TrialTeam.Phase.FIGHT) + " enemies " + arena().enemies().size());
+			p.setGameMode(GameType.SPECTATOR);
+		});
+		sleep(60);
+		server(p -> {
+			say("a ghost in the fight: " + team().phase + " mode " + p.gameMode.getGameModeForPlayer());
+			p.setGameMode(GameType.SURVIVAL);
+		});
+		cmd("marstrials lose " + me);
+		until("back in prison", 30, () -> team().phase == TrialTeam.Phase.PRISON);
+		cmd("effect clear " + me);
+	}
+
 	private static void looks() throws Exception {
 		toPrison();
 		sleep(80);
@@ -237,6 +314,7 @@
 			sleep(5);
 			shot("gear_" + w + "_first");
 		}
+		client(() -> MC.player.yBodyRot = MC.player.yBodyRotO = MC.player.getYRot());
 		client(() -> MC.options.keyUse.setDown(true));
 		sleep(10);
 		shot("gear_block_first");

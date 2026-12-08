@@ -34,7 +34,7 @@ public class LegionaryEntity extends Gladiator {
 		float yaw;
 		boolean broken;
 
-		/** One tick: closes in on the nearest fighter, about 0.9 degrees a tick and slower than a walk. */
+		/** One tick: closes in on the nearest fighter, about 0.9 degrees a tick, at a run from afar and slower than a walk up close. */
 		void tick(@Nullable LivingEntity v) {
 			line.removeIf(l -> !l.isAlive());
 			if (!broken && (captain == null || !captain.isAlive() || line.isEmpty())) {
@@ -50,7 +50,7 @@ public class LegionaryEntity extends Gladiator {
 			yaw = Mth.approachDegrees(yaw, want, 0.9f);
 			double d = v.position().subtract(at).horizontalDistance() - v.getBbWidth() / 2;
 			if (d > 1.9) {
-				at = at.add(Vec3.directionFromRotation(0, yaw).scale(0.085));
+				at = at.add(Vec3.directionFromRotation(0, yaw).scale(d > 24 ? 0.26 : d > 10 ? 0.15 : 0.085));
 			}
 		}
 
@@ -122,7 +122,7 @@ public class LegionaryEntity extends Gladiator {
 		if (inLine()) {
 			Vec3 s = wall.slot(this);
 			if (flat(s) > 0.25) {
-				go(s, flat(s) > 2.5 ? 1.15 : 0.75);
+				go(s, flat(s) > 2.5 ? 1.25 : flat(s) > 0.8 ? 1 : 0.75);
 			} else {
 				halt();
 			}

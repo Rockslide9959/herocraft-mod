@@ -37,7 +37,7 @@ public class GorehornEntity extends GiantFighter {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
-		return stats(420, 11, 0.3, 0, 1);
+		return stats(520, 17, 0.3, 0, 1);
 	}
 
 	@Override

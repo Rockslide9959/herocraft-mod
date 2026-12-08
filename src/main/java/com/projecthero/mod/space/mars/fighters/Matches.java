@@ -101,10 +101,10 @@ final class Matches {
 
 		@Override
 		protected void wave(TrialArena arena, int n) {
-			int all = count(4), lines = Math.max(1, Math.round(all / 5f)) + (n == 1 && all < 6 ? 0 : 0);
-			int[] gates = n == 0 ? new int[] { 4, 2, 6, 1, 7 } : new int[] { 3, 5, 2, 6, 4 };
+			int all = count(4), lines = Math.max(1, Math.round(all / 5f));
+			List<Integer> gates = gatesNearby();
 			for (int l = 0; l < lines; l++) {
-				int gate = gates[l % gates.length], size = all / lines + (l < all % lines ? 1 : 0);
+				int gate = gates.get((l + n) % gates.size()), size = all / lines + (l < all % lines ? 1 : 0);
 				arena.openGate(gate, 160);
 				LegionaryEntity.Wall w = new LegionaryEntity.Wall();
 				for (int i = 0; i < size; i++) {
@@ -118,7 +118,7 @@ final class Matches {
 				w.at = arena.gate(gate).add(Vec3.directionFromRotation(0, w.yaw).scale(9.5));
 				walls.add(w);
 			}
-			sound(arena.gate(gates[0]), SoundEvents.RAID_HORN.value(), 6, 0.8f);
+			sound(arena.gate(gates.get(0)), SoundEvents.RAID_HORN.value(), 6, 0.8f);
 		}
 
 		@Override

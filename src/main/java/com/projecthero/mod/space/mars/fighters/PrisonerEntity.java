@@ -94,7 +94,7 @@ public class PrisonerEntity extends Gladiator {
 				} else {
 					// stays between you and the others
 					PrisonerEntity f = friend(Who.HEALER);
-					Vec3 to = gap > 9 && f != null ? f.position().lerp(v.position(), 0.5) : v.position();
+					Vec3 to = gap > 9 && f != null && f.gap(v) < 26 ? f.position().lerp(v.position(), 0.5) : v.position();
 					near(to, v, 1.1, gap, 2);
 				}
 			}
@@ -123,6 +123,8 @@ public class PrisonerEntity extends Gladiator {
 					play("mend");
 				} else if (patient != null) {
 					go(patient.position(), 1.2);
+				} else if (gap > 18) {
+					go(v.position(), 1);
 				} else if (gap < 6) {
 					PrisonerEntity b = friend(Who.BRUTE);
 					Vec3 away = position().subtract(v.position()).multiply(1, 0, 1).normalize();
