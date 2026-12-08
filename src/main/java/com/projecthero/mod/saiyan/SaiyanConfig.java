@@ -59,7 +59,6 @@ public final class SaiyanConfig {
 	public static final double SSG_ARMOR_IGNORE = 0.40;
 	public static final float SSB_COST = 0.70f;
 	public static final float SSBK_COOLDOWN = 0.60f;
-	public static final float SSBK_TAKEN = 1.20f;
 	public static final float SSJ2_CRIT = 0.15f;
 	public static final int SSJ2_CHAIN = 3;
 	public static final double SSJ2_CHAIN_RANGE = 4.0;

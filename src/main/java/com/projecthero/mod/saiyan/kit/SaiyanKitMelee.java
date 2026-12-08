@@ -376,7 +376,8 @@ final class SaiyanKitMelee {
 		return null;
 	}
 
-	private static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
+	/** Nothing harmful at {@code feet}, and (unless in the air) ground within 3 blocks with nothing harmful on the way. */
+	static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
 		BlockPos b = BlockPos.containing(feet);
 		for (int dy = 0; dy >= (air ? 0 : -3); dy--) {
 			BlockPos q = b.above(dy);

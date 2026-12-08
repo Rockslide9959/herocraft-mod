@@ -116,9 +116,9 @@ public final class SaiyanForms {
 		return out;
 	}
 
-	/** Going back down the same line. */
+	/** Going back down the same line (the enum's order: -Sign- hits softer than Blue but comes after it). -Sign- to Blue Kaioken is paid for. */
 	private static boolean stepDown(SaiyanForm from, SaiyanForm to) {
-		return from != SaiyanForm.BASE && from.line == to.line && to.power < from.power;
+		return from != SaiyanForm.BASE && from.line == to.line && to.ordinal() < from.ordinal() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.SSB_KAIOKEN);
 	}
 
 	/** The Ki it takes to go from the current form to {@code to}. */

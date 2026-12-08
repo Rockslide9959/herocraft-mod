@@ -62,7 +62,8 @@ public final class SaiyanKit {
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
-			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28;
+			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28, ANIM_SWAY_R = 29,
+			ANIM_SWAY_L = 30;
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -484,12 +485,34 @@ public final class SaiyanKit {
 		fx(p, SaiyanKitFxPayload.SHOCKWAVE, p.getId(), p.position(), Vec3.ZERO, radius, rgb, Saiyan.form(p).ultra() ? 1 : 0);
 	}
 
+	/** Ultra Instinct: the body leans out of the way by itself. */
+	public static void sway(ServerPlayer p, boolean right) {
+		if (!busy(p) && !Saiyan.charging(p)) {
+			anim(p, right ? ANIM_SWAY_R : ANIM_SWAY_L);
+		}
+	}
+
+	/** Nothing harmful at {@code feet}, and (unless {@code air}) safe ground within 3 blocks. */
+	public static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
+		return SaiyanKitMelee.harmless(level, feet, air);
+	}
+
+	/** A counter punch is landing: it doesn't feed Battle Hunger, or the dodges would pay for themselves. */
+	private static boolean countering;
+
 	/** Mastered Ultra Instinct answers a dodged blow with a punch. */
 	public static void counter(ServerPlayer p, LivingEntity foe) {
 		if (!busy(p)) {
 			anim(p, ANIM_COUNTER);
 		}
-		if (strike(p, foe, p.position(), damage(p, SaiyanKitConfig.PUNCH), 0.5, 0.1, true)) {
+		countering = true;
+		boolean landed;
+		try {
+			landed = strike(p, foe, p.position(), damage(p, SaiyanKitConfig.PUNCH), 0.5, 0.1, true);
+		} finally {
+			countering = false;
+		}
+		if (landed) {
 			impact(p, foe, 0.9f);
 			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.5f, 1.15f);
 		}
@@ -556,7 +579,7 @@ public final class SaiyanKit {
 				AbilityHelpers.push(t, new Vec3(0, lift * (0.7 + 0.3 * k), 0));
 			}
 		}
-		if (melee) {
+		if (melee && !countering) {
 			Saiyan.battleHunger(p, finisher);
 		}
 		if (ssj2) {

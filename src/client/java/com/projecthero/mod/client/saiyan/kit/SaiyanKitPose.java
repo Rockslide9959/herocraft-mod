@@ -206,6 +206,14 @@ public final class SaiyanKitPose {
 				f(1.2f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.45f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
 				f(3.5f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.4f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
 				f(8, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// Ultra Instinct: the trunk turns and leans out of the attack's way, arms trailing, feet where they were
+		for (int s = -1; s <= 1; s += 2) {
+			TP.put(s > 0 ? SaiyanKit.ANIM_SWAY_R : SaiyanKit.ANIM_SWAY_L, new float[][] {
+					f(0, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+					f(1.5f, 0.35f, 0, 0.3f, 0.35f, 0, -0.3f, -0.42f, s * 0.75f, 0.22f, 0, 0.1f, -0.28f, 0, -0.1f, 0.2f),
+					f(5, 0.25f, 0, 0.24f, 0.25f, 0, -0.24f, -0.34f, s * 0.62f, 0.18f, 0, 0.1f, -0.22f, 0, -0.1f, 0.16f),
+					f(10, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		}
 		// a transformation: curled in on himself, shaking, then thrown open with a roar
 		TP.put(ANIM_TRANSFORM, new float[][] {
 				fc(0, -0.9f, -0.2f, 0.3f, -0.9f, 0.2f, -0.3f, 0.25f, 0, -0.2f, 0, 0.2f, -0.2f, 0, -0.2f, 0.2f, 0.4f),
