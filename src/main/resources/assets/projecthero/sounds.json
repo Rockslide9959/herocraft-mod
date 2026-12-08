@@ -4837,7 +4837,7 @@
         "volume": 0.5
       },
       {
-        "name": "minecraft:block/conduit/ambient_short1",
+        "name": "minecraft:block/conduit/short1",
         "pitch": 1.4,
         "volume": 0.6
       }
@@ -4877,7 +4877,7 @@
     "subtitle": "subtitles.projecthero.lunar_sentinel_shoot",
     "sounds": [
       {
-        "name": "minecraft:block/beacon/power_select",
+        "name": "minecraft:block/beacon/power1",
         "pitch": 2,
         "volume": 0.7
       },
@@ -4902,7 +4902,7 @@
         "volume": 1
       },
       {
-        "name": "minecraft:mob/vindicator/idle1",
+        "name": "minecraft:mob/vindication_illager/idle1",
         "pitch": 0.75,
         "volume": 1
       }
@@ -4932,7 +4932,7 @@
         "volume": 1
       },
       {
-        "name": "minecraft:mob/vindicator/death1",
+        "name": "minecraft:mob/vindication_illager/death1",
         "pitch": 0.7,
         "volume": 1
       }
@@ -4967,7 +4967,7 @@
         "volume": 1
       },
       {
-        "name": "minecraft:block/glass/step1",
+        "name": "minecraft:step/stone1",
         "pitch": 0.5,
         "volume": 0.5
       }
@@ -4977,7 +4977,7 @@
     "subtitle": "subtitles.projecthero.cryo_stalker_hurt",
     "sounds": [
       {
-        "name": "minecraft:block/glass/break1",
+        "name": "minecraft:random/glass1",
         "pitch": 1.3,
         "volume": 0.8
       },
@@ -4992,7 +4992,7 @@
     "subtitle": "subtitles.projecthero.cryo_stalker_death",
     "sounds": [
       {
-        "name": "minecraft:block/glass/break2",
+        "name": "minecraft:random/glass2",
         "pitch": 0.7,
         "volume": 1
       },
@@ -5012,7 +5012,7 @@
         "volume": 1.2
       },
       {
-        "name": "minecraft:item/trident/hit1",
+        "name": "minecraft:item/trident/pierce1",
         "pitch": 1.6,
         "volume": 0.6
       }
@@ -5087,7 +5087,7 @@
     "subtitle": "subtitles.projecthero.space_pirate_jetpack",
     "sounds": [
       {
-        "name": "minecraft:item/firecharge/use",
+        "name": "minecraft:mob/ghast/fireball4",
         "pitch": 1.4,
         "volume": 0.4
       },
@@ -5157,7 +5157,7 @@
         "volume": 2
       },
       {
-        "name": "minecraft:mob/ravager/stun",
+        "name": "minecraft:mob/ravager/stun1",
         "pitch": 0.5,
         "volume": 2
       }
@@ -5182,7 +5182,7 @@
         "volume": 2.5
       },
       {
-        "name": "minecraft:mob/warden/roar1",
+        "name": "minecraft:mob/warden/roar_1",
         "pitch": 0.7,
         "volume": 2
       }
@@ -5212,7 +5212,7 @@
         "volume": 3
       },
       {
-        "name": "minecraft:mob/warden/death",
+        "name": "minecraft:mob/warden/death_1",
         "pitch": 0.6,
         "volume": 2.5
       }
