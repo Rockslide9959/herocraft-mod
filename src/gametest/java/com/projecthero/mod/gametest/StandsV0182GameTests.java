@@ -27,6 +27,8 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -225,6 +227,44 @@ public class StandsV0182GameTests implements FabricGameTest {
 		johnny.setDeltaMovement(Vec3.ZERO);
 		johnny.jumpFromGround();
 		helper.assertTrue(johnny.getDeltaMovement().y > 0, "without Tusk he jumps again");
+		helper.succeed();
+	}
+
+	private static void whistle(ServerPlayer p) {
+		var n = Stands.state(p).copy();
+		n.abilityReadyAt.remove(StandMove.SLOW_DANCER);
+		p.setAttached(ModAttachments.STAND_STATE, n);
+		Tusk.slowDancer(p);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void slowDancerWearsDiamondArmourThatCantBeFarmed(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		whistle(johnny);
+		var horse = (net.minecraft.world.entity.animal.horse.Horse) helper.getLevel().getEntity(java.util.UUID.fromString(Stands.state(johnny).horse));
+		helper.assertTrue(horse.getBodyArmorItem().is(Items.DIAMOND_HORSE_ARMOR), "a new Slow Dancer is armoured");
+		Player hand = helper.makeMockPlayer(GameType.SURVIVAL); // (the server mock counts as Creative, which may take bound armour off)
+		var menu = new net.minecraft.world.inventory.HorseInventoryMenu(1, johnny.getInventory(), new net.minecraft.world.SimpleContainer(1), horse, 0);
+		helper.assertTrue(menu.getSlot(1).getItem().is(Items.DIAMOND_HORSE_ARMOR) && !menu.getSlot(1).mayPickup(hand), "it can't be taken off");
+
+		horse.setBodyArmorItem(ItemStack.EMPTY);
+		whistle(johnny);
+		helper.assertTrue(Stands.state(johnny).horse.equals(horse.getStringUUID()) && horse.getBodyArmorItem().is(Items.DIAMOND_HORSE_ARMOR),
+				"an old, bare Slow Dancer gets it on the next whistle");
+		horse.setBodyArmorItem(new ItemStack(Items.GOLDEN_HORSE_ARMOR));
+		whistle(johnny);
+		helper.assertTrue(horse.getBodyArmorItem().is(Items.GOLDEN_HORSE_ARMOR) && menu.getSlot(1).mayPickup(hand), "armour the player put on stays, and comes off");
+
+		horse.setBodyArmorItem(ItemStack.EMPTY);
+		whistle(johnny);
+		horse.setDropChance(net.minecraft.world.entity.EquipmentSlot.BODY, 2f);
+		AABB around = horse.getBoundingBox().inflate(3);
+		horse.hurt(helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
+		helper.assertTrue(horse.isDeadOrDying(), "she died");
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around,
+				i -> i.getItem().is(Items.DIAMOND_HORSE_ARMOR)).isEmpty(), "her armour never drops");
+		horse.discard();
 		helper.succeed();
 	}
 
