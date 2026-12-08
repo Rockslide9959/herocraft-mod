@@ -48,6 +48,8 @@ final class GambitRenderers {
 			if (mode == GambitCardEntity.FLARE) {
 				size *= Mth.clamp((e.life() - t) / 8f, 0f, 1f);
 			}
+			// a card leaving his own hand in first person would fill the screen
+			size *= Mth.clamp((float) entityRenderDispatcher.camera.getPosition().distanceTo(e.getPosition(partial)) / 2.6f, 0.12f, 1f);
 			pose.pushPose();
 			pose.translate(0f, 0.12f, 0f);
 			Vec3 v = e.getDeltaMovement();

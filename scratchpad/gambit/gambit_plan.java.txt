@@ -75,6 +75,29 @@
 		});
 	}
 
+	/** Which particles are on screen near the player (class and sprite), to find where a stray effect comes from. */
+	private static void particles(Minecraft mc) {
+		try {
+			java.lang.reflect.Field f = net.minecraft.client.particle.ParticleEngine.class.getDeclaredField("particles");
+			f.setAccessible(true);
+			java.lang.reflect.Field sp = net.minecraft.client.particle.TextureSheetParticle.class.getDeclaredField("sprite");
+			sp.setAccessible(true);
+			java.util.Map<String, Integer> n = new java.util.TreeMap<>();
+			for (Object q : ((java.util.Map<?, ?>) f.get(mc.particleEngine)).values()) {
+				for (Object o : (Iterable<?>) q) {
+					String s = o.getClass().getSimpleName();
+					if (o instanceof net.minecraft.client.particle.TextureSheetParticle && sp.get(o) instanceof net.minecraft.client.renderer.texture.TextureAtlasSprite a) {
+						s += ":" + a.contents().name();
+					}
+					n.merge(s, 1, Integer::sum);
+				}
+			}
+			System.out.println("[HARNESS] particles " + n + " effects=" + mc.player.getActiveEffects());
+		} catch (ReflectiveOperationException e) {
+			System.out.println("[HARNESS] particles " + e);
+		}
+	}
+
 	private static Runnable use(Minecraft mc, String id) {
 		return () -> server(mc, p -> System.out.println("[HARNESS] use " + id + " -> " + com.projecthero.mod.gambit.GambitMoves.use(p, id, false)));
 	}
@@ -147,6 +170,7 @@
 				});
 				at(t + 115 + i * 8, () -> shot(mc, n));
 			}
+			at(t + 150, () -> particles(mc));
 			at(t + 152, () -> cam3(20f, 1.15f, 1.75f, 0f, 1.6f, true));
 			at(t + 157, () -> shot(mc, "suit_head"));
 			at(t + 160, () -> cam3(60f, 4.2f, 1.6f, 2f, 1.0f, true));

@@ -635,11 +635,11 @@ public final class GambitMoves {
 
 	/** A pop of kinetic energy. */
 	public static void burstFx(ServerLevel level, Vec3 c, float size, boolean ring) {
-		QuirkFx.blast(level, c).colours(Gambit.PINK, Gambit.PINK_DEEP).size(size).life(size > 1.5f ? 14 : 9).flags(QuirkFx.F_NO_RING | QuirkFx.F_NO_SMOKE).spawn();
+		QuirkFx.blast(level, c).colours(Gambit.PINK, Gambit.PINK_DEEP).size(size).life(size > 1.5f ? 14 : 9).flags(QuirkFx.F_NO_RING | QuirkFx.F_NO_SMOKE | QuirkFx.F_NO_FIRE).spawn();
 		if (ring) {
-			QuirkFx.ring(level, c).colours(Gambit.PINK_PALE, Gambit.PINK_DEEP).size(size * 1.5f).thickness(0.35f).life(11).ground().spawn();
+			QuirkFx.ring(level, c).colours(Gambit.PINK, Gambit.PINK_DEEP).size(size * 1.5f).thickness(0.35f).life(11).ground().spawn();
 		}
 		level.sendParticles(Gambit.dust(Gambit.PINK, 1.2f), c.x, c.y, c.z, 4 + (int) (size * 5), size * 0.3, size * 0.3, size * 0.3, 0);
-		level.sendParticles(ParticleTypes.FIREWORK, c.x, c.y, c.z, 2 + (int) (size * 3), 0.05, 0.05, 0.05, 0.12);
+		level.sendParticles(ParticleTypes.FIREWORK, c.x, c.y, c.z, 1 + (int) size, 0.05, 0.05, 0.05, 0.12);
 	}
 }
