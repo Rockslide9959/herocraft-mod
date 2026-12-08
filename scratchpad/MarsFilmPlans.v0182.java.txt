@@ -59,11 +59,22 @@
 			e.printStackTrace();
 		}
 		System.out.println("[HARNESS] finds " + n);
+		int bumps = 0; // single columns standing out of the dunes
+		for (int x = -300; x <= 300; x++) {
+			for (int z = -300; z <= 300; z++) {
+				int wx = mars.mars().map().layout(0).dunes().x() + x, wz = mars.mars().map().layout(0).dunes().z() + z, y = mars.surfaceHeight(wx, wz);
+				if (y - Math.max(Math.max(mars.surfaceHeight(wx + 1, wz), mars.surfaceHeight(wx - 1, wz)), Math.max(mars.surfaceHeight(wx, wz + 1), mars.surfaceHeight(wx, wz - 1))) >= 2
+						&& bumps++ < 10) {
+					System.out.println("[HARNESS] bump at " + wx + " " + y + " " + wz);
+				}
+			}
+		}
+		System.out.println("[HARNESS] bumps " + bumps);
 		// whole chunks, the same way the generator fills them
 		var l = mars.mars().map().layout(0);
-		double[][] at = { { 3000000, 0 }, { l.dunes().x(), l.dunes().z() }, { l.olympus().x() + 200, l.olympus().z() }, { l.olympus().x(), l.olympus().z() },
+		double[][] at = { { 3000000, 0 }, { 3000000, 4000 }, { l.dunes().x(), l.dunes().z() }, { l.olympus().x() + 200, l.olympus().z() }, { l.olympus().x(), l.olympus().z() },
 				{ l.crystal().x(), l.crystal().z() }, { l.city().x(), l.city().z() } };
-		String[] name = { "plains", "dunes", "olympus slope", "olympus middle", "crystal", "plateau" };
+		String[] name = { "plains", "poles", "dunes", "olympus slope", "olympus middle", "crystal", "plateau" };
 		for (int pass = 0; pass < 2; pass++) {
 			for (int q = 0; q < at.length; q++) {
 				long t0 = System.nanoTime();
@@ -108,6 +119,7 @@
 		still(mc, "olympus_ledge", new Vec3(o.x() + 76, 216, o.z()), new Vec3(o.x(), 222, o.z() + 20), 120);
 		still(mc, "olympus_heart", new Vec3(o.x() + 46, 114, o.z()), new Vec3(o.x() - 30, 122, o.z() + 10), 120);
 		int[] mouth = mars.mars().tubeMouths(0).get(1);
+		System.out.println("[HARNESS] mouths " + java.util.Arrays.deepToString(mars.mars().tubeMouths(0).toArray()));
 		double mx = mouth[0] - o.x(), mz = mouth[2] - o.z(), ml = Math.hypot(mx, mz);
 		still(mc, "olympus_tube_mouth", ground(mouth[0] + mx / ml * 22, mouth[2] + mz / ml * 22, 5), new Vec3(mouth[0], mouth[1] + 2, mouth[2]), 200);
 		still(mc, "dunes_high", ground(d.x(), d.z(), 60), ground(d.x() + 130, d.z() + 60, 0), 300);

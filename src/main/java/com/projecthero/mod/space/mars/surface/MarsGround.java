@@ -143,7 +143,7 @@ public final class MarsGround {
 
 	/** The distance from Olympus's middle, pushed about so the cone isn't a perfect circle. */
 	private double warp(double x, double z, double d) {
-		return d * (1 + 0.09 * fbm(c, x / 170.0, z / 170.0, 2));
+		return d * (1 + 0.09 * fbm(c, x / 170.0, z / 170.0, 2)) + 6 * fbm(a, x / 34.0, z / 34.0 + 300, 2) * smooth(0, 40, d);
 	}
 
 	// ---------------------------------------------------------------- shape
@@ -206,8 +206,8 @@ public final class MarsGround {
 		}
 		if (d < CRATER) {
 			// a ledge round the lake, then the crater wall
-			double up = smooth(84, CRATER, d);
-			return LEDGE_Y + 0.5 + (70 + OLYMPUS_HEIGHT - LEDGE_Y) * up + (up > 0.1 && up < 0.95 ? 3 * rock.getValue(x / 9.0, z / 9.0) : 0);
+			double up = (d - 84) / (CRATER - 84), shelves = up <= 0 ? 0 : 0.45 * smooth(0, 0.35, up) + 0.55 * smooth(0.6, 1, up);
+			return LEDGE_Y + 0.5 + (70 + OLYMPUS_HEIGHT - LEDGE_Y) * shelves + (up > 0.05 && up < 0.95 ? 4 * rock.getValue(x / 11.0, z / 11.0) : 0);
 		}
 		double p = profile(d), step = p / 22, f = step - Math.floor(step);
 		double ledges = (Math.floor(step) + (f < 0.5 ? 0.3 * f : 0.15 + 0.85 * smooth(0.5, 0.95, f))) * 22;
@@ -286,7 +286,7 @@ public final class MarsGround {
 			return (t.hash3(x, y, z, 332) < 0.5 ? Blocks.MAGMA_BLOCK : Blocks.BASALT).defaultBlockState();
 		}
 		if (col.path > 0.6) {
-			return (t.hash(x, z, 333) < 0.35 ? Blocks.SMOOTH_BASALT : t.hash(x, z, 333) < 0.5 ? Blocks.GRAVEL : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
+			return (t.hash(x, z, 333) < 0.35 ? Blocks.BLACKSTONE : t.hash(x, z, 333) < 0.5 ? Blocks.GRAVEL : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
 		}
 		// old lava flows running down from the rim, still glowing in their cracks near the top
 		double ang = Math.atan2(z - col.cone.z(), x - col.cone.x());
@@ -301,7 +301,7 @@ public final class MarsGround {
 		if (high + n * 0.5 < 0.18) {
 			return (n > 0.2 ? SpaceBlocks.SCORCHED_ROCK : SpaceBlocks.MARTIAN_ROCK).defaultBlockState();
 		}
-		return (n > 0.28 ? Blocks.SMOOTH_BASALT : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
+		return (n > 0.28 ? Blocks.BLACKSTONE : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
 	}
 
 	private BlockState crystalBlock(int x, int y, int z, int depth, Column col, double mix) {
@@ -361,7 +361,7 @@ public final class MarsGround {
 	private BlockState hot(int x, int y, int z) {
 		double r = t.hash3(x, y, z, 351);
 		return (r < 0.004 ? SpaceBlocks.CRIMSONITE_ORE : r < 0.013 ? SpaceBlocks.ARES_CRYSTAL_ORE : r < 0.035 ? SpaceBlocks.MARTIAN_IRON_ORE
-				: rock.getValue(x / 7.0, y / 7.0, z / 7.0) > 0.55 ? Blocks.MAGMA_BLOCK : r < 0.5 ? Blocks.BASALT : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
+				: Math.abs(rock.getValue(x / 14.0, y / 14.0, z / 14.0)) < 0.035 ? Blocks.MAGMA_BLOCK : r < 0.5 ? Blocks.BASALT : SpaceBlocks.SCORCHED_ROCK).defaultBlockState();
 	}
 
 	private static boolean solid(BlockState s) {
@@ -373,13 +373,13 @@ public final class MarsGround {
 		if (q > 1.1) {
 			return;
 		}
-		double pillar = rock.getValue(x / 10.0 + 400, z / 10.0);
+		double pillar = rock.getValue(x / 19.0 + 400, z / 19.0);
 		for (int y = CHAMBER_Y - CHAMBER_H - 4; y <= CHAMBER_Y + CHAMBER_H + 4; y++) {
 			double v = (y - CHAMBER_Y) / (double) CHAMBER_H, e = q * q + v * v + 0.12 * rock.getValue(x / 13.0, y / 13.0, z / 13.0);
 			if (e > 1.12) {
 				continue;
 			}
-			boolean shelf = y <= CHAMBER_LAVA + 2 && q > 0.74 || y <= CHAMBER_LAVA + 2 && pillar > 0.62;
+			boolean shelf = y <= CHAMBER_LAVA + 2 && q > 0.74 || y <= CHAMBER_LAVA + 2 && pillar > 0.55;
 			out[y - minY] = e > 1 || shelf || y < CHAMBER_LAVA - 5 ? hot(x, y, z)
 					: (y <= CHAMBER_LAVA ? Blocks.LAVA : Blocks.AIR).defaultBlockState();
 		}

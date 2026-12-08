@@ -27,9 +27,9 @@ function save(im, rel) { const p = path.join(A, 'textures', rel + '.png'); mk(p)
 function art(rows, pal, base) { const im = base || img(); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(im, x, y, hex(pal[ch])); })); return im; }
 
 const CSAND = ['#7d2419', '#94301e', '#a63a24', '#b7472c', '#c95a38'];
-const SCORCH = ['#1a1211', '#271a18', '#362321', '#482e2a', '#5f3c34'];
+const SCORCH = ['#241817', '#342321', '#46302c', '#5a3d37', '#735045'];
 const CRY = ['#4d0614', '#8c0f22', '#c41f30', '#f04a48', '#ffa08a'];
-const BRIGHT = ['#b01228', '#e63440', '#ff6a5c', '#ffa48c', '#ffe9d6'];
+const BRIGHT = ['#c0142a', '#e82c38', '#ff4c44', '#ff7458', '#ffc09a'];
 const CRIM = ['#3a0a10', '#5e0f18', '#8f1a22', '#b92a2c', '#e0503a', '#ffb070'];
 const facet = (cols, s) => paint((x, y) => {
   const pts = [[2, 3], [9, 1], [14, 6], [5, 9], [11, 11], [1, 14], [15, 15], [8, 15]]; let b = [99, 0], c = 99;

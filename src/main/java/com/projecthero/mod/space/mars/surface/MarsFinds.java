@@ -61,7 +61,7 @@ public final class MarsFinds {
 		double k = t.hash(i, j, 404);
 		Kind kind;
 		switch (c.variant) {
-			case MARS_DUNES -> kind = k < 0.5 ? Kind.WORM_SKELETON : k < 0.65 ? Kind.OBELISK : k < 0.83 ? Kind.ROVER : Kind.CACHE;
+			case MARS_DUNES -> kind = k < 0.27 ? Kind.WORM_SKELETON : k < 0.42 ? Kind.OBELISK : k < 0.58 ? Kind.ROVER : k < 0.8 ? Kind.CACHE : null;
 			case MARS_POLAR -> kind = k < 0.4 ? Kind.PROBE : null;
 			case MARS_OLYMPUS -> kind = k < 0.3 ? Kind.CACHE : k < 0.5 ? Kind.CHAINS : null;
 			case MARS_CRYSTAL -> kind = k < 0.35 ? Kind.CACHE : k < 0.6 ? Kind.PROBE : k < 0.8 ? Kind.CHAINS : null;
@@ -173,8 +173,8 @@ public final class MarsFinds {
 			c.set(27, dy, dz, bone(Math.abs(Math.cos(a)) > 0.7 ? Direction.Axis.Y : Direction.Axis.Z));
 			c.set(28, dy, dz, bone(Direction.Axis.X));
 			if (k % 8 == 0) {
-				for (int q = 1; q <= 2; q++) {
-					c.set(28 + q / 2, spineY + (int) Math.round(jr * 0.8 + Math.sin(a) * (jr - q)), jz + (int) Math.round(Math.cos(a) * (jr - q)), Blocks.CALCITE);
+				for (double q = 0.5; q <= 2.5; q += 0.5) {
+					c.set(28, spineY + (int) Math.round(jr * 0.8 + Math.sin(a) * (jr - q)), jz + (int) Math.round(Math.cos(a) * (jr - q)), Blocks.CALCITE);
 				}
 			}
 		}
