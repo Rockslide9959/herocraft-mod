@@ -949,8 +949,11 @@ public final class Trials {
 		send(p, to, at, p.getYRot());
 	}
 
-	/** {@code SpaceOxygen}: the air they were sent off with. */
+	/** {@code SpaceOxygen}: the air they were sent off with. Nobody suffocates while the Martians have them. */
 	static boolean hasAir(ServerPlayer p) {
+		if (TrialsGuard.state(p) != TrialsGuard.NONE) {
+			return true;
+		}
 		Long until = AIR_UNTIL.get(p.getUUID());
 		return until != null && until > p.server.overworld().getGameTime();
 	}

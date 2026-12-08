@@ -558,8 +558,8 @@ public final class TrialsDetail {
 			}
 			for (int dx = -3; dx <= 3; dx++) {
 				for (int dz = -3; dz <= 3; dz++) {
-					if (ArenaShape.hash(px + dx, 5, pz + dz) % 14 == 0 && !carved(px + dx, py - 1, pz + dz)) {
-						set(px + dx, py - 1, pz + dz, Blocks.BONE_BLOCK.defaultBlockState());
+					if (ArenaShape.hash(px + dx, 5, pz + dz) % 24 == 0 && Math.hypot(dx, dz) < 2.5 && !carved(px + dx, py - 1, pz + dz)) {
+						set(px + dx, py - 1, pz + dz, Blocks.GRAVEL.defaultBlockState());
 					}
 				}
 			}
