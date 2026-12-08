@@ -2,6 +2,9 @@
   "type": "projecthero:trials",
   "generator": {
     "type": "projecthero:trials",
-    "biome": "projecthero:trials"
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:trials"
+    }
   }
 }
