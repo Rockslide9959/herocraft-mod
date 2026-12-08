@@ -182,6 +182,10 @@ public final class ApeFilmHarness implements ClientModInitializer {
 		on(p -> p.serverLevel().setDayTime(night ? 18000 : 1000));
 		mc.submit(() -> mc.options.hideGui = from != null).join(); // hiding the HUD hides the hands too
 		Thread.sleep(1500);
+		mc.submit(() -> {
+			mc.gui.getChat().clearMessages(true);
+			mc.gui.clear();
+		}).join();
 		rate(RATE);
 		frame = 0;
 		filming = name;
@@ -205,6 +209,12 @@ public final class ApeFilmHarness implements ClientModInitializer {
 		mc.submit(() -> k.setDown(false)).join();
 		ticks(2);
 		mc.submit(() -> mc.options.keyShift.setDown(false)).join();
+	}
+
+	/** What Shift+H sends (the key itself reads the real keyboard's Shift). */
+	private static void shiftH() {
+		Minecraft.getInstance().submit(() -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+				new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.POWER_DOWN, 0))).join();
 	}
 
 	private static void look(float pitch) {
@@ -253,7 +263,7 @@ public final class ApeFilmHarness implements ClientModInitializer {
 				ticks(36);
 				now("Shift+G");
 				key(keys[3], false, 2);
-				key(ModKeyBindings.POWER_SELECT, true, 2);
+				shiftH();
 				ticks(5);
 				now("Z and Shift+H do nothing");
 				key(keys[2], false, 2);
@@ -281,7 +291,7 @@ public final class ApeFilmHarness implements ClientModInitializer {
 				look(0);
 				ticks(80);
 				now("golden");
-				key(ModKeyBindings.POWER_SELECT, true, 2);
+				shiftH();
 				ticks(36);
 				now("Shift+H");
 			});
@@ -302,7 +312,7 @@ public final class ApeFilmHarness implements ClientModInitializer {
 			rate(20f);
 			look(-90);
 			ticks(30);
-			key(ModKeyBindings.POWER_SELECT, true, 2);
+			shiftH();
 			ticks(90);
 			now("resisted");
 		}
