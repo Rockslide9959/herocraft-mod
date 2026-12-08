@@ -312,7 +312,36 @@ public final class ShazamTouchHarness {
 		at(t, () -> server(mc, p -> System.out.println("[SZA] word " + Shazam.speak(p))));
 	}
 
+	private static void log(String m) {
+		System.out.println("[SZA] " + System.currentTimeMillis() + " " + m);
+	}
+
+	/** Flag line 1 "sound": transform, turn back, transform, with every sound the client plays logged (see sound_film.md). */
+	private static void soundScript(Minecraft mc) {
+		mc.getSoundManager().addListener((inst, set, range) -> log("SOUND " + inst.getLocation() + " vol " + inst.getVolume() + " range " + range
+				+ " file " + inst.getSound().getLocation() + " sub " + (set.getSubtitle() == null ? "-" : set.getSubtitle().getString())));
+		int t = 20;
+		at(t, () -> skin("wide/steve"));
+		cam(mc, t, 30f, 5.2f, 0.9f, 1.4f);
+		for (String n : new String[] { "snd_transform", "snd_back" }) {
+			record(t + 40, n, 124);
+			at(t + 40, () -> log("REC " + n));
+			at(t + 60, () -> log("WORD"));
+			at(t + 165, () -> log("RECEND " + n));
+			word(mc, t + 60);
+			t += 160;
+		}
+		at(t + 20, () -> {
+			log("done");
+			mc.stop();
+		});
+	}
+
 	private static void script(Minecraft mc) {
+		if (onlyScenes.equals("sound")) {
+			soundScript(mc);
+			return;
+		}
 		int t = 20;
 		for (String k : new String[] { "wide/steve", "slim/alex" }) {
 			String n = k.substring(5);

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.projecthero.mod.armor.PowerEquipmentLock;
 import com.projecthero.mod.spin.data.SpinState;
 import com.projecthero.mod.spin.quest.QuestHorses;
 
@@ -142,6 +143,7 @@ public final class SpinValkyrie {
 				horse.teleportTo(at.x, at.y, at.z);
 			}
 		}
+		lockOldArmour(player, horse);
 		sweepStrays(player, horse);
 		reach(horse);
 		Spin.sound(player, SpinSounds.WHISTLE, 0.9f, 1.0f);
@@ -150,6 +152,19 @@ public final class SpinValkyrie {
 		player.displayClientMessage(Component.translatable(running ? "message.projecthero.spin.valkyrie_running" : "message.projecthero.spin.valkyrie_called", QuestHorses.name(player))
 				.withStyle(ChatFormatting.GOLD), true);
 		return true;
+	}
+
+	/**
+	 * A Valkyrie from before her armour was locked on: plain diamond horse armour is the set she came with. (If he put on his own, he
+	 * took hers off first, so he is a set up, not down.) Any other, enchanted or renamed armour is his and stays as it is, and so does
+	 * everything the horse he won the race on wears.
+	 */
+	private static void lockOldArmour(ServerPlayer player, AbstractHorse horse) {
+		ItemStack armour = horse.getBodyArmorItem();
+		if (horse.getTags().contains(SpinConfig.VALKYRIE_TAG) && !QuestHorses.isQuestHorse(horse)
+				&& armour.is(Items.DIAMOND_HORSE_ARMOR) && armour.getComponentsPatch().isEmpty()) {
+			horse.setBodyArmorItem(PowerEquipmentLock.lockHorseArmour(player, armour.copy()));
+		}
 	}
 
 	/** Any other loaded Valkyrie of his (an old copy, one left over from before) leaves: only ever one. */
@@ -205,7 +220,7 @@ public final class SpinValkyrie {
 		horse.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(SpinConfig.VALKYRIE_JUMP);
 		horse.setHealth(horse.getMaxHealth());
 		horse.equipSaddle(new ItemStack(Items.SADDLE), null);
-		horse.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
+		horse.setBodyArmorItem(PowerEquipmentLock.lockHorseArmour(player, new ItemStack(Items.DIAMOND_HORSE_ARMOR)));
 		horse.setCustomName(Component.translatable("entity.projecthero.valkyrie"));
 		horse.addTag(SpinConfig.VALKYRIE_TAG);
 		horse.setPersistenceRequired();
