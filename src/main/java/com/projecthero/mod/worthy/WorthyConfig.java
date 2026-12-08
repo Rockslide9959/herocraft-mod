@@ -213,10 +213,6 @@ public final class WorthyConfig {
 
 	// ================================================================== flight
 	/** Blocks per second (Thor's Mjolnir flight is 18 cruise / 36 sprinting). */
-	public static final double FLIGHT_CRUISE_BPS_MJOLNIR = 15.0;
-	public static final double FLIGHT_SPRINT_BPS_MJOLNIR = 30.0;
-	public static final double FLIGHT_CRUISE_BPS_STORMBREAKER = 13.0;
-	public static final double FLIGHT_SPRINT_BPS_STORMBREAKER = 26.0;
 	/**
 	 * The take-off: a little lift and straight into Thor's flight pose. v0.17.7 (user: "remove the hammer spinning animation when
 	 * flight starts"): the whirl spin-up (ANIM_TAKEOFF) is gone -- {@code WorthyFlight.start} sets no animation and clears a Launch's.

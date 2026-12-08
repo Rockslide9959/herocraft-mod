@@ -23,7 +23,7 @@ import net.minecraft.util.Mth;
 /**
  * v0.17.5 Sentry HUD, bottom-right, on the shared Minecraft-style column ({@link VanillaHud.Stack}):
  * <pre>
- *   Flying  Boost 0:21  Shield 0:04  Sense  Suit  Trial    status tags (wrap)
+ *   Flying  Boost  Shield 0:04  Sense  Suit  Trial    status tags (wrap)
  *   THE SENTRY / THE VOID
  *   Sun  [Meter, yellow]  82   fuels the Sentry moves (v0.17.7: the shared Meter; {@link #xpBar} stays for Thor's bar)
  *   Void [Meter, red]     47   the danger; 50/75/90 marks, the number reddens past 50 and again past 90
@@ -88,8 +88,8 @@ public final class SentryHud {
 		if (s.flying) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.flying").getString(), VanillaHud.WHITE));
 		}
-		if (s.boostUntil > now) {
-			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.boost").getString() + " " + clock(s.boostUntil - now), GOLD_TEXT));
+		if (com.projecthero.mod.flight.FlightBoost.on(p)) {
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.boost").getString(), GOLD_TEXT));
 		}
 		if (s.senseUntil > now) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.sense").getString() + " " + clock(s.senseUntil - now), GOLD_TEXT));
@@ -129,10 +129,8 @@ public final class SentryHud {
 				if (ids.length == 0) {
 					continue;
 				}
-				if (slot == AbilitySlot.SLOT_3 && !dark) {
-					// X: the dash on the ground, the Flight Boost in the air
-					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("hud.projecthero.sentry.x_both"), null));
-					continue;
+				if (slot == AbilitySlot.SLOT_3 && !dark && s.flying) {
+					continue; // X is empty in flight
 				}
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.sentry.ability." + ids[0]),
 						ids.length > 1 ? Component.translatable("projecthero.sentry.ability." + ids[1]) : null));
@@ -150,21 +148,15 @@ public final class SentryHud {
 		for (int i = 0; i < SLOTS.length; i++) {
 			AbilitySlot slot = SLOTS[i];
 			String[] ids = SentryAbilityManager.idsOf(slot, dark);
+			if (slot == AbilitySlot.SLOT_3 && !dark && s.flying) {
+				continue; // X is empty in flight
+			}
 			if (ids.length == 0) {
 				hud.slot(i, VanillaHud.keyLabel(slot), false, false, 0f, 0, 0f, false);
 				continue;
 			}
 			String shown = ids[shift && ids.length > 1 ? 1 : 0];
 			String other = ids.length > 1 ? ids[shift ? 0 : 1] : null;
-			if (slot == AbilitySlot.SLOT_3 && !dark && (s.flying || s.boostUntil > now)) {
-				// round 3: X in the air is the Flight Boost -- while it runs the box counts its seconds down, lit
-				shown = SentryAbilityManager.FLIGHT_BOOST;
-				if (s.boostUntil > now) {
-					int left = (int) (s.boostUntil - now);
-					hud.slot(i, VanillaHud.keyLabel(slot), true, shift, 1f - left / (float) SentryConfig.BOOST_TICKS, (left + 19) / 20, 0f, true);
-					continue;
-				}
-			}
 			int cd = SentryAbilityManager.cooldownRemaining(p, shown);
 			float frac = Math.min(1f, cd / (float) Math.max(1, SentryAbilityManager.maxCooldown(shown)));
 			float otherFrac = other == null ? 0f

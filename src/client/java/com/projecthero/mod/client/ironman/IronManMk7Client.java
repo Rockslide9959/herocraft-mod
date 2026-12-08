@@ -12,7 +12,7 @@ import net.minecraft.client.player.LocalPlayer;
 /**
  * v0.17.7 (user) Mk VII Silver Centurion, the client's inputs ({@link CenturionActionPayload}, every one re-checked by the server):
  * Right-click (the use key) down / up while a weapon module is out: Blade Whirl, the shield's block / bash, the tractor's grab /
- * throw. (The Afterburner is the shared IronManSprintBoost: IronManSprintBoostClient sends its double tap.)
+ * throw. (The Afterburner is the shared flight boost, FlightBoostClient.)
  */
 public final class IronManMk7Client {
 	private static boolean useSent;

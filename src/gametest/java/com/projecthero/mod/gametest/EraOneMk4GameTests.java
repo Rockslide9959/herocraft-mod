@@ -332,15 +332,15 @@ public class EraOneMk4GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void underwaterFlightIsFifteenThirtyFiveAndBoostFiftyFive(GameTestHelper h) {
-		double cruise = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, false));
-		double sprint = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, false));
-		double boost = SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, true));
+		double cruise = FlightSpeedsGameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, false));
+		double sprint = FlightSpeedsGameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, false));
+		double boost = FlightSpeedsGameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), true, true));
 		System.out.println("[e1mk4 movement] underwater flight measured: cruise " + String.format(java.util.Locale.ROOT, "%.2f", cruise) + ", sprint "
 				+ String.format(java.util.Locale.ROOT, "%.2f", sprint) + ", boost " + String.format(java.util.Locale.ROOT, "%.2f", boost) + " b/s");
 		h.assertTrue(Math.abs(cruise - 15.0) < 0.5, "cruise 15 b/s, got " + cruise);
 		h.assertTrue(Math.abs(sprint - 35.0) < 0.5, "sprint 35 b/s, got " + sprint);
 		h.assertTrue(Math.abs(boost - 55.0) < 0.5, "boost 55 b/s, got " + boost);
-		h.assertTrue(SpeedsV01515GameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, true)) < 15.5, "the boost needs sprint flight");
+		h.assertTrue(FlightSpeedsGameTests.flown(EraOneMk4Moves.waterFlightTune(mk4(), false, true)) < 15.5, "the boost needs sprint flight");
 		h.succeed();
 	}
 

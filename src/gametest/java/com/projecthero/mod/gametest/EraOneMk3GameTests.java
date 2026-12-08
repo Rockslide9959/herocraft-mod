@@ -487,39 +487,6 @@ public class EraOneMk3GameTests implements FabricGameTest {
 		});
 	}
 
-	/**
-	 * v0.17.7 (user): Mk III flight 15 b/s, 30 sprinting; a double tap of sprint while sprint-flying is the 45 b/s boost
-	 * ({@code IronManSprintBoost}, generic per suit), on with no time limit until the sprint flight ends.
-	 */
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void mk3FlightIsFifteenThirtyAndTheSprintBoostFortyFive(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		IronManSuit suit = mk3();
-		h.assertTrue(suit.flightNormalBps() == 15.0 && suit.flightSprintBps() == 30.0, "15 b/s cruise, 30 sprinting");
-		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(MK3) == 45.0, "45 b/s boosted");
-		h.assertFalse(com.projecthero.mod.ironman.IronManSprintBoost.request(p), "not flying: no boost");
-		IronManFlight.setFlying(p, true);
-		h.assertFalse(com.projecthero.mod.ironman.IronManSprintBoost.request(p), "flying but not sprinting: no boost");
-		p.setSprinting(true);
-		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.request(p), "sprint-flying: the double tap boosts");
-		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.on(p) && com.projecthero.mod.ironman.IronManSprintBoost.boosting(p), "boosting");
-		double k = com.projecthero.mod.ironman.IronManSprintBoost.multiplier(p, suit, true);
-		h.assertTrue(Math.abs(k - 1.5) < 1.0e-6, "x1.5 on the 30 b/s sprint, got " + k);
-		var tune = com.projecthero.mod.flight.DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(),
-				suit.maxFlightSpeedMps(), suit.flightCruiseFor(true), true, false, k);
-		h.assertTrue(Math.abs(tune.speed() * 20.0 - 45.0) < 1.0e-6, "flies at 45 b/s, got " + tune.speed() * 20.0);
-		var cruise = com.projecthero.mod.flight.DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(),
-				suit.maxFlightSpeedMps(), suit.flightCruiseFor(false), false, false, 1.0);
-		h.assertTrue(Math.abs(cruise.speed() * 20.0 - 15.0) < 1.0e-6, "cruises at 15 b/s, got " + cruise.speed() * 20.0);
-		com.projecthero.mod.ironman.IronManSprintBoost.tick(p);
-		h.assertTrue(com.projecthero.mod.ironman.IronManSprintBoost.on(p), "no time limit while the sprint flight lasts");
-		p.setSprinting(false);
-		com.projecthero.mod.ironman.IronManSprintBoost.tick(p);
-		h.assertFalse(com.projecthero.mod.ironman.IronManSprintBoost.on(p), "ends with the sprint flight");
-		leave(h, p);
-		h.succeed();
-	}
-
 	// ================================================================== C
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
@@ -632,7 +599,7 @@ public class EraOneMk3GameTests implements FabricGameTest {
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void steepDiveLeansDownAlongThePath(GameTestHelper h) {
-		final double speed = 0.75; // the Mk III's 15 b/s cruise, blocks a tick
+		final double speed = com.projecthero.mod.ironman.Mk3FlightLook.CRUISE;
 		float wDown = com.projecthero.mod.ironman.Mk3FlightLook.pathWeight(0.0, -speed);
 		h.assertTrue(wDown > 0.99f, "a fast straight-down dive is all path: " + wDown);
 		float straightDown = com.projecthero.mod.ironman.Mk3FlightLook.targetLean(0f, 0f, 0f, 0f,
@@ -741,8 +708,8 @@ public class EraOneMk3GameTests implements FabricGameTest {
 				&& Math.abs(mk3.sprint() - com.projecthero.mod.ironman.Mk3FlightLook.SPRINT) < 1.0e-6 && mk3.sprintPose() && mk3.lean() == 1f,
 				"the Mk III keeps its own numbers: " + mk3);
 		com.projecthero.mod.ironman.Mk3FlightLook.Tuning space = com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_vii");
-		h.assertTrue(Math.abs(space.cruise() - 30.0 / 20.0) < 1.0e-6 && Math.abs(space.sprint() - 60.0 / 20.0) < 1.0e-6,
-				"the Mk VIII is normalised against its own 30 / 60 b/s (v0.17.7 flight table): " + space);
+		h.assertTrue(Math.abs(space.cruise() - 20.0 / 20.0) < 1.0e-6 && Math.abs(space.sprint() - 60.0 / 20.0) < 1.0e-6,
+				"the Mk VIII is normalised against its own 20 / 60 b/s: " + space);
 		com.projecthero.mod.ironman.Mk3FlightLook.Tuning hb = com.projecthero.mod.ironman.Mk3FlightLook.tuning(com.projecthero.mod.ironman.Mk3FlightLook.HULKBUSTER);
 		h.assertTrue(!hb.sprintPose() && hb.lean() < 1f && hb.bank() < 1f && hb.limbs() < 1f, "the Hulkbuster stays heavy: " + hb);
 		h.assertTrue(!com.projecthero.mod.ironman.Mk3FlightLook.tuning("mark_1").sprintPose()

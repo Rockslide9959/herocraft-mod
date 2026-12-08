@@ -27,10 +27,6 @@ public final class UndeadEjectConfig {
 	 * second ... and when theyre just a head the player moves at 25 blocks per second"): cruising, sprinting, boosting (right click
 	 * held: along the look, the body burning away) and just a head (boosting or not).
 	 */
-	public static final double FLIGHT_CRUISE_BPS = 10.0;
-	public static final double FLIGHT_SPRINT_BPS = 20.0;
-	public static final double FLIGHT_BOOST_BPS = 32.0;
-	public static final double FLIGHT_HEAD_BPS = 25.0;
 	/**
 	 * The boost burn (user: "it takes 10 second for their body to fully burn away"): 200 ticks of boosting in all, added up over
 	 * every boost of a flight, from a whole body down to the head -- both legs, then both arms, then the body, this many ticks

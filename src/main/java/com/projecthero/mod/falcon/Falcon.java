@@ -131,10 +131,9 @@ public final class Falcon {
 		return s != null && s.hasPower && s.flying;
 	}
 
-	/** The jets are burning. Client-safe. */
+	/** The flight boost: the jets burn. Client-safe. */
 	public static boolean boosting(Player player) {
-		FalconState s = peek(player);
-		return s != null && s.hasPower && s.flying && s.boosting;
+		return flying(player) && com.projecthero.mod.flight.FlightBoost.on(player);
 	}
 
 	/** Tactical Goggles on. Client-safe. */
@@ -266,7 +265,6 @@ public final class Falcon {
 		n.hasPower = false;
 		n.blocked = false;
 		n.flying = false;
-		n.boosting = false;
 		n.goggles = false;
 		n.shieldUntil = 0L;
 		n.rollUntil = 0L;
@@ -350,11 +348,6 @@ public final class Falcon {
 	/** The double-tap jump: take off, or drop out of the flight. */
 	public static void toggleFlight(ServerPlayer player) {
 		FalconFlight.toggle(player);
-	}
-
-	/** X held / let go: the jet burn. */
-	public static void setBoost(ServerPlayer player, boolean on) {
-		FalconFlight.setBoost(player, on);
 	}
 
 	/** Folds the wings away (landed, in water, a command). */
@@ -443,7 +436,6 @@ public final class Falcon {
 		if (now % 5 == 0) {
 			tickThrust(player, now);
 		}
-		FalconAbilityManager.tick(player);
 		FalconAbilities.tick(player);
 	}
 
@@ -468,14 +460,7 @@ public final class Falcon {
 		FalconState s = state(player);
 		float cur = Float.isNaN(s.thrust) ? 0f : s.thrust;
 		float next = cur;
-		boolean boosting = s.boosting;
-		if (s.boosting) {
-			next = cur - FalconConfig.BOOST_COST_PER_SECOND / 4f;
-			if (next <= 0f || !s.flying) {
-				next = Math.max(0f, next);
-				boosting = false;
-			}
-		} else if (s.flying) {
+		if (s.flying) {
 			next = cur + FalconConfig.THRUST_REGEN_FLYING / 4f;
 		} else if (player.onGround()) {
 			next = cur + FalconConfig.THRUST_REGEN_GROUND / 4f;
@@ -483,10 +468,9 @@ public final class Falcon {
 		next = Math.max(0f, Math.min(FalconConfig.THRUST_MAX, next));
 		float ammo = Float.isNaN(s.ammo) ? 0f : s.ammo;
 		float nextAmmo = s.firingUntil > now ? ammo : Math.min(FalconConfig.AMMO_MAX, ammo + FalconConfig.AMMO_REGEN_PER_SECOND / 4f);
-		if (next != s.thrust || boosting != s.boosting || nextAmmo != s.ammo) {
+		if (next != s.thrust || nextAmmo != s.ammo) {
 			FalconState n = s.copy();
 			n.thrust = next;
-			n.boosting = boosting;
 			n.ammo = nextAmmo;
 			save(player, n);
 		}
@@ -531,7 +515,6 @@ public final class Falcon {
 		}
 		long now = player.level().getGameTime();
 		FalconState n = s.copy();
-		n.boosting = false;
 		n.shieldUntil = 0L;
 		n.rollUntil = 0L;
 		n.carryId = -1;
@@ -566,10 +549,9 @@ public final class Falcon {
 		FalconAbilities.removeRedwing(player);
 		forget(player.getUUID());
 		FalconState s = player.getAttachedOrElse(ModAttachments.FALCON_STATE, null);
-		if (s != null && s.hasPower && (s.flying || s.boosting || s.shieldUntil != 0L || s.carryId != -1 || s.firingUntil != 0L || s.redwingId != -1)) {
+		if (s != null && s.hasPower && (s.flying || s.shieldUntil != 0L || s.carryId != -1 || s.firingUntil != 0L || s.redwingId != -1)) {
 			FalconState n = s.copy();
 			n.flying = false;
-			n.boosting = false;
 			n.shieldUntil = 0L;
 			n.carryId = -1;
 			n.firingUntil = 0L;

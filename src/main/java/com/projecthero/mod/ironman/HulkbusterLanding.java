@@ -74,12 +74,15 @@ public final class HulkbusterLanding {
 		return IronManFallLanding.fallIntensity(height);
 	}
 
+	/** v0.18.2: a boosted landing counts as the 25 b/s the suit used to top out at. */
+	private static final double FLIGHT_SPEED_CAP = 1.25;
+
 	/** Flight ended on the ground ({@code IronManLandingSlam.onLanded}): land with the motion it came in with. */
 	public static void onFlightLanded(ServerPlayer p, double peakSpeed, double peakDescent) {
 		if (!suited(p)) {
 			return;
 		}
-		float i = intensity(peakSpeed, peakDescent);
+		float i = intensity(Math.min(peakSpeed, FLIGHT_SPEED_CAP), peakDescent);
 		land(p, i, i >= HEAVY_AT || IronManFlightLook.isHardLanding(peakSpeed, peakDescent, true));
 	}
 

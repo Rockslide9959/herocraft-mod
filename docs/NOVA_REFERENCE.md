@@ -41,7 +41,7 @@ file in step with it.
 ## Nova Force (Slab bar)
 
 - 0-100, starts full. Refills **3 a second**; **half that (1.5/s) while flying**.
-- Flying faster than 25 b/s (i.e. sprint flight) also drains **2 a second** (net -0.5/s).
+- Flying faster than 25 b/s (i.e. sprint flight) also drains **2 a second** (net -0.5/s), 4 boosted.
 - After a NOVA OVERLOAD the bar is **empty** and refills at **half speed for 60 s** (1.5/s, 0.75/s flying -- the two
   slowdowns multiply). The HUD shows it: the bar dimmed, a red line along its bottom draining away, "slow refill Ns".
 - During the Overload the bar is **infinite** (shown full and pulsing, "OVERLOAD: infinite Force N s"); it does not
@@ -59,7 +59,7 @@ file in step with it.
 ## Flight
 
 Double-tap jump in the air while suited (again to drop out; touching the ground lands you). Shared directional flight
-(`DirectionalFlightModel.nova`): **20 b/s** cruising, **45 b/s** sprinting (steady state), 12 b/s straight up/down,
+(`DirectionalFlightModel.nova`): **20 b/s** cruising, **65 b/s** sprinting, 100 boosted (`FLIGHT_SPEEDS.md`), 12 b/s straight up/down,
 strafe 80%. The golden trail (v0.15.15) is drawn client-side (`NovaEffectsRenderer`): a tapering gold ribbon with a hot
 core and a cyan thread from the **interpolated feet** back through the last 11 ticks' positions, plus a few sparks. The
 flight lean pivots round the soles (`PlayerRendererMixin`), so the feet are the entity position in every pose --

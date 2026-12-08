@@ -47,8 +47,6 @@ public final class KryptonianState {
 	public long animStart;
 	/** Game time the Solar Flare started charging, 0 when not charging. */
 	public long flareChargeStart;
-	/** v0.14.11: Flight Boost (X while flying) -- faster sprint flight, the only time the sonic boom fires. */
-	public boolean flightBoost;
 	/** v0.14.16: game time Solar Energy was last drained by anything (moves, flight, regeneration, kryptonite). */
 	public long lastDrain;
 	/** v0.14.16: the held Freeze Breath is blowing right now. */
@@ -57,12 +55,12 @@ public final class KryptonianState {
 	public final Map<String, Long> abilityReadyAt;
 
 	public KryptonianState() {
-		this(false, 0f, false, false, 0L, false, false, 0, 0L, 0L, new HashMap<>(), false, 0L, false);
+		this(false, 0f, false, false, 0L, false, false, 0, 0L, 0L, new HashMap<>(), 0L, false);
 	}
 
 	public KryptonianState(boolean hasPower, float solar, boolean flying, boolean weakened, long depoweredUntil, boolean xray,
 			boolean heatVision, int animId, long animStart, long flareChargeStart, Map<String, Long> abilityReadyAt,
-			boolean flightBoost, long lastDrain, boolean breathing) {
+			long lastDrain, boolean breathing) {
 		this.hasPower = hasPower;
 		this.solar = solar;
 		this.flying = flying;
@@ -74,14 +72,13 @@ public final class KryptonianState {
 		this.animStart = animStart;
 		this.flareChargeStart = flareChargeStart;
 		this.abilityReadyAt = new HashMap<>(abilityReadyAt);
-		this.flightBoost = flightBoost;
 		this.lastDrain = lastDrain;
 		this.breathing = breathing;
 	}
 
 	public KryptonianState copy() {
 		return new KryptonianState(hasPower, solar, flying, weakened, depoweredUntil, xray, heatVision, animId, animStart,
-				flareChargeStart, abilityReadyAt, flightBoost, lastDrain, breathing);
+				flareChargeStart, abilityReadyAt, lastDrain, breathing);
 	}
 
 	public static final Codec<KryptonianState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -97,7 +94,6 @@ public final class KryptonianState {
 			Codec.LONG.optionalFieldOf("flare_charge_start", 0L).forGetter(s -> s.flareChargeStart),
 			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of())
 					.forGetter(s -> new HashMap<>(s.abilityReadyAt)),
-			Codec.BOOL.optionalFieldOf("flight_boost", false).forGetter(s -> s.flightBoost),
 			Codec.LONG.optionalFieldOf("last_drain", 0L).forGetter(s -> s.lastDrain),
 			Codec.BOOL.optionalFieldOf("breathing", false).forGetter(s -> s.breathing)
 	).apply(i, KryptonianState::new));

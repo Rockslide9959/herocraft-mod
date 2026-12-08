@@ -3,6 +3,8 @@ package com.projecthero.mod.client.flight;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.flight.DirectionalFlightModel;
 import com.projecthero.mod.flight.DirectionalFlightModel.Tune;
+import com.projecthero.mod.flight.FlightBoost;
+import com.projecthero.mod.flight.FlightSpeeds;
 import com.projecthero.mod.flight.PhysicsFlightModel;
 import com.projecthero.mod.hero.data.ExperimentalState;
 import com.projecthero.mod.ironman.data.TonyStarkState;
@@ -126,6 +128,8 @@ public final class DirectionalFlight {
 			next = new Vec3(next.x, 0.12, next.z); // off the ground: landing would end the flying bit under a key still held
 		}
 
+		next = edgeLimit(player, next);
+
 		player.setDeltaMovement(next);
 		player.move(MoverType.SELF, next);
 		applyHoverFloor(player);
@@ -133,6 +137,11 @@ public final class DirectionalFlight {
 		velocity = player.getDeltaMovement();
 		player.resetFallDistance();
 		return true;
+	}
+
+	/** v0.18.2: a fast flier eases down at the edge of the loaded chunks ({@link DirectionalFlightModel#edgeLimit}). */
+	public static Vec3 edgeLimit(LocalPlayer player, Vec3 v) {
+		return v.length() <= DirectionalFlightModel.EDGE_FROM ? v : DirectionalFlightModel.edgeLimit(v, clearAhead(player, v.normalize()));
 	}
 
 	/** The engaged flight's numbers this tick, or null if no mod flight is engaged (vanilla / creative flight). */
@@ -145,99 +154,70 @@ public final class DirectionalFlight {
 		boolean sprint = player.isSprinting();
 		float flyingSpeed = player.getAbilities().getFlyingSpeed();
 
-		// Green Lantern Ring Flight -- Sneak+Sprint is Boost
+		boolean boost = FlightBoost.on(player);
+
+		// v0.18.2 (user): cruise / sprint / boost for every flight come from FlightSpeeds (and FlightSpeeds#of follows this order)
 		if (player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false)) {
-			return DirectionalFlightModel.greenLantern(flyingSpeed, sprint, player.input.shiftKeyDown && sprint);
+			return DirectionalFlightModel.greenLantern(FlightSpeeds.GREEN_LANTERN.bps(sprint, boost), boost);
 		}
-		// v0.17.3: Beast Boy's flying forms (hawk, pterodactyl, bat, fly) -- Kryptonian handling at the form's own speed
 		if (com.projecthero.mod.beastboy.BeastBoy.isFlying(player)) {
-			double bps = com.projecthero.mod.beastboy.BeastBoyForms.flightBps(com.projecthero.mod.beastboy.BeastBoy.form(player), sprint);
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), bps / 20.0);
+			FlightSpeeds wings = FlightSpeeds.beastBoy(com.projecthero.mod.beastboy.BeastBoy.form(player));
+			return DirectionalFlightModel.kryptonian(wings == null ? 0.0 : wings.bps(sprint, boost));
 		}
-		// Kryptonian flight -- X is Flight Boost
 		if (Kryptonian.isFlying(player)) {
-			var ks = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
-			return DirectionalFlightModel.kryptonian(sprint, ks != null && ks.flightBoost);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.KRYPTONIAN.bps(sprint, boost));
 		}
-		// v0.17.3: Doctor Fate's golden-ankh hover flight (double-tap Space) -- Kryptonian handling, 14 b/s cruise, 28 sprinting
 		if (com.projecthero.mod.doctorfate.DoctorFate.isFlying(player)) {
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), (sprint ? com.projecthero.mod.doctorfate.DoctorFateConfig.FLIGHT_SPRINT_BPS
-					: com.projecthero.mod.doctorfate.DoctorFateConfig.FLIGHT_CRUISE_BPS) / 20.0);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.DOCTOR_FATE.bps(sprint, boost));
 		}
-		// v0.17.3: Vision's double-tap-Space flight -- Kryptonian handling, 20 b/s cruise, 36 sprinting
 		if (com.projecthero.mod.vision.Vision.isFlying(player)) {
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), (sprint ? com.projecthero.mod.vision.VisionConfig.FLIGHT_SPRINT_BPS
-					: com.projecthero.mod.vision.VisionConfig.FLIGHT_CRUISE_BPS) / 20.0);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.VISION.bps(sprint, boost));
 		}
-		// v0.18.2: Adam Warlock's double-tap-Space flight -- Kryptonian handling, 22 b/s cruise, 40 sprinting
 		if (com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(player)) {
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), (sprint ? com.projecthero.mod.adamwarlock.AdamWarlockConfig.FLIGHT_SPRINT_BPS
-					: com.projecthero.mod.adamwarlock.AdamWarlockConfig.FLIGHT_CRUISE_BPS) / 20.0);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.ADAM_WARLOCK.bps(sprint, boost));
 		}
-		// v0.17.3: the Saiyan's flight (double-tap jump) -- Kryptonian handling; v0.18.2 (user): 15 b/s cruise, sprint and boost by form
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false),
-					com.projecthero.mod.saiyan.Saiyan.flightBps(player, sprint) / 20.0);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.saiyan(com.projecthero.mod.saiyan.Saiyan.form(player)).bps(sprint, boost));
 		}
-		// v0.17.3: Starfire's double-tap-Space flight -- Kryptonian handling, 16 b/s cruise, 32 sprinting; Joy up to x1.4, Fury down to x0.7
 		if (com.projecthero.mod.starfire.Starfire.isFlying(player)) {
-			double bps = (sprint ? com.projecthero.mod.starfire.StarfireConfig.FLIGHT_SPRINT_BPS : com.projecthero.mod.starfire.StarfireConfig.FLIGHT_CRUISE_BPS)
-					* com.projecthero.mod.starfire.Starfire.flightSpeedMult(player);
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), bps / 20.0);
+			// Joy up to x1.4, Fury down to x0.7
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.STARFIRE.bps(sprint, boost) * com.projecthero.mod.starfire.Starfire.flightSpeedMult(player));
 		}
-		// v0.17.3: Raven -- meditating floats her perfectly still; her double-tap-Space levitation is calm (9 b/s, 16 sprinting)
+		// v0.17.3: Raven -- meditating floats her perfectly still
 		if (com.projecthero.mod.raven.Raven.meditating(player)) {
 			return com.projecthero.mod.client.raven.RavenClient.still();
 		}
 		if (com.projecthero.mod.raven.Raven.isFlying(player)) {
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), (sprint
-					? com.projecthero.mod.raven.RavenConfig.FLIGHT_SPRINT_BPS : com.projecthero.mod.raven.RavenConfig.FLIGHT_CRUISE_BPS) / 20.0);
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.RAVEN.bps(sprint, boost));
 		}
-		// v0.17.5: Sentry's X flight -- Kryptonian handling, 22 b/s cruise, 44 sprinting (the takeover drives the body itself)
-		if (com.projecthero.mod.sentry.Sentry.selfFlying(player)) {
-			double bps = sprint ? com.projecthero.mod.sentry.SentryConfig.FLIGHT_SPRINT_BPS : com.projecthero.mod.sentry.SentryConfig.FLIGHT_CRUISE_BPS;
-			if (com.projecthero.mod.sentry.SentryFlight.boosting(player)) {
-				bps *= com.projecthero.mod.sentry.SentryConfig.BOOST_SPEED; // round 3: X while flying -- the Flight Boost, +50% for 30 s
-			}
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), bps / 20.0);
+		if (com.projecthero.mod.sentry.Sentry.selfFlying(player)) { // (the takeover drives the body itself)
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.SENTRY.bps(sprint, boost));
 		}
-		// v0.17.3: Shazam's double-tap-Space flight -- Kryptonian handling, 18 b/s cruise, 34 sprinting (v0.17.7 Planet; was 22 / 44)
 		if (com.projecthero.mod.shazam.Shazam.isFlying(player)) {
-			double bps = sprint ? com.projecthero.mod.shazam.ShazamConfig.FLIGHT_SPRINT_BPS : com.projecthero.mod.shazam.ShazamConfig.FLIGHT_CRUISE_BPS;
-			if (com.projecthero.mod.shazam.ShazamMoves.boosting(player)) {
-				bps *= com.projecthero.mod.shazam.ShazamConfig.BURST_SPEED; // v0.17.7: X while flying -- Mercury Burst, x1.6 for 2 s
-			}
-			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), bps / 20.0);
+			// v0.17.7: X while flying -- Mercury Burst, x1.6 for 2 s
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.SHAZAM.bps(sprint, boost,
+					com.projecthero.mod.shazam.ShazamMoves.boosting(player) ? com.projecthero.mod.shazam.ShazamConfig.BURST_SPEED : 1.0));
 		}
-		// v0.17.3: Undead's blood-jet flight (double-tap jump) -- the Saiyan's handling, 10 b/s cruise, 20 sprinting; right click held
-		// is the boost, 32 b/s along the look as the body burns away; just a head 25 b/s (UndeadFlight.bps)
 		if (com.projecthero.mod.undead.UndeadFlight.isFlying(player)) {
-			com.projecthero.mod.undead.data.UndeadState us = com.projecthero.mod.undead.Undead.peek(player);
-			boolean boost = com.projecthero.mod.client.undead.UndeadClient.boostHeld() || com.projecthero.mod.undead.UndeadFlight.boosting(player);
-			double bps = com.projecthero.mod.undead.UndeadFlight.bps(us, player.level().getGameTime(), sprint, boost);
-			Tune t = DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), bps / 20.0);
-			return boost ? t.withForcedForward(bps / 20.0) : t; // (boosting: driven along the look, no key needed)
+			return DirectionalFlightModel.kryptonian((com.projecthero.mod.undead.UndeadFlight.justHead(player) ? FlightSpeeds.UNDEAD_HEAD : FlightSpeeds.UNDEAD)
+					.bps(sprint, boost));
 		}
-		// v0.15.13: Nova flight -- 20 b/s, 40 sprinting
 		if (com.projecthero.mod.nova.Nova.isFlying(player)) {
-			return DirectionalFlightModel.nova(sprint);
+			return DirectionalFlightModel.nova(FlightSpeeds.NOVA.bps(sprint, boost));
 		}
-		// v0.17.1: the Falcon's jet flight -- 19 b/s, 35 sprinting, 40 along the look while X burns the jets
 		if (com.projecthero.mod.falcon.Falcon.flying(player)) {
-			return com.projecthero.mod.falcon.FalconFlight.tune(sprint, com.projecthero.mod.falcon.Falcon.boosting(player));
+			return com.projecthero.mod.falcon.FalconFlight.tune(FlightSpeeds.FALCON.bps(sprint, boost));
 		}
-		// v0.17.1: the Silver Surfer's board -- 60 b/s, 110 sprinting, 150 at Light-Speed
+		// v0.17.1: the Silver Surfer's board; Shift+X Light-Speed is a forced 150 b/s for 3 s
 		if (com.projecthero.mod.silversurfer.SilverSurfer.surfing(player)) {
-			return com.projecthero.mod.silversurfer.SilverSurferFlight.tune(sprint, com.projecthero.mod.silversurfer.SilverSurfer.lightSpeed(player));
+			return com.projecthero.mod.silversurfer.SilverSurferFlight.tune(FlightSpeeds.SILVER_SURFER.bps(sprint, boost),
+					com.projecthero.mod.silversurfer.SilverSurfer.lightSpeed(player));
 		}
-		// v0.16.5: Cyborg's Jet Flight (double-tap jump) -- v0.17.7: 10 b/s, 30 sprinting, 50 boosting
 		if (com.projecthero.mod.cyborg.Cyborg.flying(player)) {
-			return DirectionalFlightModel.cyborg(flyingSpeed, sprint, com.projecthero.mod.cyborg.Cyborg.boosting(player));
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.CYBORG.bps(sprint, boost));
 		}
-		// v0.17.1 (user): Blue Beetle's wings, Hawk Moth's Swarm Flight and the Omnitrix's flying aliens, on the shared model
 		if (com.projecthero.mod.bluebeetle.BlueBeetle.flying(player)) {
-			return DirectionalFlightModel.cruise(flyingSpeed, sprint, DirectionalFlightModel.BLUE_BEETLE_CRUISE_BPS,
-					DirectionalFlightModel.BLUE_BEETLE_SPRINT_BPS);
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.BLUE_BEETLE.bps(sprint, boost));
 		}
 		// v0.17.2 round 3: Buzzshock's and Feedback's held Shift+X (creative too: the keys are the flight there as well)
 		if (com.projecthero.mod.omnitrix.alien.buzzshock.BuzzshockKit.holdFlying(player)) {
@@ -250,45 +230,22 @@ public final class DirectionalFlight {
 		}
 		// v0.17.2 round 4: Jetray's held Shift+X -- the charge's slow drift (Sneak must not sink him), then 200 b/s
 		if (com.projecthero.mod.omnitrix.alien.jetray.JetrayKit.supersonic(player)) {
-			return DirectionalFlightModel.jetraySupersonic(clearAhead(player));
+			return DirectionalFlightModel.jetraySupersonic(clearAhead(player, player.getLookAngle()));
 		}
 		if (com.projecthero.mod.omnitrix.alien.jetray.JetrayKit.supersonicCharging(player)) {
 			return DirectionalFlightModel.heldThrust(flyingSpeed, false, DirectionalFlightModel.JETRAY_CHARGE_BPS, DirectionalFlightModel.JETRAY_CHARGE_BPS);
 		}
-		if (player.getAbilities().flying && !player.getAbilities().instabuild) {
-			if (com.projecthero.mod.miraculous.hawkmoth.HawkMothKit.flying(player)) {
-				return DirectionalFlightModel.cruise(flyingSpeed, sprint, DirectionalFlightModel.HAWK_MOTH_CRUISE_BPS,
-						DirectionalFlightModel.HAWK_MOTH_SPRINT_BPS);
-			}
-			switch (com.projecthero.mod.omnitrix.Omnitrix.active(player)) {
-				case "heatblast" -> {
-					return DirectionalFlightModel.cruise(flyingSpeed, sprint, DirectionalFlightModel.HEATBLAST_CRUISE_BPS,
-							DirectionalFlightModel.HEATBLAST_SPRINT_BPS);
-				}
-				case "stinkfly" -> {
-					// v0.17.2 (Stinkfly revamp, Wet Wings): 30% slower in the rain
-					float wet = com.projecthero.mod.omnitrix.alien.stinkfly.StinkflyKit.flightFactor(player);
-					return DirectionalFlightModel.cruise(flyingSpeed, sprint, DirectionalFlightModel.STINKFLY_CRUISE_BPS * wet,
-							DirectionalFlightModel.STINKFLY_SPRINT_BPS * wet);
-				}
-				case "jetray" -> {
-					// v0.17.2 (user: "give jetray the directional flight ... 25 blocks per second cruise and 45 blocks per second
-					// sprinting"): Streamline doubles it
-					return DirectionalFlightModel.jetray(flyingSpeed, sprint,
-							com.projecthero.mod.omnitrix.alien.jetray.JetrayKit.streamlined(player));
-				}
-				case "big_chill" -> {
-					// v0.17.2 round 4 (user: "make big chills flight the directional flight where he flies in the direction hes looking in
-					// please"): 16 b/s, 30 sprinting
-					return DirectionalFlightModel.bigChill(flyingSpeed, sprint);
-				}
-				case "ghostfreak" -> {
-					// v0.17.2 (user: "make ghost freaks flight the directional flight where he flies in the direction he looks
-					// please"): his double-tap Ghost Flight on the shared model -- 15 b/s, 30 sprinting
-					return DirectionalFlightModel.ghostfreak(flyingSpeed, sprint);
-				}
-				default -> {
-				}
+		if (!player.getAbilities().instabuild) {
+			FlightSpeeds winged = FlightSpeeds.winged(player); // Hawk Moth, Ryuko's dragon, Queen Bee's copter, the flying aliens
+			if (winged != null) {
+				double bps = switch (winged) {
+					// Wet Wings: 30% slower in the rain
+					case STINKFLY -> winged.bps(sprint, boost) * com.projecthero.mod.omnitrix.alien.stinkfly.StinkflyKit.flightFactor(player);
+					case JETRAY -> winged.bps(sprint, boost,
+							com.projecthero.mod.omnitrix.alien.jetray.JetrayKit.streamlined(player) ? DirectionalFlightModel.JETRAY_STREAMLINE_MULT : 1.0);
+					default -> winged.bps(sprint, boost);
+				};
+				return DirectionalFlightModel.at(flyingSpeed, bps);
 			}
 		}
 		// Iron Man suit flight (double-tap jump, Mark 1 timed flight, supersonic burst)
@@ -311,47 +268,40 @@ public final class DirectionalFlight {
 				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
 						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
 			}
-			// v0.14.27: per-suit fixed cruise (Mark 1: 8 b/s), no sprint flight, and the Mark 2 supersonic boost (x2)
-			boolean boost =com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), player.level().getGameTime());
-			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(),
-					suit.flightCruiseFor(sprint && suit.sprintFlight()), sprint && suit.sprintFlight(), supersonic, // v0.15.11: exact per-mark speeds
-					boost ? com.projecthero.mod.ironman.ability.IronManFlares.BOOST_SPEED_MULTIPLIER // v0.15.4: no Mark 6 surge
-							// v0.16.7 Era I (user): the Mk III Flight Boost, x1.8 for 3 s
-							: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, suit.id(), player.level().getGameTime())
-									// v0.16.7 (user) Veronica: a broken Hulkbuster leg's boot jet -- x0.7, x0.45 with both
-									* com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player)
-									// v0.17.7 (user): the Mk VIII -- +20% on every flight speed above y 200 (its old Flight Boost toggle
-									// is gone: Escape Velocity is the shared sprint boost below)
-									* com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player)
-									// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint, x1.6 sprint flight) and its flying Jet Boost kick
-									* com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.flightSpeedMultiplier(player, ts, suit.id(),
-											sprint && suit.sprintFlight())
-									// v0.17.7 (user): the per-suit double-tap sprint boost (Mk III: 30 -> 45 b/s)
-									* com.projecthero.mod.ironman.IronManSprintBoost.multiplier(player, suit, sprint && suit.sprintFlight()));
+			// the short bursts (the old supersonic boost x2, the Mk III Jet Boost x1.8) never stack on the flight boost
+			long now = player.level().getGameTime();
+			boolean suitSprint = sprint && suit.sprintFlight();
+			double burst = com.projecthero.mod.ironman.ability.IronManFlares.boosting(ts, suit.id(), now) ? com.projecthero.mod.ironman.ability.IronManFlares.BOOST_SPEED_MULTIPLIER
+					: com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.flightBoostMultiplier(ts, suit.id(), now);
+			double cruise = suit.flightCruiseFor(suitSprint);
+			FlightSpeeds speeds = FlightSpeeds.ironMan(suit.id());
+			double k = speeds == null || cruise <= 0.0 ? burst : speeds.bps(suitSprint, boost, burst) / cruise;
+			// a broken Hulkbuster leg's boot jet: x0.7, x0.45 with both; the Mk VIII above y 200: x1.2
+			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
+			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(), cruise, suitSprint, supersonic, k);
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {
 			return DirectionalFlightModel.repulsorBoots(false); // v0.14.26: boots only -- no sprint flight
 		}
-		// v0.17.7 Thor x Super Soldier: flying with a lent Mjolnir / Stormbreaker -- Thor's handling, a little slower
+		// v0.17.7 Thor x Super Soldier: flying with a lent Mjolnir / Stormbreaker; X in flight is a x1.5 burst for 2.5 s
 		if (com.projecthero.mod.worthy.WorthyFlight.isFlying(player)) {
-			return com.projecthero.mod.worthy.WorthyFlight.tune(player, flyingSpeed, sprint);
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.WORTHY.bps(sprint, boost, com.projecthero.mod.worthy.WorthyFlight.burst(player)));
 		}
 		// Thor's flight
 		if (player.getAttachedOrElse(ModAttachments.FLYING, false)) {
-			return DirectionalFlightModel.thor(flyingSpeed, sprint);
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.THOR.bps(sprint, boost));
 		}
 		// Max Steel Turbo Flight
 		if (player.getAttachedOrElse(ModAttachments.MAX_STEEL_FLYING, false)) {
-			return DirectionalFlightModel.maxSteel(flyingSpeed, sprint); // v0.15.15: 18 b/s, 36 sprinting
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.MAX_STEEL.bps(sprint, boost));
 		}
-		// the experimental hero flights: the Flight power, Wind / Psychic / Telekinetic / Magnetic flight, rock / flame flight
+		// the experimental hero flights: the Flight power, Wind / Telekinetic / Magnetic flight, rock / fire / ice / water flight
 		ExperimentalState st = player.getAttachedOrElse(ModAttachments.EXPERIMENTAL_STATE, null);
 		if (player.getAttachedOrElse(ModAttachments.HERO_FLYING, false)) {
 			if (st != null && st.ownedPowers.contains("power_03_flight")) {
-				// v0.16.5 rework: 20 b/s, 50 sprinting on Lift, Afterburner x1.6, Slipstream x1.5, Hover dead still
-				return com.projecthero.mod.client.mutation.FlightClient.tune(player, sprint);
+				return com.projecthero.mod.client.mutation.FlightClient.tune(player, sprint, boost);
 			}
-			return DirectionalFlightModel.vanilla(flyingSpeed, sprint);
+			return DirectionalFlightModel.at(flyingSpeed, FlightSpeeds.MUTATION.bps(sprint, boost));
 		}
 		// Magnetic hover over metal
 		if (resource(player, "power_26_magnetic_manipulation/hover_src") > 0.5f) {
@@ -361,12 +311,11 @@ public final class DirectionalFlight {
 	}
 
 	/**
-	 * v0.17.2 round 4: blocks of loaded chunks along the look, up to {@link DirectionalFlightModel#SUPERSONIC_LOOK} (a chunk this client has,
+	 * v0.17.2 round 4: blocks of loaded chunks along {@code look}, up to {@link DirectionalFlightModel#SUPERSONIC_LOOK} (a chunk this client has,
 	 * the server has too). Sampled every 4 blocks. In a fresh world this is what really sets his speed: he flies as fast as chunks
 	 * generate and arrive (about 30 b/s at render distance 8 in the test run), and 200 over ground already generated or over the build limit.
 	 */
-	private static double clearAhead(LocalPlayer player) {
-		var look = player.getLookAngle();
+	private static double clearAhead(LocalPlayer player, Vec3 look) {
 		if (player.getY() > player.level().getMaxBuildHeight() + 2.0 && look.y >= -0.05) {
 			return DirectionalFlightModel.SUPERSONIC_LOOK; // over the build limit nothing unloaded can be in his way
 		}

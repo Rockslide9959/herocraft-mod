@@ -32,7 +32,6 @@ public final class CyborgClient {
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.cyborg.entity.CyborgEntities.CRUDE_MOTHER_BOX,
 				CrudeMotherBoxRenderer::new);
 		HudRenderCallback.EVENT.register(CyborgHud::render);
-		CyborgBoostClient.initialize(); // v0.17.7: double-tap Left Ctrl while sprint-flying
 		WorldRenderEvents.AFTER_ENTITIES.register(CyborgEffectsRenderer::render);
 		ClientPlayNetworking.registerGlobalReceiver(CyborgScanPayload.TYPE, (payload, context) -> CyborgScanClient.receive(payload));
 		// v0.16.5: Shift+V -- the Boom Tube menu (the Bifrost's screen in Mother Box colours)

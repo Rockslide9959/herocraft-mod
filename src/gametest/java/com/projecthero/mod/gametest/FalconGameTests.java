@@ -182,44 +182,6 @@ public class FalconGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void thrustBurnsWhileBoostingAndRefillsOnTheGround(GameTestHelper helper) {
-		ServerPlayer p = falcon(helper, 2.5, 6.0, 2.5);
-		p.setOnGround(false);
-		FalconState n = Falcon.state(p).copy();
-		n.thrust = 60f;
-		n.flying = true;
-		n.boosting = true;
-		p.setAttached(ModAttachments.FALCON_STATE, n);
-		pump(helper, p);
-		helper.runAfterDelay(21, () -> {
-			float t = Falcon.thrust(p);
-			helper.assertTrue(t < 60f - FalconConfig.BOOST_COST_PER_SECOND + 4f && t > 60f - FalconConfig.BOOST_COST_PER_SECOND - 4f,
-					"about 14 Thrust burnt in a second, now " + t);
-			Falcon.setBoost(p, false);
-			Falcon.stopFlying(p);
-			p.setOnGround(true);
-			float before = Falcon.thrust(p);
-			helper.runAfterDelay(21, () -> {
-				float after = Falcon.thrust(p);
-				helper.assertTrue(after - before > FalconConfig.THRUST_REGEN_GROUND - 4f, "refills about 12 a second on the ground, got " + (after - before));
-				helper.succeed();
-			});
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void boostTurnsOffWithNoThrust(GameTestHelper helper) {
-		ServerPlayer p = falcon(helper, 2.5, 6.0, 2.5);
-		FalconState n = Falcon.state(p).copy();
-		n.flying = true;
-		n.thrust = 0f;
-		p.setAttached(ModAttachments.FALCON_STATE, n);
-		Falcon.setBoost(p, true);
-		helper.assertFalse(Falcon.state(p).boosting, "no Thrust, no boost");
-		helper.succeed();
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void wingSlashHitsTheArcForFifteen(GameTestHelper helper) {
 		floor(helper);
@@ -231,22 +193,6 @@ public class FalconGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs((100f - front.getHealth()) - FalconConfig.SLASH_DAMAGE) < EPS, "15 in front, took " + (100f - front.getHealth()));
 		helper.assertTrue(behind.getHealth() == 100f, "behind him: untouched");
 		helper.assertTrue(Falcon.cooldownRemaining(p, FalconAbilities.SLASH) == FalconConfig.SLASH_COOLDOWN, "2.5s cooldown");
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightSpeedsAreTheUsersNumbers(GameTestHelper helper) {
-		helper.assertTrue(Math.abs(FalconFlight.tune(false, false).speed() * 20.0 - 19.0) < 1.0e-6, "19 b/s cruising");
-		helper.assertTrue(Math.abs(FalconFlight.tune(true, false).speed() * 20.0 - 30.0) < 1.0e-6, "30 b/s sprinting");
-		DirectionalFlightModel.Tune jets = FalconFlight.tune(false, true);
-		helper.assertTrue(Math.abs(jets.forcedForward() * 20.0 - 40.0) < 1.0e-6, "40 b/s with the jets burning");
-		// the jet burn drives along the look with no keys held
-		Vec3 look = new Vec3(0, 0, 1);
-		Vec3 wanted = DirectionalFlightModel.wantedVelocity(look, 0f, 0f, 0f, 0, jets);
-		helper.assertTrue(Math.abs(wanted.length() * 20.0 - 40.0) < 1.0e-6 && wanted.z > 0, "hold X: 40 b/s along the look, got " + wanted.length() * 20.0);
-		helper.assertTrue(DirectionalFlightModel.steering(0f, 0f, 0, jets), "the jets steer by themselves");
-		helper.assertTrue(DirectionalFlightModel.wantedVelocity(look, 0f, 0f, 0f, 0, FalconFlight.tune(false, false)).lengthSqr() == 0.0,
-				"no keys, no jets: a dead hover");
 		helper.succeed();
 	}
 
@@ -263,30 +209,15 @@ public class FalconGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void holdXBurnsTheJetsTapIsTheAfterburner(GameTestHelper helper) {
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void xIsTheAfterburnerAtOnce(GameTestHelper helper) {
 		ServerPlayer p = falcon(helper, 2.5, 6.0, 2.5);
 		Falcon.toggleFlight(p);
 		p.setOnGround(false);
-		pump(helper, p);
 		FalconAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
-		helper.runAfterDelay(FalconConfig.BOOST_HOLD_TICKS + 3, () -> {
-			helper.assertTrue(Falcon.state(p).boosting && FalconAbilityManager.holdingJets(p), "X held: the jets burn");
-			helper.assertTrue(Falcon.cooldownRemaining(p, FalconAbilities.AFTERBURNER) == 0, "a hold is not the Afterburner");
-			float before = Falcon.thrust(p);
-			helper.runAfterDelay(20, () -> {
-				helper.assertTrue(Falcon.thrust(p) < before - FalconConfig.BOOST_COST_PER_SECOND + 5f, "the burn costs Thrust, " + before + " -> " + Falcon.thrust(p));
-				FalconAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
-				helper.assertFalse(Falcon.state(p).boosting, "let go: the burn stops");
-				Falcon.setThrust(p, FalconConfig.THRUST_MAX);
-				// a tap: down and up at once
-				FalconAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
-				FalconAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
-				helper.assertTrue(Falcon.cooldownRemaining(p, FalconAbilities.AFTERBURNER) == FalconConfig.AFTERBURNER_COOLDOWN, "a tap is the Afterburner");
-				helper.assertFalse(Falcon.state(p).boosting, "and no burn");
-				helper.succeed();
-			});
-		});
+		helper.assertTrue(Falcon.cooldownRemaining(p, FalconAbilities.AFTERBURNER) == FalconConfig.AFTERBURNER_COOLDOWN, "X is the Afterburner, on the press");
+		helper.assertFalse(Falcon.boosting(p), "and not the flight boost");
+		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

@@ -82,6 +82,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.darkseid.DarkseidConfig.load();
 		com.projecthero.mod.spider.SpiderManConfig.load(); // v0.16.1: the Spider-Man revamp (web structures, the 18 moves)
 		ModAttachments.initialize();
+		com.projecthero.mod.flight.FlightBoost.initialize(); // v0.18.2: the one flight boost (double press of the sprint key)
 		ModItems.initialize();
 		com.projecthero.mod.saiyan.SaiyanSounds.initialize(); // v0.17.3: the Saiyan power's synthesised sounds
 		IronManItems.initialize();

@@ -125,7 +125,7 @@ public final class SentryFxClient {
 			if (s != null && s.hasPower && s.beamStart != 0L && !BeamClashClient.hides(p)) {
 				gaze(mc, level, p, s, partial, now, light, dark);
 			}
-			if (s != null && s.hasPower && s.boostUntil > level.getGameTime() && s.flying) {
+			if (s != null && s.hasPower && com.projecthero.mod.flight.FlightBoost.on(p) && Sentry.selfFlying(p)) {
 				contrail(mc, p, partial, now, light);
 			}
 		}

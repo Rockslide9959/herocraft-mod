@@ -638,16 +638,16 @@ public class GreenLanternGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void boostDrainsMoreThanBeforeForTheSprintTrail(GameTestHelper helper) {
+	public void boostDrainsDouble(GameTestHelper helper) {
 		ServerPlayer player = bonded(helper);
 		GreenLanternState s = GreenLantern.state(player).copy();
 		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE;
 		GreenLantern.save(player, s);
 		GreenLanternFlight.onEnter(player);
 		float drain = GreenLanternFlight.tick(player, true); // boosting
-		float expected = (GreenLanternConfig.BOOST_COST_PER_SEC + GreenLanternConfig.FLIGHT_TRAIL_COST_PER_SEC) / 20f;
+		float expected = GreenLanternConfig.FLIGHT_COST_PER_SEC * com.projecthero.mod.flight.FlightBoost.COST_MULTIPLIER / 20f;
 		helper.assertTrue(drain == expected,
-				"boosting should now drain Boost's cost plus the trail's own cost, got " + drain + " expected " + expected);
+				"the flight boost drains double the flight's cost, got " + drain + " expected " + expected);
 		helper.succeed();
 	}
 

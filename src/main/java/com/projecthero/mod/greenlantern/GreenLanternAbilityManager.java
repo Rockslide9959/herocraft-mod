@@ -347,8 +347,7 @@ public final class GreenLanternAbilityManager {
 		GreenLanternConstructs.tickRescueHeld(player);
 
 		if (GreenLanternFlight.isFlying(player)) {
-			boolean boosting = player.isShiftKeyDown() && player.isSprinting();
-			float drain = GreenLanternFlight.tick(player, boosting);
+			float drain = GreenLanternFlight.tick(player, com.projecthero.mod.flight.FlightBoost.on(player));
 			if (GreenLanternRanks.rank(player) >= 4) {
 				drain *= 1f - GreenLanternConfig.RANK4_FLIGHT_DRAIN_CUT; // v0.17.1: Honor Guard flies cheaper
 			}

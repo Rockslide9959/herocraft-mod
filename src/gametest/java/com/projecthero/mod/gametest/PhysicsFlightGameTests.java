@@ -35,15 +35,15 @@ public class PhysicsFlightGameTests implements FabricGameTest {
 	private static List<Tune> everyFlight() {
 		IronManSuit m6 = IronManSuits.MARK_6;
 		return List.of(
-				DirectionalFlightModel.greenLantern(GreenLanternConfig.FLIGHT_FLYING_SPEED, true, false),
-				DirectionalFlightModel.kryptonian(false, false),
-				DirectionalFlightModel.kryptonian(true, true),
-				DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, true),
-				DirectionalFlightModel.nova(false),
+				DirectionalFlightModel.greenLantern(55.0, false),
+				DirectionalFlightModel.kryptonian(20.0),
+				DirectionalFlightModel.kryptonian(100.0),
+				DirectionalFlightModel.at(ThorPowers.THOR_FLYING_SPEED, 55.0),
+				DirectionalFlightModel.nova(20.0),
 				DirectionalFlightModel.ironManSuit(m6.flightSpeed(), m6.flightAcceleration(), m6.maxFlightSpeedMps(),
 						m6.flightCruiseFor(true), true, false, 1.0),
-				DirectionalFlightModel.maxSteel(0.1f, false),
-				DirectionalFlightModel.flightPower(true, true, false, false, false));
+				DirectionalFlightModel.at(0.1f, 17.0),
+				DirectionalFlightModel.flightPower(18.0, false));
 	}
 
 	private static Vec3 fly(Vec3 v, Vec3 look, float throttle, Tune tune, int ticks) {
