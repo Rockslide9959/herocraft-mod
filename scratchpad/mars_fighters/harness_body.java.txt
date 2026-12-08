@@ -81,13 +81,13 @@
 		double tall = 2;
 		for (var e : MC.level.entitiesForRendering()) {
 			boolean big = e instanceof com.projecthero.mod.space.mars.fighters.GiantFighter;
-			if (e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && e.distanceTo(p) < (big ? 90 : 45) && (foe == null || e.distanceTo(p) < foe.distanceTo(p))) {
+			if (e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && e.position().subtract(ring).horizontalDistance() < 84 && e.getY() > ring.y - 3 && e.distanceTo(p) < (big ? 90 : 30) && (foe == null || e.distanceTo(p) < foe.distanceTo(p))) {
 				foe = e;
 				tall = big ? 5 : 2;
 			}
 		}
 		Vec3 me = p.position().add(0, 1.2, 0), to = foe == null ? me : me.lerp(foe.position().add(0, tall / 2, 0), 0.5);
-		double gap = foe == null ? 4 : Math.min(40, foe.distanceTo(p)), dist = 5.5 + gap * 0.75 + tall;
+		double gap = foe == null ? 4 : Math.min(40, foe.distanceTo(p)), dist = 3.6 + gap * 0.6 + tall * 0.9;
 		Vec3 line = foe == null ? p.getLookAngle() : foe.position().subtract(p.position());
 		// side-on to the two of them, on whichever side the camera already is
 		Vec3 side = new Vec3(-line.z, 0, line.x).normalize();
@@ -101,6 +101,7 @@
 			off = off.normalize().scale(far);
 			want = new Vec3(ring.x + off.x, want.y + 1, ring.z + off.z);
 		}
+		want = new Vec3(want.x, Math.max(want.y, ring.y + 1.6), want.z);
 		camWas = cam == null ? want : cam;
 		lookWas = look == null || cam == null ? to : look;
 		cam = camWas.lerp(want, 0.07);
@@ -186,6 +187,9 @@
 			server(p -> {
 				TrialTeam t = team();
 				float h = p.getHealth();
+				if (t != null && t.run != null && arena() != null && arena().centre().getY() != (int) ring.y) {
+					ring = Vec3.atBottomCenterOf(arena().centre()); // the Pit
+				}
 				if (h < last[0]) {
 					sum[0] += last[0] - h;
 				}
