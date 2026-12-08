@@ -1,5 +1,7 @@
 package com.projecthero.mod.mutant;
 
+import com.projecthero.mod.wolverine.Wolverine;
+
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -12,9 +14,13 @@ public final class MutantMod {
 
 	public static void initialize() {
 		MutantAwakening.initialize();
+		XGene.initialize();
+		Mutants.register(new Mutants.Mutant(Wolverine.KEY, Wolverine::hasPower, p -> Wolverine.grant(p, false),
+				(level, p) -> Wolverine.setClaws(p, true, true), 0xE8B23A)); // bone claws tear out of his fists
 	}
 
 	public static void tick(ServerPlayer player) {
 		MutantAwakening.tick(player);
+		XGene.tickSick(player);
 	}
 }

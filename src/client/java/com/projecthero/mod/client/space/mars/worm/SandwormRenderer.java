@@ -173,11 +173,11 @@ public final class SandwormRenderer extends EntityRenderer<SandwormEntity> {
 	private static void ridge(SandwormEntity e, double behind, PoseStack pose, MultiBufferSource buffers) {
 		Level level = e.level();
 		Vec3 head = e.spine.at(0, behind);
-		double deep = WormGround.top(level, head.x, head.z) - head.y;
-		if (deep < 2 || deep > 9.5 || e.spine.step() < 0.02) {
+		double deep = WormGround.low(level, head.x, head.z) - head.y;
+		if (deep < 2 || deep > 12 || e.spine.step() < 0.02) {
 			return;
 		}
-		double strength = Math.min(1, (9.5 - deep) / 4) * Math.min(1, (deep - 2) / 1.5);
+		double strength = Math.min(1, (12 - deep) / 6) * Math.min(1, (deep - 2) / 1.5);
 		Vec3 way = e.spine.way(0, behind);
 		Vec3 nose = head.add(way.x * 4, 0, way.z * 4);
 		int r = 22;

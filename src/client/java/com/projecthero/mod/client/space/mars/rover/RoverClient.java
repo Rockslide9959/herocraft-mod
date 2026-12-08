@@ -160,7 +160,7 @@ public final class RoverClient {
 			return;
 		}
 		if (hint > 0 && r.getControllingPassenger() == mc.player) {
-			int y = 12;
+			int y = 36; // under an advancement toast
 			for (FormattedCharSequence s : mc.font.split(Component.translatable(r instanceof MarsRoverEntity ? "hud.projecthero.rover.keys_storage" : "hud.projecthero.rover.keys", mc.options.keySprint.getTranslatedKeyMessage(),
 					mc.options.keyJump.getTranslatedKeyMessage(), mc.options.keyShift.getTranslatedKeyMessage(), mc.options.keyInventory.getTranslatedKeyMessage()), Math.min(280, g.guiWidth() - 20))) {
 				int w = mc.font.width(s), x = (g.guiWidth() - w) / 2;

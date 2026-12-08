@@ -251,6 +251,8 @@ public abstract class RoverVehicle extends Entity {
 		return !level().noBlockCollision(this, getBoundingBox().move(0, -0.3, 0));
 	}
 
+	private static final double DEEP = 3.5;
+
 	/** Eases the drawn body, its tilt and its wheels after where it really is. */
 	private void pose(float turn) {
 		bodyYO = Double.isNaN(bodyY) ? getY() : bodyY;
@@ -261,7 +263,13 @@ public abstract class RoverVehicle extends Entity {
 		boolean low = onGroundNow();
 		Vec3 f = nose(), r = new Vec3(-f.z, 0, f.x);
 		double front = ground(f.scale(AXLE)), back = ground(f.scale(-AXLE)), right = ground(r.scale(TRACK)), left = ground(r.scale(-TRACK));
-		double wantY = low ? getY() + Mth.clamp((front + back + right + left) / 4, -0.5, 0.5) : getY();
+		// on a steep slope its box only catches the hill with one edge: the body lies on the slope itself. A ledge doesn't tip it over, a crack doesn't swallow it
+		double mid = Math.max(ground(Vec3.ZERO), Math.max((front + back) / 2, (right + left) / 2));
+		front = Mth.clamp(front, mid - 1.5, mid + 1.5);
+		back = Mth.clamp(back, mid - 1.5, mid + 1.5);
+		right = Mth.clamp(right, mid - 1.5, mid + 1.5);
+		left = Mth.clamp(left, mid - 1.5, mid + 1.5);
+		double wantY = low ? getY() + Mth.clamp((front + back + right + left) / 4, -1.8, 0.5) : getY();
 		double old = Double.isNaN(bodyY) || Math.abs(bodyY - getY()) > 3 ? wantY : bodyY;
 		bodyY = low ? Mth.lerp(0.34, old, wantY) : Mth.lerp(0.6, old, wantY);
 		if (Math.abs(bodyYO - bodyY) > 3) {
@@ -269,25 +277,25 @@ public abstract class RoverVehicle extends Entity {
 		}
 		float p = low ? (float) (Mth.atan2(front - back, AXLE * 2) * Mth.RAD_TO_DEG) : Mth.clamp((float) (getY() - yo) * 22, -22, 22);
 		float q = low ? (float) (Mth.atan2(left - right, TRACK * 2) * Mth.RAD_TO_DEG) : 0;
-		pitch += (Mth.clamp(p, -34, 34) - pitch) * (low ? 0.22f : 0.08f);
-		roll += (Mth.clamp(q + turn * (float) Math.abs(measured) * 2.2f, -26, 26) - roll) * 0.2f;
+		pitch += (Mth.clamp(p, -45, 45) - pitch) * (low ? 0.22f : 0.08f);
+		roll += (Mth.clamp(q + turn * (float) Math.abs(measured) * 2.2f, -42, 42) - roll) * 0.2f;
 		wheel += (float) (measured / 0.6);
 		float s = getControllingPassenger() instanceof Player && !isControlledByLocalInstance() ? Mth.clamp(turn / 3, -1, 1) : level().isClientSide && !isControlledByLocalInstance() ? entityData.get(STEER) : steer;
 		turned += (s - turned) * 0.3f;
 	}
 
-	/** How high the ground is at an offset from it, compared with its own feet: -1.5 to 1.5. */
+	/** How high the ground is at an offset from it, compared with its own feet: {@code -DEEP} to 1.5. */
 	private double ground(Vec3 off) {
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 		double x = getX() + off.x, z = getZ() + off.z;
-		for (int y = Mth.floor(getY() + 1.45); y >= Mth.floor(getY() - 1.5); y--) {
+		for (int y = Mth.floor(getY() + 1.45); y >= Mth.floor(getY() - DEEP); y--) {
 			BlockState s = level().getBlockState(m.set(Mth.floor(x), y, Mth.floor(z)));
 			var shape = s.getCollisionShape(level(), m);
 			if (!shape.isEmpty()) {
-				return Mth.clamp(y + shape.max(net.minecraft.core.Direction.Axis.Y) - getY(), -1.5, 1.5);
+				return Mth.clamp(y + shape.max(net.minecraft.core.Direction.Axis.Y) - getY(), -DEEP, 1.5);
 			}
 		}
-		return -1.5;
+		return -DEEP;
 	}
 
 	private void dust() {
