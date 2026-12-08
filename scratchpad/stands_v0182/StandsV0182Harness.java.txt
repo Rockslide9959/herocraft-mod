@@ -123,6 +123,10 @@ public final class StandsV0182Harness {
 				mc.getSoundManager().addListener((s, e, r) -> {
 					if (s.getLocation().getPath().startsWith("stand.")) {
 						System.out.println("[HARNESS] plays " + s.getLocation() + " vol=" + s.getVolume());
+						if (s.getLocation().getPath().equals("stand.mandom.rewind")) {
+							rewindSound = s;
+							rewindSounds++;
+						}
 					}
 				});
 			}
@@ -205,6 +209,9 @@ public final class StandsV0182Harness {
 			});
 		}
 	}
+
+	private static net.minecraft.client.resources.sounds.SoundInstance rewindSound;
+	private static int rewindSounds;
 
 	private static void at(int t, Runnable r) {
 		AT.merge(t, r, (a, b) -> () -> {
@@ -942,6 +949,32 @@ public final class StandsV0182Harness {
 			at(t + 38, () -> { mc.options.hideGui = false; show = new double[0][]; });
 			t += 44;
 		}
+		if (want("horses")) { // Slow Dancer (left), then Valkyrie beside her, both called with their own whistle
+			as(mc, t, StandType.TUSK, 0);
+			t += 4;
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.2, 1.9, 4.6), new Vec3(0, 1.0, 0), false, false, 0f, null);
+			at(t + 10, () -> { mc.options.hideGui = true; server(mc, com.projecthero.mod.stand.Tusk::slowDancer); });
+			at(t + 20, () -> server(mc, p -> {
+				Stands.revoke(p);
+				com.projecthero.mod.spin.Spin.grant(p);
+				System.out.println("[HARNESS] valkyrie " + com.projecthero.mod.spin.SpinMoves.use(p, com.projecthero.mod.spin.SpinAbilityManager.VALKYRIE));
+			}));
+			for (int k = 26; k < 160; k += 2) { // stand still, side by side
+				at(t + k, () -> server(mc, p -> {
+					for (var h : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Horse.class, p.getBoundingBox().inflate(80))) {
+						boolean valk = com.projecthero.mod.spin.SpinValkyrie.isValkyrie(h);
+						h.setNoAi(true);
+						h.moveTo(base.x + (valk ? 1.5 : -1.5), base.y, base.z, valk ? 35f : -35f, 0f);
+						h.setYBodyRot(h.getYRot());
+						h.setYHeadRot(h.getYRot());
+					}
+					p.teleportTo(base.x, base.y, base.z - 6);
+				}));
+			}
+			record(t + 140, "horses", 3);
+			at(t + 162, () -> { mc.options.hideGui = false; server(mc, p -> com.projecthero.mod.spin.Spin.revoke(p)); });
+			t += 170;
+		}
 		if (want("idle23")) { // Acts 2 and 3 up close, left alone for a while
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(3.0, 0.95, 1.5), new Vec3(3.0, 0.8, 0.5), false, false, 0f, null);
 			at(t + 10, () -> { mc.options.hideGui = true; show = new double[][] { { 2, 2.6, 0.75, 0.5, 12, 0 }, { 3, 3.4, 0.8, 0.4, -8, 0 } }; });
@@ -1346,6 +1379,26 @@ public final class StandsV0182Harness {
 				}
 			}
 		}
+		// ======================================================== round 10: every Stand out and away again, in its own colour
+		if (scenes.contains("r10_")) {
+			Object[][] who = { { "sp", StandType.STAR_PLATINUM, 0 }, { "tw", StandType.THE_WORLD, 0 }, { "t1", StandType.TUSK, 0 }, { "t4", StandType.TUSK, 2500 },
+					{ "md", StandType.MANDOM, 0 } };
+			for (Object[] w : who) {
+				as(mc, t, (StandType) w[1], (Integer) w[2]);
+				t += 20;
+				for (int view = 0; view < 2; view++) {
+					String n = "r10_" + w[0] + (view == 1 ? "_fp" : "");
+					if (want(n)) {
+						scene(mc, t, idx++, view == 1 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, view == 1 ? null : new Vec3(-1.8, 1.7, 3.4),
+								view == 1 ? null : new Vec3(0, 0.95, 0), false, false, 4f, null);
+						record(t + 14, n, 64);
+						at(t + 20, StandClient::pressH);
+						at(t + 56, StandClient::pressH);
+						t += 90;
+					}
+				}
+			}
+		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);
 		t += 30;
@@ -1394,8 +1447,15 @@ public final class StandsV0182Harness {
 			}));
 			hold(r, t + 80, 2);
 			hold(r, t + 90, 2);
+			// thrown 30 blocks away just before: the rewind brings you back, and the clip has to come along; a second V is cooling down
+			at(t + 140, () -> server(mc, p -> p.teleportTo(base.x - 30, base.y, base.z)));
 			hold(v, t + 150, 2);
-			t += 230;
+			hold(v, t + 180, 2);
+			for (int q : new int[] { 154, 180, 208, 226 }) {
+				at(t + q, () -> System.out.println("[HARNESS] rewind clip +" + (q - 150) + " ticks: started " + rewindSounds + ", playing "
+						+ (rewindSound != null && mc.getSoundManager().isActive(rewindSound)) + (rewindSound == null ? "" : ", " + Math.round(Math.sqrt(mc.player.distanceToSqr(rewindSound.getX(), rewindSound.getY(), rewindSound.getZ()))) + " blocks off")));
+			}
+			t += 250;
 		}
 		if (want("mandom_hud")) {
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_FRONT, new Vec3(1.2, 1.4, 1.6), new Vec3(0.3, 0.9, 0), false, true, 0f, null);

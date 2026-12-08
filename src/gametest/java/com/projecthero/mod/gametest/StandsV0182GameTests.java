@@ -676,6 +676,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 			int cd = Stands.cooldownRemaining(ringo, StandMove.MANDOM_REWIND);
 			helper.assertTrue(cd > Mandom.REWIND_COOLDOWN - 5 && cd <= Mandom.REWIND_COOLDOWN, "the 6 s cooldown: " + cd);
 			helper.assertFalse(Mandom.rewind(ringo), "no second rewind while it cools down");
+			helper.assertTrue(Mandom.rewindVolume(3) == 1f && Mandom.rewindVolume(28) == 0.5f && Mandom.rewindVolume(60) == 0f, "bystanders hear it by distance");
 			zb.discard();
 			Stands.revoke(ringo); // drops its rolling history (the checkpoints)
 			helper.succeed();

@@ -89,6 +89,7 @@ public final class StandSounds {
 
 	// ---------------------------------------------------------------- v0.18.2: Mandom (projecthero:stand.mandom.<name>)
 	public static final SoundEvent MANDOM_SUMMON = mandom("summon");
+	/** The user's clip (docs/reference/mandom), 3.3 s, loud from its first tenth of a second: {@code Mandom.rewindSound}. */
 	public static final SoundEvent MANDOM_REWIND = mandom("rewind");
 	public static final SoundEvent MANDOM_SHOT = mandom("revolver_shot");
 	public static final SoundEvent MANDOM_RELOAD = mandom("reload");

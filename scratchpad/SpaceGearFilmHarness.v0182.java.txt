@@ -1,6 +1,6 @@
 // v0.18.2 Space Suit + Oxygen Filler film harness (self-driving, self-closing). To use: copy to
 // src/client/java/com/projecthero/mod/client/SpaceGearFilmHarness.java, add "com.projecthero.mod.client.SpaceGearFilmHarness" to the client
-// entrypoints in fabric.mod.json, write run/spacegear.flag = the modes to film ("look filler moon belt"), run
+// entrypoints in fabric.mod.json, write run/spacegear.flag = the modes to film ("look filler moon belt hud"), run
 // `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Output: run/space_gear_out. Remove both before committing.
 package com.projecthero.mod.client;
 
@@ -126,6 +126,10 @@ public final class SpaceGearFilmHarness implements ClientModInitializer {
 			return;
 		}
 		int tk = ++inWorldTicks;
+		if (air != null) {
+			mc.player.setAttached(com.projecthero.mod.space.oxygen.SpaceOxygen.AIR, air);
+			mc.player.setAttached(SpaceSuit.STATE, new SpaceSuit.State(2000, fuel));
+		}
 		if (filming != null && tk % 2 == 0) {
 			File dir = new File(OUT, "film_" + filming);
 			dir.mkdirs();
@@ -158,6 +162,9 @@ public final class SpaceGearFilmHarness implements ClientModInitializer {
 			}
 			if (modes.contains("belt")) {
 				belt(mc);
+			}
+			if (modes.contains("hud")) {
+				hud(mc);
 			}
 			then(20, () -> System.out.println("[HARNESS] done"));
 			then(30, () -> Runtime.getRuntime().halt(0));
@@ -434,6 +441,90 @@ public final class SpaceGearFilmHarness implements ClientModInitializer {
 		});
 		then(24, () -> shot("moon_jets"));
 		then(2, SpaceGearFilmHarness::clearCast);
+	}
+
+	private static com.projecthero.mod.space.oxygen.SpaceOxygen.Air air;
+	private static float fuel = 1f;
+
+	private static void air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply s, float lungs, float reserve, int tank, int max, float f) {
+		air = new com.projecthero.mod.space.oxygen.SpaceOxygen.Air(lungs, reserve, s.ordinal(), 1f, tank, max);
+		fuel = f;
+	}
+
+	/** The air and jet bars in every state, then at the GUI sizes of common windows. */
+	private static void hud(Minecraft mc) {
+		var S = com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.values();
+		then(4, () -> {
+			mc.options.hideGui = false;
+			go("moon");
+			server(p -> p.teleportTo(p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.MOON), 40.5, 120, 40.5, 30, 12));
+		});
+		then(160, () -> server(p -> {
+			int x = p.getBlockX(), z = p.getBlockZ();
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.connection.teleport(x + 0.5, p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.2, z + 0.5, 30, 12);
+		}));
+		then(30, () -> {
+			air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.SPACE_SUIT, 1, 0, 30000, 34560, 0.88f);
+			try {
+				var f = com.projecthero.mod.client.space.rocket.RocketClient.class.getDeclaredField("parked");
+				f.setAccessible(true);
+				f.set(null, List.of(net.minecraft.core.GlobalPos.of(mc.level.dimension(), mc.player.blockPosition().offset(60, 0, 80))));
+			} catch (ReflectiveOperationException e) {
+				e.printStackTrace();
+			}
+		});
+		int[][] sizes = { { 1280, 720, 2 }, { 1440, 810, 3 }, { 1280, 720, 3 }, { 854, 480, 2 }, { 640, 480, 2 }, { 960, 540, 1 } };
+		for (int[] z : sizes) {
+			then(4, () -> {
+				mc.getWindow().setWindowed(z[0], z[1]);
+				mc.options.guiScale().set(z[2]);
+			});
+			then(8, mc::resizeDisplay);
+			String n = "hud_" + z[0] / z[2] + "x" + z[1] / z[2];
+			then(8, () -> shot(n));
+			then(2, () -> server(p -> p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD))));
+			then(8, () -> shot(n + "_offhand"));
+			then(2, () -> air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.SHELTER, 1, 0, -1, 1, 1f));
+			then(4, () -> shot(n + "_fresh"));
+			then(2, () -> {
+				server(p -> p.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY));
+				air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.SPACE_SUIT, 1, 0, 30000, 34560, 0.88f);
+			});
+		}
+		then(4, () -> {
+			mc.getWindow().setWindowed(854, 480);
+			mc.options.guiScale().set(2);
+		});
+		then(8, mc::resizeDisplay);
+		then(4, () -> air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.SPACE_SUIT, 1, 0, 900, 34560, 0.12f));
+		then(4, () -> shot("hudstate_low"));
+		then(2, () -> server(p -> p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY)));
+		for (var s : S) {
+			then(8, () -> air(s, s == com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.LUNGS ? 0.2f : 0.7f, 700, 3000, 4800, 1f));
+			then(4, () -> shot("hudstate_" + s.name().toLowerCase()));
+		}
+		then(2, () -> air(com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.LUNGS, 0, 0, -1, 1, 1f));
+		then(4, () -> shot("hudstate_no_air"));
+		// the real thing from here: sitting in a parked rocket
+		then(2, () -> {
+			air = null;
+			server(p -> {
+				wear(p);
+				var r = com.projecthero.mod.space.rocket.Rockets.ROCKET.create(p.serverLevel());
+				r.moveTo(p.getX(), p.getY(), p.getZ(), 0, 0);
+				p.serverLevel().addFreshEntity(r);
+				System.out.println("[HARNESS] aboard " + p.startRiding(r, true));
+			});
+		});
+		then(40, () -> shot("hudstate_rocket"));
+		then(4, () -> server(p -> {
+			p.stopRiding();
+			p.teleportTo(p.server.overworld(), 0.5, -60, 0.5, 0, 0);
+		}));
+		then(80, () -> shot("hudstate_earth"));
 	}
 
 	private static void belt(Minecraft mc) {

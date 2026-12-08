@@ -18,7 +18,12 @@ public record StandFxPayload(int kind, double x, double y, double z, double dx, 
 	public static final int BURST = 1;
 	/** Star Finger: a glowing line from the point to {@code (dx, dy, dz)}. */
 	public static final int BEAM = 2;
-	/** Summon / dismiss / awakening: a soft glow and a ring rising round the body. */
+	/**
+	 * v0.18.2 (user: no ring flowing round you, "just make effects pop out of the player thats the same colour as the stand"): shards
+	 * of energy popping out of the body, on a summon, a dismissal (smaller) and a Stand's first awakening. {@code dx} is the main
+	 * colour and {@code dz} the second one (RGB); {@code dy} is +1 out / -1 away, or +-(10 + yaw) for a body lying along that yaw.
+	 * Sent by {@code Stands.burst}.
+	 */
 	public static final int AURA = 3;
 	/** The Uppercut: a rising streak. */
 	public static final int RISE = 4;
