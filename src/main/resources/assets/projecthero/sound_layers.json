@@ -281,5 +281,33 @@
   },
   "omnitrix_stinkfly_wings_up": {
     "omnitrix_stinkfly_wings_up.layer1": 0
+  },
+  "spin_ball_throw": {
+    "spin_ball_throw.layer1": 0
+  },
+  "spin_ball_hit": {
+    "spin_ball_hit.layer1": 0,
+    "spin_ball_hit.layer2": 0
+  },
+  "spin_ball_catch": {
+    "spin_ball_catch.layer1": 0
+  },
+  "spin_golden_release": {
+    "spin_golden_release.layer1": 0,
+    "spin_golden_release.layer2": 0
+  },
+  "spin_ball_breaker": {
+    "spin_ball_breaker.layer1": 12,
+    "spin_ball_breaker.layer2": 12
+  },
+  "spin_quake": {
+    "spin_quake.layer1": 0,
+    "spin_quake.layer2": 2
+  },
+  "spin_leap": {
+    "spin_leap.layer1": 3
+  },
+  "spin_whistle": {
+    "spin_whistle.layer1": 8
   }
 }

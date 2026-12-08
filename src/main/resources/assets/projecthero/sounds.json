@@ -5490,7 +5490,9 @@
     "subtitle": "subtitles.projecthero.spin_whistle",
     "sounds": [
       {
-        "name": "projecthero:spin/spin_whistle"
+        "name": "minecraft:note/flute",
+        "volume": 0.353,
+        "pitch": 1.5
       }
     ]
   },
@@ -9028,6 +9030,249 @@
         "name": "minecraft:mob/bee/hurt3",
         "volume": 0.251,
         "pitch": 0.8
+      }
+    ]
+  },
+  "spin_ball_throw.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/bow",
+        "volume": 0.5,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "spin_ball_hit.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:dig/stone1",
+        "volume": 0.7,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone2",
+        "volume": 0.7,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone3",
+        "volume": 0.7,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone4",
+        "volume": 0.7,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "spin_ball_hit.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/strong1",
+        "volume": 0.48,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong2",
+        "volume": 0.48,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong3",
+        "volume": 0.48,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong4",
+        "volume": 0.48,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong5",
+        "volume": 0.56,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong6",
+        "volume": 0.56,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "spin_ball_catch.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/armor/equip_leather1",
+        "volume": 0.8,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather2",
+        "volume": 0.8,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather3",
+        "volume": 0.8,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather4",
+        "volume": 0.8,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather5",
+        "volume": 0.8,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather6",
+        "volume": 0.8,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "spin_golden_release.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.4,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "spin_golden_release.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.25,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.25,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.25,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.25,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "spin_ball_breaker.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "volume": 0.9,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "volume": 0.9,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "spin_ball_breaker.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "volume": 0.6,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "spin_quake.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.7,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.7,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.7,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "volume": 0.7,
+        "pitch": 0.75
+      }
+    ]
+  },
+  "spin_quake.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/deepslate/break1",
+        "volume": 0.8,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break2",
+        "volume": 0.8,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break3",
+        "volume": 0.8,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break4",
+        "volume": 0.8,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "spin_leap.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/goat/jump1",
+        "volume": 0.64,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/goat/jump2",
+        "volume": 0.64,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "spin_whistle.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:note/flute",
+        "volume": 0.353,
+        "pitch": 2
       }
     ]
   }
