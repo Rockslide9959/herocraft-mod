@@ -27,6 +27,11 @@ films `touch_films.sh`).
   never seen. It follows him for 5 ticks, rolls out to about 3.5 blocks, shows him again from about tick 18-24 and is gone at 46. Lit by
   the strike, then three flickers with arcs. His own first person: a screen veil that parts from the middle, gone in 16 ticks;
   bystanders standing in it see out by 22. His bolts (`ShazamBoltFx`) are now drawn after the smoke: they write depth and cut holes in it.
+- **The transform clip** (user, 2026-12-08: "make this sound effect play when shazam players transform"): `ShazamSounds.TRANSFORM`,
+  `sounds/shazam/transform.ogg` (mono, 4.9 s; only end silence trimmed; original `docs/reference/shazam/shazam_transform_source.mp3`).
+  Starts on the strike's tick, champion and family alike: the shout lands with the bolt, the thunder peaks about 1.6 s later as the smoke
+  thins; the transformation is never delayed. Bound to the player, heard to 32 blocks. While transforming, the vanilla thunder is dropped
+  and the crack and smoke whoosh are soft. Turning back and the ultimate keep the vanilla sounds.
 - **Billy's size** (`ShazamSize`, `ShazamState.child`): N as the untransformed champion switches regular (the default) / child (x0.7, 1.26
   blocks; head drawn x1.2). Not family members, not with a mutation selected, not in Power Armour / Falcon gear / an active Symbiote
   suit (they swallow N). A dormant Symbiote's Predator Vision gives N up to it. Saved, kept through death, gone with the power. A

@@ -13644,6 +13644,7 @@
   "death.attack.projecthero.shazam_lightning": "%1$s was struck by magic lightning",
   "death.attack.projecthero.shazam_lightning.player": "%1$s was struck down by %2$s's magic lightning",
   "subtitles.projecthero.shazam_word": "SHAZAM!",
+  "subtitles.projecthero.shazam_transform": "SHAZAM! Thunder rolls",
   "subtitles.projecthero.shazam_crackle": "Lightning crackles",
   "projecthero.squad.identity.shazam": "Shazam",
   "message.projecthero.shazam.word": "SHAZAM!",
