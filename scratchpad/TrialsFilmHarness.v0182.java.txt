@@ -377,6 +377,8 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 					server(p -> check("one loss counted: " + team().losses, team().losses > 0));
 				}
 				case "win" -> {
+					cmd("marstrials free " + MC.player.getGameProfile().getName());
+					sleep(60);
 					toPrison();
 					cmd("marstrials match " + MC.player.getGameProfile().getName() + " 10");
 					toFight();
@@ -403,6 +405,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 					filming = null;
 					server(p -> check("on the surface " + p.position() + " collar off " + TrialsGuard.state(p), p.level().dimension() == SpaceDimensions.MARS && TrialsGuard.state(p) == 0));
 				}
+				case "forms" -> forms();
 				case "chaos" -> {
 					cmd("marstrials free " + MC.player.getGameProfile().getName());
 					sleep(60);
@@ -551,6 +554,116 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 		server(p -> check("and is in the cell after coming back", back.level().dimension() == TrialsPlan.TRIALS && Trials.teamOf(back) == team()));
 		server(p -> {
 			for (ServerPlayer q : List.of(a, c, back)) {
+				q.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(Component.literal("bye")));
+			}
+		});
+	}
+
+	/** Everybody awkward at once: giants, flyers, riders, an open menu; and a second group taken at the same moment. */
+	private static void forms() throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		cmd("marstrials free " + me);
+		sleep(60);
+		toMars();
+		ServerPlayer hulk = mock("Hulky", cave.add(2, 0, 0)), titan = mock("Titany", cave.add(0, 0, 2)), ben = mock("Benny", cave.add(-1, 0, 0)), krypt = mock("Clarky", cave.add(0, 0, -1)),
+				rider = mock("Rider", cave.add(1, 0, 1)), driver = mock("Driver", cave.add(1, 0, -1)), other = mock("Other", cave);
+		net.minecraft.world.entity.Entity[] ride = new net.minecraft.world.entity.Entity[2];
+		sleep(10);
+		server(p -> {
+			ServerLevel mars = p.serverLevel();
+			say("grants hulk " + com.projecthero.mod.hulk.Hulk.grant(hulk) + " titan " + com.projecthero.mod.titanshifter.TitanShifter.grant(titan) + " omnitrix "
+					+ com.projecthero.mod.omnitrix.Omnitrix.grant(ben) + " krypton " + com.projecthero.mod.kryptonian.Kryptonian.grant(krypt));
+			com.projecthero.mod.hulk.Hulk.transform(hulk, false);
+			say("titan changes " + com.projecthero.mod.titanshifter.TitanShifter.transform(titan) + " alien " + com.projecthero.mod.omnitrix.Omnitrix.transform(ben));
+			krypt.getAbilities().mayfly = krypt.getAbilities().flying = true;
+			var horse = net.minecraft.world.entity.EntityType.HORSE.create(mars);
+			horse.moveTo(rider.position());
+			horse.setTamed(true);
+			mars.addFreshEntity(horse);
+			rider.startRiding(horse, true);
+			var rover = com.projecthero.mod.space.mars.rover.Rovers.build(mars, cave.add(3, 0, -3), 0, driver.getUUID());
+			driver.startRiding(rover, true);
+			ride[0] = horse;
+			ride[1] = rover;
+			other.teleportTo(mars, cave.x + 600, 120, cave.z, 0, 0);
+			p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, 5));
+		});
+		sleep(100);
+		server(p -> {
+			for (ServerPlayer q : List.of(hulk, titan, ben)) {
+				say(q.getGameProfile().getName() + " is " + q.getBbHeight() + " tall before; hulk " + com.projecthero.mod.hulk.Hulk.isHulk(q) + " alien " + com.projecthero.mod.omnitrix.Omnitrix.transformed(q)
+						+ " titan phase " + com.projecthero.mod.titanshifter.TitanShifter.state(q).phase());
+			}
+			say("riding " + rider.isPassenger() + " " + driver.isPassenger());
+		});
+		client(() -> MC.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player)));
+		sleep(5);
+		cmd("marstrials capture " + me);
+		cmd("marstrials capture Other");
+		sleep(200);
+		check("the menu is closed", MC.screen == null);
+		until("awake", 80, () -> team() != null && team().phase == TrialTeam.Phase.PRISON);
+		until("the other group too", 40, () -> Trials.teamOf(other) != null && Trials.teamOf(other).phase == TrialTeam.Phase.PRISON);
+		sleep(60);
+		List<ServerPlayer> all = List.of(hulk, titan, ben, krypt, rider, driver);
+		server(p -> {
+			for (ServerPlayer q : all) {
+				check(q.getGameProfile().getName() + " in the team's prison, " + q.getBbHeight() + " tall, riding " + q.isPassenger() + ", flying " + q.getAbilities().flying,
+						Trials.teamOf(q) == team() && q.level().dimension() == TrialsPlan.TRIALS && TrialsPlan.inPrison(TrialsPlan.local(q.position())) && q.getBbHeight() < 2.2
+								&& !q.isPassenger() && !q.getAbilities().flying && p.serverLevel().noCollision(q));
+			}
+			check("the other group has its own slot", Trials.teamOf(other) != team() && Trials.teamOf(other).slot != team().slot && TrialsPlan.slotOf(other.getX()) == Trials.teamOf(other).slot);
+			check("the horse and the rover stayed on Mars", (ride[0].getRemovalReason() == null || !ride[0].getRemovalReason().shouldDestroy()) && (ride[1].getRemovalReason() == null || !ride[1].getRemovalReason().shouldDestroy()));
+			say("horse " + ride[0].getRemovalReason() + " " + ride[0].isAlive() + ", rover " + ride[1].getRemovalReason());
+			check("the Hulk went back in by himself", !com.projecthero.mod.hulk.Hulk.isHulk(hulk));
+			com.projecthero.mod.hulk.Hulk.transform(hulk, false);
+		});
+		sleep(5);
+		server(p -> {
+			check("no Hulk in the prison", !com.projecthero.mod.hulk.Hulk.isHulk(hulk));
+		});
+		shot("forms_prison");
+		toFight();
+		sleep(120);
+		server(p -> {
+			for (ServerPlayer q : all) {
+				check(q.getGameProfile().getName() + " fights", TrialsGuard.state(q) == TrialsGuard.FIGHTER && TrialsPlan.inArena(TrialsPlan.local(q.position()), false));
+			}
+			com.projecthero.mod.hulk.Hulk.transform(hulk, false);
+			say("in the arena: titan changes " + com.projecthero.mod.titanshifter.TitanShifter.transform(titan) + " alien " + com.projecthero.mod.omnitrix.Omnitrix.transform(ben));
+		});
+		sleep(160);
+		server(p -> {
+			say("my health " + p.getHealth() + ", last hurt by " + (p.getLastDamageSource() == null ? "nothing" : p.getLastDamageSource().getMsgId() + " " + p.getLastDamageSource().getEntity()));
+			check("the Hulk is back", com.projecthero.mod.hulk.Hulk.isHulk(hulk));
+			check("the alien is back", com.projecthero.mod.omnitrix.Omnitrix.transformed(ben));
+			say("titan phase " + com.projecthero.mod.titanshifter.TitanShifter.state(titan).phase() + ", " + titan.getBbHeight() + " tall at " + TrialsPlan.local(titan.position()));
+			check("the fighters weren't moved about", all.stream().allMatch(q -> TrialsPlan.inArena(TrialsPlan.local(q.position()), false)));
+		});
+		shot("forms_arena");
+		cmd("marstrials lose " + me);
+		until("back in the cells", 20, () -> team().phase == TrialTeam.Phase.PRISON);
+		sleep(60);
+		server(p -> {
+			for (ServerPlayer q : all) {
+				check(q.getGameProfile().getName() + " back in the cell, " + q.getBbHeight() + " tall, nobody changed", TrialsPlan.inPrison(TrialsPlan.local(q.position())) && q.getBbHeight() < 2.2 && !com.projecthero.mod.hulk.Hulk.isHulk(q)
+						&& !com.projecthero.mod.omnitrix.Omnitrix.transformed(q) && !com.projecthero.mod.titanshifter.TitanShifter.phase(q).insideForm());
+			}
+		});
+		for (ServerPlayer q : all) {
+			cmd("marstrials free " + q.getGameProfile().getName());
+		}
+		cmd("marstrials free Other");
+		cmd("marstrials free " + me);
+		sleep(60);
+		server(p -> {
+			check("all powers kept", com.projecthero.mod.hulk.Hulk.hasPower(hulk) && com.projecthero.mod.titanshifter.TitanShifter.isShifter(titan)
+					&& com.projecthero.mod.omnitrix.Omnitrix.hasPower(ben) && com.projecthero.mod.kryptonian.Kryptonian.hasPower(krypt));
+			check("emeralds kept", p.getInventory().countItem(net.minecraft.world.item.Items.EMERALD) == 5);
+			com.projecthero.mod.hulk.Hulk.transform(hulk, false);
+			check("the Hulk comes out on Mars again", com.projecthero.mod.hulk.Hulk.isHulk(hulk));
+			for (ServerPlayer q : List.of(hulk, titan, ben, krypt, rider, driver, other)) {
+				check(q.getGameProfile().getName() + " is out, not suppressed", q.level().dimension() == SpaceDimensions.MARS && !com.projecthero.mod.hero.PowerSuppression.isSuppressed(q));
 				q.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(Component.literal("bye")));
 			}
 		});

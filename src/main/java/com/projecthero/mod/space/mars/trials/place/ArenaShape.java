@@ -197,11 +197,13 @@ public final class ArenaShape {
 			return AIR;
 		}
 		if (y == TrialsPlan.PIT_FLOOR - 1 && r < pit) {
+			// dark rock, split by glowing cracks; old bones
+			double vein = Math.sin(c.x * 0.21 + 1.9 * Math.sin(c.z * 0.13)) + Math.sin(c.z * 0.19 + 1.6 * Math.sin(c.x * 0.11 + 1));
 			int h = hash(c.x, 1, c.z) % 100;
-			return h < 4 ? P.BONE : h < 30 ? P.BLACK : h < 45 ? Blocks.GRAVEL.defaultBlockState() : Blocks.BASALT.defaultBlockState();
+			return Math.abs(vein) < 0.07 ? P.GLOW : Math.abs(vein) < 0.2 ? P.BLACK : h == 0 ? P.BONE : c.n > 0.3 ? P.DARK_SMOOTH : Blocks.SMOOTH_BASALT.defaultBlockState();
 		}
 		if (y < 50 && r >= pit && r < pit + 3) {
-			return hash(c.x, y, c.z) % 90 == 0 ? P.MAGMA : hash(c.x >> 1, y >> 1, c.z >> 1) % 3 == 0 ? P.BLACK : Blocks.BASALT.defaultBlockState();
+			return hash(c.x, y, c.z) % 90 == 0 ? P.MAGMA : hash(c.x >> 2, y >> 2, c.z >> 2) % 3 == 0 ? P.BLACK : Blocks.BASALT.defaultBlockState();
 		}
 		return rock(c, y);
 	}

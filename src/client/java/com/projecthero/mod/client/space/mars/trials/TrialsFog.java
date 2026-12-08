@@ -53,7 +53,7 @@ public final class TrialsFog {
 			// across the whole arena, whatever the render distance: the far side is drawn by TrialsArenaFx
 			float k = (float) Math.sqrt(MarsTrialsClient.storm(partial));
 			RenderSystem.setShaderFogStart(Mth.lerp(k, 150, 0));
-			RenderSystem.setShaderFogEnd(Mth.lerp(k, 620, 12));
+			RenderSystem.setShaderFogEnd(Mth.lerp(k, 620, 21));
 		}
 	}
 }
