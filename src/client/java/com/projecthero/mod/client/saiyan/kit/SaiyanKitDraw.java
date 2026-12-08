@@ -110,6 +110,20 @@ final class SaiyanKitDraw {
 		disc(pose, cam, G(), q, rad * 1.3f, rgb, 0.6f * alpha, HALO);
 	}
 
+	/** A light so big the ground would slice it: drawn close to the viewer at the size it has in the distance. Not through a wall. */
+	static void glare(PoseStack pose, Vec3 cam, Vec3 at, float rad, int rgb, float alpha) {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		Vec3 view = cam.subtract(at);
+		double near = view.length();
+		if (near > 2.0 && mc.player != null && mc.level.clip(new net.minecraft.world.level.ClipContext(cam, at, net.minecraft.world.level.ClipContext.Block.VISUAL,
+				net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+			float k = (float) Math.max(0.12, 0.9 / near);
+			glow(pose, cam, cam.subtract(view.scale(k)), rad * k, rgb, alpha);
+		} else {
+			glow(pose, cam, at, rad, rgb, alpha);
+		}
+	}
+
 	/** A bubble of pressure: clear where you look through it, lit at the rim. Only the part above {@code floor} (an offset from its centre). */
 	static void shell(PoseStack pose, Vec3 cam, VertexConsumer vc, Vec3 at, float rad, float floor, int rgb, float white, float alpha, float power) {
 		if (rad <= 0.01f || alpha <= 0.004f) {

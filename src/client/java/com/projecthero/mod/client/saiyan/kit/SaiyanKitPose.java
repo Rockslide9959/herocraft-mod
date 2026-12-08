@@ -431,7 +431,7 @@ public final class SaiyanKitPose {
 			return;
 		}
 		float breath = Mth.sin(t * 0.33f);
-		put(model, fc(0, -0.72f + 0.05f * breath, -0.1f, 0.12f, -0.72f + 0.05f * breath, 0.1f, -0.12f, 0.62f - 0.07f * breath, 0, -0.12f, 0, 0.16f, -0.12f, 0, -0.16f,
+		put(model, fc(0, -0.3f + 0.05f * breath, -0.05f, 0.1f, -0.3f + 0.05f * breath, 0.05f, -0.1f, 0.6f - 0.07f * breath, 0, -0.12f, 0, 0.16f, -0.12f, 0, -0.16f,
 				0.42f - 0.12f * breath, 0.55f), w, left);
 	}
 

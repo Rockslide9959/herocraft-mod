@@ -573,8 +573,8 @@ public final class SaiyanKitClient {
 			float age = t - f.start();
 			float rad = age < 3f ? f.size() * 0.45f * (age / 3f) : f.size() * 0.45f;
 			float a = age < 3f ? 1f : Mth.clamp(1f - (age - 3f) / 11f, 0f, 1f);
-			SaiyanKitDraw.glow(pose, cam, f.pos(), rad * 1.5f, 0xFFF6C0, a);
-			SaiyanKitDraw.glow(pose, cam, f.pos(), 1f + rad * 0.5f, 0xFFFFFF, a);
+			SaiyanKitDraw.glare(pose, cam, f.pos(), rad * 1.5f, 0xFFF6C0, a);
+			SaiyanKitDraw.glare(pose, cam, f.pos(), 1f + rad * 0.5f, 0xFFFFFF, a);
 			SaiyanKitDraw.shell(pose, cam, G(), f.pos(), f.size() * 0.95f * (1f - (1f - Mth.clamp(age / 9f, 0f, 1f)) * (1f - Mth.clamp(age / 9f, 0f, 1f))), -1.6f, 0xFFF0B0, 0.4f,
 					0.4f * a, 3.5f);
 			// rays turning slowly round the source
@@ -624,7 +624,7 @@ public final class SaiyanKitClient {
 		if (s.fired() < 0) {
 			float charge = Mth.clamp((t - s.start()) / s.maxCharge(), 0f, 1f);
 			float flick = 0.85f + 0.15f * Mth.sin(t * 2.3f);
-			float rad = (0.12f + 0.27f * s.width() * charge) * flick * (ownFp ? 0.5f : 1f);
+			float rad = (0.15f + 0.36f * s.width() * charge) * flick * (ownFp ? 0.4f : 1f);
 			Vec3 at = chargeOrb(p, partial);
 			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, 1f);
 			if (!ownFp) {
@@ -873,7 +873,7 @@ public final class SaiyanKitClient {
 		Vec3 uu = new Vec3(u.x, u.y, u.z), vv = dir.cross(uu);
 		double life = x.extra();
 		// a burst of speed that eases off but never stops: he soars on, up and away, thinning out
-		double head = len * 1.2 * (1.0 - Math.exp(-age / (life * 0.24))) + age * 0.3;
+		double head = len * 1.2 * (1.0 - Math.exp(-age / (life * 0.42))) + age * 0.22;
 		double past = Math.max(0.0, head - len);
 		float fade = Mth.clamp((float) ((life + 6 - age) / 10.0), 0f, 1f);
 		SaiyanDragon.draw(pose, cam, s -> {

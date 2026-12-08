@@ -106,8 +106,14 @@ public final class SaiyanAbilityManager {
 		}
 	}
 
-	/** Left click on a creature: the kit's combo. */
+	/** Left click on a creature: the kit's combo, or the ape's stomp. */
 	public static void attack(ServerPlayer player) {
+		if (Saiyan.form(player).ape()) {
+			if (canAct(player)) {
+				ape(player, APE_STOMP);
+			}
+			return;
+		}
 		if (hasContext(player) && player.isAlive() && !Saiyan.charging(player)) {
 			SaiyanKit.attack(player);
 		}
@@ -183,7 +189,7 @@ public final class SaiyanAbilityManager {
 
 	public static int maxCooldown(String id) {
 		return switch (id) {
-			case APE_STOMP -> 60;
+			case APE_STOMP -> 0; // the stomp itself sets the pace; pressed again it chains into three
 			case APE_POUND -> 160;
 			case APE_BLAST -> 240;
 			case APE_LEAP -> 100;

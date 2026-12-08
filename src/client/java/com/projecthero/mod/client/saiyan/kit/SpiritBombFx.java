@@ -454,7 +454,8 @@ public final class SpiritBombFx {
 			// light pouring out of the middle, inside a bubble that is clear to look through and bright at its rim
 			boolean outside = cam.distanceTo(b.pos()) > rad * 1.1f;
 			if (outside) {
-				SaiyanKitDraw.glow(pose, cam, b.pos(), rad * 1.35f, 0x80C6FF, a * a);
+				SaiyanKitDraw.glow(pose, cam, b.pos().add(0, rad * 0.2, 0), rad * 1.5f, 0x80C6FF, a);
+				SaiyanKitDraw.glow(pose, cam, b.pos().add(0, rad * 0.25, 0), rad * 0.95f, 0xD8F0FF, a);
 			}
 			SaiyanKitDraw.shell(pose, cam, SaiyanKitDraw.B(), b.pos(), rad, -1000f, 0x66B8FF, 0.1f, 0.75f * a, 2.2f);
 			SaiyanKitDraw.shell(pose, cam, SaiyanKitDraw.G(), b.pos(), rad * 0.985f, -1000f, 0x9AD4FF, 0.5f, 0.6f * a, 4f);
@@ -464,16 +465,16 @@ public final class SpiritBombFx {
 				float ang = i * Mth.TWO_PI / 12f + SaiyanKitPose.hash(i) * 0.5f;
 				float h = rad * (1.1f + 0.9f * SaiyanKitPose.hash(i * 7 + 2)) * Mth.clamp(age / 8f, 0f, 1f);
 				Vec3 foot = b.pos().add(Math.cos(ang) * rad * 0.3, 0, Math.sin(ang) * rad * 0.3);
-				SaiyanKitDraw.streak(pose, cam, foot.add(Math.cos(ang) * h * 0.4, h, Math.sin(ang) * h * 0.4), foot, rad * 0.07f, 0xA8DCFF, 0.5f, 0.6f * a * a);
+				SaiyanKitDraw.streak(pose, cam, foot.add(Math.cos(ang) * h * 0.4, h, Math.sin(ang) * h * 0.4), foot, rad * 0.12f, 0xC8EAFF, 0.6f, 0.85f * a);
 			}
 		}
 		if (age < 30f) {
 			float k = age / 30f;
 			float ease = 1f - (1f - k) * (1f - k);
 			Vec3 ground = b.pos().add(0, 0.25, 0);
-			ring(pose, cam, ground, new Vec3(0, 1, 0), r * (1f + 2.5f * ease), 1.5f + 0.25f * r * (1f - k), 0.75f, 0.9f, 1f, 0.6f * (1f - k));
-			ring(pose, cam, b.pos().add(0, r * 0.3, 0), new Vec3(0, 1, 0), r * (0.8f + 1.6f * ease), 0.8f + 0.1f * r, 0.85f, 0.95f, 1f,
-					0.3f * (1f - k));
+			SaiyanKitDraw.ring(pose, cam, SaiyanKitDraw.B(), ground, r * (1f + 2.5f * ease), 1.2f + 0.2f * r * (1f - k), 0.6f, 0.84f, 1f, 0.8f * (1f - k));
+			SaiyanKitDraw.ring(pose, cam, SaiyanKitDraw.G(), ground, r * (1f + 2.5f * ease), 0.4f, 0.9f, 0.97f, 1f, 0.7f * (1f - k));
+			SaiyanKitDraw.ring(pose, cam, SaiyanKitDraw.G(), b.pos().add(0, r * 0.3, 0), r * (0.8f + 1.6f * ease), 0.5f + 0.06f * r, 0.85f, 0.95f, 1f, 0.4f * (1f - k));
 		}
 	}
 

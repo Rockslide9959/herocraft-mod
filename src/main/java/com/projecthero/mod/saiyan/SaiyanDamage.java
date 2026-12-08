@@ -37,7 +37,7 @@ public final class SaiyanDamage {
 			if (world.isClientSide() || !(player instanceof ServerPlayer sp) || !Saiyan.hasPower(sp)) {
 				return InteractionResult.PASS;
 			}
-			if (Saiyan.charging(sp) || SaiyanKit.busy(sp) || Saiyan.form(sp).ape()) {
+			if (Saiyan.charging(sp) || SaiyanKit.busy(sp)) {
 				return InteractionResult.FAIL;
 			}
 			if (entity instanceof LivingEntity) {

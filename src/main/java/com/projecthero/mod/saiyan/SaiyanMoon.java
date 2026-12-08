@@ -78,7 +78,9 @@ public final class SaiyanMoon {
 	/** Ticks of ape time left. Client-safe. */
 	public static int ticksLeft(Player p) {
 		SaiyanForm f = Saiyan.form(p);
-		return !f.ape() ? 0 : Math.max(0, (f == SaiyanForm.GREAT_APE ? SaiyanConfig.APE_TICKS : SaiyanConfig.GOLDEN_APE_TICKS) - Saiyan.transformingTicks(p));
+		// the clock starts once he has finished growing
+		int age = Math.max(0, Saiyan.transformingTicks(p) - com.projecthero.mod.saiyan.ape.ApeConfig.GROW_TICKS);
+		return !f.ape() ? 0 : Math.max(0, (f == SaiyanForm.GREAT_APE ? SaiyanConfig.APE_TICKS : SaiyanConfig.GOLDEN_APE_TICKS) - age);
 	}
 
 	static void tick(ServerPlayer p) {
