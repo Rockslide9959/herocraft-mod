@@ -3,6 +3,7 @@ package com.projecthero.mod.client.miraculous.ladybug;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.miraculous.ladybug.network.LadybugGlowPayload;
 import com.projecthero.mod.miraculous.ladybug.network.LadybugPingPayload;
 
@@ -81,7 +82,7 @@ public final class LadybugGlowClient {
 		float bearing = (float) (Mth.atan2(-dx, dz) * Mth.RAD_TO_DEG);
 		float rel = Mth.wrapDegrees(bearing - mc.player.getYRot());
 		int cx = g.guiWidth() / 2, y = 22, half = 70;
-		g.fill(cx - half, y + 4, cx + half, y + 5, 0x88FFFFFF);
+		VanillaBars.locator(g, cx, y + 4, half * 2);
 		g.fill(cx - 1, y + 1, cx + 1, y + 8, 0xCCFFFFFF);
 		int mx = cx + Math.round(Mth.clamp(rel / 90f, -1f, 1f) * half);
 		// the ladybug: a red dome, black head and spots

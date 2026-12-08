@@ -24,7 +24,7 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2: the Saiyan moves at Power 0% and 100%, their Ki and cooldowns, and what each form changes. The kit ticks itself at the
+ * v0.18.2: the Saiyan moves at Power 0% and 100%, that none costs Ki, their cooldowns, and what each form changes. The kit ticks itself at the
  * end of every server tick; mock players don't move, so dashes are checked by what they hit.
  */
 public class SaiyanKitGameTests implements FabricGameTest {
@@ -121,7 +121,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		Zombie z = target(helper, 0, 2);
 		float ki = Saiyan.ki(p);
 		SaiyanKit.press(p, SaiyanKit.METEOR, true);
-		near(helper, ki - Saiyan.ki(p), SaiyanKitConfig.METEOR_KI - 2, EPS, "15 Ki, 2 back for the hit");
+		near(helper, ki - Saiyan.ki(p), 0, EPS, "no Ki (the bar is full)");
 		helper.runAfterDelay(50, () -> {
 			near(helper, taken(z), 18, EPS, "two blows");
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ended");
@@ -130,16 +130,15 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void noTargetOrNoKiCostsNothing(GameTestHelper helper) {
+	public void noTargetCostsNothingAndMovesWorkWithoutKi(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		for (String id : new String[] { SaiyanKit.METEOR, SaiyanKit.BLINK }) {
+		SaiyanKit.press(p, SaiyanKit.METEOR, true);
+		helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, SaiyanKit.METEOR) == 0, "nobody there: it is free");
+		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.DISC, SaiyanKit.SPIRIT_BOMB }) {
+			Saiyan.setKi(p, 0f);
 			SaiyanKit.press(p, id, true);
-			helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, id) == 0, "nobody there: " + id + " is free");
-		}
-		Saiyan.setKi(p, 5f);
-		for (String id : new String[] { SaiyanKit.BEAM, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.SPIRIT_BOMB, SaiyanKit.AFTERIMAGE }) {
-			SaiyanKit.press(p, id, true);
-			helper.assertTrue(Saiyan.ki(p) == 5f && SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, id) == 0, "not enough Ki for " + id);
+			helper.assertTrue(Saiyan.ki(p) == 0f && (SaiyanKit.running(p) != null || SaiyanKit.busy(p) || SaiyanKit.cooldownRemaining(p, id) > 0), id + " works at 0 Ki");
+			SaiyanKit.cancel(p);
 		}
 		helper.succeed();
 	}
@@ -160,12 +159,12 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void blueVolleyPiercesAndCostsLess(GameTestHelper helper) {
+	public void blueVolleyPiercesAndComesBackSooner(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.SSB);
 		Zombie z = target(helper, 0, 3);
 		Zombie behind = target(helper, 0, 5);
 		SaiyanKit.press(p, SaiyanKit.KI_BLAST, true);
-		near(helper, 200f - Saiyan.ki(p), 3 * 0.7, EPS, "30% cheaper");
+		near(helper, SaiyanKit.cooldownRemaining(p, SaiyanKit.KI_BLAST), SaiyanKitConfig.BLAST_COOLDOWN * 0.85, 1, "Blue: 15% off");
 		helper.runAfterDelay(60, () -> {
 			near(helper, taken(z), 6 * 7.2, EPS, "six blasts at 80%");
 			helper.assertTrue(taken(behind) >= 7.1f, "they go on through: " + taken(behind));
@@ -174,17 +173,17 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
-	public void fullKamehamehaIs30DamageFor60Ki(GameTestHelper helper) {
+	public void fullKamehamehaIs30Damage(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 4.5);
 		float[] low = { 200f };
 		helper.onEachTick(() -> low[0] = Math.min(low[0], Saiyan.ki(p)));
 		SaiyanKit.press(p, SaiyanKit.BEAM, true);
-		near(helper, Saiyan.ki(p), 180, EPS, "20 Ki to start");
+		near(helper, Saiyan.ki(p), 200, EPS, "no Ki to start");
 		helper.assertTrue(SaiyanKit.busy(p), "busy while charging");
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + 10, () -> {
 			helper.assertTrue(taken(z) == 0f && SaiyanKit.charge(p) >= 0.999f, "fully charged, nothing hit yet: " + SaiyanKit.charge(p));
-			helper.assertTrue(low[0] >= 139.9f && low[0] < 148f, "about 60 Ki in all (Base regen runs): " + low[0]);
+			helper.assertTrue(low[0] == 200f, "none for the charge: " + low[0]);
 			SaiyanKit.press(p, SaiyanKit.BEAM, false);
 		});
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_TICKS + 18, () -> {
@@ -218,7 +217,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 4);
 		SaiyanKit.press(p, SaiyanKit.BLINK, true);
-		near(helper, Saiyan.ki(p), 190, EPS, "10 Ki");
+		near(helper, Saiyan.ki(p), 200, EPS, "no Ki");
 		helper.runAfterDelay(SaiyanKitConfig.BLINK_WINDUP + 3, () -> {
 			Vec3 d = p.position().subtract(z.position());
 			helper.assertTrue(d.z > 0.8 && d.z < 2.0 && Math.abs(d.x) < 0.3, "behind it: " + d);

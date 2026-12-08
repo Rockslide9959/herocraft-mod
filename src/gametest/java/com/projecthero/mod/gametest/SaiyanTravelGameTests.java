@@ -1,0 +1,229 @@
+package com.projecthero.mod.gametest;
+
+import static com.projecthero.mod.gametest.SaiyanTestKit.hit;
+import static com.projecthero.mod.gametest.SaiyanTestKit.near;
+import static com.projecthero.mod.gametest.SaiyanTestKit.saiyan;
+import static com.projecthero.mod.gametest.SaiyanTestKit.taken;
+import static com.projecthero.mod.gametest.SaiyanTestKit.target;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanAbilityManager;
+import com.projecthero.mod.saiyan.SaiyanFlight;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.beacon.KiBeacons;
+import com.projecthero.mod.saiyan.beacon.KiTransmission;
+import com.projecthero.mod.saiyan.item.SaiyanItems;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
+import com.projecthero.mod.saiyan.network.KiMenuPayload;
+import com.projecthero.mod.space.SpaceDimensions;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** v0.18.2: Instant Transmission, Ki Beacons, the Destructo Disc, flight speeds, the boost and the hair switch. */
+public class SaiyanTravelGameTests implements FabricGameTest {
+	/** A beacon at {@code at} (relative) that {@code p} placed. */
+	private static GlobalPos place(GameTestHelper helper, ServerPlayer p, BlockPos at) {
+		helper.setBlock(at, SaiyanItems.KI_BEACON);
+		BlockPos pos = helper.absolutePos(at);
+		SaiyanItems.KI_BEACON.setPlacedBy(helper.getLevel(), pos, helper.getLevel().getBlockState(pos), p, new ItemStack(SaiyanItems.KI_BEACON_ITEM));
+		return GlobalPos.of(helper.getLevel().dimension(), pos);
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void teleportsToWhereYouLook(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		for (int x = 1; x < 7; x++) {
+			for (int y = 2; y < 6; y++) {
+				helper.setBlock(new BlockPos(x, y, 6), Blocks.STONE);
+			}
+		}
+		Vec3 from = p.position();
+		SaiyanKit.press(p, SaiyanKit.BLINK, true);
+		helper.runAfterDelay(SaiyanKitConfig.BLINK_WINDUP + 2, () -> {
+			helper.assertTrue(p.getZ() - from.z > 2.5 && p.getBoundingBox().maxZ <= helper.absoluteVec(new Vec3(0, 0, 6)).z + 1.0e-3, "up to the wall: " + p.position().subtract(from));
+			helper.assertTrue(p.level().noCollision(p), "not inside a block");
+			near(helper, Saiyan.ki(p), 200, 0.01, "no Ki");
+			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BLINK) > 100, "8 s cooldown");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void neverThroughTheFloor(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(x, 1, z), Blocks.BEDROCK);
+			}
+		}
+		double y = p.getY();
+		p.moveTo(p.getX(), y, p.getZ(), 0f, 80f);
+		SaiyanKit.press(p, SaiyanKit.BLINK, true);
+		helper.runAfterDelay(SaiyanKitConfig.BLINK_WINDUP + 4, () -> {
+			helper.assertTrue(p.getY() > y - 0.1 && p.level().noCollision(p), "still above the bedrock: " + (p.getY() - y));
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void tapTeleportsAndHoldDoesNot(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+		helper.assertTrue(SaiyanKit.running(p) == null, "nothing until X is let go");
+		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
+		helper.assertTrue(SaiyanKit.BLINK.equals(SaiyanKit.running(p)), "a tap teleports");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void beaconsAreNamedSavedAndOwned(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper), other = SaiyanTestKit.player(helper);
+		KiBeacons all = KiBeacons.get(helper.getLevel().getServer());
+		GlobalPos at = place(helper, p, new BlockPos(3, 2, 4));
+		helper.assertTrue(all.at(at) != null && all.at(at).owner().equals(p.getUUID()) && all.at(at).name().equals("Beacon 1"), "placed and numbered");
+		helper.assertTrue(KiTransmission.name(p, at.pos(), "  \u00a7cHome base of the strongest Saiyan  "), "the owner renames it");
+		String name = all.at(at).name();
+		helper.assertTrue(name.startsWith("cHome base") && name.length() <= KiBeacons.MAX_NAME, "cleaned and cut: " + name);
+		helper.assertTrue(!KiTransmission.name(p, at.pos(), "   ") && all.at(at).name().equals(name), "an empty name changes nothing");
+		helper.assertTrue(!KiTransmission.name(other, at.pos(), "Mine") && !KiBeacons.mayUse(all.at(at), other) && !KiBeacons.mayChange(all.at(at), other), "a stranger can't");
+		KiBeacons loaded = KiBeacons.load(all.save(new CompoundTag(), helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+		helper.assertTrue(all.at(at).equals(loaded.at(at)), "saved and read back");
+		helper.assertTrue(KiTransmission.menu(p).entries().stream().anyMatch(e -> e.name().equals(name)) && KiTransmission.menu(other).entries().stream().noneMatch(e -> e.name().equals(name)),
+				"only on its owner's menu");
+		helper.setBlock(new BlockPos(3, 2, 4), Blocks.AIR);
+		helper.assertTrue(all.at(at) == null, "gone with its block");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void sixteenBeaconsEach(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		KiBeacons all = KiBeacons.get(helper.getLevel().getServer());
+		for (int i = 0; i < KiBeacons.MAX_EACH; i++) {
+			place(helper, p, new BlockPos(1 + i % 6, 2, 2 + i / 6));
+		}
+		helper.assertTrue(all.count(p.getUUID()) == 16, "16 placed");
+		BlockPos last = helper.absolutePos(new BlockPos(5, 2, 6));
+		var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atBottomCenterOf(last), net.minecraft.core.Direction.UP, last.below(), false);
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(SaiyanItems.KI_BEACON_ITEM));
+		p.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(p, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+		helper.assertTrue(all.count(p.getUUID()) == 16 && p.getMainHandItem().getCount() == 1, "no seventeenth");
+		for (int i = 0; i < KiBeacons.MAX_EACH; i++) {
+			helper.setBlock(new BlockPos(1 + i % 6, 2, 2 + i / 6), Blocks.AIR);
+		}
+		helper.assertTrue(all.count(p.getUUID()) == 0, "all gone");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void travelsToABeaconAfterTheChannel(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		GlobalPos at = place(helper, p, new BlockPos(4, 2, 6));
+		p.setOnGround(true);
+		helper.assertTrue(KiTransmission.pick(p, KiTransmission.id(at), false) && SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "the channel starts");
+		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.TRANSMIT) == 0, "no cooldown yet");
+		helper.succeedWhen(() -> {
+			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.TRANSMIT) > 500, "not there yet");
+			double far = p.position().distanceTo(Vec3.atBottomCenterOf(at.pos()));
+			helper.assertTrue(far < 4.5 && p.level().noCollision(p), "beside the beacon: " + far);
+			KiBeacons.get(p.server).remove(at);
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void beingHurtBreaksTheChannel(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		Zombie z = target(helper, 0, 3);
+		GlobalPos at = place(helper, p, new BlockPos(5, 2, 6));
+		p.setOnGround(true);
+		helper.assertTrue(KiTransmission.pick(p, KiTransmission.id(at), false), "the channel starts");
+		hit(p, z, 4f);
+		helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKit.TRANSMIT) == 0, "broken, and free");
+		helper.assertTrue(!KiTransmission.pick(p, "b/minecraft:overworld/12345", false), "an unknown id goes nowhere");
+		KiBeacons.get(p.server).remove(at);
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void sealedDimensions(GameTestHelper helper) {
+		helper.assertTrue(KiTransmission.sealed(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Ares");
+		helper.assertTrue(KiTransmission.sealed(ResourceKey.create(Registries.DIMENSION, ProjectHeroMod.id("any_boss_arena"))), "the mod's own places by default");
+		helper.assertTrue(!KiTransmission.sealed(SpaceDimensions.MOON) && !KiTransmission.sealed(SpaceDimensions.MARS) && !KiTransmission.sealed(Level.OVERWORLD)
+				&& !KiTransmission.sealed(Level.NETHER) && !KiTransmission.sealed(Level.END), "the planets and vanilla are open");
+		KiMenuPayload menu = KiTransmission.menu(saiyan(helper));
+		helper.assertTrue(menu.cooldown() == 0, "ready");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void discPiercesAndCutsLeaves(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		Zombie a = target(helper, 0, 2.2), b = target(helper, 0, 3.8);
+		for (int y = 2; y < 5; y++) {
+			helper.setBlock(new BlockPos(3, y, 6), Blocks.OAK_LEAVES);
+		}
+		helper.setBlock(new BlockPos(6, 3, 6), Blocks.GLASS);
+		SaiyanKit.press(p, SaiyanKit.DISC, true);
+		helper.runAfterDelay(SaiyanKitConfig.DISC_END + 4, () -> {
+			near(helper, taken(a), 14, 0.01, "the first");
+			near(helper, taken(b), 14, 0.01, "and the one behind it");
+			helper.assertTrue(helper.getBlockState(new BlockPos(3, 3, 6)).isAir() || helper.getBlockState(new BlockPos(3, 2, 6)).isAir(), "leaves cut");
+			helper.assertTrue(helper.getBlockState(new BlockPos(6, 3, 6)).is(Blocks.GLASS), "nothing else");
+			near(helper, Saiyan.ki(p), 200, 0.01, "no Ki");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void flightSpeedsPerForm(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.BASE);
+		Object[][] want = { { SaiyanForm.BASE, 34, 47 }, { SaiyanForm.KAIOKEN_1, 35, 48 }, { SaiyanForm.KAIOKEN_2, 36, 49 }, { SaiyanForm.KAIOKEN_3, 37, 50 },
+				{ SaiyanForm.SSJ, 36, 50 }, { SaiyanForm.SSJ_FULL, 37, 51 }, { SaiyanForm.SSJ2, 38, 52 }, { SaiyanForm.SSJ3, 38, 53 }, { SaiyanForm.SSJ4, 39, 53 },
+				{ SaiyanForm.SSG, 39, 54 }, { SaiyanForm.SSB, 40, 55 }, { SaiyanForm.UI_SIGN, 40, 55 }, { SaiyanForm.SSB_KAIOKEN, 41, 56 }, { SaiyanForm.MASTERED_UI, 42, 57 } };
+		SaiyanFlight.start(p);
+		for (Object[] w : want) {
+			SaiyanForms.set(p, (SaiyanForm) w[0]);
+			helper.assertTrue(Saiyan.isFlying(p), "changing form keeps flying");
+			near(helper, Saiyan.flightBps(p, false), 15, 0.01, w[0] + " cruise");
+			near(helper, Saiyan.flightBps(p, true), (int) w[1], 0.01, w[0] + " sprint");
+			near(helper, ((SaiyanForm) w[0]).boostBps, (int) w[2], 0.01, w[0] + " boost");
+		}
+		SaiyanFlight.boost(p);
+		helper.assertTrue(!Saiyan.boosting(p), "only while sprinting");
+		p.setSprinting(true);
+		SaiyanFlight.boost(p);
+		helper.assertTrue(Saiyan.boosting(p), "boosting");
+		near(helper, Saiyan.flightBps(p, true), 57, 0.01, "at full boost");
+		SaiyanFlight.stop(p);
+		helper.assertTrue(!Saiyan.boosting(p), "it ends with the flight");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void hairSwitchIsRemembered(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(!Saiyan.hairOff(p), "on at first");
+		Saiyan.toggleHair(p);
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(Saiyan.hairOff(p), "death keeps it");
+		helper.succeed();
+	}
+}

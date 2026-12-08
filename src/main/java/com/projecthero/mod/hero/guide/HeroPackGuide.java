@@ -187,8 +187,9 @@ public final class HeroPackGuide {
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
 	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "G", "ki_blast" },
-			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
-			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "flight" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
+			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
+			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {
@@ -2253,7 +2254,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
@@ -3337,7 +3338,7 @@ public final class HeroPackGuide {
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
-			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "giant", "icy_moon",
+			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "mars_matches", "kharak", "gladiator_gear", "giant", "icy_moon",
 			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud",
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear
 			"lunar_sentinel", "lost_astronaut", "dust_lurker", "hollow", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "eclipse_toad", "moonbite", "star_alloy", "ares_items", "reactor_cell");

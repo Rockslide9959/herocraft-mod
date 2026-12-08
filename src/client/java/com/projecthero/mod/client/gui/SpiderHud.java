@@ -290,8 +290,7 @@ public final class SpiderHud {
 		g.fill(cx - w / 2 - 3, y - 2, cx + w / 2 + 3, y + 13, 0x88000000);
 		g.drawCenteredString(mc.font, cue, cx, y, 0xFFF4F4F4);
 		float left = Math.min(1f, (m.pinUntil - now) / (float) com.projecthero.mod.spider.SpiderWebPin.MARK_TICKS);
-		int bw = Math.round((w + 6) * left);
-		g.fill(cx - w / 2 - 3, y + 11, cx - w / 2 - 3 + bw, y + 13, 0xFFE03040);
+		VanillaBars.hairline(g, cx - w / 2 - 3, y + 9, w + 6, left, 0xFFE03040);
 	}
 
 	public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {

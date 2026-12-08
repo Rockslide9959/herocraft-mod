@@ -82,7 +82,7 @@ class Beast extends L.Model {
 		const MAX = 18; let culled = 0;
 		for (const o of obb) {
 			const c = o.c; c.uv = {}; c.ao = {}; c.wn = {}; c.cull = {};
-			const near = obb.filter(q => q !== o && vlen(vsub(q.ctr, o.ctr)) < q.rad + o.rad + MAX);
+			const near = obb.filter(q => q !== o && !(this.aoSkip && this.aoSkip(c, q.c)) && vlen(vsub(q.ctr, o.ctr)) < q.rad + o.rad + MAX);
 			for (const f of FACES) {
 				const sz = [0, 1, 2].map(i => c.to[i] - c.from[i]);
 				const [fw, fh] = f === 'north' || f === 'south' ? [sz[0], sz[1]] : f === 'east' || f === 'west' ? [sz[2], sz[1]] : [sz[0], sz[2]];
@@ -262,7 +262,7 @@ function paintFace(F) {
 	const wrap = o.foldDir || 'h';
 	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
 		const p = facePoint(c, f, (x + 0.5) / w, (y + 0.5) / h), i = y * w + x, a = F.ao(x, y);
-		let v = base[mat] + tone + (up > 0 ? up * 0.9 : up * 1.3);
+		let v = (base[mat] || RAMP[mat].base || 4.6) + tone + (up > 0 ? up * 0.9 : up * 1.3);
 		// occlusion in steps; the step edge wanders a little so it reads as brushed, not as a gradient
 		const wa = a + (vnoise(p[0] * 0.45 + 9, p[1] * 0.45, p[2] * 0.45) - 0.5) * 0.16;
 		v -= wa < 0.2 ? 3 : wa < 0.34 ? 2 : wa < 0.5 ? 1 : 0;
@@ -311,7 +311,7 @@ function paintFace(F) {
 		for (let i = 0; i < area / 160; i++) { const x = rnd() * w, y = rnd() * h; F.add(x, y, 2.2); F.add(x + 1, y, 1.4); } // wet glints
 	}
 	// ---- worn upper edge / dark lower edge, broken up
-	const soft = mat === 'hide' || mat === 'dark' || mat === 'belly';
+	const soft = mat === 'hide' || mat === 'dark' || mat === 'belly' || RAMP[mat].soft;
 	if (soft && h > 9) for (let x = 0; x < w; x++) { const d = 2 + Math.round(3 * vnoise(x * 0.17 + c.seed, 2, 2)); for (let y = h - d; y < h; y++) F.add(x, y, -0.7); }
 	if (mat !== 'flesh' && !o.noEdge) {
 		for (let x = 0; x < w; x++) { const k = vnoise(x * 0.23 + c.seed, 3, FACES.indexOf(f)); if (h > 3 && k > (soft ? 0.62 : 0.36)) F.add(x, 0, soft ? 0.6 : 1.2); if (h > 3 && k < 0.74) F.add(x, h - 1, -1); }

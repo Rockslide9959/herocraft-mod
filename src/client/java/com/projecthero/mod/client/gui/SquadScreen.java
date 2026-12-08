@@ -552,7 +552,7 @@ public final class SquadScreen extends Screen {
 		float shown = anim == null ? frac : anim[0];
 		float trail = anim == null ? frac : anim[1];
 		float absorbFrac = m.maxHealth() <= 0 ? 0 : m.absorption() / m.maxHealth();
-		drawHealthBar(g, tx, ly + 2, barW, 5, shown, trail, absorbFrac);
+		drawHealthBar(g, tx, ly + 2, barW, shown, trail, absorbFrac);
 		if (hpW >= 0) {
 			g.drawString(this.font, hp, tx + barW + 6, ly + 1, TEXT, false);
 		}
@@ -888,26 +888,13 @@ public final class SquadScreen extends Screen {
 	// Drawing helpers
 	// =====================================================================================================
 
-	private void drawHealthBar(GuiGraphics g, int x, int y, int w, int h, float shown, float trail, float absorb) {
-		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF07080C);
-		g.fill(x, y, x + w, y + h, 0xFF1A1E2A);
-		int shownW = Math.round(w * Mth.clamp(shown, 0, 1));
-		int trailW = Math.round(w * Mth.clamp(trail, 0, 1));
-		if (trailW > shownW) {
-			g.fill(x + shownW, y, x + trailW, y + h, 0xD0FFE6D0);
-		}
-		int c = healthColor(shown);
-		if (shownW > 0) {
-			g.fillGradient(x, y, x + shownW, y + h, lerpColor(c, 0xFFFFFFFF, 0.25f), lerpColor(c, 0xFF000000, 0.2f));
-			g.fill(x, y, x + shownW, y + 1, 0x50FFFFFF);
-		}
-		for (int i = 1; i < 5; i++) {
-			int tx = x + w * i / 5;
-			g.fill(tx, y, tx + 1, y + h, 0x50000000);
-		}
+	private void drawHealthBar(GuiGraphics g, int x, int y, int w, float shown, float trail, float absorb) {
+		VanillaBars.segments(g, x, y, w, com.projecthero.mod.hero.visual.MutationMeters.Style.METER, new float[] { shown, trail },
+				new int[] { healthColor(shown), 0xFFFFE6D0 });
+		VanillaBars.steps(g, x, y, w, 5);
 		if (absorb > 0.0f) {
 			int aw = Math.max(1, Math.round(w * Math.min(1.0f, absorb)));
-			g.fill(x, y, x + aw, y + 2, GOLD);
+			g.fill(x, y + 1, x + aw, y + 2, GOLD);
 		}
 	}
 

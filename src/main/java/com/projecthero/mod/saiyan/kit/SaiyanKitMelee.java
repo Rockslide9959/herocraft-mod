@@ -6,6 +6,7 @@ import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.hero.revamp.d.BatchDContent;
 import com.projecthero.mod.hero.revamp.d.MirrorImageEntity;
+import com.projecthero.mod.miraculous.pegasus.PegasusTeleport;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
 
@@ -35,7 +36,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>R, {@code rush}: Saiyan Rush -- a 6-block dash into a 4-hit combo. Kaioken: 6 hits. Super Saiyan 3: the last hit is the
  *   Dragon Fist. Super Saiyan 4: claws. Mastered Ultra Instinct: an 8-hit silver flurry.</li>
  *   <li>Shift+R, {@code meteor}: Meteor Strike -- kick them 8 blocks up, vanish, reappear above, slam them down.</li>
- *   <li>X, {@code blink}: Instant Transmission -- two fingers to the forehead, then behind whoever was looked at.</li>
+ *   <li>X, {@code blink}: Instant Transmission -- two fingers to the forehead, then behind whoever was looked at, or to the
+ *   point looked at, up to 100 blocks off (no block is ever passed through).</li>
  *   <li>Shift+X, {@code afterimage}: a 5-block sidestep that leaves a decoy mobs go for.</li>
  *   <li>Shift+C, {@code breaker}: Earth Breaker -- leap, dive, and a ring that launches everyone around.</li>
  * </ul>
@@ -245,9 +247,6 @@ final class SaiyanKitMelee {
 			say(p, "message.projecthero.saiyan.kit.no_target");
 			return;
 		}
-		if (!pay(p, METEOR)) {
-			return;
-		}
 		cooldown(p, METEOR);
 		Run r = begin(p, METEOR, true);
 		r.target = t;
@@ -316,22 +315,22 @@ final class SaiyanKitMelee {
 
 	// ---------------------------------------------------------------- X: Instant Transmission
 
+	/** Behind the creature looked at, else to the point looked at. */
 	static void blink(ServerPlayer p) {
-		LivingEntity t = crosshairTarget(p, SaiyanKitConfig.BLINK_RANGE);
-		if (t == null) {
-			say(p, "message.projecthero.saiyan.kit.no_target");
-			return;
-		}
-		if (safeSpot(p, t) == null) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		double reach = loadedReach(level(p), eye, look, SaiyanKitConfig.BLINK_RANGE);
+		BlockHitResult hit = level(p).clip(new ClipContext(eye, eye.add(look.scale(reach)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		LivingEntity t = lookedAt(p, eye, hit.getLocation());
+		Vec3 spot = t != null ? safeSpot(p, t) : point(p, eye, look, hit);
+		if (spot == null) {
 			say(p, "message.projecthero.saiyan.kit.no_room");
-			return;
-		}
-		if (!pay(p, BLINK)) {
 			return;
 		}
 		cooldown(p, BLINK);
 		Run r = begin(p, BLINK, true);
 		r.target = t;
+		r.origin = spot;
 		anim(p, ANIM_BLINK);
 	}
 
@@ -342,22 +341,80 @@ final class SaiyanKitMelee {
 		}
 		finish(p, r);
 		LivingEntity t = r.target;
-		Vec3 spot = t.isAlive() && t.level() == p.level() ? safeSpot(p, t) : null;
+		Vec3 spot = t == null ? PegasusTeleport.fits(level(p), p, r.origin) ? r.origin : null
+				: t.isAlive() && t.level() == p.level() ? safeSpot(p, t) : null;
 		if (spot == null) {
-			Saiyan.addKi(p, p.getAbilities().instabuild ? 0f : cost(p, SaiyanKitConfig.BLINK_KI)); // gone in those 3 ticks: no charge
-			Saiyan.startCooldown(p, BLINK, 0);
+			Saiyan.startCooldown(p, BLINK, 0); // gone in those 3 ticks
 			return;
 		}
-		Vec3 from = p.position();
-		Vec3 face = centre(t).subtract(spot.add(0, p.getEyeHeight(), 0));
-		float yaw = (float) Math.toDegrees(Math.atan2(-face.x, face.z));
-		float pitch = (float) -Math.toDegrees(Math.atan2(face.y, Math.sqrt(face.x * face.x + face.z * face.z)));
-		ghost(p, from, from, hitColor(Saiyan.form(p)));
-		sound(p, SaiyanKitSounds.VANISH, 0.6f, 1.0f);
-		p.teleportTo(level(p), spot.x, spot.y, spot.z, yaw, pitch);
-		p.setYHeadRot(yaw);
-		soundAt(level(p), spot, SaiyanKitSounds.APPEAR, 0.6f, 1.0f);
-		fallSafe(p);
+		float yaw = p.getYRot(), pitch = p.getXRot();
+		if (t != null) {
+			Vec3 face = centre(t).subtract(spot.add(0, p.getEyeHeight(), 0));
+			yaw = (float) Math.toDegrees(Math.atan2(-face.x, face.z));
+			pitch = (float) -Math.toDegrees(Math.atan2(face.y, Math.sqrt(face.x * face.x + face.z * face.z)));
+		}
+		transmit(p, level(p), spot, yaw, pitch);
+	}
+
+	/** How far along the look the chunks are loaded: a ray past that would load them. */
+	private static double loadedReach(ServerLevel level, Vec3 eye, Vec3 look, double range) {
+		for (double d = 0.0; d <= range; d += 1.0) {
+			if (!PegasusTeleport.loaded(level, BlockPos.containing(eye.add(look.scale(d))))) {
+				return Math.max(0.0, d - 1.0);
+			}
+		}
+		return range;
+	}
+
+	/** The first creature on the line. Far ones get a wider margin, as they are tiny to aim at. */
+	private static LivingEntity lookedAt(ServerPlayer p, Vec3 eye, Vec3 end) {
+		LivingEntity best = null;
+		double near = Double.MAX_VALUE;
+		for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(2.0),
+				e -> e != p && e.isAlive() && e.isPickable() && !e.isInvisibleTo(p) && !e.isPassengerOfSameVehicle(p))) {
+			AABB box = e.getBoundingBox().inflate(0.3 + 0.01 * e.distanceTo(p));
+			double d = box.contains(eye) ? 0.0 : box.clip(eye, end).map(eye::distanceToSqr).orElse(Double.MAX_VALUE);
+			if (d < near && p.hasLineOfSight(e)) {
+				near = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/** Where the look ends: on the ground, on top of a ledge, against a wall or in the open air; else the last safe spot on the way there. */
+	private static Vec3 point(ServerPlayer p, Vec3 eye, Vec3 look, BlockHitResult hit) {
+		ServerLevel level = level(p);
+		if (hit.getType() != HitResult.Type.MISS && hit.getDirection().getAxis().isHorizontal()) {
+			BlockPos b = hit.getBlockPos();
+			double top = level.getBlockState(b).getCollisionShape(level, b).max(Direction.Axis.Y);
+			Vec3 ledge = new Vec3(b.getX() + 0.5, b.getY() + top, b.getZ() + 0.5);
+			if (spotOk(p, ledge)) {
+				return ledge;
+			}
+		}
+		double far = eye.distanceTo(hit.getLocation());
+		for (double d = far; d >= 2.0; d -= 0.5) {
+			Vec3 at = eye.add(look.scale(d));
+			for (double down : hit.getType() == HitResult.Type.MISS ? new double[] { p.getEyeHeight() } : new double[] { 0.0, 1.0, p.getEyeHeight() }) {
+				Vec3 feet = at.add(0, -down, 0);
+				if (feet.distanceToSqr(p.position()) > 2.25 && spotOk(p, feet) && open(level, at, feet)) {
+					return feet;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean spotOk(ServerPlayer p, Vec3 feet) {
+		return PegasusTeleport.fits(level(p), p, feet) && harmless(level(p), feet, !floor(level(p), feet));
+	}
+
+	/** No wall between the two points. */
+	private static boolean open(ServerLevel level, Vec3 a, Vec3 feet) {
+		Vec3 body = feet.add(0, 0.9, 0);
+		return level.clip(new ClipContext(a, body, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()))
+				.getType() == HitResult.Type.MISS;
 	}
 
 	/** Behind {@code t}, or the nearest way round to it with room to stand and nothing harmful underfoot; null if there is none. */
@@ -368,7 +425,7 @@ final class SaiyanKitMelee {
 			Vec3 at = t.position().add(Vec3.directionFromRotation(0f, t.getYRot() + a).scale(r));
 			for (double up : new double[] { 0.0, 1.0, -1.0 }) {
 				Vec3 spot = at.add(0, up, 0);
-				if (clear(p, spot) && harmless(level(p), spot, air)) {
+				if (PegasusTeleport.fits(level(p), p, spot) && harmless(level(p), spot, air) && open(level(p), centre(t), spot)) {
 					return spot;
 				}
 			}
@@ -376,7 +433,8 @@ final class SaiyanKitMelee {
 		return null;
 	}
 
-	private static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
+	/** Nothing harmful at {@code feet}, and (unless in the air) ground within 3 blocks with nothing harmful on the way. */
+	static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
 		BlockPos b = BlockPos.containing(feet);
 		for (int dy = 0; dy >= (air ? 0 : -3); dy--) {
 			BlockPos q = b.above(dy);
@@ -414,9 +472,6 @@ final class SaiyanKitMelee {
 			say(p, "message.projecthero.saiyan.kit.no_room");
 			return;
 		}
-		if (!pay(p, AFTERIMAGE)) {
-			return;
-		}
 		cooldown(p, AFTERIMAGE);
 		MirrorImageEntity decoy = BatchDContent.MIRROR_IMAGE.create(level(p));
 		if (decoy != null) {
@@ -438,9 +493,6 @@ final class SaiyanKitMelee {
 	// ---------------------------------------------------------------- Shift+C: Earth Breaker
 
 	static void breaker(ServerPlayer p) {
-		if (!pay(p, BREAKER)) {
-			return;
-		}
 		cooldown(p, BREAKER);
 		Run r = begin(p, BREAKER, true);
 		r.hits = p.onGround() ? SaiyanKitConfig.BREAKER_RISE : 3; // already up: a short wind-up, then the dive

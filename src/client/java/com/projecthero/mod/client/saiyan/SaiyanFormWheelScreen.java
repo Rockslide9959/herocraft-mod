@@ -212,7 +212,9 @@ public final class SaiyanFormWheelScreen extends Screen {
 			ty += 10;
 		}
 		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.power", Math.round(shown.power * 100f)), cx, cy + ty + 1, disc * 1.7f, 0.85f, fade(0xFFF4ECD8, open));
-		ty += 10;
+		ty += 9;
+		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.tough", Math.round(shown.tough * 100f)), cx, cy + ty + 1, disc * 1.75f, 0.75f, fade(0xFFB8D8B0, open));
+		ty += 8;
 		int price = Math.round(SaiyanForms.cost(mc.player, shown));
 		Component sub = hovered < 0 || shown == cur ? Component.translatable("screen.projecthero.saiyan.form_wheel.keep")
 				: shown == SaiyanForm.BASE ? Component.translatable("screen.projecthero.saiyan.form_wheel.base")
@@ -226,7 +228,8 @@ public final class SaiyanFormWheelScreen extends Screen {
 
 		int y = Math.round(cy + outer + lift + 4);
 		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
-		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key);
+		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key).append(" ")
+				.append(Component.translatable("screen.projecthero.saiyan.form_wheel.fly", SaiyanHud.num((float) shown.sprintBps), SaiyanHud.num((float) shown.boostBps)));
 		for (FormattedCharSequence row : this.font.split(desc, Math.min(340, this.width - 24))) { // wide enough that every note fits in two rows
 			if (y > this.height - 20) {
 				break;

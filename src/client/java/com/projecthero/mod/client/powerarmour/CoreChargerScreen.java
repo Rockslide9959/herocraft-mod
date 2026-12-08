@@ -5,10 +5,15 @@ import com.projecthero.mod.powerarmour.menu.CoreChargerMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
 /** v0.17.5 Power Armour: the Core Charger -- core above, fuel below, a burn flame between, the charge as a bar beside them. */
 public class CoreChargerScreen extends AbstractContainerScreen<CoreChargerMenu> {
+	private static final ResourceLocation FURNACE = ResourceLocation.withDefaultNamespace("textures/gui/container/furnace.png");
+	private static final ResourceLocation FLAME = ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
+
 	public CoreChargerScreen(CoreChargerMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title);
 		this.imageWidth = 176;
@@ -33,11 +38,11 @@ public class CoreChargerScreen extends AbstractContainerScreen<CoreChargerMenu> 
 		// the burn flame between the slots
 		float burn = menu.burnFraction();
 		int fx = x + 81, fy = y + 37;
-		g.fill(fx, fy, fx + 14, fy + 14, 0xFF6B6B6B);
-		int fh = Math.round(13 * burn);
+		g.flush();
+		g.blit(FURNACE, fx, fy, 56, 36, 14, 14);
+		int fh = burn > 0f ? Math.min(14, Mth.ceil(13 * burn) + 1) : 0;
 		if (fh > 0) {
-			g.fill(fx + 3, fy + 14 - fh, fx + 11, fy + 14, 0xFFFFA020);
-			g.fill(fx + 5, fy + 14 - fh, fx + 9, fy + 14, 0xFFFFE070);
+			g.blitSprite(FLAME, 14, 14, 0, 14 - fh, fx, fy + 14 - fh, 14, fh);
 		}
 		// the charge bar
 		int cap = Math.max(1, menu.capacity());

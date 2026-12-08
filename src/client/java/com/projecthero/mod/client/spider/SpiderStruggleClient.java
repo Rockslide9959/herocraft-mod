@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.spider;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.network.SpiderStrugglePayload;
 import com.projecthero.mod.network.SpiderStruggleSyncPayload;
 import com.projecthero.mod.spider.SpiderStruggle;
@@ -241,13 +242,10 @@ public final class SpiderStruggleClient {
 			by += Math.round((float) (Math.random() * 2.0 - 1.0) * 1.5f * k);
 		}
 		boolean slip = now < slipUntil;
-		g.fill(bx - 1, by - 1, bx + BAR_W + 1, by + BAR_H + 1, slip ? 0xFFFF5544 : 0xFF2A2A30);
-		g.fill(bx, by, bx + BAR_W, by + BAR_H, 0xC0101018);
-		int fillW = Math.round(BAR_W * Mth.clamp(shown, 0.0f, 1.0f));
 		int fillCol = shown > 0.75f ? 0xFF7CFF4A : shown > 0.4f ? 0xFFFFE070 : 0xFFE8E8F4;
-		if (fillW > 0) {
-			g.fill(bx, by, bx + fillW, by + BAR_H, fillCol);
-			g.fill(bx, by, bx + fillW, by + 1, 0x60FFFFFF);
+		VanillaBars.bar(g, bx, by, BAR_W, shown, fillCol);
+		if (slip) {
+			g.renderOutline(bx - 1, by - 1, BAR_W + 2, BAR_H + 2, 0xFFFF5544);
 		}
 
 		// the hint, wrapped (TooltipWrap rule: UI text never sprawls)

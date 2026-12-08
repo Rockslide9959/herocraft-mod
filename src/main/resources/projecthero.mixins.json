@@ -83,6 +83,7 @@
 		"LivingEntityThorStormMixin",
 		"LivingEntityUltronDamageMixin",
 		"LivingEntityIronManHullMixin",
+		"PlayerSaiyanToughnessMixin",
 		"LivingEntityAlarmDamageMixin",
 		"LivingEntityRepulsorFlightMixin",
 		"LivingEntitySupermanSuitMixin",
