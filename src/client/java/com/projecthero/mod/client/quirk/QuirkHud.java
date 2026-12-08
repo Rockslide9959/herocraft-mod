@@ -211,11 +211,12 @@ public final class QuirkHud {
 		VanillaBars.bar(g, x, y, w, frac, colour);
 		if (spec != null && !v.erased()) {
 			int sx = x + Math.round(w * spec.sweetFrom / 100f), rx = x + Math.round(w * spec.redFrom / 100f);
-			if (spends) {
-				g.fill(x, y, sx, y + h, 0x30FF3020);
-				g.fill(rx, y, x + w, y + h, 0x28FFC83A);
-			} else {
-				g.fill(rx, y, x + w, y + h, 0x38FF3020);
+			int empty = x + Math.round(w * frac); // only the empty part is tinted, so the fill keeps its colour
+			if (spends && empty < sx) {
+				g.fill(empty, y, sx, y + h, 0x30FF3020);
+			}
+			if (Math.max(rx, empty) < x + w) {
+				g.fill(Math.max(rx, empty), y, x + w, y + h, spends ? 0x28FFC83A : 0x38FF3020);
 			}
 		}
 		int fill = Math.round(w * frac);
