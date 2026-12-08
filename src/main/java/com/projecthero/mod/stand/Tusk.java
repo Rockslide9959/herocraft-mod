@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.armor.PowerEquipmentLock;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.stand.data.StandState;
@@ -746,6 +747,7 @@ public final class Tusk {
 			horse.teleportTo(spot.x, spot.y, spot.z);
 		}
 		whiten(horse);
+		armour(p, horse);
 		level.sendParticles(ParticleTypes.CLOUD, spot.x, spot.y + 0.5, spot.z, 12, 0.5, 0.4, 0.5, 0.02);
 		StandState n = Stands.state(p).copy();
 		n.horse = horse.getUUID().toString();
@@ -758,6 +760,16 @@ public final class Tusk {
 	private static void whiten(Entity e) {
 		if (e instanceof Horse h && h.getVariant() != Variant.WHITE) {
 			h.setVariant(Variant.WHITE);
+		}
+	}
+
+	/**
+	 * Diamond horse armour like Valkyrie's (user), also for Slow Dancers from before they had it. Armour the player put on stays.
+	 * It can't be taken off and never drops ({@link PowerEquipmentLock#lockHorseArmour}).
+	 */
+	private static void armour(ServerPlayer p, AbstractHorse horse) {
+		if (horse instanceof Horse && horse.getBodyArmorItem().isEmpty()) {
+			horse.setBodyArmorItem(PowerEquipmentLock.lockHorseArmour(p, new ItemStack(Items.DIAMOND_HORSE_ARMOR)));
 		}
 	}
 
@@ -809,7 +821,7 @@ public final class Tusk {
 		n.freeNailsUntil = now + TEA_FREE_NAILS;
 		Stands.save(p, n);
 		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, TEA_REGEN, TEA_REGEN_AMPLIFIER));
-		Stands.vfx(level(p), StandFxPayload.AURA, p.position(), new Vec3(0, 1, 0), 0.5f);
+		Stands.burst(p, false, 0.6f);
 		level(p).playSound(null, p.getX(), p.getY() + 0.5, p.getZ(), SoundEvents.PLAYER_BREATH, SoundSource.PLAYERS, 0.5f, 1.2f);
 	}
 

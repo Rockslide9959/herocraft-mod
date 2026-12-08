@@ -47,6 +47,16 @@ public record StandType(String id, String power, String speed, String range, Str
 		return List.copyOf(REGISTRY.values());
 	}
 
+	/** The main colour of the Stand's model, for the burst when it is summoned (Mandom's is its rose shell, not the menu's teal). */
+	public int burstMain() {
+		return this == STAR_PLATINUM ? 0xA88CE6 : this == THE_WORLD ? 0xE6BC45 : this == MANDOM ? 0xC94C86 : this == TUSK ? 0xFF8CC4 : colour;
+	}
+
+	/** The burst's second colour: a paler shade of the model's own (Mandom's gold studs). */
+	public int burstSecond() {
+		return this == STAR_PLATINUM ? 0xD9CCFF : this == THE_WORLD ? 0xFFEBA0 : this == MANDOM ? 0xF0C45A : this == TUSK ? 0xFFD0E6 : colour;
+	}
+
 	/** v0.18.2: a fighting, player-shaped Stand (punches with an empty hand, mines, copies its user from behind). */
 	public boolean humanoid() {
 		return this == STAR_PLATINUM || this == THE_WORLD;

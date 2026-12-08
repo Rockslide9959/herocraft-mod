@@ -123,6 +123,8 @@ public final class SaiyanLooksHarness implements ClientModInitializer {
 		Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
 	}
 
+	private static boolean keepScreen;
+
 	private static void fp() {
 		camOn = false;
 		Minecraft.getInstance().options.fov().set(70);
@@ -288,6 +290,120 @@ public final class SaiyanLooksHarness implements ClientModInitializer {
 				t += 32;
 			}
 		}
+		SaiyanLook[] eight = { SaiyanLook.SSJ, SaiyanLook.SSJ2, SaiyanLook.SSJ3, SaiyanLook.SSJ4, SaiyanLook.SSG, SaiyanLook.SSB, SaiyanLook.UI_SIGN, SaiyanLook.UI_MASTERED };
+		if (scenes.contains("hair")) {
+			// the nine vanilla skins, wide and slim, close up from both sides and the front
+			for (int part = 0; part < 2; part++) {
+				SaiyanLook[] four = java.util.Arrays.copyOfRange(eight, part * 4, part * 4 + 4);
+				int n = part;
+				at(t, () -> {
+					cast(mc, four, 1.9, false);
+					mc.options.fov().set(40);
+				});
+				for (int v = 0; v < 4; v++) {
+					int turn = v;
+					at(t + 35 + v * 6, () -> {
+						CAST.forEach(r -> r.setYRot(r.yBodyRot = r.yBodyRotO = r.yHeadRot = r.yHeadRotO = 180f + new float[] { 0, 90, 180, -55 }[turn]));
+						cam(home.add(0, 0, 12), 180f, 0f, 7f, 0.1f, 1.5f);
+					});
+					at(t + 39 + v * 6, () -> shot("hair_" + n + "_" + turn));
+				}
+				t += 62;
+			}
+			at(t, () -> {
+				clearCast(mc);
+				still();
+			});
+			net.minecraft.world.item.Item[] gear = { net.minecraft.world.item.Items.NETHERITE_HELMET, net.minecraft.world.item.Items.TURTLE_HELMET,
+					net.minecraft.world.item.Items.CARVED_PUMPKIN, net.minecraft.world.item.Items.SKELETON_SKULL, com.projecthero.mod.space.SpaceItems.SPACE_HELMET };
+			for (int i = 0; i < gear.length; i++) {
+				int n = i;
+				at(t + 2, () -> {
+					look(SaiyanLook.SSJ3, 0, false, false);
+					cam(null, 150f, 0f, 4f, 0.2f, 1.5f);
+					server(p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, gear[n].getDefaultInstance()));
+				});
+				at(t + 16, () -> shot("gear_" + n));
+				t += 18;
+			}
+			at(t, () -> server(p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY)));
+			for (SaiyanLook l : new SaiyanLook[] { SaiyanLook.SSJ3, SaiyanLook.SSJ4 }) {
+				String n = l.id;
+				at(t + 2, () -> {
+					look(l, 0, false, false);
+					cam(null, 75f, 0f, 4.5f, 0.3f, 1.2f);
+				});
+				at(t + 16, () -> shot("pose_" + n + "_0stand"));
+				at(t + 17, () -> pitch = 80f);
+				at(t + 32, () -> shot("pose_" + n + "_1down"));
+				at(t + 33, () -> pitch = -80f);
+				at(t + 48, () -> shot("pose_" + n + "_2up"));
+				at(t + 49, () -> {
+					pitch = 4f;
+					mc.options.keyShift.setDown(true);
+				});
+				at(t + 66, () -> shot("pose_" + n + "_3sneak"));
+				at(t + 67, () -> {
+					mc.options.keyShift.setDown(false);
+					server(p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.Items.ELYTRA.getDefaultInstance()));
+				});
+				at(t + 82, () -> shot("pose_" + n + "_4elytra"));
+				at(t + 83, () -> server(p -> {
+					p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY);
+					for (net.minecraft.core.BlockPos b : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 2, -1), p.blockPosition().offset(1, 2, 1))) {
+						p.level().setBlock(b.above(-1), net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState(), 3);
+					}
+				}));
+				at(t + 100, () -> shot("pose_" + n + "_5crawl"));
+				at(t + 101, () -> server(p -> {
+					for (net.minecraft.core.BlockPos b : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 1, -1), p.blockPosition().offset(1, 1, 1))) {
+						p.level().setBlock(b, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+					}
+				}));
+				t += 112;
+			}
+			// the inventory preview, invisibility, hat layer off
+			at(t, () -> {
+				keepScreen = true;
+				look(SaiyanLook.SSB, 0, false, false);
+				mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+			});
+			at(t + 14, () -> shot("inventory"));
+			at(t + 15, () -> {
+				keepScreen = false;
+				mc.setScreen(null);
+				cam(null, 150f, 0f, 4f, 0.2f, 1.5f);
+				server(p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 12, 0, false, false)));
+			});
+			at(t + 22, () -> shot("invisible"));
+			at(t + 34, () -> {
+				look(SaiyanLook.SSG, 0, false, false);
+				mc.options.toggleModelPart(net.minecraft.world.entity.player.PlayerModelPart.HAT, false);
+			});
+			at(t + 48, () -> shot("hat_off"));
+			at(t + 49, () -> mc.options.toggleModelPart(net.minecraft.world.entity.player.PlayerModelPart.HAT, true));
+			// what a change looks like frame by frame: up, down a form, off
+			at(t + 50, () -> look(SaiyanLook.BASE, 0, false, false));
+			film(t + 60, t + 130, "change");
+			at(t + 64, () -> look(SaiyanLook.SSJ, 0, false, true));
+			at(t + 86, () -> look(SaiyanLook.SSJ3, 0, false, true));
+			at(t + 108, () -> look(SaiyanLook.SSJ, 0, false, false));
+			at(t + 120, () -> look(SaiyanLook.BASE, 0, false, false));
+			t += 134;
+		}
+		if (scenes.contains("hairfilm")) {
+			for (SaiyanLook l : eight) {
+				at(t, () -> {
+					still();
+					look(SaiyanLook.BASE, 0, false, false);
+					cam(null, 180f, 0f, 3.9f, 0.15f, l == SaiyanLook.SSJ3 || l == SaiyanLook.SSJ4 ? 1.45f : 1.75f);
+				});
+				film(t + 22, t + 112, "hair_" + l.id);
+				at(t + 28, () -> look(l, 0, false, true));
+				at(t + 60, () -> spin = 7f);
+				t += 114;
+			}
+		}
 		if (scenes.contains("crowd")) {
 			at(t, () -> {
 				look(SaiyanLook.SSB, 0, false, false);
@@ -358,7 +474,7 @@ public final class SaiyanLooksHarness implements ClientModInitializer {
 		if (t < 120) {
 			return;
 		}
-		if (mc.screen != null) {
+		if (mc.screen != null && !keepScreen) {
 			mc.setScreen(null);
 		}
 		var p = mc.player;

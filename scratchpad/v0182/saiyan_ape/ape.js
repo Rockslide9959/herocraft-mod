@@ -44,7 +44,7 @@ function build() {
 	X('chest', -10, 66, 4, 20, 7, 10, 'fur');
 	shag('chest', -15, 58, 1, 30, 10, 16);
 	shag('chest', -12, 49, 1, 24, 10, 16);
-	// the shaggy back (hidden under the armour): rows of locks lying down along it
+	// the shaggy back: rows of locks lying down along it
 	B('back_fur', 'chest', [0, 60, 12]);
 	for (const [y, z, row] of [[71, 13, [-8, 0, 8]], [67, 15, [-12, -4, 4, 12]], [62, 16, [-13, -7, 0, 7, 13]], [56, 16, [-11, -4, 4, 11]], [50, 15, [-8, 0, 8]]])
 		for (const x of row) { const j = k => L.hash3(x + 50, y, k) - 0.5; lock('back_fur', [x + j(1) * 4, y + j(2) * 5, z - 2], [x * 0.02 + j(3) * 0.5, -0.9, 0.42 + j(4) * 0.2], 10 + j(5) * 6, 5 + Math.round(j(6) * 3 + 1), { seed: x + 40 + y, bend: [j(7) * 0.2, -0.12, -0.02] }); }
@@ -106,7 +106,7 @@ function build() {
 		bx(arm, 16, 40, -5, 10, 20, 11, 'fur');
 		bx(arm, 14, 52, -8, 15, 10, 16, 'shag');
 		bx(arm, 15, 43, -6, 12, 11, 13, 'shag');
-		B(`${S}_shoulder_fur`, arm, [s * 18, 65, 0]); // hidden under the armour's wings
+		B(`${S}_shoulder_fur`, arm, [s * 18, 65, 0]);
 		lock(`${S}_shoulder_fur`, [s * 26, 66, 2], [s * 0.8, -0.35, 0.5], 9, 6, { seed: 20 });
 		lock(`${S}_shoulder_fur`, [s * 25, 60, 5], [s * 0.5, -0.8, 0.8], 9, 5, { seed: 21 });
 		B(fore, arm, [s * 21, 42, 1], [-24, 0, s * 8]);
@@ -163,40 +163,9 @@ function build() {
 		par = `tail${i + 1}`; p = [0, p[1], p[2] + TL[i]];
 	}
 
-	// ---------------------------------------------------------------- Saiyan battle armour (own bones: hidden as one)
-	B('armor_chest', 'chest', [0, 57, 0]);
-	const A = 'armor_chest';
-	X(A, -18, 52, -14, 36, 13, 8, 'plate', { tag: 'front' });
-	X(A, -14, 64, -11, 28, 3, 6, 'plate', { tag: 'front' });
-	X(A, -14, 47, -13, 28, 6, 6, 'rib', { tag: 'front' });
-	X(A, -19, 50, -7, 3, 13, 18, 'plate');
-	X(A, 16, 50, -7, 3, 13, 18, 'plate');
-	X(A, -18, 49, 11, 36, 18, 7.5, 'plate', { tag: 'back' });
-	for (const s of [-1, 1]) { // the strap and the swept shoulder wing
-		X(A, s > 0 ? 9 : -16, 65, -11, 7, 8, 28, 'strap');
-		const pad = s < 0 ? 'armor_pad_right' : 'armor_pad_left';
-		B(pad, A, [s * 13, 72, 0]);
-		let px = 12, py = 72;
-		for (const [len, dep, ang] of [[12, 22, 2], [11, 20, 14], [9, 16, 32]]) {
-			X(pad, s > 0 ? px : -px - len, py, -dep / 2 + 1, len, 4, dep, 'pad', { rot: [0, 0, s * ang], pivot: [s * px, py + 2, 0] });
-			px += (len - 1.5) * Math.cos(ang * L.DEG); py -= (len - 1.5) * Math.sin(ang * L.DEG);
-		}
-	}
-	B('armor_belly', 'torso', [0, 43, 0]);
-	X('armor_belly', -13, 38, -8, 26, 11, 4, 'rib', { tag: 'front' });
-	B('armor_hips', 'hips', [0, 37, 0]);
-	X('armor_hips', -13, 36, -7, 26, 4, 18, 'belt');
-	B('flap_front', 'armor_hips', [0, 37, -7], [-16, 0, 0]);
-	X('flap_front', -6, 22, -9, 12, 15, 2, 'flap', { tag: 'front' });
-	for (const s of [-1, 1]) {
-		const n = s < 0 ? 'flap_right' : 'flap_left';
-		B(n, 'armor_hips', [s * 13, 38, 1], [0, 0, s * -24]);
-		X(n, s > 0 ? 13 : -15, 24, -7, 2, 14, 16, 'flap');
-	}
 	M.ground(c => /foot/.test(c.bone));
-	M.setHeight(6, c => c.bone !== 'gold_mane' && !/^armor/.test(c.bone));
+	M.setHeight(6, c => c.bone !== 'gold_mane');
 	M.k = 1 / 16;
 	return M;
 }
-const ARMOR = /^(armor_|flap_)/;
-module.exports = { build, ARMOR };
+module.exports = { build };

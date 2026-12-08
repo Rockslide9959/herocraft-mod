@@ -45,7 +45,12 @@ public final class SpaceHud {
 
 	/** Where a bottom-left readout reaching to {@code right} ends, moved up from {@code wanted} if it would touch the air and jet bars. */
 	public static int bottomFor(int right, int wanted) {
-		return right + 4 > barsLeft ? Math.min(wanted, barsTop - 3) : wanted;
+		if (right + 4 <= barsLeft) {
+			return wanted;
+		}
+		var window = Minecraft.getInstance().getWindow();
+		int y = Math.min(wanted, barsTop - 3);
+		return right > window.getGuiScaledWidth() / 2 - 93 ? Math.min(y, window.getGuiScaledHeight() - 52) : y; // the narrowest windows: over the armour icons
 	}
 
 	public static void render(GuiGraphics g, DeltaTracker delta) {

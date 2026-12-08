@@ -210,10 +210,12 @@ public class SpinQuestGameTests implements FabricGameTest {
 		ServerPlayer p = mock(helper);
 		Horse h = ride(helper, p);
 		p.stopRiding();
-		h.setBodyArmorItem(new ItemStack(Items.GOLDEN_HORSE_ARMOR));
+		h.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
 		QuestHorses.bind(p, h);
 		helper.assertTrue(Spin.grant(p), "the grant works");
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && SpinValkyrie.find(p) == h, "Shift+X calls his own horse, not Valkyrie");
+		helper.assertTrue(h.getBodyArmorItem().getComponentsPatch().isEmpty(), "its diamond armour is his own: never locked on");
+		h.setBodyArmorItem(new ItemStack(Items.GOLDEN_HORSE_ARMOR));
 		h.kill();
 		helper.runAfterDelay(30, () -> {
 			helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8),

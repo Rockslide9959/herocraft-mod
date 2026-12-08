@@ -254,6 +254,47 @@ public class ShazamGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** How often {@code listener} was sent {@code who}'s transform clip since the last call. */
+	private static int transformClips(ServerPlayer listener, ServerPlayer who) {
+		try {
+			java.lang.reflect.Field cf = net.minecraft.server.network.ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
+			cf.setAccessible(true);
+			java.lang.reflect.Field chf = net.minecraft.network.Connection.class.getDeclaredField("channel");
+			chf.setAccessible(true);
+			var channel = (io.netty.channel.embedded.EmbeddedChannel) chf.get(cf.get(listener.connection));
+			channel.flushOutbound();
+			int n = 0;
+			Object o;
+			while ((o = channel.readOutbound()) != null) {
+				if (o instanceof net.minecraft.network.protocol.game.ClientboundSoundEntityPacket s && s.getId() == who.getId()
+						&& s.getSound().value() == com.projecthero.mod.shazam.ShazamSounds.TRANSFORM) {
+					n++;
+				}
+			}
+			return n;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** v0.18.2: the user's clip plays once per transformation, for him and those near; never for a refused word or turning back. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void theTransformClipPlaysOncePerTransformation(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 1.5, 1.5);
+		ServerPlayer near = mock(helper, 6.5, 6.5);
+		Shazam.grant(p);
+		transformClips(p, p);
+		transformClips(near, p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED, "transformed");
+		int his = transformClips(p, p);
+		int theirs = transformClips(near, p);
+		helper.assertTrue(his == 1 && theirs == 1, "once each, got " + his + " and " + theirs);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TOO_SOON && transformClips(p, p) == 0, "a word too soon is silent");
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TURNED_BACK && transformClips(p, p) == 0, "turning back keeps its own thunder");
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theGapIsFourSecondsExactly(GameTestHelper helper) {
 		ServerPlayer p = shazam(helper, 1.5, 1.5);

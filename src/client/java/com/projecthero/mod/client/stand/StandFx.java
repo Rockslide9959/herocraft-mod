@@ -44,7 +44,7 @@ public final class StandFx {
 			case StandFxPayload.IMPACT -> 7;
 			case StandFxPayload.BURST -> 12;
 			case StandFxPayload.BEAM -> 9;
-			case StandFxPayload.AURA -> 14;
+			case StandFxPayload.AURA -> p.dy() > 0 ? 13 : 9;
 			case StandFxPayload.RISE -> 10;
 			case StandFxPayload.BEARING -> 4;
 			case StandFxPayload.ROAD_ROLLER -> Math.max(4, (int) p.size()) + 6;
@@ -112,14 +112,8 @@ public final class StandFx {
 				}
 				case StandFxPayload.BEAM -> beam(vc, m, f.at, f.dir, cam, 0.16f * fade + 0.02f, fade);
 				case StandFxPayload.AURA -> {
-					Vec3 c = f.at.add(0, 1.0, 0);
-					if (c.distanceToSqr(cam) < 1.6 * 1.6) {
-						break; // your own summon, right at your shoulder in first person
-					}
-					float a = Mth.sin(t * Mth.PI);
-					soft(vc, m, c, camLeft, camUp, s * 1.1f, a * 0.45f);
-					float y = (float) f.dir.y >= 0 ? -0.9f + 2.0f * t : 1.1f - 2.0f * t;
-					ring(vc, m, c.add(0, y * s, 0), new Vec3(0, 1, 0), s * (0.75f - 0.25f * t), 0.05f, VIOLET, a * 0.9f);
+					boolean own = mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.player.distanceToSqr(f.at) < 4;
+					pop(vc, m, f, t, cam, camLeft, camUp, own);
 				}
 				case StandFxPayload.RISE -> {
 					Vec3 up = new Vec3(0, 1, 0);
@@ -173,6 +167,74 @@ public final class StandFx {
 			}
 		}
 		pose.popPose();
+	}
+
+	/**
+	 * Energy popping out of a body: chunky shards that start on its surface, shoot straight outward with a streak behind them, slow,
+	 * drop a little and shrink away. Your own in first person flies further out, never starts on your eyes and leaves the middle of the view clear.
+	 */
+	private static void pop(VertexConsumer vc, Matrix4f m, Fx f, float t, Vec3 cam, Vec3 left, Vec3 up, boolean own) {
+		int main = (int) f.dir.x, second = (int) f.dir.z;
+		boolean out = f.dir.y > 0;
+		double how = Math.abs(f.dir.y);
+		boolean lying = how >= 10;
+		Vec3 along = lying ? Vec3.directionFromRotation(0f, (float) (how - 10)) : new Vec3(0, 1, 0);
+		Vec3 u = lying ? new Vec3(-along.z, 0, along.x) : new Vec3(1, 0, 0);
+		Vec3 v = lying ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
+		Vec3 mid = f.at.add(0, lying ? 0.3 : 0.95, 0);
+		float age = t * f.life;
+		if (!own && age < 4f && mid.distanceToSqr(cam) > 1.6 * 1.6) {
+			glow(vc, m, mid, left, up, f.size * (0.7f + 0.15f * age), second, main, (1f - age / 4f) * (out ? 0.6f : 0.35f));
+		}
+		int count = out ? 36 : 16;
+		for (int i = 0; i < count; i++) {
+			// three steps unrelated to each other and to the golden angle below, or the shards bunch up on one side
+			float r1 = Mth.frac(i * 0.4142f + f.spin), r2 = Mth.frac(i * 0.7321f + f.spin * 3f), r3 = Mth.frac(i * 0.2361f + f.spin * 7f);
+			float ang = lying ? Mth.PI * (0.05f + 0.9f * r2) : i * 2.39996f + f.spin; // off a lying body: up and to the sides, not into the ground
+			double h = -0.75 + 1.5 * r1; // up the body from its middle
+			Vec3 radial = u.scale(Mth.cos(ang)).add(v.scale(Mth.sin(ang)));
+			Vec3 from = mid.add(along.scale(h)).add(radial.scale(0.26));
+			Vec3 way = radial.add(along.scale(h * 0.55)).add(0, 0.15, 0).normalize();
+			float reach = f.size * (0.8f + 0.9f * r3) * (own ? 1.8f : 1f);
+			float gone = t * (1.0f + 0.35f * r2); // some burn out sooner
+			if (gone >= 1f) {
+				continue;
+			}
+			Vec3 head = flown(from, way, reach, t), tail = flown(from, way, reach, Math.max(0f, t - 0.16f));
+			float a = 1f - gone * gone * gone;
+			if (own) {
+				Vec3 seen = head.subtract(cam);
+				double ahead = seen.normalize().dot(left.cross(up).normalize());
+				a *= 0.85f * Mth.clamp(((float) seen.length() - 0.8f) / 0.4f, 0f, 1f) * Mth.clamp((0.985f - (float) Math.abs(ahead)) / 0.05f, 0f, 1f);
+			}
+			if (a <= 0.02f) {
+				continue;
+			}
+			float w = (own ? 0.04f : 0.045f + 0.04f * r3) * (0.6f + 0.4f * f.size) * (1f - gone * 0.75f);
+			int colour = i % 3 == 0 ? second : main;
+			Vec3 line = head.subtract(tail);
+			if (line.lengthSqr() > 1.0e-5) {
+				Vec3 side = line.cross(head.subtract(cam)).normalize().scale(w * 0.8);
+				quad(vc, m, head.add(side), colour, a * 0.8f, head.subtract(side), colour, a * 0.8f, tail, main, 0f, tail, main, 0f);
+			}
+			Vec3 l = left.scale(w), k = up.scale(w);
+			quad(vc, m, head.add(l).add(k), colour, a, head.subtract(l).add(k), colour, a, head.subtract(l).subtract(k), colour, a, head.add(l).subtract(k), colour, a);
+		}
+	}
+
+	private static Vec3 flown(Vec3 from, Vec3 way, float reach, float t) {
+		float left = 1f - t;
+		return from.add(way.scale(reach * (1f - left * left * left))).add(0, -0.35 * t * t, 0);
+	}
+
+	private static void glow(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 left, Vec3 up, float r, int in, int edge, float a) {
+		int seg = 16;
+		for (int i = 0; i < seg; i++) {
+			float a0 = i * Mth.TWO_PI / seg, a1 = (i + 1) * Mth.TWO_PI / seg;
+			Vec3 p0 = c.add(left.scale(Mth.cos(a0) * r)).add(up.scale(Mth.sin(a0) * r));
+			Vec3 p1 = c.add(left.scale(Mth.cos(a1) * r)).add(up.scale(Mth.sin(a1) * r));
+			quad(vc, m, c, in, a, c, in, a, p1, edge, 0f, p0, edge, 0f);
+		}
 	}
 
 	private static final int PALE = 0x9FE8F2;
@@ -245,13 +307,7 @@ public final class StandFx {
 
 	/** A camera-facing radial glow: bright middle to nothing at {@code r}. */
 	private static void soft(VertexConsumer vc, Matrix4f m, Vec3 c, Vec3 left, Vec3 up, float r, float a) {
-		int seg = 16;
-		for (int i = 0; i < seg; i++) {
-			float a0 = i * Mth.TWO_PI / seg, a1 = (i + 1) * Mth.TWO_PI / seg;
-			Vec3 p0 = c.add(left.scale(Mth.cos(a0) * r)).add(up.scale(Mth.sin(a0) * r));
-			Vec3 p1 = c.add(left.scale(Mth.cos(a1) * r)).add(up.scale(Mth.sin(a1) * r));
-			quad(vc, m, c, CORE, a, c, CORE, a, p1, DEEP, 0f, p0, DEEP, 0f);
-		}
+		glow(vc, m, c, left, up, r, CORE, DEEP, a);
 	}
 
 	/** A thin ring of radius {@code r} round {@code n}: bright at its middle, nothing at both edges. */

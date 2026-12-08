@@ -27,13 +27,11 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
  * v0.18.2: draws the Great Ape in place of the player ({@code PlayerRendererApeMixin}). GeckoLib multiplies the model by the player's
- * own scale, so {@link #FIT} alone makes the 86 px rig 6 blocks tall at 3x. The brown ape wears Saiyan armour, the golden one a mane
- * and a pelt. {@link #renderArms} is first person: the same forearms and fists.
+ * own scale, so {@link #FIT} alone makes the 86 px rig 6 blocks tall at 3x. Same furry body for both; the golden one adds
+ * the mane. {@link #renderArms} is first person: the same forearms and fists.
  */
 public class ApeRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, ApeAnimatable> {
 	public static final float FIT = 96f / 86.07f / 3f;
-	private static final String[] FUR = { "gold_mane", "back_fur", "right_shoulder_fur", "left_shoulder_fur" };
-	private static final String[] ARMOUR = { "armor_chest", "armor_belly", "armor_hips" };
 
 	private static ApeRenderer instance;
 
@@ -97,12 +95,7 @@ public class ApeRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer,
 	public void preRender(PoseStack pose, ApeAnimatable animatable, BakedGeoModel model, MultiBufferSource buffers, VertexConsumer buffer,
 			boolean isReRender, float partial, int light, int overlay, int colour) {
 		if (!isReRender) {
-			for (String b : FUR) {
-				model.getBone(b).ifPresent(bone -> bone.setHidden(!ape.golden));
-			}
-			for (String b : ARMOUR) {
-				model.getBone(b).ifPresent(bone -> bone.setHidden(ape.golden));
-			}
+			model.getBone("gold_mane").ifPresent(bone -> bone.setHidden(!ape.golden));
 		}
 		super.preRender(pose, animatable, model, buffers, buffer, isReRender, partial, light, overlay, colour);
 	}

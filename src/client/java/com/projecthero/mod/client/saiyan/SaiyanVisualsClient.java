@@ -2,6 +2,7 @@ package com.projecthero.mod.client.saiyan;
 
 import com.projecthero.mod.client.saiyan.aura.SaiyanAuraParticles;
 import com.projecthero.mod.client.saiyan.aura.SaiyanAuraRenderer;
+import com.projecthero.mod.client.saiyan.hair.SaiyanHairRenderer;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -31,10 +32,12 @@ public final class SaiyanVisualsClient {
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanAuraParticles::tick);
 		// v0.17.3: the tail's spring chain (Spidermonkey's rules) for every Saiyan in view; pruned, cleared with the level
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanTailRenderer::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanHairRenderer::tick); // v0.18.2
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
 			SaiyanFx.clearAll();
 			SaiyanAuraParticles.clear();
 			SaiyanTailRenderer.reset();
+			c.execute(SaiyanHairRenderer::clear); // frees textures: render thread
 		});
 	}
 }

@@ -358,15 +358,22 @@ public final class Shazam {
 			float bonus = (float) (isFamily(player) ? ShazamConfig.FAMILY_HEALTH_BONUS : ShazamConfig.HEALTH_BONUS);
 			player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + bonus));
 		}
-		wordStrike(player);
+		wordStrike(player, !turnBack);
 		return turnBack ? Spoken.TURNED_BACK : Spoken.TRANSFORMED;
 	}
 
-	/** The magic lightning that answers the word: the bolt on him (harmless to him), the splash, "SHAZAM!" for everyone near. */
-	static void wordStrike(ServerPlayer player) {
+	/**
+	 * The magic lightning that answers the word: the bolt on him (harmless to him), the splash, "SHAZAM!" for everyone near.
+	 * Transforming sounds like {@link ShazamSounds#TRANSFORM}; turning back keeps the vanilla thunder.
+	 */
+	private static void wordStrike(ServerPlayer player, boolean transforming) {
 		ServerLevel level = player.serverLevel();
 		Vec3 c = player.position();
-		bigBolt(level, c); // v0.17.3 effects pass: the huge branching bolt, then bolts racing out along the ground
+		if (transforming) { // the huge branching bolt, then bolts racing out along the ground
+			ShazamFx.skySilent(level, c, 2f);
+		} else {
+			bigBolt(level, c);
+		}
 		ShazamFx.burst(level, c, 1.2f);
 		float dmg = ShazamConfig.WORD_BOLT_DAMAGE;
 		double r = ShazamConfig.WORD_BOLT_RADIUS;
@@ -377,8 +384,15 @@ public final class Shazam {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y + 1.0, c.z, 40, 0.6, 1.0, 0.6, 0.15);
 		level.sendParticles(dust(GOLD, 1.6f), c.x, c.y + 1.0, c.z, 24, 0.5, 0.9, 0.5, 0.0);
 		level.sendParticles(ParticleTypes.FLASH, c.x, c.y + 1.0, c.z, 1, 0, 0, 0, 0);
-		level.playSound(null, c.x, c.y, c.z, ShazamSounds.WORD, SoundSource.PLAYERS, 0.7f, 1.0f);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.5f, 0.9f);
+		if (transforming) {
+			// Bound to him: it follows him and stops if he leaves. Turning back costs a word too, so two
+			// transformations are 8 s apart and the 4.9 s clip doesn't stack. Its own thunder replaces the vanilla thunder; only a soft crack marks the bolt.
+			level.playSound(null, player, ShazamSounds.TRANSFORM, SoundSource.PLAYERS, 1.0f, 1.0f);
+			level.playSound(null, c.x, c.y, c.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.3f, 0.9f);
+		} else {
+			level.playSound(null, c.x, c.y, c.z, ShazamSounds.WORD, SoundSource.PLAYERS, 0.7f, 1.0f);
+			level.playSound(null, c.x, c.y, c.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.5f, 0.9f);
+		}
 		Component sub = Component.translatable("message.projecthero.shazam.word").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
 		double heard = ShazamConfig.WORD_HEARD_RANGE;
 		for (ServerPlayer other : level.players()) {
