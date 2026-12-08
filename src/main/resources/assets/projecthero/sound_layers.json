@@ -67,5 +67,32 @@
   },
   "hero_landing_cosmic": {
     "hero_landing_cosmic.layer1": 0
+  },
+  "gl_mech_drill_grind": {
+    "gl_mech_drill_grind.layer1": 0
+  },
+  "gl_mech_drill_charge": {
+    "gl_mech_drill_charge.layer1": 0
+  },
+  "gl_mech_giga_break": {
+    "gl_mech_giga_break.layer1": 0,
+    "gl_mech_giga_break.layer2": 2,
+    "gl_mech_giga_break.layer3": 6
+  },
+  "gl_mech_katana_draw": {
+    "gl_mech_katana_draw.layer1": 0,
+    "gl_mech_katana_draw.layer2": 0
+  },
+  "gl_mech_katana_sheath": {
+    "gl_mech_katana_sheath.layer1": 8
+  },
+  "gl_mech_katana_swish": {
+    "gl_mech_katana_swish.layer1": 0
+  },
+  "gl_mech_katana_hit": {
+    "gl_mech_katana_hit.layer1": 0
+  },
+  "gl_mech_katana_iaido": {
+    "gl_mech_katana_iaido.layer1": 0
   }
 }
