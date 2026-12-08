@@ -76,6 +76,7 @@ public final class SaiyanDamage {
 		if (!(entity instanceof ServerPlayer victim) || !Saiyan.hasPower(victim)) {
 			return;
 		}
+		com.projecthero.mod.saiyan.beacon.KiTransmission.interrupt(victim);
 		Saiyan.onHurt(victim, attacker);
 	}
 

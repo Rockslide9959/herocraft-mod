@@ -12,19 +12,20 @@ Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks
 |---|---|---|
 | R | Saiyan Rush | Meteor Strike |
 | G | Ki Blast Volley | Kamehameha (hold) |
-| X | Instant Transmission | Afterimage |
+| X | Instant Transmission; hold: travel menu | Afterimage |
 | C | Kiai Burst | Earth Breaker |
 | Z | Spirit Bomb (hold) | Solar Flare |
-| V | Charge Ki (hold) | Flight |
+| V | Charge Ki (hold) | Destructo Disc |
+| N | Saiyan hair on / off (remembered, everyone sees it) | - |
 | H | next form; hold: form wheel | back to Base (in Base: the power wheel) |
 
-No "form move": the user turned that down. Left click is the 5-hit combo; double-tap jump also flies.
+No "form move": the user turned that down. Left click is the 5-hit combo; double-tap jump flies; double-tap sprint boosts.
 
 ## Power %
 
 A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% (`Saiyan.powered`). Nothing multiplies it.
 Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
-16-32, full Spirit Bomb 100-200 (half with no life around). Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value.
+16-32, Destructo Disc 14-28, full Spirit Bomb 100-200 (half with no life around). Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value.
 
 ## Ki
 
@@ -42,7 +43,7 @@ drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max
 | Super Saiyan | 30% | 40% | 20 | 1 | 50% knockback resistance, blasts 25% faster |
 | Full Power | 35% | 45% | 10 | 0.25 | the same, and Ki regen |
 | Super Saiyan 2 | 45% | 50% | 30 | 1.5 | lightning to 3 enemies (40%), 15% crit |
-| Super Saiyan 3 | 60% | 60% | 50 | 2.25 | Dragon Fist, flight 20% slower |
+| Super Saiyan 3 | 60% | 60% | 50 | 2.25 | Dragon Fist |
 | Super Saiyan 4 | 65% | 65% | 50 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
 | God | 70% | 70% | 40 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
 | Blue | 80% | 80% | 15 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
@@ -72,6 +73,33 @@ re-sent with the bar.
 **Commands (ops):** `/projecthero power tune saiyan unlock_all | reset | form <key> | ki <n> | zenkai <0-100> | tail on|off | rest`.
 
 Films: `sh scratchpad/v0182/saiyan_forms/film.sh`, in `docs/screenshots/v0.18.2/saiyan_forms/`.
+
+## Flight speeds (user, 2026-12-08)
+
+Blocks a second, final: walking bonuses don't stack. Cruise is 15 in every form. User's benchmarks: Base 34 / 47, Blue 40 / 55.
+
+| | Base | Kaioken I / II / III | SSJ | Full | SSJ2 | SSJ3 | SSJ4 | God | Blue, -Sign- | Blue Kaioken | Mastered |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sprint | 34 | 35 / 36 / 37 | 36 | 37 | 38 | 38 | 39 | 39 | 40 | 41 | 42 |
+| Boost | 47 | 48 / 49 / 50 | 50 | 51 | 52 | 53 | 53 | 54 | 55 | 56 | 57 |
+
+**Boost**: press sprint twice while sprint-flying (toggle-sprint too). It lasts until sprinting or flight stops.
+
+## Instant Transmission and Ki Beacons (`saiyan/beacon`)
+
+- **Tap X** (fires on release; 8 ticks or more is a hold): 100 blocks along the look. A creature: behind it. The side of a block with room on
+  top: onto it. Nothing: mid-air, flying. Never into blocks, the void, harm, or chunks that aren't loaded. 8 s cooldown.
+- **Hold X**: online squadmates and usable beacons, any distance and dimension. 2 s channel (`KiTransmission.tick`); damage or moving 0.6
+  blocks breaks it for free. Then 30 s of its own cooldown. The client sends only an id; the server checks at the pick and at the jump.
+- **No travel** into or out of: the mod's own dimensions except the Moon, Mars and the icy moon, the Trials of Ares, an active event,
+  Asgard's trial, a Shazam journey, the mind and ancestral planes, a cutscene, or the End before the dragon is dead. No air: a second click.
+- **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
+  their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.
+
+## Destructo Disc
+
+Raised for 14 ticks, thrown at 2.5 blocks a tick for 40 blocks. Pierces everyone, stops at solid blocks, cuts leaves and plants (not
+saplings or young crops; needs mobGriefing). A hit cuts a Great Ape's tail. 10 s cooldown.
 
 ## Hero landing (tester note)
 

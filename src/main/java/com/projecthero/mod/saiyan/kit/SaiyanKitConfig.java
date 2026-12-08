@@ -13,11 +13,13 @@ package com.projecthero.mod.saiyan.kit;
  *   Shift+R        Meteor Strike          18-36 in all                 10 s
  *   G              Ki Blast Volley        4-8 a blast, 6 blasts        6 s
  *   Shift+G hold   Kamehameha             30-60 at full charge         18 s
- *   X              Instant Transmission   -                            8 s
+ *   X tap          Instant Transmission   -                            8 s
+ *   X hold         ...its menu            -                            30 s   ({@code saiyan.beacon.KiTransmission})
  *   Shift+X        Afterimage             -                            6 s
  *   C              Kiai Burst             10-20, radius 5              8 s
  *   Shift+C        Earth Breaker          16-32, radius 7              12 s
  *   Z hold         Spirit Bomb            100-200 at full size         60 s   ({@link SaiyanSpiritBomb})
+ *   Shift+V        Destructo Disc         14-28 each, pierces          10 s
  *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  20 s
  * </pre>
  */
@@ -100,8 +102,15 @@ public final class SaiyanKitConfig {
 
 	// ---------------------------------------------------------------- X: Instant Transmission
 	public static final int BLINK_COOLDOWN = 160;
-	public static final double BLINK_RANGE = 30.0;
+	public static final double BLINK_RANGE = 100.0;
 	public static final int BLINK_WINDUP = 3;
+
+	/** X held this long opens the menu. */
+	public static final int TRANSMIT_HOLD = 8;
+	public static final int TRANSMIT_CHANNEL = 40;
+	public static final int TRANSMIT_COOLDOWN = 600;
+	/** This far from where the channel began is moving. */
+	public static final double TRANSMIT_STILL = 0.6;
 
 	// ---------------------------------------------------------------- Shift+X: Afterimage
 	public static final int AFTERIMAGE_COOLDOWN = 120;
@@ -127,6 +136,18 @@ public final class SaiyanKitConfig {
 	public static final double BREAKER_LIFT = 0.7;
 	public static final int BREAKER_MAX = 80;
 
+	// ---------------------------------------------------------------- Shift+V: Destructo Disc
+	public static final float[] DISC = { 14f, 28f };
+	public static final int DISC_COOLDOWN = 200;
+	/** The disc leaves the hand here. */
+	public static final int DISC_THROW = 14;
+	public static final int DISC_END = 22;
+	public static final double DISC_SPEED = 2.5;
+	public static final double DISC_RANGE = 40.0;
+	public static final float DISC_SIZE = 0.9f;
+	public static final double DISC_THICK = 0.3;
+	public static final int DISC_CUTS_A_TICK = 40;
+
 	// ---------------------------------------------------------------- Shift+Z: Solar Flare
 	public static final int FLARE_COOLDOWN = 400;
 	public static final double FLARE_RANGE = 10.0;
@@ -139,6 +160,8 @@ public final class SaiyanKitConfig {
 	public static final float WEAKNESS_MELEE = 0.4f;
 	/** No fall damage until landing, or this long after a move that leaves the ground. */
 	public static final int FALL_SAFE_TICKS = 60;
+	/** After Instant Transmission, which can end 100 blocks up: until the first landing, or this long. */
+	public static final int FALL_SAFE_LONG = 1200;
 	/** How long an instant move's pose holds the other keys. */
 	public static final int SHORT_BUSY = 8;
 }
