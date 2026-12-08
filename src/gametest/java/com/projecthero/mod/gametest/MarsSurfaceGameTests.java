@@ -56,6 +56,8 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 				}
 			}
 			helper.assertTrue(m.shafts(k).size() > 0, "hatches in cell " + k);
+			helper.assertTrue(m.noShaft(a.olympus().x() + 300, a.olympus().z()) && m.noShaft(a.dunes().x(), a.dunes().z()) && m.noShaft(a.crystal().x(), a.crystal().z())
+					&& !m.noShaft(a.city().x(), a.city().z()), "where the cities' wells may open");
 		}
 		helper.succeed();
 	}
@@ -92,6 +94,12 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 		helper.assertTrue(high > 255 && high < 300, "Olympus's height: " + high);
 		helper.assertTrue(lava > 20_000 && crimsonite > 60, "lava " + lava + ", Crimsonite " + crimsonite);
 		helper.assertTrue(t.mars().tubeMouths(0).size() == 3, "three tube mouths");
+		for (int i = 0; i < 4; i++) {
+			for (double[] w : t.mars().tubeWay(0, i)) {
+				BlockState s = fill(t, (int) Math.floor(w[0]), (int) Math.floor(w[2]))[(int) Math.floor(w[1]) + 64];
+				helper.assertTrue(s == null || s.isAir(), "lava tube " + i + " is shut at " + (int) w[0] + " " + (int) w[1] + " " + (int) w[2] + ": " + s);
+			}
+		}
 		helper.succeed();
 	}
 
@@ -131,7 +139,7 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 			}
 		}
 		for (MarsFinds.Kind k : MarsFinds.Kind.values()) {
-			helper.assertTrue(k == MarsFinds.Kind.ROVER || kinds[k.ordinal()] > 3, "finds: " + k + " " + kinds[k.ordinal()]);
+			helper.assertTrue(kinds[k.ordinal()] > 3, "finds: " + k + " " + kinds[k.ordinal()]);
 		}
 		helper.succeed();
 	}

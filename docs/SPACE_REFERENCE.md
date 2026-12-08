@@ -310,6 +310,34 @@ Four regions. Moon chunks generated before this update keep their old ground and
 Assets: `scratchpad/moon_v0182_assets.js`. Films: `MoonFilmHarness.v0182.java.txt` + `MoonMobFilm.v0182.java.txt` (old beside new:
 `MoonRedesignFilm.v0182.java.txt`), `moon_film_v0182.js`. Tests: `MoonGameTests`.
 
+## The Mars surface (v0.18.2)
+
+Mars chunks generated before this update keep their ground; new places fade in over 96 blocks past them (`MarsOldGround`: the region-file
+headers are read once, the first time a world starts with this version, and saved as `dimensions/projecthero/mars/projecthero_old_ground.bin`).
+
+| Place | Biome | Ground |
+|---|---|---|
+| Crimson Dunes | `mars_dunes` | ridges up to ~34 high, all Crimson Sand down to Y 44 (room for the Sandworm) |
+| Olympus | `mars_olympus` | a 205-block cone, r 470: ledges, a winding path, a lava lake at Y 208, lava tubes, a lava heart at Y 92-152 |
+| Crystal Canyons | `mars_crystal` | a maze of canyons ~66 deep, glowing Canyon Crystal in the walls, crystal spikes |
+| City plateau | `mars` | 34 up, r 374-460; cuttings lead to four walled-up old gates with a caved-in hall. Hatches lie out on the plains |
+
+- `space/mars/surface`: `MarsMap` is where everything is. It is pure (seed + old ground): a row of 2800-block cells along X, each with
+  those four places in four slots at z +-430, shuffled per cell. `MarsMap.of(level)` gives plateaus, gates, hatches;
+  `noShaft(x, z)` says where the cities' wells may not open.
+- `MarsGround` is the ground of those places, `MarsFinds` the things lying about (one 88-block cell in two or so: worm skeletons, broken
+  obelisks, buried caches, crashed probes, chained posts), drawn through `MarsCanvas` during generation. `SpaceTemplateStructure` keeps
+  the Martian Ruins and other templates off `reserved` spots.
+- `MarsSurface.deepDunes(level, x, z)` / `duneSpot` are the Sandworm's questions. It also plays the drums: at night, within 560 blocks of
+  a city, a bar of note-block drums and Warden heartbeats, about 24 s in every 70.
+- **Below Y -64 is `MarsDeep`'s** (mars-city). The old gates and hatches lead nowhere; the cities have their own ways in.
+- `MarsRegionClient`: sky, fog and dust-storm colours per place, ash and embers, crystal glints, sand blowing off crests, and footprints
+  with sliding sand (effects only: no blocks move).
+- **Crimsonite**: ore in Olympus's hot rock and the Crystal Canyons, diamond pickaxe, tag `#projecthero:crimsonite_ingots`.
+
+Assets: `scratchpad/mars_v0182_assets.js`. Films: `mk_mars_harness.js on|off`, `mars_client.sh <mode>`, `mars_film_v0182.js`.
+Tests: `MarsSurfaceGameTests`.
+
 ## The Eclipse Toad (v0.18.2)
 
 The boss under the Maw, package `space/eclipsetoad` (client: `client/space/eclipsetoad`), started by `EclipseToads.initialize()` from

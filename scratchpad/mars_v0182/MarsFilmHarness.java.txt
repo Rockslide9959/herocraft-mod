@@ -1,0 +1,404 @@
+// v0.18.2 Mars Rover + Sandworm film harness (self-driving, self-closing, 14 min limit). Copy to src/client/java/com/projecthero/mod/client/MarsFilmHarness.java, add it to the
+// client entrypoints in fabric.mod.json, write run/mars.flag = "<out dir>|rover,hunt,breach,...". Films: node scratchpad/mars_v0182/film.js <out dir>. Remove both before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+
+import io.netty.channel.embedded.EmbeddedChannel;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/MarsFilmHarness.v0182.java.txt. */
+public final class MarsFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static List<String> acts;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mars.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] f = Files.readString(flag).trim().split("\\|");
+			out = new File(f[0]);
+			acts = List.of(f[1].split(","));
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "mars-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "mars-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90), (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	private static BlockPos spot;
+	private static ServerPlayer bait;
+
+	private static void key(net.minecraft.client.KeyMapping k, boolean down) {
+		client(() -> {
+			k.setDown(down);
+			if (down) {
+				net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(k.saveString()));
+			}
+		});
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "MARS_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(10);
+			MC.options.entityDistanceScaling().set(1.0);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(4500);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel mars = p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.MARS);
+			spot = com.projecthero.mod.space.mars.surface.MarsSurface.duneSpot(mars, BlockPos.ZERO);
+			p.teleportTo(mars, spot.getX(), spot.getY() + 12, spot.getZ() - 16, 0, 20);
+			look(p, spot.getCenter().add(0, 14, -24), spot.getCenter());
+		});
+		ticks(240);
+		server(p -> spot = new BlockPos(spot.getX(), p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, spot.getX(), spot.getZ()), spot.getZ()));
+		for (String act : acts) {
+			log("act " + act);
+			switch (act) {
+				case "rover" -> rover();
+				case "hunt" -> hunt();
+				case "blade" -> blade();
+				case "death" -> death();
+				default -> attack(com.projecthero.mod.space.mars.worm.SandwormEntity.Act.valueOf(act.toUpperCase()));
+			}
+		}
+	}
+
+	private static void rover() {
+		client(() -> MC.options.hideGui = true);
+		com.projecthero.mod.space.mars.rover.MarsRoverEntity[] r = new com.projecthero.mod.space.mars.rover.MarsRoverEntity[1];
+		server(p -> {
+			r[0] = com.projecthero.mod.space.mars.rover.Rovers.wreck(p.serverLevel(), spot.getBottomCenter(), 30);
+			look(p, spot.getCenter().add(-5, 3, 6), spot.getCenter().add(0, 1, 0));
+		});
+		ticks(30);
+		shot("rover_wreck");
+		film("rover_repair");
+		for (String id : List.of("rover_wheel", "rover_wheel", "rover_motor", "rover_battery", "rover_canopy")) {
+			server(p -> {
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(id))));
+				r[0].interact(p, InteractionHand.MAIN_HAND);
+				p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			});
+			ticks(22);
+		}
+		filming = null;
+		shot("rover_fixed");
+		client(() -> MC.options.hideGui = false);
+		server(p -> r[0].interact(p, InteractionHand.MAIN_HAND));
+		hire();
+		server(p -> r[0].interact(bait, InteractionHand.MAIN_HAND));
+		ticks(20);
+		shot("rover_boarded");
+		film("rover_drive");
+		key(MC.options.keyUp, true);
+		ticks(70);
+		key(MC.options.keyRight, true);
+		ticks(30);
+		shot("rover_turn_right");
+		key(MC.options.keyRight, false);
+		ticks(15);
+		key(MC.options.keySprint, true);
+		ticks(70);
+		key(MC.options.keyJump, true);
+		ticks(4);
+		key(MC.options.keyJump, false);
+		ticks(14);
+		shot("rover_hop");
+		ticks(30);
+		key(MC.options.keyLeft, true);
+		ticks(40);
+		key(MC.options.keyLeft, false);
+		ticks(30);
+		key(MC.options.keySprint, false);
+		key(MC.options.keyUp, false);
+		ticks(40);
+		filming = null;
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		ticks(10);
+		shot("rover_first_person");
+		log("rover at " + MC.player.getVehicle());
+		server(p -> {
+			bait.stopRiding();
+			p.stopRiding();
+		});
+		ticks(10);
+	}
+
+	private static void hire() {
+		if (bait != null) {
+			return;
+		}
+		server(p -> {
+			CommonListenerCookie c = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), p.getGameProfile().getName()), false);
+			ServerPlayer q = new ServerPlayer(p.server, p.serverLevel(), c.gameProfile(), ClientInformation.createDefault());
+			Connection k = new Connection(PacketFlow.SERVERBOUND);
+			new EmbeddedChannel(k);
+			p.server.getPlayerList().placeNewPlayer(k, q, c);
+			q.setGameMode(GameType.SURVIVAL);
+			q.teleportTo(p.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(q);
+			q.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, -1, 3));
+			q.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, -1, 6));
+			bait = q;
+		});
+	}
+
+	private static void place(double up) {
+		hire();
+		server(p -> {
+			bait.setHealth(bait.getMaxHealth());
+			bait.setNoGravity(up > 0);
+			bait.setDeltaMovement(Vec3.ZERO);
+			bait.teleportTo(p.serverLevel(), spot.getX() + 0.5, spot.getY() + up, spot.getZ() + 0.5, 0, 0);
+			look(p, spot.getCenter().add(30, 17, 30), spot.getCenter().add(0, 5 + up * 0.4, 0));
+		});
+	}
+
+	private static com.projecthero.mod.space.mars.worm.SandwormEntity worm(ServerPlayer p) {
+		var all = com.projecthero.mod.space.mars.worm.WormHunt.worms(p.serverLevel(), spot, 120);
+		return all.isEmpty() ? null : all.get(0);
+	}
+
+	private static void hunt() {
+		client(() -> MC.options.hideGui = true);
+		place(0);
+		server(p -> {
+			p.serverLevel().setBlockAndUpdate(spot.offset(3, 0, 3), com.projecthero.mod.space.mars.worm.MarsWorm.THUMPER.defaultBlockState());
+			look(p, spot.getCenter().add(6, 3, 8), spot.getCenter().add(3, 1, 3));
+		});
+		ticks(30);
+		shot("thumper");
+		server(p -> look(p, spot.getCenter().add(26, 14, 26), spot.getCenter().add(0, 3, 0)));
+		film("worm_hunt");
+		int end = ticks + 620;
+		boolean[] up = new boolean[1];
+		while (ticks < end && !up[0]) {
+			ticks(5);
+			server(p -> up[0] = worm(p) != null && worm(p).act() == com.projecthero.mod.space.mars.worm.SandwormEntity.Act.BURST);
+		}
+		log("came: " + up[0]);
+		ticks(70);
+		shot("worm_burst");
+		ticks(110);
+		filming = null;
+	}
+
+	private static void attack(com.projecthero.mod.space.mars.worm.SandwormEntity.Act a) {
+		client(() -> MC.options.hideGui = true);
+		place(a == com.projecthero.mod.space.mars.worm.SandwormEntity.Act.SKY ? 24 : 0);
+		server(p -> {
+			if (worm(p) == null) {
+				com.projecthero.mod.space.mars.worm.WormHunt.summon(p.serverLevel(), spot, true, true);
+			}
+		});
+		ticks(10);
+		server(p -> worm(p).force(a));
+		film("worm_" + a.name().toLowerCase());
+		ticks(1);
+		for (int i = 0; i < 52; i++) {
+			ticks(5);
+			int k = i;
+			server(p -> {
+				if (k % 12 == 0 && worm(p) != null) {
+					log(a + " " + worm(p).act() + " head " + worm(p).position() + " open " + worm(p).open() + " step " + worm(p).spine.step() + " bait " + bait.getHealth() + " " + bait.position());
+				}
+			});
+			if (i % 10 == 9) {
+				shot("worm_" + a.name().toLowerCase() + "_" + i / 10);
+			}
+		}
+		filming = null;
+	}
+
+	private static void death() {
+		attack(com.projecthero.mod.space.mars.worm.SandwormEntity.Act.LUNGE);
+		film("worm_death");
+		server(p -> worm(p).die(p.damageSources().playerAttack(bait)));
+		for (int i = 0; i < 8; i++) {
+			ticks(45);
+			shot("worm_death_" + i);
+		}
+		filming = null;
+	}
+
+	private static void blade() {
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		server(p -> {
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.connection.teleport(spot.getX() + 0.5, spot.getY() + 1, spot.getZ() + 0.5, 0, 15);
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.BLADE));
+			net.minecraft.world.entity.EntityType.HUSK.spawn(p.serverLevel(), spot.offset(0, 2, 14), net.minecraft.world.entity.MobSpawnType.COMMAND);
+		});
+		ticks(40);
+		shot("blade_held");
+		film("blade_dash");
+		ticks(10);
+		Vec3 from = MC.player.position();
+		key(MC.options.keyUse, true);
+		ticks(2);
+		key(MC.options.keyUse, false);
+		ticks(50);
+		filming = null;
+		log("dashed " + MC.player.position().subtract(from));
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+}

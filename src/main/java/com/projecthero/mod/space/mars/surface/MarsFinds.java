@@ -18,8 +18,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  * v0.18.2 Mars update: the small things worth finding on the surface, and the outside of what leads down.
  *
  * <p>About every second {@link #CELL}-block square has one: a giant worm's skeleton (dunes), a broken obelisk, a buried cache, a crashed
- * probe, a chained post with claw marks, or a Rover wreck once {@link #registerRoverWreck} has been called. The city doors' fronts and the
- * sealed hatches are drawn here too; what lies behind them belongs to the cities.
+ * probe or a chained post with claw marks. The plateaus' old gates and the hatches on the plains are drawn here too.
  */
 public final class MarsFinds {
 	public static final int CELL = 88, REACH = 34;
@@ -31,21 +30,14 @@ public final class MarsFinds {
 	}
 
 	public enum Kind {
-		WORM_SKELETON, OBELISK, CACHE, PROBE, CHAINS, ROVER
+		WORM_SKELETON, OBELISK, CACHE, PROBE, CHAINS
 	}
 
 	/** One find and where it is. */
 	public record Site(Kind kind, int x, int y, int z, long seed) {
 	}
 
-	private static volatile Find roverWreck;
-
 	private MarsFinds() {
-	}
-
-	/** The broken-down Rover (mars/rover). Keep it within 12 blocks of the middle. */
-	public static void registerRoverWreck(Find find) {
-		roverWreck = find;
 	}
 
 	/** The find of grid square (i, j), or null. */
@@ -61,13 +53,13 @@ public final class MarsFinds {
 		double k = t.hash(i, j, 404);
 		Kind kind;
 		switch (c.variant) {
-			case MARS_DUNES -> kind = k < 0.27 ? Kind.WORM_SKELETON : k < 0.42 ? Kind.OBELISK : k < 0.58 ? Kind.ROVER : k < 0.8 ? Kind.CACHE : null;
+			case MARS_DUNES -> kind = k < 0.27 ? Kind.WORM_SKELETON : k < 0.42 ? Kind.OBELISK : k < 0.64 ? Kind.CACHE : null;
 			case MARS_POLAR -> kind = k < 0.4 ? Kind.PROBE : null;
 			case MARS_OLYMPUS -> kind = k < 0.3 ? Kind.CACHE : k < 0.5 ? Kind.CHAINS : null;
 			case MARS_CRYSTAL -> kind = k < 0.35 ? Kind.CACHE : k < 0.6 ? Kind.PROBE : k < 0.8 ? Kind.CHAINS : null;
-			default -> kind = k < 0.22 ? Kind.OBELISK : k < 0.42 ? Kind.CACHE : k < 0.6 ? Kind.PROBE : k < 0.82 ? Kind.CHAINS : Kind.ROVER;
+			default -> kind = k < 0.22 ? Kind.OBELISK : k < 0.42 ? Kind.CACHE : k < 0.6 ? Kind.PROBE : k < 0.82 ? Kind.CHAINS : null;
 		}
-		if (kind == null || kind == Kind.ROVER && roverWreck == null) {
+		if (kind == null) {
 			return null;
 		}
 		if (kind != Kind.WORM_SKELETON) {
@@ -120,7 +112,6 @@ public final class MarsFinds {
 			case CACHE -> MarsFinds::cache;
 			case PROBE -> MarsFinds::probe;
 			case CHAINS -> MarsFinds::chains;
-			case ROVER -> roverWreck;
 		};
 	}
 
@@ -306,10 +297,11 @@ public final class MarsFinds {
 	}
 
 	/**
-	 * A door's front, drawn looking out along +Z. The doorway is x -3..3, y 1..9 at z 0, left sealed with polished rock for the city to
-	 * replace; nothing is drawn behind it.
+	 * An old gate, drawn looking out along +Z. The doorway is x -3..3, y 1..9 at z 0, walled up with polished rock. Behind it is a hall that
+	 * the Martians brought down when they left: the cities' real ways in are mars/city's.
 	 */
 	private static void door(MarsCanvas c, RandomSource r) {
+		gateHall(c, r);
 		for (int x = -8; x <= 8; x++) {
 			for (int y = 0; y <= 20; y++) {
 				boolean open = Math.abs(x) <= MarsMap.DOOR_HALF && y >= 1 && y <= MarsMap.DOOR_HEIGHT;
@@ -369,14 +361,42 @@ public final class MarsFinds {
 		}
 	}
 
-	/** A sealed hatch: a ring of old stone, chains, and six blocks of shaft under an iron grate. */
+	/** The hall behind an old gate: pillars, lanterns, skulls and a chest, then the roof that was brought down on it. */
+	private static void gateHall(MarsCanvas c, RandomSource r) {
+		for (int z = -1; z >= -26; z--) {
+			for (int x = -6; x <= 6; x++) {
+				for (int y = 0; y <= 12; y++) {
+					int ax = Math.abs(x);
+					if (ax == 6 || y == 0 || y == 12 || z == -26) {
+						c.set(x, y, z, y == 0 && ax < 2 ? SpaceBlocks.POLISHED_MARTIAN_ROCK : wall(x, y, r));
+						continue;
+					}
+					double fallen = (-14 - z) * 1.1 - ax * 0.35 + r.nextDouble() * 1.6; // the cave-in's slope
+					boolean pillar = ax == 5 && z % 5 == 0;
+					c.set(x, y, z, y <= fallen ? (r.nextInt(3) == 0 ? SpaceBlocks.MARTIAN_ROCK_BRICKS : r.nextInt(4) == 0 ? SpaceBlocks.CLAWED_MARTIAN_ROCK : SpaceBlocks.MARTIAN_ROCK)
+							: pillar ? SpaceBlocks.POLISHED_MARTIAN_ROCK : Blocks.AIR);
+				}
+			}
+		}
+		for (int s = -1; s <= 1; s += 2) {
+			for (int z = -5; z >= -10; z -= 5) {
+				c.set(s * 3, 11, z, Blocks.CHAIN);
+				c.set(s * 3, 10, z, Blocks.CHAIN);
+				c.set(s * 3, 9, z, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+			}
+			c.set(s * 4, 1, -8, Blocks.SKELETON_SKULL);
+		}
+		c.loot(4, 1, -12, Blocks.BARREL.defaultBlockState(), LOOT + "mars_cache", r.nextLong());
+	}
+
+	/** A hatch: a ring of old stone round a copper grate, and a ladder down to a guard post with a filled-in tunnel. */
 	private static void hatch(MarsCanvas c, RandomSource r) {
 		for (int x = -3; x <= 3; x++) {
 			for (int z = -3; z <= 3; z++) {
 				int edge = Math.max(Math.abs(x), Math.abs(z));
-				for (int y = -6; y <= 1; y++) {
+				for (int y = -15; y <= 1; y++) {
 					if (edge <= 1) {
-						c.set(x, y, z, y == 0 ? Blocks.WEATHERED_COPPER_GRATE.defaultBlockState() : y == -6 ? brick(r) : Blocks.AIR.defaultBlockState());
+						c.set(x, y, z, y == 0 ? Blocks.WEATHERED_COPPER_GRATE.defaultBlockState() : y == -15 ? brick(r) : Blocks.AIR.defaultBlockState());
 					} else if (edge == 2 || y == 0) {
 						if (y < 1 || x != 0 && z != 0 && r.nextInt(5) > 0) {
 							c.set(x, y, z, brick(r));
@@ -393,9 +413,24 @@ public final class MarsFinds {
 				c.set(x, 1, z, SpaceBlocks.CLAWED_MARTIAN_ROCK);
 			}
 		}
-		for (int y = -1; y >= -4; y--) {
-			c.set(1, y, 1, Blocks.CHAIN);
-			c.set(-1, y, -1, Blocks.CHAIN);
+		for (int y = -1; y >= -14; y--) {
+			c.set(0, y, -1, Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.SOUTH));
+			if (y >= -4) {
+				c.set(1, y, 1, Blocks.CHAIN);
+				c.set(-1, y, 1, Blocks.CHAIN);
+			}
 		}
+		// the guard post, along +Z from the foot of the ladder
+		for (int z = 2; z <= 10; z++) {
+			for (int x = -3; x <= 3; x++) {
+				for (int y = -15; y <= -10; y++) {
+					boolean room = Math.abs(x) < 3 && y > -15 && y < -10 && z > 2 && z < 10, way = Math.abs(x) < 2 && y > -15 && y < -11 && z == 2;
+					c.set(x, y, z, way || room && y > -15 + (z - 7) * 1.7 ? Blocks.AIR.defaultBlockState() : room ? SpaceBlocks.MARTIAN_ROCK.defaultBlockState() : brick(r));
+				}
+			}
+		}
+		c.set(0, -11, 5, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		c.set(-2, -14, 4, Blocks.SKELETON_SKULL);
+		c.loot(2, -14, 5, Blocks.BARREL.defaultBlockState(), LOOT + "mars_cache", r.nextLong());
 	}
 }

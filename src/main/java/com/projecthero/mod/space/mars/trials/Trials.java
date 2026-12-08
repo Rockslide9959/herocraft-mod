@@ -38,6 +38,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -379,9 +380,8 @@ public final class Trials {
 		boolean was = moving;
 		moving = true;
 		try {
-			if (p.isPassenger()) {
-				p.stopRiding();
-			}
+			com.projecthero.mod.space.mars.rover.Rovers.release(p); // or it would claim its driver back
+			p.stopRiding();
 			p.ejectPassengers();
 			p.stopFallFlying();
 			to.getChunkSource().getChunk(((int) Math.floor(at.x)) >> 4, ((int) Math.floor(at.z)) >> 4, ChunkStatus.FULL, true);
@@ -840,12 +840,17 @@ public final class Trials {
 		}
 		refresh(p, t);
 		// moved once the hit that did it has been dealt with (and the tick checks it anyway)
-		p.server.execute(() -> {
+		later(p.server, () -> {
 			if (teamOf(p) == t && !p.hasDisconnected()) {
 				place(p, t);
 			}
 		});
 		return true;
+	}
+
+	/** On the server thread, but not in the middle of what it is doing now ({@code execute} would run it at once). */
+	static void later(MinecraftServer server, Runnable r) {
+		server.tell(new TickTask(server.getTickCount(), r));
 	}
 
 	// ---------------------------------------------------------------- getting out
@@ -1048,13 +1053,19 @@ public final class Trials {
 			return;
 		}
 		t.members.get(p.getUUID()).name = p.getGameProfile().getName();
-		place(p, t);
-		if (teamOf(p) == t) {
-			TrialsNet.send(p, hud(p, t));
-			if (t.abduction != null) {
-				t.abduction.syncTo(p, t.online(p.server));
+		refresh(p, t);
+		later(p.server, () -> { // the login has to finish first
+			if (teamOf(p) != t || p.hasDisconnected()) {
+				return;
 			}
-		}
+			place(p, t);
+			if (teamOf(p) == t) {
+				TrialsNet.send(p, hud(p, t));
+				if (t.abduction != null) {
+					t.abduction.syncTo(p, t.online(p.server));
+				}
+			}
+		});
 	}
 
 	static void left(ServerPlayer p) {

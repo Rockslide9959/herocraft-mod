@@ -1,6 +1,5 @@
 package com.projecthero.mod.space.worldgen;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -12,7 +11,6 @@ import com.projecthero.mod.space.SpaceBlocks;
 import com.projecthero.mod.space.mars.surface.MarsFinds;
 import com.projecthero.mod.space.mars.surface.MarsGround;
 import com.projecthero.mod.space.mars.surface.MarsOldGround;
-import com.projecthero.mod.space.mars.surface.MarsUndergroundGen;
 import com.projecthero.mod.space.mars.city.MarsDeep;
 import com.projecthero.mod.space.structure.MoonMawStructure;
 import com.projecthero.mod.space.structure.SpacePads;
@@ -112,15 +110,6 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 		Heightmap ocean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
 		Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
 		BlockState[] col = new BlockState[maxY - minY + 1];
-		List<MarsUndergroundGen.ColumnCarver> below = new ArrayList<>(); // v0.18.2: the cities under Mars
-		if (planet == PlanetTerrain.Planet.MARS) {
-			for (MarsUndergroundGen gen : MarsUndergroundGen.ALL) {
-				MarsUndergroundGen.ColumnCarver carver = gen.forChunk(t, cp.x, cp.z);
-				if (carver != null) {
-					below.add(carver);
-				}
-			}
-		}
 		for (int lx = 0; lx < 16; lx++) {
 			for (int lz = 0; lz < 16; lz++) {
 				int x = cp.getMinBlockX() + lx, z = cp.getMinBlockZ() + lz;
@@ -156,9 +145,6 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 					chunk.setBlockEntityNbt(be);
 				}
 				int high = c.dunes > 0 || c.shadow > 0 || c.olympus > 0 || c.crystal > 0 ? maxY : top; // decorations stand above the ground
-				for (MarsUndergroundGen.ColumnCarver carver : below) {
-					carver.carve(x, z, c, minY, top, col, (bx, by, bz, nbt) -> blockEntity(chunk, bx, by, bz, nbt));
-				}
 				for (int y = minY; y <= high; y++) {
 					BlockState s = col[y - minY];
 					if (s == null || s.isAir()) {
