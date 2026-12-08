@@ -173,6 +173,9 @@ public final class DirectionalFlight {
 		if (com.projecthero.mod.vision.Vision.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.VISION.bps(sprint, boost));
 		}
+		if (com.projecthero.mod.rogue.Rogue.isFlying(player)) {
+			return com.projecthero.mod.rogue.RogueMoves.carriesHerself(player) ? null : DirectionalFlightModel.kryptonian(FlightSpeeds.ROGUE.bps(sprint, boost));
+		}
 		if (com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.ADAM_WARLOCK.bps(sprint, boost));
 		}

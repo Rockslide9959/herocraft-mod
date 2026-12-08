@@ -206,6 +206,7 @@ final class SupplyTargetDefaults {
 		C("undead", ModAttachments.UNDEAD_STATE, com.projecthero.mod.undead.data.UndeadState::copy, s -> s.abilityReadyAt);
 		C("vision", com.projecthero.mod.vision.data.VisionAttachments.STATE, com.projecthero.mod.vision.data.VisionState::copy, s -> s.abilityReadyAt);
 		C("wolverine", ModAttachments.WOLVERINE_STATE, com.projecthero.mod.wolverine.data.WolverineState::copy, s -> s.abilityReadyAt);
+		C("rogue", com.projecthero.mod.rogue.RogueState.STATE, com.projecthero.mod.rogue.RogueState::copy, s -> s.readyAt); // v0.18.2: Rogue
 
 		// Thor: an EnumMap behind a small API -- rebuild it with the halved remainders
 		CooldownTargets.register("thor", (p, factor) -> {

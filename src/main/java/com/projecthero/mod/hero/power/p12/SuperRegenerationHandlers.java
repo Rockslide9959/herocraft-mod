@@ -31,7 +31,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 
 /**
  * Power 12 -- Super Regeneration (v0.14.5 rework: <b>passive-only</b>). Key {@code power_12_super_regeneration}.
- * v0.18.2: it no longer leads to Wolverine (he comes from the Bone Claw Serum).
+ * v0.18.2: it no longer leads to Wolverine (he comes from the X-Gene).
  *
  * <p>No ability keys at all. Three always-on passives while the power is owned (selected or not):
  * <ul>

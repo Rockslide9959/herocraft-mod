@@ -1,0 +1,346 @@
+// TEMP-HARNESS (v0.18.2 flight speeds): measures real cruise / sprint / boost per flight, then films four. Self-driving, self-closing.
+//   node scratchpad/flight_speeds_v0182.js install ; mkdir -p run ; echo measure (or film) > run/flight.flag
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node scratchpad/flight_speeds_v0182.js remove
+package com.projecthero.mod.client.flight;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.flight.FlightBoost;
+import com.projecthero.mod.flight.FlightSpeeds;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+public final class FlightSpeedsHarness implements ClientModInitializer {
+	private record Flight(String name, Consumer<ServerPlayer> grant, Consumer<ServerPlayer> start, boolean film) {
+	}
+
+	private static final int READY = 60, CRUISE = 70, SPRINT = 90, BOOST = 100, STOP = 40;
+	private static boolean fast;
+	private static final List<Flight> ALL = new ArrayList<>();
+	private static boolean film, created;
+	private static int wait, world, t, index, frame, stopTicks, yank;
+	private static Vec3 last, mark, lastSet;
+	private static double cruise, sprint, boost, top, slowest, offline;
+	private static volatile long progress = System.currentTimeMillis();
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("flight.flag"))) {
+			return;
+		}
+		try {
+			String flag = Files.readString(Path.of("flight.flag"));
+			film = flag.contains("film");
+			fast = flag.contains("fast"); // the fastest only, at a short render distance: what they do when the chunks keep up
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(FlightSpeedsHarness::tick);
+		Thread wd = new Thread(() -> {
+			long start = System.currentTimeMillis();
+			while (true) {
+				try {
+					Thread.sleep(3000);
+				} catch (InterruptedException e) {
+					return;
+				}
+				if (System.currentTimeMillis() - progress > 400_000L || System.currentTimeMillis() - start > 1_100_000L) {
+					System.out.println("[FLIGHT] WATCHDOG");
+					Runtime.getRuntime().halt(3);
+				}
+			}
+		});
+		wd.setDaemon(true);
+		wd.start();
+		list();
+	}
+
+	private static void add(String name, Consumer<ServerPlayer> grant, Consumer<ServerPlayer> start, boolean film) {
+		ALL.add(new Flight(name, grant, start, film));
+	}
+
+	private static void suit(String id, boolean film) {
+		add("ironman_" + id, p -> {
+			com.projecthero.mod.ironman.TonyStark.grant(p);
+			EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+			ArmorItem.Type[] types = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(slots[i], new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(id, types[i])));
+			}
+			com.projecthero.mod.ironman.TonyStark.setActiveSuit(p, id);
+			com.projecthero.mod.ironman.IronManEnergy.setEnergy(p, id, 5000f);
+			com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, id, com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(id));
+		}, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true), film);
+	}
+
+	private static void saiyan(com.projecthero.mod.saiyan.SaiyanForm form) {
+		add("saiyan_" + form.key, p -> com.projecthero.mod.saiyan.Saiyan.grant(p), p -> {
+			com.projecthero.mod.saiyan.SaiyanFlight.start(p);
+			com.projecthero.mod.saiyan.SaiyanForms.set(p, form);
+		}, true);
+	}
+
+	private static void alien(String id) {
+		add(id, p -> {
+			com.projecthero.mod.omnitrix.Omnitrix.grant(p, true);
+			com.projecthero.mod.omnitrix.Omnitrix.select(p, id);
+			com.projecthero.mod.omnitrix.Omnitrix.transform(p);
+		}, p -> {
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		}, false);
+	}
+
+	private static void list() {
+		add("kryptonian", p -> com.projecthero.mod.kryptonian.Kryptonian.grant(p), com.projecthero.mod.kryptonian.KryptonianFlight::start, true);
+		add("thor", p -> {
+			com.projecthero.mod.hero.PowerGrants.grantHero(p, "thor");
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+					.get(com.projecthero.mod.ProjectHeroMod.id("mjolnir"))));
+		}, com.projecthero.mod.power.ThorPowers::toggleFlight, true);
+		saiyan(com.projecthero.mod.saiyan.SaiyanForm.BASE);
+		saiyan(com.projecthero.mod.saiyan.SaiyanForm.SSB);
+		suit("mark_vii", true);
+		add("silver_surfer", p -> com.projecthero.mod.silversurfer.SilverSurfer.grant(p), com.projecthero.mod.silversurfer.SilverSurferFlight::toggle, false);
+		add("nova", p -> {
+			com.projecthero.mod.nova.Nova.grant(p);
+			com.projecthero.mod.nova.Nova.suitUp(p);
+		}, com.projecthero.mod.nova.NovaFlight::start, false);
+		add("sentry", p -> com.projecthero.mod.sentry.Sentry.grant(p), com.projecthero.mod.sentry.SentryFlight::toggle, false);
+		add("green_lantern", com.projecthero.mod.greenlantern.GreenLantern::bond, com.projecthero.mod.greenlantern.GreenLanternFlight::onEnter, false);
+		add("vision", p -> com.projecthero.mod.vision.Vision.grant(p), com.projecthero.mod.vision.VisionFlight::start, false);
+		add("falcon", com.projecthero.mod.falcon.item.FalconItems::equipFullSet, com.projecthero.mod.falcon.Falcon::takeOff, false);
+		add("undead", p -> com.projecthero.mod.undead.Undead.grant(p), p -> com.projecthero.mod.undead.UndeadFlight.start(p), false);
+		alien("jetray");
+		alien("big_chill");
+		suit("mark_iii", false);
+		suit("mark_4", false);
+		suit("mark_2", false);
+		suit("mark_6", false);
+		suit("mark_9", false);
+		suit("mark_8", false);
+		if (fast) {
+			ALL.removeIf(f -> !List.of("kryptonian", "saiyan_ssb", "silver_surfer", "ironman_mark_vii", "jetray").contains(f.name));
+		}
+		if (film) {
+			ALL.removeIf(f -> !f.film);
+		}
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = Minecraft.getInstance().getSingleplayerServer();
+		s.execute(() -> {
+			try {
+				fn.accept(s.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[FLIGHT] error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void keys(Minecraft mc, boolean forward, boolean sprinting) {
+		mc.options.keyUp.setDown(forward);
+		mc.options.keySprint.setDown(sprinting);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			wait++;
+			if (wait % 100 == 0 && !created && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+				created = true;
+				progress = System.currentTimeMillis();
+				mc.execute(FlightSpeedsHarness::createWorld);
+			}
+			return;
+		}
+		if (++world < 80) {
+			if (world == 20) {
+				mc.options.renderDistance().set(12);
+				mc.options.broadcastOptions(); // or the server goes on sending the 2 chunks it was told about at login
+				mc.options.fov().set(70);
+				org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+				server(p -> {
+					ServerLevel l = p.serverLevel();
+					l.setDayTime(5000L);
+					l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+					l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+					l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				});
+			}
+			return;
+		}
+		if (index >= ALL.size()) {
+			System.out.println("[FLIGHT] done");
+			Runtime.getRuntime().halt(0);
+		}
+		progress = System.currentTimeMillis();
+		run(mc, mc.player, ALL.get(index));
+	}
+
+	private static void run(Minecraft mc, LocalPlayer p, Flight f) {
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		p.setYRot(-90f);
+		p.setXRot(0f);
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		mc.options.hideGui = film;
+		int start = READY, sprintAt = start + CRUISE, boostAt = sprintAt + SPRINT, stopAt = boostAt + BOOST, cruiseAgain = stopAt + STOP, let = cruiseAgain + 50,
+				end = let + STOP;
+		if (t == 0) {
+			keys(mc, false, false);
+			last = null;
+			top = offline = 0;
+			slowest = 999;
+			yank = 0;
+			int line = index;
+			server(s -> {
+				for (EquipmentSlot slot : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND }) {
+					s.setItemSlot(slot, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.hero.HeroTiers.wipeAll(s);
+				if (film) { // a pair of poles every 20 blocks, so the speed shows
+					net.minecraft.world.level.block.Block[] wool = { net.minecraft.world.level.block.Blocks.RED_WOOL, net.minecraft.world.level.block.Blocks.YELLOW_WOOL,
+							net.minecraft.world.level.block.Blocks.WHITE_WOOL };
+					for (int x = 0; x < 1100; x += 20) {
+						for (int y = -60; y < -44; y++) {
+							for (int side = -9; side <= 9; side += 18) {
+								s.serverLevel().setBlock(new net.minecraft.core.BlockPos(x, y, line * 400 + side), wool[x / 20 % 3].defaultBlockState(), 2);
+							}
+						}
+					}
+				}
+				s.removeAllEffects();
+				s.setHealth(s.getMaxHealth());
+				s.teleportTo(s.serverLevel(), film ? 0.5 : 0.5, film ? -48 : fast ? 230 : 100, line * 400 + 0.5, -90f, 0f);
+				s.getAbilities().mayfly = true;
+				s.getAbilities().flying = true;
+				s.onUpdateAbilities();
+				f.grant.accept(s);
+			});
+		}
+		if (t == start - 20) {
+			int line = index;
+			server(s -> {
+				if (film) { // the grant's wipe dropped them to the ground
+					s.teleportTo(s.serverLevel(), 0.5, -48, line * 400 + 0.5, -90f, 0f);
+					s.setDeltaMovement(Vec3.ZERO);
+				}
+				s.getAbilities().mayfly = false;
+				s.getAbilities().flying = false;
+				s.onUpdateAbilities();
+				s.setOnGround(false);
+				f.start.accept(s);
+			});
+		}
+		keys(mc, t >= start && t < stopAt || t >= cruiseAgain && t < let, t >= sprintAt && t < stopAt);
+		if (t == boostAt || t == boostAt + 3) {
+			FlightBoostClient.press(p, true); // a real double press goes through the same method, read from the key
+		}
+		if (last != null && t > start) {
+			double bps = p.position().distanceTo(last) * 20.0;
+			if (t > boostAt && t <= stopAt) {
+				top = Math.max(top, bps);
+			}
+			if (t > boostAt + 50 && t <= stopAt) {
+				slowest = Math.min(slowest, bps);
+			}
+			if (p.getX() < last.x - 0.5) {
+				yank++;
+			}
+		}
+		if (fast && t > boostAt && t < stopAt && t % 20 == 0) { // how far ahead each side has the world
+			int cx = p.chunkPosition().x, cz = p.chunkPosition().z, mine = 0;
+			while (mine < 20 && !(p.level().getChunk(cx + mine, cz) instanceof net.minecraft.world.level.chunk.EmptyLevelChunk)) {
+				mine++;
+			}
+			int has = mine;
+			server(s -> {
+				int n = 0;
+				while (n < 24 && s.serverLevel().getChunkSource().getChunkNow(cx + n, cz) != null) {
+					n++;
+				}
+				System.out.println("[FLIGHT]   chunks ahead: client " + has + " server " + n + " known " + String.format("%.1f", s.getKnownMovement().length() * 20));
+			});
+		}
+		last = p.position();
+		if (t == sprintAt - 21 || t == boostAt - 21 || t == stopAt - 21) {
+			mark = last;
+		}
+		if (t == sprintAt - 1) {
+			cruise = last.distanceTo(mark);
+		}
+		if (t == boostAt - 1) {
+			sprint = last.distanceTo(mark);
+		}
+		if (t == stopAt - 1) {
+			boost = last.distanceTo(mark);
+			boolean on = FlightBoost.on(p);
+			FlightSpeeds s = FlightSpeeds.of(p);
+			Vec3 here = last;
+			server(sp -> System.out.println("[FLIGHT] " + f.name + " server gap " + String.format("%.1f", sp.position().distanceTo(here)) + " boosting " + on + " as " + s));
+		}
+		if (t == let) {
+			lastSet = last;
+			stopTicks = -1;
+		}
+		if (t > let && stopTicks < 0 && p.getDeltaMovement().length() < 0.02) {
+			stopTicks = t - let;
+			offline = last.distanceTo(lastSet);
+		}
+		if (film && t >= start + 30 && t < stopAt + 20 && t % 2 == 0) {
+			java.io.File dir = new java.io.File(mc.gameDirectory, "film/" + f.name);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), c -> {
+			});
+		}
+		if (++t > end) {
+			System.out.println(String.format("[FLIGHT] RESULT %s cruise %.1f sprint %.1f boost %.1f (top %.1f, slowest %.1f) | from cruise stops in %d ticks, %.1f blocks | pulled back %d",
+					f.name, cruise, sprint, boost, top, slowest, stopTicks, offline, yank));
+			t = 0;
+			frame = 0;
+			index++;
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("FLIGHT_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(fast ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

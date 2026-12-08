@@ -87,6 +87,7 @@ public final class CityLife {
 	}
 
 	static void initialize() {
+		com.projecthero.mod.space.mars.api.TrialCast.register(com.projecthero.mod.space.mars.api.TrialCast.Role.RULER, (level, v) -> MartianEntity.ruler(level));
 		FabricDefaultAttributeRegistry.register(MARTIAN, MartianEntity.createAttributes());
 		ServerTickEvents.END_SERVER_TICK.register(CityLife::tick);
 		// the guards never kill: whoever they beat wakes up outside

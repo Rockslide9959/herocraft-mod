@@ -14,6 +14,7 @@ import net.minecraft.world.item.Rarity;
 
 /** Items belonging to the Wolverine Hero-Tier power. */
 public final class WolverineItems {
+	/** Gone from crafting and the creative tab since the X-Gene (v0.18.2); registered so serums already crafted still work. */
 	public static Item BONE_CLAW_SERUM;
 	/** Liquid Adamantium ({@link LiquidAdamantiumItem}). */
 	public static Item ADAMANTIUM_SERUM;
@@ -47,7 +48,6 @@ public final class WolverineItems {
 
 	/** Appended to the existing {@code projecthero:superheroes} creative tab. */
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
-		output.accept(BONE_CLAW_SERUM);
 		output.accept(ADAMANTIUM_SERUM);
 		output.accept(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM);
 		output.accept(SUIT_HELMET);

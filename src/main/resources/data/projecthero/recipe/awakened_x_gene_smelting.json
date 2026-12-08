@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 12000,
+  "experience": 5,
+  "ingredient": {
+    "item": "projecthero:dormant_x_gene"
+  },
+  "result": {
+    "id": "projecthero:awakened_x_gene",
+    "count": 1
+  }
+}

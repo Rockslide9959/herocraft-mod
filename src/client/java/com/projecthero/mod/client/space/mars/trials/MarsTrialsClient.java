@@ -50,6 +50,20 @@ public final class MarsTrialsClient {
 		CutsceneHands.register(TrialsScene::holdsCamera);
 	}
 
+	/** The storm's sand, blowing past the player. */
+	private static void dust(Minecraft mc) {
+		if (storm < 0.2f || mc.level == null || mc.player == null) {
+			return;
+		}
+		net.minecraft.util.RandomSource rnd = mc.level.random;
+		net.minecraft.core.particles.BlockParticleOption sand = new net.minecraft.core.particles.BlockParticleOption(
+				net.minecraft.core.particles.ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.RED_SAND.defaultBlockState());
+		for (int i = 0; i < storm * 24; i++) {
+			mc.level.addParticle(sand, mc.player.getX() - 5 + rnd.nextGaussian() * 6, mc.player.getY() + rnd.nextDouble() * 6, mc.player.getZ() + rnd.nextGaussian() * 7,
+					9 + rnd.nextDouble() * 5, 0.4, 2);
+		}
+	}
+
 	private static void tick(Minecraft mc) {
 		if (mc.isPaused()) {
 			return;
@@ -61,6 +75,7 @@ public final class MarsTrialsClient {
 		storm = here ? Mth.approach(storm, hud.storm(), 0.025f) : 0;
 		float to = here ? hud.lava() : 0;
 		lava = Math.abs(to - lava) < 0.02f ? to : lava + Mth.clamp((to - lava) * 0.12f, -0.2f, 0.2f);
+		dust(mc);
 		TrialsScene.tick(mc);
 		lift(mc.player);
 	}

@@ -125,6 +125,17 @@ public class MartianEntity extends PathfinderMob {
 		setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(tool));
 	}
 
+	/** Whoever sits in the ruler's box over the Trials' arena. Belongs to no city, so {@link LifeGoal} leaves them alone. */
+	public static MartianEntity ruler(ServerLevel level) {
+		MartianEntity m = CityLife.MARTIAN.create(level);
+		if (m != null) {
+			m.entityData.set(JOB, (byte) Job.GATEKEEPER.ordinal());
+			m.getAttribute(Attributes.SCALE).setBaseValue(1.25);
+			m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MACE));
+		}
+		return m;
+	}
+
 	public Job job() {
 		return Job.byIndex(entityData.get(JOB));
 	}

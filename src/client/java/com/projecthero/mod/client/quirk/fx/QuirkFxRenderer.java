@@ -166,11 +166,11 @@ public class QuirkFxRenderer extends EntityRenderer<QuirkFxEntity> {
 		float fade = (float) Math.pow(1f - t, 1.35f) * inside;
 		int shellRgb = QuirkFxDraw.lerpRgb(t * 1.4f, a, b);
 		QuirkFxDraw.shell(flat, last, r * 0.78f * g, 0.2f, seed, age * 0.5f, shellRgb, 0.55f * fade);
-		QuirkFxDraw.shell(flat, last, r * 0.5f * g, 0.25f, seed + 3, age * 0.7f, QuirkFxDraw.lerpRgb(t, 0xFFFFFF, a), 0.45f * fade);
+		QuirkFxDraw.shell(flat, last, r * 0.5f * g, 0.25f, seed + 3, age * 0.7f, QuirkFxDraw.lerpRgb(t, e.flag(QuirkFx.F_NO_FIRE) ? a : 0xFFFFFF, a), 0.45f * fade);
 		// flipbook fireballs bursting out from the core
 		VertexConsumer book = QuirkFxDraw.glow(buffers, QuirkFxDraw.BOOK_FIREBALL);
 		int frame = Math.min(7, (int) (t * 8f));
-		for (int i = 0; i < 8; i++) {
+		for (int i = 0; i < (e.flag(QuirkFx.F_NO_FIRE) ? 0 : 8); i++) {
 			Vector3f d = dir(seed, i, 0.25f);
 			float dist = r * (0.35f + 0.35f * QuirkFxDraw.hash(seed, i, 9)) * g;
 			Vector3f c = new Vector3f(d).mul(dist);

@@ -77,6 +77,8 @@ public final class TrialTeam {
 	public ArenaRun run;
 	/** Ticks everybody has stood on the lift. */
 	int countdown;
+	/** Ticks at least half of them have waited there for the others. */
+	int waiting;
 	boolean wonLast;
 	public final java.util.Set<UUID> skipVotes = new java.util.HashSet<>();
 

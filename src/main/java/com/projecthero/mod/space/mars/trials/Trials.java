@@ -70,6 +70,8 @@ public final class Trials {
 	private static final int GRACE = 12;
 	public static final int LIFT_TICKS = 220;
 	public static final int COUNTDOWN = 100;
+	/** Half a team waits this long on the lift, then the guards fetch the others: nobody can hold the rest up. */
+	private static final int FETCH = 1_200;
 	private static final int AFTER_TICKS = 110;
 	private static final int WIN_TICKS = 240;
 	/** Free air on the surface after getting out. */
@@ -188,6 +190,13 @@ public final class Trials {
 			GRACE_USED.remove(id);
 			return;
 		}
+		TrialTeam beside = beside(p);
+		if (beside != null) {
+			GRACE_USED.remove(id);
+			ProjectHeroMod.LOGGER.info("[trials] team {} (slot {}) taken too: {}", beside.id, beside.slot, p.getGameProfile().getName());
+			arrive(p, beside);
+			return;
+		}
 		ServerLevel level = p.serverLevel();
 		BlockPos pos = p.blockPosition();
 		long now = level.getGameTime();
@@ -218,6 +227,23 @@ public final class Trials {
 				p.displayClientMessage(Component.translatable("projecthero.trials.warn.first").withStyle(ChatFormatting.GOLD), true);
 			}
 		}
+	}
+
+	/** The team being taken right now that {@code p} walked in on (the same rule as {@link #group}), so friends a few steps behind aren't split off. */
+	@Nullable
+	private static TrialTeam beside(ServerPlayer p) {
+		for (TrialTeam t : TrialsData.get(p.server).teams()) {
+			if (t.abduction == null || t.abduction.moved()) {
+				continue;
+			}
+			for (ServerPlayer o : t.online(p.server)) {
+				if (o.level() == p.level() && o.distanceToSqr(p) <= GROUP_RADIUS * GROUP_RADIUS
+						&& (SquadManager.get(p.server).sameSquad(o.getUUID(), p.getUUID()) || MarsUnderground.forbidden(p.serverLevel(), p.blockPosition()))) {
+					return t;
+				}
+			}
+		}
+		return null;
 	}
 
 	private static boolean takeable(ServerPlayer o) {
@@ -607,10 +633,25 @@ public final class Trials {
 		}
 		// late arrivals still lying in their cell are waited for; spectators and the dead are not
 		List<ServerPlayer> riders = online.stream().filter(p -> p.isAlive() && !p.isSpectator()).toList();
-		if (riders.isEmpty() || !riders.stream().allMatch(Trials::onLift)) {
+		long there = riders.stream().filter(Trials::onLift).count();
+		if (there < riders.size() || riders.isEmpty()) {
 			t.countdown = 0;
+			t.waiting = there * 2 < riders.size() || there == 0 || online.stream().anyMatch(p -> late(t, p.getUUID())) ? 0 : t.waiting + 1;
+			if (t.waiting == 40 || t.waiting == FETCH - 200) {
+				int left = (FETCH - t.waiting) / 20;
+				riders.forEach(p -> p.displayClientMessage(Component.translatable("projecthero.trials.fetch", left).withStyle(ChatFormatting.GOLD), true));
+			}
+			if (t.waiting >= FETCH) {
+				for (ServerPlayer p : riders) {
+					if (!onLift(p)) {
+						move(p, t.slot, new Vec3(0.5, TrialsPlan.PRISON, TrialsPlan.LIFT_Z + 0.5), 180);
+					}
+				}
+				startLift(t, riders);
+			}
 			return;
 		}
+		t.waiting = 0;
 		if (t.countdown++ % 20 == 0) {
 			riders.forEach(p -> p.playNotifySound(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.AMBIENT, 1f, 0.6f));
 		}
@@ -632,6 +673,7 @@ public final class Trials {
 
 	static void startLift(TrialTeam t, List<ServerPlayer> riders) {
 		t.countdown = 0;
+		t.waiting = 0;
 		t.skipVotes.clear();
 		t.members.values().forEach(m -> {
 			m.inMatch = false;

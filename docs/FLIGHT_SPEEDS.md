@@ -28,6 +28,6 @@ Starfire's Joy (up to x1.4) and Fury (down to x0.7), Stinkfly in rain x0.7, brok
 Boots, the magnetic hover, the Mk I, the Mk IV underwater (15 / 35 / 55), Jetray's Supersonic, the Surfer's Light-Speed, Star Platinum's
 10 b/s inside stopped time, rides and vehicles.
 
-**Safety.** `DirectionalFlight.edgeLimit` eases anyone over 20 b/s down before unloaded chunks. The server's "moved too quickly" check skips
+**Safety.** `DirectionalFlight.edgeLimit` eases anyone over 20 b/s down before unloaded chunks. `FlightChunks` loads a 3-chunk-wide strip ahead of anyone flying over 50 b/s (over new land the Surfer's boost went from about 36 to 100+ b/s). The server's "moved too quickly" check skips
 hero fliers (`SpeedForceMoveCheckMixin`). Landing strength counts at most the old top speeds (`HeroLanding.STRENGTH_SPEED_CAP`,
 `HulkbusterLanding`), so faster flight never adds damage.

@@ -70,6 +70,7 @@ public final class FlightBoost {
 
 	/** Ends the boost when the sprint flight does. Public for the gametests. */
 	public static void tick(ServerPlayer p) {
+		FlightChunks.tick(p);
 		if (p.hasAttached(ModAttachments.FLIGHT_BOOSTING) && (!on(p) || !p.isAlive() || !powered(p))) {
 			stop(p);
 		}

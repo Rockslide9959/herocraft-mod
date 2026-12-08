@@ -77,7 +77,7 @@ public class RoverRenderer<T extends RoverVehicle> extends EntityRenderer<T> {
 		float pitch = e.pitch(pt), roll = e.roll(pt), spin = e.wheel(pt), turned = e.turned(pt);
 		// the wheels keep to the ground's slope; the body leans the same way
 		pose.mulPose(Axis.XP.rotationDegrees(-pitch));
-		pose.mulPose(Axis.ZP.rotationDegrees(roll));
+		pose.mulPose(Axis.ZP.rotationDegrees(-roll));
 		for (int side = -1; side <= 1; side += 2) {
 			pose.pushPose();
 			pose.translate(side * WHEEL_X * 0.83f, 0, 0);

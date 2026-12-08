@@ -40,6 +40,7 @@ public enum FlightSpeeds {
 	DOCTOR_FATE(17, 45, 65, 0xFFD860),
 	MAX_STEEL(17, 45, 65, 0x2F8CFF),
 	BLUE_BEETLE(17, 45, 65, 0x3FA0FF),
+	ROGUE(17, 45, 65, 0xF2C230),
 
 	FALCON(16, 36, 50, 0xFF6A3C),
 	CYBORG(16, 36, 50, 0x66D0FF),
@@ -188,6 +189,9 @@ public enum FlightSpeeds {
 		}
 		if (com.projecthero.mod.vision.Vision.isFlying(p)) {
 			return VISION;
+		}
+		if (com.projecthero.mod.rogue.Rogue.isFlying(p)) {
+			return com.projecthero.mod.rogue.RogueMoves.carriesHerself(p) ? null : ROGUE; // her Meteor Slam and Power Dive steer themselves
 		}
 		if (com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(p)) {
 			return ADAM_WARLOCK;

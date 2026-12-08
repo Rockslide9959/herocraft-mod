@@ -7,7 +7,7 @@ Package `com.projecthero.mod.wolverine` (+ `client.wolverine`, `command.Wolverin
 mutation (until v0.18.2). **Where a note below disagrees with the v0.18.2 one, v0.18.2 wins.**
 
 > **v0.18.2 revamp (user's plan; all numbers in `WolverineConfig`):**
-> - **Getting it:** `bone_claw_serum` (bone blocks in the corners, ghast tears, golden apple in the middle) makes anyone Wolverine at the
+> - **Getting it:** the X-Gene ([MUTANTS_REFERENCE.md](MUTANTS_REFERENCE.md)) makes anyone Wolverine at the
 >   **bone** tier. Super Regeneration no longer leads here. Random serums give bone, admin grants adamantium;
 >   `/wolverine power grant [player] [bone|adamantium]`, `/wolverine tier bone|adamantium [player]`.
 > - **State:** `WolverineState.revamp` (codec field `revamp`, missing = an old save = adamantium): tier, surge chain, wound, Focus, the
@@ -165,7 +165,7 @@ mutation (until v0.18.2). **Where a note below disagrees with the v0.18.2 one, v
 
 ## Getting it
 
-1. Use a **Bone Claw Serum** (bone tier). 2. Survive the **Adamantium Chamber** with a **Liquid Adamantium** (`DND / BGB / DND`: D diamond,
+1. Drink an **X-Gene** until it gives Wolverine (bone tier; the Bone Claw Serum can no longer be made, old ones still work). 2. Survive the **Adamantium Chamber** with a **Liquid Adamantium** (`DND / BGB / DND`: D diamond,
    N netherite ingot, B blaze powder, G golden apple). See the v0.18.2 note. The rest of this section's tables describe older versions.
 
 ## Controls

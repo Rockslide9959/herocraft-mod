@@ -20,13 +20,15 @@ The design is `MARS_TRIALS_DESIGN.md`. This is how `space/mars/trials` works. Al
 
 ## The kidnapping (`Abduction`)
 
-One clock per group: OMEN, ATTACK, PULSE, LOAD (waits until every client has drawn the cell, 10 s at most), DRAG, WAKE. Everybody is a
+Whoever walks in on a kidnapping before the black (a squadmate within 50 blocks, or anyone in the forbidden places there) joins that team. One clock per group: OMEN, ATTACK, PULSE, LOAD (waits until every client has drawn the cell, 10 s at most), DRAG, WAKE. Everybody is a
 saved member from the first tick. A squadmate who arrives later gets a short version of their own. Clients only draw the stage
 (`client/space/mars/trials/TrialsScene`).
 
-`MarsTrialsMod.KIDNAPPING` is the master switch, `projectheroMarsKidnapping` the gamerule. Peaceful turns it off too.
+`MarsTrialsMod.KIDNAPPING` is the master switch (on since 2026-12-08), `projectheroMarsKidnapping` the gamerule. Peaceful turns it off too.
 
 ## Matches (`ArenaRun`)
+
+The lift leaves when everybody online stands on it. Once half the team has waited there for a minute, the guards fetch the others.
 
 The bars are vanilla boss bars, two per team (`TrialsBars`): the match (`TrialMatch.progress`, so bosses need no bar of their own) and the crowd. No custom-drawn bars anywhere in the Trials (user).
 
