@@ -505,6 +505,8 @@ public class ViperionGameTests implements FabricGameTest {
 		ServerPlayer p = viperion(helper, 1.5, 2.0, 1.5);
 		net.minecraft.server.level.ServerLevel level = helper.getLevel();
 		BlockPos farFloor = helper.absolutePos(new BlockPos(40, 1, 1));
+		net.minecraft.world.level.ChunkPos farChunk = new net.minecraft.world.level.ChunkPos(farFloor);
+		level.setChunkForced(farChunk.x, farChunk.z, true); // nothing else keeps a chunk this far off loaded
 		level.setBlock(farFloor, Blocks.STONE.defaultBlockState(), 3);
 		Zombie far = mob(helper, EntityType.ZOMBIE, 40.5, 2.0, 1.5, 20, false);
 		UUID farId = far.getUUID();
@@ -536,6 +538,7 @@ public class ViperionGameTests implements FabricGameTest {
 					&& c.getItem(0).is(Items.DIAMOND) && c.getItem(0).getCount() == 7, "the chest is back with its 7 diamonds");
 			helper.assertTrue(drop[0].isRemoved(), "the far-off drop that appeared since is gone");
 			back.discard();
+			level.setChunkForced(farChunk.x, farChunk.z, false);
 			helper.succeed();
 		});
 	}

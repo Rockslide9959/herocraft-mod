@@ -208,7 +208,7 @@ public class MartianEntity extends PathfinderMob {
 	/** At their place, or out for a walk and back. */
 	private final class LifeGoal extends Goal {
 		private BlockPos stroll;
-		private int wait = 100 + random.nextInt(600), repath, tries;
+		private int wait = 20 + random.nextInt(400), repath, tries;
 
 		LifeGoal() {
 			setFlags(EnumSet.of(Flag.MOVE));

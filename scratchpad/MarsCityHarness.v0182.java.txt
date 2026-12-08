@@ -1,7 +1,7 @@
 package com.projecthero.mod.space.mars.city;
 
 // TEMP-HARNESS (v0.18.2 Martian cities). bash scratchpad/v0182/mars_city_client.sh <mode>, modes: stills, flight, street, trade, law.
-// Self-driving, self-closing (watchdog 900 s). Pictures in run/marscity_out/screenshots, film frames in run/marscity_out/film_*.
+// Self-driving, self-closing (watchdog 1800 s). Pictures in run/marscity_out/screenshots, film frames in run/marscity_out/film_*.
 
 import java.io.File;
 import java.nio.file.Files;
@@ -75,7 +75,7 @@ public final class MarsCityHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(MarsCityHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(900_000L);
+				Thread.sleep(1_800_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -118,8 +118,22 @@ public final class MarsCityHarness implements ClientModInitializer {
 	private static boolean drawn() {
 		Minecraft mc = Minecraft.getInstance();
 		int r = mc.options.renderDistance().get();
-		calm = mc.level.getChunkSource().getLoadedChunksCount() > 3.05 * r * r && mc.levelRenderer.hasRenderedAllSections() ? calm + 1 : 0;
+		calm = around(r - 1) == 0 && mc.levelRenderer.hasRenderedAllSections() ? calm + 1 : 0;
 		return calm > 12;
+	}
+
+	/** Chunks within r of the camera that the client doesn't have yet (chunks left over from the last spot don't count). */
+	private static int around(int r) {
+		Minecraft mc = Minecraft.getInstance();
+		int cx = net.minecraft.util.Mth.floor(eye.x) >> 4, cz = net.minecraft.util.Mth.floor(eye.z) >> 4, missing = 0;
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				if (x * x + z * z <= r * r && !mc.level.getChunkSource().hasChunk(cx + x, cz + z)) {
+					missing++;
+				}
+			}
+		}
+		return missing;
 	}
 
 	private static void go(Vec3 a, Vec3 b) {
@@ -134,7 +148,22 @@ public final class MarsCityHarness implements ClientModInitializer {
 		});
 		step(2, () -> {
 			grab(OUT, name);
-			log(name + " fps " + Minecraft.getInstance().getFps() + " from " + BlockPos.containing(a) + " chunks " + Minecraft.getInstance().level.getChunkSource().getLoadedChunksCount() + " entities " + Minecraft.getInstance().level.getEntityCount());
+			log(name + " fps " + Minecraft.getInstance().getFps() + " from " + BlockPos.containing(a) + " missing " + around(19) + " fog " + com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart() + " " + com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd() + " entities " + Minecraft.getInstance().level.getEntityCount());
+		});
+	}
+
+	/** Looks at somebody from up to 3.2 blocks in front of them, without backing into a wall. */
+	private static void person(String name, Resident r, double up) {
+		Vec3 head = feet(r).add(0, 1.6, 0), far = head.add(front(r, 3.2, 1.2)).add(0, 0.3, 0);
+		step(50, () -> go(head.add(front(r, 0.8, 0)), feet(r).add(0, up, 0)));
+		until(30, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			Vec3 hit = mc.level.clip(new net.minecraft.world.level.ClipContext(head, far, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getLocation();
+			go(hit.add(head.subtract(hit).normalize().scale(0.35)), feet(r).add(0, up, 0));
+		}, MarsCityHarness::drawn);
+		step(2, () -> {
+			grab(OUT, name);
+			log(name + " entities " + Minecraft.getInstance().level.getEntityCount());
 		});
 	}
 
@@ -158,8 +187,12 @@ public final class MarsCityHarness implements ClientModInitializer {
 			mc.options.hideGui = !mode.equals("law") && !mode.equals("trade");
 			mc.options.renderDistance().set(mode.equals("trade") || mode.equals("law") ? 8 : 20);
 			mc.options.framerateLimit().set(260);
+			mc.options.broadcastOptions();
 			mc.options.pauseOnLostFocus = false;
 			mc.options.entityDistanceScaling().set(1.0);
+		}
+		if (ticks == 30) {
+			mc.options.broadcastOptions();
 		}
 		if (ticks == 40) {
 			server(MarsCityHarness::find);
@@ -172,11 +205,11 @@ public final class MarsCityHarness implements ClientModInitializer {
 			}
 			if (left > 0) {
 				left--;
-			} else if (now.ready != null && !now.ready.getAsBoolean() && over++ < 2400) {
+			} else if (now.ready != null && !now.ready.getAsBoolean() && over++ < 1200) {
 				// waiting
 			} else if (!STEPS.isEmpty()) {
-				if (over > 2399) {
-					log("gave up waiting");
+				if (over > 1199) {
+					log("gave up waiting, missing " + around(19));
 				}
 				now = STEPS.poll();
 				left = now.ticks;
@@ -285,13 +318,12 @@ public final class MarsCityHarness implements ClientModInitializer {
 					view(k + "10_cliffs", abs(c, 130, 0, c.gateY - 4), abs(c, 225, 60, c.gateY - 12));
 					for (Job j : c == bowl ? Job.values() : new Job[] { Job.SMITH, Job.HERALD }) {
 						Resident r = one(c, j);
-						step(50, () -> go(feet(r).add(front(r, 3.2, 1.2)).add(0, 1.9, 0), feet(r).add(0, 1, 0)));
-						view(k + "20_" + j.id(), feet(r).add(front(r, 3.2, 1.2)).add(0, 1.9, 0), feet(r).add(0, 1, 0));
+						person(k + "20_" + j.id(), r, 1);
 					}
 					Resident home = c.people.stream().filter(r -> r.bed() != null).skip(40).findFirst().orElseThrow();
 					view(k + "30_home", feet(home).add(0, 1.7, 0), Vec3.atBottomCenterOf(home.bed().pos()));
 					Resident sit = c.people.stream().filter(r -> r.main().use() == Use.SIT).skip(3).findFirst().orElseThrow();
-					view(k + "31_sit", feet(sit).add(front(sit, 3.2, 1)).add(0, 1.9, 0), feet(sit).add(0, 0.8, 0));
+					person(k + "31_sit", sit, 0.8);
 				}
 			}
 			case "flight" -> {
@@ -419,9 +451,9 @@ public final class MarsCityHarness implements ClientModInitializer {
 			Minecraft mc = Minecraft.getInstance();
 			log("screen " + mc.screen);
 			if (mc.screen instanceof MerchantScreen s) {
-				s.getMenu().setSelectionHint(0);
-				s.getMenu().tryMoveItems(0);
-				mc.getConnection().send(new ServerboundSelectTradePacket(0));
+				s.getMenu().setSelectionHint(2);
+				s.getMenu().tryMoveItems(2);
+				mc.getConnection().send(new ServerboundSelectTradePacket(2));
 			}
 		});
 		roll(dir, 100, 40);

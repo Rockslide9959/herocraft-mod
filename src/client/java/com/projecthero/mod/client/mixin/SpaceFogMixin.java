@@ -81,7 +81,7 @@ public abstract class SpaceFogMixin {
 			float far = farPlaneDistance * com.projecthero.mod.client.space.MarsRegionClient.far();
 			float end = Mth.lerp(storm, far, Math.min(far, com.projecthero.mod.client.space.MarsRegionClient.stormFog()));
 			float deep = com.projecthero.mod.client.space.mars.city.MarsCitiesClient.deep(); // v0.18.2: clear across a city
-			RenderSystem.setShaderFogStart(Mth.lerp(deep, Mth.lerp(storm, farPlaneDistance * 0.15f, 0f), farPlaneDistance * 0.35f));
+			RenderSystem.setShaderFogStart(Mth.lerp(deep, Mth.lerp(storm, farPlaneDistance * 0.15f, 0f), farPlaneDistance * 0.6f));
 			RenderSystem.setShaderFogEnd(Mth.lerp(deep, end, farPlaneDistance));
 			return;
 		} else if (SpaceDimensions.isSpaceRelated(dim)) {

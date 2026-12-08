@@ -16,7 +16,7 @@ public final class MarsCitiesClient {
 	/** The deep's haze. */
 	public static final float R = 0.30f, G = 0.105f, B = 0.06f;
 	/** How bright a cavern is where no lamp reaches. */
-	private static final float GLOW = 0.2f;
+	private static final float GLOW = 0.28f;
 
 	private MarsCitiesClient() {
 	}

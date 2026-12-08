@@ -403,10 +403,18 @@ final class CityLayout {
 				}
 			}
 		}
-		// strollers and patrols
-		for (int i = 0; i < p.walks.size(); i += 5) {
+		// strollers, some of them in company, and patrols
+		for (int i = 0; i < p.walks.size(); i += 3) {
 			BlockPos at = p.walks.get(i);
-			live(i % 35 == 0 ? Job.GUARD : Job.FOLK, new Place(at, r.nextInt(4) * 90, Use.STAND), null);
+			boolean guard = i % 33 == 0;
+			float yaw = r.nextInt(4) * 90;
+			byte k = p.kind(at.getX() + 1, at.getZ());
+			if (!guard && r.nextInt(3) == 0 && (k == STREET || k == PLAZA || k == SHELF) && !p.taken(at.getX() + 1, at.getZ()) && p.top(at.getX() + 1, at.getZ()) + 1 == at.getY()) {
+				live(Job.FOLK, new Place(at, -90, Use.STAND), null);
+				live(Job.FOLK, new Place(at.east(), 90, Use.STAND), null);
+			} else {
+				live(guard ? Job.GUARD : Job.FOLK, new Place(at, yaw, Use.STAND), null);
+			}
 		}
 	}
 }

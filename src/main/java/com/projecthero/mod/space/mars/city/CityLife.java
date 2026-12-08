@@ -50,8 +50,8 @@ public final class CityLife {
 	public static final EntityType<MartianEntity> MARTIAN = Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id("martian"),
 			EntityType.Builder.<MartianEntity>of(MartianEntity::new, MobCategory.MISC).sized(0.6f, 1.9f).eyeHeight(1.65f).clientTrackingRange(6).noSave().build("martian"));
 
-	/** People come out this near a player and go away again past the second distance; at most so many round one player. */
-	private static final int NEAR = 72, FAR = 100, MOST = 80, PER_STEP = 12;
+	/** People come out this near a player and go away again past the second distance; at most so many round one player, those on the streets first. */
+	private static final int NEAR = 72, FAR = 100, MOST = 110, STREET = 65, PER_STEP = 16;
 	/** Someone killed is replaced after this long. */
 	private static final int MOURN = 24_000;
 	/** A stranger is thrown out after this long in a forbidden place. */
@@ -243,6 +243,9 @@ public final class CityLife {
 			}
 		}
 		near.sort(Comparator.comparingDouble(r -> r.main().pos().distSqr(p.blockPosition())));
+		List<Resident> street = near.stream().filter(r -> r.main().use() == Use.STAND).limit(STREET).toList();
+		near.removeIf(r -> r.main().use() == Use.STAND);
+		near.addAll(0, street);
 		int made = 0;
 		for (int i = 0; i < Math.min(MOST, near.size()) && made < PER_STEP; i++) {
 			Resident r = near.get(i);
@@ -405,6 +408,7 @@ public final class CityLife {
 		p.closeContainer();
 		p.clearFire();
 		p.setAirSupply(p.getMaxAirSupply());
+		com.projecthero.mod.space.suit.SpaceSuit.fill(p, Integer.MAX_VALUE); // nobody is put out on the sand to choke
 		p.teleportTo(level, to.getX() + 0.5, to.getY() + 0.1, to.getZ() + 0.5, p.getYRot(), 0);
 		p.resetFallDistance();
 		p.displayClientMessage(Component.translatable("message.projecthero.martian." + why).withStyle(ChatFormatting.GOLD), false);
