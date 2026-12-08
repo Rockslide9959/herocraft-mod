@@ -26,7 +26,7 @@ Where a table further down disagrees, this section wins (the moveset-2 tables ar
 | Z / Shift+Z | Sunfall / A Million Suns | unchanged |
 | C | Golden Guardian | unchanged |
 | Shift+C | Skyward Hurl | unchanged numbers |
-| X | Sonic Boom (ground) | nothing in flight since v0.18.2: the boost is the shared double press of Sprint (`FLIGHT_SPEEDS.md`) |
+| X | Sonic Boom | a ground move (its box dims in flight); no Flight Boost since v0.18.2: the boost is the shared double press of Sprint (`FLIGHT_SPEEDS.md`) |
 | V | Molecular Shield | unchanged numbers |
 | Shift+V | **Golden Sense** (`golden_sense`, new; replaces Calm) | every living thing within 40 (not him): Glowing 200 ticks (outlines through walls; seen by every viewer); him: Night Vision 1200 ticks; 10 Sun; 600-tick cd; no Void; pose POSE_SENSE; fx SENSE |
 

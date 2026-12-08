@@ -124,16 +124,16 @@ public class GreenLanternGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void ringFlightBoostIsFasterThanCruise(GameTestHelper helper) {
+	public void ringFlightBoostIsFasterAndCostsDouble(GameTestHelper helper) {
 		ServerPlayer player = bonded(helper);
 		GreenLanternState s = GreenLantern.state(player).copy();
 		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE;
 		GreenLantern.save(player, s);
 		GreenLanternFlight.onEnter(player);
-		GreenLanternFlight.tick(player, true);
-		helper.assertTrue(player.getAbilities().getFlyingSpeed()
-				> GreenLanternConfig.FLIGHT_FLYING_SPEED,
-				"Boost should still fly faster than plain cruise after the speed rework");
+		float plain = GreenLanternFlight.tick(player, false), boosted = GreenLanternFlight.tick(player, true);
+		helper.assertTrue(plain > 0f && Math.abs(boosted - plain * 2f) < 1e-5f, "boosting costs double: " + plain + " -> " + boosted);
+		com.projecthero.mod.flight.FlightSpeeds speeds = com.projecthero.mod.flight.FlightSpeeds.of(player);
+		helper.assertTrue(speeds != null && speeds.boost > speeds.sprint && speeds.sprint > speeds.cruise, "boost > sprint > cruise: " + speeds);
 		helper.succeed();
 	}
 

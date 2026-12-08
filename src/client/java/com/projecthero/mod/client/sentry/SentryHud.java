@@ -129,8 +129,9 @@ public final class SentryHud {
 				if (ids.length == 0) {
 					continue;
 				}
-				if (slot == AbilitySlot.SLOT_3 && !dark && s.flying) {
-					continue; // X is empty in flight
+				if (slot == AbilitySlot.SLOT_3 && !dark) {
+					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("hud.projecthero.sentry.x_ground"), null));
+					continue;
 				}
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.sentry.ability." + ids[0]),
 						ids.length > 1 ? Component.translatable("projecthero.sentry.ability." + ids[1]) : null));
@@ -148,9 +149,6 @@ public final class SentryHud {
 		for (int i = 0; i < SLOTS.length; i++) {
 			AbilitySlot slot = SLOTS[i];
 			String[] ids = SentryAbilityManager.idsOf(slot, dark);
-			if (slot == AbilitySlot.SLOT_3 && !dark && s.flying) {
-				continue; // X is empty in flight
-			}
 			if (ids.length == 0) {
 				hud.slot(i, VanillaHud.keyLabel(slot), false, false, 0f, 0, 0f, false);
 				continue;
@@ -161,7 +159,7 @@ public final class SentryHud {
 			float frac = Math.min(1f, cd / (float) Math.max(1, SentryAbilityManager.maxCooldown(shown)));
 			float otherFrac = other == null ? 0f
 					: Math.min(1f, SentryAbilityManager.cooldownRemaining(p, other) / (float) Math.max(1, SentryAbilityManager.maxCooldown(other)));
-			boolean usable = SentryAbilityManager.allowed(p, shown);
+			boolean usable = SentryAbilityManager.allowed(p, shown) && !(SentryAbilityManager.DASH.equals(shown) && s.flying); // a ground move
 			boolean active = (SentryAbilityManager.SOLAR_GAZE.equals(shown) && s.beamStart != 0L)
 					|| (SentryAbilityManager.GOLDEN_SENSE.equals(shown) && s.senseUntil > now)
 					|| (SentryAbilityManager.UMBRAL_SHROUD.equals(shown) && s.shroudUntil > now)
