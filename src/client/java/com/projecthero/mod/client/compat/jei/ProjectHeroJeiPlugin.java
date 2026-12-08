@@ -40,6 +40,14 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
 		superSoldierSerum(registration);
+		// v0.18.2: the Mars Rover's parts and the Sandworm's things, with their Guidebook pages
+		registration.addItemStackInfo(java.util.stream.Stream.of("rover_wheel", "rover_motor", "rover_battery", "rover_canopy", "rover_beacon").map(n -> new ItemStack(
+				net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(n)))).toList(),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.space.mars_rover.body"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.THUMPER_ITEM),
+				new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.TOOTH)), net.minecraft.network.chat.Component.translatable("projecthero.guide.space.sandworm.body"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.BLADE),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.space.worm_blade.body"));
 		// v0.17.7: Thor acquisition -- the Star Forge, the Living Branch, the Stormbreaker Head, the Destroyer's egg
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.thoracquire.ThorAcquire.STAR_FORGE_ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.star_forge"));
