@@ -38,6 +38,7 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 	}
 
 	private static final int READY = 60, CRUISE = 70, SPRINT = 90, BOOST = 100, STOP = 40;
+	private static boolean fast;
 	private static final List<Flight> ALL = new ArrayList<>();
 	private static boolean film, created;
 	private static int wait, world, t, index, frame, stopTicks, yank;
@@ -51,7 +52,9 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			film = Files.readString(Path.of("flight.flag")).contains("film");
+			String flag = Files.readString(Path.of("flight.flag"));
+			film = flag.contains("film");
+			fast = flag.contains("fast"); // the fastest only, at a short render distance: what they do when the chunks keep up
 		} catch (java.io.IOException e) {
 			throw new RuntimeException(e);
 		}
@@ -140,6 +143,9 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		suit("mark_6", false);
 		suit("mark_9", false);
 		suit("mark_8", false);
+		if (fast) {
+			ALL.removeIf(f -> !List.of("kryptonian", "saiyan_ssb", "silver_surfer", "ironman_mark_vii", "jetray", "falcon").contains(f.name));
+		}
 		if (film) {
 			ALL.removeIf(f -> !f.film);
 		}
@@ -179,7 +185,7 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		}
 		if (++world < 80) {
 			if (world == 20) {
-				mc.options.renderDistance().set(film ? 10 : 12);
+				mc.options.renderDistance().set(film ? 8 : fast ? 6 : 12);
 				mc.options.fov().set(70);
 				org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
 				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -213,6 +219,9 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		int start = READY, sprintAt = start + CRUISE, boostAt = sprintAt + SPRINT, stopAt = boostAt + BOOST, cruiseAgain = stopAt + STOP, let = cruiseAgain + 50,
 				end = let + STOP;
 		if (t == 0) {
+			if (fast) {
+				mc.options.renderDistance().set(f.name.equals("falcon") ? 12 : 6);
+			}
 			keys(mc, false, false);
 			last = null;
 			top = offline = 0;

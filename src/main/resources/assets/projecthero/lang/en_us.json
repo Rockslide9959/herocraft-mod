@@ -9681,7 +9681,7 @@
   "message.projecthero.falcon.title": "FALCON",
   "message.projecthero.falcon.subtitle": "The EXO-7 Wing Pack comes online",
   "message.projecthero.falcon.acquired": "The gear is on: the Falcon kit has your keys.",
-  "message.projecthero.falcon.acquired_hint": "Double-tap jump to take off, sprint to fly faster, hold X to burn the jets. Take a piece off and your own power is back. Press I for the full kit.",
+  "message.projecthero.falcon.acquired_hint": "Double-tap jump to take off, sprint to fly faster, double-tap Sprint to boost. Take a piece off and your own power is back. Press I for the full kit.",
   "message.projecthero.falcon.gear_off": "Gear off: your own power has the keys again",
   "message.projecthero.falcon.cooldown": "%s is ready in %ss",
   "message.projecthero.falcon.low_thrust": "Not enough Thrust (%s needed, %s left)",
