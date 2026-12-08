@@ -114,3 +114,24 @@ The form rules decide when he changes and for how long; `SaiyanApe` (through `Sa
 
 Model, textures and clips are generated: `node scratchpad/v0182/saiyan_ape/write.js` (`ape.js` the rig, `paint.js` the fur,
 `anims.js` the clips). Films: `sh scratchpad/v0182/saiyan_ape/film.sh`, in `docs/screenshots/v0.18.2/saiyan_ape/`.
+
+## v0.18.2: looks (auras, tail colours, hair previews)
+
+User: "the auras need to be upgraded to look better", "ssg and ssb should have a much more flame like aura that flows like fire", the tail
+"by default is brown but changes colour with the form". Visuals only.
+
+- **Look ids**: `saiyan/SaiyanLook` (one per form, ids = `SaiyanForm.key`; holds the tail colour). A form wears `SaiyanForm.look()`.
+  Kaioken I-III is a level burning red outside whatever look is on; Super Saiyan Blue Kaioken has it built in.
+- **Aura numbers**: `client/saiyan/aura/SaiyanAuraStyle`, one per look (colours, tongue shapes, height, speed, sway, bolts, embers).
+  Base: white, only when charging. Super Saiyan: sharp gold that closes over the head; Full Power paler and calmer; 2 tighter, faster, with
+  lightning; 3 huge, more lightning. 4: heavy crimson. God and Blue: loose real fire. Ultra Instinct: thin slow wisps, silver when mastered.
+- **How it burns**: `SaiyanFlame` (replaces v0.17.4's shell). Each tongue is a streakline: every point on it is fire that left the body some
+  ticks ago, has climbed since and stayed where the body was then, so running, turning and flying drag it out by themselves. Painted
+  16-frame tongues (`aura_flames.png`, from `scratchpad/saiyan_aura_v2/FlameTex.java`) in three layers.
+- **Seeing through it**: fire in front of the body is faded; in first person only soft licks at the edges of the view show.
+- **Cost**: fewer tongues far away and in a crowd. 12 charging Saiyans ran at 41 fps against 42 for the same 12 players without auras.
+- **Tail**: eases to `SaiyanLook.tailColor` (brown, reds, golds, crimson, God red, blue, blue-grey, silver). Shape and physics unchanged.
+- **Hair**: previews only, in `scratchpad/saiyan_hair_v2` (README has the steps to add it).
+
+Test harness: `node scratchpad/saiyan_aura_v2/harness.js install`, `bash scratchpad/saiyan_aura_v2/run.sh "stills angles films fp fpall crowd"`,
+`node scratchpad/saiyan_aura_v2/films.js`, then `harness.js remove`. Footage: `docs/screenshots/v0.18.2/saiyan_looks/`.

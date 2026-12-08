@@ -3,7 +3,7 @@ package com.projecthero.mod.client.saiyan.aura;
 import org.joml.Vector3f;
 
 import com.projecthero.mod.client.saiyan.SaiyanFx;
-import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanLook;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -105,7 +105,7 @@ public final class SaiyanAuraParticles {
 
 	private static void tick(Minecraft mc, ClientLevel level, Player p, float ground, boolean firstPerson) {
 		RandomSource r = level.random;
-		SaiyanForm f = SaiyanFx.form(p);
+		SaiyanLook f = SaiyanFx.look(p);
 		boolean charging = SaiyanFx.charging(p);
 		int tt = SaiyanFx.transformingTicks(p);
 		BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ());
@@ -131,7 +131,7 @@ public final class SaiyanAuraParticles {
 			}
 		}
 		// the transformation: a ring of debris thrown out and up
-		if (tt <= 1 && f != SaiyanForm.BASE && onSolid) {
+		if (tt <= 1 && f != SaiyanLook.BASE && onSolid) {
 			for (int i = 0; i < 28; i++) {
 				double a = i / 28.0 * Mth.TWO_PI + r.nextDouble() * 0.2;
 				double sp = 0.25 + r.nextDouble() * 0.3;
@@ -146,8 +146,8 @@ public final class SaiyanAuraParticles {
 		}
 		// first person: the drawn aura is never round the camera -- a few sparks low at the edges of the view, by the hands
 		boolean kaioken = SaiyanFx.kaioken(p);
-		if (firstPerson && (charging ? r.nextInt(2) == 0 : ((f != SaiyanForm.BASE || kaioken) && r.nextInt(7) == 0))) {
-			int col = kaioken ? 0xFF3030 : f == SaiyanForm.BASE ? 0xEAF2FF : f.auraColor & 0xFFFFFF;
+		if (firstPerson && (charging ? r.nextInt(2) == 0 : ((f != SaiyanLook.BASE || kaioken) && r.nextInt(7) == 0))) {
+			int col = SaiyanAuraStyle.of(kaioken ? SaiyanLook.KAIOKEN_1 : f).body();
 			Vec3 eye = p.getEyePosition();
 			Vec3 look = p.getViewVector(1f);
 			Vec3 right = new Vec3(-look.z, 0, look.x).normalize();

@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.render.SpringTail;
 import com.projecthero.mod.client.render.TubeMesh;
 import com.projecthero.mod.saiyan.Saiyan;
-import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanLook;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * the links, 10-sided rings with real normals, a rounded tip) that tapers from the lower back to a slightly fuller fluffy tip,
  * with a soft fur mottle in its colours.
  *
- * <p>The colour follows the form, eased over about a second: brown in Base, gold as a Super Saiyan, silver in Ultra Instinct, red
+ * <p>The colour follows the form, eased over about a second ({@link SaiyanLook#tailColor}): brown in Base, then each form's own, red
  * under Kaioken; a transformed tail glows (light 13+). Drawn from {@code SaiyanLayer} (never in first person), in the model's space,
  * for the wide and slim models alike (their bodies are the same). The per-player state is client-only vectors and floats keyed by
  * UUID (no world or entity is held), pruned each tick and dropped on disconnect.
@@ -56,12 +56,6 @@ public final class SaiyanTailRenderer {
 	private static final float BEHIND = 3.1f;
 	/** Tube radius (pixels): at the root, the thinnest point (just before the tip) and the fluffy tip. */
 	private static final float R_ROOT = 1.1f, R_NECK = 0.6f, R_TIP = 0.82f;
-	/** The tail's colours by form (RGB). */
-	public static final int BROWN = 0x6B4423;
-	public static final int GOLD = 0xFFCF3A;
-	public static final int SILVER = 0xCDD6E2;
-	public static final int KAIOKEN = 0xC0352C;
-
 	private static final class State {
 		final SpringTail tail = new SpringTail(LEN);
 		/** The eased colour (r, g, b) and the age it was last eased at. */
@@ -82,15 +76,12 @@ public final class SaiyanTailRenderer {
 
 	/** The colour the tail is heading for. */
 	public static int targetColour(Player p) {
-		if (SaiyanFx.kaioken(p)) {
-			return KAIOKEN;
-		}
-		SaiyanForm f = SaiyanFx.form(p);
-		return f == SaiyanForm.ULTRA ? SILVER : f == SaiyanForm.SSJ ? GOLD : BROWN;
+		SaiyanLook red = SaiyanLook.kaioken(SaiyanFx.kaiokenLevel(p));
+		return (red != null ? red : SaiyanFx.look(p)).tailColor;
 	}
 
 	public static boolean shows(Player p) {
-		return Saiyan.hasPower(p) && !p.isInvisible() && !p.isSpectator();
+		return Saiyan.hasTail(p) && !p.isInvisible() && !p.isSpectator();
 	}
 
 	// ---------------------------------------------------------------- the tick
@@ -199,7 +190,7 @@ public final class SaiyanTailRenderer {
 		e[0] += (tr - e[0]) * kc;
 		e[1] += (tg - e[1]) * kc;
 		e[2] += (tb - e[2]) * kc;
-		boolean glows = target != BROWN;
+		boolean glows = target != SaiyanLook.BASE.tailColor;
 		int lit = glows ? LightTexture.pack(Math.max(LightTexture.block(light), 13), Math.max(LightTexture.sky(light), 13)) : light;
 
 		// the root on the body bone (it leans and drops with the crouch), then the simulated links in this render's model space;

@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanLook;
 
 import net.minecraft.world.entity.player.Player;
 
@@ -14,7 +15,7 @@ import net.minecraft.world.entity.player.Player;
  * by the filming harness, scratchpad/saiyan/). The override never reaches the server.
  */
 public final class SaiyanFx {
-	private record Override(SaiyanForm form, boolean charging, long transformAt, boolean kaioken) {
+	private record Override(SaiyanForm form, boolean charging, long transformAt, int kaioken, SaiyanLook look) {
 	}
 
 	private static final Map<UUID, Override> DEBUG = new ConcurrentHashMap<>();
@@ -32,10 +33,26 @@ public final class SaiyanFx {
 		return o != null ? o.charging : Saiyan.charging(p);
 	}
 
-	/** Kaioken is on: the red tint over the aura. */
+	/** Kaioken is on: the red flame outside the aura. */
 	public static boolean kaioken(Player p) {
+		return kaiokenLevel(p) > 0;
+	}
+
+	/** Kaioken's level for its look, 0 (off) to 3. */
+	public static int kaiokenLevel(Player p) {
 		Override o = DEBUG.get(p.getUUID());
-		return o != null ? o.kaioken : Saiyan.kaioken(p);
+		if (o != null) {
+			return o.kaioken;
+		}
+		SaiyanForm f = Saiyan.form(p);
+		// (Super Saiyan Blue Kaioken's look has its red flame built in)
+		return f.line == SaiyanForm.Line.KAIOKEN ? f.kaiokenLevel() : f != SaiyanForm.SSB_KAIOKEN && Saiyan.kaioken(p) ? 1 : 0;
+	}
+
+	/** The visual style of the form he is in (Kaioken apart): the aura and the tail follow it. */
+	public static SaiyanLook look(Player p) {
+		Override o = DEBUG.get(p.getUUID());
+		return o != null ? o.look : Saiyan.form(p).look();
 	}
 
 	/** Ticks since the current form began; MAX_VALUE when long settled. */
@@ -50,27 +67,16 @@ public final class SaiyanFx {
 
 	/** Anything to draw for {@code p} (Super Saiyan, Kaioken, or charging). */
 	public static boolean active(Player p) {
-		return form(p) != SaiyanForm.BASE || charging(p) || kaioken(p);
+		return look(p) != SaiyanLook.BASE || charging(p) || kaioken(p);
 	}
 
 	// ---------------------------------------------------------------- debug override (harness only)
 
-	public static void debugForm(Player p, SaiyanForm f, boolean burst) {
+	/** Shows {@code look} on {@code p} for this client only; {@code burst} plays the transformation flash. */
+	public static void debugLook(Player p, SaiyanLook look, int kaiokenLevel, boolean charging, boolean burst) {
+		SaiyanForm f = look == SaiyanLook.BASE ? SaiyanForm.BASE : look == SaiyanLook.UI_MASTERED ? SaiyanForm.ULTRA : SaiyanForm.SSJ;
 		Override o = DEBUG.get(p.getUUID());
-		DEBUG.put(p.getUUID(), new Override(f, o != null && o.charging, burst ? p.level().getGameTime() : (o != null ? o.transformAt : Long.MIN_VALUE / 2),
-				o != null && o.kaioken));
-	}
-
-	public static void debugCharging(Player p, boolean on) {
-		Override o = DEBUG.get(p.getUUID());
-		DEBUG.put(p.getUUID(), new Override(o != null ? o.form : SaiyanForm.BASE, on, o != null ? o.transformAt : Long.MIN_VALUE / 2,
-				o != null && o.kaioken));
-	}
-
-	public static void debugKaioken(Player p, boolean on) {
-		Override o = DEBUG.get(p.getUUID());
-		DEBUG.put(p.getUUID(), new Override(o != null ? o.form : SaiyanForm.BASE, o != null && o.charging,
-				o != null ? o.transformAt : Long.MIN_VALUE / 2, on));
+		DEBUG.put(p.getUUID(), new Override(f, charging, burst ? p.level().getGameTime() : o != null ? o.transformAt : Long.MIN_VALUE / 2, kaiokenLevel, look));
 	}
 
 	public static void debugClear(Player p) {

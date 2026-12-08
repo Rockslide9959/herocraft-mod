@@ -1,0 +1,38 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.SaiyanLooksHarness;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the SaiyanLooksHarness's camera. */
+@Mixin(Camera.class)
+public abstract class SaiyanLooksHarnessMixin {
+	@Shadow
+	protected abstract void setPosition(Vec3 pos);
+
+	@Shadow
+	protected abstract void setRotation(float yRot, float xRot);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$looksCam(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partial, CallbackInfo ci) {
+		if (!SaiyanLooksHarness.camOn || !detached) {
+			return;
+		}
+		Vec3 at = SaiyanLooksHarness.fixed != null ? SaiyanLooksHarness.fixed : entity.getPosition(partial);
+		double a = Math.toRadians(SaiyanLooksHarness.angle + SaiyanLooksHarness.spin * partial);
+		Vec3 target = at.add(0, SaiyanLooksHarness.lookH, 0);
+		Vec3 pos = target.add(Math.sin(a) * SaiyanLooksHarness.dist, SaiyanLooksHarness.height, Math.cos(a) * SaiyanLooksHarness.dist);
+		Vec3 d = target.subtract(pos);
+		setRotation((float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		setPosition(pos);
+	}
+}
