@@ -269,5 +269,17 @@
   },
   "saiyan_exhausted": {
     "saiyan_exhausted.layer1": 0
+  },
+  "omnitrix_transform": {
+    "omnitrix_transform.layer1": 0
+  },
+  "omnitrix_revert": {
+    "omnitrix_revert.layer1": 0
+  },
+  "omnitrix_timeout": {
+    "omnitrix_timeout.layer1": 0
+  },
+  "omnitrix_stinkfly_wings_up": {
+    "omnitrix_stinkfly_wings_up.layer1": 0
   }
 }

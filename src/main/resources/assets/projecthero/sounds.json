@@ -3,7 +3,8 @@
     "subtitle": "subtitles.projecthero.omnitrix_core_up",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/core_up"
+        "name": "minecraft:tile/piston/out",
+        "pitch": 1.6
       }
     ]
   },
@@ -11,7 +12,8 @@
     "subtitle": "subtitles.projecthero.omnitrix_transform",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/transform"
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.568
       }
     ]
   },
@@ -151,7 +153,8 @@
     "subtitle": "subtitles.projecthero.omnitrix_revert",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/revert"
+        "name": "minecraft:tile/piston/in",
+        "pitch": 0.8
       }
     ]
   },
@@ -159,7 +162,9 @@
     "subtitle": "subtitles.projecthero.omnitrix_timeout",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/timeout"
+        "name": "minecraft:block/beacon/deactivate",
+        "volume": 0.922,
+        "pitch": 1.8
       }
     ]
   },
@@ -167,7 +172,8 @@
     "subtitle": "subtitles.projecthero.omnitrix_warning",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/warning"
+        "name": "minecraft:random/click",
+        "pitch": 1.2
       }
     ]
   },
@@ -175,7 +181,8 @@
     "subtitle": "subtitles.projecthero.omnitrix_denied",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/denied"
+        "name": "minecraft:random/click",
+        "pitch": 0.65
       }
     ]
   },
@@ -3746,7 +3753,28 @@
     "subtitle": "subtitles.projecthero.omnitrix_stinkfly_wings",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/stinkfly_wings"
+        "name": "minecraft:mob/bee/loop1",
+        "volume": 0.857,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:mob/bee/loop2",
+        "volume": 0.857,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:mob/bee/loop3",
+        "volume": 0.929,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:mob/bee/loop4",
+        "volume": 0.929,
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:mob/bee/loop5",
+        "pitch": 0.75
       }
     ]
   },
@@ -3754,7 +3782,9 @@
     "subtitle": "subtitles.projecthero.omnitrix_stinkfly_wings_up",
     "sounds": [
       {
-        "name": "projecthero:omnitrix/stinkfly_wings_up"
+        "name": "minecraft:mob/bat/takeoff",
+        "volume": 0.629,
+        "pitch": 0.8
       }
     ]
   },
@@ -8952,6 +8982,52 @@
         "name": "minecraft:mob/breeze/land2",
         "volume": 0.8,
         "pitch": 0.7
+      }
+    ]
+  },
+  "omnitrix_transform.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.284,
+        "pitch": 1.9
+      }
+    ]
+  },
+  "omnitrix_revert.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/fizz",
+        "volume": 0.3,
+        "pitch": 1.7
+      }
+    ]
+  },
+  "omnitrix_timeout.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:tile/piston/in",
+        "volume": 0.738,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "omnitrix_stinkfly_wings_up.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/bee/hurt1",
+        "volume": 0.251,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/bee/hurt2",
+        "volume": 0.251,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/bee/hurt3",
+        "volume": 0.251,
+        "pitch": 0.8
       }
     ]
   }
