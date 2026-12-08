@@ -1,5 +1,7 @@
 # Omnitrix + alien sound rework (v0.17.1)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 The user said the demo sounds were "like tring sounds and loud and annoying" and asked for something closer to the show.
 This page has three parts: an audit of the old sounds, the new design, and the waveform numbers before and after. The user's
 own transform / power-down recordings and the synced detransform came after; they are in section 0.

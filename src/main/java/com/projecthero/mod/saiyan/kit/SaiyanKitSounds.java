@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /**
  * The move kit's sounds. v0.17.4: each move has its own event now (registered in {@link SaiyanSounds}, so they exist at mod init),
- * pointed at the user's Dragon Ball clips in test builds and at the old synthesised / vanilla stand-ins in a public build (see
+ * pointed at the user's Dragon Ball clips in test builds and at vanilla stand-ins in a public build (see
  * {@link SaiyanSounds} and {@code docs/SAIYAN_DBZ_SOUND_MAP.md}).
  */
 public final class SaiyanKitSounds {

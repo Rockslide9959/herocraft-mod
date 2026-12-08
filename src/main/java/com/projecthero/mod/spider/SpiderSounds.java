@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.16.1: Spider-Man's own sounds, synthesised for the mod ({@code scratchpad/synth_spiderman_sounds.js} writes
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.16.1: Spider-Man's own sounds, synthesised for the mod ({@code scratchpad/synth_spiderman_sounds.js} writes
  * {@code assets/projecthero/sounds/spiderman/*.ogg}): the thwip of a web shooter, the whoosh of a long zip line, the
  * wet splat of a web landing, and the Spider-Sense tingle (the web alarm and the Pulse).
  */

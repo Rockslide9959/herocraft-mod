@@ -36,17 +36,15 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.1 (user: the Omnitrix / alien sounds were "tring sounds and loud and annoying"): every sound the Omnitrix code
  * plays is an {@link OmnitrixSfx} Cue. Each Cue's every layer is a registered sound event at a sane volume / pitch; the
- * mod-owned layers (the six synthesised files) are defined in sounds.json with a subtitle and their .ogg is on the
+ * mod-owned layers are defined in sounds.json with a subtitle and any .ogg of ours they name is on the
  * classpath; no sounds.json entry points at a deleted Omnitrix file; the watch's UI Cues stay quiet; and the throttle and
  * delayed-layer queue behave. (Vanilla sound FILES can't be checked server-side -- there are no client assets here -- but
  * a registered vanilla event always ships its files.)
  */
 public class OmnitrixSoundsGameTests implements FabricGameTest {
-	/** The six synthesised files plus (v0.17.1) the user's own transform and power-down recordings. */
-	private static final Set<String> SYNTH_FILES = Set.of("core_up", "transform", "revert", "timeout", "warning", "denied", "transform_user",
+	/** The user's own recordings (v0.18.2: the synthesised files are gone, those events play vanilla sounds). */
+	private static final Set<String> USER_FILES = Set.of("transform_user",
 			"power_down_user", "power_down_master", "core_ready_user", "recharged_user", "dial_click_user", "four_arms_sequence",
-			// v0.17.1: Stinkfly's synthesised wings (scratchpad/stinkfly_v0171/sfx/make_wings.sh)
-			"stinkfly_wings", "stinkfly_wings_up",
 			// v0.17.2: the user's Recalibrated Omnitrix recordings
 			"recal_prime", "recal_transform", "recal_detransform", "recal_dial_turn", "recal_master_control",
 			// v0.17.2: the Recalibration Chip's four, cut from the user's video
@@ -131,7 +129,7 @@ public class OmnitrixSoundsGameTests implements FabricGameTest {
 					for (JsonElement e : def.getAsJsonArray("sounds")) {
 						String name = e.isJsonObject() ? e.getAsJsonObject().get("name").getAsString() : e.getAsString();
 						ResourceLocation file = ResourceLocation.parse(name);
-						h.assertTrue(resourceExists("/assets/" + file.getNamespace() + "/sounds/" + file.getPath() + ".ogg"),
+						h.assertTrue("minecraft".equals(file.getNamespace()) || resourceExists("/assets/" + file.getNamespace() + "/sounds/" + file.getPath() + ".ogg"),
 								"the file for " + id + " is present: " + name);
 					}
 				}
@@ -141,7 +139,7 @@ public class OmnitrixSoundsGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void onlyTheSynthesisedOmnitrixFilesRemain(GameTestHelper h) {
+	public void onlyTheUsersOmnitrixFilesRemain(GameTestHelper h) {
 		JsonObject sounds = read("/assets/projecthero/sounds.json");
 		Set<String> referenced = new HashSet<>();
 		for (Map.Entry<String, JsonElement> entry : sounds.entrySet()) {
@@ -154,8 +152,8 @@ public class OmnitrixSoundsGameTests implements FabricGameTest {
 				}
 			}
 		}
-		h.assertTrue(referenced.equals(SYNTH_FILES), "the Omnitrix files are exactly the six synthesised ones and the user's two: " + referenced);
-		java.util.List<SoundEvent> owned = new java.util.ArrayList<>(List.of(OmnitrixSounds.SYNTH));
+		h.assertTrue(referenced.equals(USER_FILES), "the Omnitrix files are exactly the user's recordings: " + referenced);
+		java.util.List<SoundEvent> owned = new java.util.ArrayList<>(List.of(OmnitrixSounds.OWN));
 		owned.addAll(List.of(OmnitrixSounds.USER));
 		owned.addAll(List.of(OmnitrixSounds.RECAL));
 		owned.add(OmnitrixSounds.RECAL_MASTER_SOUND);

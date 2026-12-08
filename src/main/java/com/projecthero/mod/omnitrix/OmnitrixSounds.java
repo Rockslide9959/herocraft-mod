@@ -15,35 +15,34 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.1: the Omnitrix's sounds. Rebuilt (user: the demo sounds were "tring sounds and loud and annoying") as
- * {@link OmnitrixSfx} recipes -- vanilla samples, pitched, layered and quiet -- plus six synthesised files for what vanilla
- * can't do (the whirr, the transform sweep, the power-down whirs, the warning blip and the refusal buzz;
- * {@code scratchpad/synth_omnitrix_v2_sounds.js} writes them, {@code scratchpad/analyse_omnitrix_sounds.js} checks them).
+ * {@link OmnitrixSfx} recipes -- vanilla samples, pitched, layered and quiet -- plus six events of our own
+ * for the watch (v0.18.2: vanilla sounds too, set in sounds.json; their synthesised files are gone, docs/SOUND_CLEANUP_V0182.md).
  * Heatblast's and Four Arms' Cues are here because they shipped with the framework; every other alien builds its own in
  * its kit. Design notes and levels: {@code docs/OMNITRIX_SOUNDS_0171.md}.
  */
 public final class OmnitrixSounds {
-	// ---------------------------------------------------------------- the only mod-owned (synthesised) files
-	/** A soft rising electronic whirr (rough pulse train + filtered noise). */
+	// ---------------------------------------------------------------- the watch's own events
+	/** The core pops up: a small piston. */
 	public static final SoundEvent WHIRR = register("omnitrix_core_up");
-	/** A soft thump, then a fast bright noise sweep up with electric crackle. */
+	/** The transformation: a burst of wind with a rising rush. */
 	public static final SoundEvent SWEEP = register("omnitrix_transform");
-	/** A short descending power-down whir with a soft zap. */
+	/** Reverting: a piston sinking back, a short fizz. */
 	public static final SoundEvent POWER_DOWN = register("omnitrix_revert");
-	/** A longer power-down whir that sputters out, a red-flash zap at the start. */
+	/** Timed out: a beacon powering down, the core sinking back. */
 	public static final SoundEvent POWER_DOWN_LONG = register("omnitrix_timeout");
-	/** One soft, rounded, mid-pitched electronic blip. */
+	/** The time warning: one comparator click. */
 	public static final SoundEvent BLIP = register("omnitrix_warning");
-	/** A dull low buzz. */
+	/** Refused: a dull, low clunk. */
 	public static final SoundEvent BUZZ = register("omnitrix_denied");
-	/** Every synthesised event, for the sound gametest. */
-	public static final SoundEvent[] SYNTH = { WHIRR, SWEEP, POWER_DOWN, POWER_DOWN_LONG, BLIP, BUZZ };
+	/** Those six, for the sound gametest. */
+	public static final SoundEvent[] OWN = { WHIRR, SWEEP, POWER_DOWN, POWER_DOWN_LONG, BLIP, BUZZ };
 	/**
 	 * v0.17.1 (user: "use this sound effect for transforming and the second sound effect ... for detransforming"): the user's own
 	 * two recordings, mono OGG (trimmed, peaks -6 dBFS; docs/OMNITRIX_SOUNDS_0171.md). The transform swell starts with the slap;
 	 * the power-down (five beeps, then the power dying) drives the detransform sequence's timing ({@code Omnitrix.POWER_DOWN_BEEPS}).
 	 */
 	public static final SoundEvent USER_TRANSFORM = register("omnitrix_transform_user");
-	/** v0.17.1 (user: "Give his wings insect wing flapping sound effects"): Stinkfly's synthesised wing buzz (loop) and take-off. */
+	/** v0.17.1 (user: "Give his wings insect wing flapping sound effects"): Stinkfly's wing buzz (a client loop, StinkflyWingSound) and take-off. */
 	public static final SoundEvent STINKFLY_WINGS = register("omnitrix_stinkfly_wings");
 	public static final SoundEvent STINKFLY_WINGS_UP = register("omnitrix_stinkfly_wings_up");
 	public static final SoundEvent USER_POWER_DOWN = register("omnitrix_power_down_user");

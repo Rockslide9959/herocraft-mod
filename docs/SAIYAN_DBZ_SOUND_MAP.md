@@ -1,5 +1,7 @@
 # Saiyan: Dragon Ball clip map (v0.17.4)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 The user cut 57 clips from the show into `src/main/resources/assets/projecthero/sounds/saiyan/dbz/`. **The user decided to ship them
 publicly** (v0.17.4): the 41 trimmed `cut_*.ogg` are committed and in every build; the raw clips stay git-ignored. Dragon Ball Z
 is credited in the changelog and on the mod page.
@@ -7,8 +9,8 @@ is credited in the changelog and on the mod page.
 ## How it is wired
 
 - `SaiyanSounds` registers every Saiyan sound event (the core's and the move kit's; `kit/SaiyanKitSounds` only names them).
-- **Public set (committed):** `assets/projecthero/sounds.json` points every event at the v0.17.3 sounds -- the synthesised
-  `sounds/saiyan/*.ogg` (`scratchpad/synth_saiyan.js`) or a vanilla file, with the old pitch/volume baked in. A CI or CurseForge
+- **Public set (committed):** `assets/projecthero/sounds.json` points every event at vanilla files
+  (v0.18.2; the synthesised `sounds/saiyan/*.ogg` are gone, `ki_charge_*` are the user's), with the old pitch/volume baked in. A CI or CurseForge
   build only ever has this set, so it can never ship a reference to a missing file.
 - **Test set:** `resourcepacks/saiyan_dbz/assets/projecthero/sounds.json` (committed, it only names files) replaces every event
   with the cuts below. `client/saiyan/SaiyanDbzSounds` registers that built-in pack (always on) only when
@@ -34,7 +36,7 @@ Times are seconds into the user's clip. "Loop" = crossfaded loop (crossfade leng
 | `saiyan_ki_charge_loop` | V power-up held (starts 1.5 s in) | `charging_up_2` -> `cut_charge_loop` | 1.48-7.08, loop (0.4) | A sustained, louder charging roar with a slow pulsing swell and high crackles; ~5 s loop |
 | `saiyan_transform_burst` | Super Saiyan / Ultra Instinct transformation, Kaioken flaring up, the Super Saiyan hero landing | `transforming` -> `cut_transform_1`; `super_saiyan_2` -> `cut_transform_2` | 0.86-3.00; 0.90-5.00 | An explosive energy eruption: sharp crack, a shockwave boom and a roaring burst that rings out over 2-4 s |
 | `saiyan_power_down` | Super Saiyan / Kaioken ending, a Spirit Bomb fizzling | `landed_untransform` -> `cut_power_down` | 0.36-1.58 | A falling, dying-down energy hum, the roar collapsing to nothing in ~1.2 s |
-| `saiyan_exhausted` | Super Saiyan's 3 minutes up | (kept: synthesised v0.17.3 sound) | -- | -- |
+| `saiyan_exhausted` | Super Saiyan's 3 minutes up | (vanilla since v0.18.2: a low fizz) | -- | -- |
 | `saiyan_ki_dash` | Ki Dash (X), Dragon Rush start, Ki Rain leap | `time_to_move` -> `cut_dash_1`; `time_to_move_2` -> `cut_dash_2` | 0.72-1.90; 0.05-1.88 | A fast "zip" whoosh with a rising tone, the air tearing past, ~1-1.8 s |
 | `saiyan_take_off` | Taking off into flight | `time_to_fly` -> `cut_take_off` | 0.52-1.00 | A short upward whoosh-burst, ~0.5 s |
 | `saiyan_land` | Hero landing (light) | `perfect_landing` -> `cut_land_1`; `perfect_landing_2` -> `cut_land_2` | 0.00-1.00; 0.25-2.68 | A clean thud with a falling whistle tail and a light energy puff |

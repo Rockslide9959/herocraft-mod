@@ -1,5 +1,7 @@
 # Wolverine — Hero-Tier ascension of Super Regeneration (v0.12.1)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 Package `com.projecthero.mod.wolverine` (+ `client.wolverine`, `command.WolverineCommand`,
 `network.WolverineActionPayload`). Wolverine is a **Primary** power that *ascends* the Super Regeneration
 mutation the same way Spider-Man ascends Spider Adhesion. It is not a second regeneration system: it

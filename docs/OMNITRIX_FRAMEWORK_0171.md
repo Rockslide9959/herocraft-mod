@@ -1,5 +1,7 @@
 # Omnitrix framework (v0.17.1)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 Ben 10's Omnitrix as a Hero-Tier power (`omnitrix`), the way to get it (a meteor / the Meteor Scanner), the only way to
 lose it (the Omnitrix Containment Pod), and a reusable alien framework. Heatblast and Four Arms ship with it; the other
 eight of the original ten (XLR8, Diamondhead, Upgrade, Ghostfreak, Stinkfly, Wildmutt (Wildvine until v0.17.1), Ripjaws, Grey Matter) are on the

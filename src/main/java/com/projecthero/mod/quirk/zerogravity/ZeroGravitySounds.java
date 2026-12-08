@@ -11,7 +11,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.1 Quirks revamp: Uravity's own sounds, synthesised for the mod ({@code scratchpad/synth_quirk_erasure_zerogravity_sounds.js}
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1 Quirks revamp: Uravity's own sounds, synthesised for the mod ({@code scratchpad/synth_quirk_erasure_zerogravity_sounds.js}
  * writes {@code assets/projecthero/sounds/quirk/zerogravity_*.ogg}; the events are {@code quirk_zerogravity_*} in
  * {@code sounds.json}). Registered from the kit's own init so the framework's {@code QuirkSounds} stays shared.
  */

@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.17.1: the Hard-Light Mech construct combos' own sounds ({@code gl_mech_*} in {@code sounds.json}), synthesised by
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1: the Hard-Light Mech construct combos' own sounds ({@code gl_mech_*} in {@code sounds.json}), synthesised by
  * {@code scratchpad/synth_gl_mech_combo_sounds.js} (mono OGG Vorbis).
  */
 public final class GreenLanternMechSounds {

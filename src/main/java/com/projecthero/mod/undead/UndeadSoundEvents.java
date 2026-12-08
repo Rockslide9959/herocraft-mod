@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.17.3: Undead's own sounds ({@code projecthero:undead.*}). The takes are synthesised for the mod
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.3: Undead's own sounds ({@code projecthero:undead.*}). The takes are synthesised for the mod
  * ({@code scratchpad/synth_undead_sounds.js} writes {@code assets/projecthero/sounds/undead/*.ogg}: filtered noise, stick-slip
  * creaks, bubbles, click clusters -- no samples); {@code scratchpad/undead_sounds_json.js} writes the events, a few vanilla
  * files at another pitch as extra variants, the attenuation distances and the subtitles. Server events play through

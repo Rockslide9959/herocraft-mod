@@ -64,7 +64,7 @@ public final class SyndicateGunfire {
 			this.gunPitch = gunPitch;
 		}
 
-		/** The Punisher gun's own synthesised report (looked up at fire time, after the sounds are registered). */
+		/** The Punisher gun's own report (looked up at fire time, after the sounds are registered). */
 		SoundEvent gunSound() {
 			return switch (this) {
 				case PISTOL -> GunSounds.PISTOL_FIRE;

@@ -35,7 +35,7 @@ import org.joml.Vector3f;
 /**
  * v0.15.16 (user: "create new vfx and sfx for the gun shooting"): everything a shot looks and sounds like, server side.
  * <ul>
- *   <li><b>the report</b>: the gun's own synthesised shot ({@link GunSounds}), heard loud out to ~48 blocks, and a
+ *   <li><b>the report</b>: the gun's own shot ({@link GunSounds}), heard loud out to ~48 blocks, and a
  *       muffled, echoing distant version sent to everyone between {@link #FAR_FROM} and {@link #FAR_TO} blocks;</li>
  *   <li><b>the muzzle</b>: a smoke puff + sparks (bigger for the shotgun and sniper), and a brass casing (a red shotgun
  *       hull, after the pump) spat out to the right (silently since v0.15.18 -- the landing clink was removed); the

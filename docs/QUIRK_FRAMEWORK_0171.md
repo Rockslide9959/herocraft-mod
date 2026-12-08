@@ -1,5 +1,7 @@
 # Quirk framework (v0.17.1, wave 0 of the Quirks revamp)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 The shared layer every Quirk kit builds on, from section 2 of `docs/QUIRKS_REVAMP_PROPOSAL.md` (user-approved; every open
 question resolved to the doc's recommendation, custom sounds included). The seven kit builds (Hellflame, Overhaul, Engine,
 Dark Shadow, Erasure, Explosion, Zero Gravity) plug into it. One For All is standalone and is skipped by all of it.
