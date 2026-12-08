@@ -1,0 +1,421 @@
+// v0.18.2 rocket film harness (self-driving, self-closing, 14 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/RocketFilmHarness.java, add "com.projecthero.mod.client.RocketFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/rocket.flag = "<out dir>|build,moon,home,mars,icy,recall,restart" (any of them, in order), run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Films: node scratchpad/rocket_film_v0182.js <out dir>.
+// Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.client.space.rocket.RocketCamera;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.rocket.RocketEntity;
+import com.projecthero.mod.space.rocket.RocketLanding;
+import com.projecthero.mod.space.rocket.RocketMath.Phase;
+import com.projecthero.mod.space.rocket.RocketMath.Place;
+import com.projecthero.mod.space.rocket.RocketNet;
+import com.projecthero.mod.space.rocket.Rockets;
+
+import io.netty.channel.embedded.EmbeddedChannel;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/RocketFilmHarness.v0182.java.txt. */
+public final class RocketFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static List<String> acts;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static String world;
+	private static BlockPos pad;
+	private static final List<ServerPlayer> CREW = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("rocket.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] f = Files.readString(flag).trim().split("\\|");
+			out = new File(f[0]);
+			acts = List.of(f[1].split(","));
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "rocket-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "rocket-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90), (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	private static Phase phase() {
+		RocketEntity r = RocketCamera.mine();
+		return r == null ? null : r.phase();
+	}
+
+	private static RocketEntity body(ServerPlayer p) {
+		return p.serverLevel().getEntitiesOfClass(RocketEntity.class, p.getBoundingBox().inflate(40)).get(0);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			world = "ROCKET_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(12);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(2500);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server); // no ring floating in shot
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			var plains = l.findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS) || b.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS), l.getSharedSpawnPos(), 6400, 32, 64);
+			BlockPos s = plains == null ? l.getSharedSpawnPos() : plains.getFirst();
+			for (int d = 0; d < 400 && pad == null; d += 5) {
+				for (int i = 0; i < Math.max(1, d / 3); i++) {
+					double a = i * Math.PI * 2 / Math.max(1, d / 3);
+					int x = s.getX() + (int) (Math.cos(a) * d), z = s.getZ() + (int) (Math.sin(a) * d);
+					l.getChunk(x >> 4, z >> 4);
+					BlockPos b = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+					if (RocketLanding.good(l, b, 0, true) && around(l, b)) {
+						pad = b;
+						break;
+					}
+				}
+			}
+			log("pad " + pad);
+			look(p, Vec3.atBottomCenterOf(pad).add(-9, 7, -15), Vec3.atBottomCenterOf(pad).add(0, 4, 0));
+		});
+		ticks(200);
+		for (String act : acts) {
+			log("act " + act);
+			switch (act) {
+				case "build" -> build();
+				case "moon" -> fly(Place.MOON, "earth_to_moon", CameraType.THIRD_PERSON_BACK, true);
+				case "home" -> fly(Place.EARTH, "home_to_earth", CameraType.THIRD_PERSON_BACK, true);
+				case "mars" -> fly(Place.MARS, "earth_to_mars_cockpit", CameraType.FIRST_PERSON, true);
+				case "icy" -> fly(Place.ICY_MOON, "to_icy_moon", CameraType.THIRD_PERSON_BACK, true);
+				case "recall" -> recall();
+				case "restart" -> restart();
+				default -> throw new IllegalArgumentException(act);
+			}
+		}
+	}
+
+	/** Open country round the pad, for the cameras. */
+	private static boolean around(ServerLevel l, BlockPos b) {
+		for (int i = 0; i < 48; i++) {
+			double a = i * Math.PI / 8, d = 8 + i / 16 * 8;
+			int x = b.getX() + (int) (Math.cos(a) * d), z = b.getZ() + (int) (Math.sin(a) * d);
+			l.getChunk(x >> 4, z >> 4);
+			if (Math.abs(l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - b.getY()) > 2) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static void build() {
+		client(() -> MC.options.hideGui = true);
+		film("build");
+		for (int i = 0; i < 25; i++) {
+			int k = i;
+			server(p -> p.serverLevel().setBlockAndUpdate(pad.offset(k % 5 - 2, 0, k / 5 - 2), Rockets.LAUNCH_PAD.defaultBlockState()));
+			ticks(2);
+		}
+		ticks(20);
+		for (int i = 0; i < 4; i++) {
+			int k = i;
+			server(p -> {
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Rockets.PARTS[k]));
+				// the pad is the first part's place and every later one's too
+				p.serverLevel().getBlockState(pad).useItemOn(p.getMainHandItem(), p.serverLevel(), p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false));
+				p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			});
+			ticks(28);
+			shot("stage_" + (i + 1));
+		}
+		ticks(10);
+		filming = null;
+		server(p -> {
+			log("stage " + body(p).stage() + " fuel " + body(p).fuel());
+			look(p, Vec3.atBottomCenterOf(pad).add(7, 4, 13), Vec3.atBottomCenterOf(pad).add(0, 6.5, 0));
+		});
+		ticks(20);
+		shot("parked_side");
+		server(p -> look(p, Vec3.atBottomCenterOf(pad).add(-5, 2, -9), Vec3.atBottomCenterOf(pad).add(0, 7, 0)));
+		ticks(20);
+		shot("parked_front");
+	}
+
+	/** Three stand-in crew members, through the real join code (the host's name, so VersionCheck lets them in). */
+	private static void hire(ServerPlayer p) {
+		for (String n : new String[] { "Alex", "Notch", "jeb_" }) {
+			CommonListenerCookie c = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), p.getGameProfile().getName()), false);
+			ServerPlayer q = new ServerPlayer(p.server, p.serverLevel(), c.gameProfile(), ClientInformation.createDefault());
+			Connection k = new Connection(PacketFlow.SERVERBOUND);
+			new EmbeddedChannel(k);
+			p.server.getPlayerList().placeNewPlayer(k, q, c);
+			q.setGameMode(GameType.SURVIVAL);
+			CREW.add(q);
+		}
+	}
+
+	private static void fly(Place to, String name, CameraType view, boolean crew) {
+		client(() -> MC.options.hideGui = false);
+		server(p -> {
+			RocketEntity r = body(p);
+			if (CREW.isEmpty() && crew) {
+				hire(p);
+			}
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SpaceItems.HELIUM3_CANISTER, 4));
+			for (int i = 0; i < 4; i++) {
+				r.interact(p, InteractionHand.MAIN_HAND);
+			}
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			p.getInventory().setItem(5, new ItemStack(Rockets.FUEL_ITEM, 3));
+			p.setGameMode(GameType.SURVIVAL);
+			r.interact(p, InteractionHand.MAIN_HAND);
+			for (ServerPlayer q : CREW) {
+				q.stopRiding();
+				q.moveTo(p.position());
+				r.interact(q, InteractionHand.MAIN_HAND);
+			}
+			log("aboard " + r.getPassengers().size() + " fuel " + r.fuel());
+		});
+		until("boarded", 100, () -> phase() == Phase.PARKED);
+		ticks(15);
+		client(() -> {
+			MC.gui.getChat().clearMessages(true);
+			log("screen " + MC.screen);
+		});
+		shot("screen_" + name);
+		client(() -> {
+			MC.setScreen(null);
+			MC.options.setCameraType(view);
+		});
+		ticks(10);
+		shot("seated_" + name);
+		film(name);
+		ticks(10);
+		client(() -> ClientPlayNetworking.send(new RocketNet.Action(RocketCamera.mine().getId(), RocketNet.Action.LAUNCH, to.ordinal())));
+		until("countdown", 400, () -> phase() == Phase.COUNTDOWN);
+		until("liftoff", 400, () -> phase() == Phase.ASCENT);
+		until("cruise", 600, () -> phase() == Phase.CRUISE);
+		server(p -> log("cruise: aboard " + p.getVehicle().getPassengers().size() + " in " + p.level().dimension().location()));
+		until("descent", 600, () -> phase() == Phase.DESCENT);
+		until("landed", 600, () -> phase() == Phase.PARKED);
+		ticks(40);
+		filming = null;
+		server(p -> {
+			RocketEntity r = body(p);
+			log("landed: aboard " + r.getPassengers().size() + " in " + p.level().dimension().location() + " at " + r.position() + " fuel " + r.fuel() + " health " + p.getHealth());
+			for (ServerPlayer q : CREW) {
+				log("  " + q.getGameProfile().getName() + " riding " + (q.getVehicle() == r) + " hp " + q.getHealth());
+				q.stopRiding();
+			}
+			p.setGameMode(GameType.CREATIVE);
+			p.stopRiding();
+			log("out at " + p.position() + " on ground block " + p.serverLevel().getBlockState(p.blockPosition().below()));
+		});
+		ticks(20);
+		client(() -> log("camera back to " + MC.options.getCameraType()));
+		server(p -> look(p, p.getVehicle() != null ? p.position() : body(p).position().add(10, 3.5, 14), body(p).position().add(0, 6, 0)));
+		ticks(60);
+		shot("after_" + name);
+	}
+
+	/** From wherever it stands: back to Earth on foot (teleport), call it to the pad. */
+	private static void recall() {
+		server(p -> {
+			p.teleportTo(p.server.overworld(), pad.getX() - 9, pad.getY() + 3, pad.getZ() - 15, 0, 0);
+			look(p, Vec3.atBottomCenterOf(pad).add(-11, 4, -18), Vec3.atBottomCenterOf(pad).add(0, 7, 0));
+		});
+		ticks(100);
+		film("recall");
+		server(p -> {
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			p.setShiftKeyDown(true);
+			p.serverLevel().getBlockState(pad).useWithoutItem(p.serverLevel(), p, new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false));
+			p.setShiftKeyDown(false);
+		});
+		ticks(190);
+		filming = null;
+		server(p -> log("recalled: " + body(p).phase() + " at " + body(p).position() + " fuel " + body(p).fuel()));
+	}
+
+	/** Quits to the title in mid-cruise, opens the world again. */
+	private static void restart() {
+		server(p -> {
+			RocketEntity r = body(p);
+			r.rec().fuel = 100;
+			CREW.forEach(q -> q.stopRiding());
+			p.setGameMode(GameType.SURVIVAL);
+			r.interact(p, InteractionHand.MAIN_HAND);
+			r.launch(p, p.level().dimension() == Place.MOON.dimension() ? Place.EARTH : Place.MOON);
+		});
+		until("cruise", 900, () -> phase() == Phase.CRUISE);
+		ticks(40);
+		log("quitting in mid-flight");
+		client(() -> {
+			MC.level.disconnect();
+			MC.disconnect();
+			MC.setScreen(new TitleScreen());
+		});
+		ticks(40);
+		client(() -> MC.createWorldOpenFlows().openWorld(world, () -> MC.setScreen(new TitleScreen())));
+		until("world again", 4000, () -> MC.level != null && MC.player != null && MC.getSingleplayerServer() != null);
+		ticks(200);
+		server(p -> {
+			log("after restart: in " + p.level().dimension().location() + " at " + p.position() + " riding " + p.getVehicle() + " hp " + p.getHealth());
+			RocketEntity r = body(p);
+			log("rocket " + r.phase() + " at " + r.position() + " fuel " + r.fuel());
+		});
+		client(() -> MC.setScreen(null));
+		shot("after_restart");
+	}
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "projecthero:block/rocket_pad",
+  "textures": {
+    "top": "projecthero:block/rocket_pad_24"
+  }
+}

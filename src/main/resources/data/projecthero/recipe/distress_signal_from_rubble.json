@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "OO",
+    "OO"
+  ],
+  "key": {
+    "O": {
+      "tag": "projecthero:space_rubble"
+    }
+  },
+  "result": {
+    "id": "projecthero:distress_signal",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "IDI",
+    "K K"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "D": {
+      "item": "minecraft:red_dye"
+    },
+    "K": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "id": "projecthero:rocket_fins",
+    "count": 1
+  }
+}

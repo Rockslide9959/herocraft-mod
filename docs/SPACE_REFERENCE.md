@@ -348,3 +348,5 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
 `SpaceStructureGameTests` (templates, loot, tags): `./gradlew runGameTest "-PtestFilter=Space"`. `EclipseToadGameTests` (`-PtestFilter=EclipseToad`). Phase 3: `SpaceMobsGameTests` and `AresColossusGameTests` (`-PtestFilter=Space|Ares`). The film harness is
 `scratchpad/SpaceFilmHarness.v0177.java.txt` (its header says how to run it), and the films are made with
 `scratchpad/space_film_v0177.js`.
+
+The rocket (v0.18.2) has its own page: `docs/ROCKET_REFERENCE.md`.

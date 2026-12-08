@@ -1,0 +1,56 @@
+{
+  "beep": {
+    "subtitle": "subtitles.projecthero.rocket.beep",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:beep",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ignite": {
+    "subtitle": "subtitles.projecthero.rocket.ignite",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:ignite",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "engine": {
+    "subtitle": "subtitles.projecthero.rocket.engine",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:engine",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "land": {
+    "subtitle": "subtitles.projecthero.rocket.land",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:land",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "clamp": {
+    "subtitle": "subtitles.projecthero.rocket.clamp",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:clamp",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "hatch": {
+    "subtitle": "subtitles.projecthero.rocket.hatch",
+    "sounds": [
+      {
+        "name": "projecthero_rocket:hatch",
+        "attenuation_distance": 16
+      }
+    ]
+  }
+}

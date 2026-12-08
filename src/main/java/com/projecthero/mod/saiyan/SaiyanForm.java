@@ -88,9 +88,9 @@ public enum SaiyanForm {
 		return line == Line.APE;
 	}
 
-	/** Kept for the aura code: every form is in play now. */
-	public SaiyanForm playableOrSsj() {
-		return this;
+	/** The visual style (aura and tail colour) this form wears. Kaioken I-III burn over Base's; the Great Apes are brown and gold. */
+	public SaiyanLook look() {
+		return line == Line.KAIOKEN || this == GREAT_APE ? SaiyanLook.BASE : this == GOLDEN_GREAT_APE ? SaiyanLook.SSJ : SaiyanLook.byId(key);
 	}
 
 	public String nameKey() {

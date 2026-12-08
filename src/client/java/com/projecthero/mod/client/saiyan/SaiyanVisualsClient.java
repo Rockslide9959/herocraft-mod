@@ -24,7 +24,7 @@ public final class SaiyanVisualsClient {
 				helper.register(new SaiyanLayer(playerRenderer));
 			}
 		});
-		WorldRenderEvents.START.register(ctx -> SaiyanAuraRenderer.inWorld = true);
+		WorldRenderEvents.START.register(ctx -> SaiyanAuraRenderer.beginFrame());
 		WorldRenderEvents.END.register(ctx -> SaiyanAuraRenderer.inWorld = false);
 		// v0.17.4: the local player's own 3D aura round the first-person camera (the render layer skips him then)
 		WorldRenderEvents.AFTER_ENTITIES.register(SaiyanAuraRenderer::renderFirstPerson);

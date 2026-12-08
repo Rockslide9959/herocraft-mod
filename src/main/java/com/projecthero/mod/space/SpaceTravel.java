@@ -101,6 +101,9 @@ public final class SpaceTravel {
 			vel = Vec3.ZERO; // a teleport, not a speed
 		}
 		SpaceOxygen.tick(p);
+		if (com.projecthero.mod.space.rocket.Rockets.inFlight(p)) {
+			return; // v0.18.2: the rocket takes its crew across itself
+		}
 		if (!p.isAlive() || dim != Level.OVERWORLD && !SpaceDimensions.isSpaceRelated(dim)) {
 			return;
 		}
