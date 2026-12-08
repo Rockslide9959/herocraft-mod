@@ -111,7 +111,11 @@ public final class TrialsPlan {
 
 	/** Where the fallen watch from: the balcony over the team's gate. */
 	public static Vec3 balcony(int i) {
-		return new Vec3(0.5 + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2 % 4) * 1.5, 80, 84.5 + i / 8 * 2 % 8);
+		return new Vec3(0.5 + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2 % 4) * 1.5, 80, switch (i / 8 % 3) {
+			case 0 -> 84.5;
+			case 1 -> 82.5;
+			default -> 88.5; // between the benches
+		});
 	}
 
 	/** The drag's path (slot-local), from the dark end of the tunnel (0) to the cell block's back door (1). */

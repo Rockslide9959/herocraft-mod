@@ -174,7 +174,7 @@ public final class CityLife {
 			drums(p, 0.6f);
 		}
 		v.approach = approach;
-		if (throwOutStrangers && !ghost && !welcome(p) && (city != null || MarsCities.forbidden(level, at))) {
+		if (throwOutStrangers && !com.projecthero.mod.space.mars.trials.MarsTrialsMod.kidnapping(level.getServer()) && !ghost && !welcome(p) && (city != null || MarsCities.forbidden(level, at))) {
 			if (v.stranger == 0) {
 				p.displayClientMessage(Component.translatable("message.projecthero.martian.stranger").withStyle(ChatFormatting.RED), false);
 				p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 40f, 0.7f);
