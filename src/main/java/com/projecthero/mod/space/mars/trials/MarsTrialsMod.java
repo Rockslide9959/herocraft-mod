@@ -29,11 +29,8 @@ import net.minecraft.world.level.GameRules;
 
 /** v0.18.2 Mars: the kidnapping, the prison, the arena and the rules of the Trials. Owned by the mars-trials session; called once from {@code MarsMod}. */
 public final class MarsTrialsMod {
-	/**
-	 * The master switch. Off until the prison, matches 1-10 and surrender have been played from end to end; until then only
-	 * {@code /marstrials capture} starts it.
-	 */
-	public static final boolean KIDNAPPING = false;
+	/** The master switch; a server turns it off with the {@value #RULE_NAME} gamerule. */
+	public static final boolean KIDNAPPING = true;
 	public static final String RULE_NAME = "projectheroMarsKidnapping";
 	/**
 	 * Big caverns this deep (not the tunnels miners dig) belong to the Martians (the planet's own caves end at Y -64); the drums start a little higher. The cities' wells

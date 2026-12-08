@@ -3,7 +3,6 @@ package com.projecthero.mod.client.space.mars.trials;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -15,7 +14,7 @@ import com.projecthero.mod.space.mars.trials.Abduction.Stage;
 import com.projecthero.mod.space.mars.trials.TrialsGuard;
 import com.projecthero.mod.space.mars.trials.TrialsNet;
 import com.projecthero.mod.space.mars.trials.place.TrialsPlan;
-import com.projecthero.mod.space.mob.SpaceMobs;
+import com.projecthero.mod.space.mars.fighters.MarsFighters;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -33,7 +32,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -46,9 +44,6 @@ import net.minecraft.world.phys.Vec3;
  * the tunnel, the eyes opening in the cell. Also the plain black fade between rooms.
  */
 public final class TrialsScene {
-	/** Who drags you. mars-fighters' soldier once it exists. */
-	public static Supplier<EntityType<? extends Mob>> dragger = () -> SpaceMobs.MARTIAN_RAIDER;
-
 	private static Stage stage;
 	private static int ticks;
 	private static TrialsNet.Scene last;
@@ -400,7 +395,7 @@ public final class TrialsScene {
 
 	private static void guard(Minecraft mc, int n, PoseStack ps, MultiBufferSource buffers, float partial, Vec3 cam, double k) {
 		if (GUARDS[n] == null || GUARDS[n].level() != mc.level) {
-			GUARDS[n] = dragger.get().create(mc.level);
+			GUARDS[n] = MarsFighters.GUARD.create(mc.level);
 			if (GUARDS[n] == null) {
 				return;
 			}

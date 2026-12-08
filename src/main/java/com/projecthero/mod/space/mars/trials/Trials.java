@@ -188,6 +188,13 @@ public final class Trials {
 			GRACE_USED.remove(id);
 			return;
 		}
+		TrialTeam beside = beside(p);
+		if (beside != null) {
+			GRACE_USED.remove(id);
+			ProjectHeroMod.LOGGER.info("[trials] team {} (slot {}) taken too: {}", beside.id, beside.slot, p.getGameProfile().getName());
+			arrive(p, beside);
+			return;
+		}
 		ServerLevel level = p.serverLevel();
 		BlockPos pos = p.blockPosition();
 		long now = level.getGameTime();
@@ -218,6 +225,23 @@ public final class Trials {
 				p.displayClientMessage(Component.translatable("projecthero.trials.warn.first").withStyle(ChatFormatting.GOLD), true);
 			}
 		}
+	}
+
+	/** The team being taken right now that {@code p} walked in on (the same rule as {@link #group}), so friends a few steps behind aren't split off. */
+	@Nullable
+	private static TrialTeam beside(ServerPlayer p) {
+		for (TrialTeam t : TrialsData.get(p.server).teams()) {
+			if (t.abduction == null || t.abduction.moved()) {
+				continue;
+			}
+			for (ServerPlayer o : t.online(p.server)) {
+				if (o.level() == p.level() && o.distanceToSqr(p) <= GROUP_RADIUS * GROUP_RADIUS
+						&& (SquadManager.get(p.server).sameSquad(o.getUUID(), p.getUUID()) || MarsUnderground.forbidden(p.serverLevel(), p.blockPosition()))) {
+					return t;
+				}
+			}
+		}
+		return null;
 	}
 
 	private static boolean takeable(ServerPlayer o) {

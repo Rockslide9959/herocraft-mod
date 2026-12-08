@@ -80,7 +80,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(TrialsFilmHarness::tick);
 		thread("watchdog", () -> {
-			Thread.sleep(1_100_000L);
+			Thread.sleep(2_900_000L);
 			say("WATCHDOG");
 			Runtime.getRuntime().halt(3);
 		});
@@ -119,6 +119,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 			return;
 		}
 		ticks++;
+		botTick();
 		if (filming != null && ticks % every == 0) {
 			File dir = new File(out, "film_" + filming);
 			dir.mkdirs();
@@ -311,6 +312,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 		client(() -> {
 			MC.options.guiScale().set(2);
 			MC.options.renderDistance().set(12);
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			MC.options.broadcastOptions();
 			MC.options.setCameraType(CameraType.FIRST_PERSON);
 			MC.setScreen(null);
@@ -325,6 +327,8 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 				}
 			}
 		});
+		cmd("gamerule sendCommandFeedback false");
+		cmd("gamerule projectheroMarsKidnapping false");
 		for (String m : modes) {
 			say("=== " + m);
 			switch (m) {
@@ -406,6 +410,28 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 					server(p -> check("on the surface " + p.position() + " collar off " + TrialsGuard.state(p), p.level().dimension() == SpaceDimensions.MARS && TrialsGuard.state(p) == 0));
 				}
 				case "forms" -> forms();
+				case "run" -> run(false);
+				case "teamrun" -> run(true);
+				case "restart" -> restart();
+				case "fps" -> {
+					toFight();
+					client(() -> {
+						MC.options.framerateLimit().set(260);
+						MC.getWindow().setFramerateLimit(260);
+					});
+					for (int d : new int[] { 8, 12, 20 }) {
+						client(() -> MC.options.renderDistance().set(d));
+						sleep(160);
+						shot("fps_" + d);
+					}
+					client(() -> {
+						MC.options.renderDistance().set(12);
+						MC.options.framerateLimit().set(30);
+						MC.getWindow().setFramerateLimit(30);
+					});
+					cmd("marstrials free " + MC.player.getGameProfile().getName());
+					sleep(60);
+				}
 				case "chaos" -> {
 					cmd("marstrials free " + MC.player.getGameProfile().getName());
 					sleep(60);
@@ -667,6 +693,241 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 				q.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(Component.literal("bye")));
 			}
 		});
+	}
+
+	// ---------------------------------------------------------------- the bot
+
+	static final java.util.Map<String, Float> HITS = new java.util.TreeMap<>();
+
+	static {
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((e, src, base, got, blocked) -> {
+			if (e instanceof net.minecraft.server.level.ServerPlayer) {
+				String by = src.getMsgId() + (src.getEntity() == null ? "" : ":" + src.getEntity().getType().toShortString());
+				HITS.merge(by + " n", 1f, Float::sum);
+				HITS.merge(by, (float) Math.round(got), Float::sum);
+			}
+		});
+	}
+
+	private static volatile boolean bot;
+	private static int lastHurt, botTick;
+	private static float taken;
+	private static double stuckX, stuckZ;
+
+	/** Runs at the nearest enemy and hits whatever its crosshair is on, like a plain player would. */
+	private static void botTick() {
+		var p = MC.player;
+		botTick++;
+		var o = MC.options;
+		if (!bot || p == null || !p.isAlive()) {
+			return;
+		}
+		net.minecraft.world.entity.Entity best = null;
+		double bd = 1e9;
+		for (var e : MC.level.entitiesForRendering()) {
+			boolean part = e instanceof com.projecthero.mod.space.mars.fighters.FighterPart;
+			boolean foe = part || e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && !(e instanceof com.projecthero.mod.space.mars.fighters.GiantFighter);
+			if (!foe || !e.isAlive() || ring == null || e.position().subtract(ring).horizontalDistance() > 84 || e instanceof com.projecthero.mod.space.mars.fighters.Gladiator g && (g.playing("kneel"))) {
+				continue;
+			}
+			double d = e.distanceTo(p) + (part ? Math.abs(e.getY(0.5) - p.getEyeY()) * 1.5 : 0);
+			if (d < bd) {
+				bd = d;
+				best = e;
+			}
+		}
+		boolean near = false;
+		if (best != null) {
+			Vec3 at = best.getBoundingBox().getCenter(), eye = p.getEyePosition();
+			double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			p.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90));
+			p.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+			near = Math.hypot(dx, dz) - best.getBbWidth() / 2 < 2.2;
+			MC.gameRenderer.pick(1);
+			if (MC.hitResult instanceof net.minecraft.world.phys.EntityHitResult h && p.getAttackStrengthScale(0) >= 1) {
+				MC.gameMode.attack(p, h.getEntity());
+				p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		}
+		boolean stuck = botTick % 20 == 0 && Math.hypot(p.getX() - stuckX, p.getZ() - stuckZ) < 0.5 && !near;
+		if (botTick % 20 == 0) {
+			stuckX = p.getX();
+			stuckZ = p.getZ();
+		}
+		o.keyUp.setDown(best != null && !near);
+		p.setSprinting(best != null && !near);
+		o.keyLeft.setDown(near && botTick / 25 % 2 == 0);
+		o.keyRight.setDown(near && botTick / 25 % 2 == 1);
+		o.keyJump.setDown(stuck || p.horizontalCollision);
+	}
+
+	private static volatile Vec3 ring;
+
+	private static void botOff() {
+		ring = null;
+		bot = false;
+		client(() -> {
+			for (var k : new net.minecraft.client.KeyMapping[] { MC.options.keyUp, MC.options.keyLeft, MC.options.keyRight, MC.options.keyJump }) {
+				k.setDown(false);
+			}
+		});
+	}
+
+	private static void gear(boolean god) {
+		String me = MC.player.getGameProfile().getName();
+		cmd("clear " + me);
+		String[] slots = { "head", "chest", "legs", "feet" }, items = { "helmet", "chestplate", "leggings", "boots" };
+		for (int i = 0; i < 4; i++) {
+			cmd("item replace entity " + me + " armor." + slots[i] + " with minecraft:diamond_" + items[i] + "[minecraft:enchantments={levels:{'minecraft:protection':3}}]");
+		}
+		cmd("item replace entity " + me + " weapon.mainhand with minecraft:diamond_sword[minecraft:enchantments={levels:{'minecraft:sharpness':4}}]");
+		cmd("effect clear " + me);
+		if (god) {
+			cmd("effect give " + me + " minecraft:resistance infinite 3 true");
+			cmd("effect give " + me + " minecraft:strength infinite 4 true");
+			cmd("effect give " + me + " minecraft:regeneration infinite 2 true");
+		}
+	}
+
+
+	private static void onLift() {
+		server(p -> p.teleportTo(p.serverLevel(), TrialsPlan.originX(team().slot) + 0.5, TrialsPlan.PRISON, TrialsPlan.LIFT_Z + 0.5, 180, -20));
+	}
+
+	/** Taken from a city (or, as a team, from a cavern) with no command, then all ten matches and out. */
+	private static void run(boolean crew) throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		cmd("marstrials free " + me);
+		cmd("marstrials reset " + me);
+		sleep(60);
+		cmd("gamerule projectheroMarsKidnapping true");
+		toMars();
+		cmd("clear " + me);
+		BlockPos[] city = new BlockPos[1];
+		if (crew) {
+			mock("Ana", cave.add(1, 0, 0));
+			mock("Bo", cave.add(0, 0, 1));
+			mock("Cy", cave.add(-1, 0, 0));
+		} else {
+			server(p -> {
+				city[0] = com.projecthero.mod.space.mars.city.MarsCities.nearest(p.serverLevel(), p.blockPosition()).walks.get(40);
+				p.teleportTo(p.serverLevel(), city[0].getX() + 0.5, city[0].getY(), city[0].getZ() + 0.5, 0, 0);
+			});
+		}
+		until("taken with no command", 60, () -> team() != null);
+		sleep(150);
+		shot("run_hunted");
+		until("in the prison", 80, () -> team() != null && team().phase == TrialTeam.Phase.PRISON && team().abduction == null);
+		server(p -> say("team of " + team().members.size()));
+		for (int n = 1; n <= 10; n++) {
+			int m = n;
+			server(p -> check("match " + m + " is next (" + team().match + "), health " + p.getHealth(), team().match == m && TrialsPlan.inPrison(TrialsPlan.local(p.position()))));
+			gear(true);
+			onLift();
+			until("in the fight", 40, () -> team().phase == TrialTeam.Phase.FIGHT);
+			server(p -> ring = Vec3.atBottomCenterOf(arena().centre()));
+			long t0 = System.currentTimeMillis();
+			bot = true;
+			boolean done = false;
+			for (int i = 0; i < 260 && !done; i++) {
+				sleep(20);
+				boolean[] d = { false };
+				int sec = i;
+				server(p -> {
+					d[0] = team() == null || team().phase != TrialTeam.Phase.FIGHT;
+					if (!d[0] && sec % 30 == 29) {
+						StringBuilder b = new StringBuilder("m" + m + " " + sec + " s, hp " + (int) p.getHealth() + " at " + TrialsPlan.local(p.position()) + " |");
+						arena().enemies().forEach(e -> b.append(' ').append(e.getType().toShortString()).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
+						say(b.toString());
+					}
+				});
+				done = d[0];
+				if (!done && i % 12 == 6 && i < 80) {
+					shot("run" + (crew ? "_team" : "") + "_m" + n + "_" + i);
+				}
+			}
+			botOff();
+			server(p -> say("RESULT match " + m + " in " + (System.currentTimeMillis() - t0) / 1000 + " s, losses " + (team() == null ? "-" : team().losses) + " marks " + (team() == null ? "-" : team().members.get(p.getUUID()).marks)));
+			if (!done) {
+				check("match " + n + " ends by itself", false);
+				cmd("marstrials win " + me);
+			}
+			until(n == 10 ? "free" : "back in the prison", 40, () -> m == 10 ? team() == null : team().phase == TrialTeam.Phase.PRISON);
+			sleep(50);
+		}
+		server(p -> {
+			StringBuilder b = new StringBuilder();
+			p.getInventory().items.stream().filter(i -> !i.isEmpty()).forEach(i -> b.append(i).append(", "));
+			say("prize: " + b + " name " + p.getDisplayName().getString());
+			check("free, on Mars, no collar", com.projecthero.mod.space.mars.api.MarsFreedom.isFree(p) && p.level().dimension() == SpaceDimensions.MARS && TrialsGuard.state(p) == 0);
+			for (ServerPlayer q : MOCKS) {
+				check(q.getGameProfile().getName() + " is free too", !q.hasDisconnected() && com.projecthero.mod.space.mars.api.MarsFreedom.isFree(q) && q.level().dimension() == SpaceDimensions.MARS);
+			}
+		});
+		shot("run_free");
+		if (!crew) {
+			server(p -> p.teleportTo(p.serverLevel(), city[0].getX() + 0.5, city[0].getY(), city[0].getZ() + 0.5, 0, 0));
+			sleep(400);
+			shot("run_welcome");
+			server(p -> check("the city leaves a champion alone", team() == null));
+			cmd("marstrials champion " + me);
+			until("the harder Trials", 80, () -> team() != null && team().phase == TrialTeam.Phase.PRISON && team().abduction == null);
+			server(p -> check("champions' version", team().champion));
+			cmd("marstrials free " + me);
+			sleep(60);
+		}
+		server(p -> MOCKS.forEach(q -> q.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(Component.literal("bye")))));
+		MOCKS.clear();
+		cmd("gamerule projectheroMarsKidnapping false");
+		cmd("marstrials reset " + me);
+		cmd("effect clear " + me);
+	}
+
+	/** Closes the world (a server stop) and opens it again. */
+	private static void reopen(String when) throws Exception {
+		String id = MC.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString();
+		client(() -> {
+			MC.level.disconnect();
+			MC.disconnect(new TitleScreen());
+		});
+		sleep(40);
+		MC.execute(() -> MC.createWorldOpenFlows().openWorld(id, () -> say("FAIL: did not open")));
+		while (MC.level == null || MC.player == null || MC.getSingleplayerServer() == null || me() == null) {
+			Thread.sleep(200);
+		}
+		say("world open again, stopped " + when);
+		client(() -> MC.setScreen(null));
+	}
+
+	private static void restart() throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		for (int wait : new int[] { 30, 200, 520, 640 }) {
+			cmd("marstrials free " + me);
+			sleep(60);
+			toMars();
+			cmd("marstrials capture " + me);
+			sleep(wait);
+			String[] at = { "" };
+			server(p -> at[0] = team().phase + " " + (team().abduction != null) + " in " + p.level().dimension().location());
+			reopen("at " + at[0]);
+			until("in the prison", 90, () -> team() != null && team().phase == TrialTeam.Phase.PRISON && team().abduction == null);
+			sleep(60);
+			server(p -> check("in the cell " + TrialsPlan.local(p.position()) + " state " + TrialsGuard.state(p), p.level().dimension() == TrialsPlan.TRIALS && TrialsPlan.inPrison(TrialsPlan.local(p.position())) && TrialsGuard.state(p) == TrialsGuard.PRISONER));
+			shot("restart_" + wait);
+		}
+		onLift();
+		until("the lift left", 12, () -> team().phase == TrialTeam.Phase.LIFT);
+		sleep(60);
+		reopen("in the lift");
+		until("in the prison", 60, () -> team() != null && team().phase == TrialTeam.Phase.PRISON);
+		toFight();
+		sleep(100);
+		reopen("in a fight");
+		sleep(60);
+		server(p -> check("after a stop in a fight: " + team().phase + " " + TrialsPlan.local(p.position()) + " losses " + team().losses, TrialsPlan.inPrison(TrialsPlan.local(p.position())) && TrialsGuard.state(p) == TrialsGuard.PRISONER));
+		shot("restart_fight");
+		cmd("marstrials free " + me);
+		sleep(60);
 	}
 
 	private static void createWorld() {
