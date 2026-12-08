@@ -805,6 +805,7 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 		cmd("clear " + me);
 		BlockPos[] city = new BlockPos[1];
 		if (crew) {
+			until("taken alone first", 20, () -> team() != null);
 			mock("Ana", cave.add(1, 0, 0));
 			mock("Bo", cave.add(0, 0, 1));
 			mock("Cy", cave.add(-1, 0, 0));
@@ -824,7 +825,12 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 			server(p -> check("match " + m + " is next (" + team().match + "), health " + p.getHealth(), team().match == m && TrialsPlan.inPrison(TrialsPlan.local(p.position()))));
 			gear(true);
 			onLift();
-			until("in the fight", 40, () -> team().phase == TrialTeam.Phase.FIGHT);
+			if (n == 1) {
+				server(p -> { if (!MOCKS.isEmpty()) { MOCKS.get(0).teleportTo(p.serverLevel(), p.getX(), p.getY(), p.getZ(), 0, 0); } }); // half the team: the guards fetch the rest
+			} else {
+				server(p -> MOCKS.forEach(q -> q.teleportTo(p.serverLevel(), p.getX(), p.getY(), p.getZ(), 0, 0)));
+			}
+			until("in the fight", 100, () -> team().phase == TrialTeam.Phase.FIGHT);
 			server(p -> ring = Vec3.atBottomCenterOf(arena().centre()));
 			long t0 = System.currentTimeMillis();
 			bot = true;
