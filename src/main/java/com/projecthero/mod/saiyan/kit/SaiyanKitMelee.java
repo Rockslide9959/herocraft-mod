@@ -464,6 +464,7 @@ final class SaiyanKitMelee {
 		if (!down) {
 			return; // a dive into the void or off a cliff: nothing to break
 		}
+		anim(p, ANIM_GROUND);
 		Vec3 at = p.position();
 		for (LivingEntity e : around(p, at, SaiyanKitConfig.BREAKER_RADIUS)) {
 			if (strike(p, e, at, damage(p, SaiyanKitConfig.BREAKER), 0.5, SaiyanKitConfig.BREAKER_LIFT, true)) {

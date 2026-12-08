@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.projecthero.mod.saiyan.Saiyan;
-import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.SaiyanSounds;
 
 import net.minecraft.client.Minecraft;
@@ -45,12 +44,12 @@ public final class SaiyanLoopSounds {
 		CHARGE_TICKS.clear();
 	}
 
-	/** The aura hum: red under Kaioken, gold in Super Saiyan, none in a plain Base. */
+	/** The aura hum: red under Kaioken, gold in the other forms, none in a plain Base or as an ape. */
 	static SoundEvent auraOf(Player p) {
 		if (Saiyan.kaioken(p)) {
 			return SaiyanSounds.AURA_LOOP_RED;
 		}
-		return Saiyan.form(p) != SaiyanForm.BASE ? SaiyanSounds.AURA_LOOP_GOLD : null; // (Ultra Instinct shares the hum)
+		return Saiyan.transformed(p) && !Saiyan.form(p).ape() ? SaiyanSounds.AURA_LOOP_GOLD : null; // (Ultra Instinct shares the hum)
 	}
 
 	public static void tick(Minecraft mc) {

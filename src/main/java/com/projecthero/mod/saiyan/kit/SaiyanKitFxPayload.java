@@ -38,7 +38,7 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int CRATER = 11;
 	/** The Solar Flare's flash at {@code a}, reaching {@code f}. */
 	public static final int FLASH = 12;
-	/** A form begins: a ground shockwave of radius {@code f} from {@code a}. */
+	/** A form begins: a ground shockwave of radius {@code f} from {@code a}, and the pose ({@code extra} 1 = Ultra Instinct's). */
 	public static final int SHOCKWAVE = 14;
 	/** Super Saiyan 2's lightning, from {@code a} to {@code b}. */
 	public static final int LIGHTNING = 15;

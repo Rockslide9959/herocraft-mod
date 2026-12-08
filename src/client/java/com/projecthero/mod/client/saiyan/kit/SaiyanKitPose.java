@@ -11,7 +11,6 @@ import com.mojang.math.Axis;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.client.quirk.QuirkKeyframes;
 import com.projecthero.mod.client.saiyan.SaiyanFx;
-import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
 import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
 import com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb;
@@ -24,13 +23,13 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.17.3 Saiyan revamp: the move kit's body poses.
+ * The Saiyan's body poses: the move kit's, the Ki charge and the transformations.
  * <ul>
  *   <li><b>Third person</b> ({@code mixin.SaiyanKitPoseMixin}): keyframe tables in {@link QuirkKeyframes}' 16-column format
  *       (radians; an arm X of {@link QuirkKeyframes#AIM} points the arm along the look). Written for a right-handed Saiyan
  *       and mirrored for a left-handed one.</li>
- *   <li><b>Whole-body turns</b> ({@code mixin.SaiyanKitSpinMixin}): the spinning finisher, the back flip of the Rising Dragon
- *       Kick, the forward lean of a dash or a rush.</li>
+ *   <li><b>Whole-body turns</b> ({@code mixin.SaiyanKitSpinMixin}): the spinning finisher, the back flip of Meteor
+ *       Strike, the forward lean of a dash or a rush.</li>
  *   <li><b>First person</b> ({@code mixin.SaiyanKitFirstPersonMixin}): {@link QuirkFirstPersonPose}'s 13-column arm clips
  *       (degrees and blocks). v0.17.4: reworked with weight -- every strike winds up, snaps past its target, settles and
  *       recoils, with the other fist up in a guard that pulls back against it; the Kamehameha gathers, locks into the cupped
@@ -52,6 +51,11 @@ public final class SaiyanKitPose {
 	private static final float[] GUARD_M_UP = { -12, 10, 16, 0.03f, 0.03f, 0f }, GUARD_O_UP = { -14, 12, 16, 0.03f, 0.04f, 0f };
 	private static final float[] COUNTER_M = { -6, 6, 10, -0.02f, -0.02f, 0.07f }, COUNTER_O = { -6, 6, 10, -0.02f, -0.02f, 0.07f };
 	private static final float[] COUNTER_M2 = { -8, 8, 12, -0.01f, -0.01f, 0.05f }, COUNTER_O2 = { -8, 8, 12, -0.01f, -0.01f, 0.05f };
+
+	/** The Afterimage sidestep's lean, in ticks. */
+	private static final int DASH = 5;
+	/** Client-only poses, started by a form's shockwave: the roar of a transformation, and Ultra Instinct's calm one. */
+	static final int ANIM_TRANSFORM = 100, ANIM_TRANSFORM_ULTRA = 101;
 
 	private static final Map<Integer, float[][]> TP = new HashMap<>();
 	private static final Map<Integer, float[][]> FP = new HashMap<>();
@@ -88,20 +92,13 @@ public final class SaiyanKitPose {
 				f(6, -0.3f, 0, 1.1f, -0.6f, 0, -0.9f, -0.3f, 0, -1.6f, 0, 0.35f, 0.15f, 0, -0.1f, 0),
 				f(9, -0.3f, 0, 1.1f, -0.6f, 0, -0.9f, -0.3f, 0, -1.6f, 0, 0.35f, 0.15f, 0, -0.1f, 0),
 				f(12, GRX, GRY, 0, GLX, GLY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
-		// Rising Dragon Kick: a back flip (spin mixin) with the right leg driving straight up
+		// Meteor Strike's first kick: a back flip (spin mixin) with the right leg driving straight up
 		TP.put(SaiyanKit.ANIM_FLIP_KICK, new float[][] {
 				f(0, -0.4f, 0, 0.3f, -0.4f, 0, -0.3f, 0.2f, 0, 0.3f, 0, 0, 0.3f, 0, 0, 0),
 				f(2, 0.5f, 0, 0.6f, 0.5f, 0, -0.6f, -0.2f, 0, -2.7f, 0, 0.1f, -0.5f, 0, 0, 0),
 				f(7, 0.6f, 0, 0.7f, 0.6f, 0, -0.7f, -0.2f, 0, -2.6f, 0, 0.1f, -0.9f, 0, 0, 0),
 				f(10, -0.5f, 0, 0.5f, -0.5f, 0, -0.5f, 0, 0, -0.6f, 0, 0, -0.4f, 0, 0, 0) });
 		TP.put(SaiyanKit.ANIM_WHIFF_KICK, TP.get(SaiyanKit.ANIM_FLIP_KICK));
-		// the axe kick: the heel high over the head, then down
-		TP.put(SaiyanKit.ANIM_AXE_KICK, new float[][] {
-				f(0, -0.5f, 0, 0.5f, -0.5f, 0, -0.5f, -0.1f, 0, -0.6f, 0, 0, -0.4f, 0, 0, 0),
-				f(2.5f, -0.3f, 0, 0.9f, -0.3f, 0, -0.9f, -0.35f, 0, -2.9f, 0, 0.05f, 0.1f, 0, 0, 0),
-				f(3.5f, -0.3f, 0, 0.9f, -0.3f, 0, -0.9f, 0.3f, 0, -0.5f, 0, 0.05f, 0.2f, 0, 0, 0.2f),
-				f(8, -0.6f, 0, 0.5f, -0.6f, 0, -0.5f, 0.2f, 0, -0.4f, 0, 0, 0.1f, 0, 0, 0.1f),
-				f(11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
 		TP.put(SaiyanKit.ANIM_BLAST_R, new float[][] {
 				f(0, -1.2f, -0.2f, 0, -1.1f, 0.3f, 0, 0.05f, 0.1f, 0, 0, 0, 0, 0, 0, 0),
 				f(1, AIM, -0.1f, 0, -1.1f, 0.4f, 0, 0.08f, 0.35f, 0, 0, 0, 0, 0, 0, 0),
@@ -116,25 +113,25 @@ public final class SaiyanKitPose {
 		TP.put(SaiyanKit.ANIM_KAME_FIRE, new float[][] {
 				f(0, AIM, -0.28f, 0, AIM, 0.28f, 0, 0.1f, 0, -0.15f, 0, 0.3f, 0.25f, 0, -0.3f, 0),
 				f(SaiyanKitConfig.BEAM_FIRE_TICKS + 4, AIM, -0.28f, 0, AIM, 0.28f, 0, 0.1f, 0, -0.15f, 0, 0.3f, 0.25f, 0, -0.3f, 0) });
-		// Meteor Smash: both fists high over the head, then the hammer down
+		// Meteor Strike: both fists high over the head, then the hammer down
 		TP.put(SaiyanKit.ANIM_SMASH, new float[][] {
 				f(0, -2.9f, -0.35f, 0, -2.9f, 0.35f, 0, -0.2f, 0, -0.3f, 0, 0, 0.2f, 0, 0, -0.2f),
 				f(4.2f, -3.05f, -0.4f, 0, -3.05f, 0.4f, 0, -0.3f, 0, -0.4f, 0, 0, 0.3f, 0, 0, -0.2f),
 				f(5.5f, -0.5f, -0.35f, 0, -0.5f, 0.35f, 0, 0.55f, 0, -0.6f, 0, 0, 0.1f, 0, 0, 0.3f),
 				f(9, -0.6f, -0.3f, 0, -0.6f, 0.3f, 0, 0.45f, 0, -0.5f, 0, 0, 0.1f, 0, 0, 0.3f),
 				f(13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
-		// Ki Dash: arms swept back, legs trailing (the lean is the spin mixin's)
+		// Afterimage: arms swept back, legs trailing (the lean is the spin mixin's)
 		TP.put(SaiyanKit.ANIM_DASH, new float[][] {
 				f(0, 0.6f, 0, 0.25f, 0.6f, 0, -0.25f, 0, 0, 0.3f, 0, 0, 0.5f, 0, 0, -0.3f),
-				f(SaiyanKitConfig.DASH_TICKS + 2, 0.7f, 0, 0.3f, 0.7f, 0, -0.3f, 0, 0, 0.35f, 0, 0, 0.6f, 0, 0, -0.35f),
-				f(SaiyanKitConfig.DASH_TICKS + 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+				f(DASH + 2, 0.7f, 0, 0.3f, 0.7f, 0, -0.3f, 0, 0, 0.35f, 0, 0, 0.6f, 0, 0, -0.35f),
+				f(DASH + 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
 		TP.put(SaiyanKit.ANIM_RUSH_FINISH, new float[][] {
 				f(0, -1.4f, -0.2f, 0, -1.2f, 0.4f, 0, 0.2f, 0, 0, 0, 0, 0, 0, 0, 0),
 				f(1.5f, AIM, 0, 0, 0.5f, 0.2f, -0.3f, 0.15f, 0.45f, 0.2f, 0, 0, -0.3f, 0, 0, 0),
 				f(5, AIM, 0, 0, 0.5f, 0.2f, -0.3f, 0.15f, 0.45f, 0.2f, 0, 0, -0.3f, 0, 0, 0),
 				f(9, GRX, GRY, 0, GLX, GLY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
-		// Explosive Wave: crossed arms and a crouch, then flung wide, chest out, head back
-		TP.put(SaiyanKit.ANIM_WAVE, new float[][] {
+		// Kiai Burst: crossed arms and a crouch, then flung wide, chest out, head back
+		TP.put(SaiyanKit.ANIM_KIAI, new float[][] {
 				fc(0, -1.2f, 0.7f, 0, -1.2f, -0.7f, 0, 0.35f, 0, -0.3f, 0, 0.2f, -0.3f, 0, -0.2f, 0.25f, 0.6f),
 				fc(2, -1.3f, 0.8f, 0, -1.3f, -0.8f, 0, 0.4f, 0, -0.35f, 0, 0.25f, -0.35f, 0, -0.25f, 0.3f, 0.7f),
 				fc(3.5f, -0.4f, 0, 1.6f, -0.4f, 0, -1.6f, -0.25f, 0, 0, 0, 0.35f, 0, 0, -0.35f, -0.35f, 0f),
@@ -146,6 +143,81 @@ public final class SaiyanKitPose {
 				f(2, -2.55f, -0.75f, 0.2f, -2.55f, 0.75f, -0.2f, -0.15f, 0, 0.1f, 0, 0.25f, 0.1f, 0, -0.25f, -0.2f),
 				f(9, -2.55f, -0.75f, 0.2f, -2.55f, 0.75f, -0.2f, -0.15f, 0, 0.1f, 0, 0.25f, 0.1f, 0, -0.25f, -0.2f),
 				f(13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// ---- v0.18.2
+		// Saiyan Rush's dash: the right fist drawn right back, the left out in front, legs trailing (the lean is the spin mixin's)
+		TP.put(SaiyanKit.ANIM_RUSH, new float[][] {
+				f(0, 0.5f, 0.2f, 0.3f, -1.2f, 0.3f, 0, 0.05f, -0.2f, 0.2f, 0, 0, 0.4f, 0, 0, -0.2f),
+				f(1.5f, 0.95f, 0.35f, 0.35f, -1.5f, 0.45f, 0, 0.1f, -0.55f, -0.5f, 0, 0, 0.75f, 0, 0.05f, -0.45f),
+				f(5, 1.0f, 0.35f, 0.35f, -1.5f, 0.45f, 0, 0.1f, -0.6f, -0.55f, 0, 0, 0.8f, 0, 0.05f, -0.45f),
+				f(9, GRX, GRY, 0, GLX, GLY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// Super Saiyan 4's claws: the hand comes from high outside and rakes down across the body
+		TP.put(SaiyanKit.ANIM_CLAW_R, new float[][] {
+				fc(0, -2.3f, 0.3f, 0.75f, -0.7f, 0.2f, -0.35f, 0.1f, 0.5f, -0.35f, 0, 0.2f, 0.35f, 0, -0.2f, -0.1f, 0.35f),
+				fc(1.2f, -1.45f, -0.45f, 0, -0.5f, 0.1f, -0.5f, 0.28f, -0.2f, -0.45f, 0, 0.2f, 0.4f, 0, -0.2f, -0.2f, 0.4f),
+				fc(2.4f, -0.45f, -0.85f, -0.1f, -0.4f, 0, -0.6f, 0.4f, -0.6f, -0.45f, 0, 0.2f, 0.4f, 0, -0.2f, -0.3f, 0.45f),
+				fc(7, -0.7f, -0.3f, 0.3f, -0.7f, 0.3f, -0.3f, 0.2f, 0, -0.3f, 0, 0.2f, 0.3f, 0, -0.2f, -0.1f, 0.3f) });
+		TP.put(SaiyanKit.ANIM_CLAW_L, new float[][] {
+				fc(0, -0.7f, -0.2f, 0.35f, -2.3f, -0.3f, -0.75f, 0.1f, -0.5f, 0.35f, 0, 0.2f, -0.35f, 0, -0.2f, -0.1f, 0.35f),
+				fc(1.2f, -0.5f, -0.1f, 0.5f, -1.45f, 0.45f, 0, 0.28f, 0.2f, 0.4f, 0, 0.2f, -0.45f, 0, -0.2f, -0.2f, 0.4f),
+				fc(2.4f, -0.4f, 0, 0.6f, -0.45f, 0.85f, 0.1f, 0.4f, 0.6f, 0.4f, 0, 0.2f, -0.45f, 0, -0.2f, -0.3f, 0.45f),
+				fc(7, -0.7f, -0.3f, 0.3f, -0.7f, 0.3f, -0.3f, 0.2f, 0, 0.3f, 0, 0.2f, -0.3f, 0, -0.2f, -0.1f, 0.3f) });
+		// both hands from wide overhead, crossing low in an X
+		TP.put(SaiyanKit.ANIM_CLAW_FINISH, new float[][] {
+				fc(0, -2.5f, 0.2f, 0.9f, -2.5f, -0.2f, -0.9f, -0.2f, 0, -0.5f, 0, 0.25f, 0.45f, 0, -0.25f, -0.2f, 0.1f),
+				fc(1.6f, -2.6f, 0.2f, 1.0f, -2.6f, -0.2f, -1.0f, -0.28f, 0, -0.55f, 0, 0.25f, 0.5f, 0, -0.25f, -0.25f, 0f),
+				fc(2.8f, -1.2f, -0.55f, 0, -1.2f, 0.55f, 0, 0.35f, 0, -0.65f, 0, 0.25f, 0.55f, 0, -0.25f, -0.15f, 0.4f),
+				fc(4, -0.45f, -0.75f, 0, -0.45f, 0.75f, 0, 0.5f, 0, -0.65f, 0, 0.25f, 0.55f, 0, -0.25f, -0.35f, 0.5f),
+				fc(8, -0.4f, -0.5f, 0.2f, -0.4f, 0.5f, -0.2f, 0.45f, 0, -0.6f, 0, 0.25f, 0.5f, 0, -0.25f, -0.3f, 0.45f),
+				fc(12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0f) });
+		// Instant Transmission: two fingers to the forehead, held a moment after arriving
+		TP.put(SaiyanKit.ANIM_BLINK, new float[][] {
+				f(0, -1.6f, -0.3f, 0, -0.1f, 0, -0.1f, 0, 0, 0, 0, 0.05f, 0, 0, -0.05f, 0.05f),
+				f(1.5f, -2.25f, -0.62f, 0, 0.1f, 0, -0.15f, 0, 0.12f, 0, 0, 0.08f, 0, 0, -0.08f, 0.12f),
+				f(8, -2.25f, -0.62f, 0, 0.1f, 0, -0.15f, 0, 0.12f, 0, 0, 0.08f, 0, 0, -0.08f, 0.12f),
+				f(13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// Earth Breaker: off the ground with the knees up and the fist climbing, the dive (held until he lands), the fist in the floor
+		TP.put(SaiyanKit.ANIM_LEAP, new float[][] {
+				f(0, 0.4f, 0, 0.3f, 0.4f, 0, -0.3f, 0.35f, 0, -0.6f, 0, 0.1f, -0.5f, 0, -0.1f, -0.2f),
+				f(2.5f, -2.4f, 0, 0.25f, -0.6f, 0, -0.6f, -0.1f, 0.1f, 0.25f, 0, 0.05f, 0.4f, 0, -0.05f, 0.1f),
+				f(7, -3.0f, 0.2f, 0.35f, -1.1f, 0.2f, -0.5f, -0.3f, 0.35f, -1.1f, 0, 0.15f, -0.5f, 0, -0.1f, 0.35f),
+				f(12, -3.0f, 0.2f, 0.35f, -1.1f, 0.2f, -0.5f, -0.3f, 0.35f, -1.1f, 0, 0.15f, -0.5f, 0, -0.1f, 0.35f) });
+		TP.put(SaiyanKit.ANIM_BREAKER, new float[][] {
+				f(0, -3.0f, 0.2f, 0.35f, -1.1f, 0.2f, -0.5f, -0.3f, 0.35f, -1.1f, 0, 0.15f, -0.5f, 0, -0.1f, 0.2f),
+				f(2, -3.3f, 0.15f, 0.3f, -1.7f, 0.15f, -0.1f, -0.1f, 0.5f, -0.5f, 0, 0.1f, 0.35f, 0, -0.1f, -0.4f),
+				f(SaiyanKitConfig.BREAKER_MAX + 4, -3.3f, 0.15f, 0.3f, -1.7f, 0.15f, -0.1f, -0.1f, 0.5f, -0.5f, 0, 0.1f, 0.35f, 0, -0.1f, -0.4f) });
+		TP.put(SaiyanKit.ANIM_GROUND, new float[][] {
+				fc(0, -1.1f, -0.1f, 0, 0.7f, 0, -0.7f, 0.85f, -0.25f, -1.5f, 0, 0.2f, 0.65f, 0, -0.1f, -0.1f, 1f),
+				fc(1.5f, -0.75f, -0.1f, 0, 0.9f, 0, -0.8f, 1.0f, -0.35f, -1.55f, 0, 0.2f, 0.75f, 0, -0.1f, -0.1f, 1f),
+				fc(9, -0.75f, -0.1f, 0, 0.85f, 0, -0.75f, 0.95f, -0.3f, -1.5f, 0, 0.2f, 0.7f, 0, -0.1f, -0.35f, 1f),
+				fc(15, 0, 0, 0.1f, 0, 0, -0.1f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0f) });
+		// Super Saiyan 3's Dragon Fist: coiled low, the fist right back, then a rising straight with the whole body behind it
+		TP.put(SaiyanKit.ANIM_DRAGON_FIST, new float[][] {
+				fc(0, 0.4f, 0.1f, 0.25f, -1.1f, 0.5f, 0, 0.25f, -0.3f, -0.4f, 0, 0.2f, 0.4f, 0, -0.2f, 0, 0.4f),
+				fc(2.5f, 1.05f, 0.4f, 0.4f, -1.35f, 0.6f, 0, 0.4f, -0.75f, -0.7f, 0, 0.25f, 0.6f, 0, -0.25f, -0.1f, 0.8f),
+				fc(4.2f, 1.15f, 0.4f, 0.45f, -1.4f, 0.65f, 0, 0.42f, -0.85f, -0.75f, 0, 0.25f, 0.65f, 0, -0.25f, -0.1f, 0.9f),
+				fc(5.4f, AIM, 0, 0, 0.8f, 0.1f, -0.45f, 0.05f, 0.65f, -0.45f, 0, 0.1f, 0.6f, 0, -0.1f, 0, 0f),
+				fc(15, AIM, 0, 0, 0.75f, 0.1f, -0.4f, 0.05f, 0.6f, -0.4f, 0, 0.1f, 0.55f, 0, -0.1f, 0, 0f),
+				fc(21, GRX, GRY, 0, GLX, GLY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0f) });
+		// Ultra Instinct's answer to a dodged blow: a loose, upright snap of the back hand
+		TP.put(SaiyanKit.ANIM_COUNTER, new float[][] {
+				f(0, -0.5f, -0.5f, 0, 0, 0, -0.1f, -0.08f, -0.35f, 0.05f, 0, 0.06f, -0.1f, 0, -0.06f, 0),
+				f(1.2f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.45f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
+				f(3.5f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.4f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
+				f(8, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// a transformation: curled in on himself, shaking, then thrown open with a roar
+		TP.put(ANIM_TRANSFORM, new float[][] {
+				fc(0, -0.9f, -0.2f, 0.3f, -0.9f, 0.2f, -0.3f, 0.25f, 0, -0.2f, 0, 0.2f, -0.2f, 0, -0.2f, 0.2f, 0.4f),
+				fc(4.5f, -1.15f, -0.45f, 0.35f, -1.15f, 0.45f, -0.35f, 0.5f, 0, -0.35f, 0, 0.28f, -0.35f, 0, -0.28f, 0.4f, 0.9f),
+				fc(6, 0.35f, 0, 0.95f, 0.35f, 0, -0.95f, -0.3f, 0, 0, 0, 0.32f, 0, 0, -0.32f, -0.65f, 0f),
+				fc(18, 0.3f, 0, 0.85f, 0.3f, 0, -0.85f, -0.25f, 0, 0, 0, 0.3f, 0, 0, -0.3f, -0.55f, 0f),
+				fc(28, 0, 0, 0.1f, 0, 0, -0.1f, 0, 0, 0, 0, 0.05f, 0, 0, -0.05f, 0, 0f) });
+		// Ultra Instinct: no roar. The head bows, the arms drift open, the eyes come up
+		TP.put(ANIM_TRANSFORM_ULTRA, new float[][] {
+				f(0, 0, 0, 0.1f, 0, 0, -0.1f, 0.05f, 0, 0, 0, 0.03f, 0, 0, -0.03f, 0.3f),
+				f(7, -0.1f, 0, 0.2f, -0.1f, 0, -0.2f, 0.12f, 0, 0, 0, 0.05f, 0, 0, -0.05f, 0.55f),
+				f(16, -0.25f, 0, 0.6f, -0.25f, 0, -0.6f, -0.06f, 0, 0.02f, 0, 0.08f, -0.02f, 0, -0.08f, -0.1f),
+				f(24, -0.15f, 0, 0.4f, -0.15f, 0, -0.4f, -0.03f, 0, 0, 0, 0.06f, 0, 0, -0.06f, 0),
+				f(32, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
 
 		// ---- first person (v0.17.4 rework): {tick, main pitch yaw roll x y z, off pitch yaw roll x y z}. Every strike has a
 		// wind-up (the fist chambers back), a snap past the target, a settle and a recoil before it eases home; the other fist
@@ -174,13 +246,10 @@ public final class SaiyanKitPose {
 				fpf(7, 22, -12, 0, -0.05f, -0.2f, 0.04f, 22, -12, 0, -0.05f, -0.2f, 0.04f), fr(10, REST, HIDE) };
 		fp(SaiyanKit.ANIM_FLIP_KICK, true, flip);
 		fp(SaiyanKit.ANIM_WHIFF_KICK, true, flip);
-		fp(SaiyanKit.ANIM_AXE_KICK, true, fr(0, GUARD_M, GUARD_O), fpf(2.5f, -25, -30, -25, -0.2f, 0.12f, 0.02f, -25, -30, -25, -0.2f, 0.12f, 0.02f),
-				fpf(3.5f, 32, -10, 0, -0.04f, -0.24f, 0.04f, 32, -10, 0, -0.04f, -0.24f, 0.04f),
-				fpf(5, 26, -10, 0, -0.04f, -0.2f, 0.03f, 26, -10, 0, -0.04f, -0.2f, 0.03f), fr(11, REST, HIDE));
-		// Ki Dash: both arms swept back and down out of the way
+		// Afterimage: both arms swept back and down out of the way
 		fp(SaiyanKit.ANIM_DASH, true, fr(0, REST, HIDE), fpf(2, 35, -14, -6, -0.08f, -0.34f, 0.1f, 35, -14, -6, -0.08f, -0.34f, 0.1f),
-				fpf(SaiyanKitConfig.DASH_TICKS + 2, 38, -16, -6, -0.08f, -0.36f, 0.1f, 38, -16, -6, -0.08f, -0.36f, 0.1f),
-				fr(SaiyanKitConfig.DASH_TICKS + 6, REST, HIDE));
+				fpf(DASH + 2, 38, -16, -6, -0.08f, -0.36f, 0.1f, 38, -16, -6, -0.08f, -0.36f, 0.1f),
+				fr(DASH + 6, REST, HIDE));
 		// Ki blasts: a palm thrust (heel of the hand first, palm turned out), a recoil that kicks the palm up, a settle
 		fp(SaiyanKit.ANIM_BLAST_R, true, fr(0, REST, GUARD_O), fr(0.8f, 10, -4, 4, -0.04f, -0.05f, 0.08f, GUARD_O_UP),
 				fr(2, -10, 17, -28, 0.17f, 0.09f, -0.36f, COUNTER_O), fr(2.8f, 4, 14, -24, 0.15f, 0.14f, -0.26f, COUNTER_O2),
@@ -188,19 +257,19 @@ public final class SaiyanKitPose {
 		fp(SaiyanKit.ANIM_BLAST_L, true, fr(0, GUARD_M, GUARD_O), frO(0.8f, GUARD_M_UP, 10, -4, 4, -0.04f, -0.05f, 0.08f),
 				frO(2, COUNTER_M, -10, 17, -28, 0.17f, 0.09f, -0.36f), frO(2.8f, COUNTER_M2, 4, 14, -24, 0.15f, 0.14f, -0.26f),
 				frO(4, GUARD_M, -6, 15, -22, 0.15f, 0.09f, -0.31f), fr(6, GUARD_M, GUARD_O));
-		// Meteor Smash: both fists climb overhead, hang at the top (anticipation), then hammer down past the target and bounce
+		// Meteor Strike: both fists climb overhead, hang at the top (anticipation), then hammer down past the target and bounce
 		fp(SaiyanKit.ANIM_SMASH, true, fpf(0, -60, 18, 0, 0.12f, 0.45f, 0.08f, -60, 18, 0, 0.12f, 0.45f, 0.08f),
 				fpf(3, -78, 22, 6, 0.15f, 0.62f, 0.08f, -78, 22, 6, 0.15f, 0.62f, 0.08f),
 				fpf(4.4f, -80, 22, 8, 0.15f, 0.64f, 0.08f, -80, 22, 8, 0.15f, 0.64f, 0.08f),
 				fpf(5.4f, 18, 26, 0, 0.25f, -0.14f, -0.22f, 18, 26, 0, 0.25f, -0.14f, -0.22f),
 				fpf(6.6f, 8, 25, 0, 0.24f, -0.06f, -0.2f, 8, 25, 0, 0.24f, -0.06f, -0.2f),
 				fpf(9, 12, 22, 0, 0.2f, -0.1f, -0.12f, 12, 22, 0, 0.2f, -0.1f, -0.12f), fr(13, REST, HIDE));
-		// Dragon Rush's last blow: a huge chamber, an overshooting straight, a long recoil
+		// Saiyan Rush's last blow: a huge chamber, an overshooting straight, a long recoil
 		fp(SaiyanKit.ANIM_RUSH_FINISH, true, fr(0, REST, GUARD_O), fr(1, 14, -8, 8, -0.06f, -0.08f, 0.1f, GUARD_O_UP),
 				fr(2.2f, -10, 18, -18, 0.18f, 0.12f, -0.5f, COUNTER_O), fr(3.5f, -8, 16, -14, 0.16f, 0.1f, -0.44f, COUNTER_O2),
 				fr(6, 5, 4, 0, 0.03f, -0.05f, -0.06f, GUARD_O), fr(9, REST, GUARD_O));
-		// Explosive Wave: arms cross tight at the chest (trembling: firstPerson adds it), then fling wide past the edges, settle
-		fp(SaiyanKit.ANIM_WAVE, true, fr(0, REST, HIDE), fpf(2, -28, 38, 20, 0.26f, 0.1f, -0.04f, -28, 38, 20, 0.26f, 0.1f, -0.04f),
+		// Kiai Burst: arms cross tight at the chest (trembling: firstPerson adds it), then fling wide past the edges, settle
+		fp(SaiyanKit.ANIM_KIAI, true, fr(0, REST, HIDE), fpf(2, -28, 38, 20, 0.26f, 0.1f, -0.04f, -28, 38, 20, 0.26f, 0.1f, -0.04f),
 				fpf(3.5f, -14, -40, 34, -0.27f, 0.06f, 0f, -14, -40, 34, -0.27f, 0.06f, 0f),
 				fpf(5, -10, -33, 28, -0.23f, 0.05f, 0f, -10, -33, 28, -0.23f, 0.05f, 0f),
 				fpf(9, -8, -30, 25, -0.22f, 0.04f, 0f, -8, -30, 25, -0.22f, 0.04f, 0f), fr(13, REST, HIDE));
@@ -209,6 +278,38 @@ public final class SaiyanKitPose {
 				fpf(2.2f, -54, 20, 4, 0.13f, 0.45f, 0.04f, -54, 20, 4, 0.13f, 0.45f, 0.04f),
 				fpf(3, -50, 18, 0, 0.12f, 0.42f, 0.05f, -50, 18, 0, 0.12f, 0.42f, 0.05f),
 				fpf(9, -50, 18, 0, 0.12f, 0.42f, 0.05f, -50, 18, 0, 0.12f, 0.42f, 0.05f), fr(13, REST, HIDE));
+		// ---- v0.18.2
+		// Saiyan Rush's dash: the off hand reaches for them, the fist cocked back out of sight
+		fp(SaiyanKit.ANIM_RUSH, true, fr(0, REST, GUARD_O), fpf(1.5f, 18, -10, 10, -0.08f, -0.12f, 0.1f, -10, 15, -14, 0.1f, 0.04f, -0.2f),
+				fpf(5, 20, -12, 12, -0.08f, -0.14f, 0.1f, -9, 14, -12, 0.1f, 0.03f, -0.24f), fr(9, REST, GUARD_O));
+		// claws: the hand comes in from the top corner and rakes across to the other side
+		fp(SaiyanKit.ANIM_CLAW_R, true, fr(0, -44, -14, 24, -0.12f, 0.34f, 0.02f, GUARD_O), fr(1.2f, -8, 22, -20, 0.2f, 0.1f, -0.34f, COUNTER_O),
+				fr(2.4f, 24, 34, -40, 0.42f, -0.14f, -0.22f, COUNTER_O2), fr(7, REST, GUARD_O));
+		fp(SaiyanKit.ANIM_CLAW_L, true, frO(0, GUARD_M, -44, -14, 24, -0.12f, 0.34f, 0.02f), frO(1.2f, COUNTER_M, -8, 22, -20, 0.2f, 0.1f, -0.34f),
+				frO(2.4f, COUNTER_M2, 24, 34, -40, 0.42f, -0.14f, -0.22f), fr(7, GUARD_M, GUARD_O));
+		fp(SaiyanKit.ANIM_CLAW_FINISH, true, fpf(0, -44, -20, 24, -0.16f, 0.34f, 0.04f, -44, -20, 24, -0.16f, 0.34f, 0.04f),
+				fpf(1.6f, -52, -24, 28, -0.18f, 0.4f, 0.05f, -52, -24, 28, -0.18f, 0.4f, 0.05f),
+				fpf(2.8f, -6, 24, -22, 0.24f, 0.08f, -0.36f, -6, 24, -22, 0.24f, 0.08f, -0.36f),
+				fpf(4, 26, 34, -38, 0.42f, -0.16f, -0.22f, 26, 34, -38, 0.42f, -0.16f, -0.22f),
+				fpf(8, 22, 28, -30, 0.34f, -0.18f, -0.14f, 22, 28, -30, 0.34f, -0.18f, -0.14f), fr(12, REST, HIDE));
+		// Instant Transmission: the hand comes up to the brow at the screen's edge
+		fp(SaiyanKit.ANIM_BLINK, false, fr(0, REST, HIDE), fr(1.8f, -46, 24, 10, 0.08f, 0.36f, 0.06f, HIDE), fr(8, -44, 23, 9, 0.08f, 0.35f, 0.06f, HIDE),
+				fr(13, REST, HIDE));
+		fp(SaiyanKit.ANIM_LEAP, true, fpf(0, 30, -10, 0, -0.05f, -0.24f, 0.04f, 30, -10, 0, -0.05f, -0.24f, 0.04f),
+				fpf(3, -60, 8, 4, 0.06f, 0.46f, 0.06f, -14, 12, 14, 0.02f, 0.04f, 0f), fpf(12, -66, 8, 6, 0.06f, 0.5f, 0.08f, -12, 14, 12, 0.04f, 0.03f, -0.04f));
+		fp(SaiyanKit.ANIM_BREAKER, true, fpf(0, -66, 8, 6, 0.06f, 0.5f, 0.08f, -12, 14, 12, 0.04f, 0.03f, -0.04f),
+				fpf(2, -56, 6, 4, 0.04f, 0.4f, 0.1f, 2, 16, -10, 0.14f, 0.02f, -0.3f),
+				fpf(SaiyanKitConfig.BREAKER_MAX + 4, -56, 6, 4, 0.04f, 0.4f, 0.1f, 2, 16, -10, 0.14f, 0.02f, -0.3f));
+		fp(SaiyanKit.ANIM_GROUND, true, fpf(0, 10, 20, 0, 0.2f, -0.02f, -0.3f, 24, -20, 14, -0.12f, -0.16f, 0.04f),
+				fpf(1.2f, 36, 24, 0, 0.26f, -0.34f, -0.3f, 28, -26, 18, -0.16f, -0.18f, 0.05f),
+				fpf(2.4f, 30, 23, 0, 0.25f, -0.28f, -0.28f, 24, -22, 16, -0.14f, -0.15f, 0.04f),
+				fpf(9, 32, 22, 0, 0.24f, -0.3f, -0.26f, 22, -18, 14, -0.1f, -0.14f, 0.03f), fr(15, REST, HIDE));
+		fp(SaiyanKit.ANIM_DRAGON_FIST, true, fr(0, REST, GUARD_O), fpf(2.5f, 22, -14, 14, -0.1f, -0.16f, 0.1f, -12, 16, 10, 0.06f, 0.04f, -0.12f),
+				fpf(4.4f, 26, -16, 16, -0.12f, -0.2f, 0.1f, -14, 18, 10, 0.08f, 0.05f, -0.16f),
+				fr(5.6f, -12, 19, -20, 0.2f, 0.14f, -0.54f, COUNTER_O), fr(7.5f, -9, 17, -16, 0.18f, 0.11f, -0.46f, COUNTER_O2),
+				fr(15, -8, 16, -15, 0.17f, 0.1f, -0.44f, COUNTER_O2), fr(21, REST, GUARD_O));
+		fp(SaiyanKit.ANIM_COUNTER, false, fr(0, 8, 30, -10, 0.2f, -0.06f, -0.04f, HIDE), fr(1.2f, -12, 10, -34, 0.1f, 0.1f, -0.44f, HIDE),
+				fr(3, -8, 8, -28, 0.08f, 0.07f, -0.36f, HIDE), fr(8, REST, HIDE));
 	}
 
 	/** A frame from two 6-value arm poses. */
@@ -266,17 +367,14 @@ public final class SaiyanKitPose {
 			return;
 		}
 		float[] a = SaiyanKitClient.anim(player, partial);
-		if (a == null) {
+		if (a == null || done((int) a[0], a[1])) {
+			powerUpStance(player, model, t, partial, left);
 			return;
 		}
 		int id = (int) a[0];
 		float age = a[1];
-		if (id == SaiyanKit.ANIM_RUSH) {
-			rushPunches(model, age, aimX, left);
-			return;
-		}
-		if (id == SaiyanKit.ANIM_RAIN) {
-			rainPose(model, age, left);
+		if (id == SaiyanKit.ANIM_FLURRY) {
+			flurry(model, age, aimX, left);
 			return;
 		}
 		float[][] frames = TP.get(id);
@@ -287,7 +385,34 @@ public final class SaiyanKitPose {
 		if (p == null) {
 			return;
 		}
+		if (id == ANIM_TRANSFORM) {
+			// shaking while curled in, and again, harder, through the roar
+			float sh = age < 5.5f ? 0.05f * smooth01(age / 3f) : 0.04f * Mth.clamp((20f - age) / 8f, 0f, 1f);
+			p[1] += sh * Mth.sin(t * 5.1f);
+			p[4] += sh * Mth.sin(t * 5.7f + 1f);
+			p[15] += sh * 0.6f * Mth.sin(t * 6.3f);
+		}
 		put(model, p, QuirkKeyframes.weight(age, QuirkKeyframes.length(frames)), left);
+	}
+
+	/** The pose has run out (its map entry stays a while longer). */
+	private static boolean done(int id, float age) {
+		float[][] frames = TP.get(id);
+		return id != SaiyanKit.ANIM_FLURRY && (frames == null || age > QuirkKeyframes.length(frames)) || id == SaiyanKit.ANIM_FLURRY && age > FLURRY + 2;
+	}
+
+	/** Charging Ki (V), for every viewer: feet planted wide, knees bent, fists clenched low, straining, the head thrown back on each surge. */
+	private static void powerUpStance(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
+		float k = SaiyanKitClient.chargeStance(player, partial);
+		if (k <= 0.01f) {
+			return;
+		}
+		float surge = (float) Math.pow(Math.max(0f, Mth.sin(t * 0.21f)), 8f);
+		float sh = (0.018f + 0.03f * surge) * Mth.sin(t * 4.3f), sh2 = (0.018f + 0.03f * surge) * Mth.sin(t * 4.7f + 2f);
+		float out = 0.5f + 0.18f * surge;
+		float[] p = fc(0, -0.5f + sh, -0.25f, out, -0.5f + sh2, 0.25f, -out, 0.16f - 0.24f * surge, sh * 0.5f, -0.22f, 0, 0.3f, -0.22f, 0, -0.3f,
+				0.18f - 0.6f * surge, player.onGround() ? 0.55f - 0.3f * surge : 0f);
+		put(model, p, k, left);
 	}
 
 	/** Applies a frame, mirrored for a left-handed Saiyan (the right and left limbs swap, yaws and rolls flip). */
@@ -312,35 +437,23 @@ public final class SaiyanKitPose {
 		QuirkKeyframes.apply(model, p, w);
 	}
 
-	/** Dragon Rush: fists in turn faster than the eye, along the look. */
-	private static void rushPunches(HumanoidModel<?> model, float age, float aimX, boolean left) {
-		float len = SaiyanKitConfig.RUSH_TICKS + 2;
-		if (age > len) {
-			return;
-		}
-		float ph = (age % 3f) / 3f;
-		float k1 = Mth.sin(ph * Mth.PI), k2 = Mth.sin(((ph + 0.5f) % 1f) * Mth.PI);
-		float base = -0.9f;
-		float[] p = f(0, Mth.lerp(k1, base, aimX), -0.15f + 0.15f * k1, 0, Mth.lerp(k2, base, aimX), 0.15f - 0.15f * k2, 0, 0.15f,
-				0.3f * (k1 - k2), 0.4f, 0, 0, 0.7f, 0, 0, -0.3f);
-		put(model, p, QuirkKeyframes.weight(age, len), left);
-	}
+	/** Mastered Ultra Instinct's eight-hit flurry, in ticks. */
+	private static final float FLURRY = (SaiyanKitConfig.RUSH_ULTRA_HITS - 1) * 2f;
 
-	/** Ki Rain: the leap with knees up, then palms thrust down in turn. */
-	private static void rainPose(HumanoidModel<?> model, float age, boolean left) {
-		float len = SaiyanKitConfig.RAIN_FIRE_AT + SaiyanKitConfig.RAIN_EVERY * SaiyanKitConfig.RAIN_SHOTS + 4;
-		if (age > len) {
+	/** The silver flurry: upright and unhurried, the hands in turn faster than the eye, each a little off the last. */
+	private static void flurry(HumanoidModel<?> model, float age, float aimX, boolean left) {
+		if (age > FLURRY + 2f) {
 			return;
 		}
-		float[] p;
-		if (age < SaiyanKitConfig.RAIN_FIRE_AT) {
-			p = f(0, -2.6f, -0.2f, 0.3f, -2.6f, 0.2f, -0.3f, -0.1f, 0, -0.9f, 0, 0.1f, -0.6f, 0, -0.1f, 0.4f);
-		} else {
-			float ph = ((age - SaiyanKitConfig.RAIN_FIRE_AT) % (SaiyanKitConfig.RAIN_EVERY * 2f)) / (SaiyanKitConfig.RAIN_EVERY * 2f);
-			float k1 = Mth.sin(ph * Mth.PI), k2 = Mth.sin(((ph + 0.5f) % 1f) * Mth.PI);
-			p = f(0, -0.7f - 0.5f * k1, -0.2f, 0.15f, -0.7f - 0.5f * k2, 0.2f, -0.15f, 0.35f, 0.2f * (k1 - k2), -0.5f, 0, 0.15f, -0.2f, 0, -0.15f, 0.6f);
-		}
-		put(model, p, QuirkKeyframes.weight(age, len), left);
+		int n = (int) (age / 2f);
+		float ph = (age % 4f) / 4f;
+		float k1 = Mth.sin(ph * Mth.PI), k2 = Mth.sin(((ph + 0.5f) % 1f) * Mth.PI);
+		k1 *= k1;
+		k2 *= k2;
+		float dy = (hash(n) - 0.5f) * 0.5f, dp = (hash(n + 31) - 0.5f) * 0.5f;
+		float[] p = f(0, Mth.lerp(k1, -0.7f, aimX + dp), -0.3f + (0.3f + dy) * k1, 0, Mth.lerp(k2, -0.7f, aimX + dp), 0.3f - (0.3f - dy) * k2, 0, -0.04f,
+				0.4f * (k1 - k2), 0.1f, 0, 0.08f, -0.15f, 0, -0.08f, 0);
+		put(model, p, QuirkKeyframes.weight(age, FLURRY + 2f), left);
 	}
 
 	// ---------------------------------------------------------------- whole-body turns
@@ -367,8 +480,10 @@ public final class SaiyanKitPose {
 					pitchX = -360f * k * k * (3f - 2f * k);
 				}
 			}
-			case SaiyanKit.ANIM_DASH -> pitchX = 40f * lean(age, SaiyanKitConfig.DASH_TICKS + 2);
-			case SaiyanKit.ANIM_RUSH -> pitchX = 50f * lean(age, SaiyanKitConfig.RUSH_TICKS + 1);
+			case SaiyanKit.ANIM_DASH -> pitchX = 40f * lean(age, DASH + 2);
+			case SaiyanKit.ANIM_RUSH -> pitchX = 42f * lean(age, SaiyanKitConfig.RUSH_TICKS + 1);
+			case SaiyanKit.ANIM_BREAKER -> pitchX = 62f * Math.min(1f, age / 3f);
+			case SaiyanKit.ANIM_DRAGON_FIST -> pitchX = age < 5f ? 0f : 14f * lean(age - 5f, 9f);
 			case SaiyanKit.ANIM_SMASH -> pitchX = 22f * lean(age, 10f);
 			default -> {
 			}
@@ -423,10 +538,6 @@ public final class SaiyanKitPose {
 		if (move != null) {
 			return move;
 		}
-		QuirkFirstPersonPose.Sample tf = transform(p, partial, t);
-		if (tf != null) {
-			return tf;
-		}
 		return powerUp(p, t, charging);
 	}
 
@@ -438,21 +549,12 @@ public final class SaiyanKitPose {
 		}
 		int id = (int) a[0];
 		float age = a[1];
-		if (id == SaiyanKit.ANIM_RUSH) {
-			return volley(age, SaiyanKitConfig.RUSH_TICKS + 2, 3f,
-					new float[] { -6, 14, -12, 0.14f, 0.06f, -0.42f }, new float[] { 8, 4, 6, 0.02f, -0.08f, 0.04f }, 8f);
+		if (id == SaiyanKit.ANIM_FLURRY) {
+			return volley(age, FLURRY + 2f, 4f,
+					new float[] { -8, 15, -20, 0.16f, 0.08f, -0.44f }, new float[] { 6, 4, 4, 0.02f, -0.08f, 0.03f }, 14f);
 		}
-		if (id == SaiyanKit.ANIM_RAIN) {
-			float len = SaiyanKitConfig.RAIN_FIRE_AT + SaiyanKitConfig.RAIN_EVERY * SaiyanKitConfig.RAIN_SHOTS + 4;
-			if (age < SaiyanKitConfig.RAIN_FIRE_AT) {
-				// the leap: both arms thrown up, gathering
-				float k = smooth01(age / 4f);
-				float[] up = { -40 * k, 10 * k, -8 * k, 0.04f * k, 0.28f * k, 0f };
-				return new QuirkFirstPersonPose.Sample(fpf(age, up[0], up[1], up[2], up[3], up[4], up[5], up[0], up[1], up[2], up[3], up[4], up[5]),
-						QuirkKeyframes.weight(age, len), true);
-			}
-			return volley(age - SaiyanKitConfig.RAIN_FIRE_AT, len - SaiyanKitConfig.RAIN_FIRE_AT, SaiyanKitConfig.RAIN_EVERY * 2f,
-					new float[] { 22, 12, -20, 0.12f, -0.02f, -0.3f }, new float[] { 6, 4, 0, 0.02f, -0.2f, 0.02f }, 5f);
+		if (id == ANIM_TRANSFORM || id == ANIM_TRANSFORM_ULTRA) {
+			return transform(age, t, id == ANIM_TRANSFORM_ULTRA);
 		}
 		float[][] frames = FP.get(id);
 		if (frames == null) {
@@ -462,7 +564,7 @@ public final class SaiyanKitPose {
 		if (v == null) {
 			return null;
 		}
-		if (id == SaiyanKit.ANIM_WAVE && age < 3.5f) {
+		if (id == SaiyanKit.ANIM_KIAI && age < 3.5f) {
 			// the crossed arms strain before they fling open
 			float sh = 1.6f * Mth.sin(t * 4.4f) * smooth01(age / 2f);
 			v[1] += sh;
@@ -575,21 +677,16 @@ public final class SaiyanKitPose {
 	}
 
 	/**
-	 * The transformation (Super Saiyan, Ultra Instinct): fists clench in at the chest and shake, then as the burst goes off the
-	 * arms are thrown down and out, and ease back.
+	 * The transformation: fists clench in at the chest and shake, then as the burst goes off the arms are thrown down and out, and
+	 * ease back. Ultra Instinct's has no strain in it: the open hands drift out and settle.
 	 */
-	private static QuirkFirstPersonPose.Sample transform(Player p, float partial, float t) {
-		if (SaiyanFx.form(p) == SaiyanForm.BASE) {
-			return null;
-		}
-		int tt = SaiyanFx.transformingTicks(p);
-		if (tt >= 28) {
-			return null;
-		}
-		float age = tt + partial;
-		float[] v = QuirkKeyframes.sampleN(TRANSFORM, age, QuirkFirstPersonPose.COLS);
+	private static QuirkFirstPersonPose.Sample transform(float age, float t, boolean calm) {
+		float[] v = QuirkKeyframes.sampleN(calm ? TRANSFORM_ULTRA : TRANSFORM, age, QuirkFirstPersonPose.COLS);
 		if (v == null) {
 			return null;
+		}
+		if (calm) {
+			return new QuirkFirstPersonPose.Sample(v, Mth.clamp(Math.min(age / 4f, (32f - age) / 6f), 0f, 1f), true);
 		}
 		if (age < 5f) {
 			float sh = 2.4f * Mth.sin(t * 5.2f) * smooth01(age / 2f);
@@ -601,6 +698,12 @@ public final class SaiyanKitPose {
 
 	/** The Kamehameha's cupped hold, both hands round the ball low at his main side (main arm, then the off arm crossed over). */
 	private static final float[] KAME_HOLD = { 0, -14, 12, -0.02f, 0.02f, 0.04f, -2, 36, -16, 0.95f, 0f, 0.02f };
+
+	private static final float[][] TRANSFORM_ULTRA = {
+			fpf(0, 16, 4, 0, 0, -0.18f, 0, 16, 4, 0, 0, -0.18f, 0),
+			fpf(9, -8, 14, -14, 0.1f, 0.02f, -0.1f, -8, 14, -14, 0.1f, 0.02f, -0.1f),
+			fpf(18, -4, -14, -34, -0.1f, 0.02f, -0.06f, -4, -14, -34, -0.1f, 0.02f, -0.06f),
+			fpf(32, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, -0.3f, 0) };
 
 	private static final float[][] TRANSFORM = {
 			fpf(0, -10, 14, 18, 0.03f, 0.04f, 0.02f, -10, 14, 18, 0.03f, 0.04f, 0.02f),
@@ -716,7 +819,7 @@ public final class SaiyanKitPose {
 		return 1f + (c + 1f) * y * y * y + c * y * y;
 	}
 
-	private static float hash(int n) {
+	static float hash(int n) {
 		int h = n * 0x27d4eb2d;
 		h ^= h >>> 15;
 		h *= 0x165667b1;

@@ -14,9 +14,14 @@ import java.util.List;
 import java.util.Map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.projecthero.mod.client.beamclash.BeamClashClient;
-import com.projecthero.mod.saiyan.kit.SaiyanKitSounds;
+import com.projecthero.mod.client.mutation.v0145.GhostArmour;
+import com.projecthero.mod.client.mutation.v0145.GhostCopies;
+import com.projecthero.mod.client.saiyan.SaiyanFx;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
 import com.projecthero.mod.saiyan.kit.SaiyanKitFxPayload;
+import com.projecthero.mod.saiyan.kit.SaiyanKitSounds;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -25,13 +30,19 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -47,11 +58,11 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * v0.17.3 Saiyan revamp: the move kit's look for every viewer, from {@link SaiyanKitFxPayload}s -- glowing Ki spheres with
- * short tails and little blasts, the Kamehameha (a ball gathering between the cupped hands at his side, then a big blue beam
- * with a white-hot core, spiral streaks and a boiling end; it hides in a clash, {@link BeamClashClient#hides}), punch
- * impacts, afterimages and Ki trails, the Explosive Wave's dome, slam craters (dust and rock chips only), the Solar Flare's
- * flash and Ki Rain's target ring. Keeps the poses' clock ({@link SaiyanKitPose}).
+ * The move kit's look for every viewer, from {@link SaiyanKitFxPayload}s: homing Ki spheres, the Kamehameha (a ball gathering
+ * between the cupped hands, then the beam; it hides in a clash, {@link BeamClashClient#hides}), punch impacts, skinned afterimages,
+ * Ki trails, the Kiai Burst's dome, slam craters (nothing is broken), the Solar Flare, and each form's own: the shockwave of a
+ * transformation, Super Saiyan 2's lightning, Super Saiyan 3's dragon, Super Saiyan 4's claws, Ultra Instinct's silver dragon.
+ * Keeps the poses' clock ({@link SaiyanKitPose}).
  */
 public final class SaiyanKitClient {
 	private SaiyanKitClient() {
@@ -60,26 +71,42 @@ public final class SaiyanKitClient {
 	/** entity id -> {anim, start game time}. */
 	private static final Map<Integer, long[]> ANIMS = new HashMap<>();
 
-	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks) {
+	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks, float width, float range) {
 	}
 
-	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start) {
+	/** {@code born}: when it was fired; {@code start}: when it last turned. */
+	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start, long born) {
 	}
 
 	private record Timed(Vec3 pos, Vec3 dir, float size, int rgb, long start, int extra) {
 	}
 
-	private record Ghost(Vec3 from, Vec3 to, float yaw, int rgb, long start) {
+	/** A skinned afterimage of player {@code entity}, standing as they stood. {@code squeeze}: it vanishes by Instant Transmission. */
+	private record Ghost(int entity, Vec3 from, Vec3 to, float yaw, float head, float pitch, float limb, float limbSpeed, int anim, float animAge, int rgb, long start,
+			int life, boolean squeeze) {
 	}
+
+	/** Two points and a seed: lightning, claw marks, the dragon. */
+	private record Span(int kind, Vec3 a, Vec3 b, float size, int extra, long start, int seed) {
+	}
+
+	/** A block of the ground thrown up by Earth Breaker's wave. */
+	private record Chunk(BlockState state, BlockPos pos, double x, double y, double z, float delay, float height, float tilt, float yaw, long start) {
+	}
+
+	private static final int GHOST_LIFE = 14;
 
 	private static final class Trail {
 		final int rgb;
 		final long until;
+		/** Leaves afterimages too (a dash). */
+		final boolean ghosts;
 		final ArrayDeque<Vec3> points = new ArrayDeque<>();
 
-		Trail(int rgb, long until) {
+		Trail(int rgb, long until, boolean ghosts) {
 			this.rgb = rgb;
 			this.until = until;
+			this.ghosts = ghosts;
 		}
 	}
 
@@ -90,12 +117,17 @@ public final class SaiyanKitClient {
 	private static final List<Timed> DOMES = new ArrayList<>();
 	private static final List<Timed> CRATERS = new ArrayList<>();
 	private static final List<Timed> FLASHES = new ArrayList<>();
-	private static final List<Timed> MARKS = new ArrayList<>();
+	private static final List<Timed> SHOCKS = new ArrayList<>();
+	private static final List<Span> SPANS = new ArrayList<>();
+	private static final List<Chunk> CHUNKS = new ArrayList<>();
+	/** entity id -> {charging stance 0..1 last tick, now}. */
+	private static final Map<Integer, float[]> STANCE = new HashMap<>();
 	private static final List<Ghost> GHOSTS = new ArrayList<>();
 	private static final Map<Integer, Trail> TRAILS = new HashMap<>();
 
 	public static void initialize() {
 		ClientPlayNetworking.registerGlobalReceiver(SaiyanKitFxPayload.TYPE, (payload, context) -> context.client().execute(() -> receive(payload)));
+		GhostCopies.initialize();
 		WorldRenderEvents.AFTER_ENTITIES.register(SaiyanKitClient::render);
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanKitClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> reset());
@@ -110,7 +142,10 @@ public final class SaiyanKitClient {
 		DOMES.clear();
 		CRATERS.clear();
 		FLASHES.clear();
-		MARKS.clear();
+		SHOCKS.clear();
+		SPANS.clear();
+		CHUNKS.clear();
+		STANCE.clear();
 		GHOSTS.clear();
 		TRAILS.clear();
 	}
@@ -132,17 +167,21 @@ public final class SaiyanKitClient {
 					ANIMS.put(p.entity(), new long[] { p.extra(), now });
 				}
 			}
-			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0));
+			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0, (float) p.a().x, 0f));
 			case SaiyanKitFxPayload.BEAM_FIRE -> {
 				BeamState b = BEAMS.get(p.entity());
-				BEAMS.put(p.entity(), new BeamState(b == null ? now : b.start(), b == null ? 40f : b.maxCharge(), p.rgb(), now, p.f(), p.extra()));
+				BEAMS.put(p.entity(), new BeamState(b == null ? now : b.start(), b == null ? 60f : b.maxCharge(), p.rgb(), now, p.f(), p.extra(),
+						(float) p.a().x, (float) p.a().y));
 				Entity shooter = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(p.entity());
 				if (shooter != null) {
 					Minecraft.getInstance().getSoundManager().play(new BeamLoop(shooter, 1.0f - 0.08f * p.f()));
 				}
 			}
 			case SaiyanKitFxPayload.BEAM_END -> BEAMS.remove(p.entity());
-			case SaiyanKitFxPayload.SHOT -> SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now));
+			case SaiyanKitFxPayload.SHOT -> {
+				Shot old = SHOTS.get(p.extra());
+				SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, old == null ? now : old.born()));
+			}
 			case SaiyanKitFxPayload.SHOT_END -> {
 				SHOTS.remove(p.extra());
 				BURSTS.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, 0));
@@ -156,17 +195,24 @@ public final class SaiyanKitClient {
 				sparks(p.a(), p.rgb(), (int) (6 + p.f() * 8), 0.25 + p.f() * 0.15);
 			}
 			case SaiyanKitFxPayload.GHOST -> {
-				GHOSTS.add(new Ghost(p.a(), p.b(), p.f(), p.rgb(), now));
-				sparks(p.a().add(0, 1, 0), p.rgb(), 12, 0.3);
+				boolean squeeze = p.a().distanceToSqr(p.b()) < 1.0e-4;
+				ghost(p.entity(), p.a(), p.b(), p.f(), p.rgb(), GHOST_LIFE, squeeze);
+				sparks(p.a().add(0, 1, 0), p.rgb(), squeeze ? 6 : 12, 0.3);
 			}
-			case SaiyanKitFxPayload.TRAIL -> TRAILS.put(p.entity(), new Trail(p.rgb(), now + Math.max(4, p.extra())));
+			case SaiyanKitFxPayload.TRAIL -> TRAILS.put(p.entity(), new Trail(p.rgb(), now + Math.max(4, p.extra()), p.f() > 0f));
 			case SaiyanKitFxPayload.DOME -> {
-				DOMES.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, 0));
+				DOMES.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, p.extra()));
 				groundBlast(p.a().add(0, -0.9, 0), p.rgb(), p.f(), 40);
+				if (p.extra() == 1) {
+					SPANS.add(new Span(SaiyanKitFxPayload.DOME, p.a().add(0, -0.8, 0), Vec3.ZERO, p.f(), 24, now, 0));
+				}
 			}
 			case SaiyanKitFxPayload.CRATER -> {
 				CRATERS.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, p.extra()));
 				crater(p.a(), p.f());
+				if (p.extra() == 2) {
+					heave(p.a(), p.f(), now);
+				}
 			}
 			case SaiyanKitFxPayload.FLASH -> {
 				FLASHES.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, 0));
@@ -176,8 +222,58 @@ public final class SaiyanKitClient {
 					particles(ParticleTypes.END_ROD, p.a(), 24, 0.35);
 				}
 			}
-			case SaiyanKitFxPayload.RAIN_MARK -> MARKS.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, p.extra()));
+			case SaiyanKitFxPayload.SHOCKWAVE -> {
+				SHOCKS.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, p.extra()));
+				groundBlast(p.a(), p.rgb(), p.f() * 1.3f, 36);
+				ANIMS.put(p.entity(), new long[] { p.extra() == 1 ? SaiyanKitPose.ANIM_TRANSFORM_ULTRA : SaiyanKitPose.ANIM_TRANSFORM, now });
+			}
+			case SaiyanKitFxPayload.LIGHTNING, SaiyanKitFxPayload.CLAW, SaiyanKitFxPayload.DRAGON -> {
+				SPANS.add(new Span(p.kind(), p.a(), p.b(), p.f(), p.extra(), now, (int) (Math.random() * 10000)));
+				if (p.kind() == SaiyanKitFxPayload.LIGHTNING) {
+					particles(ParticleTypes.ELECTRIC_SPARK, p.b(), 8, 0.35);
+				}
+			}
 			default -> {
+			}
+		}
+	}
+
+	/** An afterimage of a player as they stand this moment. */
+	private static void ghost(int id, Vec3 from, Vec3 to, float yaw, int rgb, int life, boolean squeeze) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null || GHOSTS.size() > 40 || !(level.getEntity(id) instanceof AbstractClientPlayer p) || p.isInvisible()) {
+			return;
+		}
+		long[] a = ANIMS.get(id);
+		GHOSTS.add(new Ghost(id, from, to, yaw, p.getYHeadRot() - p.yBodyRot, p.getXRot(), p.walkAnimation.position(), p.walkAnimation.speed(), a == null ? 0 : (int) a[0],
+				a == null ? 0f : now() - a[1], rgb, now(), life, squeeze));
+	}
+
+	/** Earth Breaker: a ring of the ground itself rolls outward, block by block. Only drawn; nothing moves. */
+	private static void heave(Vec3 at, float radius, long now) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
+			return;
+		}
+		java.util.Random rnd = new java.util.Random(now);
+		java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+		for (float d = 1.6f; d <= radius; d += 0.9f) {
+			int n = Math.round(d * 4.2f);
+			for (int i = 0; i < n; i++) {
+				double a = (i + rnd.nextDouble() * 0.6) * Math.PI * 2 / n;
+				BlockPos top = BlockPos.containing(at.x + Math.cos(a) * d, at.y + 1.5, at.z + Math.sin(a) * d);
+				for (int down = 0; down < 5; down++) {
+					BlockPos q = top.below(down);
+					BlockState st = level.getBlockState(q);
+					if (!st.isAir() && st.isCollisionShapeFullBlock(level, q)) {
+						if (st.getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL && !level.getBlockState(q.above()).isCollisionShapeFullBlock(level, q.above())
+								&& seen.add(q)) {
+							CHUNKS.add(new Chunk(st, q, q.getX() + 0.5, q.getY(), q.getZ() + 0.5, d * 1.1f, 0.45f + rnd.nextFloat() * 0.55f, 10f + rnd.nextFloat() * 22f,
+									(float) Math.toDegrees(-a), now));
+						}
+						break;
+					}
+				}
 			}
 		}
 	}
@@ -263,8 +359,29 @@ public final class SaiyanKitClient {
 		DOMES.removeIf(t -> now - t.start() > 18);
 		CRATERS.removeIf(t -> now - t.start() > 20);
 		FLASHES.removeIf(t -> now - t.start() > 14);
-		MARKS.removeIf(t -> now - t.start() > t.extra());
-		GHOSTS.removeIf(g -> now - g.start() > 14);
+		SHOCKS.removeIf(t -> now - t.start() > 16);
+		SPANS.removeIf(x -> now - x.start() > (x.kind() == SaiyanKitFxPayload.LIGHTNING ? 7 : x.kind() == SaiyanKitFxPayload.CLAW ? 10 : x.extra() + 10));
+		CHUNKS.removeIf(c -> now - c.start() > 26);
+		GHOSTS.removeIf(g -> now - g.start() > g.life());
+		STANCE.keySet().removeIf(id -> level.getEntity(id) == null);
+		for (Player p : level.players()) {
+			float[] st = STANCE.get(p.getId());
+			boolean on = SaiyanFx.charging(p);
+			if (st != null || on) {
+				st = st == null ? new float[2] : st;
+				st[0] = st[1];
+				st[1] = Mth.clamp(st[1] + (on ? 0.25f : -0.2f), 0f, 1f);
+				STANCE.put(p.getId(), st);
+			}
+			long[] an = ANIMS.get(p.getId());
+			if (an != null && an[0] == SaiyanKit.ANIM_FLURRY && now - an[1] < 15) {
+				// the silver flurry: he is in three places at once
+				double side = now % 2 == 0 ? 0.5 : -0.5;
+				Vec3 right = Vec3.directionFromRotation(0f, p.getYRot() + 90f).scale(side * (0.6 + Math.random() * 0.6));
+				Vec3 at = p.position().add(right);
+				ghost(p.getId(), at, at.add(0, 0.01, 0), p.yBodyRot, 0xE8F0FF, 4, false);
+			}
+		}
 		SHOTS.entrySet().removeIf(e -> now - e.getValue().start() > 60);
 		BEAMS.entrySet().removeIf(e -> now - e.getValue().start() > 300);
 		for (Iterator<Map.Entry<Integer, Trail>> it = TRAILS.entrySet().iterator(); it.hasNext();) {
@@ -273,6 +390,9 @@ public final class SaiyanKitClient {
 			Entity ent = level.getEntity(e.getKey());
 			if (now <= t.until && ent != null) {
 				t.points.addLast(ent.position().add(0, ent.getBbHeight() * 0.55, 0));
+				if (t.ghosts && ent instanceof Player pl) {
+					ghost(pl.getId(), pl.position(), pl.position().add(0, 0.01, 0), pl.yBodyRot, t.rgb, 8, false);
+				}
 			}
 			if (t.points.size() > 10 || (now > t.until && !t.points.isEmpty())) {
 				t.points.pollFirst();
@@ -300,8 +420,20 @@ public final class SaiyanKitClient {
 
 	// ---------------------------------------------------------------- the pose's view
 
+	/** How far into the Ki charge's stance this player is, 0..1. */
+	static float chargeStance(Player p, float partial) {
+		float[] st = STANCE.get(p.getId());
+		return st == null ? 0f : Mth.lerp(partial, st[0], st[1]);
+	}
+
+	/** Set while an afterimage is drawn: the pose it was left in. */
+	private static float[] frozen;
+
 	/** The kit pose running on this player and its age in ticks, or null. */
 	static float[] anim(Player p, float partial) {
+		if (frozen != null) {
+			return frozen[0] == 0f ? null : frozen;
+		}
 		long[] a = ANIMS.get(p.getId());
 		if (a == null) {
 			return null;
@@ -383,7 +515,7 @@ public final class SaiyanKitClient {
 			Vec3 at = s.from().add(s.vel().scale(age));
 			float flick = 0.9f + 0.1f * Mth.sin(t * 4.1f + s.start());
 			SaiyanKitDraw.orb(pose, cam, at, s.size() * flick, s.rgb(), 1f);
-			Vec3 tail = at.subtract(s.vel().scale(Math.min(age, 1.2f)));
+			Vec3 tail = at.subtract(s.vel().scale(Math.min(t - s.born(), 1.2f)));
 			SaiyanKitDraw.line(pose, cam, G(), tail, at, s.size() * 0.55f, 8, r(s.rgb()), g(s.rgb()), b(s.rgb()), 0.35f);
 		}
 		for (Timed x : BURSTS) {
@@ -411,6 +543,11 @@ public final class SaiyanKitClient {
 			Vec3 ground = d.pos().add(0, -0.85, 0);
 			SaiyanKitDraw.ring(pose, cam, G(), ground, rad * 1.1f, 0.7f, r(c), g(c), b(c), 0.6f * fade);
 			SaiyanKitDraw.ring(pose, cam, G(), ground, rad * 0.75f, 0.3f, 1f, 1f, 1f, 0.4f * fade);
+			// the shout itself: three fast rings at chest height
+			for (int k = 0; k < 3; k++) {
+				float w = Mth.clamp((age - k * 1.6f) / 7f, 0f, 1f);
+				SaiyanKitDraw.ring(pose, cam, G(), d.pos().add(0, 0.5 - k * 0.45, 0), d.size() * 1.05f * w, 0.16f, 1f, 1f, 1f, 0.55f * (1f - w));
+			}
 		}
 		for (Timed c : CRATERS) {
 			float age = t - c.start();
@@ -432,18 +569,22 @@ public final class SaiyanKitClient {
 			SaiyanKitDraw.sphere(pose, cam, G(), f.pos(), rad * 0.4f, 1f, 1f, 0.92f, 0.45f * a, 16);
 			SaiyanKitDraw.sphere(pose, cam, G(), f.pos(), rad, 1f, 1f, 0.85f, 0.14f * a, 20);
 		}
-		for (Timed m : MARKS) {
-			float age = t - m.start();
-			float in = Mth.clamp(age / 5f, 0f, 1f);
-			float out = Mth.clamp((m.extra() - age) / 6f, 0f, 1f);
-			float pulse = 0.85f + 0.15f * Mth.sin(t * 0.8f);
-			int c = m.rgb();
-			Vec3 at = m.pos().add(0, 0.06, 0);
-			SaiyanKitDraw.ring(pose, cam, G(), at, m.size() * in, 0.25f, r(c), g(c), b(c), 0.6f * out * pulse);
-			SaiyanKitDraw.ring(pose, cam, G(), at, m.size() * 0.55f * in, 0.12f, 1f, 1f, 1f, 0.35f * out);
+		for (Timed w : SHOCKS) {
+			drawShock(pose, cam, w, t);
+		}
+		for (Span x : SPANS) {
+			switch (x.kind()) {
+				case SaiyanKitFxPayload.LIGHTNING -> drawLightning(pose, cam, x, t);
+				case SaiyanKitFxPayload.CLAW -> drawClaw(pose, cam, x, t);
+				case SaiyanKitFxPayload.DRAGON -> drawDragonFist(pose, cam, x, t);
+				default -> drawSilverDragon(pose, cam, x, t);
+			}
+		}
+		for (Chunk c : CHUNKS) {
+			drawChunk(pose, cam, c, t);
 		}
 		for (Ghost gh : GHOSTS) {
-			drawGhost(pose, cam, gh, t);
+			drawGhost(mc, pose, cam, gh, t, partial);
 		}
 		for (Trail tr : TRAILS.values()) {
 			drawTrail(pose, cam, tr);
@@ -467,7 +608,7 @@ public final class SaiyanKitClient {
 		if (s.fired() < 0) {
 			float charge = Mth.clamp((t - s.start()) / s.maxCharge(), 0f, 1f);
 			float flick = 0.85f + 0.15f * Mth.sin(t * 2.3f);
-			float rad = (0.12f + 0.3f * charge) * flick * (ownFp ? 0.5f : 1f);
+			float rad = (0.12f + 0.27f * s.width() * charge) * flick * (ownFp ? 0.5f : 1f);
 			Vec3 at = chargeOrb(p, partial);
 			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, 1f);
 			if (!ownFp) {
@@ -485,7 +626,7 @@ public final class SaiyanKitClient {
 			}
 			return;
 		}
-		Vec3[] seg = beamSeg(p, partial, 40.0);
+		Vec3[] seg = beamSeg(p, partial, s.range());
 		if (ownFp) {
 			// his own beam: a little further out and lower so it doesn't fill the view
 			seg[0] = seg[0].add(p.getViewVector(partial).scale(1.0)).add(0, -0.25, 0);
@@ -498,7 +639,7 @@ public final class SaiyanKitClient {
 		float age = t - s.fired();
 		float grow = Mth.clamp(age / 3f, 0f, 1f);
 		float fade = Mth.clamp((s.fireTicks() - age) / 5f, 0f, 1f);
-		float width = (0.8f + 0.6f * s.charge()) * fade * (ownFp ? 0.5f : 1f);
+		float width = s.width() * 1.45f * fade * (ownFp ? 0.5f : 1f);
 		float pulse = 1f + 0.08f * Mth.sin(t * 3.1f);
 		float reach = len * grow;
 		pose.pushPose();
@@ -544,25 +685,204 @@ public final class SaiyanKitClient {
 		}
 	}
 
-	private static void drawGhost(PoseStack pose, Vec3 cam, Ghost gh, float t) {
-		float age = t - gh.start();
-		float a = Mth.clamp(1f - age / 14f, 0f, 1f) * 0.5f;
-		int rgb = gh.rgb();
+	private static void drawGhost(Minecraft mc, PoseStack pose, Vec3 cam, Ghost gh, float t, float partial) {
+		float k = Mth.clamp((t - gh.start()) / gh.life(), 0f, 1f);
+		if (gh.from().distanceToSqr(gh.to()) > 0.01 && k < 0.45f) {
+			SaiyanKitDraw.line(pose, cam, G(), gh.from().add(0, 1, 0), gh.to().add(0, 1, 0), 0.06f, 6, 1f, 1f, 1f, (1f - k / 0.45f) * 0.7f);
+		}
+		boolean own = mc.player != null && mc.player.getId() == gh.entity() && mc.options.getCameraType().isFirstPerson();
+		if (k >= 1f || own && gh.from().add(0, 1, 0).distanceToSqr(cam) < 2.6 || !(mc.level.getEntity(gh.entity()) instanceof AbstractClientPlayer p)
+				|| !(mc.getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer pr)) {
+			return;
+		}
+		int alpha = Math.round(GhostCopies.ALPHA * (1f - k) * 255f);
+		if (alpha < 8) {
+			return;
+		}
+		int rgb = (Math.round(Mth.lerp(0.5f, 1f, r(gh.rgb())) * 255f) << 16) | (Math.round(Mth.lerp(0.5f, 1f, g(gh.rgb())) * 255f) << 8)
+				| Math.round(Mth.lerp(0.5f, 1f, b(gh.rgb())) * 255f);
+		int color = (alpha << 24) | rgb;
+		ResourceLocation skin = p.getSkin().texture();
+		boolean armour = GhostArmour.wearsAny(p);
 		pose.pushPose();
 		pose.translate(gh.from().x - cam.x, gh.from().y - cam.y, gh.from().z - cam.z);
-		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-gh.yaw()));
-		float k = 1f + age * 0.03f;
-		Matrix4f m = pose.last().pose();
-		SaiyanKitDraw.box(G(), m, -0.25f * k, 1.5f, -0.25f * k, 0.25f * k, 2.0f, 0.25f * k, r(rgb), g(rgb), b(rgb), a);
-		SaiyanKitDraw.box(G(), m, -0.25f * k, 0.75f, -0.13f * k, 0.25f * k, 1.5f, 0.13f * k, r(rgb), g(rgb), b(rgb), a);
-		SaiyanKitDraw.box(G(), m, -0.5f * k, 0.8f, -0.12f * k, -0.26f * k, 1.5f, 0.12f * k, r(rgb), g(rgb), b(rgb), a);
-		SaiyanKitDraw.box(G(), m, 0.26f * k, 0.8f, -0.12f * k, 0.5f * k, 1.5f, 0.12f * k, r(rgb), g(rgb), b(rgb), a);
-		SaiyanKitDraw.box(G(), m, -0.25f * k, 0f, -0.12f * k, -0.01f, 0.75f, 0.12f * k, r(rgb), g(rgb), b(rgb), a);
-		SaiyanKitDraw.box(G(), m, 0.01f, 0f, -0.12f * k, 0.25f * k, 0.75f, 0.12f * k, r(rgb), g(rgb), b(rgb), a);
-		pose.popPose();
-		if (age < 6f) {
-			SaiyanKitDraw.line(pose, cam, G(), gh.from().add(0, 1, 0), gh.to().add(0, 1, 0), 0.06f, 6, 1f, 1f, 1f, (1f - age / 6f) * 0.7f);
+		if (gh.squeeze()) {
+			// Instant Transmission: drawn up into a thin line and gone
+			float thin = (1f - k) * (1f - k);
+			pose.scale(thin, 1f + 0.5f * k, thin);
 		}
+		pose.mulPose(Axis.YP.rotationDegrees(180f - gh.yaw()));
+		pose.scale(-0.9375f, -0.9375f, 0.9375f);
+		pose.translate(0f, -1.501f, 0f);
+		float age = p.tickCount + partial;
+		float[] held = { gh.anim(), gh.animAge() };
+		GhostCopies.add(pose, (ps, pass, out) -> {
+			PlayerModel<AbstractClientPlayer> model = pr.getModel();
+			model.attackTime = 0f;
+			model.riding = false;
+			model.young = false;
+			model.crouching = false;
+			frozen = held;
+			try {
+				model.setupAnim(p, gh.limb(), gh.limbSpeed(), age, gh.head(), gh.pitch());
+				model.renderToBuffer(ps, out.getBuffer(pass.type(skin)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+				if (armour) {
+					GhostArmour.render(pr, p, ps, out, pass::type, color, gh.limb(), gh.limbSpeed(), age, gh.head(), gh.pitch(), partial);
+				}
+			} finally {
+				frozen = null;
+			}
+		});
+		pose.popPose();
+	}
+
+	/** A form begins: two rings tear out along the ground and streaks of Ki stand up round him. Ultra Instinct's is one calm ripple. */
+	private static void drawShock(PoseStack pose, Vec3 cam, Timed w, float t) {
+		float age = t - w.start();
+		int c = w.rgb();
+		Vec3 at = w.pos().add(0, 0.06, 0);
+		boolean calm = w.extra() == 1;
+		float k = Mth.clamp(age / (calm ? 15f : 8f), 0f, 1f);
+		float out = 1f - (1f - k) * (1f - k);
+		SaiyanKitDraw.ring(pose, cam, G(), at, w.size() * 1.15f * out, calm ? 0.25f : 0.6f, r(c), g(c), b(c), 0.7f * (1f - k));
+		SaiyanKitDraw.ring(pose, cam, G(), at.add(0, 0.02, 0), w.size() * (calm ? 0.7f : 1.15f) * out, 0.12f, 1f, 1f, 1f, 0.8f * (1f - k));
+		if (calm) {
+			return;
+		}
+		float k2 = Mth.clamp((age - 3f) / 10f, 0f, 1f);
+		SaiyanKitDraw.ring(pose, cam, G(), at, w.size() * 1.4f * k2, 0.25f, r(c), g(c), b(c), 0.45f * (1f - k2));
+		for (int i = 0; i < 14; i++) {
+			float a = i * Mth.TWO_PI / 14f + SaiyanKitPose.hash(i + (int) w.start()) * 0.4f;
+			float h = (1.4f + 2.2f * SaiyanKitPose.hash(i * 7 + 3)) * Mth.sin(Math.min(1f, age / 11f) * Mth.PI);
+			float d = 0.9f + w.size() * 0.55f * out;
+			Vec3 foot = at.add(Mth.cos(a) * d, 0, Mth.sin(a) * d);
+			SaiyanKitDraw.line(pose, cam, G(), foot, foot.add(Mth.cos(a) * 0.35 * h, h, Mth.sin(a) * 0.35 * h), 0.035f, 4, r(c), g(c), b(c), 0.7f * (1f - k2));
+		}
+	}
+
+	/** A jagged bolt that jumps to a new shape every tick, with a side branch. */
+	private static void drawLightning(PoseStack pose, Vec3 cam, Span x, float t) {
+		float a = Mth.clamp(1f - (t - x.start()) / 7f, 0f, 1f);
+		java.util.Random rnd = new java.util.Random(x.seed() * 31L + (long) t);
+		Vec3 d = x.b().subtract(x.a());
+		int n = Math.max(4, (int) (d.length() * 2.5));
+		Vec3 prev = x.a();
+		for (int i = 1; i <= n; i++) {
+			double off = i == n ? 0.0 : 0.28;
+			Vec3 next = x.a().add(d.scale(i / (double) n)).add((rnd.nextDouble() - 0.5) * off * 2, (rnd.nextDouble() - 0.5) * off * 2, (rnd.nextDouble() - 0.5) * off * 2);
+			bolt(pose, cam, prev, next, 0.035f * a, a);
+			if (i == n / 2) {
+				Vec3 fork = next.add((rnd.nextDouble() - 0.5) * 1.4, (rnd.nextDouble() - 0.2) * 1.2, (rnd.nextDouble() - 0.5) * 1.4);
+				bolt(pose, cam, next, fork, 0.02f * a, a * 0.8f);
+			}
+			prev = next;
+		}
+	}
+
+	private static void bolt(PoseStack pose, Vec3 cam, Vec3 a, Vec3 z, float w, float alpha) {
+		SaiyanKitDraw.line(pose, cam, S(), a, z, w, 4, 0.95f, 0.98f, 1f, 1f);
+		SaiyanKitDraw.line(pose, cam, G(), a, z, w * 3.5f, 5, 0.45f, 0.75f, 1f, 0.4f * alpha);
+	}
+
+	/** Super Saiyan 4's rake: four curved red gashes that tear across, white-hot at first. */
+	private static void drawClaw(PoseStack pose, Vec3 cam, Span x, float t) {
+		float age = t - x.start();
+		float sweep = Mth.clamp(age / 2.2f, 0f, 1f);
+		float fade = Mth.clamp((10f - age) / 6f, 0f, 1f);
+		Vec3 look = x.b().normalize();
+		Vec3 right = look.cross(new Vec3(0, 1, 0));
+		right = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.normalize();
+		Vec3 up = right.cross(look).normalize();
+		float hot = Mth.clamp(1f - age / 4f, 0f, 1f);
+		pose.pushPose();
+		Vec3 o = x.a().subtract(look.scale(0.45)).subtract(cam);
+		pose.translate(o.x, o.y, o.z);
+		Matrix4f m = pose.last().pose();
+		for (int hand = 0; hand < 2; hand++) {
+			if (x.extra() != 2 && x.extra() != hand) {
+				continue;
+			}
+			double side = hand == 0 ? 1 : -1; // the right hand rakes from upper right to lower left
+			for (int claw = 0; claw < 4; claw++) {
+				double gap = (claw - 1.5) * 0.24 * x.size();
+				Vector3f p0 = null, p1 = null;
+				int n = 14;
+				for (int i = 0; i <= n; i++) {
+					float k = i / (float) n * sweep;
+					double along = (0.5 - k) * 1.9 * x.size(), bow = Math.sin(k * Math.PI) * 0.24 * x.size();
+					// along the diagonal, bowed toward him, the four side by side
+					Vec3 mid = right.scale(side * (along * 0.75 - gap * 0.6)).add(up.scale(along * 0.75 + gap * 0.6)).subtract(look.scale(bow));
+					double w = 0.062 * x.size() * Math.sin(Math.max(0.02, k) * Math.PI) * fade;
+					Vec3 across = right.scale(side * -w).add(up.scale(w));
+					Vector3f q0 = SaiyanKitDraw.f(mid.add(across)), q1 = SaiyanKitDraw.f(mid.subtract(across));
+					if (p0 != null) {
+						SaiyanKitDraw.quad(S(), m, p0, p1, q1, q0, 1f, 0.16f + 0.84f * hot, 0.1f + 0.85f * hot, 0.95f * fade);
+					}
+					p0 = q0;
+					p1 = q1;
+				}
+			}
+		}
+		pose.popPose();
+		SaiyanKitDraw.sphere(pose, cam, G(), x.a().subtract(look.scale(0.4)), 0.5f * x.size() * (0.6f + sweep), 1f, 0.25f, 0.15f, 0.2f * hot, 10);
+	}
+
+	/** The Dragon Fist: out of the fist, weaving round the line of the punch, and away. */
+	private static void drawDragonFist(PoseStack pose, Vec3 cam, Span x, float t) {
+		float age = t - x.start();
+		Vec3 d = x.b().subtract(x.a());
+		double len = Math.max(2.0, d.length());
+		Vec3 dir = d.normalize();
+		Vector3f u = SaiyanKitDraw.perp(SaiyanKitDraw.f(dir));
+		Vec3 uu = new Vec3(u.x, u.y, u.z), vv = dir.cross(uu);
+		double life = x.extra();
+		double head = len * 1.15 * Math.min(1.0, age / (life * 0.55)) + Math.max(0, age - life * 0.55) * 0.12;
+		float fade = Mth.clamp((float) ((life + 6 - age) / 8.0), 0f, 1f);
+		SaiyanDragon.draw(pose, cam, s -> {
+			double wide = Math.min(1.0, Math.max(0.0, s) / 3.0) * x.size() * 0.75;
+			return x.a().add(dir.scale(s)).add(uu.scale(Math.cos(s * 0.75 - age * 0.12) * wide)).add(vv.scale(Math.sin(s * 0.75 - age * 0.12) * wide));
+		}, head, 11.0, (float) x.size() * 0.42f, SaiyanDragon.GOLD, fade, t);
+		if (age < 6f) {
+			SaiyanKitDraw.sphere(pose, cam, G(), x.a().add(dir.scale(0.9)), 0.4f + age * 0.22f, 1f, 0.85f, 0.4f, 0.45f * (1f - age / 6f), 14);
+			SaiyanKitDraw.ringFacing(pose, cam, G(), x.a().add(dir.scale(1.2)), dir, 0.5f + age * 0.4f, 0.3f, 1f, 0.8f, 0.35f, 0.7f * (1f - age / 6f));
+		}
+		if (Math.random() < 0.7 && head < len + 2) {
+			sparks(x.a().add(dir.scale(Math.max(0, head - Math.random() * 4))), 0xFFC832, 2, 0.15);
+		}
+	}
+
+	/** The Silver Dragon Flash: the dragon uncoils round him, climbing, as the shout goes out. */
+	private static void drawSilverDragon(PoseStack pose, Vec3 cam, Span x, float t) {
+		float age = t - x.start();
+		float life = x.extra();
+		float fade = Mth.clamp((life + 4 - age) / 9f, 0f, 1f);
+		SaiyanDragon.draw(pose, cam, s -> {
+			double rad = 1.5 + s * 0.17;
+			double a = s * 0.62;
+			return x.a().add(Math.cos(a) * rad, 0.3 + s * 0.2, Math.sin(a) * rad);
+		}, 23.0 * Math.sin(Math.min(1f, age / (life * 0.8f)) * Math.PI / 2), 12.0, 0.42f, SaiyanDragon.SILVER, fade, t);
+	}
+
+	/** One block of Earth Breaker's wave: up with a tilt as the ring passes under it, then back where it belongs. */
+	private static void drawChunk(PoseStack pose, Vec3 cam, Chunk c, float t) {
+		float k = (t - c.start() - c.delay()) / 9f;
+		if (k <= 0f || k >= 1f) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		float up = Mth.sin(k * Mth.PI);
+		pose.pushPose();
+		pose.translate(c.x() - cam.x, c.y() - cam.y + up * c.height() + 0.01, c.z() - cam.z);
+		pose.mulPose(Axis.YP.rotationDegrees(c.yaw()));
+		pose.mulPose(Axis.ZP.rotationDegrees(-c.tilt() * up));
+		pose.mulPose(Axis.YP.rotationDegrees(-c.yaw()));
+		pose.translate(-0.5, 0, -0.5);
+		int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, c.pos().above());
+		int tint = mc.getBlockColors().getColor(c.state(), mc.level, c.pos(), 0);
+		var model = mc.getBlockRenderer().getBlockModel(c.state());
+		mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), SaiyanKitDraw.buffers.getBuffer(net.minecraft.client.renderer.Sheets.cutoutBlockSheet()), c.state(), model,
+				r(tint), g(tint), b(tint), light, OverlayTexture.NO_OVERLAY);
+		pose.popPose();
 	}
 
 	private static void drawTrail(PoseStack pose, Vec3 cam, Trail tr) {

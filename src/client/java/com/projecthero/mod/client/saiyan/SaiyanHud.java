@@ -2,6 +2,7 @@ package com.projecthero.mod.client.saiyan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.MoveListOverlay;
@@ -9,9 +10,11 @@ import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanAbilityManager;
-import com.projecthero.mod.saiyan.SaiyanConfig;
 import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
 import com.projecthero.mod.saiyan.data.SaiyanState;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -21,28 +24,25 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 
 /**
- * v0.17.3 Saiyan revamp: the Saiyan HUD, bottom-right, drawn from the game's own pieces ({@link VanillaHud}) like the other
- * recent powers':
+ * The Saiyan HUD, bottom-right, drawn from the game's own pieces ({@link VanillaHud}):
  * <pre>
- *   Kaioken  Zenkai 0:42  Stronger foe      status tags (wrap onto more lines when they don't fit)
- *   Super Saiyan                   2:41     the form and its time left (Base / "Exhausted" + the lockout in red)
- *   Kaioken  [Meter =======-]       2s      only while Shift+V is held: the 3 s wind-up
- *   Rage     [Meter =======-]       82      red; pulses gold at 100 ("H" to transform)
- *   Ki       [Meter =======-]       64      gold; white pulse while charging
- *   +----+----+----+----+----+----+         R G Z X C V: the kit's cooldowns (the shown move's as the item sweep, the Shift
- *   | R  | G  | Z  | X  | C  | V  |         move's as a durability bar); yellow while Shift shows the Shift moves; the frame on
- *   +----+----+----+----+----+----+         V while charging or under Kaioken
+ *   Stronger foe  No tail                   status tags (wrap onto more lines when they don't fit)
+ *   -4/s  -1.5 HP/s                         Ki (and health) a second, only while something moves it
+ *   Super Saiyan Blue              80%      the form and its Power %; Exhausted or an ape: the time left
+ *   Ki       [Meter =======-]      164      in the form's colour; white pulse while charging, red text when low
+ *   +----+----+----+----+----+----+         R G Z X C V: the shown move's cooldown as the item sweep, the other's as a durability
+ *   | R  | G  | Z  | X  | C  | V  |         bar; yellow while Shift shows the Shift moves; dark when there isn't the Ki for it; the
+ *   +----+----+----+----+----+----+         frame on V while charging or flying
  * </pre>
- * The bars are Meter rows ({@link VanillaHud#meter}, the user's "Meter" style in boss-bar sprites). Hold Left-Alt for the move list.
+ * Hold Left-Alt for the move list.
  */
 public final class SaiyanHud {
 	private static final int MARGIN = 4;
 	private static final int WIDTH = VanillaHud.width(6);
 	private static final AbilitySlot[] SLOTS = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_4, AbilitySlot.SLOT_3,
 			AbilitySlot.SLOT_6, AbilitySlot.SLOT_5 };
-	private static final int GOLD_TEXT = 0xFF000000 | (SaiyanForm.SSJ.hairColor & 0xFFFFFF);
-	private static final int KAIOKEN_RED = 0xFFFF4040;
-	private static final int ZENKAI_GOLD = 0xFFFFB020;
+	private static final int BURN = 0xFFFF6060;
+	private static final int GAIN = 0xFF9CF59C;
 	private static final int STRONG_PURPLE = 0xFFD58CFF;
 
 	/** Set only by the client screenshot harness: the HUD draws as if the player were sneaking. */
@@ -60,9 +60,19 @@ public final class SaiyanHud {
 		return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
 	}
 
+	/** A number without a pointless ".0". */
+	static String num(float v) {
+		return v == Math.round(v) ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, Math.abs(v * 10f - Math.round(v * 10f)) < 1.0e-3f ? "%.1f" : "%.2f", v);
+	}
+
+	/** The form's colour, readable as text. */
+	static int colour(SaiyanForm f) {
+		return f == SaiyanForm.BASE ? VanillaHud.WHITE : 0xFF000000 | f.auraColor;
+	}
+
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		// v0.17.5 (user): a Secondary power with the keys (Power Armour, Falcon gear, the Symbiote suit over a Primary) owns the HUD
-		if (com.projecthero.mod.client.gui.VanillaHud.secondaryOwnsHud()) {
+		if (VanillaHud.secondaryOwnsHud()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -79,154 +89,117 @@ public final class SaiyanHud {
 			return;
 		}
 		Font font = mc.font;
-		long now = mc.level.getGameTime();
+		SaiyanForm form = Saiyan.form(p);
+		boolean shift = forceShift || p.isShiftKeyDown();
 		int x0 = g.guiWidth() - MARGIN - WIDTH;
 		int bottom = g.guiHeight() - MARGIN;
 		if (x0 < g.guiWidth() / 2 + 91 + 2) {
 			bottom = g.guiHeight() - 41; // a narrow window: clear of the hotbar and food bar
 		}
 		int y0 = bottom - VanillaHud.HEIGHT;
-		keys(g, p, s, x0, y0);
+		keys(g, p, s, form, shift, x0, y0);
 
-		boolean pulse = (now / 4) % 2 == 0;
+		boolean pulse = (mc.level.getGameTime() / 4) % 2 == 0;
 		// Ki
 		int by = y0 - 8;
-		float ki = s.ki / SaiyanConfig.KI_MAX;
-		int kiColour = s.charging && pulse ? 0xFFFFFF : 0xFFE066;
+		float ki = s.ki / Saiyan.kiMax(p);
+		int kiColour = s.charging && pulse ? 0xFFFFFF : form == SaiyanForm.BASE ? 0xFFE066 : form.auraColor & 0xFFFFFF;
 		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.ki"), ki, kiColour, String.valueOf(Math.round(s.ki)),
 				ki < 0.15f ? VanillaHud.RED : VanillaHud.WHITE);
-		// Rage (gold pulse when full: H transforms)
+		// the form and its Power %, or a clock
 		by -= 11;
-		boolean full = s.rage >= SaiyanConfig.RAGE_MAX - 1.0e-3f;
-		boolean canTransform = full && !s.ssj && Saiyan.lockoutTicksLeft(p) <= 0;
-		int rageColour = s.ssj ? 0xFFE066 : canTransform && pulse ? 0xFFE066 : 0xFF3030;
-		String rageValue = canTransform ? "H" : String.valueOf(Math.round(s.rage));
-		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.rage"), s.ssj ? 0f : s.rage / SaiyanConfig.RAGE_MAX,
-				rageColour, rageValue, canTransform ? VanillaHud.YELLOW : VanillaHud.WHITE);
-		// the Kaioken wind-up (Shift + hold V)
-		float windup = Saiyan.kaiokenWindup(p);
-		if (windup > 0f) {
-			by -= 11;
-			int left = (int) Math.ceil(SaiyanConfig.KAIOKEN_WINDUP * (1f - windup) / 20f);
-			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.kaioken"), windup, 0xFF2020, left + "s", KAIOKEN_RED);
+		int exhausted = SaiyanForms.exhaustedTicks(p);
+		String title = Component.translatable(exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
+		String right = exhausted > 0 ? clock(exhausted) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(form.power * 100f) + "%";
+		int colour = exhausted > 0 ? VanillaHud.RED : colour(form);
+		if (font.width(title) + font.width(right) + 4 > WIDTH) {
+			title = Component.translatable(form.shortKey()).getString();
 		}
-		// the form line: name on the left, its clock on the right
-		by -= 11;
-		int lock = Saiyan.lockoutTicksLeft(p);
-		String title;
-		int titleColour;
-		String clock = null;
-		int clockColour = VanillaHud.WHITE;
-		int uiLeft = com.projecthero.mod.saiyan.SaiyanUltraInstinct.ticksLeft(p);
-		if (uiLeft > 0) {
-			// v0.17.3 the secret Ultra Instinct: silver, its own (short) clock
-			title = Component.translatable(SaiyanForm.ULTRA.nameKey()).getString();
-			titleColour = 0xFFE8F0FF;
-			clock = clock(uiLeft);
-			clockColour = uiLeft < 5 * 20 && pulse ? VanillaHud.RED : 0xFFE8F0FF;
-		} else if (s.ssj) {
-			title = Component.translatable(SaiyanForm.SSJ.nameKey()).getString();
-			titleColour = GOLD_TEXT;
-			int left = Saiyan.ssjTicksLeft(p);
-			clock = clock(left);
-			clockColour = left < 20 * 20 && pulse ? VanillaHud.RED : GOLD_TEXT;
-		} else if (lock > 0) {
-			title = Component.translatable("hud.projecthero.saiyan.exhausted").getString();
-			titleColour = VanillaHud.RED;
-			clock = clock(lock);
-			clockColour = VanillaHud.RED;
-		} else {
-			title = Component.translatable(SaiyanForm.BASE.nameKey()).getString();
-			titleColour = VanillaHud.WHITE;
-		}
-		int clockW = clock == null ? 0 : font.width(clock) + 4;
-		g.drawString(font, font.plainSubstrByWidth(title, WIDTH - clockW), x0, by - 2, titleColour, true);
-		if (clock != null) {
-			g.drawString(font, clock, x0 + WIDTH - font.width(clock), by - 2, clockColour, true);
-		}
-		// status tags, wrapped to the HUD's width (bottom line first, upward)
+		g.drawString(font, font.plainSubstrByWidth(title, WIDTH - font.width(right) - 4), x0, by - 2, colour, true);
+		g.drawString(font, right, x0 + WIDTH - font.width(right), by - 2, colour, true);
+		// what is moving the Ki and the health
 		List<Tag> tags = new ArrayList<>();
-		if (s.kaioken()) {
-			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.kaioken").getString(), pulse ? KAIOKEN_RED : 0xFFFF8080));
-		} else if (Saiyan.kaiokenCooldown(p) > 0) {
-			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.kaioken").getString() + " " + clock(Saiyan.kaiokenCooldown(p)), VanillaHud.GREY));
+		float flow = Saiyan.chargeRate(p) + (s.ki < Saiyan.kiMax(p) ? Saiyan.kiRegen(p) : 0f) - Saiyan.kiDrain(p);
+		if (Math.abs(flow) > 1.0e-3f) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.ki_rate", (flow > 0f ? "+" : "-") + num(Math.abs(flow))).getString(),
+					flow > 0f ? GAIN : VanillaHud.WHITE));
 		}
-		if (Saiyan.zenkai(p)) {
-			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.zenkai").getString() + " " + clock(Saiyan.zenkaiTicksLeft(p)), ZENKAI_GOLD));
-		} else if (Saiyan.zenkaiCooldown(p) > 0) {
-			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.zenkai").getString() + " " + clock(Saiyan.zenkaiCooldown(p)), VanillaHud.GREY));
+		if (form.burn > 0f && !p.getAbilities().instabuild) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.hp_rate", "-" + num(form.burn)).getString(), BURN));
 		}
 		if (Saiyan.strongFoe(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.strong_foe").getString(), STRONG_PURPLE));
 		}
-		int top = by - 2;
-		if (!tags.isEmpty()) {
-			List<List<Tag>> lines = new ArrayList<>();
-			List<Tag> line = new ArrayList<>();
-			int w = 0;
-			for (Tag t : tags) {
-				String text = font.plainSubstrByWidth(t.text, WIDTH);
-				int tw = font.width(text);
-				if (!line.isEmpty() && w + 6 + tw > WIDTH) {
-					lines.add(line);
-					line = new ArrayList<>();
-					w = 0;
-				}
-				line.add(new Tag(text, t.colour));
-				w += (line.size() > 1 ? 6 : 0) + tw;
-			}
-			lines.add(line);
-			for (List<Tag> l : lines) {
-				top -= 10;
-				int x = x0;
-				for (Tag t : l) {
-					g.drawString(font, t.text, x, top, t.colour, true);
-					x += font.width(t.text) + 6;
-				}
-			}
+		if (!Saiyan.hasTail(p)) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.saiyan.no_tail").getString(), VanillaHud.GREY));
 		}
+		int top = tags(g, font, tags, x0, by - 2);
 
 		if (MoveListOverlay.held()) {
-			List<MoveListOverlay.Row> rows = new ArrayList<>();
-			for (AbilitySlot slot : SLOTS) {
-				String[] ids = SaiyanAbilityManager.idsOf(slot);
-				if (ids.length == 0) {
-					continue;
-				}
-				Component extra = slot == AbilitySlot.SLOT_5 ? Component.translatable("projecthero.saiyan.ability.kaioken.row") : null;
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.saiyan.ability." + ids[0]),
-						ids.length > 1 ? Component.translatable("projecthero.saiyan.ability." + ids[1]) : null, extra));
-			}
-			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(AbilitySlot.SLOT_7), Component.translatable("projecthero.saiyan.ability.super_saiyan"), null));
-			rows.add(MoveListOverlay.Row.of("2x Jump", Component.translatable("projecthero.saiyan.ability.flight"), null));
-			MoveListOverlay.draw(g, x0 + WIDTH, top - 4, rows);
+			moveList(g, form, x0 + WIDTH, top - 4);
 		}
 	}
 
-	private static void keys(GuiGraphics g, LocalPlayer p, SaiyanState s, int x0, int y0) {
-		boolean shift = forceShift || p.isShiftKeyDown();
+	/** Wrapped to the HUD's width, the first line lowest. Returns the top. */
+	private static int tags(GuiGraphics g, Font font, List<Tag> tags, int x0, int top) {
+		int x = x0 + WIDTH + 1;
+		for (Tag t : tags) {
+			String text = font.plainSubstrByWidth(t.text, WIDTH);
+			int w = font.width(text);
+			if (x + w > x0 + WIDTH) {
+				x = x0;
+				top -= 10;
+			}
+			g.drawString(font, text, x, top, t.colour, true);
+			x += w + 6;
+		}
+		return top;
+	}
+
+	private static void moveList(GuiGraphics g, SaiyanForm form, int right, int bottom) {
+		List<MoveListOverlay.Row> rows = new ArrayList<>();
+		for (AbilitySlot slot : SLOTS) {
+			String[] ids = ids(form, slot);
+			if (ids[0] != null || ids[1] != null) {
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0]), ids[1] == null ? null : name(ids[1])));
+			}
+		}
+		String h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage().getString();
+		if (!form.ape()) {
+			rows.add(MoveListOverlay.Row.of(h, Component.translatable("projecthero.saiyan.ability.next_form"),
+					Component.translatable("projecthero.saiyan.ability.power_down"), Component.translatable("projecthero.saiyan.ability.form_wheel")));
+		} else if (form == SaiyanForm.GOLDEN_GREAT_APE) {
+			rows.add(MoveListOverlay.Row.of(h, Component.literal("-"), Component.translatable("projecthero.saiyan.ability.power_down")));
+		}
+		MoveListOverlay.draw(g, right, bottom, rows);
+	}
+
+	private static Component name(String id) {
+		return id == null ? Component.literal("-") : Component.translatable("projecthero.saiyan.ability." + id);
+	}
+
+	/** The moves on a key in this form: plain, Shift (null: none). */
+	private static String[] ids(SaiyanForm form, AbilitySlot slot) {
+		return form.ape() ? new String[] { SaiyanAbilityManager.apeMove(slot, false), SaiyanAbilityManager.apeMove(slot, true) } : SaiyanAbilityManager.idsOf(slot);
+	}
+
+	private static void keys(GuiGraphics g, LocalPlayer p, SaiyanState s, SaiyanForm form, boolean shift, int x0, int y0) {
 		VanillaHud.strip(g, x0, y0, SLOTS.length);
 		for (int i = 0; i < SLOTS.length; i++) {
 			AbilitySlot slot = SLOTS[i];
-			String[] ids = SaiyanAbilityManager.idsOf(slot);
-			if (ids.length == 0) {
-				continue;
-			}
-			String shifted = ids.length > 1 ? ids[1] : null;
-			// v0.17.5 split cooldowns: Shift + hold V (Kaioken) shows its own cooldown while the Shift+V tap's is ready
-			if (slot == AbilitySlot.SLOT_5 && shifted != null && SaiyanAbilityManager.cooldownRemaining(p, shifted) <= 0
-					&& SaiyanAbilityManager.cooldownRemaining(p, SaiyanAbilityManager.KAIOKEN) > 0) {
-				shifted = SaiyanAbilityManager.KAIOKEN;
-			}
-			String shown = shift && shifted != null ? shifted : ids[0];
-			String other = shifted == null ? null : shift ? ids[0] : shifted;
-			int cd = SaiyanAbilityManager.cooldownRemaining(p, shown);
-			float frac = Math.min(1f, cd / (float) Math.max(1, SaiyanAbilityManager.maxCooldown(shown)));
-			float otherFrac = other == null ? 0f
-					: Math.min(1f, SaiyanAbilityManager.cooldownRemaining(p, other) / (float) Math.max(1, SaiyanAbilityManager.maxCooldown(other)));
-			boolean active = slot == AbilitySlot.SLOT_5 && (s.charging || s.kaioken());
-			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), true, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
+			String[] ids = ids(form, slot);
+			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
+			int cd = shown == null ? 0 : SaiyanAbilityManager.cooldownRemaining(p, shown);
+			float need = shown == null ? 0f : form.ape() ? SaiyanAbilityManager.apeKi(shown) : SaiyanKit.cost(p, SaiyanKit.baseKi(shown));
+			boolean usable = shown != null && (s.ki >= need || p.getAbilities().instabuild) && (!s.charging || slot == AbilitySlot.SLOT_5);
+			boolean toggle = SaiyanAbilityManager.FLIGHT.equals(shown); // its half-second guard isn't a cooldown to show
+			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, toggle ? 0f : left(p, shown), toggle || cd <= 0 ? 0 : (cd + 19) / 20,
+					SaiyanAbilityManager.FLIGHT.equals(other) ? 0f : left(p, other), slot == AbilitySlot.SLOT_5 && (s.charging || s.flying));
 		}
+	}
+
+	private static float left(LocalPlayer p, String id) {
+		return id == null ? 0f : Math.min(1f, SaiyanAbilityManager.cooldownRemaining(p, id) / (float) Math.max(1, SaiyanAbilityManager.maxCooldown(id)));
 	}
 
 	private static String keyLabel(AbilitySlot slot) {

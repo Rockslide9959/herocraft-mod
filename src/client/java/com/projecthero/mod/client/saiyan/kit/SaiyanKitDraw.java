@@ -30,6 +30,10 @@ final class SaiyanKitDraw {
 		return buffers.getBuffer(RenderType.debugQuads());
 	}
 
+	static Vector3f f(Vec3 v) {
+		return new Vector3f((float) v.x, (float) v.y, (float) v.z);
+	}
+
 	static float r(int rgb) {
 		return ((rgb >> 16) & 255) / 255f;
 	}

@@ -90,6 +90,7 @@
 		"SaiyanKitPoseMixin",
 		"SaiyanKitSpinMixin",
 		"SaiyanKitFirstPersonMixin",
+		"SaiyanChargeRootMixin",
 		"IronManRemovalParticleMixin",
 		"FirstPersonBodyLevelMixin",
 		"FirstPersonBodyHeadMixin",

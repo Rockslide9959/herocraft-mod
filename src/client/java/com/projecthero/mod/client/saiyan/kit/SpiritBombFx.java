@@ -141,6 +141,18 @@ public final class SpiritBombFx {
 					mc.level.addParticle(ParticleTypes.EXPLOSION, p.pos().x + o.x, p.pos().y + Math.abs(o.y), p.pos().z + o.z, 0, 0, 0);
 				}
 			}
+			case SpiritBombFxPayload.GATHER -> {
+				// the life lent by a creature, a friend or a crop: a few motes lift off it and stream up into the bomb
+				for (int i = 0; i < 4 && MOTES.size() < MOTE_CAP + 60; i++) {
+					Mote m = new Mote(p.id(), false);
+					m.x = p.pos().x + (RNG.nextDouble() - 0.5) * 0.6;
+					m.y = p.pos().y + (RNG.nextDouble() - 0.5) * 0.6;
+					m.z = p.pos().z + (RNG.nextDouble() - 0.5) * 0.6;
+					m.vy = 0.14 + 0.1 * RNG.nextDouble();
+					MOTES.add(m);
+				}
+				mc.level.addParticle(ParticleTypes.END_ROD, p.pos().x, p.pos().y, p.pos().z, 0, 0.08, 0);
+			}
 			case SpiritBombFxPayload.FIZZLE -> {
 				FIZZLES.add(new Timed(p.pos(), p.radius(), p.charge(), now));
 				for (int i = 0; i < 40 && MOTES.size() < MOTE_CAP + 40; i++) {

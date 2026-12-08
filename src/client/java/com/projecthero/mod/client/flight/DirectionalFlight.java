@@ -85,6 +85,7 @@ public final class DirectionalFlight {
 		tune = com.projecthero.mod.client.mutation.FlightClient.drafting(player, tune);
 
 		boolean sneak = player.input.shiftKeyDown;
+		boolean takeOff = com.projecthero.mod.client.saiyan.SaiyanClient.ignoresSneak(player); // v0.18.2: the Saiyan's Shift+V
 		boolean jump = player.input.jumping;
 		Vec3 current = player.getDeltaMovement();
 		// vanilla's LocalPlayer.aiStep has already nudged the vertical velocity by +-flyingSpeed x 3 for Space / Sneak
@@ -107,7 +108,7 @@ public final class DirectionalFlight {
 		float strafe = player.input.leftImpulse;
 		// v0.17.2 round 4: the same for Big Chill's held Shift+R: he hangs in the air breathing, he does not sink
 		int vertical = DirectionalFlightModel.verticalInput(jump, sneak,
-				boosting || com.projecthero.mod.omnitrix.alien.bigchill.BigChillKit.breathing(player));
+				boosting || takeOff || com.projecthero.mod.omnitrix.alien.bigchill.BigChillKit.breathing(player));
 
 		Vec3 wanted = DirectionalFlightModel.wantedVelocity(player.getLookAngle(), player.getYRot(), forward, strafe,
 				vertical, tune);
@@ -174,7 +175,7 @@ public final class DirectionalFlight {
 			return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.kryptonian(sprint, false), (sprint ? com.projecthero.mod.adamwarlock.AdamWarlockConfig.FLIGHT_SPRINT_BPS
 					: com.projecthero.mod.adamwarlock.AdamWarlockConfig.FLIGHT_CRUISE_BPS) / 20.0);
 		}
-		// v0.17.3: the Saiyan's double-tap-jump flight -- Kryptonian handling, 18 b/s cruise, 36 sprinting, x1.2 in Super Saiyan (55 at most)
+		// v0.17.3: the Saiyan's flight (Shift+V or double-tap jump) -- Kryptonian handling, 18 b/s cruise, 36 sprinting, by form (55 at most)
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
 			double mult = com.projecthero.mod.saiyan.Saiyan.flightSpeedMult(player);
 			double bps = Math.min(com.projecthero.mod.saiyan.SaiyanConfig.FLIGHT_MAX_BPS, (sprint ? com.projecthero.mod.saiyan.SaiyanConfig.FLIGHT_SPRINT_BPS

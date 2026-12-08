@@ -169,7 +169,7 @@ public final class FlightPoseHelper {
 				|| com.projecthero.mod.bluebeetle.BlueBeetle.flying(player)
 				// v0.17.1: the Falcon's jet flight (flat out while the jets burn)
 				|| com.projecthero.mod.falcon.Falcon.flying(player)
-				// v0.17.3: the Saiyan's Shift+X flight
+				// v0.17.3: the Saiyan's flight
 				|| com.projecthero.mod.saiyan.Saiyan.isFlying(player)
 				// v0.17.3: Starfire's double-tap-Space flight
 				|| com.projecthero.mod.starfire.Starfire.isFlying(player)

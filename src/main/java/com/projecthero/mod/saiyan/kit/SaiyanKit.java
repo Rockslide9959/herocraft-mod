@@ -62,7 +62,7 @@ public final class SaiyanKit {
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
-			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27;
+			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28;
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -478,7 +478,7 @@ public final class SaiyanKit {
 
 	/** The burst of Ki when a form begins. */
 	public static void shockwave(ServerPlayer p, float radius, int rgb) {
-		fx(p, SaiyanKitFxPayload.SHOCKWAVE, p.getId(), p.position(), Vec3.ZERO, radius, rgb, 0);
+		fx(p, SaiyanKitFxPayload.SHOCKWAVE, p.getId(), p.position(), Vec3.ZERO, radius, rgb, Saiyan.form(p).ultra() ? 1 : 0);
 	}
 
 	/** Mastered Ultra Instinct answers a dodged blow with a punch. */

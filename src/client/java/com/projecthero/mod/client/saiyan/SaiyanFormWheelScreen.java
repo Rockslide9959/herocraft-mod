@@ -1,0 +1,286 @@
+package com.projecthero.mod.client.saiyan;
+
+import java.util.List;
+
+import org.joml.Matrix4f;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.client.ModKeyBindings;
+import com.projecthero.mod.client.gui.PowerWheelScreen;
+import com.projecthero.mod.client.gui.TooltipWrap;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.network.SaiyanActionPayload;
+
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+
+/**
+ * v0.18.2: the form wheel (hold H). Every unlocked form round a ring, each slice a flame in the form's own colour, its short name and
+ * its Power %. Point at one and let go of H (or click): the middle shows its price, the text below what it does, or in red why it
+ * can't be entered now. The centre keeps the current form; Base powers down. The server re-checks everything. Doesn't pause.
+ */
+public final class SaiyanFormWheelScreen extends Screen {
+	private static final int DIM_TOP = 0x88000000, DIM_BOTTOM = 0xC0000000;
+	private static final int FILL = 0xF0100E0C, FILL_ALT = 0xF0161310, TRACK = 0xD0080604, CENTRE = 0xF00A0806;
+	private static final int GOLD = 0xFFFFD84A, GOLD_DIM = 0xFF7A6220, TEXT_DIM = 0xFFB8AC90;
+	private static final int DEAD_ZONE = 22;
+	private static final float OPEN_TICKS = 3f;
+
+	/** 9 x 9: '#' the flame, '+' its white heart. */
+	private static final String[] FLAME = { "....#....", "...##..#.", "#..###.#.", "##.######", "##.##+###", ".###++##.", ".##+++##.", "..#+++#..", "...###..." };
+
+	private int hovered = -1;
+	private float[] hoverAnim = new float[0];
+	private long lastFrameNanos;
+	private int ticksOpen;
+	private boolean held, picked;
+	/** Set only by the client screenshot harness: the wheel ignores the H key (stays open until closed). */
+	public static volatile boolean stayOpen;
+	/** Set only by the client screenshot harness: hover this slice (-1 = the mouse decides). */
+	public static volatile int forceHover = -1;
+
+	public SaiyanFormWheelScreen() {
+		super(Component.translatable("screen.projecthero.saiyan.form_wheel"));
+	}
+
+	@Override
+	public void tick() {
+		ticksOpen++;
+		Minecraft mc = Minecraft.getInstance();
+		InputConstants.Key key = KeyBindingHelper.getBoundKeyOf(ModKeyBindings.POWER_SELECT);
+		if (!stayOpen && key.getType() == InputConstants.Type.KEYSYM) {
+			if (InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue())) {
+				held = true;
+			} else if (held || ticksOpen > 2) {
+				pickAndClose();
+			}
+		}
+		if (mc.player == null || !Saiyan.hasPower(mc.player) || !mc.player.isAlive() || Saiyan.form(mc.player).ape()) {
+			onClose();
+		}
+	}
+
+	@Override
+	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+		if (!stayOpen && ModKeyBindings.POWER_SELECT.matches(keyCode, scanCode)) {
+			pickAndClose();
+			return true;
+		}
+		return super.keyReleased(keyCode, scanCode, modifiers);
+	}
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		pickAndClose();
+		return true;
+	}
+
+	private void pickAndClose() {
+		if (picked) {
+			return;
+		}
+		picked = true;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			List<SaiyanForm> forms = SaiyanForms.wheel(mc.player);
+			if (hovered >= 0 && hovered < forms.size() && forms.get(hovered) != Saiyan.form(mc.player)) {
+				SaiyanClient.send(SaiyanActionPayload.Action.PICK_FORM, forms.get(hovered).ordinal());
+			}
+		}
+		onClose();
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+
+	@Override
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		float open = openEase(partialTick);
+		g.fillGradient(0, 0, this.width, this.height, fade(DIM_TOP, open), fade(DIM_BOTTOM, open));
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
+			return;
+		}
+		List<SaiyanForm> forms = SaiyanForms.wheel(mc.player);
+		SaiyanForm cur = Saiyan.form(mc.player);
+		int n = forms.size();
+		if (hoverAnim.length != n) {
+			hoverAnim = new float[n];
+		}
+		float open = openEase(partialTick);
+		// room under the wheel for three wrapped rows and the hint
+		float outer = Math.max(64f, Math.min(128f, Math.min(this.width * 0.38f, (this.height - 92) / 2f)));
+		float inner = outer * 0.5f;
+		float lift = Math.max(4f, outer * 0.05f);
+		float cx = this.width / 2f;
+		float cy = Math.max(outer + 10f, this.height / 2f - 24f);
+		double seg = Math.PI * 2 / n;
+
+		hovered = -1;
+		if (Math.hypot(mouseX - cx, mouseY - cy) > DEAD_ZONE) {
+			double norm = (Math.atan2(mouseY - cy, mouseX - cx) + Math.PI / 2 + Math.PI / n + Math.PI * 2) % (Math.PI * 2);
+			hovered = (int) (norm / (Math.PI * 2) * n) % n;
+		}
+		if (forceHover >= 0 && forceHover < n) {
+			hovered = forceHover;
+		}
+		long now = System.nanoTime();
+		float dt = lastFrameNanos == 0L ? 0f : Math.min(0.1f, (now - lastFrameNanos) / 1.0e9f);
+		lastFrameNanos = now;
+		float k = 1f - (float) Math.exp(-dt * 18f);
+		for (int i = 0; i < n; i++) {
+			hoverAnim[i] += ((i == hovered ? 1f : 0f) - hoverAnim[i]) * k;
+		}
+
+		g.pose().pushPose();
+		g.pose().translate(cx, cy, 0);
+		float s = 0.82f + 0.18f * open;
+		g.pose().scale(s, s, 1f);
+		g.pose().translate(-cx, -cy, 0);
+		float gap = 1.6f;
+		float disc = inner - 5f;
+		VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
+		Matrix4f m = g.pose().last().pose();
+		PowerWheelScreen.sector(vc, m, cx, cy, disc - 1f, outer + 3f, 0, Math.PI * 2, fade(TRACK, open));
+		PowerWheelScreen.sector(vc, m, cx, cy, outer + 2f, outer + 3f, 0, Math.PI * 2, fade(GOLD_DIM, open));
+		for (int j = 0; j < n; j++) {
+			SaiyanForm f = forms.get(j);
+			float he = smooth(hoverAnim[j]);
+			boolean no = f != cur && f != SaiyanForm.BASE && SaiyanForms.refusal(mc.player, f) != null;
+			double mid = -Math.PI / 2 + j * seg, e0 = mid - seg / 2, e1 = mid + seg / 2;
+			float r0 = inner + lift * he * 0.6f, r1 = outer + lift * he * 1.4f;
+			int aura = SaiyanHud.colour(f);
+			int fill = lerp(j % 2 == 0 ? FILL : FILL_ALT, no ? 0xF8402020 : lerp(0xF8201A14, aura, 0.28f) | 0xF8000000, he);
+			int edge = lerp(f == cur ? GOLD : lerp(0xFF2A241C, aura, no ? 0.15f : 0.45f), 0xFFFFFFFF, he);
+			PowerWheelScreen.band(vc, m, cx, cy, r0, r1, e0, e1, gap, fade(fill, open));
+			PowerWheelScreen.band(vc, m, cx, cy, r1 - 1f, r1, e0, e1, gap, fade(edge, open));
+			PowerWheelScreen.band(vc, m, cx, cy, r0, r0 + 1f, e0, e1, gap, fade(edge, open));
+			PowerWheelScreen.side(vc, m, cx, cy, r0, r1, e0, gap, 1f, fade(edge, open));
+			PowerWheelScreen.side(vc, m, cx, cy, r0, r1, e1, gap, -1f, fade(edge, open));
+			if (f == cur) {
+				PowerWheelScreen.band(vc, m, cx, cy, r1 - 3f, r1, e0, e1, gap, fade(GOLD, open));
+			}
+		}
+		PowerWheelScreen.sector(vc, m, cx, cy, 0f, disc, 0, Math.PI * 2, fade(hovered < 0 ? 0xF0281E10 : CENTRE, open));
+		PowerWheelScreen.sector(vc, m, cx, cy, disc - 2f, disc, 0, Math.PI * 2, fade(GOLD_DIM, open));
+		g.flush();
+
+		for (int j = 0; j < n; j++) {
+			SaiyanForm f = forms.get(j);
+			float he = smooth(hoverAnim[j]);
+			boolean no = f != cur && f != SaiyanForm.BASE && SaiyanForms.refusal(mc.player, f) != null;
+			double mid = -Math.PI / 2 + j * seg;
+			float r = (inner + outer) / 2f + lift * he;
+			float fx = cx + (float) Math.cos(mid) * r, fy = cy + (float) Math.sin(mid) * r;
+			float px = Math.max(1f, Math.min(2.2f, (outer - inner) / 34f)) * (1f + 0.15f * he);
+			int aura = SaiyanHud.colour(f);
+			flame(g, fx, fy - 3f - 4.5f * px, px, fade(no ? lerp(0xFF4A423A, aura, 0.2f) : aura, open), fade(no ? 0xFF6A6058 : 0xFFFFFFFF, open));
+			float room = Math.max(22f, (float) (r * seg) - 6f);
+			int col = no ? 0xFF9A7A6A : f == cur ? GOLD : lerp(0xFFE8E0D0, 0xFFFFFFFF, he);
+			text(g, Component.translatable(f.shortKey()), fx, fy + 2f, room, 1f, fade(col, open));
+			text(g, Component.literal(Math.round(f.power * 100f) + "%"), fx, fy + 11f, room, 0.75f, fade(TEXT_DIM, open));
+		}
+		// the middle: the hovered form (else the current one) and its price
+		SaiyanForm shown = hovered >= 0 ? forms.get(hovered) : cur;
+		Component why = hovered < 0 || shown == cur || shown == SaiyanForm.BASE ? null : SaiyanForms.refusal(mc.player, shown);
+		List<FormattedCharSequence> name = this.font.split(Component.translatable(shown.nameKey()), Math.max(40, (int) (disc * 1.65f)));
+		int ty = -6 - name.size() * 5;
+		for (FormattedCharSequence line : name) {
+			float w = this.font.width(line);
+			float fit = Math.min(1f, disc * 1.75f / Math.max(1f, w));
+			g.pose().pushPose();
+			g.pose().translate(cx, cy + ty, 0);
+			g.pose().scale(fit, fit, 1f);
+			g.drawString(this.font, line, Math.round(-w / 2f), 0, fade(SaiyanHud.colour(shown), open), true);
+			g.pose().popPose();
+			ty += 10;
+		}
+		int price = Math.round(SaiyanForms.cost(mc.player, shown));
+		Component sub = hovered < 0 || shown == cur ? Component.translatable("screen.projecthero.saiyan.form_wheel.keep")
+				: shown == SaiyanForm.BASE ? Component.translatable("screen.projecthero.saiyan.form_wheel.base")
+						: price == 0 ? Component.translatable("screen.projecthero.saiyan.form_wheel.free") : Component.translatable("screen.projecthero.saiyan.form_wheel.cost", price);
+		text(g, sub, cx, cy + ty + 2, disc * 1.7f, 0.85f, fade(why != null ? 0xFFFF7A6A : TEXT_DIM, open));
+		if (shown.drain > 0f) {
+			text(g, Component.translatable(shown.burn > 0f ? "screen.projecthero.saiyan.form_wheel.drain_hp" : "screen.projecthero.saiyan.form_wheel.drain", SaiyanHud.num(shown.drain),
+					SaiyanHud.num(shown.burn)), cx, cy + ty + 12, disc * 1.6f, 0.75f, fade(TEXT_DIM, open));
+		}
+		g.pose().popPose();
+
+		int y = Math.round(cy + outer + lift + 8);
+		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key);
+		for (Component row : TooltipWrap.wrap(this.font, desc)) {
+			if (y > this.height - 22) {
+				break;
+			}
+			g.drawString(this.font, row, Math.round(cx - this.font.width(row) / 2f), y, fade(0xFFF4ECD8, open), false);
+			y += 10;
+		}
+		String h = this.font.plainSubstrByWidth(Component.translatable("screen.projecthero.saiyan.form_wheel.hint").getString(), this.width - 16);
+		g.drawString(this.font, h, Math.round(cx - this.font.width(h) / 2f), Math.min(this.height - 12, y + 2), fade(TEXT_DIM, open), false);
+	}
+
+	/** Centred on {@code x}, shrunk to fit {@code room}. */
+	private void text(GuiGraphics g, Component c, float x, float y, float room, float scale, int colour) {
+		float fit = Math.min(scale, room / Math.max(1, this.font.width(c)));
+		g.pose().pushPose();
+		g.pose().translate(x, y, 0);
+		g.pose().scale(fit, fit, 1f);
+		g.drawString(this.font, c, Math.round(-this.font.width(c) / 2f), 0, colour, true);
+		g.pose().popPose();
+	}
+
+	private static void flame(GuiGraphics g, float x, float y, float px, int colour, int heart) {
+		g.pose().pushPose();
+		g.pose().translate(x - 4.5f * px, y - 4.5f * px, 0);
+		g.pose().scale(px, px, 1f);
+		for (int r = 0; r < FLAME.length; r++) {
+			for (int c = 0; c < 9; c++) {
+				char ch = FLAME[r].charAt(c);
+				if (ch != '.') {
+					g.fill(c, r, c + 1, r + 1, ch == '+' ? heart : colour);
+				}
+			}
+		}
+		g.pose().popPose();
+	}
+
+	private float openEase(float partial) {
+		float t = Mth.clamp((ticksOpen + partial) / OPEN_TICKS, 0f, 1f);
+		return 1f - (1f - t) * (1f - t);
+	}
+
+	private static float smooth(float h) {
+		h = Mth.clamp(h, 0f, 1f);
+		return h * h * (3f - 2f * h);
+	}
+
+	private static int fade(int argb, float a) {
+		return (Math.round((argb >>> 24) * Mth.clamp(a, 0f, 1f)) << 24) | (argb & 0xFFFFFF);
+	}
+
+	private static int lerp(int c0, int c1, float t) {
+		int out = 0;
+		for (int shift = 24; shift >= 0; shift -= 8) {
+			out |= Math.round(Mth.lerp(t, (c0 >>> shift) & 0xFF, (c1 >>> shift) & 0xFF)) << shift;
+		}
+		return out;
+	}
+}
