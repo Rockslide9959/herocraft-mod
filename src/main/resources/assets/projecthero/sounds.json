@@ -6461,32 +6461,63 @@
   "space_suit_jet": {
     "subtitle": "subtitles.projecthero.space_suit_jet",
     "sounds": [
-      "projecthero:space/suit_jet"
+      {
+        "name": "minecraft:item/elytra/elytra_loop",
+        "pitch": 1.5
+      }
     ]
   },
   "space_suit_breath": {
     "subtitle": "subtitles.projecthero.space_suit_breath",
     "sounds": [
-      "projecthero:space/suit_breath1",
-      "projecthero:space/suit_breath2"
+      {
+        "name": "minecraft:random/breath",
+        "volume": 0.8,
+        "pitch": 0.7
+      }
     ]
   },
   "space_suit_clamp": {
     "subtitle": "subtitles.projecthero.space_suit_clamp",
     "sounds": [
-      "projecthero:space/suit_clamp"
+      {
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "volume": 0.764,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "volume": 0.764,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "volume": 0.764,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "volume": 0.764,
+        "pitch": 0.7
+      }
     ]
   },
   "oxygen_filler_pump": {
     "subtitle": "subtitles.projecthero.oxygen_filler_pump",
     "sounds": [
-      "projecthero:space/filler_pump"
+      {
+        "name": "minecraft:tile/piston/out",
+        "pitch": 0.6
+      }
     ]
   },
   "oxygen_filler_hiss": {
     "subtitle": "subtitles.projecthero.oxygen_filler_hiss",
     "sounds": [
-      "projecthero:space/filler_hiss"
+      {
+        "name": "minecraft:random/fizz",
+        "pitch": 1.5
+      }
     ]
   },
   "saiyan_ape_heartbeat": {
@@ -8831,6 +8862,54 @@
         "name": "minecraft:mob/warden/nearby_closer_3",
         "volume": 0.707,
         "pitch": 0.8
+      }
+    ]
+  },
+  "space_suit_breath.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/horse/breathe1",
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:mob/horse/breathe2",
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:mob/horse/breathe3",
+        "pitch": 0.5
+      }
+    ]
+  },
+  "space_suit_clamp.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/netherite/break1",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break2",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break3",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break4",
+        "volume": 0.565,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "oxygen_filler_pump.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:tile/piston/in",
+        "pitch": 0.6
       }
     ]
   }

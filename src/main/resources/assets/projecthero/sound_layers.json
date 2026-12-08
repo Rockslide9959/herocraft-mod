@@ -257,5 +257,14 @@
   },
   "maw_rumble": {
     "maw_rumble.layer1": 0
+  },
+  "space_suit_breath": {
+    "space_suit_breath.layer1": 30
+  },
+  "space_suit_clamp": {
+    "space_suit_clamp.layer1": 0
+  },
+  "oxygen_filler_pump": {
+    "oxygen_filler_pump.layer1": 20
   }
 }
