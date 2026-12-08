@@ -14,32 +14,17 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import org.joml.Vector3f;
+
 /**
- * v0.18.2: one of the Eclipse Toad's extra hit-boxes. Its own box is one square pillar in the middle; these cover the snout, the
- * arms, the legs and the rump, wherever it turns. Every hit goes to the toad itself, whose normal half second of hurt time keeps an
- * area attack that touches five boxes at one hit. Never saved.
+ * v0.18.2: one of the Eclipse Toad's hit-boxes. The toad fits them around its posed body every tick ({@link ToadPose}), and every hit on
+ * one goes to the toad, which sorts out what is one hit and what is several. Never saved.
  */
-public class EclipseToadPart extends Mob implements BigHitboxes.Big {
-	/** Blocks to its right, up and forward from the toad, and the box's width and height. */
-	public enum Kind {
-		SNOUT_R(5, 1, 6, 8, 12), SNOUT_L(-5, 1, 6, 8, 12), ARM_R(13, 0, 1.2, 7, 9.5), ARM_L(-13, 0, 1.2, 7, 9.5), LEG_R(11, 0, -7, 7.5, 9.5), LEG_L(-11, 0, -7, 7.5, 9.5),
-		RUMP(0, 0, -10, 8, 9);
-
-		final double right, up, forward;
-		final float width, height;
-
-		Kind(double right, double up, double forward, double width, double height) {
-			this.right = right;
-			this.up = up;
-			this.forward = forward;
-			this.width = (float) width;
-			this.height = (float) height;
-		}
-	}
-
-	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(EclipseToadPart.class, EntityDataSerializers.INT);
+public class EclipseToadPart extends Mob implements BigHitboxes.Big, BigHitboxes.Part {
+	private static final EntityDataAccessor<Vector3f> SIZE = SynchedEntityData.defineId(EclipseToadPart.class, EntityDataSerializers.VECTOR3);
 
 	private EclipseToadEntity owner;
 
@@ -49,46 +34,59 @@ public class EclipseToadPart extends Mob implements BigHitboxes.Big {
 		noPhysics = true;
 	}
 
-	static EclipseToadPart of(EclipseToadEntity owner, Kind kind) {
-		EclipseToadPart p = new EclipseToadPart(EclipseToads.PART, owner.level());
-		p.owner = owner;
-		p.entityData.set(KIND, kind.ordinal());
-		p.refreshDimensions();
-		p.follow();
-		return p;
-	}
-
-	public Kind kind() {
-		return Kind.values()[Math.floorMod(entityData.get(KIND), Kind.values().length)];
+	EclipseToadPart(EclipseToadEntity owner, AABB box) {
+		this(EclipseToads.PART, owner.level());
+		this.owner = owner;
+		fit(box);
+		setOldPosAndRot();
 	}
 
 	public EclipseToadEntity owner() {
 		return owner;
 	}
 
-	void follow() {
-		Kind k = kind();
-		setPos(owner.local(k.right, k.up, k.forward));
+	@Override
+	public Entity body() {
+		return owner;
+	}
+
+	/** Takes the shape of this box. Changes too small to notice aren't sent. */
+	void fit(AABB box) {
+		Vector3f size = entityData.get(SIZE), want = new Vector3f((float) box.getXsize(), (float) box.getYsize(), (float) box.getZsize());
+		if (size.distance(want) > 0.12f) {
+			entityData.set(SIZE, want);
+		}
+		Vec3 at = box.getBottomCenter();
+		if (at.distanceToSqr(position()) > 0.05 * 0.05) {
+			setPos(at);
+		}
 	}
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder b) {
 		super.defineSynchedData(b);
-		b.define(KIND, 0);
+		b.define(SIZE, new Vector3f(1, 1, 1));
 	}
 
 	@Override
 	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
 		super.onSyncedDataUpdated(key);
-		if (KIND.equals(key)) {
+		if (SIZE.equals(key)) {
 			refreshDimensions();
 		}
 	}
 
 	@Override
 	public EntityDimensions getDefaultDimensions(Pose pose) {
-		Kind k = entityData == null ? Kind.RUMP : kind();
-		return EntityDimensions.scalable(k.width, k.height);
+		Vector3f s = entityData.get(SIZE);
+		return EntityDimensions.scalable(Math.max(s.x, s.z), s.y);
+	}
+
+	/** Not square like other entities' boxes. */
+	@Override
+	protected AABB makeBoundingBox() {
+		Vector3f s = entityData.get(SIZE);
+		return new AABB(getX() - s.x / 2, getY(), getZ() - s.z / 2, getX() + s.x / 2, getY() + s.y, getZ() + s.z / 2);
 	}
 
 	@Override
@@ -115,7 +113,10 @@ public class EclipseToadPart extends Mob implements BigHitboxes.Big {
 		if (level().isClientSide || isRemoved()) {
 			return false;
 		}
-		return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) ? super.hurt(source, amount) : owner != null && owner.hurtPart(this, source, amount);
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return super.hurt(source, amount); // /kill and the like: the toad makes a new one
+		}
+		return owner != null && owner.hurtPart(this, source, amount);
 	}
 
 	@Override

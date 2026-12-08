@@ -2,10 +2,13 @@ package com.projecthero.mod.firearm;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.entity.BigHitboxes;
 import com.projecthero.mod.network.BulletHolePayload;
 import com.projecthero.mod.network.FirearmHeadshotPayload;
 
@@ -133,7 +136,9 @@ public final class FirearmShooting {
 			}
 
 			for (EntityHitResult entHit : hits) {
-				LivingEntity target = (LivingEntity) entHit.getEntity();
+				LivingEntity struck = (LivingEntity) entHit.getEntity();
+				// v0.18.2: pellets on separate hit-boxes of one boss are separate hits on the boss, not one blast
+				LivingEntity target = BigHitboxes.body(struck) instanceof LivingEntity body ? body : struck;
 				Vec3 hp = entHit.getLocation();
 				if (target instanceof Player && !pvp) {
 					// PvP disabled -> bullet passes harmlessly, still show the impact.
@@ -141,7 +146,7 @@ public final class FirearmShooting {
 					GunFx.tracer(level, player, data, muzzle, hp, 2);
 					continue;
 				}
-				boolean headshot = (spec != null && spec.forceHeadshot) || HeadshotResolver.isHeadshot(target, eye, end);
+				boolean headshot = (spec != null && spec.forceHeadshot) || HeadshotResolver.isHeadshot(struck, eye, end);
 				float dmg = headshot ? data.headDamage : data.bodyDamage;
 				if (spec != null && (headshot ? spec.headDamage : spec.bodyDamage) >= 0f) {
 					dmg = headshot ? spec.headDamage : spec.bodyDamage;
@@ -237,6 +242,8 @@ public final class FirearmShooting {
 			e.getBoundingBox().inflate(0.3).clip(from, to).ifPresent(hit -> out.add(new EntityHitResult(e, hit)));
 		}
 		out.sort(Comparator.comparingDouble(h -> h.getLocation().distanceToSqr(from)));
+		Set<Entity> bodies = new HashSet<>();
+		out.removeIf(h -> !bodies.add(BigHitboxes.body(h.getEntity()))); // one round goes through one boss once
 		return out;
 	}
 
