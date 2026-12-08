@@ -137,9 +137,6 @@ public final class HellflameConfig {
 	public static final int JET_BURN_SECONDS = 5;
 	public static final float JET_HEAT = 12f;
 	public static final int JET_COOLDOWN = 60;
-	/** Flight cruise, blocks a tick (18 b/s); Sprint makes it {@link #FLIGHT_SPRINT_SPEED} (26 b/s). */
-	public static final double FLIGHT_SPEED = 0.9;
-	public static final double FLIGHT_SPRINT_SPEED = 1.3;
 	public static final double FLIGHT_VERTICAL = 0.45;
 	public static final double FLIGHT_ACCEL = 0.22;
 	public static final int FLIGHT_COOLDOWN = 20;

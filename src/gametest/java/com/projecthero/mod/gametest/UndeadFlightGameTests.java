@@ -23,10 +23,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 Undead flight speeds + boost burn (user: "Make the flight 10 blocks per second cruise and 20 blocks per second sprint,
- * if player holds right click they should still be able to boost, while boosting they move at 32 blocks per second and it takes
- * 10 second for their body to fully burn away from this and when theyre just a head the player moves at 25 blocks per second").
- * The speeds, the burn's order and its step size (one tick of boosting is 1/200 of the body), the burn kept between boosts, a
+ * Undead's flight boost (v0.18.2: the shared double press of Sprint) burns the body away: the burn's order and its step size (one tick of boosting is 1/200 of the body), the burn kept between boosts, a
  * half-burnt stage lost whole on landing and grown back, and right click doing nothing else while flying. Mock players are not
  * ticked by the server: the burn is driven one step at a time ({@link UndeadFlight#burnTick}).
  */
@@ -51,28 +48,6 @@ public class UndeadFlightGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theFlightSpeedsAreTenTwentyBoostThirtyTwoHeadTwentyFive(GameTestHelper helper) {
-		helper.assertTrue(UndeadEjectConfig.FLIGHT_CRUISE_BPS == 10.0, "10 b/s cruising");
-		helper.assertTrue(UndeadEjectConfig.FLIGHT_SPRINT_BPS == 20.0, "20 b/s sprinting");
-		helper.assertTrue(UndeadEjectConfig.FLIGHT_BOOST_BPS == 32.0, "32 b/s boosting");
-		helper.assertTrue(UndeadEjectConfig.FLIGHT_HEAD_BPS == 25.0, "25 b/s as just a head");
-		ServerPlayer p = undead(helper);
-		UndeadState whole = Undead.state(p);
-		helper.assertTrue(UndeadFlight.bps(whole, now(p), false, false) == 10.0, "cruise 10");
-		helper.assertTrue(UndeadFlight.bps(whole, now(p), true, false) == 20.0, "sprint 20");
-		helper.assertTrue(UndeadFlight.bps(whole, now(p), false, true) == 32.0 && UndeadFlight.bps(whole, now(p), true, true) == 32.0,
-				"boost 32, sprinting or not");
-		for (int part = UndeadState.BODY; part < UndeadState.PARTS; part++) {
-			Undead.breakPart(p, part, UndeadState.KIND_BURNT);
-		}
-		UndeadState head = Undead.state(p);
-		helper.assertTrue(head.headOnly(now(p)), "just a head");
-		helper.assertTrue(UndeadFlight.bps(head, now(p), false, false) == 25.0 && UndeadFlight.bps(head, now(p), true, true) == 25.0,
-				"just a head: 25, boosting or not");
-		helper.succeed();
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theBoostBurnsLegsThenArmsThenBodyInTenSeconds(GameTestHelper helper) {
 		helper.assertTrue(UndeadEjectConfig.BURN_TOTAL_TICKS == 200, "10 s of boosting in all");
 		int sum = 0;
@@ -83,7 +58,7 @@ public class UndeadFlightGameTests implements FabricGameTest {
 		ServerPlayer p = undead(helper);
 		helper.assertTrue(UndeadFlight.start(p), "takes off");
 		UndeadFlight.setBoost(p, true);
-		helper.assertTrue(UndeadFlight.boosting(p), "right click held: boosting");
+		helper.assertTrue(UndeadFlight.boosting(p), "boosting");
 		int legsAt = -1, armsAt = -1, bodyAt = -1;
 		float last = UndeadFlight.burnProgress(Undead.state(p));
 		helper.assertTrue(last == 0f, "nothing burnt at the start");

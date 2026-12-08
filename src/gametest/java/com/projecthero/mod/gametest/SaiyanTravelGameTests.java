@@ -193,31 +193,6 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void flightSpeedsPerForm(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.BASE);
-		Object[][] want = { { SaiyanForm.BASE, 34, 47 }, { SaiyanForm.KAIOKEN_1, 35, 48 }, { SaiyanForm.KAIOKEN_2, 36, 49 }, { SaiyanForm.KAIOKEN_3, 37, 50 },
-				{ SaiyanForm.SSJ, 36, 50 }, { SaiyanForm.SSJ_FULL, 37, 51 }, { SaiyanForm.SSJ2, 38, 52 }, { SaiyanForm.SSJ3, 38, 53 }, { SaiyanForm.SSJ4, 39, 53 },
-				{ SaiyanForm.SSG, 39, 54 }, { SaiyanForm.SSB, 40, 55 }, { SaiyanForm.UI_SIGN, 40, 55 }, { SaiyanForm.SSB_KAIOKEN, 41, 56 }, { SaiyanForm.MASTERED_UI, 42, 57 } };
-		SaiyanFlight.start(p);
-		for (Object[] w : want) {
-			SaiyanForms.set(p, (SaiyanForm) w[0]);
-			helper.assertTrue(Saiyan.isFlying(p), "changing form keeps flying");
-			near(helper, Saiyan.flightBps(p, false), 15, 0.01, w[0] + " cruise");
-			near(helper, Saiyan.flightBps(p, true), (int) w[1], 0.01, w[0] + " sprint");
-			near(helper, ((SaiyanForm) w[0]).boostBps, (int) w[2], 0.01, w[0] + " boost");
-		}
-		SaiyanFlight.boost(p);
-		helper.assertTrue(!Saiyan.boosting(p), "only while sprinting");
-		p.setSprinting(true);
-		SaiyanFlight.boost(p);
-		helper.assertTrue(Saiyan.boosting(p), "boosting");
-		near(helper, Saiyan.flightBps(p, true), 57, 0.01, "at full boost");
-		SaiyanFlight.stop(p);
-		helper.assertTrue(!Saiyan.boosting(p), "it ends with the flight");
-		helper.succeed();
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hairSwitchIsRemembered(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(!Saiyan.hairOff(p), "on at first");

@@ -29,8 +29,6 @@ public final class VisionConfig {
 	public static final int SYNC_INTERVAL = 5;
 
 	// ---------------------------------------------------------------- flight (double-tap Space, free)
-	public static final double FLIGHT_CRUISE_BPS = 20.0;
-	public static final double FLIGHT_SPRINT_BPS = 36.0;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

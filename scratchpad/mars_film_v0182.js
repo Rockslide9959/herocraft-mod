@@ -11,7 +11,6 @@ const shots = path.join(base, 'screenshots'); // Screenshot.grab writes into <di
 const out = path.join(root, 'docs', 'screenshots', 'v0.18.2', 'mars', process.argv[3] || '');
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
-for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(shots, f), path.join(out, f));
 for (const dir of fs.readdirSync(base).filter(d => d.startsWith('film_'))) {
 	const film = path.join(base, dir, 'screenshots');
 	const frames = fs.readdirSync(film).filter(f => /^f\d{3}\.png$/.test(f)

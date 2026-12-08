@@ -589,7 +589,7 @@ public final class HellflameMoves {
 			p.serverLevel().sendParticles(QuirkParticles.SMOKE_PUFF, p.getX(), p.getY() - 0.1, p.getZ(), 1, 0.15, 0.1, 0.15, 0.01);
 		}
 		double speed = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
-		heat(p, flightHeatPerTick(speed));
+		heat(p, flightHeatPerTick(speed) * com.projecthero.mod.flight.FlightBoost.cost(p));
 	}
 
 	/**

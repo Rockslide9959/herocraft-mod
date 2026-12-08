@@ -349,7 +349,7 @@ public final class TelekinesisHandlers {
 					MutationVisuals.stopIf(p, "float_arms");
 					return;
 				}
-				if (!drainPsiSoft(ctx, DRAIN_FLIGHT)) {
+				if (!drainPsiSoft(ctx, DRAIN_FLIGHT * com.projecthero.mod.flight.FlightBoost.cost(p))) {
 					ctx.setToggled(false);
 					HeroFlight.setFlying(p, false);
 					MutationVisuals.stopIf(p, "float_arms");

@@ -45,7 +45,7 @@ import net.minecraft.world.phys.Vec3;
  * sprint-flying, the dashes and the big moves, and refills 12 a second on the ground or while cruising.
  *
  * <p>The movement is the client's (the shared directional flight, {@code client.flight.DirectionalFlight}, reading
- * {@code DirectionalFlightModel#flightPower}): 20 blocks a second cruising, 50 sprint-flying (user numbers), x1.6 with
+ * {@code DirectionalFlightModel#flightPower}): cruise, sprint and boost from {@code flight.FlightSpeeds}, x1.6 with
  * Afterburner, x1.5 in a Slipstream. The server drives the dashes by sending the velocity every tick of the move
  * ({@link #drive}), which the client's flight adopts.
  *
@@ -59,7 +59,7 @@ public final class FlightHandlers {
 	// ---- Lift ----
 	public static final float MAX_LIFT = 100.0f;
 	public static final float LIFT_REGEN_PER_SECOND = 12.0f;
-	/** v0.16.5: sprint-flying (50 b/s) spends 6 Lift a second; with the meter empty you can only cruise. */
+	/** Sprint-flying spends 6 Lift a second, the boost double; with the meter empty you can only cruise. */
 	public static final float SPRINT_LIFT_PER_SECOND = 6.0f;
 	public static final float AFTERBURNER_LIFT_PER_SECOND = 8.0f;
 	public static final float SLIPSTREAM_LIFT_PER_SECOND = 4.0f;
@@ -74,9 +74,7 @@ public final class FlightHandlers {
 	public static final float COST_TAKEOFF = 20.0f;
 	public static final float COST_UPDRAFT = 25.0f;
 
-	// ---- speeds (blocks a second; the client's flight tune reads these) ----
-	public static final double CRUISE_BPS = 20.0;
-	public static final double SPRINT_BPS = 50.0;
+	// ---- speeds (cruise / sprint / boost are flight.FlightSpeeds.FLIGHT_POWER) ----
 	public static final double AFTERBURNER_MULT = 1.6;
 	public static final double SLIPSTREAM_MULT = 1.5;
 	/** Space / Sneak straight up and down. */
@@ -162,6 +160,11 @@ public final class FlightHandlers {
 	public static float lift(ServerPlayer p) {
 		seed(p);
 		return res(p, "lift");
+	}
+
+	/** Enough Lift to sprint-fly. */
+	public static boolean hasLift(ServerPlayer p) {
+		return p.getAbilities().instabuild || res(p, "lift") >= 0.5f;
 	}
 
 	public static boolean hovering(Player p) {
@@ -425,7 +428,7 @@ public final class FlightHandlers {
 		boolean slip = res(p, "slip") > 0.5f;
 		boolean creative = p.getAbilities().instabuild;
 		if (!creative && (sprinting || burn || slip)) {
-			float per = (sprinting ? SPRINT_LIFT_PER_SECOND : 0f) + (burn ? AFTERBURNER_LIFT_PER_SECOND : 0f)
+			float per = (sprinting ? SPRINT_LIFT_PER_SECOND * com.projecthero.mod.flight.FlightBoost.cost(p) : 0f) + (burn ? AFTERBURNER_LIFT_PER_SECOND : 0f)
 					+ (slip ? SLIPSTREAM_LIFT_PER_SECOND : 0f);
 			drain(p, per);
 			if (res(p, "lift") <= 0.01f) {

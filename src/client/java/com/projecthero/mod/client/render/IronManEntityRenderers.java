@@ -16,7 +16,7 @@ public final class IronManEntityRenderers {
 		com.projecthero.mod.client.ironman.IronManMk4HydroClient.initialize();
 		com.projecthero.mod.client.ironman.IronManMk7Client.initialize(); // v0.17.7 (user): Mk VII Afterburner + module right-click
 		com.projecthero.mod.client.ironman.IronManMk6Client.initialize(); // v0.17.7 (user): the Mk VI Flight Boost + Overcharge look
-		com.projecthero.mod.client.ironman.IronManSprintBoostClient.initialize(); // v0.17.7 (user): per-suit double-tap sprint boost
+		com.projecthero.mod.client.flight.FlightBoostClient.initialize(); // v0.18.2: the one flight boost, every flight
 		com.projecthero.mod.client.ironman.IronManSpaceClient.initialize(); // v0.17.7 (user): Mk VIII Supernova aura, drone, cannon orb
 		// v0.14.21: the Mark VII delivery pod + the Mark V suitcase model / layer
 		EntityRendererRegistry.register(IronManEntityTypes.DELIVERY_POD,

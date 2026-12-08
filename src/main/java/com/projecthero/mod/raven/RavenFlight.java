@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.3 Raven: her calm levitation. <b>Double-tap Space</b> in the air takes off / lands, built like the Saiyan's: vanilla
  * {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement the client's shared directional flight
- * ({@link RavenConfig#FLIGHT_CRUISE_BPS} cruising, {@link RavenConfig#FLIGHT_SPRINT_BPS} sprinting, a dead hover with no input). Free,
+ * ({@code flight.FlightSpeeds}, a dead hover with no input). Free,
  * and it ends on landing or another double-tap. Meditation (Shift+V held) uses the same abilities to float her in place with no
  * movement at all (the client's tune is zero while she meditates).
  */

@@ -246,7 +246,7 @@ public final class HeroLanding {
 				s = t.dropStyle;
 			}
 			if (s != HeroLandingStyle.NONE && t.airTicks >= MIN_AIR_TICKS && fast(t.peakDescent, t.peakSpeed) && !ACTIVE.containsKey(p.getUUID())) {
-				trigger(p, s, strength(t.peakDescent, t.peakSpeed));
+				trigger(p, s, strength(t.peakDescent, Math.min(t.peakSpeed, STRENGTH_SPEED_CAP)));
 			}
 		}
 		t.wasOnGround = true;
@@ -260,6 +260,9 @@ public final class HeroLanding {
 	public static boolean fast(double descent, double speed) {
 		return descent >= FAST_DESCENT || (speed >= DIVE_SPEED && descent >= DIVE_DESCENT);
 	}
+
+	/** v0.18.2: the Sentry's landing hurts by its strength, so coming in faster than the old 44 b/s counts as 44. */
+	public static final double STRENGTH_SPEED_CAP = 2.2;
 
 	/** 0..1: how hard the landing was (scales the shockwave, the shake and the sound). */
 	public static float strength(double descent, double speed) {

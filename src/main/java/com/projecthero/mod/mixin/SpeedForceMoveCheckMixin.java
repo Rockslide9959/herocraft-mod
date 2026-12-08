@@ -25,7 +25,10 @@ public abstract class SpeedForceMoveCheckMixin {
 			target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;isSingleplayerOwner()Z"))
 	private boolean projecthero$speedForceFastMove(boolean original) {
 		// v0.17.2 (user: Overdrive "170 blocks per second while running"): XLR8 runs 8.5 blocks a tick, more with a Speed potion
-		return original || SpeedForceSpeedster.hasPower(this.player) || com.projecthero.mod.omnitrix.alien.xlr8.Xlr8Kit.is(this.player)
+		return original || SpeedForceSpeedster.hasPower(this.player)
+				// v0.18.2: sprint and boost flight reach 7.5 blocks a tick, and one late packet doubles that
+				|| com.projecthero.mod.flight.FlightSpeeds.of(this.player) != null
+				|| com.projecthero.mod.omnitrix.alien.xlr8.Xlr8Kit.is(this.player)
 				|| com.projecthero.mod.omnitrix.alien.waybig.WayBigKit.is(this.player) // v0.17.2: Way Big strides 40-block steps
 				|| com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltKit.rolling(this.player) // v0.17.2: the ball sprints 25 blocks a second
 				|| com.projecthero.mod.omnitrix.alien.jetray.JetrayKit.fastMove(this.player); // v0.17.2 round 4: Supersonic Flight, 200 blocks a second

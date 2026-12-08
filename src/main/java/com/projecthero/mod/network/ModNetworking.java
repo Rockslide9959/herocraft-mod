@@ -92,7 +92,6 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(UndeadFlightPayload.TYPE, UndeadFlightPayload.CODEC); // v0.17.3
 		PayloadTypeRegistry.playC2S().register(SymbioteWingsPayload.TYPE, SymbioteWingsPayload.CODEC); // v0.17.5
 		PayloadTypeRegistry.playC2S().register(SymbioteKitPayload.TYPE, SymbioteKitPayload.CODEC); // v0.17.5 moveset v3
-		PayloadTypeRegistry.playC2S().register(UndeadBoostPayload.TYPE, UndeadBoostPayload.CODEC); // v0.17.3 flight boost
 		PayloadTypeRegistry.playC2S().register(UndeadHeadThrowPayload.TYPE, UndeadHeadThrowPayload.CODEC); // v0.17.3: right click mid-throw
 		PayloadTypeRegistry.playS2C().register(GreenLanternRingScanPayload.TYPE, GreenLanternRingScanPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GreenLanternCuePayload.TYPE, GreenLanternCuePayload.CODEC); // v0.17.1 combos + ring voice
@@ -183,7 +182,6 @@ public final class ModNetworking {
 				// v0.17.7 round 2 (user): the Mk IV Hydro Boost (double-tap sprint while sprint-flying underwater; re-validated)
 				case HYDRO_BOOST -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.requestWaterBoost(context.player());
 				// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint while sprint-flying; re-validated)
-				case MK6_FLIGHT_BOOST -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.requestBoost(context.player());
 				// v0.17.7 (user): the Mk V's Shift+hold C picker (re-validated in EraOneMk5Cloak)
 				case MK5_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.SUITCASE);
@@ -191,7 +189,6 @@ public final class ModNetworking {
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK);
 				case MK5_DECLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.DECLOAK);
-				case SPRINT_BOOST -> com.projecthero.mod.ironman.IronManSprintBoost.request(context.player()); // v0.17.7 (user)
 				// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker (re-validated in EraTwoMk6Moves.choose)
 				case MK6_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.PICK_SUITCASE);
@@ -445,8 +442,6 @@ public final class ModNetworking {
 		ServerPlayNetworking.registerGlobalReceiver(UndeadFlightPayload.TYPE, (payload, context) ->
 				com.projecthero.mod.undead.UndeadAbilityManager.doubleJump(context.player()));
 		// v0.17.3: Undead's right click held / let go while flying -- the boost (32 b/s, the body burns away).
-		ServerPlayNetworking.registerGlobalReceiver(UndeadBoostPayload.TYPE, (payload, context) ->
-				com.projecthero.mod.undead.UndeadFlight.setBoost(context.player(), payload.held()));
 		// v0.17.3: Undead right-clicked while his thrown head is in the air -- the body grows back now.
 		ServerPlayNetworking.registerGlobalReceiver(UndeadHeadThrowPayload.TYPE, (payload, context) ->
 				com.projecthero.mod.undead.UndeadHeadThrow.regrowNow(context.player()));

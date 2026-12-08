@@ -167,7 +167,8 @@ public final class HeroFlight {
 		if (flying) {
 			player.getAbilities().flying = true;
 			player.resetFallDistance();
-			float stamina = ExperimentalPowers.getResource(player, active, STAMINA) - DRAIN_PER_TICK;
+			float stamina = ExperimentalPowers.getResource(player, active, STAMINA)
+					- DRAIN_PER_TICK * com.projecthero.mod.flight.FlightBoost.cost(player);
 			if (stamina <= 0.0f) {
 				ExperimentalPowers.setResource(player, active, STAMINA, 0.0f, MAX_STAMINA);
 				setFlying(player, false);

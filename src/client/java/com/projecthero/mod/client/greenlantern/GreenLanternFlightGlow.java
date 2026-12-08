@@ -30,7 +30,7 @@ public final class GreenLanternFlightGlow {
 			return;
 		}
 		float k = GreenLanternFlightFx.auraStrength(player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-		float boost = player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_BOOSTING, false) || player.isSprinting() ? 1f : 0f;
+		float boost = com.projecthero.mod.flight.FlightBoost.on(player) || player.isSprinting() ? 1f : 0f;
 		GreenLanternOutline.render(pose, buffers, player, model, k, boost, false);
 	}
 }

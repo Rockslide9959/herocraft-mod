@@ -55,7 +55,7 @@ films `touch_films.sh`).
 - **Toughness**: netherite-level -- armour +20, toughness +12, knockback resistance 0.4 (attribute modifiers in `Shazam.reconcile`;
   the old flat 35% cut in `ShazamDamage` is gone). Magic still hurts him 50% more. 40 health (+20), +40% speed, no hunger drain, fear
   immunity, unchanged.
-- **Flight**: 18 b/s cruising, 34 sprinting (was 22 / 44; Thor, Cosmic, flies 18 / 36).
+- **Flight**: 20 b/s cruising, 65 sprinting, 100 boosted (`FLIGHT_SPEEDS.md`).
 - **Family** members get half of every hit and half the health / melee bonus, and no ultimate.
 
 ## The kit (S-H-A-Z-A-M)
