@@ -154,7 +154,10 @@
 		cmd("marstrials match " + me + " " + n);
 		gear(god);
 		if (film || crew) {
-			cmd("effect give " + me + " minecraft:resistance infinite 2 true");
+			cmd("effect give " + me + " minecraft:resistance infinite " + (n == 10 ? 3 : 2) + " true");
+			if (n == 10) {
+				cmd("effect give " + me + " minecraft:strength infinite 2 true");
+			}
 			cmd("effect give " + me + " minecraft:regeneration infinite 1 true");
 		}
 		client(() -> {
@@ -191,7 +194,7 @@
 					s[0] = t == null ? "won all" : t.losses > 0 ? "LOST" : "won";
 					return;
 				}
-				if (!god && h < 9 && tick - ate[0] > 80 && apples[0] < 10) { // stands in for eating one of ten golden apples
+				if (!god && h < 9 && tick - ate[0] > 80 && apples[0] < (film ? 99 : 10)) { // stands in for eating one of ten golden apples
 					ate[0] = tick;
 					apples[0]++;
 					p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 100, 1));

@@ -36,11 +36,11 @@ public class TwinEntity extends Gladiator {
 	}
 
 	public static AttributeSupplier.Builder phobos() {
-		return stats(300, 14, 0.27, 8, 0.8);
+		return stats(280, 12, 0.27, 8, 0.8);
 	}
 
 	public static AttributeSupplier.Builder deimos() {
-		return stats(300, 12, 0.33, 6, 0.4);
+		return stats(280, 10, 0.33, 6, 0.4);
 	}
 
 	public boolean isPhobos() {
