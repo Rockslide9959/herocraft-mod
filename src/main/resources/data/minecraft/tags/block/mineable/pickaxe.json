@@ -68,6 +68,7 @@
     "projecthero:moon_crystal_cluster",
     "projecthero:crystal_lantern",
     "projecthero:ember_lantern",
-    "projecthero:oxygen_filler"
+    "projecthero:oxygen_filler",
+    "#projecthero:mars_mineable_pickaxe"
   ]
 }

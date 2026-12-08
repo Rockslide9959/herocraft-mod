@@ -67,6 +67,8 @@ public final class SpaceItems {
 	public static Item SPACE_HELMET, OXYGEN_TANK;
 	/** v0.18.2 Moon update: the crystal shard, and the three mobs' trophies the Moonfolk Elder asks for. */
 	public static Item BLUE_MOON_SHARD, LURKER_CLAW, ASTRONAUT_LOG, HOLLOW_MASK;
+	/** v0.18.2 Mars update: the gladiators' metal. */
+	public static Item RAW_CRIMSONITE, CRIMSONITE_INGOT;
 
 	/** Every space item in tab order (blocks first). */
 	public static final List<Item> ALL = new ArrayList<>();
@@ -104,6 +106,8 @@ public final class SpaceItems {
 		LURKER_CLAW = register("lurker_claw", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.UNCOMMON), "lurker_claw"));
 		ASTRONAUT_LOG = register("astronaut_log", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.UNCOMMON), "astronaut_log"));
 		HOLLOW_MASK = register("hollow_mask", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.UNCOMMON), "hollow_mask"));
+		RAW_CRIMSONITE = register("raw_crimsonite", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.UNCOMMON).fireResistant(), "raw_crimsonite"));
+		CRIMSONITE_INGOT = register("crimsonite_ingot", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.UNCOMMON).fireResistant(), "crimsonite_ingot"));
 		SPACE_HELMET = register("space_helmet", new SpaceHelmetItem(SPACE_SUIT, new Item.Properties().stacksTo(1)
 				.durability(ArmorItem.Type.HELMET.getDurability(18))));
 		OXYGEN_TANK = register("oxygen_tank", new OxygenTankItem(new Item.Properties().stacksTo(1)

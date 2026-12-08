@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "projecthero:scorched_rock",
+    "projecthero:canyon_crystal",
+    "projecthero:bright_canyon_crystal",
+    "projecthero:canyon_crystal_cluster",
+    "projecthero:crimsonite_ore",
+    "projecthero:crimsonite_block",
+    "projecthero:clawed_martian_rock"
+  ]
+}

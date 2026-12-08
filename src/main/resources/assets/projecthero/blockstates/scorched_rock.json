@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "projecthero:block/scorched_rock"
+      },
+      {
+        "model": "projecthero:block/scorched_rock",
+        "y": 90
+      },
+      {
+        "model": "projecthero:block/scorched_rock",
+        "y": 180
+      },
+      {
+        "model": "projecthero:block/scorched_rock",
+        "y": 270
+      }
+    ]
+  }
+}
