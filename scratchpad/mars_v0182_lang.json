@@ -1,0 +1,17 @@
+{
+  "biome.projecthero.mars_dunes": "Crimson Dunes",
+  "biome.projecthero.mars_olympus": "Olympus",
+  "biome.projecthero.mars_crystal": "Crystal Canyons",
+  "block.projecthero.crimson_sand": "Crimson Sand",
+  "block.projecthero.scorched_rock": "Scorched Rock",
+  "block.projecthero.canyon_crystal": "Canyon Crystal",
+  "block.projecthero.bright_canyon_crystal": "Bright Canyon Crystal",
+  "block.projecthero.canyon_crystal_cluster": "Canyon Crystal Cluster",
+  "block.projecthero.clawed_martian_rock": "Clawed Martian Rock",
+  "block.projecthero.crimsonite_ore": "Crimsonite Ore",
+  "block.projecthero.crimsonite_block": "Block of Crimsonite",
+  "item.projecthero.raw_crimsonite": "Raw Crimsonite",
+  "item.projecthero.raw_crimsonite.desc": "Smelt it into a Crimsonite Ingot.",
+  "item.projecthero.crimsonite_ingot": "Crimsonite Ingot",
+  "item.projecthero.crimsonite_ingot.desc": "The blood-red metal of Martian gladiators. Found at Olympus and in the Crystal Canyons."
+}

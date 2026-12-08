@@ -1,4 +1,4 @@
-package com.projecthero.mod.client.space.mars;
+package com.projecthero.mod.client.space.mars.rover;
 
 import java.util.List;
 

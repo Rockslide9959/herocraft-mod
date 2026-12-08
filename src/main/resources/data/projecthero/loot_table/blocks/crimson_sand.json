@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "projecthero:blocks/crimson_sand",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projecthero:crimson_sand"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

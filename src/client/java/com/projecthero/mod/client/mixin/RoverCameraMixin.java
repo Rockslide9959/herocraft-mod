@@ -4,7 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import com.projecthero.mod.client.space.mars.RoverClient;
+import com.projecthero.mod.client.space.mars.rover.RoverClient;
 
 import net.minecraft.client.Camera;
 

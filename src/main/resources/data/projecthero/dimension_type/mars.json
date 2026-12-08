@@ -12,8 +12,8 @@
   "monster_spawn_block_light_limit": 0,
   "has_skylight": true,
   "ambient_light": 0.05,
-  "min_y": -64,
-  "height": 384,
-  "logical_height": 384,
+  "min_y": -256,
+  "height": 576,
+  "logical_height": 576,
   "effects": "projecthero:mars"
 }

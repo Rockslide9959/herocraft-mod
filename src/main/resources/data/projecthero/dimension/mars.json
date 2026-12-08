@@ -8,7 +8,10 @@
       "biomes": {
         "mars": "projecthero:mars",
         "mars_canyon": "projecthero:mars_canyon",
-        "mars_polar": "projecthero:mars_polar"
+        "mars_polar": "projecthero:mars_polar",
+        "mars_dunes": "projecthero:mars_dunes",
+        "mars_olympus": "projecthero:mars_olympus",
+        "mars_crystal": "projecthero:mars_crystal"
       }
     }
   }

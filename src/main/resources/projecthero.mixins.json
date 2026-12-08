@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"BifrostFlightKickMixin",
+		"MarsDeepUpgradeMixin",
 		"WolverineArmourPierceMixin",
 		"SpaceGravityMixin",
 		"SpaceZeroGMixin",

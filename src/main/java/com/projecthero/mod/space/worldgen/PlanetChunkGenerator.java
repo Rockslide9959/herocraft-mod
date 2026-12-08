@@ -8,6 +8,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.mars.city.MarsDeep;
 import com.projecthero.mod.space.structure.MoonMawStructure;
 import com.projecthero.mod.space.structure.SpacePads;
 
@@ -99,7 +100,7 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 	@Override
 	public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState rs, StructureManager structures, ChunkAccess chunk) {
 		PlanetTerrain t = terrain(rs);
-		int minY = chunk.getMinBuildHeight();
+		int minY = planet == PlanetTerrain.Planet.MARS ? MarsDeep.TOP : chunk.getMinBuildHeight(); // v0.18.2: below it is MarsDeep's
 		int maxY = chunk.getMaxBuildHeight() - 1;
 		ChunkPos cp = chunk.getPos();
 		List<SpacePads.Pad> pads = SpacePads.near(structures, cp);
@@ -166,6 +167,9 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 				}
 			}
 		});
+		if (planet == PlanetTerrain.Planet.MARS) {
+			MarsDeep.fill(chunk, t); // v0.18.2: the deep, the Martian cities and the ways down to them
+		}
 		return CompletableFuture.completedFuture(chunk);
 	}
 

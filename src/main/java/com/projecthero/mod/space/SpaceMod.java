@@ -59,7 +59,7 @@ public final class SpaceMod {
 		com.projecthero.mod.space.village.MoonVillages.initialize();
 		com.projecthero.mod.space.moonfolk.MoonfolkMod.initialize();
 		com.projecthero.mod.space.rocket.Rockets.initialize(); // v0.18.2: the rocket, its pad, parts and fuel
-		com.projecthero.mod.space.mars.rover.Rovers.initialize(); // v0.18.2: the Mars Rover
+		com.projecthero.mod.space.mars.MarsMod.initialize(); // v0.18.2: Mars and the Trials of Ares
 		if (!TRAVEL_OPEN) {
 			return;
 		}

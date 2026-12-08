@@ -370,7 +370,6 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.space.SpaceClient.initialize(); // v0.17.7: space travel -- skies, seamless hand-off, oxygen / nav HUD
 		com.projecthero.mod.client.space.mob.SpaceMobsClient.initialize(); // v0.17.7 space phase 3: space mobs + the Ares Colossus
 		com.projecthero.mod.client.space.rocket.RocketClient.initialize(); // v0.18.2: the rocket
-		com.projecthero.mod.client.space.mars.RoverClient.initialize(); // v0.18.2: the Mars Rover
 		com.projecthero.mod.client.space.eclipsetoad.EclipseToadClient.initialize(); // v0.18.2: the Eclipse Toad
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register(
 				(entityType, entityRenderer, registrationHelper, context) -> {
