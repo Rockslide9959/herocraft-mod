@@ -56,5 +56,16 @@
     "wolverine_heal_surge.layer1": 0,
     "wolverine_heal_surge.layer2": 9,
     "wolverine_heal_surge.layer3": 20
+  },
+  "hero_landing_impact": {
+    "hero_landing_impact.layer1": 0,
+    "hero_landing_impact.layer2": 0,
+    "hero_landing_impact.layer3": 0
+  },
+  "hero_landing_hardlight": {
+    "hero_landing_hardlight.layer1": 0
+  },
+  "hero_landing_cosmic": {
+    "hero_landing_cosmic.layer1": 0
   }
 }

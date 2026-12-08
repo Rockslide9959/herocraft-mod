@@ -3241,7 +3241,12 @@
     "subtitle": "subtitles.projecthero.hero_landing_impact",
     "sounds": [
       {
-        "name": "projecthero:hero_landing/impact"
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "pitch": 0.9
       }
     ]
   },
@@ -3249,7 +3254,8 @@
     "subtitle": "subtitles.projecthero.hero_landing_hardlight",
     "sounds": [
       {
-        "name": "projecthero:hero_landing/hardlight"
+        "name": "minecraft:mob/breeze/shoot",
+        "pitch": 0.8
       }
     ]
   },
@@ -3257,7 +3263,8 @@
     "subtitle": "subtitles.projecthero.hero_landing_cosmic",
     "sounds": [
       {
-        "name": "projecthero:hero_landing/cosmic"
+        "name": "minecraft:item/trident/riptide1",
+        "pitch": 1.2
       }
     ]
   },
@@ -6685,6 +6692,116 @@
         "name": "minecraft:mob/turtle/egg/egg_crack5",
         "volume": 0.889,
         "pitch": 0.7
+      }
+    ]
+  },
+  "hero_landing_impact.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.6,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.6,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.6,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "volume": 0.6,
+        "pitch": 1.1
+      }
+    ]
+  },
+  "hero_landing_impact.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/deepslate/break1",
+        "volume": 0.9,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break2",
+        "volume": 0.9,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break3",
+        "volume": 0.9,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break4",
+        "volume": 0.9,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "hero_landing_impact.layer3": {
+    "sounds": [
+      {
+        "name": "minecraft:damage/fallbig",
+        "volume": 0.9,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "hero_landing_hardlight.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/respawn_anchor/set_spawn1",
+        "volume": 0.5,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/respawn_anchor/set_spawn2",
+        "volume": 0.5,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/respawn_anchor/set_spawn3",
+        "volume": 0.5,
+        "pitch": 1.7
+      }
+    ]
+  },
+  "hero_landing_cosmic.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.6,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.6,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.6,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.6,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.6,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.6,
+        "pitch": 0.8
       }
     ]
   }
