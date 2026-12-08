@@ -220,7 +220,7 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 	@Override
 	public boolean busy(ServerPlayer player) {
 		ApeState s = state(player);
-		return s != null && (s.exiting() || growing(player) || s.move() != MOVE_NONE);
+		return s != null && !ready(player, true); // the key code drops presses while busy: a chained stomp must get through
 	}
 
 	// ---------------------------------------------------------------- in and out
