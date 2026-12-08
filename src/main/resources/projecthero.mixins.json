@@ -5,6 +5,7 @@
 	"mixins": [
 		"BifrostFlightKickMixin",
 		"MarsDeepUpgradeMixin",
+		"WormNoiseMixin",
 		"WolverineArmourPierceMixin",
 		"SpaceGravityMixin",
 		"SpaceZeroGMixin",
@@ -194,7 +195,10 @@
 		"LivingEntityMutationHitMixin",
 		"VisionPhaseCollideMixin",
 		"VisionPhaseMoveCheckMixin",
-		"VisionProjectilePassMixin"
+		"VisionProjectilePassMixin",
+		"TrialsSetBlockMixin",
+		"TrialsChunkSaveMixin",
+		"TrialsPlayerMixin"
 	],
 	"client": [],
 	"server": [],

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "MPM",
+    "M M"
+  ],
+  "key": {
+    "M": {
+      "item": "projecthero:martian_iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "projecthero:thumper",
+    "count": 1
+  }
+}

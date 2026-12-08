@@ -103,7 +103,7 @@ public final class SquadManager extends SavedData {
 			return false; // you can always hurt yourself
 		}
 		Squad squad = squadOf(a);
-		return squad != null && squad.has(b);
+		return squad != null && squad.has(b) || com.projecthero.mod.space.mars.trials.Trials.sameTeam(a, b); // v0.18.2: one Trials team, one squad
 	}
 
 	// ---------------- mutation ----------------

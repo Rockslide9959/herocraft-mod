@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "down=false": {
+      "model": "projecthero:block/thumper"
+    },
+    "down=true": {
+      "model": "projecthero:block/thumper_down"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "projecthero:trials",
+  "generator": {
+    "type": "projecthero:trials",
+    "biome": "projecthero:trials"
+  }
+}

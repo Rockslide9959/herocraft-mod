@@ -3,6 +3,9 @@ package com.projecthero.mod.space.worldgen;
 import java.util.function.Consumer;
 
 import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.mars.surface.MarsGround;
+import com.projecthero.mod.space.mars.surface.MarsMap;
+import com.projecthero.mod.space.mars.surface.MarsOldGround;
 
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -26,7 +29,8 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  *   Mars      red sand plains with dunes, terraced mesas, a Valles-style rift canyon network (main rifts ~46 deep with
  *             stepped walls showing terracotta strata, a sandy floor; narrower side canyons ~20 deep), polar ice caps at
  *             |Z| > ~900 (snow over packed ice, raised up to ~11), caves below Y 52 (tunnels + big caverns below Y 36)
- *             lined with Ares Crystal ore and glowing Ares Crystal clusters on their floors, scattered boulders.
+ *             lined with Ares Crystal ore and glowing Ares Crystal clusters on their floors, scattered boulders. v0.18.2: the Crimson
+ *             Dunes, Olympus, the Crystal Canyons and the city plateaus ({@link MarsGround}).
  *   Icy moon  cryo ice plains over packed ice, crevasses up to 24 deep, ice spires (14-44 tall, banded blue / packed
  *             ice), and geyser fields: frosty plains dotted with small mounds, each with a Cryo Geyser vent on top.
  * </pre>
@@ -56,7 +60,8 @@ public final class PlanetTerrain {
 	/** The biome variants; {@link #biome} is the biome id's path (namespace projecthero). */
 	public enum Variant {
 		MOON_HIGHLANDS("moon"), MOON_DUNES("moon_dunes"), MOON_MARIA("moon_maria"), MOON_SHADOW("moon_shadow"),
-		MARS_PLAINS("mars"), MARS_CANYON("mars_canyon"), MARS_POLAR("mars_polar"),
+		MARS_PLAINS("mars"), MARS_CANYON("mars_canyon"), MARS_POLAR("mars_polar"), MARS_DUNES("mars_dunes"), MARS_OLYMPUS("mars_olympus"),
+		MARS_CRYSTAL("mars_crystal"),
 		ICY_PLAINS("icy_moon"), ICY_GEYSER_FIELDS("icy_geyser_fields");
 
 		public final String biome;
@@ -79,6 +84,14 @@ public final class PlanetTerrain {
 		public int[] maw;
 		// Mars
 		public double mesa, canyon, polar;
+		/**
+		 * v0.18.2 (see MarsGround): how fresh the ground is (0 = a chunk from before the update), the new places 0..1, the still land round a
+		 * city, the distance up Olympus, the distance from a crystal canyon's middle (1 = its rim) and the path up.
+		 */
+		public double fresh = 1, olympus, crystal, duneSea, plateau, calm, coneDistance, rift = 9, path;
+		public MarsMap.Spot cone, city;
+		public long cell;
+		public boolean lava;
 		// icy moon
 		public double crevasse, spire, field, mound;
 		public boolean vent;
@@ -115,9 +128,15 @@ public final class PlanetTerrain {
 	private final Planet planet;
 	private final long seed;
 	private final SimplexNoise base, detail, region, shape;
+	private final MarsGround mars;
 	private final SimplexNoise rilleN, warpA, warpB, canyonN, tribN, polarN, cave1, cave2, cavern, patch, field;
 
 	public PlanetTerrain(Planet planet, long seed) {
+		this(planet, seed, MarsOldGround.NONE);
+	}
+
+	/** {@code old}: the Mars chunks from before v0.18.2, which keep their ground. */
+	public PlanetTerrain(Planet planet, long seed, MarsOldGround old) {
 		this.planet = planet;
 		this.seed = seed;
 		this.base = new SimplexNoise(RandomSource.create(seed ^ 0x51A7E1L));
@@ -135,6 +154,12 @@ public final class PlanetTerrain {
 		this.cavern = new SimplexNoise(RandomSource.create(seed ^ 0xCA7E03L));
 		this.patch = new SimplexNoise(RandomSource.create(seed ^ 0x9A7C40L));
 		this.field = new SimplexNoise(RandomSource.create(seed ^ 0xF1E1D0L));
+		this.mars = planet == Planet.MARS ? new MarsGround(this, seed, old) : null;
+	}
+
+	/** v0.18.2: Mars's new places (null on the other planets). */
+	public MarsGround mars() {
+		return mars;
 	}
 
 	public Planet planet() {
@@ -282,7 +307,11 @@ public final class PlanetTerrain {
 	public Variant variant(int x, int z) {
 		return switch (planet) {
 			case MOON -> moonVariant(shadow(x, z), dunes(x, z), maria(x, z));
-			case MARS -> polar(x, z) > 0.5 ? Variant.MARS_POLAR : canyonDepth(x, z) > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
+			case MARS -> {
+				Column c = new Column();
+				mars.places(x, z, c);
+				yield marsVariant(c, polar(x, z), canyonDepth(x, z) * (1 - MarsGround.taken(c)));
+			}
 			case ICY_MOON -> geyserField(x, z) > 0.5 ? Variant.ICY_GEYSER_FIELDS : Variant.ICY_PLAINS;
 		};
 	}
@@ -471,11 +500,18 @@ public final class PlanetTerrain {
 		}
 	}
 
+	private static Variant marsVariant(Column c, double polar, double canyon) {
+		Variant v = MarsGround.variant(c);
+		return v != null ? v : polar > 0.5 ? Variant.MARS_POLAR : canyon > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
+	}
+
 	private void marsColumn(int x, int z, Column c) {
+		mars.places(x, z, c);
+		double taken = MarsGround.taken(c), natural = 1 - taken;
 		double h = 70 + 6 * fbm(base, x / 200.0, z / 200.0, 4);
-		double me = mesa(x, z);
-		double p = polar(x, z);
-		double cd = canyonDepth(x, z);
+		double me = mesa(x, z) * natural;
+		double p0 = polar(x, z), p = p0 * (1 - Math.max(c.olympus, Math.max(c.crystal, c.duneSea)));
+		double cd = canyonDepth(x, z) * natural;
 		c.mesa = me;
 		c.polar = p;
 		c.canyon = cd / CANYON_DEPTH;
@@ -488,8 +524,8 @@ public final class PlanetTerrain {
 		}
 		h -= cd;
 		h += p * (7 + 4 * fbm(detail, x / 60.0, z / 60.0, 2));
-		c.height = h;
-		c.variant = p > 0.5 ? Variant.MARS_POLAR : cd > CANYON_DEPTH * 0.25 ? Variant.MARS_CANYON : Variant.MARS_PLAINS;
+		c.height = taken > 0 ? mars.height(x, z, c, h) : h;
+		c.variant = marsVariant(c, p0, cd);
 	}
 
 	private void icyColumn(int x, int z, Column c) {
@@ -587,12 +623,15 @@ public final class PlanetTerrain {
 						block = SpaceBlocks.SHADOW_ROCK.defaultBlockState();
 					}
 				} else {
-					if (c.polar > 0.4) {
+					if (c.polar > 0.4 || c.duneSea > 0.5 || c.lava || c.path > 0.1) {
 						continue;
 					}
 					chance = 0.03 + 0.08 * Math.min(1, c.canyon * 1.5);
 					size = 1.4 + 1.2 * c.canyon;
 					block = kind < 0.8 ? SpaceBlocks.MARTIAN_ROCK.defaultBlockState() : Blocks.GRANITE.defaultBlockState();
+					if (c.olympus > 0.4) {
+						block = SpaceBlocks.SCORCHED_ROCK.defaultBlockState();
+					}
 				}
 				if (roll > chance) {
 					continue;
@@ -647,6 +686,7 @@ public final class PlanetTerrain {
 					out[y - minY] = cluster;
 				}
 			}
+			mars.decorate(x, z, c, minY, top, out);
 		}
 	}
 
@@ -759,11 +799,15 @@ public final class PlanetTerrain {
 				return (depth < 2 && c.polar > 0.7 ? Blocks.SNOW_BLOCK : Blocks.PACKED_ICE).defaultBlockState();
 			}
 		}
-		int cave = marsCave(x, y, z, depth, minY);
+		int cave = c.duneSea > 0 && y >= MarsGround.DUNE_CAVE_TOP || c.crystal > 0 && y > 4 ? 0 : marsCave(x, y, z, depth, minY);
 		if (cave == 2) {
 			return Blocks.AIR.defaultBlockState();
 		}
-		boolean onMesa = c.mesa > 0.1;
+		BlockState place = mars.block(x, y, z, depth, c);
+		if (place != null) {
+			return place;
+		}
+		boolean onMesa = c.mesa > 0.1 || c.plateau > 0.02 && c.plateau < 0.98;
 		boolean wall = c.canyon > 0.04 && c.canyon < 0.93 && !onMesa;
 		int sand = onMesa ? 0 : wall ? 1 : c.canyon >= 0.93 ? 3 : 4;
 		if (depth < sand) {
