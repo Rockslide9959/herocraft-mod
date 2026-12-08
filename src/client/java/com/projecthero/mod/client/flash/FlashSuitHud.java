@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.MoveListOverlay;
@@ -649,8 +650,7 @@ public final class FlashSuitHud {
 		g.fill(x, y, x + 1, y + 22, hostile ? RED : GOLD);
 		line(g, x - 6, y - 4, x, y, alpha(hostile ? RED : GOLD, 0.7f));
 		g.drawString(font, name, x + 4, y + 2, hostile ? 0xFFFF8070 : WHITE, false);
-		g.fill(x + 4, y + 12, x + w - 4, y + 14, 0xC0000000 | (FLASH_RED_DEEP & 0xFFFFFF));
-		g.fill(x + 4, y + 12, x + 4 + Math.round((w - 8) * Mth.clamp(hp / maxHp, 0f, 1f)), y + 14, hostile ? RED : 0xFF60E070);
+		VanillaBars.hairline(g, x + 4, y + 11, w - 8, hp / maxHp, hostile ? RED : 0xFF60E070);
 		String hpText = String.format(Locale.ROOT, "%.0f/%.0f", hp, maxHp);
 		String dist = Component.translatable("hud.projecthero.flash_visor.distance",
 				String.format(Locale.ROOT, "%.0f", Math.sqrt(e.distanceToSqr(mc.player)))).getString();

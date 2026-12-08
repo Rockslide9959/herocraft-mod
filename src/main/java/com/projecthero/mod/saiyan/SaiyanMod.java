@@ -38,6 +38,7 @@ public final class SaiyanMod {
 		SaiyanItems.initialize();
 		SaiyanDamage.initialize();
 		com.projecthero.mod.saiyan.ape.SaiyanApe.onTailCut = SaiyanDamage::loseTail;
+		com.projecthero.mod.saiyan.beacon.KiTransmission.initialize();
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
@@ -69,6 +70,10 @@ public final class SaiyanMod {
 			if (!SaiyanMoon.resist(p)) {
 				SaiyanForms.powerDown(p);
 			}
+			return;
+		}
+		if (payload.action() == SaiyanActionPayload.Action.TOGGLE_HAIR) {
+			Saiyan.toggleHair(p);
 			return;
 		}
 		if (PowerSuppression.refuse(p, payload.action())) {

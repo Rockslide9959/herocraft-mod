@@ -3,6 +3,7 @@ package com.projecthero.mod.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.Ability;
 import com.projecthero.mod.hero.AbilitySlot;
@@ -292,12 +293,9 @@ public final class PowerInfoScreen extends Screen {
 		int drained = com.projecthero.mod.speedforce.SpeedForceSpeedster.drained(p);
 		if (drained > 0) {
 			int total = com.projecthero.mod.speedforce.SpeedForceConfig.DRAINED_TICKS;
-			int cells = 20;
-			int filled = Math.round(cells * Math.min(1f, drained / (float) total));
 			int secs = (drained + 19) / 20;
 			wrap(Component.translatable("screen.projecthero.power_info.speed_force.drained").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), wrapW);
-			wrap(Component.literal("[" + "|".repeat(filled)).withStyle(ChatFormatting.RED)
-					.append(Component.literal("|".repeat(cells - filled) + "] ").withStyle(ChatFormatting.DARK_GRAY))
+			wrap(BarText.of(100, drained / (float) total, 0xFF5555).append(" ")
 					.append(Component.literal(String.format(java.util.Locale.ROOT, "%d:%02d", secs / 60, secs % 60)).withStyle(ChatFormatting.WHITE)), wrapW);
 			wrap(Component.translatable("screen.projecthero.power_info.speed_force.drained.body").withStyle(ChatFormatting.GRAY), wrapW);
 		}
@@ -361,10 +359,7 @@ public final class PowerInfoScreen extends Screen {
 		long lo = com.projecthero.mod.greenlantern.GreenLanternConfig.RANK_XP[rank - 1];
 		long hi = max ? lo : com.projecthero.mod.greenlantern.GreenLanternConfig.RANK_XP[rank];
 		float frac = max ? 1f : Math.min(1f, (s.willpowerXp - lo) / (float) Math.max(1L, hi - lo));
-		int cells = 20;
-		int full = Math.round(cells * frac);
-		Component bar = Component.literal("█".repeat(full)).withStyle(max ? ChatFormatting.GOLD : ChatFormatting.GREEN)
-				.append(Component.literal("█".repeat(cells - full)).withStyle(ChatFormatting.DARK_GRAY));
+		Component bar = BarText.of(100, frac, max ? 0xFFAA00 : 0x55FF55);
 		wrap(Component.literal(" ").append(bar), wrapW);
 		wrap(max ? Component.translatable("screen.projecthero.power_info.gl.xp_max", s.willpowerXp).withStyle(ChatFormatting.GRAY)
 				: Component.translatable("screen.projecthero.power_info.gl.xp", s.willpowerXp, hi,

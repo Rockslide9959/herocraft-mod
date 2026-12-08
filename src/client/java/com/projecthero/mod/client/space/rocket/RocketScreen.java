@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.space.rocket;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.space.rocket.RocketEntity;
 import com.projecthero.mod.space.rocket.RocketMath;
 import com.projecthero.mod.space.rocket.RocketMath.Phase;
@@ -145,13 +146,10 @@ public class RocketScreen extends Screen {
 		// the right side: the tank, then the crew
 		int rx = x + LIST + 8, rw = W - LIST - 2 * PAD - 8;
 		g.drawString(font, Component.translatable("projecthero.rocket.fuel", r.fuel(), RocketMath.TANK), rx, top() + 28, GOLD, false);
-		g.fill(rx, top() + 39, rx + rw, top() + 50, 0xFF0C1028);
-		int full = (rw - 2) * r.fuel() / RocketMath.TANK;
-		g.fill(rx + 1, top() + 40, rx + 1 + full, top() + 49, 0xFFC97F1F);
-		g.fill(rx + 1, top() + 40, rx + 1 + full, top() + 43, GOLD);
+		VanillaBars.bar(g, rx, top() + 42, rw, r.fuel() / (float) RocketMath.TANK, GOLD);
 		if (pick != null && pick != here) {
 			int nx = rx + 1 + (rw - 2) * RocketMath.needed(here, pick) / RocketMath.TANK;
-			g.fill(Math.min(nx, rx + rw - 2) - 1, top() + 38, Math.min(nx, rx + rw - 2) + 1, top() + 51, CREAM); // what this trip needs, there and home
+			g.fill(Math.min(nx, rx + rw - 2) - 1, top() + 40, Math.min(nx, rx + rw - 2) + 1, top() + 49, CREAM); // what this trip needs, there and home
 		}
 		int y = top() + 77;
 		g.drawString(font, Component.translatable("screen.projecthero.rocket.crew"), rx, y, FAINT, false);

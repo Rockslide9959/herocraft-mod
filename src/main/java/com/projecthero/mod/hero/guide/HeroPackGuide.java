@@ -187,8 +187,9 @@ public final class HeroPackGuide {
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
 	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "G", "ki_blast" },
-			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
-			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "flight" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
+			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
+			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {
@@ -286,7 +287,7 @@ public final class HeroPackGuide {
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
 	public static final String[][] SENTRY_CONTROLS = { { "H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },
 			{ "Hold G", "solar_gaze" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" }, { "Shift+Z", "million_suns" }, { "C", "golden_guardian" },
-			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "X (flying)", "flight_boost" }, { "V", "molecular_shield" },
+			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "V", "molecular_shield" },
 			{ "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // round 3 (2026-11-18)
 	/** v0.17.5 the Void's rows (merged; round 3). */
 	public static final String[][] VOID_CONTROLS = { { "H", "return" }, { "R", "tendril_lash" }, { "Shift+R", "erase" }, { "G", "shadow_pool" },
@@ -348,8 +349,8 @@ public final class HeroPackGuide {
 				blank(lines);
 			}
 			head(lines, "projecthero.guide.falcon.controls");
-			for (String[] row : new String[][] { { "Space x2", "flight" }, { "Hold X", "jet_burn" }, { "R", "wrist_guns" },
-					{ "Shift+R", "micro_missiles" }, { "G", "wing_slash" }, { "Shift+G", "wing_shield" }, { "Tap X", "afterburner" },
+			for (String[] row : new String[][] { { "Space x2", "flight" }, { "R", "wrist_guns" },
+					{ "Shift+R", "micro_missiles" }, { "G", "wing_slash" }, { "Shift+G", "wing_shield" }, { "X", "afterburner" },
 					{ "Shift+X", "barrel_roll" }, { "Z", "redwing_strike" }, { "Shift+Z", "redwing_bombing_run" }, { "V", "tactical_goggles" },
 					{ "Shift+V", "lift_and_carry" }, { "C", "dive_bomb" }, { "Shift+C", "talon_drop" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
@@ -466,6 +467,22 @@ public final class HeroPackGuide {
 	/** The four Stand chapters, right after Dino Charge. */
 	public static int standChapterIndex(com.projecthero.mod.stand.StandType type) {
 		return dinoChargeChapterIndex() + 1 + Math.max(0, STANDS.indexOf(type));
+	}
+
+	/** v0.18.2: the X-Gene's chapter, right after the Stands. */
+	public static int xGeneChapterIndex() {
+		return dinoChargeChapterIndex() + 1 + STANDS.size();
+	}
+
+	private static Chapter xGeneChapter() {
+		return chapter("projecthero.guide.x_gene", lines -> {
+			para(lines, "projecthero.guide.x_gene.body");
+			for (String section : List.of("dormant", "awakened", "pool", "sentinels")) {
+				blank(lines);
+				head(lines, "projecthero.guide.x_gene." + section);
+				para(lines, "projecthero.guide.x_gene." + section + ".body");
+			}
+		});
 	}
 
 	public static Chapter symbioteChapter() {
@@ -949,6 +966,8 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.flight");
 			para(lines, "projecthero.guide.flight.body");
+			blank(lines);
+			para(lines, "projecthero.guide.flight.speeds"); // v0.18.2: flight.FlightSpeeds
 			blank(lines);
 			para(lines, "projecthero.guide.flight.physics"); // v0.16.2: the , Flight Mode menu
 			blank(lines);
@@ -1520,7 +1539,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.squads.menu.body");
 		}));
 
-		// Wolverine (v0.12.1; v0.18.2 revamp: Bone Claw Serum, then the Adamantium Chamber) -- Hero Tier. Appended after Squads so the
+		// Wolverine (v0.12.1; v0.18.2 revamp: the X-Gene, then the Adamantium Chamber) -- Hero Tier. Appended after Squads so the
 		// fixed framing-chapter indices above stay put; the index links it under Heroes.
 		out.add(chapter("projecthero.guide.wolverine", lines -> {
 			lines.add(Component.translatable("projecthero.guide.wolverine.tier").withStyle(ChatFormatting.GOLD));
@@ -2253,7 +2272,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
@@ -2704,6 +2723,8 @@ public final class HeroPackGuide {
 		for (com.projecthero.mod.stand.StandType st : STANDS) {
 			out.add(standOwnChapter(st));
 		}
+		// v0.18.2: the X-Gene (xGeneChapterIndex), after the Stands so no index moves; filed under Mutants. Mutant powers go after it.
+		out.add(xGeneChapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -2722,6 +2743,8 @@ public final class HeroPackGuide {
 		/** v0.17.7 (user: "in the guidebook at a rebalance section"): the Rebalance chapter, second on the home page (was Power Tiers). */
 		REBALANCE("rebalance", 0xFF5FD068, "minecraft:anvil"),
 		MARVEL("marvel", 0xFFE23A3A, "projecthero:iron_man_mark_3_helmet", "projecthero:vibranium_shield"),
+		/** v0.18.2 (user: "call the powers mutants"): the X-Gene, Rogue, Gambit and Wolverine. */
+		MUTANTS("mutants", 0xFFFFC43A, "projecthero:awakened_x_gene"),
 		DC("dc", 0xFF3A8CFF, "projecthero:power_ring", "projecthero:kryptonian_crystal"),
 		QUIRKS("quirks", 0xFF4FD08A, "projecthero:quirk_serum_random", "projecthero:one_for_all_vestige"),
 		MIRACULOUS("miraculous", 0xFFFF5A8C, "projecthero:miraculous_box", "projecthero:ladybug_earrings"),
@@ -2753,14 +2776,14 @@ public final class HeroPackGuide {
 
 		/** v0.17.7: whether this category files powers (the Rebalance chapter and the Balanced pill cover its list). */
 		public boolean holdsPowers() {
-			return this == MARVEL || this == DC || this == QUIRKS || this == MIRACULOUS || this == OTHER;
+			return this == MARVEL || this == MUTANTS || this == DC || this == QUIRKS || this == MIRACULOUS || this == OTHER;
 		}
 	}
 
 	/** v0.17.7 remake: the home page's shelves, top to bottom. */
 	public static final Category[][] HOME_SHELVES = {
 			{ Category.GETTING_STARTED, Category.REBALANCE },
-			{ Category.MARVEL, Category.DC, Category.QUIRKS, Category.MIRACULOUS, Category.OTHER },
+			{ Category.MARVEL, Category.MUTANTS, Category.DC, Category.QUIRKS, Category.MIRACULOUS, Category.OTHER },
 			{ Category.GEAR, Category.WORLD, Category.EVENTS, Category.SYSTEMS } };
 
 	/** v0.17.7: the lang key of each home shelf's label. */
@@ -2838,6 +2861,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == xGeneChapterIndex()) {
+			return "projecthero:awakened_x_gene"; // v0.18.2
 		}
 		if (chapterIndex == spaceChapterIndex()) {
 			return "projecthero:space_helmet"; // v0.17.7
@@ -2989,13 +3015,16 @@ public final class HeroPackGuide {
 		// v0.17.7 (user: "in the guidebook at a rebalance section"): its own category, second on the home page
 		link(map.get(Category.REBALANCE), "projecthero.guide.rebalance", rebalanceChapterIndex());
 
+		List<IndexEntry> mutants = map.get(Category.MUTANTS); // v0.18.2
+		link(mutants, "projecthero.guide.x_gene", xGeneChapterIndex());
+		link(mutants, "projecthero.guide.wolverine", CH_WOLVERINE);
+
 		List<IndexEntry> marvel = map.get(Category.MARVEL);
 		link(marvel, "projecthero.guide.thor", CH_THOR);
 		link(marvel, "projecthero.guide.iron_man", CH_IRON_MAN);
 		link(marvel, "projecthero.guide.spider_man", CH_SPIDER_MAN);
 		link(marvel, "projecthero.guide.hulk", CH_HULK);
 		link(marvel, "projecthero.guide.super_soldier", CH_SUPER_SOLDIER);
-		link(marvel, "projecthero.guide.wolverine", CH_WOLVERINE);
 		link(marvel, "projecthero.guide.punisher", CH_PUNISHER);
 		link(marvel, "projecthero.guide.symbiote", CH_SYMBIOTE);
 		link(marvel, "projecthero.guide.moon_knight", CH_MOON_KNIGHT);
@@ -3337,7 +3366,7 @@ public final class HeroPackGuide {
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
-			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "giant", "icy_moon",
+			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "mars_matches", "kharak", "gladiator_gear", "giant", "icy_moon",
 			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud",
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear
 			"lunar_sentinel", "lost_astronaut", "dust_lurker", "hollow", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "eclipse_toad", "moonbite", "star_alloy", "ares_items", "reactor_cell");
@@ -3391,7 +3420,8 @@ public final class HeroPackGuide {
 			}
 			for (IndexEntry e : map.get(c)) {
 				int ch = e.chapterIndex();
-				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL) {
+				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL
+						|| ch == xGeneChapterIndex()) {
 					continue;
 				}
 				out.putIfAbsent(ch, c);

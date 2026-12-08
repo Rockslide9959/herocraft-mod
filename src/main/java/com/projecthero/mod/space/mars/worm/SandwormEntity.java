@@ -276,13 +276,16 @@ public class SandwormEntity extends Monster implements BigHitboxes.Big {
 	/** Swims under the sand toward {@code to} at this depth, turning like something long. True when close. */
 	private boolean swim(Vec3 to, double depth, double speed) {
 		Vec3 p = position(), want = new Vec3(to.x, 0, to.z), flat = want.subtract(p.x, 0, p.z);
-		double left = flat.length(), y = top(p) - depth;
+		double left = flat.length();
 		Vec3 way = spine.way(0, 0).multiply(1, 0, 1), go = left < 0.2 ? way : flat.normalize();
 		way = way.lengthSqr() < 0.04 ? go : way.normalize();
 		Vec3 dir = way.lerp(go, left < 10 ? 0.5 : 0.16);
 		dir = dir.lengthSqr() < 0.01 ? new Vec3(-go.z, 0, go.x) : dir.normalize();
-		double v = Math.min(speed, left);
-		setPos(p.x + dir.x * v, p.y + Mth.clamp((y - p.y) * 0.2, -0.9, 0.6), p.z + dir.z * v);
+		double v = Math.min(speed, left), y = WormGround.low(level(), p.x, p.z);
+		for (int i = 5; i <= 10; i += 5) { // down the face of a dune it goes deeper in time, so it doesn't slide out into the open
+			y = Math.min(y, WormGround.low(level(), p.x + dir.x * i, p.z + dir.z * i));
+		}
+		setPos(p.x + dir.x * v, p.y + Mth.clamp((y - depth - p.y) * 0.25, -1.6, 0.6), p.z + dir.z * v);
 		return left < 2.5;
 	}
 

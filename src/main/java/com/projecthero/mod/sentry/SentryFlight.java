@@ -24,9 +24,8 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.5 Sentry: flight. v0.17.5 rework (user: "Make double tap space bar his flight ability and make it the same for the void power.
  * Make X just a dash ability for regular sentry"): <b>double-tap Space</b> takes off / lands ({@link #toggle}, sent by the client as a
  * {@code SentryActionPayload}; vanilla {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement itself the
- * client's shared directional flight: 22 b/s, 44 sprinting, Space up / Shift down). The same merged with the Void. <b>X</b> is only the
- * sonic-boom dash ({@link #press}): 18 blocks along his look in 8 ticks, hitting everything he passes once for 14 (ground or air; it never
- * starts flight). Flight ends on landing or another double-tap (the takeover flies the body itself).
+ * client's shared directional flight: {@code flight.FlightSpeeds}, Space up / Shift down). The same merged with the Void. <b>X</b> is only the
+ * sonic-boom dash ({@link #press}): 18 blocks along his look in 8 ticks, hitting everything he passes once for 14 (on the ground). Flight ends on landing or another double-tap (the takeover flies the body itself).
  */
 public final class SentryFlight {
 	private static final Map<UUID, Long> STARTED = new ConcurrentHashMap<>();
@@ -60,53 +59,11 @@ public final class SentryFlight {
 		return DASH_UNTIL.containsKey(p.getUUID());
 	}
 
-	/** X (regular Sentry): the dash on the ground; round 3 (user: "if sonic boom is used while flying it does something different"): the Flight Boost while flying. */
+	/** X (regular Sentry): the dash, on the ground. In flight X is empty: the boost is the shared double press of Sprint. */
 	static void press(ServerPlayer p) {
-		if (Sentry.selfFlying(p)) {
-			boost(p);
-		} else {
+		if (!Sentry.selfFlying(p)) {
 			dash(p);
 		}
-	}
-
-	/** The Flight Boost is running for him (client-safe: the state is synced; the client's directional flight reads it). */
-	public static boolean boosting(Player p) {
-		SentryState s = Sentry.peek(p);
-		return s != null && s.hasPower && s.boostUntil > p.level().getGameTime();
-	}
-
-	/** Ticks of Flight Boost left (0 none). Client-safe. */
-	public static int boostLeft(Player p) {
-		SentryState s = Sentry.peek(p);
-		return s == null ? 0 : (int) Math.max(0L, s.boostUntil - p.level().getGameTime());
-	}
-
-	/**
-	 * Round 3: X while flying -- flight speed x1.5 for 30 s ({@link SentryConfig#BOOST_TICKS}; 33 b/s cruising, 66 sprinting), a sonic boom
-	 * as it starts, a golden contrail meanwhile. Its own cooldown (45 s from the start). True if it started (tests).
-	 */
-	public static boolean boost(ServerPlayer p) {
-		if (Sentry.cooldownRemaining(p, SentryAbilityManager.FLIGHT_BOOST) > 0 || !Sentry.spendSun(p, SentryConfig.BOOST_COST)) {
-			return false;
-		}
-		long now = p.level().getGameTime();
-		SentryState n = Sentry.state(p).copy();
-		n.boostUntil = now + SentryConfig.BOOST_TICKS;
-		Sentry.save(p, n);
-		Sentry.startCooldown(p, SentryAbilityManager.FLIGHT_BOOST, SentryConfig.BOOST_COOLDOWN);
-		Sentry.pose(p, SentryState.POSE_BOOST, 12);
-		Vec3 dir = p.getLookAngle();
-		ServerLevel level = p.serverLevel();
-		Vec3 c = p.position().add(0, 1.0, 0);
-		SentryFx.send(level, SentryFxPayload.BOOST, c, 3.5f, 16, c.add(dir), p.getId());
-		SentryFx.send(level, SentryFxPayload.BOOM, c, 3f, 10, c.add(dir), p.getId());
-		level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		level.sendParticles(Sentry.dust(Sentry.GOLD, 2.0f), c.x, c.y, c.z, 30, 0.8, 0.8, 0.8, 0.0);
-		Sentry.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.2f);
-		Sentry.sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0f, 0.6f);
-		AbilityHelpers.launchSelf(p, dir.scale(1.6));
-		return true;
 	}
 
 	/** Double-tap Space: take off, or land. Never in the takeover (the Void flies the body). */
@@ -190,12 +147,7 @@ public final class SentryFlight {
 
 	static void tick(ServerPlayer p) {
 		long now = p.level().getGameTime();
-		SentryState bs = Sentry.state(p);
-		if (bs.boostUntil != 0L && bs.boostUntil <= now) {
-			SentryState n = bs.copy();
-			n.boostUntil = 0L;
-			Sentry.save(p, n);
-		} else if (bs.boostUntil > now && Sentry.selfFlying(p) && p.getDeltaMovement().lengthSqr() > 0.2) {
+		if (Sentry.selfFlying(p) && com.projecthero.mod.flight.FlightBoost.on(p) && p.getDeltaMovement().lengthSqr() > 0.2) {
 			// the golden contrail (the client draws the long ribbon; these are the sparks in it)
 			Vec3 v = p.getDeltaMovement().normalize();
 			Vec3 tail = p.position().add(0, p.getBbHeight() * 0.5, 0).subtract(v.scale(1.4));

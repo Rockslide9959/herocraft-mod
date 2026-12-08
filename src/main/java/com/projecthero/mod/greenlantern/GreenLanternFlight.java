@@ -76,7 +76,6 @@ public final class GreenLanternFlight {
 		boolean wasFlying = isFlying(player);
 		if (wasFlying) {
 			player.setAttached(ModAttachments.GREEN_LANTERN_FLYING, false);
-			player.setAttached(ModAttachments.GREEN_LANTERN_BOOSTING, false);
 			FLIGHT_START.remove(player.getUUID());
 		}
 		if (player.getAbilities().getFlyingSpeed() != 0.05f) {
@@ -113,20 +112,11 @@ public final class GreenLanternFlight {
 			return 0f;
 		}
 		player.getAbilities().flying = true;
-		// v0.11.2: cruise now sets the exact same vanilla flying-speed value the Flight power uses
-		// (HeroFlight.HERO_FLYING_SPEED) instead of GL's own hand-derived figure, so the two feel
-		// identical at rest; Boost scales that by the existing cruise->boost ratio
-		// (BOOST_SPEED_BPS / FLIGHT_CRUISE_SPEED_BPS) so the boost-over-cruise feel is unchanged.
-		// v0.14.11: its own speed now (GreenLanternConfig.FLIGHT_FLYING_SPEED, 30 blocks/s sprinting)
-		float fly = boosting
-				? GreenLanternConfig.FLIGHT_FLYING_SPEED
-						* (float) (GreenLanternConfig.BOOST_SPEED_BPS / GreenLanternConfig.FLIGHT_CRUISE_SPEED_BPS)
-				: GreenLanternConfig.FLIGHT_FLYING_SPEED;
+		float fly = GreenLanternConfig.FLIGHT_FLYING_SPEED; // feeds vanilla's own vertical nudge only
 		if (player.getAbilities().getFlyingSpeed() != fly) {
 			player.getAbilities().setFlyingSpeed(fly);
 			player.onUpdateAbilities();
 		}
-		player.setAttached(ModAttachments.GREEN_LANTERN_BOOSTING, boosting);
 		player.resetFallDistance();
 
 		double speed = player.getDeltaMovement().horizontalDistance() + Math.abs(player.getDeltaMovement().y);
@@ -155,11 +145,8 @@ public final class GreenLanternFlight {
 			Vec3 tail = head.subtract(travelDir.scale(boosting ? 1.6 : 1.0));
 			AbilityHelpers.line(level, head, tail, TRAIL_DUST, boosting ? 6.0 : 4.0);
 		}
-		if (boosting) {
-			return (GreenLanternConfig.BOOST_COST_PER_SEC + GreenLanternConfig.FLIGHT_TRAIL_COST_PER_SEC) / 20f;
-		}
 		// v0.11.5: a flat 1 energy/sec regardless of hovering or cruising -- replaces the old cruise/hover split.
-		return GreenLanternConfig.FLIGHT_COST_PER_SEC / 20f;
+		return GreenLanternConfig.FLIGHT_COST_PER_SEC / 20f * (boosting ? com.projecthero.mod.flight.FlightBoost.COST_MULTIPLIER : 1f);
 	}
 
 	private static boolean anyOtherFlightWants(ServerPlayer player) {

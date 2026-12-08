@@ -37,8 +37,6 @@ import org.joml.Vector3f;
  */
 public final class ZeroGravityClient implements QuirkClientKit {
 	private static final DustParticleOptions FIELD_PINK = new DustParticleOptions(new Vector3f(1.0f, 0.62f, 0.85f), 1.2f);
-	private static final int BAR_BG = 0xC0141414;
-	private static final int BORDER = 0xFF4A4A4A;
 	private static final int NAME = 0xFFE2E2E2;
 	private static final int PINK = 0xFFFF8FC8;
 
@@ -169,22 +167,7 @@ public final class ZeroGravityClient implements QuirkClientKit {
 			colour = PINK;
 		}
 		g.drawString(mc.font, label, x0, by - 2, NAME, false);
-		g.fill(barX - 1, by - 1, barX + barW + 1, by + barH + 1, BORDER);
-		g.fill(barX, by, barX + barW, by + barH, BAR_BG);
-		com.projecthero.mod.client.quirk.QuirkHud.bandedFill(g, player, com.projecthero.mod.quirk.Quirk.ZERO_GRAVITY, barX, by, barW, barH, nausea, colour); // v0.17.1 bands
-		// v0.17.1 revamp: the stomach wobble -- the fill's edge sloshes once she is Queasy, harder past 85
-		if (nausea >= 50f) {
-			float slosh = (nausea >= 85f || sick ? 2.2f : 1.1f);
-			int edgeX = barX + Math.round(barW * nausea / 100f);
-			for (int k = 0; k < 4; k++) {
-				int dy = Math.round(Mth.sin((now + mc.getTimer().getGameTimeDeltaPartialTick(false)) * 0.35f + k * 1.2f) * slosh);
-				int xx = edgeX - 3 - k * 4;
-				if (xx > barX) {
-					g.fill(xx, by - 1 + Math.min(0, dy), xx + 3, by, colour);
-					g.fill(xx, by + barH, xx + 3, by + barH + 1 + Math.max(0, dy), colour);
-				}
-			}
-		}
+		com.projecthero.mod.client.quirk.QuirkHud.bandedBar(g, player, com.projecthero.mod.quirk.Quirk.ZERO_GRAVITY, barX, by - 1, barW, nausea, colour); // v0.17.1 bands
 		g.drawString(mc.font, value, x0 + width - mc.font.width(value), by - 2, NAME, false);
 		int top = by - 2;
 

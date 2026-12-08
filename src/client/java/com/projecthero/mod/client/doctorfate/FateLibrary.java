@@ -19,6 +19,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.hulk.HulkMindScreen;
 import com.projecthero.mod.client.gui.TooltipWrap;
@@ -1040,12 +1041,7 @@ public final class FateLibrary {
 		g.drawString(font, Component.translatable("hud.projecthero.doctor_fate.trial.anger"), x, y, 0xFFFF9060, true);
 		y += 10;
 		int bw = width;
-		g.fill(x - 1, y - 1, x + bw + 1, y + 5, 0xFF200800);
-		int fillW = Math.round(bw * Mth.clamp(anger / 100.0f, 0.0f, 1.0f));
-		g.fill(x, y, x + fillW, y + 4, 0xFF000000 | lerpColour(0xFFC040, 0xFF2010, anger / 100.0f));
-		for (int i = 1; i < 10; i++) {
-			g.fill(x + bw * i / 10, y, x + bw * i / 10 + 1, y + 4, 0x50000000);
-		}
+		VanillaBars.gauge(g, x, y, bw, anger / 100.0f, lerpColour(0xFFC040, 0xFF2010, anger / 100.0f));
 		y += 8;
 		// the pages
 		String pages = Component.translatable("hud.projecthero.doctor_fate.trial.pages", found, needed).getString();
@@ -1097,16 +1093,11 @@ public final class FateLibrary {
 		int bx = gw - 40 + shake;
 		int by = (gh - h) / 2;
 		int gwid = 14;
-		// the frame and its progress: both rails fill from the bottom up, the top closes at 100%
+		// the frame and its progress: a bar up each side
 		g.fill(bx - 5, by - 5, bx + gwid + 5, by + h + 5, 0xC0100800);
-		int ph = Math.round((h + 6) * frac);
 		int rail = in ? 0xFFFFD860 : 0xFFB08A30;
-		g.fill(bx - 4, by + h + 3 - ph, bx - 2, by + h + 3, rail);
-		g.fill(bx + gwid + 2, by + h + 3 - ph, bx + gwid + 4, by + h + 3, rail);
-		if (frac >= 0.999f) {
-			g.fill(bx - 4, by - 4, bx + gwid + 4, by - 2, rail);
-		}
-		g.fill(bx - 4, by + h + 2, bx + gwid + 4, by + h + 4, 0xFF5A4010);
+		VanillaBars.vertical(g, bx - 5, by - 3, h + 6, frac, rail);
+		VanillaBars.vertical(g, bx + gwid + 2, by - 3, h + 6, frac, rail);
 		// the band
 		int bandTop = by + Math.round(h * (1.0f - Math.min(1.0f, b + hb)));
 		int bandBot = by + Math.round(h * (1.0f - Math.max(0.0f, b - hb)));

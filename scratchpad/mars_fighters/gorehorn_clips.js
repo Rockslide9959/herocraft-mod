@@ -1,0 +1,36 @@
+// Gorehorn's clips: see rig.js. Ticks things hit are in the comments.
+'use strict';
+const { wob, hump, clamp } = require('./rig.js');
+const Z = [0, 0, 0], d = (...v) => v, F = d(0, 0, 0, 0, 0, 0);
+const R = {
+	limbs: {
+		hand_r: { up: 'arm_r', lo: 'fore_r', end: 'hand_r', elbow: [-110, 30], start: [0, 0, 0, 0, 0], rest: F }, hand_l: { up: 'arm_l', lo: 'fore_l', end: 'hand_l', elbow: [-110, 30], start: [0, 0, 0, 0, 0], rest: F },
+		foot_r: { up: 'thigh_r', lo: 'shin_r', end: 'foot_r', elbow: [-40, 100], start: [0, 0, 0, 0, 0], rest: F }, foot_l: { up: 'thigh_l', lo: 'shin_l', end: 'foot_l', elbow: [-40, 100], start: [0, 0, 0, 0, 0], rest: F },
+	},
+	always: /^(head|neck|jaw)$/, zero: ['body', 'body.p', 'chest', 'rump', 'neck', 'head', 'jaw', 'tail1', 'tail2', 'ear_r', 'ear_l'], clips: {},
+};
+const C = R.clips;
+R.every = (P, t) => { P.tail1[1] += 9 * wob(t, 60); P.tail2[1] += 13 * wob(t, 60, -0.15); P.ear_r[0] += 14 * hump(t % 70, 20, 28); P.ear_l[0] += 14 * hump(t % 90, 50, 58); };
+C.idle = { n: 120, loop: 1, tr: {}, x(P, t) { const b = wob(t, 60); P['body.p'] = [0, 0.5 * b - 0.6, 0]; P.chest[0] -= 1.2 * b; P.neck[0] += 4 + 1.6 * wob(t, 60, -0.1); P.head[0] += 5 + 1.6 * b; P.head[1] += 5 * wob(t, 120); P.jaw[0] += 2 + 2 * b; } };
+const gait = (n, step, lift, run) => (P, t, L) => {
+	const st = run ? 0.42 : 0.62, foot = ph => { const u = ((t / n + ph) % 1 + 1) % 1; if (u < st) return [0, step * (u / st * 2 - 1), 0]; const v = (u - st) / (1 - st); return [lift * Math.sin(v * Math.PI), step * (1 - 2 * v * v * (3 - 2 * v)), 26 * Math.sin(v * Math.PI)]; };
+	const ph = run ? { hand_r: 0.5, hand_l: 0.62, foot_r: 0, foot_l: 0.12 } : { hand_r: 0.25, hand_l: 0.75, foot_r: 0, foot_l: 0.5 }; for (const k in ph) { const [y, z, p] = foot(ph[k]); L[k] = [0, y, z, p, 0, 0]; }
+	const a = t / n * 2 * Math.PI; if (run) { P['body.p'] = [0, 2.4 * Math.sin(a + 0.6), 0]; P.body[0] += 5 * Math.sin(a); P.chest[0] += 4 * Math.sin(a); P.rump[0] -= 8 * Math.sin(a); P.neck[0] += 14 - 4 * Math.sin(a); P.head[0] += 26 - 3 * Math.sin(a); P.jaw[0] += 5; P.tail1[0] -= 20 + 8 * Math.sin(a); } else { P['body.p'] = [1.2 * Math.sin(a), 0.8 * Math.cos(2 * a), 0]; P.body[2] += 1.6 * Math.sin(a); P.chest[1] += 3 * Math.sin(a); P.rump[1] -= 4 * Math.sin(a); P.neck[0] += 6 + 2 * Math.cos(2 * a); P.head[0] += 6; P.head[1] -= 4 * Math.sin(a); }
+};
+C.walk = { n: 36, loop: 1, tr: {}, x: gait(36, 9, 5, false) };
+C.charge = { n: 14, loop: 1, tr: {}, x: gait(14, 15, 8, true) };
+// horn down, rakes the sand three times (10, 22, 34), goes at 44
+C.paw = { n: 44, tr: { 'body.p': [[0, Z], [10, d(0, -2, 3)], [40, d(0, -2.4, 4)], [44, d(0, -1, -2), 'i']], body: [[0, Z], [10, d(4, 0, 0)], [44, d(4, 0, 0)]], neck: [[0, Z], [10, d(20, 0, 0)], [44, d(18, 0, 0)]], head: [[0, Z], [10, d(26, 0, 0)], [44, d(28, 0, 0)]], jaw: [[0, Z], [10, d(8, 0, 0)]], rump: [[0, Z], [10, d(-5, 0, 0)]] }, x(P, t, L) { const u = ((t - 2) % 12) / 12, on = t > 2 && t < 38; if (on) { L.hand_r = [0, 5 * hump(u, 0, 0.55), u < 0.5 ? -8 * hump(u, 0, 1) : -8 + 20 * (u - 0.5), 30 * hump(u, 0, 1), 0, 0]; } P.head[1] += 8 * Math.sin(t * 0.5); P.tail1[1] += 14 * Math.sin(t * 0.6); } };
+// tosses its head: whoever is in front goes up (11)
+C.gore = { n: 34, tr: { 'body.p': [[0, Z], [7, d(0, -2, 4)], [11, d(0, 1, -6), 'i'], [18, d(0, 1, -5)], [34, Z]], body: [[0, Z], [7, d(4, 0, 0)], [12, d(-7, 0, 0), 'i'], [34, Z]], neck: [[0, Z], [7, d(24, 0, 0)], [12, d(-22, 0, 0), 'q'], [18, d(-20, 0, 0)], [34, Z]], head: [[0, Z], [7, d(26, 0, 0)], [12, d(-22, 0, 0), 'q'], [18, d(-18, 0, 0)], [34, Z]], jaw: [[0, Z], [12, d(16, 0, 0)], [24, Z]] } };
+// up on its hind legs, and down (20): a ring through the floor
+C.stomp = { n: 48, tr: { 'body.p': [[0, Z], [5, d(0, -2, 2)], [15, d(0, 11, 8), 'o'], [17, d(0, 12, 8)], [20, d(0, -3, -2), 'i'], [26, d(0, -2, -1)], [48, Z]], body: [[0, Z], [5, d(4, 0, 0)], [15, d(-32, 0, 0), 'o'], [17, d(-33, 0, 0)], [20, d(5, 0, 0), 'i'], [26, d(3, 0, 0)], [48, Z]], rump: [[0, Z], [15, d(14, 0, 0)], [20, Z, 'i']], neck: [[0, Z], [15, d(8, 0, 0)], [20, d(16, 0, 0), 'i'], [48, Z]], head: [[0, Z], [15, d(14, 0, 0)], [20, d(6, 0, 0)], [48, Z]], jaw: [[0, Z], [12, d(24, 0, 0)], [20, Z]], hand_r: [[0, F], [5, F], [15, d(-1, 22, -12, 50, 0, 0), 'o'], [17, d(-1, 23, -12, 50, 0, 0)], [20, d(-1, 0, -5, 0, 0, 0), 'i'], [36, d(-1, 0, -5, 0, 0, 0)], [44, F]], hand_l: [[0, F], [6, F], [15, d(1, 18, -9, 40, 0, 0), 'o'], [17, d(1, 19, -9, 40, 0, 0)], [20, d(1, 0, -5, 0, 0, 0), 'i'], [32, d(1, 0, -5, 0, 0, 0)], [40, F]] } };
+// the tail, for whoever is behind it (14)
+C.tail = { n: 34, tr: { rump: [[0, Z], [8, d(0, -10, 0)], [14, d(0, 12, 0), 'i'], [34, Z]], tail1: [[0, Z], [8, d(-10, -40, 0)], [14, d(6, 44, 0), 'i'], [20, d(4, 40, 0)], [34, Z]], tail2: [[0, Z], [8, d(-6, -34, 0)], [15, d(0, 46, 0), 'i'], [34, Z]], head: [[0, Z], [8, d(0, 24, 0)], [14, d(0, -16, 0)], [34, Z]], 'body.p': [[0, Z], [8, d(-2, 0, 0)], [14, d(3, 0, 0), 'i'], [34, Z]] } };
+// horn into a pillar (0): folds up, then sways there seeing stars
+C.crash = { n: 24, tr: { 'body.p': [[0, d(0, 0, -5)], [3, d(0, 3, 6), 'q'], [12, d(0, -7, 4)], [24, d(0, -9, 3)]], body: [[0, Z], [3, d(-12, 0, 0), 'q'], [12, d(8, 0, 4)], [24, d(6, 0, 3)]], neck: [[0, d(16, 0, 0)], [3, d(-16, 10, 0), 'q'], [12, d(20, -8, 0)], [24, d(26, 0, 0)]], head: [[0, d(28, 0, 0)], [3, d(-20, 14, 10), 'q'], [12, d(6, -12, -8)], [24, d(10, 0, 0)]], jaw: [[0, Z], [3, d(26, 0, 0), 'q'], [24, d(12, 0, 0)]] } };
+C.stun = { n: 40, loop: 1, tr: { 'body.p': [[0, d(0, -9, 3)]], body: [[0, d(6, 0, 3)]], neck: [[0, d(26, 0, 0)]], head: [[0, d(10, 0, 0)]], jaw: [[0, d(12, 0, 0)]] }, x(P, t) { P.head[1] += 14 * wob(t, 40); P.head[2] += 10 * wob(t, 40, 0.25); P.neck[1] += 6 * wob(t, 40, 0.1); P.body[2] -= 3 + 2 * wob(t, 40); } };
+C.roar = { n: 50, tr: { 'body.p': [[0, Z], [10, d(0, -2, 3)], [17, d(0, 2, -3), 'q'], [40, d(0, 1, -3)], [50, Z]], body: [[0, Z], [17, d(-6, 0, 0), 'q'], [40, d(-5, 0, 0)], [50, Z]], neck: [[0, Z], [10, d(14, 0, 0)], [17, d(-20, 0, 0), 'q'], [40, d(-18, 0, 0)], [50, Z]], head: [[0, Z], [10, d(16, 0, 0)], [17, d(-14, 0, 0), 'q'], [40, d(-12, 0, 0)], [50, Z]], jaw: [[0, Z], [10, Z], [17, d(34, 0, 0), 'b'], [40, d(28, 0, 0)], [46, Z]] }, x(P, t) { const k = clamp((t - 15) / 3, 0, 1) * clamp((42 - t) / 4, 0, 1); P.head[2] += k * 2.4 * Math.sin(t * 2.2); P.jaw[0] += k * 3 * Math.sin(t * 2.7); } };
+// front legs give (20), over on its side (44)
+C.death = { n: 70, tr: { 'body.p': [[0, Z], [6, d(0, 3, 4), 'q'], [20, d(0, -11, -2), 'i'], [28, d(0, -9, -2)], [44, d(6, -15, 0), 'i'], [48, d(6, -14, 0)], [52, d(6, -15.4, 0)]], body: [[0, Z], [6, d(-12, 0, 0), 'q'], [20, d(16, 0, 0), 'i'], [28, d(12, 0, -6)], [44, d(2, 0, -62), 'i'], [48, d(2, 0, -59)], [52, d(2, 0, -63)]], neck: [[0, Z], [6, d(-20, 0, 0), 'q'], [20, d(10, 0, 0)], [44, d(14, 0, -6)]], head: [[0, Z], [6, d(-24, 0, 12), 'q'], [20, d(-10, 0, 0)], [44, d(8, 10, -10), 'i']], jaw: [[0, Z], [6, d(34, 0, 0), 'q'], [44, d(18, 0, 0)]], hand_r: [[0, F], [20, d(-2, 0, 12, 50, 0, 0), 'i'], [30, d(-2, 0, 12, 50, 0, 0)], [44, d(-4, 12, -6, 20, -40, 0)]], hand_l: [[0, F], [16, d(2, 0, 10, 50, 0, 0)], [30, d(2, 0, 10, 50, 0, 0)], [44, d(10, 2, -8, 20, -60, 0)]], foot_r: [[0, F], [28, F], [44, d(-6, 12, -4, 20, -40, 0)]], foot_l: [[0, F], [28, F], [44, d(10, 2, -4, 20, -60, 0)]] } };
+module.exports = R;

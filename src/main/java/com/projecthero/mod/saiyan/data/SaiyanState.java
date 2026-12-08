@@ -21,6 +21,7 @@ public final class SaiyanState {
 	/** The old save's Ultra Instinct unlock, in {@link #abilityReadyAt}. */
 	private static final String OLD_UI = "ui_unlocked";
 	public static final String UI = "ui";
+	public static final String HAIR_OFF = "hair_off";
 
 	public boolean hasPower;
 	public float ki;

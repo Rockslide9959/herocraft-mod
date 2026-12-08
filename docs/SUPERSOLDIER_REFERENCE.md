@@ -223,8 +223,7 @@ Left Alt lists the kit + "2x Space: Fly" + "RMB: Throw". **Guidebook / I menu**:
 **Flight** (`WorthyFlight`): double-tap Space in the air with a lent weapon in hand (client `ProjectHeroModClient`, right after Thor's
 branch; `WorthyActionPayload(TOGGLE_FLIGHT)`), vanilla mayfly / flying, a little lift and straight into the flight pose (v0.17.7, user: "remove the hammer spinning animation
 when flight starts": no spin-up; `WorthyFlight.start` sets no animation and clears a Launch's; `ANIM_TAKEOFF` is retired). Shared
-directional flight (`DirectionalFlight.tune` -> `WorthyFlight.tune`): Mjolnir 15 cruise / 30 sprint b/s, Stormbreaker 13 / 26 (Thor 18 /
-36), x1.5 Flight Boost. `FlightPoseHelper` counts it as Thor flight while a Thor weapon is in hand (Thor's raised-weapon pose). Free (no
+directional flight (`DirectionalFlight.tune` -> `FlightSpeeds.WORTHY`): 16 / 36 / 50 b/s with either weapon (`FLIGHT_SPEEDS.md`), x1.5 burst on X. `FlightPoseHelper` counts it as Thor flight while a Thor weapon is in hand (Thor's raised-weapon pose). Free (no
 Storm Energy). Ends on landing (`FlightLanding.landed`, after a 10-tick grace), another double-tap, or no lent weapon in hand (his own
 throw keeps him up); no fall damage for 5 s after it ends.
 

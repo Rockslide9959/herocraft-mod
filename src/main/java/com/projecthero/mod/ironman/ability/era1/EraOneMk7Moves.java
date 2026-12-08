@@ -96,13 +96,8 @@ public final class EraOneMk7Moves {
 	public static final float ABSORB_MAX = 50f;
 	/** Radar Stealth: hostile mobs further than this lose their target on you. */
 	public static final double RADAR_RANGE = 16.0;
-	/** Flight: 20 b/s, sprint 40 b/s (IronManSuits), the Afterburner 60 b/s. */
-	public static final double FLIGHT_CRUISE_BPS = 15.0; // v0.17.7 (user) flight table: 15 / 32 / 50
-	public static final double FLIGHT_SPRINT_BPS = 32.0;
-	public static final double AFTERBURNER_BPS = 50.0;
-	/** Flight drain: the Mk III's (2 / sprint 4 a second) x this; the Afterburner drains this a second. */
+	/** Flight drain: the Mk III's (2 / sprint 4 / boost 8 a second) x this. */
 	public static final float FLIGHT_DRAIN_MULTIPLIER = 1.5f;
-	public static final float AFTERBURNER_DRAIN_PER_SECOND = 10f;
 	public static final float MELEE = 9f;
 
 	// ------------------------------------------------------------------ R: Repulsor Blast / Pulse Bolt
@@ -319,8 +314,6 @@ public final class EraOneMk7Moves {
 
 	static void init() {
 		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
-		// the Afterburner is the shared per-suit sprint boost (double-tap sprint while sprint-flying): 60 b/s
-		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, AFTERBURNER_BPS);
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> afterburnerDash(p));
 		EraOneMk3Moves.tap(CHAMELEON_ID, (p, suit, m) -> chameleon(p));
 		IronManEraOne.register(SENTRY_ID, EraOneMk7Moves::sentryOrOverload);
@@ -412,14 +405,9 @@ public final class EraOneMk7Moves {
 		return flag(state, BLOCKING_KEY) == Long.MAX_VALUE;
 	}
 
-	/** Either side: is the Afterburner (the shared sprint boost's flag for the Mk VII) on? */
-	public static boolean afterburnerOn(TonyStarkState state) {
-		return com.projecthero.mod.ironman.IronManSprintBoost.on(state, SUIT);
-	}
-
 	/** Afterburning right now: the Centurion boosting through the shared sprint boost (flying, sprinting). Either side. */
 	public static boolean afterburning(Player p) {
-		return wearing(p) && com.projecthero.mod.ironman.IronManSprintBoost.boosting(p);
+		return wearing(p) && com.projecthero.mod.flight.FlightBoost.on(p);
 	}
 
 	/** Lang key tail of a module ({@code blades} / {@code shield} / {@code tractor}). */
@@ -563,13 +551,6 @@ public final class EraOneMk7Moves {
 		return n;
 	}
 
-	/** Flight drain a second for the Centurion: the Mk III's x{@link #FLIGHT_DRAIN_MULTIPLIER}, the Afterburner its own. */
-	public static float flightDrainPerSecond(ServerPlayer p, float base) {
-		if (afterburnerOn(TonyStark.state(p)) && p.isSprinting()) {
-			return AFTERBURNER_DRAIN_PER_SECOND;
-		}
-		return base * FLIGHT_DRAIN_MULTIPLIER;
-	}
 
 	// ================================================================== R
 

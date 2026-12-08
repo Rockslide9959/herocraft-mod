@@ -2,6 +2,7 @@ package com.projecthero.mod.client.saiyan;
 
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanConfig;
 import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.SaiyanMoon;
 import com.projecthero.mod.saiyan.network.SaiyanActionPayload;
@@ -16,8 +17,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * The Saiyan's client side: the HUD, H (tap: the next form; hold: the form wheel; Shift: back to Base) and the double-tap-jump
- * flight request. V and the moves go through the ability slots. The aura and tail are drawn elsewhere ({@code client.saiyan.aura},
+ * The Saiyan's client side: the HUD, H (tap: the next form; hold: the form wheel; Shift: back to Base), N (the hair), the double-tap-jump
+ * flight request and its boost. V and the moves go through the ability slots. The aura and tail are drawn elsewhere ({@code client.saiyan.aura},
  * {@code SaiyanTailRenderer}).
  */
 public final class SaiyanClient {
@@ -25,9 +26,8 @@ public final class SaiyanClient {
 	private static final int HOLD_TICKS = 6;
 	/** Ticks H has been down, -1 when it isn't (or the press is dealt with). */
 	private static int hTicks = -1;
-	/** Shift+V took off with Shift still down: it must not sink him until it has been let go. */
-	private static boolean sneakSpent;
-	private static boolean wasFlying;
+	private static boolean sprintWasDown;
+	private static int sinceSprint = 1000;
 
 	private SaiyanClient() {
 	}
@@ -38,10 +38,10 @@ public final class SaiyanClient {
 		SaiyanVisualsClient.initialize(); // the aura
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanLoopSounds::tick); // the aura and charge loops (SaiyanSounds)
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanClient::tick);
+		KiTransmissionScreen.initialize();
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SaiyanLoopSounds.reset();
 			hTicks = -1;
-			sneakSpent = wasFlying = false;
 		});
 	}
 
@@ -50,12 +50,6 @@ public final class SaiyanClient {
 		if (p == null) {
 			return;
 		}
-		boolean flying = Saiyan.isFlying(p);
-		if (flying && !wasFlying) {
-			sneakSpent = true;
-		}
-		wasFlying = flying;
-		sneakSpent &= flying && mc.options.keyShift.isDown();
 		if (hTicks < 0) {
 			return;
 		}
@@ -90,9 +84,14 @@ public final class SaiyanClient {
 		}
 	}
 
-	/** The Sneak held for Shift+V's take-off doesn't mean "down". */
-	public static boolean ignoresSneak(LocalPlayer player) {
-		return sneakSpent && Saiyan.isFlying(player);
+
+	/** N shows or hides the hair. */
+	public static boolean ownsN(LocalPlayer player) {
+		return player != null && Saiyan.hasPower(player);
+	}
+
+	public static void pressN() {
+		send(SaiyanActionPayload.Action.TOGGLE_HAIR, 0);
 	}
 
 	/** Double-tap jump in the air as a Saiyan: take off / drop out of flight (the server re-checks). */

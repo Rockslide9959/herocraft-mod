@@ -516,10 +516,9 @@ public final class Sentry {
 		SentryMoves.forget(player.getUUID());
 		VoidMoves.forget(player.getUUID());
 		if (s.beamStart != 0L || s.sunsStart != 0L || s.shieldUntil != 0L || s.nightfallUntil != 0L || s.gripTarget >= 0 || s.calming
-				|| s.flying || s.letOutTrialStart != 0L || s.pose != 0 || s.boostUntil != 0L || s.senseUntil != 0L || s.shroudUntil != 0L
+				|| s.flying || s.letOutTrialStart != 0L || s.pose != 0 || s.senseUntil != 0L || s.shroudUntil != 0L
 				|| s.meldUntil != 0L) {
 			SentryState n = state(player).copy();
-			n.boostUntil = 0L;
 			n.senseUntil = 0L;
 			n.shroudUntil = 0L;
 			n.meldUntil = 0L;

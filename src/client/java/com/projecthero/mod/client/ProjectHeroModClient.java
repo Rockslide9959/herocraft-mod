@@ -178,6 +178,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.doctorfate.DoctorFateClient.initialize(); // v0.17.3: Doctor Fate -- HUD, suit, Avatar, bargains, possession
 		com.projecthero.mod.client.sentry.SentryClient.initialize(); // v0.17.5: Sentry & the Void -- suit, HUD, beam, takeover view, Shame Rooms
 		com.projecthero.mod.client.vision.VisionClient.initialize(); // v0.17.3: Vision -- suit, hologram, cape, HUD, beams
+		com.projecthero.mod.client.mutant.MutantAwakeningClient.initialize(); // v0.18.2: the X-Gene awakening scene
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
 		com.projecthero.mod.client.worthy.WorthyClient.initialize(); // v0.17.7: Thor x Super Soldier -- the lend click, the thrown lent weapon
@@ -1466,6 +1467,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				&& com.projecthero.mod.wolverine.Wolverine.hasPower(client.player)) {
 			// v0.18.2 (user): Wolverine -- tap N sniffs, hold N focuses, Shift+N tracks a scent
 			com.projecthero.mod.client.wolverine.WolverineNKey.pressed();
+		} else if (down && !maxSteelTransformWasDown && client.screen == null && !Screen.hasShiftDown()
+				&& com.projecthero.mod.client.saiyan.SaiyanClient.ownsN(client.player) && !mutationSelected(client)) {
+			// v0.18.2 (user): a Saiyan -- N shows or hides the Saiyan hair
+			com.projecthero.mod.client.saiyan.SaiyanClient.pressN();
 		} else if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown()
 				&& com.projecthero.mod.shazam.ShazamSize.ownsN(client.player)
 				&& !(com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player) && com.projecthero.mod.symbiote.Symbiote.isActive(client.player))) {

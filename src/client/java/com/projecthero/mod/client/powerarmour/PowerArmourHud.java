@@ -3,6 +3,7 @@ package com.projecthero.mod.client.powerarmour;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.hero.AbilitySlot;
@@ -257,7 +258,7 @@ public final class PowerArmourHud {
 			Component text = Component.translatable(p < 0.95f ? "hud.projecthero.power_armour.sealing" : "hud.projecthero.power_armour.online");
 			int tw = mc.font.width(text);
 			g.drawString(mc.font, text, w / 2 - tw / 2, h / 2 + 20, glow, true);
-			g.fill(w / 2 - 40, h / 2 + 31, w / 2 - 40 + Math.round(80 * p), h / 2 + 32, glow);
+			VanillaBars.bar(g, w / 2 - 40, h / 2 + 31, 80, p, glow);
 		}
 	}
 }

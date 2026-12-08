@@ -3,6 +3,7 @@ package com.projecthero.mod.client.doctorfate;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.doctorfate.data.FateState;
 import com.projecthero.mod.doctorfate.network.FateActionPayload;
 import com.projecthero.mod.doctorfate.network.FateBargainPayload;
@@ -127,8 +128,7 @@ public class FateBargainScreen extends Screen {
 		}
 		// the ten seconds
 		float frac = left() / Math.max(1, offer.seconds());
-		g.fill(x0 + 12, y + 1, x0 + PANEL_W - 12, y + 3, 0xFF2A2A40);
-		g.fill(x0 + 12, y + 1, x0 + 12 + Math.round((PANEL_W - 24) * frac), y + 3, frac < 0.3f ? 0xFFFF7A30 : 0xFFFFC93A);
+		VanillaBars.hairline(g, x0 + 12, y, PANEL_W - 24, frac, frac < 0.3f ? 0xFFFF7A30 : 0xFFFFC93A);
 		y += 8;
 		for (FormattedCharSequence line : bodyLines()) {
 			g.drawString(font, line, x0 + 12, y, TEXT, false);

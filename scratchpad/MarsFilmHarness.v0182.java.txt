@@ -519,8 +519,12 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			server(mc, p -> com.projecthero.mod.space.weather.MarsDustStorm.force(true, 72000));
 			at += 620;
 		}
-		move(mc, "olympus_flight", 260, 420, q -> new Vec3(o.x() + Math.cos(q * 2.6 + 2.6) * (400 - 270 * q), 130 + 190 * q, o.z() + Math.sin(q * 2.6 + 2.6) * (400 - 270 * q)),
-				q -> new Vec3(o.x(), 225 - 10 * q, o.z()));
+		move(mc, "olympus_flight", 260, 1300, q -> new Vec3(o.x() + Math.cos(q * 0.5 + 2.6) * (330 - 225 * q), 150 + 165 * Math.min(1, q * 1.25), o.z() + Math.sin(q * 0.5 + 2.6) * (330 - 225 * q)),
+				q -> new Vec3(o.x(), 235 - 25 * q, o.z()));
+		if (mode.contains("flight")) {
+			finish(mc, at + 10);
+			return;
+		}
 		// round the lava lake on its ledge
 		move(mc, "olympus_crater_walk", 160, 200, q -> ring(o, 1 + q * 1.6, 77, 4), q -> ring(o, 1 + q * 1.6 + 0.7, 60, 6));
 		var way1 = mars.mars().tubeWay(0, 1);
@@ -561,16 +565,22 @@ public final class MarsFilmHarness implements ClientModInitializer {
 		}));
 		at(at += 50, () -> {
 			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
-			mc.player.setXRot(-14);
+			mc.player.setXRot(-34);
+			mc.options.autoJump().set(true);
 			mc.options.keyUp.setDown(true);
+			mc.options.keyRight.setDown(true);
 			film("dunes_steps");
 		});
 		for (int i = 1; i < 160; i++) {
-			at(at + i, () -> mc.options.keyUp.setDown(true));
+			at(at + i, () -> {
+				mc.options.keyUp.setDown(true);
+				mc.options.keyRight.setDown(true);
+			});
 		}
 		at(at += 160, () -> {
 			filming = null;
 			mc.options.keyUp.setDown(false);
+			mc.options.keyRight.setDown(false);
 			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
 			server(mc, p -> {
 				for (String c : new String[] { "biome projecthero:mars_dunes", "biome projecthero:mars_olympus", "biome projecthero:mars_crystal", "structure projecthero:martian_ruins" }) {
@@ -599,7 +609,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			p.server.getAllLevels().forEach(w -> w.setDayTime(18000));
 			view(p, new Vec3(e.x() + e.facing().getStepX() * 40, e.y() + 6, e.z() + e.facing().getStepZ() * 40), new Vec3(e.x(), e.y() + 8, e.z()));
 		}));
-		finish(mc, at + 1700);
+		finish(mc, at + 60);
 	}
 
 	private static Vec3 ring(MarsMap.Spot o, double a, double r, double up) {

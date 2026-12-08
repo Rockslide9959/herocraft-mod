@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server: H (forms) and the double-tap-jump flight toggle. The moves go through the ability slots.
+ * Client to server: H (forms), N (the hair) and the flight. The moves go through the ability slots.
  */
 public record SaiyanActionPayload(Action action, int arg) implements CustomPacketPayload {
 	public enum Action {
@@ -20,7 +20,9 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		/** Shift+H: back to Base, or resist the full moon. */
 		POWER_DOWN,
 		/** Double-tap jump. */
-		TOGGLE_FLIGHT
+		TOGGLE_FLIGHT,
+		/** N. */
+		TOGGLE_HAIR
 	}
 
 	public static final CustomPacketPayload.Type<SaiyanActionPayload> TYPE =

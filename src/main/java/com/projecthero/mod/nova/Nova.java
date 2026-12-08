@@ -460,7 +460,7 @@ public final class Nova {
 		}
 		float gain = regenPerSecond(player) / 4f;
 		if (s.flying && NovaFlight.flyingFast(player)) {
-			gain -= NovaConfig.FAST_FLIGHT_DRAIN_PER_SECOND / 4f;
+			gain -= NovaConfig.FAST_FLIGHT_DRAIN_PER_SECOND / 4f * com.projecthero.mod.flight.FlightBoost.cost(player);
 		}
 		float cur = Float.isNaN(s.force) ? 0f : s.force;
 		float next = Math.max(0f, Math.min(NovaConfig.FORCE_MAX, cur + gain));

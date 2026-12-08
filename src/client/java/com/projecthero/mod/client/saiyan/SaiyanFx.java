@@ -65,9 +65,9 @@ public final class SaiyanFx {
 		return t < 0 || t > 100000 ? Integer.MAX_VALUE : (int) t;
 	}
 
-	/** Anything to draw for {@code p} (Super Saiyan, Kaioken, or charging). */
+	/** Anything to draw for {@code p} (Super Saiyan, Kaioken, charging, or boosting through the air). */
 	public static boolean active(Player p) {
-		return look(p) != SaiyanLook.BASE || charging(p) || kaioken(p);
+		return look(p) != SaiyanLook.BASE || charging(p) || kaioken(p) || Saiyan.boosting(p);
 	}
 
 	// ---------------------------------------------------------------- debug override (harness only)

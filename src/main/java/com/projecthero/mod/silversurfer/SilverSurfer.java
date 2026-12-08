@@ -292,7 +292,7 @@ public final class SilverSurfer {
 		float cur = Float.isNaN(s.cosmic) ? 0f : s.cosmic;
 		float rate = regenPerSecond(player);
 		if (s.surfing && player.isSprinting()) {
-			rate -= SilverSurferConfig.SPRINT_SURF_COST_PER_SECOND;
+			rate -= SilverSurferConfig.SPRINT_SURF_COST_PER_SECOND * com.projecthero.mod.flight.FlightBoost.cost(player);
 		}
 		if (s.awareness) {
 			rate -= SilverSurferConfig.AWARENESS_COST_PER_SECOND;

@@ -78,7 +78,7 @@ public final class ErasureHud {
 		}
 		int w = g.guiWidth(), h = g.guiHeight();
 		float t = p.level().getGameTime() + delta.getGameTimeDeltaPartialTick(false);
-		if (PowerSuppression.isSuppressed(p) && !com.projecthero.mod.client.spin.quest.QuestClient.inRace()) { // v0.18.2: not in the Steel Ball Run
+		if (PowerSuppression.isSuppressed(p) && !com.projecthero.mod.space.mars.api.MarsTrials.captive(p) && !com.projecthero.mod.client.spin.quest.QuestClient.inRace()) { // v0.18.2: not in the Steel Ball Run
 			float pulse = 0.55f + 0.2f * Mth.sin(t * 0.25f);
 			vignette(g, w, h, (int) (pulse * 150), 0xC01010);
 		}

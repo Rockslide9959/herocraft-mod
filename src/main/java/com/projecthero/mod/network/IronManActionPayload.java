@@ -23,14 +23,10 @@ public record IronManActionPayload(Action action) implements CustomPacketPayload
 		TOGGLE_FACEPLATE,
 		/** v0.17.7 round 2 (user): the Mk IV Hydro Boost -- two sprint-key presses while sprint-flying underwater. */
 		HYDRO_BOOST,
-		/** v0.17.7 (user): the Mk VI Flight Boost -- two sprint-key presses while sprint-flying. */
-		MK6_FLIGHT_BOOST,
 		/** v0.17.7 (user): the Mk V's Shift+hold C picker -- fold into the attache case / cloak / decloak. */
 		MK5_SUITCASE,
 		MK5_CLOAK,
 		MK5_DECLOAK,
-		/** v0.17.7 (user): the per-suit sprint-flight boost (Mk III, ...) -- two sprint-key presses while sprint-flying. */
-		SPRINT_BOOST,
 		/** v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker -- fold into the attache case / step out into Sentry Mode. */
 		MK6_SUITCASE,
 		MK6_SENTRY

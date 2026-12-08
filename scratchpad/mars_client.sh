@@ -12,4 +12,4 @@ node scratchpad/mk_mars_harness.js on
 ./gradlew runClient --console=plain > "run/mars_$mode.log" 2>&1
 rm -f run/mars.flag
 node scratchpad/mk_mars_harness.js off
-grep -E "HARNESS|error:|Exception|Caused" "run/mars_$mode.log" | head -80
+grep -E "HARNESS|error:|Exception|Caused" "run/mars_$mode.log" | grep -v "bump at" | head -80

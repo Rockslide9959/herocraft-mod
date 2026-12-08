@@ -6,6 +6,7 @@ import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.quirk.item.QuirkSuits;
 import com.projecthero.mod.quirk.meter.QuirkBand;
@@ -36,7 +37,6 @@ public final class QuirkInfo {
 	private static final String I = "projecthero.quirk.info.";
 	private static final AbilitySlot[] SLOTS = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4,
 			AbilitySlot.SLOT_5, AbilitySlot.SLOT_6 };
-	private static final int BAR_CELLS = 20;
 
 	/** The guide's key labels: the default letters. */
 	public static final Function<AbilitySlot, Component> LETTERS = s -> Component.literal(String.valueOf(s.defaultKey()));
@@ -165,21 +165,13 @@ public final class QuirkInfo {
 		};
 	}
 
-	/** A 20-cell text bar, each filled cell in the colour of the band it sits in. */
+	/** A bar whose filled part takes the colour of the band it sits in. */
 	private static Component bar(QuirkMeterSpec spec, float v) {
-		MutableComponent out = Component.empty();
-		int full = Math.round(BAR_CELLS * v / 100f);
-		for (int i = 0; i < BAR_CELLS; i++) {
-			float at = (i + 0.5f) * 100f / BAR_CELLS;
-			out.append(Component.literal("|").withStyle(i < full ? bandColour(spec, spec.bandOf(at)) : ChatFormatting.DARK_GRAY));
-		}
-		return out;
+		return BarText.of(100, v / 100f, at -> bandColour(spec, spec.bandOf(at)).getColor());
 	}
 
 	private static Component cells(float frac, ChatFormatting colour) {
-		int full = Math.round(BAR_CELLS * Math.max(0f, Math.min(1f, frac)));
-		return Component.literal("|".repeat(full)).withStyle(colour)
-				.append(Component.literal("|".repeat(BAR_CELLS - full)).withStyle(ChatFormatting.DARK_GRAY));
+		return BarText.of(100, frac, colour.getColor());
 	}
 
 	// ---------------------------------------------------------------- Plus Ultra

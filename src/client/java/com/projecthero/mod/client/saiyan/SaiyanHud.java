@@ -31,8 +31,8 @@ import net.minecraft.network.chat.Component;
  *   Super Saiyan Blue              80%      the form and its Power %; Exhausted or an ape: the time left
  *   Ki       [Meter =======-]      164      in the form's colour; white pulse while charging, red text when low
  *   +----+----+----+----+----+----+         R G Z X C V: the shown move's cooldown as the item sweep, the other's as a durability
- *   | R  | G  | Z  | X  | C  | V  |         bar; yellow while Shift shows the Shift moves; dark when there isn't the Ki for it; the
- *   +----+----+----+----+----+----+         frame on V while charging or flying
+ *   | R  | G  | Z  | X  | C  | V  |         bar; yellow while Shift shows the Shift moves; dark while charging; the
+ *   +----+----+----+----+----+----+         frame on V while charging
  * </pre>
  * Hold Left-Alt for the move list.
  */
@@ -161,7 +161,8 @@ public final class SaiyanHud {
 		for (AbilitySlot slot : SLOTS) {
 			String[] ids = ids(form, slot);
 			if (ids[0] != null || ids[1] != null) {
-				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0]), ids[1] == null ? null : name(ids[1])));
+				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0]), ids[1] == null ? null : name(ids[1]),
+						com.projecthero.mod.saiyan.kit.SaiyanKit.BLINK.equals(ids[0]) ? Component.translatable("projecthero.saiyan.ability.transmit") : null));
 			}
 		}
 		String h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage().getString();
@@ -190,11 +191,9 @@ public final class SaiyanHud {
 			String[] ids = ids(form, slot);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
 			int cd = shown == null ? 0 : SaiyanAbilityManager.cooldownRemaining(p, shown);
-			float need = shown == null ? 0f : form.ape() ? SaiyanAbilityManager.apeKi(shown) : SaiyanKit.cost(p, SaiyanKit.baseKi(shown));
-			boolean usable = shown != null && (s.ki >= need || p.getAbilities().instabuild) && (!s.charging || slot == AbilitySlot.SLOT_5);
-			boolean toggle = SaiyanAbilityManager.FLIGHT.equals(shown); // its half-second guard isn't a cooldown to show
-			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, toggle ? 0f : left(p, shown), toggle || cd <= 0 ? 0 : (cd + 19) / 20,
-					SaiyanAbilityManager.FLIGHT.equals(other) ? 0f : left(p, other), slot == AbilitySlot.SLOT_5 && (s.charging || s.flying));
+			boolean usable = shown != null && (!s.charging || slot == AbilitySlot.SLOT_5);
+			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, left(p, shown), cd <= 0 ? 0 : (cd + 19) / 20, left(p, other),
+					slot == AbilitySlot.SLOT_5 && s.charging);
 		}
 	}
 

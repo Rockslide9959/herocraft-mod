@@ -111,7 +111,7 @@ public final class RavenClient {
 
 	/** Meditation's tune: no movement at all, she just floats. */
 	public static DirectionalFlightModel.Tune still() {
-		DirectionalFlightModel.Tune k = DirectionalFlightModel.kryptonian(false, false);
+		DirectionalFlightModel.Tune k = DirectionalFlightModel.kryptonian(0.0);
 		return new DirectionalFlightModel.Tune(0.0, 0.0, 0.0, k.acceleration(), k.reverse(), k.idle(), k.maxHorizontal(), 0.0, false, 0, false);
 	}
 }

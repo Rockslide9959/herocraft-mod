@@ -59,6 +59,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.17.7 (user): a Micro-Repeaters part latched on covers the outer layer under it
 		com.projecthero.mod.client.ironman.MicroRepeaterClient.hideOverlays(player, model);
 		com.projecthero.mod.client.space.suit.SpaceSuitRenderer.hideOverlays(player, model); // v0.18.2
+		com.projecthero.mod.client.space.mars.fighters.GladiatorArmorRenderer.hideOverlays(player, model); // v0.18.2
 		projecthero$headCovered = !model.hat.visible;
 		model.hat.visible &= hat;
 		// Max Steel's suit-up / suit-down is a pixel-by-pixel reveal -- the player's own skin (second

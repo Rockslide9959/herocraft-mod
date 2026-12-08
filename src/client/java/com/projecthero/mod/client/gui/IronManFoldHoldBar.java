@@ -111,6 +111,6 @@ public final class IronManFoldHoldBar {
 			g.drawString(font, line, textX, ty, IronManGui.TEXT, true);
 			ty += 9;
 		}
-		IronManGui.gaugeBar(g, x, y + textH + 4, w, p, accent, IronManGui.BAR_BG, IronManGui.PANEL_BORDER);
+		VanillaBars.bar(g, x, y + textH + 3, w, p, accent);
 	}
 }

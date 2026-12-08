@@ -22,6 +22,10 @@ public final class TrialsFog {
 		if (level.dimension() != TrialsPlan.TRIALS) {
 			return false;
 		}
+		if (TrialsScene.dragged()) {
+			mix(rgb, 0.02f, 0.006f, 0.004f, 1);
+			return true;
+		}
 		mix(rgb, 0.17f, 0.065f, 0.04f, 1);
 		mix(rgb, 0.46f, 0.25f, 0.13f, MarsTrialsClient.storm(partial));
 		return true;
@@ -42,6 +46,9 @@ public final class TrialsFog {
 		if (dark > 0) {
 			RenderSystem.setShaderFogStart(Mth.lerp(dark, RenderSystem.getShaderFogStart(), 2));
 			RenderSystem.setShaderFogEnd(Mth.lerp(dark, RenderSystem.getShaderFogEnd(), 19));
+		} else if (TrialsScene.dragged()) {
+			RenderSystem.setShaderFogStart(1.5f);
+			RenderSystem.setShaderFogEnd(17);
 		} else if (mc.level.dimension() == TrialsPlan.TRIALS) {
 			// across the whole arena, whatever the render distance: the far side is drawn by TrialsArenaFx
 			float k = (float) Math.sqrt(MarsTrialsClient.storm(partial));

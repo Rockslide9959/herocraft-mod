@@ -8,7 +8,6 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,10 +15,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Saiyan's flight: <b>Shift+V</b> anywhere, or <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
+ * The Saiyan's flight: <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
  * {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement itself the client's shared directional
- * flight (W along the look, Sprint faster, a dead hover with no input). It costs 1 Ki a second and ends at 0 Ki, on landing, or
- * when toggled again.
+ * flight (W along the look, Sprint faster, Sprint pressed twice faster still, a dead hover with no input). It costs no Ki and ends on landing or when
+ * toggled again.
  */
 public final class SaiyanFlight {
 	public static final String FLIGHT = "flight";
@@ -58,15 +57,15 @@ public final class SaiyanFlight {
 		if (Saiyan.cooldownRemaining(player, FLIGHT) > 0) {
 			return;
 		}
-		if (Saiyan.ki(player) <= 0f && !player.getAbilities().instabuild) {
-			Saiyan.say(player, "message.projecthero.saiyan.no_ki", ChatFormatting.GRAY);
-			return;
-		}
 		start(player);
 		Saiyan.startCooldown(player, FLIGHT, SaiyanConfig.FLIGHT_TOGGLE_COOLDOWN);
 	}
 
-	static void start(ServerPlayer player) {
+	/** Takes off, or stays up if already flying. */
+	public static void start(ServerPlayer player) {
+		if (isFlying(player)) {
+			return;
+		}
 		SaiyanState n = Saiyan.state(player).copy();
 		n.flying = true;
 		Saiyan.save(player, n);
@@ -74,7 +73,7 @@ public final class SaiyanFlight {
 		grantAbilities(player);
 		player.resetFallDistance();
 		if (player.onGround()) {
-			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.6, player.getDeltaMovement().z)); // Shift+V from standing
+			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.6, player.getDeltaMovement().z)); // a jump the server hasn't seen yet
 		}
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
@@ -133,6 +132,9 @@ public final class SaiyanFlight {
 				return;
 			}
 			grantAbilities(player);
+		}
+		if (now % 10 == 0 && Saiyan.boosting(player)) {
+			com.projecthero.mod.saiyan.kit.SaiyanKit.boostTrail(player);
 		}
 		player.resetFallDistance();
 		double speed = last == null ? 0.0 : pos.distanceTo(last);

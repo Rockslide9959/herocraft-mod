@@ -18,17 +18,15 @@ import net.minecraft.world.phys.Vec3;
  * powers"): Undead's flight. Double-tap jump in the air takes off ({@link #toggle}, from {@code UndeadFlightPayload}): the
  * hands and feet blow off with half the forearms and calves ({@link UndeadEject}), blood jets stream out of the four stumps
  * (client-side, from {@link UndeadState#FLAG_PROPELLING}: {@code UndeadJets}) and he flies on the shared directional flight
- * ({@code client.flight.DirectionalFlight}: {@link UndeadEjectConfig#FLIGHT_CRUISE_BPS} cruising,
- * {@link UndeadEjectConfig#FLIGHT_SPRINT_BPS} sprinting, a dead hover with no input). Like the Saiyan's, vanilla
+ * ({@code client.flight.DirectionalFlight}, a dead hover with no input). Like the Saiyan's, vanilla
  * {@code mayfly} / {@code flying} are granted so nobody is kicked for floating. Landing or a second double-tap ends it; then the
  * ends grow back by the normal regrowth. No cost, no time limit.
  *
- * <p>v0.17.3 flight speeds + boost burn (user): 10 b/s cruising, 20 sprinting ({@link #bps}). Right click held while flying is
- * the BOOST ({@link #setBoost}, from {@code UndeadBoostPayload}; the client's {@code UndeadBoostInputMixin} keeps that click from
- * using the held item or anything else): 32 b/s along the look while the body burns away -- both legs, then both arms, then the
+ * <p>v0.18.2: cruise, sprint and boost from {@code flight.FlightSpeeds}, the boost being the shared double press of Sprint. While he
+ * boosts the body burns away -- both legs, then both arms, then the
  * body ({@link #BURN_STAGES}, {@link UndeadEjectConfig#BURN_STAGE_TICKS}), 10 s of boosting in all, added up over every boost of
  * the flight. What burns through is really lost ({@link UndeadState#KIND_BURNT}); the stage in progress is drawn shortened from
- * {@link UndeadState#X_BURN_SEG} / {@link UndeadState#X_BURN_TICKS}. Just a head he flies at 25 b/s, boosting or not. On landing a
+ * {@link UndeadState#X_BURN_SEG} / {@link UndeadState#X_BURN_TICKS}. Just a head he sprints at 25 b/s and has no boost. On landing a
  * stage only part burnt is lost whole, and everything burnt grows back by the normal regrowth.
  */
 public final class UndeadFlight {
@@ -61,27 +59,19 @@ public final class UndeadFlight {
 		return s != null && s.hasPower && s.flag(UndeadState.FLAG_PROPELLING);
 	}
 
-	/** Boosting right now: flying with right click held (client-safe, from the synced flag). */
+	/** The boost: the shared double press of Sprint, the body burning away (client-safe, from the synced flag). */
 	public static boolean boosting(Player player) {
 		UndeadState s = Undead.peek(player);
 		return s != null && s.hasPower && s.flag(UndeadState.FLAG_PROPELLING) && s.flag(UndeadState.FLAG_BOOST);
 	}
 
-	/**
-	 * Blocks a second on the directional flight for this state: just a head 25 (boosting or not), boosting 32, sprinting 20,
-	 * else 10. {@code boost}: right click held (the local client passes its own key so the boost starts without a round trip).
-	 */
-	public static double bps(UndeadState s, float now, boolean sprint, boolean boost) {
-		if (s != null && s.headOnly(now)) {
-			return UndeadEjectConfig.FLIGHT_HEAD_BPS;
-		}
-		if (boost) {
-			return UndeadEjectConfig.FLIGHT_BOOST_BPS;
-		}
-		return sprint ? UndeadEjectConfig.FLIGHT_SPRINT_BPS : UndeadEjectConfig.FLIGHT_CRUISE_BPS;
+	/** Just a head left: nothing more to burn. Client-safe. */
+	public static boolean justHead(Player player) {
+		UndeadState s = Undead.peek(player);
+		return s != null && s.headOnly(player.level().getGameTime());
 	}
 
-	/** Right click held / let go while flying (from {@code UndeadBoostPayload}; the server re-checks that he flies). */
+	/** The boost on / off ({@link #tick} follows {@code flight.FlightBoost}); only while he flies. */
 	public static void setBoost(ServerPlayer p, boolean on) {
 		UndeadState s = Undead.state(p);
 		if (!s.hasPower || (on && !s.flag(UndeadState.FLAG_PROPELLING)) || s.flag(UndeadState.FLAG_BOOST) == on) {
@@ -321,7 +311,9 @@ public final class UndeadFlight {
 		}
 		UndeadEject.hold(p, UndeadEject.Hold.FLIGHT);
 		p.resetFallDistance();
-		// right click held: the body burns away (just a head: nothing left to burn, he flies at the head's speed)
+		setBoost(p, com.projecthero.mod.flight.FlightBoost.on(p));
+		s = Undead.state(p);
+		// boosting burns the body away (just a head: nothing left to burn)
 		if (s.flag(UndeadState.FLAG_BOOST) && !s.headOnly(now)) {
 			burnTick(p);
 		}

@@ -1,17 +1,33 @@
 package com.projecthero.mod.saiyan.item;
 
-import com.projecthero.mod.ProjectHeroMod;
+import java.util.List;
 
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.saiyan.beacon.KiBeaconBlock;
+import com.projecthero.mod.saiyan.beacon.KiBeacons;
+
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
-/** v0.17.3: the Saiyan's items, both crafted -- Saiyan Blood, and (v0.18.2) the Divine Ki Core. */
+/** v0.17.3: the Saiyan's items, all crafted -- Saiyan Blood, and (v0.18.2) the Divine Ki Core and the Ki Beacon. */
 public final class SaiyanItems {
 	public static Item SAIYAN_BLOOD;
 	public static Item DIVINE_KI_CORE;
+	public static Block KI_BEACON;
+	public static Item KI_BEACON_ITEM;
 
 	private SaiyanItems() {
 	}
@@ -21,10 +37,22 @@ public final class SaiyanItems {
 				new SaiyanBloodItem(new Item.Properties().rarity(Rarity.EPIC)));
 		DIVINE_KI_CORE = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("divine_ki_core"),
 				new DivineKiCoreItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
+		KI_BEACON = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("ki_beacon"), new KiBeaconBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD)
+				.strength(50f, 3600000f).sound(SoundType.LODESTONE).lightLevel(s -> 12).noOcclusion().pushReaction(PushReaction.BLOCK)));
+		BlockItem beacon = new BlockItem(KI_BEACON, new Item.Properties().rarity(Rarity.RARE)) {
+			@Override
+			public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+				tooltip.add(Component.translatable("block.projecthero.ki_beacon.desc").withStyle(ChatFormatting.GRAY));
+				tooltip.add(Component.translatable("block.projecthero.ki_beacon.desc2", KiBeacons.MAX_EACH).withStyle(ChatFormatting.DARK_GRAY));
+			}
+		};
+		KI_BEACON_ITEM = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("ki_beacon"), beacon);
+		beacon.registerBlocks(Item.BY_BLOCK, beacon);
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(SAIYAN_BLOOD);
 		output.accept(DIVINE_KI_CORE);
+		output.accept(KI_BEACON_ITEM);
 	}
 }

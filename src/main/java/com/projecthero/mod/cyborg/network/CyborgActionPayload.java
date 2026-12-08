@@ -12,9 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 public record CyborgActionPayload(Action action) implements CustomPacketPayload {
 	public enum Action {
 		TOGGLE_FORM,
-		TOGGLE_FLIGHT,
-		/** v0.17.7: double-tap Left Ctrl while sprint-flying -- the Flight Boost. */
-		SPRINT_BOOST
+		TOGGLE_FLIGHT
 	}
 
 	public static final CustomPacketPayload.Type<CyborgActionPayload> TYPE =

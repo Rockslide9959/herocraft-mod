@@ -26,7 +26,7 @@ Where a table further down disagrees, this section wins (the moveset-2 tables ar
 | Z / Shift+Z | Sunfall / A Million Suns | unchanged |
 | C | Golden Guardian | unchanged |
 | Shift+C | Skyward Hurl | unchanged numbers |
-| X | Sonic Boom (ground) / **Flight Boost** (flying, `flight_boost`) | boost: flight speed x1.5 for 600 ticks (33 b/s, 66 sprinting; `DirectionalFlight` reads the synced `boostUntil`), a sonic-boom ring + BOOM + a 1.6 b/t shove at the start, a golden contrail (client ribbons + server sparks); 10 Sun; 900-tick cd from the start; the X box counts the seconds down, lit |
+| X | Sonic Boom | a ground move (its box dims in flight); no Flight Boost since v0.18.2: the boost is the shared double press of Sprint (`FLIGHT_SPEEDS.md`) |
 | V | Molecular Shield | unchanged numbers |
 | Shift+V | **Golden Sense** (`golden_sense`, new; replaces Calm) | every living thing within 40 (not him): Glowing 200 ticks (outlines through walls; seen by every viewer); him: Night Vision 1200 ticks; 10 Sun; 600-tick cd; no Void; pose POSE_SENSE; fx SENSE |
 
@@ -202,7 +202,7 @@ send foes through mountains, light projection, molecular disassembly, healing ot
 | C | Golden Guardian (`golden_guardian`) | r 10: him, squadmates, own pets, villagers, golems: +8 HP, harmful effects cleared, fire out, Regeneration I 6 s, Absorption I 10 s, a pillar of light each; the undead (`isInvertedHealAndHarm`) in range: 12 + 3 s fire; -8 Void, -1 per other helped; 20 Sun; 240-tick cd |
 | Shift+C | Molecular Shield (`molecular_shield`) | golden aura r 3.5 for 160 ticks (8 s): enemy projectiles reaching it are turned to light (discarded, +2 Sun each); damage taken x0.6 on top; melee from 5 or closer deflected (6 + knockback, once per hit window); 15 Sun; 400-tick cd |
 | X | Sonic Boom (`sonic_dash`, kept) | 18 blocks along the look in 8 ticks, 14 to each thing passed once; ground or air; never starts flight; 5 Sun; 80-tick cd; blocked during Calm |
-| 2x Space | Flight | unchanged (22 b/s, 44 sprinting) |
+| 2x Space | Flight | 20 / 65 / 100 b/s (`FLIGHT_SPEEDS.md`) |
 | Hold V | Calm | unchanged (-6 Void/s, no attacks) |
 | Shift+V | Let It Out | unchanged (the trial) |
 

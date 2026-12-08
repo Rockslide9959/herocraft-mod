@@ -206,6 +206,29 @@ public final class SaiyanKitPose {
 				f(1.2f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.45f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
 				f(3.5f, AIM, 0.05f, 0, 0.15f, 0, -0.2f, -0.05f, 0.4f, 0.1f, 0, 0.06f, -0.2f, 0, -0.06f, 0),
 				f(8, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// Ultra Instinct: the trunk turns and leans out of the attack's way, arms trailing, feet where they were
+		for (int s = -1; s <= 1; s += 2) {
+			TP.put(s > 0 ? SaiyanKit.ANIM_SWAY_R : SaiyanKit.ANIM_SWAY_L, new float[][] {
+					f(0, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+					f(1.5f, 0.35f, 0, 0.3f, 0.35f, 0, -0.3f, -0.42f, s * 0.75f, 0.22f, 0, 0.1f, -0.28f, 0, -0.1f, 0.2f),
+					f(5, 0.25f, 0, 0.24f, 0.25f, 0, -0.24f, -0.34f, s * 0.62f, 0.18f, 0, 0.1f, -0.22f, 0, -0.1f, 0.16f),
+					f(10, 0, 0, 0.08f, 0, 0, -0.08f, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		}
+		// the menu's channel: the same two fingers, held for the whole two seconds
+		TP.put(SaiyanKit.ANIM_TRANSMIT, new float[][] {
+				f(0, -1.6f, -0.3f, 0, -0.1f, 0, -0.1f, 0, 0, 0, 0, 0.05f, 0, 0, -0.05f, 0.05f),
+				f(3, -2.25f, -0.62f, 0, 0.1f, 0, -0.15f, 0, 0.12f, 0, 0, 0.08f, 0, 0, -0.08f, 0.18f),
+				f(SaiyanKitConfig.TRANSMIT_CHANNEL, -2.25f, -0.62f, 0, 0.1f, 0, -0.15f, 0, 0.12f, 0, 0, 0.08f, 0, 0, -0.08f, 0.22f),
+				f(SaiyanKitConfig.TRANSMIT_CHANNEL + 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
+		// Destructo Disc: one palm straight up under the disc, weight on the back foot, then the whole body whips it forward
+		TP.put(SaiyanKit.ANIM_DISC, new float[][] {
+				f(0, -0.6f, 0, 0.1f, -0.2f, 0, -0.1f, 0, 0, 0, 0, 0.05f, 0, 0, -0.05f, 0),
+				f(3.5f, -3.05f, 0, 0.12f, -0.7f, 0.4f, -0.2f, -0.06f, 0.15f, 0.1f, 0, 0.12f, -0.15f, 0, -0.1f, -0.12f),
+				f(10, -3.08f, 0, 0.12f, -0.8f, 0.4f, -0.2f, -0.08f, 0.2f, 0.15f, 0, 0.14f, -0.2f, 0, -0.12f, -0.12f),
+				f(12.5f, -3.5f, 0, 0.2f, -1.35f, 0.35f, 0, -0.22f, 0.55f, 0.4f, 0, 0.12f, -0.4f, 0, -0.1f, 0.1f),
+				f(14.5f, -1.3f, -0.35f, 0, 0.5f, 0, -0.4f, 0.35f, -0.5f, -0.5f, 0, 0.1f, 0.55f, 0, -0.1f, -0.2f),
+				f(18, -1.0f, -0.45f, 0, 0.5f, 0, -0.4f, 0.38f, -0.5f, -0.5f, 0, 0.1f, 0.55f, 0, -0.1f, -0.2f),
+				f(23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
 		// a transformation: curled in on himself, shaking, then thrown open with a roar
 		TP.put(ANIM_TRANSFORM, new float[][] {
 				fc(0, -0.9f, -0.2f, 0.3f, -0.9f, 0.2f, -0.3f, 0.25f, 0, -0.2f, 0, 0.2f, -0.2f, 0, -0.2f, 0.2f, 0.4f),
@@ -297,6 +320,12 @@ public final class SaiyanKitPose {
 		// Instant Transmission: the hand comes up to the brow at the screen's edge
 		fp(SaiyanKit.ANIM_BLINK, false, fr(0, REST, HIDE), fr(1.8f, -46, 24, 10, 0.08f, 0.36f, 0.06f, HIDE), fr(8, -44, 23, 9, 0.08f, 0.35f, 0.06f, HIDE),
 				fr(13, REST, HIDE));
+		fp(SaiyanKit.ANIM_TRANSMIT, false, fr(0, REST, HIDE), fr(3, -46, 24, 10, 0.08f, 0.36f, 0.06f, HIDE),
+				fr(SaiyanKitConfig.TRANSMIT_CHANNEL, -44, 23, 9, 0.08f, 0.35f, 0.06f, HIDE), fr(SaiyanKitConfig.TRANSMIT_CHANNEL + 5, REST, HIDE));
+		// Destructo Disc: the palm goes up under it at the top of the view, dips back, then slings it out past the crosshair
+		fp(SaiyanKit.ANIM_DISC, false, fr(0, REST, HIDE), fr(3.5f, -62, 6, 4, 0.02f, 0.4f, -0.1f, HIDE), fr(10, -64, 6, 4, 0.02f, 0.42f, -0.1f, HIDE),
+				fr(12.5f, -74, 2, 6, 0f, 0.5f, 0.06f, HIDE), fr(14.5f, 6, 24, -30, 0.24f, 0f, -0.5f, HIDE), fr(17, 16, 28, -34, 0.3f, -0.1f, -0.4f, HIDE),
+				fr(22, REST, HIDE));
 		fp(SaiyanKit.ANIM_LEAP, true, fpf(0, 30, -10, 0, -0.05f, -0.24f, 0.04f, 30, -10, 0, -0.05f, -0.24f, 0.04f),
 				fpf(3, -60, 8, 4, 0.06f, 0.46f, 0.06f, -14, 12, 14, 0.02f, 0.04f, 0f), fpf(12, -66, 8, 6, 0.06f, 0.5f, 0.08f, -12, 14, 12, 0.04f, 0.03f, -0.04f));
 		fp(SaiyanKit.ANIM_BREAKER, true, fpf(0, -66, 8, 6, 0.06f, 0.5f, 0.08f, -12, 14, 12, 0.04f, 0.03f, -0.04f),

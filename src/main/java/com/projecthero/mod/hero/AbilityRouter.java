@@ -43,6 +43,10 @@ public final class AbilityRouter {
 		if (pressed && com.projecthero.mod.spin.quest.SpinRace.blocksKeys(player)) {
 			return;
 		}
+		// v0.18.2: the X-Gene is waking up -- no powers until the scene ends
+		if (pressed && com.projecthero.mod.mutant.MutantAwakening.active(player)) {
+			return;
+		}
 		// v0.17.2 round 3: a squad mate inside Cannonbolt's ball is just along for the ride (releases pass so held moves end)
 		if (pressed && com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltStow.stowed(player)) {
 			return;
@@ -519,6 +523,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.vision.Vision.tick(player); // v0.17.3: Vision -- the Mind Stone bar, the body, the toggles, flight, the moves
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
+		com.projecthero.mod.mutant.MutantMod.tick(player); // v0.18.2: the X-Gene awakening
 		com.projecthero.mod.sentry.Sentry.tick(player); // v0.17.5: Sentry -- Sun and Void, the moves, flight, the Void's takeover
 		// v0.13.19: Moon Knight -- Vengeance drain, the Fracture, Khonshu's Resurrection recharge, the suit
 		com.projecthero.mod.moonknight.MoonKnight.tick(player);
