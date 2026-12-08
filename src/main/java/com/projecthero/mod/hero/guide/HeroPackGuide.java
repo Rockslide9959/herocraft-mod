@@ -187,8 +187,9 @@ public final class HeroPackGuide {
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
 	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "G", "ki_blast" },
-			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
-			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "flight" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
+			{ "Shift+Z", "flare" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
+			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {
@@ -2253,7 +2254,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");

@@ -119,9 +119,7 @@ public final class SymbioteHud {
 			int y = g.guiHeight() / 2 + 30;
 			g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.symbiote.bonding")
 					.withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC), g.guiWidth() / 2, y - 12, 0xFFB090F0);
-			g.fill(x - 1, y - 1, x + w + 1, y + 5, 0xFF2A2A32);
-			g.fill(x, y, x + w, y + 4, 0xAA100018);
-			g.fill(x, y, x + Math.round(w * frac), y + 4, COLOR_PURPLE);
+			VanillaBars.bar(g, x, y, w, frac, COLOR_PURPLE);
 			return;
 		}
 

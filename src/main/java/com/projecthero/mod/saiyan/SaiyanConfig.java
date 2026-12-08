@@ -49,7 +49,6 @@ public final class SaiyanConfig {
 	public static final int TRANSFORM_BURST_TICKS = 16;
 	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30 };
 	public static final double SSJ_KNOCKBACK_RESIST = 0.50;
-	public static final double SSJ3_FLIGHT = 0.80;
 	public static final double SSJ4_ARMOR = 8.0;
 	public static final int SSJ4_HEAL_EVERY = 2 * S;
 	public static final double SSJ4_HEAL_RANGE = 4.0;
@@ -100,10 +99,10 @@ public final class SaiyanConfig {
 	public static final int GOLDEN_APE_COOLDOWN = 10 * MIN;
 
 	// ---------------------------------------------------------------- flight
-	/** Directional flight, blocks a second. */
-	public static final double FLIGHT_CRUISE_BPS = 18.0;
-	public static final double FLIGHT_SPRINT_BPS = 36.0;
-	public static final double FLIGHT_MAX_BPS = 55.0;
+	/** Blocks a second in every form; sprinting and boosted are the form's ({@link SaiyanForm#sprintBps}). Final: no speed bonus changes them. */
+	public static final double FLIGHT_CRUISE_BPS = 15.0;
+	/** Two presses of Sprint this close together are the boost. */
+	public static final int BOOST_TAP_TICKS = 8;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

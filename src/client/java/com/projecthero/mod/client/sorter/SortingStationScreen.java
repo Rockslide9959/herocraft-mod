@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.sorter;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.ironman.sorter.SortingStationBlockEntity;
 import com.projecthero.mod.ironman.sorter.SortingStationLayout;
 import com.projecthero.mod.ironman.sorter.SortingStationMenu;
@@ -153,13 +154,9 @@ public class SortingStationScreen extends AbstractContainerScreen<SortingStation
 		Rect bar = SortingStationLayout.bar();
 		int bx = x + bar.x();
 		int by = y + bar.y();
-		g.fill(bx - 1, by - 1, bx + bar.w() + 1, by + 5, CELL_BORDER);
-		g.fill(bx, by, bx + bar.w(), by + 4, 0xFF10141C);
 		int total = menu.total();
-		if (total > 0) {
-			float f = Math.min(1f, menu.done() / (float) total);
-			g.fill(bx, by, bx + Math.round(bar.w() * f), by + 4, menu.running() ? ARC : 0xFF66E0A0);
-		}
+		float f = total > 0 ? menu.done() / (float) total : 0f;
+		VanillaBars.bar(g, bx, by, bar.w(), f, menu.running() ? ARC : 0xFF66E0A0);
 
 		// the Sort and Tidy buttons, side by side
 		button(g, SortingStationLayout.sortButton(), "screen.projecthero.stark_sorting_station.sort", !menu.tidyMode(), mouseX, mouseY);

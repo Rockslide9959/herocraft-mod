@@ -1158,9 +1158,7 @@ public final class HeroPackGuideScreen extends Screen {
 			}
 			// a thin progress line through the chapter
 			int barW = pw - 16;
-			int done = (int) Math.round(barW * (spread + 1) / (double) n);
-			g.fill(px + 8, py + ph - 3, px + 8 + barW, py + ph - 2, 0x30FFFFFF);
-			g.fill(px + 8, py + ph - 3, px + 8 + done, py + ph - 2, (accent() & 0x00FFFFFF) | 0xC0000000);
+			VanillaBars.hairline(g, px + 8, py + ph - 5, barW, (spread + 1) / (float) n, accent());
 			return;
 		}
 		String hint = switch (view) {
@@ -1398,7 +1396,7 @@ public final class HeroPackGuideScreen extends Screen {
 			}
 		}
 		if (progressBar) {
-			drawBalanceBar(g, x + 6, y + h - (big ? 6 : 5), w - 11, big ? 3 : 2);
+			drawBalanceBar(g, x + 6, y + h - (big ? 7 : 6), w - 11, com.projecthero.mod.hero.visual.MutationMeters.Style.HAIRLINE);
 			if (over) {
 				tileTooltip = rebalanceTooltip();
 			}
@@ -1407,30 +1405,19 @@ public final class HeroPackGuideScreen extends Screen {
 
 	/**
 	 * v0.17.7 (user: "have a percentage bar for completion that includes powers being worked on"): the segmented Rebalance bar --
-	 * green for the balanced powers, amber for the ones in progress, grey for the rest -- on a dark track with a lit top edge.
+	 * green for the balanced powers, amber for the ones in progress, grey for the rest. v0.18.2: a Hairline of the boss bar.
 	 */
-	private void drawBalanceBar(GuiGraphics g, int x, int y, int w, int h) {
+	private void drawBalanceBar(GuiGraphics g, int x, int y, int w, com.projecthero.mod.hero.visual.MutationMeters.Style style) {
 		int[] p = HeroPackGuide.rebalanceProgress();
 		if (p[2] <= 0 || w <= 2) {
 			return;
 		}
-		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xC0000000);
-		g.fill(x, y, x + w, y + h, NOT_YET_GREY);
 		int done = p[0] == 0 ? 0 : Math.max(2, (int) Math.round(w * p[0] / (double) p[2]));
 		int wip = p[1] == 0 ? 0 : Math.max(2, (int) Math.round(w * (p[0] + p[1]) / (double) p[2]) - done);
 		done = Math.min(w, done);
 		wip = Math.min(w - done, wip);
-		g.fill(x, y, x + done, y + h, BALANCED);
-		g.fill(x + done, y, x + done + wip, y + h, IN_PROGRESS);
-		if (h >= 3) {
-			g.fill(x, y, x + w, y + 1, 0x30FFFFFF); // the lit top edge
-		}
-		if (done > 0 && done < w) {
-			g.fill(x + done, y, x + done + 1, y + h, 0x80000000); // a hairline between the segments
-		}
-		if (wip > 0 && done + wip < w) {
-			g.fill(x + done + wip, y, x + done + wip + 1, y + h, 0x80000000);
-		}
+		VanillaBars.segments(g, x, y, w, style,
+				new float[] { done / (float) w, (done + wip) / (float) w, 1f }, new int[] { BALANCED, IN_PROGRESS, NOT_YET_GREY });
 	}
 
 	/** The card's and the chapter's percentage: "8% complete". */
@@ -1777,7 +1764,7 @@ public final class HeroPackGuideScreen extends Screen {
 				if (barRows.contains(r)) {
 					int lw = this.font.width(rows.get(r));
 					boolean label = colW - lw - 6 >= 40;
-					drawBalanceBar(g, x + 1, y + 1, label ? colW - lw - 7 : colW - 2, 6);
+					drawBalanceBar(g, x + 1, y + 2, label ? colW - lw - 7 : colW - 2, com.projecthero.mod.hero.visual.MutationMeters.Style.METER);
 					if (label) {
 						g.drawString(this.font, rows.get(r), x + colW - lw, y, 0xFFFFFFFF, true);
 					}

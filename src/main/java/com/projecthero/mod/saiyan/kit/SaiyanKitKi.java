@@ -22,6 +22,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,6 +32,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -46,6 +56,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  *   blocks and beam-clashes ({@link BeamClash#report} every live tick).</li>
  *   <li>C, {@code kiai}: Kiai Burst -- a shout that throws everyone back and wipes out projectiles. Mastered Ultra Instinct: the
  *   Silver Dragon Flash, wider, and it launches them.</li>
+ *   <li>Shift+V, {@code disc}: Destructo Disc -- thrown flat and straight, 40 blocks, through everyone; cuts leaves, plants and an
+ *   ape's tail.</li>
  *   <li>Shift+Z, {@code flare}: Solar Flare -- blinds and stuns everyone who can see it; mobs lose their target.</li>
  * </ul>
  * Ki spheres are simulated here (not entities) and drawn by every client from {@link SaiyanKitFxPayload#SHOT}, re-sent as they turn.
@@ -59,6 +71,8 @@ final class SaiyanKitKi {
 		final float damage;
 		final int rgb;
 		final boolean pierce;
+		/** A Destructo Disc, not a sphere. */
+		final boolean disc;
 		final Set<Integer> hit = new HashSet<>();
 		Vec3 pos;
 		Vec3 vel;
@@ -66,7 +80,7 @@ final class SaiyanKitKi {
 		int life;
 		int age;
 
-		Shot(int id, ServerPlayer p, Vec3 pos, Vec3 vel, LivingEntity target, float damage, int rgb, boolean pierce) {
+		Shot(int id, ServerPlayer p, Vec3 pos, Vec3 vel, LivingEntity target, float damage, int rgb, boolean pierce, boolean disc) {
 			this.id = id;
 			this.owner = p.getUUID();
 			this.level = level(p);
@@ -76,7 +90,8 @@ final class SaiyanKitKi {
 			this.damage = damage;
 			this.rgb = rgb;
 			this.pierce = pierce;
-			this.life = (int) Math.ceil(SaiyanKitConfig.BLAST_RANGE / vel.length());
+			this.disc = disc;
+			this.life = (int) Math.ceil((disc ? SaiyanKitConfig.DISC_RANGE : SaiyanKitConfig.BLAST_RANGE) / vel.length());
 		}
 	}
 
@@ -150,7 +165,7 @@ final class SaiyanKitKi {
 		Vec3 dir = p.getLookAngle().yRot((hand % 2 == 0 ? -1 : 1) * (r.target == null ? 0.01f : 0.16f));
 		double speed = SaiyanKitConfig.BLAST_SPEED * (form.firstSuper() ? SaiyanKitConfig.BLAST_SSJ_SPEED : 1.0);
 		boolean blue = form == SaiyanForm.SSB;
-		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), r.target, damage(p, SaiyanKitConfig.BLAST), kiColor(form), blue);
+		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), r.target, damage(p, SaiyanKitConfig.BLAST), kiColor(form), blue, false);
 		SHOTS.add(s);
 		show(s, p.getId());
 		anim(p, hand % 2 == 0 ? ANIM_BLAST_R : ANIM_BLAST_L);
@@ -197,6 +212,10 @@ final class SaiyanKitKi {
 			}
 			s.age++;
 			Vec3 next = s.pos.add(s.vel);
+			if (s.disc) {
+				mow(owner, s, next);
+			}
+			double wide = s.disc ? SaiyanKitConfig.DISC_SIZE : SaiyanKitConfig.BLAST_SIZE, high = s.disc ? SaiyanKitConfig.DISC_THICK : wide;
 			BlockHitResult wall = s.level.clip(new ClipContext(s.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 			boolean over = wall.getType() != HitResult.Type.MISS;
 			if (over) {
@@ -205,8 +224,8 @@ final class SaiyanKitKi {
 			while (true) {
 				LivingEntity first = null;
 				Vec3 at = next;
-				for (LivingEntity e : HeroTargets.harmable(s.level, owner, new AABB(s.pos, next).inflate(SaiyanKitConfig.BLAST_SIZE + 0.5))) {
-					AABB box = e.getBoundingBox().inflate(SaiyanKitConfig.BLAST_SIZE);
+				for (LivingEntity e : HeroTargets.harmable(s.level, owner, new AABB(s.pos, next).inflate(wide + 0.5))) {
+					AABB box = e.getBoundingBox().inflate(wide, high, wide);
 					Optional<Vec3> in = box.contains(s.pos) ? Optional.of(s.pos) : box.clip(s.pos, next);
 					if (e != owner && e.isAlive() && !s.hit.contains(e.getId()) && in.isPresent()
 							&& (first == null || s.pos.distanceToSqr(in.get()) < s.pos.distanceToSqr(at))) {
@@ -218,8 +237,15 @@ final class SaiyanKitKi {
 					break;
 				}
 				s.hit.add(first.getId());
-				strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
-				soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
+				boolean landed = strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
+				if (s.disc) {
+					soundAt(s.level, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 1.5f);
+					if (landed && first instanceof ServerPlayer ape && Saiyan.hasPower(ape) && Saiyan.form(ape).ape() && ape.isAlive()) {
+						com.projecthero.mod.saiyan.ape.SaiyanApe.cutTail(ape);
+					}
+				} else {
+					soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
+				}
 				if (!s.pierce) {
 					next = at;
 					over = true;
@@ -236,6 +262,66 @@ final class SaiyanKitKi {
 				SHOTS.remove(s);
 			}
 		}
+	}
+
+	// ---------------------------------------------------------------- Shift+V: Destructo Disc
+
+	static void disc(ServerPlayer p) {
+		cooldown(p, DISC);
+		begin(p, DISC, true);
+		anim(p, ANIM_DISC);
+		sound(p, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5f, 1.9f);
+	}
+
+
+	static void tickDisc(ServerPlayer p, Run r, long age) {
+		p.resetFallDistance();
+		if (age < SaiyanKitConfig.DISC_THROW) {
+			slow(p, 0.6, 1.0);
+			return;
+		}
+		if (r.stage == 0) {
+			r.stage = 1;
+			// straight down the crosshair: aimed from the hand it would dive into the ground behind a close target
+			Vec3 from = p.getEyePosition(), dir = p.getLookAngle();
+			Shot s = new Shot(nextShot++, p, from, dir.scale(SaiyanKitConfig.DISC_SPEED), null, damage(p, SaiyanKitConfig.DISC), kiColor(Saiyan.form(p)), true, true);
+			SHOTS.add(s);
+			fxAt(s.level, s.pos, SaiyanKitFxPayload.DISC, p.getId(), s.pos, s.vel, SaiyanKitConfig.DISC_SIZE, s.rgb, s.id);
+			sound(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.5f, 1.7f);
+			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.2f);
+		}
+		if (age >= SaiyanKitConfig.DISC_END) {
+			end(p, r);
+		}
+	}
+
+	/** Leaves and plants in the disc's way are cut and drop what they would (with mobGriefing on). Young crops and saplings stay. */
+	private static void mow(ServerPlayer p, Shot s, Vec3 next) {
+		if (!s.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) || !HeroConfig.get().abilityTerrainDamage) {
+			return;
+		}
+		int left = SaiyanKitConfig.DISC_CUTS_A_TICK;
+		double w = SaiyanKitConfig.DISC_SIZE;
+		Set<BlockPos> seen = new HashSet<>();
+		for (double k = 0.0; k <= 1.0; k += 0.25) {
+			Vec3 c = s.pos.lerp(next, k);
+			for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(c.x - w, c.y - 0.3, c.z - w), BlockPos.containing(c.x + w, c.y + 0.3, c.z + w))) {
+				BlockPos b = q.immutable();
+				if (left > 0 && seen.add(b) && s.level.hasChunkAt(b) && cuttable(s.level.getBlockState(b)) && s.level.mayInteract(p, b)) {
+					s.level.destroyBlock(b, true, p);
+					left--;
+				}
+			}
+		}
+	}
+
+	static boolean cuttable(BlockState b) {
+		if (b.getBlock() instanceof CropBlock crop) {
+			return crop.isMaxAge(b);
+		}
+		return b.is(BlockTags.LEAVES) || b.getBlock() instanceof BushBlock && !(b.getBlock() instanceof SaplingBlock) && !(b.getBlock() instanceof StemBlock)
+				&& !(b.getBlock() instanceof NetherWartBlock) && !(b.getBlock() instanceof LiquidBlockContainer)
+				|| b.getBlock() instanceof VineBlock || b.is(Blocks.SUGAR_CANE) || b.is(Blocks.BAMBOO);
 	}
 
 	// ---------------------------------------------------------------- Shift+G: Kamehameha

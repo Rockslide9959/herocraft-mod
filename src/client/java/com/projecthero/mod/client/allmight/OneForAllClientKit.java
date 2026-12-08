@@ -2,6 +2,7 @@ package com.projecthero.mod.client.allmight;
 
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.allmight.AllMightConfig;
 import com.projecthero.mod.allmight.data.AllMightState;
 import com.projecthero.mod.attachment.ModAttachments;
@@ -30,8 +31,6 @@ import net.minecraft.world.entity.player.Player;
 public final class OneForAllClientKit implements QuirkClientKit {
 	private static final int RED = 0xFFFF4A3A;
 	private static final int RED_LIGHT = 0xFFFF8A7A;
-	private static final int BAR_BG = 0xC0141414;
-	private static final int BORDER = 0xFF4A4A4A;
 	private static final int TEXT = 0xFFE2E2E2;
 	/** v0.16.7: the timer bar, as v0.12.39 drew it: green, amber when low. */
 	private static final int TIMER = 0xFF40E070;
@@ -51,9 +50,8 @@ public final class OneForAllClientKit implements QuirkClientKit {
 		if (s.fullPower && s.chargeStart > 0L) {
 			// the United States of Smash charge: a hairline under the timer
 			float cf = Mth.clamp((now - s.chargeStart) / (float) AllMightConfig.UNITED_STATES_CHARGE_TICKS, 0f, 1f);
-			y -= 2;
-			g.fill(x0, y, x0 + width, y + 1, BAR_BG);
-			g.fill(x0, y, x0 + (int) (width * cf), y + 1, 0xFFFFE04A);
+			y -= 4;
+			VanillaBars.hairline(g, x0, y - 1, width, cf, 0xFFFFE04A);
 			y -= 1;
 		}
 		// the One For All timer -- m:ss on the right, a draining bar beside it (one 9-px row)
@@ -99,13 +97,7 @@ public final class OneForAllClientKit implements QuirkClientKit {
 		int cw = mc.font.width("00:00");
 		int barW = width - cw - 4;
 		int by = y + 3;
-		g.fill(x0 - 1, by - 1, x0 + barW + 1, by + 4, BORDER);
-		g.fill(x0, by, x0 + barW, by + 3, BAR_BG);
-		int fill = Math.round(barW * frac);
-		if (fill > 0) {
-			g.fill(x0, by, x0 + fill, by + 3, colour);
-			g.fill(x0, by, x0 + fill, by + 1, 0x50FFFFFF);
-		}
+		VanillaBars.bar(g, x0, by - 1, barW, frac, colour);
 		int tw = mc.font.width(clock);
 		g.drawString(mc.font, clock, x0 + width - tw, y, s.fullPower || empty || low ? colour : TEXT, false);
 		return y;

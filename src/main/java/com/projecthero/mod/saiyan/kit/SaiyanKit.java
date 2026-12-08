@@ -25,6 +25,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -54,16 +55,17 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SaiyanKit {
 	public static final String COMBO = "combo", RUSH = "rush", METEOR = "meteor", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
-			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare";
+			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
+			DISC = "disc", TRANSMIT = "transmit";
 	/** Every keyed move, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE };
+	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC };
 
 	/** Pose ids sent to the client ({@code client.saiyan.kit.SaiyanKitPose}). */
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
 			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28, ANIM_SWAY_R = 29,
-			ANIM_SWAY_L = 30;
+			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32;
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -98,8 +100,8 @@ public final class SaiyanKit {
 	static final Map<UUID, Run> RUNS = new ConcurrentHashMap<>();
 	/** The combo: {next hit 0-4, last hit's game time, recovering until}. */
 	static final Map<UUID, long[]> COMBO_STATE = new ConcurrentHashMap<>();
-	/** No fall damage until this game time or the first landing. */
-	static final Map<UUID, Long> FALL_SAFE = new ConcurrentHashMap<>();
+	/** {since, until}: no fall damage until then or the first landing. */
+	static final Map<UUID, long[]> FALL_SAFE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>();
 	/** Whoever a move threw into the air: {until (game time), the height they left from}. Their landing isn't extra damage. */
 	private static final Map<UUID, double[]> THROWN = new ConcurrentHashMap<>();
@@ -141,6 +143,9 @@ public final class SaiyanKit {
 		if (r != null) {
 			if (BEAM.equals(r.id)) {
 				SaiyanKitKi.beamEnd(p, r);
+			}
+			if (TRANSMIT.equals(r.id)) {
+				anim(p, ANIM_NONE);
 			}
 			end(p, r);
 		}
@@ -217,6 +222,7 @@ public final class SaiyanKit {
 			case BEAM -> SaiyanKitKi.beamStart(p);
 			case KIAI -> SaiyanKitKi.kiai(p);
 			case FLARE -> SaiyanKitKi.flare(p);
+			case DISC -> SaiyanKitKi.disc(p);
 			case SPIRIT_BOMB -> SaiyanSpiritBomb.press(p, true);
 			default -> {
 			}
@@ -253,6 +259,8 @@ public final class SaiyanKit {
 			case KIAI -> SaiyanKitConfig.KIAI_COOLDOWN;
 			case BREAKER -> SaiyanKitConfig.BREAKER_COOLDOWN;
 			case FLARE -> SaiyanKitConfig.FLARE_COOLDOWN;
+			case DISC -> SaiyanKitConfig.DISC_COOLDOWN;
+			case TRANSMIT -> SaiyanKitConfig.TRANSMIT_COOLDOWN;
 			default -> 1;
 		};
 	}
@@ -265,9 +273,9 @@ public final class SaiyanKit {
 
 	/** No fall damage right now. */
 	public static boolean fallSafe(Player p) {
-		Long until = FALL_SAFE.get(p.getUUID());
+		long[] safe = FALL_SAFE.get(p.getUUID());
 		Run r = RUNS.get(p.getUUID());
-		return until != null && until >= p.level().getGameTime() || r != null && r.busy;
+		return safe != null && safe[1] >= p.level().getGameTime() || r != null && r.busy;
 	}
 
 	// ---------------------------------------------------------------- reads for the tests
@@ -321,6 +329,8 @@ public final class SaiyanKit {
 			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
 			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
 			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
+			case DISC -> SaiyanKitKi.tickDisc(p, r, age);
+			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
 			default -> {
 				if (age >= SaiyanKitConfig.SHORT_BUSY) {
 					end(p, r);
@@ -330,12 +340,12 @@ public final class SaiyanKit {
 	}
 
 	private static void tickFallSafe(ServerPlayer p) {
-		Long until = FALL_SAFE.get(p.getUUID());
-		if (until == null) {
+		long[] safe = FALL_SAFE.get(p.getUUID());
+		if (safe == null) {
 			return;
 		}
 		long now = p.level().getGameTime();
-		if (!RUNS.containsKey(p.getUUID()) && (now > until || p.onGround() && now > until - SaiyanKitConfig.FALL_SAFE_TICKS + 3)) {
+		if (!RUNS.containsKey(p.getUUID()) && (now > safe[1] || p.onGround() && now > safe[0] + 3)) {
 			FALL_SAFE.remove(p.getUUID());
 			return;
 		}
@@ -355,8 +365,62 @@ public final class SaiyanKit {
 	}
 
 	static void fallSafe(ServerPlayer p) {
-		FALL_SAFE.put(p.getUUID(), p.level().getGameTime() + SaiyanKitConfig.FALL_SAFE_TICKS);
+		fallSafe(p, SaiyanKitConfig.FALL_SAFE_TICKS);
+	}
+
+	private static void fallSafe(ServerPlayer p, int ticks) {
+		long now = p.level().getGameTime();
+		FALL_SAFE.put(p.getUUID(), new long[] { now, now + ticks });
 		p.resetFallDistance();
+	}
+
+	/** Instant Transmission: gone from here, standing (or hovering) at {@code spot}. */
+	public static void transmit(ServerPlayer p, ServerLevel to, Vec3 spot, float yaw, float pitch) {
+		Vec3 from = p.position();
+		int rgb = hitColor(Saiyan.form(p));
+		ghost(p, from, from, rgb);
+		sound(p, SaiyanKitSounds.VANISH, 0.6f, 1.0f);
+		p.stopRiding();
+		p.teleportTo(to, spot.x, spot.y, spot.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		soundAt(to, spot, SaiyanKitSounds.APPEAR, 0.6f, 1.0f);
+		fxAt(to, spot, SaiyanKitFxPayload.SHOT_END, p.getId(), spot.add(0, 1.0, 0), Vec3.ZERO, 0.8f, rgb, -1);
+		fallSafe(p, SaiyanKitConfig.FALL_SAFE_LONG);
+		if (!p.isInWater() && !floor(to, spot)) {
+			com.projecthero.mod.saiyan.SaiyanFlight.start(p);
+		}
+	}
+
+	/** Something to land on within 3 blocks. */
+	static boolean floor(ServerLevel level, Vec3 feet) {
+		BlockPos b = BlockPos.containing(feet.add(0, -0.01, 0));
+		for (int i = 0; i <= 3; i++) {
+			if (!level.getBlockState(b.below(i)).getCollisionShape(level, b.below(i)).isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The menu's two-second channel ({@code KiTransmission}). */
+	public static void channel(ServerPlayer p) {
+		Run cur = RUNS.get(p.getUUID());
+		if (cur != null) {
+			end(p, cur);
+		}
+		begin(p, TRANSMIT, true);
+		anim(p, ANIM_TRANSMIT);
+		sound(p, net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.8f, 1.8f);
+	}
+
+	public static void boostBurst(ServerPlayer p) {
+		fx(p, SaiyanKitFxPayload.BOOST, p.getId(), p.position().add(0, p.getBbHeight() * 0.5, 0), p.getLookAngle(), 1f, hitColor(Saiyan.form(p)), 0);
+		boostTrail(p);
+		sound(p, com.projecthero.mod.saiyan.SaiyanSounds.TAKE_OFF, 0.6f, 1.25f);
+	}
+
+	public static void boostTrail(ServerPlayer p) {
+		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, hitColor(Saiyan.form(p)), 12);
 	}
 
 	/** Starts a move's cooldown: Blue -15%, Blue Kaioken -40%, and Saiyan Rush under Kaioken -30%. */

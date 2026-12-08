@@ -355,11 +355,7 @@ public final class BifrostScreen extends Screen {
 		int barX = l + 12;
 		int barW = 150;
 		float frac = 1.0f - Mth.clamp(cd / (float) theme.cooldownMax(), 0.0f, 1.0f);
-		g.fill(barX - 1, fy0 + 9, barX + barW + 1, fy0 + 14, 0xFF000000);
-		int filled = Math.round(barW * frac);
-		for (int x = 0; x < filled; x++) {
-			g.fill(barX + x, fy0 + 10, barX + x + 1, fy0 + 13, stripe(x, barW));
-		}
+		VanillaBars.gradient(g, barX, fy0 + 9, barW, frac, x -> stripe(x, barW));
 		Component status = cd <= 0 ? tr("ready") : tr("recharging", (cd + 19) / 20);
 		g.drawString(this.font, status, barX, fy0, cd <= 0 ? accent : MUTED, false);
 	}

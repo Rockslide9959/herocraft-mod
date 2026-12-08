@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.quirk.engine;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.quirk.QuirkClient;
 import com.projecthero.mod.client.quirk.QuirkClientKit;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
@@ -188,12 +189,10 @@ public final class EngineClient implements QuirkClientKit {
 		int barW = Math.max(20, width - labelW - 4 - valueW - 3);
 		int by = y - 4 - 4;
 		g.drawString(font, heatLabel, x0, by - 2, NAME, false);
-		g.fill(barX - 1, by - 1, barX + barW + 1, by + 5, BORDER);
-		g.fill(barX, by, barX + barW, by + 4, BAR_BG);
-		com.projecthero.mod.client.quirk.QuirkHud.bandedFill(g, player, com.projecthero.mod.quirk.Quirk.ENGINE, barX, by, barW, 4, heat,
+		com.projecthero.mod.client.quirk.QuirkHud.bandedBar(g, player, com.projecthero.mod.quirk.Quirk.ENGINE, barX, by - 1, barW, heat,
 				stalled && (now / 5) % 2 == 0 ? RED : heatColour(heat, now)); // v0.17.1 bands
 		g.drawString(font, heatValue, x0 + width - font.width(heatValue), by - 2, NAME, false);
-		y = by - 13;
+		y = by - 16;
 
 		// ---- gear cells, momentum hairline, speed
 		int gear = Engine.gear(player);
@@ -214,7 +213,7 @@ public final class EngineClient implements QuirkClientKit {
 		int cellsW = 3 * cellW + 2 * gap;
 		if (gear > 0) {
 			// momentum: a hairline under the cells
-			g.fill(barX, y + 11, barX + Math.round(cellsW * mom), y + 12, recipro ? BLUE_LIGHT : BLUE);
+			VanillaBars.hairline(g, barX, y + 10, cellsW, mom, recipro ? BLUE_LIGHT : BLUE);
 		}
 		Component speed = Component.translatable("hud.projecthero.quirk.engine.speed", String.format(java.util.Locale.ROOT, "%.1f", EngineRunClient.speedBps()));
 		int sw = font.width(speed);
@@ -227,18 +226,18 @@ public final class EngineClient implements QuirkClientKit {
 		int turbo = Engine.turboLeft(player);
 		long burstLeft = Engine.val(player, Engine.V_BURST) - now;
 		if (burstLeft > 0 && !stalled) {
+			y -= 3;
 			Component line = Component.translatable("hud.projecthero.quirk.engine.burst", (burstLeft + 19) / 20);
 			drawFit(g, mc, line, x0, y, width, (now / 3) % 2 == 0 ? 0xFFFFFFFF : BLUE_LIGHT);
-			int w = Math.round(width * Math.min(1f, burstLeft / (float) com.projecthero.mod.quirk.engine.EngineConfig.BURST_TICKS));
-			g.fill(x0, y + 9, x0 + w, y + 10, 0xFFFFFFFF);
+			VanillaBars.hairline(g, x0, y + 8, width, burstLeft / (float) com.projecthero.mod.quirk.engine.EngineConfig.BURST_TICKS, 0xFFFFFFFF);
 			y -= 12;
 		} else if (turbo > 0 && !stalled) {
+			y -= 3;
 			Component line = Component.translatable("hud.projecthero.quirk.engine.turbo", (turbo + 19) / 20);
 			int col = turbo < 60 && (now / 4) % 2 == 0 ? 0xFFFFFFFF : BLUE_LIGHT;
 			drawFit(g, mc, line, x0, y, width, col);
 			// the time left as a hairline under it
-			int w = Math.round(width * Math.min(1f, turbo / (float) com.projecthero.mod.quirk.engine.EngineConfig.TURBO_TICKS));
-			g.fill(x0, y + 9, x0 + w, y + 10, BLUE);
+			VanillaBars.hairline(g, x0, y + 8, width, turbo / (float) com.projecthero.mod.quirk.engine.EngineConfig.TURBO_TICKS, BLUE);
 			y -= 12;
 		} else if (stalled) {
 			int left = Quirks.overloadLeft(player);

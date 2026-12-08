@@ -3,6 +3,7 @@ package com.projecthero.mod.client.stand;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.stand.StandConfig;
 import com.projecthero.mod.stand.StandMove;
 import com.projecthero.mod.stand.StandType;
@@ -259,10 +260,8 @@ public final class StandMenuScreen extends Screen {
 			g.drawString(font, Component.translatable("screen.projecthero.stand_menu.stat." + STAT_KEYS[i]), left + 10, y, 0xFFB8B0C8, false);
 			g.drawString(font, grades[i], left + 80, y, 0xFFFFE070, true);
 			int segs = gradeSegments(grades[i]);
-			for (int k = 0; k < 5; k++) {
-				int sx = left + 92 + k * 9;
-				g.fill(sx, y + 1, sx + 7, y + 7, k < segs ? 0xFF000000 | type.colour() : 0xFF2A2236);
-			}
+			VanillaBars.bar(g, left + 92, y + 2, 45, segs / 5f, type.colour());
+			VanillaBars.steps(g, left + 92, y + 2, 45, 5);
 		}
 		g.drawString(font, Component.translatable("screen.projecthero.stand_menu.pose"), left + 10, top + 116, 0xFFD8C2FF, true);
 		if (type.humanoid()) {
@@ -307,8 +306,7 @@ public final class StandMenuScreen extends Screen {
 		int next = open >= 4 ? 0 : com.projecthero.mod.stand.Tusk.xpFor(open + 1);
 		float frac = open >= 4 ? 1f : (s.tuskXp - com.projecthero.mod.stand.Tusk.xpFor(open)) / (float) Math.max(1, next - com.projecthero.mod.stand.Tusk.xpFor(open));
 		int barW = LEFT_W - 20;
-		g.fill(x, y + 31, x + barW, y + 36, 0xFF2A2236);
-		g.fill(x, y + 31, x + Math.round(barW * Mth.clamp(frac, 0f, 1f)), y + 36, 0xFFF2C230);
+		VanillaBars.bar(g, x, y + 31, barW, frac, 0xFFF2C230);
 		Component xp = open >= 4 ? Component.translatable("screen.projecthero.stand_menu.tusk_xp_max", s.tuskXp)
 				: Component.translatable("screen.projecthero.stand_menu.tusk_xp", s.tuskXp, next, open + 1);
 		g.pose().pushPose();

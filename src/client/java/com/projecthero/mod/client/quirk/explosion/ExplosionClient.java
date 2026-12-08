@@ -196,11 +196,7 @@ public final class ExplosionClient implements QuirkClientKit {
 		int valueW = font.width("100");
 		int barX = lx + font.width(sweatLabel) + 4;
 		int barW = Math.max(20, x0 + width - barX - valueW - 3);
-		// the droplet bar: rounded ends, a highlight along the top
-		g.fill(barX, by - 1, barX + barW, by + 5, BORDER);
-		g.fill(barX - 1, by, barX + barW + 1, by + 4, BORDER);
-		g.fill(barX, by, barX + barW, by + 4, BAR_BG);
-		QuirkHud.bandedFill(g, player, Quirk.EXPLOSION, barX, by, barW, 4, sweat, sweat >= ExplosionConfig.GAUNTLET_MIN_SWEAT ? AMBER_LIGHT : AMBER);
+		QuirkHud.bandedBar(g, player, Quirk.EXPLOSION, barX, by - 1, barW, sweat, sweat >= ExplosionConfig.GAUNTLET_MIN_SWEAT ? AMBER_LIGHT : AMBER);
 		for (float mark : new float[] { ExplosionConfig.HOWITZER_MIN_SWEAT, ExplosionConfig.GAUNTLET_MIN_SWEAT }) {
 			int mx = barX + Math.round(barW * mark / 100f);
 			g.fill(mx, by - 2, mx + 1, by + 6, sweat >= mark ? 0xFFFFFFFF : 0xFF707070);

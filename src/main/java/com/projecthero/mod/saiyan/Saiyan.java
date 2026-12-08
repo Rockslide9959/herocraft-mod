@@ -88,6 +88,7 @@ public final class Saiyan {
 	public static void clearSessionState() {
 		SESSION.forEach(Map::clear);
 		SaiyanFlight.clearSessionState();
+		com.projecthero.mod.saiyan.beacon.KiTransmission.clearSessionState();
 		SaiyanForms.clearSessionState();
 		SaiyanMoon.clearSessionState();
 		SaiyanUltraInstinct.clearSessionState();
@@ -219,15 +220,41 @@ public final class Saiyan {
 		return player.getAbilities().instabuild ? 0f : form(player).drain;
 	}
 
-	/** Extra walking and flying speed of the form (Kaioken). */
+	/** Extra walking speed of the form (Kaioken). */
 	private static double formSpeed(SaiyanForm f) {
 		int k = f == SaiyanForm.SSB_KAIOKEN ? 3 : f.kaiokenLevel();
 		return k == 0 ? 0.0 : SaiyanConfig.KAIOKEN_SPEED[k - 1];
 	}
 
-	public static double flightSpeedMult(Player player) {
+	/** Sprint-flying with the boost on. */
+	public static boolean boosting(Player player) {
+		SaiyanState s = peek(player);
+		return s != null && s.boosting && isFlying(player);
+	}
+
+	/** Flight speed right now, blocks a second. */
+	public static double flightBps(Player player, boolean sprint) {
 		SaiyanForm f = form(player);
-		return f == SaiyanForm.SSJ3 ? SaiyanConfig.SSJ3_FLIGHT : 1.0 + formSpeed(f);
+		return !sprint ? SaiyanConfig.FLIGHT_CRUISE_BPS : boosting(player) ? f.boostBps : f.sprintBps;
+	}
+
+	/** N: the Saiyan hair is off and their own skin shows. */
+	public static boolean hairOff(Player player) {
+		SaiyanState s = peek(player);
+		return s != null && s.has(SaiyanState.HAIR_OFF);
+	}
+
+	public static void toggleHair(ServerPlayer player) {
+		SaiyanState n = state(player).copy();
+		boolean off = !n.has(SaiyanState.HAIR_OFF);
+		if (off) {
+			n.progress.put(SaiyanState.HAIR_OFF, 1L);
+		} else {
+			n.progress.remove(SaiyanState.HAIR_OFF);
+		}
+		save(player, n);
+		player.displayClientMessage(Component.translatable(off ? "message.projecthero.saiyan.hair_off" : "message.projecthero.saiyan.hair_on")
+				.withStyle(ChatFormatting.GRAY), true);
 	}
 
 	public static int cooldownRemaining(Player player, String id) {
@@ -545,6 +572,7 @@ public final class Saiyan {
 			reconcile(player);
 		}
 		SaiyanFlight.tick(player);
+		SaiyanAbilityManager.tick(player);
 		SaiyanKit.tick(player);
 		if (now % SaiyanConfig.SYNC_INTERVAL == 0) {
 			float ki = ki(player);
