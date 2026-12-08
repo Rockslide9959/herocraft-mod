@@ -949,6 +949,32 @@ public final class StandsV0182Harness {
 			at(t + 38, () -> { mc.options.hideGui = false; show = new double[0][]; });
 			t += 44;
 		}
+		if (want("horses")) { // Slow Dancer (left), then Valkyrie beside her, both called with their own whistle
+			as(mc, t, StandType.TUSK, 0);
+			t += 4;
+			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(0.2, 1.9, 4.6), new Vec3(0, 1.0, 0), false, false, 0f, null);
+			at(t + 10, () -> { mc.options.hideGui = true; server(mc, com.projecthero.mod.stand.Tusk::slowDancer); });
+			at(t + 20, () -> server(mc, p -> {
+				Stands.revoke(p);
+				com.projecthero.mod.spin.Spin.grant(p);
+				System.out.println("[HARNESS] valkyrie " + com.projecthero.mod.spin.SpinMoves.use(p, com.projecthero.mod.spin.SpinAbilityManager.VALKYRIE));
+			}));
+			for (int k = 26; k < 160; k += 2) { // stand still, side by side
+				at(t + k, () -> server(mc, p -> {
+					for (var h : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Horse.class, p.getBoundingBox().inflate(80))) {
+						boolean valk = com.projecthero.mod.spin.SpinValkyrie.isValkyrie(h);
+						h.setNoAi(true);
+						h.moveTo(base.x + (valk ? 1.5 : -1.5), base.y, base.z, valk ? 35f : -35f, 0f);
+						h.setYBodyRot(h.getYRot());
+						h.setYHeadRot(h.getYRot());
+					}
+					p.teleportTo(base.x, base.y, base.z - 6);
+				}));
+			}
+			record(t + 140, "horses", 3);
+			at(t + 162, () -> { mc.options.hideGui = false; server(mc, p -> com.projecthero.mod.spin.Spin.revoke(p)); });
+			t += 170;
+		}
 		if (want("idle23")) { // Acts 2 and 3 up close, left alone for a while
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_BACK, new Vec3(3.0, 0.95, 1.5), new Vec3(3.0, 0.8, 0.5), false, false, 0f, null);
 			at(t + 10, () -> { mc.options.hideGui = true; show = new double[][] { { 2, 2.6, 0.75, 0.5, 12, 0 }, { 3, 3.4, 0.8, 0.4, -8, 0 } }; });
