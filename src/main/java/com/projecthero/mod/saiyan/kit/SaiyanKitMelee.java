@@ -4,15 +4,24 @@ import static com.projecthero.mod.saiyan.kit.SaiyanKit.*;
 
 import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.saiyan.kit.SaiyanKit.Run;
+import com.projecthero.mod.hero.revamp.d.BatchDContent;
+import com.projecthero.mod.hero.revamp.d.MirrorImageEntity;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -20,31 +29,31 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 Saiyan revamp, the close-range half of the kit:
+ * The body half of the kit:
  * <ul>
- *   <li>R / left click, {@code combo}: jab, cross, roundhouse, hook, then a spinning finisher kick that knocks back.</li>
- *   <li>Shift+R, {@code martial}: Rising Dragon Kick -- a flip kick that launches them, a chase, an axe kick that slams them down.</li>
- *   <li>Z, {@code strong}: Meteor Smash -- vanish, reappear above and behind the target, a double axe-handle into the ground.</li>
- *   <li>X, {@code dash}: Ki Dash -- a burst along the look with an afterimage trail.</li>
- *   <li>Shift+X, {@code rush}: Dragon Rush -- dash through everyone in the way with rapid strikes, then knock them all flying.</li>
+ *   <li>Left click, {@code combo}: jab, cross, roundhouse, hook, then a spinning finisher kick that knocks back.</li>
+ *   <li>R, {@code rush}: Saiyan Rush -- a 6-block dash into a 4-hit combo. Kaioken: 6 hits. Super Saiyan 3: the last hit is the
+ *   Dragon Fist. Super Saiyan 4: claws. Mastered Ultra Instinct: an 8-hit silver flurry.</li>
+ *   <li>Shift+R, {@code meteor}: Meteor Strike -- kick them 8 blocks up, vanish, reappear above, slam them down.</li>
+ *   <li>X, {@code blink}: Instant Transmission -- two fingers to the forehead, then behind whoever was looked at.</li>
+ *   <li>Shift+X, {@code afterimage}: a 5-block sidestep that leaves a decoy mobs go for.</li>
+ *   <li>Shift+C, {@code breaker}: Earth Breaker -- leap, dive, and a ring that launches everyone around.</li>
  * </ul>
- * No move breaks a block: craters are particles only.
+ * None of these breaks a block: craters are particles only.
  */
 final class SaiyanKitMelee {
 	private static final int[] COMBO_ANIMS = { ANIM_JAB_R, ANIM_JAB_L, ANIM_KICK, ANIM_HOOK, ANIM_FINISH };
+	private static final int[] RUSH_ANIMS = { ANIM_JAB_R, ANIM_JAB_L, ANIM_KICK, ANIM_JAB_L, ANIM_HOOK };
 
 	private SaiyanKitMelee() {
 	}
 
-	// ---------------------------------------------------------------- R: Punch Combo
+	// ---------------------------------------------------------------- left click: the combo
 
 	static void combo(ServerPlayer p) {
 		long now = p.level().getGameTime();
-		if (cooldownRemaining(p, COMBO) > 0) {
-			return;
-		}
-		long[] st = COMBO_STATE.computeIfAbsent(p.getUUID(), k -> new long[] { 0, -1000 });
-		if (now - st[1] < SaiyanKitConfig.COMBO_STEP_TICKS && now >= st[1]) {
+		long[] st = COMBO_STATE.computeIfAbsent(p.getUUID(), k -> new long[] { 0, -1000, -1000 });
+		if (now >= st[1] && (now < st[2] || now - st[1] < SaiyanKitConfig.COMBO_STEP_TICKS)) {
 			return;
 		}
 		if (now - st[1] > SaiyanKitConfig.COMBO_RESET_TICKS || now < st[1]) {
@@ -65,9 +74,8 @@ final class SaiyanKitMelee {
 				AbilityHelpers.launchSelf(p, in.normalize().scale(0.3).add(0, p.getDeltaMovement().y, 0));
 			}
 		}
-		float dmg = last ? SaiyanKitConfig.COMBO_FINISH_DAMAGE : SaiyanKitConfig.COMBO_HIT_DAMAGE;
-		if (t != null && strike(p, t, p.position(), dmg, last ? SaiyanKitConfig.COMBO_FINISH_KNOCKBACK : 0.12,
-				last ? SaiyanKitConfig.COMBO_FINISH_LIFT : 0.0)) {
+		if (t != null && strike(p, t, p.position(), damage(p, last ? SaiyanKitConfig.FINISHER : SaiyanKitConfig.PUNCH),
+				last ? SaiyanKitConfig.COMBO_FINISH_KNOCKBACK : 0.12, last ? SaiyanKitConfig.COMBO_FINISH_LIFT : 0.0, true, last)) {
 			if (!last && !isBoss(t)) {
 				// hits 1-4 keep them in reach (vanilla's hurt knockback would carry them out of the combo)
 				t.setDeltaMovement(t.getDeltaMovement().multiply(0.15, 1.0, 0.15));
@@ -80,94 +88,393 @@ final class SaiyanKitMelee {
 		}
 		st[0] = last ? 0 : step + 1;
 		if (last) {
-			cooldown(p, COMBO, SaiyanKitConfig.COMBO_RECOVERY);
+			st[2] = now + SaiyanKitConfig.COMBO_RECOVERY;
 		}
 	}
 
-	// ---------------------------------------------------------------- Shift+R: Rising Dragon Kick
+	// ---------------------------------------------------------------- R: Saiyan Rush
 
-	static void martial(ServerPlayer p) {
-		LivingEntity t = nearestInFront(p, SaiyanKitConfig.MARTIAL_RANGE);
+	static int rushHits(SaiyanForm f) {
+		return f == SaiyanForm.MASTERED_UI ? SaiyanKitConfig.RUSH_ULTRA_HITS : f.kaioken() ? SaiyanKitConfig.RUSH_KAIOKEN_HITS : SaiyanKitConfig.RUSH_HITS;
+	}
+
+	static void rush(ServerPlayer p) {
+		cooldown(p, RUSH);
+		Run r = begin(p, RUSH, true);
+		r.dir = moveDir(p);
+		anim(p, ANIM_RUSH);
+		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 1f, hitColor(Saiyan.form(p)), SaiyanKitConfig.RUSH_TICKS + 5);
+		sound(p, SaiyanKitSounds.WHOOSH, 0.6f, 1.0f);
+		AbilityHelpers.launchSelf(p, r.dir.scale(SaiyanKitConfig.RUSH_SPEED));
+		fallSafe(p);
+	}
+
+	static void tickRush(ServerPlayer p, Run r, long age) {
+		p.resetFallDistance();
+		SaiyanForm form = Saiyan.form(p);
+		long now = p.level().getGameTime();
+		if (r.fired < 0) {
+			// the dash, until someone is in reach
+			r.target = nearestInFront(p, 2.4);
+			boolean over = age >= SaiyanKitConfig.RUSH_TICKS;
+			if (r.target == null && !over) {
+				AbilityHelpers.launchSelf(p, r.dir.scale(SaiyanKitConfig.RUSH_SPEED));
+				return;
+			}
+			if (r.target == null) {
+				r.target = nearestInFront(p, SaiyanKitConfig.COMBO_RANGE);
+			}
+			AbilityHelpers.launchSelf(p, Vec3.ZERO);
+			if (r.target == null && form != SaiyanForm.SSJ3) {
+				anim(p, ANIM_WHIFF_KICK);
+				sound(p, SaiyanKitSounds.SWING, 0.4f, 0.85f);
+				finish(p, r);
+				return;
+			}
+			r.fired = now;
+			r.hits = rushHits(form);
+			if (r.target == null) {
+				r.stage = r.hits - 1; // Super Saiyan 3 with no one in reach: straight to the Dragon Fist
+			} else if (form == SaiyanForm.MASTERED_UI) {
+				anim(p, ANIM_FLURRY);
+				sound(p, SaiyanKitSounds.FLURRY, 0.55f, 1.15f);
+			}
+			r.origin = new Vec3(0, r.stage, 0); // the hits already skipped, for the clock below
+		}
+		LivingEntity t = r.target;
+		if (t != null && (!t.isAlive() || t.level() != p.level() || t.distanceTo(p) > 6.0 + t.getBbWidth())) {
+			r.target = t = nearestInFront(p, SaiyanKitConfig.COMBO_RANGE);
+			r.owed = 0f;
+			if (t == null && form != SaiyanForm.SSJ3) {
+				finish(p, r);
+				return;
+			}
+		}
+		// both held where they are
+		AbilityHelpers.launchSelf(p, Vec3.ZERO);
+		if (t != null && !isBoss(t)) {
+			t.setDeltaMovement(0, Math.min(0.0, t.getDeltaMovement().y), 0);
+			t.hurtMarked = true;
+		}
+		int gap = r.hits > SaiyanKitConfig.RUSH_HITS ? 2 : 3;
+		int windup = form == SaiyanForm.SSJ3 ? 5 : 2;
+		int clock = (int) (now - r.fired) + (int) r.origin.y * gap;
+		int last = r.hits - 1;
+		if (clock == last * gap) {
+			anim(p, form == SaiyanForm.SSJ3 ? ANIM_DRAGON_FIST : form == SaiyanForm.SSJ4 ? ANIM_CLAW_FINISH : ANIM_RUSH_FINISH);
+		}
+		if (r.stage < last && clock >= r.stage * gap) {
+			rushHit(p, r, t, form, damage(p, SaiyanKitConfig.RUSH_TOTAL) * (1f - SaiyanKitConfig.RUSH_FINISH_SHARE) / last);
+		} else if (r.stage >= last && clock >= last * gap + windup) {
+			rushFinish(p, r, t, form, damage(p, SaiyanKitConfig.RUSH_TOTAL) * SaiyanKitConfig.RUSH_FINISH_SHARE + r.owed);
+			finish(p, r);
+		}
+	}
+
+	private static void rushHit(ServerPlayer p, Run r, LivingEntity t, SaiyanForm form, float damage) {
+		int n = r.stage++;
 		if (t == null) {
-			cooldown(p, MARTIAL, SaiyanKitConfig.MARTIAL_WHIFF_COOLDOWN);
-			anim(p, ANIM_WHIFF_KICK);
-			sound(p, SaiyanKitSounds.SWING, 0.4f, 0.85f);
+			return;
+		}
+		boolean claw = form == SaiyanForm.SSJ4;
+		if (form != SaiyanForm.MASTERED_UI) {
+			anim(p, claw ? n % 2 == 0 ? ANIM_CLAW_R : ANIM_CLAW_L : RUSH_ANIMS[n % RUSH_ANIMS.length]);
+		}
+		if (t instanceof Player) {
+			r.owed += damage; // it would be lost to their hurt-immunity: the last hit carries it
+		} else if (!strike(p, t, p.position(), damage, 0.0, 0.0, true)) {
+			return;
+		}
+		impact(p, t, 0.6f);
+		if (claw) {
+			fx(p, SaiyanKitFxPayload.CLAW, t.getId(), centre(t), p.getLookAngle(), 1.0f, 0xFF4A32, n % 2);
+		}
+		sound(p, SaiyanKitSounds.PUNCH_LIGHT, 0.5f, 0.95f + n * 0.04f);
+	}
+
+	private static void rushFinish(ServerPlayer p, Run r, LivingEntity t, SaiyanForm form, float damage) {
+		if (form == SaiyanForm.SSJ3) {
+			dragonFist(p, t, damage, r.owed);
+			return;
+		}
+		if (t == null || !strike(p, t, p.position(), damage, SaiyanKitConfig.RUSH_KNOCKBACK, SaiyanKitConfig.RUSH_LIFT, true, true)) {
+			return;
+		}
+		impact(p, t, 1.5f);
+		if (form == SaiyanForm.SSJ4) {
+			fx(p, SaiyanKitFxPayload.CLAW, t.getId(), centre(t), p.getLookAngle(), 1.7f, 0xFF4A32, 2);
+		}
+		sound(p, SaiyanKitSounds.FINISHER, 0.7f, 1.0f);
+	}
+
+	/** Super Saiyan 3: a golden dragon bursts from the fist and pierces everyone along 12 blocks. */
+	private static void dragonFist(ServerPlayer p, LivingEntity held, float damage, float owed) {
+		Vec3 from = p.getEyePosition().add(0, -0.3, 0);
+		Vec3 far = from.add(p.getLookAngle().scale(SaiyanKitConfig.DRAGON_REACH));
+		BlockHitResult wall = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		Vec3 end = wall.getType() == HitResult.Type.MISS ? far : wall.getLocation();
+		fx(p, SaiyanKitFxPayload.DRAGON, p.getId(), from, end, (float) SaiyanKitConfig.DRAGON_WIDTH, 0xFFC832, 16);
+		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.6f, 1.25f);
+		sound(p, SaiyanKitSounds.FINISHER, 0.8f, 0.85f);
+		var hit = along(p, from, end, SaiyanKitConfig.DRAGON_WIDTH);
+		if (held != null) {
+			hit.add(held);
+		}
+		for (LivingEntity e : hit) {
+			if (strike(p, e, p.position(), e == held ? damage : damage - owed, SaiyanKitConfig.RUSH_KNOCKBACK * 1.2, SaiyanKitConfig.RUSH_LIFT, true, e == held)) {
+				impact(p, e, 1.6f);
+			}
+		}
+	}
+
+	private static void finish(ServerPlayer p, Run r) {
+		end(p, r);
+		fallSafe(p);
+	}
+
+	// ---------------------------------------------------------------- Shift+R: Meteor Strike
+
+	static void meteor(ServerPlayer p) {
+		LivingEntity t = crosshairTarget(p, SaiyanKitConfig.METEOR_RANGE);
+		t = t != null ? t : nearestInFront(p, SaiyanKitConfig.METEOR_RANGE);
+		if (t == null) {
 			say(p, "message.projecthero.saiyan.kit.no_target");
 			return;
 		}
-		if (!needKi(p, SaiyanKitConfig.MARTIAL_KI)) {
+		if (!pay(p, METEOR)) {
 			return;
 		}
-		cooldown(p, MARTIAL, SaiyanKitConfig.MARTIAL_COOLDOWN);
-		Run r = new Run(MARTIAL, p.level().getGameTime(), true);
+		cooldown(p, METEOR);
+		Run r = begin(p, METEOR, true);
 		r.target = t;
-		begin(p, r);
 		anim(p, ANIM_FLIP_KICK);
-		if (strike(p, t, p.position(), SaiyanKitConfig.MARTIAL_LAUNCH_DAMAGE, 0.0, 0.0)) {
-			impact(p, t, 1.0f);
-			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.6f, 1.05f);
+		Vec3 in = t.position().subtract(p.position()).multiply(1, 0, 1);
+		AbilityHelpers.launchSelf(p, in.length() > 1.6 ? in.normalize().scale(Math.min(1.0, in.length() - 1.4)) : Vec3.ZERO);
+		if (strike(p, t, p.position(), damage(p, SaiyanKitConfig.METEOR_TOTAL) * 0.5f, 0.0, 0.0, true)) {
+			impact(p, t, 1.1f);
+			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.65f, 1.05f);
 		}
-		if (!isBoss(t)) {
-			t.setDeltaMovement(0, SaiyanKitConfig.MARTIAL_LAUNCH_SPEED, 0);
-			t.hurtMarked = true;
-		}
-		AbilityHelpers.launchSelf(p, new Vec3(0, 1.0, 0));
-		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, kiColor(form(p)), SaiyanKitConfig.MARTIAL_AXE_AT + 4);
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
+		fallSafe(p);
 	}
 
-	static void tickMartial(ServerPlayer p, Run r, long age) {
+	static void tickMeteor(ServerPlayer p, Run r, long age) {
 		LivingEntity t = r.target;
 		p.resetFallDistance();
-		if (t == null || !t.isAlive() || t.level() != p.level() || age > SaiyanKitConfig.MARTIAL_MAX) {
-			end(p, r);
-			fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
+		if (!t.isAlive() || t.level() != p.level() || age > SaiyanKitConfig.METEOR_MAX || t.distanceTo(p) > 24.0) {
+			finish(p, r);
 			return;
 		}
-		t.resetFallDistance(); // the kicks are the damage; the slam's landing isn't a fall
 		boolean boss = isBoss(t);
-		if (age >= 2 && age < SaiyanKitConfig.MARTIAL_AXE_AT) {
-			if (!boss && age >= 6) {
-				// near the top of the rise: they hang there for the axe kick
-				t.setDeltaMovement(t.getDeltaMovement().x * 0.5, 0.04, t.getDeltaMovement().z * 0.5);
-				t.hurtMarked = true;
-			}
-			// he flies up to just above and in front of them
-			Vec3 flat = p.getLookAngle().multiply(1, 0, 1);
-			flat = flat.lengthSqr() < 1.0e-4 ? Vec3.ZERO : flat.normalize();
-			Vec3 want = t.position().add(0, t.getBbHeight() + 0.3, 0).subtract(flat.scale(0.9 + t.getBbWidth() * 0.5));
-			Vec3 v = want.subtract(p.position()).scale(0.45);
-			if (v.length() > 1.6) {
-				v = v.normalize().scale(1.6);
-			}
-			AbilityHelpers.launchSelf(p, v);
+		t.resetFallDistance(); // the blows are the damage; the landing isn't a fall
+		if (age < SaiyanKitConfig.METEOR_SLAM_AT && !boss) {
+			t.setDeltaMovement(0, age <= SaiyanKitConfig.METEOR_RISE ? 1.0 : 0.04, 0);
+			t.hurtMarked = true;
 		}
-		if (age == SaiyanKitConfig.MARTIAL_AXE_AT - 3) {
-			anim(p, ANIM_AXE_KICK);
+		if (age == SaiyanKitConfig.METEOR_VANISH_AT) {
+			Vec3 from = p.position();
+			Vec3 spot = t.position().add(0, t.getBbHeight() + 0.35, 0);
+			if (!clear(p, spot)) {
+				Vec3 back = p.getLookAngle().multiply(1, 0, 1).normalize().scale(t.getBbWidth() * 0.5 + 0.8);
+				spot = t.position().subtract(back);
+			}
+			if (clear(p, spot)) {
+				ghost(p, from, spot, hitColor(Saiyan.form(p)));
+				sound(p, SaiyanKitSounds.VANISH, 0.45f, 1.0f);
+				p.teleportTo(level(p), spot.x, spot.y, spot.z, p.getYRot(), 60f);
+				soundAt(level(p), spot, SaiyanKitSounds.APPEAR, 0.55f, 1.0f);
+			}
+			anim(p, ANIM_SMASH);
 		}
-		if (age == SaiyanKitConfig.MARTIAL_AXE_AT) {
-			if (strike(p, t, p.position(), SaiyanKitConfig.MARTIAL_AXE_DAMAGE, 0.0, 0.0)) {
-				impact(p, t, 1.4f);
-				sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.7f, 0.92f);
+		if (age >= SaiyanKitConfig.METEOR_VANISH_AT && age < SaiyanKitConfig.METEOR_SLAM_AT) {
+			AbilityHelpers.launchSelf(p, Vec3.ZERO); // hanging in the air, both fists raised
+		}
+		if (age == SaiyanKitConfig.METEOR_SLAM_AT) {
+			if (strike(p, t, p.position(), damage(p, SaiyanKitConfig.METEOR_TOTAL) * 0.5f, 0.0, 0.0, true, true)) {
+				impact(p, t, 1.8f);
+				sound(p, SaiyanKitSounds.FINISHER, 0.75f, 0.9f);
 			}
 			if (!boss) {
-				t.setDeltaMovement(0, SaiyanKitConfig.MARTIAL_SLAM_SPEED, 0);
+				t.setDeltaMovement(0, -2.2, 0);
 				t.hurtMarked = true;
 			}
-			AbilityHelpers.launchSelf(p, new Vec3(0, -0.4, 0));
-			r.stage = 1;
+			AbilityHelpers.launchSelf(p, new Vec3(0, -0.3, 0));
 		}
-		if (r.stage == 1 && age > SaiyanKitConfig.MARTIAL_AXE_AT + 1
-				&& (t.onGround() || t.isInWater() || age >= SaiyanKitConfig.MARTIAL_MAX)) {
+		if (age > SaiyanKitConfig.METEOR_SLAM_AT && (boss || t.onGround() || t.isInWater() || age >= SaiyanKitConfig.METEOR_MAX)) {
 			Vec3 at = groundBelow(level(p), t.position());
-			fxAt(level(p), at, SaiyanKitFxPayload.CRATER, p.getId(), at, Vec3.ZERO, 1.8f, kiColor(form(p)), 0);
-			soundAt(level(p), at, SaiyanKitSounds.BOOM, 0.4f, 1.15f);
-			end(p, r);
-			fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
+			fxAt(level(p), at, SaiyanKitFxPayload.CRATER, p.getId(), at, Vec3.ZERO, 2.5f, hitColor(Saiyan.form(p)), 1);
+			soundAt(level(p), at, SaiyanKitSounds.BOOM, 0.5f, 1.0f);
+			finish(p, r);
 		}
 	}
 
-	// ---------------------------------------------------------------- Z: Meteor Smash
+	// ---------------------------------------------------------------- X: Instant Transmission
+
+	static void blink(ServerPlayer p) {
+		LivingEntity t = crosshairTarget(p, SaiyanKitConfig.BLINK_RANGE);
+		if (t == null) {
+			say(p, "message.projecthero.saiyan.kit.no_target");
+			return;
+		}
+		if (safeSpot(p, t) == null) {
+			say(p, "message.projecthero.saiyan.kit.no_room");
+			return;
+		}
+		if (!pay(p, BLINK)) {
+			return;
+		}
+		cooldown(p, BLINK);
+		Run r = begin(p, BLINK, true);
+		r.target = t;
+		anim(p, ANIM_BLINK);
+	}
+
+	static void tickBlink(ServerPlayer p, Run r, long age) {
+		AbilityHelpers.launchSelf(p, Vec3.ZERO);
+		if (age < SaiyanKitConfig.BLINK_WINDUP) {
+			return;
+		}
+		finish(p, r);
+		LivingEntity t = r.target;
+		Vec3 spot = t.isAlive() && t.level() == p.level() ? safeSpot(p, t) : null;
+		if (spot == null) {
+			Saiyan.addKi(p, p.getAbilities().instabuild ? 0f : cost(p, SaiyanKitConfig.BLINK_KI)); // gone in those 3 ticks: no charge
+			Saiyan.startCooldown(p, BLINK, 0);
+			return;
+		}
+		Vec3 from = p.position();
+		Vec3 face = centre(t).subtract(spot.add(0, p.getEyeHeight(), 0));
+		float yaw = (float) Math.toDegrees(Math.atan2(-face.x, face.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(face.y, Math.sqrt(face.x * face.x + face.z * face.z)));
+		ghost(p, from, from, hitColor(Saiyan.form(p)));
+		sound(p, SaiyanKitSounds.VANISH, 0.6f, 1.0f);
+		p.teleportTo(level(p), spot.x, spot.y, spot.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		soundAt(level(p), spot, SaiyanKitSounds.APPEAR, 0.6f, 1.0f);
+		fallSafe(p);
+	}
+
+	/** Behind {@code t}, or the nearest way round to it with room to stand and nothing harmful underfoot; null if there is none. */
+	private static Vec3 safeSpot(ServerPlayer p, LivingEntity t) {
+		double r = t.getBbWidth() * 0.5 + 0.9;
+		boolean air = Saiyan.isFlying(p) || !t.onGround();
+		for (int a : new int[] { 180, 150, 210, 120, 240, 90, 270, 45, 315, 0 }) {
+			Vec3 at = t.position().add(Vec3.directionFromRotation(0f, t.getYRot() + a).scale(r));
+			for (double up : new double[] { 0.0, 1.0, -1.0 }) {
+				Vec3 spot = at.add(0, up, 0);
+				if (clear(p, spot) && harmless(level(p), spot, air)) {
+					return spot;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean harmless(ServerLevel level, Vec3 feet, boolean air) {
+		BlockPos b = BlockPos.containing(feet);
+		for (int dy = 0; dy >= (air ? 0 : -3); dy--) {
+			BlockPos q = b.above(dy);
+			BlockState s = level.getBlockState(q);
+			if (s.getFluidState().is(FluidTags.LAVA) || s.getBlock() instanceof BaseFireBlock || s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.CAMPFIRE)
+					|| s.is(Blocks.CACTUS) || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.POWDER_SNOW)) {
+				return false;
+			}
+			if (dy < 0 && !s.getCollisionShape(level, q).isEmpty()) {
+				return true;
+			}
+		}
+		return air;
+	}
+
+	// ---------------------------------------------------------------- Shift+X: Afterimage
+
+	static void afterimage(ServerPlayer p) {
+		Vec3 go = p.getKnownMovement();
+		go = Saiyan.isFlying(p) ? go : go.multiply(1, 0, 1);
+		go = go.lengthSqr() > 0.0016 ? go.normalize() : Vec3.directionFromRotation(0f, p.getYRot()).scale(-1);
+		Vec3 from = p.position();
+		Vec3 to = from;
+		for (double d = 0.5; d <= SaiyanKitConfig.AFTERIMAGE_STEP + 1.0e-3; d += 0.5) {
+			Vec3 next = to.add(go.scale(0.5));
+			if (!clear(p, next)) {
+				next = next.add(0, 1.0, 0); // up a step
+				if (!clear(p, next)) {
+					break;
+				}
+			}
+			to = next;
+		}
+		if (to == from) {
+			say(p, "message.projecthero.saiyan.kit.no_room");
+			return;
+		}
+		if (!pay(p, AFTERIMAGE)) {
+			return;
+		}
+		cooldown(p, AFTERIMAGE);
+		MirrorImageEntity decoy = BatchDContent.MIRROR_IMAGE.create(level(p));
+		if (decoy != null) {
+			decoy.moveTo(from.x, from.y, from.z, p.getYRot(), p.getXRot());
+			decoy.setYHeadRot(p.getYRot());
+			decoy.yBodyRot = p.getYRot();
+			decoy.copyFrom(p);
+			decoy.makeStill(SaiyanKitConfig.AFTERIMAGE_TICKS);
+			level(p).addFreshEntity(decoy);
+		}
+		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, hitColor(Saiyan.form(p)), 8);
+		sound(p, SaiyanKitSounds.VANISH, 0.5f, 1.2f);
+		p.teleportTo(to.x, to.y, to.z);
+		AbilityHelpers.launchSelf(p, go.scale(0.25));
+		anim(p, ANIM_DASH);
+		fallSafe(p);
+	}
+
+	// ---------------------------------------------------------------- Shift+C: Earth Breaker
+
+	static void breaker(ServerPlayer p) {
+		if (!pay(p, BREAKER)) {
+			return;
+		}
+		cooldown(p, BREAKER);
+		Run r = begin(p, BREAKER, true);
+		r.hits = p.onGround() ? SaiyanKitConfig.BREAKER_RISE : 3; // already up: a short wind-up, then the dive
+		com.projecthero.mod.saiyan.SaiyanFlight.stop(p);
+		anim(p, ANIM_LEAP);
+		Vec3 ahead = p.getLookAngle().multiply(1, 0, 1).scale(0.35);
+		AbilityHelpers.launchSelf(p, new Vec3(ahead.x, p.onGround() ? 0.95 : 0.2, ahead.z));
+		sound(p, SaiyanKitSounds.WHOOSH, 0.5f, 0.9f);
+		fallSafe(p);
+	}
+
+	static void tickBreaker(ServerPlayer p, Run r, long age) {
+		p.resetFallDistance();
+		if (age < r.hits) {
+			return;
+		}
+		if (r.stage == 0) {
+			r.stage = 1;
+			anim(p, ANIM_BREAKER);
+			fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 1f, hitColor(Saiyan.form(p)), 14);
+		}
+		boolean down = age > r.hits + 1 && (p.onGround() || p.isInWater());
+		if (!down && age < SaiyanKitConfig.BREAKER_MAX) {
+			AbilityHelpers.launchSelf(p, new Vec3(0, -2.0, 0));
+			return;
+		}
+		finish(p, r);
+		if (!down) {
+			return; // a dive into the void or off a cliff: nothing to break
+		}
+		Vec3 at = p.position();
+		for (LivingEntity e : around(p, at, SaiyanKitConfig.BREAKER_RADIUS)) {
+			if (strike(p, e, at, damage(p, SaiyanKitConfig.BREAKER), 0.5, SaiyanKitConfig.BREAKER_LIFT, true)) {
+				impact(p, e, 0.8f);
+			}
+		}
+		fxAt(level(p), at, SaiyanKitFxPayload.CRATER, p.getId(), at, Vec3.ZERO, (float) SaiyanKitConfig.BREAKER_RADIUS, hitColor(Saiyan.form(p)), 2);
+		sound(p, SaiyanKitSounds.BOOM, 0.8f, 0.85f);
+	}
+
+	// ---------------------------------------------------------------- helpers
 
 	/** The creature under the crosshair within {@code range} (through no block), else the nearest one close to the look. */
 	static LivingEntity crosshairTarget(ServerPlayer p, double range) {
@@ -180,7 +487,7 @@ final class SaiyanKitMelee {
 		if (ehr != null && ehr.getEntity() instanceof LivingEntity le) {
 			return le;
 		}
-		for (LivingEntity e : inFront(p, range, 0.93)) {
+		for (LivingEntity e : inFront(p, range, 0.97)) {
 			if (p.hasLineOfSight(e)) {
 				return e;
 			}
@@ -188,89 +495,7 @@ final class SaiyanKitMelee {
 		return null;
 	}
 
-	static void smash(ServerPlayer p) {
-		LivingEntity t = crosshairTarget(p, SaiyanKitConfig.SMASH_RANGE);
-		if (t == null) {
-			cooldown(p, STRONG, SaiyanKitConfig.SMASH_WHIFF_COOLDOWN);
-			say(p, "message.projecthero.saiyan.kit.no_target");
-			return;
-		}
-		if (!needKi(p, SaiyanKitConfig.SMASH_KI)) {
-			return;
-		}
-		cooldown(p, STRONG, SaiyanKitConfig.SMASH_COOLDOWN);
-		Vec3 from = p.position();
-		Vec3 h = t.position().subtract(from).multiply(1, 0, 1);
-		if (h.lengthSqr() < 1.0e-4) {
-			h = p.getLookAngle().multiply(1, 0, 1);
-		}
-		h = h.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : h.normalize();
-		double lift = Math.max(1.0, t.getBbHeight() * 0.6);
-		Vec3 spot = t.position().add(h.scale(t.getBbWidth() * 0.5 + 0.8)).add(0, lift, 0);
-		if (!clear(p, spot)) {
-			spot = t.position().add(0, t.getBbHeight() + 0.3, 0);
-		}
-		if (!clear(p, spot)) {
-			spot = t.position().subtract(h.scale(t.getBbWidth() * 0.5 + 0.8)).add(0, lift, 0);
-		}
-		if (!clear(p, spot)) {
-			spot = from;
-		}
-		Vec3 face = t.position().add(0, t.getBbHeight() * 0.5, 0).subtract(spot.add(0, p.getEyeHeight(), 0));
-		float yaw = (float) Math.toDegrees(Math.atan2(-face.x, face.z));
-		float pitch = (float) -Math.toDegrees(Math.atan2(face.y, Math.sqrt(face.x * face.x + face.z * face.z)));
-		int rgb = kiColor(form(p));
-		fx(p, SaiyanKitFxPayload.GHOST, p.getId(), from, spot, p.getYRot(), rgb, 0);
-		sound(p, SaiyanKitSounds.VANISH, 0.45f, 1.0f);
-		p.teleportTo(level(p), spot.x, spot.y, spot.z, yaw, pitch);
-		p.setYHeadRot(yaw);
-		p.setDeltaMovement(Vec3.ZERO);
-		p.hurtMarked = true;
-		Run r = new Run(STRONG, p.level().getGameTime(), true);
-		r.target = t;
-		r.origin = spot;
-		begin(p, r);
-		anim(p, ANIM_SMASH);
-		soundAt(level(p), spot, SaiyanKitSounds.APPEAR, 0.55f, 1.0f);
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-	}
-
-	static void tickSmash(ServerPlayer p, Run r, long age) {
-		p.resetFallDistance();
-		LivingEntity t = r.target;
-		if (age < SaiyanKitConfig.SMASH_HIT_AT) {
-			// he hangs in the air, both fists raised
-			p.setDeltaMovement(Vec3.ZERO);
-			p.hurtMarked = true;
-		}
-		if (age == SaiyanKitConfig.SMASH_HIT_AT && t != null && t.isAlive() && t.level() == p.level() && t.distanceTo(p) < 6.0) {
-			t.resetFallDistance();
-			if (strike(p, t, p.position(), SaiyanKitConfig.SMASH_DAMAGE, 0.0, 0.0)) {
-				impact(p, t, 1.8f);
-				sound(p, SaiyanKitSounds.FINISHER, 0.75f, 0.9f);
-			}
-			if (!isBoss(t)) {
-				t.setDeltaMovement(t.getDeltaMovement().x * 0.2, -1.6, t.getDeltaMovement().z * 0.2);
-				t.hurtMarked = true;
-			}
-			Vec3 at = groundBelow(level(p), t.position());
-			fxAt(level(p), at, SaiyanKitFxPayload.CRATER, p.getId(), at, Vec3.ZERO, (float) SaiyanKitConfig.SMASH_CRATER_RADIUS, kiColor(form(p)), 1);
-			soundAt(level(p), at, SaiyanKitSounds.BOOM, 0.5f, 1.0f);
-			AbilityHelpers.launchSelf(p, new Vec3(0, -0.3, 0));
-			r.hits++;
-		}
-		if (age > SaiyanKitConfig.SMASH_HIT_AT && t != null) {
-			t.resetFallDistance();
-		}
-		if (age >= SaiyanKitConfig.SMASH_TICKS) {
-			end(p, r);
-			fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-		}
-	}
-
-	// ---------------------------------------------------------------- X: Ki Dash
-
-	/** The look, flattened when he is on the ground and aiming down (so a dash never drives into the floor). */
+	/** The look, flattened on the ground when aiming down (so a dash never drives into the floor). */
 	static Vec3 moveDir(ServerPlayer p) {
 		Vec3 d = p.getLookAngle();
 		if (p.onGround() && d.y < 0.05) {
@@ -282,112 +507,6 @@ final class SaiyanKitMelee {
 		return d.normalize();
 	}
 
-	static void dash(ServerPlayer p) {
-		if (!needKi(p, SaiyanKitConfig.DASH_KI)) {
-			return;
-		}
-		cooldown(p, DASH, SaiyanKitConfig.DASH_COOLDOWN);
-		Vec3 dir = moveDir(p);
-		Run r = new Run(DASH, p.level().getGameTime(), true);
-		r.dir = dir;
-		r.origin = p.position();
-		begin(p, r);
-		int rgb = kiColor(form(p));
-		anim(p, ANIM_DASH);
-		fx(p, SaiyanKitFxPayload.GHOST, p.getId(), p.position(), p.position().add(dir.scale(SaiyanKitConfig.DASH_SPEED * SaiyanKitConfig.DASH_TICKS)),
-				p.getYRot(), rgb, 0);
-		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, rgb, SaiyanKitConfig.DASH_TICKS + 4);
-		sound(p, SaiyanKitSounds.WHOOSH, 0.5f, 1.0f);
-		AbilityHelpers.launchSelf(p, dir.scale(SaiyanKitConfig.DASH_SPEED));
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-	}
-
-	static void tickDash(ServerPlayer p, Run r, long age) {
-		p.resetFallDistance();
-		if (age < SaiyanKitConfig.DASH_TICKS) {
-			AbilityHelpers.launchSelf(p, r.dir.scale(SaiyanKitConfig.DASH_SPEED));
-			return;
-		}
-		AbilityHelpers.launchSelf(p, r.dir.multiply(0.35, 0.2, 0.35));
-		end(p, r);
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-	}
-
-	// ---------------------------------------------------------------- Shift+X: Dragon Rush
-
-	static void rush(ServerPlayer p) {
-		if (!needKi(p, SaiyanKitConfig.RUSH_KI)) {
-			return;
-		}
-		cooldown(p, RUSH, SaiyanKitConfig.RUSH_COOLDOWN);
-		Vec3 dir = moveDir(p);
-		double full = SaiyanKitConfig.RUSH_SPEED * SaiyanKitConfig.RUSH_TICKS;
-		// the path stops short of a wall
-		Vec3 mid = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		BlockHitResult bhr = p.level().clip(new ClipContext(mid, mid.add(dir.scale(full)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		double reach = bhr.getType() == HitResult.Type.MISS ? full : Math.max(0.0, mid.distanceTo(bhr.getLocation()) - 0.6);
-		Run r = new Run(RUSH, p.level().getGameTime(), true);
-		r.dir = dir;
-		r.origin = p.position();
-		r.reach = reach;
-		begin(p, r);
-		anim(p, ANIM_RUSH);
-		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 1f, kiColor(form(p)), SaiyanKitConfig.RUSH_TICKS + 5);
-		sound(p, SaiyanKitSounds.WHOOSH, 0.6f, 1.0f);
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-	}
-
-	static void tickRush(ServerPlayer p, Run r, long age) {
-		p.resetFallDistance();
-		if (age < SaiyanKitConfig.RUSH_TICKS) {
-			double d0 = Math.min(r.reach, age * SaiyanKitConfig.RUSH_SPEED);
-			double d1 = Math.min(r.reach, (age + 1) * SaiyanKitConfig.RUSH_SPEED);
-			AbilityHelpers.launchSelf(p, d1 > d0 ? r.dir.scale(SaiyanKitConfig.RUSH_SPEED) : Vec3.ZERO);
-			// everyone along this tick's stretch of the path (worked from where the rush began, so lag can't skip anyone)
-			AABB box = p.getDimensions(p.getPose()).makeBoundingBox(r.origin.add(r.dir.scale(d0))).expandTowards(r.dir.scale(Math.max(0.01, d1 - d0)))
-					.inflate(0.9);
-			for (LivingEntity t : HeroTargets.harmable(p.level(), p, box)) {
-				if (t == p || !t.isAlive() || !r.hitIds.add(t.getId())) {
-					continue;
-				}
-				if (strike(p, t, p.position(), SaiyanKitConfig.RUSH_DAMAGE, 0.0, 0.0)) {
-					r.struck.add(t);
-					r.hits++;
-					impact(p, t, 0.75f);
-					soundAt(level(p), t.position(), SaiyanKitSounds.PUNCH_LIGHT, 0.45f, 1.0f + p.getRandom().nextFloat() * 0.12f);
-					if (!isBoss(t)) {
-						t.setDeltaMovement(t.getDeltaMovement().scale(0.2));
-						t.hurtMarked = true;
-					}
-				}
-			}
-			if (age % 12 == 1) {
-				sound(p, SaiyanKitSounds.FLURRY, 0.4f, 1.0f);
-			}
-			return;
-		}
-		// the finisher: everyone he passed is knocked flying along the rush
-		anim(p, ANIM_RUSH_FINISH);
-		boolean any = false;
-		for (LivingEntity t : r.struck) {
-			if (!t.isAlive() || isBoss(t)) {
-				continue;
-			}
-			t.setDeltaMovement(r.dir.x * SaiyanKitConfig.RUSH_KNOCKBACK, SaiyanKitConfig.RUSH_LIFT + Math.max(0, r.dir.y), r.dir.z * SaiyanKitConfig.RUSH_KNOCKBACK);
-			t.hurtMarked = true;
-			impact(p, t, 1.3f);
-			any = true;
-		}
-		if (any) {
-			sound(p, SaiyanKitSounds.FINISHER, 0.7f, 1.0f);
-		}
-		AbilityHelpers.launchSelf(p, r.dir.multiply(0.25, 0.1, 0.25));
-		end(p, r);
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-	}
-
-	// ---------------------------------------------------------------- helpers
-
 	static boolean clear(ServerPlayer p, Vec3 feet) {
 		return p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet));
 	}
@@ -398,11 +517,9 @@ final class SaiyanKitMelee {
 		for (int i = 0; i < 9; i++) {
 			BlockPos q = b.below(i);
 			if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) {
-				double top = q.getY() + level.getBlockState(q).getCollisionShape(level, q).max(net.minecraft.core.Direction.Axis.Y);
-				return new Vec3(pos.x, top, pos.z);
+				return new Vec3(pos.x, q.getY() + level.getBlockState(q).getCollisionShape(level, q).max(Direction.Axis.Y), pos.z);
 			}
 		}
 		return pos;
 	}
-
 }

@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanConfig;
 import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.titanshifter.TitanCombat;
 
@@ -25,69 +26,66 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 Saiyan revamp: the move kit. CONTRACT shared by the parallel builds -- the core (keys, Ki, rage, Super Saiyan,
- * Kaioken, flight) routes each key to {@link #press}; the kit owns every move. Move ids:
- * <pre>
- *   R combo        Shift+R martial      G ki_blast       Shift+G beam        Z strong        Shift+Z spirit_bomb
- *   X dash         Shift+X rush         C aoe            Shift+C aoe2        V utility (tap) Shift+V utility2
- * </pre>
- * {@code spirit_bomb} is delegated to {@link SaiyanSpiritBomb}. Ki is spent through the core's {@code Saiyan.spendKi}.
+ * The Saiyan's move kit: {@code SaiyanAbilityManager} routes each key to {@link #press}. The moves are in {@link SaiyanKitMelee}
+ * (combo, Saiyan Rush, Meteor Strike, Instant Transmission, Afterimage, Earth Breaker), {@link SaiyanKitKi} (Ki Blast Volley,
+ * Kamehameha, Kiai Burst, Solar Flare) and {@link SaiyanSpiritBomb}; the numbers in {@link SaiyanKitConfig}. Everything is
+ * server-side; the look goes to every viewer as {@link SaiyanKitFxPayload}s.
  *
- * <p>The moves themselves are in {@link SaiyanKitMelee} (combo, Rising Dragon Kick, Meteor Smash, Ki Dash, Dragon Rush) and
- * {@link SaiyanKitKi} (Ki Blast Volley, Kamehameha, Explosive Wave, Ki Rain, Solar Flare); the numbers in
- * {@link SaiyanKitConfig}. Everything is server-side; the look goes to every viewer as {@link SaiyanKitFxPayload}s.
- * {@code utility} (V) is the core's Ki charge now and is a no-op here.
- *
- * <p>Every static map here holds players or creatures and is dropped by {@link #clearSessionState}.
+ * <p>Every hit goes through {@link #strike}, which is also where the forms' hit perks live. Every static map here holds players
+ * or creatures and is dropped by {@link #clearSessionState}.
  */
 public final class SaiyanKit {
-	public static final String COMBO = "combo", MARTIAL = "martial", KI_BLAST = "ki_blast", BEAM = "beam", STRONG = "strong",
-			SPIRIT_BOMB = "spirit_bomb", DASH = "dash", RUSH = "rush", AOE = "aoe", AOE2 = "aoe2", UTILITY = "utility", UTILITY2 = "utility2";
-	/** Every id, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { COMBO, MARTIAL, KI_BLAST, BEAM, STRONG, SPIRIT_BOMB, DASH, RUSH, AOE, AOE2, UTILITY, UTILITY2 };
+	public static final String COMBO = "combo", RUSH = "rush", METEOR = "meteor", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
+			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare";
+	/** Every keyed move, in key order (for the HUD and the tests). */
+	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE };
 
 	/** Pose ids sent to the client ({@code client.saiyan.kit.SaiyanKitPose}). */
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
-			ANIM_AXE_KICK = 7, ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13,
-			ANIM_RUSH_FINISH = 14, ANIM_WAVE = 15, ANIM_RAIN = 16, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18;
+			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
+			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
+			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27;
+
+	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
 	/** A move in progress: one at a time (the combo is tracked apart). */
 	static final class Run {
 		final String id;
 		final long start;
-		/** Holds the player's other inputs ({@link #busy}). The Ki Blast Volley does not. */
+		/** Holds the player's other inputs ({@link #busy}). The volley does not. */
 		final boolean busy;
-		/** Hold moves (volley, Kamehameha): the key is still down. */
+		/** The key is still down (Kamehameha). */
 		boolean held = true;
-		/** Kamehameha: when it fired (-1: still charging). */
+		/** Kamehameha: when it fired. Rush: when the hits began. -1 before. */
 		long fired = -1;
 		float charge;
 		float kiPaid;
-		long lastShot = Long.MIN_VALUE;
-		int shotHand;
 		LivingEntity target;
 		Vec3 origin = Vec3.ZERO;
 		Vec3 dir = Vec3.ZERO;
-		Vec3 aim = Vec3.ZERO;
-		double reach;
 		int hits;
 		int stage;
-		final Set<Integer> hitIds = new HashSet<>();
+		/** Damage a player target still has coming (their hurt-immunity would swallow fast hits). */
+		float owed;
 		final Map<Integer, Integer> pulses = new HashMap<>();
-		final List<LivingEntity> struck = new ArrayList<>();
 
 		Run(String id, long start, boolean busy) {
 			this.id = id;
@@ -96,18 +94,12 @@ public final class SaiyanKit {
 		}
 	}
 
-	/** A test's stand-in for the core's form and Ki (never set in play). */
-	record TestOverride(SaiyanForm form, float[] ki) {
-	}
-
 	static final Map<UUID, Run> RUNS = new ConcurrentHashMap<>();
-	static final Map<UUID, Map<String, Long>> READY = new ConcurrentHashMap<>();
-	/** The combo: {next hit 0-4, last hit game time}. */
+	/** The combo: {next hit 0-4, last hit's game time, recovering until}. */
 	static final Map<UUID, long[]> COMBO_STATE = new ConcurrentHashMap<>();
-	/** No fall damage until this game time or the first landing (Ki Dash, Rising Dragon Kick, Meteor Smash, Ki Rain). */
+	/** No fall damage until this game time or the first landing. */
 	static final Map<UUID, Long> FALL_SAFE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>();
-	private static final Map<UUID, TestOverride> OVERRIDES = new ConcurrentHashMap<>();
 
 	private SaiyanKit() {
 	}
@@ -121,30 +113,44 @@ public final class SaiyanKit {
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> forget(h.player.getUUID()));
 	}
 
-	/** A test sets the form and Ki the kit sees for this player (Ki is spent from it). Null clears it. */
-	public static void overrideForTest(Player p, SaiyanForm form, float ki) {
-		if (form == null) {
-			OVERRIDES.remove(p.getUUID());
-		} else {
-			OVERRIDES.put(p.getUUID(), new TestOverride(form, new float[] { ki }));
-		}
-	}
-
-	/** Clears this player's cooldowns, combo and running move (tests and the harness). */
-	public static void resetForTest(Player p) {
-		READY.remove(p.getUUID());
-		COMBO_STATE.remove(p.getUUID());
-		RUNS.remove(p.getUUID());
-	}
-
 	private static void forget(UUID id) {
 		RUNS.remove(id);
-		READY.remove(id);
 		COMBO_STATE.remove(id);
 		FALL_SAFE.remove(id);
 		TICKED.remove(id);
-		OVERRIDES.remove(id);
 		SaiyanKitKi.forget(id);
+	}
+
+	/** Session reset. */
+	public static void clearSessionState() {
+		SaiyanSpiritBomb.clearSessionState();
+		RUNS.clear();
+		COMBO_STATE.clear();
+		FALL_SAFE.clear();
+		TICKED.clear();
+		SaiyanKitKi.clearSessionState();
+	}
+
+	/** Breaks off the running move (death, a new world, the power gone, an ape). */
+	public static void cancel(ServerPlayer p) {
+		Run r = RUNS.get(p.getUUID());
+		if (r != null) {
+			if (BEAM.equals(r.id)) {
+				SaiyanKitKi.beamEnd(p, r);
+			}
+			end(p, r);
+		}
+	}
+
+	/** Every cooldown off, the combo and the running move dropped (the command, the tests and the harness). */
+	public static void resetCooldowns(ServerPlayer p) {
+		cancel(p);
+		COMBO_STATE.remove(p.getUUID());
+		for (String id : IDS) {
+			Saiyan.startCooldown(p, id, 0);
+		}
+		Saiyan.state(p).abilityReadyAt.clear();
+		SaiyanSpiritBomb.resetCooldown(p);
 	}
 
 	private static void serverTick(MinecraftServer server) {
@@ -152,9 +158,9 @@ public final class SaiyanKit {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
 			if (p == null) {
 				RUNS.remove(id);
-				continue;
+			} else {
+				tickKit(p);
 			}
-			tickKit(p);
 		}
 		for (UUID id : new ArrayList<>(FALL_SAFE.keySet())) {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -167,11 +173,11 @@ public final class SaiyanKit {
 		SaiyanKitKi.serverTick(server);
 	}
 
-	// ---------------------------------------------------------------- the contract
+	// ---------------------------------------------------------------- the keys
 
 	/** A key went down ({@code down}) or up for move {@code id}. */
 	public static void press(ServerPlayer p, String id, boolean down) {
-		if (SPIRIT_BOMB.equals(id)) {
+		if (SPIRIT_BOMB.equals(id) && (!down || RUNS.get(p.getUUID()) == null)) {
 			SaiyanSpiritBomb.press(p, down);
 			return;
 		}
@@ -185,40 +191,29 @@ public final class SaiyanKit {
 			}
 			return;
 		}
-		if (SaiyanSpiritBomb.busy(p) || UTILITY.equals(id)) {
+		if (busy(p)) {
 			return;
-		}
-		if (COMBO.equals(id)) {
-			if (cur == null) {
-				SaiyanKitMelee.combo(p);
-			}
-			return;
-		}
-		if (cur != null) {
-			if (!KI_BLAST.equals(cur.id)) {
-				return; // one move at a time
-			}
-			end(p, cur); // a new move cuts the volley short
 		}
 		int cd = cooldownRemaining(p, id);
 		if (cd > 0) {
-			if (KI_BLAST.equals(id)) {
-				return; // the volley's own rate, not worth a message
-			}
 			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + id),
 					String.format(Locale.ROOT, "%.1f", cd / 20.0f));
 			return;
 		}
+		if (cur != null) {
+			end(p, cur); // a new move cuts the volley short
+		}
 		switch (id) {
-			case MARTIAL -> SaiyanKitMelee.martial(p);
-			case STRONG -> SaiyanKitMelee.smash(p);
-			case DASH -> SaiyanKitMelee.dash(p);
 			case RUSH -> SaiyanKitMelee.rush(p);
+			case METEOR -> SaiyanKitMelee.meteor(p);
+			case BLINK -> SaiyanKitMelee.blink(p);
+			case AFTERIMAGE -> SaiyanKitMelee.afterimage(p);
+			case BREAKER -> SaiyanKitMelee.breaker(p);
 			case KI_BLAST -> SaiyanKitKi.volley(p);
 			case BEAM -> SaiyanKitKi.beamStart(p);
-			case AOE -> SaiyanKitKi.wave(p);
-			case AOE2 -> SaiyanKitKi.rain(p);
-			case UTILITY2 -> SaiyanKitKi.flare(p);
+			case KIAI -> SaiyanKitKi.kiai(p);
+			case FLARE -> SaiyanKitKi.flare(p);
+			case SPIRIT_BOMB -> SaiyanSpiritBomb.press(p, true);
 			default -> {
 			}
 		}
@@ -230,76 +225,64 @@ public final class SaiyanKit {
 		tickKit(p);
 	}
 
-	/** Left click on a creature (the combo's melee hit hook). */
+	/** Left click on a creature: the next hit of the combo. */
 	public static void attack(ServerPlayer p) {
-		if (!p.isAlive() || p.isSpectator() || RUNS.containsKey(p.getUUID()) || SaiyanSpiritBomb.busy(p)) {
-			return;
+		if (p.isAlive() && !p.isSpectator() && !busy(p)) {
+			SaiyanKitMelee.combo(p);
 		}
-		SaiyanKitMelee.combo(p);
 	}
 
+	/** Client-safe. */
 	public static int cooldownRemaining(Player p, String id) {
-		if (SPIRIT_BOMB.equals(id)) {
-			return SaiyanSpiritBomb.cooldownRemaining(p);
-		}
-		Map<String, Long> m = READY.get(p.getUUID());
-		if (m == null) {
-			return 0;
-		}
-		Long at = m.get(id);
-		return at == null ? 0 : (int) Math.max(0L, at - p.level().getGameTime());
+		return SPIRIT_BOMB.equals(id) ? SaiyanSpiritBomb.cooldownRemaining(p) : Saiyan.cooldownRemaining(p, id);
 	}
 
 	public static int maxCooldown(String id) {
 		return switch (id) {
-			case SPIRIT_BOMB -> SaiyanSpiritBomb.maxCooldown();
-			case COMBO -> SaiyanKitConfig.COMBO_RECOVERY;
-			case MARTIAL -> SaiyanKitConfig.MARTIAL_COOLDOWN;
-			case KI_BLAST -> SaiyanKitConfig.BLAST_EVERY;
-			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
-			case STRONG -> SaiyanKitConfig.SMASH_COOLDOWN;
-			case DASH -> SaiyanKitConfig.DASH_COOLDOWN;
+			case SPIRIT_BOMB -> SaiyanSpiritBomb.COOLDOWN;
 			case RUSH -> SaiyanKitConfig.RUSH_COOLDOWN;
-			case AOE -> SaiyanKitConfig.WAVE_COOLDOWN;
-			case AOE2 -> SaiyanKitConfig.RAIN_COOLDOWN;
-			case UTILITY2 -> SaiyanKitConfig.FLARE_COOLDOWN;
+			case METEOR -> SaiyanKitConfig.METEOR_COOLDOWN;
+			case KI_BLAST -> SaiyanKitConfig.BLAST_COOLDOWN;
+			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
+			case BLINK -> SaiyanKitConfig.BLINK_COOLDOWN;
+			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_COOLDOWN;
+			case KIAI -> SaiyanKitConfig.KIAI_COOLDOWN;
+			case BREAKER -> SaiyanKitConfig.BREAKER_COOLDOWN;
+			case FLARE -> SaiyanKitConfig.FLARE_COOLDOWN;
 			default -> 1;
 		};
 	}
 
-	/** True while a move holds the player (rooted / channelling), so the core can block other inputs. */
+	/** The Ki to start a move, before {@link #cost}. */
+	public static float baseKi(String id) {
+		return switch (id) {
+			case SPIRIT_BOMB -> SaiyanSpiritBomb.KI;
+			case METEOR -> SaiyanKitConfig.METEOR_KI;
+			case KI_BLAST -> SaiyanKitConfig.BLAST_KI;
+			case BEAM -> SaiyanKitConfig.BEAM_START_KI;
+			case BLINK -> SaiyanKitConfig.BLINK_KI;
+			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_KI;
+			case KIAI -> SaiyanKitConfig.KIAI_KI;
+			case BREAKER -> SaiyanKitConfig.BREAKER_KI;
+			case FLARE -> SaiyanKitConfig.FLARE_KI;
+			default -> 0f;
+		};
+	}
+
+	/** A move holds the player (rooted / channelling). */
 	public static boolean busy(Player p) {
 		Run r = RUNS.get(p.getUUID());
-		return (r != null && r.busy) || SaiyanSpiritBomb.busy(p);
+		return r != null && r.busy || SaiyanSpiritBomb.busy(p);
 	}
 
-	/** Session reset / player leave. */
-	public static void clearSessionState() {
-		SaiyanSpiritBomb.clearSessionState();
-		RUNS.clear();
-		READY.clear();
-		COMBO_STATE.clear();
-		FALL_SAFE.clear();
-		TICKED.clear();
-		OVERRIDES.clear();
-		SaiyanKitKi.clearSessionState();
-	}
-
-	// ---------------------------------------------------------------- hooks for the core
-
-	/**
-	 * The kit deals BASE damage: the core's {@code SaiyanDamage} multiplies every hit a Saiyan deals by {@code Saiyan.damageMult}
-	 * (Super Saiyan, Kaioken, Zenkai, the strong-enemy rage), so applying it here too would double it up. Kept as 1 for callers.
-	 */
-	public static float damageMult(Player p) {
-		return 1f;
-	}
-
-	/** True while a kit move protects him from fall damage (the core's damage rules can consult it). */
+	/** No fall damage right now. */
 	public static boolean fallSafe(Player p) {
 		Long until = FALL_SAFE.get(p.getUUID());
-		return (until != null && until >= p.level().getGameTime()) || RUNS.containsKey(p.getUUID());
+		Run r = RUNS.get(p.getUUID());
+		return until != null && until >= p.level().getGameTime() || r != null && r.busy;
 	}
+
+	// ---------------------------------------------------------------- reads for the tests
 
 	/** The move running now ({@code null}: none). */
 	public static String running(Player p) {
@@ -307,33 +290,22 @@ public final class SaiyanKit {
 		return r == null ? null : r.id;
 	}
 
-	/** Kamehameha: the charge 0..1 (0 when not charging or firing). */
+	/** Kamehameha: the charge 0..1. */
 	public static float charge(Player p) {
 		Run r = RUNS.get(p.getUUID());
 		return r == null ? 0f : r.charge;
 	}
 
-	/** Ki spheres in flight (tests). */
 	public static int shotsInFlight() {
 		return SaiyanKitKi.shotsInFlight();
 	}
 
-	/** True while a Solar Flare keeps this mob off any target (tests). */
+	/** True while a Solar Flare keeps this mob off any target. */
 	public static boolean flared(Mob m) {
 		return SaiyanKitKi.flared(m);
 	}
 
-	/** The Ki the running Kamehameha has spent (tests). */
-	public static float beamKiPaid(Player p) {
-		return SaiyanKitKi.beamKiPaid(p);
-	}
-
-	/** The Kamehameha's total damage on one creature at charge 0..1, before {@link #damageMult}. */
-	public static float beamDamage(float charge) {
-		return SaiyanKitKi.beamDamage(charge);
-	}
-
-	/** The combo's next hit, 0-4 (tests and the HUD). */
+	/** The combo's next hit, 0-4. */
 	public static int comboStep(Player p) {
 		long[] st = COMBO_STATE.get(p.getUUID());
 		return st == null ? 0 : (int) st[0];
@@ -344,40 +316,28 @@ public final class SaiyanKit {
 	private static void tickKit(ServerPlayer p) {
 		long now = p.level().getGameTime();
 		Long last = TICKED.put(p.getUUID(), now);
-		if (last != null && last == now) {
-			return;
-		}
 		Run r = RUNS.get(p.getUUID());
-		if (r == null) {
+		if (last != null && last == now || r == null) {
 			return;
 		}
-		if (!p.isAlive() || p.isSpectator()) {
-			if (BEAM.equals(r.id)) {
-				SaiyanKitKi.beamEnd(p, r, false);
-			}
-			end(p, r);
+		if (!p.isAlive() || p.isSpectator() || !Saiyan.hasPower(p)) {
+			cancel(p);
 			return;
 		}
 		long age = now - r.start;
 		switch (r.id) {
-			case MARTIAL -> SaiyanKitMelee.tickMartial(p, r, age);
-			case STRONG -> SaiyanKitMelee.tickSmash(p, r, age);
-			case DASH -> SaiyanKitMelee.tickDash(p, r, age);
 			case RUSH -> SaiyanKitMelee.tickRush(p, r, age);
-			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, now);
+			case METEOR -> SaiyanKitMelee.tickMeteor(p, r, age);
+			case BLINK -> SaiyanKitMelee.tickBlink(p, r, age);
+			case BREAKER -> SaiyanKitMelee.tickBreaker(p, r, age);
+			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
 			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
-			case AOE -> {
+			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
+			default -> {
 				if (age >= SaiyanKitConfig.SHORT_BUSY) {
 					end(p, r);
 				}
 			}
-			case AOE2 -> SaiyanKitKi.tickRain(p, r, age);
-			case UTILITY2 -> {
-				if (age >= SaiyanKitConfig.SHORT_BUSY) {
-					end(p, r);
-				}
-			}
-			default -> end(p, r);
 		}
 	}
 
@@ -387,8 +347,7 @@ public final class SaiyanKit {
 			return;
 		}
 		long now = p.level().getGameTime();
-		boolean running = RUNS.containsKey(p.getUUID());
-		if (!running && (now > until || (p.onGround() && now > until - SaiyanKitConfig.FALL_SAFE_TICKS + 3))) {
+		if (!RUNS.containsKey(p.getUUID()) && (now > until || p.onGround() && now > until - SaiyanKitConfig.FALL_SAFE_TICKS + 3)) {
 			FALL_SAFE.remove(p.getUUID());
 			return;
 		}
@@ -397,61 +356,46 @@ public final class SaiyanKit {
 
 	// ---------------------------------------------------------------- shared helpers
 
-	static void begin(ServerPlayer p, Run r) {
+	static Run begin(ServerPlayer p, String id, boolean busy) {
+		Run r = new Run(id, p.level().getGameTime(), busy);
 		RUNS.put(p.getUUID(), r);
+		return r;
 	}
 
 	static void end(ServerPlayer p, Run r) {
 		RUNS.remove(p.getUUID(), r);
 	}
 
-	static void fallSafeFor(ServerPlayer p, int ticks) {
-		FALL_SAFE.put(p.getUUID(), p.level().getGameTime() + ticks);
+	static void fallSafe(ServerPlayer p) {
+		FALL_SAFE.put(p.getUUID(), p.level().getGameTime() + SaiyanKitConfig.FALL_SAFE_TICKS);
 		p.resetFallDistance();
 	}
 
-	static SaiyanForm form(Player p) {
-		TestOverride o = OVERRIDES.get(p.getUUID());
-		return o != null ? o.form() : Saiyan.form(p);
-	}
-
-	public static float kiOf(Player p) {
-		TestOverride o = OVERRIDES.get(p.getUUID());
-		return o != null ? o.ki()[0] : Saiyan.ki(p);
-	}
-
-	/** Spends Ki (the core's bar, or a test's stand-in). False and nothing spent if there isn't enough. */
-	static boolean spend(ServerPlayer p, float amount) {
-		TestOverride o = OVERRIDES.get(p.getUUID());
-		if (o != null) {
-			if (o.ki()[0] + 1.0e-3f < amount) {
-				return false;
-			}
-			o.ki()[0] = Math.max(0f, o.ki()[0] - amount);
-			return true;
-		}
-		return Saiyan.spendKi(p, amount);
+	/** What a move's Ki comes to in this form: Super Saiyan Blue pays 30% less. Client-safe. */
+	public static float cost(Player p, float ki) {
+		return Saiyan.form(p) == SaiyanForm.SSB ? ki * SaiyanConfig.SSB_COST : ki;
 	}
 
 	/** Spends the move's Ki, or says there isn't enough. */
-	static boolean needKi(ServerPlayer p, float amount) {
-		if (spend(p, amount)) {
-			return true;
-		}
-		say(p, "message.projecthero.saiyan.no_ki");
-		return false;
+	static boolean pay(ServerPlayer p, String id) {
+		return Saiyan.spendKi(p, cost(p, baseKi(id)));
 	}
 
-	/** Spends Ki only if there's enough, without a message (the Kamehameha's charge). */
-	static boolean spendQuiet(ServerPlayer p, float amount) {
-		if (!p.getAbilities().instabuild && OVERRIDES.get(p.getUUID()) == null && kiOf(p) + 1.0e-3f < amount) {
-			return false;
-		}
-		return spend(p, amount);
+	/** Starts a move's cooldown: Blue Kaioken -40%, and Saiyan Rush under Kaioken -30%. */
+	static void cooldown(ServerPlayer p, String id) {
+		Saiyan.startCooldown(p, id, cooldownFor(p, id));
 	}
 
-	static void cooldown(ServerPlayer p, String id, int ticks) {
-		READY.computeIfAbsent(p.getUUID(), k -> new ConcurrentHashMap<>()).put(id, p.level().getGameTime() + ticks);
+	static int cooldownFor(Player p, String id) {
+		SaiyanForm f = Saiyan.form(p);
+		float mult = f == SaiyanForm.SSB_KAIOKEN ? SaiyanConfig.SSBK_COOLDOWN
+				: f.kaioken() && RUSH.equals(id) ? SaiyanKitConfig.RUSH_KAIOKEN_COOLDOWN : 1f;
+		return Math.round(maxCooldown(id) * mult);
+	}
+
+	/** A damage pair at the form's Power %. */
+	static float damage(Player p, float[] range) {
+		return Saiyan.powered(p, range[0], range[1]);
 	}
 
 	static void say(ServerPlayer p, String key, Object... args) {
@@ -470,7 +414,7 @@ public final class SaiyanKit {
 		level.playSound(null, at.x, at.y, at.z, s, SoundSource.PLAYERS, vol, pitch);
 	}
 
-	/** One effect for the Saiyan and everyone who can see him. */
+	/** One effect for the Saiyan and everyone who can see them. */
 	static void fx(Entity near, int kind, int entity, Vec3 a, Vec3 b, float f, int rgb, int extra) {
 		if (near.level().isClientSide) {
 			return;
@@ -502,49 +446,124 @@ public final class SaiyanKit {
 		fx(p, SaiyanKitFxPayload.ANIM, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, 0, anim);
 	}
 
+	static Vec3 centre(LivingEntity t) {
+		return t.position().add(0, t.getBbHeight() * 0.55, 0);
+	}
+
 	static void impact(ServerPlayer p, LivingEntity t, float size) {
-		Vec3 c = t.position().add(0, t.getBbHeight() * 0.55, 0);
-		fx(p, SaiyanKitFxPayload.IMPACT, t.getId(), c, p.getLookAngle(), size, kiColor(form(p)), 0);
+		fx(p, SaiyanKitFxPayload.IMPACT, t.getId(), centre(t), p.getLookAngle(), size, hitColor(Saiyan.form(p)), 0);
 	}
 
-	/** The Ki colour of the form: blasts, the beam, impacts (Base a deep sky blue, Super Saiyan paler and brighter, Ultra Instinct silver). */
+	/** The Ki colour of the form: blasts and beams. */
 	public static int kiColor(SaiyanForm f) {
-		return f == SaiyanForm.BASE ? 0x4FB6FF : f == SaiyanForm.ULTRA ? 0xDCE6F5 : 0x8FE0FF;
+		return switch (f) {
+			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, GREAT_APE, GOLDEN_GREAT_APE -> 0x4FB6FF;
+			case SSJ, SSJ_FULL, SSJ2, SSJ3 -> 0x8FE0FF;
+			case SSJ4 -> 0xFF4A32;
+			case SSG -> 0xFF7A3C;
+			case SSB, SSB_KAIOKEN -> 0x3AB4FF;
+			case UI_SIGN, MASTERED_UI -> 0xDCE6F5;
+		};
 	}
 
-	/** v0.17.3 Ultra Instinct's auto-dodge: an afterimage left at {@code from} and a streak to {@code to}, for every viewer. */
+	/** The colour of punches, trails and shockwaves: the aura's once transformed. */
+	public static int hitColor(SaiyanForm f) {
+		return f == SaiyanForm.BASE ? kiColor(f) : f.auraColor & 0xFFFFFF;
+	}
+
+	/** An afterimage left at {@code from} and a streak to {@code to}, for every viewer. */
 	public static void ghost(ServerPlayer p, Vec3 from, Vec3 to, int rgb) {
 		fx(p, SaiyanKitFxPayload.GHOST, p.getId(), from, to, p.getYRot(), rgb, 0);
+	}
+
+	/** The burst of Ki when a form begins. */
+	public static void shockwave(ServerPlayer p, float radius, int rgb) {
+		fx(p, SaiyanKitFxPayload.SHOCKWAVE, p.getId(), p.position(), Vec3.ZERO, radius, rgb, 0);
+	}
+
+	/** Mastered Ultra Instinct answers a dodged blow with a punch. */
+	public static void counter(ServerPlayer p, LivingEntity foe) {
+		if (!busy(p)) {
+			anim(p, ANIM_COUNTER);
+		}
+		if (strike(p, foe, p.position(), damage(p, SaiyanKitConfig.PUNCH), 0.5, 0.1, true)) {
+			impact(p, foe, 0.9f);
+			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.5f, 1.15f);
+		}
 	}
 
 	static boolean isBoss(LivingEntity t) {
 		return t.getMaxHealth() >= 300f || TitanCombat.isBoss(t);
 	}
 
-	/** One hit of base damage (the core scales it); knockback away from {@code from} and a lift (never on a boss). */
-	static boolean strike(ServerPlayer p, LivingEntity t, Vec3 from, float base, double knockback, double lift) {
+	static boolean strike(ServerPlayer p, LivingEntity t, Vec3 from, float damage, double knockback, double lift, boolean melee) {
+		return strike(p, t, from, damage, knockback, lift, melee, false);
+	}
+
+	/**
+	 * One hit: {@code damage} exactly, knockback away from {@code from} and a lift (both grow with Power %, never on a boss). The
+	 * forms' perks: Super Saiyan 2's melee can crit (the hit's 100% Power value) and chains lightning; God's Ki ignores 40% of
+	 * armour; Weakness cuts melee; a melee hit feeds Battle Hunger.
+	 */
+	static boolean strike(ServerPlayer p, LivingEntity t, Vec3 from, float damage, double knockback, double lift, boolean melee, boolean finisher) {
 		if (t == p || !t.isAlive() || !HeroTargets.canHarm(p, t)) {
 			return false;
 		}
-		float d = Math.max(0.5f, base);
+		SaiyanForm form = Saiyan.form(p);
+		float d = damage;
+		boolean ssj2 = melee && form == SaiyanForm.SSJ2;
+		if (ssj2 && p.getRandom().nextFloat() < SaiyanConfig.SSJ2_CRIT) {
+			d *= 2f / (1f + form.power);
+			p.crit(t);
+		}
+		if (melee && p.hasEffect(MobEffects.WEAKNESS)) {
+			d *= 1f - SaiyanKitConfig.WEAKNESS_MELEE;
+		}
+		Vec3 at = centre(t);
+		AttributeInstance armor = !melee && form == SaiyanForm.SSG ? t.getAttribute(Attributes.ARMOR) : null;
+		if (armor != null) {
+			armor.addOrUpdateTransientModifier(
+					new AttributeModifier(PIERCE_ID, -SaiyanConfig.SSG_ARMOR_IGNORE, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		}
 		float before = t.getHealth() + t.getAbsorptionAmount();
 		boolean dealt = AbilityHelpers.hurtBurst(p, t, p.level().damageSources().playerAttack(p), d);
-		// the core's SaiyanDamage cancels a Saiyan's hit and re-issues it scaled, so hurt() reports false although it landed
-		if (!dealt && !(t.getHealth() + t.getAbsorptionAmount() < before - 1.0e-4f) && t.isAlive()) {
+		if (armor != null) {
+			armor.removeModifier(PIERCE_ID);
+		}
+		// another power's rules may cancel the hit and re-issue it changed: hurt() then says false although it landed
+		if (!dealt && t.isAlive() && t.getHealth() + t.getAbsorptionAmount() >= before - 1.0e-4f) {
 			return false;
 		}
 		if (!isBoss(t)) {
+			double k = 1.0 + SaiyanKitConfig.KNOCKBACK_POWER * form.power;
 			if (knockback > 0) {
-				AbilityHelpers.knockbackFrom(t, from, knockback);
+				AbilityHelpers.knockbackFrom(t, from, knockback * k);
 			}
 			if (lift != 0) {
-				AbilityHelpers.push(t, new Vec3(0, lift, 0));
+				AbilityHelpers.push(t, new Vec3(0, lift * (0.7 + 0.3 * k), 0));
 			}
+		}
+		if (melee) {
+			Saiyan.battleHunger(p, finisher);
+		}
+		if (ssj2) {
+			chain(p, t, at, d * SaiyanConfig.SSJ2_CHAIN_SHARE);
 		}
 		return true;
 	}
 
-	/** Who he would hit in front of him, nearest first: within {@code range}, inside a cone ({@code minDot} of the look). */
+	/** Super Saiyan 2: lightning jumps from the one struck to the 3 nearest enemies within 4 blocks. */
+	private static void chain(ServerPlayer p, LivingEntity struck, Vec3 at, float damage) {
+		List<LivingEntity> near = around(p, at, SaiyanConfig.SSJ2_CHAIN_RANGE);
+		near.removeIf(e -> e == struck || !HeroTargets.isHostile(p, e));
+		near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(struck)));
+		for (LivingEntity e : near.subList(0, Math.min(SaiyanConfig.SSJ2_CHAIN, near.size()))) {
+			fx(p, SaiyanKitFxPayload.LIGHTNING, e.getId(), at, centre(e), 1f, 0x9FD8FF, 0);
+			AbilityHelpers.hurtBurst(p, e, p.level().damageSources().playerAttack(p), damage);
+		}
+	}
+
+	/** Who stands in front, nearest first: within {@code range}, inside a cone ({@code minDot} of the look). */
 	static List<LivingEntity> inFront(ServerPlayer p, double range, double minDot) {
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle();
@@ -553,12 +572,8 @@ public final class SaiyanKit {
 			if (e == p || !e.isAlive()) {
 				continue;
 			}
-			Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
-			Vec3 to = c.subtract(eye);
-			if (to.length() - e.getBbWidth() * 0.5 > range) {
-				continue;
-			}
-			if (to.lengthSqr() > 0.25 && to.normalize().dot(look) < minDot) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+			if (to.length() - e.getBbWidth() * 0.5 > range || to.lengthSqr() > 0.25 && to.normalize().dot(look) < minDot) {
 				continue;
 			}
 			out.add(e);
@@ -577,6 +592,18 @@ public final class SaiyanKit {
 		List<LivingEntity> out = new ArrayList<>();
 		for (LivingEntity e : HeroTargets.harmable(p.level(), p, new AABB(c, c).inflate(radius + 2))) {
 			if (e != p && e.isAlive() && Math.sqrt(AbilityHelpers.distanceSqToBox(e, c)) <= radius) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	/** Everyone a beam or a dragon of half-width {@code width} passes through between two points. */
+	static Set<LivingEntity> along(ServerPlayer p, Vec3 from, Vec3 to, double width) {
+		Set<LivingEntity> out = new HashSet<>();
+		for (LivingEntity e : HeroTargets.harmable(p.level(), p, new AABB(from, to).inflate(width + 1.0))) {
+			AABB box = e.getBoundingBox().inflate(width);
+			if (e != p && e.isAlive() && (box.contains(from) || box.clip(from, to).isPresent())) {
 				out.add(e);
 			}
 		}

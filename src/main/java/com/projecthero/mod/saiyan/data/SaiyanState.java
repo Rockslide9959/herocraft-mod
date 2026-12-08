@@ -5,96 +5,82 @@ import java.util.Map;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.projecthero.mod.saiyan.SaiyanForm;
 
 /**
- * v0.17.3 Saiyan revamp: the whole Saiyan core for one player in one attachment ({@code projecthero:saiyan_state}): persistent,
- * {@code copyOnDeath} and synced to every client (the hair, the aura and the HUD read it). Only {@code Saiyan} changes it. The
- * Ki and Rage bars tick in place on the server and are re-sent every few ticks; everything else is saved through a
- * {@link #copy()} at once. All times are game times (0 = never / none).
+ * The whole Saiyan core for one player in one attachment ({@code projecthero:saiyan_state}): persistent, {@code copyOnDeath} and
+ * synced to every client (the aura, the tail and the HUD read it). Only {@code saiyan.*} changes it. Ki and the mastery clocks
+ * tick in place on the server and are re-sent every few ticks; everything else is saved through a {@link #copy()} at once. All
+ * times are game times (0 = never / none).
  *
- * <p>Old saves (the first Saiyan build: form, mastery, ...) load fine: the codec ignores the fields it no longer knows, and the
- * player starts the new core in Base.
+ * <p>v0.18.2: everything a player earns for good (unlocks, time in a form, dodges, Zenkai, the tail) is in {@link #progress}, so
+ * a new one needs no new field. Its keys are short because the map is re-sent with the bar. Old saves load in Base; their Ultra
+ * Instinct unlock moves over.
  */
 public final class SaiyanState {
+	/** The old save's Ultra Instinct unlock, in {@link #abilityReadyAt}. */
+	private static final String OLD_UI = "ui_unlocked";
+	public static final String UI = "ui";
+
 	public boolean hasPower;
 	public float ki;
-	/** 0..100; at 100 H transforms into Super Saiyan. */
-	public float rage;
-	/** V: charging Ki. */
+	/** V: charging Ki, since {@link #chargeSince}. */
 	public boolean charging;
-	/** Double-tap jump flight is on. */
+	public long chargeSince;
 	public boolean flying;
-	/** Super Saiyan is on until {@link #ssjUntil}. */
-	public boolean ssj;
+	public SaiyanForm form;
 	/** When the current form began (the transformation burst plays from here). */
 	public long formSince;
-	public long ssjUntil;
-	/** After Super Saiyan ends: no transforming until this time. */
-	public long ssjLockUntil;
-	/** Kaioken is on since this time (0 = off). */
-	public long kaiokenSince;
-	public long kaiokenReadyAt;
-	/** Shift+V went down at this time (the 3 s Kaioken wind-up; 0 = not held). */
-	public long kaiokenHoldAt;
-	/** Zenkai Boost: +50% damage until this time; the next one not before {@link #zenkaiReadyAt}. */
-	public long zenkaiUntil;
-	public long zenkaiReadyAt;
-	/** Fighting a significantly stronger enemy: the bonus lasts until this time. */
+	/** Trading blows with a much stronger enemy until this time. */
 	public long strongFoeUntil;
-	/** The core's own cooldowns (the flight toggle). The moves keep theirs in {@code SaiyanKit}. */
+	/** Every cooldown, the moves' included. */
 	public Map<String, Long> abilityReadyAt;
+	/** Kept for good, even through losing the power. */
+	public Map<String, Long> progress;
 
 	public SaiyanState() {
-		this(false, 0f, 0f, false, false, false, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, new HashMap<>());
+		this(false, 0f, false, 0L, false, SaiyanForm.BASE, 0L, 0L, new HashMap<>(), new HashMap<>());
 	}
 
-	public SaiyanState(boolean hasPower, float ki, float rage, boolean charging, boolean flying, boolean ssj, long formSince, long ssjUntil,
-			long ssjLockUntil, long kaiokenSince, long kaiokenReadyAt, long kaiokenHoldAt, long zenkaiUntil, long zenkaiReadyAt,
-			long strongFoeUntil, Map<String, Long> abilityReadyAt) {
+	private SaiyanState(boolean hasPower, float ki, boolean charging, long chargeSince, boolean flying, SaiyanForm form, long formSince,
+			long strongFoeUntil, Map<String, Long> abilityReadyAt, Map<String, Long> progress) {
 		this.hasPower = hasPower;
 		this.ki = ki;
-		this.rage = rage;
 		this.charging = charging;
+		this.chargeSince = chargeSince;
 		this.flying = flying;
-		this.ssj = ssj;
+		this.form = form;
 		this.formSince = formSince;
-		this.ssjUntil = ssjUntil;
-		this.ssjLockUntil = ssjLockUntil;
-		this.kaiokenSince = kaiokenSince;
-		this.kaiokenReadyAt = kaiokenReadyAt;
-		this.kaiokenHoldAt = kaiokenHoldAt;
-		this.zenkaiUntil = zenkaiUntil;
-		this.zenkaiReadyAt = zenkaiReadyAt;
 		this.strongFoeUntil = strongFoeUntil;
 		this.abilityReadyAt = new HashMap<>(abilityReadyAt);
+		this.progress = new HashMap<>(progress);
+		if (this.abilityReadyAt.remove(OLD_UI) != null) {
+			this.progress.put(UI, 1L);
+		}
 	}
 
 	public SaiyanState copy() {
-		return new SaiyanState(hasPower, ki, rage, charging, flying, ssj, formSince, ssjUntil, ssjLockUntil, kaiokenSince, kaiokenReadyAt,
-				kaiokenHoldAt, zenkaiUntil, zenkaiReadyAt, strongFoeUntil, abilityReadyAt);
+		return new SaiyanState(hasPower, ki, charging, chargeSince, flying, form, formSince, strongFoeUntil, abilityReadyAt, progress);
 	}
 
-	public boolean kaioken() {
-		return kaiokenSince > 0L;
+	public long get(String key) {
+		return progress.getOrDefault(key, 0L);
+	}
+
+	public boolean has(String key) {
+		return get(key) > 0L;
 	}
 
 	public static final Codec<SaiyanState> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.BOOL.optionalFieldOf("has_power", false).forGetter(s -> s.hasPower),
 			Codec.FLOAT.optionalFieldOf("ki", 0f).forGetter(s -> s.ki),
-			Codec.FLOAT.optionalFieldOf("rage", 0f).forGetter(s -> s.rage),
 			Codec.BOOL.optionalFieldOf("charging", false).forGetter(s -> s.charging),
+			Codec.LONG.optionalFieldOf("charge_since", 0L).forGetter(s -> s.chargeSince),
 			Codec.BOOL.optionalFieldOf("flying", false).forGetter(s -> s.flying),
-			Codec.BOOL.optionalFieldOf("ssj", false).forGetter(s -> s.ssj),
+			Codec.STRING.xmap(SaiyanForm::byKey, f -> f.key).optionalFieldOf("form", SaiyanForm.BASE).forGetter(s -> s.form),
 			Codec.LONG.optionalFieldOf("form_since", 0L).forGetter(s -> s.formSince),
-			Codec.LONG.optionalFieldOf("ssj_until", 0L).forGetter(s -> s.ssjUntil),
-			Codec.LONG.optionalFieldOf("ssj_lock_until", 0L).forGetter(s -> s.ssjLockUntil),
-			Codec.LONG.optionalFieldOf("kaioken_since", 0L).forGetter(s -> s.kaiokenSince),
-			Codec.LONG.optionalFieldOf("kaioken_ready_at", 0L).forGetter(s -> s.kaiokenReadyAt),
-			Codec.LONG.optionalFieldOf("kaioken_hold_at", 0L).forGetter(s -> s.kaiokenHoldAt),
-			Codec.LONG.optionalFieldOf("zenkai_until", 0L).forGetter(s -> s.zenkaiUntil),
-			Codec.LONG.optionalFieldOf("zenkai_ready_at", 0L).forGetter(s -> s.zenkaiReadyAt),
 			Codec.LONG.optionalFieldOf("strong_foe_until", 0L).forGetter(s -> s.strongFoeUntil),
-			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of())
-					.forGetter(s -> new HashMap<>(s.abilityReadyAt))
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of()).forGetter(s -> new HashMap<>(s.abilityReadyAt)),
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("progress", Map.of()).forGetter(s -> new HashMap<>(s.progress))
 	).apply(i, SaiyanState::new));
 }

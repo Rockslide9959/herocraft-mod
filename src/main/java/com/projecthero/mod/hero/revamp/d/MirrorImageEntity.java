@@ -59,6 +59,8 @@ public class MirrorImageEntity extends PathfinderMob {
 	 */
 	private boolean speedster;
 	private int maxLife = LIFETIME;
+	/** v0.18.2: a Saiyan's Afterimage: a speedster decoy that stands still and fades without a burst. */
+	private boolean still;
 
 	public MirrorImageEntity(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
@@ -135,13 +137,17 @@ public class MirrorImageEntity extends PathfinderMob {
 		life++;
 		ServerPlayer owner = owner();
 		if (life > maxLife || owner == null || !owner.isAlive() || owner.level() != level()) {
-			shatter(null);
+			if (still) {
+				discard();
+			} else {
+				shatter(null);
+			}
 			return;
 		}
-		if (life % 10 == 0) {
+		if (life % (still ? 5 : 10) == 1) {
 			lure(owner);
 		}
-		if (life % 5 == 0 && level() instanceof ServerLevel sl) {
+		if (!still && life % 5 == 0 && level() instanceof ServerLevel sl) {
 			sl.sendParticles(speedster ? ParticleTypes.ELECTRIC_SPARK : BatchDFx.LIGHT, getX(), getY() + 1.0, getZ(), 2, 0.3, 0.5, 0.3, 0.0);
 		}
 		if (!speedster && life > LIFETIME - 30 && life % 4 == 0 && level() instanceof ServerLevel sl) {
@@ -155,6 +161,14 @@ public class MirrorImageEntity extends PathfinderMob {
 		maxLife = ticks;
 	}
 
+	/** v0.18.2: make this a Saiyan's Afterimage for {@code ticks}. */
+	public void makeStill(int ticks) {
+		makeSpeedster(ticks);
+		still = true;
+		setNoAi(true);
+		setSilent(true);
+	}
+
 	public boolean isSpeedster() {
 		return speedster;
 	}
@@ -162,7 +176,8 @@ public class MirrorImageEntity extends PathfinderMob {
 	/** Hostile mobs that are after the caster (or idle and close) turn on this image instead, most of the time. */
 	private void lure(ServerPlayer owner) {
 		for (Mob mob : level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(LURE_RANGE),
-				m -> com.projecthero.mod.combat.HeroTargets.isHostile(owner, m) && !(m instanceof MirrorImageEntity))) {
+				m -> com.projecthero.mod.combat.HeroTargets.isHostile(owner, m) && !(m instanceof MirrorImageEntity)
+						&& !(still && com.projecthero.mod.titanshifter.TitanCombat.isBoss(m)))) {
 			LivingEntity target = mob.getTarget();
 			boolean afterOwner = target == owner;
 			boolean idleNear = target == null && mob.distanceToSqr(this) < 10.0 * 10.0;

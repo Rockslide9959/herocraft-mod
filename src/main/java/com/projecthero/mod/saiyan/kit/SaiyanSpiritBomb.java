@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.network.TitanShakePayload;
+import com.projecthero.mod.hero.HeroConfig;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanSounds;
 import com.projecthero.mod.saiyan.kit.network.SpiritBombFxPayload;
@@ -32,7 +33,11 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -47,44 +52,45 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * v0.17.3 Saiyan revamp: <b>Shift+Z, the Spirit Bomb</b>. User's spec: he rises 10 blocks, lifts his arms over his head and
- * a bomb charges above them, 10 seconds to its full 20-block radius; 1000 damage and a massive crater where it lands (a real
- * crater, only with the {@code mobGriefing} gamerule on).
+ * <b>Z, the Spirit Bomb</b> (v0.18.2 rules). Everything alive nearby lends a little energy and nothing is harmed by it.
  * <ol>
  *   <li><b>Rise</b> ({@link #RISE_TICKS}): a smooth climb of {@link #RISE_HEIGHT} (less under a ceiling), then a hover,
- *   rooted ({@link #busy}), both arms straight up.</li>
- *   <li><b>Charge</b> (key held): the bomb grows from {@link #RADIUS_MIN} to {@link #RADIUS_MAX} over {@link #CHARGE_TICKS},
- *   drawing {@link #KI_TOTAL} Ki a little each tick; out of Ki it stops growing. Full, it waits {@link #FULL_HOLD_TICKS}
- *   then goes on its own.</li>
+ *   rooted ({@link #busy}), both arms straight up. {@link #KI} is paid here.</li>
+ *   <li><b>Charge</b> (key held, {@link #CHARGE_TICKS}): the bomb grows. How big it gets depends on the life within
+ *   {@link #LIFE_RANGE}: animals 1, villagers 2, squadmates 3, crops 1/4, the most at {@link #LIFE_FULL}. Full, it waits
+ *   {@link #FULL_HOLD_TICKS} then goes on its own.</li>
  *   <li><b>Throw</b> (key up): toward the crosshair at {@link #SPEED} blocks a tick, up to {@link #RANGE} blocks.</li>
- *   <li><b>Impact</b> (a block, a creature, or the end of its range): {@link #damageAt} to everything inside the radius,
- *   never the caster or his squad; a bowl crater in batches (protected / unbreakable / block-entity blocks are kept).</li>
+ *   <li><b>Impact</b> (a block, a creature, or the end of its range): 100-200 by Power % for a full bomb, half that with no
+ *   life around, less toward the edge; never the caster or their squad. A bowl crater in batches, only with mobGriefing on
+ *   (protected / unbreakable / block-entity blocks are kept).</li>
  *   <li>Cooldown {@link #COOLDOWN}. Hit hard ({@link #HIT_HARD} in a tick), dead, or the power gone while charging: it
- *   fizzles, the Ki already drawn is lost, half the cooldown.</li>
+ *   fizzles, the Ki is lost, half the cooldown. Let go too early: the Ki comes back.</li>
  * </ol>
  * Server state lives here (UUID keys, cleared by {@link #clearSessionState}); what clients need is the synced
- * {@link SpiritBombState} on the caster plus {@link SpiritBombFxPayload}s for the thrown bomb.
+ * {@link SpiritBombState} on the caster plus {@link SpiritBombFxPayload}s for the thrown bomb and the gathering motes.
  */
 public final class SaiyanSpiritBomb {
 	public static final int NONE = 0, RISE = 1, CHARGE = 2, THROW = 3;
 
-	public static final int RISE_TICKS = 30;
-	public static final double RISE_HEIGHT = 10.0;
-	public static final int CHARGE_TICKS = 200;
-	public static final float RADIUS_MIN = 0.4f, RADIUS_MAX = 20f;
-	public static final float RADIUS_PER_TICK = (RADIUS_MAX - RADIUS_MIN) / CHARGE_TICKS;
-	public static final float KI_TOTAL = 100f, KI_PER_TICK = KI_TOTAL / CHARGE_TICKS;
-	/** Ki needed to start at all. */
-	public static final float KI_TO_START = 10f;
-	public static final float DAMAGE_MAX = 1000f;
+	public static final int RISE_TICKS = 20;
+	public static final double RISE_HEIGHT = 6.0;
+	public static final int CHARGE_TICKS = 100;
+	/** The smallest a bomb is; a full one's radius with no life around, and with the most. */
+	public static final float RADIUS_MIN = 0.4f, RADIUS_ALONE = 5f, RADIUS_MAX = 10f;
+	public static final float KI = 50f;
+	/** A full bomb at Power 0% and 100%. */
+	public static final float[] DAMAGE = { 100f, 200f };
+	public static final double LIFE_RANGE = 24.0;
+	public static final float LIFE_FULL = 20f;
+	private static final int GATHER_EVERY = 3;
 	/** Share of the centre damage left at the very edge of the radius. */
 	public static final float EDGE_DAMAGE = 0.35f;
 	/** Let go below this charge and nothing is thrown (a short cooldown, no flight). */
 	public static final float MIN_CHARGE = 0.05f;
-	public static final int FULL_HOLD_TICKS = 200;
+	public static final int FULL_HOLD_TICKS = 20;
 	public static final int THROW_TICKS = 10;
 	public static final double SPEED = 1.0, RANGE = 80.0;
-	public static final int COOLDOWN = 6000, FIZZLE_COOLDOWN = COOLDOWN / 2, CANCEL_COOLDOWN = 40;
+	public static final int COOLDOWN = 1200, FIZZLE_COOLDOWN = COOLDOWN / 2, CANCEL_COOLDOWN = 40;
 	/** Health lost in one tick that breaks the charge. */
 	public static final float HIT_HARD = 6f;
 	/** The bowl's depth as a share of the radius. */
@@ -105,7 +111,11 @@ public final class SaiyanSpiritBomb {
 		long lastTick = -1L;
 		int chargeTicks;
 		int fullFor;
-		boolean released, stalled;
+		boolean released;
+		float kiPaid;
+		/** 0..1 of the most life, and where it comes from (creatures by id, crops by place). */
+		float life;
+		final List<Object> sources = new ArrayList<>();
 		float lastHealth;
 
 		Bomb(ServerPlayer p, double targetY) {
@@ -132,18 +142,18 @@ public final class SaiyanSpiritBomb {
 		final ServerLevel level;
 		Vec3 pos;
 		final Vec3 vel;
-		final float radius, charge;
+		final float radius, damage;
 		double travelled;
 		int age;
 
-		Flight(int id, UUID owner, ServerLevel level, Vec3 pos, Vec3 vel, float radius, float charge) {
+		Flight(int id, UUID owner, ServerLevel level, Vec3 pos, Vec3 vel, float radius, float damage) {
 			this.id = id;
 			this.owner = owner;
 			this.level = level;
 			this.pos = pos;
 			this.vel = vel;
 			this.radius = radius;
-			this.charge = charge;
+			this.damage = damage;
 		}
 	}
 
@@ -199,18 +209,20 @@ public final class SaiyanSpiritBomb {
 
 	// ---------------------------------------------------------------- the numbers (shared with the client and the tests)
 
-	/** The bomb's radius at a charge of 0..1. */
-	public static float radiusFor(float charge) {
-		return RADIUS_MIN + (RADIUS_MAX - RADIUS_MIN) * Math.max(0f, Math.min(1f, charge));
+	/** The bomb's radius at a charge and a share of life of 0..1. */
+	public static float radiusFor(float charge, float life) {
+		return RADIUS_MIN + (RADIUS_ALONE + (RADIUS_MAX - RADIUS_ALONE) * life - RADIUS_MIN) * Math.max(0f, Math.min(1f, charge));
 	}
 
-	/** The damage at {@code distFrac} (0 = the centre, 1 = the edge) of a bomb thrown at {@code charge}; 0 outside. */
-	public static float damageAt(float charge, double distFrac) {
-		if (distFrac > 1.0) {
-			return 0f;
-		}
+	/** The damage at the centre of a bomb thrown at {@code charge} with {@code life} gathered. */
+	public static float damageFor(Player p, float charge, float life) {
+		return Saiyan.powered(p, DAMAGE[0], DAMAGE[1]) * charge * (0.5f + 0.5f * life);
+	}
+
+	/** The share of the centre damage at {@code distFrac} (0 = the centre, 1 = the edge); 0 outside. */
+	public static float falloff(double distFrac) {
 		double d = Math.max(0.0, distFrac);
-		return (float) (DAMAGE_MAX * Math.max(0f, Math.min(1f, charge)) * (1.0 - (1.0 - EDGE_DAMAGE) * d * d));
+		return distFrac > 1.0 ? 0f : (float) (1.0 - (1.0 - EDGE_DAMAGE) * d * d);
 	}
 
 	/** How far up he is {@code ticks} into the rise, as a share of the climb (smoothstep, 1 at {@link #RISE_TICKS}). */
@@ -243,8 +255,8 @@ public final class SaiyanSpiritBomb {
 		return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, state(p).readyAt() - p.level().getGameTime()));
 	}
 
-	public static int maxCooldown() {
-		return COOLDOWN;
+	static void resetCooldown(ServerPlayer p) {
+		startCooldown(p, 0);
 	}
 
 	/** Rising, charging or throwing: he is rooted in the air and should not use anything else (client-safe). */
@@ -261,7 +273,13 @@ public final class SaiyanSpiritBomb {
 	/** The held bomb's radius right now (0 when none is held). */
 	public static float heldRadius(Player p) {
 		Bomb b = ACTIVE.get(p.getUUID());
-		return b == null || b.phase != CHARGE ? 0f : radiusFor(b.charge());
+		return b == null || b.phase != CHARGE ? 0f : radiusFor(b.charge(), b.life);
+	}
+
+	/** The life it is drawing on, 0..1. */
+	public static float life(Player p) {
+		Bomb b = ACTIVE.get(p.getUUID());
+		return b == null ? 0f : b.life;
 	}
 
 	/** The hover height he rises to (NaN when not in the move). */
@@ -289,11 +307,10 @@ public final class SaiyanSpiritBomb {
 			say(p, "message.projecthero.saiyan.spirit_bomb.cooldown", (cd + 19) / 20);
 			return;
 		}
-		if (!p.getAbilities().instabuild && Saiyan.ki(p) < KI_TO_START) {
-			say(p, "message.projecthero.saiyan.spirit_bomb.no_ki");
-			return;
+		float ki = p.getAbilities().instabuild ? 0f : SaiyanKit.cost(p, KI);
+		if (Saiyan.spendKi(p, ki)) {
+			start(p, ki);
 		}
-		start(p);
 	}
 
 	public static void tick(ServerPlayer p) {
@@ -340,21 +357,12 @@ public final class SaiyanSpiritBomb {
 			case CHARGE -> {
 				hold(p, b, b.targetY, 0.6);
 				if (b.chargeTicks < CHARGE_TICKS) {
-					if (drawKi(p)) {
-						b.chargeTicks++;
-						if (b.stalled) {
-							b.stalled = false;
-							sync(p, b, now);
-						}
-					} else if (!b.stalled) {
-						b.stalled = true;
-						sync(p, b, now);
-						say(p, "message.projecthero.saiyan.spirit_bomb.stalled");
-					}
-					if (b.chargeTicks >= CHARGE_TICKS) {
+					b.chargeTicks++;
+					if (b.chargeTicks >= CHARGE_TICKS || age % 20 == 0) {
 						sync(p, b, now); // full: stop the client's growth exactly here
-					} else if (age % 20 == 0) {
-						sync(p, b, now);
+					}
+					if (age % GATHER_EVERY == 0) {
+						gather(p, b);
 					}
 				} else if (++b.fullFor >= FULL_HOLD_TICKS) {
 					release(p, b);
@@ -372,7 +380,7 @@ public final class SaiyanSpiritBomb {
 
 	// ---------------------------------------------------------------- the move
 
-	private static void start(ServerPlayer p) {
+	private static void start(ServerPlayer p, float kiPaid) {
 		ServerLevel level = p.serverLevel();
 		long now = level.getGameTime();
 		// rise less under a ceiling: stop with 2 blocks of headroom clear
@@ -388,7 +396,8 @@ public final class SaiyanSpiritBomb {
 		double rise = Math.max(0.0, Math.min(RISE_HEIGHT, clear - 2.0));
 		Bomb b = new Bomb(p, p.getY() + rise);
 		b.phaseStart = now;
-		b.lastTick = -1L;
+		b.kiPaid = kiPaid;
+		findLife(p, b);
 		ACTIVE.put(p.getUUID(), b);
 		if (!p.isSpectator()) {
 			p.getAbilities().mayfly = true;
@@ -415,20 +424,51 @@ public final class SaiyanSpiritBomb {
 		p.resetFallDistance();
 	}
 
-	private static boolean drawKi(ServerPlayer p) {
-		if (p.getAbilities().instabuild) {
-			return true;
+	/** Who and what lends energy: counted once, as the arms go up. */
+	private static void findLife(ServerPlayer p, Bomb b) {
+		float sum = 0f;
+		for (LivingEntity e : b.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(LIFE_RANGE), LivingEntity::isAlive)) {
+			float gives = e == p || e.distanceTo(p) > LIFE_RANGE ? 0f
+					: e instanceof Player ? Squads.areAllies(p, e) ? 3f : 0f
+					: e instanceof AbstractVillager ? 2f : e instanceof Animal || e instanceof WaterAnimal ? 1f : 0f;
+			if (gives > 0f) {
+				sum += gives;
+				b.sources.add(e.getId());
+			}
 		}
-		if (Saiyan.ki(p) + 1.0e-4f < KI_PER_TICK) {
-			return false;
+		BlockPos c = p.blockPosition();
+		int r = (int) LIFE_RANGE;
+		for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -6, -r), c.offset(r, 6, r))) {
+			if (sum >= LIFE_FULL) {
+				break;
+			}
+			if (b.level.isLoaded(q) && b.level.getBlockState(q).is(BlockTags.CROPS)) {
+				sum += 0.25f;
+				b.sources.add(Vec3.atCenterOf(q));
+			}
 		}
-		return Saiyan.spendKi(p, KI_PER_TICK);
+		b.life = Math.min(1f, sum / LIFE_FULL);
+	}
+
+	/** A mote of light leaves one of the sources for the bomb. */
+	private static void gather(ServerPlayer p, Bomb b) {
+		if (b.sources.isEmpty()) {
+			return;
+		}
+		Object s = b.sources.get(p.getRandom().nextInt(b.sources.size()));
+		Entity e = s instanceof Integer id ? b.level.getEntity(id) : null;
+		Vec3 at = s instanceof Vec3 v ? v : e == null ? null : e.position().add(0, e.getBbHeight() * 0.6, 0);
+		if (at != null) {
+			float radius = radiusFor(b.charge(), b.life);
+			broadcast(b.level, at, new SpiritBombFxPayload(SpiritBombFxPayload.GATHER, p.getId(), at, holdPos(p.position(), radius), radius, b.charge()));
+		}
 	}
 
 	/** Pushes the held bomb's size and growth to every client. */
 	private static void sync(ServerPlayer p, Bomb b, long now) {
-		boolean growing = b.phase == CHARGE && !b.stalled && b.chargeTicks < CHARGE_TICKS;
-		save(p, new SpiritBombState(b.phase, b.phaseStart, b.phase == CHARGE ? radiusFor(b.charge()) : 0f, growing ? RADIUS_PER_TICK : 0f, now,
+		boolean growing = b.phase == CHARGE && b.chargeTicks < CHARGE_TICKS;
+		float rate = (radiusFor(1f, b.life) - RADIUS_MIN) / CHARGE_TICKS;
+		save(p, new SpiritBombState(b.phase, b.phaseStart, b.phase == CHARGE ? radiusFor(b.charge(), b.life) : 0f, growing ? rate : 0f, now,
 				state(p).readyAt()));
 	}
 
@@ -440,7 +480,7 @@ public final class SaiyanSpiritBomb {
 		}
 		ServerLevel level = b.level;
 		long now = level.getGameTime();
-		float radius = radiusFor(c);
+		float radius = radiusFor(c, b.life);
 		Vec3 from = holdPos(p.position(), radius);
 		Vec3 eye = p.getEyePosition();
 		Vec3 far = eye.add(p.getLookAngle().scale(160.0));
@@ -448,32 +488,33 @@ public final class SaiyanSpiritBomb {
 		Vec3 target = hit.getType() == HitResult.Type.MISS ? far : hit.getLocation();
 		Vec3 dir = target.subtract(from);
 		dir = dir.lengthSqr() < 1.0e-6 ? p.getLookAngle() : dir.normalize();
-		Flight f = new Flight(nextId++, p.getUUID(), level, from, dir.scale(SPEED), radius, c);
+		Flight f = new Flight(nextId++, p.getUUID(), level, from, dir.scale(SPEED), radius, damageFor(p, c, b.life));
 		synchronized (FLIGHTS) {
 			FLIGHTS.add(f);
 		}
-		broadcast(level, from, new SpiritBombFxPayload(SpiritBombFxPayload.FLY, f.id, f.pos, f.vel, radius, c));
+		broadcast(level, from, new SpiritBombFxPayload(SpiritBombFxPayload.FLY, f.id, f.pos, f.vel, radius, 1f));
 		b.phase = THROW;
 		b.phaseStart = now;
-		save(p, new SpiritBombState(THROW, now, 0f, 0f, now, now + COOLDOWN));
+		save(p, new SpiritBombState(THROW, now, 0f, 0f, now, now + SaiyanKit.cooldownFor(p, SaiyanKit.SPIRIT_BOMB)));
 		level.playSound(null, from.x, from.y, from.z, SaiyanSounds.SPIRIT_BOMB_THROW, SoundSource.PLAYERS, 0.9f, 1.0f);
 	}
 
 	/** Let go before enough gathered: nothing thrown, a short cooldown. */
 	private static void cancel(ServerPlayer p, Bomb b) {
-		float r = b.phase == CHARGE ? radiusFor(b.charge()) : 0f;
+		float r = b.phase == CHARGE ? radiusFor(b.charge(), b.life) : 0f;
 		if (r > 0f) {
 			Vec3 at = holdPos(p.position(), r);
 			broadcast(b.level, at, new SpiritBombFxPayload(SpiritBombFxPayload.FIZZLE, p.getId(), at, Vec3.ZERO, r, b.charge()));
 		}
 		say(p, "message.projecthero.saiyan.spirit_bomb.too_small");
+		Saiyan.addKi(p, b.kiPaid);
 		end(p, b, true);
 		startCooldown(p, CANCEL_COOLDOWN);
 	}
 
 	/** Broken off (hit hard, the power gone): the Ki already drawn is lost, half the cooldown. */
 	private static void fizzle(ServerPlayer p, Bomb b) {
-		float r = b.phase == CHARGE ? radiusFor(b.charge()) : 0f;
+		float r = b.phase == CHARGE ? radiusFor(b.charge(), b.life) : 0f;
 		Vec3 at = holdPos(p.position(), Math.max(r, 0.5f));
 		broadcast(b.level, at, new SpiritBombFxPayload(SpiritBombFxPayload.FIZZLE, p.getId(), at, Vec3.ZERO, Math.max(r, 0.5f), b.charge()));
 		b.level.playSound(null, at.x, at.y, at.z, SaiyanSounds.POWER_DOWN, SoundSource.PLAYERS, 0.45f, 0.7f);
@@ -564,7 +605,7 @@ public final class SaiyanSpiritBomb {
 				synchronized (FLIGHTS) {
 					FLIGHTS.remove(f);
 				}
-				detonate(server, f.level, f.owner, boom, f.radius, f.charge);
+				detonate(server, f.level, f.owner, boom, f.radius, f.damage);
 			}
 		}
 	}
@@ -599,7 +640,7 @@ public final class SaiyanSpiritBomb {
 			return f.pos;
 		}
 		if (f.age % 20 == 0) {
-			broadcast(f.level, f.pos, new SpiritBombFxPayload(SpiritBombFxPayload.FLY, f.id, f.pos, f.vel, f.radius, f.charge));
+			broadcast(f.level, f.pos, new SpiritBombFxPayload(SpiritBombFxPayload.FLY, f.id, f.pos, f.vel, f.radius, 1f));
 		}
 		return null;
 	}
@@ -615,9 +656,9 @@ public final class SaiyanSpiritBomb {
 		return e instanceof OwnableEntity o && caster.getUUID().equals(o.getOwnerUUID());
 	}
 
-	/** The test hook: the impact of a bomb of {@code radius} thrown at {@code charge}, at {@code centre}. */
-	public static void detonateForTest(ServerPlayer caster, Vec3 centre, float radius, float charge) {
-		detonate(caster.server, caster.serverLevel(), caster.getUUID(), centre, radius, charge);
+	/** The test hook: the impact of a bomb of {@code radius} and {@code damage} at {@code centre}. */
+	public static void detonateForTest(ServerPlayer caster, Vec3 centre, float radius, float damage) {
+		detonate(caster.server, caster.serverLevel(), caster.getUUID(), centre, radius, damage);
 	}
 
 	/** The test hook: jumps a charging bomb to {@code charge}. */
@@ -636,7 +677,7 @@ public final class SaiyanSpiritBomb {
 		}
 	}
 
-	private static void detonate(MinecraftServer server, ServerLevel level, UUID owner, Vec3 centre, float radius, float charge) {
+	private static void detonate(MinecraftServer server, ServerLevel level, UUID owner, Vec3 centre, float radius, float damage) {
 		ServerPlayer caster = server.getPlayerList().getPlayer(owner);
 		if (caster != null && caster.level() != level) {
 			caster = null;
@@ -652,11 +693,11 @@ public final class SaiyanSpiritBomb {
 				continue;
 			}
 			double frac = d / Math.max(0.01, radius);
-			float dmg = damageAt(charge, frac);
+			float dmg = damage * falloff(frac);
 			if (dmg <= 0f) {
 				continue;
 			}
-			// pure energy, not a swing: no melee bonus (the core scales it by his form), through armour
+			// pure energy, not a swing: no melee bonus, through armour
 			DamageSource src = caster != null ? level.damageSources().indirectMagic(caster, caster) : level.damageSources().magic();
 			e.invulnerableTime = 0;
 			e.hurt(src, dmg);
@@ -667,7 +708,7 @@ public final class SaiyanSpiritBomb {
 			e.hurtMarked = true;
 		}
 		// the look and the sound are the clients'; the shake is the shared tremor packet
-		broadcast(level, centre, new SpiritBombFxPayload(SpiritBombFxPayload.IMPACT, 0, centre, Vec3.ZERO, radius, charge));
+		broadcast(level, centre, new SpiritBombFxPayload(SpiritBombFxPayload.IMPACT, 0, centre, Vec3.ZERO, radius, 1f));
 		double shakeR = radius * 6.0 + 48.0;
 		for (ServerPlayer viewer : level.players()) {
 			double d2 = viewer.distanceToSqr(centre);
@@ -678,7 +719,7 @@ public final class SaiyanSpiritBomb {
 			}
 		}
 		// the crater: the user's rule -- a real one, only with mobGriefing on
-		if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+		if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && HeroConfig.get().abilityTerrainDamage) {
 			Crater c = crater(level, owner, centre, radius);
 			if (c != null) {
 				carve(server, c);

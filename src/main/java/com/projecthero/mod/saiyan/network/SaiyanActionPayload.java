@@ -14,10 +14,13 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record SaiyanActionPayload(Action action, int arg) implements CustomPacketPayload {
 	public enum Action {
-		CHARGE_START,
-		CHARGE_STOP,
-		/** H at full Rage: Super Saiyan. */
-		TRANSFORM,
+		/** H tapped: the next form in the line. */
+		NEXT_FORM,
+		/** The form wheel: {@code arg} = the form's ordinal. */
+		PICK_FORM,
+		/** Shift+H: back to Base, or resist the full moon. */
+		POWER_DOWN,
+		/** Double-tap jump. */
 		TOGGLE_FLIGHT
 	}
 

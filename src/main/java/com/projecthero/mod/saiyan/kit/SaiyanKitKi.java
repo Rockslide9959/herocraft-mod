@@ -3,7 +3,6 @@ package com.projecthero.mod.saiyan.kit;
 import static com.projecthero.mod.saiyan.kit.SaiyanKit.*;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -12,9 +11,13 @@ import java.util.UUID;
 
 import com.projecthero.mod.beamclash.BeamClash;
 import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.HeroConfig;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.saiyan.kit.SaiyanKit.Run;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.squad.Squads;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,57 +27,61 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * v0.17.3 Saiyan revamp, the Ki half of the kit:
+ * The Ki half of the kit:
  * <ul>
- *   <li>G (hold), {@code ki_blast}: Ki Blast Volley -- glowing spheres from alternating hands, 4 a second, each a small blast.</li>
- *   <li>Shift+G (hold, release), {@code beam}: Kamehameha -- cupped hands at his side gather a ball of Ki; let go and a big blue
- *       beam fires. It beam-clashes ({@link BeamClash#report} every live tick).</li>
- *   <li>C, {@code aoe}: Explosive Wave -- a 360 degree shockwave round him.</li>
- *   <li>Shift+C, {@code aoe2}: Ki Rain -- leap up and rain blasts onto the area at the crosshair.</li>
- *   <li>Shift+V, {@code utility2}: Solar Flare -- a blinding flash for everyone facing him; mobs lose their target.</li>
+ *   <li>G, {@code ki_blast}: Ki Blast Volley -- one tap, 6 homing spheres from alternating hands in 1.5 s. Super Saiyan's fly 25%
+ *   faster; Blue's pierce.</li>
+ *   <li>Shift+G (hold, release), {@code beam}: Kamehameha -- 3 s to full charge; size, range and damage grow. It breaks weak
+ *   blocks and beam-clashes ({@link BeamClash#report} every live tick).</li>
+ *   <li>C, {@code kiai}: Kiai Burst -- a shout that throws everyone back and wipes out projectiles. Mastered Ultra Instinct: the
+ *   Silver Dragon Flash, wider, and it launches them.</li>
+ *   <li>Shift+Z, {@code flare}: Solar Flare -- blinds and stuns everyone who can see it; mobs lose their target.</li>
  * </ul>
- * Ki spheres are simulated here (not entities) and drawn by every client from {@link SaiyanKitFxPayload#SHOT}. No block is
- * ever changed.
+ * Ki spheres are simulated here (not entities) and drawn by every client from {@link SaiyanKitFxPayload#SHOT}, re-sent as they turn.
  */
 final class SaiyanKitKi {
-	/** A Ki sphere in flight. Holds its level: dropped by {@link #clearSessionState}. */
-	static final class Shot {
+	/** A Ki sphere in flight. Holds its level and target: dropped by {@link #clearSessionState}. */
+	private static final class Shot {
 		final int id;
 		final UUID owner;
 		final ServerLevel level;
+		final float damage;
+		final int rgb;
+		final boolean pierce;
+		final Set<Integer> hit = new HashSet<>();
 		Vec3 pos;
-		final Vec3 vel;
-		final boolean rain;
-		final Vec3 aim;
-		final int life;
-		final float size;
+		Vec3 vel;
+		LivingEntity target;
+		int life;
 		int age;
 
-		Shot(int id, UUID owner, ServerLevel level, Vec3 pos, Vec3 vel, boolean rain, Vec3 aim, int life, float size) {
+		Shot(int id, ServerPlayer p, Vec3 pos, Vec3 vel, LivingEntity target, float damage, int rgb, boolean pierce) {
 			this.id = id;
-			this.owner = owner;
-			this.level = level;
+			this.owner = p.getUUID();
+			this.level = level(p);
 			this.pos = pos;
 			this.vel = vel;
-			this.rain = rain;
-			this.aim = aim;
-			this.life = life;
-			this.size = size;
+			this.target = target;
+			this.damage = damage;
+			this.rgb = rgb;
+			this.pierce = pierce;
+			this.life = (int) Math.ceil(SaiyanKitConfig.BLAST_RANGE / vel.length());
 		}
 	}
 
 	/** A mob the Solar Flare blinded: it keeps losing its target until {@code until}. */
-	record Flared(UUID owner, Mob mob, long until) {
+	private record Flared(UUID owner, Mob mob, long until) {
 	}
 
 	private static final List<Shot> SHOTS = new ArrayList<>();
@@ -85,29 +92,18 @@ final class SaiyanKitKi {
 	}
 
 	static void clearSessionState() {
-		synchronized (SHOTS) {
-			SHOTS.clear();
-		}
-		synchronized (FLARED) {
-			FLARED.clear();
-		}
+		SHOTS.clear();
+		FLARED.clear();
 		nextShot = 1;
 	}
 
 	static void forget(UUID id) {
-		synchronized (SHOTS) {
-			SHOTS.removeIf(s -> s.owner.equals(id));
-		}
-		synchronized (FLARED) {
-			FLARED.removeIf(f -> f.owner().equals(id));
-		}
+		SHOTS.removeIf(s -> s.owner.equals(id));
+		FLARED.removeIf(f -> f.owner().equals(id));
 	}
 
-	/** Spheres in flight (tests). */
 	static int shotsInFlight() {
-		synchronized (SHOTS) {
-			return SHOTS.size();
-		}
+		return SHOTS.size();
 	}
 
 	static void serverTick(MinecraftServer server) {
@@ -115,435 +111,357 @@ final class SaiyanKitKi {
 		tickFlared();
 	}
 
-	// ---------------------------------------------------------------- aiming
+	// ---------------------------------------------------------------- G: Ki Blast Volley
 
-	private static float side(Player p, int hand) {
-		float main = p.getMainArm() == HumanoidArm.RIGHT ? 1f : -1f;
-		return hand % 2 == 0 ? main : -main;
-	}
-
-	/** One hand in front of his chest: {@code side} +1 his right, -1 his left. */
-	static Vec3 handPos(Player p, float side) {
+	/** One hand in front of the chest: {@code hand} even = the main one. */
+	private static Vec3 handPos(Player p, int hand) {
+		float side = (p.getMainArm() == HumanoidArm.RIGHT ? 1f : -1f) * (hand % 2 == 0 ? 1f : -1f);
 		float yaw = (float) Math.toRadians(p.getYRot());
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
 		return p.getEyePosition().add(0, -0.35, 0).add(p.getLookAngle().scale(0.6)).add(right.scale(0.35 * side));
 	}
 
-	/** What the crosshair rests on within {@code range}: a block face, a creature, or the far point. */
-	static Vec3 crosshair(ServerPlayer p, double range) {
-		Vec3 eye = p.getEyePosition();
-		Vec3 far = eye.add(p.getLookAngle().scale(range));
-		BlockHitResult bhr = p.level().clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		Vec3 end = bhr.getType() == HitResult.Type.MISS ? far : bhr.getLocation();
-		EntityHitResult ehr = ProjectileUtil.getEntityHitResult(p, eye, end, new AABB(eye, end).inflate(1.0),
-				e -> e instanceof LivingEntity && e != p && e.isAlive() && e.isPickable(), eye.distanceToSqr(end));
-		if (ehr != null) {
-			return ehr.getEntity().position().add(0, ehr.getEntity().getBbHeight() * 0.55, 0);
-		}
-		return end;
-	}
-
-	private static Shot launch(ServerPlayer p, Vec3 from, Vec3 vel, boolean rain, Vec3 aim, int life, float size) {
-		Shot s = new Shot(nextShot++, p.getUUID(), level(p), from, vel, rain, aim, life, size);
-		synchronized (SHOTS) {
-			SHOTS.add(s);
-		}
-		fx(p, SaiyanKitFxPayload.SHOT, p.getId(), from, vel, size, kiColor(form(p)), s.id);
-		return s;
-	}
-
-	// ---------------------------------------------------------------- G: Ki Blast Volley
-
 	static void volley(ServerPlayer p) {
-		Run r = new Run(KI_BLAST, p.level().getGameTime(), false);
-		if (!fireBlast(p, r)) {
+		if (!pay(p, KI_BLAST)) {
 			return;
 		}
-		begin(p, r);
+		cooldown(p, KI_BLAST);
+		fireBlast(p, begin(p, KI_BLAST, false));
 	}
 
-	static void tickVolley(ServerPlayer p, Run r, long now) {
-		if (!r.held || now - r.start > 300) {
+	static void tickVolley(ServerPlayer p, Run r, long age) {
+		if (age < (long) r.stage * SaiyanKitConfig.BLAST_EVERY) {
+			return;
+		}
+		if (r.stage >= SaiyanKitConfig.BLAST_SHOTS || !pay(p, KI_BLAST)) {
 			end(p, r);
 			return;
 		}
-		if (now - r.lastShot >= SaiyanKitConfig.BLAST_EVERY && !fireBlast(p, r)) {
-			end(p, r);
-		}
+		fireBlast(p, r);
 	}
 
-	private static boolean fireBlast(ServerPlayer p, Run r) {
-		if (!needKi(p, SaiyanKitConfig.BLAST_KI)) {
-			return false;
+	private static void fireBlast(ServerPlayer p, Run r) {
+		int hand = r.stage++;
+		SaiyanForm form = Saiyan.form(p);
+		if (r.target == null || !r.target.isAlive() || r.target.level() != p.level()) {
+			r.target = null;
 		}
-		long now = p.level().getGameTime();
-		int hand = r.shotHand++;
-		Vec3 from = handPos(p, side(p, hand));
-		Vec3 aim = crosshair(p, SaiyanKitConfig.BLAST_SPEED * SaiyanKitConfig.BLAST_LIFE);
-		Vec3 dir = aim.subtract(from);
-		dir = dir.lengthSqr() < 0.01 ? p.getLookAngle() : dir.normalize();
-		launch(p, from, dir.scale(SaiyanKitConfig.BLAST_SPEED), false, null, SaiyanKitConfig.BLAST_LIFE, SaiyanKitConfig.BLAST_SIZE);
+		LivingEntity aimed = SaiyanKitMelee.crosshairTarget(p, SaiyanKitConfig.BLAST_RANGE);
+		r.target = aimed != null ? aimed : r.target;
+		Vec3 from = handPos(p, hand);
+		// a little wide of the aim, so the spheres curve in from both sides
+		Vec3 dir = p.getLookAngle().yRot((hand % 2 == 0 ? -1 : 1) * (r.target == null ? 0.01f : 0.16f));
+		double speed = SaiyanKitConfig.BLAST_SPEED * (form.firstSuper() ? SaiyanKitConfig.BLAST_SSJ_SPEED : 1.0);
+		boolean blue = form == SaiyanForm.SSB;
+		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), r.target, damage(p, SaiyanKitConfig.BLAST), kiColor(form), blue);
+		SHOTS.add(s);
+		show(s, p.getId());
 		anim(p, hand % 2 == 0 ? ANIM_BLAST_R : ANIM_BLAST_L);
 		sound(p, SaiyanKitSounds.KI_SHOT, 0.35f, 0.95f + p.getRandom().nextFloat() * 0.12f);
-		r.lastShot = now;
-		cooldown(p, KI_BLAST, SaiyanKitConfig.BLAST_EVERY);
-		return true;
+	}
+
+	private static void show(Shot s, int owner) {
+		fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT, owner, s.pos, s.vel, SaiyanKitConfig.BLAST_SIZE, s.rgb, s.id);
+	}
+
+	/** {@code vel} turned toward {@code want} by at most {@link SaiyanKitConfig#BLAST_TURN} degrees. */
+	static Vec3 steer(Vec3 vel, Vec3 want) {
+		double speed = vel.length();
+		Vec3 a = vel.scale(1.0 / speed);
+		Vec3 b = want.normalize();
+		double angle = Math.acos(Math.max(-1.0, Math.min(1.0, a.dot(b))));
+		double max = Math.toRadians(SaiyanKitConfig.BLAST_TURN);
+		if (angle <= max) {
+			return b.scale(speed);
+		}
+		Vec3 side = b.subtract(a.scale(a.dot(b)));
+		side = side.lengthSqr() < 1.0e-8 ? a.cross(new Vec3(0, 1, 0.01)) : side;
+		return a.scale(Math.cos(max)).add(side.normalize().scale(Math.sin(max))).scale(speed);
+	}
+
+	private static void tickShots(MinecraftServer server) {
+		for (Shot s : new ArrayList<>(SHOTS)) {
+			ServerPlayer owner = server.getPlayerList().getPlayer(s.owner);
+			if (owner == null || owner.level() != s.level) {
+				SHOTS.remove(s);
+				continue;
+			}
+			if (s.target != null) {
+				if (!s.target.isAlive() || s.target.level() != s.level || s.hit.contains(s.target.getId())) {
+					s.target = null;
+				} else {
+					Vec3 turned = steer(s.vel, centre(s.target).subtract(s.pos));
+					boolean bent = turned.distanceToSqr(s.vel) > 1.0e-4;
+					s.vel = turned;
+					if (bent && s.age % 2 == 0) {
+						show(s, owner.getId());
+					}
+				}
+			}
+			s.age++;
+			Vec3 next = s.pos.add(s.vel);
+			BlockHitResult wall = s.level.clip(new ClipContext(s.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+			boolean over = wall.getType() != HitResult.Type.MISS;
+			if (over) {
+				next = wall.getLocation();
+			}
+			while (true) {
+				LivingEntity first = null;
+				Vec3 at = next;
+				for (LivingEntity e : HeroTargets.harmable(s.level, owner, new AABB(s.pos, next).inflate(SaiyanKitConfig.BLAST_SIZE + 0.5))) {
+					AABB box = e.getBoundingBox().inflate(SaiyanKitConfig.BLAST_SIZE);
+					Optional<Vec3> in = box.contains(s.pos) ? Optional.of(s.pos) : box.clip(s.pos, next);
+					if (e != owner && e.isAlive() && !s.hit.contains(e.getId()) && in.isPresent()
+							&& (first == null || s.pos.distanceToSqr(in.get()) < s.pos.distanceToSqr(at))) {
+						first = e;
+						at = in.get();
+					}
+				}
+				if (first == null) {
+					break;
+				}
+				s.hit.add(first.getId());
+				strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
+				soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
+				if (!s.pierce) {
+					next = at;
+					over = true;
+					break;
+				}
+				fx(owner, SaiyanKitFxPayload.IMPACT, first.getId(), at, s.vel, 0.7f, s.rgb, 0);
+			}
+			s.pos = next;
+			if (over || s.age >= s.life) {
+				if (over && s.hit.isEmpty()) {
+					soundAt(s.level, s.pos, SaiyanKitSounds.BLAST, 0.25f, 1.1f);
+				}
+				fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT_END, owner.getId(), s.pos, Vec3.ZERO, over ? 1.0f : 0.3f, s.rgb, s.id);
+				SHOTS.remove(s);
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- Shift+G: Kamehameha
 
-	/** Where the beam leaves his hands: chest height, just in front. */
-	public static Vec3 beamFrom(Player p) {
+	/** Where the beam leaves the hands: chest height, just in front. */
+	private static Vec3 beamFrom(Player p) {
 		return p.getEyePosition().add(0, -0.45, 0).add(p.getLookAngle().scale(0.8));
 	}
 
-	static void beamStart(ServerPlayer p) {
-		if (!needKi(p, SaiyanKitConfig.BEAM_START_KI)) {
-			return;
-		}
-		Run r = new Run(BEAM, p.level().getGameTime(), true);
-		r.kiPaid = SaiyanKitConfig.BEAM_START_KI;
-		begin(p, r);
-		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), Vec3.ZERO, Vec3.ZERO, SaiyanKitConfig.BEAM_FULL_CHARGE, kiColor(form(p)), 0);
-		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, 1.0f);
+	/** Half-width at charge {@code c}: Super Saiyan 4's and Blue's are wider. */
+	static double beamWidth(SaiyanForm f, float c) {
+		return (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c)
+				* (f == SaiyanForm.SSJ4 ? SaiyanKitConfig.BEAM_SSJ4_WIDTH : f == SaiyanForm.SSB ? SaiyanKitConfig.BEAM_SSB_WIDTH : 1.0);
 	}
 
-	/** The beam's total damage on one creature at charge {@code c} (0..1), before the damage multiplier. */
-	static float beamDamage(float c) {
-		return SaiyanKitConfig.BEAM_MIN_DAMAGE + (SaiyanKitConfig.BEAM_MAX_DAMAGE - SaiyanKitConfig.BEAM_MIN_DAMAGE) * c;
+	static double beamRange(SaiyanForm f, float c) {
+		return SaiyanKitConfig.BEAM_RANGE + SaiyanKitConfig.BEAM_RANGE_CHARGE * c + (f == SaiyanForm.SSJ4 ? SaiyanKitConfig.BEAM_SSJ4_RANGE : 0.0);
+	}
+
+	/** The beam's total damage on one creature at charge {@code c} (0..1). */
+	static float beamDamage(Player p, float c) {
+		return damage(p, SaiyanKitConfig.BEAM) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * c);
 	}
 
 	/** How hard the beam pushes in a clash (an ordinary beam is 1). */
-	static float beamPower(Player p, float c) {
-		return com.projecthero.mod.saiyan.Saiyan.damageMult(p, false) * (0.7f + 0.6f * c);
+	private static float beamPower(Player p, float c) {
+		return (0.7f + 0.6f * c) * (1f + 0.8f * Saiyan.power(p));
+	}
+
+	static void beamStart(ServerPlayer p) {
+		if (!pay(p, BEAM)) {
+			return;
+		}
+		Run r = begin(p, BEAM, true);
+		SaiyanForm f = Saiyan.form(p);
+		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(beamWidth(f, 1f), 0, 0), Vec3.ZERO, SaiyanKitConfig.BEAM_FULL_CHARGE, kiColor(f), 0);
+		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, 1.0f);
 	}
 
 	static void tickBeam(ServerPlayer p, Run r, long now) {
 		long age = now - r.start;
-		int rgb = kiColor(form(p));
+		SaiyanForm form = Saiyan.form(p);
+		p.resetFallDistance();
 		if (r.fired < 0) {
 			if (r.stage < SaiyanKitConfig.BEAM_FULL_CHARGE) {
 				// the charge only grows while there is Ki to pay for it (stage = ticks paid for)
 				float per = (SaiyanKitConfig.BEAM_MAX_KI - SaiyanKitConfig.BEAM_START_KI) / SaiyanKitConfig.BEAM_FULL_CHARGE;
-				if (spendQuiet(p, per)) {
-					r.kiPaid += per;
+				if (Saiyan.drawKi(p, cost(p, per))) {
 					r.stage++;
-					r.charge = Math.min(1f, r.stage / (float) SaiyanKitConfig.BEAM_FULL_CHARGE);
+					r.charge = r.stage / (float) SaiyanKitConfig.BEAM_FULL_CHARGE;
 				}
 			}
-			p.setDeltaMovement(p.getDeltaMovement().multiply(0.45, 1.0, 0.45));
-			p.hurtMarked = true;
-			if (age % 8 == 0) {
-				Vec3 at = beamFrom(p);
-				level(p).sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 2, 0.15, 0.15, 0.15, 0.02);
-			}
-			if ((!r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE) || age >= SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_MAX_HOLD) {
+			slow(p, 0.45, 1.0);
+			if (!r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_MAX_HOLD) {
 				r.fired = now;
 				anim(p, ANIM_KAME_FIRE);
-				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), Vec3.ZERO, Vec3.ZERO, r.charge, rgb, SaiyanKitConfig.BEAM_FIRE_TICKS);
-				sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, 1.05f - 0.1f * r.charge);
+				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(beamWidth(form, r.charge), beamRange(form, r.charge), 0), Vec3.ZERO, r.charge,
+						kiColor(form), SaiyanKitConfig.BEAM_FIRE_TICKS);
+				sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (form == SaiyanForm.SSJ4 ? 0.9f : 1.05f) - 0.1f * r.charge);
 			}
 			return;
 		}
+		Vec3 from = beamFrom(p);
+		Vec3 look = p.getLookAngle();
+		double range = beamRange(form, r.charge);
+		slow(p, 0.15, 0.6);
 		if (BeamClash.locked(p)) {
-			// v0.17.5: locked in a clash -- the 1.5 s beam holds out for the whole clash (its clock stops), no Ki, no pulses
-			r.fired++;
-			p.setDeltaMovement(p.getDeltaMovement().multiply(0.15, 0.6, 0.15));
-			p.hurtMarked = true;
-			p.resetFallDistance();
-			BeamClash.report(p, beamFrom(p), p.getLookAngle(), SaiyanKitConfig.BEAM_RANGE, beamPower(p, r.charge), rgb);
+			r.fired++; // locked in a clash: its clock stops until that is settled
+			BeamClash.report(p, from, look, range, beamPower(p, r.charge), kiColor(form));
 			return;
 		}
 		long fireAge = now - r.fired;
 		if (fireAge >= SaiyanKitConfig.BEAM_FIRE_TICKS) {
-			beamEnd(p, r, true);
+			beamEnd(p, r);
 			return;
 		}
-		p.setDeltaMovement(p.getDeltaMovement().multiply(0.15, 0.6, 0.15));
-		p.hurtMarked = true;
-		p.resetFallDistance();
-		Vec3 from = beamFrom(p);
-		Vec3 look = p.getLookAngle();
-		BeamClash.report(p, from, look, SaiyanKitConfig.BEAM_RANGE, beamPower(p, r.charge), rgb);
-		// pulses on fire ticks 1, 7, 13, 19, 25: all five land inside the 30-tick beam
-		if (fireAge % SaiyanKitConfig.BEAM_PULSE_EVERY != 1 || BeamClash.inClash(p)) {
+		BeamClash.report(p, from, look, range, beamPower(p, r.charge), kiColor(form));
+		if (BeamClash.inClash(p)) {
 			return;
 		}
-		Vec3 far = from.add(look.scale(SaiyanKitConfig.BEAM_RANGE));
-		BlockHitResult bhr = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		Vec3 end = bhr.getType() == HitResult.Type.MISS ? far : bhr.getLocation();
-		double width = 0.6 + 0.5 * r.charge;
-		float pulse = beamDamage(r.charge) / SaiyanKitConfig.BEAM_PULSES;
-		// it is a big beam: everyone it passes through, plus a splash where it meets a wall
-		Set<LivingEntity> hit = new HashSet<>();
-		for (LivingEntity e : HeroTargets.harmable(p.level(), p, new AABB(from, end).inflate(width + 1.0))) {
-			if (e == p || !e.isAlive()) {
-				continue;
-			}
-			Optional<Vec3> at = e.getBoundingBox().inflate(width).clip(from, end);
-			if (at.isPresent() || e.getBoundingBox().inflate(width).contains(from)) {
-				hit.add(e);
-			}
+		double width = beamWidth(form, r.charge);
+		BlockHitResult wall = bore(p, from, from.add(look.scale(range)), width);
+		// pulses on fire ticks 1, 11 and 21
+		if (fireAge % SaiyanKitConfig.BEAM_PULSE_EVERY != 1) {
+			return;
 		}
-		if (bhr.getType() != HitResult.Type.MISS) {
-			hit.addAll(around(p, end, width + 1.0));
+		Vec3 end = wall.getLocation();
+		Set<LivingEntity> hit = along(p, from, end, width);
+		if (wall.getType() != HitResult.Type.MISS) {
+			hit.addAll(around(p, end, width + 1.0)); // a splash where it meets a wall
 		}
+		float pulse = beamDamage(p, r.charge) / SaiyanKitConfig.BEAM_PULSES;
 		for (LivingEntity e : hit) {
-			int n = r.pulses.getOrDefault(e.getId(), 0);
-			if (n >= SaiyanKitConfig.BEAM_PULSES) {
-				continue;
-			}
-			if (strike(p, e, from, pulse, 0.3, 0.0)) {
-				r.pulses.put(e.getId(), n + 1);
-				r.hits++;
+			if (r.pulses.getOrDefault(e.getId(), 0) < SaiyanKitConfig.BEAM_PULSES && strike(p, e, from, pulse, 0.3, 0.0, false)) {
+				r.pulses.merge(e.getId(), 1, Integer::sum);
 			}
 		}
-		if (fireAge % (SaiyanKitConfig.BEAM_PULSE_EVERY * 2) == 1) {
-			soundAt(level(p), end, SaiyanKitSounds.BLAST, 0.3f, 0.9f);
+		soundAt(level(p), end, SaiyanKitSounds.BLAST, 0.3f, 0.9f);
+	}
+
+	private static void slow(ServerPlayer p, double h, double v) {
+		p.setDeltaMovement(p.getDeltaMovement().multiply(h, v, h));
+		p.hurtMarked = true;
+	}
+
+	/** Breaks the weak blocks in the beam's way (with mobGriefing on) and returns where it finally stops. */
+	private static BlockHitResult bore(ServerPlayer p, Vec3 from, Vec3 far, double width) {
+		ServerLevel level = level(p);
+		boolean may = level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && HeroConfig.get().abilityTerrainDamage;
+		int left = SaiyanKitConfig.BEAM_BREAKS_A_TICK;
+		while (true) {
+			BlockHitResult hit = level.clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+			if (hit.getType() == HitResult.Type.MISS || !may || left <= 0 || !weak(p, level, hit.getBlockPos())) {
+				return hit;
+			}
+			BlockPos c = hit.getBlockPos().immutable();
+			level.destroyBlock(c, false, p);
+			left--;
+			int r = (int) Math.ceil(width);
+			for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r))) {
+				if (left > 0 && q.distSqr(c) <= width * width && weak(p, level, q)) {
+					level.destroyBlock(q.immutable(), false, p);
+					left--;
+				}
+			}
 		}
 	}
 
-	static void beamEnd(ServerPlayer p, Run r, boolean cool) {
+	private static boolean weak(ServerPlayer p, ServerLevel level, BlockPos pos) {
+		BlockState s = level.getBlockState(pos);
+		float hard = s.getDestroySpeed(level, pos);
+		return !s.isAir() && hard >= 0f && hard <= SaiyanKitConfig.BEAM_BREAKS && s.getFluidState().isEmpty() && level.getBlockEntity(pos) == null
+				&& level.mayInteract(p, pos);
+	}
+
+	/** The beam goes out. A beam that fired starts its cooldown; one broken off while charging does too. */
+	static void beamEnd(ServerPlayer p, Run r) {
 		fx(p, SaiyanKitFxPayload.BEAM_END, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, 0, 0);
 		anim(p, ANIM_NONE);
-		if (cool) {
-			cooldown(p, BEAM, SaiyanKitConfig.BEAM_COOLDOWN);
-		}
+		cooldown(p, BEAM);
 		end(p, r);
 	}
 
-	/** The Ki the running Kamehameha has spent so far (tests). */
-	static float beamKiPaid(Player p) {
-		Run r = RUNS.get(p.getUUID());
-		return r == null ? 0f : r.kiPaid;
-	}
+	// ---------------------------------------------------------------- C: Kiai Burst
 
-	// ---------------------------------------------------------------- C: Explosive Wave
-
-	static void wave(ServerPlayer p) {
-		if (!needKi(p, SaiyanKitConfig.WAVE_KI)) {
+	static void kiai(ServerPlayer p) {
+		if (!pay(p, KIAI)) {
 			return;
 		}
-		cooldown(p, AOE, SaiyanKitConfig.WAVE_COOLDOWN);
-		begin(p, new Run(AOE, p.level().getGameTime(), true));
-		anim(p, ANIM_WAVE);
+		cooldown(p, KIAI);
+		begin(p, KIAI, true);
+		anim(p, ANIM_KIAI);
+	}
+
+	static void tickKiai(ServerPlayer p, Run r, long age) {
+		if (age >= SaiyanKitConfig.SHORT_BUSY) {
+			end(p, r);
+		}
+		if (age < SaiyanKitConfig.KIAI_WINDUP || r.stage > 0) {
+			return;
+		}
+		r.stage = 1;
+		SaiyanForm form = Saiyan.form(p);
+		boolean silver = form == SaiyanForm.MASTERED_UI;
+		double radius = silver ? SaiyanKitConfig.KIAI_ULTRA_RADIUS : SaiyanKitConfig.KIAI_RADIUS;
 		Vec3 c = p.position().add(0, 1.0, 0);
-		for (LivingEntity e : around(p, c, SaiyanKitConfig.WAVE_RADIUS)) {
-			if (strike(p, e, p.position(), SaiyanKitConfig.WAVE_DAMAGE, SaiyanKitConfig.WAVE_KNOCKBACK, SaiyanKitConfig.WAVE_LIFT)) {
+		for (LivingEntity e : around(p, c, radius)) {
+			if (strike(p, e, p.position(), damage(p, SaiyanKitConfig.KIAI), SaiyanKitConfig.KIAI_KNOCKBACK,
+					silver ? SaiyanKitConfig.KIAI_ULTRA_LIFT : SaiyanKitConfig.KIAI_LIFT, false)) {
 				impact(p, e, 0.8f);
 			}
 		}
-		fx(p, SaiyanKitFxPayload.DOME, p.getId(), c, Vec3.ZERO, (float) SaiyanKitConfig.WAVE_RADIUS, kiColor(form(p)), 0);
-		sound(p, SaiyanKitSounds.WAVE, 0.7f, 1.0f);
-	}
-
-	// ---------------------------------------------------------------- Shift+C: Ki Rain
-
-	/** Where Ki Rain falls: the block at the crosshair, else the ground under the far point. */
-	static Vec3 rainTarget(ServerPlayer p) {
-		Vec3 eye = p.getEyePosition();
-		Vec3 far = eye.add(p.getLookAngle().scale(SaiyanKitConfig.RAIN_REACH));
-		BlockHitResult bhr = p.level().clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		if (bhr.getType() != HitResult.Type.MISS) {
-			return bhr.getLocation();
-		}
-		BlockHitResult down = p.level().clip(new ClipContext(far, far.add(0, -SaiyanKitConfig.RAIN_REACH, 0), ClipContext.Block.COLLIDER,
-				ClipContext.Fluid.NONE, p));
-		return down.getType() == HitResult.Type.MISS ? far : down.getLocation();
-	}
-
-	private static int rainTicks() {
-		return SaiyanKitConfig.RAIN_FIRE_AT + SaiyanKitConfig.RAIN_EVERY * SaiyanKitConfig.RAIN_SHOTS + 4;
-	}
-
-	static void rain(ServerPlayer p) {
-		Vec3 aim = rainTarget(p);
-		if (!needKi(p, SaiyanKitConfig.RAIN_KI)) {
-			return;
-		}
-		cooldown(p, AOE2, SaiyanKitConfig.RAIN_COOLDOWN);
-		Run r = new Run(AOE2, p.level().getGameTime(), true);
-		r.aim = aim;
-		begin(p, r);
-		anim(p, ANIM_RAIN);
-		AbilityHelpers.launchSelf(p, new Vec3(0, 1.0, 0));
-		fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-		fxAt(level(p), aim, SaiyanKitFxPayload.RAIN_MARK, p.getId(), aim, Vec3.ZERO, (float) SaiyanKitConfig.RAIN_RADIUS, kiColor(form(p)), rainTicks());
-		sound(p, SaiyanKitSounds.WHOOSH, 0.45f, 0.9f);
-	}
-
-	static void tickRain(ServerPlayer p, Run r, long age) {
-		p.resetFallDistance();
-		if (age >= SaiyanKitConfig.RAIN_FIRE_AT - 3) {
-			p.setDeltaMovement(Vec3.ZERO);
-			p.hurtMarked = true;
-		}
-		if (age >= SaiyanKitConfig.RAIN_FIRE_AT && (age - SaiyanKitConfig.RAIN_FIRE_AT) % SaiyanKitConfig.RAIN_EVERY == 0
-				&& r.stage < SaiyanKitConfig.RAIN_SHOTS) {
-			List<LivingEntity> foes = around(p, r.aim, SaiyanKitConfig.RAIN_RADIUS);
-			foes.sort(Comparator.comparingDouble(e -> e.distanceToSqr(r.aim)));
-			Vec3 point;
-			if (!foes.isEmpty()) {
-				LivingEntity e = foes.get(r.stage % foes.size());
-				point = e.position().add(0, e.getBbHeight() * 0.5, 0);
-			} else {
-				double a = p.getRandom().nextDouble() * Math.PI * 2, d = Math.sqrt(p.getRandom().nextDouble()) * SaiyanKitConfig.RAIN_RADIUS;
-				point = r.aim.add(Math.cos(a) * d, 0.1, Math.sin(a) * d);
+		for (Projectile shot : level(p).getEntitiesOfClass(Projectile.class, new AABB(c, c).inflate(radius), s -> s.distanceToSqr(c) <= radius * radius)) {
+			if (shot.getOwner() != p && (shot.getOwner() == null || !Squads.areAllies(p, shot.getOwner()))) {
+				level(p).sendParticles(ParticleTypes.POOF, shot.getX(), shot.getY(), shot.getZ(), 4, 0.1, 0.1, 0.1, 0.02);
+				shot.discard();
 			}
-			Vec3 from = handPos(p, side(p, r.stage));
-			Vec3 d = point.subtract(from);
-			Vec3 vel = (d.lengthSqr() < 0.01 ? new Vec3(0, -1, 0) : d.normalize()).scale(SaiyanKitConfig.RAIN_SHOT_SPEED);
-			int life = (int) Math.ceil(d.length() / SaiyanKitConfig.RAIN_SHOT_SPEED) + 2;
-			launch(p, from, vel, true, point, life, 0.34f);
-			sound(p, SaiyanKitSounds.RAIN_SHOT, 0.25f, 1.0f + p.getRandom().nextFloat() * 0.15f);
-			r.stage++;
 		}
-		if (age >= rainTicks()) {
-			end(p, r);
-			fallSafeFor(p, SaiyanKitConfig.FALL_SAFE_TICKS);
-		}
+		fx(p, SaiyanKitFxPayload.DOME, p.getId(), c, Vec3.ZERO, (float) radius, hitColor(form), silver ? 1 : 0);
+		sound(p, SaiyanKitSounds.WAVE, 0.7f, silver ? 1.15f : 1.0f);
 	}
 
-	// ---------------------------------------------------------------- Shift+V: Solar Flare
-
-	/** True if {@code e} is facing {@code p} closely enough to be blinded, with nothing in between. */
-	static boolean facing(LivingEntity e, Player p) {
-		Vec3 to = p.getEyePosition().subtract(e.getEyePosition());
-		if (to.lengthSqr() < 1.0e-4) {
-			return true;
-		}
-		return e.getViewVector(1.0f).dot(to.normalize()) > SaiyanKitConfig.FLARE_FACING && e.hasLineOfSight(p);
-	}
+	// ---------------------------------------------------------------- Shift+Z: Solar Flare
 
 	static void flare(ServerPlayer p) {
-		if (!needKi(p, SaiyanKitConfig.FLARE_KI)) {
+		if (!pay(p, FLARE)) {
 			return;
 		}
-		cooldown(p, UTILITY2, SaiyanKitConfig.FLARE_COOLDOWN);
-		begin(p, new Run(UTILITY2, p.level().getGameTime(), true));
+		cooldown(p, FLARE);
+		begin(p, FLARE, true);
 		anim(p, ANIM_FLARE);
-		Vec3 eye = p.getEyePosition();
-		fx(p, SaiyanKitFxPayload.FLASH, p.getId(), eye.add(p.getLookAngle().scale(0.25)), Vec3.ZERO, (float) SaiyanKitConfig.FLARE_RANGE,
+		fx(p, SaiyanKitFxPayload.FLASH, p.getId(), p.getEyePosition().add(p.getLookAngle().scale(0.25)), Vec3.ZERO, (float) SaiyanKitConfig.FLARE_RANGE,
 				0xFFFFF4, 0);
 		sound(p, SaiyanKitSounds.VANISH, 0.5f, 1.35f);
 		long until = p.level().getGameTime() + SaiyanKitConfig.FLARE_TICKS;
-		for (LivingEntity e : HeroTargets.harmable(p.level(), p, p.getBoundingBox().inflate(SaiyanKitConfig.FLARE_RANGE))) {
-			if (e == p || !e.isAlive() || e.distanceTo(p) > SaiyanKitConfig.FLARE_RANGE || !facing(e, p)) {
-				continue;
+		for (LivingEntity e : around(p, p.getEyePosition(), SaiyanKitConfig.FLARE_RANGE)) {
+			if (isBoss(e) || !e.hasLineOfSight(p)) {
+				continue; // bosses resist it
 			}
 			AbilityHelpers.applyControl(e, MobEffects.BLINDNESS, SaiyanKitConfig.FLARE_TICKS, 0);
-			AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, SaiyanKitConfig.FLARE_TICKS, 1);
+			AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, SaiyanKitConfig.FLARE_TICKS, 6);
 			if (e instanceof Mob m) {
 				dropTarget(m);
-				synchronized (FLARED) {
-					FLARED.add(new Flared(p.getUUID(), m, until));
-				}
+				FLARED.add(new Flared(p.getUUID(), m, until));
 			}
 		}
 	}
 
 	private static void tickFlared() {
-		synchronized (FLARED) {
-			if (FLARED.isEmpty()) {
-				return;
-			}
-			FLARED.removeIf(f -> f.mob().isRemoved() || !f.mob().isAlive() || f.mob().level().getGameTime() > f.until());
-			for (Flared f : FLARED) {
-				if (f.mob().getTarget() != null) {
-					dropTarget(f.mob());
-				}
+		FLARED.removeIf(f -> f.mob().isRemoved() || !f.mob().isAlive() || f.mob().level().getGameTime() > f.until());
+		for (Flared f : FLARED) {
+			if (f.mob().getTarget() != null) {
+				dropTarget(f.mob());
 			}
 		}
 	}
 
-	/** True while the Solar Flare keeps this mob from targeting anyone (tests). */
 	static boolean flared(Mob m) {
-		synchronized (FLARED) {
-			for (Flared f : FLARED) {
-				if (f.mob() == m) {
-					return true;
-				}
+		for (Flared f : FLARED) {
+			if (f.mob() == m) {
+				return true;
 			}
 		}
 		return false;
-	}
-
-	// ---------------------------------------------------------------- the spheres
-
-	private static void tickShots(MinecraftServer server) {
-		List<Shot> copy;
-		synchronized (SHOTS) {
-			if (SHOTS.isEmpty()) {
-				return;
-			}
-			copy = new ArrayList<>(SHOTS);
-		}
-		for (Shot s : copy) {
-			ServerPlayer owner = server.getPlayerList().getPlayer(s.owner);
-			if (owner == null || owner.level() != s.level) {
-				remove(s);
-				continue;
-			}
-			s.age++;
-			Vec3 next = s.pos.add(s.vel);
-			boolean boom = false;
-			LivingEntity direct = null;
-			if (s.rain && s.pos.distanceTo(s.aim) <= s.vel.length()) {
-				next = s.aim;
-				boom = true;
-			}
-			BlockHitResult bhr = s.level.clip(new ClipContext(s.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
-			if (bhr.getType() != HitResult.Type.MISS) {
-				next = bhr.getLocation();
-				boom = true;
-			}
-			double best = s.pos.distanceToSqr(next);
-			for (LivingEntity e : HeroTargets.harmable(s.level, owner, new AABB(s.pos, next).inflate(s.size + 0.5))) {
-				if (e == owner || !e.isAlive()) {
-					continue;
-				}
-				Optional<Vec3> at = e.getBoundingBox().inflate(s.size).clip(s.pos, next);
-				if (at.isPresent() && s.pos.distanceToSqr(at.get()) <= best) {
-					best = s.pos.distanceToSqr(at.get());
-					direct = e;
-					next = at.get();
-					boom = true;
-				}
-			}
-			s.pos = next;
-			if (boom) {
-				burst(owner, s, direct);
-				remove(s);
-			} else if (s.age >= s.life) {
-				fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT_END, owner.getId(), s.pos, Vec3.ZERO, s.size * 0.6f, kiColor(form(owner)), s.id);
-				remove(s);
-			}
-		}
-	}
-
-	private static void remove(Shot s) {
-		synchronized (SHOTS) {
-			SHOTS.remove(s);
-		}
-	}
-
-	private static void burst(ServerPlayer owner, Shot s, LivingEntity direct) {
-		int rgb = kiColor(form(owner));
-		fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT_END, owner.getId(), s.pos, Vec3.ZERO, s.rain ? 1.4f : 1.0f, rgb, s.id);
-		soundAt(s.level, s.pos, SaiyanKitSounds.BLAST, s.rain ? 0.26f : 0.3f, (s.rain ? 1.15f : 1.0f) + owner.getRandom().nextFloat() * 0.15f);
-		if (s.rain) {
-			for (LivingEntity e : around(owner, s.pos, SaiyanKitConfig.RAIN_SPLASH)) {
-				strike(owner, e, s.pos, SaiyanKitConfig.RAIN_DAMAGE, 0.2, 0.05);
-			}
-			return;
-		}
-		if (direct != null) {
-			strike(owner, direct, s.pos.subtract(s.vel), SaiyanKitConfig.BLAST_DAMAGE, 0.25, 0.0);
-		}
-		for (LivingEntity e : around(owner, s.pos, SaiyanKitConfig.BLAST_SPLASH_RADIUS)) {
-			if (e != direct) {
-				strike(owner, e, s.pos, SaiyanKitConfig.BLAST_SPLASH_DAMAGE, 0.15, 0.0);
-			}
-		}
 	}
 }

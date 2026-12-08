@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public record SpiritBombFxPayload(int kind, int id, Vec3 pos, Vec3 vel, float radius, float charge) implements CustomPacketPayload {
 	public static final int FLY = 0, IMPACT = 1, FIZZLE = 2;
+	/** v0.18.2: a mote of light rises from {@code pos} to the bomb at {@code vel}. */
+	public static final int GATHER = 3;
 
 	public static final CustomPacketPayload.Type<SpiritBombFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "saiyan_spirit_bomb_fx"));

@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 
 import net.minecraft.ChatFormatting;
@@ -15,10 +16,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 Saiyan revamp: the Saiyan's flight. <b>Double-tap jump</b> in the air, built like the Kryptonian's: vanilla
+ * The Saiyan's flight: <b>Shift+V</b> anywhere, or <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
  * {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement itself the client's shared directional
- * flight (W along the look, Sprint faster, a dead hover with no input; Super Saiyan 20% faster). It costs 0.5 Ki a second (and
- * no Ki comes back while airborne) and ends at 0 Ki, on landing, or on another double-tap. The dash is the kit's (X).
+ * flight (W along the look, Sprint faster, a dead hover with no input). It costs 1 Ki a second and ends at 0 Ki, on landing, or
+ * when toggled again.
  */
 public final class SaiyanFlight {
 	public static final String FLIGHT = "flight";
@@ -39,10 +40,6 @@ public final class SaiyanFlight {
 		LAST_POS.remove(id);
 	}
 
-	static boolean fallSafe(ServerPlayer player) {
-		return isFlying(player);
-	}
-
 	static boolean isFlying(ServerPlayer player) {
 		return Saiyan.isFlying(player);
 	}
@@ -55,7 +52,7 @@ public final class SaiyanFlight {
 			Saiyan.startCooldown(player, FLIGHT, SaiyanConfig.FLIGHT_TOGGLE_COOLDOWN);
 			return;
 		}
-		if (!SaiyanAbilityManager.canAct(player) || player.isPassenger() || player.isFallFlying()) {
+		if (!SaiyanAbilityManager.canAct(player) || Saiyan.charging(player) || Saiyan.form(player).ape() || player.isPassenger() || player.isFallFlying()) {
 			return;
 		}
 		if (Saiyan.cooldownRemaining(player, FLIGHT) > 0) {
@@ -76,6 +73,9 @@ public final class SaiyanFlight {
 		STARTED.put(player.getUUID(), player.level().getGameTime());
 		grantAbilities(player);
 		player.resetFallDistance();
+		if (player.onGround()) {
+			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.6, player.getDeltaMovement().z)); // Shift+V from standing
+		}
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
 		level.sendParticles(Saiyan.dust(Saiyan.form(player).auraColor, 1.6f), c.x, c.y + 0.5, c.z, 14, 0.4, 0.3, 0.4, 0.0);

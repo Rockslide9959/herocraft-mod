@@ -6,20 +6,18 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanConfig;
+import com.projecthero.mod.saiyan.SaiyanForm;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-/**
- * v0.17.3 Saiyan revamp (user: "food saturation lasts 30% longer"): all the food exhaustion a Saiyan takes is divided by 1.3, so
- * his saturation (and then his hunger) lasts 30% longer.
- */
+/** v0.18.2: a Saiyan's hunger drains 25% faster, except in Full Power Super Saiyan. */
 @Mixin(Player.class)
 public abstract class SaiyanHungerMixin {
 	@ModifyVariable(method = "causeFoodExhaustion", at = @At("HEAD"), argsOnly = true)
-	private float projecthero$saiyanSaturationLonger(float exhaustion) {
-		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Saiyan.hasPower(sp)) {
-			return exhaustion / SaiyanConfig.SATURATION_STRETCH;
+	private float projecthero$saiyanHunger(float exhaustion) {
+		if (exhaustion > 0f && (Object) this instanceof ServerPlayer sp && Saiyan.hasPower(sp) && Saiyan.form(sp) != SaiyanForm.SSJ_FULL) {
+			return exhaustion * SaiyanConfig.HUNGER_MULT;
 		}
 		return exhaustion;
 	}

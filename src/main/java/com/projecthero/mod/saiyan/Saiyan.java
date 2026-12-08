@@ -1,49 +1,60 @@
 package com.projecthero.mod.saiyan;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.hero.power.PowerToggles;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.squad.Squads;
 import com.projecthero.mod.titanshifter.TitanCombat;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Vector3f;
 
 /**
- * v0.17.3 Saiyan revamp: the single server-side API of the Saiyan core. Nothing else changes {@link SaiyanState}. The numbers
- * are all in {@link SaiyanConfig}; the moves are {@link SaiyanKit}'s (routed by {@link SaiyanAbilityManager}).
+ * The single server-side API of the Saiyan core (v0.18.2: the forms rebuild). The numbers are in {@link SaiyanConfig} and
+ * {@link SaiyanForm}; stepping between forms is {@link SaiyanForms}, the moon and tail {@link SaiyanMoon}, the moves
+ * {@link SaiyanKit} (routed by {@link SaiyanAbilityManager}).
  *
  * <ul>
- *   <li><b>Passives</b>: 40 max health, faster, +7 melee, faster swings, knockback resistance, a 2-block jump, Regeneration I,
- *   saturation that lasts 30% longer ({@code mixin.SaiyanHungerMixin}).</li>
- *   <li><b>Ki</b> (0..100) pays for every move: {@link #ki}, {@link #spendKi}, {@link #addKi}. +1 a second; V charges it.</li>
- *   <li><b>Rage</b> (0..100) fills in a fight; at 100, H is <b>Super Saiyan</b> for exactly 3 minutes, then a 60 s lockout.</li>
- *   <li><b>Kaioken</b>: Shift + hold V for 3 s. A big boost that eats health, never below 2 HP.</li>
- *   <li><b>Zenkai Boost</b>: 10 s below 3 hearts heals and makes him 50% stronger for a minute.</li>
- *   <li><b>A stronger enemy</b> (1.5x his max health, or a boss) toughens him while they trade blows.</li>
+ *   <li><b>The body</b>: 40 max health, faster, knockback resistance, a 2-block jump, Regeneration I, no fall damage under 20
+ *   blocks, hunger 25% faster.</li>
+ *   <li><b>Ki</b> (200, up to 300 with Zenkai): +2 a second in Base and Full Power Super Saiyan; V charges it; every other form
+ *   drains it, and at 0 the Saiyan drops to Base, Exhausted.</li>
+ *   <li><b>Power %</b> ({@link #powered}): the only thing that scales a move's damage, inside that move's fixed range.</li>
+ *   <li><b>Battle Hunger</b>: melee hits give Ki. <b>Zenkai</b>: surviving a near death raises max Ki for good.</li>
  * </ul>
- * {@link #damageMult} is applied to every hit he deals by {@link SaiyanDamage} -- the kit's moves need not multiply themselves.
  */
 public final class Saiyan {
 	public static final String KEY = "saiyan";
+	/** Progress: bonus max Ki, and when the next one can come. */
+	public static final String ZENKAI = "zen", ZENKAI_AT = "zen_at";
 
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("saiyan_health");
 	private static final ResourceLocation SPEED_ID = PowerToggles.id("saiyan_speed");
@@ -52,47 +63,42 @@ public final class Saiyan {
 	private static final ResourceLocation KNOCKBACK_ID = PowerToggles.id("saiyan_knockback");
 	private static final ResourceLocation JUMP_ID = PowerToggles.id("saiyan_jump");
 	private static final ResourceLocation SAFE_FALL_ID = PowerToggles.id("saiyan_safe_fall");
-	private static final ResourceLocation SSJ_SPEED_ID = PowerToggles.id("saiyan_ssj_speed");
-	private static final ResourceLocation SSJ_ARMOR_ID = PowerToggles.id("saiyan_ssj_armor");
-	private static final ResourceLocation KAIOKEN_SPEED_ID = PowerToggles.id("saiyan_kaioken_speed");
-	private static final ResourceLocation KAIOKEN_ATTACK_SPEED_ID = PowerToggles.id("saiyan_kaioken_attack_speed");
-	private static final ResourceLocation CHARGE_ID = PowerToggles.id("saiyan_charge");
+	private static final ResourceLocation FORM_SPEED_ID = PowerToggles.id("saiyan_form_speed");
+	private static final ResourceLocation FORM_ARMOR_ID = PowerToggles.id("saiyan_form_armor");
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();
-	/** Ticks spent below 3 hearts in a row (Zenkai). */
-	private static final Map<UUID, Integer> LOW_HEALTH_TICKS = new ConcurrentHashMap<>();
-	/** Last time he hit or was hit (the Rage decay waits). */
+	/** The last blow either way; the last one taken from a creature; the last either way with a boss. */
 	private static final Map<UUID, Long> LAST_COMBAT = new ConcurrentHashMap<>();
-	/** Last landed hit that gave Rage (one every {@link SaiyanConfig#RAGE_HIT_GAP} ticks). */
-	private static final Map<UUID, Long> LAST_RAGE_HIT = new ConcurrentHashMap<>();
-	/** The melee streak: {count, time of the last hit}. */
-	private static final Map<UUID, long[]> STREAK = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_WOUND = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_BOSS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_WITHER_HIT = new ConcurrentHashMap<>();
+	/** Dropped below 10% health in this fight. */
+	private static final Map<UUID, Boolean> NEAR_DEATH = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_HUNGER = new ConcurrentHashMap<>();
+	/** The Ki last sent to the clients. */
+	private static final Map<UUID, Float> SENT_KI = new ConcurrentHashMap<>();
+	private static final List<Map<UUID, ?>> SESSION = List.of(LAST_MESSAGE, LAST_TICK, LAST_COMBAT, LAST_WOUND, LAST_BOSS, LAST_WITHER_HIT, NEAR_DEATH,
+			LAST_HUNGER, SENT_KI);
 
 	private Saiyan() {
 	}
 
 	public static void clearSessionState() {
-		LAST_MESSAGE.clear();
-		LAST_TICK.clear();
-		LOW_HEALTH_TICKS.clear();
-		LAST_COMBAT.clear();
-		LAST_RAGE_HIT.clear();
-		STREAK.clear();
+		SESSION.forEach(Map::clear);
 		SaiyanFlight.clearSessionState();
+		SaiyanForms.clearSessionState();
+		SaiyanMoon.clearSessionState();
 		SaiyanUltraInstinct.clearSessionState();
 		SaiyanAbilityManager.clearSessionState();
 		SaiyanKit.clearSessionState();
 	}
 
 	static void forget(UUID id) {
-		LAST_MESSAGE.remove(id);
-		LAST_TICK.remove(id);
-		LOW_HEALTH_TICKS.remove(id);
-		LAST_COMBAT.remove(id);
-		LAST_RAGE_HIT.remove(id);
-		STREAK.remove(id);
+		SESSION.forEach(m -> m.remove(id));
 		SaiyanFlight.forget(id);
+		SaiyanForms.forget(id);
+		SaiyanMoon.forget(id);
 		SaiyanUltraInstinct.forget(id);
 		SaiyanAbilityManager.forget(id);
 	}
@@ -120,42 +126,31 @@ public final class Saiyan {
 		return player.level().getGameTime();
 	}
 
-	/** Super Saiyan is on. Client-safe. */
-	public static boolean ssj(Player player) {
-		SaiyanState s = peek(player);
-		return s != null && s.hasPower && s.ssj;
-	}
-
-	/** Base, Super Saiyan or (v0.17.3, secret) Ultra Instinct (the aura and tail). Client-safe. */
+	/** {@link SaiyanForm#BASE} without the power. Client-safe, like every read here. */
 	public static SaiyanForm form(Player player) {
-		return !ssj(player) ? SaiyanForm.BASE : SaiyanUltraInstinct.active(player) ? SaiyanForm.ULTRA : SaiyanForm.SSJ;
+		SaiyanState s = peek(player);
+		return s == null || !s.hasPower ? SaiyanForm.BASE : s.form;
 	}
 
-	/** v0.18.2: his tail is on (Great Ape and Super Saiyan 4 need it). Client-safe. */
+	/** Any form that isn't Base. */
+	public static boolean transformed(Player player) {
+		return form(player) != SaiyanForm.BASE;
+	}
+
+	/** Great Ape and Super Saiyan 4 need it. */
 	public static boolean hasTail(Player player) {
-		return hasPower(player);
+		SaiyanState s = peek(player);
+		return s != null && s.hasPower && !s.has(SaiyanMoon.TAIL);
 	}
 
-	/** v0.18.2: the form's Power, 0..1. Client-safe. */
+	/** The form's Power, 0..1. */
 	public static float power(Player player) {
 		return form(player).power;
 	}
 
-	/** v0.18.2: a move's value at the form's Power %: {@code at0} in Base, {@code at100} in Mastered Ultra Instinct. */
+	/** A move's value at the form's Power %: {@code at0} in Base, {@code at100} in Mastered Ultra Instinct. */
 	public static float powered(Player player, float at0, float at100) {
 		return at0 + (at100 - at0) * power(player);
-	}
-
-	/** Ticks of Super Saiyan left (0 when not transformed). Client-safe. */
-	public static int ssjTicksLeft(Player player) {
-		SaiyanState s = peek(player);
-		return s == null || !s.hasPower || !s.ssj ? 0 : (int) Math.max(0L, s.ssjUntil - now(player));
-	}
-
-	/** Ticks of the post-Super-Saiyan lockout left. Client-safe. */
-	public static int lockoutTicksLeft(Player player) {
-		SaiyanState s = peek(player);
-		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, s.ssjLockUntil - now(player));
 	}
 
 	public static float ki(Player player) {
@@ -163,16 +158,13 @@ public final class Saiyan {
 		return s == null ? 0f : s.ki;
 	}
 
+	/** 200, plus what Zenkai has earned. */
 	public static float kiMax(Player player) {
-		return SaiyanConfig.KI_MAX;
-	}
-
-	public static float rage(Player player) {
 		SaiyanState s = peek(player);
-		return s == null ? 0f : s.rage;
+		return SaiyanConfig.KI_MAX + (s == null ? 0L : s.get(ZENKAI));
 	}
 
-	/** V is charging Ki (the charge aura). Client-safe. */
+	/** V is charging Ki (the charge aura). */
 	public static boolean charging(Player player) {
 		SaiyanState s = peek(player);
 		return s != null && s.hasPower && s.charging;
@@ -183,41 +175,12 @@ public final class Saiyan {
 		return s != null && s.hasPower && s.flying;
 	}
 
+	/** Any Kaioken is burning: I, II, III or Blue's. */
 	public static boolean kaioken(Player player) {
-		SaiyanState s = peek(player);
-		return s != null && s.hasPower && s.kaioken();
+		return form(player).kaioken();
 	}
 
-	/** 0..1 of the Shift+hold V wind-up (0 when not held). Client-safe. */
-	public static float kaiokenWindup(Player player) {
-		SaiyanState s = peek(player);
-		if (s == null || !s.hasPower || s.kaiokenHoldAt <= 0L) {
-			return 0f;
-		}
-		return Math.min(1f, Math.max(0f, (now(player) - s.kaiokenHoldAt) / (float) SaiyanConfig.KAIOKEN_WINDUP));
-	}
-
-	public static int kaiokenCooldown(Player player) {
-		SaiyanState s = peek(player);
-		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, s.kaiokenReadyAt - now(player));
-	}
-
-	public static boolean zenkai(Player player) {
-		SaiyanState s = peek(player);
-		return s != null && s.hasPower && s.zenkaiUntil > now(player);
-	}
-
-	public static int zenkaiTicksLeft(Player player) {
-		SaiyanState s = peek(player);
-		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, s.zenkaiUntil - now(player));
-	}
-
-	public static int zenkaiCooldown(Player player) {
-		SaiyanState s = peek(player);
-		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, s.zenkaiReadyAt - now(player));
-	}
-
-	/** Fighting a significantly stronger enemy right now. Client-safe. */
+	/** Fighting a significantly stronger enemy right now. */
 	public static boolean strongFoe(Player player) {
 		SaiyanState s = peek(player);
 		return s != null && s.hasPower && s.strongFoeUntil > now(player);
@@ -232,89 +195,77 @@ public final class Saiyan {
 		if (s == null || !s.hasPower || s.formSince <= 0L) {
 			return Integer.MAX_VALUE;
 		}
-		long d = now(player) - s.formSince;
-		return d < 0 ? 0 : (int) Math.min(Integer.MAX_VALUE, d);
+		return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, now(player) - s.formSince));
 	}
 
-	/**
-	 * Everything that multiplies the damage he deals right now, added up: Super Saiyan +35%, Kaioken +40%, Zenkai +50%, and
-	 * (melee only) a stronger enemy +10%. 1.0 with none. Client-safe.
-	 */
-	public static float damageMult(Player player, boolean melee) {
+	/** Ki a second the charge gives right now: 5, 10, then 15 the longer V is held. */
+	public static float chargeRate(Player player) {
 		SaiyanState s = peek(player);
-		if (s == null || !s.hasPower) {
-			return 1f;
-		}
-		long now = now(player);
-		float m = 1f;
-		if (s.ssj) {
-			m += SaiyanConfig.SSJ_DAMAGE;
-		}
-		if (s.kaioken()) {
-			m += SaiyanConfig.KAIOKEN_DAMAGE;
-		}
-		if (s.zenkaiUntil > now) {
-			m += SaiyanConfig.ZENKAI_DAMAGE;
-		}
-		if (melee && s.strongFoeUntil > now) {
-			m += SaiyanConfig.STRONG_MELEE;
-		}
-		m += SaiyanUltraInstinct.damageBonus(player); // v0.17.3 Ultra Instinct +25%, a counter +50% more
-		return m;
-	}
-
-	/** Share of every incoming hit taken away (a stronger enemy: 10%). */
-	public static float damageResist(Player player) {
-		return strongFoe(player) ? SaiyanConfig.STRONG_RESIST : 0f;
-	}
-
-	/** Ki regained per tick right now (not charging): 1/s, x2 in Super Saiyan, +10% against a stronger enemy, none in flight. */
-	public static float kiRegenPerTick(Player player) {
-		SaiyanState s = peek(player);
-		if (s == null || !s.hasPower || s.flying || SaiyanUltraInstinct.active(player)) {
+		if (s == null || !s.charging) {
 			return 0f;
 		}
-		float r = SaiyanConfig.KI_REGEN_PER_TICK;
-		if (s.ssj) {
-			r *= SaiyanConfig.SSJ_KI_REGEN_MULT;
-		}
-		if (s.strongFoeUntil > now(player)) {
-			r *= 1f + SaiyanConfig.STRONG_KI_REGEN;
-		}
-		return r;
+		int step = (int) Math.max(0L, (now(player) - s.chargeSince) / SaiyanConfig.CHARGE_STEP);
+		return SaiyanConfig.CHARGE_RATE[Math.min(SaiyanConfig.CHARGE_RATE.length - 1, step)];
 	}
 
-	/** Flight speed multiplier (Super Saiyan flies 20% faster). Client-safe. */
+	/** Ki a second that comes back on its own: Base and Full Power Super Saiyan only, halved while Exhausted. */
+	public static float kiRegen(Player player) {
+		SaiyanForm f = form(player);
+		if (!hasPower(player) || charging(player) || f != SaiyanForm.BASE && f != SaiyanForm.SSJ_FULL) {
+			return 0f;
+		}
+		return SaiyanForms.exhaustedTicks(player) > 0 ? SaiyanConfig.KI_REGEN * 0.5f : SaiyanConfig.KI_REGEN;
+	}
+
+	/** Ki a second the form and the flight take. */
+	public static float kiDrain(Player player) {
+		return player.getAbilities().instabuild ? 0f : form(player).drain + (isFlying(player) ? SaiyanConfig.KI_FLIGHT : 0f);
+	}
+
+	/** Extra walking and flying speed of the form (Kaioken). */
+	private static double formSpeed(SaiyanForm f) {
+		int k = f == SaiyanForm.SSB_KAIOKEN ? 3 : f.kaiokenLevel();
+		return k == 0 ? 0.0 : SaiyanConfig.KAIOKEN_SPEED[k - 1];
+	}
+
 	public static double flightSpeedMult(Player player) {
-		return !ssj(player) ? 1.0 : 1.0 + SaiyanConfig.SSJ_SPEED + (SaiyanUltraInstinct.active(player) ? SaiyanUltraInstinct.SPEED : 0.0);
+		SaiyanForm f = form(player);
+		return f == SaiyanForm.SSJ3 ? SaiyanConfig.SSJ3_FLIGHT : 1.0 + formSpeed(f);
 	}
 
 	public static int cooldownRemaining(Player player, String id) {
 		SaiyanState s = peek(player);
-		if (s == null) {
-			return 0;
-		}
-		Long ready = s.abilityReadyAt.get(id);
+		Long ready = s == null ? null : s.abilityReadyAt.get(id);
 		return ready == null ? 0 : (int) Math.max(0L, ready - now(player));
 	}
 
-	static void startCooldown(ServerPlayer player, String id, int ticks) {
+	/** Starts a cooldown exactly as given (the kit shortens its own for the form first). */
+	public static void startCooldown(ServerPlayer player, String id, int ticks) {
+		long now = now(player);
 		SaiyanState n = state(player).copy();
-		n.abilityReadyAt.put(id, now(player) + ticks);
+		n.abilityReadyAt.values().removeIf(t -> t <= now); // the map is sent with the bar: only what still runs
+		if (ticks > 0) {
+			n.abilityReadyAt.put(id, now + ticks);
+		}
 		save(player, n);
 	}
 
 	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
+		say(player, Component.translatable(key, args).withStyle(colour));
+	}
+
+	/** On the action bar, at most one every half second. */
+	static void say(ServerPlayer player, Component text) {
 		long now = now(player);
 		Long last = LAST_MESSAGE.get(player.getUUID());
 		if (last != null && now - last < 10 && now >= last) {
 			return;
 		}
 		LAST_MESSAGE.put(player.getUUID(), now);
-		player.displayClientMessage(Component.translatable(key, args).withStyle(colour), true);
+		player.displayClientMessage(text, true);
 	}
 
-	// ---------------------------------------------------------------- Ki (the kit's API)
+	// ---------------------------------------------------------------- Ki
 
 	/** Spends Ki if there is enough. False (and nothing spent, "Not enough Ki" shown) if not. Creative never pays. */
 	public static boolean spendKi(ServerPlayer player, float amount) {
@@ -329,372 +280,224 @@ public final class Saiyan {
 			say(player, "message.projecthero.saiyan.no_ki", ChatFormatting.GRAY);
 			return false;
 		}
-		SaiyanState n = s.copy();
-		n.ki = Math.max(0f, s.ki - amount);
-		save(player, n);
+		setKi(player, s.ki - amount);
 		return true;
 	}
 
-	/** Adds (or with a negative amount, takes) Ki, clamped to 0..100. */
-	public static void addKi(ServerPlayer player, float amount) {
+	/** Takes Ki a little at a time, quietly (a charging Kamehameha). Never the last of it, so a move can't exhaust its own user. */
+	public static boolean drawKi(ServerPlayer player, float amount) {
 		SaiyanState s = state(player);
-		if (!s.hasPower) {
-			return;
+		if (player.getAbilities().instabuild) {
+			return true;
 		}
-		setKi(player, s.ki + amount);
+		if (s.ki < amount + 0.5f) {
+			return false;
+		}
+		s.ki -= amount; // in place: re-sent every few ticks
+		return true;
 	}
 
+	public static void addKi(ServerPlayer player, float amount) {
+		if (hasPower(player)) {
+			setKi(player, state(player).ki + amount);
+		}
+	}
+
+	/** Clamped to 0..max. */
 	public static void setKi(ServerPlayer player, float value) {
 		SaiyanState n = state(player).copy();
-		n.ki = Math.max(0f, Math.min(SaiyanConfig.KI_MAX, value));
+		n.ki = Math.max(0f, Math.min(kiMax(player), value));
 		save(player, n);
+		SENT_KI.put(player.getUUID(), n.ki);
 	}
 
-	public static void setRage(ServerPlayer player, float value) {
+	/** Zenkai's bonus to max Ki, 0..100. */
+	public static void setZenkai(ServerPlayer player, int bonus) {
 		SaiyanState n = state(player).copy();
-		n.rage = Math.max(0f, Math.min(SaiyanConfig.RAGE_MAX, value));
+		n.progress.put(ZENKAI, (long) Math.max(0, Math.min(SaiyanConfig.ZENKAI_MAX, bonus)));
 		save(player, n);
+		setKi(player, n.ki);
 	}
 
-	/** Rage from a fight (x1.5 below half health; none while in Super Saiyan). */
-	static void addRage(ServerPlayer player, float amount) {
-		SaiyanState s = state(player);
-		if (!s.hasPower || s.ssj || amount <= 0f) {
-			return;
-		}
-		if (player.getHealth() < player.getMaxHealth() * 0.5f) {
-			amount *= SaiyanConfig.RAGE_LOW_HEALTH_MULT;
-		}
-		boolean wasFull = s.rage >= SaiyanConfig.RAGE_MAX;
-		setRage(player, s.rage + amount);
-		if (!wasFull && state(player).rage >= SaiyanConfig.RAGE_MAX) {
-			player.displayClientMessage(Component.translatable("message.projecthero.saiyan.rage_full").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
-		}
-	}
-
-	/** V: charge Ki on / off ({@link SaiyanAbilityManager}: a tap or a hold). */
+	/** V held: charge Ki. Nothing else can be done meanwhile but change form. */
 	public static void setCharging(ServerPlayer player, boolean on) {
 		SaiyanState s = state(player);
-		if (!s.hasPower || s.charging == on) {
-			return;
-		}
-		if (on && (!player.isAlive() || player.isSpectator())) {
+		if (s.charging == on || on && (!SaiyanAbilityManager.canAct(player) || s.form.ape())) {
 			return;
 		}
 		SaiyanState n = s.copy();
 		n.charging = on;
+		n.chargeSince = on ? now(player) : 0L;
 		save(player, n);
-		reconcile(player);
 		if (on) {
+			SaiyanKit.cancel(player); // a volley still going
 			// the power-up swell; the loop that follows is the client's (SaiyanLoopSounds)
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SaiyanSounds.KI_CHARGE_START, SoundSource.PLAYERS, 0.7f, 1.0f);
 		}
 	}
 
-	// ---------------------------------------------------------------- the fight hooks (SaiyanDamage)
+	// ---------------------------------------------------------------- the fight hooks
 
-	/** He lost {@code amount} health to {@code attacker} (null for none). */
-	static void onHurt(ServerPlayer player, LivingEntity attacker, float amount) {
-		if (!hasPower(player) || amount <= 0f) {
+	/** Took damage from {@code attacker} (null for none), and lived. */
+	static void onHurt(ServerPlayer player, LivingEntity attacker) {
+		if (attacker == null || attacker == player) {
 			return;
 		}
-		LAST_COMBAT.put(player.getUUID(), now(player));
-		if (attacker != null && attacker != player) {
-			noteFoe(player, attacker);
-		}
-		addRage(player, amount * SaiyanConfig.RAGE_PER_HP_LOST);
+		LAST_WOUND.put(player.getUUID(), now(player));
+		noteFoe(player, attacker);
 		SaiyanUltraInstinct.onHurt(player);
 	}
 
-	/** He landed a hit on {@code target} ({@code melee}: a punch, not a Ki move). */
-	static void onHitLanded(ServerPlayer player, LivingEntity target, boolean melee) {
-		if (!hasPower(player) || target == player) {
+	/** Landed a hit on {@code target} that it survived. */
+	static void onHitLanded(ServerPlayer player, LivingEntity target) {
+		noteFoe(player, target);
+		if (target instanceof WitherBoss && form(player).firstSuper()) {
+			LAST_WITHER_HIT.put(player.getUUID(), now(player));
+		}
+	}
+
+	/** Battle Hunger: a melee hit gives 2 Ki, a combo finisher 4. Transformed, at most once every 2 s. */
+	public static void battleHunger(ServerPlayer player, boolean finisher) {
+		SaiyanForm f = form(player);
+		if (f.ape()) {
 			return;
 		}
-		long now = now(player);
-		UUID id = player.getUUID();
-		LAST_COMBAT.put(id, now);
-		noteFoe(player, target);
-		Long last = LAST_RAGE_HIT.get(id);
-		if (last == null || now - last >= SaiyanConfig.RAGE_HIT_GAP || now < last) {
-			LAST_RAGE_HIT.put(id, now);
-			addRage(player, SaiyanConfig.RAGE_PER_HIT);
-		}
-		if (melee) {
-			long[] st = STREAK.computeIfAbsent(id, k -> new long[] { 0L, 0L });
-			if (st[0] > 0 && (now - st[1] > SaiyanConfig.STREAK_GAP || now < st[1])) {
-				st[0] = 0;
+		if (f != SaiyanForm.BASE) {
+			long now = now(player);
+			Long last = LAST_HUNGER.get(player.getUUID());
+			if (last != null && now >= last && now - last < SaiyanConfig.HUNGER_FORM_GAP) {
+				return;
 			}
-			st[0]++;
-			st[1] = now;
-			if (st[0] >= SaiyanConfig.STREAK_HITS) {
-				st[0] = 0;
-				addKi(player, SaiyanConfig.STREAK_KI);
-			}
+			LAST_HUNGER.put(player.getUUID(), now);
 		}
+		addKi(player, finisher ? SaiyanConfig.HUNGER_FINISH_KI : SaiyanConfig.HUNGER_KI);
 	}
 
-	/** Melee hits in the current streak (0..2). */
-	public static int streak(ServerPlayer player) {
-		long[] st = STREAK.get(player.getUUID());
-		return st == null ? 0 : (int) st[0];
-	}
-
-	/** A significantly stronger enemy: a boss, or at least 1.5x his max health. */
+	/** A significantly stronger enemy: a boss, or at least 1.5x the Saiyan's max health. */
 	public static boolean isStronger(Player player, LivingEntity foe) {
 		return foe != null && foe != player && foe.isAlive()
 				&& (TitanCombat.isBoss(foe) || foe.getMaxHealth() >= player.getMaxHealth() * SaiyanConfig.STRONG_HEALTH_RATIO);
 	}
 
 	private static void noteFoe(ServerPlayer player, LivingEntity foe) {
-		if (!isStronger(player, foe)) {
-			return;
+		long now = now(player);
+		LAST_COMBAT.put(player.getUUID(), now);
+		if (TitanCombat.isBoss(foe)) {
+			LAST_BOSS.put(player.getUUID(), now);
 		}
 		SaiyanState s = state(player);
-		boolean was = s.strongFoeUntil > now(player);
-		SaiyanState n = s.copy();
-		n.strongFoeUntil = now(player) + SaiyanConfig.STRONG_WINDOW;
-		save(player, n);
-		if (!was) {
-			player.displayClientMessage(Component.translatable("message.projecthero.saiyan.strong_foe").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+		// only the Ultra Instinct trial reads it: no need to re-send it on every blow
+		if (isStronger(player, foe) && s.strongFoeUntil < now + SaiyanConfig.STRONG_WINDOW - 20) {
+			SaiyanState n = s.copy();
+			n.strongFoeUntil = now + SaiyanConfig.STRONG_WINDOW;
+			save(player, n);
+		}
+	}
+
+	private static boolean within(Map<UUID, Long> map, Player player, int ticks) {
+		Long at = map.get(player.getUUID());
+		long now = now(player);
+		return at != null && now >= at && now - at <= ticks;
+	}
+
+	/** Something died: a pet's or ally's death can awaken Super Saiyan, the Wither's unlocks Super Saiyan 2. */
+	static void onDeath(LivingEntity dead, DamageSource source) {
+		if (!(dead.level() instanceof ServerLevel level)) {
+			return;
+		}
+		boolean wither = dead instanceof WitherBoss;
+		UUID owner = wither ? null : HeroTargets.petOwnerOf(dead);
+		if (!wither && owner == null && !(dead instanceof Player)) {
+			return;
+		}
+		for (ServerPlayer p : List.copyOf(level.players())) {
+			if (p == dead || !p.isAlive() || p.isSpectator() || !hasPower(p)) {
+				continue;
+			}
+			boolean killer = source.getEntity() == p;
+			if (wither) {
+				if (form(p).firstSuper() && (killer || within(LAST_WITHER_HIT, p, SaiyanConfig.COMBAT_OVER))
+						&& p.distanceTo(dead) <= SaiyanConfig.WITHER_RANGE) {
+					SaiyanForms.unlock(p, SaiyanForms.SSJ2, SaiyanForm.SSJ2);
+				}
+			} else if (!killer && p.distanceTo(dead) <= SaiyanConfig.SSJ_LOSS_RANGE
+					&& (p.getUUID().equals(owner) || dead instanceof Player && Squads.areAllies(p, dead))) {
+				SaiyanForms.awaken(p);
+			}
 		}
 	}
 
 	// ---------------------------------------------------------------- the power
 
-	/** The serum, a random roll or the command. False if the player already holds it (or someone else does). */
+	/** Saiyan Blood, a random roll or the command. False if the player already holds it (or someone else does). */
 	public static boolean grant(ServerPlayer player) {
-		SaiyanState old = state(player);
-		if (old.hasPower) {
-			return false;
-		}
-		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
+		if (hasPower(player) || com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
 			return false;
 		}
 		HeroTiers.claimPrimary(player, KEY);
-		SaiyanState s = new SaiyanState();
+		SaiyanState s = state(player).copy(); // what was earned before comes back
 		s.hasPower = true;
-		s.ki = SaiyanConfig.KI_MAX;
+		s.form = SaiyanForm.BASE;
 		s.formSince = now(player);
 		save(player, s);
+		setKi(player, kiMax(player));
 		reconcile(player);
 		player.setHealth(player.getMaxHealth());
-		ServerLevel level = (ServerLevel) player.level();
+		ServerLevel level = player.serverLevel();
 		Vec3 c = player.position().add(0, 1.0, 0);
 		level.playSound(null, c.x, c.y, c.z, SaiyanSounds.TRANSFORM_BURST, SoundSource.PLAYERS, 0.8f, 1.1f);
 		level.sendParticles(dust(SaiyanForm.SSJ.auraColor, 2.0f), c.x, c.y, c.z, 30, 0.5, 0.9, 0.5, 0.0);
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+		player.connection.send(new ClientboundSetTitleTextPacket(
 				Component.translatable("message.projecthero.saiyan.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+		player.connection.send(new ClientboundSetSubtitleTextPacket(
 				Component.translatable("message.projecthero.saiyan.subtitle").withStyle(ChatFormatting.YELLOW)));
 		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.acquired").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
 		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.acquired_hint").withStyle(ChatFormatting.GRAY), false);
 		return true;
 	}
 
+	/** The power goes; unlocks, mastery and Zenkai are kept for if it ever comes back. */
 	public static void revoke(ServerPlayer player) {
-		SaiyanFlight.stop(player);
-		save(player, new SaiyanState());
+		clearTransient(player);
+		SaiyanState n = new SaiyanState();
+		n.progress.putAll(state(player).progress);
+		n.progress.remove(SaiyanForms.EXHAUSTED);
+		save(player, n);
 		reconcile(player);
 		forget(player.getUUID());
 	}
 
-	/** Death, a new world, leaving: the charge, the wind-up and the flight end. */
+	/** Death, a new world, leaving: the charge, the running move, the flight and an ape end. Other forms stay. */
 	public static void clearTransient(ServerPlayer player) {
-		SaiyanState s = peek(player);
-		if (s == null || !s.hasPower) {
+		if (!hasPower(player)) {
 			return;
 		}
-		if (s.charging || s.kaiokenHoldAt > 0L) {
-			SaiyanState n = s.copy();
-			n.charging = false;
-			n.kaiokenHoldAt = 0L;
-			save(player, n);
-		}
+		setCharging(player, false);
+		SaiyanKit.cancel(player);
+		SaiyanMoon.end(player, true, false);
 		SaiyanFlight.stop(player);
 		reconcile(player);
 	}
 
 	public static void onPlayerJoin(ServerPlayer player) {
-		if (hasPower(player)) {
-			clearTransient(player);
-		}
+		clearTransient(player);
 	}
 
-	/** A death ends Super Saiyan (no lockout) and Kaioken, and empties Rage; the bar comes back full. Cooldowns stay. */
+	/** A new body: Base, a full bar, not Exhausted. Cooldowns and progress stay. */
 	public static void onPlayerRespawn(ServerPlayer player) {
 		if (!hasPower(player)) {
 			return;
 		}
-		SaiyanUltraInstinct.onRespawn(player);
 		SaiyanState n = state(player).copy();
-		n.ssj = false;
-		n.ssjUntil = 0L;
-		n.rage = 0f;
+		n.form = SaiyanForm.BASE;
 		n.charging = false;
 		n.flying = false;
-		n.kaiokenSince = 0L;
-		n.kaiokenHoldAt = 0L;
-		n.zenkaiUntil = 0L;
 		n.strongFoeUntil = 0L;
-		n.ki = SaiyanConfig.KI_MAX;
+		n.progress.remove(SaiyanForms.EXHAUSTED);
 		save(player, n);
-		LOW_HEALTH_TICKS.remove(player.getUUID());
+		forget(player.getUUID());
+		setKi(player, kiMax(player));
 		reconcile(player);
-	}
-
-	// ---------------------------------------------------------------- Super Saiyan
-
-	/** Why H can't transform right now (null = it may). */
-	public static String transformRefusal(ServerPlayer player) {
-		SaiyanState s = state(player);
-		if (!s.hasPower || !player.isAlive() || player.isSpectator()) {
-			return "message.projecthero.saiyan.cant";
-		}
-		if (s.ssj) {
-			return "message.projecthero.saiyan.already_ssj";
-		}
-		if (s.ssjLockUntil > now(player)) {
-			return "message.projecthero.saiyan.locked_out";
-		}
-		if (s.rage < SaiyanConfig.RAGE_MAX - 1.0e-3f) {
-			return "message.projecthero.saiyan.rage_not_full";
-		}
-		return null;
-	}
-
-	/** H: Super Saiyan, if the Rage bar is full. True if he transformed. */
-	public static boolean transform(ServerPlayer player) {
-		// v0.17.3: H again as a Super Saiyan is the secret Ultra Instinct, once unlocked (else the usual "already" note)
-		if (hasPower(player) && state(player).ssj && player.isAlive()) {
-			return SaiyanUltraInstinct.enter(player);
-		}
-		String why = transformRefusal(player);
-		if (why != null) {
-			say(player, why, ChatFormatting.GRAY, (lockoutTicksLeft(player) + 19) / 20, Math.round(state(player).rage));
-			return false;
-		}
-		if (kaioken(player)) {
-			stopKaioken(player, false);
-		}
-		long now = now(player);
-		SaiyanState n = state(player).copy();
-		n.ssj = true;
-		n.formSince = now;
-		n.ssjUntil = now + SaiyanConfig.SSJ_TICKS;
-		n.rage = 0f;
-		save(player, n);
-		reconcile(player);
-		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position();
-		// the flash itself (rays, pillar, shockwave, debris) is drawn by every client from transformingTicks
-		level.playSound(null, c.x, c.y + 1.0, c.z, SaiyanSounds.TRANSFORM_BURST, SoundSource.PLAYERS, 1.0f, 1.0f);
-		level.sendParticles(dust(SaiyanForm.SSJ.auraColor, 2.0f), c.x, c.y + 1.0, c.z, 40, 0.6, 1.0, 0.6, 0.0);
-		player.displayClientMessage(Component.translatable(SaiyanForm.SSJ.nameKey()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
-		return true;
-	}
-
-	/** The 3 minutes are up: back to Base, Rage at 0 and a 60 s lockout. */
-	static void endSsj(ServerPlayer player) {
-		SaiyanState s = state(player);
-		if (!s.ssj) {
-			return;
-		}
-		long now = now(player);
-		SaiyanState n = s.copy();
-		n.ssj = false;
-		n.ssjUntil = 0L;
-		n.formSince = now;
-		n.rage = 0f;
-		n.ssjLockUntil = now + SaiyanConfig.SSJ_LOCKOUT;
-		save(player, n);
-		reconcile(player);
-		ServerLevel level = (ServerLevel) player.level();
-		level.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.POWER_DOWN, SoundSource.PLAYERS, 0.8f, 1.0f);
-		level.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.EXHAUSTED, SoundSource.PLAYERS, 0.7f, 1.0f);
-		level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 10, 0.4, 0.6, 0.4, 0.02);
-		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.ssj_over").withStyle(ChatFormatting.RED), true);
-	}
-
-	/** Command hook: lifts the post-Super-Saiyan lockout. */
-	public static void clearLockout(ServerPlayer player) {
-		SaiyanState n = state(player).copy();
-		n.ssjLockUntil = 0L;
-		save(player, n);
-	}
-
-	/** Test / command hook: ends Super Saiyan now, as if the timer had run out. */
-	public static void forceEndSsj(ServerPlayer player) {
-		endSsj(player);
-	}
-
-	// ---------------------------------------------------------------- Kaioken
-
-	/** Why Kaioken can't start (null = it may). */
-	public static String kaiokenRefusal(ServerPlayer player) {
-		SaiyanState s = state(player);
-		if (!s.hasPower || !player.isAlive() || player.isSpectator()) {
-			return "message.projecthero.saiyan.cant";
-		}
-		if (s.ssj) {
-			return "message.projecthero.saiyan.kaioken_ssj";
-		}
-		if (s.kaiokenReadyAt > now(player)) {
-			return "message.projecthero.saiyan.kaioken_cooldown";
-		}
-		if (player.getHealth() <= SaiyanConfig.KAIOKEN_FLOOR + SaiyanConfig.KAIOKEN_DRAIN) {
-			return "message.projecthero.saiyan.kaioken_weak";
-		}
-		return null;
-	}
-
-	public static boolean startKaioken(ServerPlayer player) {
-		String why = kaiokenRefusal(player);
-		if (why != null) {
-			say(player, why, ChatFormatting.GRAY, (kaiokenCooldown(player) + 19) / 20);
-			return false;
-		}
-		SaiyanState n = state(player).copy();
-		n.kaiokenSince = now(player);
-		save(player, n);
-		reconcile(player);
-		ServerLevel level = (ServerLevel) player.level();
-		level.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.TRANSFORM_BURST, SoundSource.PLAYERS, 0.8f, 1.12f);
-		level.sendParticles(dust(0xFFFF2A2A, 2.0f), player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.5, 0.9, 0.5, 0.0);
-		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.kaioken_on").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
-		return true;
-	}
-
-	/** Kaioken ends (toggled off, the 2 HP floor, transforming): the 30 s cooldown starts. */
-	public static void stopKaioken(ServerPlayer player, boolean announce) {
-		SaiyanState s = state(player);
-		if (!s.kaioken()) {
-			return;
-		}
-		SaiyanState n = s.copy();
-		n.kaiokenSince = 0L;
-		n.kaiokenReadyAt = now(player) + SaiyanConfig.KAIOKEN_COOLDOWN;
-		save(player, n);
-		reconcile(player);
-		player.level().playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.POWER_DOWN, SoundSource.PLAYERS, 0.6f, 1.2f);
-		if (announce) {
-			player.displayClientMessage(Component.translatable("message.projecthero.saiyan.kaioken_off").withStyle(ChatFormatting.GRAY), true);
-		}
-	}
-
-	// ---------------------------------------------------------------- Zenkai
-
-	private static void zenkai(ServerPlayer player) {
-		long now = now(player);
-		SaiyanState n = state(player).copy();
-		n.zenkaiUntil = now + SaiyanConfig.ZENKAI_TICKS;
-		n.zenkaiReadyAt = now + SaiyanConfig.ZENKAI_COOLDOWN;
-		save(player, n);
-		player.heal(SaiyanConfig.ZENKAI_HEAL);
-		ServerLevel level = (ServerLevel) player.level();
-		level.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.KI_CHARGE_START, SoundSource.PLAYERS, 0.9f, 1.15f);
-		level.sendParticles(dust(0xFFFFB020, 1.6f), player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.8, 0.4, 0.0);
-		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.zenkai").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
 	}
 
 	static DustParticleOptions dust(int argb, float size) {
@@ -704,48 +507,29 @@ public final class Saiyan {
 	// ---------------------------------------------------------------- stats
 
 	public static void reconcile(ServerPlayer player) {
-		SaiyanState s = peek(player);
-		if (s == null || !s.hasPower) {
-			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
-			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
-			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
-			PowerToggles.clearModifier(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID);
-			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
-			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, JUMP_ID);
-			PowerToggles.clearModifier(player, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID);
-			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SSJ_SPEED_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR, SSJ_ARMOR_ID);
-			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, KAIOKEN_SPEED_ID);
-			PowerToggles.clearModifier(player, Attributes.ATTACK_SPEED, KAIOKEN_ATTACK_SPEED_ID);
-			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, CHARGE_ID);
-			SaiyanUltraInstinct.reconcile(player, false);
-			if (player.getHealth() > player.getMaxHealth()) {
-				player.setHealth(player.getMaxHealth());
-			}
-			return;
-		}
-		PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, SaiyanConfig.HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID, SaiyanConfig.SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID, SaiyanConfig.MELEE_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, SaiyanConfig.ATTACK_SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		PowerToggles.modifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, SaiyanConfig.KNOCKBACK_RESIST, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.JUMP_STRENGTH, JUMP_ID, SaiyanConfig.JUMP_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID, SaiyanConfig.SAFE_FALL_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		toggle(player, s.ssj, Attributes.MOVEMENT_SPEED, SSJ_SPEED_ID, SaiyanConfig.SSJ_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		toggle(player, s.ssj, Attributes.ARMOR, SSJ_ARMOR_ID, SaiyanConfig.SSJ_ARMOR, AttributeModifier.Operation.ADD_VALUE);
-		toggle(player, s.kaioken(), Attributes.MOVEMENT_SPEED, KAIOKEN_SPEED_ID, SaiyanConfig.KAIOKEN_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		toggle(player, s.kaioken(), Attributes.ATTACK_SPEED, KAIOKEN_ATTACK_SPEED_ID, SaiyanConfig.KAIOKEN_ATTACK_SPEED,
-				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		toggle(player, s.charging, Attributes.MOVEMENT_SPEED, CHARGE_ID, SaiyanConfig.CHARGE_SLOW, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-		SaiyanUltraInstinct.reconcile(player, true);
+		boolean on = hasPower(player);
+		SaiyanForm f = form(player);
+		double knockback = f.firstSuper() ? SaiyanConfig.SSJ_KNOCKBACK_RESIST : SaiyanConfig.KNOCKBACK_RESIST;
+		double armor = f == SaiyanForm.SSJ4 ? SaiyanConfig.SSJ4_ARMOR : f.ape() ? SaiyanConfig.APE_ARMOR : 0.0;
+		AttributeModifier.Operation add = AttributeModifier.Operation.ADD_VALUE;
+		AttributeModifier.Operation share = AttributeModifier.Operation.ADD_MULTIPLIED_BASE;
+		stat(player, Attributes.MAX_HEALTH, HEALTH_ID, on ? SaiyanConfig.HEALTH_BONUS : 0.0, add);
+		stat(player, Attributes.MOVEMENT_SPEED, SPEED_ID, on ? SaiyanConfig.SPEED_BONUS : 0.0, share);
+		stat(player, Attributes.ATTACK_DAMAGE, ATTACK_ID, on ? SaiyanConfig.MELEE_BONUS : 0.0, add);
+		stat(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, on ? SaiyanConfig.ATTACK_SPEED_BONUS : 0.0, share);
+		stat(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, on ? knockback : 0.0, add);
+		stat(player, Attributes.JUMP_STRENGTH, JUMP_ID, on ? SaiyanConfig.JUMP_BONUS : 0.0, add);
+		stat(player, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID, on ? SaiyanConfig.SAFE_FALL_BONUS : 0.0, add);
+		stat(player, Attributes.MOVEMENT_SPEED, FORM_SPEED_ID, formSpeed(f), share);
+		stat(player, Attributes.ARMOR, FORM_ARMOR_ID, armor, add);
 		if (player.getHealth() > player.getMaxHealth()) {
 			player.setHealth(player.getMaxHealth());
 		}
 	}
 
-	private static void toggle(ServerPlayer player, boolean on, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
-			ResourceLocation id, double amount, AttributeModifier.Operation op) {
-		if (on) {
+	/** 0 takes the modifier off. */
+	private static void stat(ServerPlayer player, Holder<Attribute> attr, ResourceLocation id, double amount, AttributeModifier.Operation op) {
+		if (amount != 0.0) {
 			PowerToggles.modifier(player, attr, id, amount, op);
 		} else {
 			PowerToggles.clearModifier(player, attr, id);
@@ -755,8 +539,7 @@ public final class Saiyan {
 	// ---------------------------------------------------------------- tick
 
 	public static void tick(ServerPlayer player) {
-		SaiyanState s = player.getAttachedOrElse(ModAttachments.SAIYAN_STATE, null);
-		if (s == null || !s.hasPower) {
+		if (!hasPower(player)) {
 			return;
 		}
 		long now = now(player);
@@ -765,72 +548,137 @@ public final class Saiyan {
 		if (prev != null && prev == now) {
 			return;
 		}
-		// Super Saiyan's 3 minutes
-		if (s.ssj && now >= s.ssjUntil && !SaiyanUltraInstinct.active(player)) {
-			endSsj(player); // (Ultra Instinct holds the form until it ends, then takes it along)
-		}
-		// Kaioken eats health: 1 HP every 1.5 s, never below 2 (it ends there)
-		s = state(player);
-		if (s.kaioken() && player.isAlive()) {
-			long on = now - s.kaiokenSince;
-			if (on > 0 && on % SaiyanConfig.KAIOKEN_DRAIN_EVERY == 0) {
-				float h = player.getHealth() - SaiyanConfig.KAIOKEN_DRAIN;
-				if (h <= SaiyanConfig.KAIOKEN_FLOOR) {
-					player.setHealth(Math.min(player.getHealth(), SaiyanConfig.KAIOKEN_FLOOR));
-					stopKaioken(player, false);
-					player.displayClientMessage(Component.translatable("message.projecthero.saiyan.kaioken_spent").withStyle(ChatFormatting.RED), true);
-				} else {
-					player.setHealth(h);
-				}
-			}
-		}
-		// Zenkai: 10 s below 3 hearts
-		s = state(player);
-		if (player.isAlive() && now >= s.zenkaiReadyAt && player.getHealth() < SaiyanConfig.ZENKAI_HEALTH) {
-			int t = LOW_HEALTH_TICKS.merge(id, 1, Integer::sum);
-			if (t >= SaiyanConfig.ZENKAI_LOW_TICKS) {
-				LOW_HEALTH_TICKS.remove(id);
-				zenkai(player);
-			}
-		} else {
-			LOW_HEALTH_TICKS.remove(id);
-		}
-		// Ki
-		s = state(player);
-		boolean creative = player.getAbilities().instabuild;
-		float ki = s.ki;
-		if (s.charging) {
-			ki += SaiyanConfig.KI_CHARGE_PER_TICK;
-		} else {
-			ki += kiRegenPerTick(player);
-		}
-		if (s.flying && !creative) {
-			ki -= SaiyanConfig.KI_FLIGHT_PER_TICK;
-		}
-		s.ki = Math.max(0f, Math.min(SaiyanConfig.KI_MAX, ki));
-		// Rage cools off out of combat
-		Long fought = LAST_COMBAT.get(id);
-		if (s.rage > 0f && !s.ssj && (fought == null || now - fought >= SaiyanConfig.RAGE_IDLE_TICKS || now < fought)) {
-			s.rage = Math.max(0f, s.rage - SaiyanConfig.RAGE_DECAY_PER_TICK);
-		}
-		if (s.ki <= 0f && s.flying) {
-			SaiyanFlight.stop(player);
-		}
-		// v0.17.3 the secret Ultra Instinct: its unlock watch, or its Ki drain and end
-		SaiyanUltraInstinct.tick(player);
-		// Regeneration I (paused while Kaioken burns)
-		s = state(player);
-		if (!s.kaioken() && player.isAlive() && now % SaiyanConfig.REGEN_INTERVAL == 0 && player.getHealth() < player.getMaxHealth()) {
-			player.heal(SaiyanConfig.REGEN_AMOUNT);
+		if (player.isAlive()) {
+			tickKi(player);
+			tickForm(player, now);
+			tickFight(player, now);
+			SaiyanForms.master(player);
+			SaiyanUltraInstinct.tick(player);
+			SaiyanMoon.tick(player);
 		}
 		if (player.tickCount % 20 == 0) {
 			reconcile(player);
 		}
 		SaiyanFlight.tick(player);
-		SaiyanAbilityManager.tick(player);
 		SaiyanKit.tick(player);
 		if (now % SaiyanConfig.SYNC_INTERVAL == 0) {
-			save(player, state(player).copy());
+			float ki = ki(player);
+			Float sent = SENT_KI.get(id);
+			if (sent == null || sent != ki || transformed(player) && now % SaiyanConfig.SLOW_SYNC_INTERVAL == 0) {
+				SENT_KI.put(id, ki);
+				save(player, state(player).copy());
+			}
 		}
+	}
+
+	private static void tickKi(ServerPlayer player) {
+		SaiyanState s = state(player);
+		float perSecond = kiRegen(player) + chargeRate(player) - kiDrain(player);
+		s.ki = Math.max(0f, Math.min(kiMax(player), s.ki + perSecond / 20f)); // in place: re-sent every few ticks
+		if (s.ki > 0f || player.getAbilities().instabuild) {
+			return;
+		}
+		if (s.form != SaiyanForm.BASE && !s.form.ape()) {
+			SaiyanForms.exhaust(player);
+		} else if (s.flying) {
+			SaiyanFlight.stop(player);
+		}
+	}
+
+	/** Regeneration, Kaioken's burn, the healing of Super Saiyan 4 and God, and God's hidden Ki. */
+	private static void tickForm(ServerPlayer player, long now) {
+		SaiyanForm f = form(player);
+		if (f.burn > 0f) {
+			if (now % SaiyanConfig.BURN_EVERY == 0 && player.getHealth() > SaiyanConfig.BURN_FLOOR && !player.getAbilities().instabuild) {
+				player.setHealth(Math.max(SaiyanConfig.BURN_FLOOR, player.getHealth() - f.burn * SaiyanConfig.BURN_EVERY / 20f));
+			}
+			return;
+		}
+		if (now % SaiyanConfig.REGEN_INTERVAL == 0) {
+			player.heal(SaiyanConfig.REGEN_AMOUNT);
+		}
+		if (f == SaiyanForm.SSJ4 && now % SaiyanConfig.SSJ4_HEAL_EVERY == 0 && enemyWithin(player, SaiyanConfig.SSJ4_HEAL_RANGE)) {
+			player.heal(1f);
+		}
+		if (f == SaiyanForm.SSG) {
+			if (now % SaiyanConfig.SSG_HEAL_EVERY == 0) {
+				player.heal(1f);
+			}
+			if (now % 10 == 0) {
+				for (Mob m : player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(48.0), m -> m.getTarget() == player)) {
+					if (hiddenFrom(player, m)) {
+						m.setTarget(null);
+					}
+				}
+			}
+		}
+	}
+
+	private static boolean enemyWithin(ServerPlayer player, double range) {
+		for (LivingEntity e : HeroTargets.harmable(player.level(), player, player.getBoundingBox().inflate(range))) {
+			if (e.isAlive() && e.distanceTo(player) <= range + e.getBbWidth() * 0.5 && HeroTargets.isHostile(player, e)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Super Saiyan God's calm Ki: mobs further than 16 blocks can't pick this player out (bosses can). */
+	public static boolean hiddenFrom(Player player, Mob mob) {
+		return form(player) == SaiyanForm.SSG && mob.distanceToSqr(player) > SaiyanConfig.SSG_HIDE_RANGE * SaiyanConfig.SSG_HIDE_RANGE
+				&& !TitanCombat.isBoss(mob);
+	}
+
+	/** What a fight can bring out: the Super Saiyan awakening and Zenkai; and the God Ritual. */
+	private static void tickFight(ServerPlayer player, long now) {
+		UUID id = player.getUUID();
+		float share = player.getHealth() / player.getMaxHealth();
+		if (share < SaiyanConfig.SSJ_UNLOCK_HEALTH && !SaiyanForms.has(player, SaiyanForms.SSJ) && within(LAST_BOSS, player, SaiyanConfig.COMBAT_OVER)) {
+			SaiyanForms.awaken(player);
+		}
+		if (share < SaiyanConfig.ZENKAI_HEALTH && within(LAST_WOUND, player, SaiyanConfig.COMBAT_OVER)) {
+			NEAR_DEATH.put(id, true);
+		} else if (NEAR_DEATH.containsKey(id) && !within(LAST_COMBAT, player, SaiyanConfig.COMBAT_OVER)) {
+			NEAR_DEATH.remove(id);
+			zenkai(player, now);
+		}
+		SaiyanState s = state(player);
+		if (s.charging && !s.has(SaiyanForms.SSG) && now % 5 == 0 && now - s.chargeSince >= SaiyanConfig.RITUAL_TICKS && ritual(player)) {
+			SaiyanForms.unlock(player, SaiyanForms.SSG, SaiyanForm.SSG);
+		}
+	}
+
+	private static void zenkai(ServerPlayer player, long now) {
+		SaiyanState s = state(player);
+		int bonus = (int) s.get(ZENKAI);
+		if (bonus >= SaiyanConfig.ZENKAI_MAX || now < s.get(ZENKAI_AT)) {
+			return;
+		}
+		SaiyanState n = s.copy();
+		n.progress.put(ZENKAI_AT, now + SaiyanConfig.ZENKAI_COOLDOWN);
+		save(player, n);
+		setZenkai(player, bonus + SaiyanConfig.ZENKAI_STEP);
+		player.level().playSound(null, player.getX(), player.getY() + 1.0, player.getZ(), SaiyanSounds.KI_CHARGE_START, SoundSource.PLAYERS, 0.9f, 1.15f);
+		player.serverLevel().sendParticles(dust(0xFFFFB020, 1.6f), player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.8, 0.4, 0.0);
+		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.zenkai", Math.round(kiMax(player)))
+				.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+	}
+
+	/** Two other Saiyans charging within 6 blocks, on different sides (90 degrees or more apart). */
+	private static boolean ritual(ServerPlayer player) {
+		List<Vec3> dirs = new ArrayList<>();
+		for (Player o : player.level().players()) {
+			if (o != player && charging(o) && o.distanceTo(player) <= SaiyanConfig.RITUAL_RANGE) {
+				dirs.add(o.position().subtract(player.position()).multiply(1, 0, 1).normalize());
+			}
+		}
+		for (int i = 0; i < dirs.size(); i++) {
+			for (int j = i + 1; j < dirs.size(); j++) {
+				if (dirs.get(i).dot(dirs.get(j)) <= 0.02) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }

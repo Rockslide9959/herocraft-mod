@@ -1,0 +1,436 @@
+package com.projecthero.mod.saiyan;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.power.AbilityHelpers;
+import com.projecthero.mod.saiyan.data.SaiyanState;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.titanshifter.TitanCombat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * v0.18.2: stepping between the Saiyan forms -- H (next in the line), the wheel (any unlocked form), Shift+H (Base) -- and what
+ * each costs.
+ * <ul>
+ *   <li>From Base, H starts the line last picked on the wheel; before any pick that is Kaioken, then Super once it is unlocked.</li>
+ *   <li>A form's price is the entry Ki of every form climbed to reach it, plus {@link SaiyanConfig#SKIP_KI} for each one the
+ *   wheel skips that isn't mastered, so a skip is never cheaper than climbing. Another line is priced as if from Base. Stepping
+ *   back down a line is free, with no shockwave and no invulnerability.</li>
+ *   <li>Ultra Instinct can't be skipped to: -Sign- from Blue (or Blue Kaioken) under 30% health, Mastered from -Sign-.</li>
+ * </ul>
+ * The reads are client-safe: the wheel shows the prices the server charges.
+ */
+public final class SaiyanForms {
+	// progress keys: unlocked forms (K3: Kaioken III has been used)
+	public static final String SSJ = "ssj", FULL = "full", SSJ2 = "ssj2", SSJ3 = "ssj3", SSJ4 = "ssj4", SSG = "ssg", SSB = "ssb", K3 = "k3",
+			UI = SaiyanState.UI, MUI = "mui";
+	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
+	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh";
+	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI };
+	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE };
+
+	/** When the last transformation's invulnerable second began. */
+	private static final Map<UUID, Long> SHIELDED = new ConcurrentHashMap<>();
+
+	private SaiyanForms() {
+	}
+
+	static void clearSessionState() {
+		SHIELDED.clear();
+	}
+
+	static void forget(UUID id) {
+		SHIELDED.remove(id);
+	}
+
+	// ---------------------------------------------------------------- what is unlocked (client-safe)
+
+	public static boolean has(Player p, String key) {
+		SaiyanState s = Saiyan.peek(p);
+		return s != null && s.has(key);
+	}
+
+	/** This player has {@code f} (the tail, health and Ki are checked on entering). Full Power replaces Super Saiyan. */
+	public static boolean unlocked(Player p, SaiyanForm f) {
+		return switch (f) {
+			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> true;
+			case SSJ -> has(p, SSJ) && !has(p, FULL);
+			case SSJ_FULL -> has(p, FULL);
+			case SSJ2 -> has(p, SSJ2);
+			case SSJ3 -> has(p, SSJ3);
+			case SSJ4 -> has(p, SSJ4);
+			case SSG -> has(p, SSG);
+			case SSB -> has(p, SSB);
+			case SSB_KAIOKEN -> has(p, SSB) && has(p, K3);
+			case UI_SIGN -> has(p, UI) && has(p, SSB);
+			case MASTERED_UI -> has(p, MUI) && has(p, UI) && has(p, SSB);
+			case GREAT_APE, GOLDEN_GREAT_APE -> false;
+		};
+	}
+
+	/** Mastered forms are skipped without the surcharge. */
+	private static boolean mastered(Player p, SaiyanForm f) {
+		return switch (f) {
+			case KAIOKEN_1, KAIOKEN_2 -> has(p, K3);
+			case SSJ_FULL -> true;
+			case SSJ2 -> has(p, SSJ3);
+			case SSG -> has(p, SSB);
+			default -> false;
+		};
+	}
+
+	/** A line's forms, bottom to top, as this player climbs it (Ultra Instinct apart). */
+	private static List<SaiyanForm> ladder(Player p, SaiyanForm.Line line) {
+		return switch (line) {
+			case KAIOKEN -> List.of(SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3);
+			case SUPER -> List.of(has(p, FULL) ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSJ3);
+			case PRIMAL -> List.of(SaiyanForm.SSJ4);
+			case DIVINE -> List.of(SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN);
+			default -> List.of();
+		};
+	}
+
+	/** Every form on the wheel right now, Base first. */
+	public static List<SaiyanForm> wheel(Player p) {
+		List<SaiyanForm> out = new ArrayList<>();
+		for (SaiyanForm f : SaiyanForm.values()) {
+			if (unlocked(p, f)) {
+				out.add(f);
+			}
+		}
+		return out;
+	}
+
+	/** Going back down the same line. */
+	private static boolean stepDown(SaiyanForm from, SaiyanForm to) {
+		return from != SaiyanForm.BASE && from.line == to.line && to.power < from.power;
+	}
+
+	/** The Ki it takes to go from the current form to {@code to}. */
+	public static float cost(Player p, SaiyanForm to) {
+		SaiyanForm from = Saiyan.form(p);
+		if (to == SaiyanForm.BASE || to == from || stepDown(from, to)) {
+			return 0f;
+		}
+		if (to.ultra() || from.ultra() && to == SaiyanForm.SSB_KAIOKEN) {
+			return to.entryKi;
+		}
+		List<SaiyanForm> steps = ladder(p, to.line);
+		int target = steps.indexOf(to);
+		float sum = 0f;
+		for (int i = steps.indexOf(from) + 1; i <= target; i++) {
+			SaiyanForm f = steps.get(i);
+			sum += f.entryKi + (i < target && !mastered(p, f) ? SaiyanConfig.SKIP_KI : 0f);
+		}
+		return sum;
+	}
+
+	public static int exhaustedTicks(Player p) {
+		SaiyanState s = Saiyan.peek(p);
+		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, Math.min(SaiyanConfig.EXHAUSTED, s.get(EXHAUSTED) - p.level().getGameTime()));
+	}
+
+	/** Why this player can't enter {@code to} now (null = allowed). Client-safe. */
+	public static Component refusal(Player p, SaiyanForm to) {
+		SaiyanForm from = Saiyan.form(p);
+		if (!Saiyan.hasPower(p) || !p.isAlive() || p.isSpectator() || from.ape()) {
+			return Component.translatable("message.projecthero.saiyan.cant");
+		}
+		if (to == from) {
+			return Component.translatable("message.projecthero.saiyan.already_form", Component.translatable(to.nameKey()));
+		}
+		if (!unlocked(p, to)) {
+			return Component.translatable("message.projecthero.saiyan.locked." + to.key);
+		}
+		int exhausted = exhaustedTicks(p);
+		if (exhausted > 0) {
+			return Component.translatable("message.projecthero.saiyan.exhausted", (exhausted + 19) / 20);
+		}
+		if (to == SaiyanForm.SSJ4 && !Saiyan.hasTail(p)) {
+			return Component.translatable("message.projecthero.saiyan.need_tail");
+		}
+		if (to == SaiyanForm.UI_SIGN && from != SaiyanForm.MASTERED_UI) {
+			if (from != SaiyanForm.SSB && from != SaiyanForm.SSB_KAIOKEN) {
+				return Component.translatable("message.projecthero.saiyan.ui_from_blue");
+			}
+			if (p.getHealth() >= p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
+				return Component.translatable("message.projecthero.saiyan.ui_health");
+			}
+		}
+		if (to == SaiyanForm.MASTERED_UI && from != SaiyanForm.UI_SIGN) {
+			return Component.translatable("message.projecthero.saiyan.mui_from_sign");
+		}
+		float cost = cost(p, to);
+		// 1 Ki must be left, or the form would end the moment it began
+		if (cost > 0f && !p.getAbilities().instabuild && Saiyan.ki(p) < cost + 1f) {
+			return Component.translatable("message.projecthero.saiyan.form_ki", Component.translatable(to.nameKey()), Math.round(cost));
+		}
+		return null;
+	}
+
+	// ---------------------------------------------------------------- H
+
+	/** The form a tap of H goes for (null at the top of the line). Client-safe. */
+	public static SaiyanForm next(Player p) {
+		SaiyanForm f = Saiyan.form(p);
+		if (f == SaiyanForm.BASE) {
+			SaiyanState s = Saiyan.peek(p);
+			int pick = s == null ? -1 : (int) s.get(LINE) - 1;
+			SaiyanForm.Line line = pick >= 0 && pick < SaiyanForm.Line.values().length ? SaiyanForm.Line.values()[pick]
+					: has(p, SSJ) ? SaiyanForm.Line.SUPER : SaiyanForm.Line.KAIOKEN;
+			List<SaiyanForm> steps = ladder(p, line);
+			return steps.isEmpty() || !unlocked(p, steps.get(0)) ? SaiyanForm.KAIOKEN_1 : steps.get(0);
+		}
+		if (f == SaiyanForm.UI_SIGN) {
+			return SaiyanForm.MASTERED_UI;
+		}
+		if ((f == SaiyanForm.SSB || f == SaiyanForm.SSB_KAIOKEN) && unlocked(p, SaiyanForm.UI_SIGN)
+				&& p.getHealth() < p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
+			return SaiyanForm.UI_SIGN;
+		}
+		List<SaiyanForm> steps = ladder(p, f.line);
+		int i = steps.indexOf(f);
+		return i < 0 || i + 1 >= steps.size() ? null : steps.get(i + 1);
+	}
+
+	public static boolean pressNext(ServerPlayer p) {
+		if (Saiyan.form(p).ape()) {
+			return false;
+		}
+		SaiyanForm to = next(p);
+		if (to == null) {
+			Saiyan.say(p, "message.projecthero.saiyan.top_form", ChatFormatting.GRAY);
+			return false;
+		}
+		return enter(p, to);
+	}
+
+	/** A pick on the wheel. It also sets the line H starts from Base. */
+	public static boolean pick(ServerPlayer p, SaiyanForm to) {
+		if (to == SaiyanForm.BASE) {
+			return powerDown(p);
+		}
+		if (!enter(p, to)) {
+			return false;
+		}
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.put(LINE, to.line.ordinal() + 1L);
+		Saiyan.save(p, n);
+		return true;
+	}
+
+	/** Pays for and enters {@code to}, or says why not. */
+	public static boolean enter(ServerPlayer p, SaiyanForm to) {
+		Component why = refusal(p, to);
+		if (why != null) {
+			Saiyan.say(p, why.copy().withStyle(ChatFormatting.GRAY));
+			return false;
+		}
+		boolean down = stepDown(Saiyan.form(p), to);
+		if (!Saiyan.spendKi(p, cost(p, to))) {
+			return false;
+		}
+		set(p, to);
+		if (to == SaiyanForm.KAIOKEN_3 && !has(p, K3)) {
+			unlock(p, K3, has(p, SSB) ? SaiyanForm.SSB_KAIOKEN : null);
+		}
+		if (down) {
+			sound(p, SaiyanSounds.POWER_DOWN, 0.5f, 1.15f);
+		} else {
+			burst(p, to);
+		}
+		p.displayClientMessage(Component.translatable(to.nameKey()).withStyle(s -> s.withColor(to.auraColor & 0xFFFFFF).withBold(true)), true);
+		return true;
+	}
+
+	/** The form changes: state and stats only. Also how the commands and the tests set one. */
+	public static void set(ServerPlayer p, SaiyanForm to) {
+		SaiyanState s = Saiyan.state(p);
+		if (s.form == to) {
+			return;
+		}
+		SaiyanState n = s.copy();
+		n.form = to;
+		n.formSince = p.level().getGameTime();
+		Saiyan.save(p, n);
+		Saiyan.reconcile(p);
+	}
+
+	/** Entering a form: its sound, the 4-block shockwave, and a second without harm (at most once every 10 s). */
+	static void burst(ServerPlayer p, SaiyanForm to) {
+		long now = p.level().getGameTime();
+		Long last = SHIELDED.get(p.getUUID());
+		if (last == null || now < last || now - last >= SaiyanConfig.ENTRY_INVULNERABLE_GAP) {
+			SHIELDED.put(p.getUUID(), now);
+		}
+		for (LivingEntity e : HeroTargets.harmable(p.level(), p, p.getBoundingBox().inflate(SaiyanConfig.ENTRY_SHOCK_RADIUS))) {
+			if (e != p && e.isAlive() && !TitanCombat.isBoss(e) && e.distanceTo(p) <= SaiyanConfig.ENTRY_SHOCK_RADIUS + e.getBbWidth() * 0.5) {
+				AbilityHelpers.knockbackFrom(e, p.position(), 1.2);
+			}
+		}
+		SaiyanKit.shockwave(p, (float) SaiyanConfig.ENTRY_SHOCK_RADIUS, to.auraColor & 0xFFFFFF);
+		// weak forms crack higher, strong ones deeper; Ultra Instinct rings
+		sound(p, SaiyanSounds.TRANSFORM_BURST, 0.95f, to.ultra() ? 1.2f : to.kaiokenLevel() > 0 ? 1.12f : 1.08f - 0.16f * to.power);
+		p.serverLevel().sendParticles(Saiyan.dust(to.auraColor, 2.0f), p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.6, 1.0, 0.6, 0.0);
+	}
+
+	/** The second after transforming. */
+	public static boolean invulnerable(Player p) {
+		Long since = SHIELDED.get(p.getUUID());
+		long d = since == null ? -1L : p.level().getGameTime() - since;
+		return d >= 0L && d < SaiyanConfig.ENTRY_INVULNERABLE;
+	}
+
+	private static void sound(ServerPlayer p, SoundEvent e, float vol, float pitch) {
+		p.level().playSound(null, p.getX(), p.getY() + 1.0, p.getZ(), e, SoundSource.PLAYERS, vol, pitch);
+	}
+
+	/** Shift+H: back to Base, free. A Great Ape can't until its time is up; a Golden one can. */
+	public static boolean powerDown(ServerPlayer p) {
+		SaiyanForm f = Saiyan.form(p);
+		if (f == SaiyanForm.BASE) {
+			return false;
+		}
+		if (f == SaiyanForm.GREAT_APE) {
+			Saiyan.say(p, "message.projecthero.saiyan.ape_wild", ChatFormatting.GRAY);
+			return false;
+		}
+		if (f == SaiyanForm.GOLDEN_GREAT_APE) {
+			SaiyanMoon.end(p, false, false);
+			return true;
+		}
+		set(p, SaiyanForm.BASE);
+		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 1.0f);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.power_down").withStyle(ChatFormatting.GRAY), true);
+		return true;
+	}
+
+	/** Out of Ki while transformed. */
+	static void exhaust(ServerPlayer p) {
+		set(p, SaiyanForm.BASE);
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.put(EXHAUSTED, p.level().getGameTime() + SaiyanConfig.EXHAUSTED);
+		Saiyan.save(p, n);
+		SaiyanFlight.stop(p);
+		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SaiyanConfig.EXHAUSTED, 0, false, true));
+		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, SaiyanConfig.EXHAUSTED, 0, false, true));
+		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 0.9f);
+		sound(p, SaiyanSounds.EXHAUSTED, 0.7f, 1.0f);
+		p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 10, 0.4, 0.6, 0.4, 0.02);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.out_of_ki").withStyle(ChatFormatting.RED), true);
+	}
+
+	public static void clearExhaustion(ServerPlayer p) {
+		if (exhaustedTicks(p) <= 0) {
+			return;
+		}
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.remove(EXHAUSTED);
+		Saiyan.save(p, n);
+		p.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+		p.removeEffect(MobEffects.WEAKNESS);
+	}
+
+	// ---------------------------------------------------------------- unlocking
+
+	/** Saves {@code key} and tells the player about {@code f} (null: quietly). */
+	public static void unlock(ServerPlayer p, String key, SaiyanForm f) {
+		SaiyanState n = Saiyan.state(p).copy();
+		if (n.has(key)) {
+			return;
+		}
+		n.progress.put(key, 1L);
+		Saiyan.save(p, n);
+		if (f == null) {
+			return;
+		}
+		sound(p, SaiyanSounds.KI_CHARGE_START, 0.8f, 1.2f);
+		p.serverLevel().sendParticles(Saiyan.dust(f.auraColor, 1.6f), p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.5, 0.9, 0.5, 0.0);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.unlocked", Component.translatable(f.nameKey()))
+				.withStyle(s -> s.withColor(f.auraColor & 0xFFFFFF).withBold(true)), false);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.unlocked." + f.key).withStyle(ChatFormatting.GRAY), false);
+	}
+
+	/** The first Super Saiyan awakening: free, with enough Ki to use it. */
+	public static void awaken(ServerPlayer p) {
+		if (has(p, SSJ) || !p.isAlive()) {
+			return;
+		}
+		unlock(p, SSJ, SaiyanForm.SSJ);
+		if (Saiyan.form(p).ape()) {
+			return;
+		}
+		clearExhaustion(p);
+		Saiyan.setKi(p, Math.max(Saiyan.ki(p), SaiyanConfig.AWAKEN_KI));
+		if (Saiyan.form(p).power < SaiyanForm.SSJ.power || Saiyan.form(p).kaiokenLevel() > 0) {
+			set(p, SaiyanForm.SSJ);
+			burst(p, SaiyanForm.SSJ);
+		}
+	}
+
+	/** Time in a form, once a tick: Full Power, Super Saiyan 3 and Blue come from it. Counts in place, like the Ki bar. */
+	static void master(ServerPlayer p) {
+		SaiyanState s = Saiyan.state(p);
+		switch (s.form) {
+			case SSJ -> {
+				if (s.progress.merge(T_SSJ, 1L, Long::sum) >= SaiyanConfig.FULL_POWER_TICKS) {
+					unlock(p, FULL, SaiyanForm.SSJ_FULL);
+					set(p, SaiyanForm.SSJ_FULL);
+				}
+			}
+			case SSJ2 -> {
+				if (!s.has(SSJ3) && s.progress.merge(T_SSJ2, 1L, Long::sum) >= SaiyanConfig.SSJ3_TICKS) {
+					unlock(p, SSJ3, SaiyanForm.SSJ3);
+				}
+			}
+			case SSG -> {
+				if (!s.has(SSB) && s.progress.merge(T_SSG, 1L, Long::sum) >= SaiyanConfig.SSB_TICKS) {
+					unlock(p, SSB, SaiyanForm.SSB);
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** Operators: every form, or none (the mastery clocks too). */
+	public static void unlockAll(ServerPlayer p, boolean on) {
+		if (!on && Saiyan.form(p).ape()) {
+			SaiyanMoon.end(p, true, false);
+		}
+		SaiyanState n = Saiyan.state(p).copy();
+		for (String k : UNLOCKS) {
+			if (on) {
+				n.progress.put(k, 1L);
+			} else {
+				n.progress.remove(k);
+			}
+		}
+		if (!on) {
+			for (String k : CLOCKS) {
+				n.progress.remove(k);
+			}
+		}
+		Saiyan.save(p, n);
+		if (!on) {
+			set(p, SaiyanForm.BASE);
+		} else if (Saiyan.form(p) == SaiyanForm.SSJ) {
+			set(p, SaiyanForm.SSJ_FULL);
+		}
+	}
+}

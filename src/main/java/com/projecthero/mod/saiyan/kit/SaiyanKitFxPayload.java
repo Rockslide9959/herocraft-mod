@@ -19,27 +19,33 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int ANIM = 1;
 	/** A punch / kick landing: a flash and spokes at {@code a}, size {@code f}. */
 	public static final int IMPACT = 2;
-	/** A Ki sphere leaves {@code a} at velocity {@code b}; {@code extra} = its id, {@code f} = its size. */
+	/** A Ki sphere at {@code a} flies at velocity {@code b}; {@code extra} = its id (sent again when it turns), {@code f} = its size. */
 	public static final int SHOT = 3;
 	/** Sphere {@code extra} bursts at {@code a}. */
 	public static final int SHOT_END = 4;
-	/** The Kamehameha starts charging. */
+	/** The Kamehameha starts charging ({@code f} ticks to full, {@code a.x} = its half-width then). */
 	public static final int BEAM_CHARGE = 5;
-	/** ...fires at charge {@code f} for {@code extra} ticks. */
+	/** ...fires at charge {@code f} for {@code extra} ticks: {@code a.x} = half-width, {@code a.y} = range. */
 	public static final int BEAM_FIRE = 6;
 	public static final int BEAM_END = 7;
 	/** An afterimage left at {@code a} (yaw {@code f}), and a streak to {@code b}. */
 	public static final int GHOST = 8;
 	/** A Ki trail behind the Saiyan for {@code extra} ticks. */
 	public static final int TRAIL = 9;
-	/** The Explosive Wave: a dome and a ground ring of radius {@code f} round {@code a}. */
+	/** The Kiai Burst: a dome and a ground ring of radius {@code f} round {@code a}; {@code extra} 1 = the Silver Dragon Flash. */
 	public static final int DOME = 10;
 	/** A slam's crater: a ground ring, dust and rock chips of radius {@code f} at {@code a} (no block is changed). */
 	public static final int CRATER = 11;
 	/** The Solar Flare's flash at {@code a}, reaching {@code f}. */
 	public static final int FLASH = 12;
-	/** Ki Rain's target ring at {@code a}, radius {@code f}, for {@code extra} ticks. */
-	public static final int RAIN_MARK = 13;
+	/** A form begins: a ground shockwave of radius {@code f} from {@code a}. */
+	public static final int SHOCKWAVE = 14;
+	/** Super Saiyan 2's lightning, from {@code a} to {@code b}. */
+	public static final int LIGHTNING = 15;
+	/** Super Saiyan 4's claw marks at {@code a}, seen along {@code b}; {@code extra} 0 / 1 = which hand, 2 = both. */
+	public static final int CLAW = 16;
+	/** Super Saiyan 3's golden dragon, from {@code a} to {@code b}, half-width {@code f}, over {@code extra} ticks. */
+	public static final int DRAGON = 17;
 
 	public static final CustomPacketPayload.Type<SaiyanKitFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "saiyan_kit_fx"));

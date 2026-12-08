@@ -1,8 +1,14 @@
 package com.projecthero.mod.saiyan;
 
+import java.util.Arrays;
+
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.context.CommandContext;
+import com.projecthero.mod.hero.PowerSuppression;
 import com.projecthero.mod.saiyan.item.SaiyanItems;
 import com.projecthero.mod.saiyan.network.SaiyanActionPayload;
 
@@ -15,13 +21,13 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * v0.17.3 Saiyan revamp: one entry point for the whole Saiyan power, called once from {@code ProjectHeroMod.onInitialize}: Saiyan
- * Blood, the damage rules, the payload and the lifecycle hooks; plus
- * {@code /projecthero power tune saiyan (ki <0-100> | rage <0-100> | ssj | end_ssj | kaioken)}. The per-player tick runs from
+ * One entry point for the whole Saiyan power, called once from {@code ProjectHeroMod.onInitialize}: the items, the damage rules,
+ * the payload, the lifecycle hooks and the op commands ({@link #command}). The per-player tick runs from
  * {@code AbilityRouter.serverTick}; static state is dropped by {@code ServerStateReset} through {@link #clearSessionState}.
  */
 public final class SaiyanMod {
@@ -32,27 +38,20 @@ public final class SaiyanMod {
 		SaiyanItems.initialize();
 		SaiyanDamage.initialize();
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> {
-			ServerPlayer p = context.player();
-			if (!Saiyan.hasPower(p)) {
-				return;
-			}
-			if (com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) { // Erased
-				return;
-			}
-			switch (payload.action()) {
-				case CHARGE_STOP -> Saiyan.setCharging(p, false);
-				case CHARGE_START -> Saiyan.setCharging(p, true);
-				case TOGGLE_FLIGHT -> SaiyanFlight.toggle(p);
-				case TRANSFORM -> Saiyan.transform(p);
+		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
+		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			if (!alive) { // not the way back from the End
+				Saiyan.onPlayerRespawn(newPlayer);
+			} else {
+				Saiyan.clearTransient(newPlayer);
 			}
 		});
-		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
-		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Saiyan.onPlayerRespawn(newPlayer));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-			if (entity instanceof ServerPlayer p && Saiyan.hasPower(p)) {
+			if (entity instanceof ServerPlayer p) {
 				Saiyan.clearTransient(p);
 			}
+			Saiyan.onDeath(entity, source);
 		});
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Saiyan.clearTransient(player));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -61,92 +60,116 @@ public final class SaiyanMod {
 		});
 	}
 
+	private static void action(ServerPlayer p, SaiyanActionPayload payload) {
+		if (!Saiyan.hasPower(p) || !p.isAlive()) {
+			return;
+		}
+		if (payload.action() == SaiyanActionPayload.Action.POWER_DOWN) { // allowed even while Erased
+			if (!SaiyanMoon.resist(p)) {
+				SaiyanForms.powerDown(p);
+			}
+			return;
+		}
+		if (PowerSuppression.refuse(p, payload.action())) {
+			return;
+		}
+		switch (payload.action()) {
+			case NEXT_FORM -> SaiyanForms.pressNext(p);
+			case PICK_FORM -> {
+				if (payload.arg() >= 0 && payload.arg() < SaiyanForm.values().length) {
+					SaiyanForms.pick(p, SaiyanForm.values()[payload.arg()]);
+				}
+			}
+			case TOGGLE_FLIGHT -> SaiyanFlight.toggle(p);
+			default -> {
+			}
+		}
+	}
+
 	public static void clearSessionState() {
 		Saiyan.clearSessionState();
 	}
 
-	/** {@code /projecthero power tune saiyan ...} (op only). */
+	/** Runs on the Saiyan who typed it; the result is the line shown back. */
+	private static Command<CommandSourceStack> run(java.util.function.BiFunction<CommandContext<CommandSourceStack>, ServerPlayer, String> what) {
+		return c -> {
+			ServerPlayer player = c.getSource().getPlayerOrException();
+			if (!Saiyan.hasPower(player)) {
+				c.getSource().sendFailure(Component.literal("You are not a Saiyan"));
+				return 0;
+			}
+			String said = what.apply(c, player);
+			if (said == null) {
+				return 0;
+			}
+			c.getSource().sendSuccess(() -> Component.literal(said), false);
+			return 1;
+		};
+	}
+
+	/**
+	 * {@code /projecthero power tune saiyan (unlock_all | reset | form <key> | ki <n> | zenkai <0-100> | tail on|off | rest)} (op
+	 * only). {@code form} enters any form at once, free; {@code rest} ends Exhausted and every cooldown.
+	 */
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
 		return Commands.literal("saiyan")
 				.requires(source -> source.hasPermission(2))
-				.then(Commands.literal("ki")
-						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, SaiyanConfig.KI_MAX))
-								.executes(c -> {
-									ServerPlayer player = saiyan(c.getSource());
-									if (player == null) {
-										return 0;
-									}
-									float v = FloatArgumentType.getFloat(c, "amount");
-									Saiyan.setKi(player, v);
-									c.getSource().sendSuccess(() -> Component.literal("Ki set to " + Math.round(v)), false);
-									return 1;
-								})))
-				.then(Commands.literal("rage")
-						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, SaiyanConfig.RAGE_MAX))
-								.executes(c -> {
-									ServerPlayer player = saiyan(c.getSource());
-									if (player == null) {
-										return 0;
-									}
-									float v = FloatArgumentType.getFloat(c, "amount");
-									Saiyan.setRage(player, v);
-									c.getSource().sendSuccess(() -> Component.literal("Rage set to " + Math.round(v)), false);
-									return 1;
-								})))
-				.then(Commands.literal("ssj").executes(c -> {
-					ServerPlayer player = saiyan(c.getSource());
-					if (player == null) {
-						return 0;
-					}
-					Saiyan.clearLockout(player);
-					Saiyan.setRage(player, SaiyanConfig.RAGE_MAX);
-					return Saiyan.transform(player) ? 1 : 0;
-				}))
-				.then(Commands.literal("end_ssj").executes(c -> {
-					ServerPlayer player = saiyan(c.getSource());
-					if (player == null) {
-						return 0;
-					}
-					Saiyan.forceEndSsj(player);
-					return 1;
-				}))
-				.then(Commands.literal("kaioken").executes(c -> {
-					ServerPlayer player = saiyan(c.getSource());
-					if (player == null) {
-						return 0;
-					}
-					if (Saiyan.kaioken(player)) {
-						Saiyan.stopKaioken(player, true);
-						return 1;
-					}
-					return Saiyan.startKaioken(player) ? 1 : 0;
-				}))
-				// v0.17.3 (op, testing the secret form; not in the Guidebook): unlock Ultra Instinct and enter it now
-				.then(Commands.literal("ultra").executes(c -> {
-					ServerPlayer player = saiyan(c.getSource());
-					if (player == null) {
-						return 0;
-					}
-					if (!SaiyanUltraInstinct.unlocked(player)) {
-						SaiyanUltraInstinct.unlock(player);
-					}
-					SaiyanUltraInstinct.clearLockout(player);
-					if (!Saiyan.ssj(player)) {
-						Saiyan.clearLockout(player);
-						Saiyan.setRage(player, SaiyanConfig.RAGE_MAX);
-						Saiyan.transform(player);
-					}
-					Saiyan.setKi(player, SaiyanConfig.KI_MAX);
-					return SaiyanUltraInstinct.enter(player) ? 1 : 0;
-				}));
+				.then(Commands.literal("unlock_all").executes(run((c, p) -> {
+					SaiyanForms.unlockAll(p, true);
+					return "Every Saiyan form unlocked";
+				})))
+				.then(Commands.literal("reset").executes(run((c, p) -> {
+					SaiyanForms.unlockAll(p, false);
+					Saiyan.setZenkai(p, 0);
+					SaiyanMoon.setTail(p, true);
+					return "Saiyan progress reset";
+				})))
+				.then(Commands.literal("form").then(Commands.argument("form", StringArgumentType.word())
+						.suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(SaiyanForm.values()).map(f -> f.key), b))
+						.executes(run((c, p) -> form(p, StringArgumentType.getString(c, "form"))))))
+				.then(Commands.literal("ki").then(Commands.argument("amount", FloatArgumentType.floatArg(0f, SaiyanConfig.KI_MAX + SaiyanConfig.ZENKAI_MAX))
+						.executes(run((c, p) -> {
+							Saiyan.setKi(p, FloatArgumentType.getFloat(c, "amount"));
+							return "Ki: " + Math.round(Saiyan.ki(p)) + " / " + Math.round(Saiyan.kiMax(p));
+						}))))
+				.then(Commands.literal("zenkai").then(Commands.argument("bonus", IntegerArgumentType.integer(0, SaiyanConfig.ZENKAI_MAX))
+						.executes(run((c, p) -> {
+							Saiyan.setZenkai(p, IntegerArgumentType.getInteger(c, "bonus"));
+							return "Max Ki: " + Math.round(Saiyan.kiMax(p));
+						}))))
+				.then(Commands.literal("tail")
+						.then(Commands.literal("on").executes(run((c, p) -> {
+							SaiyanMoon.setTail(p, true);
+							return "Tail on";
+						})))
+						.then(Commands.literal("off").executes(run((c, p) -> {
+							SaiyanMoon.setTail(p, false);
+							return "Tail off (it grows back in a day)";
+						}))))
+				.then(Commands.literal("rest").executes(run((c, p) -> {
+					SaiyanForms.clearExhaustion(p);
+					com.projecthero.mod.saiyan.kit.SaiyanKit.resetCooldowns(p);
+					Saiyan.setKi(p, Saiyan.kiMax(p));
+					return "Rested: full Ki, no cooldowns";
+				})));
 	}
 
-	private static ServerPlayer saiyan(CommandSourceStack source) throws CommandSyntaxException {
-		ServerPlayer player = source.getPlayerOrException();
-		if (!Saiyan.hasPower(player)) {
-			source.sendFailure(Component.literal("You are not a Saiyan"));
-			return null;
+	private static String form(ServerPlayer p, String key) {
+		SaiyanForm f = SaiyanForm.byKey(key);
+		if (f == SaiyanForm.BASE && !SaiyanForm.BASE.key.equalsIgnoreCase(key)) {
+			return "No form called " + key;
 		}
-		return player;
+		SaiyanMoon.end(p, true, false);
+		if (f.ape()) {
+			Saiyan.setKi(p, Math.max(Saiyan.ki(p), f.entryKi));
+			return SaiyanMoon.transform(p, f) ? "Form: " + f.key : "The Great Ape is switched off, or there is no room here";
+		}
+		SaiyanForms.clearExhaustion(p);
+		Saiyan.setKi(p, Math.max(Saiyan.ki(p), 20f));
+		SaiyanForms.set(p, f);
+		if (f != SaiyanForm.BASE) {
+			SaiyanForms.burst(p, f);
+		}
+		return "Form: " + f.key;
 	}
 }

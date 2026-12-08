@@ -36,6 +36,8 @@ public final class HeroConfig {
 	public double cooldownMultiplier = 1.0;
 	/** If false, abilities that would break/place blocks only produce cosmetic/temporary effects. */
 	public boolean abilityTerrainDamage = true;
+	/** v0.18.2: if false, a full moon never turns a Saiyan into a Great Ape. */
+	public boolean saiyanGreatApe = true;
 	/** If false, experimental abilities deal no damage to other players. */
 	public boolean abilityPvpDamage = true;
 	/** If false, fire-creating abilities never spread fire to the world. */
