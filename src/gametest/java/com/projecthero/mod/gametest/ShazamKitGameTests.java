@@ -360,7 +360,7 @@ public class ShazamKitGameTests implements FabricGameTest {
 	}
 
 	/** Hold C: hops between the enemies round him, 5 hits of 16 at most, then its own cooldown. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shazam_rush", timeoutTicks = 80)
 	public void mercuryRushHopsForFiveHits(GameTestHelper helper) {
 		ServerPlayer p = shazam(helper, 4.5, 4.5);
 		Zombie a = zombie(helper, 2.0, 2.0, 200);

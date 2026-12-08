@@ -347,12 +347,13 @@ public class VaultDungeonGameTests implements FabricGameTest {
 		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // monsters live, mob hits land
 		BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
 		ServerPlayer p = mock(helper, Vec3.atBottomCenterOf(at));
-		Zombie z = EntityType.ZOMBIE.create(level);
-		z.moveTo(at.getX() - 1.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
-		z.setNoAi(true);
-		level.addFreshEntity(z);
 		p.getInventory().add(new ItemStack(VaultItems.RIOT_CAPACITOR));
 		helper.runAfterDelay(70, () -> { // a fresh ServerPlayer ignores hits for its first 60 ticks
+			// spawned only now: standing around for 70 ticks, neighbouring tests could kill it
+			Zombie z = EntityType.ZOMBIE.create(level);
+			z.moveTo(at.getX() - 1.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+			z.setNoAi(true);
+			level.addFreshEntity(z);
 			try {
 				p.moveTo(Vec3.atBottomCenterOf(at));
 				float zb = z.getHealth();

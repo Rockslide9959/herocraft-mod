@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -150,8 +151,17 @@ public class EclipseToadGameTests implements FabricGameTest {
 		e.stomach().swallow(level, p);
 		h.assertTrue(e.stomach().holds(p) && p.hasAttached(EclipseToads.SWALLOWED), "inside, with a way back");
 		BlockPos floor = p.blockPosition().below();
-		h.assertTrue(level.getBlockState(floor).is(EclipseToads.FLESH), "standing on flesh, not " + level.getBlockState(floor));
 		h.assertTrue(e.stomach().heart() != null, "there is a heart");
+		// they land at a random angle around the heart: plain flesh or the foot of a rib, never bile, never in a wall
+		Vec3 mid = e.stomach().heart().position();
+		double out = p.position().subtract(mid).horizontalDistance();
+		for (int deg = 0; deg < 360; deg++) {
+			double a = Math.toRadians(deg);
+			BlockPos feet = BlockPos.containing(mid.x + Math.cos(a) * out, p.getY(), mid.z + Math.sin(a) * out);
+			BlockState under = level.getBlockState(feet.below());
+			h.assertTrue(under.is(EclipseToads.FLESH) || under.is(EclipseToads.FLESH_FOLD), "standing on flesh at " + deg + ", not " + under);
+			h.assertTrue(level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir(), "room to stand at " + deg);
+		}
 		e.sink(level);
 		h.assertFalse(e.stomach().holds(p) || p.hasAttached(EclipseToads.SWALLOWED), "the fight ending lets everyone out");
 		h.assertTrue(p.distanceToSqr(e) < 40 * 40, "next to the toad, not " + p.position());

@@ -18,10 +18,15 @@ repositories {
 		content { includeGroupByRegex('software\\.bernie.*') }
 	}
 	// v0.17.1: JEI (compile-only -- the Stark Fabricator's recipes in JEI; the mod runs fine without JEI)
-	maven {
-		name = 'BlameJared'
-		url = 'https://maven.blamejared.com'
-		content { includeGroup('mezz.jei') }
+	// Exclusive: JEI isn't on Maven Central, and asking there first failed CI when Central answered 429.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'BlameJared'
+				url = 'https://maven.blamejared.com'
+			}
+		}
+		filter { includeGroup('mezz.jei') }
 	}
 	maven {
 		name = 'Modrinth'
