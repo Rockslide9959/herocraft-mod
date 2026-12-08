@@ -183,6 +183,9 @@ public final class SpeedForceRealm {
 
 	/** Into the Speed Force (from the portal). False (nothing done) if the dimension is missing or they are already inside. */
 	public static boolean enter(ServerPlayer player) {
+		if (com.projecthero.mod.space.mars.api.MarsTrials.captive(player)) {
+			return false; // v0.18.2: nobody slips out of the Trials of Ares
+		}
 		if (inside(player) || player.getAttachedOrElse(SpeedForceAttachments.TRIP, null) != null) {
 			return false;
 		}

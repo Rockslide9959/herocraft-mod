@@ -217,6 +217,9 @@ public final class HulkMind {
 	 * already in a session.
 	 */
 	public static boolean enter(ServerPlayer player) {
+		if (com.projecthero.mod.space.mars.api.MarsTrials.captive(player)) {
+			return false; // v0.18.2: nobody slips out of the Trials of Ares
+		}
 		if (SESSIONS.containsKey(player.getUUID()) || player.level().dimension() == DIMENSION) {
 			return false;
 		}

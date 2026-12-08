@@ -195,7 +195,10 @@
 		"LivingEntityMutationHitMixin",
 		"VisionPhaseCollideMixin",
 		"VisionPhaseMoveCheckMixin",
-		"VisionProjectilePassMixin"
+		"VisionProjectilePassMixin",
+		"TrialsSetBlockMixin",
+		"TrialsChunkSaveMixin",
+		"TrialsPlayerMixin"
 	],
 	"client": [],
 	"server": [],

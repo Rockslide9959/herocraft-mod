@@ -253,6 +253,9 @@ public final class ShazamJourney {
 
 	/** The player walked up to their illusion: the descent begins. False if they can't go (already in one). */
 	public static boolean begin(ServerPlayer player, ShazamIllusions.Live illusion) {
+		if (com.projecthero.mod.space.mars.api.MarsTrials.captive(player)) {
+			return false; // v0.18.2: nobody slips out of the Trials of Ares
+		}
 		if (SESSIONS.containsKey(player.getUUID()) || !player.isAlive()) {
 			return false;
 		}

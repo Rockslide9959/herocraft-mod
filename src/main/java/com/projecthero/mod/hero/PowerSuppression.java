@@ -162,7 +162,7 @@ public final class PowerSuppression {
 			return;
 		}
 		LAST_MESSAGE.put(player.getUUID(), now);
-		player.displayClientMessage(Component.translatable("message.projecthero.power.erased").withStyle(ChatFormatting.RED), true);
+		player.displayClientMessage(Component.translatable(com.projecthero.mod.space.mars.trials.TrialsGuard.collared(player) ? "projecthero.trials.collar" : "message.projecthero.power.erased").withStyle(ChatFormatting.RED), true);
 	}
 
 	/**

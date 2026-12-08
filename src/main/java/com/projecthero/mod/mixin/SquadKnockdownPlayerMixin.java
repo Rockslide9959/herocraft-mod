@@ -23,7 +23,7 @@ public abstract class SquadKnockdownPlayerMixin {
 	@Inject(method = "updatePlayerPose", at = @At("HEAD"), cancellable = true)
 	private void projecthero$knockedCrawl(CallbackInfo ci) {
 		Player self = (Player) (Object) this;
-		if (SquadKnockdown.isKnocked(self) && !self.isPassenger() && !self.isSpectator()) {
+		if ((SquadKnockdown.isKnocked(self) || com.projecthero.mod.space.mars.trials.TrialsGuard.state(self) == com.projecthero.mod.space.mars.trials.TrialsGuard.OUT_COLD) && !self.isPassenger() && !self.isSpectator()) {
 			if (self.getPose() != Pose.SWIMMING) {
 				self.setPose(Pose.SWIMMING);
 			}
