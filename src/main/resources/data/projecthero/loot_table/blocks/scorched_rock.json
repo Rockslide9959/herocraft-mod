@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "projecthero:blocks/scorched_rock",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projecthero:scorched_rock"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

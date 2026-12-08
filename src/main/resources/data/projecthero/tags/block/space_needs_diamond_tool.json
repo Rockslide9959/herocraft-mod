@@ -3,6 +3,8 @@
   "values": [
     "projecthero:ares_crystal_ore",
     "projecthero:meteoric_iron_ore",
-    "projecthero:stardust_ore"
+    "projecthero:stardust_ore",
+    "projecthero:crimsonite_ore",
+    "projecthero:crimsonite_block"
   ]
 }
