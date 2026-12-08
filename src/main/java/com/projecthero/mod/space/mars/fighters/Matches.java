@@ -171,7 +171,7 @@ final class Matches {
 		/** The spikes a crawler slams out of the floor. */
 		void line(CrystalCrawlerEntity e) {
 			for (int i = 0; i < 6; i++) {
-				spike(e.spike(i), 1.3f, 8 + i * 3, hurtFor(8), e);
+				spike(e.spike(i), 1.3f, 8 + i * 3, hazardFor(8), e);
 			}
 		}
 
@@ -188,7 +188,7 @@ final class Matches {
 			// the floor itself, under somebody's feet
 			if (time > 120 && time % Math.max(24, 70 - arena.teamSize() * 8) == 0 && alive() > 0 && !arena.standing().isEmpty()) {
 				ServerPlayer p = arena.standing().get(arena.random().nextInt(arena.standing().size()));
-				spike(new Vec3(p.getX(), arena.centre().getY(), p.getZ()), 2, 30, hurtFor(7), null);
+				spike(new Vec3(p.getX(), arena.centre().getY(), p.getZ()), 2, 30, hazardFor(7), null);
 			}
 			spikes.removeIf(s -> {
 				if (s.up > time) {
@@ -443,7 +443,8 @@ final class Matches {
 				arena.openGate(gate, 160);
 				Vec3 at = arena.gate(gate).subtract(Vec3.directionFromRotation(0, arena.gateYaw(gate)).scale(8));
 				WarChariotEntity c = new WarChariotEntity(MarsFighters.CHARIOT, level());
-				arena.spawn(c, at, arena.gateYaw(gate));
+				c.moveTo(at.x, at.y, at.z, arena.gateYaw(gate), 0);
+				level().addFreshEntity(c);
 				arena.track(c, false);
 				c.enlist(this, (float) (90 * arena.ease()));
 				chariots.add(c);
@@ -561,7 +562,7 @@ final class Matches {
 		protected void fight(TrialArena arena, int time) {
 			TrialHazards h = arena.hazards();
 			if (time > 80) {
-				h.lava(Math.min(LAVA, (time - 80) / 50f), hurtFor(3));
+				h.lava(Math.min(LAVA, (time - 80) / 50f), hazardFor(3));
 			}
 			if (time == 60) {
 				for (ServerPlayer p : arena.fighters()) {

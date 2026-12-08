@@ -196,6 +196,11 @@ abstract class FighterMatch implements TrialMatch {
 		return (float) (base * arena.damage() * damage);
 	}
 
+	/** For damage the arena itself deals: it scales that for losses on its own. */
+	protected float hazardFor(double base) {
+		return (float) (base * damage);
+	}
+
 	protected int count(int base) {
 		return Math.min(24, Math.round(arena.count(base) * surge));
 	}
