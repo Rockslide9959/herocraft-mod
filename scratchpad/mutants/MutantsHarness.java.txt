@@ -1,0 +1,462 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+
+import com.projecthero.mod.mutant.MutantAwakening;
+import com.projecthero.mod.rogue.Rogue;
+import com.projecthero.mod.rogue.RogueItems;
+import com.projecthero.mod.rogue.RogueMoves;
+import com.projecthero.mod.rogue.RogueSteal;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): films the X-Gene awakenings and Rogue. run/mutantshots.flag holds the parts to film: look moves steal. */
+public final class MutantsHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static boolean walk;
+
+	/** Skins by player UUID (read by MutantsHarnessSkinMixin). */
+	public static final Map<UUID, PlayerSkin> SKINS = new HashMap<>();
+	/** Camera: orbit round {@link #focus} (or the local player when null). */
+	public static volatile Float orbitYaw;
+	public static volatile Vec3 focus;
+	public static volatile float orbitHeight = 0.2f;
+	public static volatile float orbitRadius = 2.6f;
+	public static volatile float lookHeight = 1.0f;
+
+	private MutantsHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("mutantshots.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(MutantsHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "mu-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static UUID uuidFor(String path) {
+		for (long i = 1; i < 20000; i++) {
+			UUID u = new UUID(0x5A5A0000L, i);
+			if (DefaultPlayerSkin.get(u).texture().getPath().contains(path)) {
+				return u;
+			}
+		}
+		throw new IllegalStateException("no uuid for " + path);
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<MinecraftServer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				try {
+					fn.accept(srv);
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] error: " + e);
+					e.printStackTrace();
+				}
+			});
+		}
+	}
+
+	private static ServerPlayer me(MinecraftServer srv) {
+		return srv.getPlayerList().getPlayer(Minecraft.getInstance().player.getUUID());
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MutantsHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			mc.options.fovEffectScale().set(0.0);
+			SKINS.put(mc.player.getUUID(), DefaultPlayerSkin.get(uuidFor("wide/steve")));
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			if (walk) {
+				mc.options.keyUp.setDown(true);
+			}
+			if (recording != null) {
+				Screenshot.grab(mc.gameDirectory, String.format("mu_%s_%03d.png", recording, recFrame++), mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[HARNESS] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("MU_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	private static void shot(int t, String name) {
+		at(t, () -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "mu_still_" + name + ".png",
+				Minecraft.getInstance().getMainRenderTarget(), c -> {
+				}));
+	}
+
+	private static void cam(int t, Vec3 at, Float yaw, float height, float radius, float look) {
+		at(t, () -> {
+			focus = at;
+			orbitYaw = yaw;
+			orbitHeight = height;
+			orbitRadius = radius;
+			lookHeight = look;
+		});
+	}
+
+	private static ServerPlayer fake(ServerLevel level, UUID id, String name, Vec3 at) {
+		GameProfile profile = new GameProfile(id, name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		level.getServer().getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.CREATIVE);
+		f.teleportTo(level, at.x, at.y, at.z, 0f, 0f);
+		return f;
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw) {
+		place(p, at, yaw, 0f);
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		p.yBodyRot = yaw;
+		p.yBodyRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static Mob target(ServerLevel level, Vec3 at) {
+		Mob m = EntityType.HUSK.create(level);
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+		m.setHealth(1000f);
+		level.addFreshEntity(m);
+		return m;
+	}
+
+	private static final double SPACING = 8.0;
+
+	private static void fill(ServerLevel level, Vec3 o, int x0, int x1, int y0, int y1, int z0, int z1,
+			net.minecraft.world.level.block.state.BlockState st) {
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					level.setBlockAndUpdate(BlockPos.containing(o.add(x, y, z)), st);
+				}
+			}
+		}
+	}
+
+
+	private static int t;
+	private static Minecraft mc;
+
+	private static void srv(int dt, java.util.function.Consumer<ServerPlayer> fn) {
+		at(t + dt, () -> server(mc, s -> fn.accept(me(s))));
+	}
+
+	private static void view(boolean first, Vec3 focusAt, float yaw, float height, float radius, float look) {
+		at(t, () -> {
+			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = !first;
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+			orbitYaw = first ? null : yaw;
+			focus = focusAt;
+			orbitHeight = height;
+			orbitRadius = radius;
+			lookHeight = look;
+		});
+	}
+
+	private static final java.util.List<net.minecraft.world.entity.LivingEntity> OUT = new java.util.ArrayList<>();
+
+	private static <T extends Mob> void spawn(ServerPlayer p, EntityType<T> type, double x, double z, float health) {
+		T m = type.create(p.serverLevel());
+		m.moveTo(origin.x + x, origin.y, origin.z + z, 180f, 0f);
+		m.setYHeadRot(180f);
+		m.yBodyRot = 180f;
+		m.setNoAi(true);
+		m.setSilent(true);
+		m.setPersistenceRequired();
+		if (health > 0) {
+			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(health);
+			m.setHealth(health);
+		}
+		p.serverLevel().addFreshEntity(m);
+		OUT.add(m);
+	}
+
+	/** One take: put her back, spawn the targets, film, run the presses {tick, move}. */
+	private static void take(String name, int ticks, boolean first, Vec3 cam, float yaw, float height, float radius, float look, float pitch,
+			java.util.function.Consumer<ServerPlayer> set, Object... presses) {
+		view(first, cam, yaw, height, radius, look);
+		srv(0, p -> {
+			OUT.forEach(net.minecraft.world.entity.Entity::discard);
+			OUT.clear();
+			Rogue.clearCooldowns(p);
+			p.getInventory().items.clear();
+			p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(60)).forEach(net.minecraft.world.entity.Entity::discard);
+			place(p, origin, 0f, pitch);
+			set.accept(p);
+		});
+		record(t + 10, name, ticks);
+		for (int i = 0; i < presses.length; i += 2) {
+			String id = (String) presses[i + 1];
+			srv(12 + (Integer) presses[i], p -> System.out.println("[HARNESS] " + name + " " + id + " -> " + RogueMoves.use(p, id) + " held=" + Rogue.held(p)));
+		}
+		srv(ticks + 9, p -> System.out.println("[HARNESS] " + name + " end: " + p.position().subtract(origin) + " " + OUT.stream().map(e -> e.getMaxHealth() - e.getHealth()).toList()));
+		t += ticks + 14;
+	}
+
+	private static void both(String name, int ticks, Vec3 cam, float yaw, float height, float radius, float look, float pitch,
+			java.util.function.Consumer<ServerPlayer> set, Object... presses) {
+		take(name, ticks, false, cam, yaw, height, radius, look, pitch, set, presses);
+		take(name + "_fp", ticks, true, null, 0, 0, 0, 0, pitch, set, presses);
+	}
+
+	private static void script(Minecraft m) {
+		mc = m;
+		String parts = "";
+		try {
+			parts = Files.readString(Path.of("mutantshots.flag"));
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+		UUID alex = uuidFor("slim/alex");
+		ServerPlayer[] fake = new ServerPlayer[1];
+		SKINS.put(mc.player.getUUID(), DefaultPlayerSkin.get(alex));
+		origin = new Vec3(Math.floor(mc.player.getX()) + 0.5, mc.player.getY(), Math.floor(mc.player.getZ()) + 0.5);
+		t = 5;
+		srv(0, p -> {
+			ServerLevel level = p.serverLevel();
+			level.setDayTime(6000L);
+			level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			p.setGameMode(GameType.SURVIVAL);
+			level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(60)).forEach(net.minecraft.world.entity.Entity::discard);
+			place(p, origin, 0f);
+		});
+		t = 40;
+		if (parts.contains("look")) {
+			for (String who : new String[] { "rogue", "wolverine" }) {
+				view(false, null, 20f, 0.3f, 3.2f, 1.1f);
+				srv(0, p -> {
+					place(p, origin, 0f);
+				});
+				record(t + 4, "awakening_" + who, 122);
+				srv(6, p -> System.out.println("[HARNESS] awakening " + who + " " + MutantAwakening.start(p, com.projecthero.mod.mutant.Mutants.byKey(who))));
+				t += 136;
+			}
+		}
+		srv(0, p -> {
+			Rogue.grant(p);
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(RogueItems.SUIT.get(i).getEquipmentSlot(), new net.minecraft.world.item.ItemStack(RogueItems.SUIT.get(i)));
+			}
+			place(p, origin, 0f);
+		});
+		t += 10;
+		if (parts.contains("look")) {
+			String[] sides = { "front", "right", "back", "left" };
+			for (int s = 0; s < 4; s++) {
+				view(false, null, 360f - 90f * s, 0.3f, 2.4f, 1.0f);
+				shot(t + 6, "rogue_" + sides[s]);
+				t += 8;
+			}
+			view(false, null, 30f, 0.1f, 1.5f, 1.5f);
+			shot(t + 6, "rogue_close");
+			t += 10;
+		}
+		Vec3 mid = origin.add(0, 0, 1);
+		if (parts.contains("moves")) {
+			java.util.function.Consumer<ServerPlayer> one = p -> spawn(p, EntityType.HUSK, 0, 2, 140);
+			both("ground_slam", 48, mid, 250f, 0.5f, 4.5f, 1.2f, 5f, one, 0, RogueMoves.SLAM);
+			srv(0, Rogue::awaken);
+			t += 70;
+			both("haymaker", 52, mid, 250f, 0.4f, 3.6f, 1.2f, 5f, one, 0, RogueMoves.HAYMAKER, 10, RogueMoves.HAYMAKER, 20, RogueMoves.HAYMAKER);
+			both("draining_grab", 62, mid, 250f, 0.4f, 3.4f, 1.2f, 5f, one, 0, RogueMoves.DRAIN);
+			both("meteor_slam", 74, mid, 250f, 1.0f, 16f, 6f, 5f, p -> {
+				one.accept(p);
+				spawn(p, EntityType.HUSK, 2.5, 1.5, 140);
+			}, 0, RogueMoves.SLAM);
+			take("meteor_slam_close", 74, false, null, 250f, 0.3f, 4.5f, 1.0f, 5f, one, 0, RogueMoves.SLAM);
+			both("power_dive", 36, origin.add(0, 0, 8), 270f, 1.5f, 12f, 1.2f, 0f, p -> {
+				for (int i = 0; i < 3; i++) {
+					spawn(p, EntityType.HUSK, (i - 1) * 0.3, 4 + i * 3.5, 140);
+				}
+			}, 0, RogueMoves.DASH);
+			take("power_dive_close", 30, false, null, 250f, 0.4f, 4f, 1f, 0f, p -> {
+			}, 0, RogueMoves.DASH);
+			both("gloves", 44, origin, 20f, 0.2f, 2.2f, 1.2f, 0f, p -> {
+			}, 0, RogueMoves.GLOVES, 22, RogueMoves.GLOVES);
+			take("meteor_slam_boss", 74, false, null, 250f, 0.6f, 7f, 1.2f, 5f, p -> spawn(p, EntityType.WARDEN, 0, 2.2, 0), 0, RogueMoves.SLAM);
+			for (boolean first : new boolean[] { false, true }) {
+				at(t + 3, com.projecthero.mod.client.rogue.RogueClient::toggleFlight);
+				at(t + 24, () -> walk = true);
+				at(t + 40, () -> mc.options.keySprint.setDown(true));
+				srv(1, p -> {
+				});
+				take(first ? "flight_fp" : "flight", 60, first, null, 230f, 0.5f, 5f, 1f, 0f, p -> place(p, origin.add(0, 12, 0), 0f));
+				at(t, () -> {
+					walk = false;
+					mc.options.keyUp.setDown(false);
+					mc.options.keySprint.setDown(false);
+					com.projecthero.mod.client.rogue.RogueClient.toggleFlight();
+				});
+				t += 12;
+			}
+		}
+		if (parts.contains("steal")) {
+			at(t, () -> mc.options.keyUp.setDown(false));
+			srv(0, Rogue::awaken);
+			t += 40;
+			srv(0, p -> {
+				fake[0] = fake(p.serverLevel(), new UUID(0x5A5A0001L, 7), "Tony", origin.add(20, 0, 0));
+				fake[0].setGameMode(GameType.SURVIVAL);
+				System.out.println("[HARNESS] tony " + com.projecthero.mod.hero.PowerGrants.grantHero(fake[0], "iron_man", true));
+			});
+			t += 10;
+			Vec3 side = origin.add(0, 0, 4);
+			both("steal_player", 110, origin.add(0, 0, 3), 270f, 0.8f, 6f, 1.2f, 4f, p -> {
+				fake[0].setHealth(fake[0].getMaxHealth());
+				place(fake[0], origin.add(0, 0, 2), 180f);
+				spawn(p, EntityType.HUSK, -0.6, 8, 400);
+			}, 0, RogueMoves.DRAIN, 66, RogueMoves.STOLEN);
+			srv(0, p -> place(fake[0], origin.add(40, 0, 0), 0f));
+			both("steal_mob", 110, origin.add(0, 0, 3), 270f, 0.8f, 6f, 1.2f, 4f, p -> {
+				spawn(p, EntityType.BLAZE, 0, 2, 100);
+				spawn(p, EntityType.HUSK, -0.6, 8, 400);
+			}, 0, RogueMoves.DRAIN, 62, RogueMoves.STOLEN);
+			both("steal_boss", 110, origin.add(0, 0, 3), 270f, 1f, 7f, 1.6f, 4f, p -> {
+				spawn(p, EntityType.WARDEN, 0, 2.2, 0);
+				spawn(p, EntityType.HUSK, -0.6, 9, 400);
+			}, 0, RogueMoves.DRAIN, 62, RogueMoves.STOLEN);
+			for (String id : new String[] { "hero/saiyan", "hero/thor", "hero/kryptonian", "hero/red_ranger", "hero/hulk", "boss/quake" }) {
+				take("cast_" + id.replace('/', '_'), 50, false, side, 270f, 1.2f, 10f, 1.3f, 4f, p -> {
+					spawn(p, EntityType.HUSK, 0, 7, 400);
+					spawn(p, EntityType.HUSK, 1.5, 8, 400);
+					RogueSteal.give(p, id, "");
+				}, 0, RogueMoves.STOLEN);
+			}
+			srv(0, p -> { // every one of them once, for errors
+				spawn(p, EntityType.HUSK, 0, 4, 4000);
+				int n = 0;
+				for (RogueSteal.Stolen s : RogueSteal.all()) {
+					try {
+						s.move().accept(p);
+						n++;
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] FAILED " + s.id() + " " + e);
+					}
+				}
+				System.out.println("[HARNESS] cast " + n + " of " + RogueSteal.all().size());
+			});
+			t += 80;
+		}
+		at(t + 10, () -> {
+			System.out.println("[HARNESS] DONE");
+			Minecraft.getInstance().stop();
+		});
+	}
+}

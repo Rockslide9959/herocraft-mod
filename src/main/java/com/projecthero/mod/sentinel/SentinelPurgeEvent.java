@@ -467,6 +467,7 @@ public class SentinelPurgeEvent extends EventInstance {
 		}
 		broadcastTitle(level, Component.translatable("title.projecthero.sentinel_purge.victory").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
 				Component.translatable("title.projecthero.sentinel_purge.victory.sub").withStyle(ChatFormatting.GRAY));
+		com.projecthero.mod.gambit.GambitRoyalFlush.masterMoldBeaten(level.getServer(), fighters); // v0.18.2: everyone who took part
 		complete(level);
 	}
 

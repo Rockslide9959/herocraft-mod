@@ -138,7 +138,9 @@ public final class ModCreativeTab {
 				com.projecthero.mod.beastboy.BeastBoyItems.addToCreativeTab(output); // v0.17.3 Beast Boy: the Sakutia Serum
 				com.projecthero.mod.doctorfate.DoctorFateItems.addToCreativeTab(output); // v0.17.3: Doctor Fate
 				com.projecthero.mod.vision.VisionCradle.addToCreativeTab(output); // v0.17.3: Vision -- the Synthezoid Cradle
+				com.projecthero.mod.rogue.RogueItems.addToCreativeTab(output); // v0.18.2: Rogue
 				com.projecthero.mod.mutant.XGene.addToCreativeTab(output);
+				com.projecthero.mod.gambit.item.GambitSuitItem.addToCreativeTab(output); // v0.18.2: Gambit's suit
 				com.projecthero.mod.adamwarlock.AdamWarlockPod.addToCreativeTab(output); // v0.18.2: Adam Warlock -- the Sovereign Birthing Pod
 				com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(output); // v0.18.2: Arthur -- the Sword in the Stone, Excalibur
 				com.projecthero.mod.sentry.item.SentryItems.addToCreativeTab(output); // v0.17.5: the Sentry Serum and the O.X.E. vat

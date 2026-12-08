@@ -728,9 +728,6 @@ public class KharakEntity extends GiantFighter {
 				held.stopRiding();
 				held.startRiding(this, true);
 				sound(SoundEvents.PLAYER_ATTACK_CRIT, 2, 0.5f);
-				if (held instanceof ServerPlayer p) {
-					p.displayClientMessage(Component.translatable("projecthero.mars_match.kharak.grabbed"), true);
-				}
 			}
 		}
 		if (t > 12 && held != null) {
@@ -743,6 +740,9 @@ public class KharakEntity extends GiantFighter {
 				return;
 			} else if (held.getVehicle() != this) {
 				held.startRiding(this, true);
+			}
+			if (held instanceof ServerPlayer p && t % 5 == 0) { // over the game's own "press Shift to dismount"
+				p.displayClientMessage(Component.translatable("projecthero.mars_match.kharak.grabbed"), true);
 			}
 			if (held != null && t >= 22 && t <= 46 && t % 8 == 6) {
 				strike(held, 0.35f, 0, 0);
