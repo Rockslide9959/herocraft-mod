@@ -11,6 +11,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
 import com.projecthero.mod.saiyan.ape.SaiyanApe;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -175,7 +178,7 @@ public final class ApeFilmHarness implements ClientModInitializer {
 			ticks(80);
 		}
 		Thread.sleep(1200);
-		boolean night = name.endsWith("_transform");
+		boolean night = name.endsWith("_transform") || name.startsWith("live");
 		on(p -> p.serverLevel().setDayTime(night ? 18000 : 1000));
 		mc.submit(() -> mc.options.hideGui = from != null).join(); // hiding the HUD hides the hands too
 		Thread.sleep(1500);
@@ -187,6 +190,122 @@ public final class ApeFilmHarness implements ClientModInitializer {
 		forward = sprint = jump = false;
 		log(name + " frames " + frame + " scale " + server(p -> p.getScale()) + " pos " + server(p -> p.position().subtract(base)) + " husks "
 				+ server(p -> p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(90)).stream().map(m -> Math.round(400 - m.getHealth())).toList()));
+	}
+
+	// ---------------------------------------------------------------- the real thing: moon, keys, form rules
+
+	private static void key(net.minecraft.client.KeyMapping k, boolean shift, int hold) throws Exception {
+		Minecraft mc = Minecraft.getInstance();
+		if (shift) {
+			mc.submit(() -> mc.options.keyShift.setDown(true)).join();
+			ticks(4);
+		}
+		mc.submit(() -> k.setDown(true)).join();
+		ticks(hold);
+		mc.submit(() -> k.setDown(false)).join();
+		ticks(2);
+		mc.submit(() -> mc.options.keyShift.setDown(false)).join();
+	}
+
+	private static void look(float pitch) {
+		on(p -> p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0, pitch));
+	}
+
+	private static void now(String what) {
+		log("LIVE " + what + ": " + server(p -> Saiyan.form(p) + " scale " + p.getScale() + " armour " + p.getArmorValue() + " ki " + Math.round(Saiyan.ki(p)) + " tail "
+				+ Saiyan.hasTail(p) + " left " + SaiyanMoon.ticksLeft(p) + " ssj4 " + SaiyanForms.has(p, SaiyanForms.SSJ4) + " husks "
+				+ p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(90)).stream().map(m -> Math.round(400 - m.getHealth())).toList()));
+	}
+
+	private static void ready(SaiyanForm form) {
+		on(p -> {
+			SaiyanMoon.setTail(p, true);
+			p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), "projecthero power tune saiyan rest");
+			SaiyanForms.set(p, form);
+			Saiyan.setKi(p, 200f);
+		});
+	}
+
+	private static void live() throws Exception {
+		var keys = ModKeyBindings.ABILITY_SLOTS;
+		if (want("live_moon")) {
+			ready(SaiyanForm.BASE);
+			film("live_moon", 0, null, null, 10, new double[] { 5.1, 7.4 }, () -> {
+				ticks(10);
+				look(-90);
+				ticks(70);
+				now("moon");
+				look(10);
+				ticks(75);
+				now("grown");
+				for (int i = 0; i < 3; i++) {
+					key(keys[0], false, 2);
+					ticks(9);
+				}
+				ticks(18);
+				now("R x3");
+				key(keys[5], false, 2);
+				ticks(40);
+				now("C");
+				key(keys[4], false, 2);
+				ticks(52);
+				key(keys[1], true, 42);
+				ticks(36);
+				now("Shift+G");
+				key(keys[3], false, 2);
+				key(ModKeyBindings.POWER_SELECT, true, 2);
+				ticks(5);
+				now("Z and Shift+H do nothing");
+				key(keys[2], false, 2);
+				ticks(50);
+				now("X");
+				on(p -> {
+					Mob m = EntityType.HUSK.create(p.serverLevel());
+					m.moveTo(p.getX(), p.getY(), p.getZ() - 3, 0, 0);
+					m.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_AXE));
+					p.serverLevel().addFreshEntity(m);
+					p.hurt(p.damageSources().mobAttack(m), 12f);
+					m.discard();
+				});
+				ticks(45);
+				now("axe");
+			});
+		}
+		if (want("live_golden")) {
+			on(p -> SaiyanForms.unlockAll(p, true));
+			ready(SaiyanForm.SSJ_FULL);
+			film("live_golden", 0, new Vec3(3.4, 3.4, 7), new Vec3(0, 3, 0), 0, new double[] {}, () -> {
+				ticks(6);
+				look(-90);
+				ticks(66);
+				look(0);
+				ticks(80);
+				now("golden");
+				key(ModKeyBindings.POWER_SELECT, true, 2);
+				ticks(36);
+				now("Shift+H");
+			});
+		}
+		if (want("live_clock")) {
+			rate(100f);
+			for (SaiyanForm f : List.of(SaiyanForm.GREAT_APE, SaiyanForm.GOLDEN_GREAT_APE)) {
+				on(p -> SaiyanForms.unlockAll(p, false));
+				ready(SaiyanForm.BASE);
+				on(p -> log("LIVE change " + SaiyanMoon.transform(p, f)));
+				ticks(72 + (f == SaiyanForm.GREAT_APE ? 1200 : 900) - 20);
+				now(f + " 1 s before the end");
+				ticks(60);
+				now(f + " after");
+			}
+			on(p -> p.serverLevel().setDayTime(18000));
+			ready(SaiyanForm.BASE);
+			rate(20f);
+			look(-90);
+			ticks(30);
+			key(ModKeyBindings.POWER_SELECT, true, 2);
+			ticks(90);
+			now("resisted");
+		}
 	}
 
 	private static void script() throws Exception {
@@ -282,6 +401,7 @@ public final class ApeFilmHarness implements ClientModInitializer {
 			on(p -> APE.exit(p, false));
 			ticks(40);
 		});
+		live();
 		film("first_person", 0, null, null, 5, new double[] { 5.1, 7.4, 20.25 }, () -> {
 			on(p -> APE.enter(p, false));
 			ticks(90);
