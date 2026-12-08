@@ -213,6 +213,7 @@
 		"ItemInHandRendererThorMixin",
 		"ItemInHandRendererShazamMixin",
 		"ShazamPoseMixin",
+		"MutantPoseMixin",
 		"SuperSoldierBodyMixin",
 		"WorthyPoseMixin",
 		"ItemInHandRendererWorthyMixin",

@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-/** v0.18.2: the way to become Wolverine. Anyone can use it; it grants the power with bone claws ({@link Wolverine#grant}). */
+/** Can't be made any more (the X-Gene replaced it); serums already crafted still work. Anyone can use it; it grants the power with bone claws ({@link Wolverine#grant}). */
 public class BoneClawSerumItem extends Item {
 	public BoneClawSerumItem(Properties properties) {
 		super(properties.stacksTo(1));
