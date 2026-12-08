@@ -252,13 +252,14 @@ public final class SaiyanHairRenderer {
 			int argb = 0xFF000000 | mesh.rgb[i];
 			for (int e = o + 12; o < e; o += 3) {
 				float x = xyz[o], y = xyz[o + 1], z = xyz[o + 2];
+				Matrix4f at = y <= 0.001f ? up : m; // the hanging part's top edge stays joined to the rest
 				if (grow != 1f) {
 					float rx = Mth.clamp(x, -CAP, CAP), ry = Mth.clamp(y, -0.25f - CAP, 0f), rz = Mth.clamp(z, -CAP, CAP);
 					x = rx + (x - rx) * grow;
 					y = ry + (y - ry) * grow;
 					z = rz + (z - rz) * grow;
 				}
-				m.transformPosition(x, y, z, V);
+				at.transformPosition(x, y, z, V);
 				// the shading is painted into the colours; one upward normal keeps the game's own lighting flat over it
 				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, hurt, lit, normal.x, normal.y, normal.z);
 			}
