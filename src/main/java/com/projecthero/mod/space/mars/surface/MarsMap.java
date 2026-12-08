@@ -19,8 +19,8 @@ import net.minecraft.server.level.ServerLevel;
  * Crimson Dunes} sea, {@link Layout#crystal Crystal Canyons} and a {@link Layout#city city} under a plateau. The order that keeps furthest
  * from {@link MarsOldGround} wins; an Olympus or a city that would still touch old ground is left out (null).
  *
- * <p><b>The city's share:</b> a cylinder {@link #CITY_RADIUS} blocks round its spot from Y -60 to {@link #CITY_TOP}. The plateau's ground is
- * never below {@link #PLATEAU_MIN} there, and no canyon or volcano reaches it. Everywhere else, Y {@link #DEEP} and below is free.
+ * <p>"City" here is a plateau with the Martians' old, walled-up gates in its sides. The cities that people live in are deeper, on a grid of
+ * their own (mars/city); {@link #noShaft} keeps their wells off these places.
  */
 public final class MarsMap {
 	public static final int CELL = 2800, SLOT = CELL / 4;
@@ -180,6 +180,31 @@ public final class MarsMap {
 			}
 		}
 		return List.copyOf(out);
+	}
+
+	/**
+	 * No well or other way down may open at (x, z), with ~25 blocks to spare: Olympus, the dune sea (the Sandworm's), the Crystal Canyons, the
+	 * plateaus' cliffs and the hatches. Maths only.
+	 */
+	public boolean noShaft(int x, int z) {
+		if (reserved(x, z, 25)) {
+			return true;
+		}
+		for (long i = cell(x) - 1; i <= cell(x) + 1; i++) {
+			Layout l = layout(i);
+			if (l.olympus != null && l.olympus.distance(x, z) < OLYMPUS_RADIUS + 60) {
+				return true;
+			}
+		}
+		for (int dx = -25; dx <= 25; dx += 25) {
+			for (int dz = -25; dz <= 25; dz += 25) {
+				PlanetTerrain.Column c = terrain.column(x + dx, z + dz);
+				if (c.duneSea > 0.1 || c.crystal > 0.1) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Whether a building of half-size {@code half} at (x, z) would stand on a city's cliffs, its doors or a hatch. */
