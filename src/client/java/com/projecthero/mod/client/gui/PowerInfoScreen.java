@@ -564,6 +564,9 @@ public final class PowerInfoScreen extends Screen {
 		if (com.projecthero.mod.vision.Vision.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.visionChapter(); // v0.17.3
 		}
+		if (com.projecthero.mod.gambit.Gambit.hasPower(mc.player)) {
+			return com.projecthero.mod.hero.guide.HeroPackGuide.gambitChapter(); // v0.18.2
+		}
 		if (com.projecthero.mod.rogue.Rogue.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.rogueChapter(); // v0.18.2: Rogue
 		}

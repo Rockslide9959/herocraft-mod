@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
 /**
  * v0.18.2 Rogue's HUD, bottom-right:
  * <pre>
- *   Gloves off  Flying
+ *   Gloves off  Flying  Gambit +10%
  *   ROGUE
  *   Kinds [Meter ====------] 4/10      until she is Awakened; at 10/10 a line says to drain a weak boss
  *   Kamehameha                         what she holds, in its colour
@@ -82,6 +82,9 @@ public final class RogueHud {
 		}
 		if (Rogue.isFlying(p)) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.rogue.flying").getString(), VanillaHud.WHITE));
+		}
+		if (com.projecthero.mod.gambit.GambitDuo.active(p)) {
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.rogue.duo").getString(), 0xFFFF8FD8));
 		}
 		hud.tags(tags);
 		if (MoveListOverlay.held()) {

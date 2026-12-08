@@ -81,6 +81,7 @@
 		"LivingEntityPunisherMarkMixin",
 		"RogueWeakenedMixin",
 		"TitansTogetherDamageMixin",
+		"GambitDuoDamageMixin",
 		"LivingEntityThorStormMixin",
 		"LivingEntityUltronDamageMixin",
 		"LivingEntityIronManHullMixin",

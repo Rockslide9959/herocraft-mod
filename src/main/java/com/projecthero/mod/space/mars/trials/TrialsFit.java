@@ -39,7 +39,7 @@ final class TrialsFit {
 	private static final ResourceLocation ID = ProjectHeroMod.id("trials_upgrade");
 
 	private static final List<Consumer<ServerPlayer>> COOLDOWNS = List.of(AdamWarlock::clearCooldowns, Arthur::clearCooldowns, BeastBoy::clearCooldowns,
-			DoctorFate::clearCooldowns, Raven::clearCooldowns, com.projecthero.mod.rogue.Rogue::clearCooldowns, Sentry::clearCooldowns, Shazam::clearCooldowns, Spin::clearCooldowns, Starfire::clearCooldowns,
+			DoctorFate::clearCooldowns, com.projecthero.mod.gambit.Gambit::clearCooldowns, Raven::clearCooldowns, com.projecthero.mod.rogue.Rogue::clearCooldowns, Sentry::clearCooldowns, Shazam::clearCooldowns, Spin::clearCooldowns, Starfire::clearCooldowns,
 			Vision::clearCooldowns, SaiyanKit::resetCooldowns);
 
 	private TrialsFit() {

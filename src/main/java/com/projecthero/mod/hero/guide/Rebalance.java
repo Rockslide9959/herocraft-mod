@@ -35,6 +35,7 @@ public final class Rebalance {
 			"projecthero.guide.rogue",
 			"projecthero.guide.spin",
 			"projecthero.guide.adam_warlock",
+			"projecthero.guide.gambit",
 			"projecthero.guide.arthur",
 			"projecthero.guide.dino_charge",
 			"projecthero.guide.stand.the_world",

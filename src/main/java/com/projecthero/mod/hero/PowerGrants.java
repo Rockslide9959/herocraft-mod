@@ -33,6 +33,7 @@ public final class PowerGrants {
 			"vision", // v0.17.3: Vision
 			"rogue", // v0.18.2: Rogue
 			"adam_warlock", // v0.18.2: Adam Warlock
+			"gambit", // v0.18.2: Gambit
 			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
 			"falcon", "silver_surfer", // v0.17.1
@@ -95,6 +96,7 @@ public final class PowerGrants {
 			"doctor_fate", // v0.17.3: only the Helmet of Fate (the Tomb of Nabu)
 			"vision", // v0.17.3: only the Mind Stone in the Synthezoid Cradle
 			"adam_warlock", // v0.18.2: only the Sovereign Birthing Pod
+			"gambit", // v0.18.2: only the X-Gene
 			"arthur", // v0.18.2: only the Sword in the Stone
 			"sentry", // v0.17.5: only the Sentry Serum in The Vault's O.X.E. vat
 			"speed_force_speedster", // v0.17.1: the Speed Force takes a Speedster (the upgrade), never a serum
@@ -287,6 +289,10 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.vision.Vision.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " Vision" : name + " is already Vision"));
 			}
+			case "gambit" -> { // v0.18.2
+				boolean ok = com.projecthero.mod.gambit.Gambit.grant(target);
+				return new Result(ok, Component.literal(ok ? "Made " + name + " Gambit" : name + " is already Gambit"));
+			}
 			case "rogue" -> { // v0.18.2: Rogue
 				boolean ok = com.projecthero.mod.rogue.Rogue.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " Rogue" : name + " is already Rogue"));
@@ -419,6 +425,7 @@ public final class PowerGrants {
 			case "vision" -> com.projecthero.mod.vision.Vision.revoke(target); // v0.17.3
 			case "rogue" -> com.projecthero.mod.rogue.Rogue.revoke(target); // v0.18.2: Rogue
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
+			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.revoke(target); // v0.17.1

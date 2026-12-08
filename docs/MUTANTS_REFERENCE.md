@@ -46,6 +46,8 @@ She awakens after draining 10 kinds of mob, then a boss that was at 25% health o
 
 **Stealing:** one thing at a time, for 60 s, and only if the drain did damage. A robbed player hits at 80% for 10 s and keeps everything.
 
+**With Gambit:** `GambitDuo.rogue` is set in `RogueMod`; see `GAMBIT_REFERENCE.md`.
+
 **Commands:** `/projecthero power tune rogue awaken | cooldowns | steal <id>`.
 
 **Adding a Hero-Tier power?** Give it a `hero("<key>", ...)` line in `RogueStolenList` and a name `projecthero.rogue.stolen.hero.<key>`. `RogueGameTests` fails without the line.
@@ -60,7 +62,7 @@ She awakens after draining 10 kinds of mob, then a boss that was at 25% health o
 | The Punisher | Burst Fire |
 | Wolverine | Claw Flurry |
 | Rogue | Southern Haymaker |
-| gambit | Kinetic Card |
+| Gambit | Kinetic Card |
 | The Hulk | Thunderclap |
 | Moon Knight | Crescent Darts |
 | Super Soldier | Shield Charge |

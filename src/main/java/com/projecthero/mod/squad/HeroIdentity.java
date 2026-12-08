@@ -110,6 +110,9 @@ public final class HeroIdentity {
 		if (com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return "projecthero.squad.identity.vision"; // v0.17.3
 		}
+		if (com.projecthero.mod.gambit.Gambit.hasPower(player)) {
+			return "projecthero.squad.identity.gambit"; // v0.18.2
+		}
 		if (com.projecthero.mod.rogue.Rogue.hasPower(player)) {
 			return "projecthero.squad.identity.rogue"; // v0.18.2: Rogue
 		}

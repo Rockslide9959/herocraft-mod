@@ -76,6 +76,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.vision.Vision.hasPower(player) // v0.17.3: Vision
 				|| com.projecthero.mod.rogue.Rogue.hasPower(player) // v0.18.2: Rogue
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
+				|| com.projecthero.mod.gambit.Gambit.hasPower(player) // v0.18.2: Gambit
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
@@ -139,6 +140,7 @@ public final class HeroTiers {
 			"vision", // v0.17.3: Vision
 			"rogue", // v0.18.2: Rogue
 			"adam_warlock", // v0.18.2: Adam Warlock
+			"gambit", // v0.18.2: Gambit
 			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
@@ -187,6 +189,7 @@ public final class HeroTiers {
 			case "vision" -> com.projecthero.mod.vision.Vision.hasPower(player); // v0.17.3
 			case "rogue" -> com.projecthero.mod.rogue.Rogue.hasPower(player); // v0.18.2: Rogue
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
+			case "gambit" -> com.projecthero.mod.gambit.Gambit.hasPower(player); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
@@ -358,6 +361,11 @@ public final class HeroTiers {
 			case "vision" -> { // v0.17.3
 				if (com.projecthero.mod.vision.Vision.hasPower(player)) {
 					com.projecthero.mod.vision.Vision.revoke(player);
+				}
+			}
+			case "gambit" -> { // v0.18.2
+				if (com.projecthero.mod.gambit.Gambit.hasPower(player)) {
+					com.projecthero.mod.gambit.Gambit.revoke(player);
 				}
 			}
 			case "rogue" -> com.projecthero.mod.rogue.Rogue.revoke(player); // v0.18.2: Rogue
@@ -729,6 +737,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("gambit") && com.projecthero.mod.gambit.Gambit.hasPower(player)) {
+			return true; // v0.18.2
 		}
 		if (!excludeHeroKeys.contains("rogue") && com.projecthero.mod.rogue.Rogue.hasPower(player)) {
 			return true; // v0.18.2: Rogue

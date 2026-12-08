@@ -141,6 +141,8 @@ public final class QuirkFx {
 	public static final int F_VERTICAL = 1 << 20;
 	/** Blast: no ground shock ring (mid-air). */
 	public static final int F_NO_RING = 1 << 21;
+	/** Blast: only its own two colours, no orange fireballs, embers or white core (Gambit's kinetic blasts). */
+	public static final int F_NO_FIRE = 1 << 22;
 
 	public static final EntityType<QuirkFxEntity> TYPE = register("quirk_fx",
 			EntityType.Builder.<QuirkFxEntity>of(QuirkFxEntity::new, MobCategory.MISC)

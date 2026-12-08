@@ -57,6 +57,7 @@ public final class RogueMod {
 		RogueItems.initialize();
 		RogueDamage.initialize();
 		RogueStolenList.fill();
+		com.projecthero.mod.gambit.GambitDuo.rogue = Rogue::hasPower; // the two of them in one squad: 10% more damage each
 		PayloadTypeRegistry.playC2S().register(FlightPayload.TYPE, FlightPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(FlightPayload.TYPE, (payload, c) -> {
 			if (Rogue.hasPower(c.player()) && !PowerSuppression.refuse(c.player())) {
