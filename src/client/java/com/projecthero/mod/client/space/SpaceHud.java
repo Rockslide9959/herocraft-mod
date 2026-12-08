@@ -39,7 +39,7 @@ public final class SpaceHud {
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.level == null || mc.options.hideGui) {
+		if (p == null || mc.level == null || mc.options.hideGui || com.projecthero.mod.client.space.rocket.RocketCamera.scene()) {
 			return;
 		}
 		var dim = mc.level.dimension();

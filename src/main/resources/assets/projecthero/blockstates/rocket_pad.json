@@ -1,0 +1,82 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "projecthero:block/rocket_pad"
+    },
+    "part=1": {
+      "model": "projecthero:block/rocket_pad_1"
+    },
+    "part=2": {
+      "model": "projecthero:block/rocket_pad_2"
+    },
+    "part=3": {
+      "model": "projecthero:block/rocket_pad_3"
+    },
+    "part=4": {
+      "model": "projecthero:block/rocket_pad_4"
+    },
+    "part=5": {
+      "model": "projecthero:block/rocket_pad_5"
+    },
+    "part=6": {
+      "model": "projecthero:block/rocket_pad_6"
+    },
+    "part=7": {
+      "model": "projecthero:block/rocket_pad_7"
+    },
+    "part=8": {
+      "model": "projecthero:block/rocket_pad_8"
+    },
+    "part=9": {
+      "model": "projecthero:block/rocket_pad_9"
+    },
+    "part=10": {
+      "model": "projecthero:block/rocket_pad_10"
+    },
+    "part=11": {
+      "model": "projecthero:block/rocket_pad_11"
+    },
+    "part=12": {
+      "model": "projecthero:block/rocket_pad_12"
+    },
+    "part=13": {
+      "model": "projecthero:block/rocket_pad_13"
+    },
+    "part=14": {
+      "model": "projecthero:block/rocket_pad_14"
+    },
+    "part=15": {
+      "model": "projecthero:block/rocket_pad_15"
+    },
+    "part=16": {
+      "model": "projecthero:block/rocket_pad_16"
+    },
+    "part=17": {
+      "model": "projecthero:block/rocket_pad_17"
+    },
+    "part=18": {
+      "model": "projecthero:block/rocket_pad_18"
+    },
+    "part=19": {
+      "model": "projecthero:block/rocket_pad_19"
+    },
+    "part=20": {
+      "model": "projecthero:block/rocket_pad_20"
+    },
+    "part=21": {
+      "model": "projecthero:block/rocket_pad_21"
+    },
+    "part=22": {
+      "model": "projecthero:block/rocket_pad_22"
+    },
+    "part=23": {
+      "model": "projecthero:block/rocket_pad_23"
+    },
+    "part=24": {
+      "model": "projecthero:block/rocket_pad_24"
+    },
+    "part=25": {
+      "model": "projecthero:block/rocket_pad_25"
+    }
+  }
+}

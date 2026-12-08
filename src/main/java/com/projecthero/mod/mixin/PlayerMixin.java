@@ -42,6 +42,10 @@ public abstract class PlayerMixin {
 		if (self.getVehicle() instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity hb && hb.holdsClimber(self)) {
 			cir.setReturnValue(false);
 		}
+		// v0.18.2: nobody climbs out of a rocket in flight
+		if (com.projecthero.mod.space.rocket.Rockets.strappedIn(self)) {
+			cir.setReturnValue(false);
+		}
 		// v0.17.2 round 3: a squad mate inside Cannonbolt's ball gets out when he uncurls, not before
 		if (com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltStow.stowed(self)) {
 			cir.setReturnValue(false);
