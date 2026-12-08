@@ -656,7 +656,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 	private static void patrol(Minecraft mc) {
 		mc.options.entityDistanceScaling().set(3.0);
 		double[] o = find(PlanetTerrain.Variant.MARS_PLAINS);
-		Vec3 eye = ground(o[0] + 85, o[1], 7);
+		Vec3 eye = ground(o[0] + 63, o[1] + 24, 5);
 		at(5, () -> server(mc, p -> view(p, eye, ground(o[0] + 45, o[1] - 20, 1))));
 		at(140, () -> server(mc, p -> {
 			p.serverLevel().getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
