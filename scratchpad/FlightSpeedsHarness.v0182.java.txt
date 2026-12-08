@@ -144,7 +144,7 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		suit("mark_9", false);
 		suit("mark_8", false);
 		if (fast) {
-			ALL.removeIf(f -> !List.of("kryptonian", "saiyan_ssb", "silver_surfer", "ironman_mark_vii", "jetray", "falcon").contains(f.name));
+			ALL.removeIf(f -> !List.of("kryptonian", "saiyan_ssb", "silver_surfer", "ironman_mark_vii", "jetray").contains(f.name));
 		}
 		if (film) {
 			ALL.removeIf(f -> !f.film);
@@ -185,7 +185,8 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		}
 		if (++world < 80) {
 			if (world == 20) {
-				mc.options.renderDistance().set(film ? 8 : fast ? 6 : 12);
+				mc.options.renderDistance().set(12);
+				mc.options.broadcastOptions(); // or the server goes on sending the 2 chunks it was told about at login
 				mc.options.fov().set(70);
 				org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
 				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -219,9 +220,6 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 		int start = READY, sprintAt = start + CRUISE, boostAt = sprintAt + SPRINT, stopAt = boostAt + BOOST, cruiseAgain = stopAt + STOP, let = cruiseAgain + 50,
 				end = let + STOP;
 		if (t == 0) {
-			if (fast) {
-				mc.options.renderDistance().set(f.name.equals("falcon") ? 12 : 6);
-			}
 			keys(mc, false, false);
 			last = null;
 			top = offline = 0;
@@ -235,7 +233,7 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 				com.projecthero.mod.hero.HeroTiers.wipeAll(s);
 				s.removeAllEffects();
 				s.setHealth(s.getMaxHealth());
-				s.teleportTo(s.serverLevel(), film ? 0.5 : 0.5, film ? 130 : 100, line * 400 + 0.5, -90f, 0f);
+				s.teleportTo(s.serverLevel(), film ? 0.5 : 0.5, film ? 190 : fast ? 230 : 100, line * 400 + 0.5, -90f, 0f);
 				s.getAbilities().mayfly = true;
 				s.getAbilities().flying = true;
 				s.onUpdateAbilities();
@@ -266,6 +264,20 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 			if (p.getX() < last.x - 0.5) {
 				yank++;
 			}
+		}
+		if (fast && t > boostAt && t < stopAt && t % 20 == 0) { // how far ahead each side has the world
+			int cx = p.chunkPosition().x, cz = p.chunkPosition().z, mine = 0;
+			while (mine < 20 && !(p.level().getChunk(cx + mine, cz) instanceof net.minecraft.world.level.chunk.EmptyLevelChunk)) {
+				mine++;
+			}
+			int has = mine;
+			server(s -> {
+				int n = 0;
+				while (n < 24 && s.serverLevel().getChunkSource().getChunkNow(cx + n, cz) != null) {
+					n++;
+				}
+				System.out.println("[FLIGHT]   chunks ahead: client " + has + " server " + n + " known " + String.format("%.1f", s.getKnownMovement().length() * 20));
+			});
 		}
 		last = p.position();
 		if (t == sprintAt - 21 || t == boostAt - 21 || t == stopAt - 21) {
@@ -313,6 +325,6 @@ public final class FlightSpeedsHarness implements ClientModInitializer {
 				new GameRules(), WorldDataConfiguration.DEFAULT);
 		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
 				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
-						.getHolderOrThrow(film ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+						.getHolderOrThrow(film || fast ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
 	}
 }
