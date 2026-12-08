@@ -4704,6 +4704,16 @@
       }
     ]
   },
+  "shazam_transform": {
+    "subtitle": "subtitles.projecthero.shazam_transform",
+    "sounds": [
+      {
+        "name": "projecthero:shazam/transform",
+        "volume": 0.9,
+        "attenuation_distance": 32
+      }
+    ]
+  },
   "shazam_crackle": {
     "subtitle": "subtitles.projecthero.shazam_crackle",
     "sounds": [
