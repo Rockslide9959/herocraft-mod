@@ -9,8 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server (v0.17.3 Saiyan revamp): charge Ki on / off (V goes through the ability slots; these stay for old clients), H
- * (Super Saiyan at full Rage) and the double-tap-jump flight toggle. The server re-checks everything.
+ * Client to server: H (forms) and the double-tap-jump flight toggle. The moves go through the ability slots.
  */
 public record SaiyanActionPayload(Action action, int arg) implements CustomPacketPayload {
 	public enum Action {

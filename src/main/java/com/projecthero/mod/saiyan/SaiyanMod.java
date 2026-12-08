@@ -37,6 +37,7 @@ public final class SaiyanMod {
 	public static void initialize() {
 		SaiyanItems.initialize();
 		SaiyanDamage.initialize();
+		com.projecthero.mod.saiyan.ape.SaiyanApe.onTailCut = SaiyanDamage::loseTail;
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);

@@ -91,7 +91,6 @@ public final class SaiyanConfig {
 	public static final int STRONG_WINDOW = 10 * S;
 
 	// ---------------------------------------------------------------- the tail and the Great Ape
-	public static final float TAIL_CUT_DAMAGE = 10f;
 	public static final int TAIL_REGROW = 24000;
 	public static final int MOON_LOOK = 3 * S;
 	public static final int MOON_RESIST = 5 * MIN;

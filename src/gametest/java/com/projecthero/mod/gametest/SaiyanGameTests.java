@@ -446,7 +446,8 @@ public class SaiyanGameTests implements FabricGameTest {
 		Zombie z = target(helper, 0, 3);
 		helper.assertTrue(!Saiyan.hiddenFrom(p, z), "seen up close");
 		p.setPos(z.position().add(0, 18, 0));
-		helper.assertTrue(Saiyan.hiddenFrom(p, z) && !z.canAttack(p), "not from 18 blocks");
+		z.setTarget(p);
+		helper.assertTrue(Saiyan.hiddenFrom(p, z) && z.getTarget() == null, "not from 18 blocks");
 		SaiyanForms.set(p, SaiyanForm.SSB);
 		helper.assertTrue(!Saiyan.hiddenFrom(p, z), "only as a God");
 		helper.succeed();

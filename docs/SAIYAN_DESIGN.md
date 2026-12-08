@@ -1,13 +1,71 @@
-# Saiyan design (v0.17.3)
+# Saiyan design (v0.18.2)
 
-The core numbers live in `saiyan/SaiyanConfig.java` (its header table is the reference for Ki, Rage, Super Saiyan, Kaioken,
-Zenkai, the stronger-foe bonus and flight); the moves in `saiyan/kit/SaiyanKitConfig.java`. This doc covers what was added
-after the revamp: the hero landing, the tail, the hair being stashed, and the secret Ultra Instinct.
+Numbers: `SaiyanConfig` (body, Ki, unlocks), `SaiyanForm` (each form), `kit/SaiyanKitConfig` and `kit/SaiyanSpiritBomb` (moves).
+Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks), `SaiyanMoon` (tail, full moon), `SaiyanKit` +
+`SaiyanKitMelee` / `SaiyanKitKi` (moves), `SaiyanAbilityManager` (keys), `SaiyanDamage` (hits taken).
 
-## Keys (unchanged rules)
+## Keys (user approved, 2026-12-08)
 
-H = the transformation key the power already had (selector-only rule: no new H/N abilities were added). X = movement, V = utility/mode.
-Ultra Instinct uses the **same H press** as Super Saiyan: Base -> (H at full Rage) Super Saiyan -> (H again, once unlocked) Ultra Instinct.
+| Key | Tap / hold | Shift |
+|---|---|---|
+| R | Saiyan Rush | Meteor Strike |
+| G | Ki Blast Volley | Kamehameha (hold) |
+| X | Instant Transmission | Afterimage |
+| C | Kiai Burst | Earth Breaker |
+| Z | Spirit Bomb (hold) | Solar Flare |
+| V | Charge Ki (hold) | Flight |
+| H | next form; hold: form wheel | back to Base (in Base: the power wheel) |
+
+No "form move": the user turned that down. Left click is the 5-hit combo; double-tap jump also flies.
+
+## Power %
+
+A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% (`Saiyan.powered`). Nothing multiplies it.
+Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
+16-32, full Spirit Bomb 100-200 (half with no life around). Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value.
+
+## Ki
+
+200, up to 300 with Zenkai. +2 a second in Base and Full Power only. V charges 5, 10, then 15 a second (a step every 1.5 s). At 0 in
+a form: Base and Exhausted for 15 s (Slowness I, Weakness I, no transforming, half regen). A charging Kamehameha never takes the
+last of it. **Battle Hunger** +2 a melee hit, +4 a finisher; in a form at most once every 2 s, or constant hits would outrun every
+drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max Ki, 10 min cooldown.
+
+## Forms
+
+| Form | Power | Entry Ki | Ki/s | Extra |
+|---|---|---|---|---|
+| Kaioken I / II / III | 15 / 25 / 35% | 10 / 20 / 30 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
+| Super Saiyan | 30% | 20 | 1 | 50% knockback resistance, blasts 25% faster |
+| Full Power | 35% | 10 | 0.25 | the same, and Ki regen |
+| Super Saiyan 2 | 45% | 30 | 1.5 | lightning to 3 enemies (40%), 15% crit |
+| Super Saiyan 3 | 60% | 50 | 2.25 | Dragon Fist, flight 20% slower |
+| Super Saiyan 4 | 65% | 50 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
+| God | 70% | 40 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
+| Blue | 80% | 15 | 3 | piercing volley, wider Kamehameha, moves cost 30% less Ki |
+| Blue Kaioken | 90% | 15 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing, +20% damage taken |
+| UI -Sign- | 85% | 15 | 4 | 40% dodge |
+| Mastered UI | 100% | 15 | 4.5 | 70% dodge with a counter punch, 8-hit flurry, Silver Dragon Flash |
+
+- **Price** = the entry Ki of every form climbed, +20 for each one skipped that isn't mastered (Kaioken I/II once III was used, Full
+  Power, SSJ2 once SSJ3 is unlocked, God once Blue is). Another line is priced from Base. Stepping down a line is free, no burst.
+- God to Mastered UI costs 85 Ki: about 25 s of it from 200 Ki and 45 from 300 (the user's numbers).
+- **Entering** (not stepping down): a 4-block shockwave and 1 s without harm, at most once every 10 s.
+- H from Base starts the line last picked on the wheel; before any pick Kaioken, then Super once unlocked. -Sign- needs Blue (or Blue
+  Kaioken) under 30% health, Mastered needs -Sign-; neither can be skipped to.
+- Logout and a new dimension keep the form; death ends it and fills the bar. Losing the power keeps every unlock.
+
+**Unlocks.** SSJ: under 25% health in a boss fight, or a pet or squadmate dies within 16 blocks (the first time is free and tops Ki up
+to 100). Full Power: 30 min in SSJ. SSJ2: the Wither falls to you in SSJ. SSJ3: 15 min in SSJ2. SSJ4: survive a whole Golden Great Ape.
+God: a Divine Ki Core, or V held 5 s between two other charging Saiyans on different sides. Blue: 5 min in God. Blue Kaioken: Blue and
+Kaioken III. -Sign-: the secret trial below. Mastered: 100 auto-dodges in -Sign-.
+
+**Saving.** `SaiyanState.progress` is a map (unlocks, clocks, Zenkai, tail), so a new one needs no codec field. Keep its keys short: it is
+re-sent with the bar.
+
+**Commands (ops):** `/projecthero power tune saiyan unlock_all | reset | form <key> | ki <n> | zenkai <0-100> | tail on|off | rest`.
+
+Films: `sh scratchpad/v0182/saiyan_forms/film.sh`, in `docs/screenshots/v0.18.2/saiyan_forms/`.
 
 ## Hero landing (tester note)
 
@@ -37,33 +95,12 @@ User: "remove the Super Saiyan hair from the mod for now, keep it stashed". File
 
 ## Ultra Instinct (secret)
 
-Code: `saiyan/SaiyanUltraInstinct.java`. Saved in the synced `SaiyanState.abilityReadyAt` map (`ui_unlocked`, `ui_since`,
-`ui_until`, `ui_lock`) because the state's record codec is at its 16-field limit.
+`SaiyanUltraInstinct`. **The trial** runs only once Blue is unlocked (an older unlock counts from then on): against a stronger foe (a boss,
+or 1.5x the Saiyan's max health), spend 10 s in all at or under 25% health and take 5 hits there. Healing above 40%, the fight
+lapsing (10 s) or dying starts it over. The Guidebook only hints at it ("Beyond anger").
 
-**Unlock (once, permanent).** In a fight with a *stronger foe* (a boss, or 1.5x his max health; the existing 10 s window), be at
-or below 25% max health (10 of 40) for 10 s in total and take at least 5 hits while there, without dying. Healing above 40%,
-the stronger-foe window lapsing, or dying resets the count. On unlock: a silver flash and two chat lines (the second tells him
-to press H as a Super Saiyan). The Guidebook only carries the hint "Beyond anger": a Saiyan pushed to the edge by a far stronger
-enemy who keeps standing can find a calm beyond anger.
-
-**Entering.** H while a Super Saiyan, unlocked, not exhausted, with 50+ Ki. Plays the transformation burst again in silver.
-
-**The form (30 s max).**
-- Silver aura (palette `#8C9CB8 / #E8F0FF / #FFFFFF`), silver tail, silver Ki colour, HUD title "Ultra Instinct" with its clock.
-- +40% movement speed (and +40% flight speed) on top of Super Saiyan's; +25% damage on top of Super Saiyan's +35%.
-- **Auto-dodge**: 60% of melee hits and 75% of projectiles are sidestepped, at most one every 6 ticks. He steps 1.6 blocks
-  (fallback 0.96) perpendicular to the attack line onto the free side; a silver afterimage (the kit's GHOST effect) stays where
-  he stood; a dodged projectile is removed. Explosions, fire, falls and invulnerability-bypassing damage can't be dodged.
-- **Counter**: any hit he lands within 2 s of a dodge deals +50% more (on top of everything else).
-- **Cost**: 3 Ki a second and no Ki regen. Ends at 0 Ki or after 30 s; Super Saiyan's own 3-minute timer is held while it runs.
-
-**After.** Super Saiyan ends with it (its normal 60 s lockout and Rage reset), Slowness II + Weakness I for 10 s, and no Ultra
-Instinct for 3 minutes. Death ends it quietly and still starts the 3-minute lockout.
-
-**Op command (testing; not in the Guidebook):** `/projecthero power tune saiyan ultra` unlocks it, transforms and enters it.
-
-Tests: `SaiyanUltraInstinctGameTests` (landing style, unlock count steps / reset, entry rules + Ki drain step, the dodge
-chances via a forced roll, the counter, undodgeable damage, the end).
+**Auto-dodge**: melee swings and projectiles, at most one every 6 ticks: a 1.6-block sidestep that leaves an afterimage (only a sway in
+the middle of a rooted move). Explosions, fire, falls and magic can't be dodged. Mastered answers with a full punch within 5 blocks.
 
 ## v0.17.4: 3D flame aura, first-person rework, Dragon Ball sounds
 

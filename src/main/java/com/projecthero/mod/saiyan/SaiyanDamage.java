@@ -9,12 +9,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * The Saiyan's hits, both ways (v0.18.2: nothing multiplies what a Saiyan deals any more; a move's damage is set by Power %).
@@ -22,8 +20,7 @@ import net.minecraft.world.item.ItemStack;
  *   <li><b>Taken</b>: none in the second after transforming, none from falls during a move or flight, the Ultra Instinct dodge,
  *   and +20% in Blue Kaioken (a changed hit is cancelled and re-issued behind a guard, vanilla's difficulty scaling undone
  *   first).</li>
- *   <li><b>After</b> a hit lands: the fight watch ({@link Saiyan#onHurt}, {@link Saiyan#onHitLanded}), and a Great Ape's tail
- *   cut by a heavy sword or axe blow.</li>
+ *   <li><b>After</b> a hit lands: the fight watch ({@link Saiyan#onHurt}, {@link Saiyan#onHitLanded}).</li>
  * </ul>
  * Left click on a creature is the kit's combo; charging Ki or being held by a move cancels the swing.
  */
@@ -86,15 +83,9 @@ public final class SaiyanDamage {
 			return;
 		}
 		Saiyan.onHurt(victim, attacker);
-		if (!blocked && attacker != null && source.getDirectEntity() == attacker && base >= SaiyanConfig.TAIL_CUT_DAMAGE && Saiyan.form(victim).ape()) {
-			ItemStack weapon = attacker.getMainHandItem();
-			if (weapon.is(ItemTags.SWORDS) || weapon.is(ItemTags.AXES)) {
-				loseTail(victim);
-			}
-		}
 	}
 
-	/** The tail is cut off: an ape ends with it. It grows back after a day. */
+	/** The tail is cut off (by a heavy sword or axe blow, {@code SaiyanApe.onTailCut}): an ape ends with it. It grows back after a day. */
 	public static void loseTail(ServerPlayer p) {
 		if (Saiyan.hasTail(p)) {
 			SaiyanMoon.setTail(p, false);
