@@ -12,6 +12,7 @@
       "com.projecthero.mod.gametest.SpaceGameTests",
       "com.projecthero.mod.gametest.SpaceGearGameTests",
       "com.projecthero.mod.gametest.SpaceWorldGameTests",
+      "com.projecthero.mod.gametest.MarsSurfaceGameTests",
       "com.projecthero.mod.gametest.SpaceStructureGameTests",
       "com.projecthero.mod.gametest.SpaceMobsGameTests",
       "com.projecthero.mod.gametest.MoonGameTests",
@@ -411,6 +412,7 @@
       "com.projecthero.mod.gametest.PowerArmourGameTests",
       "com.projecthero.mod.gametest.SquadKnockdownGameTests",
       "com.projecthero.mod.gametest.MarsRoverGameTests",
+      "com.projecthero.mod.gametest.SandwormGameTests",
       "com.projecthero.mod.gametest.SoundFilesGameTests"
     ]
   },

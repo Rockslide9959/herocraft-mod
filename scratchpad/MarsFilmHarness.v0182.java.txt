@@ -1,0 +1,504 @@
+// v0.18.2 Moon film harness (self-driving, self-closing). To use: copy to
+// src/client/java/com/projecthero/mod/client/MarsFilmHarness.java, add "com.projecthero.mod.client.MarsFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/mars.flag = "<out dir>|map" (a map and timings), "|stills", "|films", "|storm", add "_night" for night, run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Films: node scratchpad/mars_film_v0182.js.
+// Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.mars.surface.*;
+import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/MarsFilmHarness.v0182.java.txt. */
+public final class MarsFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, frame;
+	private static File out;
+	private static String mode = "terrain";
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static volatile BiConsumer<ServerPlayer, Integer> step;
+	private static volatile int stepTick;
+	private static volatile String filming;
+	static PlanetTerrain mars;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mars.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] f = Files.readString(flag).trim().split("\\|");
+			out = new File(f[0]);
+			mode = f[1];
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MarsFilmHarness::tick);
+		ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			BiConsumer<ServerPlayer, Integer> s = step;
+			if (s != null && !srv.getPlayerList().getPlayers().isEmpty()) {
+				try {
+					s.accept(srv.getPlayerList().getPlayers().get(0), stepTick++);
+				} catch (Throwable e) {
+					e.printStackTrace();
+					step = null;
+				}
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_500_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "mars-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " at " + mc.player.position());
+	}
+
+	static void at(int tick, Runnable r) {
+		AT.add(tick);
+		PLAN.add(r);
+	}
+
+	static void setStep(BiConsumer<ServerPlayer, Integer> s) {
+		stepTick = 0;
+		step = s;
+	}
+
+	static float[] look(Vec3 from, Vec3 to) {
+		double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+		return new float[] { (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0), (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))) };
+	}
+
+	/** Puts the camera at {@code eye}, looking at {@code to}, on the Moon. */
+	static void view(ServerPlayer p, Vec3 eye, Vec3 to) {
+		float[] lk = look(eye, to);
+		ServerLevel lv = p.server.getLevel(SpaceDimensions.MARS);
+		if (p.serverLevel() != lv) {
+			p.teleportTo(lv, eye.x, eye.y - 1.62, eye.z, lk[0], lk[1]);
+		} else {
+			p.connection.teleport(eye.x, eye.y - 1.62, eye.z, lk[0], lk[1]);
+		}
+		fly(p);
+	}
+
+	static void fly(ServerPlayer p) {
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MarsFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(out, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.options.fov().set(75);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(mode.startsWith("walk") ? 12 : 20);
+			mc.options.broadcastOptions(); // the server sends only as many chunks as the client last asked for
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(mode.contains("night") ? 18000L : 5000L); // a noon
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				fly(p);
+				ServerLevel lv = p.server.getLevel(SpaceDimensions.MARS);
+				mars = ((PlanetChunkGenerator) lv.getChunkSource().getGenerator()).terrain(lv.getChunkSource().randomState());
+			});
+		}
+		if (tk == 70) {
+			plan(mc);
+		}
+		if (tk > 70) {
+			int s = tk - 71;
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == s) {
+					PLAN.get(i).run();
+				}
+			}
+		}
+	}
+
+	static Vec3 ground(double x, double z, double up) {
+		return new Vec3(x, mars.height((int) Math.floor(x), (int) Math.floor(z)) + up, z);
+	}
+
+	static double[] find(PlanetTerrain.Variant v) {
+		for (int r = 0; r < 4000; r += 40) {
+			for (int k = 0; k < 16; k++) {
+				int x = (int) (r * Math.cos(k * Math.PI / 8)), z = (int) (r * Math.sin(k * Math.PI / 8));
+				PlanetTerrain.Column c = mars.column(x, z);
+				if (c.variant == v && c.maw == null && mars.variant(x + 60, z) == v && mars.variant(x - 60, z) == v && mars.variant(x, z + 60) == v
+						&& mars.variant(x, z - 60) == v) {
+					return new double[] { x, z };
+				}
+			}
+		}
+		throw new IllegalStateException("no " + v);
+	}
+
+	static void finish(Minecraft mc, int t) {
+		at(t, () -> {
+			filming = null;
+			System.out.println("[HARNESS] done");
+		});
+		at(t + 30, () -> Runtime.getRuntime().halt(0));
+	}
+
+	private static void plan(Minecraft mc) {
+		if (mode.startsWith("map")) {
+			map();
+			finish(mc, 5);
+		} else if (mode.startsWith("stills")) {
+			stills(mc);
+		} else {
+			films(mc);
+		}
+	}
+
+	/** A shaded map of cell 0 (and half of its neighbours), and how long columns take in each place. */
+	private static void map() {
+		int step = 4, w = 5600 / step, h = 2400 / step;
+		var img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		for (int i = 0; i < w; i++) {
+			for (int j = 0; j < h; j++) {
+				int x = (i - w / 2) * step, z = (j - h / 2) * step;
+				PlanetTerrain.Column c = mars.column(x, z);
+				double slope = c.height - mars.height(x - 3, z - 3), k = Math.max(0.35, Math.min(1.5, 0.95 + slope * 0.09 + (c.height - 70) / 420));
+				int rgb = switch (c.variant) {
+					case MARS_DUNES -> 0xB0402A;
+					case MARS_OLYMPUS -> c.lava ? 0xFF9020 : c.path > 0.5 ? 0xC0B0A0 : 0x6A4C48;
+					case MARS_CRYSTAL -> c.rift < 1 ? 0xE03048 : 0xA86050;
+					case MARS_POLAR -> 0xE8E8F0;
+					case MARS_CANYON -> 0x8C4A30;
+					default -> c.plateau > 0.5 ? 0xB08060 : 0xC07A4C;
+				};
+				int r = (int) Math.min(255, (rgb >> 16) * k), g = (int) Math.min(255, (rgb >> 8 & 255) * k), b = (int) Math.min(255, (rgb & 255) * k);
+				img.setRGB(i, j, r << 16 | g << 8 | b);
+			}
+		}
+		var gr = img.createGraphics();
+		int n = 0;
+		for (long i = Math.floorDiv(-2800, MarsFinds.CELL); i <= 2800 / MarsFinds.CELL; i++) {
+			for (long j = Math.floorDiv(-1200, MarsFinds.CELL); j <= 1200 / MarsFinds.CELL; j++) {
+				var s = MarsFinds.site(mars, i, j);
+				if (s != null) {
+					n++;
+					gr.setColor(new java.awt.Color[] { java.awt.Color.WHITE, java.awt.Color.YELLOW, java.awt.Color.GREEN, java.awt.Color.CYAN, java.awt.Color.BLACK,
+							java.awt.Color.MAGENTA }[s.kind().ordinal()]);
+					gr.fillRect(s.x() / step + w / 2 - 2, s.z() / step + h / 2 - 2, 4, 4);
+				}
+			}
+		}
+		gr.setColor(java.awt.Color.BLUE);
+		for (long k = -1; k <= 1; k++) {
+			System.out.println("[HARNESS] cell " + k + " " + mars.mars().map().layout(k) + " shafts " + mars.mars().map().shafts(k));
+			for (var e : mars.mars().map().entrances(k)) {
+				gr.fillRect(e.x() / step + w / 2 - 3, e.z() / step + h / 2 - 3, 6, 6);
+			}
+			for (var e : mars.mars().map().shafts(k)) {
+				gr.drawRect(e.x() / step + w / 2 - 4, e.z() / step + h / 2 - 4, 8, 8);
+			}
+		}
+		try {
+			javax.imageio.ImageIO.write(img, "png", new File(out, "map.png"));
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		System.out.println("[HARNESS] finds " + n);
+		int bumps = 0; // single columns standing out of the dunes
+		for (int x = -300; x <= 300; x++) {
+			for (int z = -300; z <= 300; z++) {
+				int wx = mars.mars().map().layout(0).dunes().x() + x, wz = mars.mars().map().layout(0).dunes().z() + z, y = mars.surfaceHeight(wx, wz);
+				if (y - Math.max(Math.max(mars.surfaceHeight(wx + 1, wz), mars.surfaceHeight(wx - 1, wz)), Math.max(mars.surfaceHeight(wx, wz + 1), mars.surfaceHeight(wx, wz - 1))) >= 2
+						&& bumps++ < 10) {
+					System.out.println("[HARNESS] bump at " + wx + " " + y + " " + wz);
+				}
+			}
+		}
+		System.out.println("[HARNESS] bumps " + bumps);
+		// whole chunks, the same way the generator fills them
+		var l = mars.mars().map().layout(0);
+		double[][] at = { { 3000000, 0 }, { 3000000, 4000 }, { l.dunes().x(), l.dunes().z() }, { l.olympus().x() + 200, l.olympus().z() }, { l.olympus().x(), l.olympus().z() },
+				{ l.crystal().x(), l.crystal().z() }, { l.city().x(), l.city().z() } };
+		String[] name = { "plains", "poles", "dunes", "olympus slope", "olympus middle", "crystal", "plateau" };
+		for (int pass = 0; pass < 2; pass++) {
+			for (int q = 0; q < at.length; q++) {
+				long t0 = System.nanoTime();
+				var col = new net.minecraft.world.level.block.state.BlockState[384];
+				for (int i = 0; i < 64; i++) {
+					int cx = (int) at[q][0] + (i % 8 - 4) * 16, cz = (int) at[q][1] + (i / 8 - 4) * 16;
+					for (int x = cx; x < cx + 16; x++) {
+						for (int z = cz; z < cz + 16; z++) {
+							java.util.Arrays.fill(col, null);
+							var c = mars.column(x, z);
+							mars.fillColumn(x, z, c, -64, c.top(), col);
+						}
+					}
+					mars.mars().spikes(cx, cx + 15, cz, cz + 15, s -> {
+					});
+					MarsFinds.build(mars, cx, cx + 15, cz, cz + 15, (a, b) -> true, (a, b, c, d, e) -> {
+					});
+				}
+				System.out.println("[HARNESS] pass " + pass + " " + name[q] + ": " + (System.nanoTime() - t0) / 64 / 1000 + " us a chunk");
+			}
+		}
+	}
+
+	private static int at = 2;
+
+	private static void still(Minecraft mc, String name, Vec3 eye, Vec3 to, int wait) {
+		at(at, () -> server(mc, p -> view(p, eye, to)));
+		at(at += wait, () -> mc.levelRenderer.needsUpdate());
+		at(at += 12, () -> shot(mc, name + (mode.contains("night") ? "_night" : "")));
+		at += 2;
+	}
+
+	private static void stills(Minecraft mc) {
+		var m = mars.mars().map();
+		var l = m.layout(0);
+		var o = l.olympus();
+		var d = l.dunes();
+		var k = l.crystal();
+		still(mc, "olympus_far", ground(o.x() - 420, o.z() + 160, 60), new Vec3(o.x(), 190, o.z()), 420);
+		still(mc, "olympus_slope", ground(o.x() - 250, o.z() + 40, 4), new Vec3(o.x() - 100, 260, o.z()), 160);
+		still(mc, "olympus_crater", new Vec3(o.x() + 100, 300, o.z() + 40), new Vec3(o.x(), 208, o.z()), 260);
+		still(mc, "olympus_ledge", new Vec3(o.x() + 76, 216, o.z()), new Vec3(o.x(), 222, o.z() + 20), 120);
+		still(mc, "olympus_heart", new Vec3(o.x() + 46, 114, o.z()), new Vec3(o.x() - 30, 122, o.z() + 10), 120);
+		int[] mouth = mars.mars().tubeMouths(0).get(1);
+		System.out.println("[HARNESS] mouths " + java.util.Arrays.deepToString(mars.mars().tubeMouths(0).toArray()));
+		double mx = mouth[0] - o.x(), mz = mouth[2] - o.z(), ml = Math.hypot(mx, mz);
+		still(mc, "olympus_tube_mouth", ground(mouth[0] + mx / ml * 22, mouth[2] + mz / ml * 22, 5), new Vec3(mouth[0], mouth[1] + 2, mouth[2]), 200);
+		still(mc, "dunes_high", ground(d.x(), d.z(), 60), ground(d.x() + 130, d.z() + 60, 0), 300);
+		still(mc, "dunes_ground", ground(d.x() + 20, d.z(), 2.5), ground(d.x() + 80, d.z() + 30, 8), 100);
+		still(mc, "crystal_high", ground(k.x(), k.z(), 70), ground(k.x() + 90, k.z() + 40, 0), 300);
+		double[] f = floor(k);
+		still(mc, "crystal_floor", ground(f[0], f[1], 3), ground(f[0] + f[2] * 30, f[1] + f[3] * 30, 14), 120);
+		var e = m.entrances(0).get(0);
+		Vec3 ev = new Vec3(e.x() + 0.5, e.y(), e.z() + 0.5), out2 = new Vec3(e.facing().getStepX(), 0, e.facing().getStepZ()), side = new Vec3(out2.z, 0, -out2.x);
+		still(mc, "plateau", ev.add(out2.scale(150)).add(side.scale(60)).add(0, 50, 0), ev.add(0, 12, 0), 300);
+		still(mc, "door", ev.add(out2.scale(30)).add(side.scale(2)).add(0, 3, 0), ev.add(0, 9, 0), 120);
+		var s = m.shafts(0).get(0);
+		still(mc, "hatch", new Vec3(s.x() + 9, s.y() + 6, s.z() + 6), new Vec3(s.x(), s.y(), s.z()), 200);
+		for (MarsFinds.Kind kind : MarsFinds.Kind.values()) {
+			MarsFinds.Site near = null;
+			for (long i = -16; i <= 16; i++) {
+				for (long j = -9; j <= 9; j++) {
+					var t = MarsFinds.site(mars, i, j);
+					near = t != null && t.kind() == kind && (near == null || Math.hypot(t.x(), t.z()) < Math.hypot(near.x(), near.z())) ? t : near;
+				}
+			}
+			if (near != null) {
+				int r = kind == MarsFinds.Kind.WORM_SKELETON ? 32 : 13;
+				var n = near;
+				still(mc, "find_" + kind.name().toLowerCase(java.util.Locale.ROOT), new Vec3(n.x() + r, Math.max(n.y(), mars.height(n.x() + r, n.z() + r / 2)) + r * 0.45 + 2, n.z() + r / 2.0),
+						new Vec3(n.x(), n.y() + 2, n.z()), 200);
+			}
+		}
+		finish(mc, at + 10);
+	}
+
+	/** A spot on a crystal canyon's floor near the region's middle, and the way along the canyon. */
+	private static double[] floor(MarsMap.Spot k) {
+		double[] best = null;
+		double bs = 1e9;
+		for (int x = -160; x <= 160; x += 4) {
+			for (int z = -160; z <= 160; z += 4) {
+				PlanetTerrain.Column c = mars.column(k.x() + x, k.z() + z);
+				double score = c.rift * 100 + Math.hypot(x, z) * 0.2;
+				if (score < bs) {
+					bs = score;
+					best = new double[] { k.x() + x, k.z() + z, 1, 0 };
+				}
+			}
+		}
+		double low = 1e9;
+		for (int a = 0; a < 32; a++) {
+			double dx = Math.cos(a * Math.PI / 16), dz = Math.sin(a * Math.PI / 16), sum = 0;
+			for (int r = 6; r <= 42; r += 6) {
+				sum += mars.height((int) (best[0] + dx * r), (int) (best[1] + dz * r));
+			}
+			if (sum < low) {
+				low = sum;
+				best[2] = dx;
+				best[3] = dz;
+			}
+		}
+		return best;
+	}
+
+	/** Films a moving view: {@code eye} and {@code to} of 0..1. Loads for {@code wait} ticks at the start of the move first. */
+	private static void move(Minecraft mc, String name, int ticks, int wait, java.util.function.DoubleFunction<Vec3> eye, java.util.function.DoubleFunction<Vec3> to) {
+		at(at, () -> server(mc, p -> view(p, eye.apply(0), to.apply(0))));
+		at(at += wait, () -> {
+			film(name + (mode.contains("night") ? "_night" : mode.contains("storm") ? "_storm" : ""));
+			setStep((p, i) -> view(p, eye.apply(Math.min(1, i / (double) ticks)), to.apply(Math.min(1, i / (double) ticks))));
+		});
+		at(at += ticks, () -> {
+			filming = null;
+			setStep(null);
+		});
+		at += 3;
+	}
+
+	/** Smoothed ground height, so a film doesn't bounce over every block. */
+	private static double soft(double x, double z) {
+		double h = 0;
+		for (int i = -2; i <= 2; i++) {
+			for (int j = -2; j <= 2; j++) {
+				h += mars.height((int) Math.floor(x) + i * 2, (int) Math.floor(z) + j * 2);
+			}
+		}
+		return h / 25;
+	}
+
+	private static void films(Minecraft mc) {
+		var m = mars.mars().map();
+		var l = m.layout(0);
+		var o = l.olympus();
+		var d = l.dunes();
+		var k = l.crystal();
+		if (mode.contains("storm")) {
+			server(mc, p -> com.projecthero.mod.space.weather.MarsDustStorm.force(true, 72000));
+			at += 620;
+		}
+		move(mc, "olympus_flight", 260, 420, q -> new Vec3(o.x() + Math.cos(q * 2.6 + 2.6) * (400 - 270 * q), 130 + 190 * q, o.z() + Math.sin(q * 2.6 + 2.6) * (400 - 270 * q)),
+				q -> new Vec3(o.x(), 225 - 10 * q, o.z()));
+		// round the lava lake on its ledge
+		move(mc, "olympus_crater_walk", 160, 200, q -> ring(o, 1 + q * 1.6, 77, 4), q -> ring(o, 1 + q * 1.6 + 0.7, 60, 6));
+		move(mc, "dunes_flight", 200, 300, q -> new Vec3(d.x() - 180 + 360 * q, 128, d.z() - 60 + 90 * q), q -> new Vec3(d.x() - 60 + 360 * q, 80, d.z() - 20 + 90 * q));
+		move(mc, "dunes_walk", 160, 200, q -> new Vec3(d.x() + 50 * q, soft(d.x() + 50 * q, d.z() + 14 * q) + 3.2, d.z() + 14 * q),
+				q -> new Vec3(d.x() + 50 * q + 30, soft(d.x() + 50 * q, d.z() + 14 * q) + 5 + 2 * q, d.z() + 14 * q + 12));
+		move(mc, "crystal_flight", 200, 300, q -> new Vec3(k.x() - 170 + 340 * q, 128, k.z() + 60 - 90 * q), q -> new Vec3(k.x() - 90 + 340 * q, 50, k.z() + 30 - 90 * q));
+		double[] f = floor(k);
+		List<double[]> way = canyonWay(f);
+		move(mc, "crystal_walk", 220, 200, q -> along(way, q * 0.8, 4), q -> along(way, q * 0.8 + 0.2, 9));
+		var e = m.entrances(0).get(0);
+		Vec3 ev = new Vec3(e.x() + 0.5, e.y(), e.z() + 0.5), o2 = new Vec3(e.facing().getStepX(), 0, e.facing().getStepZ());
+		move(mc, "door_walk", 160, 300, q -> ev.add(o2.scale(95 - 80 * q)).add(0, 16 - 13 * Math.min(1, q * 1.6), 0), q -> ev.add(0, 8 + 4 * q, 0));
+		finish(mc, at + 10);
+	}
+
+	private static Vec3 ring(MarsMap.Spot o, double a, double r, double up) {
+		return new Vec3(o.x() + Math.cos(a) * r, 212 + up, o.z() + Math.sin(a) * r);
+	}
+
+	private static List<double[]> canyonWay(double[] f) {
+		List<double[]> way = new ArrayList<>();
+		double x = f[0], z = f[1], a = Math.atan2(f[3], f[2]);
+		for (int i = 0; i < 70; i++) {
+			way.add(new double[] { x, z });
+			double best = 1e9, ba = a;
+			for (double t = a - 0.5; t <= a + 0.5; t += 0.1) {
+				double s = mars.column((int) (x + Math.cos(t) * 7), (int) (z + Math.sin(t) * 7)).rift * 10 + Math.abs(t - a);
+				if (s < best) {
+					best = s;
+					ba = t;
+				}
+			}
+			a = ba;
+			x += Math.cos(a) * 2;
+			z += Math.sin(a) * 2;
+		}
+		return way;
+	}
+
+	private static Vec3 along(List<double[]> way, double q, double up) {
+		double i = Math.max(2, Math.min(way.size() - 4.001, q * (way.size() - 1)));
+		double x = 0, z = 0;
+		for (int k = -2; k <= 2; k++) {
+			double[] a = way.get((int) i + k), b = way.get((int) i + k + 1);
+			double f = i - Math.floor(i);
+			x += (a[0] + (b[0] - a[0]) * f) / 5;
+			z += (a[1] + (b[1] - a[1]) * f) / 5;
+		}
+		return new Vec3(x, soft(x, z) + up, z);
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings settings = new LevelSettings("MARS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(Long.getLong("mars.seed", 5175L), true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

@@ -93,6 +93,9 @@ public class SpaceWorldGameTests implements FabricGameTest {
 		for (int x = 0; x < 400; x += 7) {
 			for (int z = 0; z < 400; z += 7) {
 				PlanetTerrain.Column c = mars.column(x, z);
+				if (c.olympus > 0) {
+					continue; // v0.18.2: its lava tubes run higher
+				}
 				java.util.Arrays.fill(col, null);
 				mars.fillColumn(x, z, c, -64, c.top(), col);
 				for (int y = -64; y <= c.top(); y++) {

@@ -70,6 +70,7 @@ public final class SpaceClient {
 		com.projecthero.mod.client.space.mars.MarsClient.initialize(); // v0.18.2: Mars and the Trials of Ares
 		MarsWeatherClient.initialize(); // phase 2: Mars dust storms + dust devils, the crystal cluster render layer
 		MoonClient.initialize(); // v0.18.2
+		MarsRegionClient.initialize(); // v0.18.2: Mars's regions
 		com.projecthero.mod.client.space.suit.SpaceSuitClient.initialize(); // v0.18.2: the Space Suit and the Oxygen Filler
 	}
 
@@ -147,8 +148,12 @@ public final class SpaceClient {
 		float day = Mth.clamp(sun.y * 2.5f + 0.35f, 0f, 1f);
 		SpaceSky.begin();
 		// the butterscotch sky by day (paler at the horizon), a dark brown-black by night
-		SpaceSky.dome(view, Mth.lerp(day, 0.02f, 0.72f), Mth.lerp(day, 0.015f, 0.52f), Mth.lerp(day, 0.02f, 0.34f), 1,
-				Mth.lerp(day, 0.05f, 0.86f), Mth.lerp(day, 0.035f, 0.68f), Mth.lerp(day, 0.03f, 0.5f), 1);
+		// v0.18.2: each region tints it its own way
+		float[] up = { Mth.lerp(day, 0.02f, 0.72f), Mth.lerp(day, 0.015f, 0.52f), Mth.lerp(day, 0.02f, 0.34f) };
+		float[] low = { Mth.lerp(day, 0.05f, 0.86f), Mth.lerp(day, 0.035f, 0.68f), Mth.lerp(day, 0.03f, 0.5f) };
+		MarsRegionClient.sky(up, 0, day);
+		MarsRegionClient.sky(low, 3, day);
+		SpaceSky.dome(view, up[0], up[1], up[2], 1, low[0], low[1], low[2], 1);
 		SpaceSky.backdrop(view, proj, t, (1 - day) * 0.85f, (1 - day) * 0.6f);
 		// a smaller, paler sun with the blue Martian glow round it
 		SpaceSky.sun(view, sun, 3f, 14f, 0.75f, 0.9f, 1.25f, 1f);

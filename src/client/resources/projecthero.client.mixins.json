@@ -11,6 +11,7 @@
 		"SpaceSeamlessScreenMixin",
 		"RocketCameraMixin",
 		"RoverCameraMixin",
+		"SandDashRenderMixin",
 		"RoverRiderPoseMixin",
 		"RocketCrewRenderMixin",
 		"RocketCruiseRenderMixin",
