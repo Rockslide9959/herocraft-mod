@@ -1,0 +1,6 @@
+{
+  "type": "projecthero:martian_city",
+  "biomes": "#projecthero:space/martian_city",
+  "step": "underground_structures",
+  "spawn_overrides": {}
+}

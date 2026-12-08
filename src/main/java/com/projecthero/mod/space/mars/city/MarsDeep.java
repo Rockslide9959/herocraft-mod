@@ -1,10 +1,14 @@
 package com.projecthero.mod.space.mars.city;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import com.projecthero.mod.space.SpaceBlocks;
 import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +23,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * v0.18.2: the deep of Mars, everything below Y {@link #TOP} (docs/MARS_CITY_REFERENCE.md). The planet's own terrain and caves stop at
@@ -63,6 +68,50 @@ public final class MarsDeep {
 					}
 				}
 			}
+		}
+		for (CityPlan p : MarsCities.near(terrain, cp.getMiddleBlockX(), cp.getMiddleBlockZ(), 8)) {
+			Canvas c = CityPainter.paint(p, cp.x, cp.z);
+			if (c != null) {
+				write(chunk, c, above);
+			}
+		}
+	}
+
+	private static void write(ChunkAccess chunk, Canvas c, boolean above) {
+		Heightmap ocean = above ? chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG) : null;
+		Heightmap surface = above ? chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG) : null;
+		Set<BlockPos> tagged = new HashSet<>();
+		int top = above ? c.top : TOP - 1;
+		for (int y = BOTTOM; y <= top; y++) {
+			LevelChunkSection sec = chunk.getSection(chunk.getSectionIndex(y));
+			for (int i = 0; i < 256; i++) {
+				BlockState s = c.b[(y - BOTTOM) << 8 | i];
+				if (s == null) {
+					continue;
+				}
+				int x = i & 15, z = i >> 4;
+				sec.setBlockState(x, y & 15, z, s, false);
+				if (y >= TOP) {
+					ocean.update(x, y, z, s);
+					surface.update(x, y, z, s);
+				}
+				if (s.hasBlockEntity()) {
+					tagged.add(new BlockPos(c.x0 + x, y, c.z0 + z));
+				}
+			}
+		}
+		for (CompoundTag t : c.entities) {
+			if (tagged.remove(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")))) {
+				chunk.setBlockEntityNbt(t);
+			}
+		}
+		for (BlockPos p : tagged) {
+			CompoundTag t = new CompoundTag();
+			t.putString("id", "DUMMY");
+			t.putInt("x", p.getX());
+			t.putInt("y", p.getY());
+			t.putInt("z", p.getZ());
+			chunk.setBlockEntityNbt(t);
 		}
 	}
 

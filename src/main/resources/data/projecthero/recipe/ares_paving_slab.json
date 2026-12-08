@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:ares_paving"
+    }
+  },
+  "result": {
+    "id": "projecthero:ares_paving_slab",
+    "count": 6
+  }
+}
