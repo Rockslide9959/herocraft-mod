@@ -6,5 +6,6 @@ public final class MarsRoverClient {
 	}
 
 	public static void initialize() {
+		RoverClient.initialize();
 	}
 }

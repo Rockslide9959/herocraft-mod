@@ -1,5 +1,6 @@
 package com.projecthero.mod.space.worldgen;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -8,6 +9,10 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.mars.surface.MarsFinds;
+import com.projecthero.mod.space.mars.surface.MarsGround;
+import com.projecthero.mod.space.mars.surface.MarsOldGround;
+import com.projecthero.mod.space.mars.surface.MarsUndergroundGen;
 import com.projecthero.mod.space.mars.city.MarsDeep;
 import com.projecthero.mod.space.structure.MoonMawStructure;
 import com.projecthero.mod.space.structure.SpacePads;
@@ -69,7 +74,7 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 	public PlanetTerrain terrain(RandomState rs) {
 		PlanetTerrain t = terrain;
 		if (t == null) {
-			t = new PlanetTerrain(planet, MoonRegions.terrainSeed(rs, planet));
+			t = new PlanetTerrain(planet, MoonRegions.terrainSeed(rs, planet), MarsOldGround.current());
 			terrain = t;
 			if (biomeSource instanceof PlanetBiomeSource pbs) {
 				pbs.bind(t);
@@ -107,6 +112,15 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 		Heightmap ocean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
 		Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
 		BlockState[] col = new BlockState[maxY - minY + 1];
+		List<MarsUndergroundGen.ColumnCarver> below = new ArrayList<>(); // v0.18.2: the cities under Mars
+		if (planet == PlanetTerrain.Planet.MARS) {
+			for (MarsUndergroundGen gen : MarsUndergroundGen.ALL) {
+				MarsUndergroundGen.ColumnCarver carver = gen.forChunk(t, cp.x, cp.z);
+				if (carver != null) {
+					below.add(carver);
+				}
+			}
+		}
 		for (int lx = 0; lx < 16; lx++) {
 			for (int lz = 0; lz < 16; lz++) {
 				int x = cp.getMinBlockX() + lx, z = cp.getMinBlockZ() + lz;
@@ -141,7 +155,10 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 					be.putInt("z", z);
 					chunk.setBlockEntityNbt(be);
 				}
-				int high = c.dunes > 0 || c.shadow > 0 ? maxY : top; // the Moon's decorations stand above the ground
+				int high = c.dunes > 0 || c.shadow > 0 || c.olympus > 0 || c.crystal > 0 ? maxY : top; // decorations stand above the ground
+				for (MarsUndergroundGen.ColumnCarver carver : below) {
+					carver.carve(x, z, c, minY, top, col, (bx, by, bz, nbt) -> blockEntity(chunk, bx, by, bz, nbt));
+				}
 				for (int y = minY; y <= high; y++) {
 					BlockState s = col[y - minY];
 					if (s == null || s.isAir()) {
@@ -168,9 +185,41 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 			}
 		});
 		if (planet == PlanetTerrain.Planet.MARS) {
+			t.mars().spikes(x0, x1, z0, z1, s -> {
+				int p = s.reach();
+				for (int x = Math.max(x0, (int) s.x() - p); x <= Math.min(x1, (int) s.x() + p); x++) {
+					for (int z = Math.max(z0, (int) s.z() - p); z <= Math.min(z1, (int) s.z() + p); z++) {
+						for (int y = (int) s.y() - 3; y <= (int) s.y() + p; y++) {
+							BlockState b = s.at(x, y, z);
+							if (b != null) {
+								put(chunk, ocean, surface, x - x0, y, z - z0, b);
+							}
+						}
+					}
+				}
+			});
+			MarsFinds.build(t, x0, x1, z0, z1, (x, z) -> pads.isEmpty() || !SpacePads.touches(pads, x, z, 16), (x, y, z, state, be) -> {
+				if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && y > minY + 3 && y <= maxY) {
+					put(chunk, ocean, surface, x - x0, y, z - z0, state);
+					if (be != null) {
+						chunk.setBlockEntityNbt(be);
+					}
+				}
+			});
 			MarsDeep.fill(chunk, t); // v0.18.2: the deep, the Martian cities and the ways down to them
 		}
 		return CompletableFuture.completedFuture(chunk);
+	}
+
+	private static void blockEntity(ChunkAccess chunk, int x, int y, int z, CompoundTag nbt) {
+		CompoundTag be = nbt == null ? new CompoundTag() : nbt.copy();
+		if (!be.contains("id")) {
+			be.putString("id", "DUMMY");
+		}
+		be.putInt("x", x);
+		be.putInt("y", y);
+		be.putInt("z", z);
+		chunk.setBlockEntityNbt(be);
 	}
 
 	private static void put(ChunkAccess chunk, Heightmap ocean, Heightmap surface, int lx, int y, int lz, BlockState s) {
@@ -215,7 +264,7 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 		if (c.maw != null && Math.hypot(x - c.maw[0], z - c.maw[1]) < MoonMaw.CLEAR_RADIUS) {
 			return MoonRegions.MAW_FLOOR + 1;
 		}
-		return Math.min(level.getMaxBuildHeight(), c.top() + 1);
+		return Math.min(level.getMaxBuildHeight(), (c.lava && c.olympus >= 1 ? MarsGround.LAVA_Y : c.top()) + 1);
 	}
 
 	@Override

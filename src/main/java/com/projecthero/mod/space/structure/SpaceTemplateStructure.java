@@ -114,6 +114,10 @@ public final class SpaceTemplateStructure extends Structure {
 			if (max - min > maxSlope) {
 				return Optional.empty();
 			}
+			if (ctx.chunkGenerator() instanceof com.projecthero.mod.space.worldgen.PlanetChunkGenerator g && g.planet() == com.projecthero.mod.space.worldgen.PlanetTerrain.Planet.MARS
+					&& g.terrain(ctx.randomState()).mars().map().reserved(cx, cz, Math.max(hx, hz))) {
+				return Optional.empty(); // v0.18.2: not on a city's doors
+			}
 			int g = flatten ? (int) Math.round(sum / (double) xs.length) : min - sink;
 			originY = g - ground;
 		}
