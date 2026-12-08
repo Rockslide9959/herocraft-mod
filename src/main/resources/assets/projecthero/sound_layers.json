@@ -33,5 +33,17 @@
   },
   "gun_flesh": {
     "gun_flesh.layer1": 0
+  },
+  "spider_thwip": {
+    "spider_thwip.layer1": 0
+  },
+  "spider_zip": {
+    "spider_zip.layer1": 0
+  },
+  "spider_splat": {
+    "spider_splat.layer1": 0
+  },
+  "spider_sense": {
+    "spider_sense.layer1": 0
   }
 }
