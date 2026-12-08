@@ -55,7 +55,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * <b>Z, the Spirit Bomb</b> (v0.18.2 rules). Everything alive nearby lends a little energy and nothing is harmed by it.
  * <ol>
  *   <li><b>Rise</b> ({@link #RISE_TICKS}): a smooth climb of {@link #RISE_HEIGHT} (less under a ceiling), then a hover,
- *   rooted ({@link #busy}), both arms straight up. {@link #KI} is paid here.</li>
+ *   rooted ({@link #busy}), both arms straight up.</li>
  *   <li><b>Charge</b> (key held, {@link #CHARGE_TICKS}): the bomb grows. How big it gets depends on the life within
  *   {@link #LIFE_RANGE}: animals 1, villagers 2, squadmates 3, crops 1/4, the most at {@link #LIFE_FULL}. Full, it waits
  *   {@link #FULL_HOLD_TICKS} then goes on its own.</li>
@@ -64,7 +64,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  *   life around, less toward the edge; never the caster or their squad. A bowl crater in batches, only with mobGriefing on
  *   (protected / unbreakable / block-entity blocks are kept).</li>
  *   <li>Cooldown {@link #COOLDOWN}. Hit hard ({@link #HIT_HARD} in a tick), dead, or the power gone while charging: it
- *   fizzles, the Ki is lost, half the cooldown. Let go too early: the Ki comes back.</li>
+ *   fizzles, half the cooldown. Let go too early: a short one.</li>
  * </ol>
  * Server state lives here (UUID keys, cleared by {@link #clearSessionState}); what clients need is the synced
  * {@link SpiritBombState} on the caster plus {@link SpiritBombFxPayload}s for the thrown bomb and the gathering motes.
@@ -77,7 +77,6 @@ public final class SaiyanSpiritBomb {
 	public static final int CHARGE_TICKS = 100;
 	/** The smallest a bomb is; a full one's radius with no life around, and with the most. */
 	public static final float RADIUS_MIN = 0.4f, RADIUS_ALONE = 5f, RADIUS_MAX = 10f;
-	public static final float KI = 50f;
 	/** A full bomb at Power 0% and 100%. */
 	public static final float[] DAMAGE = { 100f, 200f };
 	public static final double LIFE_RANGE = 24.0;
@@ -112,7 +111,6 @@ public final class SaiyanSpiritBomb {
 		int chargeTicks;
 		int fullFor;
 		boolean released;
-		float kiPaid;
 		/** 0..1 of the most life, and where it comes from (creatures by id, crops by place). */
 		float life;
 		final List<Object> sources = new ArrayList<>();
@@ -307,10 +305,7 @@ public final class SaiyanSpiritBomb {
 			say(p, "message.projecthero.saiyan.spirit_bomb.cooldown", (cd + 19) / 20);
 			return;
 		}
-		float ki = p.getAbilities().instabuild ? 0f : SaiyanKit.cost(p, KI);
-		if (Saiyan.spendKi(p, ki)) {
-			start(p, ki);
-		}
+		start(p);
 	}
 
 	public static void tick(ServerPlayer p) {
@@ -380,7 +375,7 @@ public final class SaiyanSpiritBomb {
 
 	// ---------------------------------------------------------------- the move
 
-	private static void start(ServerPlayer p, float kiPaid) {
+	private static void start(ServerPlayer p) {
 		ServerLevel level = p.serverLevel();
 		long now = level.getGameTime();
 		// rise less under a ceiling: stop with 2 blocks of headroom clear
@@ -396,7 +391,6 @@ public final class SaiyanSpiritBomb {
 		double rise = Math.max(0.0, Math.min(RISE_HEIGHT, clear - 2.0));
 		Bomb b = new Bomb(p, p.getY() + rise);
 		b.phaseStart = now;
-		b.kiPaid = kiPaid;
 		findLife(p, b);
 		ACTIVE.put(p.getUUID(), b);
 		if (!p.isSpectator()) {
@@ -507,12 +501,11 @@ public final class SaiyanSpiritBomb {
 			broadcast(b.level, at, new SpiritBombFxPayload(SpiritBombFxPayload.FIZZLE, p.getId(), at, Vec3.ZERO, r, b.charge()));
 		}
 		say(p, "message.projecthero.saiyan.spirit_bomb.too_small");
-		Saiyan.addKi(p, b.kiPaid);
 		end(p, b, true);
 		startCooldown(p, CANCEL_COOLDOWN);
 	}
 
-	/** Broken off (hit hard, the power gone): the Ki already drawn is lost, half the cooldown. */
+	/** Broken off (hit hard, the power gone): half the cooldown. */
 	private static void fizzle(ServerPlayer p, Bomb b) {
 		float r = b.phase == CHARGE ? radiusFor(b.charge(), b.life) : 0f;
 		Vec3 at = holdPos(p.position(), Math.max(r, 0.5f));

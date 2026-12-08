@@ -98,6 +98,7 @@ public final class Trials {
 		WARNED.clear();
 		AIR_UNTIL.clear();
 		LATE.clear();
+		TrialsBars.clearSessionState();
 	}
 
 	// ---------------------------------------------------------------- lookups
@@ -553,6 +554,10 @@ public final class Trials {
 				TrialsNet.send(p, hud(p, t));
 			}
 		}
+		if (server.getTickCount() % 4 == 0) {
+			TrialsBars.update(t, t.online(server).stream().filter(p -> t.abduction == null && !late(t, p.getUUID()) && p.level().dimension() == TrialsPlan.TRIALS).toList(),
+					matchTitle(t.match), crowd(t));
+		}
 	}
 
 	private static void tickLate(MinecraftServer server, TrialTeam t) {
@@ -890,7 +895,9 @@ public final class Trials {
 		SquadKnockdown.clear(p);
 		TrialsNet.send(p, new TrialsNet.Scene(-1, 0, t.slot, List.of(), 0, 0));
 		TrialsNet.send(p, TrialsNet.Hud.none());
+		TrialsBars.drop(t, p);
 		if (t.members.isEmpty()) {
+			TrialsBars.remove(t);
 			if (t.abduction != null) {
 				t.abduction.leaveCaptors();
 			}
@@ -1032,12 +1039,16 @@ public final class Trials {
 		}
 	}
 
+	private static float crowd(TrialTeam t) {
+		return Math.min(100, t.crowd + (t.phase == Phase.FIGHT && t.run != null ? t.run.bonus() : 0));
+	}
+
 	private static TrialsNet.Hud hud(ServerPlayer p, TrialTeam t) {
 		Member m = t.members.get(p.getUUID());
 		ArenaRun run = t.run;
 		List<ServerPlayer> online = t.online(p.server);
-		return new TrialsNet.Hud(t.phase.ordinal(), t.phaseTicks, t.slot, t.match, matchTitle(t.match), t.champion, t.losses, Math.min(100, t.crowd + (t.phase == Phase.FIGHT && run != null ? run.bonus() : 0)), m == null ? 0 : m.marks,
-				online.size(), (int) online.stream().filter(Trials::onLift).count(), t.countdown, m != null && m.fallen, run == null ? -1 : run.bar(),
+		return new TrialsNet.Hud(t.phase.ordinal(), t.phaseTicks, t.slot, crowd(t), m == null ? 0 : m.marks,
+				online.size(), (int) online.stream().filter(Trials::onLift).count(), t.countdown, m != null && m.fallen,
 				run == null ? 0 : run.stormTarget(), run == null ? 0 : run.lavaHeight(), run != null && run.collapsed(), run == null ? 0.15f : run.excitement());
 	}
 
@@ -1078,6 +1089,7 @@ public final class Trials {
 			t.members.get(p.getUUID()).fallen = true; // the others fight on; back on the balcony if they return in time
 		}
 		TrialsFit.strip(p);
+		TrialsBars.drop(t, p);
 	}
 
 	// ---------------------------------------------------------------- the API

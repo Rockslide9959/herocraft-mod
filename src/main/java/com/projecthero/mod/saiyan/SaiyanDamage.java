@@ -13,20 +13,18 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * The Saiyan's hits, both ways (v0.18.2: nothing multiplies what a Saiyan deals any more; a move's damage is set by Power %).
  * <ul>
  *   <li><b>Taken</b>: none in the second after transforming, none from falls during a move or flight, the Ultra Instinct dodge,
- *   and +20% in Blue Kaioken (a changed hit is cancelled and re-issued behind a guard, vanilla's difficulty scaling undone
- *   first).</li>
+ *   and what does land is cut by the form's toughness ({@link #toughen}).</li>
  *   <li><b>After</b> a hit lands: the fight watch ({@link Saiyan#onHurt}, {@link Saiyan#onHitLanded}).</li>
  * </ul>
  * Left click on a creature is the kit's combo; charging Ki or being held by a move cancels the swing.
  */
 public final class SaiyanDamage {
-	private static final ThreadLocal<Boolean> REENTRANT = ThreadLocal.withInitial(() -> false);
-
 	private SaiyanDamage() {
 	}
 
@@ -52,7 +50,7 @@ public final class SaiyanDamage {
 		if (source.is(DamageTypeTags.IS_FALL) && SaiyanKit.landsFromThrow(entity)) {
 			return false;
 		}
-		if (REENTRANT.get() || amount <= 0.0f || !(entity instanceof ServerPlayer victim) || !Saiyan.hasPower(victim)
+		if (amount <= 0.0f || !(entity instanceof ServerPlayer victim) || !Saiyan.hasPower(victim)
 				|| source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}
@@ -64,14 +62,7 @@ public final class SaiyanDamage {
 			victim.resetFallDistance();
 			return false;
 		}
-		if (SaiyanUltraInstinct.tryDodge(victim, source)) {
-			return false;
-		}
-		if (Saiyan.form(victim) == SaiyanForm.SSB_KAIOKEN && victim.invulnerableTime <= 10) {
-			reissue(victim, source, amount * SaiyanConfig.SSBK_TAKEN);
-			return false;
-		}
-		return true;
+		return !SaiyanUltraInstinct.tryDodge(victim, source);
 	}
 
 	private static void afterDamage(LivingEntity entity, DamageSource source, float base, float dealt, boolean blocked) {
@@ -96,19 +87,8 @@ public final class SaiyanDamage {
 		}
 	}
 
-	private static void reissue(LivingEntity target, DamageSource source, float amount) {
-		if (source.scalesWithDifficulty()) {
-			amount = switch (target.level().getDifficulty()) {
-				case HARD -> amount / 1.5f;
-				case EASY -> amount >= 2f ? 2f * (amount - 1f) : amount;
-				default -> amount;
-			};
-		}
-		REENTRANT.set(true);
-		try {
-			target.hurt(source, amount);
-		} finally {
-			REENTRANT.set(false);
-		}
+	/** What a landed hit is worth to a Saiyan in their form. From {@code Player.actuallyHurt}, which each hit reaches exactly once. */
+	public static float toughen(Player victim, DamageSource source, float amount) {
+		return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Saiyan.hasPower(victim) ? amount : amount * (1f - Saiyan.form(victim).tough);
 	}
 }

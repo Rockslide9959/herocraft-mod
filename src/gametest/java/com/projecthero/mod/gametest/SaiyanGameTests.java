@@ -118,26 +118,20 @@ public class SaiyanGameTests implements FabricGameTest {
 	public void kiComesBackInBaseAndDrainsInAForm(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Saiyan.setKi(p, 100f);
-		kiStep(helper, p, 1, 0.1f, "Base: +2 a second", () -> {
+		kiStep(helper, p, 1, 0.2f, "Base: +4 a second", () -> {
 			SaiyanForms.set(p, SaiyanForm.SSJ2);
 		});
 		kiStep(helper, p, 4, -0.075f, "Super Saiyan 2: -1.5 a second", () -> SaiyanForms.set(p, SaiyanForm.SSJ_FULL));
-		kiStep(helper, p, 7, 0.0875f, "Full Power: +2 -0.25 a second", helper::succeed);
+		kiStep(helper, p, 7, 0.1875f, "Full Power: +4 -0.25 a second", helper::succeed);
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void chargingSpeedsUpAndHoldsEverythingElse(GameTestHelper helper) {
+	public void chargingIsFlatAndHoldsEverythingElse(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Saiyan.setKi(p, 50f);
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		helper.assertTrue(Saiyan.charging(p) && Saiyan.kiRegen(p) == 0f, "V held: charging");
-		long now = helper.getLevel().getGameTime();
-		float[] want = { 5f, 10f, 15f, 15f };
-		for (int i = 0; i < want.length; i++) {
-			int back = i * SaiyanConfig.CHARGE_STEP;
-			edit(p, s -> s.chargeSince = now - back);
-			helper.assertTrue(Saiyan.chargeRate(p) == want[i], want[i] + " Ki a second after " + back + " ticks, was " + Saiyan.chargeRate(p));
-		}
+		helper.assertTrue(Saiyan.chargeRate(p) == 12.5f, "100 Ki in 8 s, was " + Saiyan.chargeRate(p));
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		helper.assertTrue(SaiyanKit.running(p) == null, "no moves meanwhile");
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
@@ -168,7 +162,7 @@ public class SaiyanGameTests implements FabricGameTest {
 			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "back to Base, was " + Saiyan.form(p));
 			helper.assertTrue(SaiyanForms.exhaustedTicks(p) > SaiyanConfig.EXHAUSTED - 5, "15 s: " + SaiyanForms.exhaustedTicks(p));
 			helper.assertTrue(p.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && p.hasEffect(MobEffects.WEAKNESS), "slow and weak");
-			helper.assertTrue(Saiyan.kiRegen(p) == 1f, "half the regen");
+			helper.assertTrue(Saiyan.kiRegen(p) == 2f, "half the regen");
 			Saiyan.setKi(p, 200f);
 			helper.assertTrue(!SaiyanForms.pressNext(p), "can't transform");
 			SaiyanForms.clearExhaustion(p);
@@ -290,11 +284,11 @@ public class SaiyanGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void blueKaiokenTakesMoreAndCannotHeal(GameTestHelper helper) {
+	public void blueKaiokenIsAsToughAsBlueAndCannotHeal(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.SSB_KAIOKEN);
 		p.invulnerableTime = 0;
-		p.hurt(p.damageSources().generic(), 10f);
-		near(helper, 40f - p.getHealth(), 12, EPS, "+20% damage taken");
+		p.hurt(p.damageSources().generic(), 50f);
+		near(helper, 40f - p.getHealth(), 10, EPS, "80% less damage");
 		float h = p.getHealth();
 		p.heal(5f);
 		near(helper, p.getHealth(), h, EPS, "no healing");

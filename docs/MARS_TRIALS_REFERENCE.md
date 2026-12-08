@@ -28,6 +28,8 @@ saved member from the first tick. A squadmate who arrives later gets a short ver
 
 ## Matches (`ArenaRun`)
 
+The bars are vanilla boss bars, two per team (`TrialsBars`): the match (`TrialMatch.progress`, so bosses need no bar of their own) and the crowd. No custom-drawn bars anywhere in the Trials (user).
+
 It is the `TrialArena` and `TrialHazards` the match code sees. Crowd bar per match: 20 for damage, up to 15 for tricks (`cheer`), 10 when
 nobody went down. Marks per win: 10 + 3 x match. The crowd is drawn from buffers built once (`TrialsArenaFx`).
 
