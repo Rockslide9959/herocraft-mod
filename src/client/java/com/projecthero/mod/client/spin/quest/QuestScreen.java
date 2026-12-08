@@ -2,6 +2,7 @@ package com.projecthero.mod.client.spin.quest;
 
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.spin.quest.QuestConfig;
 import com.projecthero.mod.spin.quest.QuestNet;
 
@@ -126,8 +127,7 @@ public class QuestScreen extends Screen {
 		}
 		float f = fraction();
 		if (f >= 0) {
-			g.fill(x + 12, row, x + W - 12, row + 4, 0xFFCDB67A);
-			g.fill(x + 12, row, x + 12 + Math.round((W - 24) * Math.min(1f, f)), row + 4, GREEN);
+			VanillaBars.bar(g, x + 12, row, W - 24, f, GREEN);
 		}
 		row += 9;
 		Component help = Component.translatable(info.stage() >= QuestConfig.DONE ? info.hasSpin() ? "projecthero.spin_quest.done_spin"

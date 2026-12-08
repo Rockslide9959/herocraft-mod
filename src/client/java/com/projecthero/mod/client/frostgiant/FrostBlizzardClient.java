@@ -4,6 +4,7 @@ import org.joml.Matrix4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.frostgiant.FrostBlizzardPayload;
 import com.projecthero.mod.frostgiant.entity.RuneBrazierEntity;
 
@@ -250,8 +251,7 @@ public final class FrostBlizzardClient {
 			int w = 60;
 			int x0 = cx - w / 2;
 			int yy = y + 11;
-			g.fill(x0 - 1, yy - 1, x0 + w + 1, yy + 4, 0xC0000000);
-			g.fill(x0, yy, x0 + (int) (w * relighting.relightProgress()), yy + 3, 0xFFFF9A30);
+			VanillaBars.bar(g, x0, yy - 1, w, relighting.relightProgress(), 0xFFFF9A30);
 		}
 	}
 }

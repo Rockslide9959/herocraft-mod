@@ -5,6 +5,7 @@ import static com.projecthero.mod.client.quirk.QuirkFirstPersonPose.f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.quirk.QuirkClient;
 import com.projecthero.mod.client.quirk.QuirkClientKit;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
@@ -220,18 +221,8 @@ public final class OverhaulClient implements QuirkClientKit {
 	/** Matter: the shared banded bar, cut into ten stone segments. */
 	@Override
 	public boolean drawMeterWidget(GuiGraphics g, Player player, QuirkHud.MeterView v) {
-		g.fill(v.x() - 1, v.y() - 1, v.x() + v.w() + 1, v.y() + v.h() + 1, 0xFF4A4A4A);
-		g.fill(v.x(), v.y(), v.x() + v.w(), v.y() + v.h(), 0xC0141414);
 		QuirkHud.drawBands(g, v);
-		for (int i = 1; i < 10; i++) {
-			int x = v.x() + Math.round(v.w() * i / 10f);
-			g.fill(x, v.y(), x + 1, v.y() + v.h(), 0x90101010);
-		}
-		// a lighter top edge on the filled part: chunks of cut stone
-		int fill = Math.round(v.w() * Math.max(0f, Math.min(100f, v.value())) / 100f);
-		if (fill > 0) {
-			g.fill(v.x(), v.y(), v.x() + fill, v.y() + 1, 0x40FFFFFF);
-		}
+		VanillaBars.notches(g, v.x(), v.y(), v.w());
 		return true;
 	}
 

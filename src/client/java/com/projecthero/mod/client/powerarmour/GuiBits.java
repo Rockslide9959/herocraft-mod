@@ -2,6 +2,8 @@ package com.projecthero.mod.client.powerarmour;
 
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -47,13 +49,8 @@ public final class GuiBits {
 		return lines.size() * font.lineHeight;
 	}
 
-	/** A horizontal bar (0..1) in a sunken frame. */
+	/** A boss bar (0..1), centred in a row {@code h} tall. */
 	public static void bar(GuiGraphics g, int x, int y, int w, int h, float frac, int colour) {
-		inset(g, x, y, w, h, 0xFF1E1E1E);
-		int fw = Math.round((w - 2) * Math.max(0f, Math.min(1f, frac)));
-		if (fw > 0) {
-			g.fill(x + 1, y + 1, x + 1 + fw, y + h - 1, colour);
-			g.fill(x + 1, y + 1, x + 1 + fw, y + 2, 0x40FFFFFF);
-		}
+		VanillaBars.bar(g, x, y + (h - 5) / 2, w, frac, colour);
 	}
 }

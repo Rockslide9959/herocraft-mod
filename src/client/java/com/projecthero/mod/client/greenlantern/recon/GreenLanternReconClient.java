@@ -3,6 +3,7 @@ package com.projecthero.mod.client.greenlantern.recon;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.client.greenlantern.GreenLanternRingScanClient;
 import com.projecthero.mod.greenlantern.data.GreenLanternFx;
@@ -143,8 +144,6 @@ public final class GreenLanternReconClient {
 		Component label = Component.translatable("hud.projecthero.green_lantern.gateway.channel");
 		String s = font.plainSubstrByWidth(label.getString(), g.guiWidth() - 24);
 		g.drawString(font, s, cx - font.width(s) / 2, y, 0xFFA8FFC0, true);
-		g.fill(cx - w / 2 - 1, y + 11, cx + w / 2 + 1, y + 16, 0xA0041A0C);
-		g.fill(cx - w / 2, y + 12, cx - w / 2 + Math.round(w * t), y + 15, 0xFF35F075);
-		g.fill(cx - w / 2, y + 12, cx - w / 2 + Math.round(w * t), y + 13, 0xFFD8FFE2);
+		VanillaBars.bar(g, cx - w / 2, y + 11, w, t, 0xFF35F075);
 	}
 }

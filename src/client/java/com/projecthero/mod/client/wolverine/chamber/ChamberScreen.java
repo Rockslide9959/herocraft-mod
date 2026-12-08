@@ -6,6 +6,7 @@ import java.util.Set;
 
 import org.lwjgl.glfw.GLFW;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.wolverine.WolverineConfig;
 import com.projecthero.mod.wolverine.chamber.ChamberTrial;
 
@@ -103,11 +104,7 @@ public class ChamberScreen extends Screen {
 		String v = Mth.ceil(Math.max(0.0f, pool)) + " / " + (int) max;
 		g.drawString(font, v, x + w - font.width(v), y, colour);
 		y += 10;
-		g.fill(x - 1, y - 1, x + w + 1, y + 8, 0xFF000000);
-		g.fill(x, y, x + w, y + 7, 0xFF20262C);
-		g.fill(x, y, x + Math.round(w * Mth.clamp(ghost / max, 0.0f, 1.0f)), y + 7, 0xFF3A444C);
-		g.fill(x, y, x + Math.round(w * f), y + 7, colour);
-		g.fill(x, y, x + Math.round(w * f), y + 1, 0x60FFFFFF);
+		VanillaBars.segments(g, x, y + 1, w, com.projecthero.mod.hero.visual.MutationMeters.Style.METER, new float[] { f, ghost / max }, new int[] { colour, 0xFF5A666E });
 	}
 
 	@Override
@@ -162,8 +159,7 @@ public class ChamberScreen extends Screen {
 			int sx = x0 + i * seg;
 			float done = Mth.clamp((resume - i * ChamberTrial.STAGE_MS) / (float) ChamberTrial.STAGE_MS, 0.0f, 1.0f);
 			label(g, Component.translatable(KEY + "stage." + i).getString(), sx + seg / 2, y, seg - 6, i == stage ? 0xFFFFFFFF : i < stage ? 0xFFB8C8D0 : 0xFF6A747C);
-			g.fill(sx + 2, y + 10, sx + seg - 2, y + 12, 0xFF2A3238);
-			g.fill(sx + 2, y + 10, sx + 2 + Math.round((seg - 4) * done), y + 12, 0xFFC8DCE6);
+			VanillaBars.hairline(g, sx + 2, y + 9, seg - 4, done, 0xFFC8DCE6);
 		}
 		y += 16;
 

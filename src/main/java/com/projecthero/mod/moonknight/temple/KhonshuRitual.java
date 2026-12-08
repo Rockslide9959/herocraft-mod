@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.grave.GraveboundCurse;
 import com.projecthero.mod.moonknight.MoonKnight;
 import com.projecthero.mod.moonknight.MoonKnightLunar;
@@ -55,7 +56,6 @@ public final class KhonshuRitual {
 	/** The white fade: in over ~8 ticks, held through the rebirth, out over ~24. */
 	public static final int FADE_TICKS = REBIRTH_TICKS + 30;
 	private static final double WANDER_LIMIT_SQ = 24.0 * 24.0;
-	private static final int BAR_SEGMENTS = 20;
 	/** When Khonshu speaks (kneel ticks) -> line 1..5. */
 	private static final int[] LINE_AT = { 10, 50, 90, 130, 170 };
 
@@ -197,7 +197,7 @@ public final class KhonshuRitual {
 			}
 		}
 		if (be.progress % 4 == 1 || be.progress >= KNEEL_TICKS) {
-			player.displayClientMessage(Component.translatable("message.projecthero.khonshu.ritual.kneel", bar(f))
+			player.displayClientMessage(Component.translatable("message.projecthero.khonshu.ritual.kneel", BarText.of(80, f, 0xE8ECF4))
 					.withStyle(ChatFormatting.WHITE), true);
 		}
 		if (be.progress % 40 == 1) {
@@ -349,12 +349,6 @@ public final class KhonshuRitual {
 		player.displayClientMessage(Component.translatable("message.projecthero.khonshu.speaks",
 				Component.translatable(key).withStyle(ChatFormatting.WHITE, ChatFormatting.ITALIC))
 				.withStyle(ChatFormatting.GRAY), false);
-	}
-
-	/** "▮▮▮▯▯▯" -- filled up to {@code f}. */
-	static String bar(float f) {
-		int filled = Math.max(0, Math.min(BAR_SEGMENTS, Math.round(f * BAR_SEGMENTS)));
-		return "▮".repeat(filled) + "▯".repeat(BAR_SEGMENTS - filled);
 	}
 
 	/** A column of moonlight falling from the sky onto the altar; {@code strength} 0..1 thickens it. */

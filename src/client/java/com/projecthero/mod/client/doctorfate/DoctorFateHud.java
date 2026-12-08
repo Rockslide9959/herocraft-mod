@@ -3,6 +3,7 @@ package com.projecthero.mod.client.doctorfate;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 import com.projecthero.mod.client.gui.VanillaHud;
@@ -88,7 +89,7 @@ public final class DoctorFateHud {
 		int y0 = bottom - VanillaHud.HEIGHT;
 		keys(g, p, x0, y0);
 
-		// Dominion: a ten-cell Gauge
+		// Dominion: a ten-part Gauge
 		int by = y0 - 9;
 		gauge(g, font, x0, by, s.dominion, possessed);
 		// the title line and the tier
@@ -159,7 +160,7 @@ public final class DoctorFateHud {
 		}
 	}
 
-	/** The Dominion Gauge: ten cells, Kent's blue with Order's gold creeping over it, the number on the right. */
+	/** The Dominion Gauge: Kent's blue with Order's gold creeping over it, the tiers marked under it, the number on the right. */
 	static void gauge(GuiGraphics g, Font font, int x0, int by, float dominion, boolean possessed) {
 		Component label = Component.translatable("hud.projecthero.doctor_fate.dominion");
 		int labelW = font.width(label);
@@ -168,28 +169,13 @@ public final class DoctorFateHud {
 		g.drawString(font, label, x0, by - 1, VanillaHud.WHITE, true);
 		int barX = x0 + labelW + 4;
 		int barW = WIDTH - labelW - 4 - valueW - 4;
-		int cells = 10;
-		int cw = Math.max(2, (barW - (cells - 1)) / cells);
 		float frac = Mth.clamp(dominion / DoctorFateConfig.DOMINION_MAX, 0f, 1f);
 		long t = System.currentTimeMillis();
-		for (int c = 0; c < cells; c++) {
-			int cx = barX + c * (cw + 1);
-			g.fill(cx - 1, by - 1, cx + cw + 1, by + 6, 0xFF101828);
-			g.fill(cx, by, cx + cw, by + 5, 0xFF2A56C8); // your colour
-			float fill = Mth.clamp(frac * cells - c, 0f, 1f);
-			if (fill > 0f) {
-				int fw = Math.max(1, Math.round(cw * fill));
-				int gold = c >= 7 ? 0xFFFFB02A : 0xFFFFC93A;
-				if (possessed && (t / 150) % 2 == 0) {
-					gold = 0xFFFFF2B0;
-				}
-				g.fill(cx, by, cx + fw, by + 5, gold); // Order's gold creeping over it
-				g.fill(cx, by, cx + fw, by + 1, 0xFFFFE9A0);
-			}
-			// tier marks under the 25 / 50 / 75 cells
-			if (c == 2 || c == 5 || c == 7) {
-				g.fill(cx + cw, by + 6, cx + cw + 1, by + 8, 0xFFFFE08A);
-			}
+		int gold = possessed && (t / 150) % 2 == 0 ? 0xFFFFF2B0 : frac > 0.7f ? 0xFFFFB02A : 0xFFFFC93A;
+		VanillaBars.segments(g, barX, by, barW, com.projecthero.mod.hero.visual.MutationMeters.Style.GAUGE, new float[] { frac, 1f }, new int[] { gold, 0xFF3A6CF0 });
+		for (float tier : new float[] { DoctorFateConfig.TIER_OVERRIDE, DoctorFateConfig.TIER_PULL, DoctorFateConfig.TIER_HOLD }) {
+			int tx = barX + Math.round(barW * tier / DoctorFateConfig.DOMINION_MAX);
+			g.fill(tx, by + 5, tx + 1, by + 7, 0xFFFFE08A);
 		}
 		g.drawString(font, value, x0 + WIDTH - font.width(value), by - 1, dominion >= DoctorFateConfig.TIER_HOLD ? 0xFFFF9A30 : VanillaHud.WHITE, true);
 	}

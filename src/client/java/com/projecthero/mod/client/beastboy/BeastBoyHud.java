@@ -3,6 +3,7 @@ package com.projecthero.mod.client.beastboy;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.beastboy.BeastBoy;
 import com.projecthero.mod.beastboy.BeastBoyAbilityManager;
 import com.projecthero.mod.beastboy.BeastBoyConfig;
@@ -211,9 +212,7 @@ public final class BeastBoyHud {
 		int y = g.guiHeight() - 39 - 10 - (p.getArmorValue() > 0 ? 10 : 0) - 29; // clear of the action-bar message
 		int w = 81;
 		float frac = 1f - left / (float) BeastBoyConfig.FEVER_TICKS;
-		g.fill(x - 1, y - 1, x + w + 1, y + 8, 0xFF0A0A0A);
-		g.fill(x, y, x + w, y + 7, 0xFF2A2A2A);
-		g.fill(x, y, x + Math.round(w * frac), y + 7, DARK_GREEN_TEXT);
+		VanillaBars.bar(g, x, y + 1, w, frac, DARK_GREEN_TEXT);
 		String label = font.plainSubstrByWidth(Component.translatable("hud.projecthero.beast_boy.fever").getString() + " " + clock(left), 160);
 		g.drawString(font, label, x, y - 10, GREEN_TEXT, true);
 	}

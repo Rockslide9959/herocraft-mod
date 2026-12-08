@@ -98,8 +98,6 @@ public final class ErasureClient implements QuirkClientKit {
 		}
 		com.projecthero.mod.client.quirk.QuirkHud.MeterView bar = new com.projecthero.mod.client.quirk.QuirkHud.MeterView(v.x() + ew + 3, v.y(),
 				Math.max(10, v.w() - ew - 3), v.h(), v.value(), v.band(), v.spec(), v.colour(), v.now(), v.overloaded(), v.erased());
-		g.fill(bar.x() - 1, bar.y() - 1, bar.x() + bar.w() + 1, bar.y() + bar.h() + 1, 0xFF4A4A4A);
-		g.fill(bar.x(), bar.y(), bar.x() + bar.w(), bar.y() + bar.h(), 0xC0141414);
 		com.projecthero.mod.client.quirk.QuirkHud.drawBands(g, bar);
 		return true;
 	}

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.armor.PowerEquipmentLock;
 import com.projecthero.mod.spin.data.SpinState;
 import com.projecthero.mod.spin.quest.QuestHorses;
@@ -240,12 +241,10 @@ public final class SpinValkyrie {
 
 	// ---------------------------------------------------------------- the dismissal (hold Shift+X 1 s)
 
-	/** The hold's progress on his action bar: "Sending Valkyrie away" and a ten-step bar. */
+	/** The hold's progress on his action bar: "Sending away: Valkyrie" and a bar. */
 	static void showDismissProgress(ServerPlayer player, int held) {
-		int steps = 10;
-		int filled = Math.min(steps, held * steps / Math.max(1, SpinConfig.VALKYRIE_DISMISS_HOLD));
-		String bar = "▮".repeat(filled) + "▯".repeat(steps - filled);
-		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissing", QuestHorses.name(player), bar).withStyle(ChatFormatting.GOLD), true);
+		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissing", QuestHorses.name(player),
+				BarText.of(36, held / (float) Math.max(1, SpinConfig.VALKYRIE_DISMISS_HOLD), 0xFFAA00)).withStyle(ChatFormatting.GOLD), true);
 	}
 
 	/** Held 1 s: she runs off and is gone; the call waits 10 s. False if she isn't out. */
