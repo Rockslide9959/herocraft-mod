@@ -299,7 +299,7 @@ public class MotherBoxEntity extends Entity {
 			}
 			if (tickCount % 5 == 0) {
 				channeler.displayClientMessage(Component.translatable("message.projecthero.mother_box.channel",
-						BarText.of(80, progress, 0x55FFFF), Math.round(progress * 100)).withStyle(ChatFormatting.AQUA), true);
+						BarText.of(50, progress, 0x55FFFF), Math.round(progress * 100)).withStyle(ChatFormatting.AQUA), true);
 			}
 			if (progress >= 1.0f) {
 				disable(server, channeler);

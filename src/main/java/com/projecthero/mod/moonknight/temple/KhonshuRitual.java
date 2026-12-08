@@ -197,7 +197,7 @@ public final class KhonshuRitual {
 			}
 		}
 		if (be.progress % 4 == 1 || be.progress >= KNEEL_TICKS) {
-			player.displayClientMessage(Component.translatable("message.projecthero.khonshu.ritual.kneel", BarText.of(100, f, 0xE8ECF4))
+			player.displayClientMessage(Component.translatable("message.projecthero.khonshu.ritual.kneel", BarText.of(80, f, 0xE8ECF4))
 					.withStyle(ChatFormatting.WHITE), true);
 		}
 		if (be.progress % 40 == 1) {

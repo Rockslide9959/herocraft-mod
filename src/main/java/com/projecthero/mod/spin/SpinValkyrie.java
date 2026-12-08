@@ -244,7 +244,7 @@ public final class SpinValkyrie {
 	/** The hold's progress on his action bar: "Sending away: Valkyrie" and a bar. */
 	static void showDismissProgress(ServerPlayer player, int held) {
 		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_dismissing", QuestHorses.name(player),
-				BarText.of(60, held / (float) Math.max(1, SpinConfig.VALKYRIE_DISMISS_HOLD), 0xFFAA00)).withStyle(ChatFormatting.GOLD), true);
+				BarText.of(36, held / (float) Math.max(1, SpinConfig.VALKYRIE_DISMISS_HOLD), 0xFFAA00)).withStyle(ChatFormatting.GOLD), true);
 	}
 
 	/** Held 1 s: she runs off and is gone; the call waits 10 s. False if she isn't out. */

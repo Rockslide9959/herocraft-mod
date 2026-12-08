@@ -204,7 +204,7 @@ public final class SymbioteCarnageCall {
 
 	/** Action-bar progress: "Calling Carnage" and a red bar. */
 	private static MutableComponent progressBar(float progress) {
-		return Component.translatable("message.projecthero.symbiote.carnage_call.progress", BarText.of(80, progress, 0xFF5555))
+		return Component.translatable("message.projecthero.symbiote.carnage_call.progress", BarText.of(50, progress, 0xFF5555))
 				.withStyle(ChatFormatting.DARK_RED);
 	}
 
