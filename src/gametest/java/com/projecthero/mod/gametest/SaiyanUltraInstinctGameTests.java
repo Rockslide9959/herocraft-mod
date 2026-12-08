@@ -242,7 +242,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		Zombie z = bigZombie(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
-		Saiyan.setKi(p, 10f); // four dodges
+		Saiyan.setKi(p, 10f); // three dodges, with the form's own drain
 		float hp = p.getHealth();
 		int[] paid = { 0 };
 		int[] steps = { 0 };
@@ -271,7 +271,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			if (Saiyan.ki(p) <= 0f) {
 				Saiyan.tick(p);
 				helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "out of Ki: Base and Exhausted");
-				helper.assertTrue(paid[0] == 4 && steps[0] <= 1, paid[0] + " dodges and " + steps[0] + " sidesteps");
+				helper.assertTrue(paid[0] == 3 && steps[0] <= 1, paid[0] + " dodges and " + steps[0] + " sidesteps");
 				done[0] = true;
 				helper.succeed();
 			}
