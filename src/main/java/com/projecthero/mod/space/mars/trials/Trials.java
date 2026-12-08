@@ -379,9 +379,8 @@ public final class Trials {
 		boolean was = moving;
 		moving = true;
 		try {
-			if (p.isPassenger()) {
-				p.stopRiding();
-			}
+			com.projecthero.mod.space.mars.rover.Rovers.release(p); // or it would claim its driver back
+			p.stopRiding();
 			p.ejectPassengers();
 			p.stopFallFlying();
 			to.getChunkSource().getChunk(((int) Math.floor(at.x)) >> 4, ((int) Math.floor(at.z)) >> 4, ChunkStatus.FULL, true);

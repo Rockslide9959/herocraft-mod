@@ -153,9 +153,8 @@ public final class Abduction {
 				for (ServerPlayer p : online) {
 					p.closeContainer();
 					p.stopUsingItem();
-					if (p.isPassenger()) {
-						p.stopRiding(); // a rocket, a rover, a horse: it stays where it is
-					}
+					com.projecthero.mod.space.mars.rover.Rovers.release(p);
+					p.stopRiding(); // a rocket, a rover, a horse: it stays where it is
 					p.ejectPassengers();
 					com.projecthero.mod.squad.SquadKnockdown.clear(p);
 					p.serverLevel().sendParticles(ParticleTypes.SONIC_BOOM, p.getX(), p.getY() + 1, p.getZ(), 1, 0, 0, 0, 0);
@@ -221,6 +220,7 @@ public final class Abduction {
 		captors.removeIf(e -> e.isRemoved() || !e.isAlive());
 		for (ServerPlayer p : online) {
 			if (p.isPassenger() && ticks > 30) {
+				com.projecthero.mod.space.mars.rover.Rovers.release(p);
 				p.stopRiding();
 			}
 			if (ticks % 12 == 0) {
