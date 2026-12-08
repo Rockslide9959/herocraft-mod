@@ -67,6 +67,7 @@ public final class SpaceClient {
 		ClientPlayNetworking.registerGlobalReceiver(SpaceSeamlessPayload.TYPE, (payload, ctx) -> seamlessUntil = System.currentTimeMillis() + 2500);
 		HudRenderCallback.EVENT.register(SpaceHud::render);
 		com.projecthero.mod.client.space.village.MoonVillageClient.initialize(); // v0.18.2: the Moonfolk and their villages
+		com.projecthero.mod.client.space.mars.MarsClient.initialize(); // v0.18.2: Mars and the Trials of Ares
 		MarsWeatherClient.initialize(); // phase 2: Mars dust storms + dust devils, the crystal cluster render layer
 		MoonClient.initialize(); // v0.18.2
 		com.projecthero.mod.client.space.suit.SpaceSuitClient.initialize(); // v0.18.2: the Space Suit and the Oxygen Filler
