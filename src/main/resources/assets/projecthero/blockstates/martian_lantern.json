@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "projecthero:block/martian_lantern"
+    },
+    "hanging=true": {
+      "model": "projecthero:block/martian_lantern_hanging"
+    }
+  }
+}

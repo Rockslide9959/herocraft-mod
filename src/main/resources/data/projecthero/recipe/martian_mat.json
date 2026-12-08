@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "cc"
+  ],
+  "key": {
+    "c": {
+      "item": "projecthero:ares_cloth"
+    }
+  },
+  "result": {
+    "id": "projecthero:martian_mat",
+    "count": 1
+  }
+}

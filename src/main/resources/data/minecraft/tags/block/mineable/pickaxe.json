@@ -69,6 +69,20 @@
     "projecthero:crystal_lantern",
     "projecthero:ember_lantern",
     "projecthero:oxygen_filler",
-    "#projecthero:mars_mineable_pickaxe"
+    "#projecthero:mars_mineable_pickaxe",
+    "projecthero:ares_bricks",
+    "projecthero:ares_brick_slab",
+    "projecthero:ares_brick_stairs",
+    "projecthero:ares_brick_wall",
+    "projecthero:ares_paving",
+    "projecthero:ares_paving_slab",
+    "projecthero:ares_paving_stairs",
+    "projecthero:ares_pillar",
+    "projecthero:ares_glyphs",
+    "projecthero:martian_lantern",
+    "projecthero:heart_crystal",
+    "projecthero:mural_champion",
+    "projecthero:mural_beast",
+    "projecthero:mural_chains"
   ]
 }

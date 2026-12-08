@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "c",
+    "a",
+    "c"
+  ],
+  "key": {
+    "c": {
+      "item": "minecraft:copper_ingot"
+    },
+    "a": {
+      "item": "projecthero:canyon_crystal"
+    }
+  },
+  "result": {
+    "id": "projecthero:martian_lantern",
+    "count": 2
+  }
+}
