@@ -86,7 +86,7 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.RISE, "Z starts the rise");
 		helper.assertTrue(Math.abs(SaiyanSpiritBomb.hoverY(p) - (startY + SaiyanSpiritBomb.RISE_HEIGHT)) < 1.0e-6, "the hover height: " + SaiyanSpiritBomb.hoverY(p));
 		helper.assertTrue(SaiyanSpiritBomb.busy(p), "rooted while rising");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 150f) < 0.01f, "50 Ki: " + Saiyan.ki(p));
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 200f) < 0.01f, "no Ki: " + Saiyan.ki(p));
 		helper.assertTrue(p.getAbilities().mayfly, "held in the air without a flight kick");
 		helper.runAfterDelay(SaiyanSpiritBomb.RISE_TICKS / 2, () -> {
 			double up = p.getY() - startY;
@@ -102,7 +102,6 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.NONE, "letting go that early ends it");
 			helper.assertTrue(!p.getAbilities().mayfly, "and his borrowed flight is gone");
 			helper.assertTrue(SaiyanSpiritBomb.cooldownRemaining(p) <= SaiyanSpiritBomb.CANCEL_COOLDOWN, "only a short cooldown");
-			helper.assertTrue(Saiyan.ki(p) > 199f, "and the Ki comes back: " + Saiyan.ki(p));
 			helper.succeed();
 		});
 	}
@@ -243,7 +242,6 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.NONE, "a hard hit breaks the charge");
 			int cd = SaiyanSpiritBomb.cooldownRemaining(p);
 			helper.assertTrue(Math.abs(cd - SaiyanSpiritBomb.FIZZLE_COOLDOWN) <= 3, "half the cooldown: " + cd);
-			helper.assertTrue(Saiyan.ki(p) < 160f, "the Ki is lost: " + Saiyan.ki(p));
 			helper.succeed();
 		});
 	}

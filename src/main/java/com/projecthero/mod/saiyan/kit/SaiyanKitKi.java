@@ -122,9 +122,6 @@ final class SaiyanKitKi {
 	}
 
 	static void volley(ServerPlayer p) {
-		if (!pay(p, KI_BLAST)) {
-			return;
-		}
 		cooldown(p, KI_BLAST);
 		fireBlast(p, begin(p, KI_BLAST, false));
 	}
@@ -133,7 +130,7 @@ final class SaiyanKitKi {
 		if (age < (long) r.stage * SaiyanKitConfig.BLAST_EVERY) {
 			return;
 		}
-		if (r.stage >= SaiyanKitConfig.BLAST_SHOTS || !pay(p, KI_BLAST)) {
+		if (r.stage >= SaiyanKitConfig.BLAST_SHOTS) {
 			end(p, r);
 			return;
 		}
@@ -269,9 +266,6 @@ final class SaiyanKitKi {
 	}
 
 	static void beamStart(ServerPlayer p) {
-		if (!pay(p, BEAM)) {
-			return;
-		}
 		Run r = begin(p, BEAM, true);
 		SaiyanForm f = Saiyan.form(p);
 		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(beamWidth(f, 1f), 0, 0), Vec3.ZERO, SaiyanKitConfig.BEAM_FULL_CHARGE, kiColor(f), 0);
@@ -284,12 +278,8 @@ final class SaiyanKitKi {
 		p.resetFallDistance();
 		if (r.fired < 0) {
 			if (r.stage < SaiyanKitConfig.BEAM_FULL_CHARGE) {
-				// the charge only grows while there is Ki to pay for it (stage = ticks paid for)
-				float per = (SaiyanKitConfig.BEAM_MAX_KI - SaiyanKitConfig.BEAM_START_KI) / SaiyanKitConfig.BEAM_FULL_CHARGE;
-				if (Saiyan.drawKi(p, cost(p, per))) {
-					r.stage++;
-					r.charge = r.stage / (float) SaiyanKitConfig.BEAM_FULL_CHARGE;
-				}
+				r.stage++;
+				r.charge = r.stage / (float) SaiyanKitConfig.BEAM_FULL_CHARGE;
 			}
 			slow(p, 0.45, 1.0);
 			if (!r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_MAX_HOLD) {
@@ -385,9 +375,6 @@ final class SaiyanKitKi {
 	// ---------------------------------------------------------------- C: Kiai Burst
 
 	static void kiai(ServerPlayer p) {
-		if (!pay(p, KIAI)) {
-			return;
-		}
 		cooldown(p, KIAI);
 		begin(p, KIAI, true);
 		anim(p, ANIM_KIAI);
@@ -424,9 +411,6 @@ final class SaiyanKitKi {
 	// ---------------------------------------------------------------- Shift+Z: Solar Flare
 
 	static void flare(ServerPlayer p) {
-		if (!pay(p, FLARE)) {
-			return;
-		}
 		cooldown(p, FLARE);
 		begin(p, FLARE, true);
 		anim(p, ANIM_FLARE);

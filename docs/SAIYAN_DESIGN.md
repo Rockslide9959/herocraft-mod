@@ -28,27 +28,31 @@ Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, fu
 
 ## Ki
 
-200, up to 300 with Zenkai. +2 a second in Base and Full Power only. V charges 5, 10, then 15 a second (a step every 1.5 s). At 0 in
-a form: Base and Exhausted for 15 s (Slowness I, Weakness I, no transforming, half regen). A charging Kamehameha never takes the
-last of it. **Battle Hunger** +2 a melee hit, +4 a finisher; in a form at most once every 2 s, or constant hits would outrun every
+Only forms spend it: entering, skipping, drains, Mastered's dodges (user, 2026-12). Moves, flight and the Great Ape's moves are free and work
+at 0. 200, up to 300 with Zenkai. +4 a second in Base and Full Power only. V charges 12.5 a second in all. At 0 in
+a form: Base and Exhausted for 15 s (Slowness I, Weakness I, no transforming, half regen). **Battle Hunger** +2 a melee hit, +4 a finisher; in a form at most once every 2 s, or constant hits would outrun every
 drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max Ki, 10 min cooldown.
 
 ## Forms
 
-| Form | Power | Entry Ki | Ki/s | Extra |
-|---|---|---|---|---|
-| Kaioken I / II / III | 15 / 25 / 35% | 10 / 20 / 30 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
-| Super Saiyan | 30% | 20 | 1 | 50% knockback resistance, blasts 25% faster |
-| Full Power | 35% | 10 | 0.25 | the same, and Ki regen |
-| Super Saiyan 2 | 45% | 30 | 1.5 | lightning to 3 enemies (40%), 15% crit |
-| Super Saiyan 3 | 60% | 50 | 2.25 | Dragon Fist, flight 20% slower |
-| Super Saiyan 4 | 65% | 50 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
-| God | 70% | 40 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
-| Blue | 80% | 15 | 3 | piercing volley, wider Kamehameha, moves cost 30% less Ki |
-| Blue Kaioken | 90% | 15 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing, +20% damage taken |
-| UI -Sign- | 85% | 15 | 4 | 40% dodge |
-| Mastered UI | 100% | 15 | 4.5 | 70% dodge with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| Form | Power | Less damage | Entry Ki | Ki/s | Extra |
+|---|---|---|---|---|---|
+| Base | 0% | 25% | - | - | |
+| Kaioken I / II / III | 15 / 25 / 35% | 25% | 10 / 20 / 30 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
+| Super Saiyan | 30% | 40% | 20 | 1 | 50% knockback resistance, blasts 25% faster |
+| Full Power | 35% | 45% | 10 | 0.25 | the same, and Ki regen |
+| Super Saiyan 2 | 45% | 50% | 30 | 1.5 | lightning to 3 enemies (40%), 15% crit |
+| Super Saiyan 3 | 60% | 60% | 50 | 2.25 | Dragon Fist, flight 20% slower |
+| Super Saiyan 4 | 65% | 65% | 50 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
+| God | 70% | 70% | 40 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
+| Blue | 80% | 80% | 15 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
+| Blue Kaioken | 90% | 80% | 15 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
+| UI -Sign- | 75% | 60% | 15 | 4 | 85% dodge |
+| Mastered UI | 100% | 80% | 15 | 4.5 | 95% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
+- **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
+  /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
+  Golden 65%. Kaioken's burn isn't a hit and isn't cut.
 - **Price** = the entry Ki of every form climbed, +20 for each one skipped that isn't mastered (Kaioken I/II once III was used, Full
   Power, SSJ2 once SSJ3 is unlocked, God once Blue is). Another line is priced from Base. Stepping down a line is free, no burst.
 - God to Mastered UI costs 85 Ki: about 25 s of it from 200 Ki and 45 from 300 (the user's numbers).
@@ -101,8 +105,12 @@ User: "remove the Super Saiyan hair from the mod for now, keep it stashed". File
 or 1.5x the Saiyan's max health), spend 10 s in all at or under 25% health and take 5 hits there. Healing above 40%, the fight
 lapsing (10 s) or dying starts it over. The Guidebook only hints at it ("Beyond anger").
 
-**Auto-dodge**: melee swings and projectiles, at most one every 6 ticks: a 1.6-block sidestep that leaves an afterimage (only a sway in
-the middle of a rooted move). Explosions, fire, falls and magic can't be dodged. Mastered answers with a full punch within 5 blocks.
+**Auto-dodge**: -Sign- 85% of melee swings and projectiles, free. Mastered 95% of everything with another creature behind it (beams,
+explosions, magic too), 3 Ki each: running it out of Ki is how it is beaten, so a dodge also stops a Ki charge for 1 s.
+Never falls, burning, drowning, hunger, poison, thorns, its own damage, the void or /kill. Dodgeable hits in the 6 ticks after a dodge are
+part of it (no Ki, step, counter or count). A dodge is a 1.6-block sidestep at most once a second (against a beam or blast only after 3 s
+without a dodge), never through a wall, off a ledge or into lava or fire; otherwise the body sways on the spot. Mastered answers with a full
+punch within 5 blocks. Dodged arrows vanish; tridents, hammers and the like fly on.
 
 ## v0.17.4: 3D flame aura, first-person rework, Dragon Ball sounds
 

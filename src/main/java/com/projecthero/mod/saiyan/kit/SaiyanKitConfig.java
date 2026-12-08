@@ -1,23 +1,24 @@
 package com.projecthero.mod.saiyan.kit;
 
 /**
- * v0.18.2: every number of the move kit (Ki, cooldowns in ticks, ranges in blocks). A damage is a pair {Power 0%, Power 100%}:
+ * v0.18.2: every number of the move kit (cooldowns in ticks, ranges in blocks). A damage is a pair {Power 0%, Power 100%}:
  * the form's Power % places the hit between them ({@code Saiyan.powered}) and nothing goes above the second. Every second value
  * is twice the first; Super Saiyan 2's critical relies on that.
+ * No move costs Ki: that is for the forms.
  *
  * <pre>
- *   key            move                   damage                       Ki             cooldown
- *   left click     Combo                  7-14 x4, then 11-22          -              0.6 s after the 5th hit
- *   R              Saiyan Rush            20-40 in all                 -              4 s
- *   Shift+R        Meteor Strike          18-36 in all                 15             10 s
- *   G              Ki Blast Volley        4-8 a blast, 6 blasts        3 a blast      6 s
- *   Shift+G hold   Kamehameha             30-60 at full charge         20..60         18 s
- *   X              Instant Transmission   -                            10             8 s
- *   Shift+X        Afterimage             -                            8              6 s
- *   C              Kiai Burst             10-20, radius 5              10             8 s
- *   Shift+C        Earth Breaker          16-32, radius 7              15             12 s
- *   Z hold         Spirit Bomb            100-200 at full size         50             60 s   ({@link SaiyanSpiritBomb})
- *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  12             20 s
+ *   key            move                   damage                       cooldown
+ *   left click     Combo                  7-14 x4, then 11-22          0.6 s after the 5th hit
+ *   R              Saiyan Rush            20-40 in all                 4 s
+ *   Shift+R        Meteor Strike          18-36 in all                 10 s
+ *   G              Ki Blast Volley        4-8 a blast, 6 blasts        6 s
+ *   Shift+G hold   Kamehameha             30-60 at full charge         18 s
+ *   X              Instant Transmission   -                            8 s
+ *   Shift+X        Afterimage             -                            6 s
+ *   C              Kiai Burst             10-20, radius 5              8 s
+ *   Shift+C        Earth Breaker          16-32, radius 7              12 s
+ *   Z hold         Spirit Bomb            100-200 at full size         60 s   ({@link SaiyanSpiritBomb})
+ *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  20 s
  * </pre>
  */
 public final class SaiyanKitConfig {
@@ -54,7 +55,6 @@ public final class SaiyanKitConfig {
 
 	// ---------------------------------------------------------------- Shift+R: Meteor Strike
 	public static final float[] METEOR_TOTAL = { 18f, 36f };
-	public static final float METEOR_KI = 15f;
 	public static final int METEOR_COOLDOWN = 200;
 	public static final double METEOR_RANGE = 5.0;
 	/** The target rises a block a tick for this long. */
@@ -65,7 +65,6 @@ public final class SaiyanKitConfig {
 
 	// ---------------------------------------------------------------- G: Ki Blast Volley
 	public static final float[] BLAST = { 4f, 8f };
-	public static final float BLAST_KI = 3f;
 	public static final int BLAST_SHOTS = 6;
 	public static final int BLAST_EVERY = 6;
 	public static final int BLAST_COOLDOWN = 120;
@@ -81,8 +80,6 @@ public final class SaiyanKitConfig {
 	public static final float[] BEAM = { 30f, 60f };
 	/** The share of that at no charge. */
 	public static final float BEAM_MIN_SHARE = 0.35f;
-	public static final float BEAM_START_KI = 20f;
-	public static final float BEAM_MAX_KI = 60f;
 	public static final int BEAM_FULL_CHARGE = 60;
 	public static final int BEAM_MIN_CHARGE = 8;
 	/** Held at full charge this long, it fires on its own. */
@@ -102,20 +99,17 @@ public final class SaiyanKitConfig {
 	public static final int BEAM_COOLDOWN = 360;
 
 	// ---------------------------------------------------------------- X: Instant Transmission
-	public static final float BLINK_KI = 10f;
 	public static final int BLINK_COOLDOWN = 160;
 	public static final double BLINK_RANGE = 30.0;
 	public static final int BLINK_WINDUP = 3;
 
 	// ---------------------------------------------------------------- Shift+X: Afterimage
-	public static final float AFTERIMAGE_KI = 8f;
 	public static final int AFTERIMAGE_COOLDOWN = 120;
 	public static final double AFTERIMAGE_STEP = 5.0;
 	public static final int AFTERIMAGE_TICKS = 60;
 
 	// ---------------------------------------------------------------- C: Kiai Burst
 	public static final float[] KIAI = { 10f, 20f };
-	public static final float KIAI_KI = 10f;
 	public static final int KIAI_COOLDOWN = 160;
 	public static final double KIAI_RADIUS = 5.0;
 	public static final int KIAI_WINDUP = 2;
@@ -127,7 +121,6 @@ public final class SaiyanKitConfig {
 
 	// ---------------------------------------------------------------- Shift+C: Earth Breaker
 	public static final float[] BREAKER = { 16f, 32f };
-	public static final float BREAKER_KI = 15f;
 	public static final int BREAKER_COOLDOWN = 240;
 	public static final double BREAKER_RADIUS = 7.0;
 	public static final int BREAKER_RISE = 8;
@@ -135,7 +128,6 @@ public final class SaiyanKitConfig {
 	public static final int BREAKER_MAX = 80;
 
 	// ---------------------------------------------------------------- Shift+Z: Solar Flare
-	public static final float FLARE_KI = 12f;
 	public static final int FLARE_COOLDOWN = 400;
 	public static final double FLARE_RANGE = 10.0;
 	public static final int FLARE_TICKS = 60;

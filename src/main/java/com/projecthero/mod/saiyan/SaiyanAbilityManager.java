@@ -146,24 +146,10 @@ public final class SaiyanAbilityManager {
 		};
 	}
 
-	public static float apeKi(String id) {
-		return switch (id) {
-			case APE_POUND -> 10f;
-			case APE_BLAST -> 30f;
-			case APE_LEAP -> 5f;
-			default -> 0f;
-		};
-	}
-
-	/** Ki and the cooldown are taken only once the ape says the move started. */
+	/** The cooldown starts only once the ape says the move did. */
 	private static boolean ape(ServerPlayer player, String id) {
 		SaiyanApeBridge.Impl ape = SaiyanApeBridge.get();
 		if (ape == null || ape.busy(player) || Saiyan.cooldownRemaining(player, id) > 0) {
-			return false;
-		}
-		float ki = apeKi(id);
-		if (Saiyan.ki(player) < ki && !player.getAbilities().instabuild) {
-			Saiyan.say(player, "message.projecthero.saiyan.no_ki", net.minecraft.ChatFormatting.GRAY);
 			return false;
 		}
 		boolean started = switch (id) {
@@ -174,7 +160,6 @@ public final class SaiyanAbilityManager {
 			default -> ape.chestBeat(player);
 		};
 		if (started) {
-			Saiyan.spendKi(player, ki);
 			Saiyan.startCooldown(player, id, maxCooldown(id));
 		}
 		return started;

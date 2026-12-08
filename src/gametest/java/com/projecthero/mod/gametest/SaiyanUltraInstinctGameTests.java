@@ -10,6 +10,7 @@ import com.projecthero.mod.saiyan.SaiyanForms;
 import com.projecthero.mod.saiyan.SaiyanUltraInstinct;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
 import net.minecraft.gametest.framework.GameTest;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The hero landing and Ultra Instinct: the secret trial (low health against a stronger foe, enough hits survived, only with Blue
- * unlocked), the auto-dodge, what can't be dodged, the counter punch and the 100 dodges to Mastered. Mock players are not ticked by the server, so tests over time drive {@link Saiyan#tick} once a game tick.
+ * unlocked), the auto-dodge, what can't be dodged, the counter punch, the 100 dodges to Mastered, its Ki cost, and every form's toughness. Mock players are not ticked by the server, so tests over time drive {@link Saiyan#tick} once a game tick.
  */
 public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	private static ServerPlayer saiyan(GameTestHelper helper) {
@@ -157,11 +158,11 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		Zombie z = bigZombie(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
-		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.7f, "70% in Mastered");
+		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.95f, "95% in Mastered");
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
-		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.4f, "40% in -Sign-");
+		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.85f, "85% in -Sign-");
 		Saiyan.state(p).progress.remove(SaiyanForms.MUI);
-		Saiyan.state(p).progress.put(SaiyanForms.DODGES, SaiyanConfig.MASTERED_DODGES - 1L);
+		Saiyan.state(p).progress.put(SaiyanForms.DODGES, SaiyanConfig.MASTERED_DODGES - 2L);
 		float hp = p.getHealth();
 		int gap = SaiyanUltraInstinct.DODGE_GAP + 1;
 		helper.runAfterDelay(1, () -> {
@@ -170,14 +171,24 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			hitBy(p, z, 6f);
 			helper.assertTrue(p.getHealth() == hp, "dodged: no damage (" + p.getHealth() + " of " + hp + ")");
 			helper.assertTrue(p.position().distanceTo(before) > 0.5, "sidestepped " + p.position().distanceTo(before));
-			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.MUI), "the 100th dodge unlocks Mastered");
+			SaiyanUltraInstinct.forceRoll(1f);
 			hitBy(p, z, 2f);
-			helper.assertTrue(p.getHealth() < hp, "at most one dodge every 6 ticks");
-			SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+			helper.assertTrue(p.getHealth() == hp, "a hit right after is part of the same dodge");
+			helper.assertTrue(Saiyan.state(p).get(SaiyanForms.DODGES) == SaiyanConfig.MASTERED_DODGES - 1L, "which counts once");
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().explosion(z, z), 3f);
 			SaiyanUltraInstinct.forceRoll(null);
+			helper.assertTrue(p.getHealth() < hp, "-Sign- can't dodge an explosion");
 		});
 		helper.runAfterDelay(1 + gap, () -> {
-			SaiyanUltraInstinct.forceRoll(0.6f);
+			SaiyanUltraInstinct.forceRoll(0f);
+			hitBy(p, z, 6f);
+			SaiyanUltraInstinct.forceRoll(null);
+			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.MUI), "the 100th dodge unlocks Mastered");
+			SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+		});
+		helper.runAfterDelay(1 + 2 * gap, () -> {
+			SaiyanUltraInstinct.forceRoll(0.94f);
 			float h = p.getHealth();
 			float zh = z.getHealth();
 			Arrow arrow = new Arrow(EntityType.ARROW, helper.getLevel());
@@ -191,14 +202,128 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			helper.assertTrue(p.getHealth() == h && arrow.isRemoved(), "an arrow is dodged");
 			helper.assertTrue(z.getHealth() < zh, "and the archer in reach gets a counter punch");
 		});
-		helper.runAfterDelay(1 + 2 * gap, () -> {
-			SaiyanUltraInstinct.forceRoll(0f);
+		helper.runAfterDelay(1 + 3 * gap, () -> {
 			float h = p.getHealth();
+			float ki = Saiyan.ki(p);
+			Saiyan.setCharging(p, true);
+			SaiyanUltraInstinct.forceRoll(0f);
 			p.invulnerableTime = 0;
 			p.hurt(p.damageSources().explosion(z, z), 3f);
 			SaiyanUltraInstinct.forceRoll(null);
-			helper.assertTrue(p.getHealth() < h, "an explosion can't be sidestepped");
+			helper.assertTrue(p.getHealth() == h, "Mastered dodges an explosion");
+			helper.assertTrue(Saiyan.charging(p) && Saiyan.chargeRate(p) == 0f, "and a Ki charge stops for a second");
+			Saiyan.setCharging(p, false);
+			Saiyan.setCharging(p, true);
+			helper.assertTrue(Saiyan.chargeRate(p) == 0f, "pressing V again doesn't skip that");
+			Saiyan.setCharging(p, false);
+			helper.assertTrue(Math.abs(ki - Saiyan.ki(p) - SaiyanUltraInstinct.DODGE_KI) < 0.01f, "for 3 Ki: " + (ki - Saiyan.ki(p)));
+		});
+		helper.runAfterDelay(1 + 4 * gap, () -> {
+			SaiyanUltraInstinct.forceRoll(0f);
+			float h = p.getHealth();
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().inFire(), 3f);
+			helper.assertTrue(p.getHealth() < h, "fire underfoot still burns");
+			p.setHealth(40f);
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().fellOutOfWorld(), 4f);
+			helper.assertTrue(Math.abs(p.getHealth() - 36f) < 0.01f, "the void takes its full 4: " + p.getHealth());
+			p.hurt(p.damageSources().genericKill(), Float.MAX_VALUE);
+			SaiyanUltraInstinct.forceRoll(null);
+			helper.assertTrue(!p.isAlive(), "/kill still kills");
 			helper.succeed();
 		});
+	}
+
+	/** A beam that hits every tick: no damage, 3 Ki for each 6 ticks of it, one sidestep at most, then Exhausted. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void masteredDodgesABeamUntilItsKiRunsOut(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		Zombie z = bigZombie(helper);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+		Saiyan.setKi(p, 10f); // four dodges
+		float hp = p.getHealth();
+		int[] paid = { 0 };
+		int[] steps = { 0 };
+		long[] lastPaid = { -100L };
+		boolean[] done = { false };
+		helper.onEachTick(() -> {
+			if (done[0]) {
+				return;
+			}
+			Vec3 at = p.position();
+			float ki = Saiyan.ki(p);
+			SaiyanUltraInstinct.forceRoll(0f);
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().indirectMagic(z, z), 5f);
+			SaiyanUltraInstinct.forceRoll(null);
+			helper.assertTrue(p.getHealth() == hp, "the beam never lands");
+			float cost = ki - Saiyan.ki(p);
+			if (cost > 0.001f) {
+				long now = helper.getLevel().getGameTime();
+				helper.assertTrue(now - lastPaid[0] >= SaiyanUltraInstinct.DODGE_GAP, "paid again after " + (now - lastPaid[0]));
+				helper.assertTrue(cost <= SaiyanUltraInstinct.DODGE_KI + 0.01f, "3 Ki at most: " + cost);
+				lastPaid[0] = now;
+				paid[0]++;
+			}
+			steps[0] += p.position().distanceTo(at) > 0.3 ? 1 : 0;
+			if (Saiyan.ki(p) <= 0f) {
+				Saiyan.tick(p);
+				helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "out of Ki: Base and Exhausted");
+				helper.assertTrue(paid[0] == 4 && steps[0] <= 1, paid[0] + " dodges and " + steps[0] + " sidesteps");
+				done[0] = true;
+				helper.succeed();
+			}
+		});
+	}
+
+	// ---------------------------------------------------------------- toughness
+
+	/** The player whose hits another rule cancels and re-issues (as several powers do), and whether it is doing so now. */
+	private static ServerPlayer reissued;
+	private static boolean reissuing;
+	private static boolean registered;
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void everyFormTakesItsShareOfAHitOnce(GameTestHelper helper) {
+		if (!registered) {
+			registered = true;
+			ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, source, amount) -> {
+				if (e != reissued || reissuing) {
+					return true;
+				}
+				reissuing = true;
+				e.hurt(source, amount);
+				reissuing = false;
+				return false;
+			});
+		}
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
+			SaiyanForms.set(p, f);
+			helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.UI_SIGN) == 15f, "-Sign- is a step up from " + f);
+		}
+		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
+		helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.SSB) == 0f, "and Blue a step back down");
+		int[] less = { 25, 25, 25, 25, 40, 45, 50, 60, 65, 70, 80, 80, 60, 80, 50, 65 };
+		for (SaiyanForm f : SaiyanForm.values()) {
+			helper.assertTrue(Math.round(f.tough * 100f) == less[f.ordinal()], f + " takes " + f.tough + " less");
+			if (f.ape()) {
+				continue; // the number is all that differs
+			}
+			SaiyanForms.set(p, f);
+			for (boolean twice : new boolean[] { false, true }) {
+				p.setHealth(40f);
+				p.invulnerableTime = 0;
+				reissued = twice ? p : null;
+				p.hurt(p.damageSources().magic(), 20f); // past armour
+				reissued = null;
+				float want = 20f * (1f - f.tough);
+				helper.assertTrue(Math.abs(40f - p.getHealth() - want) < 0.01f, f + (twice ? " re-issued" : "") + " took " + (40f - p.getHealth()) + ", not " + want);
+			}
+		}
+		helper.succeed();
 	}
 }

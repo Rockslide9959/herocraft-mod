@@ -8,7 +8,6 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,8 +17,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The Saiyan's flight: <b>Shift+V</b> anywhere, or <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
  * {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement itself the client's shared directional
- * flight (W along the look, Sprint faster, a dead hover with no input). It costs 1 Ki a second and ends at 0 Ki, on landing, or
- * when toggled again.
+ * flight (W along the look, Sprint faster, a dead hover with no input). It costs no Ki and ends on landing or when
+ * toggled again.
  */
 public final class SaiyanFlight {
 	public static final String FLIGHT = "flight";
@@ -56,10 +55,6 @@ public final class SaiyanFlight {
 			return;
 		}
 		if (Saiyan.cooldownRemaining(player, FLIGHT) > 0) {
-			return;
-		}
-		if (Saiyan.ki(player) <= 0f && !player.getAbilities().instabuild) {
-			Saiyan.say(player, "message.projecthero.saiyan.no_ki", ChatFormatting.GRAY);
 			return;
 		}
 		start(player);
