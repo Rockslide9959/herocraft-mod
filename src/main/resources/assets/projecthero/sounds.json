@@ -5585,6 +5585,37 @@
       }
     ]
   },
+  "space_suit_jet": {
+    "subtitle": "subtitles.projecthero.space_suit_jet",
+    "sounds": [
+      "projecthero:space/suit_jet"
+    ]
+  },
+  "space_suit_breath": {
+    "subtitle": "subtitles.projecthero.space_suit_breath",
+    "sounds": [
+      "projecthero:space/suit_breath1",
+      "projecthero:space/suit_breath2"
+    ]
+  },
+  "space_suit_clamp": {
+    "subtitle": "subtitles.projecthero.space_suit_clamp",
+    "sounds": [
+      "projecthero:space/suit_clamp"
+    ]
+  },
+  "oxygen_filler_pump": {
+    "subtitle": "subtitles.projecthero.oxygen_filler_pump",
+    "sounds": [
+      "projecthero:space/filler_pump"
+    ]
+  },
+  "oxygen_filler_hiss": {
+    "subtitle": "subtitles.projecthero.oxygen_filler_hiss",
+    "sounds": [
+      "projecthero:space/filler_hiss"
+    ]
+  },
   "saiyan_ape_heartbeat": {
     "subtitle": "subtitles.projecthero.saiyan_ape_heartbeat",
     "sounds": [

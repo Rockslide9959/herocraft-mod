@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "projecthero:block/oxygen_filler"
+    },
+    "facing=east": {
+      "model": "projecthero:block/oxygen_filler",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "projecthero:block/oxygen_filler",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "projecthero:block/oxygen_filler",
+      "y": 270
+    }
+  }
+}

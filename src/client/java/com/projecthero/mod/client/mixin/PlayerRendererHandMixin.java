@@ -81,6 +81,8 @@ public abstract class PlayerRendererHandMixin {
 		// v0.17.7 (user): Micro-Repeaters call -- the shoulder / gauntlet parts building onto your own arm
 		com.projecthero.mod.client.ironman.MicroRepeaterClient.renderFirstPersonArm(pose, buffers, light, player, arm,
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm);
+		com.projecthero.mod.client.space.suit.SpaceSuitRenderer.renderHand(pose, buffers, light, player, arm,
+				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
 		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
 		if (!(chest.getItem() instanceof SuperheroArmorItem piece)) {
 			return;

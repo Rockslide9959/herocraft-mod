@@ -40,6 +40,8 @@ public final class SpaceMod {
 	public static void initialize() {
 		SpaceBlocks.initialize();
 		SpaceItems.initialize();
+		com.projecthero.mod.space.suit.SpaceSuit.initialize(); // v0.18.2: the Space Suit and the Oxygen Filler
+		com.projecthero.mod.space.filler.OxygenFiller.initialize();
 		com.projecthero.mod.space.block.SpaceBlockEntities.initialize(); // phase 2: Cryo Geyser + structure markers
 		com.projecthero.mod.space.structure.SpaceStructures.initialize(); // phase 2: planet biome source, template structures
 		Registry.register(BuiltInRegistries.CHUNK_GENERATOR, ProjectHeroMod.id("space"), SpaceChunkGenerator.CODEC);

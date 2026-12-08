@@ -25,6 +25,10 @@ public abstract class SpaceGravityMixin {
 		if (level == null || !SpaceDimensions.isSpaceRelated(level.dimension())) {
 			return;
 		}
-		cir.setReturnValue(cir.getReturnValue() * SpaceGravity.factor(level, self.getX(), self.getY(), self.getZ()));
+		double factor = SpaceGravity.factor(level, self.getX(), self.getY(), self.getZ());
+		if (factor < com.projecthero.mod.space.suit.SpaceSuit.MAGNET_GRAVITY && com.projecthero.mod.space.suit.SpaceSuit.magnetised(self)) {
+			factor = com.projecthero.mod.space.suit.SpaceSuit.MAGNET_GRAVITY; // v0.18.2: the Space Suit's magnetic boots
+		}
+		cir.setReturnValue(cir.getReturnValue() * factor);
 	}
 }
