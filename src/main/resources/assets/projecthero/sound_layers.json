@@ -216,5 +216,40 @@
   },
   "stand.the_world.clock_tick": {
     "stand.the_world.clock_tick.layer1": 0
+  },
+  "undead.part.break": {
+    "undead.part.break.layer1": 0,
+    "undead.part.break.layer2": 0
+  },
+  "undead.blood.burst": {
+    "undead.blood.burst.layer1": 0
+  },
+  "undead.blood.spray": {
+    "undead.blood.spray.layer1": 0
+  },
+  "undead.blood.jet_loop": {
+    "undead.blood.jet_loop.layer1": 0
+  },
+  "undead.blood.jet_start": {
+    "undead.blood.jet_start.layer1": 0
+  },
+  "undead.blood.jet_stop": {
+    "undead.blood.jet_stop.layer1": 2
+  },
+  "undead.boost.burn_loop": {
+    "undead.boost.burn_loop.layer1": 0
+  },
+  "undead.launch.whoosh": {
+    "undead.launch.whoosh.layer1": 0
+  },
+  "undead.bullet.parts": {
+    "undead.bullet.parts.layer1": 0
+  },
+  "undead.bullet.crimson": {
+    "undead.bullet.crimson.layer1": 0,
+    "undead.bullet.crimson.layer2": 0
+  },
+  "undead.punch.fire": {
+    "undead.punch.fire.layer1": 0
   }
 }
