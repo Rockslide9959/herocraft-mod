@@ -27,10 +27,9 @@ public final class SaiyanConfig {
 	// ---------------------------------------------------------------- Ki
 	/** Before Zenkai's bonus. */
 	public static final float KI_MAX = 200f;
-	public static final float KI_REGEN = 2f;
-	/** V held: Ki a second, stepping up every {@link #CHARGE_STEP}. */
-	public static final float[] CHARGE_RATE = { 5f, 10f, 15f };
-	public static final int CHARGE_STEP = 30;
+	public static final float KI_REGEN = 4f;
+	/** V held: Ki a second in all, natural regen included (100 in 8 s). */
+	public static final float CHARGE_RATE = 12.5f;
 	public static final float HUNGER_KI = 2f;
 	public static final float HUNGER_FINISH_KI = 4f;
 	/** While transformed, Battle Hunger pays at most once in this long: every hit paying would outrun any form's drain. */
@@ -50,16 +49,15 @@ public final class SaiyanConfig {
 	public static final int TRANSFORM_BURST_TICKS = 16;
 	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30 };
 	public static final double SSJ_KNOCKBACK_RESIST = 0.50;
-	public static final double SSJ3_FLIGHT = 0.80;
 	public static final double SSJ4_ARMOR = 8.0;
 	public static final int SSJ4_HEAL_EVERY = 2 * S;
 	public static final double SSJ4_HEAL_RANGE = 4.0;
 	public static final int SSG_HEAL_EVERY = 3 * S;
 	public static final double SSG_HIDE_RANGE = 16.0;
 	public static final double SSG_ARMOR_IGNORE = 0.40;
-	public static final float SSB_COST = 0.70f;
+	/** What cooldowns are multiplied by in Blue, and in Blue Kaioken. */
+	public static final float SSB_COOLDOWN = 0.85f;
 	public static final float SSBK_COOLDOWN = 0.60f;
-	public static final float SSBK_TAKEN = 1.20f;
 	public static final float SSJ2_CRIT = 0.15f;
 	public static final int SSJ2_CHAIN = 3;
 	public static final double SSJ2_CHAIN_RANGE = 4.0;
@@ -101,11 +99,10 @@ public final class SaiyanConfig {
 	public static final int GOLDEN_APE_COOLDOWN = 10 * MIN;
 
 	// ---------------------------------------------------------------- flight
-	public static final float KI_FLIGHT = 1f;
-	/** Directional flight, blocks a second. */
-	public static final double FLIGHT_CRUISE_BPS = 18.0;
-	public static final double FLIGHT_SPRINT_BPS = 36.0;
-	public static final double FLIGHT_MAX_BPS = 55.0;
+	/** Blocks a second in every form; sprinting and boosted are the form's ({@link SaiyanForm#sprintBps}). Final: no speed bonus changes them. */
+	public static final double FLIGHT_CRUISE_BPS = 15.0;
+	/** Two presses of Sprint this close together are the boost. */
+	public static final int BOOST_TAP_TICKS = 8;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

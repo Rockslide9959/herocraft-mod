@@ -2,6 +2,7 @@ package com.projecthero.mod.client.quirk.darkshadow;
 
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.quirk.QuirkClient;
 import com.projecthero.mod.client.quirk.QuirkClientKit;
 import com.projecthero.mod.hero.PowerSuppression;
@@ -37,8 +38,6 @@ import net.minecraft.world.entity.player.Player;
  * While berserk the overload line reads "BERSERK -- bring light!" instead of a countdown (it lasts until light).
  */
 public final class DarkShadowClient implements QuirkClientKit {
-	private static final int BORDER = 0xFF4A4A4A;
-	private static final int BAR_BG = 0xC0141414;
 	private static final int NAME = 0xFFE2E2E2;
 	private static final int HINT = 0xFF9A9A9A;
 	private static final int RED = 0xFFFF5A4A;
@@ -246,20 +245,17 @@ public final class DarkShadowClient implements QuirkClientKit {
 			colour = 0xFF505050;
 		}
 		g.drawString(mc.font, label, x0, y - 2, erased ? HINT : NAME, false);
-		g.fill(barX - 1, y - 1, barX + barW + 1, y + barH + 1, BORDER);
-		g.fill(barX, y, barX + barW, y + barH, BAR_BG);
-		com.projecthero.mod.client.quirk.QuirkHud.bandedFill(g, player, com.projecthero.mod.quirk.Quirk.DARK_SHADOW, barX, y, barW, barH, meter, colour); // v0.17.1 bands
+		com.projecthero.mod.client.quirk.QuirkHud.bandedBar(g, player, com.projecthero.mod.quirk.Quirk.DARK_SHADOW, barX, y - 1, barW, meter, colour); // v0.17.1 bands
 		g.drawString(mc.font, value, x0 + width - mc.font.width(value), y - 2, erased ? HINT : NAME, false);
 		y -= 7;
 
 		// ---- the darkness gauge: light (left, pale) to pitch dark (right, deep violet), a marker at the darkness it feels
-		int gh = 3;
+		int gh = 5;
 		y -= gh;
-		for (int i = 0; i < width; i++) {
+		VanillaBars.gradient(g, x0, y, width, 1f, i -> {
 			float k = i / (float) Math.max(1, width - 1);
-			int r = (int) Mth.lerp(k, 236, 40), gg = (int) Mth.lerp(k, 222, 12), b = (int) Mth.lerp(k, 170, 70);
-			g.fill(x0 + i, y, x0 + i + 1, y + gh, 0xFF000000 | (r << 16) | (gg << 8) | b);
-		}
+			return (int) Mth.lerp(k, 236, 90) << 16 | (int) Mth.lerp(k, 222, 30) << 8 | (int) Mth.lerp(k, 170, 160);
+		});
 		int mx = x0 + Math.round((width - 1) * dark);
 		g.fill(mx - 1, y - 2, mx + 2, y + gh + 2, 0xFFFFFFFF);
 		y -= 3;

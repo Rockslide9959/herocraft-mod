@@ -2,6 +2,7 @@ package com.projecthero.mod.client.blackpanther.plane;
 
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.blackpanther.plane.AncestralPlane;
 import com.projecthero.mod.blackpanther.plane.ParkourCourse;
 import com.projecthero.mod.blackpanther.plane.PlaneGeometry;
@@ -577,14 +578,12 @@ public final class AncestralPlaneClient {
 		g.drawString(mc.font, title, (w - mc.font.width(title)) / 2, y0 + 5, 0xFFE6B8FF, true);
 		Component round = Component.translatable("hud.projecthero.ancestral_plane.trial_round", hud.a() + 1, ShadeTrial.ROUNDS);
 		g.drawString(mc.font, round, x0 + 8, y0 + 18, 0xFFF2D58A, true);
-		// shades struck: one pip each
+		// shades struck: one step each
 		int total = Math.max(1, hud.c());
 		int pipW = Math.min(10, (pw - 100) / total);
 		int px = x0 + pw - 8 - total * pipW;
-		for (int i = 0; i < total; i++) {
-			int c = i < hud.b() ? 0xFFB070FF : 0xFF3A2A48;
-			g.fill(px + i * pipW, y0 + 19, px + i * pipW + pipW - 2, y0 + 26, c);
-		}
+		VanillaBars.bar(g, px, y0 + 20, total * pipW - 2, hud.b() / (float) total, 0xFFB070FF);
+		VanillaBars.steps(g, px, y0 + 20, total * pipW - 2, total);
 		// wounds: three marks
 		Component wounds = Component.translatable("hud.projecthero.ancestral_plane.trial_wounds");
 		g.drawString(mc.font, wounds, x0 + 8, y0 + 32, 0xFFCCCCCC, true);
@@ -608,8 +607,7 @@ public final class AncestralPlaneClient {
 		g.drawString(mc.font, cp, x0 + 8, y0 + 17, 0xFFE6B8FF, true);
 		// the Hairline progress bar along the bottom
 		int bx0 = x0 + 8, bx1 = x0 + pw - 8, by = y0 + 30;
-		g.fill(bx0, by, bx1, by + 2, 0xFF3A2A48);
-		g.fill(bx0, by, bx0 + (int) ((bx1 - bx0) * Mth.clamp(hud.c() / 1000f, 0f, 1f)), by + 2, 0xFFD9A84A);
+		VanillaBars.hairline(g, bx0, by - 1, bx1 - bx0, hud.c() / 1000f, 0xFFD9A84A);
 		for (int i = 0; i < hud.b(); i++) {
 			double x = ParkourCourse.checkpoint(i).x0() / (double) ParkourCourse.length();
 			int cx = bx0 + (int) ((bx1 - bx0) * x);
@@ -653,7 +651,6 @@ public final class AncestralPlaneClient {
 		int x0 = (w - bw) / 2, y = h - 64;
 		Component c = Component.translatable("hud.projecthero.ancestral_plane.waking");
 		g.drawString(mc.font, c, (w - mc.font.width(c)) / 2, y - 11, 0xFFE8D8C0, true);
-		g.fill(x0, y, x0 + bw, y + 3, 0xAA201828);
-		g.fill(x0, y, x0 + bw * pct / 100, y + 3, 0xFFE8D8C0);
+		VanillaBars.bar(g, x0, y - 1, bw, pct / 100f, 0xFFE8D8C0);
 	}
 }

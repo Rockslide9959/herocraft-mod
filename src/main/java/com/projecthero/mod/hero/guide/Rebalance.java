@@ -16,17 +16,39 @@ public final class Rebalance {
 	public static final Set<String> BALANCED = Set.of(
 			"projecthero.guide.black_panther",
 			"projecthero.guide.super_soldier",
-			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin"
+			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
 			"projecthero.guide.iron_man",
 			"projecthero.guide.cyborg",
 			"projecthero.guide.thor",
-			"projecthero.guide.shazam",
-			"projecthero.guide.spin");
+			"projecthero.guide.shazam");
 
-	/** v0.17.7 (user: "add iron man to the revamp section, say that hes in progress"): powers being reworked right now. */
+	/**
+	 * Powers being worked on right now. v0.18.2 (user: "if i make a change to a power it should go to in progress"): a change the
+	 * user asks for to a power's moves, numbers or mechanics moves its chapter here, out of {@link #BALANCED}, until they sign it off.
+	 */
 	public static final Set<String> IN_PROGRESS = Set.of(
 			"projecthero.guide.max_steel",
-			"projecthero.guide.hulk"); // v0.17.7 (user): Hulk revamp in progress
+			"projecthero.guide.hulk", // v0.17.7 (user): Hulk revamp in progress
+			// v0.18.2 (user): Saiyan, Wolverine, the new Stands, the Miraculous, Power Rangers, Arthur and the others being worked on
+			"projecthero.guide.saiyan",
+			"projecthero.guide.wolverine",
+			"projecthero.guide.spin",
+			"projecthero.guide.adam_warlock",
+			"projecthero.guide.arthur",
+			"projecthero.guide.dino_charge",
+			"projecthero.guide.stand.the_world",
+			"projecthero.guide.stand.tusk",
+			"projecthero.guide.stand.mandom",
+			"projecthero.guide.ladybug",
+			"projecthero.guide.cat_noir",
+			"projecthero.guide.rena_rouge",
+			"projecthero.guide.hawk_moth",
+			"projecthero.guide.carapace",
+			"projecthero.guide.pegasus",
+			"projecthero.guide.viperion",
+			"projecthero.guide.multimouse",
+			"projecthero.guide.queen_bee",
+			"projecthero.guide.ryuko");
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

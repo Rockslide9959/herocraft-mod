@@ -430,11 +430,7 @@ public final class IronManVisorHud {
 				g.fill(cx - 1, y + 4, cx + font.width(s), y + 5, 0xFFFF3030); // struck through
 			}
 			// the part's own integrity (a Hairline under the letters)
-			g.fill(cx, y + 9, cx + w, y + 11, 0x80202020);
-			int fillW = broken ? 0 : Math.max(1, Math.round(w * hp));
-			if (fillW > 0) {
-				g.fill(cx, y + 9, cx + fillW, y + 11, c);
-			}
+			VanillaBars.hairline(g, cx, y + 8, w, broken ? 0f : Math.max(1f / w, hp), c);
 			cx += w + 4;
 		}
 	}

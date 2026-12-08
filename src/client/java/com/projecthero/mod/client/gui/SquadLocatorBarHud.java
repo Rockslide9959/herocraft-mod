@@ -84,7 +84,7 @@ public final class SquadLocatorBarHud {
 		int centerX = graphics.guiWidth() / 2;
 		int halfBar = BAR_WIDTH / 2;
 		int hairlineY = BAR_TOP + MAX_ICON_SIZE / 2 - HAIRLINE_HEIGHT / 2;
-		graphics.fill(centerX - halfBar, hairlineY, centerX + halfBar, hairlineY + HAIRLINE_HEIGHT, COLOR_HAIRLINE_BG);
+		VanillaBars.locator(graphics, centerX, hairlineY + HAIRLINE_HEIGHT / 2, BAR_WIDTH);
 
 		Vec3 look = player.getViewVector(1.0f);
 		Vec3 flatLook = new Vec3(look.x, 0.0, look.z);

@@ -89,7 +89,7 @@ public final class SaiyanHairRenderer {
 
 	private static SaiyanLook wanted(Player p) {
 		SaiyanLook look = SaiyanFx.look(p);
-		return Saiyan.hasPower(p) && !SaiyanFx.form(p).ape() && model(look) != null ? look : null;
+		return Saiyan.hasPower(p) && !Saiyan.hairOff(p) && !SaiyanFx.form(p).ape() && model(look) != null ? look : null;
 	}
 
 	public static void tick(Minecraft mc) {

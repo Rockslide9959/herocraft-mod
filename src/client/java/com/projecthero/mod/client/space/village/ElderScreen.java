@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.space.village;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.moonfolk.MoonfolkNet;
 import com.projecthero.mod.space.moonfolk.MoonfolkQuest;
@@ -113,12 +114,8 @@ public class ElderScreen extends Screen {
 			}
 		} else if (say.equals("stranger")) {
 			g.drawString(font, Component.translatable("screen.projecthero.elder.trust", info.trust(), MoonfolkQuest.TRUST_NEEDED), x, y, TEAL, false);
-			for (int i = 0; i < MoonfolkQuest.TRUST_NEEDED; i++) {
-				g.fill(x + i * 14, y + 13, x + i * 14 + 11, y + 20, EDGE_DARK);
-				if (i < info.trust()) {
-					g.fill(x + i * 14 + 1, y + 14, x + i * 14 + 10, y + 19, TEAL);
-				}
-			}
+			VanillaBars.bar(g, x, y + 14, MoonfolkQuest.TRUST_NEEDED * 14, info.trust() / (float) MoonfolkQuest.TRUST_NEEDED, TEAL);
+			VanillaBars.steps(g, x, y + 14, MoonfolkQuest.TRUST_NEEDED * 14, MoonfolkQuest.TRUST_NEEDED);
 		}
 	}
 

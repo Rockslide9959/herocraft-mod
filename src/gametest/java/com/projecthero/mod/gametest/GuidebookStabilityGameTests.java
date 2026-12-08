@@ -305,6 +305,18 @@ public class GuidebookStabilityGameTests implements FabricGameTest {
 			}
 		}
 		helper.assertTrue(maxSteel >= 0 && "in_progress".equals(listedUnder.get(maxSteel)), "Max Steel is In progress (v0.17.7, user)");
+		// v0.18.2: every key in both sets is a real power chapter, and none is in both
+		java.util.Set<String> keys = new java.util.HashSet<>();
+		for (int i : listedUnder.keySet()) {
+			keys.add(HeroPackGuide.titleKey(i));
+		}
+		for (String key : Rebalance.BALANCED) {
+			helper.assertTrue(keys.contains(key), "BALANCED names a power chapter: " + key);
+			helper.assertFalse(Rebalance.IN_PROGRESS.contains(key), "not both balanced and in progress: " + key);
+		}
+		for (String key : Rebalance.IN_PROGRESS) {
+			helper.assertTrue(keys.contains(key), "IN_PROGRESS names a power chapter: " + key);
+		}
 		int[] bc = HeroPackGuide.balancedCount();
 		helper.assertTrue(bc[0] == Rebalance.BALANCED.size() && bc[1] == powers, "balancedCount " + bc[0] + " / " + bc[1]);
 		// v0.17.7 (user): the card counts the powers in progress too, and its percentage gives them half credit

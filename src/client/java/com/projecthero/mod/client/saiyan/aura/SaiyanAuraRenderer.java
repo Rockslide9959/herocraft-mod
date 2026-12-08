@@ -77,7 +77,7 @@ public final class SaiyanAuraRenderer {
 	 * where he is for the trail, and eases how much open daylight he stands in ({@code daylight}: sky darkening x sky light at his head).
 	 */
 	static void tickLevel(Player p, float groundDist, float daylight) {
-		float target = SaiyanFx.charging(p) ? 1f : 0f;
+		float target = SaiyanFx.charging(p) ? 1f : com.projecthero.mod.saiyan.Saiyan.boosting(p) ? 0.6f : 0f;
 		int level = SaiyanFx.kaiokenLevel(p);
 		float kk = level > 0 ? 1f : 0f;
 		SaiyanLook look = SaiyanFx.look(p);

@@ -117,8 +117,8 @@ public final class IronManGui {
 	// ------------------------------------------------------------------ bars (the user's vocabulary)
 
 	/**
-	 * Gauge bar: label (left) and value (right, ellipsized against the label) on the 9 px line, a 3 px bar with
-	 * a 1 px border under it. Total height {@link IronManUiLayout#GAUGE_ROW_H} - 2.
+	 * Label (left) and value (right, ellipsized against the label) on the 9 px line, a boss bar under it.
+	 * Total height {@link IronManUiLayout#GAUGE_ROW_H} - 2.
 	 */
 	public static void gauge(GuiGraphics g, Font font, int x, int y, int w, String label, int labelColor, String value,
 			int valueColor, float frac, int fill) {
@@ -126,47 +126,17 @@ public final class IronManGui {
 		int lw = font.width(label) + 6;
 		String v = fit(font, value, Math.max(0, w - lw));
 		g.drawString(font, v, x + w - font.width(v), y, valueColor, false);
-		gaugeBar(g, x, y + 10, w, frac, fill, BAR_BG, PANEL_BORDER);
+		VanillaBars.bar(g, x, y + 9, w, frac, fill);
 	}
 
-	public static void gaugeBar(GuiGraphics g, int x, int y, int w, float frac, int fill, int bg, int border) {
-		g.fill(x - 1, y - 1, x + w + 1, y + 4, border);
-		g.fill(x, y, x + w, y + 3, bg);
-		int fw = Math.round(w * IronManUiLayout.clamp01(frac));
-		g.fill(x, y, x + fw, y + 3, fill);
-		if (fw > 1) {
-			g.fill(x + fw - 1, y, x + fw, y + 3, 0xFFFFFFFF & (fill | 0x60606060)); // bright leading edge
-		}
-	}
-
-	/** Segmented Gauge for the Mark I retro HUD: ten amber cells. */
-	public static void cells(GuiGraphics g, int x, int y, int w, float frac, int on, int off) {
-		int n = 10;
-		int cw = (w - (n - 1)) / n;
-		int lit = (int) Math.ceil(IronManUiLayout.clamp01(frac) * n - 1e-4);
-		for (int c = 0; c < n; c++) {
-			int cx = x + c * (cw + 1);
-			g.fill(cx, y, cx + cw, y + 4, c < lit ? on : off);
-		}
-	}
-
-	/** Slab bar: 9 px tall, 1 px border, the text centred INSIDE it. */
+	/** Slab bar: a boss bar in a 9 px row, the text over it. */
 	public static void slab(GuiGraphics g, Font font, int x, int y, int w, float frac, int fill, String text) {
-		g.fill(x - 1, y - 1, x + w + 1, y + 10, PANEL_BORDER);
-		g.fill(x, y, x + w, y + 9, BAR_BG);
-		int fw = Math.round(w * IronManUiLayout.clamp01(frac));
-		g.fill(x, y, x + fw, y + 9, alpha(fill, 0.72f));
-		g.fill(x, y, x + fw, y + 1, alpha(0xFFFFFFFF, 0.25f));
-		if (text != null && !text.isEmpty()) {
-			String t = fit(font, text, w - 4);
-			g.drawString(font, t, x + (w - font.width(t)) / 2, y + 1, 0xFFFFFFFF, true);
-		}
+		VanillaBars.withText(g, font, x, y, w, frac, fill, text == null ? null : fit(font, text, w - 4));
 	}
 
-	/** Hairline bar: 2-3 px, no border, no text. */
-	public static void hairline(GuiGraphics g, int x, int y, int w, int h, float frac, int fill, int bg) {
-		g.fill(x, y, x + w, y + h, bg);
-		g.fill(x, y, x + Math.round(w * IronManUiLayout.clamp01(frac)), y + h, fill);
+	/** Hairline bar: 3 px, no text. */
+	public static void hairline(GuiGraphics g, int x, int y, int w, float frac, int fill) {
+		VanillaBars.hairline(g, x, y - 1, w, frac, fill);
 	}
 
 	/** A status chip: an 11 px pill with a coloured left tick. Returns its width. */

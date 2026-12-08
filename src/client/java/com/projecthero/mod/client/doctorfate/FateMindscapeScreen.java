@@ -3,6 +3,7 @@ package com.projecthero.mod.client.doctorfate;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.doctorfate.DoctorFate;
 import com.projecthero.mod.doctorfate.DoctorFateConfig;
 import com.projecthero.mod.doctorfate.DoctorFateMindscape;
@@ -481,8 +482,7 @@ public class FateMindscapeScreen extends Screen {
 		Component label = Component.translatable("screen.projecthero.doctor_fate.mind.dominion", Math.round(d));
 		g.drawString(font, label, x, y, GOLD, true);
 		y += 11;
-		g.fill(x, y, x + bw, y + 4, 0xFF201810);
-		g.fill(x, y, x + Math.round(bw * d / DoctorFateConfig.DOMINION_MAX), y + 4, d >= DoctorFateConfig.TIER_HOLD ? 0xFFFF8A30 : GOLD);
+		VanillaBars.bar(g, x, y, bw, d / DoctorFateConfig.DOMINION_MAX, d >= DoctorFateConfig.TIER_HOLD ? 0xFFFF8A30 : GOLD);
 		for (float mark : new float[] { DoctorFateConfig.TIER_OVERRIDE, DoctorFateConfig.TIER_PULL, DoctorFateConfig.TIER_HOLD }) {
 			int mx = x + Math.round(bw * mark / DoctorFateConfig.DOMINION_MAX);
 			g.fill(mx, y - 1, mx + 1, y + 5, 0xFF000000);

@@ -81,7 +81,7 @@ public final class ContagionHud {
 		// --- the Saturation Hairline
 		int bw = 182;
 		int bx = (w - bw) / 2;
-		IronManGui.hairline(g, bx, 1, bw, 3, s.saturation() / 100f, 0xFFE01818, 0x80300000);
+		IronManGui.hairline(g, bx, 1, bw, s.saturation() / 100f, 0xFFE01818);
 		for (int t : new int[] { 25, 50, 75 }) {
 			g.fill(bx + bw * t / 100, 0, bx + bw * t / 100 + 1, 5, 0xC0FFD0D0);
 		}
@@ -115,7 +115,7 @@ public final class ContagionHud {
 			int lx = (w - lw) / 2;
 			int col = ((int) (time / 3) % 2 == 0) ? 0xFFFF2020 : 0xFFFF7060;
 			g.drawString(font, IronManGui.fit(font, label, lw), (w - Math.min(lw, font.width(label))) / 2, cy - 34, col, true);
-			IronManGui.hairline(g, lx, cy - 24, lw, 3, s.hijack(), 0xFFFF2020, 0x80300000);
+			IronManGui.hairline(g, lx, cy - 24, lw, s.hijack(), 0xFFFF2020);
 			String hint = Component.translatable("hud.projecthero.contagion.override_hint").getString();
 			hint = IronManGui.fit(font, hint, 200);
 			g.drawString(font, hint, (w - font.width(hint)) / 2, cy - 19, 0xFFE0A0A0, true);
@@ -133,7 +133,7 @@ public final class ContagionHud {
 					Math.round(s.capture() * 100), s.captureSeconds(), s.capturePlayers()).getString();
 			label = IronManGui.fit(font, label, 220);
 			g.drawString(font, label, (w - font.width(label)) / 2, y, s.capturePlayers() > 0 ? 0xFF60E0FF : 0xFFA0A0A0, true);
-			IronManGui.hairline(g, lx, y + 10, lw, 3, s.capture(), 0xFF40D8FF, 0x80102030);
+			IronManGui.hairline(g, lx, y + 10, lw, s.capture(), 0xFF40D8FF);
 			if (s.has(ContagionNet.F_CAPTURE_MIND)) {
 				String mind = Component.translatable("hud.projecthero.contagion.capture_mind").getString();
 				g.drawString(font, mind, (w - font.width(mind)) / 2, y + 15, 0xFFF5C542, true);
@@ -148,7 +148,7 @@ public final class ContagionHud {
 			int py = cy - 46;
 			g.fill((w - font.width(label)) / 2 - 4, py - 3, (w + font.width(label)) / 2 + 4, py + 15, 0x90201808);
 			g.drawString(font, label, (w - font.width(label)) / 2, py, 0xFFFFD050, true);
-			IronManGui.hairline(g, (w - 120) / 2, py + 11, 120, 3, Math.max(0f, s.visionHold()), 0xFFFFD050, 0x80403010);
+			IronManGui.hairline(g, (w - 120) / 2, py + 11, 120, Math.max(0f, s.visionHold()), 0xFFFFD050);
 		}
 	}
 

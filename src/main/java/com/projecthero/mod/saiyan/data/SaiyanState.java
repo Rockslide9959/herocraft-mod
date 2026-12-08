@@ -21,6 +21,7 @@ public final class SaiyanState {
 	/** The old save's Ultra Instinct unlock, in {@link #abilityReadyAt}. */
 	private static final String OLD_UI = "ui_unlocked";
 	public static final String UI = "ui";
+	public static final String HAIR_OFF = "hair_off";
 
 	public boolean hasPower;
 	public float ki;
@@ -28,6 +29,8 @@ public final class SaiyanState {
 	public boolean charging;
 	public long chargeSince;
 	public boolean flying;
+	/** Sprint pressed twice while sprint-flying: the faster flight, until the sprint ends. */
+	public boolean boosting;
 	public SaiyanForm form;
 	/** When the current form began (the transformation burst plays from here). */
 	public long formSince;
@@ -39,16 +42,17 @@ public final class SaiyanState {
 	public Map<String, Long> progress;
 
 	public SaiyanState() {
-		this(false, 0f, false, 0L, false, SaiyanForm.BASE, 0L, 0L, new HashMap<>(), new HashMap<>());
+		this(false, 0f, false, 0L, false, false, SaiyanForm.BASE, 0L, 0L, new HashMap<>(), new HashMap<>());
 	}
 
-	private SaiyanState(boolean hasPower, float ki, boolean charging, long chargeSince, boolean flying, SaiyanForm form, long formSince,
+	private SaiyanState(boolean hasPower, float ki, boolean charging, long chargeSince, boolean flying, boolean boosting, SaiyanForm form, long formSince,
 			long strongFoeUntil, Map<String, Long> abilityReadyAt, Map<String, Long> progress) {
 		this.hasPower = hasPower;
 		this.ki = ki;
 		this.charging = charging;
 		this.chargeSince = chargeSince;
 		this.flying = flying;
+		this.boosting = boosting;
 		this.form = form;
 		this.formSince = formSince;
 		this.strongFoeUntil = strongFoeUntil;
@@ -60,7 +64,7 @@ public final class SaiyanState {
 	}
 
 	public SaiyanState copy() {
-		return new SaiyanState(hasPower, ki, charging, chargeSince, flying, form, formSince, strongFoeUntil, abilityReadyAt, progress);
+		return new SaiyanState(hasPower, ki, charging, chargeSince, flying, boosting, form, formSince, strongFoeUntil, abilityReadyAt, progress);
 	}
 
 	public long get(String key) {
@@ -77,6 +81,7 @@ public final class SaiyanState {
 			Codec.BOOL.optionalFieldOf("charging", false).forGetter(s -> s.charging),
 			Codec.LONG.optionalFieldOf("charge_since", 0L).forGetter(s -> s.chargeSince),
 			Codec.BOOL.optionalFieldOf("flying", false).forGetter(s -> s.flying),
+			Codec.BOOL.optionalFieldOf("boosting", false).forGetter(s -> s.boosting),
 			Codec.STRING.xmap(SaiyanForm::byKey, f -> f.key).optionalFieldOf("form", SaiyanForm.BASE).forGetter(s -> s.form),
 			Codec.LONG.optionalFieldOf("form_since", 0L).forGetter(s -> s.formSince),
 			Codec.LONG.optionalFieldOf("strong_foe_until", 0L).forGetter(s -> s.strongFoeUntil),

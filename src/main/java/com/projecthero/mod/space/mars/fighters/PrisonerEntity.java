@@ -42,10 +42,10 @@ public class PrisonerEntity extends Gladiator {
 
 	public static AttributeSupplier.Builder attributes(Who who) {
 		return switch (who) {
-			case BRUTE -> stats(130, 9, 0.25, 6, 0.8);
-			case ARCHER -> stats(70, 7, 0.29, 2, 0.1);
-			case HEALER -> stats(80, 4, 0.27, 2, 0.2);
-			case BLADE -> stats(75, 7, 0.34, 2, 0.1);
+			case BRUTE -> stats(170, 13, 0.25, 6, 0.8);
+			case ARCHER -> stats(95, 10, 0.29, 2, 0.1);
+			case HEALER -> stats(100, 6, 0.27, 2, 0.2);
+			case BLADE -> stats(95, 10, 0.34, 2, 0.1);
 		};
 	}
 

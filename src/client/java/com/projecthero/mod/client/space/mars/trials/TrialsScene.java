@@ -176,6 +176,11 @@ public final class TrialsScene {
 		return stage != null && stage.ordinal() >= Stage.LOAD.ordinal();
 	}
 
+	/** In the tunnel: hardly any light. */
+	static boolean dragged() {
+		return stage == Stage.LOAD || stage == Stage.DRAG;
+	}
+
 	/** 0..1: how far the light has died (fog and the screen's edges). */
 	static float dark(float partial) {
 		if (stage == Stage.OMEN) {
