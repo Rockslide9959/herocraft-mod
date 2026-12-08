@@ -319,6 +319,44 @@ public final class HeroPackGuide {
 	}
 
 
+	/** v0.18.2 Gambit: the chapter's control rows {key, ability id}; each shows {@code projecthero.gambit.ability.<id>} and its {@code .desc}. */
+	public static final String[][] GAMBIT_CONTROLS = { { "R", "charged_cards" }, { "G", "bo_staff" }, { "Z", "pickup" }, { "X", "cajun_vault" },
+			{ "V", "charge_object" }, { "C", "royal_flush" } };
+
+	/** v0.18.2: Gambit's sections, in order (each a {@code _head} and a {@code _text} key). */
+	public static final java.util.List<String> GAMBIT_SECTIONS = java.util.List.of("getting", "body", "charge", "lucky", "royal", "rogue", "suit");
+
+	public static Chapter gambitChapter() {
+		return chapters().get(gambitChapterIndex());
+	}
+
+	/** v0.18.2: Gambit's chapter (right after the X-Gene). */
+	public static int gambitChapterIndex() {
+		return xGeneChapterIndex() + 1;
+	}
+
+	private static Chapter buildGambitChapter() {
+		return chapter("projecthero.guide.gambit", lines -> {
+			lines.add(Component.translatable("projecthero.guide.gambit.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.gambit.body");
+			blank(lines);
+			for (String section : GAMBIT_SECTIONS) {
+				head(lines, "projecthero.guide.gambit." + section + "_head");
+				para(lines, "projecthero.guide.gambit." + section + "_text");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.gambit.controls");
+			for (String[] row : GAMBIT_CONTROLS) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.gambit.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.gambit.ability." + row[1] + ".desc");
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.gambit.commands");
+			para(lines, "projecthero.guide.gambit.commands.body");
+		});
+	}
+
 	/** v0.18.2 Adam Warlock: the chapter's control rows {key, ability id}; each shows {@code projecthero.adam_warlock.ability.<id>} and its {@code .desc}. */
 	public static final String[][] ADAM_WARLOCK_CONTROLS = { { "2x Space", "flight" }, { "R", "quantum_blast" }, { "Hold Shift+R", "soul_beam" },
 			{ "G", "cosmic_strike" }, { "Shift+G", "transmutation" }, { "Z", "cosmic_nova" }, { "Shift+Z", "judgement" }, { "X", "quantum_step" },
@@ -472,6 +510,38 @@ public final class HeroPackGuide {
 	/** v0.18.2: the X-Gene's chapter, right after the Stands. */
 	public static int xGeneChapterIndex() {
 		return dinoChargeChapterIndex() + 1 + STANDS.size();
+	}
+
+	/** v0.18.2 Rogue: right after Gambit. */
+	public static int rogueChapterIndex() {
+		return gambitChapterIndex() + 1;
+	}
+
+	public static Chapter rogueChapter() {
+		return chapters().get(rogueChapterIndex());
+	}
+
+	/** Her keys and what they do ({@code projecthero.rogue.ability.<id>} and {@code .desc}). */
+	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "X", "power_dive" },
+			{ "V", "gloves" }, { "C", "stolen_power" }, { "2x Space", "flight" } };
+
+	private static Chapter buildRogueChapter() {
+		return chapter("projecthero.guide.rogue", lines -> {
+			lines.add(Component.translatable("projecthero.guide.rogue.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.rogue.body");
+			blank(lines);
+			for (String section : new String[] { "getting", "awaken", "stealing", "players", "mobs", "bosses", "gloves", "suit" }) {
+				head(lines, "projecthero.guide.rogue." + section + "_head");
+				para(lines, "projecthero.guide.rogue." + section + "_text");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.rogue.controls");
+			for (String[] row : ROGUE_CONTROLS) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.rogue.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.rogue.ability." + row[1] + ".desc");
+			}
+		});
 	}
 
 	private static Chapter xGeneChapter() {
@@ -2725,6 +2795,9 @@ public final class HeroPackGuide {
 		}
 		// v0.18.2: the X-Gene (xGeneChapterIndex), after the Stands so no index moves; filed under Mutants. Mutant powers go after it.
 		out.add(xGeneChapter());
+		// v0.18.2: Gambit (gambitChapterIndex), right after the X-Gene; filed under Mutants
+		out.add(buildGambitChapter());
+		out.add(buildRogueChapter()); // rogueChapterIndex
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -2859,8 +2932,14 @@ public final class HeroPackGuide {
 		if (chapterIndex == rebalanceChapterIndex()) {
 			return "minecraft:anvil"; // v0.17.7
 		}
+		if (chapterIndex == gambitChapterIndex()) {
+			return "projecthero:gambit_suit_helmet"; // v0.18.2
+		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == rogueChapterIndex()) {
+			return "projecthero:rogue_suit_chestplate";
 		}
 		if (chapterIndex == xGeneChapterIndex()) {
 			return "projecthero:awakened_x_gene"; // v0.18.2
@@ -3017,6 +3096,8 @@ public final class HeroPackGuide {
 
 		List<IndexEntry> mutants = map.get(Category.MUTANTS); // v0.18.2
 		link(mutants, "projecthero.guide.x_gene", xGeneChapterIndex());
+		link(mutants, "projecthero.guide.gambit", gambitChapterIndex());
+		link(mutants, "projecthero.guide.rogue", rogueChapterIndex());
 		link(mutants, "projecthero.guide.wolverine", CH_WOLVERINE);
 
 		List<IndexEntry> marvel = map.get(Category.MARVEL);

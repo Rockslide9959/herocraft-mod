@@ -2,7 +2,7 @@
 # bash scratchpad/mars_fighters/client.sh <modes, e.g. looks,m1,g5>   one self-driving client once no Minecraft runs; the harness is in the tree only meanwhile
 modes=$1; dir=mf_out; J=src/client/java/com/projecthero/mod/client/MatchHarness.java; C=src/client/java/com/projecthero/mod/client/mixin/MatchHarnessCamMixin.java
 busy() { powershell -NoProfile -Command "@(Get-CimInstance Win32_Process -Filter \"name='java.exe' or name='javaw.exe'\" | Where-Object { \$_.Name -eq 'javaw.exe' -or \$_.CommandLine -match 'KnotClient|devlaunchinjector|DevLaunchInjector|runClient' }).Count" | tr -d '\r'; }
-i=0; until [ "$(busy)" = "0" ]; do i=$((i + 1)); [ $((i % 40)) = 1 ] && echo waiting; sleep 15; done
+i=0; until [ "$(busy)" = "0" ]; do i=$((i + 1)); [ $((i % 200)) = 1 ] && echo waiting; sleep 2; done
 rm -rf run/$dir run/saves/TRIALS_* ; mkdir -p run; echo "$dir|$modes" > run/trials.flag
 node scratchpad/low_graphics_options.js run/options.txt
 node -e "
