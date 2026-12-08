@@ -56,6 +56,8 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 				}
 			}
 			helper.assertTrue(m.shafts(k).size() > 0, "hatches in cell " + k);
+			helper.assertTrue(m.noShaft(a.olympus().x() + 300, a.olympus().z()) && m.noShaft(a.dunes().x(), a.dunes().z()) && m.noShaft(a.crystal().x(), a.crystal().z())
+					&& !m.noShaft(a.city().x(), a.city().z()), "where the cities' wells may open");
 		}
 		helper.succeed();
 	}
@@ -137,7 +139,7 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 			}
 		}
 		for (MarsFinds.Kind k : MarsFinds.Kind.values()) {
-			helper.assertTrue(k == MarsFinds.Kind.ROVER || kinds[k.ordinal()] > 3, "finds: " + k + " " + kinds[k.ordinal()]);
+			helper.assertTrue(kinds[k.ordinal()] > 3, "finds: " + k + " " + kinds[k.ordinal()]);
 		}
 		helper.succeed();
 	}
