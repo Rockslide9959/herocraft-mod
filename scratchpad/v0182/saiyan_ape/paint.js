@@ -9,7 +9,6 @@ const PAL = {
 	gold: { fur: hex('6b3606 925008 b96f0c dc9516 f3b92c ffd957 fff0a0'), belly: hex('9a5c10 c08020 dca338 f0c154 fbd97c fff0b4'),
 		skin: hex('3f2110 633619 875026 a86c38 c58a50 dca870'), nail: [70, 42, 20], eye: hex('6a0606 d8140c ff4020 ffc09a') },
 };
-const PLATE = hex('6f6a62 98928a bdb7ab d9d4c7 eeeade fbf9f0'), OCHRE = hex('54330f 7c4d17 a56c22 c88c34 e0aa50 f2c878');
 const TOOTH = hex('8c7650 c2ad80 e6d8b0 f8f0d6'), GUM = hex('2a0708 4a0f10 701a1a 96302a');
 const pick = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))];
 
@@ -124,25 +123,6 @@ function shader(pal) {
 				if (m === 'toe' && f === 'north' && I.j <= 1 || m === 'fingertip' && f !== 'up' && f !== 'down' && I.j === I.h - 1 && (f === 'east' || f === 'west')) return [P.nail];
 				const knuckle = m === 'finger' && side && (I.j === 0 || I.j === 3);
 				return [pick(P.skin, (knuckle ? 0.72 : 0.48) + (n - 0.5) * 0.14 + face * 0.6 - (side ? t * 0.14 : 0))];
-			}
-			// ---- armour
-			case 'plate': {
-				const bord = I.ePx < 1, wear = L.fbm(p[0] * 0.21 + 3, p[1] * 0.21, p[2] * 0.21 + 8);
-				let val = 0.94 - (side ? t * 0.22 : 0) + (bord ? -0.28 : 0) + (wear < 0.34 ? -0.15 : 0);
-				if (c.tag === 'front' && f === 'north' && I.h > 8) {
-					if (Math.abs(p[0]) < 1) val -= 0.34;                     // the centre seam
-					const a = Math.abs(p[0]) - 1; if (I.j === I.h - 3 + Math.round(a / 9) * -1) val -= 0.24; // pec line
-				}
-				if (c.tag === 'back' && f === 'south' && Math.abs(p[0]) < 1) val -= 0.3;
-				return [pick(PLATE, val)];
-			}
-			case 'rib': case 'pad': case 'strap': case 'belt': case 'flap': {
-				let val = 0.72 - (side ? t * 0.16 : 0) + (I.ePx < 1 ? -0.22 : 0) + face * 0.6;
-				if (m === 'rib' && side) val += [0.14, 0, -0.3][I.j % 3];
-				if (m === 'pad' && f === 'up') val = I.j < 2 || I.j > I.h - 3 ? 0.46 : I.j < 4 ? 0.92 : I.j > I.h - 6 ? 0.62 : 0.78; // a moulded shell: rim, lit front edge, smooth middle
-				if (m === 'flap' && (f === 'north' || f === 'south' || f === 'east' || f === 'west') && I.w > 3) val += I.j % 5 === 4 ? -0.28 : I.j % 5 === 0 ? 0.1 : 0;
-				if (m === 'belt') return [pick(PLATE, val + 0.04)];
-				return [pick(OCHRE, val)];
 			}
 			default: return [[255, 0, 255]];
 		}
