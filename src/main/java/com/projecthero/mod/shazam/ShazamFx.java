@@ -46,13 +46,7 @@ public final class ShazamFx {
 	 * rolling thunder. {@code size} 1 is a normal bolt, 2 the transform / Eternity Strike.
 	 */
 	public static void sky(ServerLevel level, Vec3 at, float size) {
-		send(level, ShazamFxPayload.SKY, at.add(0, 0, 0), at, size, 9, -1);
-		QuirkFx.ring(level, at).colours(0xFFFFFF, 0xFFD24A).size(2.2f * size + 1.2f).thickness(0.35f).life(9).ease(QuirkFx.Ease.OUT_EXPO).ground()
-				.spawn();
-		QuirkFx.decal(level, at).style(QuirkFx.DECAL_SCORCH).colour(0x1A1814).size(0.9f * size + 0.5f).life(120).yaw(level.random.nextFloat() * 360f)
-				.spawn();
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.4, at.z, (int) (18 * size), 0.5 * size, 0.4, 0.5 * size, 0.35);
-		level.sendParticles(ParticleTypes.FLASH, at.x, at.y + 0.6, at.z, 1, 0, 0, 0, 0);
+		skySilent(level, at, size);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.55f + 0.2f * size,
 				0.9f + level.random.nextFloat() * 0.2f);
 		if (size >= 1.5f) {
@@ -60,6 +54,17 @@ public final class ShazamFx {
 		} else {
 			level.playSound(null, at.x, at.y, at.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.18f, 1.4f);
 		}
+	}
+
+	/** {@link #sky}'s look without its sounds (transforming has its own clip, {@link ShazamSounds#TRANSFORM}). */
+	static void skySilent(ServerLevel level, Vec3 at, float size) {
+		send(level, ShazamFxPayload.SKY, at.add(0, 0, 0), at, size, 9, -1);
+		QuirkFx.ring(level, at).colours(0xFFFFFF, 0xFFD24A).size(2.2f * size + 1.2f).thickness(0.35f).life(9).ease(QuirkFx.Ease.OUT_EXPO).ground()
+				.spawn();
+		QuirkFx.decal(level, at).style(QuirkFx.DECAL_SCORCH).colour(0x1A1814).size(0.9f * size + 0.5f).life(120).yaw(level.random.nextFloat() * 360f)
+				.spawn();
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.4, at.z, (int) (18 * size), 0.5 * size, 0.4, 0.5 * size, 0.35);
+		level.sendParticles(ParticleTypes.FLASH, at.x, at.y + 0.6, at.z, 1, 0, 0, 0, 0);
 	}
 
 	/**
@@ -70,7 +75,8 @@ public final class ShazamFx {
 		Vec3 at = player.position();
 		send(player.serverLevel(), ShazamFxPayload.SMOKE, at, at, size, size >= 1f ? 46 : 20, player.getId());
 		if (size >= 1f) {
-			player.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.6f, 0.55f);
+			player.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS,
+					Shazam.transformed(player) ? 0.6f : 0.25f, 0.55f); // (sent before the state changes) soft under the transform clip
 		}
 	}
 

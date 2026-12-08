@@ -123,6 +123,10 @@ public final class StandsV0182Harness {
 				mc.getSoundManager().addListener((s, e, r) -> {
 					if (s.getLocation().getPath().startsWith("stand.")) {
 						System.out.println("[HARNESS] plays " + s.getLocation() + " vol=" + s.getVolume());
+						if (s.getLocation().getPath().equals("stand.mandom.rewind")) {
+							rewindSound = s;
+							rewindSounds++;
+						}
 					}
 				});
 			}
@@ -205,6 +209,9 @@ public final class StandsV0182Harness {
 			});
 		}
 	}
+
+	private static net.minecraft.client.resources.sounds.SoundInstance rewindSound;
+	private static int rewindSounds;
 
 	private static void at(int t, Runnable r) {
 		AT.merge(t, r, (a, b) -> () -> {
@@ -1372,6 +1379,26 @@ public final class StandsV0182Harness {
 				}
 			}
 		}
+		// ======================================================== round 10: every Stand out and away again, in its own colour
+		if (scenes.contains("r10_")) {
+			Object[][] who = { { "sp", StandType.STAR_PLATINUM, 0 }, { "tw", StandType.THE_WORLD, 0 }, { "t1", StandType.TUSK, 0 }, { "t4", StandType.TUSK, 2500 },
+					{ "md", StandType.MANDOM, 0 } };
+			for (Object[] w : who) {
+				as(mc, t, (StandType) w[1], (Integer) w[2]);
+				t += 20;
+				for (int view = 0; view < 2; view++) {
+					String n = "r10_" + w[0] + (view == 1 ? "_fp" : "");
+					if (want(n)) {
+						scene(mc, t, idx++, view == 1 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, view == 1 ? null : new Vec3(-1.8, 1.7, 3.4),
+								view == 1 ? null : new Vec3(0, 0.95, 0), false, false, 4f, null);
+						record(t + 14, n, 64);
+						at(t + 20, StandClient::pressH);
+						at(t + 56, StandClient::pressH);
+						t += 90;
+					}
+				}
+			}
+		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);
 		t += 30;
@@ -1420,8 +1447,15 @@ public final class StandsV0182Harness {
 			}));
 			hold(r, t + 80, 2);
 			hold(r, t + 90, 2);
+			// thrown 30 blocks away just before: the rewind brings you back, and the clip has to come along; a second V is cooling down
+			at(t + 140, () -> server(mc, p -> p.teleportTo(base.x - 30, base.y, base.z)));
 			hold(v, t + 150, 2);
-			t += 230;
+			hold(v, t + 180, 2);
+			for (int q : new int[] { 154, 180, 208, 226 }) {
+				at(t + q, () -> System.out.println("[HARNESS] rewind clip +" + (q - 150) + " ticks: started " + rewindSounds + ", playing "
+						+ (rewindSound != null && mc.getSoundManager().isActive(rewindSound)) + (rewindSound == null ? "" : ", " + Math.round(Math.sqrt(mc.player.distanceToSqr(rewindSound.getX(), rewindSound.getY(), rewindSound.getZ()))) + " blocks off")));
+			}
+			t += 250;
 		}
 		if (want("mandom_hud")) {
 			scene(mc, t, idx++, CameraType.THIRD_PERSON_FRONT, new Vec3(1.2, 1.4, 1.6), new Vec3(0.3, 0.9, 0), false, true, 0f, null);
