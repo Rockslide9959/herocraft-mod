@@ -64,6 +64,7 @@ public final class ProjectHeroCommand {
 				.then(com.projecthero.mod.shazam.ShazamMod.command()) // v0.17.3
 				.then(com.projecthero.mod.doctorfate.DoctorFateMod.command()) // v0.17.3
 				.then(com.projecthero.mod.vision.VisionMod.command()) // v0.17.3
+				.then(com.projecthero.mod.rogue.RogueMod.command()) // v0.18.2: Rogue
 				.then(com.projecthero.mod.adamwarlock.AdamWarlockMod.command()) // v0.18.2
 				.then(com.projecthero.mod.arthur.ArthurMod.command()) // v0.18.2
 				.then(com.projecthero.mod.sentry.SentryMod.command()) // v0.17.5

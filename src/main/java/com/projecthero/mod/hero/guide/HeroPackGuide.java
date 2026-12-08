@@ -474,6 +474,38 @@ public final class HeroPackGuide {
 		return dinoChargeChapterIndex() + 1 + STANDS.size();
 	}
 
+	/** v0.18.2 Rogue: right after the X-Gene. */
+	public static int rogueChapterIndex() {
+		return xGeneChapterIndex() + 1;
+	}
+
+	public static Chapter rogueChapter() {
+		return chapters().get(rogueChapterIndex());
+	}
+
+	/** Her keys and what they do ({@code projecthero.rogue.ability.<id>} and {@code .desc}). */
+	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "X", "power_dive" },
+			{ "V", "gloves" }, { "C", "stolen_power" }, { "2x Space", "flight" } };
+
+	private static Chapter buildRogueChapter() {
+		return chapter("projecthero.guide.rogue", lines -> {
+			lines.add(Component.translatable("projecthero.guide.rogue.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.rogue.body");
+			blank(lines);
+			for (String section : new String[] { "getting", "awaken", "stealing", "players", "mobs", "bosses", "gloves", "suit" }) {
+				head(lines, "projecthero.guide.rogue." + section + "_head");
+				para(lines, "projecthero.guide.rogue." + section + "_text");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.rogue.controls");
+			for (String[] row : ROGUE_CONTROLS) {
+				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.rogue.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.rogue.ability." + row[1] + ".desc");
+			}
+		});
+	}
+
 	private static Chapter xGeneChapter() {
 		return chapter("projecthero.guide.x_gene", lines -> {
 			para(lines, "projecthero.guide.x_gene.body");
@@ -2725,6 +2757,7 @@ public final class HeroPackGuide {
 		}
 		// v0.18.2: the X-Gene (xGeneChapterIndex), after the Stands so no index moves; filed under Mutants. Mutant powers go after it.
 		out.add(xGeneChapter());
+		out.add(buildRogueChapter()); // rogueChapterIndex
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -2861,6 +2894,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == rogueChapterIndex()) {
+			return "projecthero:rogue_suit_chestplate";
 		}
 		if (chapterIndex == xGeneChapterIndex()) {
 			return "projecthero:awakened_x_gene"; // v0.18.2
@@ -3017,6 +3053,7 @@ public final class HeroPackGuide {
 
 		List<IndexEntry> mutants = map.get(Category.MUTANTS); // v0.18.2
 		link(mutants, "projecthero.guide.x_gene", xGeneChapterIndex());
+		link(mutants, "projecthero.guide.rogue", rogueChapterIndex());
 		link(mutants, "projecthero.guide.wolverine", CH_WOLVERINE);
 
 		List<IndexEntry> marvel = map.get(Category.MARVEL);
@@ -3421,7 +3458,7 @@ public final class HeroPackGuide {
 			for (IndexEntry e : map.get(c)) {
 				int ch = e.chapterIndex();
 				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL
-						|| ch == xGeneChapterIndex()) {
+						|| ch == xGeneChapterIndex() || ch == rogueChapterIndex()) {
 					continue;
 				}
 				out.putIfAbsent(ch, c);

@@ -179,6 +179,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.sentry.SentryClient.initialize(); // v0.17.5: Sentry & the Void -- suit, HUD, beam, takeover view, Shame Rooms
 		com.projecthero.mod.client.vision.VisionClient.initialize(); // v0.17.3: Vision -- suit, hologram, cape, HUD, beams
 		com.projecthero.mod.client.mutant.MutantAwakeningClient.initialize(); // v0.18.2: the X-Gene awakening scene
+		com.projecthero.mod.client.rogue.RogueClient.initialize(); // v0.18.2: Rogue -- HUD, poses
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
 		com.projecthero.mod.client.worthy.WorthyClient.initialize(); // v0.17.7: Thor x Super Soldier -- the lend click, the thrown lent weapon
@@ -1723,6 +1724,12 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		if (com.projecthero.mod.client.vision.VisionClient.wantsFlightToggle(player)) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;
 			com.projecthero.mod.client.vision.VisionClient.toggleFlight();
+			return;
+		}
+		// v0.18.2: Rogue, once she is Awakened
+		if (com.projecthero.mod.client.rogue.RogueClient.wantsFlightToggle(player)) {
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			com.projecthero.mod.client.rogue.RogueClient.toggleFlight();
 			return;
 		}
 		// v0.18.2: Adam Warlock -- double-tap Space in the air takes off / lands (server re-validates)

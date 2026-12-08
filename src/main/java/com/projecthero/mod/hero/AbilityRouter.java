@@ -324,6 +324,10 @@ public final class AbilityRouter {
 			return;
 		}
 		// v0.18.2: Adam Warlock, on the same terms
+		if (com.projecthero.mod.rogue.RogueMod.hasContext(player)) { // v0.18.2: Rogue
+			com.projecthero.mod.rogue.RogueMod.handle(player, slot, pressed);
+			return;
+		}
 		if (com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager.hasContext(player)) {
 			com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager.handle(player, slot, pressed);
 			return;
@@ -523,6 +527,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.vision.Vision.tick(player); // v0.17.3: Vision -- the Mind Stone bar, the body, the toggles, flight, the moves
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
+		com.projecthero.mod.rogue.Rogue.tick(player); // v0.18.2: Rogue -- the moves, flight, what she stole, her bare skin
 		com.projecthero.mod.mutant.MutantMod.tick(player); // v0.18.2: the X-Gene awakening
 		com.projecthero.mod.sentry.Sentry.tick(player); // v0.17.5: Sentry -- Sun and Void, the moves, flight, the Void's takeover
 		// v0.13.19: Moon Knight -- Vengeance drain, the Fracture, Khonshu's Resurrection recharge, the suit

@@ -29,6 +29,8 @@
 		"SquadKnockdownGlowMixin",
 		"SquadKnockdownGlowColorMixin",
 		"AlienXHallCameraMixin",
+		"RogueFirstPersonMixin",
+		"RogueTurnMixin",
 		"AdamantiumChamberCameraMixin",
 		"LevelRendererGiantMixin",
 		"SpiritBombPoseMixin",

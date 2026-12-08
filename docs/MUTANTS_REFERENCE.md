@@ -1,0 +1,204 @@
+# Mutants (v0.18.2)
+
+Design: `MUTANTS_DESIGN.md`. Wolverine: `WOLVERINE_REFERENCE.md`.
+
+## The X-Gene
+`com.projecthero.mod.mutant`
+
+- **Dormant X-Gene**: crafted from a Regeneration potion, a Strength potion, a Fermented Spider Eye, a Golden Apple and a Glass Bottle (`XGeneRecipe`, any order, longer and stronger potions count). Drinking it works half the time; otherwise a minute of sickness and no power.
+- **Awakened X-Gene**: a Dormant one smelted for 10 minutes. Always works.
+- `Mutants` is the pool. A Mutant power registers itself with `Mutants.register(new Mutant(key, holds, grant, burst, colour))`. Every Mutant has the same chance, never the one you already are.
+- `MutantAwakening` is the scene: folding over (14), the burst (72), done (112 ticks). Untouchable meanwhile. `burst` is the power's own server-side particles and sounds; `MutantAwakeningClient.register` / `registerPose` add client-side drawing and the pose afterwards.
+- `MutantClip` (client) holds third-person clips with elbows, knees and a squat.
+
+The Bone Claw Serum has no recipe any more. The item still works.
+
+## Rogue
+`com.projecthero.mod.rogue`. All numbers are in `RogueConfig`.
+
+| Class | What |
+|---|---|
+| `Rogue` | The API: grant, revoke, awaken, hits, body attributes, the tick |
+| `RogueState` | Synced state. No default value is created for other players: read it through `Rogue.peek` |
+| `RogueMoves` | The keys. `state.move` is what plays; the client animates from it |
+| `RogueSteal` | Who gives what, holding and using it |
+| `RogueStolenList` | Every stolen move. `RogueStolenMoves` has the shapes (ray, cone, burst, lunge, channel) |
+| `RogueDamage`, `RogueWeakenedMixin` | Her toughness, bare punches, a robbed player's weaker hits |
+| client `RoguePose`, `RogueHud` | Third- and first-person animation, HUD |
+
+**Two steps.** The `kinds` drained and `awakened` stay on the player when the power is lost.
+
+| | Draining Touch | Awakened |
+|---|---|---|
+| Extra health | 10 | 20 |
+| Melee | +5 | +12 |
+| Damage taken | -20% | -60% |
+| Fall damage | -50% | none |
+| R and X | 80% | full |
+| Z | ground slam, 12 | Meteor Slam, 24 plus 10 around it |
+| Flight | no | 17 / 45 / 65 |
+
+She awakens after draining 10 kinds of mob, then a boss that was at 25% health or less when grabbed. Anything with 150 or more max health, or on the mod's boss list, counts as a boss.
+
+**Moves:** R 8, 8, 14 (2 s). G 10 over 2 s, heals 10 (12 s). Z (16 s). X 12 (6 s). V gloves. C the stolen move.
+
+**Gloves off:** +1.5 damage and 1.5 healing per punch. Squadmates, her pets and villagers touching her lose 1 a second, never below 4 health. This ignores squad friendly fire on purpose, but not creative mode or a server without PvP. Grabbing and stealing follow the normal friendly fire rules (`HeroTargets.canHarm`).
+
+**Stealing:** one thing at a time, for 60 s, and only if the drain did damage. A robbed player hits at 80% for 10 s and keeps everything.
+
+**Commands:** `/projecthero power tune rogue awaken | cooldowns | steal <id>`.
+
+**Adding a Hero-Tier power?** Give it a `hero("<key>", ...)` line in `RogueStolenList` and a name `projecthero.rogue.stolen.hero.<key>`. `RogueGameTests` fails without the line.
+
+### Players: Hero-Tier
+<!-- hero -->
+| Power | Stolen move |
+|---|---|
+| The Power of Thor | Chain Lightning |
+| Tony Stark (Iron Man) | Repulsor Blast |
+| Spider-Man | Web Yank |
+| The Punisher | Burst Fire |
+| Wolverine | Claw Flurry |
+| Rogue | Southern Haymaker |
+| gambit | Kinetic Card |
+| The Hulk | Thunderclap |
+| Moon Knight | Crescent Darts |
+| Super Soldier | Shield Charge |
+| Nova | Nova Blast |
+| Ghost Rider | Hellfire |
+| Silver Surfer | Cosmic Blast |
+| Black Panther | Vibranium Knife |
+| Vision | Mind Stone Beam |
+| Adam Warlock | Quantum Blast |
+| Sentry & the Void | Solar Flare |
+| The Symbiote | Symbiote Tendril |
+| Green Lantern | Hard-Light Blast |
+| Kryptonian | Heat Vision |
+| Speed Force Speedster | Lightning Throw |
+| Cyborg | Sonic Cannon |
+| Blue Beetle | Plasma Cannon |
+| Starfire | Starbolts |
+| Raven | Dark Bolt |
+| Beast Boy | Beast Pounce |
+| Shazam | Living Lightning |
+| Doctor Fate | Bolt of Fate |
+| Max Steel | Turbo Cannon |
+| Titan Shifter | Titan Stomp |
+| One For All | Detroit Smash |
+| Undead (Undead) | Blood Bullet |
+| Saiyan | Kamehameha |
+| Spin | Golden Spin |
+| Arthur Pendragon | Excalibur Beam |
+| Omnitrix | Pyro Blast |
+| Stand (Star Platinum) | Stand Barrage |
+| Stand (The World) | Time Crawl |
+| Stand (Tusk) | Nail Shot |
+| Stand (Mandom) | Rewind |
+| Ladybug | Yo-yo Strike |
+| Cat Noir | Cataclysm |
+| Rena Rouge | Flute Throw |
+| Hawk Moth | Butterfly Swarm |
+| Carapace | Shield Throw |
+| Pegasus | Horseshoes |
+| Viperion | Lyre Blast |
+| Multimouse | Mouse Flurry |
+| Queen Bee | Venom Sting |
+| Ryuko | Lightning Dragon |
+| Red Ranger | T-Rex Zord |
+| Black Ranger | Para Zord |
+| Blue Ranger | Stego Zord |
+| Green Ranger | Raptor Zord |
+| Pink Ranger | Tricera Zord |
+| Hellflame (Endeavor) | Hellflame |
+| Overhaul (Overhaul) | Overhaul |
+| Engine (Ingenium) | Recipro Burst |
+| Dark Shadow (Tsukuyomi) | Dark Shadow |
+| Erasure (Eraser Head) | Erasure |
+| Explosion (Ground Zero) | Explosion |
+| Zero Gravity (Uravity) | Zero Gravity |
+
+### Players: Mutations
+<!-- power -->
+| Mutation | Stolen move |
+|---|---|
+| super strength | Ground Pound |
+| laser vision | Laser Vision |
+| flight | Sky Rush |
+| super speed | Speed Flurry |
+| geokinesis | Earth Spikes |
+| crystalkinesis | Crystal Spikes |
+| electrokinesis | Chain Shock |
+| pyrokinesis | Fire Bolt |
+| cryokinesis | Frost Breath |
+| telekinesis | Telekinetic Lift |
+| teleportation | Blink |
+| super regeneration | Regeneration |
+| sonic scream | Sonic Scream |
+| invisibility light manipulation | Invisibility |
+| spider climbing adhesion | Web Yank |
+| elasticity | Stretch Punch |
+| density manipulation | Iron Skin |
+| shadow manipulation | Shadow Strike |
+| energy absorption | Energy Burst |
+| shockwave manipulation | Shockwave |
+| plant manipulation chlorokinesis | Thorns |
+| gravity manipulation | Gravity Crush |
+| wind manipulation | Wind Blade |
+| water manipulation | Tidal Wave |
+| magnetic manipulation | Magnetic Pull |
+| size manipulation | Giant Stomp |
+
+### Mobs
+Hostile mobs without a trait of their own give Strength (her hits do 15% more), peaceful ones Vigour (heals 6). Ultron and Sentinel machines give Laser, Frost Giants Frost Breath, Darkseid's troops Fireballs, criminals and the Syndicate a Gunshot.
+
+<!-- mob -->
+| Trait | From |
+|---|---|
+| Strength |  |
+| Vigour |  |
+| Teleport | enderman, endermite |
+| Fireballs | blaze |
+| Ghast Fireball | ghast |
+| Explosion | creeper |
+| Arrow Volley | skeleton, stray, bogged, pillager, skeleton horse |
+| Gunshot |  |
+| Laser | guardian, elder guardian |
+| Venom Spit | spider, cave spider, bee, pufferfish |
+| Ink Cloud | squid, glow squid |
+| Slime Bounce | slime, magma cube, rabbit, frog |
+| Fling | iron golem, hoglin, zoglin, polar bear |
+| Charge | ravager, goat, phantom, vex, camel, wolf |
+| Levitation | shulker |
+| Evoker Fangs | evoker |
+| Witch's Brew | witch |
+| Wind Blast | breeze |
+| Frost Breath | snow golem |
+| Trident | drowned |
+| Wither Touch | wither skeleton |
+| Swiftness | horse, donkey, mule, zombie horse, ocelot, cat, fox, silverfish |
+| Hard Shell | turtle, armadillo |
+| Swimming | dolphin, cod, salmon, tropical fish, tadpole |
+| Feather Fall | chicken, parrot, allay |
+| Heatproof | strider |
+| Echolocation | bat |
+| Regrowth | axolotl |
+
+### Bosses
+All her hits do 25% more for the minute, and she gets the attack once. Ultron, Sentinel and Darkseid bosses give the beam, Frost Giant bosses the freeze, the Wither, Dragon and Warden their own, every other boss the earthquake.
+
+<!-- boss -->
+| Attack | |
+|---|---|
+| Earthquake |  |
+| Annihilation Beam |  |
+| Deep Freeze |  |
+| Wither Blast |  |
+| Dragon's Breath |  |
+| Sonic Boom |  |
+
+### Not the real thing
+- The World slows everyone within 10 blocks for 3 s. A real time stop belongs to the Stand.
+- The Panther knife, flute, shield, horseshoes, Zords and Tidal Wave are the powers' own projectiles and do their own damage.
+
+## Suit
+`scratchpad/mutants/rogue_suit.js` writes the geo, the textures (gloves on and off, plus the first-person sleeves) and the icons. `preview.js` next to it draws a worn suit without a client. Anyone can craft and wear it; it grants nothing.

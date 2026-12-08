@@ -58,7 +58,7 @@ public final class RogueConfig {
 	static final int DASH_COOLDOWN = 6 * S;
 
 	// ---- V gloves
-	static final int GLOVES_COOLDOWN = 10;
+	public static final int GLOVES_COOLDOWN = 10;
 	static final float BARE_DRAIN = 1.5f, BARE_HEAL = 1.5f;
 	/** A friend, pet or villager against her bare skin: this much a second, never below the floor. */
 	static final float TOUCH_FRIEND = 1f, TOUCH_FRIEND_FLOOR = 4f;

@@ -123,6 +123,10 @@ public final class SuperheroFirstPersonArm {
 		arm.copyFrom(vanillaArm);
 		arm.visible = true;
 		ResourceLocation texture = SuperheroArmorVisuals.get(armorSetId).texture();
+		// v0.18.2: Rogue's suit has its own texture layout, so her sleeve has its own textures (gloves on and off)
+		if ("rogue".equals(armorSetId)) {
+			texture = ProjectHeroMod.id(com.projecthero.mod.rogue.Rogue.bare(Minecraft.getInstance().player) ? "textures/armor/rogue_arm_bare.png" : "textures/armor/rogue_arm.png");
+		}
 		// v0.13.21: the first-person sleeve follows the Green Lantern suit's pixel-row sweep too
 		if ("green_lantern".equals(armorSetId) && net.minecraft.client.Minecraft.getInstance().player != null) {
 			texture = com.projecthero.mod.client.greenlantern.GreenLanternSuitReveal.texture(

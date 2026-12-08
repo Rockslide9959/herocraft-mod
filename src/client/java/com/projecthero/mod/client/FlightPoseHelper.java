@@ -180,6 +180,7 @@ public final class FlightPoseHelper {
 				// v0.17.3: Vision's double-tap-Space flight
 				|| com.projecthero.mod.vision.Vision.isFlying(player)
 				// v0.18.2: Adam Warlock's double-tap-Space flight
+				|| com.projecthero.mod.rogue.Rogue.isFlying(player) && !com.projecthero.mod.rogue.RogueMoves.carriesHerself(player) // v0.18.2: Rogue
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(player)
 				// v0.17.5: Sentry's X flight
 				|| com.projecthero.mod.sentry.Sentry.selfFlying(player)

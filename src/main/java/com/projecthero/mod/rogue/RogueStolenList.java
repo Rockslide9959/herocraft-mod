@@ -269,6 +269,13 @@ final class RogueStolenList {
 			}
 		}));
 		hero("wolverine", 0xE8B23A, 5, flurry(4, 4, 6, swipe(0xE8E8F0, ParticleTypes.CRIT)));
+		hero("rogue", Rogue.YELLOW, 5, blow(18, 2, clap(0xFFE9A0, 1.2f), NOTHING));
+		hero("gambit", 0xFF4FC3, 5, at(32, 2.5, 18, 0.8, (p, at) -> {
+			light(p, hand(p), at.add(0, 1, 0), 0xFF4FC3, 0.25f);
+			boom(p, at.add(0, 1, 0), 2);
+			puff(p, at.add(0, 1, 0), dust(0xFF4FC3), 30, 0.8);
+			sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.3f);
+		}, NOTHING));
 		hero("hulk", 0x4CAF50, 6, cone(9, 0.5, 20, 2, clap(0xBFE8BF, 0.7f), NOTHING));
 		hero("moon_knight", 0xF4F4FF, 5, p -> {
 			for (int i = -1; i <= 1; i++) {

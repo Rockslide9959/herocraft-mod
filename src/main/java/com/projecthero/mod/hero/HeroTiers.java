@@ -74,6 +74,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.shazam.Shazam.hasPower(player) // v0.17.3: Shazam
 				|| com.projecthero.mod.doctorfate.DoctorFate.hasPower(player) // v0.17.3: Doctor Fate
 				|| com.projecthero.mod.vision.Vision.hasPower(player) // v0.17.3: Vision
+				|| com.projecthero.mod.rogue.Rogue.hasPower(player) // v0.18.2: Rogue
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
@@ -136,6 +137,7 @@ public final class HeroTiers {
 			"shazam", // v0.17.3: Shazam
 			"doctor_fate", // v0.17.3: Doctor Fate
 			"vision", // v0.17.3: Vision
+			"rogue", // v0.18.2: Rogue
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"arthur", // v0.18.2: Arthur Pendragon
 			"sentry", // v0.17.5: Sentry & the Void
@@ -183,6 +185,7 @@ public final class HeroTiers {
 			case "shazam" -> com.projecthero.mod.shazam.Shazam.hasPower(player); // v0.17.3
 			case "doctor_fate" -> com.projecthero.mod.doctorfate.DoctorFate.hasPower(player); // v0.17.3
 			case "vision" -> com.projecthero.mod.vision.Vision.hasPower(player); // v0.17.3
+			case "rogue" -> com.projecthero.mod.rogue.Rogue.hasPower(player); // v0.18.2: Rogue
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
@@ -357,6 +360,7 @@ public final class HeroTiers {
 					com.projecthero.mod.vision.Vision.revoke(player);
 				}
 			}
+			case "rogue" -> com.projecthero.mod.rogue.Rogue.revoke(player); // v0.18.2: Rogue
 			case "adam_warlock" -> { // v0.18.2
 				if (com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
 					com.projecthero.mod.adamwarlock.AdamWarlock.revoke(player);
@@ -725,6 +729,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("rogue") && com.projecthero.mod.rogue.Rogue.hasPower(player)) {
+			return true; // v0.18.2: Rogue
 		}
 		if (!excludeHeroKeys.contains("adam_warlock") && com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player)) {
 			return true; // v0.18.2

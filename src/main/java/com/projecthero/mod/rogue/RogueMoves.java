@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * the strike frames.
  *
  * <pre>
- *   R punch_1 punch_2 punch_3      G reach, drain                  X dash        C stolen
+ *   R punch_1 punch_2 punch_3      G reach, drain                  X dash        C stolen        V gloves
  *   Z reach_slam, then rise, turn, dive, land (Awakened) or slam_ground
  * </pre>
  */
@@ -51,6 +51,8 @@ public final class RogueMoves {
 		float took;
 		Vec3 aim = Vec3.ZERO;
 		Vec3 last = Vec3.ZERO;
+		boolean moved;
+		int still;
 		final Set<UUID> hit = new HashSet<>();
 	}
 
@@ -133,6 +135,9 @@ public final class RogueMoves {
 			Rogue.startCooldown(p, GLOVES, RogueConfig.GLOVES_COOLDOWN);
 			Rogue.say(p, Rogue.bare(p) ? "message.projecthero.rogue.gloves_off" : "message.projecthero.rogue.gloves_on", ChatFormatting.YELLOW);
 			Rogue.sound(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.9f, Rogue.bare(p) ? 1.3f : 0.9f);
+			if (move(p).isEmpty()) {
+				play(p, "gloves", null);
+			}
 			return true;
 		}
 		String now = move(p);
@@ -220,7 +225,7 @@ public final class RogueMoves {
 				}
 			}
 			default -> {
-				if (age >= RogueConfig.LAND_TICKS) {
+				if (age >= (move.equals("gloves") ? RogueConfig.GLOVES_COOLDOWN : RogueConfig.LAND_TICKS)) {
 					end(p);
 				}
 			}
@@ -440,6 +445,14 @@ public final class RogueMoves {
 		if (e == null || e.isRemoved() || e.level() != p.level()) {
 			e = null;
 		}
+		if (age <= 1) {
+			l.moved = false;
+			l.still = 0;
+		}
+		l.moved |= Math.abs(p.getY() - l.last.y) > 0.4;
+		l.still = Math.abs(p.getY() - l.last.y) < 0.05 ? l.still + 1 : 0;
+		// something is in the way. Her client answers late and skips ticks, so only after a few still ones once she has got going (or never does)
+		boolean stuck = l.still >= (l.moved ? 5 : 14);
 		boolean carry = e != null && e.isAlive() && HeroTargets.canHarm(p, e) && movable(p, e) && e.distanceTo(p) < 12;
 		p.resetFallDistance();
 		Vec3 pos = p.position();
@@ -450,7 +463,7 @@ public final class RogueMoves {
 				if (age == 1) {
 					Rogue.sound(p, SoundEvents.WIND_CHARGE_BURST.value(), 1f, 0.6f);
 				}
-				if (age >= RogueConfig.RISE_TICKS || age > 3 && pos.y - l.last.y < 0.05) { // (a ceiling)
+				if (age >= RogueConfig.RISE_TICKS || stuck) { // (a ceiling)
 					play(p, "turn", e);
 				}
 			}
@@ -472,8 +485,13 @@ public final class RogueMoves {
 				p.serverLevel().sendParticles(MutantAwakening.dust(Rogue.YELLOW, 1.6f), pos.x, pos.y + 1, pos.z, 6, 0.3, 0.5, 0.3, 0);
 				p.serverLevel().sendParticles(ParticleTypes.FLAME, pos.x, pos.y + 1.5, pos.z, 3, 0.3, 0.4, 0.3, 0.02);
 				boolean reached = !carry && e != null && e.getBoundingBox().inflate(1.2).intersects(p.getBoundingBox());
-				if (p.onGround() || p.isInWater() || reached || age > 1 && Math.abs(pos.y - l.last.y) < 0.05 || age >= RogueConfig.DIVE_MAX) {
+				if (p.onGround() || p.isInWater() || reached || stuck || age >= RogueConfig.DIVE_MAX) {
 					meteorHit(p, e);
+					if (reached) { // spring back off a boss instead of ending up inside it
+						Vec3 away = pos.subtract(e.position()).multiply(1, 0, 1);
+						away = (away.lengthSqr() < 0.04 ? flat(p).scale(-1) : away.normalize()).scale(0.4 + e.getBbWidth() * 0.15);
+						drive(p, away.add(0, 0.3, 0));
+					}
 					l.target = null;
 					play(p, "land", null);
 					return;

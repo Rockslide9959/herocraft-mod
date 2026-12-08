@@ -1078,6 +1078,7 @@ public final class SquadScreen extends Screen {
 				case "shazam": return 0xFFC8141E; // v0.17.3: Shazam red
 				case "doctor_fate": return 0xFFFFC93A; // v0.17.3: Helmet of Fate gold
 				case "vision": return 0xFFFFD23C; // v0.17.3: Mind Stone gold
+				case "rogue": return 0xFF6FD050; // v0.18.2: her green
 				case "adam_warlock": return 0xFFFFC93A; // v0.18.2: cosmic gold
 				case "arthur": return 0xFF3A6EE0; // v0.18.2: Pendragon blue
 				case "sentry": return 0xFFFFC83A; // v0.17.5: Sentry gold
