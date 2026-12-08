@@ -2340,13 +2340,9 @@
     "subtitle": "message.projecthero.subtitle.gun_pistol_fire",
     "sounds": [
       {
-        "name": "projecthero:gun/pistol_fire1"
-      },
-      {
-        "name": "projecthero:gun/pistol_fire2"
-      },
-      {
-        "name": "projecthero:gun/pistol_fire3"
+        "name": "minecraft:fireworks/blast1",
+        "volume": 0.8,
+        "pitch": 1.5
       }
     ]
   },
@@ -2354,13 +2350,24 @@
     "subtitle": "message.projecthero.subtitle.gun_rifle_fire",
     "sounds": [
       {
-        "name": "projecthero:gun/rifle_fire1"
+        "name": "minecraft:random/explode1",
+        "volume": 0.782,
+        "pitch": 2
       },
       {
-        "name": "projecthero:gun/rifle_fire2"
+        "name": "minecraft:random/explode2",
+        "volume": 0.782,
+        "pitch": 2
       },
       {
-        "name": "projecthero:gun/rifle_fire3"
+        "name": "minecraft:random/explode3",
+        "volume": 0.782,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.782,
+        "pitch": 2
       }
     ]
   },
@@ -2368,13 +2375,24 @@
     "subtitle": "message.projecthero.subtitle.gun_shotgun_fire",
     "sounds": [
       {
-        "name": "projecthero:gun/shotgun_fire1"
+        "name": "minecraft:random/explode1",
+        "volume": 0.937,
+        "pitch": 1.45
       },
       {
-        "name": "projecthero:gun/shotgun_fire2"
+        "name": "minecraft:random/explode2",
+        "volume": 0.937,
+        "pitch": 1.45
       },
       {
-        "name": "projecthero:gun/shotgun_fire3"
+        "name": "minecraft:random/explode3",
+        "volume": 0.937,
+        "pitch": 1.45
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.937,
+        "pitch": 1.45
       }
     ]
   },
@@ -2382,13 +2400,8 @@
     "subtitle": "message.projecthero.subtitle.gun_sniper_fire",
     "sounds": [
       {
-        "name": "projecthero:gun/sniper_fire1"
-      },
-      {
-        "name": "projecthero:gun/sniper_fire2"
-      },
-      {
-        "name": "projecthero:gun/sniper_fire3"
+        "name": "minecraft:fireworks/largeblast1",
+        "pitch": 0.95
       }
     ]
   },
@@ -2396,10 +2409,8 @@
     "subtitle": "message.projecthero.subtitle.gun_pistol_far",
     "sounds": [
       {
-        "name": "projecthero:gun/pistol_far1"
-      },
-      {
-        "name": "projecthero:gun/pistol_far2"
+        "name": "minecraft:fireworks/largeblast_far1",
+        "pitch": 1.6
       }
     ]
   },
@@ -2407,10 +2418,8 @@
     "subtitle": "message.projecthero.subtitle.gun_rifle_far",
     "sounds": [
       {
-        "name": "projecthero:gun/rifle_far1"
-      },
-      {
-        "name": "projecthero:gun/rifle_far2"
+        "name": "minecraft:fireworks/largeblast_far1",
+        "pitch": 1.35
       }
     ]
   },
@@ -2418,10 +2427,8 @@
     "subtitle": "message.projecthero.subtitle.gun_shotgun_far",
     "sounds": [
       {
-        "name": "projecthero:gun/shotgun_far1"
-      },
-      {
-        "name": "projecthero:gun/shotgun_far2"
+        "name": "minecraft:fireworks/largeblast_far1",
+        "pitch": 1.1
       }
     ]
   },
@@ -2429,10 +2436,8 @@
     "subtitle": "message.projecthero.subtitle.gun_sniper_far",
     "sounds": [
       {
-        "name": "projecthero:gun/sniper_far1"
-      },
-      {
-        "name": "projecthero:gun/sniper_far2"
+        "name": "minecraft:fireworks/largeblast_far1",
+        "pitch": 0.85
       }
     ]
   },
@@ -2440,7 +2445,8 @@
     "subtitle": "message.projecthero.subtitle.gun_dry",
     "sounds": [
       {
-        "name": "projecthero:gun/dry"
+        "name": "minecraft:random/click",
+        "pitch": 1.8
       }
     ]
   },
@@ -2448,7 +2454,20 @@
     "subtitle": "message.projecthero.subtitle.gun_mag_out",
     "sounds": [
       {
-        "name": "projecthero:gun/mag_out"
+        "name": "minecraft:block/iron_door/open1",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/open2",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/open3",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/open4",
+        "pitch": 1.6
       }
     ]
   },
@@ -2456,7 +2475,20 @@
     "subtitle": "message.projecthero.subtitle.gun_mag_in",
     "sounds": [
       {
-        "name": "projecthero:gun/mag_in"
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "pitch": 1.1
       }
     ]
   },
@@ -2464,7 +2496,20 @@
     "subtitle": "message.projecthero.subtitle.gun_rack",
     "sounds": [
       {
-        "name": "projecthero:gun/rack"
+        "name": "minecraft:block/iron_door/open1",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/iron_door/open2",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/iron_door/open3",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:block/iron_door/open4",
+        "pitch": 1.7
       }
     ]
   },
@@ -2472,7 +2517,20 @@
     "subtitle": "message.projecthero.subtitle.gun_pump",
     "sounds": [
       {
-        "name": "projecthero:gun/pump"
+        "name": "minecraft:block/iron_door/open1",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/open2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/open3",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/open4",
+        "pitch": 1.4
       }
     ]
   },
@@ -2480,7 +2538,20 @@
     "subtitle": "message.projecthero.subtitle.gun_bolt",
     "sounds": [
       {
-        "name": "projecthero:gun/bolt"
+        "name": "minecraft:block/iron_trapdoor/open1",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/open2",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/open3",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/open4",
+        "pitch": 1.5
       }
     ]
   },
@@ -2488,7 +2559,20 @@
     "subtitle": "message.projecthero.subtitle.gun_shell_in",
     "sounds": [
       {
-        "name": "projecthero:gun/shell_in"
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "pitch": 1.9
       }
     ]
   },
@@ -2496,13 +2580,20 @@
     "subtitle": "message.projecthero.subtitle.gun_impact",
     "sounds": [
       {
-        "name": "projecthero:gun/impact1"
+        "name": "minecraft:dig/stone1",
+        "pitch": 1.6
       },
       {
-        "name": "projecthero:gun/impact2"
+        "name": "minecraft:dig/stone2",
+        "pitch": 1.6
       },
       {
-        "name": "projecthero:gun/impact3"
+        "name": "minecraft:dig/stone3",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:dig/stone4",
+        "pitch": 1.6
       }
     ]
   },
@@ -2510,10 +2601,8 @@
     "subtitle": "message.projecthero.subtitle.gun_ricochet",
     "sounds": [
       {
-        "name": "projecthero:gun/ricochet1"
-      },
-      {
-        "name": "projecthero:gun/ricochet2"
+        "name": "minecraft:random/bow",
+        "pitch": 2
       }
     ]
   },
@@ -2521,10 +2610,34 @@
     "subtitle": "message.projecthero.subtitle.gun_flesh",
     "sounds": [
       {
-        "name": "projecthero:gun/flesh1"
+        "name": "minecraft:entity/player/attack/strong1",
+        "volume": 0.747,
+        "pitch": 0.9
       },
       {
-        "name": "projecthero:gun/flesh2"
+        "name": "minecraft:entity/player/attack/strong2",
+        "volume": 0.747,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong3",
+        "volume": 0.747,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong4",
+        "volume": 0.747,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong5",
+        "volume": 0.872,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong6",
+        "volume": 0.872,
+        "pitch": 0.9
       }
     ]
   },
@@ -5232,7 +5345,10 @@
   "stand.tusk.awakening": {
     "subtitle": "subtitles.projecthero.stand.tusk.movere_crus",
     "sounds": [
-      { "name": "projecthero:stand/tusk/awakening", "stream": true }
+      {
+        "name": "projecthero:stand/tusk/awakening",
+        "stream": true
+      }
     ]
   },
   "stand.tusk.hop": {
@@ -5992,6 +6108,276 @@
         "pitch": 0.75,
         "volume": 0.8,
         "attenuation_distance": 48
+      }
+    ]
+  },
+  "gun_pistol_fire.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.64,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.64,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.64,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.64,
+        "pitch": 2
+      }
+    ]
+  },
+  "gun_pistol_fire.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "volume": 0.36,
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "volume": 0.36,
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "volume": 0.36,
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "volume": 0.36,
+        "pitch": 1.6
+      }
+    ]
+  },
+  "gun_rifle_fire.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/blast1",
+        "volume": 0.782,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "gun_shotgun_fire.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/largeblast1",
+        "volume": 0.703,
+        "pitch": 1.15
+      }
+    ]
+  },
+  "gun_sniper_fire.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.75,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.75,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.75,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.75,
+        "pitch": 1.1
+      }
+    ]
+  },
+  "gun_sniper_fire.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/crossbow/shoot1",
+        "volume": 0.4,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/crossbow/shoot2",
+        "volume": 0.4,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/crossbow/shoot3",
+        "volume": 0.4,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "gun_shotgun_far.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.2,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.2,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.2,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.2,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "gun_sniper_far.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.3,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.3,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.3,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.3,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "gun_rack.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "pitch": 1.5
+      }
+    ]
+  },
+  "gun_pump.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/iron_door/close1",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/close2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/close3",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:block/iron_door/close4",
+        "pitch": 1.4
+      }
+    ]
+  },
+  "gun_bolt.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/iron_door/close1",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/close2",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/close3",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:block/iron_door/close4",
+        "pitch": 1.6
+      }
+    ]
+  },
+  "gun_ricochet.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:dig/stone1",
+        "volume": 0.6,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:dig/stone2",
+        "volume": 0.6,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:dig/stone3",
+        "volume": 0.6,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:dig/stone4",
+        "volume": 0.6,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "gun_flesh.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/slime/small1",
+        "volume": 0.623,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/slime/small2",
+        "volume": 0.623,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/slime/small3",
+        "volume": 0.623,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/slime/small4",
+        "volume": 0.623,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/slime/small5",
+        "volume": 0.623,
+        "pitch": 1.2
       }
     ]
   }

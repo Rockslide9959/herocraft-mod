@@ -1,0 +1,37 @@
+{
+  "gun_pistol_fire": {
+    "gun_pistol_fire.layer1": 0,
+    "gun_pistol_fire.layer2": 0
+  },
+  "gun_rifle_fire": {
+    "gun_rifle_fire.layer1": 0
+  },
+  "gun_shotgun_fire": {
+    "gun_shotgun_fire.layer1": 0
+  },
+  "gun_sniper_fire": {
+    "gun_sniper_fire.layer1": 0,
+    "gun_sniper_fire.layer2": 0
+  },
+  "gun_shotgun_far": {
+    "gun_shotgun_far.layer1": 0
+  },
+  "gun_sniper_far": {
+    "gun_sniper_far.layer1": 0
+  },
+  "gun_rack": {
+    "gun_rack.layer1": 3
+  },
+  "gun_pump": {
+    "gun_pump.layer1": 4
+  },
+  "gun_bolt": {
+    "gun_bolt.layer1": 6
+  },
+  "gun_ricochet": {
+    "gun_ricochet.layer1": 0
+  },
+  "gun_flesh": {
+    "gun_flesh.layer1": 0
+  }
+}
