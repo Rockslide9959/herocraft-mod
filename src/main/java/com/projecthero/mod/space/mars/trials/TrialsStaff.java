@@ -27,7 +27,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.2 Trials of Ares: the people of the prison. They stand where they stand, can't be hurt, and come back if something removes them. */
-final class TrialsStaff {
+public final class TrialsStaff {
 	private static final String STAFF = "projecthero_trials_staff";
 
 	enum Job {
@@ -68,6 +68,11 @@ final class TrialsStaff {
 	private static final Map<Integer, Map<Job, Mob>> PEOPLE = new HashMap<>();
 
 	private TrialsStaff() {
+	}
+
+	/** Slot-local spots, for the tests. */
+	public static java.util.List<Vec3> spots() {
+		return java.util.Arrays.stream(Job.values()).map(j -> j.spot(0)).toList();
 	}
 
 	static void clearSessionState() {

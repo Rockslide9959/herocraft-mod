@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
@@ -29,12 +30,16 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BedItem;
+import net.minecraft.world.item.ArmorStandItem;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BoatItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ChorusFruitItem;
+import net.minecraft.world.item.EndCrystalItem;
 import net.minecraft.world.item.EnderpearlItem;
+import net.minecraft.world.item.HangingEntityItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.MinecartItem;
 import net.minecraft.world.level.Level;
 
 /**
@@ -160,12 +165,18 @@ public final class TrialsGuard {
 				return InteractionResult.PASS; // the stew comes before whatever they hold
 			}
 			Item item = player.getItemInHand(hand).getItem();
-			return item instanceof BlockItem || item instanceof BedItem || item instanceof BucketItem ? InteractionResult.FAIL : InteractionResult.PASS;
+			// the chunks aren't saved: whatever went into a barrel, onto a campfire or into an item frame would be gone
+			if (level.getBlockState(hit.getBlockPos()).hasBlockEntity()) {
+				return InteractionResult.FAIL;
+			}
+			boolean puts = item instanceof BlockItem && !player.getItemInHand(hand).has(DataComponents.FOOD) || item instanceof BucketItem
+					|| item instanceof HangingEntityItem || item instanceof ArmorStandItem || item instanceof MinecartItem || item instanceof EndCrystalItem;
+			return puts ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
 		UseItemCallback.EVENT.register((player, level, hand) -> {
 			Item item = player.getItemInHand(hand).getItem();
 			boolean stays = state(player) != NONE && state(player) != FIGHTER && (item instanceof ChorusFruitItem || item instanceof EnderpearlItem)
-					|| here(level) && !player.isCreative() && item instanceof BucketItem;
+					|| here(level) && !player.isCreative() && (item instanceof BucketItem || item instanceof BoatItem);
 			return stays ? InteractionResultHolder.fail(player.getItemInHand(hand)) : InteractionResultHolder.pass(player.getItemInHand(hand));
 		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> collared(player) && entity instanceof Player ? InteractionResult.FAIL : InteractionResult.PASS);
