@@ -23,7 +23,7 @@ Mojang's is copied into the mod; `sounds.json` names the files every player alre
 
 ## Weak matches (a real recording would be better)
 
-The whistle for a horse (note-block flute), the rocket countdown beep (note block), space suit breathing, distant gunshots (quieter than
+The whistle for a horse (note-block flute), the rocket countdown beep (note block), distant gunshots (quieter than
 before), the ricochet, Plus Ultra's sting, Undead's burning-flesh loop (quiet) and Stinkfly's wings (bees).
 
 ## Also fixed
@@ -216,7 +216,7 @@ exist in 1.21.1, so they were silent.
 | Event | Where it plays (subtitle) | Old file | Plays now (pitch, delay in ticks) |
 |---|---|---|---|
 | `space_suit_jet` | Suit jets hiss | `space/suit_jet` | item.elytra.flying 1.5 |
-| `space_suit_breath` | Suit breathing | `space/suit_breath` | entity.player.breath 0.7, entity.horse.breathe 0.5 +30 |
+| `space_suit_breath` | Suit breathing | `space/suit_breath` | entity.player.breath 0.8 (only in the last minute of air, every 4.5 s; silent before that) |
 | `space_suit_clamp` | Boots clamp on | `space/suit_clamp` | block.iron_trapdoor.close 0.7, block.netherite_block.place 0.9 |
 | `oxygen_filler_pump` | Oxygen Filler pumps | `space/filler_pump` | block.piston.extend 0.6, block.piston.contract 0.6 +20 |
 | `oxygen_filler_hiss` | Air hisses | `space/filler_hiss` | block.fire.extinguish 1.5 |

@@ -17082,7 +17082,7 @@
   "block.projecthero.oxygen_filler.store": "Stored air: %s of %s tanks",
   "block.projecthero.oxygen_filler.fuel": "Fuel left for %s tanks",
   "subtitles.projecthero.space_suit_jet": "Suit jets hiss",
-  "subtitles.projecthero.space_suit_breath": "Suit breathing",
+  "subtitles.projecthero.space_suit_breath": "Gasp for air",
   "subtitles.projecthero.space_suit_clamp": "Boots clamp on",
   "subtitles.projecthero.oxygen_filler_pump": "Oxygen Filler pumps",
   "subtitles.projecthero.oxygen_filler_hiss": "Air hisses",

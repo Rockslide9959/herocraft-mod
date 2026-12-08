@@ -6532,8 +6532,7 @@
     "sounds": [
       {
         "name": "minecraft:random/breath",
-        "volume": 0.8,
-        "pitch": 0.7
+        "pitch": 0.8
       }
     ]
   },
@@ -8925,54 +8924,6 @@
       }
     ]
   },
-  "space_suit_breath.layer1": {
-    "sounds": [
-      {
-        "name": "minecraft:mob/horse/breathe1",
-        "pitch": 0.5
-      },
-      {
-        "name": "minecraft:mob/horse/breathe2",
-        "pitch": 0.5
-      },
-      {
-        "name": "minecraft:mob/horse/breathe3",
-        "pitch": 0.5
-      }
-    ]
-  },
-  "space_suit_clamp.layer1": {
-    "sounds": [
-      {
-        "name": "minecraft:block/netherite/break1",
-        "volume": 0.565,
-        "pitch": 0.9
-      },
-      {
-        "name": "minecraft:block/netherite/break2",
-        "volume": 0.565,
-        "pitch": 0.9
-      },
-      {
-        "name": "minecraft:block/netherite/break3",
-        "volume": 0.565,
-        "pitch": 0.9
-      },
-      {
-        "name": "minecraft:block/netherite/break4",
-        "volume": 0.565,
-        "pitch": 0.9
-      }
-    ]
-  },
-  "oxygen_filler_pump.layer1": {
-    "sounds": [
-      {
-        "name": "minecraft:tile/piston/in",
-        "pitch": 0.6
-      }
-    ]
-  },
   "saiyan_exhausted.layer1": {
     "sounds": [
       {
@@ -9273,6 +9224,38 @@
         "name": "minecraft:note/flute",
         "volume": 0.353,
         "pitch": 2
+      }
+    ]
+  },
+  "space_suit_clamp.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/netherite/break1",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break2",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break3",
+        "volume": 0.565,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block/netherite/break4",
+        "volume": 0.565,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "oxygen_filler_pump.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:tile/piston/in",
+        "pitch": 0.6
       }
     ]
   }

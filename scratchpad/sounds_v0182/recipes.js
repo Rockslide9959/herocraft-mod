@@ -151,7 +151,7 @@ G.moon = {
 };
 G.space_gear = {
 	space_suit_jet: { loop: 1, l: [['item.elytra.flying', 1, 1.5, 0, { n: 1 }]] },
-	space_suit_breath: [['entity.player.breath', 0.8, 0.7], ['entity.horse.breathe', 1, 0.5, 30]],
+	space_suit_breath: [['entity.player.breath', 1, 0.8]],
 	space_suit_clamp: [['block.iron_trapdoor.close', 1, 0.7], ['block.netherite_block.place', 0.7, 0.9]],
 	oxygen_filler_pump: [['block.piston.extend', 1, 0.6], ['block.piston.contract', 1, 0.6, 20]],
 	oxygen_filler_hiss: [['block.fire.extinguish', 1, 1.5]],
