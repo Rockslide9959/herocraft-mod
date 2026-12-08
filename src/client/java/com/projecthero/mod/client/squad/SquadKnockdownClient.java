@@ -193,7 +193,8 @@ public final class SquadKnockdownClient {
 
 	/** The knocked squadmate {@code self} is looking at: under the crosshair, or further off for a body with higher eyes. */
 	private static Player reviveTarget(Minecraft mc, LocalPlayer self) {
-		if (mc.hitResult instanceof EntityHitResult hit) {
+		// (inside a Titan or a mech the crosshair is always on that body itself: look past it)
+		if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity().getRootVehicle() != self.getRootVehicle()) {
 			// something else in the way gets the click, as ever
 			return hit.getEntity() instanceof Player p && outlined(p) ? p : null;
 		}
