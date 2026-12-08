@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " L ",
+    "LML",
+    " L "
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "M": {
+      "item": "projecthero:martian_iron_ingot"
+    }
+  },
+  "result": {
+    "id": "projecthero:rover_wheel",
+    "count": 1
+  }
+}

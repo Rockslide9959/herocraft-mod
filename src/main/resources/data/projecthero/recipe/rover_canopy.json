@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GMG",
+    "M M"
+  ],
+  "key": {
+    "M": {
+      "item": "projecthero:martian_iron_ingot"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "projecthero:rover_canopy",
+    "count": 1
+  }
+}

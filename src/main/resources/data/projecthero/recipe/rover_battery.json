@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    "MAM",
+    "MRM"
+  ],
+  "key": {
+    "M": {
+      "item": "projecthero:martian_iron_ingot"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "A": {
+      "item": "projecthero:ares_crystal"
+    }
+  },
+  "result": {
+    "id": "projecthero:rover_battery",
+    "count": 1
+  }
+}
