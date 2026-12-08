@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "s",
+    "c",
+    "c"
+  ],
+  "key": {
+    "s": {
+      "item": "minecraft:stick"
+    },
+    "c": {
+      "item": "projecthero:ares_cloth"
+    }
+  },
+  "result": {
+    "id": "projecthero:ares_banner",
+    "count": 3
+  }
+}

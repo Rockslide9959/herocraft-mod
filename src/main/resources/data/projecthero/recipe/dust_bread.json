@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "bwb"
+  ],
+  "key": {
+    "b": {
+      "item": "projecthero:bloodroot"
+    },
+    "w": {
+      "item": "minecraft:wheat"
+    }
+  },
+  "result": {
+    "id": "projecthero:dust_bread",
+    "count": 2
+  }
+}

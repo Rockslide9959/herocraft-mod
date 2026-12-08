@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "projecthero:block/ares_pillar"
+    },
+    "axis=z": {
+      "model": "projecthero:block/ares_pillar",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "projecthero:block/ares_pillar",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

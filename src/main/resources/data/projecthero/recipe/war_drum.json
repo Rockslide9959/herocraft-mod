@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "lll",
+    "p p",
+    "ppp"
+  ],
+  "key": {
+    "l": {
+      "item": "minecraft:leather"
+    },
+    "p": {
+      "item": "minecraft:red_terracotta"
+    }
+  },
+  "result": {
+    "id": "projecthero:war_drum",
+    "count": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:bloodroot"
+    },
+    {
+      "item": "projecthero:bloodroot"
+    },
+    {
+      "item": "projecthero:bloodroot"
+    },
+    {
+      "item": "minecraft:bowl"
+    }
+  ],
+  "result": {
+    "id": "projecthero:bloodroot_stew",
+    "count": 1
+  }
+}

@@ -40,6 +40,7 @@ public abstract class SpaceFogMixin {
 			float day = Mth.clamp(fogRed / 0.78f, 0f, 1f);
 			com.projecthero.mod.client.space.MarsRegionClient.fog(rgb, Mth.clamp((day - 0.12f) / 0.88f, 0f, 1f));
 			com.projecthero.mod.client.space.MarsWeatherClient.fogColour(rgb, day);
+			com.projecthero.mod.client.space.mars.city.MarsCitiesClient.fog(rgb); // v0.18.2: the deep's own haze
 			fogRed = rgb[0];
 			fogGreen = rgb[1];
 			fogBlue = rgb[2];
@@ -79,8 +80,9 @@ public abstract class SpaceFogMixin {
 			float storm = com.projecthero.mod.client.space.MarsWeatherClient.storm();
 			float far = farPlaneDistance * com.projecthero.mod.client.space.MarsRegionClient.far();
 			float end = Mth.lerp(storm, far, Math.min(far, com.projecthero.mod.client.space.MarsRegionClient.stormFog()));
-			RenderSystem.setShaderFogStart(Mth.lerp(storm, farPlaneDistance * 0.15f, 0f));
-			RenderSystem.setShaderFogEnd(end);
+			float deep = com.projecthero.mod.client.space.mars.city.MarsCitiesClient.deep(); // v0.18.2: clear across a city
+			RenderSystem.setShaderFogStart(Mth.lerp(deep, Mth.lerp(storm, farPlaneDistance * 0.15f, 0f), farPlaneDistance * 0.35f));
+			RenderSystem.setShaderFogEnd(Mth.lerp(deep, end, farPlaneDistance));
 			return;
 		} else if (SpaceDimensions.isSpaceRelated(dim)) {
 			thin = 1f;

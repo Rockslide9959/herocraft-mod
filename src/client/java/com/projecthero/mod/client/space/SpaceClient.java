@@ -142,6 +142,14 @@ public final class SpaceClient {
 
 	static void renderMars(WorldRenderContext ctx) {
 		Matrix4f view = new Matrix4f(ctx.positionMatrix()), proj = new Matrix4f(ctx.projectionMatrix());
+		if (com.projecthero.mod.client.space.mars.city.MarsCitiesClient.deep() >= 1) { // v0.18.2: no sky in the deep, only its haze
+			float r = com.projecthero.mod.client.space.mars.city.MarsCitiesClient.R, g = com.projecthero.mod.client.space.mars.city.MarsCitiesClient.G,
+					b = com.projecthero.mod.client.space.mars.city.MarsCitiesClient.B;
+			SpaceSky.begin();
+			SpaceSky.dome(view, r, g, b, 1, r, g, b, 1);
+			SpaceSky.end();
+			return;
+		}
 		float pt = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 		Vector3f sun = SpaceSky.sunDir(timeOfDay(pt));
 		float t = time(ctx);

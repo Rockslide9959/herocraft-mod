@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "projecthero:shadow_rock_brick_slab"
+    "projecthero:shadow_rock_brick_slab",
+    "projecthero:ares_brick_slab",
+    "projecthero:ares_paving_slab"
   ]
 }

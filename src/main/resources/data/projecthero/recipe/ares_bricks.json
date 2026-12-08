@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "bs",
+    "sb"
+  ],
+  "key": {
+    "b": {
+      "item": "projecthero:martian_rock_bricks"
+    },
+    "s": {
+      "item": "projecthero:scorched_rock"
+    }
+  },
+  "result": {
+    "id": "projecthero:ares_bricks",
+    "count": 4
+  }
+}

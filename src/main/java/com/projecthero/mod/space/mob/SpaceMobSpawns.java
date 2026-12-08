@@ -318,7 +318,8 @@ public final class SpaceMobSpawns {
 
 	/** In a Moon village's air, such as the floor of its open crack: nothing hostile spawns there. */
 	private static boolean inVillage(ServerLevel level, BlockPos at) {
-		return MoonVillages.hasAir(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+		return MoonVillages.hasAir(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5)
+				|| com.projecthero.mod.space.mars.city.MarsCities.hasAir(level, at.getX(), at.getY(), at.getZ());
 	}
 
 	static <T extends Mob> T spawn(ServerLevel level, EntityType<T> type, BlockPos at) {

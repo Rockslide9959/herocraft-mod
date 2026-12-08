@@ -277,6 +277,9 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 	public Pair<BlockPos, Holder<Structure>> findNearestMapStructure(ServerLevel level, HolderSet<Structure> wanted, BlockPos from, int radius,
 			boolean skipKnown) {
 		Pair<BlockPos, Holder<Structure>> found = super.findNearestMapStructure(level, wanted, from, radius, skipKnown);
+		if (planet == PlanetTerrain.Planet.MARS) {
+			return com.projecthero.mod.space.mars.city.MartianCityStructure.locate(level, wanted, from, found);
+		}
 		if (planet != PlanetTerrain.Planet.MOON) {
 			return found;
 		}
