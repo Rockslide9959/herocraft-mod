@@ -19,7 +19,7 @@ import org.joml.Vector3f;
 /** v0.18.2 Mars: one big fighter's pose on the server, played along with the clients' clips, and the hit-boxes round it. */
 final class BodyPose {
 	/** Blocks added around every box. */
-	private static final double PAD = 0.04;
+	private static final double PAD = 0.08;
 
 	private final Entity body;
 	private final BodyRig rig;

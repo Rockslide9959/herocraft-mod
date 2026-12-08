@@ -55,11 +55,11 @@ public class FighterPart extends Mob implements BigHitboxes.Big, BigHitboxes.Par
 	/** Takes the shape of this box. Changes too small to notice aren't sent. */
 	void fit(AABB box) {
 		Vector3f size = entityData.get(SIZE), want = new Vector3f((float) box.getXsize(), (float) box.getYsize(), (float) box.getZsize());
-		if (size.distance(want) > 0.12f) {
+		if (size.distance(want) > 0.06f) {
 			entityData.set(SIZE, want);
 		}
 		Vec3 at = box.getBottomCenter();
-		if (at.distanceToSqr(position()) > 0.05 * 0.05) {
+		if (at.distanceToSqr(position()) > 0.04 * 0.04) {
 			setPos(at);
 		}
 	}

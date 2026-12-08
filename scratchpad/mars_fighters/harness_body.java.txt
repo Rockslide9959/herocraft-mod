@@ -9,6 +9,7 @@
 	private static void botTick() {
 		var p = MC.player;
 		botTick++;
+		camTick();
 		var o = MC.options;
 		if (!bot || p == null || !p.isAlive()) {
 			return;
@@ -52,7 +53,50 @@
 		o.keyJump.setDown(stuck || p.horizontalCollision);
 	}
 
+	// ---------------------------------------------------------------- the camera
+
+	public static volatile Vec3 cam, camWas, look, lookWas;
+	private static volatile Vec3 ring;
+
+	/** Circles the fight slowly, far enough back to have the player and the nearest enemies in the picture, always inside the ring. */
+	private static void camTick() {
+		var p = MC.player;
+		if (ring == null || p == null) {
+			cam = null;
+			return;
+		}
+		net.minecraft.world.entity.Entity foe = null;
+		double tall = 2;
+		for (var e : MC.level.entitiesForRendering()) {
+			boolean big = e instanceof com.projecthero.mod.space.mars.fighters.GiantFighter;
+			if (e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && e.distanceTo(p) < (big ? 90 : 45) && (foe == null || e.distanceTo(p) < foe.distanceTo(p))) {
+				foe = e;
+				tall = big ? 5 : 2;
+			}
+		}
+		Vec3 me = p.position().add(0, 1.2, 0), to = foe == null ? me : me.lerp(foe.position().add(0, tall / 2, 0), 0.5);
+		double gap = foe == null ? 4 : Math.min(40, foe.distanceTo(p)), dist = 5.5 + gap * 0.75 + tall;
+		Vec3 line = foe == null ? p.getLookAngle() : foe.position().subtract(p.position());
+		// side-on to the two of them, on whichever side the camera already is
+		Vec3 side = new Vec3(-line.z, 0, line.x).normalize();
+		if (cam != null && cam.subtract(to).dot(side) < 0 || cam == null && ring.subtract(to).dot(side) < 0) {
+			side = side.scale(-1);
+		}
+		Vec3 want = to.add(side.scale(dist)).subtract(line.multiply(1, 0, 1).normalize().scale(dist * 0.45)).add(0, 1.2 + dist * 0.2, 0);
+		Vec3 off = want.subtract(ring).multiply(1, 0, 1);
+		double far = 78;
+		if (off.length() > far) {
+			off = off.normalize().scale(far);
+			want = new Vec3(ring.x + off.x, want.y + 1, ring.z + off.z);
+		}
+		camWas = cam == null ? want : cam;
+		lookWas = look == null || cam == null ? to : look;
+		cam = camWas.lerp(want, 0.07);
+		look = lookWas.lerp(to, 0.14);
+	}
+
 	private static void botOff() {
+		ring = null;
 		bot = false;
 		client(() -> {
 			for (var k : new net.minecraft.client.KeyMapping[] { MC.options.keyUp, MC.options.keyLeft, MC.options.keyRight, MC.options.keyJump }) {
@@ -82,13 +126,25 @@
 		boolean god = m.charAt(0) == 'g';
 		int n = Integer.parseInt(m.substring(1));
 		String me = MC.player.getGameProfile().getName();
+		boolean film = m.charAt(0) == 'f';
 		toPrison();
 		cmd("marstrials match " + me + " " + n);
 		gear(god);
+		if (film) {
+			cmd("effect give " + me + " minecraft:resistance infinite 2 true");
+			cmd("effect give " + me + " minecraft:regeneration infinite 1 true");
+		}
+		client(() -> {
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.gui.getChat().clearMessages(true);
+		});
 		toFight();
-		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-		every = n == 10 ? 3 : 2;
-		film("match_" + n);
+		server(p -> ring = Vec3.atBottomCenterOf(arena().centre()));
+		every = 2;
+		if (film) {
+			film("match_" + n);
+		}
 		float[] last = { 0 }, sum = { 0 };
 		int[] ate = { 0 }, apples = { 0 };
 		long t0 = System.currentTimeMillis();
@@ -117,7 +173,7 @@
 				if (tick % 200 == 0) {
 					TrialArena a = arena();
 					StringBuilder b = new StringBuilder("t" + tick / 20 + " hp " + (int) h + " taken " + (int) sum[0] + " apples " + apples[0] + " at " + p.position().subtract(Vec3.atBottomCenterOf(a.centre())) + " bar " + a.enemyHealth() + " |");
-					a.enemies().forEach(e -> b.append(' ').append(e.getType().toShortString()).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
+					a.enemies().forEach(e -> b.append(' ').append(e.getType().toShortString().replace("mars_", "")).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
 					say(b.toString());
 				}
 			});
@@ -125,7 +181,7 @@
 				end = s[0];
 				break;
 			}
-			if (tick % 300 == 100) {
+			if (tick % 200 == 100) {
 				shot("match_" + n + "_" + tick / 20);
 			}
 			Thread.sleep(50);
@@ -155,7 +211,13 @@
 
 	private static void looks() throws Exception {
 		toPrison();
+		sleep(80);
+		cmd("gamerule sendCommandFeedback false");
 		String me = MC.player.getGameProfile().getName();
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.gui.getChat().clearMessages(true);
+		});
 		server(p -> p.teleportTo(p.serverLevel(), TrialsPlan.originX(team().slot) + 0.5, TrialsPlan.PRISON, 100.5, 180, 0));
 		cmd("effect give " + me + " minecraft:night_vision infinite 0 true");
 		gear(false);

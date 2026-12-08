@@ -16,9 +16,9 @@ const held = (third, first, more = {}) => ({ parent: 'builtin/entity', gui_light
 json(`${A}/models/item/kharak_cleaver.json`, held(hand([-8, 0, 0], [0, 1, 1]), hand([-18, 8, 14], [1, -1, 0])));
 json(`${A}/models/item/kharak_spear.json`, held(hand([-4, 0, 0], [0, 1, 1]), hand([-38, 6, 8], [1, 0, 0])));
 json(`${A}/models/item/kharak_maul.json`, held(hand([-8, 0, 0], [0, 1, 1]), hand([-16, 8, 14], [2, -3, 0])));
-const S3 = hand([0, 90, 0], [0, 2, 2]), S1 = hand([0, 170, 8], [2, 1, 0]);
+const S3 = hand([0, 90, 0], [0, 2, 2]), S1 = { rotation: [0, 180, 5], translation: [-2, 2, -6], scale: [0.6, 0.6, 0.6] };
 json(`${A}/models/item/kharak_shield.json`, Object.assign(held(S3, S1, { gui: hand([12, -22, 0], [0, 0, 0]) }), { overrides: [{ predicate: { blocking: 1 }, model: 'projecthero:item/kharak_shield_blocking' }] }));
-json(`${A}/models/item/kharak_shield_blocking.json`, held(hand([45, 135, 0], [0, 4, 1]), hand([0, 180, -5], [-5, 3, -1]), { gui: hand([12, -22, 0], [0, 0, 0]) }));
+json(`${A}/models/item/kharak_shield_blocking.json`, held(hand([45, 135, 0], [0, 4, 1]), { rotation: [0, 180, -5], translation: [-7, 4, -5], scale: [0.7, 0.7, 0.7] }, { gui: hand([12, -22, 0], [0, 0, 0]) }));
 for (const n of ['helmet', 'chestplate', 'leggings', 'boots']) json(`${A}/models/item/crimsonite_${n}.json`, { parent: 'minecraft:item/generated', textures: { layer0: `projecthero:item/crimsonite_${n}` } });
 for (const n of ['mars_recruit', 'mars_guard', 'dust_hound', 'crystal_crawler', 'dust_wraith', 'cinderguard']) json(`${A}/models/item/${n}_spawn_egg.json`, { parent: 'minecraft:item/template_spawn_egg' });
 const tag = (f, ...ids) => { const p = `${R}/data/minecraft/tags/item/${f}.json`, o = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : { replace: false, values: [] }; for (const i of ids) if (!o.values.includes('projecthero:' + i)) o.values.push('projecthero:' + i); json(p, o); };

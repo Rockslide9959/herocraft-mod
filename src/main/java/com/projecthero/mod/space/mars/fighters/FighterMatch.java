@@ -1,6 +1,7 @@
 package com.projecthero.mod.space.mars.fighters;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -238,10 +239,13 @@ abstract class FighterMatch implements TrialMatch {
 		return m;
 	}
 
-	/** A gate to send the next ones through: not the team's own, and not the great one. */
+	/** A gate to send the next ones through: one of the three nearest to somebody (the ring is huge), never the great one. */
 	protected int anyGate() {
-		int[] g = { 1, 2, 3, 5, 6, 7 };
-		return g[arena.random().nextInt(g.length)];
+		List<ServerPlayer> team = arena.standing();
+		Vec3 from = team.isEmpty() ? arena.centre().getBottomCenter() : team.get(arena.random().nextInt(team.size())).position();
+		List<Integer> g = new ArrayList<>(List.of(1, 2, 3, 5, 6, 7));
+		g.sort(Comparator.comparingDouble(i -> arena.gate(i).distanceToSqr(from)));
+		return g.get(arena.random().nextInt(3));
 	}
 
 	/** A spot on the floor, {@code min} to {@code max} blocks from {@code from} and inside the ring. */

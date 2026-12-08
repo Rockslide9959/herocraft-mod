@@ -330,10 +330,10 @@ final class Matches {
 		@Override
 		protected void wave(TrialArena arena, int n) {
 			int all = count(3 + n / 2);
-			for (int i = 0; i < all && !arena.standing().isEmpty(); i++) {
-				ServerPlayer p = arena.standing().get(i % arena.standing().size());
-				Vec3 at = spot(p.position(), 13, 18);
-				place(MarsFighters.WRAITH, at, (float) (Mth.atan2(p.getZ() - at.z, p.getX() - at.x) * Mth.RAD_TO_DEG) - 90, false);
+			for (int i = 0; i < all; i++) {
+				List<ServerPlayer> team = arena.standing();
+				Vec3 p = team.isEmpty() ? arena.centre().getBottomCenter() : team.get(i % team.size()).position(), at = spot(p, 13, 18);
+				place(MarsFighters.WRAITH, at, (float) (Mth.atan2(p.z - at.z, p.x - at.x) * Mth.RAD_TO_DEG) - 90, false);
 			}
 			sound(arena.centre().getCenter(), SoundEvents.BREEZE_DEATH, 8, 0.4f);
 		}
