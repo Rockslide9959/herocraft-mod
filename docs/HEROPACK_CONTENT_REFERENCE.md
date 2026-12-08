@@ -1337,7 +1337,7 @@ Max Steel, the Punisher, Green Lantern, Wolverine (v0.12.1) and the 27 experimen
 
 ## v0.12.1
 
-- **Wolverine** — Hero-Tier ascension of Super Regeneration; full reference in [WOLVERINE_REFERENCE.md](WOLVERINE_REFERENCE.md).
+- **Wolverine** — Hero-Tier power from a Bone Claw Serum, then adamantium from the Adamantium Chamber (v0.18.2); full reference in [WOLVERINE_REFERENCE.md](WOLVERINE_REFERENCE.md).
   Keys: R Claw Slash, G Cross Slash, Z Claw Dash, X Berserker Rage, C Frenzy, V Adamantium Execution (Ability 1-6),
   H claws deploy/retract. Registered in `HeroTiers.HERO_KEYS` (`holdsHero`, `revokeHero`, `hasIncompatibleWith`) and
   `HeroCommand`.

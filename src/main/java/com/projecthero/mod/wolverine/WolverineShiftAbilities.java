@@ -25,7 +25,7 @@ import org.joml.Vector3f;
  * its own animation ({@code WolverineClawPose}, keyed off the synced action stamp) and its own effects:
  * <pre>
  *   Shift+R  Rising Uppercut     Shift+G  Whirlwind           Shift+X  Pounce
- *   Shift+Z  Berserker Plunge    Shift+V  Bleed Flurry        Shift+C  Feral Roar
+ *   Shift+V  Bleed Flurry        Shift+C  Feral Roar          (Shift+Z is the Adamantium Execution)
  * </pre>
  * Every number is in {@link WolverineConfig}. Multi-step moves run on {@link WolverineScheduler}.
  */
@@ -33,7 +33,6 @@ public final class WolverineShiftAbilities {
 	public static final String UPPERCUT = "rising_uppercut";
 	public static final String WHIRLWIND = "whirlwind";
 	public static final String POUNCE = "pounce";
-	public static final String PLUNGE = "berserker_plunge";
 	public static final String FLURRY = "bleed_flurry";
 	public static final String ROAR = "feral_roar";
 
@@ -41,11 +40,9 @@ public final class WolverineShiftAbilities {
 	public static final int ACT_UPPERCUT = 11;
 	public static final int ACT_WHIRL = 12;
 	public static final int ACT_POUNCE = 13;
-	public static final int ACT_PLUNGE = 14;
 	public static final int ACT_FLURRY = 15;
 	public static final int ACT_ROAR = 16;
 	public static final int ACT_RAKE = 17;
-	public static final int ACT_SLAM = 18;
 
 	private static final DustParticleOptions STEEL = new DustParticleOptions(new Vector3f(0.62f, 0.78f, 0.96f), 0.8f);
 
@@ -186,56 +183,6 @@ public final class WolverineShiftAbilities {
 		}
 	}
 
-	// ---------------- Shift+Z: Berserker Plunge ----------------
-
-	public static void berserkerPlunge(ServerPlayer player) {
-		if (!ready(player, PLUNGE, key(PLUNGE), true)) {
-			return;
-		}
-		Wolverine.triggerCooldown(player, PLUNGE, WolverineConfig.PLUNGE_COOLDOWN);
-		Wolverine.markAction(player, ACT_PLUNGE);
-		Vec3 look = player.getLookAngle();
-		Vec3 flat = new Vec3(look.x, 0, look.z);
-		flat = flat.lengthSqr() < 1.0e-4 ? Vec3.ZERO : flat.normalize();
-		AbilityHelpers.launchSelf(player, new Vec3(flat.x * 0.35, WolverineConfig.PLUNGE_JUMP, flat.z * 0.35));
-		AbilityHelpers.sound(player, SoundEvents.WOLF_GROWL, 0.9f, 0.6f);
-		boolean[] done = {false};
-		for (int i = 4; i <= WolverineConfig.PLUNGE_MAX_TICKS; i++) {
-			final int tick = i;
-			WolverineScheduler.schedule(player, i, () -> {
-				if (done[0]) {
-					return;
-				}
-				if (player.getDeltaMovement().y < 0 && !player.onGround()) {
-					// on the way down: claws first, driven at the ground
-					player.setDeltaMovement(player.getDeltaMovement().add(0, -0.12, 0));
-					player.hurtMarked = true;
-				}
-				if (player.onGround() || tick == WolverineConfig.PLUNGE_MAX_TICKS) {
-					done[0] = true;
-					slam(player);
-				}
-			});
-		}
-	}
-
-	private static void slam(ServerPlayer player) {
-		player.fallDistance = 0.0f;
-		WolverineAbilities.swing(player, ACT_SLAM);
-		Vec3 c = player.position();
-		for (LivingEntity t : AbilityHelpers.enemiesAround(player, c.add(0, 0.5, 0), WolverineConfig.PLUNGE_RADIUS)) {
-			if (WolverineAbilities.strike(player, t, WolverineConfig.PLUNGE_DAMAGE, 0.4)) {
-				launchUp(t, WolverineConfig.PLUNGE_KNOCKUP);
-			}
-		}
-		AbilityHelpers.sound(player, SoundEvents.ANVIL_LAND, 0.7f, 1.3f);
-		AbilityHelpers.sound(player, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.4f);
-		if (player.level() instanceof ServerLevel level) {
-			ring(level, c.add(0, 0.15, 0), WolverineConfig.PLUNGE_RADIUS, 28, 0.35);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y + 0.2, c.z, 20, 0.6, 0.1, 0.6, 0.35);
-		}
-	}
-
 	/** A shockwave ring: puffs racing outward along the ground (count-0 particles move with the given velocity). */
 	private static void ring(ServerLevel level, Vec3 c, double radius, int points, double speed) {
 		for (int k = 0; k < points; k++) {
@@ -282,14 +229,14 @@ public final class WolverineShiftAbilities {
 	}
 
 	/** A short bleed: {@code LACERATE_DAMAGE} a second for {@code LACERATE_SECONDS}, with steel-blue flecks (no blood). */
-	private static void lacerate(ServerPlayer player, LivingEntity t) {
+	static void lacerate(ServerPlayer player, LivingEntity t) {
 		for (int s = 1; s <= WolverineConfig.LACERATE_SECONDS; s++) {
-			WolverineScheduler.schedule(player, s * 20, () -> {
+			WolverineScheduler.background(player, s * 20, () -> {
 				if (!t.isAlive()) {
 					return;
 				}
 				t.invulnerableTime = 0;
-				t.hurt(player.damageSources().playerAttack(player), WolverineConfig.LACERATE_DAMAGE);
+				t.hurt(player.damageSources().playerAttack(player), WolverineConfig.LACERATE_DAMAGE * (Wolverine.adamantium(player) ? 1.0f : WolverineConfig.BONE_DAMAGE_FACTOR));
 				if (t.level() instanceof ServerLevel level) {
 					level.sendParticles(STEEL, t.getX(), t.getY() + t.getBbHeight() * 0.6, t.getZ(), 6, 0.25, 0.3, 0.25, 0.0);
 				}

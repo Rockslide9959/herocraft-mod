@@ -50,6 +50,7 @@ public final class WolverinePassives {
 		expireTimers(player, s, now);
 		reconcile(player);
 
+		WolverineFocus.tick(player);
 		healingFactor(player);
 		tickLegFlesh(player, now);
 		tickEmergency(player, now);
@@ -155,44 +156,82 @@ public final class WolverinePassives {
 	// ---------------- healing factor ----------------
 
 	/**
-	 * v0.12.40: 1.5 HP every 5 ticks (6 HP/s), but every HP is paid from the Healing Factor pool (120 HP); with the pool at 0 there is no
-	 * healing. The pool refills 3 HP/s, starting only once he has gone 5 s without taking damage.
+	 * 1.5 HP every 5 ticks (6 HP/s), every HP paid from the Healing Factor pool; with the pool at 0 there is no healing. The pool refills
+	 * once he has gone 5 s without taking damage. v0.18.2: an open wound doubles the price until it has closed, under a quarter of the pool
+	 * he heals at half speed, and {@link WolverineFocus Focus} heals three times as fast at twice the price.
 	 */
 	private static void healingFactor(ServerPlayer player) {
-		if (player.getAbilities().instabuild) {
+		if (player.getAbilities().instabuild || Wolverine.inChamber(player)) {
 			return;
 		}
 		WolverineState s = Wolverine.state(player);
 		long now = player.level().getGameTime();
 		float pool = s.healPool;
-		if (player.tickCount % WolverineConfig.REGEN_INTERVAL_TICKS == 0 && pool > 0.0f && player.getHealth() < player.getMaxHealth()) {
-			float before = player.getHealth();
-			player.heal(Math.min(WolverineConfig.REGEN_HP, pool));
-			float healed = Math.max(0.0f, player.getHealth() - before);
-			pool = Math.max(0.0f, pool - healed);
-			WolverineHealSounds.onHealed(player, healed); // v0.17.3: throttled knitting crackle / burn sizzle
+		int wound = s.revamp.woundTicks();
+		if (player.tickCount % WolverineConfig.REGEN_INTERVAL_TICKS == 0 && pool > 0.0f) {
+			float price = healPrice(s);
+			if (player.getHealth() < player.getMaxHealth()) {
+				float before = player.getHealth();
+				player.heal(Math.min(healStep(s), pool / price));
+				float healed = Math.max(0.0f, player.getHealth() - before);
+				pool = Math.max(0.0f, pool - healed * price);
+				WolverineHealSounds.onHealed(player, healed); // v0.17.3: throttled knitting crackle / burn sizzle
+			}
+			if (wound > 0) {
+				wound = Math.max(0, wound - WolverineConfig.REGEN_INTERVAL_TICKS * (s.revamp.focusing() ? WolverineConfig.FOCUS_SPEED : 1));
+			}
 		}
 		if (player.tickCount % 10 == 0 && pool < WolverineConfig.HEAL_POOL_MAX
 				&& now - s.lastHurtAt >= WolverineConfig.HEAL_POOL_REGEN_DELAY_TICKS) {
 			pool = Math.min(WolverineConfig.HEAL_POOL_MAX, pool + WolverineConfig.HEAL_POOL_REGEN_PER_SECOND * 10 / 20.0f);
 		}
-		if (pool != s.healPool) {
+		if (pool != s.healPool || wound != s.revamp.woundTicks()) {
 			WolverineState c = s.copy();
 			c.healPool = pool;
+			c.revamp = c.revamp.wound(wound, s.revamp.woundSpot());
 			Wolverine.save(player, c);
+		}
+	}
+
+	/** Under a quarter of the pool: he heals at half speed. */
+	public static boolean lowPool(WolverineState s) {
+		return s.healPool < WolverineConfig.HEAL_POOL_MAX * WolverineConfig.LOW_POOL_FRACTION;
+	}
+
+	/** HP restored every {@code REGEN_INTERVAL_TICKS} right now. */
+	public static float healStep(WolverineState s) {
+		return WolverineConfig.REGEN_HP * (lowPool(s) ? WolverineConfig.LOW_POOL_HEAL_FACTOR : 1.0f)
+				* (s.revamp.focusing() ? WolverineConfig.FOCUS_SPEED : 1);
+	}
+
+	/** Healing Factor paid for each HP right now. */
+	public static float healPrice(WolverineState s) {
+		return (s.revamp.woundTicks() > 0 ? WolverineConfig.WOUND_COST_FACTOR : 1.0f) * (s.revamp.focusing() ? WolverineConfig.FOCUS_COST_FACTOR : 1.0f);
+	}
+
+	/** One hit took a quarter of his health or more: a wound opens (a bigger one over an old one starts its closing again). */
+	public static void openWound(ServerPlayer player) {
+		Wolverine.revamp(player, r -> r.wound(WolverineConfig.WOUND_TICKS, player.getRandom().nextInt(4)));
+		if (player.level() instanceof ServerLevel level) {
+			bloodBurst(level, player, 24, 10);
 		}
 	}
 
 	// ---------------- emergency heal ----------------
 
-	/** v0.15.18: whether a Death Surge could fire right now -- he needs {@code SURGE_HEAL_POOL_COST} Healing Factor. */
+	/** v0.18.2: what the next Death Surge costs: 80, plus 40 for each one since his skin was last whole. */
+	public static float surgeCost(WolverineState s) {
+		return WolverineConfig.SURGE_HEAL_POOL_COST + WolverineConfig.SURGE_COST_STEP * (s.skinRecovery < 1.0f ? s.revamp.surgeChain() : 0);
+	}
+
+	/** v0.15.18: whether a Death Surge could fire right now -- he needs {@link #surgeCost} Healing Factor. */
 	public static boolean surgeAffordable(WolverineState s) {
-		return s != null && s.hasPower && s.healPool >= WolverineConfig.SURGE_HEAL_POOL_COST;
+		return s != null && s.hasPower && s.healPool >= surgeCost(s);
 	}
 
 	/**
 	 * The Death Surge, fired by a lethal hit (see {@link WolverineDamage}). v0.15.18: no cooldown or one-use limit -- it fires on
-	 * every lethal hit, but each one drains {@code SURGE_HEAL_POOL_COST} Healing Factor, and with less than that in the pool it
+	 * every lethal hit, but each one drains {@link #surgeCost} Healing Factor, and with less than that in the pool it
 	 * does not fire (he dies). A surge during the recovery from the last one starts the raw-flesh state over.
 	 *
 	 * @return true if the resurrection started now
@@ -204,7 +243,8 @@ public final class WolverinePassives {
 			return false;
 		}
 		WolverineState c = s.copy();
-		c.healPool = Math.max(0.0f, s.healPool - WolverineConfig.SURGE_HEAL_POOL_COST);
+		c.healPool = Math.max(0.0f, s.healPool - surgeCost(s));
+		c.revamp = c.revamp.chain((s.skinRecovery < 1.0f ? s.revamp.surgeChain() : 0) + 1).wound(0, 0).focus(false);
 		c.emergencyHealUntil = 0L;
 		c.emergencyReadyAt = 0L;
 		c.fleshStartedAt = now;
@@ -256,9 +296,16 @@ public final class WolverinePassives {
 			bloodBurst(level, player, 14, 6); // keeps bleeding through the first part of the surge
 		}
 		float progress = s.skinRecovery;
-		if (player.getHealth() >= player.getMaxHealth()) {
+		// v0.18.2: growing skin costs 2 Healing Factor a second (free in creative); with the pool empty it waits for the refill, which runs alongside
+		boolean free = player.getAbilities().instabuild;
+		boolean focus = s.revamp.focusing();
+		int step = SKIN_STEP_TICKS * (focus ? WolverineConfig.FOCUS_SPEED : 1);
+		float price = free ? 0.0f : WolverineConfig.SKIN_POOL_PER_SECOND * step / 20.0f * (focus ? WolverineConfig.FOCUS_COST_FACTOR : 1.0f);
+		float pool = s.healPool;
+		if (player.getHealth() >= player.getMaxHealth() && pool >= price && !Wolverine.inChamber(player)) {
+			pool -= price;
 			// counted in whole ticks so 50% and 100% are hit exactly (no float drift)
-			int done = Math.round(Math.max(0.0f, progress) * WolverineConfig.SKIN_RECOVERY_TICKS) + SKIN_STEP_TICKS;
+			int done = Math.round(Math.max(0.0f, progress) * WolverineConfig.SKIN_RECOVERY_TICKS) + step;
 			progress = Math.min(1.0f, done / (float) WolverineConfig.SKIN_RECOVERY_TICKS);
 		}
 		if (progress < WolverineConfig.SURGE_DEBUFF_UNTIL) {
@@ -273,6 +320,10 @@ public final class WolverinePassives {
 		if (progress != s.skinRecovery) {
 			WolverineState c = s.copy();
 			c.skinRecovery = progress;
+			c.healPool = pool;
+			if (progress >= 1.0f) {
+				c.revamp = c.revamp.chain(0); // whole again: the next surge is back to its first price
+			}
 			Wolverine.save(player, c);
 		}
 	}
@@ -295,7 +346,7 @@ public final class WolverinePassives {
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, power);
 		set(player, Attributes.ATTACK_DAMAGE, ATTACK, WolverineConfig.MELEE_BONUS_DAMAGE,
 				AttributeModifier.Operation.ADD_VALUE, power);
-		set(player, Attributes.ATTACK_DAMAGE, CLAW_ATTACK, WolverineConfig.CLAW_MELEE_BONUS,
+		set(player, Attributes.ATTACK_DAMAGE, CLAW_ATTACK, Wolverine.adamantium(player) ? WolverineConfig.CLAW_MELEE_BONUS : WolverineConfig.BONE_CLAW_MELEE_BONUS,
 				AttributeModifier.Operation.ADD_VALUE, unarmedClaws);
 		set(player, Attributes.ATTACK_DAMAGE, RAGE_ATTACK, WolverineConfig.RAGE_DAMAGE_BONUS,
 				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, rage);

@@ -178,6 +178,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.blackpanther.item.BlackPantherItems.SOUP),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup2"));
+		// v0.18.2: Wolverine -- bone claws first, then the chamber
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.item.WolverineItems.BONE_CLAW_SERUM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.bone_claw_serum"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.item.WolverineItems.ADAMANTIUM_SERUM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.adamantium_chamber"));
 		// v0.17.5: the villain-hideout artifacts and the core
 		for (com.projecthero.mod.hideout.HideoutFaction f : com.projecthero.mod.hideout.HideoutFaction.values()) {
 			net.minecraft.world.item.Item artifact = switch (f) {

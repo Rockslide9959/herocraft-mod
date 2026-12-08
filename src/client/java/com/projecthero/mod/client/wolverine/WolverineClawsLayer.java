@@ -36,15 +36,16 @@ public class WolverineClawsLayer extends RenderLayer<AbstractClientPlayer, Playe
 		}
 		float ext = WolverineClawsModel.extension(player, partialTick);
 		boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+		boolean bone = !Wolverine.adamantium(player);
 		int color = Wolverine.raging(player) ? RAGE_TINT : SILVER;
-		VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(WolverineClawsModel.TEXTURE));
+		VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(bone ? WolverineClawsModel.BONE_TEXTURE : WolverineClawsModel.TEXTURE));
 		for (boolean right : new boolean[] {true, false}) {
 			boolean animating = WolverineClawPose.trailing(player, partialTick,
 					right ? net.minecraft.world.entity.HumanoidArm.RIGHT : net.minecraft.world.entity.HumanoidArm.LEFT);
 			pose.pushPose();
 			(right ? getParentModel().rightArm : getParentModel().leftArm).translateAndRotate(pose);
 			WolverineClawsModel.render(pose, buffer, packedLight, OverlayTexture.NO_OVERLAY, right, slim, ext,
-					WolverineClawsModel.WORLD_LENGTH, color);
+					WolverineClawsModel.WORLD_LENGTH, color, bone);
 			WolverineClawFx.recordWorld(player, right, animating, pose.last().pose(), slim, ext, WolverineClawsModel.WORLD_LENGTH);
 			pose.popPose();
 		}

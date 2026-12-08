@@ -421,6 +421,10 @@ public class ProjectHeroMod implements ModInitializer {
 
 		// (v0.17.7 user: Protocol Phoenix removed. v0.15.11: Iron Man armour drops on death like any other armour.)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+			// v0.18.2: nothing talks its way out of the Adamantium Chamber (the Symbiote included)
+			if (source.is(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ADAMANTIUM_POISONING)) {
+				return true;
+			}
 			if (entity instanceof net.minecraft.server.level.ServerPlayer sp) {
 				// Max Steel: dying while unsuited pops an emergency totem -- the suit slams on around
 				// the downed pilot (v0.6.17). Costs 150 T.U.R.B.O. Energy and 20 minutes of cooldown.
@@ -591,6 +595,7 @@ public class ProjectHeroMod implements ModInitializer {
 			com.projecthero.mod.punisher.Punisher.clearTransient(handler.getPlayer());
 			com.projecthero.mod.symbiote.Symbiote.clearTransient(handler.getPlayer());
 			com.projecthero.mod.greenlantern.GreenLantern.clearTransient(handler.getPlayer());
+			com.projecthero.mod.wolverine.chamber.AdamantiumChamber.onDisconnect(handler.getPlayer()); // v0.18.2: the run stays saved on him
 			com.projecthero.mod.wolverine.Wolverine.clearTransient(handler.getPlayer());
 			com.projecthero.mod.titanshifter.TitanShifter.clearTransient(handler.getPlayer());
 			com.projecthero.mod.allmight.AllMight.clearTransient(handler.getPlayer());

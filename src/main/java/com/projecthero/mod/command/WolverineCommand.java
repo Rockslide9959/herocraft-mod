@@ -1,8 +1,5 @@
 package com.projecthero.mod.command;
 
-import com.projecthero.mod.hero.ExperimentalPowers;
-import com.projecthero.mod.hero.Power;
-import com.projecthero.mod.hero.Powers;
 import com.projecthero.mod.wolverine.Wolverine;
 import com.projecthero.mod.wolverine.data.WolverineState;
 
@@ -17,8 +14,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Admin / testing commands for Wolverine: {@code /wolverine power grant|revoke [player] | claws deploy|retract
- * | status}. Op 2. Survival route: own Super Regeneration, craft an Adamantium Serum, use it.
+ * Admin / testing commands for Wolverine: {@code /wolverine power grant [player] [bone|adamantium] | power revoke [player] |
+ * tier bone|adamantium [player] | claws deploy|retract | status}. Op 2. A plain grant gives adamantium. Survival route: a Bone Claw Serum,
+ * then the Adamantium Chamber.
  */
 public final class WolverineCommand {
 	private WolverineCommand() {
@@ -29,13 +27,20 @@ public final class WolverineCommand {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("power")
 						.then(Commands.literal("grant")
-								.executes(c -> grant(c, self(c)))
+								.executes(c -> grant(c, self(c), true))
+								.then(Commands.literal("bone").executes(c -> grant(c, self(c), false)))
+								.then(Commands.literal("adamantium").executes(c -> grant(c, self(c), true)))
 								.then(Commands.argument("player", EntityArgument.player())
-										.executes(c -> grant(c, EntityArgument.getPlayer(c, "player")))))
+										.executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), true))
+										.then(Commands.literal("bone").executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), false)))
+										.then(Commands.literal("adamantium").executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), true)))))
 						.then(Commands.literal("revoke")
 								.executes(c -> revoke(c, self(c)))
 								.then(Commands.argument("player", EntityArgument.player())
 										.executes(c -> revoke(c, EntityArgument.getPlayer(c, "player"))))))
+				.then(Commands.literal("tier")
+						.then(tier("bone", false))
+						.then(tier("adamantium", true)))
 				.then(Commands.literal("claws")
 						.then(Commands.literal("deploy").executes(c -> {
 							Wolverine.setClaws(self(c), true);
@@ -48,26 +53,28 @@ public final class WolverineCommand {
 				.then(Commands.literal("status").executes(c -> status(c, self(c))));
 	}
 
-	/** Grant = give Super Regeneration if missing (the prerequisite), then ascend it -- same as {@code /hero grant}. */
-	public static int grant(CommandContext<CommandSourceStack> c, ServerPlayer target) {
+	private static LiteralArgumentBuilder<CommandSourceStack> tier(String name, boolean adamantium) {
+		return Commands.literal(name).executes(c -> setTier(c, self(c), adamantium))
+				.then(Commands.argument("player", EntityArgument.player()).executes(c -> setTier(c, EntityArgument.getPlayer(c, "player"), adamantium)));
+	}
+
+	private static int setTier(CommandContext<CommandSourceStack> c, ServerPlayer target, boolean adamantium) {
 		String name = target.getGameProfile().getName();
-		if (Wolverine.hasPower(target)) {
-			c.getSource().sendFailure(Component.literal(name + " is already Wolverine"));
+		if (!Wolverine.setTier(target, adamantium)) {
+			c.getSource().sendFailure(Component.literal(name + (Wolverine.hasPower(target) ? " already has those claws" : " is not Wolverine")));
 			return 0;
 		}
-		if (!Wolverine.hasSuperRegeneration(target)) {
-			Power sr = Powers.byKey(Wolverine.SUPER_REGENERATION_KEY);
-			if (sr == null || !ExperimentalPowers.grant(target, sr)) {
-				c.getSource().sendFailure(Component.literal(
-						"Could not give " + name + " the Super Regeneration prerequisite (mutation slots full?)"));
-				return 0;
-			}
-		}
-		if (!Wolverine.ascendFromSuperRegeneration(target)) {
-			c.getSource().sendFailure(Component.literal("Could not ascend " + name + " into Wolverine"));
+		c.getSource().sendSuccess(() -> Component.literal("Gave " + name + (adamantium ? " adamantium claws" : " bone claws")), true);
+		return 1;
+	}
+
+	public static int grant(CommandContext<CommandSourceStack> c, ServerPlayer target, boolean adamantium) {
+		String name = target.getGameProfile().getName();
+		if (!Wolverine.grant(target, adamantium)) {
+			c.getSource().sendFailure(Component.literal(name + (Wolverine.hasPower(target) ? " is already Wolverine" : " could not become Wolverine")));
 			return 0;
 		}
-		c.getSource().sendSuccess(() -> Component.literal("Ascended " + name + " into Wolverine"), true);
+		c.getSource().sendSuccess(() -> Component.literal("Made " + name + " Wolverine with " + (adamantium ? "adamantium" : "bone") + " claws"), true);
 		return 1;
 	}
 
@@ -80,9 +87,9 @@ public final class WolverineCommand {
 	private static int status(CommandContext<CommandSourceStack> c, ServerPlayer p) {
 		WolverineState s = Wolverine.state(p);
 		long now = p.level().getGameTime();
-		c.getSource().sendSuccess(() -> Component.literal("Wolverine=" + s.hasPower + " claws=" + s.clawsOut
+		c.getSource().sendSuccess(() -> Component.literal("Wolverine=" + s.hasPower + " tier=" + (s.adamantium() ? "adamantium" : "bone") + " claws=" + s.clawsOut
 				+ " rage=" + Math.max(0, (s.rageUntil - now) / 20) + "s healingFactor=" + (int) s.healPool
-				+ " surgeReady=" + com.projecthero.mod.wolverine.WolverinePassives.surgeAffordable(s)
+				+ " nextSurge=" + (int) com.projecthero.mod.wolverine.WolverinePassives.surgeCost(s) + " surgeReady=" + com.projecthero.mod.wolverine.WolverinePassives.surgeAffordable(s)
 				+ " skin=" + Math.round(s.skinRecovery * 100) + "%"), false);
 		return 1;
 	}

@@ -22,12 +22,13 @@ public final class WolverineClawsRenderer {
 			AbstractClientPlayer player, boolean rightArm, ModelPart arm) {
 		float ext = WolverineClawsModel.extension(player, 1.0f);
 		boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+		boolean bone = !Wolverine.adamantium(player);
 		int color = Wolverine.raging(player) ? WolverineClawsLayer.RAGE_TINT : WolverineClawsLayer.SILVER;
-		VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(WolverineClawsModel.TEXTURE));
+		VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(bone ? WolverineClawsModel.BONE_TEXTURE : WolverineClawsModel.TEXTURE));
 		pose.pushPose();
 		arm.translateAndRotate(pose);
 		WolverineClawsModel.render(pose, buffer, light, OverlayTexture.NO_OVERLAY, rightArm, slim, ext,
-				WolverineClawsModel.FIRST_PERSON_LENGTH, color);
+				WolverineClawsModel.FIRST_PERSON_LENGTH, color, bone);
 		org.joml.Matrix4f m = new org.joml.Matrix4f(pose.last().pose());
 		pose.popPose();
 		// the trail is drawn last: asking for its (additive) buffer closes the claws' one

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "projecthero:adamantium_chamber",
     "projecthero:power_battery",
     "projecthero:suit_crate",
     "projecthero:safe_deposit",

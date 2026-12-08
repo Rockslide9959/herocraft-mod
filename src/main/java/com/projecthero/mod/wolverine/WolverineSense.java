@@ -51,7 +51,7 @@ public final class WolverineSense {
 
 	/** N key: sniff the air. Highlights every living entity within range for {@link WolverineConfig#SNIFF_TICKS}. */
 	public static void sniff(ServerPlayer player) {
-		if (!Wolverine.hasPower(player)) {
+		if (!Wolverine.hasPower(player) || Wolverine.inChamber(player)) {
 			return;
 		}
 		if (!Wolverine.abilityReady(player, SNIFF_GUARD)) {
@@ -63,6 +63,7 @@ public final class WolverineSense {
 				player.getBoundingBox().inflate(r),
 				e -> e != player && e.isAlive() && !(e instanceof ArmorStand) && e.distanceToSqr(player) <= r * r);
 		List<Integer> ids = new ArrayList<>(found.size());
+		WolverineTrack.remember(player, found);
 		for (LivingEntity e : found) {
 			ids.add(e.getId());
 		}

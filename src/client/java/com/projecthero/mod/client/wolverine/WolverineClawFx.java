@@ -58,6 +58,7 @@ public final class WolverineClawFx {
 	private static final class Trail {
 		final ArrayDeque<Sample> samples = new ArrayDeque<>();
 		boolean rage;
+		boolean bone;
 	}
 
 	/** World-space trails (third person), keyed by entity id * 2 + (right arm ? 1 : 0). */
@@ -101,8 +102,9 @@ public final class WolverineClawFx {
 		return new Sample(now(), tips);
 	}
 
-	private static void push(Trail trail, Sample s, boolean rage) {
-		trail.rage = rage;
+	private static void push(Trail trail, Sample s, Player player) {
+		trail.rage = Wolverine.raging(player);
+		trail.bone = !Wolverine.adamantium(player);
 		trail.samples.addLast(s);
 		while (trail.samples.size() > MAX_SAMPLES) {
 			trail.samples.removeFirst();
@@ -118,7 +120,7 @@ public final class WolverineClawFx {
 		}
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		int key = player.getId() * 2 + (right ? 1 : 0);
-		push(WORLD.computeIfAbsent(key, k -> new Trail()), sample(armPose, right, slim, ext, length, cam), Wolverine.raging(player));
+		push(WORLD.computeIfAbsent(key, k -> new Trail()), sample(armPose, right, slim, ext, length, cam), player);
 	}
 
 	/** First person: sample and draw this hand's trail in the hand's camera space (the camera is the origin). */
@@ -127,7 +129,7 @@ public final class WolverineClawFx {
 		Trail trail = FIRST_PERSON[right ? 1 : 0];
 		HumanoidArm arm = right ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
 		if (WolverineClawPose.trailing(player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), arm)) {
-			push(trail, sample(armPose, right, slim, ext, WolverineClawsModel.FIRST_PERSON_LENGTH, null), Wolverine.raging(player));
+			push(trail, sample(armPose, right, slim, ext, WolverineClawsModel.FIRST_PERSON_LENGTH, null), player);
 		}
 		expire(trail, now());
 		if (trail.samples.size() < 2) {
@@ -172,10 +174,10 @@ public final class WolverineClawFx {
 		if (trail.samples.size() < 2) {
 			return;
 		}
-		int rgb = trail.rage ? 0xFF9C9C : 0xB4DCFF;
+		int rgb = trail.rage ? 0xFF9C9C : trail.bone ? 0xF0E2C0 : 0xB4DCFF;
 		Sample prev = null;
 		for (Sample s : trail.samples) {
-			if (prev != null) {
+			if (prev != null && s.time() - prev.time() < 2.0f) { // a longer gap is the next cut
 				float f0 = life(now - prev.time());
 				float f1 = life(now - s.time());
 				for (int i = 0; i < 3; i++) {
@@ -213,17 +215,15 @@ public final class WolverineClawFx {
 			}
 			WolverineClawPose.Move m = WolverineClawPose.current(p, 0.0f);
 			Float prev = LAST_T.get(p.getId());
-			float t = m.kind() == WolverineClawPose.Kind.NONE ? -1.0f : m.t();
+			float t = m.kind() == WolverineClawPose.Kind.NONE ? -1.0f : m.clipTime();
 			LAST_T.put(p.getId(), t);
-			if (m.kind() == WolverineClawPose.Kind.NONE || m.kind() == WolverineClawPose.Kind.CHARGE
-					|| m.kind() == WolverineClawPose.Kind.ROAR || m.kind() == WolverineClawPose.Kind.LEAP
-					|| m.kind() == WolverineClawPose.Kind.PLUNGE) {
-				continue;
-			}
-			float impact = WolverineClawPose.impactAt(m.kind());
 			// a fresh move restarts t near 0: treat anything that went backwards as "before the strike"
 			float before = prev == null || prev > t ? -1.0f : prev;
-			if (!(before < impact && t >= impact) || particles == ParticleStatus.MINIMAL
+			boolean strike = false;
+			for (float impact : WolverineClawPose.impacts(m.kind())) {
+				strike |= before < impact && t >= impact;
+			}
+			if (!strike || particles == ParticleStatus.MINIMAL
 					|| p.position().distanceToSqr(cam) > FX_RANGE * FX_RANGE) {
 				continue;
 			}
@@ -242,16 +242,17 @@ public final class WolverineClawFx {
 		Vec3 right = new Vec3(-flat.z, 0, flat.x);
 		Vec3 centre = p.getEyePosition().add(look.scale(1.25)).add(0, -0.35, 0);
 		int sparks = fewer ? 2 : 5;
-		boolean both = m.kind() == WolverineClawPose.Kind.CROSS || m.kind() == WolverineClawPose.Kind.THRUST
-				|| m.kind() == WolverineClawPose.Kind.WHIRL || m.kind() == WolverineClawPose.Kind.SLAM;
+		boolean both = m.both();
+		boolean bone = !Wolverine.adamantium(p);
+		boolean thrust = m.kind() == WolverineClawPose.Kind.THRUST || m.kind() == WolverineClawPose.Kind.IMPALE || m.kind() == WolverineClawPose.Kind.BARRAGE;
 		for (HumanoidArm arm : HumanoidArm.values()) {
 			if (!both && arm != m.arm()) {
 				continue;
 			}
 			// the strike ends across the body: the right claws finish on the left and vice versa
-			double side = (arm == HumanoidArm.RIGHT ? -0.35 : 0.35) * (m.kind() == WolverineClawPose.Kind.THRUST ? 0.3 : 1.0);
+			double side = (arm == HumanoidArm.RIGHT ? -0.35 : 0.35) * (thrust ? 0.3 : 1.0);
 			Vec3 at = centre.add(right.scale(side));
-			for (int i = 0; i < sparks; i++) {
+			for (int i = 0; i < sparks && !bone; i++) {
 				double vx = (level.random.nextDouble() - 0.5) * 0.3 + look.x * 0.1;
 				double vy = level.random.nextDouble() * 0.15;
 				double vz = (level.random.nextDouble() - 0.5) * 0.3 + look.z * 0.1;

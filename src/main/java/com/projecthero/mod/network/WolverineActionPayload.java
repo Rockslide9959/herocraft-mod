@@ -20,7 +20,13 @@ public record WolverineActionPayload(Action action) implements CustomPacketPaylo
 		/** v0.13.9: right-click pressed -- raise the claw guard (replaces the old off-hand claw strike). */
 		BLOCK_START,
 		/** Right-click released (or the guard became impossible) -- lower it. */
-		BLOCK_STOP
+		BLOCK_STOP,
+		/** v0.18.2: N held down -- start Focus. */
+		FOCUS_START,
+		/** N let go. */
+		FOCUS_STOP,
+		/** v0.18.2: Shift+N. */
+		SCENT_TRACK
 	}
 
 	public static final CustomPacketPayload.Type<WolverineActionPayload> TYPE =

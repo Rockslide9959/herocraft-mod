@@ -13,15 +13,16 @@ import net.minecraft.server.level.ServerPlayer;
  * power, so R/G/Z/X/C/V (Ability 1-6) keep their own meaning for everyone else:
  *
  * <pre>
- *   R (1)  Claw Slash          Shift+R  Rising Uppercut
- *   G (2)  Cross Slash         Shift+G  Whirlwind
+ *   R (1)  Claw Rush           Shift+R  Rising Uppercut
+ *   G (2)  Impale              Shift+G  Whirlwind
  *   X (3)  Claw Dash           Shift+X  Pounce
- *   Z (4)  Berserker Plunge    Shift+Z  Adamantium Execution (hold 5 s, release)
+ *   Z (4)  Berserker Barrage   Shift+Z  Adamantium Execution (hold 5 s, release; adamantium tier only)
  *   V (5)  Frenzy              Shift+V  Bleed Flurry
- *   C (6)  Berserker Rage      Shift+C  Feral Roar          N  Sniff
+ *   C (6)  Berserker Rage      Shift+C  Feral Roar
+ *   N      Sniff (tap) / Focus (hold)   Shift+N  Scent Track
  * </pre>
- * v0.16.1: Shift = sneaking when the key goes down (as for the Punisher); every Shift move has its own cooldown.
- * Berserker Plunge took over plain Z and the Adamantium Execution moved to Shift+Z.
+ * Shift = sneaking when the key goes down (as for the Punisher); every Shift move has its own cooldown. v0.18.2: Claw Rush, Impale and
+ * Berserker Barrage replaced Claw Slash, Cross Slash and Berserker Plunge, and N gained Focus and Scent Track.
  *
  * <p>H (the claw toggle) is not an ability slot -- see {@code WolverineActionPayload}.
  */
@@ -32,6 +33,9 @@ public final class WolverineAbilityManager {
 	public static void clearSessionState() {
 		WolverineScheduler.clearSessionState();
 		WolverineAbilities.clearSessionState();
+		WolverineFocus.clearSessionState();
+		WolverineTrack.clearSessionState();
+		com.projecthero.mod.wolverine.chamber.AdamantiumChamber.clearSessionState();
 	}
 
 	public static boolean hasContext(ServerPlayer player) {
@@ -43,15 +47,21 @@ public final class WolverineAbilityManager {
 	}
 
 	public static void handle(ServerPlayer player, AbilitySlot slot, boolean pressed) {
+		if (Wolverine.inChamber(player)) {
+			return; // v0.18.2: strapped down
+		}
+		if (pressed) {
+			WolverineFocus.stop(player);
+		}
 		boolean shift = player.isShiftKeyDown();
 		if (slot == AbilitySlot.SLOT_4) {
 			// Shift+Z: Adamantium Execution is hold-to-charge (press starts it, the release fires it -- a release always
-			// goes through, whatever Shift does meanwhile); plain Z: Berserker Plunge
+			// goes through, whatever Shift does meanwhile); plain Z: Berserker Barrage
 			if (pressed) {
 				if (shift) {
 					WolverineAbilities.beginExecutionCharge(player);
 				} else {
-					WolverineShiftAbilities.berserkerPlunge(player);
+					WolverineCombos.barrage(player);
 				}
 			} else {
 				WolverineAbilities.releaseExecutionCharge(player);
@@ -66,14 +76,14 @@ public final class WolverineAbilityManager {
 				if (shift) {
 					WolverineShiftAbilities.risingUppercut(player);
 				} else {
-					WolverineAbilities.clawSlash(player);
+					WolverineCombos.clawRush(player);
 				}
 			}
 			case SLOT_2 -> {
 				if (shift) {
 					WolverineShiftAbilities.whirlwind(player);
 				} else {
-					WolverineAbilities.crossSlash(player);
+					WolverineCombos.impale(player);
 				}
 			}
 			case SLOT_3 -> {
@@ -107,7 +117,9 @@ public final class WolverineAbilityManager {
 		if (!Wolverine.hasPower(player)) {
 			return;
 		}
+		com.projecthero.mod.wolverine.chamber.AdamantiumChamber.tickPlayer(player);
 		WolverineSense.tick(player);
+		WolverineTrack.tick(player);
 		WolverineBlock.tick(player);
 		WolverinePassives.tick(player);
 		WolverineScheduler.tick(player);
@@ -117,10 +129,10 @@ public final class WolverineAbilityManager {
 	/** Cooldown-map id for a slot -- the HUD reads it client-side from the synced state. */
 	public static String abilityIdOf(AbilitySlot slot) {
 		return switch (slot) {
-			case SLOT_1 -> WolverineAbilities.SLASH;
-			case SLOT_2 -> WolverineAbilities.CROSS;
+			case SLOT_1 -> WolverineAbilities.RUSH;
+			case SLOT_2 -> WolverineAbilities.IMPALE;
 			case SLOT_3 -> WolverineAbilities.DASH;
-			case SLOT_4 -> WolverineShiftAbilities.PLUNGE;
+			case SLOT_4 -> WolverineAbilities.BARRAGE;
 			case SLOT_5 -> WolverineAbilities.FRENZY;
 			case SLOT_6, SLOT_7, SLOT_8 -> WolverineAbilities.RAGE; // H / N are mutation-only (v0.13.22); never routed here
 		};
@@ -129,10 +141,10 @@ public final class WolverineAbilityManager {
 	/** Max cooldown of a slot, for the HUD's cooldown fill. */
 	public static int maxCooldown(AbilitySlot slot) {
 		return switch (slot) {
-			case SLOT_1 -> WolverineConfig.SLASH_COOLDOWN;
-			case SLOT_2 -> WolverineConfig.CROSS_COOLDOWN;
+			case SLOT_1 -> WolverineConfig.RUSH_COOLDOWN;
+			case SLOT_2 -> WolverineConfig.IMPALE_COOLDOWN;
 			case SLOT_3 -> WolverineConfig.DASH_COOLDOWN;
-			case SLOT_4 -> WolverineConfig.PLUNGE_COOLDOWN;
+			case SLOT_4 -> WolverineConfig.BARRAGE_COOLDOWN;
 			case SLOT_5 -> WolverineConfig.FRENZY_COOLDOWN;
 			case SLOT_6, SLOT_7, SLOT_8 -> 0; // H / N are mutation-only (v0.13.22); never routed here // the rage bar gates it, not a cooldown
 		};

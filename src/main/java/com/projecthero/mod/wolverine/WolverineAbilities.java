@@ -33,8 +33,9 @@ import net.minecraft.world.phys.Vec3;
  * need them. Multi-hit moves queue their later hits on {@link WolverineScheduler}.
  */
 public final class WolverineAbilities {
-	public static final String SLASH = "claw_slash";
-	public static final String CROSS = "cross_slash";
+	public static final String RUSH = "claw_rush";
+	public static final String IMPALE = "impale";
+	public static final String BARRAGE = "berserker_barrage";
 	public static final String DASH = "claw_dash";
 	public static final String RAGE = "berserker_rage";
 	public static final String FRENZY = "frenzy";
@@ -47,12 +48,16 @@ public final class WolverineAbilities {
 	/** Players whose next claw swing uses the off (left) hand -- claw moves alternate hands (v0.12.13). */
 	private static final Set<UUID> LEFT_NEXT = ConcurrentHashMap.newKeySet();
 
+	/** v0.18.2: the new combos own his arms until they are done: player -> game time another claw move may start. */
+	private static final Map<UUID, Long> LOCKED_UNTIL = new ConcurrentHashMap<>();
+
 	private WolverineAbilities() {
 	}
 
 	public static void clearSessionState() {
 		DASH_HITS.clear();
 		DASH_GRAB.clear();
+		LOCKED_UNTIL.clear();
 		LEFT_NEXT.clear();
 	}
 
@@ -62,6 +67,9 @@ public final class WolverineAbilities {
 	static boolean prepare(ServerPlayer player, String id, String nameKey, boolean needsClaws) {
 		if (!Wolverine.hasPower(player)) {
 			return false;
+		}
+		if (needsClaws && locked(player)) {
+			return false; // mid-combo: the press is simply dropped, nothing is spent
 		}
 		if (!Wolverine.abilityReady(player, id)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.wolverine.cooldown",
@@ -76,8 +84,23 @@ public final class WolverineAbilities {
 		return true;
 	}
 
-	/** Berserker Rage adds 50% to every claw hit. */
+	static boolean locked(ServerPlayer player) {
+		return player.level().getGameTime() < LOCKED_UNTIL.getOrDefault(player.getUUID(), 0L);
+	}
+
+	static void lock(ServerPlayer player, int ticks) {
+		LOCKED_UNTIL.put(player.getUUID(), player.level().getGameTime() + ticks);
+	}
+
+	static void unlock(UUID player) {
+		LOCKED_UNTIL.remove(player);
+	}
+
+	/** Berserker Rage adds 50% to every claw hit; v0.18.2: bone claws deal 80%. */
 	static float scaled(ServerPlayer player, float base) {
+		if (!Wolverine.adamantium(player)) {
+			base *= WolverineConfig.BONE_DAMAGE_FACTOR;
+		}
 		return Wolverine.raging(player) ? base * (1.0f + (float) WolverineConfig.RAGE_DAMAGE_BONUS) : base;
 	}
 
@@ -135,7 +158,9 @@ public final class WolverineAbilities {
 			level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 8, 0.25, 0.3, 0.25, 0.15);
 			level.sendParticles(ParticleTypes.ENCHANTED_HIT, at.x, at.y, at.z, 6, 0.25, 0.3, 0.25, 0.1);
 			// v0.16.1: adamantium sparks where the claws bite (a few, not a shower -- Frenzy lands five of these)
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 4, 0.2, 0.25, 0.2, 0.2);
+			if (Wolverine.adamantium(player)) {
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 4, 0.2, 0.25, 0.2, 0.2);
+			}
 		}
 		return true;
 	}
@@ -149,7 +174,7 @@ public final class WolverineAbilities {
 		Vec3 p = player.getEyePosition().add(look.scale(reach)).add(right.scale(sideways)).add(0, -0.25, 0);
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 1, 0, 0, 0, 0);
 		AbilityHelpers.sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, pitch);
-		AbilityHelpers.sound(player, SoundEvents.CHAIN_HIT, 0.5f, pitch + 0.4f);
+		AbilityHelpers.sound(player, Wolverine.adamantium(player) ? SoundEvents.CHAIN_HIT : SoundEvents.BONE_BLOCK_HIT, 0.5f, pitch + 0.4f);
 	}
 
 	static void swing(ServerPlayer player, int slot) {
@@ -161,42 +186,6 @@ public final class WolverineAbilities {
 		player.swing(left && player.getOffhandItem().isEmpty() ? net.minecraft.world.InteractionHand.OFF_HAND
 				: net.minecraft.world.InteractionHand.MAIN_HAND, true);
 		Wolverine.markAction(player, slot);
-	}
-
-	// ---------------- 1: Claw Slash (R) ----------------
-
-	public static void clawSlash(ServerPlayer player) {
-		if (!prepare(player, SLASH, "projecthero.wolverine.ability.claw_slash", true)) {
-			return;
-		}
-		Wolverine.triggerCooldown(player, SLASH, WolverineConfig.SLASH_COOLDOWN);
-		swing(player, 1);
-		slashFx(player, 1.6, 0.0, 1.0f);
-		for (LivingEntity target : inBox(player, WolverineConfig.SLASH_RANGE, WolverineConfig.STRIKE_WIDTH)) {
-			strike(player, target, WolverineConfig.SLASH_DAMAGE, 0.6);
-		}
-	}
-
-	// ---------------- 2: Cross Slash (G) ----------------
-
-	public static void crossSlash(ServerPlayer player) {
-		if (!prepare(player, CROSS, "projecthero.wolverine.ability.cross_slash", true)) {
-			return;
-		}
-		Wolverine.triggerCooldown(player, CROSS, WolverineConfig.CROSS_COOLDOWN);
-		swing(player, 2);
-		crossHit(player, 0.6, 0.9f);
-		WolverineScheduler.schedule(player, WolverineConfig.CROSS_GAP_TICKS, () -> {
-			swing(player, 2);
-			crossHit(player, -0.6, 1.25f);
-		});
-	}
-
-	private static void crossHit(ServerPlayer player, double side, float pitch) {
-		slashFx(player, 1.5, side, pitch);
-		for (LivingEntity target : inBox(player, WolverineConfig.CROSS_RANGE, WolverineConfig.STRIKE_WIDTH)) {
-			strike(player, target, WolverineConfig.CROSS_DAMAGE_EACH, 0.35);
-		}
 	}
 
 	// ---------------- 3: Claw Dash (X) ----------------
@@ -365,7 +354,7 @@ public final class WolverineAbilities {
 				.withStyle(ChatFormatting.RED), true);
 	}
 
-	// ---------------- 5: Frenzy (C) ----------------
+	// ---------------- 5: Frenzy (V) ----------------
 
 	public static void frenzy(ServerPlayer player) {
 		if (!Wolverine.hasPower(player)) {
@@ -428,7 +417,7 @@ public final class WolverineAbilities {
 		}
 	}
 
-	// ---------------- 4: Adamantium Execution (Z) ----------------
+	// ---------------- Shift+Z: Adamantium Execution (adamantium tier only) ----------------
 
 	/** Z pressed: start charging. Nothing happens until the key is released after a full charge. */
 	public static void beginExecutionCharge(ServerPlayer player) {
@@ -436,6 +425,11 @@ public final class WolverineAbilities {
 			return;
 		}
 		WolverineState s = Wolverine.state(player);
+		if (!s.adamantium()) {
+			player.displayClientMessage(Component.translatable("message.projecthero.wolverine.needs_adamantium",
+					Component.translatable("projecthero.wolverine.ability.adamantium_execution")).withStyle(ChatFormatting.GRAY), true);
+			return;
+		}
 		if (s.chargeStartedAt != 0L || WolverineScheduler.hasPending(player)) {
 			return;
 		}
@@ -451,7 +445,7 @@ public final class WolverineAbilities {
 	/** Z released: fire the execution if the charge was complete, otherwise just drop it. */
 	public static void releaseExecutionCharge(ServerPlayer player) {
 		WolverineState s = Wolverine.state(player);
-		if (!s.hasPower || s.chargeStartedAt == 0L) {
+		if (!s.hasPower || s.chargeStartedAt == 0L || !s.adamantium()) {
 			return;
 		}
 		long held = player.level().getGameTime() - s.chargeStartedAt;

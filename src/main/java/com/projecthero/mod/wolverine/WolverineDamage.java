@@ -9,7 +9,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * Wolverine's incoming-damage rules: 35% less physical damage (a further 20% during Rage, multiplied
+ * Wolverine's incoming-damage rules: 35% less physical damage (20% at the bone tier) (a further 20% during Rage, multiplied
  * -- 0.65 x 0.80, never additive-to-zero), 75% less fall damage, a further 30% off anything shield-
  * blockable while he holds the right-click claw guard (v0.13.9), and the emergency-heal triggers.
  * Fabric's {@code ALLOW_DAMAGE} is a boolean veto, so this uses the same cancel-and-re-apply-smaller
@@ -38,9 +38,16 @@ public final class WolverineDamage {
 				Wolverine.markHurt(p);
 				WolverineHealSounds.onHurt(p, source, dealtAmount); // v0.17.3: burns / big wounds sizzle as they close
 				Wolverine.addRage(p, WolverineConfig.RAGE_PER_HIT);
+				WolverineFocus.stop(p); // v0.18.2: being hit breaks Focus
+				// v0.18.2: one hit of a quarter of his health tears a wound open (not the hit a Death Surge just answered: that is all raw flesh)
+				if (dealtAmount >= p.getMaxHealth() * WolverineConfig.WOUND_FRACTION && p.isAlive()
+						&& Wolverine.state(p).fleshStartedAt != p.level().getGameTime()) {
+					WolverinePassives.openWound(p);
+				}
 			}
 			if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Wolverine.hasPower(attacker)) {
 				Wolverine.markCombat(attacker);
+				WolverineFocus.stop(attacker);
 				Wolverine.addRage(attacker, WolverineConfig.RAGE_PER_HIT);
 			}
 		});
@@ -49,7 +56,7 @@ public final class WolverineDamage {
 
 	/**
 	 * The Death Surge: a lethal hit is survived at 30% health. v0.15.18: every lethal hit, no cooldown -- but each surge costs
-	 * {@code SURGE_HEAL_POOL_COST} Healing Factor, and with less than that left he dies normally. Public for the gametests.
+	 * Healing Factor ({@link WolverinePassives#surgeCost}), and with less than that left he dies normally. Public for the gametests.
 	 *
 	 * @return true to let him die
 	 */
@@ -57,7 +64,8 @@ public final class WolverineDamage {
 		if (!(entity instanceof ServerPlayer p) || !Wolverine.hasPower(p)) {
 			return true;
 		}
-		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
+		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)
+				|| source.is(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ADAMANTIUM_POISONING)) {
 			return true; // /kill and the void still kill
 		}
 		if (WolverinePassives.tryEmergency(p)) {
@@ -70,11 +78,11 @@ public final class WolverineDamage {
 	/**
 	 * v0.12.43: a fall that would kill him leaves him at half a heart instead. The Healing Factor pool takes the damage (at most
 	 * {@code FALL_SURVIVE_MAX_ABSORB}; anything beyond that is simply not taken), his legs turn to raw flesh and he is slowed.
-	 * Needs some pool left -- with the healing factor spent, a lethal fall still kills.
+	 * v0.18.2: the pool must cover it -- otherwise it is a lethal hit like any other (a Death Surge, if he can pay for one).
 	 */
 	public static boolean survivedLethalFall(ServerPlayer player, float damage) {
 		var s = Wolverine.state(player);
-		if (damage < player.getHealth() + player.getAbsorptionAmount() || s.healPool <= 0.0f) {
+		if (damage < player.getHealth() + player.getAbsorptionAmount() || s.healPool < Math.min(damage, WolverineConfig.FALL_SURVIVE_MAX_ABSORB)) {
 			return false;
 		}
 		long now = player.level().getGameTime();
@@ -106,6 +114,9 @@ public final class WolverineDamage {
 				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}
+		if (Wolverine.inChamber(player)) {
+			return false; // v0.18.2: sealed in the Adamantium Chamber, only the chamber itself can kill him
+		}
 		if (Wolverine.invulnerable(player)) {
 			return false; // the resurrection window: nothing can hurt him (the void and /kill excepted above)
 		}
@@ -118,7 +129,7 @@ public final class WolverineDamage {
 		if (source.is(DamageTypes.FALL)) {
 			factor *= 1.0f - WolverineConfig.FALL_REDUCTION;
 		} else if (!source.is(DamageTypeTags.IS_FIRE) && !source.is(DamageTypeTags.BYPASSES_ARMOR)) {
-			factor *= 1.0f - WolverineConfig.DAMAGE_REDUCTION;
+			factor *= 1.0f - (Wolverine.adamantium(player) ? WolverineConfig.DAMAGE_REDUCTION : WolverineConfig.BONE_DAMAGE_REDUCTION);
 			if (Wolverine.raging(player)) {
 				factor *= 1.0f - WolverineConfig.RAGE_DAMAGE_REDUCTION;
 			}

@@ -147,11 +147,11 @@ Find a **Fallen Lantern Site**, pass the **Will Trial** and answer the ring's qu
 - The ring never recharges on its own: recite the Oath at your **Power Battery** to refill it.
 
 ### 🐺 Wolverine
-The ascension of **Super Regeneration**: drink an **Adamantium Serum**.
+Use a **Bone Claw Serum** for claws of bone, then step into the **Adamantium Chamber** and survive it to turn them to metal.
 - A **Healing Factor** pool that knits you back together, a **Death Surge** that refuses to let you die, and a body that
   shrugs off poison, knockback and falls.
-- **Adamantium claws** (**H**): Claw Slash, Cross Slash, a dragging Claw Dash, **Berserker Rage**, Frenzy and the charged
-  **Adamantium Execution**. Right-click to guard with crossed claws.
+- **Adamantium claws** (**H**): Claw Rush, Impale, a dragging Claw Dash, Berserker Barrage, Frenzy, **Berserker Rage** and the
+  charged **Adamantium Execution**. Hold **N** to Focus and heal faster, **Shift+N** to follow a scent. Right-click to guard with crossed claws.
 - Enemies glow for you alone, and your own model shows raw flesh and bone when you take too much.
 
 ### 🗿 Titan Shifter

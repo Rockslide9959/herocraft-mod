@@ -35,6 +35,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(MaxSteelActionPayload.TYPE, MaxSteelActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(MaxSteelModePayload.TYPE, MaxSteelModePayload.CODEC); // v0.17.7 Max Steel mode wheel
 		PayloadTypeRegistry.playC2S().register(WolverineActionPayload.TYPE, WolverineActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(WolverineTrackPayload.TYPE, WolverineTrackPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(TitanShiftPayload.TYPE, TitanShiftPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(AllMightActionPayload.TYPE, AllMightActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(MoonKnightActionPayload.TYPE, MoonKnightActionPayload.CODEC);
@@ -384,6 +385,12 @@ public final class ModNetworking {
 				com.projecthero.mod.wolverine.WolverineSense.sniff(context.player());
 			} else if (payload.action() == WolverineActionPayload.Action.TOGGLE_CLAWS) {
 				com.projecthero.mod.wolverine.Wolverine.toggleClaws(context.player());
+			} else if (payload.action() == WolverineActionPayload.Action.FOCUS_START) {
+				com.projecthero.mod.wolverine.WolverineFocus.start(context.player());
+			} else if (payload.action() == WolverineActionPayload.Action.FOCUS_STOP) {
+				com.projecthero.mod.wolverine.WolverineFocus.stop(context.player());
+			} else if (payload.action() == WolverineActionPayload.Action.SCENT_TRACK) {
+				com.projecthero.mod.wolverine.WolverineTrack.start(context.player());
 			}
 		});
 
