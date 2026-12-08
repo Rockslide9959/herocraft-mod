@@ -45,5 +45,16 @@
   },
   "spider_sense": {
     "spider_sense.layer1": 0
+  },
+  "wolverine_sniff": {
+    "wolverine_sniff.layer1": 0
+  },
+  "wolverine_heal_crackle": {
+    "wolverine_heal_crackle.layer1": 0
+  },
+  "wolverine_heal_surge": {
+    "wolverine_heal_surge.layer1": 0,
+    "wolverine_heal_surge.layer2": 9,
+    "wolverine_heal_surge.layer3": 20
   }
 }
