@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *   R (1)  Wrist Guns (hold)       Shift+R  Micro-Missile Volley
  *   G (2)  Wing Slash              Shift+G  Wing Shield (hold; release = bash)
- *   X (3)  Afterburner (tap) / jet burn (hold)   Shift+X  Barrel Roll
+ *   X (3)  Afterburner                            Shift+X  Barrel Roll
  *   Z (4)  Redwing Strike          Shift+Z  Redwing Bombing Run
  *   V (5)  Tactical Goggles        Shift+V  Lift &amp; Carry
  *   C (6)  Dive Bomb               Shift+C  Talon Drop
@@ -58,7 +58,7 @@ public final class FalconAbilities {
 	public static final String CARRY = "lift_and_carry";
 	public static final String DIVE = "dive_bomb";
 	public static final String TALON = "talon_drop";
-	/** Not a key: the flight itself and the jet burn (X held), for the guide. */
+	/** Not a key: the flight itself, for the guide. */
 	public static final String FLIGHT = "flight";
 
 	private static final class Guns {

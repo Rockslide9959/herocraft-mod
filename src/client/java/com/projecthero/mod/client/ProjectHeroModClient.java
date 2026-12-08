@@ -178,6 +178,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.doctorfate.DoctorFateClient.initialize(); // v0.17.3: Doctor Fate -- HUD, suit, Avatar, bargains, possession
 		com.projecthero.mod.client.sentry.SentryClient.initialize(); // v0.17.5: Sentry & the Void -- suit, HUD, beam, takeover view, Shame Rooms
 		com.projecthero.mod.client.vision.VisionClient.initialize(); // v0.17.3: Vision -- suit, hologram, cape, HUD, beams
+		com.projecthero.mod.client.mutant.MutantAwakeningClient.initialize(); // v0.18.2: the X-Gene awakening scene
 		com.projecthero.mod.client.gambit.GambitClient.initialize(); // v0.18.2: Gambit -- suit, cards, staff, HUD
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air

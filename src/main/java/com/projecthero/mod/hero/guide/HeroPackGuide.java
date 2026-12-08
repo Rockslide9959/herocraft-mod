@@ -330,9 +330,9 @@ public final class HeroPackGuide {
 		return chapters().get(gambitChapterIndex());
 	}
 
-	/** v0.18.2: Gambit's chapter (right after the Stands). */
+	/** v0.18.2: Gambit's chapter (right after the X-Gene). */
 	public static int gambitChapterIndex() {
-		return dinoChargeChapterIndex() + 1 + STANDS.size();
+		return xGeneChapterIndex() + 1;
 	}
 
 	private static Chapter buildGambitChapter() {
@@ -505,6 +505,22 @@ public final class HeroPackGuide {
 	/** The four Stand chapters, right after Dino Charge. */
 	public static int standChapterIndex(com.projecthero.mod.stand.StandType type) {
 		return dinoChargeChapterIndex() + 1 + Math.max(0, STANDS.indexOf(type));
+	}
+
+	/** v0.18.2: the X-Gene's chapter, right after the Stands. */
+	public static int xGeneChapterIndex() {
+		return dinoChargeChapterIndex() + 1 + STANDS.size();
+	}
+
+	private static Chapter xGeneChapter() {
+		return chapter("projecthero.guide.x_gene", lines -> {
+			para(lines, "projecthero.guide.x_gene.body");
+			for (String section : List.of("dormant", "awakened", "pool", "sentinels")) {
+				blank(lines);
+				head(lines, "projecthero.guide.x_gene." + section);
+				para(lines, "projecthero.guide.x_gene." + section + ".body");
+			}
+		});
 	}
 
 	public static Chapter symbioteChapter() {
@@ -1561,7 +1577,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.squads.menu.body");
 		}));
 
-		// Wolverine (v0.12.1; v0.18.2 revamp: Bone Claw Serum, then the Adamantium Chamber) -- Hero Tier. Appended after Squads so the
+		// Wolverine (v0.12.1; v0.18.2 revamp: the X-Gene, then the Adamantium Chamber) -- Hero Tier. Appended after Squads so the
 		// fixed framing-chapter indices above stay put; the index links it under Heroes.
 		out.add(chapter("projecthero.guide.wolverine", lines -> {
 			lines.add(Component.translatable("projecthero.guide.wolverine.tier").withStyle(ChatFormatting.GOLD));
@@ -2745,7 +2761,9 @@ public final class HeroPackGuide {
 		for (com.projecthero.mod.stand.StandType st : STANDS) {
 			out.add(standOwnChapter(st));
 		}
-		// v0.18.2: Gambit (gambitChapterIndex), after the Stands so no index moves; filed under Marvel
+		// v0.18.2: the X-Gene (xGeneChapterIndex), after the Stands so no index moves; filed under Mutants. Mutant powers go after it.
+		out.add(xGeneChapter());
+		// v0.18.2: Gambit (gambitChapterIndex), right after the X-Gene; filed under Mutants
 		out.add(buildGambitChapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
@@ -2765,6 +2783,8 @@ public final class HeroPackGuide {
 		/** v0.17.7 (user: "in the guidebook at a rebalance section"): the Rebalance chapter, second on the home page (was Power Tiers). */
 		REBALANCE("rebalance", 0xFF5FD068, "minecraft:anvil"),
 		MARVEL("marvel", 0xFFE23A3A, "projecthero:iron_man_mark_3_helmet", "projecthero:vibranium_shield"),
+		/** v0.18.2 (user: "call the powers mutants"): the X-Gene, Rogue, Gambit and Wolverine. */
+		MUTANTS("mutants", 0xFFFFC43A, "projecthero:awakened_x_gene"),
 		DC("dc", 0xFF3A8CFF, "projecthero:power_ring", "projecthero:kryptonian_crystal"),
 		QUIRKS("quirks", 0xFF4FD08A, "projecthero:quirk_serum_random", "projecthero:one_for_all_vestige"),
 		MIRACULOUS("miraculous", 0xFFFF5A8C, "projecthero:miraculous_box", "projecthero:ladybug_earrings"),
@@ -2796,14 +2816,14 @@ public final class HeroPackGuide {
 
 		/** v0.17.7: whether this category files powers (the Rebalance chapter and the Balanced pill cover its list). */
 		public boolean holdsPowers() {
-			return this == MARVEL || this == DC || this == QUIRKS || this == MIRACULOUS || this == OTHER;
+			return this == MARVEL || this == MUTANTS || this == DC || this == QUIRKS || this == MIRACULOUS || this == OTHER;
 		}
 	}
 
 	/** v0.17.7 remake: the home page's shelves, top to bottom. */
 	public static final Category[][] HOME_SHELVES = {
 			{ Category.GETTING_STARTED, Category.REBALANCE },
-			{ Category.MARVEL, Category.DC, Category.QUIRKS, Category.MIRACULOUS, Category.OTHER },
+			{ Category.MARVEL, Category.MUTANTS, Category.DC, Category.QUIRKS, Category.MIRACULOUS, Category.OTHER },
 			{ Category.GEAR, Category.WORLD, Category.EVENTS, Category.SYSTEMS } };
 
 	/** v0.17.7: the lang key of each home shelf's label. */
@@ -2884,6 +2904,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == xGeneChapterIndex()) {
+			return "projecthero:awakened_x_gene"; // v0.18.2
 		}
 		if (chapterIndex == spaceChapterIndex()) {
 			return "projecthero:space_helmet"; // v0.17.7
@@ -3035,13 +3058,17 @@ public final class HeroPackGuide {
 		// v0.17.7 (user: "in the guidebook at a rebalance section"): its own category, second on the home page
 		link(map.get(Category.REBALANCE), "projecthero.guide.rebalance", rebalanceChapterIndex());
 
+		List<IndexEntry> mutants = map.get(Category.MUTANTS); // v0.18.2
+		link(mutants, "projecthero.guide.x_gene", xGeneChapterIndex());
+		link(mutants, "projecthero.guide.gambit", gambitChapterIndex());
+		link(mutants, "projecthero.guide.wolverine", CH_WOLVERINE);
+
 		List<IndexEntry> marvel = map.get(Category.MARVEL);
 		link(marvel, "projecthero.guide.thor", CH_THOR);
 		link(marvel, "projecthero.guide.iron_man", CH_IRON_MAN);
 		link(marvel, "projecthero.guide.spider_man", CH_SPIDER_MAN);
 		link(marvel, "projecthero.guide.hulk", CH_HULK);
 		link(marvel, "projecthero.guide.super_soldier", CH_SUPER_SOLDIER);
-		link(marvel, "projecthero.guide.wolverine", CH_WOLVERINE);
 		link(marvel, "projecthero.guide.punisher", CH_PUNISHER);
 		link(marvel, "projecthero.guide.symbiote", CH_SYMBIOTE);
 		link(marvel, "projecthero.guide.moon_knight", CH_MOON_KNIGHT);
@@ -3052,7 +3079,6 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
 		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2
-		link(marvel, "projecthero.guide.gambit", gambitChapterIndex()); // v0.18.2
 		link(marvel, "projecthero.guide.silver_surfer", CH_SILVER_SURFER); // v0.17.1
 
 		List<IndexEntry> dc = map.get(Category.DC);
@@ -3438,7 +3464,8 @@ public final class HeroPackGuide {
 			}
 			for (IndexEntry e : map.get(c)) {
 				int ch = e.chapterIndex();
-				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL) {
+				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL
+						|| ch == xGeneChapterIndex()) {
 					continue;
 				}
 				out.putIfAbsent(ch, c);

@@ -17,7 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The single server-side API for the Wolverine Hero-Tier power (v0.12.1). v0.18.2: it starts with the <b>Bone Claw Serum</b> (bone
+ * The single server-side API for the Wolverine Hero-Tier power (v0.12.1). v0.18.2: it starts with the <b>X-Gene</b> (bone
  * claws, {@link #grant}) and the Adamantium Chamber turns the bones to metal ({@link WolverineRuns#bond}). Nothing else pokes
  * {@link WolverineState} directly; every mutator re-saves via {@link ServerPlayer#setAttached}.
  *

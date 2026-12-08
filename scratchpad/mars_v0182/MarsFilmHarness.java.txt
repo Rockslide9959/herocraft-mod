@@ -198,6 +198,8 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
 			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
 			p.serverLevel().setDayTime(4500);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			com.projecthero.mod.calling.SpawnCallings.refuse(p);
 			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
 			ServerLevel mars = p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.MARS);
 			spot = com.projecthero.mod.space.mars.surface.MarsSurface.duneSpot(mars, BlockPos.ZERO);
@@ -275,8 +277,15 @@ public final class MarsFilmHarness implements ClientModInitializer {
 		server(p -> {
 			bait.stopRiding();
 			p.stopRiding();
+			bait.teleportTo(p.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
 		});
 		ticks(10);
+		for (int i = 0; i < 4; i++) {
+			double a = Math.toRadians(r[0].getYRot() + i * 90);
+			server(p -> look(p, r[0].position().add(-Math.sin(a) * 8, 3.5, Math.cos(a) * 8), r[0].position().add(0, 0.5, 0)));
+			ticks(12);
+			shot("rover_parked_" + i);
+		}
 	}
 
 	private static void hire() {
@@ -305,7 +314,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			bait.setNoGravity(up > 0);
 			bait.setDeltaMovement(Vec3.ZERO);
 			bait.teleportTo(p.serverLevel(), spot.getX() + 0.5, spot.getY() + up, spot.getZ() + 0.5, 0, 0);
-			look(p, spot.getCenter().add(30, 17, 30), spot.getCenter().add(0, 5 + up * 0.4, 0));
+			look(p, spot.getCenter().add(21, 11, 21), spot.getCenter().add(0, 6 + up * 0.4, 0));
 		});
 	}
 
@@ -323,7 +332,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 		});
 		ticks(30);
 		shot("thumper");
-		server(p -> look(p, spot.getCenter().add(26, 14, 26), spot.getCenter().add(0, 3, 0)));
+		server(p -> look(p, spot.getCenter().add(17, 8, 17), spot.getCenter().add(0, 4, 0)));
 		film("worm_hunt");
 		int end = ticks + 620;
 		boolean[] up = new boolean[1];
@@ -382,6 +391,9 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		});
 		server(p -> {
+			if (bait != null) {
+				bait.teleportTo(p.serverLevel(), spot.getX() - 9.5, spot.getY() + 12, spot.getZ() - 9.5, 0, 0);
+			}
 			p.getAbilities().flying = false;
 			p.onUpdateAbilities();
 			p.connection.teleport(spot.getX() + 0.5, spot.getY() + 1, spot.getZ() + 0.5, 0, 15);

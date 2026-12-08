@@ -113,10 +113,14 @@ public final class MarsGround {
 			double f = map.old().fresh(x, z);
 			col.fresh = f;
 			col.olympus *= f;
+			if (f > 0 && f < 1) {
+				// a ragged edge towards the old chunks, not one along their straight sides
+				f = Math.max(0, Math.min(1, f + 2.4 * f * (1 - f) * fbm(b, x / 44.0, z / 44.0, 3)));
+			}
 			col.crystal *= f * (1 - col.olympus) * (1 - col.calm);
 			col.duneSea *= f * (1 - col.olympus) * (1 - col.crystal) * (1 - col.calm);
-			col.calm *= f;
-			col.plateau *= f;
+			col.calm *= col.fresh;
+			col.plateau *= col.fresh;
 		} else if (!map.old().isEmpty()) {
 			col.fresh = map.old().fresh(x, z);
 		}

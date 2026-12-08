@@ -18,7 +18,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.15.1: how the Sentinel Program sees people. Every robot scores the players around it and goes for the biggest
  * threat to "humanity" first: a <b>mutant</b> (anyone holding a mutation -- the Experimental powers, Super Speed
- * included), then any other <b>superhuman</b> (a Hero-Tier power or a Symbiote), and only then ordinary humans who got
+ * included -- or Rogue, Gambit or Wolverine), then any other <b>superhuman</b> (a Hero-Tier power or a Symbiote), and only then ordinary humans who got
  * in the way. The "MUTANT DETECTED" line a robot announces when it locks on is throttled per player here; that small
  * map is cleared by {@code ServerStateReset} with the rest of the mod's static server state.
  */
@@ -47,7 +47,7 @@ public final class SentinelTargets {
 		if (!(player instanceof ServerPlayer sp)) {
 			return Threat.HUMAN;
 		}
-		if (HeroTiers.hasExperimental(sp)) {
+		if (HeroTiers.hasExperimental(sp) || com.projecthero.mod.mutant.Mutants.isMutant(sp)) {
 			return Threat.MUTANT;
 		}
 		if (HeroTiers.hasHeroTier(sp) || com.projecthero.mod.symbiote.Symbiote.hasSymbiote(sp)
