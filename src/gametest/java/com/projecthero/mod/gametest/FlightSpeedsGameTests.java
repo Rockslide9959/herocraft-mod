@@ -161,6 +161,8 @@ public class FlightSpeedsGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void fastFliersEaseDownAtTheEdgeOfTheWorld(GameTestHelper h) {
 		Vec3 v = new Vec3(0, 0, 7.5); // 150 b/s
+		h.assertTrue(com.projecthero.mod.flight.FlightChunks.ahead(1.0) == 0 && com.projecthero.mod.flight.FlightChunks.ahead(5.0) == 13
+				&& com.projecthero.mod.flight.FlightChunks.ahead(50.0) == 16, "only fast fliers load the world ahead, and never without end");
 		h.assertTrue(DirectionalFlightModel.edgeLimit(v, DirectionalFlightModel.SUPERSONIC_LOOK).equals(v), "plenty of loaded world ahead: full speed");
 		double last = v.length();
 		for (double clear = DirectionalFlightModel.SUPERSONIC_LOOK; clear >= 0; clear -= 4) {
