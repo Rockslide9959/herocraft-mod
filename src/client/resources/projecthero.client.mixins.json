@@ -10,6 +10,8 @@
 		"SpaceFogMixin",
 		"SpaceSeamlessScreenMixin",
 		"RocketCameraMixin",
+		"RoverCameraMixin",
+		"RoverRiderPoseMixin",
 		"RocketCrewRenderMixin",
 		"RocketCruiseRenderMixin",
 		"RocketGuiMixin",
