@@ -73,6 +73,7 @@ public final class CityLife {
 		CityPlan city;
 		boolean approach;
 		int inside, stranger;
+		BlockPos last = BlockPos.ZERO;
 		long titled = Long.MIN_VALUE / 2, warned = Long.MIN_VALUE / 2;
 		UUID asked;
 		long askedAt;
@@ -87,6 +88,7 @@ public final class CityLife {
 	}
 
 	static void initialize() {
+		com.projecthero.mod.space.mars.api.TrialCast.register(com.projecthero.mod.space.mars.api.TrialCast.Role.RULER, (level, variant) -> MartianEntity.makeRuler(level));
 		FabricDefaultAttributeRegistry.register(MARTIAN, MartianEntity.createAttributes());
 		ServerTickEvents.END_SERVER_TICK.register(CityLife::tick);
 		// the guards never kill: whoever they beat wakes up outside
@@ -148,12 +150,13 @@ public final class CityLife {
 		CityPlan city = MarsCities.cityAt(level, at);
 		boolean ghost = p.isSpectator() || !p.isAlive() || MarsTrials.captive(p);
 		if (city != null) {
-			v.inside += 10;
+			v.inside = v.last.closerThan(at, 24) ? v.inside + 10 : 0; // a fast flier or a teleport counts as just arriving
+			v.last = at;
 			if (v.city != city && !ghost && now - v.titled > 2_400) {
 				v.titled = now;
 				arrive(p, city);
 			}
-			people(level, p, city, v.inside < 40);
+			people(level, p, city, v.inside < 60);
 			if (!ghost && level.random.nextInt(34) == 0) {
 				music(level, p);
 			}
@@ -250,7 +253,7 @@ public final class CityLife {
 			}
 			BlockPos at = r.main().pos();
 			// nobody appears out of thin air right in front of you
-			if (!level.isPositionEntityTicking(at) || !arriving && at.closerThan(p.blockPosition(), 26) || !fits(level, at, r.main().use())) {
+			if (!level.isPositionEntityTicking(at) || !arriving && at.closerThan(p.blockPosition(), 26) && sees(level, p, at) || !fits(level, at, r.main().use())) {
 				continue;
 			}
 			MartianEntity m = MARTIAN.create(level);
@@ -264,6 +267,11 @@ public final class CityLife {
 			OUT.put(h, m);
 			made++;
 		}
+	}
+
+	private static boolean sees(ServerLevel level, ServerPlayer p, BlockPos at) {
+		return at.closerThan(p.blockPosition(), 8) || level.clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(), at.getCenter().add(0, 1, 0),
+				net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
 	}
 
 	private static boolean fits(ServerLevel level, BlockPos at, Use use) {

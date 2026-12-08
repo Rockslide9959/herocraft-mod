@@ -123,7 +123,8 @@ public class OxygenFillerBlockEntity extends BaseContainerBlockEntity implements
 
 	static boolean airAt(Level level, BlockPos pos) {
 		return SpaceDimensions.airThinness(level.dimension(), pos.getY()) < SpaceOxygen.TANK_THRESHOLD
-				|| level instanceof ServerLevel s && MoonVillages.hasAir(s, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+				|| level instanceof ServerLevel s && (MoonVillages.hasAir(s, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+				|| com.projecthero.mod.space.mars.city.MarsCities.hasAir(s, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
 	}
 
 	public static void serverTick(Level level, BlockPos pos, BlockState state, OxygenFillerBlockEntity be) {

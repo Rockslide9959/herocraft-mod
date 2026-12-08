@@ -1,0 +1,496 @@
+package com.projecthero.mod.space.mars.city;
+
+// TEMP-HARNESS (v0.18.2 Martian cities). bash scratchpad/v0182/mars_city_client.sh <mode>, modes: stills, flight, street, trade, law.
+// Self-driving, self-closing (watchdog 900 s). Pictures in run/marscity_out/screenshots, film frames in run/marscity_out/film_*.
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.mars.api.MarsFreedom;
+import com.projecthero.mod.space.mars.city.CityFolk.Job;
+import com.projecthero.mod.space.mars.city.CityFolk.Resident;
+import com.projecthero.mod.space.mars.city.CityFolk.Use;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class MarsCityHarness implements ClientModInitializer {
+	record Step(Runnable run, int ticks, BooleanSupplier ready) {
+	}
+
+	private static final File OUT = new File("marscity_out");
+	private static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
+	private static final CityPlan[] CITY = new CityPlan[3];
+	private static String mode;
+	private static boolean created;
+	private static volatile boolean found;
+	private static int wait, ticks, left, over;
+	private static Step now;
+	private static Vec3 eye, look;
+	private static int calm;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("marscity.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			mode = Files.readString(flag).trim();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		OUT.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MarsCityHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(900_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		}, "marscity-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				log("error: " + e);
+				e.printStackTrace(System.out);
+			}
+		});
+	}
+
+	private static void step(int ticks, Runnable r) {
+		STEPS.add(new Step(r, ticks, null));
+	}
+
+	private static void until(int ticks, Runnable r, BooleanSupplier ready) {
+		STEPS.add(new Step(r, ticks, ready));
+	}
+
+	private static void grab(File dir, String name) {
+		Screenshot.grab(dir, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static boolean drawn() {
+		Minecraft mc = Minecraft.getInstance();
+		int r = mc.options.renderDistance().get();
+		calm = mc.level.getChunkSource().getLoadedChunksCount() > 3.05 * r * r && mc.levelRenderer.hasRenderedAllSections() ? calm + 1 : 0;
+		return calm > 12;
+	}
+
+	private static void go(Vec3 a, Vec3 b) {
+		eye = a;
+		look = b;
+		server(p -> p.teleportTo(p.server.getLevel(SpaceDimensions.MARS), a.x, a.y - 1.62, a.z, 0, 0));
+	}
+
+	private static void view(String name, Vec3 a, Vec3 b) {
+		until(30, () -> go(a, b), MarsCityHarness::drawn);
+		step(10, () -> {
+		});
+		step(2, () -> {
+			grab(OUT, name);
+			log(name + " fps " + Minecraft.getInstance().getFps() + " from " + BlockPos.containing(a) + " chunks " + Minecraft.getInstance().level.getChunkSource().getLoadedChunksCount() + " entities " + Minecraft.getInstance().level.getEntityCount());
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.screen instanceof TitleScreen && !created) {
+			if (wait++ > 20) {
+				created = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				LevelSettings s = new LevelSettings("MARSCITY_" + System.currentTimeMillis(), GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false),
+						r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		if (++ticks == 1) {
+			mc.options.hideGui = !mode.equals("law") && !mode.equals("trade");
+			mc.options.renderDistance().set(mode.equals("trade") || mode.equals("law") ? 8 : 20);
+			mc.options.framerateLimit().set(260);
+			mc.options.pauseOnLostFocus = false;
+			mc.options.entityDistanceScaling().set(1.0);
+		}
+		if (ticks == 40) {
+			server(MarsCityHarness::find);
+		}
+		if (ticks > 40 && found) {
+			if (now == null) {
+				plan();
+				now = new Step(() -> {
+				}, 0, null);
+			}
+			if (left > 0) {
+				left--;
+			} else if (now.ready != null && !now.ready.getAsBoolean() && over++ < 2400) {
+				// waiting
+			} else if (!STEPS.isEmpty()) {
+				if (over > 2399) {
+					log("gave up waiting");
+				}
+				now = STEPS.poll();
+				left = now.ticks;
+				over = 0;
+				now.run.run();
+			} else {
+				log("done");
+				mc.stop();
+			}
+		}
+		if (eye != null) {
+			mc.player.getAbilities().flying = true;
+			mc.player.onUpdateAbilities();
+			Vec3 d = look.subtract(eye);
+			mc.player.setPos(eye.x, eye.y - 1.62, eye.z);
+			mc.player.setDeltaMovement(Vec3.ZERO);
+			mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+			mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			mc.player.yRotO = mc.player.getYRot();
+			mc.player.xRotO = mc.player.getXRot();
+		}
+	}
+
+	private static void find(ServerPlayer p) {
+		var level = p.server.getLevel(SpaceDimensions.MARS);
+		level.setDayTime(5000);
+		p.server.overworld().setDayTime(5000);
+		PlanetTerrain t = MarsCities.terrain(level);
+		for (long i = -3; i < 3; i++) { // one of each kind, under a plateau if there is one
+			for (long j = -2; j < 2; j++) {
+				int k = MarsCities.style(t.seed(), i, j).ordinal();
+				boolean under = MarsCities.plateau(t, i, j) != null;
+				if (CITY[k] == null || !CITY[k].ways.get(0).open() || under && CITY[k].ways.get(0).door() < 20) {
+					long at = System.nanoTime();
+					CITY[k] = MarsCities.plan(t, i, j);
+					log(CITY[k].style + " at " + CITY[k].cx + " " + CITY[k].cz + " plan ms " + (System.nanoTime() - at) / 1_000_000 + " plateau " + under + " ways " + CITY[k].ways + " people " + CITY[k].people.size());
+				}
+			}
+		}
+		var structures = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+		var h = structures.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("martian_city")));
+		log("locate from 0 0: " + level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(h), BlockPos.ZERO, 100, false));
+		found = true;
+	}
+
+	// ------------------------------------------------------------------ places
+
+	/** A spot of the plan, {@code up} blocks over its ground. */
+	private static Vec3 at(CityPlan c, double u, double v, double up) {
+		int x = c.wx((int) Math.round(u), (int) Math.round(v)), z = c.wz((int) Math.round(u), (int) Math.round(v));
+		return new Vec3(x + 0.5, c.top(x, z) + 1 + up, z + 0.5);
+	}
+
+	private static Vec3 abs(CityPlan c, double u, double v, double y) {
+		return at(c, u, v, 0).with(net.minecraft.core.Direction.Axis.Y, y);
+	}
+
+	private static Vec3 way(CityPlan.Way w, double out, double y) {
+		return new Vec3(w.x() + 0.5 + CityPlan.turnX(0, 1, w.turn()) * out, y, w.z() + 0.5 + CityPlan.turnZ(0, 1, w.turn()) * out);
+	}
+
+	private static Resident one(CityPlan c, Job job) {
+		return c.people.stream().filter(r -> r.job() == job).min(Comparator.comparingDouble(r -> r.main().pos().distSqr(new BlockPos(c.cx, r.main().pos().getY(), c.cz)))).orElseThrow();
+	}
+
+	private static Vec3 feet(Resident r) {
+		return Vec3.atBottomCenterOf(r.main().pos());
+	}
+
+	private static Vec3 front(Resident r, double f, double side) {
+		return Vec3.directionFromRotation(0, r.main().yaw()).scale(f).add(Vec3.directionFromRotation(0, r.main().yaw() + 90).scale(side));
+	}
+
+	private static void load(CityPlan c) {
+		long[] t = new long[1];
+		until(10, () -> {
+			calm = 0;
+			t[0] = System.nanoTime();
+			go(abs(c, 0, 60, -150), abs(c, 0, -60, -190));
+		}, MarsCityHarness::drawn);
+		step(1, () -> log(c.style + " loaded and drawn in " + (System.nanoTime() - t[0]) / 1_000_000 + " ms, server tick ms " + Minecraft.getInstance().getSingleplayerServer().getAverageTickTimeNanos() / 1e6));
+	}
+
+	// ------------------------------------------------------------------ what to do
+
+	private static void plan() {
+		CityPlan bowl = CITY[0], rift = CITY[1], spire = CITY[2];
+		switch (mode) {
+			case "stills" -> {
+				for (CityPlan c : CITY) {
+					String k = c.style.name().toLowerCase() + "_";
+					double gate = c.radius(0, 1);
+					CityPlan.Way w = c.ways.get(0);
+					until(60, () -> go(way(w, w.door() + 42, w.surface() + 14), way(w, w.door(), w.surface() + 6)), MarsCityHarness::drawn);
+					view(k + "00_outside", way(w, w.door() + 42, w.surface() + 14), way(w, w.door(), w.surface() + 6));
+					view(k + "01_way_in", way(w, w.door() - 3, w.surface() + 4), way(w, 0, w.surface() + 4));
+					view(k + "02_well_top", way(w, 10, w.surface() + 4), way(w, -3, w.surface() - 22));
+					view(k + "03_well_down", way(w, 5, c.gateY + 50), way(w, -2, c.gateY));
+					view(k + "04_hall", way(w, -10, c.gateY + 5), way(w, -40, c.gateY + 5));
+					load(c);
+					view(k + "05_lookout", abs(c, 0, gate + 9, c.gateY + 6), abs(c, 0, -30, -205));
+					view(k + "06_over", abs(c, -150, 130, -125), abs(c, 30, -40, -225));
+					view(k + "07_avenue", at(c, 2, gate - 40, 2), at(c, 0, 60, 8));
+					view(k + "08_centre", at(c, 100, 10, 14), abs(c, 0, 0, c.style == CityPlan.Style.SPIRE ? -170 : -225));
+					view(k + "09_back", abs(c, 20, -170, -165), abs(c, 0, gate, -165));
+					view(k + "10_cliffs", abs(c, 130, 0, c.gateY - 4), abs(c, 225, 60, c.gateY - 12));
+					for (Job j : c == bowl ? Job.values() : new Job[] { Job.SMITH, Job.HERALD }) {
+						Resident r = one(c, j);
+						step(50, () -> go(feet(r).add(front(r, 3.2, 1.2)).add(0, 1.9, 0), feet(r).add(0, 1, 0)));
+						view(k + "20_" + j.id(), feet(r).add(front(r, 3.2, 1.2)).add(0, 1.9, 0), feet(r).add(0, 1, 0));
+					}
+					Resident home = c.people.stream().filter(r -> r.bed() != null).skip(40).findFirst().orElseThrow();
+					view(k + "30_home", feet(home).add(0, 1.7, 0), Vec3.atBottomCenterOf(home.bed().pos()));
+					Resident sit = c.people.stream().filter(r -> r.main().use() == Use.SIT).skip(3).findFirst().orElseThrow();
+					view(k + "31_sit", feet(sit).add(front(sit, 3.2, 1)).add(0, 1.9, 0), feet(sit).add(0, 0.8, 0));
+				}
+			}
+			case "flight" -> {
+				load(bowl);
+				double g = bowl.radius(0, 1);
+				film("city_flight", 2, List.of(abs(bowl, 0, g + 26, bowl.gateY + 5), abs(bowl, 0, g - 6, bowl.gateY + 7), abs(bowl, -30, 130, -180), abs(bowl, -110, 60, -190), abs(bowl, -120, -70, -185),
+						abs(bowl, -30, -140, -178), abs(bowl, 90, -110, -165), abs(bowl, 140, 20, -150), abs(bowl, 70, 120, -130), abs(bowl, 0, 60, -190), abs(bowl, 0, 20, -222), abs(bowl, 0, -30, -232)),
+						abs(bowl, 0, 0, -222), 760);
+			}
+			case "street" -> {
+				load(bowl);
+				List<Vec3> path = new ArrayList<>();
+				double g = bowl.radius(0, 1);
+				for (double v = g + 10; v > 101; v -= 0.5) {
+					path.add(at(bowl, 2, v, 1.65));
+				}
+				for (double a = Math.PI / 2; a > 0.1; a -= 0.5 / 100) {
+					path.add(at(bowl, 100.5 * Math.cos(a), 100.5 * Math.sin(a), 1.65));
+				}
+				for (double u = 100; u < 185; u += 0.5) {
+					path.add(at(bowl, u, 1, 1.65));
+				}
+				film("city_street", 0, path, null, 900);
+			}
+			case "trade" -> trade(bowl);
+			case "law" -> law(rift);
+			default -> log("no mode " + mode);
+		}
+	}
+
+	/** One frame a tick along the points (a spline through a few, or a dense path), looking ahead or at {@code at}. */
+	private static void film(String name, int kind, List<Vec3> pts, Vec3 at, int frames) {
+		File dir = new File(OUT, "film_" + name);
+		dir.mkdirs();
+		until(40, () -> go(pts.get(0), at != null ? at : pts.get(Math.min(pts.size() - 1, 20))), MarsCityHarness::drawn);
+		step(80, () -> {
+		});
+		Vec3[] seen = new Vec3[1];
+		for (int i = 0; i < frames; i++) {
+			int n = i;
+			step(0, () -> {
+				double k = (double) n / (frames - 1);
+				Vec3 a = point(pts, kind, k), to = at != null && k > 0.05 ? at : point(pts, kind, Math.min(1, k + 0.03));
+				if (to.distanceToSqr(a) < 4) {
+					to = seen[0] == null ? to : a.add(seen[0]);
+				}
+				Vec3 d = to.subtract(a).normalize();
+				seen[0] = seen[0] == null ? d.scale(9) : seen[0].scale(0.94).add(d.scale(9 * 0.06));
+				if (n > 0) {
+					grab(dir, String.format("f%04d", n));
+				}
+				eye = a;
+				look = a.add(seen[0]);
+				if (n % 100 == 0) {
+					log(name + " " + n + " fps " + Minecraft.getInstance().getFps());
+				}
+			});
+		}
+	}
+
+	private static Vec3 point(List<Vec3> p, int kind, double k) {
+		double f = k * (p.size() - 1);
+		if (kind == 0) { // dense: smooth the steps out
+			Vec3 s = Vec3.ZERO;
+			for (int d = -6; d <= 6; d++) {
+				double g = Math.clamp(f + d, 0, p.size() - 1.001);
+				s = s.add(p.get((int) g).lerp(p.get((int) g + 1), g - Math.floor(g)));
+			}
+			return s.scale(1 / 13.0);
+		}
+		int i = Math.min((int) f, p.size() - 2);
+		double t = f - i;
+		Vec3 a = p.get(Math.max(0, i - 1)), b = p.get(i), c = p.get(i + 1), d = p.get(Math.min(p.size() - 1, i + 2));
+		return b.scale(2).add(c.subtract(a).scale(t)).add(a.scale(2).subtract(b.scale(5)).add(c.scale(4)).subtract(d).scale(t * t))
+				.add(b.scale(3).subtract(a).subtract(c.scale(3)).add(d).scale(t * t * t)).scale(0.5);
+	}
+
+	private static void roll(File dir, int from, int frames) {
+		for (int i = 0; i < frames; i++) {
+			int n = from + i;
+			step(0, () -> grab(dir, String.format("f%04d", n)));
+		}
+	}
+
+	private static MartianEntity near(Job job) {
+		Minecraft mc = Minecraft.getInstance();
+		return mc.level.getEntitiesOfClass(MartianEntity.class, mc.player.getBoundingBox().inflate(7), m -> job == null || m.job() == job).stream()
+				.min(Comparator.comparingDouble(m -> m.distanceToSqr(mc.player))).orElse(null);
+	}
+
+	private static void use(Job job) {
+		Minecraft mc = Minecraft.getInstance();
+		MartianEntity m = near(job);
+		log("use " + job + " -> " + m);
+		if (m != null) {
+			mc.gameMode.interact(mc.player, m, InteractionHand.MAIN_HAND);
+			mc.player.swing(InteractionHand.MAIN_HAND);
+		}
+	}
+
+	/** Puts the player on the ground in front of somebody, as a player who can walk. */
+	private static void stand(Resident r, double f, double side, GameType type, int wins) {
+		step(50, () -> go(feet(r).add(front(r, f, side)).add(0, 1.7, 0), feet(r).add(0, 1.4, 0)));
+		step(20, () -> {
+			eye = null;
+			server(p -> {
+				p.setGameMode(type);
+				p.setAttached(MarsFreedom.WINS, wins);
+				p.getInventory().clearContent();
+				p.getInventory().add(new ItemStack(SpaceItems.ARES_CRYSTAL, 40));
+			});
+		});
+	}
+
+	private static void trade(CityPlan c) {
+		File dir = new File(OUT, "film_city_trade");
+		dir.mkdirs();
+		Resident r = one(c, Job.SMITH);
+		load(c);
+		stand(r, 3, 0.6, GameType.SURVIVAL, 1);
+		roll(dir, 0, 50);
+		step(0, () -> use(Job.SMITH));
+		roll(dir, 50, 50);
+		step(0, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			log("screen " + mc.screen);
+			if (mc.screen instanceof MerchantScreen s) {
+				s.getMenu().setSelectionHint(0);
+				s.getMenu().tryMoveItems(0);
+				mc.getConnection().send(new ServerboundSelectTradePacket(0));
+			}
+		});
+		roll(dir, 100, 40);
+		step(0, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.screen instanceof MerchantScreen s) {
+				mc.gameMode.handleInventoryMouseClick(s.getMenu().containerId, 2, 0, ClickType.QUICK_MOVE, mc.player);
+			}
+		});
+		roll(dir, 140, 40);
+		step(0, () -> {
+			Minecraft.getInstance().player.closeContainer();
+			log("inventory " + Minecraft.getInstance().player.getInventory().items.stream().filter(s -> !s.isEmpty()).toList());
+		});
+		roll(dir, 180, 40);
+		for (Job j : new Job[] { Job.COOK, Job.JEWELLER, Job.OUTFITTER, Job.APOTHECARY, Job.WEAVER, Job.FARMER }) {
+			Resident o = one(c, j);
+			step(1, () -> server(p -> p.setGameMode(GameType.CREATIVE)));
+			stand(o, 2.6, 0.5, GameType.SURVIVAL, 1);
+			step(15, () -> use(j));
+			step(3, () -> grab(OUT, "trade_" + j.id()));
+			step(5, () -> Minecraft.getInstance().player.closeContainer());
+		}
+	}
+
+	private static void where(String what) {
+		step(1, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			log(what + ": at " + mc.player.blockPosition() + " health " + mc.player.getHealth() + " air " + mc.player.getAirSupply() + " chasing "
+					+ mc.getSingleplayerServer().getLevel(SpaceDimensions.MARS).getEntities(CityLife.MARTIAN, m -> m.getTarget() != null).size());
+			grab(OUT, what);
+		});
+	}
+
+	private static void law(CityPlan c) {
+		load(c);
+		Resident folk = one(c, Job.COOK);
+		// a stranger
+		stand(folk, 3, 0, GameType.SURVIVAL, 0);
+		where("law_1_stranger");
+		step(140, () -> {
+		});
+		where("law_2_before");
+		step(160, () -> {
+		});
+		where("law_3_thrown_out");
+		// a champion who hits somebody
+		step(1, () -> server(p -> p.setGameMode(GameType.CREATIVE)));
+		stand(one(c, Job.GATEKEEPER), 3, 0, GameType.SURVIVAL, 1);
+		step(5, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			MartianEntity m = near(null);
+			log("hit " + m);
+			if (m != null) {
+				mc.gameMode.attack(mc.player, m);
+			}
+		});
+		step(60, () -> {
+		});
+		where("law_4_guards");
+		step(300, () -> {
+		});
+		where("law_5_after");
+		// the lift, on the second click
+		step(1, () -> server(p -> p.setGameMode(GameType.CREATIVE)));
+		stand(one(c, Job.GATEKEEPER), 2.5, 0, GameType.SURVIVAL, 1);
+		step(20, () -> use(Job.GATEKEEPER));
+		where("law_6_gatekeeper");
+		step(40, () -> use(Job.GATEKEEPER));
+		where("law_7_lifted");
+	}
+}

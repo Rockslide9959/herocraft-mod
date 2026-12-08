@@ -41,6 +41,9 @@ public class MartianRenderer extends LivingEntityRenderer<MartianEntity, Martian
 
 	private static String name(MartianEntity e) {
 		Job job = e.job();
+		if (e.ruler()) {
+			return "ruler_m0";
+		}
 		String kind = job == Job.FOLK && e.age() == 2 ? "old" : job.id();
 		int looks = kind.equals("folk") ? 6 : job == Job.FIGHTER ? 3 : 2;
 		return kind + (e.female() ? "_f" : "_m") + e.look() % looks;

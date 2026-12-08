@@ -79,6 +79,7 @@ function folk(name, o) {
         }
         return y === 2 ? [C.gold, 0.55] : y === 7 && toBack < 4 && sideF ? null : metal(plate, x, y, 1);
       }
+      if (o.ruler && (c.flat ? face === 'up' && (x === 0 || x === 7 || y === 0 || y === 7) : y <= 2)) return y === 1 && c.r % 4 === 2 && !c.flat ? [C.gold, 0.6, EYE] : y === 2 ? [C.gold, key ? 0.4 : 0.6] : [C.gold, 0.72 - y * 0.06]; // the crown of Ares
       if (job === 'herald') { // a tall gold circlet with burning stones
         if (!c.flat && y <= 1) return y === 1 && c.r % 4 === 2 ? [C.gold, 0.5, EMB] : y === 0 && c.r % 2 ? null : [C.gold, y ? 0.45 : 0.7];
         if (!f && front && y >= 6 && m > 0) return [hair, 0.5 - (x % 2) * 0.14];
@@ -127,6 +128,8 @@ function folk(name, o) {
       if (c.flat) return null;
       if (soldier) { if (back && y >= 1) return y === 1 ? [C.gold, 0.5] : [C[job === 'gatekeeper' ? 'plum' : 'crimson'], 0.5 + fold(c, 1.5)]; // the cape
         if (front && job === 'gatekeeper' && y >= 2 && y <= 6 && Math.abs(Math.abs(x - 3.5) + Math.abs(y - 4) - 2) < 0.6) return [C.gold, 0.5, EMB]; return y <= 1 && !back ? [C.gold, y ? 0.4 : 0.6] : y === 9 ? metal(C.gold, x, y) : null; }
+      if (o.ruler) { if (back) return y <= 1 ? [C.white, 0.6 - (hash(x, y, s) > 0.7 ? 0.35 : 0)] : [C.crimson, 0.5 + fold(c, 1.6)]; // fur and a cape
+        if (y <= 1) return [C.white, 0.62 - (hash(c.r, y, s) > 0.7 ? 0.35 : 0)]; if (front && y <= 7) return Math.abs(x - 3.5) + Math.abs(y - 4) < 1.2 ? [C.gold, 0.5, EMB] : y === 7 ? [C.gold, 0.36] : metal(C.gold, x, y); return sideF ? [C.crimson, 0.45 + fold(c)] : null; }
       if (job === 'herald') return y <= 3 ? y === 3 ? [C.gold, key ? 0.7 : 0.45] : y === 1 && c.r % 4 === 1 ? [C.gold, 0.5, GLY] : [C.black, 0.52] : front && m === 3 ? (y % 3 === 1 ? [C.gold, 0.5, GLY] : [C.gold, 0.42]) : null;
       if (job === 'smith') return front && m >= 1 && y >= 2 ? [C.leather, 0.5 - y * 0.012 + (m === 1 || y === 11 ? 0.14 : 0) - (hash(x, y, s) > 0.82 ? 0.16 : 0)] : front && m === 1 || back && (Math.abs(x - y) < 0.8 || Math.abs(7 - x - y) < 0.8 || y === 8) ? [C.leather, 0.5] : null;
       if (job === 'cook') return front && m >= 1 && y >= 4 ? [C.bone, 0.56 - y * 0.012 - (hash(x, y, s) > 0.86 ? 0.14 : 0)] : y === 8 ? [C.bone, 0.45] : null;
@@ -198,6 +201,7 @@ const J = {
 let seed = 3;
 for (const [job, looks] of Object.entries(J)) looks.forEach(([robe, trim, hairC, m, w], look) => ['m', 'f'].forEach((sex, k) => { seed += 7;
   folk(`${job}_${sex}${look}`, { job, look, female: !!k, seed, tone: (look * 2 + k + job.length) % 4, robe, trim, hairC, hair: k ? w : m, old: job === 'old' || job === 'scholar', paint: (seed >> 1) % 3 }); }));
+folk('ruler_m0', { job: 'herald', ruler: true, look: 0, female: false, seed: 991, tone: 3, robe: 'blood', trim: 'gold', hairC: 'white', hair: 'long', old: true, paint: 0 }); // the arena's ruler
 
 if (process.env.PREVIEW) { // every one, front and back, both layers
   const PNG = require('../pnglib.js'), S = 5, CW = 20, CH = 34, N = 13, n = sheet.length, rows = Math.ceil(n * 2 / N / 2) * 2, m = img(N * CW * S, rows * CH * S);

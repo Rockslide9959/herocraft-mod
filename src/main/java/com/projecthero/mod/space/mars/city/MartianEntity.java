@@ -106,7 +106,7 @@ public class MartianEntity extends PathfinderMob {
 		this.city = city;
 		this.who = r;
 		entityData.set(JOB, (byte) r.job().ordinal());
-		entityData.set(LOOK, (byte) ((r.female() ? 1 : 0) | r.age() << 1 | r.look() << 3));
+		entityData.set(LOOK, (byte) ((r.female() ? 1 : 0) | r.age() << 1 | (r.job() == Job.HERALD ? r.look() & 1 : r.look()) << 3));
 		getAttribute(Attributes.SCALE).setBaseValue((r.age() == 1 ? 0.62 : r.age() == 2 ? 0.96 : 1.02) + r.id() % 7 * 0.012 + (r.job().soldier() || r.job() == Job.FIGHTER ? 0.07 : 0));
 		if (r.job().soldier() || r.job() == Job.FIGHTER) {
 			getAttribute(Attributes.MAX_HEALTH).setBaseValue(70);
@@ -123,6 +123,21 @@ public class MartianEntity extends PathfinderMob {
 			default -> Items.AIR;
 		};
 		setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(tool));
+	}
+
+	/** The ruler who watches the Trials: a grand herald before the throne. The Trials place them and speak for them. */
+	static MartianEntity makeRuler(ServerLevel level) {
+		MartianEntity m = CityLife.MARTIAN.create(level);
+		if (m != null) {
+			m.entityData.set(JOB, (byte) Job.HERALD.ordinal());
+			m.entityData.set(LOOK, (byte) (7 << 3));
+			m.getAttribute(Attributes.SCALE).setBaseValue(1.2);
+		}
+		return m;
+	}
+
+	public boolean ruler() {
+		return job() == Job.HERALD && look() == 7;
 	}
 
 	public Job job() {

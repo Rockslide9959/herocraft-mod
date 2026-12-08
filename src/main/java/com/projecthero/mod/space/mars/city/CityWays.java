@@ -177,7 +177,7 @@ final class CityWays {
 						turn -= Math.floor(turn);
 						if (turn < 1 / 32.0) {
 							s = turn < 1 / 64.0 ? BRICKS : st(MarsCityBlocks.ARES_PAVING_SLAB);
-							boolean lamp = d < WELL - STAIR + 1 && Math.floorMod(y, 8) == 0 && y < 20;
+							boolean lamp = d < WELL - STAIR + 1 && Math.floorMod(y, 8) == 0 && y < top - 4;
 							if (lamp) {
 								c.set(wx, y - 1, wz, HANGING);
 							}
