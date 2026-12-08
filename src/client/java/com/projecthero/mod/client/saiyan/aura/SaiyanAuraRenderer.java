@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.client.saiyan.SaiyanFx;
 import com.projecthero.mod.saiyan.Saiyan;
-import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanLook;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
@@ -21,41 +21,26 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.17.4: the Saiyan aura as a real 3D flame round the body (the user: "the aura still looks 2d, can you recreate this style of
- * aura as a 3d aura that actually shows up around the player"; the look picked: the classic DBZ flame). It replaces v0.17.3's
- * viewer-facing sheets. Drawn in the player model's space from the render layer (third person, every viewer) and, for the local
- * player in first person, from the world render ({@link #renderFirstPerson}) so he sees it rise round him too.
- * <ul>
- * <li><b>The flame shell</b>: a closed surface of revolution round the body ({@value #COLS} columns x {@value #ROWS} rows),
- * slightly oval (narrower front to back), narrow at the feet, widest round the chest, closing in over the head into a CROWN
- * of flame points -- alternate columns rise into tall tips that flicker to a new height every couple of ticks, like a
- * hand-drawn aura. Thin ridges run UP every column (each column out of step), so the outline boils with thorns travelling up.</li>
- * <li><b>Bright edges, hollow middle</b>: every vertex is lit by how edge-on the surface is to the viewer (1 - |N.V|): where
- * the shell turns away at the silhouette it is bright and near-white, where you look straight through it (the body's middle)
- * it is almost clear. Being a real closed surface, this holds from any angle: from above it reads as a bright ring of flame
- * with the player in its see-through centre; in first person it is a glow rising round the edges of the view.</li>
- * <li><b>Flame tongues</b>: crossed ribbons (one along the surface, one sticking out of it) so they have volume from every
- * side; born low on the shell, they rise up it, stretch and fade, flaring out at the feet like thorns and curling in to the
- * crown over the head. Faded where you look through the middle, like the shell.</li>
- * <li><b>Layers</b>: an alpha-blended wash of the aura colour on the outer shell (keeps the colour against a bright sky), the
- * additive outer shell, a tighter white-hot core shell, the tongues, embers, and (charging) fast rising streaks, a glow on the
- * ground; the transformation burst (flash, pillar, ground shockwave).</li>
- * </ul>
- * Colours: Super Saiyan gold, Kaioken red (eased in over any form), Ultra Instinct silver, a Base charge white. Everything is
- * procedural from (time, a per-player seed): no per-frame allocation. Model space: block units, +y DOWN, the feet at y =
- * {@link #FEET}, the top of the head at y = -0.5, scaled by the player model's 15/16.
+ * The Saiyan aura: which flames burn round a player and how fiercely, and everything round them. v0.18.2: the flames themselves are
+ * {@link SaiyanFlame}'s world-space tongues (they replaced v0.17.4's smooth shell), each {@link SaiyanLook} with its own
+ * {@link SaiyanAuraStyle}. A change of look cross-fades; Kaioken is a second, red flame burning outside whatever the form wears. Here
+ * too: the charge's rising streaks, the light on the ground, lightning and the transformation burst. Drawn from the player render
+ * layer (third person, every viewer) and, for the local player in first person, from the world render ({@link #renderFirstPerson}).
+ * Model space: block units, +y DOWN, the feet at y = {@link #FEET}, the top of the head at y = -0.5, scaled by the model's 15/16.
  */
 public final class SaiyanAuraRenderer {
 	static final float FEET = 1.501f;
-	private static final float HEAD_TOP = -0.5f;
 	private static final float MODEL_SCALE = 0.9375f;
-	/** Feet to the top of the head, in model units. */
-	private static final float HEAD_H = FEET - HEAD_TOP;
-	/** The shell is this deep front to back for its width (the body is wider than it is deep). */
-	private static final float DEPTH = 0.8f;
 
 	/** Entities are being drawn for the world (not a GUI preview such as the inventory's player). Set by SaiyanVisualsClient. */
 	public static boolean inWorld;
+
+	/** The world render begins. */
+	public static void beginFrame() {
+		inWorld = true;
+		SaiyanFlame.newFrame();
+	}
+
 	/** Drawing the local player's own aura round the first-person camera (render thread only). */
 	private static boolean firstPerson;
 
@@ -71,36 +56,80 @@ public final class SaiyanAuraRenderer {
 
 	// ---------------------------------------------------------------- smoothed charge (client tick)
 
-	/** entity id -> {previous, current, ground distance (blocks, -1 none), stamp, daylight 0..1 (eased), kaioken prev, kaioken}. */
-	private static final Map<Integer, float[]> LEVEL = new HashMap<>();
+	/** One Saiyan's eased state: numbers and a look only, no entity or world. Keyed by entity id, dropped when he leaves. */
+	private static final class State {
+		float chargeO, charge, kaiokenO, kaioken, daylight, ground;
+		/** The look shown, the one it is fading from, and how far (0 to 1) it has come. */
+		SaiyanLook look, from;
+		float fadeO = 1f, fade = 1f;
+		/** The last Kaioken level that was on (kept while it fades out). */
+		int kaiokenLevel = 1;
+		int stamp;
+		/** Where he was each of the last ticks, newest first (x, y, z): what the fire trails along. */
+		final double[] path = new double[SaiyanFlame.HIST * 3];
+	}
+
+	private static final Map<Integer, State> STATES = new HashMap<>();
 	private static int stamp;
 
 	/**
-	 * Client tick: eases each Saiyan's charge level in and out so the aura swells and settles instead of popping, and eases
-	 * how much open daylight he stands in ({@code daylight}: sky darkening x sky light at his head).
+	 * Client tick: eases each Saiyan's charge level, Kaioken and look so the aura swells, settles and changes instead of popping, notes
+	 * where he is for the trail, and eases how much open daylight he stands in ({@code daylight}: sky darkening x sky light at his head).
 	 */
 	static void tickLevel(Player p, float groundDist, float daylight) {
 		float target = SaiyanFx.charging(p) ? 1f : 0f;
-		float kk = SaiyanFx.kaioken(p) ? 1f : 0f;
-		float[] s = LEVEL.get(p.getId());
+		int level = SaiyanFx.kaiokenLevel(p);
+		float kk = level > 0 ? 1f : 0f;
+		SaiyanLook look = SaiyanFx.look(p);
+		State s = STATES.get(p.getId());
 		if (s == null) {
-			s = new float[] { target, target, groundDist, stamp, daylight, kk, kk };
-			LEVEL.put(p.getId(), s);
+			s = new State();
+			s.daylight = daylight;
+			s.look = s.from = look;
+			fillPath(s.path, p);
+			STATES.put(p.getId(), s);
 		}
-		s[0] = s[1];
-		s[1] += (target - s[1]) * (target > s[1] ? 0.28f : 0.14f);
-		s[2] = groundDist;
-		s[3] = stamp;
-		s[4] += (daylight - s[4]) * 0.1f;
+		s.chargeO = s.charge;
+		s.charge += (target - s.charge) * (target > s.charge ? 0.28f : 0.14f);
+		s.ground = groundDist;
+		s.stamp = stamp;
+		s.daylight += (daylight - s.daylight) * 0.1f;
 		// Kaioken's red eases in fast and fades out slower
-		s[5] = s[6];
-		s[6] += (kk - s[6]) * (kk > s[6] ? 0.3f : 0.12f);
+		s.kaiokenO = s.kaioken;
+		s.kaioken += (kk - s.kaioken) * (kk > s.kaioken ? 0.3f : 0.12f);
+		if (level > 0) {
+			s.kaiokenLevel = level;
+		}
+		if (look != s.look) {
+			s.from = s.look;
+			s.look = look;
+			s.fade = 0f;
+		}
+		s.fadeO = s.fade;
+		s.fade = Math.min(1f, s.fade + 0.1f);
+		double dx = p.getX() - s.path[0], dy = p.getY() - s.path[1], dz = p.getZ() - s.path[2];
+		if (dx * dx + dy * dy + dz * dz > 64) {
+			fillPath(s.path, p); // a teleport leaves no trail
+		} else {
+			System.arraycopy(s.path, 0, s.path, 3, s.path.length - 3);
+			s.path[0] = p.getX();
+			s.path[1] = p.getY();
+			s.path[2] = p.getZ();
+		}
+	}
+
+	private static void fillPath(double[] path, Player p) {
+		for (int i = 0; i < path.length; i += 3) {
+			path[i] = p.getX();
+			path[i + 1] = p.getY();
+			path[i + 2] = p.getZ();
+		}
 	}
 
 	/** End of a client tick: forgets players that stopped being Saiyans or left. */
 	static void endTick() {
-		for (Iterator<float[]> it = LEVEL.values().iterator(); it.hasNext();) {
-			if (it.next()[3] != stamp) {
+		for (Iterator<State> it = STATES.values().iterator(); it.hasNext();) {
+			if (it.next().stamp != stamp) {
 				it.remove();
 			}
 		}
@@ -108,29 +137,13 @@ public final class SaiyanAuraRenderer {
 	}
 
 	public static void clear() {
-		LEVEL.clear();
+		STATES.clear();
 	}
 
-	/** Still easing out (a Base charge just let go). */
+	/** Still easing out (a Base charge just let go, a form just ended). */
 	static boolean tracked(int entityId) {
-		float[] s = LEVEL.get(entityId);
-		return s != null && (s[1] > 0.02f || s[6] > 0.02f);
-	}
-
-	// ---------------------------------------------------------------- colours
-
-	/** {wash (alpha-blended, saturated), glow (additive, = the form's aura colour), core (white-hot)}. */
-	private static final int[] BASE_PAL = { 0xB8CCF0, 0xE6EEFF, 0xFFFFFF };
-	private static final int[] SSJ_PAL = { 0xFFB800, rgb(SaiyanForm.SSJ.auraColor), 0xFFF6D0 };
-	/** v0.17.3 Ultra Instinct: a cool blue-grey wash, a silver glow, a white core. */
-	private static final int[] UI_PAL = { 0x8C9CB8, rgb(SaiyanForm.ULTRA.auraColor), 0xFFFFFF };
-	/** Kaioken: a crimson wash, a red glow, a hot pink-white core. */
-	private static final int[] KAIOKEN_PAL = { 0xE0101A, 0xFF2A2A, 0xFFD0C8 };
-	/** Scratch palette for the eased mix (render thread only). */
-	private static final int[] MIX_PAL = new int[3];
-
-	private static int rgb(int argb) {
-		return argb & 0xFFFFFF;
+		State s = STATES.get(entityId);
+		return s != null && (s.look != SaiyanLook.BASE || s.charge > 0.02f || s.kaioken > 0.02f || s.fade < 1f);
 	}
 
 	// ---------------------------------------------------------------- entry
@@ -174,16 +187,18 @@ public final class SaiyanAuraRenderer {
 		if (!inWorld) {
 			return;
 		}
-		SaiyanForm form = SaiyanFx.form(player).playableOrSsj();
-		boolean base = form == SaiyanForm.BASE;
+		State st = STATES.get(player.getId());
+		SaiyanLook look = st != null ? st.look : SaiyanFx.look(player);
+		SaiyanLook from = st != null ? st.from : look;
+		float fade = st != null ? Mth.lerp(partial, st.fadeO, st.fade) : 1f;
 		int tt = SaiyanFx.transformingTicks(player);
-		boolean burst = tt < 30 && !base; // powering down to Base has no flash
-		float[] lv = LEVEL.get(player.getId());
-		float charge = lv != null ? Mth.lerp(partial, lv[0], lv[1]) : (SaiyanFx.charging(player) ? 1f : 0f);
-		float groundDist = lv != null ? lv[2] : (player.onGround() ? 0f : -1f);
-		float daylight = lv != null ? lv[4] : 1f;
-		float kaioken = lv != null ? Mth.lerp(partial, lv[5], lv[6]) : (SaiyanFx.kaioken(player) ? 1f : 0f);
-		if (base && charge < 0.02f && kaioken < 0.02f) {
+		boolean burst = tt < 30 && look != SaiyanLook.BASE; // powering down to Base has no flash
+		float charge = st != null ? Mth.lerp(partial, st.chargeO, st.charge) : (SaiyanFx.charging(player) ? 1f : 0f);
+		float groundDist = st != null ? st.ground : (player.onGround() ? 0f : -1f);
+		float daylight = st != null ? st.daylight : 1f;
+		float kaioken = st != null ? Mth.lerp(partial, st.kaiokenO, st.kaioken) : (SaiyanFx.kaiokenLevel(player) > 0 ? 1f : 0f);
+		boolean fading = fade < 1f && from != look;
+		if (look == SaiyanLook.BASE && !fading && charge < 0.02f && kaioken < 0.02f) {
 			return;
 		}
 		Matrix4f m = pose.last().pose();
@@ -192,80 +207,68 @@ public final class SaiyanAuraRenderer {
 		long seed = player.getId() * 0x9E3779B97F4A7C15L;
 		float bt = burst ? tt + partial : 999f;
 		float flare = burst ? Mth.clamp(1f - bt / 26f, 0f, 1f) : 0f;
-		int[] pal = base ? BASE_PAL : form == SaiyanForm.ULTRA ? UI_PAL : SSJ_PAL;
-		if (kaioken > 0.01f) {
-			for (int i = 0; i < 3; i++) {
-				MIX_PAL[i] = mix(pal[i], KAIOKEN_PAL[i], Math.min(1f, kaioken));
-			}
-			pal = MIX_PAL;
+		SaiyanFlame.begin(m, st != null ? st.path : null, partial, firstPerson);
+
+		// the outer red flame first, so the form's own burns inside it
+		SaiyanLook red = kaioken > 0.02f ? SaiyanLook.kaioken(st != null ? st.kaiokenLevel : 1) : null;
+		SaiyanAuraStyle main = SaiyanAuraStyle.of(look);
+		if (red != null) {
+			flame(buffers, red, time, seed + 77, charge, flare, kaioken, look == SaiyanLook.BASE ? 1f : 1.22f, daylight);
 		}
+		if (fading) {
+			wear(buffers, from, time, seed, charge, 0f, 1f - fade, daylight, red != null);
+		}
+		wear(buffers, look, time, seed, charge, flare, fading ? fade : 1f, daylight, red != null);
 
-		// power: 0.42 idle in a form (Kaioken's flame in Base: 0.5), 1 charging; a fresh transformation flares it up
-		float idle = base ? 0.5f * kaioken : 0.42f;
-		float power = Mth.lerp(charge, idle, 1f);
-		power *= 1f + 0.05f * kaioken * Mth.sin(ageInTicks * 0.9f); // Kaioken's restless flicker
-		power = Math.max(power, flare * 1.15f);
-		power *= 1f + 0.07f * charge * Mth.sin(time * 0.45f); // the charge's gentle pulse
-		float speed = 1f + 0.8f * charge;
-		// first person: the same flame, softer (the near-eye fade is in v())
-		float view = firstPerson ? 0.55f : 1f;
-
-		// the flame's size, in model units: radius at the feet and at the widest (the chest), the shell's height (feet to where
-		// the crown closes; its flame points rise above it) and how far the points and tongues reach
-		float foot = 0.38f + 0.1f * power;
-		float half = 0.8f + 0.3f * power;
-		float height = HEAD_H + 0.45f + 0.8f * power;
-		float jut = 0.5f + 0.25f * power;
-		float top = FEET - height;
-
-		// the edge stays the form's colour, only a little whiter (white-hot is the core shell's job)
-		int rimCol = mix(pal[1], pal[2], 0.2f);
-		int fillCol = pal[1];
-		int coreCol = mix(pal[1], pal[2], 0.55f);
-		// first person you are inside the flame: a fuller glow, so it reads round the edges of the view
-		float fpFill = firstPerson ? 0.1f : 0f;
-
-		// ---- pass 1: the alpha-blended wash (the colour that survives daylight), on the outer shell's edges
-		VertexConsumer tint = buffers.getBuffer(SaiyanAuraRenderType.TINT);
-		alphaMul = (1f + 0.6f * daylight) * view;
-		shell(tint, time, seed, speed, foot * 1.04f, half * 1.04f, height * 1.03f, jut, pal[0], pal[0], 0.03f + fpFill * 0.4f, 0.42f + 0.15f * power,
-				0.4f, 1f);
-
-		// ---- pass 2: the additive glow
 		VertexConsumer glow = buffers.getBuffer(SaiyanAuraRenderType.GLOW);
-		// by day additive light washes out to white against the sky: less of it, and more of the coloured wash under it
-		alphaMul = (1f - 0.55f * daylight) * view;
-		// the outer flame shell
-		shell(glow, time, seed, speed, foot, half, height, jut, fillCol, rimCol, 0.025f + 0.02f * power + fpFill, 0.55f + 0.3f * power, 0.35f, 1f);
-		// the white-hot core: tighter and lower, its points short and quick
-		shell(glow, time * 1.35f, seed + 5, speed, foot * 0.78f, half * 0.72f, height * 0.8f, jut * 0.6f, coreCol, pal[2], 0.02f + 0.02f * power,
-				0.22f + 0.22f * power, 0.5f, 1.6f);
-		// flame tongues rising up the outer shell (flaring out at the feet), and a few curling into the crown
-		tongues(glow, time, seed + 17, speed, foot, half, height, Math.round(14 + 20 * power), 0.0f, 0.62f, 0.45f, jut * 1.1f, fillCol, rimCol,
-				0.4f + 0.3f * power, 1.0f);
-		tongues(glow, time, seed + 23, speed * 1.2f, foot, half, height, Math.round(5 + 7 * power), 0.62f, 0.9f, 0.3f, jut * 1.25f, rimCol, coreCol,
-				0.4f + 0.3f * power, 0.9f);
-		embers(glow, m, time, seed + 31, Math.round(3 + 12 * charge + 6 * flare), half * 1.2f, top, pal[2], rimCol, 0.8f);
-		alphaMul = (1f - 0.25f * daylight) * view; // the streaks, ground glow and burst stay strong by day
-		if (charge > 0.02f && !firstPerson) {
-			streaks(glow, m, time, seed + 41, Math.round(12 * charge), half * 1.2f, top, pal[2], 0.55f * charge);
+		SaiyanLook outer = SaiyanAuraStyle.outer(look);
+		SaiyanAuraStyle lead = red != null && look == SaiyanLook.BASE ? SaiyanAuraStyle.of(red) : main;
+		alphaMul = (1f - 0.25f * daylight) * (firstPerson ? 0.55f : 1f); // the streaks, ground glow and burst stay strong by day
+		int bolts = main.bolts() + (red != null ? SaiyanAuraStyle.of(red).bolts() : outer != null ? SaiyanAuraStyle.of(outer).bolts() : 0);
+		if (bolts > 0) {
+			SaiyanFlame.bolts(glow, time, seed + 53, bolts + Math.round(3f * charge), lead.radius() * 1.05f, main.bolts() > 0 ? 0x6FB4FF : 0xFF5A4A,
+					fading ? fade : 1f);
 		}
+		if (charge > 0.02f && !firstPerson) {
+			streaks(glow, m, time, seed + 41, Math.round(12 * charge), 1.2f, FEET - 3.2f, lead.hot(), 0.55f * charge);
+		}
+		float lit = look == SaiyanLook.BASE ? Math.max(charge, kaioken) : 1f;
 		if (groundDist >= 0f && groundDist < 3f) {
 			float gy = FEET + groundDist / MODEL_SCALE - 0.03f;
-			float fade = 1f - groundDist / 3f;
-			float ga = (0.08f + 0.32f * charge + 0.35f * flare) * fade;
+			float low = 1f - groundDist / 3f;
+			float ga = (0.12f * lit + 0.28f * charge + 0.35f * flare) * low;
 			if (ga > 0.01f) {
-				groundGlow(glow, m, time, gy, pal[1], pal[2], ga, (0.9f + 0.7f * charge) * (1f + 0.04f * Mth.sin(time * 0.9f)));
+				groundGlow(glow, m, time, gy, lead.body(), lead.hot(), ga, (1.0f + 0.7f * charge) * (1f + 0.04f * Mth.sin(time * 0.9f)));
 			}
 		}
 		if (burst && !firstPerson) {
-			burst(glow, m, bt, pal, groundDist >= 0f && groundDist < 4f ? FEET + groundDist / MODEL_SCALE - 0.04f : Float.NaN, seed);
+			burst(glow, m, bt, lead.body(), lead.hot(), groundDist >= 0f && groundDist < 4f ? FEET + groundDist / MODEL_SCALE - 0.04f : Float.NaN, seed);
 		}
+	}
+
+	/** A look's own flame, with the second one it may always wear outside it (Blue Kaioken). */
+	private static void wear(MultiBufferSource buffers, SaiyanLook look, float time, long seed, float charge, float flare, float strength, float daylight,
+			boolean inside) {
+		SaiyanLook outer = SaiyanAuraStyle.outer(look);
+		if (outer != null && !inside) {
+			flame(buffers, outer, time, seed + 77, charge, flare, strength, 1.22f, daylight);
+		}
+		flame(buffers, look, time, seed, charge, flare, strength, outer != null || inside ? 0.8f : 1f, daylight);
+	}
+
+	private static void flame(MultiBufferSource buffers, SaiyanLook look, float time, long seed, float charge, float flare, float strength, float girth,
+			float daylight) {
+		SaiyanAuraStyle s = SaiyanAuraStyle.of(look);
+		// Base has no aura of its own: only the charge lights it
+		if (look == SaiyanLook.BASE) {
+			strength *= Math.min(1f, charge * 1.4f);
+		}
+		float power = Mth.lerp(charge, s.idle(), 1f) * (1f + 0.06f * charge * Mth.sin(time * 0.45f));
+		SaiyanFlame.draw(buffers, s, time, seed, Math.max(power, flare * 1.2f), strength, girth, daylight);
 	}
 
 	/** Where the camera is in model space, and the viewer-facing plane for the few camera-facing bits. */
 	private static void setupCamera(Matrix4f m) {
-		curM = m;
 		INV.set(m).invert();
 		float w = INV.m33();
 		if (Math.abs(w) < 1e-6f) {
@@ -286,243 +289,7 @@ public final class SaiyanAuraRenderer {
 		rz = -fx;
 	}
 
-	// ---------------------------------------------------------------- the 3D flame shell
-
-	/** Columns round the body and rows from the feet to the crown. */
-	private static final int COLS = 28, ROWS = 14;
-	/** The current shell's grid (render thread only): positions (model space), base alpha. Column COLS repeats column 0. */
-	private static final float[][] GX = new float[COLS + 1][ROWS + 1], GY = new float[COLS + 1][ROWS + 1], GZ = new float[COLS + 1][ROWS + 1],
-			GK = new float[COLS + 1][ROWS + 1], GR = new float[COLS + 1][ROWS + 1];
-	/** The current shell's (or tongue set's) body: radius at the feet, at the widest, its height. */
-	private static float fFoot, fHalf, fHeight;
-	/** The matrix being drawn with (render thread only). */
-	private static Matrix4f curM;
-
-	/**
-	 * The shell's radius (x; z is {@link #DEPTH} of it) at {@code v} (0 feet .. 1 where the crown closes, beyond for the tongues
-	 * curling over the top): {@link #fFoot} at the feet, swelling to {@link #fHalf} round the chest (45% up), closing in over the
-	 * head to a fifth of it, then to nothing.
-	 */
-	private static float radius(float v) {
-		if (v <= 0f) {
-			return fFoot;
-		}
-		if (v < 0.45f) {
-			float s = v / 0.45f;
-			return fFoot + (fHalf - fFoot) * s * s * (3f - 2f * s);
-		}
-		if (v <= 1f) {
-			float t = (v - 0.45f) / 0.55f;
-			return fHalf * (1f - 0.8f * (float) Math.pow(t, 1.8f));
-		}
-		return Math.max(0f, fHalf * 0.2f * (1f - (v - 1f) * 2.2f));
-	}
-
-	/** Height above the feet (model units) of {@code v} up the shell. */
-	private static float heightAt(float v) {
-		return -0.06f + v * fHeight;
-	}
-
-	private static float smooth(float a, float b, float x) {
-		float t = Mth.clamp((x - a) / (b - a), 0f, 1f);
-		return t * t * (3f - 2f * t);
-	}
-
-	/**
-	 * One flame shell round the body. {@code aFill} where you look straight through it, up to {@code aFill + aEdge} at the
-	 * silhouette (colour {@code colFill} -> {@code colRim} with it). {@code tipFade}: how much the crown's points dim toward their
-	 * tips; {@code quick}: how fast its points flicker.
-	 */
-	private static void shell(VertexConsumer vc, float time, long seed, float speed, float foot, float half, float height, float jut,
-			int colFill, int colRim, float aFill, float aEdge, float tipFade, float quick) {
-		fFoot = foot;
-		fHalf = half;
-		fHeight = height;
-		float ts = time * speed;
-		float breathe = 1f + 0.03f * Mth.sin(ts * 0.21f + hash(seed) * 6.283f);
-		// the whole flame sways a little
-		float swayX = 0.05f * Mth.sin(ts * 0.11f + hash(seed + 1) * 6.283f), swayZ = 0.04f * Mth.sin(ts * 0.087f + hash(seed + 2) * 6.283f);
-		for (int i = 0; i < COLS; i++) {
-			float ph = hash(seed + i * 7L) * 6.283f;
-			// the crown: alternate columns rise into tall points, each jumping to a new height every couple of ticks
-			long boil = (long) Math.floor(ts * quick / 2.5f + hash(seed + i * 13L) * 3f);
-			float spike = ((i & 1) == 0 ? 0.62f : 0.12f) + 0.38f * hash(seed + i * 31L + boil * 7919L);
-			float ang0 = i * (Mth.TWO_PI / COLS);
-			for (int j = 0; j <= ROWS; j++) {
-				float v = j / (float) ROWS;
-				float wv = (float) Math.pow(smooth(0.5f, 1f, v), 1.5f);
-				// a slow swirl up the flame
-				float ang = ang0 + 0.07f * Mth.sin(ts * 0.13f + v * 4f + ph) + 0.08f * v * Mth.sin(ts * 0.05f);
-				// thorns climbing every column, out of step: each swells slowly going up and breaks off sharply at its tip (a
-				// sawtooth), so the outline is a stack of upward-pointing flame thorns that travel up the sides
-				float saw = v * 5f - ts * 0.028f + ph * 0.159f;
-				float ridge = (float) Math.pow(saw - Mth.floor(saw), 3f);
-				float r = radius(v) * breathe * (1f + 0.28f * ridge * (1f - 0.6f * wv)) * (1f + 0.35f * spike * wv);
-				float u = heightAt(v) + jut * 2.0f * spike * wv;
-				float lean = (u / fHeight) * (u / fHeight);
-				GX[i][j] = r * Mth.cos(ang) + swayX * lean;
-				GZ[i][j] = r * DEPTH * Mth.sin(ang) + swayZ * lean;
-				GY[i][j] = FEET - u;
-				// the feet sit in it (soft bottom), bands of light flow up, the points dim toward their tips
-				float bottom = smooth(-0.04f, 0.24f, v);
-				float flow = 0.72f + 0.28f * Mth.sin(v * 9f - ts * 0.75f + ph * 2f);
-				float tip = 1f - tipFade * smooth(0.82f, 1f, v);
-				GK[i][j] = bottom * flow * tip * (1f + 0.4f * ridge);
-			}
-		}
-		for (int j = 0; j <= ROWS; j++) {
-			GX[COLS][j] = GX[0][j];
-			GY[COLS][j] = GY[0][j];
-			GZ[COLS][j] = GZ[0][j];
-			GK[COLS][j] = GK[0][j];
-		}
-		// how edge-on each vertex is to the viewer: 1 at the silhouette, 0 looking straight through
-		for (int i = 0; i < COLS; i++) {
-			int ip = (i + 1) % COLS, im = (i + COLS - 1) % COLS;
-			for (int j = 0; j <= ROWS; j++) {
-				int jp = Math.min(ROWS, j + 1), jm = Math.max(0, j - 1);
-				float ax = GX[ip][j] - GX[im][j], ay = GY[ip][j] - GY[im][j], az = GZ[ip][j] - GZ[im][j];
-				float bx = GX[i][jp] - GX[i][jm], by = GY[i][jp] - GY[i][jm], bz = GZ[i][jp] - GZ[i][jm];
-				float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-				float vx = camX - GX[i][j], vy = camY - GY[i][j], vz = camZ - GZ[i][j];
-				float nl = Mth.sqrt(nx * nx + ny * ny + nz * nz) * Mth.sqrt(vx * vx + vy * vy + vz * vz);
-				float dot = nl < 1e-6f ? 0f : Math.abs(nx * vx + ny * vy + nz * vz) / nl;
-				GR[i][j] = 1f - dot;
-			}
-		}
-		for (int j = 0; j <= ROWS; j++) {
-			GR[COLS][j] = GR[0][j];
-		}
-		for (int i = 0; i < COLS; i++) {
-			for (int j = 0; j < ROWS; j++) {
-				sv(vc, i, j, colFill, colRim, aFill, aEdge);
-				sv(vc, i + 1, j, colFill, colRim, aFill, aEdge);
-				sv(vc, i + 1, j + 1, colFill, colRim, aFill, aEdge);
-				sv(vc, i, j + 1, colFill, colRim, aFill, aEdge);
-			}
-		}
-	}
-
-	/** A shell vertex: the edge light curve (sharp, so the middle stays clear) and the colour turning white-hot toward the rim. */
-	private static void sv(VertexConsumer vc, int i, int j, int colFill, int colRim, float aFill, float aEdge) {
-		float rim = GR[i][j];
-		float e = rim * rim * rim;
-		float a = (aFill + aEdge * (0.25f * rim * rim + 0.75f * e * e)) * GK[i][j];
-		v(vc, curM, GX[i][j], GY[i][j], GZ[i][j], mix(colFill, colRim, e), a);
-	}
-
-	// ---------------------------------------------------------------- flame tongues (3D crossed ribbons)
-
-	private static final int TONGUE_SEGS = 6;
-
-	/**
-	 * {@code count} flame tongues on a shell of the given size: each born between {@code vMin} and {@code vMax} up it at a random
-	 * angle, rising {@code rise} further while it stretches and fades. Two ribbons each, crossed (along the shell and out of it),
-	 * so each tongue has volume from any side. Low ones flare out like thorns, high ones curl in over the head. {@code colBase}
-	 * at the root to {@code colTip}; dimmed where the viewer looks through the middle of the aura.
-	 */
-	private static void tongues(VertexConsumer vc, float time, long seed, float speed, float foot, float half, float height, int count,
-			float vMin, float vMax, float rise, float len0, int colBase, int colTip, float alpha, float width) {
-		fFoot = foot;
-		fHalf = half;
-		fHeight = height;
-		long boil = (long) Math.floor(time * speed / 2f);
-		for (int i = 0; i < count; i++) {
-			float h0 = hash(seed + i * 977L), h1 = hash(seed + i * 131L + 5), h2 = hash(seed + i * 71L + 9);
-			float period = (16f + 12f * h0) / speed;
-			float ph = time / period + h1;
-			int cycle = (int) Math.floor(ph);
-			ph -= cycle;
-			float life = (float) Math.pow(Mth.sin(Mth.PI * ph), 0.8f);
-			if (life < 0.02f) {
-				continue;
-			}
-			// every cycle re-rolls where it is born, so the pattern never repeats visibly
-			float ang = hash(seed + i * 977L + cycle * 7919L) * Mth.TWO_PI;
-			float v0 = Mth.lerp(hash(seed + i * 131L + cycle * 104729L), vMin, vMax) + ph * rise;
-			// the hand-drawn flicker: a new length every couple of ticks
-			float flick = 0.7f + 0.6f * hash(seed + i * 37L + (boil + i) * 15485863L);
-			float len = len0 * (0.7f + 0.6f * h2) * (0.6f + 0.6f * Mth.sin(Mth.PI * ph)) * flick;
-			float w = width * (0.13f + 0.08f * h0) * (fHalf / 0.8f);
-			// low tongues flare out (thorns at the feet), high ones lean in over the head
-			float out = Mth.clamp(0.55f - v0, -0.4f, 0.55f) * 1.4f;
-			float swirl = (h2 - 0.5f) * 0.5f;
-			float ca = Mth.cos(ang), sa = Mth.sin(ang);
-			// how edge-on this side of the aura is to the viewer (outward normal vs the view), and each ribbon's facing
-			float bx = radius(Math.min(v0, 1f)) * ca, bz = radius(Math.min(v0, 1f)) * DEPTH * sa, by = FEET - heightAt(v0);
-			float vx = camX - bx, vy = camY - by, vz = camZ - bz;
-			float vl = Mth.sqrt(vx * vx + vy * vy + vz * vz) + 1e-5f;
-			vx /= vl;
-			vy /= vl;
-			vz /= vl;
-			// the oval's outward normal at this angle: (DEPTH cos, sin)
-			float nX = DEPTH * ca, nZ = sa;
-			float nl2 = Mth.sqrt(nX * nX + nZ * nZ) + 1e-5f;
-			nX /= nl2;
-			nZ /= nl2;
-			float rim = 1f - Math.abs(nX * vx + nZ * vz);
-			float vis = firstPerson ? 1f : 0.25f + 0.75f * rim * rim;
-			// the ribbon along the shell (normal = outward) and the one sticking out of it (normal = along the shell)
-			float tX = -nZ, tZ = nX;
-			float faceAlong = Math.abs(nX * vx + nZ * vz), faceOut = Math.abs(tX * vx + tZ * vz);
-			float a = alpha * life * vis;
-			ribbon(vc, i, ang, swirl, v0, len, w, out, tX, 0f, tZ, colBase, colTip, a * (0.35f + 0.65f * faceAlong) * 0.6f);
-			ribbon(vc, i, ang, swirl, v0, len, w, out, nX, 0.25f, nZ, colBase, colTip, a * (0.35f + 0.65f * faceOut));
-		}
-	}
-
-	/**
-	 * One tongue ribbon along its spine (rising from {@code v0} by {@code len} model units, flaring by {@code out}), spread
-	 * across ({@code sx}, {@code sy}, {@code sz}); bright along the spine, soft at the sides, round at the root, pointed at the tip.
-	 */
-	private static void ribbon(VertexConsumer vc, int idx, float ang0, float swirl, float v0, float len, float w, float out, float sx, float sy,
-			float sz, int colBase, int colTip, float a) {
-		if (a < 0.004f) {
-			return;
-		}
-		float pxL = 0, pyL = 0, pzL = 0, pxC = 0, pyC = 0, pzC = 0, pxR = 0, pyR = 0, pzR = 0, pa = 0;
-		int pc = colBase;
-		float u0 = heightAt(v0);
-		for (int k = 0; k <= TONGUE_SEGS; k++) {
-			float s = k / (float) TONGUE_SEGS;
-			float u = u0 + s * len;
-			float v = (u + 0.06f) / fHeight;
-			float ang = ang0 + swirl * s;
-			float r = radius(Math.max(0f, v)) * (1.03f + out * (float) Math.pow(s, 1.4f));
-			// a slight S-curve sideways as it rises
-			float bend = Mth.sin(s * Mth.PI) * 0.06f * (idx % 2 == 0 ? 1f : -1f);
-			float cx = r * Mth.cos(ang) - Mth.sin(ang) * bend, cz = r * DEPTH * Mth.sin(ang) + Mth.cos(ang) * bend, cy = FEET - u;
-			float cw = w * (float) Math.pow(Mth.sin(Mth.PI * Math.min(1f, s * 0.85f + 0.15f)), 0.6f) * (1f - 0.7f * s);
-			float ca = a * (float) Math.pow(1f - s, 0.6f) * Math.min(1f, s * 4f + 0.35f);
-			int cc = mix(colBase, colTip, s);
-			// the ribbon's own up-tilt: a radial ribbon also leans a touch up so it never lies flat from above
-			float lx = cx - sx * cw, ly = cy - sy * cw, lz = cz - sz * cw;
-			float rx2 = cx + sx * cw, ry2 = cy + sy * cw, rz2 = cz + sz * cw;
-			if (k > 0) {
-				v(vc, curM, pxL, pyL, pzL, pc, 0f);
-				v(vc, curM, pxC, pyC, pzC, pc, pa);
-				v(vc, curM, cx, cy, cz, cc, ca);
-				v(vc, curM, lx, ly, lz, cc, 0f);
-				v(vc, curM, pxC, pyC, pzC, pc, pa);
-				v(vc, curM, pxR, pyR, pzR, pc, 0f);
-				v(vc, curM, rx2, ry2, rz2, cc, 0f);
-				v(vc, curM, cx, cy, cz, cc, ca);
-			}
-			pxL = lx;
-			pyL = ly;
-			pzL = lz;
-			pxC = cx;
-			pyC = cy;
-			pzC = cz;
-			pxR = rx2;
-			pyR = ry2;
-			pzR = rz2;
-			pa = ca;
-			pc = cc;
-		}
-	}
-
-	// ---------------------------------------------------------------- streaks, embers, ground
+	// ---------------------------------------------------------------- streaks, ground
 
 	/** Fast thin lines of light rising through the aura (charging), some in front of the body and some behind. */
 	private static void streaks(VertexConsumer vc, Matrix4f m, float time, long seed, int count, float halfW, float topY, int col, float alpha) {
@@ -559,36 +326,6 @@ public final class SaiyanAuraRenderer {
 			pv(vc, m, x + w, yBot, d, col, 0f);
 			pv(vc, m, x + w * 1.4f, yh, d, col, 0f);
 			pv(vc, m, x, yh, d, col, a);
-		}
-	}
-
-	/** Small sparks drifting up and out of the aura, all round it. */
-	private static void embers(VertexConsumer vc, Matrix4f m, float time, long seed, int count, float halfW, float topY, int col, int colOut,
-			float alpha) {
-		for (int i = 0; i < count; i++) {
-			float h0 = hash(seed + i * 41L), h1 = hash(seed + i * 43L + 3);
-			float period = 18f + 14f * h0;
-			float ph = time / period + h1;
-			int cycle = (int) Math.floor(ph);
-			ph -= cycle;
-			float r0 = hash(seed + i * 41L + cycle * 7919L), r1 = hash(seed + i * 43L + cycle * 104729L);
-			float ang = r0 * Mth.TWO_PI;
-			float rr = halfW * (0.55f + 0.35f * r1 + 0.3f * ph);
-			float ex = rr * Mth.cos(ang) + 0.05f * Mth.sin(time * 0.4f + h0 * 6f), ez = rr * DEPTH * Mth.sin(ang);
-			float y = FEET - 0.2f - ph * (FEET - topY + 0.6f) * (0.6f + 0.4f * r1);
-			float a = alpha * Mth.sin(Mth.PI * ph) * (0.5f + 0.5f * Mth.sin(time * 1.3f + h1 * 20f));
-			float s = 0.025f + 0.025f * r1;
-			int c = mix(col, colOut, ph);
-			// a tiny soft diamond facing the viewer with a short tail below (it is rising)
-			float px = ex, pz = ez;
-			v(vc, m, px, y, pz, c, a);
-			v(vc, m, px - rx * s, y, pz - rz * s, c, 0f);
-			v(vc, m, px, y + s * 2.6f, pz, c, 0f);
-			v(vc, m, px + rx * s, y, pz + rz * s, c, 0f);
-			v(vc, m, px, y, pz, c, a);
-			v(vc, m, px + rx * s, y, pz + rz * s, c, 0f);
-			v(vc, m, px, y - s * 1.6f, pz, c, 0f);
-			v(vc, m, px - rx * s, y, pz - rz * s, c, 0f);
 		}
 	}
 
@@ -636,8 +373,7 @@ public final class SaiyanAuraRenderer {
 	 * The transformation, over its first ~30 ticks: a flash with star rays out of the chest (first 14), a pillar of light up
 	 * into the sky (first 22) and a shockwave ring rolling out along the ground (first 26; {@code groundY} NaN in the air).
 	 */
-	private static void burst(VertexConsumer vc, Matrix4f m, float t, int[] pal, float groundY, long seed) {
-		int glowCol = pal[1], core = pal[2];
+	private static void burst(VertexConsumer vc, Matrix4f m, float t, int glowCol, int core, float groundY, long seed) {
 		float chestY = 0.35f;
 		// the camera-facing basis at the chest, for the flash and the rays
 		float tx = camX, ty = camY - chestY, tz = camZ;
@@ -782,7 +518,7 @@ public final class SaiyanAuraRenderer {
 		if (firstPerson && k > 0f) {
 			// nothing right at the eyes: fade out inside ~0.75 blocks of the camera
 			float dx = x - camX, dy = y - camY, dz = z - camZ;
-			k *= smooth(0.3f, 0.8f, Mth.sqrt(dx * dx + dy * dy + dz * dz));
+			k *= SaiyanFlame.smooth(0.3f, 0.8f, Mth.sqrt(dx * dx + dy * dy + dz * dz));
 		}
 		vc.addVertex(m, x, y, z).setColor((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, Math.max(0, Math.min(255, (int) (k * 255f))));
 	}

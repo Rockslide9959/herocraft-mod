@@ -1,0 +1,385 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.client.saiyan.SaiyanFx;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanLook;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped): v0.18.2 Saiyan looks. run/saiyanlooks.flag holds the scenes to film (words: stills, films, fp, crowd, hair).
+ * Looks are put on with SaiyanFx.debugLook; the line-up are client-only RemotePlayers. Closes itself; a watchdog halts it after 7 minutes.
+ */
+public final class SaiyanLooksHarness implements ClientModInitializer {
+	private static boolean created;
+	private static int wait, ticks;
+	private static String scenes = "";
+	private static final File OUT = new File("saiyanlooks_out");
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int film0 = -1, filmEnd = -1;
+	private static String filmDir;
+	/** Camera: round the local player (or {@link #fixed}), degrees from his front, distance, height, what it looks at. */
+	public static volatile boolean camOn;
+	public static volatile float angle, spin, dist, height, lookH;
+	public static volatile Vec3 fixed;
+	private static Vec3 home;
+	private static float yaw, pitch;
+	private static boolean forward;
+	private static final List<RemotePlayer> CAST = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyanlooks.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			scenes = Files.readString(flag).trim();
+		} catch (Exception e) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanLooksHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void shot(String name) {
+		new File(OUT, "screenshots/" + name + ".png").getParentFile().mkdirs();
+		Screenshot.grab(OUT, name + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = "film_" + dir;
+		});
+	}
+
+	private static void cam(Vec3 at, float a, float s, float d, float h, float l) {
+		fixed = at;
+		angle = a;
+		spin = s;
+		dist = d;
+		height = h;
+		lookH = l;
+		camOn = true;
+		if (at == null) {
+			Minecraft.getInstance().options.fov().set(50);
+		}
+		Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void fp() {
+		camOn = false;
+		Minecraft.getInstance().options.fov().set(70);
+		Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	private static void look(SaiyanLook l, int kk, boolean charge, boolean burst) {
+		SaiyanFx.debugLook(Minecraft.getInstance().player, l, kk, charge, burst);
+	}
+
+	private static void still() {
+		forward = false;
+		yaw = 0;
+		pitch = 4;
+		server(p -> {
+			if (Saiyan.isFlying(p)) {
+				com.projecthero.mod.saiyan.SaiyanFlight.toggle(p);
+			}
+			p.setDeltaMovement(Vec3.ZERO);
+			p.connection.teleport(home.x, home.y, home.z, 0f, 4f);
+		});
+	}
+
+	private static void time(long t) {
+		server(p -> p.serverLevel().setDayTime(t));
+	}
+
+	private static void cast(Minecraft mc, SaiyanLook[] looks, double gap, boolean charge) {
+		clearCast(mc);
+		for (int i = 0; i < looks.length; i++) {
+			UUID id = new UUID(7, (i * 5 + 3) * 11L);
+			RemotePlayer p = new RemotePlayer(mc.level, new GameProfile(id, "Saiyan" + i));
+			p.setId(90000 + i);
+			Vec3 at = home.add((looks.length - 1) * gap / 2 - i * gap, 0, 12);
+			p.absMoveTo(at.x, at.y, at.z, 180f, 0f);
+			p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = 180f;
+			p.setOnGround(true);
+			p.setAttached(ModAttachments.SAIYAN_STATE, mc.player.getAttached(ModAttachments.SAIYAN_STATE));
+			mc.level.addEntity(p);
+			SaiyanFx.debugLook(p, looks[i], 0, charge || looks[i] == SaiyanLook.BASE, false);
+			CAST.add(p);
+		}
+	}
+
+	private static void clearCast(Minecraft mc) {
+		for (RemotePlayer p : CAST) {
+			mc.level.removeEntity(p.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+		}
+		CAST.clear();
+	}
+
+	private static int rows(Minecraft mc, int t, String tag, boolean charge) {
+		SaiyanLook[] all = SaiyanLook.values();
+		for (int i = 0; i < all.length; i += 5) {
+			SaiyanLook[] part = java.util.Arrays.copyOfRange(all, i, Math.min(all.length, i + 5));
+			String n = tag + "_" + (i / 5 + 1);
+			at(t, () -> {
+				cast(mc, part, 3.4, charge);
+				mc.options.fov().set(40);
+				cam(home.add(0, 0, 12), 180f, 0f, 13.5f, 0.7f, 2.1f);
+			});
+			at(t + 45, () -> shot(n));
+			at(t + 50, () -> shot(n + "b"));
+			t += 54;
+		}
+		return t;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 5;
+		at(0, () -> still());
+		if (scenes.contains("stills")) {
+			t = rows(mc, t, "day", false);
+			at(t, () -> time(18000));
+			t = rows(mc, t + 10, "night", false);
+			t = rows(mc, t, "night_charge", true);
+			at(t, () -> time(6000));
+			at(t + 1, () -> {
+				clearCast(mc);
+				mc.options.fov().set(50);
+			});
+			t += 5;
+		}
+		if (scenes.contains("angles")) {
+			SaiyanLook[] four = { SaiyanLook.SSJ, SaiyanLook.SSG, SaiyanLook.SSB, SaiyanLook.UI_MASTERED };
+			at(t, () -> cast(mc, four, 3.4, false));
+			float[][] views = { { 180, 4.5f }, { 140, 8f }, { 0, 9f }, { 90, 3f } };
+			for (int i = 0; i < views.length; i++) {
+				float[] v = views[i];
+				String n = "angle_" + i;
+				at(t + 40 + i * 6, () -> cam(home.add(0, 0, 12), v[0], 0f, v[1] == 8f ? 3f : 9f, v[1] == 9f ? 1f : v[1], 1.2f));
+				at(t + 44 + i * 6, () -> shot(n));
+			}
+			t += 70;
+			at(t, () -> clearCast(mc));
+			t += 3;
+		}
+		for (SaiyanLook l : new SaiyanLook[] { SaiyanLook.SSG, SaiyanLook.SSB, SaiyanLook.SSB_KAIOKEN, SaiyanLook.SSJ, SaiyanLook.UI_MASTERED, SaiyanLook.KAIOKEN_1 }) {
+			boolean kk = l == SaiyanLook.KAIOKEN_1;
+			boolean lead = l == SaiyanLook.SSG || l == SaiyanLook.SSB;
+			String n = l.id;
+			Runnable wear = () -> look(kk ? SaiyanLook.BASE : l, kk ? 1 : 0, false, false);
+			if (scenes.contains("films")) {
+				at(t, () -> {
+					still();
+					look(SaiyanLook.BASE, 0, false, false);
+					cam(null, 15f, 1.6f, 5.2f, 0.5f, 1.75f);
+				});
+				// transforms, stands, charges
+				film(t + 12, t + 132, n + "_stand");
+				at(t + 18, () -> look(kk ? SaiyanLook.BASE : l, kk ? 1 : 0, false, !kk));
+				at(t + 90, () -> look(kk ? SaiyanLook.BASE : l, kk ? 1 : 0, true, false));
+				t += 134;
+				if (lead) {
+					at(t, () -> {
+						still();
+						wear.run();
+						cam(null, 65f, 0.8f, 5.6f, 0.8f, 1.4f);
+					});
+					at(t + 15, () -> forward = true);
+					film(t + 18, t + 88, n + "_run");
+					at(t + 50, () -> yaw = -70f);
+					t += 90;
+					at(t, () -> {
+						still();
+						cam(null, 75f, 0.6f, 7.5f, 0.6f, 1.2f);
+						server(p -> {
+							p.connection.teleport(home.x, home.y + 10, home.z, 0f, -4f);
+							com.projecthero.mod.saiyan.SaiyanFlight.toggle(p);
+						});
+						pitch = -4f;
+					});
+					at(t + 25, () -> forward = true);
+					film(t + 12, t + 102, n + "_fly");
+					at(t + 75, () -> yaw = 60f);
+					t += 104;
+				}
+			}
+			if (scenes.contains("fp") && lead) {
+				at(t, () -> {
+					still();
+					wear.run();
+					fp();
+				});
+				film(t + 40, t + 160, n + "_first_person");
+				at(t + 80, () -> forward = true);
+				at(t + 120, () -> {
+					forward = false;
+					pitch = 40f;
+				});
+				at(t + 138, () -> pitch = -35f);
+				t += 162;
+			}
+		}
+		if (scenes.contains("fpall")) {
+			for (SaiyanLook l : SaiyanLook.values()) {
+				at(t, () -> {
+					still();
+					fp();
+					look(l, 0, l == SaiyanLook.BASE, false);
+				});
+				at(t + 30, () -> shot("fp_" + l.id));
+				t += 32;
+			}
+		}
+		if (scenes.contains("crowd")) {
+			at(t, () -> {
+				look(SaiyanLook.SSB, 0, false, false);
+				SaiyanLook[] c = new SaiyanLook[12];
+				for (int i = 0; i < 12; i++) {
+					c[i] = SaiyanLook.values()[2 + i];
+				}
+				clearCast(mc);
+				mc.options.framerateLimit().set(260);
+				cam(home.add(0, 0, 12), 180f, 0f, 15f, 2f, 1.5f);
+			});
+			at(t + 60, () -> System.out.println("[HARNESS] fps alone " + mc.getFps()));
+			at(t + 61, () -> {
+				SaiyanLook[] c = new SaiyanLook[12];
+				java.util.Arrays.fill(c, SaiyanLook.KAIOKEN_1);
+				cast(mc, c, 2.2, false);
+				CAST.forEach(SaiyanFx::debugClear);
+			});
+			at(t + 160, () -> System.out.println("[HARNESS] fps with 12 plain players " + mc.getFps()));
+			at(t + 161, () -> cast(mc, java.util.Arrays.copyOfRange(SaiyanLook.values(), 2, 14), 2.2, false));
+			at(t + 260, () -> System.out.println("[HARNESS] fps with 12 idle auras " + mc.getFps()));
+			at(t + 261, () -> cast(mc, java.util.Arrays.copyOfRange(SaiyanLook.values(), 2, 14), 2.2, true));
+			at(t + 360, () -> System.out.println("[HARNESS] fps with 12 charging " + mc.getFps()));
+			at(t + 361, () -> shot("crowd"));
+			t += 260;
+			t += 104;
+		}
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				created = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				LevelSettings s = new LevelSettings("LOOKS_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules,
+						WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+								.createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		int t = ++ticks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+		}
+		if (t == 40) {
+			mc.options.fov().set(50);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			mc.options.hideGui = true;
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			server(p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				com.projecthero.mod.calling.SpawnCallings.clearSessionState(); // no hero offer sparkling in the films
+				Saiyan.grant(p);
+			});
+			home = mc.player.position();
+		}
+		if (t < 120) {
+			return;
+		}
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		var p = mc.player;
+		p.setYRot(p.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - p.getYRot()) * 0.3f);
+		p.setXRot(p.getXRot() + (pitch - p.getXRot()) * 0.3f);
+		mc.options.keyUp.setDown(forward);
+		mc.options.keySprint.setDown(forward);
+		angle += spin;
+		for (RemotePlayer r : CAST) {
+			r.tickCount++;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s >= film0 && s < filmEnd) {
+			shot(String.format(filmDir + "/f%03d", s - film0));
+		}
+	}
+}
