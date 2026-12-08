@@ -824,6 +824,10 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 			int m = n;
 			server(p -> check("match " + m + " is next (" + team().match + "), health " + p.getHealth(), team().match == m && TrialsPlan.inPrison(TrialsPlan.local(p.position()))));
 			gear(true);
+			if (crew) {
+				cmd("effect give " + me + " minecraft:strength infinite 14 true"); // one fighter against a match for four
+				cmd("effect give " + me + " minecraft:regeneration infinite 3 true");
+			}
 			onLift();
 			if (n == 1) {
 				server(p -> { if (!MOCKS.isEmpty()) { MOCKS.get(0).teleportTo(p.serverLevel(), p.getX(), p.getY(), p.getZ(), 0, 0); } }); // half the team: the guards fetch the rest
@@ -840,9 +844,11 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 				boolean[] d = { false };
 				int sec = i;
 				server(p -> {
+					MOCKS.forEach(ServerPlayer::hasChangedDimension); // they have no client to say so, and can't be hurt until then
 					d[0] = team() == null || team().phase != TrialTeam.Phase.FIGHT;
 					if (!d[0] && sec % 30 == 29) {
 						StringBuilder b = new StringBuilder("m" + m + " " + sec + " s, hp " + (int) p.getHealth() + " at " + TrialsPlan.local(p.position()) + " |");
+						b.append(" standing " + arena().standing().size());
 						arena().enemies().forEach(e -> b.append(' ').append(e.getType().toShortString()).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
 						say(b.toString());
 					}
