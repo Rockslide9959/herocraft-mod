@@ -48,6 +48,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.TOOTH)), net.minecraft.network.chat.Component.translatable("projecthero.guide.space.sandworm.body"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.mars.worm.MarsWorm.BLADE),
 				net.minecraft.network.chat.Component.translatable("projecthero.guide.space.worm_blade.body"));
+		registration.addItemStackInfo(java.util.stream.Stream.of("crimsonite_helmet", "crimsonite_chestplate", "crimsonite_leggings", "crimsonite_boots", "kharak_cleaver", "kharak_spear", "kharak_maul", "kharak_shield").map(i -> new ItemStack(
+				net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(i)))).toList(),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.space.gladiator_gear.body"));
 		// v0.17.7: Thor acquisition -- the Star Forge, the Living Branch, the Stormbreaker Head, the Destroyer's egg
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.thoracquire.ThorAcquire.STAR_FORGE_ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.star_forge"));
