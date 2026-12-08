@@ -2725,10 +2725,39 @@
     "subtitle": "subtitles.projecthero.quirk_whoosh",
     "sounds": [
       {
-        "name": "projecthero:quirk/whoosh1"
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.57,
+        "pitch": 0.7
       },
       {
-        "name": "projecthero:quirk/whoosh2"
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.57,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.57,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.57,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.57,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.57,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.57,
+        "pitch": 0.7
       }
     ]
   },
@@ -2736,10 +2765,32 @@
     "subtitle": "subtitles.projecthero.quirk_impact",
     "sounds": [
       {
-        "name": "projecthero:quirk/impact1"
+        "name": "minecraft:entity/player/attack/strong1",
+        "volume": 0.857,
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:quirk/impact2"
+        "name": "minecraft:entity/player/attack/strong2",
+        "volume": 0.857,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong3",
+        "volume": 0.857,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong4",
+        "volume": 0.857,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong5",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong6",
+        "pitch": 0.8
       }
     ]
   },
@@ -2747,7 +2798,12 @@
     "subtitle": "subtitles.projecthero.quirk_impact_heavy",
     "sounds": [
       {
-        "name": "projecthero:quirk/impact_heavy"
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "pitch": 0.8
       }
     ]
   },
@@ -2755,7 +2811,10 @@
     "subtitle": "subtitles.projecthero.quirk_charge_up",
     "sounds": [
       {
-        "name": "projecthero:quirk/charge_up"
+        "name": "minecraft:mob/breeze/inhale1"
+      },
+      {
+        "name": "minecraft:mob/breeze/inhale2"
       }
     ]
   },
@@ -2763,7 +2822,8 @@
     "subtitle": "subtitles.projecthero.quirk_charge_loop",
     "sounds": [
       {
-        "name": "projecthero:quirk/charge_loop"
+        "name": "minecraft:block/beacon/ambient",
+        "pitch": 1.1
       }
     ]
   },
@@ -2771,7 +2831,8 @@
     "subtitle": "subtitles.projecthero.quirk_ultimate_sting",
     "sounds": [
       {
-        "name": "projecthero:quirk/ultimate_sting"
+        "name": "minecraft:block/beacon/activate",
+        "pitch": 0.9
       }
     ]
   },
@@ -2779,7 +2840,8 @@
     "subtitle": "subtitles.projecthero.quirk_meter_warning",
     "sounds": [
       {
-        "name": "projecthero:quirk/meter_warning"
+        "name": "minecraft:random/click",
+        "pitch": 0.8
       }
     ]
   },
@@ -2787,7 +2849,16 @@
     "subtitle": "subtitles.projecthero.quirk_combo",
     "sounds": [
       {
-        "name": "projecthero:quirk/combo"
+        "name": "minecraft:entity/player/attack/crit1",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/crit2",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/crit3",
+        "pitch": 1.1
       }
     ]
   },
@@ -2795,7 +2866,8 @@
     "subtitle": "subtitles.projecthero.quirk_ultra_ready",
     "sounds": [
       {
-        "name": "projecthero:quirk/ultra_ready"
+        "name": "minecraft:random/levelup",
+        "pitch": 1.3
       }
     ]
   },
@@ -2908,10 +2980,39 @@
     "subtitle": "subtitles.projecthero.quirk_erasure_scarf_whip",
     "sounds": [
       {
-        "name": "projecthero:quirk/erasure_scarf_whip1"
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.442,
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:quirk/erasure_scarf_whip2"
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.442,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.442,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.442,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.442,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.442,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.442,
+        "pitch": 0.8
       }
     ]
   },
@@ -2919,10 +3020,34 @@
     "subtitle": "subtitles.projecthero.quirk_erasure_scarf_snap",
     "sounds": [
       {
-        "name": "projecthero:quirk/erasure_scarf_snap1"
+        "name": "minecraft:entity/player/attack/strong1",
+        "volume": 0.54,
+        "pitch": 1.4
       },
       {
-        "name": "projecthero:quirk/erasure_scarf_snap2"
+        "name": "minecraft:entity/player/attack/strong2",
+        "volume": 0.54,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong3",
+        "volume": 0.54,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong4",
+        "volume": 0.54,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong5",
+        "volume": 0.63,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/player/attack/strong6",
+        "volume": 0.63,
+        "pitch": 1.4
       }
     ]
   },
@@ -2930,7 +3055,8 @@
     "subtitle": "subtitles.projecthero.quirk_erasure_glare",
     "sounds": [
       {
-        "name": "projecthero:quirk/erasure_glare"
+        "name": "minecraft:mob/illusion_illager/prepare_blind",
+        "pitch": 1.5
       }
     ]
   },
@@ -2938,7 +3064,28 @@
     "subtitle": "subtitles.projecthero.quirk_erasure_bind",
     "sounds": [
       {
-        "name": "projecthero:quirk/erasure_bind"
+        "name": "minecraft:item/armor/equip_leather1",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather2",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather3",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather4",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather5",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather6",
+        "pitch": 0.7
       }
     ]
   },
@@ -2946,7 +3093,8 @@
     "subtitle": "subtitles.projecthero.quirk_erasure_goggles",
     "sounds": [
       {
-        "name": "projecthero:quirk/erasure_goggles"
+        "name": "minecraft:item/spyglass/use",
+        "pitch": 1.035
       }
     ]
   },
@@ -2954,10 +3102,8 @@
     "subtitle": "subtitles.projecthero.quirk_zerogravity_touch",
     "sounds": [
       {
-        "name": "projecthero:quirk/zerogravity_touch1"
-      },
-      {
-        "name": "projecthero:quirk/zerogravity_touch2"
+        "name": "minecraft:random/pop",
+        "pitch": 0.6
       }
     ]
   },
@@ -2965,7 +3111,20 @@
     "subtitle": "subtitles.projecthero.quirk_zerogravity_float",
     "sounds": [
       {
-        "name": "projecthero:quirk/zerogravity_float"
+        "name": "minecraft:mob/breeze/idle_air1",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air2",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air3",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air4",
+        "pitch": 1.2
       }
     ]
   },
@@ -2973,7 +3132,16 @@
     "subtitle": "subtitles.projecthero.quirk_zerogravity_release",
     "sounds": [
       {
-        "name": "projecthero:quirk/zerogravity_release"
+        "name": "minecraft:mob/breeze/wind_burst1",
+        "pitch": 1.68
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst2",
+        "pitch": 1.68
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst3",
+        "pitch": 1.68
       }
     ]
   },
@@ -2981,7 +3149,20 @@
     "subtitle": "subtitles.projecthero.quirk_zerogravity_meteor",
     "sounds": [
       {
-        "name": "projecthero:quirk/zerogravity_meteor"
+        "name": "minecraft:block/deepslate/break1",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break2",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break3",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/break4",
+        "pitch": 0.6
       }
     ]
   },
@@ -2989,7 +3170,9 @@
     "subtitle": "subtitles.projecthero.quirk_zerogravity_push",
     "sounds": [
       {
-        "name": "projecthero:quirk/zerogravity_push"
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.759,
+        "pitch": 1.2
       }
     ]
   },
@@ -2997,10 +3180,34 @@
     "subtitle": "subtitles.projecthero.quirk_overhaul_disassemble",
     "sounds": [
       {
-        "name": "projecthero:quirk/overhaul_disassemble1"
+        "name": "minecraft:block/nether_bricks/break1",
+        "volume": 0.889,
+        "pitch": 0.7
       },
       {
-        "name": "projecthero:quirk/overhaul_disassemble2"
+        "name": "minecraft:block/nether_bricks/break2",
+        "volume": 0.889,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/nether_bricks/break3",
+        "volume": 0.889,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/nether_bricks/break4",
+        "volume": 0.889,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/nether_bricks/break5",
+        "volume": 0.889,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/nether_bricks/break6",
+        "volume": 0.889,
+        "pitch": 0.7
       }
     ]
   },
@@ -3008,10 +3215,20 @@
     "subtitle": "subtitles.projecthero.quirk_overhaul_spike",
     "sounds": [
       {
-        "name": "projecthero:quirk/overhaul_spike1"
+        "name": "minecraft:block/deepslate/break1",
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:quirk/overhaul_spike2"
+        "name": "minecraft:block/deepslate/break2",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/deepslate/break3",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/deepslate/break4",
+        "pitch": 0.8
       }
     ]
   },
@@ -3019,7 +3236,20 @@
     "subtitle": "subtitles.projecthero.quirk_overhaul_reassemble",
     "sounds": [
       {
-        "name": "projecthero:quirk/overhaul_reassemble"
+        "name": "minecraft:dig/stone1",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone2",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone3",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:dig/stone4",
+        "pitch": 0.7
       }
     ]
   },
@@ -3027,10 +3257,19 @@
     "subtitle": "subtitles.projecthero.quirk_dark_shadow_growl",
     "sounds": [
       {
-        "name": "projecthero:quirk/dark_shadow_growl1"
+        "name": "minecraft:mob/polarbear/warning1",
+        "volume": 0.84,
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:quirk/dark_shadow_growl2"
+        "name": "minecraft:mob/polarbear/warning2",
+        "volume": 0.84,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/polarbear/warning3",
+        "volume": 0.84,
+        "pitch": 0.8
       }
     ]
   },
@@ -3038,10 +3277,28 @@
     "subtitle": "subtitles.projecthero.quirk_dark_shadow_whoosh",
     "sounds": [
       {
-        "name": "projecthero:quirk/dark_shadow_whoosh1"
+        "name": "minecraft:mob/phantom/flap1",
+        "pitch": 1.7
       },
       {
-        "name": "projecthero:quirk/dark_shadow_whoosh2"
+        "name": "minecraft:mob/phantom/flap2",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:mob/phantom/flap3",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:mob/phantom/flap4",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:mob/phantom/flap5",
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:mob/phantom/flap6",
+        "pitch": 1.7
       }
     ]
   },
@@ -3049,7 +3306,24 @@
     "subtitle": "subtitles.projecthero.quirk_dark_shadow_roar",
     "sounds": [
       {
-        "name": "projecthero:quirk/dark_shadow_roar"
+        "name": "minecraft:mob/ravager/roar1",
+        "volume": 0.729,
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:mob/ravager/roar2",
+        "volume": 0.729,
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:mob/ravager/roar3",
+        "volume": 0.729,
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:mob/ravager/roar4",
+        "volume": 0.729,
+        "pitch": 1.5
       }
     ]
   },
@@ -3057,7 +3331,8 @@
     "subtitle": "subtitles.projecthero.quirk_engine_rev",
     "sounds": [
       {
-        "name": "projecthero:quirk/engine_rev"
+        "name": "minecraft:minecart/base",
+        "pitch": 1.5
       }
     ]
   },
@@ -3065,7 +3340,8 @@
     "subtitle": "subtitles.projecthero.quirk_engine_burst",
     "sounds": [
       {
-        "name": "projecthero:quirk/engine_burst"
+        "name": "minecraft:fireworks/launch1",
+        "pitch": 0.8
       }
     ]
   },
@@ -3073,7 +3349,9 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_crackle",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_crackle"
+        "name": "minecraft:fireworks/twinkle1",
+        "volume": 0.517,
+        "pitch": 1.7
       }
     ]
   },
@@ -3081,7 +3359,20 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_blast_small",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_blast_small"
+        "name": "minecraft:random/explode1",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "pitch": 1.9
       }
     ]
   },
@@ -3089,7 +3380,20 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_blast",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_blast"
+        "name": "minecraft:random/explode1",
+        "pitch": 1.25
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "pitch": 1.25
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "pitch": 1.25
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "pitch": 1.25
       }
     ]
   },
@@ -3097,7 +3401,20 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_howitzer",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_howitzer"
+        "name": "minecraft:random/explode1",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "pitch": 0.7
       }
     ]
   },
@@ -3105,7 +3422,8 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_stun",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_stun"
+        "name": "minecraft:fireworks/largeblast1",
+        "pitch": 1.5
       }
     ]
   },
@@ -3113,7 +3431,8 @@
     "subtitle": "subtitles.projecthero.quirk_explosion_pierce",
     "sounds": [
       {
-        "name": "projecthero:quirk/explosion_pierce"
+        "name": "minecraft:fireworks/blast1",
+        "pitch": 0.9
       }
     ]
   },
@@ -3121,7 +3440,8 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_roar",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_roar"
+        "name": "minecraft:mob/ghast/fireball4",
+        "pitch": 0.9
       }
     ]
   },
@@ -3129,7 +3449,8 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_jet",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_jet"
+        "name": "minecraft:mob/ghast/fireball4",
+        "pitch": 0.7
       }
     ]
   },
@@ -3137,7 +3458,8 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_vent",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_vent"
+        "name": "minecraft:random/fizz",
+        "pitch": 0.8
       }
     ]
   },
@@ -3145,7 +3467,8 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_beam",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_beam"
+        "name": "minecraft:mob/ghast/fireball4",
+        "pitch": 0.5
       }
     ]
   },
@@ -3153,7 +3476,9 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_comet",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_comet"
+        "name": "minecraft:mob/wither/shoot",
+        "volume": 0.6,
+        "pitch": 0.5
       }
     ]
   },
@@ -3161,7 +3486,39 @@
     "subtitle": "subtitles.projecthero.quirk_hellflame_whip",
     "sounds": [
       {
-        "name": "projecthero:quirk/hellflame_whip"
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.627,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.627,
+        "pitch": 0.8
       }
     ]
   },
@@ -7143,6 +7500,824 @@
         "name": "minecraft:entity/player/attack/sweep7",
         "volume": 0.7,
         "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_whoosh.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.326,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.326,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.326,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.326,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.326,
+        "pitch": 1.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.326,
+        "pitch": 1.9
+      }
+    ]
+  },
+  "quirk_impact.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/knockback1",
+        "volume": 0.8,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback2",
+        "volume": 0.8,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback3",
+        "volume": 0.8,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback4",
+        "volume": 0.8,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "quirk_impact_heavy.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/knockback1",
+        "volume": 0.63,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback2",
+        "volume": 0.63,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback3",
+        "volume": 0.63,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback4",
+        "volume": 0.63,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_impact_heavy.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "quirk_charge_up.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/sonic_charge1",
+        "volume": 0.4,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge2",
+        "volume": 0.4,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge3",
+        "volume": 0.4,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/warden/sonic_charge4",
+        "volume": 0.4,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "quirk_ultimate_sting.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.6,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.6,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "quirk_ultimate_sting.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide2",
+        "volume": 0.6
+      }
+    ]
+  },
+  "quirk_meter_warning.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/click",
+        "pitch": 0.65
+      }
+    ]
+  },
+  "quirk_combo.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/blast1",
+        "volume": 0.429,
+        "pitch": 1.6
+      }
+    ]
+  },
+  "quirk_erasure_scarf_whip.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/armor/equip_leather1",
+        "volume": 0.569,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather2",
+        "volume": 0.569,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather3",
+        "volume": 0.569,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather4",
+        "volume": 0.569,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather5",
+        "volume": 0.569,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather6",
+        "volume": 0.569,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "quirk_erasure_scarf_snap.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/leashknot/place1",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:entity/leashknot/place2",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:entity/leashknot/place3",
+        "pitch": 1.2
+      }
+    ]
+  },
+  "quirk_erasure_bind.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/leashknot/break1",
+        "volume": 0.9,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/leashknot/break2",
+        "volume": 0.9,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:entity/leashknot/break3",
+        "volume": 0.9,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "quirk_erasure_goggles.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/iron_trapdoor/close1",
+        "volume": 0.225,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close2",
+        "volume": 0.225,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close3",
+        "volume": 0.225,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:block/iron_trapdoor/close4",
+        "volume": 0.225,
+        "pitch": 2
+      }
+    ]
+  },
+  "quirk_zerogravity_touch.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/pufferfish/blow_up1",
+        "volume": 0.75,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/pufferfish/blow_up2",
+        "volume": 0.75,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "quirk_zerogravity_release.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/pufferfish/blow_out1",
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity/pufferfish/blow_out2",
+        "pitch": 0.9
+      }
+    ]
+  },
+  "quirk_zerogravity_push.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/knockback1",
+        "volume": 0.212,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback2",
+        "volume": 0.212,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback3",
+        "volume": 0.212,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:entity/player/attack/knockback4",
+        "volume": 0.212,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "quirk_zerogravity_meteor.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/pointed_dripstone/land1",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land2",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land3",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land4",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land5",
+        "volume": 0.8,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "quirk_zerogravity_meteor.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:dig/gravel1",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:dig/gravel2",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:dig/gravel3",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:dig/gravel4",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_zerogravity_meteor.layer3": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.3,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.3,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.3,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.3,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "quirk_overhaul_disassemble.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/turtle/egg/egg_break1"
+      },
+      {
+        "name": "minecraft:mob/turtle/egg/egg_break2"
+      }
+    ]
+  },
+  "quirk_overhaul_spike.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/evocation_illager/fangs",
+        "volume": 0.7,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "quirk_overhaul_reassemble.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:tile/piston/out",
+        "volume": 0.8,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_overhaul_reassemble.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:dig/stone1",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:dig/stone2",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:dig/stone3",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:dig/stone4",
+        "pitch": 0.85
+      }
+    ]
+  },
+  "quirk_overhaul_reassemble.layer3": {
+    "sounds": [
+      {
+        "name": "minecraft:block/deepslate/place1",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/place2",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/place3",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/place4",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/place5",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/deepslate/place6",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_dark_shadow_growl.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/phantom/idle1",
+        "volume": 0.235,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/phantom/idle2",
+        "volume": 0.235,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/phantom/idle3",
+        "volume": 0.235,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/phantom/idle4",
+        "volume": 0.235,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/phantom/idle5",
+        "volume": 0.235,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "quirk_dark_shadow_whoosh.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.544,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.544,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_dark_shadow_roar.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.365,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.365,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.365,
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.365,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "quirk_engine_rev.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.4,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "quirk_engine_burst.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.9,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_engine_burst.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.4,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.4,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.4,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.4,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "quirk_explosion_blast_small.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.8,
+        "pitch": 1.5
+      }
+    ]
+  },
+  "quirk_explosion_blast.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/largeblast1",
+        "volume": 0.5,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "quirk_explosion_howitzer.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "volume": 0.7
+      }
+    ]
+  },
+  "quirk_explosion_howitzer.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/largeblast1",
+        "volume": 0.7,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_explosion_stun.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.7,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.7,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.7,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.7,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "quirk_explosion_stun.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:fireworks/twinkle1",
+        "volume": 0.7
+      }
+    ]
+  },
+  "quirk_explosion_pierce.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.7,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.7,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.7,
+        "pitch": 1.7
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.7,
+        "pitch": 1.7
+      }
+    ]
+  },
+  "quirk_explosion_pierce.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.4,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "quirk_explosion_pierce.layer3": {
+    "sounds": [
+      {
+        "name": "minecraft:item/crossbow/shoot1",
+        "volume": 0.48,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/crossbow/shoot2",
+        "volume": 0.48,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:item/crossbow/shoot3",
+        "volume": 0.48,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "quirk_hellflame_roar.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:fire/fire",
+        "volume": 0.8,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "quirk_hellflame_jet.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.5,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "quirk_hellflame_vent.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.6,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_hellflame_beam.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.9,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "quirk_hellflame_beam.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:fire/fire",
+        "volume": 0.9
+      }
+    ]
+  },
+  "quirk_hellflame_comet.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "pitch": 0.5
+      }
+    ]
+  },
+  "quirk_hellflame_comet.layer2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.6,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "quirk_hellflame_comet.layer3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.9,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "quirk_hellflame_whip.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.537,
+        "pitch": 1.4
       }
     ]
   }
