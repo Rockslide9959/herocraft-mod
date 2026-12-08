@@ -280,5 +280,6 @@ public final class ServerStateReset {
 		com.projecthero.mod.space.weather.MarsDustStorm.reset(); // v0.17.7: the Mars dust storm
 		com.projecthero.mod.space.ares.AresPhase3.clearSessionState(); // v0.17.7 space phase 3: Ares Colossus storm zones (UUIDs, dimension keys, positions)
 		com.projecthero.mod.space.moonfolk.MoonfolkMod.clearSessionState(); // v0.18.2: what each Moon quest tracker shows
+		com.projecthero.mod.space.mars.MarsMod.clearSessionState(); // v0.18.2: Mars and the Trials of Ares
 	}
 }
