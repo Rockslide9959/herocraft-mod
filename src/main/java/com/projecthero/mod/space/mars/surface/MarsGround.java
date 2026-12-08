@@ -401,7 +401,14 @@ public final class MarsGround {
 	}
 
 	/** One volcano's tubes as strings of balls, sorted by chunk. */
+	/** The middle of lava tube {@code i} of a cell's Olympus, from its mouth inwards: x, y, z every 1.5 blocks or so. */
+	public List<double[]> tubeWay(long cell, int i) {
+		MarsMap.Spot s = map.layout(cell).olympus();
+		return s == null ? List.of() : tubes.computeIfAbsent(cell, k -> new Tubes(s, k)).ways.get(i);
+	}
+
 	private final class Tubes {
+		final List<List<double[]>> ways = new ArrayList<>();
 		final Long2ObjectOpenHashMap<List<Ball>> byChunk = new Long2ObjectOpenHashMap<>();
 		final List<int[]> mouths = new ArrayList<>();
 		final MarsMap.Spot s;
@@ -435,12 +442,18 @@ public final class MarsGround {
 		void tube(double a0, double r0, double y0, double a1, double r1, double y1, double sway, double bulge) {
 			double len = Math.hypot(Math.abs(a1 - a0) * ((r0 + r1) / 2 + bulge), r0 - r1);
 			int n = (int) (len / 1.5);
+			List<double[]> way = new ArrayList<>();
+			ways.add(way);
 			for (int i = -6; i <= n; i++) {
 				double k = i / (double) n, in = Math.sin(Math.PI * Math.max(0, k));
 				double ang = a0 + (a1 - a0) * k + sway * 0.22 * Math.sin(k * 15) * in;
 				double r = r0 + (r1 - r0) * k + bulge * in + sway * 20 * Math.sin(k * 11) * in;
 				double size = 5.2 + 1.1 * Math.sin(k * 23) + 2.5 * smooth(0.85, 1, Math.sin(k * 9 + a0));
-				add(new Ball(s.x() + Math.cos(ang) * r, y0 + (y1 - y0) * Math.max(0, k), s.z() + Math.sin(ang) * r, size));
+				Ball b = new Ball(s.x() + Math.cos(ang) * r, y0 + (y1 - y0) * Math.max(0, k), s.z() + Math.sin(ang) * r, size);
+				add(b);
+				if (i >= 0) {
+					way.add(new double[] { b.x, b.y, b.z });
+				}
 			}
 		}
 

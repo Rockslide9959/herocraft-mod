@@ -9,12 +9,17 @@ s = s.replace(/MoonFilmHarness/g, 'MarsFilmHarness').replace(/moon\.flag/g, 'mar
 cut('			if (mode.equals("mobs")) {', '		}\n		if (tk > 70) {', '			plan(mc);\n');
 cut('	private static void terrain(Minecraft mc) {', '	private static void createWorld() {', fs.readFileSync('scratchpad/MarsFilmPlans.v0182.java.txt', 'utf8').replace(/\r\n/g, '\n') + '\n');
 fs.writeFileSync('scratchpad/MarsFilmHarness.v0182.java.txt', s);
+// v0.18.1's terrain, for comparing
+const OLD = 'src/client/java/com/projecthero/mod/client/OldMarsTerrain.java';
 if (process.argv[2] === 'on') {
+  fs.writeFileSync(OLD, require('child_process').execSync('git show v0.18.1:src/main/java/com/projecthero/mod/space/worldgen/PlanetTerrain.java').toString()
+    .replace(/PlanetTerrain/g, 'OldMarsTerrain').replace('package com.projecthero.mod.space.worldgen;', 'package com.projecthero.mod.client;\n\nimport com.projecthero.mod.space.worldgen.*;'));
   fs.writeFileSync('src/client/java/com/projecthero/mod/client/MarsFilmHarness.java', s);
   const p = 'src/main/resources/fabric.mod.json', j = fs.readFileSync(p, 'utf8');
   if (!j.includes('MarsFilmHarness')) fs.writeFileSync(p, j.replace(/("client"\s*:\s*\[\s*)/, '$1"com.projecthero.mod.client.MarsFilmHarness", '));
 }
 if (process.argv[2] === 'off') {
+  fs.rmSync(OLD, { force: true });
   fs.rmSync('src/client/java/com/projecthero/mod/client/MarsFilmHarness.java', { force: true });
   const p = 'src/main/resources/fabric.mod.json', j = fs.readFileSync(p, 'utf8');
   fs.writeFileSync(p, j.replace('"com.projecthero.mod.client.MarsFilmHarness", ', ''));
