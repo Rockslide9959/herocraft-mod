@@ -809,7 +809,7 @@ public final class Tusk {
 		n.freeNailsUntil = now + TEA_FREE_NAILS;
 		Stands.save(p, n);
 		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, TEA_REGEN, TEA_REGEN_AMPLIFIER));
-		Stands.vfx(level(p), StandFxPayload.AURA, p.position(), new Vec3(0, 1, 0), 0.5f);
+		Stands.burst(p, false, 0.6f);
 		level(p).playSound(null, p.getX(), p.getY() + 0.5, p.getZ(), SoundEvents.PLAYER_BREATH, SoundSource.PLAYERS, 0.5f, 1.2f);
 	}
 

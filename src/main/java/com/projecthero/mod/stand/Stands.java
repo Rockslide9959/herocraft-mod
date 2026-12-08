@@ -262,6 +262,17 @@ public final class Stands {
 		}
 	}
 
+	/** v0.18.2: energy in the Stand's own colours pops out of its user's body ({@code out}) or, smaller, as it goes back in. */
+	static void burst(ServerPlayer player, boolean out, float size) {
+		StandType type = type(player);
+		if (type == null) {
+			return;
+		}
+		double how = Tusk.crawls(player) ? 10 + net.minecraft.util.Mth.positiveModulo(player.getYRot(), 360f) : 1;
+		vfx((ServerLevel) player.level(), com.projecthero.mod.stand.network.StandFxPayload.AURA, player.position(),
+				new Vec3(type.burstMain(), out ? how : -how, type.burstSecond()), size);
+	}
+
 	/**
 	 * Re-sends every online Stand user's state (a fresh copy, so Fabric syncs it again): called when someone becomes a Stand
 	 * user, whose client then receives the others' Stands it was not allowed to see before.
@@ -297,11 +308,11 @@ public final class Stands {
 		TimeStop.sendStateTo(player); // a Stand user sees a running stop's colour drain
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position().add(0, 1.0, 0);
-		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, player.position(), new Vec3(0, 1, 0), 1.4f);
 		if (type == StandType.TUSK && Tusk.awakens(player)) {
 			acquired(player, type); // the title comes after the scene
 			return true;
 		}
+		burst(player, true, 1.3f);
 		sound(level, c, StandSounds.AWAKEN, 1.0f, 1.0f);
 		title(player, type);
 		acquired(player, type);
@@ -376,10 +387,10 @@ public final class Stands {
 		save(player, n);
 		reconcile(player);
 		ServerLevel level = (ServerLevel) player.level();
-		// v0.17.3 (user: "when star platinum gets summoned make him come out of the player"): the glow rises off its user's body,
+		// v0.17.3 (user: "when star platinum gets summoned make him come out of the player"): the burst pops off its user's body,
 		// where it steps out of them (StandRender slides it back to its spot)
 		Vec3 c = player.position();
-		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, c, new Vec3(0, 1, 0), 1.0f);
+		burst(player, true, 1.0f);
 		StandType type = type(player);
 		sound(level, c.add(0, 1.0, 0), StandSounds.of(type, StandSounds.SUMMON), type == StandType.TUSK ? 0.9f : 0.6f, 1.0f);
 		if (type != null && type.humanoid()) {
@@ -404,7 +415,7 @@ public final class Stands {
 		reconcile(player);
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
-		vfx(level, com.projecthero.mod.stand.network.StandFxPayload.AURA, c, new Vec3(0, -1, 0), 0.8f);
+		burst(player, false, 0.6f);
 		sound(level, c.add(0, 1.0, 0), StandSounds.of(type(player), StandSounds.DISMISS), 0.5f, 1.0f);
 	}
 

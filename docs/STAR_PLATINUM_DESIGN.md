@@ -68,7 +68,7 @@ Power A, Speed A, Range C, Stamina A, Precision A, Potential A, shown on the men
 ## Keys
 | Key | Move | What it does |
 |---|---|---|
-| H | Summon / Dismiss | Star Platinum appears behind you with a menacing ゴゴゴ burst. While out, empty-hand punches become Stand punches (3-hit chain, +reach, the 3rd hit knocks back). |
+| H | Summon / Dismiss | Star Platinum appears behind you with a menacing ゴゴゴ sound, and (v0.18.2, every Stand) shards of energy in the Stand's own colour pop out of your body; fewer and smaller on a dismissal. No ring. Colours: `StandType.burstMain/burstSecond` (Star Platinum lavender, The World gold, Tusk pink in every Act, Mandom rose with gold). Your own is only a few faint shards in first person; Stand users only. While out, empty-hand punches become Stand punches (3-hit chain, +reach, the 3rd hit knocks back). |
 | N | Pose | The one pose for now (user, v0.17.2, `docs/reference/jotaro_pose/`): Jotaro's point, side-on, right arm thrust out, left hand on the hip; the Stand copies it from behind. Holding it briefly gives Resistance I. |
 | Shift+N | Stand Menu | Stat card, pose picker, move list with descriptions, settings (ORA text, rush auto-face). |
 | R | ORA Rush (hold) | A barrage in front: many fast hits on everything within reach, deflects arrows and projectiles. Releasing it (or Stamina running out) finishes with one ORAAA knockback punch. |

@@ -1346,6 +1346,26 @@ public final class StandsV0182Harness {
 				}
 			}
 		}
+		// ======================================================== round 10: every Stand out and away again, in its own colour
+		if (scenes.contains("r10_")) {
+			Object[][] who = { { "sp", StandType.STAR_PLATINUM, 0 }, { "tw", StandType.THE_WORLD, 0 }, { "t1", StandType.TUSK, 0 }, { "t4", StandType.TUSK, 2500 },
+					{ "md", StandType.MANDOM, 0 } };
+			for (Object[] w : who) {
+				as(mc, t, (StandType) w[1], (Integer) w[2]);
+				t += 20;
+				for (int view = 0; view < 2; view++) {
+					String n = "r10_" + w[0] + (view == 1 ? "_fp" : "");
+					if (want(n)) {
+						scene(mc, t, idx++, view == 1 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, view == 1 ? null : new Vec3(-1.8, 1.7, 3.4),
+								view == 1 ? null : new Vec3(0, 0.95, 0), false, false, 4f, null);
+						record(t + 14, n, 64);
+						at(t + 20, StandClient::pressH);
+						at(t + 56, StandClient::pressH);
+						t += 90;
+					}
+				}
+			}
+		}
 		// ======================================================== Mandom
 		as(mc, t, StandType.MANDOM, 0);
 		t += 30;
