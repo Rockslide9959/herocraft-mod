@@ -6,12 +6,16 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.allmight.AllMight;
+import com.projecthero.mod.hulk.Hulk;
+import com.projecthero.mod.titanshifter.TitanShifter;
 import com.projecthero.mod.hero.PowerSuppression;
 import com.projecthero.mod.space.mars.trials.place.TrialsPlan;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -112,6 +116,31 @@ public final class TrialsGuard {
 		if ((old != null && collar(old)) && !collar(s)) {
 			PowerSuppression.release(p);
 		}
+		if ((old == null || !collar(old)) && collar(s) && here(p.level())) {
+			standDown(p);
+		}
+	}
+
+	/** Beaten, or back from a match: no dimension change comes to switch the powers off, so each one's own handler for that runs here. */
+	private static void standDown(ServerPlayer p) {
+		try {
+			ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.invoker().afterChangeWorld(p, p.serverLevel(), p.serverLevel());
+		} catch (RuntimeException e) {
+			ProjectHeroMod.LOGGER.warn("[trials] a power didn't stand down for {}", p.getGameProfile().getName(), e);
+		}
+	}
+
+	/** The giants that a new dimension doesn't change back. */
+	private static void smallAgain(ServerPlayer p) {
+		if (Hulk.isHulk(p)) {
+			Hulk.revert(p, false);
+		}
+		if (TitanShifter.phase(p).insideForm()) {
+			TitanShifter.forceEnd(p, false);
+		}
+		if (AllMight.isFullPower(p) && p.tickCount % 20 == 0) {
+			AllMight.toggleForm(p);
+		}
 	}
 
 	private static boolean collar(int s) {
@@ -126,6 +155,7 @@ public final class TrialsGuard {
 	/** Every tick while collared. */
 	static void collar(ServerPlayer p) {
 		PowerSuppression.suppress(p, 5);
+		smallAgain(p);
 		if (!p.isCreative() && !p.isSpectator() && (p.getAbilities().mayfly || p.getAbilities().flying)) {
 			p.getAbilities().mayfly = false;
 			p.getAbilities().flying = false;
@@ -183,6 +213,9 @@ public final class TrialsGuard {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p) {
 				int s = state(p);
+				if (s == NONE && Trials.justFreed(p)) {
+					return source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+				}
 				if (collar(s)) {
 					return source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY); // /kill and the void end in beaten()
 				}
