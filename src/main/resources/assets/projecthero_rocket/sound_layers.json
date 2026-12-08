@@ -1,0 +1,22 @@
+{
+	"beep": {
+		"beep.layer1": 0
+	},
+	"ignite": {
+		"ignite.layer1": 0,
+		"ignite.layer2": 8
+	},
+	"engine": {
+		"engine.layer1": 0
+	},
+	"land": {
+		"land.layer1": 0,
+		"land.layer2": 6
+	},
+	"clamp": {
+		"clamp.layer1": 0
+	},
+	"hatch": {
+		"hatch.layer1": 0
+	}
+}

@@ -1,56 +1,244 @@
 {
-  "beep": {
-    "subtitle": "subtitles.projecthero.rocket.beep",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:beep",
-        "attenuation_distance": 24
-      }
-    ]
-  },
-  "ignite": {
-    "subtitle": "subtitles.projecthero.rocket.ignite",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:ignite",
-        "attenuation_distance": 96
-      }
-    ]
-  },
-  "engine": {
-    "subtitle": "subtitles.projecthero.rocket.engine",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:engine",
-        "attenuation_distance": 96
-      }
-    ]
-  },
-  "land": {
-    "subtitle": "subtitles.projecthero.rocket.land",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:land",
-        "attenuation_distance": 48
-      }
-    ]
-  },
-  "clamp": {
-    "subtitle": "subtitles.projecthero.rocket.clamp",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:clamp",
-        "attenuation_distance": 24
-      }
-    ]
-  },
-  "hatch": {
-    "subtitle": "subtitles.projecthero.rocket.hatch",
-    "sounds": [
-      {
-        "name": "projecthero_rocket:hatch",
-        "attenuation_distance": 16
-      }
-    ]
-  }
+	"beep": {
+		"subtitle": "subtitles.projecthero.rocket.beep",
+		"sounds": [
+			{
+				"name": "minecraft:note/bit",
+				"attenuation_distance": 24
+			}
+		]
+	},
+	"ignite": {
+		"subtitle": "subtitles.projecthero.rocket.ignite",
+		"sounds": [
+			{
+				"name": "minecraft:fireworks/launch1",
+				"volume": 0.858,
+				"pitch": 0.5,
+				"attenuation_distance": 96
+			}
+		]
+	},
+	"engine": {
+		"subtitle": "subtitles.projecthero.rocket.engine",
+		"sounds": [
+			{
+				"name": "minecraft:item/elytra/elytra_loop",
+				"volume": 0.412,
+				"pitch": 0.7,
+				"attenuation_distance": 96
+			}
+		]
+	},
+	"land": {
+		"subtitle": "subtitles.projecthero.rocket.land",
+		"sounds": [
+			{
+				"name": "minecraft:item/mace/smash_ground1",
+				"volume": 0.687,
+				"pitch": 0.8,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:item/mace/smash_ground2",
+				"volume": 0.687,
+				"pitch": 0.8,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:item/mace/smash_ground3",
+				"volume": 0.687,
+				"pitch": 0.8,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:item/mace/smash_ground4",
+				"volume": 0.687,
+				"pitch": 0.8,
+				"attenuation_distance": 48
+			}
+		]
+	},
+	"clamp": {
+		"subtitle": "subtitles.projecthero.rocket.clamp",
+		"sounds": [
+			{
+				"name": "minecraft:block/iron_door/close1",
+				"volume": 0.867,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/iron_door/close2",
+				"volume": 0.867,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/iron_door/close3",
+				"volume": 0.867,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/iron_door/close4",
+				"volume": 0.867,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			}
+		]
+	},
+	"hatch": {
+		"subtitle": "subtitles.projecthero.rocket.hatch",
+		"sounds": [
+			{
+				"name": "minecraft:block/iron_door/open1",
+				"pitch": 0.7
+			},
+			{
+				"name": "minecraft:block/iron_door/open2",
+				"pitch": 0.7
+			},
+			{
+				"name": "minecraft:block/iron_door/open3",
+				"pitch": 0.7
+			},
+			{
+				"name": "minecraft:block/iron_door/open4",
+				"pitch": 0.7
+			}
+		]
+	},
+	"beep.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:note/pling",
+				"volume": 0.8,
+				"attenuation_distance": 24
+			}
+		]
+	},
+	"ignite.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:random/explode1",
+				"volume": 0.772,
+				"pitch": 0.6,
+				"attenuation_distance": 96
+			},
+			{
+				"name": "minecraft:random/explode2",
+				"volume": 0.772,
+				"pitch": 0.6,
+				"attenuation_distance": 96
+			},
+			{
+				"name": "minecraft:random/explode3",
+				"volume": 0.772,
+				"pitch": 0.6,
+				"attenuation_distance": 96
+			},
+			{
+				"name": "minecraft:random/explode4",
+				"volume": 0.772,
+				"pitch": 0.6,
+				"attenuation_distance": 96
+			}
+		]
+	},
+	"ignite.layer2": {
+		"sounds": [
+			{
+				"name": "minecraft:mob/ghast/fireball4",
+				"volume": 0.686,
+				"pitch": 0.5,
+				"attenuation_distance": 96
+			}
+		]
+	},
+	"engine.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:minecart/base",
+				"volume": 0.687,
+				"pitch": 0.7,
+				"attenuation_distance": 96
+			}
+		]
+	},
+	"land.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:block/iron_door/close1",
+				"volume": 0.495,
+				"pitch": 0.5,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:block/iron_door/close2",
+				"volume": 0.495,
+				"pitch": 0.5,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:block/iron_door/close3",
+				"volume": 0.495,
+				"pitch": 0.5,
+				"attenuation_distance": 48
+			},
+			{
+				"name": "minecraft:block/iron_door/close4",
+				"volume": 0.495,
+				"pitch": 0.5,
+				"attenuation_distance": 48
+			}
+		]
+	},
+	"land.layer2": {
+		"sounds": [
+			{
+				"name": "minecraft:random/fizz",
+				"volume": 0.412,
+				"pitch": 0.6,
+				"attenuation_distance": 48
+			}
+		]
+	},
+	"clamp.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:block/netherite/break1",
+				"volume": 0.915,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/netherite/break2",
+				"volume": 0.915,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/netherite/break3",
+				"volume": 0.915,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			},
+			{
+				"name": "minecraft:block/netherite/break4",
+				"volume": 0.915,
+				"pitch": 0.6,
+				"attenuation_distance": 24
+			}
+		]
+	},
+	"hatch.layer1": {
+		"sounds": [
+			{
+				"name": "minecraft:random/fizz",
+				"volume": 0.333,
+				"pitch": 1.5
+			}
+		]
+	}
 }
