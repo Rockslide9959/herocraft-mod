@@ -50,6 +50,8 @@ public class KharakEntity extends GiantFighter {
 	/** The weapons, in the order of their bits in {@link #BROKEN}. */
 	static final String[] WEAPONS = { "hammer", "spear", "sword", "shield" };
 	private static final String[] ARMOUR = { "helm", "cuirass", "pauld_r", "pauld_l" };
+	/** Every bone he can lose. */
+	public static final List<String> LOSABLE = List.of("hammer", "spear", "sword", "shield", "helm", "cuirass", "pauld_r", "pauld_l");
 	private static final int HELM = 16, CUIRASS = 32, THROWN = 64;
 	private static final double GIRTH = 1.6;
 	private static final float SOFT = 1.5f;

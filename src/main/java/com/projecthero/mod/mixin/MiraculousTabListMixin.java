@@ -19,6 +19,9 @@ public abstract class MiraculousTabListMixin {
 		if (hero == null) {
 			hero = com.projecthero.mod.omnitrix.Omnitrix.alienName((ServerPlayer) (Object) this); // v0.17.2: and a Ben 10 alien
 		}
+		if (hero == null) { // v0.18.2: a champion of the Trials of Ares
+			hero = com.projecthero.mod.space.mars.fighters.GladiatorGear.titled((ServerPlayer) (Object) this, cir.getReturnValue() != null ? cir.getReturnValue() : ((ServerPlayer) (Object) this).getName()).orElse(null);
+		}
 		if (hero != null) {
 			cir.setReturnValue(hero);
 		}
