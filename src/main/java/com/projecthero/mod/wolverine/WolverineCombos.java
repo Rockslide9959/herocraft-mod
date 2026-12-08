@@ -35,6 +35,21 @@ public final class WolverineCombos {
 		return Vec3.directionFromRotation(0.0f, player.getYRot());
 	}
 
+	/** The lunge into a stab: closes the gap to whoever stands nearest ahead, so the claws really reach them. Nobody in range, no lunge. */
+	private static void closeIn(ServerPlayer player, double range) {
+		List<LivingEntity> ahead = WolverineAbilities.inCone(player, range, 0.6);
+		if (ahead.isEmpty()) {
+			return;
+		}
+		LivingEntity t = ahead.get(0);
+		Vec3 to = t.position().subtract(player.position()).multiply(1.0, 0.0, 1.0);
+		double gap = to.length() - t.getBbWidth() * 0.5 - 0.85;
+		if (gap > 0.1) {
+			Vec3 push = to.normalize().scale(Math.min(1.3, gap * 0.52)); // ground friction carries it about twice this far in four ticks
+			AbilityHelpers.launchSelf(player, new Vec3(push.x, player.getDeltaMovement().y, push.z));
+		}
+	}
+
 	// ---------------- R: Claw Rush ----------------
 
 	public static void clawRush(ServerPlayer player) {
@@ -80,6 +95,7 @@ public final class WolverineCombos {
 		WolverineAbilities.lock(player, WolverineConfig.IMPALE_THROW_TICK + 2);
 		Wolverine.markAction(player, ACT_IMPALE);
 		AbilityHelpers.sound(player, SoundEvents.WOLF_GROWL, 0.6f, 0.9f);
+		closeIn(player, WolverineConfig.IMPALE_RANGE);
 		WolverineScheduler.schedule(player, WolverineConfig.IMPALE_STAB_TICK, () -> stab(player));
 	}
 
@@ -168,6 +184,7 @@ public final class WolverineCombos {
 		WolverineAbilities.lock(player, end + 2);
 		Wolverine.markAction(player, ACT_BARRAGE);
 		AbilityHelpers.sound(player, SoundEvents.WOLF_GROWL, 0.9f, 0.6f);
+		closeIn(player, WolverineConfig.BARRAGE_RANGE);
 		for (int i = 0; i < end; i += 3) { // feet planted until the last strike
 			WolverineScheduler.schedule(player, i, () -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 6, true, false, false)));
 		}

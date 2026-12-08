@@ -57,6 +57,7 @@ public class WolverineRevampGameTests implements FabricGameTest {
 		Vec3 look = p.getLookAngle();
 		z.moveTo(p.getX() + look.x * distance, p.getY(), p.getZ() + look.z * distance);
 		z.setNoAi(true);
+		z.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 9999)); // no sunburn in the sums
 		h.getLevel().addFreshEntity(z);
 		return z;
 	}

@@ -144,7 +144,7 @@ public final class AdamantiumChamber {
 	// ---------------- starting ----------------
 
 	public static boolean hasLiquid(ServerPlayer player) {
-		return player.isCreative() || player.getInventory().countItem(WolverineItems.ADAMANTIUM_SERUM) > 0;
+		return player.getAbilities().instabuild || player.getInventory().countItem(WolverineItems.ADAMANTIUM_SERUM) > 0;
 	}
 
 	/** Why this player cannot start a run here (a lang key), or null if he can. */
@@ -332,7 +332,7 @@ public final class AdamantiumChamber {
 	private static void die(ServerPlayer player) {
 		release(player);
 		WolverineRuns.set(player, ChamberRun.NONE, 0.0f);
-		if (player.isCreative()) {
+		if (player.getAbilities().instabuild) {
 			player.displayClientMessage(Component.translatable("message.projecthero.adamantium_chamber.creative_fail").withStyle(ChatFormatting.GRAY), true);
 			return;
 		}
@@ -374,7 +374,7 @@ public final class AdamantiumChamber {
 	}
 
 	private static void win(ServerPlayer player, Session s) {
-		if (!player.isCreative()) {
+		if (!player.getAbilities().instabuild) {
 			player.getInventory().clearOrCountMatchingItems(i -> i.is(WolverineItems.ADAMANTIUM_SERUM), 1, player.inventoryMenu.getCraftSlots());
 			player.containerMenu.broadcastChanges();
 		}
@@ -418,7 +418,9 @@ public final class AdamantiumChamber {
 		sound(player, SoundEvents.GLASS_BREAK, 1.2f, 0.7f);
 		sound(player, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.3f);
 		sound(player, SoundEvents.RAVAGER_ROAR, 0.8f, 1.2f);
+		float health = player.getHealth();
 		Wolverine.setClaws(player, true);
+		player.setHealth(health); // he has paid enough: these claws come out for free
 		Wolverine.markAction(player, com.projecthero.mod.wolverine.WolverineShiftAbilities.ACT_ROAR);
 		player.setDeltaMovement(s.facing.getStepX() * 0.75, 0.32, s.facing.getStepZ() * 0.75);
 		player.hurtMarked = true;

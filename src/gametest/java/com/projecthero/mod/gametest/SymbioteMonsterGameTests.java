@@ -143,7 +143,7 @@ public class SymbioteMonsterGameTests implements FabricGameTest {
 			SymbioteAbilityManager.serverTick(p);
 			helper.assertTrue(!charging(p), "the charge is over");
 			helper.assertTrue(phase(p) == SymbioteMonsterState.COCOON, "3 s held: the cocoon");
-			helper.assertTrue(Math.abs(SymbioteVitalsManager.biomass(p) - (SymbioteVitalsManager.MAX_HP - SymbioteMonster.BIOMASS_COST)) < 0.01f,
+			helper.assertTrue(Math.abs(SymbioteVitalsManager.biomass(p) - (SymbioteVitalsManager.MAX_HP - SymbioteMonster.BIOMASS_COST)) < 1.7f, // a 4-tick regen installment may land on the same tick
 					"50 Biomass spent");
 			// the cocoon: invulnerable
 			helper.assertFalse(p.hurt(p.damageSources().generic(), 5.0f), "untouchable in the cocoon");

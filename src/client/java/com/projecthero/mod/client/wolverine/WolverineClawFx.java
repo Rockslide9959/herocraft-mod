@@ -177,7 +177,7 @@ public final class WolverineClawFx {
 		int rgb = trail.rage ? 0xFF9C9C : trail.bone ? 0xF0E2C0 : 0xB4DCFF;
 		Sample prev = null;
 		for (Sample s : trail.samples) {
-			if (prev != null) {
+			if (prev != null && s.time() - prev.time() < 2.0f) { // a longer gap is the next cut
 				float f0 = life(now - prev.time());
 				float f1 = life(now - s.time());
 				for (int i = 0; i < 3; i++) {

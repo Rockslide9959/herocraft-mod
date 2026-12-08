@@ -126,7 +126,7 @@ public class ChamberScreen extends Screen {
 		ChamberTrial t = ChamberClient.trial;
 		if (t == null) {
 			if (ChamberClient.won) {
-				g.drawCenteredString(font, Component.translatable(KEY + "setting").withStyle(ChatFormatting.BOLD), width / 2, height - 40, 0xFFE8F2F6);
+				g.drawCenteredString(font, Component.translatable(KEY + "setting").withStyle(ChatFormatting.BOLD), width / 2, height - 78, 0xFFE8F2F6);
 			}
 			return;
 		}
@@ -205,7 +205,7 @@ public class ChamberScreen extends Screen {
 			g.drawString(font, k, bx - font.width(k) / 2 + (font.width(k) == 5 || font.width(k) == 6 ? 0 : 1), mid - 4, 0xFF101418, false);
 		}
 		g.disableScissor();
-		if (now < 0 || t.hits() + t.misses() == 0 && now < t.beatMs[Math.min(t.index(), t.beatMs.length - 1)] - 600) {
+		if (t.hits() + t.misses() == 0 && now < t.beatMs[Math.min(t.index(), t.beatMs.length - 1)] - AHEAD_MS * 3 / 4) {
 			label(g, Component.translatable(KEY + "ready").getString(), x0 + in / 2, mid - 4, in - 10, 0xFFFFD34A);
 		}
 		y += TRACK_H + 6;

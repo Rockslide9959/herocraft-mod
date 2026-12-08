@@ -45,6 +45,8 @@ public final class ChamberClient {
 	private static final IntArrayList PRESSES = new IntArrayList();
 	private static CameraType savedCamera;
 	private static int after;
+	/** How far the camera has sunk (0..1), so the body stands above the minigame. */
+	private static float sink, sinkO;
 
 	private ChamberClient() {
 	}
@@ -54,6 +56,7 @@ public final class ChamberClient {
 		BlockEntityRenderers.register(AdamantiumChamber.BLOCK_ENTITY, AdamantiumChamberRenderer::new);
 		ClientPlayNetworking.registerGlobalReceiver(ChamberPayload.TYPE, (p, ctx) -> ctx.client().execute(() -> accept(ctx.client(), p)));
 		ClientTickEvents.END_CLIENT_TICK.register(ChamberClient::tick);
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.BLOCK_OUTLINE.register((ctx, outline) -> !active());
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(() -> {
 			trial = null;
 			won = false;
@@ -159,7 +162,22 @@ public final class ChamberClient {
 		PRESSES.clear();
 	}
 
+	/** How many blocks below its usual spot the camera sits. */
+	public static float cameraDrop(float partial) {
+		return 1.1f * (sinkO + (sink - sinkO) * partial);
+	}
+
 	private static void tick(Minecraft mc) {
+		sinkO = sink;
+		sink = savedCamera == null ? 0.0f : Math.clamp(sink + (active() ? 0.12f : -0.12f), 0.0f, 1.0f);
+		sinkO = savedCamera == null ? 0.0f : sinkO;
+		if (mc.level != null) {
+			for (net.minecraft.world.entity.player.Player p : mc.level.players()) {
+				if (com.projecthero.mod.wolverine.Wolverine.inChamber(p)) { // the needles hold him square to the glass
+					p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = p.getYRot();
+				}
+			}
+		}
 		if (after > 0 && --after == 0) {
 			restoreCamera(mc);
 		}

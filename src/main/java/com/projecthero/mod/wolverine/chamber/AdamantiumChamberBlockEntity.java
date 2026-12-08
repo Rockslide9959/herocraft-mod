@@ -68,7 +68,7 @@ public class AdamantiumChamberBlockEntity extends BlockEntity {
 		for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(c.x - 0.45, c.y - 0.1, c.z - 0.45, c.x + 0.45, c.y + 1.8, c.z + 0.45))) {
 			if (Math.abs(p.getX() - c.x) < 0.45 && Math.abs(p.getZ() - c.z) < 0.45 && !p.isSpectator()) {
 				now.add(p.getUUID());
-				if (be.inside.add(p.getUUID()) && !be.glassBroken()) {
+				if (!be.glassBroken() && be.inside.add(p.getUUID())) { // still in there when the glass is back: asked then
 					AdamantiumChamber.offer(p, pos);
 				}
 			}

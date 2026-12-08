@@ -380,7 +380,7 @@ public final class WolverineClawPose {
 	private static Clip barrageClip() {
 		int n = WolverineConfig.BARRAGE_STRIKES;
 		java.util.List<Key> keys = new java.util.ArrayList<>();
-		keys.add(k(2.4f, SMOOTH, 0.4f, 0.2f, v(-0.3f, 0.35f, 0.88f), v(0, 0, -1), v(0.25f, 0.2f, -0.92f), UP, -0.35f, 0.35f, 0.1f));
+		keys.add(k(2.4f, SMOOTH, 0.4f, 0.2f, v(-0.36f, 0.78f, 0.5f), v(0, 0, -1), v(0.25f, 0.2f, -0.92f), UP, -0.35f, 0.35f, 0.1f));
 		for (int i = 0; i < n; i++) {
 			float at = WolverineConfig.BARRAGE_FIRST_HIT + i * WolverineConfig.BARRAGE_INTERVAL_TICKS;
 			boolean right = i % 2 == 0;
@@ -391,7 +391,7 @@ public final class WolverineClawPose {
 				break;
 			}
 			Vector3f out = v(0.12f, high, -0.99f);
-			Vector3f in = v(-0.32f, 0.3f, 0.9f);
+			Vector3f in = v(-0.36f, 0.78f, 0.5f);
 			keys.add(right ? k(at, SNAP, -0.5f, 0.3f, out, UP, v(-in.x, in.y, in.z), v(0, 0, -1), -0.4f, 0.4f, 0.1f)
 					: k(at, SNAP, 0.5f, 0.3f, in, v(0, 0, -1), v(-out.x, out.y, out.z), UP, -0.4f, 0.4f, 0.1f));
 		}
@@ -530,7 +530,6 @@ public final class WolverineClawPose {
 			case LEAP -> new float[] {0.0f, 16.0f};
 			case RUSH -> new float[] {1.8f, 5.0f, 8.0f, 11.0f, 14.6f, 18.0f};
 			case IMPALE -> new float[] {2.0f, 4.4f, 18.5f, 24.0f};
-			case BARRAGE -> new float[] {2.4f, 27.5f};
 			default -> null;
 		};
 	}
@@ -541,6 +540,15 @@ public final class WolverineClawPose {
 			return true; // v0.16.1: the Claw Dash trails both claw tips through the whole leap
 		}
 		Move m = current(player, partialTick);
+		if (m.kind() == Kind.BARRAGE) { // only the stabs, never the pulling back
+			for (int i = 0; i < BARRAGE_HITS.length; i++) {
+				float to = BARRAGE_HITS[i] - m.clipTime();
+				if (to <= 1.5f && to >= -0.3f) {
+					return i == BARRAGE_HITS.length - 1 || (arm == HumanoidArm.RIGHT) == (i % 2 == 0);
+				}
+			}
+			return false;
+		}
 		float[] w = snap(m.kind());
 		if (w == null || (!m.both() && m.arm() != arm)) {
 			return false;
