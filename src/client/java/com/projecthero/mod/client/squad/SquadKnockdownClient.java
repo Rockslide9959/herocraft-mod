@@ -1,10 +1,13 @@
 package com.projecthero.mod.client.squad;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.projecthero.mod.client.beamclash.BeamClashClient;
 import com.projecthero.mod.network.SquadInfoPayload;
 import com.projecthero.mod.squad.SquadKnockdown;
 import com.projecthero.mod.squad.SquadKnockdownGiveUpPayload;
 import com.projecthero.mod.squad.SquadKnockdownHudPayload;
+import com.projecthero.mod.squad.SquadReviveHoldPayload;
+import com.projecthero.mod.undead.UndeadFlight;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -15,11 +18,17 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.5 squad knockdown, client half. Deliberately minimal (user: "the only indication for being knocked on the screen
@@ -152,6 +161,62 @@ public final class SquadKnockdownClient {
 			text = font.plainSubstrByWidth(text, BAR_W - font.width("...")) + "...";
 		}
 		g.drawString(font, text, (g.guiWidth() - font.width(text)) / 2, y - 10, 0xFFFFFF, true);
+	}
+
+	// ---------------------------------------------------------------- the revive click
+
+	/** What a normal player's hand reaches: the least anyone gets on a knocked squadmate, however small they are. */
+	private static final double PICK_RANGE = 3.0;
+	/** A tall body sees the knocked one small and far below: this much easier to look at per block of extra eye height. */
+	private static final double AIM_HELP = 0.15;
+	private static final double AIM_HELP_MAX = 2.0;
+
+	/**
+	 * v0.18.2: right-click (pressed or held), before any power or item sees it. On a knocked squadmate it is always the revive
+	 * hold, sent as our own packet: vanilla's crosshair and interact check stop at a fixed few blocks, which a body with eyes
+	 * ten blocks up (a Titan) never reaches the ground with.
+	 */
+	public static boolean onUse(Minecraft mc) {
+		LocalPlayer self = mc.player;
+		if (self == null || mc.level == null || mc.getCameraEntity() != self || self.isSpectator() || SquadKnockdown.isKnocked(self)
+				|| SquadKnockdown.bodyTaken(self) || BeamClashClient.inClash() || UndeadFlight.isFlying(self)
+				|| !ClientPlayNetworking.canSend(SquadReviveHoldPayload.TYPE)) {
+			return false;
+		}
+		Player target = reviveTarget(mc, self);
+		if (target == null) {
+			return false;
+		}
+		ClientPlayNetworking.send(new SquadReviveHoldPayload(target.getId()));
+		return true;
+	}
+
+	/** The knocked squadmate {@code self} is looking at: under the crosshair, or further off for a body with higher eyes. */
+	private static Player reviveTarget(Minecraft mc, LocalPlayer self) {
+		if (mc.hitResult instanceof EntityHitResult hit) {
+			// something else in the way gets the click, as ever
+			return hit.getEntity() instanceof Player p && outlined(p) ? p : null;
+		}
+		double extra = SquadKnockdown.extraEyeHeight(self);
+		double range = Math.max(self.entityInteractionRange(), PICK_RANGE + extra);
+		double help = Math.min(AIM_HELP_MAX, extra * AIM_HELP);
+		Vec3 eye = self.getEyePosition();
+		Vec3 end = eye.add(self.getViewVector(1.0f).scale(range));
+		HitResult block = self.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, self));
+		double best = block.getType() == HitResult.Type.MISS ? range * range : block.getLocation().distanceToSqr(eye);
+		Player found = null;
+		for (Player p : self.level().players()) {
+			if (!outlined(p) || !SquadKnockdown.inReach(self, p)) {
+				continue;
+			}
+			AABB box = p.getBoundingBox().inflate(help);
+			double d = box.contains(eye) ? 0.0 : box.clip(eye, end).map(at -> at.distanceToSqr(eye)).orElse(Double.MAX_VALUE);
+			if (d <= best) {
+				best = d;
+				found = p;
+			}
+		}
+		return found;
 	}
 
 	// ---------------------------------------------------------------- squadmates
