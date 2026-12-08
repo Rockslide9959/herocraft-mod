@@ -17305,5 +17305,11 @@
   "advancement.projecthero.trials_won.title": "Champion of Ares",
   "advancement.projecthero.trials_won.description": "Win the Trials of Ares and walk free",
   "advancement.projecthero.trials_hard.title": "Are You Not Entertained?",
-  "advancement.projecthero.trials_hard.description": "Win the harder Trials as a champion"
+  "advancement.projecthero.trials_hard.description": "Win the harder Trials as a champion",
+  "projecthero.guide.space.mars_trials": "The Trials of Ares",
+  "projecthero.guide.space.mars_trials.body": "Go too deep under Mars and the Martians come for you. When you hear drums, turn back, or be ready to be taken, along with your squad and anyone else close by. You wake up in a prison under a giant arena and must win ten matches to go free. Each match you lose makes the next try 10% easier, down to half. You can come back as a champion for a harder version.",
+  "projecthero.guide.space.mars_prison": "Life in the Prison",
+  "projecthero.guide.space.mars_prison.body": "You keep all your items. Your powers are off in the prison and come back in the arena, where you start every match healed and ready. Stand on the lift together to start a match. Wins pay Marks: spend them at the Quartermaster on repairs, potions and upgrades. Ask the prisoners in the mess hall for tips. Nobody really dies here: if you fall, you watch from the balcony until the match is over. Impress the crowd to fill the Crowd bar, and your team can skip a match.",
+  "projecthero.guide.space.mars_surrender": "Surrender",
+  "projecthero.guide.space.mars_surrender.body": "Talk to the Warden or type /trials. If you surrender, you go free on the surface with five minutes of air and all your items, but you lose your Marks and your match progress, and you can be taken again. During a match it counts once the match is over. The gamerule projectheroMarsKidnapping turns the kidnapping off."
 }

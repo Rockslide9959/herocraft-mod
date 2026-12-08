@@ -193,7 +193,7 @@ public final class TrialsGuard {
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((e, level) -> {
 			if (e instanceof Mob && e.getTags().contains(OURS) && !LIVE.contains(e.getUUID())) {
-				level.getServer().execute(e::discard); // left behind by a crash or a stop
+				Trials.later(level.getServer(), e::discard); // left behind by a crash or a stop
 			}
 		});
 	}
