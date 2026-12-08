@@ -228,14 +228,7 @@ public final class Saiyan {
 
 	/** Sprint-flying with the boost on. */
 	public static boolean boosting(Player player) {
-		SaiyanState s = peek(player);
-		return s != null && s.boosting && isFlying(player);
-	}
-
-	/** Flight speed right now, blocks a second. */
-	public static double flightBps(Player player, boolean sprint) {
-		SaiyanForm f = form(player);
-		return !sprint ? SaiyanConfig.FLIGHT_CRUISE_BPS : boosting(player) ? f.boostBps : f.sprintBps;
+		return isFlying(player) && com.projecthero.mod.flight.FlightBoost.on(player);
 	}
 
 	/** N: the Saiyan hair is off and their own skin shows. */

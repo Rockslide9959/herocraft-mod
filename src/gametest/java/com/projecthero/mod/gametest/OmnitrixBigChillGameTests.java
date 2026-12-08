@@ -184,9 +184,9 @@ public class OmnitrixBigChillGameTests implements FabricGameTest {
 
 	/** v0.17.2 round 4 (user: "make big chills flight the directional flight where he flies in the direction hes looking in please"). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void bigChillFlightIsDirectional16And30(GameTestHelper helper) {
-		var model = com.projecthero.mod.flight.DirectionalFlightModel.bigChill(BigChillKit.FLY_SPEED, false);
-		var fast = com.projecthero.mod.flight.DirectionalFlightModel.bigChill(BigChillKit.FLY_SPEED, true);
+	public void bigChillFlightIsDirectional(GameTestHelper helper) {
+		var model = com.projecthero.mod.flight.DirectionalFlightModel.at(BigChillKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.BIG_CHILL.cruise);
+		var fast = com.projecthero.mod.flight.DirectionalFlightModel.at(BigChillKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.BIG_CHILL.sprint);
 		Vec3 look = new Vec3(0, 0.6, 0.8); // up and forward: he climbs along his look
 		Vec3 cruise = Vec3.ZERO, sprint = Vec3.ZERO;
 		for (int i = 0; i < 200; i++) {
@@ -194,7 +194,7 @@ public class OmnitrixBigChillGameTests implements FabricGameTest {
 			sprint = com.projecthero.mod.flight.DirectionalFlightModel.step(sprint, com.projecthero.mod.flight.DirectionalFlightModel.wantedVelocity(look, 0f, 1f, 0f, 0, fast), true, fast, false);
 		}
 		helper.assertTrue(Math.abs(cruise.length() - 0.8) < 0.02, "16 b/s (" + cruise.length() + " blocks a tick)");
-		helper.assertTrue(Math.abs(sprint.length() - 1.5) < 0.02, "30 b/s sprinting (" + sprint.length() + " blocks a tick)");
+		helper.assertTrue(Math.abs(sprint.length() - 1.8) < 0.02, "36 b/s sprinting (" + sprint.length() + " blocks a tick)");
 		helper.assertTrue(cruise.normalize().dot(look) > 0.99, "along where he looks, up included (" + cruise + ")");
 		ServerPlayer p = bigChill(helper);
 		helper.assertTrue("big_chill".equals(Omnitrix.active(p)), "the directional flight's switch sees Big Chill (got " + Omnitrix.active(p) + ")");

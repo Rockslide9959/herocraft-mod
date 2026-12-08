@@ -147,7 +147,7 @@ Find a **Fallen Lantern Site**, pass the **Will Trial** and answer the ring's qu
 - The ring never recharges on its own: recite the Oath at your **Power Battery** to refill it.
 
 ### 🐺 Wolverine
-Use a **Bone Claw Serum** for claws of bone, then step into the **Adamantium Chamber** and survive it to turn them to metal.
+A Mutant: drink an **X-Gene** until you wake up with claws of bone, then step into the **Adamantium Chamber** and survive it to turn them to metal.
 - A **Healing Factor** pool that knits you back together, a **Death Surge** that refuses to let you die, and a body that
   shrugs off poison, knockback and falls.
 - **Adamantium claws** (**H**): Claw Rush, Impale, a dragging Claw Dash, Berserker Barrage, Frenzy, **Berserker Rage** and the

@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Admin / testing commands for Wolverine: {@code /wolverine power grant [player] [bone|adamantium] | power revoke [player] |
- * tier bone|adamantium [player] | claws deploy|retract | status}. Op 2. A plain grant gives adamantium. Survival route: a Bone Claw Serum,
+ * tier bone|adamantium [player] | claws deploy|retract | status}. Op 2. A plain grant gives adamantium. Survival route: the X-Gene,
  * then the Adamantium Chamber.
  */
 public final class WolverineCommand {

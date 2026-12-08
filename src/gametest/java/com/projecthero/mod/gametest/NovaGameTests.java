@@ -182,9 +182,9 @@ public class NovaGameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- flight
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightIsTwentyAndFortyFiveBlocksASecond(GameTestHelper helper) {
+	public void flightIsTwentyAndSixtyFiveBlocksASecond(GameTestHelper helper) {
 		for (boolean sprint : new boolean[] { false, true }) {
-			DirectionalFlightModel.Tune tune = DirectionalFlightModel.nova(sprint);
+			DirectionalFlightModel.Tune tune = DirectionalFlightModel.nova(com.projecthero.mod.flight.FlightSpeeds.NOVA.bps(sprint, false));
 			Vec3 v = Vec3.ZERO;
 			Vec3 look = new Vec3(0, 0, 1);
 			for (int i = 0; i < 200; i++) {
@@ -192,7 +192,7 @@ public class NovaGameTests implements FabricGameTest {
 				v = DirectionalFlightModel.step(v, wanted, true, tune, false);
 			}
 			double bps = v.length() * 20.0;
-			double expect = sprint ? 45.0 : 20.0; // v0.15.15: sprint 45
+			double expect = sprint ? 65.0 : 20.0;
 			helper.assertTrue(Math.abs(bps - expect) < 0.5, (sprint ? "sprint " : "") + "flight settles at " + expect + " b/s, got " + bps);
 		}
 		ServerPlayer p = nova(helper, 2.5, 4.0, 2.5);

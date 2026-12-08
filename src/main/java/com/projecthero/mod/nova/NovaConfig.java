@@ -57,10 +57,6 @@ public final class NovaConfig {
 
 	// ---------------------------------------------------------------- flight (double-tap jump while suited)
 
-	/** 20 blocks a second. */
-	public static final double FLIGHT_SPEED = 1.0;
-	/** v0.15.15: 45 blocks a second sprinting. */
-	public static final double FLIGHT_SPRINT_SPEED = 2.25;
 	public static final double FLIGHT_VERTICAL_SPEED = 0.6;
 	public static final double FLIGHT_ACCELERATION = 0.22;
 	public static final double FLIGHT_BRAKE = 0.35;

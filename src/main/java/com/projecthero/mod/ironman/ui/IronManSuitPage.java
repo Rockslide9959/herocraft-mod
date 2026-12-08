@@ -580,9 +580,9 @@ public final class IronManSuitPage {
 			out.add(bullet(suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()
 					? Component.translatable(P + "passive.flight", fmt(suit.flightNormalBps()), fmt(suit.flightSprintBps()))
 					: Component.translatable(P + "passive.flight_hover", fmt(suit.flightNormalBps()))));
-			if (suit.sprintFlight() && com.projecthero.mod.ironman.IronManSprintBoost.supports(suit.id())) { // v0.17.7 (user)
+			if (suit.sprintFlight() && com.projecthero.mod.flight.FlightSpeeds.ironMan(suit.id()) != null) { // v0.17.7 (user)
 				out.add(bullet(Component.translatable(P + (EraTwoMk8Moves.SUIT.equals(suit.id()) ? "passive.e2mk8_escape" : "passive.sprint_boost"),
-						fmt(com.projecthero.mod.ironman.IronManSprintBoost.speedFor(suit.id())))));
+						fmt(com.projecthero.mod.flight.FlightSpeeds.ironMan(suit.id()).boost))));
 			}
 		} else {
 			out.add(bullet(Component.translatable(P + "passive.no_flight")));

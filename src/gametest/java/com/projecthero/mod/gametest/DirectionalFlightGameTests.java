@@ -39,13 +39,13 @@ public class DirectionalFlightGameTests implements FabricGameTest {
 	private static List<Tune> everyFlight() {
 		IronManSuit m2 = IronManSuits.MARK_2;
 		return List.of(
-				DirectionalFlightModel.greenLantern(GreenLanternConfig.FLIGHT_FLYING_SPEED, false, false),
-				DirectionalFlightModel.kryptonian(false, false),
-				DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, false),
+				DirectionalFlightModel.greenLantern(55.0, false),
+				DirectionalFlightModel.kryptonian(20.0),
+				DirectionalFlightModel.at(ThorPowers.THOR_FLYING_SPEED, 55.0),
 				DirectionalFlightModel.ironMan(m2.flightSpeed(), m2.flightAcceleration(), m2.maxFlightSpeedMps(), false, false),
 				DirectionalFlightModel.repulsorBoots(false),
 				DirectionalFlightModel.vanilla(com.projecthero.mod.hero.power.HeroFlight.HERO_FLYING_SPEED, false),
-				DirectionalFlightModel.flightPower(false, true, false, false, false));
+				DirectionalFlightModel.flightPower(18.0, false));
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -101,22 +101,22 @@ public class DirectionalFlightGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void kryptonianTurnsAroundInsteadOfBraking(GameTestHelper helper) {
-		Tune tune = DirectionalFlightModel.kryptonian(false, false);
+		Tune tune = DirectionalFlightModel.kryptonian(20.0);
 		Vec3 look = look(0f, 90f);
-		Vec3 v = look.scale(KryptonianConfig.FLIGHT_SPRINT_SPEED);
+		Vec3 v = look.scale(65.0 / 20.0);
 		Vec3 wanted = DirectionalFlightModel.wantedVelocity(look, 90f, -1f, 0f, 0, tune);
 		helper.assertTrue(Math.abs(DirectionalFlightModel.ease(v, wanted, true, tune) - KryptonianConfig.FLIGHT_BRAKE) < EPS,
 				"reversing uses the old hard-brake rate");
 		for (int i = 0; i < 80; i++) {
 			v = DirectionalFlightModel.step(v, wanted, true, tune, false);
 		}
-		helper.assertTrue(v.subtract(look.scale(-KryptonianConfig.FLIGHT_SPEED)).length() < 1.0e-3,
+		helper.assertTrue(v.subtract(look.scale(-20.0 / 20.0)).length() < 1.0e-3,
 				"holding S ends up flying backward at cruise speed");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyFlightKeepsItsSpeeds(GameTestHelper helper) {
+	public void everyFlightKeepsItsHandling(GameTestHelper helper) {
 		// vanilla creative flight: +a per tick, 91% kept -> settles at a / 0.09 per tick
 		float a = 0.069f;
 		double disp = 0.0;
@@ -128,32 +128,21 @@ public class DirectionalFlightGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(disp - a * DirectionalFlightModel.VANILLA_CRUISE_FACTOR) < 1.0e-4,
 				"the vanilla tune cruises at exactly vanilla creative flight's terminal speed");
 
-		Tune gl = DirectionalFlightModel.greenLantern(0.06f, false, false);
-		Tune glSprint = DirectionalFlightModel.greenLantern(0.06f, true, false);
-		Tune glBoost = DirectionalFlightModel.greenLantern(0.06f, true, true);
-		helper.assertTrue(Math.abs(gl.speed() - 18.0 / 20.0) < EPS && Math.abs(glSprint.speed() - 40.0 / 20.0) < EPS
-				&& Math.abs(glBoost.speed() - 55.0 / 20.0) < EPS,
-				"Green Lantern (v0.15.15): 18 b/s, 40 sprinting, 55 boosting, whatever the server's flyingSpeed");
+		Tune gl = DirectionalFlightModel.greenLantern(18.0, false);
+		Tune glBoost = DirectionalFlightModel.greenLantern(80.0, true);
 		helper.assertTrue(Math.abs(gl.verticalSpeed() - GreenLanternConfig.FLIGHT_VERTICAL_SPEED_BPS / 20.0) < EPS
 				&& Math.abs(glBoost.verticalSpeed() - GreenLanternConfig.BOOST_VERTICAL_SPEED_BPS / 20.0) < EPS
-				&& gl.sneakBoosts(), "Green Lantern: 8 b/s climb, 15 boosting, Sneak is the Boost modifier");
+				&& !gl.sneakBoosts(), "Green Lantern: 8 b/s climb, 15 boosting, Sneak descends");
 		helper.assertTrue(gl.acceleration() == GreenLanternConfig.FLIGHT_ACCELERATION && gl.idle() == GreenLanternConfig.FLIGHT_BRAKING,
 				"Green Lantern keeps its handling");
 		helper.assertTrue(DirectionalFlightModel.verticalInput(false, true, true) == 0
-				&& DirectionalFlightModel.verticalInput(false, true, false) == -1, "boosting Sneak does not descend");
+				&& DirectionalFlightModel.verticalInput(false, true, false) == -1, "a held thrust's Sneak does not descend");
 
-		helper.assertTrue(DirectionalFlightModel.kryptonian(false, false).speed() == KryptonianConfig.FLIGHT_SPEED
-				&& DirectionalFlightModel.kryptonian(true, false).speed() == KryptonianConfig.FLIGHT_SPRINT_SPEED
-				&& DirectionalFlightModel.kryptonian(true, true).speed() == KryptonianConfig.FLIGHT_BOOST_SPEED
-				&& DirectionalFlightModel.kryptonian(false, false).verticalSpeed() == KryptonianConfig.FLIGHT_VERTICAL_SPEED
-				&& DirectionalFlightModel.kryptonian(false, false).strafeScale() == 0.7, "Kryptonian speeds unchanged");
+		helper.assertTrue(DirectionalFlightModel.kryptonian(20.0).verticalSpeed() == KryptonianConfig.FLIGHT_VERTICAL_SPEED
+				&& DirectionalFlightModel.kryptonian(20.0).strafeScale() == 0.7, "the Kryptonian's climb and strafe");
 
-		Tune thor = DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, false);
-		Tune thorSprint = DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, true);
-		helper.assertTrue(Math.abs(thor.speed() - 18.0 / 20.0) < EPS
-				&& Math.abs(thorSprint.speed() - 36.0 / 20.0) < EPS
-				&& Math.abs(thor.verticalSpeed() - ThorPowers.THOR_FLYING_SPEED * 7.5) < EPS,
-				"Thor (v0.15.15): 18 b/s, 36 sprinting; climb still from his flying speed");
+		helper.assertTrue(Math.abs(DirectionalFlightModel.at(ThorPowers.THOR_FLYING_SPEED, 18.0).verticalSpeed() - ThorPowers.THOR_FLYING_SPEED * 7.5) < EPS,
+				"Thor's climb comes from his flying speed");
 
 		IronManSuit m2 = IronManSuits.MARK_2;
 		IronManSuit m7 = IronManSuits.MARK_VII;
@@ -161,13 +150,13 @@ public class DirectionalFlightGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(ironMan.speed() - 0.05 / 0.09) < EPS, "a Mark 2 cruises at plain creative-flight speed");
 		Tune m7Sprint = DirectionalFlightModel.ironMan(m7.flightSpeed(), m7.flightAcceleration(), m7.maxFlightSpeedMps(), true, false);
 		Vec3 fast = Vec3.ZERO;
-		// v0.16.1: the Mark 7's 44 m/s cap sits above its plain sprint speed, so push past it to prove the ceiling holds
+		// v0.16.1: the suit's cap sits above its plain sprint speed, so push past it to prove the ceiling holds
 		double push = Math.max(m7Sprint.speed(), m7.maxFlightSpeedMps() / 20.0 * 2.0);
 		for (int i = 0; i < 200; i++) {
 			fast = DirectionalFlightModel.step(fast, new Vec3(0, 0, push), true, m7Sprint, false);
 		}
 		helper.assertTrue(Math.abs(fast.horizontalDistance() - m7.maxFlightSpeedMps() / 20.0) < EPS,
-				"a Mark 7 is held to its 44 m/s ceiling, got " + fast.horizontalDistance() * 20.0);
+				"a Mark 7 is held to its ceiling, got " + fast.horizontalDistance() * 20.0);
 		Tune supersonic = DirectionalFlightModel.ironMan(m7.flightSpeed(), m7.flightAcceleration(), m7.maxFlightSpeedMps(), false, true);
 		Vec3 burst = DirectionalFlightModel.wantedVelocity(look(10f, 0f), 0f, -1f, 0f, 0, supersonic);
 		helper.assertTrue(burst.dot(look(10f, 0f)) > 0.0
@@ -179,12 +168,6 @@ public class DirectionalFlightGameTests implements FabricGameTest {
 				&& boots.maxHorizontal() == 0.0,
 				"Repulsor Boots: never slower than the creative-flight speed they always had, no extra ceiling");
 
-		Tune cruise = DirectionalFlightModel.flightPower(false, true, false, false, false);
-		Tune sprint = DirectionalFlightModel.flightPower(true, true, false, false, false);
-		Tune dry = DirectionalFlightModel.flightPower(true, false, false, false, false);
-		helper.assertTrue(Math.abs(cruise.speed() - 20.0 / 20.0) < EPS && Math.abs(sprint.speed() - 50.0 / 20.0) < EPS
-				&& Math.abs(dry.speed() - cruise.speed()) < EPS,
-				"Flight power (v0.16.5): 20 b/s cruise, 50 b/s sprint-flying, cruise only with no Lift");
 		helper.succeed();
 	}
 

@@ -260,7 +260,7 @@ public final class GreenLanternHud {
 			return new VanillaHud.Tag(Component.translatable("hud.projecthero.green_lantern.tag.reciting").getString(), VanillaHud.YELLOW);
 		}
 		if (player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false)) {
-			return new VanillaHud.Tag(Component.translatable(player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_BOOSTING, false)
+			return new VanillaHud.Tag(Component.translatable(com.projecthero.mod.flight.FlightBoost.on(player)
 					? "hud.projecthero.green_lantern.tag.boost" : "hud.projecthero.green_lantern.tag.flying").getString(), 0xFF55FFFF);
 		}
 		return null;

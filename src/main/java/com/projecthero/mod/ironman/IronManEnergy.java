@@ -234,22 +234,14 @@ public final class IronManEnergy {
 		}
 	}
 
-	/** v0.16.7: one tick of an Era I flier's (Mk III / IV / V) flight drain (2/s, sprint 4/s); running dry lands it. Public for the gametests. */
+	/** v0.16.7: one tick of an Era I flier's (Mk III / IV / V) flight drain (2/s, sprint 4/s, boost 8/s); running dry lands it. Public for the gametests. */
 	public static void flightDrainTick(ServerPlayer player, IronManSuit suit) {
 		if (suit != null && suit.hasReactor() && suit.manualFlight() && com.projecthero.mod.ironman.IronManFlight.isFlying(player)) {
 			float perSecond = player.isSprinting() ? ERA_ONE_SPRINT_FLIGHT_PER_SECOND : ERA_ONE_FLIGHT_PER_SECOND;
-			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id())) {
-				// v0.17.7 (user): the Mk VIII's Escape Velocity (the shared sprint boost) burns its own rate (the old Flight Boost is gone)
-				perSecond = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.flightDrainPerSecond(player, perSecond);
-			}
 			if (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT.equals(suit.id())) {
-				// v0.17.7 (user): the Mk VII Silver Centurion drains more (x1.5, the Afterburner 10 a second)
-				perSecond = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.flightDrainPerSecond(player, perSecond);
+				perSecond *= com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.FLIGHT_DRAIN_MULTIPLIER; // v0.17.7 (user): the Silver Centurion drains x1.5
 			}
-			if (com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boostingServer(player)) {
-				// v0.17.7 (user): the Mk VI Flight Boost burns its own rate instead of the sprint-flight drain
-				perSecond = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.BOOST_ENERGY_PER_SECOND;
-			}
+			perSecond *= com.projecthero.mod.flight.FlightBoost.cost(player);
 			if (!drainRunning(player, suit.id(), perSecond / 20f)) {
 				com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
 			}

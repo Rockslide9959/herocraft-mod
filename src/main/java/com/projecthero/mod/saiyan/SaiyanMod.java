@@ -87,7 +87,6 @@ public final class SaiyanMod {
 				}
 			}
 			case TOGGLE_FLIGHT -> SaiyanFlight.toggle(p);
-			case BOOST -> SaiyanFlight.boost(p);
 			default -> {
 			}
 		}

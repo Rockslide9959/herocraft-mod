@@ -163,6 +163,9 @@ public class QuirkFxEntity extends Entity {
 		var r = l.getRandom();
 		switch (kind()) {
 			case BLAST -> {
+				if (flag(QuirkFx.F_NO_FIRE)) {
+					return;
+				}
 				float s = size();
 				int n = Math.min(40, (int) (12 + s * 6));
 				for (int i = 0; i < n; i++) {

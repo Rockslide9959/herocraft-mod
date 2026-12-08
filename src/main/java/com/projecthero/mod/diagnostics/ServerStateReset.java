@@ -257,6 +257,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.doctorfate.DoctorFateMod.clearSessionState(); // v0.17.3: Doctor Fate -- chains, storms, wards, whispers, possession
 		com.projecthero.mod.sentry.SentryMod.clearSessionState(); // v0.17.5: Sentry -- combo / beam / grip / dive keys, dash hits, the Void's brains and zones (ids + positions only; the eaten world is SavedData)
 		com.projecthero.mod.vision.VisionMod.clearSessionState(); // v0.17.3: Vision -- gripped / thrown / punched creatures, dive targets, flight
+		com.projecthero.mod.gambit.Gambit.clearSessionState(); // v0.18.2: Gambit -- running moves
+		com.projecthero.mod.rogue.RogueMod.clearSessionState(); // v0.18.2: Rogue -- who she holds, who hits weaker, running stolen moves, flight
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.clearSessionState(); // v0.18.2: Adam Warlock -- confused mobs, portal timers, flight
 		com.projecthero.mod.arthur.ArthurMod.clearSessionState(); // v0.18.2: Arthur Pendragon -- dash / smash bookkeeping (entity ids), message clocks
 		com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.clearSessionState(); // v0.17.3: casters, thrown bombs, craters (hold levels)

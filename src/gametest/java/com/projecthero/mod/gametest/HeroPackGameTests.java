@@ -277,7 +277,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		// + one per ENABLED power (v0.14.8: disabled powers have no chapter)
 		// v0.16.7: + Viperion (56), after the Quirks
 		// v0.17.1: + the Falcon (57), after Viperion
-		helper.assertTrue(chapters.size() == 90 + Powers.enabled().size(), // v0.18.2: + one per Stand, + Adam Warlock, + Arthur Pendragon (after Space), + Dino Charge (after Arthur); v0.17.7: + Space Travel; v0.17.7: + Power Tiers / Rebalance; v0.17.5: + Sentry, + Power Armour, + Loot & Progression, + Villain Hideouts; v0.17.4: + the hidden Master Control page; v0.17.3: + Vision, + Doctor Fate, + Shazam, + Beast Boy, + Raven, + Starfire, + Spin, + the Saiyan, + Black Panther, + Beam Clashing, + Ryuko, + Undead; v0.17.1: + Falcon, + Silver Surfer, + the Speed Force Speedster, + Multimouse, + the Omnitrix; v0.17.2: + Stands
+		helper.assertTrue(chapters.size() == 93 + Powers.enabled().size(), // v0.18.2: + the X-Gene, + Gambit, + Rogue, + one per Stand, + Adam Warlock, + Arthur Pendragon (after Space), + Dino Charge (after Arthur); v0.17.7: + Space Travel; v0.17.7: + Power Tiers / Rebalance; v0.17.5: + Sentry, + Power Armour, + Loot & Progression, + Villain Hideouts; v0.17.4: + the hidden Master Control page; v0.17.3: + Vision, + Doctor Fate, + Shazam, + Beast Boy, + Raven, + Starfire, + Spin, + the Saiyan, + Black Panther, + Beam Clashing, + Ryuko, + Undead; v0.17.1: + Falcon, + Silver Surfer, + the Speed Force Speedster, + Multimouse, + the Omnitrix; v0.17.2: + Stands
 				"guide should have a chapter per power plus framing chapters, got " + chapters.size());
 		for (var ch : chapters) {
 			helper.assertFalse(ch.lines().isEmpty(), "chapter '" + ch.title().getString() + "' has no content");
@@ -1725,8 +1725,7 @@ public class HeroPackGameTests implements FabricGameTest {
 	public void markSixAndSevenAreConfigured(GameTestHelper helper) {
 		var m6 = com.projecthero.mod.ironman.suit.IronManSuits.byId("mark_6");
 		helper.assertTrue(m6 != null && m6.fullBodyShield(), "mark_6 must have a full-body shield");
-		// v0.17.7 (user) Mk VII moveset: 20 b/s cruise, 40 sprinting (was a flat 38 cap since v0.16.1)
-		helper.assertTrue(m6.maxFlightSpeedMps() == 32.0, "mark_6 flight cap must be 32 m/s (v0.17.7 flight table), got " + m6.maxFlightSpeedMps());
+		helper.assertTrue(m6.maxFlightSpeedMps() == 40.0, "mark_6 flight cap must be its 40 b/s sprint, got " + m6.maxFlightSpeedMps());
 		helper.assertTrue(m6.maxIntegrity() == 1300f && m6.selfRepairPerSecond() == 0f, "mark_6 pool 1300 (v0.17.7), no self-repair (v0.17.7 user)");
 		helper.assertTrue(com.projecthero.mod.ironman.item.IronManItems.armor("mark_6",
 				net.minecraft.world.item.ArmorItem.Type.CHESTPLATE) != null, "mark_6 chest item");

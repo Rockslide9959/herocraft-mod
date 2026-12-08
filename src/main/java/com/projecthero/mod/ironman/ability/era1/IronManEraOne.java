@@ -100,11 +100,9 @@ public final class IronManEraOne {
 			EraOneMk4Moves.init();
 			EraOneMk5Moves.init();
 			EraOneMk7Moves.init(); // v0.17.7 (user): the Mk VII Silver Centurion (an Era II suit) has its own moveset class too
-			// v0.17.7 (user) flight table: the Mk V flies like the Mk III (boost 45), the Mk IX like the Mk VI (boost 55)
-			com.projecthero.mod.ironman.IronManSprintBoost.register("mark_v", 45.0);
 			EraTwoMk6Moves.init(); // v0.17.7 (user): the Mk VI Suitcase (an Era II suit) registers its moves here too
 			EraTwoMk8Moves.init(); // v0.17.7 (user): the Mk VIII Space armour's own moveset
-			EraTwoMk9Moves.init(); // v0.17.7 (user): the Mk IX Inferno's own moveset (its 55 b/s boost too)
+			EraTwoMk9Moves.init(); // v0.17.7 (user): the Mk IX Inferno's own moveset
 			EraTwoHulkbusterMoves.init(); // v0.17.7 (user-approved): the Hulkbuster's own moveset
 			IronManArmoury.init(); // v0.17.7 (user): the unified kit shared by the Mk 2, 3, 6, 7, 8 and 9
 			ArmouryMelee.init(); // v0.17.7 (user): the unified kit's new close-combat moves

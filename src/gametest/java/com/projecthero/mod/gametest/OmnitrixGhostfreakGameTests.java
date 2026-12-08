@@ -373,14 +373,14 @@ public class OmnitrixGhostfreakGameTests implements FabricGameTest {
 
 	/**
 	 * v0.17.2 (user: "make ghost freaks flight the directional flight where he flies in the direction he looks please"): the
-	 * client's directional flight settles at 0.75 blocks a tick cruising (15 b/s) and 1.5 sprinting (30 b/s), along the look.
+	 * client's directional flight settles at the flight table's speeds, along the look.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void ghostfreakDirectionalFlightCruises15AndSprints30(GameTestHelper helper) {
-		com.projecthero.mod.flight.DirectionalFlightModel.Tune cruise = com.projecthero.mod.flight.DirectionalFlightModel.ghostfreak(GhostfreakKit.FLY_SPEED, false);
-		com.projecthero.mod.flight.DirectionalFlightModel.Tune sprint = com.projecthero.mod.flight.DirectionalFlightModel.ghostfreak(GhostfreakKit.FLY_SPEED, true);
-		helper.assertTrue(Math.abs(settled(cruise, new Vec3(0, 0, 1)).length() - 0.75) < 0.02, "cruise 15 blocks a second");
-		helper.assertTrue(Math.abs(settled(sprint, new Vec3(0, 0, 1)).length() - 1.5) < 0.02, "sprint 30 blocks a second");
+	public void ghostfreakFlightIsDirectional(GameTestHelper helper) {
+		com.projecthero.mod.flight.DirectionalFlightModel.Tune cruise = com.projecthero.mod.flight.DirectionalFlightModel.at(GhostfreakKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.GHOSTFREAK.cruise);
+		com.projecthero.mod.flight.DirectionalFlightModel.Tune sprint = com.projecthero.mod.flight.DirectionalFlightModel.at(GhostfreakKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.GHOSTFREAK.sprint);
+		helper.assertTrue(Math.abs(settled(cruise, new Vec3(0, 0, 1)).length() - 0.8) < 0.02, "cruise 16 blocks a second");
+		helper.assertTrue(Math.abs(settled(sprint, new Vec3(0, 0, 1)).length() - 1.8) < 0.02, "sprint 36 blocks a second");
 		// looking up 45 degrees: W carries him up along the look, not level
 		Vec3 up = new Vec3(0, Math.sin(Math.toRadians(45)), Math.cos(Math.toRadians(45)));
 		Vec3 v = settled(cruise, up);

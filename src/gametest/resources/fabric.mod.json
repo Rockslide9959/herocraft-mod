@@ -349,7 +349,10 @@
       "com.projecthero.mod.gametest.DoctorFateGameTests",
       "com.projecthero.mod.gametest.DoctorFateHelmetGameTests",
       "com.projecthero.mod.gametest.VisionGameTests",
+      "com.projecthero.mod.gametest.RogueGameTests",
+      "com.projecthero.mod.gametest.XGeneGameTests",
       "com.projecthero.mod.gametest.AdamWarlockGameTests",
+      "com.projecthero.mod.gametest.GambitGameTests",
       "com.projecthero.mod.gametest.ArthurGameTests",
       "com.projecthero.mod.gametest.MiraculousCoreGameTests",
       "com.projecthero.mod.gametest.FrostGiantGameTests",
@@ -417,6 +420,7 @@
       "com.projecthero.mod.gametest.MarsTrialsGameTests",
       "com.projecthero.mod.gametest.MarsFightersGameTests",
       "com.projecthero.mod.gametest.SandwormGameTests",
+      "com.projecthero.mod.gametest.FlightSpeedsGameTests",
       "com.projecthero.mod.gametest.SoundFilesGameTests"
     ]
   },

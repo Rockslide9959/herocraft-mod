@@ -793,11 +793,10 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
-	/** Whether Ring Flight's boost is currently held. Purely a render/HUD flag. */
-	public static final AttachmentType<Boolean> GREEN_LANTERN_BOOSTING = AttachmentRegistry.create(
-			ProjectHeroMod.id("green_lantern_boosting"),
-			builder -> builder.initializer(() -> false)
-					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
+	/** v0.18.2: the shared flight boost is on ({@code flight.FlightBoost}). Absent unless somebody boosts; not persisted; synced to everyone. */
+	public static final AttachmentType<Boolean> FLIGHT_BOOSTING = AttachmentRegistry.create(
+			ProjectHeroMod.id("flight_boosting"),
+			builder -> builder.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
 	/**
 	 * v0.13.21: which hand-held hard-light constructs are switched on right now, as a bitmask (1 = Energy Blade,

@@ -598,7 +598,7 @@ public final class IronManHud {
 		boolean hydro = com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player);
 		// v0.17.7 (user): the Mk VI Flight Boost ("BOOST") and the per-suit double-tap sprint boost (Mk III, "FLIGHT BOOST")
 		boolean mk6 = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player);
-		boolean sprintBoost = !hydro && !mk6 && com.projecthero.mod.ironman.IronManSprintBoost.boosting(player);
+		boolean sprintBoost = !hydro && !mk6 && (player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false) && com.projecthero.mod.flight.FlightBoost.on(player));
 		if (!hydro && !mk6 && !sprintBoost) {
 			return;
 		}

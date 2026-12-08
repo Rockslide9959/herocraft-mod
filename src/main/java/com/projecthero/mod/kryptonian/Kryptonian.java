@@ -482,7 +482,7 @@ public final class Kryptonian {
 		}
 		float drain = 0f;
 		if (n.flying) {
-			drain += KryptonianConfig.FLIGHT_SOLAR_PER_SECOND;
+			drain += KryptonianConfig.FLIGHT_SOLAR_PER_SECOND * com.projecthero.mod.flight.FlightBoost.cost(player);
 		}
 		if (ownRegeneration(player)) {
 			drain += KryptonianConfig.REGEN_SOLAR_PER_SECOND;

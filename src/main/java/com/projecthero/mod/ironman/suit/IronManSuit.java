@@ -572,8 +572,8 @@ public final class IronManSuit {
 		/** v0.14.27: sprinting never speeds this suit's flight up. */
 		public Builder noSprintFlight() { this.sprintFlight = false; return this; }
 		/** v0.15.11: exact flight speeds in blocks/second, normal and sprinting (explicit user numbers per mark). */
-		public Builder flightSpeeds(double normalBps, double sprintBps) {
-			this.flightNormalBps = normalBps; this.flightSprintBps = sprintBps; return this;
+		public Builder flightSpeeds(com.projecthero.mod.flight.FlightSpeeds s) {
+			this.flightNormalBps = s.cruise; this.flightSprintBps = s.sprint; this.maxFlightSpeedMps = s.sprint; return this;
 		}
 		/** v0.14.27: during a timed flight burst the wearer can't sink lower than this many blocks above the ground. */
 		public Builder hoverFloor(double blocks) { this.hoverFloor = blocks; return this; }

@@ -70,7 +70,7 @@ save(art(['................', '................', '................', '.........
 // a boot print pressed into sand: dark inside, a lit lip on the far side
 {
   const rows = ['................', '................', '................', '....kkk..kkkkk..', '..kkddddkdddddk.', '.kdddddddddddddk', '.kdkdkdkddkdkddk', '.kdddddddddddddk', '.kdkdkdkddkdkddk', '.kdddddddddddddk', '..kkdddkkdddddk.', '....hhh..hhhhh..', '................', '................', '................', '................'];
-  const im = img(); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(im, x, y, hex({ k: '#5a160e', d: '#7a2216', h: '#dc7a50' }[ch], ch === 'h' ? 130 : ch === 'k' ? 190 : 150)); }));
+  const im = img(); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(im, x, y, hex({ k: '#3a0c08', d: '#561510', h: '#e88a5c' }[ch], ch === 'h' ? 170 : ch === 'k' ? 235 : 205)); }));
   save(im, 'effect/sand_print');
 }
 

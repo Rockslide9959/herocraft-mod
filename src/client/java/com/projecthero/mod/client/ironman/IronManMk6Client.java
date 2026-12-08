@@ -31,11 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * v0.17.7 (user) Mk VI Suitcase, the client side of its Flight Boost and Overcharge: "change the flight boost to double tap ctrl please
  * while sprinting similar to the mark 4 armour please".
  * <ul>
- *   <li>Two presses of the (physical) sprint key within {@link EraTwoMk6Moves#BOOST_DOUBLE_TAP_TICKS} while the Mk VI sprint-flies send
- *       {@link IronManActionPayload.Action#MK6_FLIGHT_BOOST} (the server re-checks and sets the synced flag; the speed itself is
- *       {@code DirectionalFlight} reading {@link EraTwoMk6Moves#flightSpeedMultiplier}). The Mk IV's gesture, {@code IronManMk4HydroClient}.</li>
  *   <li>The boost's look for every Mk VI in view, all DRAWN (no particles): long white-hot flame jets off both boots and palms and a
- *       fading ribbon trail along the path; for you an FOV kick ({@link #fovFactor}, read by {@code IronManSpaceBoostFovMixin}).</li>
+ *       fading ribbon trail along the path.</li>
  *   <li>The Overcharge's look: the arc reactor and both eye slits blazing blue-white with a pulsing halo for its 6 s.</li>
  * </ul>
  */
@@ -46,9 +43,6 @@ public final class IronManMk6Client {
 	/** Trail samples kept per boosting player (one a tick). */
 	private static final int TRAIL_LENGTH = 14;
 
-	private static boolean sprintWasDown;
-	private static int sinceSprintPress = Integer.MAX_VALUE;
-	private static long localBoostStart = -1L;
 	private static final Map<UUID, Deque<Vec3>> TRAILS = new HashMap<>();
 
 	private IronManMk6Client() {
@@ -59,41 +53,14 @@ public final class IronManMk6Client {
 		WorldRenderEvents.AFTER_ENTITIES.register(IronManMk6Client::render);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
 			TRAILS.clear();
-			localBoostStart = -1L;
 		});
-	}
-
-	/** The local player sprint-flies in the Mk VI (the boost gesture counts only then). */
-	private static boolean sprintFlying(LocalPlayer p) {
-		return p.isSprinting() && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false) && EraTwoMk6Moves.wearing(p);
 	}
 
 	private static void tick(Minecraft mc) {
 		LocalPlayer p = mc.player;
 		if (p == null || mc.level == null) {
 			TRAILS.clear();
-			localBoostStart = -1L;
 			return;
-		}
-		if (sinceSprintPress != Integer.MAX_VALUE) {
-			sinceSprintPress++;
-		}
-		boolean down = mc.screen == null && com.projecthero.mod.client.speedforce.SpeedForceSprintKey.physicallyDown(mc);
-		boolean pressed = down && !sprintWasDown;
-		sprintWasDown = down;
-		if (pressed) {
-			boolean second = sinceSprintPress <= EraTwoMk6Moves.BOOST_DOUBLE_TAP_TICKS;
-			sinceSprintPress = 0;
-			if (second && sprintFlying(p) && !EraTwoMk6Moves.boosting(p) && ClientPlayNetworking.canSend(IronManActionPayload.TYPE)) {
-				ClientPlayNetworking.send(new IronManActionPayload(IronManActionPayload.Action.MK6_FLIGHT_BOOST));
-				sinceSprintPress = Integer.MAX_VALUE;
-			}
-		}
-		boolean localOn = EraTwoMk6Moves.boosting(p);
-		if (!localOn) {
-			localBoostStart = -1L;
-		} else if (localBoostStart < 0L) {
-			localBoostStart = mc.level.getGameTime();
 		}
 		// the trail history for every boosting Mk VI in view
 		for (Player other : mc.level.players()) {
@@ -111,16 +78,6 @@ public final class IronManMk6Client {
 			}
 		}
 		TRAILS.keySet().removeIf(id -> mc.level.getPlayerByUUID(id) == null);
-	}
-
-	/** The local player's FOV kick while boosting: hard as it kicks in, then a little wide while it runs. */
-	public static float fovFactor() {
-		Minecraft mc = Minecraft.getInstance();
-		if (localBoostStart < 0L || mc.level == null || mc.player == null || !EraTwoMk6Moves.boosting(mc.player)) {
-			return 1.0f;
-		}
-		long age = mc.level.getGameTime() - localBoostStart;
-		return age < 5 ? 1.18f : 1.09f;
 	}
 
 	private static void render(WorldRenderContext ctx) {

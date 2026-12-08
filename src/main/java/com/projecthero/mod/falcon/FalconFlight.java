@@ -27,18 +27,12 @@ import net.minecraft.world.phys.Vec3;
  * player; the movement is the client's ({@code client.flight.DirectionalFlight} with {@link #tune}):
  * <ul>
  *   <li>W / S along the full look vector, A / D slide, Space / Sneak straight up / down, a dead hover with no input;</li>
- *   <li>{@value #CRUISE_BPS} b/s cruising, {@value #SPRINT_BPS} sprint-flying;</li>
- *   <li><b>hold X</b>: the jets burn -- {@value #BOOST_BPS} b/s along the look whatever the keys say, 14 Thrust a second
- *       (a tap of X is still the Afterburner burst).</li>
+ *   <li>cruise, sprint and the shared boost ({@code flight.FlightSpeeds}); X is the Afterburner burst.</li>
  * </ul>
  * The server keeps the abilities flags in line, lands him when he touches down (the shared {@link FlightLanding} rule --
  * fast is a hero landing), and draws the jet flame and the wingtip contrails.
  */
 public final class FalconFlight {
-	public static final double CRUISE_BPS = 19.0;
-	public static final double SPRINT_BPS = 35.0;
-	public static final double BOOST_BPS = 40.0;
-
 	/** Game time flight was last engaged (the lift-off grace clock). */
 	private static final Map<UUID, Long> STARTED = new ConcurrentHashMap<>();
 
@@ -53,12 +47,10 @@ public final class FalconFlight {
 		STARTED.remove(id);
 	}
 
-	/** The flight's numbers this tick (client and gametests): cruise / sprint, and the jet burn drives along the look. */
-	public static DirectionalFlightModel.Tune tune(boolean sprint, boolean boosting) {
-		DirectionalFlightModel.Tune t = new DirectionalFlightModel.Tune(sprint ? FalconConfig.FLIGHT_SPRINT_SPEED : FalconConfig.FLIGHT_SPEED,
-				FalconConfig.FLIGHT_VERTICAL_SPEED, FalconConfig.FLIGHT_STRAFE, FalconConfig.FLIGHT_ACCELERATION, FalconConfig.FLIGHT_BRAKE,
-				FalconConfig.FLIGHT_IDLE, 0.0, 0.0, false, DirectionalFlightModel.PUSH_CARRY_TICKS, true);
-		return boosting ? t.withForcedForward(FalconConfig.FLIGHT_BOOST_SPEED) : t;
+	/** The Falcon's handling at {@code bps} blocks a second ({@code flight.FlightSpeeds}). */
+	public static DirectionalFlightModel.Tune tune(double bps) {
+		return new DirectionalFlightModel.Tune(bps / 20.0, FalconConfig.FLIGHT_VERTICAL_SPEED, FalconConfig.FLIGHT_STRAFE, FalconConfig.FLIGHT_ACCELERATION,
+				FalconConfig.FLIGHT_BRAKE, FalconConfig.FLIGHT_IDLE, 0.0, 0.0, false, DirectionalFlightModel.PUSH_CARRY_TICKS, true);
 	}
 
 	// ---------------------------------------------------------------- start / stop
@@ -81,7 +73,6 @@ public final class FalconFlight {
 		long now = player.level().getGameTime();
 		FalconState n = s.copy();
 		n.flying = true;
-		n.boosting = false;
 		n.animId = FalconState.ANIM_TAKEOFF;
 		n.animStart = now;
 		Falcon.save(player, n);
@@ -109,7 +100,6 @@ public final class FalconFlight {
 		}
 		FalconState n = s.copy();
 		n.flying = false;
-		n.boosting = false;
 		Falcon.save(player, n);
 		if (!player.getAbilities().instabuild && !player.isSpectator() && !anyOtherFlightWants(player)) {
 			player.getAbilities().mayfly = false;
@@ -143,25 +133,6 @@ public final class FalconFlight {
 				|| player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_FLYING, false);
 	}
 
-	// ---------------------------------------------------------------- the jet burn (X held)
-
-	/** X held / let go: the jets burn (only in flight, only with Thrust left). */
-	public static void setBoost(ServerPlayer player, boolean on) {
-		FalconState s = Falcon.state(player);
-		boolean want = on && s.hasPower && s.flying && s.thrust > 0.5f;
-		if (s.boosting == want) {
-			return;
-		}
-		FalconState n = s.copy();
-		n.boosting = want;
-		Falcon.save(player, n);
-		Vec3 c = player.position();
-		if (want) {
-			player.level().playSound(null, c.x, c.y, c.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 0.9f, 0.6f);
-			player.level().playSound(null, c.x, c.y, c.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.5f, 0.5f);
-		}
-	}
-
 	// ---------------------------------------------------------------- tick
 
 	static void tick(ServerPlayer player, long now) {
@@ -191,7 +162,7 @@ public final class FalconFlight {
 		ServerLevel level = (ServerLevel) player.level();
 		double speed = Falcon.recentSpeed(player);
 		// the jets: flame and smoke out of the twin nozzles while they burn
-		if (s.boosting) {
+		if (Falcon.boosting(player)) {
 			Vec3 look = player.getLookAngle();
 			Vec3 back = player.position().add(0, 0.9, 0).subtract(look.scale(0.7));
 			level.sendParticles(ParticleTypes.FLAME, back.x, back.y, back.z, 3, 0.08, 0.08, 0.08, 0.01);

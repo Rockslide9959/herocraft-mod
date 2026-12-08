@@ -524,7 +524,7 @@ public final class ThorPowers {
 					// and cleanly cancels any hammerless grace in progress -- requirement 27.
 					setFlying(player, false);
 				} else {
-					StormEnergy.spend(player, StormEnergy.FLIGHT_DRAIN_PER_SECOND / 20.0f);
+					StormEnergy.spend(player, StormEnergy.FLIGHT_DRAIN_PER_SECOND / 20.0f * com.projecthero.mod.flight.FlightBoost.cost(player));
 					if (!StormEnergy.has(player, 0.001f)) {
 						setFlying(player, false);
 					} else {

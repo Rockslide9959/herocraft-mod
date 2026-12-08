@@ -50,8 +50,6 @@ public final class AdamWarlockConfig {
 	public static final float OVERLOAD_RESET = 60f;
 
 	// ---------------------------------------------------------------- flight (double-tap Space, free)
-	public static final double FLIGHT_CRUISE_BPS = 22.0;
-	public static final double FLIGHT_SPRINT_BPS = 40.0;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 
