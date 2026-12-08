@@ -76,7 +76,7 @@ public final class KiTransmissionScreen extends Screen {
 	@Override
 	protected void init() {
 		int rows = Math.max(2, Math.min(Math.max(2, menu.entries().size()), Math.max(2, (height - 90) / ROW)));
-		height0 = 22 + rows * ROW + 46;
+		height0 = 22 + rows * ROW + 30;
 		left = (width - W) / 2;
 		top = Math.max(2, (height - height0) / 2);
 		scroll.layout(left + PAD, top + 20, left + W - PAD - VanillaMenu.TRACK_W - 4, top + 20 + rows * ROW, left + W - PAD - VanillaMenu.TRACK_W);
@@ -124,7 +124,7 @@ public final class KiTransmissionScreen extends Screen {
 		scroll.endClip(g);
 		scroll.render(g);
 		List<FormattedCharSequence> foot = font.split(status(), W - PAD * 2);
-		for (int i = 0; i < Math.min(4, foot.size()); i++) {
+		for (int i = 0; i < Math.min(2, foot.size()); i++) {
 			g.drawString(font, foot.get(i), left + PAD, scroll.viewY1() + 6 + i * 10, VanillaMenu.LABEL, false);
 		}
 		if (over >= 0) {
@@ -160,7 +160,7 @@ public final class KiTransmissionScreen extends Screen {
 		} else {
 			Component where = dimension(e.dim());
 			line(g, e.distance() < 0 ? where : Component.translatable("screen.projecthero.transmit.where", where, e.distance()), tx, y + 13, tw,
-					e.airless() && on ? YELLOW : GREY);
+					!on ? GREY : e.airless() ? YELLOW : 0xFFD8D8D8);
 		}
 	}
 

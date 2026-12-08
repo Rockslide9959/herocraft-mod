@@ -647,7 +647,7 @@ public final class SaiyanKitClient {
 
 	/** The Destructo Disc over the raised hand, from a spark to full size, until it is thrown. */
 	private static void drawHeldDisc(PoseStack pose, Vec3 cam, Player p, float age, float partial, float t) {
-		if (age < 3f || age > com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_THROW + 1f) {
+		if (age < 3f || age > com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_THROW || SHOTS.values().stream().anyMatch(s -> s.disc() && s.owner() == p.getId())) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();

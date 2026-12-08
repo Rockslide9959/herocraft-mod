@@ -273,11 +273,6 @@ final class SaiyanKitKi {
 		sound(p, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5f, 1.9f);
 	}
 
-	/** Over the raised hand. */
-	private static Vec3 discHand(Player p) {
-		Vec3 right = Vec3.directionFromRotation(0f, p.getYRot() + 90f).scale(p.getMainArm() == HumanoidArm.RIGHT ? 0.35 : -0.35);
-		return p.getEyePosition().add(0, 0.55, 0).add(right);
-	}
 
 	static void tickDisc(ServerPlayer p, Run r, long age) {
 		p.resetFallDistance();
@@ -287,18 +282,8 @@ final class SaiyanKitKi {
 		}
 		if (r.stage == 0) {
 			r.stage = 1;
-			Vec3 eye = p.getEyePosition();
-			Vec3 far = eye.add(p.getLookAngle().scale(SaiyanKitConfig.DISC_RANGE));
-			HitResult aim = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, eye, far, new AABB(eye, far).inflate(1.0),
-					e -> e instanceof LivingEntity && e != p && e.isPickable() && HeroTargets.canHarm(p, e), SaiyanKitConfig.DISC_RANGE * SaiyanKitConfig.DISC_RANGE);
-			BlockHitResult wall = p.level().clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-			Vec3 at = aim != null && eye.distanceToSqr(aim.getLocation()) < eye.distanceToSqr(wall.getLocation()) ? aim.getLocation() : wall.getLocation();
-			Vec3 from = discHand(p);
-			if (p.level().clip(new ClipContext(eye, from, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS) {
-				from = eye; // under a low roof
-			}
-			// the aim point only straightens the throw when it is far enough off; up close the look itself does
-			Vec3 dir = at.distanceToSqr(eye) > 4.0 ? at.subtract(from).normalize() : p.getLookAngle();
+			// straight down the crosshair: aimed from the hand it would dive into the ground behind a close target
+			Vec3 from = p.getEyePosition(), dir = p.getLookAngle();
 			Shot s = new Shot(nextShot++, p, from, dir.scale(SaiyanKitConfig.DISC_SPEED), null, damage(p, SaiyanKitConfig.DISC), kiColor(Saiyan.form(p)), true, true);
 			SHOTS.add(s);
 			fxAt(s.level, s.pos, SaiyanKitFxPayload.DISC, p.getId(), s.pos, s.vel, SaiyanKitConfig.DISC_SIZE, s.rgb, s.id);
