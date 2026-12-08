@@ -79,6 +79,7 @@
 		"LivingEntityEffectMixin",
 		"LivingEntityFrostMixin",
 		"LivingEntityPunisherMarkMixin",
+		"RogueWeakenedMixin",
 		"TitansTogetherDamageMixin",
 		"LivingEntityThorStormMixin",
 		"LivingEntityUltronDamageMixin",
