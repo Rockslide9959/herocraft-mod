@@ -46,6 +46,8 @@ public final class TrialsDetail {
 	private final BlockState gold = Blocks.GOLD_BLOCK.defaultBlockState();
 	private final BlockState cut = Blocks.CUT_RED_SANDSTONE.defaultBlockState();
 	private final BlockState smooth = Blocks.SMOOTH_RED_SANDSTONE.defaultBlockState();
+	private final BlockState bronze = Blocks.WAXED_OXIDIZED_CUT_COPPER.defaultBlockState();
+	private final BlockState bronzeSmooth = Blocks.WAXED_OXIDIZED_COPPER.defaultBlockState();
 	private final BlockState carpet = Blocks.RED_WOOL.defaultBlockState();
 
 	private TrialsDetail() {
@@ -142,7 +144,7 @@ public final class TrialsDetail {
 		for (int x = -130; x <= 130; x++) {
 			for (int z = -130; z <= 130; z++) {
 				double u = x * cos + z * sin, v = -x * sin + z * cos - 98;
-				if (Math.abs(u) > 17 || v < -14 || v > 14) {
+				if (Math.abs(u) > 20 || v < -14 || v > 14) {
 					continue;
 				}
 				for (int y = FLOOR; y < FLOOR + 88; y++) {
@@ -179,7 +181,7 @@ public final class TrialsDetail {
 			return null;
 		}
 		double p = w - 18;
-		BlockState stone = ArenaShape.hash(x >> 1, y >> 1, z >> 1) % 7 == 0 ? smooth : polished;
+		BlockState stone = ArenaShape.hash(x >> 1, y >> 1, z >> 1) % 7 == 0 ? Blocks.SANDSTONE.defaultBlockState() : Blocks.SMOOTH_SANDSTONE.defaultBlockState();
 		// the sword / spear / axe / hammer held up in the right hand
 		double[] hand = kind == 1 ? new double[] {-12.5, 4, 30} : new double[] {-13, 3, 50};
 		if (kind == 1) {
@@ -214,12 +216,12 @@ public final class TrialsDetail {
 		double right = Math.min(segment(u, f, p, new double[] {-8, 0, 39}, new double[] {-13, 1, kind == 1 ? 33 : 43}),
 				segment(u, f, p, new double[] {-13, 1, kind == 1 ? 33 : 43}, hand));
 		double left = Math.min(segment(u, f, p, new double[] {8, 0, 39}, new double[] {12.5, 0, 30}),
-				segment(u, f, p, new double[] {12.5, 0, 30}, new double[] {9.5, 7, 26}));
+				segment(u, f, p, new double[] {12.5, 0, 30}, new double[] {12.5, 7, 23}));
 		// the shield
 		if (f > 7.4 && f < 9.6) {
-			double d = Math.hypot(u - 8.5, (p - 26) * 0.85);
-			if (d < 7.4) {
-				return d > 6.2 || d < 1.8 ? gold : f > 8.4 && d > 3.6 && d < 4.6 ? gold : gilded;
+			double d = Math.hypot(u - 13, (p - 22) * 0.9);
+			if (d < 6.8) {
+				return d > 5.7 || d < 1.6 ? gold : Math.abs(d - 3.6) < 0.5 ? gold : Blocks.RED_TERRACOTTA.defaultBlockState();
 			}
 		}
 		if (right < 2.5 || left < 2.5) {
@@ -227,17 +229,17 @@ public final class TrialsDetail {
 		}
 		// legs, kilt, chest, shoulders, head
 		if (p < 20 && (box(u, f, p, -4.2, 0.5, 10, 3.4, 3.6, 10) || box(u, f, p, 4.2, -0.5, 10, 3.4, 3.6, 10))) {
-			return p < 3 || p > 10 && p < 12 ? gilded : p < 11 && f > 1.5 ? darkSmooth : stone;
+			return p < 2 || p > 10 && p < 12 ? gold : p < 11 && f > 1 ? bronzeSmooth : stone;
 		}
 		if (p >= 16 && p < 25 && box(u, f, p, 0, 0, 20.5, 8.6 - (p - 16) * 0.12, 5.4, 4.6)) {
-			return p > 23 ? gold : Math.floorMod((int) Math.floor(u), 3) == 0 ? gilded : Math.abs(u) < 2 ? carpet : darkSmooth;
+			return p > 23 ? gold : Math.floorMod((int) Math.floor(u), 3) == 0 ? gold : Math.abs(u) < 2 ? carpet : bronze;
 		}
 		if (p >= 25 && p < 41 && box(u, f, p, 0, 0, 33, 6.4 + (p - 25) * 0.17, 4.4 + (p > 32 ? 0.8 : 0), 8.1)) {
 			boolean ridge = f > 3.2 && (Math.abs(u) < 0.8 || p == 33 || p == 29);
-			return ridge ? darkSmooth : stone;
+			return ridge ? gold : bronzeSmooth;
 		}
 		if (p >= 37 && p < 43 && (box(u, f, p, -8.6, 0, 40, 4, 4.4, 2.8) || box(u, f, p, 8.6, 0, 40, 4, 4.4, 2.8))) {
-			return p == 37 || p == 42 ? gold : gilded;
+			return p == 37 || p == 42 ? gold : bronze;
 		}
 		if (p >= 41 && p < 44 && Math.hypot(u, f) < 2.8) {
 			return stone;
@@ -252,7 +254,7 @@ public final class TrialsDetail {
 					return Blocks.BLACK_CONCRETE.defaultBlockState();
 				}
 			}
-			return p == 51 || p == 43 ? gold : gilded;
+			return p == 51 || p == 43 ? gold : bronzeSmooth;
 		}
 		// the crest
 		if (p >= 53 && p < 61 && Math.abs(u) < (kind == 2 ? 4.2 - Math.abs(f) * 0.3 : 1.2) && Math.abs(f) < 6 - (p - 53) * 0.5) {
@@ -263,7 +265,7 @@ public final class TrialsDetail {
 			return Math.floorMod((int) Math.floor(u), 4) == 0 ? Blocks.RED_TERRACOTTA.defaultBlockState() : Blocks.RED_CONCRETE.defaultBlockState();
 		}
 		// clear the stands round him so he stands free
-		return p < 62 && Math.abs(u) < 14 && f < 13 && f > -8 && y > FLOOR + 18 ? AIR : null;
+		return p < 62 && Math.abs(u) < 15 && f < 13 && f > -8 && y > FLOOR + 18 ? AIR : null;
 	}
 
 	// ---------------------------------------------------------------- the ruler's box (north, over the great gate)

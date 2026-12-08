@@ -24,6 +24,9 @@ public final class ArenaShape {
 		static final BlockState POLISHED = SpaceBlocks.POLISHED_MARTIAN_ROCK.defaultBlockState();
 		static final BlockState BRICKS = SpaceBlocks.MARTIAN_ROCK_BRICKS.defaultBlockState();
 		static final BlockState SAND = SpaceBlocks.MARTIAN_SAND.defaultBlockState();
+		static final BlockState PALE = Blocks.SMOOTH_SANDSTONE.defaultBlockState();
+		static final BlockState PALE_SAND = Blocks.SANDSTONE.defaultBlockState();
+		static final BlockState LIGHT = Blocks.LIGHT.defaultBlockState();
 		static final BlockState SMOOTH = Blocks.SMOOTH_RED_SANDSTONE.defaultBlockState();
 		static final BlockState CUT = Blocks.CUT_RED_SANDSTONE.defaultBlockState();
 		static final BlockState CHISELED = Blocks.CHISELED_RED_SANDSTONE.defaultBlockState();
@@ -217,16 +220,18 @@ public final class ArenaShape {
 		// the sun's rays
 		double ray = Math.abs(Mth.positiveModulo(c.a, Math.PI / 8) - Math.PI / 16) / (Math.PI / 16);
 		if (r > 14 && r < 14 + 30 * (1 - ray)) {
-			return h < 20 ? P.SAND : h < 30 ? P.CUT : P.ORANGE_TERRACOTTA;
+			return h < 12 ? P.SAND : h < 22 ? P.CUT : P.RED_TERRACOTTA;
 		}
 		if (r > 46 && spoke < 1.3) {
-			return h < 25 ? P.SAND : P.CUT;
+			return h < 15 ? P.SAND : P.RED_TERRACOTTA;
 		}
 		if (r < 14) {
-			return h < 30 ? P.SAND : P.SMOOTH;
+			return h < 20 ? P.PALE_SAND : P.PALE;
 		}
 		double drift = c.n + (h - 50) / 160.0;
-		return drift > 0.18 ? P.SAND : drift > -0.25 ? P.SMOOTH : drift > -0.5 ? P.TERRACOTTA : P.RED_TERRACOTTA;
+		// pale sand, blown red towards the wall, with old stains
+		drift += Math.max(0, r - 60) / 45;
+		return drift > 0.62 ? P.SAND : drift > 0.5 ? P.SMOOTH : drift < -0.72 ? P.TERRACOTTA : h < 35 ? P.PALE_SAND : P.PALE;
 	}
 
 	static BlockState rock(Col c, int y) {
@@ -366,8 +371,19 @@ public final class ArenaShape {
 
 	private static BlockState over(Col c, int y) {
 		double r = c.r;
+		// unseen light over the sand and the stands, as if the crystal's glow really reached them
+		if (Math.floorMod(c.x, 11) == 5 && Math.floorMod(c.z, 11) == 5 && r < 156 && y == (r < TrialsPlan.FLOOR_R ? TrialsPlan.FLOOR + 9 : c.ground + 5)) {
+			return P.LIGHT;
+		}
 		if (y < 100) {
 			return AIR;
+		}
+		// eight banners as long as a street, hanging from the dome over the gates
+		double bu = Math.abs(c.gu);
+		if (c.gv >= 104 && c.gv < 105 && bu < 7 && y <= c.ceiling && y > 127 + bu) {
+			double my = y - 152;
+			boolean spear = bu < 0.9 && my < 5 && my > -14 || my >= 5 && my < 13 && bu < (13 - my) * 0.5 || Math.abs(my + 2) < 0.9 && bu < 3.6;
+			return spear || y <= 129 + bu ? P.GOLD : bu > 5.4 ? P.BLACK_WOOL : P.RED_WOOL;
 		}
 		// the great crystal hanging from the middle of the dome, and its eight children
 		if (r < 34) {

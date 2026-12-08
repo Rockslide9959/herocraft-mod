@@ -77,7 +77,8 @@ public final class QuirkHud {
 		}
 		QuirkCameraFx.drawVignette(g); // v0.17.1 framework: any player can be sent a vignette
 		boolean erased = PowerSuppression.isSuppressed(mc.player);
-		if (erased && !com.projecthero.mod.client.spin.quest.QuestClient.inRace()) { // v0.18.2: the Steel Ball Run has its own line
+		if (erased && !com.projecthero.mod.client.spin.quest.QuestClient.inRace()
+				&& !com.projecthero.mod.space.mars.api.MarsTrials.captive(mc.player)) { // v0.18.2: the Steel Ball Run and the Martians' collar have their own lines
 			erasedBanner(g, mc);
 		}
 		Quirk q = Quirks.quirk(mc.player);

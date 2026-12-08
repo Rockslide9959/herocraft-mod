@@ -136,7 +136,9 @@ final class TrialsArenaFx {
 	}
 
 	private static final int[] SKIN = {0x8FA05A, 0x7C8F4C, 0xA3A868, 0x6E8046, 0x9A7B52, 0xB0885A};
-	private static final int[] CLOTH = {0x7A1E14, 0x9C3018, 0x5B1A12, 0xB3562A, 0x3B2420, 0x8A6A3A, 0xC08A3E, 0x4A2E26, 0x2A1C1C, 0xA8442A};
+	private static final int[] CLOTH = {0xA8281A, 0xC0402A, 0x7A2018, 0xD8B878, 0x3B2420, 0xC09A58, 0xD8A040, 0xE4D4B0, 0x2F6E64, 0xB85030, 0x46948A};
+
+	private static final int[] HAIR = {0x1E1512, 0x2E1D16, 0x1E1512, 0x8E2A1A, 0xC79A3A, 0x4A3A30};
 
 	private static void buildCrowd(boolean fancy) {
 		if (crowd != null) {
@@ -189,7 +191,15 @@ final class TrialsArenaFx {
 	private static void person(BufferBuilder bb, Vec3 p, double angle, float s, int skin, int cloth, boolean standing, boolean arms, float light) {
 		float h = standing ? 1.35f * s : 0.85f * s;
 		box(bb, p, angle, 0, 0, 0, 0.27f * s, h, 0.17f, cloth, light);
-		box(bb, p, angle, 0, h, 0.03f, 0.2f * s, 0.42f * s, 0.2f, skin, light * 1.1f);
+		box(bb, p, angle, 0, h, 0.03f, 0.2f * s, 0.34f * s, 0.2f, skin, light * 1.1f);
+		// hair, a hood or a helmet; knees on the seat in front; sleeves
+		box(bb, p, angle, 0, h + 0.34f * s, 0.01f, 0.22f * s, 0.13f * s, 0.23f, HAIR[(skin * 31 + cloth) % HAIR.length], light);
+		if (!standing) {
+			box(bb, p, angle, 0, 0, 0.3f, 0.24f * s, 0.36f * s, 0.2f, shade(cloth, 0.7f) & 0xFFFFFF, light);
+		}
+		if (!arms) {
+			box(bb, p, angle, 0, h - 0.55f * s, 0.04f, 0.37f * s, 0.46f * s, 0.12f, shade(cloth, 0.82f) & 0xFFFFFF, light);
+		}
 		if (arms) {
 			box(bb, p, angle, -0.36f * s, h - 0.35f, 0.02f, 0.08f, 0.85f * s, 0.08f, skin, light);
 			box(bb, p, angle, 0.36f * s, h - 0.35f, 0.02f, 0.08f, 0.85f * s, 0.08f, skin, light);
@@ -230,25 +240,56 @@ final class TrialsArenaFx {
 	}
 
 	private static VertexBuffer buildBowl() {
-		// radius, height, colour of the ring that starts here; a little behind the real stone everywhere
-		float[][] rings = {{80.8f, 62.5f}, {80.8f, 76.5f}, {84.8f, 76.4f}, {106.6f, 86.4f}, {106.8f, 96.6f}, {109.8f, 96.8f}, {131.6f, 107.4f}, {131.8f, 118.6f},
+		// radius and height where each ring starts; a little behind the real stone everywhere, painted with the colours of the real blocks
+		float[][] rings = {{80.8f, 62.5f}, {80.8f, 76.5f}, {84.8f, 76.4f}, {108.4f, 86.4f}, {108.5f, 96.6f}, {109.8f, 96.8f}, {133.4f, 107.4f}, {133.5f, 118.6f},
 				{134.8f, 118.8f}, {156.6f, 129.4f}, {163.4f, 129.8f}, {163.8f, 153}, {155.5f, 155.5f}, {150, 173}, {128, 182}, {100, 189}, {64, 194}, {30, 197}, {0, 198}};
-		int[] colours = {0x7C3A22, 0xA8552E, 0x8A4426, 0x5E2C1C, 0x9A4E2A, 0x7C3C22, 0x54281A, 0x90482A, 0x703620, 0x8A4828, 0x40201A, 0x6A3420, 0x7A3A22, 0x6E341F, 0x642F1D, 0x5A2A1A,
-				0x522618, 0x4A2216};
 		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		int n = 128;
+		int n = 256;
 		for (int i = 0; i < n; i++) {
-			double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n;
+			double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n, mid = (a0 + a1) / 2;
+			int gate = (int) Math.round(mid / (Math.PI / 4)) % 8;
+			double off = Math.abs(mid / (Math.PI / 4) - Math.round(mid / (Math.PI / 4))) * (Math.PI / 4) * 81;
+			boolean open = off < TrialsPlan.gateHalfWidth(gate) + 1.5;
 			for (int k = 0; k + 1 < rings.length; k++) {
-				float light = (i % 8 < 4 ? 0.62f : 0.56f) * (k % 2 == 0 ? 1 : 1.08f);
-				int c = shade(colours[k], light);
-				ring(bb, rings[k], a0, c);
-				ring(bb, rings[k], a1, c);
-				ring(bb, rings[k + 1], a1, c);
-				ring(bb, rings[k + 1], a0, c);
+				if (k == 0 && open) {
+					// a gate: the dark end of its tunnel, so the way in isn't walled up
+					quad(bb, new float[] {101.5f, 62.5f}, new float[] {101.5f, gate == 4 ? 88 : 75}, a0, a1, 0xFF0C0706);
+					continue;
+				}
+				if (open && k < 3 && rings[k + 1][1] < TrialsPlan.FLOOR + TrialsPlan.gateHeight(gate)) {
+					continue;
+				}
+				float dr = rings[k + 1][0] - rings[k][0], dy = rings[k + 1][1] - rings[k][1];
+				int parts = Math.max(1, Math.round(Math.max(Math.abs(dr), Math.abs(dy)) / 2));
+				for (int j = 0; j < parts; j++) {
+					float[] from = {rings[k][0] + dr * j / parts, rings[k][1] + dy * j / parts};
+					float[] to = {rings[k][0] + dr * (j + 1) / parts, rings[k][1] + dy * (j + 1) / parts};
+					float light = k > 11 ? 0.34f : k == 10 ? 0.45f : 0.6f;
+					quad(bb, from, to, a0, a1, shade(stone((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, mid), light));
+				}
 			}
 		}
 		return upload(bb.buildOrThrow());
+	}
+
+	/** The map colour of the real block round here. */
+	private static int stone(double r, double y, double a) {
+		for (int i = 0; i < 4; i++) {
+			Vec3 p = TrialsPlan.polar(r + i * 0.8, a, y);
+			BlockState s = ArenaShape.at(ArenaShape.col(Mth.floor(p.x), Mth.floor(p.z)), Mth.floor(y) + (r > 150 && y > 160 ? i * 2 : 0));
+			int c = s.getMapColor(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+			if (c != 0) {
+				return c;
+			}
+		}
+		return 0x7A3A22;
+	}
+
+	private static void quad(BufferBuilder bb, float[] from, float[] to, double a0, double a1, int c) {
+		ring(bb, from, a0, c);
+		ring(bb, from, a1, c);
+		ring(bb, to, a1, c);
+		ring(bb, to, a0, c);
 	}
 
 	private static void ring(BufferBuilder bb, float[] ring, double a, int c) {

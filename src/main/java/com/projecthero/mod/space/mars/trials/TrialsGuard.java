@@ -88,7 +88,7 @@ public final class TrialsGuard {
 
 	public static boolean netted(Player p) {
 		Long until = p.getAttached(NETTED);
-		return until != null && until > p.level().getGameTime();
+		return until != null && until > p.level().getGameTime() && p.level().dimension() != TrialsPlan.TRIALS; // it's off when you wake
 	}
 
 	public static int state(Player p) {
