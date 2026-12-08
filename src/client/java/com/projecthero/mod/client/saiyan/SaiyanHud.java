@@ -31,7 +31,7 @@ import net.minecraft.network.chat.Component;
  *   Super Saiyan Blue              80%      the form and its Power %; Exhausted or an ape: the time left
  *   Ki       [Meter =======-]      164      in the form's colour; white pulse while charging, red text when low
  *   +----+----+----+----+----+----+         R G Z X C V: the shown move's cooldown as the item sweep, the other's as a durability
- *   | R  | G  | Z  | X  | C  | V  |         bar; yellow while Shift shows the Shift moves; dark when there isn't the Ki for it; the
+ *   | R  | G  | Z  | X  | C  | V  |         bar; yellow while Shift shows the Shift moves; dark while charging; the
  *   +----+----+----+----+----+----+         frame on V while charging or flying
  * </pre>
  * Hold Left-Alt for the move list.
@@ -190,8 +190,7 @@ public final class SaiyanHud {
 			String[] ids = ids(form, slot);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
 			int cd = shown == null ? 0 : SaiyanAbilityManager.cooldownRemaining(p, shown);
-			float need = shown == null ? 0f : form.ape() ? SaiyanAbilityManager.apeKi(shown) : SaiyanKit.cost(p, SaiyanKit.baseKi(shown));
-			boolean usable = shown != null && (s.ki >= need || p.getAbilities().instabuild) && (!s.charging || slot == AbilitySlot.SLOT_5);
+			boolean usable = shown != null && (!s.charging || slot == AbilitySlot.SLOT_5);
 			boolean toggle = SaiyanAbilityManager.FLIGHT.equals(shown); // its half-second guard isn't a cooldown to show
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, toggle ? 0f : left(p, shown), toggle || cd <= 0 ? 0 : (cd + 19) / 20,
 					SaiyanAbilityManager.FLIGHT.equals(other) ? 0f : left(p, other), slot == AbilitySlot.SLOT_5 && (s.charging || s.flying));

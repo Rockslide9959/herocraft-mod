@@ -205,11 +205,17 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.runAfterDelay(1 + 3 * gap, () -> {
 			float h = p.getHealth();
 			float ki = Saiyan.ki(p);
+			Saiyan.setCharging(p, true);
 			SaiyanUltraInstinct.forceRoll(0f);
 			p.invulnerableTime = 0;
 			p.hurt(p.damageSources().explosion(z, z), 3f);
 			SaiyanUltraInstinct.forceRoll(null);
 			helper.assertTrue(p.getHealth() == h, "Mastered dodges an explosion");
+			helper.assertTrue(Saiyan.charging(p) && Saiyan.chargeRate(p) == 0f, "and a Ki charge stops for a second");
+			Saiyan.setCharging(p, false);
+			Saiyan.setCharging(p, true);
+			helper.assertTrue(Saiyan.chargeRate(p) == 0f, "pressing V again doesn't skip that");
+			Saiyan.setCharging(p, false);
 			helper.assertTrue(Math.abs(ki - Saiyan.ki(p) - SaiyanUltraInstinct.DODGE_KI) < 0.01f, "for 3 Ki: " + (ki - Saiyan.ki(p)));
 		});
 		helper.runAfterDelay(1 + 4 * gap, () -> {
@@ -229,7 +235,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		});
 	}
 
-	/** A beam that hits every tick: no damage, 3 Ki for each 6 ticks of it, one sidestep at most, a charge kept slow, then Exhausted. */
+	/** A beam that hits every tick: no damage, 3 Ki for each 6 ticks of it, one sidestep at most, then Exhausted. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void masteredDodgesABeamUntilItsKiRunsOut(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);

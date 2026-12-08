@@ -326,7 +326,6 @@ public final class SaiyanForms {
 		SaiyanState n = Saiyan.state(p).copy();
 		n.progress.put(EXHAUSTED, p.level().getGameTime() + SaiyanConfig.EXHAUSTED);
 		Saiyan.save(p, n);
-		SaiyanFlight.stop(p);
 		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SaiyanConfig.EXHAUSTED, 0, false, true));
 		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, SaiyanConfig.EXHAUSTED, 0, false, true));
 		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 0.9f);

@@ -257,22 +257,6 @@ public final class SaiyanKit {
 		};
 	}
 
-	/** The Ki to start a move, before {@link #cost}. */
-	public static float baseKi(String id) {
-		return switch (id) {
-			case SPIRIT_BOMB -> SaiyanSpiritBomb.KI;
-			case METEOR -> SaiyanKitConfig.METEOR_KI;
-			case KI_BLAST -> SaiyanKitConfig.BLAST_KI;
-			case BEAM -> SaiyanKitConfig.BEAM_START_KI;
-			case BLINK -> SaiyanKitConfig.BLINK_KI;
-			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_KI;
-			case KIAI -> SaiyanKitConfig.KIAI_KI;
-			case BREAKER -> SaiyanKitConfig.BREAKER_KI;
-			case FLARE -> SaiyanKitConfig.FLARE_KI;
-			default -> 0f;
-		};
-	}
-
 	/** A move holds the player (rooted / channelling). */
 	public static boolean busy(Player p) {
 		Run r = RUNS.get(p.getUUID());
@@ -375,24 +359,14 @@ public final class SaiyanKit {
 		p.resetFallDistance();
 	}
 
-	/** What a move's Ki comes to in this form: Super Saiyan Blue pays 30% less. Client-safe. */
-	public static float cost(Player p, float ki) {
-		return Saiyan.form(p) == SaiyanForm.SSB ? ki * SaiyanConfig.SSB_COST : ki;
-	}
-
-	/** Spends the move's Ki, or says there isn't enough. */
-	static boolean pay(ServerPlayer p, String id) {
-		return Saiyan.spendKi(p, cost(p, baseKi(id)));
-	}
-
-	/** Starts a move's cooldown: Blue Kaioken -40%, and Saiyan Rush under Kaioken -30%. */
+	/** Starts a move's cooldown: Blue -15%, Blue Kaioken -40%, and Saiyan Rush under Kaioken -30%. */
 	static void cooldown(ServerPlayer p, String id) {
 		Saiyan.startCooldown(p, id, cooldownFor(p, id));
 	}
 
 	static int cooldownFor(Player p, String id) {
 		SaiyanForm f = Saiyan.form(p);
-		float mult = f == SaiyanForm.SSB_KAIOKEN ? SaiyanConfig.SSBK_COOLDOWN
+		float mult = f == SaiyanForm.SSB ? SaiyanConfig.SSB_COOLDOWN : f == SaiyanForm.SSB_KAIOKEN ? SaiyanConfig.SSBK_COOLDOWN
 				: f.kaioken() && RUSH.equals(id) ? SaiyanKitConfig.RUSH_KAIOKEN_COOLDOWN : 1f;
 		return Math.round(maxCooldown(id) * mult);
 	}

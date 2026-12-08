@@ -245,9 +245,6 @@ final class SaiyanKitMelee {
 			say(p, "message.projecthero.saiyan.kit.no_target");
 			return;
 		}
-		if (!pay(p, METEOR)) {
-			return;
-		}
 		cooldown(p, METEOR);
 		Run r = begin(p, METEOR, true);
 		r.target = t;
@@ -326,9 +323,6 @@ final class SaiyanKitMelee {
 			say(p, "message.projecthero.saiyan.kit.no_room");
 			return;
 		}
-		if (!pay(p, BLINK)) {
-			return;
-		}
 		cooldown(p, BLINK);
 		Run r = begin(p, BLINK, true);
 		r.target = t;
@@ -344,8 +338,7 @@ final class SaiyanKitMelee {
 		LivingEntity t = r.target;
 		Vec3 spot = t.isAlive() && t.level() == p.level() ? safeSpot(p, t) : null;
 		if (spot == null) {
-			Saiyan.addKi(p, p.getAbilities().instabuild ? 0f : cost(p, SaiyanKitConfig.BLINK_KI)); // gone in those 3 ticks: no charge
-			Saiyan.startCooldown(p, BLINK, 0);
+			Saiyan.startCooldown(p, BLINK, 0); // gone in those 3 ticks
 			return;
 		}
 		Vec3 from = p.position();
@@ -415,9 +408,6 @@ final class SaiyanKitMelee {
 			say(p, "message.projecthero.saiyan.kit.no_room");
 			return;
 		}
-		if (!pay(p, AFTERIMAGE)) {
-			return;
-		}
 		cooldown(p, AFTERIMAGE);
 		MirrorImageEntity decoy = BatchDContent.MIRROR_IMAGE.create(level(p));
 		if (decoy != null) {
@@ -439,9 +429,6 @@ final class SaiyanKitMelee {
 	// ---------------------------------------------------------------- Shift+C: Earth Breaker
 
 	static void breaker(ServerPlayer p) {
-		if (!pay(p, BREAKER)) {
-			return;
-		}
 		cooldown(p, BREAKER);
 		Run r = begin(p, BREAKER, true);
 		r.hits = p.onGround() ? SaiyanKitConfig.BREAKER_RISE : 3; // already up: a short wind-up, then the dive

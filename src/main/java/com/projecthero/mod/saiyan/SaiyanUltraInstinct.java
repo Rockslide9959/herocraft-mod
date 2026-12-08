@@ -46,6 +46,8 @@ public final class SaiyanUltraInstinct {
 	public static final float DODGE_MASTERED = 0.95f;
 	/** Ki a dodge costs in Mastered. */
 	public static final float DODGE_KI = 3f;
+	/** And how long it stops a Ki charge for. */
+	public static final int CHARGE_BREAK = 20;
 	/** Everything dodgeable within this long of a dodge misses too, as part of the same one. */
 	public static final int DODGE_GAP = 6;
 	/** The body really steps aside at most this often; between, it sways. A beam or blast only moves it after a lull this long. */
@@ -179,9 +181,9 @@ public final class SaiyanUltraInstinct {
 		LAST_DODGE.put(p.getUUID(), now);
 		if (mastered && !p.getAbilities().instabuild) {
 			Saiyan.setKi(p, Saiyan.ki(p) - DODGE_KI); // at 0 the next tick exhausts them
-			if (Saiyan.charging(p)) {
-				Saiyan.state(p).chargeSince = now; // or charging would outrun the dodges and nothing could wear them down
-			}
+			SaiyanState n = Saiyan.state(p).copy();
+			n.chargeSince = now + CHARGE_BREAK; // or charging (even tapped between hits) would outrun the dodges
+			Saiyan.save(p, n);
 		}
 		Vec3 from = p.position();
 		boolean rooted = SaiyanKit.busy(p) || Saiyan.charging(p) || p.isPassenger() || p.getKnownMovement().horizontalDistance() > 0.6;
