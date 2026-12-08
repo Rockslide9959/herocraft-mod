@@ -17345,6 +17345,7 @@
   "projecthero.trials.leaving": "You leave when this is over.",
   "projecthero.trials.skip_scene": "Press %s to skip",
   "projecthero.trials.skip_scene.group": "Press %s to skip (%s/%s)",
+  "projecthero.trials.hud.crowd": "The Crowd",
   "projecthero.trials.hud.match": "Match %s: %s",
   "projecthero.trials.hud.fallen": "You have fallen. Your team fights on.",
   "projecthero.trials.hud.lift_in": "The lift rises in %s",

@@ -382,7 +382,8 @@ public final class ArenaShape {
 		double bu = Math.abs(c.gu);
 		if (c.gv >= 104 && c.gv < 105 && bu < 7 && y <= c.ceiling && y > 127 + bu) {
 			double my = y - 152;
-			boolean spear = bu < 0.9 && my < 5 && my > -14 || my >= 5 && my < 13 && bu < (13 - my) * 0.5 || Math.abs(my + 2) < 0.9 && bu < 3.6;
+			// the sign of Mars: a spear out of a shield
+			boolean spear = bu < 0.9 && my < 5 && my > -5 || my >= 5 && my < 13 && bu < (13 - my) * 0.5 || Math.abs(Math.hypot(bu, my + 9) - 4) < 0.75;
 			return spear || y <= 129 + bu ? P.GOLD : bu > 5.4 ? P.BLACK_WOOL : P.RED_WOOL;
 		}
 		// the great crystal hanging from the middle of the dome, and its eight children

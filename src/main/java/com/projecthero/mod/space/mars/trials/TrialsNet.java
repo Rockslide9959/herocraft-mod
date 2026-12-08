@@ -27,38 +27,31 @@ public final class TrialsNet {
 	 *
 	 * @param phase   {@link TrialTeam.Phase} ordinal, or -1 (not in the Trials)
 	 * @param ticks   ticks into that phase (the lift's clock)
-	 * @param fight   the match's clock bar, 0..1, or -1 for none
 	 * @param lava    blocks of lava over the floor
 	 * @param excited 0..1: how wild the crowd is; -1: hushed
 	 */
-	public record Hud(int phase, int ticks, int slot, int match, Component title, boolean champion, int losses, float crowd, int marks, int online,
-			int onLift, int countdown, boolean fallen, float fight, float storm, float lava, boolean collapsed, float excited) implements CustomPacketPayload {
+	public record Hud(int phase, int ticks, int slot, float crowd, int marks, int online, int onLift, int countdown,
+			boolean fallen, float storm, float lava, boolean collapsed, float excited) implements CustomPacketPayload {
 		public static final Type<Hud> TYPE = new Type<>(ProjectHeroMod.id("mars_trials_hud"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Hud> CODEC = StreamCodec.of((b, p) -> {
 			b.writeVarInt(p.phase + 1);
 			b.writeVarInt(p.ticks);
 			b.writeVarInt(p.slot);
-			b.writeVarInt(p.match);
-			ComponentSerialization.STREAM_CODEC.encode(b, p.title);
-			b.writeBoolean(p.champion);
-			b.writeVarInt(p.losses);
 			b.writeFloat(p.crowd);
 			b.writeVarInt(p.marks);
 			b.writeVarInt(p.online);
 			b.writeVarInt(p.onLift);
 			b.writeVarInt(p.countdown);
 			b.writeBoolean(p.fallen);
-			b.writeFloat(p.fight);
 			b.writeFloat(p.storm);
 			b.writeFloat(p.lava);
 			b.writeBoolean(p.collapsed);
 			b.writeFloat(p.excited);
-		}, b -> new Hud(b.readVarInt() - 1, b.readVarInt(), b.readVarInt(), b.readVarInt(), ComponentSerialization.STREAM_CODEC.decode(b), b.readBoolean(),
-				b.readVarInt(), b.readFloat(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean(), b.readFloat(), b.readFloat(),
-				b.readFloat(), b.readBoolean(), b.readFloat()));
+		}, b -> new Hud(b.readVarInt() - 1, b.readVarInt(), b.readVarInt(), b.readFloat(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+				b.readBoolean(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readFloat()));
 
 		public static Hud none() {
-			return new Hud(-1, 0, 0, 0, Component.empty(), false, 0, 0, 0, 0, 0, 0, false, -1, 0, 0, false, 0);
+			return new Hud(-1, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, false, 0);
 		}
 
 		@Override

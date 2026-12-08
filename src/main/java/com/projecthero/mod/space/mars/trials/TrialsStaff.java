@@ -32,11 +32,11 @@ public final class TrialsStaff {
 
 	enum Job {
 		WARDEN(TrialCast.Role.GUARD, 0, 7.5, 113.5, 180),
-		GUARD_WEST(TrialCast.Role.GUARD, 1, -7.5, 80.5, -90),
-		GUARD_EAST(TrialCast.Role.GUARD, 2, 8.5, 80.5, 90),
+		GUARD_WEST(TrialCast.Role.GUARD, 1, -4.5, 89.5, 0),
+		GUARD_EAST(TrialCast.Role.GUARD, 2, 5.5, 89.5, 0),
 		QUARTERMASTER(TrialCast.Role.GUARD, 3, -32.5, 102.5, -90),
-		PRISONER_1(TrialCast.Role.PRISONER, 0, 30.5, 98.5, 60),
-		PRISONER_2(TrialCast.Role.PRISONER, 1, 36.5, 104.5, 120),
+		PRISONER_1(TrialCast.Role.PRISONER, 0, 30.5, 97.5, 60),
+		PRISONER_2(TrialCast.Role.PRISONER, 1, 36.5, 102.5, 120),
 		PRISONER_3(TrialCast.Role.PRISONER, 2, 28.5, 107.5, 140),
 		PRISONER_4(TrialCast.Role.PRISONER, 3, 39.5, 96.5, 45),
 		RULER(TrialCast.Role.RULER, 0, 0, 0, 0);
