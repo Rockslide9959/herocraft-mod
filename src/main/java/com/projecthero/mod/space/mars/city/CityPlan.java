@@ -62,8 +62,8 @@ public final class CityPlan {
 		}
 	}
 
-	/** One way down: the well (a round shaft from the surface to the gate hall), and where on the surface it starts. */
-	public record Way(int x, int z, int surface, int turn, boolean grand, boolean open) {
+	/** One way down: the well (a round shaft to the gate hall), where on the surface it starts, and how far from its middle the outer door is. */
+	public record Way(int x, int z, int surface, int turn, boolean grand, boolean open, int door) {
 	}
 
 	public final int cx, cz, turn;

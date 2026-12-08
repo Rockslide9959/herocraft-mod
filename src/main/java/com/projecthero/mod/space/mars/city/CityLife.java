@@ -389,7 +389,7 @@ public final class CityLife {
 			double d = Math.hypot(w.x() - p.getX(), w.z() - p.getZ());
 			if (w.open() && d < best) {
 				best = d;
-				to = new BlockPos(w.x() + CityPlan.turnX(0, 26, w.turn()), 0, w.z() + CityPlan.turnZ(0, 26, w.turn()));
+				to = new BlockPos(w.x() + CityPlan.turnX(0, w.door() + 8, w.turn()), 0, w.z() + CityPlan.turnZ(0, w.door() + 8, w.turn()));
 			}
 		}
 		to = MarsCities.surfaceAbove(level, to);

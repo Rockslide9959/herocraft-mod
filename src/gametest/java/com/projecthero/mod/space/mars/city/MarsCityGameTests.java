@@ -110,18 +110,68 @@ public class MarsCityGameTests implements FabricGameTest {
 		return new CityPlan(new PlanetTerrain(PlanetTerrain.Planet.MARS, 4242L + seed), 0, 0, style, 991 * seed + style.ordinal());
 	}
 
+	/** A city whose grand way starts in a tomb on open ground. */
+	private static CityPlan underTomb(CityPlan.Style style) {
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, 4243L);
+		for (int n = 0; n < 40; n++) {
+			CityPlan p = new CityPlan(t, n * 700, 5_000, style, 991 + style.ordinal());
+			if (p.ways.get(0).open()) {
+				return p;
+			}
+		}
+		throw new net.minecraft.gametest.framework.GameTestAssertException("no open ground for a tomb");
+	}
+
+	/** One under a plateau of the surface's. */
+	private static CityPlan underPlateau(CityPlan.Style style) {
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, 4244L);
+		var s = t.mars().map().city(style.ordinal());
+		return new CityPlan(t, s.x(), s.z(), style, 77 + style.ordinal());
+	}
+
+	/** Every plateau has a city right under it, its gates open, cities keep apart, and most others can be walked into too. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsCitiesLieUnderThePlateaus(GameTestHelper h) {
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, 909L);
+		int open = 0, all = 0;
+		for (long i = -4; i < 4; i++) {
+			for (long j = -2; j < 2; j++) {
+				int[] c = MarsCities.centre(t, i, j);
+				h.assertTrue(Math.floorDiv(c[0] - CityPlan.HALF, MarsCities.CELL) == i && Math.floorDiv(c[0] + CityPlan.HALF, MarsCities.CELL) == i
+						&& Math.floorDiv(c[1] - CityPlan.HALF, MarsCities.CELL) == j && Math.floorDiv(c[1] + CityPlan.HALF, MarsCities.CELL) == j, "a city lies inside its own cell");
+				for (int k = 0; k < 2; k++) {
+					int[] o = MarsCities.centre(t, i + k, j + 1 - k);
+					h.assertTrue(Math.max(Math.abs(o[0] - c[0]), Math.abs(o[1] - c[1])) > 640, "cities keep apart");
+				}
+				boolean under = MarsCities.plateau(t, i, j) != null;
+				CityPlan p = MarsCities.plan(t, i, j);
+				all++;
+				open += p.ways.stream().anyMatch(CityPlan.Way::open) ? 1 : 0;
+				h.assertTrue(!under || p.ways.stream().allMatch(CityPlan.Way::open), "a plateau's gates are open");
+			}
+		}
+		for (long k = -2; k < 2; k++) {
+			var s = t.mars().map().city(k);
+			int[] c = MarsCities.centre(t, Math.floorDiv(s.x(), MarsCities.CELL), Math.floorDiv(s.z(), MarsCities.CELL));
+			h.assertTrue(c[0] == s.x() && c[1] == s.z(), "a city under plateau " + k);
+		}
+		com.projecthero.mod.ProjectHeroMod.LOGGER.info("Martian cities with a way in from the surface: {} of {}", open, all);
+		h.assertTrue(open * 10 >= all * 8, "cities with a way in " + open + " of " + all);
+		h.succeed();
+	}
+
 	private static void walk(GameTestHelper h, CityPlan.Style style) {
 		for (long seed = 1; seed <= 2; seed++) {
-			CityPlan p = plan(style, seed);
+			CityPlan p = seed == 1 ? underTomb(style) : underPlateau(style);
 			String what = style + " " + seed;
 			Walk w = new Walk(p);
 			CityPlan.Way in = p.ways.get(0);
 			h.assertTrue(in.open(), what + " has its grand way down");
-			w.from(in.x() + CityPlan.turnX(0, 19, in.turn()), in.surface() + 1, in.z() + CityPlan.turnZ(0, 19, in.turn()));
+			w.from(in.x() + CityPlan.turnX(0, in.door(), in.turn()), in.surface() + 1, in.z() + CityPlan.turnZ(0, in.door(), in.turn()));
 			for (CityPlan.Way o : p.ways) {
 				int back = 30;
 				h.assertTrue(w.been(new BlockPos(o.x() - CityPlan.turnX(0, back, o.turn()), p.gateY + 1, o.z() - CityPlan.turnZ(0, back, o.turn()))), what + ": you can walk from the surface to the hall of " + o);
-				h.assertTrue(!o.open() || w.been(new BlockPos(o.x() + CityPlan.turnX(0, 19, o.turn()), o.surface() + 1, o.z() + CityPlan.turnZ(0, 19, o.turn()))), what + ": and out again by " + o);
+				h.assertTrue(!o.open() || w.been(new BlockPos(o.x() + CityPlan.turnX(0, o.door(), o.turn()), o.surface() + 1, o.z() + CityPlan.turnZ(0, o.door(), o.turn()))), what + ": and out again by " + o);
 			}
 			long streets = p.walks.stream().filter(w::been).count();
 			h.assertTrue(streets > p.walks.size() * 0.93, what + ": streets you can reach " + streets + " of " + p.walks.size());

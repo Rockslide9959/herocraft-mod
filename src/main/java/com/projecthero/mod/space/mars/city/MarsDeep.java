@@ -69,13 +69,6 @@ public final class MarsDeep {
 				}
 			}
 		}
-		if (above) {
-			for (com.projecthero.mod.space.mars.surface.MarsMap.Shaft s : MarsCities.hatches(terrain, cp.getMiddleBlockX(), cp.getMiddleBlockZ(), 32)) {
-				Canvas c = new Canvas(cp.x, cp.z);
-				CityWays.hatch(MarsCities.plan(terrain, Math.floorDiv(s.x(), MarsCities.CELL), Math.floorDiv(s.z(), MarsCities.CELL)), c, s);
-				write(chunk, c, true);
-			}
-		}
 		for (CityPlan p : MarsCities.near(terrain, cp.getMiddleBlockX(), cp.getMiddleBlockZ(), 8)) {
 			Canvas c = CityPainter.paint(p, cp.x, cp.z);
 			if (c != null) {

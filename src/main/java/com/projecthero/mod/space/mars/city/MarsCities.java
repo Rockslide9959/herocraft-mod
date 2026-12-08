@@ -99,15 +99,15 @@ public final class MarsCities {
 		return CityPlan.Style.values()[(int) Math.floorMod(i + j + (long) (hash(seed, 0, 0, 3) * 3), 3L)];
 	}
 
-	/** No tomb here: a volcano, a canyon, the worms' dunes, another city's plateau, a hatch, or ground from before the update. */
+	/** No tomb here: what the surface keeps for itself ({@link MarsMap#noShaft}), a canyon, or ground from before the update. */
 	static boolean reserved(PlanetTerrain t, int x, int z) {
 		for (int k = 0; k < 9; k++) {
 			PlanetTerrain.Column c = t.column(x + (k % 3 - 1) * 18, z + (k / 3 - 1) * 18);
-			if (c.olympus > 0 || c.crystal > 0 || c.duneSea > 0.5 || c.plateau > 0 || c.canyon > 0.2 || c.fresh < 1) {
+			if (c.canyon > 0.2 || c.fresh < 1) {
 				return true;
 			}
 		}
-		return t.mars().map().reserved(x, z, 21);
+		return t.mars().map().noShaft(x, z);
 	}
 
 	static CityPlan plan(PlanetTerrain t, long i, long j) {
@@ -183,39 +183,11 @@ public final class MarsCities {
 	}
 
 	static boolean forbidden(ServerLevel level, BlockPos pos) {
-		return pos.getY() <= CityWays.UNDER + 9 && (cityAt(level, pos) != null || inside(level, pos, true)) || hatch(level, pos, true);
-	}
-
-	/** In the vault under one of the plains' hatches ({@code secret}), or in its shaft. */
-	private static boolean hatch(ServerLevel level, BlockPos pos, boolean secret) {
-		if (pos.getY() < CityWays.HATCH || pos.getY() > (secret ? CityWays.HATCH + 9 : 40)) {
-			return false;
-		}
-		PlanetTerrain t = terrain(level);
-		if (t != null) {
-			for (MarsMap.Shaft s : hatches(t, pos.getX(), pos.getZ(), 24)) {
-				if (secret ? CityWays.hatchVault(s).has(pos.getX(), pos.getY(), pos.getZ()) : Math.max(Math.abs(pos.getX() - s.x()), Math.abs(pos.getZ() - s.z())) <= 2) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
-	static List<MarsMap.Shaft> hatches(PlanetTerrain t, int x, int z, int reach) {
-		List<MarsMap.Shaft> out = new ArrayList<>(1);
-		for (long k = MarsMap.cell(x - reach); Math.abs(z) < 800 && k <= MarsMap.cell(x + reach); k++) {
-			for (MarsMap.Shaft s : t.mars().map().shafts(k)) {
-				if (Math.max(Math.abs(s.x() - x), Math.abs(s.z() - z)) <= reach) {
-					out.add(s);
-				}
-			}
-		}
-		return out;
+		return pos.getY() <= CityWays.UNDER + 9 && (cityAt(level, pos) != null || inside(level, pos, true));
 	}
 
 	static boolean approach(ServerLevel level, BlockPos pos) {
-		return pos.getY() < 160 && inside(level, pos, false) || hatch(level, pos, false);
+		return pos.getY() < 160 && inside(level, pos, false);
 	}
 
 	private static boolean inside(ServerLevel level, BlockPos pos, boolean secret) {

@@ -28,13 +28,11 @@ import net.minecraft.world.level.block.state.BlockState;
  *   the Underway  off every well at Y -45, behind a small seal: a long patrol tunnel that breaks into the natural caves, with vaults
  * </pre>
  * Under one of the surface's plateaus ({@link MarsMap}) there is no tomb: the same round hall lies inside the rock, and a passage runs out
- * to the plateau's door. A door without a gate below it opens on a vault. The hatches on the plains drop to a vault of their own.
+ * to the old gate in the plateau's side, in place of the caved-in hall the surface draws there. A gate with no way down behind it keeps that.
  */
 final class CityWays {
 	/** The shaft's radius, its stair's width, and the Underway's floor. */
 	static final int WELL = 12, STAIR = 4, UNDER = -45;
-	/** The floor of the vaults under the hatches. */
-	static final int HATCH = -24;
 	/** From the cavern's wall to the well's middle. */
 	private static final int HALL = 46;
 
@@ -47,14 +45,6 @@ final class CityWays {
 		boolean under = spot != null && spot.x() == p.cx && spot.z() == p.cz;
 		for (int t = 0; t < 4; t++) {
 			if (t == 1 || t == 3 && p.style == Style.RIFT) {
-				if (under) {
-					int out = p.turn + t & 3, x = p.cx + turnX(0, MarsMap.DOOR_DISTANCE, out), z = p.cz + turnZ(0, MarsMap.DOOR_DISTANCE, out);
-					long seed = p.random.nextLong();
-					p.add(x - 19, z - 19, x + 19, z + 19, c -> {
-						door(new Canvas.Frame(c, x, MarsMap.DOOR_Y, z, out));
-						vault(p, new Canvas.Frame(c, x + turnX(0, -2, out), MarsMap.DOOR_Y, z + turnZ(0, -2, out), out + 2), seed);
-					});
-				}
 				continue; // three gates; the rift runs through the other two walls
 			}
 			way(l, terrain, t, t == 0, under);
@@ -67,7 +57,7 @@ final class CityWays {
 		int x = p.cx + turnX(0, dist, turns), z = p.cz + turnZ(0, dist, turns);
 		int surface = under ? MarsMap.DOOR_Y : terrain.surfaceHeight(x, z);
 		boolean open = under || surface < 150 && !MarsCities.reserved(terrain, x, z);
-		p.ways.add(new Way(x, z, surface, turns, grand, open));
+		p.ways.add(new Way(x, z, surface, turns, grand, open, under ? MarsMap.DOOR_DISTANCE - dist : 18));
 
 		int half = grand ? 7 : 4, high = grand ? 17 : 10;
 		int seal = wall + 8;
@@ -214,14 +204,14 @@ final class CityWays {
 		}
 	}
 
-	// ------------------------------------------------------------------ the plateau's doors, and the hatches
+	// ------------------------------------------------------------------ the plateau's doors
 
 	/** The seal in a plateau's doorway (the surface draws its front; +z is out). */
 	private static void door(Canvas.Frame f) {
 		f.fill(-MarsMap.DOOR_HALF, 1, 0, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, 0, st(MarsCityBlocks.MARTIAN_SEAL));
 		f.fill(-4, 0, -2, 4, 10, -1, BRICKS);
 		f.fill(-3, 0, -2, 3, 0, -1, PAVING);
-		f.fill(-MarsMap.DOOR_HALF, 1, -1, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, -1, AIR);
+		f.fill(-MarsMap.DOOR_HALF, 1, -2, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, -1, AIR);
 	}
 
 	/** From the round hall over the well (z 19) out to the plateau's door (z len). */
@@ -240,37 +230,10 @@ final class CityWays {
 				f.set(side * 4, 1, z + 3, z % 4 == 0 ? DRUM : st(Blocks.SKELETON_SKULL));
 			}
 		}
+		for (int side = -1; side <= 1; side += 2) {
+			f.loot(side * 4, 1, len - 12, st(Blocks.BARREL), "mars_cache", p.seed + side); // one stands where the surface put its own
+		}
 		door(new Canvas.Frame(f.c, f.x(0, len), f.oy, f.z(0, len), f.rot.ordinal()));
-	}
-
-	/** The room of the vault under a hatch. */
-	static Box hatchVault(MarsMap.Shaft s) {
-		return new Box(s.x() - 7, HATCH, s.z() + 3, s.x() + 7, HATCH + 9, s.z() + 19);
-	}
-
-	/** Under the grate the surface draws: a ladder down to a small landing, and a vault behind a seal. */
-	static void hatch(CityPlan p, Canvas c, MarsMap.Shaft s) {
-		Canvas.Frame f = new Canvas.Frame(c, s.x(), HATCH, s.z(), 0);
-		int top = s.y() - HATCH - 1;
-		for (int x = -2; x <= 2; x++) {
-			for (int z = -2; z <= 2; z++) {
-				boolean skin = Math.max(Math.abs(x), Math.abs(z)) == 2;
-				for (int y = 0; y <= (skin ? top - 5 : top); y++) {
-					f.set(x, y, z, !skin && y > 0 ? AIR : p.hash(s.x() + x, y, s.z() + z) < 0.2 ? CityHomes.ROCK : y % 12 == 0 ? PILLAR : BRICKS);
-				}
-			}
-		}
-		f.fill(0, 1, -1, 0, top, -1, st(Blocks.LADDER).setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
-		f.fill(1, 8, 1, 1, top, 1, CHAIN);
-		for (int y = 6; y < top; y += 14) {
-			f.set(-1, y, 1, st(Blocks.SOUL_LANTERN).setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
-			f.set(-1, y + 1, 1, CHAIN);
-			f.set(-1, y + 2, 1, BRICKS);
-		}
-		f.set(2, 2, 0, CityLandmarks.mural(2));
-		f.set(-2, 2, 0, CityLandmarks.mural(2));
-		vault(p, new Canvas.Frame(c, s.x(), HATCH, s.z() + 3, 0), s.x() * 341873128712L + s.z() * 132897987541L);
-		f.fill(-1, 1, 2, 1, 4, 2, AIR);
 	}
 
 	// ------------------------------------------------------------------ the tomb on the surface

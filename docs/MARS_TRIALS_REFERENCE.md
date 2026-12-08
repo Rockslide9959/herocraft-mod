@@ -1,0 +1,36 @@
+# The Trials of Ares: kidnapping, prison, arena (v0.18.2)
+
+The design is `MARS_TRIALS_DESIGN.md`. This is how `space/mars/trials` works. All sounds are vanilla ones, pitched and layered.
+
+## The place (`trials/place`)
+
+- Its own dimension (`projecthero:trials`), one slot per team, 4096 blocks apart. `TrialsPlan` has every size and spot, local to the slot.
+- `ArenaShape` is the great shape as a pure function; `TrialsDetail` adds the hand-built parts (statues, ruler's box, balcony, prison).
+- Chunks are never saved (`TrialsChunkSaveMixin`), so a slot is as new after every crash. That is also why barrels, campfires and item
+  frames don't open there: what went in would be gone.
+- `TrialsWorld.allows` is asked for every block change (`TrialsSetBlockMixin`). In a match, powers may fill air; after it all is undone.
+
+## The rules
+
+- `TrialsData` (saved) is the truth about who is held. `Trials.tick` checks every member every tick and `place` puts strays back.
+- `TrialsGuard.STATE`: hunted, out cold, prisoner, fighter, fallen. The collar (out cold, prisoner, fallen) suppresses powers and drops the
+  mod's key packets. Powers stand themselves down on the dimension change, as with any portal; nothing of theirs is stored or restored here.
+- A captive can't change dimension or die (`TrialsPlayerMixin`). A "death" ends in `Trials.beaten`.
+- Going creative and leaving the dimension frees an operator.
+
+## The kidnapping (`Abduction`)
+
+One clock per group: OMEN, ATTACK, PULSE, LOAD (waits until every client has drawn the cell, 10 s at most), DRAG, WAKE. Everybody is a
+saved member from the first tick. A squadmate who arrives later gets a short version of their own. Clients only draw the stage
+(`client/space/mars/trials/TrialsScene`).
+
+`MarsTrialsMod.KIDNAPPING` is the master switch, `projectheroMarsKidnapping` the gamerule. Peaceful turns it off too.
+
+## Matches (`ArenaRun`)
+
+It is the `TrialArena` and `TrialHazards` the match code sees. Crowd bar per match: 20 for damage, up to 15 for tricks (`cheer`), 10 when
+nobody went down. Marks per win: 10 + 3 x match. The crowd is drawn from buffers built once (`TrialsArenaFx`).
+
+## Commands
+
+`/trials`, `/trials join`. Ops: `/marstrials capture | free | match | start | win | lose | champion | reset | info`.

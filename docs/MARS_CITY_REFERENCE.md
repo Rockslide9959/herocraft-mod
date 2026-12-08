@@ -13,6 +13,9 @@ Package `space/mars/city`, client `client/space/mars/city`. Players read about t
 - Styles: `BOWL` (terraces to a great arena), `RIFT` (lava river, bridges), `SPIRE` (lake and tower).
 - `CityLayout` places landmarks (`CityLandmarks`, `CityStatues`), farms, cliff homes, houses (`CityHomes`), lamps, the roof's towers and the people.
 - Ways in (`CityWays`): tomb on the surface, well, hall, Great Seal; the Underway tunnels and vaults at Y -45. Three gates, two in a `RIFT` city.
+- Under each of the surface's plateaus (`MarsMap.city`) lies a city (`MarsCities.plateau`). Its wells start inside the rock, and a passage runs out to the
+  plateau's gate, over the caved-in hall `MarsFinds` draws. A plateau gate with no city gate below keeps the cave-in. Tombs keep off `MarsMap.noShaft`;
+  about 97% of cities have a way in from the surface.
 
 ## Zones
 - Forbidden: the cavern and 3 blocks of its rock, the gate passage behind the Seal, the Underway and its vaults. Nothing above Y -36.

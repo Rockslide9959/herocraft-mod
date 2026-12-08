@@ -2,6 +2,7 @@ package com.projecthero.mod.space.mars.city;
 
 import static com.projecthero.mod.space.mars.city.CityPlan.*;
 
+import java.util.List;
 import java.util.SplittableRandom;
 
 import com.projecthero.mod.space.mars.city.CityFolk.Job;
@@ -118,6 +119,11 @@ final class CityLayout {
 			size[i] = size[k];
 			size[k] = s;
 		}
+		if (p.style == Style.RIFT && big[5] != CityLandmarks.MARKET) { // it has room for five: one market goes, never anything else
+			int k = List.of(big).indexOf(CityLandmarks.MARKET);
+			big[k] = big[5];
+			size[k] = size[5];
+		}
 		switch (p.style) {
 			case BOWL -> {
 				CityLandmarks.colosseum(this, 0, 0, 40, 72, -246, -226);
@@ -146,10 +152,11 @@ final class CityLayout {
 					CityLandmarks.causeway(this, q);
 				}
 				int[] at = { 0, 2, 3, 4, 6, 7 };
+				int arena = List.of(big).indexOf(CityLandmarks.MARKET); // one of its markets is an arena
 				for (int i = 0; i < 6; i++) {
 					double a = (at[i] + 0.5) * Math.PI / 4;
 					int u = (int) (140 * Math.cos(a)), v = (int) (140 * Math.sin(a));
-					if (big[i] == CityLandmarks.MARKET && i < 3) {
+					if (i == arena) {
 						CityLandmarks.colosseum(this, u, v, 17, 36, -221, -218);
 					} else {
 						mark(u, v, size[i][0], size[i][1], -211, inward(u, v), big[i]);
