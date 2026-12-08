@@ -71,6 +71,12 @@ public final class TrialsDetail {
 		chunks.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4), k -> new Long2ObjectOpenHashMap<>()).put(BlockPos.asLong(x, y, z), s);
 	}
 
+	/** Already dug out: the sloping tunnel's floor is its lower end's headroom. */
+	private boolean carved(int x, int y, int z) {
+		Long2ObjectMap<BlockState> m = chunks.get(ChunkPos.asLong(x >> 4, z >> 4));
+		return m != null && m.get(BlockPos.asLong(x, y, z)) == AIR;
+	}
+
 	private void fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockState s) {
 		for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
 			for (int y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) {
@@ -326,7 +332,7 @@ public final class TrialsDetail {
 
 	/** Feet position of the ruler (slot-local), facing the arena. */
 	public static net.minecraft.world.phys.Vec3 rulerSpot() {
-		return new net.minecraft.world.phys.Vec3(0.5, 93, -99.5);
+		return new net.minecraft.world.phys.Vec3(0.5, 94, -99.5);
 	}
 
 	// ---------------------------------------------------------------- the fallen's balcony (south, over gate 0)
@@ -552,7 +558,7 @@ public final class TrialsDetail {
 			}
 			for (int dx = -3; dx <= 3; dx++) {
 				for (int dz = -3; dz <= 3; dz++) {
-					if (ArenaShape.hash(px + dx, 5, pz + dz) % 14 == 0) {
+					if (ArenaShape.hash(px + dx, 5, pz + dz) % 14 == 0 && !carved(px + dx, py - 1, pz + dz)) {
 						set(px + dx, py - 1, pz + dz, Blocks.BONE_BLOCK.defaultBlockState());
 					}
 				}
