@@ -58,7 +58,8 @@ public final class SpaceHud {
 		barsTop = g.guiHeight();
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.level == null || mc.options.hideGui || com.projecthero.mod.client.space.rocket.RocketCamera.scene()) {
+		if (p == null || mc.level == null || mc.options.hideGui || com.projecthero.mod.client.space.rocket.RocketCamera.scene()
+				|| com.projecthero.mod.client.space.mars.trials.TrialsScene.holdsCamera()) {
 			return;
 		}
 		var dim = mc.level.dimension();

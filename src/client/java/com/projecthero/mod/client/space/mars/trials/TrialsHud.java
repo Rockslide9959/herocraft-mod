@@ -32,7 +32,7 @@ final class TrialsHud {
 	/** One plain line under however many boss bars are up. */
 	private static void line(GuiGraphics g, Minecraft mc, TrialsNet.Hud h) {
 		Component line;
-		if (h.phase() == Phase.FIGHT.ordinal() || h.phase() == Phase.AFTER.ordinal()) {
+		if (h.phase() == Phase.FIGHT.ordinal()) {
 			line = h.fallen() ? Component.translatable("projecthero.trials.hud.fallen") : null;
 		} else if (h.phase() != Phase.PRISON.ordinal()) {
 			line = null;
