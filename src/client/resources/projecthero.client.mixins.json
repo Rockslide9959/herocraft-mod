@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"AttacheMiddleClickMixin",
+		"SoundLayersMixin",
 		"EyeBeamHeadCaptureMixin",
 		"SpaceOverworldSkyMixin",
 		"SpaceFogMixin",

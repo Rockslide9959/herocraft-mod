@@ -80,6 +80,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ModKeyBindings.initialize();
+		com.projecthero.mod.client.sound.SoundLayers.initialize(); // v0.18.2: events that play two or three vanilla sounds together
 		// v0.15.16: Punisher gun animation caches are per-world (entity ids)
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
 			com.projecthero.mod.client.punisher.GunAnim.clear();
