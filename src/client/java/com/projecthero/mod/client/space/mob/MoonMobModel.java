@@ -32,8 +32,12 @@ public class MoonMobModel extends PlayerModel<SpaceHostile> {
 
 	private final java.util.WeakHashMap<SpaceHostile, Anim> anims = new java.util.WeakHashMap<>();
 
+	/** The Lurker's and the Hollow's hanging jaw, or null. */
+	private final ModelPart jaw;
+
 	public MoonMobModel(ModelPart root) {
 		super(root, false);
+		jaw = head.hasChild("jaw") ? head.getChild("jaw") : null;
 	}
 
 	private static void turn(ModelPart p, float k, float x, float y, float z) {
@@ -62,6 +66,9 @@ public class MoonMobModel extends PlayerModel<SpaceHostile> {
 		for (ModelPart p : new ModelPart[] { head, body, rightArm, leftArm, rightLeg, leftLeg }) {
 			p.resetPose();
 		}
+		if (jaw != null) {
+			jaw.resetPose();
+		}
 		super.setupAnim(e, limb, amount, age, headYaw, headPitch);
 		float t = anims.computeIfAbsent(e, x -> new Anim()).at(e.action(), age), k = Mth.clamp(t / EASE, 0f, 1f);
 		if (e instanceof LostAstronautEntity) {
@@ -71,12 +78,29 @@ public class MoonMobModel extends PlayerModel<SpaceHostile> {
 		} else if (e instanceof HollowEntity) {
 			hollow(e, limb, amount, age, t, k);
 		}
+		if (jaw != null) {
+			jaw.xRot += gape(e, k) + 0.03f * Mth.sin(age * 0.09f);
+		}
 		hat.copyFrom(head);
 		jacket.copyFrom(body);
 		rightSleeve.copyFrom(rightArm);
 		leftSleeve.copyFrom(leftArm);
 		rightPants.copyFrom(rightLeg);
 		leftPants.copyFrom(leftLeg);
+	}
+
+	/** How far the jaw hangs open. */
+	private float gape(SpaceHostile e, float k) {
+		float bite = attackTime > 0 ? Mth.sin(attackTime * Mth.PI) : 0;
+		if (e instanceof HollowEntity) {
+			return e.action() == HollowEntity.ACTION_SCREECH ? 0.55f * k : 0.3f * bite;
+		}
+		return switch (e.action()) {
+			case DustLurkerEntity.ACTION_BURIED -> 0f;
+			case DustLurkerEntity.ACTION_BURST -> 0.5f * k;
+			case DustLurkerEntity.ACTION_GRAB -> 0.3f * k;
+			default -> 0.05f + 0.35f * bite;
+		};
 	}
 
 	/** A stiff shamble with a lolling helmet; ruptured, the jet throws it about. */
@@ -126,17 +150,17 @@ public class MoonMobModel extends PlayerModel<SpaceHostile> {
 			case DustLurkerEntity.ACTION_STUN -> {
 				turn(head, k, 0.35f, 0.5f * Mth.sin(age * 0.35f), 0.35f * Mth.cos(age * 0.35f));
 				turn(rightArm, k, 0.1f, 0, 0.15f + 0.1f * Mth.sin(age * 0.3f));
-				turn(leftArm, k, -2.2f, 0.5f, 0.2f); // a claw to its head
+				turn(leftArm, k, -2.5f, -0.2f, 0.15f); // a claw to its head
 				lean(0.3f * k);
 			}
 			case DustLurkerEntity.ACTION_DIG -> {
-				turn(rightArm, k, -1.2f + 0.9f * Mth.sin(age * 1.1f), -0.2f, 0);
-				turn(leftArm, k, -1.2f - 0.9f * Mth.sin(age * 1.1f), 0.2f, 0);
+				turn(rightArm, k, -1.2f + 0.9f * Mth.sin(age * 1.1f), 0.05f, 0);
+				turn(leftArm, k, -1.2f - 0.9f * Mth.sin(age * 1.1f), -0.05f, 0);
 				lean(0.75f * k);
 			}
 			default -> {
-				turn(rightArm, 0.75f, -0.75f - swing * 1.5f + 0.06f * Mth.sin(age * 0.1f), -0.15f, 0.12f);
-				turn(leftArm, 0.75f, -0.75f - swing * 1.2f - 0.06f * Mth.sin(age * 0.1f), 0.15f, -0.12f);
+				turn(rightArm, 0.75f, -0.75f - swing * 1.5f + 0.06f * Mth.sin(age * 0.1f), 0.12f, 0.12f);
+				turn(leftArm, 0.75f, -0.75f - swing * 1.2f - 0.06f * Mth.sin(age * 0.1f), -0.12f, -0.12f);
 				lean(0.42f);
 			}
 		}
@@ -149,7 +173,7 @@ public class MoonMobModel extends PlayerModel<SpaceHostile> {
 				// the head snaps from one side to the other
 				float side = ((int) (t / 16f) & 1) == 0 ? 1 : -1, snap = Mth.clamp((t % 16f) / 3f, 0, 1);
 				turn(head, k, 0.1f, side * 0.7f * (snap * 2 - 1), side * 0.45f * (snap * 2 - 1));
-				turn(rightArm, k, -2.35f, 0.55f, 0); // a hand to the side of the mask
+				turn(rightArm, k, -2.35f, 0.55f, -0.2f); // a hand to the side of the mask
 				turn(leftArm, k, 0.15f, 0, -0.3f);
 				lean(0.28f * k);
 			}

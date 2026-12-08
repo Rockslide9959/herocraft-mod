@@ -1,6 +1,6 @@
 // v0.18.2 Moon update: MoonFilmHarness output (run/moon_out_<mode>, pass the mode) -> docs/screenshots/v0.18.2/moon: the stills, and every
 // film_* as an MP4 (10 fps of game time, one frame every 2 ticks) + a 16-frame sheet. Never a GIF.
-//   node scratchpad/moon_film_v0182.js <mode>     (from the checkout root)
+//   node scratchpad/moon_film_v0182.js <mode> [sub folder]     (from the checkout root)
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -8,7 +8,7 @@ const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const root = process.cwd();
 const base = path.join(root, 'run', 'moon_out_' + process.argv[2]);
 const shots = path.join(base, 'screenshots'); // Screenshot.grab writes into <dir>/screenshots
-const out = path.join(root, 'docs', 'screenshots', 'v0.18.2', 'moon');
+const out = path.join(root, 'docs', 'screenshots', 'v0.18.2', 'moon', process.argv[3] || '');
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(shots, f), path.join(out, f));

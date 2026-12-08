@@ -7,7 +7,6 @@ import com.projecthero.mod.space.mob.DustLurkerEntity;
 import com.projecthero.mod.space.mob.HollowEntity;
 import com.projecthero.mod.space.mob.SpaceHostile;
 
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -27,7 +26,7 @@ public class MoonMobRenderer extends MobRenderer<SpaceHostile, MoonMobModel> {
 	private final BlockRenderDispatcher blocks;
 
 	public MoonMobRenderer(EntityRendererProvider.Context ctx, String name) {
-		super(ctx, new MoonMobModel(ctx.bakeLayer(ModelLayers.PLAYER)), 0.5f);
+		super(ctx, new MoonMobModel(ctx.bakeLayer(MoonMobMeshes.layer(name))), 0.5f);
 		this.skin = ProjectHeroMod.id("textures/entity/space/" + name + ".png");
 		this.blocks = ctx.getBlockRenderDispatcher();
 		addLayer(new SpaceMobRenderer.GlowLayer<>(this, ProjectHeroMod.id("textures/entity/space/" + name + "_glow.png")));

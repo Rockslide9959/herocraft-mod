@@ -10,7 +10,8 @@ public final class SpaceMobsClient {
 	}
 
 	public static void initialize() {
-		EntityRendererRegistry.register(SpaceMobs.LUNAR_SENTINEL, ctx -> new SpaceMobRenderer(ctx, "lunar_sentinel"));
+		MoonMobMeshes.initialize();
+		EntityRendererRegistry.register(SpaceMobs.LUNAR_SENTINEL, ctx -> new SpaceMobRenderer(ctx, "lunar_sentinel", MoonMobMeshes.layer("lunar_sentinel")));
 		EntityRendererRegistry.register(SpaceMobs.MARTIAN_RAIDER, ctx -> new SpaceMobRenderer(ctx, "martian_raider"));
 		EntityRendererRegistry.register(SpaceMobs.CRYO_STALKER, ctx -> new SpaceMobRenderer(ctx, "cryo_stalker"));
 		EntityRendererRegistry.register(SpaceMobs.SPACE_PIRATE, ctx -> new SpaceMobRenderer(ctx, "space_pirate"));

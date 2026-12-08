@@ -7,6 +7,7 @@ import com.projecthero.mod.space.mob.SpaceHostile;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -29,7 +30,12 @@ public class SpaceMobRenderer extends HumanoidMobRenderer<SpaceHostile, PlayerMo
 	private final ResourceLocation glow;
 
 	public SpaceMobRenderer(EntityRendererProvider.Context ctx, String name) {
-		super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
+		this(ctx, name, ModelLayers.PLAYER);
+	}
+
+	/** On a player model with extra parts ({@link MoonMobMeshes}). */
+	public SpaceMobRenderer(EntityRendererProvider.Context ctx, String name, ModelLayerLocation layer) {
+		super(ctx, new PlayerModel<>(ctx.bakeLayer(layer), false), 0.5f);
 		this.skin = ProjectHeroMod.id("textures/entity/space/" + name + ".png");
 		this.glow = ProjectHeroMod.id("textures/entity/space/" + name + "_glow.png");
 		addLayer(new HumanoidArmorLayer<>(this, new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
