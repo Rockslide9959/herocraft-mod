@@ -53,6 +53,10 @@ public final class CityPlan {
 
 	/** A box of ground, both ends included. */
 	public record Box(int ax, int ay, int az, int bx, int by, int bz) {
+		static Box of(int ax, int ay, int az, int bx, int by, int bz) {
+			return new Box(Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz), Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz));
+		}
+
 		public boolean has(int x, int y, int z) {
 			return x >= ax && x <= bx && y >= ay && y <= by && z >= az && z <= bz;
 		}

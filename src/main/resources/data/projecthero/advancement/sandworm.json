@@ -1,0 +1,28 @@
+{
+  "parent": "projecthero:mars_rover",
+  "display": {
+    "icon": {
+      "id": "projecthero:worm_tooth"
+    },
+    "title": {
+      "translate": "advancement.projecthero.sandworm.title"
+    },
+    "description": {
+      "translate": "advancement.projecthero.sandworm.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code_trigger"
+    ]
+  ]
+}

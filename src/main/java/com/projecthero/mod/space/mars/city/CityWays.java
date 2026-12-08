@@ -8,6 +8,7 @@ import com.projecthero.mod.space.mars.city.CityFolk.Job;
 import com.projecthero.mod.space.mars.city.CityFolk.Place;
 import com.projecthero.mod.space.mars.city.CityFolk.Use;
 import com.projecthero.mod.space.mars.city.CityPlan.Box;
+import com.projecthero.mod.space.mars.surface.MarsMap;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
 import net.minecraft.core.BlockPos;
@@ -26,10 +27,14 @@ import net.minecraft.world.level.block.state.BlockState;
  *   the Seal      behind it the city's look-out (from here on you are taken)
  *   the Underway  off every well at Y -45, behind a small seal: a long patrol tunnel that breaks into the natural caves, with vaults
  * </pre>
+ * Under one of the surface's plateaus ({@link MarsMap}) there is no tomb: the same round hall lies inside the rock, and a passage runs out
+ * to the plateau's door. A door without a gate below it opens on a vault. The hatches on the plains drop to a vault of their own.
  */
 final class CityWays {
 	/** The shaft's radius, its stair's width, and the Underway's floor. */
 	static final int WELL = 12, STAIR = 4, UNDER = -45;
+	/** The floor of the vaults under the hatches. */
+	static final int HATCH = -24;
 	/** From the cavern's wall to the well's middle. */
 	private static final int HALL = 46;
 
@@ -38,20 +43,30 @@ final class CityWays {
 
 	static void add(CityLayout l, PlanetTerrain terrain) {
 		CityPlan p = l.p;
+		MarsMap.Spot spot = MarsCities.plateau(terrain, Math.floorDiv(p.cx, MarsCities.CELL), Math.floorDiv(p.cz, MarsCities.CELL));
+		boolean under = spot != null && spot.x() == p.cx && spot.z() == p.cz;
 		for (int t = 0; t < 4; t++) {
 			if (t == 1 || t == 3 && p.style == Style.RIFT) {
+				if (under) {
+					int out = p.turn + t & 3, x = p.cx + turnX(0, MarsMap.DOOR_DISTANCE, out), z = p.cz + turnZ(0, MarsMap.DOOR_DISTANCE, out);
+					long seed = p.random.nextLong();
+					p.add(x - 19, z - 19, x + 19, z + 19, c -> {
+						door(new Canvas.Frame(c, x, MarsMap.DOOR_Y, z, out));
+						vault(p, new Canvas.Frame(c, x + turnX(0, -2, out), MarsMap.DOOR_Y, z + turnZ(0, -2, out), out + 2), seed);
+					});
+				}
 				continue; // three gates; the rift runs through the other two walls
 			}
-			way(l, terrain, t, t == 0);
+			way(l, terrain, t, t == 0, under);
 		}
 	}
 
-	private static void way(CityLayout l, PlanetTerrain terrain, int t, boolean grand) {
+	private static void way(CityLayout l, PlanetTerrain terrain, int t, boolean grand, boolean under) {
 		CityPlan p = l.p;
 		int wall = (int) p.radius(turnX(0, 1, t), turnZ(0, 1, t)) + TIERS * LEDGE, dist = wall + HALL, y = p.gateY, turns = p.turn + t & 3;
 		int x = p.cx + turnX(0, dist, turns), z = p.cz + turnZ(0, dist, turns);
-		int surface = terrain.surfaceHeight(x, z);
-		boolean open = surface < 150 && !MarsCities.reserved(terrain.seed(), x, z);
+		int surface = under ? MarsMap.DOOR_Y : terrain.surfaceHeight(x, z);
+		boolean open = under || surface < 150 && !MarsCities.reserved(terrain, x, z);
 		p.ways.add(new Way(x, z, surface, turns, grand, open));
 
 		int half = grand ? 7 : 4, high = grand ? 17 : 10;
@@ -64,9 +79,14 @@ final class CityWays {
 		p.add(x - 21, z - 21, x + 21, z + 21, c -> {
 			well(p, c, x, z, y, top, phase);
 			if (open) {
-				tomb(p, new Canvas.Frame(c, x, surface, z, turns), surface);
+				tomb(p, new Canvas.Frame(c, x, surface, z, turns), surface, under);
 			}
 		});
+		if (under) {
+			int len = MarsMap.DOOR_DISTANCE - dist;
+			p.add(x + turnX(-6, 19, turns), z + turnZ(-6, 19, turns), x + turnX(6, len, turns), z + turnZ(6, len, turns), c -> passage(p, new Canvas.Frame(c, x, surface, z, turns), len));
+			p.approach.add(Box.of(x + turnX(-4, 0, turns), surface, z + turnZ(-4, 0, turns), x + turnX(4, len, turns), surface + 9, z + turnZ(4, len, turns)));
+		}
 		p.approach.add(new Box(x - r, y - 4, z - r, x + r, top + 1, z + r));
 		// the hall, from the look-out (z = wall) to the well (z = dist)
 		int s = half + 2; // drawn over the well's wall
@@ -194,9 +214,69 @@ final class CityWays {
 		}
 	}
 
+	// ------------------------------------------------------------------ the plateau's doors, and the hatches
+
+	/** The seal in a plateau's doorway (the surface draws its front; +z is out). */
+	private static void door(Canvas.Frame f) {
+		f.fill(-MarsMap.DOOR_HALF, 1, 0, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, 0, st(MarsCityBlocks.MARTIAN_SEAL));
+		f.fill(-4, 0, -2, 4, 10, -1, BRICKS);
+		f.fill(-3, 0, -2, 3, 0, -1, PAVING);
+		f.fill(-MarsMap.DOOR_HALF, 1, -1, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, -1, AIR);
+	}
+
+	/** From the round hall over the well (z 19) out to the plateau's door (z len). */
+	private static void passage(CityPlan p, Canvas.Frame f, int len) {
+		f.fill(-5, -1, 19, 5, 11, len - 1, BRICKS);
+		f.fill(-4, 0, 19, 4, 0, len - 1, PAVING);
+		f.fill(-1, 0, 19, 1, 0, len - 1, POLISHED);
+		f.fill(-4, 1, 20, 4, 9, len - 2, AIR);
+		f.fill(-2, 1, 19, 2, 5, 19, AIR);
+		for (int z = 24; z < len - 3; z += 6) {
+			for (int side = -1; side <= 1; side += 2) {
+				f.fill(side * 4, 1, z, side * 4, 9, z, PILLAR);
+				f.fill(side * 5, 2, z + 2, side * 5, 4, z + 4, CityLandmarks.mural(z / 6 + (side > 0 ? 1 : 0)));
+				f.fill(side * 3, 7, z, side * 3, 9, z, CHAIN);
+				f.set(side * 3, 6, z, HANGING);
+				f.set(side * 4, 1, z + 3, z % 4 == 0 ? DRUM : st(Blocks.SKELETON_SKULL));
+			}
+		}
+		door(new Canvas.Frame(f.c, f.x(0, len), f.oy, f.z(0, len), f.rot.ordinal()));
+	}
+
+	/** The room of the vault under a hatch. */
+	static Box hatchVault(MarsMap.Shaft s) {
+		return new Box(s.x() - 7, HATCH, s.z() + 3, s.x() + 7, HATCH + 9, s.z() + 19);
+	}
+
+	/** Under the grate the surface draws: a ladder down to a small landing, and a vault behind a seal. */
+	static void hatch(CityPlan p, Canvas c, MarsMap.Shaft s) {
+		Canvas.Frame f = new Canvas.Frame(c, s.x(), HATCH, s.z(), 0);
+		int top = s.y() - HATCH - 1;
+		for (int x = -2; x <= 2; x++) {
+			for (int z = -2; z <= 2; z++) {
+				boolean skin = Math.max(Math.abs(x), Math.abs(z)) == 2;
+				for (int y = 0; y <= (skin ? top - 5 : top); y++) {
+					f.set(x, y, z, !skin && y > 0 ? AIR : p.hash(s.x() + x, y, s.z() + z) < 0.2 ? CityHomes.ROCK : y % 12 == 0 ? PILLAR : BRICKS);
+				}
+			}
+		}
+		f.fill(0, 1, -1, 0, top, -1, st(Blocks.LADDER).setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
+		f.fill(1, 8, 1, 1, top, 1, CHAIN);
+		for (int y = 6; y < top; y += 14) {
+			f.set(-1, y, 1, st(Blocks.SOUL_LANTERN).setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+			f.set(-1, y + 1, 1, CHAIN);
+			f.set(-1, y + 2, 1, BRICKS);
+		}
+		f.set(2, 2, 0, CityLandmarks.mural(2));
+		f.set(-2, 2, 0, CityLandmarks.mural(2));
+		vault(p, new Canvas.Frame(c, s.x(), HATCH, s.z() + 3, 0), s.x() * 341873128712L + s.z() * 132897987541L);
+		f.fill(-1, 1, 2, 1, 4, 2, AIR);
+	}
+
 	// ------------------------------------------------------------------ the tomb on the surface
 
-	private static void tomb(CityPlan p, Canvas.Frame f, int surface) {
+	/** {@code under}: inside a plateau, so nothing is cleared round it and its door has no seal. */
+	private static void tomb(CityPlan p, Canvas.Frame f, int surface, boolean under) {
 		int r = 17;
 		for (int x = -20; x <= 20; x++) {
 			for (int z = -20; z <= 20; z++) {
@@ -229,7 +309,7 @@ final class CityWays {
 					} else if (y > 1 || d < 19) {
 						s = AIR;
 					}
-					if (s != null && !(s == AIR && d >= dome && y > 9)) {
+					if (s != null && !(s == AIR && d >= dome && (under || y > 9))) {
 						f.set(x, y, z, s);
 					}
 				}
@@ -239,6 +319,11 @@ final class CityWays {
 		f.fill(-3, 1, 15, 3, 6, 19, BRICKS);
 		f.fill(-2, 1, 14, 2, 5, 19, AIR);
 		f.fill(-3, 0, 13, 3, 0, 20, PAVING);
+		f.fill(0, 12, 0, 0, 20, 0, CHAIN);
+		f.set(0, 11, 0, HEART);
+		if (under) {
+			return;
+		}
 		f.fill(-2, 1, 17, 2, 5, 17, st(MarsCityBlocks.MARTIAN_SEAL));
 		f.fill(-3, 6, 19, 3, 6, 19, GLYPHS);
 		f.fill(-3, 7, 16, 3, 7, 19, COPPER);
@@ -251,8 +336,6 @@ final class CityWays {
 		}
 		f.set(-7, 1, 19, st(Blocks.SKELETON_SKULL));
 		f.set(8, 1, 18, st(Blocks.BONE_BLOCK));
-		f.fill(0, 12, 0, 0, 20, 0, CHAIN);
-		f.set(0, 11, 0, HEART);
 	}
 
 	// ------------------------------------------------------------------ the Underway
@@ -336,7 +419,7 @@ final class CityWays {
 		}
 		f.fill(-3, 1, 11, 3, 1, 15, POLISHED);
 		f.fill(-1, 2, 13, 1, 2, 15, st(Blocks.GILDED_BLACKSTONE));
-		CityStatues.draw(p, f.c, f.x(0, 14), UNDER + 3, f.z(0, 14), 5, f.rot.ordinal() + 2, (int) (seed & 3), true);
+		CityStatues.draw(p, f.c, f.x(0, 14), f.oy + 3, f.z(0, 14), 5, f.rot.ordinal() + 2, (int) (seed & 3), true);
 		BlockState chest = st(Blocks.CHEST).setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH);
 		f.loot(-3, 2, 12, chest, "mars_vault", seed);
 		f.loot(3, 2, 12, chest, "mars_vault", seed * 31);

@@ -9,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.mars.api.MarsUnderground;
+import com.projecthero.mod.space.mars.surface.MarsMap;
 import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
@@ -74,8 +75,22 @@ public final class MarsCities {
 		return (h >>> 11) * 0x1.0p-53;
 	}
 
-	/** The centre of the city in cell (i, j). */
-	public static int[] centre(long seed, long i, long j) {
+	/** The city plateau the surface has in cell (i, j), or null. One of {@link MarsMap}'s cells is exactly two of these wide. */
+	static MarsMap.Spot plateau(PlanetTerrain t, long i, long j) {
+		if (j != 0 && j != -1) {
+			return null;
+		}
+		MarsMap.Spot s = t.mars().map().city(Math.floorDiv(i + 1, 2));
+		return s != null && Math.floorDiv(s.x(), CELL) == i && Math.floorDiv(s.z(), CELL) == j ? s : null;
+	}
+
+	/** The centre of the city in cell (i, j): under the surface's plateau if there is one. */
+	public static int[] centre(PlanetTerrain t, long i, long j) {
+		MarsMap.Spot s = plateau(t, i, j);
+		if (s != null) {
+			return new int[] { s.x(), s.z() };
+		}
+		long seed = t.seed();
 		return new int[] { (int) (i * CELL + CELL / 2 + (hash(seed, i, j, 1) * 2 - 1) * JITTER), (int) (j * CELL + CELL / 2 + (hash(seed, i, j, 2) * 2 - 1) * JITTER) };
 	}
 
@@ -84,9 +99,15 @@ public final class MarsCities {
 		return CityPlan.Style.values()[(int) Math.floorMod(i + j + (long) (hash(seed, 0, 0, 3) * 3), 3L)];
 	}
 
-	/** No Martian shafts here (a volcano, a worm's hunting ground). */
-	static boolean reserved(long seed, int x, int z) {
-		return false;
+	/** No tomb here: a volcano, a canyon, the worms' dunes, another city's plateau, a hatch, or ground from before the update. */
+	static boolean reserved(PlanetTerrain t, int x, int z) {
+		for (int k = 0; k < 9; k++) {
+			PlanetTerrain.Column c = t.column(x + (k % 3 - 1) * 18, z + (k / 3 - 1) * 18);
+			if (c.olympus > 0 || c.crystal > 0 || c.duneSea > 0.5 || c.plateau > 0 || c.canyon > 0.2 || c.fresh < 1) {
+				return true;
+			}
+		}
+		return t.mars().map().reserved(x, z, 21);
 	}
 
 	static CityPlan plan(PlanetTerrain t, long i, long j) {
@@ -106,7 +127,7 @@ public final class MarsCities {
 		}
 		if (mine) {
 			try {
-				int[] c = centre(t.seed(), i, j);
+				int[] c = centre(t, i, j);
 				f.complete(new CityPlan(t, c[0], c[1], style(t.seed(), i, j), (long) (hash(t.seed(), i, j, 4) * Long.MAX_VALUE)));
 			} catch (RuntimeException e) {
 				f.completeExceptionally(e);
@@ -122,7 +143,7 @@ public final class MarsCities {
 		long i = Math.floorDiv(x, CELL), j = Math.floorDiv(z, CELL);
 		for (long a = i - 1; a <= i + 1; a++) {
 			for (long b = j - 1; b <= j + 1; b++) {
-				int[] c = centre(t.seed(), a, b);
+				int[] c = centre(t, a, b);
 				if (Math.max(Math.abs(c[0] - x), Math.abs(c[1] - z)) <= REACH + margin) {
 					out.add(plan(t, a, b));
 				}
@@ -153,7 +174,7 @@ public final class MarsCities {
 			return null;
 		}
 		long i = Math.floorDiv(pos.getX(), CELL), j = Math.floorDiv(pos.getZ(), CELL);
-		int[] c = centre(t.seed(), i, j);
+		int[] c = centre(t, i, j);
 		if (Math.max(Math.abs(c[0] - pos.getX()), Math.abs(c[1] - pos.getZ())) > CityPlan.HALF) {
 			return null; // a city lies wholly inside its own cell
 		}
@@ -162,11 +183,39 @@ public final class MarsCities {
 	}
 
 	static boolean forbidden(ServerLevel level, BlockPos pos) {
-		return pos.getY() <= CityWays.UNDER + 9 && (cityAt(level, pos) != null || inside(level, pos, true));
+		return pos.getY() <= CityWays.UNDER + 9 && (cityAt(level, pos) != null || inside(level, pos, true)) || hatch(level, pos, true);
+	}
+
+	/** In the vault under one of the plains' hatches ({@code secret}), or in its shaft. */
+	private static boolean hatch(ServerLevel level, BlockPos pos, boolean secret) {
+		if (pos.getY() < CityWays.HATCH || pos.getY() > (secret ? CityWays.HATCH + 9 : 40)) {
+			return false;
+		}
+		PlanetTerrain t = terrain(level);
+		if (t != null) {
+			for (MarsMap.Shaft s : hatches(t, pos.getX(), pos.getZ(), 24)) {
+				if (secret ? CityWays.hatchVault(s).has(pos.getX(), pos.getY(), pos.getZ()) : Math.max(Math.abs(pos.getX() - s.x()), Math.abs(pos.getZ() - s.z())) <= 2) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	static List<MarsMap.Shaft> hatches(PlanetTerrain t, int x, int z, int reach) {
+		List<MarsMap.Shaft> out = new ArrayList<>(1);
+		for (long k = MarsMap.cell(x - reach); Math.abs(z) < 800 && k <= MarsMap.cell(x + reach); k++) {
+			for (MarsMap.Shaft s : t.mars().map().shafts(k)) {
+				if (Math.max(Math.abs(s.x() - x), Math.abs(s.z() - z)) <= reach) {
+					out.add(s);
+				}
+			}
+		}
+		return out;
 	}
 
 	static boolean approach(ServerLevel level, BlockPos pos) {
-		return pos.getY() < 160 && inside(level, pos, false);
+		return pos.getY() < 160 && inside(level, pos, false) || hatch(level, pos, false);
 	}
 
 	private static boolean inside(ServerLevel level, BlockPos pos, boolean secret) {
@@ -202,7 +251,7 @@ public final class MarsCities {
 		double best = Double.MAX_VALUE;
 		for (long a = i - 1; a <= i + 1; a++) {
 			for (long b = j - 1; b <= j + 1; b++) {
-				int[] c = centre(t.seed(), a, b);
+				int[] c = centre(t, a, b);
 				double d = Math.hypot(c[0] - pos.getX(), c[1] - pos.getZ());
 				if (d < best) {
 					best = d;

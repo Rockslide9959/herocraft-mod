@@ -54,6 +54,11 @@ public abstract class ShazamJourneyCameraMixin {
 			pov = com.projecthero.mod.client.stand.TuskWormhole.pov();
 		}
 		if (cam == null) {
+			// v0.18.2: dragged off to the Trials of Ares
+			cam = com.projecthero.mod.client.space.mars.trials.TrialsScene.camera(player, partialTick);
+			pov = true;
+		}
+		if (cam == null) {
 			return;
 		}
 		this.detached = !pov;

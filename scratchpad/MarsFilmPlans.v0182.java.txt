@@ -2,6 +2,8 @@
 		if (mode.startsWith("map")) {
 			map();
 			finish(mc, 5);
+		} else if (mode.startsWith("steps")) {
+			steps(mc);
 		} else if (mode.startsWith("stills")) {
 			stills(mc);
 		} else {
@@ -11,6 +13,11 @@
 
 	/** A shaded map of cell 0 (and half of its neighbours), and how long columns take in each place. */
 	private static void map() {
+		image("map.png");
+		checks();
+	}
+
+	private static void image(String file) {
 		int step = 4, w = 5600 / step, h = 2400 / step;
 		var img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
 		for (int i = 0; i < w; i++) {
@@ -54,11 +61,13 @@
 			}
 		}
 		try {
-			javax.imageio.ImageIO.write(img, "png", new File(out, "map.png"));
+			javax.imageio.ImageIO.write(img, "png", new File(out, file));
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		System.out.println("[HARNESS] finds " + n);
+	}
+
+	private static void checks() {
 		int bumps = 0; // single columns standing out of the dunes
 		for (int x = -300; x <= 300; x++) {
 			for (int z = -300; z <= 300; z++) {
@@ -70,6 +79,21 @@
 			}
 		}
 		System.out.println("[HARNESS] bumps " + bumps);
+		for (int i = 0; i < 4; i++) { // are the lava tubes open all the way?
+			int shut = 0;
+			var way = mars.mars().tubeWay(0, i);
+			for (double[] w2 : way) {
+				var col = new net.minecraft.world.level.block.state.BlockState[384];
+				int x = (int) Math.floor(w2[0]), z = (int) Math.floor(w2[2]);
+				var c = mars.column(x, z);
+				mars.fillColumn(x, z, c, -64, c.top(), col);
+				var b = col[(int) Math.floor(w2[1]) + 64];
+				shut += b != null && !b.isAir() ? 1 : 0;
+			}
+			System.out.println("[HARNESS] tube " + i + " length " + way.size() + " blocked " + shut);
+		}
+		oldGround();
+		oldTimes();
 		// whole chunks, the same way the generator fills them
 		var l = mars.mars().map().layout(0);
 		double[][] at = { { 3000000, 0 }, { 3000000, 4000 }, { l.dunes().x(), l.dunes().z() }, { l.olympus().x() + 200, l.olympus().z() }, { l.olympus().x(), l.olympus().z() },
@@ -94,6 +118,61 @@
 					});
 				}
 				System.out.println("[HARNESS] pass " + pass + " " + name[q] + ": " + (System.nanoTime() - t0) / 64 / 1000 + " us a chunk");
+			}
+		}
+	}
+
+	/** The same map when the middle of Mars (1600 x 1200 blocks) is from before the update. */
+	private static void oldGround() {
+		var set = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+		for (int x = -50; x < 50; x++) {
+			for (int z = -37; z < 37; z++) {
+				set.add(net.minecraft.world.level.ChunkPos.asLong(x, z));
+			}
+		}
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, oldSeed(), new MarsOldGround(set)), plain = mars;
+		mars = t;
+		System.out.println("[HARNESS] with old ground: " + t.mars().map().layout(0) + " " + t.mars().map().layout(1));
+		var old = new com.projecthero.mod.client.OldMarsTerrain(com.projecthero.mod.client.OldMarsTerrain.Planet.MARS, oldSeed());
+		int wrong = 0, cliff = 0;
+		for (int x = -800; x < 800; x += 7) {
+			for (int z = -592; z < 592; z += 7) {
+				wrong += Math.abs(old.column(x, z).height - t.column(x, z).height) > 0.01 ? 1 : 0;
+			}
+		}
+		for (int x = -830; x < 830; x++) {
+			for (int s = -1; s <= 1; s += 2) {
+				int e = s < 0 ? -592 : 591;
+				cliff += Math.abs(t.surfaceHeight(x, e) - t.surfaceHeight(x, e + s)) - Math.abs(old.column(x, e).top() - old.column(x, e + s).top()) > 2 ? 1 : 0;
+			}
+		}
+		System.out.println("[HARNESS] old columns that changed: " + wrong + ", new cliffs along the edge: " + cliff);
+		image("map_old.png");
+		mars = plain;
+	}
+
+	private static long oldSeed() {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		return com.projecthero.mod.space.worldgen.MoonRegions.terrainSeed(srv.getLevel(SpaceDimensions.MARS).getChunkSource().randomState(), PlanetTerrain.Planet.MARS);
+	}
+
+	/** v0.18.1's Mars, timed the same way. */
+	private static void oldTimes() {
+		var old = new com.projecthero.mod.client.OldMarsTerrain(com.projecthero.mod.client.OldMarsTerrain.Planet.MARS, oldSeed());
+		int[][] at = { { 3000000, 0 }, { 3000000, 4000 }, { 0, 0 } };
+		for (int pass = 0; pass < 3; pass++) {
+			for (int[] a : at) {
+				long t0 = System.nanoTime();
+				var col = new net.minecraft.world.level.block.state.BlockState[384];
+				for (int i = 0; i < 64; i++) {
+					for (int q = 0; q < 256; q++) {
+						int x = a[0] + (i % 8 - 4) * 16 + q % 16, z = a[1] + (i / 8 - 4) * 16 + q / 16;
+						java.util.Arrays.fill(col, null);
+						var c = old.column(x, z);
+						old.fillColumn(x, z, c, -64, c.top(), col);
+					}
+				}
+				System.out.println("[HARNESS] v0.18.1 pass " + pass + " at " + a[0] + " " + a[1] + ": " + (System.nanoTime() - t0) / 64 / 1000 + " us a chunk");
 			}
 		}
 	}
@@ -219,6 +298,8 @@
 				q -> new Vec3(o.x(), 225 - 10 * q, o.z()));
 		// round the lava lake on its ledge
 		move(mc, "olympus_crater_walk", 160, 200, q -> ring(o, 1 + q * 1.6, 77, 4), q -> ring(o, 1 + q * 1.6 + 0.7, 60, 6));
+		var way1 = mars.mars().tubeWay(0, 1);
+		move(mc, "olympus_tube_walk", 260, 200, q -> tube(way1, q * 0.6 - 0.02, 0), q -> tube(way1, q * 0.6 + 0.06, 0.4));
 		move(mc, "dunes_flight", 200, 300, q -> new Vec3(d.x() - 180 + 360 * q, 128, d.z() - 60 + 90 * q), q -> new Vec3(d.x() - 60 + 360 * q, 80, d.z() - 20 + 90 * q));
 		move(mc, "dunes_walk", 160, 200, q -> new Vec3(d.x() + 50 * q, soft(d.x() + 50 * q, d.z() + 14 * q) + 3.2, d.z() + 14 * q),
 				q -> new Vec3(d.x() + 50 * q + 30, soft(d.x() + 50 * q, d.z() + 14 * q) + 5 + 2 * q, d.z() + 14 * q + 12));
@@ -230,6 +311,70 @@
 		Vec3 ev = new Vec3(e.x() + 0.5, e.y(), e.z() + 0.5), o2 = new Vec3(e.facing().getStepX(), 0, e.facing().getStepZ());
 		move(mc, "door_walk", 160, 300, q -> ev.add(o2.scale(95 - 80 * q)).add(0, 16 - 13 * Math.min(1, q * 1.6), 0), q -> ev.add(0, 8 + 4 * q, 0));
 		finish(mc, at + 10);
+	}
+
+	private static Vec3 tube(List<double[]> way, double q, double up) {
+		double i = Math.max(0, Math.min(way.size() - 1.001, q * way.size())), f = i - Math.floor(i);
+		double[] a = way.get((int) i), b = way.get((int) i + 1);
+		return new Vec3(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + up, a[2] + (b[2] - a[2]) * f);
+	}
+
+	/** A real walk over the dunes in third person: footprints and sliding sand. Then /locate and the drums. */
+	private static void steps(Minecraft mc) {
+		var l = mars.mars().map().layout(0);
+		var d = l.dunes();
+		mc.getSoundManager().addListener((s, set, range) -> {
+			String id = s.getLocation().toString();
+			if (id.contains("basedrum") || id.contains("heartbeat")) {
+				System.out.println("[HARNESS] drum " + id + " tick " + mc.level.getGameTime());
+			}
+		});
+		at(at, () -> server(mc, p -> view(p, ground(d.x(), d.z(), 4), ground(d.x() + 30, d.z() + 8, 2))));
+		at(at += 300, () -> server(mc, p -> {
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+		}));
+		at(at += 50, () -> {
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+			mc.player.setXRot(-14);
+			mc.options.keyUp.setDown(true);
+			film("dunes_steps");
+		});
+		for (int i = 1; i < 160; i++) {
+			at(at + i, () -> mc.options.keyUp.setDown(true));
+		}
+		at(at += 160, () -> {
+			filming = null;
+			mc.options.keyUp.setDown(false);
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				for (String c : new String[] { "biome projecthero:mars_dunes", "biome projecthero:mars_olympus", "biome projecthero:mars_crystal", "structure projecthero:martian_ruins" }) {
+					p.server.getCommands().performPrefixedCommand(new net.minecraft.commands.CommandSourceStack(new net.minecraft.commands.CommandSource() {
+						public void sendSystemMessage(net.minecraft.network.chat.Component m) {
+							System.out.println("[HARNESS] locate " + c + ": " + m.getString());
+						}
+
+						public boolean acceptsSuccess() {
+							return true;
+						}
+
+						public boolean acceptsFailure() {
+							return true;
+						}
+
+						public boolean shouldInformAdmins() {
+							return false;
+						}
+					}, p.position(), net.minecraft.world.phys.Vec2.ZERO, p.serverLevel(), 4, "film", net.minecraft.network.chat.Component.literal("film"), p.server, null), "locate " + c);
+				}
+			});
+		});
+		var e = mars.mars().map().entrances(0).get(0);
+		at(at += 100, () -> server(mc, p -> {
+			p.server.getAllLevels().forEach(w -> w.setDayTime(18000));
+			view(p, new Vec3(e.x() + e.facing().getStepX() * 40, e.y() + 6, e.z() + e.facing().getStepZ() * 40), new Vec3(e.x(), e.y() + 8, e.z()));
+		}));
+		finish(mc, at + 1700);
 	}
 
 	private static Vec3 ring(MarsMap.Spot o, double a, double r, double up) {

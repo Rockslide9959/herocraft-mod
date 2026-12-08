@@ -1,14 +1,89 @@
 package com.projecthero.mod.space.mars.trials;
 
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.space.mars.api.MarsTrials;
+import com.projecthero.mod.space.mars.api.MarsUnderground;
+import com.projecthero.mod.space.mars.api.TrialMatches;
+import com.projecthero.mod.space.mars.trials.place.MarsTrialsBlocks;
+import com.projecthero.mod.space.mars.trials.place.TrialsChunkGenerator;
+import com.projecthero.mod.space.mars.trials.place.TrialsPlan;
+import com.projecthero.mod.space.oxygen.SpaceOxygen;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameRules;
+
 /** v0.18.2 Mars: the kidnapping, the prison, the arena and the rules of the Trials. Owned by the mars-trials session; called once from {@code MarsMod}. */
 public final class MarsTrialsMod {
+	/**
+	 * The master switch. Off until the prison, matches 1-10 and surrender have been played from end to end; until then only
+	 * {@code /marstrials capture} starts it.
+	 */
+	public static final boolean KIDNAPPING = false;
+	public static final String RULE_NAME = "projectheroMarsKidnapping";
+	/** Caves this deep belong to the Martians (the planet's own caves end at Y -64); the drums start a little higher. */
+	private static final int DEEP = 0, DRUMS = 12;
+
+	private static GameRules.Key<GameRules.BooleanValue> rule;
+
 	private MarsTrialsMod() {
 	}
 
 	public static void initialize() {
+		MarsTrialsBlocks.initialize();
+		Registry.register(BuiltInRegistries.CHUNK_GENERATOR, ProjectHeroMod.id("trials"), TrialsChunkGenerator.CODEC);
+		rule = GameRuleRegistry.register(RULE_NAME, GameRules.Category.PLAYER, GameRuleFactory.createBooleanRule(true));
+		TrialsNet.initialize();
+		TrialsGuard.initialize();
+		TrialsStaff.initialize();
+		TrialsCommand.initialize();
+		MarsTrials.backend(new Trials.Backend());
+		MarsUnderground.register("deep_caverns", (level, pos) -> pos.getY() < DEEP, (level, pos) -> pos.getY() < DRUMS);
+		SpaceOxygen.registerCabin(Trials::hasAir);
+		ServerTickEvents.END_SERVER_TICK.register(Trials::tick);
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Trials.joined(handler.player));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Trials.left(handler.player));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+			if (source.getEntity() instanceof ServerPlayer) {
+				hit(entity, taken, false);
+			}
+		});
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (source.getEntity() instanceof ServerPlayer) {
+				hit(entity, 0, true);
+			}
+		});
+	}
+
+	private static void hit(LivingEntity e, float amount, boolean killed) {
+		if (e.level().dimension() == TrialsPlan.TRIALS && !(e instanceof ServerPlayer) && e.level().getServer() != null) {
+			TrialTeam t = Trials.teamInSlot(e.level().getServer(), TrialsPlan.slotOf(e.getX()));
+			if (t != null && t.run != null) {
+				t.run.hit(e, amount, killed);
+			}
+		}
+	}
+
+	/** Do the Martians take people on this server? */
+	static boolean kidnapping(MinecraftServer server) {
+		return KIDNAPPING && server.getGameRules().getBoolean(rule) && TrialMatches.complete() && server.getWorldData().getDifficulty() != Difficulty.PEACEFUL;
 	}
 
 	/** Called by {@code ServerStateReset} when the server stops: clear anything holding worlds, entities or block states. */
 	public static void clearSessionState() {
+		Trials.clearSessionState();
+		TrialsGuard.clearSessionState();
+		TrialsStaff.clearSessionState();
+		TrialsWorld.clearSessionState();
 	}
 }
