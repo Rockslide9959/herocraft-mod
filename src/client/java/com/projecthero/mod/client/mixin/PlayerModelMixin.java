@@ -1,6 +1,7 @@
 package com.projecthero.mod.client.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -32,6 +33,10 @@ import net.minecraft.world.entity.player.Player;
  */
 @Mixin(PlayerModel.class)
 public abstract class PlayerModelMixin<T extends LivingEntity> {
+	/** v0.18.2: another suit's or costume's head covers the wearer's own, so a Saiyan's hair must not poke out of it. */
+	@Unique
+	private static boolean projecthero$headCovered;
+
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
 	private void projecthero$hideSkinOverlayUnderArmor(T entity, float limbSwing, float limbSwingAmount,
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
@@ -48,10 +53,14 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		com.projecthero.mod.client.render.FrontFaceOnlyPart.set(model.hat, false);
 		// v0.16.7: a worn Quirk hero suit piece hides the wearer's outer layer only on the parts it covers (and the
 		// Dark Shadow bird head the hat layer)
+		boolean hat = model.hat.visible;
+		model.hat.visible = true;
 		com.projecthero.mod.client.quirk.QuirkCostume.hideCoveredOverlay(player, model);
 		// v0.17.7 (user): a Micro-Repeaters part latched on covers the outer layer under it
 		com.projecthero.mod.client.ironman.MicroRepeaterClient.hideOverlays(player, model);
 		com.projecthero.mod.client.space.suit.SpaceSuitRenderer.hideOverlays(player, model); // v0.18.2
+		projecthero$headCovered = !model.hat.visible;
+		model.hat.visible &= hat;
 		// Max Steel's suit-up / suit-down is a pixel-by-pixel reveal -- the player's own skin (second
 		// layer included) must stay visible underneath while the suit forms, so do not suppress it
 		// until the reveal has settled.
@@ -69,6 +78,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				|| com.projecthero.mod.client.vision.VisionSuitLayer.hidesSkinOverlay(player) // v0.17.3 Vision (not under the whole Human Hologram)
 				|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.hidesSkinOverlay(player) // v0.18.2 Adam Warlock
 				|| com.projecthero.mod.client.arthur.ArthurSuitLayer.hidesSkinOverlay(player)) { // v0.18.2 Arthur Pendragon
+			projecthero$headCovered = true;
 			model.hat.visible = false;
 			model.jacket.visible = false;
 			model.leftSleeve.visible = false;
@@ -79,6 +89,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			if (com.projecthero.mod.client.blackpanther.BlackPantherRender.showsWearerHat(player)
 					|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.showsWearerHat(player)) { // v0.18.2: his own (gold-tinted) hair
 				model.hat.visible = true;
+				projecthero$headCovered = false;
 			}
 			return;
 		}
@@ -86,6 +97,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// Cyborg's (CyborgSkins), second layer included -- it already leaves out his own hair / jacket over Cyborg's parts and the
 		// overlay parts he switched off, so every overlay part whose base part shows is drawn (at vanilla's own size)
 		if (player instanceof net.minecraft.client.player.AbstractClientPlayer acp && com.projecthero.mod.client.cyborg.CyborgSkins.active(acp)) {
+			projecthero$headCovered = true;
 			model.hat.visible = model.head.visible;
 			model.jacket.visible = model.body.visible;
 			model.leftSleeve.visible = model.leftArm.visible;
@@ -162,6 +174,14 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		}
 	}
 
+	/** v0.18.2: a Super Saiyan's model hair replaces the skin's hat layer. Declared second, so it runs after the rules above. */
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	private void projecthero$saiyanHairHidesHat(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch,
+			CallbackInfo ci) {
+		if (entity instanceof Player player) {
+			com.projecthero.mod.client.saiyan.hair.SaiyanHairRenderer.hideHat(player, (PlayerModel<?>) (Object) this, projecthero$headCovered);
+		}
+	}
 
 	/**
 	 * True while an Iron Man helmet is worn but retracted by the H-key faceplate toggle

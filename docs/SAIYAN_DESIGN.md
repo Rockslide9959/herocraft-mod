@@ -89,7 +89,7 @@ plus a soft fixed fur mottle in the vertex colours and a lighter tip tuft (no tr
 Base brown `#6B4423`, Super Saiyan gold `#FFCF3A`, Ultra Instinct silver `#CDD6E2`, Kaioken red `#C0352C`; transformed tails glow.
 Footage: `docs/screenshots/v0173/saiyan_tail_v2/`.
 
-## Hair (stashed)
+## Hair (v0.17.3: stashed; v0.18.2 has new hair, see "looks" below)
 
 User: "remove the Super Saiyan hair from the mod for now, keep it stashed". Files and restore steps: `scratchpad/saiyan_hair_stash/README.md`.
 
@@ -152,7 +152,7 @@ The form rules decide when he changes and for how long; `SaiyanApe` (through `Sa
 Model, textures and clips are generated: `node scratchpad/v0182/saiyan_ape/write.js` (`ape.js` the rig, `paint.js` the fur,
 `anims.js` the clips). Films: `sh scratchpad/v0182/saiyan_ape/film.sh`, in `docs/screenshots/v0.18.2/saiyan_ape/`.
 
-## v0.18.2: looks (auras, tail colours, hair previews)
+## v0.18.2: looks (auras, tail colours, hair)
 
 User: "the auras need to be upgraded to look better", "ssg and ssb should have a much more flame like aura that flows like fire", the tail
 "by default is brown but changes colour with the form". Visuals only.
@@ -168,7 +168,12 @@ User: "the auras need to be upgraded to look better", "ssg and ssb should have a
 - **Seeing through it**: fire in front of the body is faded; in first person only soft licks at the edges of the view show.
 - **Cost**: fewer tongues far away and in a crowd. 12 charging Saiyans ran at 41 fps against 42 for the same 12 players without auras.
 - **Tail**: eases to `SaiyanLook.tailColor` (brown, reds, golds, crimson, God red, blue, blue-grey, silver). Shape and physics unchanged.
-- **Hair**: previews only, in `scratchpad/saiyan_hair_v2` (README has the steps to add it).
+- **Hair** (the user saw the sheets, then: "Yes, add both"): `client/saiyan/hair/SaiyanHairRenderer`, eight models in
+  `assets/projecthero/saiyan_hair/*.bin` made by `scratchpad/saiyan_hair_v2/HairLab.java`. Full Power wears Super Saiyan's, Blue Kaioken
+  Blue's; Base, Kaioken and the Great Apes none. It grows out of a close cap in 8 ticks and draws back in before the next form's. The mane
+  (3, 4) hangs on its own and stays off the back. Anything worn on the head hides it, and so does another hero's mask.
+- **The skin's own hair** is covered by `SaiyanScalp`: per skin, a patch in the wearer's skin tone over whatever runs down unbroken from the
+  top of the head; face, ears and beard stay. The hat layer is hidden, except what isn't hair on the lower face (glasses, a mask).
 
 Test harness: `node scratchpad/saiyan_aura_v2/harness.js install`, `bash scratchpad/saiyan_aura_v2/run.sh "stills angles films fp fpall crowd"`,
 `node scratchpad/saiyan_aura_v2/films.js`, then `harness.js remove`. Footage: `docs/screenshots/v0.18.2/saiyan_looks/`.

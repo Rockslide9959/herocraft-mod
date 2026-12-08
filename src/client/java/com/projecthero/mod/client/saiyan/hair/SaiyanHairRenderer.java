@@ -1,0 +1,272 @@
+package com.projecthero.mod.client.saiyan.hair;
+
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.projecthero.mod.client.saiyan.SaiyanFx;
+import com.projecthero.mod.client.saiyan.aura.SaiyanAuraRenderer;
+import com.projecthero.mod.client.spider.SpiderMaskAnim;
+import com.projecthero.mod.greenlantern.item.GreenLanternArmorItem;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanLook;
+import com.projecthero.mod.spider.item.SpiderManArmorItem;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * v0.18.2: the Saiyan forms' hair (models made by scratchpad/saiyan_hair_v2/HairLab.java): cubes on the skin's own pixel grid, colours
+ * baked in. Follows the head. What hangs below the chin (Super Saiyan 3 and 4) stays upright when he looks up or down and swings
+ * out behind him with speed. Drawn from {@code SaiyanLayer}, so never in first person.
+ *
+ * <p>It grows out of the scalp: at {@link State#grown} 0 every lock is pulled in to a close cap round the head, so the head is never
+ * bare while a form changes. Anything worn over the head (a helmet, a skull, another hero's mask) hides it. His own painted hair is
+ * covered by {@link SaiyanScalp}.
+ */
+public final class SaiyanHairRenderer {
+	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/saiyan/white.png");
+
+	/** Corners in model units, 12 a quad; a colour, a part (0 head, 1 hanging behind, 2 hanging in front) and the way it faces a quad. */
+	private record Mesh(float[] xyz, int[] rgb, byte[] part, byte[] face) {
+	}
+
+	private static final Map<SaiyanLook, Mesh> MESHES = new EnumMap<>(SaiyanLook.class);
+	private static final Mesh NONE = new Mesh(new float[0], new int[0], new byte[0], new byte[0]);
+
+	private SaiyanHairRenderer() {
+	}
+
+	/** The model a look wears, or null for the player's own hair. */
+	private static String model(SaiyanLook look) {
+		return switch (look) {
+			case SSJ, SSJ_FULL_POWER -> "ssj";
+			case SSJ2 -> "ssj2";
+			case SSJ3 -> "ssj3";
+			case SSJ4 -> "ssj4";
+			case SSG -> "ssg";
+			case SSB, SSB_KAIOKEN -> "ssb";
+			case UI_SIGN -> "ui_sign";
+			case UI_MASTERED -> "ui";
+			default -> null;
+		};
+	}
+
+	// ---------------------------------------------------------------- growing in and out (client tick)
+
+	/** Numbers and a look only. {@code look} null = his own hair. */
+	private static final class State {
+		SaiyanLook look;
+		float grownO, grown;
+		boolean shrinking;
+	}
+
+	private static final Map<UUID, State> STATES = new HashMap<>();
+	/** Set by PlayerModelMixin just before the layers draw that player: another suit covers his head. */
+	private static boolean suited;
+
+	private static SaiyanLook wanted(Player p) {
+		SaiyanLook look = SaiyanFx.look(p);
+		return Saiyan.hasPower(p) && !SaiyanFx.form(p).ape() && model(look) != null ? look : null;
+	}
+
+	public static void tick(Minecraft mc) {
+		if (mc.level == null) {
+			STATES.clear();
+			return;
+		}
+		for (Player p : mc.level.players()) {
+			SaiyanLook want = wanted(p);
+			State s = STATES.get(p.getUUID());
+			if (s == null) {
+				s = new State();
+				s.look = want;
+				s.grown = s.grownO = 1f;
+				STATES.put(p.getUUID(), s);
+				continue;
+			}
+			s.grownO = s.grown;
+			s.shrinking = false;
+			if (want != s.look) {
+				// the old hair draws in, then the new grows out (the same model, only a new name: nothing to see)
+				boolean same = want != null && s.look != null && model(want).equals(model(s.look));
+				if (same) {
+					s.look = want;
+				} else if (s.look == null || s.grown <= 0.21f) {
+					s.look = want;
+					s.grown = s.grownO = 0f;
+				} else {
+					s.grown -= 0.2f;
+					s.shrinking = true;
+				}
+			} else {
+				s.grown = Math.min(1f, s.grown + 0.125f);
+			}
+		}
+		STATES.keySet().removeIf(id -> mc.level.getPlayerByUUID(id) == null);
+	}
+
+	public static void clear() {
+		STATES.clear();
+		SaiyanScalp.clear();
+	}
+
+	/** The look whose hair shows on him now, or null. */
+	private static SaiyanLook shown(Player p) {
+		State s = STATES.get(p.getUUID());
+		return s == null || suited || p.isInvisible() || p.isSpectator() || !Saiyan.hasPower(p) || headgear(p) ? null : s.look;
+	}
+
+	/** Something worn over the head. The Green Lantern suit has no helmet, and a Spider-Man mask can be pulled off. */
+	private static boolean headgear(Player p) {
+		ItemStack head = p.getItemBySlot(EquipmentSlot.HEAD);
+		return !head.isEmpty() && !(head.getItem() instanceof GreenLanternArmorItem)
+				&& !(head.getItem() instanceof SpiderManArmorItem && SpiderMaskAnim.coverage(p) <= 0.001f);
+	}
+
+	/** From PlayerModelMixin, last thing in setupAnim: the skin's hat layer goes while the hair covers the head. */
+	public static void hideHat(Player p, PlayerModel<?> model, boolean coveredBySuit) {
+		suited = coveredBySuit;
+		if (shown(p) != null) {
+			model.hat.visible = false;
+		}
+	}
+
+	private static Mesh mesh(SaiyanLook look) {
+		return MESHES.computeIfAbsent(look, l -> {
+			try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(
+					SaiyanHairRenderer.class.getResourceAsStream("/assets/projecthero/saiyan_hair/" + model(l) + ".bin")))) {
+				int n = in.readInt();
+				Mesh m = new Mesh(new float[n * 12], new int[n], new byte[n], new byte[n]);
+				for (int i = 0; i < n; i++) {
+					for (int k = 0; k < 12; k++) {
+						// half pixels, y up and z forward -> model units, y down and z back
+						m.xyz[i * 12 + k] = in.readShort() / 32f * (k % 3 == 0 ? 1f : -1f);
+					}
+					m.rgb[i] = in.readInt();
+					m.part[i] = in.readByte();
+					int o = i * 12;
+					if (m.part[i] == 1 && m.xyz[o + 2] + m.xyz[o + 8] < 0f) {
+						m.part[i] = 2;
+					}
+					// corners run anticlockwise seen from outside: 0-2 = facing +x +y +z, 3-5 = -x -y -z
+					float ax = m.xyz[o + 3] - m.xyz[o], ay = m.xyz[o + 4] - m.xyz[o + 1], az = m.xyz[o + 5] - m.xyz[o + 2];
+					float bx = m.xyz[o + 6] - m.xyz[o], by = m.xyz[o + 7] - m.xyz[o + 1], bz = m.xyz[o + 8] - m.xyz[o + 2];
+					float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+					m.face[i] = (byte) (nx != 0f ? nx > 0f ? 0 : 3 : ny != 0f ? ny > 0f ? 1 : 4 : nz > 0f ? 2 : 5);
+				}
+				return m;
+			} catch (IOException | NullPointerException e) {
+				return NONE;
+			}
+		});
+	}
+
+	/** From SaiyanLayer. */
+	public static void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, PlayerModel<?> model, float partial, float age) {
+		SaiyanLook look = shown(p);
+		if (look == null || !model.head.visible) {
+			return;
+		}
+		int hurt = LivingEntityRenderer.getOverlayCoords(p, 0f);
+		ResourceLocation scalp = SaiyanScalp.patch(p.getSkin().texture());
+		if (scalp != null) {
+			VertexConsumer vc = buffers.getBuffer(RenderType.armorCutoutNoCull(scalp)); // pulled a touch to the viewer, over the skin itself
+			model.head.render(pose, vc, light, hurt);
+			if (p.isModelPartShown(PlayerModelPart.HAT)) {
+				model.hat.visible = true;
+				model.hat.render(pose, vc, light, hurt);
+				model.hat.visible = false;
+			}
+		}
+		State st = STATES.get(p.getUUID());
+		float k = 1f - Mth.lerp(partial, st.grownO, st.grown);
+		float grow = st.shrinking ? 1f - k : 1f - k * k * k + 0.5f * k * k * (1f - k); // quick out, a little past full length, then back
+		Mesh mesh = mesh(look);
+		boolean dark = look == SaiyanLook.SSJ4 || look == SaiyanLook.UI_SIGN;
+		int lit = dark ? light : LightTexture.pack(Math.max(LightTexture.block(light), 13), Math.max(LightTexture.sky(light), 13));
+		ModelPart head = model.head;
+		pose.pushPose();
+		head.translateAndRotate(pose);
+		pose.translate(0f, -0.4f, 0f);
+		pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(age * 0.053f) * 0.6f));
+		pose.translate(0f, 0.4f, 0f);
+		Matrix4f up = new Matrix4f(pose.last().pose());
+		// the hanging part turns back about the nape against the head's nod, lies along a bent back, and streams out behind with speed
+		double sx = p.getX() - p.xo, sz = p.getZ() - p.zo;
+		float speed = p.isPassenger() ? 0f : Math.min(1f, (float) Math.sqrt(sx * sx + sz * sz) * 1.6f);
+		float back = Math.max(0f, model.body.xRot) + (p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ElytraItem ? 0.3f : 0f);
+		if (p.getSwimAmount(partial) > 0f || p.isFallFlying()) {
+			speed = 0f; // lying flat, it already lies along the back
+		}
+		float nod = head.xRot;
+		// looking up carries the nape in under the neck, so it has to lean out further to clear the back
+		float turn = nod < 0f ? -nod * 1.25f : Math.max(-nod, -0.5f) * 0.8f;
+		Matrix4f hang = new Matrix4f(up).translate(0f, 0f, 0.25f).rotateX(turn + back + speed * 0.7f + 0.03f * Mth.sin(age * 0.08f)).translate(0f, 0f, -0.25f);
+		Matrix4f front = new Matrix4f(up).translate(0f, 0f, -0.25f).rotateX(-nod * (p.getSwimAmount(partial) > 0f ? 0.4f : 1f)).translate(0f, 0f, 0.25f);
+		Vector3f normal = pose.last().transformNormal(0f, -1f, 0f, new Vector3f());
+		Matrix4f[] parts = { up, hang, front };
+		// in the world the camera is the origin: from where it stands in each part's own space, the half of the faces looking away is skipped
+		boolean cull = SaiyanAuraRenderer.inWorld && grow == 1f;
+		float[] eye = new float[9];
+		for (int i = 0; cull && i < 3; i++) {
+			new Matrix4f(parts[i]).invert().transformPosition(0f, 0f, 0f, V);
+			eye[i * 3] = V.x;
+			eye[i * 3 + 1] = V.y;
+			eye[i * 3 + 2] = V.z;
+		}
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		float[] xyz = mesh.xyz;
+		for (int i = 0; i < mesh.rgb.length; i++) {
+			int part = mesh.part[i], o = i * 12;
+			if (cull) {
+				int f = mesh.face[i], axis = f % 3;
+				float off = eye[part * 3 + axis] - xyz[o + axis];
+				if (f < 3 ? off <= 0f : off >= 0f) {
+					continue;
+				}
+			}
+			Matrix4f m = parts[part];
+			int argb = 0xFF000000 | mesh.rgb[i];
+			for (int e = o + 12; o < e; o += 3) {
+				float x = xyz[o], y = xyz[o + 1], z = xyz[o + 2];
+				if (grow != 1f) {
+					float rx = Mth.clamp(x, -CAP, CAP), ry = Mth.clamp(y, -0.25f - CAP, 0f), rz = Mth.clamp(z, -CAP, CAP);
+					x = rx + (x - rx) * grow;
+					y = ry + (y - ry) * grow;
+					z = rz + (z - rz) * grow;
+				}
+				m.transformPosition(x, y, z, V);
+				// the shading is painted into the colours; one upward normal keeps the game's own lighting flat over it
+				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, hurt, lit, normal.x, normal.y, normal.z);
+			}
+		}
+		pose.popPose();
+	}
+
+	/** Half the close cap's width (blocks): half a pixel off the head. */
+	private static final float CAP = 4.5f / 16f;
+	private static final Vector3f V = new Vector3f();
+}
