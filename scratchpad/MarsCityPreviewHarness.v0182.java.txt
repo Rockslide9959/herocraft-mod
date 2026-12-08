@@ -1,0 +1,261 @@
+package com.projecthero.mod.space.mars.city;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/** Dev only, never committed under src: draws the three city styles to PNGs without a client and times them. */
+public class CityPreviewHarness implements FabricGameTest {
+	static final int R = 336, S = R * 2, H = 200, LOW = -256;
+	short[] vox;
+	byte[] light;
+	List<BlockState> pal;
+	List<AABB[]> boxes;
+	int[] col;
+	boolean[] full, glow, water;
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100000)
+	public void preview(GameTestHelper h) throws Exception {
+		String only = System.getenv().getOrDefault("CITY", "012");
+		String out = System.getenv("CITY_OUT");
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, 12345L);
+		for (int warm = 0; warm < 2; warm++) {
+			new CityPlan(t, 5000 * warm, 300, CityPlan.Style.BOWL, warm);
+		}
+		for (CityPlan.Style st : CityPlan.Style.values()) {
+			if (!only.contains("" + st.ordinal())) {
+				continue;
+			}
+			long a = System.nanoTime();
+			CityPlan p = new CityPlan(t, 0, 0, st, 77 + st.ordinal());
+			long b = System.nanoTime();
+			paint(p);
+			long c = System.nanoTime();
+			System.out.printf("CITY %s turn %d plan %.0f ms, people %d, walks %d, ways %s%n", st, p.turn, (b - a) / 1e6, p.people.size(), p.walks.size(), p.ways);
+			System.out.printf("CITY %s paint %.2f ms a chunk (worst %.1f), lights %d%n", st, total / 1e6 / n, worst / 1e6, lit);
+			stuck(p);
+			double g = p.radius(0, 1);
+			shot(p, out + "/" + st + "_gate.png", 0, p.gateY + 9, g + 14, 0, p.gateY - 20, 0, 75);
+			shot(p, out + "/" + st + "_corner.png", 150, -120, 150, -40, -220, -40, 80);
+			shot(p, out + "/" + st + "_street.png", 2, p.top(p.wx(2, 150), p.wz(2, 150)) + 3, 150, 0, p.top(p.wx(0, 100), p.wz(0, 100)) + 14, 60, 80);
+			shot(p, out + "/" + st + "_back.png", -60, -185, -120, 0, -190, 230, 75);
+			shot(p, out + "/" + st + "_low.png", -118, p.top(p.wx(-118, -118), p.wz(-118, -118)) + 16, -118, -60, -205, -20, 85);
+			map(p, out + "/" + st + "_map.png");
+		}
+		h.succeed();
+	}
+
+	long total, worst;
+	int n, lit;
+
+	void paint(CityPlan p) {
+		vox = new short[S * S * H];
+		light = new byte[S * S * H];
+		pal = new ArrayList<>();
+		pal.add(null);
+		Map<BlockState, Short> ids = new IdentityHashMap<>();
+		total = worst = n = lit = 0;
+		int[] queue = new int[1 << 26];
+		int tail = 0;
+		for (int cx = -R >> 4; cx < R >> 4; cx++) {
+			for (int cz = -R >> 4; cz < R >> 4; cz++) {
+				long a = System.nanoTime();
+				Canvas c = CityPainter.paint(p, cx, cz);
+				long d = System.nanoTime() - a;
+				if (c == null) {
+					continue;
+				}
+				total += d;
+				worst = Math.max(worst, d);
+				n++;
+				for (int y = 0; y < H; y++) {
+					for (int i = 0; i < 256; i++) {
+						BlockState s = c.b[y << 8 | i];
+						if (s != null) {
+							Short id = ids.get(s);
+							if (id == null) {
+								ids.put(s, id = (short) pal.size());
+								pal.add(s);
+							}
+							int at = at(c.x0 + (i & 15), y, c.z0 + (i >> 4));
+							vox[at] = id;
+							if (s.getLightEmission() > 0) {
+								light[at] = (byte) s.getLightEmission();
+								queue[tail++] = at;
+								lit++;
+							}
+						}
+					}
+				}
+			}
+		}
+		col = new int[pal.size()];
+		full = new boolean[col.length];
+		glow = new boolean[col.length];
+		water = new boolean[col.length];
+		boxes = new ArrayList<>();
+		boolean[] block = new boolean[col.length];
+		block[0] = full[0] = true;
+		col[0] = 0x8a4a30;
+		boxes.add(null);
+		for (int i = 1; i < col.length; i++) {
+			BlockState s = pal.get(i);
+			col[i] = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+			full[i] = !s.isAir() && s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || !s.getFluidState().isEmpty();
+			block[i] = s.canOcclude() && full[i];
+			glow[i] = s.getLightEmission() > 0;
+			boxes.add(s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs().toArray(AABB[]::new));
+		}
+		int[] step = { 1, -1, S, -S, S * S, -S * S };
+		for (int head = 0; head < tail; head++) {
+			int at = queue[head & queue.length - 1], l = light[at] - 1;
+			if (l <= 0) {
+				continue;
+			}
+			for (int d : step) {
+				int q = at + d;
+				if (q >= 0 && q < vox.length && !block[vox[q]] && light[q] < l && tail < queue.length) {
+					light[q] = (byte) l;
+					queue[tail++] = q;
+				}
+			}
+		}
+	}
+
+	static int at(int x, int y, int z) {
+		return (y * S + z + R) * S + x + R;
+	}
+
+	/** Residents whose spot is inside a block, or has no floor. */
+	void stuck(CityPlan p) {
+		Map<String, Integer> bad = new java.util.TreeMap<>();
+		int total = 0;
+		for (CityFolk.Resident r : p.people) {
+			for (CityFolk.Place q : new CityFolk.Place[] { r.main(), r.bed() }) {
+				if (q == null) {
+					continue;
+				}
+				BlockPos b = q.pos();
+				total++;
+				BlockState feet = pal.get(vox[at(b.getX(), b.getY() - LOW, b.getZ())]), head = pal.get(vox[at(b.getX(), b.getY() + 1 - LOW, b.getZ())]),
+						under = pal.get(vox[at(b.getX(), b.getY() - 1 - LOW, b.getZ())]);
+				String why = feet == null || head == null ? "in rock" : head.blocksMotion() ? "head in " + head.getBlock().getDescriptionId()
+						: feet.blocksMotion() && q.use() != CityFolk.Use.SIT && q.use() != CityFolk.Use.BED ? "feet in " + feet.getBlock().getDescriptionId()
+						: under != null && !under.blocksMotion() ? "over " + under.getBlock().getDescriptionId() : null;
+				if (why != null) {
+					bad.merge(r.job() + " " + q.use() + " " + why, 1, Integer::sum);
+				}
+			}
+		}
+		System.out.println("CITY stuck of " + total + ": " + bad);
+	}
+
+	void map(CityPlan p, String file) throws Exception {
+		BufferedImage img = new BufferedImage(S, S, BufferedImage.TYPE_INT_RGB);
+		for (int x = -R; x < R; x++) {
+			for (int z = -R; z < R; z++) {
+				int wx = p.wx(x, z), wz = p.wz(x, z), y = Math.min(p.index(wx, wz) >= 0 && p.kind(wx, wz) != 0 ? Math.min(p.roof[p.index(wx, wz)] - 1, -170) - LOW : 75, H - 1);
+				if (wx < -R || wx >= R || wz < -R || wz >= R) {
+					continue;
+				}
+				while (y > 0 && vox[at(wx, y, wz)] != 0 && pal.get(vox[at(wx, y, wz)]).isAir()) {
+					y--;
+				}
+				int v = vox[at(wx, y, wz)];
+				double k = v == 0 ? 0.3 : 0.55 + 0.45 * Math.min(1, y / 90.0);
+				img.setRGB(x + R, z + R, rgb(col[v], k, 0, 0));
+			}
+		}
+		javax.imageio.ImageIO.write(img, "png", new File(file));
+	}
+
+	static int rgb(int c, double k, double fog, double g) {
+		double r = (c >> 16 & 255) * k + g, gr = (c >> 8 & 255) * k + g * 0.6, b = (c & 255) * k + g * 0.3;
+		r += (88 - r) * fog;
+		gr += (34 - gr) * fog;
+		b += (22 - b) * fog;
+		return (int) Math.min(255, r) << 16 | (int) Math.min(255, gr) << 8 | (int) Math.min(255, b);
+	}
+
+	/** Camera and target in the plan's (u, y, v). */
+	void shot(CityPlan p, String file, double eu, double ey, double ev, double tu, double ty, double tv, double fov) throws Exception {
+		int w = 1280, h = 720;
+		double ex = p.wx((int) eu, (int) ev) + 0.5, ez = p.wz((int) eu, (int) ev) + 0.5, dx = p.wx((int) tu, (int) tv) + 0.5 - ex, dz = p.wz((int) tu, (int) tv) + 0.5 - ez, dy = ty - ey;
+		double l = Math.sqrt(dx * dx + dy * dy + dz * dz), fx = dx / l, fy = dy / l, fz = dz / l, q = Math.hypot(fx, fz), rx = -fz / q, rz = fx / q;
+		double ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy, k = Math.tan(Math.toRadians(fov / 2));
+		BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+		IntStream.range(0, h).parallel().forEach(j -> {
+			for (int i = 0; i < w; i++) {
+				double a = (i + 0.5 - w / 2.0) / (h / 2.0) * k, b = (h / 2.0 - j - 0.5) / (h / 2.0) * k;
+				img.setRGB(i, j, ray(ex, ey - LOW, ez, fx + a * rx + b * ux, fy + b * uy, fz + a * rz + b * uz));
+			}
+		});
+		javax.imageio.ImageIO.write(img, "png", new File(file));
+	}
+
+	int ray(double x, double y, double z, double dx, double dy, double dz) {
+		double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		dx /= l;
+		dy /= l;
+		dz /= l;
+		int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z), sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+		double tx = ((dx > 0 ? ix + 1 : ix) - x) / dx, ty = ((dy > 0 ? iy + 1 : iy) - y) / dy, tz = ((dz > 0 ? iz + 1 : iz) - z) / dz, t = 0;
+		int side = 1;
+		byte lightIn = 8;
+		for (int n = 0; n < 1600; n++) {
+			if (ix < -R || iz < -R || iy < 0 || ix >= R || iz >= R || iy >= H) {
+				return 0x200a08;
+			}
+			int at = at(ix, iy, iz), v = vox[at];
+			if (full[v] || boxes.get(v).length > 0 && hit(boxes.get(v), x - ix, y - iy, z - iz, dx, dy, dz)) {
+				int li = full[v] ? lightIn : light[at];
+				double shade = side == 1 ? dy < 0 ? 1 : 0.5 : side == 0 ? 0.6 : 0.8, hash = ((ix * 73856093 ^ iy * 19349663 ^ iz * 83492791) >>> 5 & 15) / 120.0;
+				double fog = 1 - Math.exp(-t / 520);
+				return glow[v] ? rgb(col[v], 1, fog * 0.5, 50) : rgb(col[v], shade * (0.34 + 0.8 * Math.pow(li / 15.0, 1.3)) * (0.94 + hash), fog, li * 1.2);
+			}
+			lightIn = light[at];
+			if (tx < ty && tx < tz) {
+				t = tx;
+				ix += sx;
+				tx += sx / dx;
+				side = 0;
+			} else if (ty < tz) {
+				t = ty;
+				iy += sy;
+				ty += sy / dy;
+				side = 1;
+			} else {
+				t = tz;
+				iz += sz;
+				tz += sz / dz;
+				side = 2;
+			}
+		}
+		return 0x200a08;
+	}
+
+	static boolean hit(AABB[] bs, double x, double y, double z, double dx, double dy, double dz) {
+		for (AABB b : bs) {
+			double a = Math.max(Math.max(Math.min((b.minX - x) / dx, (b.maxX - x) / dx), Math.min((b.minY - y) / dy, (b.maxY - y) / dy)), Math.min((b.minZ - z) / dz, (b.maxZ - z) / dz));
+			double c = Math.min(Math.min(Math.max((b.minX - x) / dx, (b.maxX - x) / dx), Math.max((b.minY - y) / dy, (b.maxY - y) / dy)), Math.max((b.minZ - z) / dz, (b.maxZ - z) / dz));
+			if (c >= a && c > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+}

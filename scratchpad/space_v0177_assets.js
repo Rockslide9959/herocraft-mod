@@ -326,7 +326,7 @@ const dimType = (o) => Object.assign({ ultrawarm: false, natural: false, piglin_
   has_ceiling: false, coordinate_scale: 1, infiniburn: '#minecraft:infiniburn_overworld', monster_spawn_light_level: 0, monster_spawn_block_light_limit: 0 }, o);
 json(path.join(D, 'dimension_type', 'space.json'), dimType({ has_skylight: false, ambient_light: 0.6, min_y: 0, height: 1024, logical_height: 1024, effects: `${NS}:space` }));
 json(path.join(D, 'dimension_type', 'moon.json'), dimType({ has_skylight: true, ambient_light: 0.08, min_y: -64, height: 384, logical_height: 384, effects: `${NS}:moon` }));
-json(path.join(D, 'dimension_type', 'mars.json'), dimType({ has_skylight: true, ambient_light: 0.05, min_y: -64, height: 384, logical_height: 384, effects: `${NS}:mars` }));
+json(path.join(D, 'dimension_type', 'mars.json'), dimType({ has_skylight: true, ambient_light: 0.05, min_y: -256, height: 576, logical_height: 576, effects: `${NS}:mars` }));
 json(path.join(D, 'dimension_type', 'icy_moon.json'), dimType({ has_skylight: true, ambient_light: 0.1, min_y: -64, height: 384, logical_height: 384, effects: `${NS}:icy_moon` }));
 json(path.join(D, 'dimension', 'space.json'), { type: `${NS}:space`, generator: { type: `${NS}:space`, biome_source: { type: 'minecraft:fixed', biome: `${NS}:space` } } });
 // phase 2: the planets use projecthero:planet biome sources (variant -> biome); scratchpad/space_phase2_v0177_assets.js writes them

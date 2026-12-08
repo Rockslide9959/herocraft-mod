@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "g#g",
+    "#g#"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:ares_bricks"
+    },
+    "g": {
+      "item": "minecraft:orange_stained_glass"
+    }
+  },
+  "result": {
+    "id": "projecthero:ember_window",
+    "count": 4
+  }
+}

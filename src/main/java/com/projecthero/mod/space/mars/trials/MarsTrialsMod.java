@@ -4,6 +4,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.mars.api.MarsTrials;
 import com.projecthero.mod.space.mars.api.MarsUnderground;
 import com.projecthero.mod.space.mars.api.TrialMatches;
+import com.projecthero.mod.space.mars.city.MarsCities;
 import com.projecthero.mod.space.mars.trials.place.MarsTrialsBlocks;
 import com.projecthero.mod.space.mars.trials.place.TrialsChunkGenerator;
 import com.projecthero.mod.space.mars.trials.place.TrialsPlan;
@@ -16,7 +17,10 @@ import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 import net.minecraft.core.Registry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -31,8 +35,11 @@ public final class MarsTrialsMod {
 	 */
 	public static final boolean KIDNAPPING = false;
 	public static final String RULE_NAME = "projectheroMarsKidnapping";
-	/** Caves this deep belong to the Martians (the planet's own caves end at Y -64); the drums start a little higher. */
-	private static final int DEEP = 0, DRUMS = 12;
+	/**
+	 * Big caverns this deep (not the tunnels miners dig) belong to the Martians (the planet's own caves end at Y -64); the drums start a little higher. The cities' wells
+	 * and halls go deeper, but there you may walk up to the Great Seal first.
+	 */
+	private static final int DEEP = -40, DRUMS = -28;
 
 	private static GameRules.Key<GameRules.BooleanValue> rule;
 
@@ -48,7 +55,7 @@ public final class MarsTrialsMod {
 		TrialsStaff.initialize();
 		TrialsCommand.initialize();
 		MarsTrials.backend(new Trials.Backend());
-		MarsUnderground.register("deep_caverns", (level, pos) -> pos.getY() < DEEP, (level, pos) -> pos.getY() < DRUMS);
+		MarsUnderground.register("deep_caverns", (level, pos) -> cavern(level, pos, DEEP), (level, pos) -> cavern(level, pos, DRUMS));
 		SpaceOxygen.registerCabin(Trials::hasAir);
 		ServerTickEvents.END_SERVER_TICK.register(Trials::tick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Trials.joined(handler.player));
@@ -65,6 +72,22 @@ public final class MarsTrialsMod {
 		});
 	}
 
+	/** Below {@code top}, with a high roof and room on two sides: a cavern, not a mine. */
+	private static boolean cavern(ServerLevel level, BlockPos pos, int top) {
+		if (pos.getY() >= top || !open(level, pos.above(5)) || MarsCities.approach(level, pos)) {
+			return false;
+		}
+		int sides = 0;
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			sides += open(level, pos.above(2).relative(d, 4)) ? 1 : 0;
+		}
+		return sides >= 2;
+	}
+
+	private static boolean open(ServerLevel level, BlockPos pos) {
+		return level.isLoaded(pos) && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+	}
+
 	private static void hit(LivingEntity e, float amount, boolean killed) {
 		if (e.level().dimension() == TrialsPlan.TRIALS && !(e instanceof ServerPlayer) && e.level().getServer() != null) {
 			TrialTeam t = Trials.teamInSlot(e.level().getServer(), TrialsPlan.slotOf(e.getX()));
@@ -75,7 +98,7 @@ public final class MarsTrialsMod {
 	}
 
 	/** Do the Martians take people on this server? */
-	static boolean kidnapping(MinecraftServer server) {
+	public static boolean kidnapping(MinecraftServer server) {
 		return KIDNAPPING && server.getGameRules().getBoolean(rule) && TrialMatches.complete() && server.getWorldData().getDifficulty() != Difficulty.PEACEFUL;
 	}
 

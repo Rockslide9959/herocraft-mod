@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "projecthero:ares_bricks"
+    }
+  },
+  "result": {
+    "id": "projecthero:ares_brick_stairs",
+    "count": 4
+  }
+}

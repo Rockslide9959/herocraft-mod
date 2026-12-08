@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "projecthero:block/ares_bricks",
+    "top": "projecthero:block/ares_bricks",
+    "side": "projecthero:block/ares_bricks"
+  }
+}
