@@ -3919,7 +3919,9 @@
     "subtitle": "subtitles.projecthero.stand.clock_tick",
     "sounds": [
       {
-        "name": "projecthero:stand/star_platinum/clock_tick"
+        "name": "minecraft:random/click",
+        "volume": 0.872,
+        "pitch": 1.3
       }
     ]
   },
@@ -4122,7 +4124,9 @@
     "subtitle": "subtitles.projecthero.stand.clock_tick",
     "sounds": [
       {
-        "name": "projecthero:stand/star_platinum/clock_tick"
+        "name": "minecraft:random/click",
+        "volume": 0.872,
+        "pitch": 1.3
       }
     ]
   },
@@ -4216,7 +4220,19 @@
     "subtitle": "subtitles.projecthero.stand.tusk.hole",
     "sounds": [
       {
-        "name": "projecthero:stand/tusk/hole"
+        "name": "minecraft:block/grindstone/grindstone1",
+        "volume": 0.632,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:block/grindstone/grindstone2",
+        "volume": 0.632,
+        "pitch": 2
+      },
+      {
+        "name": "minecraft:block/grindstone/grindstone3",
+        "volume": 0.632,
+        "pitch": 2
       }
     ]
   },
@@ -4224,7 +4240,14 @@
     "subtitle": "subtitles.projecthero.stand.tusk.wormhole",
     "sounds": [
       {
-        "name": "projecthero:stand/tusk/wormhole"
+        "name": "minecraft:mob/endermen/portal",
+        "volume": 0.669,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/endermen/portal2",
+        "volume": 0.669,
+        "pitch": 1.2
       }
     ]
   },
@@ -5892,15 +5915,46 @@
   },
   "stand.tusk.hop": {
     "sounds": [
-      "projecthero:stand/tusk/hop_1",
-      "projecthero:stand/tusk/hop_2"
+      {
+        "name": "minecraft:step/cloth1",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:step/cloth2",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:step/cloth3",
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:step/cloth4",
+        "pitch": 1.2
+      }
     ]
   },
   "stand.tusk.bounce": {
     "sounds": [
-      "projecthero:stand/tusk/bounce_1",
-      "projecthero:stand/tusk/bounce_2",
-      "projecthero:stand/tusk/bounce_3"
+      {
+        "name": "minecraft:mob/slime/small1",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/slime/small2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/slime/small3",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/slime/small4",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/slime/small5",
+        "pitch": 1.4
+      }
     ]
   },
   "stand.tusk.ora_barrage": {
@@ -8318,6 +8372,24 @@
         "name": "minecraft:mob/ghast/fireball4",
         "volume": 0.537,
         "pitch": 1.4
+      }
+    ]
+  },
+  "stand.star_platinum.clock_tick.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/wood_click",
+        "volume": 0.698,
+        "pitch": 1.14
+      }
+    ]
+  },
+  "stand.the_world.clock_tick.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/wood_click",
+        "volume": 0.698,
+        "pitch": 1.14
       }
     ]
   }

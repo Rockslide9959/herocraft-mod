@@ -210,5 +210,11 @@
   },
   "quirk_hellflame_whip": {
     "quirk_hellflame_whip.layer1": 0
+  },
+  "stand.star_platinum.clock_tick": {
+    "stand.star_platinum.clock_tick.layer1": 0
+  },
+  "stand.the_world.clock_tick": {
+    "stand.the_world.clock_tick.layer1": 0
   }
 }
