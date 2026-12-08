@@ -1466,6 +1466,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				&& com.projecthero.mod.wolverine.Wolverine.hasPower(client.player)) {
 			// v0.18.2 (user): Wolverine -- tap N sniffs, hold N focuses, Shift+N tracks a scent
 			com.projecthero.mod.client.wolverine.WolverineNKey.pressed();
+		} else if (down && !maxSteelTransformWasDown && client.screen == null && !Screen.hasShiftDown()
+				&& com.projecthero.mod.client.saiyan.SaiyanClient.ownsN(client.player) && !mutationSelected(client)) {
+			// v0.18.2 (user): a Saiyan -- N shows or hides the Saiyan hair
+			com.projecthero.mod.client.saiyan.SaiyanClient.pressN();
 		} else if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown()
 				&& com.projecthero.mod.shazam.ShazamSize.ownsN(client.player)
 				&& !(com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player) && com.projecthero.mod.symbiote.Symbiote.isActive(client.player))) {

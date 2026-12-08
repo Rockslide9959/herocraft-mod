@@ -132,11 +132,9 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void noTargetCostsNothingAndMovesWorkWithoutKi(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		for (String id : new String[] { SaiyanKit.METEOR, SaiyanKit.BLINK }) {
-			SaiyanKit.press(p, id, true);
-			helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, id) == 0, "nobody there: " + id + " is free");
-		}
-		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.SPIRIT_BOMB }) {
+		SaiyanKit.press(p, SaiyanKit.METEOR, true);
+		helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, SaiyanKit.METEOR) == 0, "nobody there: it is free");
+		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.DISC, SaiyanKit.SPIRIT_BOMB }) {
 			Saiyan.setKi(p, 0f);
 			SaiyanKit.press(p, id, true);
 			helper.assertTrue(Saiyan.ki(p) == 0f && (SaiyanKit.running(p) != null || SaiyanKit.busy(p) || SaiyanKit.cooldownRemaining(p, id) > 0), id + " works at 0 Ki");

@@ -24,7 +24,7 @@ public abstract class IronManSpaceBoostFovMixin {
 					* com.projecthero.mod.client.ironman.IronManMk4HydroClient.fovFactor() // v0.17.7 round 2: the Mk IV Hydro Boost
 					* com.projecthero.mod.client.ironman.IronManMk6Client.fovFactor() // v0.17.7 (user): the Mk VI Flight Boost
 					* com.projecthero.mod.client.ironman.IronManSprintBoostClient.fovFactor() // v0.17.7 (user): the per-suit sprint boost
-					* com.projecthero.mod.client.cyborg.CyborgBoostClient.fovFactor(); // v0.17.7 (user): Cyborg's Flight Boost
+					* com.projecthero.mod.client.cyborg.CyborgBoostClient.fovFactor() * com.projecthero.mod.client.saiyan.SaiyanClient.fovFactor(); // v0.17.7 (user): Cyborg's Flight Boost
 			if (k != 1.0f) {
 				cir.setReturnValue(cir.getReturnValueF() * k);
 			}
