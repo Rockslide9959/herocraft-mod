@@ -82,6 +82,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.darkseid.DarkseidConfig.load();
 		com.projecthero.mod.spider.SpiderManConfig.load(); // v0.16.1: the Spider-Man revamp (web structures, the 18 moves)
 		ModAttachments.initialize();
+		com.projecthero.mod.flight.FlightBoost.initialize(); // v0.18.2: the one flight boost (double press of the sprint key)
 		ModItems.initialize();
 		com.projecthero.mod.saiyan.SaiyanSounds.initialize(); // v0.17.3: the Saiyan power's synthesised sounds
 		IronManItems.initialize();
@@ -182,6 +183,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.vision.VisionMod.initialize(); // v0.17.3: Vision -- the Synthezoid Cradle, damage, flight payload
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.initialize(); // v0.18.2: Adam Warlock -- the Birthing Pod, damage + cocoon death save, flight payload
 		com.projecthero.mod.arthur.ArthurMod.initialize(); // v0.18.2: Arthur Pendragon -- Excalibur, the Sword in the Stone, damage
+		com.projecthero.mod.mutant.MutantMod.initialize(); // v0.18.2: the Mutants -- the X-Gene and its awakening scene
 		com.projecthero.mod.worthy.WorthyMod.initialize(); // v0.17.7: Thor x Super Soldier -- lending Mjolnir / Stormbreaker, the lent-weapon kits
 		com.projecthero.mod.sentry.SentryMod.initialize(); // v0.17.5: Sentry & the Void -- serum, vat, void matter, gamerule, payloads
 		com.projecthero.mod.beamclash.BeamClash.initialize(); // v0.17.3

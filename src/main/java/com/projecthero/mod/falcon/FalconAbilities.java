@@ -60,7 +60,6 @@ public final class FalconAbilities {
 	public static final String TALON = "talon_drop";
 	/** Not a key: the flight itself and the jet burn (X held), for the guide. */
 	public static final String FLIGHT = "flight";
-	public static final String JETS = "jet_burn";
 
 	private static final class Guns {
 		final long start;

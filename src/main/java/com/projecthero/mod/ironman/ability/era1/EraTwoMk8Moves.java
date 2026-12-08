@@ -96,15 +96,9 @@ public final class EraTwoMk8Moves {
 	public static final String SUIT = "mark_vii";
 
 	// ------------------------------------------------------------------ passives
-	/** Flight: 25 b/s, 45 sprinting (IronManSuits); Escape Velocity (double-tap sprint while sprint-flying) 75. */
-	public static final double FLIGHT_CRUISE_BPS = 30.0; // v0.17.7 (user) flight table: the fastest suit, 30 / 60 / 120
-	public static final double FLIGHT_SPRINT_BPS = 60.0;
-	public static final double ESCAPE_VELOCITY_BPS = 120.0;
 	/** Above this height every flight speed is x{@link #HIGH_ALTITUDE_MULTIPLIER}. */
 	public static final double HIGH_ALTITUDE_Y = 200.0;
 	public static final double HIGH_ALTITUDE_MULTIPLIER = 1.2;
-	/** Escape Velocity drains this a second instead of the sprint-flight drain. */
-	public static final float ESCAPE_DRAIN_PER_SECOND = 10f;
 	/** Solar Cells: reactor regen x this in sunlight (sky visible, daytime, not raining); x {@link #SOLAR_NIGHT_MULTIPLIER} at night. */
 	public static final float SOLAR_DAY_MULTIPLIER = 2f;
 	public static final float SOLAR_NIGHT_MULTIPLIER = 0.5f;
@@ -418,8 +412,6 @@ public final class EraTwoMk8Moves {
 
 	static void init() {
 		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
-		// Escape Velocity is the shared per-suit sprint boost (double-tap sprint while sprint-flying): 75 b/s
-		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, ESCAPE_VELOCITY_BPS);
 		EraOneMk3Moves.tap(FLARE_ID, (p, suit, m) -> solarFlare(p));
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> thrusterDash(p));
 		EraOneMk3Moves.tap(DIVE_ID, (p, suit, m) -> meteorDive(p));
@@ -557,13 +549,9 @@ public final class EraTwoMk8Moves {
 
 	/** Either side: is Escape Velocity (the shared sprint boost on the Mk VIII) running? */
 	public static boolean escaping(Player p) {
-		return wearing(p) && com.projecthero.mod.ironman.IronManSprintBoost.boosting(p);
+		return wearing(p) && com.projecthero.mod.flight.FlightBoost.on(p);
 	}
 
-	/** Flight drain a second: Escape Velocity burns {@link #ESCAPE_DRAIN_PER_SECOND}, else the base rate. */
-	public static float flightDrainPerSecond(ServerPlayer p, float base) {
-		return com.projecthero.mod.ironman.IronManSprintBoost.on(TonyStark.state(p), SUIT) && p.isSprinting() ? ESCAPE_DRAIN_PER_SECOND : base;
-	}
 
 	/**
 	 * Sealed Life Support: hits the sealed suit stops outright (no drowning, suffocation, freezing, wither -- poison never lands at all,

@@ -115,7 +115,7 @@ public final class Cyborg {
 	/** v0.17.7 (user): the Flight Boost is on and he is still sprint-flying. Client-safe. */
 	public static boolean boosting(Player player) {
 		CyborgState s = peek(player);
-		return s != null && s.hasPower && s.hovering && s.kit.boost && player.isSprinting();
+		return s != null && s.hasPower && s.hovering && com.projecthero.mod.flight.FlightBoost.on(player);
 	}
 
 	/** v0.17.7 revamp: he never eats (no drain, no food healing). Client-safe. */

@@ -86,13 +86,10 @@ public final class EraTwoMk9Moves {
 	public static final String SUIT = "mark_9";
 
 	// ------------------------------------------------------------------ flight / passives
-	public static final double FLIGHT_CRUISE_BPS = 15.0; // v0.17.7 (user) flight table: 15 / 35 / 55 (IronManSuits)
-	public static final double FLIGHT_SPRINT_BPS = 35.0;
-	public static final double BOOST_BPS = 55.0;
 	public static final float MELEE = 7f;
-	/** Lava Diving: swim through lava at the suit's own cruise / sprint flight speed. */
-	public static final double LAVA_SWIM_CRUISE_BPT = FLIGHT_CRUISE_BPS / 20.0;
-	public static final double LAVA_SWIM_SPRINT_BPT = FLIGHT_SPRINT_BPS / 20.0;
+	/** Lava Diving: 15 b/s through lava, 35 sprinting. */
+	public static final double LAVA_SWIM_CRUISE_BPT = 15.0 / 20.0;
+	public static final double LAVA_SWIM_SPRINT_BPT = 35.0 / 20.0;
 	/** Heat Shield: fireballs within this many blocks heading at you bounce back. */
 	public static final double HEAT_SHIELD_RADIUS = 3.0;
 	/** A deflected fireball flies back this much faster than it came. */
@@ -321,7 +318,6 @@ public final class EraTwoMk9Moves {
 
 	static void init() {
 		// v0.17.7 (user) the unified kit: this suit's R, Z and V moves are IronManArmoury's now (ArmourySpec); the old ones are gone
-		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, BOOST_BPS);
 		IronManEraOne.register(FIST_ID, guarded((p, suit, m) -> magmaFist(p)));
 		IronManEraOne.register(NOVA_ID, guarded((p, suit, m) -> hellfireNova(p)));
 		IronManEraOne.register(BURNER_ID, guarded((p, suit, m) -> afterburner(p)));

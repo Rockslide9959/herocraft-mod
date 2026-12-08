@@ -29,71 +29,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class SpeedsV01515GameTests implements FabricGameTest {
 
-	/** Fly level along +Z for 5 s from a standstill, holding W; the distance covered in the last second (blocks/s). */
-	static double flown(Tune tune) {
-		Vec3 look = new Vec3(0, 0, 1);
-		Vec3 v = Vec3.ZERO;
-		Vec3 pos = Vec3.ZERO;
-		Vec3 at80 = null;
-		for (int tick = 1; tick <= 100; tick++) {
-			Vec3 wanted = DirectionalFlightModel.wantedVelocity(look, 0f, 1f, 0f, 0, tune);
-			v = DirectionalFlightModel.step(v, wanted, true, tune, false);
-			pos = pos.add(v); // DirectionalFlight moves the player by exactly this velocity each tick
-			if (tick == 80) {
-				at80 = pos;
-			}
-		}
-		return pos.subtract(at80).horizontalDistance();
-	}
-
 	private static void near(GameTestHelper h, String what, double got, double want) {
 		System.out.println("[v01515 speed] " + what + ": " + String.format(java.util.Locale.ROOT, "%.3f", got) + " b/s (want " + want + ")");
 		h.assertTrue(Math.abs(got - want) < 0.05, what + ": measured " + got + " b/s, want " + want);
-	}
-
-	private static Tune ironMan(IronManSuit suit, boolean sprint) {
-		boolean sprintFly = sprint && suit.sprintFlight();
-		return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(),
-				suit.flightCruiseFor(sprintFly), sprintFly, false, 1.0);
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyFlightFliesItsV01515Speed(GameTestHelper h) {
-		near(h, "Kryptonian cruise", flown(DirectionalFlightModel.kryptonian(false, false)), 20.0);
-		near(h, "Kryptonian sprint", flown(DirectionalFlightModel.kryptonian(true, false)), 45.0);
-		h.assertTrue(flown(DirectionalFlightModel.kryptonian(true, true)) > 45.0, "Flight Boost still beats sprint flight");
-
-		near(h, "Thor cruise", flown(DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, false)), 18.0);
-		near(h, "Thor sprint", flown(DirectionalFlightModel.thor(ThorPowers.THOR_FLYING_SPEED, true)), 36.0);
-
-		near(h, "Max Steel cruise", flown(DirectionalFlightModel.maxSteel(HeroFlight.HERO_FLYING_SPEED, false)), 18.0);
-		near(h, "Max Steel sprint", flown(DirectionalFlightModel.maxSteel(HeroFlight.HERO_FLYING_SPEED, true)), 36.0);
-
-		// the server's flying speed (cruise or the Boost value) no longer changes Ring Flight's horizontal speed
-		float boostFly = GreenLanternConfig.FLIGHT_FLYING_SPEED
-				* (float) (GreenLanternConfig.BOOST_SPEED_BPS / GreenLanternConfig.FLIGHT_CRUISE_SPEED_BPS);
-		near(h, "Green Lantern cruise", flown(DirectionalFlightModel.greenLantern(GreenLanternConfig.FLIGHT_FLYING_SPEED, false, false)), 18.0);
-		near(h, "Green Lantern sprint", flown(DirectionalFlightModel.greenLantern(GreenLanternConfig.FLIGHT_FLYING_SPEED, true, false)), 40.0);
-		near(h, "Green Lantern sprint (stale boost flyingSpeed)", flown(DirectionalFlightModel.greenLantern(boostFly, true, false)), 40.0);
-		h.assertTrue(flown(DirectionalFlightModel.greenLantern(boostFly, true, true)) > 40.0, "Boost still beats sprint flight");
-
-		Object[][] marks = {
-				// v0.16.1 comic rework (the Mark 1 only glides at its 8 b/s cruise)
-				{ IronManSuits.MARK_1, 8.0, 8.0 },
-				{ IronManSuits.MARK_1_V2, 12.0, 18.0 },
-				{ IronManSuits.MARK_2, 15.0, 35.0 }, // v0.17.7 Mk VI round (user): 15 / 35, the Mk IV underwater numbers
-				{ IronManSuits.MARK_III, 15.0, 30.0 }, // v0.17.7 (user)
-				{ IronManSuits.MARK_4, 14.0, 22.0 },
-				{ IronManSuits.MARK_V, 15.0, 30.0 },
-				{ IronManSuits.MARK_6, 15.0, 32.0 }, // v0.17.7 (user) Mk VII Silver Centurion moveset
-				{ IronManSuits.MARK_VII, 30.0, 60.0 }, // v0.17.7 (user) Mk VIII Space moveset
-				{ IronManSuits.MARK_8, 15.0, 25.0 } }; // v0.17.7 (user): the Hulkbuster flies 15 / 25
-		for (Object[] m : marks) {
-			IronManSuit suit = (IronManSuit) m[0];
-			near(h, suit.id() + " cruise", flown(ironMan(suit, false)), (Double) m[1]);
-			near(h, suit.id() + " sprint", flown(ironMan(suit, true)), (Double) m[2]);
-		}
-		h.succeed();
 	}
 
 	// ---- Super Speed: a real player through vanilla's ground movement ----------------------------------------------

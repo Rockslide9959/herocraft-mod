@@ -32,14 +32,8 @@ public final class WorthyFlight {
 	}
 
 	/** The directional-flight tune for {@code player} (client): the lent weapon's speed, the Flight Boost. */
-	public static DirectionalFlightModel.Tune tune(Player player, float flyingSpeed, boolean sprint) {
-		boolean axe = WorthyLending.lentWeapon(player) == ThorWeapon.STORMBREAKER;
-		double bps = sprint ? (axe ? WorthyConfig.FLIGHT_SPRINT_BPS_STORMBREAKER : WorthyConfig.FLIGHT_SPRINT_BPS_MJOLNIR)
-				: (axe ? WorthyConfig.FLIGHT_CRUISE_BPS_STORMBREAKER : WorthyConfig.FLIGHT_CRUISE_BPS_MJOLNIR);
-		if (WorthyState.of(player).boostUntil > player.level().getGameTime()) {
-			bps *= WorthyConfig.FLIGHT_BOOST_MULT;
-		}
-		return DirectionalFlightModel.fixedCruise(DirectionalFlightModel.vanilla(flyingSpeed, sprint), bps / 20.0);
+	public static double burst(Player player) {
+		return WorthyState.of(player).boostUntil > player.level().getGameTime() ? WorthyConfig.FLIGHT_BOOST_MULT : 1.0;
 	}
 
 	/** The double-tap (server re-checks): lands if flying, else takes off with a lent weapon in hand. Public for the tests. */

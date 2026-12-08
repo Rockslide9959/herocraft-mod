@@ -58,7 +58,7 @@ always the plain gold (green near kryptonite).
 | Shift+G | Ground Pound (id `ground_slam`) | grounded: slam now (75%); airborne: dive at 2.6 b/t, slam on landing (75% -> 100% after 20 ticks of dive). 30 dmg in 7 blocks, lift 1.0; 2.5-block crater (30 blocks max) | 10 | 8 s |
 | Z | Freeze Breath (hold) | 12-block 60-deg cone, 5 dmg every 5 ticks, frozen + Slowness IV 6 s; source water -> frosted ice, fire out; max 6 s; `breathing` flag drives the pose | 1/s | 4 s after release |
 | Shift+Z | SOLAR FLARE | needs a FULL 100, spends all of it at the start; 40-tick charge; 120 in 12 blocks (falloff to 60%), knockback 3.5, lift 1.0, 8 s fire; 4-block crater (80 max); then **powerless 30 s** (`depoweredUntil`: `empowered()` false = no moves / flight / Regeneration / damage reduction / passives / solar) with Slowness IV, Weakness IV and Blindness for the first 6 s; X-Ray switched off | 100 | 90 s |
-| X | Super Dash | 28 blocks at 2 b/t along the look (flat-ish on foot), 20 dmg + 2.5 knockback to everything within 1.8; resumes flight if flying; 24-tick cap. In flight: Flight Boost toggle (free) | 3 | 3 s |
+| X | Super Dash | 28 blocks at 2 b/t along the look (flat-ish on foot), 20 dmg + 2.5 knockback to everything within 1.8; resumes flight if flying; 24-tick cap. Nothing in flight (v0.18.2) | 3 | 3 s |
 | Shift+X | Sky Launch | 8 dmg / lift 0.8 in 4 blocks at the base, launched ~40 blocks, auto-flight at the apex (if he has solar) | 3 | 6 s |
 | C | Super-Speed Barrage | 8 hits, one every 3 ticks, into a 4.5-block 70-deg cone: 3 each (targets' motion damped, "pinned"), the 8th a 12-dmg haymaker, knockback 2.8 + 0.5 up | 5 | 6 s |
 | Shift+C | Meteor Strike | grounded: launched 12 blocks up, dive at the apex (or after 30 ticks); airborne/flying: dive at once. Dive target = looked-at block below him (48 range), else the ground 16 blocks ahead; 3 b/t; impact on ground / wall / water / within 1.2 / after 60 ticks: 28 in 6 blocks (falloff), knockback 2.2, lift 1.1, 4 s fire, 2.5-block crater (24 max) | 10 | 12 s |
@@ -73,7 +73,7 @@ never knocked back.
 
 Double-tap jump in the air -> `KryptonianActionPayload.TOGGLE_FLIGHT`. Client model (v0.14.16: the shared
 `client/flight/DirectionalFlight`, numbers in `flight/DirectionalFlightModel#kryptonian`): W / S fly forward / backward
-along the look (v0.15.15: 1.0 b/t = 20 b/s, Sprint 2.25 b/t = 45 b/s, Flight Boost 2.75 = 55 b/s), turning around at the old brake rate (0.35 of the gap/tick),
+along the look (20 / 65 / 100 b/s cruise / sprint / boost, see `FLIGHT_SPEEDS.md`), turning around at the old brake rate (0.35 of the gap/tick),
 A/D strafe (70%), Space/Sneak 0.6 b/t vertical, coast to a hover (0.08). Big outside pushes (> 0.6 b/t off the model, or
 any server velocity packet) are adopted. Dash / Slam / Launch stop flight while they
 run (the server launches him) and Dash / Launch restore it.

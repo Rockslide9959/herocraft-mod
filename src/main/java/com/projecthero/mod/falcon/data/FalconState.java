@@ -36,8 +36,6 @@ public final class FalconState {
 	public float thrust;
 	/** The wings are out: flying (the shared directional flight; vanilla {@code mayfly} / {@code flying} kept on while set). */
 	public boolean flying;
-	/** The jets are burning (X held while flying: 40 b/s along the look, burning Thrust). */
-	public boolean boosting;
 	/** Tactical Goggles on (V). */
 	public boolean goggles;
 	public int animId;
@@ -59,17 +57,16 @@ public final class FalconState {
 	public float ammo;
 
 	public FalconState() {
-		this(false, false, 0f, false, false, false, 0, 0L, new HashMap<>(), 0L, 0f, 0L, -1, 0L, -1, 100f);
+		this(false, false, 0f, false, false, 0, 0L, new HashMap<>(), 0L, 0f, 0L, -1, 0L, -1, 100f);
 	}
 
-	public FalconState(boolean hasPower, boolean blocked, float thrust, boolean flying, boolean boosting, boolean goggles, int animId,
+	public FalconState(boolean hasPower, boolean blocked, float thrust, boolean flying, boolean goggles, int animId,
 			long animStart, Map<String, Long> abilityReadyAt, long shieldUntil, float shieldHp, long rollUntil, int carryId, long firingUntil,
 			int redwingId, float ammo) {
 		this.hasPower = hasPower;
 		this.blocked = blocked;
 		this.thrust = thrust;
 		this.flying = flying;
-		this.boosting = boosting;
 		this.goggles = goggles;
 		this.animId = animId;
 		this.animStart = animStart;
@@ -84,7 +81,7 @@ public final class FalconState {
 	}
 
 	public FalconState copy() {
-		return new FalconState(hasPower, blocked, thrust, flying, boosting, goggles, animId, animStart, abilityReadyAt, shieldUntil, shieldHp,
+		return new FalconState(hasPower, blocked, thrust, flying, goggles, animId, animStart, abilityReadyAt, shieldUntil, shieldHp,
 				rollUntil, carryId, firingUntil, redwingId, ammo);
 	}
 
@@ -94,7 +91,6 @@ public final class FalconState {
 			Codec.BOOL.optionalFieldOf("revoked", false).forGetter(s -> s.blocked),
 			Codec.FLOAT.optionalFieldOf("thrust", 0f).forGetter(s -> s.thrust),
 			Codec.BOOL.optionalFieldOf("flying", false).forGetter(s -> s.flying),
-			Codec.BOOL.optionalFieldOf("boosting", false).forGetter(s -> s.boosting),
 			Codec.BOOL.optionalFieldOf("goggles", false).forGetter(s -> s.goggles),
 			Codec.INT.optionalFieldOf("anim_id", 0).forGetter(s -> s.animId),
 			Codec.LONG.optionalFieldOf("anim_start", 0L).forGetter(s -> s.animStart),

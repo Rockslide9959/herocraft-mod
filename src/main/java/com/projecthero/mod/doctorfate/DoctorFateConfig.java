@@ -215,8 +215,6 @@ public final class DoctorFateConfig {
 	public static final float WEAK_SHIELD_BLOCK = 0.6f;
 
 	// ---- flight (double-tap Space, helmet on)
-	public static final double FLIGHT_CRUISE_BPS = 14.0;
-	public static final double FLIGHT_SPRINT_BPS = 28.0;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 6;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

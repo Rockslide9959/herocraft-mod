@@ -55,8 +55,6 @@ public final class StarfireConfig {
 	public static final float FURY_DAMAGE_BONUS = 0.6f;
 
 	// ---------------------------------------------------------------- flight (double-tap Space)
-	public static final double FLIGHT_CRUISE_BPS = 16.0;
-	public static final double FLIGHT_SPRINT_BPS = 32.0;
 	/** Full Joy: 40% faster. Full Fury: 30% slower (her flight comes from joy). */
 	public static final double FLIGHT_JOY_SPEED = 0.4;
 	public static final double FLIGHT_FURY_SLOW = 0.3;

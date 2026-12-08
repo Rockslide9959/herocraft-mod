@@ -195,9 +195,6 @@ public final class SentryConfig {
 	public static final float MSHIELD_COST = 15f;
 	public static final int MSHIELD_COOLDOWN = 400;
 
-	/** Flight: double-tap Space (Sentry and merged alike). X: the sonic-boom dash (regular Sentry). */
-	public static final double FLIGHT_CRUISE_BPS = 22.0;
-	public static final double FLIGHT_SPRINT_BPS = 44.0;
 	/** A take-off this soon after a landing is ignored (vanilla double-tap can drop flight the same tick). */
 	public static final int FLIGHT_TOGGLE_DEBOUNCE = 6;
 	public static final double DASH_BLOCKS = 18.0;
@@ -209,10 +206,6 @@ public final class SentryConfig {
 	 * flying is the Flight Boost -- flight speed x{@link #BOOST_SPEED} for {@link #BOOST_TICKS}, a sonic boom as it starts and a golden
 	 * contrail behind him; its cooldown runs from the start (so 15 s after it ends).
 	 */
-	public static final double BOOST_SPEED = 1.5;
-	public static final int BOOST_TICKS = 600;
-	public static final float BOOST_COST = 10f;
-	public static final int BOOST_COOLDOWN = 900;
 
 	/** Round 3: the superhero landing (fast flight touchdown, the shared {@code HeroLanding}): an impact around him, by its strength 0..1. */
 	public static final float LANDING_DAMAGE = 8f;
