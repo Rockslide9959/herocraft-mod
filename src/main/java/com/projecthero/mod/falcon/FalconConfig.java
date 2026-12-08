@@ -17,16 +17,8 @@ public final class FalconConfig {
 	public static final float THRUST_REGEN_FLYING = 6f;
 	/** Refill a second on the ground. */
 	public static final float THRUST_REGEN_GROUND = 12f;
-	/** Burnt a second while X is held (the jet burn). */
-	public static final float BOOST_COST_PER_SECOND = 14f;
 
 	// ---------------------------------------------------------------- flight (the shared directional flight)
-	/** Cruise, blocks a tick (19 b/s). */
-	public static final double FLIGHT_SPEED = 19.0 / 20.0;
-	/** Sprint-flying, blocks a tick (30 b/s; v0.17.1 user: was 35). */
-	public static final double FLIGHT_SPRINT_SPEED = 30.0 / 20.0;
-	/** Holding X: the jets drive him along the look at this speed, blocks a tick (40 b/s). */
-	public static final double FLIGHT_BOOST_SPEED = 40.0 / 20.0;
 	/** Space / Sneak straight up / down, blocks a tick (11 b/s). */
 	public static final double FLIGHT_VERTICAL_SPEED = 0.55;
 	/** A / D slide at this fraction of the cruise. */
@@ -34,13 +26,11 @@ public final class FalconConfig {
 	/** Fraction of the gap to the wanted velocity closed a tick while steering / against the motion / with no input. */
 	public static final double FLIGHT_ACCELERATION = 0.16;
 	public static final double FLIGHT_BRAKE = 0.32;
-	public static final double FLIGHT_IDLE = 0.09;
+	public static final double FLIGHT_IDLE = 0.14;
 	/** Ground contact never lands him this soon after take-off. */
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 	/** Take-off from the ground: the jet kick up (blocks a tick). */
 	public static final double TAKEOFF_LIFT = 0.9;
-	/** X held this long (ticks) is the jet burn; released sooner it is a tap (the Afterburner). */
-	public static final int BOOST_HOLD_TICKS = 5;
 	/** A landing at least this fast (blocks a tick) is a hero landing (dust ring, the kneel). */
 	public static final double HERO_LANDING_SPEED = 0.55;
 	public static final int LAND_POSE_TICKS = 16;

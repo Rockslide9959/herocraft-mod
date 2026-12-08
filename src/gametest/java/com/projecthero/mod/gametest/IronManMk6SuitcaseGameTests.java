@@ -233,8 +233,7 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		h.runAfterDelay(2, () -> {
 			h.assertTrue(IronManComicRouter.fireForTests(p, mk6(), 3, false), "flying: a dash along the look");
 			h.assertTrue(Math.abs(p.getDeltaMovement().length() - EraTwoMk6Moves.JET_DASH_AIR_SPEED) < 0.05, "a 1.6 kick, got " + p.getDeltaMovement());
-			h.assertTrue(EraTwoMk6Moves.flightSpeedMultiplier(p, TonyStark.state(p), MK6, false) == 1.0
-					&& EraTwoMk6Moves.flightSpeedMultiplier(p, TonyStark.state(p), MK6, true) == 1.0, "no flight speed boost from X");
+			h.assertFalse(com.projecthero.mod.flight.FlightBoost.on(p), "no flight boost from X");
 			leave(h, p);
 			h.succeed();
 		});
@@ -370,65 +369,4 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		});
 	}
 
-	// ================================================================== flight + the Flight Boost
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_14")
-	public void mk6FliesFasterThanTheMk3(GameTestHelper h) {
-		IronManSuit m3 = IronManSuits.byId("mark_iii");
-		IronManSuit m6 = mk6();
-		// Mk VI round (user): 15 / 35 / boost 55 -- the Mk IV's underwater numbers; the Mk III flies 15 / 30 / boost 45
-		h.assertTrue(m6.flightNormalBps() == 15.0 && m6.flightSprintBps() == 35.0 && Math.abs(EraTwoMk6Moves.boostTopSpeedBps() - 55.0) < 1.0e-6,
-				"15 / 35, boost 55: " + m6.flightNormalBps() + " / " + m6.flightSprintBps() + " / " + EraTwoMk6Moves.boostTopSpeedBps());
-		h.assertTrue(m6.flightNormalBps() >= m3.flightNormalBps() && m6.flightSprintBps() > m3.flightSprintBps()
-				&& EraTwoMk6Moves.boostTopSpeedBps() > com.projecthero.mod.ironman.IronManSprintBoost.speedFor("mark_iii"),
-				"faster than the Mk III: " + m3.flightNormalBps() + " / " + m3.flightSprintBps());
-		DirectionalFlightModel.Tune c3 = DirectionalFlightModel.ironManSuit(m3.flightSpeed(), m3.flightAcceleration(), m3.maxFlightSpeedMps(),
-				m3.flightCruiseFor(false), false, false, 1.0);
-		DirectionalFlightModel.Tune c6 = DirectionalFlightModel.ironManSuit(m6.flightSpeed(), m6.flightAcceleration(), m6.maxFlightSpeedMps(),
-				m6.flightCruiseFor(false), false, false, 1.0);
-		DirectionalFlightModel.Tune s3 = DirectionalFlightModel.ironManSuit(m3.flightSpeed(), m3.flightAcceleration(), m3.maxFlightSpeedMps(),
-				m3.flightCruiseFor(true), true, false, 1.0);
-		DirectionalFlightModel.Tune s6 = DirectionalFlightModel.ironManSuit(m6.flightSpeed(), m6.flightAcceleration(), m6.maxFlightSpeedMps(),
-				m6.flightCruiseFor(true), true, false, 1.0);
-		h.assertTrue(c6.speed() >= c3.speed() - 1.0e-6 && s6.speed() > s3.speed(), "as fast cruising, faster sprinting in the flight model");
-		h.assertTrue(c6.acceleration() > c3.acceleration(), "quicker take-off / tighter turns (higher acceleration)");
-		h.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "im_mk6_15", timeoutTicks = 40)
-	public void flightBoostDoubleTapRunsAboveSprintAndEndsWithTheSprintFlight(GameTestHelper h) {
-		ServerPlayer p = tony(h);
-		EraTwoMk6Moves.requestBoost(p);
-		h.assertFalse(EraTwoMk6Moves.boostOn(p), "not while standing on the ground");
-		p.setOnGround(false);
-		IronManFlight.setFlying(p, true);
-		p.setSprinting(true);
-		EraTwoMk6Moves.requestBoost(p);
-		h.assertTrue(EraTwoMk6Moves.boostOn(p), "double tap while sprint-flying: on");
-		h.assertTrue(EraTwoMk6Moves.boosting(p), "boosting");
-		double mult = EraTwoMk6Moves.flightSpeedMultiplier(p, TonyStark.state(p), MK6, true);
-		h.assertTrue(mult == EraTwoMk6Moves.BOOST_MULTIPLIER && Math.abs(EraTwoMk6Moves.boostTopSpeedBps() - 55.0) < 1.0e-6,
-				"x" + mult + " = " + EraTwoMk6Moves.boostTopSpeedBps() + " b/s, clearly above the sprint's " + EraTwoMk6Moves.FLIGHT_SPRINT_BPS);
-		IronManSuit m6 = mk6();
-		DirectionalFlightModel.Tune sprint = DirectionalFlightModel.ironManSuit(m6.flightSpeed(), m6.flightAcceleration(), m6.maxFlightSpeedMps(),
-				m6.flightCruiseFor(true), true, false, 1.0);
-		DirectionalFlightModel.Tune boosted = DirectionalFlightModel.ironManSuit(m6.flightSpeed(), m6.flightAcceleration(), m6.maxFlightSpeedMps(),
-				m6.flightCruiseFor(true), true, false, mult);
-		h.assertTrue(Math.abs(boosted.speed() * 20.0 - EraTwoMk6Moves.boostTopSpeedBps()) < 0.01 && boosted.speed() > sprint.speed(),
-				"the flight model flies it at " + boosted.speed() * 20.0 + " b/s");
-		// it drains its own rate instead of the sprint flight's
-		float e0 = energy(p);
-		IronManEnergy.flightDrainTick(p, m6);
-		near(h, e0 - energy(p), EraTwoMk6Moves.BOOST_ENERGY_PER_SECOND / 20f, "10 energy a second while boosting");
-		// no time limit: still on a second later
-		h.runAfterDelay(20, () -> {
-			h.assertTrue(EraTwoMk6Moves.boostOn(p), "no time limit");
-			p.setSprinting(false);
-			EraTwoMk6Moves.tickForTests(p);
-			h.assertFalse(EraTwoMk6Moves.boostOn(p), "sprint flight stopped: the boost ends");
-			h.assertTrue(EraTwoMk6Moves.flightSpeedMultiplier(p, TonyStark.state(p), MK6, false) == 1.0, "back to normal speed");
-			leave(h, p);
-			h.succeed();
-		});
-	}
 }

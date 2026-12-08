@@ -106,17 +106,6 @@ public final class BeastBoyForms {
 				|| f == BeastForm.BEAR || f == BeastForm.RHINO;
 	}
 
-	/** Flight speed (blocks a second) cruising / sprinting. */
-	public static double flightBps(BeastForm f, boolean sprint) {
-		return switch (f) {
-			case HAWK -> sprint ? 30.0 : 17.0;
-			case PTERODACTYL -> sprint ? 26.0 : 15.0;
-			case BAT -> sprint ? 16.0 : 10.0;
-			case FLY -> sprint ? 9.0 : 5.0;
-			default -> 0.0;
-		};
-	}
-
 	/** The player's body box in the form (eyes near the top, a little lower for the long low animals). */
 	public static EntityDimensions dimensions(BeastForm f) {
 		float eye = f.height * (f.height < 1.0f ? 0.8f : 0.88f);

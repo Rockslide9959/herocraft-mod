@@ -200,11 +200,6 @@ public final class EraOneMk3Moves {
 	public static final double JET_BOOST_FLY_KICK = 1.2;
 	/** The flying boost's timer rides in the synced cooldown map under this key, so the client's flight can read it. */
 	public static final String FLIGHT_BOOST_KEY = "e1mk3_flight_boost_on";
-	/**
-	 * v0.17.7 (user): flight 15 b/s, sprint flight 30 b/s ({@code IronManSuits.MARK_III}); a double tap of the sprint key while
-	 * sprint-flying boosts it to this until the sprint flight ends ({@link com.projecthero.mod.ironman.IronManSprintBoost}).
-	 */
-	public static final double FLIGHT_BOOST_BPS = 45.0;
 	/** No fall damage this long after a boost / dive / strike / ram (it ends on landing). */
 	public static final int FALL_SAFE_TICKS = 100;
 	public static final String HOVER_STRIKE_ID = "e1mk3_hover_strike";
@@ -282,8 +277,6 @@ public final class EraOneMk3Moves {
 		tap("e1mk3_dive_strike", (p, suit, m) -> diveStrike(p));
 		tap("e1mk3_jet_boost", (p, suit, m) -> jetBoost(p));
 		tap(HOVER_STRIKE_ID, (p, suit, m) -> hoverStrike(p));
-		// v0.17.7 (user): double-tap sprint while sprint-flying = the 45 b/s flight boost (the shared per-suit helper)
-		com.projecthero.mod.ironman.IronManSprintBoost.register(SUIT, FLIGHT_BOOST_BPS);
 		IronManEraOne.register(RAM_ID, EraOneMk3Moves::ramOrOverload);
 		// the overload's own id stays loadable (a stale cooldown / binding): it is the hold half of C
 		tap(OVERLOAD_ID, (p, suit, m) -> tryOverload(p, suit));

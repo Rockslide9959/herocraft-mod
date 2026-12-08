@@ -76,21 +76,16 @@ public final class KryptonianConfig {
 	public static final float KRYPTONITE_DAMAGE_PER_SECOND = 1.0f;
 
 	// ---------------------------------------------------------------- flight
-	/** Blocks per tick: v0.15.15, explicit user request -- cruising 20 b/s (was 18) and Sprint flight 45 b/s (was 35). */
-	public static final double FLIGHT_SPEED = 20.0 / 20.0;
-	public static final double FLIGHT_SPRINT_SPEED = 45.0 / 20.0;
-	/** v0.14.11: sprint flight with Flight Boost on (X while flying): 55 blocks a second. */
-	public static final double FLIGHT_BOOST_SPEED = 2.75;
 	/** Blocks per tick straight up / down (Space / Sneak). */
 	public static final double FLIGHT_VERTICAL_SPEED = 0.6;
 	/** Fraction of the gap to the wanted velocity closed per tick: steering, coasting and braking (S). */
 	public static final double FLIGHT_ACCELERATION = 0.18;
-	public static final double FLIGHT_COAST = 0.08;
+	public static final double FLIGHT_COAST = 0.14;
 	public static final double FLIGHT_BRAKE = 0.35;
 	/** Ticks after take-off before touching the ground lands him. */
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 	/** Blocks per tick above which the sonic boom fires (and below which it re-arms). */
-	public static final double SONIC_BOOM_SPEED = 1.5;
+	public static final double SONIC_BOOM_SPEED = 3.5;
 	public static final double SONIC_BOOM_REARM_SPEED = 0.9;
 
 	// v0.14.16 key layout and costs (the user's spec: the moves drain far less, so a full bar lasts):

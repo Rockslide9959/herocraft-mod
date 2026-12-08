@@ -270,8 +270,6 @@ public final class RavenConfig {
 	public static final double MEDITATE_FLOAT = 0.6;
 
 	// ---------------------------------------------------------------- flight (double-tap Space)
-	public static final double FLIGHT_CRUISE_BPS = 9.0;
-	public static final double FLIGHT_SPRINT_BPS = 16.0;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 6;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

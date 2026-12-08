@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.3: the Falcon HUD on the Minecraft-style look of the newest powers ({@link VanillaHud.Stack}, bottom-right):
  * <pre>
- *   Goggles: 3 threats marked  34 b/s           status tags: the goggles line, and the speed while flying (JETS while X burns them)
+ *   Goggles: 3 threats marked  34 b/s           status tags: the goggles line, and the speed while flying (JETS while boosting)
  *   FALCON
  *   Thrust [Meter =========-----]  63          the thrust meter (red; pulses while the jets burn)
  *   Ammo   [Meter =============-]  88          the Wrist Gun rounds (brass; red and flashing when nearly dry)
@@ -86,7 +86,7 @@ public final class FalconHud {
 			boolean active = switch (slot) {
 				case SLOT_1 -> s.firingUntil > now;
 				case SLOT_2 -> Falcon.shieldUp(p);
-				case SLOT_3 -> s.rollUntil > now || s.boosting || (s.animId == FalconState.ANIM_AFTERBURNER && now - s.animStart < 10);
+				case SLOT_3 -> s.rollUntil > now || (s.animId == FalconState.ANIM_AFTERBURNER && now - s.animStart < 10);
 				case SLOT_4 -> redwingBusy;
 				case SLOT_5 -> s.goggles || s.carryId != -1;
 				case SLOT_6 -> s.animId == FalconState.ANIM_DIVE && now - s.animStart < FalconConfig.DIVE_MAX_TICKS && s.flying;
@@ -101,7 +101,7 @@ public final class FalconHud {
 		st.meter(Component.translatable("hud.projecthero.falcon.ammo"), ammo / FalconConfig.AMMO_MAX, ammoColour, String.valueOf((int) Math.floor(ammo)),
 				ammoColour, MutationMeters.Style.METER);
 		float thrust = Mth.clamp(s.thrust, 0f, FalconConfig.THRUST_MAX);
-		int thrustColour = s.boosting && s.flying ? ((now / 3) % 2 == 0 ? THRUST_BOOST : THRUST) : THRUST;
+		int thrustColour = Falcon.boosting(p) ? ((now / 3) % 2 == 0 ? THRUST_BOOST : THRUST) : THRUST;
 		st.meter(Component.translatable("hud.projecthero.falcon.thrust"), thrust / FalconConfig.THRUST_MAX, thrustColour,
 				String.valueOf(Math.round(thrust)), thrustColour == THRUST ? THRUST_TEXT : thrustColour, MutationMeters.Style.METER);
 		st.title(Component.translatable("hud.projecthero.falcon.title"), NAME);
@@ -112,7 +112,7 @@ public final class FalconHud {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.falcon.goggles", FalconClient.markedCount()).getString(), 0xFFFF6070));
 		}
 		if (s.flying) {
-			boolean jets = s.boosting;
+			boolean jets = Falcon.boosting(p);
 			tags.add(new VanillaHud.Tag(Component.translatable(jets ? "hud.projecthero.falcon.speed_jets" : "hud.projecthero.falcon.speed",
 					(int) Math.round(FalconFlightClient.speedBps())).getString(), jets ? ((now / 3) % 2 == 0 ? THRUST_BOOST : 0xFFFFD08A) : HINT));
 		}

@@ -3,7 +3,6 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.flight.DirectionalFlightModel;
 import com.projecthero.mod.ironman.IronManEnergy;
-import com.projecthero.mod.ironman.IronManSprintBoost;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
@@ -271,8 +270,6 @@ public class IronManSpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void speedsEscapeVelocityAndTheHighAltitudeBonus(GameTestHelper h) {
-		h.assertTrue(MK8.flightNormalBps() == 30.0 && MK8.flightSprintBps() == 60.0, "30 / 60");
-		h.assertTrue(IronManSprintBoost.speedFor(SUIT) == 120.0, "Escape Velocity 120 (the shared double-tap boost)");
 		ServerPlayer p = tony(h);
 		h.assertTrue(EraTwoMk8Moves.altitudeMultiplier(p) == 1.0, "x1 down here");
 		p.teleportTo(p.getX(), EraTwoMk8Moves.HIGH_ALTITUDE_Y + 10, p.getZ());
@@ -284,7 +281,7 @@ public class IronManSpaceGameTests implements FabricGameTest {
 				MK8.flightCruiseFor(true), true, false, k);
 		DirectionalFlightModel.Tune escape = DirectionalFlightModel.ironManSuit(MK8.flightSpeed(), MK8.flightAcceleration(), MK8.maxFlightSpeedMps(),
 				MK8.flightCruiseFor(true), true, false, k * 120.0 / 60.0);
-		h.assertTrue(Math.abs(cruise.speed() * 20 - 36.0) < 0.01, "cruise 30 -> 36 up high: " + cruise.speed() * 20);
+		h.assertTrue(Math.abs(cruise.speed() * 20 - 24.0) < 0.01, "cruise 20 -> 24 up high: " + cruise.speed() * 20);
 		h.assertTrue(Math.abs(sprint.speed() * 20 - 72.0) < 0.01, "sprint 60 -> 72 up high: " + sprint.speed() * 20);
 		h.assertTrue(Math.abs(escape.speed() * 20 - 144.0) < 0.01, "Escape Velocity 120 -> 144 up high: " + escape.speed() * 20);
 		leave(h, p);

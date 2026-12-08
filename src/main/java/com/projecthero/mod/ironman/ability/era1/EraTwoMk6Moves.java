@@ -72,7 +72,7 @@ import net.minecraft.world.phys.Vec3;
  *   Shift+hold C  picker: Sentry Mode (the Mk VII's powered Stay / Defense / Follow sentry, IronManSentryEntity) or Suitcase (the
  *              Mk III / Mk V attache fold, EraOneAttache) -- client IronManMk5CPicker, choice here ({@link #choose})
  *   Flight     15 b/s cruise, 35 sprinting (the Mk IV's underwater numbers), quicker pick-up; double-tap sprint while sprint-flying =
- *              the Flight Boost (55 b/s, no time limit, 10 energy a second, ends with the sprint flight)
+ *              the shared flight boost
  * </pre>
  * Suit look (v0.17.7 Mk VI round, user asked for it explicitly): the PlanetMinecraft skin "Iron Man Model 25 - Pentagon Armor",
  * https://www.planetminecraft.com/skin/iron-man-model-25-pentagon-armor/ (built by scratchpad/v0177/make_im_suits.js into
@@ -85,9 +85,6 @@ public final class EraTwoMk6Moves {
 	public static final String SUIT = "mark_2";
 
 	// ------------------------------------------------------------------ passives
-	/** v0.17.7 Mk VI round (user): flight on par with the Mk IV underwater -- 15 cruise, 35 sprinting (the Mk III flies 15 / 30). */
-	public static final double FLIGHT_CRUISE_BPS = 15.0;
-	public static final double FLIGHT_SPRINT_BPS = 35.0;
 	/** Flight pick-up (the suit's flight acceleration; the Mk III's is 0.08): quicker take-off, tighter turns. */
 	public static final float FLIGHT_ACCELERATION = 0.11f;
 	/** Reactor: 1400, +6 a second (the old Mk VI regen was 2.5) to feed the no-cooldown weapons. */
@@ -96,17 +93,6 @@ public final class EraTwoMk6Moves {
 	/** Melee 8 (MeleeBonus, IronManSuits). */
 	public static final float MELEE = 8f;
 
-	// ------------------------------------------------------------------ Flight Boost (double-tap sprint while sprint-flying)
-	/** v0.17.7 Mk VI round (user): the boost flies at 55 b/s (the Mk IV's Hydro Boost; the Mk III's boost is 45). */
-	public static final double BOOST_BPS = 55.0;
-	/** The boost's top speed: sprint flight x this (35 x 55/35 = 55 b/s). */
-	public static final double BOOST_MULTIPLIER = BOOST_BPS / FLIGHT_SPRINT_BPS;
-	/** What the boosted flight drains a second instead of the sprint-flight 4. */
-	public static final float BOOST_ENERGY_PER_SECOND = 10f;
-	/** Two presses of the sprint key within this many ticks (client). */
-	public static final int BOOST_DOUBLE_TAP_TICKS = 7;
-	/** Synced ({@code abilityReadyAt}, {@code mark_2/<key>} = {@link Long#MAX_VALUE}) while the boost is on. */
-	public static final String BOOST_KEY = "e2mk6_flight_boost";
 
 	// ------------------------------------------------------------------ R: Repulsor Blast / Charged Repulsor Blast
 	public static final String REPULSOR_ID = "e2mk6_repulsor";
@@ -1260,69 +1246,9 @@ public final class EraTwoMk6Moves {
 
 	// ================================================================== the Flight Boost
 
-	/** Is the Flight Boost flag on (synced)? Either side. */
-	public static boolean boostOn(TonyStarkState state) {
-		return state != null && state.abilityReadyAt.getOrDefault(SUIT + "/" + BOOST_KEY, 0L) == Long.MAX_VALUE;
-	}
-
-	/** Boosting right now: the flag, the Mk VI worn, flying, sprinting. Either side (the client flight reads it). */
+	/** The shared flight boost in the Mk VI. Either side. */
 	public static boolean boosting(Player p) {
-		return p != null && p.isSprinting() && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)
-				&& boostOn(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null)) && wearing(p);
-	}
-
-	/**
-	 * The client flight's speed multiplier for {@code suitId}: the Flight Boost (sprint flight only). v0.17.7 Mk VI round (user): the X
-	 * dash no longer adds a flight speed kick.
-	 */
-	public static double flightSpeedMultiplier(Player p, TonyStarkState state, String suitId, boolean sprinting) {
-		if (state == null || !SUIT.equals(suitId)) {
-			return 1.0;
-		}
-		return sprinting && boostOn(state) ? BOOST_MULTIPLIER : 1.0;
-	}
-
-	/** The boosted top speed, blocks a second (sprint flight x the boost). */
-	public static double boostTopSpeedBps() {
-		return FLIGHT_SPRINT_BPS * BOOST_MULTIPLIER;
-	}
-
-	/**
-	 * The client asked for the boost (two sprint-key presses while sprint-flying): on if the full Mk VI is flying and sprinting,
-	 * powered and working. It stays on with no time limit and ends when the sprint flight does ({@link #tickBoost}).
-	 */
-	public static void requestBoost(ServerPlayer p) {
-		if (!wearing(p) || !TonyStark.hasPower(p) || !IronManFlight.isFlying(p) || !p.isSprinting()
-				|| IronManEnergy.brownedOut(p, SUIT) || IronManIntegrity.disabled(p, SUIT) || boostOn(TonyStark.state(p))) {
-			return;
-		}
-		syncKey(p, BOOST_KEY, Long.MAX_VALUE);
-		ServerLevel level = EraOneMk34Access.level(p);
-		Vec3 back = p.position().add(0, 0.9, 0).subtract(p.getLookAngle().scale(0.8));
-		level.sendParticles(ParticleTypes.EXPLOSION, back.x, back.y, back.z, 1, 0, 0, 0, 0);
-		EraOneMk34Access.soundAt(level, p.position(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0f, 0.8f);
-		IronManSounds.play(p, IronManSounds.SUPERSONIC, 0.8f, 1.0f);
-	}
-
-	/** Gametests / either side: is the boost flag on for this player? */
-	public static boolean boostOn(ServerPlayer p) {
-		return boostOn(TonyStark.state(p));
-	}
-
-	/** The boost ends when the sprint flight does (sprint let go, landed, flight off, suit down). */
-	private static void tickBoost(ServerPlayer p, boolean active) {
-		if (!boostOn(TonyStark.state(p))) {
-			return;
-		}
-		if (!active || !IronManFlight.isFlying(p) || !p.isSprinting()) {
-			syncKey(p, BOOST_KEY, null);
-			IronManSounds.play(p, IronManSounds.SUPERSONIC_END, 0.4f, 1.3f);
-		}
-	}
-
-	/** {@code IronManEnergy.flightDrainTick}: is the boost burning right now (server)? */
-	public static boolean boostingServer(ServerPlayer p) {
-		return boostOn(TonyStark.state(p)) && wearing(p) && p.isSprinting() && IronManFlight.isFlying(p);
+		return p != null && p.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false) && wearing(p) && com.projecthero.mod.flight.FlightBoost.on(p);
 	}
 
 	/** Sets (or with {@code want == null} removes) {@code mark_2/<key>} in the synced map, only when it changes. */
@@ -1349,11 +1275,6 @@ public final class EraTwoMk6Moves {
 			S s = peek(p);
 			boolean worn = wearing(p);
 			if (s == null) {
-				if (worn && boostOn(TonyStark.state(p))) {
-					tickBoost(p, true);
-				} else if (!worn && boostOn(TonyStark.state(p))) {
-					tickBoost(p, false);
-				}
 				continue;
 			}
 			boolean active = p.isAlive() && worn && !IronManIntegrity.disabled(p, SUIT);
@@ -1363,7 +1284,6 @@ public final class EraTwoMk6Moves {
 
 	static void tick(ServerPlayer p, S s, boolean active) {
 		long now = p.level().getGameTime();
-		tickBoost(p, active);
 		if (s.secondAt != 0L && now >= s.secondAt) {
 			chargedSecond(p, s); // the Charged Repulsor's left-palm hit lands even if the suit just came off
 		}

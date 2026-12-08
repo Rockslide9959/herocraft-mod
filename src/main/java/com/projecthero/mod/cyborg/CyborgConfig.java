@@ -109,12 +109,6 @@ public final class CyborgConfig {
 	public static final float GRAPPLE_COST = 2f;
 	public static final int GRAPPLE_COOLDOWN = 100;
 	public static final float HOVER_COST_PER_SECOND = 4f;
-	/** Jet Flight speeds, blocks a second. v0.17.7 (user): cruise 10, sprint 30, boost 50. */
-	public static final double FLIGHT_CRUISE_BPS = 10.0;
-	public static final double FLIGHT_SPRINT_BPS = 30.0;
-	/** v0.17.7 (user): the Flight Boost -- double-tap Left Ctrl while sprint-flying; on until the sprint flight ends. */
-	public static final double FLIGHT_BOOST_BPS = 50.0;
-	public static final int BOOST_DOUBLE_TAP_TICKS = 7;
 	/** The jetpack building onto his back at take-off (and folding away on landing), a voxel at a time. */
 	public static final int JETPACK_BUILD_TICKS = 8;
 

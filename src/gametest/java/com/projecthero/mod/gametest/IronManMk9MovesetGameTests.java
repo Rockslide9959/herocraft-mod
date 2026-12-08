@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.projecthero.mod.ironman.IronManEnergy;
-import com.projecthero.mod.ironman.IronManSprintBoost;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
 import com.projecthero.mod.ironman.ability.IronManComicRouter;
@@ -158,8 +157,6 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 				"a 1 s tornado, 8 s cooldown, 20 energy");
 		h.assertTrue(EraTwoMk9Moves.SLAM_DAMAGE >= EraTwoMk8Moves.DIVE_BASE_DAMAGE, "the slam >= the Meteor Dive's base");
 		h.assertTrue(EraTwoMk9Moves.MELEE == 7f && mk9().strengthBonus() == 7f, "melee 7");
-		h.assertTrue(mk9().flightNormalBps() == 15.0 && mk9().flightSprintBps() == 35.0 && IronManSprintBoost.speedFor(MK9) == 55.0,
-				"flies 15 / 35 / 55");
 		h.assertTrue(IronManComicKit.energyCost(EraTwoMk9Moves.FIST_ID) == EraTwoMk9Moves.FIST_ENERGY, "the kit reads the constants");
 		h.succeed();
 	}
@@ -341,10 +338,10 @@ public class IronManMk9MovesetGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void lavaDivingSwimsAtFlightSpeedWithClearVision(GameTestHelper h) {
+	public void lavaDivingSwimsFastWithClearVision(GameTestHelper h) {
 		ServerPlayer p = tony(h);
-		h.assertTrue(EraTwoMk9Moves.lavaSwimSpeed(false) == mk9().flightNormalBps() / 20.0, "swims at the cruise flight speed (15 b/s)");
-		h.assertTrue(EraTwoMk9Moves.lavaSwimSpeed(true) == mk9().flightSprintBps() / 20.0, "sprinting at the sprint flight speed (35 b/s)");
+		h.assertTrue(EraTwoMk9Moves.lavaSwimSpeed(false) == 15.0 / 20.0, "swims at 15 b/s");
+		h.assertTrue(EraTwoMk9Moves.lavaSwimSpeed(true) == 35.0 / 20.0, "35 sprinting");
 		h.assertTrue(EraTwoMk9Moves.lavaSwimSpeed(false) > 0.42, "faster than the old 8 b/s lava swim");
 		h.assertTrue(EraTwoMk9Moves.clearLavaVision(p), "the full suit sees clearly through lava");
 		h.getLevel().setBlockAndUpdate(p.blockPosition(), Blocks.LAVA.defaultBlockState());

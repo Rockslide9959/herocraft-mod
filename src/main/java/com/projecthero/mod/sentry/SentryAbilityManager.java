@@ -48,7 +48,6 @@ public final class SentryAbilityManager {
 	public static final String GOLDEN_SENSE = "golden_sense";
 	public static final String FLIGHT = "flight";
 	public static final String DASH = "sonic_dash";
-	public static final String FLIGHT_BOOST = "flight_boost";
 	public static final String LET_IT_OUT = "let_it_out";
 
 	// the Void
@@ -140,7 +139,7 @@ public final class SentryAbilityManager {
 		return switch (slot) {
 			case SLOT_1 -> shift ? SOLAR_FLARE : GOLDEN_FURY;
 			case SLOT_2 -> shift ? DISASSEMBLE : SOLAR_GAZE;
-			case SLOT_3 -> DASH; // X: the dash on the ground, the Flight Boost while flying; flight is double-tap Space
+			case SLOT_3 -> DASH; // X: the dash on the ground, nothing while flying; flight is double-tap Space
 			case SLOT_4 -> shift ? MILLION_SUNS : SUNFALL;
 			case SLOT_5 -> shift ? GOLDEN_SENSE : MOLECULAR_SHIELD;
 			case SLOT_6 -> shift ? SKYWARD_HURL : GOLDEN_GUARDIAN;
@@ -199,7 +198,6 @@ public final class SentryAbilityManager {
 			case MOLECULAR_SHIELD -> SentryConfig.MSHIELD_COST;
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COST;
 			case DASH -> SentryConfig.DASH_COST;
-			case FLIGHT_BOOST -> SentryConfig.BOOST_COST;
 			default -> 0f;
 		};
 	}
@@ -236,7 +234,6 @@ public final class SentryAbilityManager {
 			case MOLECULAR_SHIELD -> SentryConfig.MSHIELD_COOLDOWN;
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COOLDOWN;
 			case DASH -> SentryConfig.DASH_COOLDOWN;
-			case FLIGHT_BOOST -> SentryConfig.BOOST_COOLDOWN;
 			case TENDRIL_LASH -> SentryConfig.LASH_COOLDOWN;
 			case ERASE -> SentryConfig.ERASE_COOLDOWN;
 			case SHADOW_POOL -> SentryConfig.POOL_COOLDOWN;

@@ -78,14 +78,14 @@ public final class FlightClient {
 	}
 
 	/** The Flight power's directional-flight numbers this tick (local player). */
-	public static Tune tune(LocalPlayer p, boolean sprint) {
-		return DirectionalFlightModel.flightPower(sprint, res(p, "lift") >= 0.5f || p.getAbilities().instabuild,
-				res(p, "burn") > 0.5f, res(p, "slip") > 0.5f, res(p, "hover") > 0.5f);
+	public static Tune tune(LocalPlayer p, boolean sprint, boolean boost) {
+		return DirectionalFlightModel.flightPower(DirectionalFlightModel.flightPowerBps(sprint, boost, res(p, "lift") >= 0.5f || p.getAbilities().instabuild,
+				res(p, "burn") > 0.5f, res(p, "slip") > 0.5f), res(p, "hover") > 0.5f);
 	}
 
 	/** The horizontal ceiling (blocks a second) for the old non-directional clamp in {@code LocalPlayerMixin}. */
 	public static double capBps(LocalPlayer p) {
-		return DirectionalFlightModel.flightPowerBps(p.isSprinting(), res(p, "lift") >= 0.5f, res(p, "burn") > 0.5f,
+		return DirectionalFlightModel.flightPowerBps(p.isSprinting(), com.projecthero.mod.flight.FlightBoost.on(p), res(p, "lift") >= 0.5f, res(p, "burn") > 0.5f,
 				res(p, "slip") > 0.5f);
 	}
 
@@ -94,7 +94,8 @@ public final class FlightClient {
 	 * Slipstream is up goes 50% faster. (The Slipstream's owner gets theirs in {@link #tune}.)
 	 */
 	public static Tune drafting(LocalPlayer self, Tune tune) {
-		if (tune.speed() <= 0.0 || !com.projecthero.mod.client.squad.SquadClient.inSquad() || self.level() == null) {
+		if (tune.speed() <= 0.0 || com.projecthero.mod.flight.FlightBoost.on(self) // the flight boost never stacks with a wake
+				|| !com.projecthero.mod.client.squad.SquadClient.inSquad() || self.level() == null) {
 			return tune;
 		}
 		var members = com.projecthero.mod.client.squad.SquadClient.get().members();

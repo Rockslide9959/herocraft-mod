@@ -53,8 +53,7 @@ public final class DirectionalFlightModel {
 	/** Below this squared speed (blocks/tick) with no input, the hover snaps to a dead stop. */
 	public static final double HOVER_SNAP_SQR = 1.0e-4;
 
-	// -- v0.16.5 Flight power (power_03_flight) rework: 20 b/s cruising, 50 sprint-flying (user numbers) -- the numbers live in
-	// hero.power.p03.FlightHandlers (CRUISE_BPS / SPRINT_BPS / AFTERBURNER_MULT / SLIPSTREAM_MULT / VERTICAL_BPS).
+	// v0.18.2: every flight's cruise / sprint / boost speed lives in FlightSpeeds.
 
 	/** Iron Man's supersonic burst: the old server drive (0.7 kept + 0.9 along the look) settled at 3 blocks a tick. */
 	public static final double IRON_MAN_SUPERSONIC_SPEED = 3.0;
@@ -62,18 +61,6 @@ public final class DirectionalFlightModel {
 	public static final double IRON_MAN_SUPERSONIC_CAP = 80.0 / 20.0;
 	/** Repulsor Boots' horizontal ceiling, 15 m/s (half of the fastest marks'). */
 	public static final double REPULSOR_BOOTS_CAP = 15.0 / 20.0;
-
-	// -- v0.15.15, explicit user request: exact cruise / sprint speeds in blocks per second (steady state, level flight).
-	// These replace the old "whatever vanilla gave this flyingSpeed" derivation for these flights; the server-side
-	// flyingSpeed values stay as they were (they only feed the climb speed and vanilla's own vertical nudge now).
-	public static final double THOR_CRUISE_BPS = 18.0;
-	public static final double THOR_SPRINT_BPS = 36.0;
-	public static final double MAX_STEEL_CRUISE_BPS = 18.0;
-	public static final double MAX_STEEL_SPRINT_BPS = 36.0;
-	public static final double GREEN_LANTERN_CRUISE_BPS = 18.0;
-	public static final double GREEN_LANTERN_SPRINT_BPS = 40.0;
-	/** Green Lantern's Boost (Sneak while sprint-flying): kept at the 55 b/s it already flew at. */
-	public static final double GREEN_LANTERN_BOOST_BPS = 55.0;
 
 	private DirectionalFlightModel() {
 	}
@@ -89,7 +76,7 @@ public final class DirectionalFlightModel {
 	 * @param idle           fraction closed a tick with no input (settling into the hover)
 	 * @param maxHorizontal  horizontal speed ceiling, 0 = none
 	 * @param forcedForward  &gt; 0: a burst that drives along the look at this speed whatever W / S say (supersonic)
-	 * @param sneakBoosts    Sneak is a boost modifier while sprinting (Green Lantern) rather than "descend"
+	 * @param sneakBoosts    Sneak is half of the key chord holding this thrust up rather than "descend"
 	 * @param pushCarryTicks ticks an adopted outside push is carried at vanilla drag (0 = ease it out normally)
 	 * @param adoptPushes    adopt big outside velocity changes (knockback, dashes) instead of ignoring them
 	 */
@@ -120,74 +107,13 @@ public final class DirectionalFlightModel {
 				1.0, DEFAULT_ACCELERATION, DEFAULT_REVERSE, DEFAULT_IDLE, 0.0, 0.0, false, PUSH_CARRY_TICKS, true);
 	}
 
-	/**
-	 * Thor's flight: v0.15.15 -- 18 b/s cruising, 36 sprinting; climb still at the speed vanilla gave his flying speed
-	 * ({@code ThorPowers.THOR_FLYING_SPEED}), Green Lantern handling.
-	 */
-	public static Tune thor(float flyingSpeed, boolean sprint) {
-		return fixedCruise(vanilla(flyingSpeed, sprint), (sprint ? THOR_SPRINT_BPS : THOR_CRUISE_BPS) / 20.0);
+	/** v0.18.2: a flight at {@code bps} blocks a second ({@link FlightSpeeds}) with Green Lantern's handling and its flying speed's climb. */
+	public static Tune at(float flyingSpeed, double bps) {
+		return fixedCruise(vanilla(flyingSpeed, false), bps / 20.0);
 	}
 
-	/** Max Steel Turbo Flight: v0.15.15 -- 18 b/s cruising, 36 sprinting; otherwise the vanilla tune. */
-	public static Tune maxSteel(float flyingSpeed, boolean sprint) {
-		return fixedCruise(vanilla(flyingSpeed, sprint), (sprint ? MAX_STEEL_SPRINT_BPS : MAX_STEEL_CRUISE_BPS) / 20.0);
-	}
-
-	/** Cyborg's Jet Flight -- v0.17.7 (user): 10 b/s cruising, 30 sprinting, 50 with the Flight Boost. */
-	public static Tune cyborg(float flyingSpeed, boolean sprint) {
-		return cyborg(flyingSpeed, sprint, false);
-	}
-
-	public static Tune cyborg(float flyingSpeed, boolean sprint, boolean boost) {
-		double bps = sprint && boost ? com.projecthero.mod.cyborg.CyborgConfig.FLIGHT_BOOST_BPS
-				: sprint ? com.projecthero.mod.cyborg.CyborgConfig.FLIGHT_SPRINT_BPS : com.projecthero.mod.cyborg.CyborgConfig.FLIGHT_CRUISE_BPS;
-		return fixedCruise(vanilla(flyingSpeed, sprint), bps / 20.0);
-	}
-
-	/**
-	 * v0.17.1 (user: "give blue beetle the same directional flight as everything else"): the flights that used to be
-	 * vanilla creative flight -- Blue Beetle, Hawk Moth's Swarm Flight and the Omnitrix's flying aliens -- on the shared
-	 * directional model like Cyborg / Thor / Max Steel: fixed cruise and sprint speeds in blocks a second.
-	 */
-	public static final double BLUE_BEETLE_CRUISE_BPS = 18.0, BLUE_BEETLE_SPRINT_BPS = 34.0;
-	public static final double HAWK_MOTH_CRUISE_BPS = 16.0, HAWK_MOTH_SPRINT_BPS = 30.0;
-	public static final double HEATBLAST_CRUISE_BPS = 18.0, HEATBLAST_SPRINT_BPS = 34.0;
-	public static final double STINKFLY_CRUISE_BPS = 16.0, STINKFLY_SPRINT_BPS = 30.0;
-	/**
-	 * v0.17.2 (user: "make ghost freaks flight the directional flight where he flies in the direction he looks please"): a
-	 * ghostly float along the look -- 15 b/s cruising, 30 sprinting (was 10 / 18); the slow climb stays (his flying speed).
-	 */
-	public static final double GHOSTFREAK_CRUISE_BPS = 15.0, GHOSTFREAK_SPRINT_BPS = 30.0;
-
-	/** v0.17.2: Ghostfreak's Ghost Flight (double-tap jump) -- 15 b/s cruising, 30 sprinting, along where he looks. */
-	public static Tune ghostfreak(float flyingSpeed, boolean sprint) {
-		return cruise(flyingSpeed, sprint, GHOSTFREAK_CRUISE_BPS, GHOSTFREAK_SPRINT_BPS);
-	}
-
-	/**
-	 * v0.17.2 round 4 (user: "make big chills flight the directional flight where he flies in the direction hes looking in please"):
-	 * Big Chill on the shared model, at about the speeds his wings already had (15.6 / 31 b/s).
-	 */
-	public static final double BIG_CHILL_CRUISE_BPS = 16.0, BIG_CHILL_SPRINT_BPS = 30.0;
-
-	/** v0.17.2 round 4: Big Chill's Moth Flight -- 16 b/s cruising, 30 sprinting, along where he looks. */
-	public static Tune bigChill(float flyingSpeed, boolean sprint) {
-		return cruise(flyingSpeed, sprint, BIG_CHILL_CRUISE_BPS, BIG_CHILL_SPRINT_BPS);
-	}
-
-	/**
-	 * v0.17.2 (user: "give jetray the directional flight and edit his flight speed, make it 25 blocks per second cruise and 45
-	 * blocks per second sprinting please"): the Recalibrated Omnitrix's Jetray on the shared model. Streamline (V) still flies
-	 * faster on top: x{@value #JETRAY_STREAMLINE_MULT}.
-	 */
-	public static final double JETRAY_CRUISE_BPS = 25.0, JETRAY_SPRINT_BPS = 45.0;
-	public static final double JETRAY_STREAMLINE_MULT = 2.0; // v0.17.2 (user: "make streamline double the flight speed")
-
-	/** v0.17.2: Jetray's flight -- 25 b/s cruising, 45 sprinting, both doubled with Streamline on (50 / 90). */
-	public static Tune jetray(float flyingSpeed, boolean sprint, boolean streamline) {
-		double k = streamline ? JETRAY_STREAMLINE_MULT : 1.0;
-		return cruise(flyingSpeed, sprint, JETRAY_CRUISE_BPS * k, JETRAY_SPRINT_BPS * k);
-	}
+	/** v0.17.2 (user: "make streamline double the flight speed"): Jetray's Streamline (V). */
+	public static final double JETRAY_STREAMLINE_MULT = 2.0;
 
 	/**
 	 * v0.17.2 round 4 (user: "while hes holding shift+X while flying he gets a green trail and flies at 200 blocks per second please"):
@@ -203,6 +129,21 @@ public final class DirectionalFlightModel {
 	/** Blocks kept between him and the first unloaded chunk, and the ticks of braking the rest of the clear stretch is spent on. */
 	public static final double SUPERSONIC_MARGIN = 24.0, SUPERSONIC_BRAKE_TICKS = 6.0;
 	private static final double SUPERSONIC_CREEP = 0.05;
+
+	/** v0.18.2: flights slower than this (blocks a tick) never outrun the chunks, so {@link #edgeLimit} leaves them alone. */
+	public static final double EDGE_FROM = 1.0;
+	/** The slowest {@link #edgeLimit} makes anybody: 5 blocks a second, until the world ahead arrives. */
+	public static final double EDGE_CREEP = 0.25;
+
+	/**
+	 * v0.18.2: {@code v} held to what the loaded world ahead allows ({@code clear} blocks along it), so a fast flier eases down at the edge
+	 * of the loaded chunks and speeds up again as they arrive, and never wakes up inside a mountain.
+	 */
+	public static Vec3 edgeLimit(Vec3 v, double clear) {
+		double speed = v.length();
+		double limit = Math.max(EDGE_CREEP, supersonicLimit(clear));
+		return speed <= limit ? v : v.scale(limit / speed);
+	}
 
 	/**
 	 * Blocks a tick he may fly with {@code clear} blocks of loaded chunks ahead: the full 10 with {@value #SUPERSONIC_LOOK} clear, easing down
@@ -242,7 +183,7 @@ public final class DirectionalFlightModel {
 	}
 
 	/** v0.17.1: a fixed-speed directional flight (cruise / sprint in blocks a second) on top of the vanilla tune. */
-	public static Tune cruise(float flyingSpeed, boolean sprint, double cruiseBps, double sprintBps) {
+	private static Tune cruise(float flyingSpeed, boolean sprint, double cruiseBps, double sprintBps) {
 		return fixedCruise(vanilla(flyingSpeed, sprint), (sprint ? sprintBps : cruiseBps) / 20.0);
 	}
 
@@ -252,66 +193,42 @@ public final class DirectionalFlightModel {
 				tune.maxHorizontal(), tune.forcedForward(), tune.sneakBoosts(), tune.pushCarryTicks(), tune.adoptPushes());
 	}
 
-	/**
-	 * Green Lantern Ring Flight: v0.15.15 -- 18 b/s cruising, 40 sprinting, Boost 55 (no longer derived from the
-	 * server's {@code flyingSpeed}); 8 b/s climb, 15 b/s boosting; Sneak is the Boost modifier while sprinting.
-	 */
-	public static Tune greenLantern(float flyingSpeed, boolean sprint, boolean boosting) {
-		double vertical = (boosting ? GreenLanternConfig.BOOST_VERTICAL_SPEED_BPS
-				: GreenLanternConfig.FLIGHT_VERTICAL_SPEED_BPS) / 20.0;
-		double bps = boosting ? GREEN_LANTERN_BOOST_BPS : sprint ? GREEN_LANTERN_SPRINT_BPS : GREEN_LANTERN_CRUISE_BPS;
-		return new Tune(bps / 20.0, vertical, 1.0, GreenLanternConfig.FLIGHT_ACCELERATION,
-				GreenLanternConfig.FLIGHT_ACCELERATION, GreenLanternConfig.FLIGHT_BRAKING, 0.0, 0.0, true,
-				PUSH_CARRY_TICKS, true);
+	/** Green Lantern Ring Flight: 8 b/s climb, 15 boosting. */
+	public static Tune greenLantern(double bps, boolean boosting) {
+		double vertical = (boosting ? GreenLanternConfig.BOOST_VERTICAL_SPEED_BPS : GreenLanternConfig.FLIGHT_VERTICAL_SPEED_BPS) / 20.0;
+		return new Tune(bps / 20.0, vertical, 1.0, GreenLanternConfig.FLIGHT_ACCELERATION, GreenLanternConfig.FLIGHT_ACCELERATION,
+				GreenLanternConfig.FLIGHT_BRAKING, 0.0, 0.0, false, PUSH_CARRY_TICKS, true);
 	}
 
 	/**
-	 * Kryptonian flight (v0.15.15 speeds): 20 b/s cruise, 45 sprinting, 55 with Flight Boost, 0.6 climb, strafe at 70%.
-	 * S now flies backward; turning around uses the old hard-brake rate ({@link KryptonianConfig#FLIGHT_BRAKE}), so
-	 * tapping S still stops him dead fast.
+	 * The Kryptonian's handling, shared by the Saiyan, Sentry, Shazam, Vision and most other heroes: 0.6 climb, strafe at 70%. S turns
+	 * around at the hard-brake rate ({@link KryptonianConfig#FLIGHT_BRAKE}), so tapping it stops him dead fast.
 	 */
-	public static Tune kryptonian(boolean sprint, boolean boost) {
-		double speed = sprint ? (boost ? KryptonianConfig.FLIGHT_BOOST_SPEED : KryptonianConfig.FLIGHT_SPRINT_SPEED)
-				: KryptonianConfig.FLIGHT_SPEED;
-		return new Tune(speed, KryptonianConfig.FLIGHT_VERTICAL_SPEED, 0.7, KryptonianConfig.FLIGHT_ACCELERATION,
+	public static Tune kryptonian(double bps) {
+		return new Tune(bps / 20.0, KryptonianConfig.FLIGHT_VERTICAL_SPEED, 0.7, KryptonianConfig.FLIGHT_ACCELERATION,
 				KryptonianConfig.FLIGHT_BRAKE, KryptonianConfig.FLIGHT_COAST, 0.0, 0.0, false, 0, true);
 	}
 
-	/**
-	 * v0.15.13: Nova's flight -- 20 blocks a second cruising, 40 sprinting ({@code NovaConfig}), 12 b/s straight up / down,
-	 * strafe at 80%, Green-Lantern-like handling.
-	 */
-	public static Tune nova(boolean sprint) {
-		double speed = sprint ? com.projecthero.mod.nova.NovaConfig.FLIGHT_SPRINT_SPEED : com.projecthero.mod.nova.NovaConfig.FLIGHT_SPEED;
-		return new Tune(speed, com.projecthero.mod.nova.NovaConfig.FLIGHT_VERTICAL_SPEED, 0.8, com.projecthero.mod.nova.NovaConfig.FLIGHT_ACCELERATION,
+	/** Nova: 12 b/s straight up / down, strafe at 80%, Green-Lantern-like handling. */
+	public static Tune nova(double bps) {
+		return new Tune(bps / 20.0, com.projecthero.mod.nova.NovaConfig.FLIGHT_VERTICAL_SPEED, 0.8, com.projecthero.mod.nova.NovaConfig.FLIGHT_ACCELERATION,
 				com.projecthero.mod.nova.NovaConfig.FLIGHT_BRAKE, com.projecthero.mod.nova.NovaConfig.FLIGHT_IDLE, 0.0, 0.0, false, PUSH_CARRY_TICKS, true);
 	}
 
-	/**
-	 * v0.16.5: the experimental Flight power -- 20 b/s cruising, 50 sprint-flying while there is Lift left ({@code lift}),
-	 * x1.6 on Afterburner, x1.5 in a Slipstream, 12 b/s up / down, Green Lantern handling. Hover hangs dead still (no
-	 * cruise, no climb: the flier only aims).
-	 */
-	public static Tune flightPower(boolean sprint, boolean lift, boolean afterburner, boolean slipstream, boolean hover) {
+	/** The Flight power: 12 b/s up / down, Green Lantern handling. Hover hangs dead still (no cruise, no climb: the flier only aims). */
+	public static Tune flightPower(double bps, boolean hover) {
 		if (hover) {
 			return new Tune(0.0, 0.0, 0.0, DEFAULT_ACCELERATION, DEFAULT_REVERSE, 0.5, 0.0, 0.0, false, PUSH_CARRY_TICKS, true);
 		}
-		double bps = flightPowerBps(sprint, lift, afterburner, slipstream);
 		return new Tune(bps / 20.0, com.projecthero.mod.hero.power.p03.FlightHandlers.VERTICAL_BPS / 20.0, 1.0, DEFAULT_ACCELERATION,
 				DEFAULT_REVERSE, DEFAULT_IDLE, 0.0, 0.0, false, PUSH_CARRY_TICKS, true);
 	}
 
-	/** v0.16.5: the Flight power's level-flight speed in blocks a second. */
-	public static double flightPowerBps(boolean sprint, boolean lift, boolean afterburner, boolean slipstream) {
-		double bps = sprint && lift ? com.projecthero.mod.hero.power.p03.FlightHandlers.SPRINT_BPS
-				: com.projecthero.mod.hero.power.p03.FlightHandlers.CRUISE_BPS;
-		if (afterburner) {
-			bps *= com.projecthero.mod.hero.power.p03.FlightHandlers.AFTERBURNER_MULT;
-		}
-		if (slipstream) {
-			bps *= com.projecthero.mod.hero.power.p03.FlightHandlers.SLIPSTREAM_MULT;
-		}
-		return bps;
+	/** The Flight power's level-flight speed: with no Lift left it only cruises. */
+	public static double flightPowerBps(boolean sprint, boolean boost, boolean lift, boolean afterburner, boolean slipstream) {
+		double burst = (afterburner ? com.projecthero.mod.hero.power.p03.FlightHandlers.AFTERBURNER_MULT : 1.0)
+				* (slipstream ? com.projecthero.mod.hero.power.p03.FlightHandlers.SLIPSTREAM_MULT : 1.0);
+		return FlightSpeeds.FLIGHT_POWER.bps(sprint && lift, boost, burst);
 	}
 
 	/**
@@ -377,7 +294,7 @@ public final class DirectionalFlightModel {
 
 	// ---------------------------------------------------------------- the model
 
-	/** The vertical input: Space up, Sneak down -- unless Sneak is this flight's boost modifier and the player is boosting. */
+	/** The vertical input: Space up, Sneak down -- unless Sneak is part of a held thrust's keys. */
 	public static int verticalInput(boolean jumping, boolean sneaking, boolean boosting) {
 		return (jumping ? 1 : 0) - (sneaking && !boosting ? 1 : 0);
 	}

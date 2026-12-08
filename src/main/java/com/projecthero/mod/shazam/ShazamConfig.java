@@ -66,9 +66,6 @@ public final class ShazamConfig {
 	public static final int SYNC_INTERVAL = 5;
 
 	// ---------------------------------------------------------------- flight (double-tap Space)
-	/** v0.17.7 Planet: 18 b/s cruising, 34 sprinting (was 22 / 44; Thor, Cosmic, flies 18 / 36). */
-	public static final double FLIGHT_CRUISE_BPS = 18.0;
-	public static final double FLIGHT_SPRINT_BPS = 34.0;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

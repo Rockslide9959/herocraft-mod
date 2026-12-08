@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.flight.FlightSpeeds;
 import com.projecthero.mod.ironman.ability.IronManAbilities;
 import com.projecthero.mod.ironman.item.IronManItems;
 
@@ -74,8 +75,7 @@ public final class IronManSuits {
 			.energyRegen(1.5f)
 			// v0.16.7 (user): auto-feeds you -- every suit but the Mk I does
 			.flight(1.0f, 0.07f)
-			.flightSpeeds(12.0, 18.0)
-			.maxFlightSpeed(18.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK2)
 			.noManualFlight() // v0.16.7 (user): no sustained flight -- its X move is the 5 s boot-jet hover
 			.repulsorTap(10.0f, 0f, 20)
 			.unibeam(0f)
@@ -104,9 +104,7 @@ public final class IronManSuits {
 			// v0.17.7 (user) Mk VI moveset: ~25% faster than the Mk III (20 / 32 -> 25 / 40), quicker take-off and tighter turns
 			// (acceleration 0.08 -> 0.11); the double-tap-sprint Flight Boost is x1.6 on top (EraTwoMk6Moves)
 			.flight(1.0f, com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_ACCELERATION)
-			.flightSpeeds(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_CRUISE_BPS,
-					com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_SPRINT_BPS)
-			.maxFlightSpeed(com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.FLIGHT_SPRINT_BPS)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK6)
 			// R: tap = quick repulsor, hold 1 s = charged (the shared repulsor slot code), Shift = dash
 			.repulsorTap(11.0f, 0f, 16)
 			.repulsorCharged(20.0f, 0f, 50, 20)
@@ -133,8 +131,7 @@ public final class IronManSuits {
 			.waterBreathing()
 			.targeting()
 			.flight(1.0f, 0.08f)
-			.flightSpeeds(15.0, 30.0) // v0.17.7 (user): 15 b/s, 30 sprinting (45 with the double-tap sprint boost, IronManSprintBoost)
-			.maxFlightSpeed(30.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK3)
 			.repulsorTap(14.0f, 0f, 10)
 			.repulsorCharged(22.0f, 0f, 50, 20)
 			.dash(19.0f, 0f, 160)
@@ -159,8 +156,7 @@ public final class IronManSuits {
 			.targeting()
 			.hydro()
 			.flight(1.0f, 0.08f)
-			.flightSpeeds(14.0, 22.0)
-			.maxFlightSpeed(22.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK4)
 			// v0.16.7 (user): real flight now (was .noManualFlight()) -- water-jet propulsors in water (IronManFlightFxClient)
 			.repulsorTap(14.0f, 0f, 10)
 			.unibeam(20.0f)
@@ -184,8 +180,7 @@ public final class IronManSuits {
 			.targeting()
 			.stealth()
 			.flight(1.0f, 0.08f)
-			.flightSpeeds(15.0, 30.0) // v0.17.7 (user) flight table: Mk V = the Mk III (15 / 30, boost 45)
-			.maxFlightSpeed(30.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK5)
 			// v0.16.7 (user): real flight now (was .noManualFlight() + the Shift+X Silent Glide) -- near-silent clear air jets
 			.repulsorTap(14.0f, 0f, 10)
 			.unibeam(18.0f)
@@ -210,8 +205,7 @@ public final class IronManSuits {
 			.targeting()
 			.coloredGlow()
 			.flight(1.7f, 0.14f)
-			.flightSpeeds(15.0, 32.0) // v0.17.7 (user) flight table: Mk VII 15 / 32, Afterburner 50 (between the Mk III and Mk VI)
-			.maxFlightSpeed(32.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK7)
 			.repulsorTap(17.0f, 0f, 10)
 			.unibeam(24.0f)
 			.missiles(0, 0f, 0f)
@@ -238,8 +232,7 @@ public final class IronManSuits {
 			.coloredGlow()
 			.hazardImmune()
 			.flight(1.7f, 0.14f)
-			.flightSpeeds(30.0, 60.0) // v0.17.7 (user) flight table: Mk VIII the fastest: 30 / 60, Escape Velocity 120 (+20% above y 200)
-			.maxFlightSpeed(60.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK8)
 			.repulsorTap(20.0f, 0f, 10)
 			.unibeam(28.0f)
 			.missiles(0, 0f, 0f)
@@ -271,8 +264,7 @@ public final class IronManSuits {
 			.coloredGlow()
 			.fireImmune()
 			.flight(1.7f, 0.14f)
-			.flightSpeeds(15.0, 35.0) // v0.17.7 (user) flight table: Mk IX = the Mk VI (15 / 35, boost 55)
-			.maxFlightSpeed(35.0)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_MK9)
 			.repulsorTap(21.0f, 0f, 10)
 			.unibeam(30.0f)
 			.missiles(0, 0f, 0f)
@@ -298,9 +290,8 @@ public final class IronManSuits {
 			.coloredGlow()
 			.hulkbuster()
 			.flight(1.0f, 0.06f)
-			.flightSpeeds(15.0, 25.0) // v0.17.7 (user): 15 b/s, 25 sprinting (was a 10 b/s hover with no sprint flight)
+			.flightSpeeds(FlightSpeeds.IRON_MAN_HULKBUSTER)
 			.noFlightLean()
-			.maxFlightSpeed(25.0)
 			.repulsorTap(24.0f, 0f, 10)
 			.unibeam(30.0f)
 			.missiles(0, 0f, 0f)

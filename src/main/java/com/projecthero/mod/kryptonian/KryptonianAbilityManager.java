@@ -101,9 +101,7 @@ public final class KryptonianAbilityManager {
 				if (pressed) {
 					if (shift) {
 						KryptonianAbilities.skyLaunch(player);
-					} else if (Kryptonian.isFlying(player)) {
-						KryptonianFlight.toggleBoost(player); // v0.14.11: X in flight is Flight Boost
-					} else {
+					} else if (!Kryptonian.isFlying(player)) { // v0.18.2: in flight X is empty (the boost is a double press of Sprint)
 						KryptonianAbilities.superDash(player);
 					}
 				}

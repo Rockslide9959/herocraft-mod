@@ -135,11 +135,10 @@ public class SilverSurferGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void fastestFlightNumbers(GameTestHelper helper) {
-		helper.assertTrue(Math.abs(SilverSurferFlight.tune(false, false).speed() * 20.0 - 60.0) < 1.0e-6, "cruise 60 b/s");
-		helper.assertTrue(Math.abs(SilverSurferFlight.tune(true, false).speed() * 20.0 - 110.0) < 1.0e-6, "sprint 110 b/s");
-		helper.assertTrue(Math.abs(SilverSurferFlight.tune(false, true).forcedForward() * 20.0 - 150.0) < 1.0e-6, "Light-Speed 150 b/s");
-		helper.assertTrue(SilverSurferConfig.LIGHT_SPEED_BPS > com.projecthero.mod.kryptonian.KryptonianConfig.FLIGHT_BOOST_SPEED * 20.0,
-				"faster than the Kryptonian boost");
+		helper.assertTrue(Math.abs(SilverSurferFlight.tune(20.0, true).forcedForward() * 20.0 - 150.0) < 1.0e-6, "Light-Speed 150 b/s");
+		for (com.projecthero.mod.flight.FlightSpeeds f : com.projecthero.mod.flight.FlightSpeeds.values()) {
+			helper.assertTrue(f == com.projecthero.mod.flight.FlightSpeeds.SILVER_SURFER || f.sprint < com.projecthero.mod.flight.FlightSpeeds.SILVER_SURFER.sprint && f.boost < com.projecthero.mod.flight.FlightSpeeds.SILVER_SURFER.boost, "faster than " + f);
+		}
 		helper.succeed();
 	}
 
