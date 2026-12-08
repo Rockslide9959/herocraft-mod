@@ -27,6 +27,7 @@
 		"SentryMidnightMixin",
 		"SquadKnockdownInputMixin",
 		"SquadKnockdownGlowMixin",
+		"SquadReviveInputMixin",
 		"SquadKnockdownGlowColorMixin",
 		"AlienXHallCameraMixin",
 		"RogueFirstPersonMixin",

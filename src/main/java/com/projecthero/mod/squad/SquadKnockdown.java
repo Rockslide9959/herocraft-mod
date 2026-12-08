@@ -98,8 +98,10 @@ public final class SquadKnockdown {
 	 * unbroken while the last one is at most this old. Letting go or looking away stops the packets and resets the revive.
 	 */
 	public static final int HOLD_GRACE_TICKS = 6;
-	/** How far the reviver's eyes may be from the knocked player's body. */
+	/** How far a normal-sized reviver's eyes may be from the knocked player's body (bigger bodies: {@link #reviveReach}). */
 	public static final double REVIVE_REACH = 3.5;
+	/** A normal player's standing eye height: every block of eye height above it is a block more reach. */
+	private static final double NORMAL_EYE = 1.62f;
 	/** Hold jump this long to give up. */
 	public static final int GIVE_UP_TICKS = 3 * 20;
 	/** Nobody left who could revive for this long = bleed out (5 s, so a squadmate stepping through a portal is not fatal). */
@@ -179,6 +181,12 @@ public final class SquadKnockdown {
 		PayloadTypeRegistry.playC2S().register(SquadKnockdownGiveUpPayload.TYPE, SquadKnockdownGiveUpPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SquadKnockdownGiveUpPayload.TYPE,
 				(payload, context) -> giveUp(context.player()));
+		PayloadTypeRegistry.playC2S().register(SquadReviveHoldPayload.TYPE, SquadReviveHoldPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SquadReviveHoldPayload.TYPE, (payload, context) -> {
+			if (context.player().serverLevel().getEntity(payload.targetId()) instanceof ServerPlayer target) {
+				holdRevive(context.player(), target);
+			}
+		});
 
 		// The knockdown is the last word before a death: after every death save (DEFAULT phase), before the orbit grave.
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
@@ -320,12 +328,40 @@ public final class SquadKnockdown {
 
 	/**
 	 * Could {@code mate} pick {@code downed} up at all (not counting reach): a different player in the same squad, alive,
-	 * not a spectator, not knocked themselves, in the same dimension.
+	 * not a spectator, not knocked themselves, in charge of their own body ({@link #bodyTaken}), in the same dimension.
 	 */
 	public static boolean standingFor(ServerPlayer mate, ServerPlayer downed) {
 		return mate != null && !com.projecthero.mod.space.mars.trials.TrialsGuard.collared(mate) && mate != downed && !mate.getUUID().equals(downed.getUUID()) && mate.isAlive() && !mate.isDeadOrDying()
-				&& !mate.isSpectator() && !mate.hasDisconnected() && !KNOCKED_PLAYERS.containsKey(mate.getUUID())
+				&& !mate.isSpectator() && !mate.hasDisconnected() && !KNOCKED_PLAYERS.containsKey(mate.getUUID()) && !bodyTaken(mate)
 				&& mate.level() == downed.level() && SquadManager.get(downed.server).sameSquad(mate.getUUID(), downed.getUUID());
+	}
+
+	/**
+	 * Something else is driving {@code player}'s body (a Hulk rampage, the Void, Khaji-Da, Nabu), so they can't revive anyone.
+	 * Both sides.
+	 */
+	public static boolean bodyTaken(Player player) {
+		return com.projecthero.mod.hulk.HulkControl.rampaging(player) || com.projecthero.mod.sentry.Sentry.inTakeover(player)
+				|| com.projecthero.mod.bluebeetle.KhajiDaTakeover.active(player) || com.projecthero.mod.doctorfate.DoctorFate.possessed(player);
+	}
+
+	/**
+	 * v0.18.2: how much higher than a normal player's {@code player}'s eyes sit above the feet of the body they control: 0 for a
+	 * normal or small body, about 3.8 for a 6-block Hulk. A Titan Shifter and a Hard-Light Mech pilot ride their big body, so
+	 * theirs is measured from its feet. Both sides.
+	 */
+	public static double extraEyeHeight(Player player) {
+		double eye = player.getEyeHeight();
+		if (com.projecthero.mod.titanshifter.entity.TitanFormEntity.isOwnerRider(player)
+				|| com.projecthero.mod.greenlantern.mech.HardLightMechEntity.isPilot(player)) {
+			eye = player.getEyeY() - player.getVehicle().getY();
+		}
+		return Math.max(0.0, eye - NORMAL_EYE);
+	}
+
+	/** How far {@code player}'s eyes may be from a knocked body to revive it: {@link #REVIVE_REACH}, more for a tall body. */
+	public static double reviveReach(Player player) {
+		return REVIVE_REACH + extraEyeHeight(player);
 	}
 
 	/** Is anyone in {@code player}'s squad still standing to revive them? */
@@ -474,7 +510,7 @@ public final class SquadKnockdown {
 		}
 	}
 
-	/** The revive hold, called for every interact packet (every 4 ticks while right-click is held on the knocked player). */
+	/** The revive hold, called for every {@link SquadReviveHoldPayload} or interact packet (every 4 ticks while right-click is held on the knocked player). */
 	public static InteractionResult holdRevive(ServerPlayer reviver, ServerPlayer target) {
 		Knock k = KNOCKED_PLAYERS.get(target.getUUID());
 		if (k == null || !SquadManager.get(target.server).sameSquad(reviver.getUUID(), target.getUUID())) {
@@ -503,13 +539,15 @@ public final class SquadKnockdown {
 		return InteractionResult.CONSUME;
 	}
 
-	private static boolean inReach(ServerPlayer reviver, ServerPlayer target) {
+	/** Both sides: is {@code target}'s body within {@code reviver}'s {@link #reviveReach}? */
+	public static boolean inReach(Player reviver, Player target) {
 		Vec3 eye = reviver.getEyePosition();
 		AABB b = target.getBoundingBox();
 		double dx = Math.max(Math.max(b.minX - eye.x, 0.0), eye.x - b.maxX);
 		double dy = Math.max(Math.max(b.minY - eye.y, 0.0), eye.y - b.maxY);
 		double dz = Math.max(Math.max(b.minZ - eye.z, 0.0), eye.z - b.maxZ);
-		return dx * dx + dy * dy + dz * dz <= REVIVE_REACH * REVIVE_REACH;
+		double reach = reviveReach(reviver);
+		return dx * dx + dy * dy + dz * dz <= reach * reach;
 	}
 
 	private static void cancelRevive(MinecraftServer server, Knock k) {

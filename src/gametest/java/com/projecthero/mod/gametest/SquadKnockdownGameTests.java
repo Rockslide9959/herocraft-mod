@@ -2,9 +2,14 @@ package com.projecthero.mod.gametest;
 
 import com.projecthero.mod.event.boss.BossTargets;
 import com.projecthero.mod.event.boss.BossThreat;
+import com.projecthero.mod.hulk.Hulk;
+import com.projecthero.mod.hulk.HulkConfig;
+import com.projecthero.mod.hulk.HulkControl;
 import com.projecthero.mod.squad.Squad;
 import com.projecthero.mod.squad.SquadKnockdown;
 import com.projecthero.mod.squad.SquadManager;
+import com.projecthero.mod.titanshifter.entity.TitanFormEntity;
+import com.projecthero.mod.titanshifter.entity.TitanShifterEntities;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -15,6 +20,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
@@ -287,6 +293,120 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		SquadKnockdown.holdRevive(far, a);
 		helper.assertTrue(SquadKnockdown.isReviving(b) && !SquadKnockdown.isReviving(far), "one reviver at a time");
 		done(helper, squad, a, b, far, stranger);
+	}
+
+	/** Sets {@code p}'s body to {@code height} blocks and its box and eyes with it. */
+	private static void size(ServerPlayer p, double height) {
+		p.getAttribute(Attributes.SCALE).setBaseValue(height / 1.8);
+		p.refreshDimensions();
+	}
+
+	/** Holds the revive from {@code from}, and checks it fills a tick per tick, all the way up. */
+	private static void revivesFrom(GameTestHelper helper, ServerPlayer reviver, ServerPlayer downed, Squad squad) {
+		helper.onEachTick(() -> SquadKnockdown.holdRevive(reviver, downed));
+		int[] seen = new int[1];
+		helper.runAfterDelay(10, () -> seen[0] = SquadKnockdown.reviveProgress(downed));
+		helper.runAfterDelay(11, () -> helper.assertTrue(SquadKnockdown.reviveProgress(downed) - seen[0] == 1, "fills a tick per tick"));
+		helper.runAfterDelay(SquadKnockdown.REVIVE_TICKS + 5, () -> {
+			helper.assertTrue(!SquadKnockdown.isKnocked(downed) && !dead(downed), "back on their feet");
+			done(helper, squad, reviver, downed);
+		});
+	}
+
+	/** A full-rage (6-block) Hulk. */
+	private static ServerPlayer hulk(GameTestHelper helper, double x, double z) {
+		ServerPlayer p = mock(helper, x, z);
+		helper.assertTrue(Hulk.grant(p), "the Gamma power is granted");
+		Hulk.tryTransform(p);
+		helper.assertTrue(Hulk.isHulk(p), "precondition: the Hulk");
+		p.getAttribute(Attributes.SCALE).removeModifiers();
+		size(p, HulkConfig.MAX_HULK_HEIGHT);
+		helper.assertTrue(p.getEyeHeight() > 5.0f, "eyes 5 blocks up: " + p.getEyeHeight());
+		return p;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = SquadKnockdown.REVIVE_TICKS + 40)
+	public void aHulkStandingBesideThemRevives(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = hulk(helper, 5.0, 2.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		revivesFrom(helper, b, a, squad);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = SquadKnockdown.REVIVE_TICKS + 40)
+	public void aHulkStandingOverThemRevives(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 3.5, 3.5);
+		ServerPlayer b = hulk(helper, 3.5, 3.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		revivesFrom(helper, b, a, squad);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = SquadKnockdown.REVIVE_TICKS + 40)
+	public void aTitanSizedBodyRevives(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 6.0, 2.5);
+		size(b, 11.0);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		revivesFrom(helper, b, a, squad);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aTitanShifterInsideTheirTitanReachesTheGround(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 5.0, 2.5);
+		Squad squad = squad(helper, a, b);
+		TitanFormEntity form = TitanShifterEntities.TITAN_FORM.create(helper.getLevel());
+		form.bind(b, com.projecthero.mod.titanshifter.TitanType.GENERIC_TITAN);
+		form.moveTo(b.getX(), b.getY(), b.getZ(), 0f, 0f);
+		helper.getLevel().addFreshEntity(form);
+		helper.assertTrue(b.startRiding(form, true), "in the Titan");
+		form.positionRider(b);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(b.getEyeY() - a.getY() > 6.0, "eyes far up: " + (b.getEyeY() - a.getY()));
+		SquadKnockdown.holdRevive(b, a);
+		helper.assertTrue(SquadKnockdown.isReviving(b), "reviving from the Titan's eyes");
+		b.stopRiding();
+		form.discard();
+		done(helper, squad, a, b);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void normalReachIsUnchangedAndSmallBodiesKeepIt(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 1.5, 1.5);
+		ServerPlayer b = mock(helper, 1.5, 1.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(SquadKnockdown.reviveReach(b) == SquadKnockdown.REVIVE_REACH, "3.5 blocks: " + SquadKnockdown.reviveReach(b));
+		// eyes level with the top of the body's box, so the distance is the gap along x
+		double y = a.getBoundingBox().maxY - b.getEyeHeight();
+		double x = a.getBoundingBox().maxX;
+		b.moveTo(x + 3.55, y, a.getZ(), 0f, 0f);
+		SquadKnockdown.holdRevive(b, a);
+		helper.assertTrue(!SquadKnockdown.isReviving(b), "a step past it: no");
+		b.moveTo(x + 3.45, y, a.getZ(), 0f, 0f);
+		SquadKnockdown.holdRevive(b, a);
+		helper.assertTrue(SquadKnockdown.isReviving(b), "just inside it: yes");
+		size(b, 0.4);
+		helper.assertTrue(SquadKnockdown.reviveReach(b) == SquadKnockdown.REVIVE_REACH, "a tiny body reaches as far");
+		done(helper, squad, a, b);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aRampagingHulkCannotReviveAndIsNotStanding(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = hulk(helper, 4.5, 2.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(SquadKnockdown.hasStandingSquadmate(a), "a Hulk in control counts");
+		HulkControl.startRampage(b);
+		helper.assertTrue(HulkControl.rampaging(b), "precondition: rampaging");
+		SquadKnockdown.holdRevive(b, a);
+		helper.assertTrue(!SquadKnockdown.isReviving(b), "no revive mid-rampage");
+		helper.assertTrue(!SquadKnockdown.hasStandingSquadmate(a), "and he doesn't count as someone who could");
+		done(helper, squad, a, b);
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
