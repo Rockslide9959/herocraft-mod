@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.sentry;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.sentry.LetItOut;
 import com.projecthero.mod.sentry.Sentry;
 import com.projecthero.mod.sentry.SentryConfig;
@@ -231,12 +232,7 @@ public class LetItOutScreen extends Screen {
 		// the Light bar
 		int bw = Math.min(220, width - 40);
 		int bx = (width - bw) / 2, barY = sy + shaftH + 12;
-		g.fill(bx - 2, barY - 2, bx + bw + 2, barY + 10, 0xFF3A2A10);
-		g.fill(bx, barY, bx + bw, barY + 8, 0xFF120C04);
-		g.fill(bx, barY, bx + Math.round(bw * Mth.clamp(light / 100f, 0f, 1f)), barY + 8, 0xFFFFC83A);
-		for (int i = 1; i < 10; i++) {
-			g.fill(bx + bw * i / 10, barY, bx + bw * i / 10 + 1, barY + 8, 0x60000000);
-		}
+		VanillaBars.gauge(g, bx, barY + 1, bw, light / 100f, 0xFFFFC83A);
 		long left = Math.max(0L, SentryConfig.TRIAL_TICKS * 50L - (ms - openedMs));
 		String secs = String.format(java.util.Locale.ROOT, "%.1f", left / 1000f);
 		g.drawCenteredString(font, Component.translatable("screen.projecthero.let_it_out.light", Math.round(light), secs), width / 2, barY + 13,

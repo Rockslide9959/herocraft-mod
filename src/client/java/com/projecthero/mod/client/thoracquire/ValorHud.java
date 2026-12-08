@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.thoracquire;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.entity.MjolnirEntity;
 import com.projecthero.mod.thoracquire.Valor;
 import com.projecthero.mod.worthiness.Worthiness;
@@ -41,10 +42,7 @@ public final class ValorHud {
 		g.drawString(font, label, cx - font.width(label) / 2, y, 0xFFE8C46A, true);
 		int x0 = cx - W / 2;
 		int by = y + 11;
-		g.fill(x0 - 1, by - 1, x0 + W + 1, by + 3, 0xC0101018);
-		int fill = Math.round(W * pct / 100f);
-		g.fill(x0, by, x0 + fill, by + 2, 0xFFE8B030);
-		g.fill(x0, by, x0 + fill, by + 1, 0xFFFFE08A);
+		VanillaBars.bar(g, x0, by - 1, W, pct / 100f, 0xFFE8B030);
 		if (v >= Valor.MAX) {
 			boolean storm = mc.level.isThundering();
 			Component hint = Component.translatable(storm ? "projecthero.hud.valor.trial" : "projecthero.hud.valor.storm");

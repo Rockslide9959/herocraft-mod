@@ -2,6 +2,7 @@ package com.projecthero.mod.darkseid.entity;
 
 import java.util.UUID;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.darkseid.DarkseidConfig;
 import com.projecthero.mod.darkseid.DarkseidFx;
 import com.projecthero.mod.darkseid.DarkseidSounds;
@@ -298,7 +299,7 @@ public class MotherBoxEntity extends Entity {
 			}
 			if (tickCount % 5 == 0) {
 				channeler.displayClientMessage(Component.translatable("message.projecthero.mother_box.channel",
-						bar(progress), Math.round(progress * 100)).withStyle(ChatFormatting.AQUA), true);
+						BarText.of(50, progress, 0x55FFFF), Math.round(progress * 100)).withStyle(ChatFormatting.AQUA), true);
 			}
 			if (progress >= 1.0f) {
 				disable(server, channeler);
@@ -318,11 +319,6 @@ public class MotherBoxEntity extends Entity {
 			}
 		}
 		entityData.set(DATA_PROGRESS, progress);
-	}
-
-	private static String bar(float progress) {
-		int filled = Math.round(progress * 10);
-		return "▮".repeat(filled) + "▯".repeat(10 - filled);
 	}
 
 	private void refreshName() {

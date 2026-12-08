@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.beamclash.network.BeamClashForfeitPayload;
 import com.projecthero.mod.beamclash.network.BeamClashMashPayload;
 import com.projecthero.mod.beamclash.network.BeamClashPayload;
@@ -349,12 +350,9 @@ public final class BeamClashClient {
 		g.drawString(mc.font, t, x + BAR_W - mc.font.width(t), y - 11, 0xFF000000 | brighten(theirs));
 		// the tug bar
 		int split = x + Math.round(BAR_W * Mth.clamp(mine, 0f, 1f));
-		g.fill(x - 1, y - 1, x + BAR_W + 1, y + BAR_H + 1, 0xFF000000);
-		g.fill(x, y, split, y + BAR_H, yours);
-		g.fill(split, y, x + BAR_W, y + BAR_H, theirs);
-		g.fill(x, y, x + BAR_W, y + 1, 0x40FFFFFF);
+		VanillaBars.segments(g, x, y + 1, BAR_W, com.projecthero.mod.hero.visual.MutationMeters.Style.METER, new float[] { mine, 1f }, new int[] { yours, theirs });
 		g.fill(cx, y + BAR_H - 2, cx + 1, y + BAR_H, 0x80FFFFFF);
-		g.fill(split - 1, y - 2, split + 1, y + BAR_H + 2, 0xFFFFFFFF);
+		g.fill(split - 1, y - 1, split + 1, y + BAR_H + 1, 0xFFFFFFFF);
 		// what to press, wrapped to a fixed width
 		float pulse = 0.5f + 0.5f * Mth.sin((mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false)) * 1.2f);
 		int shade = 180 + Math.round(75 * pulse);

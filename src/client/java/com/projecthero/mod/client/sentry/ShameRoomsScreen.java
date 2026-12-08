@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.sentry.Sentry;
 import com.projecthero.mod.sentry.SentryConfig;
 import com.projecthero.mod.sentry.ShameRooms;
@@ -280,12 +281,7 @@ public class ShameRoomsScreen extends Screen {
 		// the Light bar (a gold gauge) at the bottom, with the time left
 		int bw = Math.min(260, width - 40);
 		int bx = (width - bw) / 2, by = height - 34;
-		g.fill(bx - 2, by - 2, bx + bw + 2, by + 10, 0xFF3A2A10);
-		g.fill(bx, by, bx + bw, by + 8, 0xFF120C04);
-		g.fill(bx, by, bx + Math.round(bw * Mth.clamp(light / 100f, 0f, 1f)), by + 8, 0xFFFFC83A);
-		for (int i = 1; i < 10; i++) {
-			g.fill(bx + bw * i / 10, by, bx + bw * i / 10 + 1, by + 8, 0x60000000);
-		}
+		VanillaBars.gauge(g, bx, by + 1, bw, light / 100f, 0xFFFFC83A);
 		long left = Math.max(0L, ROOM_LIMIT_MS - (ms - roomStartMs)) / 1000L;
 		g.drawCenteredString(font, Component.translatable("screen.projecthero.shame_rooms.light", Math.round(light), left), width / 2, by + 13, 0xFFE8D8A0);
 		// the title and the hint (wrapped to the window)

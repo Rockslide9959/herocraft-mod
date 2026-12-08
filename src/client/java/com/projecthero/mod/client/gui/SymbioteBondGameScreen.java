@@ -53,7 +53,6 @@ public class SymbioteBondGameScreen extends Screen {
 	private static final int ZONE_DIM = 0x2E9F55;
 	private static final int ZONE_BRIGHT = 0x4FD07E;
 	private static final int CORE = 0xB8FFD0;
-	private static final int METER_LO = 0x4A1E7A;
 	private static final int METER_HI = 0xA866F0;
 	private static final int DANGER = 0xD03040;
 
@@ -292,7 +291,7 @@ public class SymbioteBondGameScreen extends Screen {
 				col = 0xFF2E2240;
 				text = 0xFF6E6080;
 			}
-			g.fill(sx + 2, y + 11, sx + segW - 2, y + 14, col);
+			VanillaBars.hairline(g, sx + 2, y + 10, segW - 4, 1f, col);
 			Component name = Component.translatable("screen.projecthero.symbiote_bond_game.phase." + p);
 			List<FormattedCharSequence> nm = wrap(name, segW - 4);
 			if (!nm.isEmpty()) {
@@ -389,17 +388,10 @@ public class SymbioteBondGameScreen extends Screen {
 		}
 		y += 12;
 		boolean danger = !over && !inGap && meter < 0.25;
-		g.fill(x0 - 1, y - 1, x0 + inner + 1, y + METER_H + 1, danger ? argb(0.6f + 0.4f * breathe, DANGER) : 0xFF000000);
-		g.fill(x0, y, x0 + inner, y + METER_H, 0xFF1A1024);
-		int fillW = (int) Math.round(meter * inner);
-		if (fillW > 0) {
-			g.fillGradient(x0, y, x0 + fillW, y + METER_H, argb(1.0f, METER_HI), argb(1.0f, METER_LO));
-			g.fill(x0, y, x0 + fillW, y + 1, 0x50FFFFFF);
-		}
-		// quarter ticks
-		for (int q = 1; q < 4; q++) {
-			int qx = x0 + inner * q / 4;
-			g.fill(qx, y, qx + 1, y + METER_H, 0x40000000);
+		VanillaBars.bar(g, x0, y + 1, inner, (float) meter, METER_HI);
+		VanillaBars.steps(g, x0, y + 1, inner, 4);
+		if (danger) {
+			g.renderOutline(x0 - 1, y, inner + 2, 7, argb(0.6f + 0.4f * breathe, DANGER));
 		}
 		y += METER_H + 8;
 

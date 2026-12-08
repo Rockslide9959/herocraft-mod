@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.client.gui.MoveListOverlay;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.PowerSuppression;
@@ -180,7 +181,7 @@ public final class QuirkHud {
 		QuirkBand band = QuirkMeters.clientBand(mc.player);
 		MeterView view = new MeterView(barX, by - 1, barW, BAR_H, meter, band, spec, colour, now, overloaded, erased);
 		if (clientKit == null || !clientKit.drawMeterWidget(g, mc.player, view)) {
-			vanillaBands(g, view);
+			drawBands(g, view);
 		}
 		g.drawString(mc.font, value, stack.x0 + stack.width - mc.font.width(value), by - 2, text, true);
 	}
@@ -190,7 +191,7 @@ public final class QuirkHud {
 	 * danger zone, flickering white past 100), the danger zone faintly tinted, the sweet-spot shimmer, the band ticks, the edge
 	 * flashing in the red zone, and past 100 the push's time left as a sliver underneath.
 	 */
-	private static void vanillaBands(GuiGraphics g, MeterView v) {
+	public static void drawBands(GuiGraphics g, MeterView v) {
 		int x = v.x(), y = v.y(), w = v.w(), h = v.h();
 		QuirkMeterSpec spec = v.spec();
 		float ms = (System.currentTimeMillis() % 100000L) / 1000f;
@@ -207,14 +208,15 @@ public final class QuirkHud {
 			colour = lerpArgb(0.55f + 0.35f * flick, colour, 0xFFFFFFFF);
 		}
 		float frac = Mth.clamp(v.value(), 0f, 100f) / 100f;
-		VanillaHud.bar(g, x, y, w, frac, colour, MutationMeters.Style.METER);
+		VanillaBars.bar(g, x, y, w, frac, colour);
 		if (spec != null && !v.erased()) {
 			int sx = x + Math.round(w * spec.sweetFrom / 100f), rx = x + Math.round(w * spec.redFrom / 100f);
-			if (spends) {
-				g.fill(x, y, sx, y + h, 0x30FF3020);
-				g.fill(rx, y, x + w, y + h, 0x28FFC83A);
-			} else {
-				g.fill(rx, y, x + w, y + h, 0x38FF3020);
+			int empty = x + Math.round(w * frac); // only the empty part is tinted, so the fill keeps its colour
+			if (spends && empty < sx) {
+				g.fill(empty, y, sx, y + h, 0x30FF3020);
+			}
+			if (Math.max(rx, empty) < x + w) {
+				g.fill(Math.max(rx, empty), y, x + w, y + h, spends ? 0x28FFC83A : 0x38FF3020);
 			}
 		}
 		int fill = Math.round(w * frac);
@@ -264,90 +266,16 @@ public final class QuirkHud {
 				valueColour, MutationMeters.Style.HAIRLINE);
 	}
 
-	/**
-	 * v0.17.1 framework: the shared banded fill for a kit's own status block ({@link QuirkClientKit#drawStatus}) -- the bar's
-	 * box (border and background already drawn by the kit), {@code value} 0..100 and the kit's fill colour.
-	 */
-	public static void bandedFill(GuiGraphics g, net.minecraft.world.entity.player.Player player, Quirk q, int x, int y, int w, int h, float value,
+	/** The banded boss bar for a kit's own status block ({@link QuirkClientKit#drawStatus}): {@code value} 0..100, 5 px tall from {@code y}. */
+	public static void bandedBar(GuiGraphics g, net.minecraft.world.entity.player.Player player, Quirk q, int x, int y, int w, float value,
 			int colour) {
-		drawBands(g, new MeterView(x, y, w, h, value, QuirkMeters.clientBand(player), QuirkMeters.spec(q), colour | 0xFF000000,
+		drawBands(g, new MeterView(x, y, w, BAR_H, value, QuirkMeters.clientBand(player), QuirkMeters.spec(q), colour | 0xFF000000,
 				player.level().getGameTime(), Quirks.overloaded(player), PowerSuppression.isSuppressed(player)));
 	}
 
 	/** The danger colour (the red zone's pulse). */
 	private static final int DANGER = 0xFFFF4A3A;
 	private static final int GOLD = 0xFFFFC83A;
-
-	/**
-	 * v0.17.1 framework: the shared banded fill on any bar box -- the band tints and tick marks (SWEET start, RED start), the
-	 * fill in the Quirk's colour, the sweet-spot shimmer sweeping across it, the red-zone pulse (toward the danger colour, and
-	 * the box edge flashing), and past 100 a white-hot flicker with the push's time left as a sliver underneath. A
-	 * {@code SPENDS} meter (Focus / Matter) pulses in its LOW band instead and glows gold in its top band.
-	 */
-	public static void drawBands(GuiGraphics g, MeterView v) {
-		int x = v.x(), y = v.y(), w = v.w(), h = v.h();
-		QuirkMeterSpec spec = v.spec();
-		float ms = (System.currentTimeMillis() % 100000L) / 1000f;
-		boolean spends = spec != null && spec.direction == QuirkMeterSpec.Direction.SPENDS;
-		if (spec != null && !v.erased()) {
-			// band tints: the danger zone faintly red, a SPENDS meter's top band faintly gold
-			int sx = x + Math.round(w * spec.sweetFrom / 100f), rx = x + Math.round(w * spec.redFrom / 100f);
-			if (spends) {
-				g.fill(x, y, sx, y + h, 0x30FF3020);
-				g.fill(rx, y, x + w, y + h, 0x28FFC83A);
-			} else {
-				g.fill(rx, y, x + w, y + h, 0x38FF3020);
-			}
-		}
-		int fill = Math.round(w * Mth.clamp(v.value(), 0f, 100f) / 100f);
-		int colour = v.colour();
-		boolean danger = spec != null && spec.channelIsMeter && !v.erased() && spec.dangerous(v.value());
-		boolean beyond = v.band() == QuirkBand.BEYOND;
-		if (danger && !v.overloaded()) {
-			float pulse = 0.5f + 0.5f * Mth.sin(ms * 9f);
-			colour = lerpArgb(pulse * 0.65f, colour, DANGER);
-		}
-		if (beyond) {
-			float flick = 0.5f + 0.5f * Mth.sin(ms * 23f);
-			colour = lerpArgb(0.55f + 0.35f * flick, colour, 0xFFFFFFFF);
-		}
-		if (fill > 0) {
-			g.fill(x, y, x + fill, y + h, colour);
-			g.fill(x, y, x + fill, y + 1, 0x60FFFFFF);
-			if (v.band() == QuirkBand.SWEET && !v.erased() && !v.overloaded()) {
-				// the sweet-spot shimmer: a soft highlight sweeping along the fill
-				float pos = (ms * 0.7f) % 1.4f - 0.2f;
-				int cx = x + Math.round(fill * pos);
-				for (int k = -4; k <= 4; k++) {
-					int px = cx + k;
-					if (px >= x && px < x + fill) {
-						int a = (int) (110 * (1f - Math.abs(k) / 5f));
-						g.fill(px, y, px + 1, y + h, (a << 24) | 0xFFFFFF);
-					}
-				}
-			}
-			if (spends && v.band() == QuirkBand.RED && !v.erased()) {
-				int a = (int) (60 + 50 * (0.5f + 0.5f * Mth.sin(ms * 4f)));
-				g.fill(x, y, x + fill, y + 1, (a << 24) | 0xFFE080);
-			}
-		}
-		if (spec != null) {
-			// the band ticks
-			for (float t : new float[] { spec.sweetFrom, spec.redFrom }) {
-				int tx = x + Math.round(w * t / 100f);
-				g.fill(tx, y - 1, tx + 1, y + h + 1, 0xC0D8D8D8);
-			}
-		}
-		if (danger && !v.overloaded() && (System.currentTimeMillis() / 250L) % 2 == 0) {
-			g.renderOutline(x - 1, y - 1, w + 2, h + 2, DANGER);
-		}
-		if (beyond) {
-			Minecraft mc = Minecraft.getInstance();
-			float left = mc.player == null ? 0f : QuirkMeters.beyondLeft(mc.player);
-			g.fill(x, y + h + 1, x + Math.round(w * left), y + h + 2, 0xFFFFF0C0);
-			g.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFFFFE6A0);
-		}
-	}
 
 	private static int bandColour(QuirkMeterSpec spec, QuirkBand band, Quirk q, long now) {
 		return switch (band) {

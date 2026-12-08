@@ -248,7 +248,7 @@ public final class Trials {
 	@Nullable
 	public static TrialTeam capture(ServerPlayer p) {
 		MinecraftServer server = p.server;
-		if (TrialsWorld.level(server) == null || teamOf(p) != null) {
+		if (TrialsWorld.level(server) == null || teamOf(p) != null || !p.isAlive()) {
 			return null;
 		}
 		Set<ServerPlayer> group = group(p);
@@ -956,6 +956,12 @@ public final class Trials {
 		}
 		Long until = AIR_UNTIL.get(p.getUUID());
 		return until != null && until > p.server.overworld().getGameTime();
+	}
+
+	/** Five seconds to find their feet (a friend's Hulk may come out right beside them). */
+	static boolean justFreed(ServerPlayer p) {
+		Long until = AIR_UNTIL.get(p.getUUID());
+		return until != null && until - AIR_TICKS + 100 > p.server.overworld().getGameTime();
 	}
 
 	// ---------------------------------------------------------------- what players do
