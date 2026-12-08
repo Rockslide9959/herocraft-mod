@@ -14,7 +14,6 @@ import com.projecthero.mod.stand.network.StandFxPayload;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -35,7 +34,6 @@ import net.minecraft.world.entity.animal.horse.Variant;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -767,16 +765,12 @@ public final class Tusk {
 
 	/**
 	 * Diamond horse armour like Valkyrie's (user), also for Slow Dancers from before they had it. Armour the player put on stays.
-	 * Bound and vanishing (no glint), so it can't be taken off and never drops: whistling is no supply of free armour.
+	 * It can't be taken off and never drops ({@link PowerEquipmentLock#lockHorseArmour}).
 	 */
 	private static void armour(ServerPlayer p, AbstractHorse horse) {
-		if (!(horse instanceof Horse) || !horse.getBodyArmorItem().isEmpty()) {
-			return;
+		if (horse instanceof Horse && horse.getBodyArmorItem().isEmpty()) {
+			horse.setBodyArmorItem(PowerEquipmentLock.lockHorseArmour(p, new ItemStack(Items.DIAMOND_HORSE_ARMOR)));
 		}
-		ItemStack armour = new ItemStack(Items.DIAMOND_HORSE_ARMOR);
-		PowerEquipmentLock.bind(p, armour);
-		armour.enchant(p.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.VANISHING_CURSE), 1);
-		horse.setBodyArmorItem(armour);
 	}
 
 	private static void setBase(LivingEntity e, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> a, double v) {
