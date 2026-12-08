@@ -509,15 +509,15 @@ public final class PlanetTerrain {
 		mars.places(x, z, c);
 		double taken = MarsGround.taken(c), natural = 1 - taken;
 		double h = 70 + 6 * fbm(base, x / 200.0, z / 200.0, 4);
-		double me = mesa(x, z) * natural;
+		double mesa = mesa(x, z), me = mesa * natural;
 		double p0 = polar(x, z), p = p0 * (1 - Math.max(c.olympus, Math.max(c.crystal, c.duneSea)));
 		double cd = canyonDepth(x, z) * natural;
 		c.mesa = me;
 		c.polar = p;
 		c.canyon = cd / CANYON_DEPTH;
 		if (me > 0) {
-			double raise = 30 * me;
-			h += (Math.floor(raise / 6.0) * 6 + (raise % 6.0) * 0.25) * (1 - Math.min(1, c.canyon * 2)); // terraces, cut by the rift
+			double raise = 30 * mesa;
+			h += natural * (Math.floor(raise / 6.0) * 6 + (raise % 6.0) * 0.25) * (1 - Math.min(1, c.canyon * 2)); // terraces, cut by the rift
 		} else {
 			double dune = Math.sin((x * 0.7 + z * 0.3) / 9.0 + 3 * fbm(detail, x / 80.0, z / 80.0, 2));
 			h += 2.5 * dune * smooth(0.0, 0.5, fbm(shape, x / 150.0, z / 150.0, 2) + 0.3) * (1 - c.canyon);
