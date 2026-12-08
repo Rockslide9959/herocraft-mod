@@ -31,6 +31,7 @@ import net.minecraft.util.Mth;
 public final class VanillaHud {
 	private static final ResourceLocation HOTBAR = ResourceLocation.withDefaultNamespace("hud/hotbar");
 	private static final ResourceLocation SELECTION = ResourceLocation.withDefaultNamespace("hud/hotbar_selection");
+	private static final ResourceLocation NOTCHES = ResourceLocation.withDefaultNamespace("boss_bar/notched_10_progress");
 	/** One slot's width in the hotbar sprite (its 1-px outer edge aside). */
 	public static final int SLOT = 20;
 	/** The strip's height (the hotbar sprite's). */
@@ -172,45 +173,40 @@ public final class VanillaHud {
 		ResourceLocation fg = ResourceLocation.withDefaultNamespace("boss_bar/" + c + "_progress");
 		if (style == MutationMeters.Style.HAIRLINE) {
 			// the boss bar's middle three rows
-			hairline(g, bg, x, y + 1, w, w);
-			if (fill > 0) {
-				hairline(g, fg, x, y + 1, w, fill);
-			}
+			piece(g, bg, x, y, w, 0, w, true);
+			piece(g, fg, x, y, w, 0, fill, true);
 			return;
 		}
 		// v0.17.5 (user: "some of the bars for the abilities are bugged like this, can you replace those with meter style bars"):
 		// the Slab's black frame was a batched fill that got flushed AFTER the sprites, so it painted over the whole bar and only
 		// black showed (e.g. Nova's Force). Slab now draws exactly like the plain Meter.
-		bar(g, bg, x, y, w, w);
-		if (fill > 0) {
-			bar(g, fg, x, y, w, fill);
-		}
+		piece(g, bg, x, y, w, 0, w, false);
+		piece(g, fg, x, y, w, 0, fill, false);
 		if (style == MutationMeters.Style.GAUGE) {
-			bar(g, ResourceLocation.withDefaultNamespace("boss_bar/notched_10_background"), x, y, w, w);
-			if (fill > 0) {
-				bar(g, ResourceLocation.withDefaultNamespace("boss_bar/notched_10_progress"), x, y, w, fill);
-			}
+			notches(g, x, y, w);
 		}
 	}
 
-	private static void hairline(GuiGraphics g, ResourceLocation sprite, int x, int y, int w, int shown) {
-		int body = Math.min(shown, w - 2);
-		if (body > 0) {
-			g.blitSprite(sprite, 182, 5, 0, 1, x, y, body, 3);
-		}
-		if (shown > w - 2) {
-			g.blitSprite(sprite, 182, 5, 180, 1, x + w - 2, y, shown - (w - 2), 3);
+	/** The ten-part notches of a Gauge, spaced to the bar's own width. */
+	static void notches(GuiGraphics g, int x, int y, int w) {
+		com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+		for (int i = 1; i < 10; i++) {
+			g.blitSprite(NOTCHES, 182, 5, 17, 0, x + Math.round(w * i / 10f) - 1, y, 3, 5);
 		}
 	}
 
-	/** A boss-bar sprite {@code w} wide (its left part and its 2-px right end, so the end caps stay crisp), cut off at {@code shown}. */
-	private static void bar(GuiGraphics g, ResourceLocation sprite, int x, int y, int w, int shown) {
-		int body = Math.min(shown, w - 2);
-		if (body > 0) {
-			g.blitSprite(sprite, 182, 5, 0, 0, x, y, body, 5);
-		}
-		if (shown > w - 2) {
-			g.blitSprite(sprite, 182, 5, 180, 0, x + w - 2, y, shown - (w - 2), 5);
+	/**
+	 * Pixels {@code from} to {@code to} of a 182 x 5 bar sprite laid out {@code w} wide: its left end, its 2-px right end, and as much
+	 * of the middle as it takes (repeated past 182). {@code hairline}: only the middle three rows.
+	 */
+	static void piece(GuiGraphics g, ResourceLocation sprite, int x, int y, int w, int from, int to, boolean hairline) {
+		int v = hairline ? 1 : 0, h = hairline ? 3 : 5;
+		for (int i = from; i < to;) {
+			boolean end = i >= w - 2;
+			int u = end ? 182 - (w - i) : i < 180 ? i : 2 + (i - 180) % 178;
+			int n = end ? to - i : Math.min(Math.min(to, w - 2) - i, 180 - u);
+			g.blitSprite(sprite, 182, 5, u, v, x + i, y + v, n, h);
+			i += n;
 		}
 	}
 

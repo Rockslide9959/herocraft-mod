@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.carnage.CarnageSpawner;
 import com.projecthero.mod.carnage.entity.CarnageEntity;
 import com.projecthero.mod.carnage.entity.CrimsonMeteorEntity;
@@ -201,14 +202,9 @@ public final class SymbioteCarnageCall {
 		}
 	}
 
-	/** Action-bar progress: "Calling Carnage [||||||||....]". */
+	/** Action-bar progress: "Calling Carnage" and a red bar. */
 	private static MutableComponent progressBar(float progress) {
-		int filled = Math.round(progress * 20.0f);
-		MutableComponent bar = Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)
-				.append(Component.literal("|".repeat(filled)).withStyle(ChatFormatting.RED))
-				.append(Component.literal("|".repeat(20 - filled)).withStyle(ChatFormatting.DARK_GRAY))
-				.append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
-		return Component.translatable("message.projecthero.symbiote.carnage_call.progress", bar)
+		return Component.translatable("message.projecthero.symbiote.carnage_call.progress", BarText.of(80, progress, 0xFF5555))
 				.withStyle(ChatFormatting.DARK_RED);
 	}
 

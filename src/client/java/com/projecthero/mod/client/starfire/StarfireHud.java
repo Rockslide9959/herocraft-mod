@@ -3,6 +3,7 @@ package com.projecthero.mod.client.starfire;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 import com.projecthero.mod.client.gui.VanillaHud;
@@ -177,21 +178,20 @@ public final class StarfireHud {
 		g.drawString(font, fury, x0 + width - font.width(fury), by - 9, FURY_TEXT, true);
 		String rd = font.plainSubstrByWidth(reading, Math.max(10, width - font.width(joy) - font.width(fury) - 8));
 		g.drawString(font, rd, x0 + width / 2 - font.width(rd) / 2, by - 9, readingCol, true);
-		// the bar: 1 px border, 3 px inside
-		int bx0 = x0, bx1 = x0 + width, byTop = by;
-		g.fill(bx0, byTop, bx1, byTop + 5, 0xFF000000);
+		// the boss bar, the side the needle isn't on dimmed
+		int bx0 = x0, byTop = by;
 		int inner = width - 2;
-		for (int i = 0; i < inner; i++) {
-			float t = i / (float) (inner - 1); // 0 Joy .. 1 Fury
+		float needleT = (s.mood + 100f) / 200f;
+		VanillaBars.gradient(g, bx0, byTop, width, 1f, i -> {
+			float t = i / (float) (width - 1); // 0 Joy .. 1 Fury
 			int col = t < 0.5f ? lerp(0x3CE04A, 0xE8E8E8, t * 2f) : lerp(0xE8E8E8, 0xFF4A20, (t - 0.5f) * 2f);
 			// dim the side the needle isn't on
-			float needleT = (s.mood + 100f) / 200f;
 			boolean lit = needleT < 0.5f ? (t >= needleT && t <= 0.5f) : (t <= needleT && t >= 0.5f);
 			if (!lit) {
 				col = lerp(col, 0x202020, 0.65f);
 			}
-			g.fill(bx0 + 1 + i, byTop + 1, bx0 + 2 + i, byTop + 4, 0xFF000000 | col);
-		}
+			return col;
+		});
 		int mid = bx0 + 1 + inner / 2;
 		g.fill(mid, byTop - 1, mid + 1, byTop + 6, 0xFF808080);
 		int nx = bx0 + 1 + Math.round((inner - 1) * Mth.clamp((s.mood + 100f) / 200f, 0f, 1f));
@@ -250,7 +250,6 @@ public final class StarfireHud {
 				: "hud.projecthero.starfire.burst_charge").getString() + " " + Math.round(f * 100) + "%";
 		label = mc.font.plainSubstrByWidth(label, Math.min(200, g.guiWidth() - 20));
 		g.drawString(mc.font, label, cx - mc.font.width(label) / 2, y - 10, move == StarfireState.CHARGE_NOVA ? 0xFFFFD24A : GREEN_TEXT, true);
-		g.fill(cx - w / 2, y, cx + w / 2, y + 5, 0xFF000000);
-		g.fill(cx - w / 2 + 1, y + 1, cx - w / 2 + 1 + Math.round((w - 2) * f), y + 4, move == StarfireState.CHARGE_NOVA ? 0xFFFFD24A : 0xFF5CFF5A);
+		VanillaBars.bar(g, cx - w / 2, y, w, f, move == StarfireState.CHARGE_NOVA ? 0xFFFFD24A : 0xFF5CFF5A);
 	}
 }

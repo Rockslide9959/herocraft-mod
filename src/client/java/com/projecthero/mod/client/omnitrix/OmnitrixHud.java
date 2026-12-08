@@ -3,6 +3,7 @@ package com.projecthero.mod.client.omnitrix;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 
@@ -367,7 +368,6 @@ public final class OmnitrixHud {
 			ly += 10;
 		}
 		float frac = Mth.clamp(t / (float) total, 0f, 1f);
-		g.fill(x + 6, y + bh - 8, x + bw - 6, y + bh - 4, recal ? 0xFF083008 : 0xFF300808);
-		g.fill(x + 6, y + bh - 8, x + 6 + (int) ((bw - 12) * frac), y + bh - 4, on ? hot : recal ? 0xFF30C020 : 0xFFC02018);
+		VanillaBars.bar(g, x + 6, y + bh - 8, bw - 12, frac, on ? hot : recal ? 0xFF30C020 : 0xFFC02018);
 	}
 }

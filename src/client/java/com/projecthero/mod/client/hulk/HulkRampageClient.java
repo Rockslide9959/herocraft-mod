@@ -3,6 +3,7 @@ package com.projecthero.mod.client.hulk;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.projecthero.mod.client.gui.VanillaBars;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hulk.HulkConfig;
 import com.projecthero.mod.hulk.HulkControl;
@@ -368,8 +369,7 @@ public final class HulkRampageClient {
 		}
 		float left = Math.max(0.0f, (s.rules.warnUntil - now - partial) / (float) Math.max(1, HulkConfig.control().warningTicks));
 		int w = Math.max(total, 80);
-		g.fill(cx - w / 2, by + box + 4, cx + w / 2, by + box + 6, 0x80000000);
-		g.fill(cx - w / 2, by + box + 4, cx - w / 2 + Math.round(w * Math.min(1.0f, left)), by + box + 6, left < 0.3f ? 0xFFFF5544 : 0xFFFFE070);
+		VanillaBars.bar(g, cx - w / 2, by + box + 3, w, left, left < 0.3f ? 0xFFFF5544 : 0xFFFFE070);
 		g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.hulk.warning_hint"), cx, by + box + 10, 0xFFB0B0B0);
 	}
 
@@ -490,8 +490,7 @@ public final class HulkRampageClient {
 		int total = com.projecthero.mod.hulk.HulkControl.durationTicks(s.wild.kind);
 		int w = Math.min(160, gw - 32);
 		int by = y + 12;
-		g.fill(cx - w / 2, by, cx + w / 2, by + 2, 0xFF303830);
-		g.fill(cx - w / 2, by, cx - w / 2 + Math.round(w * Math.min(1.0f, left / (float) Math.max(1, total))), by + 2, 0xFF7CFF4A);
+		VanillaBars.bar(g, cx - w / 2, by - 1, w, left / (float) Math.max(1, total), 0xFF7CFF4A);
 		int secs = (int) ((left + 19L) / 20L);
 		String clock = String.format(java.util.Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
 		Component line = s.wild.kind == HulkState.RAMPAGE_TAKEOVER

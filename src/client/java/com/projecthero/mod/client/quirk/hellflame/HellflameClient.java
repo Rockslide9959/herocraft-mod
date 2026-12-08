@@ -31,7 +31,6 @@ import net.minecraft.world.entity.player.Player;
  * thermometer ({@link #drawStatus}).
  */
 public final class HellflameClient implements QuirkClientKit {
-	private static final int BAR_BG = 0xC0141414;
 	private static final int BORDER = 0xFF4A4A4A;
 	private static final int NAME = 0xFFE2E2E2;
 	private static final int RED = 0xFFFF5A4A;
@@ -109,12 +108,7 @@ public final class HellflameClient implements QuirkClientKit {
 			}
 		}
 		g.fill(bulbX + 2, cy - 2, bulbX + 4, cy - 1, 0xC0FFFFFF);
-		// the bulb's heat flickers up into the tube
-		g.fill(bulbX + 8, by, barX, by + barH, colour);
-		g.fill(barX - 1, by - 1, barX + barW + 1, by + barH + 1, BORDER);
-		g.fill(barX + barW + 1, by, barX + barW + 2, by + barH, BORDER);
-		g.fill(barX, by, barX + barW, by + barH, BAR_BG);
-		QuirkHud.drawBands(g, new QuirkHud.MeterView(barX, by, barW, barH, beyond ? 100f : heat, band, QuirkMeters.spec(Quirk.HELLFLAME), colour,
+		QuirkHud.drawBands(g, new QuirkHud.MeterView(barX, by - 1, barW, 5, beyond ? 100f : heat, band, QuirkMeters.spec(Quirk.HELLFLAME), colour,
 				now, over, false));
 		g.drawString(mc.font, value, x0 + width - mc.font.width(value), by - 2, NAME, false);
 		int top = by - 3;

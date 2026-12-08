@@ -262,8 +262,7 @@ public final class HulkHud {
 			int w = 120;
 			g.drawCenteredString(mc.font, Component.translatable("hud.projecthero.hulk.hulk_smash_charge", Math.round(smash * 100.0f))
 					.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), cx, y, 0xFF7CFF4A);
-			g.fill(cx - w / 2, y + 11, cx + w / 2, y + 14, COLOR_BG);
-			g.fill(cx - w / 2, y + 11, cx - w / 2 + Math.round(w * smash), y + 14, smash >= 1.0f ? 0xFFFFFFFF : 0xFF7CFF4A);
+			VanillaBars.bar(g, cx - w / 2, y + 10, w, smash, smash >= 1.0f ? 0xFFFFFFFF : 0xFF7CFF4A);
 		}
 	}
 }

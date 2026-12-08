@@ -272,8 +272,8 @@ public final class IronManDroneClient {
 				+ " " + Math.round(inf * 100) + "%", half);
 		g.drawString(font, eLabel, x + 5, y + 15, IronManGui.TEXT_DIM, false);
 		g.drawString(font, iLabel, x + 10 + half, y + 15, IronManGui.TEXT_DIM, false);
-		IronManGui.hairline(g, x + 5, y + 25, half, 2, ef, ef < 0.15f ? IronManGui.ORANGE : IronManGui.BLUE, IronManGui.BAR_BG);
-		IronManGui.hairline(g, x + 10 + half, y + 25, half, 2, inf, inf < 0.3f ? IronManGui.RED : IronManGui.GREEN, IronManGui.BAR_BG);
+		IronManGui.hairline(g, x + 5, y + 25, half, ef, ef < 0.15f ? IronManGui.ORANGE : IronManGui.BLUE);
+		IronManGui.hairline(g, x + 10 + half, y + 25, half, inf, inf < 0.3f ? IronManGui.RED : IronManGui.GREEN);
 
 		double dist = d.distanceTo(mc.player);
 		float rf = (float) (dist / linkRange);
@@ -281,7 +281,7 @@ public final class IronManDroneClient {
 		String range = IronManGui.fit(font, Component.translatable("hud.projecthero.drone.range",
 				(int) Math.round(dist), linkRange).getString(), w - 10);
 		g.drawString(font, range, x + 5, y + 31, weak ? IronManGui.ORANGE : IronManGui.TEXT_DIM, false);
-		IronManGui.hairline(g, x + 5, y + 41, w - 10, 2, rf, weak ? IronManGui.ORANGE : IronManGui.CYAN_DIM, IronManGui.BAR_BG);
+		IronManGui.hairline(g, x + 5, y + 41, w - 10, rf, weak ? IronManGui.ORANGE : IronManGui.CYAN_DIM);
 
 		if (weak && blink) {
 			Component warn = Component.translatable("hud.projecthero.drone.weak");

@@ -560,14 +560,7 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 		}
 		float frac = rankProgress(s.willpowerXp, rank);
 		int col = max ? GOLD : GREEN;
-		g.fill(barX - 1, panelY + 16, barX + barW + 1, panelY + 20, 0xFF02100A);
-		g.fill(barX, panelY + 17, barX + barW, panelY + 19, 0xFF0A2A16);
-		int fw = Math.round(barW * frac);
-		g.fill(barX, panelY + 17, barX + fw, panelY + 19, col);
-		g.fill(barX, panelY + 17, barX + fw, panelY + 18, 0x60FFFFFF);
-		if (fw > 0) {
-			g.fill(barX + fw - 1, panelY + 15, barX + fw + 1, panelY + 21, 0xC0FFFFFF);
-		}
+		VanillaBars.bar(g, barX, panelY + 16, barW, frac, col);
 		glowLine(g, panelX + 4, panelX + panelW - 4, panelY + 23, 0x35F075, 0xC0);
 	}
 

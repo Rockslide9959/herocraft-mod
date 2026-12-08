@@ -528,9 +528,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 					IronManUiLayout.FAB_STAT_LABEL_W - 2);
 			g.drawString(font, label, rx, ry, IronManGui.TEXT_DIM, false);
 			int bx = rx + IronManUiLayout.FAB_STAT_LABEL_W;
-			g.fill(bx, ry + 2, bx + bw, ry + 6, 0xFF0A1822);
-			g.renderOutline(bx - 1, ry + 1, bw + 2, 6, LINE);
-			g.fill(bx, ry + 2, bx + Math.round(bw * bars[i]), ry + 6, STAT_COLORS[i]);
+			VanillaBars.bar(g, bx, ry + 2, bw, bars[i], STAT_COLORS[i]);
 			if (suit != null && mx >= bx - 1 && mx < bx + bw + 1 && my >= ry && my < ry + 9) {
 				float[] raw = StarkWorkbench.rawStats(suit);
 				String v = i == 3 && !suit.manualFlight()
@@ -702,18 +700,16 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		int px = bx + b.w() + 4;
 		int pw = IronManUiLayout.FAB_RIGHT_X + IronManUiLayout.FAB_RIGHT_W - b.right() - 4;
 		int py = by + 4;
-		g.fill(px - 1, py - 1, px + pw + 1, py + 5, LINE);
-		g.fill(px, py, px + pw, py + 4, 0xFF081018);
 		float pf = progressFrac();
 		int fw = Math.round(pw * pf);
-		g.fill(px, py, px + fw, py + 4, IronManGui.CYAN);
+		VanillaBars.bar(g, px, py, pw, pf, IronManGui.CYAN);
 		if (menu.running()) {
 			long ms = Util.getMillis();
 			int glow = (int) ((ms / 8) % (pw + 20)) - 10;
 			for (int k = -5; k <= 5; k++) {
 				int gx = px + glow + k;
 				if (gx >= px && gx < px + fw) {
-					g.fill(gx, py, gx + 1, py + 4, ((Math.round(140 * (1f - Math.abs(k) / 6f))) << 24) | 0xFFFFFF);
+					g.fill(gx, py + 1, gx + 1, py + 4, ((Math.round(140 * (1f - Math.abs(k) / 6f))) << 24) | 0xFFFFFF);
 				}
 			}
 		}
@@ -733,11 +729,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		// arrow from the grid to the output, filling with progress
 		int ax = x + 258;
 		int ay = y + 178;
-		g.fill(ax, ay, ax + 18, ay + 4, 0xFF0A1822);
-		g.fill(ax, ay, ax + Math.round(18 * progressFrac()), ay + 4, IronManGui.CYAN);
-		g.fill(ax + 18, ay - 2, ax + 19, ay + 6, LINE);
-		g.fill(ax + 19, ay - 1, ax + 20, ay + 5, LINE);
-		g.fill(ax + 20, ay, ax + 21, ay + 4, LINE);
+		VanillaBars.bar(g, ax - 2, ay, 14, progressFrac(), IronManGui.CYAN);
+		g.blitSprite(net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/villager/trade_arrow"), ax + 12, ay - 2, 10, 9);
 		// empty blueprint slot ghost
 		if (menu.blueprintStack().isEmpty()) {
 			var sl = menu.slots.get(9);

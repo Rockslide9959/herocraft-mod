@@ -7,6 +7,7 @@ import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.projecthero.mod.hero.visual.BarText;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.omnitrix.alien.AlienKit;
 import com.projecthero.mod.omnitrix.alien.AlienMove;
@@ -39,7 +40,6 @@ public final class OmnitrixInfo {
 	 */
 	public static final AbilitySlot[] KIT_SLOTS = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4,
 			AbilitySlot.SLOT_5, AbilitySlot.SLOT_6 };
-	private static final int BAR_CELLS = 20;
 
 	/** The guide's key labels: the default letters. */
 	public static final Function<AbilitySlot, Component> LETTERS = s -> Component.literal(String.valueOf(s.defaultKey()));
@@ -373,9 +373,7 @@ public final class OmnitrixInfo {
 	}
 
 	private static MutableComponent cells(float frac, ChatFormatting colour) {
-		int full = Math.round(BAR_CELLS * Math.max(0f, Math.min(1f, frac)));
-		return Component.literal("█".repeat(full)).withStyle(colour)
-				.append(Component.literal("█".repeat(BAR_CELLS - full)).withStyle(ChatFormatting.DARK_GRAY));
+		return BarText.of(100, frac, colour.getColor());
 	}
 
 	private static boolean has(String key) {
