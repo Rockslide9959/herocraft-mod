@@ -251,5 +251,11 @@
   },
   "undead.punch.fire": {
     "undead.punch.fire.layer1": 0
+  },
+  "moonfolk_cheer": {
+    "moonfolk_cheer.layer1": 5
+  },
+  "maw_rumble": {
+    "maw_rumble.layer1": 0
   }
 }

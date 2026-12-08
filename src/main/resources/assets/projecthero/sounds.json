@@ -6295,13 +6295,24 @@
     "subtitle": "subtitles.projecthero.moonfolk_ambient",
     "sounds": [
       {
-        "name": "projecthero:moon/hum1"
+        "name": "minecraft:mob/wandering_trader/idle1",
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:moon/hum2"
+        "name": "minecraft:mob/wandering_trader/idle2",
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:moon/hum3"
+        "name": "minecraft:mob/wandering_trader/idle3",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/idle4",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/idle5",
+        "pitch": 0.8
       }
     ]
   },
@@ -6309,10 +6320,24 @@
     "subtitle": "subtitles.projecthero.moonfolk_yes",
     "sounds": [
       {
-        "name": "projecthero:moon/yes1"
+        "name": "minecraft:mob/wandering_trader/yes1",
+        "volume": 0.938,
+        "pitch": 0.8
       },
       {
-        "name": "projecthero:moon/yes2"
+        "name": "minecraft:mob/wandering_trader/yes2",
+        "volume": 0.938,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/yes3",
+        "volume": 0.938,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/yes4",
+        "volume": 0.938,
+        "pitch": 0.8
       }
     ]
   },
@@ -6320,7 +6345,24 @@
     "subtitle": "subtitles.projecthero.moonfolk_no",
     "sounds": [
       {
-        "name": "projecthero:moon/no1"
+        "name": "minecraft:mob/wandering_trader/no1",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/no2",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/no3",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/no4",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/no5",
+        "pitch": 0.8
       }
     ]
   },
@@ -6328,10 +6370,20 @@
     "subtitle": "subtitles.projecthero.moonfolk_hurt",
     "sounds": [
       {
-        "name": "projecthero:moon/hurt1"
+        "name": "minecraft:mob/wandering_trader/hurt1",
+        "pitch": 0.85
       },
       {
-        "name": "projecthero:moon/hurt2"
+        "name": "minecraft:mob/wandering_trader/hurt2",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/hurt3",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/hurt4",
+        "pitch": 0.85
       }
     ]
   },
@@ -6339,7 +6391,9 @@
     "subtitle": "subtitles.projecthero.moonfolk_death",
     "sounds": [
       {
-        "name": "projecthero:moon/death"
+        "name": "minecraft:mob/wandering_trader/death",
+        "volume": 0.74,
+        "pitch": 0.7
       }
     ]
   },
@@ -6347,10 +6401,20 @@
     "subtitle": "subtitles.projecthero.moonfolk_cheer",
     "sounds": [
       {
-        "name": "projecthero:moon/cheer1"
+        "name": "minecraft:mob/wandering_trader/yes1",
+        "volume": 0.894
       },
       {
-        "name": "projecthero:moon/cheer2"
+        "name": "minecraft:mob/wandering_trader/yes2",
+        "volume": 0.894
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/yes3",
+        "volume": 0.894
+      },
+      {
+        "name": "minecraft:mob/wandering_trader/yes4",
+        "volume": 0.894
       }
     ]
   },
@@ -6358,7 +6422,20 @@
     "subtitle": "subtitles.projecthero.air_veil",
     "sounds": [
       {
-        "name": "projecthero:moon/veil"
+        "name": "minecraft:mob/breeze/idle_air1",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air3",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/breeze/idle_air4",
+        "pitch": 1.4
       }
     ]
   },
@@ -6366,7 +6443,8 @@
     "subtitle": "subtitles.projecthero.bone_horn",
     "sounds": [
       {
-        "name": "projecthero:moon/horn"
+        "name": "minecraft:item/goat_horn/call3",
+        "pitch": 0.75
       }
     ]
   },
@@ -6374,7 +6452,9 @@
     "subtitle": "subtitles.projecthero.maw_rumble",
     "sounds": [
       {
-        "name": "projecthero:moon/rumble"
+        "name": "minecraft:mob/warden/dig",
+        "volume": 0.884,
+        "pitch": 0.85
       }
     ]
   },
@@ -8713,6 +8793,44 @@
         "volume": 0.672,
         "pitch": 0.8,
         "attenuation_distance": 20
+      }
+    ]
+  },
+  "moonfolk_cheer.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/yes1",
+        "volume": 0.894,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/villager/yes2",
+        "volume": 0.894,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/villager/yes3",
+        "volume": 0.894,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "maw_rumble.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/nearby_closer_1",
+        "volume": 0.707,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/warden/nearby_closer_2",
+        "volume": 0.707,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/warden/nearby_closer_3",
+        "volume": 0.707,
+        "pitch": 0.8
       }
     ]
   }
