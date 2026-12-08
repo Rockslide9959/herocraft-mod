@@ -1,0 +1,18 @@
+// The Dust Hound's clips: see rig.js.
+'use strict';
+const { wob, hump } = require('./rig.js');
+const Z = [0, 0, 0], d = (...v) => v, F = d(0, 0, 0, 0, 0, 0);
+const L4 = (a, b) => ({ hand_r: { up: 'arm_r', lo: 'fore_r', end: 'hand_r', elbow: a, start: [0, 0, 0, 0, 0], rest: F }, hand_l: { up: 'arm_l', lo: 'fore_l', end: 'hand_l', elbow: a, start: [0, 0, 0, 0, 0], rest: F }, foot_r: { up: 'thigh_r', lo: 'shin_r', end: 'foot_r', elbow: b, start: [0, 0, 0, 0, 0], rest: F }, foot_l: { up: 'thigh_l', lo: 'shin_l', end: 'foot_l', elbow: b, start: [0, 0, 0, 0, 0], rest: F } });
+const R = { limbs: L4([-110, 40], [-50, 110]), always: /^(head|neck|jaw)$/, zero: ['body', 'body.p', 'chest', 'rump', 'neck', 'head', 'jaw', 'tail1', 'tail2'], clips: {} }, C = R.clips;
+C.idle = { n: 60, loop: 1, tr: {}, x(P, t) { const b = wob(t, 30); P['body.p'] = [0, -1.4 + 0.3 * b, 0]; P.neck[0] += 12; P.head[0] -= 6 - 2 * b; P.jaw[0] += 8 + 4 * wob(t, 10); P.tail1[1] += 10 * wob(t, 30); P.tail2[1] += 14 * wob(t, 30, -0.2); } };
+const foot = (u, st, step, lift) => { u = (u % 1 + 1) % 1; if (u < st) return [0, step * (u / st * 2 - 1), 0]; const v = (u - st) / (1 - st); return [lift * Math.sin(v * Math.PI), step * (1 - 2 * v * v * (3 - 2 * v)), 34 * Math.sin(v * Math.PI)]; };
+C.walk = { n: 16, loop: 1, tr: {}, x(P, t, L) { for (const [k, p] of [['hand_r', 0], ['foot_l', 0.05], ['hand_l', 0.5], ['foot_r', 0.55]]) { const [y, z, r] = foot(t / 16 + p, 0.55, 4.6, 3); L[k] = [0, y, z, r, 0, 0]; } P['body.p'] = [0, -1 + 0.5 * wob(t, 8), 0]; P.neck[0] += 10; P.jaw[0] += 8; P.tail1[0] -= 10; } };
+C.run = { n: 10, loop: 1, tr: {}, x(P, t, L) { const a = t / 10 * 2 * Math.PI; for (const [k, p] of [['hand_r', 0.5], ['hand_l', 0.62], ['foot_r', 0], ['foot_l', 0.12]]) { const [y, z, r] = foot(t / 10 + p, 0.36, 9, 5); L[k] = [0, y, z, r, 0, 0]; } P['body.p'] = [0, -1 + 1.8 * Math.sin(a + 0.6), 0]; P.chest[0] += 8 * Math.sin(a); P.rump[0] -= 14 * Math.sin(a); P.neck[0] += 18 - 7 * Math.sin(a); P.head[0] -= 14 - 4 * Math.sin(a); P.jaw[0] += 12; P.tail1[0] -= 16 + 10 * Math.sin(a); P.tail2[0] -= 8 * Math.sin(a - 0.8); } };
+// snap (6)
+C.bite = { n: 14, tr: { 'body.p': [[0, Z], [4, d(0, -2, 3)], [6, d(0, -1, -5), 'i'], [14, Z]], neck: [[0, d(10, 0, 0)], [4, d(-12, 0, 0)], [6, d(20, 0, 0), 'i'], [14, d(10, 0, 0)]], head: [[0, Z], [4, d(-20, 0, 0)], [6, d(-14, 0, 0)], [9, d(-10, 16, 10)], [14, Z]], jaw: [[0, d(8, 0, 0)], [4, d(52, 0, 0)], [6, d(-2, 0, 0), 'i'], [14, d(8, 0, 0)]] } };
+// crouches (10), then it's in the air
+C.crouch = { n: 12, tr: { 'body.p': [[0, Z], [10, d(0, -6, 3)], [12, d(0, -1, -2), 'i']], body: [[0, Z], [10, d(6, 0, 0)], [12, d(-12, 0, 0)]], neck: [[0, d(10, 0, 0)], [10, d(-14, 0, 0)]], head: [[0, Z], [10, d(-6, 0, 0)]], jaw: [[0, d(8, 0, 0)], [12, d(40, 0, 0)]] }, x(P, t) { P.tail1[1] += 20 * Math.sin(t * 1.5); } };
+C.leap = { n: 10, loop: 1, tr: { body: [[0, d(-12, 0, 0)]], neck: [[0, d(14, 0, 0)]], head: [[0, d(-20, 0, 0)]], jaw: [[0, d(52, 0, 0)]], hand_r: [[0, d(-1, 8, -8, -30, 0, 0)]], hand_l: [[0, d(1, 6, -9, -30, 0, 0)]], foot_r: [[0, d(0, 2, 8, 60, 0, 0)]], foot_l: [[0, d(0, 3, 6, 60, 0, 0)]], tail1: [[0, d(-20, 0, 0)]] } };
+// throws its head back and calls the rest
+C.howl = { n: 44, tr: { 'body.p': [[0, Z], [8, d(0, -2, 1)], [14, d(0, 1, 1)], [36, d(0, 1, 1)], [44, Z]], body: [[0, Z], [14, d(-8, 0, 0)], [36, d(-8, 0, 0)], [44, Z]], neck: [[0, d(10, 0, 0)], [8, d(24, 0, 0)], [14, d(-44, 0, 0), 'o'], [36, d(-42, 0, 0)], [44, d(10, 0, 0)]], head: [[0, Z], [14, d(-24, 0, 0), 'o'], [36, d(-22, 0, 0)], [44, Z]], jaw: [[0, d(8, 0, 0)], [14, d(34, 0, 0)], [36, d(28, 0, 0)], [42, d(4, 0, 0)]] }, x(P, t) { P.head[2] += 2 * hump(t, 12, 38) * Math.sin(t * 1.4); } };
+module.exports = R;
