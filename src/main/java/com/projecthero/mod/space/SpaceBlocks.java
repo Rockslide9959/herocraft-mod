@@ -68,6 +68,13 @@ public final class SpaceBlocks {
 			BLUE_MOON_CRYSTAL, BLUE_MOON_CRYSTAL_CLUSTER;
 	public static Block SHADOW_VEIL, MOON_MAW_MARKER;
 
+	/**
+	 * v0.18.2 Mars update. Crimson Dunes: crimson sand (falls). Olympus: scorched rock. Crystal Canyons: canyon crystal (two strengths of
+	 * glow) and its clusters. Crimsonite: ore and block. Clawed rock is a clue to what lives below.
+	 */
+	public static Block CRIMSON_SAND, SCORCHED_ROCK, CANYON_CRYSTAL, BRIGHT_CANYON_CRYSTAL, CANYON_CRYSTAL_CLUSTER, CRIMSONITE_ORE, CRIMSONITE_BLOCK,
+			CLAWED_MARTIAN_ROCK;
+
 	/** Every block above in registration order (the creative tab, the gametests). */
 	public static final List<Block> ALL = new ArrayList<>();
 
@@ -138,6 +145,27 @@ public final class SpaceBlocks {
 		PIRATE_SPAWNER_MARKER = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("pirate_spawner_marker"),
 				new com.projecthero.mod.space.block.SpaceMarkerBlock(com.projecthero.mod.space.block.SpaceMarkerBlock.Kind.PIRATE_SPAWNER, marker));
 		moon(marker);
+		mars(marsRock);
+	}
+
+	/** v0.18.2 Mars update (called at the end of {@link #initialize}). */
+	private static void mars(BlockBehaviour.Properties marsRock) {
+		CRIMSON_SAND = register("crimson_sand", new ColoredFallingBlock(new ColorRGBA(0xA63A24), BlockBehaviour.Properties.of()
+				.mapColor(MapColor.COLOR_RED).strength(0.5f).sound(SoundType.SAND)));
+		SCORCHED_ROCK = register("scorched_rock", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BLACK)
+				.instrument(NoteBlockInstrument.BASEDRUM).requiresCorrectToolForDrops().strength(1.8f, 6.0f).sound(SoundType.BASALT)));
+		CANYON_CRYSTAL = register("canyon_crystal", new net.minecraft.world.level.block.AmethystBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.COLOR_RED).strength(1.5f).sound(SoundType.AMETHYST).requiresCorrectToolForDrops().lightLevel(s -> 9)));
+		BRIGHT_CANYON_CRYSTAL = register("bright_canyon_crystal", new net.minecraft.world.level.block.AmethystBlock(BlockBehaviour.Properties.of()
+				.mapColor(MapColor.COLOR_PINK).strength(1.5f).sound(SoundType.AMETHYST).requiresCorrectToolForDrops().lightLevel(s -> 15)));
+		CANYON_CRYSTAL_CLUSTER = register("canyon_crystal_cluster", new net.minecraft.world.level.block.AmethystClusterBlock(7.0f, 3.0f,
+				BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).forceSolidOn().noOcclusion().strength(1.0f).sound(SoundType.AMETHYST_CLUSTER)
+						.lightLevel(s -> 8).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+		CRIMSONITE_ORE = register("crimsonite_ore", new DropExperienceBlock(UniformInt.of(4, 8), BlockBehaviour.Properties.of()
+				.mapColor(MapColor.TERRACOTTA_BLACK).requiresCorrectToolForDrops().strength(5.0f, 6.0f).sound(SoundType.BASALT).lightLevel(s -> 3)));
+		CRIMSONITE_BLOCK = register("crimsonite_block", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
+				.requiresCorrectToolForDrops().strength(6.0f, 9.0f).sound(SoundType.NETHERITE_BLOCK)));
+		CLAWED_MARTIAN_ROCK = register("clawed_martian_rock", new Block(marsRock));
 	}
 
 	/** v0.18.2 Moon update (called at the end of {@link #initialize}). */

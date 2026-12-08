@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {
+    "item": "projecthero:raw_crimsonite"
+  },
+  "result": {
+    "id": "projecthero:crimsonite_ingot",
+    "count": 1
+  },
+  "experience": 1.5,
+  "cookingtime": 100
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:crimsonite_block"
+    }
+  ],
+  "result": {
+    "id": "projecthero:crimsonite_ingot",
+    "count": 9
+  }
+}

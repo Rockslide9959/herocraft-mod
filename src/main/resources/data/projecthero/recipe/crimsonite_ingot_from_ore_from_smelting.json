@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "projecthero:crimsonite_ore"
+  },
+  "result": {
+    "id": "projecthero:crimsonite_ingot",
+    "count": 1
+  },
+  "experience": 1.5,
+  "cookingtime": 200
+}
