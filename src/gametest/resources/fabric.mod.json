@@ -410,6 +410,7 @@
       "com.projecthero.mod.gametest.TargetDummyGameTests",
       "com.projecthero.mod.gametest.PowerArmourGameTests",
       "com.projecthero.mod.gametest.SquadKnockdownGameTests",
+      "com.projecthero.mod.gametest.MarsRoverGameTests",
       "com.projecthero.mod.gametest.SoundFilesGameTests"
     ]
   },
