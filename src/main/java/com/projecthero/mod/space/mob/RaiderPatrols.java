@@ -48,7 +48,7 @@ public final class RaiderPatrols {
 	public static final int MIN_SIZE = 3, MAX_SIZE = 5;
 	/** Patrols within {@link #NEAR} blocks of a player before no more are made for them. */
 	public static final int MAX_PATROLS = 2;
-	public static final double NEAR = 160.0;
+	public static final double NEAR = 128.0;
 	/** Ticks between new patrols (3 to 5 minutes), and before the first one after arriving on Mars (2 minutes). */
 	public static final int MIN_GAP = 3600, MAX_GAP = 6000, FIRST_GAP = 2400;
 	/** No patrol appears this close to a parked rocket, or to where a player landed in the last {@link #LANDING_TICKS}. */
@@ -56,8 +56,10 @@ public final class RaiderPatrols {
 	public static final int LANDING_TICKS = 6000;
 	/** Faster than this (blocks a tick, so 9 blocks a second) is flying or driving: no patrol is made for that player. */
 	public static final double FAST = 0.45;
-	/** A patrol may go away beyond this distance from every player, when nobody faces it. */
+	/** A patrol goes away beyond this distance from every player, unless someone within {@link #SIGHT} faces it. */
 	public static final double DESPAWN_DIST = 128.0;
+	/** The Raiders' tracking range: no client ever has one further away than this. */
+	public static final double SIGHT = 160.0;
 	/** The patrol's first leg passes this far to one side of the player. */
 	public static final int PASS_MIN = 28, PASS_MAX = 56;
 	/** Cosine of 75 degrees: anything nearer to straight ahead than that counts as in front. */
@@ -158,7 +160,7 @@ public final class RaiderPatrols {
 	/** No player is facing {@code at} (a patrol only goes away then). */
 	static boolean unseen(ServerLevel level, Vec3 at) {
 		for (ServerPlayer p : level.players()) {
-			if (flat(p.position(), at) < 256 && ahead(p.position(), Vec3.directionFromRotation(0, p.getYRot()), at)) {
+			if (flat(p.position(), at) < SIGHT && ahead(p.position(), Vec3.directionFromRotation(0, p.getYRot()), at)) {
 				return false;
 			}
 		}

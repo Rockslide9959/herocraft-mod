@@ -211,7 +211,7 @@ public class MartianRaiderEntity extends SpaceHostile {
 
 	/** The leader walks from waypoint to waypoint and rests at each; the others keep loosely round it. */
 	static final class PatrolGoal extends Goal {
-		private static final double WALK = 0.6, KEEP_UP = 0.72, CATCH_UP = 0.95;
+		private static final double WALK = 0.75, KEEP_UP = 0.85, CATCH_UP = 1.05;
 		private final MartianRaiderEntity raider;
 		private MartianRaiderEntity head;
 		private int rest, alone, blocked, wait;
@@ -267,8 +267,8 @@ public class MartianRaiderEntity extends SpaceHostile {
 				int d = r.nextIntBetweenInclusive(60, 120);
 				raider.waypoint = raider.blockPosition().offset((int) (Math.cos(a) * d), 0, (int) (Math.sin(a) * d));
 			}
-			if (!raider.getNavigation().isDone()) {
-				return;
+			if (!raider.getNavigation().isDone() || !raider.onGround()) {
+				return; // in the air (just spawned, or a low-gravity hop) no path is ever found: that is not a dead end
 			}
 			heading = Math.atan2(raider.waypoint.getZ() - raider.getZ(), raider.waypoint.getX() - raider.getX());
 			for (double turn : new double[] { 0, 0.6, -0.6, 1.3, -1.3 }) { // a stretch at a time, round whatever is in the way

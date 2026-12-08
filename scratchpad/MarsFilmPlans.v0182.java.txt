@@ -426,83 +426,60 @@
 	}
 
 	private static volatile Vec3 leaderAt;
-	private static volatile boolean hunted;
-	private static int phase, since;
 
-	/** Waits in survival for a real Raider patrol, logs where it appeared, films it walking by, then walks up until it attacks. */
+	/** A staged patrol, made by the real RaiderPatrols code: 15 s of walking past, then the player steps into its sight. About 40 s. */
 	private static void patrol(Minecraft mc) {
-		mc.options.entityDistanceScaling().set(5.0);
-		mc.options.simulationDistance().set(10);
-		mc.options.renderDistance().set(12);
-		mc.options.broadcastOptions();
-		double[] at = find(PlanetTerrain.Variant.MARS_PLAINS);
-		at(5, () -> server(mc, p -> view(p, ground(at[0], at[1], 3), ground(at[0] + 30, at[1], 3))));
-		at(100, () -> server(mc, p -> {
-			p.server.getPlayerList().setSimulationDistance(10);
-			p.serverLevel().getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true, p.server);
-			p.setGameMode(GameType.SURVIVAL);
-			var seen = new java.util.HashSet<Integer>();
-			setStep((q, t) -> {
-				q.setHealth(q.getMaxHealth());
-				q.getFoodData().setFoodLevel(20);
-				com.projecthero.mod.space.mob.MartianRaiderEntity lead = null;
-				boolean hunt = false;
-				for (var r : q.serverLevel().getEntitiesOfClass(com.projecthero.mod.space.mob.MartianRaiderEntity.class, q.getBoundingBox().inflate(180))) {
-					if (seen.add(r.getId())) {
-						float yaw = net.minecraft.util.Mth.wrapDegrees(look(q.position(), r.position())[0] - q.getYRot());
-						System.out.println("[HARNESS] raider " + r.getId() + " at step " + t + " leader " + r.patrolLeader() + " distance " + (int) r.distanceTo(q) + " off view " + (int) Math.abs(yaw) + " target " + r.getTarget());
+		mc.options.entityDistanceScaling().set(3.0);
+		double[] o = find(PlanetTerrain.Variant.MARS_PLAINS);
+		Vec3 eye = ground(o[0] + 63, o[1] + 24, 5);
+		at(5, () -> server(mc, p -> view(p, eye, ground(o[0] + 45, o[1] - 20, 1))));
+		at(140, () -> server(mc, p -> {
+			p.serverLevel().getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			int x = (int) o[0] + 45, z = (int) o[1] - 25;
+			BlockPos spot = p.serverLevel().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+			try {
+				var m = com.projecthero.mod.space.mob.RaiderPatrols.class.getDeclaredMethod("spawn", ServerLevel.class, BlockPos.class, int.class, BlockPos.class);
+				m.setAccessible(true);
+				@SuppressWarnings("unchecked")
+				var group = (List<com.projecthero.mod.space.mob.MartianRaiderEntity>) m.invoke(null, p.serverLevel(), spot, 5, spot.offset(0, 0, 110));
+				System.out.println("[HARNESS] patrol of " + group.size() + " at " + spot);
+				setStep((q, t) -> {
+					leaderAt = group.get(0).getEyePosition();
+					if (t % 40 == 0) {
+						StringBuilder b = new StringBuilder("[HARNESS] step " + t);
+						for (var r : group) {
+							b.append(" | ").append(r.blockPosition().toShortString()).append(r.getTarget() == null ? "" : " HUNTING");
+						}
+						System.out.println(b);
 					}
-					hunt |= r.getTarget() == q;
-					if (r.patrolLeader() && (lead == null || r.distanceTo(q) < lead.distanceTo(q))) {
-						lead = r;
-					}
-				}
-				if (lead != null && t % 100 == 0) {
-					System.out.println("[HARNESS] leader distance " + (int) lead.distanceTo(q) + " at " + lead.blockPosition() + " hunting " + hunt);
-				}
-				leaderAt = lead == null ? null : lead.getEyePosition();
-				hunted = hunt;
-			});
-		}));
-		for (int i = 101; i < 14000; i++) {
-			at(i, () -> patrolTick(mc));
-		}
-		finish(mc, 14000);
-	}
-
-	private static void patrolTick(Minecraft mc) {
-		Vec3 to = leaderAt;
-		since++;
-		if (phase < 4 && to != null) {
-			float[] lk = look(mc.player.getEyePosition(), to);
-			mc.player.setYRot(lk[0]);
-			mc.player.setXRot(lk[1]);
-		}
-		if (phase == 0 && to != null && to.distanceTo(mc.player.position()) < 70) {
-			next(1);
-			mc.options.fov().set(35);
-			film("raider_patrol_walking");
-		} else if (phase == 1 && (since > 500 || hunted)) {
-			next(2);
-			mc.options.fov().set(70);
-			film("raider_patrol_attack");
-		} else if (phase == 2) {
-			mc.options.autoJump().set(true);
-			mc.options.keyUp.setDown(!hunted);
-			if (hunted || since > 900) {
-				next(3);
+				});
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
 			}
-		} else if (phase == 3 && since > 240) {
-			next(4);
-			filming = null;
-			System.out.println("[HARNESS] done");
-		} else if (phase == 4 && since > 40) {
-			Runtime.getRuntime().halt(0);
+		}));
+		at(150, () -> {
+			mc.options.fov().set(50);
+			film("raider_patrol_walking");
+		});
+		for (int i = 150; i < 640; i++) {
+			at(i, () -> {
+				if (leaderAt != null) {
+					float[] lk = look(mc.player.getEyePosition(), leaderAt);
+					mc.player.setYRot(lk[0]);
+					mc.player.setXRot(lk[1]);
+				}
+			});
 		}
-	}
-
-	private static void next(int p) {
-		phase = p;
-		since = 0;
-		System.out.println("[HARNESS] phase " + p);
+		at(450, () -> {
+			filming = null;
+			mc.options.fov().set(70);
+			server(mc, p -> {
+				Vec3 l = leaderAt;
+				view(p, ground(l.x + 16, l.z + 14, 2.7), l);
+				p.setGameMode(GameType.SURVIVAL);
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 400, 3, false, false));
+			});
+		});
+		at(455, () -> film("raider_patrol_attack"));
+		finish(mc, 640);
 	}

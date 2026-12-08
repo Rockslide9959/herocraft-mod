@@ -240,10 +240,10 @@ All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, bl
 **Raider patrols (v0.18.2, `space/mob/RaiderPatrols`, all numbers there):** the Raiders' only natural spawn. 3-5 Raiders appear 72-112
 blocks (measured flat) from every player, at least 75 degrees off where anyone looks or speeds, never within 100 blocks of a rocket
 or of a landing in the last 5 minutes, with no target. One every 3-5 minutes (the first 2 minutes after arriving), at most 2 within
-160 blocks, under vanilla's monster cap. None are made for players who are underground, in a rocket or faster than 9 blocks a second.
+128 blocks, under vanilla's monster cap. None are made for players who are underground, in a rocket or faster than 9 blocks a second.
 The first leg passes 28-56 blocks to the player's side; then legs of 60-120 blocks with 10-25 s rests. The leader wears a banner (no
 drop; another takes it if the leader dies). One sees you (36 blocks, line of sight): war cry, all attack. 16 s unseen: back to the
-route. They go away beyond 128 blocks when nobody faces them. Dust storms no longer change anything.
+route. They go away beyond 128 blocks when nobody within 160 faces them. Dust storms no longer change anything.
 
 ### The Ares Colossus
 

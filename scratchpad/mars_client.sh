@@ -3,6 +3,7 @@
 # The harness is only in the tree while the client runs.
 mode=$1
 busy() { powershell -NoProfile -Command "@(Get-CimInstance Win32_Process -Filter \"name='java.exe' or name='javaw.exe'\" | Where-Object { \$_.Name -eq 'javaw.exe' -or \$_.CommandLine -match 'KnotClient|devlaunchinjector|DevLaunchInjector|runClient' }).Count" | tr -d '\r'; }
+[ -n "$NOWAIT" ] && [ "$(busy)" != "0" ] && { echo "a Minecraft is open: skipped"; exit 1; }
 i=0
 until [ "$(busy)" = "0" ]; do i=$((i + 1)); [ $((i % 40)) = 1 ] && echo "waiting"; sleep 15; done
 rm -rf "run/mars_out_$mode" run/saves/MARS_*
