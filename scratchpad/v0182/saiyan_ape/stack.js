@@ -1,0 +1,1 @@
+const K=require(process.argv[2]+'/scratchpad/titan_gen_v0167/pngkit.js'),fs=require('fs');const [,,,out,...fl]=process.argv;const I=fl.map(f=>K.decode(f));const w=Math.max(...I.map(i=>i.w)),h=I.reduce((a,i)=>a+i.h,0),px=Buffer.alloc(w*h*4);let y=0;for(const i of I){for(let r=0;r<i.h;r++)i.px.copy(px,(y+r)*w*4,r*i.w*4,(r+1)*i.w*4);y+=i.h}fs.writeFileSync(out,K.encode(w,h,px));

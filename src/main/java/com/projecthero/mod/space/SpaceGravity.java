@@ -58,6 +58,9 @@ public final class SpaceGravity {
 		if (SpaceBodies.inRingZone(e.getX(), e.getY(), e.getZ())) {
 			return false; // the ring band pulls (walkable)
 		}
+		if (com.projecthero.mod.space.suit.SpaceSuit.magnetised(e)) {
+			return false; // v0.18.2: the Space Suit's boots hold on
+		}
 		if (e.isPassenger() || e.isFallFlying() || e.isNoGravity() || e instanceof FlyingMob || e.isInWater()) {
 			return false;
 		}

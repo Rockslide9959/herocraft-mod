@@ -1,0 +1,507 @@
+// v0.18.2 Space Suit + Oxygen Filler film harness (self-driving, self-closing). To use: copy to
+// src/client/java/com/projecthero/mod/client/SpaceGearFilmHarness.java, add "com.projecthero.mod.client.SpaceGearFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/spacegear.flag = the modes to film ("look filler moon belt"), run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Output: run/space_gear_out. Remove both before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.SpaceMod;
+import com.projecthero.mod.space.filler.OxygenFiller;
+import com.projecthero.mod.space.filler.OxygenFillerBlock;
+import com.projecthero.mod.space.filler.OxygenFillerBlockEntity;
+import com.projecthero.mod.space.item.OxygenTankItem;
+import com.projecthero.mod.space.suit.SpaceSuit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/SpaceGearFilmHarness.v0182.java.txt. */
+public final class SpaceGearFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, frame, t;
+	private static final File OUT = new File("space_gear_out");
+	private static String modes;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static String filming;
+	private static final List<Entity> CAST = new ArrayList<>();
+	private static int nextId = -5000;
+
+	@Override
+	public void onInitializeClient() {
+		try {
+			if (!Files.exists(Path.of("spacegear.flag"))) {
+				return;
+			}
+			modes = Files.readString(Path.of("spacegear.flag"));
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		OUT.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SpaceGearFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "gear-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				e.printStackTrace();
+			}
+		});
+	}
+
+	static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(OUT, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " at " + mc.player.position() + " v " + mc.player.getDeltaMovement() + " fuel " + SpaceSuit.state(mc.player).fuel()
+				+ " ground " + mc.player.onGround() + " magnet " + SpaceSuit.magnetised(mc.player));
+	}
+
+	/** {@code after} ticks after the step before. */
+	static void then(int after, Runnable r) {
+		AT.add(t += after);
+		PLAN.add(r);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SpaceGearFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(OUT, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.fov().set(60);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.broadcastOptions();
+			server(p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(24000L + 3500);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				p.getInventory().clearContent();
+			});
+			if (modes.contains("look")) {
+				look(mc);
+			}
+			if (modes.contains("filler")) {
+				filler(mc);
+			}
+			if (modes.contains("moon")) {
+				moon(mc);
+			}
+			if (modes.contains("belt")) {
+				belt(mc);
+			}
+			then(20, () -> System.out.println("[HARNESS] done"));
+			then(30, () -> Runtime.getRuntime().halt(0));
+		}
+		if (tk > 60) {
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == tk - 61) {
+					try {
+						PLAN.get(i).run();
+					} catch (Throwable e) {
+						e.printStackTrace();
+					}
+				}
+			}
+		}
+	}
+
+	static void wear(LivingEntity e) {
+		e.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SpaceItems.SPACE_HELMET));
+		e.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SpaceSuit.CHESTPLATE));
+		e.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SpaceSuit.LEGGINGS));
+		e.setItemSlot(EquipmentSlot.FEET, new ItemStack(SpaceSuit.BOOTS));
+	}
+
+	/** A stand-in player with the plain wide or slim skin. */
+	static RemotePlayer actor(Minecraft mc, boolean slim, double x, double z, float yaw) {
+		PlayerSkin skin = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/" + (slim ? "slim/alex.png" : "wide/steve.png")), null, null, null,
+				slim ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, true);
+		RemotePlayer a = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "Actor")) {
+			@Override
+			public PlayerSkin getSkin() {
+				return skin;
+			}
+
+			@Override
+			public boolean isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart part) {
+				return true;
+			}
+
+			@Override
+			public boolean shouldShowName() {
+				return false;
+			}
+		};
+		wear(a);
+		a.setId(nextId--);
+		a.moveTo(x, -60, z, yaw, 0);
+		a.setYBodyRot(yaw);
+		a.yBodyRotO = yaw;
+		a.setYHeadRot(yaw);
+		a.yHeadRotO = yaw;
+		mc.level.addEntity(a);
+		CAST.add(a);
+		return a;
+	}
+
+	static void clearCast() {
+		CAST.forEach(Entity::discard);
+		CAST.clear();
+	}
+
+	static void cam(double x, double eye, double z, float yaw, float pitch) {
+		server(p -> {
+			p.getAbilities().mayfly = p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(x, eye - 1.62, z, yaw, pitch);
+		});
+	}
+
+	private static void look(Minecraft mc) {
+		// the camera looks south (yaw 0) at the cast; an actor at yaw 180 faces it
+		then(0, () -> {
+			mc.options.hideGui = true;
+			cam(0.5, -58.6, 0.5, 0, 4);
+			for (int i = 0; i < 4; i++) {
+				actor(mc, false, 2.6 - i * 1.4, 4.6, new float[] { 180, 135, 90, 0 }[i]);
+			}
+		});
+		then(40, () -> shot("suit_wide"));
+		then(4, () -> {
+			clearCast();
+			for (int i = 0; i < 4; i++) {
+				actor(mc, true, 2.6 - i * 1.4, 4.6, new float[] { 180, 225, 270, 0 }[i]);
+			}
+		});
+		then(30, () -> shot("suit_slim"));
+		then(4, () -> {
+			clearCast();
+			actor(mc, false, 1.1, 2.5, 160);
+			actor(mc, true, -0.1, 2.5, 20);
+			cam(0.5, -58.5, 0.5, 0, 4);
+		});
+		then(30, () -> shot("suit_close"));
+		then(4, () -> {
+			clearCast();
+			cam(0.5, -58.4, 0.5, 0, 8);
+			RemotePlayer a = actor(mc, false, 3.2, 5, 140);
+			a.setPose(Pose.CROUCHING);
+			a = actor(mc, true, 1.7, 5, 20);
+			a.setPose(Pose.CROUCHING);
+			a = actor(mc, false, 0, 4.6, 110);
+			a.setPose(Pose.SWIMMING);
+			a = actor(mc, false, -2.2, 5, 150);
+			Entity boat = EntityType.BOAT.create(mc.level);
+			boat.setId(nextId--);
+			boat.moveTo(-2.2, -60, 5, 150, 0);
+			mc.level.addEntity(boat);
+			CAST.add(boat);
+			a.startRiding(boat, true);
+		});
+		then(40, () -> shot("suit_poses"));
+		then(4, () -> {
+			clearCast();
+			actor(mc, false, 2, 4.4, 30).setAttached(SpaceSuit.THRUST, SpaceSuit.UP);
+			actor(mc, false, 0.5, 4.4, 320).setAttached(SpaceSuit.THRUST, SpaceSuit.MOVE);
+			actor(mc, true, -1, 4.4, 20).setAttached(SpaceSuit.THRUST, SpaceSuit.BRAKE);
+		});
+		then(20, () -> shot("suit_jets"));
+		then(4, () -> {
+			clearCast();
+			RemotePlayer a = actor(mc, false, 2, 4.4, 200);
+			a.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+			a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+			a = actor(mc, true, 0.5, 4.4, 160);
+			a.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			a.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+			a.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+			a = actor(mc, true, -1, 4.4, 160);
+			a.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+		});
+		then(20, () -> shot("suit_mixed"));
+		// the suit turning, as a film
+		then(4, () -> {
+			clearCast();
+			cam(0.5, -58.7, 0.5, 0, 6);
+			actor(mc, false, 1.3, 3.2, 180);
+			actor(mc, true, -0.3, 3.2, 180);
+			film("suit_turn");
+		});
+		for (int i = 1; i <= 120; i++) {
+			float yaw = 180 + i * 3;
+			then(1, () -> CAST.forEach(e -> {
+				e.setYRot(yaw);
+				e.setYBodyRot(yaw);
+				e.setYHeadRot(yaw);
+			}));
+		}
+		then(2, () -> {
+			filming = null;
+			clearCast();
+			mc.options.hideGui = false;
+			server(SpaceGearFilmHarness::wear);
+		});
+		then(20, () -> shot("suit_first_person"));
+	}
+
+	static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	private static void filler(Minecraft mc) {
+		BlockPos pos = new BlockPos(0, -60, 3);
+		then(4, () -> {
+			mc.options.hideGui = true;
+			cam(0.9, -58.9, 1.5, 8, 28);
+			server(p -> {
+				wear(p);
+				ServerLevel l = p.serverLevel();
+				l.setBlockAndUpdate(pos, OxygenFiller.BLOCK.defaultBlockState().setValue(OxygenFillerBlock.FACING, Direction.NORTH));
+				l.setBlockAndUpdate(pos.west(2), OxygenFiller.BLOCK.defaultBlockState().setValue(OxygenFillerBlock.FACING, Direction.EAST));
+				OxygenFillerBlockEntity be = (OxygenFillerBlockEntity) l.getBlockEntity(pos);
+				for (int i = 0; i < 3; i++) {
+					ItemStack tank = new ItemStack(SpaceItems.OXYGEN_TANK);
+					OxygenTankItem.setCharge(tank, i == 0 ? OxygenTankItem.CAPACITY : i == 1 ? OxygenTankItem.CAPACITY * 3 / 4 : 0);
+					be.setItem(i, tank);
+				}
+				be.setItem(4, new ItemStack(Items.REDSTONE, 12));
+			});
+			film("filler_working");
+		});
+		then(60, () -> shot("filler"));
+		then(100, () -> {
+			filming = null;
+			mc.options.hideGui = false;
+			server(p -> p.openMenu((OxygenFillerBlockEntity) p.serverLevel().getBlockEntity(pos)));
+		});
+		then(20, () -> shot("filler_screen"));
+		then(4, () -> {
+			mc.player.closeContainer();
+			cam(1.4, -58.5, 5.6, 155, 25);
+			server(p -> {
+				OxygenFillerBlockEntity be = (OxygenFillerBlockEntity) p.serverLevel().getBlockEntity(pos);
+				be.setItem(4, ItemStack.EMPTY);
+			});
+		});
+		then(20, () -> shot("filler_back"));
+		then(4, () -> server(p -> {
+			int i = 0;
+			for (var it : List.of(SpaceItems.SPACE_HELMET, SpaceSuit.CHESTPLATE, SpaceSuit.LEGGINGS, SpaceSuit.BOOTS, SpaceItems.OXYGEN_TANK, OxygenFiller.ITEM)) {
+				p.getInventory().setItem(i++, new ItemStack(it));
+			}
+			p.getInventory().selected = 5;
+		}));
+		then(4, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		then(20, () -> shot("icons"));
+		then(4, () -> mc.setScreen(null));
+	}
+
+	static void keys(Minecraft mc, boolean w, boolean jump, boolean sneak) {
+		mc.options.keyUp.setDown(w);
+		mc.options.keyJump.setDown(jump);
+		mc.options.keyShift.setDown(sneak);
+	}
+
+	static void go(String place) {
+		server(p -> {
+			p.getAbilities().mayfly = p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			SpaceMod.jump(p, place);
+			wear(p);
+			p.getInventory().clearContent();
+			wear(p);
+			p.getInventory().setItem(0, new ItemStack(SpaceItems.OXYGEN_TANK));
+			p.getInventory().setItem(1, new ItemStack(SpaceItems.OXYGEN_TANK));
+		});
+	}
+
+	private static void moon(Minecraft mc) {
+		then(4, () -> {
+			mc.options.hideGui = false;
+			go("moon");
+			server(p -> {
+				ServerLevel m = p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.MOON);
+				p.teleportTo(m, 40.5, 120, 40.5, 30, 12);
+			});
+		});
+		then(160, () -> server(p -> {
+			int x = p.getBlockX(), z = p.getBlockZ();
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.connection.teleport(x + 0.5, p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.2, z + 0.5, 30, 12);
+		}));
+		then(40, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			film("moon_hop");
+			keys(mc, true, false, false);
+		});
+		then(10, () -> keys(mc, true, true, false));
+		then(4, () -> keys(mc, true, false, false));
+		then(16, () -> keys(mc, true, true, false));
+		then(30, () -> shot("moon_lift"));
+		then(30, () -> keys(mc, true, false, false));
+		then(24, () -> keys(mc, true, false, true));
+		then(20, () -> shot("moon_brake"));
+		then(50, () -> keys(mc, false, false, false));
+		then(20, () -> {
+			filming = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		then(20, () -> shot("moon_hud"));
+		then(2, () -> {
+			mc.options.hideGui = true;
+			mc.player.setYRot(0);
+			mc.player.setXRot(5);
+			Vec3 c = mc.player.position();
+			int[] bits = { SpaceSuit.UP, SpaceSuit.MOVE, SpaceSuit.BRAKE };
+			for (int i = 0; i < 3; i++) {
+				RemotePlayer a = actor(mc, i == 2, c.x + 1.5 - i * 1.5, c.z + 4, i == 1 ? 320 : 25);
+				a.setPos(a.getX(), c.y + 0.7, a.getZ());
+				a.setAttached(SpaceSuit.THRUST, bits[i]);
+			}
+		});
+		then(24, () -> shot("moon_jets"));
+		then(2, SpaceGearFilmHarness::clearCast);
+	}
+
+	private static void belt(Minecraft mc) {
+		then(4, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			go("belt");
+		});
+		then(200, () -> server(p -> {
+			ServerLevel l = p.serverLevel();
+			BlockPos c = p.blockPosition(), best = null;
+			double d = 1e9;
+			for (BlockPos b : BlockPos.betweenClosed(c.offset(-90, -90, -90), c.offset(90, 90, 90))) {
+				if (b.distSqr(c) < d && !l.getBlockState(b).isAir() && l.getBlockState(b.offset(0, 1, 0)).isAir() && l.getBlockState(b.offset(0, 9, 0)).isAir()
+						&& !l.getBlockState(b.east(2)).isAir() && !l.getBlockState(b.west(2)).isAir() && !l.getBlockState(b.south(3)).isAir()
+						&& l.getBlockState(b.south(3).above()).isAir()) {
+					best = b.immutable();
+					d = b.distSqr(c);
+				}
+			}
+			System.out.println("[HARNESS] asteroid " + best);
+			p.setGameMode(GameType.SURVIVAL);
+			p.connection.teleport(best.getX() + 0.5, best.getY() + 1.9, best.getZ() + 0.5, 0, 15);
+		}));
+		then(40, () -> {
+			shot("boots_asteroid");
+			film("space_jets");
+			keys(mc, true, false, false);
+		});
+		then(14, () -> keys(mc, false, true, false));
+		then(16, () -> {
+			keys(mc, true, false, false);
+			mc.player.setXRot(-15);
+		});
+		then(24, () -> shot("space_steer"));
+		then(20, () -> keys(mc, false, false, true));
+		then(12, () -> shot("space_brake"));
+		then(40, () -> keys(mc, false, false, false));
+		then(14, () -> {
+			filming = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		then(10, () -> shot("space_hud"));
+		then(4, () -> go("ring"));
+		then(160, () -> server(p -> {
+			ServerLevel l = p.serverLevel();
+			BlockPos c = p.blockPosition(), best = null;
+			for (BlockPos b : BlockPos.betweenClosed(c.offset(-50, -14, -50), c.offset(50, 8, 50))) {
+				if ((best == null || b.distSqr(c) < best.distSqr(c)) && !l.getBlockState(b).isAir() && l.getBlockState(b.above()).isAir() && l.getBlockState(b.above(2)).isAir() && l.getBlockState(b.above(5)).isAir()) {
+					best = b.immutable();
+				}
+			}
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.connection.teleport(best.getX() + 0.5, best.getY() + 1.5, best.getZ() + 0.5, 60, 12);
+		}));
+		then(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		then(60, () -> {
+			shot("ring");
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings settings = new LevelSettings("GEAR_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(),
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(5175L, true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}

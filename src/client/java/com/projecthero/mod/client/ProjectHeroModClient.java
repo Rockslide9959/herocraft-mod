@@ -182,6 +182,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.worthy.WorthyClient.initialize(); // v0.17.7: Thor x Super Soldier -- the lend click, the thrown lent weapon
 		com.projecthero.mod.client.saiyan.kit.SpiritBombFx.initialize(); // v0.17.3: the Spirit Bomb's look and sound
 		com.projecthero.mod.client.saiyan.kit.SaiyanKitClient.initialize(); // v0.17.3 Saiyan revamp: the move kit's effects and poses
+		com.projecthero.mod.client.saiyan.ape.ApeClient.initialize(); // v0.18.2: the Great Ape's Mouth Blast
 		com.projecthero.mod.client.beamclash.BeamClashClient.initialize(); // v0.17.3
 		com.projecthero.mod.client.wardrobe.WardrobeClient.initialize(); // v0.16.5: Mannequin + Wardrobe
 		com.projecthero.mod.client.thor.BifrostTravelClient.initialize(); // v0.17.7: Bifrost Travel cinematic -- axe arcs, rider screen flashes

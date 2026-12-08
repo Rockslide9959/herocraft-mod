@@ -19,7 +19,7 @@ public abstract class BackpackCapeMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void projecthero$backpackNoCape(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float a, float b, float c,
 			float d, float e, float f, CallbackInfo ci) {
-		if (BackpackLayer.worn(p) != null) {
+		if (BackpackLayer.worn(p) != null || com.projecthero.mod.space.suit.SpaceSuit.chest(p)) { // v0.18.2: the suit's air pack too
 			ci.cancel();
 		}
 	}

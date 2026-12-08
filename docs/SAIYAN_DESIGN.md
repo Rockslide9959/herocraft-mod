@@ -96,3 +96,21 @@ down and out on the burst).
 **Sounds**: the user's Dragon Ball clips in local test builds only (git-ignored), the old synthesised / vanilla set in public
 builds; see `SaiyanSounds` and `docs/SAIYAN_DBZ_SOUND_MAP.md`. Every move has its own sound event now.
 Footage: `docs/screenshots/v0174/saiyan/`.
+
+## v0.18.2: Great Ape and Golden Great Ape (`saiyan/ape`, `client/saiyan/ape`)
+
+The form rules decide when he changes and for how long; `SaiyanApe` (through `SaiyanApeBridge`) is the body and the moves.
+`SaiyanApe.ENABLED` switches the moon on. He stays the player at 3x (1.8 x 5.4 hitbox, about 6 blocks drawn), like the Hulk.
+
+- **Change** (72 ticks, rooted, unhurt): four heartbeats with red eyes, three surges of growth, a roar. No room for the full body
+  within 1.25 blocks refuses it; a roof built over him stops the growth until it is gone. **Shrinking back** takes 26 ticks.
+- **Body**: knockback immune, +25% speed, +50% jump, 2-block steps, +3.5 reach. No items, doors or riding. Leaves and plants in his
+  way break when the terrain setting and mobGriefing allow. Death, logout, another dimension or spectator ends it at once.
+- **R Stomp Combo** right, left, both (10-20 a hit; radius 3.5, last one 5). **C Ground Pound** (16-32, radius 9, throws them up).
+  **Shift+G Mouth Blast**, hold up to 2 s (30-60 over 5 pulses, a tap does 60%; range 48; clashes with other beams). **X Leap**
+  (10-20 where he lands, radius 4.5). **V Chest Beat** (Slowness II and Weakness for 3 s, radius 12). Ranges are 0-100% Power.
+- **Golden**: the Mouth Blast is gold and explodes where it ends (12-24 more, radius 5, a small crater).
+- **Tail**: a sword or axe hit of 10+ while he is an ape cuts it off (`SaiyanApe.onTailCut`) and ends the form.
+
+Model, textures and clips are generated: `node scratchpad/v0182/saiyan_ape/write.js` (`ape.js` the rig, `paint.js` the fur,
+`anims.js` the clips). Films: `sh scratchpad/v0182/saiyan_ape/film.sh`, in `docs/screenshots/v0.18.2/saiyan_ape/`.
