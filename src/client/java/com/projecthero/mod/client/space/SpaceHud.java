@@ -8,6 +8,7 @@ import com.projecthero.mod.space.oxygen.SpaceLifeSupport;
 import com.projecthero.mod.space.oxygen.SpaceOxygen;
 import com.projecthero.mod.space.suit.SpaceSuit;
 
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,17 +28,29 @@ import net.minecraft.world.phys.Vec3;
  *     Alt 10,420 m
  *     Moon 1.2 km  (the nearest body, in its colour)
  *   markers: a small diamond and letter on screen where each body is (pinned to the screen edge when it is behind you)
- *   above the hotbar, right: O2 [Meter bar] value -- 14s / Tank 3:20 / Suit 0:45 / Sealed / No air!
+ *   left of the hotbar (v0.18.2, user), O2 at the bottom and the suit's jets over it:
+ *     Jets [orange Meter bar] 88%
+ *     O2 [Meter bar] value -- 14s / Tank 3:20 / Suit 0:45 / Sealed / No air!
  * </pre>
  */
 public final class SpaceHud {
 	public static final int MAX_W = 140;
-	private static final int OXY_W = 120;
+	/** A bar row's width, and the room under which a row becomes two lines (text over the bar). */
+	private static final int ROW_W = 110, ROW_MIN = 88;
+	/** The corner the bars took this frame, for whatever else sits bottom left (the rocket's marker). */
+	private static int barsLeft = Integer.MAX_VALUE, barsTop;
 
 	private SpaceHud() {
 	}
 
+	/** Where a bottom-left readout reaching to {@code right} ends, moved up from {@code wanted} if it would touch the air and jet bars. */
+	public static int bottomFor(int right, int wanted) {
+		return right + 4 > barsLeft ? Math.min(wanted, barsTop - 3) : wanted;
+	}
+
 	public static void render(GuiGraphics g, DeltaTracker delta) {
+		barsLeft = Integer.MAX_VALUE;
+		barsTop = g.guiHeight();
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
 		if (p == null || mc.level == null || mc.options.hideGui || com.projecthero.mod.client.space.rocket.RocketCamera.scene()) {
@@ -51,15 +65,59 @@ public final class SpaceHud {
 		jets(g, mc, p);
 	}
 
-	/** v0.18.2: the Space Suit's jet fuel, a notched Gauge over the O2 bar, wherever the jets work. */
+	/** v0.18.2: the Space Suit's jet fuel, an orange Meter over the O2 bar, wherever the jets work. */
 	private static void jets(GuiGraphics g, Minecraft mc, LocalPlayer p) {
 		if (!SpaceSuit.jetsReady(p)) {
 			return;
 		}
 		float fuel = SpaceSuit.state(p).fuel();
-		VanillaHud.meter(g, g.guiWidth() / 2 + 91 - OXY_W, g.guiHeight() - 71, OXY_W, Component.translatable("hud.projecthero.space.jets"), fuel,
-				fuel < 0.25f ? 0xFF5555 : 0xFFAA00, Math.round(fuel * 100) + "%", fuel < 0.25f ? VanillaHud.RED : VanillaHud.WHITE,
-				com.projecthero.mod.hero.visual.MutationMeters.Style.GAUGE);
+		row(g, mc, p, ROW_W, Component.translatable("hud.projecthero.space.jets"), fuel, ORANGE, Math.round(fuel * 100) + "%", "", fuel < 0.25f ? VanillaHud.RED : VanillaHud.WHITE);
+	}
+
+	/** Not a boss-bar colour: the white bar, tinted. */
+	private static final int ORANGE = -1;
+
+	/**
+	 * One bar, right up against the hotbar's left end (or the off-hand slot, or a left-handed player's attack indicator) and on top
+	 * of the bar before it. {@code tight}: the value when there is no room for {@code value}.
+	 */
+	private static void row(GuiGraphics g, Minecraft mc, LocalPlayer p, int width, Component label, float frac, int colour, String value, String tight, int valueColour) {
+		Font font = mc.font;
+		boolean left = p.getMainArm() == HumanoidArm.LEFT;
+		int right = g.guiWidth() / 2 - 91 - 4;
+		if (!left && !p.getOffhandItem().isEmpty()) {
+			right -= 29;
+		} else if (left && mc.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
+			right -= 22;
+		}
+		int room = right - 4, lw = font.width(label);
+		boolean two = room < ROW_MIN;
+		int w = Math.min(two ? 64 : width, room), x = right - w, barX = x, barW = w;
+		int bottom = barsTop == g.guiHeight() ? barsTop - 3 : barsTop - 2, y = bottom - 8; // the text line
+		if (two) {
+			y -= 6;
+			if (lw + 3 + font.width(value) > w) {
+				value = tight;
+			}
+			if (lw + 3 + font.width(value) > w) {
+				label = Component.empty();
+			}
+		} else {
+			barX = x + lw + 4;
+			barW = right - Math.max(font.width("0:00"), font.width(value)) - 3 - barX;
+		}
+		int barY = two ? bottom - 5 : y + 1;
+		g.drawString(font, label, x, y, VanillaHud.WHITE, true);
+		g.drawString(font, value, right - font.width(value), y, valueColour, true);
+		if (colour == ORANGE) {
+			g.setColor(1f, 0.55f, 0.12f, 1f);
+			VanillaHud.bar(g, barX, barY, barW, frac, 0xFFFFFF);
+			g.setColor(1f, 1f, 1f, 1f);
+		} else {
+			VanillaHud.bar(g, barX, barY, barW, frac, colour);
+		}
+		barsTop = y;
+		barsLeft = Math.min(barsLeft, x);
 	}
 
 	static String distance(double blocks) {
@@ -122,7 +180,8 @@ public final class SpaceHud {
 		}
 		SpaceOxygen.Air a = SpaceOxygen.get(p);
 		SpaceOxygen.Supply s = a.supplyKind();
-		if (s == SpaceOxygen.Supply.AIR && a.lungs() >= 1f) {
+		if (s == SpaceOxygen.Supply.AIR && a.lungs() >= 1f
+				|| s == SpaceOxygen.Supply.SEALED && p.getVehicle() instanceof com.projecthero.mod.greenlantern.entity.HardLightVehicleEntity) { // its controls are there
 			return;
 		}
 		float frac;
@@ -167,13 +226,14 @@ public final class SpaceHud {
 				colour = a.lungs() < 0.3f ? 0xFF5555 : 0xFFFFFF;
 			}
 		}
-		int x0 = g.guiWidth() / 2 + 91 - OXY_W;
-		int by = g.guiHeight() - 60;
-		Font font = mc.font;
-		if (font.width(value) > 60) {
-			value = font.plainSubstrByWidth(value, 60);
-		}
-		VanillaHud.meter(g, x0, by, OXY_W, Component.translatable("hud.projecthero.space.oxygen"), frac, colour, value,
+		String tight = switch (s) {
+			case SHELTER -> Component.translatable("hud.projecthero.space.fresh_air_short").getString();
+			case SUIT_RESERVE -> clock(Math.round(a.reserve() / 20f));
+			case TANK -> clock(Math.max(0, a.tank()) / 20);
+			default -> value;
+		};
+		// "Sealed" needs less, which keeps it off Iron Man's key column in a short window
+		row(g, mc, p, s == SpaceOxygen.Supply.SEALED ? 80 : ROW_W, Component.translatable("hud.projecthero.space.oxygen"), frac, colour, value, tight,
 				s == SpaceOxygen.Supply.LUNGS && a.lungs() < 0.3f ? VanillaHud.RED : VanillaHud.WHITE);
 	}
 

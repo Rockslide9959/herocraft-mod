@@ -24,7 +24,7 @@ and the structures, and phase 3 the mobs and the Ares Colossus, on top of the ho
 | `space/SpaceSpawnRules` | The phase 3 spawn hook (per dimension, see below). |
 | `client/space/SpaceSky`, `SpaceTextures` | The shared sky renderer and its generated planet textures. |
 | `client/space/SpaceClient` | Dimension effects, the four sky renderers, the overworld's high sky, the seamless flag. |
-| `client/space/SpaceHud` | The nav readout, the body markers and the O2 bar. |
+| `client/space/SpaceHud` | The nav readout, the body markers, and the O2 and Jets bars left of the hotbar (`row`; two-line rows in narrow windows). Other bottom-left readouts use `bottomFor` to stay clear of them. |
 | `client/mixin/SpaceOverworldSkyMixin`, `SpaceFogMixin`, `SpaceSeamlessScreenMixin` | The overworld sky above Y 320, the fog and the loading-screen skip. |
 | `mixin/SpaceDayLengthMixin`, `SpaceFlightKickMixin` | The planets' day length (`DimensionType.timeOfDay`) and no flying-kick in space. |
 
