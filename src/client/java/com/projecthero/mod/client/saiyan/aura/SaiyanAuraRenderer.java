@@ -192,7 +192,8 @@ public final class SaiyanAuraRenderer {
 		SaiyanLook from = st != null ? st.from : look;
 		float fade = st != null ? Mth.lerp(partial, st.fadeO, st.fade) : 1f;
 		int tt = SaiyanFx.transformingTicks(player);
-		boolean burst = tt < 30 && look != SaiyanLook.BASE; // powering down to Base has no flash
+		// powering down to Base has no flash: the live look too, as the eased one is a tick behind
+		boolean burst = tt < 30 && look != SaiyanLook.BASE && SaiyanFx.look(player) != SaiyanLook.BASE;
 		float charge = st != null ? Mth.lerp(partial, st.chargeO, st.charge) : (SaiyanFx.charging(player) ? 1f : 0f);
 		float groundDist = st != null ? st.ground : (player.onGround() ? 0f : -1f);
 		float daylight = st != null ? st.daylight : 1f;
