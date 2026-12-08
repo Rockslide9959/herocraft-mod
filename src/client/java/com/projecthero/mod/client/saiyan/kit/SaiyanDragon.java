@@ -114,11 +114,11 @@ final class SaiyanDragon {
 			for (int k = 0; k < SIDES; k++) {
 				int n = (k + 1) % SIDES;
 				SaiyanKitDraw.quad(glow, m, swell(mid[i], rings[i][k]), swell(mid[i], rings[i][n]), swell(mid[i + 1], rings[i + 1][n]), swell(mid[i + 1], rings[i + 1][k]),
-						r(c.glow()), g(c.glow()), b(c.glow()), 0.13f * fade);
+						r(c.glow()), g(c.glow()), b(c.glow()), 0.1f * fade);
 			}
 		}
 		pose.popPose();
-		SaiyanKitDraw.sphere(pose, cam, G(), at, size * 2.1f, r(c.glow()), g(c.glow()), b(c.glow()), 0.16f * fade, 12);
+		SaiyanKitDraw.glow(pose, cam, at.subtract(path.apply(head + 0.1).subtract(at).normalize().scale(size)), size * 3.4f, c.glow(), 0.22f * fade);
 	}
 
 	/** The body's half-width along it: a slim neck, a full chest, a long taper to the tail. */

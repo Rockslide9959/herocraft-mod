@@ -12670,6 +12670,7 @@
   "screen.projecthero.saiyan.form_wheel.keep": "Current form",
   "screen.projecthero.saiyan.form_wheel.base": "Power down",
   "screen.projecthero.saiyan.form_wheel.free": "Free",
+  "screen.projecthero.saiyan.form_wheel.power": "Power %s%%",
   "screen.projecthero.saiyan.form_wheel.cost": "%s Ki",
   "screen.projecthero.saiyan.form_wheel.drain": "%s Ki/s",
   "screen.projecthero.saiyan.form_wheel.drain_hp": "%s Ki/s, %s HP/s",

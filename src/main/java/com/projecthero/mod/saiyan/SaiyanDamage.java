@@ -49,6 +49,9 @@ public final class SaiyanDamage {
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+		if (source.is(DamageTypeTags.IS_FALL) && SaiyanKit.landsFromThrow(entity)) {
+			return false;
+		}
 		if (REENTRANT.get() || amount <= 0.0f || !(entity instanceof ServerPlayer victim) || !Saiyan.hasPower(victim)
 				|| source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;

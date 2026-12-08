@@ -375,6 +375,7 @@ public final class SpiritBombFx {
 		Vec3 cam = ctx.camera().getPosition();
 		PoseStack pose = ctx.matrixStack();
 		buffers = ctx.consumers();
+		SaiyanKitDraw.buffers = buffers;
 
 		boolean any = false;
 		for (Player p : mc.level.players()) {
@@ -384,7 +385,7 @@ public final class SpiritBombFx {
 				// a glow on the raised hands (not round his own camera in first person: it would white out the screen)
 				Vec3 hands = p.getPosition(partial).add(0, SaiyanSpiritBomb.HAND_TOP - 0.15, 0);
 				if (hands.distanceTo(cam) > 1.2) {
-					sphere(pose, cam, SpiritBombRenderType.GLOW, hands, 0.35f + 0.1f * Mth.sin(t * 0.4f), 0.7f, 0.9f, 1f, 0.5f, 10, 0f, 0f);
+					SaiyanKitDraw.glow(pose, cam, hands, 0.7f + 0.15f * Mth.sin(t * 0.4f), 0xB0E0FF, 0.6f);
 				}
 				any = true;
 			}
@@ -416,11 +417,13 @@ public final class SpiritBombFx {
 		if (r <= 0.01f || fade <= 0.01f) {
 			return;
 		}
-		int seg = r < 2f ? 16 : r < 8f ? 24 : 32;
+		int seg = r < 2f ? 28 : 44;
 		double camDist = cam.distanceTo(at);
 		// a pale blue body, a soft white heart, a blue skin of drifting light brightest at the rim
 		sphere(pose, cam, SpiritBombRenderType.TINT, at, r * 0.97f, 0.42f, 0.7f, 1f, 0.26f * fade, seg, 0f, 0f, 0.6f);
-		sphere(pose, cam, SpiritBombRenderType.GLOW, at, r * 0.55f, 0.8f, 0.92f, 1f, 0.22f * fade, seg, 0f, 0f, 0.6f);
+		if (camDist > r * 1.05) {
+			SaiyanKitDraw.disc(pose, cam, SaiyanKitDraw.B(), at, r * 0.9f, 0x8CCBFF, 0.9f * fade, HEART);
+		}
 		sphere(pose, cam, SpiritBombRenderType.GLOW, at, r, 0.3f, 0.6f, 1f, 0.42f * fade, seg, 0.45f, t, 0.85f);
 		// three bands of energy rolling round the surface
 		for (int i = 0; i < 3; i++) {
@@ -429,15 +432,14 @@ public final class SpiritBombFx {
 			ring(pose, cam, at, n, r * 1.015f, Math.max(0.05f, r * 0.04f), 0.65f, 0.85f, 1f, 0.22f * fade);
 		}
 		// soft bloom, skipped when the camera is inside a shell (it would only wash the whole screen out)
-		float[] shells = { 1.12f, 1.3f, 1.6f };
-		float[] alpha = { 0.12f, 0.055f, 0.028f };
-		for (int i = 0; i < shells.length; i++) {
-			float sr = r * shells[i];
-			if (camDist > sr * 1.02) {
-				sphere(pose, cam, SpiritBombRenderType.GLOW, at, sr, 0.35f, 0.65f, 1f, alpha[i] * fade, Math.max(14, seg - 8), 0f, 0f);
-			}
+		if (camDist > r * 1.15) {
+			SaiyanKitDraw.disc(pose, cam, SaiyanKitDraw.G(), at, r * 1.75f, 0x59A6FF, (float) Mth.clamp((camDist / r - 1.15) * 2.0, 0.0, 1.0) * fade, BLOOM);
 		}
 	}
+
+	/** Shares of the radius: {radius, how white, alpha}. The heart of the ball, the light round it. */
+	private static final float[][] HEART = { { 0, 1, 0.95f }, { 0.3f, 1, 0.8f }, { 0.6f, 0.5f, 0.35f }, { 1, 0, 0 } };
+	private static final float[][] BLOOM = { { 0, 0, 0.2f }, { 0.55f, 0, 0.34f }, { 0.68f, 0, 0.18f }, { 0.84f, 0, 0.06f }, { 1, 0, 0 } };
 
 	private static void drawBlast(PoseStack pose, Vec3 cam, Timed b, double now) {
 		float age = (float) (now - b.at());
@@ -447,12 +449,22 @@ public final class SpiritBombFx {
 			float rad = r * (0.6f + 0.8f * grow);
 			float a = age < 10f ? 1f : 1f - (age - 10f) / 60f;
 			if (age < 8f) {
-				sphere(pose, cam, SpiritBombRenderType.TINT, b.pos(), rad * 0.9f, 0.95f, 0.98f, 1f, 0.6f * (1f - age / 8f), 28, 0f, 0f);
+				sphere(pose, cam, SpiritBombRenderType.TINT, b.pos(), rad * 0.9f, 0.95f, 0.98f, 1f, 0.6f * (1f - age / 8f), 44, 0f, 0f);
 			}
-			sphere(pose, cam, SpiritBombRenderType.GLOW, b.pos(), rad * 0.6f, 1f, 1f, 1f, 0.7f * a, 28, 0f, 0f);
-			sphere(pose, cam, SpiritBombRenderType.GLOW, b.pos(), rad, 0.5f, 0.78f, 1f, 0.45f * a, 32, 0.25f, age);
-			if (cam.distanceTo(b.pos()) > rad * 1.27f) {
-				sphere(pose, cam, SpiritBombRenderType.GLOW, b.pos(), rad * 1.25f, 0.55f, 0.8f, 1f, 0.15f * a, 24, 0f, 0f);
+			// light pouring out of the middle, inside a bubble that is clear to look through and bright at its rim
+			boolean outside = cam.distanceTo(b.pos()) > rad * 1.1f;
+			if (outside) {
+				SaiyanKitDraw.glow(pose, cam, b.pos(), rad * 1.35f, 0x80C6FF, a * a);
+			}
+			SaiyanKitDraw.shell(pose, cam, SaiyanKitDraw.B(), b.pos(), rad, -1000f, 0x66B8FF, 0.1f, 0.75f * a, 2.2f);
+			SaiyanKitDraw.shell(pose, cam, SaiyanKitDraw.G(), b.pos(), rad * 0.985f, -1000f, 0x9AD4FF, 0.5f, 0.6f * a, 4f);
+			SaiyanKitDraw.shell(pose, cam, SaiyanKitDraw.G(), b.pos(), rad * (0.35f + 0.5f * (age / 70f)), -1000f, 0x66B8FF, 0.3f, 0.4f * a, 2.5f);
+			for (int i = 0; i < 12 && outside; i++) {
+				// columns of light leaning out of the crater
+				float ang = i * Mth.TWO_PI / 12f + SaiyanKitPose.hash(i) * 0.5f;
+				float h = rad * (1.1f + 0.9f * SaiyanKitPose.hash(i * 7 + 2)) * Mth.clamp(age / 8f, 0f, 1f);
+				Vec3 foot = b.pos().add(Math.cos(ang) * rad * 0.3, 0, Math.sin(ang) * rad * 0.3);
+				SaiyanKitDraw.streak(pose, cam, foot.add(Math.cos(ang) * h * 0.4, h, Math.sin(ang) * h * 0.4), foot, rad * 0.07f, 0xA8DCFF, 0.5f, 0.6f * a * a);
 			}
 		}
 		if (age < 30f) {
@@ -466,9 +478,6 @@ public final class SpiritBombFx {
 	}
 
 	private static void drawMotes(PoseStack pose, Vec3 cam, float partial) {
-		VertexConsumer vc = buffers.getBuffer(SpiritBombRenderType.GLOW);
-		pose.pushPose();
-		Matrix4f m = pose.last().pose();
 		for (Mote mo : MOTES) {
 			float fade = mo.outward ? 1f - mo.age / 20f : Mth.clamp(mo.age / 6f, 0f, 1f);
 			Vec3 head = new Vec3(mo.x + mo.vx * partial, mo.y + mo.vy * partial, mo.z + mo.vz * partial);
@@ -483,11 +492,9 @@ public final class SpiritBombFx {
 			if (side.lengthSqr() < 1.0e-8) {
 				continue;
 			}
-			side = side.normalize().scale(0.07);
-			Vec3 h = head.subtract(cam), tl = tail.subtract(cam);
-			quad(vc, m, v(h.add(side)), v(h.subtract(side)), v(tl.subtract(side)), v(tl.add(side)), 0.8f, 0.92f, 1f, 0.85f * fade);
+			SaiyanKitDraw.streak(pose, cam, tail, head, 0.09f, 0x9AD8FF, 0.6f, 0.9f * fade);
+			SaiyanKitDraw.disc(pose, cam, SaiyanKitDraw.B(), head, 0.16f, 0x9AD8FF, 0.9f * fade, HEART);
 		}
-		pose.popPose();
 	}
 
 	private static Vector3f v(Vec3 a) {

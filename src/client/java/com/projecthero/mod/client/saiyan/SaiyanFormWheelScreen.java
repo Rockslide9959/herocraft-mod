@@ -26,8 +26,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
 /**
- * v0.18.2: the form wheel (hold H). Every unlocked form round a ring, each slice a flame in the form's own colour, its short name and
- * its Power %. Point at one and let go of H (or click): the middle shows its price, the text below what it does, or in red why it
+ * v0.18.2: the form wheel (hold H). Every unlocked form round a ring, each slice a flame in the form's own colour and its short name.
+ * Point at one and let go of H (or click): the middle shows its Power %, price and drain, the text below what it does, or in red why it
  * can't be entered now. The centre keeps the current form; Base powers down. The server re-checks everything. Doesn't pause.
  */
 public final class SaiyanFormWheelScreen extends Screen {
@@ -126,12 +126,12 @@ public final class SaiyanFormWheelScreen extends Screen {
 			hoverAnim = new float[n];
 		}
 		float open = openEase(partialTick);
-		// room under the wheel for three wrapped rows and the hint
-		float outer = Math.max(64f, Math.min(128f, Math.min(this.width * 0.38f, (this.height - 92) / 2f)));
-		float inner = outer * 0.5f;
+		// room under the wheel for two wrapped rows and the hint (a strip of their own, over the hotbar)
+		float outer = Math.max(64f, Math.min(128f, Math.min(this.width * 0.38f, (this.height - 52) / 2f)));
+		float inner = outer * 0.54f;
 		float lift = Math.max(4f, outer * 0.05f);
 		float cx = this.width / 2f;
-		float cy = Math.max(outer + 10f, this.height / 2f - 24f);
+		float cy = outer + Math.max(6f, (this.height - 46f - outer * 2f) / 2f);
 		double seg = Math.PI * 2 / n;
 
 		hovered = -1;
@@ -190,19 +190,18 @@ public final class SaiyanFormWheelScreen extends Screen {
 			double mid = -Math.PI / 2 + j * seg;
 			float r = (inner + outer) / 2f + lift * he;
 			float fx = cx + (float) Math.cos(mid) * r, fy = cy + (float) Math.sin(mid) * r;
-			float px = Math.max(1f, Math.min(2.2f, (outer - inner) / 34f)) * (1f + 0.15f * he);
+			float px = Math.max(1f, Math.min(2f, (outer - inner) / 36f)) * (1f + 0.15f * he);
 			int aura = SaiyanHud.colour(f);
-			flame(g, fx, fy - 3f - 4.5f * px, px, fade(no ? lerp(0xFF4A423A, aura, 0.2f) : aura, open), fade(no ? 0xFF6A6058 : 0xFFFFFFFF, open));
-			float room = Math.max(22f, (float) (r * seg) - 6f);
+			flame(g, fx, fy - 4.5f * px + 0.5f, px, fade(no ? lerp(0xFF4A423A, aura, 0.2f) : aura, open), fade(no ? 0xFF6A6058 : 0xFFFFFFFF, open));
+			float room = Math.max(22f, Math.min(outer - inner - 4f, (float) (r * seg) - 4f));
 			int col = no ? 0xFF9A7A6A : f == cur ? GOLD : lerp(0xFFE8E0D0, 0xFFFFFFFF, he);
-			text(g, Component.translatable(f.shortKey()), fx, fy + 2f, room, 1f, fade(col, open));
-			text(g, Component.literal(Math.round(f.power * 100f) + "%"), fx, fy + 11f, room, 0.75f, fade(TEXT_DIM, open));
+			text(g, Component.translatable(f.shortKey()), fx, fy + 2.5f, room, 0.8f, fade(col, open));
 		}
 		// the middle: the hovered form (else the current one) and its price
 		SaiyanForm shown = hovered >= 0 ? forms.get(hovered) : cur;
 		Component why = hovered < 0 || shown == cur || shown == SaiyanForm.BASE ? null : SaiyanForms.refusal(mc.player, shown);
 		List<FormattedCharSequence> name = this.font.split(Component.translatable(shown.nameKey()), Math.max(40, (int) (disc * 1.65f)));
-		int ty = -6 - name.size() * 5;
+		int ty = -11 - name.size() * 5;
 		for (FormattedCharSequence line : name) {
 			float w = this.font.width(line);
 			float fit = Math.min(1f, disc * 1.75f / Math.max(1f, w));
@@ -213,6 +212,8 @@ public final class SaiyanFormWheelScreen extends Screen {
 			g.pose().popPose();
 			ty += 10;
 		}
+		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.power", Math.round(shown.power * 100f)), cx, cy + ty + 1, disc * 1.7f, 0.85f, fade(0xFFF4ECD8, open));
+		ty += 10;
 		int price = Math.round(SaiyanForms.cost(mc.player, shown));
 		Component sub = hovered < 0 || shown == cur ? Component.translatable("screen.projecthero.saiyan.form_wheel.keep")
 				: shown == SaiyanForm.BASE ? Component.translatable("screen.projecthero.saiyan.form_wheel.base")
@@ -224,10 +225,11 @@ public final class SaiyanFormWheelScreen extends Screen {
 		}
 		g.pose().popPose();
 
-		int y = Math.round(cy + outer + lift + 8);
+		int y = Math.round(cy + outer + lift + 4);
+		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
 		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key);
 		for (Component row : TooltipWrap.wrap(this.font, desc)) {
-			if (y > this.height - 22) {
+			if (y > this.height - 20) {
 				break;
 			}
 			g.drawString(this.font, row, Math.round(cx - this.font.width(row) / 2f), y, fade(0xFFF4ECD8, open), false);

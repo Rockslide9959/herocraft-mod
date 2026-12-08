@@ -11,6 +11,8 @@ import com.mojang.math.Axis;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.client.quirk.QuirkKeyframes;
 import com.projecthero.mod.client.saiyan.SaiyanFx;
+import com.projecthero.mod.saiyan.SaiyanConfig;
+import com.projecthero.mod.saiyan.SaiyanForms;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
 import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
 import com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb;
@@ -405,6 +407,7 @@ public final class SaiyanKitPose {
 	private static void powerUpStance(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
 		float k = SaiyanKitClient.chargeStance(player, partial);
 		if (k <= 0.01f) {
+			spent(player, model, t, partial, left);
 			return;
 		}
 		float surge = (float) Math.pow(Math.max(0f, Mth.sin(t * 0.21f)), 8f);
@@ -413,6 +416,23 @@ public final class SaiyanKitPose {
 		float[] p = fc(0, -0.5f + sh, -0.25f, out, -0.5f + sh2, 0.25f, -out, 0.16f - 0.24f * surge, sh * 0.5f, -0.22f, 0, 0.3f, -0.22f, 0, -0.3f,
 				0.18f - 0.6f * surge, player.onGround() ? 0.55f - 0.3f * surge : 0f);
 		put(model, p, k, left);
+	}
+
+	/** Exhausted: doubled over, hands on his knees, heaving for breath. It eases off as he walks. */
+	private static void spent(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
+		int ticks = SaiyanForms.exhaustedTicks(player);
+		if (ticks <= 0 || !player.onGround() || player.isPassenger() || player.getPose() != net.minecraft.world.entity.Pose.STANDING) {
+			return;
+		}
+		float w = Math.min(smooth01((SaiyanConfig.EXHAUSTED - ticks + partial) / 8f), smooth01(ticks / 12f));
+		w *= 1f - Mth.clamp(player.walkAnimation.speed(partial) * 2.2f, 0f, 1f);
+		w *= 1f - Mth.clamp(player.getAttackAnim(partial) * 4f, 0f, 1f);
+		if (w <= 0.01f) {
+			return;
+		}
+		float breath = Mth.sin(t * 0.33f);
+		put(model, fc(0, -0.72f + 0.05f * breath, -0.1f, 0.12f, -0.72f + 0.05f * breath, 0.1f, -0.12f, 0.62f - 0.07f * breath, 0, -0.12f, 0, 0.16f, -0.12f, 0, -0.16f,
+				0.42f - 0.12f * breath, 0.55f), w, left);
 	}
 
 	/** Applies a frame, mirrored for a left-handed Saiyan (the right and left limbs swap, yaws and rolls flip). */

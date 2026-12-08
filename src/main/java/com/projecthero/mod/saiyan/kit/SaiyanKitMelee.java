@@ -78,7 +78,7 @@ final class SaiyanKitMelee {
 				last ? SaiyanKitConfig.COMBO_FINISH_KNOCKBACK : 0.12, last ? SaiyanKitConfig.COMBO_FINISH_LIFT : 0.0, true, last)) {
 			if (!last && !isBoss(t)) {
 				// hits 1-4 keep them in reach (vanilla's hurt knockback would carry them out of the combo)
-				t.setDeltaMovement(t.getDeltaMovement().multiply(0.15, 1.0, 0.15));
+				t.setDeltaMovement(t.getDeltaMovement().multiply(0.15, t.onGround() || t.getDeltaMovement().y > 0 ? 0.25 : 1.0, 0.15));
 				t.hurtMarked = true;
 			}
 			impact(p, t, last ? 1.3f : 0.55f);
@@ -153,7 +153,7 @@ final class SaiyanKitMelee {
 		// both held where they are
 		AbilityHelpers.launchSelf(p, Vec3.ZERO);
 		if (t != null && !isBoss(t)) {
-			t.setDeltaMovement(0, Math.min(0.0, t.getDeltaMovement().y), 0);
+			t.setDeltaMovement(0, Math.min(0.0, t.getDeltaMovement().y), 0); // (and after each blow, below)
 			t.hurtMarked = true;
 		}
 		int gap = r.hits > SaiyanKitConfig.RUSH_HITS ? 2 : 3;
@@ -184,6 +184,10 @@ final class SaiyanKitMelee {
 			r.owed += damage; // it would be lost to their hurt-immunity: the last hit carries it
 		} else if (!strike(p, t, p.position(), damage, 0.0, 0.0, true)) {
 			return;
+		}
+		if (!isBoss(t)) {
+			t.setDeltaMovement(0, Math.min(0.0, t.getDeltaMovement().y), 0); // vanilla's hurt hop would float them up, blow by blow
+			t.hurtMarked = true;
 		}
 		impact(p, t, 0.6f);
 		if (claw) {
@@ -249,7 +253,9 @@ final class SaiyanKitMelee {
 		r.target = t;
 		anim(p, ANIM_FLIP_KICK);
 		Vec3 in = t.position().subtract(p.position()).multiply(1, 0, 1);
-		AbilityHelpers.launchSelf(p, in.length() > 1.6 ? in.normalize().scale(Math.min(1.0, in.length() - 1.4)) : Vec3.ZERO);
+		// one step that ends an arm's length off (ground drag makes a push travel about twice its first tick)
+		double room = in.length() - t.getBbWidth() * 0.5 - 1.5;
+		AbilityHelpers.launchSelf(p, room > 0.1 ? in.normalize().scale(Math.min(1.0, room * 0.45)) : room < -0.3 && in.lengthSqr() > 1.0e-4 ? in.normalize().scale(-0.3) : Vec3.ZERO);
 		if (strike(p, t, p.position(), damage(p, SaiyanKitConfig.METEOR_TOTAL) * 0.5f, 0.0, 0.0, true)) {
 			impact(p, t, 1.1f);
 			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.65f, 1.05f);
@@ -297,7 +303,8 @@ final class SaiyanKitMelee {
 				t.setDeltaMovement(0, -2.2, 0);
 				t.hurtMarked = true;
 			}
-			AbilityHelpers.launchSelf(p, new Vec3(0, -0.3, 0));
+			// he drifts back and lands beside them, not on their head
+			AbilityHelpers.launchSelf(p, p.getLookAngle().multiply(1, 0, 1).normalize().scale(-0.28).add(0, -0.1, 0));
 		}
 		if (age > SaiyanKitConfig.METEOR_SLAM_AT && (boss || t.onGround() || t.isInWater() || age >= SaiyanKitConfig.METEOR_MAX)) {
 			Vec3 at = groundBelow(level(p), t.position());

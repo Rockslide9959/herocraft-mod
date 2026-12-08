@@ -100,6 +100,8 @@ public final class SaiyanKit {
 	/** No fall damage until this game time or the first landing. */
 	static final Map<UUID, Long> FALL_SAFE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>();
+	/** Whoever a move threw into the air: {until (game time), the height they left from}. Their landing isn't extra damage. */
+	private static final Map<UUID, double[]> THROWN = new ConcurrentHashMap<>();
 
 	private SaiyanKit() {
 	}
@@ -128,6 +130,7 @@ public final class SaiyanKit {
 		COMBO_STATE.clear();
 		FALL_SAFE.clear();
 		TICKED.clear();
+		THROWN.clear();
 		SaiyanKitKi.clearSessionState();
 	}
 
@@ -496,6 +499,12 @@ public final class SaiyanKit {
 		return t.getMaxHealth() >= 300f || TitanCombat.isBoss(t);
 	}
 
+	/** This fall came from a move's throw, which is priced into the move. Off a cliff (over 3 blocks below the throw) it counts. */
+	public static boolean landsFromThrow(LivingEntity e) {
+		double[] t = THROWN.remove(e.getUUID());
+		return t != null && e.level().getGameTime() <= t[0] && e.getY() > t[1] - 3.0;
+	}
+
 	static boolean strike(ServerPlayer p, LivingEntity t, Vec3 from, float damage, double knockback, double lift, boolean melee) {
 		return strike(p, t, from, damage, knockback, lift, melee, false);
 	}
@@ -538,6 +547,10 @@ public final class SaiyanKit {
 			double k = 1.0 + SaiyanKitConfig.KNOCKBACK_POWER * form.power;
 			if (knockback > 0) {
 				AbilityHelpers.knockbackFrom(t, from, knockback * k);
+			}
+			if (knockback > 0.3 || lift > 0) {
+				THROWN.values().removeIf(x -> x[0] < t.level().getGameTime());
+				THROWN.putIfAbsent(t.getUUID(), new double[] { t.level().getGameTime() + 120, t.getY() });
 			}
 			if (lift != 0) {
 				AbilityHelpers.push(t, new Vec3(0, lift * (0.7 + 0.3 * k), 0));
