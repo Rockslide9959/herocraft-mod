@@ -205,11 +205,17 @@ final class ToadPose {
 		});
 		Map<Integer, List<Point>> grid = new TreeMap<>();
 		for (Point p : all) {
-			int key = 0;
-			for (int i = 0; i < 3; i++) {
-				key = key * 16 + Math.min(n[i] - 1, (int) ((p.at.get(i) - lo.get(i)) / (hi.get(i) - lo.get(i)) * n[i]));
+			// a point near a seam belongs to the cells on both sides of it, so no swing slips between two boxes
+			Set<Integer> in = new LinkedHashSet<>();
+			for (int corner = 0; corner < 8; corner++) {
+				int key = 0;
+				for (int i = 0; i < 3; i++) {
+					float at = p.at.get(i) + ((corner >> i & 1) == 0 ? -STEP : STEP);
+					key = key * 16 + Mth.clamp((int) ((at - lo.get(i)) / (hi.get(i) - lo.get(i)) * n[i]), 0, n[i] - 1);
+				}
+				in.add(key);
 			}
-			grid.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+			in.forEach(key -> grid.computeIfAbsent(key, k -> new ArrayList<>()).add(p));
 		}
 		for (List<Point> cell : grid.values()) {
 			// only the outermost points can ever touch the box, whichever way the bone is turned

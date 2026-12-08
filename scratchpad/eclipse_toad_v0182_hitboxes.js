@@ -23,7 +23,7 @@ function surf(b, step) { const out = []; for (const c of b.cubes) { const n = c.
 for (const g of GROUPS) {
 	const pts = []; for (const n of g.bones) for (const p of surf(bones.find(b => b.name === n), STEP)) pts.push([n, p]);
 	const lo = [0, 1, 2].map(i => Math.min(...pts.map(q => q[1][i]))), hi = [0, 1, 2].map(i => Math.max(...pts.map(q => q[1][i]))), cells = {};
-	for (const q of pts) { const k = q[1].map((v, i) => Math.min(g.n[i] - 1, Math.floor((v - lo[i]) / (hi[i] - lo[i]) * g.n[i]))).join(); (cells[k] = cells[k] || []).push(q); }
+	for (const q of pts) for (const k of new Set([0, 1, 2, 3, 4, 5, 6, 7].map(c => q[1].map((v, i) => Math.max(0, Math.min(g.n[i] - 1, Math.floor((v + (c >> i & 1 ? STEP : -STEP) - lo[i]) / (hi[i] - lo[i]) * g.n[i])))).join()))) (cells[k] = cells[k] || []).push(q);
 	for (const k in cells) { if ((g.skip || []).includes(k)) continue; const keep = new Set(); for (const n of g.bones) { const l = cells[k].filter(q => q[0] === n); if (l.length) for (const d of DIRS) { let b = null, bv = -1e9; for (const q of l) { const v = q[1][0] * d[0] + q[1][1] * d[1] + q[1][2] * d[2]; if (v > bv) { bv = v; b = q; } } keep.add(b); } } chunks.push({ name: g.bones[0] + ':' + k, pts: [...keep] }); }
 }
 const world = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [(p[0] * c + p[2] * s) * PX, p[1] * PX, (p[2] * c - p[0] * s) * PX]; };
