@@ -8,6 +8,8 @@ import com.projecthero.mod.space.SpaceDimensions;
 import com.projecthero.mod.space.worldgen.PlanetChunkGenerator;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
+import com.projecthero.mod.space.mars.city.MarsCities;
+
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 
@@ -19,8 +21,8 @@ import net.minecraft.server.level.ServerLevel;
  * Crimson Dunes} sea, {@link Layout#crystal Crystal Canyons} and a {@link Layout#city city} under a plateau. The order that keeps furthest
  * from {@link MarsOldGround} wins; an Olympus or a city that would still touch old ground is left out (null).
  *
- * <p>"City" here is a plateau with the Martians' old, walled-up gates in its sides. The cities that people live in are deeper, on a grid of
- * their own (mars/city); {@link #noShaft} keeps their wells off these places.
+ * <p>"City" here is a plateau with the Martians' old, walled-up gates in its sides. The cities that people live in are deeper, on a grid
+ * of their own (mars/city). One lies under every plateau, and some of its gates lead down; {@link #noShaft} keeps other wells off these places.
  */
 public final class MarsMap {
 	public static final int CELL = 2800, SLOT = CELL / 4;
@@ -141,13 +143,17 @@ public final class MarsMap {
 		return out;
 	}
 
-	/** The city spot (x, z) is nearest to, or null if there is none in this cell or the ones beside it. */
+	/** The underground city (mars/city) nearest to (x, z). Maths only. */
 	public Spot nearestCity(double x, double z) {
 		Spot best = null;
-		for (long i = cell(x) - 1; i <= cell(x) + 1; i++) {
-			Spot c = city(i);
-			if (c != null && (best == null || c.distance(x, z) < best.distance(x, z))) {
-				best = c;
+		long i = Math.floorDiv((long) Math.floor(x), (long) MarsCities.CELL), j = Math.floorDiv((long) Math.floor(z), (long) MarsCities.CELL);
+		for (long a = i - 1; a <= i + 1; a++) {
+			for (long b = j - 1; b <= j + 1; b++) {
+				int[] c = MarsCities.centre(terrain, a, b);
+				Spot s = new Spot(c[0], c[1], CITY_RADIUS);
+				if (best == null || s.distance(x, z) < best.distance(x, z)) {
+					best = s;
+				}
 			}
 		}
 		return best;

@@ -24,7 +24,7 @@ import net.minecraft.sounds.SoundSource;
  */
 public final class MarsSurface {
 	/** How far out from a city's middle its drums are heard, on the surface at night. */
-	public static final int DRUM_RANGE = 560;
+	public static final int DRUM_RANGE = 420;
 	/** The drums play this long, then rest, in ticks. */
 	private static final int DRUM_CYCLE = 1400, DRUM_PLAY = 480;
 	/** One bar: the ticks with a beat (2 = a loud one). */
@@ -74,7 +74,7 @@ public final class MarsSurface {
 		return new BlockPos(best.x(), map.column(best.x(), best.z()).top() + 1, best.z());
 	}
 
-	/** At night, drums come up out of the ground round a plateau. Champions hear them too, only softer. */
+	/** At night, drums come up out of the ground above a city. Champions hear them too, only softer. */
 	private static void drums(ServerLevel level) {
 		long t = Math.floorMod(level.getGameTime(), (long) DRUM_CYCLE);
 		if (t >= DRUM_PLAY || level.players().isEmpty() || !night(level)) {
