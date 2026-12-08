@@ -6,9 +6,11 @@ public final class MarsRover {
 	}
 
 	public static void initialize() {
+		Rovers.initialize();
 	}
 
 	/** Called by {@code ServerStateReset} when the server stops: clear anything holding worlds, entities or block states. */
 	public static void clearSessionState() {
+		Rovers.clearSessionState();
 	}
 }
