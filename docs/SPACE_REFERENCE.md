@@ -297,8 +297,18 @@ Four regions. Moon chunks generated before this update keep their old ground and
 | Dust Lurker | 28 / 4 | melee 5; buried, bursts out within 2.2 blocks (1.0 sneaking) and drags you 1.2 down for up to 45 ticks; hit it to get free; hitting the mound stuns it 1.5 s; fights 5 s, then tunnels back | cap 4, 22%, buried | Lurker Claw 1 in 4 |
 | Hollow | 30 / 2 | melee 6, blind; hears 25 blocks (sprinting, fighting, shooting, mining), 9 (walking), nothing (sneaking, still) beyond 1.6; landing projectiles and explosions within 16 draw it; screech calls others within 20 | cap 4 (6 at the Maw), 15%, 1-2 | Hollow Mask 1 in 4 |
 
-Assets: `scratchpad/moon_v0182_assets.js`, `moon_v0182_skins.js`. Films: `MoonFilmHarness.v0182.java.txt` + `MoonMobFilm.v0182.java.txt`,
-`moon_film_v0182.js`. Tests: `MoonGameTests`.
+**Looks** (the three above and the Lunar Drone Sentinel): player models with 128 px skins and 3D parts that hang off the limbs
+(`MoonMobMeshes`). `node scratchpad/moon_mobs_v2.js` paints the skins and glow maps and writes that class, so change the designs there;
+`moon_mobs_v2_preview.js` draws the poses and lists parts that cut into each other. Don't repaint `lunar_sentinel` with the older
+`space_v0177_phase3_assets.js`.
+
+- Lost Astronaut: a skull behind a cracked visor, a torn suit with bone showing, a pack with two air tanks and hoses.
+- Dust Lurker: cracked, dusty hide, back spikes, long claws, a wide jaw that opens when it attacks.
+- Hollow: a smooth, eyeless bone mask with a cracked jaw (the Hollow Mask item matches), long fingers, a bare spine, bright blue cracks.
+- Lunar Drone Sentinel: worn panels, shoulder plates, an antenna, a thruster pack and calf jets, a bright visor.
+
+Assets: `scratchpad/moon_v0182_assets.js`. Films: `MoonFilmHarness.v0182.java.txt` + `MoonMobFilm.v0182.java.txt` (old beside new:
+`MoonRedesignFilm.v0182.java.txt`), `moon_film_v0182.js`. Tests: `MoonGameTests`.
 
 ## The Eclipse Toad (v0.18.2)
 

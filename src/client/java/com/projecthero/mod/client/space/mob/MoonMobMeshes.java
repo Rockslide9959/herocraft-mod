@@ -59,7 +59,7 @@ public final class MoonMobMeshes {
 				.texOffs(51, 75).addBox(-2.5f, 2f, 2.5f, 1f, 1f, 1f)
 				.texOffs(25, 75).addBox(-3f, 1.5f, 2f, 2f, 0.5f, 2f)
 				.texOffs(55, 75).addBox(1.5f, 2.5f, 2.5f, 1f, 1f, 1f),
-				PartPose.offset(0f, 0f, 2.25f));
+				PartPose.offset(0f, 1.25f, 2.25f));
 		PartDefinition hoseTorn = pack.addOrReplaceChild("hose_torn", CubeListBuilder.create()
 				.texOffs(57, 64).addBox(-0.5f, 0f, -0.5f, 1f, 4f, 1f),
 				PartPose.offsetAndRotation(3f, 9f, 1.5f, 0.35f, 0f, -0.15f));
@@ -276,25 +276,25 @@ public final class MoonMobMeshes {
 		head.addOrReplaceChild("helm", CubeListBuilder.create()
 				.texOffs(0, 78).addBox(-4f, -6.5f, -4.5f, 8f, 0.5f, 1f)
 				.texOffs(25, 73).addBox(-2f, -3f, -4.5f, 4f, 2f, 1f)
-				.texOffs(49, 64).addBox(-5f, -5.5f, -1.5f, 1f, 3f, 3f)
-				.texOffs(49, 64).addBox(4f, -5.5f, -1.5f, 1f, 3f, 3f)
-				.texOffs(47, 64).addBox(4.25f, -11.5f, -0.25f, 0.5f, 6f, 0.5f)
+				.texOffs(48, 64).addBox(-5f, -5.5f, -1.5f, 1f, 3f, 3f)
+				.texOffs(48, 64).addBox(4f, -5.5f, -1.5f, 1f, 3f, 3f)
+				.texOffs(46, 64).addBox(4.25f, -11.5f, -0.25f, 0.5f, 6f, 0.5f)
 				.texOffs(45, 73).addBox(4f, -12.5f, -0.5f, 1f, 1f, 1f)
 				.texOffs(35, 73).addBox(-4.75f, -8f, -0.25f, 0.5f, 2.5f, 0.5f),
 				PartPose.offset(0f, 0f, 0f));
 		armR.addOrReplaceChild("plate_r", CubeListBuilder.create()
-				.texOffs(0, 64).addBox(-3.25f, -2.5f, -2.75f, 5f, 3f, 5.5f)
-				.texOffs(37, 64).addBox(-3.75f, -1f, -2f, 1f, 3f, 4f),
+				.texOffs(0, 64).addBox(-3.25f, -2.5f, -2.75f, 4.5f, 3f, 5.5f)
+				.texOffs(36, 64).addBox(-3.75f, -1f, -2f, 1f, 3f, 4f),
 				PartPose.offsetAndRotation(-1f, 0f, 0f, 0f, 0f, -0.1f));
 		armL.addOrReplaceChild("plate_l", CubeListBuilder.create()
-				.texOffs(0, 64).addBox(-1.75f, -2.5f, -2.75f, 5f, 3f, 5.5f)
-				.texOffs(37, 64).addBox(2.75f, -1f, -2f, 1f, 3f, 4f),
+				.texOffs(0, 64).addBox(-1.25f, -2.5f, -2.75f, 4.5f, 3f, 5.5f)
+				.texOffs(36, 64).addBox(2.75f, -1f, -2f, 1f, 3f, 4f),
 				PartPose.offsetAndRotation(1f, 0f, 0f, 0f, 0f, 0.1f));
 		body.addOrReplaceChild("core", CubeListBuilder.create()
-				.texOffs(0, 73).addBox(-2f, 1.5f, -0.75f, 4f, 4f, 1f),
+				.texOffs(0, 73).addBox(-2f, 2f, -0.5f, 4f, 4f, 1f),
 				PartPose.offset(0f, 0f, -2f));
 		PartDefinition jetpack = body.addOrReplaceChild("jetpack", CubeListBuilder.create()
-				.texOffs(21, 64).addBox(-3f, 1f, 0f, 6f, 6f, 2f),
+				.texOffs(20, 64).addBox(-3f, 1f, 0f, 6f, 6f, 2f),
 				PartPose.offset(0f, 0f, 2f));
 		jetpack.addOrReplaceChild("nozzle_r", CubeListBuilder.create()
 				.texOffs(17, 73).addBox(-1f, 0f, -1f, 2f, 2.5f, 2f),

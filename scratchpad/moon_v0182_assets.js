@@ -1,5 +1,5 @@
 // v0.18.2 Moon update (surface): blocks, items, biomes, tags, loot, recipes, the Maw's structure JSONs, sounds and lang.
-// The three mob skins are painted by moon_v0182_skins.js.
+// The mob skins and their 3D parts come from moon_mobs_v2.js.
 //   node scratchpad/moon_v0182_assets.js
 'use strict';
 const fs = require('fs');
@@ -66,8 +66,8 @@ save(art(['................', '...........oo...', '.........oohho..', '........o
   '..osssssppspo...', '..ospsspspso....', '...ooooooo......', '................'], { o: '#2b2a2c', h: '#f4efe2', m: '#b9b2a2', d: '#6f695e', s: '#8d8a86', p: '#5c5a58' }), 'item/lurker_claw');
 save(art(['................', '..oooooooooooo..', '.owwwwwwwwwwwgo.', '.owkkkkkkkkkkgo.', '.owkttttttktkgo.', '.owkkkkkkkkkkgo.', '.owktttktttkkgo.', '.owkkkkkxkkkkgo.', '.owkttkxkkttkgo.', '.owkkkkxkkkkkgo.', '.owkkkkkkkkkkgo.', '.owgggggggggggo.',
   '.owrgbbbbbbggyo.', '.ogggggggggggdo.', '..oooooooooooo..', '................'], { o: '#26282c', w: '#e4e6e6', g: '#a9adae', d: '#7c8082', k: '#10221c', t: '#55e39a', x: '#dfe9e4', r: '#d6452f', b: '#3b4046', y: '#e8b33c' }), 'item/astronaut_log');
-save(art(['.....oooooo.....', '....ohhhhhho....', '...ohhhhhhmmo...', '..ohhhhhhhmmmo..', '..ohhhhhhhhmmo..', '..oekkhhhhkkeo..', '..ohekkhhkkemo..', '..ohhhhhhhhmmo..', '..ohhhhhhhmbmo..', '..okkkkkkkkkko..', '..okwkwkwkwkko..', '...okkkkkkkko...',
-  '...okwkwkwkko...', '....okkkkkko....', '.....ommmmo.....', '......oooo......'], { o: '#3b3a44', h: '#eeeaea', m: '#bcb6bd', k: '#0d0c12', e: '#57535e', w: '#e8e2d2', b: '#4b8fe0' }), 'item/hollow_mask');
+save(art(['...oooooooooo...', '..ohhhhhhcbhmo..', '..ohhhhhhcmmmo..', '..ohhhhhcbhmmo..', '..ohhhhhchhmmo..', '..ohhhhcchhmmo..', '..ohhhhcbhhmmo..', '..ohhhhbchhmmo..', '..omhhcchchmdo..', '..omkhckkhkmdo..', '..okkkkkkkkkko..',
+  '...okhkckhkko...', '...ohhhcbhmdo...', '...omhhhcmmdo...', '....oddddddo....', '.....oooooo.....'], { o: '#34302f', h: '#e0d5b8', m: '#bfb293', d: '#8d8169', k: '#0d0c12', c: '#8ff0ff', b: '#2f9fe8' }), 'item/hollow_mask');
 
 // ------------------------------------------------------------------ block models, states, loot
 const bm = (n, o) => json(path.join(A, 'models', 'block', n + '.json'), o), im = (n, o) => json(path.join(A, 'models', 'item', n + '.json'), o), bs = (n, o) => json(path.join(A, 'blockstates', n + '.json'), o);

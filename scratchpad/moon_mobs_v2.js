@@ -81,7 +81,7 @@ const astronaut = (() => {
     name: 'lost_astronaut', fn: 'astronaut', doc: 'Lost Astronaut: helmet lamp and brow, life-support pack with two tanks and hoses, chest box, knee pad.',
     bones: [
       { name: 'helmet', parent: 'head', at: [0, 0, 0], boxes: [{ id: 'brow', from: [-4, -8.5, -5.5], size: [8, 1, 1] }, { id: 'lamp', from: [-6, -7, -3.5], size: [1.5, 2, 3] }, { id: 'ear', from: [4.5, -5.5, -1.5], size: [0.5, 3, 3] }] },
-      { name: 'pack', parent: 'body', at: [0, 0, 2.25], boxes: [{ id: 'pack', from: [-3.5, 2, 0], size: [7, 8, 1.5] }, { id: 'tank', from: [-3.5, 3, 1.5], size: [3, 7.5, 3] }, { id: 'tank2', from: [0.5, 3.5, 1.5], size: [3, 7, 3] },
+      { name: 'pack', parent: 'body', at: [0, 1.25, 2.25], boxes: [{ id: 'pack', from: [-3.5, 2, 0], size: [7, 8, 1.5] }, { id: 'tank', from: [-3.5, 3, 1.5], size: [3, 7.5, 3] }, { id: 'tank2', from: [0.5, 3.5, 1.5], size: [3, 7, 3] },
         { id: 'valve', from: [-2.5, 2, 2.5], size: [1, 1, 1] }, { id: 'wheel', from: [-3, 1.5, 2], size: [2, 0.5, 2] }, { id: 'stub', from: [1.5, 2.5, 2.5], size: [1, 1, 1] }] },
       { name: 'hose_torn', parent: 'pack', at: [3, 9, 1.5], rot: [0.35, 0, -0.15], boxes: [{ id: 'hose', from: [-0.5, 0, -0.5], size: [1, 4, 1] }] },
       { name: 'hose_end', parent: 'hose_torn', at: [0, 3.75, 0], rot: [0.55, 0, 0.3], boxes: [{ id: 'hose2', from: [-0.5, 0, -0.5], size: [1, 2, 1] }] },
@@ -430,8 +430,8 @@ const sentinel = (() => {
     bones: [
       { name: 'helm', parent: 'head', at: [0, 0, 0], boxes: [{ id: 'hood', from: [-4, -6.5, -4.5], size: [8, 0.5, 1] }, { id: 'chin', from: [-2, -3, -4.5], size: [4, 2, 1] }, { id: 'pod', from: [-5, -5.5, -1.5], size: [1, 3, 3] }, { id: 'pod', from: [4, -5.5, -1.5], size: [1, 3, 3] },
         { id: 'mast', from: [4.25, -11.5, -0.25], size: [0.5, 6, 0.5] }, { id: 'tip', from: [4, -12.5, -0.5], size: [1, 1, 1] }, { id: 'stub', from: [-4.75, -8, -0.25], size: [0.5, 2.5, 0.5] }] },
-      ...both('plate', (n, s, k) => ({ name: n, parent: 'arm_' + s, at: [k, 0, 0], rot: [0, 0, k * 0.1], boxes: [{ id: 'plate', from: [s === 'r' ? -3.25 : -1.75, -2.5, -2.75], size: [5, 3, 5.5] }, { id: 'lip', from: [s === 'r' ? -3.75 : 2.75, -1, -2], size: [1, 3, 4] }] })),
-      { name: 'core', parent: 'body', at: [0, 0, -2], boxes: [{ id: 'core', from: [-2, 1.5, -0.75], size: [4, 4, 1] }] },
+      ...both('plate', (n, s, k) => ({ name: n, parent: 'arm_' + s, at: [k, 0, 0], rot: [0, 0, k * 0.1], boxes: [{ id: 'plate', from: [s === 'r' ? -3.25 : -1.25, -2.5, -2.75], size: [4.5, 3, 5.5] }, { id: 'lip', from: [s === 'r' ? -3.75 : 2.75, -1, -2], size: [1, 3, 4] }] })),
+      { name: 'core', parent: 'body', at: [0, 0, -2], boxes: [{ id: 'core', from: [-2, 2, -0.5], size: [4, 4, 1] }] },
       { name: 'jetpack', parent: 'body', at: [0, 0, 2], boxes: [{ id: 'jet', from: [-3, 1, 0], size: [6, 6, 2] }] },
       ...both('nozzle', (n, s, k) => ({ name: n, parent: 'jetpack', at: [k * 1.75, 6.75, 1.25], rot: [0.3, 0, k * -0.1], boxes: [{ id: 'nozzle', from: [-1, 0, -1], size: [2, 2.5, 2] }] })),
       ...both('calf', (n, s) => ({ name: n, parent: 'leg_' + s, at: [0, 6.5, 2], boxes: [{ id: 'calf', from: [-1, 0, -0.25], size: [2, 3.5, 1.5] }] })),
@@ -446,7 +446,7 @@ const sentinel = (() => {
         case 'tip': return lamp('#');
         case 'plate':
           if (c.f === 'down') return [P.black];
-          if (c.f === 'up') return [c.x === 0 || c.y === 0 || c.x === c.w - 1 || c.y === c.h - 1 ? P.panel : c.x === 5 ? P.grey : (c.x === 2 || c.x === 7) && (c.y === 2 || c.y === 8) ? P.dark : wear({ p: [c.x / 2 + 20, 1, c.y / 2] }, P.white)];
+          if (c.f === 'up') return [c.x === 0 || c.y === 0 || c.x === c.w - 1 || c.y === c.h - 1 ? P.panel : c.x === 4 ? P.grey : (c.x === 2 || c.x === 6) && (c.y === 2 || c.y === 8) ? P.dark : wear({ p: [c.x / 2 + 20, 1, c.y / 2] }, P.white)];
           return [c.y === 5 ? P.dark : c.y === 4 ? P.amber : c.x === 0 || c.x === c.w - 1 ? P.panel : c.y === 2 && c.x % 4 === 1 ? P.grey : wear({ p: [c.x / 2 + 30, c.y / 2, c.f.length] }, P.white)];
         case 'lip': return [c.side && c.y >= 4 ? P.grey : c.side && c.y === 3 ? P.dark : P.panel];
         case 'core': { if (c.f !== 'front') return [P.dark]; const r = Math.hypot(c.x - 3.5, c.y - 3.5); return r < 1.6 ? lamp('#') : r < 2.7 ? lamp('+') : [r < 3.8 ? P.black : P.grey]; }
