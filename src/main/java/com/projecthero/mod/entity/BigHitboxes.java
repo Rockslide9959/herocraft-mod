@@ -29,6 +29,19 @@ public final class BigHitboxes {
 	public interface Big {
 	}
 
+	/** One of several hit-boxes of something bigger. */
+	public interface Part {
+		Entity body();
+	}
+
+	/**
+	 * What a hit on {@code e} really hurts: the creature if {@code e} is one of its hit-boxes. For weapons that land several separate hits in
+	 * one tick (shotgun pellets): on separate boxes those look like one blast, which only counts once.
+	 */
+	public static Entity body(Entity e) {
+		return e instanceof Part p && p.body() != null ? p.body() : e;
+	}
+
 	/** Implemented on {@code Level} by {@code LevelBigHitboxMixin}. */
 	public interface Holder {
 		List<Entity> projecthero$bigHitboxes();

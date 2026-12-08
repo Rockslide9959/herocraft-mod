@@ -311,7 +311,8 @@ generated: `scratchpad/eclipse_toad_v0182_{assets,clips,sounds}.js` (`_look.js` 
 |---|---|
 | `EclipseToads` | Registration, `hornBlown(level, marker, player)` (the Bone Horn's way in), rewards, `/pheclipse summon / phase <1-3> / attack <name> / reset` |
 | `EclipseToadEntity` | The fight. No pathfinder or physics: it moves itself. Each `Act` counts from -4 (the controller's blend) so its ticks are the clip's ticks. Never saved |
-| `EclipseToadPart` | Seven extra hit-boxes (snout, arms, legs, rump). They hand hits to the toad; one blast that reaches several boxes in a tick is one hit |
+| `ToadPose` | The server's copy of the posed body: plays the same model and clips as the client (blend, head look and planted feet included) and fits 46 small boxes around it every tick. Change the model or a clip and the boxes follow; a new clip must go through `EclipseToadEntity.play`. `scratchpad/eclipse_toad_v0182_hitboxes.js` measures the fit (nothing uncovered, about a block of air around the skin) |
+| `EclipseToadPart` | One of those boxes (plus up to 14 along the tongue while it is out). They hand hits to the toad. One attack that reaches several boxes in a tick is one hit, the strongest; an attack that clears the hurt time of one box clears the whole toad's. A weapon with several separate hits a tick (shotgun pellets) must aim them at `BigHitboxes.body(entity)`. The toad's own box is a smaller one inside the trunk; the pillar nobody can stand in is unchanged |
 | `ToadStomach` | The room people are swallowed into: 30 blocks under the fight (or 90 over it if there's no room), removed afterwards |
 | `ToadData` | Saved: the blocks under open stomachs (put back within a second if the toad is gone, a crash included) and rewards owed to dead or offline fighters |
 | `EclipseToadIk` (client) | Plants the hands and feet in the world and steps them, slides the pupils, blinks |
