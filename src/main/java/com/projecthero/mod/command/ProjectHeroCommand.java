@@ -65,6 +65,7 @@ public final class ProjectHeroCommand {
 				.then(com.projecthero.mod.doctorfate.DoctorFateMod.command()) // v0.17.3
 				.then(com.projecthero.mod.vision.VisionMod.command()) // v0.17.3
 				.then(com.projecthero.mod.adamwarlock.AdamWarlockMod.command()) // v0.18.2
+				.then(com.projecthero.mod.gambit.GambitMod.command()) // v0.18.2
 				.then(com.projecthero.mod.arthur.ArthurMod.command()) // v0.18.2
 				.then(com.projecthero.mod.sentry.SentryMod.command()) // v0.17.5
 				.then(com.projecthero.mod.titanshifter.TitanShifterCommand.build()) // v0.17.5: Titan charges

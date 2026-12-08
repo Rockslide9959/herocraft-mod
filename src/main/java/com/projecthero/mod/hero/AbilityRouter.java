@@ -323,6 +323,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.vision.VisionAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.2: Gambit, on the same terms
+		if (com.projecthero.mod.gambit.GambitAbilityManager.hasContext(player)) {
+			com.projecthero.mod.gambit.GambitAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.18.2: Adam Warlock, on the same terms
 		if (com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager.hasContext(player)) {
 			com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager.handle(player, slot, pressed);
@@ -521,6 +526,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.shazam.Shazam.tick(player); // v0.17.3: Shazam -- passives, the Lightning bar, the moves, flight, family time
 		com.projecthero.mod.doctorfate.DoctorFate.tick(player); // v0.17.3: Doctor Fate -- Dominion, the helmet, Possession, bargains, spells
 		com.projecthero.mod.vision.Vision.tick(player); // v0.17.3: Vision -- the Mind Stone bar, the body, the toggles, flight, the moves
+		com.projecthero.mod.gambit.Gambit.tick(player); // v0.18.2: Gambit -- the Kinetic Charge bar, the moves, the pair rule with Rogue (everyone)
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
 		com.projecthero.mod.mutant.MutantMod.tick(player); // v0.18.2: the X-Gene awakening

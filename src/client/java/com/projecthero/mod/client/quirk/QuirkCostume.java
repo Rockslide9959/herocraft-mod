@@ -192,6 +192,10 @@ public final class QuirkCostume {
 		if (com.projecthero.mod.undead.item.UndeadSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.undead.item.UndeadSuitItem.texture(slim(entity)));
 		}
+		// v0.18.2: Gambit's suit; its coat, hair and plates are GambitSuitLayer
+		if (com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(entity, slot)) {
+			return tex(com.projecthero.mod.gambit.item.GambitSuitItem.texture(slim(entity)));
+		}
 		// v0.17.4: Gyro's suit (the Spin), from its costume skin
 		if (com.projecthero.mod.spin.GyroSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.spin.GyroSuitItem.texture(slim(entity)));
@@ -216,7 +220,7 @@ public final class QuirkCostume {
 	 */
 	public static void hideCoveredOverlay(Player player, PlayerModel<?> model) {
 		Tex head = worn(player, EquipmentSlot.HEAD);
-		if (birdHead(player) || (head != null && head.hasHat())) {
+		if (birdHead(player) || (head != null && head.hasHat()) || com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(player, EquipmentSlot.HEAD)) {
 			model.hat.visible = false;
 		}
 		if (worn(player, EquipmentSlot.CHEST) != null) {
@@ -351,6 +355,7 @@ public final class QuirkCostume {
 		boolean bird = birdHead(entity);
 		if (!bird && !QuirkSuits.anyWorn(entity) && !com.projecthero.mod.undead.item.UndeadSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.spin.GyroSuitItem.anyWorn(entity)
+				&& !com.projecthero.mod.gambit.item.GambitSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.CapBattleSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)) {
 			return;
