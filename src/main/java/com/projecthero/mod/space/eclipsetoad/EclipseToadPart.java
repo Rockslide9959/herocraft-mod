@@ -104,6 +104,12 @@ public class EclipseToadPart extends Mob implements BigHitboxes.Big, BigHitboxes
 		}
 	}
 
+	/** The clips don't wait for the usual three ticks of gliding, so neither do the boxes around them. */
+	@Override
+	public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+		super.lerpTo(x, y, z, yRot, xRot, 1);
+	}
+
 	@Override
 	public void travel(Vec3 input) {
 	}
