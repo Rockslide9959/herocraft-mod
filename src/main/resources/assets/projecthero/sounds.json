@@ -3625,8 +3625,7 @@
     "subtitle": "subtitles.projecthero.stand.mandom.rewind",
     "sounds": [
       {
-        "name": "minecraft:block.beacon.activate",
-        "type": "event"
+        "name": "projecthero:stand/mandom/rewind"
       }
     ]
   },
@@ -4701,6 +4700,16 @@
       {
         "name": "minecraft:ambient/weather/thunder3",
         "volume": 0.6
+      }
+    ]
+  },
+  "shazam_transform": {
+    "subtitle": "subtitles.projecthero.shazam_transform",
+    "sounds": [
+      {
+        "name": "projecthero:shazam/transform",
+        "volume": 0.9,
+        "attenuation_distance": 32
       }
     ]
   },

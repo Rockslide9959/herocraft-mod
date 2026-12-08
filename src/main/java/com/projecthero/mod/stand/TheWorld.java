@@ -320,11 +320,11 @@ public final class TheWorld {
 		if (to == null) {
 			to = from;
 		}
-		Stands.vfx(level, StandFxPayload.AURA, from, new Vec3(0, -1, 0), 0.8f);
+		Stands.burst(p, false, 0.7f);
 		p.teleportTo(level, to.x, to.y, to.z, t != null ? yaw : p.getYRot(), p.getXRot());
 		p.setYHeadRot(t != null ? yaw : p.getYRot());
 		p.fallDistance = 0f;
-		Stands.vfx(level, StandFxPayload.AURA, to, new Vec3(0, 1, 0), 0.8f);
+		Stands.burst(p, true, 0.7f);
 		finish(p, StandMove.TIME_STEP, STEP_COOLDOWN, StandState.ANIM_NONE);
 		sound(p, StandSounds.TW_TIME_STEP, 0.7f, 1.0f);
 	}

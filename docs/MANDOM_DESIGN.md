@@ -26,6 +26,11 @@ the dead come back, new hostiles / drops / orbs / arrows go), you and your squad
 players are never moved (Viperion's fairness rule). **You keep your memory**: your Stand state (Stamina, every cooldown) is not
 turned back, and the rewind's own 6 s cooldown starts at once. Squadmates' power timers are turned back like Viperion's.
 
+**The sound** is the user's clip (`docs/reference/mandom/rewind_source.mp3`, shipped as `stand/mandom/rewind.ogg`: only the silence at
+both ends cut, 2 dB down to match the time-stop clips; 3.3 s, loud from about 0.15 s in, so it starts on the rewind itself). It plays
+once per rewind that works, tied to each listener so the teleport can't leave it behind: full volume for you and the squadmates
+moved with you, fading with distance (8 to 48 blocks from either end) for everyone else. It replaced the beacon sound.
+
 ## Keys
 | Key | Move | Notes |
 |---|---|---|
