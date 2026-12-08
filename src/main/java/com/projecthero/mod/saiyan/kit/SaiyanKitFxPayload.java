@@ -46,6 +46,10 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int CLAW = 16;
 	/** Super Saiyan 3's golden dragon, from {@code a} to {@code b}, half-width {@code f}, over {@code extra} ticks. */
 	public static final int DRAGON = 17;
+	/** The thrown Destructo Disc at {@code a} flies at velocity {@code b}; {@code f} = its radius, {@code extra} = its id (ends as a sphere does). */
+	public static final int DISC = 18;
+	/** The flight boost kicks in at {@code a}, going along {@code b}. */
+	public static final int BOOST = 19;
 
 	public static final CustomPacketPayload.Type<SaiyanKitFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "saiyan_kit_fx"));

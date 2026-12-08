@@ -15,9 +15,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Saiyan's flight: <b>Shift+V</b> anywhere, or <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
+ * The Saiyan's flight: <b>double-tap jump</b> in the air. Built like the Kryptonian's: vanilla
  * {@code mayfly}/{@code flying} so the server never kicks a hovering player, the movement itself the client's shared directional
- * flight (W along the look, Sprint faster, a dead hover with no input). It costs no Ki and ends on landing or when
+ * flight (W along the look, Sprint faster, Sprint pressed twice faster still, a dead hover with no input). It costs no Ki and ends on landing or when
  * toggled again.
  */
 public final class SaiyanFlight {
@@ -61,7 +61,26 @@ public final class SaiyanFlight {
 		Saiyan.startCooldown(player, FLIGHT, SaiyanConfig.FLIGHT_TOGGLE_COOLDOWN);
 	}
 
-	static void start(ServerPlayer player) {
+	/** Sprint pressed twice: boosted until the sprint-flying ends. */
+	public static void boost(ServerPlayer player) {
+		if (!isFlying(player) || !player.isSprinting() || Saiyan.boosting(player)) {
+			return;
+		}
+		setBoost(player, true);
+		com.projecthero.mod.saiyan.kit.SaiyanKit.boostBurst(player);
+	}
+
+	private static void setBoost(ServerPlayer player, boolean on) {
+		SaiyanState n = Saiyan.state(player).copy();
+		n.boosting = on;
+		Saiyan.save(player, n);
+	}
+
+	/** Takes off, or stays up if already flying. */
+	public static void start(ServerPlayer player) {
+		if (isFlying(player)) {
+			return;
+		}
 		SaiyanState n = Saiyan.state(player).copy();
 		n.flying = true;
 		Saiyan.save(player, n);
@@ -69,7 +88,7 @@ public final class SaiyanFlight {
 		grantAbilities(player);
 		player.resetFallDistance();
 		if (player.onGround()) {
-			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.6, player.getDeltaMovement().z)); // Shift+V from standing
+			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.6, player.getDeltaMovement().z)); // a jump the server hasn't seen yet
 		}
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position();
@@ -93,6 +112,7 @@ public final class SaiyanFlight {
 		if (was) {
 			SaiyanState n = s.copy();
 			n.flying = false;
+			n.boosting = false;
 			Saiyan.save(player, n);
 		}
 		STARTED.remove(player.getUUID());
@@ -128,6 +148,13 @@ public final class SaiyanFlight {
 				return;
 			}
 			grantAbilities(player);
+		}
+		if (Saiyan.boosting(player)) {
+			if (!player.isSprinting()) {
+				setBoost(player, false);
+			} else if (now % 10 == 0) {
+				com.projecthero.mod.saiyan.kit.SaiyanKit.boostTrail(player);
+			}
 		}
 		player.resetFallDistance();
 		double speed = last == null ? 0.0 : pos.distanceTo(last);

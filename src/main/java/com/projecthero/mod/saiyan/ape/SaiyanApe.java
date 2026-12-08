@@ -383,6 +383,11 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		if (!(by.getMainHandItem().getItem() instanceof SwordItem || by.getMainHandItem().getItem() instanceof AxeItem)) {
 			return;
 		}
+		cutTail(p);
+	}
+
+	/** Off it comes, and the ape with it. */
+	public static void cutTail(ServerPlayer p) {
 		Vec3 back = p.position().add(Vec3.directionFromRotation(0f, p.yBodyRot).scale(-1.4)).add(0, 2.6, 0);
 		ServerLevel level = p.serverLevel();
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, back.x, back.y, back.z, 3, 0.4, 0.3, 0.4, 0);

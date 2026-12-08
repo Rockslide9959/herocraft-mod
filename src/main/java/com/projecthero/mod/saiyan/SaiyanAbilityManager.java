@@ -7,7 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.data.ExperimentalState;
+import com.projecthero.mod.saiyan.beacon.KiTransmission;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -19,30 +21,35 @@ import net.minecraft.world.entity.player.Player;
  * <pre>
  *   R  Saiyan Rush            Shift+R  Meteor Strike
  *   G  Ki Blast Volley        Shift+G  Kamehameha (hold)
- *   X  Instant Transmission   Shift+X  Afterimage
+ *   X  Instant Transmission (hold: its menu)   Shift+X  Afterimage
  *   C  Kiai Burst             Shift+C  Earth Breaker
  *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare
- *   V  Charge Ki (hold)       Shift+V  Flight on / off
- *   H  next form / wheel (hold) / Shift: power down -- {@code SaiyanActionPayload}, not a slot
+ *   V  Charge Ki (hold)       Shift+V  Destructo Disc
+ *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
  *   As a Great Ape: R stomp, C ground pound, Shift+G mouth blast (hold), X leap, V chest beat.
  * </pre>
  */
 public final class SaiyanAbilityManager {
-	public static final String CHARGE = "charge", FLIGHT = SaiyanFlight.FLIGHT;
+	public static final String CHARGE = "charge";
 	public static final String APE_STOMP = "ape_stomp", APE_POUND = "ape_pound", APE_BLAST = "ape_blast", APE_LEAP = "ape_leap", APE_BEAT = "ape_beat";
 
 	/** The move each held slot's press went to. */
 	private static final Map<UUID, String[]> HELD = new ConcurrentHashMap<>();
+
+	/** X went down at this game time and is still down: a tap teleports on release, a hold opens the menu. */
+	private static final Map<UUID, Long> X_DOWN = new ConcurrentHashMap<>();
 
 	private SaiyanAbilityManager() {
 	}
 
 	static void clearSessionState() {
 		HELD.clear();
+		X_DOWN.clear();
 	}
 
 	static void forget(UUID id) {
 		HELD.remove(id);
+		X_DOWN.remove(id);
 	}
 
 	public static boolean hasContext(ServerPlayer player) {
@@ -73,6 +80,10 @@ public final class SaiyanAbilityManager {
 				if (SaiyanApeBridge.get() != null && Saiyan.form(player).ape()) {
 					SaiyanApeBridge.get().mouthBlastRelease(player);
 				}
+			} else if (SaiyanKit.BLINK.equals(id)) {
+				if (X_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
+					SaiyanKit.press(player, id, true);
+				}
 			} else if (id != null) {
 				SaiyanKit.press(player, id, false);
 			}
@@ -94,15 +105,23 @@ public final class SaiyanAbilityManager {
 			return; // charging roots everything but H
 		}
 		String id = idsOf(slot)[shift ? 1 : 0];
-		if (FLIGHT.equals(id)) {
-			SaiyanFlight.toggle(player);
-			return;
-		}
 		held[i] = id;
 		if (CHARGE.equals(id)) {
 			Saiyan.setCharging(player, true);
+		} else if (SaiyanKit.BLINK.equals(id)) {
+			X_DOWN.put(player.getUUID(), player.level().getGameTime());
 		} else {
 			SaiyanKit.press(player, id, true);
+		}
+	}
+
+	static void tick(ServerPlayer player) {
+		Long down = X_DOWN.get(player.getUUID());
+		if (down != null && Math.abs(player.level().getGameTime() - down) >= SaiyanKitConfig.TRANSMIT_HOLD) {
+			X_DOWN.remove(player.getUUID());
+			if (canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
+				KiTransmission.open(player);
+			}
 		}
 	}
 
@@ -126,7 +145,7 @@ public final class SaiyanAbilityManager {
 			case SLOT_2 -> new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM };
 			case SLOT_3 -> new String[] { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE };
 			case SLOT_4 -> new String[] { SaiyanKit.SPIRIT_BOMB, SaiyanKit.FLARE };
-			case SLOT_5 -> new String[] { CHARGE, FLIGHT };
+			case SLOT_5 -> new String[] { CHARGE, SaiyanKit.DISC };
 			case SLOT_6 -> new String[] { SaiyanKit.KIAI, SaiyanKit.BREAKER };
 			default -> new String[0];
 		};
@@ -180,7 +199,6 @@ public final class SaiyanAbilityManager {
 			case APE_LEAP -> 100;
 			case APE_BEAT -> 300;
 			case CHARGE -> 1;
-			case FLIGHT -> SaiyanConfig.FLIGHT_TOGGLE_COOLDOWN;
 			default -> Math.max(1, SaiyanKit.maxCooldown(id));
 		};
 	}

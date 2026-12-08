@@ -76,7 +76,7 @@ public final class SaiyanKitClient {
 	}
 
 	/** {@code born}: when it was fired; {@code start}: when it last turned. */
-	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start, long born) {
+	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start, long born, boolean disc) {
 	}
 
 	private record Timed(Vec3 pos, Vec3 dir, float size, int rgb, long start, int extra) {
@@ -118,6 +118,7 @@ public final class SaiyanKitClient {
 	private static final List<Timed> DOMES = new ArrayList<>();
 	private static final List<Timed> CRATERS = new ArrayList<>();
 	private static final List<Timed> FLASHES = new ArrayList<>();
+	private static final List<Timed> BOOSTS = new ArrayList<>();
 	private static final List<Timed> SHOCKS = new ArrayList<>();
 	private static final List<Span> SPANS = new ArrayList<>();
 	private static final List<Chunk> CHUNKS = new ArrayList<>();
@@ -143,6 +144,7 @@ public final class SaiyanKitClient {
 		DOMES.clear();
 		CRATERS.clear();
 		FLASHES.clear();
+		BOOSTS.clear();
 		SHOCKS.clear();
 		SPANS.clear();
 		CHUNKS.clear();
@@ -181,7 +183,13 @@ public final class SaiyanKitClient {
 			case SaiyanKitFxPayload.BEAM_END -> BEAMS.remove(p.entity());
 			case SaiyanKitFxPayload.SHOT -> {
 				Shot old = SHOTS.get(p.extra());
-				SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, old == null ? now : old.born()));
+				SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, old == null ? now : old.born(), false));
+			}
+			case SaiyanKitFxPayload.DISC -> SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, now, true));
+			case SaiyanKitFxPayload.BOOST -> {
+				BOOSTS.add(new Timed(p.a(), p.b(), p.f(), p.rgb(), now, 0));
+				sparks(p.a(), p.rgb(), 16, 0.4);
+				particles(ParticleTypes.CLOUD, p.a(), 12, 0.2);
 			}
 			case SaiyanKitFxPayload.SHOT_END -> {
 				SHOTS.remove(p.extra());
@@ -360,6 +368,7 @@ public final class SaiyanKitClient {
 		DOMES.removeIf(t -> now - t.start() > 18);
 		CRATERS.removeIf(t -> now - t.start() > 20);
 		FLASHES.removeIf(t -> now - t.start() > 14);
+		BOOSTS.removeIf(t -> now - t.start() > 12);
 		SHOCKS.removeIf(t -> now - t.start() > 16);
 		SPANS.removeIf(x -> now - x.start() > (x.kind() == SaiyanKitFxPayload.LIGHTNING ? 7 : x.kind() == SaiyanKitFxPayload.CLAW ? 10 : x.extra() + 10));
 		CHUNKS.removeIf(c -> now - c.start() > 26);
@@ -514,11 +523,40 @@ public final class SaiyanKitClient {
 		for (Shot s : SHOTS.values()) {
 			float age = t - s.start();
 			Vec3 at = s.from().add(s.vel().scale(age));
+			if (s.disc()) {
+				Vec3 right = s.vel().cross(new Vec3(0, 1, 0));
+				Vec3 flat = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.cross(s.vel());
+				SaiyanKitDraw.saw(pose, cam, at, flat, s.size(), s.rgb(), t * 1.9f, 1f);
+				Vec3 back = at.subtract(s.vel().scale(Math.min(t - s.born(), 1.6f)));
+				Vec3 out = right.lengthSqr() < 1.0e-4 ? Vec3.ZERO : right.normalize().scale(s.size() * 0.85);
+				SaiyanKitDraw.streak(pose, cam, back.add(out), at.add(out), 0.14f, s.rgb(), 0.6f, 0.7f);
+				SaiyanKitDraw.streak(pose, cam, back.subtract(out), at.subtract(out), 0.14f, s.rgb(), 0.6f, 0.7f);
+				continue;
+			}
 			float flick = 0.9f + 0.1f * Mth.sin(t * 4.1f + s.start());
 			SaiyanKitDraw.orb(pose, cam, at, s.size() * flick, s.rgb(), 1f);
 			Vec3 tail = at.subtract(s.vel().scale(Math.min(t - s.born(), 2.2f)));
 			SaiyanKitDraw.streak(pose, cam, tail, at, s.size() * 0.95f, s.rgb(), 0.15f, 0.7f);
 			SaiyanKitDraw.streak(pose, cam, tail.lerp(at, 0.4), at, s.size() * 0.4f, s.rgb(), 1f, 0.8f);
+		}
+		for (Map.Entry<Integer, long[]> e : ANIMS.entrySet()) {
+			if (e.getValue()[0] == SaiyanKit.ANIM_DISC && mc.level.getEntity(e.getKey()) instanceof Player p) {
+				drawHeldDisc(pose, cam, p, t - e.getValue()[1], partial, t);
+			}
+		}
+		for (Timed x : BOOSTS) {
+			// rings punched through the air behind him, and a flash where he was
+			float age = t - x.start();
+			for (int k = 0; k < 3; k++) {
+				float w = Mth.clamp((age - k * 1.5f) / 7f, 0f, 1f);
+				if (w > 0f && w < 1f) {
+					Vec3 at = x.pos().add(x.dir().scale(k * 2.2));
+					SaiyanKitDraw.ringFacing(pose, cam, B(), at, x.dir(), 0.6f + (3.2f - k * 0.7f) * (1f - (1f - w) * (1f - w)), 0.3f, r(x.rgb()), g(x.rgb()), b(x.rgb()), 0.8f * (1f - w));
+				}
+			}
+			if (age < 6f) {
+				SaiyanKitDraw.glow(pose, cam, x.pos(), 1.4f + age * 0.25f, x.rgb(), 0.8f * (1f - age / 6f));
+			}
 		}
 		for (Timed x : BURSTS) {
 			float age = t - x.start();
@@ -604,6 +642,30 @@ public final class SaiyanKitClient {
 		}
 		for (Trail tr : TRAILS.values()) {
 			drawTrail(pose, cam, tr);
+		}
+	}
+
+	/** The Destructo Disc over the raised hand, from a spark to full size, until it is thrown. */
+	private static void drawHeldDisc(PoseStack pose, Vec3 cam, Player p, float age, float partial, float t) {
+		if (age < 3f || age > com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_THROW + 1f) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		float k = Mth.clamp((age - 3f) / 7f, 0f, 1f);
+		float size = com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_SIZE * (1f - (1f - k) * (1f - k));
+		int rgb = SaiyanKit.kiColor(SaiyanFx.form(p));
+		Vec3 at;
+		if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
+			Vec3 look = p.getViewVector(partial), right = Vec3.directionFromRotation(0f, p.getViewYRot(partial) + 90f);
+			at = p.getEyePosition(partial).add(look.scale(1.5)).add(right.cross(look).scale(0.75)).add(right.scale(0.3 * side(p)));
+			size *= 0.55f;
+		} else {
+			Vec3 right = Vec3.directionFromRotation(0f, Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot) + 90f);
+			at = p.getPosition(partial).add(0, p.getBbHeight() + 0.5, 0).add(right.scale(0.35 * side(p)));
+		}
+		SaiyanKitDraw.saw(pose, cam, at, new Vec3(0, 1, 0), size, rgb, t * 1.9f, 1f);
+		if (k < 1f) {
+			SaiyanKitDraw.glow(pose, cam, at, 0.5f, rgb, 1f - k);
 		}
 	}
 

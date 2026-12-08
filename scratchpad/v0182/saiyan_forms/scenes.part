@@ -61,6 +61,10 @@
 
 	/** Ticks with the camera flying alongside. */
 	private static void follow(int n) throws Exception {
+		if (Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+			ticks(n);
+			return;
+		}
 		for (int i = 0; i < n; i++) {
 			Vec3 at = Minecraft.getInstance().player.position();
 			camAt = at.add(-5, 1.4, 2.6);
@@ -116,6 +120,97 @@
 		move("kamehameha_ssb", SaiyanForm.SSB, SaiyanKit.BEAM, 64, 44, kf, kt, 0, new double[] { 0, 11 });
 		film("kame_front", SaiyanForm.SSJ, new Vec3(2.6, 1.8, 3.4), new Vec3(0, 1.1, 0), 0, new double[][] {}, () -> press(SaiyanKit.BEAM, 62, 10));
 		move("blink", b, SaiyanKit.BLINK, 2, 24, new Vec3(-6, 2.4, 5), new Vec3(0, 1.1, 4.5), 0, h8);
+		// Request C: teleport, menu, beacon, disc, hair, boost
+		double[][] row = { { 0, 5 }, { 0, 8 }, { 0, 11 } };
+		move("disc", SaiyanForm.SSJ, SaiyanKit.DISC, 2, 34, new Vec3(-8, 3, 4), new Vec3(0, 1.3, 4.5), 0, row);
+		move("disc_blue", SaiyanForm.SSB, SaiyanKit.DISC, 2, 34, new Vec3(-3, 2.2, 3.6), new Vec3(0, 1.7, 0.4), 0, row);
+		Body tap = () -> {
+			ticks(5);
+			on(p -> SaiyanAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_3, true));
+			ticks(2);
+			on(p -> SaiyanAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_3, false));
+			ticks(45);
+		};
+		film("fp_teleport_sky", b, null, null, -25, new double[][] {}, tap);
+		film("fp_teleport_ground", b, null, null, 4, new double[][] {}, tap);
+		film("beacon", b, new Vec3(-2.4, 2.0, 0.6), new Vec3(0.2, 0.6, 2.6), 35, new double[][] {}, () -> {
+			on(p -> {
+				var pos = net.minecraft.core.BlockPos.containing(base.add(0, 0, 2));
+				var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atBottomCenterOf(pos), net.minecraft.core.Direction.UP, pos.below(), false);
+				var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+				p.setItemInHand(hand, new net.minecraft.world.item.ItemStack(com.projecthero.mod.saiyan.item.SaiyanItems.KI_BEACON_ITEM));
+				p.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(p, hand, hit));
+			});
+			ticks(12);
+			still("beacon_naming");
+			Minecraft mc2 = Minecraft.getInstance();
+			for (char c : "Kame House".toCharArray()) {
+				mc2.submit(() -> mc2.screen != null && mc2.screen.charTyped(c, 0)).join();
+				ticks(2);
+			}
+			ticks(8);
+			mc2.submit(() -> mc2.screen != null && mc2.screen.keyPressed(257, 0, 0)).join();
+			ticks(50);
+			still("beacon_block");
+			log("beacons " + server(p -> com.projecthero.mod.saiyan.beacon.KiBeacons.get(p.server).usable(p)));
+		});
+		film("transmit", b, new Vec3(-4.5, 2.6, 9), new Vec3(1.5, 1, 3), 0, new double[][] {}, () -> {
+			on(p -> {
+				var all = com.projecthero.mod.saiyan.beacon.KiBeacons.get(p.server);
+				all.usable(p).forEach(x -> all.remove(x.at()));
+				Object[][] spots = { { "Kame House", net.minecraft.world.level.Level.OVERWORLD, 3, 7 }, { "Capsule Corp, West City", net.minecraft.world.level.Level.OVERWORLD, 900, -2400 },
+						{ "Nether hub", net.minecraft.world.level.Level.NETHER, 40, 10 }, { "Stronghold", net.minecraft.world.level.Level.END, 60, 0 },
+						{ "Moon camp", com.projecthero.mod.space.SpaceDimensions.MOON, 10, 10 }, { "Mine", net.minecraft.world.level.Level.OVERWORLD, 120, 60 },
+						{ "Village", net.minecraft.world.level.Level.OVERWORLD, -300, 44 } };
+				for (Object[] s : spots) {
+					var at = net.minecraft.core.GlobalPos.of((net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>) s[1],
+							net.minecraft.core.BlockPos.containing(base.add((int) s[2], 0, (int) s[3])));
+					if (s[2].equals(3)) {
+						p.serverLevel().setBlockAndUpdate(at.pos(), com.projecthero.mod.saiyan.item.SaiyanItems.KI_BEACON.defaultBlockState());
+					}
+					all.add(at, p);
+					all.rename(at, p, (String) s[0]);
+				}
+				SaiyanAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_3, true);
+			});
+			ticks(24);
+			still("menu");
+			Minecraft mc2 = Minecraft.getInstance();
+			log("screen " + mc2.screen);
+			mc2.submit(() -> {
+				for (int y = 0; mc2.screen != null && y < mc2.screen.height; y += 4) {
+					mc2.screen.mouseClicked(mc2.screen.width / 2.0, y, 0);
+				}
+			}).join();
+			on(p -> SaiyanAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_3, false));
+			ticks(75);
+			log("transmit cooldown " + server(p -> SaiyanKit.cooldownRemaining(p, SaiyanKit.TRANSMIT)));
+		});
+		film("hair", SaiyanForm.SSJ3, new Vec3(-2.2, 2.0, 2.6), new Vec3(0, 1.3, 0), 0, new double[][] {}, () -> {
+			ticks(20);
+			for (int i = 0; i < 2; i++) {
+				on(p -> Saiyan.toggleHair(p));
+				ticks(28);
+			}
+		});
+		Body boost = () -> {
+			on(p -> SaiyanFlight.start(p));
+			follow(8);
+			forward = sprint = true;
+			follow(24);
+			Minecraft.getInstance().execute(() -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+					new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.BOOST, 0)));
+			Vec3 was = server(p -> p.position());
+			follow(30);
+			log("boosting " + server(p -> Saiyan.boosting(p)) + " moved in 30 ticks " + server(p -> p.position().distanceTo(was)));
+			forward = sprint = false;
+			follow(14);
+			log("boosting after " + server(p -> Saiyan.boosting(p)));
+		};
+		film("boost", SaiyanForm.SSB, new Vec3(-10, 5, 14), new Vec3(0, 3, 10), -15, new double[][] {}, boost);
+		film("fp_boost", SaiyanForm.SSJ, null, null, -10, new double[][] {}, () -> {
+			boost.run();
+		});
 		move("afterimage", b, SaiyanKit.AFTERIMAGE, 2, 66, new Vec3(-5, 2.2, 1), new Vec3(0, 1.0, -2.2), 0, h3);
 		double[][] ring = { { 0, 3 }, { 2.6, 1.5 }, { -2.6, 1.2 }, { 1.4, -2.6 }, { 3.6, 4.6 } };
 		move("kiai", b, SaiyanKit.KIAI, 2, 30, new Vec3(-7.5, 4, 5), new Vec3(0, 1, 0.5), 0, ring);

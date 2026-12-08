@@ -13,24 +13,24 @@ import java.util.Locale;
  * it. Never rename one.
  */
 public enum SaiyanForm {
-	BASE("base", Line.NONE, 0f, 0.25f, 0f, 0f, 0f, 0xFF1C1A1A, 0xFFEFF4FF),
-	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 10f, 2f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
-	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 20f, 4f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
-	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 30f, 6f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
-	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 20f, 1f, 0f, 0xFFFFD84A, 0xFFFFE066),
+	BASE("base", Line.NONE, 0f, 0.25f, 0f, 0f, 0f, 34, 47, 0xFF1C1A1A, 0xFFEFF4FF),
+	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 10f, 2f, 0.5f, 35, 48, 0xFF1C1A1A, 0xFFFF5A4A),
+	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 20f, 4f, 1f, 36, 49, 0xFF1C1A1A, 0xFFFF3A2E),
+	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 30f, 6f, 1.5f, 37, 50, 0xFF1C1A1A, 0xFFFF1E1E),
+	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 20f, 1f, 0f, 36, 50, 0xFFFFD84A, 0xFFFFE066),
 	/** Full Power Super Saiyan: replaces SSJ once it is mastered. */
-	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 10f, 0.25f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
-	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 30f, 1.5f, 0f, 0xFFFFDC50, 0xFFFFE566),
-	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 50f, 2.25f, 0f, 0xFFFFD23C, 0xFFFFD84A),
-	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 50f, 2.5f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
+	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 10f, 0.25f, 0f, 37, 51, 0xFFFFE27A, 0xFFFFEE9A),
+	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 30f, 1.5f, 0f, 38, 52, 0xFFFFDC50, 0xFFFFE566),
+	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 50f, 2.25f, 0f, 38, 53, 0xFFFFD23C, 0xFFFFD84A),
+	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 50f, 2.5f, 0f, 39, 53, 0xFF1C1A1A, 0xFFFF4A32),
 	/** Super Saiyan God. */
-	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 40f, 2.5f, 0f, 0xFFD8304A, 0xFFFF5A46),
-	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 15f, 3f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
-	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 15f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
-	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 15f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
-	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 15f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
-	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
-	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 60f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
+	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 40f, 2.5f, 0f, 39, 54, 0xFFD8304A, 0xFFFF5A46),
+	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 15f, 3f, 0f, 40, 55, 0xFF4AC8FF, 0xFF5AD2FF),
+	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 15f, 4f, 1.5f, 41, 56, 0xFF4AC8FF, 0xFFFF3A3A),
+	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 15f, 4f, 0f, 40, 55, 0xFF2A2C34, 0xFFC8DCFF),
+	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 15f, 4.5f, 0f, 42, 57, 0xFFD8DEE8, 0xFFE8F0FF),
+	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 34, 47, 0xFF4A3020, 0xFFC89060),
+	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 60f, 0f, 0f, 34, 47, 0xFFFFD84A, 0xFFFFD84A);
 
 	/** The old name of the silver form, for code written before v0.18.2. */
 	public static final SaiyanForm ULTRA = MASTERED_UI;
@@ -51,12 +51,14 @@ public enum SaiyanForm {
 	public final float drain;
 	/** Health a second. */
 	public final float burn;
+	/** Flight in blocks a second, sprinting and boosted (user's table). Cruising is {@link SaiyanConfig#FLIGHT_CRUISE_BPS} in all of them. */
+	public final int sprintBps, boostBps;
 	/** ARGB. */
 	public final int hairColor;
 	/** ARGB. Base's is the plain white Ki of a charge. */
 	public final int auraColor;
 
-	SaiyanForm(String key, Line line, float power, float tough, float entryKi, float drain, float burn, int hairColor, int auraColor) {
+	SaiyanForm(String key, Line line, float power, float tough, float entryKi, float drain, float burn, int sprintBps, int boostBps, int hairColor, int auraColor) {
 		this.key = key;
 		this.line = line;
 		this.power = power;
@@ -64,6 +66,8 @@ public enum SaiyanForm {
 		this.entryKi = entryKi;
 		this.drain = drain;
 		this.burn = burn;
+		this.sprintBps = sprintBps;
+		this.boostBps = boostBps;
 		this.hairColor = hairColor;
 		this.auraColor = auraColor;
 	}
