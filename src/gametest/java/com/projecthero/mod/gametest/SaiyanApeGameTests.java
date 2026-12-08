@@ -17,6 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -49,8 +50,9 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** A husk: a zombie would burn in the sun while the ape grows. */
 	private static Zombie zombie(GameTestHelper helper) {
-		Zombie z = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(4.0, 2.0, 5.5));
+		Husk z = helper.spawnWithNoFreeWill(EntityType.HUSK, new Vec3(4.0, 2.0, 5.5));
 		z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
 		z.getAttribute(Attributes.ARMOR).setBaseValue(0);
 		z.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
@@ -64,6 +66,7 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		APE.enter(p, golden);
 		helper.runAfterDelay(GROWN, () -> {
 			p.setOnGround(true);
+			p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(8)).forEach(z -> z.setHealth(400f));
 			then.accept(p);
 		});
 		helper.runAfterDelay(GROWN + wait, () -> {
@@ -141,7 +144,7 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe_theStompHitsFor15AtHalfPower", timeoutTicks = 200)
 	public void theStompHitsFor15AtHalfPower(GameTestHelper helper) {
 		Zombie z = zombie(helper);
 		grown(helper, false, p -> {
@@ -150,13 +153,13 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		}, 11, p -> near(helper, z, 15f));
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe_theGoldenPoundHitsFor26", timeoutTicks = 200)
 	public void theGoldenPoundHitsFor26(GameTestHelper helper) {
 		Zombie z = zombie(helper);
 		grown(helper, true, p -> helper.assertTrue(APE.groundPound(p), "C"), 24, p -> near(helper, z, 16f + 16f * 0.65f));
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 260)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe_theFullMouthBlastHitsFor45AndReportsToBeamClash", timeoutTicks = 260)
 	public void theFullMouthBlastHitsFor45AndReportsToBeamClash(GameTestHelper helper) {
 		Zombie z = zombie(helper);
 		boolean[] reported = { false };
