@@ -311,7 +311,7 @@ public final class RocketClient {
 		double angle = Math.toDegrees(Math.atan2(-(near.pos().getX() + 0.5 - mc.player.getX()), near.pos().getZ() + 0.5 - mc.player.getZ())) - mc.player.getYRot();
 		int i = Math.floorMod(Math.round((float) angle / 45), 8);
 		Component c = Component.translatable("hud.projecthero.rocket.marker", "↑↗→↘↓↙←↖".substring(i, i + 1), (int) Math.sqrt(best));
-		int x = 8, y = g.guiHeight() - 20;
+		int x = 8, y = com.projecthero.mod.client.space.SpaceHud.bottomFor(x + mc.font.width(c) + 3, g.guiHeight() - 10) - 10;
 		g.fill(x - 3, y - 3, x + mc.font.width(c) + 3, y + 10, 0x80101830);
 		g.fill(x - 4, y - 3, x - 3, y + 10, 0xFFE2A12E);
 		g.drawString(mc.font, c, x, y, 0xFFF0D9A0, true);

@@ -44,6 +44,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -85,8 +86,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * to fight it sinks back into the floor, and the next one wakes at full health.
  *
  * <p>It moves itself (no pathfinder, no physics): it heaves along the floor in time with its crawl, and the client plants its feet
- * ({@code EclipseToadIk}). Every attack is an {@link Act} whose ticks match its clip. Its own box is the middle of the body;
- * {@link EclipseToadPart}s cover the rest. Phases: 1 bite, swat, slam, inhale, tongue, hop; 2 adds the dive, the high leap and the
+ * ({@code EclipseToadIk}). Every attack is an {@link Act} whose ticks match its clip. {@link EclipseToadPart}s follow the posed body
+ * ({@link ToadPose}) and are what gets hit; its own box is a smaller one inside the trunk. Phases: 1 bite, swat, slam, inhale, tongue, hop; 2 adds the dive, the high leap and the
  * Hollow; in 3 the inhale and the tongue swallow you ({@link ToadStomach}). An explosion in the open mouth chokes and stuns it.
  */
 public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes.Big {
@@ -99,7 +100,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	private static final ParticleOptions EMBER = new DustParticleOptions(new Vector3f(1f, 0.62f, 0.16f), 2.4f);
 	private static final int MUSIC_TICKS = 1440;
 	/** Ticks the controller blends into a clip before it plays: every act counts from minus this, so its moments match the clip's. */
-	private static final int BLEND = 4;
+	static final int BLEND = 4;
 
 	/** What it is doing; {@code ticks} is how long its clip (or the whole move) lasts. */
 	public enum Act {
@@ -124,7 +125,12 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	private static final EntityDataAccessor<Vector3f> TONGUE = SynchedEntityData.defineId(EclipseToadEntity.class, EntityDataSerializers.VECTOR3);
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+	/** Its hit-boxes: the body's, then the tongue's while that is out. */
 	private final List<EclipseToadPart> parts = new ArrayList<>();
+	/** Server: the pose the clients are drawing. */
+	private ToadPose pose;
+	/** The middle of its trunk, from its feet. */
+	private Vec3 core;
 	private final BossThreat threat = new BossThreat(this).filter(this::inArena).holdWhile(() -> act() != Act.NONE);
 	private final ToadStomach stomach = new ToadStomach(this);
 	private final Set<UUID> fighters = new LinkedHashSet<>();
@@ -140,11 +146,14 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	private LivingEntity caught;
 	private boolean high, tongueBack, spitNext;
 	private float acted;
-	/** The last hit, so that one blast reaching five of its boxes is one hit. */
-	private long hitTick;
-	private Entity hitBy, hitFrom, hitBox;
+	/** This tick's attacks, so that one blast reaching ten of its boxes is one hit. */
+	private final Map<Blow, Map<Entity, Integer>> blows = new HashMap<>();
+	private long blowTick;
 	/** Client: ticks of inhaling so far. */
 	private int pullTicks;
+
+	private record Blow(Entity by, Entity direct, Holder<DamageType> type) {
+	}
 
 	private static final class Wave {
 		final Vec3 centre;
@@ -314,7 +323,20 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 			default -> a.name().toLowerCase(java.util.Locale.ROOT);
 		};
 		if (clip != null) {
-			triggerAnim("action", clip);
+			play(clip);
+		}
+	}
+
+	/** Plays a clip for the clients and for the hit-boxes. */
+	private void play(String clip) {
+		triggerAnim("action", clip);
+		switch (clip) {
+			case "inhale" -> pose().play("inhale_start", "inhale_loop");
+			case "tongue" -> pose().play("tongue_ready", "tongue_hold");
+			case "stun" -> pose().play("gag", "stun_loop");
+			case "leap" -> pose().play("leap_ready", "leap_air");
+			case "leap_fall" -> pose().play("leap_fall", "leap_fall");
+			default -> pose().play(clip, null);
 		}
 	}
 
@@ -437,7 +459,19 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().inflate(14, 10, 14);
+		return pillar().inflate(14, 10, 14);
+	}
+
+	/** The middle of its body, whatever its pose: nobody stands in here. */
+	private AABB pillar() {
+		return getDimensions(getPose()).makeBoundingBox(position());
+	}
+
+	/** A box inside the trunk, wherever the pose puts that: the parts around it are what people hit. */
+	@Override
+	protected AABB makeBoundingBox() {
+		Vec3 c = position().add(core == null ? new Vec3(0, 6, 0) : core);
+		return new AABB(c, c).inflate(4, 3.5, 4);
 	}
 
 	@Override
@@ -476,19 +510,88 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		return parts.contains(part);
 	}
 
+	private ToadPose pose() {
+		return pose == null ? pose = new ToadPose(this) : pose;
+	}
+
+	/** Puts its hit-boxes where its body is, and makes (or remakes) any that are missing. */
+	private void fit(ServerLevel server) {
+		core = pose().core();
+		setBoundingBox(makeBoundingBox());
+		List<AABB> want = new ArrayList<>();
+		for (int i = 0; i < ToadPose.boxes(); i++) {
+			want.add(pose().box(i));
+		}
+		Vec3 tip = tongueTip();
+		if (tip != null) {
+			// the same rope the client draws
+			Vec3 root = position().add(facing().scale(2)).add(0, 5.2, 0), along = tip.subtract(root);
+			int n = Mth.clamp(Mth.ceil(along.length() / 4), 1, 14);
+			for (int i = 0; i < n; i++) {
+				want.add(new AABB(root.add(along.scale(i / (double) n)), root.add(along.scale((i + 1.0) / n))).inflate(Mth.lerp((i + 0.5) / n, 1.4, i == n - 1 ? 1 : 0.7)));
+			}
+		}
+		for (int i = 0; i < want.size(); i++) {
+			if (i == parts.size() || parts.get(i).isRemoved() || !parts.get(i).isAlive()) {
+				EclipseToadPart p = new EclipseToadPart(this, want.get(i));
+				p.invulnerableTime = invulnerableTime;
+				if (i == parts.size()) {
+					parts.add(p);
+				} else {
+					parts.set(i, p).discard();
+				}
+				server.addFreshEntity(p);
+			} else {
+				parts.get(i).fit(want.get(i));
+			}
+		}
+		while (parts.size() > want.size()) {
+			parts.removeLast().discard();
+		}
+	}
+
+	/** For the tests and the film: hold this moment of a clip, hit-boxes and all. */
+	public void hold(ServerLevel server, String clip, float share) {
+		pose().set(clip, ToadPose.length(clip) * share);
+		fit(server);
+	}
+
+	public static Set<String> clips() {
+		return ToadPose.names();
+	}
+
+	public Map<String, List<Vec3>> skin() {
+		return pose().skin();
+	}
+
+	public List<EclipseToadPart> parts() {
+		return List.copyOf(parts);
+	}
+
 	// ---------------------------------------------------------------- being hit
 
 	/** A hit on one of its parts. */
 	boolean hurtPart(EclipseToadPart part, DamageSource source, float amount) {
-		if (part.invulnerableTime < invulnerableTime - 2) {
-			invulnerableTime = part.invulnerableTime; // the attack cleared the hurt time of what it hit (the mod's multi-hits do)
-		}
 		return hit(part, source, amount);
 	}
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) ? super.hurt(source, amount) : hit(this, source, amount);
+	}
+
+	/**
+	 * Is this the same attack reaching yet another of its boxes? An area attack hits every box once, so only a box hit more often than
+	 * any other so far this tick is a new hit.
+	 */
+	private boolean again(Entity box, DamageSource source) {
+		if (blowTick != level().getGameTime()) {
+			blowTick = level().getGameTime();
+			blows.clear();
+		}
+		Map<Entity, Integer> seen = blows.computeIfAbsent(new Blow(source.getEntity(), source.getDirectEntity(), source.typeHolder()), k -> new HashMap<>());
+		int most = seen.values().stream().mapToInt(i -> i).max().orElse(0);
+		return seen.merge(box, 1, Integer::sum) <= most;
 	}
 
 	private boolean hit(Entity box, DamageSource source, float amount) {
@@ -500,13 +603,24 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		if (by == null && direct == null) {
 			return false; // falling, lava, suffocating: not for something this size
 		}
-		if (hitTick == level().getGameTime() && hitBy == direct && hitFrom == by && hitBox != box) {
-			return false;
+		boolean again = again(box, source);
+		int keep = invulnerableTime;
+		if (again) {
+			if (source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
+				return false;
+			}
+			for (EclipseToadPart p : parts) {
+				keep = Math.max(keep, p.invulnerableTime);
+			}
+			invulnerableTime = 20; // vanilla's rule for a second hit: only what is stronger than the first counts
+		} else {
+			// an attack that clears the hurt time of what it hit (the mod's rapid ones do, before or after) clears the whole toad's
+			for (EclipseToadPart p : parts) {
+				if (p.invulnerableTime < invulnerableTime - 2) {
+					invulnerableTime = p.invulnerableTime;
+				}
+			}
 		}
-		hitTick = level().getGameTime();
-		hitBy = direct;
-		hitFrom = by;
-		hitBox = box;
 		if (by instanceof LivingEntity l && !inArena(l) && !stomach.holds(l)) {
 			amount *= (float) EclipseToadConfig.stats().outsideDamage;
 		}
@@ -521,7 +635,14 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		if (a == Act.STUN) {
 			amount *= 1.3f;
 		}
-		return super.hurt(source, amount);
+		boolean done = super.hurt(source, amount);
+		if (again) {
+			invulnerableTime = keep;
+		}
+		for (EclipseToadPart p : parts) {
+			p.invulnerableTime = invulnerableTime;
+		}
+		return done;
 	}
 
 	/** Is this spot in its mouth (or within {@code slack} blocks of it)? */
@@ -545,9 +666,6 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 			}
 		}
 		float done = before - getHealth();
-		for (EclipseToadPart p : parts) {
-			p.invulnerableTime = 20;
-		}
 		threat.record(source, amount);
 		if (source.getEntity() instanceof ServerPlayer p) {
 			fighters.add(p.getUUID());
@@ -634,13 +752,6 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		if (home == null) {
 			home = blockPosition();
 		}
-		if (parts.isEmpty()) {
-			for (EclipseToadPart.Kind k : EclipseToadPart.Kind.values()) {
-				EclipseToadPart p = EclipseToadPart.of(this, k);
-				parts.add(p);
-				server.addFreshEntity(p);
-			}
-		}
 		t++;
 		LivingEntity target = act() == Act.DEATH || act() == Act.SINK ? null : acquire(server);
 		entityData.set(TARGET, target == null ? -1 : target.getId());
@@ -690,7 +801,11 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		if (isRemoved()) {
 			return;
 		}
-		parts.forEach(EclipseToadPart::follow);
+		if (act() == Act.NONE) {
+			pose().rest(crawling() ? "crawl" : full() ? "queasy" : "idle");
+		}
+		pose().tick();
+		fit(server);
 		ripple(server);
 		if (act() != Act.WAKE && act() != Act.SINK && act() != Act.DEATH) {
 			phases(server);
@@ -903,7 +1018,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	/** Nobody stands inside it: whoever is in its middle is eased out. */
 	private void shoulderOut(ServerLevel server) {
 		for (ServerPlayer p : server.players()) {
-			if (p == caught || p.isSpectator() || p.getAbilities().invulnerable || !getBoundingBox().deflate(1.5, 1, 1.5).intersects(p.getBoundingBox())) {
+			if (p == caught || p.isSpectator() || p.getAbilities().invulnerable || !pillar().deflate(1.5, 1, 1.5).intersects(p.getBoundingBox())) {
 				continue;
 			}
 			Vec3 out = p.position().subtract(position()).multiply(1, 0, 1);
@@ -1427,13 +1542,13 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 		} else {
 			int d = k - up - hang;
 			if (d == 1) {
-				triggerAnim("action", "leap_fall");
+				play("leap_fall");
 			}
 			double f = Math.min(1, d / (double) down), fall = f * f;
 			double along = high ? f : 0.5 + 0.5 * f;
 			setPos(Mth.lerp(along, from.x, spot.x), Mth.lerp(fall, from.y + air, spot.y), Mth.lerp(along, from.z, spot.z));
 			if (d == down - 5) {
-				triggerAnim("action", "land");
+				play("land");
 			}
 			if (d >= down) {
 				setPos(spot);

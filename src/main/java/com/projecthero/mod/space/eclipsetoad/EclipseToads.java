@@ -64,7 +64,7 @@ public final class EclipseToads {
 	public static final EntityType<EclipseToadEntity> TOAD = entity("eclipse_toad", EntityType.Builder.<EclipseToadEntity>of(EclipseToadEntity::new, MobCategory.MONSTER)
 			.sized(EclipseToadEntity.WIDTH, EclipseToadEntity.HEIGHT).fireImmune().noSave().clientTrackingRange(16).updateInterval(1));
 	public static final EntityType<EclipseToadPart> PART = entity("eclipse_toad_part", EntityType.Builder.<EclipseToadPart>of(EclipseToadPart::new, MobCategory.MISC)
-			.sized(8, 9).fireImmune().noSave().noSummon().clientTrackingRange(16).updateInterval(1));
+			.sized(4, 4).fireImmune().noSave().noSummon().clientTrackingRange(16).updateInterval(1));
 	public static final EntityType<ToadHeartEntity> HEART = entity("toad_heart", EntityType.Builder.<ToadHeartEntity>of(ToadHeartEntity::new, MobCategory.MISC)
 			.sized(ToadHeartEntity.WIDTH, ToadHeartEntity.HEIGHT).fireImmune().noSave().noSummon().clientTrackingRange(4));
 
