@@ -244,8 +244,7 @@
 		"subtitle": "subtitles.projecthero.eclipse_toad.music",
 		"sounds": [
 			{
-				"name": "minecraft:records/creator",
-				"volume": 0.7,
+				"name": "projecthero_eclipse_toad:music",
 				"stream": true
 			}
 		]

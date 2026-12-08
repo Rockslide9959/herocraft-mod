@@ -1,7 +1,7 @@
 # Sound cleanup (v0.18.2)
 
 The user: "there are a lot of sounds in the mod that are ai generated and sound ai generated ... replace them with minecraft sounds".
-Every sound one of our scripts synthesised is now a mix of vanilla sounds: 162 events, 235 `.ogg` files deleted, 98 kept. Nothing of
+Every sound one of our scripts synthesised is now a mix of vanilla sounds: 161 events, 234 `.ogg` files deleted, 99 kept. Nothing of
 Mojang's is copied into the mod; `sounds.json` names the files every player already has.
 
 ## How it works
@@ -20,6 +20,7 @@ Mojang's is copied into the mod; `sounds.json` names the files every player alre
 - `stand/star_platinum/*` (`dismiss` is the summon clip reversed), `stand/the_world/*`, `stand/mandom/rewind`, `stand/tusk/chumimi`, `ora_barrage`
 - `stand/tusk/awakening`: made from the user's clip, with some notes re-played by a script. Kept because the scene is timed to it.
 - `spin/*` (12): the whirr is the user's clip. The synthesised hits, whooshes, chords and the whistle were taken out; vanilla plays the hits.
+- `projecthero_eclipse_toad:music`: made by a script, but the user heard the "Creator" disc in its place and said "Bring old one back". Don't replace it.
 
 ## Weak matches (a real recording would be better)
 
@@ -248,7 +249,7 @@ exist in 1.21.1, so they were silent.
 | `projecthero_eclipse_toad:spit` | Eclipse Toad is sick | `spit` | entity.llama.spit 0.5, entity.ghast.shoot 0.6, entity.slime.squish 0.5 |
 | `projecthero_eclipse_toad:heart` | Huge heart beats | `heart` | entity.warden.heartbeat 1 |
 | `projecthero_eclipse_toad:death` | Eclipse Toad dies | `death` | entity.ravager.death 0.55, entity.warden.death 0.8 +24, entity.frog.death 0.5 +70 |
-| `projecthero_eclipse_toad:music` | the fight | `music` | music_disc.creator 1 |
+| `projecthero_eclipse_toad:music` | the fight | `music` | the old file again: the user chose it over music_disc.creator |
 
 ### saiyan
 

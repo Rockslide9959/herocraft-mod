@@ -178,7 +178,7 @@ G.eclipse_toad = {
 	[T + 'spit']: [['entity.llama.spit', 1, 0.5], ['entity.ghast.shoot', 0.6, 0.6], ['entity.slime.squish', 0.9, 0.5]],
 	[T + 'heart']: [['entity.warden.heartbeat', 1, 1]],
 	[T + 'death']: [['entity.ravager.death', 1, 0.55], ['entity.warden.death', 0.6, 0.8, 24], ['entity.frog.death', 1, 0.5, 70, { n: 1 }]],
-	[T + 'music']: { music: 1, l: [['music_disc.creator', 0.7, 1]] },
+	// no 'music' here: the user heard "Creator" in its place and asked for the old track back. Don't replace it.
 };
 // one entry each, no layers: the always-on Dragon Ball pack replaces these events with the user's clips (only saiyan_exhausted is heard)
 const dash = (v, p) => [['entity.breeze.shoot', v, p]];
