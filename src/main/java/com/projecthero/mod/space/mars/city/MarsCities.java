@@ -186,7 +186,7 @@ public final class MarsCities {
 		return pos.getY() <= CityWays.UNDER + 9 && (cityAt(level, pos) != null || inside(level, pos, true));
 	}
 
-	static boolean approach(ServerLevel level, BlockPos pos) {
+	public static boolean approach(ServerLevel level, BlockPos pos) {
 		return pos.getY() < 160 && inside(level, pos, false);
 	}
 

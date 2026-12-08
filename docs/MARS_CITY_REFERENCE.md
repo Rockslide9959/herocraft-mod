@@ -20,7 +20,7 @@ Package `space/mars/city`, client `client/space/mars/city`. Players read about t
 ## Zones
 - Forbidden: the cavern and 3 blocks of its rock, the gate passage behind the Seal, the Underway and its vaults. Nothing above Y -36.
 - Warning: the wells and the halls.
-- Until the Trials take trespassers, guards throw strangers out after 12 s. `CityLife.throwOutStrangers = false` turns that off.
+- While the kidnapping is off (`MarsTrialsMod.kidnapping`: switch, gamerule, Peaceful), guards throw strangers out after 12 s instead. `CityLife.throwOutStrangers = false` turns that off.
 
 ## People
 - `MartianEntity` is never saved. `CityLife` brings out up to 80 residents within 72 blocks of a player and puts them away past 100.
