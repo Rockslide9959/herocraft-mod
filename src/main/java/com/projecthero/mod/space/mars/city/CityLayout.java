@@ -2,6 +2,7 @@ package com.projecthero.mod.space.mars.city;
 
 import static com.projecthero.mod.space.mars.city.CityPlan.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 
@@ -49,6 +50,7 @@ final class CityLayout {
 		lamps();
 		roof();
 		walks();
+		seats();
 	}
 
 	// ------------------------------------------------------------------ people
@@ -404,9 +406,12 @@ final class CityLayout {
 			}
 		}
 		// strollers, some of them in company, and patrols
-		for (int i = 0; i < p.walks.size(); i += 3) {
+		for (int i = 0; i < p.walks.size(); i++) {
+			if (i % 4 == 3) {
+				continue;
+			}
 			BlockPos at = p.walks.get(i);
-			boolean guard = i % 33 == 0;
+			boolean guard = i % 40 == 0;
 			float yaw = r.nextInt(4) * 90;
 			byte k = p.kind(at.getX() + 1, at.getZ());
 			if (!guard && r.nextInt(3) == 0 && (k == STREET || k == PLAZA || k == SHELF) && !p.taken(at.getX() + 1, at.getZ()) && p.top(at.getX() + 1, at.getZ()) + 1 == at.getY()) {
@@ -416,5 +421,31 @@ final class CityLayout {
 				live(guard ? Job.GUARD : Job.FOLK, new Place(at, yaw, Use.STAND), null);
 			}
 		}
+	}
+
+	/** The living watchers sit beside the arenas' stairs; the client draws everybody else ({@link CityCrowd}). Those left over stay home. */
+	private void seats() {
+		List<Place> free = new ArrayList<>();
+		for (CityCrowd.Arena a : p.arenas) {
+			for (int d = a.inner() + 3; d < a.outer() - 6; d += 2) {
+				for (int q = 0; q < 8; q++) {
+					int side = (q & 1) == 0 ? 4 : -4, dx = turnX(side, d, q >> 1), dz = turnZ(side, d, q >> 1);
+					if (a.free(dx, dz) && Math.floorMod(dx * 31 + dz * 17, 5) < 3) {
+						free.add(new Place(new BlockPos(a.x() + dx, a.feet(dx, dz), a.z() + dz), (float) Math.toDegrees(Math.atan2(dx, -dz)), Use.WATCH));
+					}
+				}
+			}
+		}
+		List<Resident> all = new ArrayList<>();
+		int n = 0;
+		for (Resident w : p.people) {
+			if (w.main().use() != Use.WATCH) {
+				all.add(w);
+			} else if (n < free.size()) {
+				all.add(new Resident(w.id(), w.job(), w.female(), w.age(), w.look(), free.get(n++), w.bed()));
+			}
+		}
+		p.people.clear();
+		p.people.addAll(all);
 	}
 }

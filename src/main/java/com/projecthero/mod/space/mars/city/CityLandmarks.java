@@ -399,7 +399,7 @@ final class CityLandmarks {
 	// ------------------------------------------------------------------ the arena
 
 	/** Seats rise this much for each block outward. */
-	private static final double RISE = 0.72;
+	static final double RISE = 0.72;
 
 	/** A round arena centred on the plan's (u, v): sand at {@code floor}, seats rising outward, its outer arcade standing on {@code ground}. */
 	static void colosseum(CityLayout l, int u, int v, int inner, int outer, int floor, int ground) {
@@ -422,7 +422,8 @@ final class CityLandmarks {
 				}
 			}
 		});
-		// some fight, the rest watch
+		p.arenas.add(new CityCrowd.Arena(x, z, inner, outer, floor));
+		// some fight, the rest watch (CityLayout.seats gives them their seats)
 		for (int i = 0; i < 4; i++) {
 			l.live(Job.FIGHTER, i % 3 == 0, 0, new Place(new BlockPos(x - 1 + 2 * (i & 1), floor + 1, z + (i >> 1) * 8), (i & 1) == 0 ? -90 : 90, Use.SPAR), null);
 		}

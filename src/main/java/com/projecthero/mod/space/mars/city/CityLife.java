@@ -19,6 +19,7 @@ import com.projecthero.mod.space.mars.city.CityFolk.Use;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 
 import net.minecraft.ChatFormatting;
@@ -51,7 +52,7 @@ public final class CityLife {
 			EntityType.Builder.<MartianEntity>of(MartianEntity::new, MobCategory.MISC).sized(0.6f, 1.9f).eyeHeight(1.65f).clientTrackingRange(6).noSave().build("martian"));
 
 	/** People come out this near a player and go away again past the second distance; at most so many round one player, those on the streets first. */
-	private static final int NEAR = 72, FAR = 100, MOST = 110, STREET = 65, PER_STEP = 16;
+	private static final int NEAR = 72, FAR = 100, MOST = 140, STREET = 100, PER_STEP = 20;
 	/** Someone killed is replaced after this long. */
 	private static final int MOURN = 24_000;
 	/** A stranger is thrown out after this long in a forbidden place. */
@@ -74,7 +75,7 @@ public final class CityLife {
 		boolean approach;
 		int inside, stranger;
 		BlockPos last = BlockPos.ZERO;
-		long titled = Long.MIN_VALUE / 2, warned = Long.MIN_VALUE / 2;
+		long told, titled = Long.MIN_VALUE / 2, warned = Long.MIN_VALUE / 2;
 		UUID asked;
 		long askedAt;
 	}
@@ -88,6 +89,7 @@ public final class CityLife {
 	}
 
 	static void initialize() {
+		CityCrowd.initialize();
 		com.projecthero.mod.space.mars.api.TrialCast.register(com.projecthero.mod.space.mars.api.TrialCast.Role.RULER, (level, variant) -> MartianEntity.makeRuler(level));
 		FabricDefaultAttributeRegistry.register(MARTIAN, MartianEntity.createAttributes());
 		ServerTickEvents.END_SERVER_TICK.register(CityLife::tick);
@@ -157,6 +159,12 @@ public final class CityLife {
 				arrive(p, city);
 			}
 			people(level, p, city, v.inside < 60);
+			if (v.city != city || now - v.told >= 100 || now < v.told) { // again now and then: the client forgets when it leaves
+				v.told = now;
+				if (ServerPlayNetworking.canSend(p, CityCrowd.Payload.TYPE)) {
+					ServerPlayNetworking.send(p, new CityCrowd.Payload(city.arenas));
+				}
+			}
 			if (!ghost && level.random.nextInt(34) == 0) {
 				music(level, p);
 			}

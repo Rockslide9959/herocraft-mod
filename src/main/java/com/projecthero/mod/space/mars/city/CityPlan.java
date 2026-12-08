@@ -80,6 +80,8 @@ public final class CityPlan {
 	/** The tunnels, vaults and gate passages (forbidden), and the wells and halls before them (the warning). */
 	public final List<Box> secret = new ArrayList<>(), approach = new ArrayList<>();
 	public final List<CityFolk.Resident> people = new ArrayList<>();
+	/** The arenas: the client fills their seats (see {@link CityCrowd}). */
+	public final List<CityCrowd.Arena> arenas = new ArrayList<>();
 	/** Street spots people stroll to. */
 	public final List<BlockPos> walks = new ArrayList<>();
 	final SplittableRandom random;

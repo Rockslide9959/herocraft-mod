@@ -326,6 +326,16 @@ public final class MarsCityHarness implements ClientModInitializer {
 					person(k + "31_sit", sit, 0.8);
 				}
 			}
+			case "crowd" -> {
+				load(bowl);
+				step(60, () -> {
+				});
+				view("crowd_1", abs(bowl, 0, 0, -243), abs(bowl, 30, 40, -232));
+				view("crowd_2", abs(bowl, 20, 60, -218), abs(bowl, 0, 0, -244));
+				view("crowd_3", at(bowl, 30, 100, 2), at(bowl, 100, 60, 2));
+				view("crowd_4", at(bowl, 2, 110, 2), at(bowl, 0, 60, 4));
+				view("crowd_5", abs(bowl, 38, 38, -228), abs(bowl, 44, 30, -228));
+			}
 			case "flight" -> {
 				load(bowl);
 				double g = bowl.radius(0, 1);

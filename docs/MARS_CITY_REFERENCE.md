@@ -23,7 +23,8 @@ Package `space/mars/city`, client `client/space/mars/city`. Players read about t
 - While the kidnapping is off (`MarsTrialsMod.kidnapping`: switch, gamerule, Peaceful), guards throw strangers out after 12 s instead. `CityLife.throwOutStrangers = false` turns that off.
 
 ## People
-- `MartianEntity` is never saved. `CityLife` brings out up to 110 residents (the nearest 65 of the streets first) within 72 blocks of a player and puts them away past 100.
+- The arenas' crowds (about 2,600 in a BOWL city) are drawn by `CityCrowdRenderer` from buffers on the graphics card; only the watchers beside the stairs are entities.
+- `MartianEntity` is never saved. `CityLife` brings out up to 140 residents (the nearest 100 of the streets first) within 72 blocks of a player and puts them away past 100.
 - Free players (`MarsFreedom`) and creative players are welcome. Trades: `MartianTrades`, Ares Crystals, 10 min restock, 10% off per extra win up to 30%.
 - Hitting a Martian: wanted for 1 min, a killing adds 4, at most 10. Guards never kill; the loser wakes on the surface.
 

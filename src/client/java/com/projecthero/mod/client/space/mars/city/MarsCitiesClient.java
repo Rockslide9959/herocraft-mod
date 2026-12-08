@@ -23,6 +23,7 @@ public final class MarsCitiesClient {
 
 	public static void initialize() {
 		EntityRendererRegistry.register(CityLife.MARTIAN, MartianRenderer::new);
+		CityCrowdRenderer.initialize();
 		BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), MarsCityBlocks.ARES_BANNER, MarsCityBlocks.BLOODROOT, MarsCityBlocks.SCARLET_FERN);
 	}
 
