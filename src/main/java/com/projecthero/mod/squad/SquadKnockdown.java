@@ -323,13 +323,18 @@ public final class SquadKnockdown {
 	 * not a spectator, not knocked themselves, in the same dimension.
 	 */
 	public static boolean standingFor(ServerPlayer mate, ServerPlayer downed) {
-		return mate != null && mate != downed && !mate.getUUID().equals(downed.getUUID()) && mate.isAlive() && !mate.isDeadOrDying()
+		return mate != null && !com.projecthero.mod.space.mars.trials.TrialsGuard.collared(mate) && mate != downed && !mate.getUUID().equals(downed.getUUID()) && mate.isAlive() && !mate.isDeadOrDying()
 				&& !mate.isSpectator() && !mate.hasDisconnected() && !KNOCKED_PLAYERS.containsKey(mate.getUUID())
 				&& mate.level() == downed.level() && SquadManager.get(downed.server).sameSquad(mate.getUUID(), downed.getUUID());
 	}
 
 	/** Is anyone in {@code player}'s squad still standing to revive them? */
 	public static boolean hasStandingSquadmate(ServerPlayer player) {
+		for (ServerPlayer mate : com.projecthero.mod.space.mars.trials.Trials.teammates(player)) { // v0.18.2: strangers caught together
+			if (standingFor(mate, player)) {
+				return true;
+			}
+		}
 		Squad squad = SquadManager.get(player.server).squadOf(player.getUUID());
 		if (squad == null) {
 			return false;

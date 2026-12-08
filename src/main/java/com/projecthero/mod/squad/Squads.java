@@ -149,6 +149,9 @@ public final class Squads {
 		if (player == null || player.getServer() == null) {
 			return false;
 		}
+		if (com.projecthero.mod.space.mars.trials.TrialsGuard.state(player) != com.projecthero.mod.space.mars.trials.TrialsGuard.NONE) {
+			return false; // v0.18.2: never inside a Trials team
+		}
 		Squad squad = SquadManager.get(player.getServer()).squadOf(player.getUUID());
 		return squad != null && squad.friendlyFire();
 	}

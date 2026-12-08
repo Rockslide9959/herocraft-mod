@@ -373,7 +373,9 @@
 		"PowerArmourHideBodyMixin",
 		"VisionPhaseSightMixin",
 		"VisionPhaseCullMixin",
-		"ExperimentalWorldWarningMixin"
+		"ExperimentalWorldWarningMixin",
+		"TrialsInputMixin",
+		"TrialsFogMixin"
 	],
 	"client": [],
 	"server": [],
