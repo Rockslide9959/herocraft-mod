@@ -1,10 +1,7 @@
 package com.projecthero.mod.wolverine;
 
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.hero.ExperimentalPowers;
 import com.projecthero.mod.hero.HeroTiers;
-import com.projecthero.mod.hero.Power;
-import com.projecthero.mod.hero.PowerPassives;
 import com.projecthero.mod.wolverine.data.WolverineState;
 
 import net.minecraft.ChatFormatting;
@@ -20,18 +17,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The single server-side API for the Wolverine Hero-Tier power (v0.12.1) -- an <b>ascension of Super
- * Regeneration</b>, the way Spider-Man ascends Spider Adhesion. Nothing else pokes
+ * The single server-side API for the Wolverine Hero-Tier power (v0.12.1). v0.18.2: it starts with the <b>Bone Claw Serum</b> (bone
+ * claws, {@link #grant}) and the Adamantium Chamber turns the bones to metal ({@link WolverineRuns#bond}). Nothing else pokes
  * {@link WolverineState} directly; every mutator re-saves via {@link ServerPlayer#setAttached}.
  *
- * <h2>Inheriting Super Regeneration</h2>
- * The ascension consumes the mutation, so the Wolverine re-uses (never copies) what it gave him:
- * the base heal tick ({@code SuperRegenerationHandlers.tickBaseRegen}) drives his healing factor at
- * 1x / 2x / 3x by health tier, and the debuff-halving mixin covers him too (Poison / Wither harder).
  */
 public final class Wolverine {
-	/** The experimental power Wolverine ascends. */
-	public static final String SUPER_REGENERATION_KEY = "power_12_super_regeneration";
+	public static final String KEY = "wolverine";
 
 	private Wolverine() {
 	}
@@ -90,35 +82,39 @@ public final class Wolverine {
 		return s != null && s.hasPower && s.dashUntil > player.level().getGameTime();
 	}
 
-	/** Whether the player owns the Super Regeneration mutation (the ascension prerequisite). */
-	public static boolean hasSuperRegeneration(ServerPlayer player) {
-		return ExperimentalPowers.state(player).ownedPowers.contains(SUPER_REGENERATION_KEY);
+	/** v0.18.2: adamantium claws (false for the bone tier, and for anyone without the power). */
+	public static boolean adamantium(Player player) {
+		WolverineState s = player.getAttachedOrElse(ModAttachments.WOLVERINE_STATE, null);
+		return s != null && s.hasPower && s.adamantium();
 	}
 
-	// ---------------- the ascension ----------------
+	/** v0.18.2: holding N, mending fast. */
+	public static boolean focusing(Player player) {
+		WolverineState s = player.getAttachedOrElse(ModAttachments.WOLVERINE_STATE, null);
+		return s != null && s.hasPower && s.revamp.focusing();
+	}
+
+	/** v0.18.2: shut inside the Adamantium Chamber (its keys, healing and refill wait; nothing outside can hurt him). */
+	public static boolean inChamber(Player player) {
+		WolverineState s = player.getAttachedOrElse(ModAttachments.WOLVERINE_STATE, null);
+		return s != null && s.hasPower && s.revamp.chamber().active();
+	}
+
+	// ---------------- becoming him ----------------
 
 	/**
-	 * Ascend Super Regeneration into Wolverine. Returns false -- consuming nothing -- when the player
-	 * lacks Super Regeneration or already is Wolverine. Like every Primary power it replaces the
-	 * mutation group (through {@link HeroTiers#claimPrimary}).
+	 * Make the player Wolverine with bone or adamantium claws. Returns false -- changing nothing -- when he already is, or unique powers
+	 * stop it. Like every Primary power it replaces the one he had ({@link HeroTiers#claimPrimary}, mutations included).
 	 */
-	public static boolean ascendFromSuperRegeneration(ServerPlayer player) {
-		if (hasPower(player) || !hasSuperRegeneration(player)) {
+	public static boolean grant(ServerPlayer player, boolean adamantium) {
+		if (hasPower(player)) {
 			return false;
 		}
 		// v0.16.1: projectheroUniquePowers -- refused (nothing granted) while someone else holds it
-		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "wolverine")) {
+		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
 			return false;
 		}
-		HeroTiers.claimPrimary(player, "wolverine");
-		ExperimentalPowers.setActive(player, null);
-		if (com.projecthero.mod.hero.power.HeroFlight.isFlying(player)) {
-			com.projecthero.mod.hero.power.HeroFlight.setFlying(player, false);
-		}
-		for (Power owned : new java.util.ArrayList<>(ExperimentalPowers.ownedPowers(player))) {
-			ExperimentalPowers.forget(player, owned);
-		}
-		PowerPassives.reconcileActive(player);
+		HeroTiers.claimPrimary(player, KEY);
 
 		long now = player.level().getGameTime();
 		WolverineState s = state(player).copy();
@@ -134,16 +130,43 @@ public final class Wolverine {
 		s.lastHurtAt = 0L;
 		s.skinRecovery = 1.0f;
 		s.chargeStartedAt = 0L;
+		s.revamp = WolverineState.Revamp.DEFAULT.tier(adamantium);
 		s.abilityReadyAt.clear();
 		save(player, s);
 		WolverinePassives.reconcile(player);
-		transformationFx(player);
+		transformationFx(player, adamantium);
+		if (!adamantium) {
+			com.projecthero.mod.grave.GraveboundCurse.award(player, "wolverine/bone_claws");
+		}
 		return true;
+	}
+
+	/** Bone claws become adamantium (or back, for the command). Returns false if nothing changed. */
+	public static boolean setTier(ServerPlayer player, boolean adamantium) {
+		WolverineState s = state(player);
+		if (!s.hasPower || s.adamantium() == adamantium) {
+			return false;
+		}
+		WolverineState c = s.copy();
+		c.revamp = c.revamp.tier(adamantium);
+		c.chargeStartedAt = 0L; // the Execution is adamantium only
+		save(player, c);
+		WolverinePassives.reconcile(player);
+		return true;
+	}
+
+	static void revamp(ServerPlayer player, java.util.function.UnaryOperator<WolverineState.Revamp> change) {
+		WolverineState c = state(player).copy();
+		c.revamp = change.apply(c.revamp);
+		save(player, c);
 	}
 
 	/** Testing/admin/Power Suppressor -- see {@link com.projecthero.mod.command.WolverineCommand}. */
 	public static void revoke(ServerPlayer player) {
 		WolverineScheduler.clear(player.getUUID());
+		WolverineFocus.forget(player);
+		WolverineTrack.stop(player);
+		com.projecthero.mod.wolverine.chamber.AdamantiumChamber.release(player);
 		WolverineState s = state(player).copy();
 		s.hasPower = false;
 		s.clawsOut = false;
@@ -152,18 +175,19 @@ public final class Wolverine {
 		s.dashUntil = 0L;
 		s.rageMeter = 0.0f;
 		s.chargeStartedAt = 0L;
+		s.revamp = WolverineState.Revamp.DEFAULT;
 		s.abilityReadyAt.clear();
 		save(player, s);
 		WolverinePassives.reconcile(player);
 	}
 
-	private static void transformationFx(ServerPlayer player) {
+	private static void transformationFx(ServerPlayer player, boolean adamantium) {
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position().add(0, 1.0, 0);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.WOLF_GROWL, SoundSource.PLAYERS, 1.0f, 0.7f);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.6f);
+				adamantium ? SoundEvents.ANVIL_LAND : SoundEvents.BONE_BLOCK_BREAK, SoundSource.PLAYERS, adamantium ? 0.6f : 1.0f, adamantium ? 1.6f : 0.7f);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 0.7f);
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 60, 0.45, 0.9, 0.45, 0.14);
@@ -171,7 +195,8 @@ public final class Wolverine {
 		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 		// v0.16.1: no swirl particles (the purple Resistance swirls hung around him in every shot after ascending)
 		player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, false, true));
-		player.displayClientMessage(Component.translatable("message.projecthero.wolverine.evolved")
+		player.displayClientMessage(Component.translatable(adamantium ? "message.projecthero.wolverine.evolved"
+				: "message.projecthero.wolverine.evolved_bone")
 				.withStyle(ChatFormatting.GOLD), false);
 		player.displayClientMessage(Component.translatable("message.projecthero.wolverine.acquired")
 				.withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), false);
@@ -241,6 +266,13 @@ public final class Wolverine {
 
 	/** The claws' metal sound (deploy and retract sound alike). */
 	static void clawSound(ServerPlayer player) {
+		if (!adamantium(player)) { // bone through skin: no metal in it
+			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.BONE_BLOCK_BREAK, SoundSource.PLAYERS, 0.9f, 1.3f);
+			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.TURTLE_EGG_CRACK, SoundSource.PLAYERS, 0.7f, 0.7f);
+			return;
+		}
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.CHAIN_BREAK, SoundSource.PLAYERS, 0.9f, 1.2f);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -250,7 +282,7 @@ public final class Wolverine {
 	/** H key: toggle, with a tiny anti-spam guard. */
 	public static void toggleClaws(ServerPlayer player) {
 		WolverineState s = state(player);
-		if (!s.hasPower) {
+		if (!s.hasPower || inChamber(player)) {
 			return;
 		}
 		long now = player.level().getGameTime();
@@ -261,7 +293,7 @@ public final class Wolverine {
 	}
 
 	/** Record the last combat action so every client can flash the claws / play the swing. */
-	static void markAction(ServerPlayer player, int slot) {
+	public static void markAction(ServerPlayer player, int slot) {
 		WolverineState c = state(player).copy();
 		c.lastAction = slot;
 		c.lastActionTick = player.level().getGameTime();
@@ -340,8 +372,12 @@ public final class Wolverine {
 	public static void clearTransient(ServerPlayer player) {
 		WolverineScheduler.clear(player.getUUID());
 		WolverineState s = state(player);
-		if (s.rageUntil != 0L || s.emergencyHealUntil != 0L || s.dashUntil != 0L || s.chargeStartedAt != 0L) {
+		WolverineAbilities.unlock(player.getUUID());
+		WolverineFocus.forget(player);
+		WolverineTrack.stop(player);
+		if (s.rageUntil != 0L || s.emergencyHealUntil != 0L || s.dashUntil != 0L || s.chargeStartedAt != 0L || s.revamp.focusing()) {
 			WolverineState c = s.copy();
+			c.revamp = c.revamp.focus(false);
 			c.chargeStartedAt = 0L;
 			c.rageUntil = 0L;
 			c.emergencyHealUntil = 0L;
@@ -357,12 +393,17 @@ public final class Wolverine {
 
 	public static void onPlayerRespawn(ServerPlayer player) {
 		clearTransient(player);
+		com.projecthero.mod.wolverine.chamber.AdamantiumChamber.release(player);
+		if (state(player).revamp.chamber().active()) {
+			revamp(player, r -> r.run(WolverineState.ChamberRun.NONE)); // dead is dead, however it happened
+		}
 		if (state(player).rageMeter != 0.0f || state(player).healPool < WolverineConfig.HEAL_POOL_MAX
-				|| state(player).skinRecovery < 1.0f) {
+				|| state(player).skinRecovery < 1.0f || state(player).revamp.surgeChain() != 0 || state(player).revamp.woundTicks() != 0) {
 			WolverineState c = state(player).copy();
 			c.rageMeter = 0.0f;
 			c.healPool = WolverineConfig.HEAL_POOL_MAX; // a respawn brings the healing factor back
 			c.skinRecovery = 1.0f; // ...and a whole skin
+			c.revamp = c.revamp.chain(0).wound(0, 0);
 			save(player, c);
 		}
 	}

@@ -14,8 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Granting a power without a command in the way. v0.13.18: lifted out of {@code HeroCommand} so the admin
  * {@code /projecthero power grant|stack} and the new random-power serums share exactly one implementation of "give
- * this player that Hero-Tier power" -- including each hero's prerequisites (Spider-Man's Spider Adhesion,
- * Wolverine's Super Regeneration) and the Primary-slot rule ({@link HeroTiers#claimPrimary}).
+ * this player that Hero-Tier power" -- including each hero's prerequisites (Spider-Man's Spider Adhesion) and the Primary-slot rule ({@link HeroTiers#claimPrimary}).
  */
 public final class PowerGrants {
 	/**
@@ -216,17 +215,10 @@ public final class PowerGrants {
 						: name + " is already Green Lantern"));
 			}
 			case "wolverine" -> {
-				if (com.projecthero.mod.wolverine.Wolverine.hasPower(target)) {
-					return Result.fail(name + " is already Wolverine");
-				}
-				if (!com.projecthero.mod.wolverine.Wolverine.hasSuperRegeneration(target)) {
-					Power sr = Powers.byKey(com.projecthero.mod.wolverine.Wolverine.SUPER_REGENERATION_KEY);
-					if (sr == null || !ExperimentalPowers.grant(target, sr)) {
-						return Result.fail("Could not give " + name + " the Super Regeneration prerequisite (mutation slots full?)");
-					}
-				}
-				return com.projecthero.mod.wolverine.Wolverine.ascendFromSuperRegeneration(target)
-						? Result.ok("Ascended " + name + " into Wolverine") : Result.fail("Could not ascend " + name + " into Wolverine");
+				// v0.18.2: the admin command (allowWipe) gives adamantium claws; a random serum gives the bone tier, so the Chamber is still to come
+				boolean ok = com.projecthero.mod.wolverine.Wolverine.grant(target, allowWipe);
+				return new Result(ok, Component.literal(ok ? "Made " + name + " Wolverine (" + (allowWipe ? "adamantium" : "bone") + " claws)"
+						: name + " is already Wolverine"));
 			}
 			case "titan_shifter" -> {
 				// v0.17.3: the admin command (allowWipe) keeps granting the Attack Titan; a random serum (the only

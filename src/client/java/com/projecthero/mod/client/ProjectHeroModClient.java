@@ -381,6 +381,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						registrationHelper.register(new com.projecthero.mod.client.wolverine.WolverineClawsLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.wolverine.WolverineFleshLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.wolverine.WolverineLegFleshLayer(playerRenderer));
+						registrationHelper.register(new com.projecthero.mod.client.wolverine.WolverineSkinLayer(playerRenderer)); // v0.18.2 wounds + metal
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderSuitLayer(playerRenderer)); // v0.16.1 skin-tight suit
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderHandTrackerLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteBladeRenderer.Layer(playerRenderer));
@@ -436,6 +437,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.TitanPickerPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> context.client().setScreen(
 						new com.projecthero.mod.client.titanshifter.TitanPickerScreen(payload.current()))));
+
+		com.projecthero.mod.client.wolverine.WolverineTrackClient.initialize(); // v0.18.2: Scent Track
+		com.projecthero.mod.client.wolverine.chamber.ChamberClient.initialize(); // v0.18.2: the Adamantium Chamber
 
 		// Wolverine senses: the per-viewer orange hunter glow + the N-key sniff highlight.
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.WolverineSensePayload.TYPE,
@@ -1328,6 +1332,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 
 	private static void handleMaxSteelTransform(Minecraft client) {
 		boolean down = ModKeyBindings.MAX_STEEL_TRANSFORM.isDown();
+		com.projecthero.mod.client.wolverine.WolverineNKey.tick(down); // v0.18.2: Wolverine's tap / hold
 		// v0.17.1 (user: "make the detransform keybind N"): an Omnitrix alien's N (and Shift+N) turns back -- the watch locks
 		// every other power out, so it takes N before anything else (the server times the power-down)
 		// v0.17.1 (user: "activating master control doesnt seem to work"): the human wearer's N goes too (it was only sent for an
@@ -1458,9 +1463,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 					com.projecthero.mod.network.AllMightActionPayload.Action.OPEN_LOCKER));
 		} else if (down && !maxSteelTransformWasDown && client.player != null
 				&& com.projecthero.mod.wolverine.Wolverine.hasPower(client.player)) {
-			// Wolverine: Utility 2 (N) sniffs -- highlights everything within 40 blocks for 20 s.
-			ClientPlayNetworking.send(new com.projecthero.mod.network.WolverineActionPayload(
-					com.projecthero.mod.network.WolverineActionPayload.Action.SNIFF));
+			// v0.18.2 (user): Wolverine -- tap N sniffs, hold N focuses, Shift+N tracks a scent
+			com.projecthero.mod.client.wolverine.WolverineNKey.pressed();
 		} else if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown()
 				&& com.projecthero.mod.shazam.ShazamSize.ownsN(client.player)
 				&& !(com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player) && com.projecthero.mod.symbiote.Symbiote.isActive(client.player))) {

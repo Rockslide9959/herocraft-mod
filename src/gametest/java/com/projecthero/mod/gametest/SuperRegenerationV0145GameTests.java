@@ -54,8 +54,7 @@ public class SuperRegenerationV0145GameTests implements FabricGameTest {
 		helper.assertTrue(s.abilityReadyAt.keySet().stream().noneMatch(k -> k.startsWith(KEY + "/")), "no cooldowns started");
 		helper.assertTrue(s.activeToggles.stream().noneMatch(k -> k.startsWith(KEY + "/")), "no toggles");
 		helper.assertTrue(p.getHealth() == 10f, "a key press does nothing");
-		helper.assertTrue(com.projecthero.mod.wolverine.Wolverine.hasSuperRegeneration(p),
-				"the Wolverine ascension prerequisite still reads this power");
+		helper.assertTrue(ExperimentalPowers.owns(p, KEY), "still owned");
 		helper.succeed();
 	}
 

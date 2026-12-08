@@ -1520,7 +1520,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.squads.menu.body");
 		}));
 
-		// Wolverine (v0.12.1) -- Hero Tier, an ascension of Super Regeneration. Appended after Squads so the
+		// Wolverine (v0.12.1; v0.18.2 revamp: Bone Claw Serum, then the Adamantium Chamber) -- Hero Tier. Appended after Squads so the
 		// fixed framing-chapter indices above stay put; the index links it under Heroes.
 		out.add(chapter("projecthero.guide.wolverine", lines -> {
 			lines.add(Component.translatable("projecthero.guide.wolverine.tier").withStyle(ChatFormatting.GOLD));
@@ -1529,6 +1529,13 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.wolverine.progression");
 			para(lines, "projecthero.guide.wolverine.step.prereq");
 			para(lines, "projecthero.guide.wolverine.step.serum");
+			blank(lines);
+			head(lines, "projecthero.guide.wolverine.chamber");
+			para(lines, "projecthero.guide.wolverine.chamber.recipe");
+			para(lines, "projecthero.guide.wolverine.chamber.body");
+			blank(lines);
+			head(lines, "projecthero.guide.wolverine.tiers");
+			para(lines, "projecthero.guide.wolverine.tiers.body");
 			blank(lines);
 			head(lines, "projecthero.guide.wolverine.claws");
 			para(lines, "projecthero.guide.wolverine.claws.body");
@@ -1542,8 +1549,8 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.wolverine.controls");
 			for (String slot : new String[]{"R", "G", "X", "Z", "V", "C"}) {
 				String key = switch (slot) {
-					case "R" -> "claw_slash"; case "G" -> "cross_slash"; case "X" -> "claw_dash";
-					case "Z" -> "berserker_plunge"; case "V" -> "frenzy"; default -> "berserker_rage";
+					case "R" -> "claw_rush"; case "G" -> "impale"; case "X" -> "claw_dash";
+					case "Z" -> "berserker_barrage"; case "V" -> "frenzy"; default -> "berserker_rage";
 				};
 				// v0.16.1: every key has a Shift move (Sneak + the key), with its own cooldown
 				String shift = switch (slot) {
@@ -1561,6 +1568,10 @@ public final class HeroPackGuide {
 					.append(Component.translatable("projecthero.guide.wolverine.toggle").withStyle(ChatFormatting.WHITE)));
 			lines.add(Component.literal(" N  ").withStyle(ChatFormatting.GOLD)
 					.append(Component.translatable("projecthero.guide.wolverine.sniff").withStyle(ChatFormatting.WHITE)));
+			lines.add(Component.literal(" N  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.guide.wolverine.focus").withStyle(ChatFormatting.WHITE)));
+			lines.add(Component.literal(" Shift+N  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.guide.wolverine.track").withStyle(ChatFormatting.WHITE)));
 			// v0.13.9: the mouse buttons with the claws out
 			lines.add(Component.literal(" LMB  ").withStyle(ChatFormatting.GOLD)
 					.append(Component.translatable("projecthero.guide.wolverine.lmb").withStyle(ChatFormatting.WHITE)));

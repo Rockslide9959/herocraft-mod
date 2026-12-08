@@ -2,7 +2,6 @@ package com.projecthero.mod.gametest;
 
 import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.hero.ExperimentalPowers;
-import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.hero.Powers;
 import com.projecthero.mod.wolverine.Wolverine;
 import com.projecthero.mod.wolverine.WolverineAbilities;
@@ -32,7 +31,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server-side coverage for Wolverine (v0.12.1): the Super Regeneration prerequisite, the state and
+ * Server-side coverage for Wolverine (v0.12.1; tiers, new moves, healing costs and the chamber: {@code WolverineRevampGameTests}): the state and
  * attribute lifecycle, claw toggling, Rage rules, the R/G/Z/X/C/V slot routing, ability damage against a
  * real target, and the emergency heal. Incoming damage against a mock player is not reliable in
  * GameTests (see the Punisher tests), so the damage-reduction maths is covered by the manual plan.
@@ -42,8 +41,7 @@ public class WolverineGameTests implements FabricGameTest {
 	private static ServerPlayer wolverine(GameTestHelper helper) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
-		ExperimentalPowers.grant(p, Powers.byKey(Wolverine.SUPER_REGENERATION_KEY));
-		Wolverine.ascendFromSuperRegeneration(p);
+		Wolverine.grant(p, true);
 		return p;
 	}
 
@@ -54,21 +52,6 @@ public class WolverineGameTests implements FabricGameTest {
 		z.setNoAi(true);
 		helper.getLevel().addFreshEntity(z);
 		return z;
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void wolverineRequiresSuperRegeneration(GameTestHelper helper) {
-		ServerPlayer p = helper.makeMockServerPlayerInLevel();
-		p.setGameMode(GameType.SURVIVAL);
-		helper.assertFalse(Wolverine.ascendFromSuperRegeneration(p), "no Super Regeneration -> no ascension");
-		helper.assertFalse(Wolverine.hasPower(p), "still not Wolverine");
-		ExperimentalPowers.grant(p, Powers.byKey(Wolverine.SUPER_REGENERATION_KEY));
-		helper.assertTrue(Wolverine.ascendFromSuperRegeneration(p), "with Super Regeneration it ascends");
-		helper.assertTrue(Wolverine.hasPower(p), "now Wolverine");
-		helper.assertFalse(Wolverine.hasSuperRegeneration(p), "the mutation is consumed by the ascension");
-		helper.assertTrue(HeroTiers.holdsHero(p, "wolverine"), "registered as a Hero-Tier Primary power");
-		helper.assertFalse(Wolverine.ascendFromSuperRegeneration(p), "cannot ascend twice");
-		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -173,24 +156,6 @@ public class WolverineGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void slotRoutingAndCooldownGate(GameTestHelper helper) {
-		ServerPlayer p = wolverine(helper);
-		p.setYRot(0.0f);
-		p.setXRot(0.0f);
-		Zombie z = zombieInFront(helper, p, 2.0);
-		float before = z.getHealth();
-		AbilityRouter.handleInput(p, 1, true); // R -> Claw Slash
-		helper.assertTrue(Wolverine.clawsOut(p), "a claw move deploys the claws");
-		helper.assertTrue(before - z.getHealth() >= WolverineConfig.SLASH_DAMAGE - 0.5f,
-				"Claw Slash deals 18, dealt " + (before - z.getHealth()));
-		helper.assertFalse(Wolverine.abilityReady(p, WolverineAbilities.SLASH), "cooldown started");
-		float after = z.getHealth();
-		AbilityRouter.handleInput(p, 1, true);
-		helper.assertTrue(z.getHealth() == after, "cannot bypass the cooldown");
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
 	public void frenzyNeedsATargetAndDoesNotSpendCooldownWithout(GameTestHelper helper) {
 		ServerPlayer p = wolverine(helper);
 		// neighbouring tests may have left mobs nearby on CI: clear the area so "nobody near" is true
@@ -239,7 +204,7 @@ public class WolverineGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "wolverine_surge")
-	public void deathSurgeFiresOnEveryLethalHitAndCosts30(GameTestHelper helper) {
+	public void deathSurgeFiresOnEveryLethalHitAndCosts80Then120(GameTestHelper helper) {
 		ServerPlayer p = wolverine(helper);
 		var generic = p.damageSources().generic();
 		helper.assertTrue(Wolverine.state(p).healPool == WolverineConfig.HEAL_POOL_MAX, "starts with a full pool");
@@ -247,7 +212,7 @@ public class WolverineGameTests implements FabricGameTest {
 		helper.assertFalse(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, generic, 100.0f), "the first lethal hit is survived");
 		helper.assertTrue(Math.abs(p.getHealth() - p.getMaxHealth() * WolverineConfig.EMERGENCY_HEAL_FRACTION) < 1e-3f, "rises at 30% health");
 		var st = Wolverine.state(p);
-		helper.assertTrue(Math.abs(st.healPool - (WolverineConfig.HEAL_POOL_MAX - 30.0f)) < 1e-3f, "costs 30 Healing Factor, has " + st.healPool);
+		helper.assertTrue(Math.abs(st.healPool - (WolverineConfig.HEAL_POOL_MAX - 80.0f)) < 1e-3f, "costs 80 Healing Factor, has " + st.healPool);
 		helper.assertTrue(st.skinRecovery == 0.0f, "raw flesh");
 		helper.assertTrue(Wolverine.invulnerable(p), "the damage-proof opening seconds are kept");
 		helper.assertTrue(Wolverine.resurrecting(p) && Wolverine.surgeRecovering(p), "surge running");
@@ -258,25 +223,25 @@ public class WolverineGameTests implements FabricGameTest {
 		p.setHealth(1.0f);
 		helper.assertFalse(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, generic, 100.0f), "the second lethal hit is survived too");
 		st = Wolverine.state(p);
-		helper.assertTrue(Math.abs(st.healPool - (WolverineConfig.HEAL_POOL_MAX - 60.0f)) < 1e-3f, "another 30, has " + st.healPool);
+		helper.assertTrue(Math.abs(st.healPool - (WolverineConfig.HEAL_POOL_MAX - 200.0f)) < 1e-3f, "120 more before the skin is back, has " + st.healPool);
 		helper.assertTrue(st.skinRecovery == 0.0f, "a surge during recovery restarts the flesh state");
 		helper.assertTrue(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, p.damageSources().genericKill(), 100.0f), "/kill still kills");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "wolverine_surge")
-	public void deathSurgeNeeds30HealingFactorOrHeDies(GameTestHelper helper) {
+	public void deathSurgeNeeds80HealingFactorOrHeDies(GameTestHelper helper) {
 		ServerPlayer p = wolverine(helper);
-		setPool(p, 29.5f);
+		setPool(p, 79.5f);
 		p.setHealth(1.0f);
 		helper.assertTrue(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, p.damageSources().generic(), 100.0f),
-				"with less than 30 Healing Factor the surge does not fire: he dies");
+				"with less than 80 Healing Factor the surge does not fire: he dies");
 		var st = Wolverine.state(p);
-		helper.assertTrue(st.healPool == 29.5f && st.skinRecovery == 1.0f, "nothing spent, no flesh");
+		helper.assertTrue(st.healPool == 79.5f && st.skinRecovery == 1.0f, "nothing spent, no flesh");
 		helper.assertFalse(WolverinePassives.surgeAffordable(st), "HUD marker off");
-		setPool(p, 30.0f);
-		helper.assertTrue(WolverinePassives.surgeAffordable(Wolverine.state(p)), "exactly 30 is enough");
-		helper.assertFalse(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, p.damageSources().generic(), 100.0f), "fires at 30");
+		setPool(p, 80.0f);
+		helper.assertTrue(WolverinePassives.surgeAffordable(Wolverine.state(p)), "exactly 80 is enough");
+		helper.assertFalse(com.projecthero.mod.wolverine.WolverineDamage.allowDeath(p, p.damageSources().generic(), 100.0f), "fires at 80");
 		helper.assertTrue(Wolverine.state(p).healPool == 0.0f, "drained to 0");
 		helper.succeed();
 	}
@@ -286,7 +251,7 @@ public class WolverineGameTests implements FabricGameTest {
 		ServerPlayer p = wolverine(helper);
 		p.setHealth(1.0f);
 		helper.assertTrue(WolverinePassives.tryEmergency(p), "surge");
-		setPool(p, 0.0f); // no healing factor: his health stays where the test puts it
+		setPool(p, 0.0f); // no healing factor: his health stays where the test puts it (v0.18.2: skin needs some, so the full-HP steps get it back)
 		Wolverine.markHurt(p); // ...and the pool does not refill (game time does not move inside this test)
 		float max = p.getMaxHealth();
 
@@ -296,8 +261,13 @@ public class WolverineGameTests implements FabricGameTest {
 		helper.assertTrue(hasSurgeDebuffs(p), "debuffed");
 
 		p.setHealth(max);
+		surgeSteps(p, 4);
+		helper.assertTrue(Wolverine.state(p).skinRecovery == 0.0f, "v0.18.2: with the Healing Factor empty the skin waits");
+		setPool(p, 40.0f);
 		surgeSteps(p, 20); // 100 ticks of full HP = 25%
 		helper.assertTrue(Wolverine.state(p).skinRecovery == 0.25f, "full HP: 25% after 5 s, has " + Wolverine.state(p).skinRecovery);
+		helper.assertTrue(Math.abs(Wolverine.state(p).healPool - 30.0f) < 0.01f, "5 s of skin cost 10, has " + Wolverine.state(p).healPool);
+		setPool(p, 0.0f);
 
 		p.setHealth(max - 1.0f);
 		surgeSteps(p, 10);
@@ -308,6 +278,7 @@ public class WolverineGameTests implements FabricGameTest {
 		helper.assertTrue(hasSurgeDebuffs(p), "milk cannot clear the surge debuffs early");
 
 		p.setHealth(max);
+		setPool(p, 30.5f);
 		surgeSteps(p, 19); // 95%... of the way to 50%: 0.4875
 		helper.assertTrue(Wolverine.state(p).skinRecovery < WolverineConfig.SURGE_DEBUFF_UNTIL && hasSurgeDebuffs(p),
 				"still debuffed just under 50%");
@@ -348,7 +319,7 @@ public class WolverineGameTests implements FabricGameTest {
 	public void otherPowersKeepTheirSlotsWhenNotWolverine(GameTestHelper helper) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
-		ExperimentalPowers.grant(p, Powers.byKey(Wolverine.SUPER_REGENERATION_KEY));
+		ExperimentalPowers.grant(p, Powers.byKey("power_12_super_regeneration"));
 		helper.assertFalse(com.projecthero.mod.wolverine.WolverineAbilityManager.hasContext(p),
 				"plain Super Regeneration is not in Wolverine's context");
 		AbilityRouter.handleInput(p, 6, true); // C must not start a Wolverine rage
@@ -434,7 +405,7 @@ public class WolverineGameTests implements FabricGameTest {
 		helper.assertTrue(before - z.getHealth() >= WolverineConfig.UPPERCUT_DAMAGE - 0.5f, "the uppercut deals 14, dealt " + (before - z.getHealth()));
 		helper.assertTrue(z.getDeltaMovement().y > 0.3, "and launches the target");
 		helper.assertFalse(Wolverine.abilityReady(p, WolverineShiftAbilities.UPPERCUT), "its own cooldown runs");
-		helper.assertTrue(Wolverine.abilityReady(p, WolverineAbilities.SLASH), "Claw Slash's cooldown is untouched");
+		helper.assertTrue(Wolverine.abilityReady(p, WolverineAbilities.RUSH), "Claw Rush's cooldown is untouched");
 		helper.succeed();
 	}
 
@@ -448,7 +419,7 @@ public class WolverineGameTests implements FabricGameTest {
 		helper.assertTrue(before - behind.getHealth() >= WolverineConfig.WHIRLWIND_DAMAGE_EACH - 0.5f,
 				"the first spin hits behind him for 10, dealt " + (before - behind.getHealth()));
 		helper.assertFalse(Wolverine.abilityReady(p, WolverineShiftAbilities.WHIRLWIND), "its own cooldown runs");
-		helper.assertTrue(Wolverine.abilityReady(p, WolverineAbilities.CROSS), "Cross Slash's cooldown is untouched");
+		helper.assertTrue(Wolverine.abilityReady(p, WolverineAbilities.IMPALE), "Impale's cooldown is untouched");
 		helper.succeed();
 	}
 
@@ -468,30 +439,6 @@ public class WolverineGameTests implements FabricGameTest {
 			helper.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "the target is pinned");
 			helper.assertTrue(before - z.getHealth() >= WolverineConfig.POUNCE_RAKE_DAMAGE - 0.5f,
 					"the rake hits, dealt " + (before - z.getHealth()));
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void zIsBerserkerPlungeAndShiftZIsTheExecution(GameTestHelper helper) {
-		ServerPlayer p = wolverine(helper);
-		p.setYRot(0.0f);
-		Zombie z = zombieInFront(helper, p, 1.5);
-		float before = z.getHealth();
-		AbilityRouter.handleInput(p, 4, true);
-		AbilityRouter.handleInput(p, 4, false);
-		helper.assertFalse(Wolverine.abilityReady(p, WolverineShiftAbilities.PLUNGE), "plain Z: the Plunge, its own cooldown");
-		helper.assertTrue(Wolverine.state(p).chargeStartedAt == 0L, "plain Z does not charge the Execution");
-		helper.runAfterDelay(6, () -> {
-			p.setOnGround(true); // a mock player is never moved, so nothing else marks it as landed
-			WolverineScheduler.tick(p); // the landing check now slams
-			helper.assertTrue(before - z.getHealth() >= WolverineConfig.PLUNGE_DAMAGE - 0.5f,
-					"the slam deals 16, dealt " + (before - z.getHealth()));
-			p.setShiftKeyDown(true);
-			com.projecthero.mod.wolverine.WolverineScheduler.clear(p.getUUID());
-			AbilityRouter.handleInput(p, 4, true);
-			helper.assertTrue(Wolverine.state(p).chargeStartedAt != 0L, "Shift+Z charges the Adamantium Execution");
-			helper.assertTrue(Wolverine.abilityReady(p, WolverineAbilities.EXECUTION), "the Execution has its own cooldown");
 			helper.succeed();
 		});
 	}

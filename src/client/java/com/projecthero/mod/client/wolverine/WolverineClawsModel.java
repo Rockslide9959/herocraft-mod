@@ -27,6 +27,9 @@ import org.joml.Vector3f;
  */
 public final class WolverineClawsModel {
 	public static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/wolverine_claws.png");
+	/** v0.18.2: the bone tier's blades -- same curve, thicker and rounder, a little knobbly, pale bone. */
+	public static final ResourceLocation BONE_TEXTURE = ProjectHeroMod.id("textures/entity/wolverine_bone_claws.png");
+	private static final float BONE_THICKNESS = 0.85f;
 
 	/** Ticks the blades take to slide out / back in. */
 	private static final float EXTEND_TICKS = 4.0f;
@@ -86,7 +89,7 @@ public final class WolverineClawsModel {
 		if (s == null || !s.hasPower) {
 			return false;
 		}
-		return s.clawsOut || player.level().getGameTime() + partialTick - s.clawsChangedAt < EXTEND_TICKS;
+		return s.clawsOut || s.revamp.focusing() || player.level().getGameTime() + partialTick - s.clawsChangedAt < EXTEND_TICKS;
 	}
 
 	// ------------------------------------------------------------------ geometry
@@ -107,6 +110,10 @@ public final class WolverineClawsModel {
 	 * full blade length in px.
 	 */
 	private static Blade blade(boolean rightArm, boolean slim, float extension, float length, int index) {
+		return blade(rightArm, slim, extension, length, index, false);
+	}
+
+	private static Blade blade(boolean rightArm, boolean slim, float extension, float length, int index, boolean bone) {
 		Blade b = new Blade();
 		float bend = rightArm ? 1.0f : -1.0f; // toward the body: +X for the right arm, -X for the left
 		float hx = rightArm ? -(slim ? 1.25f : 1.75f) : (slim ? 1.25f : 1.75f);
@@ -133,6 +140,12 @@ public final class WolverineClawsModel {
 			float e = 0.55f * WIDTH * (float) Math.pow(1.0f - u, 0.85f);
 			float sp = 0.45f * WIDTH * (1.0f - u * u * u * u);
 			float th = 0.5f * THICKNESS * (1.0f - 0.55f * u) * (u >= 1.0f ? 0.0f : 1.0f);
+			if (bone) {
+				float knob = 1.0f + 0.1f * (float) Math.sin(u * 11.0f + index * 1.7f) * (1.0f - u);
+				e = 0.5f * WIDTH * 0.92f * knob * (float) Math.pow(1.0f - u, 0.6f);
+				sp = 0.5f * WIDTH * 0.92f * knob * (1.0f - u * u * u);
+				th = 0.5f * BONE_THICKNESS * knob * (1.0f - 0.8f * u * u) * (u >= 1.0f ? 0.0f : 1.0f);
+			}
 			float mid = -0.1f * WIDTH * (1.0f - u); // the bevel ridge sits a little toward the spine
 			b.centre[k] = new Vector3f(x, y, z);
 			b.edge[k] = new Vector3f(x + nx * e, y + ny * e, z);
@@ -190,10 +203,10 @@ public final class WolverineClawsModel {
 	 * {@code arm.translateAndRotate}).
 	 */
 	public static void render(PoseStack pose, VertexConsumer buffer, int light, int overlay, boolean rightArm, boolean slim,
-			float extension, float length, int argb) {
+			float extension, float length, int argb, boolean bone) {
 		PoseStack.Pose last = pose.last();
 		for (int i = 0; i < 3; i++) {
-			Blade b = blade(rightArm, slim, extension, length, i);
+			Blade b = blade(rightArm, slim, extension, length, i, bone);
 			for (int k = b.first; k < SEGMENTS; k++) {
 				// the four faces, each with its own column of the strip texture: front bevel at the edge, front flat at the
 				// spine, back flat, back bevel

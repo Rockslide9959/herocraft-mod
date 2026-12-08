@@ -8,6 +8,7 @@ import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.wolverine.Wolverine;
 import com.projecthero.mod.wolverine.WolverineAbilityManager;
 import com.projecthero.mod.wolverine.WolverineConfig;
+import com.projecthero.mod.wolverine.WolverinePassives;
 import com.projecthero.mod.wolverine.data.WolverineState;
 
 import net.minecraft.client.DeltaTracker;
@@ -19,7 +20,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The Wolverine HUD. v0.17.3: on the vanilla pieces ({@link VanillaHud.Stack}), bottom-right like the newest powers:
  * <pre>
- *   Claws: Deployed  RAGE 12s  Full HP to heal        status tags
+ *   Adamantium: Deployed  RAGE 12s  Next Surge: 120   status tags (v0.18.2: the tier, and why the bar drains)
  *   WOLVERINE                                         title
  *   Execution [==========]  READY                     while Z charges the Adamantium Execution
  *   Skin      [=====|----]   45%                      Death Surge skin recovery (the half mark: debuffs gone past it)
@@ -32,8 +33,8 @@ import net.minecraft.network.chat.Component;
  */
 public final class WolverineHud {
 	private static final String[] NAME_KEYS = {
-			"projecthero.wolverine.ability.claw_slash", "projecthero.wolverine.ability.cross_slash",
-			"projecthero.wolverine.ability.claw_dash", "projecthero.wolverine.ability.berserker_plunge",
+			"projecthero.wolverine.ability.claw_rush", "projecthero.wolverine.ability.impale",
+			"projecthero.wolverine.ability.claw_dash", "projecthero.wolverine.ability.berserker_barrage",
 			"projecthero.wolverine.ability.frenzy", "projecthero.wolverine.ability.berserker_rage"
 	};
 
@@ -57,7 +58,8 @@ public final class WolverineHud {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.options.hideGui || mc.level == null || !Wolverine.hasPower(mc.player)) {
+		if (mc.player == null || mc.options.hideGui || mc.level == null || !Wolverine.hasPower(mc.player)
+				|| com.projecthero.mod.client.wolverine.chamber.ChamberClient.active()) { // (the chamber has its own panel)
 			return;
 		}
 		WolverineState s = mc.player.getAttachedOrElse(ModAttachments.WOLVERINE_STATE, null);
@@ -84,7 +86,8 @@ public final class WolverineHud {
 				st.hold(i, Math.max(0f, Math.min(1f, rage)));
 				continue;
 			}
-			st.slot(i, VanillaHud.keyLabel(slot), true, shift, shift ? sFrac : pFrac, VanillaHud.seconds(shift ? scd : pcd),
+			boolean usable = !(shift && slot == AbilitySlot.SLOT_4 && !s.adamantium()); // no Execution with bone claws
+			st.slot(i, VanillaHud.keyLabel(slot), usable, shift, shift ? sFrac : pFrac, VanillaHud.seconds(shift ? scd : pcd),
 					shift ? pFrac : sFrac, false);
 		}
 
@@ -116,14 +119,36 @@ public final class WolverineHud {
 
 		st.title(Component.translatable("hud.projecthero.wolverine.title"), VanillaHud.GOLD);
 		List<VanillaHud.Tag> tags = new ArrayList<>();
-		tags.add(new VanillaHud.Tag(Component.translatable(s.clawsOut ? "hud.projecthero.wolverine.claws_deployed"
-				: "hud.projecthero.wolverine.claws_retracted").getString(), s.clawsOut ? 0xFFE8E8E8 : 0xFF909090));
+		tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine." + (s.adamantium() ? "claws_" : "bone_")
+				+ (s.clawsOut ? "deployed" : "retracted")).getString(), !s.clawsOut ? 0xFF909090 : s.adamantium() ? 0xFFE8E8E8 : 0xFFF0E2C0));
 		if (s.rageUntil > now) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine.rage", (int) ((s.rageUntil - now + 19) / 20)).getString(),
 					VanillaHud.RED));
 		}
 		if (s.skinRecovery < 1.0f && skinPaused) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine.skin_paused_tag").getString(), VanillaHud.RED));
+		}
+		// v0.18.2: why the bar drains, and what the next Death Surge costs once that is more than the usual 80 or more than he has
+		if (s.revamp.focusing()) {
+			tags.add(tag("focus", VanillaHud.GREEN));
+		}
+		if (s.revamp.woundTicks() > 0) {
+			tags.add(tag("wound", VanillaHud.RED));
+		}
+		if (s.skinRecovery < 1.0f && !skinPaused && pool > 0f) {
+			tags.add(tag("skin_drain", 0xFFE0A070, WolverineConfig.SKIN_POOL_PER_SECOND * (s.revamp.focusing() ? WolverineConfig.FOCUS_SPEED * WolverineConfig.FOCUS_COST_FACTOR : 1)));
+		}
+		if (pool > 0f && WolverinePassives.lowPool(s)) {
+			tags.add(tag("low_pool", VanillaHud.RED));
+		}
+		if (!WolverinePassives.surgeAffordable(s)) {
+			tags.add(tag("surge_none", VanillaHud.RED));
+		} else if (s.skinRecovery < 1.0f) {
+			tags.add(tag("surge_cost", VanillaHud.GOLD, (int) WolverinePassives.surgeCost(s)));
+		}
+		if (com.projecthero.mod.client.wolverine.WolverineTrackClient.active()) {
+			String name = mc.font.plainSubstrByWidth(com.projecthero.mod.client.wolverine.WolverineTrackClient.name(), 70);
+			tags.add(tag("tracking", 0xFFFFB347, name, com.projecthero.mod.client.wolverine.WolverineTrackClient.distance()));
 		}
 		st.tags(tags);
 		if (chargeReady) {
@@ -136,6 +161,16 @@ public final class WolverineHud {
 			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable(NAME_KEYS[slot.index()]),
 					Component.translatable(SHIFT_NAME_KEYS[slot.index()])));
 		}
+		rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(7), Component.translatable("projecthero.wolverine.ability.sniff"),
+				Component.translatable("projecthero.wolverine.ability.scent_track"), Component.translatable("projecthero.wolverine.ability.focus")));
 		st.moveList(rows);
+	}
+
+	private static VanillaHud.Tag tag(String key, int colour, Object... args) {
+		Object[] shown = new Object[args.length];
+		for (int i = 0; i < args.length; i++) {
+			shown[i] = args[i] instanceof Float f ? String.valueOf(Math.round(f)) : args[i];
+		}
+		return new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine." + key, shown).getString(), colour);
 	}
 }

@@ -62,6 +62,7 @@ public abstract class PlayerRendererFleshHandMixin {
 		}
 		float alpha = WolverineFlesh.skinAlpha(player, 1.0f);
 		if (alpha <= 0.01f || alpha >= 1.0f) {
+			com.projecthero.mod.client.wolverine.WolverineSkinLayer.hand(pose, buffers, light, player, arm, sleeve); // v0.18.2
 			return;
 		}
 		var buffer = buffers.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));

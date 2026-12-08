@@ -35,6 +35,8 @@ public abstract class HumanoidArmorLayerMixin {
 				|| (player.isInvisible() && com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(player))
 				// v0.17.7 (user): the Mk V's Cloak -- the suit is still worn, but every viewer sees a normal player
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)
+				// v0.18.2: in the Adamantium Chamber the metal running over him is the scene
+				|| (player instanceof net.minecraft.client.player.AbstractClientPlayer cp && com.projecthero.mod.client.wolverine.WolverineSkinLayer.hidesArmour(cp))
 				// v0.10.10: and while phasing -- opaque armour floating around a see-through body
 				// (see LivingEntityPhaseMixin) looks like a bug rather than a power.
 				|| com.projecthero.mod.hero.power.p18.DensityManipulationHandlers.phasing(player)
