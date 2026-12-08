@@ -22,10 +22,9 @@ import org.joml.Vector3f;
  * v0.17.7 space phase 3: the Ares Colossus's dust storm (its phase 2). A local storm round the arena while the Colossus keeps
  * calling {@link #keep} (it lapses {@link #LAPSE_TICKS} after the last call, or at once on {@link #stop}): thick red-brown dust
  * blowing round every player inside it (server particles, so it reads on any client), and {@link #active} answers "is a storm
- * here?" for the Martian Raiders' ambush rule ({@code SpaceMobSpawns.stormAt}).
+ * here?".
  *
- * <p>When phase 2's Mars weather lands, its storm state is merged in through {@code SpaceMobSpawns.MARS_STORM}; this one stays the
- * boss's own, local effect. The map holds UUIDs, dimension keys and positions only (no worlds or entities) and is cleared in
+ * <p>The boss's own, local effect, apart from the Mars weather. The map holds UUIDs, dimension keys and positions only (no worlds or entities) and is cleared in
  * {@code ServerStateReset}.
  */
 public final class AresStorm {

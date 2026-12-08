@@ -131,7 +131,7 @@ storms.
 Calm 20-40 min, storms 3-6 min at strength 0.75-1, ramping over 30 s (`MarsDustStorm.RAMP_TICKS`). Synced every second while it
 changes and on joining / entering Mars. Fog closes to ~28 blocks at full strength, the fog and sky turn dust-brown, dust streams
 on a slowly veering wind, and a slowed elytra rush howls. No damage. Phase 3: `MarsDustStorm.active(level)` /
-`intensity(level)` for Raider ambushes, `MarsDustStorm.force(true, ticks)` for the Colossus's storm phase. Test: `/phspace storm`,
+`intensity(level)`, `MarsDustStorm.force(true, ticks)` for the Colossus's storm phase. Test: `/phspace storm`,
 `/phspace calm`.
 
 ### Structures
@@ -231,12 +231,19 @@ Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy arm
 | Mob | Where | Health / armour | Attack | Spawns (per 40-tick check per player) | Loot |
 |---|---|---|---|---|---|
 | Lunar Drone Sentinel | Moon: Dark Plains, and any region near a Lunar Base (v0.18.2) | 28 / 6, fire and cold immune | hovers 2.5 up, keeps 8-16 blocks, 14-tick aim then 2 cyan bolts (5 each, 1.4 b/t), every 2 s | cap 4 in 64 blocks (6 near the Lunar Base), 25% (40%), 1-2 | iron nuggets, redstone, 35% Helium-3 crystal |
-| Martian Raider | Mars | 26 / 4 | melee 6 (iron war-blade), leaps, alerts the pack | cap 8, 12% (30% in a storm: the pack spawns 12-18 blocks behind you and war-cries), packs of 3-5 | raw Martian iron, bone, 6% Ares Crystal |
+| Martian Raider | Mars | 26 / 4 | melee 6 (iron war-blade), leaps, alerts the pack | roaming patrols (v0.18.2, see below) | raw Martian iron, bone, 6% Ares Crystal |
 | Cryo Stalker | icy moon (on ice) | 32 / 6, KB res 0.3 | melee 5; Slowness II 3 s; a hit while slowed freezes 1.5 s (Slowness VII + frost overlay), 6 s cooldown; camouflaged on ice after 2 s still: translucent, silent, first hit x1.5 | cap 4, 20%, spawns camouflaged | Cryo Ice, Frozen Methane, 15% blue ice |
 | Space Pirate | space, in the asteroid belt | 24 / 3 | jetpack flier, circles at 10-18 blocks (flips direction), 3-bolt red bursts (4 each, 1.6 b/t) | cap 5 (8 near the Pirate Outpost), 15% (35%), crews of 2-3 | stardust, gold nuggets, 25% raw meteoric iron, 5% Helium-3 Canister |
 
-All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, block light 8+, and spots closer than 24 blocks
-(the storm ambush excepted). They exist only for the space dimensions, so nothing spawns in the overworld.
+All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, block light 8+, and spots closer than 24 blocks. They exist only for the space dimensions, so nothing spawns in the overworld.
+
+**Raider patrols (v0.18.2, `space/mob/RaiderPatrols`, all numbers there):** the Raiders' only natural spawn. 3-5 Raiders appear 72-112
+blocks (measured flat) from every player, at least 75 degrees off where anyone looks or speeds, never within 100 blocks of a rocket
+or of a landing in the last 5 minutes, with no target. One every 3-5 minutes (the first 2 minutes after arriving), at most 2 within
+160 blocks, under vanilla's monster cap. None are made for players who are underground, in a rocket or faster than 9 blocks a second.
+The first leg passes 28-56 blocks to the player's side; then legs of 60-120 blocks with 10-25 s rests. The leader wears a banner (no
+drop; another takes it if the leader dies). One sees you (36 blocks, line of sight): war cry, all attack. 16 s unseen: back to the
+route. They go away beyond 128 blocks when nobody faces them. Dust storms no longer change anything.
 
 ### The Ares Colossus
 
@@ -255,8 +262,7 @@ All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, bl
 - **Markers:** `AresArena` listens on `SpaceMarkerBlock.Kind.ARES_COLOSSUS`: the first time a player comes within 40 blocks it breaks
   the sealed chamber (polished Martian rock, Martian rock bricks, red glass within r 6, marker Y .. +6), raises a dormant Colossus on
   the marker spot (home) and wakes the marker. `Kind.PIRATE_SPAWNER`: 4 Space Pirates launch from the outpost pedestal, once.
-  Phase 2 the Colossus also forces `MarsDustStorm` (6 min) and ends it when it dies or resets; the Raider ambush rule reads
-  `MarsDustStorm.active`, and the Lunar Base / Pirate Outpost caps read the `SpaceStructures` pieces.
+  Phase 2 the Colossus also forces `MarsDustStorm` (6 min) and ends it when it dies or resets, and the Lunar Base / Pirate Outpost caps read the `SpaceStructures` pieces.
 
 ### The gear (the section 5 leftovers)
 

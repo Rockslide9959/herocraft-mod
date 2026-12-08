@@ -25,6 +25,7 @@ public final class MarsMod {
 
 	public static void clearSessionState() {
 		MarsSurface.clearSessionState();
+		com.projecthero.mod.space.mob.RaiderPatrols.clearSessionState();
 		MarsCities.clearSessionState();
 		MarsRover.clearSessionState();
 		MarsWorm.clearSessionState();

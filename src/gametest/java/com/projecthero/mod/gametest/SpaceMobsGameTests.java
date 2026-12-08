@@ -11,6 +11,7 @@ import com.projecthero.mod.space.gear.SpaceGear;
 import com.projecthero.mod.space.mob.CryoStalkerEntity;
 import com.projecthero.mod.space.mob.LunarSentinelEntity;
 import com.projecthero.mod.space.mob.MartianRaiderEntity;
+import com.projecthero.mod.space.mob.RaiderPatrols;
 import com.projecthero.mod.space.mob.SpaceBoltEntity;
 import com.projecthero.mod.space.mob.SpaceHostile;
 import com.projecthero.mod.space.mob.SpaceMobSpawns;
@@ -111,9 +112,8 @@ public class SpaceMobsGameTests implements FabricGameTest {
 		}
 		h.assertTrue(SpaceMobSpawns.underCap(3, 4) && !SpaceMobSpawns.underCap(4, 4), "caps stop spawning at the cap");
 		h.assertTrue(SpaceMobSpawns.sentinelCap(true) > SpaceMobSpawns.sentinelCap(false), "more Sentinels near the Lunar Base");
-		h.assertTrue(SpaceMobSpawns.raiderChance(true) > SpaceMobSpawns.raiderChance(false), "storms bring more Raiders");
 		h.assertTrue(SpaceMobSpawns.pirateCap(true) > SpaceMobSpawns.pirateCap(false), "more Pirates near the outpost");
-		h.assertTrue(SpaceMobSpawns.RAIDER_CAP <= 8 && SpaceMobSpawns.STALKER_CAP <= 4, "sensible caps");
+		h.assertTrue(SpaceMobSpawns.STALKER_CAP <= 4, "sensible caps");
 		h.succeed();
 	}
 
@@ -157,6 +157,47 @@ public class SpaceMobsGameTests implements FabricGameTest {
 		MartianRaiderEntity b = mob(h, SpaceMobs.MARTIAN_RAIDER, 6.5, 2, 6.5, true);
 		a.hurt(h.getLevel().damageSources().playerAttack(p), 1f);
 		h.succeedWhen(() -> h.assertTrue(b.getTarget() == p, "hitting one Raider turns the pack on you"));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void raiderPatrolsNeverAppearOnOrAheadOfAPlayer(GameTestHelper h) {
+		Vec3 p = new Vec3(100, 70, 100), still = Vec3.ZERO; // yaw 0 faces +z
+		h.assertTrue(RaiderPatrols.allowed(p, 0f, still, p.add(0, 0, -RaiderPatrols.MIN_DIST - 1)), "far behind is fine");
+		h.assertFalse(RaiderPatrols.allowed(p, 0f, still, p.add(0, 0, -RaiderPatrols.MIN_DIST + 1)), "too close behind");
+		h.assertFalse(RaiderPatrols.allowed(p, 0f, still, p.add(10, -200, 0)), "not under a flier");
+		h.assertFalse(RaiderPatrols.allowed(p, 0f, still, p.add(0, 0, 100)), "not ahead");
+		h.assertTrue(RaiderPatrols.allowed(p, 0f, still, p.add(100, 0, 0)), "off to the side is fine");
+		h.assertFalse(RaiderPatrols.allowed(p, 0f, new Vec3(1.2, 0, 0), p.add(100, 0, 0)), "not in a flier's or driver's path");
+		h.assertTrue(RaiderPatrols.MIN_DIST >= 64 && RaiderPatrols.MIN_SIZE >= 3 && RaiderPatrols.MAX_SIZE <= 5 && RaiderPatrols.MAX_PATROLS <= 2, "the numbers");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void raiderPatrolHasOneLeaderAndFollowsIt(GameTestHelper h) {
+		h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+		floor(h);
+		MartianRaiderEntity lead = mob(h, SpaceMobs.MARTIAN_RAIDER, 1.5, 2, 1.5, false);
+		MartianRaiderEntity a = mob(h, SpaceMobs.MARTIAN_RAIDER, 6.5, 2, 6.5, true);
+		MartianRaiderEntity b = mob(h, SpaceMobs.MARTIAN_RAIDER, 6.5, 2, 5.5, true);
+		RaiderPatrols.form(java.util.List.of(lead, a, b), lead.blockPosition());
+		h.assertTrue(lead.patrolLeader() && !a.patrolLeader() && !b.patrolLeader(), "one leader");
+		h.assertTrue(lead.getItemBySlot(EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.RED_BANNER) && a.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "only the leader has the banner");
+		h.assertTrue(lead.patrol().equals(a.patrol()) && lead.patrol().equals(b.patrol()), "one patrol");
+		h.assertTrue(lead.getTarget() == null && a.getTarget() == null && b.getTarget() == null, "no target to begin with");
+		h.assertFalse(a.removeWhenFarAway(100 * 100), "a patrol does not vanish at 100 blocks");
+		h.succeedWhen(() -> h.assertTrue(a.distanceTo(lead) < 5.6 && b.distanceTo(lead) < 5.6, "they close up on the leader: " + a.distanceTo(lead) + ", " + b.distanceTo(lead)));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void raiderPatrolAttacksTogether(GameTestHelper h) {
+		h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+		floor(h);
+		ServerPlayer p = mock(h, 1.5, 2, 1.5);
+		MartianRaiderEntity a = mob(h, SpaceMobs.MARTIAN_RAIDER, 5.5, 2, 5.5, true);
+		MartianRaiderEntity b = mob(h, SpaceMobs.MARTIAN_RAIDER, 6.5, 2, 6.5, false);
+		RaiderPatrols.form(java.util.List.of(a, b), a.blockPosition());
+		a.setTarget(p);
+		h.succeedWhen(() -> h.assertTrue(b.getTarget() == p, "one sees you, all of them come"));
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

@@ -36,20 +36,18 @@ import net.minecraft.world.phys.Vec3;
  *   <tr><td>Lost Astronaut</td><td>Moon: Highlands</td><td>5</td><td>20%</td><td>1-3</td></tr>
  *   <tr><td>Dust Lurker</td><td>Moon: Silver Dunes, on powder</td><td>4</td><td>22%</td><td>1 (buried)</td></tr>
  *   <tr><td>Hollow</td><td>Moon: Shadow Craters</td><td>4 (6 near the Maw)</td><td>15%</td><td>1-2</td></tr>
- *   <tr><td>Martian Raider</td><td>Mars surface</td><td>8</td><td>12% (storm: 30%, an ambush from behind at 12-18)</td><td>3-5</td></tr>
+ *   <tr><td>Martian Raider</td><td>Mars surface</td><td colspan="3">roaming patrols with their own rules: {@link RaiderPatrols}</td></tr>
  *   <tr><td>Cryo Stalker</td><td>icy moon, on ice</td><td>4</td><td>20%</td><td>1 (spawns camouflaged)</td></tr>
  *   <tr><td>Space Pirate</td><td>space, inside the asteroid belt</td><td>5 (8 near the Pirate Outpost)</td><td>15% (35%)</td><td>2-3</td></tr>
  * </table>
  *
- * <p>Phase 2 hooks, wired to phase 2's code: {@link #MARS_STORM} ({@code MarsDustStorm.active}), {@link #NEAR_LUNAR_BASE} and
+ * <p>Phase 2 hooks, wired to phase 2's code: {@link #NEAR_LUNAR_BASE} and
  * {@link #NEAR_PIRATE_OUTPOST} (inside a piece of the {@code SpaceStructures} Lunar Base / Pirate Outpost).
  */
 public final class SpaceMobSpawns {
 	public static final double CAP_RADIUS = 64.0;
 	public static final int MIN_DIST = 24, MAX_DIST = 44;
 
-	/** Is a Martian dust storm blowing at this spot? (phase 2; also true inside an Ares Colossus's storm). */
-	public static volatile BiPredicate<ServerLevel, BlockPos> MARS_STORM = (l, p) -> com.projecthero.mod.space.weather.MarsDustStorm.active(l);
 	/** Is this spot near an Abandoned Lunar Base? (phase 2) */
 	public static volatile BiPredicate<ServerLevel, BlockPos> NEAR_LUNAR_BASE = (l, p) -> inStructure(l, p, com.projecthero.mod.space.structure.SpaceStructures.LUNAR_BASE);
 	/** Is this spot near the Pirate Outpost? (phase 2) */
@@ -70,18 +68,9 @@ public final class SpaceMobSpawns {
 
 	static void initialize() {
 		SpaceSpawnRules.register(SpaceDimensions.MOON, SpaceMobSpawns::moon);
-		SpaceSpawnRules.register(SpaceDimensions.MARS, SpaceMobSpawns::mars);
+		SpaceSpawnRules.register(SpaceDimensions.MARS, RaiderPatrols::tick);
 		SpaceSpawnRules.register(SpaceDimensions.ICY_MOON, SpaceMobSpawns::icyMoon);
 		SpaceSpawnRules.register(SpaceDimensions.SPACE, SpaceMobSpawns::belt);
-	}
-
-	/** True when a dust storm blows at {@code pos} (phase 2's storm, or an Ares Colossus's). */
-	public static boolean stormAt(ServerLevel level, BlockPos pos) {
-		try {
-			return MARS_STORM.test(level, pos) || com.projecthero.mod.space.ares.AresStorm.active(level, pos);
-		} catch (RuntimeException e) {
-			return false;
-		}
 	}
 
 	/** Pure: may another of this mob spawn with {@code nearby} already within the cap radius? */
@@ -95,12 +84,6 @@ public final class SpaceMobSpawns {
 
 	public static float sentinelChance(boolean nearBase) {
 		return nearBase ? 0.40f : 0.25f;
-	}
-
-	public static final int RAIDER_CAP = 8;
-
-	public static float raiderChance(boolean storm) {
-		return storm ? 0.30f : 0.12f;
 	}
 
 	public static final int STALKER_CAP = 4;
@@ -194,36 +177,6 @@ public final class SpaceMobSpawns {
 			if (Math.abs(q.getY() - at.getY()) <= 6) {
 				spawn(level, type, q);
 			}
-		}
-	}
-
-	static void mars(ServerLevel level, ServerPlayer p) {
-		if (skip(level, p)) {
-			return;
-		}
-		boolean storm = stormAt(level, p.blockPosition());
-		int nearby = count(level, p, MartianRaiderEntity.class);
-		if (!underCap(nearby, RAIDER_CAP) || level.random.nextFloat() >= raiderChance(storm)) {
-			return;
-		}
-		// in a storm the pack comes from behind, out of the dust
-		BlockPos at = storm ? surfaceSpot(level, p, 12, 18, p.getLookAngle().scale(-1)) : surfaceSpot(level, p, MIN_DIST, MAX_DIST, null);
-		if (at == null) {
-			return;
-		}
-		int pack = Math.min(RAIDER_CAP - nearby, 3 + level.random.nextInt(3));
-		MartianRaiderEntity first = null;
-		for (int i = 0; i < pack; i++) {
-			MartianRaiderEntity r = spawn(level, SpaceMobs.MARTIAN_RAIDER, at.offset(level.random.nextInt(5) - 2, 0, level.random.nextInt(5) - 2));
-			if (r != null && storm) {
-				r.setTarget(p);
-				if (first == null) {
-					first = r;
-				}
-			}
-		}
-		if (first != null) {
-			first.warCry(level, p);
 		}
 	}
 
