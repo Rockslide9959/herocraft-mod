@@ -1267,7 +1267,7 @@ public final class PyrokinesisHandlers {
 		if (p.tickCount % 8 == 0) {
 			level.playSound(null, p.blockPosition(), SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 0.6f, 0.7f);
 		}
-		addHeat(p, HEAT_JET_PER_SECOND / 20.0f);
+		addHeat(p, HEAT_JET_PER_SECOND / 20.0f * com.projecthero.mod.flight.FlightBoost.cost(p));
 	}
 
 	// ================================================================ Z: Meteor / Inferno

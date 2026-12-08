@@ -61,21 +61,6 @@ public final class SaiyanFlight {
 		Saiyan.startCooldown(player, FLIGHT, SaiyanConfig.FLIGHT_TOGGLE_COOLDOWN);
 	}
 
-	/** Sprint pressed twice: boosted until the sprint-flying ends. */
-	public static void boost(ServerPlayer player) {
-		if (!isFlying(player) || !player.isSprinting() || Saiyan.boosting(player)) {
-			return;
-		}
-		setBoost(player, true);
-		com.projecthero.mod.saiyan.kit.SaiyanKit.boostBurst(player);
-	}
-
-	private static void setBoost(ServerPlayer player, boolean on) {
-		SaiyanState n = Saiyan.state(player).copy();
-		n.boosting = on;
-		Saiyan.save(player, n);
-	}
-
 	/** Takes off, or stays up if already flying. */
 	public static void start(ServerPlayer player) {
 		if (isFlying(player)) {
@@ -112,7 +97,6 @@ public final class SaiyanFlight {
 		if (was) {
 			SaiyanState n = s.copy();
 			n.flying = false;
-			n.boosting = false;
 			Saiyan.save(player, n);
 		}
 		STARTED.remove(player.getUUID());
@@ -149,12 +133,8 @@ public final class SaiyanFlight {
 			}
 			grantAbilities(player);
 		}
-		if (Saiyan.boosting(player)) {
-			if (!player.isSprinting()) {
-				setBoost(player, false);
-			} else if (now % 10 == 0) {
-				com.projecthero.mod.saiyan.kit.SaiyanKit.boostTrail(player);
-			}
+		if (now % 10 == 0 && Saiyan.boosting(player)) {
+			com.projecthero.mod.saiyan.kit.SaiyanKit.boostTrail(player);
 		}
 		player.resetFallDistance();
 		double speed = last == null ? 0.0 : pos.distanceTo(last);

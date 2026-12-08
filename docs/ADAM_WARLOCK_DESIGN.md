@@ -47,7 +47,7 @@ Operators: `/projecthero power grant adam_warlock <player>`.
 
 | Key | Move | Numbers |
 |---|---|---|
-| 2x Space | Flight | shared directional flight, Kryptonian handling, 22 b/s, 40 sprinting, free |
+| 2x Space | Flight | shared directional flight, Kryptonian handling, 18 / 55 / 80 b/s, free |
 | R | Quantum Blast | a bolt of cosmic energy from the hand, 40 blocks: 24 to the first creature, 12 to others within 2.5. 10 energy, 1.5 s |
 | Shift+R (hold) | Soul Gem Beam | green beam from the Soul Gem on his brow, 32 blocks: 24 every 5 ticks (EyeBeamHits), heals him 1 per hit, up to 5 s. 8 energy to start + 10/s, Soul Strain +12/s, 3 s cooldown after. BeamClash |
 | G | Cosmic Strike | 5-block power punch: 26 and a launch. 8 energy, 1.5 s |

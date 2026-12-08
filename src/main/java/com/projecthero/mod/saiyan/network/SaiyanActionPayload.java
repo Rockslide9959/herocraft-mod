@@ -21,8 +21,6 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		POWER_DOWN,
 		/** Double-tap jump. */
 		TOGGLE_FLIGHT,
-		/** Sprint pressed twice while sprint-flying. */
-		BOOST,
 		/** N. */
 		TOGGLE_HAIR
 	}

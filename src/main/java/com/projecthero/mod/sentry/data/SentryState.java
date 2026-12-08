@@ -51,8 +51,6 @@ public final class SentryState {
 	public int poseTicks;
 	/** The golden kneel after the Void is thrown out, until. */
 	public long kneelUntil;
-	/** Round 3: the Flight Boost (X while flying, +50% flight speed) runs until. */
-	public long boostUntil;
 	/** Round 3: Golden Sense (Shift+V) runs until. */
 	public long senseUntil;
 	/** Round 3, the Void: Umbral Shroud (V) and Shadow Meld (Shift+V) run until. */
@@ -112,7 +110,6 @@ public final class SentryState {
 		n.poseAt = poseAt;
 		n.poseTicks = poseTicks;
 		n.kneelUntil = kneelUntil;
-		n.boostUntil = boostUntil;
 		n.senseUntil = senseUntil;
 		n.shroudUntil = shroudUntil;
 		n.meldUntil = meldUntil;
@@ -149,7 +146,6 @@ public final class SentryState {
 		t.putLong("pose_at", poseAt);
 		t.putInt("pose_ticks", poseTicks);
 		t.putLong("kneel_until", kneelUntil);
-		t.putLong("boost_until", boostUntil);
 		t.putLong("sense_until", senseUntil);
 		t.putLong("shroud_until", shroudUntil);
 		t.putLong("meld_until", meldUntil);
@@ -187,7 +183,6 @@ public final class SentryState {
 		s.poseAt = t.getLong("pose_at");
 		s.poseTicks = t.getInt("pose_ticks");
 		s.kneelUntil = t.getLong("kneel_until");
-		s.boostUntil = t.getLong("boost_until");
 		s.senseUntil = t.getLong("sense_until");
 		s.shroudUntil = t.getLong("shroud_until");
 		s.meldUntil = t.getLong("meld_until");

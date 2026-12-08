@@ -99,10 +99,6 @@ public final class SaiyanConfig {
 	public static final int GOLDEN_APE_COOLDOWN = 10 * MIN;
 
 	// ---------------------------------------------------------------- flight
-	/** Blocks a second in every form; sprinting and boosted are the form's ({@link SaiyanForm#sprintBps}). Final: no speed bonus changes them. */
-	public static final double FLIGHT_CRUISE_BPS = 15.0;
-	/** Two presses of Sprint this close together are the boost. */
-	public static final int BOOST_TAP_TICKS = 8;
 	public static final int FLIGHT_TOGGLE_COOLDOWN = 10;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
 

@@ -14,15 +14,13 @@ public final class SilverSurferConfig {
 	public static final float COSMIC_REGEN_SKY = 6f;
 	/** Refill a second underground / indoors. */
 	public static final float COSMIC_REGEN_COVERED = 1.5f;
-	/** Sprint-surfing burns this much a second (cruising is free). */
+	/** Sprint-surfing burns this much a second, the boost double (cruising is free). */
 	public static final float SPRINT_SURF_COST_PER_SECOND = 1f;
 	/** Cosmic Awareness burns this much a second while it is on. */
 	public static final float AWARENESS_COST_PER_SECOND = 0.5f;
 
 	// ---------------------------------------------------------------- flight (blocks / second)
-	/** The fastest flight in the mod: 60 b/s cruising, 110 sprinting, 150 at Light-Speed. */
-	public static final double CRUISE_BPS = 60.0;
-	public static final double SPRINT_BPS = 110.0;
+	/** Light-Speed (Shift+X), blocks a second. */
 	public static final double LIGHT_SPEED_BPS = 150.0;
 	public static final double VERTICAL_BPS = 20.0;
 	/** Fraction of the gap to the wanted velocity closed a tick (high speeds want a quick, firm response). */

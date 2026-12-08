@@ -287,7 +287,7 @@ public final class HeroPackGuide {
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
 	public static final String[][] SENTRY_CONTROLS = { { "H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },
 			{ "Hold G", "solar_gaze" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" }, { "Shift+Z", "million_suns" }, { "C", "golden_guardian" },
-			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "X (flying)", "flight_boost" }, { "V", "molecular_shield" },
+			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "V", "molecular_shield" },
 			{ "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // round 3 (2026-11-18)
 	/** v0.17.5 the Void's rows (merged; round 3). */
 	public static final String[][] VOID_CONTROLS = { { "H", "return" }, { "R", "tendril_lash" }, { "Shift+R", "erase" }, { "G", "shadow_pool" },
@@ -349,8 +349,8 @@ public final class HeroPackGuide {
 				blank(lines);
 			}
 			head(lines, "projecthero.guide.falcon.controls");
-			for (String[] row : new String[][] { { "Space x2", "flight" }, { "Hold X", "jet_burn" }, { "R", "wrist_guns" },
-					{ "Shift+R", "micro_missiles" }, { "G", "wing_slash" }, { "Shift+G", "wing_shield" }, { "Tap X", "afterburner" },
+			for (String[] row : new String[][] { { "Space x2", "flight" }, { "R", "wrist_guns" },
+					{ "Shift+R", "micro_missiles" }, { "G", "wing_slash" }, { "Shift+G", "wing_shield" }, { "X", "afterburner" },
 					{ "Shift+X", "barrel_roll" }, { "Z", "redwing_strike" }, { "Shift+Z", "redwing_bombing_run" }, { "V", "tactical_goggles" },
 					{ "Shift+V", "lift_and_carry" }, { "C", "dive_bomb" }, { "Shift+C", "talon_drop" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
@@ -950,6 +950,8 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.flight");
 			para(lines, "projecthero.guide.flight.body");
+			blank(lines);
+			para(lines, "projecthero.guide.flight.speeds"); // v0.18.2: flight.FlightSpeeds
 			blank(lines);
 			para(lines, "projecthero.guide.flight.physics"); // v0.16.2: the , Flight Mode menu
 			blank(lines);

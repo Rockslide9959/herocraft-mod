@@ -315,42 +315,6 @@ public class CyborgRevampGameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- v0.17.7 follow-ups: flight speeds, the Flight Boost, two-way Boom Tubes
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void flightSpeedsCruiseSprintBoost(GameTestHelper helper) {
-		double cruise = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, false, false).speed() * 20.0;
-		double sprint = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, true, false).speed() * 20.0;
-		double boost = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, true, true).speed() * 20.0;
-		double notSprinting = com.projecthero.mod.flight.DirectionalFlightModel.cyborg(0.05f, false, true).speed() * 20.0;
-		helper.assertTrue(Math.abs(cruise - 10.0) < 0.01 && Math.abs(sprint - 30.0) < 0.01 && Math.abs(boost - 50.0) < 0.01,
-				"10 / 30 / 50 b/s, got " + cruise + " / " + sprint + " / " + boost);
-		helper.assertTrue(Math.abs(notSprinting - 10.0) < 0.01, "the boost only counts while sprint-flying");
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
-	public void flightBoostNeedsSprintFlightAndEndsWithIt(GameTestHelper helper) {
-		ServerPlayer p = cyborg(helper, 2.5, 4.0, 2.5);
-		p.setSprinting(true);
-		helper.assertFalse(CyborgAbilities.requestBoost(p), "not flying: no boost");
-		CyborgState n = Cyborg.state(p).copy();
-		n.hovering = true;
-		n.fx.jetChange = helper.getLevel().getGameTime();
-		p.setAttached(ModAttachments.CYBORG_STATE, n);
-		p.setSprinting(false);
-		helper.assertFalse(CyborgAbilities.requestBoost(p), "flying but not sprinting: no boost");
-		p.setSprinting(true);
-		helper.assertTrue(CyborgAbilities.requestBoost(p) && Cyborg.boosting(p), "sprint-flying: the boost is on");
-		helper.assertFalse(CyborgAbilities.requestBoost(p), "already on");
-		p.setSprinting(false);
-		helper.assertFalse(Cyborg.boosting(p), "sprint let go: no longer boosting");
-		helper.runAfterDelay(1, () -> {
-			p.tickCount++;
-			Cyborg.tick(p);
-			helper.assertFalse(Cyborg.state(p).kit.boost, "the flag clears when the sprint flight ends");
-			helper.succeed();
-		});
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void boomTubeIsTwoWay(GameTestHelper helper) {
 		floor(helper);

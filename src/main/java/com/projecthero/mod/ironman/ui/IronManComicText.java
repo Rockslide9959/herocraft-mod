@@ -87,12 +87,12 @@ public final class IronManComicText {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight." + suit.id()).getString(); // v0.16.7
 		} else if (suit.eraOne()) {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight_era1", fmt(suit.flightNormalBps()),
-					fmt(suit.flightSprintBps())).getString();
+					fmt(suit.flightSprintBps()), fmt(com.projecthero.mod.flight.FlightSpeeds.ironMan(suit.id()).boost)).getString();
 		} else if (!suit.manualFlight()) {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight_hops").getString();
 		} else if (suit.sprintFlight() && suit.flightSprintBps() > suit.flightNormalBps()) {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight_value", fmt(suit.flightNormalBps()),
-					fmt(suit.flightSprintBps())).getString();
+					fmt(suit.flightSprintBps()), fmt(com.projecthero.mod.flight.FlightSpeeds.ironMan(suit.id()).boost)).getString();
 		} else {
 			flight = Component.translatable("screen.projecthero.ironman_comic.flight_hover", fmt(suit.flightNormalBps())).getString();
 		}

@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.16.5 Flight rework (docs/V0165_POWERS_PROPOSAL.md section 7): six keys (+ Shift versions) on a 0-100 Lift meter --
  * the meter (spends, refills, sprint-flying / Afterburner / Slipstream drains, refusals), the damage numbers (Flying
  * Punch 14, Dive Bomb 12-30, Sonic Boom 16), the grabs, the dodge, Hover, Updraft, Takeoff Blast and the flight speeds
- * (20 / 50 b/s). Mock players are not ticked by the server and never move themselves, so the tests drive
+ * (flight.FlightSpeeds). Mock players are not ticked by the server and never move themselves, so the tests drive
  * {@link ExperimentalPowers#serverTick} by hand and the dashes are checked by their state, not by distance flown. Target
  * dummies are no-AI iron golems (100 HP, no armour, so the damage numbers come through exactly).
  */
@@ -150,14 +150,14 @@ public class FlightV0165GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void flightSpeeds(GameTestHelper helper) {
-		assertNear(helper, 20f, (float) DirectionalFlightModel.flightPowerBps(false, true, false, false), "cruise");
-		assertNear(helper, 50f, (float) DirectionalFlightModel.flightPowerBps(true, true, false, false), "sprint-flying");
-		assertNear(helper, 20f, (float) DirectionalFlightModel.flightPowerBps(true, false, false, false), "sprint with no Lift cruises");
-		assertNear(helper, 80f, (float) DirectionalFlightModel.flightPowerBps(true, true, true, false), "Afterburner +60%");
-		assertNear(helper, 30f, (float) DirectionalFlightModel.flightPowerBps(false, true, false, true), "Slipstream +50%");
-		var cruise = DirectionalFlightModel.flightPower(false, true, false, false, false);
-		assertNear(helper, 1.0f, (float) cruise.speed(), "cruise tune (blocks a tick)");
-		var hover = DirectionalFlightModel.flightPower(true, true, true, false, true);
+		assertNear(helper, 18f, (float) DirectionalFlightModel.flightPowerBps(false, false, true, false, false), "cruise");
+		assertNear(helper, 55f, (float) DirectionalFlightModel.flightPowerBps(true, false, true, false, false), "sprint-flying");
+		assertNear(helper, 18f, (float) DirectionalFlightModel.flightPowerBps(true, true, false, false, false), "sprint with no Lift cruises");
+		assertNear(helper, 88f, (float) DirectionalFlightModel.flightPowerBps(true, false, true, true, false), "Afterburner +60%");
+		assertNear(helper, 27f, (float) DirectionalFlightModel.flightPowerBps(false, false, true, false, true), "Slipstream +50%");
+		var cruise = DirectionalFlightModel.flightPower(18.0, false);
+		assertNear(helper, 0.9f, (float) cruise.speed(), "cruise tune (blocks a tick)");
+		var hover = DirectionalFlightModel.flightPower(80.0, true);
 		helper.assertTrue(hover.speed() == 0.0 && hover.verticalSpeed() == 0.0, "Hover hangs dead still");
 		helper.succeed();
 	}

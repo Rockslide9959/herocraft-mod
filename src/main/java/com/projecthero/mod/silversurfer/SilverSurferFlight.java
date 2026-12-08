@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.1: the Silver Surfer's board flight -- the fastest in the mod. Double-tap jump (or right-click a board item) and
  * the board flies up under his feet; the movement itself is the shared client-simulated directional flight
- * ({@code client.flight.DirectionalFlight}) with {@link #tune}: 60 b/s cruising, 110 sprinting, a forced 150 b/s along the
+ * ({@code client.flight.DirectionalFlight}) with {@link #tune}: cruise, sprint and boost from {@code flight.FlightSpeeds}, a forced 150 b/s along the
  * look during Shift+X Light-Speed (3 s at most, so it never outruns chunk loading for long). The server lends
  * {@code mayfly}, runs the landing rule, the sprint upkeep, Erasure, and Light-Speed's ram damage.
  */
@@ -41,8 +41,7 @@ public final class SilverSurferFlight {
 	}
 
 	/** The directional-flight numbers while surfing (client and gametests). */
-	public static DirectionalFlightModel.Tune tune(boolean sprint, boolean lightSpeed) {
-		double bps = sprint ? SilverSurferConfig.SPRINT_BPS : SilverSurferConfig.CRUISE_BPS;
+	public static DirectionalFlightModel.Tune tune(double bps, boolean lightSpeed) {
 		DirectionalFlightModel.Tune t = new DirectionalFlightModel.Tune(bps / 20.0, SilverSurferConfig.VERTICAL_BPS / 20.0, 0.6,
 				SilverSurferConfig.FLIGHT_ACCELERATION, SilverSurferConfig.FLIGHT_REVERSE, SilverSurferConfig.FLIGHT_IDLE, 0.0, 0.0, false,
 				DirectionalFlightModel.PUSH_CARRY_TICKS, true);

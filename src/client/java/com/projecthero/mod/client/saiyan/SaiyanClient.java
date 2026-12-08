@@ -28,7 +28,6 @@ public final class SaiyanClient {
 	private static int hTicks = -1;
 	private static boolean sprintWasDown;
 	private static int sinceSprint = 1000;
-	private static long boostStart = -1L;
 
 	private SaiyanClient() {
 	}
@@ -43,7 +42,6 @@ public final class SaiyanClient {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SaiyanLoopSounds.reset();
 			hTicks = -1;
-			boostStart = -1L;
 		});
 	}
 
@@ -52,7 +50,6 @@ public final class SaiyanClient {
 		if (p == null) {
 			return;
 		}
-		tickBoost(mc, p);
 		if (hTicks < 0) {
 			return;
 		}
@@ -87,27 +84,6 @@ public final class SaiyanClient {
 		}
 	}
 
-	/** Two presses of the sprint key itself while sprint-flying (works with toggle-sprint too): the boost. The server re-checks. */
-	private static void tickBoost(Minecraft mc, LocalPlayer p) {
-		sinceSprint++;
-		boolean down = mc.screen == null && com.projecthero.mod.client.speedforce.SpeedForceSprintKey.physicallyDown(mc);
-		if (down && !sprintWasDown) {
-			if (sinceSprint <= SaiyanConfig.BOOST_TAP_TICKS && Saiyan.isFlying(p) && p.isSprinting() && !Saiyan.boosting(p)) {
-				send(SaiyanActionPayload.Action.BOOST, 0);
-				sinceSprint = 1000;
-			} else {
-				sinceSprint = 0;
-			}
-		}
-		sprintWasDown = down;
-		boostStart = !Saiyan.boosting(p) ? -1L : boostStart < 0L ? p.level().getGameTime() : boostStart;
-	}
-
-	/** The view widens as the boost kicks in, then stays a little wide. */
-	public static float fovFactor() {
-		Minecraft mc = Minecraft.getInstance();
-		return boostStart < 0L || mc.level == null ? 1f : mc.level.getGameTime() - boostStart < 5 ? 1.15f : 1.07f;
-	}
 
 	/** N shows or hides the hair. */
 	public static boolean ownsN(LocalPlayer player) {

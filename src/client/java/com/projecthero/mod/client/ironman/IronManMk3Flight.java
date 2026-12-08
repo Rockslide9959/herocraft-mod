@@ -198,15 +198,13 @@ public final class IronManMk3Flight {
 		// (v0.17.7 Mk VI round, user: the Mk VI's X dash no longer kicks the flight -- its boost is the double-tap sprint only)
 		boolean boostOn = jet || active && !s.air && (a.supersonic
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player)
-				// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint while sprint-flying)
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.boosting(player)
-				|| com.projecthero.mod.ironman.IronManSprintBoost.boosting(player)); // v0.17.7 (user): the per-suit sprint boost
+				|| com.projecthero.mod.flight.FlightBoost.on(player)); // v0.18.2: the shared flight boost
 		if (jet && !s.jetBoosting) {
 			s.evJetBoost = true;
 			s.jetBoostStart = now;
 		}
 		s.jetBoosting = jet;
-		boolean fovBoost = jet || active && !s.air && (a.supersonic || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.afterburning(player));
+		boolean fovBoost = jet || active && !s.air && (a.supersonic);
 		if (fovBoost && !s.fovBoosting) {
 			s.fovBoostStart = now;
 		}

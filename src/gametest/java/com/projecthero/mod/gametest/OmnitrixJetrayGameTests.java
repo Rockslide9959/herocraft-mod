@@ -223,17 +223,16 @@ public class OmnitrixJetrayGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * v0.17.2 (user: "give jetray the directional flight and edit his flight speed, make it 25 blocks per second cruise and 45 blocks
-	 * per second sprinting"): the client's directional flight settles at 1.25 blocks a tick cruising and 2.25 sprinting.
+	 * Jetray's directional flight settles at the flight table's speeds (v0.18.2), and Streamline doubles them.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void jetrayDirectionalFlightCruises25AndSprints45(GameTestHelper helper) {
-		double cruise = settled(com.projecthero.mod.flight.DirectionalFlightModel.jetray(JetrayKit.FLY_SPEED, false, false));
-		double sprint = settled(com.projecthero.mod.flight.DirectionalFlightModel.jetray(JetrayKit.FLY_SPEED, true, false));
-		double stream = settled(com.projecthero.mod.flight.DirectionalFlightModel.jetray(JetrayKit.STREAM_FLY_SPEED, false, true));
-		near(helper, (float) cruise, 1.25f, "cruise 25 blocks a second");
-		near(helper, (float) sprint, 2.25f, "sprint 45 blocks a second");
-		near(helper, (float) stream, 2.5f, "Streamline doubles it");
+	public void jetrayFlightIsDirectional(GameTestHelper helper) {
+		double cruise = settled(com.projecthero.mod.flight.DirectionalFlightModel.at(JetrayKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.JETRAY.bps(false, false)));
+		double sprint = settled(com.projecthero.mod.flight.DirectionalFlightModel.at(JetrayKit.FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.JETRAY.bps(true, false)));
+		double stream = settled(com.projecthero.mod.flight.DirectionalFlightModel.at(JetrayKit.STREAM_FLY_SPEED, com.projecthero.mod.flight.FlightSpeeds.JETRAY.bps(false, false, com.projecthero.mod.flight.DirectionalFlightModel.JETRAY_STREAMLINE_MULT)));
+		near(helper, (float) cruise, 1f, "cruise 20 blocks a second");
+		near(helper, (float) sprint, 3.25f, "sprint 65 blocks a second");
+		near(helper, (float) stream, 2f, "Streamline doubles it");
 		// and the kit feeds it: X takes off with the wings and the synced flag the client's flight reads
 		floor(helper);
 		ServerPlayer p = jetray(helper);

@@ -594,24 +594,16 @@ public class SentryGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void xWhileFlyingBoostsFlightFiftyPercentForThirtySeconds(GameTestHelper helper) {
+	public void xWhileFlyingDoesNothing(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 2, 2);
 		SentryFlight.toggle(p);
 		helper.assertTrue(Sentry.selfFlying(p), "flying");
+		float sun = Sentry.state(p).sun;
 		SentryAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
-		long now = p.level().getGameTime();
-		helper.assertTrue(SentryFlight.boosting(p), "X in the air: the Flight Boost");
-		helper.assertFalse(SentryFlight.dashing(p), "not the dash");
-		helper.assertTrue(Sentry.state(p).boostUntil - now == SentryConfig.BOOST_TICKS && SentryConfig.BOOST_TICKS == 600, "for 600 ticks (30 s)");
-		helper.assertTrue(SentryConfig.BOOST_SPEED == 1.5, "+50% flight speed");
-		helper.assertTrue(Sentry.cooldownRemaining(p, SentryAbilityManager.FLIGHT_BOOST) == SentryConfig.BOOST_COOLDOWN, "its own cooldown");
-		helper.assertTrue(Math.abs(Sentry.state(p).sun - (SentryConfig.SUN_MAX - SentryConfig.BOOST_COST)) < 1.0e-3f, "10 Sun");
-		helper.assertTrue(SentryFlight.boostLeft(p) == SentryConfig.BOOST_TICKS, "the HUD timer");
-		helper.runAfterDelay(20, () -> {
-			helper.assertTrue(SentryFlight.boostLeft(p) == SentryConfig.BOOST_TICKS - 20, "counts down a tick at a time");
-			SentryFlight.stop(p);
-			helper.succeed();
-		});
+		helper.assertFalse(SentryFlight.dashing(p) || com.projecthero.mod.flight.FlightBoost.on(p), "X in the air: no dash, no boost");
+		helper.assertTrue(Sentry.state(p).sun == sun && Sentry.cooldownRemaining(p, SentryAbilityManager.DASH) == 0, "and nothing spent");
+		SentryFlight.stop(p);
+		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

@@ -113,7 +113,7 @@ public final class UndeadHud {
 		// v0.17.3 flight boost: how much of the body the boost has burnt away (10 s of boosting to just a head), orange while burning
 		if (s.flag(UndeadState.FLAG_PROPELLING)) {
 			float burn = com.projecthero.mod.undead.UndeadFlight.burnProgress(s);
-			boolean boosting = s.flag(UndeadState.FLAG_BOOST) || UndeadClient.boostHeld();
+			boolean boosting = s.flag(UndeadState.FLAG_BOOST);
 			if (boosting || burn > 0f) {
 				boolean head = s.headOnly(now);
 				VanillaHud.meter(g, x0, by, WIDTH, Component.translatable(head ? "hud.projecthero.undead.burn_head" : "hud.projecthero.undead.burn"), burn,
@@ -173,7 +173,7 @@ public final class UndeadHud {
 			}
 			if (!s.boneSword()) {
 				rows.add(MoveListOverlay.Row.of("2x Jump", Component.translatable("projecthero.undead.ability.flight"), null));
-				rows.add(MoveListOverlay.Row.of("Hold RMB", Component.translatable("projecthero.undead.ability.boost"), null)); // v0.17.3: in flight
+				rows.add(MoveListOverlay.Row.of("2x Sprint", Component.translatable("projecthero.undead.ability.boost"), null)); // sprint-flying
 				rows.add(MoveListOverlay.Row.of("Shift+RMB", Component.translatable("projecthero.undead.ability.shoulder_sword"), null));
 			}
 			MoveListOverlay.draw(g, x0 + WIDTH, fy - 4, rows);

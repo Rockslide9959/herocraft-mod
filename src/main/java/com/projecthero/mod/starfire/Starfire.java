@@ -197,7 +197,7 @@ public final class Starfire {
 	/** Starbolt a second the flight costs right now. */
 	public static float flightCostPerSecond(Player player) {
 		return StarfireConfig.FLIGHT_COST_PER_SECOND * (1f - StarfireConfig.FLIGHT_JOY_DISCOUNT * joy(player))
-				* (1f + StarfireConfig.FLIGHT_FURY_SURCHARGE * fury(player));
+				* (1f + StarfireConfig.FLIGHT_FURY_SURCHARGE * fury(player)) * com.projecthero.mod.flight.FlightBoost.cost(player);
 	}
 
 	public static int cooldownRemaining(Player player, String id) {

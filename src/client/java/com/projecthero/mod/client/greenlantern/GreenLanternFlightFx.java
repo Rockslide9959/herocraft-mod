@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.15.15, user request: "When player is flying add a transparent green glow around them while hovering and cruising,
  * when the player starts sprint flying add a model for a green trail that trails behind the player, make it look really
  * good, keep the glow around the player while sprint flying". Client-only, for every Green Lantern in Ring Flight (the
- * synced {@code GREEN_LANTERN_FLYING} / {@code GREEN_LANTERN_BOOSTING} flags), so everyone sees it:
+ * synced {@code GREEN_LANTERN_FLYING} / {@code FLIGHT_BOOSTING} flags), so everyone sees it:
  * <ul>
  *   <li><b>The aura</b> -- an ellipsoid of light round the body, leaning with it ({@link FlightPoseHelper#lean}): an
  *   additive glow, a faint translucent shell and an inner core, breathing slowly; brighter while sprint-flying. Not drawn
@@ -70,7 +70,7 @@ public final class GreenLanternFlightFx {
 	}
 
 	private static boolean sprintFlying(Player p) {
-		return flying(p) && (p.getAttachedOrElse(ModAttachments.GREEN_LANTERN_BOOSTING, false) || p.isSprinting());
+		return flying(p) && (com.projecthero.mod.flight.FlightBoost.on(p) || p.isSprinting());
 	}
 
 	/** Where the trail leaves the body: low on the legs, following the flight lean. */

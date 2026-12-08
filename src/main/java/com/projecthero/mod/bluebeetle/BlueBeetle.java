@@ -456,7 +456,7 @@ public final class BlueBeetle {
 		}
 		float delta = rate / 4f;
 		if (s.flying && player.getAbilities().flying) {
-			delta -= BlueBeetleConfig.FLIGHT_DRAIN / 4f;
+			delta -= BlueBeetleConfig.FLIGHT_DRAIN / 4f * com.projecthero.mod.flight.FlightBoost.cost(player);
 		}
 		if (unleashed(player)) {
 			return;

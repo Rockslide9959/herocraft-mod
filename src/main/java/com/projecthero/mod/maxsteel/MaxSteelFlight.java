@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
  * Ability 4 -- Turbo Flight Mode. A toggle. Built on vanilla's {@code mayfly}/{@code flying} the same
  * way {@code IronManFlight} is, but with a per-tick velocity model so it accelerates and decelerates
  * smoothly and hovers stably instead of feeling like Creative Mode: movement keys steer, jump
- * ascends, sneak descends, sprint boosts. Drain is 1.5/s hovering, 2/s moving, 4/s boosting.
+ * ascends, sneak descends, sprint boosts. Drain is 1.5/s hovering, 2/s moving, 4/s sprinting, 8/s boosting.
  *
  * <p><b>Cleanup contract</b>: {@link #forceStop} is the one place the {@code mayfly} grant is revoked,
  * and it is called from every lifecycle path (death / respawn / disconnect / dimension change /
@@ -110,7 +110,7 @@ public final class MaxSteelFlight {
 		} else {
 			perSec = MaxSteelConfig.FLIGHT_HOVER_DRAIN_PER_SEC;
 		}
-		return perSec / 20f;
+		return perSec / 20f * com.projecthero.mod.flight.FlightBoost.cost(player);
 	}
 
 	private static boolean anyOtherFlightWants(ServerPlayer player) {
