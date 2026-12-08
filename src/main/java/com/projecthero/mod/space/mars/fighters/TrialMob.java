@@ -49,6 +49,11 @@ public abstract class TrialMob extends Monster {
 
 	@Nullable
 	protected FighterMatch match;
+
+	/** In a match (not a guard or a prisoner off duty). */
+	public boolean fighting() {
+		return match != null;
+	}
 	private int beat;
 	/** Where it walks when it comes out of its gate. */
 	@Nullable

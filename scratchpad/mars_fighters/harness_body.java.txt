@@ -1,0 +1,202 @@
+	// ---------------------------------------------------------------- the bot
+
+	private static volatile boolean bot;
+	private static int lastHurt, botTick;
+	private static float taken;
+	private static double stuckX, stuckZ;
+
+	/** Runs at the nearest enemy and hits whatever its crosshair is on, like a plain player would. */
+	private static void botTick() {
+		var p = MC.player;
+		botTick++;
+		var o = MC.options;
+		if (!bot || p == null || !p.isAlive()) {
+			return;
+		}
+		net.minecraft.world.entity.Entity best = null;
+		double bd = 1e9;
+		for (var e : MC.level.entitiesForRendering()) {
+			boolean part = e instanceof com.projecthero.mod.space.mars.fighters.FighterPart;
+			boolean foe = part || e instanceof com.projecthero.mod.space.mars.fighters.TrialMob && !(e instanceof com.projecthero.mod.space.mars.fighters.GiantFighter);
+			if (!foe || !e.isAlive() || e instanceof com.projecthero.mod.space.mars.fighters.Gladiator g && (g.playing("kneel"))) {
+				continue;
+			}
+			double d = e.distanceTo(p) + (part ? Math.abs(e.getY(0.5) - p.getEyeY()) * 1.5 : 0);
+			if (d < bd) {
+				bd = d;
+				best = e;
+			}
+		}
+		boolean near = false;
+		if (best != null) {
+			Vec3 at = best.getBoundingBox().getCenter(), eye = p.getEyePosition();
+			double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			p.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90));
+			p.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+			near = Math.hypot(dx, dz) - best.getBbWidth() / 2 < 2.2;
+			MC.gameRenderer.pick(1);
+			if (MC.hitResult instanceof net.minecraft.world.phys.EntityHitResult h && p.getAttackStrengthScale(0) >= 1) {
+				MC.gameMode.attack(p, h.getEntity());
+				p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			}
+		}
+		boolean stuck = botTick % 20 == 0 && Math.hypot(p.getX() - stuckX, p.getZ() - stuckZ) < 0.5 && !near;
+		if (botTick % 20 == 0) {
+			stuckX = p.getX();
+			stuckZ = p.getZ();
+		}
+		o.keyUp.setDown(best != null && !near);
+		p.setSprinting(best != null && !near);
+		o.keyLeft.setDown(near && botTick / 25 % 2 == 0);
+		o.keyRight.setDown(near && botTick / 25 % 2 == 1);
+		o.keyJump.setDown(stuck || p.horizontalCollision);
+	}
+
+	private static void botOff() {
+		bot = false;
+		client(() -> {
+			for (var k : new net.minecraft.client.KeyMapping[] { MC.options.keyUp, MC.options.keyLeft, MC.options.keyRight, MC.options.keyJump }) {
+				k.setDown(false);
+			}
+		});
+	}
+
+	private static void gear(boolean god) {
+		String me = MC.player.getGameProfile().getName();
+		cmd("clear " + me);
+		String[] slots = { "head", "chest", "legs", "feet" }, items = { "helmet", "chestplate", "leggings", "boots" };
+		for (int i = 0; i < 4; i++) {
+			cmd("item replace entity " + me + " armor." + slots[i] + " with minecraft:diamond_" + items[i] + "[minecraft:enchantments={levels:{'minecraft:protection':3}}]");
+		}
+		cmd("item replace entity " + me + " weapon.mainhand with minecraft:diamond_sword[minecraft:enchantments={levels:{'minecraft:sharpness':4}}]");
+		cmd("effect clear " + me);
+		if (god) {
+			cmd("effect give " + me + " minecraft:resistance infinite 3 true");
+			cmd("effect give " + me + " minecraft:strength infinite 4 true");
+			cmd("effect give " + me + " minecraft:regeneration infinite 2 true");
+		}
+	}
+
+	/** m3: match 3 in good gear, eating like a player would; g3: so strong that it only has to be seen. */
+	private static void fight(String m) throws Exception {
+		boolean god = m.charAt(0) == 'g';
+		int n = Integer.parseInt(m.substring(1));
+		String me = MC.player.getGameProfile().getName();
+		toPrison();
+		cmd("marstrials match " + me + " " + n);
+		gear(god);
+		toFight();
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		every = n == 10 ? 3 : 2;
+		film("match_" + n);
+		float[] last = { 0 }, sum = { 0 };
+		int[] ate = { 0 }, apples = { 0 };
+		long t0 = System.currentTimeMillis();
+		bot = true;
+		String end = "timeout";
+		for (int i = 0; i < 20 * 400; i++) {
+			int tick = i;
+			String[] s = { null };
+			server(p -> {
+				TrialTeam t = team();
+				float h = p.getHealth();
+				if (h < last[0]) {
+					sum[0] += last[0] - h;
+				}
+				last[0] = h;
+				if (t == null || t.phase != TrialTeam.Phase.FIGHT || t.run == null) {
+					s[0] = t == null ? "won all" : t.losses > 0 ? "LOST" : "won";
+					return;
+				}
+				if (!god && h < 9 && tick - ate[0] > 80 && apples[0] < 10) { // stands in for eating one of ten golden apples
+					ate[0] = tick;
+					apples[0]++;
+					p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 100, 1));
+					p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 2400, 0));
+				}
+				if (tick % 200 == 0) {
+					TrialArena a = arena();
+					StringBuilder b = new StringBuilder("t" + tick / 20 + " hp " + (int) h + " taken " + (int) sum[0] + " apples " + apples[0] + " at " + p.position().subtract(Vec3.atBottomCenterOf(a.centre())) + " bar " + a.enemyHealth() + " |");
+					a.enemies().forEach(e -> b.append(' ').append(e.getType().toShortString()).append(e instanceof net.minecraft.world.entity.LivingEntity l ? " " + (int) l.getHealth() : "").append(" d").append((int) e.distanceTo(p)));
+					say(b.toString());
+				}
+			});
+			if (s[0] != null) {
+				end = s[0];
+				break;
+			}
+			if (tick % 300 == 100) {
+				shot("match_" + n + "_" + tick / 20);
+			}
+			Thread.sleep(50);
+		}
+		say("RESULT match " + n + (god ? " (god) " : " ") + end + " in " + (System.currentTimeMillis() - t0) / 1000 + " s, taken " + (int) sum[0] + ", apples " + apples[0]);
+		sleep(60);
+		filming = null;
+		botOff();
+		if (end.equals("timeout")) {
+			cmd("marstrials win " + me);
+		}
+		if (n < 10 || !end.startsWith("won all")) {
+			until("back in prison", 30, () -> team() == null || team().phase == TrialTeam.Phase.PRISON);
+		}
+		server(p -> {
+			int left = 0;
+			for (var e : p.serverLevel().getAllEntities()) {
+				String t = e.getType().toShortString();
+				if (e instanceof com.projecthero.mod.space.mars.fighters.TrialMob tm && tm.fighting() || e instanceof com.projecthero.mod.space.mars.fighters.FighterPart || e instanceof com.projecthero.mod.space.mars.fighters.GladiatorShot || t.contains("chariot")) {
+					left++;
+					say("left over: " + e);
+				}
+			}
+			check("nothing left over", left == 0);
+		});
+	}
+
+	private static void looks() throws Exception {
+		toPrison();
+		String me = MC.player.getGameProfile().getName();
+		server(p -> p.teleportTo(p.serverLevel(), TrialsPlan.originX(team().slot) + 0.5, TrialsPlan.PRISON, 100.5, 180, 0));
+		cmd("effect give " + me + " minecraft:night_vision infinite 0 true");
+		gear(false);
+		for (String s : new String[] { "head crimsonite_helmet", "chest crimsonite_chestplate", "legs crimsonite_leggings", "feet crimsonite_boots" }) {
+			cmd("item replace entity " + me + " armor." + s.replace(" ", " with projecthero:"));
+		}
+		for (String w : new String[] { "cleaver", "spear", "maul", "shield" }) {
+			cmd("item replace entity " + me + " weapon.mainhand with projecthero:kharak_" + w);
+			sleep(25);
+			client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+			sleep(5);
+			shot("gear_" + w + "_front");
+			client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			sleep(5);
+			shot("gear_" + w + "_back");
+			client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+			sleep(5);
+			shot("gear_" + w + "_first");
+		}
+		client(() -> MC.options.keyUse.setDown(true));
+		sleep(10);
+		shot("gear_block_first");
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		sleep(5);
+		shot("gear_block_front");
+		client(() -> MC.options.keyUse.setDown(false));
+		for (String w : new String[] { "cleaver", "spear", "maul" }) {
+			cmd("give " + me + " projecthero:kharak_" + w);
+		}
+		for (String w : new String[] { "helmet", "chestplate", "leggings", "boots" }) {
+			cmd("give " + me + " projecthero:crimsonite_" + w);
+		}
+		cmd("effect give " + me + " projecthero:glory 60 6");
+		sleep(10);
+		client(() -> MC.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player)));
+		sleep(10);
+		shot("gear_inventory");
+		client(() -> MC.setScreen(null));
+		server(p -> {
+			for (var e : p.serverLevel().getEntitiesOfClass(com.projecthero.mod.space.mars.fighters.TrialMob.class, p.getBoundingBox().inflate(80))) {
+				say("prison staff " + e.getName().getString() + " " + e.position() + " noAi " + e.isNoAi());
+			}
+		});
+	}
