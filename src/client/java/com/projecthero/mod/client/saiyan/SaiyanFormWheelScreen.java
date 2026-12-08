@@ -8,7 +8,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.client.gui.PowerWheelScreen;
-import com.projecthero.mod.client.gui.TooltipWrap;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.SaiyanForms;
@@ -228,7 +227,7 @@ public final class SaiyanFormWheelScreen extends Screen {
 		int y = Math.round(cy + outer + lift + 4);
 		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
 		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key);
-		for (Component row : TooltipWrap.wrap(this.font, desc)) {
+		for (FormattedCharSequence row : this.font.split(desc, Math.min(340, this.width - 24))) { // wide enough that every note fits in two rows
 			if (y > this.height - 20) {
 				break;
 			}

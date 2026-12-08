@@ -77,7 +77,9 @@ final class SaiyanDragon {
 			float back = (float) ((head - s) / length);
 			rad[i] = size * thick(back) * body;
 			frames[i] = frame(path, s);
-			mid[i] = v(path.apply(s).subtract(at));
+			Vec3 centre = path.apply(s);
+			rad[i] = Math.min(rad[i], 0.5f * (float) centre.distanceTo(cam)); // slim by the camera: first person never looks out from inside it
+			mid[i] = v(centre.subtract(at));
 			rings[i] = new Vector3f[SIDES];
 			for (int k = 0; k < SIDES; k++) {
 				float a = Mth.TWO_PI * k / SIDES;

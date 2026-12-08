@@ -24,7 +24,7 @@
 				mob(p, EntityType.HUSK, d[0], d[1]);
 			}
 		});
-		camAt = from == null ? null : base.add(from);
+		camAt = from == null ? null : base.add(to.add(from.subtract(to).scale(name.startsWith("spirit") ? 1 : name.equals("meteor") ? 0.85 : 0.72)));
 		camTo = to == null ? null : base.add(to);
 		mc.submit(() -> {
 			mc.options.setCameraType(from == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
@@ -59,6 +59,16 @@
 		ticks(after);
 	}
 
+	/** Ticks with the camera flying alongside. */
+	private static void follow(int n) throws Exception {
+		for (int i = 0; i < n; i++) {
+			Vec3 at = Minecraft.getInstance().player.position();
+			camAt = at.add(-5, 1.4, 2.6);
+			camTo = at.add(0, 1, 0);
+			ticks(1);
+		}
+	}
+
 	private static void still(String name) throws Exception {
 		Thread.sleep(400);
 		Minecraft mc = Minecraft.getInstance();
@@ -88,7 +98,7 @@
 				}
 				ticks(12);
 			};
-			double[][] who = f == b ? new double[][] { { 0, 2.2 } } : new double[][] { { 0, 2.2 }, { 2.2, 3.6 }, { -2.2, 3.4 }, { 0.4, 5 } };
+			double[][] who = f == b ? new double[][] { { 0, 2.2 } } : new double[][] { { 0, 2.2 }, { 2.2, 3.4 }, { 1.2, 4.6 }, { 2.6, 1.8 } };
 			film("combo_" + f.key, f, new Vec3(-4, 1.9, 3.6), new Vec3(0, 1.0, 1.4), 5, who, punches);
 			film("fp_combo_" + f.key, f, null, null, 5, who, punches);
 		}
@@ -167,14 +177,14 @@
 		});
 		film("flight", SaiyanForm.SSJ, new Vec3(-10, 5, 14), new Vec3(0, 3, 10), -15, new double[][] {}, () -> {
 			on(p -> SaiyanFlight.toggle(p));
-			ticks(12);
+			follow(14);
 			forward = true;
-			ticks(24);
+			follow(24);
 			sprint = true;
-			ticks(20);
+			follow(24);
 			forward = sprint = false;
 			on(p -> SaiyanFlight.toggle(p));
-			ticks(20);
+			follow(36);
 		});
 		film("exhausted", SaiyanForm.SSJ, new Vec3(-2.4, 1.7, 3.2), new Vec3(0, 1, 0), 0, new double[][] {}, () -> {
 			ticks(10);
