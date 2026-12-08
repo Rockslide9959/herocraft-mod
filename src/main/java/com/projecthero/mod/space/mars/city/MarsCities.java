@@ -48,7 +48,11 @@ public final class MarsCities {
 
 	public static void initialize() {
 		MarsCityBlocks.initialize();
+		MarsCityBlocks.ITEMS.forEach(com.projecthero.mod.space.SpaceItems.ALL::add); // the Space tab
+		MarsCityBlocks.ALL.forEach(b -> com.projecthero.mod.space.SpaceItems.ALL.add(b.asItem()));
 		STRUCTURE = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ProjectHeroMod.id("martian_city"), () -> MartianCityStructure.CODEC);
+		CityLife.initialize();
+		com.projecthero.mod.space.oxygen.SpaceOxygen.registerCabin(p -> hasAir(p.serverLevel(), p.getX(), p.getY(), p.getZ()));
 		MarsUnderground.register("martian_city", (level, pos) -> forbidden(level, pos), (level, pos) -> approach(level, pos));
 	}
 
@@ -57,6 +61,7 @@ public final class MarsCities {
 		synchronized (PLANS) {
 			PLANS.clear();
 		}
+		CityLife.clear();
 	}
 
 	// ------------------------------------------------------------------ where

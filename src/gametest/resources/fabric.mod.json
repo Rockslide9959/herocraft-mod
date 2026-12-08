@@ -17,6 +17,7 @@
       "com.projecthero.mod.gametest.SpaceMobsGameTests",
       "com.projecthero.mod.gametest.MoonGameTests",
       "com.projecthero.mod.gametest.MoonVillageGameTests",
+      "com.projecthero.mod.space.mars.city.MarsCityGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.EclipseToadGameTests",
       "com.projecthero.mod.gametest.RocketGameTests",

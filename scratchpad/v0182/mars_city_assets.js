@@ -108,7 +108,6 @@ model('martian_mat', { parent: 'minecraft:block/block', textures: mat, elements:
 state('martian_mat', { variants: Object.fromEntries(['north', 'east', 'south', 'west'].flatMap((f, i) => [false, true].map(h => [`facing=${f},head=${h}`, { model: B('martian_mat' + (h ? '_head' : '')), y: i * 90 }]))) }); itemOf('martian_mat', 'martian_mat_head'); self('martian_mat');
 for (const n of ['bloodroot', 'dust_bread', 'bloodroot_stew']) flat(n, NS + 'item/' + n);
 item('fire_skewer', { parent: 'minecraft:item/handheld', textures: { layer0: NS + 'item/fire_skewer' } });
-item('martian_spawn_egg', { parent: 'minecraft:item/template_spawn_egg' });
 
 // ================================================================== tags, recipes
 const tag = (file, values) => { let o = { replace: false, values: [] }, eol = '\n'; if (fs.existsSync(file)) { const s = fs.readFileSync(file, 'utf8'); if (s.includes('\r\n')) eol = '\r\n'; o = JSON.parse(s); } for (const v of values) if (!o.values.some(x => JSON.stringify(x) === JSON.stringify(v))) o.values.push(v); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, (JSON.stringify(o, null, 2) + '\n').replace(/\n/g, eol)); };
@@ -117,6 +116,7 @@ mc('block/mineable/pickaxe', 'ares_bricks', 'ares_brick_slab', 'ares_brick_stair
 mc('block/mineable/shovel', 'red_soil'); mc('block/mineable/axe', 'war_drum'); mc('block/crops', 'bloodroot');
 for (const k of ['block', 'item']) { mc(k + '/walls', 'ares_brick_wall'); mc(k + '/slabs', 'ares_brick_slab', 'ares_paving_slab'); mc(k + '/stairs', 'ares_brick_stairs', 'ares_paving_stairs'); }
 tag(path.join(D, 'tags/worldgen/biome/space/martian_city.json'), [NS + 'mars']);
+tag(path.join(D, 'tags/worldgen/structure/locator/tier3.json'), [NS + 'martian_city']);
 json(path.join(D, 'worldgen/structure/martian_city.json'), { type: NS + 'martian_city', biomes: '#projecthero:space/martian_city', step: 'underground_structures', spawn_overrides: {} });
 const recipe = (n, o) => json(path.join(D, 'recipe', n + '.json'), o), I = n => ({ item: n.includes(':') ? n : NS + n });
 const shaped = (n, pattern, key, count = 1) => recipe(n, { type: 'minecraft:crafting_shaped', category: 'building', pattern, key: Object.fromEntries(Object.entries(key).map(([k, v]) => [k, I(v)])), result: { id: NS + n, count } });

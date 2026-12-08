@@ -55,23 +55,23 @@ final class CityWays {
 		p.ways.add(new Way(x, z, surface, turns, grand, open));
 
 		int half = grand ? 7 : 4, high = grand ? 17 : 10;
-		// the hall, from the look-out (z = wall) to the well (z = dist)
-		int s = half + 2;
-		p.add(p.cx + turnX(-s, wall - 12, turns), p.cz + turnZ(-s, wall - 12, turns), p.cx + turnX(s, dist - 8, turns), p.cz + turnZ(s, dist - 8, turns),
-				c -> hall(p, new Canvas.Frame(c, p.cx, y, p.cz, turns), wall, dist, half, high, grand));
 		int seal = wall + 8;
 		p.secret.add(box(p, turns, -half, y, wall - 4, half, y + high, seal));
 		p.approach.add(box(p, turns, -half, y, seal + 1, half, y + high, dist));
 		// the well
 		int r = WELL + 2, top = open ? surface : -50;
 		double phase = Math.atan2(turnZ(0, 1, turns), turnX(0, 1, turns)) / (2 * Math.PI);
-		p.add(x - 19, z - 19, x + 19, z + 19, c -> {
+		p.add(x - 21, z - 21, x + 21, z + 21, c -> {
 			well(p, c, x, z, y, top, phase);
 			if (open) {
 				tomb(p, new Canvas.Frame(c, x, surface, z, turns), surface);
 			}
 		});
 		p.approach.add(new Box(x - r, y - 4, z - r, x + r, top + 1, z + r));
+		// the hall, from the look-out (z = wall) to the well (z = dist)
+		int s = half + 2; // drawn over the well's wall
+		p.add(p.cx + turnX(-s, wall - 12, turns), p.cz + turnZ(-s, wall - 12, turns), p.cx + turnX(s, dist - 8, turns), p.cz + turnZ(s, dist - 8, turns),
+				c -> hall(p, new Canvas.Frame(c, p.cx, y, p.cz, turns), wall, dist, half, high, grand));
 		underway(l, x, z, turns);
 
 		l.live(Job.GATEKEEPER, new Place(at(p, turns, half - 2, y + 1, wall - 3), CityLayout.yaw(180, turns), Use.STAND), null);
@@ -96,14 +96,14 @@ final class CityWays {
 
 	private static void hall(CityPlan p, Canvas.Frame f, int wall, int dist, int half, int high, boolean grand) {
 		int seal = wall + 8;
-		f.fill(-half - 2, -1, wall - 1, half + 2, high + 2, dist - WELL, BRICKS);
-		f.fill(-half, 0, wall - 1, half, 0, dist - WELL + 2, PAVING);
-		f.fill(-half, 1, wall - 2, half, high, dist - WELL + 2, AIR);
-		f.fill(-1, 0, wall, 1, 0, dist - WELL + 1, POLISHED);
+		f.fill(-half - 2, -1, wall - 1, half + 2, high + 2, dist - WELL - 1, BRICKS);
+		f.fill(-half, 0, wall - 1, half, 0, dist - WELL, PAVING);
+		f.fill(-half, 1, wall - 2, half, high, dist - WELL, AIR);
+		f.fill(-1, 0, wall, 1, 0, dist - WELL, POLISHED);
 		// a pointed roof
 		for (int i = 0; i < half - 1; i++) {
-			f.fill(-half + (high - i > 0 ? 0 : 0), high - i, seal + 1, -half + (half - 2 - i), high - i, dist - WELL + 1, BRICKS);
-			f.fill(half - (half - 2 - i), high - i, seal + 1, half, high - i, dist - WELL + 1, BRICKS);
+			f.fill(-half + (high - i > 0 ? 0 : 0), high - i, seal + 1, -half + (half - 2 - i), high - i, dist - WELL, BRICKS);
+			f.fill(half - (half - 2 - i), high - i, seal + 1, half, high - i, dist - WELL, BRICKS);
 		}
 		for (int v = seal + 4; v < dist - WELL; v += 5) {
 			for (int side = -1; side <= 1; side += 2) {
@@ -162,8 +162,8 @@ final class CityWays {
 					}
 					// the stair: two slabs a block, 64 half steps to a turn and 32 blocks of headroom; it meets the Underway's door
 					BlockState s = AIR;
-					if (d >= WELL - STAIR && y < top) {
-						double turn = (y - UNDER) / 32.0 + 0.5 - a;
+					if (d >= WELL - STAIR) {
+						double turn = (y - UNDER) / 32.0 - a;
 						turn -= Math.floor(turn);
 						if (turn < 1 / 32.0) {
 							s = turn < 1 / 64.0 ? BRICKS : st(MarsCityBlocks.ARES_PAVING_SLAB);
@@ -197,11 +197,11 @@ final class CityWays {
 	// ------------------------------------------------------------------ the tomb on the surface
 
 	private static void tomb(CityPlan p, Canvas.Frame f, int surface) {
-		int r = 15;
-		for (int x = -18; x <= 18; x++) {
-			for (int z = -18; z <= 18; z++) {
+		int r = 17;
+		for (int x = -20; x <= 20; x++) {
+			for (int z = -20; z <= 20; z++) {
 				double d = Math.hypot(x, z), h = p.hash(x + p.cx, 5, z + p.cz);
-				if (d >= 18.5) {
+				if (d >= 20.5) {
 					continue;
 				}
 				// level ground under it
@@ -211,9 +211,12 @@ final class CityWays {
 				} else if (d >= WELL) {
 					f.set(x, 0, z, PAVING);
 				} else if (d >= WELL - 1) {
-					f.set(x, 1, z, WALL);
+					// a parapet, but for where the stair comes up (in this frame the stair turns the same way: both start at the door)
+					double a = Math.atan2(-x, z) / (2 * Math.PI), top = (surface - UNDER) / 32.0 - a;
+					top -= Math.floor(top);
+					f.set(x, 1, z, top < 3 / 32.0 || top > 30 / 32.0 ? AIR : WALL);
 				}
-				for (int y = 1; y <= 22; y++) {
+				for (int y = 1; y <= 24; y++) {
 					if (d < WELL && y == 1 && d >= WELL - 1) {
 						continue;
 					}
@@ -223,7 +226,7 @@ final class CityWays {
 						s = AIR;
 					} else if (d < dome) {
 						s = y == 6 ? COPPER : y > 6 && h < 0.12 ? st(SpaceBlocks.SCORCHED_ROCK) : y < 6 && Math.floorMod(x + z, 5) == 0 ? PILLAR : y > 14 ? PATINA : BRICKS;
-					} else if (y > 1 || d < 17) {
+					} else if (y > 1 || d < 19) {
 						s = AIR;
 					}
 					if (s != null && !(s == AIR && d >= dome && y > 9)) {
@@ -233,20 +236,20 @@ final class CityWays {
 			}
 		}
 		// where the stair starts, and the door
-		f.fill(-3, 1, 12, 3, 6, 17, BRICKS);
-		f.fill(-2, 1, 11, 2, 5, 17, AIR);
-		f.fill(-3, 0, 11, 3, 0, 18, PAVING);
-		f.fill(-2, 1, 15, 2, 5, 15, st(MarsCityBlocks.MARTIAN_SEAL));
-		f.fill(-3, 6, 17, 3, 6, 17, GLYPHS);
-		f.fill(-3, 7, 14, 3, 7, 17, COPPER);
+		f.fill(-3, 1, 15, 3, 6, 19, BRICKS);
+		f.fill(-2, 1, 14, 2, 5, 19, AIR);
+		f.fill(-3, 0, 13, 3, 0, 20, PAVING);
+		f.fill(-2, 1, 17, 2, 5, 17, st(MarsCityBlocks.MARTIAN_SEAL));
+		f.fill(-3, 6, 19, 3, 6, 19, GLYPHS);
+		f.fill(-3, 7, 16, 3, 7, 19, COPPER);
 		for (int side = -1; side <= 1; side += 2) {
-			f.fill(side * 4, 1, 17, side * 4, 4, 17, CityLandmarks.mural(2));
-			f.fill(side * 6, 1, 18, side * 6, 4 + (side > 0 ? 3 : 0), 18, PILLAR);
-			f.fill(side * 9, 1, 17, side * 9, 2 + (side < 0 ? 4 : 0), 17, PILLAR);
-			f.set(side * 5, 1, 18, DRUM);
-			f.set(side * 4, 5, 17, LANTERN);
+			f.fill(side * 4, 1, 19, side * 4, 4, 19, CityLandmarks.mural(2));
+			f.fill(side * 6, 1, 19, side * 6, 4 + (side > 0 ? 3 : 0), 19, PILLAR);
+			f.fill(side * 9, 1, 18, side * 9, 2 + (side < 0 ? 4 : 0), 18, PILLAR);
+			f.set(side * 5, 1, 19, DRUM);
+			f.set(side * 4, 5, 19, LANTERN);
 		}
-		f.set(-7, 1, 18, st(Blocks.SKELETON_SKULL));
+		f.set(-7, 1, 19, st(Blocks.SKELETON_SKULL));
 		f.set(8, 1, 18, st(Blocks.BONE_BLOCK));
 		f.fill(0, 12, 0, 0, 20, 0, CHAIN);
 		f.set(0, 11, 0, HEART);
@@ -285,7 +288,7 @@ final class CityWays {
 	}
 
 	private static void tunnel(CityPlan p, Canvas.Frame f, int len, boolean first) {
-		for (int v = first ? -3 : -2; v <= len + 2; v++) {
+		for (int v = first ? -1 : -2; v <= len + 2; v++) {
 			boolean rib = Math.floorMod(v, 7) == 0;
 			for (int u = -3; u <= 3; u++) {
 				for (int y = 0; y <= 6; y++) {

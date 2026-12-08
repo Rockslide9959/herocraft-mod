@@ -1,0 +1,40 @@
+// v0.18.2 Martian cities: lang entries, merged key by key (existing keys are updated in place), and the two advancements.
+// node scratchpad/v0182/mars_city_lang.js
+'use strict';
+const fs = require('fs'), path = require('path');
+const R = path.join(__dirname, '..', '..', 'src/main/resources'), A = path.join(R, 'assets/projecthero');
+function merge(file, add) {
+  let s = fs.readFileSync(file, 'utf8'); const eol = s.includes('\r\n') ? '\r\n' : '\n', cur = JSON.parse(s), fresh = [];
+  for (const [k, v] of Object.entries(add)) {
+    if (!(k in cur)) fresh.push([k, v]);
+    else if (cur[k] !== v) s = s.replace(JSON.stringify(k) + ': ' + JSON.stringify(cur[k]), () => JSON.stringify(k) + ': ' + JSON.stringify(v));
+  }
+  if (fresh.length) s = s.replace(/\s*\}\s*$/, () => ',' + eol + fresh.map(([k, v]) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',' + eol) + eol + '}' + eol);
+  JSON.parse(s); fs.writeFileSync(file, s); console.log(path.basename(file), 'new keys:', fresh.length);
+}
+const L = {}, all = (pre, o) => { for (const k in o) L[pre + k] = o[k]; }, lines = (k, ...v) => v.forEach((t, i) => { L['message.projecthero.martian.' + k + '.' + i] = t; });
+all('block.projecthero.', { ares_bricks: 'Ares Bricks', ares_brick_slab: 'Ares Brick Slab', ares_brick_stairs: 'Ares Brick Stairs', ares_brick_wall: 'Ares Brick Wall', ares_paving: 'Ares Paving', ares_paving_slab: 'Ares Paving Slab', ares_paving_stairs: 'Ares Paving Stairs', ares_pillar: 'Ares Pillar', ares_glyphs: 'Ares Glyphs', ember_window: 'Ember Window', martian_lantern: 'Martian Lantern', heart_crystal: 'Heart Crystal', mural_champion: 'Champion Mural', mural_beast: 'Beast Mural', mural_chains: 'Chains Mural', ares_cloth: 'Ares Cloth', ares_banner: 'Ares Banner', red_soil: 'Red Soil', bloodroot: 'Bloodroot', scarlet_fern: 'Scarlet Fern', war_drum: 'War Drum', martian_mat: 'Martian Sleeping Mat', martian_seal: 'Martian Seal' });
+all('item.projecthero.', { bloodroot: 'Bloodroot', dust_bread: 'Dust Bread', fire_skewer: 'Fire Skewer', bloodroot_stew: 'Bloodroot Stew' });
+all('entity.projecthero.martian', { '': 'Martian', '.smith': 'Martian Smith', '.farmer': 'Martian Farmer', '.cook': 'Martian Cook', '.jeweller': 'Martian Jeweller', '.outfitter': 'Martian Outfitter', '.weaver': 'Martian Weaver', '.apothecary': 'Martian Apothecary', '.guard': 'City Guard', '.gatekeeper': 'Gatekeeper', '.herald': 'Herald of the Games', '.fighter': 'Gladiator', '.scholar': 'Martian Scholar', '.folk': 'Martian', '.child': 'Martian Child' });
+['Pyrrhia', 'Tharsis Deep', 'Enyalios', 'Korrath', 'Old Hellas', 'Arsia Below', 'Phobetor', 'Deimokrates', 'Red Sparta', 'Olympion', 'Valkarre', 'Ismenia'].forEach((n, i) => { L['name.projecthero.martian_city.' + i] = n; });
+all('title.projecthero.martian_city.', { bowl: 'City of the Great Arena', rift: 'City of the Fire River', spire: 'City of the Spire' });
+all('message.projecthero.martian.', {
+  warning: 'Carved over the stair: "Only champions come back up."', stranger: 'A horn sounds across the city. "Stranger! Seize the stranger!"', thrown_out: 'The guards drag you up the well and throw you out on the sand.',
+  beaten: 'The guards beat you down, carry you up the well and leave you on the sand.', lifted: 'The Gatekeeper takes you back up to the surface.', now_wanted: 'You attacked a Martian. The guards are after you! Leave, or pay a guard or a Gatekeeper.',
+  fine: 'Your fine is %s Ares Crystals. Bring them, or run.', fine_paid: 'You paid %s Ares Crystals. The guards let you be.', gatekeeper: 'Back up to the surface? Right-click me again.', herald: 'Back into the arena, champion? Right-click me again.' });
+lines('no_stranger', 'You should not be here!', 'Guards! Over here!', 'How did you get past the Seal?');
+lines('wanted', 'I don\'t serve criminals. Pay the guards first.', 'Stay away from me!');
+lines('child', 'Are you a real champion?', 'I\'m going to fight in the arena when I\'m big!', 'Show me your muscles!', 'Is the sky really that high?');
+lines('guard', 'Champion. The streets are yours.', 'Nothing gets past the Seal. Almost nothing.', 'I fought once. Lasted two rounds. They still buy me drinks.', 'Keep your weapon down in the streets and we\'ll get along.');
+lines('fighter', 'Your fights are still talked about in the barracks.', 'Feet first, then the blade. Always the feet.', 'I win my freedom this season. You\'ll see.', 'They gave me the beast on my first day. I kept a tooth.');
+lines('scholar', 'We went below when the rivers died. The games kept us one people.', 'Every champion\'s name is cut into the Hall. Yours too, now.', 'The great worms dug the first tunnels. We only moved in.', 'The Heart has burned since before there were words for it.', 'Ares was a fighter, not a god. The first one to win.');
+lines('folk', 'The champion! Here, in our street!', 'I had ten crystals on you.', 'Did you see the last fight? My voice is still gone.', 'Try the skewers by the market. Hot enough to fight back.', 'The drums mean someone is being matched.', 'My brother sweeps the arena. He finds teeth.', 'The bloodroot is sweet this year.', 'They say it snows up there. Is that true?', 'A good statue takes three years. You\'ll have to wait.', 'Mind the guards. They have no sense of humour.');
+all('advancement.projecthero.', { 'martian_city.title': 'Life on Mars', 'martian_city.description': 'See a Martian city with your own eyes', 'martian_trade.title': 'Friend of Ares', 'martian_trade.description': 'Trade with a Martian' });
+all('projecthero.guide.space.', {
+  martian_city: 'Martian Cities',
+  'martian_city.body': 'Far below the sand, under Y -64, lie the cities of the Martians: caverns nearly 500 blocks across, full of streets, towers, farms, markets and arenas. There are three kinds: a bowl of terraces round a great arena, a city cut in two by a river of lava, and a lake with a tower that reaches the roof. There is one about every 1400 blocks in every direction, and /locate structure projecthero:martian_city points to the nearest. On the surface look for a round, domed tomb with a black door. Touch a Martian Seal and the whole door sinks into the floor; it opens from both sides. A stair winds down a deep well, past old tunnels and vaults, to a hall and the Great Seal. You can breathe in the hall, the lower well and the city. Read what is carved on the way: the Martians do not like strangers. On ground explored before v0.18.2 the cities are there too, but not the wells, so you have to dig.',
+  martians: 'The Martians',
+  'martians.body': 'A proud people who live for their games. They only deal with those who have earned their respect. If you have, right-click one to talk or trade. They take Ares Crystals, and each trader also buys something from Earth. Smith: Martian Iron, Crimsonite, Netherite Scrap. Farmer: Bloodroot, Red Soil, ferns. Cook: Dust Bread, Fire Skewers (Strength) and Bloodroot Stew (Regeneration). Jeweller: buys gold, emeralds and diamonds for Ares Crystals, sells crystals and Bottles o\' Enchanting. Outfitter: Oxygen Tanks, refills and every Mars Rover part. Weaver: cloth, banners, lanterns, mats and drums. Apothecary: strong potions and Golden Apples. Stock refills after 10 minutes. A Gatekeeper by each gate takes you back up. Hit a Martian and you are wanted: nobody trades with you and the guards attack. They never kill you, they throw you out. It wears off in 1 to 10 minutes, or pay a guard or a Gatekeeper 1 Ares Crystal for every minute left.',
+});
+merge(path.join(A, 'lang/en_us.json'), L);
+for (const [id, icon, frame] of [['martian_city', 'heart_crystal', 'goal'], ['martian_trade', 'ares_crystal', 'task']]) fs.writeFileSync(path.join(R, 'data/projecthero/advancement', id + '.json'), JSON.stringify({ parent: 'minecraft:adventure/root', display: { icon: { id: 'projecthero:' + icon }, title: { translate: `advancement.projecthero.${id}.title` }, description: { translate: `advancement.projecthero.${id}.description` }, frame, show_toast: true, announce_to_chat: true, hidden: true }, criteria: { code_trigger: { trigger: 'minecraft:impossible' } }, requirements: [['code_trigger']] }, null, 2) + '\n');

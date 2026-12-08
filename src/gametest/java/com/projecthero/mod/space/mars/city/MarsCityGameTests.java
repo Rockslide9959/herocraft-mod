@@ -1,0 +1,204 @@
+package com.projecthero.mod.space.mars.city;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.mars.city.CityFolk.Job;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** v0.18.2: the Martian cities: you can walk in from the surface and everywhere, the forbidden zones are exact, the trades. */
+public class MarsCityGameTests implements FabricGameTest {
+	private static final byte WALL = 0, OPEN = 1, LOW = 2, WET = 3;
+
+	/** What the generator draws, as something to walk through (anything it leaves alone counts as rock). */
+	private static final class Walk {
+		final CityPlan p;
+		final Map<Long, byte[]> chunks = new HashMap<>();
+		final Map<BlockState, Byte> kinds = new IdentityHashMap<>();
+		final Map<Long, java.util.BitSet> seen = new HashMap<>();
+
+		Walk(CityPlan p) {
+			this.p = p;
+		}
+
+		static long key(int x, int z) {
+			return (long) (x >> 4) << 32 | (z >> 4) & 0xFFFFFFFFL;
+		}
+
+		static int cell(int x, int y, int z) {
+			return (y - Canvas.LOW) << 8 | (z & 15) << 4 | x & 15;
+		}
+
+		byte at(int x, int y, int z) {
+			if (y < Canvas.LOW || y >= Canvas.HIGH) {
+				return WALL;
+			}
+			return chunks.computeIfAbsent(key(x, z), k -> {
+				byte[] b = new byte[(Canvas.HIGH - Canvas.LOW) << 8];
+				Canvas c = CityPainter.paint(p, x >> 4, z >> 4);
+				for (int i = 0; c != null && i < b.length; i++) {
+					b[i] = c.b[i] == null ? WALL : kinds.computeIfAbsent(c.b[i], Walk::kind);
+				}
+				return b;
+			})[cell(x, y, z)];
+		}
+
+		static byte kind(BlockState s) {
+			if (s.is(MarsCityBlocks.MARTIAN_SEAL)) {
+				return OPEN;
+			}
+			if (!s.getFluidState().isEmpty()) {
+				return s.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? WET : WALL;
+			}
+			var shape = s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+			return shape.isEmpty() ? OPEN : shape.max(Direction.Axis.Y) <= 0.6 ? LOW : WALL;
+		}
+
+		boolean stand(int x, int y, int z) {
+			byte f = at(x, y, z), h = at(x, y + 1, z);
+			return f != WALL && (h == OPEN || h == WET) && (f != OPEN || at(x, y - 1, z) == WALL || at(x, y - 1, z) == WET);
+		}
+
+		boolean been(BlockPos q) {
+			java.util.BitSet s = seen.get(key(q.getX(), q.getZ()));
+			return s != null && (s.get(cell(q.getX(), q.getY(), q.getZ())) || s.get(cell(q.getX(), q.getY() - 1, q.getZ())) || s.get(cell(q.getX(), q.getY() + 1, q.getZ())));
+		}
+
+		/** Steps and jumps up one block, drops of three at most: what anyone can do without hurting themselves. */
+		void from(int x, int y, int z) {
+			ArrayDeque<int[]> q = new ArrayDeque<>();
+			q.add(new int[] { x, y, z });
+			while (!q.isEmpty()) {
+				int[] c = q.poll();
+				for (Direction d : Direction.Plane.HORIZONTAL) {
+					int nx = c[0] + d.getStepX(), nz = c[2] + d.getStepZ();
+					for (int ny = c[1] + 1; ny >= c[1] - 3; ny--) {
+						if (stand(nx, ny, nz)) {
+							if (ny <= c[1] || at(c[0], c[1] + 2, c[2]) == OPEN) {
+								java.util.BitSet s = seen.computeIfAbsent(key(nx, nz), k -> new java.util.BitSet());
+								int i = cell(nx, ny, nz);
+								if (!s.get(i)) {
+									s.set(i);
+									q.add(new int[] { nx, ny, nz });
+								}
+							}
+							break;
+						}
+						if (ny <= c[1] && at(nx, ny, nz) == WALL) {
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static CityPlan plan(CityPlan.Style style, long seed) {
+		return new CityPlan(new PlanetTerrain(PlanetTerrain.Planet.MARS, 4242L + seed), 0, 0, style, 991 * seed + style.ordinal());
+	}
+
+	private static void walk(GameTestHelper h, CityPlan.Style style) {
+		for (long seed = 1; seed <= 2; seed++) {
+			CityPlan p = plan(style, seed);
+			String what = style + " " + seed;
+			Walk w = new Walk(p);
+			CityPlan.Way in = p.ways.get(0);
+			h.assertTrue(in.open(), what + " has its grand way down");
+			w.from(in.x() + CityPlan.turnX(0, 19, in.turn()), in.surface() + 1, in.z() + CityPlan.turnZ(0, 19, in.turn()));
+			for (CityPlan.Way o : p.ways) {
+				int back = 30;
+				h.assertTrue(w.been(new BlockPos(o.x() - CityPlan.turnX(0, back, o.turn()), p.gateY + 1, o.z() - CityPlan.turnZ(0, back, o.turn()))), what + ": you can walk from the surface to the hall of " + o);
+				h.assertTrue(!o.open() || w.been(new BlockPos(o.x() + CityPlan.turnX(0, 19, o.turn()), o.surface() + 1, o.z() + CityPlan.turnZ(0, 19, o.turn()))), what + ": and out again by " + o);
+			}
+			long streets = p.walks.stream().filter(w::been).count();
+			h.assertTrue(streets > p.walks.size() * 0.93, what + ": streets you can reach " + streets + " of " + p.walks.size());
+			for (Job j : Job.values()) {
+				h.assertTrue(p.people.stream().anyMatch(r -> r.job() == j), what + " has a " + j);
+				long near = p.people.stream().filter(r -> r.job() == j && near(w, r.main().pos())).count();
+				h.assertTrue(near > 0, what + ": you can walk up to a " + j);
+			}
+		}
+		h.succeed();
+	}
+
+	private static boolean near(Walk w, BlockPos at) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 1, 2))) {
+			if (w.been(q)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsBowlCityIsWalkable(GameTestHelper h) {
+		walk(h, CityPlan.Style.BOWL);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsRiftCityIsWalkable(GameTestHelper h) {
+		walk(h, CityPlan.Style.RIFT);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsSpireCityIsWalkable(GameTestHelper h) {
+		walk(h, CityPlan.Style.SPIRE);
+	}
+
+	/** Every open spot of the cavern is forbidden; nothing near the surface is. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsCityZonesAreExact(GameTestHelper h) {
+		for (CityPlan.Style style : CityPlan.Style.values()) {
+			CityPlan p = plan(style, 5), again = plan(style, 5);
+			h.assertTrue(java.util.Arrays.equals(p.ground, again.ground) && p.people.equals(again.people) && p.ways.equals(again.ways), style + ": the same seed makes the same city");
+			for (int cx = -18; cx < 18; cx += 3) {
+				for (int cz = -18; cz < 18; cz += 3) {
+					Canvas c = CityPainter.paint(p, cx, cz);
+					for (int y = MarsDeep.BOTTOM; c != null && y < MarsDeep.TOP; y += 3) {
+						for (int i = 0; i < 256; i += 5) {
+							BlockState s = c.b[(y - Canvas.LOW) << 8 | i];
+							int x = c.x0 + (i & 15), z = c.z0 + (i >> 4), yy = y;
+							if (s != null && s.isAir() && !p.cavern(x, y, z, 3)) {
+								// homes cut into the cliff and the ways in are covered by the rim, the passages or the warning
+								h.assertTrue(p.cavern(x, y, z, 14) || p.secret.stream().anyMatch(b -> b.has(x, yy, z)) || p.approach.stream().anyMatch(b -> b.has(x, yy, z)),
+										style + ": open but in no zone " + x + " " + y + " " + z);
+							}
+						}
+					}
+				}
+			}
+			h.assertTrue(p.cavern(0, -150, 0, 3) && !p.cavern(0, CityPlan.ROOF + 12, 0, 3), style + ": the cavern ends at its roof");
+			for (CityPlan.Box b : p.secret) {
+				h.assertTrue(b.by() <= CityWays.UNDER + 9, style + ": nothing forbidden near the surface " + b);
+				h.assertTrue(Math.max(Math.max(Math.abs(b.ax()), Math.abs(b.bx())), Math.max(Math.abs(b.az()), Math.abs(b.bz()))) < MarsCities.REACH, style + ": inside its reach " + b);
+			}
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void martianTrades(GameTestHelper h) {
+		for (Job j : Job.values()) {
+			h.assertTrue(MartianTrades.offers(j).size() >= 4 == j.trades(), j + "'s list");
+			for (MerchantOffer o : MartianTrades.offers(j)) {
+				h.assertFalse(o.getResult().isEmpty(), j + " sells something real");
+				h.assertTrue(o.getBaseCostA().is(SpaceItems.ARES_CRYSTAL) != o.getResult().is(SpaceItems.ARES_CRYSTAL), j + ": crystals on one side");
+			}
+		}
+		h.assertTrue(MartianTrades.discount(10, 1) == 0 && MartianTrades.discount(10, 3) == 2 && MartianTrades.discount(10, 50) == 3 && MartianTrades.discount(1, 50) == 0, "the champion's discount");
+		h.succeed();
+	}
+}

@@ -1,0 +1,28 @@
+# Martian cities (v0.18.2)
+
+Package `space/mars/city`, client `client/space/mars/city`. Players read about them in the Guidebook's Space chapter.
+
+## Where
+- Mars is 576 high: Y -256 to 320. The planet's terrain and caves stay above Y -64 (`MarsDeep.TOP`); below it is rock with the cities in it.
+- One city per 1400 x 1400 cell, its centre moved up to 300 each way (`MarsCities.centre`). Neighbouring cells never share a style.
+- Everything is pure maths of the terrain seed. `MarsCities.plan` makes a `CityPlan` once (about 0.15 to 0.3 s) and keeps the last 16; each chunk then draws its own piece (`CityPainter`, under 1 ms on average).
+- Chunks saved before v0.18.2 get their deep when first loaded (`MarsDeep.upgrade`), but not the wells and tunnels above Y -64.
+
+## A city
+- Cavern about 470 across, roof near Y -76, floor near Y -226. Three cliff tiers with ledge streets round it.
+- Styles: `BOWL` (terraces to a great arena), `RIFT` (lava river, bridges), `SPIRE` (lake and tower).
+- `CityLayout` places landmarks (`CityLandmarks`, `CityStatues`), farms, cliff homes, houses (`CityHomes`), lamps, the roof's towers and the people.
+- Ways in (`CityWays`): tomb on the surface, well, hall, Great Seal; the Underway tunnels and vaults at Y -45. Three gates, two in a `RIFT` city.
+
+## Zones
+- Forbidden: the cavern and 3 blocks of its rock, the gate passage behind the Seal, the Underway and its vaults. Nothing above Y -36.
+- Warning: the wells and the halls.
+- Until the Trials take trespassers, guards throw strangers out after 12 s. `CityLife.throwOutStrangers = false` turns that off.
+
+## People
+- `MartianEntity` is never saved. `CityLife` brings out up to 80 residents within 72 blocks of a player and puts them away past 100.
+- Free players (`MarsFreedom`) and creative players are welcome. Trades: `MartianTrades`, Ares Crystals, 10 min restock, 10% off per extra win up to 30%.
+- Hitting a Martian: wanted for 1 min, a killing adds 4, at most 10. Guards never kill; the loser wakes on the surface.
+
+## Assets
+`scratchpad/v0182/mars_city_assets.js`, `mars_city_skins.js`, `mars_city_lang.js`. Headless preview: `scratchpad/MarsCityPreviewHarness.v0182.java.txt` (a gametest; set `CITY_OUT`).
