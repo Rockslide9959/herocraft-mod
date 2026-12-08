@@ -83,6 +83,8 @@ public abstract class PlayerRendererHandMixin {
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm);
 		com.projecthero.mod.client.space.suit.SpaceSuitRenderer.renderHand(pose, buffers, light, player, arm,
 				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
+		com.projecthero.mod.client.space.mars.fighters.GladiatorArmorRenderer.renderHand(pose, buffers, light, player, arm,
+				arm == ((PlayerRenderer) (Object) this).getModel().rightArm); // v0.18.2
 		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
 		if (!(chest.getItem() instanceof SuperheroArmorItem piece)) {
 			return;
