@@ -75,7 +75,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SaiyanApe implements SaiyanApeBridge.Impl {
 	/** The user approves the model before it goes into the game: until then the moon does nothing. */
-	public static final boolean ENABLED = false;
+	public static final boolean ENABLED = true;
 
 	public static final int MOVE_NONE = 0;
 	public static final int MOVE_STOMP_RIGHT = 1;

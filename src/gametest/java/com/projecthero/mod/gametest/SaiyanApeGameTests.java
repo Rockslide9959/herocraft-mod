@@ -3,7 +3,11 @@ package com.projecthero.mod.gametest;
 import java.util.function.Consumer;
 
 import com.projecthero.mod.beamclash.BeamClash;
+import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanApeBridge;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
 import com.projecthero.mod.saiyan.ape.ApeConfig;
 import com.projecthero.mod.saiyan.ape.SaiyanApe;
 
@@ -197,6 +201,31 @@ public class SaiyanApeGameTests implements FabricGameTest {
 				SaiyanApe.onTailCut = before;
 			}
 		}, 2, p -> {
+		});
+	}
+
+	/** With the form rules on top: the axe takes the tail for real, and only the Golden ape can power down. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
+	public void theFormRulesFollowTheApe(GameTestHelper helper) {
+		Zombie z = zombie(helper);
+		ServerPlayer p = mock(helper);
+		helper.assertTrue(Saiyan.grant(p) && SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the moon's change");
+		helper.assertTrue(APE.isApe(p) && Saiyan.form(p) == SaiyanForm.GREAT_APE && !SaiyanForms.powerDown(p), "a Great Ape can't power down");
+		helper.runAfterDelay(GROWN, () -> {
+			p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
+			p.setHealth(200f);
+			slash(p, z, Items.IRON_AXE, 30f);
+			helper.assertTrue(!APE.isApe(p) && Saiyan.form(p) == SaiyanForm.BASE && !Saiyan.hasTail(p), "no tail, no ape");
+			helper.assertTrue(Saiyan.cooldownRemaining(p, SaiyanMoon.APE) > 0, "and the moon waits");
+		});
+		helper.runAfterDelay(GROWN + ApeConfig.SHRINK_TICKS + 4, () -> {
+			SaiyanMoon.setTail(p, true);
+			Saiyan.setKi(p, 200f);
+			helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GOLDEN_GREAT_APE) && SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE
+					&& !APE.isApe(p), "a Golden one can");
+			APE.exit(p, true);
+			p.discard();
+			helper.succeed();
 		});
 	}
 

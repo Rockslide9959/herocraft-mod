@@ -12709,6 +12709,8 @@
   "projecthero.guide.saiyan.ssb_kaioken.body": "Once you have used Kaioken III, tap H in Blue. Cooldowns are 40% shorter and you are 30% faster, but nothing can heal you and you take 20% more damage. 15 Ki, then 4 Ki and 1.5 health a second.",
   "projecthero.guide.saiyan.moon": "The full moon",
   "projecthero.guide.saiyan.moon.body": "Look at a full moon for 3 seconds at night and a Saiyan with a tail becomes a Great Ape (50%) for a minute, once every 5 minutes. Shift+H while looking resists it, and it can't be ended early. From Full Power Super Saiyan, with 60 Ki, it is the Golden Great Ape (65%) for 45 seconds instead, once every 10 minutes. A sword or axe hit of 10 or more cuts off an ape's tail. It grows back after a day.",
+  "projecthero.guide.saiyan.ape": "As a Great Ape",
+  "projecthero.guide.saiyan.ape.body": "Six blocks tall, +10 armour, and nothing knocks you back. R (or left click a creature): Stomp, pressed again to chain three. C: Ground Pound, 9 blocks around you (10 Ki). Shift+G: hold and release the Mouth Blast (30 Ki). X: Leap (5 Ki). V: Chest Beat slows and weakens everyone within 12 blocks. A Golden Great Ape's Mouth Blast explodes, and Shift+H ends that form early. No flying, items, doors or riding, and you need open space to change.",
   "projecthero.guide.saiyan.ssj4": "Super Saiyan 4 (65%)",
   "projecthero.guide.saiyan.ssj4.body": "Last the full 45 seconds as a Golden Great Ape. It needs your tail. A wider, longer, red 10x Kamehameha, a clawing Saiyan Rush, +8 armour, and 1 health every 2 seconds while an enemy is within 4 blocks. 50 Ki, then 2.5 a second.",
   "item.projecthero.divine_ki_core": "Divine Ki Core",

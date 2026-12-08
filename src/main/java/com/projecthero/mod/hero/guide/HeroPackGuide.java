@@ -2241,13 +2241,9 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.saiyan.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
-			// v0.18.2: the core, every form, then every key (the moon and Super Saiyan 4 once the Great Ape is in the game)
-			boolean ape = com.projecthero.mod.saiyan.SaiyanApeBridge.enabled();
+			// v0.18.2: the core, every form, then every key
 			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
-					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ssj4"}) {
-				if (!ape && (section.equals("moon") || section.equals("ssj4"))) {
-					continue;
-				}
+					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
 				blank(lines);

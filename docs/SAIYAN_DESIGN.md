@@ -137,7 +137,7 @@ Footage: `docs/screenshots/v0174/saiyan/`.
 ## v0.18.2: Great Ape and Golden Great Ape (`saiyan/ape`, `client/saiyan/ape`)
 
 The form rules decide when he changes and for how long; `SaiyanApe` (through `SaiyanApeBridge`) is the body and the moves.
-`SaiyanApe.ENABLED` switches the moon on. He stays the player at 3x (1.8 x 5.4 hitbox, about 6 blocks drawn), like the Hulk.
+Switched on 2026-12-08, once the user had approved the models (`SaiyanApe.ENABLED`). He stays the player at 3x (1.8 x 5.4 hitbox, about 6 blocks drawn), like the Hulk.
 
 - **Change** (72 ticks, rooted, unhurt): four heartbeats with red eyes, three surges of growth, a roar. No room for the full body
   within 1.25 blocks refuses it; a roof built over him stops the growth until it is gone. **Shrinking back** takes 26 ticks.
