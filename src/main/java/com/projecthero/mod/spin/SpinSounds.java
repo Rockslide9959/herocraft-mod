@@ -11,7 +11,7 @@ import net.minecraft.sounds.SoundEvent;
  * v0.17.3 the Spin (the Spin): every sound the power plays. CONTRACT shared by the two build agents: the ART agent supplies
  * the OGGs ({@code assets/projecthero/sounds/spin/}) and the {@code sounds.json} entries + subtitles, cut from the user's clip
  * {@code docs/reference/spin/spin_sfx_source.mp4}; the POWER agent plays them. Keep the ids; add more only if needed.
- * {@code *_LOOP} events are seamless loops.
+ * {@code *_LOOP} events are seamless loops. v0.18.2: the files are the clip alone, vanilla sounds play the impacts with them.
  */
 public final class SpinSounds {
 	/** R / Shift+R: a ball leaves the hand. */

@@ -6,7 +6,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 
-/** v0.18.2: the Moon villages' sounds, synthesised by {@code scratchpad/v0182/moon_village_sounds.js}. */
+/** v0.18.2: the Moon villages' sounds: vanilla ones, named in sounds.json ({@code docs/SOUND_CLEANUP_V0182.md}). */
 public final class MoonVillageSounds {
 	public static final SoundEvent FOLK_AMBIENT = register("moonfolk_ambient");
 	public static final SoundEvent FOLK_YES = register("moonfolk_yes");

@@ -409,7 +409,8 @@
       "com.projecthero.mod.gametest.OmnitrixFunctionModeGameTests",
       "com.projecthero.mod.gametest.TargetDummyGameTests",
       "com.projecthero.mod.gametest.PowerArmourGameTests",
-      "com.projecthero.mod.gametest.SquadKnockdownGameTests"
+      "com.projecthero.mod.gametest.SquadKnockdownGameTests",
+      "com.projecthero.mod.gametest.SoundFilesGameTests"
     ]
   },
   "mixins": ["projecthero-gametest.mixins.json"],

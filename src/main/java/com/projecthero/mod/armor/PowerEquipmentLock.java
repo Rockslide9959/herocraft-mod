@@ -52,4 +52,14 @@ public final class PowerEquipmentLock {
 		stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
 		stack.set(DataComponents.HIDE_ADDITIONAL_TOOLTIP, net.minecraft.util.Unit.INSTANCE);
 	}
+
+	/**
+	 * v0.18.2, the horse armour Slow Dancer and Valkyrie come with: {@link #bind} plus Curse of Vanishing, so it can't be taken off and
+	 * never drops. Whistling for a new horse is no supply of free armour.
+	 */
+	public static ItemStack lockHorseArmour(ServerPlayer player, ItemStack armour) {
+		bind(player, armour);
+		armour.enchant(player.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.VANISHING_CURSE), 1);
+		return armour;
+	}
 }

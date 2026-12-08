@@ -13,7 +13,10 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 
 /**
- * v0.17.3: the healing factor's own sounds (synthesised for the mod by {@code scratchpad/synth_wolverine_heal.js}; no
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.3: the healing factor's own sounds (synthesised for the mod by {@code scratchpad/synth_wolverine_heal.js}; no
  * film audio). Played at the player through {@code level.playSound(null, ...)}, so he and everyone nearby hear them.
  * <ul>
  * <li><b>Crackle</b> ({@link WolverineSounds#HEAL_CRACKLE}): flesh knitting -- while the healing factor is actually

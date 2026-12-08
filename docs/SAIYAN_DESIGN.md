@@ -1,5 +1,7 @@
 # Saiyan design (v0.18.2)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 Numbers: `SaiyanConfig` (body, Ki, unlocks), `SaiyanForm` (each form), `kit/SaiyanKitConfig` and `kit/SaiyanSpiritBomb` (moves).
 Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks), `SaiyanMoon` (tail, full moon), `SaiyanKit` +
 `SaiyanKitMelee` / `SaiyanKitKi` (moves), `SaiyanAbilityManager` (keys), `SaiyanDamage` (hits taken).

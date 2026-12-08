@@ -1,5 +1,7 @@
 # Punisher — Project Hero reference
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 > **v0.17.7 Street-tier balance pass:** damage / toughness numbers below are superseded where they differ -- see docs/POWER_TIERS_REFERENCE.md.
 
 Hero-Tier power, peer of Thor / Tony Stark / Spider-Man / Max Steel. The Punisher is **not**

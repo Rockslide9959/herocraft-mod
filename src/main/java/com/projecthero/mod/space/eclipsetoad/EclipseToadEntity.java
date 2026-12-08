@@ -98,7 +98,7 @@ public class EclipseToadEntity extends Monster implements GeoEntity, BigHitboxes
 	public static final double ROAM = 28;
 	public static final String HOLLOW_TAG = "projecthero_toad_hollow";
 	private static final ParticleOptions EMBER = new DustParticleOptions(new Vector3f(1f, 0.62f, 0.16f), 2.4f);
-	private static final int MUSIC_TICKS = 1440;
+	private static final int MUSIC_TICKS = 3540; // "Creator" runs 176.4 s
 	/** Ticks the controller blends into a clip before it plays: every act counts from minus this, so its moments match the clip's. */
 	static final int BLEND = 4;
 

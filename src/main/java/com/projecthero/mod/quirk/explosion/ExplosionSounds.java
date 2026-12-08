@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.17.1 (Quirks revamp): Bakugo's own sounds ({@code quirk_explosion_*} in {@code sounds.json}), synthesised by
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1 (Quirks revamp): Bakugo's own sounds ({@code quirk_explosion_*} in {@code sounds.json}), synthesised by
  * {@code scratchpad/synth_quirk_explosion_hellflame_sounds.js} -- no more {@code GENERIC_EXPLODE}. Kept in the kit's own
  * package (the framework's {@code QuirkSounds} pattern: a constant, a {@code sounds.json} entry, a subtitle).
  */

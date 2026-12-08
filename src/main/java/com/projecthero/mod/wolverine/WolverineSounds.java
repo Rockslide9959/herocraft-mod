@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.16.1: Wolverine's own sounds. The Sniff (N): quick nasal inhales, synthesised for the mod
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.16.1: Wolverine's own sounds. The Sniff (N): quick nasal inhales, synthesised for the mod
  * ({@code scratchpad/synth_wolverine_sniff.js} writes {@code assets/projecthero/sounds/wolverine/sniff1..3.ogg}),
  * replacing the borrowed Sniffer mob noises.
  */

@@ -169,4 +169,6 @@ archaeology (1 in 20). Balls found earlier still work, for anyone.
 - **Prize:** the balls are bound to the winner. A Spin user gets none.
 - **Quest horse (`QuestHorses`):** the horse of the first win answers Shift+X in Valkyrie's place. One exists at a time; sent away or dead it
   is kept as a snapshot and comes back with its gear. Without a quest horse Shift+X is still Valkyrie.
+- **Valkyrie's armour (v0.18.2, user: "lock it"):** can't be taken off and never drops, so it can't be farmed (`PowerEquipmentLock.lockHorseArmour`,
+  shared with Slow Dancer). An older Valkyrie's plain diamond armour is locked on the next call; other armour and the quest horse's stay free.
 - **Admin:** `/projecthero power tune spin quest set <0-7> | complete | reset`.

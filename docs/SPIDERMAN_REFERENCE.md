@@ -1,5 +1,7 @@
 # Spider-Man — Project Hero reference
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 Added in **v0.6.3**. Package root `com.projecthero.mod.spider`, client half in
 `com.projecthero.mod.client.spider`.
 

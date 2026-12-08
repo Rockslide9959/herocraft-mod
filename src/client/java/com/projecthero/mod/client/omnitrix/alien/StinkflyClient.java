@@ -95,6 +95,7 @@ public final class StinkflyClient implements AlienClientKit {
 	/** v0.17.2 (user: "Give his powers actual models and vfx instead of just glowing orbs"): from {@code OmnitrixClient}. */
 	public static void init() {
 		StinkflyGooFx.init();
+		StinkflyWingSound.init();
 	}
 
 	@Override

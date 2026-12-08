@@ -1,5 +1,7 @@
 # Green Lantern Hero-Tier power (v0.11.7)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 A bonded Power Ring, Ring Charge (0-10,000), controlled flight, hard-light constructs, ranged
 combat and shielding. Package: `com.projecthero.mod.greenlantern` (+ `.data`, `.item`, `.block`,
 `.construct`, `.worldgen`). Modelled on Max Steel's file layout (the most structurally complete

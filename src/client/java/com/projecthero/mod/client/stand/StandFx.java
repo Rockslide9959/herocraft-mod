@@ -171,7 +171,7 @@ public final class StandFx {
 
 	/**
 	 * Energy popping out of a body: chunky shards that start on its surface, shoot straight outward with a streak behind them, slow,
-	 * drop a little and shrink away. Your own in first person is only a few faint shards, well clear of your eyes.
+	 * drop a little and shrink away. Your own in first person flies further out, never starts on your eyes and leaves the middle of the view clear.
 	 */
 	private static void pop(VertexConsumer vc, Matrix4f m, Fx f, float t, Vec3 cam, Vec3 left, Vec3 up, boolean own) {
 		int main = (int) f.dir.x, second = (int) f.dir.z;
@@ -186,15 +186,16 @@ public final class StandFx {
 		if (!own && age < 4f && mid.distanceToSqr(cam) > 1.6 * 1.6) {
 			glow(vc, m, mid, left, up, f.size * (0.7f + 0.15f * age), second, main, (1f - age / 4f) * (out ? 0.6f : 0.35f));
 		}
-		int count = out ? 30 : 14;
+		int count = out ? 36 : 16;
 		for (int i = 0; i < count; i++) {
-			float r1 = Mth.frac(i * 0.618f + f.spin), r2 = Mth.frac(i * 0.755f + f.spin * 3f), r3 = Mth.frac(i * 0.569f + f.spin * 7f);
+			// three steps unrelated to each other and to the golden angle below, or the shards bunch up on one side
+			float r1 = Mth.frac(i * 0.4142f + f.spin), r2 = Mth.frac(i * 0.7321f + f.spin * 3f), r3 = Mth.frac(i * 0.2361f + f.spin * 7f);
 			float ang = lying ? Mth.PI * (0.05f + 0.9f * r2) : i * 2.39996f + f.spin; // off a lying body: up and to the sides, not into the ground
 			double h = -0.75 + 1.5 * r1; // up the body from its middle
 			Vec3 radial = u.scale(Mth.cos(ang)).add(v.scale(Mth.sin(ang)));
 			Vec3 from = mid.add(along.scale(h)).add(radial.scale(0.26));
 			Vec3 way = radial.add(along.scale(h * 0.55)).add(0, 0.15, 0).normalize();
-			float reach = f.size * (0.8f + 0.9f * r3);
+			float reach = f.size * (0.8f + 0.9f * r3) * (own ? 1.8f : 1f);
 			float gone = t * (1.0f + 0.35f * r2); // some burn out sooner
 			if (gone >= 1f) {
 				continue;
@@ -202,12 +203,14 @@ public final class StandFx {
 			Vec3 head = flown(from, way, reach, t), tail = flown(from, way, reach, Math.max(0f, t - 0.16f));
 			float a = 1f - gone * gone * gone;
 			if (own) {
-				a *= 0.6f * Mth.clamp(((float) head.distanceTo(cam) - 1.1f) / 0.6f, 0f, 1f);
+				Vec3 seen = head.subtract(cam);
+				double ahead = seen.normalize().dot(left.cross(up).normalize());
+				a *= 0.85f * Mth.clamp(((float) seen.length() - 0.8f) / 0.4f, 0f, 1f) * Mth.clamp((0.985f - (float) Math.abs(ahead)) / 0.05f, 0f, 1f);
 			}
 			if (a <= 0.02f) {
 				continue;
 			}
-			float w = (own ? 0.035f : 0.045f + 0.04f * r3) * (0.6f + 0.4f * f.size) * (1f - gone * 0.75f);
+			float w = (own ? 0.04f : 0.045f + 0.04f * r3) * (0.6f + 0.4f * f.size) * (1f - gone * 0.75f);
 			int colour = i % 3 == 0 ? second : main;
 			Vec3 line = head.subtract(tail);
 			if (line.lengthSqr() > 1.0e-5) {

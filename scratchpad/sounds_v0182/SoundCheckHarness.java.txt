@@ -1,0 +1,92 @@
+package com.projecthero.mod.client;
+
+import java.util.*;
+
+import com.projecthero.mod.omnitrix.alien.stinkfly.StinkflyKit;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.sounds.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped): plays every mod sound once at the title screen, then flies as Stinkfly; closes itself. */
+public final class SoundCheckHarness {
+	private static final List<SoundEvent> Q = new ArrayList<>();
+	private static final Map<String, Integer> HEARD = new TreeMap<>();
+	private static int t = -1, w = 0, ok, silent;
+	private static SoundInstance last;
+	private static boolean made;
+
+	public static void init() {
+		Thread wd = new Thread(() -> { try { Thread.sleep(420_000L); } catch (InterruptedException e) { return; } System.out.println("[HARNESS] WATCHDOG"); Runtime.getRuntime().halt(3); });
+		wd.setDaemon(true);
+		wd.start();
+		ClientTickEvents.END_CLIENT_TICK.register(SoundCheckHarness::tick);
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.getOverlay() != null) return;
+		if (mc.level == null && !made) {
+			if (!(mc.screen instanceof TitleScreen)) { if (w++ % 20 == 0) mc.setScreen(new TitleScreen()); return; }
+			if (t < 0) {
+				mc.getSoundManager().addListener((s, e, r) -> HEARD.merge(s.getSound().getLocation() + " <- " + s.getLocation(), 1, Integer::sum));
+				BuiltInRegistries.SOUND_EVENT.entrySet().stream().filter(e -> e.getKey().location().getNamespace().startsWith("projecthero")).forEach(e -> Q.add(e.getValue()));
+				System.out.println("[HARNESS] " + Q.size() + " events");
+				t = 0;
+			}
+			int k = t++;
+			if (k % 2 == 1) {
+				if (last != null) {
+					if (mc.getSoundManager().isActive(last)) ok++; else { silent++; System.out.println("[HARNESS] NOT PLAYING " + last.getLocation()); }
+					mc.getSoundManager().stop();
+				}
+				return;
+			}
+			if (k / 2 < 5) { last = SimpleSoundInstance.forUI(Q.get(k / 2), 1f, 1f); mc.getSoundManager().play(last); return; }
+			System.out.println("[HARNESS] playing " + ok + " silent " + silent + " samples heard " + HEARD.size());
+			HEARD.keySet().stream().filter(s -> s.contains("gun_pistol_fire") || s.contains("howitzer") || s.contains("toad:roar") || s.contains("toad:music") || s.contains("spin_ball_hit")).forEach(s -> System.out.println("[HARNESS] heard " + s));
+			made = true;
+			LevelSettings ls = new LevelSettings("SND_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(ls.levelName(), ls, new WorldOptions(1L, false, false), r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			t = 0;
+			return;
+		}
+		if (mc.player == null || mc.getSingleplayerServer() == null) return;
+		t++;
+		var srv = mc.getSingleplayerServer();
+		if (t == 60) srv.execute(() -> { ServerPlayer p = srv.getPlayerList().getPlayers().get(0); System.out.println("[HARNESS] become " + com.projecthero.mod.omnitrix.Omnitrix.grant(p)); com.projecthero.mod.omnitrix.Omnitrix.select(p, StinkflyKit.ID); System.out.println(com.projecthero.mod.omnitrix.Omnitrix.transform(p)); p.getAbilities().mayfly = true; p.teleportTo(p.getX(), p.getY() + 6, p.getZ()); });
+		if (t == 300) srv.execute(() -> { ServerPlayer p = srv.getPlayerList().getPlayers().get(0); p.teleportTo(p.getX(), p.getY() + 12, p.getZ()); p.getAbilities().mayfly = true; p.getAbilities().flying = true; p.onUpdateAbilities(); });
+		if (t == 75 || t == 290 || t == 310 || t == 400 || t == 440 || t == 470) System.out.println("[HARNESS] t" + t + " flying=" + mc.player.getAbilities().flying + " flags=" + com.projecthero.mod.omnitrix.Omnitrix.state(mc.player).kitFlags + " active=" + com.projecthero.mod.omnitrix.Omnitrix.state(mc.player).active + " wings=" + wings(mc));
+		if (t == 445) srv.execute(() -> { ServerPlayer p = srv.getPlayerList().getPlayers().get(0); p.getAbilities().flying = false; p.onUpdateAbilities(); });
+		if (t == 250) { mc.getSoundManager().play(SimpleSoundInstance.forUI(com.projecthero.mod.firearm.GunSounds.PUMP, 1f, 1f)); System.out.println("[HARNESS] pump " + pump()); }
+		if (t == 260) System.out.println("[HARNESS] pump later " + pump());
+		if (t == 480) { System.out.println("[HARNESS] DONE"); mc.stop(); }
+	}
+
+	private static int pump() {
+		return HEARD.entrySet().stream().filter(e -> e.getKey().endsWith("gun_pump")).mapToInt(Map.Entry::getValue).sum();
+	}
+
+	private static int wings(Minecraft mc) {
+		return HEARD.entrySet().stream().filter(e -> e.getKey().endsWith("omnitrix_stinkfly_wings")).mapToInt(Map.Entry::getValue).sum() * 10
+				+ (wingsOn(mc) ? 1 : 0);
+	}
+
+	private static boolean wingsOn(Minecraft mc) {
+		try {
+			var f = Class.forName("com.projecthero.mod.client.omnitrix.alien.StinkflyWingSound").getDeclaredField("PLAYING");
+			f.setAccessible(true);
+			Object x = ((Map<?, ?>) f.get(null)).get(mc.player);
+			return x != null && mc.getSoundManager().isActive((SoundInstance) x);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+}

@@ -1113,6 +1113,8 @@ public class SpinGameTests implements FabricGameTest {
 		helper.assertTrue(h.isTamed() && p.getUUID().equals(h.getOwnerUUID()) && SpinValkyrie.isValkyrie(h), "Valkyrie, tamed to him: tamed "
 				+ h.isTamed() + " owner " + h.getOwnerUUID() + " tags " + h.getTags());
 		helper.assertTrue(h.isSaddled() && h.getBodyArmorItem().is(Items.DIAMOND_HORSE_ARMOR), "saddled and armoured");
+		helper.assertTrue(armourLocked(helper, p, h), "her armour can't be taken off");
+		h.setDropChance(net.minecraft.world.entity.EquipmentSlot.BODY, 2f); // (it would drop for sure)
 		helper.assertTrue(Math.abs(h.getAttributeValue(Attributes.MOVEMENT_SPEED) - SpinConfig.VALKYRIE_SPEED) < 1.0e-4, "very fast");
 		helper.assertTrue(SpinValkyrie.galloping(p), "she gallops in");
 		ticker(helper, p);
@@ -1124,8 +1126,39 @@ public class SpinGameTests implements FabricGameTest {
 		helper.runAfterDelay(SpinConfig.VALKYRIE_GALLOP_TICKS + 8, () -> {
 			helper.assertTrue(Spin.valkyrieCooldown(p) > SpinConfig.VALKYRIE_DEAD_COOLDOWN - 20, "her death starts the 60 s cooldown");
 			helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "no whistling her back yet");
+			helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, h.getBoundingBox().inflate(6),
+					i -> i.getItem().is(Items.DIAMOND_HORSE_ARMOR)).isEmpty(), "her armour never drops");
 			helper.succeed();
 		});
+	}
+
+	/** The armour slot of the horse's own screen, for a Survival player (the server mock counts as Creative). */
+	private static boolean armourLocked(GameTestHelper helper, ServerPlayer p, AbstractHorse h) {
+		var menu = new net.minecraft.world.inventory.HorseInventoryMenu(1, p.getInventory(), new net.minecraft.world.SimpleContainer(1), h, 0);
+		return !menu.getSlot(1).mayPickup(helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL));
+	}
+
+	/** v0.18.2: a Valkyrie from before the lock gets it on the next call; anything that is clearly the player's own stays free. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void oldValkyriesArmourIsLockedOnTheNextCall(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "Shift+X whistles");
+		AbstractHorse h = SpinValkyrie.find(p);
+		ItemStack named = new ItemStack(Items.DIAMOND_HORSE_ARMOR);
+		named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Mine"));
+		for (ItemStack own : new ItemStack[] { new ItemStack(Items.GOLDEN_HORSE_ARMOR), named, ItemStack.EMPTY }) {
+			h.setBodyArmorItem(own.copy());
+			Spin.clearCooldowns(p);
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && SpinValkyrie.find(p) == h, "the same horse");
+			helper.assertTrue(ItemStack.matches(own, h.getBodyArmorItem()), "left as it was: " + own);
+		}
+		h.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
+		helper.assertTrue(!armourLocked(helper, p, h), "plain armour comes off");
+		Spin.clearCooldowns(p);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && h.getBodyArmorItem().is(Items.DIAMOND_HORSE_ARMOR) && armourLocked(helper, p, h),
+				"after the next call it doesn't");
+		h.discard();
+		helper.succeed();
 	}
 
 	/** v0.17.7 Spin Heal (Shift+V): on himself, or on the player he looks at (an ally here). */

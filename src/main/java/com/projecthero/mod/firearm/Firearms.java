@@ -37,7 +37,7 @@ public final class Firearms {
 				.range(96.0)
 				.knockback(0.15)
 				.zoom(new float[] { 0.85f }, 1.0f, false)
-				.sounds(GunSounds.PISTOL_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.RACK) // v0.15.16: synthesised gun sounds
+				.sounds(GunSounds.PISTOL_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.RACK)
 				.firePitch(1.0f, 3.0f)
 				.build());
 
@@ -53,7 +53,7 @@ public final class Firearms {
 				.range(96.0)
 				.knockback(0.12)
 				.zoom(new float[] { 0.8f }, 1.0f, false)
-				.sounds(GunSounds.RIFLE_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.RACK) // v0.15.16: synthesised gun sounds
+				.sounds(GunSounds.RIFLE_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.RACK)
 				.firePitch(1.0f, 3.2f)
 				.build());
 
@@ -73,7 +73,7 @@ public final class Firearms {
 				.falloff(5.0, 20.0, 0.12f)   // strong 0-5, weak by 12, negligible 20+ (v0.17.7: after range(), which used to reset it)
 				.knockback(0.6)
 				.zoom(new float[0], 1.0f, false)
-				.sounds(GunSounds.SHOTGUN_FIRE, GunSounds.SHELL_IN, GunSounds.DRY, GunSounds.PUMP) // v0.15.16: synthesised gun sounds
+				.sounds(GunSounds.SHOTGUN_FIRE, GunSounds.SHELL_IN, GunSounds.DRY, GunSounds.PUMP)
 				.firePitch(1.0f, 3.5f)
 				.build());
 
@@ -90,7 +90,7 @@ public final class Firearms {
 				.range(220.0)
 				.knockback(0.3)
 				.zoom(new float[] { 0.55f, 0.34f, 0.18f, 0.10f }, 0.55f, true)  // normal/3x/6x/10x
-				.sounds(GunSounds.SNIPER_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.BOLT) // v0.15.16: synthesised gun sounds
+				.sounds(GunSounds.SNIPER_FIRE, GunSounds.MAG_OUT, GunSounds.DRY, GunSounds.BOLT)
 				.firePitch(1.0f, 4.0f)
 				.build());
 	}

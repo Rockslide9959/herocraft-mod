@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * The Saiyan's sound events (the core's and the move kit's; {@code kit/SaiyanKitSounds} names them for the moves).
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>The Saiyan's sound events (the core's and the move kit's; {@code kit/SaiyanKitSounds} names them for the moves).
  *
  * <p><b>v0.17.4: two sound sets, picked at load time.</b>
  * <ul>

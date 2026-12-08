@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.17.1: the superhero landing's sounds, synthesised for the mod ({@code scratchpad/synth_hero_landing_sounds.js} writes
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1: the superhero landing's sounds, synthesised for the mod ({@code scratchpad/synth_hero_landing_sounds.js} writes
  * {@code assets/projecthero/sounds/hero_landing/*.ogg}, mono): the heavy impact thud every landing plays, and the element
  * layers on top of it. v0.17.7 polish: Thor's thunder layer is gone -- Thor lands on vanilla sounds only
  * ({@code HeroLandingFx#thorSounds}).

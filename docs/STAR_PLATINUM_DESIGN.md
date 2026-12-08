@@ -68,7 +68,7 @@ Power A, Speed A, Range C, Stamina A, Precision A, Potential A, shown on the men
 ## Keys
 | Key | Move | What it does |
 |---|---|---|
-| H | Summon / Dismiss | Star Platinum appears behind you with a menacing ゴゴゴ sound, and (v0.18.2, every Stand) shards of energy in the Stand's own colour pop out of your body; fewer and smaller on a dismissal. No ring. Colours: `StandType.burstMain/burstSecond` (Star Platinum lavender, The World gold, Tusk pink in every Act, Mandom rose with gold). Your own is only a few faint shards in first person; Stand users only. While out, empty-hand punches become Stand punches (3-hit chain, +reach, the 3rd hit knocks back). |
+| H | Summon / Dismiss | Star Platinum appears behind you with a menacing ゴゴゴ sound, and (v0.18.2, every Stand) shards of energy in the Stand's own colour pop out of your body; fewer and smaller on a dismissal. No ring. Colours: `StandType.burstMain/burstSecond` (Star Platinum lavender, The World gold, Tusk pink in every Act, Mandom rose with gold). In first person your own shards fly out past the edges of the view and the middle stays clear. Stand users only. While out, empty-hand punches become Stand punches (3-hit chain, +reach, the 3rd hit knocks back). |
 | N | Pose | The one pose for now (user, v0.17.2, `docs/reference/jotaro_pose/`): Jotaro's point, side-on, right arm thrust out, left hand on the hip; the Stand copies it from behind. Holding it briefly gives Resistance I. |
 | Shift+N | Stand Menu | Stat card, pose picker, move list with descriptions, settings (ORA text, rush auto-face). |
 | R | ORA Rush (hold) | A barrage in front: many fast hits on everything within reach, deflects arrows and projectiles. Releasing it (or Stamina running out) finishes with one ORAAA knockback punch. |
@@ -134,7 +134,7 @@ now `sounds.json` points each one at a vanilla placeholder (an `"type": "event"`
 | `leap` / `dash` | Stand Leap (and rebounds) / Stand Dash | goat long jump / sweep |
 | `breaker_charge` / `star_breaker` | Star Breaker wind-up / the punch | beacon ambient / mace heavy smash |
 | `time_stop` | "Star Platinum: The World!" -- time stops | the user's "Za Warudo" clip (v0.17.2) |
-| `clock_tick` | each second of stopped time | synthesised ringing clock tick, tick/tock pitches (v0.17.2) |
+| `clock_tick` | each second of stopped time | a comparator click with a wooden button click, tick/tock pitches (v0.18.2; was synthesised) |
 | `time_resume` | "...and time resumes" | the user's time-resume clip (v0.17.2) |
 | `guard` / `catch` | Stand Guard up (and blocking) / a caught projectile or hit | shield block / item pickup |
 | `precision_sight` | Precision Sight on | spyglass |

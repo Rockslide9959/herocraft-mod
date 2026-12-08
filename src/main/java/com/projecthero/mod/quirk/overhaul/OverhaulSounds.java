@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.17.1 Overhaul revamp: the Quirk's own sounds (synthesised by {@code scratchpad/synth_quirk_kits3_sounds.js}, mono ogg in
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1 Overhaul revamp: the Quirk's own sounds (synthesised by {@code scratchpad/synth_quirk_kits3_sounds.js}, mono ogg in
  * {@code sounds/quirk/overhaul_*.ogg}, events {@code quirk_overhaul_*} in {@code sounds.json}). Vanilla blends stay layered
  * under them where a move wants a familiar texture. Registered from {@link OverhaulMod#initialize}.
  */

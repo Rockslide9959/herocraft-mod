@@ -8,7 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * v0.15.16: the Punisher firearms' own sounds -- synthesised from scratch for the mod ({@code scratchpad/synth_gun_sounds.js}
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.15.16: the Punisher firearms' own sounds -- synthesised from scratch for the mod ({@code scratchpad/synth_gun_sounds.js}
  * writes the OGGs in {@code assets/projecthero/sounds/gun/}), replacing the old re-pitched crossbow twang. Each gun has
  * a close report (three variants) and a distant one (heard past {@link GunFx#FAR_FROM} blocks, muffled, echoing); plus
  * the dry-fire click, magazine out / in, the pistol-and-rifle charging handle, the shotgun pump, the sniper bolt, a

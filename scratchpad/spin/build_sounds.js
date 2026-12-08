@@ -5,8 +5,8 @@
 // The clip (11.15 s) is one spin sound in two parts:
 //   A  0.05-2.05 s  an intense, rising whirr, pulsing at ~23 Hz (44 ms), with hiss at 8-10 kHz        (-30 -> -23 dB RMS)
 //   B  2.10-11.1 s  the same whirr settled to a steady, quieter spin (44 ms pulse, a 330 Hz tone, ticks) (-33 -> -28 dB RMS)
-// There is no impact, whoosh, whistle or boom in it, so those parts are synthesised and layered with the clip's whirr
-// (see the recipe for each sound below; the report lists which sound came from where).
+// v0.18.2 (user: no generated-sounding sounds): the synthesised impacts, whooshes, rings, chords and the whistle that used to be mixed in are
+// gone. These files are the clip alone; vanilla sounds play the impacts on top (scratchpad/sounds_v0182/recipes.js, sound_layers.json).
 //
 // Output: src/main/resources/assets/projecthero/sounds/spin/<id>.ogg, mono 44.1 kHz Vorbis. Loudness: one-shots are gained to
 // -21.7 LUFS (Four Arms' sequence, the reference quiet sound in scratchpad/omnitrix_seq/cut_clip.js) and limited to -4 dBFS;
@@ -183,33 +183,27 @@ const at = (x, a, b) => slice(x, a, b);      // seconds within A or B
 // ------------------------------------------------------------------ the sounds
 const SOUNDS = {};
 
-// Ball throw 0.55 s: clip 1.45-2.05 s (the peak of the whirr) sped up 1.0 -> 1.5 as it leaves the hand, + a noise whoosh.
+// Ball throw 0.55 s: clip 1.45-2.05 s (the peak of the whirr) sped up 1.0 -> 1.5 as it leaves the hand.
 SOUNDS.spin_ball_throw = (() => {
 	const out = buf(0.55);
 	const w = resample(at(A, 1.4, 2.0), (u) => 1.0 + 0.5 * u);
 	mix(out, env(w, [[0, 0], [0.02, 1], [0.15, 0.9], [0.5, 0]]), 0, 1.0);
-	mix(out, whoosh(0.5, 500, 2400, 900, 0.12), 0, 0.12);
 	return out;
 })();
 
 // Spin loop 2.0 s: clip 3.1-5.4 s (part B), crossfade-looped (0.25 s seam). The plain spinning whirr.
 SOUNDS.spin_ball_spin_loop = { loop: true, x: loopify(at(B, 1.0, 3.3), 2.0, 0.25) };
 
-// Ball hit 0.6 s: synthesised steel strike (thunk + click + inharmonic ring) + clip 1.9-2.2 s (the whirr's sudden drop at 2.05 s).
+// Ball hit 0.6 s: clip 1.9-2.2 s (the whirr's sudden drop at 2.05 s).
 SOUNDS.spin_ball_hit = (() => {
 	const out = buf(0.6);
-	mix(out, thump(0.4, 140, 60, 0.09), 0, 0.9);
-	mix(out, expDecay(biquad(noise(0.05), 'hp', 2500), 0.006), 0, 0.5);
-	mix(out, ring(0.6, [[1180, 0.11, 0.14], [2710, 0.06, 0.09], [4130, 0.03, 0.06]]), 0, 1);
 	mix(out, env(slice(clip, 1.9, 2.2), [[0, 0.2], [0.13, 1], [0.3, 0]]), 0, 0.9);
 	return out;
 })();
 
-// Ball catch 0.4 s: synthesised palm slap + clip 6.1-6.5 s slowed 0.9 -> 0.45 (the spin dying in the hand).
+// Ball catch 0.4 s: clip 6.1-6.5 s slowed 0.9 -> 0.45 (the spin dying in the hand).
 SOUNDS.spin_ball_catch = (() => {
 	const out = buf(0.4);
-	mix(out, expDecay(biquad(noise(0.12), 'bp', 1400, 0.7), 0.025), 0, 0.5);
-	mix(out, thump(0.2, 180, 90, 0.05), 0, 0.6);
 	mix(out, env(resample(at(B, 4.0, 4.4), (u) => 0.9 - 0.45 * u), [[0, 1], [0.35, 0]]), 0.01, 0.9);
 	return out;
 })();
@@ -220,7 +214,7 @@ SOUNDS.spin_body_spin = (() => {
 	return env(biquad(w, 'lp', 3200), [[0, 0], [0.1, 1], [1.0, 0.8], [1.4, 0]]).slice(0, S(1.4));
 })();
 
-// Golden charge loop 1.0 s: clip 0.3-2.05 s levelled, layered with itself +4 semitones and +7 (a fifth), + a quiet tremolo chord.
+// Golden charge loop 1.0 s: clip 0.3-2.05 s levelled, layered with itself +4 semitones and +7 (a fifth).
 SOUNDS.spin_golden_charge_loop = (() => {
 	const src = flatten(at(A, 0.25, 2.0));
 	const L = 1.0, X = 0.2;
@@ -231,87 +225,55 @@ SOUNDS.spin_golden_charge_loop = (() => {
 	mix(out, base, 0, 1.0);
 	mix(out, up4, 0, 0.55);
 	mix(out, up7, 0, 0.35);
-	// integer-Hz partials and a 6 Hz tremolo -> whole cycles in 1.0 s
-	const trem = (t) => 0.006 * (0.6 + 0.4 * Math.sin(2 * Math.PI * 6 * t));
-	for (const f of [660, 990, 1320]) mix(out, osc(L + X, f, trem), 0, 1);
 	return { loop: true, x: loopify(out, L, X) };
 })();
 
-// Golden release 1.6 s: synthesised burst (thump, bright G-major "shing", whoosh) + clip 1.35-2.1 s at 1.6x and clip 2.6-4.6 s at 1.5x
+// Golden release 1.6 s: clip 1.35-2.1 s at 1.6x and clip 2.6-4.6 s at 1.5x
 // as the whirr tail.
 SOUNDS.spin_golden_release = (() => {
 	const out = buf(1.6);
-	mix(out, thump(0.5, 120, 45, 0.16), 0, 0.8);
-	mix(out, ring(1.6, [[1568, 0.10, 0.7], [2349, 0.07, 0.55], [3136, 0.05, 0.45], [4699, 0.025, 0.3]]), 0, 1);
-	mix(out, whoosh(0.6, 2500, 1500, 400, 0.05, 0.8), 0, 0.15);
 	mix(out, env(resample(at(A, 1.3, 2.05), 1.6), [[0, 1], [0.45, 0]]), 0, 0.8);
 	mix(out, env(resample(at(B, 0.5, 2.5), 1.5), [[0, 0], [0.1, 0.7], [1.3, 0]]), 0.05, 0.8);
 	return out;
 })();
 
-// Ball Breaker 2.0 s: clip 1.3-2.1 s reversed at 0.8x (the figure rushing in), a heavy synthesised impact at 0.62 s, then
+// Ball Breaker 2.0 s: clip 1.3-2.1 s reversed at 0.8x (the figure rushing in), cut at 0.62 s (the impact is a layer 12 ticks in), then
 // clip 4.1-5.1 s at 0.6x as a low rumbling tail.
 SOUNDS.spin_ball_breaker = (() => {
 	const out = buf(2.0);
 	const rush = resample(reverse(at(A, 1.25, 2.05)), 0.8);
 	mix(out, env(rush, [[0, 0], [0.3, 0.6], [rush.length / SR - 0.02, 1], [rush.length / SR, 0]]), 0.62 - rush.length / SR, 0.9);
-	mix(out, thump(0.7, 90, 32, 0.25), 0.62, 1.0);
-	mix(out, expDecay(biquad(noise(0.15), 'hp', 1200), 0.02), 0.62, 0.45);
-	mix(out, ring(1.2, [[520, 0.11, 0.3], [1210, 0.06, 0.22], [1890, 0.04, 0.15]]), 0.62, 1);
 	mix(out, env(biquad(resample(at(B, 2.0, 3.0), 0.6), 'lp', 1500), [[0, 0.8], [1.3, 0]]), 0.65, 0.9);
 	return out;
 })();
 
-// Scan 1.6 s: clip 7.1-9.0 s at 1.12x, band-passed (a hum on the ground), + a soft sonar ping.
+// Scan 1.6 s: clip 7.1-9.0 s at 1.12x, band-passed (a hum on the ground).
 SOUNDS.spin_scan = (() => {
 	const out = buf(1.6);
 	const w = biquad(biquad(resample(at(B, 5.0, 6.9), 1.12), 'hp', 180), 'lp', 3000);
 	mix(out, env(w, [[0, 0], [0.15, 1], [1.1, 1], [1.6, 0]]), 0, 1);
-	mix(out, expDecay(osc(1.0, 1760, 0.05), 0.25), 0.02, 1);
-	mix(out, expDecay(osc(1.0, 1760 * 2.01, 0.015), 0.15), 0.02, 1);
 	return out;
 })();
 
-// Quake 1.5 s: synthesised boom (55 -> 28 Hz), crack and brown-noise rumble + clip 1.5-2.1 s an octave down (the ball drilling in).
+// Quake 1.5 s: clip 1.5-2.1 s an octave down (the ball drilling in).
 SOUNDS.spin_quake = (() => {
 	const out = buf(1.5);
-	mix(out, thump(1.2, 75, 28, 0.35), 0, 1.0);
-	mix(out, expDecay(biquad(noise(0.08), 'hp', 900), 0.015), 0, 0.35);
-	mix(out, expDecay(biquad(brown(1.5), 'lp', 220), 0.45), 0, 0.5);
 	mix(out, env(resample(at(A, 1.45, 2.05), 0.5), [[0, 1], [1.1, 0]]), 0, 1.0);
 	return out;
 })();
 
-// Healing Spin 1.8 s: clip 3.6-6.4 s at 1.5x, softened, + a gentle C-major chord with a 5 Hz shimmer.
+// Healing Spin 1.8 s: clip 3.6-6.4 s at 1.5x, softened.
 SOUNDS.spin_heal = (() => {
 	const out = buf(1.8);
 	const w = biquad(resample(at(B, 1.5, 4.3), 1.5), 'lp', 2500);
 	mix(out, env(w, [[0, 0], [0.2, 0.7], [1.2, 0.6], [1.8, 0]]), 0, 1);
-	const a = (t) => 0.035 * Math.min(1, t / 0.3) * Math.exp(-Math.max(0, t - 0.3) / 0.7) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 5 * t));
-	for (const f of [523.25, 659.25, 783.99, 1046.5]) mix(out, osc(1.8, f, a), 0, f > 1000 ? 0.5 : 1);
 	return out;
 })();
 
-// Spin Leap 0.7 s: clip 8.1-8.8 s spun up 0.9 -> 1.8 (the leg muscles winding), a push-off thump, then a noise whoosh.
+// Spin Leap 0.7 s: clip 8.1-8.8 s spun up 0.9 -> 1.8 (the leg muscles winding).
 SOUNDS.spin_leap = (() => {
 	const out = buf(0.7);
 	mix(out, env(resample(at(B, 6.0, 6.7), (u) => 0.9 + 0.9 * u), [[0, 0.3], [0.2, 1], [0.45, 0]]), 0, 0.9);
-	mix(out, thump(0.25, 110, 55, 0.06), 0.18, 0.6);
-	mix(out, whoosh(0.5, 400, 1800, 600, 0.12), 0.18, 0.13);
-	return out;
-})();
-
-// Whistle 1.0 s: synthesised two-note whistle for Valkyrie (rising "fwee", then a held "fweeo"), vibrato + breath noise.
-SOUNDS.spin_whistle = (() => {
-	const out = buf(1.0);
-	const note = (sec, f, a) => {
-		const tone = osc(sec, (t) => f(t) * (1 + 0.012 * Math.sin(2 * Math.PI * 6 * t)), a);
-		const h2 = osc(sec, (t) => 2 * f(t) * (1 + 0.012 * Math.sin(2 * Math.PI * 6 * t)), (t) => a(t) * 0.08);
-		const breath = biquad(noise(sec), 'bp', (u) => f(u * sec), 6).map((v, i) => v * a(i / SR) * 0.35);
-		const x = buf(sec); mix(x, tone); mix(x, h2); mix(x, breath); return x;
-	};
-	mix(out, note(0.34, (t) => 1500 + 1100 * Math.min(1, t / 0.22), (t) => 0.25 * Math.min(1, t / 0.04) * Math.min(1, (0.34 - t) / 0.05)), 0, 1);
-	mix(out, note(0.52, (t) => (t < 0.3 ? 2650 : 2650 - 500 * (t - 0.3) / 0.22), (t) => 0.25 * Math.min(1, t / 0.03) * Math.min(1, (0.52 - t) / 0.12)), 0.43, 1);
 	return out;
 })();
 

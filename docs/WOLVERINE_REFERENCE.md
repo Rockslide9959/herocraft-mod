@@ -1,5 +1,7 @@
 # Wolverine — bone claws, then adamantium (v0.12.1, revamped v0.18.2)
 
+> **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
+
 Package `com.projecthero.mod.wolverine` (+ `client.wolverine`, `command.WolverineCommand`,
 `network.WolverineActionPayload`). Wolverine is a **Primary** power that *ascends* the Super Regeneration
 mutation (until v0.18.2). **Where a note below disagrees with the v0.18.2 one, v0.18.2 wins.**

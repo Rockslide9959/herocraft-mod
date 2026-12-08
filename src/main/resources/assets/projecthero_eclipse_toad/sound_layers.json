@@ -1,0 +1,43 @@
+{
+	"croak": {
+		"croak.layer1": 0
+	},
+	"roar": {
+		"roar.layer1": 2,
+		"roar.layer2": 0
+	},
+	"wake": {
+		"wake.layer1": 0
+	},
+	"slam": {
+		"slam.layer1": 0,
+		"slam.layer2": 2
+	},
+	"bite": {
+		"bite.layer1": 0,
+		"bite.layer2": 0
+	},
+	"step": {
+		"step.layer1": 0
+	},
+	"inhale": {
+		"inhale.layer1": 0,
+		"inhale.layer2": 0,
+		"inhale.layer3": 40
+	},
+	"gulp": {
+		"gulp.layer1": 0,
+		"gulp.layer2": 8
+	},
+	"tongue": {
+		"tongue.layer1": 0
+	},
+	"spit": {
+		"spit.layer1": 0,
+		"spit.layer2": 0
+	},
+	"death": {
+		"death.layer1": 24,
+		"death.layer2": 70
+	}
+}

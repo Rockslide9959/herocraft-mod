@@ -1,0 +1,310 @@
+{
+  "gun_pistol_fire": {
+    "gun_pistol_fire.layer1": 0,
+    "gun_pistol_fire.layer2": 0
+  },
+  "gun_rifle_fire": {
+    "gun_rifle_fire.layer1": 0
+  },
+  "gun_shotgun_fire": {
+    "gun_shotgun_fire.layer1": 0
+  },
+  "gun_sniper_fire": {
+    "gun_sniper_fire.layer1": 0,
+    "gun_sniper_fire.layer2": 0
+  },
+  "gun_shotgun_far": {
+    "gun_shotgun_far.layer1": 0
+  },
+  "gun_sniper_far": {
+    "gun_sniper_far.layer1": 0
+  },
+  "gun_rack": {
+    "gun_rack.layer1": 3
+  },
+  "gun_pump": {
+    "gun_pump.layer1": 4
+  },
+  "gun_bolt": {
+    "gun_bolt.layer1": 6
+  },
+  "gun_ricochet": {
+    "gun_ricochet.layer1": 0
+  },
+  "gun_flesh": {
+    "gun_flesh.layer1": 0
+  },
+  "spider_thwip": {
+    "spider_thwip.layer1": 0
+  },
+  "spider_zip": {
+    "spider_zip.layer1": 0
+  },
+  "spider_splat": {
+    "spider_splat.layer1": 0
+  },
+  "spider_sense": {
+    "spider_sense.layer1": 0
+  },
+  "wolverine_sniff": {
+    "wolverine_sniff.layer1": 0
+  },
+  "wolverine_heal_crackle": {
+    "wolverine_heal_crackle.layer1": 0
+  },
+  "wolverine_heal_surge": {
+    "wolverine_heal_surge.layer1": 0,
+    "wolverine_heal_surge.layer2": 9,
+    "wolverine_heal_surge.layer3": 20
+  },
+  "hero_landing_impact": {
+    "hero_landing_impact.layer1": 0,
+    "hero_landing_impact.layer2": 0,
+    "hero_landing_impact.layer3": 0
+  },
+  "hero_landing_hardlight": {
+    "hero_landing_hardlight.layer1": 0
+  },
+  "hero_landing_cosmic": {
+    "hero_landing_cosmic.layer1": 0
+  },
+  "gl_mech_drill_grind": {
+    "gl_mech_drill_grind.layer1": 0
+  },
+  "gl_mech_drill_charge": {
+    "gl_mech_drill_charge.layer1": 0
+  },
+  "gl_mech_giga_break": {
+    "gl_mech_giga_break.layer1": 0,
+    "gl_mech_giga_break.layer2": 2,
+    "gl_mech_giga_break.layer3": 6
+  },
+  "gl_mech_katana_draw": {
+    "gl_mech_katana_draw.layer1": 0,
+    "gl_mech_katana_draw.layer2": 0
+  },
+  "gl_mech_katana_sheath": {
+    "gl_mech_katana_sheath.layer1": 8
+  },
+  "gl_mech_katana_swish": {
+    "gl_mech_katana_swish.layer1": 0
+  },
+  "gl_mech_katana_hit": {
+    "gl_mech_katana_hit.layer1": 0
+  },
+  "gl_mech_katana_iaido": {
+    "gl_mech_katana_iaido.layer1": 0
+  },
+  "quirk_whoosh": {
+    "quirk_whoosh.layer1": 0
+  },
+  "quirk_impact": {
+    "quirk_impact.layer1": 0
+  },
+  "quirk_impact_heavy": {
+    "quirk_impact_heavy.layer1": 0,
+    "quirk_impact_heavy.layer2": 0
+  },
+  "quirk_charge_up": {
+    "quirk_charge_up.layer1": 0
+  },
+  "quirk_ultimate_sting": {
+    "quirk_ultimate_sting.layer1": 0,
+    "quirk_ultimate_sting.layer2": 0
+  },
+  "quirk_meter_warning": {
+    "quirk_meter_warning.layer1": 3
+  },
+  "quirk_combo": {
+    "quirk_combo.layer1": 0
+  },
+  "quirk_erasure_scarf_whip": {
+    "quirk_erasure_scarf_whip.layer1": 0
+  },
+  "quirk_erasure_scarf_snap": {
+    "quirk_erasure_scarf_snap.layer1": 0
+  },
+  "quirk_erasure_bind": {
+    "quirk_erasure_bind.layer1": 3
+  },
+  "quirk_erasure_goggles": {
+    "quirk_erasure_goggles.layer1": 0
+  },
+  "quirk_zerogravity_touch": {
+    "quirk_zerogravity_touch.layer1": 0
+  },
+  "quirk_zerogravity_release": {
+    "quirk_zerogravity_release.layer1": 0
+  },
+  "quirk_zerogravity_push": {
+    "quirk_zerogravity_push.layer1": 0
+  },
+  "quirk_zerogravity_meteor": {
+    "quirk_zerogravity_meteor.layer1": 2,
+    "quirk_zerogravity_meteor.layer2": 5,
+    "quirk_zerogravity_meteor.layer3": 0
+  },
+  "quirk_overhaul_disassemble": {
+    "quirk_overhaul_disassemble.layer1": 0
+  },
+  "quirk_overhaul_spike": {
+    "quirk_overhaul_spike.layer1": 0
+  },
+  "quirk_overhaul_reassemble": {
+    "quirk_overhaul_reassemble.layer1": 0,
+    "quirk_overhaul_reassemble.layer2": 3,
+    "quirk_overhaul_reassemble.layer3": 7
+  },
+  "quirk_dark_shadow_growl": {
+    "quirk_dark_shadow_growl.layer1": 0
+  },
+  "quirk_dark_shadow_whoosh": {
+    "quirk_dark_shadow_whoosh.layer1": 0
+  },
+  "quirk_dark_shadow_roar": {
+    "quirk_dark_shadow_roar.layer1": 0
+  },
+  "quirk_engine_rev": {
+    "quirk_engine_rev.layer1": 0
+  },
+  "quirk_engine_burst": {
+    "quirk_engine_burst.layer1": 0,
+    "quirk_engine_burst.layer2": 0
+  },
+  "quirk_explosion_blast_small": {
+    "quirk_explosion_blast_small.layer1": 0
+  },
+  "quirk_explosion_blast": {
+    "quirk_explosion_blast.layer1": 0
+  },
+  "quirk_explosion_howitzer": {
+    "quirk_explosion_howitzer.layer1": 0,
+    "quirk_explosion_howitzer.layer2": 2
+  },
+  "quirk_explosion_stun": {
+    "quirk_explosion_stun.layer1": 0,
+    "quirk_explosion_stun.layer2": 3
+  },
+  "quirk_explosion_pierce": {
+    "quirk_explosion_pierce.layer1": 0,
+    "quirk_explosion_pierce.layer2": 0,
+    "quirk_explosion_pierce.layer3": 0
+  },
+  "quirk_hellflame_roar": {
+    "quirk_hellflame_roar.layer1": 0
+  },
+  "quirk_hellflame_jet": {
+    "quirk_hellflame_jet.layer1": 0
+  },
+  "quirk_hellflame_vent": {
+    "quirk_hellflame_vent.layer1": 0
+  },
+  "quirk_hellflame_beam": {
+    "quirk_hellflame_beam.layer1": 4,
+    "quirk_hellflame_beam.layer2": 0
+  },
+  "quirk_hellflame_comet": {
+    "quirk_hellflame_comet.layer1": 0,
+    "quirk_hellflame_comet.layer2": 0,
+    "quirk_hellflame_comet.layer3": 14
+  },
+  "quirk_hellflame_whip": {
+    "quirk_hellflame_whip.layer1": 0
+  },
+  "stand.star_platinum.clock_tick": {
+    "stand.star_platinum.clock_tick.layer1": 0
+  },
+  "stand.the_world.clock_tick": {
+    "stand.the_world.clock_tick.layer1": 0
+  },
+  "undead.part.break": {
+    "undead.part.break.layer1": 0,
+    "undead.part.break.layer2": 0
+  },
+  "undead.blood.burst": {
+    "undead.blood.burst.layer1": 0
+  },
+  "undead.blood.spray": {
+    "undead.blood.spray.layer1": 0
+  },
+  "undead.blood.jet_loop": {
+    "undead.blood.jet_loop.layer1": 0
+  },
+  "undead.blood.jet_start": {
+    "undead.blood.jet_start.layer1": 0
+  },
+  "undead.blood.jet_stop": {
+    "undead.blood.jet_stop.layer1": 2
+  },
+  "undead.boost.burn_loop": {
+    "undead.boost.burn_loop.layer1": 0
+  },
+  "undead.launch.whoosh": {
+    "undead.launch.whoosh.layer1": 0
+  },
+  "undead.bullet.parts": {
+    "undead.bullet.parts.layer1": 0
+  },
+  "undead.bullet.crimson": {
+    "undead.bullet.crimson.layer1": 0,
+    "undead.bullet.crimson.layer2": 0
+  },
+  "undead.punch.fire": {
+    "undead.punch.fire.layer1": 0
+  },
+  "moonfolk_cheer": {
+    "moonfolk_cheer.layer1": 5
+  },
+  "maw_rumble": {
+    "maw_rumble.layer1": 0
+  },
+  "saiyan_exhausted": {
+    "saiyan_exhausted.layer1": 0
+  },
+  "omnitrix_transform": {
+    "omnitrix_transform.layer1": 0
+  },
+  "omnitrix_revert": {
+    "omnitrix_revert.layer1": 0
+  },
+  "omnitrix_timeout": {
+    "omnitrix_timeout.layer1": 0
+  },
+  "omnitrix_stinkfly_wings_up": {
+    "omnitrix_stinkfly_wings_up.layer1": 0
+  },
+  "spin_ball_throw": {
+    "spin_ball_throw.layer1": 0
+  },
+  "spin_ball_hit": {
+    "spin_ball_hit.layer1": 0,
+    "spin_ball_hit.layer2": 0
+  },
+  "spin_ball_catch": {
+    "spin_ball_catch.layer1": 0
+  },
+  "spin_golden_release": {
+    "spin_golden_release.layer1": 0,
+    "spin_golden_release.layer2": 0
+  },
+  "spin_ball_breaker": {
+    "spin_ball_breaker.layer1": 12,
+    "spin_ball_breaker.layer2": 12
+  },
+  "spin_quake": {
+    "spin_quake.layer1": 0,
+    "spin_quake.layer2": 2
+  },
+  "spin_leap": {
+    "spin_leap.layer1": 3
+  },
+  "spin_whistle": {
+    "spin_whistle.layer1": 8
+  },
+  "space_suit_clamp": {
+    "space_suit_clamp.layer1": 0
+  },
+  "oxygen_filler_pump": {
+    "oxygen_filler_pump.layer1": 20
+  }
+}

@@ -154,19 +154,18 @@ public final class SpaceSuitClient {
 		magnetWas = on;
 	}
 
-	/** Your own breath inside the helmet: slow, quicker when the air runs low. */
+	/** A gasp inside the helmet now and then in the last minute of air. v0.18.2 (user: the constant breathing sounded generated): silent otherwise. */
 	private static void breathe(Minecraft mc, LocalPlayer p) {
 		if (--breath > 0 || !SpaceSuit.full(p) || p.isCreative()) {
 			return;
 		}
 		SpaceOxygen.Air a = SpaceOxygen.get(p);
-		if (a.supplyKind() != SpaceOxygen.Supply.SPACE_SUIT) {
+		if (a.supplyKind() != SpaceOxygen.Supply.SPACE_SUIT || a.tank() >= 20 * 60) {
 			breath = 20;
 			return;
 		}
-		boolean low = a.tank() < 20 * 60;
-		breath = low ? 55 : 90;
-		p.playSound(SpaceSuit.BREATH, low ? 0.4f : 0.22f, low ? 1.2f : 1f);
+		breath = 90;
+		p.playSound(SpaceSuit.BREATH, 0.4f, 1f);
 	}
 
 	/** White gas out of the pack's nozzles, against the push. */

@@ -11,7 +11,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.1 Quirk framework: the shared Quirk sounds, synthesised for the mod ({@code scratchpad/synth_quirk_framework_sounds.js}
+ * v0.18.2: the synthesised files are gone; sounds.json (and sound_layers.json) plays these events from vanilla sounds, see
+ * {@code docs/SOUND_CLEANUP_V0182.md}.
+ *
+ * <p>v0.17.1 Quirk framework: the shared Quirk sounds, synthesised for the mod ({@code scratchpad/synth_quirk_framework_sounds.js}
  * writes {@code assets/projecthero/sounds/quirk/*.ogg}; the events are {@code quirk_*} in {@code sounds.json}). Kits add their
  * own {@code quirk_<kit>_*} events the same way (a new constant here, an entry in {@code sounds.json}, a subtitle in
  * {@code en_us.json}); layer a vanilla event underneath when a move wants a familiar texture.
