@@ -19,7 +19,8 @@ import net.minecraft.world.entity.Entity;
 public abstract class SpaceFlightKickMixin {
 	@Inject(method = "getMaximumFlyingTicks", at = @At("HEAD"), cancellable = true)
 	private void projecthero$spaceNoKick(Entity entity, CallbackInfoReturnable<Integer> cir) {
-		if (entity instanceof ServerPlayer p && SpaceDimensions.isSpaceRelated(p.level().dimension())) {
+		if (entity instanceof ServerPlayer p && (SpaceDimensions.isSpaceRelated(p.level().dimension())
+				|| p.level().dimension() == com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS)) {
 			cir.setReturnValue(Integer.MAX_VALUE / 2);
 		}
 	}

@@ -34,6 +34,8 @@ public final class SpaceDimensions {
 
 	public static final double MOON_GRAVITY = 0.17;
 	public static final double MARS_GRAVITY = 0.38;
+	/** v0.18.2: the Trials of Ares: lighter than Earth, heavy enough to fight in. */
+	public static final double TRIALS_GRAVITY = 0.7;
 	public static final double ICY_MOON_GRAVITY = 0.13;
 	/** The pull inside the ringed giant's ring band, so the ice chunks can be walked on. */
 	public static final double RING_GRAVITY = 0.15;
@@ -82,6 +84,9 @@ public final class SpaceDimensions {
 		}
 		if (dim == MOON) {
 			return MOON_GRAVITY;
+		}
+		if (dim == com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS) {
+			return TRIALS_GRAVITY;
 		}
 		if (dim == MARS) {
 			return MARS_GRAVITY;

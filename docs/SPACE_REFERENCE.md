@@ -379,6 +379,10 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
   `fillWearer` is the suited right-click.
 - `SpaceOxygen.registerCabin(Predicate<ServerPlayer>)` gives a vehicle's cabin air.
 
+## The Mars Rover and the Sandworm (v0.18.2)
+
+`space/mars/rover` and `space/mars/worm`; everything about them is in docs/MARS_WORM_ROVER_REFERENCE.md.
+
 ## Tests
 
 `SpaceGearGameTests` covers the suit and the filler.

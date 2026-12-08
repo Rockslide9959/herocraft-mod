@@ -306,6 +306,9 @@ public final class AncestralPlane {
 
 	/** Starts a dream for {@code p}, coming back to {@code back} afterwards. False if already dreaming. */
 	public static boolean begin(ServerPlayer p, PlanePayloads.Return back) {
+		if (com.projecthero.mod.space.mars.api.MarsTrials.captive(p)) {
+			return false; // v0.18.2: nobody slips out of the Trials of Ares
+		}
 		if (SESSIONS.containsKey(p.getUUID()) || !p.isAlive()) {
 			return false;
 		}

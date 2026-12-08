@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " T",
+    "TC",
+    "S "
+  ],
+  "key": {
+    "T": {
+      "item": "projecthero:worm_tooth"
+    },
+    "C": {
+      "item": "projecthero:crimsonite_ingot"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "projecthero:worm_tooth_blade",
+    "count": 1
+  }
+}

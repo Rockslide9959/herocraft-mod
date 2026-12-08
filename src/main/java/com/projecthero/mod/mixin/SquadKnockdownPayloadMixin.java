@@ -26,7 +26,8 @@ public abstract class SquadKnockdownPayloadMixin {
 
 	@Inject(method = "handleCustomPayload", at = @At("HEAD"), cancellable = true)
 	private void projecthero$dropKnockedPowerPackets(ServerboundCustomPayloadPacket packet, CallbackInfo ci) {
-		if (packet.payload() != null && SquadKnockdown.blocksPayload(this.player, packet.payload().type().id())) {
+		if (packet.payload() != null && (SquadKnockdown.blocksPayload(this.player, packet.payload().type().id())
+				|| com.projecthero.mod.space.mars.trials.TrialsGuard.blocksPayload(this.player, packet.payload().type().id()))) { // v0.18.2: the Trials' collar
 			ci.cancel();
 		}
 	}

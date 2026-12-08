@@ -71,3 +71,7 @@ const adv = (id, icon, frame, parent) => json(`${D}advancement/${id}.json`, { pa
 adv('mars_rover', 'rover_beacon', 'goal', 'minecraft:adventure/root'); adv('sandworm', 'worm_tooth', 'challenge', 'projecthero:mars_rover');
 { const f = RES + '/data/minecraft/tags/block/mineable/pickaxe.json', s = fs.readFileSync(f, 'utf8'); if (!s.includes('projecthero:thumper"')) fs.writeFileSync(f, s.replace('"projecthero:rocket_pad",', m => m + (s.includes('\r\n') ? '\r\n' : '\n') + '    "projecthero:thumper",')); }
 if (process.argv[2]) { const W = 1180, H = 300, px = Buffer.alloc(W * H * 4); for (let i = 0; i < W * H; i++) px.set([120, 110, 105, 255], i * 4); sheet.forEach((t, i) => { const k = 128 / t.n; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const s = (Math.floor(y / k) * t.n + Math.floor(x / k)) * 4; if (t.px[s + 3]) t.px.copy(px, ((10 + y) * W + 10 + i * 145 + x) * 4, s, s + 4); } }); PNG.write(process.argv[2], W, H, px); }
+// the Sandworm's share for each fighter, and its egg
+{ const roll = (name, min, max) => ({ rolls: 1, entries: [{ type: 'minecraft:item', name: 'projecthero:' + name, functions: [{ function: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }] }] });
+  json(D + 'loot_table/gameplay/sandworm.json', { type: 'minecraft:gift', pools: [roll('worm_tooth', 2, 2), roll('ares_crystal', 3, 6), roll('martian_iron_ingot', 8, 14), roll('crimsonite_ingot', 2, 4)] });
+  json(A + 'models/item/sandworm_spawn_egg.json', { parent: 'minecraft:item/template_spawn_egg' }); }
