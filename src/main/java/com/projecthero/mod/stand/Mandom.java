@@ -179,10 +179,33 @@ public final class Mandom {
 		Stands.vfx(level, StandFxPayload.CLOCK, from, Vec3.ZERO, 1f);
 		Stands.vfx(level, StandFxPayload.CLOCK, to, Vec3.ZERO, 1f);
 		WorldRewind.clockRipple(level, to, 2.0, PALE, PINK);
-		Stands.sound(level, to.add(0, 1, 0), StandSounds.MANDOM_REWIND, 1.0f, 1.0f);
+		rewindSound(p, from, target);
 		p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.mandom.rewound", secs)
 				.withStyle(ChatFormatting.AQUA), true);
 		return true;
+	}
+
+	/**
+	 * v0.18.2 (user: "have this sound effect play whenever a mandom player rewinds time"): once, for the user, the squadmates moved
+	 * back with them and everyone near either end (Stand user or not: the world just changed round them too). It is tied to each
+	 * listener, so being thrown back across the map never leaves it behind.
+	 */
+	private static void rewindSound(ServerPlayer p, Vec3 from, WorldRewind.Checkpoint cp) {
+		var holder = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(StandSounds.MANDOM_REWIND);
+		long seed = p.getRandom().nextLong();
+		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
+			boolean with = o == p || cp.moves(o.getUUID()) && com.projecthero.mod.squad.Squads.areAllies(p, o);
+			double away = o.level() != p.level() ? Double.MAX_VALUE : Math.sqrt(Math.min(o.distanceToSqr(p), o.distanceToSqr(from)));
+			float volume = with ? 1f : rewindVolume(away);
+			if (volume > 0f) {
+				o.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundEntityPacket(holder, SoundSource.PLAYERS, o, volume, 1f, seed));
+			}
+		}
+	}
+
+	/** How loud someone {@code away} blocks from the rewind hears it: full within 8 blocks, nothing past 48. */
+	public static float rewindVolume(double away) {
+		return (float) net.minecraft.util.Mth.clamp(1.0 - (away - 8.0) / (StandConfig.FX_RANGE - 8.0), 0.0, 1.0);
 	}
 
 	// ---------------------------------------------------------------- R: the revolver
