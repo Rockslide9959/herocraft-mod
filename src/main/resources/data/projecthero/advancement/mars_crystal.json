@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "id": "projecthero:canyon_crystal_cluster"
+    },
+    "title": {
+      "translate": "advancement.projecthero.mars_crystal.title"
+    },
+    "description": {
+      "translate": "advancement.projecthero.mars_crystal.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "projecthero:mars_crystal",
+                "position": {
+                  "y": {
+                    "min": -10,
+                    "max": 42
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}
