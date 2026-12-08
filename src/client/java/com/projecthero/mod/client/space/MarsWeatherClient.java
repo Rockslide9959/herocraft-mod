@@ -33,12 +33,9 @@ import org.joml.Vector3f;
  * so every player sees the same ones). Also the cutout render layer of the Ares Crystal Cluster.
  */
 public final class MarsWeatherClient {
-	/** The storm's dust colour (also the fog colour at full strength, times the daylight). */
-	public static final float DUST_R = 0.62f, DUST_G = 0.37f, DUST_B = 0.2f;
-	/** Fog end at full strength (blocks). */
-	public static final float STORM_FOG_END = 28f;
 	public static final int DEVIL_CELL = 96, DEVIL_SLOT = 1200;
 
+	// the storm's dust colour (also the fog colour at full strength, times the daylight) and its fog distance come from MarsRegionClient
 	private static float synced, shown;
 	private static WindSound sound;
 
@@ -80,12 +77,16 @@ public final class MarsWeatherClient {
 			float a = windAngle(t);
 			double wx = Math.cos(a), wz = Math.sin(a);
 			int n = (int) (shown * 28);
-			BlockParticleOption sand = new BlockParticleOption(ParticleTypes.BLOCK, SpaceBlocks.MARTIAN_SAND.defaultBlockState());
-			DustParticleOptions haze = new DustParticleOptions(new Vector3f(DUST_R + 0.15f, DUST_G + 0.12f, DUST_B + 0.08f), 2.2f);
+			BlockParticleOption sand = new BlockParticleOption(ParticleTypes.BLOCK, MarsRegionClient.stormBlock().defaultBlockState());
+			DustParticleOptions haze = new DustParticleOptions(new Vector3f(Math.min(1f, MarsRegionClient.dust(0) + 0.15f), MarsRegionClient.dust(1) + 0.12f,
+					MarsRegionClient.dust(2) + 0.08f), 2.2f);
 			for (int i = 0; i < n; i++) {
 				double x = p.getX() + (r.nextDouble() - 0.5) * 24 - wx * 8, y = p.getY() + (r.nextDouble() - 0.3) * 8, z = p.getZ() + (r.nextDouble() - 0.5) * 24 - wz * 8;
 				if (i % 3 == 0) {
 					level.addParticle(haze, x, y, z, 0, 0, 0);
+					if (i % 9 == 0) {
+						MarsRegionClient.stormExtra(level, x, y, z, wx, wz);
+					}
 				} else {
 					double s = 0.7 + r.nextDouble() * 0.6;
 					level.addParticle(sand, x, y, z, wx * s, 0.08 + r.nextDouble() * 0.06, wz * s);
@@ -119,7 +120,7 @@ public final class MarsWeatherClient {
 					continue;
 				}
 				BlockPos top = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE, BlockPos.containing(x, 0, z));
-				if (top.getY() <= level.getMinBuildHeight() || !level.getBlockState(top.below()).is(SpaceBlocks.MARTIAN_SAND)) {
+				if (top.getY() <= level.getMinBuildHeight() || !level.getBlockState(top.below()).is(SpaceBlocks.MARTIAN_SAND) && !level.getBlockState(top.below()).is(SpaceBlocks.CRIMSON_SAND)) {
 					continue; // only over the sand plains (and only where the chunk is loaded)
 				}
 				float life = Math.min(1f, Math.min(inSlot, 1 - inSlot) * 8f); // spins up and dies down
@@ -155,7 +156,8 @@ public final class MarsWeatherClient {
 			return;
 		}
 		float b = 0.15f + 0.85f * day;
-		SpaceSky.dome(view, DUST_R * b, DUST_G * b, DUST_B * b, Math.min(1f, k * 1.1f), DUST_R * b, DUST_G * b, DUST_B * b, Math.min(1f, k * 1.3f));
+		float dr = MarsRegionClient.dust(0) * b, dg = MarsRegionClient.dust(1) * b, db = MarsRegionClient.dust(2) * b;
+		SpaceSky.dome(view, dr, dg, db, Math.min(1f, k * 1.1f), dr, dg, db, Math.min(1f, k * 1.3f));
 	}
 
 	/** The fog colour during a storm, blended over {@code rgb} (in place). */
@@ -165,9 +167,9 @@ public final class MarsWeatherClient {
 			return;
 		}
 		float b = 0.15f + 0.85f * brightness;
-		rgb[0] = Mth.lerp(k, rgb[0], DUST_R * b);
-		rgb[1] = Mth.lerp(k, rgb[1], DUST_G * b);
-		rgb[2] = Mth.lerp(k, rgb[2], DUST_B * b);
+		rgb[0] = Mth.lerp(k, rgb[0], MarsRegionClient.dust(0) * b);
+		rgb[1] = Mth.lerp(k, rgb[1], MarsRegionClient.dust(1) * b);
+		rgb[2] = Mth.lerp(k, rgb[2], MarsRegionClient.dust(2) * b);
 	}
 
 	/** The howl: a looping wind (the elytra rush, slowed down) whose volume follows the storm. */

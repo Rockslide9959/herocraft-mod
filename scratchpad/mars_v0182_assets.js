@@ -67,6 +67,13 @@ save(art(['................', '................', '......oooo......', '....oohhh
 save(art(['................', '................', '................', '................', '.......ooooooo..', '.....oohhhhhgmo.', '...oohhhhgggmmo.', '.oohhhhggmmmmdo.', 'ohhhgggmmmmmddo.', 'ommmmmmmmmdddo..', 'ommmmmmddddoo...',
   'oddmdddddoo.....', '.oddddooo.......', '..oooo..........', '................', '................'], { o: '#2c070c', h: '#f0704a', g: '#ffb886', m: '#b92a2c', d: '#6e131c' }), 'item/crimsonite_ingot');
 
+// a boot print pressed into sand: dark inside, a lit lip on the far side
+{
+  const rows = ['................', '................', '................', '....kkk..kkkkk..', '..kkddddkdddddk.', '.kdddddddddddddk', '.kdkdkdkddkdkddk', '.kdddddddddddddk', '.kdkdkdkddkdkddk', '.kdddddddddddddk', '..kkdddkkdddddk.', '....hhh..hhhhh..', '................', '................', '................', '................'];
+  const im = img(); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(im, x, y, hex({ k: '#5a160e', d: '#7a2216', h: '#dc7a50' }[ch], ch === 'h' ? 130 : ch === 'k' ? 190 : 150)); }));
+  save(im, 'effect/sand_print');
+}
+
 // ------------------------------------------------------------------ models, states, loot
 const bm = (n, o) => json(path.join(A, 'models', 'block', n + '.json'), o), im = (n, o) => json(path.join(A, 'models', 'item', n + '.json'), o), bs = (n, o) => json(path.join(A, 'blockstates', n + '.json'), o);
 const tex = n => id('block/' + n);
@@ -110,6 +117,14 @@ addTo(path.join(MC, 'tags', 'block', 'mineable', 'pickaxe.json'), '#' + id('mars
 addTo(path.join(D, 'tags', 'block', 'space_mineable_shovel.json'), id('crimson_sand'));
 for (const n of ['crimsonite_ore', 'crimsonite_block']) addTo(path.join(D, 'tags', 'block', 'space_needs_diamond_tool.json'), id(n));
 tag('item/crimsonite_ingots.json', [id('crimsonite_ingot')]);
+
+// ------------------------------------------------------------------ chests of the surface finds
+const it = (name, weight, min = 1, max = min) => ({ type: 'minecraft:item', name, weight, functions: [{ function: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }] });
+const chest = (n, pools) => json(path.join(D, 'loot_table', 'chests', 'space', n + '.json'), { type: 'minecraft:chest', pools: pools.map(([min, max, ...entries]) => ({ rolls: { type: 'minecraft:uniform', min, max }, entries })) });
+chest('mars_cache', [[1, 1, it(id('raw_crimsonite'), 4, 1, 2), it(id('ares_crystal'), 4, 1, 3), it('minecraft:diamond', 3, 1, 2), it('minecraft:golden_apple', 1)],
+  [3, 5, it(id('martian_iron_ingot'), 6, 2, 5), it('minecraft:gold_ingot', 4, 2, 5), it('minecraft:emerald', 3, 1, 4), it('minecraft:bone', 3, 2, 5), it('minecraft:chain', 2, 2, 5), it('minecraft:arrow', 3, 6, 14), it(id('canyon_crystal_cluster'), 2, 1, 3)]]);
+chest('mars_probe', [[1, 1, it(id('oxygen_tank'), 5), it(id('helium3_canister'), 3), it(id('star_alloy_ingot'), 1)],
+  [3, 5, it('minecraft:iron_ingot', 6, 2, 6), it('minecraft:redstone', 5, 3, 9), it('minecraft:copper_ingot', 5, 3, 9), it('minecraft:gold_nugget', 4, 4, 12), it('minecraft:quartz', 3, 2, 6), it('minecraft:compass', 2), it('minecraft:spyglass', 1), it('minecraft:lightning_rod', 2)]]);
 
 // ------------------------------------------------------------------ biomes and the dimension
 const biome = (fog, sky, effects) => ({ carvers: {}, downfall: 0.0, effects: Object.assign({ fog_color: fog, sky_color: sky, water_color: 4159204, water_fog_color: 329011 }, effects),

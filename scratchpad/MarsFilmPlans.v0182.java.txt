@@ -1,0 +1,257 @@
+	private static void plan(Minecraft mc) {
+		if (mode.startsWith("map")) {
+			map();
+			finish(mc, 5);
+		} else if (mode.startsWith("stills")) {
+			stills(mc);
+		} else {
+			films(mc);
+		}
+	}
+
+	/** A shaded map of cell 0 (and half of its neighbours), and how long columns take in each place. */
+	private static void map() {
+		int step = 4, w = 5600 / step, h = 2400 / step;
+		var img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		for (int i = 0; i < w; i++) {
+			for (int j = 0; j < h; j++) {
+				int x = (i - w / 2) * step, z = (j - h / 2) * step;
+				PlanetTerrain.Column c = mars.column(x, z);
+				double slope = c.height - mars.height(x - 3, z - 3), k = Math.max(0.35, Math.min(1.5, 0.95 + slope * 0.09 + (c.height - 70) / 420));
+				int rgb = switch (c.variant) {
+					case MARS_DUNES -> 0xB0402A;
+					case MARS_OLYMPUS -> c.lava ? 0xFF9020 : c.path > 0.5 ? 0xC0B0A0 : 0x6A4C48;
+					case MARS_CRYSTAL -> c.rift < 1 ? 0xE03048 : 0xA86050;
+					case MARS_POLAR -> 0xE8E8F0;
+					case MARS_CANYON -> 0x8C4A30;
+					default -> c.plateau > 0.5 ? 0xB08060 : 0xC07A4C;
+				};
+				int r = (int) Math.min(255, (rgb >> 16) * k), g = (int) Math.min(255, (rgb >> 8 & 255) * k), b = (int) Math.min(255, (rgb & 255) * k);
+				img.setRGB(i, j, r << 16 | g << 8 | b);
+			}
+		}
+		var gr = img.createGraphics();
+		int n = 0;
+		for (long i = Math.floorDiv(-2800, MarsFinds.CELL); i <= 2800 / MarsFinds.CELL; i++) {
+			for (long j = Math.floorDiv(-1200, MarsFinds.CELL); j <= 1200 / MarsFinds.CELL; j++) {
+				var s = MarsFinds.site(mars, i, j);
+				if (s != null) {
+					n++;
+					gr.setColor(new java.awt.Color[] { java.awt.Color.WHITE, java.awt.Color.YELLOW, java.awt.Color.GREEN, java.awt.Color.CYAN, java.awt.Color.BLACK,
+							java.awt.Color.MAGENTA }[s.kind().ordinal()]);
+					gr.fillRect(s.x() / step + w / 2 - 2, s.z() / step + h / 2 - 2, 4, 4);
+				}
+			}
+		}
+		gr.setColor(java.awt.Color.BLUE);
+		for (long k = -1; k <= 1; k++) {
+			System.out.println("[HARNESS] cell " + k + " " + mars.mars().map().layout(k) + " shafts " + mars.mars().map().shafts(k));
+			for (var e : mars.mars().map().entrances(k)) {
+				gr.fillRect(e.x() / step + w / 2 - 3, e.z() / step + h / 2 - 3, 6, 6);
+			}
+			for (var e : mars.mars().map().shafts(k)) {
+				gr.drawRect(e.x() / step + w / 2 - 4, e.z() / step + h / 2 - 4, 8, 8);
+			}
+		}
+		try {
+			javax.imageio.ImageIO.write(img, "png", new File(out, "map.png"));
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		System.out.println("[HARNESS] finds " + n);
+		// whole chunks, the same way the generator fills them
+		var l = mars.mars().map().layout(0);
+		double[][] at = { { 3000000, 0 }, { l.dunes().x(), l.dunes().z() }, { l.olympus().x() + 200, l.olympus().z() }, { l.olympus().x(), l.olympus().z() },
+				{ l.crystal().x(), l.crystal().z() }, { l.city().x(), l.city().z() } };
+		String[] name = { "plains", "dunes", "olympus slope", "olympus middle", "crystal", "plateau" };
+		for (int pass = 0; pass < 2; pass++) {
+			for (int q = 0; q < at.length; q++) {
+				long t0 = System.nanoTime();
+				var col = new net.minecraft.world.level.block.state.BlockState[384];
+				for (int i = 0; i < 64; i++) {
+					int cx = (int) at[q][0] + (i % 8 - 4) * 16, cz = (int) at[q][1] + (i / 8 - 4) * 16;
+					for (int x = cx; x < cx + 16; x++) {
+						for (int z = cz; z < cz + 16; z++) {
+							java.util.Arrays.fill(col, null);
+							var c = mars.column(x, z);
+							mars.fillColumn(x, z, c, -64, c.top(), col);
+						}
+					}
+					mars.mars().spikes(cx, cx + 15, cz, cz + 15, s -> {
+					});
+					MarsFinds.build(mars, cx, cx + 15, cz, cz + 15, (a, b) -> true, (a, b, c, d, e) -> {
+					});
+				}
+				System.out.println("[HARNESS] pass " + pass + " " + name[q] + ": " + (System.nanoTime() - t0) / 64 / 1000 + " us a chunk");
+			}
+		}
+	}
+
+	private static int at = 2;
+
+	private static void still(Minecraft mc, String name, Vec3 eye, Vec3 to, int wait) {
+		at(at, () -> server(mc, p -> view(p, eye, to)));
+		at(at += wait, () -> mc.levelRenderer.needsUpdate());
+		at(at += 12, () -> shot(mc, name + (mode.contains("night") ? "_night" : "")));
+		at += 2;
+	}
+
+	private static void stills(Minecraft mc) {
+		var m = mars.mars().map();
+		var l = m.layout(0);
+		var o = l.olympus();
+		var d = l.dunes();
+		var k = l.crystal();
+		still(mc, "olympus_far", ground(o.x() - 420, o.z() + 160, 60), new Vec3(o.x(), 190, o.z()), 420);
+		still(mc, "olympus_slope", ground(o.x() - 250, o.z() + 40, 4), new Vec3(o.x() - 100, 260, o.z()), 160);
+		still(mc, "olympus_crater", new Vec3(o.x() + 100, 300, o.z() + 40), new Vec3(o.x(), 208, o.z()), 260);
+		still(mc, "olympus_ledge", new Vec3(o.x() + 76, 216, o.z()), new Vec3(o.x(), 222, o.z() + 20), 120);
+		still(mc, "olympus_heart", new Vec3(o.x() + 46, 114, o.z()), new Vec3(o.x() - 30, 122, o.z() + 10), 120);
+		int[] mouth = mars.mars().tubeMouths(0).get(1);
+		double mx = mouth[0] - o.x(), mz = mouth[2] - o.z(), ml = Math.hypot(mx, mz);
+		still(mc, "olympus_tube_mouth", ground(mouth[0] + mx / ml * 22, mouth[2] + mz / ml * 22, 5), new Vec3(mouth[0], mouth[1] + 2, mouth[2]), 200);
+		still(mc, "dunes_high", ground(d.x(), d.z(), 60), ground(d.x() + 130, d.z() + 60, 0), 300);
+		still(mc, "dunes_ground", ground(d.x() + 20, d.z(), 2.5), ground(d.x() + 80, d.z() + 30, 8), 100);
+		still(mc, "crystal_high", ground(k.x(), k.z(), 70), ground(k.x() + 90, k.z() + 40, 0), 300);
+		double[] f = floor(k);
+		still(mc, "crystal_floor", ground(f[0], f[1], 3), ground(f[0] + f[2] * 30, f[1] + f[3] * 30, 14), 120);
+		var e = m.entrances(0).get(0);
+		Vec3 ev = new Vec3(e.x() + 0.5, e.y(), e.z() + 0.5), out2 = new Vec3(e.facing().getStepX(), 0, e.facing().getStepZ()), side = new Vec3(out2.z, 0, -out2.x);
+		still(mc, "plateau", ev.add(out2.scale(150)).add(side.scale(60)).add(0, 50, 0), ev.add(0, 12, 0), 300);
+		still(mc, "door", ev.add(out2.scale(30)).add(side.scale(2)).add(0, 3, 0), ev.add(0, 9, 0), 120);
+		var s = m.shafts(0).get(0);
+		still(mc, "hatch", new Vec3(s.x() + 9, s.y() + 6, s.z() + 6), new Vec3(s.x(), s.y(), s.z()), 200);
+		for (MarsFinds.Kind kind : MarsFinds.Kind.values()) {
+			MarsFinds.Site near = null;
+			for (long i = -16; i <= 16; i++) {
+				for (long j = -9; j <= 9; j++) {
+					var t = MarsFinds.site(mars, i, j);
+					near = t != null && t.kind() == kind && (near == null || Math.hypot(t.x(), t.z()) < Math.hypot(near.x(), near.z())) ? t : near;
+				}
+			}
+			if (near != null) {
+				int r = kind == MarsFinds.Kind.WORM_SKELETON ? 32 : 13;
+				var n = near;
+				still(mc, "find_" + kind.name().toLowerCase(java.util.Locale.ROOT), new Vec3(n.x() + r, Math.max(n.y(), mars.height(n.x() + r, n.z() + r / 2)) + r * 0.45 + 2, n.z() + r / 2.0),
+						new Vec3(n.x(), n.y() + 2, n.z()), 200);
+			}
+		}
+		finish(mc, at + 10);
+	}
+
+	/** A spot on a crystal canyon's floor near the region's middle, and the way along the canyon. */
+	private static double[] floor(MarsMap.Spot k) {
+		double[] best = null;
+		double bs = 1e9;
+		for (int x = -160; x <= 160; x += 4) {
+			for (int z = -160; z <= 160; z += 4) {
+				PlanetTerrain.Column c = mars.column(k.x() + x, k.z() + z);
+				double score = c.rift * 100 + Math.hypot(x, z) * 0.2;
+				if (score < bs) {
+					bs = score;
+					best = new double[] { k.x() + x, k.z() + z, 1, 0 };
+				}
+			}
+		}
+		double low = 1e9;
+		for (int a = 0; a < 32; a++) {
+			double dx = Math.cos(a * Math.PI / 16), dz = Math.sin(a * Math.PI / 16), sum = 0;
+			for (int r = 6; r <= 42; r += 6) {
+				sum += mars.height((int) (best[0] + dx * r), (int) (best[1] + dz * r));
+			}
+			if (sum < low) {
+				low = sum;
+				best[2] = dx;
+				best[3] = dz;
+			}
+		}
+		return best;
+	}
+
+	/** Films a moving view: {@code eye} and {@code to} of 0..1. Loads for {@code wait} ticks at the start of the move first. */
+	private static void move(Minecraft mc, String name, int ticks, int wait, java.util.function.DoubleFunction<Vec3> eye, java.util.function.DoubleFunction<Vec3> to) {
+		at(at, () -> server(mc, p -> view(p, eye.apply(0), to.apply(0))));
+		at(at += wait, () -> {
+			film(name + (mode.contains("night") ? "_night" : mode.contains("storm") ? "_storm" : ""));
+			setStep((p, i) -> view(p, eye.apply(Math.min(1, i / (double) ticks)), to.apply(Math.min(1, i / (double) ticks))));
+		});
+		at(at += ticks, () -> {
+			filming = null;
+			setStep(null);
+		});
+		at += 3;
+	}
+
+	/** Smoothed ground height, so a film doesn't bounce over every block. */
+	private static double soft(double x, double z) {
+		double h = 0;
+		for (int i = -2; i <= 2; i++) {
+			for (int j = -2; j <= 2; j++) {
+				h += mars.height((int) Math.floor(x) + i * 2, (int) Math.floor(z) + j * 2);
+			}
+		}
+		return h / 25;
+	}
+
+	private static void films(Minecraft mc) {
+		var m = mars.mars().map();
+		var l = m.layout(0);
+		var o = l.olympus();
+		var d = l.dunes();
+		var k = l.crystal();
+		if (mode.contains("storm")) {
+			server(mc, p -> com.projecthero.mod.space.weather.MarsDustStorm.force(true, 72000));
+			at += 620;
+		}
+		move(mc, "olympus_flight", 260, 420, q -> new Vec3(o.x() + Math.cos(q * 2.6 + 2.6) * (400 - 270 * q), 130 + 190 * q, o.z() + Math.sin(q * 2.6 + 2.6) * (400 - 270 * q)),
+				q -> new Vec3(o.x(), 225 - 10 * q, o.z()));
+		// round the lava lake on its ledge
+		move(mc, "olympus_crater_walk", 160, 200, q -> ring(o, 1 + q * 1.6, 77, 4), q -> ring(o, 1 + q * 1.6 + 0.7, 60, 6));
+		move(mc, "dunes_flight", 200, 300, q -> new Vec3(d.x() - 180 + 360 * q, 128, d.z() - 60 + 90 * q), q -> new Vec3(d.x() - 60 + 360 * q, 80, d.z() - 20 + 90 * q));
+		move(mc, "dunes_walk", 160, 200, q -> new Vec3(d.x() + 50 * q, soft(d.x() + 50 * q, d.z() + 14 * q) + 3.2, d.z() + 14 * q),
+				q -> new Vec3(d.x() + 50 * q + 30, soft(d.x() + 50 * q, d.z() + 14 * q) + 5 + 2 * q, d.z() + 14 * q + 12));
+		move(mc, "crystal_flight", 200, 300, q -> new Vec3(k.x() - 170 + 340 * q, 128, k.z() + 60 - 90 * q), q -> new Vec3(k.x() - 90 + 340 * q, 50, k.z() + 30 - 90 * q));
+		double[] f = floor(k);
+		List<double[]> way = canyonWay(f);
+		move(mc, "crystal_walk", 220, 200, q -> along(way, q * 0.8, 4), q -> along(way, q * 0.8 + 0.2, 9));
+		var e = m.entrances(0).get(0);
+		Vec3 ev = new Vec3(e.x() + 0.5, e.y(), e.z() + 0.5), o2 = new Vec3(e.facing().getStepX(), 0, e.facing().getStepZ());
+		move(mc, "door_walk", 160, 300, q -> ev.add(o2.scale(95 - 80 * q)).add(0, 16 - 13 * Math.min(1, q * 1.6), 0), q -> ev.add(0, 8 + 4 * q, 0));
+		finish(mc, at + 10);
+	}
+
+	private static Vec3 ring(MarsMap.Spot o, double a, double r, double up) {
+		return new Vec3(o.x() + Math.cos(a) * r, 212 + up, o.z() + Math.sin(a) * r);
+	}
+
+	private static List<double[]> canyonWay(double[] f) {
+		List<double[]> way = new ArrayList<>();
+		double x = f[0], z = f[1], a = Math.atan2(f[3], f[2]);
+		for (int i = 0; i < 70; i++) {
+			way.add(new double[] { x, z });
+			double best = 1e9, ba = a;
+			for (double t = a - 0.5; t <= a + 0.5; t += 0.1) {
+				double s = mars.column((int) (x + Math.cos(t) * 7), (int) (z + Math.sin(t) * 7)).rift * 10 + Math.abs(t - a);
+				if (s < best) {
+					best = s;
+					ba = t;
+				}
+			}
+			a = ba;
+			x += Math.cos(a) * 2;
+			z += Math.sin(a) * 2;
+		}
+		return way;
+	}
+
+	private static Vec3 along(List<double[]> way, double q, double up) {
+		double i = Math.max(2, Math.min(way.size() - 4.001, q * (way.size() - 1)));
+		double x = 0, z = 0;
+		for (int k = -2; k <= 2; k++) {
+			double[] a = way.get((int) i + k), b = way.get((int) i + k + 1);
+			double f = i - Math.floor(i);
+			x += (a[0] + (b[0] - a[0]) * f) / 5;
+			z += (a[1] + (b[1] - a[1]) * f) / 5;
+		}
+		return new Vec3(x, soft(x, z) + up, z);
+	}
