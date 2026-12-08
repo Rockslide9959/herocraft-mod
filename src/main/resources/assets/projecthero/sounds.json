@@ -4861,7 +4861,8 @@
     "subtitle": "subtitles.projecthero.saiyan_aura_loop_gold",
     "sounds": [
       {
-        "name": "projecthero:saiyan/aura_loop_gold"
+        "name": "minecraft:item/elytra/elytra_loop",
+        "pitch": 1.2
       }
     ]
   },
@@ -4869,7 +4870,8 @@
     "subtitle": "subtitles.projecthero.saiyan_aura_loop_red",
     "sounds": [
       {
-        "name": "projecthero:saiyan/aura_loop_red"
+        "name": "minecraft:item/elytra/elytra_loop",
+        "pitch": 0.9
       }
     ]
   },
@@ -4877,10 +4879,16 @@
     "subtitle": "subtitles.projecthero.saiyan_transform_burst",
     "sounds": [
       {
-        "name": "projecthero:saiyan/transform_burst1"
+        "name": "minecraft:random/explode1"
       },
       {
-        "name": "projecthero:saiyan/transform_burst2"
+        "name": "minecraft:random/explode2"
+      },
+      {
+        "name": "minecraft:random/explode3"
+      },
+      {
+        "name": "minecraft:random/explode4"
       }
     ]
   },
@@ -4888,7 +4896,8 @@
     "subtitle": "subtitles.projecthero.saiyan_power_down",
     "sounds": [
       {
-        "name": "projecthero:saiyan/power_down"
+        "name": "minecraft:random/fizz",
+        "pitch": 0.8
       }
     ]
   },
@@ -4896,10 +4905,8 @@
     "subtitle": "subtitles.projecthero.saiyan_ki_dash",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1"
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2"
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.558
       }
     ]
   },
@@ -4907,7 +4914,8 @@
     "subtitle": "subtitles.projecthero.saiyan_exhausted",
     "sounds": [
       {
-        "name": "projecthero:saiyan/exhausted"
+        "name": "minecraft:random/fizz",
+        "pitch": 0.6
       }
     ]
   },
@@ -4915,14 +4923,9 @@
     "subtitle": "subtitles.projecthero.saiyan_take_off",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 0.8,
-        "volume": 0.82
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 0.8,
-        "volume": 0.82
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.416,
+        "pitch": 0.8
       }
     ]
   },
@@ -4930,14 +4933,9 @@
     "subtitle": "subtitles.projecthero.saiyan_land",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 0.7,
-        "volume": 0.67
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 0.7,
-        "volume": 0.67
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.345,
+        "pitch": 0.7
       }
     ]
   },
@@ -4945,14 +4943,24 @@
     "subtitle": "subtitles.projecthero.saiyan_land_heavy",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 0.7,
-        "volume": 0.5
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.285,
+        "pitch": 0.9
       },
       {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 0.7,
-        "volume": 0.5
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.285,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.285,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "volume": 0.285,
+        "pitch": 0.9
       }
     ]
   },
@@ -4960,14 +4968,9 @@
     "subtitle": "subtitles.projecthero.saiyan_ui_dodge",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 1.9,
-        "volume": 0.7
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 1.9,
-        "volume": 0.7
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.324,
+        "pitch": 1.9
       }
     ]
   },
@@ -5056,14 +5059,39 @@
     "subtitle": "subtitles.projecthero.saiyan_swing",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 1.7,
-        "volume": 0.45
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.173,
+        "pitch": 1.1
       },
       {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 1.7,
-        "volume": 0.45
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.173,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.173,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.173,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.173,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.173,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.173,
+        "pitch": 1.1
       }
     ]
   },
@@ -5139,14 +5167,9 @@
     "subtitle": "subtitles.projecthero.saiyan_ki_blast",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 1.9,
-        "volume": 0.63
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 1.9,
-        "volume": 0.63
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.292,
+        "pitch": 1.9
       }
     ]
   },
@@ -5164,14 +5187,9 @@
     "subtitle": "subtitles.projecthero.saiyan_rain_shot",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 1.9,
-        "volume": 0.7
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 1.9,
-        "volume": 0.7
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.311,
+        "pitch": 1.7
       }
     ]
   },
@@ -5284,14 +5302,9 @@
     "subtitle": "subtitles.projecthero.saiyan_spirit_bomb_throw",
     "sounds": [
       {
-        "name": "projecthero:saiyan/ki_dash1",
-        "pitch": 0.5,
-        "volume": 0.45
-      },
-      {
-        "name": "projecthero:saiyan/ki_dash2",
-        "pitch": 0.5,
-        "volume": 0.45
+        "name": "minecraft:mob/breeze/shoot",
+        "volume": 0.262,
+        "pitch": 0.5
       }
     ]
   },
@@ -5299,9 +5312,24 @@
     "subtitle": "subtitles.projecthero.saiyan_spirit_bomb_explode",
     "sounds": [
       {
-        "name": "projecthero:saiyan/power_down",
-        "pitch": 0.5,
-        "volume": 0.5
+        "name": "minecraft:random/explode1",
+        "volume": 0.358,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.358,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.358,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.358,
+        "pitch": 0.5
       }
     ]
   },
@@ -8910,6 +8938,20 @@
       {
         "name": "minecraft:tile/piston/in",
         "pitch": 0.6
+      }
+    ]
+  },
+  "saiyan_exhausted.layer1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/land1",
+        "volume": 0.8,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:mob/breeze/land2",
+        "volume": 0.8,
+        "pitch": 0.7
       }
     ]
   }

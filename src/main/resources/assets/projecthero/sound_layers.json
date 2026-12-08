@@ -266,5 +266,8 @@
   },
   "oxygen_filler_pump": {
     "oxygen_filler_pump.layer1": 20
+  },
+  "saiyan_exhausted": {
+    "saiyan_exhausted.layer1": 0
   }
 }
