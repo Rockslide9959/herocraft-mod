@@ -77,6 +77,14 @@ public class TitanFixesGameTests implements FabricGameTest {
 		TitanShifter.transform(p);
 		helper.runAfterDelay(SETTLE, () -> {
 			TitanFormEntity form = TitanShifter.formOf(p);
+			// v0.18.2: keep the chunks round the Titan entity-ticking -- on CI the flung chunk could land in one that never ticked it (tc 0)
+			net.minecraft.server.level.ServerLevel lvl = helper.getLevel();
+			int fx = form.blockPosition().getX() >> 4, fz = form.blockPosition().getZ() >> 4;
+			for (int cx = fx - 3; cx <= fx + 3; cx++) {
+				for (int cz = fz - 3; cz <= fz + 3; cz++) {
+					lvl.setChunkForced(cx, cz, true);
+				}
+			}
 			int before = TitanLimbChunkEntity.liveCount();
 			helper.assertTrue(form.sever(TitanFormEntity.LIMB_R_ARM), "the arm comes off");
 			List<TitanLimbChunkEntity> chunks = chunksNear(helper, form.position());
@@ -96,6 +104,13 @@ public class TitanFixesGameTests implements FabricGameTest {
 					.thenWaitUntil(() -> {
 						helper.assertTrue(c.isRemoved(), "dissolved away after ~18 s");
 						helper.assertTrue(c.dissolveProgress(0) >= 1.0f, "fully dissolved");
+					})
+					.thenExecute(() -> {
+						for (int cx = fx - 3; cx <= fx + 3; cx++) {
+							for (int cz = fz - 3; cz <= fz + 3; cz++) {
+								lvl.setChunkForced(cx, cz, false);
+							}
+						}
 					})
 					.thenSucceed();
 		});
