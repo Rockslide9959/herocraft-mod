@@ -351,7 +351,7 @@ public class KharakEntity extends GiantFighter {
 					roar();
 					if (match != null) {
 						match.arena().roar();
-						match.arena().announce(Component.translatable("projecthero.mars_match.kharak"), Component.translatable("projecthero.mars_match.kharak.enter"));
+						match.arena().announce(Component.translatable("projecthero.mars_match.kharak.short"), Component.translatable("projecthero.mars_match.kharak.enter")); // short title: the full name overflows the title text on small screens
 					}
 				}
 				if (t >= 126) {

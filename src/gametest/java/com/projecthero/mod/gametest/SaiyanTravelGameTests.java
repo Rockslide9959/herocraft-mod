@@ -164,7 +164,7 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void sealedDimensions(GameTestHelper helper) {
-		helper.assertTrue(KiTransmission.sealed(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Ares");
+		helper.assertTrue(KiTransmission.sealed(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");
 		helper.assertTrue(KiTransmission.sealed(ResourceKey.create(Registries.DIMENSION, ProjectHeroMod.id("any_boss_arena"))), "the mod's own places by default");
 		helper.assertTrue(!KiTransmission.sealed(SpaceDimensions.MOON) && !KiTransmission.sealed(SpaceDimensions.MARS) && !KiTransmission.sealed(Level.OVERWORLD)
 				&& !KiTransmission.sealed(Level.NETHER) && !KiTransmission.sealed(Level.END), "the planets and vanilla are open");

@@ -148,6 +148,6 @@ public final class TrialsChunkGenerator extends ChunkGenerator {
 
 	@Override
 	public void addDebugScreenInfo(List<String> lines, RandomState rs, BlockPos pos) {
-		lines.add("Trials of Ares, slot " + TrialsPlan.slotOf(pos.getX()));
+		lines.add("Trials of Mars, slot " + TrialsPlan.slotOf(pos.getX()));
 	}
 }

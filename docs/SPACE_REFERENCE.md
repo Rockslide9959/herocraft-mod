@@ -241,7 +241,7 @@ All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, bl
 on fresh, fairly level (22 blocks of relief at most, best of 8 spots per square), ordinary ground: never on old ground, Olympus, dunes, crystal canyons, canyons, mesas,
 plateaus (the poles are fine: the ice is only a skin), or within 340 of a city's middle. A crater 42 across on level ground, up to 80 on uneven ground (slope 1:1) round a shaft 30 across; a ramp 9 wide spirals down the
 wall (20 blocks a turn, slab half-steps, a low wall on the inner edge, magma lamps every 6 blocks) to a domed cavern 48 across at Y -55.
-Below Y -40 it is a deep cavern: the Trials of Ares take you (drums from -28). Bone and brick posts with bright crystal stand on the rim.
+Below Y -40 it is a deep cavern: the Trials of Mars take you (drums from -28). Bone and brick posts with bright crystal stand on the rim.
 Carved per column in `MarsGround.decorate`; sites are cached per grid square.
 
 **Raider patrols (v0.18.2, `space/mob/RaiderPatrols`, all numbers there):** the Raiders' only natural spawn. 3-5 Raiders appear 72-112
@@ -398,7 +398,7 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
 
 `space/mars/rover` and `space/mars/worm`; everything about them is in docs/MARS_WORM_ROVER_REFERENCE.md.
 
-## The asteroid belt and the Voidmaw (v0.18.2)
+## The asteroid belt and Rulk (v0.18.2)
 
 **Asteroids** (`space/worldgen/SpaceRocks`, every number is a constant there). One cell every 32 blocks (was 36) in the belt (r 3400..4000,
 Y 380..820). The chance a cell holds an asteroid is `beltDensity`: 55% in the middle of the band, fading over the outer 120 blocks.
@@ -421,7 +421,7 @@ heart of radius min(4, 0.3 r): rocky 35% Meteoric / 20% Stardust / 10% redstone 
 (`door`); a crystal one is lined with amethyst (8% budding). No new ore was added. New asteroids only appear in chunks that
 haven't generated yet.
 
-**The Voidmaw** (`space/belt`: `BeltWorm` registration/spawns/rewards, `VoidmawEntity`, `VoidmawPart`, `VoidmawDebrisEntity`,
+**Rulk** (shown as Rulk since v0.18.2; ids and classes still say voidmaw) (`space/belt`: `BeltWorm` registration/spawns/rewards, `VoidmawEntity`, `VoidmawPart`, `VoidmawDebrisEntity`,
 `VoidmawPickaxe`; client `client/space/belt/VoidmawRenderer`, drawn in code from the spine, no model file). A 44-block worm; its body
 follows its head's path with the Sandworm's `SandwormSpine`; nine hit-boxes (head + 8). 650 health, 8 armour, never saved. Shared
 `BossThreat` table (range 96, holds during coil/lunge/burrow), purple boss bar within 96 blocks. Roams from asteroid to asteroid,
@@ -440,11 +440,11 @@ it swallows add raw Meteoric Iron to the reward (1 per 4, at most 24).
 The open maw (head box) takes x1.5. Below 40% health it is 15% faster and spits more. **Spawns**: every 10 s per player in the belt
 (not creative/spectator) a 1-in-24 roll; none if a worm is within 400 blocks or one died within 400 blocks in the last 5 minutes
 (`BeltWorm.DEATHS`, cleared by ServerStateReset). It comes out of the biggest asteroid near a spot 70-100 blocks away. It leaves once no
-player is within 160 blocks for a minute. **Rewards**: every player who hurt it (within 200) gets `gameplay/voidmaw` (2-4 Voidmaw Plates,
+player is within 160 blocks for a minute. **Rewards**: every player who hurt it (within 200) gets `gameplay/voidmaw` (2-4 Rulk Plates,
 8-16 raw Meteoric Iron, 6-12 Stardust, 4-10 amethyst shards, 50% 1-3 diamonds, 30% 1-2 emeralds, 25% a Star Alloy Ingot), the swallowed
-ore, 120 XP and the `voidmaw` advancement; the kill counts in vanilla stats. **Voidmaw Pickaxe** (3 plates + Star Alloy Ingot + 2 sticks):
+ore, 120 XP and the `voidmaw` advancement; the kill counts in vanilla stats. **Rulk Pickaxe** (3 plates + Star Alloy Ingot + 2 sticks):
 Star Alloy tier, no "not on the ground" slowdown (`PlayerMixin`), 25% of ores it breaks drop twice. Op command:
-`/phvoidmaw summon | attack <lunge|coil|spit|burrow> | clear`. Tests: `AsteroidBeltGameTests`. Lang: `assets/projecthero_belt/lang`.
+`/phrulk` (alias `/phvoidmaw`) `summon | attack <lunge|coil|spit|burrow> | clear`. Tests: `AsteroidBeltGameTests`. Lang: `assets/projecthero_belt/lang`.
 
 ## Tests
 
