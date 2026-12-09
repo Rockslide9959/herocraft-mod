@@ -1,0 +1,237 @@
+// v0.18.2 space height 3,000 + beds in space: a self-driving, self-closing (3 min) client check. To use: copy to
+// src/client/java/com/projecthero/mod/client/SpaceBedHarness.java, add "com.projecthero.mod.client.SpaceBedHarness" to the client
+// entrypoints in fabric.mod.json, write run/spacebed.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+public final class SpaceBedHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile int ticks;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("spacebed.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "bed-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			try {
+				Thread.sleep(1000);
+			} catch (InterruptedException e) {
+			}
+			Runtime.getRuntime().halt(0);
+		}, "bed-check");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[BEDCHECK] " + s);
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			try {
+				Thread.sleep(5);
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			ticks(1);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		ticks(2);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static BlockPos ground(ServerLevel l, int x, int z) {
+		l.getChunk(x >> 4, z >> 4);
+		return new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+	}
+
+	/** Puts a bed (foot at {@code foot}, head to the north) and an anchor beside it, with the camera looking at both. */
+	private static void use(ServerPlayer p, ServerLevel l, BlockPos foot, String label) {
+		BlockPos head = foot.north();
+		l.setBlockAndUpdate(foot, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT));
+		l.setBlockAndUpdate(head, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.HEAD));
+		BlockPos anchor = foot.east(2);
+		l.setBlockAndUpdate(anchor, Blocks.RESPAWN_ANCHOR.defaultBlockState().setValue(RespawnAnchorBlock.CHARGE, 4));
+		p.teleportTo(l, foot.getX() + 0.5, foot.getY(), foot.getZ() + 2.5, 180, 25);
+		p.setGameMode(GameType.SURVIVAL);
+		p.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO, 0, true, false);
+		float hp = p.getHealth();
+		var bed = l.getBlockState(head).useWithoutItem(l, p, new BlockHitResult(Vec3.atCenterOf(head), Direction.UP, head, false));
+		log(label + " bed: " + bed + ", bed still there " + l.getBlockState(head).is(Blocks.RED_BED) + ", spawn " + p.getRespawnDimension().location() + " "
+				+ p.getRespawnPosition() + ", sleeping " + p.isSleeping() + ", health " + hp + " -> " + p.getHealth() + ", day " + l.isDay());
+		p.stopSleepInBed(true, true);
+		p.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO, 0, true, false);
+		var a = l.getBlockState(anchor).useWithoutItem(l, p, new BlockHitResult(Vec3.atCenterOf(anchor), Direction.UP, anchor, false));
+		log(label + " anchor: " + a + ", still there " + l.getBlockState(anchor).is(Blocks.RESPAWN_ANCHOR) + ", spawn " + p.getRespawnDimension().location() + " "
+				+ p.getRespawnPosition() + ", health " + p.getHealth());
+		p.setGameMode(GameType.CREATIVE);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(854, 480);
+			String world = "BED_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE));
+		server(p -> {
+			p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			p.serverLevel().getGameRules().getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.serverLevel().setDayTime(18000);
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.teleportTo(p.getX(), 2985, p.getZ());
+		});
+		ticks(20);
+		shot("climb_2985");
+		log("at Y " + MC.player.getY() + " in " + MC.level.dimension().location());
+		for (int y = 2990; y <= 3004 && MC.level.dimension() == net.minecraft.world.level.Level.OVERWORLD; y += 2) {
+			int yy = y;
+			server(p -> p.teleportTo(p.getX(), yy, p.getZ())); // climbing past the line in 2-block steps
+			ticks(2);
+			if (yy == 2998) {
+				log("at Y 2998 still in " + MC.level.dimension().location());
+			}
+		}
+		until("space", 200, () -> MC.level.dimension() == SpaceDimensions.SPACE);
+		ticks(30);
+		log("handed to " + MC.level.dimension().location() + " at Y " + MC.player.getY());
+		shot("space_arrival");
+		for (var d : new Object[][] { { SpaceDimensions.MOON, "moon" }, { SpaceDimensions.MARS, "mars" }, { SpaceDimensions.ICY_MOON, "icy_moon" },
+				{ SpaceDimensions.SPACE, "space" }, { com.projecthero.mod.galactus.orbit.GalactusOrbit.DIMENSION, "galactus_orbit" } }) {
+			@SuppressWarnings("unchecked")
+			var key = (net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>) d[0];
+			String name = (String) d[1];
+			server(p -> {
+				ServerLevel l = p.server.getLevel(key);
+				if (l == null) {
+					log(name + ": no such level");
+					return;
+				}
+				BlockPos g = name.equals("space") || name.equals("galactus_orbit") ? new BlockPos(0, 200, 0) : ground(l, 8, 8);
+				if (name.equals("space") || name.equals("galactus_orbit")) {
+					for (int x = -2; x <= 4; x++) {
+						for (int z = -3; z <= 4; z++) {
+							l.setBlockAndUpdate(g.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+						}
+					}
+				}
+				use(p, l, g, name);
+			});
+			until(name + " arrival", 200, () -> MC.level.dimension() == key);
+			ticks(50);
+			shot("bed_" + name);
+		}
+		// die on Mars with the anchor set there: come back at the anchor on Mars
+		server(p -> {
+			ServerLevel l = p.server.getLevel(SpaceDimensions.MARS);
+			BlockPos g = ground(l, 40, 40);
+			BlockPos foot = g;
+			l.setBlockAndUpdate(foot, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT));
+			l.setBlockAndUpdate(foot.north(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.HEAD));
+			p.teleportTo(l, foot.getX() + 0.5, foot.getY(), foot.getZ() + 2.5, 180, 20);
+			p.setRespawnPosition(SpaceDimensions.MARS, foot.north(), 0, false, true);
+			p.setGameMode(GameType.SURVIVAL);
+		});
+		ticks(40);
+		server(p -> p.kill());
+		ticks(30);
+		client(() -> MC.player.respawn());
+		until("respawn", 200, () -> MC.player != null && MC.player.isAlive() && MC.screen == null);
+		ticks(40);
+		log("respawned in " + MC.level.dimension().location() + " at " + MC.player.blockPosition());
+		shot("respawn_mars_bed");
+	}
+}
