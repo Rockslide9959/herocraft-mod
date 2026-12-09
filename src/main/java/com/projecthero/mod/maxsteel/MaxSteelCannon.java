@@ -277,7 +277,7 @@ public final class MaxSteelCannon {
 		BlockHitResult wall = level.clip(new ClipContext(muzzle, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 		Vec3 end = wall.getType() == HitResult.Type.MISS ? far : wall.getLocation();
 		double width = lerp((float) MaxSteelConfig.CANNON_BEAM_WIDTH_MIN, (float) MaxSteelConfig.CANNON_BEAM_WIDTH_MAX, frac);
-		float damage = Math.min(MaxSteelConfig.MAX_HIT, lerp(MaxSteelConfig.CANNON_MIN_DAMAGE, MaxSteelConfig.CANNON_FULL_DAMAGE, frac));
+		float damage = lerp(MaxSteelConfig.CANNON_MIN_DAMAGE, MaxSteelConfig.CANNON_FULL_DAMAGE, frac); // v0.18.2 (user: "I want those gone aswell"): no MAX_HIT cap any more
 
 		// everything the beam passes through, nearest first; the beam stops early only at a wall
 		List<LivingEntity> struck = new ArrayList<>();
