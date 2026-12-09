@@ -1,0 +1,295 @@
+// v0.18.2 Village Watch Post film harness (self-driving, self-closing, 3 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/WatchPostFilmHarness.java, add "com.projecthero.mod.client.WatchPostFilmHarness" to the
+// client entrypoints in fabric.mod.json, write run/watchpost.flag = "<out dir>", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.crime.CrimeVillages;
+import com.projecthero.mod.crime.WatchPosts;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/WatchPostFilmHarness.v0182.java.txt. */
+public final class WatchPostFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile int ticks;
+	private static BlockPos post;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("watchpost.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "watchpost-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "watchpost-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void cmd(ServerPlayer p, String c) {
+		p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack(), c);
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "WATCH_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			p.serverLevel().setDayTime(5000);
+			p.serverLevel().setWeatherParameters(6000, 0, false, false);
+		});
+		ticks(60);
+		server(p -> {
+			ServerLevel level = p.serverLevel();
+			Optional<BlockPos> bell = CrimeVillages.findBell(level, p.blockPosition(), 128);
+			log("bell " + bell);
+			if (bell.isEmpty()) {
+				// no village came out of /place: a small hand-built square around a bell
+				BlockPos c = p.blockPosition();
+				int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+				for (BlockPos q : BlockPos.betweenClosed(c.getX() - 8, y - 1, c.getZ() - 8, c.getX() + 8, y - 1, c.getZ() + 8)) {
+					level.setBlockAndUpdate(q, net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
+				}
+				for (BlockPos q : BlockPos.betweenClosed(c.getX() - 8, y, c.getZ() - 8, c.getX() + 8, y + 6, c.getZ() + 8)) {
+					level.setBlockAndUpdate(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+				}
+				BlockPos bp = new BlockPos(c.getX() - 3, y, c.getZ() - 2);
+				level.setBlockAndUpdate(bp, net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState());
+				level.setBlockAndUpdate(bp.above(), net.minecraft.world.level.block.Blocks.BELL.defaultBlockState()
+						.setValue(net.minecraft.world.level.block.BellBlock.ATTACHMENT, net.minecraft.world.level.block.state.properties.BellAttachType.FLOOR));
+				level.setBlockAndUpdate(bp.offset(-2, 0, 0), net.minecraft.world.level.block.Blocks.HAY_BLOCK.defaultBlockState());
+				level.setBlockAndUpdate(bp.offset(-2, 1, 0), net.minecraft.world.level.block.Blocks.HAY_BLOCK.defaultBlockState());
+				level.setBlockAndUpdate(bp.offset(2, 0, -1), net.minecraft.world.level.block.Blocks.COMPOSTER.defaultBlockState());
+				level.setBlockAndUpdate(bp.offset(-1, 0, -3), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+				level.setBlockAndUpdate(bp.offset(-1, 1, -3), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+				level.setBlockAndUpdate(bp.offset(-1, 2, -3), net.minecraft.world.level.block.Blocks.LANTERN.defaultBlockState());
+				for (int i = 0; i < 2; i++) {
+					net.minecraft.world.entity.npc.Villager v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+					v.moveTo(bp.getX() + 1.5 - i * 4, y, bp.getZ() - 2.5, 160f, 0f);
+					v.setNoAi(true);
+					level.addFreshEntity(v);
+				}
+				bell = Optional.of(bp.above().immutable()); // its POI lands after this task
+				post = new BlockPos(bp.getX() + 3, y, bp.getZ() + 1);
+				log("hand-built bell " + bell);
+			}
+			if (bell.isEmpty()) {
+				throw new IllegalStateException("no bell");
+			}
+			BlockPos b = bell.get();
+			BlockPos spot = post;
+			for (int r = 3; r < 10 && spot == null; r++) {
+				for (int[] d : new int[][] { { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r }, { r, r }, { -r, r } }) {
+					BlockPos g = CrimeVillages.groundAt(level, b.getX() + d[0], b.getZ() + d[1], b.getY(), 4);
+					if (g != null && CrimeVillages.groundAt(level, g.getX(), g.getZ() + 4, g.getY(), 1) != null) {
+						spot = g;
+						break;
+					}
+				}
+			}
+			if (spot == null) {
+				throw new IllegalStateException("no spot near the bell");
+			}
+			post = spot;
+			log("post spot " + post + " village " + CrimeVillages.nameFor(b));
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			// stand 3.5 blocks south of the spot, looking north and a little down at it
+			p.connection.teleport(post.getX() + 0.5, post.getY(), post.getZ() + 3.5, 180f, 22f);
+		});
+		ticks(40);
+		server(p -> {
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(WatchPosts.WATCH_POST_ITEM));
+			BlockPos below = post.below();
+			UseOnContext ctx = new UseOnContext(p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(below).add(0, 0.5, 0), Direction.UP, below, false));
+			log("place -> " + p.getMainHandItem().useOn(ctx) + " now " + p.serverLevel().getBlockState(post));
+		});
+		client(() -> MC.gui.getChat().clearMessages(false));
+		ticks(12);
+		shot("watch_post_under_watch");
+		// a crime check here: should refuse (village is watched)
+		server(p -> {
+			p.server.setDifficulty(Difficulty.NORMAL, true);
+			Optional<BlockPos> bell = CrimeVillages.findBell(p.serverLevel(), p.blockPosition(), 96);
+			log("watched=" + bell.map(b -> WatchPosts.watched(p.serverLevel(), b)).orElse(false)
+					+ " trigger -> " + com.projecthero.mod.crime.CrimeScheduler.tryStartNear(p.serverLevel(), p, true));
+			p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		});
+		// a closer angle, at dusk, to show the lantern light
+		server(p -> {
+			p.serverLevel().setDayTime(13200);
+			p.connection.teleport(post.getX() + 0.5, post.getY(), post.getZ() + 2.8, 180f, 30f);
+		});
+		ticks(30);
+		shot("watch_post_dusk");
+		// the recipe in a crafting grid
+		server(p -> {
+			p.serverLevel().setDayTime(5000);
+			p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new CraftingMenu(id, inv, ContainerLevelAccess.create(pl.level(), pl.blockPosition())) {
+				@Override
+				public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+					return true;
+				}
+			}, Component.translatable("container.crafting")));
+		});
+		ticks(10);
+		server(p -> {
+			if (p.containerMenu instanceof CraftingMenu m) {
+				ItemStack[] grid = { new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.LANTERN), new ItemStack(Items.IRON_BLOCK),
+						new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.BELL), new ItemStack(Items.IRON_BLOCK),
+						new ItemStack(Items.EMERALD), new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.EMERALD) };
+				for (int i = 0; i < 9; i++) {
+					m.getSlot(1 + i).set(grid[i]);
+				}
+				m.slotsChanged(null);
+				m.broadcastChanges();
+				log("result " + m.getSlot(0).getItem());
+			}
+		});
+		ticks(15);
+		shot("watch_post_recipe");
+		// hover the result for its tooltip
+		client(() -> {
+			if (MC.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> scr) {
+				double sx = MC.getWindow().getGuiScaledWidth() / 2.0 + 124 - 88;
+				double sy = MC.getWindow().getGuiScaledHeight() / 2.0 + 35 - 83 + 8;
+				double scale = MC.getWindow().getGuiScale();
+				org.lwjgl.glfw.GLFW.glfwSetCursorPos(MC.getWindow().getWindow(), sx * scale, sy * scale);
+			}
+		});
+		ticks(10);
+		shot("watch_post_recipe_tooltip");
+		client(() -> MC.setScreen(null));
+		// breaking it: the "no longer watched" line
+		server(p -> {
+			p.connection.teleport(post.getX() + 0.5, post.getY(), post.getZ() + 3.5, 180f, 22f);
+			p.gameMode.destroyBlock(post);
+		});
+		ticks(10);
+		shot("watch_post_removed");
+	}
+}
