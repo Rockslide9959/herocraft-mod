@@ -1,4 +1,4 @@
-# Mars and the Trials of Ares (v0.18.2)
+# Mars and the Trials of Mars (v0.18.2)
 
 ## The user's words
 
@@ -47,15 +47,15 @@ Everything below is the plan the user approved, plus details the coordinator fil
 | 7 | Chariots: enemies on war rovers, which you can steal |
 | 8 | The Sinking Floor: fight while lava rises |
 | 9 | The Twins: kill both within 10 s or one revives the other |
-| 10 | Kharak the Unbroken |
+| 10 | Uthgra'vuul - The Unchallenged |
 
 - Teams always fight together; enemies scale with the number of players.
 - Squadmates can pick each other up (`SquadKnockdown`; make it work for a team of strangers too). A player who dies watches from the stands and is back for the next match.
 - Losing (whole team down): wake in the cell with all items and retry that match. Each loss makes it 10% easier, up to 50%.
-- **Crowd bar:** fighting well fills it; a full bar lets the team skip a match. 10 matches at most, about 7 at best. Kharak can't be skipped.
+- **Crowd bar:** fighting well fills it; a full bar lets the team skip a match. 10 matches at most, about 7 at best. Uthgra'vuul can't be skipped.
 - Everyone is healed and their powers are ready at the start of each match (*filled in*).
 
-## 5. Kharak the Unbroken (mars-fighters)
+## 5. Uthgra'vuul - The Unchallenged (mars-fighters)
 
 A four-armed giant about 5 blocks tall (GeckoLib body; every boss uses the shared threat table and switches targets).
 1. **Four weapons:** sword, spear, hammer, shield. Break them one at a time.
@@ -64,7 +64,7 @@ A four-armed giant about 5 blocks tall (GeckoLib body; every boss uses the share
 
 ## 6. Winning
 
-Freedom, never kidnapped again, the cities open for trading, a set of Crimsonite gladiator armour, one of Kharak's weapons, the Champion's title. Champions can come back any time for a harder version, entered by choice, and leave it whenever they like.
+Freedom, never kidnapped again, the cities open for trading, a set of Crimsonite gladiator armour, one of Uthgra'vuul's weapons, the Champion's title. Champions can come back any time for a harder version, entered by choice, and leave it whenever they like.
 
 ## 7. The cities (mars-city)
 
@@ -80,7 +80,7 @@ Freedom, never kidnapped again, the cities open for trading, a set of Crimsonite
 | Session | Package / files | Gives the others |
 |---|---|---|
 | mars-trials | `space/mars/trials`, the pocket dimension and its generator, prison, arena, kidnapping, HUD | the API below |
-| mars-fighters | `space/mars/fighters` | matches 1-10 registered with the API, Kharak, gladiator armour and Kharak's weapons |
+| mars-fighters | `space/mars/fighters` | matches 1-10 registered with the API, Uthgra'vuul, gladiator armour and Uthgra'vuul's weapons |
 | mars-city | `space/mars/city` | `MarsUnderground.forbidden`, Martian townsfolk |
 | mars-surface | `space/mars/surface`, the Mars parts of `PlanetChunkGenerator`, Mars biomes | regions, Crimsonite ore and ingot, clues |
 | mars-worm-rover | `space/mars/worm`, `space/mars/rover` | Sandworm, Thumper, Rover; a war-rover base class for match 7 |

@@ -209,7 +209,7 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 	public void voidmawDropsItsLootAndDies(GameTestHelper h) {
 		VoidmawEntity w = worm(h);
 		List<ItemStack> loot = BeltWorm.loot(h.getLevel(), w.position(), w);
-		h.assertTrue(count(loot, BeltWorm.PLATE) >= 2, "Voidmaw Plates: " + loot);
+		h.assertTrue(count(loot, BeltWorm.PLATE) >= 2, "Rulk Plates: " + loot);
 		h.assertTrue(count(loot, SpaceItems.RAW_METEORIC_IRON) >= 8 && count(loot, SpaceItems.STARDUST) >= 6, "a pile of belt ores: " + loot);
 		BeltWorm.clearSessionState();
 		h.assertTrue(BeltWorm.canSpawnNear(w.position(), 0, h.getLevel().getGameTime()), "nothing stops a worm before");

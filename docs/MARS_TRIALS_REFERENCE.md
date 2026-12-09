@@ -1,4 +1,4 @@
-# The Trials of Ares: kidnapping, prison, arena (v0.18.2)
+# The Trials of Mars: kidnapping, prison, arena (v0.18.2)
 
 The design is `MARS_TRIALS_DESIGN.md`. This is how `space/mars/trials` works. All sounds are vanilla ones, pitched and layered.
 

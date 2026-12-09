@@ -96,7 +96,7 @@ Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form
   top: onto it. Nothing: mid-air, flying. Never into blocks, the void, harm, or chunks that aren't loaded. 8 s cooldown.
 - **Hold X**: online squadmates and usable beacons, any distance and dimension. 2 s channel (`KiTransmission.tick`); damage or moving 0.6
   blocks breaks it for free. Then 30 s of its own cooldown. The client sends only an id; the server checks at the pick and at the jump.
-- **No travel** into or out of: the mod's own dimensions except the Moon, Mars and the icy moon, the Trials of Ares, an active event,
+- **No travel** into or out of: the mod's own dimensions except the Moon, Mars and the icy moon, the Trials of Mars, an active event,
   Asgard's trial, a Shazam journey, the mind and ancestral planes, a cutscene, or the End before the dragon is dead. No air: a second click.
 - **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
   their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.

@@ -112,7 +112,12 @@ public final class BeltWorm {
 		EGG = item("voidmaw_spawn_egg", new SpawnEggItem(VOIDMAW, 0x1A0F2E, 0x7FE8FF, new Item.Properties()));
 		PayloadTypeRegistry.playS2C().register(Path.TYPE, Path.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(BeltWorm::tick);
-		CommandRegistrationCallback.EVENT.register((dispatcher, ctx, env) -> dispatcher.register(Commands.literal("phvoidmaw").requires(s -> s.hasPermission(2))
+		CommandRegistrationCallback.EVENT.register((dispatcher, ctx, env) -> registerCommand(dispatcher));
+	}
+
+	/** {@code /phrulk} (the worm shows as Rulk since v0.18.2), with the old {@code /phvoidmaw} kept as an alias. */
+	private static void registerCommand(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher) {
+		var root = dispatcher.register(Commands.literal("phrulk").requires(s -> s.hasPermission(2))
 				.then(Commands.literal("summon").executes(c -> {
 					ServerLevel level = c.getSource().getLevel();
 					Vec3 look = c.getSource().getEntity() != null ? c.getSource().getEntity().getLookAngle() : new Vec3(0, 0, 1);
@@ -131,7 +136,8 @@ public final class BeltWorm {
 					all.forEach(Entity::discard);
 					DEATHS.clear();
 					return all.size();
-				}))));
+				})));
+		dispatcher.register(Commands.literal("phvoidmaw").requires(s -> s.hasPermission(2)).redirect(root));
 	}
 
 	public static List<VoidmawEntity> worms(ServerLevel level, Vec3 at, double radius) {

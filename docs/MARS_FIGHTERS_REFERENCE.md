@@ -1,4 +1,4 @@
-# Mars fighters: the ten matches, Kharak and the gladiator gear (v0.18.2)
+# Mars fighters: the ten matches, Uthgra'vuul and the gladiator gear (v0.18.2)
 
 Code: `space/mars/fighters` (main and client). The arena, the prison and the rules are mars-trials' (`space/mars/trials`, API in `space/mars/api`).
 Test a match: `/marstrials capture <you>`, `/marstrials match <you> <n>`, `/marstrials start <you>`.
@@ -32,12 +32,12 @@ On top of the arena's (10% easier per loss, more or tougher enemies per player, 
 | 7 | War Chariot | 90 + crew | 10 ram | stalls on pillars, right-click to take it |
 | 8 | Cinderguard | 60 | 12 | lava rises, pillars sink; falling in puts you back on a pillar |
 | 9 | Phobos, Deimos | 280 each | 12, 10 | both down within 10 s |
-| 10 | Kharak | 2600 | 17 | below |
+| 10 | Uthgra'vuul (Kharak in code) | 2600 | 17 | below |
 
 Measured with a bot that never dodges, in Protection III diamond with Sharpness IV (damage taken): 1: 13, 2: 46, 3: 23, 5: 38, 6: 36, 7: 38, 8: 44, 9: 44 to 49.
-Against Kharak it gets him to 53%. Replay: `bash scratchpad/mars_fighters/client.sh m5` (f5 films, t5 is a team of four, g5 a very strong one, `edge`, `looks`).
+Against Uthgra'vuul it gets him to 53%. Replay: `bash scratchpad/mars_fighters/client.sh m5` (f5 films, t5 is a team of four, g5 a very strong one, `edge`, `looks`).
 
-## Kharak
+## Uthgra'vuul - The Unchallenged (`KharakEntity`)
 
 Four weapons until 55% health (one breaks every 11.25%), then rage until 24%, then the Pit. `setHealth` and `hurt` stop at the next step, so nothing is
 skipped; `/kill` works. A grab lets go after 1.2% of his health in damage.
