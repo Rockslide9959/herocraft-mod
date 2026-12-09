@@ -165,13 +165,20 @@ public final class SaiyanHairRenderer {
 	 */
 	private static float[] squash(String model) {
 		return switch (model) {
-			case "ssj", "ssb" -> new float[] { 7f / 11f, 1f };
-			case "ssj2" -> new float[] { 7.5f / 14f, 1f };
-			case "ssj3" -> new float[] { 7f / 9f, 1f };
-			case "ssj4" -> new float[] { 7f / 9f, 1f };
+			case "ssj", "ssb" -> new float[] { 7f / 11f, WIDTH };
+			case "ssj2" -> new float[] { 7.5f / 14f, WIDTH };
+			case "ssj3" -> new float[] { 7f / 9f, WIDTH };
+			case "ssj4" -> new float[] { 7f / 9f, WIDTH };
 			default -> null;
 		};
 	}
+
+	/**
+	 * v0.18.2 (user, third pass): "there hair is a bit too wide now again. Make it slightly less wide but dont make it the same width as the
+	 * players head". The overhang past each side of the head is 65% of the original spread (chosen from a 50/60/65/70% front, 3/4, side and
+	 * back comparison): the spikes still fan out clearly past the head, the back spikes taper, nothing clips. Same for every model.
+	 */
+	private static final float WIDTH = 0.65f;
 
 	/** The head's top and half its width, model units. */
 	private static final float SCALP = -0.5f, SIDE = 0.25f;
