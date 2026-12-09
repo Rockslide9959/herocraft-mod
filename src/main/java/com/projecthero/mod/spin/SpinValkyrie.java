@@ -82,6 +82,11 @@ public final class SpinValkyrie {
 		return e instanceof AbstractHorse && (e.getTags().contains(SpinConfig.VALKYRIE_TAG) || QuestHorses.isQuestHorse(e));
 	}
 
+	/** A Valkyrie Shift+X whistled up (not the quest horse, whose gear is the player's own when they lose the Spin). */
+	public static boolean isWhistled(Entity e) {
+		return e instanceof AbstractHorse && e.getTags().contains(SpinConfig.VALKYRIE_TAG);
+	}
+
 	/** {@code player}'s Valkyrie if she is loaded anywhere on the server (null otherwise, or while she's leaving). */
 	public static AbstractHorse find(ServerPlayer player) {
 		String id = Spin.state(player).valkyrie;

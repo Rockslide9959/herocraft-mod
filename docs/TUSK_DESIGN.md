@@ -19,7 +19,7 @@ the look of the nails.
 - **What hits him is the lying body** (`TuskBody`): 0.6 wide, 0.6 high, 1.8 long, turned with him, plus the raised head (to 1.0).
   `TuskBodyBoxMixin` hands out a `TuskBody.Box`: its fields are the small box (blocks read those), its `intersects / contains / clip /
   distanceToSqr` also test the body (arrows, melee, areas). One entity, so nothing counts twice. F3+B draws it in green.
-- **Act 4** stands: normal height, walks, jumps, no sprint. He can move for the first 4 s of someone else's time stop.
+- **Act 4** stands: normal height, walks, jumps, sprints (v0.18.2: the no-sprint rule was dropped, user). Slow Dancer and Valkyrie drop nothing when they die (a new one comes saddled with every whistle). He can move for the first 4 s of someone else's time stop.
 - Any horse he rides runs 50% faster. Slow Dancer is Minecraft's own white horse, no markings (the user: no coat of our own), in diamond horse armour like Valkyrie's. Older Slow Dancers get it on the next whistle unless they already wear some. The gift armour is bound and vanishing (no glint), so it can't be taken off or farmed; Valkyrie's is the same. In the saddle Shift is also the second layer: a tap without a move, or 1 s held, gets off.
 
 ## Moves (`TuskMoves`, `StandMove.TUSK_ACTS`; the user set the nails' damage per Act (7/5 in Act 1, 12/10/9 from Act 2 on); every other move keeps its damage; Act 4 has its own moveset, below)
