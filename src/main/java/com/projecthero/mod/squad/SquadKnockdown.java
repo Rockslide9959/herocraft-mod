@@ -93,8 +93,15 @@ public final class SquadKnockdown {
 	/** A re-knock within {@link #CHAIN_WINDOW_TICKS} of being revived shortens the countdown: 75 s, then 45 s, then 25 s. */
 	public static final int[] CHAIN_TICKS = {KNOCK_TICKS, 45 * 20, 25 * 20};
 	public static final int CHAIN_WINDOW_TICKS = 60 * 20;
-	/** Hold right-click for 5 s straight (user). */
+	/** Hold right-click for 5 s straight (user): one reviver. */
 	public static final int REVIVE_TICKS = 5 * 20;
+	/** A revive is done at this much progress (a whole number every reviver count divides into). */
+	public static final int REVIVE_UNITS = 600;
+	/**
+	 * v0.18.2 (user: "extra players reviving you should make it go faster"): progress per tick for 1, 2, and 3 or more revivers
+	 * holding at once -- 5 s, 3.3 s, and 2.5 s at most (a crowd is not instant).
+	 */
+	private static final int[] REVIVE_STEP = {6, 9, 12};
 	/**
 	 * Holding right-click on an entity makes the vanilla client send an interact packet every 4 ticks, so a hold counts as
 	 * unbroken while the last one is at most this old. Letting go or looking away stops the packets and resets the revive.
@@ -147,10 +154,9 @@ public final class SquadKnockdown {
 		final UUID id;
 		final int total;
 		int ticksLeft;
-		/** The squadmate holding right-click, or null. */
-		UUID reviver;
+		/** v0.18.2: every squadmate holding right-click on them -> the server tick of their last hold packet (oldest first). */
+		final Map<UUID, Integer> revivers = new java.util.LinkedHashMap<>();
 		int progress;
-		int lastHold;
 		int noReviverTicks;
 		int noReviverGrace = NO_REVIVER_GRACE_TICKS;
 
@@ -291,7 +297,8 @@ public final class SquadKnockdown {
 		}
 		int now = player.getServer().getTickCount();
 		for (Knock k : KNOCKED_PLAYERS.values()) {
-			if (player.getUUID().equals(k.reviver) && now - k.lastHold <= HOLD_GRACE_TICKS) {
+			Integer last = k.revivers.get(player.getUUID());
+			if (last != null && now - last <= HOLD_GRACE_TICKS) {
 				return true;
 			}
 		}
@@ -508,22 +515,15 @@ public final class SquadKnockdown {
 			return InteractionResult.CONSUME;
 		}
 		int now = reviver.server.getTickCount();
-		if (k.reviver != null && !k.reviver.equals(reviver.getUUID()) && now - k.lastHold <= HOLD_GRACE_TICKS) {
-			reviver.displayClientMessage(Component.translatable("projecthero.knockdown.busy", target.getGameProfile().getName())
-					.withStyle(ChatFormatting.GRAY), true);
-			return InteractionResult.CONSUME; // one reviver at a time
-		}
-		if (!reviver.getUUID().equals(k.reviver)) {
-			// one revive at a time per reviver, too
+		if (!k.revivers.containsKey(reviver.getUUID())) {
+			// several squadmates may revive one player together, but each reviver helps one player at a time
 			for (Knock other : KNOCKED_PLAYERS.values()) {
-				if (other != k && reviver.getUUID().equals(other.reviver)) {
-					cancelRevive(reviver.server, other);
+				if (other != k) {
+					dropReviver(reviver.server, other, reviver.getUUID());
 				}
 			}
-			k.reviver = reviver.getUUID();
-			k.progress = 0;
 		}
-		k.lastHold = now;
+		k.revivers.put(reviver.getUUID(), now);
 		return InteractionResult.CONSUME;
 	}
 
@@ -538,22 +538,29 @@ public final class SquadKnockdown {
 		return dx * dx + dy * dy + dz * dz <= reach * reach;
 	}
 
-	private static void cancelRevive(MinecraftServer server, Knock k) {
-		if (k.reviver == null) {
+	/** Progress per tick with {@code revivers} squadmates holding at once (0 with nobody). */
+	public static int reviveStep(int revivers) {
+		return revivers <= 0 ? 0 : REVIVE_STEP[Math.min(revivers, REVIVE_STEP.length) - 1];
+	}
+
+	/** {@code id} stops reviving {@code k}: their bar goes, and the revive starts over once nobody is left holding. */
+	private static void dropReviver(MinecraftServer server, Knock k, UUID id) {
+		if (k.revivers.remove(id) == null) {
 			return;
 		}
-		ServerPlayer r = server.getPlayerList().getPlayer(k.reviver);
-		k.reviver = null;
-		k.progress = 0;
+		ServerPlayer r = server.getPlayerList().getPlayer(id);
 		if (r != null) {
 			sendHud(r, SquadKnockdownHudPayload.none());
+		}
+		if (k.revivers.isEmpty()) {
+			k.progress = 0;
 		}
 	}
 
 	/** The give-up hold finished (client), re-checked here: still knocked and nobody mid-revive. */
 	public static boolean giveUp(ServerPlayer p) {
 		Knock k = KNOCKED_PLAYERS.get(p.getUUID());
-		if (k == null || (k.reviver != null && k.progress > 0)) {
+		if (k == null || (!k.revivers.isEmpty() && k.progress > 0)) {
 			return false;
 		}
 		bleedOut(p);
@@ -627,8 +634,8 @@ public final class SquadKnockdown {
 			jump.removeModifier(NO_JUMP);
 		}
 		sendHud(p, SquadKnockdownHudPayload.none());
-		if (k.reviver != null) {
-			ServerPlayer r = p.server.getPlayerList().getPlayer(k.reviver);
+		for (UUID id : k.revivers.keySet()) {
+			ServerPlayer r = p.server.getPlayerList().getPlayer(id);
 			if (r != null) {
 				sendHud(r, SquadKnockdownHudPayload.none());
 			}
@@ -693,18 +700,20 @@ public final class SquadKnockdown {
 		}
 		p.fallDistance = 0.0f;
 
-		ServerPlayer reviver = null;
-		if (k.reviver != null) {
-			reviver = server.getPlayerList().getPlayer(k.reviver);
-			if (reviver == null || now - k.lastHold > HOLD_GRACE_TICKS || !standingFor(reviver, p) || !inReach(reviver, p)) {
-				cancelRevive(server, k);
-				reviver = null;
+		java.util.List<ServerPlayer> revivers = new ArrayList<>();
+		for (Map.Entry<UUID, Integer> e : new ArrayList<>(k.revivers.entrySet())) {
+			ServerPlayer r = server.getPlayerList().getPlayer(e.getKey());
+			if (r == null || now - e.getValue() > HOLD_GRACE_TICKS || !standingFor(r, p) || !inReach(r, p)) {
+				dropReviver(server, k, e.getKey());
+			} else {
+				revivers.add(r);
 			}
 		}
+		ServerPlayer reviver = revivers.isEmpty() ? null : revivers.get(0);
 		if (reviver != null) {
-			k.progress++;
+			k.progress += reviveStep(revivers.size());
 			k.noReviverTicks = 0;
-			if (k.progress >= REVIVE_TICKS) {
+			if (k.progress >= REVIVE_UNITS) {
 				revive(p, reviver);
 				return;
 			}
@@ -723,11 +732,12 @@ public final class SquadKnockdown {
 		}
 
 		// the countdown bar under the knocked player's crosshair drains with this, and turns white while a revive pauses it
-		sendHud(p, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_KNOCKED, k.ticksLeft, k.total, k.progress, REVIVE_TICKS,
+		sendHud(p, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_KNOCKED, k.ticksLeft, k.total, k.progress, REVIVE_UNITS,
 				reviver == null ? "" : reviver.getGameProfile().getName()));
-		if (reviver != null) {
-			sendHud(reviver, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_REVIVING, k.ticksLeft, k.total, k.progress,
-					REVIVE_TICKS, p.getGameProfile().getName()));
+		for (ServerPlayer r : revivers) {
+			// every reviver sees the one shared bar
+			sendHud(r, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_REVIVING, k.ticksLeft, k.total, k.progress,
+					REVIVE_UNITS, p.getGameProfile().getName()));
 		}
 	}
 

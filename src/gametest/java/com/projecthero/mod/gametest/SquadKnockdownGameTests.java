@@ -238,7 +238,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(11, () -> {
 			helper.assertTrue(SquadKnockdown.ticksLeft(a) == seen[0], "the countdown is paused while being revived");
-			helper.assertTrue(SquadKnockdown.reviveProgress(a) - seen[1] == 1, "the revive fills a tick per tick");
+			helper.assertTrue(SquadKnockdown.reviveProgress(a) - seen[1] == SquadKnockdown.reviveStep(1), "the revive fills one step per tick");
 			helper.assertTrue(SquadKnockdown.isReviving(b), "b is reviving");
 		});
 		helper.runAfterDelay(SquadKnockdown.REVIVE_TICKS + 5, () -> {
@@ -265,7 +265,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 				SquadKnockdown.holdRevive(b, a);
 			}
 		});
-		helper.runAfterDelay(25, () -> helper.assertTrue(SquadKnockdown.reviveProgress(a) > 15, "filling while held"));
+		helper.runAfterDelay(25, () -> helper.assertTrue(SquadKnockdown.reviveProgress(a) > 15 * SquadKnockdown.reviveStep(1), "filling while held"));
 		int[] seen = new int[1];
 		helper.runAfterDelay(30 + SquadKnockdown.HOLD_GRACE_TICKS + 5, () -> {
 			helper.assertTrue(SquadKnockdown.isKnocked(a), "still down");
@@ -291,7 +291,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		helper.assertTrue(!SquadKnockdown.isReviving(far), "out of reach");
 		SquadKnockdown.holdRevive(b, a);
 		SquadKnockdown.holdRevive(far, a);
-		helper.assertTrue(SquadKnockdown.isReviving(b) && !SquadKnockdown.isReviving(far), "one reviver at a time");
+		helper.assertTrue(SquadKnockdown.isReviving(b) && !SquadKnockdown.isReviving(far), "and still nobody out of reach");
 		done(helper, squad, a, b, far, stranger);
 	}
 
@@ -306,7 +306,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		helper.onEachTick(() -> SquadKnockdown.holdRevive(reviver, downed));
 		int[] seen = new int[1];
 		helper.runAfterDelay(10, () -> seen[0] = SquadKnockdown.reviveProgress(downed));
-		helper.runAfterDelay(11, () -> helper.assertTrue(SquadKnockdown.reviveProgress(downed) - seen[0] == 1, "fills a tick per tick"));
+		helper.runAfterDelay(11, () -> helper.assertTrue(SquadKnockdown.reviveProgress(downed) - seen[0] == SquadKnockdown.reviveStep(1), "fills a tick per tick"));
 		helper.runAfterDelay(SquadKnockdown.REVIVE_TICKS + 5, () -> {
 			helper.assertTrue(!SquadKnockdown.isKnocked(downed) && !dead(downed), "back on their feet");
 			done(helper, squad, reviver, downed);
@@ -430,7 +430,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 				b.setHealth(b.getMaxHealth());
 			} else if (t[0] % 10 == 1 && t[0] > 10) {
 				helper.assertTrue(hit[0], "the hit landed");
-				helper.assertTrue(SquadKnockdown.reviveProgress(a) - before[0] == 1, "the hit did not reset it: " + before[0] + " -> "
+				helper.assertTrue(SquadKnockdown.reviveProgress(a) - before[0] == SquadKnockdown.reviveStep(1), "the hit did not reset it: " + before[0] + " -> "
 						+ SquadKnockdown.reviveProgress(a));
 				helper.assertTrue(SquadKnockdown.isReviving(b), "still reviving");
 			}
@@ -483,6 +483,90 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		helper.assertTrue(SquadKnockdown.reviveCommand(source, java.util.List.of(a)) == 1, "another player");
 		helper.assertTrue(!SquadKnockdown.isKnocked(a) && SquadKnockdown.shielded(a), "they're up");
 		done(helper, squad, a, b);
+	}
+
+	/** The step the revive took between two ticks. */
+	private static void stepIs(GameTestHelper helper, ServerPlayer downed, int at, int expected, String what) {
+		int[] seen = new int[1];
+		helper.runAfterDelay(at, () -> seen[0] = SquadKnockdown.reviveProgress(downed));
+		helper.runAfterDelay(at + 1, () -> helper.assertTrue(SquadKnockdown.reviveProgress(downed) - seen[0] == expected,
+				what + ": step " + (SquadKnockdown.reviveProgress(downed) - seen[0]) + ", expected " + expected));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = SquadKnockdown.REVIVE_TICKS + 40)
+	public void twoRevivorsAreFasterAndOneLettingGoOnlySlowsIt(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 3.5, 2.5);
+		ServerPlayer c = mock(helper, 2.5, 3.5);
+		Squad squad = squad(helper, a, b, c);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(SquadKnockdown.reviveStep(2) > SquadKnockdown.reviveStep(1), "two are faster than one");
+		int[] t = new int[1];
+		helper.onEachTick(() -> {
+			t[0]++;
+			if (SquadKnockdown.isKnocked(a)) {
+				SquadKnockdown.holdRevive(b, a);
+				if (t[0] < 20) {
+					SquadKnockdown.holdRevive(c, a); // c lets go at tick 20
+				}
+			}
+		});
+		stepIs(helper, a, 10, SquadKnockdown.reviveStep(2), "both holding");
+		helper.runAfterDelay(11, () -> helper.assertTrue(SquadKnockdown.isReviving(b) && SquadKnockdown.isReviving(c), "both reviving"));
+		int[] kept = new int[1];
+		helper.runAfterDelay(19, () -> kept[0] = SquadKnockdown.reviveProgress(a));
+		stepIs(helper, a, 20 + SquadKnockdown.HOLD_GRACE_TICKS + 4, SquadKnockdown.reviveStep(1), "c let go: back to one");
+		helper.runAfterDelay(20 + SquadKnockdown.HOLD_GRACE_TICKS + 6, () -> {
+			helper.assertTrue(!SquadKnockdown.isReviving(c), "c is out");
+			helper.assertTrue(SquadKnockdown.reviveProgress(a) > kept[0], "and the bar was not reset: " + kept[0] + " -> "
+					+ SquadKnockdown.reviveProgress(a));
+		});
+		int doneBy = SquadKnockdown.REVIVE_UNITS / SquadKnockdown.reviveStep(1);
+		helper.runAfterDelay(doneBy - 5, () -> {
+			helper.assertTrue(!SquadKnockdown.isKnocked(a), "up sooner than one reviver alone would manage");
+			done(helper, squad, a, b, c);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aCrowdOfRevivorsHitsTheCap(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 3.5, 2.5);
+		ServerPlayer c = mock(helper, 2.5, 3.5);
+		ServerPlayer d = mock(helper, 1.5, 2.5);
+		ServerPlayer e = mock(helper, 2.5, 1.5);
+		Squad squad = squad(helper, a, b, c, d, e);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(SquadKnockdown.reviveStep(3) == SquadKnockdown.reviveStep(4) && SquadKnockdown.reviveStep(4) == SquadKnockdown.reviveStep(9),
+				"three or more all go at the cap");
+		helper.assertTrue(SquadKnockdown.REVIVE_UNITS / SquadKnockdown.reviveStep(3) >= 40, "a crowd still takes at least 2 s");
+		helper.onEachTick(() -> {
+			if (SquadKnockdown.isKnocked(a)) {
+				for (ServerPlayer r : new ServerPlayer[] {b, c, d, e}) {
+					SquadKnockdown.holdRevive(r, a);
+				}
+			}
+		});
+		stepIs(helper, a, 5, SquadKnockdown.reviveStep(3), "four holding");
+		helper.runAfterDelay(8, () -> done(helper, squad, a, b, c, d, e));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aReviverHelpsOnePlayerAtATime(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 3.0, 3.5);
+		ServerPlayer c = mock(helper, 3.5, 2.5);
+		Squad squad = squad(helper, a, b, c);
+		SquadKnockdown.knock(a);
+		SquadKnockdown.knock(b);
+		SquadKnockdown.holdRevive(c, a);
+		helper.assertTrue(SquadKnockdown.isReviving(c), "reviving a");
+		SquadKnockdown.holdRevive(c, b);
+		helper.runAfterDelay(2, () -> {
+			helper.assertTrue(SquadKnockdown.reviveProgress(a) == 0, "switching to b let go of a");
+			helper.assertTrue(SquadKnockdown.reviveProgress(b) > 0, "and b fills");
+			done(helper, squad, a, b, c);
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

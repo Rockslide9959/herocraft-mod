@@ -142,10 +142,10 @@ public final class SquadKnockdownClient {
 		boolean green = true;
 		if (hud.mode() == SquadKnockdownHudPayload.MODE_REVIVING && hud.progress() > 0) {
 			label = Component.translatable("projecthero.knockdown.reviving", hud.name());
-			frac = (hud.progress() + partial) / Math.max(1, hud.needed());
+			frac = hud.progress() / (float) Math.max(1, hud.needed()); // the server sends the shared bar every tick
 		} else if (knocked && hud.mode() == SquadKnockdownHudPayload.MODE_KNOCKED && hud.progress() > 0) {
 			label = Component.translatable("projecthero.knockdown.being_revived");
-			frac = (hud.progress() + partial) / Math.max(1, hud.needed());
+			frac = hud.progress() / (float) Math.max(1, hud.needed()); // the server sends the shared bar every tick
 		} else if (knocked && giveUpHeld > 0) {
 			label = Component.translatable("projecthero.knockdown.giving_up");
 			frac = (giveUpHeld + (giveUpSent ? 0.0f : partial)) / SquadKnockdown.GIVE_UP_TICKS;
