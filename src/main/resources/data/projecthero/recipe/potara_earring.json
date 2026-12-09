@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:emerald" },
+    { "item": "minecraft:diamond" }
+  ],
+  "result": {
+    "id": "projecthero:potara_earring",
+    "count": 2
+  }
+}

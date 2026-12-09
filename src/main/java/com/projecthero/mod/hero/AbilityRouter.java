@@ -529,6 +529,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.bluebeetle.BlueBeetle.tick(player);
 		com.projecthero.mod.blackpanther.BlackPanther.tick(player); // v0.17.3
 		com.projecthero.mod.undead.Undead.tick(player); // v0.17.3
+		com.projecthero.mod.saiyan.potara.PotaraEarringItem.enforce(player); // v0.18.2: only a Saiyan wears a Potara Earring
 		com.projecthero.mod.saiyan.item.SaiyanOutfitItem.enforce(player); // v0.18.2: only a Saiyan wears the Goku and Vegeta outfits -- checked for everyone
 		com.projecthero.mod.saiyan.Saiyan.tick(player); // v0.17.3: Ki, the form, mastery, flight
 		com.projecthero.mod.spin.Spin.tick(player); // v0.17.3: the Spin bar, the holds, Ball Breaker, Spin Shield, Valkyrie

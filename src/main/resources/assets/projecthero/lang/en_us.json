@@ -17841,5 +17841,15 @@
   "item.projecthero.vegeta_outfit_leggings": "Vegeta's Battle Suit Legs",
   "item.projecthero.vegeta_outfit_boots": "Vegeta's Battle Boots",
   "projecthero.guide.saiyan.outfits": "Goku and Vegeta outfits",
-  "projecthero.guide.saiyan.outfits.body": "Diamond armour that only a Saiyan can wear: a top, trousers and boots for each. Each piece is its diamond piece, blaze powder and two dyes: orange and blue for Goku's gi, blue and white for Vegeta's battle suit. There is no headpiece, so wear any helmet you like. With all three pieces on (Goku's, Vegeta's or a mix) your Ki regenerates and charges 30% faster."
+  "projecthero.guide.saiyan.outfits.body": "Diamond armour that only a Saiyan can wear: a top, trousers and boots for each. Each piece is its diamond piece, blaze powder and two dyes: orange and blue for Goku's gi, blue and white for Vegeta's battle suit. There is no headpiece, so wear any helmet you like. With all three pieces on (Goku's, Vegeta's or a mix) your Ki regenerates and charges 30% faster.",
+  "item.projecthero.potara_earring": "Potara Earring",
+  "item.projecthero.potara_earring.desc": "Saiyan only. You and another Saiyan each wear one and stand close to fuse.",
+  "item.projecthero.potara_earring.desc2": "%s seconds as one warrior: both health bars added, +%s%% Power, and whoever put theirs on first is in control. Both earrings are used up, then a %s-minute wait.",
+  "message.projecthero.potara.locked": "Only a Saiyan can wear a Potara Earring",
+  "message.projecthero.potara.cooldown": "Potara: you can fuse again in %s:%s",
+  "message.projecthero.potara.fused": "Potara fusion: %s!",
+  "message.projecthero.potara.split": "The fusion wears off",
+  "hud.projecthero.potara.fusion": "Fusion",
+  "projecthero.guide.saiyan.potara": "Potara Earrings",
+  "projecthero.guide.saiyan.potara.body": "Two gold ingots, an emerald and a diamond make a pair. Right-click to put one on (it goes in the helmet slot; only a Saiyan can wear it) and give the other to another Saiyan. With both on and within 4 blocks of each other, you fuse for 60 seconds. The one who put theirs on first controls the fused warrior, keeps their form and Ki, and gets both health bars added together and +30% Power, wearing a mix of both skins and a mixed name. The other rides along watching from the fused body, safe and unseen. When time runs out you split side by side and share the health left. If the fused warrior is beaten you split instead of dying, both left on 2 hearts. Leaving the game or the dimension ends it too. Both earrings are used up and both of you wait 10 minutes to fuse again."
 }

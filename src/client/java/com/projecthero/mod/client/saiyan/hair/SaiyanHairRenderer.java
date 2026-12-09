@@ -143,6 +143,7 @@ public final class SaiyanHairRenderer {
 	private static boolean headgear(Player p) {
 		ItemStack head = p.getItemBySlot(EquipmentSlot.HEAD);
 		return !head.isEmpty() && !(head.getItem() instanceof GreenLanternArmorItem)
+				&& !(head.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraEarringItem) // v0.18.2: only two little earrings
 				&& !(head.getItem() instanceof SpiderManArmorItem && SpiderMaskAnim.coverage(p) <= 0.001f);
 	}
 

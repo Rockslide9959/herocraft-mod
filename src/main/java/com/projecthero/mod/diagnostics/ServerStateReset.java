@@ -248,6 +248,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.blackpanther.BlackPantherMod.clearSessionState(); // v0.17.3 (v0.17.7: + Ancestral Plane dreams, pending wake-ups, slot builds)
 		com.projecthero.mod.undead.UndeadMod.clearSessionState(); // v0.17.3
 		com.projecthero.mod.saiyan.SaiyanMod.clearSessionState(); // v0.17.3
+		com.projecthero.mod.saiyan.potara.Potara.clearSessionState(); // v0.18.2: Potara fusions, first-worn times, cooldowns (UUID-keyed)
 		com.projecthero.mod.saiyan.ape.SaiyanApe.clearSessionState(); // v0.18.2: Great Ape runs (players)
 		com.projecthero.mod.spin.SpinMod.clearSessionState(); // v0.17.3: Spin -- marked creatures, Valkyrie calls, strikes, witnesses
 		com.projecthero.mod.starfire.StarfireMod.clearSessionState(); // v0.17.3: Starfire -- runs (grabbed / carried creatures), bolts, homing bolts, lights
