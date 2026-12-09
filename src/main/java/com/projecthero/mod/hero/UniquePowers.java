@@ -34,7 +34,8 @@ import net.minecraft.world.level.GameRules;
 /**
  * v0.16.1: the {@code projectheroUniquePowers} gamerule (default off). While it is on, each Hero-Tier power
  * ({@link PowerGrants#HERO_TIER_KEYS}: every Primary hero plus the Symbiote) can be held by only one player at a time;
- * the mutations are never restricted.
+ * the mutations are never restricted. A few powers allow more holders at once ({@link #maxHolders}): v0.18.2, two Saiyans,
+ * so the Potara earrings still have someone to fuse with.
  *
  * <h2>How it stays in sync</h2>
  * {@link UniquePowersData} maps each power to its holders. A holder is recorded the moment a power is claimed
@@ -95,6 +96,18 @@ public final class UniquePowers {
 		return PowerGrants.HERO_TIER_KEYS.contains(key);
 	}
 
+	/**
+	 * How many players may hold {@code key} at once while the rule is on. 1 for every power except the ones listed here.
+	 * v0.18.2 (user: "make it so that with the unique powers gamerule that 2 saiyans are allowed at once please"): the
+	 * Potara earrings fuse two Saiyans.
+	 */
+	public static int maxHolders(String key) {
+		return switch (key) {
+			case com.projecthero.mod.saiyan.Saiyan.KEY -> 2;
+			default -> 1;
+		};
+	}
+
 	public static boolean enabled(MinecraftServer server) {
 		return RULE != null && server.getGameRules().getBoolean(RULE);
 	}
@@ -113,9 +126,10 @@ public final class UniquePowers {
 	}
 
 	/**
-	 * The name of a holder that stops {@code player} gaining {@code key}, or null when nothing does (rule off, an
-	 * untracked power, nobody else holds it, or an operator override is running). An online "holder" who no longer has
-	 * the power is dropped from the table on the spot rather than blocking.
+	 * The holder(s) that stop {@code player} gaining {@code key}, or null when nothing does (rule off, an untracked power,
+	 * fewer other holders than {@link #maxHolders}, or an operator override is running). For a one-holder power this is
+	 * the holder's name; for a shared one it is every holder and the count ("A and B (2/2)"). An online "holder" who no
+	 * longer has the power is dropped from the table on the spot rather than blocking. Offline holders keep their slot.
 	 */
 	@Nullable
 	public static String blockingHolder(ServerPlayer player, String key) {
@@ -124,6 +138,7 @@ public final class UniquePowers {
 		}
 		MinecraftServer server = player.getServer();
 		UniquePowersData data = UniquePowersData.get(server);
+		List<String> names = new ArrayList<>();
 		for (Map.Entry<UUID, String> e : List.copyOf(data.holders(key).entrySet())) {
 			if (e.getKey().equals(player.getUUID())) {
 				continue;
@@ -133,9 +148,13 @@ public final class UniquePowers {
 				data.remove(key, e.getKey());
 				continue;
 			}
-			return online != null ? online.getGameProfile().getName() : e.getValue();
+			names.add(online != null ? online.getGameProfile().getName() : e.getValue());
 		}
-		return null;
+		int cap = maxHolders(key);
+		if (names.size() < cap) {
+			return null;
+		}
+		return cap == 1 ? names.get(0) : String.join(" and ", names) + " (" + names.size() + "/" + cap + ")";
 	}
 
 	/** "&lt;power&gt; is already held by &lt;player&gt;". */
