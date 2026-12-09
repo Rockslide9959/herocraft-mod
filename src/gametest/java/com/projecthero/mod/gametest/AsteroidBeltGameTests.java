@@ -152,6 +152,9 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 		Vec3 at = h.absoluteVec(new Vec3(4, 4, 4));
 		VoidmawEntity w = BeltWorm.summon(h.getLevel(), at, at.add(0, 0, 10));
 		h.assertTrue(w != null, "the worm spawns");
+		// v0.18.2: a world with no players stops ticking entities 300 ticks after the last one left, so run alone (a CI re-run, a filter)
+		// the worm froze mid-hunt and never re-thought its target. Keep the level awake for the worm tests.
+		h.onEachTick(() -> h.getLevel().resetEmptyTime());
 		return w;
 	}
 

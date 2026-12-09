@@ -306,8 +306,8 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 		GhostRider.transform(p);
 		helper.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()
 				&& p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), "the change strips the helmet and the elytra");
-		helper.assertTrue(p.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET))
-				&& p.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA)), "both are in his bag");
+		helper.assertTrue(p.getInventory().countItem(net.minecraft.world.item.Items.IRON_HELMET) == 1
+				&& p.getInventory().countItem(net.minecraft.world.item.Items.ELYTRA) == 1, "both are in his bag"); // by item: v0.18.2 marks them for re-equip
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR) - 20.0) < 1.0e-6,
 				"a diamond set's 20 armour (the helmet's own is gone), got " + p.getAttributeValue(Attributes.ARMOR) + " (was " + armour + ")");
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) - 8.0) < 1.0e-6, "and 8 toughness");
