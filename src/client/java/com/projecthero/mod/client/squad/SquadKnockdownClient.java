@@ -48,10 +48,12 @@ public final class SquadKnockdownClient {
 	private static final ResourceLocation GREEN_FILL = ResourceLocation.withDefaultNamespace("boss_bar/green_progress");
 	private static final ResourceLocation RED_BG = ResourceLocation.withDefaultNamespace("boss_bar/red_background");
 	private static final ResourceLocation RED_FILL = ResourceLocation.withDefaultNamespace("boss_bar/red_progress");
+	private static final ResourceLocation WHITE_BG = ResourceLocation.withDefaultNamespace("boss_bar/white_background");
+	private static final ResourceLocation WHITE_FILL = ResourceLocation.withDefaultNamespace("boss_bar/white_progress");
 	private static final int BAR_W = 182;
 	private static final int BAR_H = 5;
-	/** Below the crosshair, clear of it and of the hotbar at every GUI scale. */
-	private static final int BAR_BELOW_CENTRE = 24;
+	/** Where the first label starts: just below the crosshair (which reaches 7 px under the centre). */
+	private static final int BAR_BELOW_CENTRE = 12;
 	/** The outline knocked squadmates get (squadmates only). */
 	public static final int OUTLINE_COLOR = 0xE84A4A;
 	/** A HUD state the server has stopped refreshing for this long is dropped. */
@@ -124,6 +126,17 @@ public final class SquadKnockdownClient {
 		}
 		float partial = delta.getGameTimeDeltaPartialTick(false);
 		boolean knocked = SquadKnockdown.isKnocked(client.player);
+		int y = g.guiHeight() / 2 + BAR_BELOW_CENTRE;
+		boolean live = clientTicks - hudAt <= STALE_TICKS;
+		if (knocked && live && hud.mode() == SquadKnockdownHudPayload.MODE_KNOCKED && hud.total() > 0) {
+			// v0.18.2 (user): the countdown sits right under the crosshair (it was a boss bar at the top): red and draining,
+			// white while a squadmate's revive pauses it
+			boolean paused = hud.progress() > 0;
+			float left = paused ? hud.ticksLeft() : Math.max(0.0f, hud.ticksLeft() - partial);
+			Component label = Component.translatable("projecthero.knockdown.bar_time", Mth.ceil(hud.ticksLeft() / 20.0f));
+			y = drawBar(g, client.font, label, Mth.clamp(left / hud.total(), 0.0f, 1.0f), paused ? WHITE_BG : RED_BG,
+					paused ? WHITE_FILL : RED_FILL, y);
+		}
 		Component label = null;
 		float frac = 0.0f;
 		boolean green = true;
@@ -141,26 +154,29 @@ public final class SquadKnockdownClient {
 		if (label == null) {
 			return;
 		}
-		drawBar(g, client.font, label, Mth.clamp(frac, 0.0f, 1.0f), green);
+		drawBar(g, client.font, label, Mth.clamp(frac, 0.0f, 1.0f), green ? GREEN_BG : RED_BG, green ? GREEN_FILL : RED_FILL, y);
 	}
 
-	/** A vanilla boss-bar-style bar, centred just under the crosshair, its label above it. */
-	private static void drawBar(GuiGraphics g, Font font, Component label, float frac, boolean green) {
+	/**
+	 * A vanilla boss-bar-style bar, centred, its label wrapped to the bar's width above it, starting at {@code top} (the label's
+	 * first line). Returns where the next bar's label may start.
+	 */
+	private static int drawBar(GuiGraphics g, Font font, Component label, float frac, ResourceLocation bg, ResourceLocation fg, int top) {
+		java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(label, BAR_W);
+		int y = top;
+		for (net.minecraft.util.FormattedCharSequence line : lines) {
+			g.drawString(font, line, (g.guiWidth() - font.width(line)) / 2, y, 0xFFFFFF, true);
+			y += font.lineHeight + 1;
+		}
 		int x = (g.guiWidth() - BAR_W) / 2;
-		int y = g.guiHeight() / 2 + BAR_BELOW_CENTRE;
 		RenderSystem.enableBlend();
-		g.blitSprite(green ? GREEN_BG : RED_BG, x, y, BAR_W, BAR_H);
+		g.blitSprite(bg, x, y, BAR_W, BAR_H);
 		int fill = Math.round(frac * BAR_W);
 		if (fill > 0) {
-			g.blitSprite(green ? GREEN_FILL : RED_FILL, BAR_W, BAR_H, 0, 0, x, y, fill, BAR_H);
+			g.blitSprite(fg, BAR_W, BAR_H, 0, 0, x, y, fill, BAR_H);
 		}
 		RenderSystem.disableBlend();
-		// never wider than the bar (a long name is trimmed rather than sprawling across the screen)
-		String text = label.getString();
-		if (font.width(text) > BAR_W) {
-			text = font.plainSubstrByWidth(text, BAR_W - font.width("...")) + "...";
-		}
-		g.drawString(font, text, (g.guiWidth() - font.width(text)) / 2, y - 10, 0xFFFFFF, true);
+		return y + BAR_H + 5;
 	}
 
 	// ---------------------------------------------------------------- the revive click

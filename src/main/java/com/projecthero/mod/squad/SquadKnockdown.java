@@ -13,6 +13,7 @@ import com.projecthero.mod.ProjectHeroMod;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -27,6 +28,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -34,12 +38,10 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageSource;
@@ -151,16 +153,11 @@ public final class SquadKnockdown {
 		int lastHold;
 		int noReviverTicks;
 		int noReviverGrace = NO_REVIVER_GRACE_TICKS;
-		final ServerBossEvent bar;
-		boolean barPaused;
 
 		Knock(UUID id, int total, int ticksLeft) {
 			this.id = id;
 			this.total = total;
 			this.ticksLeft = ticksLeft;
-			this.bar = new ServerBossEvent(Component.translatable("projecthero.knockdown.bar"), BossEvent.BossBarColor.RED,
-					BossEvent.BossBarOverlay.PROGRESS);
-			this.bar.setProgress(1.0f);
 		}
 	}
 
@@ -206,16 +203,7 @@ public final class SquadKnockdown {
 		// Knocked players take no damage and deal none; nothing else gets to react to a hit that will not land.
 		ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(EARLY, SquadKnockdown::allowDamage);
-		// A reviver who gets hurt loses their grip.
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, taken, blocked) -> {
-			if (entity instanceof ServerPlayer p && taken > 0.0f) {
-				for (Knock k : KNOCKED_PLAYERS.values()) {
-					if (p.getUUID().equals(k.reviver)) {
-						cancelRevive(p.server, k);
-					}
-				}
-			}
-		});
+		// v0.18.2 (user): a reviver who gets hurt keeps their grip -- only letting go, looking away or stepping out of reach breaks it.
 
 		// Hands off: knocked players cannot attack, use, place, break or open anything (both sides, so nothing flickers).
 		AttackEntityCallback.EVENT.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
@@ -248,6 +236,11 @@ public final class SquadKnockdown {
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(SquadKnockdown::tick);
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
+				Commands.literal("revive").requires(source -> source.hasPermission(2))
+						.executes(ctx -> reviveCommand(ctx.getSource(), java.util.List.of(ctx.getSource().getPlayerOrException())))
+						.then(Commands.argument("players", EntityArgument.players())
+								.executes(ctx -> reviveCommand(ctx.getSource(), EntityArgument.getPlayers(ctx, "players"))))));
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onDisconnect(handler.getPlayer(), server));
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> onJoin(handler.getPlayer())));
@@ -255,9 +248,6 @@ public final class SquadKnockdown {
 
 	/** {@code ServerStateReset}: the live tables hold boss bars that hold players. */
 	public static void clearSessionState() {
-		for (Knock k : KNOCKED_PLAYERS.values()) {
-			k.bar.removeAllPlayers();
-		}
 		KNOCKED_PLAYERS.clear();
 		RECENT.clear();
 		SHIELD_UNTIL.clear();
@@ -483,8 +473,6 @@ public final class SquadKnockdown {
 		if (jump != null) {
 			jump.addOrUpdateTransientModifier(new AttributeModifier(NO_JUMP, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
-		k.bar.setProgress(Math.max(0.0f, Math.min(1.0f, k.ticksLeft / (float) k.total)));
-		k.bar.addPlayer(p);
 		forgetAsTarget(p);
 		if (fresh) {
 			p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.9f, 0.7f);
@@ -572,6 +560,24 @@ public final class SquadKnockdown {
 		return true;
 	}
 
+	/**
+	 * v0.18.2 (user): {@code /revive [players]} (cheats): every knocked one stands up exactly as after a squadmate's revive. Not
+	 * knocked (alive and standing, or already dead) = a message and nothing else. Returns how many stood up.
+	 */
+	public static int reviveCommand(CommandSourceStack source, java.util.Collection<ServerPlayer> players) {
+		int done = 0;
+		for (ServerPlayer p : players) {
+			if (!KNOCKED_PLAYERS.containsKey(p.getUUID())) {
+				source.sendFailure(Component.translatable("commands.projecthero.revive.not_knocked", p.getGameProfile().getName()));
+				continue;
+			}
+			revive(p, null);
+			done++;
+			source.sendSuccess(() -> Component.translatable("commands.projecthero.revive.done", p.getGameProfile().getName()), true);
+		}
+		return done;
+	}
+
 	/** Stand {@code p} up: 6 hearts, Resistance II and Regeneration I for 5 s, 2 s untouchable. */
 	public static void revive(ServerPlayer p, ServerPlayer reviver) {
 		Knock k = KNOCKED_PLAYERS.get(p.getUUID());
@@ -620,7 +626,6 @@ public final class SquadKnockdown {
 		if (jump != null) {
 			jump.removeModifier(NO_JUMP);
 		}
-		k.bar.removeAllPlayers();
 		sendHud(p, SquadKnockdownHudPayload.none());
 		if (k.reviver != null) {
 			ServerPlayer r = p.server.getPlayerList().getPlayer(k.reviver);
@@ -663,7 +668,6 @@ public final class SquadKnockdown {
 			ServerPlayer p = server.getPlayerList().getPlayer(k.id);
 			if (p == null) {
 				KNOCKED_PLAYERS.remove(k.id);
-				k.bar.removeAllPlayers();
 				continue;
 			}
 			tickOne(server, p, k, now);
@@ -718,13 +722,7 @@ public final class SquadKnockdown {
 			}
 		}
 
-		// the top bar: drains with the countdown, turns white while it is paused
-		k.bar.setProgress(Math.max(0.0f, Math.min(1.0f, k.ticksLeft / (float) k.total)));
-		boolean paused = reviver != null;
-		if (paused != k.barPaused) {
-			k.barPaused = paused;
-			k.bar.setColor(paused ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.RED);
-		}
+		// the countdown bar under the knocked player's crosshair drains with this, and turns white while a revive pauses it
 		sendHud(p, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_KNOCKED, k.ticksLeft, k.total, k.progress, REVIVE_TICKS,
 				reviver == null ? "" : reviver.getGameProfile().getName()));
 		if (reviver != null) {

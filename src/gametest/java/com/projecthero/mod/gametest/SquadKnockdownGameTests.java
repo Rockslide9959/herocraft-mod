@@ -409,6 +409,80 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		done(helper, squad, a, b);
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = SquadKnockdown.REVIVE_TICKS + 40)
+	public void aReviverTakingHitsKeepsTheirGrip(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 3.5, 2.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		int[] t = new int[1];
+		int[] before = new int[1];
+		boolean[] hit = new boolean[1];
+		helper.onEachTick(() -> {
+			if (!SquadKnockdown.isKnocked(a)) {
+				return;
+			}
+			SquadKnockdown.holdRevive(b, a);
+			if (++t[0] % 10 == 0) {
+				before[0] = SquadKnockdown.reviveProgress(a);
+				b.invulnerableTime = 0;
+				hit[0] = b.hurt(b.damageSources().generic(), 1.0f);
+				b.setHealth(b.getMaxHealth());
+			} else if (t[0] % 10 == 1 && t[0] > 10) {
+				helper.assertTrue(hit[0], "the hit landed");
+				helper.assertTrue(SquadKnockdown.reviveProgress(a) - before[0] == 1, "the hit did not reset it: " + before[0] + " -> "
+						+ SquadKnockdown.reviveProgress(a));
+				helper.assertTrue(SquadKnockdown.isReviving(b), "still reviving");
+			}
+		});
+		helper.runAfterDelay(SquadKnockdown.REVIVE_TICKS + 8, () -> {
+			helper.assertTrue(!SquadKnockdown.isKnocked(a) && !dead(a), "finished through the hits");
+			done(helper, squad, a, b);
+		});
+	}
+
+	private static int command(ServerPlayer as, int permission, String cmd) {
+		var source = as.createCommandSourceStack().withPermission(permission).withSuppressedOutput();
+		var dispatcher = as.server.getCommands().getDispatcher();
+		try {
+			return dispatcher.execute(dispatcher.parse(cmd, source));
+		} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+			return -1;
+		}
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void reviveCommandStandsYouUpLikeARevive(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 5.5, 5.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(command(a, 2, "revive") == 1, "/revive on yourself");
+		helper.assertTrue(!SquadKnockdown.isKnocked(a) && !dead(a), "back up");
+		helper.assertTrue(a.getHealth() > SquadKnockdown.REVIVE_HEALTH - 0.01f, "6 hearts: " + a.getHealth());
+		helper.assertTrue(a.hasEffect(MobEffects.DAMAGE_RESISTANCE) && a.hasEffect(MobEffects.REGENERATION), "the buffs");
+		helper.assertTrue(SquadKnockdown.shielded(a), "the short protection");
+		SquadKnockdown.knock(a);
+		helper.assertTrue(SquadKnockdown.totalTicks(a) == SquadKnockdown.CHAIN_TICKS[1], "the chain counts it like a revive");
+		SquadKnockdown.clear(a);
+		done(helper, squad, a, b);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void reviveCommandOnOthersNotKnockedAndWithoutCheats(GameTestHelper helper) {
+		ServerPlayer a = mock(helper, 2.5, 2.5);
+		ServerPlayer b = mock(helper, 5.5, 5.5);
+		Squad squad = squad(helper, a, b);
+		SquadKnockdown.knock(a);
+		helper.assertTrue(command(b, 0, "revive " + a.getStringUUID()) == -1, "no cheats: refused");
+		helper.assertTrue(SquadKnockdown.isKnocked(a), "and still down");
+		helper.assertTrue(command(b, 2, "revive " + b.getStringUUID()) == 0, "not knocked: nothing");
+		helper.assertTrue(!SquadKnockdown.isKnocked(b) && !SquadKnockdown.shielded(b), "nothing happened to them");
+		helper.assertTrue(command(b, 2, "revive " + a.getStringUUID()) == 1, "another player");
+		helper.assertTrue(!SquadKnockdown.isKnocked(a) && SquadKnockdown.shielded(a), "they're up");
+		done(helper, squad, a, b);
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aQuickReKnockShortensTheCountdown(GameTestHelper helper) {
 		ServerPlayer a = mock(helper, 2.5, 2.5);

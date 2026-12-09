@@ -21,12 +21,16 @@ mixins `SquadKnockdownPlayerMixin` (crawl pose + `canBeSeenAsEnemy`), `SquadKnoc
 | Body | Vanilla swim/crawl pose (0.6 box) forced both sides; vanilla crawl speed (sneak speed, 30% of walking). Jump strength x0, jump/sneak inputs cleared, sprint off. Dismounted, elytra closed, survival flight off. |
 | Hands | No attacking, using items/blocks/entities, placing, breaking, or opening containers (Fabric callbacks, both sides). Every `projecthero:` C2S packet except `squad_*` ones is dropped (one gate for all power keys, H included). Look around, crawl, chat, own inventory: allowed. |
 | Countdown | 75 s. **Re-knocked within 60 s of a revive: 45 s, then 25 s** (stays 25 s while the chain continues). |
-| Revive | A squadmate holds right-click on the knocked player for 5 s straight, within 3.5 blocks (eyes to body); **v0.18.2:** a taller body gets a block more for every block its eyes sit above a normal player's (`extraEyeHeight`; a Titan Shifter and a Hard-Light Mech pilot are measured from their Titan's / mech's feet), small bodies keep 3.5. The client sends its own `squad_revive_hold` packet from the head of `startUseItem` (`SquadReviveInputMixin`), so reach attributes and other right-click hooks don't get in the way. Someone whose body is being driven for them (`bodyTaken`: Hulk rampage, the Void, Khaji-Da, Nabu) can't revive and doesn't count as standing. Vanilla resends the interact every 4 ticks while the button is held; the hold breaks if none arrives for 6 ticks (let go / looked away), if they step out of reach, get hurt (any damage taken), are knocked, or die. A broken hold restarts from 0. **One reviver at a time** (a second one gets an action-bar note); a reviver can revive one player at a time and cannot attack while holding. Only squadmates; anyone else's right-click is a normal interaction. |
+| Revive | A squadmate holds right-click on the knocked player for 5 s straight, within 3.5 blocks (eyes to body); **v0.18.2:** a taller body gets a block more for every block its eyes sit above a normal player's (`extraEyeHeight`; a Titan Shifter and a Hard-Light Mech pilot are measured from their Titan's / mech's feet), small bodies keep 3.5. The client sends its own `squad_revive_hold` packet from the head of `startUseItem` (`SquadReviveInputMixin`), so reach attributes and other right-click hooks don't get in the way. Someone whose body is being driven for them (`bodyTaken`: Hulk rampage, the Void, Khaji-Da, Nabu) can't revive and doesn't count as standing. Vanilla resends the interact every 4 ticks while the button is held; the hold breaks if none arrives for 6 ticks (let go / looked away), if they step out of reach, are knocked, or die. **v0.18.2 (user): getting hurt no longer breaks it.** A broken hold restarts from 0. **One reviver at a time** (a second one gets an action-bar note); a reviver can revive one player at a time and cannot attack while holding. Only squadmates; anyone else's right-click is a normal interaction. |
 | Paused | While a revive is in progress the countdown does not tick and the "nobody left" timer is reset. |
 | Revived | Stands up (vanilla picks standing/crouching/crawling by the room there) with **6 hearts**, **Resistance II + Regeneration I for 5 s**, **2 s** in which nothing can hurt them (except `/kill`/void), soft totem particles + quiet totem/level-up sound, squad chat line. |
 | Bleed out | Countdown out, or **give up (hold jump 3 s, not while being revived)**, or **nobody left standing for 5 s** (all others knocked, dead, offline or in another dimension = team wipe), or logging out while knocked. Real death via `projecthero:bled_out` (bypasses armour/effects/invulnerability, no knockback): items drop per gamerules, death screen, "<player> bled out". |
 | Logout | **Logout = bleed out** (like most games), so nobody dodges it by leaving. Exceptions: the single-player/LAN **host** closing the world, and a **server stopping**: the knockdown is saved (`squad_knocked_saved` attachment) and resumes on the next join, with 30 s (instead of 5 s) for a squadmate to show up before the "nobody left" rule. |
 | Reset | All static tables (`KNOCKED_PLAYERS`, `RECENT`, `SHIELD_UNTIL`, and the boss bars that hold players) cleared by `ServerStateReset` on server stop. |
+
+## /revive (v0.18.2)
+
+`/revive [players]` (permission level 2, cheats): every named player who is knocked stands up through `SquadKnockdown.revive`, exactly as after a squadmate's revive (health, buffs, protection, chain counter). No argument = yourself. A player who isn't knocked gets a message; the dead are left dead.
 
 ## UI
 
@@ -41,6 +45,8 @@ mixins `SquadKnockdownPlayerMixin` (crawl pose + `canBeSeenAsEnemy`), `SquadKnoc
   card says `KNOCKED 52s` (red chip, red pulsing strip) with a tooltip line.
 - Chat (squadmates): "<name> is down! Hold right-click on them to revive them." and "<reviver> got <name> back on their
   feet." The knocked player only gets the revive line.
+
+**v0.18.2 HUD (user):** the knocked player's countdown is no longer a boss bar: "Knocked down  52s" and the same red / white bar sit right under the crosshair, with "Being revived" (or "Giving up") below it; the reviver's "Reviving <name>" bar starts at the same spot. Labels wrap to the bar's width.
 
 ## Sync
 
