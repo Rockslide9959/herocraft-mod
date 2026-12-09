@@ -79,6 +79,7 @@ public final class Crimes {
 		for (CrimeType type : CrimeType.values()) {
 			EventTypes.register(type.typeId(), type::create);
 		}
+		WatchPosts.initialize(); // v0.18.2: Village Watch Post
 		// helpers: damage dealt to a crook counts toward the reward
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0 && entity.getTags().contains(CrimeAI.CROOK_TAG) && source.getEntity() instanceof ServerPlayer p
@@ -265,7 +266,8 @@ public final class Crimes {
 					CrimeEvent crime = CrimeScheduler.tryStartNear(player.serverLevel(), player, true);
 					if (crime == null) {
 						c.getSource().sendFailure(Component.literal("No crime could start (needs a village bell within "
-								+ CrimeConfig.trigger().villageSearchRadius + " blocks, not Peaceful, no other event nearby)."));
+								+ CrimeConfig.trigger().villageSearchRadius + " blocks, no Village Watch Post within " + WatchPosts.RADIUS
+								+ " blocks of it, not Peaceful, no other event nearby). /projecthero crime start <type> ignores Watch Posts."));
 						return 0;
 					}
 					c.getSource().sendSuccess(() -> Component.literal("Started a natural " + crime.crimeType().id() + " in "

@@ -36,6 +36,7 @@ crime is gone is discarded on load, so there are no orphans.
 - `tryStartNear` looks for the nearest bell within `villageSearchRadius` (96). It gives up when any of these is true:
   - the difficulty is Peaceful
   - the village is on cooldown
+  - a Village Watch Post is within 64 blocks of the bell (v0.18.2, see below)
   - the bell is not entity-ticking
   - a vanilla raid is running there (`isRaided`)
   - another world event of any kind is within 160 blocks
@@ -46,6 +47,27 @@ crime is gone is discarded on load, so there are no orphans.
   - the player's cooldown is set to `playerCooldownMinutes` (8)
   - the village's cooldown is set to a random time between `minIntervalMinutes` and `maxIntervalMinutes` (10-20)
 - All times are real minutes of play (1200 ticks a minute).
+
+## Village Watch Post (v0.18.2)
+
+A block (`projecthero:village_watch_post`, `WatchPosts` + `WatchPostBlock`) that stops natural street crime in a village.
+
+- **Coverage.** A village is watched when a Watch Post is within `WatchPosts.RADIUS` (64) blocks of its bell (a sphere,
+  like every POI range). `tryStartNear` returns `null` for a watched village, after the cooldown check.
+- **Lookup.** The post is its own POI type (`projecthero:village_watch_post`, 0 tickets, registered with
+  `PointOfInterestHelper`), so `WatchPosts.watched` is a section-indexed `PoiManager.getInRange`. No block scan, no chunk
+  loading, nothing cached, so there is nothing for `ServerStateReset` to clear.
+- **What it stops.** Only natural crimes (mugging, break-in, getaway, arson). Raids, hordes and world events are not
+  affected. `/projecthero crime trigger` goes through `tryStartNear`, so it respects posts (its failure line says so).
+  `/projecthero crime start <type>` ignores them, for testing. A crime already running when a post is placed finishes.
+- **Block.** Iron foot, spruce post, a sign board with a gold badge facing the placer, and a lantern on top. Light 12,
+  cutout render layer, mineable with pickaxe and axe, drops itself (no tool needed).
+- **Messages (action bar).** Placing: "<Village> is now under watch" (`CrimeVillages.nameFor` of the nearest bell within
+  64) or "Not in a village" with no bell in range. Breaking the last post near a bell: "<Village> is no longer watched",
+  to players within 16 blocks. `onRemove` runs before the POI is dropped, so the check skips the post being broken.
+- **Recipe (shaped).** `I L I / I B I / E I E`: I = iron block, L = lantern, B = bell, E = emerald. Recipe advancement
+  `recipes/village_watch_post` unlocks it when you hold a bell or an iron block.
+- **Guidebook:** "Village Watch Post" section in the Street Crime chapter.
 
 ## Common lifecycle (`CrimeEvent`)
 
@@ -167,7 +189,7 @@ If a crook dies with no player involved (a fall, lava...), the crime is still st
 |---|---|
 | `/projecthero crime start <mugging\|break_in\|getaway\|arson>` | Starts one in the nearest village (bell within 96 blocks). With no bell nearby, it uses the spot 10 blocks in front of you. A mugging with no villager about spawns one in front of you. The 96-block spacing rule is not applied. |
 | `/projecthero crime end` | Ends every crime (crooks vanish, fires go out). |
-| `/projecthero crime trigger` | Runs the natural trigger for you now, ignoring the cooldowns. |
+| `/projecthero crime trigger` | Runs the natural trigger for you now, ignoring the cooldowns (but not Village Watch Posts). |
 | `/projecthero crime status` | Lists running crimes. |
 
 ## Config: `config/projecthero_crime.json`
@@ -233,3 +255,6 @@ If a crook dies with no player involved (a fall, lava...), the crime is still st
 - the natural trigger (needs a bell, never on Peaceful, never a mugging without villagers, cooldown set, no stacking)
 
 The natural-trigger test runs in its own `crime_natural` batch.
+
+`WatchPostGameTests` (v0.18.2) checks that a post within 64 blocks of the bell stops `tryStartNear`, and that a crime
+starts once the post is removed or when it stands more than 64 blocks away.

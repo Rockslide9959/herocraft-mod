@@ -114,6 +114,9 @@ public final class CrimeScheduler {
 		if (!ignoreCooldowns && villageOnCooldown(bell, now)) {
 			return null;
 		}
+		if (WatchPosts.watched(level, bell)) { // v0.18.2: a Village Watch Post within 64 blocks of the bell
+			return null;
+		}
 		if (!level.isPositionEntityTicking(bell) || level.isRaided(bell) || Crimes.otherEventNear(level, bell)) {
 			return null;
 		}

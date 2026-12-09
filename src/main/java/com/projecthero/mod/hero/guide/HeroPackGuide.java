@@ -2067,7 +2067,7 @@ public final class HeroPackGuide {
 		// v0.16.2: street crime (CH_CRIME)
 		out.add(chapter("projecthero.guide.crime", lines -> {
 			para(lines, "projecthero.guide.crime.body");
-			for (String section : new String[]{"when", "alerts", "mugging", "break_in", "getaway", "arson", "rewards", "commands"}) {
+			for (String section : new String[]{"when", "alerts", "mugging", "break_in", "getaway", "arson", "rewards", "watch_post", "commands"}) { // v0.18.2: watch_post
 				blank(lines);
 				head(lines, "projecthero.guide.crime." + section);
 				para(lines, "projecthero.guide.crime." + section + ".body");

@@ -185,6 +185,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.rogue.RogueClient.initialize(); // v0.18.2: Rogue -- HUD, poses
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
+		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.crime.WatchPosts.WATCH_POST,
+				net.minecraft.client.renderer.RenderType.cutout()); // v0.18.2: Village Watch Post (lantern glass)
 		com.projecthero.mod.client.worthy.WorthyClient.initialize(); // v0.17.7: Thor x Super Soldier -- the lend click, the thrown lent weapon
 		com.projecthero.mod.client.saiyan.kit.SpiritBombFx.initialize(); // v0.17.3: the Spirit Bomb's look and sound
 		com.projecthero.mod.client.saiyan.kit.SaiyanKitClient.initialize(); // v0.17.3 Saiyan revamp: the move kit's effects and poses

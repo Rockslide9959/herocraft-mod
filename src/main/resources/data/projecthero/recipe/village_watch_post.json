@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ILI",
+    "IBI",
+    "EIE"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_block" },
+    "L": { "item": "minecraft:lantern" },
+    "B": { "item": "minecraft:bell" },
+    "E": { "item": "minecraft:emerald" }
+  },
+  "result": {
+    "id": "projecthero:village_watch_post",
+    "count": 1
+  }
+}
