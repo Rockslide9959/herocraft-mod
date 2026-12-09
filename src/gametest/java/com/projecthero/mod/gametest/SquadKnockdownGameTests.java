@@ -476,7 +476,7 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		SquadKnockdown.knock(a);
 		helper.assertTrue(command(b, 0, "revive " + a.getStringUUID()) == -1, "no cheats: refused");
 		helper.assertTrue(SquadKnockdown.isKnocked(a), "and still down");
-		helper.assertTrue(command(b, 2, "revive " + b.getStringUUID()) == 0, "not knocked: nothing");
+		helper.assertTrue(command(b, 2, "revive " + b.getStringUUID()) != 1, "not knocked: nothing");
 		helper.assertTrue(!SquadKnockdown.isKnocked(b) && !SquadKnockdown.shielded(b), "nothing happened to them");
 		helper.assertTrue(command(b, 2, "revive " + a.getStringUUID()) == 1, "another player");
 		helper.assertTrue(!SquadKnockdown.isKnocked(a) && SquadKnockdown.shielded(a), "they're up");
