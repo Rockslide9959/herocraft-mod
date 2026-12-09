@@ -11314,7 +11314,7 @@
   "projecthero.stand.move.sidestep": "Sidestep",
   "projecthero.stand.move.sidestep.desc": "A quick 5-block dash to the side you are strafing (right if you aren't), or back if you are backing off. 8 Stamina, 2.5 s.",
   "projecthero.stand.move.mandom_rewind": "Rewind",
-  "projecthero.stand.move.mandom_rewind.desc": "Mandom turns the whole world back 6 seconds: blocks, creatures (the dead come back), what was dropped or fired since, your squad and you. Only you remember: your rounds, Stamina and cooldowns stay as they are now. Other players outside your squad are never moved. 6 s cooldown.",
+  "projecthero.stand.move.mandom_rewind.desc": "Mandom turns the whole world back 6 seconds: blocks, creatures (the dead come back), what was dropped or fired since, and every player who was within 48 blocks of you (where they stood, health, hunger, effects). Only you remember: your rounds, Stamina and cooldowns stay as they are now. 6 s cooldown.",
   "projecthero.stand.move.revolver_reload": "Reload",
   "projecthero.stand.move.revolver_reload.desc": "A full cylinder in 1 second.",
   "message.projecthero.mandom.no_history": "Nothing to rewind to yet",
