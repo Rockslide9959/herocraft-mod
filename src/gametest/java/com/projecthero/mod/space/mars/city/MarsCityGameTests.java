@@ -239,6 +239,25 @@ public class MarsCityGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.2: deep in every well you are taken, and the grand way's tomb stands open while the others keep their seal. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1000)
+	public void marsCityWellsTakeYouDeepDown(GameTestHelper h) {
+		CityPlan p = underTomb(CityPlan.Style.BOWL);
+		for (CityPlan.Way w : p.ways) {
+			int x = w.x() + CityWays.WELL - 2, z = w.z();
+			h.assertTrue(p.secret.stream().anyMatch(b -> b.has(x, CityWays.TAKEN_BELOW - 1, z)), "the well of " + w + " is theirs below Y -40");
+			h.assertFalse(p.secret.stream().anyMatch(b -> b.has(x, CityWays.TAKEN_BELOW + 1, z)), "but not above it");
+			h.assertTrue(p.approach.stream().anyMatch(b -> b.has(x, CityWays.TAKEN_BELOW + 20, z)), "with the drums first");
+			if (w.open()) {
+				int dx = w.x() + CityPlan.turnX(0, 17, w.turn()), dz = w.z() + CityPlan.turnZ(0, 17, w.turn()), dy = w.surface() + 2;
+				Canvas c = CityPainter.paint(p, dx >> 4, dz >> 4);
+				BlockState door = c.b[(dy - Canvas.LOW) << 8 | (dz - c.z0) << 4 | (dx - c.x0)];
+				h.assertTrue(w.grand() == (door == null || door.isAir()), "the tomb door of " + w + " is " + (w.grand() ? "open" : "sealed") + ": " + door);
+			}
+		}
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void martianTrades(GameTestHelper h) {
 		for (Job j : Job.values()) {

@@ -21,9 +21,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * v0.18.2: the ways down to a city.
  *
  * <pre>
- *   the tomb      on the surface: a round domed ruin with one sealed door
+ *   the tomb      on the surface: a round domed ruin; the grand way's stands open (v0.18.2), the others have a sealed door
  *   the well      a shaft 25 wide under it, a stair winding down its wall, cages and great chains, a pool at the bottom
- *   the hall      from the well's foot to the Great Seal: murals, chains, drums (all of this is only the warning)
+ *   the hall      from the well's foot to the Great Seal: murals, chains, drums (the warning; v0.18.2: below Y -40 the well is theirs)
  *   the Seal      behind it the city's look-out (from here on you are taken)
  *   the Underway  off every well at Y -45, behind a small seal: a long patrol tunnel that breaks into the natural caves, with vaults
  * </pre>
@@ -35,6 +35,8 @@ final class CityWays {
 	static final int WELL = 12, STAIR = 4, UNDER = -45;
 	/** From the cavern's wall to the well's middle. */
 	private static final int HALL = 46;
+	/** v0.18.2: from here down a well is forbidden (the Trials of Ares), not only the warning. */
+	static final int TAKEN_BELOW = -40;
 
 	private CityWays() {
 	}
@@ -69,15 +71,16 @@ final class CityWays {
 		p.add(x - 21, z - 21, x + 21, z + 21, c -> {
 			well(p, c, x, z, y, top, phase);
 			if (open) {
-				tomb(p, new Canvas.Frame(c, x, surface, z, turns), surface, under);
+				tomb(p, new Canvas.Frame(c, x, surface, z, turns), surface, under, grand);
 			}
 		});
 		if (under) {
 			int len = MarsMap.DOOR_DISTANCE - dist;
-			p.add(x + turnX(-6, 19, turns), z + turnZ(-6, 19, turns), x + turnX(6, len, turns), z + turnZ(6, len, turns), c -> passage(p, new Canvas.Frame(c, x, surface, z, turns), len));
+			p.add(x + turnX(-6, 19, turns), z + turnZ(-6, 19, turns), x + turnX(6, len, turns), z + turnZ(6, len, turns), c -> passage(p, new Canvas.Frame(c, x, surface, z, turns), len, grand));
 			p.approach.add(Box.of(x + turnX(-4, 0, turns), surface, z + turnZ(-4, 0, turns), x + turnX(4, len, turns), surface + 9, z + turnZ(4, len, turns)));
 		}
 		p.approach.add(new Box(x - r, y - 4, z - r, x + r, top + 1, z + r));
+		p.secret.add(new Box(x - r, y - 4, z - r, x + r, Math.min(top, TAKEN_BELOW), z + r)); // v0.18.2: deep in the well you are taken
 		// the hall, from the look-out (z = wall) to the well (z = dist)
 		int s = half + 2; // drawn over the well's wall
 		p.add(p.cx + turnX(-s, wall - 12, turns), p.cz + turnZ(-s, wall - 12, turns), p.cx + turnX(s, dist - 8, turns), p.cz + turnZ(s, dist - 8, turns),
@@ -207,15 +210,15 @@ final class CityWays {
 	// ------------------------------------------------------------------ the plateau's doors
 
 	/** The seal in a plateau's doorway (the surface draws its front; +z is out). */
-	private static void door(Canvas.Frame f) {
-		f.fill(-MarsMap.DOOR_HALF, 1, 0, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, 0, st(MarsCityBlocks.MARTIAN_SEAL));
+	private static void door(Canvas.Frame f, boolean grand) {
+		f.fill(-MarsMap.DOOR_HALF, 1, 0, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, 0, grand ? AIR : st(MarsCityBlocks.MARTIAN_SEAL));
 		f.fill(-4, 0, -2, 4, 10, -1, BRICKS);
 		f.fill(-3, 0, -2, 3, 0, -1, PAVING);
 		f.fill(-MarsMap.DOOR_HALF, 1, -2, MarsMap.DOOR_HALF, MarsMap.DOOR_HEIGHT, -1, AIR);
 	}
 
 	/** From the round hall over the well (z 19) out to the plateau's door (z len). */
-	private static void passage(CityPlan p, Canvas.Frame f, int len) {
+	private static void passage(CityPlan p, Canvas.Frame f, int len, boolean grand) {
 		f.fill(-5, -1, 19, 5, 11, len - 1, BRICKS);
 		f.fill(-4, 0, 19, 4, 0, len - 1, PAVING);
 		f.fill(-1, 0, 19, 1, 0, len - 1, POLISHED);
@@ -233,13 +236,13 @@ final class CityWays {
 		for (int side = -1; side <= 1; side += 2) {
 			f.loot(side * 4, 1, len - 12, st(Blocks.BARREL), "mars_cache", p.seed + side); // one stands where the surface put its own
 		}
-		door(new Canvas.Frame(f.c, f.x(0, len), f.oy, f.z(0, len), f.rot.ordinal()));
+		door(new Canvas.Frame(f.c, f.x(0, len), f.oy, f.z(0, len), f.rot.ordinal()), grand);
 	}
 
 	// ------------------------------------------------------------------ the tomb on the surface
 
-	/** {@code under}: inside a plateau, so nothing is cleared round it and its door has no seal. */
-	private static void tomb(CityPlan p, Canvas.Frame f, int surface, boolean under) {
+	/** {@code under}: inside a plateau, so nothing is cleared round it and its door has no seal. {@code grand}: its door stands open. */
+	private static void tomb(CityPlan p, Canvas.Frame f, int surface, boolean under, boolean grand) {
 		int r = 17;
 		for (int x = -20; x <= 20; x++) {
 			for (int z = -20; z <= 20; z++) {
@@ -287,7 +290,7 @@ final class CityWays {
 		if (under) {
 			return;
 		}
-		f.fill(-2, 1, 17, 2, 5, 17, st(MarsCityBlocks.MARTIAN_SEAL));
+		f.fill(-2, 1, 17, 2, 5, 17, grand ? AIR : st(MarsCityBlocks.MARTIAN_SEAL));
 		f.fill(-3, 6, 19, 3, 6, 19, GLYPHS);
 		f.fill(-3, 7, 16, 3, 7, 19, COPPER);
 		for (int side = -1; side <= 1; side += 2) {
