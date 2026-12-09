@@ -4,6 +4,9 @@
 > `TitanShifterConfig.MAX_HIT` 30 applied in `TitanCombat.scaled` after the type scale, Emergency factor and Rage / Crystal Fists,
 > before the 0.6 player factor and the 6% boss cap (the N bite is capped too). Config v7 resets the changed keys.
 >
+> **v0.18.2:** the 30 cap is gone (user: "I want those gone aswell"), the bite included. The player factor and the 6% boss cap
+> still apply. It was a static constant, never a config key, so no config migration was needed.
+>
 > | Hit | Before | After |
 > |---|---|---|
 > | R punch / jab / heavy punch | 20 / 17 / 35 | 13 / 11 / 14 |

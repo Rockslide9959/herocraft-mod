@@ -46,6 +46,9 @@ Max Steel's numbers moved into the City tier (melee 11-14, abilities 11-15, top 
 `MaxSteelDamage` re-applies any hit from a suited Max Steel above 30 at 30 (a held weapon on top of the fist bonuses, a crit), and the
 Cannon clamps its own beam. Max Steel has no Shift+Z ultimate; a full Turbo Cannon charge is its top hit.
 
+**v0.18.2:** the cap is gone (user: "I want those gone aswell"). `MAX_HIT`, the `MaxSteelDamage` re-hit and the clamps on the
+Cannon, Backstab and Cannonball were removed; hits land in full. Boss caps still apply.
+
 | Hit | Before | After |
 |---|---|---|
 | Fist (Base / Strength) | 5 / 9 (+4, +4 more) | 11 / 14 (+10, +3 more) |
