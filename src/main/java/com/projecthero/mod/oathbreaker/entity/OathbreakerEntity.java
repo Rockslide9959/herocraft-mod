@@ -723,6 +723,16 @@ public class OathbreakerEntity extends Monster implements GeoEntity {
 	 * never dropped its XP reward at all. Vanilla's death path rolls this entity type's default loot table,
 	 * which is the same {@code projecthero:entities/oathbreaker}, so the manual roll is gone too.
 	 */
+	/** v0.18.2: a boss removed without dying (a rewind, a despawn, an unload or dimension change in range, /kill-free discards)
+	 * left its bar on every nearby screen until rejoin: clear it on any removal, as the newer bosses do. */
+	@Override
+	public void remove(RemovalReason reason) {
+		if (level() instanceof ServerLevel server && !isRemoved() && bossBar != null) {
+			bossBar.clear(server);
+		}
+		super.remove(reason);
+	}
+
 	@Override
 	public void die(DamageSource source) {
 		if (deathTicks >= 0) {

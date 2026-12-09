@@ -11,6 +11,7 @@
       "com.projecthero.mod.gametest.AttachmentSyncGameTests",
       "com.projecthero.mod.gametest.SpaceGameTests",
       "com.projecthero.mod.gametest.AsteroidBeltGameTests",
+      "com.projecthero.mod.gametest.SpawnSafetyGameTests",
       "com.projecthero.mod.gametest.ServerRulesGameTests",
       "com.projecthero.mod.gametest.SpaceGearGameTests",
       "com.projecthero.mod.gametest.SpaceWorldGameTests",

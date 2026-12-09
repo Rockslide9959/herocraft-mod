@@ -127,6 +127,18 @@ public final class ShazamCombat {
 		return out;
 	}
 
+	/**
+	 * v0.18.2 leak fix: Fabric ALLOW_DAMAGE (squads, immunities...) cancels hurt after the HEAD hook, and a cancel skips the RETURN
+	 * hook, so its frame stayed forever: the deque grew every blocked hit, and a victim left in it never got the Wisdom crit or the
+	 * caps again. Nothing is inside a hurt between server ticks (Thor's storm frames do the same).
+	 */
+	public static void clearStrayFrames() {
+		ArrayDeque<Object> frames = FRAMES.get();
+		if (!frames.isEmpty()) {
+			frames.clear();
+		}
+	}
+
 	/** {@code LivingEntity#hurt} RETURN (server). */
 	public static void exit() {
 		ArrayDeque<Object> frames = FRAMES.get();

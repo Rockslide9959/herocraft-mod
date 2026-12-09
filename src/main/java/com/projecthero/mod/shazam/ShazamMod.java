@@ -34,6 +34,8 @@ public final class ShazamMod {
 	}
 
 	public static void initialize() {
+		// v0.18.2: a hit another hook cancels mid-hurt skips the RETURN half of the Shazam hit frame; drop any stray frame each tick
+		ServerTickEvents.START_SERVER_TICK.register(server -> ShazamCombat.clearStrayFrames());
 		ShazamSounds.initialize();
 		ShazamEntities.initialize();
 		ShazamDamage.initialize();
