@@ -221,7 +221,7 @@ public class SaiyanGameTests implements FabricGameTest {
 	/** The user's numbers: about 25 s of Mastered Ultra Instinct from 200 Ki, about 45 s from 300, after the normal climb. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void masteredUltraInstinctLastsAsAgreed(GameTestHelper helper) {
-		int[][] want = { { 0, 22, 27 }, { 100, 43, 49 } };
+		int[][] want = { { 0, 31, 36 }, { 100, 53, 58 } }; // v0.18.2: the lower entry prices leave 149 / 249 Ki at 4.5 a second
 		for (int[] w : want) {
 			ServerPlayer p = saiyan(helper);
 			SaiyanForms.unlockAll(p, true);

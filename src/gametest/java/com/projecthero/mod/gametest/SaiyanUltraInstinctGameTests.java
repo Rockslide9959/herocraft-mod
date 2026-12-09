@@ -81,6 +81,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			helper.assertTrue(Math.round(f.entryKi) == now[f.ordinal()], f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
 		}
 		helper.assertTrue(SaiyanConfig.SKIP_KI == 12f, "skipping costs 12 more, was " + SaiyanConfig.SKIP_KI);
+		helper.assertTrue(SaiyanConfig.SSG_HEAL_EVERY == 25, "God heals 1 HP every 1.25 s, was every " + SaiyanConfig.SSG_HEAL_EVERY + " ticks");
 		helper.succeed();
 	}
 
