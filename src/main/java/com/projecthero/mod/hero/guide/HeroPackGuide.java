@@ -1017,6 +1017,14 @@ public final class HeroPackGuide {
 			// v0.16.1: the projectheroUniquePowers gamerule
 			head(lines, "projecthero.guide.unique_powers");
 			para(lines, "projecthero.guide.unique_powers.body");
+			// v0.18.2 (user): server tools -- per-dimension borders and dimension locks
+			blank(lines);
+			head(lines, "projecthero.guide.server_rules");
+			para(lines, "projecthero.guide.server_rules.body");
+			blank(lines);
+			para(lines, "projecthero.guide.server_rules.border");
+			blank(lines);
+			para(lines, "projecthero.guide.server_rules.lock");
 			// v0.16.6: the spawn-in callings
 			blank(lines);
 			head(lines, "projecthero.guide.spawn_callings");

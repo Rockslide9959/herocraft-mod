@@ -4,6 +4,10 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"BifrostFlightKickMixin",
+		"ServerRulesLevelInfoMixin",
+		"ServerRulesChangeDimensionMixin",
+		"ServerRulesNetherPortalMixin",
+		"ServerRulesEndPortalMixin",
 		"MarsDeepUpgradeMixin",
 		"WormNoiseMixin",
 		"WolverineArmourPierceMixin",

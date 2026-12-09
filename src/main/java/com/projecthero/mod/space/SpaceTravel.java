@@ -186,6 +186,15 @@ public final class SpaceTravel {
 		if (to == null) {
 			return;
 		}
+		if (com.projecthero.mod.server.DimensionLocks.refuse(p, to.dimension())) {
+			// v0.18.2 (user): a locked dimension -- turned back the way you came, with the message
+			LAST_MOVE.put(p.getUUID(), now);
+			Vec3 back = vel.lengthSqr() > 1e-4 ? vel.normalize().scale(-1.2) : new Vec3(0, -0.6, 0);
+			p.setDeltaMovement(back);
+			p.hurtMarked = true;
+			p.connection.send(new ClientboundSetEntityMotionPacket(p));
+			return;
+		}
 		LAST_MOVE.put(p.getUUID(), now);
 		LAST_POS.put(p.getUUID(), pos);
 		if (p.isPassenger()) {
