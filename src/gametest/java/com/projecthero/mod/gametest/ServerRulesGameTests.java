@@ -14,7 +14,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -67,7 +75,7 @@ public class ServerRulesGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** A locked dimension refuses a non-op's teleport (they stay where they are) and lets an op through. */
+	/** A locked dimension refuses everyone's teleport (they stay where they are), ops too, and lets an op with /herolock bypass through. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void serverLockRefusesNonOps(GameTestHelper h) {
 		MinecraftServer server = h.getLevel().getServer();
@@ -84,7 +92,14 @@ public class ServerRulesGameTests implements FabricGameTest {
 			h.assertTrue(DimensionLocks.refusal(p, Level.NETHER) == null, "other dimensions stay open");
 
 			DimensionLocks.OP_OVERRIDE.put(p.getUUID(), true);
-			h.assertTrue(DimensionLocks.refusal(p, Level.END) == null, "an op may enter");
+			h.assertTrue(DimensionLocks.refusal(p, Level.END) != null, "an op is refused too (v0.18.2 fix)");
+			h.assertTrue(DimensionLocks.toggleBypass(p) && DimensionLocks.refusal(p, Level.END) == null, "an op with /herolock bypass may enter");
+			h.assertFalse(DimensionLocks.toggleBypass(p), "the bypass toggles off");
+			h.assertTrue(DimensionLocks.refusal(p, Level.END) != null, "...and the op is refused again");
+			DimensionLocks.toggleBypass(p);
+			DimensionLocks.OP_OVERRIDE.put(p.getUUID(), false);
+			h.assertTrue(DimensionLocks.refusal(p, Level.END) != null, "the bypass only works for ops");
+			DimensionLocks.BYPASS.clear();
 			DimensionLocks.bypassing(() -> {
 			}); // nothing leaks out of a bypass
 			DimensionLocks.OP_OVERRIDE.put(p.getUUID(), false);
@@ -95,6 +110,94 @@ public class ServerRulesGameTests implements FabricGameTest {
 			DimensionLocks.OP_OVERRIDE.remove(p.getUUID());
 		}
 		h.assertTrue(DimensionLocks.refusal(p, Level.END) == null, "unlocked: open to everyone");
+		h.succeed();
+	}
+
+	/** v0.18.2 (user): fire in an obsidian frame makes no portal while the Nether is locked, and does again once it opens. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void serverLockedNetherCantBeLit(GameTestHelper h) {
+		MinecraftServer server = h.getLevel().getServer();
+		for (int x = 0; x <= 3; x++) {
+			h.setBlock(new BlockPos(x, 1, 1), Blocks.OBSIDIAN);
+			h.setBlock(new BlockPos(x, 5, 1), Blocks.OBSIDIAN);
+		}
+		for (int y = 2; y <= 4; y++) {
+			h.setBlock(new BlockPos(0, y, 1), Blocks.OBSIDIAN);
+			h.setBlock(new BlockPos(3, y, 1), Blocks.OBSIDIAN);
+		}
+		BlockPos fire = new BlockPos(1, 2, 1);
+		try {
+			DimensionLocks.lock(server, Level.NETHER, ServerRulesData.FOREVER);
+			h.setBlock(fire, Blocks.FIRE);
+			for (int x = 1; x <= 2; x++) {
+				for (int y = 2; y <= 4; y++) {
+					h.assertFalse(h.getBlockState(new BlockPos(x, y, 1)).is(Blocks.NETHER_PORTAL), "locked: no portal at " + x + "," + y);
+				}
+			}
+		} finally {
+			DimensionLocks.unlock(server, Level.NETHER);
+		}
+		h.setBlock(fire, Blocks.AIR);
+		h.setBlock(fire, Blocks.FIRE);
+		h.assertTrue(h.getBlockState(new BlockPos(2, 4, 1)).is(Blocks.NETHER_PORTAL), "open again: the same frame lights (it's a real frame)");
+		for (int x = 1; x <= 2; x++) {
+			for (int y = 2; y <= 4; y++) {
+				h.setBlock(new BlockPos(x, y, 1), Blocks.AIR);
+			}
+		}
+		h.succeed();
+	}
+
+	/** v0.18.2 (user): an Eye of Ender does nothing on a frame while the End is locked and isn't used up; once open it goes in. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void serverLockedEndTakesNoEye(GameTestHelper h) {
+		MinecraftServer server = h.getLevel().getServer();
+		BlockPos rel = new BlockPos(2, 2, 2);
+		h.setBlock(rel, Blocks.END_PORTAL_FRAME);
+		BlockPos abs = h.absolutePos(rel);
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENDER_EYE, 3));
+		var hit = new BlockHitResult(Vec3.atCenterOf(abs).add(0, 0.5, 0), Direction.UP, abs, false);
+		try {
+			DimensionLocks.lock(server, Level.END, ServerRulesData.FOREVER);
+			Items.ENDER_EYE.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
+			h.assertFalse(h.getBlockState(rel).getValue(EndPortalFrameBlock.HAS_EYE), "locked: the frame stays empty");
+			h.assertTrue(p.getMainHandItem().getCount() == 3, "locked: the eye isn't used up");
+		} finally {
+			DimensionLocks.unlock(server, Level.END);
+		}
+		Items.ENDER_EYE.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
+		h.assertTrue(h.getBlockState(rel).getValue(EndPortalFrameBlock.HAS_EYE), "open: the eye goes in");
+		h.assertTrue(p.getMainHandItem().getCount() == 2, "open: one eye used");
+		h.succeed();
+	}
+
+	/** v0.18.2 (user): a locked space caps the height just under the way up (Overworld 3000, planets 1000) and lifts when it opens. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void serverLockedSpaceCapsHeight(GameTestHelper h) {
+		MinecraftServer server = h.getLevel().getServer();
+		double cap = DimensionLocks.spaceCap(Level.OVERWORLD);
+		h.assertTrue(cap < 3000 && cap > 2980, "Overworld cap just under Y 3000: " + cap);
+		h.assertTrue(DimensionLocks.spaceCap(SpaceDimensions.MARS) < SpaceDimensions.PLANET_CEILING, "planets cap under their way up");
+		h.assertTrue(Double.isNaN(DimensionLocks.spaceCap(Level.NETHER)), "no cap where there's no way up");
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		try {
+			DimensionLocks.lock(server, SpaceDimensions.SPACE, ServerRulesData.FOREVER);
+			p.teleportTo(p.getX(), 3010, p.getZ());
+			p.setDeltaMovement(0, 1.5, 0);
+			p.fallDistance = 40;
+			h.assertTrue(DimensionLocks.capHeight(p), "the cap acts");
+			h.assertTrue(p.getY() <= cap + 1e-6, "pushed down to the cap: " + p.getY());
+			h.assertTrue(p.getDeltaMovement().y <= 0, "no more climbing");
+			h.assertTrue(p.fallDistance == 0, "no fall damage from it");
+			p.teleportTo(p.getX(), 100, p.getZ());
+			h.assertFalse(DimensionLocks.capHeight(p), "low down: nothing happens");
+		} finally {
+			DimensionLocks.unlock(server, SpaceDimensions.SPACE);
+		}
+		p.teleportTo(p.getX(), 3010 - 20, p.getZ());
+		p.setDeltaMovement(0, 1.5, 0);
+		h.assertFalse(DimensionLocks.capHeight(p), "open: the cap is gone");
 		h.succeed();
 	}
 

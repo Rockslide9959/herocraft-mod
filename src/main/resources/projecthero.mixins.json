@@ -7,6 +7,8 @@
 		"ServerRulesLevelInfoMixin",
 		"ServerRulesChangeDimensionMixin",
 		"ServerRulesNetherPortalMixin",
+		"ServerRulesPortalLightMixin",
+		"ServerRulesEnderEyeMixin",
 		"ServerRulesEndPortalMixin",
 		"MarsDeepUpgradeMixin",
 		"WormNoiseMixin",

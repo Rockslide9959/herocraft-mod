@@ -39,6 +39,7 @@ import net.minecraft.server.level.ServerLevel;
  * /herolock lock &lt;dimension&gt; [for &lt;2d / 6h / 30m&gt; | until &lt;2026-12-25T18:00&gt;]
  * /herolock unlock &lt;dimension&gt;
  * /herolock list
+ * /herolock bypass (toggle: this operator walks through locks)
  * </pre>
  */
 public final class ServerRulesCommands {
@@ -74,7 +75,17 @@ public final class ServerRulesCommands {
 								.executes(ServerRulesCommands::lockUntil)))))
 				.then(Commands.literal("unlock").then(Commands.argument("dimension", DimensionArgument.dimension())
 						.executes(ServerRulesCommands::unlock)))
-				.then(Commands.literal("list").executes(ServerRulesCommands::listLocks)));
+				.then(Commands.literal("list").executes(ServerRulesCommands::listLocks))
+				.then(Commands.literal("bypass").executes(ServerRulesCommands::bypass)));
+	}
+
+	/** v0.18.2 fix: locks apply to operators too; this lets one admin through (per player, off by default, off after a restart). */
+	private static int bypass(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer p = c.getSource().getPlayerOrException();
+		boolean on = DimensionLocks.toggleBypass(p);
+		c.getSource().sendSuccess(() -> Component.translatable(on ? "projecthero.server.lock.bypass_on" : "projecthero.server.lock.bypass_off")
+				.withStyle(on ? ChatFormatting.GOLD : ChatFormatting.GREEN), true);
+		return on ? 1 : 0;
 	}
 
 	// ---------------------------------------------------------------- borders

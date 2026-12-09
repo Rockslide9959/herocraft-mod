@@ -104,6 +104,9 @@ public final class SpaceTravel {
 		if (com.projecthero.mod.space.rocket.Rockets.inFlight(p)) {
 			return; // v0.18.2: the rocket takes its crew across itself
 		}
+		if (com.projecthero.mod.server.DimensionLocks.capHeight(p)) {
+			return; // v0.18.2 (user): space is locked -- nobody climbs past the cap
+		}
 		if (!p.isAlive() || dim != Level.OVERWORLD && !SpaceDimensions.isSpaceRelated(dim)) {
 			return;
 		}
