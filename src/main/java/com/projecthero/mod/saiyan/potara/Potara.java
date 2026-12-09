@@ -125,10 +125,10 @@ public final class Potara {
 		return until == null ? 0L : Math.max(0L, until - p.level().getGameTime());
 	}
 
-	/** First half of one name, second half of the other: Goku + Vegeta = Gogeta. */
+	/** The first half of one name and the last two thirds of the other: Goku + Vegeta = Go + geta = Gogeta. */
 	public static String fuseNames(String a, String b) {
 		String head = a.substring(0, Math.max(1, (a.length() + 1) / 2));
-		String tail = b.substring(Math.min(b.length() - 1, b.length() / 2));
+		String tail = b.substring(b.length() / 3);
 		return head + tail;
 	}
 
