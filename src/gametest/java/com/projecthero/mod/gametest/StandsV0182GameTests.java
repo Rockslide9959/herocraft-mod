@@ -300,6 +300,15 @@ public class StandsV0182GameTests implements FabricGameTest {
 			johnny.setDeltaMovement(Vec3.ZERO);
 			johnny.jumpFromGround();
 			helper.assertTrue(a == 4 == johnny.getDeltaMovement().y > 0.3, "only Act 4 jumps, Act " + a + ": " + johnny.getDeltaMovement().y);
+			var speed = johnny.getAttribute(Attributes.MOVEMENT_SPEED);
+			if (a == 4) { // v0.18.2 (user: "tusk act 4 should move like a normal player and be able to jump and sprint")
+				johnny.setSprinting(true);
+				helper.assertTrue(johnny.isSprinting(), "Act 4 sprints");
+				johnny.setSprinting(false);
+				helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1.0e-6, "Act 4 walks at a normal player's speed: " + speed.getValue());
+			} else { // (user: "tusk act 1-3 should still be crippled and have its existing movement system")
+				helper.assertTrue(speed.getValue() < speed.getBaseValue(), "Act " + a + " still crawls slowly: " + speed.getValue());
+			}
 		}
 		johnny.setDeltaMovement(Vec3.ZERO);
 		johnny.setOnGround(false);
@@ -354,7 +363,32 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.assertTrue(horse.isDeadOrDying(), "she died");
 		helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around,
 				i -> i.getItem().is(Items.DIAMOND_HORSE_ARMOR)).isEmpty(), "her armour never drops");
+		// v0.18.2 (user: "when slow dancer dies dont drop the saddle, do the same for Valkyrie"): nothing at all drops
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).isEmpty(), "Slow Dancer drops nothing, no saddle");
 		horse.discard();
+		var valkyrie = EntityType.HORSE.create(helper.getLevel());
+		valkyrie.moveTo(horse.getX(), horse.getY(), horse.getZ(), 0f, 0f);
+		valkyrie.setTamed(true);
+		valkyrie.equipSaddle(new ItemStack(Items.SADDLE), null);
+		valkyrie.addTag(com.projecthero.mod.spin.SpinConfig.VALKYRIE_TAG);
+		helper.getLevel().addFreshEntity(valkyrie);
+		valkyrie.hurt(helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
+		helper.assertTrue(valkyrie.isDeadOrDying(), "Valkyrie died");
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, valkyrie.getBoundingBox().inflate(3)).isEmpty(),
+				"Valkyrie drops nothing, no saddle");
+		valkyrie.discard();
+		// an ordinary saddled horse still drops its saddle
+		var plain = EntityType.HORSE.create(helper.getLevel());
+		plain.moveTo(horse.getX(), horse.getY(), horse.getZ(), 0f, 0f);
+		plain.setTamed(true);
+		plain.equipSaddle(new ItemStack(Items.SADDLE), null);
+		helper.getLevel().addFreshEntity(plain);
+		plain.hurt(helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
+		var dropped = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, plain.getBoundingBox().inflate(3), i -> i.getItem().is(Items.SADDLE));
+		helper.assertFalse(dropped.isEmpty(), "an ordinary horse still drops its saddle");
+		dropped.forEach(net.minecraft.world.entity.Entity::discard);
+		helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, plain.getBoundingBox().inflate(3)).forEach(net.minecraft.world.entity.Entity::discard);
+		plain.discard();
 		helper.succeed();
 	}
 

@@ -469,6 +469,7 @@ public final class Saiyan {
 		SaiyanState n = new SaiyanState();
 		n.progress.putAll(state(player).progress);
 		n.progress.remove(SaiyanForms.EXHAUSTED);
+		n.progress.remove(SaiyanForms.LOCKOUT);
 		save(player, n);
 		reconcile(player);
 		forget(player.getUUID());
@@ -501,6 +502,7 @@ public final class Saiyan {
 		n.flying = false;
 		n.strongFoeUntil = 0L;
 		n.progress.remove(SaiyanForms.EXHAUSTED);
+		n.progress.remove(SaiyanForms.LOCKOUT);
 		save(player, n);
 		forget(player.getUUID());
 		setKi(player, kiMax(player));
