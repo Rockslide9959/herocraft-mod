@@ -94,7 +94,9 @@ public class SymbioteTendrilVfxGameTests implements FabricGameTest {
 		// (the launch is only a velocity: the host has not moved yet, so its position is still the launch spot)
 		Vec3 stood = p.position();
 		double off = new Vec3(push.x(), push.y(), push.z()).distanceTo(stood);
-		helper.assertTrue(off < 0.6, "planted where the host stood: " + off + " (" + push.x() + ", " + push.y() + ", " + push.z() + " vs " + stood + ", before " + feet + ")");
+		// the payload carries floats: gametests run millions of blocks out, where a float is only good to a block or so
+		double slack = 2 * Math.max(Math.ulp((float) stood.x), Math.ulp((float) stood.z));
+		helper.assertTrue(off < 0.6 + slack, "planted where the host stood: " + off + " (" + push.x() + ", " + push.y() + ", " + push.z() + " vs " + stood + ", before " + feet + ")");
 		helper.assertTrue(new Vec3(push.dx(), push.dy(), push.dz()).lengthSqr() > 0.01, "carries the launch direction");
 		helper.succeed();
 	}

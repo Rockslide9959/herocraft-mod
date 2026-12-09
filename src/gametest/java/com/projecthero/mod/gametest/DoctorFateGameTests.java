@@ -175,7 +175,7 @@ public class DoctorFateGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(DoctorFateConfig.HELMET_EQUIP_TICKS + 10, () -> {
 			helper.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()
-					&& p.getInventory().contains(new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE)), "the chestplate is moved to the inventory");
+					&& p.getInventory().countItem(net.minecraft.world.item.Items.IRON_CHESTPLATE) == 1 /* by item: v0.18.2 marks it for re-equip */, "the chestplate is moved to the inventory");
 			DoctorFateMod.onAction(p, FateActionPayload.of(FateActionPayload.Action.TOGGLE_HELMET));
 			helper.assertTrue(DoctorFate.state(p).helmetChangeAt > 0L && !DoctorFate.state(p).helmetGoingOn, "H takes it off");
 		});
