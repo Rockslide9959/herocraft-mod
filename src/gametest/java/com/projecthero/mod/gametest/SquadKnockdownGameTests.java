@@ -474,11 +474,13 @@ public class SquadKnockdownGameTests implements FabricGameTest {
 		ServerPlayer b = mock(helper, 5.5, 5.5);
 		Squad squad = squad(helper, a, b);
 		SquadKnockdown.knock(a);
-		helper.assertTrue(command(b, 0, "revive " + a.getStringUUID()) == -1, "no cheats: refused");
+		helper.assertTrue(command(a, 0, "revive") == -1, "no cheats: refused");
 		helper.assertTrue(SquadKnockdown.isKnocked(a), "and still down");
-		helper.assertTrue(command(b, 2, "revive " + b.getStringUUID()) != 1, "not knocked: nothing");
+		// (test players are not in the server's player list, so a named target goes straight to the command's own code)
+		var source = b.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+		helper.assertTrue(SquadKnockdown.reviveCommand(source, java.util.List.of(b)) == 0, "not knocked: nothing");
 		helper.assertTrue(!SquadKnockdown.isKnocked(b) && !SquadKnockdown.shielded(b), "nothing happened to them");
-		helper.assertTrue(command(b, 2, "revive " + a.getStringUUID()) == 1, "another player");
+		helper.assertTrue(SquadKnockdown.reviveCommand(source, java.util.List.of(a)) == 1, "another player");
 		helper.assertTrue(!SquadKnockdown.isKnocked(a) && SquadKnockdown.shielded(a), "they're up");
 		done(helper, squad, a, b);
 	}
