@@ -51,7 +51,8 @@ public final class Rebalance {
 			"projecthero.guide.multimouse",
 			"projecthero.guide.queen_bee",
 			"projecthero.guide.ryuko",
-			"projecthero.guide.undead"); // v0.18.2 (user): "please remove the cap"
+			"projecthero.guide.undead", // v0.18.2 (user): "please remove the cap"
+			"projecthero.guide.titan_shifter"); // v0.18.2 (user): its damage cap removed
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

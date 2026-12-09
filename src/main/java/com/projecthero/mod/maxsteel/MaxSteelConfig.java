@@ -15,12 +15,8 @@ public final class MaxSteelConfig {
 
 	// ---------------- v0.17.7 City tier ----------------
 
-	/**
-	 * v0.17.7 City tier (melee 11-14, abilities 11-15, top hits up to 30): no single hit from a suited Max Steel lands for more
-	 * than this, whatever stacks on it (a held weapon plus the melee bonuses, a crit, a charge). Enforced in
-	 * {@link MaxSteelDamage}; boss caps still apply on top.
-	 */
-	public static final float MAX_HIT = 30f; // v0.17.7: was PowerRank.CITY.ultimateMax (tiers removed; the user rebalances powers one by one)
+	// v0.18.2 (user: "I want those gone aswell"): the 30-damage MAX_HIT cap is gone; Max Steel's hits land in full (boss caps
+	// still apply).
 
 	// ---------------- T.U.R.B.O. Energy ----------------
 
@@ -195,7 +191,7 @@ public final class MaxSteelConfig {
 	public static final int CANNON_OVERHOLD_TICKS = 30;
 	public static final float CANNON_MIN_COST = 18f;
 	public static final float CANNON_FULL_COST = 60f;
-	/** v0.17.7 City tier: 16-45 -> 15-28 (its biggest hit: a full 3 s charge sits just under {@link #MAX_HIT}). */
+	/** v0.17.7 City tier: 16-45 -> 15-28 (its biggest hit: a full 3 s charge). */
 	public static final float CANNON_MIN_DAMAGE = 15f;
 	public static final float CANNON_FULL_DAMAGE = 28f;
 	/** Fraction of the beam damage dealt to everything caught in the detonation at its end. */
@@ -297,7 +293,7 @@ public final class MaxSteelConfig {
 
 	// Stealth
 	public static final float BACKSTAB_DAMAGE = 12f;
-	/** Backstab from cloak multiplies by this (still capped at {@link #MAX_HIT}). */
+	/** Backstab from cloak multiplies by this. */
 	public static final float BACKSTAB_CLOAK_MULTIPLIER = 2.0f;
 	public static final int BACKSTAB_COOLDOWN_TICKS = 60;
 	public static final float TAKEDOWN_DAMAGE = 6f;
