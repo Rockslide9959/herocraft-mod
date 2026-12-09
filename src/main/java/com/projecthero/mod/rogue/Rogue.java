@@ -134,7 +134,7 @@ public final class Rogue {
 
 	/** False if they already are Rogue, or unique powers give her to someone else. */
 	public static boolean grant(ServerPlayer p) {
-		if (hasPower(p) || UniquePowers.refuse(p, KEY)) {
+		if (hasPower(p) || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY) || UniquePowers.refuse(p, KEY)) { // v0.18.2: ReleaseGate
 			return false;
 		}
 		HeroTiers.claimPrimary(p, KEY);

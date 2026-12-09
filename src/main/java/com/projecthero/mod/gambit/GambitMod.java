@@ -46,7 +46,7 @@ public final class GambitMod {
 	}
 
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
-		return Commands.literal("gambit").requires(s -> s.hasPermission(2))
+		return Commands.literal("gambit").requires(s -> s.hasPermission(2) && com.projecthero.mod.hero.ReleaseGate.enabled())
 				.then(Commands.literal("charge").then(Commands.argument("amount", FloatArgumentType.floatArg(0f, GambitConfig.CHARGE_MAX)).executes(c -> {
 					ServerPlayer p = c.getSource().getPlayerOrException();
 					if (!Gambit.hasPower(p)) {

@@ -84,8 +84,11 @@ public final class ArthurItems {
 						tooltip.add(Component.translatable("block.projecthero.sword_in_the_stone.tip").withStyle(ChatFormatting.GOLD));
 					}
 				});
-		BiomeModifications.addFeature(BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.FOREST,
-				Biomes.FLOWER_FOREST, Biomes.BIRCH_FOREST, Biomes.CHERRY_GROVE), GenerationStep.Decoration.VEGETAL_DECORATION, STONE_FEATURE);
+		// v0.18.2: Arthur is held back from the public release (ReleaseGate) -- no Sword in the Stone generates without the preview
+		java.util.function.Predicate<net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext> biomes = BiomeSelectors.includeByKey(Biomes.PLAINS,
+				Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.FOREST, Biomes.FLOWER_FOREST, Biomes.BIRCH_FOREST, Biomes.CHERRY_GROVE);
+		BiomeModifications.addFeature(ctx -> com.projecthero.mod.hero.ReleaseGate.enabled() && biomes.test(ctx), GenerationStep.Decoration.VEGETAL_DECORATION,
+				STONE_FEATURE);
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {

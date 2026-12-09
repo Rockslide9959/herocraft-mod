@@ -165,6 +165,7 @@ public class ProjectHeroMod implements ModInitializer {
 		// v0.17.1: the Speed Force Speedster -- the attachment, the Tachyon Device, damage rules, the fx payload, lifecycle
 		com.projecthero.mod.speedforce.SpeedForceMod.initialize();
 		// v0.17.1: the Omnitrix (Ben 10) -- the watch, its meteor, the Containment Pod, the alien framework and the first aliens
+		com.projecthero.mod.hero.ReleaseGate.initialize(); // v0.18.2: the held-back features' load condition (projecthero:preview_enabled)
 		com.projecthero.mod.omnitrix.OmnitrixMod.initialize();
 		// v0.16.5: Blue Beetle -- the Scarab (+ pyramid loot), drones, damage rules, payload, lifecycle hooks
 		com.projecthero.mod.bluebeetle.BlueBeetleMod.initialize();

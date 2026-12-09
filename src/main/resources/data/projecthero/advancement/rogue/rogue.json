@@ -1,4 +1,9 @@
 {
+  "fabric:load_conditions": [
+    {
+      "condition": "projecthero:preview_enabled"
+    }
+  ],
   "display": {
     "icon": {
       "id": "projecthero:rogue_suit_helmet"

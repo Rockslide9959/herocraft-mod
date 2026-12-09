@@ -79,7 +79,8 @@ public final class Mutants {
 	public static List<Mutant> candidates(ServerPlayer player) {
 		List<Mutant> out = new ArrayList<>();
 		for (Mutant m : POOL.values()) {
-			if (!m.holds().test(player) && UniquePowers.blockingHolder(player, m.key()) == null && !Omnitrix.rejects(player, m.key())) {
+			if (!m.holds().test(player) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(m.key()) // v0.18.2: Rogue and Gambit held back
+					&& UniquePowers.blockingHolder(player, m.key()) == null && !Omnitrix.rejects(player, m.key())) {
 				out.add(m);
 			}
 		}

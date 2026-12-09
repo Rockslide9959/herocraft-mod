@@ -156,7 +156,7 @@ public final class RogueMod {
 	}
 
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
-		return Commands.literal("rogue").requires(s -> s.hasPermission(2))
+		return Commands.literal("rogue").requires(s -> s.hasPermission(2) && com.projecthero.mod.hero.ReleaseGate.enabled())
 				.then(Commands.literal("awaken").executes(c -> tell(c.getSource(), p -> {
 					Rogue.awaken(p);
 					return "Awakened";

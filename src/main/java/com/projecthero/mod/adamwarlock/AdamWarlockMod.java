@@ -61,7 +61,7 @@ public final class AdamWarlockMod {
 	/** {@code /projecthero power tune adam_warlock ...} (op only). */
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
 		return Commands.literal("adam_warlock")
-				.requires(source -> source.hasPermission(2))
+				.requires(source -> source.hasPermission(2) && com.projecthero.mod.hero.ReleaseGate.enabled()) // v0.18.2: held back
 				.then(Commands.literal("energy")
 						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, AdamWarlockConfig.ENERGY_MAX))
 								.executes(c -> {

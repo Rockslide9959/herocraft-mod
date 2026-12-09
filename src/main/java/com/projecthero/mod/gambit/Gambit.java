@@ -201,7 +201,7 @@ public final class Gambit {
 
 	/** The X-Gene, the command. False if he already is Gambit (or someone else is, unique powers). */
 	public static boolean grant(ServerPlayer p) {
-		if (state(p).hasPower || com.projecthero.mod.hero.UniquePowers.refuse(p, KEY)) {
+		if (state(p).hasPower || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY) || com.projecthero.mod.hero.UniquePowers.refuse(p, KEY)) { // v0.18.2: ReleaseGate
 			return false;
 		}
 		HeroTiers.claimPrimary(p, KEY);

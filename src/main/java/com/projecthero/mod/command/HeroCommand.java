@@ -58,16 +58,21 @@ public final class HeroCommand {
 
 	private static final SuggestionProvider<CommandSourceStack> POWER_KEYS = (ctx, builder) ->
 			SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
-					SHOWN_HERO_KEYS.stream(), Powers.enabled().stream().map(Power::key)), builder);
+					shownHeroKeys(), Powers.enabled().stream().map(Power::key)), builder);
 
 	private static final SuggestionProvider<CommandSourceStack> POWER_KEYS_OR_ALL = (ctx, builder) ->
 			SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
 					java.util.stream.Stream.of("all"),
-					java.util.stream.Stream.concat(SHOWN_HERO_KEYS.stream(), Powers.enabled().stream().map(Power::key))),
+					java.util.stream.Stream.concat(shownHeroKeys(), Powers.enabled().stream().map(Power::key))),
 					builder);
 
 	private static final SuggestionProvider<CommandSourceStack> HERO_TIER =
-			(ctx, builder) -> SharedSuggestionProvider.suggest(SHOWN_HERO_KEYS, builder);
+			(ctx, builder) -> SharedSuggestionProvider.suggest(shownHeroKeys(), builder);
+
+	/** v0.18.2: the suggested hero keys, minus the ones held back from this release ({@code ReleaseGate}). */
+	private static java.util.stream.Stream<String> shownHeroKeys() {
+		return SHOWN_HERO_KEYS.stream().filter(k -> !com.projecthero.mod.hero.ReleaseGate.hidesHero(k));
+	}
 
 	private HeroCommand() {
 	}
@@ -230,7 +235,7 @@ public final class HeroCommand {
 		// v0.6.20: the bare form also accepts a Hero-Tier key, so "/heropower grant spider_man" routes
 		// to the same path as "/heropower grant hero spider_man".
 		String rawKey = canonical(StringArgumentType.getString(c, "power"));
-		boolean heroKey = HERO_TIER_KEYS.contains(rawKey);
+		boolean heroKey = HERO_TIER_KEYS.contains(rawKey) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(rawKey); // v0.18.2: held back
 		Power power = heroKey ? null : resolve(c);
 		if (power == null && !heroKey) {
 			c.getSource().sendFailure(Component.literal("Unknown or disabled power (experimental key or "
@@ -309,7 +314,7 @@ public final class HeroCommand {
 		if (!force && omnitrixRefused(c, target, rawKey)) {
 			return 0;
 		}
-		if (HERO_TIER_KEYS.contains(rawKey)) {
+		if (HERO_TIER_KEYS.contains(rawKey) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(rawKey)) { // v0.18.2: held back
 			if (force) {
 				return com.projecthero.mod.hero.UniquePowers.forced(() -> grantHeroByKey(c, target, rawKey));
 			}

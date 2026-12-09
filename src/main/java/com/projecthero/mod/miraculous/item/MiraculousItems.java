@@ -139,6 +139,8 @@ public final class MiraculousItems {
 		output.accept(CAMEMBERT);
 		output.accept(MACARON);
 		output.accept(CHEESE_WEDGE);
-		com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(output); // v0.18.2
+		if (com.projecthero.mod.hero.ReleaseGate.enabled()) { // v0.18.2: Dino Charge is held back from the public release
+			com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(output);
+		}
 	}
 }

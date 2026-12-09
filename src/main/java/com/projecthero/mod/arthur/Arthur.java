@@ -323,7 +323,7 @@ public final class Arthur {
 	/** The Sword in the Stone, the command. False if he is already Arthur (or someone else is, unique powers). */
 	public static boolean grant(ServerPlayer player) {
 		ArthurState old = state(player);
-		if (old.hasPower) {
+		if (old.hasPower || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) { // v0.18.2: ReleaseGate
 			return false;
 		}
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {

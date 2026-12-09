@@ -994,6 +994,9 @@ public final class HeroPackGuide {
 
 	/** v0.17.4: a chapter the reader cannot see yet (left out of its category page and of search). */
 	public static boolean hidden(int chapter) {
+		if (heldBack(chapter)) {
+			return true; // v0.18.2: held back from the public release (ReleaseGate)
+		}
 		if (chapter != CH_MASTER_CONTROL) {
 			return false;
 		}
@@ -1003,6 +1006,18 @@ public final class HeroPackGuide {
 			report("Master Control check", e); // v0.17.5: a client-state hiccup keeps the page hidden instead of crashing the book
 			return true;
 		}
+	}
+
+	/**
+	 * v0.18.2: a chapter of a power held back from this release ({@code ReleaseGate}: Rogue, Gambit, Adam Warlock, Arthur, Dino
+	 * Charge) while the gate is off -- left out of the category pages, search and the Rebalance list.
+	 */
+	public static boolean heldBack(int chapter) {
+		if (com.projecthero.mod.hero.ReleaseGate.enabled()) {
+			return false;
+		}
+		return chapter == rogueChapterIndex() || chapter == gambitChapterIndex() || chapter == adamWarlockChapterIndex()
+				|| chapter == arthurChapterIndex() || chapter == dinoChargeChapterIndex();
 	}
 
 	private static List<Chapter> build() {
@@ -2889,7 +2904,7 @@ public final class HeroPackGuide {
 		List<IndexEntry> shown = new ArrayList<>(all.size());
 		for (IndexEntry e : all) {
 			// v0.17.5: a link to a chapter that doesn't exist is dropped instead of crashing the list when drawn or clicked
-			if (e.isHeading() || (e.chapterIndex() < n && !(hideMaster && hidden(e.chapterIndex())))) {
+			if (e.isHeading() || (e.chapterIndex() < n && !(hideMaster && hidden(e.chapterIndex())) && !heldBack(e.chapterIndex()))) {
 				shown.add(e);
 			}
 		}
@@ -3513,7 +3528,7 @@ public final class HeroPackGuide {
 			for (IndexEntry e : map.get(c)) {
 				int ch = e.chapterIndex();
 				if (e.isHeading() || ch == CH_QUIRKS || ch == CH_STANDS || ch == CH_MUTATION || ch == CH_COMBOS || ch == CH_MASTER_CONTROL
-						|| ch == xGeneChapterIndex()) {
+						|| ch == xGeneChapterIndex() || heldBack(ch)) { // v0.18.2: held-back powers aren't listed
 					continue;
 				}
 				out.putIfAbsent(ch, c);

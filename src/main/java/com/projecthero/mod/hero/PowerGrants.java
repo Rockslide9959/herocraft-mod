@@ -107,7 +107,7 @@ public final class PowerGrants {
 	public static List<String> missingHeroTiers(ServerPlayer player) {
 		List<String> out = new ArrayList<>();
 		for (String key : HERO_TIER_KEYS) {
-			if (!holdsHeroTier(player, key) && !IN_DEVELOPMENT.contains(key) && !NOT_FROM_SERUMS.contains(key)) {
+			if (!holdsHeroTier(player, key) && !IN_DEVELOPMENT.contains(key) && !NOT_FROM_SERUMS.contains(key) && !ReleaseGate.hidesHero(key)) {
 				out.add(key);
 			}
 		}
@@ -167,6 +167,10 @@ public final class PowerGrants {
 		String name = target.getGameProfile().getName();
 		if (!HERO_TIER_KEYS.contains(hero)) {
 			return Result.fail("Unknown Hero-Tier power (" + String.join(", ", HERO_TIER_KEYS) + ")");
+		}
+		// v0.18.2: held back from the public release (ReleaseGate)
+		if (ReleaseGate.hidesHero(hero)) {
+			return Result.fail("Unknown Hero-Tier power");
 		}
 		// v0.17.1: the Omnitrix lock -- refused before anything is touched (an operator's force passes)
 		if (com.projecthero.mod.omnitrix.Omnitrix.rejects(target, hero)) {

@@ -412,6 +412,9 @@ public final class Miraculous {
 
 	/** A jewel / the command. False if refused (already holds this Kwami, UniquePowers). */
 	public static boolean grant(ServerPlayer player, Kwami kwami) {
+		if (kwami.ranger() && com.projecthero.mod.hero.ReleaseGate.hidesHero(kwami.heroKey)) {
+			return false; // v0.18.2: the Dino Charge Rangers are held back from the public release
+		}
 		MiraculousState s = state(player);
 		if (s.hasPower && kwami.id.equals(s.kwami)) {
 			return false;

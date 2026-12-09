@@ -387,7 +387,7 @@ public final class AdamWarlock {
 	/** The Birthing Pod, the command. False if he already is Adam Warlock (or someone else is, unique powers). */
 	public static boolean grant(ServerPlayer player) {
 		AdamWarlockState old = state(player);
-		if (old.hasPower) {
+		if (old.hasPower || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) { // v0.18.2: ReleaseGate
 			return false;
 		}
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
