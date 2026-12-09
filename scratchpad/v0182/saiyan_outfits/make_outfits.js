@@ -9,6 +9,10 @@
 //   vegeta_original.png "Super Saiyan Vegeta (Dragon Ball Z)" https://www.planetminecraft.com/skin/super-saiyan-vegeta-dragon-ball-z/ (file 20134549)
 // Borrowed skins ship publicly (CLAUDE.md).
 //
+// Round 3 (user: "why didnt you add the real goku and vegeta skins to the mod?"): back to these skins pixel for pixel, every clothing
+// texel of both layers; paint_outfits.js (the hand-painted round 2) is retired. Also writes the inventory icons and the vanilla-armour
+// fallback layers from the same texels.
+//
 // What goes: the whole head and hat (face, hair: no outfit piece is worn on the head) and every skin-tone texel elsewhere (Goku's bare
 // forearms and chest, Vegeta's neck). The wearer's own skin shows there. Writes textures/entity/saiyan/<goku|vegeta>_<wide|slim>.png.
 const fs = require('fs'), path = require('path');
@@ -52,4 +56,29 @@ for (const name of ['goku', 'vegeta']) {
 	suit.save(path.join(OUT, name + '_wide.png'));
 	wideToSlim(suit).save(path.join(OUT, name + '_slim.png'));
 	console.log(name, 'head texels', head, 'skin texels', skin);
+}
+
+// ---- round 3: inventory icons (16x16) and the vanilla-armour fallback layers (64x32), from the same cut texels
+const TEX = path.join(ROOT, 'src/main/resources/assets/projecthero/textures');
+const blit = (dst, src, sx, sy, w, h, dx, dy) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = src.get(sx + x, sy + y); if (c[3]) dst.set(dx + x, dy + y, c); } };
+const front = (dst, suit, base, over, w, h, dx, dy) => { blit(dst, suit, base[0], base[1], w, h, dx, dy); blit(dst, suit, over[0], over[1], w, h, dx, dy); };
+for (const name of ['goku', 'vegeta']) {
+	const suit = load(path.join(OUT, name + '_wide.png'));
+	const chest = new Img(16, 16), legs = new Img(16, 16), boots = new Img(16, 16);
+	// the top: right arm, body, left arm (front faces, base + outer layer)
+	front(chest, suit, [44, 20], [44, 36], 4, 12, 0, 2);
+	front(chest, suit, [20, 20], [20, 36], 8, 12, 4, 2);
+	front(chest, suit, [36, 52], [52, 52], 4, 12, 12, 2);
+	// the trousers: both legs, the rows above the boots (QuirkCostume's BOOT_ROW split)
+	front(legs, suit, [4, 20], [4, 36], 4, 7, 3, 3);
+	front(legs, suit, [20, 52], [4, 52], 4, 7, 9, 3);
+	// the boots: the lower legs, drawn larger at the bottom of the icon
+	for (const [b, o, dx] of [[[4, 20], [4, 36], 2], [[20, 52], [4, 52], 9]]) front(boots, suit, [b[0], b[1] + 6], [o[0], o[1] + 6], 4, 6, dx, 6);
+	for (const [img, part] of [[chest, 'chestplate'], [legs, 'leggings'], [boots, 'boots']]) img.save(path.join(TEX, 'item', name + '_outfit_' + part + '.png'));
+	// the 64x32 armour layers share the skin's top-half layout: layer 1 body + arms (+ boots on the legs), layer 2 the legs
+	const l1 = new Img(64, 32), l2 = new Img(64, 32);
+	blit(l1, suit, 16, 16, 24, 16, 16, 16); blit(l1, suit, 40, 16, 16, 16, 40, 16); blit(l1, suit, 0, 16, 16, 16, 0, 16);
+	blit(l2, suit, 0, 16, 16, 16, 0, 16); blit(l2, suit, 16, 16, 24, 16, 16, 16);
+	l1.save(path.join(TEX, 'models/armor', name + '_outfit_layer_1.png'));
+	l2.save(path.join(TEX, 'models/armor', name + '_outfit_layer_2.png'));
 }

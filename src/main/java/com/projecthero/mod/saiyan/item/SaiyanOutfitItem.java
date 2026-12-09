@@ -41,8 +41,9 @@ import net.minecraft.world.level.Level;
  *
  * <p>The look is a costume skin ({@link #texture}, 64x64 wide / slim) drawn skin-tight over the wearer by the client's {@code QuirkCostume};
  * {@code QuirkSuitArmourMixin} skips the vanilla armour model. Three pieces, no headpiece (play-test: "Remove the helmets from vegeta and
- * gokus armour"). Skins and icons are painted by {@code scratchpad/v0182/saiyan_outfits/paint_outfits.js} ("change the armour textures to
- * match how the armours actually look"), with the PlanetMinecraft skins as colour reference:
+ * gokus armour"). The skins are the two PlanetMinecraft skins pixel for pixel (user: "why didnt you add the real goku and vegeta skins"), every
+ * clothing texel of both layers, with only the head and bare skin cut out, by {@code scratchpad/v0182/saiyan_outfits/make_outfits.js}
+ * (which also makes the icons from the same texels). Sources:
  * Goku https://www.planetminecraft.com/skin/son-goku-dragon-ball-z-7038265/ and
  * Vegeta https://www.planetminecraft.com/skin/super-saiyan-vegeta-dragon-ball-z/.
  *

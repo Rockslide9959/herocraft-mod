@@ -227,12 +227,12 @@ Test harness: `node scratchpad/saiyan_aura_v2/harness.js install`, `bash scratch
 Goku's gi and Vegeta's battle suit (`saiyan/item/SaiyanOutfitItem`): diamond protection, toughness and durability, Saiyan-only (right-click
 refused, any other way into a slot undone each tick, like the Captain America suit). Recipe: the diamond piece + blaze powder + two dyes
 (orange + blue for Goku, blue + white for Vegeta), shapeless. Three pieces only: top, trousers, boots (the headpieces were removed in the
-play-test round). Look: costume skins drawn skin-tight by `QuirkCostume`, painted texel by texel by
-`scratchpad/v0182/saiyan_outfits/paint_outfits.js` (Goku: orange gi, blue undershirt V and short sleeves, school symbol front and back, blue
-belt and knot, blue wristbands, blue boots with a yellow cuff and red laces; Vegeta: blue bodysuit, white chest armour with gold straps and
-belly band in the overlay layer, gold shoulder pads, white gloves, white boots with gold toes). Bare skin stays transparent. The same script
-paints the inventory icons and a vanilla armour-layer fallback. The PlanetMinecraft skins (and `make_outfits.js`, the first cut) are the
-colour reference.
+play-test round). Look: costume skins drawn skin-tight by `QuirkCostume`, the two PlanetMinecraft skins
+pixel for pixel (Son Goku https://www.planetminecraft.com/skin/son-goku-dragon-ball-z-7038265/, Super Saiyan Vegeta
+https://www.planetminecraft.com/skin/super-saiyan-vegeta-dragon-ball-z/): every clothing texel of the base and outer layers, with only the head
+(face, hair) and the bare-skin texels cut out, so the wearer's head, Saiyan hair and arms show. The outer layer renders outside the body like a
+skin's second layer. `scratchpad/v0182/saiyan_outfits/make_outfits.js` makes them (wide and slim) plus the inventory icons and the vanilla
+armour-layer fallback from the same texels. The hand-painted round (paint_outfits.js) is retired.
 
 **Ki bonus:** a full set (all three slots, either outfit, mixed is fine) multiplies Ki regen and the V charge by
 `SaiyanConfig.OUTFIT_KI_BONUS` = 1.3 (`SaiyanOutfitItem.kiMultiplier`, read by `Saiyan.kiRegen` / `Saiyan.chargeRate`, so the HUD flow
