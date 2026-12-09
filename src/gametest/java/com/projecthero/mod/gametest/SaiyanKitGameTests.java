@@ -88,21 +88,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		deals(helper, SaiyanForm.MASTERED_UI, SaiyanKit.RUSH, 30, 40);
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void dragonFistPiercesALine(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ3);
-		Zombie z = target(helper, 0, 2);
-		Zombie behind = target(helper, 0, 5);
-		Zombie aside = target(helper, 3.5, 5);
-		SaiyanKit.press(p, SaiyanKit.RUSH, true);
-		helper.runAfterDelay(30, () -> {
-			near(helper, taken(z), 32, EPS, "the one held takes the whole Rush");
-			near(helper, taken(behind), 32 * SaiyanKitConfig.RUSH_FINISH_SHARE, EPS, "the one behind takes the dragon");
-			near(helper, taken(aside), 0, EPS, "the one aside nothing");
-			helper.succeed();
-		});
-	}
-
+	// v0.18.2: the Dragon Fist moved to Shift+Z (SaiyanSignatureGameTests)
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void kaiokenShortensTheRush(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_1);

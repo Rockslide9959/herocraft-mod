@@ -127,7 +127,7 @@ final class SaiyanKitMelee {
 				r.target = nearestInFront(p, SaiyanKitConfig.COMBO_RANGE);
 			}
 			AbilityHelpers.launchSelf(p, Vec3.ZERO);
-			if (r.target == null && form != SaiyanForm.SSJ3) {
+			if (r.target == null) {
 				anim(p, ANIM_WHIFF_KICK);
 				sound(p, SaiyanKitSounds.SWING, 0.4f, 0.85f);
 				finish(p, r);
@@ -135,9 +135,7 @@ final class SaiyanKitMelee {
 			}
 			r.fired = now;
 			r.hits = rushHits(form);
-			if (r.target == null) {
-				r.stage = r.hits - 1; // Super Saiyan 3 with no one in reach: straight to the Dragon Fist
-			} else if (form == SaiyanForm.MASTERED_UI) {
+			if (form == SaiyanForm.MASTERED_UI) {
 				anim(p, ANIM_FLURRY);
 				sound(p, SaiyanKitSounds.FLURRY, 0.55f, 1.15f);
 			}
@@ -147,7 +145,7 @@ final class SaiyanKitMelee {
 		if (t != null && (!t.isAlive() || t.level() != p.level() || t.distanceTo(p) > 6.0 + t.getBbWidth())) {
 			r.target = t = nearestInFront(p, SaiyanKitConfig.COMBO_RANGE);
 			r.owed = 0f;
-			if (t == null && form != SaiyanForm.SSJ3) {
+			if (t == null) {
 				finish(p, r);
 				return;
 			}
@@ -159,11 +157,11 @@ final class SaiyanKitMelee {
 			t.hurtMarked = true;
 		}
 		int gap = r.hits > SaiyanKitConfig.RUSH_HITS ? 2 : 3;
-		int windup = form == SaiyanForm.SSJ3 ? 5 : 2;
+		int windup = 2;
 		int clock = (int) (now - r.fired) + (int) r.origin.y * gap;
 		int last = r.hits - 1;
 		if (clock == last * gap) {
-			anim(p, form == SaiyanForm.SSJ3 ? ANIM_DRAGON_FIST : form == SaiyanForm.SSJ4 ? ANIM_CLAW_FINISH : ANIM_RUSH_FINISH);
+			anim(p, form == SaiyanForm.SSJ4 ? ANIM_CLAW_FINISH : ANIM_RUSH_FINISH);
 		}
 		if (r.stage < last && clock >= r.stage * gap) {
 			rushHit(p, r, t, form, damage(p, SaiyanKitConfig.RUSH_TOTAL) * (1f - SaiyanKitConfig.RUSH_FINISH_SHARE) / last);
@@ -199,10 +197,6 @@ final class SaiyanKitMelee {
 	}
 
 	private static void rushFinish(ServerPlayer p, Run r, LivingEntity t, SaiyanForm form, float damage) {
-		if (form == SaiyanForm.SSJ3) {
-			dragonFist(p, t, damage, r.owed);
-			return;
-		}
 		if (t == null || !strike(p, t, p.position(), damage, SaiyanKitConfig.RUSH_KNOCKBACK, SaiyanKitConfig.RUSH_LIFT, true, true)) {
 			return;
 		}
@@ -213,10 +207,10 @@ final class SaiyanKitMelee {
 		sound(p, SaiyanKitSounds.FINISHER, 0.7f, 1.0f);
 	}
 
-	/** Super Saiyan 3: a golden dragon bursts from the fist and pierces everyone along 12 blocks. */
-	private static void dragonFist(ServerPlayer p, LivingEntity held, float damage, float owed) {
+	/** Super Saiyan 3's Shift+Z ({@code SaiyanKitSignature}): a golden dragon bursts from the fist and pierces everyone along {@code reach}. */
+	static void dragonFist(ServerPlayer p, LivingEntity held, float damage, float owed, double reach) {
 		Vec3 from = p.getEyePosition().add(0, -0.3, 0);
-		Vec3 far = from.add(p.getLookAngle().scale(SaiyanKitConfig.DRAGON_REACH));
+		Vec3 far = from.add(p.getLookAngle().scale(reach));
 		BlockHitResult wall = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 		Vec3 end = wall.getType() == HitResult.Type.MISS ? far : wall.getLocation();
 		fx(p, SaiyanKitFxPayload.DRAGON, p.getId(), from, end, (float) SaiyanKitConfig.DRAGON_WIDTH, 0xFFC832, 16);

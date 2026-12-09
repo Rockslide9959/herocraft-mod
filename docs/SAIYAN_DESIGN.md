@@ -253,8 +253,18 @@ Afterwards you split and both get a cooldown."
   on death (ALLOW_DEATH: split instead, both on 4 health); when either player disconnects or changes dimension; or when the server stops (split
   before saving). On the split the health left is shared by max health and the partner appears 1.2 blocks to the controller's right. Both earrings are
   used up and both wait 10 minutes. The static maps are UUID-keyed and cleared in `ServerStateReset`.
-- Sync: `PotaraSyncPayload` (the whole list, to everyone, on every change and on join) fills `Potara.CLIENT`. The fused name (first half of one name
-  plus second half of the other, so Goku + Vegeta = Gogeta) goes through `MiraculousIdentityMixin` (getDisplayName). The skin comes from
+- Sync: `PotaraSyncPayload` (the whole list, to everyone, on every change and on join) fills `Potara.CLIENT`. The fused name (the first half of one name
+  plus the last two thirds of the other, so Goku + Vegeta = Gogeta) goes through `MiraculousIdentityMixin` (getDisplayName). The skin comes from
   `PotaraClient.skin` via `PotaraSkinMixin`: the controller's face, and everything else an even per-pixel blend, with the partner's skin read through
   the tab list. The HUD shows a Fusion Meter under the Ki bar, and the Power % includes the bonus.
 - Gametests: `PotaraGameTests`. Films: the `potara` and `fp_potara` scenes (a real stand-in partner on an embedded channel).
+
+## Signature moves on Shift+Z (v0.18.2)
+
+User-approved table: `docs/SAIYAN_MOVESET_PROPOSAL.md`. Every form but Base swaps the Solar Flare on Shift+Z for its own move
+(`SaiyanAbilityManager.idsOf(form, slot)` -> `SaiyanKitSignature.idFor`): Kaioken Attack, Meteor Smash (SSJ, Full Power), Lightning Strike
+(SSJ2), Dragon Fist (SSJ3, which no longer ends the Rush), 10x Kamehameha (SSJ4, whose Shift+G is the normal Kamehameha again), God Ki Pulse,
+Final Flash (Blue), Blue Kaioken Rush, and Auto-Counter / Auto-Counter (Mastered). Each move has its own id and cooldown, and costs no Ki.
+The two beams run through `SaiyanKitKi.tickBeam` with their own width, range, colour and damage, so they call `BeamClash.report` every live
+tick and the shared beam renderer hides them in a clash. The Auto-Counter stance is checked in `SaiyanDamage.allowDamage` before the UI auto-dodge.
+Gametests: `SaiyanSignatureGameTests`.

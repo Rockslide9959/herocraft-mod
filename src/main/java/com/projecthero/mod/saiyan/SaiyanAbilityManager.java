@@ -23,7 +23,7 @@ import net.minecraft.world.entity.player.Player;
  *   G  Ki Blast Volley        Shift+G  Kamehameha (hold)
  *   X  Instant Transmission (hold: its menu)   Shift+X  Afterimage
  *   C  Kiai Burst             Shift+C  Earth Breaker
- *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare
+ *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare (in a form: its signature move, SaiyanKitSignature)
  *   V  Charge Ki (hold)       Shift+V  Destructo Disc
  *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
  *   As a Great Ape: R stomp, C ground pound, Shift+G mouth blast (hold), X leap, V chest beat.
@@ -104,7 +104,7 @@ public final class SaiyanAbilityManager {
 		if (Saiyan.charging(player)) {
 			return; // charging roots everything but H
 		}
-		String id = idsOf(slot)[shift ? 1 : 0];
+		String id = idsOf(Saiyan.form(player), slot)[shift ? 1 : 0];
 		held[i] = id;
 		if (CHARGE.equals(id)) {
 			Saiyan.setCharging(player, true);
@@ -138,7 +138,16 @@ public final class SaiyanAbilityManager {
 		}
 	}
 
-	/** The moves on a key: plain, then Shift. */
+	/** v0.18.2: the moves on a key in this form: Shift+Z is the form's signature move (Base: the Solar Flare). */
+	public static String[] idsOf(SaiyanForm form, AbilitySlot slot) {
+		String[] ids = idsOf(slot);
+		if (slot == AbilitySlot.SLOT_4) {
+			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.idFor(form);
+		}
+		return ids;
+	}
+
+	/** The moves on a key in Base: plain, then Shift. */
 	public static String[] idsOf(AbilitySlot slot) {
 		return switch (slot) {
 			case SLOT_1 -> new String[] { SaiyanKit.RUSH, SaiyanKit.METEOR };

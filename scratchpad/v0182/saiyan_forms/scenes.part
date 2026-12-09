@@ -349,6 +349,16 @@
 			}
 			Minecraft.getInstance().submit(() -> Minecraft.getInstance().setScreen(null)).join();
 		});
+		// v0.18.2 the Shift+Z signature moves, one third-person film each
+		film("sig_kaioken", SaiyanForm.KAIOKEN_3, SIDE, AHEAD, 0, new double[][] { {0,3}, {0,5.5} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.KAIOKEN_ATTACK, 1, 22));
+		film("sig_ssj", SaiyanForm.SSJ, SIDE, AHEAD, 0, new double[][] { {0,4}, {1.5,4.5} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.METEOR_SMASH, 1, 22));
+		film("sig_ssj2", SaiyanForm.SSJ2, SIDE, AHEAD, 0, new double[][] { {0,5}, {2,6}, {-2,6.5} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.LIGHTNING, 1, 22));
+		film("sig_ssj3", SaiyanForm.SSJ3, SIDE, AHEAD, 0, new double[][] { {0,4}, {0,7} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.DRAGON_FIST, 1, 24));
+		film("sig_ssj4", SaiyanForm.SSJ4, SIDE, AHEAD, 0, new double[][] { {0,6}, {0.6,9} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.TEN_X, 1, 36));
+		film("sig_ssg", SaiyanForm.SSG, SIDE, AHEAD, 0, new double[][] { {2.5,2}, {-2.5,3}, {0,5} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.GOD_PULSE, 1, 22));
+		film("sig_ssb", SaiyanForm.SSB, SIDE, AHEAD, 0, new double[][] { {0,6}, {0.6,9} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.FINAL_FLASH, 42, 36));
+		film("sig_ssbk", SaiyanForm.SSB_KAIOKEN, SIDE, AHEAD, 0, new double[][] { {0,4}, {3,6}, {-3,7} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.BLUE_RUSH, 1, 22));
+		film("sig_ui", SaiyanForm.UI_SIGN, SIDE, AHEAD, 0, new double[][] { {0,1.3}, {0.9,1.6} }, () -> press(com.projecthero.mod.saiyan.kit.SaiyanKitSignature.COUNTER, 1, 64));
 		// Potara: a stand-in partner (a real ServerPlayer on an embedded channel, like a gametest mock) fuses with you, then you split
 		Body potara = () -> {
 			ServerPlayer[] partner = new ServerPlayer[1];

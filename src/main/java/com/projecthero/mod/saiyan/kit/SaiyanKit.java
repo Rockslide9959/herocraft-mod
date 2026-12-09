@@ -58,7 +58,10 @@ public final class SaiyanKit {
 			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
 			DISC = "disc", TRANSMIT = "transmit";
 	/** Every keyed move, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC };
+	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
+			SaiyanKitSignature.KAIOKEN_ATTACK, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSignature.LIGHTNING, SaiyanKitSignature.DRAGON_FIST,
+			SaiyanKitSignature.TEN_X, SaiyanKitSignature.GOD_PULSE, SaiyanKitSignature.FINAL_FLASH, SaiyanKitSignature.BLUE_RUSH,
+			SaiyanKitSignature.COUNTER, SaiyanKitSignature.COUNTER_MASTERED };
 
 	/** Pose ids sent to the client ({@code client.saiyan.kit.SaiyanKitPose}). */
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
@@ -86,6 +89,8 @@ public final class SaiyanKit {
 		Vec3 dir = Vec3.ZERO;
 		int hits;
 		int stage;
+		/** Blue Kaioken Rush: who it blinks between. */
+		List<LivingEntity> targets = List.of();
 		/** Damage a player target still has coming (their hurt-immunity would swallow fast hits). */
 		float owed;
 		final Map<Integer, Integer> pulses = new HashMap<>();
@@ -141,7 +146,7 @@ public final class SaiyanKit {
 	public static void cancel(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
 		if (r != null) {
-			if (BEAM.equals(r.id)) {
+			if (BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) {
 				SaiyanKitKi.beamEnd(p, r);
 			}
 			if (TRANSMIT.equals(r.id)) {
@@ -224,8 +229,7 @@ public final class SaiyanKit {
 			case FLARE -> SaiyanKitKi.flare(p);
 			case DISC -> SaiyanKitKi.disc(p);
 			case SPIRIT_BOMB -> SaiyanSpiritBomb.press(p, true);
-			default -> {
-			}
+			default -> SaiyanKitSignature.press(p, id); // v0.18.2: the forms' Shift+Z moves
 		}
 	}
 
@@ -261,7 +265,7 @@ public final class SaiyanKit {
 			case FLARE -> SaiyanKitConfig.FLARE_COOLDOWN;
 			case DISC -> SaiyanKitConfig.DISC_COOLDOWN;
 			case TRANSMIT -> SaiyanKitConfig.TRANSMIT_COOLDOWN;
-			default -> 1;
+			default -> SaiyanKitSignature.is(id) ? SaiyanKitSignature.maxCooldown(id) : 1;
 		};
 	}
 
@@ -332,7 +336,7 @@ public final class SaiyanKit {
 			case DISC -> SaiyanKitKi.tickDisc(p, r, age);
 			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
 			default -> {
-				if (age >= SaiyanKitConfig.SHORT_BUSY) {
+				if (!SaiyanKitSignature.tick(p, r, age) && age >= SaiyanKitConfig.SHORT_BUSY) {
 					end(p, r);
 				}
 			}

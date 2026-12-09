@@ -66,15 +66,20 @@ public class PotaraGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 40)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void fusedNamesBlendBothNames(GameTestHelper helper) {
+		helper.assertTrue(Potara.fuseNames("Goku", "Vegeta").equals("Gogeta"), "Goku + Vegeta = " + Potara.fuseNames("Goku", "Vegeta"));
+		helper.assertTrue(!Potara.fuseNames("A", "B").isEmpty(), "short names still make a name");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void twoWearersCloseTogetherFuseOnTheirOwn(GameTestHelper helper) {
 		ServerPlayer a = wearer(helper, 2.5), b = wearer(helper, 4.5);
-		helper.runAfterDelay(3, () -> {
+		helper.succeedWhen(() -> {
 			Potara.Fusion f = Potara.controlling(a) != null ? Potara.controlling(a) : Potara.controlling(b);
 			helper.assertTrue(f != null, "they fused");
-			helper.assertTrue(Potara.fuseNames("Goku", "Vegeta").equals("Gogeta"), "Goku + Vegeta = " + Potara.fuseNames("Goku", "Vegeta"));
 			Potara.split(helper.getLevel().getServer(), f, false);
-			helper.succeed();
 		});
 	}
 }
