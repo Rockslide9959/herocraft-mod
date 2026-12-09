@@ -238,8 +238,8 @@ Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy arm
 All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, block light 8+, and spots closer than 24 blocks. They exist only for the space dimensions, so nothing spawns in the overworld.
 
 **Great sinkholes (v0.18.2, `space/mars/surface/MarsSinks`, numbers there):** one per 420-block grid square (88% of squares, jitter 130),
-on fresh, level (14 blocks of relief at most), ordinary ground: never on old ground, Olympus, dunes, crystal canyons, canyons, mesas, the
-poles, plateaus, or within 400 of a city's middle. A crater 42 across (slope 1:1) round a shaft 30 across; a ramp 9 wide spirals down the
+on fresh, fairly level (22 blocks of relief at most, best of 8 spots per square), ordinary ground: never on old ground, Olympus, dunes, crystal canyons, canyons, mesas,
+plateaus (the poles are fine: the ice is only a skin), or within 340 of a city's middle. A crater 42 across on level ground, up to 80 on uneven ground (slope 1:1) round a shaft 30 across; a ramp 9 wide spirals down the
 wall (20 blocks a turn, slab half-steps, a low wall on the inner edge, magma lamps every 6 blocks) to a domed cavern 48 across at Y -55.
 Below Y -40 it is a deep cavern: the Trials of Ares take you (drums from -28). Bone and brick posts with bright crystal stand on the rim.
 Carved per column in `MarsGround.decorate`; sites are cached per grid square.
