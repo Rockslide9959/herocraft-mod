@@ -29,11 +29,13 @@ import net.minecraft.world.phys.Vec3;
  * until a set real-world time.
  *
  * <ul>
- * <li>Nobody below permission level 2 gets in by any route: every player dimension change goes through
+ * <li>Nobody gets in by any route (v0.18.2 fix: operators too, unless they turn on {@code /herolock bypass}): every player dimension change goes through
  * {@code ServerPlayer.changeDimension} ({@code ServerRulesChangeDimensionMixin}: portals' last step, {@code /tp} and
  * {@code /execute in}, power teleports, seamless space travel), the Nether and End portals refuse before they build anything
  * on the far side ({@code ServerRulesPortalMixin}), and rockets refuse to launch ({@code RocketEntity.launch}, no fuel used).</li>
- * <li>Operators (level 2+) walk straight through.</li>
+ * <li>A locked Nether can't be lit ({@code ServerRulesPortalLightMixin}); a locked End's frames take no eyes
+ * ({@code ServerRulesEnderEyeMixin}); a locked space caps the height at the way up ({@link #capHeight}).</li>
+ * <li>Operators with {@code /herolock bypass} on walk straight through.</li>
  * <li>Players already inside a dimension when it's locked (or who log in there) are sent to their Overworld spawn.</li>
  * <li>A timed lock opens by itself and tells everyone "<i>Dimension</i> is now open!".</li>
  * </ul>
@@ -44,6 +46,8 @@ public final class DimensionLocks {
 	public static LongSupplier clock = System::currentTimeMillis;
 	/** Gametests: players treated as op (true) or not (false) whatever their permission level. */
 	public static final Map<UUID, Boolean> OP_OVERRIDE = new HashMap<>();
+	/** Operators who turned on {@code /herolock bypass} (off by default, cleared on restart). UUIDs only. */
+	public static final java.util.Set<UUID> BYPASS = new java.util.HashSet<>();
 	/** Last refusal message per player (game ticks). UUIDs only. */
 	private static final Map<UUID, Long> LAST_MSG = new HashMap<>();
 	/** Inside an already-approved move (a rocket carrying its crew across). */
@@ -63,6 +67,7 @@ public final class DimensionLocks {
 	public static void clearSessionState() {
 		clock = System::currentTimeMillis;
 		OP_OVERRIDE.clear();
+		BYPASS.clear();
 		LAST_MSG.clear();
 		bypass = 0;
 	}
@@ -77,6 +82,28 @@ public final class DimensionLocks {
 		return o != null ? o : p.hasPermissions(2);
 	}
 
+	/**
+	 * v0.18.2 fix (tester got into a locked Nether): locks apply to everyone, operators and singleplayer-with-cheats included, so a
+	 * test on an op account behaves like the real thing. An operator who needs in turns on {@code /herolock bypass}.
+	 */
+	public static boolean bypasses(ServerPlayer p) {
+		return BYPASS.contains(p.getUUID()) && isOp(p);
+	}
+
+	/** Toggles {@code /herolock bypass} for {@code p}. True when it's now on. */
+	public static boolean toggleBypass(ServerPlayer p) {
+		if (BYPASS.remove(p.getUUID())) {
+			return false;
+		}
+		BYPASS.add(p.getUUID());
+		return true;
+	}
+
+	/** Whether {@code dim} is shut for {@code p} (null = no player, e.g. a dispenser or spreading fire). */
+	public static boolean blocks(MinecraftServer server, ServerPlayer p, ResourceKey<Level> dim) {
+		return bypass == 0 && (p == null || !bypasses(p)) && locked(server, dim);
+	}
+
 	/** When {@code dim} opens (epoch millis, {@link ServerRulesData#FOREVER}), or null when it's open now. */
 	public static Long lockedUntil(MinecraftServer server, ResourceKey<Level> dim) {
 		Long until = ServerRulesData.get(server).lockedUntil(dim.location());
@@ -89,7 +116,7 @@ public final class DimensionLocks {
 
 	/** "The End is locked" / "The End is locked. Opens in 2 days 3 h", or null when {@code p} may go to {@code to}. */
 	public static Component refusal(ServerPlayer p, ResourceKey<Level> to) {
-		if (bypass > 0 || to == p.level().dimension() || isOp(p)) {
+		if (bypass > 0 || to == p.level().dimension() || bypasses(p)) {
 			return null;
 		}
 		return message(p.server, to);
@@ -185,12 +212,58 @@ public final class DimensionLocks {
 	public static void evict(MinecraftServer server) {
 		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
 			ResourceKey<Level> dim = p.level().dimension();
-			if (!p.isAlive() || isOp(p) || !locked(server, dim) || com.projecthero.mod.space.rocket.Rockets.inFlight(p)) {
+			if (!p.isAlive() || bypasses(p) || !locked(server, dim) || com.projecthero.mod.space.rocket.Rockets.inFlight(p)) {
 				continue;
 			}
 			sendHome(p);
 			p.sendSystemMessage(Component.translatable("projecthero.server.lock.sent_home", ServerRulesText.dim(dim)).withStyle(ChatFormatting.GOLD));
 		}
+	}
+
+	// ---------------------------------------------------------------- space lock = height cap
+
+	/** How far under the way up the cap sits (blocks). */
+	public static final double CAP_MARGIN = 8;
+
+	/**
+	 * The highest a player may go in {@code dim} while space is locked: just under the way up (Overworld Y 3000, planets
+	 * {@code PLANET_CEILING}), NaN where there's no way up.
+	 */
+	public static double spaceCap(ResourceKey<Level> dim) {
+		if (dim == Level.OVERWORLD) {
+			return com.projecthero.mod.space.SpaceMath.EARTH_SPACE_Y - CAP_MARGIN;
+		}
+		if (com.projecthero.mod.space.SpaceDimensions.isPlanet(dim)) {
+			return com.projecthero.mod.space.SpaceDimensions.PLANET_CEILING - CAP_MARGIN;
+		}
+		return Double.NaN;
+	}
+
+	/**
+	 * v0.18.2 (user): "For locking space make it so that players cant go above Y level 3000". Every tick, for a player near the cap
+	 * while space is locked: upward speed is cut to zero (flight powers, elytra, jumps), anyone above is put back on the cap (once,
+	 * not every tick, since the upward speed is gone), and fall distance is cleared so nobody dies from it. True when it acted.
+	 */
+	public static boolean capHeight(ServerPlayer p) {
+		double cap = spaceCap(p.level().dimension());
+		if (Double.isNaN(cap) || p.getY() < cap - 2 || !p.isAlive() || p.isSpectator()
+				|| !blocks(p.server, p, com.projecthero.mod.space.SpaceDimensions.SPACE)) {
+			return false;
+		}
+		Vec3 v = p.getDeltaMovement();
+		if (p.getY() > cap) {
+			p.connection.teleport(p.getX(), cap, p.getZ(), p.getYRot(), p.getXRot());
+		}
+		if (v.y > 0) {
+			p.setDeltaMovement(v.x, Math.min(0, v.y), v.z);
+			p.hurtMarked = true;
+		}
+		p.fallDistance = 0;
+		Component no = message(p.server, com.projecthero.mod.space.SpaceDimensions.SPACE);
+		if (no != null) {
+			tell(p, no);
+		}
+		return true;
 	}
 
 	/** Their bed or anchor if it's in the Overworld, else the world spawn. */
