@@ -3,11 +3,14 @@ package com.projecthero.mod.space.mars.fighters;
 import com.projecthero.mod.space.mars.api.TrialHazards;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -16,10 +19,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.2 Mars, match 8: made for the lava. It wades through it, springs onto the pillar you stand on and shoves you off. Knocked back in
- * it is out of the fight for a few seconds.
+ * it burns up within a second ({@link #soak}): fire can't hurt it, lava can.
  */
 public class CinderguardEntity extends Gladiator {
-	private int ready = 20, jump = 40;
+	private int ready = 20, jump = 40, soaked;
+	/** Ticks in lava before it burns up. */
+	public static final int MELT = 20;
 
 	public CinderguardEntity(EntityType<? extends CinderguardEntity> type, Level level) {
 		super(type, level);
@@ -101,9 +106,31 @@ public class CinderguardEntity extends Gladiator {
 		}
 	}
 
+	/**
+	 * Once a tick: in lava or not (the arena's drawn lava, or a real block). After {@value #MELT} ticks in it, it dies, credited to whoever
+	 * hit it last, so it still counts and drops what it drops.
+	 */
+	public void soak(boolean inLava) {
+		if (!inLava || !isAlive() || level().isClientSide) {
+			soaked = 0;
+			return;
+		}
+		if (++soaked % 5 == 1 && level() instanceof ServerLevel sl) {
+			sl.sendParticles(ParticleTypes.LAVA, getX(), getY() + 1, getZ(), 3, 0.3, 0.3, 0.3, 0);
+		}
+		if (soaked >= MELT) {
+			Entity by = lastHurtByPlayer != null ? lastHurtByPlayer : getLastHurtByMob();
+			sound(SoundEvents.LAVA_EXTINGUISH, 1.5f, 0.6f);
+			hurt(new DamageSource(level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.GENERIC_KILL), by), Float.MAX_VALUE);
+		}
+	}
+
 	@Override
 	public void aiStep() {
 		super.aiStep();
+		if (match == null && !level().isClientSide) {
+			soak(isInLava()); // outside the Trials (a spawn egg): real lava
+		}
 		if (level().isClientSide && random.nextInt(5) == 0) {
 			level().addParticle(ParticleTypes.SMALL_FLAME, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0.02, 0);
 		}

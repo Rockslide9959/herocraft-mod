@@ -5,10 +5,12 @@ import com.projecthero.mod.space.mars.api.MarsTrials;
 import com.projecthero.mod.space.mars.api.MarsUnderground;
 import com.projecthero.mod.space.mars.api.TrialMatches;
 import com.projecthero.mod.space.mars.city.MarsCities;
+import com.projecthero.mod.space.mars.city.MarsDeep;
 import com.projecthero.mod.space.mars.trials.place.MarsTrialsBlocks;
 import com.projecthero.mod.space.mars.trials.place.TrialsChunkGenerator;
 import com.projecthero.mod.space.mars.trials.place.TrialsPlan;
 import com.projecthero.mod.space.oxygen.SpaceOxygen;
+import com.projecthero.mod.space.worldgen.PlanetTerrain;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -37,6 +39,11 @@ public final class MarsTrialsMod {
 	 * and halls go deeper, but there you may walk up to the Great Seal first.
 	 */
 	private static final int DEEP = -40, DRUMS = -28;
+	/**
+	 * The ground over a city belongs to it too: within {@value #CITY_R} blocks of its middle (the city below is about 470 across), the drums
+	 * {@value #CITY_WARN} blocks further out. Only near the ground: up to {@value #CITY_HIGH} blocks over it, so flying high over it is fine.
+	 */
+	public static final int CITY_R = 235, CITY_WARN = 50, CITY_HIGH = 40;
 
 	private static GameRules.Key<GameRules.BooleanValue> rule;
 
@@ -52,6 +59,7 @@ public final class MarsTrialsMod {
 		TrialsStaff.initialize();
 		TrialsCommand.initialize();
 		MarsTrials.backend(new Trials.Backend());
+		MarsUnderground.register("city_surface", (level, pos) -> overCity(level, pos, CITY_R), (level, pos) -> overCity(level, pos, CITY_R + CITY_WARN));
 		MarsUnderground.register("deep_caverns", (level, pos) -> cavern(level, pos, DEEP), (level, pos) -> cavern(level, pos, DRUMS));
 		SpaceOxygen.registerCabin(Trials::hasAir);
 		ServerTickEvents.END_SERVER_TICK.register(Trials::tick);
@@ -67,6 +75,26 @@ public final class MarsTrialsMod {
 				hit(entity, 0, true);
 			}
 		});
+	}
+
+	private static boolean overCity(ServerLevel level, BlockPos pos, int r) {
+		PlanetTerrain t = pos.getY() > MarsDeep.TOP ? MarsCities.terrain(level) : null;
+		return t != null && overCity(t, pos.getX(), pos.getY(), pos.getZ(), r);
+	}
+
+	/** On (or just over) the surface within {@code r} of a city's middle. Plain maths of the position: the terrain's own height, no block reads. */
+	public static boolean overCity(PlanetTerrain t, int x, int y, int z, int r) {
+		long i = Math.floorDiv(x, MarsCities.CELL), j = Math.floorDiv(z, MarsCities.CELL);
+		for (long a = i - 1; a <= i + 1; a++) {
+			for (long b = j - 1; b <= j + 1; b++) {
+				int[] c = MarsCities.centre(t, a, b);
+				long dx = c[0] - x, dz = c[1] - z;
+				if (dx * dx + dz * dz <= (long) r * r) {
+					return y >= t.surfaceHeight(x, z) - 6 && y <= t.surfaceHeight(x, z) + CITY_HIGH;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Below {@code top}, with a high roof and room on two sides: a cavern, not a mine. */

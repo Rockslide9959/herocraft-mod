@@ -746,6 +746,61 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/**
+	 * v0.18.2 (user: "my brother shot me and it crashed my world"): the block hook ran on a second thread (the client world's packet
+	 * updates, beside the integrated server) and peeked a stack the other thread had emptied. Another thread's block change, while a
+	 * rewind is recording and the server is mid-change, must neither throw nor take the server's half of the change.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "stands_v0182_rewind")
+	public void rewindBlockHookIsSafeOnAnotherThread(GameTestHelper helper) {
+		ServerPlayer ringo = user(helper, StandType.MANDOM, 1.5, 2.0, 1.5);
+		Mandom.tickHistory(ringo, helper.getLevel().getGameTime()); // a checkpoint is recording
+		var level = helper.getLevel();
+		BlockPos chest = helper.absolutePos(new BlockPos(4, 2, 4));
+		BlockPos other = helper.absolutePos(new BlockPos(5, 2, 4));
+		com.projecthero.mod.rewind.WorldRewind.beforeBlockChange(level, chest); // the server is halfway through a change
+		Throwable[] thrown = new Throwable[1];
+		Thread t = new Thread(() -> {
+			try {
+				for (int i = 0; i < 200; i++) {
+					com.projecthero.mod.rewind.WorldRewind.onBlockChanged(level, other, Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState());
+				}
+			} catch (Throwable e) {
+				thrown[0] = e;
+			}
+		});
+		t.start();
+		try {
+			t.join(5000);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		helper.assertTrue(thrown[0] == null, "no crash on the other thread: " + thrown[0]);
+		// and the server's own half is still there for it: finishing the change works and records the old block
+		com.projecthero.mod.rewind.WorldRewind.onBlockChanged(level, chest, Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+		Stands.revoke(ringo);
+		helper.succeed();
+	}
+
+	/** v0.18.2 (user: "mandom doesnt seem to affect other players"): a player near Ringo, not in his squad, goes back too. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "stands_v0182_rewind")
+	public void mandomRewindsOtherPlayersToo(GameTestHelper helper) {
+		ServerPlayer ringo = user(helper, StandType.MANDOM, 1.5, 2.0, 1.5);
+		ServerPlayer brother = mock(helper, 5.5, 2.0, 5.5);
+		brother.setHealth(20f);
+		Vec3 was = brother.position();
+		Mandom.tickHistory(ringo, helper.getLevel().getGameTime());
+		helper.runAfterDelay(Mandom.CHECKPOINT_EVERY + 2, () -> {
+			brother.teleportTo(brother.serverLevel(), was.x - 3, was.y, was.z - 2, 0f, 0f);
+			brother.setHealth(6f);
+			helper.assertTrue(Mandom.rewind(ringo), "V rewinds");
+			helper.assertTrue(brother.position().distanceTo(was) < 0.2, "the other player is back where he stood: " + brother.position() + " vs " + was);
+			helper.assertTrue(brother.getHealth() > 19f, "and his health is back: " + brother.getHealth());
+			Stands.revoke(ringo);
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "stands_v0182_rewind")
 	public void mandomRewindsTheWorldButRingoRemembers(GameTestHelper helper) {
 		ServerPlayer ringo = user(helper, StandType.MANDOM, 1.5, 2.0, 1.5);

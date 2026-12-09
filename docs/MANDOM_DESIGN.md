@@ -22,13 +22,14 @@ Mandom keeps a **rolling history**: while you hold Mandom, `WorldRewind` takes a
 (or the oldest one, if you have held Mandom for less than that), then the history starts over.
 
 Rewound, as Viperion's: blocks (and block-entity contents), creatures in your dimension (position, health, effects, fire, air;
-the dead come back, new hostiles / drops / orbs / arrows go), you and your squadmates (position, health, hunger, effects). Other
-players are never moved (Viperion's fairness rule). **You keep your memory**: your Stand state (Stamina, every cooldown) is not
+the dead come back, new hostiles / drops / orbs / arrows go), you, your squadmates and (v0.18.2, user: "mandom doesnt seem to affect
+other players") **every other player within 48 blocks of you when the checkpoint was taken** (position, health, hunger, effects, fire, air,
+power timers; their client is sent a proper teleport). Viperion's Second Chance still moves only the squad. **You keep your memory**: your Stand state (Stamina, every cooldown) is not
 turned back, and the rewind's own 6 s cooldown starts at once. Squadmates' power timers are turned back like Viperion's.
 
 **The sound** is the user's clip (`docs/reference/mandom/rewind_source.mp3`, shipped as `stand/mandom/rewind.ogg`: only the silence at
 both ends cut, 2 dB down to match the time-stop clips; 3.3 s, loud from about 0.15 s in, so it starts on the rewind itself). It plays
-once per rewind that works, tied to each listener so the teleport can't leave it behind: full volume for you and the squadmates
+once per rewind that works, tied to each listener so the teleport can't leave it behind: full volume for you and the players
 moved with you, fading with distance (8 to 48 blocks from either end) for everyone else. It replaced the beacon sound.
 
 ## Keys

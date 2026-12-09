@@ -63,7 +63,9 @@ public final class Mandom {
 
 	static final DustParticleOptions PALE = new DustParticleOptions(new Vector3f(0.62f, 0.91f, 0.95f), 1.4f);
 	static final DustParticleOptions PINK = new DustParticleOptions(new Vector3f(1.0f, 0.55f, 0.8f), 1.1f);
-	private static final WorldRewind.Options OPTIONS = new WorldRewind.Options(MAX_MOBS, false, false, PALE, PINK);
+	/** v0.18.2 (user: "mandom doesnt seem to affect other players, please fix that"): every player this close goes back too. */
+	public static final double PLAYER_RANGE = 48.0;
+	private static final WorldRewind.Options OPTIONS = new WorldRewind.Options(MAX_MOBS, false, false, PALE, PINK, PLAYER_RANGE);
 
 	/** Each Mandom user's checkpoint keys, oldest first. */
 	private static final Map<UUID, Deque<UUID>> HISTORY = new ConcurrentHashMap<>();
@@ -194,7 +196,7 @@ public final class Mandom {
 		var holder = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(StandSounds.MANDOM_REWIND);
 		long seed = p.getRandom().nextLong();
 		for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
-			boolean with = o == p || cp.moves(o.getUUID()) && com.projecthero.mod.squad.Squads.areAllies(p, o);
+			boolean with = o == p || cp.moves(o.getUUID());
 			double away = o.level() != p.level() ? Double.MAX_VALUE : Math.sqrt(Math.min(o.distanceToSqr(p), o.distanceToSqr(from)));
 			float volume = with ? 1f : rewindVolume(away);
 			if (volume > 0f) {
