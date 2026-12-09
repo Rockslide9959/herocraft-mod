@@ -79,7 +79,7 @@ Built: see "Phase 2 (built)" below for what is there now. The notes in this sect
 - **Structures** (Lunar Base, Martian Ruins and boss arena, Crashed Alien Ship): a normal `worldgen/structure` +
   `structure_set` (+ template pools) whose `biomes` tag lists `projecthero:moon` / `mars` / `icy_moon`. Use
   `"project_start_to_heightmap": "WORLD_SURFACE_WG"` (the generators fill the WG heightmaps).
-- **Pirate Outpost** (in the belt): `SpaceRocks.asteroidAt(i, j, k)` gives each 30-block (v0.18.2; was 36) cell's asteroid. Either carve one into
+- **Pirate Outpost** (in the belt): `SpaceRocks.asteroidAt(i, j, k)` gives each 32-block (v0.18.2; was 36) cell's asteroid. Either carve one into
   a hollow outpost in `SpaceChunkGenerator.fillFromNoise`, or add a structure set for `projecthero:space` and place it at a
   belt coordinate (`SpaceBodies.inBelt`).
 - **New blocks**: register them in `SpaceBlocks` (they join `SpaceBlocks.ALL`, so the creative tab and the
@@ -400,10 +400,10 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
 
 ## The asteroid belt and the Voidmaw (v0.18.2)
 
-**Asteroids** (`space/worldgen/SpaceRocks`, every number is a constant there). One cell every 30 blocks (was 36) in the belt (r 3400..4000,
-Y 380..820). The chance a cell holds an asteroid is `beltDensity`: 60% in the middle of the band, fading over the outer 120 blocks.
-Radius 4..13 (biased small; 8% are big, 15..22), outline roughened +-35% by 3D noise, and capped so no block ever reaches past the belt's
-edge (`edge`, `roomFor`). A cell with no asteroid may hold a **cluster** of 3-6 small rocks (r 2..4.5) instead (30% x density).
+**Asteroids** (`space/worldgen/SpaceRocks`, every number is a constant there). One cell every 32 blocks (was 36) in the belt (r 3400..4000,
+Y 380..820). The chance a cell holds an asteroid is `beltDensity`: 55% in the middle of the band, fading over the outer 120 blocks.
+Radius 4..13 (biased small; 6% are big, 15..22), outline roughened +-35% by 3D noise, and capped so no block ever reaches past the belt's
+edge (`edge`, `roomFor`). A cell with no asteroid may hold a **cluster** of 3-6 small rocks (r 2..4.5) instead (25% x density).
 Each asteroid is one of four **kinds** (`Kind`); icy ones get commoner toward the outer edge (10% inner to 26% outer), then crystal 15%,
 metallic 25%, rocky the rest. Ores come in 2x2x2 blobs, only 2+ blocks in. Shares are of those inner blocks:
 

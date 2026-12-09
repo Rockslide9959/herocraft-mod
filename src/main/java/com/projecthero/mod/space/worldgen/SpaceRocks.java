@@ -16,8 +16,8 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  * through {@link #asteroidAt} / a structure on top). Everything else in space is empty.
  *
  * <pre>
- *   Asteroid belt  (v0.18.2 rework) one cell every 30 blocks in the belt's annulus (r 3400..4000, Y 380..820); about 60% of the
- *                  cells in the middle of the band hold an asteroid of radius 4..13 (8% are big ones, 15..22), its outline roughened
+ *   Asteroid belt  (v0.18.2 rework) one cell every 32 blocks in the belt's annulus (r 3400..4000, Y 380..820); about 55% of the
+ *                  cells in the middle of the band hold an asteroid of radius 4..13 (6% are big ones, 15..22), its outline roughened
  *                  by 3D noise; empty cells may hold a cluster of 3-6 small rocks instead. Four kinds, each with its own look and ores
  *                  ({@link Kind}); big ones may be hollow (a cave with a way in) and a few have a dense ore core. Nothing reaches
  *                  past the belt's edges.
@@ -26,9 +26,9 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  * </pre>
  */
 public final class SpaceRocks {
-	public static final int ASTEROID_CELL = 30;
-	public static final double ASTEROID_MIN_R = 4, NORMAL_MAX_R = 13, ASTEROID_MAX_R = 22, BIG_CHANCE = 0.08, ASTEROID_DENSITY = 0.6;
-	public static final double CLUSTER_CHANCE = 0.3, CLUSTER_MIN_R = 2, CLUSTER_MAX_R = 4.5;
+	public static final int ASTEROID_CELL = 32;
+	public static final double ASTEROID_MIN_R = 4, NORMAL_MAX_R = 13, ASTEROID_MAX_R = 22, BIG_CHANCE = 0.06, ASTEROID_DENSITY = 0.55;
+	public static final double CLUSTER_CHANCE = 0.25, CLUSTER_MIN_R = 2, CLUSTER_MAX_R = 4.5;
 	/** Big enough for a cave / for a chance at a core. */
 	public static final double HOLLOW_MIN_R = 11, HOLLOW_CHANCE = 0.45, CORE_MIN_R = 9, CORE_CHANCE = 0.07, CORE_MAX_R = 4;
 	/** How rough the outline is (a fraction of the radius either way). */

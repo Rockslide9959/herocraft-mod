@@ -1,0 +1,328 @@
+// v0.18.2 asteroid belt + Voidmaw film harness (self-driving, self-closing, 3 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/BeltFilmHarness.java, add "com.projecthero.mod.client.BeltFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/belt.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/belt_film_v0182.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.belt.BeltWorm;
+import com.projecthero.mod.space.belt.VoidmawEntity;
+import com.projecthero.mod.space.worldgen.SpaceRocks;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/BeltFilmHarness.v0182.java.txt. */
+public final class BeltFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static volatile Vec3 watch;
+	private static volatile boolean followWorm;
+	private static int frame;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("belt.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (mc.player != null && mc.level != null) {
+				Vec3 at = watch;
+				if (followWorm) {
+					for (var e : mc.level.entitiesForRendering()) {
+						if (e instanceof VoidmawEntity w && !w.spine.empty()) {
+							at = w.spine.at(10);
+						}
+					}
+				}
+				if (at != null) {
+					Vec3 d = at.subtract(mc.player.getEyePosition());
+					mc.player.setYRot((float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90));
+					mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+					mc.player.setYHeadRot(mc.player.getYRot());
+				}
+			}
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "belt-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "belt-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void go(Vec3 eye, Vec3 look) {
+		watch = look;
+		server(p -> {
+			ServerLevel space = p.server.getLevel(SpaceDimensions.SPACE);
+			Vec3 d = look.subtract(eye);
+			p.teleportTo(space, eye.x, eye.y - 1.62, eye.z, (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		});
+	}
+
+	private static VoidmawEntity worm() {
+		VoidmawEntity[] w = { null };
+		server(p -> {
+			var all = BeltWorm.worms(p.serverLevel(), p.position(), 200);
+			w[0] = all.isEmpty() ? null : all.get(0);
+		});
+		return w[0];
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			LevelSettings s = new LevelSettings("BELT_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, false, false),
+					ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), MC.screen);
+		});
+		until("world", 3000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(20);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(5);
+			MC.options.hideGui = true;
+			MC.options.broadcastOptions();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+		});
+		// --- the asteroids: one still of each kind, a hollow one and a core one (cut open by looking from inside a tunnel is too slow)
+		Vec3 base = new Vec3(3700, 600, 0);
+		go(base, base.add(10, 0, 0));
+		ticks(40);
+		Map<SpaceRocks.Kind, SpaceRocks.Asteroid> kinds = new EnumMap<>(SpaceRocks.Kind.class);
+		List<SpaceRocks.Asteroid> hollow = new ArrayList<>();
+		server(p -> {
+			SpaceRocks r = BeltWorm.rocks(p.serverLevel());
+			r.asteroidsNear(3500, 3900, -200, 200, a -> {
+				if (a.r() >= 8 && a.r() <= 15 && !kinds.containsKey(a.kind())) {
+					kinds.put(a.kind(), a);
+				}
+				if (a.hollow() && a.r() >= 14 && hollow.isEmpty()) {
+					hollow.add(a);
+				}
+			});
+		});
+		log("kinds " + kinds.keySet() + " hollow " + hollow.size());
+		for (var e : kinds.entrySet()) {
+			SpaceRocks.Asteroid a = e.getValue();
+			Vec3 c = new Vec3(a.x(), a.y(), a.z());
+			go(c.add(a.r() * 2.2, a.r() * 0.6, a.r() * 1.2), c);
+			ticks(60);
+			shot("asteroid_" + e.getKey().name().toLowerCase());
+		}
+		if (!hollow.isEmpty()) { // look in through its tunnel: break a window by placing the camera inside the cave
+			SpaceRocks.Asteroid a = hollow.get(0);
+			Vec3 c = new Vec3(a.x(), a.y(), a.z());
+			go(c.add(a.r() * 2.4, 2, a.r() * 0.8), c);
+			ticks(50);
+			shot("asteroid_big_hollow_outside");
+			go(c.add(1, 0, 1), c.add(-4, -1, 3));
+			ticks(40);
+			shot("asteroid_big_hollow_inside_cave");
+		}
+		go(base.add(0, 40, 0), base.add(60, 0, 40));
+		ticks(50);
+		shot("belt_view");
+		// --- the Voidmaw: roaming (you're creative, so it ignores you), then each attack on you
+		Vec3[] open = { new Vec3(3700, 640, 0) };
+		server(p -> { // an open pocket: no asteroid within 34 blocks
+			SpaceRocks r = BeltWorm.rocks(p.serverLevel());
+			for (int i = 0; i < 400; i++) {
+				Vec3 c = new Vec3(3560 + (i % 20) * 14, 520 + (i / 20) * 9, 0);
+				boolean[] hit = { false };
+				r.asteroidsNear((int) c.x - 60, (int) c.x + 60, -60, 60, a -> hit[0] |= c.distanceTo(new Vec3(a.x(), a.y(), a.z())) < a.r() * 1.35 + 34);
+				if (!hit[0]) {
+					open[0] = c;
+					break;
+				}
+			}
+		});
+		log("open " + open[0]);
+		Vec3 eye = open[0];
+		go(eye, eye.add(30, 0, 0));
+		ticks(20);
+		server(p -> BeltWorm.summon(p.serverLevel(), eye.add(26, -3, -14), eye.add(26, 0, 40)));
+		watch = null;
+		followWorm = true;
+		film("roam");
+		ticks(50);
+		shot("voidmaw_roam");
+		ticks(50);
+		filming = null;
+		shot("voidmaw_roam_2");
+		server(p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 600, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 600, 4, false, false));
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		});
+		VoidmawEntity w = worm();
+		if (w == null) {
+			throw new IllegalStateException("no worm");
+		}
+		String[] order = { "lunge", "spit", "coil", "burrow" };
+		int[] len = { 90, 90, 110, 160 };
+		for (int i = 0; i < order.length; i++) {
+			String name = order[i];
+			server(p -> {
+				var all = BeltWorm.worms(p.serverLevel(), p.position(), 200);
+				if (all.isEmpty()) {
+					return;
+				}
+				VoidmawEntity v = all.get(0);
+				v.setTarget(p);
+				v.force(VoidmawEntity.Act.valueOf(name.toUpperCase()));
+				p.setHealth(p.getMaxHealth());
+			});
+			client(() -> MC.options.setCameraType(name.equals("coil") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON));
+			film(name);
+			int end = ticks + len[i];
+			boolean shotTaken = false;
+			while (ticks < end) {
+				sleep(100);
+				VoidmawEntity v = worm();
+				if (!shotTaken && v != null && v.act().name().equalsIgnoreCase(name) && ticks > end - len[i] + (name.equals("burrow") ? 90 : 25)) {
+					shot("voidmaw_" + name);
+					shotTaken = true;
+				}
+			}
+			filming = null;
+			server(p -> p.teleportTo(eye.x, eye.y - 1.62, eye.z));
+		}
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		server(p -> BeltWorm.worms(p.serverLevel(), p.position(), 200).forEach(v -> v.hurt(p.damageSources().playerAttack(p), 10000)));
+		film("death");
+		ticks(80);
+		filming = null;
+		client(() -> {
+			MC.level.disconnect();
+			MC.disconnect();
+		});
+	}
+}
