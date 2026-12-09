@@ -340,6 +340,9 @@ public final class Shazam {
 			say(player, "message.projecthero.shazam.no_room_word", ChatFormatting.RED);
 			return Spoken.NO_ROOM;
 		}
+		if (!turnBack) {
+			ShazamArmour.store(player); // v0.18.2 (user): no other armour while transformed; it comes back when he turns back
+		}
 		ShazamFx.smoke(player, 1f); // v0.18.2 (user): sent before the state, so the smoke already covers him when the suit changes
 		ShazamState n = s.copy();
 		n.lastWord = now == 0L ? 1L : now; // (0 = never spoken)
@@ -352,6 +355,7 @@ public final class Shazam {
 		if (turnBack) {
 			ShazamFlight.stop(player);
 			ShazamMoves.forget(player.getUUID());
+			ShazamArmour.giveBack(player);
 		}
 		reconcile(player);
 		if (!turnBack) {
@@ -420,6 +424,7 @@ public final class Shazam {
 
 	/** Turns him back without the word (death, family time up, revoke). No lightning. */
 	public static void forceUntransform(ServerPlayer player) {
+		ShazamArmour.giveBack(player); // v0.18.2: his own armour back, however he turns back (safe to call any time)
 		ShazamState s = state(player);
 		if (!s.transformed && !s.flying) {
 			return;
@@ -462,6 +467,7 @@ public final class Shazam {
 	}
 
 	public static void revoke(ServerPlayer player) {
+		ShazamArmour.giveBack(player);
 		ShazamFlight.stop(player);
 		ShazamFamily.disband(player);
 		ShazamState old = state(player);
@@ -511,6 +517,7 @@ public final class Shazam {
 		}
 		save(player, n);
 		ShazamMoves.forget(player.getUUID());
+		ShazamArmour.giveBack(player); // (normally already given back as he died, so it dropped or was kept like any armour)
 		reconcile(player);
 	}
 
@@ -526,6 +533,10 @@ public final class Shazam {
 			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
 			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
+			var res = player.getEffect(MobEffects.DAMAGE_RESISTANCE); // v0.18.2: his Resistance I goes (never anyone else's)
+			if (res != null && res.getAmplifier() == 0 && !res.isVisible() && res.getDuration() <= ShazamConfig.RESISTANCE_TICKS) {
+				player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+			}
 			if (player.getHealth() > player.getMaxHealth()) {
 				player.setHealth(player.getMaxHealth());
 			}
@@ -552,7 +563,13 @@ public final class Shazam {
 	/** Every player, every tick (from {@code AbilityRouter.serverTick}): cheap unless he is the champion or family. */
 	public static void tick(ServerPlayer player) {
 		ShazamState s = player.getAttachedOrElse(ModAttachments.SHAZAM_STATE, null);
-		if (s == null || (!s.hasPower && s.familyUntil == 0L && !s.transformed)) {
+		if (s == null) {
+			return;
+		}
+		if (!s.transformed) {
+			ShazamArmour.giveBackIfStored(player); // v0.18.2: a safety net for any way of turning back
+		}
+		if (!s.hasPower && s.familyUntil == 0L && !s.transformed) {
 			return;
 		}
 		long now = now(player);
@@ -577,6 +594,14 @@ public final class Shazam {
 			if (player.hasEffect(MobEffects.DARKNESS)) {
 				player.removeEffect(MobEffects.DARKNESS);
 			}
+			// v0.18.2 (user): "give him resistance 1", and no other armour while transformed
+			var res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+			if (res == null || (res.getAmplifier() == 0 && res.getDuration() < ShazamConfig.RESISTANCE_TICKS - 20)) {
+				if (res == null || !res.isVisible()) {
+					player.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ShazamConfig.RESISTANCE_TICKS, 0, true, false, true));
+				}
+			}
+			ShazamArmour.enforce(player);
 			// the Lightning bar fills 4 a second (v0.17.4), faster in a thunderstorm (in place; re-sent below)
 			float before = s.lightning;
 			float fill = ShazamConfig.LIGHTNING_REGEN_PER_TICK + (player.level().isThundering() ? ShazamConfig.STORM_FILL_PER_TICK : 0f);

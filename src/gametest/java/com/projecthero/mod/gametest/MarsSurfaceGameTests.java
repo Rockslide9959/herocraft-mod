@@ -5,6 +5,7 @@ import com.projecthero.mod.space.mars.surface.MarsFinds;
 import com.projecthero.mod.space.mars.surface.MarsGround;
 import com.projecthero.mod.space.mars.surface.MarsMap;
 import com.projecthero.mod.space.mars.surface.MarsOldGround;
+import com.projecthero.mod.space.mars.surface.MarsSinks;
 import com.projecthero.mod.space.worldgen.PlanetTerrain;
 import com.projecthero.mod.space.worldgen.PlanetTerrain.Variant;
 
@@ -60,6 +61,106 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 					&& !m.noShaft(a.city().x(), a.city().z()), "where the cities' wells may open");
 		}
 		helper.succeed();
+	}
+
+	private static boolean open(BlockState s) {
+		return s == null || s.isAir();
+	}
+
+	/** The great sinkholes: spaced out, a ramp you can walk from the rim to the cavern, and a cavern the Trials count as a deep one. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
+	public void marsSinkholesSpiralDownToTheDeep(GameTestHelper h) {
+		PlanetTerrain t = new PlanetTerrain(PlanetTerrain.Planet.MARS, SEED);
+		MarsSinks sinks = t.mars().sinks();
+		java.util.List<MarsSinks.Site> all = new java.util.ArrayList<>();
+		for (long i = -6; i <= 6; i++) {
+			for (long j = -6; j <= 6; j++) {
+				MarsSinks.Site s = sinks.site(i, j);
+				if (s != null) {
+					all.add(s);
+				}
+			}
+		}
+		com.projecthero.mod.ProjectHeroMod.LOGGER.info("Mars sinkholes: {} in 169 squares of {}", all.size(), MarsSinks.CELL);
+		h.assertTrue(all.size() >= 25, "sinkholes are common: " + all.size());
+		for (MarsSinks.Site a : all) {
+			for (MarsSinks.Site b : all) {
+				h.assertTrue(a == b || Math.hypot(a.x() - b.x(), a.z() - b.z()) > 150, "sinkholes keep apart");
+			}
+		}
+		// what a chunk costs with a sinkhole in it, against plain ground beside it (warm, a few rounds)
+		MarsSinks.Site first = all.get(0);
+		for (int round = 0; round < 3; round++) {
+			long t0 = System.nanoTime();
+			for (int x = 0; x < 16; x++) {
+				for (int z = 0; z < 16; z++) {
+					fill(t, first.x() - 8 + x, first.z() - 8 + z);
+				}
+			}
+			long t1 = System.nanoTime();
+			for (int x = 0; x < 16; x++) {
+				for (int z = 0; z < 16; z++) {
+					fill(t, first.x() + 64 + x, first.z() + 64 + z);
+				}
+			}
+			com.projecthero.mod.ProjectHeroMod.LOGGER.info("Mars sinkhole chunk {} us, plain chunk beside it {} us", (t1 - t0) / 1000, (System.nanoTime() - t1) / 1000);
+		}
+		int n = MarsSinks.ROOM + 3, size = n * 2 + 1;
+		for (MarsSinks.Site s : all.subList(0, 3)) {
+			BlockState[][] cols = new BlockState[size * size][];
+			for (int x = -n; x <= n; x++) {
+				for (int z = -n; z <= n; z++) {
+					cols[(x + n) * size + z + n] = fill(t, s.x() + x, s.z() + z);
+				}
+			}
+			java.util.function.IntFunction<BlockState[]> col = k -> cols[k];
+			// down the ramp, a step at a time
+			double mid = (MarsSinks.INNER + MarsSinks.OUTER) / 2.0, turns = (s.top() - MarsSinks.FLOOR) / (double) MarsSinks.PITCH;
+			for (double q = 0.02; q < turns; q += 0.004) {
+				double ang = (q + s.phase()) * 2 * Math.PI, hs = s.top() - MarsSinks.PITCH * q;
+				if (hs < MarsSinks.FLOOR + 1) {
+					break;
+				}
+				int x = (int) Math.floor(s.x() + Math.cos(ang) * mid), z = (int) Math.floor(s.z() + Math.sin(ang) * mid), y = (int) Math.floor(hs);
+				BlockState[] c = col.apply((x - s.x() + n) * size + z - s.z() + n);
+				h.assertFalse(open(c[y + 64]), "a ramp to stand on at " + x + " " + y + " " + z);
+				h.assertTrue(open(c[y + 65]) && open(c[y + 66]), "room to walk on the ramp at " + x + " " + y + " " + z);
+			}
+			// the cavern at the bottom is one the Trials take you from: open overhead, room on two sides, below Y -40
+			int good = 0;
+			for (int k = 0; k < 16; k++) {
+				double ang = k * Math.PI / 8;
+				int x = (int) Math.floor(s.x() + Math.cos(ang) * (MarsSinks.OUTER + 4)), z = (int) Math.floor(s.z() + Math.sin(ang) * (MarsSinks.OUTER + 4)), y = MarsSinks.FLOOR + 1;
+				BlockState[] c = cols[(x - s.x() + n) * size + z - s.z() + n];
+				if (y >= -40 || open(c[y + 63]) || !open(c[y + 64]) || !open(c[y + 69])) {
+					continue;
+				}
+				int sides = 0;
+				for (int[] d : new int[][] { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } }) {
+					sides += open(cols[(x + d[0] - s.x() + n) * size + z + d[1] - s.z() + n][y + 66]) ? 1 : 0;
+				}
+				good += sides >= 2 ? 1 : 0;
+			}
+			h.assertTrue(good >= 8, "the cavern counts as a deep cavern: " + good + " of 16");
+			// nothing hangs in the air, and the rim posts stand on ground
+			for (int x = 1; x < size - 1; x++) {
+				for (int z = 1; z < size - 1; z++) {
+					BlockState[] c = cols[x * size + z];
+					for (int y = 1; y < c.length - 1; y++) {
+						if (open(c[y]) || !c[y].getFluidState().isEmpty()) {
+							continue;
+						}
+						if (c[y].is(SpaceBlocks.BRIGHT_CANYON_CRYSTAL) && y > s.top() + 60) {
+							h.assertFalse(open(c[y - 4]), "a rim post stands on the ground");
+						}
+						boolean alone = open(c[y - 1]) && open(c[y + 1]) && open(cols[(x - 1) * size + z][y]) && open(cols[(x + 1) * size + z][y])
+								&& open(cols[x * size + z - 1][y]) && open(cols[x * size + z + 1][y]);
+						h.assertFalse(alone && !c[y].is(SpaceBlocks.ARES_CRYSTAL_CLUSTER) && !c[y].is(SpaceBlocks.CANYON_CRYSTAL_CLUSTER), "a block floating at " + (s.x() + x - n) + " " + (y - 64) + " " + (s.z() + z - n) + ": " + c[y]);
+					}
+				}
+			}
+		}
+		h.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

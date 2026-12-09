@@ -43,10 +43,12 @@ public final class MarsGround {
 	private final MarsMap map;
 	private final SimplexNoise a, b, c, rock;
 	private final Map<Long, Tubes> tubes = new ConcurrentHashMap<>();
+	private final MarsSinks sinks;
 
 	public MarsGround(PlanetTerrain t, long seed, MarsOldGround old) {
 		this.t = t;
 		this.map = new MarsMap(seed, t, old);
+		this.sinks = new MarsSinks(t);
 		this.a = new SimplexNoise(RandomSource.create(seed ^ 0x3A25A1L));
 		this.b = new SimplexNoise(RandomSource.create(seed ^ 0x3A25B2L));
 		this.c = new SimplexNoise(RandomSource.create(seed ^ 0x3A25C3L));
@@ -55,6 +57,11 @@ public final class MarsGround {
 
 	public MarsMap map() {
 		return map;
+	}
+
+	/** The great sinkholes (v0.18.2). */
+	public MarsSinks sinks() {
+		return sinks;
 	}
 
 	private static double fbm(SimplexNoise n, double x, double z, int octaves) {
@@ -351,6 +358,9 @@ public final class MarsGround {
 				chamber(x, z, col, minY, out);
 				tubes(col).carve(x, z, minY, out);
 			}
+		}
+		if (col.fresh >= 1 && col.olympus <= 0 && col.crystal <= 0) {
+			sinks.carve(x, z, minY, top, out);
 		}
 		if (col.crystal > 0.6 && col.rift < 1.3 && top + 1 - minY < out.length) {
 			BlockState ground = out[top - minY];

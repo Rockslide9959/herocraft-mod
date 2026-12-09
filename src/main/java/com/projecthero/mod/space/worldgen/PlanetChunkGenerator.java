@@ -144,7 +144,8 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 					be.putInt("z", z);
 					chunk.setBlockEntityNbt(be);
 				}
-				int high = c.dunes > 0 || c.shadow > 0 || c.olympus > 0 || c.crystal > 0 ? maxY : top; // decorations stand above the ground
+				int high = c.dunes > 0 || c.shadow > 0 || c.olympus > 0 || c.crystal > 0
+						|| planet == PlanetTerrain.Planet.MARS && t.mars().sinks().near(x, z) != null ? maxY : top; // decorations stand above the ground
 				for (int y = minY; y <= high; y++) {
 					BlockState s = col[y - minY];
 					if (s == null || s.isAir()) {

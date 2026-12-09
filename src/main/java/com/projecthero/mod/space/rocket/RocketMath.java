@@ -101,7 +101,7 @@ public final class RocketMath {
 	/** Blocks above the pad, {@code t} ticks after liftoff: a slow start, then away. */
 	public static double ascent(Place from, double t) {
 		double u = Math.max(0, Math.min(1, t / ascentTicks(from)));
-		return (from == Place.EARTH ? 5900 : 1300) * Math.pow(u, 3.5);
+		return (from == Place.EARTH ? 2950 : 1300) * Math.pow(u, 3.5);
 	}
 
 	/** Blocks above the landing spot, {@code t} ticks into the descent: fast, then the burn sets it down gently. */

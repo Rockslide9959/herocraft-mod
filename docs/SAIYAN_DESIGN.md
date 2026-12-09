@@ -39,27 +39,30 @@ drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max
 | Form | Power | Less damage | Entry Ki | Ki/s | Extra |
 |---|---|---|---|---|---|
 | Base | 0% | 25% | - | - | |
-| Kaioken I / II / III | 15 / 25 / 35% | 25% | 10 / 20 / 30 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
-| Super Saiyan | 30% | 40% | 20 | 1 | 50% knockback resistance, blasts 25% faster |
-| Full Power | 35% | 45% | 10 | 0.25 | the same, and Ki regen |
-| Super Saiyan 2 | 45% | 50% | 30 | 1.5 | lightning to 3 enemies (40%), 15% crit |
-| Super Saiyan 3 | 60% | 60% | 50 | 2.25 | Dragon Fist |
-| Super Saiyan 4 | 65% | 65% | 50 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
-| God | 70% | 70% | 40 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
-| Blue | 80% | 80% | 15 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
-| Blue Kaioken | 90% | 80% | 15 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
-| UI -Sign- | 75% | 60% | 15 | 4 | 85% dodge |
-| Mastered UI | 100% | 80% | 15 | 4.5 | 95% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| Kaioken I / II / III | 15 / 25 / 35% | 25% | 6 / 12 / 18 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
+| Super Saiyan | 30% | 40% | 12 | 1 | 50% knockback resistance, blasts 25% faster |
+| Full Power | 35% | 45% | 6 | 0.25 | the same, and Ki regen |
+| Super Saiyan 2 | 45% | 50% | 18 | 1.5 | lightning to 3 enemies (40%), 15% crit |
+| Super Saiyan 3 | 60% | 60% | 30 | 2.25 | Dragon Fist |
+| Super Saiyan 4 | 65% | 65% | 30 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
+| God | 70% | 70% | 24 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
+| Blue | 80% | 80% | 9 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
+| Blue Kaioken | 90% | 80% | 9 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
+| UI -Sign- | 75% | 60% | 9 | 4 | 85% dodge; Ki filled to at least 55% on entry |
+| Mastered UI | 100% | 80% | 9 | 4.5 | Ki filled to at least 60% on entry; 95% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
 - **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
   /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
   Golden 65%. Kaioken's burn isn't a hit and isn't cut.
-- **Price** = the entry Ki of every form climbed, +20 for each one skipped that isn't mastered (Kaioken I/II once III was used, Full
+- **Price** = the entry Ki of every form climbed, +12 for each one skipped that isn't mastered (Kaioken I/II once III was used, Full
   Power, SSJ2 once SSJ3 is unlocked, God once Blue is). Another line is priced from Base. Stepping down a line is free, no burst.
-- God to Mastered UI costs 85 Ki: about 25 s of it from 200 Ki and 45 from 300 (the user's numbers).
+- v0.18.2 (user: "lower the initial transforming ki cost"): every entry cost about 40% lower (was 10/20/30, 20, 10, 30, 50, 50, 40,
+  15 x4, Golden Ape 60; skip +20). The drain is unchanged. -Sign- and Mastered set Ki to at least 55% / 60% of the bar on entry (never
+  lower it), "so that you can actually use these transformations for a substantial amount of time"; they are never refused for Ki.
 - **Entering** (not stepping down): a 4-block shockwave and 1 s without harm, at most once every 10 s.
-- H from Base starts the line last picked on the wheel; before any pick Kaioken, then Super once unlocked. -Sign- needs Blue (or Blue
-  Kaioken) under 30% health, Mastered needs -Sign-; neither can be skipped to.
+- H from Base starts the line last picked on the wheel; before any pick Kaioken, then Super once unlocked. -Sign- opens from Base or any
+  form under 30% health (v0.18.2: Blue first is no longer needed; the trial still only runs once Blue is unlocked), and H goes for it
+  then; Mastered needs -Sign-.
 - Logout and a new dimension keep the form; death ends it and fills the bar. Losing the power keeps every unlock.
 
 **Unlocks.** SSJ: under 25% health in a boss fight, or a pet or squadmate dies within 16 blocks (the first time is free and tops Ki up
@@ -120,7 +123,10 @@ moving, slow idle sway standing), lagging and swinging on turns, loose and strea
 (Spidermonkey's rule; the old waist wrap is gone). Mesh = `client/render/TubeMesh`: a Catmull-Rom curve through the links,
 4 samples per link, 10-sided rings with real normals, rounded tip; radius 1.1 px at the root -> 0.6 px -> a fuller 0.82 px tip,
 plus a soft fixed fur mottle in the vertex colours and a lighter tip tuft (no translucent shell: it read as a grey outline). Colour eases over ~1 s:
-Base brown `#6B4423`, Super Saiyan gold `#FFCF3A`, Ultra Instinct silver `#CDD6E2`, Kaioken red `#C0352C`; transformed tails glow.
+Base brown `#6B4423`, Super Saiyan gold `#FFCF3A`, Ultra Instinct silver `#CDD6E2`, transformed tails glow. Kaioken leaves the tail its form's colour (v0.18.2; only the aura and body glow go red).
+
+Hair height (v0.18.2 play-test, "theyre bigger than the players head"): `SaiyanHairRenderer.squash` brings Super Saiyan, Blue and SSJ2 down to
+about God's 7 px above the scalp and 1.5 px past each side of the head; SSJ3/SSJ4 a little. God and Ultra Instinct untouched.
 Footage: `docs/screenshots/v0173/saiyan_tail_v2/`.
 
 ## Hair (v0.17.3: stashed; v0.18.2 has new hair, see "looks" below)
@@ -215,3 +221,19 @@ User: "the auras need to be upgraded to look better", "ssg and ssb should have a
 
 Test harness: `node scratchpad/saiyan_aura_v2/harness.js install`, `bash scratchpad/saiyan_aura_v2/run.sh "stills angles films fp fpall crowd"`,
 `node scratchpad/saiyan_aura_v2/films.js`, then `harness.js remove`. Footage: `docs/screenshots/v0.18.2/saiyan_looks/`.
+
+## Outfits (v0.18.2)
+
+Goku's gi and Vegeta's battle suit (`saiyan/item/SaiyanOutfitItem`): diamond protection, toughness and durability, Saiyan-only (right-click
+refused, any other way into a slot undone each tick, like the Captain America suit). Recipe: the diamond piece + blaze powder + two dyes
+(orange + blue for Goku, blue + white for Vegeta), shapeless. Three pieces only: top, trousers, boots (the headpieces were removed in the
+play-test round). Look: costume skins drawn skin-tight by `QuirkCostume`, painted texel by texel by
+`scratchpad/v0182/saiyan_outfits/paint_outfits.js` (Goku: orange gi, blue undershirt V and short sleeves, school symbol front and back, blue
+belt and knot, blue wristbands, blue boots with a yellow cuff and red laces; Vegeta: blue bodysuit, white chest armour with gold straps and
+belly band in the overlay layer, gold shoulder pads, white gloves, white boots with gold toes). Bare skin stays transparent. The same script
+paints the inventory icons and a vanilla armour-layer fallback. The PlanetMinecraft skins (and `make_outfits.js`, the first cut) are the
+colour reference.
+
+**Ki bonus:** a full set (all three slots, either outfit, mixed is fine) multiplies Ki regen and the V charge by
+`SaiyanConfig.OUTFIT_KI_BONUS` = 1.3 (`SaiyanOutfitItem.kiMultiplier`, read by `Saiyan.kiRegen` / `Saiyan.chargeRate`, so the HUD flow
+shows it too). Full set rather than per piece: one rule to read on the tooltip. Gametests: `SaiyanOutfitGameTests`.

@@ -157,6 +157,7 @@ public final class Abduction {
 					p.stopRiding(); // a rocket, a rover, a horse: it stays where it is
 					p.ejectPassengers();
 					com.projecthero.mod.squad.SquadKnockdown.clear(p);
+					TrialsGuard.toBase(p); // they wake up as themselves
 					p.serverLevel().sendParticles(ParticleTypes.SONIC_BOOM, p.getX(), p.getY() + 1, p.getZ(), 1, 0, 0, 0, 0);
 					sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 0.6f);
 					sound(p, SoundEvents.BEACON_DEACTIVATE, 1f, 0.5f);

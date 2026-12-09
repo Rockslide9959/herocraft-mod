@@ -84,6 +84,10 @@ public final class ShazamHud {
 		if (on) {
 			hud.keys(SLOTS.length);
 			keys(g, p, s, hud.stripX(), hud.stripY());
+			if (com.projecthero.mod.shazam.ShazamHood.ownsN(p)) { // v0.18.2: N, the hood (a wrapped hint, no key box)
+				hud.wrapped(Component.translatable(s.hood ? "hud.projecthero.shazam.hood_down" : "hud.projecthero.shazam.hood_up",
+						ModKeyBindings.MAX_STEEL_TRANSFORM.getTranslatedKeyMessage()), VanillaHud.GREY);
+			}
 		} else {
 			// Billy: the hint where the keys would be, wrapped to the column's width
 			hud.wrapped(Component.translatable("hud.projecthero.shazam.hint"), VanillaHud.GREY);

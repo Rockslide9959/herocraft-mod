@@ -67,13 +67,18 @@ import org.joml.Vector3f;
  *       removed by the rewind (never a pet, never an item a player threw);</li>
  *   <li>a block or a creature whose chunk is unloaded when the rewind comes is put back the moment that chunk loads.</li>
  * </ul>
- * Players: the owner and every squadmate (other players are never moved): position, health, hunger, effects, fire, air and
+ * Players: the owner and every squadmate (with {@link Options#everyoneWithin}, every player that close too, as Mandom's rewind does):
+ * position, health, hunger, effects, fire, air and
  * (per {@link Options}) every power timer ({@link TimeRewind}). A dead boss stays dead.
  */
 public final class WorldRewind {
 	/** How a checkpoint is taken and restored. */
 	public record Options(int maxMobs, boolean allDimensions, boolean restoreOwnerPowers, DustParticleOptions colour,
-			DustParticleOptions accent) {
+			DustParticleOptions accent, double everyoneWithin) {
+		/** Only the squad goes back with the owner (Viperion's fairness rule). */
+		public Options(int maxMobs, boolean allDimensions, boolean restoreOwnerPowers, DustParticleOptions colour, DustParticleOptions accent) {
+			this(maxMobs, allDimensions, restoreOwnerPowers, colour, accent, 0);
+		}
 	}
 
 	public static final int MAX_BLOCKS = 250_000;
@@ -162,7 +167,11 @@ public final class WorldRewind {
 	private static final Map<UUID, Checkpoint> CHECKPOINTS = new ConcurrentHashMap<>();
 	private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<Pending>> PENDING = new HashMap<>();
 	private static final ArrayDeque<ChunkKey> READY = new ArrayDeque<>();
-	private static final ArrayDeque<Object[]> BE_STACK = new ArrayDeque<>();
+	/**
+	 * Block entity data between the two halves of a {@code setBlockState}, per thread: v0.18.2 fix -- one shared stack was touched by
+	 * the render thread too (a client-world block update) while the integrated server used it, and peeked an emptied stack (crash).
+	 */
+	private static final ThreadLocal<ArrayDeque<Object[]>> BE_STACK = ThreadLocal.withInitial(ArrayDeque::new);
 	private static int restoring;
 
 	private WorldRewind() {
@@ -173,7 +182,7 @@ public final class WorldRewind {
 		CHECKPOINTS.clear();
 		PENDING.clear();
 		READY.clear();
-		BE_STACK.clear();
+		BE_STACK.get().clear();
 		restoring = 0;
 	}
 
@@ -267,7 +276,7 @@ public final class WorldRewind {
 		}
 		List<PlayerSnap> mates = new ArrayList<>();
 		for (ServerPlayer other : p.server.getPlayerList().getPlayers()) {
-			if (other != p && other.isAlive() && !other.isSpectator() && Squads.areAllies(p, other)) {
+			if (other != p && other.isAlive() && !other.isSpectator() && (Squads.areAllies(p, other) || within(p, other, o))) {
 				mates.add(snap(other));
 			}
 		}
@@ -335,7 +344,7 @@ public final class WorldRewind {
 		for (PlayerSnap s : cp.mates) {
 			ServerPlayer o = server.getPlayerList().getPlayer(s.id());
 			ServerLevel sl = server.getLevel(s.dim());
-			if (o != null && sl != null && o.isAlive() && !o.isSpectator() && Squads.areAllies(p, o)) {
+			if (o != null && sl != null && o.isAlive() && !o.isSpectator() && (Squads.areAllies(p, o) || cp.options.everyoneWithin() > 0)) {
 				restorePlayer(sl, o, s, true);
 			}
 		}
@@ -344,6 +353,11 @@ public final class WorldRewind {
 		}
 		ServerLevel ownLevel = server.getLevel(cp.self.dim());
 		restorePlayer(ownLevel != null ? ownLevel : p.serverLevel(), p, cp.self, cp.options.restoreOwnerPowers());
+	}
+
+	/** Close enough to be taken back with the owner although not in their squad ({@link Options#everyoneWithin}). */
+	private static boolean within(ServerPlayer p, ServerPlayer other, Options o) {
+		return o.everyoneWithin() > 0 && other.level() == p.level() && other.distanceToSqr(p) <= o.everyoneWithin() * o.everyoneWithin();
 	}
 
 	private static boolean near(ServerPlayer p, Entity e) {
@@ -603,7 +617,7 @@ public final class WorldRewind {
 				be = b.saveWithFullMetadata(level.registryAccess());
 			}
 		}
-		BE_STACK.push(new Object[] { pos.asLong(), be });
+		BE_STACK.get().push(new Object[] { pos.asLong(), be });
 	}
 
 	private static boolean rememberedEverywhere(ResourceKey<Level> dim, long key) {
@@ -618,11 +632,17 @@ public final class WorldRewind {
 
 	/** {@code CityLevelChunkMixin}, RETURN of {@code setBlockState}: a block changed (old null: nothing did). Must stay cheap. */
 	public static void onBlockChanged(Level level, BlockPos pos, @Nullable BlockState old, BlockState neu) {
-		CompoundTag be = null;
-		if (!BE_STACK.isEmpty() && (long) BE_STACK.peek()[0] == pos.asLong()) {
-			be = (CompoundTag) BE_STACK.pop()[1];
+		if (level.isClientSide()) {
+			return; // the rewind records the server's world only (a client world's block updates come from packets)
 		}
-		if (old == null || CHECKPOINTS.isEmpty() || restoring > 0 || level.isClientSide() || old == neu) {
+		CompoundTag be = null;
+		ArrayDeque<Object[]> stack = BE_STACK.get();
+		Object[] top = stack.peek();
+		if (top != null && (long) top[0] == pos.asLong()) {
+			stack.pop();
+			be = (CompoundTag) top[1];
+		}
+		if (old == null || CHECKPOINTS.isEmpty() || restoring > 0 || old == neu) {
 			return;
 		}
 		ResourceKey<Level> dim = level.dimension();
@@ -652,7 +672,7 @@ public final class WorldRewind {
 	}
 
 	public static void serverTick(MinecraftServer server) {
-		BE_STACK.clear();
+		BE_STACK.get().clear();
 		while (!READY.isEmpty()) {
 			ChunkKey k = READY.poll();
 			ServerLevel level = server.getLevel(k.dim());

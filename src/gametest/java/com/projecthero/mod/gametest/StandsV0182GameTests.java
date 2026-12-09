@@ -113,6 +113,96 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** A lane of stone high above the test (clear of every neighbour), {@code len} long along +x, the user standing at its start. */
+	private static BlockPos lane(GameTestHelper helper, ServerPlayer p, int up, int len) {
+		BlockPos o = helper.absolutePos(new BlockPos(1, up, 1));
+		for (int x = -1; x <= len; x++) {
+			for (int z = -1; z <= 1; z++) {
+				helper.getLevel().setBlockAndUpdate(o.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+			}
+		}
+		return o;
+	}
+
+	private static void clearLane(GameTestHelper helper, BlockPos o, int len) {
+		for (int x = -1; x <= len; x++) {
+			for (int y = 0; y <= 4; y++) {
+				for (int z = -1; z <= 1; z++) {
+					helper.getLevel().setBlockAndUpdate(o.offset(x, y, z), Blocks.AIR.defaultBlockState());
+				}
+			}
+		}
+	}
+
+	/** Stand at the lane's start, looking down the lane at the floor {@code ahead} blocks away (or level, into the sky). */
+	private static void lookDown(ServerPlayer p, BlockPos o, double ahead) {
+		Vec3 at = Vec3.atBottomCenterOf(o.above());
+		float pitch = ahead <= 0 ? 0f : (float) Math.toDegrees(Math.atan2(p.getEyeHeight(), ahead));
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, -90f, pitch); // yaw -90 = facing +x
+		p.setYHeadRot(-90f);
+	}
+
+	private static void readyToSkip(ServerPlayer p) {
+		var n = Stands.state(p).copy();
+		n.abilityReadyAt.remove(StandMove.TIME_STEP);
+		n.stamina = com.projecthero.mod.stand.StandConfig.STAMINA_MAX;
+		p.setAttached(ModAttachments.STAND_STATE, n);
+	}
+
+	/** v0.18.2 (user): Time Skip with nothing aimed at goes ~70 blocks to where you look, onto the floor, never into a wall or the void; 4 s. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "stands_v0182_time_skip")
+	public void timeSkipGoesSeventyBlocksWithNoTarget(GameTestHelper helper) {
+		ServerPlayer dio = user(helper, StandType.THE_WORLD, 1.5, 2.0, 1.5);
+		BlockPos o = lane(helper, dio, 120, 80);
+		lookDown(dio, o, 69);
+		TheWorld.timeStep(dio);
+		double went = dio.getX() - (o.getX() + 0.5);
+		helper.assertTrue(went > 64 && went <= TheWorld.STEP_RANGE, "a long skip with no target: " + went + " blocks");
+		helper.assertTrue(Math.abs(dio.getY() - (o.getY() + 1)) < 0.01, "on the floor: y " + dio.getY() + " vs " + (o.getY() + 1));
+		helper.assertTrue(helper.getLevel().noCollision(dio, dio.getBoundingBox()), "not inside a block");
+		int cd = Stands.cooldownRemaining(dio, StandMove.TIME_STEP);
+		helper.assertTrue(cd > TheWorld.STEP_COOLDOWN - 3 && cd <= TheWorld.STEP_COOLDOWN && TheWorld.STEP_COOLDOWN == 80, "4 s cooldown: " + cd);
+		helper.assertFalse(Stands.ready(dio, StandMove.TIME_STEP), "cooling down");
+		clearLane(helper, o, 80);
+
+		// a wall 30 blocks down the lane: you stop short of it, never in it
+		o = lane(helper, dio, 130, 80);
+		for (int y = 1; y <= 4; y++) {
+			for (int z = -1; z <= 1; z++) {
+				helper.getLevel().setBlockAndUpdate(o.offset(30, y, z), Blocks.STONE.defaultBlockState());
+			}
+		}
+		lookDown(dio, o, 69);
+		Vec3 spot = TheWorld.skipSpot(dio);
+		helper.assertTrue(spot != null && spot.x < o.getX() + 30 - 0.29 && spot.x > o.getX() + 25, "short of the wall: " + spot);
+		clearLane(helper, o, 80);
+
+		// nothing but a small pad under you and sky ahead: no landing in mid-air or over the void
+		o = lane(helper, dio, 140, 1);
+		lookDown(dio, o, 0);
+		spot = TheWorld.skipSpot(dio);
+		helper.assertTrue(spot == null || Math.abs(spot.y - (o.getY() + 1)) < 0.01 && spot.x < o.getX() + 2.01, "only the pad to stand on: " + spot);
+
+		// mounted: the horse comes too
+		o = lane(helper, dio, 150, 80);
+		lookDown(dio, o, 69);
+		var horse = EntityType.HORSE.create(helper.getLevel());
+		horse.moveTo(dio.getX(), dio.getY(), dio.getZ(), -90f, 0f);
+		horse.setNoAi(true);
+		helper.getLevel().addFreshEntity(horse);
+		dio.startRiding(horse, true);
+		dio.setXRot((float) Math.toDegrees(Math.atan2(dio.getEyeY() - (o.getY() + 1), 69)));
+		readyToSkip(dio);
+		TheWorld.timeStep(dio);
+		helper.assertTrue(horse.getX() - (o.getX() + 0.5) > 50, "the horse skipped too: " + (horse.getX() - o.getX()));
+		helper.assertTrue(dio.getVehicle() == horse, "still in the saddle");
+		dio.stopRiding();
+		horse.discard();
+		clearLane(helper, o, 80);
+		Stands.revoke(dio);
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void roadRollerCrushesTheTarget(GameTestHelper helper) {
 		ServerPlayer dio = user(helper, StandType.THE_WORLD, 3.5, 2.0, 1.5);
@@ -654,6 +744,61 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.assertFalse(Tusk.crippled(johnny), "revoking Tusk gives the legs back");
 		helper.assertTrue(Math.abs(johnny.getAttributeValue(Attributes.MOVEMENT_SPEED) - base * 1.3) < base * 0.31, "the speed modifiers are gone");
 		helper.succeed();
+	}
+
+	/**
+	 * v0.18.2 (user: "my brother shot me and it crashed my world"): the block hook ran on a second thread (the client world's packet
+	 * updates, beside the integrated server) and peeked a stack the other thread had emptied. Another thread's block change, while a
+	 * rewind is recording and the server is mid-change, must neither throw nor take the server's half of the change.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60, batch = "stands_v0182_rewind")
+	public void rewindBlockHookIsSafeOnAnotherThread(GameTestHelper helper) {
+		ServerPlayer ringo = user(helper, StandType.MANDOM, 1.5, 2.0, 1.5);
+		Mandom.tickHistory(ringo, helper.getLevel().getGameTime()); // a checkpoint is recording
+		var level = helper.getLevel();
+		BlockPos chest = helper.absolutePos(new BlockPos(4, 2, 4));
+		BlockPos other = helper.absolutePos(new BlockPos(5, 2, 4));
+		com.projecthero.mod.rewind.WorldRewind.beforeBlockChange(level, chest); // the server is halfway through a change
+		Throwable[] thrown = new Throwable[1];
+		Thread t = new Thread(() -> {
+			try {
+				for (int i = 0; i < 200; i++) {
+					com.projecthero.mod.rewind.WorldRewind.onBlockChanged(level, other, Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState());
+				}
+			} catch (Throwable e) {
+				thrown[0] = e;
+			}
+		});
+		t.start();
+		try {
+			t.join(5000);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		helper.assertTrue(thrown[0] == null, "no crash on the other thread: " + thrown[0]);
+		// and the server's own half is still there for it: finishing the change works and records the old block
+		com.projecthero.mod.rewind.WorldRewind.onBlockChanged(level, chest, Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+		Stands.revoke(ringo);
+		helper.succeed();
+	}
+
+	/** v0.18.2 (user: "mandom doesnt seem to affect other players"): a player near Ringo, not in his squad, goes back too. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "stands_v0182_rewind")
+	public void mandomRewindsOtherPlayersToo(GameTestHelper helper) {
+		ServerPlayer ringo = user(helper, StandType.MANDOM, 1.5, 2.0, 1.5);
+		ServerPlayer brother = mock(helper, 5.5, 2.0, 5.5);
+		brother.setHealth(20f);
+		Vec3 was = brother.position();
+		Mandom.tickHistory(ringo, helper.getLevel().getGameTime());
+		helper.runAfterDelay(Mandom.CHECKPOINT_EVERY + 2, () -> {
+			brother.teleportTo(brother.serverLevel(), was.x - 3, was.y, was.z - 2, 0f, 0f);
+			brother.setHealth(6f);
+			helper.assertTrue(Mandom.rewind(ringo), "V rewinds");
+			helper.assertTrue(brother.position().distanceTo(was) < 0.2, "the other player is back where he stood: " + brother.position() + " vs " + was);
+			helper.assertTrue(brother.getHealth() > 19f, "and his health is back: " + brother.getHealth());
+			Stands.revoke(ringo);
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80, batch = "stands_v0182_rewind")

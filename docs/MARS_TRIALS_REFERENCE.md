@@ -24,6 +24,10 @@ Whoever walks in on a kidnapping before the black (a squadmate within 50 blocks,
 saved member from the first tick. A squadmate who arrives later gets a short version of their own. Clients only draw the stage
 (`client/space/mars/trials/TrialsScene`).
 
+Forbidden: the cities (`MarsCities`, their wells below Y -40 too), deep caverns (the great sinkholes, `MarsSinks`, lead down to them), and the ground over a city (`city_surface`: within `CITY_R` = 235 of its middle and no higher than `CITY_HIGH` = 40 over the terrain; drums 50 further out).
+
+At the PULSE, for a late squadmate, at the start and end of every match and on leaving, `TrialsGuard.toBase` (one `step(...)` line per power in `BASE`) turns everybody back through each power's own code: Saiyan (Great Ape first), Shazam, Sentry's takeover and controlled Void, Omnitrix, Max Steel, Miraculous and Rangers, Stands, Symbiote, Moon Knight, Black Panther, Ghost Rider, Green Lantern, Beast Boy, Blue Beetle, Nova, Quirks, Hulk, Titan, All Might, plus every dimension-change handler. Armour-only suits stay on.
+
 `MarsTrialsMod.KIDNAPPING` is the master switch (on since 2026-12-08), `projectheroMarsKidnapping` the gamerule. Peaceful turns it off too.
 
 ## Matches (`ArenaRun`)
@@ -38,3 +42,5 @@ nobody went down. Marks per win: 10 + 3 x match. The crowd is drawn from buffers
 ## Commands
 
 `/trials`, `/trials join`. Ops: `/marstrials capture | free | match | start | win | lose | champion | reset | info`.
+
+Match 8 (Sinking): a Cinderguard a second (`CinderguardEntity.MELT` = 20 ticks) in the drawn or real lava dies to `GENERIC_KILL`, credited to its last attacker, so it counts and drops loot.

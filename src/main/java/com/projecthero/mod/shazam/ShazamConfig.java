@@ -17,6 +17,8 @@ public final class ShazamConfig {
 	// ---------------------------------------------------------------- the word
 	/** The gap between two words (transform / turn back). */
 	public static final int WORD_GAP = 4 * S;
+	/** v0.18.2: Resistance I while transformed, refreshed before it runs out (ambient, no particles). */
+	public static final int RESISTANCE_TICKS = 3 * S;
 	/** The transform bolt: 12 to every creature within 3 blocks (never the speaker or a squadmate). */
 	public static final float WORD_BOLT_DAMAGE = 12f;
 	public static final double WORD_BOLT_RADIUS = 3.0;

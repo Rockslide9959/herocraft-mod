@@ -252,7 +252,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.17.3 Shazam: the chapter's control rows {key, ability id} ({@code projecthero.shazam.ability.<id>} and its {@code .desc}). */
-	public static final String[][] SHAZAM_CONTROLS = { { "Chat", "word" }, { "N", "billy_size" }, { "Double Space", "flight" },
+	public static final String[][] SHAZAM_CONTROLS = { { "Chat", "word" }, { "N", "billy_size" }, { "N (transformed)", "hood" }, { "Double Space", "flight" },
 			// v0.17.7 Planet-tier kit (S-H-A-Z-A-M, with hold moves)
 			{ "R", "hercules_combo" }, { "Shift+R", "herculean_uppercut" }, { "Hold R", "haymaker" },
 			{ "G", "zeus_lightning" }, { "Shift+G", "thunderhead_slam" }, { "Hold G", "zeus_wrath" },
@@ -2342,7 +2342,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "outfits", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
@@ -2462,7 +2462,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.shazam.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.shazam.body");
 			blank(lines);
-			for (String section : new String[]{"getting", "word", "size", "traits", "lightning", "family", "landing"}) {
+			for (String section : new String[]{"getting", "word", "size", "hood", "traits", "lightning", "family", "landing"}) {
 				head(lines, "projecthero.guide.shazam." + section);
 				para(lines, "projecthero.guide.shazam." + section + ".body");
 				blank(lines);
@@ -3446,7 +3446,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
-	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
+	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "beds", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
 			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "mars_matches", "kharak", "gladiator_gear", "giant", "icy_moon",
 			"icy_terrain", "crashed_ship", "belt", "pirate_outpost", "hud",
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear

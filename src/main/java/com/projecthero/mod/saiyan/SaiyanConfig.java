@@ -30,6 +30,9 @@ public final class SaiyanConfig {
 	public static final float KI_REGEN = 4f;
 	/** V held: Ki a second in all, natural regen included (100 in 8 s). */
 	public static final float CHARGE_RATE = 12.5f;
+	/** v0.18.2 (user): "when player wears this armour their ki should regen and be charged 30% faster": a full Goku / Vegeta outfit set
+	 *  (top, trousers, boots, mixed is fine) multiplies {@link #KI_REGEN} and {@link #CHARGE_RATE} by this. */
+	public static final float OUTFIT_KI_BONUS = 1.3f;
 	public static final float HUNGER_KI = 2f;
 	public static final float HUNGER_FINISH_KI = 4f;
 	/** While transformed, Battle Hunger pays at most once in this long: every hit paying would outrun any form's drain. */
@@ -41,7 +44,9 @@ public final class SaiyanConfig {
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
 	/** Extra Ki for each unmastered form the wheel skips, on top of the climb's own price. */
-	public static final float SKIP_KI = 20f;
+	public static final float SKIP_KI = 12f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost")
+	/** v0.18.2 (user): entering Ultra Instinct -Sign- / Mastered Ultra Instinct tops the Ki bar up to at least this share of the maximum. */
+	public static final float UI_SIGN_KI_FLOOR = 0.55f, MASTERED_UI_KI_FLOOR = 0.60f;
 	/** Kaioken's burn stops here and never kills. */
 	public static final float BURN_FLOOR = 2f;
 	public static final int BURN_EVERY = 10;
@@ -52,7 +57,8 @@ public final class SaiyanConfig {
 	public static final double SSJ4_ARMOR = 8.0;
 	public static final int SSJ4_HEAL_EVERY = 2 * S;
 	public static final double SSJ4_HEAL_RANGE = 4.0;
-	public static final int SSG_HEAL_EVERY = 3 * S;
+	/** v0.18.2 (user): "Super Saiyan god should heal 1 hp every 1.25 seconds please" (was 3 s). */
+	public static final int SSG_HEAL_EVERY = 25;
 	public static final double SSG_HIDE_RANGE = 16.0;
 	public static final double SSG_ARMOR_IGNORE = 0.40;
 	/** What cooldowns are multiplied by in Blue, and in Blue Kaioken. */

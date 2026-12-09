@@ -331,6 +331,7 @@ public final class Trials {
 		if (t.abduction == null || t.abduction.moved()) {
 			LATE.computeIfAbsent(t.id, k -> new HashMap<>()).put(p.getUUID(), 0);
 			p.closeContainer();
+			TrialsGuard.toBase(p);
 			TrialsNet.send(p, new TrialsNet.Scene(Abduction.Stage.PULSE.ordinal(), 0, t.slot, List.of(p.getUUID()), 0, 1));
 			p.playNotifySound(SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 0.8f, 0.6f);
 		}
@@ -717,6 +718,7 @@ public final class Trials {
 		t.phase(Phase.FIGHT);
 		for (ServerPlayer p : fighters) {
 			refresh(p, t);
+			TrialsGuard.toBase(p); // everybody starts a match as themselves
 			TrialsFit.ready(p, t.members.get(p.getUUID()));
 			Vec3 l = TrialsPlan.local(p.position());
 			if (Math.abs(l.y - TrialsPlan.FLOOR) > 0.6) {
@@ -797,6 +799,7 @@ public final class Trials {
 		for (ServerPlayer p : t.online(level.getServer())) {
 			SquadKnockdown.clear(p);
 			TrialsFit.strip(p);
+			TrialsGuard.toBase(p); // a Saiyan powers down, a Stand goes away, between every match
 			Abduction.restoreBody(p);
 			place(p, t);
 			if (teamOf(p) == t) {
@@ -934,6 +937,7 @@ public final class Trials {
 			late.remove(p.getUUID());
 		}
 		TrialsFit.strip(p);
+		TrialsGuard.toBase(p);
 		SquadKnockdown.clear(p);
 		TrialsNet.send(p, new TrialsNet.Scene(-1, 0, t.slot, List.of(), 0, 0));
 		TrialsNet.send(p, TrialsNet.Hud.none());

@@ -203,7 +203,8 @@ public final class Saiyan {
 	/** Ki a second V held gives, in place of the natural regen. None until {@code chargeSince}: a Mastered dodge puts that off. */
 	public static float chargeRate(Player player) {
 		SaiyanState s = peek(player);
-		return s == null || !s.charging || now(player) < s.chargeSince ? 0f : SaiyanConfig.CHARGE_RATE;
+		return s == null || !s.charging || now(player) < s.chargeSince ? 0f
+				: SaiyanConfig.CHARGE_RATE * com.projecthero.mod.saiyan.item.SaiyanOutfitItem.kiMultiplier(player); // v0.18.2: a full outfit, +30%
 	}
 
 	/** Ki a second that comes back on its own: Base and Full Power Super Saiyan only, halved while Exhausted. */
@@ -212,7 +213,8 @@ public final class Saiyan {
 		if (!hasPower(player) || charging(player) || f != SaiyanForm.BASE && f != SaiyanForm.SSJ_FULL) {
 			return 0f;
 		}
-		return SaiyanForms.exhaustedTicks(player) > 0 ? SaiyanConfig.KI_REGEN * 0.5f : SaiyanConfig.KI_REGEN;
+		float outfit = com.projecthero.mod.saiyan.item.SaiyanOutfitItem.kiMultiplier(player); // v0.18.2: a full outfit, +30%
+		return (SaiyanForms.exhaustedTicks(player) > 0 ? SaiyanConfig.KI_REGEN * 0.5f : SaiyanConfig.KI_REGEN) * outfit;
 	}
 
 	/** Ki a second the form takes. */

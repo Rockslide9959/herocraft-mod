@@ -176,17 +176,17 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hClimbsKaiokenFromTheStart(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 100, EPS, "straight to III: 60 and 20 for each skipped");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 60, EPS, "straight to III: 36 and 12 for each skipped (v0.18.2: was 60 + 20 each)");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.SSJ) && !SaiyanForms.enter(p, SaiyanForm.SSG), "the rest is locked");
 		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3 }) {
 			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == f, "H: " + f + ", was " + Saiyan.form(p));
 		}
-		near(helper, Saiyan.ki(p), 140, EPS, "10, 20 and 30 Ki");
+		near(helper, Saiyan.ki(p), 164, EPS, "6, 12 and 18 Ki");
 		helper.assertTrue(!SaiyanForms.pressNext(p), "the top of the line");
 		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "back down");
-		near(helper, Saiyan.ki(p), 140, EPS, "for free");
+		near(helper, Saiyan.ki(p), 164, EPS, "for free");
 		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "Shift+H: Base");
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 60, EPS, "mastered: no surcharge");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 36, EPS, "mastered: no surcharge");
 		helper.succeed();
 	}
 
@@ -221,7 +221,7 @@ public class SaiyanGameTests implements FabricGameTest {
 	/** The user's numbers: about 25 s of Mastered Ultra Instinct from 200 Ki, about 45 s from 300, after the normal climb. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void masteredUltraInstinctLastsAsAgreed(GameTestHelper helper) {
-		int[][] want = { { 0, 22, 27 }, { 100, 43, 49 } };
+		int[][] want = { { 0, 31, 36 }, { 100, 53, 58 } }; // v0.18.2: the lower entry prices leave 149 / 249 Ki at 4.5 a second
 		for (int[] w : want) {
 			ServerPlayer p = saiyan(helper);
 			SaiyanForms.unlockAll(p, true);
