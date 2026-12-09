@@ -45,7 +45,7 @@ drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max
 | Super Saiyan 2 | 45% | 50% | 18 | 1.5 | lightning to 3 enemies (40%), 15% crit |
 | Super Saiyan 3 | 60% | 60% | 30 | 2.25 | Dragon Fist |
 | Super Saiyan 4 | 65% | 65% | 30 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
-| God | 70% | 70% | 24 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 3 s, hidden from mobs past 16 blocks |
+| God | 70% | 70% | 24 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
 | Blue | 80% | 80% | 9 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
 | Blue Kaioken | 90% | 80% | 9 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
 | UI -Sign- | 75% | 60% | 9 | 4 | 85% dodge; Ki filled to at least 55% on entry |
@@ -123,7 +123,10 @@ moving, slow idle sway standing), lagging and swinging on turns, loose and strea
 (Spidermonkey's rule; the old waist wrap is gone). Mesh = `client/render/TubeMesh`: a Catmull-Rom curve through the links,
 4 samples per link, 10-sided rings with real normals, rounded tip; radius 1.1 px at the root -> 0.6 px -> a fuller 0.82 px tip,
 plus a soft fixed fur mottle in the vertex colours and a lighter tip tuft (no translucent shell: it read as a grey outline). Colour eases over ~1 s:
-Base brown `#6B4423`, Super Saiyan gold `#FFCF3A`, Ultra Instinct silver `#CDD6E2`, Kaioken red `#C0352C`; transformed tails glow.
+Base brown `#6B4423`, Super Saiyan gold `#FFCF3A`, Ultra Instinct silver `#CDD6E2`, transformed tails glow. Kaioken leaves the tail its form's colour (v0.18.2; only the aura and body glow go red).
+
+Hair height (v0.18.2 play-test, "theyre bigger than the players head"): `SaiyanHairRenderer.squash` brings Super Saiyan, Blue and SSJ2 down to
+about God's 7 px above the scalp and 1.5 px past each side of the head; SSJ3/SSJ4 a little. God and Ultra Instinct untouched.
 Footage: `docs/screenshots/v0173/saiyan_tail_v2/`.
 
 ## Hair (v0.17.3: stashed; v0.18.2 has new hair, see "looks" below)

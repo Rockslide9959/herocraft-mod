@@ -154,11 +154,32 @@ public final class SaiyanHairRenderer {
 		}
 	}
 
+	/**
+	 * v0.18.2 (user): "the ss1 ss2 ssb and those hairs spike up way too much ... theyre bigger than the players head and they go out to the
+	 * side too much" (God and Ultra Instinct are fine). Squashes what sits above the scalp and out past the sides of the head when a model
+	 * loads: {height above the scalp, overhang past each side}, as fractions. Super Saiyan / Blue (11 px tall, 6 px out) and Super Saiyan 2
+	 * (14 px, 4.5 px) come down to about God's 7 px above the scalp and 1.5 px past each side; 3 and 4 a little (their long hair is the
+	 * hanging part, untouched). Per axis, so every cube stays a cube and neighbours stay joined.
+	 */
+	private static float[] squash(String model) {
+		return switch (model) {
+			case "ssj", "ssb" -> new float[] { 7f / 11f, 1.5f / 6f };
+			case "ssj2" -> new float[] { 7.5f / 14f, 1.5f / 4.5f };
+			case "ssj3" -> new float[] { 7f / 9f, 2f / 6f };
+			case "ssj4" -> new float[] { 7f / 9f, 2f / 7f };
+			default -> null;
+		};
+	}
+
+	/** The head's top and half its width, model units. */
+	private static final float SCALP = -0.5f, SIDE = 0.25f;
+
 	private static Mesh mesh(SaiyanLook look) {
 		return MESHES.computeIfAbsent(look, l -> {
 			try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(
 					SaiyanHairRenderer.class.getResourceAsStream("/assets/projecthero/saiyan_hair/" + model(l) + ".bin")))) {
 				int n = in.readInt();
+				float[] squash = squash(model(l));
 				Mesh m = new Mesh(new float[n * 12], new int[n], new byte[n], new byte[n]);
 				for (int i = 0; i < n; i++) {
 					for (int k = 0; k < 12; k++) {
@@ -168,6 +189,17 @@ public final class SaiyanHairRenderer {
 					m.rgb[i] = in.readInt();
 					m.part[i] = in.readByte();
 					int o = i * 12;
+					if (squash != null && m.part[i] == 0) {
+						for (int c = o; c < o + 12; c += 3) {
+							float x = m.xyz[c], y = m.xyz[c + 1];
+							if (y < SCALP) {
+								m.xyz[c + 1] = SCALP + (y - SCALP) * squash[0];
+							}
+							if (Math.abs(x) > SIDE) {
+								m.xyz[c] = Math.signum(x) * (SIDE + (Math.abs(x) - SIDE) * squash[1]);
+							}
+						}
+					}
 					if (m.part[i] == 1 && m.xyz[o + 2] + m.xyz[o + 8] < 0f) {
 						m.part[i] = 2;
 					}
