@@ -97,6 +97,43 @@ public class UniquePowersV0161GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.2 (user): two Saiyans may hold the power at once under the rule (the Potara earrings need two); every other power stays at one. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+	public void ruleOnAllowsTwoSaiyansButNoThird(GameTestHelper helper) {
+		MinecraftServer server = begin(helper, true);
+		try {
+			ServerPlayer a = player(helper);
+			ServerPlayer b = player(helper);
+			ServerPlayer c = player(helper);
+			helper.assertTrue(UniquePowers.maxHolders("saiyan") == 2 && UniquePowers.maxHolders("hulk") == 1, "Saiyan 2, the rest 1");
+			helper.assertTrue(PowerGrants.grantHero(a, "saiyan").ok(), "first Saiyan");
+			helper.assertTrue(UniquePowers.blockingHolder(b, "saiyan") == null, "one Saiyan doesn't block a second");
+			helper.assertTrue(PowerGrants.grantHero(b, "saiyan").ok(), "second Saiyan");
+			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.hasPower(a) && com.projecthero.mod.saiyan.Saiyan.hasPower(b), "both hold it");
+			PowerGrants.Result r = PowerGrants.grantHero(c, "saiyan");
+			helper.assertFalse(r.ok(), "a third Saiyan is refused");
+			helper.assertFalse(com.projecthero.mod.saiyan.Saiyan.hasPower(c), "and gets nothing");
+			helper.assertTrue(r.message().getContents() instanceof TranslatableContents t
+					&& "message.projecthero.unique_powers.taken".equals(t.getKey()) && t.getArgs().length == 2
+					&& String.valueOf(t.getArgs()[1]).contains(a.getGameProfile().getName())
+					&& String.valueOf(t.getArgs()[1]).contains(b.getGameProfile().getName())
+					&& String.valueOf(t.getArgs()[1]).endsWith("(2/2)"), "the refusal names both holders and says 2/2");
+			helper.assertFalse(com.projecthero.mod.saiyan.Saiyan.grant(c), "Saiyan Blood's grant is refused too");
+			helper.assertTrue(UniquePowers.blockingHolder(a, "saiyan") == null, "a holder is never blocked by themself");
+
+			// one-holder powers are unchanged: a second player is still refused
+			helper.assertTrue(PowerGrants.grantHero(c, "hulk").ok(), "first Hulk");
+			helper.assertFalse(PowerGrants.grantHero(b, "hulk").ok(), "a second Hulk is still refused");
+
+			// a Saiyan losing the power frees one slot
+			PowerGrants.revokeHeroTier(a, "saiyan");
+			helper.assertTrue(UniquePowers.blockingHolder(c, "saiyan") == null, "revoking one frees a slot");
+		} finally {
+			end(server);
+		}
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
 	public void slotFreesAfterRevokeAndRelease(GameTestHelper helper) {
 		MinecraftServer server = begin(helper, true);
