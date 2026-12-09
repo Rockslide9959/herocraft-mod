@@ -258,3 +258,13 @@ Afterwards you split and both get a cooldown."
   `PotaraClient.skin` via `PotaraSkinMixin`: the controller's face, and everything else an even per-pixel blend, with the partner's skin read through
   the tab list. The HUD shows a Fusion Meter under the Ki bar, and the Power % includes the bonus.
 - Gametests: `PotaraGameTests`. Films: the `potara` and `fp_potara` scenes (a real stand-in partner on an embedded channel).
+
+## Signature moves on Shift+Z (v0.18.2)
+
+User-approved table: `docs/SAIYAN_MOVESET_PROPOSAL.md`. Every form but Base swaps the Solar Flare on Shift+Z for its own move
+(`SaiyanAbilityManager.idsOf(form, slot)` -> `SaiyanKitSignature.idFor`): Kaioken Attack, Meteor Smash (SSJ, Full Power), Lightning Strike
+(SSJ2), Dragon Fist (SSJ3, which no longer ends the Rush), 10x Kamehameha (SSJ4, whose Shift+G is the normal Kamehameha again), God Ki Pulse,
+Final Flash (Blue), Blue Kaioken Rush, and Auto-Counter / Auto-Counter (Mastered). Each move has its own id and cooldown, and costs no Ki.
+The two beams run through `SaiyanKitKi.tickBeam` with their own width, range, colour and damage, so they call `BeamClash.report` every live
+tick and the shared beam renderer hides them in a clash. The Auto-Counter stance is checked in `SaiyanDamage.allowDamage` before the UI auto-dodge.
+Gametests: `SaiyanSignatureGameTests`.

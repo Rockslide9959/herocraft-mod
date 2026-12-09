@@ -333,12 +333,49 @@ final class SaiyanKitKi {
 
 	/** Half-width at charge {@code c}: Super Saiyan 4's and Blue's are wider. */
 	static double beamWidth(SaiyanForm f, float c) {
-		return (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c)
-				* (f == SaiyanForm.SSJ4 ? SaiyanKitConfig.BEAM_SSJ4_WIDTH : f == SaiyanForm.SSB ? SaiyanKitConfig.BEAM_SSB_WIDTH : 1.0);
+		return (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c) * (f == SaiyanForm.SSB ? SaiyanKitConfig.BEAM_SSB_WIDTH : 1.0);
 	}
 
 	static double beamRange(SaiyanForm f, float c) {
-		return SaiyanKitConfig.BEAM_RANGE + SaiyanKitConfig.BEAM_RANGE_CHARGE * c + (f == SaiyanForm.SSJ4 ? SaiyanKitConfig.BEAM_SSJ4_RANGE : 0.0);
+		return SaiyanKitConfig.BEAM_RANGE + SaiyanKitConfig.BEAM_RANGE_CHARGE * c;
+	}
+
+	// v0.18.2: the 10x Kamehameha (SSJ4) and the Final Flash (Blue) on Shift+Z run through the same code with their own numbers
+	private static double width(Run r, SaiyanForm f, float c) {
+		return switch (r.id) {
+			case SaiyanKitSignature.TEN_X -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE) * SaiyanKitSignature.TEN_X_WIDTH;
+			case SaiyanKitSignature.FINAL_FLASH -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c) * SaiyanKitSignature.FINAL_FLASH_WIDTH;
+			default -> beamWidth(f, c);
+		};
+	}
+
+	private static double range(Run r, SaiyanForm f, float c) {
+		return switch (r.id) {
+			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_RANGE;
+			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_RANGE + SaiyanKitSignature.FINAL_FLASH_RANGE_CHARGE * c;
+			default -> beamRange(f, c);
+		};
+	}
+
+	private static int colour(Run r, SaiyanForm f) {
+		return switch (r.id) {
+			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_COLOR;
+			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_COLOR;
+			default -> kiColor(f);
+		};
+	}
+
+	private static int fullCharge(String id) {
+		return SaiyanKitSignature.FINAL_FLASH.equals(id) ? SaiyanKitSignature.FINAL_FLASH_CHARGE : SaiyanKitConfig.BEAM_FULL_CHARGE;
+	}
+
+	private static float damageOf(Player p, Run r) {
+		float[] range = switch (r.id) {
+			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_DMG;
+			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_DMG;
+			default -> SaiyanKitConfig.BEAM;
+		};
+		return damage(p, range) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge);
 	}
 
 	/** The beam's total damage on one creature at charge {@code c} (0..1). */
@@ -352,10 +389,20 @@ final class SaiyanKitKi {
 	}
 
 	static void beamStart(ServerPlayer p) {
-		Run r = begin(p, BEAM, true);
+		beamStart(p, BEAM);
+	}
+
+	static void beamStart(ServerPlayer p, String id) {
+		Run r = begin(p, id, true);
 		SaiyanForm f = Saiyan.form(p);
-		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(beamWidth(f, 1f), 0, 0), Vec3.ZERO, SaiyanKitConfig.BEAM_FULL_CHARGE, kiColor(f), 0);
-		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, 1.0f);
+		if (SaiyanKitSignature.TEN_X.equals(id)) {
+			r.stage = fullCharge(id);
+			r.charge = 1f;
+			r.held = false; // no charge: it fires on the next tick
+			return;
+		}
+		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), Vec3.ZERO, fullCharge(id), colour(r, f), 0);
+		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, SaiyanKitSignature.FINAL_FLASH.equals(id) ? 0.85f : 1.0f);
 	}
 
 	static void tickBeam(ServerPlayer p, Run r, long now) {
@@ -363,27 +410,31 @@ final class SaiyanKitKi {
 		SaiyanForm form = Saiyan.form(p);
 		p.resetFallDistance();
 		if (r.fired < 0) {
-			if (r.stage < SaiyanKitConfig.BEAM_FULL_CHARGE) {
+			int full = fullCharge(r.id);
+			if (r.stage < full) {
 				r.stage++;
-				r.charge = r.stage / (float) SaiyanKitConfig.BEAM_FULL_CHARGE;
+				r.charge = r.stage / (float) full;
 			}
 			slow(p, 0.45, 1.0);
-			if (!r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_MAX_HOLD) {
+			boolean instant = SaiyanKitSignature.TEN_X.equals(r.id);
+			if (instant || !r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= full + SaiyanKitConfig.BEAM_MAX_HOLD) {
 				r.fired = now;
 				anim(p, ANIM_KAME_FIRE);
-				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(beamWidth(form, r.charge), beamRange(form, r.charge), 0), Vec3.ZERO, r.charge,
-						kiColor(form), SaiyanKitConfig.BEAM_FIRE_TICKS);
-				sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (form == SaiyanForm.SSJ4 ? 0.9f : 1.05f) - 0.1f * r.charge);
+				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), Vec3.ZERO, r.charge,
+						colour(r, form), SaiyanKitConfig.BEAM_FIRE_TICKS);
+				sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (instant ? 0.85f : SaiyanKitSignature.FINAL_FLASH.equals(r.id) ? 0.95f : 1.05f) - 0.1f * r.charge);
 			}
 			return;
 		}
 		Vec3 from = beamFrom(p);
 		Vec3 look = p.getLookAngle();
-		double range = beamRange(form, r.charge);
+		double range = range(r, form, r.charge);
+		int rgb = colour(r, form);
+		float push = beamPower(p, r.charge) * (BEAM.equals(r.id) ? 1f : 1.25f);
 		slow(p, 0.15, 0.6);
 		if (BeamClash.locked(p)) {
 			r.fired++; // locked in a clash: its clock stops until that is settled
-			BeamClash.report(p, from, look, range, beamPower(p, r.charge), kiColor(form));
+			BeamClash.report(p, from, look, range, push, rgb);
 			return;
 		}
 		long fireAge = now - r.fired;
@@ -391,11 +442,11 @@ final class SaiyanKitKi {
 			beamEnd(p, r);
 			return;
 		}
-		BeamClash.report(p, from, look, range, beamPower(p, r.charge), kiColor(form));
+		BeamClash.report(p, from, look, range, push, rgb);
 		if (BeamClash.inClash(p)) {
 			return;
 		}
-		double width = beamWidth(form, r.charge);
+		double width = width(r, form, r.charge);
 		BlockHitResult wall = bore(p, from, from.add(look.scale(range)), width);
 		// pulses on fire ticks 1, 11 and 21
 		if (fireAge % SaiyanKitConfig.BEAM_PULSE_EVERY != 1) {
@@ -406,7 +457,7 @@ final class SaiyanKitKi {
 		if (wall.getType() != HitResult.Type.MISS) {
 			hit.addAll(around(p, end, width + 1.0)); // a splash where it meets a wall
 		}
-		float pulse = beamDamage(p, r.charge) / SaiyanKitConfig.BEAM_PULSES;
+		float pulse = damageOf(p, r) / SaiyanKitConfig.BEAM_PULSES;
 		for (LivingEntity e : hit) {
 			if (r.pulses.getOrDefault(e.getId(), 0) < SaiyanKitConfig.BEAM_PULSES && strike(p, e, from, pulse, 0.3, 0.0, false)) {
 				r.pulses.merge(e.getId(), 1, Integer::sum);
@@ -454,7 +505,7 @@ final class SaiyanKitKi {
 	static void beamEnd(ServerPlayer p, Run r) {
 		fx(p, SaiyanKitFxPayload.BEAM_END, p.getId(), Vec3.ZERO, Vec3.ZERO, 0f, 0, 0);
 		anim(p, ANIM_NONE);
-		cooldown(p, BEAM);
+		cooldown(p, r.id);
 		end(p, r);
 	}
 

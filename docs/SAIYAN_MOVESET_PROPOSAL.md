@@ -1,15 +1,17 @@
-# Saiyan transformed moveset: proposal (v0.18.2, NOT built yet)
+# Saiyan transformed moveset (v0.18.2): APPROVED and built, on Shift+Z
 
-Waiting on the user's OK before any code. The form drains stay as they are.
+The user approved this ("Build it") with one change of key: **each form's signature move replaces Shift+Z (Solar Flare)** in that
+form, not G. The Ki Blast Volley stays on G in every form, and Base keeps the Solar Flare. SSJ3's Rush is back to the normal 4 hits and
+SSJ4's Shift+G is back to the normal Kamehameha (their Dragon Fist and 10x Kamehameha are now on Shift+Z). Mastered UI: Auto-Counter
+(Mastered) on Shift+Z, and the Silver Dragon Flash stays on C. Built in `saiyan/kit/SaiyanKitSignature`, tested in
+`SaiyanSignatureGameTests`. The form drains stay as they are.
 
 **How damage works:** each move has a fixed range, written "lo to hi". The form's **Power %** puts the hit inside that range
 (damage = lo + (hi − lo) × Power). The Power values are: Base 0, Kaioken 15/25/35, SSJ 30, Full Power 35, SSJ2 45, SSJ3 60, SSJ4 65, God 70,
 Blue 80, Blue Kaioken 90, UI Sign 75, Mastered UI 100, Great Ape 50, Golden Ape 65.
 
-**The rule:** each form swaps **one key, G (the Ki Blast Volley)**, for its own signature move. H, N and X never change. Kamehameha
-(Shift+G), Saiyan Rush (R) and the punch combo (left click) stay. Where a form already had its signature move built into another key
-(the SSJ3 Dragon Fist at the end of Rush, the SSJ4 10x Kamehameha on Shift+G), the move goes to G and the old key goes back to normal,
-so nothing appears twice.
+**The rule:** each form swaps **one key, Shift+Z (the Solar Flare)**, for its own signature move. H, N and X never change. G (Ki
+Blast Volley), Kamehameha (Shift+G), Saiyan Rush (R) and the punch combo (left click) stay.
 
 ## The base kit (every form unless the tables below say otherwise)
 
@@ -31,27 +33,27 @@ so nothing appears twice.
 
 ## Every form, every key
 
-**Bold** marks a change from the base kit. **G (NEW)** is the proposed signature move. Moves without a damage figure are the same
-as in the base kit, scaled by that form's Power.
+**Bold** marks a change from the base kit. X / Shift+X, V / Shift+V and C / Shift+C are the base kit in every form (Mastered UI's C
+is the Silver Dragon Flash). Moves without a damage figure are the base kit's, scaled by that form's Power.
 
-| Form | Click | R | Shift+R | G | Shift+G | X / Shift+X | Z / Shift+Z | V / Shift+V | C / Shift+C | Passives already in |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Base | Combo | Rush | Meteor | Ki Volley | Kamehameha | IT / Afterimage | Spirit Bomb / Flare | Charge / Disc | Kiai / Breaker | Ki regen 4/s |
-| Kaioken I–III | Combo | **Rush, 6 hits, 30% shorter cooldown** (as now) | Meteor | **G (NEW): Kaioken Attack** | Kamehameha | same | same | same | same | 10/20/30% faster |
-| Super Saiyan | Combo | Rush | Meteor | **G (NEW): Meteor Smash** | Kamehameha | same | same | same | same | 50% KB resist, faster blasts |
-| Full Power SSJ | Combo | Rush | Meteor | **G (NEW): Meteor Smash** | Kamehameha | same | same | same | same | + Ki refills in form |
-| SSJ2 | Combo | Rush | Meteor | **G (NEW): Lightning Strike** | Kamehameha | same | same | same | same | melee chain lightning, 15% crit |
-| SSJ3 | Combo | **Rush back to the normal 4 hits** (Dragon Fist moves to G) | Meteor | **G (NEW): Dragon Fist** | Kamehameha | same | same | same | same | – |
-| SSJ4 | Combo | Rush (clawing, as now) | Meteor | **G (NEW): 10x Kamehameha** | **Kamehameha back to normal** (10x moves to G) | same | same | same | same | +8 armour, heals near foes |
-| SS God | Combo | Rush | Meteor | **G (NEW): God Ki Pulse** | Kamehameha | same | same | same | same | ignores 40% armour, heal 1/1.25 s, hidden 16+ blocks |
-| SS Blue | Combo | Rush | Meteor | **G (NEW): Final Flash** | God Kamehameha (as now) | same | same | same | same | blasts pierce, −15% cooldowns |
-| Blue Kaioken | Combo | Rush | Meteor | **G (NEW): Blue Kaioken Rush** | God Kamehameha | same | same | same | same | −40% cooldowns, 30% faster, no healing |
-| UI Sign | Combo | Rush | Meteor | **G (NEW): Auto-Counter** | Kamehameha | same | same | same | same | dodges 85% of melee and projectiles |
-| Mastered UI | Combo | Rush (8 hits, as now) | Meteor | **G (NEW): Auto-Counter (Mastered)** | Kamehameha | same | same | same | **Kiai = Silver Dragon Flash** (as now) | dodges 95%, punches back |
-| Great Ape | Stomp | Stomp (×3 chain) | – | – | Mouth Blast (hold) | Leap / – | – / – | Chest Beat / – | Ground Pound / – | own kit, no change proposed |
-| Golden Great Ape | Stomp | Stomp | – | – | Mouth Blast | Leap / – | – / – | Chest Beat / – | Ground Pound / – | own kit, no change proposed |
+| Form | Click | R | Shift+R | G | Shift+G | Z / Shift+Z | Passives already in |
+|---|---|---|---|---|---|---|---|
+| Base | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / Solar Flare | Ki regen 4/s |
+| Kaioken I–III | Combo | **Rush, 6 hits, 30% shorter cooldown** | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Kaioken Attack** | 10/20/30% faster |
+| Super Saiyan | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Meteor Smash** | 50% KB resist, faster blasts |
+| Full Power SSJ | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Meteor Smash** | + Ki refills in form |
+| SSJ2 | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Lightning Strike** | melee chain lightning, 15% crit |
+| SSJ3 | Combo | **Rush, the normal 4 hits** (no Dragon Fist ending) | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Dragon Fist** | – |
+| SSJ4 | Combo | Rush (clawing) | Meteor | Ki Volley | **Kamehameha, normal** (no longer the 10x) | Spirit Bomb / **10x Kamehameha** | +8 armour, heals near foes |
+| SS God | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **God Ki Pulse** | ignores 40% armour, heal 1/1.25 s, hidden 16+ blocks |
+| SS Blue | Combo | Rush | Meteor | Ki Volley | God Kamehameha | Spirit Bomb / **Final Flash** | blasts pierce, −15% cooldowns |
+| Blue Kaioken | Combo | Rush | Meteor | Ki Volley | God Kamehameha | Spirit Bomb / **Blue Kaioken Rush** | −40% cooldowns, 30% faster, no healing |
+| UI Sign | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Auto-Counter** | dodges 85% of melee and projectiles |
+| Mastered UI | Combo | Rush (8 hits) | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Auto-Counter (Mastered)** | dodges 95%, punches back; Kiai = Silver Dragon Flash |
+| Great Ape | Stomp | Stomp (×3 chain) | – | – | Mouth Blast (hold) | – / – | own kit, unchanged (X Leap, V Chest Beat, C Ground Pound) |
+| Golden Great Ape | Stomp | Stomp | – | – | Mouth Blast | – / – | own kit, unchanged |
 
-## The new signature moves (all on G, replacing the Ki Blast Volley in that form)
+## The signature moves (all on Shift+Z, replacing the Solar Flare in that form)
 
 | Form | Move | What it does | Range | At that form | Cooldown |
 |---|---|---|---|---|---|
@@ -66,15 +68,10 @@ as in the base kit, scaled by that form's Power.
 | UI Sign | **Auto-Counter** | 3 s stance: every hit or projectile aimed at you is dodged and answered with a strike (up to 5) | 16–32 each | 28 | 15 s |
 | Mastered UI | **Auto-Counter (Mastered)** | The same, 4 s and up to 8 counters | 16–32 each | 32 | 15 s |
 
-How they're built, for when the user says yes:
+How they are built:
 
 - The new beams (10x Kamehameha, Final Flash) call `BeamClash.report` every live tick, and their renderers check `BeamClashClient.hides`.
-- The HUD move boxes and the wheel descriptions show the form's G move. Each new move gets a Guidebook line on its form's page and a
+- The HUD move boxes and the wheel descriptions show the form's Shift+Z move. Each new move gets a Guidebook line on its form's page and a
   wrapped tooltip.
 - Ki: none of these cost Ki (moves never do; only forms do).
 
-## Questions for the user
-
-1. Is G (the Ki Blast Volley) the right key to swap? The other option is Shift+C (Earth Breaker).
-2. SSJ3 and SSJ4: should the Dragon Fist and the 10x Kamehameha *move* to G (as proposed), or stay where they are as well?
-3. Mastered UI: Auto-Counter on G as proposed, or the Silver Dragon Flash moved to G with Kiai back to normal?

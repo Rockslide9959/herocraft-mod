@@ -188,7 +188,7 @@ public final class SaiyanHud {
 
 	/** The moves on a key in this form: plain, Shift (null: none). */
 	private static String[] ids(SaiyanForm form, AbilitySlot slot) {
-		return form.ape() ? new String[] { SaiyanAbilityManager.apeMove(slot, false), SaiyanAbilityManager.apeMove(slot, true) } : SaiyanAbilityManager.idsOf(slot);
+		return form.ape() ? new String[] { SaiyanAbilityManager.apeMove(slot, false), SaiyanAbilityManager.apeMove(slot, true) } : SaiyanAbilityManager.idsOf(form, slot);
 	}
 
 	private static void keys(GuiGraphics g, LocalPlayer p, SaiyanState s, SaiyanForm form, boolean shift, int x0, int y0) {
