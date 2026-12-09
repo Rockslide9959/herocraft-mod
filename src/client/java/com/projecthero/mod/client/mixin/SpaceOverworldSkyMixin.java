@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
 /**
  * v0.17.7 space travel (SPACE_DESIGN section 1): the overworld sky darkens with height. Above Y 320 the space layers are drawn over
  * vanilla's sky at their fades ({@link SpaceMath}); above Y 6500 vanilla's sky is skipped and the space sky drawn whole, the same
- * one {@code projecthero:space} draws, so the hand-off at Y 10,000 shows no seam. Clouds stop above Y 2000 (they are far below).
+ * one {@code projecthero:space} draws, so the hand-off at Y 3,000 shows no seam. Clouds stop above Y 1000 (they are far below).
  * At or below Y 320 nothing here runs.
  */
 @Mixin(LevelRenderer.class)
@@ -49,7 +49,7 @@ public abstract class SpaceOverworldSkyMixin {
 	private void projecthero$noCloudsUpHigh(PoseStack poseStack, Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, double camX,
 			double camY, double camZ, CallbackInfo ci) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level != null && mc.level.dimension() == Level.OVERWORLD && camY > 2000) {
+		if (mc.level != null && mc.level.dimension() == Level.OVERWORLD && camY > 1000) {
 			ci.cancel();
 		}
 	}

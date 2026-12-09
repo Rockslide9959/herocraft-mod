@@ -8,6 +8,8 @@
 		"WormNoiseMixin",
 		"WolverineArmourPierceMixin",
 		"SpaceGravityMixin",
+		"SpaceBedMixin",
+		"SpaceAnchorMixin",
 		"SpaceZeroGMixin",
 		"SpaceDayLengthMixin",
 		"SpaceFlightKickMixin",
