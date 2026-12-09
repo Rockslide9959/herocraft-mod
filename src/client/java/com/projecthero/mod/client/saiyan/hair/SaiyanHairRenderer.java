@@ -159,15 +159,16 @@ public final class SaiyanHairRenderer {
 	 * v0.18.2 (user): "the ss1 ss2 ssb and those hairs spike up way too much ... theyre bigger than the players head and they go out to the
 	 * side too much" (God and Ultra Instinct are fine). Squashes what sits above the scalp and out past the sides of the head when a model
 	 * loads: {height above the scalp, overhang past each side}, as fractions. Super Saiyan / Blue (11 px tall, 6 px out) and Super Saiyan 2
-	 * (14 px, 4.5 px) come down to about God's 7 px above the scalp and 1.5 px past each side; 3 and 4 a little (their long hair is the
+	 * (14 px) come down to about God's 7 px above the scalp; 3 and 4 a little. Later (user): "the saiyan hair is at a good height, now make
+	 * it wide again": the overhang factor is back to 1 (full original width) for every model, only the height stays squashed (their long hair is the
 	 * hanging part, untouched). Per axis, so every cube stays a cube and neighbours stay joined.
 	 */
 	private static float[] squash(String model) {
 		return switch (model) {
-			case "ssj", "ssb" -> new float[] { 7f / 11f, 1.5f / 6f };
-			case "ssj2" -> new float[] { 7.5f / 14f, 1.5f / 4.5f };
-			case "ssj3" -> new float[] { 7f / 9f, 2f / 6f };
-			case "ssj4" -> new float[] { 7f / 9f, 2f / 7f };
+			case "ssj", "ssb" -> new float[] { 7f / 11f, 1f };
+			case "ssj2" -> new float[] { 7.5f / 14f, 1f };
+			case "ssj3" -> new float[] { 7f / 9f, 1f };
+			case "ssj4" -> new float[] { 7f / 9f, 1f };
 			default -> null;
 		};
 	}
