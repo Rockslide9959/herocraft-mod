@@ -376,7 +376,7 @@ public class OmnitrixWildmuttGameTests implements FabricGameTest {
 	// ================================================================ v0.17.2 revamp
 
 	/** Ground Slam is the Coiled Leap's landing now: a plain leap lands softly, a coiled one slams (coil and fall scale it). */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100, batch = "wildmutt_leap_slam_alone") // alone: a neighbour's blast took 80 off its dummy (CI 48284149389)
 	public void aCoiledLeapLandsInAGroundSlam(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = wildmutt(helper);

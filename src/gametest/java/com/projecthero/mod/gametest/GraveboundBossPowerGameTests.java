@@ -321,7 +321,7 @@ public class GraveboundBossPowerGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400, batch = "gravebound_pet_hits_alone") // alone: in a full batch the Cryokinesis boss never landed a hit in 3 tries (CI 48284149389); passes on its own
 	public void bossAbilitiesHurtAndMarkAPlayersPet(GameTestHelper helper) {
 		helper.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 		ServerLevel level = helper.getLevel();
