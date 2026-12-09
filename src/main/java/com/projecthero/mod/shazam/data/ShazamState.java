@@ -61,6 +61,8 @@ public final class ShazamState {
 
 	/** v0.18.2: N in the base form -- the champion chose child size as Billy ({@code ShazamSize}). */
 	public boolean child;
+	/** v0.18.2: N while transformed -- the hood is up ({@code ShazamHood}). Down by default. */
+	public boolean hood;
 
 	/** The Wizard won't come back to him until this time. */
 	public long wizardBanUntil;
@@ -93,6 +95,7 @@ public final class ShazamState {
 		n.thunderUntil = thunderUntil;
 		n.boostUntil = boostUntil;
 		n.child = child;
+		n.hood = hood;
 		n.wizardBanUntil = wizardBanUntil;
 		n.innocentKillAt = innocentKillAt;
 		return n;
@@ -146,6 +149,7 @@ public final class ShazamState {
 		t.putLong("thunder_until", thunderUntil);
 		t.putLong("boost_until", boostUntil);
 		t.putBoolean("child", child);
+		t.putBoolean("hood", hood);
 		t.putLong("wizard_ban_until", wizardBanUntil);
 		t.putLong("innocent_kill_at", innocentKillAt);
 		return t;
@@ -180,6 +184,7 @@ public final class ShazamState {
 		s.thunderUntil = t.getLong("thunder_until");
 		s.boostUntil = t.getLong("boost_until");
 		s.child = t.getBoolean("child");
+		s.hood = t.getBoolean("hood");
 		s.wizardBanUntil = t.getLong("wizard_ban_until");
 		s.innocentKillAt = t.getLong("innocent_kill_at");
 		return s;

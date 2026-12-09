@@ -39,6 +39,27 @@ films `touch_films.sh`).
   aside to clear a wall; N refused ("No room to grow here") where he can't stand; the word grows him lying down under a low ceiling and
   is refused (`Spoken.NO_ROOM`) only where a grown body doesn't fit at all. The lost-power case uses the same check, best effort.
 
+## v0.18.2: the hood, no other armour, Resistance I
+
+User (2026-12-09): "Add hood for shazam, make it white with gold accents on the edge, make N toggle the hood / make it so that shazam
+cant wear other armour while transformed please, if hes wearing armour while not transformed and transforms his armour shouldn't get
+deleted and should be there when he detransforms again / give him resistance 1". Shazam moved to `Rebalance.IN_PROGRESS`.
+
+- **The hood** (`ShazamHood`, `ShazamState.hood`, drawn in `ShazamSuitLayer`): N while transformed, champion or family (Billy's N
+  stays his size). Down by default; saved in the synced state, so it is kept through transforms, death and relogs and every player sees
+  it. A box on the head, 8x9x8 inflated 0.75 (outside the hat layer), one pixel past the jaw over the collar, open at the face and
+  underneath; texture `shazam_hood.png` from `scratchpad/shazam/make_shazam_hood.js` (the cape's off-white and gold: gold rim round the
+  face opening and along the bottom edge). HUD: a wrapped grey "N: hood up / down" line under the keys (no key box).
+- **No other armour** (`ShazamArmour`): the word puts the four armour slots (an Elytra too, it is the chest slot) into
+  `ModAttachments.SHAZAM_ARMOUR` (persistent, copied through death, server only, not synced) in the same tick the slots empty, so a
+  logout, server stop or crash keeps it. Every turn-back gives it back exactly (the word, `forceUntransform` -- family time, journey,
+  the Trials kidnapping -- `revoke`, the respawn); `forceUntransform` is safe to call at any time. Dying while transformed puts it back
+  on in `ALLOW_DEATH`, so it drops or is kept like any armour. A taken slot sends the stack to the inventory, a full inventory drops it.
+  The tick gives back anything still stored once he isn't transformed. While transformed, anything in an armour slot (right-click,
+  inventory, dispenser, hotkey) comes off on the next tick into the inventory ("Shazam can't wear armour").
+- **Resistance I** while transformed: ambient, no particles, 3 s refreshed; never replaces a stronger or visible Resistance; only his own
+  invisible one is removed when he turns back.
+
 ## Planet tier
 
 | Range | Planet | Shazam |

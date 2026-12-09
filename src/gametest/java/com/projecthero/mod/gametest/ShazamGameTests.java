@@ -295,6 +295,148 @@ public class ShazamGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ---------------------------------------------------------------- v0.18.2: the hood, the armour rule, Resistance I
+
+	/** An enchanted diamond helmet and chestplate and iron boots on him; returns {helmet, chestplate, boots} as worn. */
+	private static net.minecraft.world.item.ItemStack[] dress(GameTestHelper helper, ServerPlayer p) {
+		var prot = helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+		var helmet = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET);
+		var chest = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+		chest.enchant(prot, 4);
+		chest.setDamageValue(37);
+		var boots = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_BOOTS);
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet.copy());
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, chest.copy());
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, boots.copy());
+		return new net.minecraft.world.item.ItemStack[] { helmet, chest, boots };
+	}
+
+	private static boolean wears(ServerPlayer p, net.minecraft.world.item.ItemStack[] worn) {
+		return net.minecraft.world.item.ItemStack.matches(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD), worn[0])
+				&& net.minecraft.world.item.ItemStack.matches(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), worn[1])
+				&& net.minecraft.world.item.ItemStack.matches(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET), worn[2])
+				&& p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty();
+	}
+
+	private static boolean bare(ServerPlayer p) {
+		for (var slot : com.projecthero.mod.shazam.ShazamArmour.SLOTS) {
+			if (!p.getItemBySlot(slot).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void nPutsTheHoodUpWhileTransformedAndItIsRemembered(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 1.5, 1.5);
+		Shazam.grant(p);
+		helper.assertFalse(com.projecthero.mod.shazam.ShazamHood.ownsN(p), "Billy's N is his size, not the hood");
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED, "transformed");
+		helper.assertFalse(Shazam.state(p).hood, "the hood starts down");
+		helper.assertTrue(com.projecthero.mod.shazam.ShazamHood.ownsN(p) && !com.projecthero.mod.shazam.ShazamSize.ownsN(p), "transformed, N is the hood's");
+		helper.assertTrue(com.projecthero.mod.shazam.ShazamHood.toggle(p) && com.projecthero.mod.shazam.ShazamHood.up(p), "N: hood up");
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TURNED_BACK, "turned back");
+		helper.assertFalse(com.projecthero.mod.shazam.ShazamHood.up(p) || com.projecthero.mod.shazam.ShazamHood.toggle(p), "Billy has no hood");
+		helper.assertTrue(ShazamState.load(Shazam.state(p).save()).hood, "the choice is saved");
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED && com.projecthero.mod.shazam.ShazamHood.up(p), "up again on the next transform");
+		helper.assertTrue(com.projecthero.mod.shazam.ShazamHood.toggle(p) && !com.projecthero.mod.shazam.ShazamHood.up(p), "N: hood down");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void armourIsPutAwayOnTransformingAndComesBackExactly(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 1.5, 1.5);
+		Shazam.grant(p);
+		var worn = dress(helper, p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TRANSFORMED, "transformed");
+		helper.assertTrue(bare(p), "no armour on Shazam");
+		helper.assertTrue(com.projecthero.mod.shazam.ShazamArmour.stored(p).size() == 4, "four slots stored");
+		// the stash survives a save (logout, server stop): it round-trips through the player data codec
+		var ops = helper.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+		var codec = net.minecraft.world.item.ItemStack.OPTIONAL_CODEC.listOf();
+		var back = codec.parse(ops, codec.encodeStart(ops, com.projecthero.mod.shazam.ShazamArmour.stored(p)).getOrThrow()).getOrThrow();
+		helper.assertTrue(net.minecraft.world.item.ItemStack.matches(back.get(1), worn[1]), "the enchanted, worn chestplate is saved whole");
+		gapOver(p);
+		helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TURNED_BACK, "turned back");
+		helper.assertTrue(wears(p, worn), "every piece back in its slot, enchantments and damage too");
+		helper.assertFalse(com.projecthero.mod.shazam.ShazamArmour.hasStored(p), "nothing left stored");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void armourPutOnWhileTransformedGoesToTheInventory(GameTestHelper helper) {
+		ServerPlayer p = shazam(helper, 1.5, 1.5);
+		p.getInventory().clearContent();
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA));
+		helper.succeedWhen(() -> {
+			Shazam.tick(p);
+			helper.assertTrue(bare(p), "taken off again");
+			helper.assertTrue(p.getInventory().countItem(net.minecraft.world.item.Items.IRON_HELMET) == 1
+					&& p.getInventory().countItem(net.minecraft.world.item.Items.ELYTRA) == 1, "both in the inventory, the Elytra too");
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void everyWayOfTurningBackGivesTheArmourBack(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 1.5, 1.5);
+		Shazam.grant(p);
+		// dying: back on before the drops, so it drops (or is kept) like any armour
+		var worn = dress(helper, p);
+		Shazam.speak(p);
+		com.projecthero.mod.shazam.ShazamArmour.onDeath(p);
+		helper.assertTrue(wears(p, worn), "death: back on");
+		// the respawn's turn-back, as a safety net
+		gapOver(p);
+		p.getInventory().clearContent();
+		for (var slot : com.projecthero.mod.shazam.ShazamArmour.SLOTS) {
+			p.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+		}
+		worn = dress(helper, p);
+		Shazam.speak(p);
+		Shazam.onPlayerRespawn(p);
+		helper.assertTrue(!Shazam.transformed(p) && wears(p, worn), "respawn: back on");
+		// forced (the family's time, the Trials kidnapping)
+		gapOver(p);
+		Shazam.speak(p);
+		helper.assertTrue(bare(p), "stored again");
+		Shazam.forceUntransform(p);
+		helper.assertTrue(wears(p, worn), "forced turn-back: back on");
+		Shazam.forceUntransform(p);
+		helper.assertTrue(wears(p, worn), "calling it again changes nothing");
+		// the power taken
+		gapOver(p);
+		Shazam.speak(p);
+		Shazam.revoke(p);
+		helper.assertTrue(wears(p, worn), "power taken: back on");
+		// a slot filled meanwhile: the stored piece goes to the inventory instead
+		Shazam.grant(p);
+		gapOver(p);
+		Shazam.speak(p);
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+		p.getInventory().clearContent();
+		Shazam.forceUntransform(p);
+		helper.assertTrue(p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND_HELMET) == 1, "nothing lost when the slot is taken");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void shazamHasResistanceOne(GameTestHelper helper) {
+		ServerPlayer p = shazam(helper, 1.5, 1.5);
+		helper.succeedWhen(() -> {
+			Shazam.tick(p);
+			MobEffectInstance res = p.getEffect(MobEffects.DAMAGE_RESISTANCE);
+			helper.assertTrue(res != null && res.getAmplifier() == 0, "Resistance I while transformed");
+			gapOver(p);
+			helper.assertTrue(Shazam.speak(p) == Shazam.Spoken.TURNED_BACK, "turned back");
+			helper.assertFalse(p.hasEffect(MobEffects.DAMAGE_RESISTANCE), "gone with the transformation");
+		});
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theGapIsFourSecondsExactly(GameTestHelper helper) {
 		ServerPlayer p = shazam(helper, 1.5, 1.5);

@@ -3,11 +3,14 @@ package com.projecthero.mod.client.shazam;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.shazam.Shazam;
+import com.projecthero.mod.shazam.ShazamHood;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -33,6 +36,12 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	private static final ResourceLocation SUIT_SLIM = tex("shazam_suit_slim");
 	private static final ResourceLocation FAMILY = tex("shazam_suit_family");
 	private static final ResourceLocation FAMILY_SLIM = tex("shazam_suit_family_slim");
+
+	/** v0.18.2: the hood (N while transformed), white with gold trim ({@code scratchpad/shazam/make_shazam_hood.js}). */
+	private static final ResourceLocation HOOD = tex("shazam_hood");
+	/** Just outside the skin's hat layer (0.5), so hair and hats never poke through; one pixel lower than the head, over the collar. */
+	private static final float HOOD_INFLATE = 0.75f;
+	private static ModelPart hood;
 
 	private static PlayerModel<LivingEntity> wide;
 	private static PlayerModel<LivingEntity> slim;
@@ -71,9 +80,25 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		boolean family = Shazam.isFamily(player);
 		ResourceLocation tex = family ? (slimArms ? FAMILY_SLIM : FAMILY) : (slimArms ? SUIT_SLIM : SUIT);
 		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY);
+		if (ShazamHood.up(player)) {
+			ModelPart h = hood();
+			h.copyFrom(getParentModel().head);
+			h.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(HOOD)), light, OverlayTexture.NO_OVERLAY);
+		}
 		// v0.17.7 animation pass: where the posed hands are this frame, for the held lightning (ShazamBoltFx)
 		ShazamHands.record(player, getParentModel(), pose, slimArms, partialTick);
 		// v0.17.4 (user): no glowing eyes and no arcs round his hands any more (v0.17.3 drew them while charged)
+	}
+
+	/** The hood: a box round the head, 8 wide, 9 tall (down past the jaw to the collar), 8 deep; open at the face and underneath. */
+	private static ModelPart hood() {
+		if (hood == null) {
+			MeshDefinition mesh = new MeshDefinition();
+			mesh.getRoot().addOrReplaceChild("hood", CubeListBuilder.create().texOffs(0, 0).addBox(-4f, -8f, -4f, 8f, 9f, 8f,
+					new CubeDeformation(HOOD_INFLATE)), PartPose.ZERO);
+			hood = LayerDefinition.create(mesh, 64, 32).bakeRoot().getChild("hood");
+		}
+		return hood;
 	}
 
 	/**

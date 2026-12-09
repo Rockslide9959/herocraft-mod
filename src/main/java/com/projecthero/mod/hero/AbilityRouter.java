@@ -131,6 +131,13 @@ public final class AbilityRouter {
 				com.projecthero.mod.speedforce.SpeedForceAbilityManager.handle(player, slot, pressed);
 				return;
 			}
+			// v0.18.2 (user): Shazam transformed (champion or family) -- N puts the hood up or down
+			if (slot == AbilitySlot.SLOT_8 && com.projecthero.mod.shazam.ShazamHood.ownsN(player)) {
+				if (pressed) {
+					com.projecthero.mod.shazam.ShazamHood.toggle(player);
+				}
+				return;
+			}
 			// v0.18.2 (user): Shazam's champion in his base form -- N switches between regular and child size
 			if (slot == AbilitySlot.SLOT_8 && com.projecthero.mod.shazam.ShazamSize.ownsN(player)) {
 				if (pressed) {

@@ -20,7 +20,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The Wolverine HUD. v0.17.3: on the vanilla pieces ({@link VanillaHud.Stack}), bottom-right like the newest powers:
  * <pre>
- *   Adamantium: Deployed  RAGE 12s  Next Surge: 120   status tags (v0.18.2: the tier, and why the bar drains)
+ *   RAGE 12s  Next Surge: 120   status tags (v0.18.2: why the bar drains; the claws-deployed tag was taken off at the user's request)
  *   WOLVERINE                                         title
  *   Execution [==========]  READY                     while Z charges the Adamantium Execution
  *   Skin      [=====|----]   45%                      Death Surge skin recovery (the half mark: debuffs gone past it)
@@ -119,8 +119,6 @@ public final class WolverineHud {
 
 		st.title(Component.translatable("hud.projecthero.wolverine.title"), VanillaHud.GOLD);
 		List<VanillaHud.Tag> tags = new ArrayList<>();
-		tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine." + (s.adamantium() ? "claws_" : "bone_")
-				+ (s.clawsOut ? "deployed" : "retracted")).getString(), !s.clawsOut ? 0xFF909090 : s.adamantium() ? 0xFFE8E8E8 : 0xFFF0E2C0));
 		if (s.rageUntil > now) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.wolverine.rage", (int) ((s.rageUntil - now + 19) / 20)).getString(),
 					VanillaHud.RED));

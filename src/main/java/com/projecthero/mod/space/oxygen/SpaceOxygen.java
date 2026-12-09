@@ -33,7 +33,7 @@ import net.minecraft.world.item.ItemStack;
  *   <li>Air thins above Y 1800 on Earth and is gone in space and on every planet ({@link SpaceDimensions#airThinness}).</li>
  *   <li>Life support ({@link SpaceLifeSupport}) never uses air; an Era I suit spends its 60 s reserve first.</li>
  *   <li>A Space Helmet with an Oxygen Tank anywhere in the inventory breathes from the tank (1 tick of air per tick once the air
- *       is properly thin, above about Y 4750).</li>
+ *       is properly thin, above about Y 2,370).</li>
  *   <li>A full Space Suit breathes from every tank carried and its own reserve, at a third of the rate ({@link SpaceSuit}).</li>
  *   <li>Otherwise your own breath drains; at zero you take vacuum damage (1 heart every second) and freeze (frost overlay,
  *       Slowness II).</li>

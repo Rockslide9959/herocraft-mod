@@ -19,8 +19,7 @@ public final class Rebalance {
 			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
 			"projecthero.guide.iron_man",
 			"projecthero.guide.cyborg",
-			"projecthero.guide.thor",
-			"projecthero.guide.shazam");
+			"projecthero.guide.thor");
 
 	/**
 	 * Powers being worked on right now. v0.18.2 (user: "if i make a change to a power it should go to in progress"): a change the
@@ -34,6 +33,7 @@ public final class Rebalance {
 			"projecthero.guide.wolverine",
 			"projecthero.guide.rogue",
 			"projecthero.guide.spin",
+			"projecthero.guide.shazam", // v0.18.2 (user): hood, no armour while transformed, Resistance I
 			"projecthero.guide.adam_warlock",
 			"projecthero.guide.gambit",
 			"projecthero.guide.arthur",
@@ -51,7 +51,8 @@ public final class Rebalance {
 			"projecthero.guide.multimouse",
 			"projecthero.guide.queen_bee",
 			"projecthero.guide.ryuko",
-			"projecthero.guide.undead"); // v0.18.2 (user): "please remove the cap"
+			"projecthero.guide.undead", // v0.18.2 (user): "please remove the cap"
+			"projecthero.guide.titan_shifter"); // v0.18.2 (user): its damage cap removed
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

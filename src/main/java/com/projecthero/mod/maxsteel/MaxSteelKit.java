@@ -767,7 +767,7 @@ public final class MaxSteelKit {
 		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
 		if (t != null) {
 			float dmg = MaxSteelConfig.BACKSTAB_DAMAGE * (cloaked ? MaxSteelConfig.BACKSTAB_CLOAK_MULTIPLIER : 1f);
-			AbilityHelpers.hurt(p, t, Math.min(MaxSteelConfig.MAX_HIT, dmg));
+			AbilityHelpers.hurt(p, t, dmg); // v0.18.2 (user: "I want those gone aswell"): no MAX_HIT cap any more
 			p.serverLevel().sendParticles(ParticleTypes.CRIT, t.getX(), t.getY() + 1, t.getZ(), cloaked ? 20 : 6, 0.3, 0.4, 0.3, 0.2);
 		}
 		AbilityHelpers.sound(p, SoundEvents.PLAYER_ATTACK_CRIT, 0.8f, cloaked ? 0.7f : 1.2f);
@@ -937,8 +937,8 @@ public final class MaxSteelKit {
 		BALL_FLYING_UNTIL.remove(id);
 		BALL_DIR.remove(id);
 		BALL_FRAC.remove(id);
-		float dmg = Math.min(MaxSteelConfig.MAX_HIT, MaxSteelConfig.CANNONBALL_MIN_DAMAGE
-				+ (MaxSteelConfig.CANNONBALL_FULL_DAMAGE - MaxSteelConfig.CANNONBALL_MIN_DAMAGE) * frac);
+		float dmg = MaxSteelConfig.CANNONBALL_MIN_DAMAGE
+				+ (MaxSteelConfig.CANNONBALL_FULL_DAMAGE - MaxSteelConfig.CANNONBALL_MIN_DAMAGE) * frac; // v0.18.2 (user: "I want those gone aswell"): no MAX_HIT cap any more
 		Vec3 c = p.position().add(0, 1, 0);
 		for (LivingEntity e : AbilityHelpers.enemiesAround(p, c, MaxSteelConfig.CANNONBALL_RADIUS)) {
 			AbilityHelpers.hurt(p, e, dmg);
