@@ -30,6 +30,9 @@ public final class SaiyanConfig {
 	public static final float KI_REGEN = 4f;
 	/** V held: Ki a second in all, natural regen included (100 in 8 s). */
 	public static final float CHARGE_RATE = 12.5f;
+	/** v0.18.2 (user): "when player wears this armour their ki should regen and be charged 30% faster": a full Goku / Vegeta outfit set
+	 *  (top, trousers, boots, mixed is fine) multiplies {@link #KI_REGEN} and {@link #CHARGE_RATE} by this. */
+	public static final float OUTFIT_KI_BONUS = 1.3f;
 	public static final float HUNGER_KI = 2f;
 	public static final float HUNGER_FINISH_KI = 4f;
 	/** While transformed, Battle Hunger pays at most once in this long: every hit paying would outrun any form's drain. */

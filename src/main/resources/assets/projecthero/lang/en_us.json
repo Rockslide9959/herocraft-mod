@@ -17832,16 +17832,14 @@
   "projecthero.guide.space.gladiator_gear": "Champion of Ares",
   "projecthero.guide.space.gladiator_gear.body": "Win the Trials and you get the full Crimsonite gladiator armour, one of Kharak's four weapons and the Champion title (/champion hides or shows it). The armour is as tough as Star Alloy. The full set is a sealed space suit; melee hits build Glory, up to +30% melee damage, and when you're nearly dead a Second Wind heals 6 hearts. Win again for another weapon. Repair it all with Crimsonite Ingots.",
   "message.projecthero.saiyan.outfit_locked": "Only a Saiyan can wear this outfit",
-  "item.projecthero.saiyan_outfit.desc": "Saiyan only. Diamond protection; your own skin and hair show.",
-  "item.projecthero.saiyan_outfit.helmet": "Shows nothing: it only adds the protection.",
-  "item.projecthero.goku_outfit_helmet": "Goku's Gi Headpiece",
+  "item.projecthero.saiyan_outfit.desc": "Saiyan only. Diamond protection.",
+  "item.projecthero.saiyan_outfit.ki_bonus": "Full set (top, trousers and boots, either outfit): Ki regenerates and charges %s%% faster.",
   "item.projecthero.goku_outfit_chestplate": "Goku's Gi Top",
   "item.projecthero.goku_outfit_leggings": "Goku's Gi Trousers",
   "item.projecthero.goku_outfit_boots": "Goku's Boots",
-  "item.projecthero.vegeta_outfit_helmet": "Vegeta's Battle Headpiece",
   "item.projecthero.vegeta_outfit_chestplate": "Vegeta's Battle Armour",
   "item.projecthero.vegeta_outfit_leggings": "Vegeta's Battle Suit Legs",
   "item.projecthero.vegeta_outfit_boots": "Vegeta's Battle Boots",
   "projecthero.guide.saiyan.outfits": "Goku and Vegeta outfits",
-  "projecthero.guide.saiyan.outfits.body": "Diamond armour that only a Saiyan can wear. Each piece is its diamond piece, blaze powder and two dyes: orange and blue for Goku's gi, blue and white for Vegeta's battle suit. Only the clothes show, so your own skin and hair stay; the headpiece shows nothing and only protects. Mix them with other armour as you like."
+  "projecthero.guide.saiyan.outfits.body": "Diamond armour that only a Saiyan can wear: a top, trousers and boots for each. Each piece is its diamond piece, blaze powder and two dyes: orange and blue for Goku's gi, blue and white for Vegeta's battle suit. There is no headpiece, so wear any helmet you like. With all three pieces on (Goku's, Vegeta's or a mix) your Ki regenerates and charges 30% faster."
 }

@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanConfig;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -39,11 +40,14 @@ import net.minecraft.world.level.Level;
  * Captain America suit's rule: a right-click equip is refused, any other way into an armour slot is undone on the next tick ({@link #enforce}).
  *
  * <p>The look is a costume skin ({@link #texture}, 64x64 wide / slim) drawn skin-tight over the wearer by the client's {@code QuirkCostume};
- * {@code QuirkSuitArmourMixin} skips the vanilla armour model. The textures have no head, face, hair or bare skin, so the wearer's own show
- * through: the helmet piece draws nothing at all. Borrowed skins (PlanetMinecraft, they ship publicly), cut by
- * {@code scratchpad/v0182/saiyan_outfits/make_outfits.js}:
+ * {@code QuirkSuitArmourMixin} skips the vanilla armour model. Three pieces, no headpiece (play-test: "Remove the helmets from vegeta and
+ * gokus armour"). Skins and icons are painted by {@code scratchpad/v0182/saiyan_outfits/paint_outfits.js} ("change the armour textures to
+ * match how the armours actually look"), with the PlanetMinecraft skins as colour reference:
  * Goku https://www.planetminecraft.com/skin/son-goku-dragon-ball-z-7038265/ and
  * Vegeta https://www.planetminecraft.com/skin/super-saiyan-vegeta-dragon-ball-z/.
+ *
+ * <p>A full set (top, trousers and boots, any mix of the two outfits) makes Ki regenerate and charge {@link SaiyanConfig#OUTFIT_KI_BONUS}x as
+ * fast ({@link #kiMultiplier}, read by {@code Saiyan.kiRegen} and {@code Saiyan.chargeRate}).
  */
 public class SaiyanOutfitItem extends ArmorItem {
 	public enum Outfit {
@@ -53,7 +57,7 @@ public class SaiyanOutfitItem extends ArmorItem {
 	}
 
 	public static final java.util.List<SaiyanOutfitItem> ALL = new java.util.ArrayList<>();
-	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
 	public final Outfit outfit;
 
@@ -69,7 +73,7 @@ public class SaiyanOutfitItem extends ArmorItem {
 					ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id(o.key + "_outfit")),
 					new ArmorMaterial(Map.copyOf(diamond.defense()), diamond.enchantmentValue(), SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.DIAMOND),
 							List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(o.key + "_outfit"))), diamond.toughness(), diamond.knockbackResistance()));
-			for (Type t : new Type[] { Type.HELMET, Type.CHESTPLATE, Type.LEGGINGS, Type.BOOTS }) {
+			for (Type t : new Type[] { Type.CHESTPLATE, Type.LEGGINGS, Type.BOOTS }) {
 				ALL.add(Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id(o.key + "_outfit_" + t.getName()),
 						new SaiyanOutfitItem(o, material, t, new Properties().rarity(Rarity.RARE).durability(t.getDurability(33)))));
 			}
@@ -97,6 +101,21 @@ public class SaiyanOutfitItem extends ArmorItem {
 			}
 		}
 		return false;
+	}
+
+	/** Top, trousers and boots all on (either outfit's, mixed is fine): the Ki bonus. */
+	public static boolean fullSet(LivingEntity e) {
+		for (EquipmentSlot s : SLOTS) {
+			if (wornIn(e, s) == null) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** What Ki regen and charging are multiplied by: {@link SaiyanConfig#OUTFIT_KI_BONUS} with a full set on, otherwise 1. */
+	public static float kiMultiplier(LivingEntity e) {
+		return fullSet(e) ? SaiyanConfig.OUTFIT_KI_BONUS : 1f;
 	}
 
 	public static boolean mayWear(Player p) {
@@ -144,9 +163,8 @@ public class SaiyanOutfitItem extends ArmorItem {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.saiyan_outfit.desc").withStyle(ChatFormatting.GOLD));
-		if (getType() == Type.HELMET) {
-			tooltip.add(Component.translatable("item.projecthero.saiyan_outfit.helmet").withStyle(ChatFormatting.GRAY));
-		}
+		tooltip.add(Component.translatable("item.projecthero.saiyan_outfit.ki_bonus", Math.round((SaiyanConfig.OUTFIT_KI_BONUS - 1f) * 100f))
+				.withStyle(ChatFormatting.AQUA));
 		super.appendHoverText(stack, context, tooltip, flag);
 	}
 }
