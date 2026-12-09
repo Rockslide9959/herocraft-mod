@@ -38,8 +38,8 @@ import net.minecraft.world.phys.Vec3;
  * the links, 10-sided rings with real normals, a rounded tip) that tapers from the lower back to a slightly fuller fluffy tip,
  * with a soft fur mottle in its colours.
  *
- * <p>The colour follows the form, eased over about a second ({@link SaiyanLook#tailColor}): brown in Base, then each form's own, red
- * under Kaioken; a transformed tail glows (light 13+). Drawn from {@code SaiyanLayer} (never in first person), in the model's space,
+ * <p>The colour follows the form, eased over about a second ({@link SaiyanLook#tailColor}): brown in Base, then each form's own (Kaioken leaves it
+ * alone, v0.18.2); a transformed tail glows (light 13+). Drawn from {@code SaiyanLayer} (never in first person), in the model's space,
  * for the wide and slim models alike (their bodies are the same). The per-player state is client-only vectors and floats keyed by
  * UUID (no world or entity is held), pruned each tick and dropped on disconnect.
  */
@@ -76,8 +76,8 @@ public final class SaiyanTailRenderer {
 
 	/** The colour the tail is heading for. */
 	public static int targetColour(Player p) {
-		SaiyanLook red = SaiyanLook.kaioken(SaiyanFx.kaiokenLevel(p));
-		return (red != null ? red : SaiyanFx.look(p)).tailColor;
+		// v0.18.2 (user): "kaioken shouldnt make the players tail red" -- only the aura and the body glow go red; the tail keeps the form's colour
+		return SaiyanFx.look(p).tailColor;
 	}
 
 	public static boolean shows(Player p) {

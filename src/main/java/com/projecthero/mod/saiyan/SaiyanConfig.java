@@ -57,7 +57,8 @@ public final class SaiyanConfig {
 	public static final double SSJ4_ARMOR = 8.0;
 	public static final int SSJ4_HEAL_EVERY = 2 * S;
 	public static final double SSJ4_HEAL_RANGE = 4.0;
-	public static final int SSG_HEAL_EVERY = 3 * S;
+	/** v0.18.2 (user): "Super Saiyan god should heal 1 hp every 1.25 seconds please" (was 3 s). */
+	public static final int SSG_HEAL_EVERY = 25;
 	public static final double SSG_HIDE_RANGE = 16.0;
 	public static final double SSG_ARMOR_IGNORE = 0.40;
 	/** What cooldowns are multiplied by in Blue, and in Blue Kaioken. */
