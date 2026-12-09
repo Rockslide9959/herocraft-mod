@@ -340,6 +340,11 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 			return;
 		}
 		Place to = to();
+		Component locked = pilot instanceof ServerPlayer sp ? lockedFor(sp, to) : null;
+		if (locked != null) {
+			abortWith(locked); // v0.18.2 (user): locked during the countdown -- nothing burnt
+			return;
+		}
 		ServerLevel there = getServer().getLevel(to.dimension());
 		if (there != null && data().taken(there.dimension(), spot, getUUID())) {
 			spot = RocketLanding.find(there, to, r, data()); // another rocket got there first
@@ -368,10 +373,14 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 	}
 
 	private void abort(String why) {
+		abortWith(Component.translatable("projecthero.rocket." + why).withStyle(ChatFormatting.YELLOW));
+	}
+
+	private void abortWith(Component why) {
 		launcher = null;
 		setPhase(Phase.PARKED, 0);
 		sound(SoundEvents.FIRE_EXTINGUISH, 1.5f, 0.6f);
-		tell(Component.translatable("projecthero.rocket." + why).withStyle(ChatFormatting.YELLOW));
+		tell(why);
 	}
 
 	/** Puts anyone who slipped out (a power, a short teleport) back in their seat, and lets go of those who really left. */
@@ -457,10 +466,13 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 		discard();
 		to.getChunk(n.blockPosition());
 		to.addFreshEntity(n);
-		for (ServerPlayer p : riders) {
-			SpaceTravel.seamless(p, to, n.position().add(0, SEAT_Y, 0), Vec3.ZERO, now);
-			p.startRiding(n, true);
-		}
+		// v0.18.2: the locks were checked at launch; the crew goes where the rocket goes
+		com.projecthero.mod.server.DimensionLocks.bypassing(() -> {
+			for (ServerPlayer p : riders) {
+				SpaceTravel.seamless(p, to, n.position().add(0, SEAT_Y, 0), Vec3.ZERO, now);
+				p.startRiding(n, true);
+			}
+		});
 		n.moving = false;
 	}
 
@@ -691,11 +703,40 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 		}
 	}
 
+	/**
+	 * v0.18.2 (user): why this flight can't go, when the place (or space, which it flies through) is locked for the pilot or anyone
+	 * aboard; null when it can. Operators go anywhere.
+	 */
+	private Component lockedFor(ServerPlayer pilot, Place to) {
+		List<ServerPlayer> aboard = new ArrayList<>();
+		aboard.add(pilot);
+		for (Entity e : getPassengers()) {
+			if (e instanceof ServerPlayer sp && sp != pilot) {
+				aboard.add(sp);
+			}
+		}
+		for (ServerPlayer sp : aboard) {
+			for (var dim : List.of(to.dimension(), SpaceDimensions.SPACE)) {
+				if (com.projecthero.mod.server.DimensionLocks.lockedUntil(getServer(), dim) != null && !com.projecthero.mod.server.DimensionLocks.isOp(sp)) {
+					return com.projecthero.mod.server.DimensionLocks.message(getServer(), dim);
+				}
+			}
+		}
+		return null;
+	}
+
 	/** Starts the countdown if everything is in order. */
 	public boolean launch(ServerPlayer p, Place to) {
 		RocketData.Record r = rec();
 		Place here = Place.of(level().dimension());
 		if (r == null || phase() != Phase.PARKED || here == null || stage() < COMPLETE || to == here) {
+			return false;
+		}
+		Component locked = lockedFor(p, to);
+		if (locked != null) {
+			// v0.18.2 (user): a locked dimension -- no countdown, no fuel used
+			p.displayClientMessage(locked.copy().withStyle(ChatFormatting.RED), true);
+			sound(SoundEvents.FIRE_EXTINGUISH, 1.5f, 0.6f);
 			return false;
 		}
 		ServerLevel there = getServer().getLevel(to.dimension());

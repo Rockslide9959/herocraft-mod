@@ -394,7 +394,7 @@ public final class Rockets {
 		long now = p.server.overworld().getGameTime();
 		if (level != null && r.flying()) {
 			if (level.getEntity(id) instanceof RocketEntity e && e.flying()) {
-				SpaceTravel.seamless(p, level, e.position().add(0, RocketEntity.SEAT_Y, 0), Vec3.ZERO, now);
+				com.projecthero.mod.server.DimensionLocks.bypassing(() -> SpaceTravel.seamless(p, level, e.position().add(0, RocketEntity.SEAT_Y, 0), Vec3.ZERO, now)); // v0.18.2: back in your seat
 				if (p.startRiding(e, true)) {
 					e.board(p);
 					return;
