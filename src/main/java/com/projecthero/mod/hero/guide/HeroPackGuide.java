@@ -4082,7 +4082,24 @@ public final class HeroPackGuide {
 			report("Building chapter " + titleKey, e);
 			lines.add(pageError());
 		}
+		if (armourLockedChapter(titleKey)) {
+			// v0.18.2: the transformation armour rule, one line under the page's first line (com.projecthero.mod.armor.TransformArmourLock)
+			lines.add(Math.min(1, lines.size()), Component.translatable("projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));
+		}
 		return new Chapter(Component.translatable(titleKey), lines);
+	}
+
+	/** v0.18.2: the pages of the powers whose transformation takes armour off ({@code TransformArmourLockSources}). */
+	private static boolean armourLockedChapter(String titleKey) {
+		if (com.projecthero.mod.armor.TransformArmourLockSources.GUIDE_PAGES.contains(titleKey)) {
+			return true;
+		}
+		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
+			if (titleKey.equals("projecthero.guide." + k.heroKey)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void para(List<Component> lines, String key) {

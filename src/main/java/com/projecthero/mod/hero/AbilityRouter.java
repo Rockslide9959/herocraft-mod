@@ -578,6 +578,8 @@ public final class AbilityRouter {
 		// Same discipline for Max Steel's suit.
 		com.projecthero.mod.maxsteel.MaxSteel.enforce(player);
 		// v0.16.7: Erased -- the client sync, the status effect, power flight held off (runs last so it wins)
+		// v0.18.2: no armour while a transformation is active (after every power has ticked, so the states are this tick's)
+		com.projecthero.mod.armor.TransformArmourLock.tick(player);
 		PowerSuppression.tickPlayer(player);
 	}
 }

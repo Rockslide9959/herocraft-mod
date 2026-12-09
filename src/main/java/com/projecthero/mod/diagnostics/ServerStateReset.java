@@ -78,6 +78,7 @@ public final class ServerStateReset {
 	 * none of it is persisted state, and everything that owns it re-populates on demand.
 	 */
 	public static void clearAll() {
+		com.projecthero.mod.armor.TransformArmourLock.clearSessionState(); // v0.18.2: who was last told their armour is locked (UUIDs)
 		com.projecthero.mod.server.ServerRules.clearSessionState(); // v0.18.2: border/lock message clocks, lock test clock + op overrides
 		com.projecthero.mod.space.belt.BeltWorm.clearSessionState(); // v0.18.2: Voidmaw death spots (spawn cooldown)
 		com.projecthero.mod.squad.SquadKnockdown.clearSessionState(); // v0.17.5: squad knockdowns (boss bars hold players)

@@ -14,7 +14,6 @@ public final class Rebalance {
 
 	/** Add a chapter key here when the user signs a power off as balanced. */
 	public static final Set<String> BALANCED = Set.of(
-			"projecthero.guide.black_panther",
 			"projecthero.guide.super_soldier",
 			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
 			"projecthero.guide.iron_man",
@@ -52,7 +51,12 @@ public final class Rebalance {
 			"projecthero.guide.queen_bee",
 			"projecthero.guide.ryuko",
 			"projecthero.guide.undead", // v0.18.2 (user): "please remove the cap"
-			"projecthero.guide.titan_shifter"); // v0.18.2 (user): its damage cap removed
+			"projecthero.guide.titan_shifter", // v0.18.2 (user): its damage cap removed
+			// v0.18.2 (user): "make those powers unable to wear armour while transformed" -- the ones that could still wear armour before
+			"projecthero.guide.nova",
+			"projecthero.guide.black_panther",
+			"projecthero.guide.blue_beetle",
+			"projecthero.guide.beast_boy");
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

@@ -162,6 +162,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.loot.LootClient.initialize(); // v0.17.5: rarity line, Locator needle/HUD (before TooltipWrap below)
 		com.projecthero.mod.client.gear.GearClient.initialize(); // v0.17.5: grapple line, gadget entities, Celestial armour glow
 		com.projecthero.mod.client.alarm.AlarmClient.initialize(); // v0.17.7: alarm HUD eye, guard marks, sniper lasers, camera / laser renderers
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.ArmourLockPayload.TYPE, (payload, context) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(payload.locked())); // v0.18.2: armour locked while transformed
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(false));
 		com.projecthero.mod.client.hideout.HideoutClient.initialize(); // v0.17.5: hideout mini-boss renderers, Cortex Shard reveal
 		com.projecthero.mod.client.vaultdungeon.VaultDungeonClient.initialize(); // v0.17.5: The Vault's guards + Warden Kross (taser line)
 		com.projecthero.mod.client.skyfortress.SkyFortressClient.initialize(); // v0.17.7: Sky Fortress crew, Admiral Kestrel, missiles, shield layer
@@ -300,6 +302,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				.opaque(tintIndex == 0 ? 0x797061 : 0xE6CC94), com.projecthero.mod.item.ModItems.HUSK_HORDE_EGG);
 		com.projecthero.mod.client.grave.NecroticBladeClient.initialize(); // v0.14.21: 3D blade glow, flat GUI icon, soul wisps
 		com.projecthero.mod.client.firearm.GunMeshModels.initialize(); // v0.14.5 Punisher sniper drawn from the user's polygon mesh
+		com.projecthero.mod.client.ArmourLockTooltip.initialize(); // v0.18.2: "no armour while transformed" on the items that give a transformation (before TooltipWrap, so it wraps)
 		com.projecthero.mod.client.gui.TooltipWrap.initialize(); // v0.14.7: word-wrap every over-wide item tooltip line
 
 		// GeckoLib armour: give every SuperheroArmorItem (Thor + the five Iron Man marks) a client-only

@@ -339,6 +339,7 @@ public class ProjectHeroMod implements ModInitializer {
 		ModStructureTypes.initialize();
 		ModStructurePieceTypes.initialize();
 		com.projecthero.mod.alarm.AlarmMod.initialize(); // v0.17.7: shared alarm & stealth framework
+		com.projecthero.mod.armor.TransformArmourLock.initialize(); // v0.18.2: no armour while a transformation is active
 		com.projecthero.mod.hideout.HideoutMod.initialize(); // v0.17.5: Tier 3 villain hideouts
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress

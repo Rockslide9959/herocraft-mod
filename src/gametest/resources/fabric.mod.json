@@ -326,6 +326,7 @@
       "com.projecthero.mod.gametest.SaiyanApeGameTests",
       "com.projecthero.mod.gametest.SaiyanUltraInstinctGameTests",
       "com.projecthero.mod.gametest.SaiyanOutfitGameTests",
+      "com.projecthero.mod.gametest.TransformArmourLockGameTests",
       "com.projecthero.mod.gametest.PotaraGameTests",
       "com.projecthero.mod.gametest.SaiyanSignatureGameTests",
       "com.projecthero.mod.gametest.BeamClashGameTests",
