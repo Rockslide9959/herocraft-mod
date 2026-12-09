@@ -252,7 +252,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.17.3 Shazam: the chapter's control rows {key, ability id} ({@code projecthero.shazam.ability.<id>} and its {@code .desc}). */
-	public static final String[][] SHAZAM_CONTROLS = { { "Chat", "word" }, { "N", "billy_size" }, { "Double Space", "flight" },
+	public static final String[][] SHAZAM_CONTROLS = { { "Chat", "word" }, { "N", "billy_size" }, { "N (transformed)", "hood" }, { "Double Space", "flight" },
 			// v0.17.7 Planet-tier kit (S-H-A-Z-A-M, with hold moves)
 			{ "R", "hercules_combo" }, { "Shift+R", "herculean_uppercut" }, { "Hold R", "haymaker" },
 			{ "G", "zeus_lightning" }, { "Shift+G", "thunderhead_slam" }, { "Hold G", "zeus_wrath" },
@@ -2342,7 +2342,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "outfits", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
@@ -2462,7 +2462,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.shazam.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.shazam.body");
 			blank(lines);
-			for (String section : new String[]{"getting", "word", "size", "traits", "lightning", "family", "landing"}) {
+			for (String section : new String[]{"getting", "word", "size", "hood", "traits", "lightning", "family", "landing"}) {
 				head(lines, "projecthero.guide.shazam." + section);
 				para(lines, "projecthero.guide.shazam." + section + ".body");
 				blank(lines);

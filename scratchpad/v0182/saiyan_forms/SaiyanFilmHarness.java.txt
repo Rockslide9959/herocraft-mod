@@ -379,8 +379,6 @@ public final class SaiyanFilmHarness implements ClientModInitializer {
 			follow(8);
 			forward = sprint = true;
 			follow(24);
-			Minecraft.getInstance().execute(() -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
-					new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.BOOST, 0)));
 			Vec3 was = server(p -> p.position());
 			follow(30);
 			log("boosting " + server(p -> Saiyan.boosting(p)) + " moved in 30 ticks " + server(p -> p.position().distanceTo(was)));
@@ -525,6 +523,52 @@ public final class SaiyanFilmHarness implements ClientModInitializer {
 				still("wheel_" + hover);
 			}
 			Minecraft.getInstance().submit(() -> Minecraft.getInstance().setScreen(null)).join();
+		});
+		// Request D: the outfits (front and back, full sets and mixed with other armour) and the Ultra Instinct Ki floors
+		film("outfits", b, new Vec3(0, 1.4, 3.2), new Vec3(0, 1.0, 0), 0, new double[][] {}, () -> {
+			Object[][] sets = {
+					{ "goku_full", "goku", "goku", "goku", "goku" },
+					{ "goku_mixed", "minecraft:iron_helmet", "goku", "minecraft:diamond_leggings", "goku" },
+					{ "vegeta_full", "vegeta", "vegeta", "vegeta", "vegeta" },
+					{ "vegeta_mixed", "minecraft:golden_helmet", "vegeta", "vegeta", "minecraft:chainmail_boots" } };
+			net.minecraft.world.entity.EquipmentSlot[] slots = { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+					net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
+			String[] piece = { "helmet", "chestplate", "leggings", "boots" };
+			for (Object[] set : sets) {
+				on(p -> {
+					for (int i = 0; i < 4; i++) {
+						String id = (String) set[i + 1];
+						var key = id.contains(":") ? net.minecraft.resources.ResourceLocation.parse(id) : com.projecthero.mod.ProjectHeroMod.id(id + "_outfit_" + piece[i]);
+						p.setItemSlot(slots[i], new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(key)));
+					}
+				});
+				ticks(4);
+				camAt = base.add(0.3, 1.4, 3.0);
+				camTo = base.add(0, 1.0, 0);
+				ticks(6);
+				still("outfit_" + set[0] + "_front");
+				camAt = base.add(-0.3, 1.4, -3.0);
+				ticks(6);
+				still("outfit_" + set[0] + "_back");
+			}
+			log("outfit worn after a tick " + server(p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)));
+		});
+		film("fp_ui_floor", b, null, null, 5, new double[][] {}, () -> {
+			on(p -> {
+				p.setHealth(p.getMaxHealth() * 0.25f);
+				Saiyan.setKi(p, 20f);
+			});
+			ticks(6);
+			still("ui_floor_1_base_20ki");
+			on(p -> SaiyanForms.pressNext(p));
+			ticks(8);
+			still("ui_floor_2_sign_55");
+			on(p -> Saiyan.setKi(p, 15f));
+			ticks(4);
+			on(p -> SaiyanForms.pressNext(p));
+			ticks(8);
+			still("ui_floor_3_mastered_60");
+			log("ui floor ki " + server(p -> Saiyan.ki(p) + "/" + Saiyan.kiMax(p) + " " + Saiyan.form(p)));
 		});
 	}
 }

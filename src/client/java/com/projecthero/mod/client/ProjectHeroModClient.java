@@ -1474,9 +1474,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			// v0.18.2 (user): a Saiyan -- N shows or hides the Saiyan hair
 			com.projecthero.mod.client.saiyan.SaiyanClient.pressN();
 		} else if (down && !maxSteelTransformWasDown && client.player != null && client.screen == null && !Screen.hasShiftDown()
-				&& com.projecthero.mod.shazam.ShazamSize.ownsN(client.player)
+				&& (com.projecthero.mod.shazam.ShazamSize.ownsN(client.player) || com.projecthero.mod.shazam.ShazamHood.ownsN(client.player))
 				&& !(com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player) && com.projecthero.mod.symbiote.Symbiote.isActive(client.player))) {
-			// v0.18.2 (user): Shazam's champion in his base form -- N switches between regular and child size
+			// v0.18.2 (user): Shazam's champion in his base form -- N switches between regular and child size; transformed, the hood
 			pressUtility(8);
 		} else if (down && !maxSteelTransformWasDown && client.player != null
 				&& com.projecthero.mod.symbiote.Symbiote.isNormalHost(client.player)) {

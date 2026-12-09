@@ -331,6 +331,7 @@ public final class Trials {
 		if (t.abduction == null || t.abduction.moved()) {
 			LATE.computeIfAbsent(t.id, k -> new HashMap<>()).put(p.getUUID(), 0);
 			p.closeContainer();
+			TrialsGuard.toBase(p);
 			TrialsNet.send(p, new TrialsNet.Scene(Abduction.Stage.PULSE.ordinal(), 0, t.slot, List.of(p.getUUID()), 0, 1));
 			p.playNotifySound(SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 0.8f, 0.6f);
 		}

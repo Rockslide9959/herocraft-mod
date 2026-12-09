@@ -210,6 +210,11 @@ public final class QuirkCostume {
 		if (com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.texture(slim(entity)));
 		}
+		// v0.18.2: the Saiyan outfits (Goku, Vegeta): clothes only, so the helmet draws nothing and the wearer's hair stays
+		com.projecthero.mod.saiyan.item.SaiyanOutfitItem.Outfit outfit = com.projecthero.mod.saiyan.item.SaiyanOutfitItem.wornIn(entity, slot);
+		if (outfit != null) {
+			return tex(com.projecthero.mod.saiyan.item.SaiyanOutfitItem.texture(outfit, slim(entity)));
+		}
 		Quirk q = QuirkSuits.wornIn(entity, slot);
 		return q == null ? null : tex(q, slim(entity));
 	}
@@ -357,7 +362,8 @@ public final class QuirkCostume {
 				&& !com.projecthero.mod.spin.GyroSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.gambit.item.GambitSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.CapBattleSuitItem.anyWorn(entity)
-				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)) {
+				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)
+				&& !com.projecthero.mod.saiyan.item.SaiyanOutfitItem.anyWorn(entity)) {
 			return;
 		}
 		beginUndead(entity);

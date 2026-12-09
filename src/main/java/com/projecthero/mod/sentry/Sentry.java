@@ -537,6 +537,13 @@ public final class Sentry {
 	}
 
 	/** Void Form on / off (a won Let It Out trial, Shift+V / V back, the takeover). */
+	/** v0.18.2 Trials of Ares: out of the controlled Void at once, back to the Sentry (no Void cost, no refusal). */
+	public static void leaveVoid(ServerPlayer player) {
+		if (merged(player)) {
+			setVoidForm(player, false);
+		}
+	}
+
 	static void setVoidForm(ServerPlayer player, boolean on) {
 		SentryState n = state(player).copy();
 		if (n.voidForm == on) {

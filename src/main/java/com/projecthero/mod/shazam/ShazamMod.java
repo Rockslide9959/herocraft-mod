@@ -59,6 +59,13 @@ public final class ShazamMod {
 		});
 		ServerPlayerEvents.JOIN.register(Shazam::onPlayerJoin);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Shazam.onPlayerRespawn(newPlayer));
+		// v0.18.2: dying while transformed puts his stored armour back on first, so it drops (or is kept) like any armour
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+			if (entity instanceof ServerPlayer p && Shazam.peek(p) != null) {
+				ShazamArmour.onDeath(p);
+			}
+			return true;
+		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p && Shazam.peek(p) != null) {
 				Shazam.clearTransient(p);
