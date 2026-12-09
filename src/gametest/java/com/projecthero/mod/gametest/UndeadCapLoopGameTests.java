@@ -3,7 +3,6 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.space.mars.fighters.CrystalCrawlerEntity;
 import com.projecthero.mod.space.mars.fighters.MarsFighters;
 import com.projecthero.mod.undead.Undead;
-import com.projecthero.mod.undead.UndeadConfig;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -18,9 +17,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2 crash fix: Undead's MAX_HIT cap cancels a big hit and re-hits at MAX_HIT. A target whose own hurt() raises the amount
- * (a flipped Crystal Crawler takes x2) used to push that re-hit over the cap again, forever, until the server's stack overflowed.
- * The re-hit is now never capped twice: it lands once, at MAX_HIT times the target's own rule.
+ * v0.18.2: Undead's 30-damage MAX_HIT cap is gone (user: "please remove the cap"). Its cancel-and-re-hit also crashed the server:
+ * a target whose own hurt() raised the amount (a flipped Crystal Crawler takes x2) pushed the re-hit over the cap again, forever,
+ * until the stack overflowed. Now a big Undead hit lands once, at full damage, times the target's own rule.
  */
 public class UndeadCapLoopGameTests implements FabricGameTest {
 	private static ServerPlayer undead(GameTestHelper helper) {
@@ -33,7 +32,7 @@ public class UndeadCapLoopGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void bigHitOnDoublingFighterIsCappedOnce(GameTestHelper helper) {
+	public void bigHitOnDoublingFighterLandsOnce(GameTestHelper helper) {
 		ServerPlayer p = undead(helper);
 		CrystalCrawlerEntity crawler = helper.spawn(MarsFighters.CRAWLER, new BlockPos(4, 2, 4));
 		crawler.setNoAi(true);
@@ -43,25 +42,24 @@ public class UndeadCapLoopGameTests implements FabricGameTest {
 		crawler.flip(); // on its back: every hit counts double
 		helper.assertTrue(crawler.flipped(), "the crawler is on its back");
 		float before = crawler.getHealth();
-		crawler.hurt(p.damageSources().playerAttack(p), 200f); // was a StackOverflowError
+		crawler.hurt(p.damageSources().playerAttack(p), 50f); // was a StackOverflowError
 		float lost = before - crawler.getHealth();
-		float expected = UndeadConfig.MAX_HIT * 2f; // capped first, then the crawler's own x2
-		helper.assertTrue(Math.abs(lost - expected) < 1f, "the hit lands once at MAX_HIT x2 (" + expected + "), lost " + lost);
+		helper.assertTrue(Math.abs(lost - 100f) < 1f, "the 50 hit lands once, doubled to 100: lost " + lost);
 		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void bigHitOnPlainMobStillCapped(GameTestHelper helper) {
+	public void bigHitOnPlainMobLandsUncapped(GameTestHelper helper) {
 		ServerPlayer p = undead(helper);
 		Zombie zo = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
 		zo.setNoAi(true);
 		zo.getAttribute(Attributes.ARMOR).setBaseValue(0);
-		zo.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500);
-		zo.setHealth(500);
+		zo.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+		zo.setHealth(250);
 		float before = zo.getHealth();
-		zo.hurt(p.damageSources().playerAttack(p), 200f);
+		zo.hurt(p.damageSources().playerAttack(p), 80f); // over the old 30 cap, under the boss threshold (300 HP)
 		float lost = before - zo.getHealth();
-		helper.assertTrue(Math.abs(lost - UndeadConfig.MAX_HIT) < 0.5f, "capped at MAX_HIT (" + UndeadConfig.MAX_HIT + "), lost " + lost);
+		helper.assertTrue(Math.abs(lost - 80f) < 0.5f, "no cap: the 80 hit lands in full, lost " + lost);
 		helper.succeed();
 	}
 }

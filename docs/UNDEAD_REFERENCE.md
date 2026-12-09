@@ -11,6 +11,8 @@ Undead moved into the City tier (melee 11-14, abilities 11-15, ultimate 25-30). 
 Victor's multiplier, and `UndeadDamage` re-applies any other hit from an Undead above 30 at 30 (a shoulder-sword punch with
 sharpness and a crit). The Unluck Meteor (Shift+Z) is the ultimate.
 
+**v0.18.2:** the cap is gone (user: "please remove the cap"). `MAX_HIT` and the `UndeadDamage` re-hit were removed; hits land at full damage, Victor x1.35 included. Only the boss cap (8% of a boss's max health per hit) remains. The re-hit had also crashed servers: a target whose own `hurt()` raised the amount (a flipped Crystal Crawler, x2) pushed it over 30 again, forever.
+
 | Hit | Before | After |
 |---|---|---|
 | Fist (Bloody Arts) / Victor fist | 4 (+3) / 8 (+7) | 11 (+10) / 14 (+13) |
