@@ -409,6 +409,8 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 					filming = null;
 					server(p -> check("on the surface " + p.position() + " collar off " + TrialsGuard.state(p), p.level().dimension() == SpaceDimensions.MARS && TrialsGuard.state(p) == 0));
 				}
+				case "citywalk" -> cityWalk();
+				case "cinder" -> cinder();
 				case "forms" -> forms();
 				case "run" -> run(false);
 				case "teamrun" -> run(true);
@@ -586,6 +588,111 @@ public final class TrialsFilmHarness implements ClientModInitializer {
 	}
 
 	/** Everybody awkward at once: giants, flyers, riders, an open menu; and a second group taken at the same moment. */
+	private static boolean ssb(ServerPlayer p) {
+		return com.projecthero.mod.saiyan.Saiyan.form(p) == com.projecthero.mod.saiyan.SaiyanForm.SSB;
+	}
+
+	private static void powerUp(ServerPlayer p) {
+		com.projecthero.mod.saiyan.Saiyan.grant(p);
+		com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSB);
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 2400, 4, true, false, false));
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 2400, 2, true, false, false));
+	}
+
+	/** v0.18.2: a Super Saiyan Blue walks over a city on the surface: drums, warning, taken, wakes in base form. */
+	private static void cityWalk() throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		cmd("marstrials free " + me);
+		sleep(60);
+		cmd("gamerule projectheroMarsKidnapping true");
+		int[] c = new int[2];
+		server(p -> {
+			ServerLevel mars = p.server.getLevel(SpaceDimensions.MARS);
+			var t = com.projecthero.mod.space.mars.city.MarsCities.terrain(mars);
+			int[] cc = com.projecthero.mod.space.mars.city.MarsCities.centre(t, 0, 0);
+			c[0] = cc[0];
+			c[1] = cc[1];
+			int x = cc[0] + 262, z = cc[1];
+			p.setGameMode(GameType.SURVIVAL);
+			p.teleportTo(mars, x + 0.5, t.surfaceHeight(x, z) + 1, z + 0.5, 90, 15);
+			powerUp(p);
+			say("city at " + cc[0] + " " + cc[1] + ", start ground " + t.surfaceHeight(x, z));
+		});
+		sleep(100);
+		server(p -> check("Super Saiyan Blue before", ssb(p)));
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		film("citywalk");
+		double[] x = { c[0] + 262 };
+		for (int i = 0; i < 1200 && team() == null; i++) {
+			x[0] -= 0.45;
+			server(p -> {
+				var t = com.projecthero.mod.space.mars.city.MarsCities.terrain(p.serverLevel());
+				int bx = (int) Math.floor(x[0]);
+				p.teleportTo(p.serverLevel(), x[0], t.surfaceHeight(bx, c[1]) + 1, c[1] + 0.5, 90, 15);
+				p.connection.resetPosition();
+			});
+			if (i % 40 == 0) {
+				say("walk at " + (int) (x[0] - c[0]) + " from the middle");
+			}
+			sleep(1);
+		}
+		say("taken at " + (int) (x[0] - c[0]) + " blocks from the middle (zone " + com.projecthero.mod.space.mars.trials.MarsTrialsMod.CITY_R + ")");
+		until("awake", 70, () -> team() != null && team().phase == TrialTeam.Phase.PRISON && team().abduction == null);
+		sleep(40);
+		filming = null;
+		server(p -> check("wakes in base form: " + com.projecthero.mod.saiyan.Saiyan.form(p), com.projecthero.mod.saiyan.Saiyan.form(p) == com.projecthero.mod.saiyan.SaiyanForm.BASE));
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		cmd("gamerule projectheroMarsKidnapping false");
+	}
+
+	/** v0.18.2: match 8, a Cinderguard knocked into the lava burns up; then a win, and the Saiyan is back in base form in the prison. */
+	private static void cinder() throws Exception {
+		String me = MC.player.getGameProfile().getName();
+		toPrison();
+		cmd("marstrials match " + me + " 8");
+		cmd("marstrials start " + me);
+		until("in the fight", 30, () -> team().phase == TrialTeam.Phase.FIGHT);
+		sleep(10);
+		server(p -> {
+			powerUp(p);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 2400, 0, true, false, false));
+		});
+		until("cinderguards", 30, () -> !me().serverLevel().getEntitiesOfClass(com.projecthero.mod.space.mars.fighters.CinderguardEntity.class, me().getBoundingBox().inflate(48)).isEmpty());
+		sleep(60);
+		var guard = new com.projecthero.mod.space.mars.fighters.CinderguardEntity[1];
+		server(p -> {
+			Vec3 cc = arena().centre().getBottomCenter();
+			p.teleportTo(p.serverLevel(), cc.x + 4.5, cc.y + 6.2, cc.z, -90, 40);
+			p.connection.resetPosition();
+			guard[0] = p.serverLevel().getEntitiesOfClass(com.projecthero.mod.space.mars.fighters.CinderguardEntity.class, p.getBoundingBox().inflate(48)).get(0);
+			guard[0].hurt(p.damageSources().playerAttack(p), 1);
+			guard[0].teleportTo(cc.x + 9, cc.y + 0.2, cc.z);
+			guard[0].setDeltaMovement(Vec3.ZERO);
+			check("Super Saiyan Blue in the match", ssb(p));
+		});
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		film("cinder");
+		int[] dead = { -1 };
+		for (int i = 0; i < 80 && dead[0] < 0; i++) {
+			int n = i;
+			server(p -> {
+				if (!guard[0].isAlive()) {
+					dead[0] = n;
+				}
+			});
+			sleep(1);
+		}
+		sleep(30);
+		server(p -> check("the Cinderguard burnt up after " + dead[0] + " ticks, killed by " + (guard[0].getLastDamageSource() == null ? null : guard[0].getLastDamageSource().getEntity()), dead[0] >= 0 && dead[0] < 60));
+		filming = null;
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		cmd("marstrials win " + me);
+		until("back in the prison", 60, () -> team().phase == TrialTeam.Phase.PRISON);
+		sleep(40);
+		server(p -> check("base form between matches: " + com.projecthero.mod.saiyan.Saiyan.form(p), com.projecthero.mod.saiyan.Saiyan.form(p) == com.projecthero.mod.saiyan.SaiyanForm.BASE));
+		shot("cinder_after_prison");
+	}
+
 	private static void forms() throws Exception {
 		String me = MC.player.getGameProfile().getName();
 		cmd("marstrials free " + me);

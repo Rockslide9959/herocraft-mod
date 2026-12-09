@@ -237,6 +237,13 @@ Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy arm
 
 All rules skip Peaceful, `doMobSpawning` off, creative and spectator players, block light 8+, and spots closer than 24 blocks. They exist only for the space dimensions, so nothing spawns in the overworld.
 
+**Great sinkholes (v0.18.2, `space/mars/surface/MarsSinks`, numbers there):** one per 420-block grid square (88% of squares, jitter 130),
+on fresh, level (14 blocks of relief at most), ordinary ground: never on old ground, Olympus, dunes, crystal canyons, canyons, mesas, the
+poles, plateaus, or within 400 of a city's middle. A crater 42 across (slope 1:1) round a shaft 30 across; a ramp 9 wide spirals down the
+wall (20 blocks a turn, slab half-steps, a low wall on the inner edge, magma lamps every 6 blocks) to a domed cavern 48 across at Y -55.
+Below Y -40 it is a deep cavern: the Trials of Ares take you (drums from -28). Bone and brick posts with bright crystal stand on the rim.
+Carved per column in `MarsGround.decorate`; sites are cached per grid square.
+
 **Raider patrols (v0.18.2, `space/mob/RaiderPatrols`, all numbers there):** the Raiders' only natural spawn. 3-5 Raiders appear 72-112
 blocks (measured flat) from every player, at least 75 degrees off where anyone looks or speeds, never within 100 blocks of a rocket
 or of a landing in the last 5 minutes, with no target. One every 3-5 minutes (the first 2 minutes after arriving), at most 2 within
