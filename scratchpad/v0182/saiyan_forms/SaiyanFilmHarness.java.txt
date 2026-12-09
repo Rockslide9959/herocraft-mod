@@ -412,9 +412,9 @@ public final class SaiyanFilmHarness implements ClientModInitializer {
 				Saiyan.setKi(p, 20f);
 				Saiyan.setCharging(p, true);
 			});
-			ticks(80);
+			ticks(130);
 			on(p -> Saiyan.setCharging(p, false));
-			ticks(12);
+			ticks(16);
 		};
 		film("charge", b, new Vec3(-2.4, 1.7, 3.2), new Vec3(0, 1, 0), 0, new double[][] {}, charge);
 		film("fp_charge", b, null, null, 5, new double[][] {}, charge);
@@ -523,6 +523,28 @@ public final class SaiyanFilmHarness implements ClientModInitializer {
 				still("wheel_" + hover);
 			}
 			Minecraft.getInstance().submit(() -> Minecraft.getInstance().setScreen(null)).join();
+		});
+		// play-test round: the shorter Super Saiyan hairs (front and side) and Kaioken leaving the tail alone (from behind)
+		film("hair_tail", b, new Vec3(0, 1.6, 2.6), new Vec3(0, 1.5, 0), 0, new double[][] {}, () -> {
+			SaiyanForm[] forms = { SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSB, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSG, SaiyanForm.MASTERED_UI };
+			for (SaiyanForm f : forms) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(30);
+				camAt = base.add(0, 1.6, 2.6);
+				ticks(4);
+				still("hair_" + f.name().toLowerCase() + "_front");
+				camAt = base.add(2.6, 1.6, 0.2);
+				ticks(4);
+				still("hair_" + f.name().toLowerCase() + "_side");
+			}
+			for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.BASE, SaiyanForm.KAIOKEN_3, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(40);
+				camAt = base.add(1.2, 1.4, -2.8);
+				camTo = base.add(0, 0.8, 0);
+				ticks(4);
+				still("tail_" + f.name().toLowerCase());
+			}
 		});
 		// Request D: the outfits (front and back, full sets and mixed with other armour) and the Ultra Instinct Ki floors
 		film("outfits", b, new Vec3(0, 1.4, 3.2), new Vec3(0, 1.0, 0), 0, new double[][] {}, () -> {
