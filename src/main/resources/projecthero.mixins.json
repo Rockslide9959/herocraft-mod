@@ -155,7 +155,6 @@
 		"TuskBodyBoxMixin",
 		"TuskBodyMeleeMixin",
 		"TuskSaddleMixin",
-		"TuskWalkMixin",
 		"UndeadCrawlPoseMixin",
 		"UndeadFlightKickMixin",
 		"UndeadShoulderSwordMixin",

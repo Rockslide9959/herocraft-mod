@@ -49,7 +49,7 @@ import net.minecraft.world.phys.Vec3;
  * still jump 1 block gaps and he can run but hes still not very fast, hes also basically 1 block tall since hes crawling, make him fast
  * on the horse aswell") -- the crawl pose ({@code TuskCrawlPoseMixin}), a slow crawl and a slow run (attribute modifiers here), no
  * jump (X Leap is his only one, in every Act), and +50% speed for the horse he rides. At Act 4 he gets up ("Yes, walk at Act 4"): normal height
- * and walking speed, but no sprinting or jumping ({@code TuskWalkMixin}).
+ * and walking speed, jumping, and (v0.18.2, user: "make tusk act 4 able to sprint") sprinting -- the old {@code TuskWalkMixin} is gone.
  */
 public final class Tusk {
 	// ---------------------------------------------------------------- Acts
@@ -705,6 +705,21 @@ public final class Tusk {
 	// ---------------------------------------------------------------- V: Slow Dancer, Shift+V: Herbal Tea
 
 	/** V: whistle for Slow Dancer -- your horse comes to you (a new one if it's gone). */
+	public static final String SLOW_DANCER_TAG = "projecthero_slow_dancer";
+
+	/** Johnny's whistled horse (the tag, or the name it has had since v0.18.2 for older ones). */
+	public static boolean isSlowDancer(Entity e) {
+		if (!(e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse)) {
+			return false;
+		}
+		if (e.getTags().contains(SLOW_DANCER_TAG)) {
+			return true;
+		}
+		Component name = e.getCustomName();
+		return name != null && name.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+				&& t.getKey().equals("entity.projecthero.slow_dancer");
+	}
+
 	public static void slowDancer(ServerPlayer p) {
 		if (p.getVehicle() instanceof AbstractHorse || cooling(p, StandMove.SLOW_DANCER)) {
 			return;
@@ -740,6 +755,7 @@ public final class Tusk {
 			h.setHealth(h.getMaxHealth());
 			h.setPersistenceRequired();
 			h.setCustomName(Component.translatable("entity.projecthero.slow_dancer"));
+			h.addTag(SLOW_DANCER_TAG);
 			h.moveTo(spot.x, spot.y, spot.z, p.getYRot(), 0f);
 			level.addFreshEntity(h);
 			horse = h;
