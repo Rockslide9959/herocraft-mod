@@ -1069,6 +1069,14 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.shazam.data.ShazamState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/**
+	 * v0.18.2: the armour Shazam took off when he transformed (head, chest, legs, feet), given back when he turns back
+	 * ({@code shazam.ShazamArmour}). Server only, persistent and copied through death, so nothing is lost.
+	 */
+	public static final AttachmentType<java.util.List<net.minecraft.world.item.ItemStack>> SHAZAM_ARMOUR = AttachmentRegistry.create(
+			ProjectHeroMod.id("shazam_armour"),
+			builder -> builder.persistent(net.minecraft.world.item.ItemStack.OPTIONAL_CODEC.listOf()).copyOnDeath());
+
 	/** v0.17.3: the Spin -- what the Spin is doing to a creature (spun, locked, aged, healing). Not saved; synced to all. */
 	public static final AttachmentType<com.projecthero.mod.spin.data.SpinMark> SPIN_MARK =
 			AttachmentRegistry.create(ProjectHeroMod.id("spin_mark"),
