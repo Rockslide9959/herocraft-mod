@@ -18,8 +18,10 @@ Package `space/mars/city`, client `client/space/mars/city`. Players read about t
   about 97% of cities have a way in from the surface.
 
 ## Zones
-- Forbidden: the cavern and 3 blocks of its rock, the gate passage behind the Seal, the Underway and its vaults. Nothing above Y -36.
-- Warning: the wells and the halls.
+- Forbidden: the cavern and 3 blocks of its rock, the gate passage behind the Seal, the Underway and its vaults, and (v0.18.2) every well
+  below Y -40 (`CityWays.TAKEN_BELOW`). Nothing above Y -36.
+- Warning: the wells above that, and the halls.
+- v0.18.2: the grand way's tomb door (and, under a plateau, its gate in the plateau's side) stands open, with no seal.
 - While the kidnapping is off (`MarsTrialsMod.kidnapping`: switch, gamerule, Peaceful), guards throw strangers out after 12 s instead. `CityLife.throwOutStrangers = false` turns that off.
 
 ## People
