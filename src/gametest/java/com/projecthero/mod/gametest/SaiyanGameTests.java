@@ -155,7 +155,7 @@ public class SaiyanGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void noKiLeavesBaseAndExhausted(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.MASTERED_UI);
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSB); // v0.18.2: not Ultra Instinct, whose run-dry lockout SaiyanUltraInstinctGameTests covers
 		Saiyan.setKi(p, 0.01f);
 		helper.runAfterDelay(2, () -> {
 			Saiyan.tick(p);

@@ -69,7 +69,7 @@ public final class SaiyanMod {
 		}
 		if (payload.action() == SaiyanActionPayload.Action.POWER_DOWN) { // allowed even while Erased
 			if (!SaiyanMoon.resist(p)) {
-				SaiyanForms.powerDown(p);
+				SaiyanForms.powerDownByHand(p);
 			}
 			return;
 		}

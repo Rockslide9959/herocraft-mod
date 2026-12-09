@@ -43,7 +43,7 @@ public final class SaiyanUltraInstinct {
 	public static final int UNLOCK_HITS = 5;
 
 	public static final float DODGE_SIGN = 0.85f;
-	public static final float DODGE_MASTERED = 0.95f;
+	public static final float DODGE_MASTERED = 1.0f; // v0.18.2 (user): "Make Mui 100% dodge chance please" (was 95%)
 	/** Ki a dodge costs in Mastered. */
 	public static final float DODGE_KI = 3f;
 	/** And how long it stops a Ki charge for. */

@@ -40,7 +40,8 @@ public final class SaiyanForms {
 	public static final String SSJ = "ssj", FULL = "full", SSJ2 = "ssj2", SSJ3 = "ssj3", SSJ4 = "ssj4", SSG = "ssg", SSB = "ssb", K3 = "k3",
 			UI = SaiyanState.UI, MUI = "mui";
 	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
-	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh";
+	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh",
+			LOCKOUT = "uilock"; // v0.18.2: no transforming until this game time (Ultra Instinct ran out of Ki)
 	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI };
 	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE };
 
@@ -145,6 +146,21 @@ public final class SaiyanForms {
 		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, Math.min(SaiyanConfig.EXHAUSTED, s.get(EXHAUSTED) - p.level().getGameTime()));
 	}
 
+	/** v0.18.2: ticks left of the no-transforming lockout after Ultra Instinct ran out of Ki (0: none). Client-safe. */
+	public static int lockoutTicks(Player p) {
+		SaiyanState s = Saiyan.peek(p);
+		return s == null || !s.hasPower ? 0
+				: (int) Math.max(0L, Math.min(SaiyanConfig.MASTERED_UI_LOCKOUT, s.get(LOCKOUT) - p.level().getGameTime()));
+	}
+
+	/**
+	 * v0.18.2 (user): "once you activate a UI you cant detransform, you can only go from ui sign to mui". -Sign- and Mastered end only when Ki
+	 * runs out (or on death, or a forced reset such as the Trials); by hand the one way out is -Sign- up to Mastered.
+	 */
+	public static boolean uiLocked(Player p) {
+		return Saiyan.form(p).ultra();
+	}
+
 	/** Why this player can't enter {@code to} now (null = allowed). Client-safe. */
 	public static Component refusal(Player p, SaiyanForm to) {
 		SaiyanForm from = Saiyan.form(p);
@@ -156,6 +172,13 @@ public final class SaiyanForms {
 		}
 		if (!unlocked(p, to)) {
 			return Component.translatable("message.projecthero.saiyan.locked." + to.key);
+		}
+		if (from.ultra() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.MASTERED_UI)) {
+			return Component.translatable("message.projecthero.saiyan.ui_locked");
+		}
+		int lockout = lockoutTicks(p);
+		if (lockout > 0) {
+			return Component.translatable("message.projecthero.saiyan.lockout", (lockout + 19) / 20);
 		}
 		int exhausted = exhaustedTicks(p);
 		if (exhausted > 0) {
@@ -225,7 +248,7 @@ public final class SaiyanForms {
 	/** A pick on the wheel. It also sets the line H starts from Base. */
 	public static boolean pick(ServerPlayer p, SaiyanForm to) {
 		if (to == SaiyanForm.BASE) {
-			return powerDown(p);
+			return powerDownByHand(p);
 		}
 		if (!enter(p, to)) {
 			return false;
@@ -310,7 +333,16 @@ public final class SaiyanForms {
 		p.level().playSound(null, p.getX(), p.getY() + 1.0, p.getZ(), e, SoundSource.PLAYERS, vol, pitch);
 	}
 
-	/** Shift+H: back to Base, free. A Great Ape can't until its time is up; a Golden one can. */
+	/** Shift+H or the wheel's Base: {@link #powerDown}, except Ultra Instinct can't be left by hand (v0.18.2). */
+	public static boolean powerDownByHand(ServerPlayer p) {
+		if (uiLocked(p)) {
+			Saiyan.say(p, "message.projecthero.saiyan.ui_locked", ChatFormatting.GRAY);
+			return false;
+		}
+		return powerDown(p);
+	}
+
+	/** Back to Base, free (also the forced resets: the moon, the Trials). A Great Ape can't until its time is up; a Golden one can. */
 	public static boolean powerDown(ServerPlayer p) {
 		SaiyanForm f = Saiyan.form(p);
 		if (f == SaiyanForm.BASE) {
@@ -332,9 +364,14 @@ public final class SaiyanForms {
 
 	/** Out of Ki while transformed. */
 	static void exhaust(ServerPlayer p) {
+		SaiyanForm was = Saiyan.form(p);
 		set(p, SaiyanForm.BASE);
 		SaiyanState n = Saiyan.state(p).copy();
 		n.progress.put(EXHAUSTED, p.level().getGameTime() + SaiyanConfig.EXHAUSTED);
+		int lockout = was == SaiyanForm.MASTERED_UI ? SaiyanConfig.MASTERED_UI_LOCKOUT : was == SaiyanForm.UI_SIGN ? SaiyanConfig.UI_SIGN_LOCKOUT : 0;
+		if (lockout > 0) {
+			n.progress.put(LOCKOUT, p.level().getGameTime() + lockout);
+		}
 		Saiyan.save(p, n);
 		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SaiyanConfig.EXHAUSTED, 0, false, true));
 		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, SaiyanConfig.EXHAUSTED, 0, false, true));

@@ -215,7 +215,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		Zombie z = bigZombie(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
-		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.95f, "95% in Mastered");
+		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 1.0f, "100% in Mastered");
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
 		helper.assertTrue(SaiyanUltraInstinct.dodgeChance(p) == 0.85f, "85% in -Sign-");
 		Saiyan.state(p).progress.remove(SaiyanForms.MUI);
@@ -382,5 +382,65 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			}
 		}
 		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- v0.18.2: Ultra Instinct can't be left by hand, and the lockouts
+
+	/** In -Sign- or Mastered, Shift+H, the wheel and every other form are refused; -Sign- up to Mastered still works; forced resets still work. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraInstinctCantBeLeftByHand(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		p.setHealth(p.getMaxHealth() * 0.25f);
+		Saiyan.setKi(p, 150f);
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign-");
+		helper.assertTrue(!SaiyanForms.powerDownByHand(p) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "Shift+H refused in -Sign-");
+		helper.assertTrue(!SaiyanForms.pick(p, SaiyanForm.BASE) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "the wheel's Base refused");
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
+			helper.assertTrue(!SaiyanForms.enter(p, f) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "-Sign- can't go to " + f);
+		}
+		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.MASTERED_UI && SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI,
+				"-Sign- up to Mastered");
+		helper.assertTrue(!SaiyanForms.powerDownByHand(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI, "Shift+H refused in Mastered");
+		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.UI_SIGN) && !SaiyanForms.pick(p, SaiyanForm.SSB), "Mastered can't step down");
+		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "a forced reset (the Trials, the moon) still works");
+		helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0, "and leaves no lockout");
+		helper.succeed();
+	}
+
+	/** -Sign- running out of Ki: Base, then no form at all (Kaioken included) for 30 s. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void signRunningDryLocksFormsFor30Seconds(GameTestHelper helper) {
+		runsDry(helper, SaiyanForm.UI_SIGN, SaiyanConfig.UI_SIGN_LOCKOUT);
+	}
+
+	/** Mastered running out of Ki: no form for 60 s. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void masteredRunningDryLocksFormsFor60Seconds(GameTestHelper helper) {
+		runsDry(helper, SaiyanForm.MASTERED_UI, SaiyanConfig.MASTERED_UI_LOCKOUT);
+	}
+
+	private static void runsDry(GameTestHelper helper, SaiyanForm form, int lockout) {
+		helper.assertTrue(SaiyanConfig.UI_SIGN_LOCKOUT == 600 && SaiyanConfig.MASTERED_UI_LOCKOUT == 1200, "30 s and 60 s");
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanForms.set(p, form);
+		Saiyan.setKi(p, 0.01f);
+		helper.runAfterDelay(2, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "out of Ki: Base, was " + Saiyan.form(p));
+			int left = SaiyanForms.lockoutTicks(p);
+			helper.assertTrue(left > lockout - 5 && left <= lockout, form + ": " + lockout + " ticks, got " + left);
+			SaiyanForms.clearExhaustion(p); // the 15 s exhaustion is shorter: the lockout alone must refuse
+			Saiyan.setKi(p, 200f);
+			p.setHealth(p.getMaxHealth() * 0.25f);
+			for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.UI_SIGN }) {
+				helper.assertTrue(SaiyanForms.refusal(p, f) != null && !SaiyanForms.enter(p, f), "locked out of " + f);
+			}
+			helper.assertTrue(!SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.BASE, "H refused too");
+			Saiyan.state(p).progress.put(SaiyanForms.LOCKOUT, p.level().getGameTime()); // the time is up
+			helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0 && SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "free again once it runs out");
+			helper.succeed();
+		});
 	}
 }

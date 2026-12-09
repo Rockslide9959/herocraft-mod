@@ -433,47 +433,30 @@ public final class SaiyanKitPose {
 	}
 
 	/**
-	 * Charging Ki (V), for every viewer. v0.18.2 (user: "The charge animation looks weird ... it keeps resetting after a bit so it loops
-	 * like a looping transformation"): ONE wind-up -- the fists gather in front, then pull down and back to the hips -- into a held
-	 * power-up pose (knees bent, chest out, head tipped back a little) that stays put for as long as V is held. The hold only breathes
-	 * and trembles; nothing replays. Letting go eases out of the same pose.
+	 * Charging Ki (V), for every viewer: feet planted wide, knees bent, fists clenched low, straining (the original pose). v0.18.2 (user: "go
+	 * back to the old charge pose just don't make it keep repeating and looping"): the head-back surge plays ONCE as the power-up begins
+	 * ({@link SaiyanKitClient#chargeAge}), then the pose holds with only its strain tremble for as long as V is held. Letting go eases out.
 	 */
 	private static void powerUpStance(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
-		float k = smooth01(SaiyanKitClient.chargeStance(player, partial));
+		float k = SaiyanKitClient.chargeStance(player, partial);
 		if (k <= 0.01f) {
 			spent(player, model, t, partial, left);
 			return;
 		}
-		float age = SaiyanKitClient.chargeAge(player, partial);
-		float[] p = age < 3f ? mix(CHARGE_REST, CHARGE_GATHER, 1f - (1f - age / 3f) * (1f - age / 3f))
-				: age < 9f ? mix(CHARGE_GATHER, CHARGE_HOLD, backOut((age - 3f) / 6f)) : CHARGE_HOLD.clone();
-		float held = smooth01((age - 6f) / 4f);
-		float sh = 0.014f * held * Mth.sin(t * 4.3f), sh2 = 0.014f * held * Mth.sin(t * 4.9f + 2f);
-		float breath = 0.025f * held * Mth.sin(t * 0.24f);
-		p[1] += sh + breath;
-		p[3] += sh2;
-		p[4] += sh2 + breath;
-		p[6] -= sh;
-		p[7] -= breath * 0.6f; // the chest swells on each breath
-		p[15] -= breath * 0.5f;
-		if (!player.onGround()) {
-			p[16] = 0f;
-		}
+		float surge = chargeSurge(SaiyanKitClient.chargeAge(player, partial));
+		float sh = (0.018f + 0.03f * surge) * Mth.sin(t * 4.3f), sh2 = (0.018f + 0.03f * surge) * Mth.sin(t * 4.7f + 2f);
+		float out = 0.5f + 0.18f * surge;
+		float[] p = fc(0, -0.5f + sh, -0.25f, out, -0.5f + sh2, 0.25f, -out, 0.16f - 0.24f * surge, sh * 0.5f, -0.22f, 0, 0.3f, -0.22f, 0, -0.3f,
+				0.18f - 0.6f * surge, player.onGround() ? 0.55f - 0.3f * surge : 0f);
 		put(model, p, k, left);
 	}
 
-	private static final float[] CHARGE_REST = fc(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-	/** The fists gather in front of the chest, hunched over them. */
-	private static final float[] CHARGE_GATHER = fc(0, -0.95f, 0.45f, -0.15f, -0.95f, -0.45f, 0.15f, 0.26f, 0, -0.08f, 0, 0.12f, -0.08f, 0, -0.12f, 0.3f, 0.4f);
-	/** Fists pulled down and back to the hips, elbows out, knees bent, chest out, the head tipped back. */
-	private static final float[] CHARGE_HOLD = fc(0, 0.42f, 0.12f, 0.3f, 0.42f, -0.12f, -0.3f, -0.1f, 0, -0.16f, 0, 0.24f, -0.16f, 0, -0.24f, -0.24f, 0.42f);
-
-	private static float[] mix(float[] a, float[] b, float k) {
-		float[] o = new float[a.length];
-		for (int i = 0; i < a.length; i++) {
-			o[i] = a[i] + (b[i] - a[i]) * k;
+	/** The one surge at the start of a power-up: up over 6 ticks, back down by tick 16, then 0 for the rest of the hold. */
+	static float chargeSurge(float age) {
+		if (age <= 0f || age >= 16f) {
+			return 0f;
 		}
-		return o;
+		return age < 6f ? smooth01(age / 6f) : 1f - smooth01((age - 6f) / 10f);
 	}
 
 	/** Exhausted: doubled over, hands on his knees, heaving for breath. It eases off as he walks. */
@@ -793,7 +776,7 @@ public final class SaiyanKitPose {
 
 	/**
 	 * Powering up (V): the fists come up to the chest, then drive down and clench at the hips, knuckles in, straining (a fast
-	 * tremble, and a surge every second and a half); they ease back down when he lets go.
+	 * tremble, and one surge as it begins -- v0.18.2: once, not every second and a half); they ease back down when he lets go.
 	 */
 	private static QuirkFirstPersonPose.Sample powerUp(Player p, float t, boolean charging) {
 		float since = charging ? t - chargeOn : t - chargeOff;
@@ -806,14 +789,14 @@ public final class SaiyanKitPose {
 		if (v == null) {
 			return null;
 		}
-		// v0.18.2: held steady -- a fine tremble and slow breathing only, no surge replaying every second and a half
+		// v0.18.2: the original strain, with its surge played once at the start (chargeSurge), not every second and a half
 		float strain = smooth01((on - 5f) / 3f);
-		float sh = 1.0f * strain * Mth.sin(t * 4.3f), sh2 = 1.0f * strain * Mth.sin(t * 4.9f + 2f);
-		float breath = 0.012f * strain * Mth.sin(t * 0.24f);
-		v[1] += sh;
-		v[7] += sh2;
-		v[5] += breath;
-		v[11] += breath;
+		float surge = charging ? chargeSurge(on - 2f) : 0f;
+		float sh = (1.1f + 1.4f * surge) * strain * Mth.sin(t * 4.3f), sh2 = (1.1f + 1.4f * surge) * strain * Mth.sin(t * 4.7f + 2f);
+		v[1] += sh - 6f * surge * strain;
+		v[7] += sh2 - 6f * surge * strain;
+		v[3] += 4f * surge * strain;
+		v[9] += 4f * surge * strain;
 		return new QuirkFirstPersonPose.Sample(v, w, true);
 	}
 

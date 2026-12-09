@@ -380,10 +380,10 @@ public final class SaiyanKitClient {
 			if (st != null || on) {
 				st = st == null ? new float[3] : st;
 				if (on && st[1] <= 0.001f) {
-					st[2] = now; // a fresh power-up: its wind-up starts now (v0.18.2: played once, then held)
+					st[2] = now; // a fresh power-up: its one surge starts now (v0.18.2: played once, then held)
 				}
 				st[0] = st[1];
-				st[1] = Mth.clamp(st[1] + (on ? 0.34f : -0.16f), 0f, 1f);
+				st[1] = Mth.clamp(st[1] + (on ? 0.25f : -0.2f), 0f, 1f);
 				STANCE.put(p.getId(), st);
 			}
 			long[] an = ANIMS.get(p.getId());

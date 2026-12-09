@@ -49,7 +49,7 @@ drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max
 | Blue | 80% | 80% | 9 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
 | Blue Kaioken | 90% | 80% | 9 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
 | UI -Sign- | 75% | 60% | 9 | 4 | 85% dodge; Ki filled to at least 55% on entry |
-| Mastered UI | 100% | 80% | 9 | 4.5 | Ki filled to at least 60% on entry; 95% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| Mastered UI | 100% | 80% | 9 | 4.5 | Ki filled to at least 60% on entry; 100% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
 - **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
   /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
@@ -139,7 +139,9 @@ User: "remove the Super Saiyan hair from the mod for now, keep it stashed". File
 or 1.5x the Saiyan's max health), spend 10 s in all at or under 25% health and take 5 hits there. Healing above 40%, the fight
 lapsing (10 s) or dying starts it over. The Guidebook only hints at it ("Beyond anger").
 
-**Auto-dodge**: -Sign- 85% of melee swings and projectiles, free. Mastered 95% of everything with another creature behind it (beams,
+**No way out by hand (v0.18.2, user)**: in -Sign- or Mastered, Shift+H, the wheel and every other form are refused (`SaiyanForms.powerDownByHand`, the refusal); only -Sign- up to Mastered works. It ends when Ki hits 0, on death, or a forced reset (Trials, moon: plain `powerDown`). Running dry in -Sign- locks out every form, Kaioken included, for 30 s (`SaiyanConfig.UI_SIGN_LOCKOUT`), in Mastered for 60 s (`MASTERED_UI_LOCKOUT`); the HUD title reads No forms with the clock. Death and losing the power clear it, like exhaustion.
+
+**Auto-dodge**: -Sign- 85% of melee swings and projectiles, free. Mastered 100% of everything with another creature behind it (beams,
 explosions, magic too), 3 Ki each: running it out of Ki is how it is beaten, so a dodge also stops a Ki charge for 1 s.
 Never falls, burning, drowning, hunger, poison, thorns, its own damage, the void or /kill. Dodgeable hits in the 6 ticks after a dodge are
 part of it (no Ki, step, counter or count). A dodge is a 1.6-block sidestep at most once a second (against a beam or blast only after 3 s

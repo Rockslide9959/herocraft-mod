@@ -19,6 +19,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /** v0.18.2: where a rocket sets down: its own pad, or the nearest level, open, solid ground that isn't somebody's village, base or pit. */
 public final class RocketLanding {
 	private static final int HALF = 2;
+	/** v0.18.2: how far inside a world border a landing spot must be (the rocket's 5 x 5 and a step out). */
+	private static final int BORDER_MARGIN = 6;
 
 	private RocketLanding() {
 	}
@@ -74,8 +76,13 @@ public final class RocketLanding {
 		return to == RocketMath.Place.EARTH ? earth(level, r, data) : planet(level, r.last[to.ordinal()], r.id, data);
 	}
 
+	/** v0.18.2 (user): a spot (or a place to start looking) inside this world's border. */
+	private static boolean inBorder(ServerLevel level, BlockPos b) {
+		return com.projecthero.mod.server.HeroBorders.inside(level, b, BORDER_MARGIN);
+	}
+
 	private static BlockPos earth(ServerLevel level, RocketData.Record r, RocketData data) {
-		BlockPos home = r.home;
+		BlockPos home = r.home != null && inBorder(level, r.home) ? r.home : null;
 		if (home != null) {
 			level.getChunk(home);
 			top(level, home, HALF);
@@ -83,7 +90,7 @@ public final class RocketLanding {
 				return home;
 			}
 		}
-		BlockPos from = home != null ? home : level.getSharedSpawnPos();
+		BlockPos from = com.projecthero.mod.server.HeroBorders.clampInside(level, home != null ? home : level.getSharedSpawnPos(), BORDER_MARGIN + 64);
 		for (int pass = 0; pass < 2; pass++) {
 			for (int d = 8; d <= 64; d += 4) {
 				BlockPos b = circle(level, from, d, pass, pass == 0, r.id, data);
@@ -93,7 +100,7 @@ public final class RocketLanding {
 			}
 		}
 		// an ocean or a jungle: straight down on top of whatever is highest there
-		return top(level, from.offset(9, 0, 0), HALF);
+		return top(level, com.projecthero.mod.server.HeroBorders.clampInside(level, from.offset(9, 0, 0), BORDER_MARGIN), HALF);
 	}
 
 	private static BlockPos circle(ServerLevel level, BlockPos from, int d, int step, boolean natural, UUID id, RocketData data) {
@@ -101,7 +108,7 @@ public final class RocketLanding {
 		for (int i = 0; i < n; i++) {
 			double a = i * Math.PI * 2 / n;
 			BlockPos b = top(level, from.offset((int) Math.round(Math.cos(a) * d), 0, (int) Math.round(Math.sin(a) * d)), HALF);
-			if (good(level, b, step, natural) && !data.taken(level.dimension(), b, id)) {
+			if (inBorder(level, b) && good(level, b, step, natural) && !data.taken(level.dimension(), b, id)) {
 				return b;
 			}
 		}
@@ -122,13 +129,16 @@ public final class RocketLanding {
 
 	/** Near where it last stood there, else near the middle. The terrain is asked first (no chunks), then the real blocks. */
 	private static BlockPos planet(ServerLevel level, BlockPos last, UUID id, RocketData data) {
+		if (last != null && !inBorder(level, last)) {
+			last = com.projecthero.mod.server.HeroBorders.clampInside(level, last, BORDER_MARGIN + 32); // v0.18.2: the border moved in
+		}
 		if (last != null) {
 			BlockPos b = top(level, last, HALF);
 			if ((good(level, b, 1, false) || LaunchPadBlock.complete(level, last) && openSky(level, last)) && !data.taken(level.dimension(), b, id)) {
 				return LaunchPadBlock.complete(level, last) ? last : b;
 			}
 		}
-		BlockPos from = last != null ? last : new BlockPos(40, 0, 40);
+		BlockPos from = com.projecthero.mod.server.HeroBorders.clampInside(level, last != null ? last : new BlockPos(40, 0, 40), BORDER_MARGIN + 32);
 		var random = level.getChunkSource().randomState();
 		PlanetTerrain t = level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator g ? g.terrain(random) : null;
 		long seed = t != null && level.dimension() == SpaceDimensions.MOON ? MoonRegions.terrainSeed(random, PlanetTerrain.Planet.byId("moon")) : 0;
@@ -144,7 +154,7 @@ public final class RocketLanding {
 					}
 					tried++;
 					BlockPos b = top(level, new BlockPos(x, 0, z), HALF);
-					if (good(level, b, step, false) && !data.taken(level.dimension(), b, id) && !structureNear(level, b, 32)) {
+					if (inBorder(level, b) && good(level, b, step, false) && !data.taken(level.dimension(), b, id) && !structureNear(level, b, 32)) {
 						return b;
 					}
 				}
