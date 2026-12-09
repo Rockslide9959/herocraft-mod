@@ -412,9 +412,7 @@ public final class DoctorFateHelmet {
 				continue;
 			}
 			p.setItemSlot(slot, ItemStack.EMPTY);
-			if (!p.getInventory().add(worn)) {
-				p.drop(worn, false);
-			}
+			com.projecthero.mod.armor.TransformArmourLock.stowInto(p, slot, worn); // v0.18.2: marked, so it goes back on when the helmet comes off
 			moved = true;
 		}
 		if (moved) {

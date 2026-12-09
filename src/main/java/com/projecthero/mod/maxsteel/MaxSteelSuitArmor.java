@@ -42,9 +42,7 @@ public final class MaxSteelSuitArmor {
 			if (!current.isEmpty()) {
 				ItemStack displaced = current.copy();
 				player.setItemSlot(slot, ItemStack.EMPTY);
-				if (!player.getInventory().add(displaced)) {
-					player.drop(displaced, false);
-				}
+				com.projecthero.mod.armor.TransformArmourLock.stowInto(player, slot, displaced.copy()); // v0.18.2: marked, so it goes back on after
 				player.displayClientMessage(Component.translatable(
 						"message.projecthero.max_steel.armour_stowed", displaced.getHoverName()), true);
 			}

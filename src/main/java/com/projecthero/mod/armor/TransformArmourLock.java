@@ -1,9 +1,13 @@
 package com.projecthero.mod.armor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+
+import com.mojang.serialization.Codec;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -13,6 +17,10 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -30,7 +38,8 @@ import net.minecraft.world.item.ItemStack;
  *
  * <ul>
  * <li><b>Transforming with armour on:</b> helmet, chest, legs and boots go into the inventory ({@link #tick}). With no room they drop at the
- * player's feet (no despawn timer) and a chat line says so. Nothing is destroyed and nothing is put back on afterwards.</li>
+ * player's feet (no despawn timer) and a chat line says so. Nothing is destroyed. Changing back puts the pieces that went into the
+ * inventory back on ({@link #STOWED_FROM}, {@link #restoreNow}); dropped ones, ones moved away and ones whose slot is taken stay put.</li>
  * <li><b>Putting armour on while transformed:</b> refused everywhere -- right-click ({@code TransformArmourLockMixin} on
  * {@code ArmorItem.use}), the inventory screen, shift-click and hot-key swaps ({@code ArmorSlot.mayPlace}) and dispensers
  * ({@code MobCanWearArmorEntitySelector}). Anything else that sneaks a piece in (Creative inventory, commands, other mods) is undone on the
@@ -66,7 +75,16 @@ public final class TransformArmourLock {
 
 	public static void initialize() {
 		PayloadTypeRegistry.playS2C().register(ArmourLockPayload.TYPE, ArmourLockPayload.CODEC);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LOCKED.remove(handler.getPlayer().getUUID()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			LOCKED.remove(handler.getPlayer().getUUID());
+			RESTORE.remove(handler.getPlayer().getUUID());
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+			if (entity instanceof ServerPlayer p) {
+				clearMarkers(p);
+			}
+			return true;
+		});
 		TransformArmourLockSources.registerAll();
 	}
 
@@ -170,8 +188,15 @@ public final class TransformArmourLock {
 			sync(p, now);
 		}
 		if (!now) {
+			if (before) {
+				RESTORE.put(p.getUUID(), RESTORE_WINDOW_TICKS); // just changed back: put the armour back on
+			} else if (!RESTORE.containsKey(p.getUUID()) && p.tickCount % 20 == 0 && anyMarked(p)) {
+				RESTORE.put(p.getUUID(), RESTORE_WINDOW_TICKS); // changed back while logged out (or a stowed piece came back)
+			}
+			tickRestore(p);
 			return 0;
 		}
+		RESTORE.remove(p.getUUID());
 		int off = 0;
 		int dropped = 0;
 		for (EquipmentSlot slot : SLOTS) {
@@ -181,12 +206,7 @@ public final class TransformArmourLock {
 			}
 			p.setItemSlot(slot, ItemStack.EMPTY);
 			off++;
-			if (!p.getInventory().add(worn) || !worn.isEmpty()) {
-				ItemEntity e = p.drop(worn, false, true);
-				if (e != null) {
-					e.setUnlimitedLifetime();
-					e.setNoPickUpDelay(); // it's theirs: walk over it once there's room
-				}
+			if (stowInto(p, slot, worn)) {
 				dropped++;
 			}
 		}
@@ -199,6 +219,109 @@ public final class TransformArmourLock {
 			p.inventoryMenu.broadcastChanges();
 		}
 		return off;
+	}
+
+	// ---------------------------------------------------------------- putting it back on (user: "Yes, re-equip")
+
+	/**
+	 * Marks a stack taken off for a transformation with the armour slot it came from. Only the stack carries it (no server-side copy, so
+	 * nothing can be duplicated); not shown in tooltips; cleared when the piece goes back on, is put on by hand, or the player dies.
+	 */
+	public static final DataComponentType<String> STOWED_FROM = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+			com.projecthero.mod.ProjectHeroMod.id("armour_stowed_from"),
+			DataComponentType.<String>builder().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+	/** How long after changing back the empty slots are refilled (the power's own suit pieces can take a few ticks to come off). */
+	public static final int RESTORE_WINDOW_TICKS = 10;
+	/** Players who just changed back -> ticks left to refill their slots (UUIDs only). */
+	private static final Map<UUID, Integer> RESTORE = new HashMap<>();
+
+	/**
+	 * A piece coming off for a transformation (this rule, or a power's own suit-up that displaces armour): marked with its slot and put
+	 * in the inventory, so it goes back on when the player changes back. With no room it drops at their feet, unmarked, with no despawn
+	 * timer. Returns true if it dropped.
+	 */
+	public static boolean stowInto(ServerPlayer p, EquipmentSlot slot, ItemStack worn) {
+		if (worn.isEmpty()) {
+			return false;
+		}
+		worn.set(STOWED_FROM, slot.getName());
+		if (p.getInventory().add(worn) && worn.isEmpty()) {
+			return false;
+		}
+		worn.remove(STOWED_FROM);
+		ItemEntity e = p.drop(worn, false, true);
+		if (e != null) {
+			e.setUnlimitedLifetime();
+			e.setNoPickUpDelay(); // it's theirs: walk over it once there's room
+		}
+		return true;
+	}
+
+	private static boolean anyMarked(ServerPlayer p) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			if (p.getInventory().getItem(i).has(STOWED_FROM)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** While a refill window is open: every marked piece in the inventory whose slot is empty goes back on. At the end, markers are cleared. */
+	private static void tickRestore(ServerPlayer p) {
+		Integer left = RESTORE.get(p.getUUID());
+		if (left == null) {
+			for (EquipmentSlot slot : SLOTS) { // put on by hand: keep the item clean
+				p.getItemBySlot(slot).remove(STOWED_FROM);
+			}
+			return;
+		}
+		int back = restoreNow(p);
+		if (back > 0) {
+			p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.6f, 1.0f);
+			p.inventoryMenu.broadcastChanges();
+		}
+		if (left <= 1) {
+			RESTORE.remove(p.getUUID());
+			clearMarkers(p); // the slot was taken, or it never came back: it stays where it is, clean
+		} else {
+			RESTORE.put(p.getUUID(), left - 1);
+		}
+	}
+
+	/** Puts every marked piece in the inventory back into its slot if that slot is empty. Returns how many went on. */
+	public static int restoreNow(ServerPlayer p) {
+		int back = 0;
+		var inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack st = inv.getItem(i);
+			String from = st.get(STOWED_FROM);
+			if (from == null) {
+				continue;
+			}
+			EquipmentSlot slot;
+			try {
+				slot = EquipmentSlot.byName(from);
+			} catch (IllegalArgumentException e) {
+				st.remove(STOWED_FROM);
+				continue;
+			}
+			if (slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR || !p.getItemBySlot(slot).isEmpty() || refuses(p, st)) {
+				continue;
+			}
+			ItemStack piece = inv.removeItemNoUpdate(i);
+			piece.remove(STOWED_FROM);
+			p.setItemSlot(slot, piece);
+			back++;
+		}
+		return back;
+	}
+
+	/** Every marker on the player (inventory and worn). Also on death: drops follow vanilla's rules, clean. */
+	public static void clearMarkers(ServerPlayer p) {
+		var inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			inv.getItem(i).remove(STOWED_FROM);
+		}
 	}
 
 	private static void sync(ServerPlayer p, boolean locked) {
@@ -219,5 +342,6 @@ public final class TransformArmourLock {
 	/** {@code ServerStateReset}. */
 	public static void clearSessionState() {
 		LOCKED.clear();
+		RESTORE.clear();
 	}
 }

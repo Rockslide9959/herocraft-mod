@@ -155,7 +155,18 @@ public final class ArmourLockHarness implements ClientModInitializer {
 		if (t == 190) {
 			shot(mc, "4_inventory_armour_in_inventory");
 		}
-		if (t == 200) {
+		if (t == 195) {
+			mc.setScreen(null);
+			server(mc, Nova::suitDown);
+		}
+		if (t == 230) {
+			report(mc, "changed_back");
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+		}
+		if (t == 236) {
+			shot(mc, "5_changed_back_armour_on_again");
+		}
+		if (t == 245) {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		}

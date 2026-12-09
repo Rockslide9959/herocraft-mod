@@ -614,9 +614,7 @@ public final class GhostRider {
 				continue;
 			}
 			player.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
-			if (!player.getInventory().add(worn) && !worn.isEmpty()) {
-				player.drop(worn, false);
-			}
+			com.projecthero.mod.armor.TransformArmourLock.stowInto(player, slot, worn); // v0.18.2: marked, so it goes back on when he changes back
 			moved = true;
 		}
 		if (moved) {

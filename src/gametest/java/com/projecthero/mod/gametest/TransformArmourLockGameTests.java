@@ -76,6 +76,61 @@ public class TransformArmourLockGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** User: "Yes, re-equip". Changing back puts the very same pieces back in the same slots, enchantments and damage intact, no copies. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void changingBackPutsTheSamePiecesBackOn(GameTestHelper helper) {
+		ServerPlayer p = nova(helper);
+		ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
+		helmet.enchant(p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 3);
+		helmet.setDamageValue(57);
+		ItemStack boots = new ItemStack(Items.IRON_BOOTS);
+		boots.setDamageValue(12);
+		p.setItemSlot(EquipmentSlot.HEAD, helmet.copy());
+		p.setItemSlot(EquipmentSlot.FEET, boots.copy());
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.GOLDEN_LEGGINGS));
+		TransformArmourLock.tick(p);
+		Nova.suitUp(p);
+		helper.assertTrue(TransformArmourLock.tick(p) == 3, "three pieces come off");
+		helper.assertTrue(count(p, Items.DIAMOND_HELMET) == 1 && count(p, Items.IRON_BOOTS) == 1, "into the inventory");
+		// while suited, the leggings leave the inventory (put in a chest, traded): they are skipped
+		for (int i = 0; i < p.getInventory().items.size(); i++) {
+			if (p.getInventory().items.get(i).is(Items.GOLDEN_LEGGINGS)) {
+				p.getInventory().items.set(i, ItemStack.EMPTY);
+			}
+		}
+		Nova.suitDown(p);
+		TransformArmourLock.tick(p);
+		ItemStack h = p.getItemBySlot(EquipmentSlot.HEAD);
+		ItemStack f = p.getItemBySlot(EquipmentSlot.FEET);
+		helper.assertTrue(h.is(Items.DIAMOND_HELMET) && h.getDamageValue() == 57, "the helmet is back with its damage: " + h);
+		helper.assertTrue(h.getEnchantments().equals(helmet.getEnchantments()), "and its enchantments");
+		helper.assertTrue(f.is(Items.IRON_BOOTS) && f.getDamageValue() == 12, "the boots are back with their damage");
+		helper.assertTrue(p.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "the leggings were taken away: skipped, not conjured");
+		helper.assertTrue(count(p, Items.DIAMOND_HELMET) == 0 && count(p, Items.IRON_BOOTS) == 0, "no copies left in the inventory");
+		helper.assertFalse(h.has(TransformArmourLock.STOWED_FROM) || f.has(TransformArmourLock.STOWED_FROM), "the marker is gone");
+		helper.assertTrue(ItemStack.isSameItemSameComponents(h, helmet) && ItemStack.isSameItemSameComponents(f, boots), "the same stacks, clean");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aTakenSlotLeavesThePieceInTheInventory(GameTestHelper helper) {
+		ServerPlayer p = nova(helper);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+		Nova.suitUp(p);
+		TransformArmourLock.tick(p);
+		Nova.suitDown(p);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA)); // put on something else first
+		for (int i = 0; i < TransformArmourLock.RESTORE_WINDOW_TICKS + 2; i++) {
+			TransformArmourLock.tick(p);
+		}
+		helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the elytra stays on");
+		helper.assertTrue(count(p, Items.IRON_CHESTPLATE) == 1, "the chestplate waits in the inventory");
+		boolean clean = p.getInventory().items.stream().noneMatch(s -> s.has(TransformArmourLock.STOWED_FROM));
+		helper.assertTrue(clean, "and its marker is cleared");
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void aFullInventoryDropsTheArmourNothingIsLost(GameTestHelper helper) {
 		ServerPlayer p = nova(helper);
