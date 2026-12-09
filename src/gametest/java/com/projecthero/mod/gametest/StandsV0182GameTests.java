@@ -300,10 +300,14 @@ public class StandsV0182GameTests implements FabricGameTest {
 			johnny.setDeltaMovement(Vec3.ZERO);
 			johnny.jumpFromGround();
 			helper.assertTrue(a == 4 == johnny.getDeltaMovement().y > 0.3, "only Act 4 jumps, Act " + a + ": " + johnny.getDeltaMovement().y);
-			if (a == 4) { // v0.18.2 (user: "make tusk act 4 able to sprint")
+			var speed = johnny.getAttribute(Attributes.MOVEMENT_SPEED);
+			if (a == 4) { // v0.18.2 (user: "tusk act 4 should move like a normal player and be able to jump and sprint")
 				johnny.setSprinting(true);
 				helper.assertTrue(johnny.isSprinting(), "Act 4 sprints");
 				johnny.setSprinting(false);
+				helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1.0e-6, "Act 4 walks at a normal player's speed: " + speed.getValue());
+			} else { // (user: "tusk act 1-3 should still be crippled and have its existing movement system")
+				helper.assertTrue(speed.getValue() < speed.getBaseValue(), "Act " + a + " still crawls slowly: " + speed.getValue());
 			}
 		}
 		johnny.setDeltaMovement(Vec3.ZERO);
