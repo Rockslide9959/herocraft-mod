@@ -1,0 +1,378 @@
+// v0.18.2 hit-cap removal film harness (self-driving, self-closing, 8 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/HitCapFilmHarness.java, add "com.projecthero.mod.client.HitCapFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/hitcap.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/hitcap_film_v0182.js <out dir>. Remove both from src before committing.
+// Shows: Undead on a flipped Crystal Crawler (the old crash), Undead / Max Steel 80-damage hits landing in full, a Titan Shifter hit, the Rebalance page.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.maxsteel.MaxSteel;
+import com.projecthero.mod.maxsteel.MaxSteelTransform;
+import com.projecthero.mod.space.mars.fighters.CrystalCrawlerEntity;
+import com.projecthero.mod.space.mars.fighters.MarsFighters;
+import com.projecthero.mod.titanshifter.TitanCombat;
+import com.projecthero.mod.titanshifter.TitanShifter;
+import com.projecthero.mod.titanshifter.TitanType;
+import com.projecthero.mod.titanshifter.entity.TitanFormEntity;
+import com.projecthero.mod.undead.Undead;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/HitCapFilmHarness.v0182.java.txt. */
+public final class HitCapFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static Vec3 spot;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hitcap.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "hitcap-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "hitcap-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void look(ServerPlayer p, Vec3 feet, Vec3 to) {
+		Vec3 eye = feet.add(0, 1.62, 0), d = to.subtract(eye);
+		p.connection.teleport(feet.x, feet.y, feet.z, (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90), (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+	}
+
+	private static void tag(LivingEntity e, String what) {
+		e.setCustomName(Component.literal(what + "  " + Math.round(e.getHealth()) + " / " + Math.round(e.getMaxHealth()) + " HP"));
+		e.setCustomNameVisible(true);
+	}
+
+	private static <T extends Mob> T dummy(ServerPlayer p, EntityType<T> type, Vec3 at, float hp, String what) {
+		T m = type.create(p.serverLevel());
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		m.setHealth(hp);
+		p.serverLevel().addFreshEntity(m);
+		tag(m, what);
+		return m;
+	}
+
+	private static void say(ServerPlayer p, String s) {
+		p.sendSystemMessage(Component.literal(s));
+		log(s);
+	}
+
+	/** One hit through the real damage path (player attack, so the power's ALLOW_DAMAGE hook runs), name tag and chat updated. */
+	private static void hit(LivingEntity m, float dmg, String what, String note) {
+		server(p -> {
+			p.swing(InteractionHand.MAIN_HAND, true);
+			float before = m.getHealth();
+			m.hurt(p.damageSources().playerAttack(p), dmg);
+			float lost = before - m.getHealth();
+			tag(m, what);
+			say(p, "§e" + what + "§r: hit " + Math.round(dmg) + " -> lost §a" + Math.round(lost) + "§r HP" + note);
+		});
+		ticks(26);
+	}
+
+	private static void reset(ServerPlayer p) {
+		com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+		p.setGameMode(GameType.SURVIVAL);
+		p.setHealth(p.getMaxHealth());
+		for (var e : p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(40))) {
+			e.discard();
+		}
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			LevelSettings s = new LevelSettings("HITCAP_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5182L, false, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			spot = p.position();
+		});
+		ticks(60);
+		undeadCrawler();
+		undeadHusk();
+		maxSteel();
+		titan();
+		rebalancePage();
+	}
+
+	/** The old crash: an Undead hit on a Crystal Crawler on its back (x2), which used to loop the cap re-hit into a StackOverflowError. */
+	private static void undeadCrawler() {
+		CrystalCrawlerEntity[] c = new CrystalCrawlerEntity[1];
+		server(p -> {
+			reset(p);
+			Undead.grant(p);
+			look(p, spot, spot.add(0, 0.6, 3.2));
+			c[0] = dummy(p, MarsFighters.CRAWLER, spot.add(0, 0, 3.2), 1000, "Crystal Crawler");
+			c[0].flip();
+			say(p, "§6Undead vs a flipped Crystal Crawler (takes x2) - this hit used to crash the server");
+		});
+		ticks(40);
+		film("undead_flipped_crawler");
+		for (int i = 0; i < 3; i++) {
+			server(p -> c[0].flip());
+			hit(c[0], 50, "Crystal Crawler", " (50 x2, once - no loop)");
+		}
+		ticks(20);
+		filming = null;
+		shot("undead_flipped_crawler");
+	}
+
+	private static void undeadHusk() {
+		LivingEntity[] m = new LivingEntity[1];
+		server(p -> {
+			reset(p);
+			Undead.grant(p);
+			look(p, spot, spot.add(0, 1.3, 3.2));
+			m[0] = dummy(p, EntityType.HUSK, spot.add(0, 0, 3.2), 250, "Husk");
+			say(p, "§6Undead: 80-damage hits (old cap was 30)");
+		});
+		ticks(40);
+		film("undead_uncapped");
+		for (int i = 0; i < 3; i++) {
+			hit(m[0], 80, "Husk", "");
+		}
+		ticks(20);
+		filming = null;
+		shot("undead_uncapped");
+	}
+
+	private static void maxSteel() {
+		LivingEntity[] m = new LivingEntity[1];
+		server(p -> {
+			reset(p);
+			MaxSteel.bond(p);
+			MaxSteelTransform.beginSuitUp(p, false);
+		});
+		until("suited", 600, () -> MaxSteel.isTransformed(MC.player));
+		ticks(30);
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		server(p -> {
+			look(p, spot, spot.add(0, 1.0, 4));
+			m[0] = dummy(p, EntityType.HUSK, spot.add(0, 0, 4), 250, "Husk");
+			say(p, "§9Max Steel: 80-damage hits (old cap was 30)");
+		});
+		ticks(40);
+		shot("maxsteel_suited");
+		film("maxsteel_uncapped");
+		for (int i = 0; i < 3; i++) {
+			hit(m[0], 80, "Husk", "");
+		}
+		ticks(20);
+		filming = null;
+		shot("maxsteel_uncapped");
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	private static void titan() {
+		LivingEntity[] m = new LivingEntity[1];
+		server(p -> {
+			reset(p);
+			look(p, spot, spot.add(0, 1, 12));
+			TitanShifter.grant(p, TitanType.GENERIC_TITAN);
+			TitanShifter.transform(p);
+		});
+		ticks(140);
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		server(p -> {
+			m[0] = dummy(p, EntityType.HUSK, p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(10)), 280, "Husk");
+			TitanFormEntity form = TitanShifter.formOf(p);
+			if (form == null) {
+				say(p, "§cno Titan form");
+				return;
+			}
+			say(p, "§6Titan Shifter: base 100 -> " + Math.round(TitanCombat.scaled(form, m[0], 100)) + ", base 200 -> " + Math.round(TitanCombat.scaled(form, m[0], 200)) + " (old cap was 30)");
+		});
+		ticks(40);
+		film("titan_uncapped");
+		server(p -> {
+			TitanFormEntity form = TitanShifter.formOf(p);
+			if (form != null) {
+				float d = TitanCombat.scaled(form, m[0], 100);
+				float before = m[0].getHealth();
+				m[0].hurt(p.damageSources().playerAttack(p), d);
+				tag(m[0], "Husk");
+				say(p, "§eHusk§r: Titan hit " + Math.round(d) + " -> lost §a" + Math.round(before - m[0].getHealth()) + "§r HP");
+			}
+		});
+		ticks(40);
+		filming = null;
+		shot("titan_uncapped");
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	private static void rebalancePage() {
+		client(() -> {
+			MC.gui.getChat().clearMessages(true);
+			HeroPackGuideScreen.open();
+		});
+		ticks(10);
+		client(() -> {
+			try {
+				var mth = HeroPackGuideScreen.class.getDeclaredMethod("openCategory", HeroPackGuide.Category.class);
+				mth.setAccessible(true);
+				mth.invoke(MC.screen, HeroPackGuide.Category.REBALANCE);
+			} catch (Exception e) {
+				log("openCategory failed " + e);
+			}
+		});
+		ticks(10);
+		for (int s = 0; s < 4; s++) {
+			int k = s;
+			client(() -> {
+				try {
+					Field f = HeroPackGuideScreen.class.getDeclaredField("spread");
+					f.setAccessible(true);
+					f.setInt(MC.screen, k);
+				} catch (Exception e) {
+					log("spread failed " + e);
+				}
+			});
+			ticks(6);
+			shot("rebalance_spread_" + s);
+		}
+	}
+}

@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "projecthero:potara_earring" }
+    },
+    "has_emerald": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [ { "items": [ "minecraft:emerald" ] } ] }
+    }
+  },
+  "requirements": [ [ "has_the_recipe", "has_emerald" ] ],
+  "rewards": { "recipes": [ "projecthero:potara_earring" ] }
+}

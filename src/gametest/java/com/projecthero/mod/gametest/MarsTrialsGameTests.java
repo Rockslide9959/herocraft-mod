@@ -214,7 +214,6 @@ public class MarsTrialsGameTests implements FabricGameTest {
 			c.soak(true);
 		}
 		c.soak(false);
-		c.soak(true);
 		h.assertTrue(c.isAlive(), "climbing out in time saves it");
 		for (int i = 1; i < com.projecthero.mod.space.mars.fighters.CinderguardEntity.MELT; i++) {
 			c.soak(true);

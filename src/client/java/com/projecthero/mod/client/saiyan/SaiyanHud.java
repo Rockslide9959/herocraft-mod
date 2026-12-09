@@ -100,8 +100,15 @@ public final class SaiyanHud {
 		keys(g, p, s, form, shift, x0, y0);
 
 		boolean pulse = (mc.level.getGameTime() / 4) % 2 == 0;
-		// Ki
+		// v0.18.2: a Potara fusion's clock, a Meter right under the Ki bar
 		int by = y0 - 8;
+		float fused = com.projecthero.mod.client.saiyan.potara.PotaraClient.secondsLeft(delta.getGameTimeDeltaPartialTick(true));
+		if (fused >= 0f) {
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.potara.fusion"), fused / com.projecthero.mod.saiyan.potara.PotaraConfig.SECONDS,
+					0xFFD24A, clock(Math.round(fused * 20f)), fused < 10f ? VanillaHud.RED : VanillaHud.WHITE);
+			by -= 11;
+		}
+		// Ki
 		float ki = s.ki / Saiyan.kiMax(p);
 		int kiColour = s.charging && pulse ? 0xFFFFFF : form == SaiyanForm.BASE ? 0xFFE066 : form.auraColor & 0xFFFFFF;
 		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.ki"), ki, kiColour, String.valueOf(Math.round(s.ki)),
@@ -110,7 +117,7 @@ public final class SaiyanHud {
 		by -= 11;
 		int exhausted = SaiyanForms.exhaustedTicks(p);
 		String title = Component.translatable(exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
-		String right = exhausted > 0 ? clock(exhausted) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(form.power * 100f) + "%";
+		String right = exhausted > 0 ? clock(exhausted) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(Saiyan.power(p) * 100f) + "%"; // v0.18.2: a Potara fusion shows its +30%
 		int colour = exhausted > 0 ? VanillaHud.RED : colour(form);
 		if (font.width(title) + font.width(right) + 4 > WIDTH) {
 			title = Component.translatable(form.shortKey()).getString();

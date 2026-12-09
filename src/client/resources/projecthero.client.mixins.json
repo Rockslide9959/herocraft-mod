@@ -185,6 +185,7 @@
 		"FalconFovMixin",
 		"EyeGuyFarSightFovMixin",
 		"SilverSurferSkinMixin",
+    "PotaraSkinMixin",
 		"SpinNameTagMixin",
 		"SpinScanGlowMixin",
 		"SpinScanColorMixin",

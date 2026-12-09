@@ -147,7 +147,7 @@ public final class Saiyan {
 
 	/** The form's Power, 0..1. */
 	public static float power(Player player) {
-		return form(player).power;
+		return form(player).power + com.projecthero.mod.saiyan.potara.Potara.powerBonus(player); // v0.18.2: a Potara fusion, +30%
 	}
 
 	/** A move's value at the form's Power %: {@code at0} in Base, {@code at100} in Mastered Ultra Instinct. */

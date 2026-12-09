@@ -237,9 +237,9 @@
 				Saiyan.setKi(p, 20f);
 				Saiyan.setCharging(p, true);
 			});
-			ticks(80);
+			ticks(130);
 			on(p -> Saiyan.setCharging(p, false));
-			ticks(12);
+			ticks(16);
 		};
 		film("charge", b, new Vec3(-2.4, 1.7, 3.2), new Vec3(0, 1, 0), 0, new double[][] {}, charge);
 		film("fp_charge", b, null, null, 5, new double[][] {}, charge);
@@ -348,6 +348,62 @@
 				still("wheel_" + hover);
 			}
 			Minecraft.getInstance().submit(() -> Minecraft.getInstance().setScreen(null)).join();
+		});
+		// Potara: a stand-in partner (a real ServerPlayer on an embedded channel, like a gametest mock) fuses with you, then you split
+		Body potara = () -> {
+			ServerPlayer[] partner = new ServerPlayer[1];
+			on(p -> {
+				var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Vegeta"), false);
+				ServerPlayer q = new ServerPlayer(p.getServer(), p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+				var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+				new io.netty.channel.embedded.EmbeddedChannel(conn);
+				p.getServer().getPlayerList().placeNewPlayer(conn, q, cookie);
+				q.teleportTo(p.serverLevel(), base.x + 1.6, base.y, base.z, 0f, 0f);
+				Saiyan.grant(q);
+				partner[0] = q;
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(com.projecthero.mod.saiyan.potara.PotaraEarringItem.EARRING));
+			});
+			ticks(16);
+			still("potara_1_two_saiyans");
+			on(p -> partner[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(com.projecthero.mod.saiyan.potara.PotaraEarringItem.EARRING)));
+			ticks(30);
+			Minecraft.getInstance().submit(() -> Minecraft.getInstance().options.hideGui = false).join();
+			ticks(4);
+			still("potara_2_fused");
+			log("potara fused " + server(p -> com.projecthero.mod.saiyan.potara.Potara.controlling(p) + " max " + p.getMaxHealth() + " hp " + p.getHealth() + " power " + Saiyan.power(p)
+					+ " partner mode " + partner[0].gameMode.getGameModeForPlayer() + " name " + p.getDisplayName().getString()));
+			ticks(50);
+			on(p -> { var f = com.projecthero.mod.saiyan.potara.Potara.controlling(p); if (f != null) com.projecthero.mod.saiyan.potara.Potara.split(p.getServer(), f, false); });
+			ticks(30);
+			still("potara_3_split");
+			log("potara split " + server(p -> "max " + p.getMaxHealth() + " hp " + p.getHealth() + " partner " + partner[0].gameMode.getGameModeForPlayer() + " hp " + partner[0].getHealth()
+					+ " at " + partner[0].position().subtract(p.position())));
+			on(p -> p.getServer().getPlayerList().remove(partner[0]));
+			ticks(4);
+		};
+		film("potara", b, new Vec3(0.8, 1.6, 4.2), new Vec3(0.8, 1.1, 0), 0, new double[][] {}, potara);
+		film("fp_potara", b, null, null, 5, new double[][] {}, potara);
+		// play-test round: the shorter Super Saiyan hairs (front and side) and Kaioken leaving the tail alone (from behind)
+		film("hair_tail", b, new Vec3(0, 1.6, 2.6), new Vec3(0, 1.5, 0), 0, new double[][] {}, () -> {
+			SaiyanForm[] forms = { SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSB, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSG, SaiyanForm.MASTERED_UI };
+			for (SaiyanForm f : forms) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(30);
+				camAt = base.add(0, 1.6, 2.6);
+				ticks(4);
+				still("hair_" + f.name().toLowerCase() + "_front");
+				camAt = base.add(2.6, 1.6, 0.2);
+				ticks(4);
+				still("hair_" + f.name().toLowerCase() + "_side");
+			}
+			for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.BASE, SaiyanForm.KAIOKEN_3, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(40);
+				camAt = base.add(1.2, 1.4, -2.8);
+				camTo = base.add(0, 0.8, 0);
+				ticks(4);
+				still("tail_" + f.name().toLowerCase());
+			}
 		});
 		// Request D: the outfits (front and back, full sets and mixed with other armour) and the Ultra Instinct Ki floors
 		film("outfits", b, new Vec3(0, 1.4, 3.2), new Vec3(0, 1.0, 0), 0, new double[][] {}, () -> {

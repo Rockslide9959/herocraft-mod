@@ -1386,11 +1386,14 @@ public final class StandsV0182Harness {
 			for (int view = 0; view < 2; view++) {
 				String n = "r11_skip" + (view == 1 ? "_fp" : "");
 				if (want(n)) {
-					scene(mc, t, idx++, view == 1 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, view == 1 ? null : new Vec3(-26, 9, 36),
-							view == 1 ? null : new Vec3(0, 1, 36), false, true, 1.35f, null);
+					scene(mc, t, idx++, view == 1 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK, view == 1 ? null : new Vec3(-2.2, 2.6, -5.5),
+							view == 1 ? null : new Vec3(0, 1.2, 4), view == 0, true, 1.06f, null); // (crouched for Shift+X: eyes at 1.27)
+					at(t + 2, () -> { mc.options.renderDistance().set(8); mc.levelRenderer.allChanged(); });
 					record(t + 14, n, 50);
+					at(t + 23, () -> server(mc, p -> System.out.println("[HARNESS] skip from yaw " + p.getYRot() + " pitch " + p.getXRot() + " at " + p.position())));
 					shiftPress(x, t + 24, 2);
-					at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] skip landed " + Math.round((p.getZ() - base.z) * 10) / 10.0 + " blocks out, y " + p.getY())));
+					at(t + 60, () -> server(mc, p -> System.out.println("[HARNESS] skip landed " + Math.round(Math.sqrt(p.distanceToSqr(base.x, p.getY(), base.z)) * 10) / 10.0 + " blocks away (z " + Math.round((p.getZ() - base.z) * 10) / 10.0 + "), y " + p.getY())));
+					at(t + 78, () -> mc.options.renderDistance().set(2));
 					t += 80;
 				}
 			}
