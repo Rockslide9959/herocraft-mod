@@ -22,12 +22,7 @@ public final class TitanShifterConfig {
 	 */
 	public Integer configVersion;
 
-	/**
-	 * v0.17.7 City tier (melee 11-14, abilities 11-15, ultimate 25-30): no single Titan hit lands for more than this, whatever
-	 * multiplies it (Rage, Crystal Fists); applied in {@link TitanCombat#scaled} before the player factor and the boss cap.
-	 * Static, so it is not a config key.
-	 */
-	public static final float MAX_HIT = 30f; // v0.17.7: was PowerRank.CITY.ultimateMax (tiers removed; the user rebalances powers one by one)
+	// v0.18.2 (user: "I want those gone aswell"): the 30-damage MAX_HIT cap is gone (it was static, never a config key).
 
 	public Stats stats = new Stats();
 	public Damage damage = new Damage();
