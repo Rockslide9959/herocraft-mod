@@ -23,6 +23,9 @@ import net.minecraft.world.entity.LivingEntity;
  * </ul>
  */
 public final class UndeadDamage {
+	/** Set while the capped re-hit runs, so it passes through this handler uncapped (see {@link #allowDamage}). */
+	private static final ThreadLocal<Boolean> CAPPING = ThreadLocal.withInitial(() -> false);
+
 	private UndeadDamage() {
 	}
 
@@ -45,9 +48,16 @@ public final class UndeadDamage {
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
 		// v0.17.7 City tier: no hit from an Undead over MAX_HIT -- the moves are capped in UndeadAbilities.strike, this catches a
 		// bare-handed hit with a sword in the shoulder (its damage + sharpness + the fist bonus + a crit). The capped re-hit passes.
-		if (amount > UndeadConfig.MAX_HIT && source.getEntity() instanceof ServerPlayer attacker && attacker != entity
+		// v0.18.2 crash fix: the re-hit is never capped again. A target whose own hurt() raises the amount (a flipped Crystal
+		// Crawler takes x2, an arena rule) pushed the re-hit over MAX_HIT again and looped until the stack overflowed.
+		if (amount > UndeadConfig.MAX_HIT && !CAPPING.get() && source.getEntity() instanceof ServerPlayer attacker && attacker != entity
 				&& Undead.hasPower(attacker)) {
-			entity.hurt(source, UndeadConfig.MAX_HIT);
+			CAPPING.set(true);
+			try {
+				entity.hurt(source, UndeadConfig.MAX_HIT);
+			} finally {
+				CAPPING.set(false);
+			}
 			return false;
 		}
 		if (!(entity instanceof ServerPlayer player) || amount <= 0f || !Undead.hasPower(player)) {
