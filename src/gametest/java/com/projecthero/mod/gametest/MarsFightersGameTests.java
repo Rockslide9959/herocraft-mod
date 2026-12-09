@@ -233,7 +233,8 @@ public class MarsFightersGameTests implements FabricGameTest {
 			h.assertTrue(!m.finished(arena), "match " + n + " isn't won by itself");
 			m.cleanup(arena, false);
 			for (Entity e : all) {
-				h.assertTrue(!(e instanceof LivingEntity) || e.isRemoved(), "match " + n + " leaves " + e);
+				// a dead one (a Cinderguard burnt up in the lava) takes itself away after its fall
+				h.assertTrue(!(e instanceof LivingEntity l) || e.isRemoved() || l.isDeadOrDying(), "match " + n + " leaves " + e);
 				e.discard();
 			}
 		}
