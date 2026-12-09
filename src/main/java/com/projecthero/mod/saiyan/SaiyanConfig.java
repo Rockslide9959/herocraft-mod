@@ -40,6 +40,12 @@ public final class SaiyanConfig {
 
 	// ---------------------------------------------------------------- forms
 	public static final int EXHAUSTED = 15 * S;
+	/**
+	 * v0.18.2 (user): "once you run out of ki and ui sign ends ... you cant transform again for 30 seconds, if you run out of ki and mui ends
+	 * then you cant transform again for 1 minute". No form (Kaioken included) until it runs out.
+	 */
+	public static final int UI_SIGN_LOCKOUT = 30 * S;
+	public static final int MASTERED_UI_LOCKOUT = 60 * S;
 	public static final int ENTRY_INVULNERABLE = S;
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
