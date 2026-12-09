@@ -19,9 +19,9 @@ public final class ServerRulesText {
 		return dim(key.location());
 	}
 
-	/** Whole days and hours, hours and minutes, or minutes ("less than a minute" at the end). */
+	/** Whole days and hours, hours and minutes, or minutes, rounded up to the minute. */
 	public static Component duration(long millis) {
-		long mins = Math.max(0, millis) / 60_000L;
+		long mins = (Math.max(0, millis) + 59_999L) / 60_000L; // rounded up: "2d3h" reads 2 days 3 h, not 2 h 59
 		long days = mins / 1440, hours = mins / 60 % 24, m = mins % 60;
 		if (days > 0) {
 			return hours > 0 ? Component.translatable("projecthero.server.time.days_hours", days, hours) : Component.translatable("projecthero.server.time.days", days);
