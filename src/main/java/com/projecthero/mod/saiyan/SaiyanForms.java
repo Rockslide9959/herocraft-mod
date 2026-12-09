@@ -164,10 +164,8 @@ public final class SaiyanForms {
 		if (to == SaiyanForm.SSJ4 && !Saiyan.hasTail(p)) {
 			return Component.translatable("message.projecthero.saiyan.need_tail");
 		}
+		// v0.18.2 (user): -Sign- no longer needs Blue first; from any form (or Base) under 30% health
 		if (to == SaiyanForm.UI_SIGN && from != SaiyanForm.MASTERED_UI) {
-			if (from != SaiyanForm.SSB && from != SaiyanForm.SSB_KAIOKEN) {
-				return Component.translatable("message.projecthero.saiyan.ui_from_blue");
-			}
 			if (p.getHealth() >= p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
 				return Component.translatable("message.projecthero.saiyan.ui_health");
 			}
@@ -176,6 +174,9 @@ public final class SaiyanForms {
 			return Component.translatable("message.projecthero.saiyan.mui_from_sign");
 		}
 		float cost = cost(p, to);
+		if (kiFloor(to) > 0f) {
+			return null; // the floor fills the bar back up, so it is never refused for Ki
+		}
 		// 1 Ki must be left, or the form would end the moment it began
 		if (cost > 0f && !p.getAbilities().instabuild && Saiyan.ki(p) < cost + 1f) {
 			return Component.translatable("message.projecthero.saiyan.form_ki", Component.translatable(to.nameKey()), Math.round(cost));
@@ -188,6 +189,11 @@ public final class SaiyanForms {
 	/** The form a tap of H goes for (null at the top of the line). Client-safe. */
 	public static SaiyanForm next(Player p) {
 		SaiyanForm f = Saiyan.form(p);
+		// v0.18.2 (user): under 30% health H goes for -Sign- from Base or any form, once it is unlocked
+		if (f != SaiyanForm.UI_SIGN && f != SaiyanForm.MASTERED_UI && !f.ape() && unlocked(p, SaiyanForm.UI_SIGN)
+				&& p.getHealth() < p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
+			return SaiyanForm.UI_SIGN;
+		}
 		if (f == SaiyanForm.BASE) {
 			SaiyanState s = Saiyan.peek(p);
 			int pick = s == null ? -1 : (int) s.get(LINE) - 1;
@@ -198,10 +204,6 @@ public final class SaiyanForms {
 		}
 		if (f == SaiyanForm.UI_SIGN) {
 			return SaiyanForm.MASTERED_UI;
-		}
-		if ((f == SaiyanForm.SSB || f == SaiyanForm.SSB_KAIOKEN) && unlocked(p, SaiyanForm.UI_SIGN)
-				&& p.getHealth() < p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
-			return SaiyanForm.UI_SIGN;
 		}
 		List<SaiyanForm> steps = ladder(p, f.line);
 		int i = steps.indexOf(f);
@@ -234,6 +236,11 @@ public final class SaiyanForms {
 		return true;
 	}
 
+	/** v0.18.2 (user): the share of the Ki bar entering {@code to} leaves at the least (0: none). */
+	public static float kiFloor(SaiyanForm to) {
+		return to == SaiyanForm.UI_SIGN ? SaiyanConfig.UI_SIGN_KI_FLOOR : to == SaiyanForm.MASTERED_UI ? SaiyanConfig.MASTERED_UI_KI_FLOOR : 0f;
+	}
+
 	/** Pays for and enters {@code to}, or says why not. */
 	public static boolean enter(ServerPlayer p, SaiyanForm to) {
 		Component why = refusal(p, to);
@@ -242,7 +249,10 @@ public final class SaiyanForms {
 			return false;
 		}
 		boolean down = stepDown(Saiyan.form(p), to);
-		if (!Saiyan.spendKi(p, cost(p, to))) {
+		float floor = kiFloor(to) * Saiyan.kiMax(p);
+		if (floor > 0f) {
+			Saiyan.setKi(p, Math.max(floor, Saiyan.ki(p) - cost(p, to)));
+		} else if (!Saiyan.spendKi(p, cost(p, to))) {
 			return false;
 		}
 		set(p, to);

@@ -337,7 +337,68 @@ public final class ShazamTouchHarness {
 		});
 	}
 
+	/** Flag line 1 "hood": the hood up and down from the front, side and back (wide and slim), and the armour rule logged. */
+	private static void hoodScript(Minecraft mc) {
+		int t = 20;
+		at(t, () -> server(mc, p -> {
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+			p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+			log("dressed: head " + p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+		}));
+		word(mc, t + 10);
+		at(t + 30, () -> server(mc, p -> log("transformed: head " + p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD) + " chest "
+				+ p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) + " stored " + com.projecthero.mod.shazam.ShazamArmour.stored(p)
+				+ " resistance " + p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE))));
+		at(t + 35, () -> server(mc, p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET))));
+		at(t + 45, () -> server(mc, p -> log("iron helmet put on: head " + p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
+				+ " in inventory " + p.getInventory().countItem(net.minecraft.world.item.Items.IRON_HELMET))));
+		t += 60;
+		float[][] views = { { 25, 0 }, { 90, 0 }, { 180, 0 }, { 135, 0 }, { 0, 0 } };
+		String[] vn = { "front", "side", "back", "back_side", "face" };
+		for (String k : new String[] { "wide/steve", "slim/alex" }) {
+			String n = k.substring(5);
+			at(t, () -> skin(k));
+			for (int up = 0; up < 2; up++) {
+				final boolean hood = up == 1;
+				at(t, () -> server(mc, p -> {
+					if (com.projecthero.mod.shazam.ShazamHood.up(p) != hood) {
+						com.projecthero.mod.shazam.ShazamHood.toggle(p);
+					}
+				}));
+				t += 10;
+				for (int i = 0; i < views.length; i++) {
+					cam(mc, t, views[i][0], i == 4 ? 1.3f : 2.4f, 0.2f, 1.45f);
+					head(mc, t, i == 4 ? -10f : 0f, 0f);
+					shot(mc, t + 7, "hood_" + n + "_" + (hood ? "up" : "down") + "_" + vn[i]);
+					t += 10;
+				}
+				// looking up and down: the hood stays on the collar
+				cam(mc, t, 70f, 2.0f, 0.2f, 1.4f);
+				head(mc, t, -50f, 0f);
+				shot(mc, t + 7, "hood_" + n + "_" + (hood ? "up" : "down") + "_lookup");
+				head(mc, t + 10, 50f, 0f);
+				shot(mc, t + 17, "hood_" + n + "_" + (hood ? "up" : "down") + "_lookdown");
+				t += 22;
+			}
+		}
+		at(t, () -> server(mc, p -> {
+			Shazam.clearCooldowns(p);
+			log("turn back: " + Shazam.speak(p));
+		}));
+		at(t + 10, () -> server(mc, p -> log("turned back: head " + p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD) + " chest "
+				+ p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) + " resistance " + p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE))));
+		at(t + 20, () -> {
+			log("done");
+			mc.stop();
+		});
+	}
+
 	private static void script(Minecraft mc) {
+		if (onlyScenes.equals("hood")) {
+			hoodScript(mc);
+			return;
+		}
 		if (onlyScenes.equals("sound")) {
 			soundScript(mc);
 			return;

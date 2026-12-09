@@ -68,9 +68,11 @@ public final class TheWorld {
 	public static final float ROLLER_COST = 25f;
 
 	// ---------------------------------------------------------------- Time Skip Step
-	public static final double STEP_RANGE = 16.0;
-	public static final double STEP_FORWARD = 8.0;
-	public static final int STEP_COOLDOWN = 120;
+	/** v0.18.2 (user: "increase the worlds time skip range to 70 blocks please, give it a 4 second cooldown"). */
+	public static final double STEP_RANGE = 70.0;
+	/** How far down from the spot looked at a floor is searched for (a skip at the sky still lands, a skip over the void does not). */
+	public static final int STEP_DROP = 24;
+	public static final int STEP_COOLDOWN = 80;
 	public static final float STEP_COST = 12f;
 
 	/** A road roller on its way down: where it lands and when. */
@@ -284,7 +286,12 @@ public final class TheWorld {
 
 	// ---------------------------------------------------------------- Shift+X: Time Skip Step
 
-	/** Behind the creature you aim at (16 blocks), facing it; else 8 blocks forward (short of walls). */
+	/**
+	 * Behind the creature you aim at (70 blocks), facing its back; with nothing aimed at (user: "dont make it dependent on whether or
+	 * not there is a target"), to where you look -- the block your look hits, up to 70 blocks -- or the furthest safe standing spot
+	 * back along that line. Never into a wall, the void, lava or fire: you always land on a floor with room to stand. Mounted, the
+	 * mount and everyone on it go with you.
+	 */
 	public static void timeStep(ServerPlayer p) {
 		if (!StarPlatinum.begin(p, StandMove.TIME_STEP, STEP_COST)) {
 			return;
@@ -305,24 +312,26 @@ public final class TheWorld {
 				}
 			}
 		}
+		boolean behind = to != null;
 		if (to == null) {
-			Vec3 look = p.getLookAngle();
-			Vec3 flat = new Vec3(look.x, 0, look.z);
-			flat = flat.lengthSqr() < 1.0e-4 ? StarPlatinum.forward(p) : flat.normalize();
-			for (double d = STEP_FORWARD; d >= 1.0; d -= 0.5) {
-				Vec3 c = from.add(flat.scale(d));
-				if (fits(p, c) && clear(p, from, c)) {
-					to = c;
-					break;
-				}
-			}
+			to = skipSpot(p);
 		}
 		if (to == null) {
 			to = from;
 		}
 		Stands.burst(p, false, 0.7f);
-		p.teleportTo(level, to.x, to.y, to.z, t != null ? yaw : p.getYRot(), p.getXRot());
-		p.setYHeadRot(t != null ? yaw : p.getYRot());
+		float face = behind ? yaw : p.getYRot();
+		Entity mount = p.isPassenger() ? p.getRootVehicle() : null;
+		level.getChunkAt(BlockPos.containing(to)); // the far end is loaded before anyone arrives
+		if (mount != null) {
+			// the whole stack moves: the mount, you and anyone else riding it (the player teleport would leave the horse behind)
+			mount.teleportTo(to.x, to.y, to.z);
+			mount.setYRot(face);
+			mount.fallDistance = 0f;
+		} else {
+			p.teleportTo(level, to.x, to.y, to.z, face, p.getXRot());
+		}
+		p.setYHeadRot(face);
 		p.fallDistance = 0f;
 		Stands.burst(p, true, 0.7f);
 		finish(p, StandMove.TIME_STEP, STEP_COOLDOWN, StandState.ANIM_NONE);
@@ -330,14 +339,63 @@ public final class TheWorld {
 	}
 
 	private static boolean fits(ServerPlayer p, Vec3 at) {
-		AABB box = p.getBoundingBox().move(at.subtract(p.position()));
-		return p.level().noCollision(p, box);
+		Entity body = p.isPassenger() ? p.getRootVehicle() : p;
+		AABB box = body.getBoundingBox().move(at.subtract(body.position()));
+		if (body != p) { // the rider sits on top of the mount: room for both
+			box = box.expandTowards(0, Math.max(0, p.getBoundingBox().maxY - body.getY() - body.getBbHeight()), 0);
+		}
+		return p.level().noCollision(body, box);
 	}
 
-	private static boolean clear(ServerPlayer p, Vec3 a, Vec3 b) {
-		Vec3 up = new Vec3(0, p.getBbHeight() * 0.5, 0);
-		return p.level().clip(new ClipContext(a.add(up), b.add(up), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p))
-				.getType() == HitResult.Type.MISS;
+	/**
+	 * Where a skip with no target lands: the point your look hits (or 70 blocks out), dropped onto the floor below it; failing that,
+	 * the next spot back along the line that has a safe floor and room to stand. Null if there is none.
+	 */
+	public static Vec3 skipSpot(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(STEP_RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		double reach = hit.getType() == HitResult.Type.MISS ? STEP_RANGE : hit.getLocation().distanceTo(eye);
+		for (double d = reach - 0.35; d >= 1.5; d -= 0.5) {
+			Vec3 c = eye.add(look.scale(d));
+			Vec3 spot = standOn(p, c);
+			if (spot != null && spot.distanceToSqr(p.position()) > 1.0) {
+				return spot;
+			}
+		}
+		return null;
+	}
+
+	/** A safe place to stand at or under {@code c}: a solid, harmless floor within {@link #STEP_DROP} blocks and room above it. */
+	private static Vec3 standOn(ServerPlayer p, Vec3 c) {
+		Level level = p.level();
+		BlockPos at = BlockPos.containing(c);
+		for (int dy = 0; dy <= STEP_DROP; dy++) {
+			BlockPos feet = at.below(dy);
+			if (feet.getY() <= level.getMinBuildHeight()) {
+				return null; // the void
+			}
+			var floor = level.getBlockState(feet.below());
+			var shape = floor.getCollisionShape(level, feet.below());
+			if (shape.isEmpty()) {
+				if (!level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.below()).isEmpty()) {
+					return null; // water or lava under the spot: no floor to land on
+				}
+				continue;
+			}
+			if (harmful(floor) || harmful(level.getBlockState(feet)) || !level.getFluidState(feet).isEmpty()) {
+				return null;
+			}
+			Vec3 spot = new Vec3(c.x, feet.below().getY() + shape.max(net.minecraft.core.Direction.Axis.Y), c.z);
+			return fits(p, spot) ? spot : null;
+		}
+		return null;
+	}
+
+	private static boolean harmful(net.minecraft.world.level.block.state.BlockState s) {
+		return s.is(net.minecraft.tags.BlockTags.FIRE) || s.is(net.minecraft.tags.BlockTags.CAMPFIRES) || s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.LAVA)
+				|| s.is(Blocks.CACTUS) || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.POWDER_SNOW) || s.is(Blocks.WITHER_ROSE) || s.is(Blocks.POINTED_DRIPSTONE)
+				|| s.is(Blocks.COBWEB);
 	}
 
 	// ---------------------------------------------------------------- tick

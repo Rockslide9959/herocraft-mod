@@ -28,6 +28,62 @@ import net.minecraft.world.phys.Vec3;
  * unlocked), the auto-dodge, what can't be dodged, the counter punch, the 100 dodges to Mastered, its Ki cost, and every form's toughness. Mock players are not ticked by the server, so tests over time drive {@link Saiyan#tick} once a game tick.
  */
 public class SaiyanUltraInstinctGameTests implements FabricGameTest {
+	// ---------------------------------------------------------------- v0.18.2: -Sign- from anywhere, the Ki floors
+
+	/** -Sign- opens from Base and every non-ultra form under 30% health (no Blue needed), and only then. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void uiSignOpensFromBaseAndAnyForm(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.BASE, SaiyanForm.KAIOKEN_2, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSG, SaiyanForm.SSB }) {
+			SaiyanForms.set(p, f);
+			SaiyanForms.clearExhaustion(p);
+			p.setHealth(p.getMaxHealth());
+			helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) != null, "full health: no -Sign- from " + f);
+			p.setHealth(p.getMaxHealth() * 0.25f);
+			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.UI_SIGN, "H under 30% goes for -Sign- from " + f + ", was " + SaiyanForms.next(p));
+			Saiyan.setKi(p, 150f);
+			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "-Sign- from " + f + ", now " + Saiyan.form(p));
+		}
+		helper.succeed();
+	}
+
+	/** -Sign- raises Ki to 55%, Mastered to 60%; neither ever lowers it (above the floor only the 9 entry Ki goes). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraFormsTopKiUpToTheirFloor(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		float max = Saiyan.kiMax(p);
+		p.setHealth(p.getMaxHealth() * 0.25f);
+		Saiyan.setKi(p, 5f); // less than the entry cost: still allowed, the floor fills it
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) == null, "never refused for Ki");
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Base on 5 Ki");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 0.55f * max) < 0.01f, "5 -> 55%: " + Saiyan.ki(p));
+		Saiyan.setKi(p, 10f);
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.MASTERED_UI), "Mastered from -Sign-");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 0.60f * max) < 0.01f, "10 -> 60%: " + Saiyan.ki(p));
+		SaiyanForms.set(p, SaiyanForm.SSJ);
+		SaiyanForms.clearExhaustion(p);
+		Saiyan.setKi(p, 190f);
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Super Saiyan on 190 Ki");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 181f) < 0.01f, "above the floor only the entry cost goes: " + Saiyan.ki(p));
+		Saiyan.setKi(p, 195f);
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.MASTERED_UI), "Mastered");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 186f) < 0.01f, "the same for Mastered: " + Saiyan.ki(p));
+		helper.succeed();
+	}
+
+	/** v0.18.2 entry Ki, about 40% lower: one step each, so a change shows exactly which form moved. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void entryKiIsTheLowerV0182Price(GameTestHelper helper) {
+		int[] now = { 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9, 9, 9, 9, 0, 36 };
+		for (SaiyanForm f : SaiyanForm.values()) {
+			helper.assertTrue(Math.round(f.entryKi) == now[f.ordinal()], f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
+		}
+		helper.assertTrue(SaiyanConfig.SKIP_KI == 12f, "skipping costs 12 more, was " + SaiyanConfig.SKIP_KI);
+		helper.succeed();
+	}
+
 	private static ServerPlayer saiyan(GameTestHelper helper) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
@@ -303,7 +359,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		SaiyanForms.unlockAll(p, true);
 		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
 			SaiyanForms.set(p, f);
-			helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.UI_SIGN) == 15f, "-Sign- is a step up from " + f);
+			helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.UI_SIGN) == 9f, "-Sign- costs 9 from " + f);
 		}
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
 		helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.SSB) == 0f, "and Blue a step back down");
