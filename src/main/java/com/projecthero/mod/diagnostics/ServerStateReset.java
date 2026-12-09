@@ -79,6 +79,7 @@ public final class ServerStateReset {
 	 */
 	public static void clearAll() {
 		com.projecthero.mod.server.ServerRules.clearSessionState(); // v0.18.2: border/lock message clocks, lock test clock + op overrides
+		com.projecthero.mod.space.belt.BeltWorm.clearSessionState(); // v0.18.2: Voidmaw death spots (spawn cooldown)
 		com.projecthero.mod.squad.SquadKnockdown.clearSessionState(); // v0.17.5: squad knockdowns (boss bars hold players)
 		com.projecthero.mod.loot.LootMod.clearSessionState(); // v0.17.5: Med Kit heal timers
 		com.projecthero.mod.ironman.suit.MicroRepeaterCall.clearSessionState(); // v0.17.7: gametest situation overrides

@@ -20,7 +20,7 @@ and the structures, and phase 3 the mobs and the Ares Colossus, on top of the ho
 | `space/SpaceItems` | Items, the `OXYGEN` tank-charge component, the Space Helmet armour material, the Space creative tab. |
 | `space/worldgen/PlanetTerrain` | Each planet's surface shape and block choice, in plain Java. |
 | `space/worldgen/PlanetChunkGenerator` | `"type": "projecthero:planet"`, `"planet": "moon\|mars\|icy_moon"`. Writes `PlanetTerrain` into chunks. |
-| `space/worldgen/SpaceRocks`, `SpaceChunkGenerator` | `"type": "projecthero:space"`: the asteroid belt and the ring band; the rest of space is void. |
+| `space/worldgen/SpaceRocks`, `SpaceChunkGenerator` | `"type": "projecthero:space"`: the asteroid belt (v0.18.2: four kinds, cores, caves, clusters; see the belt section) and the ring band; the rest of space is void. |
 | `space/SpaceSpawnRules` | The phase 3 spawn hook (per dimension, see below). |
 | `client/space/SpaceSky`, `SpaceTextures` | The shared sky renderer and its generated planet textures. |
 | `client/space/SpaceClient` | Dimension effects, the four sky renderers, the overworld's high sky, the seamless flag. |
@@ -79,7 +79,7 @@ Built: see "Phase 2 (built)" below for what is there now. The notes in this sect
 - **Structures** (Lunar Base, Martian Ruins and boss arena, Crashed Alien Ship): a normal `worldgen/structure` +
   `structure_set` (+ template pools) whose `biomes` tag lists `projecthero:moon` / `mars` / `icy_moon`. Use
   `"project_start_to_heightmap": "WORLD_SURFACE_WG"` (the generators fill the WG heightmaps).
-- **Pirate Outpost** (in the belt): `SpaceRocks.asteroidAt(i, j, k)` gives each 36-block cell's asteroid. Either carve one into
+- **Pirate Outpost** (in the belt): `SpaceRocks.asteroidAt(i, j, k)` gives each 30-block (v0.18.2; was 36) cell's asteroid. Either carve one into
   a hollow outpost in `SpaceChunkGenerator.fillFromNoise`, or add a structure set for `projecthero:space` and place it at a
   belt coordinate (`SpaceBodies.inBelt`).
 - **New blocks**: register them in `SpaceBlocks` (they join `SpaceBlocks.ALL`, so the creative tab and the
@@ -397,6 +397,54 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
 ## The Mars Rover and the Sandworm (v0.18.2)
 
 `space/mars/rover` and `space/mars/worm`; everything about them is in docs/MARS_WORM_ROVER_REFERENCE.md.
+
+## The asteroid belt and the Voidmaw (v0.18.2)
+
+**Asteroids** (`space/worldgen/SpaceRocks`, every number is a constant there). One cell every 30 blocks (was 36) in the belt (r 3400..4000,
+Y 380..820). The chance a cell holds an asteroid is `beltDensity`: 60% in the middle of the band, fading over the outer 120 blocks.
+Radius 4..13 (biased small; 8% are big, 15..22), outline roughened +-35% by 3D noise, and capped so no block ever reaches past the belt's
+edge (`edge`, `roomFor`). A cell with no asteroid may hold a **cluster** of 3-6 small rocks (r 2..4.5) instead (30% x density).
+Each asteroid is one of four **kinds** (`Kind`); icy ones get commoner toward the outer edge (10% inner to 26% outer), then crystal 15%,
+metallic 25%, rocky the rest. Ores come in 2x2x2 blobs, only 2+ blocks in. Shares are of those inner blocks:
+
+| Kind | Rock (in noise patches) | Meteoric Iron | Stardust | Other ores |
+|---|---|---|---|---|
+| Rocky | Asteroid Rock, cobbled deepslate | 6% | 3% | deepslate coal 4%, iron 3%, copper 3%, redstone 1.5% |
+| Metallic | Asteroid Rock, smooth basalt | 12% | 2% | deepslate iron 5%, gold 2.5% |
+| Crystal | calcite, Asteroid Rock | 2% | 8% | amethyst block 4%, deepslate lapis 3%, diamond 0.35%, emerald 0.25% |
+| Icy | packed ice, Cryo Ice, blue ice, Asteroid Rock | 3% | 2% | Frozen Methane 4%, deepslate iron 2%, lapis 1.5%, diamond 0.2% |
+
+Belt-wide that is about 6.4% Meteoric Iron and 3.3% Stardust (was 4.5% / 2.5%). **Cores**: 7% of asteroids of radius 9+ have an ore
+heart of radius min(4, 0.3 r): rocky 35% Meteoric / 20% Stardust / 10% redstone / 4% diamond; metallic 45% Meteoric / 20% gold / 15% iron /
+10% Stardust; crystal 40% Stardust / 20% amethyst / 6% diamond / 4% emerald; icy 25% / 25% / 4% diamond / 10% Frozen Methane.
+**Caves**: 45% of asteroids of radius 11+ are hollow: a lumpy cave of radius about r/2 with a 2.3-block tunnel out to the surface
+(`door`); a crystal one is lined with amethyst (8% budding). No new ore was added. New asteroids only appear in chunks that
+haven't generated yet.
+
+**The Voidmaw** (`space/belt`: `BeltWorm` registration/spawns/rewards, `VoidmawEntity`, `VoidmawPart`, `VoidmawDebrisEntity`,
+`VoidmawPickaxe`; client `client/space/belt/VoidmawRenderer`, drawn in code from the spine, no model file). A 44-block worm; its body
+follows its head's path with the Sandworm's `SandwormSpine`; nine hit-boxes (head + 8). 650 health, 8 armour, never saved. Shared
+`BossThreat` table (range 96, holds during coil/lunge/burrow), purple boss bar within 96 blocks. Roams from asteroid to asteroid,
+tunnelling through them: carves a 2.2-block sphere (2.7 when bursting) at its maw, only asteroid materials (`VoidmawEntity.diet`), only
+in the space dimension inside the belt, never inside a structure piece, never with mobGriefing off; carved blocks don't drop, but ores
+it swallows add raw Meteoric Iron to the reward (1 per 4, at most 24).
+
+| Attack | What | Numbers |
+|---|---|---|
+| Lunge | rears back 0.8 s (maw open), darts at you | 14 damage, 1.5 b/t |
+| Coil | grabs you and circles you so the body winds round; you're held at the spot | 4 on grab, 3 every 0.5 s for 2.5 s; break free by dealing it 30 damage (it's stunned 2 s, maw open) or dashing (3.5 blocks out, or 1.2+ blocks in one tick) |
+| Debris Spit | 3 volleys of 3 chunks (4 when enraged) | 7 each, 1.3 b/t |
+| Burrow Ambush | dives into an asteroid 10..45 blocks from you (or into the dark 40 blocks off), rumbles 2 s (1.4 s enraged), bursts out at you, flinging 5 chunks | 16 damage, 1.7 b/t; chunks 4.9 |
+| Touch | bumping the body | 4, every 0.5 s |
+
+The open maw (head box) takes x1.5. Below 40% health it is 15% faster and spits more. **Spawns**: every 10 s per player in the belt
+(not creative/spectator) a 1-in-24 roll; none if a worm is within 400 blocks or one died within 400 blocks in the last 5 minutes
+(`BeltWorm.DEATHS`, cleared by ServerStateReset). It comes out of the biggest asteroid near a spot 70-100 blocks away. It leaves once no
+player is within 160 blocks for a minute. **Rewards**: every player who hurt it (within 200) gets `gameplay/voidmaw` (2-4 Voidmaw Plates,
+8-16 raw Meteoric Iron, 6-12 Stardust, 4-10 amethyst shards, 50% 1-3 diamonds, 30% 1-2 emeralds, 25% a Star Alloy Ingot), the swallowed
+ore, 120 XP and the `voidmaw` advancement; the kill counts in vanilla stats. **Voidmaw Pickaxe** (3 plates + Star Alloy Ingot + 2 sticks):
+Star Alloy tier, no "not on the ground" slowdown (`PlayerMixin`), 25% of ores it breaks drop twice. Op command:
+`/phvoidmaw summon | attack <lunge|coil|spit|burrow> | clear`. Tests: `AsteroidBeltGameTests`. Lang: `assets/projecthero_belt/lang`.
 
 ## Tests
 

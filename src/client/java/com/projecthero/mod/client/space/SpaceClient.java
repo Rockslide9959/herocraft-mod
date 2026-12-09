@@ -68,6 +68,7 @@ public final class SpaceClient {
 		HudRenderCallback.EVENT.register(SpaceHud::render);
 		com.projecthero.mod.client.space.village.MoonVillageClient.initialize(); // v0.18.2: the Moonfolk and their villages
 		com.projecthero.mod.client.space.mars.MarsClient.initialize(); // v0.18.2: Mars and the Trials of Ares
+		com.projecthero.mod.client.space.belt.VoidmawClient.initialize(); // v0.18.2: the Voidmaw
 		MarsWeatherClient.initialize(); // phase 2: Mars dust storms + dust devils, the crystal cluster render layer
 		MoonClient.initialize(); // v0.18.2
 		MarsRegionClient.initialize(); // v0.18.2: Mars's regions

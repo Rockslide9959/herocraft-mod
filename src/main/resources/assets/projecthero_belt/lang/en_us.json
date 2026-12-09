@@ -1,0 +1,21 @@
+{
+  "entity.projecthero.voidmaw": "The Voidmaw",
+  "entity.projecthero.voidmaw_part": "The Voidmaw",
+  "entity.projecthero.voidmaw_debris": "Asteroid Chunk",
+  "entity.projecthero.voidmaw.coming": "The asteroids tremble. Something huge is swimming through the belt...",
+  "entity.projecthero.voidmaw.grabbed": "The Voidmaw has you! Hit it hard or dash to break free",
+  "entity.projecthero.voidmaw.broke_free": "You broke its grip! Its maw is open",
+  "entity.projecthero.voidmaw.escaped": "You slipped out of its coils",
+  "entity.projecthero.voidmaw.beaten": "The Voidmaw shatters into crystal and stardust.",
+  "item.projecthero.voidmaw_plate": "Voidmaw Plate",
+  "item.projecthero.voidmaw_plate.desc": "A crystal scale from the Voidmaw's back. Three make a Voidmaw Pickaxe",
+  "item.projecthero.voidmaw_pickaxe": "Voidmaw Pickaxe",
+  "item.projecthero.voidmaw_pickaxe.desc": "Digs at full speed while you float. A quarter of the ores it breaks drop twice",
+  "item.projecthero.voidmaw_spawn_egg": "Voidmaw Spawn Egg",
+  "advancement.projecthero.voidmaw.title": "Worm of the Void",
+  "advancement.projecthero.voidmaw.description": "Defeat the Voidmaw, the giant worm of the asteroid belt",
+  "projecthero.guide.space.belt_mining": "Mining the belt",
+  "projecthero.guide.space.belt_mining.body": "Each asteroid is one of four kinds, and you can tell them apart from outside. Rocky ones (dark rock and deepslate) hold coal, iron, copper and redstone. Metallic ones (rock and grey basalt) have twice the Meteoric Iron, plus iron and gold. Crystal ones (white calcite) are full of Stardust, amethyst and lapis, and are the only place in the belt with diamonds and emeralds. Icy ones (packed ice and Cryo Ice, more common toward the outer edge) hold Frozen Methane and a bit of everything. Every kind has Meteoric Iron and Stardust. The biggest asteroids can be hollow, with a tunnel leading into a cave (a crystal one is lined with amethyst like a geode). A few have a dense ore core in the middle, so dig to the centre of the big ones. Look out for clusters of small rocks between them too.",
+  "projecthero.guide.space.voidmaw": "The Voidmaw",
+  "projecthero.guide.space.voidmaw.body": "A crystal-plated worm 44 blocks long roams the asteroid belt, tunnelling straight through asteroids. Only one hunts in any part of the belt, and after one dies it's a few minutes before another comes. It switches to whoever hurts it most. It lunges at you with its maw open, spits volleys of asteroid chunks, and dives into a nearby asteroid, rumbling, before it bursts out at you. It can also coil around you and squeeze: deal it 30 damage (you or your friends) or dash away to break free, and if you hit it free it's stunned for a moment. Its open glowing maw takes half again as much damage. Below 40% health it's faster and spits more. Everyone who fought it gets Voidmaw Plates, Meteoric Iron, Stardust, often diamonds, and some of the ore it swallowed. Three Voidmaw Plates, a Star Alloy Ingot and two sticks make the Voidmaw Pickaxe: it digs at full speed while you float, and a quarter of the ores it breaks drop twice."
+}

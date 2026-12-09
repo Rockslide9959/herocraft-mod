@@ -134,6 +134,15 @@ public abstract class PlayerMixin {
 		}
 	}
 
+	/** v0.18.2: the Voidmaw Pickaxe digs at full speed while you float (zero gravity, jetpack). */
+	@Inject(method = "getDestroySpeed", at = @At("RETURN"), cancellable = true)
+	private void projecthero$voidmawPickaxe(BlockState state, CallbackInfoReturnable<Float> cir) {
+		Player self = (Player) (Object) this;
+		if (!self.onGround() && !self.isInWater() && com.projecthero.mod.space.belt.VoidmawPickaxe.floatsFree(self)) {
+			cir.setReturnValue(cir.getReturnValue() * 5.0f);
+		}
+	}
+
 	/**
 	 * v0.16.6 (user): Spider-Man (any wall-crawler) stuck to a wall or ceiling mines at normal speed -- this lifts vanilla's
 	 * x5 "not on the ground" penalty while attached (SpiderClimb.attached reads the side's own copy of the climb engine).
