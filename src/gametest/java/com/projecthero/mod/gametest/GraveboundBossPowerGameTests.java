@@ -77,7 +77,15 @@ public class GraveboundBossPowerGameTests implements FabricGameTest {
 				level.setChunkForced(cx, cz, true);
 			}
 		}
-		helper.runAfterDelay(10, body);
+		// v0.18.2: wait until they really are entity-ticking -- a fixed 10 ticks was too short on a slow CI runner, and every
+		// area query (all of Cryokinesis's moves) then saw nothing while a directly aimed move (Chain Lightning) still landed
+		helper.startSequence().thenWaitUntil(() -> {
+			for (int x = center.getX() - radius; x <= center.getX() + radius; x += 8) {
+				for (int z = center.getZ() - radius; z <= center.getZ() + radius; z += 8) {
+					helper.assertTrue(level.isPositionEntityTicking(new BlockPos(x, center.getY(), z)), "arena chunks entity-ticking");
+				}
+			}
+		}).thenIdle(2).thenExecute(body);
 	}
 
 	private static void release(ServerLevel level, BlockPos center, int radius) {
@@ -349,12 +357,6 @@ public class GraveboundBossPowerGameTests implements FabricGameTest {
 				clearCorridor(level, at);
 				EmpoweredZombie cryo = boss(level, at, CryokinesisBoss.POWER_KEY);
 				Wolf b = pet(level, at.offset(9, 0, 0));
-				// diagnostics (CI-only failure): does a plain hit from this boss land on the pet at all?
-				boolean probe = b.hurt(cryo.damageSources().mobAttack(cryo), 1.0f);
-				float probeHp = b.getHealth();
-				b.setHealth(b.getMaxHealth());
-				b.invulnerableTime = 0;
-				b.hurtTime = 0;
 				driveUntil(level, cryo, b, bossAt, bossAt.add(9, 0, 0), 64, () -> {
 					frosted[0] |= FrostStacks.stacks(b) > 0 || FrostStacks.frozen(b);
 					clearCorridor(level, at); // its own Ice Wall blocks the next Freeze Beam's line of sight
@@ -362,8 +364,8 @@ public class GraveboundBossPowerGameTests implements FabricGameTest {
 				cryoHurt = b.getHealth() < b.getMaxHealth();
 				cryoInfo = " (attempt " + (attempt + 1) + ", used " + cryo.primaryController().usedAbilities() + ", pet " + b.getHealth()
 						+ "/" + b.getMaxHealth() + ", sees " + cryo.hasLineOfSight(b) + ", boss removed " + cryo.isRemoved()
-						+ ", difficulty " + level.getDifficulty() + ", probe " + probe + " hp " + probeHp + ", frosted " + frosted[0]
-						+ ", boss frozen " + com.projecthero.mod.hero.power.p09.FrostStacks.frozen(cryo) + ", victim " + com.projecthero.mod.event.boss.BossTargets.isVictim(cryo, b)
+						+ ", difficulty " + level.getDifficulty() + ", frosted " + frosted[0]
+						+ ", boss frozen " + com.projecthero.mod.hero.power.p09.FrostStacks.frozen(cryo) + ", victim " + com.projecthero.mod.event.boss.BossTargets.isVictim(cryo, b) + ", entity-ticking " + level.isPositionEntityTicking(b.blockPosition())
 						+ ", pet inv " + b.invulnerableTime + ", scale " + cryo.abilityDamageScale() + ")";
 				cryo.discard();
 				b.discard();
