@@ -31,7 +31,7 @@ The World's (`projecthero:stand.the_world.<name>`), so no ORA clip plays for DIO
 | G | **Muda Chase** | Ora Chase's engine |
 | Shift+G | **Road Roller Da!** | a steamroller drops on the aimed spot (up to 24 blocks) 0.6 s later: 34 damage within 3.5 blocks, flattens and stuns 1 s. 25 Stamina, 30 s |
 | X | **Stand Jump** | same engine |
-| Shift+X | **Time Skip Step** | blink behind the creature you aim at (16 blocks) or 8 blocks forward, facing it. 12 Stamina, 6 s |
+| Shift+X | **Time Skip Step** | v0.18.2: up to **70 blocks**, behind the creature you aim at (facing its back), or with no target to where you look: the block your look hits, dropped onto the floor below (24 blocks at most), else the furthest safe standing spot back along the line. Never a wall, the void, lava/fire/cactus. A mount and its riders go with you. 12 Stamina, **4 s** |
 | Z hold | **WRYYY Breaker** | Star Breaker's engine |
 | Shift+Z | **ZA WARUDO** | the time stop (below); again to resume early |
 | V hold | **Stand Guard** | same engine |

@@ -11202,7 +11202,7 @@
   "projecthero.stand.move.road_roller": "Road Roller Da!",
   "projecthero.stand.move.road_roller.desc": "A road roller drops out of the sky onto the creature you aim at (or the block you look at), up to 24 blocks away. It lands after 0.6 s: 34 damage to everything within 3.5 blocks, stunned for 1 s. 25 Stamina, 30 s.",
   "projecthero.stand.move.time_step": "Time Skip Step",
-  "projecthero.stand.move.time_step.desc": "Stop time for an instant and step: behind the creature you aim at (16 blocks), facing its back, or else 8 blocks forward, short of walls. 12 Stamina, 6 s.",
+  "projecthero.stand.move.time_step.desc": "Stop time for an instant and step up to 70 blocks: behind the creature you aim at, facing its back, or else to where you look, onto a safe floor (never into a wall or over the void). Your mount comes with you. 12 Stamina, 4 s.",
   "projecthero.stand.move.za_warudo": "ZA WARUDO",
   "projecthero.stand.move.za_warudo.desc": "ULTIMATE. \"ZA WARUDO! Toki wo tomare!\" Time stops across your whole dimension for a flat 9 seconds (DIO's record), paid up front: 40 Stamina, no drain. Only you move -- and Star Platinum users, who move in your stop as you do in theirs. Your hits are held back and land together, 30% harder, when time resumes. You walk, not fly. Shift+Z again ends it early. 100 s cooldown.",
   "projecthero.stand.move.knife_ring": "Knife Ring",
