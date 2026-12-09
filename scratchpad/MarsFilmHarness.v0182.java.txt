@@ -80,7 +80,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(mode.startsWith("patrol") ? 110_000L : 1_500_000L);
+				Thread.sleep(mode.startsWith("patrol") ? 110_000L : mode.startsWith("sink") ? 170_000L : 1_500_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -169,7 +169,7 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			mc.options.bobView().set(false);
 			mc.options.guiScale().set(2);
 			mc.options.hideGui = true;
-			mc.options.renderDistance().set(mode.startsWith("walk") ? 12 : mode.startsWith("patrol") ? 8 : 20);
+			mc.options.renderDistance().set(mode.startsWith("walk") ? 12 : mode.startsWith("patrol") || mode.startsWith("sink") ? 8 : 20);
 			mc.options.broadcastOptions(); // the server sends only as many chunks as the client last asked for
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
 			server(mc, p -> {
@@ -229,6 +229,8 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			finish(mc, 5);
 		} else if (mode.startsWith("steps")) {
 			steps(mc);
+		} else if (mode.startsWith("sink")) {
+			sink(mc);
 		} else if (mode.startsWith("patrol")) {
 			patrol(mc);
 		} else if (mode.startsWith("stills")) {
@@ -648,6 +650,55 @@ public final class MarsFilmHarness implements ClientModInitializer {
 			z += (a[1] + (b[1] - a[1]) * f) / 5;
 		}
 		return new Vec3(x, soft(x, z) + up, z);
+	}
+
+	/** v0.18.2 entrances: the nearest great sinkhole (stills + a flight down its ramp) and a city's open grand tomb. About 2 minutes. */
+	private static void sink(Minecraft mc) {
+		var sinks = mars.mars().sinks();
+		MarsSinks.Site s = null;
+		for (long i = -4; i <= 4; i++) {
+			for (long j = -4; j <= 4; j++) {
+				var t = sinks.site(i, j);
+				s = t != null && (s == null || Math.hypot(t.x(), t.z()) < Math.hypot(s.x(), s.z())) ? t : s;
+			}
+		}
+		var site = s;
+		System.out.println("[HARNESS] sinkhole " + site);
+		at(3, () -> server(mc, p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20000, 0, false, false))));
+		Vec3 mid = new Vec3(site.x() + 0.5, site.top(), site.z() + 0.5);
+		still(mc, "sinkhole_far", mid.add(70, 38, 40), mid.add(0, -6, 0), 360);
+		still(mc, "sinkhole_rim", mid.add(26, 3, 6), mid.add(-10, -14, -2), 80);
+		still(mc, "sinkhole_down", mid.add(1, 8, 1), mid.add(4, -60, 2), 120);
+		int[] b = site.bottom();
+		still(mc, "sinkhole_cavern", new Vec3(b[0] + 0.5, b[1] + 2.5, b[2] + 0.5), new Vec3(site.x() - 8, b[1] + 3, site.z() + 10), 160);
+		double turns = (site.top() - MarsSinks.FLOOR) / (double) MarsSinks.PITCH, r = (MarsSinks.INNER + MarsSinks.OUTER) / 2.0;
+		move(mc, "sinkhole_descent", 520, 160, q -> {
+			double a = (q * turns + site.phase()) * 2 * Math.PI;
+			return new Vec3(site.x() + Math.cos(a) * r, site.top() - MarsSinks.PITCH * q * turns + 2.2, site.z() + Math.sin(a) * r);
+		}, q -> {
+			double a = (q * turns + site.phase() + 0.07) * 2 * Math.PI;
+			return new Vec3(site.x() + Math.cos(a) * r, site.top() - MarsSinks.PITCH * (q * turns + 0.07) + 1.6, site.z() + Math.sin(a) * r);
+		});
+		try {
+			var plan = com.projecthero.mod.space.mars.city.MarsCities.class.getDeclaredMethod("plan", PlanetTerrain.class, long.class, long.class);
+			plan.setAccessible(true);
+			for (long i = 0; i < 6; i++) {
+				var p = (com.projecthero.mod.space.mars.city.CityPlan) plan.invoke(null, mars, i, 0L);
+				var w = p.ways.stream().filter(v -> v.grand() && v.open()).findFirst().orElse(null);
+				if (w == null) {
+					continue;
+				}
+				int t = w.turn() & 3, dx = t == 1 ? -1 : t == 3 ? 1 : 0, dz = t == 0 ? 1 : t == 2 ? -1 : 0;
+				Vec3 door = new Vec3(w.x() + 0.5 + dx * 17, w.surface() + 3, w.z() + 0.5 + dz * 17);
+				System.out.println("[HARNESS] grand tomb " + w);
+				still(mc, "city_tomb_open", door.add(dx * 22 + dz * 9, 5, dz * 22 + dx * 9), door, 260);
+				still(mc, "city_tomb_inside", door.add(dx * 2, 0, dz * 2), new Vec3(w.x() + 0.5, w.surface() - 10, w.z() + 0.5), 80);
+				break;
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		finish(mc, at + 10);
 	}
 
 	private static volatile Vec3 leaderAt;

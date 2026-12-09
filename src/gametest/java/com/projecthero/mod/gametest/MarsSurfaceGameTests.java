@@ -105,8 +105,9 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 			}
 			com.projecthero.mod.ProjectHeroMod.LOGGER.info("Mars sinkhole chunk {} us, plain chunk beside it {} us", (t1 - t0) / 1000, (System.nanoTime() - t1) / 1000);
 		}
-		int n = MarsSinks.ROOM + 3, size = n * 2 + 1;
+		all.sort(java.util.Comparator.comparingInt(MarsSinks.Site::relief).reversed()); // the most uneven first
 		for (MarsSinks.Site s : all.subList(0, 3)) {
+			int n = Math.max(MarsSinks.ROOM, s.mouth()) + 3, size = n * 2 + 1;
 			BlockState[][] cols = new BlockState[size * size][];
 			for (int x = -n; x <= n; x++) {
 				for (int z = -n; z <= n; z++) {
@@ -123,8 +124,12 @@ public class MarsSurfaceGameTests implements FabricGameTest {
 				}
 				int x = (int) Math.floor(s.x() + Math.cos(ang) * mid), z = (int) Math.floor(s.z() + Math.sin(ang) * mid), y = (int) Math.floor(hs);
 				BlockState[] c = col.apply((x - s.x() + n) * size + z - s.z() + n);
-				h.assertFalse(open(c[y + 64]), "a ramp to stand on at " + x + " " + y + " " + z);
-				h.assertTrue(open(c[y + 65]) && open(c[y + 66]), "room to walk on the ramp at " + x + " " + y + " " + z);
+				int g = y + 1; // the ramp's surface: the top solid block within a step of the path (half slabs make it ragged)
+				while (g >= y - 1 && open(c[g + 64])) {
+					g--;
+				}
+				h.assertTrue(g >= y - 1, "a ramp to stand on at " + x + " " + y + " " + z + " in " + s);
+				h.assertTrue(open(c[g + 65]) && open(c[g + 66]), "room to walk on the ramp at " + x + " " + g + " " + z + " in " + s);
 			}
 			// the cavern at the bottom is one the Trials take you from: open overhead, room on two sides, below Y -40
 			int good = 0;

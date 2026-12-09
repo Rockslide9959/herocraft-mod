@@ -5,7 +5,7 @@ const cut = (from, to, rep) => { const a = s.indexOf(from), b = s.indexOf(to, a)
 s = s.replace(/MoonFilmHarness/g, 'MarsFilmHarness').replace(/moon\.flag/g, 'mars.flag').replace(/SpaceDimensions\.MOON/g, 'SpaceDimensions.MARS').replace(/moon_film/g, 'mars_film').replace('"MOON_"', '"MARS_"')
   .replace(/moon-watchdog/, 'mars-watchdog').replace('import com.projecthero.mod.space.worldgen.MoonMaw;\n', '').replace('import com.projecthero.mod.space.worldgen.MoonRegions;\n', 'import com.projecthero.mod.space.mars.surface.*;\n')
   .replace(/\bmoon\b(?=[.;]| =)/g, 'mars').replace(/lunar noon/, 'noon').replace('24000L', 'mode.contains("night") ? 18000L : 5000L').replace('|terrain" or "|maw" or "|mobs"', '|map" (a map and timings), "|stills", "|films", "|storm", add "_night" for night')
-  .replace('mode.equals("mobs") ? 5 : 14', 'mode.startsWith("walk") ? 12 : mode.startsWith("patrol") ? 8 : 20').replace('new WorldOptions(5175L', 'new WorldOptions(Long.getLong("mars.seed", 5175L)').replace('780_000L', 'mode.startsWith("patrol") ? 110_000L : 1_500_000L');
+  .replace('mode.equals("mobs") ? 5 : 14', 'mode.startsWith("walk") ? 12 : mode.startsWith("patrol") || mode.startsWith("sink") ? 8 : 20').replace('new WorldOptions(5175L', 'new WorldOptions(Long.getLong("mars.seed", 5175L)').replace('780_000L', 'mode.startsWith("patrol") ? 110_000L : mode.startsWith("sink") ? 170_000L : 1_500_000L');
 cut('			if (mode.equals("mobs")) {', '		}\n		if (tk > 70) {', '			plan(mc);\n');
 cut('	private static void terrain(Minecraft mc) {', '	private static void createWorld() {', fs.readFileSync('scratchpad/MarsFilmPlans.v0182.java.txt', 'utf8').replace(/\r\n/g, '\n') + '\n');
 fs.writeFileSync('scratchpad/MarsFilmHarness.v0182.java.txt', s);
