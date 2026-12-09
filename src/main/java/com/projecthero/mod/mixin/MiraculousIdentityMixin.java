@@ -23,6 +23,9 @@ public abstract class MiraculousIdentityMixin {
 		if (hero == null) {
 			hero = com.projecthero.mod.omnitrix.Omnitrix.alienName((Player) (Object) this); // v0.17.2: a Ben 10 alien goes by its name
 		}
+		if (hero == null) { // v0.18.2: a Potara fusion goes by the fused name (Goku + Vegeta = Gogeta)
+			hero = com.projecthero.mod.saiyan.potara.Potara.fusedName((Player) (Object) this);
+		}
 		if (hero == null) { // v0.18.2: a champion of the Trials of Ares
 			hero = com.projecthero.mod.space.mars.fighters.GladiatorGear.titled((Player) (Object) this, cir.getReturnValue()).orElse(null);
 		}

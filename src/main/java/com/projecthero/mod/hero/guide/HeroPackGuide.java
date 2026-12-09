@@ -2342,7 +2342,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "outfits", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
+			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "outfits", "potara", "tail", "changing", "kaioken", "ssj", "ssj2", "ssj3",
 					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");

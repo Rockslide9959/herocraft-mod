@@ -56,5 +56,6 @@ public final class SaiyanItems {
 		output.accept(DIVINE_KI_CORE);
 		output.accept(KI_BEACON_ITEM);
 		SaiyanOutfitItem.addToCreativeTab(output);
+		output.accept(com.projecthero.mod.saiyan.potara.PotaraEarringItem.EARRING);
 	}
 }

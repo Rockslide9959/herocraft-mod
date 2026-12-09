@@ -237,3 +237,24 @@ colour reference.
 **Ki bonus:** a full set (all three slots, either outfit, mixed is fine) multiplies Ki regen and the V charge by
 `SaiyanConfig.OUTFIT_KI_BONUS` = 1.3 (`SaiyanOutfitItem.kiMultiplier`, read by `Saiyan.kiRegen` / `Saiyan.chargeRate`, so the HUD flow
 shows it too). Full set rather than per piece: one rule to read on the tooltip. Gametests: `SaiyanOutfitGameTests`.
+
+## Potara Earrings (v0.18.2)
+
+User pick: "You and a squadmate each wear one earring and stand close. You fuse into one stronger warrior for 60 s: both health bars added
+together, about +30% power, and a mix of both players' skins. The player who wore it first is in control, and the other rides along watching.
+Afterwards you split and both get a cooldown."
+
+- `saiyan/potara/PotaraEarringItem`: worn in the head slot. It's an ArmorItem with no protection whose layer draws only two earrings, so the
+  Saiyan hair still shows. Right-click puts ONE on from a pair. Saiyan-only (use() refused, `enforce` each tick). Recipe: 2 gold + emerald + diamond = 2 earrings.
+- `saiyan/potara/Potara` (server): two wearers within 4 blocks in one dimension fuse. Whoever put theirs on first (`FIRST_WORN`) controls and keeps
+  their form and Ki. The partner becomes a spectator with the camera locked to the controller (re-locked every tick). Their old game mode is kept in an
+  entity tag (`projecthero.potara_mode.<mode>`), so a crash never leaves them a spectator: it's restored when they join. The controller gets the
+  partner's max health (a transient modifier) and current health added. `Saiyan.power` adds `PotaraConfig.POWER_BONUS`. The fusion ends after 60 s;
+  on death (ALLOW_DEATH: split instead, both on 4 health); when either player disconnects or changes dimension; or when the server stops (split
+  before saving). On the split the health left is shared by max health and the partner appears 1.2 blocks to the controller's right. Both earrings are
+  used up and both wait 10 minutes. The static maps are UUID-keyed and cleared in `ServerStateReset`.
+- Sync: `PotaraSyncPayload` (the whole list, to everyone, on every change and on join) fills `Potara.CLIENT`. The fused name (first half of one name
+  plus second half of the other, so Goku + Vegeta = Gogeta) goes through `MiraculousIdentityMixin` (getDisplayName). The skin comes from
+  `PotaraClient.skin` via `PotaraSkinMixin`: the controller's face, and everything else an even per-pixel blend, with the partner's skin read through
+  the tab list. The HUD shows a Fusion Meter under the Ki bar, and the Power % includes the bonus.
+- Gametests: `PotaraGameTests`. Films: the `potara` and `fp_potara` scenes (a real stand-in partner on an embedded channel).

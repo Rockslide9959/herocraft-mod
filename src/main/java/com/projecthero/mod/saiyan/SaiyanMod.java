@@ -36,6 +36,7 @@ public final class SaiyanMod {
 
 	public static void initialize() {
 		SaiyanItems.initialize();
+		com.projecthero.mod.saiyan.potara.Potara.initialize(); // v0.18.2: Potara Earrings, two-player fusion
 		SaiyanDamage.initialize();
 		com.projecthero.mod.saiyan.ape.SaiyanApe.onTailCut = SaiyanDamage::loseTail;
 		com.projecthero.mod.saiyan.beacon.KiTransmission.initialize();

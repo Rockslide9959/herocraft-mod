@@ -378,9 +378,12 @@ public final class SaiyanKitClient {
 			float[] st = STANCE.get(p.getId());
 			boolean on = SaiyanFx.charging(p);
 			if (st != null || on) {
-				st = st == null ? new float[2] : st;
+				st = st == null ? new float[3] : st;
+				if (on && st[1] <= 0.001f) {
+					st[2] = now; // a fresh power-up: its wind-up starts now (v0.18.2: played once, then held)
+				}
 				st[0] = st[1];
-				st[1] = Mth.clamp(st[1] + (on ? 0.25f : -0.2f), 0f, 1f);
+				st[1] = Mth.clamp(st[1] + (on ? 0.34f : -0.16f), 0f, 1f);
 				STANCE.put(p.getId(), st);
 			}
 			long[] an = ANIMS.get(p.getId());
@@ -434,6 +437,12 @@ public final class SaiyanKitClient {
 	static float chargeStance(Player p, float partial) {
 		float[] st = STANCE.get(p.getId());
 		return st == null ? 0f : Mth.lerp(partial, st[0], st[1]);
+	}
+
+	/** Ticks since this player's power-up (V) began, for its one-off wind-up; 0 if none. */
+	static float chargeAge(Player p, float partial) {
+		float[] st = STANCE.get(p.getId());
+		return st == null ? 0f : Math.max(0f, p.level().getGameTime() + partial - st[2]);
 	}
 
 	/** Set while an afterimage is drawn: the pose it was left in. */
