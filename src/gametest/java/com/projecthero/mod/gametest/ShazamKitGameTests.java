@@ -445,10 +445,22 @@ public class ShazamKitGameTests implements FabricGameTest {
 			helper.assertTrue(Shazam.cooldownRemaining(p, ShazamAbilityManager.THUNDERSTRIKE) == ShazamConfig.ULT_COOLDOWN, "90 s");
 			helper.assertFalse(ShazamMoves.use(p, ShazamAbilityManager.HERCULES_COMBO), "no other move while it runs");
 		});
-		tickFor(helper, p, 2, 2 + ShazamConfig.ULT_RELEASE_AT);
+		// ticked by hand, measuring only the tick the bolt is released on: in the full CI run other tests' area moves can reach this
+		// zombie during the long rise, so the health lost over the whole window was not the release alone
+		float[] release = { -1f };
+		for (int i = 2; i <= 2 + ShazamConfig.ULT_RELEASE_AT; i++) {
+			helper.runAfterDelay(i, () -> {
+				boolean rising = Shazam.eternityAge(p) >= 0;
+				float before = a.getHealth();
+				Shazam.tick(p);
+				if (rising && Shazam.eternityAge(p) < 0) {
+					release[0] = lost(before, a);
+				}
+			});
+		}
 		helper.runAfterDelay(4 + ShazamConfig.ULT_RELEASE_AT, () -> {
 			helper.assertTrue(Shazam.eternityAge(p) < 0, "released");
-			helper.assertTrue(near(lost(h[0], a), ShazamConfig.ULT_DAMAGE), "40 within 8, took " + lost(h[0], a));
+			helper.assertTrue(near(release[0], ShazamConfig.ULT_DAMAGE), "40 within 8, took " + release[0] + " on the release tick");
 			helper.assertTrue(p.getHealth() == p.getMaxHealth(), "the bolt never hurts him");
 			helper.assertTrue(ShazamCombat.thunderCharged(p), "thunder-charged");
 			helper.assertTrue(Shazam.state(p).thunderUntil - helper.getLevel().getGameTime() <= ShazamConfig.ULT_CHARGED_TICKS
