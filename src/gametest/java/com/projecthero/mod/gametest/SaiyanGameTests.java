@@ -176,17 +176,17 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hClimbsKaiokenFromTheStart(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 100, EPS, "straight to III: 60 and 20 for each skipped");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 60, EPS, "straight to III: 36 and 12 for each skipped (v0.18.2: was 60 + 20 each)");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.SSJ) && !SaiyanForms.enter(p, SaiyanForm.SSG), "the rest is locked");
 		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3 }) {
 			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == f, "H: " + f + ", was " + Saiyan.form(p));
 		}
-		near(helper, Saiyan.ki(p), 140, EPS, "10, 20 and 30 Ki");
+		near(helper, Saiyan.ki(p), 164, EPS, "6, 12 and 18 Ki");
 		helper.assertTrue(!SaiyanForms.pressNext(p), "the top of the line");
 		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "back down");
-		near(helper, Saiyan.ki(p), 140, EPS, "for free");
+		near(helper, Saiyan.ki(p), 164, EPS, "for free");
 		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "Shift+H: Base");
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 60, EPS, "mastered: no surcharge");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 36, EPS, "mastered: no surcharge");
 		helper.succeed();
 	}
 

@@ -48,11 +48,13 @@ public final class SaiyanItems {
 		};
 		KI_BEACON_ITEM = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("ki_beacon"), beacon);
 		beacon.registerBlocks(Item.BY_BLOCK, beacon);
+		SaiyanOutfitItem.register(); // v0.18.2: Goku and Vegeta outfits
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(SAIYAN_BLOOD);
 		output.accept(DIVINE_KI_CORE);
 		output.accept(KI_BEACON_ITEM);
+		SaiyanOutfitItem.addToCreativeTab(output);
 	}
 }

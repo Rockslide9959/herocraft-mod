@@ -41,7 +41,9 @@ public final class SaiyanConfig {
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
 	/** Extra Ki for each unmastered form the wheel skips, on top of the climb's own price. */
-	public static final float SKIP_KI = 20f;
+	public static final float SKIP_KI = 12f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost")
+	/** v0.18.2 (user): entering Ultra Instinct -Sign- / Mastered Ultra Instinct tops the Ki bar up to at least this share of the maximum. */
+	public static final float UI_SIGN_KI_FLOOR = 0.55f, MASTERED_UI_KI_FLOOR = 0.60f;
 	/** Kaioken's burn stops here and never kills. */
 	public static final float BURN_FLOOR = 2f;
 	public static final int BURN_EVERY = 10;
