@@ -113,7 +113,7 @@ public final class SpaceDimensions {
 
 	/**
 	 * How unbreathable the air is at {@code y} in {@code dim}: 0 = normal air, 1 = none. Thin above Y 1800 on Earth (linear to
-	 * none at Y 6,000), none in space and on every planet (Mars' air is too thin to breathe).
+	 * none at Y 3,000), none in space and on every planet (Mars' air is too thin to breathe).
 	 */
 	public static float airThinness(ResourceKey<Level> dim, double y) {
 		if (isSpaceRelated(dim)) {

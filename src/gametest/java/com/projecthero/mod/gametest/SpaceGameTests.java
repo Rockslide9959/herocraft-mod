@@ -51,17 +51,51 @@ public class SpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void spaceHandOffLinesAndPositions(GameTestHelper helper) {
-		helper.assertTrue(!SpaceMath.earthToSpace(5_999.9) && SpaceMath.earthToSpace(6_000), "Earth -> space at Y 6,000");
+		helper.assertTrue(!SpaceMath.earthToSpace(2_999.9) && SpaceMath.earthToSpace(3_000) && !SpaceMath.earthToSpace(2_000), "Earth -> space at Y 3,000 (v0.18.2)");
 		helper.assertTrue(SpaceMath.spaceToEarth(-0.1) && !SpaceMath.spaceToEarth(0), "space -> Earth below Y 0");
-		Vec3 s = SpaceMath.earthToSpacePos(new Vec3(5000, 6_000, -300));
+		Vec3 s = SpaceMath.earthToSpacePos(new Vec3(5000, 3_000, -300));
 		helper.assertTrue(near(s.y, SpaceMath.SPACE_ARRIVAL_Y, 1e-9) && !SpaceMath.spaceToEarth(s.y), "arrive above the floor (no bounce)");
 		Vec3 e = SpaceMath.spaceToEarthPos(new Vec3(s.x, -1, s.z), 5000, -300);
 		helper.assertTrue(near(e.x, 5000, 1e-6) && near(e.z, -300, 1e-6), "same column back down");
 		helper.assertTrue(!SpaceMath.earthToSpace(e.y), "arrive below the hand-off line (no bounce)");
 		// altitude is continuous across the hand-off (within the arrival offsets)
-		double before = SpaceMath.earthAltitude(true, false, 6_000), after = SpaceMath.earthAltitude(false, true, s.y);
+		double before = SpaceMath.earthAltitude(true, false, 3_000), after = SpaceMath.earthAltitude(false, true, s.y);
 		helper.assertTrue(Math.abs(after - before) <= 10, "altitude jumps at most 10 blocks: " + before + " -> " + after);
 		helper.succeed();
+	}
+
+	/** v0.18.2 (user): beds don't explode in space. The dimension types (GameTestServer has no datapack dimensions, so read the files). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void spaceBedsWorkAndSetSpawn(GameTestHelper helper) {
+		for (String d : new String[] { "moon", "mars", "icy_moon", "space", "galactus_orbit", "trials" }) {
+			com.google.gson.JsonObject j = dimType(d);
+			helper.assertTrue(j.get("bed_works").getAsBoolean(), "a bed doesn't explode in " + d);
+			boolean settle = !d.equals("galactus_orbit") && !d.equals("trials");
+			helper.assertTrue(j.get("respawn_anchor_works").getAsBoolean() == settle, "anchors work in " + d + ": " + settle);
+		}
+		for (var k : java.util.List.of(SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON, SpaceDimensions.SPACE)) {
+			helper.assertTrue(com.projecthero.mod.space.SpaceBeds.settles(k) && !com.projecthero.mod.space.SpaceBeds.arena(k), "a bed sets spawn in " + k.location());
+		}
+		helper.assertTrue(com.projecthero.mod.space.SpaceBeds.arena(com.projecthero.mod.galactus.orbit.GalactusOrbit.DIMENSION)
+				&& com.projecthero.mod.space.SpaceBeds.arena(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "arenas are inert");
+		helper.assertTrue(!com.projecthero.mod.space.SpaceBeds.settles(Level.OVERWORLD) && !com.projecthero.mod.space.SpaceBeds.settles(Level.NETHER)
+				&& !com.projecthero.mod.space.SpaceBeds.arena(Level.OVERWORLD), "vanilla rules elsewhere");
+		// on Earth a bed still sets spawn the normal way (the mixin leaves natural dimensions alone)
+		net.minecraft.server.level.ServerPlayer p = helper.makeMockServerPlayerInLevel();
+		net.minecraft.core.BlockPos bed = helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2));
+		helper.getLevel().setBlockAndUpdate(bed, net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState());
+		p.moveTo(bed.getX() + 0.5, bed.getY(), bed.getZ() + 1.5);
+		p.startSleepInBed(bed);
+		helper.assertTrue(bed.equals(p.getRespawnPosition()) && p.getRespawnDimension() == helper.getLevel().dimension(), "bed set spawn: " + p.getRespawnPosition());
+		helper.succeed();
+	}
+
+	private static com.google.gson.JsonObject dimType(String name) {
+		try (var in = SpaceGameTests.class.getResourceAsStream("/data/projecthero/dimension_type/" + name + ".json")) {
+			return com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -70,9 +104,9 @@ public class SpaceGameTests implements FabricGameTest {
 			helper.assertTrue(SpaceMath.navyFade(y) == 0 && SpaceMath.blackFade(y) == 0 && SpaceMath.starFade(y) == 0 && SpaceMath.earthFade(y) == 0
 					&& SpaceMath.planetFade(y) == 0 && SpaceMath.fogThin(y) == 0 && !SpaceMath.fullSpaceSky(y), "vanilla sky at Y " + y);
 		}
-		helper.assertTrue(SpaceMath.navyFade(1200) == 1 && SpaceMath.blackFade(3600) == 1 && SpaceMath.earthFade(2700) == 1
-				&& SpaceMath.planetFade(4500) == 1, "fades complete");
-		helper.assertTrue(SpaceMath.fullSpaceSky(5_999), "the full space sky well before the hand-off");
+		helper.assertTrue(SpaceMath.navyFade(600) == 1 && SpaceMath.blackFade(1800) == 1 && SpaceMath.earthFade(1350) == 1
+				&& SpaceMath.planetFade(2250) == 1, "fades complete");
+		helper.assertTrue(SpaceMath.fullSpaceSky(2_999), "the full space sky well before the hand-off");
 		float last = -1;
 		for (int y = 320; y <= 7000; y += 50) {
 			float b = SpaceMath.blackFade(y);
@@ -84,9 +118,9 @@ public class SpaceGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void spaceAirThinsAndOxygenSteps(GameTestHelper helper) {
-		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 1800) == 0f, "breathable to Y 1800");
-		helper.assertTrue(near(SpaceDimensions.airThinness(Level.OVERWORLD, 3900), 0.5, 1e-6), "half way at Y 3900");
-		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 6_000) == 1f, "none at Y 6,000");
+		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 900) == 0f, "breathable to Y 900");
+		helper.assertTrue(near(SpaceDimensions.airThinness(Level.OVERWORLD, 1950), 0.5, 1e-6), "half way at Y 1950");
+		helper.assertTrue(SpaceDimensions.airThinness(Level.OVERWORLD, 3_000) == 1f, "none at Y 3,000");
 		for (var d : new java.util.List[] { java.util.List.of(SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS, SpaceDimensions.ICY_MOON) }) {
 			for (Object k : d) {
 				@SuppressWarnings("unchecked")
