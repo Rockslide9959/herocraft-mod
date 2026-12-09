@@ -415,6 +415,29 @@
 				still("tail_" + f.name().toLowerCase());
 			}
 		});
+		// hair width third pass (65% of the original overhang): front, 3/4, side, back per form, and first person
+		film("hair_width", b, new Vec3(0, 1.6, 2.6), new Vec3(0, 1.5, 0), 0, new double[][] {}, () -> {
+			SaiyanForm[] forms = { SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSB, SaiyanForm.SSJ3, SaiyanForm.SSJ4 };
+			Vec3[] cams = { new Vec3(0, 1.6, 2.4), new Vec3(1.8, 1.6, 1.8), new Vec3(2.4, 1.6, 0.1), new Vec3(0.1, 1.6, -2.4) };
+			String[] views = { "front", "34", "side", "back" };
+			for (SaiyanForm f : forms) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(30);
+				for (int i = 0; i < cams.length; i++) {
+					camAt = base.add(cams[i]);
+					camTo = base.add(0, 1.55, 0);
+					ticks(4);
+					still("hw_" + f.name().toLowerCase() + "_" + views[i]);
+				}
+			}
+		});
+		film("fp_hair_width", b, null, null, 5, new double[][] {}, () -> {
+			for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSJ3 }) {
+				on(p -> { SaiyanForms.set(p, f); Saiyan.setKi(p, 300f); });
+				ticks(30);
+				still("hw_fp_" + f.name().toLowerCase());
+			}
+		});
 		// Request D: the outfits (front and back, full sets and mixed with other armour) and the Ultra Instinct Ki floors
 		film("outfits", b, new Vec3(0, 1.4, 3.2), new Vec3(0, 1.0, 0), 0, new double[][] {}, () -> {
 			Object[][] sets = {
