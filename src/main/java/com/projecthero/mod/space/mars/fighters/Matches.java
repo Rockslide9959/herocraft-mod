@@ -573,6 +573,11 @@ final class Matches {
 			}
 			sink(arena, time);
 			double burn = arena.centre().getY() + Math.min(LAVA, (time - 80) / 50f);
+			for (TrialMob m : mobs) {
+				if (m instanceof CinderguardEntity c) {
+					c.soak(c.isInLava() || time > 90 && c.getY() < burn - 0.15); // knocked into the lava, it burns up
+				}
+			}
 			for (ServerPlayer p : arena.fighters()) {
 				if (time > 80 && p.getY() < burn) {
 					int t = burning.merge(p.getUUID(), 1, Integer::sum);

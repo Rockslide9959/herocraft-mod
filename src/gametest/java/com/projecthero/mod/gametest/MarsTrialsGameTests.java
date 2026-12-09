@@ -181,4 +181,48 @@ public class MarsTrialsGameTests implements FabricGameTest {
 		h.assertFalse(com.projecthero.mod.miraculous.Miraculous.transformed(kwami), "the hero is out of the Miraculous");
 		h.succeed();
 	}
+
+	/** Between matches the same reset runs again: a Saiyan who powered up in one match and a summoned Stand start the next one plain. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void trialsBetweenMatchesEverybodyGoesBackToBase(GameTestHelper h) {
+		var saiyan = mock(h, 0);
+		var stand = mock(h, 1);
+		h.assertTrue(com.projecthero.mod.saiyan.Saiyan.grant(saiyan), "a Saiyan");
+		com.projecthero.mod.stand.Stands.grant(stand, com.projecthero.mod.stand.StandType.STAR_PLATINUM);
+		for (int match = 1; match <= 2; match++) {
+			com.projecthero.mod.saiyan.SaiyanForms.set(saiyan, match == 1 ? com.projecthero.mod.saiyan.SaiyanForm.SSB : com.projecthero.mod.saiyan.SaiyanForm.UI_SIGN);
+			com.projecthero.mod.stand.Stands.summon(stand);
+			h.assertTrue(com.projecthero.mod.saiyan.Saiyan.transformed(saiyan) && com.projecthero.mod.stand.Stands.summoned(stand), "powered up in match " + match);
+			com.projecthero.mod.space.mars.trials.TrialsGuard.toBase(saiyan);
+			com.projecthero.mod.space.mars.trials.TrialsGuard.toBase(stand);
+			h.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(saiyan) == com.projecthero.mod.saiyan.SaiyanForm.BASE, "base form after match " + match);
+			h.assertFalse(com.projecthero.mod.stand.Stands.summoned(stand), "the Stand is put away after match " + match);
+		}
+		h.succeed();
+	}
+
+	/** A Cinderguard shrugs off fire, but a second in lava burns it up, and the kill goes to whoever knocked it in. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void trialsCinderguardsBurnUpInLava(GameTestHelper h) {
+		var p = mock(h, 0);
+		var c = h.spawn(com.projecthero.mod.space.mars.fighters.MarsFighters.CINDERGUARD, new net.minecraft.core.BlockPos(4, 2, 4));
+		float full = c.getHealth();
+		c.hurt(h.getLevel().damageSources().lava(), 10);
+		h.assertTrue(c.getHealth() == full, "lava's fire doesn't hurt it");
+		c.hurt(h.getLevel().damageSources().playerAttack(p), 1);
+		for (int i = 1; i < com.projecthero.mod.space.mars.fighters.CinderguardEntity.MELT; i++) {
+			c.soak(true);
+		}
+		c.soak(false);
+		c.soak(true);
+		h.assertTrue(c.isAlive(), "climbing out in time saves it");
+		for (int i = 1; i < com.projecthero.mod.space.mars.fighters.CinderguardEntity.MELT; i++) {
+			c.soak(true);
+		}
+		h.assertTrue(c.isAlive(), "not quite a second yet");
+		c.soak(true);
+		h.assertFalse(c.isAlive(), "a second in lava burns it up");
+		h.assertTrue(c.getLastDamageSource() != null && c.getLastDamageSource().getEntity() == p, "the kill is the player's");
+		h.succeed();
+	}
 }

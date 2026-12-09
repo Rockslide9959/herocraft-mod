@@ -1,5 +1,6 @@
 package com.projecthero.mod.space.mars.trials;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -131,96 +132,105 @@ public final class TrialsGuard {
 	}
 
 	/**
-	 * Taken: back to their base form, each power through its own turn-back (so stowed armour comes back). The dimension-change handlers
+	 * Taken, between matches and on the way out: back to their base form, each power through its own turn-back (so stowed armour comes back). The dimension-change handlers
 	 * cover Max Steel, Symbiote, Green Lantern, Beast Boy, Raven, Starfire, the Great Ape, the Sentry's takeover and more; the rest are here.
 	 * Worn suits that are only armour (Iron Man, Superman, Flash, Thor) stay on.
 	 */
 	public static void toBase(ServerPlayer p) {
 		standDown(p);
-		base(p, "Saiyan", () -> {
-			com.projecthero.mod.saiyan.Saiyan.clearTransient(p); // a Great Ape first: powerDown refuses one
-			if (com.projecthero.mod.saiyan.Saiyan.transformed(p)) {
-				com.projecthero.mod.saiyan.SaiyanForms.powerDown(p);
+		for (Step s : BASE) {
+			try {
+				s.back().accept(p);
+			} catch (RuntimeException ex) {
+				ProjectHeroMod.LOGGER.warn("[trials] {} didn't go back to base for {}", s.power(), p.getGameProfile().getName(), ex);
 			}
-		});
-		base(p, "Shazam", () -> com.projecthero.mod.shazam.Shazam.forceUntransform(p));
-		base(p, "Sentry", () -> {
-			if (com.projecthero.mod.sentry.Sentry.inTakeover(p)) {
-				com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.LOGGED_OUT);
-			}
-			com.projecthero.mod.sentry.Sentry.leaveVoid(p);
-		});
-		base(p, "Omnitrix", () -> {
-			if (com.projecthero.mod.omnitrix.Omnitrix.transformed(p)) {
-				com.projecthero.mod.omnitrix.Omnitrix.revert(p, com.projecthero.mod.omnitrix.Omnitrix.Reason.SUPPRESSED);
-			}
-		});
-		base(p, "Max Steel", () -> {
-			if (com.projecthero.mod.maxsteel.MaxSteel.isTransformed(p)) {
-				com.projecthero.mod.maxsteel.MaxSteel.clearTransient(p);
-			}
-		});
-		base(p, "Miraculous", () -> {
-			if (com.projecthero.mod.miraculous.Miraculous.transformed(p)) {
-				com.projecthero.mod.miraculous.Miraculous.detransform(p, false);
-			}
-		});
-		base(p, "Stand", () -> {
-			if (com.projecthero.mod.stand.Stands.summoned(p)) {
-				com.projecthero.mod.stand.Stands.dismiss(p);
-			}
-		});
-		base(p, "Symbiote", () -> {
-			if (com.projecthero.mod.symbiote.Symbiote.isActive(p)) {
-				com.projecthero.mod.symbiote.Symbiote.clearTransient(p);
-			}
-		});
-		base(p, "Moon Knight", () -> {
-			if (com.projecthero.mod.moonknight.MoonKnight.isTransformed(p)) {
-				com.projecthero.mod.moonknight.MoonKnightTransform.suitDown(p, false);
-			}
-		});
-		base(p, "Black Panther", () -> {
-			if (com.projecthero.mod.blackpanther.BlackPanther.suited(p)) {
-				com.projecthero.mod.blackpanther.BlackPanther.suitDown(p);
-			}
-		});
-		base(p, "Ghost Rider", () -> {
-			if (com.projecthero.mod.ghostrider.GhostRider.transformed(p)) {
-				com.projecthero.mod.ghostrider.GhostRider.revert(p);
-			}
-		});
-		base(p, "Green Lantern", () -> {
-			if (com.projecthero.mod.greenlantern.GreenLantern.isSuited(p)) {
-				com.projecthero.mod.greenlantern.GreenLantern.clearTransient(p);
-			}
-		});
-		base(p, "Beast Boy", () -> {
-			if (com.projecthero.mod.beastboy.BeastBoy.morphed(p)) {
-				com.projecthero.mod.beastboy.BeastBoy.toHuman(p);
-			}
-		});
-		base(p, "Blue Beetle", () -> {
-			if (com.projecthero.mod.bluebeetle.BlueBeetle.suited(p)) {
-				com.projecthero.mod.bluebeetle.BlueBeetle.suitDown(p);
-			}
-		});
-		base(p, "Nova", () -> {
-			if (com.projecthero.mod.nova.Nova.suited(p)) {
-				com.projecthero.mod.nova.Nova.suitDown(p);
-			}
-		});
-		base(p, "Quirk", () -> com.projecthero.mod.quirk.Quirks.clearTransient(p));
-		base(p, "giants", () -> smallAgain(p));
-	}
-
-	private static void base(ServerPlayer p, String power, Runnable r) {
-		try {
-			r.run();
-		} catch (RuntimeException e) {
-			ProjectHeroMod.LOGGER.warn("[trials] {} didn't go back to base for {}", power, p.getGameProfile().getName(), e);
 		}
 	}
+
+	/** One power's turn-back. Add a line to {@link #BASE} for a new transformation. */
+	private record Step(String power, java.util.function.Consumer<ServerPlayer> back) {
+	}
+
+	private static Step step(String power, java.util.function.Consumer<ServerPlayer> back) {
+		return new Step(power, back);
+	}
+
+	private static final List<Step> BASE = List.of(
+			step("Saiyan", p -> {
+				com.projecthero.mod.saiyan.Saiyan.clearTransient(p); // a Great Ape first: powerDown refuses one
+				if (com.projecthero.mod.saiyan.Saiyan.transformed(p)) {
+					com.projecthero.mod.saiyan.SaiyanForms.powerDown(p);
+				}
+			}),
+			step("Shazam", p -> com.projecthero.mod.shazam.Shazam.forceUntransform(p)),
+			step("Sentry", p -> {
+				if (com.projecthero.mod.sentry.Sentry.inTakeover(p)) {
+					com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.LOGGED_OUT);
+				}
+				com.projecthero.mod.sentry.Sentry.leaveVoid(p);
+			}),
+			step("Omnitrix", p -> {
+				if (com.projecthero.mod.omnitrix.Omnitrix.transformed(p)) {
+					com.projecthero.mod.omnitrix.Omnitrix.revert(p, com.projecthero.mod.omnitrix.Omnitrix.Reason.SUPPRESSED);
+				}
+			}),
+			step("Max Steel", p -> {
+				if (com.projecthero.mod.maxsteel.MaxSteel.isTransformed(p)) {
+					com.projecthero.mod.maxsteel.MaxSteel.clearTransient(p);
+				}
+			}),
+			step("Miraculous", p -> {
+				if (com.projecthero.mod.miraculous.Miraculous.transformed(p)) {
+					com.projecthero.mod.miraculous.Miraculous.detransform(p, false);
+				}
+			}),
+			step("Stand", p -> {
+				if (com.projecthero.mod.stand.Stands.summoned(p)) {
+					com.projecthero.mod.stand.Stands.dismiss(p);
+				}
+			}),
+			step("Symbiote", p -> {
+				if (com.projecthero.mod.symbiote.Symbiote.isActive(p)) {
+					com.projecthero.mod.symbiote.Symbiote.clearTransient(p);
+				}
+			}),
+			step("Moon Knight", p -> {
+				if (com.projecthero.mod.moonknight.MoonKnight.isTransformed(p)) {
+					com.projecthero.mod.moonknight.MoonKnightTransform.suitDown(p, false);
+				}
+			}),
+			step("Black Panther", p -> {
+				if (com.projecthero.mod.blackpanther.BlackPanther.suited(p)) {
+					com.projecthero.mod.blackpanther.BlackPanther.suitDown(p);
+				}
+			}),
+			step("Ghost Rider", p -> {
+				if (com.projecthero.mod.ghostrider.GhostRider.transformed(p)) {
+					com.projecthero.mod.ghostrider.GhostRider.revert(p);
+				}
+			}),
+			step("Green Lantern", p -> {
+				if (com.projecthero.mod.greenlantern.GreenLantern.isSuited(p)) {
+					com.projecthero.mod.greenlantern.GreenLantern.clearTransient(p);
+				}
+			}),
+			step("Beast Boy", p -> {
+				if (com.projecthero.mod.beastboy.BeastBoy.morphed(p)) {
+					com.projecthero.mod.beastboy.BeastBoy.toHuman(p);
+				}
+			}),
+			step("Blue Beetle", p -> {
+				if (com.projecthero.mod.bluebeetle.BlueBeetle.suited(p)) {
+					com.projecthero.mod.bluebeetle.BlueBeetle.suitDown(p);
+				}
+			}),
+			step("Nova", p -> {
+				if (com.projecthero.mod.nova.Nova.suited(p)) {
+					com.projecthero.mod.nova.Nova.suitDown(p);
+				}
+			}),
+			step("Quirk", p -> com.projecthero.mod.quirk.Quirks.clearTransient(p)),
+			step("giants", p -> smallAgain(p)));
 
 	/** The giants that a new dimension doesn't change back. */
 	private static void smallAgain(ServerPlayer p) {
