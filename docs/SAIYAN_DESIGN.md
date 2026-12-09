@@ -38,22 +38,24 @@ drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max
 
 | Form | Power | Less damage | Entry Ki | Ki/s | Extra |
 |---|---|---|---|---|---|
-| Base | 0% | 25% | - | - | |
-| Kaioken I / II / III | 15 / 25 / 35% | 25% | 6 / 12 / 18 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
-| Super Saiyan | 30% | 40% | 12 | 1 | 50% knockback resistance, blasts 25% faster |
-| Full Power | 35% | 45% | 6 | 0.25 | the same, and Ki regen |
-| Super Saiyan 2 | 45% | 50% | 18 | 1.5 | lightning to 3 enemies (40%), 15% crit |
-| Super Saiyan 3 | 60% | 60% | 30 | 2.25 | Dragon Fist |
-| Super Saiyan 4 | 65% | 65% | 30 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
-| God | 70% | 70% | 24 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
-| Blue | 80% | 80% | 9 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
-| Blue Kaioken | 90% | 80% | 9 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
+| Base | 0% | 10% | - | - | |
+| Kaioken I / II / III | 15 / 25 / 35% | 10% | 6 / 12 / 18 | 2 / 4 / 6 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
+| Super Saiyan | 30% | 20% | 12 | 1 | 50% knockback resistance, blasts 25% faster |
+| Full Power | 35% | 22% | 6 | 0.25 | the same, and Ki regen |
+| Super Saiyan 2 | 45% | 27% | 18 | 1.5 | lightning to 3 enemies (40%), 15% crit |
+| Super Saiyan 3 | 60% | 35% | 30 | 2.25 | Dragon Fist |
+| Super Saiyan 4 | 65% | 38% | 30 | 2.5 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
+| God | 70% | 45% | 24 | 2.5 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
+| Blue | 80% | 50% | 9 | 3 | piercing volley, wider Kamehameha, cooldowns -15% |
+| Blue Kaioken | 90% | 40% | 9 | 4 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
 | UI -Sign- | 75% | 60% | 9 | 4 | 85% dodge; Ki filled to at least 55% on entry |
-| Mastered UI | 100% | 80% | 9 | 4.5 | Ki filled to at least 60% on entry; 100% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| Mastered UI | 100% | 60% | 9 | 4.5 | Ki filled to at least 60% on entry; 100% dodge (3 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
 - **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
-  /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
-  Golden 65%. Kaioken's burn isn't a hit and isn't cut.
+  /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 30%,
+  Golden 38%. v0.18.2 retune (user: "Have base form take 10% less damage and then ssb takes 50% less damage ... both uis having
+  60% less damage ... I think this is more fair"; was 25/40/45/50/60/65/70/80/80/60/80, apes 50/65): the forms between follow a smooth
+  curve, Kaioken stays at Base, Blue Kaioken sits below Blue (power for defence). Kaioken's burn isn't a hit and isn't cut.
 - **Price** = the entry Ki of every form climbed, +12 for each one skipped that isn't mastered (Kaioken I/II once III was used, Full
   Power, SSJ2 once SSJ3 is unlocked, God once Blue is). Another line is priced from Base. Stepping down a line is free, no burst.
 - v0.18.2 (user: "lower the initial transforming ki cost"): every entry cost about 40% lower (was 10/20/30, 20, 10, 30, 50, 50, 40,
