@@ -304,8 +304,7 @@ public class StandsV0182GameTests implements FabricGameTest {
 			if (a == 4) { // v0.18.2 (user: "tusk act 4 should move like a normal player and be able to jump and sprint")
 				johnny.setSprinting(true);
 				helper.assertTrue(johnny.isSprinting(), "Act 4 sprints");
-				johnny.setSprinting(false);
-				helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1.0e-6, "Act 4 walks at a normal player's speed: " + speed.getValue());
+				johnny.setSprinting(false); // (its speed is checked a tick later in tuskAct4MovesLikeANormalPlayer: Stands.tick runs once a tick)
 			} else { // (user: "tusk act 1-3 should still be crippled and have its existing movement system")
 				helper.assertTrue(speed.getValue() < speed.getBaseValue(), "Act " + a + " still crawls slowly: " + speed.getValue());
 			}
@@ -327,6 +326,34 @@ public class StandsV0182GameTests implements FabricGameTest {
 		johnny.jumpFromGround();
 		helper.assertTrue(johnny.getDeltaMovement().y > 0, "without Tusk he jumps again");
 		helper.succeed();
+	}
+
+	/** v0.18.2 (user: "tusk act 4 should move like a normal player and be able to jump and sprint and stuff"). */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void tuskAct4MovesLikeANormalPlayer(GameTestHelper helper) {
+		ServerPlayer johnny = user(helper, StandType.TUSK, 3.5, 2.0, 3.5);
+		Tusk.setAct(johnny, 1);
+		sceneOver(johnny);
+		helper.runAfterDelay(2, () -> {
+			Stands.tick(johnny);
+			var speed = johnny.getAttribute(Attributes.MOVEMENT_SPEED);
+			helper.assertTrue(speed.getValue() < speed.getBaseValue(), "Act 1 crawls slowly: " + speed.getValue());
+			Tusk.setAct(johnny, 4);
+			sceneOver(johnny);
+		});
+		helper.runAfterDelay(4, () -> {
+			Stands.tick(johnny);
+			var speed = johnny.getAttribute(Attributes.MOVEMENT_SPEED);
+			helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1.0e-6, "Act 4 walks at a normal player's speed: " + speed.getValue());
+			johnny.setSprinting(true);
+			helper.assertTrue(johnny.isSprinting(), "Act 4 sprints");
+			johnny.setOnGround(true);
+			johnny.setDeltaMovement(Vec3.ZERO);
+			johnny.jumpFromGround();
+			helper.assertTrue(johnny.getDeltaMovement().y > 0.3, "Act 4 jumps: " + johnny.getDeltaMovement().y);
+			Stands.revoke(johnny);
+			helper.succeed();
+		});
 	}
 
 	private static void whistle(ServerPlayer p) {
