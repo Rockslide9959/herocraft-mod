@@ -194,7 +194,7 @@ public class BeamClashGameTests implements FabricGameTest {
 	}
 
 	/** The mob leans on the idle player: each tick moves the point by its push (step size, not a total over time). */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 260)
 	public void anIdlePlayerLosesToTheMob(GameTestHelper helper) {
 		ServerPlayer p = player(helper);
 		Zombie z = zombie(helper);
@@ -207,15 +207,146 @@ public class BeamClashGameTests implements FabricGameTest {
 			BeamClash.Clash c = BeamClash.clashOf(p);
 			if (c != null) {
 				float b = c.balance();
-				if (!Float.isNaN(last[0]) && Math.abs(Math.abs(b - last[0]) - (BeamClash.MOB_PUSH * 1.5f + 0.0015f * 0.5f)) < 1.0e-4f) {
+				// v0.18.3: once its push has built up (MOB_RAMP), an ordinary mob moves the point by its full push plus the lean
+				float full = BeamClash.mobPush(1.5f, false, BeamClash.MOB_RAMP) + BeamClash.LEAN * 0.5f;
+				if (!Float.isNaN(last[0]) && Math.abs(Math.abs(b - last[0]) - full) < 1.0e-4f) {
 					stepped[0] = true;
 				}
 				last[0] = b;
 			}
 		});
-		helper.runAfterDelay(120, () -> {
+		helper.runAfterDelay(180, () -> {
 			helper.assertTrue(stepped[0], "the mob pushed by its power every tick");
 			helper.assertTrue(p.getHealth() < p.getMaxHealth(), "the backlash hits the player");
+			helper.succeed();
+		});
+	}
+
+	// ---------------------------------------------------------------- v0.18.3: fast clicking beats mobs
+
+	/** A husk with boss health (300+), so the clash treats it as a boss. */
+	private static Zombie boss(GameTestHelper helper) {
+		Zombie z = zombie(helper);
+		z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
+		z.setHealth(400f);
+		return z;
+	}
+
+	/**
+	 * The player clicks {@code cps} times a second (spread evenly) once locked, against a mob firing an even (1.0) beam; after
+	 * {@code checkAt} ticks of clashing {@code verdict} gets the clash (null once it is over) and whether the player was hurt.
+	 */
+	private static void clickAt(GameTestHelper helper, ServerPlayer p, Zombie z, float cps, int checkAt, java.util.function.BiConsumer<BeamClash.Clash, Boolean> verdict) {
+		float[] due = { 0f };
+		boolean[] locked = { false };
+		BeamClash.Clash[] seen = { null };
+		helper.onEachTick(() -> {
+			if (p.isAlive() && z.isAlive() && (seen[0] == null || !seen[0].over())) {
+				fire(p, z, 1f);
+			}
+			BeamClash.Clash c = BeamClash.clashOf(p);
+			if (c != null) {
+				seen[0] = c;
+				if (!locked[0]) {
+					locked[0] = true;
+					helper.runAfterDelay(checkAt, () -> verdict.accept(seen[0], p.getHealth() < p.getMaxHealth()));
+				}
+				due[0] += cps / 20f;
+				while (due[0] >= 1f) {
+					due[0] -= 1f;
+					BeamClash.mash(p);
+				}
+			}
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void aClickMovesThePointByItsStepAndHitsHarderNearYou(GameTestHelper helper) {
+		float near = BeamClash.clickPush(1f, 1f);
+		float far = BeamClash.clickPush(1f, 0f);
+		helper.assertTrue(Math.abs(far - BeamClash.MASH_GAIN) < 1.0e-6f, "an even click is one MASH_GAIN");
+		helper.assertTrue(Math.abs(near / far - (1f + BeamClash.COMEBACK_MAX)) < 1.0e-4f, "at your end a click is COMEBACK_MAX stronger");
+		helper.assertTrue(BeamClash.clickPush(1f, BeamClash.COMEBACK_FROM) == far, "no comeback until the point is close");
+		helper.assertTrue(BeamClash.mobPush(1f, true, 100) / BeamClash.mobPush(1f, false, 100) > 1.3f, "a boss pushes harder than a mob");
+		helper.assertTrue(BeamClash.mobPush(1f, false, 0) < BeamClash.mobPush(1f, false, 100) * 0.1f, "a mob's push builds up");
+		ServerPlayer p = player(helper);
+		Zombie z = zombie(helper);
+		float[] before = { Float.NaN };
+		helper.onEachTick(() -> {
+			if (z.isAlive()) {
+				fire(p, z, 0.1f);
+			}
+		});
+		whenLocked(helper, p, () -> {
+			BeamClash.Clash c = BeamClash.clashOf(p);
+			before[0] = c.balance();
+			BeamClash.mash(p);
+			float step = Math.abs(c.balance() - before[0]);
+			helper.assertTrue(Math.abs(step - BeamClash.clickPush(1f, 0f)) < 1.0e-5f, "one click moved the point by one click's push: " + step);
+			helper.succeed();
+		});
+	}
+
+	/** The click rates, through the same pushes and click limit a clash uses, for 20 s: who wins at 5, 9 and 12 a second. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 20)
+	public void clickRatesDecideTheClash(GameTestHelper helper) {
+		int t = BeamClash.MAX_TICKS;
+		helper.assertTrue(BeamClash.simulate(1f, 1f, false, 5f, t) < 0f, "5 a second loses to an even mob");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, false, 9f, t) >= 1f, "9 a second beats an even mob outright");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, false, 12f, t) >= 1f, "12 a second beats an even mob outright");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, true, 5f, t) <= -1f, "5 a second is blown back by an even boss");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, true, 9f, t) > 0f, "9 a second holds an even boss and is ahead at the end");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, true, 12f, t) >= 1f, "12 a second beats an even boss outright");
+		helper.assertTrue(BeamClash.simulate(1f, 1f, false, 0f, t) <= -1f, "doing nothing loses");
+		// like for like: a weak beam against a strong boss is harder, but fast clicking still gets there
+		helper.assertTrue(BeamClash.simulate(1f, 1.6f, true, 9f, t) < BeamClash.simulate(1f, 1f, true, 9f, t), "a stronger boss beam is harder");
+		helper.assertTrue(BeamClash.simulate(1f, 1.6f, true, 14f, t) >= 1f, "a 1.0 beam beats a 1.6 boss beam at 14 a second");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 520)
+	public void nineClicksASecondBeatsAMob(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		Zombie z = zombie(helper);
+		float hp = z.getHealth();
+		clickAt(helper, p, z, 9f, 300, (c, hurt) -> {
+			helper.assertTrue(c.over() && c.winner() == p, "the player won");
+			helper.assertTrue(!hurt, "and took nothing");
+			helper.assertTrue(!z.isAlive() || z.getHealth() < hp, "the mob took the backlash");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 560)
+	public void fiveClicksASecondLosesToAMob(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		Zombie z = zombie(helper);
+		clickAt(helper, p, z, 5f, BeamClash.MAX_TICKS + 20, (c, hurt) -> {
+			helper.assertTrue(c.over() && c.winner() == z, "the mob won");
+			helper.assertTrue(hurt, "the player took the backlash");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 520)
+	public void twelveClicksASecondBeatsABoss(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		Zombie z = boss(helper);
+		helper.assertTrue(BeamClash.isBoss(z), "400 health counts as a boss");
+		clickAt(helper, p, z, 12f, 300, (c, hurt) -> {
+			helper.assertTrue(c.over() && c.winner() == p, "the player beat the boss");
+			helper.assertTrue(z.getHealth() < z.getMaxHealth(), "the boss took the backlash");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void fiveClicksASecondLosesToABoss(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		Zombie z = boss(helper);
+		clickAt(helper, p, z, 5f, 320, (c, hurt) -> {
+			helper.assertTrue(c.over() && c.winner() == z, "the boss won");
+			helper.assertTrue(hurt, "the player took the backlash");
 			helper.succeed();
 		});
 	}

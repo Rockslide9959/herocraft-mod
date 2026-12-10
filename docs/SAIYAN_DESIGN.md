@@ -16,7 +16,7 @@ Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks
 | C | Kiai Burst | Earth Breaker |
 | Z | Spirit Bomb (hold) | Solar Flare |
 | V | Charge Ki (hold) | Destructo Disc |
-| N | Saiyan hair on / off (remembered, everyone sees it) | - |
+| N | The Saiyan Look menu (v0.18.3): Saiyan hair on / off, tail loose / wrapped round the waist (remembered, everyone sees it) | - |
 | H | next form; hold: form wheel | back to Base (in Base: the power wheel) |
 
 No "form move": the user turned that down. Left click is the 5-hit combo; double-tap jump flies; double-tap sprint boosts.
@@ -338,3 +338,22 @@ drawn via `JointedLimbs.beginFirstPerson` around vanilla's arm draw, so `inRende
 drawn just in front of the cupped hands with the same rays (short, clear of the crosshair), and a small camera roll shake near full
 charge and while firing (`kameShake`, View Bobbing only). The fold sign was set from an in-game calibration film (the offline model of
 the first-person arm did not match the game for the off arm).
+
+## v0.18.3: the Saiyan Look menu (N)
+
+User: "with Saiyan pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want the saiyan tail
+to wrap around your waist, please do this well". `client/saiyan/SaiyanLookScreen`: two sliding switches, **Saiyan Hair** On / Off and
+**Tail** Loose / Wrapped, with 1 / 2 as keys, a slowly turning 3D preview of the player (drag to turn), every line wrapped to its column.
+N, Esc or Done closes it. A choice applies at once: `SaiyanActionPayload.SET_LOOK` (arg bit 0 = hair off, bit 1 = wrapped) ->
+`Saiyan.setLook`, kept as `hair_off` / `tail_wrap` in `SaiyanState.progress` (persistent, copyOnDeath, synced to every client). Until the
+server echoes it, the local player is drawn with the new choice (`SaiyanLookScreen.hairOff` / `tailWrapped`, 3 s cap), so the preview never
+lags. The v0.18.2 `TOGGLE_HAIR` action stays for the server side only.
+
+Wrapped tail (`SaiyanTailRenderer.wrapPoints`): out of the lower back, once round the torso on a belt path `d` clear of its front and
+back and 0.25 px clear of its sides (inside the arms, which hide it), its corners quarter ellipses that turn in before the arms so none
+bulges out in front of an arm (the first try, a plain rounded box, did), the second pass over the root a tube's width further out and 0.7 px lower, then the tip
+tucked in under the first turn. Built on the body bone, so it follows the torso in every pose (crouch, flight, Kamehameha, Exhausted).
+Wide and slim torsos are the same box; the arms hide the belt at the sides. Clearance: 0.35 px for the skin's outer layer (outfits), +0.55
+with leggings, +1.05 with a chestplate; under a backpack the belt sits at y 11 instead of 10.25. Tube 1.0 px thinning to 0.74, tip tuft 0.8.
+Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ticking underneath. **A Great Ape is always drawn loose**
+(a different body), and it rewraps after. A wrapped tail still counts as a tail for every rule (`Saiyan.hasTail` is unchanged).
