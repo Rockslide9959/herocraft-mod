@@ -47,6 +47,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
@@ -156,7 +159,9 @@ public final class TuskFinale {
 			entity.setHealth(1f); // the move isn't over: on the brink, not dead
 			return false;
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !SCENES.containsKey(entity.getUUID()) || killCommand(source));
+		// the caster, and the horse he stays in the saddle of for the whole scene, can't be hurt until it ends
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> killCommand(source) || !SCENES.containsKey(entity.getUUID())
+				&& !(entity.getFirstPassenger() instanceof Player rider && SCENES.containsKey(rider.getUUID())));
 	}
 
 	private static boolean killCommand(DamageSource source) {
@@ -295,8 +300,21 @@ public final class TuskFinale {
 		tickScene(p, now);
 	}
 
-	/** Off cooldown, a full Stamina bar, a nail: say why not. */
+	/**
+	 * v0.18.3 (user: "tusk and spin ultimates can only be used when on horseback"): in the saddle of a horse, donkey, mule, or skeleton or
+	 * zombie horse. Llamas and camels don't count.
+	 */
+	public static boolean mounted(Player p) {
+		Entity v = p.getVehicle();
+		return v instanceof AbstractHorse && !(v instanceof Llama) && !(v instanceof Camel);
+	}
+
+	/** On horseback, off cooldown, a full Stamina bar: say why not. */
 	private static boolean canFire(ServerPlayer p) {
+		if (!mounted(p)) {
+			Stands.say(p, "message.projecthero.tusk.needs_horse", ChatFormatting.GRAY);
+			return false;
+		}
 		if (!Stands.ready(p, StandMove.TUSK_INFINITE_ROTATION)) {
 			Stands.say(p, "message.projecthero.stand.cooldown", ChatFormatting.GRAY, (Stands.cooldownRemaining(p, StandMove.TUSK_INFINITE_ROTATION) + 19) / 20);
 			return false;
@@ -310,6 +328,11 @@ public final class TuskFinale {
 
 	/** The nail leaves: a full bar and the cooldown are spent now, whether it hits or not. */
 	public static void fire(ServerPlayer p) {
+		if (!mounted(p)) { // on foot it refuses: nothing spent, no cooldown
+			Stands.say(p, "message.projecthero.tusk.needs_horse", ChatFormatting.GRAY);
+			Tusk.look(p, Tusk.look(p).hand(TuskLook.SHOT_NONE, 0L, 0));
+			return;
+		}
 		if (!TuskMoves.start(p, StandMove.TUSK_INFINITE_ROTATION, COST, 1)) {
 			Tusk.look(p, Tusk.look(p).hand(TuskLook.SHOT_NONE, 0L, 0));
 			return;
@@ -674,7 +697,7 @@ public final class TuskFinale {
 		sound(level, chest, SoundEvents.MACE_SMASH_GROUND_HEAVY, 2.0f, 0.5f);
 		shock(level, l, 2.5f);
 		// a shockwave: anyone else close is thrown clear (no damage: it was all for the victim)
-		for (Entity o : level.getEntities(t, new AABB(chest, chest).inflate(6.0), o -> o instanceof LivingEntity && o != p && o.isAlive())) {
+		for (Entity o : level.getEntities(t, new AABB(chest, chest).inflate(6.0), o -> o instanceof LivingEntity && o != p && o != p.getVehicle() && o.isAlive())) {
 			Vec3 away = o.position().subtract(chest);
 			away = new Vec3(away.x, 0, away.z);
 			if (away.lengthSqr() > 1.0e-4 && !StandCombat.isBoss((LivingEntity) o)) {

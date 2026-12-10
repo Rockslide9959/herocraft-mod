@@ -141,9 +141,33 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	private static void mount(GameTestHelper helper, ServerPlayer p) {
+		var horse = EntityType.HORSE.create(helper.getLevel());
+		horse.moveTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+		horse.setTamed(true);
+		helper.getLevel().addFreshEntity(horse);
+		helper.assertTrue(p.startRiding(horse, true) && TuskFinale.mounted(p), "in the saddle");
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void onFootItRefusesAndSpendsNothing(GameTestHelper helper) {
+		ServerPlayer p = johnny(helper, 1.5, 1.5);
+		Stands.setStamina(p, StandConfig.STAMINA_MAX);
+		TuskFinale.fire(p);
+		helper.assertTrue(Stands.stamina(p) >= StandConfig.STAMINA_MAX - 0.01f, "on foot: no Stamina spent, " + Stands.stamina(p));
+		helper.assertTrue(Stands.cooldownRemaining(p, StandMove.TUSK_INFINITE_ROTATION) == 0, "and no cooldown");
+		var llama = EntityType.LLAMA.create(helper.getLevel());
+		llama.moveTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+		helper.getLevel().addFreshEntity(llama);
+		p.startRiding(llama, true);
+		helper.assertTrue(!TuskFinale.mounted(p), "a llama is not a horse");
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void aMissStillSpendsTheBar(GameTestHelper helper) {
 		ServerPlayer p = johnny(helper, 1.5, 1.5);
+		mount(helper, p);
 		p.moveTo(p.getX(), p.getY(), p.getZ(), 0f, -80f); // straight up: nothing to hit
 		Stands.setStamina(p, StandConfig.STAMINA_MAX);
 		TuskFinale.fire(p);

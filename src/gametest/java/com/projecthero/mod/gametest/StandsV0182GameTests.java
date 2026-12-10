@@ -696,8 +696,12 @@ public class StandsV0182GameTests implements FabricGameTest {
 		helper.assertFalse(Tusk.crawls(johnny), "Act 4 walks");
 		Stands.setStamina(johnny, com.projecthero.mod.stand.StandConfig.STAMINA_MAX);
 		st = Stands.stamina(johnny);
+		var horse = EntityType.HORSE.create(helper.getLevel()); // (v0.18.3: the ultimate needs a horse)
+		horse.moveTo(johnny.getX(), johnny.getY(), johnny.getZ(), 0f, 0f);
+		helper.getLevel().addFreshEntity(horse);
+		johnny.startRiding(horse, true);
 		com.projecthero.mod.stand.TuskFinale.fire(johnny);
-		helper.assertTrue(Stands.stamina(johnny) < st, "Infinite Rotation works on foot");
+		helper.assertTrue(Stands.stamina(johnny) < st, "Infinite Rotation works in the saddle");
 		helper.succeed();
 	}
 

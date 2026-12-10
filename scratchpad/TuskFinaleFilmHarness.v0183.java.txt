@@ -254,6 +254,7 @@ public final class TuskFinaleFilmHarness implements ClientModInitializer {
 	/** Hold Shift+Z for 2 s, let go, and wait out the whole scene. */
 	private static void ultimate(String name) {
 		server(TuskFinaleFilmHarness::ready);
+		server(TuskFinaleFilmHarness::mountHorse); // (v0.18.3: horseback only)
 		server(p -> victimId = spawnVictim(p, 400));
 		ticks(20);
 		server(TuskFinaleFilmHarness::faceVictim);
@@ -345,6 +346,44 @@ public final class TuskFinaleFilmHarness implements ClientModInitializer {
 		mode = 0;
 	}
 
+	/** v0.18.3: on foot, holding Shift+Z refuses ("Tusk's ultimate needs a horse"), nothing spent; then mounted it fires. */
+	private static void refuse() {
+		server(p -> victimId = spawnVictim(p, 400));
+		ticks(10);
+		server(TuskFinaleFilmHarness::faceVictim);
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		ticks(10);
+		server(TuskFinale::press);
+		ticks(14);
+		shot("refuse_on_foot");
+		server(p -> log("on foot: stamina " + Stands.stamina(p) + " cooldown " + Stands.cooldownRemaining(p, StandMove.TUSK_INFINITE_ROTATION)));
+		server(TuskFinale::release);
+		ticks(10);
+		server(TuskFinaleFilmHarness::mountHorse);
+		ticks(20);
+		server(TuskFinaleFilmHarness::faceVictim);
+		server(TuskFinale::press);
+		ticks(38);
+		server(TuskFinale::release);
+		ticks(40);
+		shot("mounted_fires");
+		server(p -> log("mounted: casting " + TuskFinale.casting(p) + " stamina " + Stands.stamina(p)));
+		ticks(60);
+		shot("mounted_scene");
+	}
+
+	private static void mountHorse(ServerPlayer p) {
+		var horse = EntityType.HORSE.create(p.serverLevel());
+		horse.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
+		horse.setTamed(true);
+		horse.equipSaddle(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE), null);
+		p.serverLevel().addFreshEntity(horse);
+		p.startRiding(horse, true);
+	}
+
 	private static void play() {
 		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
 		client(() -> {
@@ -390,6 +429,10 @@ public final class TuskFinaleFilmHarness implements ClientModInitializer {
 			MC.getToasts().clear();
 		});
 
+		if (Files.exists(Path.of("tuskrefuse.flag"))) {
+			refuse();
+			return;
+		}
 		if (Files.exists(Path.of("tuskcurse.flag"))) {
 			curseTick();
 			return;

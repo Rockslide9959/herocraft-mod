@@ -46,7 +46,7 @@ the look of the nails.
 | Shift+G | Golden Ripper: 30 blocks over the ground at 2 a tick, 20, through walls and shields, no block damage. 14 St, 8 s |
 | X / hold X / Shift+X | Leap / Nail Glide 15 b/s, 4.5 St/s / Wormhole Travel 100 blocks, 6 s |
 | Z | Wormhole Barrage: 6 fists out of holes round a target up to 40 blocks off, x 5, the last one launches. 16 St, 9 s |
-| Shift+hold Z | **Infinite Rotation** (v0.18.3 ultimate, replaced Golden Spin). FULL Stamina bar, 3 min; a miss spends both. Hold 8+ ticks to charge (fires itself at 50), let go: 0-damage nail; on a hit a 15 s scene (see below), 120 damage, then the Spin Charge |
+| Shift+hold Z | **Infinite Rotation** (v0.18.3 ultimate, replaced Golden Spin). Horseback only (AbstractHorse minus llama/camel; on foot it refuses, nothing spent), caster stays mounted and he and the horse are immune during the scene. FULL Stamina bar, 3 min; a miss spends both. Hold 8+ ticks to charge (fires itself at 50), let go: 0-damage nail; on a hit a 15 s scene (see below), 120 damage, then the Spin Charge |
 | Shift+Z (tap) | **Golden Rectangle** nail: 12 piercing, 10 St, 5 s. The only cure for a Spin Charge, and only the caster's |
 | C | Dimension Tear: drags a target up to 30 blocks off to a safe spot in front of him, 16. Bosses, frozen targets and no safe spot: damage only. 14 St, 10 s |
 | Shift+C | Spin Counter: 1 s; a hit with a living attacker behind it does nothing and spins them. Not for void, /kill or anything past a shield. 12 St, 12 s |
