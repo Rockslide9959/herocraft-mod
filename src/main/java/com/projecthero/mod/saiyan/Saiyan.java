@@ -239,6 +239,35 @@ public final class Saiyan {
 		return s != null && s.has(SaiyanState.HAIR_OFF);
 	}
 
+	/**
+	 * v0.18.3 (user: "pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want the saiyan
+	 * tail to wrap around your waist"): the tail is drawn coiled round the waist. Looks only: a wrapped tail is still a tail (the moon,
+	 * Great Ape and Super Saiyan 4 don't care), and the client draws it loose again while he is a Great Ape.
+	 */
+	public static boolean tailWrapped(Player player) {
+		SaiyanState s = peek(player);
+		return s != null && s.has(SaiyanState.TAIL_WRAP);
+	}
+
+	/** v0.18.3: the Saiyan Look menu's two choices, kept for good (relog, death) and synced to every client with the rest of the state. */
+	public static void setLook(ServerPlayer player, boolean hairOff, boolean tailWrapped) {
+		SaiyanState n = state(player).copy();
+		if (n.has(SaiyanState.HAIR_OFF) == hairOff && n.has(SaiyanState.TAIL_WRAP) == tailWrapped) {
+			return;
+		}
+		flag(n, SaiyanState.HAIR_OFF, hairOff);
+		flag(n, SaiyanState.TAIL_WRAP, tailWrapped);
+		save(player, n);
+	}
+
+	private static void flag(SaiyanState s, String key, boolean on) {
+		if (on) {
+			s.progress.put(key, 1L);
+		} else {
+			s.progress.remove(key);
+		}
+	}
+
 	public static void toggleHair(ServerPlayer player) {
 		SaiyanState n = state(player).copy();
 		boolean off = !n.has(SaiyanState.HAIR_OFF);
