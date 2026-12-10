@@ -78,6 +78,8 @@ public final class SaiyanAuraRenderer {
 	 */
 	static void tickLevel(Player p, float groundDist, float daylight) {
 		float target = SaiyanFx.charging(p) ? 1f : com.projecthero.mod.saiyan.Saiyan.boosting(p) ? 0.6f : 0f;
+		// v0.18.3: a charging Kamehameha flares the aura as it fills
+		target = Math.max(target, com.projecthero.mod.client.saiyan.kit.SaiyanKitClient.kameFlare(p));
 		int level = SaiyanFx.kaiokenLevel(p);
 		float kk = level > 0 ? 1f : 0f;
 		SaiyanLook look = SaiyanFx.look(p);
