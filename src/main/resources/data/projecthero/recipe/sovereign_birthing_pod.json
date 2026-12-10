@@ -1,9 +1,4 @@
 {
-  "fabric:load_conditions": [
-    {
-      "condition": "projecthero:preview_enabled"
-    }
-  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [

@@ -35,18 +35,36 @@ import net.minecraft.world.item.ItemStack;
  * </ul>
  * It is on in the dev environment (runClient, the gametests) and wherever {@code config/projecthero-preview.txt} exists (the
  * user's test modpack). To ship them, make {@link #enabled()} return {@code true} (or delete the gate and its checks).
+ *
+ * <p>v0.18.3 (user: include the five for testing): all five are public now -- {@link #HELD_HERO_KEYS} and {@link #HELD_GUIDE_KEYS}
+ * are empty, and their recipes/advancements no longer carry the load condition. The mechanism stays for future powers: add the
+ * hero key and Guidebook title key here, gate the creative-tab adder in {@link #GATED_ITEMS}, and put
+ * {@code projecthero:preview_enabled} on their recipes. Every call site asks by key ({@link #hidesHero}), so only listed powers hide.
  */
 public final class ReleaseGate {
 	/** The file in the config folder that turns the held-back features on (the test modpack has it). */
 	public static final String PREVIEW_FILE = "projecthero-preview.txt";
 
-	/** Hero-Tier keys held back: Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers. */
-	public static final Set<String> HELD_HERO_KEYS = Set.of("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger",
-			"blue_ranger", "green_ranger", "pink_ranger");
+	/**
+	 * Hero-Tier keys held back. v0.18.2 held Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers
+	 * ("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger");
+	 * v0.18.3 made them all public.
+	 */
+	public static final Set<String> HELD_HERO_KEYS = Set.of();
 
-	/** The Guidebook chapters (title keys) held back. */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.rogue", "projecthero.guide.gambit",
-			"projecthero.guide.adam_warlock", "projecthero.guide.arthur", "projecthero.guide.dino_charge");
+	/** The Guidebook chapters (title keys) held back (none since v0.18.3). */
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of();
+
+	/**
+	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
+	 * adders in its own order; this map is what JEI and the tests use.
+	 */
+	private static final java.util.Map<String, java.util.function.Consumer<CreativeModeTab.Output>> GATED_ITEMS = java.util.Map.of(
+			"rogue", o -> com.projecthero.mod.rogue.RogueItems.addToCreativeTab(o),
+			"gambit", o -> com.projecthero.mod.gambit.item.GambitSuitItem.addToCreativeTab(o),
+			"adam_warlock", o -> com.projecthero.mod.adamwarlock.AdamWarlockPod.addToCreativeTab(o),
+			"arthur", o -> com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(o),
+			"red_ranger", o -> com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(o));
 
 	private static Boolean enabled;
 
@@ -84,24 +102,25 @@ public final class ReleaseGate {
 		return titleKey != null && HELD_GUIDE_KEYS.contains(titleKey) && !enabled();
 	}
 
-	/** Every held-back item, as the creative tab would list them (JEI hides these; the tests check them). */
-	public static List<ItemStack> heldItems() {
-		List<ItemStack> out = new ArrayList<>();
-		CreativeModeTab.Output collect = (stack, visibility) -> out.add(stack);
-		addHeldToCreativeTab(collect, true);
-		return out;
+	/** Every item of a gate-able power, hidden or not (the tests check the list is right). */
+	public static List<ItemStack> gatedItems() {
+		return collect(true);
 	}
 
-	/** Adds the held-back items to a creative tab -- only while the gate is on (or always, with {@code ignoreGate}). */
-	public static void addHeldToCreativeTab(CreativeModeTab.Output output, boolean ignoreGate) {
-		if (!ignoreGate && !enabled()) {
-			return;
-		}
-		com.projecthero.mod.rogue.RogueItems.addToCreativeTab(output);
-		com.projecthero.mod.gambit.item.GambitSuitItem.addToCreativeTab(output);
-		com.projecthero.mod.adamwarlock.AdamWarlockPod.addToCreativeTab(output);
-		com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(output);
-		com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(output);
+	/** The items of the powers hidden right now -- JEI removes these. Empty since v0.18.3 (nothing is held back). */
+	public static List<ItemStack> hiddenItems() {
+		return collect(false);
+	}
+
+	private static List<ItemStack> collect(boolean all) {
+		List<ItemStack> out = new ArrayList<>();
+		CreativeModeTab.Output sink = (stack, visibility) -> out.add(stack);
+		GATED_ITEMS.forEach((key, adder) -> {
+			if (all || hidesHero(key)) {
+				adder.accept(sink);
+			}
+		});
+		return out;
 	}
 
 	/** The load condition for the held-back recipes and advancements: they only load while the gate is on. */

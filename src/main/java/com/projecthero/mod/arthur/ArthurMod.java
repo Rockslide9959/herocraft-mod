@@ -58,7 +58,7 @@ public final class ArthurMod {
 	/** {@code /projecthero power tune arthur ...} (op only). */
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
 		return Commands.literal("arthur")
-				.requires(source -> source.hasPermission(2) && com.projecthero.mod.hero.ReleaseGate.enabled()) // v0.18.2: held back
+				.requires(source -> source.hasPermission(2) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(Arthur.KEY)) // v0.18.2: ReleaseGate
 				.then(Commands.literal("mana")
 						.then(Commands.argument("amount", FloatArgumentType.floatArg(0f, ArthurConfig.MANA_MAX))
 								.executes(c -> {

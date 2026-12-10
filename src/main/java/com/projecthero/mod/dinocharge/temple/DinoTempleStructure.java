@@ -27,8 +27,8 @@ public class DinoTempleStructure extends Structure {
 
 	@Override
 	public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-		if (!com.projecthero.mod.hero.ReleaseGate.enabled()) {
-			return Optional.empty(); // v0.18.2: Dino Charge is held back from the public release -- no temples generate
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero("red_ranger")) {
+			return Optional.empty(); // v0.18.2: while Dino Charge is held back (ReleaseGate) no temples generate; public since v0.18.3
 		}
 		return onTopOfChunkCenter(context, Heightmap.Types.WORLD_SURFACE_WG, builder -> {
 			ChunkPos chunk = context.chunkPos();

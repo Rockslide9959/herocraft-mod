@@ -394,10 +394,10 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			legacy.add(new ItemStack(i));
 		}
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);
-		if (!com.projecthero.mod.hero.ReleaseGate.enabled()) {
-			// v0.18.2: Rogue, Gambit, Adam Warlock, Arthur and Dino Charge are held back from the public release
-			jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
-					com.projecthero.mod.hero.ReleaseGate.heldItems());
+		java.util.List<ItemStack> heldBack = com.projecthero.mod.hero.ReleaseGate.hiddenItems();
+		if (!heldBack.isEmpty()) {
+			// v0.18.2: the items of powers held back from this release (ReleaseGate; none since v0.18.3)
+			jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, heldBack);
 		}
 		if (!com.projecthero.mod.omnitrix.OmnitrixFeature.enabled()) {
 			// v0.17.1: the Omnitrix is not public yet -- its items stay out of JEI's list
