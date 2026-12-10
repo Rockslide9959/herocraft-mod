@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.Nullable;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.event.EventManager;
 import com.projecthero.mod.hero.PowerSuppression;
 import com.projecthero.mod.miraculous.pegasus.PegasusTeleport;
 import com.projecthero.mod.saiyan.Saiyan;
@@ -22,7 +21,6 @@ import com.projecthero.mod.saiyan.network.KiBeaconNamePayload;
 import com.projecthero.mod.saiyan.network.KiMenuPayload;
 import com.projecthero.mod.saiyan.network.KiTravelPayload;
 import com.projecthero.mod.space.SpaceDimensions;
-import com.projecthero.mod.space.mars.api.MarsTrials;
 import com.projecthero.mod.space.oxygen.SpaceLifeSupport;
 import com.projecthero.mod.space.oxygen.SpaceOxygen;
 import com.projecthero.mod.squad.SquadKnockdown;
@@ -50,15 +48,20 @@ import net.minecraft.world.phys.Vec3;
  * X held: the Instant Transmission menu. It lists online squadmates and the Ki Beacons the player may use, at any distance and in any
  * dimension; picking one starts a 2-second channel (damage or moving breaks it, which costs nothing), then the jump and a 30 s cooldown.
  *
- * <p>The client only sends back an entry's id: everything is looked up and checked again here, at the pick and at the jump. Nobody goes
- * into or out of the Trials of Ares, a raid or event in progress, a dragon fight, or any of the mod's own dimensions but the planets
- * ({@link #travelBlock}, {@link #spotBlock}). A place without air asks first.
+ * <p>The client only sends back an entry's id: everything is looked up and checked again here, at the pick and at the jump.
+ *
+ * <p>v0.18.3 (user: "make it so that i can tp in battle or trials or whatever, dont limit it please, it bugs out and makes me unable to tp at
+ * all sometimes"): no place limits. Out of or into raids, events, boss arenas, the mod's dimensions and the dragon fight alike. Leaving the
+ * Trials of Mars, a Shazam journey or the Ancestral Plane this way counts as leaving them ({@link #leaveBehind}). The one place it can't
+ * arrive is a private realm ({@link #privateRealm}), which throws strangers out to spawn. A place without air asks first (a question, not
+ * a block). The old bug: the menu refused anyone {@code EventManager.forPlayer} returned, and an event remembers everyone who was ever near
+ * it, wherever they are in the dimension, until it ends.
  */
 public final class KiTransmission {
 	private static final String WHY = "message.projecthero.saiyan.transmit.";
 	private static final TicketType<ChunkPos> TICKET = TicketType.create("projecthero_ki_transmission", Comparator.comparingLong(ChunkPos::toLong), 100);
 
-	private record Trip(String id, boolean sure, Vec3 from) {
+	private record Trip(String id, boolean sure, Vec3 from, @Nullable Vec3 last) {
 	}
 
 	/** The channel each player is in. */
@@ -103,38 +106,40 @@ public final class KiTransmission {
 
 	// ---------------------------------------------------------------- who may go where
 
-	/** One of the mod's own places that isn't a planet (a boss arena, a vision, deep space): no way in or out. */
-	public static boolean sealed(ResourceKey<Level> dim) {
-		return dim.location().getNamespace().equals(ProjectHeroMod.MOD_ID) && !SpaceDimensions.isPlanet(dim);
+	/**
+	 * Someone's own room: the Trials of Mars, the Hulk's mind, the Ancestral Plane, the Rock of Eternity. Each sends anyone who doesn't belong
+	 * there to world spawn, so nobody arrives in one. Leaving one is fine.
+	 */
+	public static boolean privateRealm(ResourceKey<Level> dim) {
+		return dim == com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS || dim == com.projecthero.mod.hulk.HulkMind.DIMENSION
+				|| dim == com.projecthero.mod.blackpanther.plane.PlaneRealm.DIMENSION || dim == com.projecthero.mod.shazam.journey.EternityRealm.DIMENSION;
 	}
 
-	/** Why nobody can transmit from or to this spot (the end of a {@code message.projecthero.saiyan.transmit.*} key), or empty. */
-	public static String spotBlock(ServerLevel level, BlockPos at) {
-		if (sealed(level.dimension())) {
-			return "sealed";
-		}
-		if (level.getDragonFight() != null && (!level.getDragonFight().hasPreviouslyKilledDragon() || !level.getDragons().isEmpty())) {
-			return "fight";
-		}
-		return EventManager.at(level, at) != null ? "fight" : "";
+	/** Why nobody can arrive in this level (the end of a {@code message.projecthero.saiyan.transmit.*} key), or empty. */
+	public static String spotBlock(ServerLevel level) {
+		return privateRealm(level.dimension()) ? "private" : "";
 	}
 
-	/** Why this player, as the traveller or the one travelled to, can't be part of it, or empty. */
-	public static String travelBlock(ServerPlayer p) {
-		if (MarsTrials.captive(p)) {
-			return "captive";
-		}
-		if (EventManager.forPlayer(p) != null || com.projecthero.mod.thoracquire.TrialOfAsgard.running(p.getUUID()) != null
-				|| com.projecthero.mod.shazam.journey.ShazamJourney.inJourney(p) || com.projecthero.mod.galactus.cinematic.GalactusCinematics.held(p)
-				|| com.projecthero.mod.hulk.HulkMind.inSession(p) || com.projecthero.mod.blackpanther.plane.AncestralPlane.inPlane(p)) {
-			return "fight";
-		}
-		return spotBlock(p.serverLevel(), p.blockPosition());
-	}
-
-	/** The traveller's own state on top of that. */
+	/** Knocked down or asleep: they can't concentrate. Nothing about the place. */
 	private static String selfBlock(ServerPlayer p) {
-		return SquadKnockdown.isKnocked(p) || p.isSleeping() || p.isPassenger() || p.isFallFlying() ? "busy" : travelBlock(p);
+		return SquadKnockdown.isKnocked(p) || p.isSleeping() ? "busy" : "";
+	}
+
+	/** Whatever they were part of where they stand, they leave it as if they had walked out (the user: it counts as leaving). */
+	private static void leaveBehind(ServerPlayer p) {
+		try {
+			com.projecthero.mod.space.mars.trials.Trials.leaveByPower(p);
+			if (com.projecthero.mod.shazam.journey.ShazamJourney.inJourney(p)) {
+				com.projecthero.mod.shazam.journey.ShazamJourney.leave(p);
+			}
+			if (com.projecthero.mod.blackpanther.plane.AncestralPlane.inPlane(p)) {
+				com.projecthero.mod.blackpanther.plane.AncestralPlane.leave(p);
+			}
+			// raids and events keep them on the list, as walking away does; the Hulk's mind, Asgard's trial and a Galactus cutscene end
+			// by themselves once they are gone
+		} catch (RuntimeException e) {
+			ProjectHeroMod.LOGGER.warn("[saiyan] leaving before Instant Transmission failed for {}", p.getGameProfile().getName(), e);
+		}
 	}
 
 	/** They would be out of breath there: no air, and no power, suit, or helmet with a tank to live on. */
@@ -155,7 +160,7 @@ public final class KiTransmission {
 		if (id.startsWith("m/")) {
 			for (ServerPlayer m : mates(p)) {
 				if (id.equals("m/" + m.getUUID())) {
-					return new Goal(m.serverLevel(), m.position(), null, !m.onGround(), travelBlock(m));
+					return new Goal(m.serverLevel(), m.position(), null, !m.onGround(), spotBlock(m.serverLevel()));
 				}
 			}
 			return null;
@@ -163,7 +168,7 @@ public final class KiTransmission {
 		for (KiBeacons.Beacon b : KiBeacons.get(p.server).usable(p)) {
 			ServerLevel level = p.server.getLevel(b.at().dimension());
 			if (level != null && id.equals(id(b.at()))) {
-				return new Goal(level, Vec3.atBottomCenterOf(b.at().pos()), b.at(), false, spotBlock(level, b.at().pos()));
+				return new Goal(level, Vec3.atBottomCenterOf(b.at().pos()), b.at(), false, spotBlock(level));
 			}
 		}
 		return null;
@@ -224,11 +229,14 @@ public final class KiTransmission {
 			return false;
 		}
 		if (!p.onGround() && !p.isInWater() && !p.getAbilities().flying) {
-			return no(p, "still");
+			// v0.18.3: mid-jump or knocked into the air in a fight: hover so they can hold still (it used to refuse)
+			com.projecthero.mod.saiyan.SaiyanFlight.start(p);
+			p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+			p.hurtMarked = true;
 		}
 		ChunkPos c = new ChunkPos(BlockPos.containing(g.at));
 		g.level.getChunkSource().addRegionTicket(TICKET, c, 2, c); // it loads while they concentrate
-		TRIPS.put(p.getUUID(), new Trip(id, sure, p.position()));
+		TRIPS.put(p.getUUID(), new Trip(id, sure, p.position(), null));
 		SaiyanKit.channel(p);
 		return true;
 	}
@@ -259,6 +267,7 @@ public final class KiTransmission {
 
 	/** Hurt or moved while concentrating. */
 	public static void interrupt(ServerPlayer p) {
+		TRIPS.remove(p.getUUID());
 		if (SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p))) {
 			SaiyanKit.cancel(p);
 			no(p, "broken");
@@ -268,6 +277,14 @@ public final class KiTransmission {
 	/** Every tick of the channel. */
 	public static void tick(ServerPlayer p, long age) {
 		Trip t = TRIPS.get(p.getUUID());
+		if (t != null && t.last != null && p.position().distanceTo(t.last) < SaiyanKitConfig.TRANSMIT_JOSTLE) {
+			// v0.18.3: shoved by a crowd of mobs, a little each tick, isn't walking away: the spot they hold still on moves with them
+			t = new Trip(t.id, t.sure, t.from.add(p.position().subtract(t.last)), p.position());
+			TRIPS.put(p.getUUID(), t);
+		} else if (t != null) {
+			t = new Trip(t.id, t.sure, t.from, p.position());
+			TRIPS.put(p.getUUID(), t);
+		}
 		if (t == null || p.position().distanceTo(t.from) > SaiyanKitConfig.TRANSMIT_STILL) {
 			interrupt(p);
 			return;
@@ -293,6 +310,7 @@ public final class KiTransmission {
 			return;
 		}
 		Saiyan.startCooldown(p, SaiyanKit.TRANSMIT, SaiyanKitConfig.TRANSMIT_COOLDOWN);
+		leaveBehind(p);
 		Vec3 face = g.at.subtract(spot);
 		SaiyanKit.transmit(p, g.level, spot, (float) Math.toDegrees(Math.atan2(-face.x, face.z)), 0f);
 	}

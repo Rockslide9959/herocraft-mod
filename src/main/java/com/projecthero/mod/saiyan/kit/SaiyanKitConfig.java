@@ -18,7 +18,7 @@ package com.projecthero.mod.saiyan.kit;
  *   Shift+X        Afterimage             -                            6 s
  *   C              Kiai Burst             10-20, radius 5              8 s
  *   Shift+C        Earth Breaker          16-32, radius 7              12 s
- *   Z hold         Spirit Bomb            100-200 at full size         60 s   ({@link SaiyanSpiritBomb})
+ *   Z hold         Spirit Bomb            500-1000 at full size        60 s   ({@link SaiyanSpiritBomb})
  *   Shift+V        Destructo Disc         14-28 each, pierces          10 s
  *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  20 s
  * </pre>
@@ -111,6 +111,10 @@ public final class SaiyanKitConfig {
 	public static final int TRANSMIT_COOLDOWN = 600;
 	/** This far from where the channel began is moving. */
 	public static final double TRANSMIT_STILL = 0.6;
+	/** v0.18.3: less than this in one tick is being jostled by mobs around them, not moving (walking is 0.2+, a jump 0.4). */
+	public static final double TRANSMIT_JOSTLE = 0.1;
+	/** v0.18.3 (user): squadmates this close when Instant Transmission fires go with them (the menu jump and the X tap). */
+	public static final double TRANSMIT_CARRY = 2.0;
 
 	// ---------------------------------------------------------------- Shift+X: Afterimage
 	public static final int AFTERIMAGE_COOLDOWN = 120;

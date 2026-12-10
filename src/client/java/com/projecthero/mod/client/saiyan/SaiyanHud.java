@@ -116,7 +116,7 @@ public final class SaiyanHud {
 		// the form and its Power %, or a clock
 		by -= 11;
 		int exhausted = SaiyanForms.exhaustedTicks(p);
-		int lockout = SaiyanForms.lockoutTicks(p); // v0.18.2: after Ultra Instinct runs dry, no forms for 30 / 60 s
+		int lockout = SaiyanForms.lockoutTicks(p); // out of Ki in a form: no forms for 30 s (v0.18.3), 1:30 after -Sign-, 3:00 after Mastered
 		String title = Component.translatable(lockout > 0 ? "hud.projecthero.saiyan.lockout" : exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
 		String right = lockout > 0 ? clock(lockout) : exhausted > 0 ? clock(exhausted) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(Saiyan.power(p) * 100f) + "%"; // v0.18.2: a Potara fusion shows its +30%
 		int colour = exhausted > 0 || lockout > 0 ? VanillaHud.RED : colour(form);

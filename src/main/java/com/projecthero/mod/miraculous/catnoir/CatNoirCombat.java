@@ -47,6 +47,21 @@ public final class CatNoirCombat {
 		boolean boss = isBoss(target);
 		damage = com.projecthero.mod.miraculous.MiraculousConfig.capHit(damage); // v0.17.7 City tier
 		float dmg = boss ? Math.min(damage, target.getMaxHealth() * bossFraction) : damage;
+		return land(owner, target, origin, dmg, knockback, lift, boss);
+	}
+
+	/**
+	 * v0.18.3: one hit for its full {@code damage} -- no Miraculous MAX_HIT and no boss cap (CATACLYSM: the user wants it
+	 * to destroy anything it touches, bosses included). No knockback. True if it landed.
+	 */
+	public static boolean strikeFull(ServerPlayer owner, LivingEntity target, Vec3 origin, float damage) {
+		if (!isTarget(owner, target)) {
+			return false;
+		}
+		return land(owner, target, origin, damage, 0.0, 0.0, isBoss(target));
+	}
+
+	private static boolean land(ServerPlayer owner, LivingEntity target, Vec3 origin, float dmg, double knockback, double lift, boolean boss) {
 		boolean landed;
 		ABILITY_HIT.set(true);
 		try {
