@@ -129,6 +129,9 @@ public final class MoonKnight {
 			MoonKnightTransform.suitDown(player, false);
 		}
 		clearTransient(player);
+		if (state(player).storedArmor.nonEmptyStream().findAny().isPresent()) {
+			MoonKnightSuit.suitDown(player); // v0.18.3: hand back any stowed armour before the fresh state wipes the record
+		}
 		save(player, new MoonKnightState()); // hasPact = false
 	}
 

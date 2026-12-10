@@ -83,7 +83,7 @@ public final class RogueState {
 	).apply(i, RogueState::of));
 
 	public static final AttachmentType<RogueState> STATE = AttachmentRegistry.create(ProjectHeroMod.id("rogue_state"),
-			b -> b.persistent(CODEC).copyOnDeath().syncWith(ByteBufCodecs.fromCodec(CODEC), AttachmentSyncPredicate.all()));
+			b -> b.persistent(CODEC).copyOnDeath().syncWith(ByteBufCodecs.fromCodecWithRegistries(CODEC), AttachmentSyncPredicate.all()));
 
 	static void initialize() {
 		// loading the class registers the attachment

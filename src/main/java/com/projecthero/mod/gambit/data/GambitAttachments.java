@@ -16,7 +16,7 @@ public final class GambitAttachments {
 			builder -> builder.persistent(GambitState.CODEC)
 					.copyOnDeath()
 					.initializer(GambitState::new)
-					.syncWith(ByteBufCodecs.fromCodec(GambitState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(GambitState.CODEC), AttachmentSyncPredicate.all()));
 
 	/** This player has helped beat Master Mold: Royal Flush is open to them for good, whatever happens to the power. */
 	public static final AttachmentType<Boolean> ROYAL_FLUSH = AttachmentRegistry.create(ProjectHeroMod.id("gambit_royal_flush"),
