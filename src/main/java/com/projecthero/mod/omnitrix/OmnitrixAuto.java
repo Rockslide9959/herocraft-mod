@@ -260,6 +260,13 @@ public final class OmnitrixAuto {
 
 	/** v0.17.2: {@code who}: only aliens on the dial of the watch he wears (prototype / recalibrated). */
 	private static Pick first(ServerPlayer who, String reason, String... aliens) {
+		// v0.18.3: the watch's own aliens first -- the Recalibrated Omnitrix under Master Control still reaches for its Alien Force
+		// alien before the prototype one it borrows (Aliens.osBorrowed)
+		for (String a : aliens) {
+			if (Aliens.available(who, a) && !Aliens.osBorrowed(who, a)) {
+				return new Pick(a, reason);
+			}
+		}
 		for (String a : aliens) {
 			if (Aliens.available(who, a)) {
 				return new Pick(a, reason);

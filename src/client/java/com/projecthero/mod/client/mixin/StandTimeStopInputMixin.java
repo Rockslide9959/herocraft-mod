@@ -14,7 +14,7 @@ import net.minecraft.client.MouseHandler;
 public abstract class StandTimeStopInputMixin {
 	@Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
 	private void projecthero$timeStopTurn(double movementTime, CallbackInfo ci) {
-		if (TimeStopClient.localFrozen()) {
+		if (TimeStopClient.localFrozen() || com.projecthero.mod.client.stand.TuskFinaleClient.localLocked()) {
 			ci.cancel();
 		}
 	}

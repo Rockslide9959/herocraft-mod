@@ -26,6 +26,11 @@ public abstract class TuskWhirlMixin {
 			target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
 	private void projecthero$whirl(EntityRenderer<Entity> renderer, Entity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light,
 			Operation<Void> original) {
+		if (com.projecthero.mod.client.stand.TuskFinaleClient.pushVictim(entity, pose, partial)) {
+			original.call(renderer, entity, yaw, partial, pose, buffers, light);
+			pose.popPose();
+			return;
+		}
 		TuskSpin s = entity instanceof LivingEntity le ? TuskAct4.spin(le) : TuskSpin.NONE;
 		float age = s.whirl() && entity.isAlive() ? s.spinning(entity.level().getGameTime(), partial) : -1f;
 		if (age < 0f) {

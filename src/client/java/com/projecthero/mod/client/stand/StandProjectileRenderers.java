@@ -121,7 +121,7 @@ public final class StandProjectileRenderers {
 			}
 			java.util.List<Vec3> path = new java.util.ArrayList<>(k.path);
 			path.add(0, head);
-			boolean heavy = e.style() == TuskNailEntity.FOCUS || e.style() == TuskNailEntity.SPIN;
+			boolean heavy = e.style() == TuskNailEntity.FOCUS || e.style() == TuskNailEntity.SPIN || e.style() == TuskNailEntity.RECTANGLE;
 			Vec3 eye = this.entityRenderDispatcher.camera.getPosition();
 			float time = e.tickCount + partial;
 			pose.pushPose();
@@ -131,6 +131,12 @@ public final class StandProjectileRenderers {
 			TuskFx.trail(vc, m, path, eye, time, e.act(), heavy);
 			TuskFx.spinningNail(vc, m, head, dir, eye, ((heavy ? 0.16f : 0.09f) + e.act() * 0.008f) * TuskFx.close(head, eye), time, e.act(), 1f);
 			TuskFx.glint(vc, m, head, eye, (heavy ? 0.5f : 0.3f) * TuskFx.close(head, eye), time * 0.5f, TuskFx.CYAN, 0.9f);
+			if (e.style() == TuskNailEntity.RECTANGLE) { // v0.18.3: Act 4's Golden Rectangle shot carries the rectangle round its head, turning
+				Vec3 side = Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : dir.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(dir).normalize();
+				double turn = time * 0.35;
+				Vec3 u = side.scale(Math.cos(turn)).add(up.scale(Math.sin(turn))), w = up.scale(Math.cos(turn)).subtract(side.scale(Math.sin(turn)));
+				TuskFx.goldenSpiral(vc, m, head, u, w, eye, 0.55f, 1f, 0.95f);
+			}
 			pose.popPose();
 			super.render(e, yaw, partial, pose, buffers, light);
 		}
