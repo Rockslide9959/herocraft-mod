@@ -419,21 +419,24 @@ public final class SaiyanKitPose {
 
 	// ---------------------------------------------------------------- the Kamehameha, third person (v0.18.3)
 
-	/** The cupped hands' meeting point at the hip, model space (px, +y down, -z forward), for a right-handed Saiyan on the ground. */
-	private static final float KAME_HX = -4.3f, KAME_HY = 9.3f, KAME_HZ = -1.6f;
+	/** The ball's place at the hip, in the torso's frame from the neck (px, +y down, -z forward), right-handed. */
+	private static final float KAME_HX = -3.4f, KAME_HY = 9.6f, KAME_HZ = -3.9f;
 	/** Where the hands start the gather: together in front of the chest. */
-	private static final float KAME_GX = -1.2f, KAME_GY = 6.2f, KAME_GZ = -6.5f;
+	private static final float KAME_GX = -0.6f, KAME_GY = 6.0f, KAME_GZ = -7.2f;
 	/** The torso's turn while charging (radians, + = the main shoulder back). */
-	private static final float KAME_TWIST = 0.62f;
+	private static final float KAME_TWIST = 0.82f;
 
 	/**
-	 * v0.18.3 (user: "making the animation for charging the kamehama look better"): the Kamehameha for every viewer. Charging: he
-	 * turns side-on into a wide, bent-kneed stance, the hands gather in front of the chest and sweep back to the main hip, where they
-	 * lock cupped together (the off hand crossed over on top, wrists touching, palms facing) round the growing ball; the body
-	 * trembles harder as it fills. Firing: the torso snaps square (a small overshoot), both arms drive out along the look, palms out
-	 * and wrists together, and he leans into the push; he eases out at the end. In the air the legs hang (one knee up) instead of
-	 * the stance. Every angle is solved from where the shoulders are this frame, so the hands meet whatever the twist and the lean do
-	 * (and the arms stay on: the pose only moves pivots it works out itself, after the frame's reset).
+	 * v0.18.3 (user: "making the animation for charging the kamehama look better", then "make the limbs bend please"): the
+	 * Kamehameha for every viewer, with real elbows and knees ({@link com.projecthero.mod.client.render.JointedLimbs}). Charging:
+	 * he drops into a deep, wide stance side-on (off foot forward with its knee bent hard, main leg stretched back), the torso
+	 * twisted and leaning over the hands; the hands gather in front of the chest and sweep back to the main hip, where they lock
+	 * cupped round the growing ball (the main hand under it, the off hand over it, both forearms folded). The body trembles
+	 * harder as it fills. Firing: the torso snaps square (a small overshoot) and both arms drive straight out along the look,
+	 * wrists together, the front knee still bent. In the air the legs hang (one knee drawn up). Every limb is a two-bone chain
+	 * solved in model space ({@link com.projecthero.mod.client.spider.SpiderPerch#solve}) from where the hips and shoulders are
+	 * this frame, so the hands always meet at the ball and the feet stay planted (the pose sets every pivot it moves itself,
+	 * after the frame's reset, so nothing detaches).
 	 */
 	private static boolean kame(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
 		boolean charging = SaiyanKitClient.beamCharging(player);
@@ -457,59 +460,116 @@ public final class SaiyanKitPose {
 		float gw = kameGround(player, ground, t);
 		// 0 = the charge's cupped hold, 1 = the fire's thrust (with overshoot)
 		float fire = charging ? 0f : backOut(Mth.clamp(fa / 3f, 0f, 1f));
+		float fk = Mth.clamp(fire, 0f, 1.15f);
 		float lock = charging ? backOut(Mth.clamp((age - 1.5f) / 6f, 0f, 1f)) : 1f;
 		float shake = charging ? 0.25f + 0.9f * c : fa < ft ? 0.6f * (1f - 0.5f * Mth.clamp(fa / ft, 0f, 1f)) : 0f;
 		float j1 = Mth.sin(t * 3.7f), j2 = Mth.sin(t * 5.3f + 1.1f), j3 = Mth.sin(t * 4.4f + 2.3f);
+		// everything below is worked out for a right-handed Saiyan and mirrored at the end for a left-handed one
+		float headYaw = s * model.head.yRot, headPitch = model.head.xRot;
 
-		// the legs: side-on and wide, the off foot forward, knees bent (a drop of the hips); in the air one knee drawn up
-		float frontX = Mth.lerp(gw, -0.75f, -0.42f), frontZ = Mth.lerp(gw, -0.08f, -0.24f);
-		float backX = Mth.lerp(gw, 0.25f, 0.42f), backZ = Mth.lerp(gw, 0.06f, 0.27f);
-		float legY = s * 0.32f * gw;
-		// right leg = the main side's when right-handed
-		leg(model.rightLeg, w, s > 0 ? backX : frontX, legY, s > 0 ? backZ : -frontZ);
-		leg(model.leftLeg, w, s > 0 ? frontX : backX, legY, s > 0 ? frontZ : -backZ);
-		// how far the spread legs lift the feet, so everything comes down to meet the ground, plus a knee bend
-		float drop = gw * w * (legDrop(model.rightLeg) * 0.5f + legDrop(model.leftLeg) * 0.5f + 0.9f + 0.25f * c * (1f - fire));
-		model.body.y += drop;
-		model.head.y += drop;
-		model.rightArm.y += drop;
-		model.leftArm.y += drop;
-		model.rightLeg.y += drop;
-		model.leftLeg.y += drop;
-
-		// the torso: leaning in, turned side-on (the main shoulder back) while charging, square (with a snap past it) when it fires
-		float lean = Mth.lerp(fire, 0.12f + 0.05f * c, 0.2f) + 0.012f * shake * j1;
+		// ---- hips: dropped into the stance (deeper as it fills), turned partway with the torso
+		float drop = gw * Mth.lerp(fk, 4.6f + 1.4f * c * Mth.clamp(lock, 0f, 1f), 3.8f) + 0.15f * shake * j2 * gw;
+		org.joml.Vector3f hip = new org.joml.Vector3f(0f, 12f + drop, 0.6f * gw);
+		float twist = Mth.lerp(fk, KAME_TWIST * Mth.lerp(Mth.clamp(lock, 0f, 1f), 0.35f, 1f), -0.08f) + 0.025f * shake * j2;
+		float lean = Mth.lerp(fk, 0.3f + 0.06f * c, 0.22f) * Mth.lerp(gw, 0.6f, 1f) + 0.012f * shake * j1;
 		if (!charging && fa > 2f && fa < ft) {
 			lean -= 0.07f * smooth01((fa - 2f) / 3f); // rocked back by the push
 		}
-		com.projecthero.mod.client.HipBend.pitch(model, w, lean);
-		float twist = s * (Mth.lerp(fire, KAME_TWIST * Mth.lerp(lock, 0.35f, 1f), 0f) + 0.025f * shake * j2) * w;
-		turnTorso(model, twist);
+		org.joml.Matrix3f torso = new org.joml.Matrix3f().rotationZYX(0f, twist, lean);
+		org.joml.Vector3f neck = torso.transform(new org.joml.Vector3f(0f, -12f, 0f)).add(hip);
 
-		// the arms
-		boolean slim = player instanceof net.minecraft.client.player.AbstractClientPlayer acp
-				&& acp.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
-		net.minecraft.client.model.geom.ModelPart main = s > 0 ? model.rightArm : model.leftArm, off = s > 0 ? model.leftArm : model.rightArm;
-		float[] ball = kameHands(age, c, charging, gw, lock, shake, j1, j3);
-		ball[1] += drop;
+		// ---- legs: hip -> knee (6 px) -> sole (6 px)
+		org.joml.Matrix3f hips = new org.joml.Matrix3f().rotationY(0.55f * twist);
+		float ground24 = 24f;
+		for (int side = -1; side <= 1; side += 2) {
+			boolean front = side > 0; // the off (left, for a right-hander) leg leads
+			org.joml.Vector3f p = hips.transform(new org.joml.Vector3f(side * 1.9f, 0f, 0f)).add(hip);
+			org.joml.Vector3f footG = front ? new org.joml.Vector3f(3.6f, ground24, -7.0f) : new org.joml.Vector3f(-4.6f, ground24, 7.9f);
+			org.joml.Vector3f footA = front ? new org.joml.Vector3f(p.x, p.y + 7.4f, p.z - 2.8f) : new org.joml.Vector3f(p.x, p.y + 10.9f, p.z + 2.2f);
+			org.joml.Vector3f foot = new org.joml.Vector3f(footA).lerp(footG, gw);
+			org.joml.Vector3f pole = (front ? new org.joml.Vector3f(0.45f, -0.1f, -1f) : new org.joml.Vector3f(-0.25f, 0.2f, -1f)).normalize();
+			org.joml.Vector3f toe = (front ? new org.joml.Vector3f(0.3f, 0f, -1f) : new org.joml.Vector3f(-0.75f, 0f, -0.66f)).normalize();
+			com.projecthero.mod.client.spider.SpiderPerch.Chain ch = com.projecthero.mod.client.spider.SpiderPerch.solve(p, foot, 6f, 6f, pole, toe, false);
+			if (gw > 0.01f) {
+				// lift the sole by however far the tilted box's lowest corner sinks below the ground
+				foot.y -= (ch.lowestCorner(foot, 2f) - ground24) * gw;
+				ch = com.projecthero.mod.client.spider.SpiderPerch.solve(p, foot, 6f, 6f, pole, toe, false);
+			}
+			limb(model, side < 0 ? com.projecthero.mod.client.render.JointedLimbs.RIGHT_LEG : com.projecthero.mod.client.render.JointedLimbs.LEFT_LEG, p, ch, w, s);
+		}
+
+		// ---- torso and head
+		place(model.body, neck, torso, w, s);
+		model.head.x = Mth.lerp(w, model.head.x, s * neck.x);
+		model.head.y = Mth.lerp(w, model.head.y, neck.y);
+		model.head.z = Mth.lerp(w, model.head.z, neck.z);
+		model.hat.copyFrom(model.head);
+
+		// ---- the ball: gathered in front of the chest, swept back to the main hip, trembling
+		float k = charging ? Mth.clamp(lock, 0f, 1.15f) : 1f;
+		org.joml.Vector3f bt = new org.joml.Vector3f(Mth.lerp(k, KAME_GX, KAME_HX), Mth.lerp(k, KAME_GY, KAME_HY), Mth.lerp(k, KAME_GZ, KAME_HZ));
+		bt.z += charging ? 0.7f * c : 0f;
+		bt.x += 0.2f * shake * j1;
+		bt.y += 0.2f * shake * j3;
+		org.joml.Vector3f ball = torso.transform(new org.joml.Vector3f(bt)).add(neck);
 		if (KAME_BALL.size() > 64) {
 			KAME_BALL.clear();
 		}
-		KAME_BALL.put(player.getId(), new float[] { s * ball[0], ball[1], ball[2], t });
-		// charge: the main hand under the ball, the off hand crossed over on top of it, palms in
-		float[] cm = solve(main, s * ball[0], ball[1] + 1.5f, ball[2] + 0.4f, s, slim, s * 0.35f);
-		float[] co = solve(off, s * (ball[0] - 0.4f), ball[1] - 1.6f, ball[2] - 0.2f, -s, slim, -s * 0.55f);
-		// fire: both arms along the look, the heels of the hands together
-		float ax = -Mth.HALF_PI + model.head.xRot + 0.03f * shake * j3, ay = model.head.yRot;
-		float[] fm = { ax, ay - s * 0.28f, 0f }, fo = { ax, ay + s * 0.28f, 0f };
-		for (int k = 0; k < 3; k++) {
-			cm[k] = Mth.lerp(Mth.clamp(fire, 0f, 1.2f), cm[k], fm[k]);
-			co[k] = Mth.lerp(Mth.clamp(fire, 0f, 1.2f), co[k], fo[k]);
+		KAME_BALL.put(player.getId(), new float[] { s * ball.x, ball.y, ball.z, t });
+
+		// ---- arms: shoulder -> elbow (4 px; the pivot sits 2 px down the 12 px arm) -> hand end (6 px)
+		boolean slim = player instanceof net.minecraft.client.player.AbstractClientPlayer acp
+				&& acp.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+		org.joml.Vector3f tx = torso.getColumn(0, new org.joml.Vector3f());
+		org.joml.Vector3f look = new org.joml.Matrix3f().rotationZYX(0f, headYaw, headPitch + 0.03f * shake * j3).transform(new org.joml.Vector3f(0f, 0f, -1f));
+		org.joml.Vector3f chest = torso.transform(new org.joml.Vector3f(0f, 3.2f, 0f)).add(neck);
+		org.joml.Vector3f palms = new org.joml.Vector3f(look).mul(9.8f).add(chest);
+		for (int side = -1; side <= 1; side += 2) {
+			boolean main = side < 0;
+			org.joml.Vector3f sh = torso.transform(new org.joml.Vector3f(side * 5f, 2f, 0f)).add(neck);
+			// charge: the main hand under the ball, the off hand over it, palms in; fire: both straight out, wrists together
+			org.joml.Vector3f cup = torso.transform(main ? new org.joml.Vector3f(-0.3f, 2.8f, 0.7f) : new org.joml.Vector3f(0.5f, -2.8f, -0.5f)).add(ball);
+			org.joml.Vector3f thrust = new org.joml.Vector3f(tx).mul(side * 0.9f).add(palms);
+			org.joml.Vector3f hand = cup.lerp(thrust, Mth.clamp(fk, 0f, 1f));
+			org.joml.Vector3f poleC = torso.transform(main ? new org.joml.Vector3f(-0.7f, -0.2f, 1f) : new org.joml.Vector3f(0.9f, 0.5f, -0.25f));
+			org.joml.Vector3f poleF = new org.joml.Vector3f(side * 0.6f, 1f, 0.2f);
+			org.joml.Vector3f pole = poleC.lerp(poleF, Mth.clamp(fk, 0f, 1f)).normalize();
+			com.projecthero.mod.client.spider.SpiderPerch.Chain ch = com.projecthero.mod.client.spider.SpiderPerch.solve(sh, hand, 4f, 6f, pole, null, true);
+			// the arm box's centre line is outboard of its pivot (1 px wide, 0.5 slim): aim the pivot line that far inboard
+			float cx = side * (slim ? 0.5f : 1f);
+			org.joml.Vector3f fix = ch.upper().transform(new org.joml.Vector3f(cx, 0f, 0f));
+			ch = com.projecthero.mod.client.spider.SpiderPerch.solve(sh, new org.joml.Vector3f(hand).sub(fix), 4f, 6f, pole, null, true);
+			limb(model, main ? com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM : com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM, sh, ch, w, s);
 		}
-		set(main, cm, w);
-		set(off, co, w);
-		model.hat.copyFrom(model.head);
 		return true;
+	}
+
+	/** Places a solved limb (worked out right-handed) on the model, mirrored for a left-hander, and bends its elbow / knee. */
+	private static void limb(HumanoidModel<?> model, int limb, org.joml.Vector3f pivot, com.projecthero.mod.client.spider.SpiderPerch.Chain ch, float w, float s) {
+		int real = s > 0 ? limb : limb ^ 1; // mirrored: right <-> left
+		net.minecraft.client.model.geom.ModelPart part = switch (real) {
+			case com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM -> model.rightArm;
+			case com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM -> model.leftArm;
+			case com.projecthero.mod.client.render.JointedLimbs.RIGHT_LEG -> model.rightLeg;
+			default -> model.leftLeg;
+		};
+		place(part, pivot, ch.upper(), w, s);
+		org.joml.Quaternionf q = ch.joint(w);
+		if (s < 0) {
+			q.set(q.x, -q.y, -q.z, q.w);
+		}
+		com.projecthero.mod.client.render.JointedLimbs.setJoint(real, q);
+	}
+
+	/** {@link com.projecthero.mod.client.spider.SpiderPerch#place}, mirrored in x for a left-hander. */
+	private static void place(net.minecraft.client.model.geom.ModelPart part, org.joml.Vector3f pivot, org.joml.Matrix3f r, float w, float s) {
+		if (s > 0) {
+			com.projecthero.mod.client.spider.SpiderPerch.place(part, w, pivot, r);
+			return;
+		}
+		org.joml.Matrix3f m = new org.joml.Matrix3f().scaling(-1f, 1f, 1f);
+		org.joml.Matrix3f mr = new org.joml.Matrix3f(m).mul(r).mul(m);
+		com.projecthero.mod.client.spider.SpiderPerch.place(part, w, new org.joml.Vector3f(-pivot.x, pivot.y, pivot.z), mr);
 	}
 
 	/** Eases how grounded the stance is, per player, so a take-off or a landing mid-charge doesn't snap the legs. */
@@ -534,23 +594,6 @@ public final class SaiyanKitPose {
 	/** Per-player stance groundedness for the Kamehameha, by entity id: {0..1, last time}. Client-only render state (ids, no entities). */
 	private static final Map<Integer, float[]> KAME_GROUND = new HashMap<>();
 
-	/**
-	 * Where the ball sits between the hands this frame, model space for a right-handed Saiyan (px; mirror x for a left-handed one),
-	 * before the stance's drop: it starts in front of the chest and is swept back to the hip.
-	 */
-	private static float[] kameHands(float age, float c, boolean charging, float gw, float lock, float shake, float j1, float j3) {
-		float k = charging ? Mth.clamp(lock, 0f, 1.15f) : 1f;
-		float x = Mth.lerp(k, KAME_GX, KAME_HX), y = Mth.lerp(k, KAME_GY, KAME_HY), z = Mth.lerp(k, KAME_GZ, KAME_HZ);
-		// in the air, the hands sit a touch higher and further forward (no stance turning the hips)
-		y -= 0.6f * (1f - gw);
-		z -= 0.6f * (1f - gw);
-		// drawn back a little further as it fills, and trembling
-		z += 0.6f * c * (charging ? 1f : 0f);
-		x += 0.18f * shake * j1;
-		y += 0.18f * shake * j3;
-		return new float[] { x, y, z };
-	}
-
 	/** Per-player ball positions this frame, by entity id: {model x, y, z (px), time}. Client-only render state (ids, no entities). */
 	private static final Map<Integer, float[]> KAME_BALL = new HashMap<>();
 
@@ -561,52 +604,6 @@ public final class SaiyanKitPose {
 	static float[] kameBall(Player player, float t) {
 		float[] b = KAME_BALL.get(player.getId());
 		return b == null || Math.abs(t - b[3]) > 2f ? null : b;
-	}
-
-	private static void leg(net.minecraft.client.model.geom.ModelPart leg, float w, float x, float y, float z) {
-		leg.xRot = Mth.lerp(w, leg.xRot, x);
-		leg.yRot = Mth.lerp(w, leg.yRot, y);
-		leg.zRot = Mth.lerp(w, leg.zRot, z);
-	}
-
-	/** How far a leg turned out from straight down lifts its foot, px. */
-	private static float legDrop(net.minecraft.client.model.geom.ModelPart leg) {
-		return 12f * (1f - Mth.cos(leg.xRot) * Mth.cos(leg.zRot));
-	}
-
-	/** Turns the torso by {@code twist} about its own axis, carrying the shoulders (pivots and facing) round with it. */
-	private static void turnTorso(HumanoidModel<?> model, float twist) {
-		model.body.yRot += twist;
-		float cs = Mth.cos(twist), sn = Mth.sin(twist);
-		for (net.minecraft.client.model.geom.ModelPart arm : new net.minecraft.client.model.geom.ModelPart[] { model.rightArm, model.leftArm }) {
-			float dx = arm.x - model.body.x, dz = arm.z - model.body.z;
-			arm.x = model.body.x + dx * cs + dz * sn;
-			arm.z = model.body.z - dx * sn + dz * cs;
-		}
-	}
-
-	/**
-	 * The {xRot, yRot, zRot} that put this arm's hand (the middle of its bottom face) on the point, model space, with the arm spun
-	 * {@code yRot} about itself (which way the palm faces). {@code armSide} +1 for the right arm, -1 for the left. A point out of reach
-	 * gets the arm pointing straight at it.
-	 */
-	private static float[] solve(net.minecraft.client.model.geom.ModelPart arm, float tx, float ty, float tz, float armSide, boolean slim, float yRot) {
-		float dx = tx - arm.x, dy = ty - arm.y, dz = tz - arm.z;
-		float len = Math.max(1e-3f, Mth.sqrt(dx * dx + dy * dy + dz * dz));
-		float hx = -armSide * (slim ? 0.5f : 1.0f), hy = 10f, h = Mth.sqrt(hx * hx + hy * hy);
-		float cy = Mth.cos(yRot), sy = Mth.sin(yRot);
-		// ModelPart turns X first, then Y, then Z: the hand's depth (z) is set by X and Y alone
-		float sa = Mth.clamp((h * dz / len + hx * sy) / (hy * cy), -1f, 1f);
-		float a = (float) Math.asin(sa);
-		float ux = hx * cy + hy * sa * sy, uy = hy * Mth.cos(a);
-		float c = (float) (Mth.atan2(dy, dx) - Mth.atan2(uy, ux));
-		return new float[] { a, yRot, Mth.wrapDegrees(c * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD };
-	}
-
-	private static void set(net.minecraft.client.model.geom.ModelPart arm, float[] r, float w) {
-		arm.xRot = Mth.lerp(w, arm.xRot, r[0]);
-		arm.yRot = Mth.lerp(w, arm.yRot, r[1]);
-		arm.zRot = Mth.lerp(w, arm.zRot, r[2]);
 	}
 
 	/** The pose has run out (its map entry stays a while longer). */
@@ -1084,8 +1081,27 @@ public final class SaiyanKitPose {
 		return new QuirkFirstPersonPose.Sample(v, Mth.clamp(Math.min(age / 1.5f, (28f - age) / 6f), 0f, 1f), true);
 	}
 
+	/** v0.18.3: how far each first-person forearm folds at the elbow in the Kamehameha's hold (radians). */
+	private static final float KAME_FP_FOLD_MAIN = -0.7f, KAME_FP_FOLD_OFF = -0.7f;
+
+	/**
+	 * v0.18.3 (user: "make the limbs bend please ... make the first person view look better"): the first-person forearms' fold at
+	 * the elbow for the Kamehameha, in the arm's own frame, or null when straight: they fold in as the hands cup round the ball and
+	 * straighten as the palms thrust out. Drawn by {@code SaiyanKitFirstPersonMixin} through {@link com.projecthero.mod.client.render.JointedLimbs}.
+	 */
+	public static org.joml.Quaternionf kameFpElbow(Player p, float partial, boolean main) {
+		float f = 0f;
+		if (SaiyanKitClient.beamCharging(p)) {
+			f = smooth01((SaiyanKitClient.beamAge(p, partial) - 1f) / 5f);
+		} else if (SaiyanKitClient.beamFiring(p)) {
+			f = 1f - 0.85f * smooth01(SaiyanKitClient.beamFireAge(p, partial) / 2f);
+		}
+		f *= main ? KAME_FP_FOLD_MAIN : KAME_FP_FOLD_OFF;
+		return Math.abs(f) < 0.01f ? null : new org.joml.Quaternionf().rotationX(-f);
+	}
+
 	/** The Kamehameha's cupped hold, both hands round the ball low at his main side (main arm, then the off arm crossed over). */
-	private static final float[] KAME_HOLD = { -16, -10, 14, -0.04f, 0.15f, 0.02f, -34, 34, -14, 0.9f, 0.26f, -0.02f };
+	private static final float[] KAME_HOLD = { -16, -10, 14, -0.04f, 0.1f, 0.02f, -34, 34, -14, 0.9f, 0.21f, -0.02f };
 
 	private static final float[][] TRANSFORM_ULTRA = {
 			fpf(0, 16, 4, 0, 0, -0.18f, 0, 16, 4, 0, 0, -0.18f, 0),

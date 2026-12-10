@@ -495,6 +495,36 @@ public final class SaiyanKitClient {
 
 	/** v0.18.3: how much a charging Kamehameha flares this player's aura (as a charge level, 0.15 rising to 0.75; 0 when not
 	 * charging one, or in Base, where there is no aura to flare). */
+	public static float kameShake(Player p, float partial) {
+		float t = p.tickCount + partial;
+		if (beamCharging(p)) {
+			float k = Mth.clamp((beamCharge(p, partial) - 0.6f) / 0.4f, 0f, 1f);
+			return k * k * 0.7f * (Mth.sin(t * 7.3f) + 0.5f * Mth.sin(t * 13.1f));
+		}
+		if (beamFiring(p)) {
+			float fa = beamFireAge(p, partial);
+			float k = Mth.clamp((beamFireTicks(p) - fa) / 5f, 0f, 1f) * Mth.clamp(fa / 2f, 0f, 1f);
+			return 0.35f * k * Mth.sin(t * 9.7f);
+		}
+		return 0f;
+	}
+
+	/**
+	 * v0.18.3: light rays streaming out of a charging Kamehameha's ball (user's reference art), turning slowly, longer and brighter as
+	 * it fills. {@code reach} is the longest ray's length, {@code w} its width at full charge.
+	 */
+	static void kameRays(PoseStack pose, Vec3 cam, Vec3 at, float rad, float reach, float w, int rgb, float c, float t) {
+		for (int k = 0; k < 9; k++) {
+			float spin = k * Mth.TWO_PI / 9f + t * 0.015f + SaiyanKitPose.hash(k * 3 + 1) * 0.5f;
+			float tilt = (SaiyanKitPose.hash(k * 7 + 2) - 0.5f) * 2.2f;
+			Vec3 dir = new Vec3(Mth.cos(spin) * Mth.cos(tilt), Mth.sin(tilt), Mth.sin(spin) * Mth.cos(tilt));
+			float pulse = 0.65f + 0.35f * Mth.sin(t * (0.6f + 0.5f * SaiyanKitPose.hash(k * 5 + 4)) + k * 1.7f);
+			float len = reach * (0.45f + 0.55f * SaiyanKitPose.hash(k * 11 + 6)) * (0.35f + 0.65f * c) * pulse;
+			SaiyanKitDraw.streak(pose, cam, at.add(dir.scale(rad * 0.8f + len)), at.add(dir.scale(rad * 0.8f)), w * (0.4f + 0.6f * c), rgb, 0.75f,
+					(0.25f + 0.5f * c) * pulse);
+		}
+	}
+
 	public static float kameFlare(Player p) {
 		return beamCharging(p) && (SaiyanFx.look(p) != com.projecthero.mod.saiyan.SaiyanLook.BASE || SaiyanFx.kaioken(p)) ? 0.15f + 0.6f * beamCharge(p, 1f) : 0f;
 	}
@@ -715,14 +745,17 @@ public final class SaiyanKitClient {
 			if (ownFp) {
 				return; // v0.18.3: your own ball is drawn between your first-person hands (SaiyanKitHandFx)
 			}
-			// v0.18.3: a smaller, brighter ball that fits between the cupped palms, in a soft glow that spills over the hands, crackling
+				// v0.18.3: a bright ball cupped between the palms, growing with the charge, in a soft glow that spills over the hands,
+			// crackling, light rays streaming out of it
 			float charge = Mth.clamp((t - s.start()) / s.maxCharge(), 0f, 1f);
 			float born = Mth.clamp((t - s.start() - 2f) / 5f, 0f, 1f);
 			float flick = 0.88f + 0.12f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
-			float rad = (0.05f + 0.15f * s.width() * charge) * flick * born;
+			float rad = (0.07f + 0.17f * Math.min(1.4f, s.width()) * charge) * flick * born;
 			Vec3 at = chargeOrb(p, partial);
-			SaiyanKitDraw.glow(pose, cam, at, rad * 3.6f + 0.15f * born, rgb, (0.3f + 0.5f * charge) * born);
+			SaiyanKitDraw.glow(pose, cam, at, rad * 3.4f + 0.2f * born, rgb, (0.35f + 0.5f * charge) * born);
+			SaiyanKitDraw.glow(pose, cam, at, rad * 1.7f, 0xFFFFFF, 0.35f * charge * born);
 			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, born);
+			kameRays(pose, cam, at, rad, 1.1f + 1.6f * charge, 0.07f, rgb, charge * born, t);
 			for (int k = 0; k < 3; k++) {
 				// sparks jumping off it, each a short life
 				float life = (t * 0.25f + SaiyanKitPose.hash(k * 11 + 3)) % 1f;

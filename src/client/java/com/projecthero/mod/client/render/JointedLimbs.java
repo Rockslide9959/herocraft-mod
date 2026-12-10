@@ -123,12 +123,36 @@ public final class JointedLimbs {
 	}
 
 	public static boolean active() {
-		return rendering && anyJoint;
+		return (rendering || firstPerson) && anyJoint;
+	}
+
+	/** v0.18.3: a first-person arm being drawn bent ({@code SaiyanKitFirstPersonMixin}), outside any player's render. */
+	private static boolean firstPerson;
+
+	/**
+	 * v0.18.3: bends {@code limb} for the next first-person arm draw only (the Kamehameha's folded forearms); {@link #inRender} stays
+	 * false, so third-person-only poses still tell the first-person arm apart. Always pair with {@link #endFirstPerson}.
+	 */
+	public static void beginFirstPerson(int limb, Quaternionf rot) {
+		if (rendering || rot == null) {
+			return;
+		}
+		clear();
+		firstPerson = true;
+		JOINT[limb] = rot;
+		anyJoint = true;
+	}
+
+	public static void endFirstPerson() {
+		if (firstPerson) {
+			firstPerson = false;
+			clear();
+		}
 	}
 
 	/** The joint of {@code limb} right now, or null. */
 	public static Quaternionf joint(int limb) {
-		return rendering && limb >= 0 && limb < 4 ? JOINT[limb] : null;
+		return (rendering || firstPerson) && limb >= 0 && limb < 4 ? JOINT[limb] : null;
 	}
 
 	/** The joint height for a limb (px below its pivot, vanilla frame): arms 4 (the arm box runs -2..10), legs 6. */
