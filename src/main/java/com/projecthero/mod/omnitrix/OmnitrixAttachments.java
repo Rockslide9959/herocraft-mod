@@ -16,7 +16,7 @@ public final class OmnitrixAttachments {
 			builder -> builder.persistent(OmnitrixState.CODEC)
 					.copyOnDeath()
 					.initializer(OmnitrixState::new)
-					.syncWith(ByteBufCodecs.fromCodec(OmnitrixState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(OmnitrixState.CODEC), AttachmentSyncPredicate.all()));
 
 	/**
 	 * The Containment Pod extraction running on this player: ticks elapsed (absent = none). Not saved (a relog aborts it),

@@ -139,9 +139,48 @@ public final class Aliens {
 		return Collections.unmodifiableList(shown(RECAL.values()));
 	}
 
-	/** v0.17.2: the dial of the watch {@code p} wears (the prototype's for a player without the recalibrated one). */
+	/**
+	 * v0.17.2: the dial of the watch {@code p} wears (the prototype's for a player without the recalibrated one). v0.18.3: the
+	 * Recalibrated Omnitrix under Master Control lists the prototype's aliens after its own ({@link #osOnRecal}).
+	 */
 	public static List<Alien> roster(net.minecraft.world.entity.player.Player p) {
-		return com.projecthero.mod.omnitrix.Omnitrix.recalibrated(p) ? recalibrated() : all();
+		if (!com.projecthero.mod.omnitrix.Omnitrix.recalibrated(p)) {
+			return all();
+		}
+		if (!osOnRecal(p)) {
+			return recalibrated();
+		}
+		Map<String, Alien> out = new LinkedHashMap<>();
+		for (Alien a : recalibrated()) {
+			out.put(a.id(), a);
+		}
+		for (Alien a : all()) {
+			out.putIfAbsent(a.id(), a); // an alien on both watches shows once, in its Recal slot
+		}
+		return Collections.unmodifiableList(new ArrayList<>(out.values()));
+	}
+
+	/**
+	 * v0.18.3 (user: "let players with recalibrated omnitrix transform into os aliens by adding the os aliens to the recalibrated
+	 * omnitrix please, but only when master control is unlocked with recal, thats the only way recal has access to the prototype
+	 * omnitrix's aliens"): the Recalibrated Omnitrix with Master Control on also carries every prototype ("OS") alien -- all of them,
+	 * the hidden / unlockable ones too (Master Control is full access), never one held back from the release. The only route: no
+	 * Master Control, or the prototype on the wrist, and they are gone again. Client-safe (the synced state).
+	 */
+	public static boolean osOnRecal(net.minecraft.world.entity.player.Player p) {
+		return p != null && com.projecthero.mod.omnitrix.Omnitrix.recalibrated(p) && com.projecthero.mod.omnitrix.Omnitrix.masterControl(p);
+	}
+
+	/** v0.18.3: {@code id} is a prototype ("OS") alien offered on {@code p}'s Recalibrated Omnitrix through Master Control right now. */
+	public static boolean osBorrowed(net.minecraft.world.entity.player.Player p, String id) {
+		Alien a = byId(id);
+		return a != null && !a.recalibrated() && !RECAL.containsKey(id) && osOnRecal(p) && KITS.containsKey(id) && !heldBack(id);
+	}
+
+	/** v0.18.3: {@code id} is a prototype alien and {@code p} wears the Recalibrated Omnitrix (with or without Master Control). */
+	public static boolean osOnRecalWatch(net.minecraft.world.entity.player.Player p, String id) {
+		Alien a = byId(id);
+		return a != null && !a.recalibrated() && com.projecthero.mod.omnitrix.Omnitrix.recalibrated(p);
 	}
 
 	/**
@@ -257,6 +296,14 @@ public final class Aliens {
 				out.add(a);
 			}
 		}
+		if (osOnRecal(p)) {
+			// v0.18.3: Master Control on the Recalibrated Omnitrix -- every prototype alien after the Recal ones, found or not
+			for (Alien a : dial(false)) {
+				if (osBorrowed(p, a.id())) {
+					out.add(a);
+				}
+			}
+		}
 		return out;
 	}
 
@@ -274,6 +321,9 @@ public final class Aliens {
 	/** v0.17.2: {@code id} has a kit AND is on the dial of the watch {@code p} wears. */
 	public static boolean available(net.minecraft.world.entity.player.Player p, String id) {
 		Alien a = byId(id);
+		if (a != null && osBorrowed(p, id)) {
+			return true; // v0.18.3: a prototype alien on the Recalibrated Omnitrix under Master Control
+		}
 		return a != null && KITS.containsKey(id) && a.recalibrated() == com.projecthero.mod.omnitrix.Omnitrix.recalibrated(p) && found(p, id);
 	}
 

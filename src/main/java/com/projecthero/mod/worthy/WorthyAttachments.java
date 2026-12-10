@@ -17,7 +17,7 @@ public final class WorthyAttachments {
 	public static final AttachmentType<WorthyState> STATE = AttachmentRegistry.create(ProjectHeroMod.id("worthy_state"),
 			builder -> builder.persistent(WorthyState.CODEC)
 					.initializer(WorthyState::new)
-					.syncWith(ByteBufCodecs.fromCodec(WorthyState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(WorthyState.CODEC), AttachmentSyncPredicate.all()));
 
 	private WorthyAttachments() {
 	}

@@ -9,7 +9,6 @@ import com.projecthero.mod.moonknight.item.MoonKnightItems;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
@@ -63,33 +62,40 @@ public final class MoonKnightSuit {
 
 	/** Suit up: equip, and remember what the player was wearing. */
 	static void suitUp(ServerPlayer player) {
-		ItemStack[] displaced = equipAndCapture(player);
-		MoonKnightState c = MoonKnight.state(player).copy();
-		// never overwrite armour already stowed (a suit-up can't happen twice without a suit-down, but be safe)
-		if (c.storedArmor.nonEmptyStream().findAny().isEmpty()) {
-			c.storedArmor = ItemContainerContents.fromItems(List.of(displaced));
+		// v0.18.3: record first, swap second (a save that threw after the swap used to delete enchanted armour), and anything already
+		// stowed is kept alongside the new pieces rather than the new pieces being thrown away
+		ItemStack[] displaced = com.projecthero.mod.symbiote.SymbioteSuit.peekDisplaced(player);
+		for (int i = 0; i < displaced.length; i++) {
+			if (isPiece(displaced[i].getItem())) {
+				displaced[i] = ItemStack.EMPTY;
+			}
 		}
+		MoonKnightState c = MoonKnight.state(player).copy();
+		c.storedArmor = com.projecthero.mod.symbiote.SymbioteSuit.mergeStowed(c.storedArmor, displaced);
 		MoonKnight.save(player, c);
+		equipAndCapture(player);
 	}
 
 	/** Suit down: strip every piece and hand back the stowed armour. */
 	static void suitDown(ServerPlayer player) {
 		strip(player);
 		MoonKnightState s = MoonKnight.state(player);
-		NonNullList<ItemStack> stowed = NonNullList.withSize(SLOTS.length, ItemStack.EMPTY);
-		s.storedArmor.copyInto(stowed);
+		List<ItemStack> stowed = s.storedArmor.stream().toList(); // v0.18.3: extras past the four slots included
 		MoonKnightState c = s.copy();
 		c.storedArmor = ItemContainerContents.EMPTY;
 		MoonKnight.save(player, c);
-		for (int i = 0; i < SLOTS.length; i++) {
+		for (int i = 0; i < stowed.size(); i++) {
 			ItemStack item = stowed.get(i);
 			if (item.isEmpty()) {
 				continue;
 			}
-			if (player.getItemBySlot(SLOTS[i]).isEmpty()) {
+			if (i < SLOTS.length && player.getItemBySlot(SLOTS[i]).isEmpty()) {
 				player.setItemSlot(SLOTS[i], item);
-			} else if (!player.getInventory().add(item)) {
-				player.drop(item, false);
+			} else if (!player.getInventory().add(item) && !item.isEmpty()) {
+				var dropped = player.drop(item, false);
+				if (dropped != null) {
+					dropped.setUnlimitedLifetime();
+				}
 			}
 		}
 	}
@@ -148,8 +154,14 @@ public final class MoonKnightSuit {
 		if (transformed) {
 			reequipMissing(player);
 			deleteLoose(player);
-		} else if (wearing(player) || deleteLoose(player)) {
-			strip(player);
+		} else {
+			if (wearing(player) || deleteLoose(player)) {
+				strip(player);
+			}
+			// v0.18.3: armour stranded under a suit-up that never finished (a relog mid-wrap) goes back to its owner
+			if (MoonKnight.state(player).storedArmor.nonEmptyStream().findAny().isPresent()) {
+				suitDown(player);
+			}
 		}
 	}
 

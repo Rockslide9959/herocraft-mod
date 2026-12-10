@@ -201,6 +201,12 @@ public final class OmnitrixWatch {
 	private static int dialStep(String from, String to) {
 		var fromAlien = com.projecthero.mod.omnitrix.alien.Aliens.byId(from); // v0.17.2: the dial that alien is on
 		java.util.List<com.projecthero.mod.omnitrix.alien.Aliens.Alien> pool = com.projecthero.mod.omnitrix.alien.Aliens.dial(fromAlien != null && fromAlien.recalibrated());
+		var toAlien = com.projecthero.mod.omnitrix.alien.Aliens.byId(to);
+		if (fromAlien != null && toAlien != null && fromAlien.recalibrated() != toAlien.recalibrated()) {
+			// v0.18.3: across the Recalibrated Omnitrix's Master Control dial (its own aliens, then the prototype's)
+			pool = new java.util.ArrayList<>(com.projecthero.mod.omnitrix.alien.Aliens.dial(true));
+			pool.addAll(com.projecthero.mod.omnitrix.alien.Aliens.dial(false));
+		}
 		int n = pool.size(), a = -1, b = -1;
 		for (int k = 0; k < n; k++) {
 			if (pool.get(k).id().equals(from)) {
@@ -329,7 +335,9 @@ public final class OmnitrixWatch {
 		Dial d = s.transformed() ? null : DIALS.get(p);
 		String shown = d == null || d.shown.isEmpty() ? s.selected : d.shown;
 		boolean showIcon = !s.transformed() && iconIn > 0.001f && !shown.isEmpty();
-		if (recal || !showIcon || iconIn < 0.999f) { // v0.17.2: the recalibrated face stays under its hologram
+		// v0.18.3: a prototype alien on the Recalibrated Omnitrix (Master Control) shows its dial icon on the face, not a hologram
+		boolean osShown = recal && showIcon && com.projecthero.mod.omnitrix.alien.Aliens.osOnRecalWatch(p, shown);
+		if ((recal && !osShown) || !showIcon || iconIn < 0.999f) { // v0.17.2: the recalibrated face stays under its hologram
 			// v0.17.2 (user: "the omnitrix badge logo must stay on the watch face while selecting an alien"): the recalibrated face keeps
 			// its hourglass (frame 0) under the hologram instead of morphing into the dark selection screen
 			int f = recal ? 0 : Math.round(Mth.clamp(morph, 0f, 1f) * (MORPH_FRAMES - 1));
@@ -348,7 +356,9 @@ public final class OmnitrixWatch {
 				}
 			}
 		}
-		if (showIcon && recal) {
+		// v0.18.3: a prototype alien dialled on the Recalibrated Omnitrix (Master Control) shows its own dial icon, not a hologram -- the
+		// face says which watch it comes from
+		if (showIcon && recal && !osShown) {
 			// v0.17.2 (user): the recalibrated watch projects the alien as a green hologram instead of a dial icon
 			// v0.17.2 round 2: the hologram strobes the old alien out and the new one in by itself (RecalHologram)
 			RecalHologram.render(pose, buffers, p, shown, top, cy, Mth.clamp(iconIn, 0f, 1f), p.level().getGameTime() + partial);

@@ -351,6 +351,9 @@ public final class Omnitrix {
 
 	/** Alien straight to alien. The recalibrated watch without Master Control pays {@code OmnitrixConfig.SWITCH_COST_TICKS} for it. */
 	private static boolean switchNow(ServerPlayer p, String alienId) {
+		if (!Aliens.available(p, alienId)) {
+			return false; // v0.18.3: e.g. a prototype alien picked under Master Control that went off before the badge was hit
+		}
 		OmnitrixState s = state(p);
 		long now = p.level().getGameTime();
 		boolean pay = s.transformed() && s.readyAt(RECAL) == 1L && s.readyAt(MASTER) != 1L;
@@ -1034,6 +1037,9 @@ public final class Omnitrix {
 			return false;
 		}
 		AlienKit kit = Aliens.heldBack(s.selected) ? null : Aliens.kit(s.selected); // v0.17.3: a held-back alien is "coming soon"
+		if (kit != null && Aliens.osOnRecalWatch(p, s.selected) && !Aliens.osBorrowed(p, s.selected)) {
+			kit = null; // v0.18.3: a prototype alien on the Recalibrated Omnitrix only under Master Control, whatever the client sent
+		}
 		if (kit == null) {
 			Aliens.Alien a = Aliens.byId(s.selected);
 			p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.coming_soon",
@@ -1434,10 +1440,14 @@ public final class Omnitrix {
 	/** Picks {@code alienId} on the dial (the dial screen's payload). False for an unknown or "coming soon" alien. */
 	public static boolean select(ServerPlayer p, String alienId) {
 		OmnitrixState s = state(p);
-		if (!s.hasPower || Aliens.byId(alienId) == null || Aliens.byId(alienId).recalibrated() != recalibrated(p)) {
+		if (!s.hasPower || Aliens.byId(alienId) == null) {
 			return false;
 		}
-		if (!Aliens.playable(alienId) || !Aliens.found(p, alienId)) { // v0.17.2: a hidden alien (Cannonbolt) only once a mistransform found it
+		// v0.18.3: a prototype alien on the Recalibrated Omnitrix only through Master Control (Aliens.osBorrowed) -- the server's check
+		if (Aliens.byId(alienId).recalibrated() != recalibrated(p) && !Aliens.osBorrowed(p, alienId)) {
+			return false;
+		}
+		if (!Aliens.available(p, alienId)) { // v0.17.2: a hidden alien (Cannonbolt) only once a mistransform found it
 			p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.coming_soon",
 					Component.translatable(Aliens.byId(alienId).nameKey())).withStyle(ChatFormatting.GRAY), true);
 			return false;
@@ -1490,6 +1500,23 @@ public final class Omnitrix {
 			s = state(p);
 			if (!s.hasPower) {
 				return;
+			}
+		}
+		// v0.18.3: the prototype's aliens are on the Recalibrated Omnitrix only while Master Control is on -- turned off (or never on),
+		// a wearer in one turns back (the Recal watch's own at-will turn-back: no recharge), and the dial moves off it
+		if (s.readyAt(RECAL) == 1L && s.readyAt(MASTER) != 1L) {
+			if (s.transformed() && Aliens.osOnRecalWatch(p, s.active) && !s.timers.containsKey(OmnitrixLongTransform.TIMER)) {
+				revert(p, Reason.SHIFT_V);
+				p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.os_lost").withStyle(ChatFormatting.YELLOW), true);
+				s = state(p);
+			}
+			if (!s.transformed() && Aliens.osOnRecalWatch(p, s.selected) && !dialBusy(s)) {
+				java.util.List<Aliens.Alien> pool = Aliens.playable(p);
+				OmnitrixState n = s.copy();
+				n.selected = pool.isEmpty() ? Aliens.SWAMPFIRE.id() : pool.get(0).id();
+				n.timers.remove(PENDING_SWITCH);
+				save(p, n);
+				s = n;
 			}
 		}
 		// v0.17.1: the shake-off is over -- the slow comes off
