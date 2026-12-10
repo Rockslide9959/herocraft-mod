@@ -75,6 +75,9 @@ public class BackpackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		if (com.projecthero.mod.quirk.erasure.ErasureSleepingBag.inBag(p)) {
 			return true;
 		}
+		if (com.projecthero.mod.backpack.BackpackMod.onBedroll(p)) {
+			return true; // v0.18.3: lying on the backpack's bedroll (it would sink into the mat)
+		}
 		if (com.projecthero.mod.powerarmour.PowerArmour.state(p) != null) {
 			return true; // inside the Power Armour (a mech drawn over a hidden body; its back modules dock on the suit)
 		}

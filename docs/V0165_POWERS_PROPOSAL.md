@@ -21,6 +21,9 @@ Shared rules for all four (they match the current mod):
   Victor Stone's own skin cleared out on both layers (`scratchpad/v0177/make_cyborg_skin.js`), so the wearer's face, scalp, neck and
   upper arms show between the plates; a slim copy goes on slim players. Only the red eye glows. The H hologram now wipes **both**
   layers of the plates at its scan line (they come back behind it when it drains away), first person included.
+- **v0.18.3 (user):** the skin is now "Cyborg (DC Comics)" from PlanetMinecraft (`cyborg-dc-comics-5363438`, wide arms), made by
+  `scratchpad/v0183/make_cyborg_skin.js`: Victor's browns, eye white and the black hair on the human half of the head are cleared,
+  so the wearer's own face and hair show there; the whole body is metal. Every red light on the head glows.
 - **Reworked (user):** he is **always Cyborg**; the full kit and the passives always work. **H** projects a **hologram** of your normal skin from the blue light on his forehead. It builds over the body one pixel at a time, top-down, and any move (or H again) drops it.
 - **Jet Flight (user):** double-tap jump in the air. A jetpack builds itself onto his back and he flies on energy jets from it and from his boots; landing folds it away.
 - **Arm blaster (user):** the Sonic Cannon and the Sonic Burst build a blaster round his forearm, like Max Steel's.

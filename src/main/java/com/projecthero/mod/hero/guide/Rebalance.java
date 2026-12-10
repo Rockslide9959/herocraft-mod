@@ -17,7 +17,7 @@ public final class Rebalance {
 			"projecthero.guide.super_soldier",
 			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
 			"projecthero.guide.iron_man",
-			"projecthero.guide.cyborg",
+			// v0.18.3: Cyborg is back in progress (new skin, user)
 			"projecthero.guide.thor");
 
 	/**
@@ -56,7 +56,9 @@ public final class Rebalance {
 			"projecthero.guide.nova",
 			"projecthero.guide.black_panther",
 			"projecthero.guide.blue_beetle",
-			"projecthero.guide.beast_boy");
+			"projecthero.guide.beast_boy",
+			"projecthero.guide.doctor_fate", // v0.18.3 (user): helmet 60% damage cut + diamond-level suit armour
+			"projecthero.guide.cyborg"); // v0.18.3 (user): new skin (Cyborg DC Comics)
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

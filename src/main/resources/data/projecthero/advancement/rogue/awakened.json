@@ -1,4 +1,9 @@
 {
+  "fabric:load_conditions": [
+    {
+      "condition": "projecthero:preview_enabled"
+    }
+  ],
   "parent": "projecthero:rogue/rogue",
   "display": {
     "icon": {

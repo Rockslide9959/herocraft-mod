@@ -30,6 +30,9 @@ import net.minecraft.world.item.ItemStack;
  * which the old contents can be taken out while the moved stack keeps a copy;</li>
  * <li>the backpack's own slot in the inventory rows is locked: no picking up, no shift-click, no number-key or F swap, no Q.</li>
  * </ul>
+ * v0.18.3: the menu can also be a view onto the backpack on the player's back ({@link #BACK}: live while that exact stack is
+ * still in {@link BackpackMod#BACK}), it has a bed slot after the inventory slots ({@link #bedSlotIndex}) and three buttons
+ * ({@link #clickMenuButton}): Equip on back (opened from the inventory), Take off (opened from the back) and Lay out bedroll.
  */
 public class BackpackMenu extends AbstractContainerMenu {
 	/** What the client needs to build the matching menu: which inventory slot holds the backpack, and its tier. */
@@ -38,12 +41,22 @@ public class BackpackMenu extends AbstractContainerMenu {
 				ByteBufCodecs.VAR_INT, OpenData::tier, OpenData::new);
 	}
 
+	/** {@link #invSlot} of a backpack opened from the player's back. */
+	public static final int BACK = -1;
+	public static final int BUTTON_EQUIP = 0;
+	public static final int BUTTON_TAKE_OFF = 1;
+	public static final int BUTTON_BEDROLL = 2;
+	/** The bed slot, in screen space (to the right of the chest, in the side panel {@code BackpackScreen} draws). */
+	public static final int BED_SLOT_X = 186;
+	public static final int BED_SLOT_Y = 50;
+
 	private final BackpackTier tier;
 	private final int invSlot;
 	private final Player player;
 	/** The backpack being viewed (server only; null on the client, which just mirrors the slots). */
 	private final ItemStack backpack;
 	private final Container container;
+	private final Container bedContainer;
 
 	/** Client side, from the screen-opening packet. */
 	public BackpackMenu(int syncId, Inventory inventory, OpenData data) {
@@ -58,6 +71,7 @@ public class BackpackMenu extends AbstractContainerMenu {
 		this.player = inventory.player;
 		this.backpack = backpack;
 		this.container = backpack == null ? new SimpleContainer(tier.slots()) : new BackpackContainer(this, backpack, tier.slots());
+		this.bedContainer = backpack == null ? new SimpleContainer(1) : new BedContainer(this, backpack);
 		int rows = tier.rows();
 		for (int r = 0; r < rows; r++) {
 			for (int c = 0; c < 9; c++) {
@@ -75,6 +89,7 @@ public class BackpackMenu extends AbstractContainerMenu {
 		for (int c = 0; c < 9; c++) {
 			addSlot(c == invSlot ? new LockedSlot(inventory, c, 8 + c * 18, 161 + yOff) : new Slot(inventory, c, 8 + c * 18, 161 + yOff));
 		}
+		addSlot(new BedSlot(bedContainer, BED_SLOT_X, BED_SLOT_Y)); // v0.18.3: last, so the other indices stay as they were
 	}
 
 	public BackpackTier tier() {
@@ -89,6 +104,21 @@ public class BackpackMenu extends AbstractContainerMenu {
 		return tier.rows();
 	}
 
+	/** v0.18.3: opened from the player's back (Take off) rather than from the inventory (Equip on back). */
+	public boolean fromBack() {
+		return invSlot == BACK;
+	}
+
+	/** v0.18.3: the menu index of the bed slot (after the backpack's slots and the 36 inventory slots). */
+	public int bedSlotIndex() {
+		return tier.slots() + 36;
+	}
+
+	/** v0.18.3: the bed in the bed slot, or empty. */
+	public ItemStack bed() {
+		return bedContainer.getItem(0);
+	}
+
 	/** The backpack's own slots (the rest are the player's inventory). */
 	public Container container() {
 		return container;
@@ -99,7 +129,8 @@ public class BackpackMenu extends AbstractContainerMenu {
 		if (backpack == null) {
 			return true;
 		}
-		return player.isAlive() && !player.isRemoved() && player.getInventory().getItem(invSlot) == backpack && BackpackItem.isBackpack(backpack);
+		ItemStack at = invSlot == BACK ? player.getAttached(BackpackMod.BACK) : player.getInventory().getItem(invSlot);
+		return player.isAlive() && !player.isRemoved() && at == backpack && BackpackItem.isBackpack(backpack);
 	}
 
 	@Override
@@ -133,10 +164,13 @@ public class BackpackMenu extends AbstractContainerMenu {
 		ItemStack stack = slot.getItem();
 		ItemStack copy = stack.copy();
 		int size = tier.slots();
-		if (index < size) {
-			if (!moveItemStackTo(stack, size, slots.size(), true)) {
+		int bedIdx = bedSlotIndex();
+		if (index < size || index == bedIdx) {
+			if (!moveItemStackTo(stack, size, bedIdx, true)) {
 				return ItemStack.EMPTY;
 			}
+		} else if (BackpackMod.isBed(stack) && !slots.get(bedIdx).hasItem() && moveItemStackTo(stack, bedIdx, bedIdx + 1, false)) {
+			// v0.18.3: a bed goes to the bed slot first
 		} else {
 			if (BackpackItem.blockedInside(stack) || !moveItemStackTo(stack, 0, size, false)) {
 				return ItemStack.EMPTY;
@@ -153,18 +187,72 @@ public class BackpackMenu extends AbstractContainerMenu {
 	@Override
 	public void broadcastChanges() {
 		// catch-all: anything that changed a slot's stack in place without calling setChanged still reaches the item
-		if (container instanceof BackpackContainer bc) {
-			bc.save();
-		}
+		saveAll();
 		super.broadcastChanges();
 	}
 
 	@Override
 	public void removed(Player p) {
+		saveAll();
+		super.removed(p);
+	}
+
+	private void saveAll() {
 		if (container instanceof BackpackContainer bc) {
 			bc.save();
 		}
-		super.removed(p);
+		if (bedContainer instanceof BedContainer bc) {
+			bc.save();
+		}
+	}
+
+	/**
+	 * v0.18.3: the screen's buttons (server side, from vanilla's container-button packet). Equip on back moves the backpack from
+	 * its inventory slot onto the back and reopens it from there; Take off puts the worn one in the inventory (reopened there) or
+	 * at your feet if the inventory is full (closed); Lay out bedroll closes the screen and sleeps you on the bed in the bed slot.
+	 */
+	@Override
+	public boolean clickMenuButton(Player p, int id) {
+		if (!(p instanceof ServerPlayer sp) || backpack == null || !live()) {
+			return false;
+		}
+		saveAll();
+		switch (id) {
+			case BUTTON_EQUIP -> {
+				if (fromBack() || !BackpackMod.equip(sp, invSlot)) {
+					return false;
+				}
+				BackpackItem.openBack(sp, false);
+				return true;
+			}
+			case BUTTON_TAKE_OFF -> {
+				if (!fromBack()) {
+					return false;
+				}
+				int to = BackpackMod.takeOff(sp);
+				if (to >= 0) {
+					BackpackItem.open(sp, to, false);
+				} else {
+					sp.closeContainer();
+				}
+				return true;
+			}
+			case BUTTON_BEDROLL -> {
+				ItemStack bed = bed();
+				if (!BackpackMod.isBed(bed)) {
+					return false;
+				}
+				sp.closeContainer();
+				String refused = BackpackMod.layOutBedroll(sp, bed);
+				if (refused != null) {
+					sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(refused), true);
+				}
+				return true;
+			}
+			default -> {
+				return false;
+			}
+		}
 	}
 
 	// ------------------------------------------------------------------ slots + container
@@ -183,6 +271,28 @@ public class BackpackMenu extends AbstractContainerMenu {
 		@Override
 		public boolean mayPickup(Player p) {
 			return live();
+		}
+	}
+
+	/** v0.18.3: the bed slot: one bed, kept (never used up), nothing in or out once the backpack has moved. */
+	private final class BedSlot extends Slot {
+		BedSlot(Container container, int x, int y) {
+			super(container, 0, x, y);
+		}
+
+		@Override
+		public boolean mayPlace(ItemStack stack) {
+			return live() && BackpackMod.isBed(stack);
+		}
+
+		@Override
+		public boolean mayPickup(Player p) {
+			return live();
+		}
+
+		@Override
+		public int getMaxStackSize() {
+			return 1;
 		}
 	}
 
@@ -246,7 +356,55 @@ public class BackpackMenu extends AbstractContainerMenu {
 		}
 	}
 
-	/** Opens the menu for the stack in {@code invSlot}; the title is the backpack's name (an anvil name shows). */
+	/** v0.18.3: the bed slot, loaded from and written straight back to the backpack's {@link BackpackMod#BED} (only while live). */
+	static final class BedContainer extends SimpleContainer {
+		private final BackpackMenu menu;
+		private final ItemStack backpack;
+		private boolean loading;
+
+		BedContainer(BackpackMenu menu, ItemStack backpack) {
+			super(1);
+			this.menu = menu;
+			this.backpack = backpack;
+			loading = true;
+			setItem(0, BackpackMod.bed(backpack).copy());
+			loading = false;
+		}
+
+		@Override
+		public void setChanged() {
+			super.setChanged();
+			if (!loading) {
+				save();
+			}
+		}
+
+		void save() {
+			if (menu.live()) {
+				BackpackMod.setBed(backpack, getItem(0));
+			}
+		}
+
+		@Override
+		public int getMaxStackSize() {
+			return 1;
+		}
+
+		@Override
+		public boolean stillValid(Player p) {
+			return menu.live();
+		}
+
+		@Override
+		public boolean canPlaceItem(int slot, ItemStack stack) {
+			return BackpackMod.isBed(stack);
+		}
+	}
+
+	/**
+	 * Opens the menu for the stack in {@code invSlot} ({@link #BACK}: the one on the back); the title is the backpack's name (an
+	 * anvil name shows).
+	 */
 	record Provider(int invSlot, ItemStack backpack) implements ExtendedScreenHandlerFactory<OpenData> {
 		@Override
 		public OpenData getScreenOpeningData(ServerPlayer p) {

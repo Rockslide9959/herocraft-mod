@@ -24,8 +24,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 
 /**
- * v0.17.5 backpacks: a portable chest. Right-click with it in either hand (or press Open Backpack, {@code B}) to open a chest
- * screen sized to its tier. The contents live on the stack in the vanilla {@code minecraft:container} component (the one shulker
+ * v0.17.5 backpacks: a portable chest. Right-click with it in either hand to open a chest screen sized to its tier. v0.18.3: the
+ * screen's Equip on back button puts it on your back, and only then does Open Backpack ({@code B}) open it ({@link BackpackMod#BACK}). The contents live on the stack in the vanilla {@code minecraft:container} component (the one shulker
  * boxes use), so a backpack keeps everything when dropped, put in a chest or upgraded. It never goes inside another backpack, a
  * shulker box or a bundle ({@link #canFitInsideContainerItems}), and a shulker box never goes inside it ({@link BackpackMenu}).
  * Destroyed in lava or a cactus (every tier but Netherite) it spills its contents like a shulker box.
@@ -104,14 +104,41 @@ public class BackpackItem extends Item {
 
 	/** Opens the backpack in inventory slot {@code invSlot} (0-35 main, 40 offhand). False if there is none there. */
 	public static boolean open(ServerPlayer player, int invSlot) {
+		return open(player, invSlot, true);
+	}
+
+	static boolean open(ServerPlayer player, int invSlot, boolean sound) {
 		ItemStack stack = player.getInventory().getItem(invSlot);
 		if (!isBackpack(stack) || player.isSpectator()) {
 			return false;
 		}
 		player.openMenu(new BackpackMenu.Provider(invSlot, stack));
+		if (sound) {
+			openSound(player);
+		}
+		return true;
+	}
+
+	/** v0.18.3: opens the backpack on {@code player}'s back. False if none is worn. */
+	public static boolean openBack(ServerPlayer player) {
+		return openBack(player, true);
+	}
+
+	static boolean openBack(ServerPlayer player, boolean sound) {
+		ItemStack stack = BackpackMod.back(player);
+		if (!isBackpack(stack) || player.isSpectator()) {
+			return false;
+		}
+		player.openMenu(new BackpackMenu.Provider(BackpackMenu.BACK, stack));
+		if (sound) {
+			openSound(player);
+		}
+		return true;
+	}
+
+	private static void openSound(ServerPlayer player) {
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS,
 				0.6f, 1.15f);
-		return true;
 	}
 
 	// ------------------------------------------------------------------ item rules
@@ -127,6 +154,11 @@ public class BackpackItem extends Item {
 		if (c != null) {
 			entity.getItem().set(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
 			ItemUtils.onContainerDestroyed(entity, c.nonEmptyItemsCopy());
+		}
+		ItemStack bed = BackpackMod.bed(entity.getItem());
+		if (!bed.isEmpty()) {
+			entity.getItem().remove(BackpackMod.BED);
+			ItemUtils.onContainerDestroyed(entity, List.of(bed.copy()));
 		}
 	}
 
@@ -146,11 +178,16 @@ public class BackpackItem extends Item {
 						.withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
 			}
 		}
+		ItemStack bed = BackpackMod.bed(stack);
+		if (!bed.isEmpty()) {
+			tooltip.add(Component.translatable("item.projecthero.backpack.bed", bed.getHoverName()).withStyle(ChatFormatting.AQUA));
+		}
 		if (tier.fireproof()) {
 			tooltip.add(Component.translatable("item.projecthero.backpack.fireproof").withStyle(ChatFormatting.DARK_PURPLE));
 		}
 		tooltip.add(Component.translatable("item.projecthero.backpack.hint", Component.keybind("key.projecthero.open_backpack")
 				.withStyle(ChatFormatting.YELLOW)).withStyle(ChatFormatting.DARK_GRAY));
+		tooltip.add(Component.translatable("item.projecthero.backpack.bed_hint").withStyle(ChatFormatting.DARK_GRAY));
 		tooltip.add(Component.translatable("item.projecthero." + tier.id() + "_backpack.hint").withStyle(ChatFormatting.DARK_GRAY));
 	}
 }
