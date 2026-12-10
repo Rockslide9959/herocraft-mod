@@ -164,15 +164,30 @@ public final class BeamClash {
 	/** Dragged (or teleported) this much further apart than at the start, the clash breaks with no outcome. */
 	static final double BREAK_DISTANCE = 8.0;
 
-	/** One click moves the point this far, times the beam's power. About 9 clicks a second holds off an ordinary boss. */
-	public static final float MASH_GAIN = 0.03f;
-	/** Mobs push this much a tick, times the beam's power. */
-	public static final float MOB_PUSH = 0.012f;
-	/** The stronger beam leans on the weaker every tick by this, times the difference in power. */
-	static final float LEAN = 0.0015f;
+	/**
+	 * One click moves the point this far, times the beam's {@link #strength}. v0.18.3 (user: "beam clashing with mobs ... they win
+	 * everytime ... make it possible if u can click really fast"): mobs used to push a flat 0.012 x power a tick against 0.03 x
+	 * power a click, so an even beam needed 8 clicks a second just to hold, a 1.0 beam against a 1.6 boss beam needed 13.4, and an
+	 * idle player lost in about two and a half seconds.
+	 */
+	public static final float MASH_GAIN = 0.028f;
+	/** An ordinary mob pushes like a player clicking this many times a second (with a beam as strong as its own). */
+	public static final float MOB_CPS = 6f;
+	/** A boss pushes like a player clicking this many times a second: 12+ clearly beats an even boss. */
+	public static final float BOSS_CPS = 8.5f;
+	/** A mob's push builds up over the first second, so the player has time to start clicking. */
+	public static final int MOB_RAMP = 20;
+	/** The stronger beam leans on the weaker every tick by this, times the difference in power (small: power already counts in the push). */
+	public static final float LEAN = 0.0005f;
+	/**
+	 * Comeback: once the point is more than {@link #COMEBACK_FROM} of the way toward you, your clicks push harder, up to
+	 * {@link #COMEBACK_MAX} more at your end. Both sides get it in player-vs-player, so it stays even there.
+	 */
+	public static final float COMEBACK_FROM = 0.4f;
+	public static final float COMEBACK_MAX = 0.4f;
 
 	static final float CLICKS_PER_SECOND = 20f;
-	static final float BURST = 3f;
+	static final float BURST = 5f;
 
 	public static final float BACKLASH_BASE = 14f;
 	public static final float BACKLASH_PER_POWER = 10f;
@@ -282,7 +297,7 @@ public final class BeamClash {
 		if (tokens < 1f) {
 			return;
 		}
-		float push = MASH_GAIN * (sideA ? c.a : c.b).power();
+		float push = clickPush((sideA ? c.a : c.b).power(), sideA ? -c.balance : c.balance);
 		if (sideA) {
 			c.tokensA = tokens - 1f;
 			c.balance += push;
@@ -290,6 +305,69 @@ public final class BeamClash {
 			c.tokensB = tokens - 1f;
 			c.balance -= push;
 		}
+	}
+
+	// ---------------------------------------------------------------- the push numbers (v0.18.3)
+
+	/**
+	 * How hard a beam of this power pushes. The square root keeps a weak beam against a strong one hard but winnable: a 1.0 beam
+	 * against a 1.6 boss beam needs about 10.8 clicks a second to hold, not 13.6.
+	 */
+	public static float strength(float power) {
+		return (float) Math.sqrt(Math.max(0.05f, power));
+	}
+
+	/**
+	 * One click of a beam with this power. {@code towardMe} is how far the point has come toward the clicker (-1 .. 1, 1 = it has
+	 * reached them): past {@link #COMEBACK_FROM} the click is up to {@link #COMEBACK_MAX} stronger.
+	 */
+	public static float clickPush(float power, float towardMe) {
+		return MASH_GAIN * strength(power) * comeback(towardMe);
+	}
+
+	public static float comeback(float towardMe) {
+		if (towardMe <= COMEBACK_FROM) {
+			return 1f;
+		}
+		return 1f + COMEBACK_MAX * Math.min(1f, (towardMe - COMEBACK_FROM) / (1f - COMEBACK_FROM));
+	}
+
+	/** A mob's push this tick, {@code age} ticks into the clash. */
+	public static float mobPush(float power, boolean boss, long age) {
+		float ramp = Math.min(1f, (age + 1) / (float) MOB_RAMP);
+		return MASH_GAIN * strength(power) * (boss ? BOSS_CPS : MOB_CPS) / 20f * ramp;
+	}
+
+	public static boolean isBoss(LivingEntity e) {
+		return e.getMaxHealth() >= 300f || TitanCombat.isBoss(e);
+	}
+
+	/**
+	 * Gametests and tuning: a player with a {@code playerPower} beam clicking {@code cps} times a second (spread evenly, through the
+	 * same 20-a-second limit) against a mob, for {@code ticks} ticks or until someone wins. Returns the balance from the player's
+	 * side (1 = the player won, -1 = the mob did), using the same pushes as a real clash.
+	 */
+	public static float simulate(float playerPower, float mobPower, boolean boss, float cps, int ticks) {
+		float balance = 0f;
+		float tokens = BURST;
+		float due = 0f;
+		for (int t = 0; t < ticks; t++) {
+			due += cps / 20f;
+			while (due >= 1f) {
+				due -= 1f;
+				if (tokens >= 1f) {
+					tokens -= 1f;
+					balance += clickPush(playerPower, -balance);
+				}
+			}
+			tokens = Math.min(BURST, tokens + CLICKS_PER_SECOND / 20f);
+			balance += LEAN * (playerPower - mobPower);
+			balance -= mobPush(mobPower, boss, t);
+			if (balance >= 1f || balance <= -1f) {
+				return Math.max(-1f, Math.min(1f, balance));
+			}
+		}
+		return balance;
 	}
 
 	/**
@@ -480,11 +558,12 @@ public final class BeamClash {
 		c.tokensA = Math.min(BURST, c.tokensA + CLICKS_PER_SECOND / 20f);
 		c.tokensB = Math.min(BURST, c.tokensB + CLICKS_PER_SECOND / 20f);
 		c.balance += LEAN * (c.a.power() - c.b.power());
+		long age = now - c.start;
 		if (!(x instanceof ServerPlayer)) {
-			c.balance += MOB_PUSH * c.a.power();
+			c.balance += mobPush(c.a.power(), isBoss(x), age);
 		}
 		if (!(y instanceof ServerPlayer)) {
-			c.balance -= MOB_PUSH * c.b.power();
+			c.balance -= mobPush(c.b.power(), isBoss(y), age);
 		}
 		hold(x, c.slotA);
 		hold(y, c.slotB);
@@ -559,7 +638,7 @@ public final class BeamClash {
 		c.winner = w;
 		broadcast(level, c, true, w, false);
 		float damage = BACKLASH_BASE + BACKLASH_PER_POWER * winner.power();
-		boolean boss = l.getMaxHealth() >= 300f || TitanCombat.isBoss(l);
+		boolean boss = isBoss(l);
 		if (boss) {
 			damage = Math.min(damage, l.getMaxHealth() * BOSS_MAX_FRACTION);
 		}
