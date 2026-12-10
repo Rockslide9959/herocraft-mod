@@ -115,6 +115,12 @@ Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form
   A second cause, found while filming: surrounded by mobs, their shoving moved the Saiyan past `TRANSMIT_STILL` (0.6) without any
   damage, so the channel broke mid-fight. Now under `TRANSMIT_JOSTLE` (0.1 a tick) is being jostled and the anchor moves with them;
   a step (0.2+ a tick) or a jump still breaks it (`jostledByMobsKeepsTheChannelButAStepBreaksIt`).
+- **Passengers (v0.18.3, user)**: squadmates (`Squads.areAllies`) within `TRANSMIT_CARRY` (2 blocks) when it fires go along, on the menu
+  jump and the X tap alike (`SaiyanKit.transmit` -> `passengers`/`bring`). Alive, not spectating, not riding or ridden. Each gets a free,
+  floored, non-overlapping spot within 1.2-2.8 blocks of the Saiyan (left behind with a message if none), the same vanish/appear sound
+  and burst at both ends, fall distance reset, and Slow Falling when the Saiyan arrived hovering. Their own `/herolock` refusal (the
+  `changeDimension` mixin) keeps just them home; if the Saiyan is refused nobody goes. Squadmates moving doesn't break the channel.
+  No pickup ring during the channel (kept the screen clean). Test: `squadmatesWithinTwoBlocksComeAlong`.
 - **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
   their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.
 
