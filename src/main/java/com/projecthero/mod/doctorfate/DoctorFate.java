@@ -35,7 +35,7 @@ import org.joml.Vector3f;
  * <ul>
  *   <li><b>Helmet off</b>: v0.17.4 (user) no Fate powers at all, normal health, Dominion drains. The helmet is the Helmet of Fate item
  *   (or set down somewhere); H summons it from anywhere ({@link DoctorFateHelmet}).</li>
- *   <li><b>Helmet on</b> (H or Shift+right-click the item, the put-on sequence): 40 health, 30% damage resistance, +8 melee,
+ *   <li><b>Helmet on</b> (H or Shift+right-click the item, the put-on sequence): 40 health, 60% damage resistance (v0.18.3), diamond-level suit armour (20 armour, 8 toughness), +8 melee,
  *   Regeneration I, no armour, flight (double-tap Space), Wither and Poison immunity, every spell, Dominion rising.</li>
  * </ul>
  */
@@ -47,6 +47,9 @@ public final class DoctorFate {
 	private static final ResourceLocation MELEE_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("doctor_fate_melee"));
 	/** v0.17.4 round 2 (user: "in this mode the player is twice as strong"): x2 attack damage while Nabu holds the body. */
 	private static final ResourceLocation POSSESSED_MELEE_ID = PowerToggles.id("doctor_fate_possessed_melee");
+	/** v0.18.3: the suit's diamond-level armour (helmet on or possessed). Transient like the health bonus: never saved, so it can't stick. */
+	public static final ResourceLocation SUIT_ARMOR_ID = PowerToggles.id("doctor_fate_suit_armor");
+	public static final ResourceLocation SUIT_TOUGHNESS_ID = PowerToggles.id("doctor_fate_suit_toughness");
 
 	public static final int GOLD = 0xFFC93A;
 	public static final int BLUE = 0x2A56C8;
@@ -430,6 +433,14 @@ public final class DoctorFate {
 		} else {
 			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, DoctorFateConfig.HELMET_HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, MELEE_ID, DoctorFateConfig.HELMET_MELEE_BONUS, AttributeModifier.Operation.ADD_VALUE);
+		}
+		if (s != null && s.hasPower && (s.helmetOn || s.possessedUntil > now(player))) {
+			PowerToggles.modifier(player, Attributes.ARMOR, SUIT_ARMOR_ID, DoctorFateConfig.SUIT_ARMOR, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, SUIT_TOUGHNESS_ID, DoctorFateConfig.SUIT_ARMOR_TOUGHNESS,
+					AttributeModifier.Operation.ADD_VALUE);
+		} else {
+			PowerToggles.clearModifier(player, Attributes.ARMOR, SUIT_ARMOR_ID);
+			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, SUIT_TOUGHNESS_ID);
 		}
 		if (s != null && s.hasPower && s.possessedUntil > now(player)) {
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, POSSESSED_MELEE_ID, DoctorFateConfig.POSSESSION_MELEE_MULT,

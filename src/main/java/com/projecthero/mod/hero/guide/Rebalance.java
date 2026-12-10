@@ -56,7 +56,8 @@ public final class Rebalance {
 			"projecthero.guide.nova",
 			"projecthero.guide.black_panther",
 			"projecthero.guide.blue_beetle",
-			"projecthero.guide.beast_boy");
+			"projecthero.guide.beast_boy",
+			"projecthero.guide.doctor_fate"); // v0.18.3 (user): helmet 60% damage cut + diamond-level suit armour
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */
 	public static boolean isInProgress(String chapterKey) {

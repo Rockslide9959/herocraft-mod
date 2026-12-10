@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.3 Doctor Fate: hits, both ways.
  * <ul>
- *   <li>Helmet on: 30% off every hit; Wither damage never lands (the effects themselves are cleared in the tick).</li>
+ *   <li>Helmet on (or possessed): 60% off every hit (v0.18.3, was 30%) on top of the suit's diamond-level armour; Wither damage never lands (the effects themselves are cleared in the tick).</li>
  *   <li>Ankh Shield up: everything from the front is blocked (Kent's own shield, helmet off: 60% of it).</li>
  *   <li>Ward of Order: the caster and squadmates standing in it take 30% less.</li>
  *   <li>Death's door: a hit that leaves him at 3 hearts or fewer brings Nabu's offer ({@link DoctorFateBargains#onHurt}).</li>

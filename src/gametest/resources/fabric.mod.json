@@ -358,6 +358,7 @@
       "com.projecthero.mod.gametest.VoidTakeoverGameTests",
       "com.projecthero.mod.gametest.DoctorFateGameTests",
       "com.projecthero.mod.gametest.DoctorFateHelmetGameTests",
+      "com.projecthero.mod.gametest.DoctorFateArmourGameTests",
       "com.projecthero.mod.gametest.VisionGameTests",
       "com.projecthero.mod.gametest.RogueGameTests",
       "com.projecthero.mod.gametest.XGeneGameTests",

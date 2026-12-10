@@ -9,9 +9,16 @@ public final class DoctorFateConfig {
 	}
 
 	// ---- the helmet
-	/** Wearing the helmet: 40 health (+20), 30% damage resistance. */
+	/** Wearing the helmet: 40 health (+20). */
 	public static final double HELMET_HEALTH_BONUS = 20.0;
-	public static final float HELMET_RESIST = 0.30f;
+	/** v0.18.3 (user compared him with Thor/Kryptonian at 80% and found him too squishy): 60% off every hit, helmet on or possessed (was 30%). Kent: 0%. */
+	public static final float HELMET_RESIST = 0.60f;
+	/**
+	 * v0.18.3 (user: the suit gives diamond-level armour): a full diamond set's +20 armour and +8 toughness while the suit is on (helmet
+	 * on, or possessed). Real armour can't be worn then ({@code TransformArmourLock} moves it to the inventory), so the two never stack.
+	 */
+	public static final double SUIT_ARMOR = 20.0;
+	public static final double SUIT_ARMOR_TOUGHNESS = 8.0;
 	/** v0.17.4 (user: "melee bonus +8"): wearing the helmet adds 8 attack damage (4 hearts) to every punch and weapon hit. */
 	public static final double HELMET_MELEE_BONUS = 8.0;
 	/** v0.17.4 (user): Regeneration I while the helmet is on (refreshed before it runs out, so it never stutters). */
