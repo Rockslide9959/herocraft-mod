@@ -58,7 +58,9 @@ public class BackpackGameTests implements FabricGameTest {
 			helper.assertTrue(t.slots() == want[t.ordinal()], t + " has " + want[t.ordinal()] + " slots, got " + t.slots());
 			p.getInventory().setItem(4, new ItemStack(BackpackMod.forTier(t)));
 			BackpackMenu menu = open(p, 4);
-			helper.assertTrue(menu.slots.size() == t.slots() + 36, t + " menu: its slots plus the 36 inventory slots");
+			// v0.18.3: storage, then the 36 inventory slots, then the bed slot last
+			helper.assertTrue(menu.slots.size() == t.slots() + 36 + 1, t + " menu: its slots, the 36 inventory slots and the bed slot");
+			helper.assertTrue(menu.bedSlotIndex() == t.slots() + 36, t + " menu: the bed slot comes after the inventory");
 			helper.assertTrue(BackpackItem.readContents(p.getInventory().getItem(4)).size() == t.slots(), t + " reads as " + t.slots() + " stacks");
 		}
 		helper.assertTrue(new ItemStack(BackpackMod.NETHERITE).has(DataComponents.FIRE_RESISTANT), "Netherite is fire resistant");

@@ -408,20 +408,27 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** -Sign- running out of Ki: Base, then no form at all (Kaioken included) for 30 s. */
+	/** -Sign- running out of Ki: Base, then no form at all (Kaioken included) for 1 min 30 s (v0.18.3, was 30 s). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void signRunningDryLocksFormsFor30Seconds(GameTestHelper helper) {
+	public void signRunningDryLocksFormsFor90Seconds(GameTestHelper helper) {
 		runsDry(helper, SaiyanForm.UI_SIGN, SaiyanConfig.UI_SIGN_LOCKOUT);
 	}
 
-	/** Mastered running out of Ki: no form for 60 s. */
+	/** Mastered running out of Ki: no form for 3 min (v0.18.3, was 60 s). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void masteredRunningDryLocksFormsFor60Seconds(GameTestHelper helper) {
+	public void masteredRunningDryLocksFormsFor3Minutes(GameTestHelper helper) {
 		runsDry(helper, SaiyanForm.MASTERED_UI, SaiyanConfig.MASTERED_UI_LOCKOUT);
 	}
 
+	/** v0.18.3 (user): any other form running out of Ki: no form for 30 s, while Exhausted itself stays 15 s. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void anyFormRunningDryLocksFormsFor30Seconds(GameTestHelper helper) {
+		runsDry(helper, SaiyanForm.SSJ2, SaiyanConfig.KI_OUT_LOCKOUT);
+	}
+
 	private static void runsDry(GameTestHelper helper, SaiyanForm form, int lockout) {
-		helper.assertTrue(SaiyanConfig.UI_SIGN_LOCKOUT == 600 && SaiyanConfig.MASTERED_UI_LOCKOUT == 1200, "30 s and 60 s");
+		helper.assertTrue(SaiyanConfig.KI_OUT_LOCKOUT == 600 && SaiyanConfig.UI_SIGN_LOCKOUT == 1800 && SaiyanConfig.MASTERED_UI_LOCKOUT == 3600, "30 s, 1:30 and 3:00");
+		helper.assertTrue(SaiyanConfig.EXHAUSTED == 300, "Exhausted stays 15 s");
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, form);
@@ -429,6 +436,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.runAfterDelay(2, () -> {
 			Saiyan.tick(p);
 			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "out of Ki: Base, was " + Saiyan.form(p));
+			helper.assertTrue(SaiyanForms.exhaustedTicks(p) > SaiyanConfig.EXHAUSTED - 5 && SaiyanForms.exhaustedTicks(p) <= SaiyanConfig.EXHAUSTED, "Exhausted 15 s");
 			int left = SaiyanForms.lockoutTicks(p);
 			helper.assertTrue(left > lockout - 5 && left <= lockout, form + ": " + lockout + " ticks, got " + left);
 			SaiyanForms.clearExhaustion(p); // the 15 s exhaustion is shorter: the lockout alone must refuse

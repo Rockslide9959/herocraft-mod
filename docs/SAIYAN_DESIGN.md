@@ -25,14 +25,19 @@ No "form move": the user turned that down. Left click is the 5-hit combo; double
 
 A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% (`Saiyan.powered`). Nothing multiplies it.
 Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
-16-32, Destructo Disc 14-28, full Spirit Bomb 100-200 (half with no life around). Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value.
+16-32, Destructo Disc 14-28, full Spirit Bomb 500-1000 (v0.18.3, user: was 100-200; half with no life around, bosses take all of it, no cap).
+Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value. A Potara fusion's +30% Power isn't clamped, so a fused Mastered
+Spirit Bomb goes past 1000 (left as it is).
 
 ## Ki
 
 Only forms spend it: entering, skipping, drains, Mastered's dodges (user, 2026-12). Moves, flight and the Great Ape's moves are free and work
 at 0. 200, up to 300 with Zenkai. +4 a second in Base and Full Power only. V charges 12.5 a second in all. At 0 in
-a form: Base and Exhausted for 15 s (Slowness I, Weakness I, no transforming, half regen). **Battle Hunger** +2 a melee hit, +4 a finisher; in a form at most once every 2 s, or constant hits would outrun every
-drain. **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max Ki, 10 min cooldown.
+a form: Base and Exhausted for 15 s (Slowness I, Weakness I, half regen, the panting pose), and (v0.18.3, user) no transforming at all
+for 30 s, 1 min 30 s after -Sign-, 3 min after Mastered (`SaiyanConfig.KI_OUT_LOCKOUT`, `UI_SIGN_LOCKOUT`, `MASTERED_UI_LOCKOUT`; the HUD
+title reads No forms with the clock, the wheel shows the time left). After the 15 s you move and fight normally. **Battle Hunger** +2 a melee hit, +4 a finisher; in a form at most once every 2 s, or constant hits would outrun every
+drain. **No fall damage (v0.18.3, user)**: none at all, from any height, in any form, the Great Ape included (`SaiyanDamage.allowDamage`;
+it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% health in a fight, then 10 s without combat: +5 max Ki, 10 min cooldown.
 
 **Exhausted pose (v0.18.3)** (`SaiyanKitPose.spent`): doubled over, both hands braced on the front of the thighs (each arm aimed at its thigh every frame, so the breathing lifts the shoulders and never moves the hands), heavy panting, head hung, a slight whole-body sway (`rotate`); walking blends into a bent trudge with a shorter stride. Eased per player (in ~0.7 s, out ~0.6 s; jumps and swings ease too). Never in the first-person hand. The arms used to hang detached because `SaiyanKitPoseMixin` ran before `HumanoidModelMixin`'s torso reset, which undid half of `HipBend`; the mixin is now listed after it, and the reset itself now runs at `setupAnim` HEAD, so mixin order no longer matters for any pose (it had the same effect on Gambit's throws and dodges).
 
@@ -97,8 +102,16 @@ Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form
   top: onto it. Nothing: mid-air, flying. Never into blocks, the void, harm, or chunks that aren't loaded. 8 s cooldown.
 - **Hold X**: online squadmates and usable beacons, any distance and dimension. 2 s channel (`KiTransmission.tick`); damage or moving 0.6
   blocks breaks it for free. Then 30 s of its own cooldown. The client sends only an id; the server checks at the pick and at the jump.
-- **No travel** into or out of: the mod's own dimensions except the Moon, Mars and the icy moon, the Trials of Mars, an active event,
-  Asgard's trial, a Shazam journey, the mind and ancestral planes, a cutscene, or the End before the dragon is dead. No air: a second click.
+- **No place limits (v0.18.3, user: "make it so that i can tp in battle or trials or whatever, dont limit it")**: in or out of raids,
+  events, boss arenas, the mod's dimensions, the dragon fight, any distance. Leaving the Trials of Mars this way counts as leaving them
+  (`Trials.leaveByPower`: "left" for a champion, a surrender otherwise; the match goes on for the rest); a Shazam journey or the Ancestral
+  Plane ends as if woken; the Hulk's mind, Asgard's trial and a Galactus cutscene end on their own when you're gone. The one thing it won't
+  do is arrive inside someone's private realm (the Trials prison, a mind, a plane, the Rock of Eternity): those throw strangers out to
+  spawn. In the air and not flying, the pick starts flight so you can hold still. Being knocked down or asleep still stops it.
+  No air: a second click (a question, not a block).
+- **The "can't teleport at all" bug (v0.18.3)**: the menu refused anyone `EventManager.forPlayer` returned, and an event remembers every
+  player who was ever near it until it ends, wherever they are in the dimension. Walking past one raid or street crime locked the menu
+  until it finished. Gone with the place limits; `SaiyanTravelGameTests.anOldEventFarAwayDoesNotBlockTravel` reproduces it.
 - **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
   their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.
 
@@ -142,7 +155,7 @@ User: "remove the Super Saiyan hair from the mod for now, keep it stashed". File
 or 1.5x the Saiyan's max health), spend 10 s in all at or under 25% health and take 5 hits there. Healing above 40%, the fight
 lapsing (10 s) or dying starts it over. The Guidebook only hints at it ("Beyond anger").
 
-**No way out by hand (v0.18.2, user)**: in -Sign- or Mastered, Shift+H, the wheel and every other form are refused (`SaiyanForms.powerDownByHand`, the refusal); only -Sign- up to Mastered works. It ends when Ki hits 0, on death, or a forced reset (Trials, moon: plain `powerDown`). Running dry in -Sign- locks out every form, Kaioken included, for 30 s (`SaiyanConfig.UI_SIGN_LOCKOUT`), in Mastered for 60 s (`MASTERED_UI_LOCKOUT`); the HUD title reads No forms with the clock. Death and losing the power clear it, like exhaustion.
+**No way out by hand (v0.18.2, user)**: in -Sign- or Mastered, Shift+H, the wheel and every other form are refused (`SaiyanForms.powerDownByHand`, the refusal); only -Sign- up to Mastered works. It ends when Ki hits 0, on death, or a forced reset (Trials, moon: plain `powerDown`). Running dry in -Sign- locks out every form, Kaioken included, for 1 min 30 s (`SaiyanConfig.UI_SIGN_LOCKOUT`; v0.18.3, was 30 s), in Mastered for 3 min (`MASTERED_UI_LOCKOUT`; was 60 s), any other form 30 s (`KI_OUT_LOCKOUT`); the HUD title reads No forms with the clock. Death and losing the power clear it, like exhaustion.
 
 **Auto-dodge**: -Sign- 85% of melee swings and projectiles, free. Mastered 100% of everything with another creature behind it (beams,
 explosions, magic too), 3 Ki each: running it out of Ki is how it is beaten, so a dodge also stops a Ki charge for 1 s.
