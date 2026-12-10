@@ -36,17 +36,46 @@ User request: "can you add backpacks to the mod please". Package `com.projecther
 slots refuse anything whose item says `canFitInsideContainerItems() == false`, which covers other backpacks and shulker boxes. Bundles
 are allowed (they cap themselves). This rules out infinite storage and NBT bloat.
 
-## Opening
+## Opening, equipping, taking off (v0.18.3)
 
-- Right-click with it in either hand.
-- **Open Backpack** key, default **B** (vanilla Inventory category in Controls; B is unbound in vanilla 1.21.1, the narrator is
-  Ctrl+B, and nothing else in the mod uses it). Sends `OpenBackpackPayload`; the server opens the backpack on your back (best tier
-  not in a hand), else one in your hands. Pressing it in the backpack screen closes it.
+User: "they shouldn't automatically go onto your back, players should have to right click the backpack to open it and then there
+should be a button on it saying that you can equip it onto your back, then only after doing this does pressing B open the backpack,
+then opening the backpack there should be a button to take it off aswell".
+
+- Right-click with it in either hand opens it (`BackpackMenu` on that inventory slot). Carrying, picking up or crafting never wears it.
+- The screen has a side panel (`BackpackScreen`, to the right of the chest; its width follows the longest button label) with
+  **Equip on back** (menu from the inventory) or **Take off** (menu from the back). Buttons go through vanilla's container-button
+  packet to `BackpackMenu.clickMenuButton` (ids `BUTTON_EQUIP/TAKE_OFF/BEDROLL`), which checks `live()` and saves first.
+- Equip: `BackpackMod.equip` moves the stack into `BackpackMod.BACK` (a backpack already worn swaps into that slot) and reopens
+  the menu from the back. Take off: `BackpackMod.takeOff` puts it in the empty main hand, else the first free slot (reopened there),
+  else drops it at your feet (screen closes, action-bar message).
+- **Open Backpack** key, default **B** (vanilla Inventory category in Controls). Sends `OpenBackpackPayload`; the server opens only
+  the worn backpack (`BackpackItem.openBack`); with none, an action-bar hint. Pressing it in the backpack screen closes it.
+- A menu from the back is `invSlot == BackpackMenu.BACK` (-1); `live()` = that exact stack is still the `BACK` attachment.
 
 ## Wearing
 
-- No armour slot. Every 5 ticks the server picks the best backpack carried (highest tier, earliest slot; hotbar, main rows, offhand
-  excluded with the main hand) and syncs a contents-free copy to all trackers (`BackpackMod.WORN`, not saved).
+- No armour slot: `BackpackMod.BACK` (player attachment, the real stack with contents; persistent, `copyOnDeath`, never synced).
+  Death without keepInventory drops it with your things (`AFTER_DEATH`, like `UndeadShoulderSword`); with keepInventory it stays.
+- Every 5 ticks the server syncs a contents-free (and bed-free) copy to all trackers (`BackpackMod.WORN`, not saved).
+- Existing worlds: `BackpackMod.migrate` on join, once per player (`MIGRATED`, persistent): the backpack the old rule drew on the
+  back (best tier carried, not in a hand) is moved onto `BACK`, with a chat note.
+
+## Bed slot and bedroll (v0.18.3)
+
+User: "there should also be a bed slot where players can put in a bed, this shows a button to layout a bedroll to skip the night
+without resetting spawn points, should work similar to aizawas mattress".
+
+- Every backpack screen has a bed slot (`BackpackMenu.BED_SLOT_X/Y`, the last menu slot so the other indices are unchanged). Any
+  `#minecraft:beds`, one, stored in the `projecthero:backpack_bed` component (`BackpackMod.BED`): it travels with the backpack
+  (upgrades, dye, equip), is never used up, spills with the contents if the backpack burns. Shift-click puts a bed there first.
+- **Lay out bedroll** (shown only with a bed in): closes the screen and calls `ErasureSleepingBag.trySleep(p, beforeSleep)` -- the
+  sleeping bag's rules and messages (night or thunderstorm, beds must work in the dimension, solid ground, no monsters near unless
+  creative; the server's sleep vote) and never `setRespawnPosition`. `beforeSleep` sets `BackpackMod.BEDROLL` (synced, the bed's
+  dye id) so `ALLOW_BED` keeps the sleep valid on both sides; `STOP_SLEEPING` clears it.
+- `BedrollLayer` draws the mat (bed colour, darker), a white pillow and a blanket in the bed colour, in body space;
+  texture `textures/entity/backpack/bedroll.png` from `scratchpad/gen_bedroll_texture.js`. The backpack is hidden while on it.
+- Lang keys: `scratchpad/add_backpack_equip_lang.js` (key by key). Gametests: `BackpackEquipGameTests`.
 - `BackpackLayer` draws `BackpackModel` (bag, lid, front + side pockets, handle, shoulder straps) on the body part: canvas
   `textures/entity/backpack/backpack_body.png` tinted with the dye/tier colour, then `backpack_trim_<tier>.png` untinted
   (straps, buckles, corner plates, gem). Over a chestplate the bag moves 1 px out and the straps widen.
@@ -102,5 +131,5 @@ Vanguard), the Saiyan aura (a translucent shell round everything).
 
 - No placeable block form (optional in the brief; skipped to keep it robust).
 - Textures are generated by `scratchpad/gen_backpack_textures.js` (original art). Lang keys added by `scratchpad/add_backpack_lang.js`.
-- No static state, so nothing in `ServerStateReset`.
+- No static state, so nothing in `ServerStateReset` (v0.18.3's back slot and bedroll are player attachments).
 - Gametests: `BackpackGameTests`.

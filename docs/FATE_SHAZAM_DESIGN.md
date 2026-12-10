@@ -27,7 +27,7 @@ house "H = selector only" rule for Doctor Fate, as Nova does; Shift+H still open
 - **Without the helmet (Kent Nelson's own magic):** weak versions of R, G and X only, normal health. Nabu's Dominion drains.
   The Amulet of Anubis lets you see Nabu's bar.
 - **Wearing the Helmet:**
-  - 40 health, 30% damage resistance, flight, immunity to Wither and Poison.
+  - 40 health, 60% damage resistance (v0.18.3, was 30%), diamond-level suit armour (+20 armour, +8 toughness), flight, immunity to Wither and Poison.
   - Every spell is at full strength.
   - Look: the golden helmet, Cloak of Destiny and amulet appear. They're a suit layer over your skin, and your face is
     hidden by the helmet.
@@ -141,7 +141,7 @@ while wearing it; H gives the helmet item when removing it, Shift+right-click to
 H summons it from anywhere (another dimension, a chest) without ever making two." Clarified: **powers need the helmet** (no Fate
 powers, regen or flight with it off; Dominion drains). This replaces v0.17.3's "not an item" and Kent's weak helmet-off magic.
 
-- **Helmet on:** 40 health, 30% resistance, **+8 attack damage** (an ATTACK_DAMAGE modifier; there was no melee bonus before),
+- **Helmet on:** 40 health, 60% resistance (v0.18.3: was 30%; the user compared him with Thor and Kryptonian at 80% and found him too squishy; Kent with the helmet off stays at 0%), **+20 armour / +8 toughness** (v0.18.3, a full diamond set, transient ARMOR / ARMOR_TOUGHNESS modifiers `doctor_fate_suit_armor` / `doctor_fate_suit_toughness` set in `DoctorFate.reconcile` while the helmet is on or he's possessed; real armour can't be worn then, `TransformArmourLock`, so they never stack), **+8 attack damage** (an ATTACK_DAMAGE modifier; there was no melee bonus before),
   **Regeneration I** (ambient, refreshed before it runs out), flight, Wither/Poison immunity, every spell. **No armour:** anything in
   the four armour slots goes to the inventory (the ground if full) with an action-bar line, every tick it's worn.
 - **Helmet off:** nothing but H. Every move (R/G/X, the Amulet, the Tower) needs the helmet.

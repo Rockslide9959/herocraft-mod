@@ -396,7 +396,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);
 		java.util.List<ItemStack> heldBack = com.projecthero.mod.hero.ReleaseGate.hiddenItems();
 		if (!heldBack.isEmpty()) {
-			// v0.18.2: the items of powers held back from this release (ReleaseGate; none since v0.18.3)
+			// v0.18.2: the items of powers held back from this release (ReleaseGate)
 			jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, heldBack);
 		}
 		if (!com.projecthero.mod.omnitrix.OmnitrixFeature.enabled()) {
