@@ -15713,6 +15713,7 @@
   "message.projecthero.super_soldier.slot_hands_full": "Free a hand to take the shield",
   "message.projecthero.symbiote.stacks": "The Symbiote settles in beside your powers. Suit up to use its moves; your own keys come back when it comes off.",
   "message.projecthero.symbiote.other_form": "The Symbiote will not cover another form. Change back first.",
+  "message.projecthero.symbiote.cannot_stow": "The Symbiote can't hold your armour right now, so it stays off. Nothing was taken.",
   "message.projecthero.symbiote.other_form_retract": "Another form takes over: the Symbiote draws back.",
   "item.projecthero.leather_backpack": "Leather Backpack",
   "item.projecthero.iron_backpack": "Iron Backpack",

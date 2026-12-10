@@ -116,18 +116,55 @@ public final class SymbioteSuit {
 		if (stowed == null) {
 			return;
 		}
-		for (int i = 0; i < SLOTS.length && i < stowed.length; i++) {
+		// v0.18.3: slot, else inventory, else at the player's feet (with no despawn timer) -- extras past the four slots included
+		for (int i = 0; i < stowed.length; i++) {
 			ItemStack item = stowed[i];
 			if (item == null || item.isEmpty()) {
 				continue;
 			}
-			EquipmentSlot slot = SLOTS[i];
-			if (player.getItemBySlot(slot).isEmpty()) {
-				player.setItemSlot(slot, item);
-			} else if (!player.getInventory().add(item)) {
-				player.drop(item, false);
+			if (i < SLOTS.length && player.getItemBySlot(SLOTS[i]).isEmpty()) {
+				player.setItemSlot(SLOTS[i], item);
+			} else if (!player.getInventory().add(item) && !item.isEmpty()) {
+				var dropped = player.drop(item, false);
+				if (dropped != null) {
+					dropped.setUnlimitedLifetime();
+				}
 			}
 		}
+	}
+
+	/** v0.18.3: what {@link #equipAndCapture} WILL displace (copies, {@link #SLOTS} order), without touching a slot. */
+	public static ItemStack[] peekDisplaced(Player player) {
+		ItemStack[] out = new ItemStack[SLOTS.length];
+		for (int i = 0; i < SLOTS.length; i++) {
+			ItemStack current = player.getItemBySlot(SLOTS[i]);
+			out[i] = isSymbiotePiece(current.getItem()) ? ItemStack.EMPTY : current.copy();
+		}
+		return out;
+	}
+
+	/**
+	 * v0.18.3: {@code displaced} (in {@link #SLOTS} order) added to what is already stowed, nothing ever dropped from the record: a
+	 * slot already holding a stowed stack keeps it, and the newcomer goes on the end (handed back to the inventory on retract).
+	 */
+	public static net.minecraft.world.item.component.ItemContainerContents mergeStowed(
+			net.minecraft.world.item.component.ItemContainerContents existing, ItemStack[] displaced) {
+		java.util.List<ItemStack> list = new java.util.ArrayList<>(existing.stream().toList());
+		while (list.size() < SLOTS.length) {
+			list.add(ItemStack.EMPTY);
+		}
+		for (int i = 0; i < displaced.length; i++) {
+			ItemStack st = displaced[i];
+			if (st == null || st.isEmpty()) {
+				continue;
+			}
+			if (i < SLOTS.length && list.get(i).isEmpty()) {
+				list.set(i, st.copy());
+			} else {
+				list.add(st.copy());
+			}
+		}
+		return net.minecraft.world.item.component.ItemContainerContents.fromItems(list);
 	}
 
 	/** Remove any Symbiote piece (either variant) from the four armour slots. */

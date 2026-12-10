@@ -18,7 +18,7 @@ public final class FateAttachments {
 			builder -> builder.persistent(FateState.CODEC)
 					.copyOnDeath()
 					.initializer(FateState::new)
-					.syncWith(ByteBufCodecs.fromCodec(FateState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(FateState.CODEC), AttachmentSyncPredicate.all()));
 
 	private FateAttachments() {
 	}
