@@ -102,6 +102,7 @@
 		"QuirkFirstPersonPoseMixin",
 		"SaiyanKitSpinMixin",
 		"SaiyanKitFirstPersonMixin",
+		"SaiyanFlightCameraMixin",
 		"SaiyanChargeRootMixin",
 		"IronManRemovalParticleMixin",
 		"FirstPersonBodyLevelMixin",
