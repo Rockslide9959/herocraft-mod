@@ -319,8 +319,15 @@ public final class SpinFx {
 			return;
 		}
 		Entity target = mc.level.getEntity(b.target);
-		Vec3 anchor = target != null ? target.getPosition(partial).add(b.offset) : b.at;
 		Vec3 centre = target != null ? target.getPosition(partial).add(0, target.getBbHeight() * 0.55, 0) : b.at;
+		Vec3 anchor = b.at;
+		if (target != null) {
+			// stand just outside the target on the thrower's side, at the height the ball hit (inside the body it would vanish)
+			Vec3 out = b.from.subtract(centre).multiply(1, 0, 1);
+			out = out.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, -1) : out.normalize();
+			anchor = target.getPosition(partial).add(0, Mth.clamp(b.offset.y, 0.4, target.getBbHeight() * 0.8), 0)
+					.add(out.scale(target.getBbWidth() * 0.5 + 0.45));
+		}
 		Vec3 toTarget = centre.subtract(anchor).multiply(1, 0, 1);
 		if (toTarget.lengthSqr() < 1.0e-4) {
 			toTarget = centre.subtract(b.from).multiply(1, 0, 1);
@@ -340,7 +347,7 @@ public final class SpinFx {
 			float strike = hit > 0f ? Mth.lerp(hit * hit, -0.3f, 1f) : -0.3f * wind;
 			float swell = age > b.delay ? 1f + (age - b.delay) * 0.6f : 1f; // it swells as it goes off
 			float alpha = age > b.delay ? Mth.clamp(1f - (age - b.delay) / 1.5f, 0f, 1f) : 1f;
-			Vec3 at = anchor.add(0, 0.3 * ease, 0).subtract(toTarget.scale(0.18 * (1f - ease))).add(toTarget.scale(0.12 * hit)).subtract(cam);
+			Vec3 at = anchor.add(0, 0.3 * ease, 0).subtract(toTarget.scale(0.18 * (1f - ease))).add(toTarget.scale(0.35 * hit)).subtract(cam);
 			float glow = Mth.clamp(Math.max(1f - age / 6f, (age - (b.delay - 6f)) / 6f), 0f, 1f);
 			pose.pushPose();
 			pose.translate(at.x, at.y, at.z);
@@ -352,8 +359,8 @@ public final class SpinFx {
 			BallBreakerModel.renderHalo(pose, buffers, gold, 0.4f + 0.6f * glow, strike, time);
 			pose.popPose();
 			// a small gold glow round it (strongest as it bursts out and as it is about to go off)
-			aura(buffers.getBuffer(RenderType.entityTranslucentEmissive(BallBreakerModel.TEX, false)), pose.last(), at, 0.55f * swell, gold,
-					Math.min(0.85f, 0.25f + 0.6f * glow) * alpha);
+			aura(buffers.getBuffer(RenderType.entityTranslucentEmissive(BallBreakerModel.TEX, false)), pose.last(), at, 0.4f * swell, gold,
+					Math.min(0.5f, 0.12f + 0.38f * glow) * alpha);
 		}
 		if (age < b.delay) {
 			return;
