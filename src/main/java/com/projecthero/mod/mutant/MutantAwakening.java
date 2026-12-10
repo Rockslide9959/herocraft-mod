@@ -52,7 +52,7 @@ public final class MutantAwakening {
 
 	public static final AttachmentType<Scene> SCENE = AttachmentRegistry.create(ProjectHeroMod.id("mutant_awakening"),
 			builder -> builder.persistent(Scene.CODEC).copyOnDeath()
-					.syncWith(ByteBufCodecs.fromCodec(Scene.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(Scene.CODEC), AttachmentSyncPredicate.all()));
 
 	private MutantAwakening() {
 	}

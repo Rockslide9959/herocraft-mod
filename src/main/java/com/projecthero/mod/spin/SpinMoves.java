@@ -591,6 +591,11 @@ public final class SpinMoves {
 			return false;
 		}
 		boolean breaker = SpinAbilityManager.BALL_BREAKER.equals(id);
+		if (breaker && !Spin.riding(p)) { // v0.18.3 (user): the ultimate only works on horseback; on foot nothing is spent
+			lastRefusal = "not riding";
+			Spin.say(p, "message.projecthero.spin.breaker_horse", ChatFormatting.GRAY);
+			return false;
+		}
 		if (breaker && SpinAbilityManager.cooldownRemaining(p, id) <= 0 && !p.getAbilities().instabuild
 				&& Spin.state(p).spin + 1.0e-3f < SpinConfig.SPIN_MAX) {
 			lastRefusal = "bar not full";
@@ -721,6 +726,11 @@ public final class SpinMoves {
 	 * {@link #breakerLanded}; if it misses, it just comes home ({@link #breakerMissed}) and the bar and cooldown stay spent.
 	 */
 	static boolean ballBreaker(ServerPlayer p) {
+		if (!Spin.riding(p)) { // got off during the wind-up: refused, nothing spent (a ball already thrown still resolves)
+			lastRefusal = "not riding";
+			Spin.say(p, "message.projecthero.spin.breaker_horse", ChatFormatting.GRAY);
+			return false;
+		}
 		int i = Spin.readyBall(p);
 		if (i < 0 || !Spin.hasSpin(p, SpinConfig.BREAKER_COST)) {
 			lastRefusal = "ball " + i + " spin " + Spin.state(p).spin;

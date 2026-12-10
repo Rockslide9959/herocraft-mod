@@ -633,6 +633,19 @@ public final class SaiyanKit {
 		};
 	}
 
+	/**
+	 * v0.18.3 (user): the Kamehameha and Ki Explosion colour. Blue in every form (Base, Super Saiyan 1-3, God, Blue, Blue Kaioken
+	 * and both Ultra Instincts), red only in Super Saiyan 4.
+	 */
+	public static int kameColor(SaiyanForm f) {
+		return switch (f) {
+			case SSJ4 -> 0xFF4A32;
+			case SSJ, SSJ_FULL, SSJ2, SSJ3 -> 0x8FE0FF;
+			case SSB, SSB_KAIOKEN -> 0x3AB4FF;
+			default -> 0x4FB6FF;
+		};
+	}
+
 	/** The colour of punches, trails and shockwaves: the aura's once transformed. */
 	public static int hitColor(SaiyanForm f) {
 		return f == SaiyanForm.BASE ? kiColor(f) : f.auraColor & 0xFFFFFF;

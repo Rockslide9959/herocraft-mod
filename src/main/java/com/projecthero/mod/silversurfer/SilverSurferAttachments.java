@@ -19,7 +19,7 @@ public final class SilverSurferAttachments {
 			builder -> builder.persistent(SilverSurferState.CODEC)
 					.copyOnDeath()
 					.initializer(SilverSurferState::new)
-					.syncWith(ByteBufCodecs.fromCodec(SilverSurferState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(SilverSurferState.CODEC), AttachmentSyncPredicate.all()));
 
 	private SilverSurferAttachments() {
 	}

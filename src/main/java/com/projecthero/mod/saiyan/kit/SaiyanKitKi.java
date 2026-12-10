@@ -52,7 +52,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * <ul>
  *   <li>G, {@code ki_blast}: Ki Blast Volley -- one tap, 6 homing spheres from alternating hands in 1.5 s. Super Saiyan's fly 25%
  *   faster; Blue's pierce.</li>
- *   <li>Shift+G (hold, release), {@code beam}: Kamehameha -- 3 s to full charge; size, range and damage grow. It breaks weak
+ *   <li>G held (release to fire), {@code beam}: Kamehameha -- 2.5 s to full charge, up to 3x by 10 s; size, range and damage grow. It breaks weak
  *   blocks and beam-clashes ({@link BeamClash#report} every live tick).</li>
  *   <li>C, {@code kiai}: Kiai Burst -- a shout that throws everyone back and wipes out projectiles. Mastered Ultra Instinct: the
  *   Silver Dragon Flash, wider, and it launches them.</li>
@@ -324,7 +324,7 @@ final class SaiyanKitKi {
 				|| b.getBlock() instanceof VineBlock || b.is(Blocks.SUGAR_CANE) || b.is(Blocks.BAMBOO);
 	}
 
-	// ---------------------------------------------------------------- Shift+G: Kamehameha
+	// ---------------------------------------------------------------- G held: Kamehameha
 
 	/** Where the beam leaves the hands: chest height, just in front. */
 	private static Vec3 beamFrom(Player p) {
@@ -361,7 +361,7 @@ final class SaiyanKitKi {
 		return switch (r.id) {
 			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_COLOR;
 			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_COLOR;
-			default -> kiColor(f);
+			default -> kameColor(f);
 		};
 	}
 
@@ -580,7 +580,7 @@ final class SaiyanKitKi {
 			}
 		}
 		Vec3 eye = p.getEyePosition();
-		fx(p, SaiyanKitFxPayload.KI_EXPLOSION, p.getId(), eye, fwd, (float) SaiyanKitConfig.EXPLOSION_LENGTH, kiColor(form),
+		fx(p, SaiyanKitFxPayload.KI_EXPLOSION, p.getId(), eye, fwd, (float) SaiyanKitConfig.EXPLOSION_LENGTH, kameColor(form),
 				(int) Math.round(SaiyanKitConfig.EXPLOSION_WIDTH * 10));
 		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.9f, 1.25f);
 		soundAt(level(p), eye.add(fwd.scale(SaiyanKitConfig.EXPLOSION_LENGTH * 0.5)), SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 0.9f);
@@ -608,7 +608,7 @@ final class SaiyanKitKi {
 		AABB area = new AABB(from, far).inflate(half + 1.0, SaiyanKitConfig.EXPLOSION_HEIGHT, half + 1.0);
 		List<LivingEntity> out = new ArrayList<>();
 		for (LivingEntity e : HeroTargets.harmable(p.level(), p, area)) {
-			if (e == p || !e.isAlive()) {
+			if (e == p || !e.isAlive() || spared(e)) {
 				continue;
 			}
 			if (inBox(from, fwd, eye, e.getBoundingBox())) {
@@ -616,6 +616,11 @@ final class SaiyanKitKi {
 			}
 		}
 		return out;
+	}
+
+	/** v0.18.3 (user): the Ki Explosion spares villagers (and wandering traders) and anyone's pet; squadmates are spared by canHarm. */
+	public static boolean spared(LivingEntity e) {
+		return e instanceof net.minecraft.world.entity.npc.AbstractVillager || HeroTargets.ownerOf(e) != null;
 	}
 
 	/** Whether a body {@code b} is in the Ki Explosion's box from feet {@code from}, flat {@code fwd}, eyes at {@code eyeY}. Public for the tests. */

@@ -11,8 +11,9 @@ package com.projecthero.mod.saiyan.kit;
  *   left click     Combo                  7-14 x4, then 11-22          0.6 s after the 5th hit
  *   R              Saiyan Rush            20-40 in all                 4 s
  *   Shift+R        Meteor Strike          18-36 in all                 10 s
- *   G              Ki Blast Volley        4-8 a blast, 6 blasts        6 s
- *   Shift+G hold   Kamehameha             30-60 at full charge         18 s
+ *   G tap          Ki Blast Volley        4-8 a blast, 6 blasts        6 s
+ *   G hold         Kamehameha             30-60 at 2.5 s, to 3x at 10 s 18 s
+ *   Shift+G        Ki Explosion           15-30, 6 x 20 box            8 s
  *   X tap          Instant Transmission   -                            8 s
  *   X hold         ...its menu            -                            30 s   ({@code saiyan.beacon.KiTransmission})
  *   Shift+X        Afterimage             -                            6 s

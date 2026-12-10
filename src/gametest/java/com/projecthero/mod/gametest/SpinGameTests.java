@@ -716,6 +716,14 @@ public class SpinGameTests implements FabricGameTest {
 		z.setNoAi(true);
 		z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
 		look(p, z);
+		// v0.18.3 (user): on foot it refuses outright, a full bar or not, and nothing is spent
+		Spin.setSpin(p, SpinConfig.SPIN_MAX);
+		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER) && SpinMoves.lastRefusal.equals("not riding"),
+				"on foot: Shift+Z refuses (" + SpinMoves.lastRefusal + ")");
+		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE && Spin.spin(p) >= SpinConfig.SPIN_MAX - 0.01f
+				&& SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) <= 0, "on foot: no bar spent, no cooldown");
+		mount(helper, p);
+		look(p, z);
 		Spin.setSpin(p, SpinConfig.SPIN_MAX - 1f);
 		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER) && SpinMoves.lastRefusal.equals("bar not full"),
 				"99 Spin: Shift+Z won't even start");
@@ -748,12 +756,24 @@ public class SpinGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.3: Ball Breaker only works on horseback: put the player on a horse where he stands. */
+	private static Horse mount(GameTestHelper helper, ServerPlayer p) {
+		Horse h = EntityType.HORSE.create(helper.getLevel());
+		h.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
+		h.setNoAi(true);
+		helper.getLevel().addFreshEntity(h);
+		p.startRiding(h, true);
+		helper.assertTrue(Spin.riding(p), "riding the horse");
+		return h;
+	}
+
 	/** v0.18.3: a miss still spends the whole bar and starts the cooldown; nothing is hurt and the ball comes home. No splash either. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
 	public void ballBreakerMissStillSpends(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 5.5, 5.5, 100); // off to the side, not aimed at
 		z.setNoAi(true);
+		mount(helper, p); // v0.18.3: Ball Breaker only works on horseback
 		p.setYRot(180f); // facing away from it, into the test area's wall
 		p.setXRot(-10f);
 		Spin.setSpin(p, SpinConfig.SPIN_MAX);
