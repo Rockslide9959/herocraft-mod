@@ -1092,7 +1092,6 @@ public final class SaiyanKitPose {
 	}
 
 	/** v0.18.3: how far each first-person forearm folds at the elbow in the Kamehameha's hold (radians). */
-	private static final float KAME_FP_FOLD_MAIN = -0.7f, KAME_FP_FOLD_OFF = -0.7f;
 
 	/**
 	 * v0.18.3 (user: "make the limbs bend please ... make the first person view look better"): the first-person forearms' fold at
@@ -1100,14 +1099,7 @@ public final class SaiyanKitPose {
 	 * straighten as the palms thrust out. Drawn by {@code SaiyanKitFirstPersonMixin} through {@link com.projecthero.mod.client.render.JointedLimbs}.
 	 */
 	public static org.joml.Quaternionf kameFpElbow(Player p, float partial, boolean main) {
-		float f = 0f;
-		if (SaiyanKitClient.beamCharging(p)) {
-			f = smooth01((SaiyanKitClient.beamAge(p, partial) - 1f) / 5f);
-		} else if (SaiyanKitClient.beamFiring(p)) {
-			f = 1f - 0.85f * smooth01(SaiyanKitClient.beamFireAge(p, partial) / 2f);
-		}
-		f *= main ? KAME_FP_FOLD_MAIN : KAME_FP_FOLD_OFF;
-		return Math.abs(f) < 0.01f ? null : new org.joml.Quaternionf().rotationX(-f);
+		return null; // round 3: the Kamehameha's first-person arms are SaiyanKameFpArms' (whole forearms placed in view space)
 	}
 
 	/** The Kamehameha's cupped hold, both hands round the ball low at his main side (main arm, then the off arm crossed over). */
