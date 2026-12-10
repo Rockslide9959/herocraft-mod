@@ -284,12 +284,11 @@ public class SaiyanGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void blueKaiokenTakesLessCutThanBlueAndCannotHeal(GameTestHelper helper) {
+	public void blueKaiokenIsAsToughAsBlueAndCannotHeal(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.SSB_KAIOKEN);
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().generic(), 50f);
-		near(helper, 40f - p.getHealth(), 50f * (1f - SaiyanForm.SSB_KAIOKEN.tough), EPS, "40% less damage");
-		helper.assertTrue(SaiyanForm.SSB_KAIOKEN.tough < SaiyanForm.SSB.tough, "v0.18.2: less of a cut than Blue (power for defence)");
+		near(helper, 40f - p.getHealth(), 10, EPS, "80% less damage");
 		float h = p.getHealth();
 		p.heal(5f);
 		near(helper, p.getHealth(), h, EPS, "no healing");

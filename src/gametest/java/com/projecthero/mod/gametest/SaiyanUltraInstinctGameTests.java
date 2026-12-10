@@ -364,7 +364,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		}
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
 		helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.SSB) == 0f, "and Blue a step back down");
-		int[] less = { 10, 10, 10, 10, 20, 22, 27, 35, 38, 45, 50, 40, 60, 60, 30, 38 };
+		int[] less = { 25, 25, 25, 25, 40, 45, 50, 60, 65, 70, 80, 80, 60, 80, 50, 65 };
 		for (SaiyanForm f : SaiyanForm.values()) {
 			helper.assertTrue(Math.round(f.tough * 100f) == less[f.ordinal()], f + " takes " + f.tough + " less");
 			if (f.ape()) {

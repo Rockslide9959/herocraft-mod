@@ -13,24 +13,24 @@ import java.util.Locale;
  * it. Never rename one.
  */
 public enum SaiyanForm {
-	BASE("base", Line.NONE, 0f, 0.10f, 0f, 0f, 0f, 0xFF1C1A1A, 0xFFEFF4FF),
-	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.10f, 6f, 2f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
-	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.10f, 12f, 4f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
-	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.10f, 18f, 6f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
-	SSJ("ssj", Line.SUPER, 0.30f, 0.20f, 12f, 1f, 0f, 0xFFFFD84A, 0xFFFFE066),
+	BASE("base", Line.NONE, 0f, 0.25f, 0f, 0f, 0f, 0xFF1C1A1A, 0xFFEFF4FF),
+	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 6f, 2f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
+	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 12f, 4f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
+	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 18f, 6f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
+	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 12f, 1f, 0f, 0xFFFFD84A, 0xFFFFE066),
 	/** Full Power Super Saiyan: replaces SSJ once it is mastered. */
-	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.22f, 6f, 0.25f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
-	SSJ2("ssj2", Line.SUPER, 0.45f, 0.27f, 18f, 1.5f, 0f, 0xFFFFDC50, 0xFFFFE566),
-	SSJ3("ssj3", Line.SUPER, 0.60f, 0.35f, 30f, 2.25f, 0f, 0xFFFFD23C, 0xFFFFD84A),
-	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.38f, 30f, 2.5f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
+	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 6f, 0.25f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
+	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 18f, 1.5f, 0f, 0xFFFFDC50, 0xFFFFE566),
+	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 30f, 2.25f, 0f, 0xFFFFD23C, 0xFFFFD84A),
+	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 30f, 2.5f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
 	/** Super Saiyan God. */
-	SSG("ssg", Line.DIVINE, 0.70f, 0.45f, 24f, 2.5f, 0f, 0xFFD8304A, 0xFFFF5A46),
-	SSB("ssb", Line.DIVINE, 0.80f, 0.50f, 9f, 3f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
-	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.40f, 9f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
+	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 24f, 2.5f, 0f, 0xFFD8304A, 0xFFFF5A46),
+	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 9f, 3f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
+	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 9f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 9f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
-	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.60f, 9f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
-	GREAT_APE("great_ape", Line.APE, 0.50f, 0.30f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
-	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.38f, 36f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
+	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 9f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
+	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
+	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 36f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
 
 	/** The old name of the silver form, for code written before v0.18.2. */
 	public static final SaiyanForm ULTRA = MASTERED_UI;
