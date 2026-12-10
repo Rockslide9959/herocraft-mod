@@ -459,21 +459,147 @@ public final class SaiyanKitPose {
 		return age < 6f ? smooth01(age / 6f) : 1f - smooth01((age - 6f) / 10f);
 	}
 
-	/** Exhausted: doubled over, hands on his knees, heaving for breath. It eases off as he walks. */
+	/**
+	 * Exhausted (v0.18.3 rework; user: "the exhausted animation detaches the arms"): doubled over with both hands braced on the knees, the
+	 * shoulders heaving with each breath, head hung, a slight sway; walking blends into a slow, bent trudge.
+	 * <p>Why the old one came apart: {@code SaiyanKitPoseMixin} sat before {@code HumanoidModelMixin} in the client mixin list, so its
+	 * {@code setupAnim} TAIL ran first and {@code HumanoidModelMixin#projecthero$resetTorsoZ} ran after it, putting {@code body.z} and
+	 * {@code head.z} back to 0 -- undoing the half of {@link com.projecthero.mod.client.HipBend} that carries the neck forward while the
+	 * shoulders kept their forward shift. The torso swung back over the legs and the arms hung in the air in front of it. The mixin now
+	 * comes after it. The pose also added the sneak offsets on top of the hip bend (legs pushed 4 px back under pinned hips) and fixed arm
+	 * angles that ignored where the shoulders had gone; and vanilla's first-person hand runs {@code setupAnim} and resets only the arm's
+	 * xRot, so a moved shoulder pivot would float the bare hand. Now: no sneak offsets, the arms are aimed every frame from wherever
+	 * the shoulder is to a point on the front of the thigh (the breathing moves the shoulders, never the hands), and the first-person
+	 * hand is left alone.
+	 * <p>The weight eases per player ({@link #SPENT}): in over ~0.7 s, out over ~0.6 s, and the same for jumps, swings and walking, so it
+	 * never snaps.
+	 */
 	private static void spent(Player player, HumanoidModel<?> model, float t, float partial, boolean left) {
+		if (com.projecthero.mod.client.wolverine.WolverineClawPose.inFirstPersonHand) {
+			return;
+		}
 		int ticks = SaiyanForms.exhaustedTicks(player);
-		if (ticks <= 0 || !player.onGround() || player.isPassenger() || player.getPose() != net.minecraft.world.entity.Pose.STANDING) {
+		boolean can = ticks > 0 && !player.isPassenger() && player.getPose() == net.minecraft.world.entity.Pose.STANDING && !model.crouching
+				&& !player.isFallFlying() && !player.isInWater();
+		float target = can ? smooth01(ticks / 12f) * (player.onGround() ? 1f : 0.35f) : 0f;
+		float w = smooth01(spentWeight(player, target, t)) * (1f - Mth.clamp(player.getAttackAnim(partial) * 3f, 0f, 1f));
+		if (w <= 0.005f) {
 			return;
 		}
-		float w = Math.min(smooth01((SaiyanConfig.EXHAUSTED - ticks + partial) / 8f), smooth01(ticks / 12f));
-		w *= 1f - Mth.clamp(player.walkAnimation.speed(partial) * 2.2f, 0f, 1f);
-		w *= 1f - Mth.clamp(player.getAttackAnim(partial) * 4f, 0f, 1f);
-		if (w <= 0.01f) {
+		// 0 standing .. 1 walking (vanilla's walk speed is already smoothed)
+		float m = smooth01(Mth.clamp(player.walkAnimation.speed(partial) * 2.5f, 0f, 1f));
+		// heavy panting, a quick inhale and a slower exhale; it calms a little as the 15 s wear on
+		float ph = t * 0.36f;
+		float b = Mth.sin(ph + 0.45f * Mth.sin(ph)) * (0.65f + 0.35f * ticks / (float) SaiyanConfig.EXHAUSTED);
+		float side = left ? -1f : 1f;
+
+		// the legs: standing, the feet a little forward and apart (hips sat back over them); walking keeps vanilla's stride, shortened
+		float stride = Mth.lerp(w * m, 1f, 0.7f);
+		model.rightLeg.xRot *= stride;
+		model.leftLeg.xRot *= stride;
+		float wb = w * (1f - m);
+		model.rightLeg.xRot = Mth.lerp(wb, model.rightLeg.xRot, -0.3f);
+		model.leftLeg.xRot = Mth.lerp(wb, model.leftLeg.xRot, -0.3f);
+		model.rightLeg.yRot = Mth.lerp(wb, model.rightLeg.yRot, 0.1f);
+		model.leftLeg.yRot = Mth.lerp(wb, model.leftLeg.yRot, -0.1f);
+		model.rightLeg.zRot = Mth.lerp(wb, model.rightLeg.zRot, 0.07f);
+		model.leftLeg.zRot = Mth.lerp(wb, model.leftLeg.zRot, -0.07f);
+
+		// the torso, bent about the hips: doubled over standing, a tired stoop walking; it lifts on each inhale
+		float pitch = Mth.lerp(m, 1.0f - 0.06f * b, 0.38f - 0.04f * b);
+		com.projecthero.mod.client.HipBend.pitch(model, w, pitch);
+		// the legs' forward tilt lifts the feet a little: everything comes down to meet the ground
+		float drop = 0.6f * wb;
+		model.body.y += drop;
+		model.head.y += drop;
+		model.rightArm.y += drop;
+		model.leftArm.y += drop;
+		model.rightLeg.y += drop;
+		model.leftLeg.y += drop;
+		// the shoulders shrug up with the breath
+		float shrug = -0.45f * b * w;
+		model.rightArm.y += shrug;
+		model.leftArm.y += shrug;
+
+		// the head hangs, and comes up a touch on the inhale
+		model.head.xRot += w * (Mth.lerp(m, 0.3f, 0.22f) - 0.08f * b);
+		model.hat.copyFrom(model.head);
+
+		// the arms: standing, each hand braced on the front of its thigh just above the knee, aimed from wherever the shoulder is now;
+		// walking, hanging forward and swinging loosely
+		boolean slim = player instanceof net.minecraft.client.player.AbstractClientPlayer acp && acp.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+		brace(model.rightArm, model.rightLeg, wb, 1f, slim, m, w, 0.02f * side);
+		brace(model.leftArm, model.leftLeg, wb, -1f, slim, m, w, -0.02f * side);
+	}
+
+	/** Eases the Exhausted weight toward {@code target} (per player, by entity id): up 1/14 a tick, down 1/10. */
+	private static float spentWeight(Player player, float target, float t) {
+		float[] s = SPENT.get(player.getId());
+		if (s == null) {
+			if (target <= 0f) {
+				return 0f;
+			}
+			if (SPENT.size() > 64) {
+				SPENT.clear();
+			}
+			s = new float[] { 0f, t };
+			SPENT.put(player.getId(), s);
+		}
+		float dt = t - s[1];
+		s[1] = t;
+		if (dt < 0f || dt > 10f) {
+			dt = 0f;
+		}
+		s[0] = target > s[0] ? Math.min(target, s[0] + dt / 14f) : Math.max(target, s[0] - dt / 10f);
+		if (s[0] <= 0f && target <= 0f) {
+			SPENT.remove(player.getId());
+		}
+		return s[0];
+	}
+
+	/** Per-player Exhausted weights, by entity id: {weight 0..1, last time}. Client-only render state (ids, no entities). */
+	private static final Map<Integer, float[]> SPENT = new HashMap<>();
+
+	/**
+	 * One arm of the Exhausted pose. Standing (weight {@code wb}) it is aimed so the hand lands on the front of the thigh (its outer half) 3.8 px down
+	 * the leg, wherever the bent torso and the breath have put the shoulder; walking ({@code m}) it hangs a little forward with vanilla's
+	 * swing damped. {@code s} is 1 for the right arm, -1 for the left.
+	 */
+	private static void brace(net.minecraft.client.model.geom.ModelPart arm, net.minecraft.client.model.geom.ModelPart leg, float wb, float s,
+			boolean slim, float m, float w, float twist) {
+		// walking: a loose, damped swing
+		float wt = w * m;
+		arm.xRot = Mth.lerp(wt, arm.xRot, arm.xRot * 0.45f - 0.15f);
+		arm.yRot = Mth.lerp(wt, arm.yRot, 0f);
+		arm.zRot = Mth.lerp(wt, arm.zRot, 0.06f * s);
+		if (wb <= 0.001f) {
 			return;
 		}
-		float breath = Mth.sin(t * 0.33f);
-		put(model, fc(0, -0.3f + 0.05f * breath, -0.05f, 0.1f, -0.3f + 0.05f * breath, 0.05f, -0.1f, 0.6f - 0.07f * breath, 0, -0.12f, 0, 0.16f, -0.12f, 0, -0.16f,
-				0.42f - 0.12f * breath, 0.55f), w, left);
+		// the point on the leg, in model space (ModelPart rotates Z, then Y, then X)
+		float[] k = rotZYX(-0.9f * s, 3.8f, -2.3f, leg.xRot, leg.yRot, leg.zRot);
+		float dx = leg.x + k[0] - arm.x, dy = leg.y + k[1] - arm.y, dz = leg.z + k[2] - arm.z;
+		float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+		// the hand's end in the arm's own frame: the arm's middle is 1 px (wide) or 0.5 px (slim) out from the pivot, 10 px down
+		float hx = -s * (slim ? 0.5f : 1.0f), hy = 10f;
+		float a = (float) Math.asin(Mth.clamp(dz / Math.max(len, 1e-3f) * Mth.sqrt(hx * hx + hy * hy) / hy, -1f, 1f));
+		float c = (float) (Mth.atan2(dy, dx) - Mth.atan2(hy * Mth.cos(a), hx));
+		arm.xRot = Mth.lerp(wb, arm.xRot, a);
+		arm.yRot = Mth.lerp(wb, arm.yRot, twist);
+		arm.zRot = Mth.lerp(wb, arm.zRot, Mth.wrapDegrees(c * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD);
+	}
+
+	/** {@code (x, y, z)} turned the way a {@code ModelPart} turns its children: X first, then Y, then Z. */
+	private static float[] rotZYX(float x, float y, float z, float rx, float ry, float rz) {
+		float y1 = y * Mth.cos(rx) - z * Mth.sin(rx), z1 = y * Mth.sin(rx) + z * Mth.cos(rx);
+		float x2 = x * Mth.cos(ry) + z1 * Mth.sin(ry), z2 = -x * Mth.sin(ry) + z1 * Mth.cos(ry);
+		float x3 = x2 * Mth.cos(rz) - y1 * Mth.sin(rz), y3 = x2 * Mth.sin(rz) + y1 * Mth.cos(rz);
+		return new float[] { x3, y3, z2 };
+	}
+
+	/** The Exhausted sway for {@link #rotate}: a slow roll of the whole body about the feet, in degrees, weighted. */
+	private static float spentSway(Player player, float t) {
+		float[] s = SPENT.get(player.getId());
+		return s == null ? 0f : 1.6f * smooth01(s[0]) * Mth.sin(t * 0.075f);
 	}
 
 	/** Applies a frame, mirrored for a left-handed Saiyan (the right and left limbs swap, yaws and rolls flip). */
@@ -521,6 +647,10 @@ public final class SaiyanKitPose {
 
 	/** From {@code PlayerRenderer.setupRotations}'s tail: the whole body turned about its middle. */
 	public static void rotate(Player player, PoseStack pose, float partial) {
+		float sway = spentSway(player, player.tickCount + partial);
+		if (sway != 0f) {
+			pose.mulPose(Axis.ZP.rotationDegrees(sway));
+		}
 		float[] a = SaiyanKitClient.anim(player, partial);
 		if (a == null) {
 			return;
