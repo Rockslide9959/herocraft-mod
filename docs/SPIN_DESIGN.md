@@ -127,7 +127,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 | G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
 | Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
 | hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
-| hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 150 flat, 100 Spin, 3 min |
+| hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 150 flat, 100 Spin, 3 min, horseback only |
 | X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
 | Shift+X | Valkyrie | unchanged | |
 | V | Spin Scan | mobs (not players) within 40 blocks glow through walls 6 s | 15 Spin, 8 s |
@@ -169,7 +169,12 @@ Perfect doubling (flat 500, later lowered to 150), a miss still spends the bar a
 - **Choices:** single target, no splash. The old Weakness II / Slowness III aging is gone (a big one-off hit, and on a boss it would
   only be a footnote); `SpinMarks.age` stays for now, unused. `MAX_HIT` 30 never applies to it (`Spin.hit` caps at `max(amount, 30)`).
   No boss caps it (there is no boss-side per-hit cap); a boss's own defences, like Doomsday's adaptation, work as on any hit.
-- Tests: `SpinGameTests.ballBreakerHitDeals150`, `ballBreakerMissStillSpends`.
+- **Horseback only (user, later in v0.18.3):** "make it so that tusk and spin ultimates can only be used when on horseback".
+  Ball Breaker needs `Spin.riding` (any `AbstractHorse`: horse, donkey, mule, skeleton/zombie horse, camel and llama, the same mounts
+  the riding bonus already counts). On foot Shift+Z refuses before the wind-up ("Ball Breaker needs a horse", nothing spent, no cooldown);
+  getting off during the wind-up refuses at release the same way; a ball already thrown still resolves after you dismount. The HUD Z slot
+  greys Ball Breaker on foot. The riding +30% doesn't lift it past 150: `Spin.hit` caps at `max(amount, 30)`.
+- Tests: `SpinGameTests.ballBreakerHitDeals150`, `ballBreakerMissStillSpends`. Both ride a horse; the hit test checks the on-foot refusal first.
 
 ## v0.18.2 Steel Ball Run (user-approved quest line)
 Package `spin/quest` (client `client/spin/quest`), every number in `QuestConfig`, art `scratchpad/spin/gen_quest_art.js`, text
