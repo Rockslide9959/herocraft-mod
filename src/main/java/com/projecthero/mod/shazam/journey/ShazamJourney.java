@@ -893,6 +893,14 @@ public final class ShazamJourney {
 		return new Vec3(sp.getX() + 0.5, Math.max(y, level.getMinBuildHeight() + 1), sp.getZ() + 0.5);
 	}
 
+	/** v0.18.3: carried out by a power (the Saiyan's Instant Transmission): the journey ends as if they had walked away, and they go home first. */
+	public static void leave(ServerPlayer p) {
+		onDisconnect(p);
+		if (p.getAttachedOrElse(RETURN, null) != null || p.level().dimension() == EternityRealm.DIMENSION) {
+			returnHome(p);
+		}
+	}
+
 	/** Logging out mid-way: the journey ends (train, Wizard); the saved return point brings them home next login. */
 	public static void onDisconnect(ServerPlayer p) {
 		Session s = SESSIONS.get(p.getUUID());

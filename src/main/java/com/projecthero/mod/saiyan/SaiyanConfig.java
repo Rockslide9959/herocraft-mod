@@ -16,7 +16,7 @@ public final class SaiyanConfig {
 	public static final double KNOCKBACK_RESIST = 0.30;
 	/** Vanilla 0.42 jumps 1.25 blocks; 0.56 jumps 2.1. */
 	public static final double JUMP_BONUS = 0.14;
-	/** On vanilla's 3: no fall damage under 20 blocks. */
+	/** On vanilla's 3: no fall at all under 20 blocks (no thud, no particles). v0.18.3: taller falls do no damage either ({@code SaiyanDamage}). */
 	public static final double SAFE_FALL_BONUS = 17.0;
 	/** Regeneration I: 1 HP every 50 ticks (paused under any Kaioken). */
 	public static final float REGEN_AMOUNT = 1.0f;
@@ -44,8 +44,13 @@ public final class SaiyanConfig {
 	 * v0.18.2 (user): "once you run out of ki and ui sign ends ... you cant transform again for 30 seconds, if you run out of ki and mui ends
 	 * then you cant transform again for 1 minute". No form (Kaioken included) until it runs out.
 	 */
-	public static final int UI_SIGN_LOCKOUT = 30 * S;
-	public static final int MASTERED_UI_LOCKOUT = 60 * S;
+	public static final int UI_SIGN_LOCKOUT = 90 * S;
+	public static final int MASTERED_UI_LOCKOUT = 180 * S;
+	/**
+	 * v0.18.3 (user): running out of Ki in any other form locks transforming for 30 s; -Sign- 1 min 30 s and Mastered 3 min (above, were 30 s
+	 * and 60 s). {@link #EXHAUSTED} (the panting, the slowness) stays 15 s: after it they move and fight normally but can't transform.
+	 */
+	public static final int KI_OUT_LOCKOUT = 30 * S;
 	public static final int ENTRY_INVULNERABLE = S;
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;

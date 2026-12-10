@@ -228,6 +228,17 @@ public final class SaiyanFormWheelScreen extends Screen {
 
 		int y = Math.round(cy + outer + lift + 4);
 		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
+		int lockout = SaiyanForms.lockoutTicks(mc.player); // v0.18.3: out of Ki in a form, no transforming for 30 s / 1:30 / 3:00
+		if (lockout > 0) {
+			Component lock = Component.translatable("message.projecthero.saiyan.lockout", SaiyanForms.clock(lockout));
+			for (FormattedCharSequence row : this.font.split(lock, Math.min(340, this.width - 24))) {
+				g.drawString(this.font, row, Math.round(cx - this.font.width(row) / 2f), y, fade(0xFFFF7A6A, open), false);
+				y += 10;
+			}
+			if (why != null && why.getString().equals(lock.getString())) {
+				why = null; // said once, above: the form's own description below
+			}
+		}
 		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key).append(" ")
 				.append(Component.translatable("screen.projecthero.saiyan.form_wheel.fly", SaiyanHud.num((float) com.projecthero.mod.flight.FlightSpeeds.saiyan(shown).sprint),
 						SaiyanHud.num((float) com.projecthero.mod.flight.FlightSpeeds.saiyan(shown).boost)));
