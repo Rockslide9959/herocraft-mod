@@ -103,19 +103,26 @@ public final class Act4Render {
 		if (mesh == null) {
 			return;
 		}
-		boolean firstPerson = p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+		// v0.18.3 Infinite Rotation: the scene has him (where, which way, his pose), and the camera is the scene's
+		float fin = TuskFinaleClient.age(p, partial);
+		com.projecthero.mod.stand.data.TuskFinaleLook scene = fin >= 0f && fin < com.projecthero.mod.stand.data.TuskFinaleLook.END
+				? com.projecthero.mod.stand.TuskFinale.look(p) : null;
+		boolean firstPerson = scene == null && p == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
 		float t = p.level().getGameTime() % 72000L + partial;
 		Vec3 at = p.getPosition(partial);
 		float bodyYaw = Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot), headYaw = p.getViewYRot(partial), pitch = p.getViewXRot(partial);
 		Vec3 fwdBody = dir(bodyYaw), fwdHead = dir(headYaw);
 		boolean rides = p.isPassenger();
-		Entity victim = Tusk.look(p).beat() >= 0 && mc.level != null ? mc.level.getEntity(Tusk.look(p).beat()) : null;
+		Entity victim = scene == null && Tusk.look(p).beat() >= 0 && mc.level != null ? mc.level.getEntity(Tusk.look(p).beat()) : null;
 		int place = TuskClips.place(s, age);
 
 		// ---- where
 		Vec3 want;
 		float wantYaw = headYaw;
-		if (victim != null) {
+		if (scene != null) {
+			want = scene.tuskFeet(fin);
+			wantYaw = scene.tuskYaw(fin);
+		} else if (victim != null) {
 			Vec3 c = victim.getPosition(partial), away = at.subtract(c);
 			away = new Vec3(away.x, 0, away.z);
 			away = away.lengthSqr() < 1.0e-4 ? fwdHead.scale(-1) : away.normalize();
@@ -155,9 +162,13 @@ public final class Act4Render {
 			h.fists.clear();
 		}
 		h.seen = t;
-		boolean fight = victim != null || place != TuskClips.BESIDE;
+		boolean fight = scene != null || victim != null || place != TuskClips.BESIDE;
 		h.rel = h.rel.lerp(rel, 1f - (float) Math.exp(-(fight ? 0.85f : firstPerson ? 0.16f : 0.32f) * dt));
 		h.yaw += Mth.wrapDegrees(wantYaw - h.yaw) * (1f - (float) Math.exp(-(fight ? 0.6f : 0.35f) * dt));
+		if (scene != null) { // exactly where the scene has him: the victim is drawn by the same sums
+			h.rel = rel;
+			h.yaw = wantYaw;
+		}
 
 		// ---- on the move: he hangs back a little and leans into it
 		Entity mover = rides ? p.getVehicle() : p;
@@ -173,7 +184,11 @@ public final class Act4Render {
 
 		// ---- the pose
 		float[] target = new float[N];
-		TuskClips.target(s, age, t, victim != null, target);
+		if (scene != null) {
+			TuskClips.finale(fin, t, target);
+		} else {
+			TuskClips.target(s, age, t, victim != null, target);
+		}
 		if (!fight) {
 			TuskClips.drift(target, h.run, h.rise, t);
 			target[ROLL] += 0.2f * h.side;
@@ -232,7 +247,7 @@ public final class Act4Render {
 
 		// ---- draw
 		float lookYaw = Mth.clamp(Mth.wrapDegrees(headYaw - h.yaw), -35f, 35f) * Mth.DEG_TO_RAD, lookPitch = Mth.clamp(pitch, -60f, 60f) * Mth.DEG_TO_RAD;
-		if (victim != null) {
+		if (victim != null || scene != null) {
 			lookYaw = 0f;
 			lookPitch = 0f;
 		}
@@ -255,7 +270,7 @@ public final class Act4Render {
 		if (grow > 0.98f && emerge >= 1f) {
 			keepFists(h, mesh, base, cam, t);
 		}
-		if (s.rushing || victim != null) {
+		if (s.rushing || victim != null || scene != null && TuskClips.finaleRush(fin)) {
 			rushArms(pose, buffers, mesh, t, light);
 		}
 		pose.popPose();
@@ -399,7 +414,7 @@ public final class Act4Render {
 		Him h = HIM.get(p.getId());
 		StandState s = com.projecthero.mod.stand.Stands.peek(p);
 		float t = p.level().getGameTime() % 72000L + partial;
-		if (h == null || s == null || h.fists.isEmpty() || Math.abs(t - h.seen) > 0.5f || s.rushing || Tusk.look(p).beat() >= 0) {
+		if (h == null || s == null || h.fists.isEmpty() || Math.abs(t - h.seen) > 0.5f || s.rushing || Tusk.look(p).beat() >= 0 || TuskFinaleClient.age(p, partial) >= 0f) {
 			return;
 		}
 		s = Tusk.fists(p) ? StandSwing.overlay(p, s, p.level().getGameTime()) : s;

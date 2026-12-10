@@ -139,6 +139,12 @@ public final class SaiyanKitPose {
 				fc(3.5f, -0.4f, 0, 1.6f, -0.4f, 0, -1.6f, -0.25f, 0, 0, 0, 0.35f, 0, 0, -0.35f, -0.35f, 0f),
 				fc(9, -0.4f, 0, 1.5f, -0.4f, 0, -1.5f, -0.2f, 0, 0, 0, 0.3f, 0, 0, -0.3f, -0.3f, 0f),
 				fc(13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0f) });
+		// v0.18.3 Ki Explosion: arms crossed tight for a beat, then both palms driven out along the look, legs braced
+		TP.put(SaiyanKit.ANIM_EXPLOSION, new float[][] {
+				f(0, -1.3f, 0.8f, 0, -1.3f, -0.8f, 0, 0.35f, 0, -0.25f, 0, 0.2f, -0.25f, 0, -0.2f, 0),
+				f(1.5f, AIM, -0.35f, 0, AIM, 0.35f, 0, -0.1f, 0, -0.2f, 0, 0.35f, 0.2f, 0, -0.35f, 0),
+				f(8, AIM, -0.35f, 0, AIM, 0.35f, 0, -0.1f, 0, -0.2f, 0, 0.35f, 0.2f, 0, -0.35f, 0),
+				f(12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) });
 		// Solar Flare: both hands flat at the forehead, fingers spread
 		TP.put(SaiyanKit.ANIM_FLARE, new float[][] {
 				f(0, -1.2f, 0, 0, -1.2f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -298,6 +304,10 @@ public final class SaiyanKitPose {
 				fpf(3.5f, -14, -40, 34, -0.27f, 0.06f, 0f, -14, -40, 34, -0.27f, 0.06f, 0f),
 				fpf(5, -10, -33, 28, -0.23f, 0.05f, 0f, -10, -33, 28, -0.23f, 0.05f, 0f),
 				fpf(9, -8, -30, 25, -0.22f, 0.04f, 0f, -8, -30, 25, -0.22f, 0.04f, 0f), fr(13, REST, HIDE));
+		// v0.18.3 Ki Explosion: the Kiai's crossed arms, then both palms thrust out ahead
+		fp(SaiyanKit.ANIM_EXPLOSION, true, fr(0, REST, HIDE), fpf(1.2f, -28, 38, 20, 0.26f, 0.1f, -0.04f, -28, 38, 20, 0.26f, 0.1f, -0.04f),
+				fpf(2.5f, -8, 12, 0, 0.06f, 0.1f, -0.3f, -8, 12, 0, 0.06f, 0.1f, -0.3f),
+				fpf(8, -6, 12, 0, 0.06f, 0.08f, -0.26f, -6, 12, 0, 0.06f, 0.08f, -0.26f), fr(12, REST, HIDE));
 		// Solar Flare: a quick dip, then both hands snap up to the forehead, fingers spread
 		fp(SaiyanKit.ANIM_FLARE, true, fr(0, REST, HIDE), fpf(1, 12, 10, 0, 0.02f, -0.08f, 0.02f, 12, 10, 0, 0.02f, -0.08f, 0.02f),
 				fpf(2.2f, -54, 20, 4, 0.13f, 0.45f, 0.04f, -54, 20, 4, 0.13f, 0.45f, 0.04f),
@@ -1082,7 +1092,6 @@ public final class SaiyanKitPose {
 	}
 
 	/** v0.18.3: how far each first-person forearm folds at the elbow in the Kamehameha's hold (radians). */
-	private static final float KAME_FP_FOLD_MAIN = -0.7f, KAME_FP_FOLD_OFF = -0.7f;
 
 	/**
 	 * v0.18.3 (user: "make the limbs bend please ... make the first person view look better"): the first-person forearms' fold at
@@ -1090,14 +1099,7 @@ public final class SaiyanKitPose {
 	 * straighten as the palms thrust out. Drawn by {@code SaiyanKitFirstPersonMixin} through {@link com.projecthero.mod.client.render.JointedLimbs}.
 	 */
 	public static org.joml.Quaternionf kameFpElbow(Player p, float partial, boolean main) {
-		float f = 0f;
-		if (SaiyanKitClient.beamCharging(p)) {
-			f = smooth01((SaiyanKitClient.beamAge(p, partial) - 1f) / 5f);
-		} else if (SaiyanKitClient.beamFiring(p)) {
-			f = 1f - 0.85f * smooth01(SaiyanKitClient.beamFireAge(p, partial) / 2f);
-		}
-		f *= main ? KAME_FP_FOLD_MAIN : KAME_FP_FOLD_OFF;
-		return Math.abs(f) < 0.01f ? null : new org.joml.Quaternionf().rotationX(-f);
+		return null; // round 3: the Kamehameha's first-person arms are SaiyanKameFpArms' (whole forearms placed in view space)
 	}
 
 	/** The Kamehameha's cupped hold, both hands round the ball low at his main side (main arm, then the off arm crossed over). */

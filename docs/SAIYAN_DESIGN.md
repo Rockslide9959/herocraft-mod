@@ -16,7 +16,7 @@ Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks
 | C | Kiai Burst | Earth Breaker |
 | Z | Spirit Bomb (hold) | Solar Flare |
 | V | Charge Ki (hold) | Destructo Disc |
-| N | Saiyan hair on / off (remembered, everyone sees it) | - |
+| N | The Saiyan Look menu (v0.18.3): Saiyan hair on / off, tail loose / wrapped round the waist (remembered, everyone sees it) | - |
 | H | next form; hold: form wheel | back to Base (in Base: the power wheel) |
 
 No "form move": the user turned that down. Left click is the 5-hit combo; double-tap jump flies; double-tap sprint boosts.
@@ -338,3 +338,67 @@ drawn via `JointedLimbs.beginFirstPerson` around vanilla's arm draw, so `inRende
 drawn just in front of the cupped hands with the same rays (short, clear of the crosshair), and a small camera roll shake near full
 charge and while firing (`kameShake`, View Bobbing only). The fold sign was set from an in-game calibration film (the offline model of
 the first-person arm did not match the game for the off arm).
+
+**G / Shift+G kit change (v0.18.3, the user's locked spec).**
+- **Tap G**: Ki Blast Volley, unchanged. It now fires when you let go (the press can't know yet whether it's a tap).
+- **Hold G** (past `KAME_HOLD_TICKS` = 5 ticks): the Kamehameha. Those 5 ticks count toward the charge, so it's full 2.5 s
+  (`BEAM_FULL_CHARGE` 50) after the key went down, for 30 to 60. Keep holding up to 10 s (`BEAM_MAX_TOTAL` 200, from the key going down)
+  and `SaiyanKitKi.overMult` raises the damage smoothly from 1x to 3x (`BEAM_OVER_MULT`, so 90 to 180). The beam also gets up to 30%
+  wider (`BEAM_OVER_WIDTH`). No extra Ki (kit moves cost none). At 10 s it fires on its own; otherwise it fires on release.
+  - While charging you walk at 30% (`BEAM_CHARGE_WALK`, a transient MOVEMENT_SPEED modifier, so the client's own movement obeys it).
+    `SaiyanKit.end` always removes it.
+  - In the air you hover (vertical speed damped, at most -0.02).
+  - A tap never starts the Kamehameha, so it never burns its cooldown. Holding while the Kamehameha is cooling down shows the cooldown
+    message, and letting go then fires nothing. Cooldown (18 s) and colours are unchanged.
+  - The client ball keeps swelling past full charge (`SaiyanKitClient.beamOver`: up to +50% third person, +40% first person).
+- **Shift+G**: the new **Ki Explosion** (`SaiyanKit.EXPLOSION` = `ki_explosion`, `ANIM_EXPLOSION` 33, fx `KI_EXPLOSION` 20).
+  - One hit at once on everyone `HeroTargets.harmable` finds in a box 6 wide × 20 long in front of the feet, along the look's yaw, and
+    4 tall centred on the eyes (`SaiyanKitKi.inBox`). Squadmates are spared by the friendly-fire rule.
+  - Damage 15 to 30 across Power %, knockback 1.2 plus a lift away from the Saiyan. No blocks break. Bosses take normal damage and get no
+    knockback (as with every kit hit). The hit lands as playerAttack damage, so it reaches each boss's threat table.
+  - 8 s cooldown. No Ki: kit moves cost none, so "half the Kamehameha's Ki" is zero.
+  - Look: crossed arms, then both palms thrust out. The box flashes in the form's Ki colour, rolling out along it in 3 ticks, with streaks,
+    Ki dust and explosion particles through the box, and the Kamehameha's fire sound plus a vanilla explosion.
+- **Form moves:** no form has its own G move. The SSB God Kamehameha is the same `beam`, so it gets the hold too. The Shift+Z signature
+  beams (10x Kamehameha, Final Flash) keep their own rules.
+- **Destructo Disc** stays on Shift+V.
+- **Also changed:** HUD key strip (G's small bar shows the Kamehameha's cooldown), move list ("Hold: Kamehameha" on G), Guidebook rows
+  (Tap G / Hold G / Shift+G), ability descriptions, and the SSJ4 page text.
+- **Gametests** (SaiyanKitGameTests):
+  - the overcharge step per tick, 3x at 10 s, and the auto-fire
+  - a tap is the volley and leaves the Kamehameha's cooldown alone; a hold starts the Kamehameha
+  - the explosion box's edges (inside, beside, behind, past the end, over the top, turned)
+  - everyone inside is hit at once
+## v0.18.3: the Saiyan Look menu (N)
+
+User: "with Saiyan pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want the saiyan tail
+to wrap around your waist, please do this well". `client/saiyan/SaiyanLookScreen`: two sliding switches, **Saiyan Hair** On / Off and
+**Tail** Loose / Wrapped, with 1 / 2 as keys, a slowly turning 3D preview of the player (drag to turn), every line wrapped to its column.
+N, Esc or Done closes it. A choice applies at once: `SaiyanActionPayload.SET_LOOK` (arg bit 0 = hair off, bit 1 = wrapped) ->
+`Saiyan.setLook`, kept as `hair_off` / `tail_wrap` in `SaiyanState.progress` (persistent, copyOnDeath, synced to every client). Until the
+server echoes it, the local player is drawn with the new choice (`SaiyanLookScreen.hairOff` / `tailWrapped`, 3 s cap), so the preview never
+lags. The v0.18.2 `TOGGLE_HAIR` action stays for the server side only.
+
+Wrapped tail (`SaiyanTailRenderer.wrapPoints`): out of the lower back, once round the torso on a belt path `d` clear of its front and
+back and 0.25 px clear of its sides (inside the arms, which hide it), its corners quarter ellipses that turn in before the arms so none
+bulges out in front of an arm (the first try, a plain rounded box, did), the second pass over the root a tube's width further out and 0.7 px lower, then the tip
+tucked in under the first turn. Built on the body bone, so it follows the torso in every pose (crouch, flight, Kamehameha, Exhausted).
+Wide and slim torsos are the same box; the arms hide the belt at the sides. Clearance: 0.35 px for the skin's outer layer (outfits), +0.55
+with leggings, +1.05 with a chestplate; under a backpack the belt sits at y 11 instead of 10.25. Tube 1.0 px thinning to 0.74, tip tuft 0.8.
+Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ticking underneath. **A Great Ape is always drawn loose**
+(a different body), and it rewraps after. A wrapped tail still counts as a tail for every rule (`Saiyan.hasTail` is unchanged).
+
+**First-person Kamehameha, round 3** (user: "in first person the arms still cross each other and make a weird X ... make it look good").
+- **What changed:** both arms are drawn by `client.saiyan.kit.SaiyanKameFpArms` (a cancellable HEAD inject in `SaiyanKitFirstPersonMixin`)
+  instead of vanilla's first-person arm transforms. Each forearm is a straight arm part placed in view space, aimed from a point off the
+  bottom of the screen (where the elbow would be) to its palm, so the two can't cross.
+- **Charging:** the ball is low, right of centre (clear of the HUD and the crosshair). The main forearm rises from the bottom corner under
+  it, palm up. The off forearm comes across from the other side, nearly level, over it, palm down. Both rise in from below as the charge
+  starts.
+- **Firing:** both palms thrust in, side by side, a little under the crosshair, palms forward. The forearms make a V from the bottom
+  corners. The beam starts between the palms.
+- **Shared points:** `SaiyanKitHandFx` takes the ball and beam start from `SaiyanKameFpArms.palms`, through the hands' pose, so the ball
+  bobs and sways with the arms.
+- **FOV:** the hand pass uses a fixed field of view, so FOV 70 and 110 look the same (checked on film, wide and slim arms).
+- **Removed:** round 2's elbow fold (`kameFpElbow`) and the old cupped hold no longer drive the Kamehameha.
+- **Points:** the right-handed constants at the top of `SaiyanKameFpArms`, mirrored for a left-hander.

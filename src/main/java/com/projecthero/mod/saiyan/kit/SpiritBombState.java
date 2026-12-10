@@ -34,7 +34,7 @@ public record SpiritBombState(int phase, long since, float radius, float rate, l
 
 	public static final AttachmentType<SpiritBombState> TYPE = AttachmentRegistry.create(ProjectHeroMod.id("saiyan_spirit_bomb"),
 			b -> b.persistent(CODEC).copyOnDeath().initializer(() -> NONE)
-					.syncWith(ByteBufCodecs.fromCodec(CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(CODEC), AttachmentSyncPredicate.all()));
 
 	/** The held bomb's radius at game time {@code t} (the client passes a fractional time to interpolate). */
 	public float radiusAt(double t) {

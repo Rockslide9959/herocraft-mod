@@ -186,13 +186,13 @@ public final class HeroPackGuide {
 	 * v0.17.3 Saiyan revamp: the Saiyan chapter's control rows {key, ability id}; each shows
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
-	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "G", "ki_blast" },
-			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
+	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "Tap G", "ki_blast" },
+			{ "Hold G", "beam" }, { "Shift+G", "ki_explosion" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
 			{ "Shift+Z", "flare" }, { "Shift+Z Kaioken", "kaioken_attack" }, { "Shift+Z SSJ", "meteor_smash" },
 			{ "Shift+Z SSJ2", "lightning_strike" }, { "Shift+Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z God", "god_pulse" },
 			{ "Shift+Z Blue", "final_flash" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Shift+Z UI Sign", "auto_counter" },
 			{ "Shift+Z Mastered UI", "auto_counter_mastered" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
-			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {
@@ -975,6 +975,8 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.omnitrix.master.wrong");
 			blank(lines);
 			para(lines, "projecthero.guide.omnitrix.master.off");
+			blank(lines);
+			para(lines, "projecthero.guide.omnitrix.master.recal"); // v0.18.3: on the Recalibrated Omnitrix it opens the prototype aliens too
 			blank(lines);
 			head(lines, "projecthero.guide.omnitrix.master.found");
 			List<Component> live = masterControlLive.get();
@@ -3282,7 +3284,7 @@ public final class HeroPackGuide {
 			String[] own = switch (st.id()) {
 				case "star_platinum" -> new String[] { "stats", "summon", "time_stop", "menu" };
 				case "the_world" -> new String[] { "time_stop" };
-				case "tusk" -> new String[] { "acts", "crippled", "spin", "travel" };
+				case "tusk" -> new String[] { "acts", "crippled", "spin", "finale", "travel" };
 				default -> new String[] { "rewind" };
 			};
 			for (String e : own) {
@@ -3347,7 +3349,7 @@ public final class HeroPackGuide {
 					case 5 -> "V";
 					default -> "C";
 				};
-				k = m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
+				k = m.shift() ? (m.held() ? "Shift+hold " : "Shift+") + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
 				lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
 				para(lines, m.descKey());
@@ -4080,6 +4082,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.omnitrix.recal");
 			para(lines, "projecthero.guide.omnitrix.recal.body");
+			para(lines, "projecthero.guide.omnitrix.recal.os"); // v0.18.3: Master Control brings the prototype aliens to its dial
 			para(lines, "projecthero.guide.omnitrix.recal.how");
 			para(lines, "projecthero.guide.omnitrix.recal.recipe");
 			blank(lines);

@@ -29,6 +29,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
@@ -563,7 +566,7 @@ public final class DoctorFateSpells {
 				if (left % DoctorFateConfig.GLYPH_HIT_EVERY == 0) {
 					AABB box = new AABB(s.center, s.center).inflate(DoctorFateConfig.GLYPH_RADIUS, 4, DoctorFateConfig.GLYPH_RADIUS);
 					for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-							e -> horizontal(e.position(), s.center) <= DoctorFateConfig.GLYPH_RADIUS && targetable(owner, e, s.nabu) && autoTarget(owner, e))) {
+							e -> horizontal(e.position(), s.center) <= DoctorFateConfig.GLYPH_RADIUS && areaTarget(owner, e, s.nabu))) {
 						float hb = e.getHealth();
 						if (hit(owner, e, DoctorFateConfig.GLYPH_DAMAGE * s.mult, s.nabu)) {
 							e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DoctorFateConfig.GLYPH_SLOW_TICKS, 0, false, false));
@@ -602,9 +605,25 @@ public final class DoctorFateSpells {
 		}
 	}
 
-	/** An area spell picks only real threats among neutral creatures; anything Chaos is fair game. */
-	static boolean autoTarget(ServerPlayer owner, LivingEntity e) {
-		return HeroTargets.isHostile(owner, e) || DoctorFateChaos.isChaos(e) || owner.getLastHurtMob() == e;
+	/**
+	 * v0.18.3 (tester: floor circles ignored cows, moose and husks until they'd been hit once; user: "hit everything except pets,
+	 * villagers and squadmates"): who an area spell (Glyph Storm, Order Blast's cone, the Avatar's slam) hits. Every creature
+	 * {@link #targetable} allows -- wild animals, neutral and modded mobs, other players with PvP on -- except a squadmate, a
+	 * villager or wandering trader, a golem, and any tamed pet (the caster's own and squadmates' pets and summons are already out
+	 * through {@link HeroTargets#canHarm}). A golem or someone else's pet that is coming for the caster or a squadmate
+	 * ({@link HeroTargets#isHostile}) is fair game again. Aimed single-target spells use {@link #targetable} alone.
+	 */
+	public static boolean areaTarget(ServerPlayer owner, LivingEntity e, boolean nabu) {
+		if (!targetable(owner, e, nabu) || Squads.sparesFromHarm(owner, e)) {
+			return false;
+		}
+		if (HeroTargets.isHostile(owner, e)) {
+			return true;
+		}
+		if (e instanceof AbstractVillager || e instanceof AbstractGolem || (e instanceof OwnableEntity o && o.getOwnerUUID() != null)) {
+			return false;
+		}
+		return true; // wild animals, neutral mobs, Chaos
 	}
 
 	static double horizontal(Vec3 a, Vec3 b) {
@@ -661,7 +680,7 @@ public final class DoctorFateSpells {
 		final Vec3 c = at;
 		AABB box = new AABB(c, c).inflate(DoctorFateConfig.AVATAR_SLAM_RADIUS, 5, DoctorFateConfig.AVATAR_SLAM_RADIUS);
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-				e -> e.position().distanceTo(c) <= DoctorFateConfig.AVATAR_SLAM_RADIUS + e.getBbWidth() && targetable(p, e, false))) {
+				e -> e.position().distanceTo(c) <= DoctorFateConfig.AVATAR_SLAM_RADIUS + e.getBbWidth() && areaTarget(p, e, false))) {
 			if (hit(p, e, DoctorFateConfig.AVATAR_SLAM_DAMAGE, false)) {
 				Vec3 push = e.position().subtract(c).multiply(1, 0, 1);
 				push = push.lengthSqr() < 1.0e-4 ? Vec3.ZERO : push.normalize().scale(1.2);
@@ -786,7 +805,7 @@ public final class DoctorFateSpells {
 		ServerLevel level = (ServerLevel) p.level();
 		Vec3 eye = p.getEyePosition();
 		AABB box = p.getBoundingBox().inflate(DoctorFateConfig.BLAST_RANGE);
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> targetable(p, e, nabu))) {
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> areaTarget(p, e, nabu))) {
 			Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
 			double dist = to.length();
 			if (dist > DoctorFateConfig.BLAST_RANGE + e.getBbWidth() || dist < 1.0e-3 || to.normalize().dot(dir) < 0.55) {

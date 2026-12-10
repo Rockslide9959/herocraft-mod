@@ -16,7 +16,7 @@ public final class SpeedForceAttachments {
 			builder -> builder.persistent(SpeedForceState.CODEC)
 					.copyOnDeath()
 					.initializer(SpeedForceState::new)
-					.syncWith(ByteBufCodecs.fromCodec(SpeedForceState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(SpeedForceState.CODEC), AttachmentSyncPredicate.all()));
 
 	/** v0.17.1: a trip through the Speed Force dimension while it lasts (persistent, server-only). */
 	public static final AttachmentType<com.projecthero.mod.speedforce.data.SpeedForceTrip> TRIP = AttachmentRegistry.create(
@@ -32,7 +32,7 @@ public final class SpeedForceAttachments {
 			builder -> builder.persistent(com.projecthero.mod.speedforce.data.SpeedForceMemories.CODEC)
 					.copyOnDeath()
 					.initializer(() -> com.projecthero.mod.speedforce.data.SpeedForceMemories.EMPTY)
-					.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.speedforce.data.SpeedForceMemories.CODEC), AttachmentSyncPredicate.targetOnly()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.speedforce.data.SpeedForceMemories.CODEC), AttachmentSyncPredicate.targetOnly()));
 
 	/**
 	 * v0.17.1 (user: "if the black flash kills the player they lose their powers for 20 minutes"): ticks left without the
@@ -57,7 +57,7 @@ public final class SpeedForceAttachments {
 			builder -> builder.persistent(com.projecthero.mod.speedforce.data.SpeedForceRace.CODEC)
 					.copyOnDeath()
 					.initializer(() -> com.projecthero.mod.speedforce.data.SpeedForceRace.EMPTY)
-					.syncWith(ByteBufCodecs.fromCodec(com.projecthero.mod.speedforce.data.SpeedForceRace.CODEC), AttachmentSyncPredicate.targetOnly()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.speedforce.data.SpeedForceRace.CODEC), AttachmentSyncPredicate.targetOnly()));
 
 	/** v0.17.1: the best race run's track, for its ghost. Persistent, kept on death, server-only. */
 	public static final AttachmentType<com.projecthero.mod.speedforce.data.SpeedForceRace.Ghost> RACE_GHOST = AttachmentRegistry.create(

@@ -34,6 +34,8 @@ public class TuskNailEntity extends ThrowableProjectile {
 	public static final int DECOY = 6;
 	/** Ten-Nail Storm: out of the ring round him. */
 	public static final int STORM = 7;
+	/** v0.18.3: Act 4's Golden Rectangle (a tap of Shift+Z): ends the Spin Charge its own user left. */
+	public static final int RECTANGLE = 8;
 
 	/** Act | style &lt;&lt; 4 | finger &lt;&lt; 8. */
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TuskNailEntity.class, EntityDataSerializers.INT);

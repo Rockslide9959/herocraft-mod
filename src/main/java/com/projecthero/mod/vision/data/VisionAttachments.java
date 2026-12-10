@@ -18,7 +18,7 @@ public final class VisionAttachments {
 			builder -> builder.persistent(VisionState.CODEC)
 					.copyOnDeath()
 					.initializer(VisionState::new)
-					.syncWith(ByteBufCodecs.fromCodec(VisionState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(VisionState.CODEC), AttachmentSyncPredicate.all()));
 
 	private VisionAttachments() {
 	}

@@ -15,7 +15,7 @@ public final class AdamWarlockAttachments {
 			builder -> builder.persistent(AdamWarlockState.CODEC)
 					.copyOnDeath()
 					.initializer(AdamWarlockState::new)
-					.syncWith(ByteBufCodecs.fromCodec(AdamWarlockState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(AdamWarlockState.CODEC), AttachmentSyncPredicate.all()));
 
 	private AdamWarlockAttachments() {
 	}

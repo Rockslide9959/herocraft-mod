@@ -1,0 +1,40 @@
+package com.projecthero.mod.client.mixin;
+
+import com.projecthero.mod.client.LookFilmHarness;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** TEMP-HARNESS (not shipped): a free camera, fixed or following the player. */
+@Mixin(Camera.class)
+public abstract class LookFilmMixin {
+	@Shadow
+	protected abstract void setPosition(Vec3 pos);
+
+	@Shadow
+	protected abstract void setRotation(float yRot, float xRot);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$lookFilm(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partialTick, CallbackInfo ci) {
+		Vec3 at = LookFilmHarness.camAt, to = LookFilmHarness.camTo;
+		Vec3 follow = LookFilmHarness.follow;
+		if (follow != null && entity != null) {
+			Vec3 b = entity.getPosition(partialTick);
+			at = b.add(follow);
+			to = b.add(0, LookFilmHarness.followLookY, 0);
+		}
+		if (at != null && to != null && detached) {
+			Vec3 d = to.subtract(at);
+			setRotation((float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+			setPosition(at);
+		}
+	}
+}

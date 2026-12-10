@@ -96,3 +96,27 @@ registration lines -- **only edit your own files**:
 Four worktree builds, merged into master: A (Swampfire, Echo Echo, Humungousaur), B (Jetray, Big Chill, Chromastone), C (Brainstorm,
 Spidermonkey, Goop), D (Alien X). The watch's recalibrated look, dial icons, recipes, lang merge, guide and the recalibration tests are
 done on master.
+
+## v0.18.3: OS aliens through Master Control
+
+User: "let players with recalibrated omnitrix transform into os aliens by adding the os aliens to the recalibrated omnitrix please, but
+only when master control is unlocked with recal, thats the only way recal has access to the prototype omnitrix's aliens".
+
+* `Aliens.osOnRecal(p)` = recalibrated + Master Control on. Then `Aliens.playable(p)` / `roster(p)` list the Recal aliens first and
+  every prototype alien after them (each id once), and `Aliens.available(p, id)` accepts them (`Aliens.osBorrowed(p, id)`). Same kits,
+  bodies, moves and transformation as on the prototype: nothing is duplicated.
+* **All** OS aliens, hidden / unlockable ones included (Master Control = full access); never one held back by `OmnitrixFeature` /
+  `ReleaseGate` (`Aliens.heldBack`).
+* The only route. Server checks: `Omnitrix.select` (the dial payload), `masterSwitch` / `switchNow` (the wheel and the badge hit) and
+  `transform` (a forced `selected`) all refuse an OS alien on the Recal without Master Control.
+* Master Control turned off (the code again, or `/projecthero power tune`) while he is an OS alien: `Omnitrix.tick` turns him back
+  (`Reason.SHIFT_V`, the Recal's free at-will turn-back, no recharge) with a message (`message.projecthero.omnitrix.os_lost`), and moves
+  `selected` off an OS alien (also drops a pending wheel switch). Taking the watch off / unrecalibrating already needs him human.
+* The H wheel: with OS aliens it has two pages, **Recal** (holograms) and **OS** (the prototype's dial icons), flipped with the scroll
+  wheel, Tab or the arrow keys; tabs with counts over the ring. It opens on the page of the alien he is. The scrolled watch dial runs
+  Recal aliens, then OS ones; an OS alien on the Recal face shows its prototype dial icon instead of a hologram (the face says which
+  watch it is from).
+* `OmnitrixAuto` still prefers the Recal alien of each rule over the borrowed OS one.
+* I menu status: "Master Control: N prototype (OS) aliens on the dial too". Guidebook: `projecthero.guide.omnitrix.recal.os` on the
+  Omnitrix page's Recal section, `projecthero.guide.omnitrix.master.recal` on the hidden Master Control page.
+* Tests: `OmnitrixRecalOsGameTests`.

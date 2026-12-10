@@ -54,7 +54,9 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 	public static final String TUSK_LEAP = "tusk_leap";
 	public static final String NAIL_GLIDE = "nail_glide";
 	public static final String WORMHOLE_TRAVEL = "wormhole_travel";
-	public static final String TUSK_GOLDEN_SPIN = "tusk_golden_spin";
+	/** v0.18.3: Act 4's ultimate (it replaced Golden Spin), and the Golden Rectangle nail a tap of the same key fires. */
+	public static final String TUSK_INFINITE_ROTATION = "tusk_infinite_rotation";
+	public static final String GOLDEN_RECTANGLE = "tusk_golden_rectangle";
 	// Act 4
 	public static final String NAIL_STORM = "nail_storm";
 	public static final String INFINITE_PUNCH = "infinite_punch";
@@ -126,7 +128,8 @@ public record StandMove(String id, int slot, boolean shift, int cooldown, float 
 		}
 		if (a >= 4) {
 			m.add(new StandMove(WORMHOLE_BARRAGE, 4, false, TuskAct4.HOLES_COOLDOWN, TuskAct4.HOLES_COST, false));
-			m.add(new StandMove(TUSK_GOLDEN_SPIN, 4, true, TuskMoves.SPIN_COOLDOWN, TuskMoves.SPIN_COST, false));
+			m.add(new StandMove(TUSK_INFINITE_ROTATION, 4, true, TuskFinale.COOLDOWN, TuskFinale.COST, true));
+			m.add(new StandMove(GOLDEN_RECTANGLE, 4, true, TuskFinale.RECT_COOLDOWN, TuskFinale.RECT_COST, false));
 		} else if (a >= 2) {
 			m.add(new StandMove(WORMHOLE_NAILS, 4, false, TuskMoves.RETURN_COOLDOWN[a], TuskMoves.RETURN_COST, false, WORMHOLE_NAILS + n));
 		}

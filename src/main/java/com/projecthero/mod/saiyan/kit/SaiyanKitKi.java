@@ -345,7 +345,7 @@ final class SaiyanKitKi {
 		return switch (r.id) {
 			case SaiyanKitSignature.TEN_X -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE) * SaiyanKitSignature.TEN_X_WIDTH;
 			case SaiyanKitSignature.FINAL_FLASH -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c) * SaiyanKitSignature.FINAL_FLASH_WIDTH;
-			default -> beamWidth(f, c);
+			default -> beamWidth(f, c) * (1.0 + SaiyanKitConfig.BEAM_OVER_WIDTH * r.over);
 		};
 	}
 
@@ -375,7 +375,12 @@ final class SaiyanKitKi {
 			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_DMG;
 			default -> SaiyanKitConfig.BEAM;
 		};
-		return damage(p, range) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge);
+		return damage(p, range) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge) * overMult(r.over);
+	}
+
+	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} (0..1) of the way from full charge to 10 s: 1 rising to 3. */
+	public static float overMult(float over) {
+		return 1f + (SaiyanKitConfig.BEAM_OVER_MULT - 1f) * Math.max(0f, Math.min(1f, over));
 	}
 
 	/** The beam's total damage on one creature at charge {@code c} (0..1). */
@@ -393,7 +398,15 @@ final class SaiyanKitKi {
 	}
 
 	static void beamStart(ServerPlayer p, String id) {
+		beamStart(p, id, 0);
+	}
+
+	/** {@code held}: ticks the key was already down (hold G), counted toward the charge. */
+	static void beamStart(ServerPlayer p, String id, int held) {
 		Run r = begin(p, id, true);
+		r.heldBefore = Math.max(0, held);
+		r.stage = Math.min(held, fullCharge(id));
+		r.charge = r.stage / (float) fullCharge(id);
 		SaiyanForm f = Saiyan.form(p);
 		if (SaiyanKitSignature.TEN_X.equals(id)) {
 			r.stage = fullCharge(id);
@@ -401,7 +414,7 @@ final class SaiyanKitKi {
 			r.held = false; // no charge: it fires on the next tick
 			return;
 		}
-		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), Vec3.ZERO, fullCharge(id), colour(r, f), 0);
+		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), Vec3.ZERO, fullCharge(id) - r.stage, colour(r, f), 0);
 		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, SaiyanKitSignature.FINAL_FLASH.equals(id) ? 0.85f : 1.0f);
 	}
 
@@ -415,9 +428,24 @@ final class SaiyanKitKi {
 				r.stage++;
 				r.charge = r.stage / (float) full;
 			}
-			slow(p, 0.45, 1.0);
+			boolean kame = BEAM.equals(r.id);
+			// v0.18.3: the Kamehameha walks slowly on the ground and hovers in the air; held past full its damage climbs to 3x at 10 s
+			int last = full + SaiyanKitConfig.BEAM_MAX_HOLD;
+			if (kame) {
+				long down = age + r.heldBefore; // ticks since the key went down
+				last = SaiyanKitConfig.BEAM_MAX_TOTAL - r.heldBefore;
+				r.over = Math.max(0f, Math.min(1f, (down - full) / (float) (SaiyanKitConfig.BEAM_MAX_TOTAL - full)));
+				walkSlow(p);
+				if (!p.onGround() && !p.isInWater()) {
+					Vec3 v = p.getDeltaMovement();
+					p.setDeltaMovement(v.x * 0.6, Math.max(-0.02, v.y * 0.5), v.z * 0.6);
+					p.hurtMarked = true;
+				}
+			} else {
+				slow(p, 0.45, 1.0);
+			}
 			boolean instant = SaiyanKitSignature.TEN_X.equals(r.id);
-			if (instant || !r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= full + SaiyanKitConfig.BEAM_MAX_HOLD) {
+			if (instant || !r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= last) {
 				r.fired = now;
 				anim(p, ANIM_KAME_FIRE);
 				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), Vec3.ZERO, r.charge,
@@ -507,6 +535,96 @@ final class SaiyanKitKi {
 		anim(p, ANIM_NONE);
 		cooldown(p, r.id);
 		end(p, r);
+	}
+
+	// ---------------------------------------------------------------- the Kamehameha's charging walk (v0.18.3)
+
+	private static final net.minecraft.resources.ResourceLocation WALK_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_kame_walk");
+
+	/** Walking at {@link SaiyanKitConfig#BEAM_CHARGE_WALK} of the usual speed (an attribute, so the client's own movement obeys it). */
+	private static void walkSlow(ServerPlayer p) {
+		net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		if (a != null && !a.hasModifier(WALK_ID)) {
+			a.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(WALK_ID, SaiyanKitConfig.BEAM_CHARGE_WALK - 1.0,
+					net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		}
+	}
+
+	/** Back to the usual speed (every move's end). */
+	static void walkFree(ServerPlayer p) {
+		net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		if (a != null && a.hasModifier(WALK_ID)) {
+			a.removeModifier(WALK_ID);
+		}
+	}
+
+	// ---------------------------------------------------------------- Shift+G: Ki Explosion (v0.18.3)
+
+	/**
+	 * One blast at once over a box {@link SaiyanKitConfig#EXPLOSION_WIDTH} wide and {@link SaiyanKitConfig#EXPLOSION_LENGTH} long in front of
+	 * the Saiyan (along the look's yaw), {@link SaiyanKitConfig#EXPLOSION_HEIGHT} tall round the eyes. Everyone in it the Saiyan may hurt
+	 * (squadmates are spared by the friendly-fire rule) takes the same hit and is thrown back. No block is touched.
+	 */
+	static void explosion(ServerPlayer p) {
+		cooldown(p, EXPLOSION);
+		begin(p, EXPLOSION, true);
+		anim(p, ANIM_EXPLOSION);
+		SaiyanForm form = Saiyan.form(p);
+		Vec3 fwd = explosionForward(p);
+		Vec3 from = p.position();
+		float d = damage(p, SaiyanKitConfig.EXPLOSION);
+		for (LivingEntity e : inExplosion(p)) {
+			Vec3 away = from.subtract(fwd.scale(2.0)); // thrown away from the Saiyan, mostly along the blast
+			if (strike(p, e, away, d, SaiyanKitConfig.EXPLOSION_KNOCKBACK, SaiyanKitConfig.EXPLOSION_LIFT, false)) {
+				impact(p, e, 1.2f);
+			}
+		}
+		Vec3 eye = p.getEyePosition();
+		fx(p, SaiyanKitFxPayload.KI_EXPLOSION, p.getId(), eye, fwd, (float) SaiyanKitConfig.EXPLOSION_LENGTH, kiColor(form),
+				(int) Math.round(SaiyanKitConfig.EXPLOSION_WIDTH * 10));
+		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.9f, 1.25f);
+		soundAt(level(p), eye.add(fwd.scale(SaiyanKitConfig.EXPLOSION_LENGTH * 0.5)), SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 0.9f);
+	}
+
+	static void tickExplosion(ServerPlayer p, Run r, long age) {
+		if (age >= SaiyanKitConfig.EXPLOSION_BUSY) {
+			anim(p, ANIM_NONE);
+			end(p, r);
+		}
+	}
+
+	/** Flat, along the look's yaw. */
+	static Vec3 explosionForward(Player p) {
+		float yaw = (float) Math.toRadians(p.getYRot());
+		return new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+	}
+
+	/** Who stands in the Ki Explosion's box right now. Public for the tests. */
+	public static List<LivingEntity> inExplosion(ServerPlayer p) {
+		Vec3 fwd = explosionForward(p);
+		Vec3 from = p.position();
+		double half = SaiyanKitConfig.EXPLOSION_WIDTH / 2, len = SaiyanKitConfig.EXPLOSION_LENGTH, eye = p.getEyeY();
+		Vec3 far = from.add(fwd.scale(len));
+		AABB area = new AABB(from, far).inflate(half + 1.0, SaiyanKitConfig.EXPLOSION_HEIGHT, half + 1.0);
+		List<LivingEntity> out = new ArrayList<>();
+		for (LivingEntity e : HeroTargets.harmable(p.level(), p, area)) {
+			if (e == p || !e.isAlive()) {
+				continue;
+			}
+			if (inBox(from, fwd, eye, e.getBoundingBox())) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	/** Whether a body {@code b} is in the Ki Explosion's box from feet {@code from}, flat {@code fwd}, eyes at {@code eyeY}. Public for the tests. */
+	public static boolean inBox(Vec3 from, Vec3 fwd, double eyeY, AABB b) {
+		Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
+		Vec3 d = new Vec3((b.minX + b.maxX) / 2 - from.x, 0, (b.minZ + b.maxZ) / 2 - from.z);
+		double r = (b.maxX - b.minX) / 2, along = d.dot(fwd), across = Math.abs(d.dot(side));
+		double half = SaiyanKitConfig.EXPLOSION_WIDTH / 2, len = SaiyanKitConfig.EXPLOSION_LENGTH, h = SaiyanKitConfig.EXPLOSION_HEIGHT / 2;
+		return along >= -r && along <= len + r && across <= half + r && b.maxY >= eyeY - h && b.minY <= eyeY + h;
 	}
 
 	// ---------------------------------------------------------------- C: Kiai Burst

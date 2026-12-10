@@ -40,9 +40,11 @@ public final class SaiyanKitHandFx {
 		if (!charging && !firing || BeamClashClient.hides(p)) {
 			return;
 		}
-		Vec3 mid = palms(hands, p, partial);
-		if (charging) {
-			mid = mid.scale(0.85); // drawn just in front of the cupped hands (along the view ray), glowing over the fingers
+		// round 3: between the arms SaiyanKameFpArms draws (both from the same points); vanilla's hands with an item in the main hand
+		Vec3 mid = SaiyanKameFpArms.active(p) ? SaiyanKameFpArms.palms(p, partial) : palms(hands, p, partial);
+		Vector3f mv = hands.last().pose().transformPosition(new Vector3f((float) mid.x, (float) mid.y, (float) mid.z));
+		if (SaiyanKameFpArms.active(p)) {
+			mid = new Vec3(mv.x, mv.y, mv.z); // the arms are drawn in the hands' pose (bob and sway); so is the ball
 		}
 		int rgb = SaiyanKitClient.beamRgb(p);
 		float t = p.tickCount + partial;
@@ -54,12 +56,12 @@ public final class SaiyanKitHandFx {
 			float c = SaiyanKitClient.beamCharge(p, partial), age = SaiyanKitClient.beamAge(p, partial);
 			float born = smooth01((age - 2f) / 5f); // it sparks into being as the hands lock
 			float flick = 0.9f + 0.1f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
-			float rad = (0.024f + 0.06f * c) * flick * born;
+			float rad = (0.035f + 0.065f * c) * (1f + 0.4f * SaiyanKitClient.beamOver(p, partial)) * flick * born;
 			// the glow over the fingers, then the ball itself, the rays, then the crackle
 			SaiyanKitDraw.glow(view, cam, mid, rad * 3.8f + 0.03f, rgb, (0.3f + 0.55f * c) * born);
 			SaiyanKitDraw.glow(view, cam, mid, rad * 1.8f, 0xFFFFFF, 0.3f * c * born);
 			SaiyanKitDraw.orb(view, cam, mid, rad, rgb, born);
-			SaiyanKitClient.kameRays(view, cam, mid, rad, 0.12f + 0.16f * c, 0.008f, rgb, c * born, t);
+			SaiyanKitClient.kameRays(view, cam, mid, rad, 0.2f + 0.26f * c, 0.012f, rgb, c * born, t);
 			crackle(view, cam, mid, rad, rgb, c * born, t);
 		} else {
 			float fa = SaiyanKitClient.beamFireAge(p, partial);

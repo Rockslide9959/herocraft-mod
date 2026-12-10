@@ -15,7 +15,7 @@ public final class ArthurAttachments {
 			builder -> builder.persistent(ArthurState.CODEC)
 					.copyOnDeath()
 					.initializer(ArthurState::new)
-					.syncWith(ByteBufCodecs.fromCodec(ArthurState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(ArthurState.CODEC), AttachmentSyncPredicate.all()));
 
 	private ArthurAttachments() {
 	}

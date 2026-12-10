@@ -350,16 +350,26 @@ public final class Symbiote {
 	}
 
 	private static void beginSuitUp(ServerPlayer player) {
-		ItemStack[] displaced = SymbioteSuit.equipAndCapture(player);
-
+		// v0.18.3 (Discord: "it voided my mending prot 4 unbreaking 3 boots"): remember the armour FIRST, swap it out SECOND. The save
+		// used to come after the swap, and when it threw (the sync codec could not write an enchanted stack) the armour was already
+		// gone and the next tick's enforce() deleted the orphaned suit. Now a failed save leaves the player exactly as they were.
+		ItemStack[] displaced = SymbioteSuit.peekDisplaced(player);
 		SymbioteState c = state(player).copy();
 		c.active = true;
 		c.transformDir = SymbioteState.DIR_UP;
 		c.transformStartTick = player.level().getGameTime();
 		c.transformDurationTicks = TRANSFORM_TICKS;
 		c.toggleReadyAt = c.transformStartTick + TOGGLE_COOLDOWN_TICKS;
-		c.stowedArmor = ItemContainerContents.fromItems(java.util.List.of(displaced));
-		save(player, c);
+		c.stowedArmor = SymbioteSuit.mergeStowed(c.stowedArmor, displaced);
+		try {
+			save(player, c);
+		} catch (RuntimeException e) {
+			com.projecthero.mod.ProjectHeroMod.LOGGER.error("Symbiote suit-up refused for {}: could not save the stowed armour", player.getGameProfile().getName(), e);
+			player.displayClientMessage(Component.translatable("message.projecthero.symbiote.cannot_stow")
+					.withStyle(ChatFormatting.RED), true);
+			return;
+		}
+		SymbioteSuit.equipAndCapture(player); // returns the same stacks peekDisplaced already stowed
 
 		SymbioteModifiers.onActivate(player);
 		fx(player, true);
@@ -408,17 +418,19 @@ public final class Symbiote {
 	/** The one place that strips the suit, hands back stowed armour, clears buffs, and settles idle. */
 	private static void restoreArmorAndFinish(ServerPlayer player) {
 		SymbioteState s = state(player);
-		var stowed = net.minecraft.core.NonNullList.<ItemStack>withSize(SymbioteSuit.SLOTS.length, ItemStack.EMPTY);
-		s.stowedArmor.copyInto(stowed);
+		// every stowed stack, slots 0-3 in SLOTS order plus any extras merged in after them
+		ItemStack[] stowed = s.stowedArmor.stream().toArray(ItemStack[]::new);
 
-		SymbioteSuit.strip(player);
-		SymbioteSuit.restoreCaptured(player, stowed.toArray(new ItemStack[0]));
-
-		SymbioteState c = state(player).copy();
+		// v0.18.3: clear the record first, then hand the armour back -- a save that throws leaves the armour stowed (and the suit on),
+		// never handed back twice or lost
+		SymbioteState c = s.copy();
 		c.active = false;
 		c.transformDir = SymbioteState.DIR_IDLE;
 		c.stowedArmor = ItemContainerContents.EMPTY;
 		save(player, c);
+
+		SymbioteSuit.strip(player);
+		SymbioteSuit.restoreCaptured(player, stowed);
 
 		// v0.9.13: web capacity is a bond perk now, not a suit-on perk (SpiderWebReserve.maxFor keys off
 		// hasSymbiote), so retracting the suit no longer lowers the cap -- nothing to clamp here.
@@ -484,7 +496,7 @@ public final class Symbiote {
 			// animation) if the worn pieces no longer match the current host type.
 			if (SymbioteSuit.wearing(player) && !SymbioteSuit.wearingCorrectVariant(player)) {
 				SymbioteSuit.strip(player);
-				SymbioteSuit.equipAndCapture(player);
+				stowExtra(player, SymbioteSuit.equipAndCapture(player));
 			}
 			SymbioteSuit.reequipMissing(player);
 			SymbioteSuit.deleteLoose(player);
@@ -547,6 +559,26 @@ public final class Symbiote {
 		if (wearing || SymbioteSuit.deleteLoose(player)) {
 			SymbioteSuit.stripEverywhere(player);
 		}
+		// v0.18.3 backstop: armour stowed under a suit that is no longer on (any path that dropped "active" without the retract) goes
+		// back to its owner instead of sitting in the record forever
+		SymbioteState s = player.getAttachedOrElse(ModAttachments.SYMBIOTE_STATE, null);
+		if (s != null && !s.active && s.stowedArmor.nonEmptyStream().findAny().isPresent()) {
+			restoreArmorAndFinish(player);
+		}
+	}
+
+	/** v0.18.3: anything a re-equip displaced while suited joins the stowed armour (it used to be thrown away). */
+	private static void stowExtra(ServerPlayer player, ItemStack[] displaced) {
+		boolean any = false;
+		for (ItemStack st : displaced) {
+			any |= st != null && !st.isEmpty();
+		}
+		if (!any) {
+			return;
+		}
+		SymbioteState c = state(player).copy();
+		c.stowedArmor = SymbioteSuit.mergeStowed(c.stowedArmor, displaced);
+		save(player, c);
 	}
 
 	/**
@@ -562,7 +594,8 @@ public final class Symbiote {
 		SymbioteVitalsManager.clearTransient(player);
 		SymbioteDialogue.clearFor(player);
 		SymbioteState s = player.getAttachedOrElse(ModAttachments.SYMBIOTE_STATE, null);
-		if (s != null && (s.active || SymbioteTransform.isAnimating(s) || SymbioteSuit.wearing(player))) {
+		if (s != null && (s.active || SymbioteTransform.isAnimating(s) || SymbioteSuit.wearing(player)
+				|| s.stowedArmor.nonEmptyStream().findAny().isPresent())) { // v0.18.3: stowed armour is handed back, never wiped below
 			hardDeactivate(player);
 			return;
 		}
