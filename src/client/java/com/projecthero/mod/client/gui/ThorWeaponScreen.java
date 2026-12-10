@@ -271,6 +271,8 @@ public final class ThorWeaponScreen extends Screen {
 				int x = cardLeft(suit.ordinal());
 				boolean on = suit == wornSuit;
 				g.fill(x - 1, y - 1, x + CARD_W + 1, y + cardH + 1, on ? GOLD : hover == suit.ordinal() ? GOLD_DIM : 0xFF2A3048);
+				// opaque first, so the gold outline does not show through the translucent tint
+				g.fill(x, y, x + CARD_W, y + cardH, 0xFF10141F);
 				g.fill(x, y, x + CARD_W, y + cardH, on ? ROW_ON : hover == suit.ordinal() ? 0x50303A58 : ROW_OFF);
 			}
 			return;

@@ -231,6 +231,9 @@ public final class ThorSuitFilmHarness implements ClientModInitializer {
 		still("menu_suit_picked");
 		mc.submit(() -> mc.setScreen(null)).join();
 		mc.submit(() -> mc.options.hideGui = true).join();
+		if (Files.readString(Path.of("thorsuitfilm.flag")).trim().equals("menu")) {
+			return; // menu only
+		}
 
 		// ---- stills: every suit, wide and slim, four views
 		for (boolean sl : new boolean[] { false, true }) {
