@@ -18,6 +18,8 @@ import com.projecthero.mod.doctorfate.network.FateActionPayload;
 import com.projecthero.mod.doctorfate.worldgen.HelmetPedestalBlock;
 import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.hero.PowerGrants;
+import com.projecthero.mod.squad.Squad;
+import com.projecthero.mod.squad.SquadManager;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -795,6 +797,46 @@ public class DoctorFateGameTests implements FabricGameTest {
 			helper.assertTrue(a.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) || !a.isAlive(), "slowed by the blades");
 			helper.succeed();
 		});
+	}
+
+	/**
+	 * v0.18.3 (tester: floor circles ignored cows, moose and husks until hit once; user: "hit everything except pets, villagers and
+	 * squadmates"): a Glyph Storm hurts a cow and a neutral mob nobody has hit yet, and never the caster's tamed wolf, a villager
+	 * or a squadmate standing in the same circle.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void areaSpellsHitAnimalsSparePetsVillagersSquadmates(GameTestHelper helper) {
+		ServerPlayer p = fate(helper, true);
+		net.minecraft.world.entity.animal.Cow cow = sturdy(helper, EntityType.COW, 3.5, 3.5);
+		net.minecraft.world.entity.animal.PolarBear bear = sturdy(helper, EntityType.POLAR_BEAR, 5.5, 3.5);
+		net.minecraft.world.entity.animal.Wolf wolf = sturdy(helper, EntityType.WOLF, 3.5, 5.5);
+		wolf.tame(p);
+		Villager villager = sturdy(helper, EntityType.VILLAGER, 5.5, 5.5);
+		ServerPlayer mate = mock(helper, 4.5, 6.5);
+		SquadManager squads = SquadManager.get(helper.getLevel().getServer());
+		Squad squad = squads.create("fate" + p.getUUID().toString().substring(0, 6), p.getUUID());
+		squads.addMember(squad, mate.getUUID());
+		float mateHp = mate.getHealth();
+		helper.assertTrue(DoctorFateSpells.areaTarget(p, cow, false) && DoctorFateSpells.areaTarget(p, bear, false), "animals and neutral mobs are picked");
+		helper.assertTrue(!DoctorFateSpells.areaTarget(p, wolf, false) && !DoctorFateSpells.areaTarget(p, villager, false)
+				&& !DoctorFateSpells.areaTarget(p, mate, false), "pet, villager and squadmate are not");
+		helper.assertTrue(DoctorFateSpells.castGlyphStormForTest(p, helper.absoluteVec(new Vec3(4.5, 2.0, 4.5))), "the storm");
+		helper.runAfterDelay(DoctorFateConfig.GLYPH_TICKS + 5, () -> {
+			helper.assertTrue(cow.getHealth() < 100f, "the cow is hurt without being hit first");
+			helper.assertTrue(bear.getHealth() < 100f, "the polar bear is hurt without being hit first");
+			helper.assertTrue(wolf.isAlive() && wolf.getHealth() >= 100f, "the caster's wolf is spared, " + wolf.getHealth());
+			helper.assertTrue(villager.isAlive() && villager.getHealth() >= 100f, "the villager is spared, " + villager.getHealth());
+			helper.assertTrue(mate.getHealth() >= mateHp, "the squadmate is spared");
+			squads.disband(squad);
+			helper.succeed();
+		});
+	}
+
+	private static <T extends net.minecraft.world.entity.Mob> T sturdy(GameTestHelper helper, EntityType<T> type, double x, double z) {
+		T m = helper.spawnWithNoFreeWill(type, new Vec3(x, 2.0, z));
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
+		m.setHealth(100f);
+		return m;
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
