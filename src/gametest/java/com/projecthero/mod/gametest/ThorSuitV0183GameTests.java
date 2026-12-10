@@ -86,8 +86,6 @@ public class ThorSuitV0183GameTests implements FabricGameTest {
 			helper.assertTrue(ThorSuit.byOrdinal(suit.ordinal()) == suit, suit + " round-trips through its ordinal");
 		}
 		helper.assertTrue(ThorSuit.byOrdinal(99) == ThorSuit.CLASSIC, "an unknown saved value falls back to Classic");
-		helper.assertTrue(ThorSuit.INFINITY_WAR.glowingEyes() && !ThorSuit.CLASSIC.glowingEyes() && !ThorSuit.THOR_2012.glowingEyes(),
-				"only Infinity War has the glowing eyes");
 		helper.succeed();
 	}
 }

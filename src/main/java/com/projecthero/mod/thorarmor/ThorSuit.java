@@ -12,7 +12,8 @@ import net.minecraft.world.entity.player.Player;
  * v0.18.3 (user: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2"): the look of the
  * H-summoned Thor's Armour. Purely cosmetic -- the same three items, stats and abilities whichever is picked; only the texture the
  * shared GeckoLib armour renderer draws ({@link ThorArmorItem#armorSetId()}, resolved per wearer), the 3D cape's cloth
- * ({@code client/thor/ThorCapeLayer}) and, for Infinity War, the glowing eyes ({@code client/thor/ThorSuitEyesLayer}) change.
+ * ({@code client/thor/ThorCapeLayer}) change. (Infinity War's glowing eyes were taken out again in v0.18.3, user: "for the infinity war
+ * suit dont make the eyes glow please, remove that" -- every suit shows the wearer's own face and eyes.)
  *
  * <p>Saved per player in {@link ModAttachments#THOR_SUIT} (persistent, kept through death) and synced to every player, so everyone
  * sees each Thor's choice. Picked on Thor's N screen (the Suit section beside the weapon toggles), which sends a
@@ -27,18 +28,16 @@ import net.minecraft.world.entity.player.Player;
  */
 public enum ThorSuit {
 	/** The v0.17.7 suit (the "Thor | Avengers" skin): unchanged. */
-	CLASSIC("thor", "textures/entity/thor_cape.png", false),
-	INFINITY_WAR("thor_infinity_war", "textures/entity/thor_infinity_war_cape.png", true),
-	THOR_2012("thor_2012", "textures/entity/thor_2012_cape.png", false);
+	CLASSIC("thor", "textures/entity/thor_cape.png"),
+	INFINITY_WAR("thor_infinity_war", "textures/entity/thor_infinity_war_cape.png"),
+	THOR_2012("thor_2012", "textures/entity/thor_2012_cape.png");
 
 	private final String setId;
 	private final String capeTexture;
-	private final boolean glowingEyes;
 
-	ThorSuit(String setId, String capeTexture, boolean glowingEyes) {
+	ThorSuit(String setId, String capeTexture) {
 		this.setId = setId;
 		this.capeTexture = capeTexture;
-		this.glowingEyes = glowingEyes;
 	}
 
 	/** The armour-set id the suit is registered under ({@code SuperheroArmorVisuals}); its texture is {@code textures/armor/<id>.png}. */
@@ -49,11 +48,6 @@ public enum ThorSuit {
 	/** The 3D cape's texture (FlowingCapeLayer layout), in the reds of the cape painted on the original skin. */
 	public String capeTexture() {
 		return capeTexture;
-	}
-
-	/** Whether the suit gives the wearer Thor's glowing (charged) eyes. */
-	public boolean glowingEyes() {
-		return glowingEyes;
 	}
 
 	/** Lower-case id used in translation keys: {@code screen.projecthero.thor_weapons.suit.<id>}. */

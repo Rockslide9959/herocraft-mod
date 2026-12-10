@@ -10,7 +10,7 @@ const nl = '\n';
 const SET = {
 	'screen.projecthero.thor_weapons.title': "Thor's Weapons & Suit",
 	'projecthero.thor.ability.weapon_select': 'Weapons & Suit',
-	'projecthero.guide.thor.ability.weapon_select': "Opens Thor's screen, with two tabs. Weapons: Mjolnir and Stormbreaker, each with an Active / Inactive switch. Only Active weapons answer R: switch one off and R never calls it, even when it is the closer or the only one bound to you -- the other is then called on its own. Switch both off and R calls nothing (it tells you so). Both start Active. Suit: pick the look of Thor's Armour -- Classic, Infinity War (black armour, a maroon cape and glowing lightning eyes) or Thor (2012) (the navy tunic with silver discs and a red cape). Every suit has the same protection and powers; the cape is a real cloth cape that swings and streams in flight. Your choices are kept through relogging and death, and everyone sees the suit you picked.",
+	'projecthero.guide.thor.ability.weapon_select': "Opens Thor's screen, with two tabs. Weapons: Mjolnir and Stormbreaker, each with an Active / Inactive switch. Only Active weapons answer R: switch one off and R never calls it, even when it is the closer or the only one bound to you -- the other is then called on its own. Switch both off and R calls nothing (it tells you so). Both start Active. Suit: pick the look of Thor's Armour -- Classic, Infinity War (black battle armour and a deep maroon cape) or Thor (2012) (the navy tunic with silver discs and a red cape). Every suit has the same protection and powers; the cape is a real cloth cape that swings and streams in flight. Your choices are kept through relogging and death, and everyone sees the suit you picked.",
 };
 const ADD_AFTER = [
 	['screen.projecthero.thor_weapons.footer', {
@@ -21,7 +21,7 @@ const ADD_AFTER = [
 		'screen.projecthero.thor_weapons.suit.classic': 'Classic',
 		'screen.projecthero.thor_weapons.suit.classic.desc': 'The winged helmet, the dark tunic with its blue discs, and a crimson cape.',
 		'screen.projecthero.thor_weapons.suit.infinity_war': 'Infinity War',
-		'screen.projecthero.thor_weapons.suit.infinity_war.desc': 'Black battle armour and a deep maroon cape. Your eyes glow with lightning, even in the dark.',
+		'screen.projecthero.thor_weapons.suit.infinity_war.desc': 'Black battle armour and a deep maroon cape, as worn against Thanos.',
 		'screen.projecthero.thor_weapons.suit.thor_2012': 'Thor (2012)',
 		'screen.projecthero.thor_weapons.suit.thor_2012.desc': 'The navy tunic with silver discs, bare arms with bracers, and a red cape.',
 	}],

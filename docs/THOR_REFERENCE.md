@@ -11,7 +11,7 @@ Z God of Thunder's Wrath (hold 5 s), V Hammer Volley, Shift+V Thunderclap, C Cha
 selector (v0.15.3), double-tap Jump flight.
 Storm Call (`ThorPowers.stormCall`) is still in the code but not on any key since v0.6.22. There is no Thor Parry.
 
-## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`, `thor/ThorSuitEyesLayer`
+## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`
 
 User: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2" -- the PlanetMinecraft skins
 "Thor (Infinity War, Charged)" (https://www.planetminecraft.com/skin/thor-infinity-war-glowing-eyes/) and "Thor (2012)"
@@ -25,8 +25,8 @@ User: "for the N menu in thor have him able to pick from 3 suits, the current su
   (everyone draws the suit and cape). No static state. Written only by `ThorSuit.handleRequest` (same gate as the weapon toggles,
   `ThorWeaponSelection.ownsSelector`), reached by `ThorSuitPayload` (C2S).
 - **N screen:** two tabs, Weapons (the v0.15.3 rows, unchanged) and Suit -- three clickable cards with a flat front + back preview of
-  the local player wearing that suit (own skin under it, slim arms squeezed like the renderer, the cape cloth on the back view, the
-  Infinity War eyes), the worn one outlined gold and marked "Wearing". Hover tooltips are wrapped to 170 px. The panel keeps one
+  the local player wearing that suit (own skin under it, slim arms squeezed like the renderer, the cape cloth on the back view), the worn
+  one outlined gold and marked "Wearing". Hover tooltips are wrapped to 170 px. The panel keeps one
   height for both tabs; the last tab is remembered for the session (a static boolean, UI only).
 - **Inventory / armour slots:** the item icons stay the same for every suit (a choice of look, not new items); the player preview in
   the inventory shows the chosen suit because it renders the wearer.
@@ -39,9 +39,9 @@ User: "for the N menu in thor have him able to pick from 3 suits, the current su
 - **Capes:** the existing `ThorCapeLayer` (shared `FlowingCapeLayer` physics, no clipping work needed), texture from
   `ThorSuit.capeTexture()`: Classic crimson, Infinity War deep maroon (its cape's own reds), 2012 brick red. `ThorSuitReveal` builds the
   suit-up frames per cape texture.
-- **Glowing eyes:** the Infinity War skin's light-blue eye texels moved into `textures/entity/thor_infinity_war_eyes.png`, drawn by
-  `ThorSuitEyesLayer` over the wearer's own head in `RenderType.eyes` (full bright, like spider eyes), from the helmet's part of the
-  suit clock. Hidden when invisible / Light Manipulation cloak.
+- **No glowing eyes** (user, after the first build: "for the infinity war suit dont make the eyes glow please, remove that"): the
+  skin's light-blue lightning eyes are cleared with the rest of its head, and the emissive eye layer and texture were deleted. Every
+  suit shows the wearer's own face and eyes.
 - Tests: `ThorSuitV0183GameTests` (batch `thor_suit_v0183`).
 
 ## v0.17.7: Cosmic revamp -- four weapon states

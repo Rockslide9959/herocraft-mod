@@ -36,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>v0.18.3 (user: "for the N menu in thor have him able to pick from 3 suits"): two tabs, Weapons (the rows above, unchanged) and
  * Suit -- three cards, Classic / Infinity War / Thor (2012), each a flat front and back preview of <em>you</em> in that suit (your own
- * skin under it, the 3D cape's cloth on the back, Infinity War's glowing eyes). Clicking a card sends a {@link ThorSuitPayload}; the
+ * skin under it, the 3D cape's cloth on the back). Clicking a card sends a {@link ThorSuitPayload}; the
  * synced {@link ModAttachments#THOR_SUIT} is what the cards show as worn. Cosmetic only.
  */
 public final class ThorWeaponScreen extends Screen {
@@ -412,7 +412,7 @@ public final class ThorWeaponScreen extends Screen {
 
 	/**
 	 * One flat view of the local player wearing {@code suit}: their own skin (slim or wide arms), the suit over it (its 4-texel arms
-	 * squeezed onto slim arms, as the armour renderer does), the cape over the back view, the glowing eyes on the front.
+	 * squeezed onto slim arms, as the armour renderer does), the cape over the back view.
 	 */
 	private void drawFigure(GuiGraphics g, ThorSuit suit, int x, int y, boolean back) {
 		Player p = player();
@@ -454,8 +454,6 @@ public final class ThorWeaponScreen extends Screen {
 		if (back) {
 			// the 3D cape's outside (u 0..31 of the 64x48 cloth) hanging from the shoulders to the calves, a texel wider each side
 			g.blit(ProjectHeroMod.id(suit.capeTexture()), bodyX - PX, y + 8 * PX, 10 * PX, 21 * PX, 0f, 0f, 32, 48, 64, 48);
-		} else if (suit.glowingEyes()) {
-			blitFace(g, ProjectHeroMod.id("textures/entity/thor_infinity_war_eyes.png"), HEAD, face, bodyX, y, 8, 8);
 		}
 		RenderSystem.disableBlend();
 	}

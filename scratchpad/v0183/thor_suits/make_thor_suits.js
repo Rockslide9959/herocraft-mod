@@ -15,9 +15,8 @@
 // painted cape is taken off -- the 3D cloth cape (client ThorCapeLayer) replaces it, dyed in the skin's own cape reds.
 //
 //  Infinity War: the cape is all on the second layer (the jacket back, the trouser backs, the top/bottom faces at the collar and the
-//    hem) -> cleared, so the black armour of the first layer shows. Head cleared (no helmet in this skin). The skin's glowing eyes
-//    (light-blue texels at face row 12) become a separate 64x64 emissive texture drawn over the wearer's own eyes
-//    (client ThorSuitEyesLayer), so the Infinity War suit gives you Thor's charged eyes.
+//    hem) -> cleared, so the black armour of the first layer shows. Head cleared (no helmet in this skin), its glowing eyes
+//    included: user, "for the infinity war suit dont make the eyes glow please, remove that" -- the wearer's own face and eyes show.
 //  Thor (2012): the cape shows only as red strips -- over the shoulders, down both edges of the chest, at the top of the back and down
 //    the outer side of each leg (the cape hanging behind, seen from the side). Second-layer strips are cleared; first-layer strips are
 //    repainted with the tunic texel beside them. The red trim on the bracers (the arms) is the bracers' own and stays. Thor's long
@@ -27,7 +26,6 @@
 // Writes (assets/projecthero/):
 //   textures/armor/thor_infinity_war.png, textures/armor/thor_2012.png    the suits (player-skin UV layout, geo/thor.geo.json)
 //   textures/entity/thor_infinity_war_cape.png, textures/entity/thor_2012_cape.png   the 3D capes (FlowingCapeLayer 64x48 layout)
-//   textures/entity/thor_infinity_war_eyes.png                           the emissive eyes (player-skin UV layout, head only)
 const path = require('path');
 const PNG = require('../../pnglib.js');
 
@@ -63,7 +61,6 @@ function where(x, y) {
 const isRed = (r, g, b) => r >= 40 && r > g * 1.5 && r > b * 1.5;
 /** Flesh and blond/brown hair: warm, clearly red > green > blue, not grey and not the cape's reds. */
 const isWarm = (r, g, b) => r >= 90 && r > g && g > b && r - b >= 35 && !isRed(r, g, b);
-const isEye = (r, g, b) => b > 200 && b >= r && g > 180;
 
 function load(file) {
 	const img = PNG.read(path.join(__dirname, file));
@@ -95,8 +92,7 @@ function fillFromNeighbour(px, src, flagged, x, y, rect, prefer) {
 {
 	const { W, px } = load('thor_infinity_war_original.png');
 	const src = Buffer.from(px);
-	const eyes = Buffer.alloc(64 * 64 * 4);
-	const counts = { head: 0, eyes: 0, cape: 0, skin: 0, stray: 0 };
+	const counts = { head: 0, cape: 0, skin: 0, stray: 0 };
 	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 		const i = (y * W + x) * 4;
 		if (!src[i + 3]) continue;
@@ -105,17 +101,6 @@ function fillFromNeighbour(px, src, flagged, x, y, rect, prefer) {
 		const clear = () => { px[i] = px[i + 1] = px[i + 2] = px[i + 3] = 0; };
 		if (!at) { clear(); counts.stray++; continue; } // a few marker texels outside every box
 		if (at.part === 'head') {
-			// the eyes go to the emissive texture, on the first layer's face (the second layer's two bright centres fold into it)
-			if (isEye(r, g, b)) {
-				const fx = at.layer === 2 ? x - 32 : x;
-				const k = (y * 64 + fx) * 4;
-				const bright = at.layer === 2 || eyes[k + 3] > 0;
-				eyes[k] = bright ? 225 : Math.min(255, r + 20);
-				eyes[k + 1] = bright ? 246 : Math.min(255, g + 12);
-				eyes[k + 2] = 255;
-				eyes[k + 3] = 255;
-				counts.eyes++;
-			}
 			clear(); counts.head++;
 			continue;
 		}
@@ -123,7 +108,6 @@ function fillFromNeighbour(px, src, flagged, x, y, rect, prefer) {
 		if (isWarm(r, g, b)) { clear(); counts.skin++; continue; } // the hands
 	}
 	PNG.write(path.join(ASSETS, 'armor/thor_infinity_war.png'), 64, 64, px);
-	PNG.write(path.join(ASSETS, 'entity/thor_infinity_war_eyes.png'), 64, 64, eyes);
 	console.log('infinity war:', JSON.stringify(counts));
 }
 
