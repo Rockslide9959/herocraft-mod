@@ -1338,6 +1338,16 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskSpin.NONE)
 					.syncWith(com.projecthero.mod.stand.data.TuskSpin.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.3 Tusk Act 4's Infinite Rotation scene, on its caster ({@link com.projecthero.mod.stand.data.TuskFinaleLook}). Synced to everyone; not saved. */
+	public static final AttachmentType<com.projecthero.mod.stand.data.TuskFinaleLook> TUSK_FINALE = AttachmentRegistry.create(ProjectHeroMod.id("tusk_finale"),
+			builder -> builder.initializer(() -> com.projecthero.mod.stand.data.TuskFinaleLook.NONE)
+					.syncWith(com.projecthero.mod.stand.data.TuskFinaleLook.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** v0.18.3 the Spin Charge Infinite Rotation leaves ({@link com.projecthero.mod.stand.data.SpinCharge}). Saved, synced to everyone, gone on death. */
+	public static final AttachmentType<com.projecthero.mod.stand.data.SpinCharge> SPIN_CHARGE = AttachmentRegistry.create(ProjectHeroMod.id("spin_charge"),
+			builder -> builder.persistent(com.projecthero.mod.stand.data.SpinCharge.CODEC)
+					.syncWith(com.projecthero.mod.stand.data.SpinCharge.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	private ModAttachments() {
 	}
 

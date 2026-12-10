@@ -164,6 +164,8 @@
 		"TuskBodyBoxMixin",
 		"TuskBodyMeleeMixin",
 		"TuskSaddleMixin",
+		"TuskSpinChargeMixin",
+		"TuskFinaleFlightKickMixin",
 		"UndeadCrawlPoseMixin",
 		"UndeadFlightKickMixin",
 		"UndeadShoulderSwordMixin",

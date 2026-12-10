@@ -19,7 +19,7 @@ import net.minecraft.world.entity.Entity;
 public abstract class StandTimeStopServerLevelMixin {
 	@Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
 	private void projecthero$timeStop(Entity entity, CallbackInfo ci) {
-		if (TimeStop.active() && TimeStop.frozen(entity)) {
+		if (TimeStop.active() && TimeStop.frozen(entity) || com.projecthero.mod.stand.TuskFinale.holdsTick(entity)) { // (v0.18.3: and held in Infinite Rotation)
 			ci.cancel();
 		}
 	}

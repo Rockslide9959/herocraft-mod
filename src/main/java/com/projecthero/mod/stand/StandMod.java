@@ -66,6 +66,7 @@ public final class StandMod {
 			StarPlatinum.tickThrown(server);
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(StandMod::allowDamage);
+		TuskFinale.initialize(); // v0.18.3 Infinite Rotation: its status effect, the victim kept alive, the caster unhurt
 
 		// empty-hand Stand punches; nothing for a player frozen in stopped time
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -85,7 +86,7 @@ public final class StandMod {
 		// inside the stop the caster can't open chests or use blocks either: it is for fighting and moving
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> !level.isClientSide() && (TimeStop.actionsLocked(player) || TimeStop.isCaster(player))
 				? InteractionResult.FAIL : InteractionResult.PASS);
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide()
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide() || TuskFinale.digging()
 				|| !(TimeStop.actionsLocked(player) || TimeStop.isCaster(player)));
 
 		ServerPlayerEvents.JOIN.register(Stands::onPlayerJoin);

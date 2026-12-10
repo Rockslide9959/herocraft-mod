@@ -297,6 +297,8 @@
 		"AllMightSpinMixin",
 		"ErasureSpinMixin",
 		"TuskWhirlMixin",
+		"TuskFinaleCameraMixin",
+		"TuskFinaleInputMixin",
 		"DiamondheadSpinMixin",
 		"ZeroGravityBodyTurnMixin",
 		"ZeroGravityNauseaSwayMixin",

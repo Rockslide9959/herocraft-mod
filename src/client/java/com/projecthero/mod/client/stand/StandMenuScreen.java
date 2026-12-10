@@ -181,7 +181,7 @@ public final class StandMenuScreen extends Screen {
 			case 6 -> "C";
 			default -> "N";
 		};
-		return m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
+		return m.shift() ? (m.held() ? "Shift+hold " : "Shift+") + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
 	}
 
 	private void addLines(List<FormattedCharSequence> lines, List<Integer> colours, Component text, int wrap, int colour) {

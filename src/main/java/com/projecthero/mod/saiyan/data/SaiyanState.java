@@ -22,6 +22,8 @@ public final class SaiyanState {
 	private static final String OLD_UI = "ui_unlocked";
 	public static final String UI = "ui";
 	public static final String HAIR_OFF = "hair_off";
+	/** v0.18.3: the N menu -- the tail coiled round the waist like a belt (looks only; it still counts as a tail). */
+	public static final String TAIL_WRAP = "tail_wrap";
 
 	public boolean hasPower;
 	public float ki;

@@ -45,6 +45,8 @@ public final class BeamClashClient {
 	private static final int BAR_W = 182;
 	private static final int BAR_H = 7;
 	private static final int TEXT_W = 220;
+	/** Below this drift (balance a tick) the point counts as holding still. */
+	private static final float DRIFT_STILL = 0.0015f;
 
 	private static final class View {
 		BeamClashPayload now;
@@ -63,6 +65,11 @@ public final class BeamClashClient {
 	private static boolean noGravityBefore;
 	/** The clash id this player already forfeited, so one Escape sends one forfeit. */
 	private static int forfeited = -1;
+	/** v0.18.3: when your recent clicks landed (client game time), for the click rate and the flash on the bar. */
+	private static final java.util.ArrayDeque<Long> CLICKS = new java.util.ArrayDeque<>();
+	private static long lastClick = Long.MIN_VALUE;
+	/** The point's movement toward the enemy, smoothed over a few ticks (balance a tick, + = you are gaining). */
+	private static float drift;
 
 	private BeamClashClient() {
 	}
@@ -93,6 +100,10 @@ public final class BeamClashClient {
 		View v = CLASHES.computeIfAbsent(p.id(), k -> new View());
 		v.before = v.now;
 		v.now = p;
+		if (v.before != null && mc.player != null && (p.a() == mc.player.getId() || p.b() == mc.player.getId())) {
+			float step = p.balance() - v.before.balance();
+			drift = drift * 0.9f + (p.a() == mc.player.getId() ? step : -step) * 0.1f;
+		}
 		v.seen = mc.level.getGameTime();
 		if (mc.level.random.nextBoolean()) {
 			Vec3 c = p.point();
@@ -154,8 +165,17 @@ public final class BeamClashClient {
 		if (mine() == null) {
 			return false;
 		}
-		ClientPlayNetworking.send(new BeamClashMashPayload());
+		push();
 		return true;
+	}
+
+	private static void push() {
+		ClientPlayNetworking.send(new BeamClashMashPayload());
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null) {
+			lastClick = mc.level.getGameTime();
+			CLICKS.addLast(lastClick);
+		}
 	}
 
 	public static boolean inClash() {
@@ -198,6 +218,22 @@ public final class BeamClashClient {
 		if (now) {
 			mc.player.setDeltaMovement(Vec3.ZERO);
 			mc.player.setSprinting(false);
+			// v0.18.3: every queued left click is a push, counted here before vanilla's key handling can drop it (it throws attack
+			// clicks away while an item is in use, and startAttack bails out during its miss cooldown)
+			if (mc.screen == null) {
+				while (mc.options.keyAttack.consumeClick()) {
+					push();
+				}
+			}
+		} else {
+			CLICKS.clear();
+			drift = 0f;
+		}
+		if (mc.level != null) {
+			long t = mc.level.getGameTime();
+			while (!CLICKS.isEmpty() && t - CLICKS.peekFirst() >= 20) {
+				CLICKS.pollFirst();
+			}
 		}
 		lockedBefore = now;
 	}
@@ -352,7 +388,16 @@ public final class BeamClashClient {
 		int split = x + Math.round(BAR_W * Mth.clamp(mine, 0f, 1f));
 		VanillaBars.segments(g, x, y + 1, BAR_W, com.projecthero.mod.hero.visual.MutationMeters.Style.METER, new float[] { mine, 1f }, new int[] { yours, theirs });
 		g.fill(cx, y + BAR_H - 2, cx + 1, y + BAR_H, 0x80FFFFFF);
-		g.fill(split - 1, y - 1, split + 1, y + BAR_H + 1, 0xFFFFFFFF);
+		// v0.18.3: the marker flares in your colour for a moment on each click, and arrows beside it show which way it is going
+		boolean flash = mc.level.getGameTime() - lastClick <= 2;
+		int grow = flash ? 2 : 1;
+		g.fill(split - grow, y - grow, split + grow, y + BAR_H + grow, flash ? 0xFF000000 | brighten(yours) : 0xFFFFFFFF);
+		int arrows = Math.abs(drift) < DRIFT_STILL ? 0 : Math.abs(drift) < 0.006f ? 1 : Math.abs(drift) < 0.012f ? 2 : 3;
+		if (arrows > 0) {
+			String chevrons = (drift > 0 ? ">" : "<").repeat(arrows);
+			int ax = drift > 0 ? split + 5 : split - 5 - mc.font.width(chevrons);
+			g.drawString(mc.font, chevrons, ax, y, 0xFF000000 | brighten(drift > 0 ? yours : theirs));
+		}
 		// what to press, wrapped to a fixed width
 		float pulse = 0.5f + 0.5f * Mth.sin((mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false)) * 1.2f);
 		int shade = 180 + Math.round(75 * pulse);
@@ -361,6 +406,20 @@ public final class BeamClashClient {
 		for (FormattedCharSequence line : mc.font.split(mash, TEXT_W)) {
 			g.drawCenteredString(mc.font, line, cx, ty, 0xFF000000 | (shade << 16) | (shade << 8) | shade);
 			ty += 10;
+		}
+		// v0.18.3: your click rate and which way it is going, and the comeback once the point is close to you (the server makes your
+		// clicks stronger there)
+		String how = drift > DRIFT_STILL ? "gaining" : drift < -DRIFT_STILL ? "losing" : "holding";
+		int rateColour = drift > DRIFT_STILL ? 0xFF7CFF7C : drift < -DRIFT_STILL ? 0xFFFF8A7C : 0xFFDDDDDD;
+		for (FormattedCharSequence line : mc.font.split(Component.translatable("hud.projecthero.beam_clash." + how, CLICKS.size()), TEXT_W)) {
+			g.drawCenteredString(mc.font, line, cx, ty, rateColour);
+			ty += 10;
+		}
+		if ((1f - mine) * 2f - 1f > com.projecthero.mod.beamclash.BeamClash.COMEBACK_FROM) {
+			for (FormattedCharSequence line : mc.font.split(Component.translatable("hud.projecthero.beam_clash.comeback"), TEXT_W)) {
+				g.drawCenteredString(mc.font, line, cx, ty, 0xFF000000 | (shade << 16) | (Math.round(shade * 0.75f) << 8) | 0x30);
+				ty += 10;
+			}
 		}
 		for (FormattedCharSequence line : mc.font.split(Component.translatable("hud.projecthero.beam_clash.forfeit"), TEXT_W)) {
 			g.drawCenteredString(mc.font, line, cx, ty, 0xFF9A9A9A);

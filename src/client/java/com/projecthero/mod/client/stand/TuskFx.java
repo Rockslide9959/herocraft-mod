@@ -604,7 +604,9 @@ public final class TuskFx {
 			evolving(vc, m, p, l, partial, time, cam);
 			TuskWormhole.render(vc, m, p, l, partial, time, cam);
 		}
+		TuskFinaleClient.render(ctx, m, partial, cam); // v0.18.3 Infinite Rotation and the Spin Charge (everyone sees them)
 		pose.popPose();
+		TuskFinaleClient.text(ctx, partial, cam);
 	}
 
 	private static void hand(VertexConsumer vc, Matrix4f m, Player p, TuskLook l, float partial, float time, Vec3 eye) {
@@ -636,7 +638,7 @@ public final class TuskFx {
 			}
 			return;
 		}
-		boolean first = TuskHand.firstPerson(p), heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN;
+		boolean first = TuskHand.firstPerson(p), heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN || l.shot() == TuskLook.SHOT_CHARGE;
 		Vec3 dir = p.getViewVector(partial);
 		for (int i = 0; i < Math.max(1, l.shots()); i++) {
 			Vec3 tip = TuskHand.tip(p, i, partial);
@@ -644,21 +646,32 @@ public final class TuskFx {
 				continue;
 			}
 			float a = age - TuskHand.firesAt(l, i);
+			boolean charging = l.shot() == TuskLook.SHOT_CHARGE;
+			// v0.18.3 Infinite Rotation: held, the charge keeps building (it fills over the whole hold, then throbs)
+			float x = charging ? Mth.clamp(age / com.projecthero.mod.stand.TuskFinale.MAX_CHARGE, 0f, 1f) : Mth.clamp(1f + a / 8f, 0f, 1f);
 			if (a >= 0f && a < 8f) {
 				muzzle(vc, m, tip, dir, eye, a / 8f, l.act(), heavy, i, first ? 0.36f : 1f);
 			} else if (a < 0f && !first) {
-				spinningNail(vc, m, tip, dir, eye, 0.055f + (heavy ? 0.05f * (1f + a / 8f) : 0f), time, l.act(), 1f);
+				spinningNail(vc, m, tip, dir, eye, 0.055f + (heavy ? 0.05f * x + (charging ? 0.06f * x : 0f) : 0f), time, l.act(), 1f);
 			}
 			if (heavy && a < 0f) {
 				// the charge: rings of spin closing on the finger, and the rectangle drawing itself
-				float x = Mth.clamp(1f + a / 8f, 0f, 1f);
-				for (int k = 0; k < 3; k++) {
-					float y = (x * 1.6f + k / 3f) % 1f;
-					ring(vc, m, tip.add(dir.scale(0.12 * y)), dir, (first ? 0.16f : 0.3f) * (1f - y) + 0.03f, 0.03f, l.act() >= 2 ? GOLD : CYAN, y * 0.9f);
+				int rings = charging ? 5 : 3;
+				float pace = charging ? age * 0.11f : x * 1.6f;
+				for (int k = 0; k < rings; k++) {
+					float y = (pace + k / (float) rings) % 1f;
+					float big = charging ? 1f + 1.4f * x : 1f;
+					ring(vc, m, tip.add(dir.scale(0.12 * y)), dir, ((first ? 0.16f : 0.3f) * (1f - y) + 0.03f) * big, 0.03f * big, l.act() >= 2 ? GOLD : CYAN, y * 0.9f);
 				}
 				if (l.act() >= 2) {
 					Vec3[] f = plane(dir);
-					goldenSpiral(vc, m, tip.add(dir.scale(0.15)), f[0], f[1], eye, (first ? 0.16f : 0.3f) + (l.shot() == TuskLook.SHOT_SPIN ? 0.14f : 0f), x, 0.95f);
+					float size = (first ? 0.16f : 0.3f) + (l.shot() == TuskLook.SHOT_SPIN ? 0.14f : 0f) + (charging ? 0.35f * x : 0f);
+					goldenSpiral(vc, m, tip.add(dir.scale(0.15)), f[0], f[1], eye, size, charging ? Math.min(1f, x * 1.3f) : x, 0.95f);
+				}
+				if (charging) {
+					float pulse = 0.75f + 0.25f * Mth.sin(time * 1.3f);
+					glint(vc, m, tip, eye, (first ? 0.12f : 0.25f) * (0.5f + x) * pulse, time * 0.4f, GOLD, 0.9f);
+					swirl(vc, m, tip, dir, eye, 4, (first ? 0.2f : 0.45f) * (0.4f + x), -time * 1.6f, GOLD, 0.6f + 0.4f * x);
 				}
 			}
 		}

@@ -253,6 +253,15 @@ fishing-minigame **hold to rise**:
 **Fair-play rules:** Possession never attacks squadmates. On a server you can't be possessed while inside spawn protection.
 Dominion is saved per player.
 
+**Area-spell targeting (v0.18.3).** A tester found Glyph Storm's floor circle ignored cows, moose and husks until they'd been
+hit once (it only took `HeroTargets.isHostile`, Chaos, or the caster's last-hurt mob). User: "hit everything except pets, villagers
+and squadmates". `DoctorFateSpells.areaTarget` now picks for Glyph Storm, Order Blast's cone and the Avatar's slam: everything
+`targetable` allows (so `HeroTargets.canHarm`: no armour stands, own/squadmates' pets and summons, PvP rules) minus squadmates
+(`Squads.sparesFromHarm`), villagers / wandering traders, golems and any tamed pet. A golem or someone else's pet that is coming for
+the caster or a squadmate (`isHostile`) is hit again. Aimed spells (Ankh Bolt, Chains, Banishment, Gate Drop) still hit what you
+aim at; Nabu's own picks (Override choice, possession target) still go after threats only. Gametest
+`areaSpellsHitAnimalsSparePetsVillagersSquadmates`.
+
 **Possible boss later:** Klarion the Witch Boy, a Lord of Chaos raid. Helmet wearers get a bonus against him and Nabu stays
 quiet during the fight.
 
