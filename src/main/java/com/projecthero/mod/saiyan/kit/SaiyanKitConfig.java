@@ -111,6 +111,8 @@ public final class SaiyanKitConfig {
 	public static final int TRANSMIT_COOLDOWN = 600;
 	/** This far from where the channel began is moving. */
 	public static final double TRANSMIT_STILL = 0.6;
+	/** v0.18.3: less than this in one tick is being jostled by mobs around them, not moving (walking is 0.2+, a jump 0.4). */
+	public static final double TRANSMIT_JOSTLE = 0.1;
 
 	// ---------------------------------------------------------------- Shift+X: Afterimage
 	public static final int AFTERIMAGE_COOLDOWN = 120;

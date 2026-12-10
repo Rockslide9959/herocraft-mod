@@ -224,6 +224,25 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void jostledByMobsKeepsTheChannelButAStepBreaksIt(GameTestHelper helper) {
+		// v0.18.3: surrounded, mobs shove a little each tick (a whole block over the channel); that isn't moving. A real step is.
+		ServerPlayer p = saiyan(helper);
+		p.setOnGround(true);
+		GlobalPos at = place(helper, p, new BlockPos(4, 2, 6));
+		helper.assertTrue(KiTransmission.pick(p, KiTransmission.id(at), false), "the channel starts");
+		for (int i = 1; i <= 20; i++) {
+			p.setPos(p.getX() + 0.05, p.getY(), p.getZ());
+			KiTransmission.tick(p, i);
+		}
+		helper.assertTrue(SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "a block of shoving, 0.05 a tick, keeps it going");
+		p.setPos(p.getX() + 0.7, p.getY(), p.getZ());
+		KiTransmission.tick(p, 21);
+		helper.assertTrue(!SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "a step of 0.7 breaks it");
+		KiBeacons.get(p.server).remove(at);
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void onlyPrivateRealmsAreClosed(GameTestHelper helper) {
 		// v0.18.3 (user: "dont limit it"): only the rooms that throw strangers out to spawn can't be arrived in
 		helper.assertTrue(KiTransmission.privateRealm(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");
