@@ -192,7 +192,7 @@ public final class HeroPackGuide {
 			{ "Shift+Z SSJ2", "lightning_strike" }, { "Shift+Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z God", "god_pulse" },
 			{ "Shift+Z Blue", "final_flash" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Shift+Z UI Sign", "auto_counter" },
 			{ "Shift+Z Mastered UI", "auto_counter_mastered" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
-			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {

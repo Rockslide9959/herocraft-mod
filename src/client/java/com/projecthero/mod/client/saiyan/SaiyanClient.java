@@ -17,7 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * The Saiyan's client side: the HUD, H (tap: the next form; hold: the form wheel; Shift: back to Base), N (the hair), the double-tap-jump
+ * The Saiyan's client side: the HUD, H (tap: the next form; hold: the form wheel; Shift: back to Base), N (the Saiyan Look menu), the double-tap-jump
  * flight request and its boost. V and the moves go through the ability slots. The aura and tail are drawn elsewhere ({@code client.saiyan.aura},
  * {@code SaiyanTailRenderer}).
  */
@@ -42,6 +42,7 @@ public final class SaiyanClient {
 		KiTransmissionScreen.initialize();
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SaiyanLoopSounds.reset();
+			SaiyanLookScreen.reset();
 			hTicks = -1;
 		});
 	}
@@ -86,13 +87,21 @@ public final class SaiyanClient {
 	}
 
 
-	/** N shows or hides the hair. */
+	/** N opens the Saiyan Look menu (v0.18.3; v0.18.2's N toggled the hair at once). */
 	public static boolean ownsN(LocalPlayer player) {
 		return player != null && Saiyan.hasPower(player);
 	}
 
 	public static void pressN() {
-		send(SaiyanActionPayload.Action.TOGGLE_HAIR, 0);
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.screen == null) {
+			mc.setScreen(new SaiyanLookScreen());
+		}
+	}
+
+	/** v0.18.3: the Saiyan Look menu's choices (the server saves and syncs them). */
+	static void sendLook(boolean hairOff, boolean tailWrapped) {
+		send(SaiyanActionPayload.Action.SET_LOOK, (hairOff ? 1 : 0) | (tailWrapped ? 2 : 0));
 	}
 
 	/** Double-tap jump in the air as a Saiyan: take off / drop out of flight (the server re-checks). */

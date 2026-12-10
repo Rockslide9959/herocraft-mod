@@ -283,4 +283,31 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		helper.assertTrue(Saiyan.hairOff(p), "death keeps it");
 		helper.succeed();
 	}
+
+	/** v0.18.3: the Saiyan Look menu (N) -- hair and tail wrap are saved together, survive death, and a wrapped tail is still a tail. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void lookMenuIsRememberedAndSynced(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(!Saiyan.hairOff(p) && !Saiyan.tailWrapped(p), "hair on and tail loose at first");
+		Saiyan.setLook(p, false, true);
+		helper.assertTrue(!Saiyan.hairOff(p) && Saiyan.tailWrapped(p), "only the tail wrapped");
+		helper.assertTrue(Saiyan.hasTail(p), "a wrapped tail is still a tail");
+		Saiyan.setLook(p, true, true);
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(Saiyan.hairOff(p) && Saiyan.tailWrapped(p), "death keeps both");
+		// the menu's packet: both choices in one arg, through the real codec
+		var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+		com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.encode(buf,
+				new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.SET_LOOK, 2));
+		var back = com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.decode(buf);
+		helper.assertTrue(back.action() == com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.SET_LOOK && back.arg() == 2, "the packet survives the codec");
+		// the saved state round-trips through the attachment codec (what is saved and what every client gets)
+		var json = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, Saiyan.state(p)).getOrThrow();
+		var loaded = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+		helper.assertTrue(loaded.has(com.projecthero.mod.saiyan.data.SaiyanState.HAIR_OFF) && loaded.has(com.projecthero.mod.saiyan.data.SaiyanState.TAIL_WRAP),
+				"both saved");
+		Saiyan.setLook(p, false, false);
+		helper.assertTrue(!Saiyan.hairOff(p) && !Saiyan.tailWrapped(p), "and back");
+		helper.succeed();
+	}
 }

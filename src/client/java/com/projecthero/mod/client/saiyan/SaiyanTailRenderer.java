@@ -42,6 +42,11 @@ import net.minecraft.world.phys.Vec3;
  * alone, v0.18.2); a transformed tail glows (light 13+). Drawn from {@code SaiyanLayer} (never in first person), in the model's space,
  * for the wide and slim models alike (their bodies are the same). The per-player state is client-only vectors and floats keyed by
  * UUID (no world or entity is held), pruned each tick and dropped on disconnect.
+ *
+ * <p>v0.18.3 (user: "if u want the saiyan tail to wrap around your waist"): the Saiyan Look menu (N) can wrap it -- the same round,
+ * furry, form-coloured tube coiled once round the waist like a belt, on the torso bone ({@link #wrapPoints}). Wrapping and unwrapping
+ * blend over about 0.4 s; the spring chain keeps ticking underneath, so it comes loose from wherever it would be. A Great Ape always
+ * has it loose.
  */
 public final class SaiyanTailRenderer {
 	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/saiyan/white.png");
@@ -61,6 +66,9 @@ public final class SaiyanTailRenderer {
 		/** The eased colour (r, g, b) and the age it was last eased at. */
 		final float[] col = new float[4];
 		boolean colInit;
+		/** v0.18.3: 0 = loose .. 1 = wrapped round the waist, eased each tick (and last tick's, for the partial tick). */
+		float wrap, wrapO;
+		boolean wrapInit;
 	}
 
 	private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
@@ -109,6 +117,14 @@ public final class SaiyanTailRenderer {
 
 	private static void tick(AbstractClientPlayer p) {
 		State st = STATES.computeIfAbsent(p.getUUID(), id -> new State());
+		// v0.18.3: wrapping and unwrapping take about 0.4 s; one seen for the first time is drawn as chosen at once
+		float wrapTarget = wrapWanted(p) ? 1f : 0f;
+		if (!st.wrapInit) {
+			st.wrap = st.wrapO = wrapTarget;
+			st.wrapInit = true;
+		}
+		st.wrapO = st.wrap;
+		st.wrap = wrapTarget > st.wrap ? Math.min(wrapTarget, st.wrap + WRAP_STEP) : Math.max(wrapTarget, st.wrap - WRAP_STEP);
 		float yaw = p.yBodyRot;
 		Vec3 base = SpringTail.base(p, 1f);
 		Vec3 rm = SpringTail.rootModel(p, rootY(p), ROOT_Z);
@@ -205,10 +221,160 @@ public final class SaiyanTailRenderer {
 		}
 		float cr = e[0], cg = e[1], cb = e[2];
 		PoseStack.Pose last = pose.last();
+		// v0.18.3: wrapped round the waist (or on the way there): the belt path on the body bone, blended from the loose chain
+		float w = Mth.lerp(partial, st.wrapO, st.wrap);
+		w = w * w * (3f - 2f * w);
+		int sub = 4;
+		if (w > 0.001f) {
+			Vector3f[] belt = wrapPoints(player, bone);
+			if (w < 0.999f) {
+				Vector3f[] loose = resample(TubeMesh.curve(pts, 6), belt.length);
+				for (int i = 0; i < belt.length; i++) {
+					belt[i] = loose[i].lerp(belt[i], w);
+				}
+			}
+			pts = belt;
+			sub = 2;
+		}
+		final float wf = w;
 		// smooth and round; the fur is a soft mottle in the vertex colours (fixed per spot, so it never flickers), the tip tuft lighter.
 		// (A translucent fur shell was tried: against the sky it read as a grey outline, not fur.)
-		TubeMesh.draw(last, buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), pts, 4, 10, 0.6f / 16f, t -> radius(t) / 16f,
+		TubeMesh.draw(last, buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), pts, sub, 10, 0.6f / 16f,
+				t -> Mth.lerp(wf, radius(t), wrapRadius(t)) / 16f,
 				(t, side) -> argb(255, cr, cg, cb, 0.92f + 0.16f * tuft(t) + fur(t, side)), lit);
+	}
+
+	// ---------------------------------------------------------------- v0.18.3: wrapped round the waist
+
+	/** Wrapping or unwrapping fully takes 1 / this many ticks. */
+	private static final float WRAP_STEP = 0.125f;
+	/** The torso box (pixels): half its width and half its depth. */
+	private static final float HALF_X = 4f, HALF_Z = 2f;
+	/** The belt's height on the torso (pixels, down from the neck): the first turn, and how far lower the overlapping second pass runs. */
+	private static final float BELT_Y = 10.25f, BELT_Y_UNDER_BAG = 11.0f, BELT_DROP = 0.7f;
+	/** Clear of the torso (pixels): the skin's outer layer (outfits); worn leggings; a worn chestplate (the outer armour layer). */
+	private static final float GAP_SKIN = 0.35f, GAP_LEGS = 0.55f, GAP_CHEST = 1.05f;
+	/** Tube radius when wrapped (pixels): even like a belt, thinning a little to the tucked tip. */
+	private static final float RW_ROOT = 1.0f, RW_NECK = 0.74f, RW_TIP = 0.8f;
+	/** Points on the belt path, the root included, and how far (pixels) the second pass runs on past the root before the tip tucks. */
+	private static final int WRAP_POINTS = 30;
+	private static final float WRAP_EXTRA = 3.5f;
+
+	/** Drawn wrapped: the player's choice, but never as a Great Ape (a different body; the tail comes loose and rewraps after). */
+	private static boolean wrapWanted(Player p) {
+		return SaiyanLookScreen.tailWrapped(p) && !SaiyanFx.form(p).ape();
+	}
+
+	/** Even like a belt, a little thinner to the tucked tip, which fills out into its tuft. */
+	static float wrapRadius(float t) {
+		if (t < 0.85f) {
+			float k = t / 0.85f;
+			k = k * k * (3f - 2f * k);
+			return Mth.lerp(k, RW_ROOT, RW_NECK);
+		}
+		return Mth.lerp(Mth.sin((t - 0.85f) / 0.15f * Mth.HALF_PI), RW_NECK, RW_TIP);
+	}
+
+	/**
+	 * The wrapped tail in this render's model space (blocks): out of the lower back at the root, once round the torso on a path that keeps
+	 * exactly {@code d} clear of the torso box (straight along each face, a quarter circle round each edge, so it is snug and never
+	 * clips, the same for wide and slim skins: their torsos match), the second pass over the root a tube's width further out and a
+	 * little lower, then the tip tucked in under the first turn. Built on the body bone, so it leans, twists and drops with the torso
+	 * in every pose (crouch, flight, the Kamehameha). Clearance grows over worn leggings and a chestplate.
+	 */
+	static Vector3f[] wrapPoints(Player p, Matrix4f bone) {
+		float gap = GAP_SKIN;
+		if (!p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()) {
+			gap += GAP_CHEST;
+		} else if (!p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty()) {
+			gap += GAP_LEGS;
+		}
+		float d0 = RW_ROOT + gap;
+		float d1 = d0 + 1.75f * RW_NECK; // the second pass rides outside the first
+		float perimeter0 = rectPerimeter(d0);
+		float total = perimeter0 + WRAP_EXTRA;
+		Vector3f[] out = new Vector3f[WRAP_POINTS];
+		float rootY = rootY(p);
+		// under a worn backpack (its bottom edge at y 10) the belt sits a little lower, below the bag
+		float beltY = rootY > ROOT_Y ? BELT_Y_UNDER_BAG : BELT_Y;
+		out[0] = bone.transformPosition(new Vector3f(0f, rootY / 16f, (HALF_Z - 0.2f) / 16f));
+		float[] xz = new float[2];
+		for (int i = 1; i < WRAP_POINTS; i++) {
+			float s = total * (i - 1) / (WRAP_POINTS - 2);
+			float f = s / perimeter0;
+			// out to the side of the root, then round; from 70% of the way the path eases outward onto the second pass
+			float out2 = smooth((f - 0.7f) / 0.25f);
+			float d = Mth.lerp(out2, d0, d1);
+			float y = Mth.lerp(Math.min(1f, f), beltY, beltY + BELT_DROP);
+			if (i == 1) {
+				y = Mth.lerp(0.5f, rootY, beltY); // the first point leaves the root gently
+			}
+			// the tip: over the last 2.5 px it slips back in, under the first turn
+			float tip = smooth((s - (total - 2.5f)) / 2.5f);
+			d = Mth.lerp(tip, d, d0 - 0.45f);
+			y = Mth.lerp(tip, y, beltY - 0.15f);
+			rectPoint(f * rectPerimeter(d), d, xz); // by fraction of the way round, so the second pass lines up over the first
+			out[i] = bone.transformPosition(new Vector3f(xz[0] / 16f, y / 16f, xz[1] / 16f));
+		}
+		return out;
+	}
+
+	private static float smooth(float k) {
+		k = Mth.clamp(k, 0f, 1f);
+		return k * k * (3f - 2f * k);
+	}
+
+	private static float rectPerimeter(float d) {
+		return 4f * HALF_X + 4f * HALF_Z + Mth.TWO_PI * d;
+	}
+
+	/**
+	 * The point {@code s} pixels along the torso box's outline grown by {@code d}, starting at the middle of the back (+z) and going
+	 * round towards +x: {x, z}.
+	 */
+	private static void rectPoint(float s, float d, float[] xz) {
+		float q = Mth.HALF_PI * d; // a quarter circle round an edge
+		float[] len = { HALF_X, q, 2f * HALF_Z, q, 2f * HALF_X, q, 2f * HALF_Z, q, HALF_X };
+		float per = rectPerimeter(d);
+		s = (s % per + per) % per;
+		int seg = 0;
+		while (seg < len.length - 1 && s > len[seg]) {
+			s -= len[seg];
+			seg++;
+		}
+		float a;
+		switch (seg) {
+			case 0 -> { xz[0] = s; xz[1] = HALF_Z + d; }
+			case 1 -> { a = Mth.HALF_PI - s / d; xz[0] = HALF_X + d * Mth.cos(a); xz[1] = HALF_Z + d * Mth.sin(a); }
+			case 2 -> { xz[0] = HALF_X + d; xz[1] = HALF_Z - s; }
+			case 3 -> { a = -s / d; xz[0] = HALF_X + d * Mth.cos(a); xz[1] = -HALF_Z + d * Mth.sin(a); }
+			case 4 -> { xz[0] = HALF_X - s; xz[1] = -HALF_Z - d; }
+			case 5 -> { a = -Mth.HALF_PI - s / d; xz[0] = -HALF_X + d * Mth.cos(a); xz[1] = -HALF_Z + d * Mth.sin(a); }
+			case 6 -> { xz[0] = -HALF_X - d; xz[1] = -HALF_Z + s; }
+			case 7 -> { a = Mth.PI - s / d; xz[0] = -HALF_X + d * Mth.cos(a); xz[1] = HALF_Z + d * Mth.sin(a); }
+			default -> { xz[0] = -HALF_X + s; xz[1] = HALF_Z + d; }
+		}
+	}
+
+	/** {@code n} points spaced evenly along the polyline {@code line}. */
+	private static Vector3f[] resample(Vector3f[] line, int n) {
+		float[] acc = new float[line.length];
+		for (int i = 1; i < line.length; i++) {
+			acc[i] = acc[i - 1] + line[i].distance(line[i - 1]);
+		}
+		float total = acc[line.length - 1];
+		Vector3f[] out = new Vector3f[n];
+		int j = 1;
+		for (int i = 0; i < n; i++) {
+			float s = total * i / (n - 1);
+			while (j < line.length - 1 && acc[j] < s) {
+				j++;
+			}
+			float seg = acc[j] - acc[j - 1];
+			float k = seg <= 1e-6f ? 0f : (s - acc[j - 1]) / seg;
+			out[i] = new Vector3f(line[j - 1]).lerp(line[j], Mth.clamp(k, 0f, 1f));
+		}
+		return out;
 	}
 
 	/** 0 along the tail, rising to 1 over the tip. */
