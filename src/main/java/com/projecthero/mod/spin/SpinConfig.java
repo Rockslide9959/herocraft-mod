@@ -197,7 +197,7 @@ public final class SpinConfig {
 	 * Golden Rectangle, no bonus for a Perfect), let go to throw the ball. On a hit, the tiny figure explodes for this much damage through
 	 * armour, to that one target only, bosses included (no cap). Flat: no Perfect doubling.
 	 */
-	public static final float BREAKER_DAMAGE = 500f;
+	public static final float BREAKER_DAMAGE = 150f; // v0.18.3: the user lowered it from 500 to 150
 	/** It takes the whole bar, and only starts charging with a FULL bar. A miss still spends it (and starts the cooldown). */
 	public static final float BREAKER_COST = SPIN_MAX;
 	public static final int BREAKER_COOLDOWN = 3 * 60 * 20;

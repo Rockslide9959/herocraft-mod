@@ -705,12 +705,12 @@ public class SpinGameTests implements FabricGameTest {
 
 	/**
 	 * v0.18.3 rework: the ULTIMATE only starts with a FULL bar; let go and the golden ball is thrown (paid at once, 3 min cooldown). It hits,
-	 * the tiny Ball Breaker comes out, and BREAKER_STRIKE_DELAY ticks later the target takes a flat 500 through armour. No aging any more.
+	 * the tiny Ball Breaker comes out, and BREAKER_STRIKE_DELAY ticks later the target takes a flat 150 through armour. No aging any more.
 	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void ballBreakerHitDeals500(GameTestHelper helper) {
-		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 500f && SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX
-				&& SpinConfig.BREAKER_COOLDOWN == 3 * 60 * 20, "500 damage, the whole bar, 3 min");
+	public void ballBreakerHitDeals150(GameTestHelper helper) {
+		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 150f && SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX
+				&& SpinConfig.BREAKER_COOLDOWN == 3 * 60 * 20, "150 damage, the whole bar, 3 min");
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 5.5, 1.5, 1000);
 		z.setNoAi(true);
@@ -741,7 +741,7 @@ public class SpinGameTests implements FabricGameTest {
 		helper.runAfterDelay(15 + SpinConfig.BREAKER_STRIKE_DELAY + 5, () -> {
 			helper.assertTrue(landedAt[0] > 0, "the ball hit the zombie");
 			helper.assertTrue(!SpinMoves.strikePending(p), "it exploded");
-			helper.assertTrue(near(ratio(before, z, SpinConfig.BREAKER_DAMAGE)), "500 through armour, lost " + (before - z.getHealth()));
+			helper.assertTrue(near(ratio(before, z, SpinConfig.BREAKER_DAMAGE)), "150 through armour, lost " + (before - z.getHealth()));
 			helper.assertTrue(!SpinMarks.aged(z) && !z.hasEffect(MobEffects.WEAKNESS) && !z.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
 					"no more Weakness / Slowness");
 			helper.succeed();
@@ -819,8 +819,8 @@ public class SpinGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void ultimateNumbersSitInCityTier(GameTestHelper helper) {
-		// v0.18.3 (user): Ball Breaker is a flat 500 now, far past the City tier on purpose
-		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 500f, "Ball Breaker explodes for 500, got " + SpinConfig.BREAKER_DAMAGE);
+		// v0.18.3 (user): Ball Breaker is a flat 150 now (lowered from 500), far past the City tier on purpose
+		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 150f, "Ball Breaker explodes for 150, got " + SpinConfig.BREAKER_DAMAGE);
 		helper.assertTrue(SpinConfig.GOLDEN_PERFECT_DAMAGE <= SpinConfig.MAX_HIT, "the other big hit stays inside the cap");
 		helper.succeed();
 	}

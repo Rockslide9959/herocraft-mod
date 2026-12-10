@@ -127,7 +127,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 | G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
 | Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
 | hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
-| hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 500 flat, 100 Spin, 3 min |
+| hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 150 flat, 100 Spin, 3 min |
 | X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
 | Shift+X | Valkyrie | unchanged | |
 | V | Spin Scan | mobs (not players) within 40 blocks glow through walls 6 s | 15 Spin, 8 s |
@@ -154,7 +154,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 ## v0.18.3 Ball Breaker rework (user)
 "Player throws the steel ball and if it hits the target then it spawns in ball breaker, make ball breaker as big as the steel ball
 please, then ball breaker explodes in energy and the target takes 500 damage." User answers: keep the full bar and 3 min cooldown, no
-Perfect doubling (flat 500), a miss still spends the bar and starts the cooldown, bosses take the full 500 (no cap).
+Perfect doubling (flat 500, later lowered to 150), a miss still spends the bar and starts the cooldown, bosses take the full 500 (no cap). **Later in v0.18.3 the user lowered it to 150**, everything else unchanged.
 
 - **Throw:** hold Shift+Z (full bar) runs the Golden Rectangle as a wind-up only; releasing at any moment throws (`SpinMoves.ballBreaker`).
   No Perfect bonus, no Perfect flash, the streak is untouched. The bar and cooldown are paid as the ball leaves the hand. The ball is a
@@ -162,14 +162,14 @@ Perfect doubling (flat 500), a miss still spends the bar and starts the cooldown
   `BREAKER_RANGE` 30. A block or the range end turns it home and says "Ball Breaker missed" (`breakerMissed`).
 - **Hit:** the ball deals nothing itself (`SpinMoves.breakerLanded`). The client (`SpinFx.renderBreaker`) draws the lime `BallBreakerModel`
   at `TINY_SCALE` 0.18 (about 0.47 blocks, the ball is 0.4) where the ball hit, riding with the target: it bursts out and rises (5 ticks),
-  spins two turns, winds back and palms the target. At `BREAKER_STRIKE_DELAY` 20 ticks it explodes: 500 through armour via `Spin.hit`
+  spins two turns, winds back and palms the target. At `BREAKER_STRIKE_DELAY` 20 ticks it explodes: 150 through armour via `Spin.hit`
   (`GOLDEN_SPIN` damage type, the player as attacker, so the boss threat table records it), a white flash, a swelling gold + lime energy
   ball, two ground shockwave rings and a tilted ring, server particles (flash, explosions, gold/lime dust, end rods, sparks) and an
-  explosion sound. Action bar: "BALL BREAKER! 500 damage".
-- **Choices:** single target, no splash. The old Weakness II / Slowness III aging is gone (500 ends nearly anything; on a boss it would
+  explosion sound. Action bar: "BALL BREAKER! 150 damage".
+- **Choices:** single target, no splash. The old Weakness II / Slowness III aging is gone (a big one-off hit, and on a boss it would
   only be a footnote); `SpinMarks.age` stays for now, unused. `MAX_HIT` 30 never applies to it (`Spin.hit` caps at `max(amount, 30)`).
   No boss caps it (there is no boss-side per-hit cap); a boss's own defences, like Doomsday's adaptation, work as on any hit.
-- Tests: `SpinGameTests.ballBreakerHitDeals500`, `ballBreakerMissStillSpends`.
+- Tests: `SpinGameTests.ballBreakerHitDeals150`, `ballBreakerMissStillSpends`.
 
 ## v0.18.2 Steel Ball Run (user-approved quest line)
 Package `spin/quest` (client `client/spin/quest`), every number in `QuestConfig`, art `scratchpad/spin/gen_quest_art.js`, text
