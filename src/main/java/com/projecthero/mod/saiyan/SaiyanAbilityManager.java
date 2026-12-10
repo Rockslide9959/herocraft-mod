@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.Player;
  *
  * <pre>
  *   R  Saiyan Rush            Shift+R  Meteor Strike
- *   G  Ki Blast Volley        Shift+G  Kamehameha (hold)
+ *   G  Ki Blast Volley (hold: Kamehameha)   Shift+G  Ki Explosion
  *   X  Instant Transmission (hold: its menu)   Shift+X  Afterimage
  *   C  Kiai Burst             Shift+C  Earth Breaker
  *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare (in a form: its signature move, SaiyanKitSignature)

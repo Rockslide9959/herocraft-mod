@@ -29,6 +29,20 @@ public abstract class SaiyanKitFirstPersonMixin {
 	protected abstract void renderPlayerArm(PoseStack pose, MultiBufferSource buffers, int light, float equippedProgress, float swingProgress,
 			HumanoidArm side);
 
+	/**
+	 * v0.18.3 round 3: the Kamehameha draws both first-person arms itself, placed in view space so they never cross
+	 * ({@link com.projecthero.mod.client.saiyan.kit.SaiyanKameFpArms}); vanilla's main-hand arm is skipped meanwhile.
+	 */
+	@Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
+	private void projecthero$saiyanKameArms(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swingProgress,
+			ItemStack stack, float equipProgress, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+		if (hand == InteractionHand.MAIN_HAND && player == Minecraft.getInstance().player
+				&& com.projecthero.mod.client.saiyan.kit.SaiyanKameFpArms.active(player)) {
+			com.projecthero.mod.client.saiyan.kit.SaiyanKameFpArms.render(pose, buffers, light, player, partialTick);
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V"))
 	private void projecthero$saiyanKitArms(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swingProgress,

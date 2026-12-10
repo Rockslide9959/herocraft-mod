@@ -435,6 +435,8 @@ public final class SaiyanKitPose {
 	private static final float KAME_GX = -0.6f, KAME_GY = 6.0f, KAME_GZ = -7.2f;
 	/** The torso's turn while charging (radians, + = the main shoulder back). */
 	private static final float KAME_TWIST = 0.82f;
+	/** v0.18.3: walking mid-charge, how far each foot swings fore and aft (px) and how high the swinging one lifts (px). */
+	private static final float KAME_STEP = 2.6f, KAME_STEP_LIFT = 1.8f;
 
 	/**
 	 * v0.18.3 (user: "making the animation for charging the kamehama look better", then "make the limbs bend please"): the
@@ -477,8 +479,13 @@ public final class SaiyanKitPose {
 		// everything below is worked out for a right-handed Saiyan and mirrored at the end for a left-handed one
 		float headYaw = s * model.head.yRot, headPitch = model.head.xRot;
 
-		// ---- hips: dropped into the stance (deeper as it fills), turned partway with the torso
-		float drop = gw * Mth.lerp(fk, 4.6f + 1.4f * c * Mth.clamp(lock, 0f, 1f), 3.8f) + 0.15f * shake * j2 * gw;
+		// walking while charging (30% speed on the ground): how much, and where in the stride (vanilla's walk cycle)
+		float walk = charging ? gw * Mth.clamp(player.walkAnimation.speed(partial) / 0.18f, 0f, 1f) : 0f;
+		float walkPhase = player.walkAnimation.position(partial) * 0.6662f * 1.6f;
+
+		// ---- hips: dropped into the stance (deeper as it fills), turned partway with the torso; a little higher while stepping
+		float drop = gw * Mth.lerp(fk, 4.6f + 1.4f * c * Mth.clamp(lock, 0f, 1f), 3.8f) * (1f - 0.35f * walk) + 0.15f * shake * j2 * gw
+				- 0.5f * walk * Math.abs(Mth.cos(walkPhase));
 		org.joml.Vector3f hip = new org.joml.Vector3f(0f, 12f + drop, 0.6f * gw);
 		float twist = Mth.lerp(fk, KAME_TWIST * Mth.lerp(Mth.clamp(lock, 0f, 1f), 0.35f, 1f), -0.08f) + 0.025f * shake * j2;
 		float lean = Mth.lerp(fk, 0.3f + 0.06f * c, 0.22f) * Mth.lerp(gw, 0.6f, 1f) + 0.012f * shake * j1;
@@ -495,6 +502,14 @@ public final class SaiyanKitPose {
 			boolean front = side > 0; // the off (left, for a right-hander) leg leads
 			org.joml.Vector3f p = hips.transform(new org.joml.Vector3f(side * 1.9f, 0f, 0f)).add(hip);
 			org.joml.Vector3f footG = front ? new org.joml.Vector3f(3.6f, ground24, -7.0f) : new org.joml.Vector3f(-4.6f, ground24, 7.9f);
+			float lift = 0f;
+			if (walk > 0.01f) {
+				// v0.18.3: walking mid-charge the stance narrows and the feet step (out of phase, the swinging foot lifted) instead of sliding
+				footG.lerp(front ? new org.joml.Vector3f(2.6f, ground24, -3.6f) : new org.joml.Vector3f(-3.2f, ground24, 4.2f), walk);
+				float sw = Mth.sin(walkPhase), cw = Mth.cos(walkPhase);
+				footG.z += (front ? -sw : sw) * KAME_STEP * walk;
+				lift = Math.max(0f, front ? cw : -cw) * KAME_STEP_LIFT * walk * gw;
+			}
 			org.joml.Vector3f footA = front ? new org.joml.Vector3f(p.x, p.y + 7.4f, p.z - 2.8f) : new org.joml.Vector3f(p.x, p.y + 10.9f, p.z + 2.2f);
 			org.joml.Vector3f foot = new org.joml.Vector3f(footA).lerp(footG, gw);
 			org.joml.Vector3f pole = (front ? new org.joml.Vector3f(0.45f, -0.1f, -1f) : new org.joml.Vector3f(-0.25f, 0.2f, -1f)).normalize();
@@ -503,6 +518,7 @@ public final class SaiyanKitPose {
 			if (gw > 0.01f) {
 				// lift the sole by however far the tilted box's lowest corner sinks below the ground
 				foot.y -= (ch.lowestCorner(foot, 2f) - ground24) * gw;
+				foot.y -= lift;
 				ch = com.projecthero.mod.client.spider.SpiderPerch.solve(p, foot, 6f, 6f, pole, toe, false);
 			}
 			limb(model, side < 0 ? com.projecthero.mod.client.render.JointedLimbs.RIGHT_LEG : com.projecthero.mod.client.render.JointedLimbs.LEFT_LEG, p, ch, w, s);
@@ -1092,7 +1108,6 @@ public final class SaiyanKitPose {
 	}
 
 	/** v0.18.3: how far each first-person forearm folds at the elbow in the Kamehameha's hold (radians). */
-	private static final float KAME_FP_FOLD_MAIN = -0.7f, KAME_FP_FOLD_OFF = -0.7f;
 
 	/**
 	 * v0.18.3 (user: "make the limbs bend please ... make the first person view look better"): the first-person forearms' fold at
@@ -1100,14 +1115,7 @@ public final class SaiyanKitPose {
 	 * straighten as the palms thrust out. Drawn by {@code SaiyanKitFirstPersonMixin} through {@link com.projecthero.mod.client.render.JointedLimbs}.
 	 */
 	public static org.joml.Quaternionf kameFpElbow(Player p, float partial, boolean main) {
-		float f = 0f;
-		if (SaiyanKitClient.beamCharging(p)) {
-			f = smooth01((SaiyanKitClient.beamAge(p, partial) - 1f) / 5f);
-		} else if (SaiyanKitClient.beamFiring(p)) {
-			f = 1f - 0.85f * smooth01(SaiyanKitClient.beamFireAge(p, partial) / 2f);
-		}
-		f *= main ? KAME_FP_FOLD_MAIN : KAME_FP_FOLD_OFF;
-		return Math.abs(f) < 0.01f ? null : new org.joml.Quaternionf().rotationX(-f);
+		return null; // round 3: the Kamehameha's first-person arms are SaiyanKameFpArms' (whole forearms placed in view space)
 	}
 
 	/** The Kamehameha's cupped hold, both hands round the ball low at his main side (main arm, then the off arm crossed over). */

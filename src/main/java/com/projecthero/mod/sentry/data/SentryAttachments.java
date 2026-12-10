@@ -18,7 +18,7 @@ public final class SentryAttachments {
 			builder -> builder.persistent(SentryState.CODEC)
 					.copyOnDeath()
 					.initializer(SentryState::new)
-					.syncWith(ByteBufCodecs.fromCodec(SentryState.CODEC), AttachmentSyncPredicate.all()));
+					.syncWith(ByteBufCodecs.fromCodecWithRegistries(SentryState.CODEC), AttachmentSyncPredicate.all()));
 
 	private SentryAttachments() {
 	}
