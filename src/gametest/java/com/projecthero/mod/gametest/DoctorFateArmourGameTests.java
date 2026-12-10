@@ -69,13 +69,18 @@ public class DoctorFateArmourGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR) - 20.0) < 0.01, "helmet on: 20 armour, got " + p.getAttributeValue(Attributes.ARMOR));
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) - 8.0) < 0.01,
 				"helmet on: 8 toughness, got " + p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-		// armour + the 60% cut: an ordinary 10-damage hit barely lands (Kent takes all of it)
+		// armour + the 60% cut: an ordinary 10-damage melee hit barely lands (10 -> 4 -> ~0.96). A mob_attack source, not generic():
+		// vanilla's bypasses_armor tag includes generic (and magic), so a generic hit only ever shows the cut. No attacker entity, so
+		// no difficulty scaling either.
+		net.minecraft.world.damagesource.DamageSource melee = new net.minecraft.world.damagesource.DamageSource(p.level().registryAccess()
+				.registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+				.getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK));
 		p.setHealth(p.getMaxHealth());
 		p.invulnerableTime = 0;
 		float before = p.getHealth();
-		p.hurt(p.damageSources().generic(), 10f);
+		p.hurt(melee, 10f);
 		float suited = (before - p.getHealth()) / 10f;
-		helper.assertTrue(suited > 0f && suited < 0.2f, "armour and the cut stack, took " + suited + " of a generic hit");
+		helper.assertTrue(suited > 0f && suited < 0.2f, "armour and the cut stack, took " + suited + " of a melee hit");
 
 		DoctorFate.setHelmet(p, false);
 		helper.assertTrue(p.getAttributeValue(Attributes.ARMOR) < 0.01 && p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) < 0.01, "helmet off: armour gone");
