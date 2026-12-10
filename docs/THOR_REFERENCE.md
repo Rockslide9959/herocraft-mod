@@ -11,6 +11,39 @@ Z God of Thunder's Wrath (hold 5 s), V Hammer Volley, Shift+V Thunderclap, C Cha
 selector (v0.15.3), double-tap Jump flight.
 Storm Call (`ThorPowers.stormCall`) is still in the code but not on any key since v0.6.22. There is no Thor Parry.
 
+## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`, `thor/ThorSuitEyesLayer`
+
+User: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2" -- the PlanetMinecraft skins
+"Thor (Infinity War, Charged)" (https://www.planetminecraft.com/skin/thor-infinity-war-glowing-eyes/) and "Thor (2012)"
+(https://www.planetminecraft.com/skin/thor-2012/), "remove the cape from the skin and put a cape model on".
+
+- **Cosmetic only.** `ThorSuit` = CLASSIC (`thor`, the v0.17.7 look, unchanged) / INFINITY_WAR (`thor_infinity_war`) / THOR_2012
+  (`thor_2012`). Same three `ThorArmorItem`s, stats and abilities for every suit; `ThorArmorItem.armorSetId()` resolves the set from
+  the wearer (`ArmorRenderContext`, like Max Steel / Moon Knight), and `ThorArmorItems` registers one `ArmorVisualDefinition` per suit
+  (same `geo/thor.geo.json`, texture `textures/armor/<setId>.png`). Without a wearer it is Classic.
+- **Saved and synced:** `ModAttachments.THOR_SUIT` (ordinal; absent = Classic) -- persistent, `copyOnDeath`, synced to ALL players
+  (everyone draws the suit and cape). No static state. Written only by `ThorSuit.handleRequest` (same gate as the weapon toggles,
+  `ThorWeaponSelection.ownsSelector`), reached by `ThorSuitPayload` (C2S).
+- **N screen:** two tabs, Weapons (the v0.15.3 rows, unchanged) and Suit -- three clickable cards with a flat front + back preview of
+  the local player wearing that suit (own skin under it, slim arms squeezed like the renderer, the cape cloth on the back view, the
+  Infinity War eyes), the worn one outlined gold and marked "Wearing". Hover tooltips are wrapped to 170 px. The panel keeps one
+  height for both tabs; the last tab is remembered for the session (a static boolean, UI only).
+- **Inventory / armour slots:** the item icons stay the same for every suit (a choice of look, not new items); the player preview in
+  the inventory shows the chosen suit because it renders the wearer.
+- **Textures:** `scratchpad/v0183/thor_suits/make_thor_suits.js` (originals kept beside it). Same rule as Classic: Thor himself
+  (face, hair, beard, bare arms, hands) is cleared so the wearer's skin shows. Infinity War's cape was all second-layer (jacket back,
+  trouser backs, collar/hem faces) -> cleared, the black first-layer armour shows. Thor (2012)'s cape shows only as red strips (over the
+  shoulders, down the chest edges, top of the back, outer leg sides) -> second-layer strips cleared, first-layer strips repainted from
+  the neighbouring tunic texel; the bracer trim stays; the long hair down the back is repainted as tunic. Both skins are wide-arm; the
+  renderer squeezes the arms for slim players (`SuperheroArmorRenderer.slimSymbioteArm` already covers `ThorArmorItem`).
+- **Capes:** the existing `ThorCapeLayer` (shared `FlowingCapeLayer` physics, no clipping work needed), texture from
+  `ThorSuit.capeTexture()`: Classic crimson, Infinity War deep maroon (its cape's own reds), 2012 brick red. `ThorSuitReveal` builds the
+  suit-up frames per cape texture.
+- **Glowing eyes:** the Infinity War skin's light-blue eye texels moved into `textures/entity/thor_infinity_war_eyes.png`, drawn by
+  `ThorSuitEyesLayer` over the wearer's own head in `RenderType.eyes` (full bright, like spider eyes), from the helmet's part of the
+  suit clock. Hidden when invisible / Light Manipulation cloak.
+- Tests: `ThorSuitV0183GameTests` (batch `thor_suit_v0183`).
+
 ## v0.17.7: Cosmic revamp -- four weapon states
 
 User-approved design; tier **Cosmic** (`hero/PowerRank.COSMIC`, placed in `PowerRank.ofGuideKey`, so the Guidebook and the I menu

@@ -26,10 +26,13 @@ public final class ThorArmorItems {
 		LEGGINGS = register("thor_armor_leggings", ArmorItem.Type.LEGGINGS);
 		BOOTS = register("thor_armor_boots", ArmorItem.Type.BOOTS);
 
-		SuperheroArmorVisuals.register("thor", new ArmorVisualDefinition(
-				ProjectHeroMod.id("geo/thor.geo.json"),
-				ProjectHeroMod.id("textures/armor/thor.png"),
-				SuperheroArmorVisuals.SHARED_ANIMATION));
+		// v0.18.3: one visual per ThorSuit (the N screen's Suit section) -- the same model, a different texture each
+		for (ThorSuit suit : ThorSuit.values()) {
+			SuperheroArmorVisuals.register(suit.setId(), new ArmorVisualDefinition(
+					ProjectHeroMod.id("geo/thor.geo.json"),
+					ProjectHeroMod.id("textures/armor/" + suit.setId() + ".png"),
+					SuperheroArmorVisuals.SHARED_ANIMATION));
+		}
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {

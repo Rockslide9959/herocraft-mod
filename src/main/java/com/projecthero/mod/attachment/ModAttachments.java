@@ -148,6 +148,16 @@ public final class ModAttachments {
 					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
 
 	/**
+	 * v0.18.3: the look of Thor's Armour picked on the N screen -- a {@link com.projecthero.mod.thorarmor.ThorSuit} ordinal (absent =
+	 * Classic). Cosmetic only. Kept through death and synced to every player, since everyone has to draw the chosen suit and cape.
+	 */
+	public static final AttachmentType<Integer> THOR_SUIT = AttachmentRegistry.create(
+			ProjectHeroMod.id("thor_suit"),
+			builder -> builder.persistent(Codec.INT)
+					.copyOnDeath()
+					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
+
+	/**
 	 * v0.12.16: true once a Thor has deliberately released their hold on the hammer (unbound it) and has
 	 * not bound one since. If they then gain another power they lose their worthiness
 	 * ({@code HeroTiers.unworthyIfHammerReleased}) so they cannot lift Mjolnir back up and stack it on top.

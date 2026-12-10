@@ -51,6 +51,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(BifrostScreenPayload.TYPE, BifrostScreenPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(BifrostActionPayload.TYPE, BifrostActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ThorWeaponTogglePayload.TYPE, ThorWeaponTogglePayload.CODEC); // v0.15.3
+		PayloadTypeRegistry.playC2S().register(ThorSuitPayload.TYPE, ThorSuitPayload.CODEC); // v0.18.3
 		PayloadTypeRegistry.playC2S().register(FlightAttitudePayload.TYPE, FlightAttitudePayload.CODEC); // v0.16.2
 		PayloadTypeRegistry.playS2C().register(IronManBeamPayload.TYPE, IronManBeamPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(PulseBoltPayload.TYPE, PulseBoltPayload.CODEC); // v0.17.7 Mk VII round: the drawn Pulse Bolt
@@ -488,6 +489,9 @@ public final class ModNetworking {
 		ServerPlayNetworking.registerGlobalReceiver(ThorWeaponTogglePayload.TYPE, (payload, context) ->
 				context.server().execute(() -> com.projecthero.mod.hammer.ThorWeaponSelection.handleToggle(
 						context.player(), payload.weapon(), payload.active())));
+		// v0.18.3: and the Suit section -- the look of Thor's Armour (cosmetic), re-validated in ThorSuit.
+		ServerPlayNetworking.registerGlobalReceiver(ThorSuitPayload.TYPE, (payload, context) ->
+				context.server().execute(() -> com.projecthero.mod.thorarmor.ThorSuit.handleRequest(context.player(), payload.suit())));
 
 		// v0.16.2: Physics Flight attitude (mode + roll) -- cosmetic, sanitised and shared in FlightAttitude.handle.
 		ServerPlayNetworking.registerGlobalReceiver(FlightAttitudePayload.TYPE, (payload, context) ->

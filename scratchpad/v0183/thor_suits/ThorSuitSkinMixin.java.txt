@@ -1,0 +1,25 @@
+package com.projecthero.mod.client.mixin;
+
+import com.projecthero.mod.client.ThorSuitFilmHarness;
+
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** TEMP-HARNESS (not shipped): forces Steve (wide) or Alex (slim). */
+@Mixin(AbstractClientPlayer.class)
+public abstract class ThorSuitSkinMixin {
+	@Inject(method = "getSkin", at = @At("HEAD"), cancellable = true)
+	private void projecthero$skin(CallbackInfoReturnable<PlayerSkin> cir) {
+		Boolean slim = ThorSuitFilmHarness.slim;
+		if (slim != null) {
+			cir.setReturnValue(new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/" + (slim ? "slim/alex" : "wide/steve") + ".png"), null, null, null,
+					slim ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, true));
+		}
+	}
+}

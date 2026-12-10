@@ -1,8 +1,10 @@
 package com.projecthero.mod.thorarmor;
 
+import com.projecthero.mod.armor.ArmorRenderContext;
 import com.projecthero.mod.armor.SuperheroArmorItem;
 
 import net.minecraft.core.Holder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorMaterial;
 
 /**
@@ -24,8 +26,16 @@ public class ThorArmorItem extends SuperheroArmorItem {
 		super(material, type, properties);
 	}
 
+	/**
+	 * v0.18.3: the look follows the wearer's {@link ThorSuit} (picked on Thor's N screen) -- the shared armour renderer stashes the
+	 * wearer in {@link ArmorRenderContext} before it resolves the model and texture, as for Max Steel and Moon Knight. Without a
+	 * wearer (an item on its own) it is the Classic suit. The item icons are the same for every suit.
+	 */
 	@Override
 	public String armorSetId() {
-		return "thor";
+		if (ArmorRenderContext.wearer() instanceof Player wearer) {
+			return ThorSuit.of(wearer).setId();
+		}
+		return ThorSuit.CLASSIC.setId();
 	}
 }

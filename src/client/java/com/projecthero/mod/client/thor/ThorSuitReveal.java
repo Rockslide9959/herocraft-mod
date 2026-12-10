@@ -48,7 +48,6 @@ public final class ThorSuitReveal {
 	private static final int TRAIL_ARGB = 0xFF8EC6FF;
 
 	private static final ResourceLocation GEO = ProjectHeroMod.id("geo/thor.geo.json");
-	private static final ResourceLocation CAPE = ProjectHeroMod.id("textures/entity/thor_cape.png");
 
 	/** Built frames per slot pass / the cape (texture ids only -- nothing here holds a world or an entity). */
 	private static final Map<String, ResourceLocation[]> FRAMES = new HashMap<>();
@@ -100,14 +99,18 @@ public final class ThorSuitReveal {
 		return pick(frames, g, base);
 	}
 
-	/** The cape's texture right now: the collar first, running down to the hem (and back up on H). */
+	/**
+	 * The cape's texture right now: the collar first, running down to the hem (and back up on H). v0.18.3: in the cloth of the wearer's
+	 * {@link com.projecthero.mod.thorarmor.ThorSuit} (each suit's cape has its own reds), with frames built per cape.
+	 */
 	public static ResourceLocation capeTexture(Player player, float partialTick) {
+		ResourceLocation cape = ProjectHeroMod.id(com.projecthero.mod.thorarmor.ThorSuit.of(player).capeTexture());
 		float p = progress(player, ThorArmor.PART_CAPE, partialTick);
 		if (p >= 0.999f) {
-			return CAPE;
+			return cape;
 		}
-		ResourceLocation[] frames = FRAMES.computeIfAbsent("cape", k -> buildCape());
-		return pick(frames, p, CAPE);
+		ResourceLocation[] frames = FRAMES.computeIfAbsent("cape|" + cape, k -> buildCape(cape));
+		return pick(frames, p, cape);
 	}
 
 	private static ResourceLocation pick(ResourceLocation[] frames, float g, ResourceLocation base) {
@@ -179,8 +182,8 @@ public final class ThorSuitReveal {
 		return frames;
 	}
 
-	private static ResourceLocation[] buildCape() {
-		NativeImage src = read(CAPE);
+	private static ResourceLocation[] buildCape(ResourceLocation cape) {
+		NativeImage src = read(cape);
 		if (src == null) {
 			return new ResourceLocation[0];
 		}
@@ -195,7 +198,7 @@ public final class ThorSuitReveal {
 				step[i] = stepOf(ORDER_BODY * (y + 0.5f) / h + (1f - ORDER_BODY) * scatter(i, ThorArmor.PART_CAPE));
 			}
 		}
-		ResourceLocation[] frames = frames(src, new Order(part, step), 1, "thor_cape");
+		ResourceLocation[] frames = frames(src, new Order(part, step), 1, cape.getPath().replaceAll("[^a-z0-9_]", "_"));
 		src.close();
 		return frames;
 	}
