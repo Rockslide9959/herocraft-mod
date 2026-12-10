@@ -122,7 +122,7 @@ Toughness: +14 armour / +8 toughness (vanilla maths: ~46% off a 10-damage hit, w
 | Hero | Hit: before -> after |
 |---|---|
 | Ladybug | Yo-yo Strike 10 -> 13; Ricochet 7 -> 11 each; Lasso Fling landing 8 -> 11; Lucky Charm TNT 100 -> 30 (15 at the edge) |
-| Cat Noir | Baton Strike 9 -> 12 x3; Low Sweep 6 -> 11; Extend 14; Throw 12 -> 13; Spin 8 -> 11; Pounce 12 -> 13; **Cataclysm 2000 -> 30, burn 100/s -> 2/s x10** |
+| Cat Noir | Baton Strike 9 -> 12 x3; Low Sweep 6 -> 11; Extend 14; Throw 12 -> 13; Spin 8 -> 11; Pounce 12 -> 13; **Cataclysm 2000 -> 30, burn 100/s -> 2/s x10** (v0.18.3: back to 2000 + 100/s x20, no boss caps, past MAX_HIT) |
 | Rena Rouge | Flute Strike 9 -> 12; Sweep 7 -> 11; Throw 10 -> 12 |
 | Carapace | Shield Bash 12 -> 13; Shield Throw 10 -> 11 each; Shield Slam 10 -> 12 |
 | Pegasus | Horseshoe Throw 12 -> 13; Volley 7 -> 11 each; Hoof Kick 14; Gallop Trample 10 -> 12 |

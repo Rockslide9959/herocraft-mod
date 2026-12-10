@@ -1,0 +1,352 @@
+// v0.18.3 Cataclysm 2000 + 100/s x20, no boss caps: film harness (self-driving, self-closing, 3 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/CataclysmFilmHarness.java, add "com.projecthero.mod.client.CataclysmFilmHarness"
+// to the client entrypoints in fabric.mod.json, write run/cataclysm.flag = "<out dir>", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.miraculous.catnoir.CatNoir;
+import com.projecthero.mod.miraculous.catnoir.CatNoirCataclysm;
+import com.projecthero.mod.miraculous.catnoir.CatNoirCombat;
+import com.projecthero.mod.miraculous.data.MiraculousState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/CataclysmFilmHarness.v0183.java.txt. */
+public final class CataclysmFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static File film;
+	private static volatile int ticks;
+	private static volatile boolean recording;
+	private static int frame;
+	private static volatile Entity aimCam;
+	private static volatile Vec3 aimAt;
+	/** Server: the creatures whose name shows their live health. */
+	private static final java.util.List<LivingEntity> TAGGED = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("cataclysm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		film = new File(out, "film");
+		film.mkdirs();
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			for (LivingEntity e : TAGGED) {
+				String label = (CatNoirCombat.isBoss(e) ? "BOSS " : "") + Math.round(e.getHealth()) + " / " + Math.round(e.getMaxHealth()) + " HP";
+				e.setCustomName(Component.literal(label));
+				e.setCustomNameVisible(true);
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (aimCam != null && aimAt != null) {
+				aim(aimCam, aimAt);
+			}
+			if (recording && ticks % 2 == 0 && mc.level != null) {
+				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "cataclysm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			recording = false;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "cataclysm-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void aim(Entity cam, Vec3 at) {
+		Vec3 eye = cam.getEyePosition();
+		double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		cam.setYRot(yaw);
+		cam.yRotO = yaw;
+		cam.setXRot(pitch);
+		cam.xRotO = pitch;
+		cam.setYHeadRot(yaw);
+		if (cam instanceof LivingEntity le) {
+			le.yHeadRotO = yaw;
+			le.yBodyRot = yaw;
+			le.yBodyRotO = yaw;
+		}
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> MC.getToasts().clear());
+		ticks(2);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static Object call(Object o, String name, Object... args) {
+		try {
+			for (Method m : o.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					return m.invoke(o, args);
+				}
+			}
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		throw new IllegalStateException("no method " + name);
+	}
+
+	private static <T extends Mob> T spawn(ServerLevel level, EntityType<T> type, Vec3 at, double health) {
+		T m = type.create(level);
+		m.moveTo(at.x, at.y, at.z, 90f, 0f); // facing west, at the player
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+		m.setHealth((float) health);
+		level.addFreshEntity(m);
+		TAGGED.add(m);
+		return m;
+	}
+
+	/** Cataclysm ready again (once per transformation, so reset it between the two touches). */
+	private static void recharge(ServerPlayer p) {
+		Miraculous.edit(p, n -> {
+			n.vals.remove(CatNoir.V_SPENT);
+			n.abilityReadyAt.clear();
+		});
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "CATA_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+		});
+		final Vec3[] base = new Vec3[1];
+		final int[] camId = new int[1];
+		final LivingEntity[] targets = new LivingEntity[2];
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_SHOWDEATHMESSAGES).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			p.serverLevel().setWeatherParameters(6000, 0, false, false);
+			ServerLevel level = p.serverLevel();
+			BlockPos c = p.blockPosition();
+			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+			for (BlockPos q : BlockPos.betweenClosed(c.getX() - 10, y - 1, c.getZ() - 10, c.getX() + 10, y - 1, c.getZ() + 10)) {
+				level.setBlockAndUpdate(q, Blocks.GRASS_BLOCK.defaultBlockState());
+			}
+			for (BlockPos q : BlockPos.betweenClosed(c.getX() - 10, y, c.getZ() - 10, c.getX() + 10, y + 8, c.getZ() + 10)) {
+				level.setBlockAndUpdate(q, Blocks.AIR.defaultBlockState());
+			}
+			base[0] = new Vec3(c.getX() + 0.5, y, c.getZ() + 0.5);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(base[0].x, y, base[0].z, -90f, 0f); // facing east
+			p.getInventory().clearContent();
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20 * 600, 0, false, false));
+			// Cat Noir, done transforming
+			log("grant " + Miraculous.grant(p, Kwami.PLAGG));
+			Miraculous.transform(p);
+			MiraculousState n = Miraculous.state(p).copy();
+			n.formChangeAt = level.getGameTime() - 200L;
+			n.animId = MiraculousState.ANIM_NONE;
+			p.setAttached(ModAttachments.MIRACULOUS_STATE, n);
+			log("cat noir active=" + CatNoir.active(p) + " canAct=" + Miraculous.canAct(p));
+			// the side camera: an invisible stand 7 blocks south
+			ArmorStand cam = EntityType.ARMOR_STAND.create(level);
+			cam.moveTo(base[0].x + 1.4, y + 0.6, base[0].z + 6.5, 180f, 0f);
+			cam.setInvisible(true);
+			cam.setNoGravity(true);
+			level.addFreshEntity(cam);
+			camId[0] = cam.getId();
+		});
+		ticks(40);
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.getToasts().clear();
+			aimAt = base[0].add(1.4, 1.1, 0);
+			aimCam = MC.level.getEntity(camId[0]);
+			MC.setCameraEntity(aimCam);
+		});
+		ticks(10);
+
+		// 1: an armoured zombie, 20 HP
+		server(p -> {
+			targets[0] = spawn(p.serverLevel(), EntityType.ZOMBIE, base[0].add(2.6, 0, 0), 20);
+			targets[0].setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			targets[0].setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			targets[0].setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+			targets[0].setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+		});
+		ticks(20);
+		shot("01_mob_before");
+		recording = true;
+		server(CatNoirCataclysm::call);
+		ticks(30);
+		server(p -> log("mob touch " + CatNoirCataclysm.touchEntity(p, targets[0]) + " dead=" + targets[0].isDeadOrDying()));
+		ticks(6);
+		shot("02_mob_touched_dead");
+		ticks(30);
+		recording = false;
+		TAGGED.remove(targets[0]);
+
+		// 2: a 5000-health boss (Ravager)
+		server(p -> {
+			recharge(p);
+			targets[1] = spawn(p.serverLevel(), EntityType.RAVAGER, base[0].add(3.2, 0, 0), 5000);
+			log("boss? " + CatNoirCombat.isBoss(targets[1]));
+		});
+		client(() -> aimAt = base[0].add(1.7, 1.4, 0));
+		ticks(20);
+		shot("03_boss_before_5000");
+		recording = true;
+		server(CatNoirCataclysm::call);
+		ticks(30);
+		server(p -> log("boss touch " + CatNoirCataclysm.touchEntity(p, targets[1]) + " hp=" + targets[1].getHealth()));
+		ticks(6);
+		shot("04_boss_after_touch_3000");
+		float last = 0f;
+		for (int s = 1; s <= 21; s++) {
+			ticks(20);
+			final int sec = s;
+			server(p -> log("boss t=" + sec + "s hp=" + targets[1].getHealth()));
+			if (s == 10) {
+				shot("05_boss_burn_10s");
+			}
+		}
+		shot("06_boss_after_burn_1000");
+		recording = false;
+
+		// 3: the Guidebook's Cat Noir page
+		client(() -> MC.setCameraEntity(MC.player));
+		int ch = HeroPackGuide.chapters().indexOf(HeroPackGuide.miraculousChapter(Kwami.PLAGG));
+		client(HeroPackGuideScreen::open);
+		ticks(10);
+		client(() -> call(MC.screen, "openChapter", ch, -1));
+		ticks(10);
+		for (int i = 0; i < 8; i++) {
+			shot(String.format("07_guide_cat_noir_%d", i));
+			client(() -> call(MC.screen, "turn", 1));
+			ticks(8);
+		}
+	}
+}
