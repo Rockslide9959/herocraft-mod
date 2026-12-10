@@ -33,10 +33,13 @@ public final class SaiyanVisualsClient {
 		// v0.17.3: the tail's spring chain (Spidermonkey's rules) for every Saiyan in view; pruned, cleared with the level
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanTailRenderer::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanHairRenderer::tick); // v0.18.2
+		// v0.18.3: first-person flight: the aura at the screen's edges and speed lines
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(SaiyanFlightView::hud);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
 			SaiyanFx.clearAll();
 			SaiyanAuraParticles.clear();
 			SaiyanTailRenderer.reset();
+			SaiyanFlightView.reset();
 			c.execute(SaiyanHairRenderer::clear); // frees textures: render thread
 		});
 	}

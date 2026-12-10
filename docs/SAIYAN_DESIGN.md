@@ -273,3 +273,32 @@ Final Flash (Blue), Blue Kaioken Rush, and Auto-Counter / Auto-Counter (Mastered
 The two beams run through `SaiyanKitKi.tickBeam` with their own width, range, colour and damage, so they call `BeamClash.report` every live
 tick and the shared beam renderer hides them in a clash. The Auto-Counter stance is checked in `SaiyanDamage.allowDamage` before the UI auto-dodge.
 Gametests: `SaiyanSignatureGameTests`.
+
+## v0.18.3: Kamehameha look, first-person Kamehameha and flight
+
+User: "making the animation for charging the kamehama look better please and how it looks in first person aswell as how the flight
+looks in first person please". Visuals only; no gameplay numbers changed. Footage: `docs/screenshots/v0.18.3/kamehameha/` (with `before/`).
+
+**Third person** (`SaiyanKitPose.kame`): charging, he turns side-on (torso twisted 0.62 rad, the main shoulder back; `turnTorso` carries the
+shoulder pivots round so the arms stay on), wide stance with the off foot forward, hips dropped by however much the spread legs lift the feet
+plus a knee bend. The hands gather in front of the chest and sweep back to the main hip (an overshoot as they lock), the off hand crossed over
+on top, wrists together, palms in, trembling harder as it fills. Each arm is aimed with `solve` (an exact ModelPart X-Y-Z inverse that
+includes the arm's own spin) from wherever the shoulder is this frame, so the hands meet whatever the twist, lean and drop do. Firing, the
+torso snaps square with a small overshoot, both arms along the look, palms out, leaning in and rocked back by the push; 5-tick ease out. In
+the air the legs hang (one knee up) instead, eased per player (`KAME_GROUND`). Never in the bare first-person hand.
+The ball (`SaiyanKitClient.drawBeam`) is drawn where the pose put it between the hands (`SaiyanKitPose.kameBall`, model space -> world in
+`chargeOrb`, plus the hover bob): smaller and brighter so it fits between the palms, a glow pulled toward the viewer that spills over the
+hands, arcs and short sparks. A charging Kamehameha flares the aura (`kameFlare`) only where an aura already shows (forms, Kaioken).
+
+**First person** (`SaiyanKitHandFx`, from `SaiyanKitFirstPersonMixin` just before the hands' `endBatch`): the ball is drawn in the HAND
+pass between the two posed hands, whose ends are worked out by running `QuirkFirstPersonPose.apply` and vanilla's `renderPlayerArm`
+transforms. It stays low in the main-hand corner (never over the crosshair). Firing, a beam root runs from the palms to just under the
+crosshair, where the world beam now starts (your own beam starts 2.4 blocks further out in first person). With an item in hand the ball
+sits where the hands would be.
+
+**Flight, first person** (`SaiyanFlightView`; before: vanilla's one bare hand): hovering, both hands relaxed low at the sides with a slow bob;
+cruising, arms swept back out of view and a faint aura-coloured glow at the screen edges; sprinting, the main fist out at the bottom of the
+screen, further out on a boost (with a shiver); speed lines and a stronger edge glow growing with the speed (HUD layer, so F1 hides it).
+Banking leans the hands, and rolls the view a tenth of the bank (at most 4 degrees) only with View Bobbing on and never on top of the
+Physics Flight camera roll (`SaiyanFlightCameraMixin`). FOV untouched. A move's first-person clip blends over the flight pose instead of
+snapping (`SaiyanKitPose.blend`). Film harness: `scratchpad/v0183/saiyan_kame/`.
