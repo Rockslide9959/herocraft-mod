@@ -1,0 +1,212 @@
+// TEMP-HARNESS (v0.18.3 Doctor Fate: 60% cut + diamond-level suit armour). Not shipped. To use:
+//   node scratchpad/doctorfate/fate_armour_harness.js install
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/doctorfate/fate_armour_harness.js remove
+// Self-closing; a watchdog halts it after 4 minutes. Shots go to run/fate_armour_out/screenshots.
+
+// ===== FateArmourHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Method;
+import java.util.List;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.doctorfate.DoctorFate;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+/** TEMP-HARNESS (not shipped). */
+public final class FateArmourHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, t;
+	private static final File OUT = new File("fate_armour_out");
+
+	@Override
+	public void onInitializeClient() {
+		if (!new File("fate_armour.flag").exists()) {
+			return;
+		}
+		OUT.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(FateArmourHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "fate-armour-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(OUT, name + ".png", mc.getMainRenderTarget(), m -> System.out.println("[HARNESS] " + m.getString()));
+	}
+
+	private static void report(Minecraft mc, String when) {
+		System.out.println("[HARNESS] " + when + " client: armour=" + mc.player.getArmorValue() + " maxHp=" + mc.player.getMaxHealth());
+		server(mc, sp -> System.out.println("[HARNESS] " + when + " server: helmet=" + DoctorFate.wearsHelmet(sp) + " armour="
+				+ sp.getAttributeValue(Attributes.ARMOR) + " toughness=" + sp.getAttributeValue(Attributes.ARMOR_TOUGHNESS) + " maxHp=" + sp.getMaxHealth()));
+	}
+
+	private static Object call(Object target, String name, Object... args) {
+		try {
+			for (Method m : target.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					return m.invoke(target, args);
+				}
+			}
+			System.out.println("[HARNESS] no method " + name);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] " + name + " failed: " + e);
+		}
+		return null;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(FateArmourHarness::createWorld);
+			}
+			return;
+		}
+		t++;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.guiScale().set(2);
+			mc.options.hideGui = false;
+			mc.getToasts().clear();
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, sp -> {
+				sp.serverLevel().setDayTime(6000L);
+				sp.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, sp.server);
+				sp.setGameMode(GameType.SURVIVAL);
+				sp.getInventory().clearContent();
+				DoctorFate.grant(sp);
+				DoctorFate.setHelmet(sp, false);
+				sp.setHealth(sp.getMaxHealth());
+			});
+		}
+		if (t == 90) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+			report(mc, "kent");
+		}
+		if (t == 95) {
+			shot(mc, "fate_1_kent_helmet_off_no_armour");
+		}
+		if (t == 100) {
+			server(mc, sp -> {
+				DoctorFate.setHelmet(sp, true);
+				sp.setHealth(sp.getMaxHealth());
+			});
+		}
+		if (t == 150) {
+			mc.gui.getChat().clearMessages(false);
+			report(mc, "helmet");
+		}
+		if (t == 155) {
+			shot(mc, "fate_2_helmet_on_diamond_armour_bar");
+		}
+		if (t == 160) {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+		}
+		if (t == 170) {
+			shot(mc, "fate_3_helmet_on_third_person");
+		}
+		if (t == 175) {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, sp -> DoctorFate.setHelmet(sp, false));
+		}
+		if (t == 210) {
+			report(mc, "off_again");
+			shot(mc, "fate_4_helmet_off_again_armour_gone");
+		}
+		if (t == 215) {
+			HeroPackGuideScreen.open();
+			List<HeroPackGuide.Chapter> all = HeroPackGuide.chapters();
+			int ch = -1;
+			int line = -1;
+			String head = Component.translatable("projecthero.guide.doctor_fate.helmet").getString();
+			for (int i = 0; i < all.size(); i++) {
+				if (all.get(i).title().getString().equals(Component.translatable("projecthero.guide.doctor_fate").getString())) {
+					ch = i;
+					List<Component> ls = all.get(i).lines();
+					for (int j = 0; j < ls.size(); j++) {
+						if (ls.get(j).getString().trim().equals(head.trim())) {
+							line = j;
+							break;
+						}
+					}
+					break;
+				}
+			}
+			System.out.println("[HARNESS] guide chapter=" + ch + " line=" + line);
+			call(mc.screen, "openChapter", ch, line);
+		}
+		if (t == 230) {
+			shot(mc, "fate_5_guidebook_helmet_page");
+		}
+		if (t == 235) {
+			call(mc.screen, "turn", 1);
+		}
+		if (t == 245) {
+			shot(mc, "fate_6_guidebook_next_spread");
+		}
+		if (t == 255) {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("FATEARMOUR_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
