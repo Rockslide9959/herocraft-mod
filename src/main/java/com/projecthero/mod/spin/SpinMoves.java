@@ -54,7 +54,8 @@ import net.minecraft.world.phys.Vec3;
  * ball). {@code ServerStateReset} clears them all through {@link #clearSessionState}.
  */
 public final class SpinMoves {
-	private record Strike(LivingEntity target, long at, float damage) {
+	/** v0.18.3 Ball Breaker: the tiny figure is out of the ball on {@code target}; it explodes at game time {@code at} ({@code where} if the target is gone). */
+	private record Strike(LivingEntity target, long at, float damage, Vec3 where) {
 	}
 
 	/** Wrecking Ball's studs round one target: they orbit from {@code start}, then {@code done} of them have landed. */
@@ -83,6 +84,7 @@ public final class SpinMoves {
 
 	static void clearSessionState() {
 		STRIKES.clear();
+		lastBreakerHit = null; // v0.18.3: holds an entity
 		WRECKS.clear();
 		STEPS.clear();
 		SHIELDS.clear();
@@ -619,9 +621,13 @@ public final class SpinMoves {
 		n.chargeStart = 0L;
 		n.chargeMove = SpinState.CHARGE_NONE;
 		Spin.save(p, n);
+		if (move == SpinState.CHARGE_BREAKER) {
+			// v0.18.3: Ball Breaker's rectangle is only the wind-up -- no Perfect bonus, no Perfect flash, the streak untouched
+			return ballBreaker(p);
+		}
 		boolean perfect = Spin.isPerfect(elapsed, target);
 		fxSelf(p, new SpinFxPayload(SpinFxPayload.PERFECT, -1, Vec3.ZERO, Vec3.ZERO, 0, perfect, new int[0]));
-		boolean went = move == SpinState.CHARGE_BREAKER ? ballBreaker(p, perfect) : goldenSpin(p, perfect);
+		boolean went = goldenSpin(p, perfect);
 		streak(p, perfect, went);
 		return went;
 	}
@@ -710,38 +716,24 @@ public final class SpinMoves {
 	public static String lastRefusal = "";
 
 	/**
-	 * Shift+Z released: the ULTIMATE. It needed a full bar to start and takes all of it. Ball Breaker, the giant lime figure, bursts out of the ball
-	 * and strikes the creature he aims at for {@link SpinConfig#BREAKER_DAMAGE} damage through armour (x{@link SpinConfig#BREAKER_PERFECT_MULT}
-	 * on a Perfect release) and leaves it withered.
+	 * Shift+Z released: the ULTIMATE (v0.18.3 rework). It needed a full bar to start and takes all of it, with the 3 min cooldown, the moment
+	 * the ball leaves his hand: the Steel Ball goes out as a real golden projectile, curving after his look like R. If it hits a creature,
+	 * {@link #breakerLanded}; if it misses, it just comes home ({@link #breakerMissed}) and the bar and cooldown stay spent.
 	 */
-	static boolean ballBreaker(ServerPlayer p, boolean perfect) {
+	static boolean ballBreaker(ServerPlayer p) {
 		int i = Spin.readyBall(p);
 		if (i < 0 || !Spin.hasSpin(p, SpinConfig.BREAKER_COST)) {
 			lastRefusal = "ball " + i + " spin " + Spin.state(p).spin;
 			Spin.say(p, i < 0 ? "message.projecthero.spin.need_ball" : "message.projecthero.spin.no_spin", ChatFormatting.GRAY);
 			return false;
 		}
-		LivingEntity t = aimed(p, SpinConfig.BREAKER_RANGE);
-		if (t == null) {
-			lastRefusal = "no target";
-			Spin.say(p, "message.projecthero.spin.no_target", ChatFormatting.GRAY);
-			return false;
-		}
 		lastRefusal = "";
-		Vec3 to = t.position().add(0, t.getBbHeight() * 0.55, 0);
-		Vec3 from = Spin.handPos(p);
-		Vec3 dir = to.subtract(from);
-		double dist = Math.max(0.5, dir.length());
-		SteelBallEntity ball = SteelBallEntity.launch(p, i, SteelBallEntity.MODE_BREAKER,
-				dir.normalize().scale(Math.max(SpinConfig.BALL_SPEED, dist / SpinConfig.BREAKER_STRIKE_DELAY)), to, false, SpinConfig.BREAKER_RANGE + 2,
-				true);
-		if (ball != null) {
-			ball.alreadyStruck(t); // the figure strikes it; the ball turning back from inside it must not add a hit on top
-		}
-		float damage = breakerDamage(perfect);
-		STRIKES.put(p.getUUID(), new Strike(t, Spin.now(p) + SpinConfig.BREAKER_STRIKE_DELAY, damage));
-		fx(p, new SpinFxPayload(SpinFxPayload.BREAKER, t.getId(), from, to, SpinConfig.BREAKER_STRIKE_DELAY, perfect, new int[0]));
-		Spin.sound(p, SpinSounds.BALL_BREAKER, 1.0f, 1.0f);
+		lastBreakerHit = null;
+		Vec3 look = p.getViewVector(1f);
+		SteelBallEntity.launch(p, i, InteractionHand.MAIN_HAND, SteelBallEntity.MODE_BREAKER, look.scale(SpinConfig.BREAKER_BALL_SPEED),
+				p.getEyePosition().add(look.scale(SpinConfig.BREAKER_RANGE)), false, SpinConfig.BREAKER_RANGE, true);
+		Spin.sound(p, SpinSounds.GOLDEN_RELEASE, 1.0f, 0.8f);
+		Spin.sound(p, SpinSounds.BALL_THROW, 0.9f, 0.8f);
 		p.displayClientMessage(Component.translatable("message.projecthero.spin.ball_breaker").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
 				true);
 		pay(p, SpinAbilityManager.BALL_BREAKER, SpinConfig.BREAKER_COST, SpinConfig.BREAKER_COOLDOWN);
@@ -749,15 +741,59 @@ public final class SpinMoves {
 		return true;
 	}
 
-	/** Ball Breaker's strike: doubled on a Perfect release. Pure; public for the tests. */
-	public static float breakerDamage(boolean perfect) {
-		return perfect ? SpinConfig.BREAKER_DAMAGE * SpinConfig.BREAKER_PERFECT_MULT : SpinConfig.BREAKER_DAMAGE;
+	/**
+	 * v0.18.3: the Ball Breaker ball hit {@code t} at {@code at}. The tiny Ball Breaker (the size of the ball) bursts out of it there, spins and
+	 * strikes; {@link SpinConfig#BREAKER_STRIKE_DELAY} ticks later it explodes in energy for {@link SpinConfig#BREAKER_DAMAGE} to {@code t} alone.
+	 */
+	public static void breakerLanded(ServerPlayer p, LivingEntity t, Vec3 at) {
+		lastBreakerHit = t;
+		STRIKES.put(p.getUUID(), new Strike(t, Spin.now(p) + SpinConfig.BREAKER_STRIKE_DELAY, SpinConfig.BREAKER_DAMAGE, at));
+		fx(p, new SpinFxPayload(SpinFxPayload.BREAKER, t.getId(), p.position(), at, SpinConfig.BREAKER_STRIKE_DELAY, false, new int[0]));
+		p.level().playSound(null, at.x, at.y, at.z, SpinSounds.BALL_BREAKER, SoundSource.PLAYERS, 1.0f, 1.4f);
+		if (p.level() instanceof ServerLevel level) {
+			level.sendParticles(Spin.dust(Spin.GOLD, 1.0f), at.x, at.y, at.z, 12, 0.15, 0.15, 0.15, 0.0);
+		}
 	}
 
-	/** Ball Breaker's figure is on its way (for the tests). */
+	/** v0.18.3: the Ball Breaker ball turned back without hitting anyone. */
+	public static void breakerMissed(ServerPlayer p) {
+		lastBreakerHit = null;
+		Spin.say(p, "message.projecthero.spin.breaker_missed", ChatFormatting.GRAY);
+	}
+
+	/** For the tests: who the last Ball Breaker ball hit (null: not yet, or a miss). */
+	public static LivingEntity lastBreakerHit;
+
+	/** Ball Breaker's tiny figure is out and about to explode (for the tests). */
 	public static boolean strikePending(ServerPlayer p) {
 		return STRIKES.containsKey(p.getUUID());
 	}
+
+	/** The explosion: {@link SpinConfig#BREAKER_DAMAGE} through armour to the one target (no splash), and the burst of energy round it. */
+	private static void breakerExplode(ServerPlayer p, Strike strike) {
+		LivingEntity t = strike.target;
+		boolean there = t.isAlive() && !t.isRemoved() && t.level() == p.level();
+		Vec3 c = there ? t.position().add(0, t.getBbHeight() * 0.55, 0) : strike.where;
+		if (there) {
+			Spin.hit(p, t, strike.damage, true);
+			p.displayClientMessage(Component.translatable("message.projecthero.spin.breaker_exploded", Math.round(strike.damage))
+					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+		}
+		if (!(p.level() instanceof ServerLevel level)) {
+			return;
+		}
+		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 2, 0, 0, 0, 0);
+		level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 5, 0.7, 0.5, 0.7, 0);
+		level.sendParticles(Spin.dust(Spin.GOLD, 2.0f), c.x, c.y, c.z, 60, 1.1, 0.9, 1.1, 0.0);
+		level.sendParticles(Spin.dust(BREAKER_LIME, 2.0f), c.x, c.y, c.z, 45, 1.0, 0.8, 1.0, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 40, 0.1, 0.1, 0.1, 0.4);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 30, 0.8, 0.8, 0.8, 0.6);
+		level.playSound(null, c.x, c.y, c.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.2f, 1.1f);
+		level.playSound(null, c.x, c.y, c.z, SpinSounds.BALL_BREAKER, SoundSource.PLAYERS, 1.2f, 0.7f);
+	}
+
+	/** Ball Breaker's lime (the figure's body colour), for the explosion's sparks. */
+	private static final int BREAKER_LIME = 0x8CFF3A;
 
 	// ---------------------------------------------------------------- tick
 
@@ -776,22 +812,11 @@ public final class SpinMoves {
 				releaseCharge(p, s.chargeMove == SpinState.CHARGE_BREAKER ? SpinAbilityManager.BALL_BREAKER : SpinAbilityManager.GOLDEN_SPIN);
 			}
 		}
-		// Ball Breaker strikes
+		// Ball Breaker explodes
 		Strike strike = STRIKES.get(p.getUUID());
 		if (strike != null && now >= strike.at) {
 			STRIKES.remove(p.getUUID());
-			LivingEntity t = strike.target;
-			if (t.isAlive() && !t.isRemoved() && t.level() == p.level()) {
-				Spin.hit(p, t, strike.damage, true);
-				if (t.isAlive()) {
-					SpinMarks.age(t, SpinConfig.AGING_TICKS);
-				}
-				Vec3 c = t.position().add(0, t.getBbHeight() * 0.6, 0);
-				ServerLevel level = (ServerLevel) p.level();
-				level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-				level.sendParticles(Spin.dust(Spin.GOLD, 1.6f), c.x, c.y, c.z, 30, 0.4, 0.6, 0.4, 0.0);
-				level.playSound(null, c.x, c.y, c.z, SpinSounds.BALL_HIT, SoundSource.PLAYERS, 1.0f, 0.7f);
-			}
+			breakerExplode(p, strike);
 		}
 		wreckTick(p, now);
 		// Spin Step

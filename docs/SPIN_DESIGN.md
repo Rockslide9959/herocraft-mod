@@ -127,7 +127,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 | G | Spin Touch | slowed (Slowness III 3 s); mobs drop their held item, players never do | `TOUCH_DAMAGE` 11, 20 Spin, 1 s |
 | Shift+G | Spin Quake | cone 8 long, 35 deg each side: hit, thrown up, spun 2 s | `QUAKE_DAMAGE` 14, launch 0.9, 25 Spin, 3 s |
 | hold Z | Golden Spin | the Golden Rectangle; Perfect = 24 through armour on a 40-block line; a miss = a plain R throw | `GOLDEN_PERFECT_DAMAGE` 24, 50 Spin, 12 s |
-| hold Shift+Z | ULTIMATE Ball Breaker | starts only with a FULL bar, takes it all; the Ball Breaker figure strikes the aimed target and withers it (Weakness II + Slowness III 10 s); Perfect doubles | `BREAKER_DAMAGE` 30 (60 Perfect), 100 Spin, 3 min |
+| hold Shift+Z | ULTIMATE Ball Breaker | **reworked in v0.18.3, see below**: a thrown golden ball; on a hit a tiny Ball Breaker explodes on the target | `BREAKER_DAMAGE` 500 flat, 100 Spin, 3 min |
 | X | Spin Step | low skating dash, 1.4 b/t for 8 ticks (~11 blocks), no fall damage; the horse skates when riding | 10 Spin, 1 s |
 | Shift+X | Valkyrie | unchanged | |
 | V | Spin Scan | mobs (not players) within 40 blocks glow through walls 6 s | 15 Spin, 8 s |
@@ -135,7 +135,7 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
 | hold C | Spin Shield | one ball spins in front; front projectiles knocked back the way he faces (they become his); drains while held | 10 Spin + 10/s (net 6/s with regen), 10 s max, 1 s after |
 | Shift+C | Face Spin | unchanged | 20 Spin |
 
-- **Perfect streak (new passive):** each Perfect release in a row (Golden Spin or Ball Breaker) refunds `STREAK_REFUND` 10 Spin and makes
+- **Perfect streak (new passive):** each Perfect release in a row (Golden Spin; Ball Breaker too until v0.18.3) refunds `STREAK_REFUND` 10 Spin and makes
   the next Golden Spin rectangle close `STREAK_STEP_TICKS` 3 ticks sooner (up to `STREAK_MAX` 5: 30 -> 15 ticks, halved on a horse,
   floor `STREAK_MIN_CHARGE` 7). A miss resets it. Saved as `perfect_streak` in the Spin state; HUD tag "Perfect xN".
 - **On Valkyrie:** plain G is the Ball Breaker hold (Shift would dismount); Z is the Golden Spin anyway.
@@ -150,6 +150,26 @@ Ball Breaker model (back in v0.18.2, see below) are gone.
   spinStepSkatesLowAndFast, spinScanFindsMobsNotPlayers, spinShieldDeflectsArrowsFromTheFront, spinHealHealsSelfAndAlly,
   ballBreakerNeedsAFullBar, ballBreakerPerfectDoubles, perfectStreakSpeedsTheRectangleAndRefunds, keysRouteToTheSpinAndHAndNDoNothing).
 - Lang changes: `scratchpad/spin/spin_revamp_lang.js` (key by key).
+
+## v0.18.3 Ball Breaker rework (user)
+"Player throws the steel ball and if it hits the target then it spawns in ball breaker, make ball breaker as big as the steel ball
+please, then ball breaker explodes in energy and the target takes 500 damage." User answers: keep the full bar and 3 min cooldown, no
+Perfect doubling (flat 500), a miss still spends the bar and starts the cooldown, bosses take the full 500 (no cap).
+
+- **Throw:** hold Shift+Z (full bar) runs the Golden Rectangle as a wind-up only; releasing at any moment throws (`SpinMoves.ballBreaker`).
+  No Perfect bonus, no Perfect flash, the streak is untouched. The bar and cooldown are paid as the ball leaves the hand. The ball is a
+  real projectile (`SteelBallEntity.MODE_BREAKER`, golden, spiral trail), `BREAKER_BALL_SPEED` 1.5, curving after the look like R,
+  `BREAKER_RANGE` 30. A block or the range end turns it home and says "Ball Breaker missed" (`breakerMissed`).
+- **Hit:** the ball deals nothing itself (`SpinMoves.breakerLanded`). The client (`SpinFx.renderBreaker`) draws the lime `BallBreakerModel`
+  at `TINY_SCALE` 0.18 (about 0.47 blocks, the ball is 0.4) where the ball hit, riding with the target: it bursts out and rises (5 ticks),
+  spins two turns, winds back and palms the target. At `BREAKER_STRIKE_DELAY` 20 ticks it explodes: 500 through armour via `Spin.hit`
+  (`GOLDEN_SPIN` damage type, the player as attacker, so the boss threat table records it), a white flash, a swelling gold + lime energy
+  ball, two ground shockwave rings and a tilted ring, server particles (flash, explosions, gold/lime dust, end rods, sparks) and an
+  explosion sound. Action bar: "BALL BREAKER! 500 damage".
+- **Choices:** single target, no splash. The old Weakness II / Slowness III aging is gone (500 ends nearly anything; on a boss it would
+  only be a footnote); `SpinMarks.age` stays for now, unused. `MAX_HIT` 30 never applies to it (`Spin.hit` caps at `max(amount, 30)`).
+  No boss caps it (there is no boss-side per-hit cap); a boss's own defences, like Doomsday's adaptation, work as on any hit.
+- Tests: `SpinGameTests.ballBreakerHitDeals500`, `ballBreakerMissStillSpends`.
 
 ## v0.18.2 Steel Ball Run (user-approved quest line)
 Package `spin/quest` (client `client/spin/quest`), every number in `QuestConfig`, art `scratchpad/spin/gen_quest_art.js`, text

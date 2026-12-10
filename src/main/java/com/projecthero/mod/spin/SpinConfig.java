@@ -191,16 +191,23 @@ public final class SpinConfig {
 	public static final int STREAK_MIN_CHARGE = 2 * PERFECT_WINDOW + 1;
 
 	// ---------------------------------------------------------------- hold Shift+Z: ULTIMATE Ball Breaker
-	/** The strike; a Perfect release multiplies it by {@link #BREAKER_PERFECT_MULT}. */
-	public static final float BREAKER_DAMAGE = 30f;
-	public static final float BREAKER_PERFECT_MULT = 2f;
-	/** It takes the whole bar, and only starts charging with a FULL bar. */
+	/**
+	 * v0.18.3 rework (user: "Player throws the steel ball and if it hits the target then it spawns in ball breaker, make ball breaker as
+	 * big as the steel ball please, then ball breaker explodes in energy and the target takes 500 damage"). Hold Shift+Z to wind up (the
+	 * Golden Rectangle, no bonus for a Perfect), let go to throw the ball. On a hit, the tiny figure explodes for this much damage through
+	 * armour, to that one target only, bosses included (no cap). Flat: no Perfect doubling.
+	 */
+	public static final float BREAKER_DAMAGE = 500f;
+	/** It takes the whole bar, and only starts charging with a FULL bar. A miss still spends it (and starts the cooldown). */
 	public static final float BREAKER_COST = SPIN_MAX;
 	public static final int BREAKER_COOLDOWN = 3 * 60 * 20;
+	/** How far the thrown ball flies before it turns back. */
 	public static final double BREAKER_RANGE = 30.0;
-	/** The figure reaches the target and strikes this long after the release. */
-	public static final int BREAKER_STRIKE_DELAY = 10;
-	/** Withered: Weakness II and Slowness III for 10 s (and the grey, cracked look). */
+	/** The golden ball flies a little faster than R's (blocks a tick). */
+	public static final double BREAKER_BALL_SPEED = 1.5;
+	/** From the hit to the explosion: the tiny figure bursts out of the ball, spins, strikes, then explodes. */
+	public static final int BREAKER_STRIKE_DELAY = 20;
+	/** Withered (the old Ball Breaker's mark, unused by it since v0.18.3): Weakness II and Slowness III for 10 s (and the grey, cracked look). */
 	public static final int AGING_TICKS = 10 * 20;
 	public static final int AGING_WEAKNESS_AMP = 1;
 	public static final int AGING_SLOW_AMP = 2;

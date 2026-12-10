@@ -703,57 +703,72 @@ public class SpinGameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- v0.17.7 revamp: Ball Breaker and the Perfect streak
 
-	/** The ULTIMATE only starts with a FULL bar; a release off the frame still strikes at the base damage and withers the target. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void ballBreakerNeedsAFullBar(GameTestHelper helper) {
+	/**
+	 * v0.18.3 rework: the ULTIMATE only starts with a FULL bar; let go and the golden ball is thrown (paid at once, 3 min cooldown). It hits,
+	 * the tiny Ball Breaker comes out, and BREAKER_STRIKE_DELAY ticks later the target takes a flat 500 through armour. No aging any more.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void ballBreakerHitDeals500(GameTestHelper helper) {
+		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 500f && SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX
+				&& SpinConfig.BREAKER_COOLDOWN == 3 * 60 * 20, "500 damage, the whole bar, 3 min");
 		ServerPlayer p = spin(helper);
-		Zombie z = zombie(helper, 5.5, 1.5, 200);
+		Zombie z = zombie(helper, 5.5, 1.5, 1000);
 		z.setNoAi(true);
+		z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
 		look(p, z);
 		Spin.setSpin(p, SpinConfig.SPIN_MAX - 1f);
 		helper.assertTrue(!SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER) && SpinMoves.lastRefusal.equals("bar not full"),
 				"99 Spin: Shift+Z won't even start");
 		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE && Math.abs(Spin.spin(p) - 99f) < 0.01f, "and nothing is paid");
 		Spin.setSpin(p, SpinConfig.SPIN_MAX);
-		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "a full bar: the rectangle starts");
-		float[] before = { z.getHealth() };
-		helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "let go at once (not Perfect): it still comes out (" + SpinMoves.lastRefusal + ")");
-		helper.assertTrue(SpinMoves.strikePending(p) && Spin.spin(p) < 0.01f, "the whole bar spent, the figure on its way");
+		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "a full bar: the wind-up starts");
+		float before = z.getHealth();
+		helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "let go: the ball is thrown (" + SpinMoves.lastRefusal + ")");
+		helper.assertTrue(Spin.spin(p) < 0.01f, "the whole bar spent on the throw");
 		helper.assertTrue(SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) > SpinConfig.BREAKER_COOLDOWN - 5, "3 min cooldown");
+		helper.assertTrue(Spin.perfectStreak(p) == 0, "no Perfect streak from Ball Breaker");
+		helper.assertTrue(!helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(40),
+				b -> b.mode() == SteelBallEntity.MODE_BREAKER && b.golden()).isEmpty(), "a golden Ball Breaker ball is in the air");
 		ticker(helper, p);
-		helper.runAfterDelay(SpinConfig.BREAKER_STRIKE_DELAY + 4, () -> {
-			helper.assertTrue(!SpinMoves.strikePending(p), "it struck");
-			helper.assertTrue(near(ratio(before[0], z, SpinConfig.BREAKER_DAMAGE)), "the base strike, lost " + (before[0] - z.getHealth()));
-			helper.assertTrue(SpinMarks.aged(z) && z.getEffect(MobEffects.WEAKNESS).getAmplifier() == SpinConfig.AGING_WEAKNESS_AMP
-					&& z.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == SpinConfig.AGING_SLOW_AMP, "withered: Weakness II, Slowness III");
-			helper.assertTrue(!z.hasEffect(MobEffects.WITHER), "no Wither effect any more");
+		long[] landedAt = { -1 };
+		helper.onEachTick(() -> {
+			if (landedAt[0] < 0 && SpinMoves.lastBreakerHit == z) {
+				landedAt[0] = helper.getLevel().getGameTime();
+				helper.assertTrue(SpinMoves.strikePending(p), "the tiny Ball Breaker is out");
+				helper.assertTrue(z.getHealth() == before, "the ball itself deals nothing: the explosion does");
+			}
+		});
+		helper.runAfterDelay(15 + SpinConfig.BREAKER_STRIKE_DELAY + 5, () -> {
+			helper.assertTrue(landedAt[0] > 0, "the ball hit the zombie");
+			helper.assertTrue(!SpinMoves.strikePending(p), "it exploded");
+			helper.assertTrue(near(ratio(before, z, SpinConfig.BREAKER_DAMAGE)), "500 through armour, lost " + (before - z.getHealth()));
+			helper.assertTrue(!SpinMarks.aged(z) && !z.hasEffect(MobEffects.WEAKNESS) && !z.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+					"no more Weakness / Slowness");
 			helper.succeed();
 		});
 	}
 
-	/** A Perfect release doubles the ULTIMATE's strike. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void ballBreakerPerfectDoubles(GameTestHelper helper) {
-		helper.assertTrue(Math.abs(SpinMoves.breakerDamage(true) - SpinConfig.BREAKER_PERFECT_MULT * SpinMoves.breakerDamage(false)) < 1.0e-4f
-				&& SpinConfig.BREAKER_PERFECT_MULT == 2f, "Perfect = x2");
-		helper.assertTrue(SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX, "it costs the whole bar");
+	/** v0.18.3: a miss still spends the whole bar and starts the cooldown; nothing is hurt and the ball comes home. No splash either. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void ballBreakerMissStillSpends(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
-		Zombie z = zombie(helper, 5.5, 1.5, 300);
+		Zombie z = zombie(helper, 5.5, 5.5, 100); // off to the side, not aimed at
 		z.setNoAi(true);
-		look(p, z);
-		int t = SpinConfig.GOLDEN_CHARGE_TICKS;
-		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "Shift+Z with a full bar");
-		helper.assertTrue(Spin.chargeTarget(p) == t, "the Ball Breaker rectangle ignores the streak: 30 ticks");
-		float[] before = new float[1];
+		p.setYRot(180f); // facing away from it, into the test area's wall
+		p.setXRot(-10f);
+		Spin.setSpin(p, SpinConfig.SPIN_MAX);
+		helper.assertTrue(SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER), "a full bar: the wind-up starts");
+		helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "let go: thrown");
+		helper.assertTrue(Spin.spin(p) < 0.01f && SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) > SpinConfig.BREAKER_COOLDOWN - 5,
+				"paid and on cooldown at once");
 		ticker(helper, p);
-		helper.runAfterDelay(t, () -> {
-			look(p, z);
-			before[0] = z.getHealth();
-			helper.assertTrue(SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER), "released on the frame (" + SpinMoves.lastRefusal + ")");
-			helper.assertTrue(Spin.perfectStreak(p) == 1, "a Perfect: the streak is 1");
-		});
-		helper.runAfterDelay(t + SpinConfig.BREAKER_STRIKE_DELAY + 4, () -> {
-			helper.assertTrue(near(ratio(before[0], z, SpinMoves.breakerDamage(true))), "Perfect: double, lost " + (before[0] - z.getHealth()));
+		helper.runAfterDelay(100, () -> {
+			helper.assertTrue(SpinMoves.lastBreakerHit == null && !SpinMoves.strikePending(p), "it hit no one");
+			helper.assertTrue(z.getHealth() == 100f, "nothing nearby was hurt, lost " + (100f - z.getHealth()));
+			helper.assertTrue(Spin.spin(p) < SpinConfig.SPIN_MAX && SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER) > 0,
+					"still spent, still cooling down");
+			helper.assertTrue(helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(60)).isEmpty() && Spin.readyBall(p) >= 0,
+					"the ball came home");
 			helper.succeed();
 		});
 	}
@@ -804,8 +819,9 @@ public class SpinGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void ultimateNumbersSitInCityTier(GameTestHelper helper) {
-		helper.assertTrue(SpinConfig.BREAKER_DAMAGE >= 25f && SpinConfig.BREAKER_DAMAGE <= 30f, "Ball Breaker strikes inside City's 25-30, got " + SpinConfig.BREAKER_DAMAGE);
-		helper.assertTrue(SpinConfig.AGING_TICKS == 200, "withered for 10 s");
+		// v0.18.3 (user): Ball Breaker is a flat 500 now, far past the City tier on purpose
+		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 500f, "Ball Breaker explodes for 500, got " + SpinConfig.BREAKER_DAMAGE);
+		helper.assertTrue(SpinConfig.GOLDEN_PERFECT_DAMAGE <= SpinConfig.MAX_HIT, "the other big hit stays inside the cap");
 		helper.succeed();
 	}
 
@@ -823,7 +839,7 @@ public class SpinGameTests implements FabricGameTest {
 		p.startRiding(h, true);
 		z.invulnerableTime = 0;
 		float b2 = z.getHealth();
-		helper.assertTrue(Spin.hit(p, z, SpinConfig.BREAKER_DAMAGE, true), "a riding ultimate-sized hit lands");
+		helper.assertTrue(Spin.hit(p, z, SpinConfig.MAX_HIT, true), "a riding cap-sized hit lands");
 		helper.assertTrue(b2 - z.getHealth() <= SpinConfig.MAX_HIT + 0.01f, "riding x1.3 is capped at 30, lost " + (b2 - z.getHealth()));
 		helper.succeed();
 	}

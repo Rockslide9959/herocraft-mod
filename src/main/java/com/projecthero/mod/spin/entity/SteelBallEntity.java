@@ -36,7 +36,8 @@ import net.minecraft.world.phys.Vec3;
  *   pop off round the target ({@code SpinMoves.startWreck}).</li>
  *   <li>{@link #MODE_PIERCE}: the Golden Spin's ball -- the damage was dealt along the line already; it flies through
  *   everything to the line's end, golden.</li>
- *   <li>{@link #MODE_BREAKER}: Ball Breaker's ball -- flies to the target, where the figure bursts out.</li>
+ *   <li>{@link #MODE_BREAKER}: v0.18.3 Ball Breaker's golden ball -- thrown and curving like R; on a creature it deals nothing itself, the
+ *   tiny Ball Breaker bursts out of it there ({@code SpinMoves.breakerLanded}); a miss just comes home.</li>
  * </ul>
  * Steering (the old Twin Balls; no move passes {@code steer} since the v0.17.7 revamp) curves a ball in onto its aim point.
  */
@@ -103,7 +104,7 @@ public class SteelBallEntity extends Projectile {
 		ball.start = ball.position();
 		ball.aim = aim;
 		ball.steering = steer;
-		ball.curving = (mode == MODE_HIT || mode == MODE_WRECK) && !golden;
+		ball.curving = (mode == MODE_HIT || mode == MODE_WRECK) && !golden || mode == MODE_BREAKER; // v0.18.3: Ball Breaker curves like R
 		ball.aimDist = aim == null ? 0.0 : aim.distanceTo(owner.getEyePosition());
 		ball.range = range;
 		ball.setDeltaMovement(velocity);
@@ -196,7 +197,7 @@ public class SteelBallEntity extends Projectile {
 			}
 			Vec3 next = pos.add(v);
 			setDeltaMovement(v);
-			if (mode() == MODE_HIT || mode() == MODE_WRECK) {
+			if (hitsFirst()) {
 				HitResult hit = sweep(pos, v);
 				if (hit.getType() == HitResult.Type.ENTITY) {
 					onHitEntity((EntityHitResult) hit);
@@ -214,7 +215,7 @@ public class SteelBallEntity extends Projectile {
 			}
 			setDeltaMovement(v);
 			setPos(next);
-			boolean arrived = mode() != MODE_HIT && mode() != MODE_WRECK && aim != null && next.distanceToSqr(aim) < v.lengthSqr() + 0.25;
+			boolean arrived = !hitsFirst() && aim != null && next.distanceToSqr(aim) < v.lengthSqr() + 0.25;
 			if (arrived || next.distanceToSqr(start) > range * range) {
 				startReturn();
 			}
@@ -498,7 +499,15 @@ public class SteelBallEntity extends Projectile {
 		return lerpSteps > 0 ? lerpZ : getZ();
 	}
 
+	/** R, Shift+R and (v0.18.3) Ball Breaker: a real projectile that stops at the first creature or block it meets. */
+	private boolean hitsFirst() {
+		return mode() == MODE_HIT || mode() == MODE_WRECK || mode() == MODE_BREAKER;
+	}
+
 	private void startReturn() {
+		if (!level().isClientSide() && mode() == MODE_BREAKER && struck.isEmpty() && !returning() && getOwner() instanceof ServerPlayer p) {
+			com.projecthero.mod.spin.SpinMoves.breakerMissed(p); // v0.18.3: a miss -- the bar and the cooldown are spent anyway
+		}
 		entityData.set(RETURNING, true);
 		homing = null;
 		steering = false;
@@ -555,6 +564,11 @@ public class SteelBallEntity extends Projectile {
 			return;
 		}
 		struck.add(target.getUUID());
+		if (mode() == MODE_BREAKER) {
+			// v0.18.3: the ball's hit is only the delivery -- the tiny Ball Breaker bursts out of it here and explodes (SpinMoves)
+			com.projecthero.mod.spin.SpinMoves.breakerLanded(p, target, hit.getLocation().add(0, getBbHeight() * 0.5, 0));
+			return;
+		}
 		if (mode() == MODE_WRECK) {
 			// v0.17.7 Wrecking Ball: the ball's own hit, then its studs pop off round the target
 			Spin.hit(p, target, SpinConfig.WRECK_BALL_DAMAGE, false);
