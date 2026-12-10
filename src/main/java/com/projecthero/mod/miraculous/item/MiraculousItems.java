@@ -139,7 +139,7 @@ public final class MiraculousItems {
 		output.accept(CAMEMBERT);
 		output.accept(MACARON);
 		output.accept(CHEESE_WEDGE);
-		if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("red_ranger")) { // v0.18.2: only while Dino Charge is not held back (ReleaseGate); public since v0.18.3
+		if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("red_ranger")) { // v0.18.2: only while Dino Charge is not held back (ReleaseGate)
 			com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(output);
 		}
 	}

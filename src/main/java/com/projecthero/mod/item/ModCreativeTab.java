@@ -138,7 +138,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.beastboy.BeastBoyItems.addToCreativeTab(output); // v0.17.3 Beast Boy: the Sakutia Serum
 				com.projecthero.mod.doctorfate.DoctorFateItems.addToCreativeTab(output); // v0.17.3: Doctor Fate
 				com.projecthero.mod.vision.VisionCradle.addToCreativeTab(output); // v0.17.3: Vision -- the Synthezoid Cradle
-				// v0.18.2: these five can be held back from a release (ReleaseGate); all public since v0.18.3
+				// v0.18.2: these five can be held back from a release (ReleaseGate); held back in v0.18.2 and v0.18.3
 				if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("rogue")) {
 					com.projecthero.mod.rogue.RogueItems.addToCreativeTab(output); // v0.18.2: Rogue
 				}

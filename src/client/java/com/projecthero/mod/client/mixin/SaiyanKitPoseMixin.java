@@ -15,7 +15,8 @@ import net.minecraft.world.entity.player.Player;
  * v0.17.3 Saiyan revamp: the move kit's limb poses on every player model ({@link SaiyanKitPose#apply}).
  * <p>v0.18.3: listed AFTER {@code HumanoidModelMixin} in projecthero.client.mixins.json, so its per-frame torso reset
  * ({@code projecthero$resetTorsoZ}, TAIL) runs before these poses instead of after them -- after them it undid the hip bend's
- * forward neck and the Exhausted pose's arms hung detached in front of the torso.
+ * forward neck and the Exhausted pose's arms hung detached in front of the torso. (Since the reset moved to HEAD later in
+ * v0.18.3 the list order no longer matters for any pose.)
  */
 @Mixin(HumanoidModel.class)
 public abstract class SaiyanKitPoseMixin {

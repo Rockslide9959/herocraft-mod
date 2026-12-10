@@ -1,0 +1,312 @@
+// v0.18.3 backpack equip / take off / bed slot / bedroll film harness (self-driving, self-closing, 3 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/BackpackEquipFilmHarness.java, add "com.projecthero.mod.client.BackpackEquipFilmHarness"
+// to the client entrypoints in fabric.mod.json, write run/bpequip.flag = "<out dir>", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.backpack.BackpackItem;
+import com.projecthero.mod.backpack.BackpackMenu;
+import com.projecthero.mod.backpack.BackpackMod;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/BackpackEquipFilmHarness.v0183.java.txt. */
+public final class BackpackEquipFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static File film;
+	private static volatile int ticks;
+	private static volatile boolean recording;
+	private static int frame;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("bpequip.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		film = new File(out, "film");
+		film.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (recording && ticks % 2 == 0 && mc.level != null) {
+				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "bpequip-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			recording = false;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "bpequip-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	/** The backpack screen's button whose label is {@code key}; moves the mouse over it, then optionally presses it. */
+	private static void button(String key, boolean press) {
+		client(() -> {
+			if (!(MC.screen instanceof AbstractContainerScreen<?> scr)) {
+				throw new IllegalStateException("no screen for " + key);
+			}
+			for (var c : scr.children()) {
+				if (c instanceof Button b && b.visible && b.getMessage().equals(Component.translatable(key))) {
+					double scale = MC.getWindow().getGuiScale();
+					org.lwjgl.glfw.GLFW.glfwSetCursorPos(MC.getWindow().getWindow(), (b.getX() + b.getWidth() / 2.0) * scale,
+							(b.getY() + b.getHeight() / 2.0) * scale);
+					if (press) {
+						b.onPress();
+					}
+					return;
+				}
+			}
+			throw new IllegalStateException("no button " + key);
+		});
+	}
+
+	private static void mouseAway() {
+		client(() -> org.lwjgl.glfw.GLFW.glfwSetCursorPos(MC.getWindow().getWindow(), 4, 4));
+	}
+
+	private static boolean backpackScreen(boolean fromBack) {
+		return MC.screen instanceof AbstractContainerScreen<?> s && s.getMenu() instanceof BackpackMenu m && m.fromBack() == fromBack;
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "BPEQ_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			p.serverLevel().setWeatherParameters(6000, 0, false, false);
+			ServerLevel level = p.serverLevel();
+			BlockPos c = p.blockPosition();
+			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+			// a clean grass pad to lie on
+			for (BlockPos q : BlockPos.betweenClosed(c.getX() - 6, y - 1, c.getZ() - 6, c.getX() + 6, y - 1, c.getZ() + 6)) {
+				level.setBlockAndUpdate(q, Blocks.GRASS_BLOCK.defaultBlockState());
+			}
+			for (BlockPos q : BlockPos.betweenClosed(c.getX() - 6, y, c.getZ() - 6, c.getX() + 6, y + 5, c.getZ() + 6)) {
+				level.setBlockAndUpdate(q, Blocks.AIR.defaultBlockState());
+			}
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(c.getX() + 0.5, y, c.getZ() + 0.5, 180f, 10f);
+			var inv = p.getInventory();
+			inv.clearContent();
+			ItemStack bp = new ItemStack(BackpackMod.IRON);
+			BackpackItem.writeContents(bp, java.util.List.of(new ItemStack(Items.DIAMOND, 12), new ItemStack(Items.BREAD, 16), new ItemStack(Items.TORCH, 48),
+					new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.OAK_LOG, 32)));
+			inv.selected = 0;
+			inv.setItem(0, bp);
+			inv.setItem(1, new ItemStack(Items.STONE_SWORD));
+			inv.setItem(9, new ItemStack(Items.CYAN_BED));
+			inv.setItem(10, new ItemStack(Items.COBBLESTONE, 40));
+			log("spawn before " + p.getRespawnPosition());
+		});
+		ticks(40);
+		client(() -> MC.gui.getChat().clearMessages(false));
+
+		// 1: right-click the held backpack -> its screen, with Equip on back
+		recording = true;
+		ticks(10);
+		server(p -> BackpackItem.open(p, p.getInventory().selected));
+		until("hand screen", 100, () -> backpackScreen(false));
+		ticks(10);
+		button("container.projecthero.backpack.equip", false);
+		ticks(12);
+		shot("01_backpack_from_hand_equip_button");
+		mouseAway();
+		ticks(4);
+		shot("01b_backpack_from_hand");
+		button("container.projecthero.backpack.equip", true);
+		until("worn screen", 100, () -> backpackScreen(true));
+		ticks(10);
+		button("container.projecthero.backpack.take_off", false);
+		ticks(12);
+		shot("02_worn_screen_take_off");
+		mouseAway();
+		client(() -> MC.setScreen(null));
+		ticks(10);
+
+		// 2: on the back
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ticks(25);
+		shot("03_worn_on_back");
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		ticks(5);
+
+		// 3: B opens the worn one; put the bed in the bed slot
+		client(() -> KeyMapping.click(ModKeyBindings.OPEN_BACKPACK.getDefaultKey()));
+		until("B screen", 100, () -> backpackScreen(true));
+		ticks(15);
+		server(p -> {
+			if (p.containerMenu instanceof BackpackMenu m) {
+				m.getSlot(m.bedSlotIndex() - 36).getItem(); // (inventory slot 9 holds the bed)
+				m.quickMoveStack(p, m.bedSlotIndex() - 36);
+				m.broadcastChanges();
+				log("bed slot " + m.bed());
+			}
+		});
+		ticks(10);
+		button("container.projecthero.backpack.bedroll", false);
+		ticks(12);
+		shot("04_bed_slot_bedroll_button");
+		mouseAway();
+
+		// 4: take off -> back in the hand, the screen flips to Equip on back; equip again
+		button("container.projecthero.backpack.take_off", true);
+		until("hand screen again", 100, () -> backpackScreen(false));
+		ticks(15);
+		shot("05_taken_off_back_in_hand");
+		server(p -> log("after take off: hand=" + p.getMainHandItem() + " worn=" + BackpackMod.wearing(p)));
+		button("container.projecthero.backpack.equip", true);
+		until("worn screen again", 100, () -> backpackScreen(true));
+		ticks(10);
+		client(() -> MC.setScreen(null));
+
+		// 5: night: B, Lay out bedroll
+		server(p -> p.serverLevel().setDayTime(18000));
+		ticks(20);
+		client(() -> KeyMapping.click(ModKeyBindings.OPEN_BACKPACK.getDefaultKey()));
+		until("B screen at night", 100, () -> backpackScreen(true));
+		ticks(10);
+		button("container.projecthero.backpack.bedroll", false);
+		ticks(8);
+		button("container.projecthero.backpack.bedroll", true);
+		until("asleep", 100, () -> MC.player.isSleeping());
+		server(p -> log("asleep=" + p.isSleeping() + " bedroll=" + p.getAttached(BackpackMod.BEDROLL) + " spawn=" + p.getRespawnPosition()));
+		client(() -> {
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+		});
+		ticks(30);
+		shot("06_sleeping_on_bedroll_front");
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ticks(20);
+		shot("07_sleeping_on_bedroll_back");
+		until("woke", 400, () -> !MC.player.isSleeping());
+		ticks(20);
+		client(() -> MC.options.hideGui = false);
+		server(p -> log("woke: daytime=" + p.serverLevel().getDayTime() % 24000 + " spawn=" + p.getRespawnPosition()));
+		ticks(20);
+		shot("08_morning_after");
+		recording = false;
+	}
+}
