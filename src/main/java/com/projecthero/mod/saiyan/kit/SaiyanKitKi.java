@@ -361,7 +361,7 @@ final class SaiyanKitKi {
 		return switch (r.id) {
 			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_COLOR;
 			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_COLOR;
-			default -> kiColor(f);
+			default -> kameColor(f);
 		};
 	}
 
@@ -580,7 +580,7 @@ final class SaiyanKitKi {
 			}
 		}
 		Vec3 eye = p.getEyePosition();
-		fx(p, SaiyanKitFxPayload.KI_EXPLOSION, p.getId(), eye, fwd, (float) SaiyanKitConfig.EXPLOSION_LENGTH, kiColor(form),
+		fx(p, SaiyanKitFxPayload.KI_EXPLOSION, p.getId(), eye, fwd, (float) SaiyanKitConfig.EXPLOSION_LENGTH, kameColor(form),
 				(int) Math.round(SaiyanKitConfig.EXPLOSION_WIDTH * 10));
 		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.9f, 1.25f);
 		soundAt(level(p), eye.add(fwd.scale(SaiyanKitConfig.EXPLOSION_LENGTH * 0.5)), SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 0.9f);
@@ -608,7 +608,7 @@ final class SaiyanKitKi {
 		AABB area = new AABB(from, far).inflate(half + 1.0, SaiyanKitConfig.EXPLOSION_HEIGHT, half + 1.0);
 		List<LivingEntity> out = new ArrayList<>();
 		for (LivingEntity e : HeroTargets.harmable(p.level(), p, area)) {
-			if (e == p || !e.isAlive()) {
+			if (e == p || !e.isAlive() || spared(e)) {
 				continue;
 			}
 			if (inBox(from, fwd, eye, e.getBoundingBox())) {
@@ -616,6 +616,11 @@ final class SaiyanKitKi {
 			}
 		}
 		return out;
+	}
+
+	/** v0.18.3 (user): the Ki Explosion spares villagers (and wandering traders) and anyone's pet; squadmates are spared by canHarm. */
+	public static boolean spared(LivingEntity e) {
+		return e instanceof net.minecraft.world.entity.npc.AbstractVillager || HeroTargets.ownerOf(e) != null;
 	}
 
 	/** Whether a body {@code b} is in the Ki Explosion's box from feet {@code from}, flat {@code fwd}, eyes at {@code eyeY}. Public for the tests. */

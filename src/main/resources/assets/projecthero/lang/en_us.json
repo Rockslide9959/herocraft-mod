@@ -13523,7 +13523,7 @@
   "projecthero.saiyan.ability.beam": "Kamehameha",
   "projecthero.saiyan.ability.beam.desc": "Hold G, release to fire. Full in 2.5 seconds: 30 to 60. Keep holding up to 10 seconds and the damage climbs smoothly to 3x (90 to 180) at no extra Ki; at 10 seconds it fires on its own. You walk slowly while charging on the ground and hover in the air. It breaks weak blocks (leaves, glass, dirt) and clashes with other beams. 18 s cooldown.",
   "projecthero.saiyan.ability.ki_explosion": "Ki Explosion",
-  "projecthero.saiyan.ability.ki_explosion.desc": "Shift+G. One huge blast at once over an area 6 blocks wide and 20 long in front of you: everyone in it takes 15 to 30 and is thrown back. Squadmates are spared and no blocks break. 8 s cooldown, no Ki.",
+  "projecthero.saiyan.ability.ki_explosion.desc": "Shift+G. One huge blast at once over an area 6 blocks wide and 20 long in front of you: everyone in it takes 15 to 30 and is thrown back. Squadmates, villagers and pets are spared, and no blocks break. 8 s cooldown, no Ki.",
   "projecthero.saiyan.ability.spirit_bomb": "Spirit Bomb",
   "projecthero.saiyan.ability.spirit_bomb.desc": "Hold up to 6 seconds, release to throw. You can't move while it gathers life from the animals, villagers, allies and crops around you (none of them are harmed). More life, bigger bomb: 500 damage at full size in Base, rising with your Power % to 1,000, half that with no life near. Bosses take all of it. 60 s cooldown.",
   "projecthero.saiyan.ability.rush": "Saiyan Rush",

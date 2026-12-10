@@ -280,6 +280,36 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** A squadmate, a villager and somebody's pet inside the box are all spared; the zombie beside them is hit. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void kiExplosionSparesAlliesVillagersAndPets(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		Zombie z = target(helper, 0, 2);
+		ServerPlayer mate = helper.makeMockServerPlayerInLevel();
+		mate.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		Vec3 m = helper.absoluteVec(new Vec3(2.0, 2.0, 4.5));
+		mate.moveTo(m.x, m.y, m.z, 0f, 0f);
+		com.projecthero.mod.squad.SquadManager squads = com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer());
+		com.projecthero.mod.squad.Squad squad = squads.create("kiexp" + p.getUUID().toString().substring(0, 6), p.getUUID());
+		squads.addMember(squad, mate.getUUID());
+		net.minecraft.world.entity.npc.Villager villager = helper.spawn(EntityType.VILLAGER, new net.minecraft.core.BlockPos(5, 2, 4));
+		villager.setNoAi(true);
+		net.minecraft.world.entity.animal.Wolf wolf = helper.spawn(EntityType.WOLF, new net.minecraft.core.BlockPos(3, 2, 5));
+		wolf.setNoAi(true);
+		wolf.setTame(true, false);
+		wolf.setOwnerUUID(java.util.UUID.randomUUID()); // somebody else's pet
+		float mateHp = mate.getHealth(), villagerHp = villager.getHealth(), wolfHp = wolf.getHealth();
+		helper.assertTrue(SaiyanKit.inExplosionBox(p.position(), new Vec3(0, 0, 1), p.getEyeY(), villager.getBoundingBox())
+				&& SaiyanKit.inExplosionBox(p.position(), new Vec3(0, 0, 1), p.getEyeY(), wolf.getBoundingBox()), "both stand in the box");
+		SaiyanKit.press(p, SaiyanKit.EXPLOSION, true);
+		helper.assertTrue(taken(z) > 0f, "the zombie is hit");
+		helper.assertTrue(mate.getHealth() == mateHp, "the squadmate is spared");
+		helper.assertTrue(villager.getHealth() == villagerHp, "the villager is spared");
+		helper.assertTrue(wolf.getHealth() == wolfHp, "the pet is spared");
+		squads.disband(squad);
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- X
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)

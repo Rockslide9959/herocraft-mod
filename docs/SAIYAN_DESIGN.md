@@ -349,11 +349,12 @@ the first-person arm did not match the game for the off arm).
     `SaiyanKit.end` always removes it.
   - In the air you hover (vertical speed damped, at most -0.02).
   - A tap never starts the Kamehameha, so it never burns its cooldown. Holding while the Kamehameha is cooling down shows the cooldown
-    message, and letting go then fires nothing. Cooldown (18 s) and colours are unchanged.
+    message, and letting go then fires nothing. Cooldown (18 s) is unchanged.
   - The client ball keeps swelling past full charge (`SaiyanKitClient.beamOver`: up to +50% third person, +40% first person).
 - **Shift+G**: the new **Ki Explosion** (`SaiyanKit.EXPLOSION` = `ki_explosion`, `ANIM_EXPLOSION` 33, fx `KI_EXPLOSION` 20).
   - One hit at once on everyone `HeroTargets.harmable` finds in a box 6 wide × 20 long in front of the feet, along the look's yaw, and
-    4 tall centred on the eyes (`SaiyanKitKi.inBox`). Squadmates are spared by the friendly-fire rule.
+    4 tall centred on the eyes (`SaiyanKitKi.inBox`). Squadmates are spared by the friendly-fire rule; villagers, wandering traders
+    and anyone's pet by `SaiyanKitKi.spared`.
   - Damage 15 to 30 across Power %, knockback 1.2 plus a lift away from the Saiyan. No blocks break. Bosses take normal damage and get no
     knockback (as with every kit hit). The hit lands as playerAttack damage, so it reaches each boss's threat table.
   - 8 s cooldown. No Ki: kit moves cost none, so "half the Kamehameha's Ki" is zero.
@@ -361,6 +362,8 @@ the first-person arm did not match the game for the off arm).
     Ki dust and explosion particles through the box, and the Kamehameha's fire sound plus a vanilla explosion.
 - **Form moves:** no form has its own G move. The SSB God Kamehameha is the same `beam`, so it gets the hold too. The Shift+Z signature
   beams (10x Kamehameha, Final Flash) keep their own rules.
+- **Colour** (`SaiyanKit.kameColor`, Kamehameha and Ki Explosion): blue in Base, Kaioken, SSJ1-3 (light blue), God, Blue, Blue Kaioken
+  and both Ultra Instincts; red only in SSJ4. Blasts, the Disc and punches keep the form's own colour (`kiColor` / `hitColor`).
 - **Destructo Disc** stays on Shift+V.
 - **Also changed:** HUD key strip (G's small bar shows the Kamehameha's cooldown), move list ("Hold: Kamehameha" on G), Guidebook rows
   (Tap G / Hold G / Shift+G), ability descriptions, and the SSJ4 page text.
