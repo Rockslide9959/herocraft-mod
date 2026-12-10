@@ -324,3 +324,17 @@ screen, further out on a boost (with a shiver); speed lines and a stronger edge 
 Banking leans the hands, and rolls the view a tenth of the bank (at most 4 degrees) only with View Bobbing on and never on top of the
 Physics Flight camera roll (`SaiyanFlightCameraMixin`). FOV untouched. A move's first-person clip blends over the flight pose instead of
 snapping (`SaiyanKitPose.blend`). Film harness: `scratchpad/v0183/saiyan_kame/`.
+
+**Round 2 (user: "For the kamehameha make the limbs bend please to make it look good, then also make the first person view look
+better", with three Goku reference pictures):** the third-person pose is now a full two-bone rig. Hips drop into a deep stance (4.6 px,
+deeper as it fills), off foot forward with the knee bent hard, main leg stretched back, feet planted on the ground (the sole lifted by
+however far the tilted box's corner would sink); torso twisted 0.82 rad and leaning over the hands; the ball sits at the main hip in the
+torso's frame and each arm reaches it with a bent elbow (main hand under the ball, off hand over it). Every limb is solved with
+`SpiderPerch.solve` (made public) and drawn bent through `JointedLimbs` (mitred elbows / knees, skin, overlay, armour and outfits alike);
+a left-hander gets the mirror. Firing: the torso squares, both arms reach straight out along the look (wrists together), front knee
+still bent. Ball: bigger (0.07 + 0.17 x charge), a white heart, nine light rays streaming out of it (`SaiyanKitClient.kameRays`),
+growing with the charge; colours unchanged (`beamRgb`). First person: both forearms fold at the elbow (`SaiyanKitPose.kameFpElbow`,
+drawn via `JointedLimbs.beginFirstPerson` around vanilla's arm draw, so `inRender()` stays false for third-person-only poses), the ball
+drawn just in front of the cupped hands with the same rays (short, clear of the crosshair), and a small camera roll shake near full
+charge and while firing (`kameShake`, View Bobbing only). The fold sign was set from an in-game calibration film (the offline model of
+the first-person arm did not match the game for the off arm).

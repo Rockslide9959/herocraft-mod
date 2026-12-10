@@ -249,8 +249,8 @@ public final class KameFilmHarness implements ClientModInitializer {
 		on(p -> SaiyanForms.unlockAll(p, true));
 		SaiyanForm b = SaiyanForm.BASE;
 		Body kame = () -> press(SaiyanKit.BEAM, 64, 40);
-		Vec3 side = new Vec3(-2.5, 1.25, 0.5), sideTo = new Vec3(0, 0.95, 0.4);
-		Vec3 front = new Vec3(0.9, 1.3, 2.5), frontTo = new Vec3(0, 1.0, 0);
+		Vec3 side = new Vec3(-1.75, 1.1, 0.45), sideTo = new Vec3(0, 0.85, 0.35);
+		Vec3 front = new Vec3(0.75, 1.15, 1.85), frontTo = new Vec3(0, 0.85, 0);
 		Vec3 back = new Vec3(-1.9, 1.5, -1.6), backTo = new Vec3(-0.2, 0.95, 0.2);
 		film("kame_side", b, WIDE, null, side, sideTo, 0, kame);
 		film("kame_front", b, WIDE, null, front, frontTo, 0, kame);
