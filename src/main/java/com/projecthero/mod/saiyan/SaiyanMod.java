@@ -77,6 +77,10 @@ public final class SaiyanMod {
 			Saiyan.toggleHair(p);
 			return;
 		}
+		if (payload.action() == SaiyanActionPayload.Action.SET_LOOK) { // v0.18.3: looks only, so allowed while suppressed too
+			Saiyan.setLook(p, (payload.arg() & 1) != 0, (payload.arg() & 2) != 0);
+			return;
+		}
 		if (PowerSuppression.refuse(p, payload.action())) {
 			return;
 		}

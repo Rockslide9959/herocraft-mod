@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server: H (forms), N (the hair) and the flight. The moves go through the ability slots.
+ * Client to server: H (forms), N (the Saiyan Look menu: hair and tail) and the flight. The moves go through the ability slots.
  */
 public record SaiyanActionPayload(Action action, int arg) implements CustomPacketPayload {
 	public enum Action {
@@ -21,8 +21,10 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		POWER_DOWN,
 		/** Double-tap jump. */
 		TOGGLE_FLIGHT,
-		/** N. */
-		TOGGLE_HAIR
+		/** v0.18.2's N (v0.18.3's N opens the Saiyan Look menu, which sends {@link #SET_LOOK}). */
+		TOGGLE_HAIR,
+		/** v0.18.3: the Saiyan Look menu -- {@code arg} bit 0 = the Saiyan hair off, bit 1 = the tail wrapped round the waist. */
+		SET_LOOK
 	}
 
 	public static final CustomPacketPayload.Type<SaiyanActionPayload> TYPE =
