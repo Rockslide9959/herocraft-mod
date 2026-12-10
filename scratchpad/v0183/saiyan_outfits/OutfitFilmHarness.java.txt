@@ -52,7 +52,7 @@ public final class OutfitFilmHarness implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		Path flag = Path.of("saiyanfilm.flag");
+		Path flag = Path.of("outfitfilm.flag");
 		if (!Files.exists(flag)) {
 			return;
 		}

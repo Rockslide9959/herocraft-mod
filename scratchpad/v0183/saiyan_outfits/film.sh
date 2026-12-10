@@ -16,5 +16,5 @@ e("src/client/resources/projecthero.client.mixins.json",/"client"\s*:\s*\[/,"\"O
 off)
 	rm -f $H/OutfitFilmHarness.java $H/mixin/OutfitFilmMixin.java $H/mixin/OutfitSkinMixin.java run/outfitfilm.flag
 	sed -i 's/, "com.projecthero.mod.client.OutfitFilmHarness"//' src/main/resources/fabric.mod.json
-	sed -i 's/"OutfitFilmMixin","OutfitSkinMixin",//' src/client/resources/projecthero.client.mixins.json ;;
+	sed -i 's/"OutfitFilmMixin","OutfitSkinMixin",\?//' src/client/resources/projecthero.client.mixins.json ;;
 esac
