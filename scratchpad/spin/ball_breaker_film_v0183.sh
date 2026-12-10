@@ -4,7 +4,7 @@ set -e
 H=src/client/java/com/projecthero/mod/client
 case "$1" in
 on)
-	cp scratchpad/spin/BallBreakerFilmHarness.v0183.java.txt $H/BallBreakerFilmHarness.java
+	cp scratchpad/spin/BallBreakerFilmHarness.${BB_HARNESS:-v0183}.java.txt $H/BallBreakerFilmHarness.java
 	cp scratchpad/spin/BallBreakerFilmMixin.v0182.java.txt $H/mixin/BallBreakerFilmMixin.java
 	node -e 'const fs=require("fs");const e=(f,a,b)=>{const t=fs.readFileSync(f,"utf8");if(!t.includes("BallBreakerFilm"))fs.writeFileSync(f,t.replace(a,m=>m+b))};
 e("src/main/resources/fabric.mod.json","\"com.projecthero.mod.client.ProjectHeroModClient\"",", \"com.projecthero.mod.client.BallBreakerFilmHarness\"");

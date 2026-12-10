@@ -478,7 +478,8 @@ public final class Omnitrix {
 	private static void tickMasterSequence(ServerPlayer p, OmnitrixState s, long now) {
 		long start = s.readyAt(MC_SEQ);
 		long steps = s.readyAt(MC_STEP);
-		java.util.List<Aliens.Alien> pool = Aliens.playable(p);
+		java.util.List<Aliens.Alien> pool = new java.util.ArrayList<>(Aliens.playable(p));
+		pool.removeIf(a -> Aliens.osBorrowed(p, a.id())); // v0.18.3: the run turns through the watch's own aliens, not the borrowed OS ones
 		if (!s.selecting) {
 			OmnitrixState n = s.copy();
 			n.timers.remove(MC_SEQ);

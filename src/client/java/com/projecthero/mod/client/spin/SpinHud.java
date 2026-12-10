@@ -237,7 +237,8 @@ public final class SpinHud {
 			float frac = Math.min(1f, cd / (float) Math.max(1, SpinAbilityManager.maxCooldown(p, shown)));
 			float otherFrac = other == null ? 0f
 					: Math.min(1f, SpinAbilityManager.cooldownRemaining(p, other) / (float) Math.max(1, SpinAbilityManager.maxCooldown(p, other)));
-			boolean usable = SpinAbilityManager.ballsAllow(p, shown) && (p.getAbilities().instabuild || s.spin + 1.0e-3f >= SpinAbilityManager.cost(shown));
+			boolean usable = SpinAbilityManager.ballsAllow(p, shown) && (p.getAbilities().instabuild || s.spin + 1.0e-3f >= SpinAbilityManager.cost(shown))
+					&& (!SpinAbilityManager.BALL_BREAKER.equals(shown) || Spin.riding(p)); // v0.18.3: greyed on foot
 			boolean active = (slot == AbilitySlot.SLOT_6 && (Spin.shielding(p) || Spin.disguised(p)))
 					|| (SpinAbilityManager.isHold(shown) && Spin.charging(p) != SpinState.CHARGE_NONE);
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);

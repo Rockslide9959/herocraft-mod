@@ -165,13 +165,15 @@ public final class OmnitrixRecalibrationGameTests implements FabricGameTest {
 		int steps = OmnitrixConfig.MASTER_FLASH_TICKS + (Aliens.playable(p).size() + 2) * OmnitrixConfig.MASTER_STEP_TICKS; // v0.17.5 round 2: the white / black flash first
 		helper.runAfterDelay(steps, () -> {
 			helper.assertTrue(Omnitrix.masterControl(p), "Master Control is on");
-			for (Aliens.Alien a : Aliens.playable(p)) {
+			for (Aliens.Alien a : Aliens.dial(true)) {
 				helper.assertTrue(seen.contains(a.id()), "the dial showed " + a.id());
 			}
 			for (String id : seen) {
 				helper.assertTrue(Aliens.byId(id).recalibrated(), "only Alien Force aliens on the way, saw " + id);
 			}
-			helper.assertFalse(Omnitrix.masterSwitch(p, Aliens.HEATBLAST.id()), "never an original alien");
+			// v0.18.3 (user: "let players with recalibrated omnitrix transform into os aliens ... but only when master control is
+			// unlocked with recal"): with Master Control on, the original aliens are on the recalibrated dial too
+			helper.assertTrue(Aliens.available(p, Aliens.HEATBLAST.id()), "an original alien now that Master Control is on");
 			if (!Aliens.playable(p).isEmpty()) {
 				String first = Aliens.playable(p).get(0).id();
 				helper.assertTrue(Omnitrix.masterSwitch(p, first) && first.equals(Omnitrix.active(p)), "straight into " + first);
