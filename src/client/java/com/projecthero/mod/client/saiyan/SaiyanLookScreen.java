@@ -44,7 +44,9 @@ public final class SaiyanLookScreen extends Screen {
 	private static long pendingHairAt, pendingTailAt;
 
 	private int panelW, panelH, left, top, wellW, rightX, rightW;
-	private int hairY, tailY;
+	private int hairY, tailY, footerY, wellBottom;
+	/** Most description lines shown under a switch. */
+	private static final int DESC_LINES = 4;
 	private List<FormattedCharSequence> hairDesc = List.of(), tailDesc = List.of(), footer = List.of();
 	private final float[] knob = { -1f, -1f };
 	private final float[] hover = new float[4];
@@ -102,7 +104,7 @@ public final class SaiyanLookScreen extends Screen {
 	protected void init() {
 		openedAt = net.minecraft.Util.getMillis();
 		panelW = Math.min(this.width - 16, 330);
-		panelH = Math.min(this.height - 44, 196);
+		panelH = Math.min(this.height - 36, 214);
 		left = (this.width - panelW) / 2;
 		top = Math.max(6, (this.height - 30 - panelH) / 2);
 		wellW = Mth.clamp(panelW / 3, 76, 112);
@@ -111,8 +113,10 @@ public final class SaiyanLookScreen extends Screen {
 		hairDesc = this.font.split(Component.translatable("screen.projecthero.saiyan_look.hair.desc"), rightW);
 		tailDesc = this.font.split(Component.translatable("screen.projecthero.saiyan_look.tail.desc"), rightW);
 		footer = this.font.split(Component.translatable("screen.projecthero.saiyan_look.footer"), panelW - 20);
+		footerY = top + panelH - 7 - 10 * Math.min(2, footer.size());
+		wellBottom = footerY - 7;
 		hairY = top + 28;
-		tailY = hairY + 12 + SWITCH_H + 4 + Math.min(3, hairDesc.size()) * 10 + 10;
+		tailY = hairY + 12 + SWITCH_H + 4 + Math.min(DESC_LINES, hairDesc.size()) * 10 + 8;
 		int bw = Math.min(120, panelW - 20);
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
 				.bounds(this.width / 2 - bw / 2, Math.min(this.height - 24, top + panelH + 6), bw, 20).build());
@@ -170,7 +174,7 @@ public final class SaiyanLookScreen extends Screen {
 	}
 
 	private boolean inWell(double mx, double my) {
-		return mx >= left + 10 && mx < left + 10 + wellW && my >= top + 24 && my < top + panelH - 22;
+		return mx >= left + 10 && mx < left + 10 + wellW && my >= top + 24 && my < wellBottom;
 	}
 
 	// ------------------------------------------------------------------ input
@@ -239,7 +243,7 @@ public final class SaiyanLookScreen extends Screen {
 		g.fill(left + 2, top + 2, left + panelW - 2, top + 3, 0x26FFE9A0);
 		g.fill(left + 10, top + 19, left + panelW - 10, top + 20, GOLD_DIM);
 		// the preview well, with a soft gold floor glow
-		int wx0 = left + 10, wy0 = top + 24, wx1 = left + 10 + wellW, wy1 = top + panelH - 22;
+		int wx0 = left + 10, wy0 = top + 24, wx1 = left + 10 + wellW, wy1 = wellBottom;
 		g.fill(wx0, wy0, wx1, wy1, WELL);
 		g.fillGradient(wx0, wy1 - 18, wx1, wy1, 0x00FFD84A, 0x22FFD84A);
 		g.fill(wx0, wy1, wx1, wy1 + 1, GOLD_DIM);
@@ -268,10 +272,10 @@ public final class SaiyanLookScreen extends Screen {
 		} else if (p != null && SaiyanFx.form(p).ape()) {
 			note = "screen.projecthero.saiyan_look.tail.ape";
 		}
-		int ny = tailY + 12 + SWITCH_H + 4 + Math.min(3, tailDesc.size()) * 10 + 2;
+		int ny = tailY + 12 + SWITCH_H + 4 + Math.min(DESC_LINES, tailDesc.size()) * 10 + 2;
 		if (note != null) {
 			for (FormattedCharSequence line : this.font.split(Component.translatable(note), rightW)) {
-				if (ny + 9 > top + panelH - 22) {
+				if (ny + 9 > wellBottom) {
 					break;
 				}
 				g.drawString(this.font, line, rightX, ny, WARN, false);
@@ -279,7 +283,7 @@ public final class SaiyanLookScreen extends Screen {
 			}
 		}
 		// the key line along the bottom of the panel
-		int fy = top + panelH - 8 - 10 * Math.min(2, footer.size());
+		int fy = footerY;
 		g.fill(left + 10, fy - 4, left + panelW - 10, fy - 3, 0x40FFD84A);
 		for (int i = 0; i < Math.min(2, footer.size()); i++) {
 			FormattedCharSequence line = footer.get(i);
@@ -332,7 +336,7 @@ public final class SaiyanLookScreen extends Screen {
 		}
 		// the description, wrapped to the column
 		int dy = sy + SWITCH_H + 4;
-		for (int i = 0; i < Math.min(3, desc.size()); i++) {
+		for (int i = 0; i < Math.min(DESC_LINES, desc.size()); i++) {
 			g.drawString(this.font, desc.get(i), rightX, dy + i * 10, TEXT_DIM, false);
 		}
 	}
@@ -342,7 +346,7 @@ public final class SaiyanLookScreen extends Screen {
 		if (p == null) {
 			return;
 		}
-		int x0 = left + 10, y0 = top + 24, x1 = left + 10 + wellW, y1 = top + panelH - 22;
+		int x0 = left + 10, y0 = top + 24, x1 = left + 10 + wellW, y1 = wellBottom;
 		g.enableScissor(x0, y0, x1, y1);
 		float bodyO = p.yBodyRot, yRotO = p.getYRot(), xRotO = p.getXRot(), headO = p.yHeadRot, headOO = p.yHeadRotO;
 		try {
@@ -353,12 +357,12 @@ public final class SaiyanLookScreen extends Screen {
 			p.yHeadRot = yaw;
 			p.yHeadRotO = yaw;
 			float scaleMul = Math.max(0.5f, p.getScale());
-			float size = (y1 - y0) / (2.35f * scaleMul) * scaleMul;
+			float size = (y1 - y0 - 14) / (2.75f * scaleMul) * scaleMul; // room for the tallest hair, and the hint under the feet
 			Quaternionf pose = new Quaternionf().rotateZ(Mth.PI);
 			Quaternionf camera = new Quaternionf().rotateX(-8f * Mth.DEG_TO_RAD);
 			pose.mul(camera);
 			Vector3f offset = new Vector3f(0f, p.getBbHeight() / 2f + 0.06f * scaleMul, 0f);
-			InventoryScreen.renderEntityInInventory(g, (x0 + x1) / 2f, (y0 + y1) / 2f + 4f, size / scaleMul, offset, pose, camera, p);
+			InventoryScreen.renderEntityInInventory(g, (x0 + x1) / 2f, (y0 + y1 - 12) / 2f + size * 0.12f, size / scaleMul, offset, pose, camera, p);
 		} finally {
 			p.yBodyRot = bodyO;
 			p.setYRot(yRotO);

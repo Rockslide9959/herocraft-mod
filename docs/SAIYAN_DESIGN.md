@@ -329,8 +329,9 @@ N, Esc or Done closes it. A choice applies at once: `SaiyanActionPayload.SET_LOO
 server echoes it, the local player is drawn with the new choice (`SaiyanLookScreen.hairOff` / `tailWrapped`, 3 s cap), so the preview never
 lags. The v0.18.2 `TOGGLE_HAIR` action stays for the server side only.
 
-Wrapped tail (`SaiyanTailRenderer.wrapPoints`): out of the lower back, once round the torso box on a path exactly `d` clear of it (straight
-along each face, a quarter circle round each edge), the second pass over the root a tube's width further out and 0.7 px lower, then the tip
+Wrapped tail (`SaiyanTailRenderer.wrapPoints`): out of the lower back, once round the torso on a belt path `d` clear of its front and
+back and 0.25 px clear of its sides (inside the arms, which hide it), its corners quarter ellipses that turn in before the arms so none
+bulges out in front of an arm (the first try, a plain rounded box, did), the second pass over the root a tube's width further out and 0.7 px lower, then the tip
 tucked in under the first turn. Built on the body bone, so it follows the torso in every pose (crouch, flight, Kamehameha, Exhausted).
 Wide and slim torsos are the same box; the arms hide the belt at the sides. Clearance: 0.35 px for the skin's outer layer (outfits), +0.55
 with leggings, +1.05 with a chestplate; under a backpack the belt sits at y 11 instead of 10.25. Tube 1.0 px thinning to 0.74, tip tuft 0.8.

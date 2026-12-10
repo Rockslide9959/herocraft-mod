@@ -276,11 +276,11 @@ public final class SaiyanTailRenderer {
 	}
 
 	/**
-	 * The wrapped tail in this render's model space (blocks): out of the lower back at the root, once round the torso on a path that keeps
-	 * exactly {@code d} clear of the torso box (straight along each face, a quarter circle round each edge, so it is snug and never
-	 * clips, the same for wide and slim skins: their torsos match), the second pass over the root a tube's width further out and a
-	 * little lower, then the tip tucked in under the first turn. Built on the body bone, so it leans, twists and drops with the torso
-	 * in every pose (crouch, flight, the Kamehameha). Clearance grows over worn leggings and a chestplate.
+	 * The wrapped tail in this render's model space (blocks): out of the lower back at the root, once round the torso on a belt path
+	 * ({@link #loop}) a gap clear of its front and back, the second pass over the root a tube's width further out and a little lower,
+	 * then the tip tucked in under the first turn. Built on the body bone, so it leans, twists and drops with the torso in every pose
+	 * (crouch, flight, the Kamehameha). The same for wide and slim skins (their torsos match). Clearance grows over worn leggings and a
+	 * chestplate.
 	 */
 	static Vector3f[] wrapPoints(Player p, Matrix4f bone) {
 		float gap = GAP_SKIN;
@@ -290,31 +290,34 @@ public final class SaiyanTailRenderer {
 			gap += GAP_LEGS;
 		}
 		float d0 = RW_ROOT + gap;
-		float d1 = d0 + 1.75f * RW_NECK; // the second pass rides outside the first
-		float perimeter0 = rectPerimeter(d0);
+		float[][] first = loop(d0), second = loop(d0 + 1.75f * RW_NECK), tucked = loop(d0 - 0.45f);
+		float perimeter0 = first[2][first[2].length - 1];
 		float total = perimeter0 + WRAP_EXTRA;
 		Vector3f[] out = new Vector3f[WRAP_POINTS];
 		float rootY = rootY(p);
 		// under a worn backpack (its bottom edge at y 10) the belt sits a little lower, below the bag
 		float beltY = rootY > ROOT_Y ? BELT_Y_UNDER_BAG : BELT_Y;
 		out[0] = bone.transformPosition(new Vector3f(0f, rootY / 16f, (HALF_Z - 0.2f) / 16f));
-		float[] xz = new float[2];
+		float[] a = new float[2], b = new float[2];
 		for (int i = 1; i < WRAP_POINTS; i++) {
 			float s = total * (i - 1) / (WRAP_POINTS - 2);
-			float f = s / perimeter0;
+			float f = s / perimeter0; // by fraction of the way round, so the second pass lines up over the first
 			// out to the side of the root, then round; from 70% of the way the path eases outward onto the second pass
 			float out2 = smooth((f - 0.7f) / 0.25f);
-			float d = Mth.lerp(out2, d0, d1);
+			at(first, f, a);
+			at(second, f, b);
+			float x = Mth.lerp(out2, a[0], b[0]), z = Mth.lerp(out2, a[1], b[1]);
 			float y = Mth.lerp(Math.min(1f, f), beltY, beltY + BELT_DROP);
 			if (i == 1) {
 				y = Mth.lerp(0.5f, rootY, beltY); // the first point leaves the root gently
 			}
 			// the tip: over the last 2.5 px it slips back in, under the first turn
 			float tip = smooth((s - (total - 2.5f)) / 2.5f);
-			d = Mth.lerp(tip, d, d0 - 0.45f);
+			at(tucked, f, a);
+			x = Mth.lerp(tip, x, a[0]);
+			z = Mth.lerp(tip, z, a[1]);
 			y = Mth.lerp(tip, y, beltY - 0.15f);
-			rectPoint(f * rectPerimeter(d), d, xz); // by fraction of the way round, so the second pass lines up over the first
-			out[i] = bone.transformPosition(new Vector3f(xz[0] / 16f, y / 16f, xz[1] / 16f));
+			out[i] = bone.transformPosition(new Vector3f(x / 16f, y / 16f, z / 16f));
 		}
 		return out;
 	}
@@ -324,36 +327,53 @@ public final class SaiyanTailRenderer {
 		return k * k * (3f - 2f * k);
 	}
 
-	private static float rectPerimeter(float d) {
-		return 4f * HALF_X + 4f * HALF_Z + Mth.TWO_PI * d;
-	}
+	/** Belt side offset (pixels): along the sides the tube runs just outside the torso, inside the arms, which hide it. */
+	private static final float SIDE = 0.25f;
 
 	/**
-	 * The point {@code s} pixels along the torso box's outline grown by {@code d}, starting at the middle of the back (+z) and going
-	 * round towards +x: {x, z}.
+	 * The belt's outline {x[], z[], arc length so far[]}, starting at the middle of the back (+z) and going round towards +x: {@code d}
+	 * clear of the back and front faces, {@link #SIDE} clear of the sides, with quarter-ellipse corners that turn in before the arms
+	 * (centred 0.6 d in from each edge), so no corner bulges out in front of or behind an arm.
 	 */
-	private static void rectPoint(float s, float d, float[] xz) {
-		float q = Mth.HALF_PI * d; // a quarter circle round an edge
-		float[] len = { HALF_X, q, 2f * HALF_Z, q, 2f * HALF_X, q, 2f * HALF_Z, q, HALF_X };
-		float per = rectPerimeter(d);
-		s = (s % per + per) % per;
-		int seg = 0;
-		while (seg < len.length - 1 && s > len[seg]) {
-			s -= len[seg];
-			seg++;
+	private static float[][] loop(float d) {
+		float cx = 0.6f * d, rx = cx + SIDE, ex = HALF_X - cx;
+		int arc = 8;
+		int n = 4 * (arc + 1) + 2; // the back middle, four corners, the back middle again
+		float[] xs = new float[n], zs = new float[n], acc = new float[n];
+		int k = 0;
+		// four corners in order (back right, front right, front left, back left), the straight runs joining them
+		float[][] corners = { { ex, HALF_Z, Mth.HALF_PI, 0f }, { ex, -HALF_Z, 0f, -Mth.HALF_PI }, { -ex, -HALF_Z, -Mth.HALF_PI, -Mth.PI },
+				{ -ex, HALF_Z, Mth.PI, Mth.HALF_PI } };
+		xs[k] = 0f;
+		zs[k++] = HALF_Z + d;
+		for (float[] c : corners) {
+			for (int j = 0; j <= arc; j++) {
+				float t = Mth.lerp(j / (float) arc, c[2], c[3]);
+				xs[k] = c[0] + rx * Mth.cos(t);
+				zs[k++] = c[1] + d * Mth.sin(t);
+			}
 		}
-		float a;
-		switch (seg) {
-			case 0 -> { xz[0] = s; xz[1] = HALF_Z + d; }
-			case 1 -> { a = Mth.HALF_PI - s / d; xz[0] = HALF_X + d * Mth.cos(a); xz[1] = HALF_Z + d * Mth.sin(a); }
-			case 2 -> { xz[0] = HALF_X + d; xz[1] = HALF_Z - s; }
-			case 3 -> { a = -s / d; xz[0] = HALF_X + d * Mth.cos(a); xz[1] = -HALF_Z + d * Mth.sin(a); }
-			case 4 -> { xz[0] = HALF_X - s; xz[1] = -HALF_Z - d; }
-			case 5 -> { a = -Mth.HALF_PI - s / d; xz[0] = -HALF_X + d * Mth.cos(a); xz[1] = -HALF_Z + d * Mth.sin(a); }
-			case 6 -> { xz[0] = -HALF_X - d; xz[1] = -HALF_Z + s; }
-			case 7 -> { a = Mth.PI - s / d; xz[0] = -HALF_X + d * Mth.cos(a); xz[1] = HALF_Z + d * Mth.sin(a); }
-			default -> { xz[0] = -HALF_X + s; xz[1] = HALF_Z + d; }
+		xs[k] = 0f;
+		zs[k] = HALF_Z + d;
+		for (int i = 1; i < n; i++) {
+			acc[i] = acc[i - 1] + (float) Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
 		}
+		return new float[][] { xs, zs, acc };
+	}
+
+	/** The point {@code f} of the way round {@code loop} (wrapping past 1): {x, z}. */
+	private static void at(float[][] loop, float f, float[] xz) {
+		float[] acc = loop[2];
+		float per = acc[acc.length - 1];
+		float s = ((f * per) % per + per) % per;
+		int j = 1;
+		while (j < acc.length - 1 && acc[j] < s) {
+			j++;
+		}
+		float seg = acc[j] - acc[j - 1];
+		float k = seg <= 1e-6f ? 0f : (s - acc[j - 1]) / seg;
+		xz[0] = Mth.lerp(k, loop[0][j - 1], loop[0][j]);
+		xz[1] = Mth.lerp(k, loop[1][j - 1], loop[1][j]);
 	}
 
 	/** {@code n} points spaced evenly along the polyline {@code line}. */
