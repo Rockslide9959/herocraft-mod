@@ -196,6 +196,82 @@ public final class TuskClips {
 			.at(3f).ra(-0.3f, 0f, 0.7f, 0.3f).la(-0.3f, 0f, -0.7f, 0.3f).body(-0.12f, 0f, 0f).go(0f, 0.1f, 0f)
 			.at(10f).ra(-0.8f, 0f, 0.4f, 1.0f).la(-0.8f, 0f, -0.4f, 1.0f).rl(-1.5f, 0.08f, 0.1f, 2.0f).ll(-1.5f, -0.08f, -0.1f, 2.0f).body(0.7f, 0f, 0f).head(0.3f, 0f).go(0f, -0.35f, 0f);
 
+	// ---------------------------------------------------------------- v0.18.3 Infinite Rotation (keyed on the scene clock, TuskFinaleLook)
+
+	/** Flying at the victim: fist first, the body laid out behind it. */
+	private static final float[] FLIGHT = pose(p -> p.ra(-2.75f, 0.05f, 0.1f, 0.05f).la(0.4f, 0f, -0.2f, 0.3f).rl(0.3f, 0.05f, 0.05f, 0.3f).ll(0.12f, -0.05f, -0.05f, 0.75f)
+			.body(0.05f, 0f, 0f).head(-0.55f, 0f).lean(1.2f, 0f, 0f));
+	/** The throat in his right hand, bent over it, the left fist cocked, staring down into its face. */
+	private static final float[] GRIP = pose(p -> p.ra(-1.15f, 0.28f, 0f, 0.25f).la(-0.55f, -0.3f, -0.4f, 1.75f).rl(-0.45f, 0.1f, 0.1f, 0.8f).ll(0.35f, -0.1f, -0.1f, 0.45f)
+			.body(0.3f, 0.15f, 0f).head(0.5f, 0f).lean(0.42f, 0f, 0f).go(0f, -0.18f, 0f));
+	/** Down on his haunches with it, ready to heave. */
+	private static final float[] CROUCH = pose(p -> p.ra(-0.75f, 0.2f, 0.1f, 0.6f).la(-0.8f, -0.2f, -0.1f, 0.7f).rl(-0.9f, 0.1f, 0.1f, 1.6f).ll(-0.6f, -0.1f, -0.1f, 1.5f)
+			.body(0.45f, 0f, 0f).head(0.2f, 0f).lean(0.35f, 0f, 0f).go(0f, -0.45f, 0f));
+	/** Both arms flung up: it goes into the sky. */
+	private static final float[] HEAVE = pose(p -> p.ra(-2.95f, 0.1f, -0.25f, 0.1f).la(-2.75f, -0.1f, 0.25f, 0.15f).rl(0.15f, 0.05f, 0.05f, 0.2f).ll(-0.25f, -0.05f, -0.05f, 0.35f)
+			.body(-0.32f, 0f, 0f).head(-0.55f, 0f).lean(-0.22f, 0f, 0f).go(0f, 0.25f, 0f));
+	/** Diving after it, both fists down. */
+	private static final float[] DIVE = pose(p -> p.ra(-2.6f, 0.15f, 0.05f, 0.3f).la(-2.6f, -0.15f, -0.05f, 0.3f).rl(0.35f, 0.05f, 0.05f, 0.5f).ll(0.25f, -0.05f, -0.05f, 0.8f)
+			.body(0.2f, 0f, 0f).head(-0.3f, 0f).lean(1.55f, 0f, 0f));
+	/** The last wind-up: coiled right round his fist over the crater. */
+	private static final float[] REAR = pose(p -> p.ra(0.9f, -0.45f, 0.5f, 1.75f).la(-1.35f, -0.65f, -0.1f, 0.25f).rl(0.1f, 0.2f, 0.15f, 1.4f).ll(-1.0f, -0.15f, -0.12f, 1.35f)
+			.body(0.1f, 1.1f, 0.1f).head(0.3f, -0.6f).lean(0.35f, 0f, 0.55f).go(-0.45f, -0.1f, 0f));
+	/** And through it, straight down. */
+	private static final float[] STRIKE = pose(p -> p.ra(-1.9f, 1.0f, 0f, 0f).la(0.85f, 0.4f, -0.5f, 1.1f).rl(0.95f, 0.05f, 0.12f, 0.15f).ll(-1.2f, -0.06f, -0.1f, 1.45f)
+			.body(0.34f, -1.05f, -0.1f).head(0.4f, 0.5f).lean(1.0f, 0f, -0.4f).go(0.9f, -0.12f, 0f).aim(1f, 0f));
+
+	private static final Clip FINALE = new Clip(FLIGHT)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.FLY - 3f, FLIGHT)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.FLY + 1f, GRIP).snap()
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.THROW, GRIP)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.THROW + 4f, CROUCH)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.THROW + 8f, HEAVE).snap()
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.AIR, HEAVE)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.AIR_END + 2f, DIVE).snap()
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.LAND, DIVE)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.GROUND_END + 8f, REAR)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.FINAL - 1f, REAR).set(RA, 1.05f, -0.5f, 0.55f, 1.85f).set(LEAN, 0.45f, 0f, 0.7f)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.FINAL, STRIKE).snap()
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.FINAL + 10f, STRIKE)
+			.at(com.projecthero.mod.stand.data.TuskFinaleLook.END, STANCE);
+
+	/** The fists are a blur in this part of the scene (the barrage arms are drawn). */
+	public static boolean finaleRush(float t) {
+		return t >= com.projecthero.mod.stand.data.TuskFinaleLook.AIR + 2f && t < com.projecthero.mod.stand.data.TuskFinaleLook.AIR_END
+				|| t >= com.projecthero.mod.stand.data.TuskFinaleLook.LAND + 1f && t < com.projecthero.mod.stand.data.TuskFinaleLook.GROUND_END;
+	}
+
+	/** Tusk Act 4's pose {@code t} ticks into Infinite Rotation; {@code clock} a running clock in ticks. */
+	public static void finale(float t, float clock, float[] out) {
+		FINALE.sample(t, out);
+		boolean air = t >= com.projecthero.mod.stand.data.TuskFinaleLook.AIR && t < com.projecthero.mod.stand.data.TuskFinaleLook.AIR_END;
+		boolean ground = t >= com.projecthero.mod.stand.data.TuskFinaleLook.LAND && t < com.projecthero.mod.stand.data.TuskFinaleLook.GROUND_END;
+		if (air || ground) {
+			float[] rush = new float[N];
+			StandClips.rushing(clock, rush);
+			rush[RA + 1] += 0.06f;
+			rush[LA + 1] -= 0.06f;
+			rush[BODY + 1] *= 1.5f;
+			rush[ROLL] = 0.05f * Mth.sin(clock * 1.2f);
+			if (ground) { // over it, driving down
+				rush[LEAN] = 0.95f;
+				rush[BODY] += 0.2f;
+				rush[HEAD] = 0.45f;
+				rush[FWD] = 0.05f;
+			}
+			float in = Mth.clamp((t - (air ? com.projecthero.mod.stand.data.TuskFinaleLook.AIR : com.projecthero.mod.stand.data.TuskFinaleLook.LAND)) / 3f, 0f, 1f);
+			for (int i = 0; i < N; i++) {
+				out[i] = Mth.lerp(in, out[i], rush[i]);
+			}
+		} else if (t > com.projecthero.mod.stand.data.TuskFinaleLook.GROUND_END + 6f && t < com.projecthero.mod.stand.data.TuskFinaleLook.FINAL) {
+			out[RA] += 0.05f * Mth.sin(clock * 5.1f); // the power shaking in his arm
+			out[BODY + 1] += 0.03f * Mth.sin(clock * 4.3f);
+		} else if (t > com.projecthero.mod.stand.data.TuskFinaleLook.FLY + 8f && t < com.projecthero.mod.stand.data.TuskFinaleLook.THROW) {
+			out[HEAD] += 0.04f * Mth.sin(clock * 0.15f); // the stare
+			out[UP] += 0.015f * Mth.sin(clock * 0.2f);
+		}
+	}
+
 	static Clip clip(int animId) {
 		return switch (animId) {
 			case StandState.ANIM_SUMMON -> SUMMON;

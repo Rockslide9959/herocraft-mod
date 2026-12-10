@@ -27,6 +27,8 @@ public final class StandClient {
 	public static void initialize() {
 		HudRenderCallback.EVENT.register(StandHud::render);
 		HudRenderCallback.EVENT.register(TuskAwakening::hud);
+		HudRenderCallback.EVENT.register(TuskFinaleClient::hud);
+		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskFinaleClient::localLocked);
 		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskAwakening::active);
 		com.projecthero.mod.client.cutscene.CutsceneHands.register(TuskWormhole::active);
 		// v0.18.2: Mandom and Ringo's watch ride the player model (MandomLayer / MandomRender)

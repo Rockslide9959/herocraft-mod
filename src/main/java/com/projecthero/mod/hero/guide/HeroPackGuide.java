@@ -3273,7 +3273,7 @@ public final class HeroPackGuide {
 			String[] own = switch (st.id()) {
 				case "star_platinum" -> new String[] { "stats", "summon", "time_stop", "menu" };
 				case "the_world" -> new String[] { "time_stop" };
-				case "tusk" -> new String[] { "acts", "crippled", "spin", "travel" };
+				case "tusk" -> new String[] { "acts", "crippled", "spin", "finale", "travel" };
 				default -> new String[] { "rewind" };
 			};
 			for (String e : own) {
@@ -3338,7 +3338,7 @@ public final class HeroPackGuide {
 					case 5 -> "V";
 					default -> "C";
 				};
-				k = m.shift() ? "Shift+" + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
+				k = m.shift() ? (m.held() ? "Shift+hold " : "Shift+") + k : m.held() && (m.slot() == 1 || m.slot() == 3) ? "Hold " + k : k;
 				lines.add(Component.literal(" " + k + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
 				para(lines, m.descKey());

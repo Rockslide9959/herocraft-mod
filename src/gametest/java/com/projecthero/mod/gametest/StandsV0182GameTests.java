@@ -252,15 +252,15 @@ public class StandsV0182GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void tuskEveryActHasItsOwnMoveset(GameTestHelper helper) {
-		int[] sizes = { 8, 9, 11, 14 };
+		int[] sizes = { 8, 9, 11, 15 };
 		for (int a = 1; a <= 4; a++) {
 			StandType act = StandType.tuskAct(a);
 			helper.assertTrue(act.moves().size() == sizes[a - 1], "Act " + a + " has " + sizes[a - 1] + " moves, was " + act.moves().size());
 			helper.assertTrue((act.move(StandMove.WORMHOLE_NAILS) != null) == (a == 2 || a == 3), "Wormhole Nails in Acts 2 and 3");
 			helper.assertTrue((act.move(StandMove.WORMHOLE_UPPERCUT) != null) == (a == 3) && (act.move(StandMove.WORMHOLE_TRAVEL) != null) == (a >= 3),
 					"Wormhole Uppercut in Act 3, Shift+X from Act 3");
-			helper.assertTrue((act.move(StandMove.TUSK_GOLDEN_SPIN) != null) == (a == 4) && (act.move(StandMove.ORA_BARRAGE) != null) == (a == 4),
-					"the barrage and Golden Spin in Act 4");
+			helper.assertTrue((act.move(StandMove.TUSK_INFINITE_ROTATION) != null) == (a == 4) && (act.move(StandMove.ORA_BARRAGE) != null) == (a == 4),
+					"the barrage and Infinite Rotation in Act 4");
 			helper.assertTrue(act.holdMove(3) != null && StandMove.NAIL_GLIDE.equals(act.holdMove(3).id()), "hold X glides in Act " + a);
 			if (a == 2 || a == 3) {
 				for (StandMove old : StandType.tuskAct(a - 1).moves()) {
@@ -694,9 +694,10 @@ public class StandsV0182GameTests implements FabricGameTest {
 		sceneOver(johnny);
 		Stands.tick(johnny);
 		helper.assertFalse(Tusk.crawls(johnny), "Act 4 walks");
+		Stands.setStamina(johnny, com.projecthero.mod.stand.StandConfig.STAMINA_MAX);
 		st = Stands.stamina(johnny);
-		TuskMoves.goldenSpin(johnny);
-		helper.assertTrue(Stands.stamina(johnny) < st, "Golden Spin works on foot");
+		com.projecthero.mod.stand.TuskFinale.fire(johnny);
+		helper.assertTrue(Stands.stamina(johnny) < st, "Infinite Rotation works on foot");
 		helper.succeed();
 	}
 

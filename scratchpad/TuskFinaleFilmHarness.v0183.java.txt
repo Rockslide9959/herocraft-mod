@@ -1,0 +1,382 @@
+// v0.18.3 Tusk Act 4 Infinite Rotation film harness (self-driving, self-closing, 4 min limit). To use: node scratchpad/tusk_finale_film_hook.js on,
+// write run/tuskfin.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient (inside the
+// Gradle lock). `node scratchpad/tusk_finale_film_hook.js off` before committing (moves this file and the camera mixin back here).
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.stand.StandConfig;
+import com.projecthero.mod.stand.StandMove;
+import com.projecthero.mod.stand.StandType;
+import com.projecthero.mod.stand.Stands;
+import com.projecthero.mod.stand.Tusk;
+import com.projecthero.mod.stand.TuskFinale;
+import com.projecthero.mod.stand.data.TuskFinaleLook;
+import com.projecthero.mod.stand.data.TuskLook;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/TuskFinaleFilmHarness.v0183.java.txt. */
+public final class TuskFinaleFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile File film;
+	private static volatile int ticks;
+	private static volatile boolean recording;
+	private static int frame;
+	/** 0: the game's own camera; 1: a fixed side camera following the scene; 2: the victim's cutscene camera; 3: fixed, looking at {@link #look}. */
+	public static volatile int mode;
+	public static volatile int victimId = -1;
+	public static volatile Vec3 sidePos, look;
+	private static BlockPos centre;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("tuskfin.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (recording && film != null && mc.level != null) {
+				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "tuskfin-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			recording = false;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "tuskfin-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	/** From the harness camera mixin: x, y, z, yaw, pitch, detached (1/0), or null to leave the camera alone. */
+	public static double[] camera(Entity viewer, float partial) {
+		int m = mode;
+		if (m == 0 || MC.player == null) {
+			return null;
+		}
+		if (m == 2) {
+			double[] c = com.projecthero.mod.client.stand.TuskFinaleClient.camera(viewer, partial);
+			if (c == null) {
+				return null;
+			}
+			return new double[] { c[0], c[1], c[2], c[3], c[4], com.projecthero.mod.client.stand.TuskFinaleClient.pov() ? 0 : 1 };
+		}
+		Vec3 pos = sidePos, at = look;
+		if (m == 1) {
+			TuskFinaleLook l = TuskFinale.look(MC.player);
+			if (l.active()) {
+				float t = Math.min(l.age(MC.player.level().getGameTime(), partial), TuskFinaleLook.END);
+				Vec3 a = l.anchor(), r = l.right(), d = l.d();
+				pos = a.add(r.scale(11.0)).add(d.scale(2.5)).add(0, 3.2, 0);
+				at = l.focus(t).lerp(a.add(0, 1.5, 0), 0.35);
+				sidePos = pos;
+				look = at;
+			}
+		}
+		if (pos == null || at == null) {
+			return null;
+		}
+		Vec3 dd = at.subtract(pos);
+		double yaw = Math.toDegrees(Math.atan2(-dd.x, dd.z)), pitch = -Math.toDegrees(Math.atan2(dd.y, Math.sqrt(dd.x * dd.x + dd.z * dd.z)));
+		return new double[] { pos.x, pos.y, pos.z, yaw, pitch, 1 };
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static boolean serverTrue(java.util.function.Predicate<ServerPlayer> fn) {
+		boolean[] b = new boolean[1];
+		server(p -> b[0] = fn.test(p));
+		return b[0];
+	}
+
+	private static void shot(String name) {
+		client(() -> MC.getToasts().clear());
+		ticks(1);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(2);
+	}
+
+	private static void startFilm(String name) {
+		film = new File(new File(out, name), "screenshots");
+		film.mkdirs();
+		frame = 0;
+		recording = true;
+	}
+
+	/** A fresh 40 x 40 grass pad, four blocks of dirt deep, open sky. */
+	private static void pad(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		BlockPos c = centre;
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY() - 6, c.getZ() - 20, c.getX() + 20, c.getY() - 2, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2);
+		}
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY() - 1, c.getZ() - 20, c.getX() + 20, c.getY() - 1, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+		}
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY(), c.getZ() - 20, c.getX() + 20, c.getY() + 16, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+		}
+	}
+
+	private static int spawnVictim(ServerPlayer p, double hp) {
+		ServerLevel level = p.serverLevel();
+		for (Entity e : level.getEntities(EntityType.ZOMBIE, z -> true)) {
+			e.discard();
+		}
+		Zombie zb = EntityType.ZOMBIE.create(level);
+		zb.moveTo(centre.getX() + 0.5, centre.getY(), centre.getZ() + 9.5, 180f, 0f);
+		zb.setNoAi(true);
+		zb.setPersistenceRequired();
+		zb.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		zb.setHealth((float) hp);
+		zb.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, -1, 0, false, false));
+		level.addFreshEntity(zb);
+		return zb.getId();
+	}
+
+	private static void ready(ServerPlayer p) {
+		try {
+			var m = Stands.class.getDeclaredMethod("setCooldown", ServerPlayer.class, String.class, int.class);
+			m.setAccessible(true);
+			m.invoke(null, p, StandMove.TUSK_INFINITE_ROTATION, 0);
+			m.invoke(null, p, StandMove.GOLDEN_RECTANGLE, 0);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		Stands.setStamina(p, StandConfig.STAMINA_MAX);
+		p.connection.teleport(centre.getX() + 0.5, centre.getY(), centre.getZ() + 0.5, 0f, 4f);
+	}
+
+	private static void faceVictim(ServerPlayer p) {
+		Entity v = p.serverLevel().getEntity(victimId);
+		if (v == null) {
+			return;
+		}
+		Vec3 d = v.getBoundingBox().getCenter().subtract(p.getEyePosition());
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.connection.teleport(p.getX(), p.getY(), p.getZ(), yaw, pitch);
+	}
+
+	/** Hold Shift+Z for 2 s, let go, and wait out the whole scene. */
+	private static void ultimate(String name) {
+		server(TuskFinaleFilmHarness::ready);
+		server(p -> victimId = spawnVictim(p, 400));
+		ticks(20);
+		server(TuskFinaleFilmHarness::faceVictim);
+		ticks(5);
+		client(() -> {
+			Entity v = MC.level.getEntity(victimId);
+			if (mode == 1 || mode == 2) {
+				MC.setCameraEntity(v); // (the game's own cinematic camera only follows the local player)
+			}
+		});
+		startFilm(name);
+		ticks(6);
+		server(TuskFinale::press);
+		ticks(38);
+		server(TuskFinale::release);
+		until("scene start", 60, () -> serverTrue(TuskFinale::casting));
+		log(name + ": scene started");
+		until("scene end", 400, () -> !serverTrue(TuskFinale::casting));
+		ticks(30);
+		recording = false;
+		server(p -> {
+			Entity v = p.serverLevel().getEntity(victimId);
+			log(name + ": victim " + (v instanceof Zombie z ? "hp " + z.getHealth() + " charge " + TuskFinale.charge(z) : "gone"));
+		});
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "TUSKFIN_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_MOBGRIEFING).set(true, p.server);
+			p.serverLevel().setDayTime(5000);
+			p.serverLevel().setWeatherParameters(6000, 0, false, false);
+			BlockPos c = p.blockPosition();
+			int y = p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+			centre = new BlockPos(c.getX(), y, c.getZ());
+			pad(p);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.getInventory().clearContent();
+			p.setAttached(ModAttachments.TUSK_AWAKENING, 2);
+			Stands.grant(p, StandType.TUSK);
+			Tusk.setAct(p, 4);
+			TuskLook look = p.getAttachedOrElse(ModAttachments.TUSK_LOOK, TuskLook.NONE);
+			p.setAttached(ModAttachments.TUSK_LOOK, look.evolve(0, look.act(), 0L));
+			ready(p);
+		});
+		ticks(60);
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.getToasts().clear();
+		});
+
+		// 1: the side camera, then the Spin Charge ticking and the Golden Rectangle ending it
+		mode = 1;
+		ultimate("side");
+		server(p -> {
+			Entity v = p.serverLevel().getEntity(victimId);
+			if (v != null) {
+				look = v.getBoundingBox().getCenter();
+				sidePos = look.add(5.5, 1.6, -2.5);
+			}
+		});
+		mode = 3;
+		startFilm("curse");
+		until("two curse ticks", 260, () -> serverTrue(p -> {
+			Entity v = p.serverLevel().getEntity(victimId);
+			return v instanceof Zombie z && z.getHealth() <= z.getMaxHealth() - 200f - 59f;
+		}));
+		shot("curse_ticking");
+		ticks(20);
+		server(p -> {
+			Stands.setStamina(p, StandConfig.STAMINA_MAX);
+			faceVictim(p);
+		});
+		ticks(3);
+		server(TuskFinale::press);
+		ticks(2);
+		server(TuskFinale::release);
+		ticks(6);
+		shot("golden_rectangle_flying");
+		ticks(40);
+		shot("curse_cleared");
+		recording = false;
+		server(p -> {
+			Entity v = p.serverLevel().getEntity(victimId);
+			log("after the rectangle: charge " + (v instanceof Zombie z ? TuskFinale.charge(z) + " effect " + z.hasEffect(TuskFinale.SPIN_CHARGED) : "gone"));
+		});
+		ticks(100);
+		server(p -> {
+			Entity v = p.serverLevel().getEntity(victimId);
+			log("5 s later: " + (v instanceof Zombie z ? "hp " + z.getHealth() : "gone"));
+		});
+
+		// 2: the victim's view
+		client(() -> MC.setCameraEntity(MC.player));
+		server(TuskFinaleFilmHarness::pad);
+		mode = 2;
+		ultimate("victim");
+
+		// 3: the caster's own cutscene camera
+		client(() -> MC.setCameraEntity(MC.player));
+		server(TuskFinaleFilmHarness::pad);
+		mode = 0;
+		ultimate("caster");
+		client(() -> MC.setCameraEntity(MC.player));
+	}
+}

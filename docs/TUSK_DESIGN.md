@@ -46,7 +46,8 @@ the look of the nails.
 | Shift+G | Golden Ripper: 30 blocks over the ground at 2 a tick, 20, through walls and shields, no block damage. 14 St, 8 s |
 | X / hold X / Shift+X | Leap / Nail Glide 15 b/s, 4.5 St/s / Wormhole Travel 100 blocks, 6 s |
 | Z | Wormhole Barrage: 6 fists out of holes round a target up to 40 blocks off, x 5, the last one launches. 16 St, 9 s |
-| Shift+Z | Golden Spin. Horse: nail 10, 3 every 5 ticks for 6 s through armour, last blow 28. On foot: 3 s, last blow 14. 30 St, 40 s |
+| Shift+hold Z | **Infinite Rotation** (v0.18.3 ultimate, replaced Golden Spin). FULL Stamina bar, 3 min; a miss spends both. Hold 8+ ticks to charge (fires itself at 50), let go: 0-damage nail; on a hit a 15 s scene (see below), 200 damage, then the Spin Charge |
+| Shift+Z (tap) | **Golden Rectangle** nail: 12 piercing, 10 St, 5 s. The only cure for a Spin Charge, and only the caster's |
 | C | Dimension Tear: drags a target up to 30 blocks off to a safe spot in front of him, 16. Bosses, frozen targets and no safe spot: damage only. 14 St, 10 s |
 | Shift+C | Spin Counter: 1 s; a hit with a living attacker behind it does nothing and spins them. Not for void, /kill or anything past a shield. 12 St, 12 s |
 | V / Shift+V | same |
@@ -69,7 +70,7 @@ ticks. Server and clients each work it out from `TuskLook` (`from`, `to`, `side`
 then drops without fall damage; exits over lava or the void are refused. He can't be hurt on the way; his own camera follows the hole and always
 looks at the surface from outside.
 
-Golden Spin holds its target, except bosses, which also take at most 8% of their health a hit. Holes: 6 s, 3 damage every 0.5 s.
+Infinite Rotation (v0.18.3, `TuskFinale` server, `TuskFinaleLook` shared timeline, `TuskFinaleClient` camera/FX/HUD, `TuskClips.finale` poses). Timeline in ticks: fly 0-20, grab by the neck + kneel and stare 20-72, throw 72-86, air barrage 86-186 (200 punches x 0.6, two a tick), fall 186-200, ground pounding 200-262 (16 x 3.75, digging the crater), wind-up 264-282, final punch 282 (20) and explosion, end 300. Total 200 through armour/resistance/hurt immunity (`tusk_finale` damage type in the bypass tags). The target is held at 1 HP (ALLOW_DEATH; /kill still works); overflow is owed and kills on the final punch. Mobs skip their tick while held (the time-stop tickNonPassenger cancel); players are teleported every tick, input-locked (TimeStop.actionsLocked + client KeyboardInput/handleKeybinds/turnPlayer) and watch the cinematic camera (POV shots for the victim). The caster is immune and pinned. Bosses get the full scene and damage. Crater: bowl up to 3 deep / 6 wide, only where mobGriefing + mayBuild allow, never bedrock, block entities, fluids, dragon/wither-immune or harder than obsidian-ish (30). Spin Charge: `SPIN_CHARGE` attachment (persistent, absolute due tick) + `spin_charged` marker effect re-applied every tick, 30 every 100 ticks (`spin_charge` type) until death or the caster's Golden Rectangle; offline caster: keeps ticking without credit. Holes: 6 s, 3 damage every 0.5 s. Holes: 6 s, 3 damage every 0.5 s.
 Ten nails; one grows back every 1.5 s. The tea takes 2 s to drink, then: ten nails, free shots for 2 s, Regeneration III for 7 s. Dying,
 changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown handed back).
 
@@ -103,6 +104,6 @@ changing dimension, logging out or losing Tusk spills it (Stamina lost, cooldown
   function of the scene time (`Tusk.AWAKEN_*` are the shot times). Left-handers get the left hand in the first part; words and stars are always on the right
   arm. Only Stand users see Tusk, the tear and the words. He is rooted and can't be hurt; Shift held 1 s skips and stops every piece. Saved in
   `TUSK_AWAKENING`. Ops replay it in Act 1: `/projecthero power tune stand awakening`.
-- **Sound**: the ORA Barrage and Golden Spin play the user's clip, `sounds/stand/tusk/ora_barrage.ogg`.
+- **Sound**: the ORA Barrage and Infinite Rotation play the user's clip, `sounds/stand/tusk/ora_barrage.ogg`.
 - **The crawl** (`TuskCrawlPose`, applied last by `TuskCrawlAnimMixin`): one chain from the hips, chest propped 36 degrees, two-bone
   arms that reach and haul, legs flat. `ground()` puts the body on the floor (vanilla draws crawlers 0.18 blocks above it). Cape and elytra follow. **The tea cup**: `TuskTea`, `tea_cup.mesh`.

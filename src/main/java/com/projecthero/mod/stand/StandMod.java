@@ -66,6 +66,7 @@ public final class StandMod {
 			StarPlatinum.tickThrown(server);
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(StandMod::allowDamage);
+		TuskFinale.initialize(); // v0.18.3 Infinite Rotation: its status effect, the victim kept alive, the caster unhurt
 
 		// empty-hand Stand punches; nothing for a player frozen in stopped time
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
