@@ -68,7 +68,8 @@ public final class SaiyanMoon {
 	private static SaiyanForm target(Player p) {
 		SaiyanForm f = Saiyan.form(p);
 		SaiyanForm to = f == SaiyanForm.BASE ? SaiyanForm.GREAT_APE : f == SaiyanForm.SSJ_FULL ? SaiyanForm.GOLDEN_GREAT_APE : null;
-		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 || Saiyan.ki(p) < to.entryKi || SaiyanForms.exhaustedTicks(p) > 0 ? null : to;
+		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 || Saiyan.ki(p) < to.entryKi || SaiyanForms.exhaustedTicks(p) > 0
+				|| SaiyanForms.lockoutTicks(p) > 0 ? null : to; // v0.18.3: the Ki-out lockout stops the moon too
 	}
 
 	private static String cooldown(SaiyanForm ape) {

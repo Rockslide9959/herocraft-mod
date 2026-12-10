@@ -41,7 +41,7 @@ public final class SaiyanForms {
 			UI = SaiyanState.UI, MUI = "mui";
 	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
 	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh",
-			LOCKOUT = "uilock"; // v0.18.2: no transforming until this game time (Ultra Instinct ran out of Ki)
+			LOCKOUT = "uilock"; // no transforming until this game time (v0.18.2 Ultra Instinct ran dry; v0.18.3 any form)
 	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI };
 	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE };
 
@@ -146,7 +146,13 @@ public final class SaiyanForms {
 		return s == null || !s.hasPower ? 0 : (int) Math.max(0L, Math.min(SaiyanConfig.EXHAUSTED, s.get(EXHAUSTED) - p.level().getGameTime()));
 	}
 
-	/** v0.18.2: ticks left of the no-transforming lockout after Ultra Instinct ran out of Ki (0: none). Client-safe. */
+	/** m:ss for a number of ticks, rounded up (the lockout messages, the HUD and the wheel). */
+	public static String clock(int ticks) {
+		int s = (ticks + 19) / 20;
+		return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+	}
+
+	/** Ticks left of the no-transforming lockout after running out of Ki in a form (0: none). Client-safe. v0.18.3: every form, not only Ultra Instinct. */
 	public static int lockoutTicks(Player p) {
 		SaiyanState s = Saiyan.peek(p);
 		return s == null || !s.hasPower ? 0
@@ -178,7 +184,7 @@ public final class SaiyanForms {
 		}
 		int lockout = lockoutTicks(p);
 		if (lockout > 0) {
-			return Component.translatable("message.projecthero.saiyan.lockout", (lockout + 19) / 20);
+			return Component.translatable("message.projecthero.saiyan.lockout", clock(lockout));
 		}
 		int exhausted = exhaustedTicks(p);
 		if (exhausted > 0) {
@@ -362,23 +368,25 @@ public final class SaiyanForms {
 		return true;
 	}
 
-	/** Out of Ki while transformed. */
+	/** v0.18.3: how long no form can be entered after running out of Ki in {@code form}. */
+	public static int lockoutAfter(SaiyanForm form) {
+		return form == SaiyanForm.MASTERED_UI ? SaiyanConfig.MASTERED_UI_LOCKOUT : form == SaiyanForm.UI_SIGN ? SaiyanConfig.UI_SIGN_LOCKOUT : SaiyanConfig.KI_OUT_LOCKOUT;
+	}
+
+	/** Out of Ki while transformed: Exhausted for 15 s, and no transforming for {@link #lockoutAfter} (v0.18.3: after every form). */
 	static void exhaust(ServerPlayer p) {
 		SaiyanForm was = Saiyan.form(p);
 		set(p, SaiyanForm.BASE);
 		SaiyanState n = Saiyan.state(p).copy();
 		n.progress.put(EXHAUSTED, p.level().getGameTime() + SaiyanConfig.EXHAUSTED);
-		int lockout = was == SaiyanForm.MASTERED_UI ? SaiyanConfig.MASTERED_UI_LOCKOUT : was == SaiyanForm.UI_SIGN ? SaiyanConfig.UI_SIGN_LOCKOUT : 0;
-		if (lockout > 0) {
-			n.progress.put(LOCKOUT, p.level().getGameTime() + lockout);
-		}
+		n.progress.put(LOCKOUT, p.level().getGameTime() + lockoutAfter(was));
 		Saiyan.save(p, n);
 		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SaiyanConfig.EXHAUSTED, 0, false, true));
 		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, SaiyanConfig.EXHAUSTED, 0, false, true));
 		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 0.9f);
 		sound(p, SaiyanSounds.EXHAUSTED, 0.7f, 1.0f);
 		p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 10, 0.4, 0.6, 0.4, 0.02);
-		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.out_of_ki").withStyle(ChatFormatting.RED), true);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.out_of_ki", clock(lockoutAfter(was))).withStyle(ChatFormatting.RED), true);
 	}
 
 	public static void clearExhaustion(ServerPlayer p) {
