@@ -1132,6 +1132,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.devices.backpacks.body");
 			para(lines, "projecthero.guide.devices.backpacks.tiers");
 			para(lines, "projecthero.guide.devices.backpacks.wearing");
+			para(lines, "projecthero.guide.devices.backpacks.bedroll"); // v0.18.3: bed slot + bedroll
 		}));
 
 		out.add(chapter("projecthero.guide.combos", lines -> {

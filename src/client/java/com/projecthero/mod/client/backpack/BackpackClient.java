@@ -14,7 +14,10 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.world.item.Item;
 
-/** v0.17.5 backpacks, client side: the screen, the worn layer, the tinted icons and the Open Backpack key. */
+/**
+ * v0.17.5 backpacks, client side: the screen, the worn layer, the tinted icons and the Open Backpack key (v0.18.3: the server
+ * opens only the backpack on your back, the bedroll layer).
+ */
 public final class BackpackClient {
 	private BackpackClient() {
 	}
@@ -24,6 +27,7 @@ public final class BackpackClient {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new BackpackLayer(playerRenderer));
+				helper.register(new BedrollLayer(playerRenderer)); // v0.18.3: the bedroll under its sleeper
 			}
 		});
 		// layer 0 is the canvas (dye or tier colour), layer 1 the tier's straps and metal, untinted

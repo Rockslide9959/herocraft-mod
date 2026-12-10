@@ -85,6 +85,14 @@ public final class ErasureSleepingBag extends Item {
 	 * messages where they fit).
 	 */
 	public static String trySleep(ServerPlayer p) {
+		return trySleep(p, null);
+	}
+
+	/**
+	 * {@link #trySleep(ServerPlayer)} with {@code beforeSleep} run just before the player lies down (v0.18.3: the backpack
+	 * bedroll uses the same rules and messages and flags its sleeper there, so the sleep is valid from the first tick).
+	 */
+	public static String trySleep(ServerPlayer p, Runnable beforeSleep) {
 		Level level = p.level();
 		if (p.isSleeping() || !p.isAlive()) {
 			return "message.projecthero.sleeping_bag.cant";
@@ -106,6 +114,9 @@ public final class ErasureSleepingBag extends Item {
 			}
 		}
 		double x = p.getX(), z = p.getZ(), y = p.getY();
+		if (beforeSleep != null) {
+			beforeSleep.run();
+		}
 		p.startSleeping(at);
 		// lying on the ground in the bag, not on a mattress half a block up
 		p.setPos(x, y + 0.12, z);

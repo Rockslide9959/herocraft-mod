@@ -220,24 +220,17 @@ public class BackpackGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.3: carrying backpacks never wears one (the old "best carried is worn" rule is gone; see BackpackEquipGameTests). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void wornIsBestCarriedNotHeld(GameTestHelper helper) {
+	public void carriedIsNeverWorn(GameTestHelper helper) {
 		ServerPlayer p = mock(helper);
+		p.setAttached(BackpackMod.MIGRATED, true);
 		p.getInventory().selected = 0;
-		p.getInventory().setItem(0, new ItemStack(BackpackMod.DIAMOND)); // in the hand: drawn there, not on the back
+		p.getInventory().setItem(0, new ItemStack(BackpackMod.DIAMOND));
 		p.getInventory().setItem(12, new ItemStack(BackpackMod.LEATHER));
-		ItemStack gold = new ItemStack(BackpackMod.GOLD);
-		BackpackItem.writeContents(gold, List.of(new ItemStack(Items.DIRT)));
-		p.getInventory().setItem(20, gold);
+		p.getInventory().setItem(20, new ItemStack(BackpackMod.GOLD));
 		BackpackMod.updateWorn(p);
-		ItemStack worn = p.getAttached(BackpackMod.WORN);
-		helper.assertTrue(worn != null && worn.is(BackpackMod.GOLD), "the best backpack not in a hand is worn");
-		helper.assertFalse(worn.has(DataComponents.CONTAINER), "the synced copy carries no contents");
-		helper.assertTrue(BackpackMod.bestSlot(p, true) == 0, "the Open Backpack fallback can use the held one");
-		p.getInventory().setItem(20, ItemStack.EMPTY);
-		p.getInventory().setItem(12, ItemStack.EMPTY);
-		BackpackMod.updateWorn(p);
-		helper.assertTrue(p.getAttached(BackpackMod.WORN) == null, "nothing worn when the only one is held");
+		helper.assertTrue(p.getAttached(BackpackMod.WORN) == null && !BackpackMod.wearing(p), "carried backpacks are not worn");
 		helper.succeed();
 	}
 }
