@@ -61,7 +61,7 @@ public final class KiTransmission {
 	private static final String WHY = "message.projecthero.saiyan.transmit.";
 	private static final TicketType<ChunkPos> TICKET = TicketType.create("projecthero_ki_transmission", Comparator.comparingLong(ChunkPos::toLong), 100);
 
-	private record Trip(String id, boolean sure, Vec3 from) {
+	private record Trip(String id, boolean sure, Vec3 from, @Nullable Vec3 last) {
 	}
 
 	/** The channel each player is in. */
@@ -236,7 +236,7 @@ public final class KiTransmission {
 		}
 		ChunkPos c = new ChunkPos(BlockPos.containing(g.at));
 		g.level.getChunkSource().addRegionTicket(TICKET, c, 2, c); // it loads while they concentrate
-		TRIPS.put(p.getUUID(), new Trip(id, sure, p.position()));
+		TRIPS.put(p.getUUID(), new Trip(id, sure, p.position(), null));
 		SaiyanKit.channel(p);
 		return true;
 	}
@@ -277,6 +277,14 @@ public final class KiTransmission {
 	/** Every tick of the channel. */
 	public static void tick(ServerPlayer p, long age) {
 		Trip t = TRIPS.get(p.getUUID());
+		if (t != null && t.last != null && p.position().distanceTo(t.last) < SaiyanKitConfig.TRANSMIT_JOSTLE) {
+			// v0.18.3: shoved by a crowd of mobs, a little each tick, isn't walking away: the spot they hold still on moves with them
+			t = new Trip(t.id, t.sure, t.from.add(p.position().subtract(t.last)), p.position());
+			TRIPS.put(p.getUUID(), t);
+		} else if (t != null) {
+			t = new Trip(t.id, t.sure, t.from, p.position());
+			TRIPS.put(p.getUUID(), t);
+		}
 		if (t == null || p.position().distanceTo(t.from) > SaiyanKitConfig.TRANSMIT_STILL) {
 			interrupt(p);
 			return;

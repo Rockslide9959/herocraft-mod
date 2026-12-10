@@ -112,6 +112,9 @@ Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form
 - **The "can't teleport at all" bug (v0.18.3)**: the menu refused anyone `EventManager.forPlayer` returned, and an event remembers every
   player who was ever near it until it ends, wherever they are in the dimension. Walking past one raid or street crime locked the menu
   until it finished. Gone with the place limits; `SaiyanTravelGameTests.anOldEventFarAwayDoesNotBlockTravel` reproduces it.
+  A second cause, found while filming: surrounded by mobs, their shoving moved the Saiyan past `TRANSMIT_STILL` (0.6) without any
+  damage, so the channel broke mid-fight. Now under `TRANSMIT_JOSTLE` (0.1 a tick) is being jostled and the anchor moves with them;
+  a step (0.2+ a tick) or a jump still breaks it (`jostledByMobsKeepsTheChannelButAStepBreaksIt`).
 - **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
   their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.
 
