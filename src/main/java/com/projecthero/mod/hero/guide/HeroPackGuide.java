@@ -1009,12 +1009,12 @@ public final class HeroPackGuide {
 	}
 
 	/**
-	 * v0.18.2: a chapter of a power held back from this release ({@code ReleaseGate.HELD_GUIDE_KEYS}; empty since v0.18.3, when
-	 * Rogue, Gambit, Adam Warlock, Arthur and Dino Charge went public) while the gate is off -- left out of the category pages, search and the Rebalance list.
+	 * v0.18.2: a chapter of a power held back from this release ({@code ReleaseGate.HELD_GUIDE_KEYS}: Rogue, Gambit, Adam
+	 * Warlock, Arthur and Dino Charge) while the gate is off -- left out of the category pages, search and the Rebalance list.
 	 */
 	public static boolean heldBack(int chapter) {
 		if (com.projecthero.mod.hero.ReleaseGate.HELD_GUIDE_KEYS.isEmpty()) {
-			return false; // v0.18.3: nothing is held back
+			return false;
 		}
 		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(titleKey(chapter)); // by title key
 	}

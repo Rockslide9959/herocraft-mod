@@ -36,24 +36,23 @@ import net.minecraft.world.item.ItemStack;
  * It is on in the dev environment (runClient, the gametests) and wherever {@code config/projecthero-preview.txt} exists (the
  * user's test modpack). To ship them, make {@link #enabled()} return {@code true} (or delete the gate and its checks).
  *
- * <p>v0.18.3 (user: include the five for testing): all five are public now -- {@link #HELD_HERO_KEYS} and {@link #HELD_GUIDE_KEYS}
- * are empty, and their recipes/advancements no longer carry the load condition. The mechanism stays for future powers: add the
- * hero key and Guidebook title key here, gate the creative-tab adder in {@link #GATED_ITEMS}, and put
- * {@code projecthero:preview_enabled} on their recipes. Every call site asks by key ({@link #hidesHero}), so only listed powers hide.
+ * <p>v0.18.3: the call sites ask by key ({@link #hidesHero} / {@link #hidesGuideChapter}), so only the listed powers hide. A test
+ * build briefly made all five public (90cb7edcf); the user then changed their mind and they are held back again, from the release
+ * and from the test modpack too (its preview file was renamed to {@code projecthero-preview.txt.disabled}). To hold back another
+ * power: add its hero key and Guidebook title key here, its creative-tab adder to {@link #GATED_ITEMS}, and
+ * {@code projecthero:preview_enabled} to its recipes. To ship one: take it out of these lists and drop that load condition.
  */
 public final class ReleaseGate {
 	/** The file in the config folder that turns the held-back features on (the test modpack has it). */
 	public static final String PREVIEW_FILE = "projecthero-preview.txt";
 
-	/**
-	 * Hero-Tier keys held back. v0.18.2 held Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers
-	 * ("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger");
-	 * v0.18.3 made them all public.
-	 */
-	public static final Set<String> HELD_HERO_KEYS = Set.of();
+	/** Hero-Tier keys held back: Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers. */
+	public static final Set<String> HELD_HERO_KEYS = Set.of("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger",
+			"blue_ranger", "green_ranger", "pink_ranger");
 
-	/** The Guidebook chapters (title keys) held back (none since v0.18.3). */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of();
+	/** The Guidebook chapters (title keys) held back. */
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.rogue", "projecthero.guide.gambit",
+			"projecthero.guide.adam_warlock", "projecthero.guide.arthur", "projecthero.guide.dino_charge");
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -107,7 +106,7 @@ public final class ReleaseGate {
 		return collect(true);
 	}
 
-	/** The items of the powers hidden right now -- JEI removes these. Empty since v0.18.3 (nothing is held back). */
+	/** The items of the powers hidden right now -- JEI removes these. */
 	public static List<ItemStack> hiddenItems() {
 		return collect(false);
 	}
