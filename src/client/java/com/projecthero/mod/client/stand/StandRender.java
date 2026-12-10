@@ -134,7 +134,24 @@ public final class StandRender {
 			return;
 		}
 		if (!Stands.seesStands(mc.player)) {
-			return; // the user's rule: only a Stand user perceives a Stand (v0.17.5: and a Spin user)
+			// the user's rule: only a Stand user perceives a Stand (v0.17.5: and a Spin user). v0.18.3: except Tusk Act 4 in the middle
+			// of Infinite Rotation, the one move made to be watched (its victim above all)
+			float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
+			Vec3 cam = ctx.camera().getPosition();
+			for (Player p : mc.level.players()) {
+				if (TuskFinaleClient.age(p, partial) >= 0f && p.distanceToSqr(cam) < 128 * 128) {
+					StandState s = new StandState();
+					s.standId = StandType.TUSK.id();
+					s.summoned = true;
+					s.tuskAct = 4;
+					try {
+						Act4Render.render(ctx.matrixStack(), ctx.consumers(), p, s, partial, 1000f, 1f, cam);
+					} catch (RuntimeException e) {
+						ProjectHeroMod.LOGGER.warn("[ProjectHero] Stand render failed", e);
+					}
+				}
+			}
+			return;
 		}
 		if (model == null) {
 			model = new PlayerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
@@ -643,7 +660,7 @@ public final class StandRender {
 		return (Mth.clamp((int) (alpha * 255f), 4, 255) << 24) | (rgb & 0xFFFFFF);
 	}
 
-	private static void drawText(PoseStack pose, MultiBufferSource buffers, Font font, Component text, Vec3 at, Vec3 cam, float scale, int colour) {
+	static void drawText(PoseStack pose, MultiBufferSource buffers, Font font, Component text, Vec3 at, Vec3 cam, float scale, int colour) {
 		if (at.distanceToSqr(cam) < 2.4 * 2.4) {
 			return; // never right in your face (your own rush, first person)
 		}

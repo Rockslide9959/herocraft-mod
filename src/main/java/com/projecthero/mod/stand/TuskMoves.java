@@ -104,18 +104,6 @@ public final class TuskMoves {
 	public static final int[] TRAVEL_COOLDOWN = { 0, 0, 0, 160, 120 };
 	public static final float TRAVEL_COST = 15f;
 
-	public static final int SPIN_COOLDOWN = 40 * 20;
-	public static final float SPIN_COST = 30f;
-	public static final float SPIN_NAIL = 10f;
-	public static final float SPIN_HIT = 3f;
-	public static final int SPIN_EVERY = 5;
-	public static final int SPIN_TICKS = 120;
-	public static final float SPIN_FINISH = 28f;
-	/** On foot: half as long, and half the last blow. */
-	public static final int SPIN_TICKS_FOOT = 60;
-	public static final float SPIN_FINISH_FOOT = 14f;
-	public static final double SPIN_LEASH = 96.0;
-
 	/** Act 4's bare-handed punches (left click). */
 	public static final float FIST_DAMAGE = 8f;
 
@@ -142,10 +130,6 @@ public final class TuskMoves {
 	private record Upper(int target, long start) {
 	}
 
-	/** Golden Spin's beatdown: who sent Tusk, whom it holds and where, since when. */
-	private record Beat(UUID target, ResourceKey<Level> dim, long start, Vec3 at, boolean horse) {
-	}
-
 	/** A Ground Slash on its way: where it is, which way, how far it has come, whom it has cut. */
 	private static final class Slash {
 		long start;
@@ -162,35 +146,35 @@ public final class TuskMoves {
 	/** Dropping off a wall or a ceiling after Wormhole Travel: no fall damage until he is down. */
 	private static final java.util.Set<UUID> DROPPING = ConcurrentHashMap.newKeySet();
 	private static final Map<UUID, Upper> UPPERS = new ConcurrentHashMap<>();
-	private static final Map<UUID, Beat> BEATS = new ConcurrentHashMap<>();
 
 	private TuskMoves() {
 	}
 
 	static void clearSessionState() {
 		TuskAct4.clearSessionState();
+		TuskFinale.clearSessionState();
 		SLASHES.clear();
 		SHOTS.clear();
 		MISSED.clear();
 		FLYING.clear();
 		DROPPING.clear();
 		UPPERS.clear();
-		BEATS.clear();
 	}
 
 	static void forget(UUID id) {
 		TuskAct4.forget(id);
+		TuskFinale.forget(id);
 		SLASHES.remove(id);
 		SHOTS.remove(id);
 		MISSED.remove(id);
 		FLYING.remove(id);
 		DROPPING.remove(id);
 		UPPERS.remove(id);
-		BEATS.remove(id);
 	}
 
 	/** Every move in progress stops (a command changed the Act). */
 	static void cancel(ServerPlayer p) {
+		TuskFinale.cancel(p);
 		boolean dropping = DROPPING.contains(p.getUUID());
 		forget(p.getUUID());
 		if (dropping && p.isAlive()) {
@@ -232,9 +216,9 @@ public final class TuskMoves {
 		return false;
 	}
 
-	/** Act 4 is off beating someone down (Golden Spin): its fists are busy. */
+	/** Act 4 is off beating someone down (Infinite Rotation): its fists are busy. */
 	static boolean away(ServerPlayer p) {
-		if (BEATS.containsKey(p.getUUID())) {
+		if (TuskFinale.casting(p)) {
 			Stands.say(p, "message.projecthero.tusk.away", ChatFormatting.GRAY);
 			return true;
 		}
@@ -401,21 +385,6 @@ public final class TuskMoves {
 				}
 			}
 		}
-	}
-
-	/** Shift+Z (Act 4): the Golden Spin nail. What it hits, Tusk Act 4 beats down; with a horse under him, for twice as long. */
-	public static void goldenSpin(ServerPlayer p) {
-		if (!needs(p, 4) || away(p)) {
-			return;
-		}
-		if (!start(p, StandMove.TUSK_GOLDEN_SPIN, SPIN_COST, 1)) {
-			return;
-		}
-		finish(p, StandMove.TUSK_GOLDEN_SPIN, SPIN_COOLDOWN, StandState.ANIM_TUSK_SPIN);
-		hand(p, TuskLook.SHOT_SPIN, 1);
-		queue(p, new Shot(p.level().getGameTime() + FOCUS_CHARGE, TuskNailEntity.SPIN, SPIN_NAIL, 0, p.getVehicle() instanceof AbstractHorse ? 2 : 1, -1, null));
-		Stands.sound(level(p), p.position().add(0, 1, 0), StandSounds.TUSK_INFINITE, 1.0f, 1.0f);
-		sound(p, StandSounds.TUSK_GOLDEN, 1.0f, 0.7f);
 	}
 
 	private static void tickShots(ServerPlayer p, long now) {
@@ -939,85 +908,6 @@ public final class TuskMoves {
 		}
 	}
 
-	// ---------------------------------------------------------------- Golden Spin: the beatdown
-
-	/** The Golden Spin nail landed: Tusk Act 4 flies to {@code t} and beats it down for 6 s (3 s without a horse behind the nail). */
-	public static void startBeatdown(ServerPlayer p, LivingEntity t, boolean horse) {
-		BEATS.put(p.getUUID(), new Beat(t.getUUID(), p.level().dimension(), p.level().getGameTime(), t.position(), horse));
-		Tusk.look(p, Tusk.look(p).beat(t.getId()));
-		StarPlatinum.stopBarrage(p);
-		StarPlatinum.fx(p, StandSounds.ORA_BARRAGE, 0.6f, 1.0f);
-	}
-
-	/** Is this creature caught in the Golden Spin's beatdown? (tests) */
-	public static boolean beaten(LivingEntity e) {
-		return BEATS.values().stream().anyMatch(b -> b.target.equals(e.getUUID()));
-	}
-
-	/** One blow of the spin: through armour (it is not a blow), the boss cap kept. */
-	private static void spinHit(ServerPlayer p, LivingEntity t, float damage) {
-		float dmg = StandCombat.isBoss(t) ? Math.min(damage, t.getMaxHealth() * StandConfig.BOSS_MAX_FRACTION_PER_HIT) : damage;
-		t.invulnerableTime = 0;
-		Stands.markCombat(p);
-		Vec3 moving = t.getDeltaMovement();
-		if (t.hurt(level(p).damageSources().indirectMagic(p, p), dmg)) {
-			t.setDeltaMovement(moving); // the blows hold their target, they don't walk it away (a boss is not pinned)
-			Tusk.hitXp(p, t, dmg);
-		}
-	}
-
-	private static void tickBeat(ServerPlayer p, long now) {
-		Beat b = BEATS.get(p.getUUID());
-		if (b == null) {
-			return;
-		}
-		ServerLevel level = level(p);
-		Entity e = b.dim == level.dimension() ? level.getEntity(b.target) : null;
-		long age = now - b.start;
-		if (!(e instanceof LivingEntity t) || !t.isAlive() || !StandCombat.isTarget(p, t) || t.distanceToSqr(p) > SPIN_LEASH * SPIN_LEASH || age < 0) {
-			endBeat(p);
-			return;
-		}
-		boolean boss = StandCombat.isBoss(t);
-		if (!boss && !TimeStop.frozen(t)) {
-			t.setPos(b.at.x, b.at.y, b.at.z);
-			t.setDeltaMovement(Vec3.ZERO);
-			t.fallDistance = 0f;
-			t.hurtMarked = true;
-			StandCombat.stun(t, 8);
-		}
-		Vec3 c = t.getBoundingBox().getCenter();
-		if (age >= (b.horse ? SPIN_TICKS : SPIN_TICKS_FOOT)) {
-			spinHit(p, t, b.horse ? SPIN_FINISH : SPIN_FINISH_FOOT);
-			if (!boss) {
-				Vec3 v = StandCombat.away(p.position(), t, 1.5, 0.6);
-				t.setDeltaMovement(v);
-				t.hurtMarked = true;
-			}
-			Stands.vfx(level, StandFxPayload.BURST, c, c.subtract(p.position()), 1.8f);
-			fx(level, StandFxPayload.SPIRAL, c, c.subtract(p.getEyePosition()), 4f);
-			StarPlatinum.fx(p, StandSounds.ORA_FINISHER, 0.8f, 0.9f);
-			endBeat(p);
-			return;
-		}
-		if (age > 4 && age % SPIN_EVERY == 0) {
-			spinHit(p, t, SPIN_HIT);
-			var rnd = p.getRandom();
-			Stands.vfx(level, StandFxPayload.IMPACT, c.add((rnd.nextDouble() - 0.5) * 0.7, (rnd.nextDouble() - 0.5) * 0.8, (rnd.nextDouble() - 0.5) * 0.7),
-					c.subtract(p.position()), 0.6f);
-			Stands.sound(level, c, StandSounds.PUNCH, 0.3f, 0.9f + rnd.nextFloat() * 0.4f);
-		}
-		if (age % 20 == 10) {
-			fx(level, StandFxPayload.SPIRAL, c, c.subtract(p.getEyePosition()), 2f);
-		}
-	}
-
-	private static void endBeat(ServerPlayer p) {
-		BEATS.remove(p.getUUID());
-		Tusk.look(p, Tusk.look(p).beat(-1));
-		StarPlatinum.stopBarrageSound(p);
-	}
-
 	// ---------------------------------------------------------------- nails landing
 
 	/** A nail hit a creature (from {@link TuskNailEntity}). */
@@ -1027,6 +917,15 @@ public final class TuskMoves {
 		}
 		Vec3 v = nail.getDeltaMovement();
 		Vec3 dir = v.lengthSqr() < 1.0e-4 ? Vec3.ZERO : v.normalize();
+		if (nail.style() == TuskNailEntity.SPIN) { // v0.18.3 Infinite Rotation: the nail itself does nothing but start it
+			fx(level(p), StandFxPayload.NAIL_HIT, nail.position().lerp(target.getBoundingBox().getCenter(), 0.4), dir.scale(-1), 5f);
+			TuskFinale.landed(p, target);
+			return;
+		}
+		if (nail.style() == TuskNailEntity.RECTANGLE) {
+			TuskFinale.rectangleHit(p, nail, target);
+			return;
+		}
 		boolean focus = nail.style() == TuskNailEntity.FOCUS;
 		if (nail.style() != TuskNailEntity.PLAIN && StandCombat.isTarget(p, target)) {
 			target.invulnerableTime = 0; // the nails of one volley come closer together than a player's hurt time: every one counts
@@ -1039,8 +938,6 @@ public final class TuskMoves {
 		}
 		if (focus) {
 			openHoles(p, target.position(), FOCUS_HOLES[nail.act()]);
-		} else if (nail.style() == TuskNailEntity.SPIN && target.isAlive()) {
-			startBeatdown(p, target, nail.horse);
 		}
 		if (nail.act() >= 4 && nail.style() == TuskNailEntity.PLAIN) {
 			TuskAct4.wind(p, target);
@@ -1070,7 +967,7 @@ public final class TuskMoves {
 		tickTravel(p, now);
 		tickDrop(p);
 		tickUpper(p, now);
-		tickBeat(p, now);
+		TuskFinale.tick(p, now);
 		TuskAct4.tick(p, now);
 		List<Missed> m = MISSED.get(p.getUUID());
 		if (m != null) {

@@ -284,6 +284,8 @@ public final class Tusk {
 				}
 			} else if (slot == AbilitySlot.SLOT_3) {
 				xReleased(p);
+			} else if (slot == AbilitySlot.SLOT_4) {
+				TuskFinale.release(p); // v0.18.3: a tap of Shift+Z is the Golden Rectangle, a charge the ultimate
 			}
 			return;
 		}
@@ -370,8 +372,8 @@ public final class Tusk {
 			case SLOT_4 -> {
 				if (!shift) {
 					TuskAct4.wormholeBarrage(p);
-				} else if (!TuskAct4.busy(p)) {
-					TuskMoves.goldenSpin(p);
+				} else if (!TuskAct4.busy(p) && !TuskMoves.away(p)) {
+					TuskFinale.press(p); // v0.18.3 Infinite Rotation (hold) / Golden Rectangle (tap)
 				}
 			}
 			case SLOT_6 -> {

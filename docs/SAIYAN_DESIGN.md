@@ -339,6 +339,36 @@ drawn just in front of the cupped hands with the same rays (short, clear of the 
 charge and while firing (`kameShake`, View Bobbing only). The fold sign was set from an in-game calibration film (the offline model of
 the first-person arm did not match the game for the off arm).
 
+**G / Shift+G kit change (v0.18.3, the user's locked spec).**
+- **Tap G**: Ki Blast Volley, unchanged. It now fires when you let go (the press can't know yet whether it's a tap).
+- **Hold G** (past `KAME_HOLD_TICKS` = 5 ticks): the Kamehameha. Those 5 ticks count toward the charge, so it's full 2.5 s
+  (`BEAM_FULL_CHARGE` 50) after the key went down, for 30 to 60. Keep holding up to 10 s (`BEAM_MAX_TOTAL` 200, from the key going down)
+  and `SaiyanKitKi.overMult` raises the damage smoothly from 1x to 3x (`BEAM_OVER_MULT`, so 90 to 180). The beam also gets up to 30%
+  wider (`BEAM_OVER_WIDTH`). No extra Ki (kit moves cost none). At 10 s it fires on its own; otherwise it fires on release.
+  - While charging you walk at 30% (`BEAM_CHARGE_WALK`, a transient MOVEMENT_SPEED modifier, so the client's own movement obeys it).
+    `SaiyanKit.end` always removes it.
+  - In the air you hover (vertical speed damped, at most -0.02).
+  - A tap never starts the Kamehameha, so it never burns its cooldown. Holding while the Kamehameha is cooling down shows the cooldown
+    message, and letting go then fires nothing. Cooldown (18 s) and colours are unchanged.
+  - The client ball keeps swelling past full charge (`SaiyanKitClient.beamOver`: up to +50% third person, +40% first person).
+- **Shift+G**: the new **Ki Explosion** (`SaiyanKit.EXPLOSION` = `ki_explosion`, `ANIM_EXPLOSION` 33, fx `KI_EXPLOSION` 20).
+  - One hit at once on everyone `HeroTargets.harmable` finds in a box 6 wide × 20 long in front of the feet, along the look's yaw, and
+    4 tall centred on the eyes (`SaiyanKitKi.inBox`). Squadmates are spared by the friendly-fire rule.
+  - Damage 15 to 30 across Power %, knockback 1.2 plus a lift away from the Saiyan. No blocks break. Bosses take normal damage and get no
+    knockback (as with every kit hit). The hit lands as playerAttack damage, so it reaches each boss's threat table.
+  - 8 s cooldown. No Ki: kit moves cost none, so "half the Kamehameha's Ki" is zero.
+  - Look: crossed arms, then both palms thrust out. The box flashes in the form's Ki colour, rolling out along it in 3 ticks, with streaks,
+    Ki dust and explosion particles through the box, and the Kamehameha's fire sound plus a vanilla explosion.
+- **Form moves:** no form has its own G move. The SSB God Kamehameha is the same `beam`, so it gets the hold too. The Shift+Z signature
+  beams (10x Kamehameha, Final Flash) keep their own rules.
+- **Destructo Disc** stays on Shift+V.
+- **Also changed:** HUD key strip (G's small bar shows the Kamehameha's cooldown), move list ("Hold: Kamehameha" on G), Guidebook rows
+  (Tap G / Hold G / Shift+G), ability descriptions, and the SSJ4 page text.
+- **Gametests** (SaiyanKitGameTests):
+  - the overcharge step per tick, 3x at 10 s, and the auto-fire
+  - a tap is the volley and leaves the Kamehameha's cooldown alone; a hold starts the Kamehameha
+  - the explosion box's edges (inside, beside, behind, past the end, over the top, turned)
+  - everyone inside is hit at once
 ## v0.18.3: the Saiyan Look menu (N)
 
 User: "with Saiyan pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want the saiyan tail

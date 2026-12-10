@@ -56,9 +56,9 @@ import net.minecraft.world.phys.Vec3;
 public final class SaiyanKit {
 	public static final String COMBO = "combo", RUSH = "rush", METEOR = "meteor", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
 			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
-			DISC = "disc", TRANSMIT = "transmit";
+			DISC = "disc", TRANSMIT = "transmit", EXPLOSION = "ki_explosion";
 	/** Every keyed move, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
+	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
 			SaiyanKitSignature.KAIOKEN_ATTACK, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSignature.LIGHTNING, SaiyanKitSignature.DRAGON_FIST,
 			SaiyanKitSignature.TEN_X, SaiyanKitSignature.GOD_PULSE, SaiyanKitSignature.FINAL_FLASH, SaiyanKitSignature.BLUE_RUSH,
 			SaiyanKitSignature.COUNTER, SaiyanKitSignature.COUNTER_MASTERED };
@@ -68,7 +68,7 @@ public final class SaiyanKit {
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
 			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28, ANIM_SWAY_R = 29,
-			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32;
+			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32, ANIM_EXPLOSION = 33;
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -83,6 +83,10 @@ public final class SaiyanKit {
 		/** Kamehameha: when it fired. Rush: when the hits began. -1 before. */
 		long fired = -1;
 		float charge;
+		/** v0.18.3 Kamehameha: how far past full charge it was held, 0..1 (1 = 10 s). */
+		float over;
+		/** v0.18.3 Kamehameha: ticks G was already held when the Run began. */
+		int heldBefore;
 		float kiPaid;
 		LivingEntity target;
 		Vec3 origin = Vec3.ZERO;
@@ -225,6 +229,7 @@ public final class SaiyanKit {
 			case BREAKER -> SaiyanKitMelee.breaker(p);
 			case KI_BLAST -> SaiyanKitKi.volley(p);
 			case BEAM -> SaiyanKitKi.beamStart(p);
+			case EXPLOSION -> SaiyanKitKi.explosion(p);
 			case KIAI -> SaiyanKitKi.kiai(p);
 			case FLARE -> SaiyanKitKi.flare(p);
 			case DISC -> SaiyanKitKi.disc(p);
@@ -258,6 +263,7 @@ public final class SaiyanKit {
 			case METEOR -> SaiyanKitConfig.METEOR_COOLDOWN;
 			case KI_BLAST -> SaiyanKitConfig.BLAST_COOLDOWN;
 			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
+			case EXPLOSION -> SaiyanKitConfig.EXPLOSION_COOLDOWN;
 			case BLINK -> SaiyanKitConfig.BLINK_COOLDOWN;
 			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_COOLDOWN;
 			case KIAI -> SaiyanKitConfig.KIAI_COOLDOWN;
@@ -288,6 +294,22 @@ public final class SaiyanKit {
 	public static String running(Player p) {
 		Run r = RUNS.get(p.getUUID());
 		return r == null ? null : r.id;
+	}
+
+	/** Kamehameha: how far past full charge it is held, 0..1. */
+	public static float overcharge(Player p) {
+		Run r = RUNS.get(p.getUUID());
+		return r == null ? 0f : r.over;
+	}
+
+	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} past full (1 to 3). */
+	public static float beamOverMult(float over) {
+		return SaiyanKitKi.overMult(over);
+	}
+
+	/** v0.18.3: whether body {@code b} is in a Ki Explosion's box (feet {@code from}, flat {@code fwd}, eyes at {@code eyeY}). */
+	public static boolean inExplosionBox(Vec3 from, Vec3 fwd, double eyeY, AABB b) {
+		return SaiyanKitKi.inBox(from, fwd, eyeY, b);
 	}
 
 	/** Kamehameha: the charge 0..1. */
@@ -332,6 +354,7 @@ public final class SaiyanKit {
 			case BREAKER -> SaiyanKitMelee.tickBreaker(p, r, age);
 			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
 			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
+			case EXPLOSION -> SaiyanKitKi.tickExplosion(p, r, age);
 			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
 			case DISC -> SaiyanKitKi.tickDisc(p, r, age);
 			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
@@ -366,6 +389,29 @@ public final class SaiyanKit {
 
 	static void end(ServerPlayer p, Run r) {
 		RUNS.remove(p.getUUID(), r);
+		SaiyanKitKi.walkFree(p); // v0.18.3: the Kamehameha's charging walk
+	}
+
+	/**
+	 * v0.18.3: G held past {@link SaiyanKitConfig#KAME_HOLD_TICKS}: the Kamehameha, those ticks already counted toward its charge. False
+	 * (with the cooldown message) when it can't start.
+	 */
+	public static boolean holdBeam(ServerPlayer p) {
+		if (!p.isAlive() || p.isSpectator() || busy(p)) {
+			return false;
+		}
+		int cd = cooldownRemaining(p, BEAM);
+		if (cd > 0) {
+			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + BEAM),
+					String.format(Locale.ROOT, "%.1f", cd / 20.0f));
+			return false;
+		}
+		Run cur = RUNS.get(p.getUUID());
+		if (cur != null) {
+			end(p, cur);
+		}
+		SaiyanKitKi.beamStart(p, BEAM, SaiyanKitConfig.KAME_HOLD_TICKS);
+		return true;
 	}
 
 	static void fallSafe(ServerPlayer p) {
