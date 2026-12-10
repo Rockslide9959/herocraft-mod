@@ -8,9 +8,9 @@ const root = process.cwd();
 const src = path.join(root, 'run', 'tuskfin_out');
 const out = path.join(root, 'docs', 'screenshots', 'v0.18.3', 'tusk_infinite_rotation');
 fs.mkdirSync(out, { recursive: true });
-for (const f of fs.readdirSync(src).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(src, f), path.join(out, f));
+for (const f of fs.readdirSync(path.join(src, 'screenshots')).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(src, 'screenshots', f), path.join(out, f));
 for (const name of ['side', 'victim', 'caster', 'curse']) {
-	const film = path.join(src, name, 'screenshots');
+	const film = path.join(src, name, 'screenshots', 'screenshots');
 	if (!fs.existsSync(film)) { console.log('no', name); continue; }
 	const frames = fs.readdirSync(film).filter(f => /^f\d{3,}\.png$/.test(f)).sort();
 	if (frames.length < 16) { console.log('short', name, frames.length); continue; }

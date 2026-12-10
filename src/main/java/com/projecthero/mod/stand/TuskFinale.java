@@ -43,6 +43,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -82,13 +83,14 @@ public final class TuskFinale {
 	/** Held this long, the nail leaves by itself. */
 	public static final int MAX_CHARGE = 50;
 
-	/** 200 punches in the air at 0.6, 16 into the ground at 3.75, the last 20: 200 in all (the user's number). */
+	/** 200 punches in the air at 0.36, 16 into the ground at 1.5, the last 24: 120 in all (the user's number; it was 200 until the retune). */
 	public static final int AIR_PUNCHES = 200, GROUND_PUNCHES = 16;
-	public static final float AIR_HIT = 0.6f, GROUND_HIT = 3.75f, FINAL_HIT = 20f, TOTAL = AIR_PUNCHES * AIR_HIT + GROUND_PUNCHES * GROUND_HIT + FINAL_HIT;
+	public static final float AIR_HIT = 0.36f, GROUND_HIT = 1.5f, FINAL_HIT = 24f, TOTAL = AIR_PUNCHES * AIR_HIT + GROUND_PUNCHES * GROUND_HIT + FINAL_HIT;
 
-	/** The Spin Charge: 30 every 5 s until death (the user's numbers). */
+	/** The Spin Charge: 8 every 5 s until death, each tick also 2 s of Slowness II, Weakness I and Nausea (the user's numbers after the retune). */
 	public static final int CURSE_EVERY = 100;
-	public static final float CURSE_DAMAGE = 30f;
+	public static final float CURSE_DAMAGE = 8f;
+	public static final int CURSE_EFFECT_TICKS = 40;
 
 	public static final float RECT_COST = 10f, RECT_DAMAGE = 12f;
 	public static final int RECT_COOLDOWN = 100;
@@ -188,9 +190,20 @@ public final class TuskFinale {
 		return !SCENES.isEmpty() && (HELD.containsKey(e.getUUID()) || SCENES.containsKey(e.getUUID()));
 	}
 
-	/** A held creature (not a player) skips its own tick: no AI, no attacks, no gravity. */
+	/** A held creature (not a player) skips its own tick: no AI, no attacks, no gravity (nor suffocating in its crater after the last punch). */
 	public static boolean holdsTick(Entity e) {
-		return !HELD.isEmpty() && !(e instanceof Player) && HELD.containsKey(e.getUUID());
+		if (SCENES.isEmpty() || e instanceof Player || !e.isAlive()) {
+			return false;
+		}
+		if (HELD.containsKey(e.getUUID())) {
+			return true;
+		}
+		for (Scene s : SCENES.values()) {
+			if (s.target.equals(e.getUUID())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Is this creature being held by a scene? (tests) */
@@ -435,6 +448,13 @@ public final class TuskFinale {
 		return Math.min(max, n);
 	}
 
+	private static boolean digging;
+
+	/** The crater is asking the block-break event whether it may break a block (the Stand lock lets it through). */
+	public static boolean digging() {
+		return digging;
+	}
+
 	private static boolean breakable(ServerPlayer p, ServerLevel level, BlockPos pos) {
 		if (!level.isLoaded(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
 			return false;
@@ -450,7 +470,12 @@ public final class TuskFinale {
 		if (!p.mayBuild() || !level.mayInteract(p, pos) || p.blockActionRestricted(level, pos, p.gameMode.getGameModeForPlayer())) {
 			return false;
 		}
-		return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, p, pos, st, null);
+		digging = true; // (the caster is locked in the scene, and the Stand lock refuses a locked player's block breaks: not this one)
+		try {
+			return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, p, pos, st, null);
+		} finally {
+			digging = false;
+		}
 	}
 
 	/** The top of the ground under {@code from}, within {@code down}; null if there is none (or it starts inside a block). */
@@ -761,7 +786,7 @@ public final class TuskFinale {
 
 	// ---------------------------------------------------------------- the Spin Charge (each living thing's tick, LivingEntity#baseTick)
 
-	/** 30 every 5 s for as long as it lives; the status effect comes back if anything clears it (milk, a totem, a command). */
+	/** 8 every 5 s for as long as it lives, with 2 s of Slowness II, Weakness I and Nausea each time; the status effect comes back if anything clears it (milk, a totem, a command). */
 	public static void tickCharge(LivingEntity e) {
 		SpinCharge c = e.getAttached(ModAttachments.SPIN_CHARGE);
 		if (c == null) {
@@ -795,6 +820,11 @@ public final class TuskFinale {
 			mob.setLastHurtByPlayer(caster);
 		}
 		e.hurt(src, CURSE_DAMAGE);
+		if (e.isAlive()) {
+			e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, CURSE_EFFECT_TICKS, 1, false, true, true));
+			e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, CURSE_EFFECT_TICKS, 0, false, true, true));
+			e.addEffect(new MobEffectInstance(MobEffects.CONFUSION, CURSE_EFFECT_TICKS, 0, false, true, true));
+		}
 		float missing = CURSE_DAMAGE - (before - (e.getHealth() + e.getAbsorptionAmount()));
 		if (e.isAlive() && missing > 0.01f && StandCombat.isBoss(e)) {
 			// a boss's own damage rules don't hold the Spin back

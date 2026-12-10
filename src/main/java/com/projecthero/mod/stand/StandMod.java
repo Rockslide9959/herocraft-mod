@@ -86,7 +86,7 @@ public final class StandMod {
 		// inside the stop the caster can't open chests or use blocks either: it is for fighting and moving
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> !level.isClientSide() && (TimeStop.actionsLocked(player) || TimeStop.isCaster(player))
 				? InteractionResult.FAIL : InteractionResult.PASS);
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide()
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> level.isClientSide() || TuskFinale.digging()
 				|| !(TimeStop.actionsLocked(player) || TimeStop.isCaster(player)));
 
 		ServerPlayerEvents.JOIN.register(Stands::onPlayerJoin);

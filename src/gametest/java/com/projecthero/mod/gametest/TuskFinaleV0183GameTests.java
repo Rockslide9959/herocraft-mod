@@ -62,12 +62,12 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void infiniteRotationDeals200(GameTestHelper helper) {
+	public void infiniteRotationDeals120(GameTestHelper helper) {
 		ServerPlayer p = johnny(helper, 1.5, 1.5);
 		Zombie zb = dummy(helper, 1.5, 4.5, 400);
 		TuskFinale.start(p, zb);
 		helper.assertTrue(TuskFinale.casting(p) && TuskFinale.held(zb), "the scene holds the zombie");
-		helper.assertTrue(Math.abs(TuskFinale.TOTAL - 200f) < 0.01f, "the move totals 200, was " + TuskFinale.TOTAL);
+		helper.assertTrue(Math.abs(TuskFinale.TOTAL - 120f) < 0.01f, "the move totals 120, was " + TuskFinale.TOTAL);
 		runTo(p, TuskFinaleLook.AIR);
 		float before = zb.getHealth();
 		runTo(p, TuskFinaleLook.AIR + 1);
@@ -75,7 +75,7 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(step - TuskFinale.AIR_HIT * 2) < 0.01f, "one tick of the air barrage is two punches through hurt immunity: " + step);
 		runTo(p, TuskFinaleLook.END);
 		float lost = 400f - zb.getHealth();
-		helper.assertTrue(Math.abs(lost - 200f) < 0.5f, "200 damage in all, was " + lost);
+		helper.assertTrue(Math.abs(lost - 120f) < 0.5f, "120 damage in all, was " + lost);
 		helper.assertTrue(!TuskFinale.casting(p) && !TuskFinale.held(zb), "the scene is over");
 		SpinCharge c = TuskFinale.charge(zb);
 		helper.assertTrue(c != null && c.caster().equals(p.getUUID()) && zb.hasEffect(TuskFinale.SPIN_CHARGED), "the survivor is Spin Charged by Johnny");
@@ -85,10 +85,10 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void heldTargetCannotDieUntilTheEnd(GameTestHelper helper) {
 		ServerPlayer p = johnny(helper, 1.5, 1.5);
-		Zombie zb = dummy(helper, 1.5, 4.5, 20);
+		Zombie zb = dummy(helper, 1.5, 4.5, 10);
 		TuskFinale.start(p, zb);
 		runTo(p, TuskFinaleLook.AIR_END);
-		helper.assertTrue(zb.isAlive() && zb.getHealth() >= 1f, "120 damage on 20 HP: still alive at " + zb.getHealth());
+		helper.assertTrue(zb.isAlive() && zb.getHealth() >= 1f, "72 damage on 10 HP: still alive at " + zb.getHealth());
 		zb.hurt(helper.getLevel().damageSources().generic(), 1000f);
 		helper.assertTrue(zb.isAlive(), "nothing else kills it mid-move either");
 		runTo(p, TuskFinaleLook.FINAL - 1);
@@ -103,7 +103,7 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void spinChargeTicks30Every5s(GameTestHelper helper) {
+	public void spinChargeTicks8Every5sWithEffects(GameTestHelper helper) {
 		ServerPlayer p = johnny(helper, 1.5, 1.5);
 		Zombie zb = dummy(helper, 1.5, 4.5, 200);
 		long now = helper.getLevel().getGameTime();
@@ -111,7 +111,10 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 		float before = zb.getHealth();
 		TuskFinale.tickCharge(zb);
 		float step = before - zb.getHealth();
-		helper.assertTrue(Math.abs(step - 30f) < 0.01f, "a due tick deals 30, dealt " + step);
+		helper.assertTrue(Math.abs(step - 8f) < 0.01f, "a due tick deals 8, dealt " + step);
+		var slow = zb.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+		helper.assertTrue(slow != null && slow.getAmplifier() == 1 && slow.getDuration() <= 40 && zb.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS)
+				&& zb.hasEffect(net.minecraft.world.effect.MobEffects.CONFUSION), "each tick: 2 s of Slowness II, Weakness and Nausea");
 		SpinCharge next = TuskFinale.charge(zb);
 		helper.assertTrue(next != null && next.due() == now + TuskFinale.CURSE_EVERY && TuskFinale.CURSE_EVERY == 100, "the next is 5 s later");
 		before = zb.getHealth();
