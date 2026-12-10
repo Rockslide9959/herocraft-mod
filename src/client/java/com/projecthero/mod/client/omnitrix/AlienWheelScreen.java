@@ -278,7 +278,7 @@ public final class AlienWheelScreen extends Screen {
 		g.pose().popPose();
 		g.pose().popPose();
 		Component hint = Component.translatable(master ? "screen.projecthero.omnitrix.alien_wheel.hint" : "screen.projecthero.omnitrix.alien_wheel.hint_recal");
-		int hy = Math.min(this.height - 12, Math.round(cy + outer + lift + 10));
+		int hy = Math.min(this.height - (paged() ? 23 : 12), Math.round(cy + outer + lift + 10)); // v0.18.3: room for the flip line under it
 		g.drawString(this.font, hint, Math.round(cx - this.font.width(hint) / 2f), hy, fade(TEXT_DIM, open), false);
 		if (paged()) {
 			// v0.18.3: the two pages over the ring, the open one lit and underlined, and how to flip under the hint
@@ -292,7 +292,7 @@ public final class AlienWheelScreen extends Screen {
 			int ux = page == 0 ? tx : tx + w0 + gapX, uw = page == 0 ? w0 : w1;
 			g.fill(ux, ty + 10, ux + uw, ty + 11, fade(GREEN, open));
 			Component flipHint = Component.translatable("screen.projecthero.omnitrix.alien_wheel.flip");
-			int fy = Math.min(this.height - 11, hy + 11);
+			int fy = hy + 11;
 			g.drawString(this.font, flipHint, Math.round(cx - this.font.width(flipHint) / 2f), fy, fade(TEXT_DIM, open), false);
 		}
 	}

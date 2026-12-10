@@ -157,14 +157,16 @@ public final class RecalOsHarness implements ClientModInitializer {
 		client(() -> MC.setScreen(null));
 	}
 
-	private static int chapterTitled(String title) {
+	private static int chapterWith(String text) {
 		var all = HeroPackGuide.chapters();
 		for (int i = 0; i < all.size(); i++) {
-			if (all.get(i).title().getString().equals(title)) {
-				return i;
+			for (var l : all.get(i).lines()) {
+				if (l.getString().contains(text)) {
+					return i;
+				}
 			}
 		}
-		throw new IllegalStateException("no chapter " + title);
+		throw new IllegalStateException("no chapter with " + text);
 	}
 
 	private static void play() throws Exception {
@@ -266,8 +268,8 @@ public final class RecalOsHarness implements ClientModInitializer {
 		// 5. the Guidebook: the Recal section's new paragraph and the Master Control page's
 		server(p -> Omnitrix.setMasterControl(p, true)); // known: the hidden page is listed
 		ticks(5);
-		guide("recal_os_10_guide_recal", chapterTitled("Omnitrix"), "Master Control: unlock Master Control");
-		guide("recal_os_11_guide_master", chapterTitled("Master Control"), "On a recalibrated watch");
+		guide("recal_os_10_guide_recal", chapterWith("Master Control: unlock"), "Master Control: unlock Master Control");
+		guide("recal_os_11_guide_master", chapterWith("On a recalibrated"), "On a recalibrated watch");
 		// 6. the I menu status (Your Power screen)
 		client(() -> MC.setScreen(new com.projecthero.mod.client.gui.OmnitrixInfoScreen()));
 		ticks(15);
