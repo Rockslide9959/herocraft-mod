@@ -341,40 +341,52 @@ public class CatNoirGameTests implements FabricGameTest {
 	public void cataclysmOnAMobKillsAndShattersItsArmour(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = cat(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 20); // v0.17.7 City tier: 30 on the touch kills a plain zombie
+		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 20); // the touch kills a plain zombie outright
 		z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 		z.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
 		pump(helper, p);
 		CatNoirCataclysm.call(p);
 		InteractionResult r = AttackEntityCallback.EVENT.invoker().interact(p, helper.getLevel(), InteractionHand.MAIN_HAND, z, null);
 		helper.assertTrue(r == InteractionResult.SUCCESS, "the blow is the touch");
-		helper.assertTrue(CatNoirConfig.CATACLYSM_DAMAGE == 30f, "30 on the touch (City ultimate)");
+		helper.assertTrue(CatNoirConfig.CATACLYSM_DAMAGE == 2000f, "2000 on the touch (v0.18.3, user)");
 		helper.assertTrue(z.isDeadOrDying(), "dead on the touch");
 		helper.assertTrue(z.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && z.getItemBySlot(EquipmentSlot.FEET).isEmpty(), "its armour shattered");
 		helper.assertTrue(CatNoir.spent(p) && !CatNoir.rotted(p) && !CatNoir.charged(p), "spent, the baton not rotted");
 		helper.succeed();
 	}
 
-	/** v0.17.7 City tier: a huge boss takes the 30 touch, then 2 a second for 10 s, no vanilla Wither on top. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 280)
-	public void cataclysmBurnsAHugeBossTenTimesAfterTheTouch(GameTestHelper helper) {
+	/**
+	 * v0.18.3 (user): a huge boss takes the full 2000 touch, then 100 every second for 20 s -- no boss cap, no vanilla Wither.
+	 * Asserts each step (every drop is one burn, 20 of them), not elapsed totals.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 560)
+	public void cataclysmBurnsAHugeBossTwentyTimesAfterTheTouch(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = cat(helper, 3.5, 2.0, 1.5);
 		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 10000);
 		pump(helper, p);
+		helper.assertTrue(com.projecthero.mod.miraculous.catnoir.CatNoirCombat.isBoss(z), "a 10000-health zombie is a boss");
 		CatNoirCataclysm.call(p);
 		AttackEntityCallback.EVENT.invoker().interact(p, helper.getLevel(), InteractionHand.MAIN_HAND, z, null);
-		float touch = CatNoirConfig.CATACLYSM_DAMAGE;
 		float burn = CatNoirConfig.CATACLYSM_BURN_DAMAGE;
+		helper.assertTrue(burn == 100f && CatNoirConfig.CATACLYSM_BURN_HITS == 20 && CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS == 20,
+				"100 every second for 20 s");
 		helper.assertTrue(z.getEffect(MobEffects.WITHER) == null, "no vanilla Wither");
-		helper.assertTrue(Math.abs(10000f - z.getHealth() - touch) < EPS, "the touch: 30, took " + (10000f - z.getHealth()));
-		helper.runAfterDelay(CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS * 5 + 5, () -> {
-			float taken = 10000f - z.getHealth();
-			helper.assertTrue(Math.abs(taken - (touch + 5 * burn)) < EPS, "five seconds of burn, took " + taken);
+		float touch = 10000f - z.getHealth();
+		helper.assertTrue(Math.abs(touch - CatNoirConfig.CATACLYSM_DAMAGE) < EPS, "the touch: the full 2000 on a boss, took " + touch);
+		float[] last = { z.getHealth() };
+		int[] steps = { 0 };
+		helper.onEachTick(() -> {
+			float h = z.getHealth();
+			float step = last[0] - h;
+			if (step > EPS) {
+				helper.assertTrue(Math.abs(step - burn) < EPS, "each burn second deals 100 (no cap, no eaten tick), this one " + step);
+				steps[0]++;
+			}
+			last[0] = h;
 		});
-		helper.runAfterDelay(CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS * 13, () -> {
-			float taken = 10000f - z.getHealth();
-			helper.assertTrue(Math.abs(taken - (touch + CatNoirConfig.CATACLYSM_BURN_HITS * burn)) < EPS, "ten burn hits and no more, took " + taken);
+		helper.runAfterDelay(CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS * (CatNoirConfig.CATACLYSM_BURN_HITS + 3), () -> {
+			helper.assertTrue(steps[0] == CatNoirConfig.CATACLYSM_BURN_HITS, "twenty burn hits and no more, counted " + steps[0]);
 			helper.succeed();
 		});
 	}
@@ -399,20 +411,25 @@ public class CatNoirGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.17.7 City tier: the touch is the ultimate's 30 (never past MAX_HIT), the whole Cataclysm 50 on a 1000-health boss. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 280)
-	public void cataclysmStaysInsideTheCityTierOnABoss(GameTestHelper helper) {
+	/**
+	 * v0.18.3 (user: bosses take the full damage): on a 3000-health boss the touch is the whole 2000 (the old 15% cap would
+	 * have been 450, Miraculous MAX_HIT 30) and a burn second the whole 100 (the old 3% cap: 90).
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void cataclysmIgnoresTheBossCapsAndMaxHit(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = cat(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 1000);
+		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 3.0, 3000);
 		pump(helper, p);
+		helper.assertTrue(com.projecthero.mod.miraculous.catnoir.CatNoirCombat.isBoss(z), "a 3000-health zombie is a boss");
 		CatNoirCataclysm.call(p);
 		AttackEntityCallback.EVENT.invoker().interact(p, helper.getLevel(), InteractionHand.MAIN_HAND, z, null);
-		float touch = 1000f - z.getHealth();
-		helper.assertTrue(touch >= 25f - EPS && touch <= com.projecthero.mod.miraculous.MiraculousConfig.MAX_HIT + EPS, "the touch sits in 25-30, took " + touch);
-		helper.runAfterDelay(CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS * 13, () -> {
-			float taken = 1000f - z.getHealth();
-			helper.assertTrue(Math.abs(taken - 50f) < EPS, "30 + 10 x 2 on a 1000-health boss, took " + taken);
+		float touch = 3000f - z.getHealth();
+		helper.assertTrue(Math.abs(touch - 2000f) < EPS, "the touch lands in full on a boss, took " + touch);
+		float afterTouch = z.getHealth();
+		helper.runAfterDelay(CatNoirConfig.CATACLYSM_BURN_INTERVAL_TICKS + 2, () -> {
+			float step = afterTouch - z.getHealth();
+			helper.assertTrue(Math.abs(step - 100f) < EPS, "the first burn second lands in full on a boss, took " + step);
 			helper.succeed();
 		});
 	}

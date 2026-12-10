@@ -55,9 +55,9 @@ import org.joml.Vector3f;
  *       -- nothing is ever voided with its contents).</li>
  *   <li><b>A creature</b> ({@link #touchEntity}: attacked): {@link CatNoirConfig#CATACLYSM_DAMAGE}, then
  *       {@link CatNoirConfig#CATACLYSM_BURN_DAMAGE} a second for {@link CatNoirConfig#CATACLYSM_BURN_HITS} s ({@link Burn}); every
- *       piece of armour a mob wears shatters (a player's is spared). A boss takes at most {@link CatNoirConfig#BOSS_MAX_FRACTION_CATACLYSM} of its
- *       max health from the touch and {@link CatNoirConfig#BOSS_MAX_FRACTION_CATACLYSM_BURN} from each second of the burn, and
- *       keeps its armour.</li>
+ *       piece of armour a mob wears shatters (a player's is spared). v0.18.3: no caps -- a boss takes the touch and every
+ *       second of the burn in full (no Miraculous MAX_HIT either: {@link CatNoirCombat#strikeFull}), and keeps its armour.
+ *       Each hit clears the target's hurt-immunity frames ({@code AbilityHelpers.hurtBurst}), so no burn second is eaten.</li>
  * </ul>
  * The touch hooks are in {@link CatNoirMod} (attack block / use block / attack entity).
  */
@@ -305,8 +305,7 @@ public final class CatNoirCataclysm {
 			if (now < b.next) {
 				continue;
 			}
-			CatNoirCombat.strike(owner, b.target, b.target.position(), CatNoirConfig.CATACLYSM_BURN_DAMAGE, 0.0, 0.0,
-					CatNoirConfig.BOSS_MAX_FRACTION_CATACLYSM_BURN);
+			CatNoirCombat.strikeFull(owner, b.target, b.target.position(), CatNoirConfig.CATACLYSM_BURN_DAMAGE);
 			Vec3 c = b.target.position().add(0, b.target.getBbHeight() * 0.5, 0);
 			level.sendParticles(new DustParticleOptions(new Vector3f(0.05f, 0.04f, 0.06f), 0.7f), c.x, c.y, c.z, 8, b.target.getBbWidth() * 0.5,
 					b.target.getBbHeight() * 0.4, b.target.getBbWidth() * 0.5, 0.0);
@@ -337,7 +336,7 @@ public final class CatNoirCataclysm {
 			// (a player's armour is spared: hero suits and enchanted sets are far too costly to void with one PvP touch)
 			shatterArmour(target);
 		}
-		CatNoirCombat.strike(p, target, p.position(), CatNoirConfig.CATACLYSM_DAMAGE, 0.0, 0.0, CatNoirConfig.BOSS_MAX_FRACTION_CATACLYSM);
+		CatNoirCombat.strikeFull(p, target, p.position(), CatNoirConfig.CATACLYSM_DAMAGE);
 		if (target.isAlive()) {
 			startBurn(p, target);
 		}

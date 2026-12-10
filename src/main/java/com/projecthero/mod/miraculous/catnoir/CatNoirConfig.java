@@ -13,10 +13,8 @@ public final class CatNoirConfig {
 	public static final float BOSS_HEALTH_THRESHOLD = 300f;
 	/** A boss takes at most this fraction of its max health from one baton hit, and is never knocked about. */
 	public static final float BOSS_MAX_FRACTION_PER_HIT = 0.08f;
-	/** ... and at most this much from Cataclysm's touch. */
-	public static final float BOSS_MAX_FRACTION_CATACLYSM = 0.15f;
-	/** ... and this much from each second of its burn (ten of them; v0.17.7: the touch and burn damage are smaller than these caps on any big boss). */
-	public static final float BOSS_MAX_FRACTION_CATACLYSM_BURN = 0.03f;
+	// (v0.18.3: Cataclysm has no boss cap any more -- its touch and burn hit bosses in full; the old
+	// BOSS_MAX_FRACTION_CATACLYSM 0.15 / _BURN 0.03 are gone)
 
 	// ---------------------------------------------------------------- R: Baton Strike (3-hit combo)
 	public static final float STRIKE_DAMAGE = 12f; // v0.17.7 City tier (was 9)
@@ -111,11 +109,11 @@ public final class CatNoirConfig {
 	// ---------------------------------------------------------------- Shift+Z: CATACLYSM
 	/** The hand crackles this long waiting for a touch. */
 	public static final int CATACLYSM_CHARGE_TICKS = 200;
-	/** v0.17.2 (user): 2000 (was 100). */
-	public static final float CATACLYSM_DAMAGE = 30f; // v0.17.7 City tier: the ultimate (was 2000)
-	/** v0.17.2 (user): after the touch, 100 damage a second for 10 s (replaces Wither V for 7 s). */
-	public static final float CATACLYSM_BURN_DAMAGE = 2f; // v0.17.7 City tier: 2 a second x10 = 20 more (was 100)
-	public static final int CATACLYSM_BURN_HITS = 10;
+	/** v0.18.3 (user): 2000 on the touch, bosses included -- no cap, no Miraculous MAX_HIT (v0.17.7 had cut it to 30). */
+	public static final float CATACLYSM_DAMAGE = 2000f;
+	/** v0.18.3 (user): after the touch, 100 damage every second for 20 s (v0.17.7 had 2 a second for 10 s). */
+	public static final float CATACLYSM_BURN_DAMAGE = 100f;
+	public static final int CATACLYSM_BURN_HITS = 20;
 	public static final int CATACLYSM_BURN_INTERVAL_TICKS = 20;
 	/** A touched block and everything joined to it within this radius crumbles. */
 	/** v0.16.7 (user): 8 blocks (was 4). */
