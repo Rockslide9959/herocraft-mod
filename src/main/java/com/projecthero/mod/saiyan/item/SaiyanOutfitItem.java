@@ -41,11 +41,11 @@ import net.minecraft.world.level.Level;
  *
  * <p>The look is a costume skin ({@link #texture}, 64x64 wide / slim) drawn skin-tight over the wearer by the client's {@code QuirkCostume};
  * {@code QuirkSuitArmourMixin} skips the vanilla armour model. Three pieces, no headpiece (play-test: "Remove the helmets from vegeta and
- * gokus armour"). The skins are the two PlanetMinecraft skins pixel for pixel (user: "why didnt you add the real goku and vegeta skins"), every
- * clothing texel of both layers, with only the head and bare skin cut out, by {@code scratchpad/v0182/saiyan_outfits/make_outfits.js}
- * (which also makes the icons from the same texels). Sources:
- * Goku https://www.planetminecraft.com/skin/son-goku-dragon-ball-z-7038265/ and
- * Vegeta https://www.planetminecraft.com/skin/super-saiyan-vegeta-dragon-ball-z/.
+ * gokus armour"). The skins are two PlanetMinecraft skins pixel for pixel (user: "why didnt you add the real goku and vegeta skins"; v0.18.3:
+ * the user picked new ones), every clothing texel of both layers, with only the head and bare skin cut out, by
+ * {@code scratchpad/v0183/saiyan_outfits/make_outfits.js} (which also makes the icons from the same texels). Sources:
+ * Goku https://www.planetminecraft.com/skin/goku-5795192/ (wide arms) and
+ * Vegeta https://www.planetminecraft.com/skin/vegeta-dragon-ball-z-6955666/ (slim arms; the wide texture doubles an arm column).
  *
  * <p>A full set (top, trousers and boots, any mix of the two outfits) makes Ki regenerate and charge {@link SaiyanConfig#OUTFIT_KI_BONUS}x as
  * fast ({@link #kiMultiplier}, read by {@code Saiyan.kiRegen} and {@code Saiyan.chargeRate}).

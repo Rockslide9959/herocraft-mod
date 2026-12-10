@@ -12,6 +12,7 @@ import com.projecthero.mod.client.saiyan.kit.SaiyanKitPose;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.InteractionHand;
@@ -48,5 +49,15 @@ public abstract class SaiyanKitFirstPersonMixin {
 			pose.popPose();
 		}
 		QuirkFirstPersonPose.apply(pose, s, true, main == HumanoidArm.RIGHT ? 1f : -1f);
+	}
+
+	/**
+	 * v0.18.3: the Kamehameha's ball between the posed first-person hands and the beam leaving the palms, drawn in the hands' pass
+	 * ({@link com.projecthero.mod.client.saiyan.kit.SaiyanKitHandFx}) just before vanilla draws the hands' batch.
+	 */
+	@Inject(method = "renderHandsWithItems", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
+	private void projecthero$saiyanKameHands(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers, LocalPlayer player, int light,
+			CallbackInfo ci) {
+		com.projecthero.mod.client.saiyan.kit.SaiyanKitHandFx.render(pose, buffers, player, partialTick);
 	}
 }

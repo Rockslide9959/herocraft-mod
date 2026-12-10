@@ -1,0 +1,231 @@
+// v0.18.3 Saiyan outfits film harness (self-driving, self-closing; watchdog 6 min). Use film.sh. Never commit it inside src.
+// run/outfitfilm.flag: the scenes to film, or "all".
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
+import com.projecthero.mod.saiyan.*;
+import com.projecthero.mod.saiyan.kit.*;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class OutfitFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camAt, camTo;
+	/** Forces the skin model: null = own, true = Alex (slim), false = Steve (wide). */
+	public static volatile Boolean slim;
+	/** Film at half speed, a frame every client tick. */
+	private static final float RATE = 10f;
+	private static File out;
+	private static String only = "all";
+	private static volatile String filming;
+	private static volatile int frame;
+	private static volatile boolean forward, sprint, jump;
+	private static Vec3 base;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("outfitfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			only = " " + Files.readString(flag).trim() + " ";
+		} catch (java.io.IOException e) {
+			only = " all ";
+		}
+		out = new File("outfitfilm_out");
+		out.mkdirs();
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			if (mc.player != null) {
+				mc.options.keyUp.setDown(forward);
+				mc.options.keySprint.setDown(sprint);
+				mc.options.keyJump.setDown(jump);
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (filming != null && mc.player != null) {
+				File dir = new File(out, "film_" + filming);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		thread(() -> {
+			Thread.sleep(360_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread(() -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(2500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log("" + e);
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		var s = Minecraft.getInstance().getSingleplayerServer();
+		return s.submit(() -> f.apply(s.getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void on(Consumer<ServerPlayer> f) {
+		server(p -> {
+			f.accept(p);
+			return 0;
+		});
+	}
+
+	private static void rate(float r) {
+		on(p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static void ticks(int n) throws Exception {
+		long until = server(p -> p.serverLevel().getGameTime()) + n;
+		while (server(p -> p.serverLevel().getGameTime()) < until) {
+			Thread.sleep(10);
+		}
+	}
+
+	private static void still(String name) throws Exception {
+		Thread.sleep(400);
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		})).join();
+		Thread.sleep(300);
+	}
+
+		private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(2000);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel("outfitfilm_" + System.currentTimeMillis(),
+				new LevelSettings("outfitfilm", GameType.SURVIVAL, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+				new WorldOptions(1L, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen));
+		while (mc.player == null || mc.level == null) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(4000);
+		mc.submit(() -> {
+			mc.options.fov().set(75);
+			mc.options.gamma().set(1.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.hideGui = true;
+			mc.resizeDisplay();
+		}).join();
+		base = server(p -> {
+			for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				p.serverLevel().getGameRules().getRule(r).set(false, p.server);
+			}
+			p.serverLevel().setDayTime(1000);
+			p.getInventory().clearContent();
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1, 0, false, false, false));
+			log("saiyan " + Saiyan.grant(p));
+			return p.position();
+		});
+		Thread.sleep(1000);
+		on(p -> {
+			SaiyanForms.unlockAll(p, true);
+			Saiyan.setZenkai(p, 100);
+		});
+
+		Object[][] outfits = { { "goku" }, { "vegeta" } };
+		net.minecraft.world.entity.EquipmentSlot[] slots = { net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+				net.minecraft.world.entity.EquipmentSlot.FEET };
+		String[] piece = { "chestplate", "leggings", "boots" };
+		mc.submit(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)).join();
+		Vec3[] cams = { new Vec3(0.25, 1.25, 2.9), new Vec3(-0.25, 1.25, -2.9), new Vec3(2.9, 1.25, 0.1), new Vec3(-2.9, 1.25, -0.1) };
+		String[] views = { "front", "back", "side_left", "side_right" };
+		for (boolean sl : new boolean[] { false, true }) {
+			slim = sl;
+			for (String n : new String[] { "none", "goku", "vegeta" }) {
+				on(p -> {
+					for (int i = 0; i < 3; i++) {
+						p.setItemSlot(slots[i], n.equals("none") ? net.minecraft.world.item.ItemStack.EMPTY
+								: new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(n + "_outfit_" + piece[i]))));
+					}
+					p.connection.teleport(base.x, base.y, base.z, 0, 0);
+					p.setYHeadRot(0);
+					p.setYBodyRot(0);
+				});
+				ticks(10);
+				for (int i = 0; i < cams.length; i++) {
+					camAt = base.add(cams[i]);
+					camTo = base.add(0, 1.0, 0);
+					ticks(5);
+					still((sl ? "slim_" : "wide_") + n + "_" + views[i]);
+				}
+				log(n + " slim=" + sl + " chest " + server(p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)));
+			}
+		}
+		// the icons: a hotbar with all six pieces
+		slim = null;
+		camAt = camTo = null;
+		on(p -> {
+			for (int i = 0; i < 3; i++) p.setItemSlot(slots[i], net.minecraft.world.item.ItemStack.EMPTY);
+			int k = 0;
+			for (String n : new String[] { "goku", "vegeta" }) for (String pc : piece)
+				p.getInventory().setItem(k++, new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(n + "_outfit_" + pc))));
+			p.getInventory().selected = 8;
+		});
+		mc.submit(() -> { mc.options.setCameraType(CameraType.FIRST_PERSON); mc.options.hideGui = false; mc.options.guiScale().set(4); mc.resizeDisplay(); }).join();
+		ticks(20);
+		still("hotbar_icons");
+	}
+}

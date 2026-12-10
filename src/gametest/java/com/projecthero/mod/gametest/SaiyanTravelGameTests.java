@@ -162,12 +162,75 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/**
+	 * v0.18.3 bug repro ("it bugs out and makes me unable to tp at all sometimes"): an event remembers everyone who was ever near it, and the
+	 * menu used to refuse anyone remembered by any active event in the dimension, however far away it was.
+	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void sealedDimensions(GameTestHelper helper) {
-		helper.assertTrue(KiTransmission.sealed(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");
-		helper.assertTrue(KiTransmission.sealed(ResourceKey.create(Registries.DIMENSION, ProjectHeroMod.id("any_boss_arena"))), "the mod's own places by default");
-		helper.assertTrue(!KiTransmission.sealed(SpaceDimensions.MOON) && !KiTransmission.sealed(SpaceDimensions.MARS) && !KiTransmission.sealed(Level.OVERWORLD)
-				&& !KiTransmission.sealed(Level.NETHER) && !KiTransmission.sealed(Level.END), "the planets and vanilla are open");
+	public void anOldEventFarAwayDoesNotBlockTravel(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		com.projecthero.mod.event.EventInstance far = new com.projecthero.mod.event.EventInstance(java.util.UUID.randomUUID()) {
+			{
+				setState(com.projecthero.mod.event.EventState.RUNNING);
+			}
+
+			@Override
+			public String typeId() {
+				return "saiyan_test_far_event";
+			}
+
+			@Override
+			public net.minecraft.network.chat.Component displayName() {
+				return net.minecraft.network.chat.Component.literal("far event");
+			}
+
+			@Override
+			protected void onTick(net.minecraft.server.level.ServerLevel l) {
+			}
+		};
+		BlockPos centre = p.blockPosition().offset(3000, 0, 3000);
+		far.placeAt(level, centre);
+		far.participants().refresh(level, centre, 1.0e7, true); // they passed by it once
+		com.projecthero.mod.event.EventSavedData.get(level).add(far);
+		try {
+			helper.assertTrue(com.projecthero.mod.event.EventManager.forPlayer(p) == far, "the event remembers them");
+			GlobalPos at = place(helper, p, new BlockPos(4, 2, 6));
+			p.setOnGround(true);
+			KiMenuPayload menu = KiTransmission.menu(p);
+			KiBeacons.get(p.server).remove(at);
+			helper.assertTrue(menu.blocked().isEmpty(), "the menu is open: " + menu.blocked());
+			helper.assertTrue(menu.entries().stream().allMatch(e -> e.blocked().isEmpty()), "and no entry is greyed out");
+		} finally {
+			com.projecthero.mod.event.EventSavedData.get(level).remove(far.id());
+		}
+		helper.succeed();
+	}
+
+	/** v0.18.3: picked mid-jump (or knocked into the air) it hovers and starts, where it used to say "stand still". */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void pickingInTheAirHovers(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		GlobalPos at = place(helper, p, new BlockPos(4, 2, 6));
+		p.setOnGround(false);
+		helper.assertTrue(!p.getAbilities().flying, "not flying yet");
+		boolean started = KiTransmission.pick(p, KiTransmission.id(at), false);
+		helper.assertTrue(started && SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "the channel starts in the air");
+		helper.assertTrue(Saiyan.isFlying(p), "hovering");
+		SaiyanKit.cancel(p);
+		SaiyanFlight.stop(p);
+		KiBeacons.get(p.server).remove(at);
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void onlyPrivateRealmsAreClosed(GameTestHelper helper) {
+		// v0.18.3 (user: "dont limit it"): only the rooms that throw strangers out to spawn can't be arrived in
+		helper.assertTrue(KiTransmission.privateRealm(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");
+		helper.assertTrue(KiTransmission.privateRealm(com.projecthero.mod.hulk.HulkMind.DIMENSION), "the Hulk's mind");
+		helper.assertTrue(!KiTransmission.privateRealm(ResourceKey.create(Registries.DIMENSION, ProjectHeroMod.id("any_boss_arena"))), "boss arenas are open now");
+		helper.assertTrue(!KiTransmission.privateRealm(SpaceDimensions.MOON) && !KiTransmission.privateRealm(SpaceDimensions.MARS) && !KiTransmission.privateRealm(Level.OVERWORLD)
+				&& !KiTransmission.privateRealm(Level.NETHER) && !KiTransmission.privateRealm(Level.END), "the planets and vanilla are open");
 		KiMenuPayload menu = KiTransmission.menu(saiyan(helper));
 		helper.assertTrue(menu.cooldown() == 0, "ready");
 		helper.succeed();

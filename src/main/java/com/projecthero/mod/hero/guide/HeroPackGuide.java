@@ -1016,7 +1016,16 @@ public final class HeroPackGuide {
 		if (com.projecthero.mod.hero.ReleaseGate.HELD_GUIDE_KEYS.isEmpty()) {
 			return false;
 		}
-		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(titleKey(chapter)); // by title key
+		// v0.18.3: never call titleKey()/chapters() here while the book is being built -- build() asks heldBack() (through the
+		// Rebalance chapter), so that recursed into build() until the stack overflowed. The five held-back chapters are found by
+		// their fixed indices; any other chapter by title key once the book exists.
+		String key = chapter == rogueChapterIndex() ? "projecthero.guide.rogue"
+				: chapter == gambitChapterIndex() ? "projecthero.guide.gambit"
+				: chapter == adamWarlockChapterIndex() ? "projecthero.guide.adam_warlock"
+				: chapter == arthurChapterIndex() ? "projecthero.guide.arthur"
+				: chapter == dinoChargeChapterIndex() ? "projecthero.guide.dino_charge"
+				: chapters != null ? titleKey(chapter) : null;
+		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(key);
 	}
 
 	private static List<Chapter> build() {

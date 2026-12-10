@@ -44,8 +44,8 @@ import org.joml.Vector3f;
  * {@link SaiyanKit} (routed by {@link SaiyanAbilityManager}).
  *
  * <ul>
- *   <li><b>The body</b>: 40 max health, faster, knockback resistance, a 2-block jump, Regeneration I, no fall damage under 20
- *   blocks, hunger 25% faster.</li>
+ *   <li><b>The body</b>: 40 max health, faster, knockback resistance, a 2-block jump, Regeneration I, no fall damage at all
+ *   (v0.18.3, {@link SaiyanDamage}), hunger 25% faster.</li>
  *   <li><b>Ki</b> (200, up to 300 with Zenkai): +2 a second in Base and Full Power Super Saiyan; V charges it; every other form
  *   drains it, and at 0 the Saiyan drops to Base, Exhausted.</li>
  *   <li><b>Power %</b> ({@link #powered}): the only thing that scales a move's damage, inside that move's fixed range.</li>
