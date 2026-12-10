@@ -487,6 +487,18 @@ public final class SaiyanKitClient {
 		return s == null || s.fireTicks() <= 0 ? com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_FIRE_TICKS : s.fireTicks();
 	}
 
+	/** v0.18.3: the colour of this player's Kamehameha (the form's). */
+	static int beamRgb(Player p) {
+		BeamState s = BEAMS.get(p.getId());
+		return s == null ? 0x7FD8FF : s.rgb();
+	}
+
+	/** v0.18.3: how much a charging Kamehameha flares this player's aura (as a charge level, 0.15 rising to 0.75; 0 when not
+	 * charging one, or in Base, where there is no aura to flare). */
+	public static float kameFlare(Player p) {
+		return beamCharging(p) && (SaiyanFx.look(p) != com.projecthero.mod.saiyan.SaiyanLook.BASE || SaiyanFx.kaioken(p)) ? 0.15f + 0.6f * beamCharge(p, 1f) : 0f;
+	}
+
 	static float beamCharge(Player p, float partial) {
 		BeamState s = BEAMS.get(p.getId());
 		return s == null ? 0f : Mth.clamp(beamAge(p, partial) / s.maxCharge(), 0f, 1f);
@@ -508,7 +520,14 @@ public final class SaiyanKitClient {
 		float by = (float) Math.toRadians(Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot));
 		Vec3 right = new Vec3(-Math.cos(by), 0, -Math.sin(by));
 		Vec3 fwd = new Vec3(-Math.sin(by), 0, Math.cos(by));
-		return p.getPosition(partial).add(0, 0.9, 0).add(right.scale(0.48 * side(p))).add(fwd.scale(-0.1));
+		// v0.18.3: between the hands as the body was posed this frame (model space: px, +y down, -z forward; scaled 15/16, feet at 1.501)
+		float[] b = SaiyanKitPose.kameBall(p, p.tickCount + partial);
+		if (b != null) {
+			double k = 0.9375 / 16.0;
+			double up = 0.9375 * (1.501 - b[1] / 16.0) + com.projecthero.mod.client.FlightPoseHelper.bob(p, partial);
+			return p.getPosition(partial).add(0, up, 0).add(right.scale(-b[0] * k)).add(fwd.scale(-b[2] * k));
+		}
+		return p.getPosition(partial).add(0, 0.9, 0).add(right.scale(0.3 * side(p))).add(fwd.scale(0.1));
 	}
 
 	// ---------------------------------------------------------------- drawing
@@ -693,12 +712,27 @@ public final class SaiyanKitClient {
 		Minecraft mc = Minecraft.getInstance();
 		boolean ownFp = p == mc.player && mc.options.getCameraType().isFirstPerson();
 		if (s.fired() < 0) {
+			if (ownFp) {
+				return; // v0.18.3: your own ball is drawn between your first-person hands (SaiyanKitHandFx)
+			}
+			// v0.18.3: a smaller, brighter ball that fits between the cupped palms, in a soft glow that spills over the hands, crackling
 			float charge = Mth.clamp((t - s.start()) / s.maxCharge(), 0f, 1f);
-			float flick = 0.85f + 0.15f * Mth.sin(t * 2.3f);
-			float rad = (0.15f + 0.36f * s.width() * charge) * flick * (ownFp ? 0.4f : 1f);
+			float born = Mth.clamp((t - s.start() - 2f) / 5f, 0f, 1f);
+			float flick = 0.88f + 0.12f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
+			float rad = (0.05f + 0.15f * s.width() * charge) * flick * born;
 			Vec3 at = chargeOrb(p, partial);
-			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, 1f);
-			if (!ownFp) {
+			SaiyanKitDraw.glow(pose, cam, at, rad * 3.6f + 0.15f * born, rgb, (0.3f + 0.5f * charge) * born);
+			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, born);
+			for (int k = 0; k < 3; k++) {
+				// sparks jumping off it, each a short life
+				float life = (t * 0.25f + SaiyanKitPose.hash(k * 11 + 3)) % 1f;
+				int n = (int) (t * 0.25f + SaiyanKitPose.hash(k * 11 + 3));
+				float a1 = SaiyanKitPose.hash(n * 7 + k) * Mth.TWO_PI, a2 = (SaiyanKitPose.hash(n * 13 + k) - 0.5f) * 2.4f;
+				Vec3 out = new Vec3(Mth.cos(a1) * Mth.cos(a2), Mth.sin(a2), Mth.sin(a1) * Mth.cos(a2));
+				SaiyanKitDraw.streak(pose, cam, at.add(out.scale(rad * (1.1f + 1.4f * life))), at.add(out.scale(rad * (1.7f + 2.6f * life))), rad * 0.2f, rgb, 0.9f,
+						(1f - life) * charge * born);
+			}
+			if (born > 0f) {
 				// little arcs crawling round the ball
 				pose.pushPose();
 				pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
@@ -707,7 +741,7 @@ public final class SaiyanKitClient {
 					float ph = t * 0.7f + k * 2.1f;
 					Vector3f dir = new Vector3f(Mth.cos(ph), Mth.sin(ph * 1.3f), Mth.sin(ph)).normalize();
 					Vector3f aa = SaiyanKitDraw.perp(dir), bb = new Vector3f(dir).cross(aa).normalize();
-					SaiyanKitDraw.helix(G(), m, dir, aa, bb, rad * 1.6f, rad * 0.5f, ph, 0.02f, 0.85f, 0.95f, 1f, 0.6f * charge);
+					SaiyanKitDraw.helix(G(), m, dir, aa, bb, rad * 1.7f, rad * 0.55f, ph, 0.012f, 0.85f, 0.95f, 1f, 0.6f * charge);
 				}
 				pose.popPose();
 			}
@@ -716,7 +750,7 @@ public final class SaiyanKitClient {
 		Vec3[] seg = beamSeg(p, partial, s.range());
 		if (ownFp) {
 			// his own beam: a little further out and lower so it doesn't fill the view
-			seg[0] = seg[0].add(p.getViewVector(partial).scale(1.0)).add(0, -0.25, 0);
+			seg[0] = seg[0].add(p.getViewVector(partial).scale(2.4)).add(0, -0.12, 0);
 		}
 		Vec3 d = seg[1].subtract(seg[0]);
 		float len = (float) d.length();

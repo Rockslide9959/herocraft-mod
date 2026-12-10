@@ -1,0 +1,292 @@
+// v0.18.3 Kamehameha + first-person flight film harness (self-driving, self-closing; watchdog 12 min). Use film.sh. Never commit it inside src.
+// run/kamefilm.flag: the scenes to film, or "all".
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanFlight;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class KameFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camAt, camTo;
+	public static volatile PlayerSkin skin;
+	private static final PlayerSkin WIDE = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png"), null, null, null,
+			PlayerSkin.Model.WIDE, true);
+	private static final PlayerSkin SLIM = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png"), null, null, null,
+			PlayerSkin.Model.SLIM, true);
+	private static final float RATE = 10f;
+	private static File out;
+	private static String only = "all";
+	private static volatile String filming;
+	private static volatile int frame;
+	private static volatile boolean forward, sprint;
+	private static volatile float yawStep;
+	private static Vec3 base;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("kamefilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			only = " " + Files.readString(flag).trim() + " ";
+		} catch (java.io.IOException e) {
+			only = " all ";
+		}
+		skin = WIDE;
+		out = new File("kamefilm_out");
+		out.mkdirs();
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			if (mc.player != null) {
+				mc.options.keyUp.setDown(forward);
+				mc.options.keySprint.setDown(sprint);
+				if (yawStep != 0f) {
+					mc.player.setYRot(mc.player.getYRot() + yawStep);
+				}
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (filming != null && mc.player != null) {
+				File dir = new File(out, "film_" + filming);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		thread(() -> {
+			Thread.sleep(720_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread(() -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(2500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log("" + e);
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		var s = Minecraft.getInstance().getSingleplayerServer();
+		return s.submit(() -> f.apply(s.getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void on(Consumer<ServerPlayer> f) {
+		server(p -> {
+			f.accept(p);
+			return 0;
+		});
+	}
+
+	private static void rate(float r) {
+		on(p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static void ticks(int n) throws Exception {
+		long until = server(p -> p.serverLevel().getGameTime()) + n;
+		while (server(p -> p.serverLevel().getGameTime()) < until) {
+			Thread.sleep(10);
+		}
+	}
+
+	private static boolean want(String name) {
+		return only.contains(" all ") || only.contains(" " + name + " ");
+	}
+
+	/** One film. {@code from} / {@code to} relative to the start, null for the player's own eyes. */
+	private static void film(String name, SaiyanForm form, PlayerSkin sk, String outfit, Vec3 from, Vec3 to, float pitch, Body action) throws Exception {
+		if (!want(name)) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		forward = sprint = false;
+		yawStep = 0f;
+		skin = sk;
+		rate(20f);
+		on(p -> {
+			if (Saiyan.isFlying(p)) {
+				SaiyanFlight.toggle(p);
+			}
+			SaiyanKit.cancel(p);
+			Saiyan.clearTransient(p);
+			SaiyanKit.resetCooldowns(p);
+			SaiyanForms.clearExhaustion(p);
+			SaiyanForms.set(p, form);
+			Saiyan.setKi(p, 300f);
+			p.setHealth(p.getMaxHealth());
+			p.getFoodData().setFoodLevel(20);
+			p.setDeltaMovement(Vec3.ZERO);
+			EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+			String[] piece = { "helmet", "chestplate", "leggings", "boots" };
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(slots[i], outfit == null || i == 0 ? net.minecraft.world.item.ItemStack.EMPTY
+						: new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(outfit + "_outfit_" + piece[i]))));
+			}
+			p.connection.teleport(base.x, base.y, base.z, 0, pitch);
+		});
+		camAt = from == null ? null : base.add(from);
+		camTo = to == null ? null : base.add(to);
+		mc.submit(() -> {
+			mc.options.setCameraType(from == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = from != null;
+		}).join();
+		Thread.sleep(2500);
+		on(p -> Saiyan.setKi(p, 300f));
+		rate(RATE);
+		frame = 0;
+		filming = name;
+		action.run();
+		filming = null;
+		yawStep = 0f;
+		forward = sprint = false;
+		log(name + " frames " + frame + " pos " + server(p -> p.position().subtract(base)));
+	}
+
+	private static void press(String id, int hold, int after) throws Exception {
+		on(p -> SaiyanKit.press(p, id, true));
+		ticks(hold);
+		on(p -> SaiyanKit.press(p, id, false));
+		ticks(after);
+	}
+
+	private static void still(String name) throws Exception {
+		Thread.sleep(400);
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		})).join();
+		Thread.sleep(300);
+	}
+
+	private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(2000);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel("kamefilm_" + System.currentTimeMillis(),
+				new LevelSettings("kamefilm", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+				new WorldOptions(1L, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen));
+		while (mc.player == null || mc.level == null) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(4000);
+		mc.submit(() -> {
+			mc.options.fov().set(75);
+			mc.options.gamma().set(1.0);
+			mc.options.renderDistance().set(6);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.hideGui = true;
+			mc.resizeDisplay();
+		}).join();
+		base = server(p -> {
+			for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				p.serverLevel().getGameRules().getRule(r).set(false, p.server);
+			}
+			p.serverLevel().setDayTime(1000);
+			p.getInventory().clearContent();
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1, 0, false, false, false));
+			log("saiyan " + Saiyan.grant(p));
+			return p.position();
+		});
+		Thread.sleep(1000);
+		on(p -> SaiyanForms.unlockAll(p, true));
+		SaiyanForm b = SaiyanForm.BASE;
+		Body kame = () -> press(SaiyanKit.BEAM, 64, 40);
+		Vec3 side = new Vec3(-2.5, 1.25, 0.5), sideTo = new Vec3(0, 0.95, 0.4);
+		Vec3 front = new Vec3(0.9, 1.3, 2.5), frontTo = new Vec3(0, 1.0, 0);
+		Vec3 back = new Vec3(-1.9, 1.5, -1.6), backTo = new Vec3(-0.2, 0.95, 0.2);
+		film("kame_side", b, WIDE, null, side, sideTo, 0, kame);
+		film("kame_front", b, WIDE, null, front, frontTo, 0, kame);
+		film("kame_back", b, WIDE, null, back, backTo, 0, kame);
+		film("kame_slim_side", b, SLIM, null, side, sideTo, 0, kame);
+		film("kame_slim_front", b, SLIM, null, front, frontTo, 0, kame);
+		film("kame_outfit", SaiyanForm.SSJ, WIDE, "goku", new Vec3(-2.0, 1.4, 1.9), frontTo, 0, kame);
+		film("kame_air", SaiyanForm.SSJ, WIDE, null, side.add(0, 3, 0), sideTo.add(0, 3, 0), 0, () -> {
+			on(p -> SaiyanFlight.start(p));
+			ticks(16);
+			kame.run();
+		});
+		film("fp_kame", b, WIDE, null, null, null, 2, kame);
+		film("fp_kame_slim", SaiyanForm.SSB, SLIM, null, null, null, 2, kame);
+		Body fly = () -> {
+			on(p -> SaiyanFlight.start(p));
+			ticks(26); // hover
+			forward = true;
+			ticks(26); // cruise
+			yawStep = 2.2f;
+			ticks(14); // bank right
+			yawStep = -2.2f;
+			ticks(14); // bank left
+			yawStep = 0f;
+			sprint = true;
+			ticks(24); // sprint
+			on(p -> log("boost " + com.projecthero.mod.flight.FlightBoost.request(p)));
+			ticks(26); // boost
+			forward = sprint = false;
+			ticks(24); // back to a hover
+		};
+		film("fp_flight", SaiyanForm.SSJ, WIDE, null, null, null, 0, fly);
+		film("fp_flight_slim", b, SLIM, null, null, null, 0, fly);
+		film("flight_tp", SaiyanForm.SSJ, WIDE, null, new Vec3(-2.4, 1.7, -3.2), new Vec3(0, 1.4, 0), 0, () -> {
+			on(p -> SaiyanFlight.start(p));
+			ticks(30);
+		});
+	}
+}
