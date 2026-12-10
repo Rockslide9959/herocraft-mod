@@ -1,0 +1,277 @@
+// v0.18.3 Recal OS-aliens screenshot harness (self-driving, self-closing, 4 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/RecalOsHarness.java, add "com.projecthero.mod.client.RecalOsHarness" to the client
+// entrypoints in fabric.mod.json, write run/recalos.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.UniquePowers;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.omnitrix.Omnitrix;
+import com.projecthero.mod.omnitrix.alien.Aliens;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/RecalOsHarness.v0183.java.txt. */
+public final class RecalOsHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static volatile int ticks;
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("recalos.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "recalos-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "recalos-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void wheel(String name) {
+		client(() -> MC.setScreen(new com.projecthero.mod.client.omnitrix.AlienWheelScreen()));
+		ticks(12);
+		shot(name);
+	}
+
+	/** The Guidebook open on chapter {@code ch} at the first line containing {@code text}. */
+	private static void guide(String name, int ch, String text) throws Exception {
+		var lines = HeroPackGuide.chapters().get(ch).lines();
+		int line = -1;
+		for (int i = 0; i < lines.size(); i++) {
+			if (lines.get(i).getString().contains(text)) {
+				line = i;
+				break;
+			}
+		}
+		log("guide " + name + " ch " + ch + " line " + line + " title " + HeroPackGuide.chapters().get(ch).title().getString());
+		final int l = line;
+		client(() -> {
+			try {
+				var scr = new com.projecthero.mod.client.gui.HeroPackGuideScreen();
+				MC.setScreen(scr);
+				var m = com.projecthero.mod.client.gui.HeroPackGuideScreen.class.getDeclaredMethod("openChapter", int.class, int.class);
+				m.setAccessible(true);
+				m.invoke(scr, ch, l);
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		ticks(25);
+		shot(name);
+		client(() -> MC.setScreen(null));
+	}
+
+	private static int chapterTitled(String title) {
+		var all = HeroPackGuide.chapters();
+		for (int i = 0; i < all.size(); i++) {
+			if (all.get(i).title().getString().equals(title)) {
+				return i;
+			}
+		}
+		throw new IllegalStateException("no chapter " + title);
+	}
+
+	private static void play() throws Exception {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "RECALOS_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+							.createWorldDimensions(),
+					MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.options.bobView().set(false);
+			MC.options.fov().set(70);
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			UniquePowers.forced(() -> Omnitrix.grant(p, true));
+			Omnitrix.setGlitches(p, false);
+			log("recal=" + Omnitrix.recalibrated(p) + " dial=" + Aliens.playable(p).size());
+		});
+		ticks(60);
+		client(() -> MC.gui.getChat().clearMessages(false));
+
+		// 1. no Master Control: the watch raised (Recal hologram), then the wheel as Swampfire (Recal ten only)
+		server(p -> Omnitrix.activate(p));
+		ticks(30);
+		shot("recal_os_01_dial_no_mc");
+		server(p -> {
+			Omnitrix.deactivate(p);
+			Omnitrix.select(p, Aliens.SWAMPFIRE.id());
+			Omnitrix.transform(p);
+			log("no MC: heatblast available=" + Aliens.available(p, "heatblast") + " select=" + Omnitrix.select(p, "heatblast"));
+		});
+		ticks(30);
+		wheel("recal_os_02_wheel_no_mc");
+		client(() -> MC.setScreen(null));
+		server(p -> Omnitrix.revert(p, Omnitrix.Reason.SHIFT_V));
+		ticks(20);
+
+		// 2. Master Control on: the wheel's two pages, the dial on an OS alien (its prototype icon on the Recal face)
+		server(p -> {
+			Omnitrix.setMasterControl(p, true);
+			log("MC: dial=" + Aliens.playable(p).size() + " osOnRecal=" + Aliens.osOnRecal(p));
+		});
+		ticks(10);
+		wheel("recal_os_03_wheel_mc_recal_page");
+		client(() -> MC.screen.mouseScrolled(0, 0, 0, -1));
+		ticks(10);
+		shot("recal_os_04_wheel_mc_os_page");
+		client(() -> MC.setScreen(null));
+		ticks(5);
+		server(p -> {
+			Omnitrix.activate(p);
+		});
+		ticks(25);
+		server(p -> log("select heatblast on recal+MC=" + Omnitrix.select(p, Aliens.HEATBLAST.id())));
+		ticks(20);
+		shot("recal_os_05_dial_mc_heatblast");
+		server(p -> Omnitrix.deactivate(p));
+		ticks(15);
+
+		// 3. into OS aliens from the Recal: Four Arms, then XLR8 on the wheel (third person, HUD on)
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		server(p -> {
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0f, 10f);
+			log("four arms=" + Omnitrix.masterSwitch(p, Aliens.FOUR_ARMS.id()) + " active=" + Omnitrix.active(p));
+		});
+		ticks(50);
+		shot("recal_os_06_four_arms");
+		server(p -> log("xlr8=" + Omnitrix.masterSwitch(p, Aliens.XLR8.id()) + " active=" + Omnitrix.active(p)));
+		ticks(50);
+		shot("recal_os_07_xlr8");
+		server(p -> log("ghostfreak=" + Omnitrix.masterSwitch(p, Aliens.GHOSTFREAK.id()) + " active=" + Omnitrix.active(p)));
+		ticks(50);
+		shot("recal_os_08_ghostfreak");
+		// 4. Master Control off while an OS alien: turned back
+		server(p -> Omnitrix.setMasterControl(p, false));
+		ticks(6);
+		server(p -> log("after MC off: transformed=" + Omnitrix.state(p).transformed() + " selected=" + Omnitrix.state(p).selected));
+		shot("recal_os_09_mc_off_reverted");
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+
+		// 5. the Guidebook: the Recal section's new paragraph and the Master Control page's
+		server(p -> Omnitrix.setMasterControl(p, true)); // known: the hidden page is listed
+		ticks(5);
+		guide("recal_os_10_guide_recal", chapterTitled("Omnitrix"), "Master Control: unlock Master Control");
+		guide("recal_os_11_guide_master", chapterTitled("Master Control"), "On a recalibrated watch");
+		// 6. the I menu status (Your Power screen)
+		client(() -> MC.setScreen(new com.projecthero.mod.client.gui.OmnitrixInfoScreen()));
+		ticks(15);
+		shot("recal_os_12_info");
+		client(() -> MC.setScreen(null));
+	}
+}

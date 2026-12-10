@@ -976,6 +976,8 @@ public final class HeroPackGuide {
 			blank(lines);
 			para(lines, "projecthero.guide.omnitrix.master.off");
 			blank(lines);
+			para(lines, "projecthero.guide.omnitrix.master.recal"); // v0.18.3: on the Recalibrated Omnitrix it opens the prototype aliens too
+			blank(lines);
 			head(lines, "projecthero.guide.omnitrix.master.found");
 			List<Component> live = masterControlLive.get();
 			if (live.isEmpty()) {
@@ -4080,6 +4082,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.omnitrix.recal");
 			para(lines, "projecthero.guide.omnitrix.recal.body");
+			para(lines, "projecthero.guide.omnitrix.recal.os"); // v0.18.3: Master Control brings the prototype aliens to its dial
 			para(lines, "projecthero.guide.omnitrix.recal.how");
 			para(lines, "projecthero.guide.omnitrix.recal.recipe");
 			blank(lines);

@@ -99,6 +99,16 @@ public final class OmnitrixInfo {
 			out.add(Component.translatable(I + "recal_mode", String.format("%d:%02d", left / 60, left % 60)).withStyle(ChatFormatting.AQUA));
 		} else if (Omnitrix.recalibrated(live)) {
 			out.add(Component.translatable(I + "recalibrated").withStyle(ChatFormatting.GREEN));
+			if (Aliens.osOnRecal(live)) {
+				// v0.18.3: Master Control on the Recalibrated Omnitrix -- the prototype's aliens are on the dial too
+				int borrowed = 0;
+				for (Aliens.Alien a : Aliens.playable(live)) {
+					if (Aliens.osBorrowed(live, a.id())) {
+						borrowed++;
+					}
+				}
+				out.add(Component.translatable(I + "os_aliens", borrowed).withStyle(ChatFormatting.DARK_GREEN));
+			}
 		} else {
 			int done = Omnitrix.prototypeTransforms(live);
 			boolean ready = done >= OmnitrixConfig.RECAL_MIN_TRANSFORMS;
