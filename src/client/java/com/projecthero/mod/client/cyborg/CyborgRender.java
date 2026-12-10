@@ -25,6 +25,12 @@ import net.minecraft.world.entity.player.Player;
  * Stone the person cleared out on both layers ({@code scratchpad/v0177/make_cyborg_skin.js}): the wearer's own face, scalp,
  * neck and upper arms show between the parts. A slim copy ({@code cyborg_slim.png}) goes on slim players.
  *
+ * <p>v0.18.3 (user): the skin is now "Cyborg (DC Comics)" from PlanetMinecraft
+ * (https://www.planetminecraft.com/skin/cyborg-dc-comics-5363438/, file 15067119, a wide-arm 64x64 skin; borrowed, ships publicly)
+ * with Victor Stone the person cleared out ({@code scratchpad/v0183/make_cyborg_skin.js}): his browns, eye white and the black
+ * hair on the human half of the head. Everything else is machine, so the wearer's own face and hair show on the human half of
+ * the head only. The glow is now every red light on the head (the eye, the brow seam and their lens covers).
+ *
  * <p>v0.17.7 round 2 (user: "the cyborg head looks too big ... make it normal sized"): Cyborg is no longer drawn on a larger
  * model (and head cover) over the player. The player is drawn by vanilla at his normal size with ONE skin made from his own
  * and Cyborg's ({@link CyborgSkins} / {@link CyborgSkinComposite}): Cyborg's texels wherever Cyborg has any, his own (both

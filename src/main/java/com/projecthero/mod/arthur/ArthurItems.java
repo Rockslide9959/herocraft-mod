@@ -84,11 +84,16 @@ public final class ArthurItems {
 						tooltip.add(Component.translatable("block.projecthero.sword_in_the_stone.tip").withStyle(ChatFormatting.GOLD));
 					}
 				});
-		// v0.18.2: while Arthur is held back (ReleaseGate) no Sword in the Stone generates; public since v0.18.3
+		// v0.18.2: while Arthur is held back (ReleaseGate) no Sword in the Stone generates
 		java.util.function.Predicate<net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext> biomes = BiomeSelectors.includeByKey(Biomes.PLAINS,
 				Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.FOREST, Biomes.FLOWER_FOREST, Biomes.BIRCH_FOREST, Biomes.CHERRY_GROVE);
-		BiomeModifications.addFeature(ctx -> !com.projecthero.mod.hero.ReleaseGate.hidesHero(Arthur.KEY) && biomes.test(ctx), GenerationStep.Decoration.VEGETAL_DECORATION,
+		BiomeModifications.addFeature(ctx -> stoneGenerates() && biomes.test(ctx), GenerationStep.Decoration.VEGETAL_DECORATION,
 				STONE_FEATURE);
+	}
+
+	/** v0.18.2: the Sword in the Stone only generates while Arthur is not held back by {@code ReleaseGate} (the gametests check this). */
+	public static boolean stoneGenerates() {
+		return !com.projecthero.mod.hero.ReleaseGate.hidesHero(Arthur.KEY);
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {

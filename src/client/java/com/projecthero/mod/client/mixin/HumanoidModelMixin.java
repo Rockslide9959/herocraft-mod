@@ -64,10 +64,14 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 	 * v0.16.1: vanilla never resets {@code body.z} / {@code head.z} / {@code hat.z} (they are always 0 for it) and the
 	 * model is shared between players, so a pose that moves them (the hip-bent suit-ups via {@code HipBend}, the Hulk
 	 * kneel, Iron Man flight, Super Speed run, Super Strength landing) would otherwise leave them moved for the next
-	 * player / frame. Declared first, so it runs before every pose below. (Was in {@code HulkPose}, which ran after the
-	 * All Might pose and so clobbered it.)
+	 * player / frame. (Was in {@code HulkPose}, which ran after the All Might pose and so clobbered it.)
+	 * <p>
+	 * v0.18.3: at HEAD now, not TAIL. At TAIL it also ran after every pose mixin listed before this one in
+	 * {@code projecthero.client.mixins.json} (same priority), undoing the torso half of a lean while the shoulder pivots
+	 * kept theirs: the arms floated off the body (Saiyan's Exhausted pose, Gambit's throws and dodges). At HEAD it clears
+	 * last frame's pivots before vanilla and before any pose, so mixin order no longer matters.
 	 */
-	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
 	private void projecthero$resetTorsoZ(LivingEntity entity, float limbSwing, float limbSwingAmount,
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player) {
@@ -90,7 +94,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 	 * lerped the head toward a haughty tilt ({@code head.zRot} from its own last value), so the tilt stayed on the model for
 	 * good: through /kill, a world change, other players. Every pose in the mod that rolls the head or body has the same
 	 * hazard, so the roll goes back to the model's rest pose here, at HEAD, before vanilla and before any pose: a pose only
-	 * lasts the frame it is applied in. (The x/z pivots are put back at TAIL by {@link #projecthero$resetTorsoZ}, the legs' x
+	 * lasts the frame it is applied in. (The x/z pivots are put back at HEAD too, by {@link #projecthero$resetTorsoZ}, the legs' x
 	 * pivots by {@code HumanoidModelLimbRegistryMixin}; the scale by {@code HulkMorph.resetScale}.) Players only -- a mob
 	 * model's own rest pose is its business.
 	 */
