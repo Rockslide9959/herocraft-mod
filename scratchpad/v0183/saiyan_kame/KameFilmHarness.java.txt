@@ -50,6 +50,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 	private static volatile int frame;
 	private static volatile boolean forward, sprint;
 	private static volatile float yawStep;
+	private static volatile float filmYaw;
 	private static Vec3 base;
 
 	@Override
@@ -178,7 +179,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 				p.setItemSlot(slots[i], outfit == null || i == 0 ? net.minecraft.world.item.ItemStack.EMPTY
 						: new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(outfit + "_outfit_" + piece[i]))));
 			}
-			p.connection.teleport(base.x, base.y, base.z, 0, pitch);
+			p.connection.teleport(base.x, base.y, base.z, filmYaw, pitch);
 		});
 		camAt = from == null ? null : base.add(from);
 		camTo = to == null ? null : base.add(to);
@@ -347,6 +348,21 @@ public final class KameFilmHarness implements ClientModInitializer {
 		};
 		film("fp_kame_fov110", b, WIDE, null, null, null, 2, wideFov);
 		film("fp_kame_slim_fov110", SaiyanForm.SSB, SLIM, null, null, null, 2, wideFov);
+		// v0.18.3: first person through the real hold-G route (the user's "second smaller beam" report)
+		Body holdG = () -> { g(true); ticks(60); g(false); ticks(40); };
+		film("fp_g", b, WIDE, null, null, null, 2, holdG);
+		filmYaw = 90f;
+		film("fp_g_west", b, WIDE, null, null, null, 6, holdG);
+		filmYaw = -90f;
+		film("fp_g_east", b, WIDE, null, null, null, 6, holdG);
+		filmYaw = 180f;
+		film("fp_g_north", b, WIDE, null, null, null, 6, holdG);
+		filmYaw = 90f; // facing west: the old stray beam ran across the view here
+		film("fp_g_west_ssj4", SaiyanForm.SSJ4, WIDE, null, null, null, 6, holdG);
+		film("fp_g_west_over", b, SLIM, null, null, null, 6, () -> { rate(20f); g(true); ticks(205); g(false); ticks(30); });
+		filmYaw = 0f;
+		film("fp_g_ssj4", SaiyanForm.SSJ4, WIDE, null, null, null, 2, holdG);
+		film("fp_g_over", b, SLIM, null, null, null, 2, () -> { rate(20f); g(true); ticks(205); g(false); ticks(30); });
 		Body fly = () -> {
 			on(p -> SaiyanFlight.start(p));
 			ticks(26); // hover

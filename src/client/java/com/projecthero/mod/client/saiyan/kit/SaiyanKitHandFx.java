@@ -66,15 +66,9 @@ public final class SaiyanKitHandFx {
 		} else {
 			float fa = SaiyanKitClient.beamFireAge(p, partial);
 			int ft = SaiyanKitClient.beamFireTicks(p);
-			float grow = smooth01(fa / 2.5f), fade = Mth.clamp((ft - fa) / 5f, 0f, 1f);
-			// toward the vanishing point, a little under the crosshair, where the world beam's start shows
-			Vec3 far = new Vec3(0, -0.11, -3.2);
-			Vec3 dir = far.subtract(mid);
-			float len = (float) dir.length() * grow;
-			float wv = 0.05f * fade;
-			SaiyanKitDraw.flow(view, cam, SaiyanKitDraw.G(), mid, dir, len, 0.95f * wv * 1.6f, 0.05f, t, rgb, 0f, 0.2f * fade, 1.6f);
-			SaiyanKitDraw.flow(view, cam, SaiyanKitDraw.B(), mid, dir, len, 0.62f * wv * 1.6f, 0.1f, t, rgb, 0.1f, 0.7f * fade, 1.1f);
-			SaiyanKitDraw.flow(view, cam, SaiyanKitDraw.B(), mid, dir, len, 0.3f * wv * 1.6f, 0.12f, t + 0.6f, rgb, 0.8f, 0.7f * fade, 0.8f);
+			float fade = Mth.clamp((ft - fa) / 5f, 0f, 1f);
+			// only the light at the palms: the beam itself is the world one, which starts just under the crosshair between them.
+			// (v0.18.3 fix: a short beam drawn here from the palms came out along a fixed world axis, a second beam off to the side)
 			float boil = 0.85f + 0.15f * Mth.sin(t * 4.7f);
 			SaiyanKitDraw.glow(view, cam, mid, 0.16f * boil * fade, rgb, 0.85f * fade);
 			SaiyanKitDraw.orb(view, cam, mid, 0.045f * boil * fade, rgb, fade);
