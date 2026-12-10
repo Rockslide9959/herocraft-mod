@@ -186,13 +186,13 @@ public final class HeroPackGuide {
 	 * v0.17.3 Saiyan revamp: the Saiyan chapter's control rows {key, ability id}; each shows
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
-	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "G", "ki_blast" },
-			{ "Shift+hold G", "beam" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
+	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "Tap G", "ki_blast" },
+			{ "Hold G", "beam" }, { "Shift+G", "ki_explosion" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
 			{ "Shift+Z", "flare" }, { "Shift+Z Kaioken", "kaioken_attack" }, { "Shift+Z SSJ", "meteor_smash" },
 			{ "Shift+Z SSJ2", "lightning_strike" }, { "Shift+Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z God", "god_pulse" },
 			{ "Shift+Z Blue", "final_flash" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Shift+Z UI Sign", "auto_counter" },
 			{ "Shift+Z Mastered UI", "auto_counter_mastered" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
-			{ "N", "hair" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
+			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
 	public static Chapter saiyanChapter() {

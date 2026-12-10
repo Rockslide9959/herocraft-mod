@@ -50,6 +50,8 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int DISC = 18;
 	/** The flight boost kicks in at {@code a}, going along {@code b}. */
 	public static final int BOOST = 19;
+	/** v0.18.3 Ki Explosion: from the eyes {@code a} along flat {@code b}, {@code f} long, {@code extra}/10 wide: the whole box flashes. */
+	public static final int KI_EXPLOSION = 20;
 
 	public static final CustomPacketPayload.Type<SaiyanKitFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "saiyan_kit_fx"));

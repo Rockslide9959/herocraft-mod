@@ -54,7 +54,7 @@ public final class SaiyanKitHandFx {
 			float c = SaiyanKitClient.beamCharge(p, partial), age = SaiyanKitClient.beamAge(p, partial);
 			float born = smooth01((age - 2f) / 5f); // it sparks into being as the hands lock
 			float flick = 0.9f + 0.1f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
-			float rad = (0.024f + 0.06f * c) * flick * born;
+			float rad = (0.024f + 0.06f * c) * (1f + 0.4f * SaiyanKitClient.beamOver(p, partial)) * flick * born;
 			// the glow over the fingers, then the ball itself, the rays, then the crackle
 			SaiyanKitDraw.glow(view, cam, mid, rad * 3.8f + 0.03f, rgb, (0.3f + 0.55f * c) * born);
 			SaiyanKitDraw.glow(view, cam, mid, rad * 1.8f, 0xFFFFFF, 0.3f * c * born);
