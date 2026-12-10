@@ -1,3 +1,4 @@
+// SUPERSEDED in v0.18.3 by ../../v0183/saiyan_outfits/make_outfits.js (new skins). Do not run: it would put the old v0.18.2 skins back.
 // v0.18.2 Saiyan outfits: Goku's gi and Vegeta's battle suit as skin-tight costume skins (QuirkCostume path, like the Captain America suit).
 //
 //   node scratchpad/v0182/saiyan_outfits/make_outfits.js
