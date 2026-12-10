@@ -1,0 +1,21 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.PlayerSkin;
+
+/** TEMP-HARNESS (not shipped): the film's wide or slim skin. */
+@Mixin(AbstractClientPlayer.class)
+public abstract class KameFilmSkinMixin {
+	@Inject(method = "getSkin", at = @At("HEAD"), cancellable = true)
+	private void projecthero$kameFilmSkin(CallbackInfoReturnable<PlayerSkin> cir) {
+		PlayerSkin s = com.projecthero.mod.client.KameFilmHarness.skin;
+		if (s != null) {
+			cir.setReturnValue(s);
+		}
+	}
+}
