@@ -60,7 +60,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  *   {@link #LIFE_RANGE}: animals 1, villagers 2, squadmates 3, crops 1/4, the most at {@link #LIFE_FULL}. Full, it waits
  *   {@link #FULL_HOLD_TICKS} then goes on its own.</li>
  *   <li><b>Throw</b> (key up): toward the crosshair at {@link #SPEED} blocks a tick, up to {@link #RANGE} blocks.</li>
- *   <li><b>Impact</b> (a block, a creature, or the end of its range): 100-200 by Power % for a full bomb, half that with no
+ *   <li><b>Impact</b> (a block, a creature, or the end of its range): 500-1000 by Power % for a full bomb (v0.18.3; bosses too, uncapped), half that with no
  *   life around, less toward the edge; never the caster or their squad. A bowl crater in batches, only with mobGriefing on
  *   (protected / unbreakable / block-entity blocks are kept).</li>
  *   <li>Cooldown {@link #COOLDOWN}. Hit hard ({@link #HIT_HARD} in a tick), dead, or the power gone while charging: it
@@ -77,8 +77,8 @@ public final class SaiyanSpiritBomb {
 	public static final int CHARGE_TICKS = 100;
 	/** The smallest a bomb is; a full one's radius with no life around, and with the most. */
 	public static final float RADIUS_MIN = 0.4f, RADIUS_ALONE = 5f, RADIUS_MAX = 10f;
-	/** A full bomb at Power 0% and 100%. */
-	public static final float[] DAMAGE = { 100f, 200f };
+	/** A full bomb at Power 0% and 100% (v0.18.3, user: was 100-200, now x5; bosses take all of it, no cap). */
+	public static final float[] DAMAGE = { 500f, 1000f };
 	public static final double LIFE_RANGE = 24.0;
 	public static final float LIFE_FULL = 20f;
 	private static final int GATHER_EVERY = 3;

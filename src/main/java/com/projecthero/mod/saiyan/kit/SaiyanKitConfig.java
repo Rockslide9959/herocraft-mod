@@ -18,7 +18,7 @@ package com.projecthero.mod.saiyan.kit;
  *   Shift+X        Afterimage             -                            6 s
  *   C              Kiai Burst             10-20, radius 5              8 s
  *   Shift+C        Earth Breaker          16-32, radius 7              12 s
- *   Z hold         Spirit Bomb            100-200 at full size         60 s   ({@link SaiyanSpiritBomb})
+ *   Z hold         Spirit Bomb            500-1000 at full size        60 s   ({@link SaiyanSpiritBomb})
  *   Shift+V        Destructo Disc         14-28 each, pierces          10 s
  *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  20 s
  * </pre>
