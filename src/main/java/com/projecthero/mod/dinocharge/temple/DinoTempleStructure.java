@@ -25,10 +25,15 @@ public class DinoTempleStructure extends Structure {
 		super(settings);
 	}
 
+	/** v0.18.2: temples only generate while Dino Charge is not held back by {@code ReleaseGate} (the gametests check this). */
+	public static boolean generates() {
+		return !com.projecthero.mod.hero.ReleaseGate.hidesHero("red_ranger");
+	}
+
 	@Override
 	public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-		if (com.projecthero.mod.hero.ReleaseGate.hidesHero("red_ranger")) {
-			return Optional.empty(); // v0.18.2: while Dino Charge is held back (ReleaseGate) no temples generate; public since v0.18.3
+		if (!generates()) {
+			return Optional.empty(); // v0.18.2: while Dino Charge is held back (ReleaseGate) no temples generate
 		}
 		return onTopOfChunkCenter(context, Heightmap.Types.WORLD_SURFACE_WG, builder -> {
 			ChunkPos chunk = context.chunkPos();
