@@ -390,3 +390,18 @@ Wide and slim torsos are the same box; the arms hide the belt at the sides. Clea
 with leggings, +1.05 with a chestplate; under a backpack the belt sits at y 11 instead of 10.25. Tube 1.0 px thinning to 0.74, tip tuft 0.8.
 Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ticking underneath. **A Great Ape is always drawn loose**
 (a different body), and it rewraps after. A wrapped tail still counts as a tail for every rule (`Saiyan.hasTail` is unchanged).
+
+**First-person Kamehameha, round 3** (user: "in first person the arms still cross each other and make a weird X ... make it look good").
+- **What changed:** both arms are drawn by `client.saiyan.kit.SaiyanKameFpArms` (a cancellable HEAD inject in `SaiyanKitFirstPersonMixin`)
+  instead of vanilla's first-person arm transforms. Each forearm is a straight arm part placed in view space, aimed from a point off the
+  bottom of the screen (where the elbow would be) to its palm, so the two can't cross.
+- **Charging:** the ball is low, right of centre (clear of the HUD and the crosshair). The main forearm rises from the bottom corner under
+  it, palm up. The off forearm comes across from the other side, nearly level, over it, palm down. Both rise in from below as the charge
+  starts.
+- **Firing:** both palms thrust in, side by side, a little under the crosshair, palms forward. The forearms make a V from the bottom
+  corners. The beam starts between the palms.
+- **Shared points:** `SaiyanKitHandFx` takes the ball and beam start from `SaiyanKameFpArms.palms`, through the hands' pose, so the ball
+  bobs and sways with the arms.
+- **FOV:** the hand pass uses a fixed field of view, so FOV 70 and 110 look the same (checked on film, wide and slim arms).
+- **Removed:** round 2's elbow fold (`kameFpElbow`) and the old cupped hold no longer drive the Kamehameha.
+- **Points:** the right-handed constants at the top of `SaiyanKameFpArms`, mirrored for a left-hander.

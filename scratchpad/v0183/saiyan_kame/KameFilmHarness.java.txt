@@ -186,7 +186,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 			mc.options.setCameraType(from == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
 			mc.options.hideGui = from != null;
 		}).join();
-		Thread.sleep(2500);
+		Thread.sleep(7000); // debris from the form change settles first
 		on(p -> Saiyan.setKi(p, 300f));
 		rate(RATE);
 		frame = 0;
@@ -269,6 +269,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 			mc.options.renderDistance().set(6);
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.options.hideGui = true;
+			mc.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.HIDDEN);
 			mc.resizeDisplay();
 		}).join();
 		base = server(p -> {
@@ -283,6 +284,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 		});
 		Thread.sleep(1000);
 		on(p -> SaiyanForms.unlockAll(p, true));
+		Thread.sleep(6000); // the "SAIYAN" title fades first
 		SaiyanForm b = SaiyanForm.BASE;
 		Body kame = () -> press(SaiyanKit.BEAM, 64, 40);
 		Vec3 side = new Vec3(-1.75, 1.1, 0.45), sideTo = new Vec3(0, 0.85, 0.35);
@@ -338,6 +340,13 @@ public final class KameFilmHarness implements ClientModInitializer {
 		});
 		film("fp_kame", b, WIDE, null, null, null, 2, kame);
 		film("fp_kame_slim", SaiyanForm.SSB, SLIM, null, null, null, 2, kame);
+		Body wideFov = () -> {
+			Minecraft.getInstance().submit(() -> Minecraft.getInstance().options.fov().set(110)).join();
+			kame.run();
+			Minecraft.getInstance().submit(() -> Minecraft.getInstance().options.fov().set(75)).join();
+		};
+		film("fp_kame_fov110", b, WIDE, null, null, null, 2, wideFov);
+		film("fp_kame_slim_fov110", SaiyanForm.SSB, SLIM, null, null, null, 2, wideFov);
 		Body fly = () -> {
 			on(p -> SaiyanFlight.start(p));
 			ticks(26); // hover
