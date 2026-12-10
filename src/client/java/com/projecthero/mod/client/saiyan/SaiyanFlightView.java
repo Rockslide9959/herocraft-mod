@@ -115,11 +115,13 @@ public final class SaiyanFlightView {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
 		if (p == null || !mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != p || !mc.options.bobView().get()
-				|| fly <= 0.01f || com.projecthero.mod.client.flight.PhysicsFlight.cameraRoll() != 0f) {
+				|| com.projecthero.mod.client.flight.PhysicsFlight.cameraRoll() != 0f) {
 			return 0f;
 		}
 		float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
-		return Mth.clamp(FlightPoseHelper.bank(p, partial) * 0.1f, -4f, 4f) * smooth01(fly);
+		float roll = fly > 0.01f ? Mth.clamp(FlightPoseHelper.bank(p, partial) * 0.1f, -4f, 4f) * smooth01(fly) : 0f;
+		// v0.18.3: and a slight shake as a Kamehameha nears full charge
+		return roll + com.projecthero.mod.client.saiyan.kit.SaiyanKitClient.kameShake(p, partial);
 	}
 
 	/** HUD layer: the aura's colour at the screen's edges and speed lines, first person while flying. */
