@@ -306,6 +306,7 @@
       "com.projecthero.mod.gametest.StandGameTests",
       "com.projecthero.mod.gametest.StandTimeStopMobilityGameTests",
       "com.projecthero.mod.gametest.StandsV0182GameTests",
+      "com.projecthero.mod.gametest.TuskFinaleV0183GameTests",
       "com.projecthero.mod.gametest.CyborgGameTests",
       "com.projecthero.mod.gametest.CyborgRevampGameTests",
       "com.projecthero.mod.gametest.CrudeMotherBoxGameTests",

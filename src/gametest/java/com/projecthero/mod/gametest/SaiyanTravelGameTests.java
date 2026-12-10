@@ -224,6 +224,58 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void jostledByMobsKeepsTheChannelButAStepBreaksIt(GameTestHelper helper) {
+		// v0.18.3: surrounded, mobs shove a little each tick (a whole block over the channel); that isn't moving. A real step is.
+		ServerPlayer p = saiyan(helper);
+		p.setOnGround(true);
+		GlobalPos at = place(helper, p, new BlockPos(4, 2, 6));
+		helper.assertTrue(KiTransmission.pick(p, KiTransmission.id(at), false), "the channel starts");
+		for (int i = 1; i <= 20; i++) {
+			p.setPos(p.getX() + 0.05, p.getY(), p.getZ());
+			KiTransmission.tick(p, i);
+		}
+		helper.assertTrue(SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "a block of shoving, 0.05 a tick, keeps it going");
+		p.setPos(p.getX() + 0.7, p.getY(), p.getZ());
+		KiTransmission.tick(p, 21);
+		helper.assertTrue(!SaiyanKit.TRANSMIT.equals(SaiyanKit.running(p)), "a step of 0.7 breaks it");
+		KiBeacons.get(p.server).remove(at);
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void squadmatesWithinTwoBlocksComeAlong(GameTestHelper helper) {
+		// v0.18.3 (user): squadmates within 2 blocks teleport with the Saiyan; one at 3 blocks and a stranger at 1 stay
+		ServerPlayer p = saiyan(helper);
+		Vec3 o = helper.absoluteVec(new Vec3(1.5, 2.0, 1.5));
+		p.moveTo(o.x, o.y, o.z, 0f, 0f);
+		ServerPlayer near = helper.makeMockServerPlayerInLevel(), far = helper.makeMockServerPlayerInLevel(), stranger = helper.makeMockServerPlayerInLevel();
+		near.moveTo(o.x + 1.5, o.y, o.z, 0f, 0f);
+		far.moveTo(o.x + 3.0, o.y, o.z, 0f, 0f);
+		stranger.moveTo(o.x, o.y, o.z + 1.0, 0f, 0f);
+		com.projecthero.mod.squad.SquadManager squads = com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer());
+		com.projecthero.mod.squad.Squad squad = squads.create("it" + p.getUUID().toString().substring(0, 8), p.getUUID());
+		squads.addMember(squad, near.getUUID());
+		squads.addMember(squad, far.getUUID());
+		try {
+			var along = SaiyanKit.passengers(p);
+			helper.assertTrue(along.contains(near), "the squadmate 1.5 blocks away comes");
+			helper.assertTrue(!along.contains(far), "the squadmate 3 blocks away doesn't");
+			helper.assertTrue(!along.contains(stranger), "a player outside the squad doesn't");
+			Vec3 dest = helper.absoluteVec(new Vec3(4.5, 2.0, 5.5));
+			Vec3 strangerWas = stranger.position(), farWas = far.position();
+			SaiyanKit.transmit(p, helper.getLevel(), dest, 0f, 0f);
+			helper.assertTrue(p.position().distanceTo(dest) < 0.01, "the Saiyan arrives");
+			double d = near.position().distanceTo(dest);
+			helper.assertTrue(d > 0.5 && d < 3.0, "the squadmate lands beside them, not inside them: " + d);
+			helper.assertTrue(!near.getBoundingBox().intersects(p.getBoundingBox()), "no stacking");
+			helper.assertTrue(stranger.position().distanceTo(strangerWas) < 0.01 && far.position().distanceTo(farWas) < 0.01, "the others stay");
+		} finally {
+			squads.disband(squad);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void onlyPrivateRealmsAreClosed(GameTestHelper helper) {
 		// v0.18.3 (user: "dont limit it"): only the rooms that throw strangers out to spawn can't be arrived in
 		helper.assertTrue(KiTransmission.privateRealm(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");
@@ -262,6 +314,33 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		Saiyan.toggleHair(p);
 		Saiyan.onPlayerRespawn(p);
 		helper.assertTrue(Saiyan.hairOff(p), "death keeps it");
+		helper.succeed();
+	}
+
+	/** v0.18.3: the Saiyan Look menu (N) -- hair and tail wrap are saved together, survive death, and a wrapped tail is still a tail. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void lookMenuIsRememberedAndSynced(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(!Saiyan.hairOff(p) && !Saiyan.tailWrapped(p), "hair on and tail loose at first");
+		Saiyan.setLook(p, false, true);
+		helper.assertTrue(!Saiyan.hairOff(p) && Saiyan.tailWrapped(p), "only the tail wrapped");
+		helper.assertTrue(Saiyan.hasTail(p), "a wrapped tail is still a tail");
+		Saiyan.setLook(p, true, true);
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(Saiyan.hairOff(p) && Saiyan.tailWrapped(p), "death keeps both");
+		// the menu's packet: both choices in one arg, through the real codec
+		var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+		com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.encode(buf,
+				new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.SET_LOOK, 2));
+		var back = com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.decode(buf);
+		helper.assertTrue(back.action() == com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.SET_LOOK && back.arg() == 2, "the packet survives the codec");
+		// the saved state round-trips through the attachment codec (what is saved and what every client gets)
+		var json = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, Saiyan.state(p)).getOrThrow();
+		var loaded = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+		helper.assertTrue(loaded.has(com.projecthero.mod.saiyan.data.SaiyanState.HAIR_OFF) && loaded.has(com.projecthero.mod.saiyan.data.SaiyanState.TAIL_WRAP),
+				"both saved");
+		Saiyan.setLook(p, false, false);
+		helper.assertTrue(!Saiyan.hairOff(p) && !Saiyan.tailWrapped(p), "and back");
 		helper.succeed();
 	}
 }

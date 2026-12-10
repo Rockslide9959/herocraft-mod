@@ -39,17 +39,22 @@ public final class SaiyanAbilityManager {
 	/** X went down at this game time and is still down: a tap teleports on release, a hold opens the menu. */
 	private static final Map<UUID, Long> X_DOWN = new ConcurrentHashMap<>();
 
+	/** v0.18.3: G went down at this game time and is still down: a tap fires the volley on release, a hold starts the Kamehameha. */
+	private static final Map<UUID, Long> G_DOWN = new ConcurrentHashMap<>();
+
 	private SaiyanAbilityManager() {
 	}
 
 	static void clearSessionState() {
 		HELD.clear();
 		X_DOWN.clear();
+		G_DOWN.clear();
 	}
 
 	static void forget(UUID id) {
 		HELD.remove(id);
 		X_DOWN.remove(id);
+		G_DOWN.remove(id);
 	}
 
 	public static boolean hasContext(ServerPlayer player) {
@@ -79,6 +84,11 @@ public final class SaiyanAbilityManager {
 			} else if (APE_BLAST.equals(id)) {
 				if (SaiyanApeBridge.get() != null && Saiyan.form(player).ape()) {
 					SaiyanApeBridge.get().mouthBlastRelease(player);
+				}
+			} else if (SaiyanKit.KI_BLAST.equals(id)) {
+				// let go before the hold counted: the volley (the Kamehameha never started, so its cooldown is untouched)
+				if (G_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
+					SaiyanKit.press(player, id, true);
 				}
 			} else if (SaiyanKit.BLINK.equals(id)) {
 				if (X_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
@@ -110,12 +120,25 @@ public final class SaiyanAbilityManager {
 			Saiyan.setCharging(player, true);
 		} else if (SaiyanKit.BLINK.equals(id)) {
 			X_DOWN.put(player.getUUID(), player.level().getGameTime());
+		} else if (SaiyanKit.KI_BLAST.equals(id)) {
+			G_DOWN.put(player.getUUID(), player.level().getGameTime());
 		} else {
 			SaiyanKit.press(player, id, true);
 		}
 	}
 
 	static void tick(ServerPlayer player) {
+		Long g = G_DOWN.get(player.getUUID());
+		if (g != null && Math.abs(player.level().getGameTime() - g) >= SaiyanKitConfig.KAME_HOLD_TICKS) {
+			G_DOWN.remove(player.getUUID());
+			String[] held = HELD.get(player.getUUID());
+			int i = AbilitySlot.SLOT_2.ordinal();
+			if (held != null && SaiyanKit.KI_BLAST.equals(held[i])) {
+				// held: the Kamehameha (on cooldown it says so, and letting go then fires nothing)
+				boolean ok = canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player) && SaiyanKit.holdBeam(player);
+				held[i] = ok ? SaiyanKit.BEAM : null;
+			}
+		}
 		Long down = X_DOWN.get(player.getUUID());
 		if (down != null && Math.abs(player.level().getGameTime() - down) >= SaiyanKitConfig.TRANSMIT_HOLD) {
 			X_DOWN.remove(player.getUUID());
@@ -151,7 +174,7 @@ public final class SaiyanAbilityManager {
 	public static String[] idsOf(AbilitySlot slot) {
 		return switch (slot) {
 			case SLOT_1 -> new String[] { SaiyanKit.RUSH, SaiyanKit.METEOR };
-			case SLOT_2 -> new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM };
+			case SLOT_2 -> new String[] { SaiyanKit.KI_BLAST, SaiyanKit.EXPLOSION }; // v0.18.3: hold G = Kamehameha
 			case SLOT_3 -> new String[] { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE };
 			case SLOT_4 -> new String[] { SaiyanKit.SPIRIT_BOMB, SaiyanKit.FLARE };
 			case SLOT_5 -> new String[] { CHARGE, SaiyanKit.DISC };

@@ -61,7 +61,7 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 
 	static boolean firstPerson(Player p) {
 		Minecraft mc = Minecraft.getInstance();
-		return p == mc.getCameraEntity() && !TuskWormhole.active() && mc.options.getCameraType().isFirstPerson();
+		return p == mc.getCameraEntity() && !TuskWormhole.active() && !TuskFinaleClient.localLocked() && mc.options.getCameraType().isFirstPerson();
 	}
 
 	private static float clock(Player p, float partial) {
@@ -82,6 +82,9 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		}
 		if (l.shot() == TuskLook.SHOT_STORM) {
 			return TuskClips.STORM_UP + i * TuskClips.STORM_GAP;
+		}
+		if (l.shot() == TuskLook.SHOT_CHARGE) {
+			return 1000f; // v0.18.3 Infinite Rotation: it glows until the key comes up
 		}
 		return l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN ? TuskMoves.FOCUS_CHARGE : TuskMoves.RAISE + i * TuskMoves.FINGER_GAP;
 	}
@@ -257,11 +260,11 @@ public final class TuskHand extends RenderLayer<AbstractClientPlayer, PlayerMode
 		Vector3f eyeAt = m.invert(new Matrix4f()).transformPosition(new Vector3f());
 		Vec3 eye = new Vec3(eyeAt.x, eyeAt.y, eyeAt.z);
 		VertexConsumer vc = buffers.getBuffer(OmnitrixFxRenderType.FLAT);
-		boolean heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN;
+		boolean heavy = l.shot() == TuskLook.SHOT_FOCUS || l.shot() == TuskLook.SHOT_SPIN || l.shot() == TuskLook.SHOT_CHARGE;
 		for (int i = 0; i < 5 && up > 0.4f; i++) {
 			boolean loaded = age >= 0f && l.shot() != TuskLook.SHOT_STORM && i < Math.max(1, l.shots()) && age < firesAt(l, i) || slash >= 0f && i < 4;
 			if (loaded) {
-				TuskFx.spinningNail(vc, m, new Vec3(out[i].x, out[i].y + 0.1, out[i].z), new Vec3(0, 1, 0), eye, heavy ? 1.0f + age * 0.09f : 0.9f, time, l.act(), 1f);
+				TuskFx.spinningNail(vc, m, new Vec3(out[i].x, out[i].y + 0.1, out[i].z), new Vec3(0, 1, 0), eye, heavy ? 1.0f + Math.min(age, 20f) * 0.09f : 0.9f, time, l.act(), 1f);
 			}
 		}
 		// where the tips are on screen, as points in the world (the hand has its own field of view)

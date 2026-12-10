@@ -38,8 +38,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
@@ -49,8 +47,8 @@ import org.joml.Vector3f;
  * v0.17.3 the Spin's effects on the client.
  * <ul>
  *   <li>From {@link SpinFxPayload}: Scan's ball spinning on the ground and its gold outlines (the scanner's alone,
- *   {@link #scanned}), the Golden Spin's line (a gold beam wound with a spiral; brighter on a Perfect Spin), Ball Breaker -- the
- *   giant lime, studded figure ({@link BallBreakerModel}) that grows out of the ball, corkscrews to the target and strikes -- the Spin
+ *   {@link #scanned}), the Golden Spin's line (a gold beam wound with a spiral; brighter on a Perfect Spin), Ball Breaker -- since
+ *   v0.18.3 the tiny lime, studded figure ({@link BallBreakerModel}) that bursts out of the ball where it hit, spins, strikes and explodes in energy -- the Spin
  *   Quake's cone, Wrecking Ball's studs, and the HUD's Perfect / miss flash ({@link #perfectFlash}).</li>
  *   <li>From the synced state: the ball spinning before a Spin Shield, and the golden rings twisting round every spun creature.</li>
  *   <li>Per tick: the thrown balls' spiralling trail, a spun player's view drifting (his own client only), the loop sounds.</li>
@@ -66,7 +64,8 @@ public final class SpinFx {
 	private record Line(Vec3 a, Vec3 b, long start, int life, boolean perfect) {
 	}
 
-	private record Breaker(Vec3 from, Vec3 to, int target, long start, int delay, boolean perfect, int side) {
+	/** v0.18.3: the tiny Ball Breaker out of the ball on {@code target}: {@code offset} = where the ball hit, from the target's feet. */
+	private record Breaker(Vec3 from, Vec3 at, Vec3 offset, int target, long start, int delay) {
 	}
 
 	private record Quake(Vec3 c, Vec3 dir, long start, int life) {
@@ -118,8 +117,10 @@ public final class SpinFx {
 				}
 			}
 			case SpinFxPayload.GOLDEN_LINE -> LINES.add(new Line(p.a(), p.b(), now, p.ticks(), p.flag()));
-			case SpinFxPayload.BREAKER -> BREAKERS.add(new Breaker(p.a(), p.b(), p.entity(), now, Math.max(1, p.ticks()), p.flag(),
-					breakerSide(mc, p.a(), p.b())));
+			case SpinFxPayload.BREAKER -> {
+				Entity t = mc.level.getEntity(p.entity());
+				BREAKERS.add(new Breaker(p.a(), p.b(), t != null ? p.b().subtract(t.position()) : Vec3.ZERO, p.entity(), now, Math.max(1, p.ticks())));
+			}
 			case SpinFxPayload.QUAKE -> QUAKES.add(new Quake(p.a(), p.b(), now, Math.max(1, p.ticks())));
 			case SpinFxPayload.WRECK -> WRECKS.add(new Wreck(p.entity(), now, p.ticks(), p.ids().length > 0 ? p.ids()[0] : 6,
 					p.ids().length > 1 ? p.ids()[1] : 3));
@@ -196,7 +197,7 @@ public final class SpinFx {
 		}
 		SCAN_BALLS.removeIf(b -> now > b.start + b.ticks + 2);
 		LINES.removeIf(l -> now > l.start + l.life);
-		BREAKERS.removeIf(b -> now > b.start + b.delay + 24);
+		BREAKERS.removeIf(b -> now > b.start + b.delay + BLAST_TICKS + 2);
 		WRECKS.removeIf(w -> now > w.start + w.orbit + (long) w.studs * w.gap + 6);
 		QUAKES.removeIf(q -> now > q.start + q.life);
 	}
@@ -300,91 +301,105 @@ public final class SpinFx {
 		}
 	}
 
-	/** The way the figure faces when it strikes: across the caster's line of sight, so a solid giant never stands between them and the target. */
-	private static Vec3 breakerFacing(Vec3 from, Vec3 to, int side) {
-		Vec3 flat = to.subtract(from).multiply(1, 0, 1);
-		double dist = flat.length();
-		Vec3 dir = dist > 0.05 ? flat.scale(1 / dist) : new Vec3(0, 0, 1);
-		double turn = Math.toRadians(Mth.clampedLerp(130, 100, (dist - 2) / 6)); // up close it stands further round, past the target
-		Vec3 left = new Vec3(dir.z, 0, -dir.x);
-		return dir.scale(Math.cos(turn)).subtract(left.scale(side * Math.sin(turn)));
-	}
-
-	/** It strikes from the caster's left (its striking arm is then on their side), or from the right when a wall stands there. */
-	private static int breakerSide(Minecraft mc, Vec3 from, Vec3 to) {
-		for (int side = 1; side >= -1; side -= 2) {
-			Vec3 stand = to.subtract(breakerFacing(from, to, side).scale(BallBreakerModel.PALM_Z + 1)).add(0, 2, 0);
-			if (mc.player == null || mc.level.clip(new ClipContext(to.add(0, 0.5, 0), stand, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player))
-					.getType() == HitResult.Type.MISS) {
-				return side;
-			}
-		}
-		return 1;
-	}
+	/** v0.18.3: the tiny figure is drawn this many times its model size: about 0.47 blocks tall, the size of the thrown Steel Ball. */
+	private static final float TINY_SCALE = 0.18f;
+	/** The model's middle at scale 1, in blocks ({@link BallBreakerModel#MIDDLE_Y} is at its full {@link BallBreakerModel#SCALE}). */
+	private static final float TINY_MIDDLE = BallBreakerModel.MIDDLE_Y / BallBreakerModel.SCALE;
+	/** How long the explosion's light, energy ball and shockwave last after the figure goes off. */
+	private static final int BLAST_TICKS = 18;
 
 	/**
-	 * The ULTIMATE's figure (v0.18.2: the lime Ball Breaker again, 7 blocks tall): it grows out of the ball (5 ticks), corkscrews one full
-	 * turn on a curve round to the target's side, and its palm lands as the damage does; then it fades. It is solid; the gold is a glow round
-	 * it on the burst and the strike (stronger on a Perfect), and two faint gold afterimages on the way.
+	 * v0.18.3 Ball Breaker: the tiny lime figure, the size of the Steel Ball, bursts out where the ball hit (5 ticks, growing and rising),
+	 * spins two full turns, winds back and drives its palm into the target, then explodes in energy as the damage lands: a white-gold flash,
+	 * a swelling gold and green ball of light and two shockwave rings racing out along the ground. It rides along with the target.
 	 */
 	private static void renderBreaker(Minecraft mc, PoseStack pose, MultiBufferSource buffers, Vec3 cam, Breaker b, float time, float partial) {
 		float age = time - b.start;
-		float fade = age < b.delay + 6 ? 1f : 1f - (age - b.delay - 6) / 16f;
-		if (age < 0 || fade <= 0f) {
+		if (age < 0 || age > b.delay + BLAST_TICKS) {
 			return;
 		}
 		Entity target = mc.level.getEntity(b.target);
-		Vec3 to = target != null ? target.getPosition(partial) : b.to.subtract(0, 0.9, 0);
-		Vec3 face = breakerFacing(b.from, b.to, b.side);
-		Vec3 left = new Vec3(face.z, 0, -face.x);
-		// the palm lands on the near side of a big target, on its middle; on a short one a little higher, so the legs stay out of the ground
-		double reach = BallBreakerModel.PALM_Z + (target != null ? Math.max(0, target.getBbWidth() * 0.5 - 0.3) : 0);
-		double up = Math.max(-0.3, (target != null ? target.getBbHeight() * 0.55 : 0.9) - BallBreakerModel.PALM_Y);
-		Vec3 stop = to.subtract(face.scale(reach)).subtract(left.scale(BallBreakerModel.PALM_X)).add(0, up + BallBreakerModel.MIDDLE_Y, 0);
-		Vec3 bend = b.from.lerp(stop, 0.5).subtract(face.scale(2));
-		float yaw = (float) (Mth.atan2(-face.x, face.z) * Mth.RAD_TO_DEG);
-		float grow = Mth.clamp(age / 5f, 0.1f, 1f);
-		float in = Mth.clamp((age - b.delay + 3f) / 3f, 0f, 1f);
-		float strike = in > 0f ? Mth.lerp(in * in, -0.3f, 1f) : -0.3f * Mth.clamp(age / (b.delay - 3f), 0f, 1f);
-		float burst = 1f - age / 8f;
-		float hit = age < b.delay ? in : 1f - (age - b.delay) / 12f;
-		float glow = Mth.clamp(Math.max(burst, hit), 0f, 1f) * fade;
-		int gold = b.perfect ? 0xFFD050 : 0xFFB020;
-		float power = b.perfect ? 1.7f : 1f;
-		for (int ghost = 0; ghost < 3; ghost++) {
-			float rush = Mth.clamp(age / b.delay - ghost * 0.14f, 0f, 1f);
-			if (ghost > 0 && (rush <= 0f || age >= b.delay)) {
-				break;
-			}
-			float ease = 1f - (1f - rush) * (1f - rush);
-			Vec3 at = b.from.lerp(bend, ease).lerp(bend.lerp(stop, ease), ease).subtract(cam);
-			float turn = -yaw + (1f - ease) * 360f;
-			if (ghost == 0) {
-				pose.pushPose();
-				place(pose, at, turn, grow);
-				BallBreakerModel.render(pose, buffers, LightTexture.FULL_BRIGHT, fade, Math.min(1f, glow * power), strike, time);
-				pose.popPose();
-			}
-			// the glow is drawn a block further from the camera at the same size on screen: the solid body hides all but its edges
-			float far = Mth.clamp((float) (at.length() - 1.5) / 4f, 0f, 1f); // no gold fog over a camera close to it
-			float behind = (float) (1 + 1 / Math.max(1, at.length()));
+		Vec3 centre = target != null ? target.getPosition(partial).add(0, target.getBbHeight() * 0.55, 0) : b.at;
+		Vec3 anchor = b.at;
+		if (target != null) {
+			// stand just outside the target on the thrower's side, at the height the ball hit (inside the body it would vanish)
+			Vec3 out = b.from.subtract(centre).multiply(1, 0, 1);
+			out = out.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, -1) : out.normalize();
+			anchor = target.getPosition(partial).add(0, Mth.clamp(b.offset.y, 0.4, target.getBbHeight() * 0.8), 0)
+					.add(out.scale(target.getBbWidth() * 0.5 + 0.45));
+		}
+		Vec3 toTarget = centre.subtract(anchor).multiply(1, 0, 1);
+		if (toTarget.lengthSqr() < 1.0e-4) {
+			toTarget = centre.subtract(b.from).multiply(1, 0, 1);
+		}
+		toTarget = toTarget.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : toTarget.normalize();
+		float yaw = (float) (Mth.atan2(-toTarget.x, toTarget.z) * Mth.RAD_TO_DEG);
+		int gold = 0xFFC83A;
+		int lime = 0x8CFF3A;
+		if (age < b.delay + 1.5f) {
+			// the figure
+			float out = Mth.clamp(age / 5f, 0f, 1f);
+			float ease = 1f - (1f - out) * (1f - out);
+			float spinT = Mth.clamp((age - 5f) / 9f, 0f, 1f);
+			float spin = (1f - (1f - spinT) * (1f - spinT)) * 720f;
+			float wind = Mth.clamp((age - 14f) / 3f, 0f, 1f);
+			float hit = Mth.clamp((age - (b.delay - 3f)) / 3f, 0f, 1f);
+			float strike = hit > 0f ? Mth.lerp(hit * hit, -0.3f, 1f) : -0.3f * wind;
+			float swell = age > b.delay ? 1f + (age - b.delay) * 0.6f : 1f; // it swells as it goes off
+			float alpha = age > b.delay ? Mth.clamp(1f - (age - b.delay) / 1.5f, 0f, 1f) : 1f;
+			Vec3 at = anchor.add(0, 0.3 * ease, 0).subtract(toTarget.scale(0.18 * (1f - ease))).add(toTarget.scale(0.35 * hit)).subtract(cam);
+			float glow = Mth.clamp(Math.max(1f - age / 6f, (age - (b.delay - 6f)) / 6f), 0f, 1f);
 			pose.pushPose();
-			pose.scale(behind, behind, behind);
-			if (ghost == 0) {
-				aura(buffers.getBuffer(RenderType.entityTranslucentEmissive(BallBreakerModel.TEX, false)), pose.last(), at, 5.2f * grow, gold, Math.min(0.8f, 0.5f * glow * power) * far);
+			pose.translate(at.x, at.y, at.z);
+			pose.mulPose(Axis.YP.rotationDegrees(-yaw + spin));
+			float s = TINY_SCALE * Math.max(0.05f, ease) * swell;
+			pose.scale(s, s, s);
+			pose.translate(0, -TINY_MIDDLE, 0);
+			BallBreakerModel.render(pose, buffers, LightTexture.FULL_BRIGHT, alpha, glow, strike, time);
+			BallBreakerModel.renderHalo(pose, buffers, gold, 0.4f + 0.6f * glow, strike, time);
+			pose.popPose();
+			// a small gold glow round it (strongest as it bursts out and as it is about to go off)
+			aura(buffers.getBuffer(RenderType.entityTranslucentEmissive(BallBreakerModel.TEX, false)), pose.last(), at, 0.4f * swell, gold,
+					Math.min(0.5f, 0.12f + 0.38f * glow) * alpha);
+		}
+		if (age < b.delay) {
+			return;
+		}
+		// the explosion
+		float t = (age - b.delay) / BLAST_TICKS;
+		float easeOut = 1f - (1f - t) * (1f - t);
+		Vec3 c = centre.subtract(cam);
+		VertexConsumer glowVc = buffers.getBuffer(RenderType.entityTranslucentEmissive(BallBreakerModel.TEX, false));
+		if (age - b.delay < 4f) { // the light flash: a white-hot burst filling the view round the target
+			float f = 1f - (age - b.delay) / 4f;
+			aura(glowVc, pose.last(), c, 7f, 0xFFF4D0, 0.9f * f);
+		}
+		aura(glowVc, pose.last(), c, 0.6f + 3.4f * easeOut, gold, 0.95f * (1f - t));
+		aura(glowVc, pose.last(), c, 0.4f + 2.6f * easeOut, lime, 0.8f * (1f - t));
+		// two shockwave rings racing out along the ground (gold, then green a beat behind), and a tilted one round the blast
+		Vec3 feet = (target != null ? target.getPosition(partial) : b.at.subtract(0, 0.9, 0)).add(0, 0.08, 0).subtract(cam);
+		VertexConsumer ringVc = buffers.getBuffer(RenderType.lightning());
+		for (int k = 0; k < 2; k++) {
+			float rt = Mth.clamp(t * 1.25f - k * 0.18f, 0f, 1f);
+			if (rt <= 0f || rt >= 1f) {
+				continue;
 			}
-			place(pose, at, turn, grow);
-			BallBreakerModel.renderHalo(pose, buffers, gold, (ghost == 0 ? glow * power : 0.3f / ghost) * far, strike, time);
+			float re = 1f - (1f - rt) * (1f - rt);
+			float rad = 0.4f + 6.5f * re;
+			int col = k == 0 ? gold : lime;
+			pose.pushPose();
+			pose.translate(feet.x, feet.y, feet.z);
+			ring(ringVc, pose.last().pose(), Math.max(0f, rad - 0.7f), rad, ((col >> 16) & 255) / 255f, ((col >> 8) & 255) / 255f, (col & 255) / 255f,
+					0.9f * (1f - rt));
 			pose.popPose();
 		}
-	}
-
-	private static void place(PoseStack pose, Vec3 middle, float turn, float grow) {
-		pose.translate(middle.x, middle.y, middle.z);
-		pose.mulPose(Axis.YP.rotationDegrees(turn));
-		pose.scale(grow, grow, grow);
-		pose.translate(0, -BallBreakerModel.MIDDLE_Y, 0);
-		pose.scale(BallBreakerModel.SCALE, BallBreakerModel.SCALE, BallBreakerModel.SCALE);
+		pose.pushPose();
+		pose.translate(c.x, c.y, c.z);
+		pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+		pose.mulPose(Axis.XP.rotationDegrees(70f));
+		float rr = 0.5f + 3.8f * easeOut;
+		ring(ringVc, pose.last().pose(), Math.max(0f, rr - 0.45f), rr, 1f, 0.92f, 0.55f, 0.85f * (1f - t));
+		pose.popPose();
 	}
 
 	/** A soft round light at {@code at} (from the camera), turned to the camera: bright in the middle, nothing at the edge. */

@@ -1,4 +1,4 @@
-// v0.18.3 Kamehameha + first-person flight film harness (self-driving, self-closing; watchdog 12 min). Use film.sh. Never commit it inside src.
+// v0.18.3 Kamehameha + first-person flight film harness (self-driving, self-closing; watchdog 15 min). Use film.sh. Never commit it inside src.
 // run/kamefilm.flag: the scenes to film, or "all".
 package com.projecthero.mod.client;
 
@@ -85,7 +85,7 @@ public final class KameFilmHarness implements ClientModInitializer {
 			}
 		});
 		thread(() -> {
-			Thread.sleep(720_000L);
+			Thread.sleep(900_000L);
 			log("watchdog");
 			Runtime.getRuntime().halt(3);
 		});
@@ -205,6 +205,42 @@ public final class KameFilmHarness implements ClientModInitializer {
 		ticks(after);
 	}
 
+	/** v0.18.3: G through the real key route (tap = volley, hold = Kamehameha). */
+	private static void g(boolean down) {
+		on(p -> com.projecthero.mod.saiyan.SaiyanAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_2, down));
+	}
+
+	private static final List<net.minecraft.world.entity.monster.Zombie> CROWD = new java.util.ArrayList<>();
+
+	/** Still zombies in (and a few just outside) the Ki Explosion's 6 x 20 box ahead (+z). */
+	private static void crowd() {
+		on(p -> {
+			p.server.setDifficulty(Difficulty.EASY, true);
+			double[][] at = { { -2, 4 }, { 1.5, 6 }, { -1, 8.5 }, { 2.2, 11 }, { 0, 13 }, { -2.4, 15 }, { 1, 17 }, { -0.5, 19 }, { 5.5, 8 }, { -5.5, 12 },
+					{ 0.5, 23.5 } };
+			for (double[] a : at) {
+				var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(p.serverLevel());
+				z.moveTo(base.x + a[0], base.y, base.z + a[1], 180f, 0f);
+				z.setYHeadRot(180f);
+				z.setNoAi(true);
+				z.setPersistenceRequired();
+				z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+				z.setHealth(200);
+				z.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, -1, 0, false, false));
+				p.serverLevel().addFreshEntity(z);
+				CROWD.add(z);
+			}
+		});
+	}
+
+	private static void clearCrowd() {
+		on(p -> {
+			CROWD.forEach(z -> z.discard());
+			CROWD.clear();
+			p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		});
+	}
+
 	private static void still(String name) throws Exception {
 		Thread.sleep(400);
 		Minecraft mc = Minecraft.getInstance();
@@ -249,8 +285,8 @@ public final class KameFilmHarness implements ClientModInitializer {
 		on(p -> SaiyanForms.unlockAll(p, true));
 		SaiyanForm b = SaiyanForm.BASE;
 		Body kame = () -> press(SaiyanKit.BEAM, 64, 40);
-		Vec3 side = new Vec3(-2.5, 1.25, 0.5), sideTo = new Vec3(0, 0.95, 0.4);
-		Vec3 front = new Vec3(0.9, 1.3, 2.5), frontTo = new Vec3(0, 1.0, 0);
+		Vec3 side = new Vec3(-1.75, 1.1, 0.45), sideTo = new Vec3(0, 0.85, 0.35);
+		Vec3 front = new Vec3(0.75, 1.15, 1.85), frontTo = new Vec3(0, 0.85, 0);
 		Vec3 back = new Vec3(-1.9, 1.5, -1.6), backTo = new Vec3(-0.2, 0.95, 0.2);
 		film("kame_side", b, WIDE, null, side, sideTo, 0, kame);
 		film("kame_front", b, WIDE, null, front, frontTo, 0, kame);
@@ -262,6 +298,43 @@ public final class KameFilmHarness implements ClientModInitializer {
 			on(p -> SaiyanFlight.start(p));
 			ticks(16);
 			kame.run();
+		});
+		// v0.18.3 G / Shift+G kit
+		Vec3 gCam = new Vec3(-4.2, 1.9, 1.2), gTo = new Vec3(0, 1.0, 3.5);
+		film("g_tap", b, WIDE, null, gCam, gTo, 0, () -> {
+			g(true);
+			ticks(2);
+			g(false);
+			ticks(45);
+		});
+		film("g_charge25", b, WIDE, null, side, sideTo, 0, () -> {
+			g(true);
+			ticks(55);
+			g(false);
+			ticks(42);
+		});
+		film("g_charge10", SaiyanForm.SSJ, WIDE, null, side, sideTo, 0, () -> {
+			rate(20f); // real time: it fires on its own at 10 s with the key still down
+			g(true);
+			ticks(245);
+			g(false);
+			ticks(6);
+		});
+		film("g_walk", b, WIDE, null, new Vec3(-4.5, 1.8, 2.5), new Vec3(0, 0.9, 3.0), 0, () -> {
+			g(true);
+			ticks(8);
+			forward = true;
+			ticks(60);
+			forward = false;
+			g(false);
+			ticks(40);
+		});
+		film("g_explosion", b, WIDE, null, new Vec3(-10.5, 7.5, 2.5), new Vec3(0, 0.5, 11.5), 0, () -> {
+			crowd();
+			ticks(12);
+			on(p -> SaiyanKit.press(p, SaiyanKit.EXPLOSION, true));
+			ticks(40);
+			clearCrowd();
 		});
 		film("fp_kame", b, WIDE, null, null, null, 2, kame);
 		film("fp_kame_slim", SaiyanForm.SSB, SLIM, null, null, null, 2, kame);

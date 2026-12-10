@@ -78,14 +78,25 @@ public final class SaiyanKitConfig {
 	/** How far a sphere can turn each tick toward what it is after, in degrees. */
 	public static final double BLAST_TURN = 14.0;
 
-	// ---------------------------------------------------------------- Shift+G: Kamehameha
+	// ---------------------------------------------------------------- hold G: Kamehameha (v0.18.3: was Shift+G)
+	/** G held this long (ticks) is the Kamehameha; let go sooner it is the Ki Blast Volley. Those ticks count toward the charge. */
+	public static final int KAME_HOLD_TICKS = 5;
 	public static final float[] BEAM = { 30f, 60f };
 	/** The share of that at no charge. */
 	public static final float BEAM_MIN_SHARE = 0.35f;
-	public static final int BEAM_FULL_CHARGE = 60;
+	/** v0.18.3: 2.5 s to full (was 3 s). */
+	public static final int BEAM_FULL_CHARGE = 50;
 	public static final int BEAM_MIN_CHARGE = 8;
-	/** Held at full charge this long, it fires on its own. */
+	/** Held at full charge this long, it fires on its own (the Final Flash; the Kamehameha uses {@link #BEAM_MAX_TOTAL}). */
 	public static final int BEAM_MAX_HOLD = 60;
+	/** v0.18.3: the Kamehameha may be held this long from the key going down (10 s), then it fires on its own. */
+	public static final int BEAM_MAX_TOTAL = 200;
+	/** ...and from full charge to then its damage climbs smoothly to this many times (90 to 180 at 10 s). No Ki for holding. */
+	public static final float BEAM_OVER_MULT = 3f;
+	/** ...and it grows this much wider by then. */
+	public static final double BEAM_OVER_WIDTH = 0.3;
+	/** Walking speed while charging the Kamehameha on the ground (a share; in the air the Saiyan hovers). */
+	public static final double BEAM_CHARGE_WALK = 0.3;
 	public static final int BEAM_FIRE_TICKS = 30;
 	/** 10 ticks apart, so a player takes all of them too. */
 	public static final int BEAM_PULSES = 3;
@@ -100,6 +111,16 @@ public final class SaiyanKitConfig {
 	public static final int BEAM_BREAKS_A_TICK = 24;
 	public static final int BEAM_COOLDOWN = 360;
 
+	// ---------------------------------------------------------------- Shift+G: Ki Explosion (v0.18.3)
+	/** Everyone in the box takes this at the form's Power %. */
+	public static final float[] EXPLOSION = { 15f, 30f };
+	/** The box in front of the Saiyan along the look's yaw: this wide, this long, this tall (centred on the eyes). */
+	public static final double EXPLOSION_WIDTH = 6.0, EXPLOSION_LENGTH = 20.0, EXPLOSION_HEIGHT = 4.0;
+	public static final double EXPLOSION_KNOCKBACK = 1.2, EXPLOSION_LIFT = 0.3;
+	public static final int EXPLOSION_COOLDOWN = 160;
+	/** The thrust pose holds the Saiyan this long. */
+	public static final int EXPLOSION_BUSY = 10;
+
 	// ---------------------------------------------------------------- X: Instant Transmission
 	public static final int BLINK_COOLDOWN = 160;
 	public static final double BLINK_RANGE = 100.0;
@@ -111,6 +132,10 @@ public final class SaiyanKitConfig {
 	public static final int TRANSMIT_COOLDOWN = 600;
 	/** This far from where the channel began is moving. */
 	public static final double TRANSMIT_STILL = 0.6;
+	/** v0.18.3: less than this in one tick is being jostled by mobs around them, not moving (walking is 0.2+, a jump 0.4). */
+	public static final double TRANSMIT_JOSTLE = 0.1;
+	/** v0.18.3 (user): squadmates this close when Instant Transmission fires go with them (the menu jump and the X tap). */
+	public static final double TRANSMIT_CARRY = 2.0;
 
 	// ---------------------------------------------------------------- Shift+X: Afterimage
 	public static final int AFTERIMAGE_COOLDOWN = 120;

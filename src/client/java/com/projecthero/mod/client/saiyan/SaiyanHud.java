@@ -170,7 +170,8 @@ public final class SaiyanHud {
 			String[] ids = ids(form, slot);
 			if (ids[0] != null || ids[1] != null) {
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0]), ids[1] == null ? null : name(ids[1]),
-						com.projecthero.mod.saiyan.kit.SaiyanKit.BLINK.equals(ids[0]) ? Component.translatable("projecthero.saiyan.ability.transmit") : null));
+						com.projecthero.mod.saiyan.kit.SaiyanKit.BLINK.equals(ids[0]) ? Component.translatable("projecthero.saiyan.ability.transmit")
+								: com.projecthero.mod.saiyan.kit.SaiyanKit.KI_BLAST.equals(ids[0]) ? Component.translatable("projecthero.saiyan.ability.beam") : null));
 			}
 		}
 		String h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage().getString();
@@ -198,6 +199,9 @@ public final class SaiyanHud {
 			AbilitySlot slot = SLOTS[i];
 			String[] ids = ids(form, slot);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
+			if (!shift && com.projecthero.mod.saiyan.kit.SaiyanKit.KI_BLAST.equals(shown)) {
+				other = com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM; // v0.18.3: G's small bar is the held Kamehameha's cooldown
+			}
 			int cd = shown == null ? 0 : SaiyanAbilityManager.cooldownRemaining(p, shown);
 			boolean usable = shown != null && (!s.charging || slot == AbilitySlot.SLOT_5);
 			VanillaHud.slot(g, x0, y0, i, keyLabel(slot), usable, shift, left(p, shown), cd <= 0 ? 0 : (cd + 19) / 20, left(p, other),

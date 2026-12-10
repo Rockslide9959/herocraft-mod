@@ -118,6 +118,8 @@ public final class SaiyanKitClient {
 	private static final List<Timed> DOMES = new ArrayList<>();
 	private static final List<Timed> CRATERS = new ArrayList<>();
 	private static final List<Timed> FLASHES = new ArrayList<>();
+	/** v0.18.3 Ki Explosions: pos = the eyes, dir = flat forward, size = length, extra = width x 10. */
+	private static final List<Timed> EXPLOSIONS = new ArrayList<>();
 	private static final List<Timed> BOOSTS = new ArrayList<>();
 	private static final List<Timed> SHOCKS = new ArrayList<>();
 	private static final List<Span> SPANS = new ArrayList<>();
@@ -144,6 +146,7 @@ public final class SaiyanKitClient {
 		DOMES.clear();
 		CRATERS.clear();
 		FLASHES.clear();
+		EXPLOSIONS.clear();
 		BOOSTS.clear();
 		SHOCKS.clear();
 		SPANS.clear();
@@ -222,6 +225,11 @@ public final class SaiyanKitClient {
 				if (p.extra() == 2) {
 					heave(p.a(), p.f(), now);
 				}
+			}
+			case SaiyanKitFxPayload.KI_EXPLOSION -> {
+				Timed x = new Timed(p.a(), p.b(), p.f(), p.rgb(), now, p.extra());
+				EXPLOSIONS.add(x);
+				explosionBurst(x);
 			}
 			case SaiyanKitFxPayload.FLASH -> {
 				FLASHES.add(new Timed(p.a(), Vec3.ZERO, p.f(), p.rgb(), now, 0));
@@ -314,6 +322,56 @@ public final class SaiyanKitClient {
 		}
 	}
 
+	/** v0.18.3: the Ki Explosion's burst: Ki dust and blasts all through its box. */
+	private static void explosionBurst(Timed x) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
+			return;
+		}
+		Vec3 side = new Vec3(-x.dir().z, 0, x.dir().x);
+		double half = x.extra() / 20.0;
+		DustParticleOptions dust = dust(x.rgb(), 1.6f);
+		for (int i = 0; i < 160; i++) {
+			Vec3 at = x.pos().add(x.dir().scale(0.8 + Math.random() * (x.size() - 0.8))).add(side.scale((Math.random() * 2 - 1) * half))
+					.add(0, (Math.random() * 2 - 1) * 1.8, 0);
+			level.addParticle(i % 4 == 0 ? ParticleTypes.ELECTRIC_SPARK : dust, at.x, at.y, at.z, x.dir().x * 0.15, 0.02, x.dir().z * 0.15);
+		}
+		for (int i = 0; i < 9; i++) {
+			Vec3 at = x.pos().add(x.dir().scale(2.0 + i * (x.size() - 2.0) / 8.0)).add(side.scale((Math.random() * 2 - 1) * half * 0.6)).add(0, -0.5, 0);
+			level.addParticle(i % 3 == 0 ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION, at.x, at.y, at.z, 0, 0, 0);
+		}
+	}
+
+	/** v0.18.3: the whole box flashes the form's colour, brightest near the Saiyan, then fades. */
+	private static void drawExplosion(PoseStack pose, Vec3 cam, Timed x, float t) {
+		float age = t - x.start();
+		float a = age < 2f ? age / 2f : Mth.clamp(1f - (age - 2f) / 12f, 0f, 1f);
+		if (a <= 0f) {
+			return;
+		}
+		Vec3 side = new Vec3(-x.dir().z, 0, x.dir().x);
+		float half = x.extra() / 20f;
+		float reach = Mth.clamp(age / 3f, 0f, 1f); // it rolls out along the box in 3 ticks
+		int n = 10;
+		for (int i = 0; i <= n; i++) {
+			float k = i / (float) n;
+			if (k > reach) {
+				break;
+			}
+			Vec3 c = x.pos().add(x.dir().scale(1.2 + k * (x.size() - 1.2)));
+			float fade = a * (1f - 0.45f * k);
+			SaiyanKitDraw.glare(pose, cam, c, half * 1.15f, x.rgb(), 0.55f * fade);
+			SaiyanKitDraw.glare(pose, cam, c, half * 0.45f, 0xFFFFFF, 0.5f * fade);
+		}
+		SaiyanKitDraw.glare(pose, cam, x.pos().add(x.dir().scale(1.0)), 1.6f + 1.4f * reach, 0xFFFFFF, 0.8f * a);
+		for (int k = 0; k < 14; k++) {
+			float h1 = SaiyanKitPose.hash(k * 7 + 3), h2 = SaiyanKitPose.hash(k * 11 + 5);
+			Vec3 from = x.pos().add(x.dir().scale(1.0)).add(side.scale((h1 * 2 - 1) * half * 0.3));
+			Vec3 to = x.pos().add(x.dir().scale(x.size() * reach * (0.6 + 0.4 * h2))).add(side.scale((h2 * 2 - 1) * half)).add(0, (h1 - 0.5) * 2.5, 0);
+			SaiyanKitDraw.streak(pose, cam, to, from, 0.35f, x.rgb(), 0.5f, 0.6f * a);
+		}
+	}
+
 	/** A ring of dust and Ki rushing out along the ground. */
 	private static void groundBlast(Vec3 at, int rgb, float radius, int count) {
 		ClientLevel level = Minecraft.getInstance().level;
@@ -368,6 +426,7 @@ public final class SaiyanKitClient {
 		DOMES.removeIf(t -> now - t.start() > 18);
 		CRATERS.removeIf(t -> now - t.start() > 20);
 		FLASHES.removeIf(t -> now - t.start() > 14);
+		EXPLOSIONS.removeIf(t -> now - t.start() > 16);
 		BOOSTS.removeIf(t -> now - t.start() > 12);
 		SHOCKS.removeIf(t -> now - t.start() > 16);
 		SPANS.removeIf(x -> now - x.start() > (x.kind() == SaiyanKitFxPayload.LIGHTNING ? 7 : x.kind() == SaiyanKitFxPayload.CLAW ? 10 : x.extra() + 10));
@@ -460,6 +519,15 @@ public final class SaiyanKitClient {
 		return new float[] { a[0], p.level().getGameTime() - a[1] + partial };
 	}
 
+	/** v0.18.3: ticks from full charge to the 10 s auto-fire. */
+	private static final float OVER_TICKS = com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_MAX_TOTAL - com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_FULL_CHARGE;
+
+	/** v0.18.3: how far a charging Kamehameha is held past full, 0..1 (1 = the 10 s auto-fire). */
+	static float beamOver(Player p, float partial) {
+		BeamState s = BEAMS.get(p.getId());
+		return s == null || s.fired() >= 0 ? 0f : Mth.clamp((p.level().getGameTime() - s.start() + partial - s.maxCharge()) / OVER_TICKS, 0f, 1f);
+	}
+
 	static boolean beamFiring(Player p) {
 		BeamState s = BEAMS.get(p.getId());
 		return s != null && s.fired() >= 0;
@@ -495,6 +563,36 @@ public final class SaiyanKitClient {
 
 	/** v0.18.3: how much a charging Kamehameha flares this player's aura (as a charge level, 0.15 rising to 0.75; 0 when not
 	 * charging one, or in Base, where there is no aura to flare). */
+	public static float kameShake(Player p, float partial) {
+		float t = p.tickCount + partial;
+		if (beamCharging(p)) {
+			float k = Mth.clamp((beamCharge(p, partial) - 0.6f) / 0.4f, 0f, 1f);
+			return k * k * 0.7f * (Mth.sin(t * 7.3f) + 0.5f * Mth.sin(t * 13.1f));
+		}
+		if (beamFiring(p)) {
+			float fa = beamFireAge(p, partial);
+			float k = Mth.clamp((beamFireTicks(p) - fa) / 5f, 0f, 1f) * Mth.clamp(fa / 2f, 0f, 1f);
+			return 0.35f * k * Mth.sin(t * 9.7f);
+		}
+		return 0f;
+	}
+
+	/**
+	 * v0.18.3: light rays streaming out of a charging Kamehameha's ball (user's reference art), turning slowly, longer and brighter as
+	 * it fills. {@code reach} is the longest ray's length, {@code w} its width at full charge.
+	 */
+	static void kameRays(PoseStack pose, Vec3 cam, Vec3 at, float rad, float reach, float w, int rgb, float c, float t) {
+		for (int k = 0; k < 9; k++) {
+			float spin = k * Mth.TWO_PI / 9f + t * 0.015f + SaiyanKitPose.hash(k * 3 + 1) * 0.5f;
+			float tilt = (SaiyanKitPose.hash(k * 7 + 2) - 0.5f) * 2.2f;
+			Vec3 dir = new Vec3(Mth.cos(spin) * Mth.cos(tilt), Mth.sin(tilt), Mth.sin(spin) * Mth.cos(tilt));
+			float pulse = 0.65f + 0.35f * Mth.sin(t * (0.6f + 0.5f * SaiyanKitPose.hash(k * 5 + 4)) + k * 1.7f);
+			float len = reach * (0.45f + 0.55f * SaiyanKitPose.hash(k * 11 + 6)) * (0.35f + 0.65f * c) * pulse;
+			SaiyanKitDraw.streak(pose, cam, at.add(dir.scale(rad * 0.8f + len)), at.add(dir.scale(rad * 0.8f)), w * (0.4f + 0.6f * c), rgb, 0.75f,
+					(0.25f + 0.5f * c) * pulse);
+		}
+	}
+
 	public static float kameFlare(Player p) {
 		return beamCharging(p) && (SaiyanFx.look(p) != com.projecthero.mod.saiyan.SaiyanLook.BASE || SaiyanFx.kaioken(p)) ? 0.15f + 0.6f * beamCharge(p, 1f) : 0f;
 	}
@@ -635,6 +733,9 @@ public final class SaiyanKitClient {
 				SaiyanKitDraw.glow(pose, cam, at.add(0, 0.4, 0), 1.2f + c.size() * 0.3f * (age / 6f), col, 0.9f * (1f - age / 6f));
 			}
 		}
+		for (Timed x : EXPLOSIONS) {
+			drawExplosion(pose, cam, x, t);
+		}
 		for (Timed f : FLASHES) {
 			float age = t - f.start();
 			float rad = age < 3f ? f.size() * 0.45f * (age / 3f) : f.size() * 0.45f;
@@ -715,14 +816,18 @@ public final class SaiyanKitClient {
 			if (ownFp) {
 				return; // v0.18.3: your own ball is drawn between your first-person hands (SaiyanKitHandFx)
 			}
-			// v0.18.3: a smaller, brighter ball that fits between the cupped palms, in a soft glow that spills over the hands, crackling
+				// v0.18.3: a bright ball cupped between the palms, growing with the charge, in a soft glow that spills over the hands,
+			// crackling, light rays streaming out of it
 			float charge = Mth.clamp((t - s.start()) / s.maxCharge(), 0f, 1f);
 			float born = Mth.clamp((t - s.start() - 2f) / 5f, 0f, 1f);
 			float flick = 0.88f + 0.12f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
-			float rad = (0.05f + 0.15f * s.width() * charge) * flick * born;
+			float over = Mth.clamp((t - s.start() - s.maxCharge()) / OVER_TICKS, 0f, 1f); // v0.18.3: held past full it keeps swelling
+			float rad = (0.07f + 0.17f * Math.min(1.4f, s.width()) * charge) * (1f + 0.5f * over) * flick * born;
 			Vec3 at = chargeOrb(p, partial);
-			SaiyanKitDraw.glow(pose, cam, at, rad * 3.6f + 0.15f * born, rgb, (0.3f + 0.5f * charge) * born);
+			SaiyanKitDraw.glow(pose, cam, at, rad * 3.4f + 0.2f * born, rgb, (0.35f + 0.5f * charge) * born);
+			SaiyanKitDraw.glow(pose, cam, at, rad * 1.7f, 0xFFFFFF, 0.35f * charge * born);
 			SaiyanKitDraw.orb(pose, cam, at, rad, rgb, born);
+			kameRays(pose, cam, at, rad, 1.1f + 1.6f * charge, 0.07f, rgb, charge * born, t);
 			for (int k = 0; k < 3; k++) {
 				// sparks jumping off it, each a short life
 				float life = (t * 0.25f + SaiyanKitPose.hash(k * 11 + 3)) % 1f;

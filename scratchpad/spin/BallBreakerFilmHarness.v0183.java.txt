@@ -1,0 +1,239 @@
+// v0.18.3 Ball Breaker rework film harness (self-driving, self-closing; watchdog 4 min). sh scratchpad/spin/ball_breaker_film_v0183.sh on
+// copies it (and the v0.18.2 camera mixin) into src and sets run/ up; "off" takes both out again. Never commit it inside src.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Function;
+
+import com.projecthero.mod.client.spin.model.BallBreakerModel;
+import com.projecthero.mod.spin.Spin;
+import com.projecthero.mod.spin.SpinAbilityManager;
+import com.projecthero.mod.spin.SpinMoves;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class BallBreakerFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camAt, camTo;
+	private static volatile Vec3 statue;
+	private static File out;
+	private static volatile String filming;
+	private static volatile int frame;
+	private static Vec3 base;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("bbfilm.flag"))) {
+			return;
+		}
+		out = new File("bbfilm_out");
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			if (filming != null && mc.player != null) {
+				File dir = new File(out, "film_" + filming);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		thread(() -> {
+			Thread.sleep(240_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread(() -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(1500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log("" + e);
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		var s = Minecraft.getInstance().getSingleplayerServer();
+		return s.submit(() -> f.apply(s.getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		})).join();
+	}
+
+	private static void tag(LivingEntity t) {
+		t.setCustomName(net.minecraft.network.chat.Component.literal("HP " + Math.round(t.getHealth()) + " / " + Math.round(t.getMaxHealth())));
+		t.setCustomNameVisible(true);
+	}
+
+	/**
+	 * One Ball Breaker at a husk {@code dist} blocks ahead. {@code aimOff}: blocks to the side to aim (0 = a hit). Wound up for 10 ticks,
+	 * then thrown; filmed one frame a tick at {@code rate} ticks a second for {@code ticks} game ticks. A null camera is the caster's eyes.
+	 */
+	private static void film(String name, double dist, double aimOff, float rate, int ticks, Vec3 from, Vec3 to) throws Exception {
+		Minecraft mc = Minecraft.getInstance();
+		LivingEntity t = server(p -> {
+			p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard());
+			p.connection.teleport(base.x, base.y, base.z, 0, 0);
+			Mob m = EntityType.HUSK.create(p.serverLevel());
+			m.moveTo(base.x, base.y, base.z + dist, 180, 0);
+			m.setYHeadRot(180);
+			m.setNoAi(true);
+			m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(900);
+			m.setHealth(900);
+			m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+			tag(m);
+			p.serverLevel().addFreshEntity(m);
+			Spin.clearCooldowns(p);
+			Spin.setSpin(p, 100f);
+			return m;
+		});
+		camAt = from == null ? null : base.add(from);
+		camTo = to == null ? null : base.add(to);
+		mc.submit(() -> mc.options.setCameraType(from == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK)).join();
+		Thread.sleep(1500);
+		server(p -> {
+			p.lookAt(EntityAnchorArgument.Anchor.EYES, t.position().add(aimOff, t.getBbHeight() * 0.55, 0));
+			p.server.tickRateManager().setTickRate(rate);
+			log(name + " start " + SpinMoves.startCharge(p, SpinAbilityManager.BALL_BREAKER));
+			return 0;
+		});
+		frame = 0;
+		filming = name;
+		long begun = server(p -> p.serverLevel().getGameTime());
+		boolean thrown = false;
+		int[] shotAt = { 4, 8, 14, 18, 22, 25, 27, 30, 34 };
+		int si = 0;
+		while (true) {
+			long now = server(p -> p.serverLevel().getGameTime());
+			if (!thrown && now >= begun + 10) {
+				thrown = true;
+				server(p -> {
+					log(name + " release " + SpinMoves.releaseCharge(p, SpinAbilityManager.BALL_BREAKER) + " '" + SpinMoves.lastRefusal + "' hp " + t.getHealth()
+							+ " spin " + Spin.spin(p));
+					return 0;
+				});
+			}
+			server(p -> {
+				tag(t);
+				return 0;
+			});
+			if (thrown && si < shotAt.length && now >= begun + 10 + shotAt[si]) {
+				shot(name + "_t" + String.format("%02d", shotAt[si]));
+				si++;
+			}
+			if (now >= begun + 10 + ticks) {
+				break;
+			}
+			Thread.sleep(15);
+		}
+		filming = null;
+		log(name + " hp after " + t.getHealth() + " hit " + (SpinMoves.lastBreakerHit == t) + " spin " + server(p -> Spin.spin(p))
+				+ " cd " + server(p -> SpinAbilityManager.cooldownRemaining(p, SpinAbilityManager.BALL_BREAKER)));
+		server(p -> {
+			p.server.tickRateManager().setTickRate(20f);
+			return 0;
+		});
+		Thread.sleep(800);
+	}
+
+	private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(2000);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel("bbfilm_" + System.currentTimeMillis(),
+				new LevelSettings("bbfilm", GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+				new WorldOptions(1L, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen));
+		while (mc.player == null || mc.level == null) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(4000);
+		mc.submit(() -> {
+			mc.options.fov().set(80);
+			mc.options.guiScale().set(2);
+			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			mc.resizeDisplay();
+		}).join();
+		base = server(p -> {
+			for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				p.serverLevel().getGameRules().getRule(r).set(false, p.server);
+			}
+			p.serverLevel().setDayTime(6000);
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.setGameMode(GameType.SURVIVAL); // survival: the bar and the cooldown are really spent (creative skips the full-bar rule)
+			p.getInventory().clearContent();
+			p.getInventory().selected = 0;
+			Spin.grant(p);
+			log("spin " + Spin.hasPower(p));
+			return p.position();
+		});
+		Thread.sleep(1000);
+		// 1. a hit, from his own eyes (HUD on: the bar, the cooldown, the action bar's "BALL BREAKER! 500 damage")
+		film("hit_first_person", 7, 0, 5f, 44, null, null);
+		// 2. the same hit filmed from close beside the target, so the tiny figure reads
+		mc.submit(() -> mc.options.hideGui = true).join();
+		film("hit_close", 7, 0, 5f, 44, new Vec3(-2.3, 2.1, 4.6), new Vec3(0, 1.3, 6.5));
+		// 3. a wide shot of the explosion
+		film("hit_wide", 7, 0, 5f, 44, new Vec3(-7, 4, 1), new Vec3(0, 1.2, 6));
+		// 4. a miss: aimed 3 blocks wide, the ball flies on and comes back; the bar and cooldown are spent anyway
+		mc.submit(() -> mc.options.hideGui = false).join();
+		film("miss_first_person", 9, 3, 10f, 56, null, null);
+	}
+}

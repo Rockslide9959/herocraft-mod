@@ -56,9 +56,9 @@ import net.minecraft.world.phys.Vec3;
 public final class SaiyanKit {
 	public static final String COMBO = "combo", RUSH = "rush", METEOR = "meteor", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
 			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
-			DISC = "disc", TRANSMIT = "transmit";
+			DISC = "disc", TRANSMIT = "transmit", EXPLOSION = "ki_explosion";
 	/** Every keyed move, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
+	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
 			SaiyanKitSignature.KAIOKEN_ATTACK, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSignature.LIGHTNING, SaiyanKitSignature.DRAGON_FIST,
 			SaiyanKitSignature.TEN_X, SaiyanKitSignature.GOD_PULSE, SaiyanKitSignature.FINAL_FLASH, SaiyanKitSignature.BLUE_RUSH,
 			SaiyanKitSignature.COUNTER, SaiyanKitSignature.COUNTER_MASTERED };
@@ -68,7 +68,7 @@ public final class SaiyanKit {
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
 			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28, ANIM_SWAY_R = 29,
-			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32;
+			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32, ANIM_EXPLOSION = 33;
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -83,6 +83,10 @@ public final class SaiyanKit {
 		/** Kamehameha: when it fired. Rush: when the hits began. -1 before. */
 		long fired = -1;
 		float charge;
+		/** v0.18.3 Kamehameha: how far past full charge it was held, 0..1 (1 = 10 s). */
+		float over;
+		/** v0.18.3 Kamehameha: ticks G was already held when the Run began. */
+		int heldBefore;
 		float kiPaid;
 		LivingEntity target;
 		Vec3 origin = Vec3.ZERO;
@@ -225,6 +229,7 @@ public final class SaiyanKit {
 			case BREAKER -> SaiyanKitMelee.breaker(p);
 			case KI_BLAST -> SaiyanKitKi.volley(p);
 			case BEAM -> SaiyanKitKi.beamStart(p);
+			case EXPLOSION -> SaiyanKitKi.explosion(p);
 			case KIAI -> SaiyanKitKi.kiai(p);
 			case FLARE -> SaiyanKitKi.flare(p);
 			case DISC -> SaiyanKitKi.disc(p);
@@ -258,6 +263,7 @@ public final class SaiyanKit {
 			case METEOR -> SaiyanKitConfig.METEOR_COOLDOWN;
 			case KI_BLAST -> SaiyanKitConfig.BLAST_COOLDOWN;
 			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
+			case EXPLOSION -> SaiyanKitConfig.EXPLOSION_COOLDOWN;
 			case BLINK -> SaiyanKitConfig.BLINK_COOLDOWN;
 			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_COOLDOWN;
 			case KIAI -> SaiyanKitConfig.KIAI_COOLDOWN;
@@ -288,6 +294,22 @@ public final class SaiyanKit {
 	public static String running(Player p) {
 		Run r = RUNS.get(p.getUUID());
 		return r == null ? null : r.id;
+	}
+
+	/** Kamehameha: how far past full charge it is held, 0..1. */
+	public static float overcharge(Player p) {
+		Run r = RUNS.get(p.getUUID());
+		return r == null ? 0f : r.over;
+	}
+
+	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} past full (1 to 3). */
+	public static float beamOverMult(float over) {
+		return SaiyanKitKi.overMult(over);
+	}
+
+	/** v0.18.3: whether body {@code b} is in a Ki Explosion's box (feet {@code from}, flat {@code fwd}, eyes at {@code eyeY}). */
+	public static boolean inExplosionBox(Vec3 from, Vec3 fwd, double eyeY, AABB b) {
+		return SaiyanKitKi.inBox(from, fwd, eyeY, b);
 	}
 
 	/** Kamehameha: the charge 0..1. */
@@ -332,6 +354,7 @@ public final class SaiyanKit {
 			case BREAKER -> SaiyanKitMelee.tickBreaker(p, r, age);
 			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
 			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
+			case EXPLOSION -> SaiyanKitKi.tickExplosion(p, r, age);
 			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
 			case DISC -> SaiyanKitKi.tickDisc(p, r, age);
 			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
@@ -366,6 +389,29 @@ public final class SaiyanKit {
 
 	static void end(ServerPlayer p, Run r) {
 		RUNS.remove(p.getUUID(), r);
+		SaiyanKitKi.walkFree(p); // v0.18.3: the Kamehameha's charging walk
+	}
+
+	/**
+	 * v0.18.3: G held past {@link SaiyanKitConfig#KAME_HOLD_TICKS}: the Kamehameha, those ticks already counted toward its charge. False
+	 * (with the cooldown message) when it can't start.
+	 */
+	public static boolean holdBeam(ServerPlayer p) {
+		if (!p.isAlive() || p.isSpectator() || busy(p)) {
+			return false;
+		}
+		int cd = cooldownRemaining(p, BEAM);
+		if (cd > 0) {
+			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + BEAM),
+					String.format(Locale.ROOT, "%.1f", cd / 20.0f));
+			return false;
+		}
+		Run cur = RUNS.get(p.getUUID());
+		if (cur != null) {
+			end(p, cur);
+		}
+		SaiyanKitKi.beamStart(p, BEAM, SaiyanKitConfig.KAME_HOLD_TICKS);
+		return true;
 	}
 
 	static void fallSafe(ServerPlayer p) {
@@ -382,6 +428,7 @@ public final class SaiyanKit {
 	public static void transmit(ServerPlayer p, ServerLevel to, Vec3 spot, float yaw, float pitch) {
 		Vec3 from = p.position();
 		int rgb = hitColor(Saiyan.form(p));
+		List<ServerPlayer> along = passengers(p); // v0.18.3: who is within 2 blocks the moment it fires
 		ghost(p, from, from, rgb);
 		sound(p, SaiyanKitSounds.VANISH, 0.6f, 1.0f);
 		p.stopRiding();
@@ -390,9 +437,83 @@ public final class SaiyanKit {
 		soundAt(to, spot, SaiyanKitSounds.APPEAR, 0.6f, 1.0f);
 		fxAt(to, spot, SaiyanKitFxPayload.SHOT_END, p.getId(), spot.add(0, 1.0, 0), Vec3.ZERO, 0.8f, rgb, -1);
 		fallSafe(p, SaiyanKitConfig.FALL_SAFE_LONG);
-		if (!p.isInWater() && !floor(to, spot)) {
+		boolean air = !p.isInWater() && !floor(to, spot);
+		if (air) {
 			com.projecthero.mod.saiyan.SaiyanFlight.start(p);
 		}
+		if (p.level() == to) { // a /herolock refusal kept the Saiyan here: nobody goes
+			bring(p, along, to, spot, yaw, rgb, air);
+		}
+	}
+
+	/**
+	 * v0.18.3 (user: "make squad mates within 2 blocks teleport with him"): squadmates within {@link SaiyanKitConfig#TRANSMIT_CARRY} of the
+	 * Saiyan when Instant Transmission fires, alive, not spectating, not riding or ridden.
+	 */
+	public static List<ServerPlayer> passengers(ServerPlayer p) {
+		List<ServerPlayer> out = new ArrayList<>();
+		double r = SaiyanKitConfig.TRANSMIT_CARRY;
+		for (Player o : p.serverLevel().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(r), o -> o != p)) {
+			if (o instanceof ServerPlayer s && s.isAlive() && !s.isSpectator() && !s.isPassenger() && !s.isVehicle()
+					&& s.position().distanceTo(p.position()) <= r && com.projecthero.mod.squad.Squads.areAllies(p, s)) {
+				out.add(s);
+			}
+		}
+		return out;
+	}
+
+	/** Each passenger lands beside the Saiyan: a free spot of its own, nobody inside a wall or each other. */
+	private static void bring(ServerPlayer p, List<ServerPlayer> along, ServerLevel to, Vec3 spot, float yaw, int rgb, boolean air) {
+		List<AABB> taken = new ArrayList<>();
+		taken.add(p.getBoundingBox());
+		for (ServerPlayer s : along) {
+			Vec3 at = besideSpot(s, to, spot, taken, air);
+			if (at == null) {
+				s.displayClientMessage(Component.translatable("message.projecthero.saiyan.transmit.left_behind").withStyle(ChatFormatting.RED), true);
+				continue;
+			}
+			Vec3 was = s.position();
+			ServerLevel wasLevel = s.serverLevel();
+			soundAt(wasLevel, was, SaiyanKitSounds.VANISH, 0.6f, 1.0f);
+			fxAt(wasLevel, was, SaiyanKitFxPayload.SHOT_END, s.getId(), was.add(0, 1.0, 0), Vec3.ZERO, 0.8f, rgb, -1);
+			s.teleportTo(to, at.x, at.y, at.z, yaw, 0f);
+			if (s.level() != to) {
+				continue; // their own /herolock refusal: they stay
+			}
+			s.setYHeadRot(yaw);
+			s.resetFallDistance();
+			s.setDeltaMovement(Vec3.ZERO);
+			s.hurtMarked = true;
+			taken.add(s.getBoundingBox());
+			fxAt(to, at, SaiyanKitFxPayload.SHOT_END, s.getId(), at.add(0, 1.0, 0), Vec3.ZERO, 0.8f, rgb, -1);
+			if (air && !s.getAbilities().flying) {
+				// the Saiyan hovers on arrival; they can't, so they float down
+				s.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.SLOW_FALLING, SaiyanKitConfig.FALL_SAFE_LONG, 0, false, false, true));
+			}
+		}
+	}
+
+	@org.jetbrains.annotations.Nullable
+	private static Vec3 besideSpot(ServerPlayer s, ServerLevel to, Vec3 spot, List<AABB> taken, boolean air) {
+		for (double r : new double[] { 1.2, 2.0, 2.8 }) {
+			for (int up : new int[] { 0, 1, -1 }) {
+				for (int k = 0; k < 8; k++) {
+					Vec3 at = spot.add(Math.cos(k * Math.PI / 4) * r, up, Math.sin(k * Math.PI / 4) * r);
+					to.getChunk(BlockPos.containing(at));
+					AABB box = s.getDimensions(s.getPose()).makeBoundingBox(at);
+					if (!to.noCollision(s, box) || !to.getWorldBorder().isWithinBounds(box) || (!air && !floor(to, at))
+							|| taken.stream().anyMatch(box::intersects)) {
+						continue;
+					}
+					BlockPos feet = BlockPos.containing(at);
+					if (to.getBlockState(feet).getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || to.getBlockState(feet.below()).is(net.minecraft.tags.BlockTags.FIRE)) {
+						continue;
+					}
+					return at;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** Something to land on within 3 blocks. */

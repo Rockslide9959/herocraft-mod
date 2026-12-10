@@ -297,7 +297,7 @@ public final class TimeStop {
 
 	/** v0.17.4: refuse ability keys, attacks, item use and block use / breaking (frozen, or a speedster moving through the stop). */
 	public static boolean actionsLocked(Entity e) {
-		return !ACTIVE.isEmpty() && (frozen(e) || limited(e));
+		return TuskFinale.locked(e) || !ACTIVE.isEmpty() && (frozen(e) || limited(e)); // (v0.18.3: and caught in, or casting, Tusk's Infinite Rotation)
 	}
 
 	/** v0.17.4: a free Star Platinum user inside the running stop (not the caster): fights as if time ran. */
