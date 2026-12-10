@@ -49,6 +49,8 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 	private static volatile int ticks;
 	private static volatile boolean recording;
 	private static int frame;
+	/** Client: a camera entity aimed at the local player every tick (yaw/pitch recomputed here, not trusted from sync). */
+	private static volatile net.minecraft.world.entity.Entity aimCam;
 
 	@Override
 	public void onInitializeClient() {
@@ -67,6 +69,9 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			mc.options.pauseOnLostFocus = false;
 			ticks++;
+			if (aimCam != null && mc.player != null) {
+				aim(aimCam, mc.player.position().add(0, 0.25, 0));
+			}
 			if (recording && ticks % 2 == 0 && mc.level != null) {
 				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
 				});
@@ -97,6 +102,23 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 		}, "bpequip-film");
 		t.setDaemon(true);
 		t.start();
+	}
+
+	private static void aim(net.minecraft.world.entity.Entity cam, net.minecraft.world.phys.Vec3 at) {
+		net.minecraft.world.phys.Vec3 eye = cam.getEyePosition();
+		double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		cam.setYRot(yaw);
+		cam.yRotO = yaw;
+		cam.setXRot(pitch);
+		cam.xRotO = pitch;
+		cam.setYHeadRot(yaw);
+		if (cam instanceof net.minecraft.world.entity.LivingEntity le) {
+			le.yHeadRotO = yaw;
+			le.yBodyRot = yaw;
+			le.yBodyRotO = yaw;
+		}
 	}
 
 	private static void log(String s) {
@@ -138,6 +160,8 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 	}
 
 	private static void shot(String name) {
+		client(() -> MC.getToasts().clear());
+		ticks(2);
 		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
 		}));
 		ticks(3);
@@ -219,9 +243,14 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 			inv.setItem(9, new ItemStack(Items.CYAN_BED));
 			inv.setItem(10, new ItemStack(Items.COBBLESTONE, 40));
 			log("spawn before " + p.getRespawnPosition());
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20 * 600, 0, false, false));
+			p.getAdvancements(); // (toasts are cleared before every shot)
 		});
 		ticks(40);
-		client(() -> MC.gui.getChat().clearMessages(false));
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.getToasts().clear();
+		});
 
 		// 1: right-click the held backpack -> its screen, with Equip on back
 		recording = true;
@@ -282,7 +311,11 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 		client(() -> MC.setScreen(null));
 
 		// 5: night: B, Lay out bedroll
-		server(p -> p.serverLevel().setDayTime(18000));
+		server(p -> {
+			p.serverLevel().setDayTime(18000);
+			// hold the night skip until the shots are taken
+			p.serverLevel().getGameRules().getRule(GameRules.RULE_PLAYERS_SLEEPING_PERCENTAGE).set(101, p.server);
+		});
 		ticks(20);
 		client(() -> KeyMapping.click(ModKeyBindings.OPEN_BACKPACK.getDefaultKey()));
 		until("B screen at night", 100, () -> backpackScreen(true));
@@ -292,15 +325,28 @@ public final class BackpackEquipFilmHarness implements ClientModInitializer {
 		button("container.projecthero.backpack.bedroll", true);
 		until("asleep", 100, () -> MC.player.isSleeping());
 		server(p -> log("asleep=" + p.isSleeping() + " bedroll=" + p.getAttached(BackpackMod.BEDROLL) + " spawn=" + p.getRespawnPosition()));
+		// vanilla's third-person sleep camera (low, 4 blocks out), zoomed in with a narrow field of view
+		final int[] fov = new int[1];
 		client(() -> {
+			fov[0] = MC.options.fov().get();
+			MC.options.fov().set(30);
 			MC.options.hideGui = true;
 			MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
 		});
-		ticks(30);
-		shot("06_sleeping_on_bedroll_front");
+		ticks(25);
+		shot("06_sleeping_on_bedroll");
 		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 		ticks(20);
-		shot("07_sleeping_on_bedroll_back");
+		shot("07_sleeping_on_bedroll_other_side");
+		client(() -> {
+			MC.options.fov().set(fov[0]);
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(true, p.server);
+			g.getRule(GameRules.RULE_PLAYERS_SLEEPING_PERCENTAGE).set(100, p.server);
+		});
 		until("woke", 400, () -> !MC.player.isSleeping());
 		ticks(20);
 		client(() -> MC.options.hideGui = false);
