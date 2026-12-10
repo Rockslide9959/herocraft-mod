@@ -143,19 +143,23 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void spiritbombDamageByPowerChargeAndLife(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, new Vec3(0.5, 2.0, 0.5));
-		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 1f, 1f) == 100f, "100 in Base");
-		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 0.5f, 1f) == 50f && SaiyanSpiritBomb.damageFor(p, 1f, 0f) == 50f, "half a charge, or no life: half");
+		// v0.18.3 (user): 500 in Base to 1000 at 100% Power (was 100-200)
+		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 1f, 1f) == 500f, "500 in Base: " + SaiyanSpiritBomb.damageFor(p, 1f, 1f));
+		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 0.5f, 1f) == 250f && SaiyanSpiritBomb.damageFor(p, 1f, 0f) == 250f, "half a charge, or no life: half");
+		com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSB);
+		float blue = 500f + 500f * com.projecthero.mod.saiyan.SaiyanForm.SSB.power;
+		helper.assertTrue(Math.abs(SaiyanSpiritBomb.damageFor(p, 1f, 1f) - blue) < 0.01f, "Blue on the same line: " + SaiyanSpiritBomb.damageFor(p, 1f, 1f));
 		com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.MASTERED_UI);
-		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 1f, 1f) == 200f, "200 at full Power");
+		helper.assertTrue(SaiyanSpiritBomb.damageFor(p, 1f, 1f) == 1000f, "1000 at full Power");
 		Zombie mid = target(helper, new Vec3(3.5, 3.0, 2.5));
 		Zombie off = target(helper, new Vec3(5.5, 3.0, 6.5));
 		boolean was = griefing(helper);
 		griefing(helper, false);
-		SaiyanSpiritBomb.detonateForTest(p, middle(mid), 1.5f, 200f);
+		SaiyanSpiritBomb.detonateForTest(p, middle(mid), 1.5f, 1000f);
 		Vec3 c = middle(off).add(1.0, 0.0, 0.0);
 		SaiyanSpiritBomb.detonateForTest(p, c, 2.0f, 80f);
 		griefing(helper, was);
-		helper.assertTrue(Math.abs(1024f - mid.getHealth() - 200f) < 1.0f, "the centre takes it all: " + (1024f - mid.getHealth()));
+		helper.assertTrue(Math.abs(1024f - mid.getHealth() - 1000f) < 1.0f, "the centre takes all 1000, no cap: " + (1024f - mid.getHealth()));
 		double d = Math.max(0.0, middle(off).distanceTo(c) - off.getBbWidth() * 0.5);
 		float want = 80f * SaiyanSpiritBomb.falloff(d / 2.0);
 		helper.assertTrue(Math.abs(1024f - off.getHealth() - want) < 1.0f, "less off-centre: " + (1024f - off.getHealth()) + ", not " + want);

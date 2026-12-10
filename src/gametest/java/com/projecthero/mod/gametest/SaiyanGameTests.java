@@ -100,8 +100,13 @@ public class SaiyanGameTests implements FabricGameTest {
 		p.causeFallDamage(20f, 1f, p.damageSources().fall());
 		near(helper, p.getHealth(), before, EPS, "no harm from a 20-block fall");
 		p.invulnerableTime = 0;
-		p.causeFallDamage(30f, 1f, p.damageSources().fall());
-		helper.assertTrue(p.getHealth() < before, "a 30-block fall hurts");
+		p.causeFallDamage(120f, 1f, p.damageSources().fall());
+		near(helper, p.getHealth(), before, EPS, "v0.18.3: no harm from any fall, 120 blocks included");
+		SaiyanForms.set(p, SaiyanForm.SSJ);
+		p.invulnerableTime = 0;
+		p.causeFallDamage(60f, 1f, p.damageSources().fall());
+		near(helper, p.getHealth(), before, EPS, "nor in a form");
+		SaiyanForms.set(p, SaiyanForm.BASE);
 		float s0 = p.getFoodData().getExhaustionLevel();
 		float h0 = human.getFoodData().getExhaustionLevel();
 		p.causeFoodExhaustion(1f);
@@ -166,6 +171,8 @@ public class SaiyanGameTests implements FabricGameTest {
 			Saiyan.setKi(p, 200f);
 			helper.assertTrue(!SaiyanForms.pressNext(p), "can't transform");
 			SaiyanForms.clearExhaustion(p);
+			helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1) && SaiyanForms.lockoutTicks(p) > 0, "v0.18.3: past the 15 s, the 30 s lockout still refuses");
+			Saiyan.state(p).progress.put(SaiyanForms.LOCKOUT, p.level().getGameTime());
 			helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "until it is over");
 			helper.succeed();
 		});

@@ -917,6 +917,19 @@ public final class Trials {
 		}
 	}
 
+	/**
+	 * v0.18.3 (user: "make it so that i can tp in battle or trials"): a power carried them out (the Saiyan's Instant Transmission). It counts as
+	 * leaving: "left" for a champion, a surrender otherwise, at once even mid-match; the rest of the team carries on. False if they weren't in it.
+	 */
+	public static boolean leaveByPower(ServerPlayer p) {
+		TrialTeam t = teamOf(p);
+		if (t == null) {
+			return false;
+		}
+		leave(p, t.champion ? "projecthero.trials.free.left" : "projecthero.trials.free.surrender");
+		return true;
+	}
+
 	/** Out of the team and back to the world. Nothing of theirs stays behind. */
 	public static void leave(ServerPlayer p, @Nullable String message) {
 		TrialTeam t = teamOf(p);

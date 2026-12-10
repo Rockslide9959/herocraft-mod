@@ -58,7 +58,8 @@ public final class SaiyanDamage {
 			return false;
 		}
 		boolean flying = Saiyan.isFlying(victim);
-		if (source.is(DamageTypeTags.IS_FALL) && (flying || SaiyanKit.fallSafe(victim)) || source.is(DamageTypes.FLY_INTO_WALL) && flying) {
+		// v0.18.3 (user): no fall damage for a Saiyan, ever -- any height, any form, the Great Ape too (it was under 20 blocks, or in flight / a move)
+		if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypes.FLY_INTO_WALL) && flying) {
 			victim.resetFallDistance();
 			return false;
 		}
