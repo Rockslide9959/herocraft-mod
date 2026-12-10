@@ -243,6 +243,39 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void squadmatesWithinTwoBlocksComeAlong(GameTestHelper helper) {
+		// v0.18.3 (user): squadmates within 2 blocks teleport with the Saiyan; one at 3 blocks and a stranger at 1 stay
+		ServerPlayer p = saiyan(helper);
+		Vec3 o = helper.absoluteVec(new Vec3(1.5, 2.0, 1.5));
+		p.moveTo(o.x, o.y, o.z, 0f, 0f);
+		ServerPlayer near = helper.makeMockServerPlayerInLevel(), far = helper.makeMockServerPlayerInLevel(), stranger = helper.makeMockServerPlayerInLevel();
+		near.moveTo(o.x + 1.5, o.y, o.z, 0f, 0f);
+		far.moveTo(o.x + 3.0, o.y, o.z, 0f, 0f);
+		stranger.moveTo(o.x, o.y, o.z + 1.0, 0f, 0f);
+		com.projecthero.mod.squad.SquadManager squads = com.projecthero.mod.squad.SquadManager.get(helper.getLevel().getServer());
+		com.projecthero.mod.squad.Squad squad = squads.create("it" + p.getUUID().toString().substring(0, 8), p.getUUID());
+		squads.addMember(squad, near.getUUID());
+		squads.addMember(squad, far.getUUID());
+		try {
+			var along = SaiyanKit.passengers(p);
+			helper.assertTrue(along.contains(near), "the squadmate 1.5 blocks away comes");
+			helper.assertTrue(!along.contains(far), "the squadmate 3 blocks away doesn't");
+			helper.assertTrue(!along.contains(stranger), "a player outside the squad doesn't");
+			Vec3 dest = helper.absoluteVec(new Vec3(4.5, 2.0, 5.5));
+			Vec3 strangerWas = stranger.position(), farWas = far.position();
+			SaiyanKit.transmit(p, helper.getLevel(), dest, 0f, 0f);
+			helper.assertTrue(p.position().distanceTo(dest) < 0.01, "the Saiyan arrives");
+			double d = near.position().distanceTo(dest);
+			helper.assertTrue(d > 0.5 && d < 3.0, "the squadmate lands beside them, not inside them: " + d);
+			helper.assertTrue(!near.getBoundingBox().intersects(p.getBoundingBox()), "no stacking");
+			helper.assertTrue(stranger.position().distanceTo(strangerWas) < 0.01 && far.position().distanceTo(farWas) < 0.01, "the others stay");
+		} finally {
+			squads.disband(squad);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void onlyPrivateRealmsAreClosed(GameTestHelper helper) {
 		// v0.18.3 (user: "dont limit it"): only the rooms that throw strangers out to spawn can't be arrived in
 		helper.assertTrue(KiTransmission.privateRealm(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS), "the Trials of Mars");

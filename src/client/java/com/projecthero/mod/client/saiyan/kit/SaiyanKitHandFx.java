@@ -41,6 +41,9 @@ public final class SaiyanKitHandFx {
 			return;
 		}
 		Vec3 mid = palms(hands, p, partial);
+		if (charging) {
+			mid = mid.scale(0.85); // drawn just in front of the cupped hands (along the view ray), glowing over the fingers
+		}
 		int rgb = SaiyanKitClient.beamRgb(p);
 		float t = p.tickCount + partial;
 		MultiBufferSource was = SaiyanKitDraw.buffers;
@@ -51,10 +54,12 @@ public final class SaiyanKitHandFx {
 			float c = SaiyanKitClient.beamCharge(p, partial), age = SaiyanKitClient.beamAge(p, partial);
 			float born = smooth01((age - 2f) / 5f); // it sparks into being as the hands lock
 			float flick = 0.9f + 0.1f * Mth.sin(t * 2.3f) + 0.04f * Mth.sin(t * 7.1f);
-			float rad = (0.016f + 0.044f * c) * flick * born;
-			// the glow over the fingers, then the ball itself, then the crackle
-			SaiyanKitDraw.glow(view, cam, mid, rad * 4.2f + 0.02f, rgb, (0.25f + 0.55f * c) * born);
+			float rad = (0.024f + 0.06f * c) * flick * born;
+			// the glow over the fingers, then the ball itself, the rays, then the crackle
+			SaiyanKitDraw.glow(view, cam, mid, rad * 3.8f + 0.03f, rgb, (0.3f + 0.55f * c) * born);
+			SaiyanKitDraw.glow(view, cam, mid, rad * 1.8f, 0xFFFFFF, 0.3f * c * born);
 			SaiyanKitDraw.orb(view, cam, mid, rad, rgb, born);
+			SaiyanKitClient.kameRays(view, cam, mid, rad, 0.12f + 0.16f * c, 0.008f, rgb, c * born, t);
 			crackle(view, cam, mid, rad, rgb, c * born, t);
 		} else {
 			float fa = SaiyanKitClient.beamFireAge(p, partial);
@@ -115,13 +120,13 @@ public final class SaiyanKitHandFx {
 			Vector3f v = base.transformPosition(new Vector3f(side * 0.34f, -0.36f, -0.78f));
 			return new Vec3(v.x, v.y, v.z);
 		}
-		Vector3f a = tip(base, s, true, side, slim);
-		Vector3f b = s.twoHanded() && p.getOffhandItem().isEmpty() ? tip(base, s, false, -side, slim) : a;
+		Vector3f a = tip(base, s, true, side, slim, SaiyanKitPose.kameFpElbow(p, partial, true));
+		Vector3f b = s.twoHanded() && p.getOffhandItem().isEmpty() ? tip(base, s, false, -side, slim, SaiyanKitPose.kameFpElbow(p, partial, false)) : a;
 		return new Vec3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
 	}
 
 	/** The end of one first-person arm (the middle of its hand's bottom face), view space. */
-	private static Vector3f tip(Matrix4f base, QuirkFirstPersonPose.Sample s, boolean main, float side, boolean slim) {
+	private static Vector3f tip(Matrix4f base, QuirkFirstPersonPose.Sample s, boolean main, float side, boolean slim, Quaternionf elbow) {
 		PoseStack ps = new PoseStack();
 		ps.last().pose().set(base);
 		QuirkFirstPersonPose.apply(ps, s, main, side);
@@ -136,7 +141,13 @@ public final class SaiyanKitHandFx {
 		// PlayerRenderer.renderHand: the arm part at its pivot, xRot 0, vanilla's idle bob roll at age 0
 		ps.translate(-side * 5f / 16f, 2f / 16f, 0f);
 		ps.mulPose(new Quaternionf().rotationZYX(side * 0.1f, 0f, 0f));
-		return ps.last().pose().transformPosition(new Vector3f(-side * (slim ? 0.5f : 1f) / 16f, 10f / 16f, 0f));
+		Vector3f end = new Vector3f(-side * (slim ? 0.5f : 1f) / 16f, 10f / 16f, 0f);
+		if (elbow != null) {
+			// the forearm folded about the elbow (JointedLimbs: the cube's centre line, 4 px below the pivot)
+			Vector3f j = new Vector3f(end.x, 4f / 16f, 0f);
+			end = elbow.transform(end.sub(j)).add(j);
+		}
+		return ps.last().pose().transformPosition(end);
 	}
 
 	private static float smooth01(float x) {

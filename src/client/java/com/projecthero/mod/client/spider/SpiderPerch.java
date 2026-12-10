@@ -170,7 +170,7 @@ public final class SpiderPerch {
 	}
 
 	/** Blend a part to a pivot + a rotation matrix (as the part's ZYX euler angles). */
-	static void place(ModelPart part, float k, Vector3f pivot, Matrix3f r) {
+	public static void place(ModelPart part, float k, Vector3f pivot, Matrix3f r) {
 		// ModelPart: R = Rz(zRot) * Ry(yRot) * Rx(xRot); JOML m{col}{row}
 		float yRot = (float) Math.asin(Mth.clamp(-r.m02, -1f, 1f));
 		float xRot = (float) Mth.atan2(r.m12, r.m22);
@@ -184,16 +184,16 @@ public final class SpiderPerch {
 	}
 
 	/** A solved two-bone limb: the upper and lower bones' frames (columns: local x, y = along the bone, z = back). */
-	record Chain(Matrix3f upper, Matrix3f lower, Vector3f end, Vector3f lowerDir) {
+	public record Chain(Matrix3f upper, Matrix3f lower, Vector3f end, Vector3f lowerDir) {
 		/** The lower bone's rotation relative to the upper, scaled by {@code k}. */
-		Quaternionf joint(float k) {
+		public Quaternionf joint(float k) {
 			Matrix3f rel = new Matrix3f(upper).transpose().mul(lower);
 			Quaternionf q = new Quaternionf().setFromNormalized(rel);
 			return new Quaternionf().slerp(q, k);
 		}
 
 		/** The y (down) of the lowest corner of the lower bone's end face, a {@code half}-px-wide square. */
-		float lowestCorner(Vector3f endCentre, float half) {
+		public float lowestCorner(Vector3f endCentre, float half) {
 			Vector3f ex = lower.getColumn(0, new Vector3f());
 			Vector3f ez = lower.getColumn(2, new Vector3f());
 			return end.y + half * (Math.abs(ex.y) + Math.abs(ez.y));
@@ -205,7 +205,7 @@ public final class SpiderPerch {
 	 * shin swings to the back of the thigh), elbows fold forward. {@code endFront} (optional) is where the front of the
 	 * lower bone should face (the toes).
 	 */
-	static Chain solve(Vector3f root, Vector3f target, float l1, float l2, Vector3f pole, Vector3f endFront,
+	public static Chain solve(Vector3f root, Vector3f target, float l1, float l2, Vector3f pole, Vector3f endFront,
 			boolean elbow) {
 		Vector3f d = new Vector3f(target).sub(root);
 		float dist = Mth.clamp(d.length(), Math.abs(l1 - l2) + 0.05f, l1 + l2 - 0.02f);

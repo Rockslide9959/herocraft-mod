@@ -115,6 +115,12 @@ Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form
   A second cause, found while filming: surrounded by mobs, their shoving moved the Saiyan past `TRANSMIT_STILL` (0.6) without any
   damage, so the channel broke mid-fight. Now under `TRANSMIT_JOSTLE` (0.1 a tick) is being jostled and the anchor moves with them;
   a step (0.2+ a tick) or a jump still breaks it (`jostledByMobsKeepsTheChannelButAStepBreaksIt`).
+- **Passengers (v0.18.3, user)**: squadmates (`Squads.areAllies`) within `TRANSMIT_CARRY` (2 blocks) when it fires go along, on the menu
+  jump and the X tap alike (`SaiyanKit.transmit` -> `passengers`/`bring`). Alive, not spectating, not riding or ridden. Each gets a free,
+  floored, non-overlapping spot within 1.2-2.8 blocks of the Saiyan (left behind with a message if none), the same vanish/appear sound
+  and burst at both ends, fall distance reset, and Slow Falling when the Saiyan arrived hovering. Their own `/herolock` refusal (the
+  `changeDimension` mixin) keeps just them home; if the Saiyan is refused nobody goes. Squadmates moving doesn't break the channel.
+  No pickup ring during the channel (kept the screen clean). Test: `squadmatesWithinTwoBlocksComeAlong`.
 - **Ki Beacon**: `KiBeacons` (saved with the Overworld, so unloaded ones are listed). 16 a player, names up to 24 letters. The owner and
   their squad travel to it; only the owner or an op renames or breaks it. Explosion-, wither- and dragon-proof; pistons can't push it.
 
@@ -337,3 +343,17 @@ Wide and slim torsos are the same box; the arms hide the belt at the sides. Clea
 with leggings, +1.05 with a chestplate; under a backpack the belt sits at y 11 instead of 10.25. Tube 1.0 px thinning to 0.74, tip tuft 0.8.
 Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ticking underneath. **A Great Ape is always drawn loose**
 (a different body), and it rewraps after. A wrapped tail still counts as a tail for every rule (`Saiyan.hasTail` is unchanged).
+
+**Round 2 (user: "For the kamehameha make the limbs bend please to make it look good, then also make the first person view look
+better", with three Goku reference pictures):** the third-person pose is now a full two-bone rig. Hips drop into a deep stance (4.6 px,
+deeper as it fills), off foot forward with the knee bent hard, main leg stretched back, feet planted on the ground (the sole lifted by
+however far the tilted box's corner would sink); torso twisted 0.82 rad and leaning over the hands; the ball sits at the main hip in the
+torso's frame and each arm reaches it with a bent elbow (main hand under the ball, off hand over it). Every limb is solved with
+`SpiderPerch.solve` (made public) and drawn bent through `JointedLimbs` (mitred elbows / knees, skin, overlay, armour and outfits alike);
+a left-hander gets the mirror. Firing: the torso squares, both arms reach straight out along the look (wrists together), front knee
+still bent. Ball: bigger (0.07 + 0.17 x charge), a white heart, nine light rays streaming out of it (`SaiyanKitClient.kameRays`),
+growing with the charge; colours unchanged (`beamRgb`). First person: both forearms fold at the elbow (`SaiyanKitPose.kameFpElbow`,
+drawn via `JointedLimbs.beginFirstPerson` around vanilla's arm draw, so `inRender()` stays false for third-person-only poses), the ball
+drawn just in front of the cupped hands with the same rays (short, clear of the crosshair), and a small camera roll shake near full
+charge and while firing (`kameShake`, View Bobbing only). The fold sign was set from an in-game calibration film (the offline model of
+the first-person arm did not match the game for the off arm).

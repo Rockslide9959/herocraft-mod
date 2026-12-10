@@ -45,10 +45,27 @@ public abstract class SaiyanKitFirstPersonMixin {
 			HumanoidArm off = main.getOpposite();
 			pose.pushPose();
 			QuirkFirstPersonPose.apply(pose, s, false, off == HumanoidArm.RIGHT ? 1f : -1f);
-			renderPlayerArm(pose, buffers, light, 0.0f, 0.0f, off);
+			com.projecthero.mod.client.render.JointedLimbs.beginFirstPerson(off == HumanoidArm.RIGHT ? com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM : com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM,
+					SaiyanKitPose.kameFpElbow(player, partialTick, false));
+			try {
+				renderPlayerArm(pose, buffers, light, 0.0f, 0.0f, off);
+			} finally {
+				com.projecthero.mod.client.render.JointedLimbs.endFirstPerson();
+			}
 			pose.popPose();
 		}
 		QuirkFirstPersonPose.apply(pose, s, true, main == HumanoidArm.RIGHT ? 1f : -1f);
+		// v0.18.3: the Kamehameha folds the forearm at the elbow (undone right after vanilla draws the arm)
+		com.projecthero.mod.client.render.JointedLimbs.beginFirstPerson(main == HumanoidArm.RIGHT ? com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM : com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM,
+				SaiyanKitPose.kameFpElbow(player, partialTick, true));
+	}
+
+	@Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V",
+			shift = At.Shift.AFTER))
+	private void projecthero$saiyanKitArmsDone(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swingProgress,
+			ItemStack stack, float equipProgress, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+		com.projecthero.mod.client.render.JointedLimbs.endFirstPerson();
 	}
 
 	/**

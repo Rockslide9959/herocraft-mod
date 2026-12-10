@@ -256,6 +256,58 @@ public final class SaiyanV0183Harness {
 		p.removeAllEffects();
 	}
 
+	// v0.18.3 item 2: a squadmate (mock player) within 2 blocks comes along on Instant Transmission
+	private static ServerPlayer mate;
+
+	private static void squadPlan(Minecraft mc) {
+		int t = 200;
+		Vec3 at = origin.add(600, 0, 0);
+		at(t - 5, () -> mc.gui.getChat().clearMessages(false));
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				fresh(p, SaiyanForm.SSJ);
+				face(p, at, 0f, 12f);
+				MinecraftServer srv = p.server;
+				ServerLevel level = p.serverLevel();
+				com.mojang.authlib.GameProfile prof = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Squadmate");
+				var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(prof, false);
+				mate = new ServerPlayer(srv, level, prof, cookie.clientInformation());
+				net.minecraft.network.Connection conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+				new io.netty.channel.embedded.EmbeddedChannel(conn);
+				srv.getPlayerList().placeNewPlayer(conn, mate, cookie);
+				mate.setGameMode(GameType.SURVIVAL);
+				mate.teleportTo(level, at.x + 1.4, at.y, at.z + 0.6, 0f, 0f);
+				var squads = com.projecthero.mod.squad.SquadManager.get(srv);
+				var squad = squads.create("film" + p.getUUID().toString().substring(0, 6), p.getUUID());
+				squads.addMember(squad, mate.getUUID());
+				BlockPos bp = BlockPos.containing(at.add(0, 0, 40));
+				level.setBlockAndUpdate(bp, SaiyanItems.KI_BEACON.defaultBlockState());
+				SaiyanItems.KI_BEACON.setPlacedBy(level, bp, level.getBlockState(bp), p, new ItemStack(SaiyanItems.KI_BEACON_ITEM));
+				System.out.println("[HARNESS] squad allies=" + com.projecthero.mod.squad.Squads.areAllies(p, mate) + " passengers=" + com.projecthero.mod.saiyan.kit.SaiyanKit.passengers(p).size());
+			});
+		});
+		at(t + 20, () -> mc.setScreen(null));
+		at(t + 30, () -> server(mc, p -> {
+			GlobalPos g = GlobalPos.of(p.level().dimension(), BlockPos.containing(at.add(0, 0, 40)));
+			System.out.println("[HARNESS] pick=" + KiTransmission.pick(p, KiTransmission.id(g), false));
+		}));
+		record(t + 28, "squad", 70);
+		at(t + 75, () -> server(mc, p -> {
+			p.setYRot(180f);
+			p.setYHeadRot(180f);
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, 15f);
+		}));
+		at(t + 85, () -> shot(mc, "squad_arrived"));
+		at(t + 100, () -> server(mc, p -> System.out.println("[HARNESS] saiyan " + p.position() + " mate " + mate.position() + " dist "
+				+ p.position().distanceTo(mate.position()))));
+		at(t + 105, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 10;
 		// ---------------- 1. the Ki-out lockout: HUD, the refusal, the wheel; then Mastered's 3 minutes
