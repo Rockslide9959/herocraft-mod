@@ -111,6 +111,8 @@ public final class SaiyanKit {
 		LivingEntity target;
 		Vec3 origin = Vec3.ZERO;
 		Vec3 dir = Vec3.ZERO;
+		/** v0.18.5 Silver Kamehameha: how far out its tip is (eased toward the target's distance). */
+		double reach;
 		int hits;
 		int stage;
 		/** Blue Kaioken Rush: who it blinks between. */

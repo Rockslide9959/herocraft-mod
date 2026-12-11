@@ -252,6 +252,53 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 		helper.runAfterDelay(2 + 8 * gap, helper::succeed);
 	}
 
+	// ---------------------------------------------------------------- the Silver Kamehameha bends
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void silverKamehamehaCurvesFromTheLookToTheTip(GameTestHelper helper) {
+		Vec3[] pts = SaiyanKitSignature.silverPath(Vec3.ZERO, new Vec3(0, 0, 1), new Vec3(6, 0, 0), SaiyanKitSignature.SILVER_SEGMENTS);
+		helper.assertTrue(pts.length == SaiyanKitSignature.SILVER_SEGMENTS + 1 && pts[0].equals(Vec3.ZERO) && pts[pts.length - 1].distanceTo(new Vec3(6, 0, 0)) < 1.0e-6,
+				"from the hands to the tip");
+		helper.assertTrue(pts[1].z > pts[1].x, "it leaves along the look: " + pts[1]);
+		Vec3 endDir = pts[pts.length - 1].subtract(pts[pts.length - 2]);
+		helper.assertTrue(endDir.x > Math.abs(endDir.z), "and comes in from the side: " + endDir);
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void silverKamehamehaBendsToATargetOffToTheSide(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.UI_SIGN);
+		Zombie z = target(helper, 3, 3); // 45 degrees off the look: a straight beam misses it
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.SILVER_KAME_BEAM;
+		SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, true);
+		helper.runAfterDelay(b.charge() + 2, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false));
+		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+			double all = at(b.damage(), SaiyanForm.UI_SIGN.power);
+			helper.assertTrue(taken(z) > all * 0.5 && taken(z) <= all + EPS, "it curved round to them: " + taken(z) + " of " + all);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void silverKamehamehaFollowsASidestep(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.UI_SIGN);
+		Zombie z = target(helper, 0, 4);
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.SILVER_KAME_BEAM;
+		float[] before = new float[1];
+		SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, true);
+		helper.runAfterDelay(b.charge() + 2, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false));
+		helper.runAfterDelay(b.charge() + 16, () -> {
+			helper.assertTrue(taken(z) > 0f, "hit straight ahead first");
+			Vec3 side = helper.absoluteVec(new Vec3(3.5 - 3, 2.0, 1.5 + 3));
+			z.teleportTo(side.x, side.y, side.z); // it sidesteps
+			before[0] = taken(z);
+		});
+		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+			helper.assertTrue(taken(z) > before[0], "the beam swung after it: " + before[0] + " -> " + taken(z));
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void everyBlowHasSeveralDodgesToPickFrom(GameTestHelper helper) {
 		int all = SaiyanKit.ANIM_DODGE_LAST - SaiyanKit.ANIM_DODGE_FIRST + 1;

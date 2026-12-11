@@ -13026,7 +13026,7 @@
   "projecthero.saiyan.ability.kaioken_x20_kamehameha": "Kaioken x20 Kamehameha",
   "projecthero.saiyan.ability.kaioken_x20_kamehameha.desc": "Blue Kaioken, Z. The strongest beam: charge 2 seconds and fire a red-blue beam 45 blocks long for 2.5 seconds, 70 to 140 in all. It costs 4 hearts (never below 1 heart). 30 s cooldown.",
   "projecthero.saiyan.ability.silver_kamehameha": "Silver Kamehameha",
-  "projecthero.saiyan.ability.silver_kamehameha.desc": "Ultra Instinct -Sign-, Z. Charge 1.5 seconds and fire a silver beam for 2.5 seconds that bends after the enemy you aimed at: 50 to 100 in all. 25 s cooldown.",
+  "projecthero.saiyan.ability.silver_kamehameha.desc": "Ultra Instinct -Sign-, Z. Charge 1.5 seconds and fire a silver beam for 2.5 seconds. It locks onto the enemy you aim at (or the nearest one ahead), marks them with a silver ring and bends round to follow them, even off to the side or round a corner: 50 to 100 in all. 25 s cooldown.",
   "projecthero.saiyan.ability.silver_dragon_flash": "Silver Dragon Flash",
   "projecthero.saiyan.ability.silver_dragon_flash.desc": "Mastered Ultra Instinct, Z. Blink round the enemy you aim at (up to 20 blocks) for eight strikes from every side: 50 to 100 in all. 20 s cooldown.",
   "projecthero.saiyan.ability.blitz": "Blitz",

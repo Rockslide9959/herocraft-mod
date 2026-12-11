@@ -91,8 +91,31 @@ public final class SaiyanKitSignature {
 	/** Kaioken Kamehameha: +15% damage and +0.2 half-width a Kaioken level past I. Full Power's Super Kamehameha: +15%. */
 	public static final float KAIOKEN_KAME_LEVEL = 0.15f, FULL_POWER_KAME = 1.15f;
 	public static final double KAIOKEN_KAME_WIDEN = 0.2;
-	/** Silver Kamehameha: the most it turns a tick toward its target, degrees. */
-	public static final double SILVER_TURN = 4.0;
+	/**
+	 * Silver Kamehameha: the most its tip swings a tick toward the locked target, degrees (v0.18.5: 4 -> 9, so a target that sidesteps is
+	 * visibly followed). The beam leaves the hands along the look and bends round to the tip ({@link #silverPath}).
+	 */
+	public static final double SILVER_TURN = 9.0;
+	/** Silver Kamehameha: with nobody under the crosshair, it locks onto the nearest enemy within this many degrees of the look. */
+	public static final double SILVER_LOCK_CONE = 70.0;
+	/** Silver Kamehameha: the bent beam is this many straight pieces (server damage and client drawing alike). */
+	public static final int SILVER_SEGMENTS = 12;
+
+	/**
+	 * v0.18.5 the Silver Kamehameha's bent path: a curve that leaves {@code from} along {@code look} and ends at {@code tip}, as
+	 * {@code n + 1} points. The pull along the look is half the distance, so the bend is gentle for a target ahead and sweeping for one
+	 * off to the side or round a corner.
+	 */
+	public static Vec3[] silverPath(Vec3 from, Vec3 look, Vec3 tip, int n) {
+		double dist = tip.distanceTo(from);
+		Vec3 ctrl = from.add(look.normalize().scale(dist * 0.5));
+		Vec3[] pts = new Vec3[n + 1];
+		for (int i = 0; i <= n; i++) {
+			double s = i / (double) n, a = (1 - s) * (1 - s), b = 2 * (1 - s) * s, c = s * s;
+			pts[i] = from.scale(a).add(ctrl.scale(b)).add(tip.scale(c));
+		}
+		return pts;
+	}
 	/** Lightning Kamehameha: each pulse jumps to enemies this close to the beam, for this share of the pulse. */
 	public static final double LIGHTNING_KAME_JUMP = 6.0;
 	public static final float LIGHTNING_KAME_SHARE = 0.5f;
