@@ -65,7 +65,7 @@ public final class ContagionClient {
 		EntityRendererRegistry.register(ContagionEntityTypes.LIFT_ENGINE, ctx -> new ContagionGeoRenderer<>(ctx, "lift_engine", 1.2f));
 		EntityRendererRegistry.register(ContagionEntityTypes.UPLINK_ANTENNA, ctx -> new ContagionGeoRenderer<>(ctx, "uplink_antenna", 0.8f));
 		EntityRendererRegistry.register(ContagionEntityTypes.VIBRANIUM_CORE, VibraniumCoreRenderer::new);
-		EntityRendererRegistry.register(ContagionEntityTypes.ULTRON_OMEGA, OmegaRenderer::new);
+		EntityRendererRegistry.register(ContagionEntityTypes.ULTRON_OMEGA, com.projecthero.mod.client.ultron.UltronRobotRenderer::new); // v0.18.5: a player model
 		EntityRendererRegistry.register(ContagionEntityTypes.HIJACKED_MARK, HijackedMarkRenderer::new);
 		EntityRendererRegistry.register(ContagionEntityTypes.ULTRON_GRUNT, com.projecthero.mod.client.ultron.UltronRobotRenderer::new); // v0.18.4
 		EntityRendererRegistry.register(ContagionEntityTypes.ULTRON_ENFORCER, com.projecthero.mod.client.ultron.UltronRobotRenderer::new); // v0.18.4

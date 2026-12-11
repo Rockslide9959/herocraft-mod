@@ -22,10 +22,16 @@ import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 
 /**
- * v0.16.1: the Vibranium Core. Its glowmask pulses once a second ({@link OmegaRenderer#corePulse}, the clock the real
+ * v0.16.1: the Vibranium Core. Its glowmask pulses once a second ({@link #corePulse}, the clock the real
  * Omega's eyes follow), brighter the more it is charged, and a violet-red aura grows round the crystal with the charge.
  */
 public class VibraniumCoreRenderer extends GeoEntityRenderer<VibraniumCoreEntity> {
+	/** The Core's pulse: 1 at the start of every second, fading over half a second (the real Omega's eyes flare on it too). */
+	public static float corePulse(long gameTime, float partialTick) {
+		float t = ((gameTime % 20) + partialTick) / 20f;
+		return t < 0.5f ? 1f - t * 2f : 0f;
+	}
+
 	static final ResourceLocation GLOWMASK = ProjectHeroMod.id("textures/entity/ultron/vibranium_core_glowmask.png");
 
 	public VibraniumCoreRenderer(EntityRendererProvider.Context context) {
@@ -50,7 +56,7 @@ public class VibraniumCoreRenderer extends GeoEntityRenderer<VibraniumCoreEntity
 			@Override
 			public void render(PoseStack poseStack, VibraniumCoreEntity animatable, BakedGeoModel bakedModel, @Nullable RenderType renderType,
 					MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
-				float k = 0.55f + 0.25f * animatable.charge() + 0.2f * OmegaRenderer.corePulse(animatable.level().getGameTime(), partialTick);
+				float k = 0.55f + 0.25f * animatable.charge() + 0.2f * corePulse(animatable.level().getGameTime(), partialTick);
 				int c = Math.max(0, Math.min(255, (int) (255 * k)));
 				RenderType glow = RenderType.eyes(GLOWMASK);
 				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, glow, bufferSource.getBuffer(glow), partialTick,
@@ -62,7 +68,7 @@ public class VibraniumCoreRenderer extends GeoEntityRenderer<VibraniumCoreEntity
 	@Override
 	public void render(VibraniumCoreEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
 		super.render(entity, yaw, partialTick, pose, buffers, light);
-		float pulse = OmegaRenderer.corePulse(entity.level().getGameTime(), partialTick);
+		float pulse = corePulse(entity.level().getGameTime(), partialTick);
 		pose.pushPose();
 		pose.translate(0, 3.0, 0);
 		TurboDraw.sphere(TurboDraw.buffer(buffers), pose, 1.0f + entity.charge() * 1.4f + pulse * 0.2f, 0xB040FF, 0.10f + 0.12f * entity.charge());

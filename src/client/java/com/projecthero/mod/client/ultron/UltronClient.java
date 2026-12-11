@@ -35,6 +35,7 @@ public final class UltronClient {
 		EntityRendererRegistry.register(UltronEntityTypes.LANCER, UltronRobotRenderer::new); // v0.16.1
 		EntityRendererRegistry.register(UltronEntityTypes.HIJACKER, UltronRobotRenderer::new); // v0.16.1
 		EntityRendererRegistry.register(UltronEntityTypes.FIST_ROCKET, UltronFistRocketRenderer::new); // v0.16.1
+		EntityRendererRegistry.register(UltronEntityTypes.LASER_BOLT, UltronLaserBoltRenderer::new); // v0.18.5
 		BlockEntityRendererRegistry.register(UltronBlocks.ULTRON_CORE_BE, UltronCoreRenderer::new);
 		UltronBeamClient.initialize();
 		UltronJamClient.initialize(); // v0.16.1: Network Override reticle, jammed-key overlay
