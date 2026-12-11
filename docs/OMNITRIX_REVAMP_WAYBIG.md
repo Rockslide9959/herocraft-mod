@@ -86,7 +86,7 @@ his head.
 
 ## Weaknesses
 
-- **Head fin:** a blow from above his shoulders does double damage, and he clutches his head (`WayBigKit.finStruck`). It counts when the source, or whoever threw it, is above 82% of his height (82 blocks Colossal, 12.3 Compact), or when a shot or dropped thing falls on him from overhead at 60 degrees or steeper.
+- **Head fin:** a hit that lands on the fin does double damage, with a crit spark and crack, and he clutches his head (`WayBigKit.finStruck`). v0.18.5 (user): only hits that land on the fin box count (98-131 blocks up, 15-20 Compact, turned with his head): a player's look ray meets the fin before the body, a mob's box touches it, a shot's path meets it first, or a blast's point is in it. Hits anywhere else are normal. (v0.17.2 counted anything from above his shoulders, since his head had no hitbox.)
   - The old check read only `DamageSource.getSourcePosition()`. For a shot that is where the arrow is when it hits, and it can only hit his 6-block hitbox, so it never counted, and no melee reaches him from 82 blocks up.
   - v0.18.5: his head is hittable now (the hit body), so a shot or a punch up there lands on his head and counts as the fin by where it struck.
 - He can't use tools or blocks, and is too high up to punch or mine by hand.
