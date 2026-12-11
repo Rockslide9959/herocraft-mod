@@ -93,6 +93,13 @@ hieroglyphs -- the Eye of Horus, djed, water, Ma'at's feather, was sceptre, sun 
 - Glyph Storm: a rune circle opens 7 blocks up and rains hieroglyph blades (four a tick, each falling with a streak and flashing
   where it lands) onto a circle on the ground.
 - Avatar of Order: rings of light climb as it rises; each slam leaves a huge rune circle, a shock ring and a camera shake.
+  v0.18.5 (user: "a giant regular player model wearing the Doctor Fate armour that's translucent and gold"): the projection is a
+  40-block vanilla player model (wide or slim like your skin) in your own Doctor Fate suit and Cloak of Destiny, remapped to gold
+  (`avatar.png` / `avatar_slim.png` from `scratchpad/doctorfate/build_avatar_texture_v0185.js`). It mirrors your pose (walk,
+  arm swings, head, the levitation pose), holds its arms a little out and smashes its right arm down on each slam, and drifts
+  after you 7 blocks behind. Drawn after water by `FateAvatarRender`: a depth pass, then one see-through full-bright colour pass
+  (frontmost surface only, no double layers), then additive glow shells, blazing eye slits and faint drifting ankhs; gold motes
+  rise through it. The old helmet model and `helmet.png` are gone.
 - Ankh Step: an upright ankh-ring portal irises open and shut at both ends.
 - Order Blast: three rings of force race down the cone (glyphs on the first), the edges flash, an ankh at its mouth; a FOV punch.
 - Ward of Order: a turning rune circle with an inscribed square, the ankh at its heart and a low golden rim wall, for all 10 s.

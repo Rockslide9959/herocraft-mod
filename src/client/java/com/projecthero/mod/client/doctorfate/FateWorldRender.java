@@ -6,26 +6,16 @@ import org.joml.Matrix4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.doctorfate.DoctorFate;
-import com.projecthero.mod.doctorfate.DoctorFateConfig;
 import com.projecthero.mod.doctorfate.data.FateState;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,14 +23,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.3 Doctor Fate's world effects, for every viewer: the <b>Avatar of Order</b> (a 40-block golden projection of Doctor Fate
- * rising behind him, translucent and glowing, its right hand slamming down on each attack key), the <b>Ankh Shield</b> (a giant
- * golden ankh in front of him while G is held), and for the caster only, Sight of Nabu's health readouts over every creature it
+ * v0.17.3 Doctor Fate's world effects, for every viewer: the <b>Ankh Shield</b> (a giant golden ankh in front of him while G is
+ * held; v0.18.5 the Avatar of Order moved to {@link FateAvatarRender}), and for the caster only, Sight of Nabu's health readouts over every creature it
  * shows. Everything else (bolts, gates, chains, storms, wards) is server particles, so every player sees the same thing.
  */
 public final class FateWorldRender {
-	private static final ResourceLocation AVATAR = ProjectHeroMod.id("textures/entity/doctor_fate/avatar.png");
-	private static PlayerModel<AbstractClientPlayer> giant;
 
 	private FateWorldRender() {
 	}
@@ -60,81 +47,11 @@ public final class FateWorldRender {
 			if (s == null || !s.hasPower || p.isInvisible()) {
 				continue;
 			}
-			if (DoctorFate.avatarActive(p)) {
-				avatar(pose, buffers, cam, p, s, partial);
-			}
 			if (s.shieldUp) {
 				shield(pose, buffers, cam, p, s.helmetOn, partial);
 			}
 		}
 		labels(mc, pose, buffers, cam, ctx.camera().rotation(), partial);
-	}
-
-	// ---------------------------------------------------------------- the Avatar of Order
-
-	private static void avatar(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Player p, FateState s, float partial) {
-		long now = p.level().getGameTime();
-		float age = now - (s.avatarUntil - DoctorFateConfig.AVATAR_TICKS) + partial;
-		float left = s.avatarUntil - now - partial;
-		float rise = Mth.clamp(age / 20f, 0f, 1f);
-		float fade = Mth.clamp(left / 20f, 0f, 1f);
-		float alpha = 0.55f * rise * fade;
-		if (alpha <= 0.01f) {
-			return;
-		}
-		if (giant == null) {
-			giant = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot(), false);
-		}
-		float yaw = Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot);
-		Vec3 at = p.getPosition(partial);
-		double yr = Math.toRadians(yaw);
-		Vec3 back = new Vec3(Math.sin(yr), 0, -Math.cos(yr)); // behind him
-		Vec3 base = at.add(back.scale(7.0)).add(0, -(1f - rise) * 22f, 0);
-		float scale = 40f / 1.8f * (0.85f + 0.15f * rise);
-		// the pose: arms out, the right hand slamming on each attack
-		PlayerModel<AbstractClientPlayer> m = giant;
-		resetPose(m);
-		float breathe = Mth.sin(age * 0.08f) * 0.05f;
-		m.head.xRot = Mth.clamp(p.getViewXRot(partial), -40f, 60f) * ((float) Math.PI / 180f) * 0.6f + 0.25f;
-		m.leftArm.zRot = -0.45f - breathe;
-		m.leftArm.xRot = -0.3f;
-		m.rightArm.zRot = 0.45f + breathe;
-		float slam = now - s.avatarSlamAt + partial;
-		if (s.avatarSlamAt > 0L && slam < 14f) {
-			float t = slam / 14f;
-			m.rightArm.xRot = t < 0.35f ? Mth.lerp(t / 0.35f, -0.5f, -2.9f) : Mth.lerp(Math.min(1f, (t - 0.35f) / 0.25f), -2.9f, -1.1f);
-			m.rightArm.zRot = 0.1f;
-		} else {
-			m.rightArm.xRot = -0.3f;
-		}
-		m.jacket.copyFrom(m.body);
-		m.leftSleeve.copyFrom(m.leftArm);
-		m.rightSleeve.copyFrom(m.rightArm);
-		m.leftPants.copyFrom(m.leftLeg);
-		m.rightPants.copyFrom(m.rightLeg);
-		m.hat.copyFrom(m.head);
-		pose.pushPose();
-		pose.translate(base.x - cam.x, base.y - cam.y, base.z - cam.z);
-		pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
-		pose.scale(-scale, -scale, scale);
-		pose.translate(0.0, -1.501, 0.0);
-		int colour = (Math.round(255 * alpha) << 24) | 0xFFE6A0;
-		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(AVATAR)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, colour);
-		ModelPart helmet = FateSuitLayer.helmetModel().getChild("helmet");
-		helmet.copyFrom(m.head);
-		helmet.render(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(FateSuitLayer.HELMET)), LightTexture.FULL_BRIGHT,
-				OverlayTexture.NO_OVERLAY, (Math.round(255 * Math.min(1f, alpha * 1.4f)) << 24) | 0xFFFFFF);
-		pose.popPose();
-	}
-
-	private static void resetPose(PlayerModel<?> m) {
-		for (ModelPart part : new ModelPart[] { m.head, m.body, m.leftArm, m.rightArm, m.leftLeg, m.rightLeg }) {
-			part.resetPose();
-		}
-		m.crouching = false;
-		m.attackTime = 0f;
-		m.riding = false;
-		m.young = false;
 	}
 
 	// ---------------------------------------------------------------- the Ankh Shield
