@@ -102,6 +102,8 @@ public final class ContagionState extends SavedData {
 	/** A crashed citadel's crater decal: positions / original states, reverted at {@link #craterRevertAt}. */
 	public final Long2IntOpenHashMap crater = new Long2IntOpenHashMap();
 	public long craterRevertAt = -1L;
+	/** v0.18.5: citadel blocks a finished finale could not reach (unloaded chunks); taken away as their chunks load. */
+	public final LongArrayList citadelLeftovers = new LongArrayList();
 
 	private final List<BlockState> palette = new ArrayList<>();
 	private final Map<BlockState, Integer> paletteIndex = new HashMap<>();
@@ -286,6 +288,9 @@ public final class ContagionState extends SavedData {
 		if (tag.contains("Finale", Tag.TAG_COMPOUND)) {
 			s.finale = SokoviaFinale.load(tag.getCompound("Finale"));
 		}
+		for (long l : tag.getLongArray("CitadelLeftovers")) {
+			s.citadelLeftovers.add(l);
+		}
 		long[] cp = tag.getLongArray("CraterPos");
 		int[] cs = tag.getIntArray("CraterState");
 		for (int k = 0; k < Math.min(cp.length, cs.length); k++) {
@@ -368,6 +373,9 @@ public final class ContagionState extends SavedData {
 		tag.put("Machines", ml);
 		if (finale != null) {
 			tag.put("Finale", finale.save());
+		}
+		if (!citadelLeftovers.isEmpty()) {
+			tag.putLongArray("CitadelLeftovers", citadelLeftovers.toLongArray());
 		}
 		long[] cp = new long[crater.size()];
 		int[] cs = new int[crater.size()];

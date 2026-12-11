@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <li>{@code saturation <0-100>}; {@code trace} -- hand JARVIS one Trace (three start the Sokovia Protocol);</li>
  *   <li>{@code nexus} -- plant a grown Nexus 12 blocks in front of you; {@code finale} -- mark the Sokovia site where you
  *       stand (the citadel goes up above you); {@code resurge} -- Ultron comes back as the next version.</li>
+ *   <li>v0.18.5: {@code finale win} -- award the Sokovia win (the running finale, or where you stand if none runs).</li>
  * </ul>
  */
 public final class ContagionCommand {
@@ -81,13 +82,38 @@ public final class ContagionCommand {
 							SokoviaFinale.begin(level, st, true);
 							st.finale.site = new BlockPos(p.getBlockX(), 0, p.getBlockZ());
 							return ok(c, "Sokovia Protocol marked where you stand.");
-						}))
+						}).then(Commands.literal("win").executes(ContagionCommand::finaleWin)))
 						.then(Commands.literal("resurge").executes(c -> {
 							ServerLevel level = overworld(c);
 							ContagionState st = ContagionState.get(level);
 							Contagion.resurge(level, st);
 							return ok(c, "Ultron resurfaces as version " + st.version + ".");
 						}))));
+	}
+
+	/**
+	 * v0.18.5: {@code /projecthero contagion finale win} -- award the Sokovia win. A running finale is won on the spot (the
+	 * caller joins its fighters). With none running (it hung and was stopped), the win runs where the caller stands: the
+	 * reward chest on the ground there, first-win rewards for every player within 64 blocks, every Nexus collapses and
+	 * the infection is wiped. Refused only when a win is already being paid out (a finale ending in a win).
+	 */
+	private static int finaleWin(CommandContext<CommandSourceStack> c) {
+		ServerLevel level = overworld(c);
+		ContagionState st = ContagionState.get(level);
+		if (st.finale != null && st.finale.phase == SokoviaFinale.Phase.ENDING && st.finale.outcome == SokoviaFinale.Outcome.WIN) {
+			c.getSource().sendFailure(Component.literal("The Sokovia Protocol was already won; the citadel is being taken away."));
+			return 0;
+		}
+		if (c.getSource().getLevel() != level && (st.finale == null || st.finale.phase == SokoviaFinale.Phase.ENDING)) {
+			c.getSource().sendFailure(Component.literal("Run it in the Overworld, where the reward chest should go."));
+			return 0;
+		}
+		boolean running = st.finale != null && st.finale.phase != SokoviaFinale.Phase.ENDING;
+		ServerPlayer by = c.getSource().getPlayer();
+		int winners = SokoviaFinale.winByCommand(level, st, c.getSource().getPosition(), by);
+		return ok(c, (running ? "Sokovia Protocol won: Omega is down, the citadel is coming down. "
+				: "Sokovia win awarded here (no finale was running). ") + winners + " winner" + (winners == 1 ? "" : "s")
+				+ " rewarded; every Nexus collapses and Ultron goes dormant.");
 	}
 
 	private static ServerLevel overworld(CommandContext<CommandSourceStack> c) {

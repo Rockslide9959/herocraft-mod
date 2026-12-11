@@ -1,0 +1,308 @@
+// TEMP-HARNESS copy (v0.18.5: Ultron Omega's Vision moment -> self-destruct -> Sokovia WIN, with a Tusk Spin Charge on him,
+// the curse that used to restart his kneel forever). To use:
+//   node scratchpad/sokovia_kneel_harness_v0185.js install
+//   write run/sokoviakneel.flag = "sokoviakneel_out"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/sokovia_kneel_harness_v0185.js remove
+//   node scratchpad/sokovia_kneel_film_v0185.js         (stills + MP4 + frame sheet -> docs/screenshots/v0.18.5/sokovia_kneel)
+// Flat world, a FIGHT-phase finale built round the player (no citadel: the floor is the flat ground), the real Omega,
+// a fixed world-space camera with the HUD on (gold tint, boss bar, the win title). Closes itself; watchdog halts at 4 min.
+
+// ===== SokoviaKneelFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.stand.data.SpinCharge;
+import com.projecthero.mod.ultron.contagion.ContagionConfig;
+import com.projecthero.mod.ultron.contagion.ContagionState;
+import com.projecthero.mod.ultron.contagion.SokoviaFinale;
+import com.projecthero.mod.ultron.contagion.entity.ContagionEntityTypes;
+import com.projecthero.mod.ultron.contagion.entity.UltronOmegaEntity;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/sokoviakneel.flag = "<out dir>". */
+public final class SokoviaKneelFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, film;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	/** World-space camera: x, y, z, yaw, pitch (null = the normal camera). */
+	public static volatile double[] camPose;
+
+	private static UltronOmegaEntity omega;
+	private static SokoviaFinale finale;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("sokoviakneel.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		film = new File(out, "film");
+		film.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SokoviaKneelFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "sokoviakneel-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc, int i) {
+		Screenshot.grab(film, String.format("f%03d.png", i), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam(Vec3 eye, Vec3 look) {
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false; // the gold tint, the boss bar and the win title are HUD
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static Vec3 nx(double dx, double dy, double dz) {
+		return new Vec3(base.getX() + 0.5 + dx, base.getY() + dy, base.getZ() + 0.5 + dz);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 10, false, false));
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 6.5, 180f, 0f);
+	}
+
+	/** A FIGHT-phase finale whose floor is the flat ground here, the player its fighter, and the real Omega. */
+	private static void startFight(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		ContagionState st = ContagionState.get(level);
+		st.stage = ContagionState.Stage.FINALE;
+		st.nextNexusAt = level.getGameTime() + 10_000_000L;
+		st.nextHuntersAt = level.getGameTime() + 10_000_000L;
+		SokoviaFinale f = new SokoviaFinale();
+		f.setSiteForTest(base.below(ContagionConfig.finale().height + 1));
+		f.phase = SokoviaFinale.Phase.FIGHT;
+		f.phaseStart = level.getGameTime();
+		f.omegaSpawned = true;
+		f.fighters.add(p.getUUID());
+		st.finale = f;
+		finale = f;
+		omega = ContagionEntityTypes.ULTRON_OMEGA.create(level);
+		Vec3 at = nx(0, 2, -5);
+		omega.moveTo(at.x, at.y, at.z, 0f, 0f);
+		omega.configure(1, 1);
+		level.addFreshEntity(omega);
+		f.omega = omega.getUUID();
+		st.setDirty();
+		System.out.println("[HARNESS] finale FIGHT, omega " + omega.getUUID() + " centre " + f.centre());
+	}
+
+	/** He falls to 0: the Vision moment. A Tusk Spin Charge due in 1 s rides on him -- the curse behind the v0.18.4 hang. */
+	private static void beat(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		omega.moveTo(nx(0, 1.5, -3).x, nx(0, 1.5, -3).y, nx(0, 1.5, -3).z, 0f, 0f);
+		omega.setDeltaMovement(Vec3.ZERO);
+		omega.invulnerableTime = 0;
+		omega.hurt(level.damageSources().playerAttack(p), omega.getHealth() * 5f);
+		omega.setAttached(ModAttachments.SPIN_CHARGE, new SpinCharge(p.getUUID(), level.getGameTime() + 20));
+		System.out.println("[HARNESS] beaten: vision=" + omega.inVision() + " health=" + omega.getHealth());
+	}
+
+	private static void report(ServerPlayer p) {
+		ContagionState st = ContagionState.get(p.serverLevel());
+		System.out.println("[HARNESS] t=" + p.serverLevel().getGameTime() + " omega alive=" + omega.isAlive() + " vision=" + omega.inVision()
+				+ " visionTicks=" + omega.visionTicks() + " health=" + omega.getHealth() + " move=" + omega.move() + " finale="
+				+ (st.finale == null ? "null" : st.finale.phase + "/" + st.finale.outcome) + " ourFinale=" + finale.phase + "/" + finale.outcome
+				+ " omegaBeaten=" + st.omegaBeaten + " stage=" + st.stage);
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		at(0, () -> server(mc, SokoviaKneelFilmHarness::startFight));
+		at(4, () -> cam(nx(7, 3.2, 7), nx(0, 1.8, -2)));
+		at(50, () -> shot(mc, "omega_fight"));
+		at(60, () -> server(mc, SokoviaKneelFilmHarness::beat));
+		at(62, () -> cam(nx(5.5, 2.6, 5.5), nx(0, 1.4, -2.5)));
+		// the kneel, the curses, the self-destruct, the win: one frame every 2 ticks
+		for (int i = 0; i < 175; i++) {
+			final int n = i;
+			at(64 + i * 2, () -> frame(mc, n));
+		}
+		for (int s = 60; s <= 420; s += 20) {
+			at(s, () -> server(mc, SokoviaKneelFilmHarness::report));
+		}
+		at(100, () -> shot(mc, "vision_kneel_gold"));
+		at(180, () -> shot(mc, "vision_after_spin_charge_curses"));
+		at(300, () -> shot(mc, "self_destruct_ring"));
+		at(345, () -> shot(mc, "sokovia_win_title"));
+		at(380, () -> cam(nx(3.5, 2.6, 4), nx(0, 0.5, 0)));
+		at(390, () -> shot(mc, "win_chest"));
+		final int end = 430;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SokoviaKneelFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SokoviaKneelFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SOKOVIAKNEEL_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/SokoviaKneelHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the SokoviaKneelFilmHarness's fixed world-space camera. */
+@Mixin(Camera.class)
+public abstract class SokoviaKneelHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.SokoviaKneelFilmHarness.camPose;
+		if (c != null && entity != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}
