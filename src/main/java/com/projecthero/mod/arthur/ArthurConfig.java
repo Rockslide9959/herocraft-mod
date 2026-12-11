@@ -58,10 +58,17 @@ public final class ArthurConfig {
 	/** After the fight the seals close one per this many ticks. */
 	public static final int SEAL_CLOSE_INTERVAL = S;
 
-	// ---------------------------------------------------------------- R: Excalibur Slash (combo)
-	public static final float SLASH_DAMAGE_1 = 8f;
+	// ---------------------------------------------------------------- left click: the Knight's Combo (v0.18.5; was R)
+	public static final float SLASH_DAMAGE_1 = 9f;
 	public static final float SLASH_DAMAGE_2 = 9f;
-	public static final float SLASH_DAMAGE_3 = 12f;
+	public static final float SLASH_DAMAGE_3 = 11f;
+	/** The 4th hit: the lunging thrust (a narrower arc, longer reach, a knock-back). */
+	public static final float SLASH_DAMAGE_4 = 15f;
+	public static final double SLASH_THRUST_ARC_DEG = 40.0;
+	public static final double SLASH_THRUST_REACH = 1.5;
+	/** Sprinting into the first hit lunges him forward (horizontal speed) with this much more reach. */
+	public static final double SLASH_LUNGE_SPEED = 1.15;
+	public static final double SLASH_LUNGE_REACH = 2.0;
 	public static final double SLASH_REACH = 4.0;
 	public static final double SLASH_ARC_DEG = 100.0;
 	/** The next press within this window continues the combo. */
@@ -86,12 +93,63 @@ public final class ArthurConfig {
 	public static final double GUST_PUSH = 1.0;
 	public static final int STRIKE_AIR_COOLDOWN = 8 * S;
 
-	// ---------------------------------------------------------------- G: Instinct Counter
+	// ---------------------------------------------------------------- right click: Knight's Guard / Instinct Parry (v0.18.5; was G)
+	/** The parry costs this much when it lands (a window only opens with the mana for it). */
 	public static final float COUNTER_COST = 10f;
-	public static final int COUNTER_WINDOW = 12;
-	public static final float COUNTER_DAMAGE = 14f;
+	/** Raising the guard opens a parry window this long (twice as long from 10 open seals). */
+	public static final int COUNTER_WINDOW = 5;
+	public static final float COUNTER_DAMAGE = 16f;
 	public static final int COUNTER_STAGGER = S;
-	public static final int COUNTER_COOLDOWN = 6 * S;
+	/** After a parry lands. */
+	public static final int COUNTER_COOLDOWN = 4 * S;
+	/** After a window passes with no hit, before raising the guard opens another (no parry spam). */
+	public static final int PARRY_RETRY = S;
+	/** Held guard: this much off hits from the front (a 120-degree arc). */
+	public static final float GUARD_REDUCTION = 0.60f;
+	public static final double GUARD_ARC_DEG = 120.0;
+	/** The guard breaks after taking this much (raw) in hits; it drains 4 a second while nothing hits it. */
+	public static final float GUARD_BREAK = 30f;
+	public static final float GUARD_RECOVER = 4f;
+	public static final int GUARD_BROKEN_TICKS = 3 * S;
+
+	// ---------------------------------------------------------------- Shift+R: Wind Blade (v0.18.5)
+	public static final float WIND_BLADE_COST = 12f;
+	public static final float WIND_BLADE_DAMAGE = 10f;
+	public static final double WIND_BLADE_RANGE = 18.0;
+	/** Blocks a tick. */
+	public static final double WIND_BLADE_SPEED = 1.5;
+	public static final double WIND_BLADE_RADIUS = 1.2;
+	public static final int WIND_BLADE_CHARGES = 2;
+	/** 3 charges from 5 open seals (Gale). */
+	public static final int WIND_BLADE_CHARGES_GALE = 3;
+	/** One charge comes back every this many ticks. */
+	public static final int WIND_BLADE_RECHARGE = 5 * S;
+	/** Between two throws. */
+	public static final int WIND_BLADE_COOLDOWN = 8;
+
+	// ---------------------------------------------------------------- Shift+G: Giant-Slayer (v0.18.5)
+	public static final float GIANT_SLAYER_COST = 30f;
+	public static final int GIANT_SLAYER_WINDUP = 16;
+	public static final float GIANT_SLAYER_DAMAGE = 24f;
+	/** Times this against bosses and big creatures, before Gigantic Beast Hunt's 1.35 (so about 48). */
+	public static final float GIANT_SLAYER_GIANT_MULT = 1.5f;
+	public static final double GIANT_SLAYER_LENGTH = 3.5;
+	public static final double GIANT_SLAYER_WIDTH = 1.3;
+	/** From 10 open seals (Holy Swordsman) a wave of light runs on this far for half the damage. */
+	public static final double GIANT_SLAYER_WAVE = 10.0;
+	public static final int GIANT_SLAYER_COOLDOWN = 18 * S;
+
+	// ---------------------------------------------------------------- the 13 Seals' milestones (v0.18.5)
+	/** Blade of Light: the Knight's Combo +15% and a gold trail. */
+	public static final int SEALS_LIGHT = 3;
+	public static final float LIGHT_MULT = 1.15f;
+	/** Gale: Wind Blade's 3rd charge, Strike Air reaches 13 blocks. */
+	public static final int SEALS_GALE = 5;
+	public static final double STRIKE_AIR_RANGE_GALE = 13.0;
+	/** Holy Swordsman: Giant-Slayer's wave of light, the parry window doubles. */
+	public static final int SEALS_HOLY = 10;
+	/** Full Release (all 13): every move +20%, mana twice as fast, the armour glows gold. */
+	public static final float FULL_RELEASE_MULT = 1.20f;
 
 	// ---------------------------------------------------------------- Shift+G: Mana Burst Smash
 	public static final float SMASH_COST = 25f;

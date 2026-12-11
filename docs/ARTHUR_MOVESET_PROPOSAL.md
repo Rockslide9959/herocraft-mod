@@ -1,6 +1,7 @@
-# Arthur Pendragon: moveset proposal (v0.18.5, NOT BUILT, waiting for the user's approval)
+# Arthur Pendragon: moveset proposal (v0.18.5, APPROVED 2026-12-11 and BUILT; see ARTHUR_PENDRAGON_DESIGN.md for the final numbers)
 
-Stage 2 of finishing Arthur. Stage 1 (the H form, the Kari skin, the waist cloth) is built. Nothing below is built until the user approves.
+Stage 2 of finishing Arthur. The user approved it as written (with the seal milestones) and asked for the new Excalibur look; the open
+questions went with the recommended answers: right click is guard/parry, Giant-Slayer strips Resistance and Absorption, no Avalon.
 
 House rules: **H** selects the power and toggles the form (never an ability), **no N**, **X = movement**, **V = utility/mode**,
 **R/G/Z/C (+Shift) = attacks**, **left click = the sword combo**. Every move needs the form. Numbers are starting points for the

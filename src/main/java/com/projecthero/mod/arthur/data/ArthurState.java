@@ -61,6 +61,16 @@ public final class ArthurState {
 	/** R: the step of the combo the last slash was (1..3) and when. */
 	public int comboStep;
 	public long comboAt;
+	/** v0.18.5 right click: raw damage the held guard has taken (it breaks at 30), and until when it is broken. */
+	public float guardDamage;
+	public long guardBrokenUntil;
+	/** v0.18.5 Shift+R: Wind Blade charges, and when the next one comes back (0 = full). */
+	public int windCharges = 2;
+	public long windChargeAt;
+	/** v0.18.5 Shift+G: Giant-Slayer winding up since (0 = no). */
+	public long giantStart;
+	/** v0.18.5: the highest seal milestone already announced (3 / 5 / 7 / 10 / 13; 0 = none). */
+	public int milestone;
 	/** Move id -> game time it is ready again. */
 	public Map<String, Long> abilityReadyAt = new HashMap<>();
 
@@ -97,6 +107,12 @@ public final class ArthurState {
 		t.putLong("warn_at", warnAt);
 		t.putInt("combo_step", comboStep);
 		t.putLong("combo_at", comboAt);
+		t.putFloat("guard_damage", guardDamage);
+		t.putLong("guard_broken_until", guardBrokenUntil);
+		t.putInt("wind_charges", windCharges);
+		t.putLong("wind_charge_at", windChargeAt);
+		t.putLong("giant_start", giantStart);
+		t.putInt("milestone", milestone);
 		CompoundTag cds = new CompoundTag();
 		abilityReadyAt.forEach(cds::putLong);
 		t.put("ability_ready_at", cds);
@@ -129,6 +145,12 @@ public final class ArthurState {
 		s.warnAt = t.getLong("warn_at");
 		s.comboStep = t.getInt("combo_step");
 		s.comboAt = t.getLong("combo_at");
+		s.guardDamage = t.getFloat("guard_damage");
+		s.guardBrokenUntil = t.getLong("guard_broken_until");
+		s.windCharges = t.contains("wind_charges") ? t.getInt("wind_charges") : 2;
+		s.windChargeAt = t.getLong("wind_charge_at");
+		s.giantStart = t.getLong("giant_start");
+		s.milestone = t.getInt("milestone");
 		CompoundTag cds = t.getCompound("ability_ready_at");
 		for (String k : cds.getAllKeys()) {
 			s.abilityReadyAt.put(k, cds.getLong(k));

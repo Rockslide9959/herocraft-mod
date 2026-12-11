@@ -150,6 +150,34 @@ public final class ArthurItems {
 		public boolean isFoil(ItemStack stack) {
 			return false;
 		}
+
+		/**
+		 * v0.18.5 right click in the Arthur Pendragon form: Knight's Guard (held) -- raising it opens the Instinct Parry window
+		 * ({@link ArthurMoves#guardUp}); {@link ArthurDamage} does the rest. Out of the form (or with the guard broken) it does nothing.
+		 */
+		@Override
+		public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, net.minecraft.world.InteractionHand hand) {
+			ItemStack stack = player.getItemInHand(hand);
+			if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || !Arthur.inForm(player) || Arthur.guardBroken(player)
+					|| ArthurMoves.busy(player)) {
+				return net.minecraft.world.InteractionResultHolder.pass(stack);
+			}
+			player.startUsingItem(hand);
+			if (player instanceof ServerPlayer sp) {
+				ArthurMoves.guardUp(sp);
+			}
+			return net.minecraft.world.InteractionResultHolder.consume(stack);
+		}
+
+		@Override
+		public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) {
+			return net.minecraft.world.item.UseAnim.BLOCK;
+		}
+
+		@Override
+		public int getUseDuration(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
+			return 72000;
+		}
 	}
 
 	/** The Sword in the Stone: a mossy stone with Excalibur standing in it (or, pulled, just the slit). Unbreakable. */

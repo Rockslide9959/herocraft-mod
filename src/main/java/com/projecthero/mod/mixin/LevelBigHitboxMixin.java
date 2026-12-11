@@ -35,7 +35,7 @@ public abstract class LevelBigHitboxMixin implements BigHitboxes.Holder {
 	@Inject(method = "getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;",
 			at = @At("RETURN"))
 	private void projecthero$addBig(Entity except, AABB box, Predicate<? super Entity> predicate, CallbackInfoReturnable<List<Entity>> cir) {
-		if (!projecthero$big.isEmpty()) {
+		if (!projecthero$big.isEmpty() || !((Level) (Object) this).players().isEmpty()) { // v0.18.5: giant aliens' bodies (BigHitboxes.addGiants)
 			BigHitboxes.addMissed((Level) (Object) this, except, box, predicate, cir.getReturnValue());
 		}
 	}
@@ -44,7 +44,7 @@ public abstract class LevelBigHitboxMixin implements BigHitboxes.Holder {
 			at = @At("RETURN"))
 	private <T extends Entity> void projecthero$addBigTyped(EntityTypeTest<Entity, T> test, AABB box, Predicate<? super T> predicate,
 			List<? super T> out, int max, CallbackInfo ci) {
-		if (!projecthero$big.isEmpty()) {
+		if (!projecthero$big.isEmpty() || !((Level) (Object) this).players().isEmpty()) { // v0.18.5: giant aliens' bodies (BigHitboxes.addGiants)
 			BigHitboxes.addMissed((Level) (Object) this, test, box, predicate, out, max);
 		}
 	}

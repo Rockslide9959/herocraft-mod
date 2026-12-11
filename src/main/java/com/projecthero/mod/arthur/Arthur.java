@@ -167,6 +167,39 @@ public final class Arthur {
 		return s != null && s.hasPower && s.burstUntil > now(player);
 	}
 
+	/** v0.18.5 Shift+R: Wind Blade charges ready. Client-safe. */
+	public static int windCharges(Player player) {
+		ArthurState s = peek(player);
+		return s == null || !s.hasPower ? 0 : s.windCharges;
+	}
+
+	/** v0.18.5 Shift+R: how many Wind Blade charges he can hold (3 from 5 open seals). Client-safe. */
+	public static int windChargesMax(Player player) {
+		return seals(player) >= ArthurConfig.SEALS_GALE ? ArthurConfig.WIND_BLADE_CHARGES_GALE : ArthurConfig.WIND_BLADE_CHARGES;
+	}
+
+	/** v0.18.5 right click: the guard is broken (it can't be raised). Client-safe. */
+	public static boolean guardBroken(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.guardBrokenUntil > now(player);
+	}
+
+	/** v0.18.5 right click: holding Excalibur's guard up in the form. Client-safe. */
+	public static boolean guarding(Player player) {
+		return inForm(player) && player.isUsingItem() && player.getUseItem().is(ArthurItems.EXCALIBUR);
+	}
+
+	/** v0.18.5 Shift+G: Giant-Slayer winding up. Client-safe. */
+	public static boolean giantWindingUp(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.giantStart > 0L;
+	}
+
+	/** v0.18.5: all 13 seals open -- the Full Release state. Client-safe. */
+	public static boolean fullRelease(Player player) {
+		return seals(player) >= ArthurConfig.SEALS;
+	}
+
 	/** G: in the counter stance. Client-safe. */
 	public static boolean countering(Player player) {
 		ArthurState s = peek(player);
@@ -318,6 +351,9 @@ public final class Arthur {
 		}
 		if (target != null && isGiant(target)) {
 			amount *= ArthurConfig.GIANT_BONUS;
+		}
+		if (fullRelease(player)) {
+			amount *= ArthurConfig.FULL_RELEASE_MULT; // v0.18.5: the 13th seal's milestone
 		}
 		return amount;
 	}
@@ -648,6 +684,9 @@ public final class Arthur {
 		}
 		// mana
 		float regen = s.seals > 0 ? ArthurConfig.MANA_REGEN_SEALED_OPEN : ArthurConfig.MANA_REGEN;
+		if (s.seals >= ArthurConfig.SEALS) {
+			regen *= 2f; // v0.18.5: Full Release
+		}
 		if (!s.hasPower || s.excaliburFireStart == 0L) {
 			s.mana = Math.min(ArthurConfig.MANA_MAX, s.mana + regen / 20f);
 		}

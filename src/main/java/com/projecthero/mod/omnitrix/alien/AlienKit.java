@@ -258,6 +258,17 @@ public abstract class AlienKit {
 	}
 
 	/**
+	 * v0.18.5 (Way Big, user: "make Way Big's hitbox as big as his player model, right now it's small and in between his legs"): the body
+	 * that can be HIT, when it is far bigger than the box he moves with -- boxes relative to his feet ({@link AlienHitBody.Part}). Blocks, fluids and collisions keep reading the small box from {@link #body}; every hit test (swords, the crosshair,
+	 * arrows, beams, area powers, a mob's reach) tests this one ({@link AlienHitBody}). Null = the hitbox is the body. Answer from
+	 * synced state only (both sides ask).
+	 */
+	@Nullable
+	public java.util.List<AlienHitBody.Part> hitBody(Player p) {
+		return null;
+	}
+
+	/**
 	 * v0.17.1 (Wildmutt): the hitbox and eye height for {@code pose} while transformed, or null for the player's own (scaled
 	 * by the {@code scale} stat as usual). A quadruped answers STANDING / CROUCHING with a wide, low box. Asked on both sides
 	 * ({@code mixin/OmnitrixAlienBodyMixin} refreshes the dimensions whenever the answer changes, so reverting restores the

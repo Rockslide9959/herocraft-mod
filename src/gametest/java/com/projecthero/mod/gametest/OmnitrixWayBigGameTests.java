@@ -3,6 +3,7 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.omnitrix.Omnitrix;
+import com.projecthero.mod.omnitrix.alien.AlienHitBody;
 import com.projecthero.mod.omnitrix.alien.AlienKit;
 import com.projecthero.mod.omnitrix.alien.Aliens;
 import com.projecthero.mod.omnitrix.alien.waybig.WayBigKit;
@@ -16,14 +17,19 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -188,6 +194,57 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		Omnitrix.revert(p, Omnitrix.Reason.REVOKE);
 		p.refreshDimensions();
 		helper.assertTrue(p.getEyeHeight() < 2f && p.isAffectedByFluids(), "turning back gives him his own body");
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.5 (user: "make Way Big's hitbox as big as his player model, right now it's small and in between his legs"): he still MOVES with
+	 * the small feet box, but his whole body (a player's hitbox at his size, 33 x 33 x 100) is what gets hit: area searches find him up at
+	 * his chest, a shot at his chest lands, a sword's reach is measured to his body, and a zombie beside his leg can hit him. A shot from
+	 * inside the body (between his feet) passes through to what it was aimed at, and his head fin can be shot. Compact shrinks it to 5 x 15,
+ * and turning back ends it.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void wayBigIsHitWhereHisBodyIsDrawn(GameTestHelper helper) {
+		ServerPlayer p = wayBig(helper);
+		helper.assertTrue(Math.abs(p.getBbHeight() - WayBigKit.COLOSSAL_BOX_H) < 0.1f, "he moves with the small box: " + p.getBbHeight());
+		AABB body = AlienHitBody.world(p);
+		helper.assertTrue(body.getYsize() > 99 && body.getXsize() > 32 && body.getXsize() < 34, "the body is a player's hitbox at 100 blocks: " + body);
+		AABB chest = AABB.ofSize(p.position().add(0, 50, 12), 1, 1, 1);
+		helper.assertTrue(p.getBoundingBox().intersects(chest), "his box meets a box at his chest");
+		helper.assertTrue(helper.getLevel().getEntities((Entity) null, chest, e -> e == p).contains(p), "an area search at his chest finds him");
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(LivingEntity.class, chest, e -> e == p).contains(p), "a typed search too");
+		Zombie shooter = zombie(helper, 3.5, 2, 6.5);
+		Vec3 from = p.position().add(0, 50, 40), to = p.position().add(0, 50, -40);
+		EntityHitResult shot = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, from, to, new AABB(from, to).inflate(1), e -> e == p);
+		helper.assertTrue(shot != null && shot.getEntity() == p && shot.getLocation().z > p.getZ() + 15, "a shot at his chest lands on his chest");
+		helper.assertTrue(p.getBoundingBox().distanceToSqr(p.position().add(0, 50, 18)) < 9, "a sword 2 blocks from his chest is in reach (server check)");
+		helper.assertTrue(shooter.isWithinMeleeAttackRange(p), "a zombie beside his leg, 5 blocks from his feet, can hit him");
+		// the head fin rises 30 blocks over his head: a shot at it lands (and counts as the fin), a shot beside it does not
+		Vec3 finFrom = p.position().add(40, 115, 0), finTo = p.position().add(-40, 115, 0);
+		EntityHitResult fin = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, finFrom, finTo, new AABB(finFrom, finTo).inflate(1), e -> e == p);
+		helper.assertTrue(fin != null && fin.getEntity() == p && fin.getLocation().y > p.getY() + 100, "a shot at the head fin lands on it");
+		Vec3 besideFrom = finFrom.add(0, 0, 20), besideTo = finTo.add(0, 0, 20);
+		helper.assertTrue(ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, besideFrom, besideTo, new AABB(besideFrom, besideTo).inflate(1),
+				e -> e == p) == null, "a shot 20 blocks beside the fin misses");
+		helper.assertFalse(p.isPushable(), "the mobs standing inside his body don't shove him about");
+		// from between his feet: through him to what it was aimed at
+		Vec3 in = p.position().add(4, 1, 0), out = p.position().add(4, 1, 3);
+		helper.assertTrue(ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, in, out, new AABB(in, out).inflate(1), e -> e == p) == null,
+				"a shot from inside his body passes through it");
+		// Compact: 5 x 15
+		tap(p, AbilitySlot.SLOT_5, false);
+		p.refreshDimensions();
+		body = AlienHitBody.world(p);
+		helper.assertTrue(body.getYsize() > 14.9 && body.getYsize() < 15.1 && body.getXsize() < 5.1, "Compact: the body is 5 x 15: " + body);
+		helper.assertFalse(p.getBoundingBox().intersects(chest), "Compact: nothing up at the giant's chest");
+		// turning back: his own box at once, even before his dimensions refresh
+		Omnitrix.revert(p, Omnitrix.Reason.REVOKE);
+		helper.assertFalse(p.getBoundingBox().intersects(AABB.ofSize(p.position().add(0, 7, 2), 1, 1, 1)), "turned back: no giant body");
+		p.refreshDimensions();
+		helper.assertFalse(p.getBoundingBox() instanceof AlienHitBody.Box, "turned back: a plain box again");
+		helper.assertTrue(p.getBbHeight() < 2f && !shooter.isWithinMeleeAttackRange(p), "turned back: the zombie 5 blocks away is out of reach");
+		helper.assertTrue(p.isPushable(), "turned back: pushable again");
 		helper.succeed();
 	}
 

@@ -44,7 +44,10 @@ public final class ArthurMod {
 				(payload, context) -> context.server().execute(() -> {
 					ServerPlayer p = context.player();
 					if (Arthur.hasPower(p) && !com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) {
-						Arthur.toggleForm(p);
+						switch (payload.action()) {
+							case TOGGLE_FORM -> Arthur.toggleForm(p);
+							case COMBO -> ArthurMoves.combo(p);
+						}
 					}
 				}));
 		ServerPlayerEvents.JOIN.register(Arthur::onPlayerJoin);

@@ -1,5 +1,6 @@
 package com.projecthero.mod.arthur;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,25 @@ public final class ArthurMoves {
 		long smashStart;
 		boolean smashAirborne;
 		boolean journeyAirborne;
+		/** v0.18.5 Shift+R: the crescents in flight. */
+		final List<Blade> blades = new ArrayList<>();
+	}
+
+	/** v0.18.5 Shift+R: one Wind Blade crescent in flight (server only). */
+	static final class Blade {
+		Vec3 pos;
+		final Vec3 dir;
+		final Vec3 side;
+		double travelled;
+		final boolean wind;
+		final Set<Integer> hit = new HashSet<>();
+
+		Blade(Vec3 pos, Vec3 dir, Vec3 side, boolean wind) {
+			this.pos = pos;
+			this.dir = dir;
+			this.side = side;
+			this.wind = wind;
+		}
 	}
 
 	private static final Map<UUID, Run> RUNS = new ConcurrentHashMap<>();
@@ -71,6 +91,7 @@ public final class ArthurMoves {
 		if (r != null) {
 			r.thrustLeft = 0;
 			r.thrustHit.clear();
+			r.blades.clear();
 		}
 	}
 
@@ -79,7 +100,7 @@ public final class ArthurMoves {
 	/** Charging or firing one of the big ones: nothing else but Invisible Air. Client-safe. */
 	public static boolean busy(Player p) {
 		return Arthur.lanceCharging(p) || Arthur.lanceFiring(p) || Arthur.excaliburCharging(p) || Arthur.excaliburFiring(p)
-				|| Arthur.dragonCharging(p);
+				|| Arthur.dragonCharging(p) || Arthur.giantWindingUp(p);
 	}
 
 	/** A press. True if the move went off. */
@@ -103,6 +124,8 @@ public final class ArthurMoves {
 			case ArthurAbilityManager.BURST -> burst(p);
 			case ArthurAbilityManager.AIR -> Arthur.toggleAir(p);
 			case ArthurAbilityManager.RALLY -> rally(p) >= 0;
+			case ArthurAbilityManager.WIND_BLADE -> windBlade(p);
+			case ArthurAbilityManager.GIANT_SLAYER -> giantSlayer(p);
 			default -> false;
 		};
 		if (done && ArthurAbilityManager.AIR.equals(id)) {
@@ -164,35 +187,67 @@ public final class ArthurMoves {
 		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, amp, true, false, false));
 	}
 
-	// ================================================================ R: Excalibur Slash (3-hit combo)
+	// ================================================================ left click: the Knight's Combo (4 hits; v0.18.5, was R)
+
+	/** A left click with Excalibur in hand in the form ({@code ArthurActionPayload.COMBO}). Refused out of rhythm (the hit gap). */
+	public static boolean combo(ServerPlayer p) {
+		if (!Arthur.inForm(p) || !p.getMainHandItem().is(ArthurItems.EXCALIBUR) || p.isUsingItem()) {
+			return false;
+		}
+		return use(p, ArthurAbilityManager.SLASH);
+	}
 
 	static boolean slash(ServerPlayer p) {
 		Arthur.drawExcalibur(p);
 		ArthurState s = Arthur.state(p);
 		long now = Arthur.now(p);
-		int step = s.comboStep > 0 && s.comboStep < 3 && now - s.comboAt <= ArthurConfig.SLASH_COMBO_WINDOW ? s.comboStep + 1 : 1;
+		int step = s.comboStep > 0 && s.comboStep < 4 && now - s.comboAt <= ArthurConfig.SLASH_COMBO_WINDOW ? s.comboStep + 1 : 1;
 		ArthurState n = s.copy();
-		n.comboStep = step == 3 ? 0 : step;
+		n.comboStep = step == 4 ? 0 : step;
 		n.comboAt = now;
 		Arthur.save(p, n);
-		int hits = slashHit(p, step);
-		p.swing(step == 2 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, true);
-		Arthur.startCooldown(p, ArthurAbilityManager.SLASH, step == 3 ? ArthurConfig.SLASH_FINISHER_COOLDOWN : ArthurConfig.SLASH_COOLDOWN);
+		boolean lunge = step == 1 && p.isSprinting() && p.getVehicle() == null;
+		if (lunge) {
+			Vec3 look = p.getLookAngle();
+			Vec3 flat = new Vec3(look.x, 0, look.z);
+			if (flat.lengthSqr() > 1.0e-6) {
+				flat = flat.normalize().scale(ArthurConfig.SLASH_LUNGE_SPEED);
+				p.setDeltaMovement(flat.x, Math.max(p.getDeltaMovement().y, 0.12), flat.z);
+				p.hurtMarked = true;
+			}
+		}
+		int hits = slashHit(p, step, lunge);
+		p.swing(InteractionHand.MAIN_HAND, true);
+		Arthur.startCooldown(p, ArthurAbilityManager.SLASH, step == 4 ? ArthurConfig.SLASH_FINISHER_COOLDOWN : ArthurConfig.SLASH_COOLDOWN);
 		return hits >= 0;
 	}
 
-	/** One slash of the combo (1..3): everything in the 100-degree arc within reach. Public for the tests. Returns how many it hit. */
 	public static int slashHit(ServerPlayer p, int step) {
+		return slashHit(p, step, false);
+	}
+
+	/**
+	 * One hit of the combo (1..4): 1-3 cut everything in the 100-degree arc within reach, 4 is the lunging thrust (a 40-degree arc, 1.5
+	 * more reach, a knock-back). From 3 open seals (Blade of Light) +15% and a gold trail. Public for the tests. Returns how many it hit.
+	 */
+	public static int slashHit(ServerPlayer p, int step, boolean lunge) {
 		float dmg = switch (step) {
 			case 2 -> ArthurConfig.SLASH_DAMAGE_2;
 			case 3 -> ArthurConfig.SLASH_DAMAGE_3;
+			case 4 -> ArthurConfig.SLASH_DAMAGE_4;
 			default -> ArthurConfig.SLASH_DAMAGE_1;
 		};
 		dmg = air(p, dmg);
-		double reach = ArthurConfig.SLASH_REACH + (Arthur.invisibleAir(p) ? ArthurConfig.AIR_REACH : 0.0);
+		boolean light = Arthur.seals(p) >= ArthurConfig.SEALS_LIGHT;
+		if (light) {
+			dmg *= ArthurConfig.LIGHT_MULT;
+		}
+		boolean thrust = step == 4;
+		double reach = ArthurConfig.SLASH_REACH + (Arthur.invisibleAir(p) ? ArthurConfig.AIR_REACH : 0.0)
+				+ (thrust ? ArthurConfig.SLASH_THRUST_REACH : 0.0) + (lunge ? ArthurConfig.SLASH_LUNGE_REACH : 0.0);
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle();
-		double cos = Math.cos(Math.toRadians(ArthurConfig.SLASH_ARC_DEG / 2));
+		double cos = Math.cos(Math.toRadians((thrust ? ArthurConfig.SLASH_THRUST_ARC_DEG : ArthurConfig.SLASH_ARC_DEG) / 2));
 		int n = 0;
 		for (LivingEntity e : around(p, eye, reach + 1.0)) {
 			Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
@@ -201,23 +256,43 @@ public final class ArthurMoves {
 				continue;
 			}
 			if (Arthur.hit(p, e, dmg)) {
-				push(e, look, step == 3 ? 0.9 : 0.35, step == 3 ? 0.25 : 0.08);
+				push(e, look, thrust ? 1.0 : 0.35, thrust ? 0.25 : 0.08);
 				n++;
 			}
 		}
 		ServerLevel level = (ServerLevel) p.level();
-		Vec3 c = eye.add(look.scale(2.0)).add(0, -0.3, 0);
-		level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, step == 3 ? 3 : 1, 0.6, 0.15, 0.6, 0.0);
-		if (Arthur.invisibleAir(p)) {
-			level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 6, 0.8, 0.2, 0.8, 0.02);
+		Vec3 right = look.cross(new Vec3(0, 1, 0));
+		right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+		if (thrust) {
+			for (double d = 1.0; d <= reach; d += 0.5) {
+				Vec3 at = eye.add(look.scale(d)).add(0, -0.25, 0);
+				level.sendParticles(light ? Arthur.dust(Arthur.GOLD, 1.0f) : ParticleTypes.CRIT, at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
+			}
+			Vec3 c = eye.add(look.scale(reach * 0.7));
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0.0);
+			Arthur.sound(level, c, SoundEvents.TRIDENT_THROW.value(), 0.6f, 1.3f);
 		} else {
-			level.sendParticles(Arthur.dust(Arthur.GOLD, 1.0f), c.x, c.y, c.z, 8, 0.8, 0.2, 0.8, 0.0);
+			// the cut's arc: 1 right to left, 2 back again, 3 rising
+			Vec3 c = eye.add(look.scale(2.0)).add(0, -0.3, 0);
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0.1, 0.05, 0.1, 0.0);
+			if (light) {
+				for (int k = -4; k <= 4; k++) {
+					double a = k / 4.0;
+					double up = step == 3 ? a * 0.9 : (step == 2 ? -0.15 * a : 0.15 * a);
+					double across = step == 3 ? a * 0.4 : a * 1.3;
+					Vec3 at = eye.add(look.scale(2.0 - Math.abs(a) * 0.4)).add(right.scale(across)).add(0, -0.3 + up, 0);
+					level.sendParticles(Arthur.dust(k % 2 == 0 ? Arthur.GOLD : Arthur.WHITE_GOLD, 1.1f), at.x, at.y, at.z, 1, 0, 0, 0, 0.0);
+				}
+			}
+			if (Arthur.invisibleAir(p)) {
+				level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 4, 0.8, 0.2, 0.8, 0.02);
+			}
+			Arthur.sound(level, c, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.0f + 0.1f * step);
 		}
-		Arthur.sound(level, c, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, step == 3 ? 0.8f : 1.1f + 0.1f * step);
 		return n;
 	}
 
-	// ================================================================ Shift+R: Strike Air
+	// ================================================================ R: Strike Air (v0.18.5: plain R, was Shift+R)
 
 	static boolean strikeAir(ServerPlayer p) {
 		if (!Arthur.spend(p, ArthurConfig.STRIKE_AIR_COST)) {
@@ -236,15 +311,16 @@ public final class ArthurMoves {
 	 */
 	public static int strikeAirBlast(ServerPlayer p) {
 		boolean full = Arthur.invisibleAir(p);
+		double range = Arthur.seals(p) >= ArthurConfig.SEALS_GALE ? ArthurConfig.STRIKE_AIR_RANGE_GALE : ArthurConfig.STRIKE_AIR_RANGE;
 		float dmg = full ? ArthurConfig.STRIKE_AIR_DAMAGE : ArthurConfig.GUST_DAMAGE;
 		double shove = full ? ArthurConfig.STRIKE_AIR_PUSH : ArthurConfig.GUST_PUSH;
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle();
 		double cos = Math.cos(Math.toRadians(ArthurConfig.STRIKE_AIR_CONE_DEG / 2));
 		int n = 0;
-		for (LivingEntity e : around(p, eye, ArthurConfig.STRIKE_AIR_RANGE + 1.0)) {
+		for (LivingEntity e : around(p, eye, range + 1.0)) {
 			Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-			if (to.length() > ArthurConfig.STRIKE_AIR_RANGE || to.normalize().dot(look) < cos) {
+			if (to.length() > range || to.normalize().dot(look) < cos) {
 				continue;
 			}
 			if (Arthur.hit(p, e, dmg)) {
@@ -256,7 +332,7 @@ public final class ArthurMoves {
 			Arthur.releaseAir(p);
 		}
 		ServerLevel level = (ServerLevel) p.level();
-		for (double d = 1.0; d < ArthurConfig.STRIKE_AIR_RANGE; d += 1.0) {
+		for (double d = 1.0; d < range; d += 1.0) {
 			Vec3 at = eye.add(look.scale(d));
 			double spread = d * Math.tan(Math.toRadians(ArthurConfig.STRIKE_AIR_CONE_DEG / 2)) * 0.6;
 			level.sendParticles(full ? ParticleTypes.GUST : ParticleTypes.CLOUD, at.x, at.y, at.z, full ? 1 : 3, spread, spread * 0.5, spread, 0.02);
@@ -266,26 +342,58 @@ public final class ArthurMoves {
 		return n;
 	}
 
-	// ================================================================ G: Instinct Counter
+	// ================================================================ right click: Knight's Guard / Instinct Parry (v0.18.5, was G)
 
+	/**
+	 * Raising the guard (right click with Excalibur, {@code ExcaliburItem#use}) opens the parry window: a hit in the next 0.25 s (0.5 s
+	 * from 10 open seals) is cancelled and answered. Only with the mana for it, and not again for 1 s after a window that caught nothing.
+	 */
 	static boolean counter(ServerPlayer p) {
-		if (!Arthur.spend(p, ArthurConfig.COUNTER_COST)) {
+		if (Arthur.mana(p) < ArthurConfig.COUNTER_COST) {
 			return false;
 		}
-		Arthur.drawExcalibur(p);
 		ArthurState n = Arthur.state(p).copy();
-		n.counterUntil = Arthur.now(p) + ArthurConfig.COUNTER_WINDOW;
+		long now = Arthur.now(p);
+		int window = Arthur.seals(p) >= ArthurConfig.SEALS_HOLY ? ArthurConfig.COUNTER_WINDOW * 2 : ArthurConfig.COUNTER_WINDOW;
+		n.counterUntil = now + window;
+		n.abilityReadyAt.put(ArthurAbilityManager.COUNTER, now + window + ArthurConfig.PARRY_RETRY);
 		Arthur.save(p, n);
-		Arthur.startCooldown(p, ArthurAbilityManager.COUNTER, ArthurConfig.COUNTER_COOLDOWN);
-		Arthur.sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.7f, 1.4f);
+		Arthur.sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.6f, 1.5f);
 		return true;
 	}
 
-	/** The stance caught a hit from {@code attacker}: he answers (14, a 1 s stagger) if it's within reach. Public for the tests. */
+	/** The guard went up: the parry window if it's ready. Server side of {@code ExcaliburItem#use}. */
+	public static void guardUp(ServerPlayer p) {
+		use(p, ArthurAbilityManager.COUNTER);
+	}
+
+	/** A held guard took {@code raw}: it breaks at 30 (3 s before it rises again). Returns true if it broke. Public for the tests. */
+	public static boolean guardHit(ServerPlayer p, float raw) {
+		ArthurState n = Arthur.state(p).copy();
+		n.guardDamage += raw;
+		ServerLevel level = (ServerLevel) p.level();
+		if (n.guardDamage < ArthurConfig.GUARD_BREAK) {
+			Arthur.save(p, n);
+			Arthur.sound(level, p.position(), SoundEvents.SHIELD_BLOCK, 0.7f, 1.3f);
+			return false;
+		}
+		n.guardDamage = 0f;
+		n.guardBrokenUntil = Arthur.now(p) + ArthurConfig.GUARD_BROKEN_TICKS;
+		Arthur.save(p, n);
+		p.stopUsingItem();
+		Arthur.sound(level, p.position(), SoundEvents.SHIELD_BREAK, 0.9f, 0.9f);
+		level.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 16, 0.4, 0.4, 0.4, 0.2);
+		return true;
+	}
+
+	/** The parry window caught a hit from {@code attacker}: he answers (16, a 1 s stagger) if it's within reach. Public for the tests. */
 	public static boolean riposte(ServerPlayer p, LivingEntity attacker) {
+		Arthur.spend(p, ArthurConfig.COUNTER_COST);
 		ArthurState n = Arthur.state(p).copy();
 		n.counterUntil = 0L;
+		n.abilityReadyAt.put(ArthurAbilityManager.COUNTER, Arthur.now(p) + ArthurConfig.COUNTER_COOLDOWN);
 		Arthur.save(p, n);
+		((ServerLevel) p.level()).sendParticles(ParticleTypes.FLASH, p.getX(), p.getY() + 1.2, p.getZ(), 1, 0, 0, 0, 0);
 		ServerLevel level = (ServerLevel) p.level();
 		Arthur.sound(level, p.position(), SoundEvents.SHIELD_BLOCK, 0.8f, 1.2f);
 		boolean hit = false;
@@ -871,11 +979,264 @@ public final class ArthurMoves {
 		tickExcalibur(p, now);
 		tickDragon(p, now);
 		tickBurst(p, now);
+		tickBlades(p, r);
+		tickGiantSlayer(p, now);
+		tickRecovery(p, now);
+		milestones(p);
 		ArthurState s = Arthur.state(p);
 		if (s.counterUntil > 0L && s.counterUntil <= now) {
 			ArthurState n = s.copy();
 			n.counterUntil = 0L;
 			Arthur.save(p, n);
+		}
+	}
+	// ================================================================ Shift+R: Wind Blade (v0.18.5)
+
+	/** A crescent of compressed air flies 18 blocks down his look, cutting everything on its line once. Uses a charge. */
+	static boolean windBlade(ServerPlayer p) {
+		ArthurState s = Arthur.state(p);
+		if (s.windCharges <= 0 || !Arthur.spend(p, ArthurConfig.WIND_BLADE_COST)) {
+			return false;
+		}
+		Arthur.drawExcalibur(p);
+		ArthurState n = Arthur.state(p).copy();
+		n.windCharges--;
+		if (n.windChargeAt <= 0L) {
+			n.windChargeAt = Arthur.now(p) + ArthurConfig.WIND_BLADE_RECHARGE;
+		}
+		Arthur.save(p, n);
+		launchBlade(p);
+		Arthur.startCooldown(p, ArthurAbilityManager.WIND_BLADE, ArthurConfig.WIND_BLADE_COOLDOWN);
+		p.swing(InteractionHand.MAIN_HAND, true);
+		return true;
+	}
+
+	/** Puts a crescent in flight from his sword hand. Public for the tests. */
+	public static void launchBlade(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		if (Math.abs(p.getXRot()) < 25f) {
+			// a ground-level swing flies level (a slight downward look would put it in the ground a few blocks out)
+			Vec3 flat = new Vec3(look.x, 0, look.z);
+			if (flat.lengthSqr() > 1.0e-6) {
+				look = flat.normalize();
+			}
+		}
+		Vec3 side = look.cross(new Vec3(0, 1, 0));
+		side = side.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : side.normalize();
+		run(p).blades.add(new Blade(p.getEyePosition().add(0, -0.3, 0).add(look.scale(0.8)), look, side, Arthur.invisibleAir(p)));
+		ServerLevel level = (ServerLevel) p.level();
+		Arthur.sound(level, p.position(), SoundEvents.BREEZE_SHOOT, 0.7f, 1.5f);
+		Arthur.sound(level, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.4f);
+	}
+
+	private static void tickBlades(ServerPlayer p, Run r) {
+		if (r.blades.isEmpty()) {
+			return;
+		}
+		ServerLevel level = (ServerLevel) p.level();
+		for (java.util.Iterator<Blade> it = r.blades.iterator(); it.hasNext();) {
+			Blade b = it.next();
+			Vec3 next = b.pos.add(b.dir.scale(ArthurConfig.WIND_BLADE_SPEED));
+			BlockHitResult wall = level.clip(new ClipContext(b.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+			boolean stop = wall.getType() != HitResult.Type.MISS;
+			Vec3 end = stop ? wall.getLocation() : next;
+			for (LivingEntity e : along(p, b.pos, end, ArthurConfig.WIND_BLADE_RADIUS)) {
+				if (b.hit.add(e.getId()) && Arthur.hit(p, e, ArthurConfig.WIND_BLADE_DAMAGE)) {
+					push(e, b.dir, 0.4, 0.1);
+					level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY() + e.getBbHeight() * 0.6, e.getZ(), 6, 0.2, 0.2, 0.2, 0.2);
+				}
+			}
+			// the crescent: a bowed line across the flight, its middle leading
+			for (int k = -5; k <= 5; k++) {
+				double a = k / 5.0;
+				Vec3 at = end.add(b.side.scale(a * 1.1)).subtract(b.dir.scale(a * a * 0.45));
+				level.sendParticles(Arthur.dust(b.wind ? 0xE8F4FF : (k % 2 == 0 ? Arthur.WHITE_GOLD : 0xDDEBFF), 1.2f), at.x, at.y, at.z, 1, 0, 0, 0, 0.0);
+			}
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, end.x, end.y, end.z, 1, 0, 0, 0, 0.0);
+			if (b.wind && p.tickCount % 2 == 0) {
+				level.sendParticles(ParticleTypes.CLOUD, end.x, end.y, end.z, 2, 0.3, 0.1, 0.3, 0.01);
+			}
+			b.pos = end;
+			b.travelled += ArthurConfig.WIND_BLADE_SPEED;
+			if (stop || b.travelled >= ArthurConfig.WIND_BLADE_RANGE) {
+				level.sendParticles(ParticleTypes.GUST, end.x, end.y, end.z, 1, 0, 0, 0, 0.0);
+				it.remove();
+			}
+		}
+	}
+
+	// ================================================================ Shift+G: Giant-Slayer (v0.18.5)
+
+	/** 0.8 s overhead wind-up as light climbs the blade, then one cleave down a 3.5-block line. */
+	static boolean giantSlayer(ServerPlayer p) {
+		if (!Arthur.spend(p, ArthurConfig.GIANT_SLAYER_COST)) {
+			return false;
+		}
+		Arthur.drawExcalibur(p);
+		ArthurState n = Arthur.state(p).copy();
+		n.giantStart = Arthur.now(p);
+		Arthur.save(p, n);
+		Arthur.startCooldown(p, ArthurAbilityManager.GIANT_SLAYER, ArthurConfig.GIANT_SLAYER_COOLDOWN);
+		slow(p, ArthurConfig.GIANT_SLAYER_WINDUP, 2);
+		ServerLevel level = (ServerLevel) p.level();
+		Arthur.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.6f);
+		Arthur.sound(level, p.position(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.8f, 0.8f);
+		return true;
+	}
+
+	private static void tickGiantSlayer(ServerPlayer p, long now) {
+		ArthurState s = Arthur.state(p);
+		if (s.giantStart <= 0L) {
+			return;
+		}
+		long age = now - s.giantStart;
+		ServerLevel level = (ServerLevel) p.level();
+		if (age < ArthurConfig.GIANT_SLAYER_WINDUP) {
+			// the light climbing the raised blade
+			double t = age / (double) ArthurConfig.GIANT_SLAYER_WINDUP;
+			Vec3 at = p.position().add(0, 2.0 + t * 1.2, 0).add(p.getLookAngle().scale(-0.15));
+			level.sendParticles(Arthur.dust(Arthur.WHITE_GOLD, 1.3f), at.x, at.y, at.z, 3, 0.08, 0.15, 0.08, 0.0);
+			if (age % 4 == 0) {
+				level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0.05, 0.05, 0.05, 0.01);
+			}
+			return;
+		}
+		ArthurState n = s.copy();
+		n.giantStart = 0L;
+		Arthur.save(p, n);
+		giantCleave(p);
+	}
+
+	/**
+	 * The cleave: 24 down a 3.5-block line (x1.5 against bosses and big creatures, before Gigantic Beast Hunt), and it strips their
+	 * Resistance and Absorption. From 10 open seals (Holy Swordsman) a wave of light runs on 10 blocks for half. Public for the tests.
+	 */
+	public static int giantCleave(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		Vec3 flat = new Vec3(look.x, 0, look.z);
+		flat = flat.lengthSqr() < 1.0e-6 ? new Vec3(0, 0, 1) : flat.normalize();
+		Vec3 from = p.position().add(0, 0.9, 0);
+		Vec3 end = beamEnd(p, from, flat, ArthurConfig.GIANT_SLAYER_LENGTH);
+		ServerLevel level = (ServerLevel) p.level();
+		int n = 0;
+		Set<Integer> done = new HashSet<>();
+		for (LivingEntity e : along(p, from, end, ArthurConfig.GIANT_SLAYER_WIDTH)) {
+			done.add(e.getId());
+			if (cleave(p, e, ArthurConfig.GIANT_SLAYER_DAMAGE)) {
+				n++;
+			}
+		}
+		boolean holy = Arthur.seals(p) >= ArthurConfig.SEALS_HOLY;
+		if (holy) {
+			Vec3 waveEnd = beamEnd(p, from, flat, ArthurConfig.GIANT_SLAYER_WAVE);
+			for (LivingEntity e : along(p, from, waveEnd, ArthurConfig.GIANT_SLAYER_WIDTH)) {
+				if (done.add(e.getId()) && cleave(p, e, ArthurConfig.GIANT_SLAYER_DAMAGE * 0.5f)) {
+					n++;
+				}
+			}
+			for (double d = 1.0; d < from.distanceTo(waveEnd); d += 0.6) {
+				Vec3 at = from.add(flat.scale(d));
+				level.sendParticles(ParticleTypes.END_ROD, at.x, at.y - 0.6, at.z, 2, 0.15, 0.4, 0.15, 0.01);
+				level.sendParticles(Arthur.dust(Arthur.WHITE_GOLD, 1.6f), at.x, at.y - 0.3, at.z, 2, 0.1, 0.5, 0.1, 0.0);
+			}
+		}
+		// the cut: a gold line on the ground and a column of light where it lands
+		for (double d = 0.5; d < from.distanceTo(end); d += 0.3) {
+			Vec3 at = from.add(flat.scale(d));
+			level.sendParticles(Arthur.dust(Arthur.GOLD, 1.5f), at.x, p.getY() + 0.1, at.z, 2, 0.05, 0.02, 0.05, 0.0);
+		}
+		level.sendParticles(ParticleTypes.SWEEP_ATTACK, end.x, end.y, end.z, 2, 0.2, 0.3, 0.2, 0.0);
+		level.sendParticles(ParticleTypes.FLASH, end.x, end.y, end.z, 1, 0, 0, 0, 0.0);
+		Arthur.sound(level, end, SoundEvents.ANVIL_LAND, 0.6f, 0.6f);
+		Arthur.sound(level, end, SoundEvents.TRIDENT_THUNDER.value(), 0.4f, 1.4f);
+		p.swing(InteractionHand.MAIN_HAND, true);
+		return n;
+	}
+
+	private static boolean cleave(ServerPlayer p, LivingEntity e, float dmg) {
+		boolean giant = Arthur.isGiant(e);
+		if (giant) {
+			dmg *= ArthurConfig.GIANT_SLAYER_GIANT_MULT;
+			e.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+			e.removeEffect(MobEffects.ABSORPTION);
+			e.setAbsorptionAmount(0f);
+		}
+		if (!Arthur.hit(p, e, air(p, dmg))) {
+			return false;
+		}
+		push(e, p.getLookAngle(), giant ? 0.3 : 0.7, 0.2);
+		return true;
+	}
+
+	// ================================================================ v0.18.5: guard drain, Wind Blade charges, seal milestones
+
+	private static void tickRecovery(ServerPlayer p, long now) {
+		ArthurState s = Arthur.state(p);
+		boolean change = false;
+		ArthurState n = s.copy();
+		if (s.guardDamage > 0f && !Arthur.guarding(p) && p.tickCount % 5 == 0) {
+			n.guardDamage = Math.max(0f, s.guardDamage - ArthurConfig.GUARD_RECOVER / 4f);
+			change = true;
+		}
+		int max = Arthur.windChargesMax(p);
+		if (s.windCharges > max) {
+			n.windCharges = max; // the seals closed: the Gale charge goes
+			change = true;
+		}
+		if (n.windCharges < max) {
+			if (s.windChargeAt <= 0L) {
+				n.windChargeAt = now + ArthurConfig.WIND_BLADE_RECHARGE;
+				change = true;
+			} else if (now >= s.windChargeAt) {
+				n.windCharges++;
+				n.windChargeAt = n.windCharges < max ? now + ArthurConfig.WIND_BLADE_RECHARGE : 0L;
+				change = true;
+			}
+		} else if (s.windChargeAt > 0L) {
+			n.windChargeAt = 0L;
+			change = true;
+		}
+		if (change) {
+			Arthur.save(p, n);
+		}
+	}
+
+	/** The milestone at {@code seals} open: 0, 3, 5, 7, 10 or 13. Public for the tests. */
+	public static int milestoneAt(int seals) {
+		if (seals >= ArthurConfig.SEALS) {
+			return ArthurConfig.SEALS;
+		}
+		if (seals >= ArthurConfig.SEALS_HOLY) {
+			return ArthurConfig.SEALS_HOLY;
+		}
+		if (seals >= ArthurConfig.EXCALIBUR_SEALS) {
+			return ArthurConfig.EXCALIBUR_SEALS;
+		}
+		if (seals >= ArthurConfig.SEALS_GALE) {
+			return ArthurConfig.SEALS_GALE;
+		}
+		return seals >= ArthurConfig.SEALS_LIGHT ? ArthurConfig.SEALS_LIGHT : 0;
+	}
+
+	/** Each milestone the open seals climb past is announced once (a line and a chime); closing seals lower it quietly. */
+	private static void milestones(ServerPlayer p) {
+		ArthurState s = Arthur.state(p);
+		int m = milestoneAt(s.seals);
+		if (m == s.milestone) {
+			return;
+		}
+		ArthurState n = s.copy();
+		n.milestone = m;
+		Arthur.save(p, n);
+		if (m > s.milestone) {
+			p.displayClientMessage(Component.translatable("message.projecthero.arthur.milestone." + m).withStyle(ChatFormatting.GOLD), true);
+			ServerLevel level = (ServerLevel) p.level();
+			Arthur.sound(level, p.position(), SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, m == ArthurConfig.SEALS ? 0.7f : 1.2f);
+			if (m == ArthurConfig.SEALS) {
+				Arthur.sound(level, p.position(), SoundEvents.BELL_RESONATE, 1.0f, 1.0f);
+				level.sendParticles(Arthur.dust(Arthur.GOLD, 1.2f), p.getX(), p.getY() + 1.0, p.getZ(), 24, 0.5, 0.9, 0.5, 0.0);
+			}
 		}
 	}
 }
