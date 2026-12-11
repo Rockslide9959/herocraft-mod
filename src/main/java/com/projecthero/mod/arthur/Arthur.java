@@ -113,6 +113,25 @@ public final class Arthur {
 		return player.level().getGameTime();
 	}
 
+	/** v0.18.5: he is in the Arthur Pendragon form (H). The moves need it. Client-safe. */
+	public static boolean inForm(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.form;
+	}
+
+	/**
+	 * v0.18.5: how far into the current form change he is, 0..1 (1 = settled, in or out of the form). The client draws the armour
+	 * forming / dissolving with it. Client-safe.
+	 */
+	public static float formChange(Player player, float partial) {
+		ArthurState s = peek(player);
+		if (s == null || !s.hasPower || s.formChangeAt <= 0L || player.level() == null) {
+			return 1f;
+		}
+		float age = player.level().getGameTime() - s.formChangeAt + partial;
+		return age < 0f ? 0f : Math.min(1f, age / ArthurConfig.FORM_TICKS);
+	}
+
 	public static float mana(Player player) {
 		ArthurState s = peek(player);
 		return s == null ? 0f : s.mana;
@@ -334,6 +353,9 @@ public final class Arthur {
 		s.hasPower = true;
 		s.mana = ArthurConfig.MANA_MAX;
 		s.air = true;
+		// v0.18.5: drawing the sword transforms him straight away (H changes back and forth afterwards)
+		s.form = true;
+		s.formChangeAt = now(player);
 		save(player, s);
 		reconcile(player);
 		giveExcalibur(player);
@@ -504,6 +526,83 @@ public final class Arthur {
 
 	// ---------------------------------------------------------------- toggles
 
+	/**
+	 * v0.18.5 H: into the Arthur Pendragon form (the knight's armour forms from the feet up in a swirl of wind, {@link #formEffects})
+	 * or out of it (it dissolves from the head down; his beams, charges and stance end). Refused while a change is still playing.
+	 */
+	public static boolean toggleForm(ServerPlayer player) {
+		ArthurState s = state(player);
+		if (!s.hasPower) {
+			return false;
+		}
+		long now = now(player);
+		if (s.formChangeAt > 0L && now - s.formChangeAt < ArthurConfig.FORM_TICKS && now >= s.formChangeAt) {
+			return false;
+		}
+		if (s.form) {
+			clearTransient(player);
+		}
+		ArthurState n = state(player).copy();
+		n.form = !s.form;
+		n.formChangeAt = now;
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		if (n.form) {
+			sound(level, c, SoundEvents.BREEZE_CHARGE, 0.9f, 0.8f);
+			sound(level, c, SoundEvents.BREEZE_IDLE_GROUND, 0.8f, 1.3f);
+		} else {
+			sound(level, c, SoundEvents.BREEZE_IDLE_AIR, 0.8f, 0.7f);
+			sound(level, c, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.8f, 0.7f);
+			level.sendParticles(ParticleTypes.SMALL_GUST, c.x, c.y, c.z, 6, 0.4, 0.6, 0.4, 0.0);
+		}
+		return true;
+	}
+
+	/**
+	 * v0.18.5: the transform's sound and light while it plays: a ring of wind and gold motes climbing him with the armour line
+	 * (falling with it on the way out), plate clanks as the greaves, the cuirass and the gauntlets lock on, and a bell when it is done.
+	 */
+	static void formEffects(ServerPlayer player, ArthurState s, long now) {
+		if (s.formChangeAt <= 0L) {
+			return;
+		}
+		long age = now - s.formChangeAt;
+		if (age < 0L || age > ArthurConfig.FORM_TICKS) {
+			return;
+		}
+		ServerLevel level = (ServerLevel) player.level();
+		float t = age / (float) ArthurConfig.FORM_TICKS;
+		double line = (s.form ? t : 1f - t) * player.getBbHeight();
+		Vec3 base = player.position();
+		if (age < ArthurConfig.FORM_TICKS) {
+			for (int i = 0; i < 3; i++) {
+				double a = age * 0.55 + i * (Math.PI * 2 / 3);
+				double r = 0.75 - 0.2 * t;
+				double x = base.x + Math.cos(a) * r, z = base.z + Math.sin(a) * r, y = base.y + line;
+				level.sendParticles(dust(i == 0 ? GOLD : WHITE_GOLD, 0.9f), x, y, z, 1, 0.02, 0.02, 0.02, 0.0);
+				if (i == 0 && age % 3 == 0) { // a thin wisp of wind, not a cloud bank (it hid the armour forming)
+					level.sendParticles(ParticleTypes.WHITE_ASH, x, y, z, 2, 0.05, 0.05, 0.05, 0.0);
+				}
+			}
+			if (age == 0) { // one burst of wind at his feet as it begins (more hid the armour forming)
+				level.sendParticles(ParticleTypes.SMALL_GUST, base.x, base.y + 0.1, base.z, 2, 0.6, 0.0, 0.6, 0.0);
+			}
+		}
+		Vec3 c = base.add(0, 1.0, 0);
+		if (s.form) {
+			if (age == 8 || age == 16 || age == 24) {
+				sound(level, c, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.9f, 0.85f + age * 0.012f);
+			}
+			if (age == ArthurConfig.FORM_TICKS) {
+				sound(level, c, SoundEvents.BELL_RESONATE, 0.5f, 1.6f);
+				sound(level, c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
+				level.sendParticles(ParticleTypes.GUST, c.x, base.y + 0.2, c.z, 1, 0.0, 0.0, 0.0, 0.0);
+				level.sendParticles(dust(GOLD, 1.3f), c.x, c.y, c.z, 30, 0.45, 0.8, 0.45, 0.0);
+			}
+		}
+	}
+
 	/** V: Invisible Air on / off. Refused while the wind is released (after Strike Air). */
 	public static boolean toggleAir(ServerPlayer player) {
 		ArthurState s = state(player);
@@ -559,6 +658,7 @@ public final class Arthur {
 			magicResistance(player);
 		}
 		riding(player);
+		formEffects(player, s, now); // v0.18.5
 		ArthurDamage.instinctWarn(player);
 		ArthurMoves.tick(player);
 		if (now % ArthurConfig.SYNC_INTERVAL == 0) {
