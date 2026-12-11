@@ -36,6 +36,7 @@
 		"AlienXHallCameraMixin",
 		"RogueFirstPersonMixin",
 		"RogueTurnMixin",
+		"RogueGlimpseGlowMixin",
 		"AdamantiumChamberCameraMixin",
 		"LevelRendererGiantMixin",
 		"SpiritBombPoseMixin",

@@ -531,15 +531,17 @@ public final class HeroPackGuide {
 	}
 
 	/** Her keys and what they do ({@code projecthero.rogue.ability.<id>} and {@code .desc}). */
-	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "X", "power_dive" },
-			{ "V", "gloves" }, { "C", "stolen_power" }, { "2x Space", "flight" } };
+	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "Shift+Z", "ultimate" },
+			{ "X", "power_dive" }, { "Shift+X", "evade" }, { "C", "stolen_power" }, { "Shift+C", "wrecking_throw" }, { "V", "gloves" },
+			{ "Shift+V", "psyche_wheel" }, { "2x Space", "flight" } }; // v0.18.5 moveset rework
 
 	private static Chapter buildRogueChapter() {
 		return chapter("projecthero.guide.rogue", lines -> {
 			lines.add(Component.translatable("projecthero.guide.rogue.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.rogue.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "awaken", "stealing", "players", "mobs", "bosses", "gloves", "suit" }) {
+			for (String section : new String[] { "getting", "awaken", "gloves", "absorb", "stealing", "players", "mobs", "bosses", "memories", "total",
+					"suit" }) { // v0.18.5: the Absorb Meter, memories and Total Drain
 				head(lines, "projecthero.guide.rogue." + section + "_head");
 				para(lines, "projecthero.guide.rogue." + section + "_text");
 				blank(lines);

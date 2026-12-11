@@ -1,6 +1,6 @@
 # Rogue moveset rework (v0.18.5 proposal)
 
-Status: **proposal, waiting for the user's approval. No code yet.**
+Status: **approved 2026-12-12 with the recommended answers (4 psyches, no whispers, no struggle). Built in v0.18.5.**
 Current kit: `docs/MUTANTS_REFERENCE.md` (Rogue section), numbers in `RogueConfig`.
 
 ## What she is (the research, short)
