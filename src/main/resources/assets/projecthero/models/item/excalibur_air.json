@@ -1,7 +1,9 @@
 {
+  "credit": "Excalibur under Invisible Air: the same shape on a colourless 5% atlas (v0.18.5).",
   "parent": "projecthero:item/excalibur",
   "textures": {
-    "layer0": "projecthero:item/excalibur_air"
+    "sword": "projecthero:item/excalibur_air_3d",
+    "particle": "projecthero:item/excalibur_air_3d"
   },
   "overrides": []
 }

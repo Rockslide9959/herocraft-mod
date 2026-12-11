@@ -1,4 +1,4 @@
-# Arthur Pendragon -- design (v0.18.2)
+# Arthur Pendragon -- design (v0.18.2; form and moveset v0.18.5)
 
 Requested 2026-12-05 for update v0.18.2. Arthur Pendragon as the **Prototype Saber** (Fate/Prototype, Fate/Prototype: Fragments of
 Sky Silver, Fate/Grand Order): the King of Knights with **Excalibur Proto**, the sword sealed by the thirteen **Restraints of the
@@ -89,8 +89,13 @@ the Resolve toward the next seal as a **Hairline** under them; the mana bar is a
 - Given when the power is granted: **Excalibur**, a sword (12 attack damage, 1.6 speed), unbreakable, no enchanting needed.
 - It is **his alone**: if it leaves his inventory (dropped, thrown) the item vanishes and **comes back to his inventory** within a
   second; on death it isn't dropped and is back on respawn. Anyone else who somehow holds one loses it. Only one at a time.
-- **Invisible Air** (V): while on, the blade is wrapped in wind -- the item draws as a faint shimmering outline of moving air
-  (an animated translucent texture, the hilt still visible). A sword move fired while he holds something else switches his
+- **v0.18.5 look**: a 3D model after the user's reference art (`scratchpad/arthur/gen_excalibur.js`): a long cream-white blade with
+  an engraved inscription, a navy panel with a gold frame and cross at its base, a wide gold crossguard rising outward with a navy
+  inlay line, a navy grip and a gold pommel. The GUI shows a flat icon rendered from the model (`ExcaliburRender`,
+  `ExcaliburItemRenderMixin`).
+- **Invisible Air** (V): while on, the whole sword is a colourless copy at **5% opacity** -- it reads as invisible. Vanilla item render
+  types discard anything under 10% alpha, so that model is drawn with `entity_no_outline` (no cut-off). The inventory icon is a
+  faded colourless one so it can still be found. A sword move fired while he holds something else switches his
   hotbar to Excalibur first (if it's on the hotbar).
 
 ## Passives
@@ -112,18 +117,24 @@ the Resolve toward the next seal as a **Hairline** under them; the mana bar is a
 
 | Key | Move | What it does |
 |---|---|---|
-| R | **Excalibur Slash** | 3-hit sword combo in a 100-degree arc, reach 4 (5 with Invisible Air): 8 / 9 / 12 (+2 each with Invisible Air). Free. |
-| Shift+R | **Strike Air** | Releases the wind: a 10-block cone, 14 damage and a huge shove (with Invisible Air on; it then can't be raised for 10 s), or a weaker 8-damage gust without it. 20 mana, 8 s. |
-| G | **Instinct Counter** | 0.6 s stance: the next melee or projectile hit is cancelled and he answers with a riposte at the attacker (14 + 1 s stagger). 10 mana, 6 s. |
-| Shift+G | **Mana Burst Smash** | On the ground: a mana-thrown leap, then a slam on landing; in the air: slams straight down. 4-block shockwave, 14 damage and a knock-up. 25 mana, 10 s. |
+| Left click | **Knight's Combo** (v0.18.5, was R) | With Excalibur in hand in the form (aimed at a block it mines as usual): 4 hits -- a wide cut, a return cut, a rising cut (100-degree arc, reach 4, 5 with Invisible Air), then a lunging thrust (40 degrees, +1.5 reach, knock-back): 9 / 9 / 11 / 15 (+2 each with Invisible Air). Sprinting into the first hit lunges him forward (+2 reach). 0.4 s between hits, 1 s after the thrust; a missed beat (1.2 s) restarts. Free. |
+| Right click | **Knight's Guard / Instinct Parry** (v0.18.5, was G) | Hold: 60% off hits from a 120-degree arc in front, at a walk (the BLOCK use pose); breaks after taking 30 raw (drains 4/s), then 3 s before it rises. Raising it opens the parry window, 0.25 s (0.5 s from 10 seals): the next melee or projectile hit is cancelled and he ripostes (16 + 1 s stagger, within 6 blocks). 10 mana when it lands, then 4 s; 1 s after a window that caught nothing. |
+| R | **Strike Air** (v0.18.5, was Shift+R) | Releases the wind: a 10-block cone (13 from 5 seals), 14 damage and a huge shove (with Invisible Air on; it then can't be raised for 10 s), or a weaker 8-damage gust without it. 20 mana, 8 s. |
+| Shift+R | **Wind Blade** (v0.18.5) | A crescent of compressed air flies 18 blocks (1.5 a tick) down his look, 10 to everything on its line once, stopped by walls. 2 charges (3 from 5 seals), one back every 5 s, 0.4 s between throws. 12 mana. |
+| G | **Mana Burst Smash** (v0.18.5, was Shift+G) | On the ground: a mana-thrown leap, then a slam on landing; in the air: slams straight down. 4-block shockwave, 14 damage and a knock-up. 25 mana, 10 s. |
+| Shift+G | **Giant-Slayer** (v0.18.5) | 0.8 s wind-up (slowed, light climbing the raised blade), then one cleave down a 3.5-block line: 24, x1.5 to bosses and big creatures before Gigantic Beast Hunt (about 48), stripping their Resistance and Absorption. From 10 seals a wave of light runs on to 10 blocks for half. 30 mana, 18 s. |
 | X | **Mana Burst Thrust** | An 8-block mana dash with the blade forward; 8 to everything he passes. On a mount, the mount dashes. 15 mana, 3 s. |
-| Shift+X | **Dazzling Journey** | A shining leap forward and up, gliding (slow fall) with a gold trail; the next landing within 4 s crashes for 10 in 3 blocks. 20 mana, 8 s. |
+| Shift+X | **Dazzling Journey** | A shining leap forward and up, gliding (slow fall) with a gold trail; while airborne in it every projectile misses (v0.18.5); the next landing within 4 s crashes for 10 in 3 blocks. 20 mana, 8 s. |
 | Z | **Rhongomyniad** | 0.75 s charge, then the Holy Lance: a held pillar of white-gold light (2 s) that pierces everything on its line, 5 + 0.8 per open seal every quarter second, and a pillar of light erupts where it ends (10 + 1 per seal around it). Outside a big fight: 24 blocks long; in one: 40. BeamClash. 35 mana, 25 s. |
 | Shift+Z | **Excalibur** | Needs **7+ seals**. 1.5 s raising the sword as light gathers, then a huge golden beam held for 3 s: 6 + 1.5 per seal per hit (every 5 ticks per target), 64 blocks, 2.5 wide; **Full Release at 13 seals**: 96 blocks, 4 wide, +25%. BeamClash. 60 mana, 60 s. |
 | C | **Sign of the Red Dragon** | 1 s mana flood (red-gold swirl, slowed), then one decisive strike on the target he looks at within 6 blocks (or a wave 8 blocks ahead): 30 + 3 per open seal. In a big fight it opens one more seal. 50 mana, 45 s. |
 | Shift+C | **Mana Burst** | A mana explosion around him (5 blocks, 10 damage, knockback) that leaves him in Mana Burst for 8 s: Speed II, Haste II, +30% to his moves. 30 mana, 20 s. |
 | V | **Invisible Air** | Wind sheath on / off (free). On: blade hidden, +2 damage, +1 reach. |
 | Shift+V | **Charisma -- Rally** | Squadmates and every non-hostile player within 16 blocks get Strength I, Resistance I and Regeneration I for 15 s; he gets Regeneration I. 25 mana, 40 s. |
+
+**Seal milestones (v0.18.5, the user's pick):** 3 Blade of Light (combo +15%, gold trail), 5 Gale (Wind Blade's 3rd charge, Strike Air
+13 blocks), 7 Excalibur (and a faint armour glow), 10 Holy Swordsman (Giant-Slayer's wave of light, parry window doubled), 13 Full Release
+(every move +20% in `Arthur.bonus`, mana x2, gold armour glow). Each is announced once as the seals climb (`ArthurMoves.milestones`).
 
 Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+30%), Riding (+25% mounted), Gigantic Beast Hunt
 (+35% on big targets). Boss threat: every hit is his own player damage, so bosses' shared threat table sees him.
@@ -155,5 +166,5 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
 
 `src/main/java/com/projecthero/mod/arthur/` (Arthur, ArthurMod, ArthurConfig, ArthurAbilityManager, ArthurMoves, ArthurSeals,
 ArthurDamage, ArthurItems, ExcaliburItem, SwordInStoneBlock, data/ArthurState, data/ArthurAttachments) and
-`src/client/java/com/projecthero/mod/client/arthur/` (ArthurClient, ArthurHud, ArthurFormRender, ArthurWaistClothLayer, ArthurBeamRenderer; v0.18.5)
-plus `ArthurFirstPersonArmMixin`. Gametests: `ArthurGameTests`.
+`src/client/java/com/projecthero/mod/client/arthur/` (ArthurClient, ArthurHud, ArthurFormRender, ArthurWaistClothLayer, ArthurBeamRenderer, ExcaliburRender; v0.18.5)
+plus `ArthurFirstPersonArmMixin`, `ArthurComboAttackMixin` and `ExcaliburItemRenderMixin`. Gametests: `ArthurGameTests`.

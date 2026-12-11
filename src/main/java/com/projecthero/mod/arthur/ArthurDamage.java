@@ -22,7 +22,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.2 Arthur Pendragon: hits he takes.
  * <ul>
- *   <li><b>Instinct Counter</b> (G's stance): the next melee or projectile hit from a creature is cancelled and he ripostes.</li>
+ *   <li><b>Instinct Parry</b> (v0.18.5, the first 0.25 s of the right-click guard): the next melee or projectile hit from a creature is
+ *   cancelled and he ripostes. <b>Knight's Guard</b> (the guard held): 60% off hits from the front until it has taken 30.</li>
+ *   <li><b>Dazzling Journey</b> (v0.18.5): while he is airborne in it, every projectile is sidestepped.</li>
  *   <li><b>Instinct</b>: once every 12 s a projectile hit is sidestepped entirely; a projectile on course for him sounds a warning
  *   (only he hears it) and flashes the HUD ({@link #instinctWarn}).</li>
  *   <li><b>15% off</b> every hit; <b>Magic Resistance</b> takes another 50% off magic, indirect magic, wither, dragon breath, sonic
@@ -67,9 +69,19 @@ public final class ArthurDamage {
 			return true;
 		}
 		boolean projectile = source.getDirectEntity() instanceof Projectile;
-		// G: the counter stance takes the hit and answers it
+		// right click: the parry window takes the hit and answers it (a projectile is cut out of the air)
 		if (Arthur.countering(victim) && source.getEntity() instanceof LivingEntity attacker && attacker != victim) {
+			if (projectile) {
+				Vec3 at = source.getDirectEntity().position();
+				((ServerLevel) victim.level()).sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0.0);
+			}
 			ArthurMoves.riposte(victim, attacker);
+			return false;
+		}
+		// Dazzling Journey: Instinct is always on while he's in the air
+		if (projectile && victim.getAttachedOrElse(com.projecthero.mod.arthur.data.ArthurAttachments.STATE, null) != null
+				&& Arthur.state(victim).journeyUntil > Arthur.now(victim) && !victim.onGround()) {
+			((ServerLevel) victim.level()).sendParticles(ParticleTypes.END_ROD, victim.getX(), victim.getY() + 1.0, victim.getZ(), 6, 0.3, 0.4, 0.3, 0.02);
 			return false;
 		}
 		// Instinct: a free sidestep from a projectile
@@ -79,10 +91,35 @@ public final class ArthurDamage {
 		if (victim.invulnerableTime > 10) {
 			return true; // vanilla will ignore this hit anyway
 		}
+		// right click held: Knight's Guard takes 60% off hits from the front, and breaks after 30
+		if (Arthur.guarding(victim) && fromFront(victim, source)) {
+			float raw = amount;
+			amount *= 1f - ArthurConfig.GUARD_REDUCTION;
+			ArthurMoves.guardHit(victim, raw);
+		}
 		float left = reduced(source, amount);
 		reissue(victim, source, left);
 		ArthurSeals.onTaken(victim, left);
 		return false;
+	}
+
+	/** The hit comes from within the guard's 120-degree arc ahead of him (a hit with no source position counts as the front). */
+	public static boolean fromFront(ServerPlayer victim, DamageSource source) {
+		Vec3 at = source.getSourcePosition();
+		if (at == null) {
+			return true;
+		}
+		Vec3 to = at.subtract(victim.position());
+		Vec3 flat = new Vec3(to.x, 0, to.z);
+		if (flat.lengthSqr() < 1.0e-4) {
+			return true;
+		}
+		Vec3 look = victim.getLookAngle();
+		Vec3 lf = new Vec3(look.x, 0, look.z);
+		if (lf.lengthSqr() < 1.0e-6) {
+			return true;
+		}
+		return flat.normalize().dot(lf.normalize()) >= Math.cos(Math.toRadians(ArthurConfig.GUARD_ARC_DEG / 2));
 	}
 
 	/** The sidestep, if it's ready: cancels the hit, steps him aside. Public for the tests. */

@@ -308,7 +308,8 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.18.2 Arthur Pendragon: the chapter's control rows {key, ability id}; each shows {@code projecthero.arthur.ability.<id>} and its {@code .desc}. */
-	public static final String[][] ARTHUR_CONTROLS = { { "R", "slash" }, { "Shift+R", "strike_air" }, { "G", "counter" }, { "Shift+G", "smash" },
+	public static final String[][] ARTHUR_CONTROLS = { { "Left click", "slash" }, { "Right click", "guard" }, { "R", "strike_air" },
+			{ "Shift+R", "wind_blade" }, { "G", "smash" }, { "Shift+G", "giant_slayer" },
 			{ "X", "thrust" }, { "Shift+X", "journey" }, { "Z", "rhongomyniad" }, { "Shift+Z", "excalibur" }, { "C", "red_dragon" },
 			{ "Shift+C", "mana_burst" }, { "V", "invisible_air" }, { "Shift+V", "charisma" } };
 
@@ -3462,7 +3463,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.arthur.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.arthur.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "form", "excalibur", "seals", "weakness", "passives", "mana" }) {
+			for (String section : new String[] { "getting", "form", "excalibur", "seals", "milestones", "weakness", "passives", "mana" }) {
 				head(lines, "projecthero.guide.arthur." + section + "_head");
 				para(lines, "projecthero.guide.arthur." + section + "_text");
 				blank(lines);
