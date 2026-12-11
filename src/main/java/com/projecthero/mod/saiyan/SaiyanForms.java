@@ -38,12 +38,20 @@ import net.minecraft.world.entity.player.Player;
 public final class SaiyanForms {
 	// progress keys: unlocked forms (K3: Kaioken III has been used)
 	public static final String SSJ = "ssj", FULL = "full", SSJ2 = "ssj2", SSJ3 = "ssj3", SSJ4 = "ssj4", SSG = "ssg", SSB = "ssb", K3 = "k3",
-			UI = SaiyanState.UI, MUI = "mui";
+			UI = SaiyanState.UI, MUI = "mui", BK = "bk";
 	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
 	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh",
 			LOCKOUT = "uilock"; // no transforming until this game time (v0.18.2 Ultra Instinct ran dry; v0.18.3 any form)
-	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI };
-	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE };
+	/**
+	 * v0.18.5: time as a Saiyan (toward Super Saiyan), kills in Super Saiyan (toward Full Power), time in Blue (toward Blue Kaioken); the
+	 * flicker (until, form ordinal + 1, cooldown until); M185: old saves' Blue Kaioken carried over once.
+	 */
+	public static final String T_SAIYAN = "ts", KILLS = "kssj", T_SSB = "tb", FLICKER = "flk", FLICKER_FORM = "flkf", FLICKER_CD = "flkcd", M185 = "m185";
+	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI, BK };
+	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE, T_SAIYAN, KILLS, T_SSB, FLICKER, FLICKER_FORM, FLICKER_CD };
+
+	/** v0.18.5: when this player began charging at full Ki, for the flicker (no worlds or entities held). */
+	private static final Map<UUID, Long> AT_MAX = new ConcurrentHashMap<>();
 
 	/** When the last transformation's invulnerable second began. */
 	private static final Map<UUID, Long> SHIELDED = new ConcurrentHashMap<>();
@@ -53,10 +61,12 @@ public final class SaiyanForms {
 
 	static void clearSessionState() {
 		SHIELDED.clear();
+		AT_MAX.clear();
 	}
 
 	static void forget(UUID id) {
 		SHIELDED.remove(id);
+		AT_MAX.remove(id);
 	}
 
 	// ---------------------------------------------------------------- what is unlocked (client-safe)
@@ -77,7 +87,7 @@ public final class SaiyanForms {
 			case SSJ4 -> has(p, SSJ4);
 			case SSG -> has(p, SSG);
 			case SSB -> has(p, SSB);
-			case SSB_KAIOKEN -> has(p, SSB) && has(p, K3);
+			case SSB_KAIOKEN -> has(p, SSB) && has(p, BK); // v0.18.5: 15 min in Blue (was Kaioken III once)
 			case UI_SIGN -> has(p, UI) && has(p, SSB);
 			case MASTERED_UI -> has(p, MUI) && has(p, UI) && has(p, SSB);
 			case GREAT_APE, GOLDEN_GREAT_APE -> false;
@@ -286,7 +296,7 @@ public final class SaiyanForms {
 		}
 		set(p, to);
 		if (to == SaiyanForm.KAIOKEN_3 && !has(p, K3)) {
-			unlock(p, K3, has(p, SSB) ? SaiyanForm.SSB_KAIOKEN : null);
+			unlock(p, K3, null); // v0.18.5: Kaioken III no longer opens Blue Kaioken (15 min in Blue does)
 		}
 		if (down) {
 			sound(p, SaiyanSounds.POWER_DOWN, 0.5f, 1.15f);
@@ -420,9 +430,215 @@ public final class SaiyanForms {
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.unlocked." + f.key).withStyle(ChatFormatting.GRAY), false);
 	}
 
-	/** The first Super Saiyan awakening: free, with enough Ki to use it. */
+	/** v0.18.5: Super Saiyan can awaken once they've been a Saiyan for {@link SaiyanConfig#SSJ_SAIYAN_TICKS}. */
+	public static boolean ssjReady(Player p) {
+		return clockOf(p, T_SAIYAN) >= SaiyanConfig.SSJ_SAIYAN_TICKS;
+	}
+
+	/** A progress number (a clock, a count). Client-safe. */
+	public static long clockOf(Player p, String key) {
+		SaiyanState s = Saiyan.peek(p);
+		return s == null ? 0L : s.get(key);
+	}
+
+	/** v0.18.5: the Wither's fall unlocks Super Saiyan 2 once they've spent {@link SaiyanConfig#SSJ2_TICKS} in Super Saiyan. */
+	public static boolean ssj2Ready(Player p) {
+		return clockOf(p, T_SSJ) >= SaiyanConfig.SSJ2_TICKS;
+	}
+
+	/**
+	 * v0.18.5: a kill. In Super Saiyan, with {@link SaiyanConfig#FULL_POWER_TICKS} in it behind them, every enemy (a monster or a
+	 * player) counts toward Full Power: {@link SaiyanConfig#FULL_KILLS} of them unlock it.
+	 */
+	public static void onKill(ServerPlayer p, LivingEntity dead) {
+		SaiyanState s = Saiyan.state(p);
+		if (s.has(FULL) || !s.form.firstSuper() || flickering(p) || s.get(T_SSJ) < SaiyanConfig.FULL_POWER_TICKS
+				|| !(dead instanceof net.minecraft.world.entity.monster.Enemy || dead instanceof Player) || dead == p) {
+			return;
+		}
+		SaiyanState n = s.copy();
+		long kills = n.progress.merge(KILLS, 1L, Long::sum);
+		Saiyan.save(p, n);
+		if (kills >= SaiyanConfig.FULL_KILLS) {
+			unlock(p, FULL, SaiyanForm.SSJ_FULL);
+			if (Saiyan.form(p) == SaiyanForm.SSJ) {
+				set(p, SaiyanForm.SSJ_FULL);
+			}
+		} else if (kills % 10 == 0) {
+			p.displayClientMessage(Component.translatable("message.projecthero.saiyan.full_kills", kills, SaiyanConfig.FULL_KILLS).withStyle(ChatFormatting.GOLD), true);
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.5 what is left to unlock (the wheel's panel; client-safe)
+
+	/** The locked forms worth showing next, in climbing order: each line's next step, then Ultra Instinct. Apes and SSJ4 apart. */
+	public static List<SaiyanForm> nextLocked(Player p) {
+		List<SaiyanForm> out = new ArrayList<>();
+		if (!has(p, SSJ)) {
+			out.add(SaiyanForm.SSJ);
+			return out;
+		}
+		if (!has(p, FULL)) {
+			out.add(SaiyanForm.SSJ_FULL);
+		}
+		if (!has(p, SSJ2)) {
+			out.add(SaiyanForm.SSJ2);
+		} else if (!has(p, SSJ3)) {
+			out.add(SaiyanForm.SSJ3);
+		}
+		if (!has(p, SSG)) {
+			out.add(SaiyanForm.SSG);
+		} else if (!has(p, SSB)) {
+			out.add(SaiyanForm.SSB);
+		} else {
+			if (!has(p, BK)) {
+				out.add(SaiyanForm.SSB_KAIOKEN);
+			}
+			if (!has(p, UI)) {
+				out.add(SaiyanForm.UI_SIGN);
+			} else if (!has(p, MUI)) {
+				out.add(SaiyanForm.MASTERED_UI);
+			}
+		}
+		return out;
+	}
+
+	private static Component left(Player p, String clockKey, long goal) {
+		long left = Math.max(0L, goal - clockOf(p, clockKey));
+		return left <= 0L ? Component.translatable("screen.projecthero.saiyan.req.done") : Component.translatable("screen.projecthero.saiyan.req.left", clock((int) Math.min(Integer.MAX_VALUE, left)));
+	}
+
+	/** What {@code f} still needs, with the progress so far (time left, kills 37/100...). */
+	public static Component requirement(Player p, SaiyanForm f) {
+		String k = "screen.projecthero.saiyan.req." + f.key;
+		return switch (f) {
+			case SSJ -> Component.translatable(k, left(p, T_SAIYAN, SaiyanConfig.SSJ_SAIYAN_TICKS));
+			case SSJ_FULL -> Component.translatable(k, left(p, T_SSJ, SaiyanConfig.FULL_POWER_TICKS), clockOf(p, KILLS), SaiyanConfig.FULL_KILLS);
+			case SSJ2 -> Component.translatable(k, left(p, T_SSJ, SaiyanConfig.SSJ2_TICKS));
+			case SSJ3 -> Component.translatable(k, left(p, T_SSJ2, SaiyanConfig.SSJ3_TICKS));
+			case SSG -> Component.translatable(has(p, SSJ3) ? k + ".ready" : k);
+			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
+			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
+			case MASTERED_UI -> Component.translatable(k, clockOf(p, DODGES), SaiyanConfig.MASTERED_DODGES);
+			default -> Component.translatable(k);
+		};
+	}
+
+	/** The flicker line for the current form (null: none here). */
+	public static Component flickerLine(Player p) {
+		SaiyanForm to = flickerTarget(p);
+		if (to == null && !flickering(p)) {
+			return null;
+		}
+		if (flickering(p)) {
+			return Component.translatable("screen.projecthero.saiyan.flicker.on", clock(flickerTicks(p)));
+		}
+		int cd = flickerCooldown(p);
+		return cd > 0 ? Component.translatable("screen.projecthero.saiyan.flicker.cooldown", Component.translatable(to.nameKey()), clock(cd))
+				: Component.translatable("screen.projecthero.saiyan.flicker.ready", Component.translatable(to.nameKey()));
+	}
+
+	// ---------------------------------------------------------------- v0.18.5 flickers
+
+	/** The form a flicker would reach from the current one (null: none -- the next is unlocked, or there is no flicker here). Client-safe. */
+	public static SaiyanForm flickerTarget(Player p) {
+		SaiyanForm f = Saiyan.form(p);
+		if (f.firstSuper() && !has(p, SSJ2)) {
+			return SaiyanForm.SSJ2;
+		}
+		// once 30 min in 2 are done the charge belongs to Super Saiyan 3's own unlock (a minute's charge), not a flicker
+		if (f == SaiyanForm.SSJ2 && !has(p, SSJ3) && clockOf(p, T_SSJ2) < SaiyanConfig.SSJ3_TICKS) {
+			return SaiyanForm.SSJ3;
+		}
+		if (f == SaiyanForm.SSG && !has(p, SSB)) {
+			return SaiyanForm.SSB;
+		}
+		return null;
+	}
+
+	/** Ticks left of a flicker (0: not flickering). Client-safe. */
+	public static int flickerTicks(Player p) {
+		long until = clockOf(p, FLICKER);
+		return until <= 0L ? 0 : (int) Math.max(0L, Math.min(SaiyanConfig.FLICKER_TICKS, until - p.level().getGameTime()));
+	}
+
+	public static boolean flickering(Player p) {
+		return flickerTicks(p) > 0;
+	}
+
+	/** Ticks until the next flicker may start (0: ready). Client-safe. */
+	public static int flickerCooldown(Player p) {
+		return (int) Math.max(0L, Math.min(SaiyanConfig.FLICKER_COOLDOWN, clockOf(p, FLICKER_CD) - p.level().getGameTime()));
+	}
+
+	/** Ticks of the current full-Ki charge toward a flicker (the HUD shows it filling). Server only. */
+	public static int flickerCharge(Player p) {
+		Long since = AT_MAX.get(p.getUUID());
+		return since == null ? 0 : (int) Math.max(0L, p.level().getGameTime() - since);
+	}
+
+	/** Tests: as if {@code ticks} more had passed on the flicker's clocks (the full-Ki charge and the flicker itself), then one tick of it. */
+	public static void flickerStep(ServerPlayer p, int ticks) {
+		AT_MAX.computeIfPresent(p.getUUID(), (k, v) -> v - ticks);
+		SaiyanState s = Saiyan.state(p);
+		if (s.get(FLICKER) > 0L) {
+			SaiyanState n = s.copy();
+			n.progress.put(FLICKER, s.get(FLICKER) - ticks);
+			n.progress.put(FLICKER_CD, s.get(FLICKER_CD) - ticks);
+			Saiyan.save(p, n);
+		}
+		tickFlicker(p);
+	}
+
+	/** Once a tick: a flicker ending, or one charging up. */
+	static void tickFlicker(ServerPlayer p) {
+		SaiyanState s = Saiyan.state(p);
+		long now = p.level().getGameTime();
+		if (s.get(FLICKER) > 0L) {
+			int ord = (int) s.get(FLICKER_FORM) - 1;
+			SaiyanForm in = ord >= 0 && ord < SaiyanForm.values().length ? SaiyanForm.values()[ord] : null;
+			if (s.form != in || now >= s.get(FLICKER)) {
+				boolean timeUp = s.form == in;
+				SaiyanState n = s.copy();
+				n.progress.remove(FLICKER);
+				n.progress.remove(FLICKER_FORM);
+				n.progress.put(FLICKER_CD, now + SaiyanConfig.FLICKER_COOLDOWN);
+				Saiyan.save(p, n);
+				if (timeUp) { // all the way back to Base (v0.18.5 user), not the form it began in
+					set(p, SaiyanForm.BASE);
+					sound(p, SaiyanSounds.POWER_DOWN, 0.9f, 0.85f);
+					p.displayClientMessage(Component.translatable("message.projecthero.saiyan.flicker_end", clock(SaiyanConfig.FLICKER_COOLDOWN))
+							.withStyle(ChatFormatting.GRAY), true);
+				}
+			}
+			AT_MAX.remove(p.getUUID());
+			return;
+		}
+		SaiyanForm to = flickerTarget(p);
+		boolean full = s.charging && now >= s.chargeSince && s.ki >= Saiyan.kiMax(p) - 0.5f;
+		if (to == null || !full || now < s.get(FLICKER_CD) || lockoutTicks(p) > 0 || exhaustedTicks(p) > 0) {
+			AT_MAX.remove(p.getUUID());
+			return;
+		}
+		long since = AT_MAX.computeIfAbsent(p.getUUID(), k -> now);
+		if (now - since < SaiyanConfig.FLICKER_CHARGE) {
+			return;
+		}
+		AT_MAX.remove(p.getUUID());
+		Saiyan.setCharging(p, false);
+		set(p, to);
+		burst(p, to);
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.put(FLICKER, now + SaiyanConfig.FLICKER_TICKS);
+		n.progress.put(FLICKER_FORM, to.ordinal() + 1L);
+		Saiyan.save(p, n);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.flicker_start", Component.translatable(to.nameKey()))
+				.withStyle(s2 -> s2.withColor(to.auraColor & 0xFFFFFF).withBold(true)), true);
+	}
+
+	/** The first Super Saiyan awakening: free, with enough Ki to use it. v0.18.5: only after {@link #ssjReady}. */
 	public static void awaken(ServerPlayer p) {
-		if (has(p, SSJ) || !p.isAlive()) {
+		if (has(p, SSJ) || !p.isAlive() || !ssjReady(p)) {
 			return;
 		}
 		unlock(p, SSJ, SaiyanForm.SSJ);
@@ -437,19 +653,54 @@ public final class SaiyanForms {
 		}
 	}
 
-	/** Time in a form, once a tick: Full Power and Super Saiyan 3 come from it (v0.18.5: God's clock is the first half of Blue's unlock, saiyan.scene.BlueAwakening). Counts in place, like the Ki bar. */
+	/** Counts {@code key} up by a tick, in place, stopping at {@code cap} (the clocks never need to run past their goal). */
+	private static long count(SaiyanState s, String key, long cap) {
+		long v = s.get(key);
+		if (v < cap) {
+			s.progress.put(key, ++v);
+		}
+		return v;
+	}
+
+	/**
+	 * Time in a form, once a tick (v0.18.5 rules, the time is the first half of each unlock): as a Saiyan toward Super Saiyan; in Super
+	 * Saiyan toward Full Power's kills and Super Saiyan 2; in 2 toward 3 (then a minute's charge); in God toward Blue (saiyan.scene); in
+	 * Blue toward Blue Kaioken. A flicker counts toward nothing. Counts in place, like the Ki bar.
+	 */
 	static void master(ServerPlayer p) {
 		SaiyanState s = Saiyan.state(p);
+		if (!s.has(M185)) { // v0.18.5: a save that had Blue Kaioken under the old rule (Blue + Kaioken III) keeps it
+			SaiyanState n = s.copy();
+			if (n.has(SSB) && n.has(K3)) {
+				n.progress.put(BK, 1L);
+			}
+			n.progress.put(M185, 1L);
+			Saiyan.save(p, n);
+			s = Saiyan.state(p);
+		}
+		tickFlicker(p);
+		s = Saiyan.state(p);
+		if (flickering(p)) {
+			return;
+		}
+		if (!s.has(SSJ)) {
+			count(s, T_SAIYAN, SaiyanConfig.SSJ_SAIYAN_TICKS);
+		}
 		switch (s.form) {
-			case SSJ -> {
-				if (s.progress.merge(T_SSJ, 1L, Long::sum) >= SaiyanConfig.FULL_POWER_TICKS) {
-					unlock(p, FULL, SaiyanForm.SSJ_FULL);
-					set(p, SaiyanForm.SSJ_FULL);
+			case SSJ, SSJ_FULL -> {
+				if (!s.has(FULL) || !s.has(SSJ2)) {
+					count(s, T_SSJ, Math.max(SaiyanConfig.FULL_POWER_TICKS, SaiyanConfig.SSJ2_TICKS));
 				}
 			}
 			case SSJ2 -> {
-				if (!s.has(SSJ3) && s.progress.merge(T_SSJ2, 1L, Long::sum) >= SaiyanConfig.SSJ3_TICKS) {
+				if (!s.has(SSJ3) && count(s, T_SSJ2, SaiyanConfig.SSJ3_TICKS) >= SaiyanConfig.SSJ3_TICKS && s.charging
+						&& p.level().getGameTime() - s.chargeSince >= SaiyanConfig.SSJ3_CHARGE) {
 					unlock(p, SSJ3, SaiyanForm.SSJ3);
+				}
+			}
+			case SSB -> {
+				if (!s.has(BK) && count(s, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS) >= SaiyanConfig.SSB_KAIOKEN_TICKS) {
+					unlock(p, BK, SaiyanForm.SSB_KAIOKEN);
 				}
 			}
 			case SSG -> {
@@ -461,6 +712,38 @@ public final class SaiyanForms {
 			default -> {
 			}
 		}
+	}
+
+	/** v0.18.5 test command: the progress key of {@code f}'s unlock (null: always open, or not unlockable this way). */
+	public static String keyOf(SaiyanForm f) {
+		return switch (f) {
+			case SSJ -> SSJ;
+			case SSJ_FULL -> FULL;
+			case SSJ2 -> SSJ2;
+			case SSJ3 -> SSJ3;
+			case SSJ4 -> SSJ4;
+			case SSG -> SSG;
+			case SSB -> SSB;
+			case SSB_KAIOKEN -> BK;
+			case UI_SIGN -> UI;
+			case MASTERED_UI -> MUI;
+			default -> null;
+		};
+	}
+
+	/** v0.18.5 test command: takes one unlock away (back to Base if they're in that form). */
+	public static boolean lock(ServerPlayer p, SaiyanForm f) {
+		String key = keyOf(f);
+		if (key == null || !has(p, key)) {
+			return false;
+		}
+		if (Saiyan.form(p) == f || f == SaiyanForm.SSJ_FULL && Saiyan.form(p) == SaiyanForm.SSJ_FULL) {
+			set(p, SaiyanForm.BASE);
+		}
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.remove(key);
+		Saiyan.save(p, n);
+		return true;
 	}
 
 	/** Operators: every form, or none (the mastery clocks too). */

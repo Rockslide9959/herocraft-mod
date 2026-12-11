@@ -63,6 +63,7 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		BlockPos b = beacon(helper);
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+		SaiyanForms.unlock(p, SaiyanForms.SSJ3, null);
 		put(p, b, 1.5, 0);
 		ServerPlayer friend = player(helper);
 		put(friend, b, 0, 21.0); // just outside
@@ -100,6 +101,8 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper);
 		put(p, b, -1.5, 0);
 		helper.assertTrue(GodRitual.tryStart(p, b) == GodRitual.Result.NOT_READY, "no Super Saiyan yet: not ready");
+		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+		helper.assertTrue(GodRitual.tryStart(p, b) == GodRitual.Result.NOT_READY, "v0.18.5: Super Saiyan alone isn't enough (it needs 3)");
 		SaiyanForms.unlock(p, SaiyanForms.SSG, null);
 		helper.assertTrue(GodRitual.tryStart(p, b) == GodRitual.Result.ALREADY_GOD, "already a God");
 		helper.assertTrue(Cinematics.count() == 0 || !Cinematics.playing(p) && !Cinematics.playing(human), "none of them plays");
@@ -121,7 +124,9 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(!SaiyanUnlocks.canStartGodRitual(p), "Base only: the ritual can't start");
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
-		helper.assertTrue(SaiyanUnlocks.canStartGodRitual(p), "for now, reaching Super Saiyan is enough (TODO: Super Saiyan 3)");
+		helper.assertTrue(!SaiyanUnlocks.canStartGodRitual(p), "Super Saiyan isn't enough");
+		SaiyanForms.unlock(p, SaiyanForms.SSJ3, null);
+		helper.assertTrue(SaiyanUnlocks.canStartGodRitual(p), "Super Saiyan 3 opens the ritual");
 		Ravager strong = EntityType.RAVAGER.create(helper.getLevel());
 		Zombie weak = EntityType.ZOMBIE.create(helper.getLevel());
 		ServerPlayer g = god(helper, 30, 0.5f);

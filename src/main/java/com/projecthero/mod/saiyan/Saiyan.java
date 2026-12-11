@@ -413,6 +413,17 @@ public final class Saiyan {
 		addKi(player, finisher ? SaiyanConfig.HUNGER_FINISH_KI : SaiyanConfig.HUNGER_KI);
 	}
 
+	/** v0.18.5: hit or hurt by a boss lately (Super Saiyan's awakenings need it). */
+	public static boolean inBossFight(Player player) {
+		return within(LAST_BOSS, player, SaiyanConfig.COMBAT_OVER);
+	}
+
+	/** Tests and film harnesses: as if a boss fight had just begun. */
+	public static void markBossFight(Player player) {
+		LAST_BOSS.put(player.getUUID(), now(player));
+		LAST_COMBAT.put(player.getUUID(), now(player));
+	}
+
 	/** A significantly stronger enemy: a boss, or at least 1.5x the Saiyan's max health. */
 	public static boolean isStronger(Player player, LivingEntity foe) {
 		return foe != null && foe != player && foe.isAlive()
@@ -456,11 +467,11 @@ public final class Saiyan {
 			}
 			boolean killer = source.getEntity() == p;
 			if (wither) {
-				if (form(p).firstSuper() && (killer || within(LAST_WITHER_HIT, p, SaiyanConfig.COMBAT_OVER))
+				if (form(p).firstSuper() && SaiyanForms.ssj2Ready(p) && (killer || within(LAST_WITHER_HIT, p, SaiyanConfig.COMBAT_OVER))
 						&& p.distanceTo(dead) <= SaiyanConfig.WITHER_RANGE) {
 					SaiyanForms.unlock(p, SaiyanForms.SSJ2, SaiyanForm.SSJ2);
 				}
-			} else if (!killer && p.distanceTo(dead) <= SaiyanConfig.SSJ_LOSS_RANGE
+			} else if (!killer && p.distanceTo(dead) <= SaiyanConfig.SSJ_LOSS_RANGE && inBossFight(p) // v0.18.5: only while fighting a boss
 					&& (p.getUUID().equals(owner) || dead instanceof Player && Squads.areAllies(p, dead))) {
 				SaiyanForms.awaken(p);
 			}

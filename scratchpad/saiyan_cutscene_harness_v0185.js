@@ -1,9 +1,10 @@
 // v0.18.5: installs / removes the Saiyan cutscene film harness (scratchpad/SaiyanCutsceneFilmHarness.v0185.java.txt) for one run.
-//   node scratchpad/saiyan_cutscene_harness_v0185.js install | remove
+//   node scratchpad/saiyan_cutscene_harness_v0185.js install | remove [SaiyanCutsceneFilmHarness | SaiyanPhase2FilmHarness]
 const fs = require('fs');
-const javaPath = 'src/client/java/com/projecthero/mod/client/SaiyanCutsceneFilmHarness.java';
+const NAME = process.argv[3] || 'SaiyanCutsceneFilmHarness';
+const javaPath = 'src/client/java/com/projecthero/mod/client/' + NAME + '.java';
 const modJson = 'src/main/resources/fabric.mod.json';
-const ENTRY = '"com.projecthero.mod.client.SaiyanCutsceneFilmHarness"';
+const ENTRY = '"com.projecthero.mod.client.' + NAME + '"';
 function editJson(file, fn) {
 	let t = fs.readFileSync(file, 'utf8');
 	const nl = t.includes('\r\n') ? '\r\n' : '\n';
@@ -16,7 +17,7 @@ if (process.argv[2] === 'remove') {
 	console.log('removed');
 	process.exit(0);
 }
-const src = fs.readFileSync('scratchpad/SaiyanCutsceneFilmHarness.v0185.java.txt', 'utf8').replace(/\r\n/g, '\n');
+const src = fs.readFileSync('scratchpad/' + NAME + '.v0185.java.txt', 'utf8').replace(/\r\n/g, '\n');
 fs.writeFileSync(javaPath, src.slice(src.indexOf('package ')));
 editJson(modJson, t => t.includes(ENTRY) ? t : t.replace('"com.projecthero.mod.client.ProjectHeroModClient"',
 	'"com.projecthero.mod.client.ProjectHeroModClient",\n\t\t\t' + ENTRY));

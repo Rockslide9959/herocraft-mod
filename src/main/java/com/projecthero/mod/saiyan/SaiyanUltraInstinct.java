@@ -33,13 +33,13 @@ import net.minecraft.world.phys.Vec3;
  *   over. The Guidebook only hints at it. A save that found it before v0.18.2 keeps it.</li>
  *   <li><b>The auto-dodge</b>: {@link #DODGE_SIGN} of melee swings and projectiles in -Sign-; {@link #DODGE_MASTERED} of everything a
  *   creature aims at them in Mastered, for {@link #DODGE_KI} Ki each (out of Ki is how Mastered loses) and with a punch back. Hits in the
- *   {@link #DODGE_GAP} ticks after a dodge are part of it. 100 dodges in -Sign- unlock Mastered.</li>
+ *   {@link #DODGE_GAP} ticks after a dodge are part of it. 500 dodges in -Sign- unlock Mastered (v0.18.5; was 100).</li>
  * </ul>
  */
 public final class SaiyanUltraInstinct {
 	public static final float LOW_HEALTH_SHARE = 0.25f;
 	public static final float RESET_HEALTH_SHARE = 0.40f;
-	public static final int UNLOCK_TICKS = 200;
+	public static final int UNLOCK_TICKS = 400; // v0.18.5 (user): 20 s at or under 25% (was 10 s)
 	public static final int UNLOCK_HITS = 5;
 
 	public static final float DODGE_SIGN = 0.85f;

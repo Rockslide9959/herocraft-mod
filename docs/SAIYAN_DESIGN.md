@@ -73,11 +73,19 @@ it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% he
   then; Mastered needs -Sign-.
 - Logout and a new dimension keep the form; death ends it and fills the bar. Losing the power keeps every unlock.
 
-**Unlocks.** SSJ: under 25% health in a boss fight, or a pet or squadmate dies within 16 blocks (the first time is free and tops Ki up
-to 100). Full Power: 30 min in SSJ. SSJ2: the Wither falls to you in SSJ. SSJ3: 15 min in SSJ2. SSJ4: survive a whole Golden Great Ape.
-God (v0.18.5): the Ritual Beacon cutscene only (the Divine Ki Core was removed). Blue (v0.18.5): 30 min in God, then a stronger
-foe hits you to half health in God (the awakening cutscene, see below). Blue Kaioken: Blue and
-Kaioken III. -Sign-: the secret trial below. Mastered: 100 auto-dodges in -Sign-.
+**Unlocks (v0.18.5 rules; existing unlocks are never taken away).** Each "time" is time in that form (`SaiyanForms.master`), and a flicker counts toward none. SSJ: 15 min as a
+Saiyan (`T_SAIYAN`), then under 25% health in a boss fight, or a pet or squadmate dies within 16 blocks while in a boss fight. Full Power: 1 min in SSJ
+(user: "1 minute"), then 100 kills (monsters or players) in it (`KILLS`). SSJ2: 15 min in SSJ, then the Wither falls to you in SSJ. SSJ3: 30 min in SSJ2,
+then charge (V) a whole minute without a break in SSJ2. God (v0.18.5): needs SSJ3, then the Ritual Beacon cutscene (the Divine Ki Core was removed). Blue (v0.18.5):
+30 min in God, then a stronger foe hits you to half health in God (the awakening cutscene, see below). Blue Kaioken: 15 min in Blue (`BK`; a save that had
+it under the old Blue + Kaioken III rule keeps it, `M185`). -Sign-: the secret trial below, now 20 s at or under 25% (5 hits kept). Mastered: 500 dodges in -Sign-.
+SSJ4 and the apes: unchanged until phase 3.
+
+**Flickers (v0.18.5).** SSJ into SSJ2, SSJ2 into SSJ3 (only until the 30 min in SSJ2 are done, after that the charge is SSJ3's own unlock), God into Blue, each only
+while the next form is locked: charge at a full Ki bar for 20 s without a break and the next form takes over for 20 s (its burst and look), then they drop to
+Base and wait 60 s (`FLICKER`, `FLICKER_FORM`, `FLICKER_CD`). The HUD shows "<form> (flicker)" and the time left. The form wheel has a "Next forms" panel on the left
+with every next unlock, its progress (time left, kills 37 / 100, dodges) and the flicker line. Op test: `/projecthero power tune saiyan unlock <form>` (God and
+Blue play their cutscene every time) and `lock <form>`.
 
 **God ritual + Blue awakening (v0.18.5).** Both run on the shared cinematic camera (`cinematic/Cinematics` server, `client/cinematic/CinematicClient`):
 a script of eased camera keys (`CameraKey`, `CinematicScript`), letterbox bars, HUD off, the player held, flying and unhurt; it ends cleanly on

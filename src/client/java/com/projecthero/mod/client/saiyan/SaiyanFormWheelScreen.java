@@ -225,6 +225,7 @@ public final class SaiyanFormWheelScreen extends Screen {
 					SaiyanHud.num(shown.burn)), cx, cy + ty + 12, disc * 1.6f, 0.75f, fade(TEXT_DIM, open));
 		}
 		g.pose().popPose();
+		progress(g, mc.player, cx - outer - lift - 10f, open);
 
 		int y = Math.round(cy + outer + lift + 4);
 		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
@@ -251,6 +252,49 @@ public final class SaiyanFormWheelScreen extends Screen {
 		}
 		String h = this.font.plainSubstrByWidth(Component.translatable("screen.projecthero.saiyan.form_wheel.hint").getString(), this.width - 16);
 		g.drawString(this.font, h, Math.round(cx - this.font.width(h) / 2f), Math.min(this.height - 12, y + 2), fade(TEXT_DIM, open), false);
+	}
+
+	/**
+	 * v0.18.5: the panel left of the wheel -- the next forms to unlock, each with what it still needs and the progress so far, and the
+	 * flicker of the current form. Wrapped to the room there (never past {@code TooltipWrap.MAX_WIDTH}), shrunk on small windows.
+	 */
+	private void progress(GuiGraphics g, net.minecraft.client.player.LocalPlayer p, float right, float open) {
+		List<SaiyanForm> next = SaiyanForms.nextLocked(p);
+		Component flicker = SaiyanForms.flickerLine(p);
+		if (next.isEmpty() && flicker == null) {
+			return;
+		}
+		float scale = 0.75f;
+		int room = (int) Math.min(com.projecthero.mod.client.gui.TooltipWrap.MAX_WIDTH, (right - 8f) / scale);
+		if (room < 70) {
+			return; // no room beside the wheel in a tiny window
+		}
+		g.pose().pushPose();
+		g.pose().translate(8f, 10f, 0);
+		g.pose().scale(scale, scale, 1f);
+		int y = 0;
+		int maxY = (int) ((this.height - 60) / scale);
+		g.drawString(this.font, Component.translatable("screen.projecthero.saiyan.req.title"), 0, y, fade(GOLD, open), true);
+		y += 12;
+		for (SaiyanForm f : next) {
+			if (y > maxY) {
+				break;
+			}
+			g.drawString(this.font, Component.translatable(f.nameKey()), 0, y, fade(SaiyanHud.colour(f), open), true);
+			y += 10;
+			for (FormattedCharSequence row : this.font.split(SaiyanForms.requirement(p, f), room)) {
+				g.drawString(this.font, row, 0, y, fade(0xFFE8E0D0, open), false);
+				y += 9;
+			}
+			y += 4;
+		}
+		if (flicker != null && y <= maxY) {
+			for (FormattedCharSequence row : this.font.split(flicker, room)) {
+				g.drawString(this.font, row, 0, y, fade(0xFFFFD84A, open), false);
+				y += 9;
+			}
+		}
+		g.pose().popPose();
 	}
 
 	/** Centred on {@code x}, shrunk to fit {@code room}. */

@@ -15,14 +15,9 @@ public final class SaiyanUnlocks {
 	private SaiyanUnlocks() {
 	}
 
-	/**
-	 * May {@code p} start the Super Saiyan God ritual at a Ritual Beacon (helpers apart)?
-	 *
-	 * <p>TODO(v0.18.5 Saiyan revamp): the real rule is "Super Saiyan 3 unlocked" ({@code SaiyanForms.has(p, SaiyanForms.SSJ3)}). Super
-	 * Saiyan 3's own unlock isn't decided yet, so for now reaching Super Saiyan is enough. Change only this line.
-	 */
+	/** May {@code p} start the Super Saiyan God ritual at a Ritual Beacon (helpers apart)? v0.18.5: Super Saiyan 3 unlocked. */
 	public static boolean canStartGodRitual(Player p) {
-		return Saiyan.hasPower(p) && SaiyanForms.has(p, SaiyanForms.SSJ);
+		return Saiyan.hasPower(p) && SaiyanForms.has(p, SaiyanForms.SSJ3);
 	}
 
 	/** {@code p} has Super Saiyan God already. */

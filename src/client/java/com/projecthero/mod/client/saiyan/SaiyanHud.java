@@ -117,11 +117,16 @@ public final class SaiyanHud {
 		by -= 11;
 		int exhausted = SaiyanForms.exhaustedTicks(p);
 		int lockout = SaiyanForms.lockoutTicks(p); // out of Ki in a form: no forms for 30 s (v0.18.3), 1:30 after -Sign-, 3:00 after Mastered
+		int flicker = SaiyanForms.flickerTicks(p); // v0.18.5: a flicker shows its form with the time it has left
 		String title = Component.translatable(lockout > 0 ? "hud.projecthero.saiyan.lockout" : exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
-		String right = lockout > 0 ? clock(lockout) : exhausted > 0 ? clock(exhausted) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(Saiyan.power(p) * 100f) + "%"; // v0.18.2: a Potara fusion shows its +30%
+		if (flicker > 0 && lockout <= 0 && exhausted <= 0) {
+			title = Component.translatable("hud.projecthero.saiyan.flicker", title).getString();
+		}
+		String right = lockout > 0 ? clock(lockout) : exhausted > 0 ? clock(exhausted) : flicker > 0 ? clock(flicker) : form.ape() ? clock(SaiyanMoon.ticksLeft(p)) : Math.round(Saiyan.power(p) * 100f) + "%"; // v0.18.2: a Potara fusion shows its +30%
 		int colour = exhausted > 0 || lockout > 0 ? VanillaHud.RED : colour(form);
 		if (font.width(title) + font.width(right) + 4 > WIDTH) {
-			title = Component.translatable(form.shortKey()).getString();
+			String sh = Component.translatable(form.shortKey()).getString();
+			title = flicker > 0 && lockout <= 0 && exhausted <= 0 ? Component.translatable("hud.projecthero.saiyan.flicker", sh).getString() : sh;
 		}
 		g.drawString(font, font.plainSubstrByWidth(title, WIDTH - font.width(right) - 4), x0, by - 2, colour, true);
 		g.drawString(font, right, x0 + WIDTH - font.width(right), by - 2, colour, true);

@@ -59,6 +59,9 @@ public final class SaiyanMod {
 				Saiyan.clearTransient(p);
 			}
 			Saiyan.onDeath(entity, source);
+			if (source.getEntity() instanceof ServerPlayer killer && killer != entity && Saiyan.hasPower(killer)) {
+				SaiyanForms.onKill(killer, entity); // v0.18.5: Full Power's 100 kills
+			}
 		});
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Saiyan.clearTransient(player));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -181,12 +184,52 @@ public final class SaiyanMod {
 							com.projecthero.mod.cinematic.Cinematics.stop(p);
 							return was ? "Cutscene stopped" : "No cutscene playing";
 						}))))
+				// v0.18.5: unlock any form and play its unlock -- the cutscene every time for God and Blue, the burst and message otherwise;
+				// lock takes one unlock away again (op test tools, not in the Guidebook)
+				.then(Commands.literal("unlock").then(Commands.argument("form", StringArgumentType.word())
+						.suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(SaiyanForm.values()).filter(f -> SaiyanForms.keyOf(f) != null).map(f -> f.key), b))
+						.executes(run((c, p) -> unlockForm(p, StringArgumentType.getString(c, "form"))))))
+				.then(Commands.literal("lock").then(Commands.argument("form", StringArgumentType.word())
+						.suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(SaiyanForm.values()).filter(f -> SaiyanForms.keyOf(f) != null).map(f -> f.key), b))
+						.executes(run((c, p) -> {
+							SaiyanForm f = SaiyanForm.byKey(StringArgumentType.getString(c, "form"));
+							return SaiyanForms.lock(p, f) ? "Locked " + f.key : f.key + " wasn't unlocked (or can't be locked)";
+						}))))
 				.then(Commands.literal("rest").executes(run((c, p) -> {
 					SaiyanForms.clearExhaustion(p);
 					com.projecthero.mod.saiyan.kit.SaiyanKit.resetCooldowns(p);
 					Saiyan.setKi(p, Saiyan.kiMax(p));
 					return "Rested: full Ki, no cooldowns";
 				})));
+	}
+
+	private static String unlockForm(ServerPlayer p, String key) {
+		SaiyanForm f = SaiyanForm.byKey(key);
+		String k = SaiyanForms.keyOf(f);
+		if (k == null) {
+			return "No unlock for " + key;
+		}
+		if (f == SaiyanForm.SSG) {
+			SaiyanForms.lock(p, SaiyanForm.SSG);
+			SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+			return com.projecthero.mod.saiyan.scene.GodRitual.play(p, p.position().add(p.getLookAngle().multiply(4, 0, 4)), java.util.List.of(), null)
+					? "Playing the Super Saiyan God ritual (God is unlocked at its end)" : "Already in a cutscene";
+		}
+		if (f == SaiyanForm.SSB) {
+			SaiyanForms.lock(p, SaiyanForm.SSB);
+			SaiyanForms.unlock(p, SaiyanForms.SSG, null);
+			return com.projecthero.mod.saiyan.scene.BlueAwakening.play(p, p.position().add(p.getLookAngle().multiply(8, 0, 8)))
+					? "Playing the Super Saiyan Blue awakening (Blue is unlocked at its end)" : "Already in a cutscene";
+		}
+		SaiyanForms.lock(p, f); // so the burst and message play every time
+		if (f == SaiyanForm.SSB_KAIOKEN || f.ultra()) {
+			SaiyanForms.unlock(p, SaiyanForms.SSB, null);
+		}
+		if (f == SaiyanForm.MASTERED_UI) {
+			SaiyanForms.unlock(p, SaiyanForms.UI, null);
+		}
+		SaiyanForms.unlock(p, k, f);
+		return "Unlocked " + f.key;
 	}
 
 	private static String form(ServerPlayer p, String key) {

@@ -84,14 +84,29 @@ public final class SaiyanConfig {
 	public static final float SSJ_UNLOCK_HEALTH = 0.25f;
 	public static final double SSJ_LOSS_RANGE = 16.0;
 	public static final float AWAKEN_KI = 100f;
-	public static final long FULL_POWER_TICKS = 30L * MIN;
-	public static final long SSJ3_TICKS = 15L * MIN;
+	/** v0.18.5: time as a Saiyan (any form) before Super Saiyan can awaken. */
+	public static final long SSJ_SAIYAN_TICKS = 15L * MIN;
+	/** v0.18.5 (user, "1 minute"): time in Super Saiyan before its kills count toward Full Power; then {@link #FULL_KILLS} kills in it. */
+	public static final long FULL_POWER_TICKS = 1L * MIN;
+	public static final int FULL_KILLS = 100;
+	/** v0.18.5: time in Super Saiyan before the Wither's fall unlocks Super Saiyan 2. */
+	public static final long SSJ2_TICKS = 15L * MIN;
+	/** v0.18.5: time in Super Saiyan 2, then {@link #SSJ3_CHARGE} of charging (V) without a break in it, unlocks Super Saiyan 3. */
+	public static final long SSJ3_TICKS = 30L * MIN;
+	public static final int SSJ3_CHARGE = 60 * S;
+	/** v0.18.5: time in Blue unlocks Blue Kaioken (was: Kaioken III used once). */
+	public static final long SSB_KAIOKEN_TICKS = 15L * MIN;
+	/**
+	 * v0.18.5 flickers (SSJ into 2, 2 into 3, God into Blue, only while the next form is locked): charge at full Ki this long without a
+	 * break, and the next form takes over for {@link #FLICKER_TICKS}, then they drop to Base and wait {@link #FLICKER_COOLDOWN}.
+	 */
+	public static final int FLICKER_CHARGE = 20 * S, FLICKER_TICKS = 20 * S, FLICKER_COOLDOWN = 60 * S;
 	/** v0.18.5: time in God before a stronger foe's hit to half health awakens Blue (saiyan.scene.BlueAwakening). */
 	public static final long SSB_TICKS = 30L * MIN;
 	/** v0.18.5: Blue awakens when a stronger foe's hit leaves them at or under this share of max health. */
 	public static final float SSB_HEALTH = 0.50f;
 	public static final double WITHER_RANGE = 64.0;
-	public static final int MASTERED_DODGES = 100;
+	public static final int MASTERED_DODGES = 500; // v0.18.5 (user; was 100)
 	public static final float UI_HEALTH = 0.30f;
 	// v0.18.5: the God ritual (5 helpers within 20 blocks of a Ritual Beacon) lives in saiyan.scene.GodRitual; its gates in SaiyanUnlocks.
 

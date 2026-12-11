@@ -311,6 +311,12 @@ public class SaiyanGameTests implements FabricGameTest {
 	public void losingAPetAwakensSuperSaiyan(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Saiyan.setKi(p, 5f);
+		Saiyan.markBossFight(p); // v0.18.5: only in a boss fight
+		Wolf early = helper.spawnWithNoFreeWill(EntityType.WOLF, new Vec3(4.5, 2, 4.5));
+		early.tame(p);
+		early.hurt(p.damageSources().genericKill(), Float.MAX_VALUE);
+		helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSJ), "v0.18.5: not before 15 minutes as a Saiyan");
+		edit(p, s -> s.progress.put(SaiyanForms.T_SAIYAN, SaiyanConfig.SSJ_SAIYAN_TICKS));
 		Wolf stray = helper.spawnWithNoFreeWill(EntityType.WOLF, new Vec3(4.5, 2, 4.5));
 		stray.hurt(p.damageSources().genericKill(), Float.MAX_VALUE);
 		helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSJ), "a stray means nothing");
@@ -326,7 +332,10 @@ public class SaiyanGameTests implements FabricGameTest {
 	public void theWitherUnlocksSuperSaiyan2(GameTestHelper helper) {
 		ServerPlayer base = saiyan(helper);
 		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ_FULL);
-		edit(p, s -> s.progress.remove(SaiyanForms.SSJ2));
+		edit(p, s -> {
+			s.progress.remove(SaiyanForms.SSJ2);
+			s.progress.put(SaiyanForms.T_SSJ, SaiyanConfig.SSJ2_TICKS); // v0.18.5: 15 min in Super Saiyan first
+		});
 		WitherBoss w = EntityType.WITHER.create(helper.getLevel());
 		w.setNoAi(true);
 		w.setPos(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
@@ -346,26 +355,91 @@ public class SaiyanGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper);
 		edit(p, s -> {
 			s.progress.put(SaiyanForms.SSJ, 1L);
-			s.progress.put(SaiyanForms.T_SSJ, SaiyanConfig.FULL_POWER_TICKS - 1);
+			s.progress.put(SaiyanForms.T_SSJ, SaiyanConfig.FULL_POWER_TICKS + 5);
 			s.progress.put(SaiyanForms.T_SSJ2, SaiyanConfig.SSJ3_TICKS - 1);
 			s.progress.put(SaiyanForms.T_SSG, SaiyanConfig.SSB_TICKS - 1);
+			s.progress.put(SaiyanForms.T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS - 1);
 			s.form = SaiyanForm.SSJ;
 		});
 		helper.runAfterDelay(2, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(Saiyan.form(p) == SaiyanForm.SSJ_FULL && !SaiyanForms.unlocked(p, SaiyanForm.SSJ), "30 min: Full Power replaces it");
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.SSJ && !SaiyanForms.has(p, SaiyanForms.FULL), "v0.18.5: time alone no longer gives Full Power");
+			edit(p, s -> s.progress.put(SaiyanForms.KILLS, SaiyanConfig.FULL_KILLS - 1L));
+			Zombie z = target(helper, 0, 2);
+			z.hurt(p.damageSources().playerAttack(p), Float.MAX_VALUE);
+			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.FULL) && Saiyan.form(p) == SaiyanForm.SSJ_FULL, "the 100th kill in Super Saiyan: Full Power replaces it");
 			SaiyanForms.set(p, SaiyanForm.SSJ2);
 		});
 		helper.runAfterDelay(4, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSJ3), "15 min of Super Saiyan 2: 3");
+			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSJ3), "30 min of Super Saiyan 2 alone: not yet (it needs the minute's charge)");
+			edit(p, s -> {
+				s.charging = true;
+				s.chargeSince = p.level().getGameTime() - SaiyanConfig.SSJ3_CHARGE;
+			});
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSJ3), "...then a minute's charge in it: 3");
+			Saiyan.setCharging(p, false);
 			SaiyanForms.set(p, SaiyanForm.SSG);
 		});
 		helper.runAfterDelay(6, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSB), "v0.18.5: time in God alone never unlocks Blue (the awakening does)");
+			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSB), "time in God alone never unlocks Blue (the awakening does)");
+			SaiyanForms.unlock(p, SaiyanForms.SSB, null);
+			SaiyanForms.set(p, SaiyanForm.SSB);
+		});
+		helper.runAfterDelay(8, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.SSB_KAIOKEN), "15 min in Blue: Blue Kaioken");
 			helper.succeed();
 		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aFlickerTouchesTheNextFormThenDropsToBase(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ);
+		edit(p, s -> {
+			s.progress.remove(SaiyanForms.SSJ2);
+			s.progress.remove(SaiyanForms.SSJ3);
+		});
+		SaiyanForms.set(p, SaiyanForm.SSJ);
+		helper.assertTrue(SaiyanForms.flickerTarget(p) == SaiyanForm.SSJ2, "Super Saiyan can flicker into 2 while 2 is locked");
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+		edit(p, s -> {
+			s.charging = true;
+			s.chargeSince = p.level().getGameTime() - 1;
+		});
+		helper.runAfterDelay(2, () -> {
+			for (int i = 0; i <= SaiyanConfig.FLICKER_CHARGE + 2 && !SaiyanForms.flickering(p); i++) {
+				Saiyan.setKi(p, Saiyan.kiMax(p));
+				SaiyanForms.flickerStep(p, 1);
+			}
+			helper.assertTrue(SaiyanForms.flickering(p) && Saiyan.form(p) == SaiyanForm.SSJ2, "20 s at full Ki: a flicker of Super Saiyan 2");
+			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSJ2), "a flicker unlocks nothing");
+			long t2 = SaiyanForms.clockOf(p, SaiyanForms.T_SSJ2);
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.clockOf(p, SaiyanForms.T_SSJ2) == t2, "flicker time counts toward no clock");
+			SaiyanForms.flickerStep(p, SaiyanConfig.FLICKER_TICKS + 1);
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && !SaiyanForms.flickering(p), "after 20 s: all the way back to Base");
+			helper.assertTrue(SaiyanForms.flickerCooldown(p) > 0, "then a minute before the next");
+			SaiyanForms.unlock(p, SaiyanForms.SSJ2, null);
+			SaiyanForms.set(p, SaiyanForm.SSJ);
+			helper.assertTrue(SaiyanForms.flickerTarget(p) == null, "once 2 is unlocked its flicker is gone");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void theUnlockCommandKeysCoverEveryLockableForm(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.SSJ, SaiyanForm.SSJ_FULL, SaiyanForm.SSJ2, SaiyanForm.SSJ3, SaiyanForm.SSG, SaiyanForm.SSB,
+				SaiyanForm.SSB_KAIOKEN, SaiyanForm.UI_SIGN, SaiyanForm.MASTERED_UI }) {
+			helper.assertTrue(SaiyanForms.keyOf(f) != null, f.key + " can be unlocked by command");
+		}
+		SaiyanForms.unlock(p, SaiyanForms.SSJ2, null);
+		helper.assertTrue(SaiyanForms.lock(p, SaiyanForm.SSJ2) && !SaiyanForms.has(p, SaiyanForms.SSJ2), "lock takes it away again");
+		helper.assertTrue(!SaiyanForms.lock(p, SaiyanForm.SSJ2), "nothing to lock twice");
+		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
