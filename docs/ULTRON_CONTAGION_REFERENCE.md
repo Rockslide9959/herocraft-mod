@@ -260,3 +260,18 @@ does not reschedule itself).
   overridden client-side only (server side returns vanilla).
 - Packets: `contagion_hud` (S2C every 10 ticks), `contagion_beam` (S2C coloured beams), `mind_stone_hold` (C2S).
 - Guide chapter `CH_ULTRON_CONTAGION` = 34 (`CHAPTER_POWER_BASE` = 35; 33 = Frost Giants).
+
+## 12. v0.18.5 rework: player models
+
+Ultron **Omega** is a 4-block player model (`UltronRobotRenderer`, skin Novaskin post 1609993074 "Ultron", `omega.png`),
+no longer GeckoLib: `geo/ultron/ultron_omega.geo.json`, its animation file, `ultron_omega.png` and its glowmask and
+`OmegaRenderer` are gone (`corePulse` moved to `VibraniumCoreRenderer`). Each move's clip becomes the synced action byte
+`OmegaAnims.code(clip)` (20+) and `UltronModel.poseOmega` draws it (strike flurry, palms-forward blast, arms-out lattice,
+channelling siphon/upload, flung-wide split, pointing override, flinch, kneel, curled self-destruct); `endMove` clears it.
+The real Omega's eyes still dim and flare with the Core's pulse (the eyes layer tints them), the decoys' burn steady, and
+his shield is a red shell. The timing table above still drives the blows.
+
+The **Grunt** (base A washed grey, 1.7 tall, squat 1.1) and **Enforcer** (base B bleached steel, x1.2, broadest 1.25) use
+the new thug skins too (see `docs/ULTRON_REFERENCE.md` section 10). The **Hijacked Mark** keeps its real Iron Man suit
+(an empty, Ultron-red-eyed suit) -- a player skin would not read as a hijacked Mark.
+

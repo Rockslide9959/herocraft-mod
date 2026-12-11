@@ -66,7 +66,8 @@ import net.minecraft.world.phys.Vec3;
  * pylon is consumed and he rebuilds there at half health. With none left he falls, and the uprising raises the Sentry.
  */
 public class UltronPrimeEntity extends UltronRobot {
-	public static final float SCALE = 1.4f;
+	/** v0.18.5: 3 blocks tall (was 1.4, about 2.5). */
+	public static final float SCALE = 3.0f / 1.8f;
 	public static final byte ACTION_BARRAGE = 2;
 	public static final byte ACTION_TELEGRAPH = 3;
 	public static final byte ACTION_BEAM = 4;

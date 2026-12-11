@@ -129,7 +129,7 @@ public class UltronV0161GameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(c.arena.pylonHealth * c.arena.reservePylonHealthFraction - 300.0) < 1.0e-6, "reserve pylons 300 solo");
 		helper.assertTrue(c.waves.waveCount == 7 && c.waves.enemyCap == 36, "7 waves, cap 36");
 		helper.assertTrue(c.waves.drones.length == 7 && c.waves.drones[0] == 6 && c.waves.hijackers[6] == 2, "the new wave table");
-		helper.assertTrue(c.drone.health == 40.0 && c.drone.boltDamage == 5f, "drone 40 / 5");
+		helper.assertTrue(c.drone.health == 15.0 && c.drone.boltDamage == 5f, "drone 15 (v0.18.5 v3 step) / 5");
 		helper.assertTrue(c.sentinelDrone.health == 60.0, "sentinel drone 60");
 		helper.assertTrue(c.heavy.health == 180.0 && c.heavy.barrageMissiles == 4, "heavy 180 / 4 missiles");
 		helper.assertTrue(c.sniper.shotDamage == 16f && c.sniper.relocateAfterShot, "sniper 16, relocates");

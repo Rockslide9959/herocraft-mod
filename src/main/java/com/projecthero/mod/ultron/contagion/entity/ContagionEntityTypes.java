@@ -49,12 +49,12 @@ public final class ContagionEntityTypes {
 	/** v0.18.4: the Nexus's weak melee robot. */
 	public static final EntityType<UltronGruntEntity> ULTRON_GRUNT = register("ultron_grunt",
 			EntityType.Builder.<UltronGruntEntity>of(UltronGruntEntity::new, MobCategory.MONSTER)
-					.sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10).build("ultron_grunt"));
+					.sized(0.64f, 1.7f).eyeHeight(1.52f).clientTrackingRange(10).build("ultron_grunt"));
 
 	/** v0.18.4: the Nexus's brute (sized at a player; the SCALE attribute makes it bigger). */
 	public static final EntityType<UltronEnforcerEntity> ULTRON_ENFORCER = register("ultron_enforcer",
 			EntityType.Builder.<UltronEnforcerEntity>of(UltronEnforcerEntity::new, MobCategory.MONSTER)
-					.sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10).build("ultron_enforcer"));
+					.sized(0.75f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10).build("ultron_enforcer"));
 
 	private ContagionEntityTypes() {
 	}

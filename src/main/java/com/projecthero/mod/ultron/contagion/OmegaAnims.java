@@ -1,8 +1,9 @@
 package com.projecthero.mod.ultron.contagion;
 
 /**
- * v0.16.1: Ultron Omega's GeckoLib clip names and the tick timings his server-side moves are written against
- * ({@code animations/ultron/ultron_omega.animation.json}, {@code animation.ultron_omega.<clip>}).
+ * v0.16.1: Ultron Omega's move names and the tick timings his server-side moves are written against. v0.18.5: he is a
+ * player model now; each clip is a synced pose ({@link #code}) the client's {@code UltronModel} draws, and the table below
+ * still times the blows (the GeckoLib model and animation file were retired).
  *
  * <p>The TRANSITION convention is the Titan's: the "action" controller spends {@link #TRANSITION} ticks blending into a
  * clip before the clip's own clock starts, so a clip keys its impact pose at {@code (server tick - TRANSITION)} and the
@@ -81,6 +82,26 @@ public final class OmegaAnims {
 	public static final String[] HOLDS = { KNEEL, DISINTEGRATE, SELF_DESTRUCT };
 	/** Looping action clips. */
 	public static final String[] LOOPS = { SIPHON, UPLOAD };
+
+	/** v0.18.5: the clips that become a player-model pose, in {@link #code} order. */
+	private static final String[] POSES = { STRIKE, BLAST, LATTICE, SIPHON, SPLIT, OVERRIDE, UPLOAD, HURT, KNEEL, DISINTEGRATE, SELF_DESTRUCT };
+	private static final int CODE_BASE = 20;
+
+	/** v0.18.5: the synced action byte for {@code clip} (0, no pose, for an unknown clip). */
+	public static byte code(String clip) {
+		for (int i = 0; i < POSES.length; i++) {
+			if (POSES[i].equals(clip)) {
+				return (byte) (CODE_BASE + i);
+			}
+		}
+		return 0;
+	}
+
+	/** v0.18.5: the clip an action byte stands for, or null. */
+	public static String clip(byte code) {
+		int i = code - CODE_BASE;
+		return i >= 0 && i < POSES.length ? POSES[i] : null;
+	}
 
 	private OmegaAnims() {
 	}

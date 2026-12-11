@@ -100,10 +100,10 @@ public class UltronV01512GameTests implements FabricGameTest {
 		UltronPrimeEntity prime = UltronEntityTypes.PRIME.create(level);
 		UltronSentryEntity sentry = UltronEntityTypes.SENTRY.create(level);
 		// v0.16.1 numbers (the harder Uprising)
-		helper.assertTrue(drone.getMaxHealth() == 40f, "drone 40 health, got " + drone.getMaxHealth());
+		helper.assertTrue(drone.getMaxHealth() == 15f, "drone 15 health (v0.18.5), got " + drone.getMaxHealth());
 		helper.assertTrue(heavy.getMaxHealth() == 180f && heavy.getAttributeValue(Attributes.ARMOR) == 10.0, "heavy 180 / 10 armour");
-		helper.assertTrue(Math.abs(prime.getBbHeight() - 1.8f * 1.4f) < 0.05f, "Prime is x1.4, got " + prime.getBbHeight());
-		helper.assertTrue(Math.abs(sentry.getBbHeight() - 1.8f * 3.4f) < 0.05f, "the Sentry is ~6 blocks, got " + sentry.getBbHeight());
+		helper.assertTrue(Math.abs(prime.getBbHeight() - 3.0f) < 0.05f, "Prime is 3 blocks (v0.18.5), got " + prime.getBbHeight());
+		helper.assertTrue(Math.abs(sentry.getBbHeight() - 3.0f) < 0.05f, "the Sentry is 3 blocks (v0.18.5), got " + sentry.getBbHeight());
 		prime.configure(1);
 		helper.assertTrue(prime.getMaxHealth() == 1600f && prime.getHealth() == 1600f, "Prime solo 1600");
 		prime.configure(3);
@@ -123,6 +123,8 @@ public class UltronV01512GameTests implements FabricGameTest {
 		helper.getLevel().getServer().setDifficulty(Difficulty.HARD, true);
 		UltronDroneEntity drone = helper.spawn(UltronEntityTypes.DRONE, new BlockPos(2, 2, 2));
 		drone.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		drone.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); // v0.18.5: a 15-health drone would die to the first hit
+		drone.setHealth(100f);
 		float before = drone.getHealth();
 		drone.hurt(helper.getLevel().damageSources().lightningBolt(), 10f);
 		helper.assertTrue(Math.abs(before - drone.getHealth() - 15f) < 0.01f, "lightning x1.5: lost " + (before - drone.getHealth()));

@@ -29,6 +29,10 @@ import net.minecraft.world.phys.Vec3;
  * edge). It paints its target with a thin red laser sight for 1.5 seconds, then fires a (v0.16.1) 16-damage shot down
  * the line, and then jumps to another free pylon ({@link #relocate}).
  * Like the Syndicate's sniper: break its line of sight while the laser is on you. Knock out its pylon and it drops.
+ *
+ * <p>v0.18.5: the shot is a big, fast red {@link UltronLaserBoltEntity laser bolt} (speed 3.2, twice an arrow) aimed like a
+ * skeleton's arrow -- the paint is the warning, the bolt can still miss or be side-stepped. It carries a long rifle
+ * ({@code UltronRobotRenderer}) and the bolt leaves its muzzle.
  */
 public class UltronSniperEntity extends UltronRobot {
 	private UUID perch;
@@ -146,7 +150,7 @@ public class UltronSniperEntity extends UltronRobot {
 		if (aiming < cfg.aimTicks) {
 			return;
 		}
-		UltronCombat.hitscan(server, this, from, aimAt.subtract(from), cfg.range + 4, cfg.shotDamage, UltronFx.SNIPER_SHOT, 8, 0.3f);
+		UltronLaserBoltEntity.shootLikeSkeleton(server, this, from, target, cfg.shotDamage, cfg.boltSpeed, true);
 		server.playSound(null, getX(), getY(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.6f, 0.6f);
 		server.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 1.0f, 0.5f);
 		aiming = 0;
@@ -191,11 +195,11 @@ public class UltronSniperEntity extends UltronRobot {
 		return perch;
 	}
 
-	/** Where the shot leaves: just in front of the right shoulder at eye height. */
+	/** Where the shot leaves: the rifle's muzzle, out in front of the right shoulder at eye height. */
 	public Vec3 muzzle() {
 		Vec3 look = getViewVector(1.0f);
 		Vec3 right = new Vec3(-look.z, 0, look.x).normalize();
-		return getEyePosition().add(look.scale(0.6)).add(right.scale(0.3)).add(0, -0.25, 0);
+		return getEyePosition().add(look.scale(1.5)).add(right.scale(0.3)).add(0, -0.25, 0);
 	}
 
 	@Override

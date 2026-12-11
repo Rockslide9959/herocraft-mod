@@ -209,3 +209,46 @@ the overworld `getGameTime()` (ticks) when the Sentry of a running uprising firs
 - `UltronWorldState.defeats(ServerLevel)` -> `int`
 - `UltronWorldState.recordDefeat(ServerLevel)` -> `true` on the world's first (sets the flag; it never moves after)
 - `UltronWorldState.resetForTest(ServerLevel)`
+
+## 10. v0.18.5 rework (config v3)
+
+**Shots -- laser bolts.** The Drone's repulsor and the Sniper Frame's shot are no longer hit-scan: they fire an
+`UltronLaserBoltEntity` (a real `Projectile`, `ultron_laser_bolt`, 0.3 hit-box): a red glowing orb with a red trail
+(`UltronLaserBoltRenderer` + red dust), aimed exactly like a vanilla skeleton (`AbstractSkeleton#performRangedAttack`):
+at a third of the target's height, lifted by 0.2 x horizontal distance, spread `14 - difficulty x 4` (Easy 10, Normal 6,
+Hard 2), no lead. An arrow is speed 1.6 with 0.05 gravity; a bolt's gravity is `0.05 x (speed/1.6)^2`, so the Sniper's
+faster bolt (3.2, gravity 0.2) flies the arrow's exact arc, only quicker. First block or valid target stops it
+(`UltronCombat.canTarget`: Ultron robots are flown through); damage is a mob-projectile hit (shields block it, the x1.3
+applies through the owner), 5 for the Drone, 16 for the Sniper. Life 100 ticks. Not a beam -> no `BeamClash`.
+- Drone: 20-tick palm raise (a bow draw), looses only with line of sight (holds up to 3 s more, then lowers), then
+  `boltCooldownTicks` (40) + 0-19.
+- Sniper: unchanged 30-tick laser paint (break line of sight to cancel), then the big bolt from the rifle muzzle.
+- Shared? No: Prime's barrage, the Hijacked Mark's repulsor and Assimilated mobs still call `UltronCombat.hitscan` from their
+  own code; only the Drone and Sniper changed.
+
+**Drone nerf.** 15 health (was 40). Strafes on a 12-block ring (was 7) at 0.2 blocks/tick (was 0.4), backs straight off
+when the target is inside 7.2 blocks, picks targets within 24 (was 40) and gives up at 36 (was 48). Shield carriers and
+Reconstruct flights keep their old speeds.
+
+**Looks: player models with borrowed skins** (baked by `scratchpad/GenUltronSkinsV0185.java` from
+`scratchpad/ultron_skins_v0185/`; sources credited in `UltronSkin`). The model is drawn to the entity type's height and
+widened by `UltronSkin.width`, so it always matches the hit-box.
+
+| Unit | Source skin | Arms | Tint | Size (h x w) |
+|---|---|---|---|---|
+| Drone | NameMC 547ca2c9e1e2f630 (A) | slim | as is (white/red) | 1.45 x 0.48, drawn 0.92 wide |
+| Sentinel Drone | Skindex 24488754 (B) | wide | glow pushed red | 1.6 x 0.68, stocky 1.15 |
+| Heavy | B | wide | red-orange glow | 2.5 x 1.08 (x1.389), bulky 1.3 |
+| Sniper Frame | A | wide | cooled blue steel | 1.9 x 0.56, lanky 0.94, carries a rifle (`SniperRifle` layer) |
+| Lancer | A | wide | warm silver, hot red | 1.95 x 0.7, broad 1.1, hilted energy lance |
+| Hijacker | B | slim | darkened | 1.9 x 0.54, thin 0.88 |
+| Prime | Novaskin 6143780930453504 | wide | as is | 3.0 (x1.667) |
+| Sentry | PlanetMinecraft "Ultron Prime / MCU" | wide | as is | 3.0 (x1.667), 1.08 wide |
+
+The Sentry at 3 blocks: slam centre 1.4 ahead (was 2.2), `slamRadius` 3 (was 4.5), slams inside 4.5 blocks (was 6.5),
+cannons beyond 3 (was 4), Fist Rocket hit-box 0.5 (was 0.9), shield drones orbit at 3, Reconstruct absorbs at 1.8.
+
+**Config v3** resets `drone.health`, `drone.chaseSpeed`, `drone.keepDistance`, `drone.followRange`,
+`drone.boltChargeTicks`, `drone.boltSpeed`, `sniper.boltSpeed`, `sentry.slamRadius` on an old file (gametest
+`UltronReworkV0185GameTests.oldConfigFileGetsTheReworkNumbers`).
+

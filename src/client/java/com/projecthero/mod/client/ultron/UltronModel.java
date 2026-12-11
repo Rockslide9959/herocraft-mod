@@ -28,7 +28,8 @@ public class UltronModel extends PlayerModel<UltronRobot> {
 
 	@Override
 	public void setupAnim(UltronRobot e, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
-		boolean flyer = e instanceof UltronDroneEntity || e instanceof UltronPrimeEntity;
+		boolean flyer = e instanceof UltronDroneEntity || e instanceof UltronPrimeEntity
+				|| e instanceof com.projecthero.mod.ultron.contagion.entity.UltronOmegaEntity;
 		this.crouching = false;
 		super.setupAnim(e, flyer ? 0f : limbSwing, flyer ? 0f : limbSwingAmount, age, headYaw, headPitch);
 		float hx = head.xRot;
@@ -104,6 +105,8 @@ public class UltronModel extends PlayerModel<UltronRobot> {
 			}
 		} else if (e instanceof com.projecthero.mod.ultron.contagion.entity.UltronEnforcerEntity) {
 			poseEnforcer(action, age);
+		} else if (e instanceof com.projecthero.mod.ultron.contagion.entity.UltronOmegaEntity) {
+			poseOmega(com.projecthero.mod.ultron.contagion.OmegaAnims.clip(action), hx, hy, age);
 		}
 		// v0.16.1: the Sentry's right forearm is away as a Fist Rocket
 		boolean armGone = e instanceof UltronSentryEntity s && s.armOut();
@@ -190,6 +193,85 @@ public class UltronModel extends PlayerModel<UltronRobot> {
 			leftArm.xRot = 0.9f;
 			rightArm.zRot = 0.15f;
 			leftArm.zRot = -0.15f;
+		}
+	}
+
+	/**
+	 * v0.18.5: Ultron Omega on the player model (was GeckoLib): one pose per move clip ({@code OmegaAnims}). Strike: a
+	 * three-punch flurry; Blast: both palms thrust forward; Lattice: arms out level, head back; Siphon / Upload: arms raised,
+	 * channelling; Split: arms flung wide; Override: pointing; Hurt: a flinch; Kneel / Disintegrate: slumped, legs folded;
+	 * Self-destruct: curled up, shaking.
+	 */
+	private void poseOmega(String clip, float hx, float hy, float age) {
+		if (clip == null) {
+			return;
+		}
+		switch (clip) {
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.STRIKE -> {
+				boolean right = ((int) (age / 5f)) % 2 == 0;
+				rightArm.xRot = right ? -Mth.HALF_PI - 0.1f : 0.5f;
+				leftArm.xRot = right ? 0.5f : -Mth.HALF_PI - 0.1f;
+				rightArm.zRot = 0f;
+				leftArm.zRot = 0f;
+				body.yRot = right ? 0.3f : -0.3f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.BLAST -> {
+				rightArm.xRot = -Mth.HALF_PI + hx;
+				leftArm.xRot = -Mth.HALF_PI + hx;
+				rightArm.yRot = -0.15f;
+				leftArm.yRot = 0.15f;
+				rightArm.zRot = 0f;
+				leftArm.zRot = 0f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.LATTICE -> {
+				rightArm.xRot = 0f;
+				leftArm.xRot = 0f;
+				rightArm.zRot = Mth.HALF_PI;
+				leftArm.zRot = -Mth.HALF_PI;
+				head.xRot = -0.35f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.SIPHON, com.projecthero.mod.ultron.contagion.OmegaAnims.UPLOAD -> {
+				float s = Mth.sin(age * 0.5f) * 0.08f;
+				rightArm.xRot = -2.6f + s;
+				leftArm.xRot = -2.6f - s;
+				rightArm.zRot = 0.3f;
+				leftArm.zRot = -0.3f;
+				head.xRot = -0.4f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.SPLIT -> {
+				rightArm.xRot = -0.3f;
+				leftArm.xRot = -0.3f;
+				rightArm.zRot = 2.2f;
+				leftArm.zRot = -2.2f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.OVERRIDE -> aimRight(hx, hy);
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.HURT -> {
+				head.xRot = 0.35f;
+				body.xRot = 0.15f;
+				rightArm.xRot = 0.4f;
+				leftArm.xRot = 0.4f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.KNEEL, com.projecthero.mod.ultron.contagion.OmegaAnims.DISINTEGRATE -> {
+				head.xRot = 0.6f;
+				rightArm.xRot = 0.2f;
+				leftArm.xRot = 0.2f;
+				rightArm.zRot = 0.1f;
+				leftArm.zRot = -0.1f;
+				rightLeg.xRot = -1.4f;
+				leftLeg.xRot = 0.3f;
+			}
+			case com.projecthero.mod.ultron.contagion.OmegaAnims.SELF_DESTRUCT -> {
+				float s = Mth.sin(age * 2.4f) * 0.06f;
+				head.xRot = 0.7f + s;
+				rightArm.xRot = -0.9f + s;
+				leftArm.xRot = -0.9f - s;
+				rightArm.yRot = 0.5f;
+				leftArm.yRot = -0.5f;
+				rightLeg.xRot = -0.6f;
+				leftLeg.xRot = -0.6f;
+			}
+			default -> {
+			}
 		}
 	}
 
