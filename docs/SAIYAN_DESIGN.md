@@ -79,7 +79,20 @@ Saiyan (`T_SAIYAN`), then under 25% health in a boss fight, or a pet or squadmat
 then charge (V) a whole minute without a break in SSJ2. God (v0.18.5): needs SSJ3, then the Ritual Beacon cutscene (the Divine Ki Core was removed). Blue (v0.18.5):
 30 min in God, then a stronger foe hits you to half health in God (the awakening cutscene, see below). Blue Kaioken: 15 min in Blue (`BK`; a save that had
 it under the old Blue + Kaioken III rule keeps it, `M185`). -Sign-: the secret trial below, now 20 s at or under 25% (5 hits kept). Mastered: 500 dodges in -Sign-.
-SSJ4 and the apes: unchanged until phase 3.
+**The apes (v0.18.5 phase 3).** Every ape lasts 3 minutes; the Great Ape drains half a Ki a second (Ki-out never ends an ape). The full moon
+only brings the Great Ape from Base (Golden from the moon is gone), and the first one can't be resisted. Its end puts the Great Ape on the form wheel (`apew`).
+Picking it opens the Power Ball minigame (client: `PowerBallScreen`, a moon/Power Ball running round a ring, Space on the mark 3 times, faster each hit, one miss
+= a 15 s wait) and a win plays the Power Ball cutscene (`SaiyanScenes.APE`: the ball in the hand, thrown up, bursts into a moon, red eyes, the growth, the roar).
+Golden: 5 Great Apes (`apen`) + Full Power + SSJ3, then the Great Ape picked while in Full Power: the cutscene goes on (`APE_GOLD`: the moon turns gold, the fur
+flares). After the first Golden, a Great Ape can hold Shift+V 20 s to turn Golden. SSJ4: the 6th Golden Power Ball (5 in `goldn`) goes on again (`APE_SSJ4`: the beast
+shrinks back into Super Saiyan 4). Surviving a Golden no longer unlocks SSJ4. Counts are kept for good. A scene cut short after the change keeps what it reached.
+
+**The fight for control (`SaiyanApeControl`).** Right after the change (after the cutscene) and every 45 s: a 12 s tug-of-war on a grip (0..100, from 50). The
+beast pulls 0.25 a tick; a Space tap on the heartbeat (16 ticks apart, ±3 judged on the client) +9, off it -6, one a beat. 100 = held; 0, or under 50 at the end =
+control lost: the server drives the ape (Hulk rampage aim + launchSelf walk, its own stomp/pound/blast/leap moves) at the nearest living thing within 40 blocks,
+players and pets included, until its 3 minutes are up, no second try. Players within 64 get a warning. Client (`ApeControlClient`): blood-red throbbing edges, a
+pale moon at the top, the rope under it with the Saiyan's face vs the beast's red-eyed face, ape heartbeat/chest-beat/roar sounds; lost = "CONTROL LOST" + time left,
+forced third person, keys dead.
 
 **Flickers (v0.18.5).** SSJ into SSJ2, SSJ2 into SSJ3 (only until the 30 min in SSJ2 are done, after that the charge is SSJ3's own unlock), God into Blue, each only
 while the next form is locked: charge at a full Ki bar for 20 s without a break and the next form takes over for 20 s (its burst and look), then they drop to

@@ -27,7 +27,7 @@ import net.minecraft.world.entity.player.Player;
  *   Z  the form's ultimate (Base: Spirit Bomb, hold)   Shift+Z  the form's strong move (SaiyanKitSignature)
  *   V  Charge Ki (hold)       Shift+V  Solar Flare
  *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
- *   As a Great Ape: R stomp, C ground pound, Shift+G mouth blast (hold), X leap, V chest beat.
+ *   As a Great Ape: R stomp, C ground pound, Z mouth blast (hold), Shift+Z Ape Stomp, X leap, V chest beat (Shift+V: Golden charge).
  * </pre>
  */
 public final class SaiyanAbilityManager {
@@ -82,6 +82,8 @@ public final class SaiyanAbilityManager {
 			held[i] = null;
 			if (CHARGE.equals(id)) {
 				Saiyan.setCharging(player, false);
+			} else if (SaiyanApeControl.GOLD_CHARGE.equals(id)) {
+				SaiyanApeControl.goldCharge(player, false);
 			} else if (APE_BLAST.equals(id)) {
 				if (SaiyanApeBridge.get() != null && Saiyan.form(player).ape()) {
 					SaiyanApeBridge.get().mouthBlastRelease(player);
@@ -110,6 +112,15 @@ public final class SaiyanAbilityManager {
 		}
 		boolean shift = player.isShiftKeyDown();
 		if (Saiyan.form(player).ape()) {
+			if (slot == AbilitySlot.SLOT_5 && shift && SaiyanApeControl.canGoldCharge(player)) {
+				// v0.18.5: once Golden has been reached, a Great Ape holding Shift+V turns Golden
+				SaiyanApeControl.goldCharge(player, true);
+				held[i] = SaiyanApeControl.GOLD_CHARGE;
+				return;
+			}
+			if (SaiyanApeControl.lost(player)) {
+				return; // the beast has the body
+			}
 			String id = apeMove(slot, shift);
 			if (id != null && ape(player, id)) {
 				held[i] = id;
@@ -156,7 +167,7 @@ public final class SaiyanAbilityManager {
 	/** Left click on a creature: the kit's combo, or the ape's stomp. */
 	public static void attack(ServerPlayer player) {
 		if (Saiyan.form(player).ape()) {
-			if (canAct(player)) {
+			if (canAct(player) && !SaiyanApeControl.lost(player)) {
 				ape(player, APE_STOMP);
 			}
 			return;

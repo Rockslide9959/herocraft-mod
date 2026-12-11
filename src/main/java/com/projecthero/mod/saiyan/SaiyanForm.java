@@ -30,7 +30,7 @@ public enum SaiyanForm {
 	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 9f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 9f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
 	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 9f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
-	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
+	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0.5f, 0f, 0xFF4A3020, 0xFFC89060),
 	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 36f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
 
 	/** The old name of the silver form, for code written before v0.18.2. */

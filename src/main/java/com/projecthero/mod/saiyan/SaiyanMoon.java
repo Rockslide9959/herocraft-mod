@@ -24,6 +24,11 @@ import net.minecraft.world.phys.Vec3;
  * Full Power Super Saiyan, with 60 Ki, a Golden one for 45 s (surviving all of it unlocks Super Saiyan 4). Shift+H while looking
  * resists. The ape's body and moves are behind {@link SaiyanApeBridge}: nothing here starts while that is off, or with
  * {@code saiyanGreatApe} false in the config.
+ *
+ * <p>v0.18.5 (user): the moon only brings out the Great Ape (from Base), for 3 minutes, and the first one can't be resisted. After
+ * it the Great Ape is on the form wheel (the Power Ball minigame and cutscene, {@link SaiyanApeControl}), which is also the only way
+ * to Golden (5 Great Apes, Full Power and Super Saiyan 3) and on to Super Saiyan 4 (the 6th Golden change). Every ape fights the
+ * beast for control ({@link SaiyanApeControl}).
  */
 public final class SaiyanMoon {
 	public static final String APE = "ape", GOLDEN_APE = "golden_ape";
@@ -67,7 +72,7 @@ public final class SaiyanMoon {
 	/** Which ape the moon would bring out, or null. */
 	private static SaiyanForm target(Player p) {
 		SaiyanForm f = Saiyan.form(p);
-		SaiyanForm to = f == SaiyanForm.BASE ? SaiyanForm.GREAT_APE : f == SaiyanForm.SSJ_FULL ? SaiyanForm.GOLDEN_GREAT_APE : null;
+		SaiyanForm to = f == SaiyanForm.BASE ? SaiyanForm.GREAT_APE : null; // v0.18.5: Golden only through the Power Ball
 		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 || Saiyan.ki(p) < to.entryKi || SaiyanForms.exhaustedTicks(p) > 0
 				|| SaiyanForms.lockoutTicks(p) > 0 ? null : to; // v0.18.3: the Ki-out lockout stops the moon too
 	}
@@ -98,6 +103,7 @@ public final class SaiyanMoon {
 			} else if (ticksLeft(p) <= 0) {
 				end(p, false, true);
 			} else {
+				SaiyanApeControl.tick(p);
 				ape.tick(p);
 			}
 			return;
@@ -133,6 +139,7 @@ public final class SaiyanMoon {
 		SaiyanKit.cancel(p);
 		SaiyanForms.set(p, to);
 		ape.enter(p, to == SaiyanForm.GOLDEN_GREAT_APE);
+		SaiyanApeControl.began(p, to);
 		return true;
 	}
 
@@ -141,6 +148,10 @@ public final class SaiyanMoon {
 		long now = p.level().getGameTime();
 		if (!tempted(p) || now < RESIST_UNTIL.getOrDefault(p.getUUID(), 0L)) {
 			return false;
+		}
+		if (SaiyanForms.clockOf(p, SaiyanForms.APE_N) <= 0L) {
+			p.displayClientMessage(Component.translatable("message.projecthero.saiyan.moon_first").withStyle(ChatFormatting.RED), true);
+			return true; // v0.18.5 (user): the first full moon forces the change
 		}
 		RESIST_UNTIL.put(p.getUUID(), now + SaiyanConfig.MOON_RESIST);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.moon_resisted").withStyle(ChatFormatting.GRAY), true);
@@ -159,9 +170,9 @@ public final class SaiyanMoon {
 		}
 		Saiyan.startCooldown(p, cooldown(f), f == SaiyanForm.GOLDEN_GREAT_APE ? SaiyanConfig.GOLDEN_APE_COOLDOWN : SaiyanConfig.APE_COOLDOWN);
 		SaiyanForms.set(p, SaiyanForm.BASE);
-		if (survived && f == SaiyanForm.GOLDEN_GREAT_APE && p.isAlive()) {
-			SaiyanForms.unlock(p, SaiyanForms.SSJ4, SaiyanForm.SSJ4);
-		}
+		SaiyanApeControl.ended(p);
+		// v0.18.5: after the first, the Great Ape is on the wheel (Super Saiyan 4 comes from the 6th Golden change now, not surviving one)
+		SaiyanForms.unlock(p, SaiyanForms.APE_WHEEL, SaiyanForm.GREAT_APE);
 	}
 
 	// ---------------------------------------------------------------- the tail

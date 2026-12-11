@@ -24,7 +24,11 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		/** v0.18.2's N (v0.18.3's N opens the Saiyan Look menu, which sends {@link #SET_LOOK}). */
 		TOGGLE_HAIR,
 		/** v0.18.3: the Saiyan Look menu -- {@code arg} bit 0 = the Saiyan hair off, bit 1 = the tail wrapped round the waist. */
-		SET_LOOK
+		SET_LOOK,
+		/** v0.18.5: a tap in the ape's fight for control -- {@code arg} 1 = on the heartbeat, 0 = off it. */
+		APE_TAP,
+		/** v0.18.5: the Power Ball minigame's result -- {@code arg} 1 = won (the change), 0 = lost. */
+		POWER_BALL
 	}
 
 	public static final CustomPacketPayload.Type<SaiyanActionPayload> TYPE =

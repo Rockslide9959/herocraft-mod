@@ -145,7 +145,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	 * Held at 8 of 40 health (under a quarter) against a 200-health zombie (a stronger foe), hit every 20 ticks: unlocked once
 	 * both 10 s low and 5 hits are reached -- not before. Each tick adds exactly one step to the low-health count.
 	 */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 600) // v0.18.5: the trial is 20 s now
 	public void ultraInstinctUnlocksLowAgainstAStrongerFoe(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = bigZombie(helper);
@@ -173,7 +173,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			}
 			t[0]++;
 			if (SaiyanForms.has(p, SaiyanForms.UI)) {
-				helper.assertTrue(lastTicks[0] >= SaiyanUltraInstinct.UNLOCK_TICKS - 1, "unlocked after 10 s low, at " + lastTicks[0]);
+				helper.assertTrue(lastTicks[0] >= SaiyanUltraInstinct.UNLOCK_TICKS - 1, "unlocked after 20 s low, at " + lastTicks[0]);
 				helper.assertTrue(Saiyan.strongFoe(p), "in a fight with a stronger foe");
 				helper.succeed();
 			}

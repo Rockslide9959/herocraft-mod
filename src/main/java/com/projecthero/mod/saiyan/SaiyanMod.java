@@ -44,6 +44,7 @@ public final class SaiyanMod {
 		com.projecthero.mod.saiyan.scene.SaiyanScenes.init();
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.saiyan.scene.RitualRingPayload.TYPE, com.projecthero.mod.saiyan.scene.RitualRingPayload.CODEC);
 		com.projecthero.mod.saiyan.scene.BlueAwakening.initialize();
+		SaiyanApeControl.initialize(); // v0.18.5: the ape's fight for control
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
@@ -99,6 +100,8 @@ public final class SaiyanMod {
 				}
 			}
 			case TOGGLE_FLIGHT -> SaiyanFlight.toggle(p);
+			case APE_TAP -> SaiyanApeControl.tap(p, payload.arg() == 1);
+			case POWER_BALL -> SaiyanApeControl.powerBall(p, payload.arg() == 1);
 			default -> {
 			}
 		}

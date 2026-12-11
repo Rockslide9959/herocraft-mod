@@ -89,7 +89,65 @@ public final class SaiyanScenes {
 		}
 	});
 
-	/** Loads the class (registers both scripts). */
+	// ---------------------------------------------------------------- v0.18.5 the Power Ball: Great Ape (16.5 s), extended to Golden, then to SSJ4
+	/**
+	 * Shot starts: 1 a Power Ball forms in the raised hand, 2 thrown up, 3 it bursts into a moon, 4 the face looks up (eyes go red,
+	 * the heartbeat), 5 the change (the ape grows), 6 the roar at the moon. Golden goes on: 7 the moon turns gold, 8 the fur flares gold.
+	 * Super Saiyan 4 goes further: 9 the beast clutches and shrinks, 10 Super Saiyan 4.
+	 */
+	public static final int A_BALL = 0, A_THROW = 60, A_BURST = 110, A_GAZE = 150, A_GROW = 200, A_ROAR = 272, A_END = 330, A_GOLD = 330,
+			A_GOLD_FLASH = 380, A_GOLD_END = 450, A_SHRINK = 450, A_SSJ4 = 500, A_SSJ4_END = 600;
+	/** The artificial moon: this far ahead of the player and this high, at most this big. */
+	public static final double A_MOON_AHEAD = 20.0, A_MOON_UP = 22.0, A_MOON_RADIUS = 5.0;
+
+	private static CameraKey[] apeKeys() {
+		return new CameraKey[] { CameraKey.at(A_BALL, 3.0, 1.2, 35f, 1.6), CameraKey.at(A_THROW - 1, 2.6, 1.0, 45f, 1.7),
+				CameraKey.at(A_THROW, 5.0, -0.2, 160f, 3.5).cut(), CameraKey.at(A_BURST - 1, 5.5, -0.2, 170f, 9.0),
+				CameraKey.at(A_BURST, 6.5, 1.2, 180f, 5.0).cut(), CameraKey.at(A_GAZE - 1, 7.5, 1.0, 176f, 5.5),
+				CameraKey.close(A_GAZE, 0f).cut(), CameraKey.close(A_GROW - 1, 12f).shake(0.12f),
+				CameraKey.at(A_GROW, 9.0, 1.0, 30f, 1.8).cut().shake(0.3f), CameraKey.at(A_ROAR - 1, 14.0, 4.0, 55f, 4.5).shake(0.5f),
+				CameraKey.at(A_ROAR, 12.0, -0.5, 10f, 7.0).cut().shake(0.8f), CameraKey.at(A_END - 1, 16.0, 2.0, 20f, 6.0).shake(0.2f) };
+	}
+
+	private static CameraKey[] goldKeys() {
+		return new CameraKey[] { CameraKey.at(A_GOLD, 14.0, 4.0, 60f, 5.0).cut(), CameraKey.at(A_GOLD_FLASH - 1, 13.0, 4.0, 72f, 5.0).shake(0.3f),
+				CameraKey.at(A_GOLD_FLASH, 9.0, 2.0, 0f, 5.0).cut().shake(0.9f), CameraKey.at(A_GOLD_END - 1, 18.0, 5.0, 30f, 5.0).shake(0.2f) };
+	}
+
+	private static CameraKey[] ssj4Keys() {
+		return new CameraKey[] { CameraKey.at(A_SHRINK, 16.0, 3.0, 330f, 4.0).cut().shake(0.5f), CameraKey.at(A_SSJ4 - 1, 9.0, 1.5, 340f, 2.0).shake(0.6f),
+				CameraKey.close(A_SSJ4, 0f).cut().shake(0.4f), CameraKey.close(A_SSJ4 + 40, 15f), CameraKey.at(A_SSJ4_END, 7.0, 1.6, 30f, 1.3) };
+	}
+
+	private static final class Ape extends CinematicScript {
+		Ape(String id, int length, int stage) {
+			super(id, length);
+			keys(apeKeys());
+			if (stage >= 1) {
+				keys(goldKeys());
+			}
+			if (stage >= 2) {
+				keys(ssj4Keys());
+			}
+		}
+
+		@Override
+		public Vec3 body(float t, float extra) {
+			return Vec3.ZERO; // on the ground the whole time (the ape grows from it)
+		}
+	}
+
+	public static final CinematicScript APE = CinematicScript.register(new Ape("saiyan_ape", A_END, 0));
+	public static final CinematicScript APE_GOLD = CinematicScript.register(new Ape("saiyan_ape_gold", A_GOLD_END, 1));
+	public static final CinematicScript APE_SSJ4 = CinematicScript.register(new Ape("saiyan_ape_ssj4", A_SSJ4_END, 2));
+
+	/** Where the artificial moon hangs for a scene anchored at {@code anchor} facing {@code yaw}. */
+	public static Vec3 moon(Vec3 anchor, float yaw) {
+		double a = Math.toRadians(yaw);
+		return anchor.add(-Math.sin(a) * A_MOON_AHEAD, A_MOON_UP, Math.cos(a) * A_MOON_AHEAD);
+	}
+
+	/** Loads the class (registers every script). */
 	public static void init() {
 	}
 }

@@ -172,6 +172,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.undead.UndeadKitFx.initialize(); // v0.17.3 Undead kit: the meteor / vortex / rib effects packet
 		com.projecthero.mod.client.saiyan.SaiyanClient.initialize(); // HUD, the H forms, flight
 		com.projecthero.mod.client.cinematic.CinematicClient.initialize(); // v0.18.5: the shared cinematic camera system
+		com.projecthero.mod.client.saiyan.scene.ApeSceneFx.initialize(); // v0.18.5: the Power Ball cutscene
+		com.projecthero.mod.client.saiyan.ape.ApeControlClient.initialize(); // v0.18.5: the Great Ape's fight for control
 		com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.initialize(); // v0.18.5: the God ritual and Blue awakening cutscenes
 		com.projecthero.mod.client.spin.SpinClient.initialize(); // v0.17.3: the Spin -- HUD, Golden Rectangle, balls, effects
 		com.projecthero.mod.client.starfire.StarfireClient.initialize(); // v0.17.3: Starfire -- HUD gauge, glow overlays, eye beams, bolts, fx
