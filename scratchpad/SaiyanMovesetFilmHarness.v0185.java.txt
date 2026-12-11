@@ -59,13 +59,59 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 	private static File out, film;
 	private static int frames;
 	/** Second flag line "short": only the dodges and Blitz. */
-	private static boolean shortRun, beamsRun;
+	private static boolean shortRun, beamsRun, silverRun;
 	/** The side camera (SaiyanMovesetCamMixin), absolute world spots; null = the normal camera. */
 	public static net.minecraft.world.phys.Vec3 camPos, camAt;
 
 	private static void side(double x, double y, double z, double ax, double ay, double az) {
 		camPos = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
 		camAt = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + ax, base.getY() + ay, base.getZ() + 0.5 + az);
+	}
+
+	/** v0.18.5 the bent Silver Kamehameha: a strafing husk from a raised side angle and from above, then one standing off to the side. */
+	private static void planSilver() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		int[] starts = { 0, 140, 280 };
+		String[] names = { "silver_strafe_side", "silver_strafe_top", "silver_off_side" };
+		for (int k = 0; k < 3; k++) {
+			int s0 = starts[k], kk = k;
+			at(s0, () -> {
+				if (kk == 1) {
+					side(0.01, 24, 8, 0, 0, 8.5); // straight down
+				} else {
+					side(-13, 13, 1, 0, 1, 10);
+				}
+				film(names[kk]);
+			});
+			at(s0 + 2, () -> server(mc, p -> {
+				form(p, SaiyanForm.UI_SIGN);
+				home(p, 0f);
+				husks(p, kk == 2 ? new double[][] { { 7, 5 } } : new double[][] { { 0, 13 } });
+			}));
+			at(s0 + 12, () -> server(mc, p -> {
+				var st = Saiyan.state(p).copy(); // the film's shots come closer than its 25 s cooldown
+				st.abilityReadyAt.remove(SaiyanKitSignature.SILVER_KAME);
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, st);
+				press(p, SaiyanKitSignature.SILVER_KAME, true);
+			}));
+			at(s0 + 44, () -> server(mc, p -> press(p, SaiyanKitSignature.SILVER_KAME, false)));
+			if (kk < 2) {
+				for (int i = 0; i < 70; i++) {
+					int d = i;
+					at(s0 + 44 + i, () -> server(mc, p -> {
+						Husk h = HUSKS.get(0);
+						double x = 6.0 * Math.sin(d * 0.11);
+						h.teleportTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + 13);
+					}));
+				}
+			}
+			at(s0 + 70, () -> shot(mc, names[kk]));
+		}
+		at(420, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
 	}
 
 	/** The beams side-on: Instant Kamehameha, the 10x Kamehameha, the Silver Kamehameha's homing. */
@@ -131,6 +177,7 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 			out = new File(lines[0].trim());
 			shortRun = lines.length > 1 && lines[1].trim().equals("short");
 			beamsRun = lines.length > 1 && lines[1].trim().equals("beams");
+			silverRun = lines.length > 1 && lines[1].trim().equals("silver");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -423,7 +470,9 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (beamsRun) {
+			if (silverRun) {
+				planSilver();
+			} else if (beamsRun) {
 				planBeams();
 			} else {
 				plan();
