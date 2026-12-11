@@ -6,13 +6,16 @@ import java.util.UUID;
 
 import com.projecthero.mod.network.SquadFriendlyFirePayload;
 import com.projecthero.mod.network.SquadInfoPayload;
+import com.projecthero.mod.network.SquadKickPayload;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -52,6 +55,98 @@ public final class Squads {
 				context.player().displayClientMessage(refused.copy().withStyle(ChatFormatting.RED), true);
 			}
 		});
+		// v0.18.5: the squad screen's Kick button (leader only, re-checked here; by UUID so an offline member can go too)
+		PayloadTypeRegistry.playC2S().register(SquadKickPayload.TYPE, SquadKickPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SquadKickPayload.TYPE, (payload, context) -> {
+			Component refused = kick(context.player(), payload.target());
+			if (refused != null) {
+				context.player().displayClientMessage(refused.copy().withStyle(ChatFormatting.RED), true);
+			}
+		});
+		// v0.18.5: someone kicked while they were away hears about it as they arrive
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+			ServerPlayer joined = handler.getPlayer();
+			String from = SquadManager.get(server).takeKickNotice(joined.getUUID());
+			if (from != null) {
+				joined.sendSystemMessage(Component.translatable("commands.projecthero.squad.kicked_offline", from)
+						.withStyle(ChatFormatting.YELLOW));
+			}
+		}));
+	}
+
+	/**
+	 * v0.18.5 (user): {@code leader} kicks the member {@code target} out of their squad -- the squad screen's Kick button
+	 * and {@code /squad kick}. By UUID, so it works just the same on a member who is offline. Only the leader may, never on
+	 * themselves (they leave or disband instead), and a target who already left (a stale screen) is refused with a fresh
+	 * roster. Everyone online in the squad is told and gets a fresh roster at once; the kicked player, if online, is told
+	 * and sees their squad screen and locator bar empty straight away (friendly-fire protection and knockdown revives read
+	 * the roster live, so they end that tick). Offline, they are told on their next login.
+	 *
+	 * @return null when they were kicked, else why not
+	 */
+	public static Component kick(ServerPlayer leader, UUID target) {
+		MinecraftServer server = leader.server;
+		SquadManager manager = SquadManager.get(server);
+		Squad squad = manager.squadOf(leader.getUUID());
+		if (squad == null) {
+			return Component.translatable("commands.projecthero.squad.none");
+		}
+		if (!squad.leader().equals(leader.getUUID())) {
+			return Component.translatable("commands.projecthero.squad.not_leader");
+		}
+		if (target == null || target.equals(leader.getUUID())) {
+			return Component.translatable("commands.projecthero.squad.kick_self");
+		}
+		if (!squad.has(target)) {
+			refresh(server, squad); // the screen was out of date: show them who is really left
+			return Component.translatable("commands.projecthero.squad.kick_gone");
+		}
+		String name = nameOf(server, target);
+		manager.removeMember(squad, target);
+		broadcast(leader, squad, Component.translatable("commands.projecthero.squad.kicked", name, squad.name())
+				.withStyle(ChatFormatting.GRAY));
+		ServerPlayer kicked = server.getPlayerList().getPlayer(target);
+		if (kicked != null) {
+			manager.clearInvites(target);
+			kicked.sendSystemMessage(Component.translatable("commands.projecthero.squad.kicked_you",
+					leader.getGameProfile().getName(), squad.name()).withStyle(ChatFormatting.YELLOW));
+			if (ServerPlayNetworking.canSend(kicked, SquadInfoPayload.TYPE)) {
+				ServerPlayNetworking.send(kicked, SquadInfoPayload.none()); // screen + locator bar empty now, not in 5 s
+			}
+		} else {
+			manager.noteKick(target, squad.name());
+		}
+		refresh(server, squad);
+		return null;
+	}
+
+	/** v0.18.5: send every online member of {@code squad} a fresh roster now. */
+	private static void refresh(MinecraftServer server, Squad squad) {
+		for (UUID id : squad.members()) {
+			ServerPlayer member = server.getPlayerList().getPlayer(id);
+			if (member != null && ServerPlayNetworking.canSend(member, SquadInfoPayload.TYPE)) {
+				ServerPlayNetworking.send(member, snapshot(member, squad));
+			}
+		}
+	}
+
+	/**
+	 * v0.18.5: a player's name, online or not -- the live profile, else the server's profile cache (everyone who ever
+	 * joined), else the first 8 characters of the UUID.
+	 */
+	public static String nameOf(MinecraftServer server, UUID id) {
+		ServerPlayer online = server.getPlayerList().getPlayer(id);
+		if (online != null) {
+			return online.getGameProfile().getName();
+		}
+		var cached = server.getProfileCache();
+		if (cached != null) {
+			var profile = cached.get(id);
+			if (profile.isPresent()) {
+				return profile.get().getName();
+			}
+		}
+		return id.toString().substring(0, 8);
 	}
 
 	/**
@@ -243,14 +338,7 @@ public final class Squads {
 	}
 
 	private static String offlineName(ServerPlayer viewer, UUID id) {
-		var cached = viewer.server.getProfileCache();
-		if (cached != null) {
-			var profile = cached.get(id);
-			if (profile.isPresent()) {
-				return profile.get().getName();
-			}
-		}
-		return id.toString().substring(0, 8);
+		return nameOf(viewer.server, id);
 	}
 
 	// ---------------- messaging ----------------

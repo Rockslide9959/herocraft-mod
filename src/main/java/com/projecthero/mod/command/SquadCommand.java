@@ -34,7 +34,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   /squad accept [name]         take up an offer
  *   /squad decline               turn every standing offer down
  *   /squad leave                 walk away (the leader leaving hands it on)
- *   /squad kick &lt;player&gt;         leader only
+ *   /squad kick &lt;player&gt;         leader only (v0.18.5: by name from the roster, so offline members too)
  *   /squad rename &lt;name&gt;         leader only
  *   /squad disband               leader only
  *   /squad friendlyfire on|off   leader only (v0.14.16; bare: how it is set)
@@ -66,9 +66,24 @@ public final class SquadCommand {
 				.then(Commands.literal("decline").executes(ctx -> decline(ctx.getSource())))
 				.then(Commands.literal("leave").executes(ctx -> leave(ctx.getSource())))
 				.then(Commands.literal("list").executes(ctx -> status(ctx.getSource())))
+				// v0.18.5: a plain name resolved against the squad's own roster, so an offline member can be kicked too
 				.then(Commands.literal("kick")
-						.then(Commands.argument("player", EntityArgument.player())
-								.executes(ctx -> kick(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+						.then(Commands.argument("player", StringArgumentType.word())
+								.suggests((ctx, builder) -> {
+									ServerPlayer self = ctx.getSource().getPlayer();
+									if (self != null) {
+										Squad squad = SquadManager.get(self.server).squadOf(self.getUUID());
+										if (squad != null) {
+											for (java.util.UUID id : squad.members()) {
+												if (!id.equals(self.getUUID())) {
+													builder.suggest(Squads.nameOf(self.server, id));
+												}
+											}
+										}
+									}
+									return builder.buildFuture();
+								})
+								.executes(ctx -> kick(ctx.getSource(), StringArgumentType.getString(ctx, "player")))))
 				.then(Commands.literal("rename")
 						.then(Commands.argument("name", StringArgumentType.greedyString())
 								.executes(ctx -> rename(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
@@ -252,27 +267,31 @@ public final class SquadCommand {
 		return 1;
 	}
 
-	private static int kick(CommandSourceStack source, ServerPlayer target)
+	/** v0.18.5: {@code name} is looked up in the squad's own roster (online or offline), then {@link Squads#kick} does the rest. */
+	private static int kick(CommandSourceStack source, String name)
 			throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		SquadManager manager = SquadManager.get(player.server);
-		Squad squad = manager.squadOf(player.getUUID());
+		Squad squad = SquadManager.get(player.server).squadOf(player.getUUID());
 		if (squad == null) {
 			source.sendFailure(Component.translatable("commands.projecthero.squad.none"));
 			return 0;
 		}
-		if (!squad.leader().equals(player.getUUID())) {
-			source.sendFailure(Component.translatable("commands.projecthero.squad.not_leader"));
+		java.util.UUID target = null;
+		for (java.util.UUID id : squad.members()) {
+			if (Squads.nameOf(player.server, id).equalsIgnoreCase(name)) {
+				target = id;
+				break;
+			}
+		}
+		if (target == null && squad.leader().equals(player.getUUID())) {
+			source.sendFailure(Component.translatable("commands.projecthero.squad.not_member", name));
 			return 0;
 		}
-		if (!squad.has(target.getUUID()) || target.getUUID().equals(player.getUUID())) {
-			source.sendFailure(Component.translatable("commands.projecthero.squad.not_member",
-					target.getGameProfile().getName()));
+		Component refused = Squads.kick(player, target);
+		if (refused != null) {
+			source.sendFailure(refused);
 			return 0;
 		}
-		Squads.broadcast(player, squad, Component.translatable("commands.projecthero.squad.kicked",
-				target.getGameProfile().getName(), squad.name()).withStyle(ChatFormatting.GRAY));
-		manager.removeMember(squad, target.getUUID());
 		return 1;
 	}
 

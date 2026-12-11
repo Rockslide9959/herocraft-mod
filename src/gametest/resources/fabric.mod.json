@@ -441,6 +441,7 @@
       "com.projecthero.mod.gametest.TargetDummyGameTests",
       "com.projecthero.mod.gametest.PowerArmourGameTests",
       "com.projecthero.mod.gametest.SquadKnockdownGameTests",
+      "com.projecthero.mod.gametest.SquadKickGameTests",
       "com.projecthero.mod.gametest.MarsRoverGameTests",
       "com.projecthero.mod.gametest.MarsTrialsGameTests",
       "com.projecthero.mod.gametest.MarsFightersGameTests",
