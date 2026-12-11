@@ -62,6 +62,9 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 	private boolean echoSent;
 	private int capturePlayers;
 	private boolean captureMind;
+	/** v0.18.4: ticks a player has been near since the last Grunt / Enforcer (the timers stop while nobody is near). */
+	private int gruntTimer;
+	private int enforcerTimer;
 
 	public UltronNexusEntity(EntityType<? extends UltronNexusEntity> type, Level level) {
 		super(type, level);
@@ -209,6 +212,7 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 			} else if (tickCount % 10 == 0) {
 				particlesOnly(server, radius);
 			}
+			tickMinions(server, st);
 		}
 		if (tickCount % 4 == 0) {
 			int colour = overridden() ? 1 : 0;
@@ -220,6 +224,79 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 		if (capturing()) {
 			tickCapture(server, st, rec);
 		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.4: Grunts and the Enforcer
+
+	/**
+	 * A grown Nexus builds its own guards while a survival player is within {@link ContagionConfig.Minions#playerRange}: a
+	 * Grunt every {@link ContagionConfig.Minions#gruntIntervalTicks} (up to {@link ContagionConfig.Minions#gruntMaxAlive}
+	 * alive) and an Enforcer every {@link ContagionConfig.Minions#enforcerIntervalTicks} (up to
+	 * {@link ContagionConfig.Minions#enforcerMaxAlive}). The timers only run while someone is near, and a spawn only lands on
+	 * loaded, entity-ticking ground. Paused (timers too) while an Override capture runs; robots already out stay (this spire only ticks in an entity-ticking chunk anyway); nothing is ever force-loaded.
+	 */
+	private void tickMinions(ServerLevel server, ContagionState st) {
+		ContagionConfig.Minions cfg = ContagionConfig.minions();
+		if (capturing()) {
+			return; // paused while it is being Overridden (the capture's own waves run instead); resumes if the shield goes back to red
+		}
+		if (server.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL || UltronCombat.playersNear(server, position(), cfg.playerRange).isEmpty()) {
+			return;
+		}
+		gruntTimer++;
+		enforcerTimer++;
+		if (gruntTimer >= cfg.gruntIntervalTicks) {
+			if (countMinions(server, UltronGruntEntity.class) < cfg.gruntMaxAlive && spawnMinion(server, ContagionEntityTypes.ULTRON_GRUNT, st.version) != null) {
+				gruntTimer = 0;
+			} else {
+				gruntTimer = cfg.gruntIntervalTicks - 20; // full (or no spot): look again in a second
+			}
+		}
+		if (enforcerTimer >= cfg.enforcerIntervalTicks) {
+			if (countMinions(server, UltronEnforcerEntity.class) < cfg.enforcerMaxAlive
+					&& spawnMinion(server, ContagionEntityTypes.ULTRON_ENFORCER, st.version) != null) {
+				enforcerTimer = 0;
+				Contagion.sayNear(server, position(), "enforcer", 64);
+			} else {
+				enforcerTimer = cfg.enforcerIntervalTicks - 20;
+			}
+		}
+	}
+
+	/** This Nexus's own living minions of {@code kind} (within 96 blocks: they wander, but not far). */
+	public int countMinions(ServerLevel server, Class<? extends NexusMinionEntity> kind) {
+		java.util.UUID id = getUUID();
+		return server.getEntitiesOfClass(kind, getBoundingBox().inflate(96), m -> m.isAlive() && id.equals(m.nexusId())).size();
+	}
+
+	/** One minion of {@code type} on a ring round the spire, tagged, scaled and bound to it; null if no loaded spot was found. */
+	public NexusMinionEntity spawnMinion(ServerLevel server, EntityType<? extends NexusMinionEntity> type, int version) {
+		ContagionConfig.Minions cfg = ContagionConfig.minions();
+		for (int attempt = 0; attempt < 4; attempt++) {
+			Vec3 at = ContagionUnits.ringSpot(server, position(), cfg.spawnMin, cfg.spawnMax, 0.0);
+			if (at == null) {
+				continue;
+			}
+			net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(at);
+			if (!server.isPositionEntityTicking(pos) || !server.getBlockState(pos).getCollisionShape(server, pos).isEmpty()
+					|| !server.getBlockState(pos.above()).getCollisionShape(server, pos.above()).isEmpty() || !server.getFluidState(pos).isEmpty()) {
+				continue;
+			}
+			net.minecraft.world.entity.Mob m = ContagionUnits.spawn(server, type, at, UltronCombat.nearestPlayer(server, at, cfg.playerRange + 16), version);
+			if (m instanceof NexusMinionEntity minion) {
+				minion.bindToNexus(getUUID());
+				UltronFx.beam(server, position().add(0, 6, 0), at.add(0, 1, 0), UltronFx.TETHER, 10);
+				server.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.HOSTILE, 1.0f, 0.7f);
+				return minion;
+			}
+		}
+		return null;
+	}
+
+	/** Test / film hook: as if a player had been near for the whole Grunt and Enforcer intervals. */
+	public void primeMinionTimersForTest() {
+		gruntTimer = ContagionConfig.minions().gruntIntervalTicks;
+		enforcerTimer = ContagionConfig.minions().enforcerIntervalTicks;
 	}
 
 	/** The particles-only corruption (config {@code terrainCorruption = false}): a red haze on the ground. */
@@ -337,6 +414,13 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 		return out;
 	}
 
+	/** Test hook: an abandoned capture -- the shield goes back to red. */
+	public void abandonCaptureForTest() {
+		entityData.set(DATA_SHIELD, SHIELD_RED);
+		captureTicks = 0f;
+		entityData.set(DATA_CAPTURE, 0f);
+	}
+
 	/** Test hook: jump the capture straight to {@code frac}. */
 	public void setCaptureForTest(float ticks) {
 		captureTicks = ticks;
@@ -408,6 +492,8 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 		tag.putFloat("CaptureTicks", captureTicks);
 		tag.putBoolean("HeavySent", heavySent);
 		tag.putBoolean("EchoSent", echoSent);
+		tag.putInt("GruntTimer", gruntTimer);
+		tag.putInt("EnforcerTimer", enforcerTimer);
 	}
 
 	@Override
@@ -419,6 +505,8 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 		captureTicks = tag.getFloat("CaptureTicks");
 		heavySent = tag.getBoolean("HeavySent");
 		echoSent = tag.getBoolean("EchoSent");
+		gruntTimer = tag.getInt("GruntTimer");
+		enforcerTimer = tag.getInt("EnforcerTimer");
 		entityData.set(DATA_CAPTURE, Math.min(1f, captureTicks / Math.max(1, ContagionConfig.nexus().captureTicks)));
 		setNoGravity(true);
 	}

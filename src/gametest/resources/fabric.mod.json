@@ -372,6 +372,7 @@
       "com.projecthero.mod.gametest.MiraculousCoreGameTests",
       "com.projecthero.mod.gametest.FrostGiantGameTests",
       "com.projecthero.mod.gametest.UltronContagionV0161GameTests",
+      "com.projecthero.mod.gametest.NexusMinionsV0184GameTests",
       "com.projecthero.mod.gametest.NexusTrackerV0184GameTests",
       "com.projecthero.mod.gametest.GalactusGameTests",
       "com.projecthero.mod.gametest.GalactusRaidFixGameTests",

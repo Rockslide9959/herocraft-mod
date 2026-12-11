@@ -46,6 +46,16 @@ public final class ContagionEntityTypes {
 			EntityType.Builder.<PurgeChargeEntity>of(PurgeChargeEntity::new, MobCategory.MISC)
 					.sized(0.25f, 0.25f).clientTrackingRange(4).updateInterval(10).build("purge_charge"));
 
+	/** v0.18.4: the Nexus's weak melee robot. */
+	public static final EntityType<UltronGruntEntity> ULTRON_GRUNT = register("ultron_grunt",
+			EntityType.Builder.<UltronGruntEntity>of(UltronGruntEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10).build("ultron_grunt"));
+
+	/** v0.18.4: the Nexus's brute (sized at a player; the SCALE attribute makes it bigger). */
+	public static final EntityType<UltronEnforcerEntity> ULTRON_ENFORCER = register("ultron_enforcer",
+			EntityType.Builder.<UltronEnforcerEntity>of(UltronEnforcerEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10).build("ultron_enforcer"));
+
 	private ContagionEntityTypes() {
 	}
 
@@ -55,6 +65,8 @@ public final class ContagionEntityTypes {
 		FabricDefaultAttributeRegistry.register(UPLINK_ANTENNA, UplinkAntennaEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ULTRON_OMEGA, UltronOmegaEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(HIJACKED_MARK, HijackedMarkEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ULTRON_GRUNT, UltronGruntEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ULTRON_ENFORCER, UltronEnforcerEntity.createAttributes());
 	}
 
 	private static <T extends Entity> EntityType<T> register(String path, EntityType<T> type) {
