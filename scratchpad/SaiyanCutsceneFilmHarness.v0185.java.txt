@@ -269,6 +269,9 @@ public final class SaiyanCutsceneFilmHarness implements ClientModInitializer {
 			mc.getToasts().clear();
 			System.out.println("[HARNESS] blue scene started at " + (s - BLUE_AT + 30) + " ticks after setup");
 		}
+		if (s == GOD_AT + 60 || (blueStart >= 0 && s - blueStart == 60)) {
+			System.out.println("[HARNESS] score " + com.projecthero.mod.client.saiyan.scene.SceneScore.state());
+		}
 		if (blueStart >= 0 && s - blueStart <= BLUE_LEN + 20) {
 			frame(mc, blue, s - blueStart);
 		}

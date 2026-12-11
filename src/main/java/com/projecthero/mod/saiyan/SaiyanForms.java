@@ -337,6 +337,11 @@ public final class SaiyanForms {
 
 	/** Entering a form: its sound, the 4-block shockwave, and a second without harm (at most once every 10 s). */
 	public static void burst(ServerPlayer p, SaiyanForm to) {
+		burst(p, to, true);
+	}
+
+	/** v0.18.5: the same, without its sound when {@code loud} is false (the cutscenes bring their own score). */
+	public static void burst(ServerPlayer p, SaiyanForm to, boolean loud) {
 		long now = p.level().getGameTime();
 		Long last = SHIELDED.get(p.getUUID());
 		if (last == null || now < last || now - last >= SaiyanConfig.ENTRY_INVULNERABLE_GAP) {
@@ -349,7 +354,9 @@ public final class SaiyanForms {
 		}
 		SaiyanKit.shockwave(p, (float) SaiyanConfig.ENTRY_SHOCK_RADIUS, to.auraColor & 0xFFFFFF);
 		// weak forms crack higher, strong ones deeper; Ultra Instinct rings
-		sound(p, SaiyanSounds.TRANSFORM_BURST, 0.95f, to.ultra() ? 1.2f : to.kaiokenLevel() > 0 ? 1.12f : 1.08f - 0.16f * to.power);
+		if (loud) {
+			sound(p, SaiyanSounds.TRANSFORM_BURST, 0.95f, to.ultra() ? 1.2f : to.kaiokenLevel() > 0 ? 1.12f : 1.08f - 0.16f * to.power);
+		}
 		p.serverLevel().sendParticles(Saiyan.dust(to.auraColor, 2.0f), p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.6, 1.0, 0.6, 0.0);
 	}
 
