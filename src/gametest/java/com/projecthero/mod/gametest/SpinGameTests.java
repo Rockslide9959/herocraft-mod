@@ -707,7 +707,7 @@ public class SpinGameTests implements FabricGameTest {
 	 * v0.18.3 rework: the ULTIMATE only starts with a FULL bar; let go and the golden ball is thrown (paid at once, 3 min cooldown). It hits,
 	 * the tiny Ball Breaker comes out, and BREAKER_STRIKE_DELAY ticks later the target takes a flat 150 through armour. No aging any more.
 	 */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120, batch = "spin_breaker_hit") // SpinMoves.lastBreakerHit is shared: never beside another Ball Breaker test
 	public void ballBreakerHitDeals150(GameTestHelper helper) {
 		helper.assertTrue(SpinConfig.BREAKER_DAMAGE == 150f && SpinConfig.BREAKER_COST == SpinConfig.SPIN_MAX
 				&& SpinConfig.BREAKER_COOLDOWN == 3 * 60 * 20, "150 damage, the whole bar, 3 min");
@@ -768,7 +768,7 @@ public class SpinGameTests implements FabricGameTest {
 	}
 
 	/** v0.18.3: a miss still spends the whole bar and starts the cooldown; nothing is hurt and the ball comes home. No splash either. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160, batch = "spin_breaker_miss") // SpinMoves.lastBreakerHit is shared: never beside another Ball Breaker test
 	public void ballBreakerMissStillSpends(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 5.5, 5.5, 100); // off to the side, not aimed at
@@ -1295,12 +1295,16 @@ public class SpinGameTests implements FabricGameTest {
 		Spin.clearCooldowns(p);
 		helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(60)).forEach(SteelBallEntity::discard);
 		Spin.setSpin(p, 100f);
+		mount(helper, p); // v0.18.3: Ball Breaker only works on horseback
 		p.setShiftKeyDown(true);
 		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
 		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_BREAKER, "Shift+Z held (full bar) charges Ball Breaker");
 		p.setShiftKeyDown(false);
 		SpinAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
 		helper.assertTrue(Spin.charging(p) == SpinState.CHARGE_NONE, "letting go ends it (even after letting go of Shift)");
+		p.stopRiding();
+		Spin.clearCooldowns(p); // the release threw the ball: bring it home for C
+		helper.getLevel().getEntitiesOfClass(SteelBallEntity.class, p.getBoundingBox().inflate(60)).forEach(SteelBallEntity::discard);
 		Spin.setSpin(p, 100f);
 		SpinAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		helper.assertTrue(SpinMoves.shieldUp(p) && SpinAbilityManager.heldId(p, AbilitySlot.SLOT_6).equals(SpinAbilityManager.SPIN_SHIELD), "C held: the Spin Shield");

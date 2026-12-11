@@ -491,7 +491,7 @@ public class SaiyanGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void keysRouteToTheMoves(GameTestHelper helper) {
-		String[][] want = { { SaiyanKit.RUSH, SaiyanKit.METEOR }, { SaiyanKit.KI_BLAST, SaiyanKit.BEAM }, { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE },
+		String[][] want = { { SaiyanKit.RUSH, SaiyanKit.METEOR }, { SaiyanKit.KI_BLAST, SaiyanKit.EXPLOSION }, { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE },
 				{ SaiyanKit.SPIRIT_BOMB, SaiyanKit.FLARE }, { SaiyanAbilityManager.CHARGE, SaiyanKit.DISC }, { SaiyanKit.KIAI, SaiyanKit.BREAKER } };
 		AbilitySlot[] slots = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4, AbilitySlot.SLOT_5, AbilitySlot.SLOT_6 };
 		for (int i = 0; i < slots.length; i++) {
@@ -503,7 +503,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		SaiyanKit.resetCooldowns(p);
 		p.setShiftKeyDown(true);
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
-		helper.assertTrue(SaiyanKit.BEAM.equals(SaiyanKit.running(p)), "Shift+G: Kamehameha");
+		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.EXPLOSION) > 0, "Shift+G: Ki Explosion (v0.18.3; hold G is the Kamehameha)");
 		SaiyanKit.resetCooldowns(p);
 		p.setShiftKeyDown(false);
 		for (AbilitySlot s : new AbilitySlot[] { AbilitySlot.SLOT_7, AbilitySlot.SLOT_8 }) {
