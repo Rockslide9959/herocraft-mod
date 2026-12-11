@@ -12,8 +12,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.5 SSJ4 fur: hides the Super Saiyan 4 player's own torso and arms (and his outer layer on them) so {@link SaiyanSsj4Fur}
- * can draw them from the fur skin. setupAnim TAIL -- third person and, since {@code renderHand} runs setupAnim too, the
+ * v0.18.5 SSJ4 fur: notes which of the Super Saiyan 4 player's torso and arms are showing so {@link SaiyanSsj4Fur}
+ * can draw the red fur over them (his own skin stays). setupAnim TAIL -- third person and, since {@code renderHand} runs setupAnim too, the
  * first-person arm. A late priority so it runs after every other part hider and sees what they left showing.
  */
 @Mixin(value = PlayerModel.class, priority = 2000)
