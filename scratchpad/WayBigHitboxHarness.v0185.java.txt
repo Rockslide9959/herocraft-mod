@@ -1,6 +1,7 @@
 // TEMP-HARNESS copy (v0.18.5 Way Big hitbox: F3+B stills of his body box, front and side, mobs hitting it). To use:
 //   node scratchpad/waybig_hitbox_harness.js install ; write run/waybig.flag = <frames dir outside OneDrive>
 //   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node scratchpad/waybig_hitbox_harness.js remove
+// v0.18.5 fin rule runs added an AFTER_DAMAGE logger + arrows at the fin / chest (12 vs 6 damage) and pitch 50 stills.
 // Self-closing: halts when the plan ends; a watchdog halts it after 4 minutes regardless.
 
 // ===== WayBigHitboxHarness.java =====
