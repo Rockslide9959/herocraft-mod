@@ -58,6 +58,7 @@ public final class Rebalance {
 			"projecthero.guide.blue_beetle",
 			"projecthero.guide.beast_boy",
 			"projecthero.guide.doctor_fate", // v0.18.3 (user): helmet 60% damage cut + diamond-level suit armour
+			"projecthero.guide.omnitrix", // v0.18.5 (user): Way Big's hitbox as big as his player model
 			"projecthero.guide.cyborg"); // v0.18.3 (user): new skin (Cyborg DC Comics)
 
 	/** Whether the power whose Guidebook chapter has this title key is being reworked right now (and not yet balanced). */

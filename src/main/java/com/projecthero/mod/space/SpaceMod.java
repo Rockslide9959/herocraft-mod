@@ -50,6 +50,7 @@ public final class SpaceMod {
 		SpaceOxygen.initialize();
 		touch(SpaceOxygen.AIR, SpaceTravel.ENTRY);
 		SpaceTravel.initialize();
+		com.projecthero.mod.space.loot.SquadLoot.initialize(); // v0.18.5: space structure chests roll per squad
 		SpaceSpawnRules.initialize();
 		com.projecthero.mod.space.weather.MarsDustStorm.initialize(); // phase 2: Mars dust storms
 		com.projecthero.mod.space.ares.AresPhase3.initialize(); // v0.17.7 phase 3: the space mobs, the Ares Colossus, Star Alloy gear

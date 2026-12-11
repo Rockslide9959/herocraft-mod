@@ -193,9 +193,11 @@ public class SpaceWorldGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
 	public void spaceMarkerCallsItsListenerOnceWhenAPlayerComesNear(GameTestHelper helper) {
+		// v0.18.5: the Ares and outpost markers re-arm through their own every-second hooks now (SpaceReplayGameTests); the
+		// once-only listener contract is checked on the Moon Maw marker, which has no hook of its own
 		ServerLevel level = helper.getLevel();
 		BlockPos rel = new BlockPos(4, 1, 4);
-		helper.setBlock(rel, SpaceBlocks.ARES_COLOSSUS_MARKER);
+		helper.setBlock(rel, SpaceBlocks.MOON_MAW_MARKER);
 		BlockPos abs = helper.absolutePos(rel);
 		AtomicInteger calls = new AtomicInteger();
 		SpaceMarkerBlock.Listener l = (lv, pos, player) -> {
@@ -204,16 +206,12 @@ public class SpaceWorldGameTests implements FabricGameTest {
 				SpaceMarkerBlock.wake(lv, pos);
 			}
 		};
-		SpaceMarkerBlock.onPlayerNear(SpaceMarkerBlock.Kind.ARES_COLOSSUS, l);
+		SpaceMarkerBlock.onPlayerNear(SpaceMarkerBlock.Kind.MOON_MAW, l);
 		ServerPlayer p = survivalPlayer(helper, new BlockPos(2, 1, 2));
 		helper.runAfterDelay(60, () -> {
-			SpaceMarkerBlock.removeListener(SpaceMarkerBlock.Kind.ARES_COLOSSUS, l);
+			SpaceMarkerBlock.removeListener(SpaceMarkerBlock.Kind.MOON_MAW, l);
 			level.getServer().getPlayerList().remove(p);
-			// phase 3 registers its own Ares listener (it raises the Colossus and wakes the marker), and listeners stop once the marker
-			// is woken: so exactly one of them handled it, once
-			var raised = level.getEntitiesOfClass(com.projecthero.mod.space.ares.AresColossusEntity.class, new net.minecraft.world.phys.AABB(abs).inflate(4));
-			helper.assertTrue(calls.get() + raised.size() == 1, "the marker was handled exactly once: test " + calls.get() + ", Colossus " + raised.size());
-			raised.forEach(net.minecraft.world.entity.Entity::discard);
+			helper.assertTrue(calls.get() == 1, "the marker was handled exactly once: " + calls.get());
 			helper.assertTrue(level.getBlockState(abs).getValue(SpaceMarkerBlock.AWAKE), "and the marker is awake");
 			helper.assertTrue(level.getBlockState(abs).getCollisionShape(level, abs).isEmpty(), "the marker has no collision");
 			helper.succeed();

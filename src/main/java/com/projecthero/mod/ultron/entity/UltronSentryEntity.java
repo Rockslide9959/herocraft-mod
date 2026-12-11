@@ -51,7 +51,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.15.12: the <b>Ultron Sentry</b> -- body two, the giant. The player model at 3.4x (about 6 blocks tall) in his
+ * v0.15.12: the <b>Ultron Sentry</b> -- body two. The player model at 1.667x (3 blocks tall since v0.18.5; was 3.4x, about 6) in his
  * Skindex skin; slow and heavy-handed. 1,500 health for one fighter (+400 for each extra, up to 4,000), 14 armour.
  * <ul>
  *   <li><b>Arm slam</b> (close): both fists up, then down -- a shockwave in front of him.</li>
@@ -68,9 +68,13 @@ import net.minecraft.world.phys.Vec3;
  * v0.16.1 health: 2,600 (+600 per extra fighter, up to 7,000). Dying, he falls, his head cracks open, and the uprising
  * ends: "Ultron has been purged from the network." On the world's first clear his last words are a promise, and
  * {@link UltronWorldState} records the time.
+ *
+ * <p>v0.18.5: a 3-block player model (was about 6) in the PlanetMinecraft "Ultron Prime | MCU" skin; the slam lands 1.4
+ * ahead (radius 3), he slams inside 4.5 blocks and cannons beyond 3, and his Fist Rocket is a 0.5 hit-box.
  */
 public class UltronSentryEntity extends UltronRobot {
-	public static final float SCALE = 3.4f;
+	/** v0.18.5: 3 blocks tall (was 3.4, about 6). */
+	public static final float SCALE = 3.0f / 1.8f;
 	public static final byte ACTION_SLAM_UP = 2;
 	public static final byte ACTION_SLAM = 3;
 	public static final byte ACTION_CHARGE = 4;
@@ -258,11 +262,11 @@ public class UltronSentryEntity extends UltronRobot {
 		if (target != null && --cooldown <= 0) {
 			double d = distanceTo(target);
 			List<Move> options = new ArrayList<>();
-			if (d < 6.5) {
+			if (d < 4.5) {
 				options.add(Move.SLAM);
 				options.add(Move.SLAM);
 			}
-			if (d > 4 && hasLineOfSight(target)) {
+			if (d > 3 && hasLineOfSight(target)) {
 				options.add(Move.CANNON);
 			}
 			if (d > 6 && !armOut()) {
@@ -309,7 +313,7 @@ public class UltronSentryEntity extends UltronRobot {
 	public Vec3 rightShoulder() {
 		float yawRad = yBodyRot * ((float) Math.PI / 180f);
 		Vec3 right = new Vec3(-Math.cos(yawRad), 0, -Math.sin(yawRad));
-		return position().add(0, getBbHeight() * 0.72, 0).add(right.scale(0.36 * SCALE)).add(Vec3.directionFromRotation(0, yBodyRot).scale(0.6));
+		return position().add(0, getBbHeight() * 0.72, 0).add(right.scale(0.36 * SCALE)).add(Vec3.directionFromRotation(0, yBodyRot).scale(0.3));
 	}
 
 	/** Launches the right forearm at {@code target} now (also the harness's / tests' hook). */
@@ -321,7 +325,7 @@ public class UltronSentryEntity extends UltronRobot {
 		Vec3 from = rightShoulder();
 		Vec3 dir = target != null ? target.position().add(0, target.getBbHeight() * 0.55, 0).subtract(from).normalize()
 				: Vec3.directionFromRotation(0, yBodyRot);
-		r.moveTo(from.x, from.y - 0.45, from.z, getYRot(), 0f);
+		r.moveTo(from.x, from.y - 0.25, from.z, getYRot(), 0f);
 		r.launch(this, target, dir.add(0, 0.25, 0).normalize().scale(0.9));
 		server.addFreshEntity(r);
 		rocket = r.getUUID();
@@ -392,7 +396,7 @@ public class UltronSentryEntity extends UltronRobot {
 				reconstructDrones.remove(id);
 				continue;
 			}
-			if (d.position().add(0, d.getBbHeight() * 0.5, 0).distanceToSqr(core) < 2.6 * 2.6) {
+			if (d.position().add(0, d.getBbHeight() * 0.5, 0).distanceToSqr(core) < 1.8 * 1.8) {
 				absorb(server, d, cfg);
 				reconstructDrones.remove(id);
 			}
@@ -494,7 +498,7 @@ public class UltronSentryEntity extends UltronRobot {
 
 	private void slam(ServerLevel server, UltronConfig.Sentry cfg) {
 		Vec3 fwd = Vec3.directionFromRotation(0, yBodyRot);
-		Vec3 c = position().add(fwd.scale(2.2));
+		Vec3 c = position().add(fwd.scale(1.4)); // v0.18.5: 2.2 at the old 6-block size
 		BlockState ground = server.getBlockState(BlockPos.containing(c).below());
 		if (!ground.isAir()) {
 			server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), c.x, c.y + 0.1, c.z, 80, cfg.slamRadius * 0.4, 0.1,
@@ -677,7 +681,7 @@ public class UltronSentryEntity extends UltronRobot {
 				continue;
 			}
 			double a = i * Math.PI * 2 / n;
-			Vec3 at = position().add(Math.cos(a) * 4, getBbHeight() * 0.6, Math.sin(a) * 4);
+			Vec3 at = position().add(Math.cos(a) * 3, getBbHeight() * 0.6, Math.sin(a) * 3);
 			d.moveTo(at.x, at.y, at.z, 0f, 0f);
 			d.finalizeSpawn(server, server.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.MOB_SUMMONED, null);
 			d.carryShieldFor(this);

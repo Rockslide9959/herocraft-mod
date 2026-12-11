@@ -13,6 +13,9 @@ import com.projecthero.mod.config.VersionedConfig;
  * <p>v0.16.1 (config v2): the harder Uprising -- 7 waves, 4 pylons on a 24-block ring with guard shields, tougher units,
  * the Lancer and the Hijacker, bigger bosses with new moves, and every Ultron hit x1.3. The v2 step rewrites every
  * changed key on an old file (the stale-config trap); there is no damage adaptation anywhere.
+ *
+ * <p>v0.18.5 (config v3): Drone and Sniper shots are dodgeable laser-bolt projectiles aimed like a skeleton's arrows; the
+ * Drone drops to 15 health, flies slower and strafes at range; the Sentry is 3 blocks tall (slam radius 3).
  */
 public final class UltronConfig {
 	public static final VersionedConfig<UltronConfig> SPEC = VersionedConfig.builder(UltronConfig.class, "projecthero_ultron.json", UltronConfig::new)
@@ -30,6 +33,9 @@ public final class UltronConfig {
 					"prime.health", "prime.healthPerExtraFighter", "prime.maxHealth",
 					"sentry.health", "sentry.healthPerExtraFighter", "sentry.maxHealth", "sentry.shieldDrones",
 					"damage.globalMultiplier")
+			.reset(3, "v0.18.5 Ultron rework (laser-bolt projectiles, slower 15-health drones that keep their distance, 3-block Sentry)",
+					"drone.health", "drone.chaseSpeed", "drone.keepDistance", "drone.followRange", "drone.boltChargeTicks", "drone.boltSpeed",
+					"sniper.boltSpeed", "sentry.slamRadius")
 			.build();
 
 	private static UltronConfig instance = new UltronConfig();
@@ -104,11 +110,23 @@ public final class UltronConfig {
 	}
 
 	public static final class Drone {
-		public double health = 40.0;
+		/** v0.18.5: 15 (was 40). */
+		public double health = 15.0;
 		public double armor = 2.0;
 		public float boltDamage = 5.0f;
+		/** Time between shots after one is fired (ticks; a skeleton waits 20 on Hard, 40 otherwise). */
 		public int boltCooldownTicks = 40;
 		public double boltRange = 32.0;
+		/** v0.18.5: palm raised this long before the bolt leaves (a skeleton's bow draw is 20). */
+		public int boltChargeTicks = 20;
+		/** v0.18.5: bolt speed in blocks per tick (a skeleton's arrow: 1.6). */
+		public double boltSpeed = 1.6;
+		/** v0.18.5: top flying speed while fighting, blocks per tick (was 0.4). */
+		public double chaseSpeed = 0.2;
+		/** v0.18.5: the ring it strafes on around its target (was 7). It backs off if you close in. */
+		public double keepDistance = 12.0;
+		/** v0.18.5: it picks targets within this range and gives up beyond 1.5x (was 40 / 48). */
+		public double followRange = 24.0;
 	}
 
 	public static final class SentinelDrone {
@@ -142,6 +160,8 @@ public final class UltronConfig {
 		public int aimTicks = 30;
 		public int cooldownTicks = 50;
 		public double range = 56.0;
+		/** v0.18.5: the shot is a big laser bolt at this speed (blocks per tick; twice a skeleton arrow). */
+		public double boltSpeed = 3.2;
 		/** v0.16.1: after each shot a perched sniper jumps to another free pylon. */
 		public boolean relocateAfterShot = true;
 	}
@@ -219,7 +239,8 @@ public final class UltronConfig {
 		public double armorToughness = 8.0;
 		public double speed = 0.2;
 		public float slamDamage = 16.0f;
-		public double slamRadius = 4.5;
+		/** v0.18.5: 3 (was 4.5 when he was 6 blocks tall). */
+		public double slamRadius = 3.0;
 		/** Chest cannon damage per hit (it hits every 5 ticks while firing). */
 		public float cannonDamage = 6.0f;
 		public int cannonChargeTicks = 40;

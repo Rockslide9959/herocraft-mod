@@ -1,0 +1,517 @@
+// TEMP-HARNESS copy (v0.18.5 Rogue moveset rework: every key in both steps, the meter, the flash, Total Drain, the wheel, the HUD).
+//   node scratchpad/mutants/rogue_harness.js install
+//   write run/rogue.flag = <frames dir outside OneDrive>
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/arthur/arthur_film.js <frames dir> docs/screenshots/v0.18.5/rogue_moveset
+//   node scratchpad/mutants/rogue_harness.js remove
+// Self-closing: halts when the plan ends; a watchdog halts it after 8 minutes regardless.
+
+// ===== RogueFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.client.rogue.RoguePsycheWheelScreen;
+import com.projecthero.mod.rogue.Rogue;
+import com.projecthero.mod.rogue.RogueAbsorb;
+import com.projecthero.mod.rogue.RogueItems;
+import com.projecthero.mod.rogue.RogueMoves;
+import com.projecthero.mod.rogue.RogueState;
+import com.projecthero.mod.rogue.RogueSteal;
+
+/** TEMP-HARNESS (not shipped): films of the v0.18.5 Rogue moveset. Enabled by run/rogue.flag. */
+public final class RogueFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int film0 = -1, filmEnd = -1;
+	private static String filmDir = "film";
+	private static float camAngle, camDist, camH, camLookAhead, camLookH = 1.1f;
+	private static boolean camOn, camFollow;
+	private static float faceYaw = 0f, facePitch = 8f;
+	private static boolean faceLock = true;
+	public static volatile double[] camPose;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("rogue.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(RogueFilmHarness::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> placeCam(mc));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "rogue-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		new File(out, "screenshots/" + name + ".png").getParentFile().mkdirs();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam3(float angle, float dist, float h, float lookAhead, float lookH, boolean follow) {
+		camAngle = angle;
+		camDist = dist;
+		camH = h;
+		camLookAhead = lookAhead;
+		camLookH = lookH;
+		camOn = true;
+		camFollow = follow;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.gui.clear();
+		placeCam(mc);
+	}
+
+	private static void fp() {
+		camOn = false;
+		camPose = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = false;
+		mc.options.setCameraType(CameraType.FIRST_PERSON);
+	}
+
+	private static void placeCam(Minecraft mc) {
+		if (!camOn || mc.player == null || mc.level == null || base == null) {
+			camPose = null;
+			return;
+		}
+		Vec3 c = camFollow ? mc.player.position() : new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+		double r = Math.toRadians(camAngle);
+		Vec3 eye = c.add(Math.sin(r) * camDist, camH, Math.cos(r) * camDist);
+		Vec3 look = c.add(0, camLookH, camLookAhead);
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+		float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		if (!faceLock) {
+			return;
+		}
+		var p = mc.player;
+		p.setYRot(faceYaw);
+		p.yRotO = faceYaw;
+		p.setXRot(facePitch);
+		p.xRotO = facePitch;
+		p.yHeadRot = faceYaw;
+		p.yHeadRotO = faceYaw;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		for (int x = -20; x <= 20; x++) {
+			for (int z = -12; z <= 40; z++) {
+				level.setBlock(base.offset(x, -1, z), (x + z) % 2 == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.MOSS_BLOCK.defaultBlockState(), 3);
+			}
+		}
+		p.getInventory().clearContent();
+		EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+		for (int i = 0; i < 4 && i < RogueItems.SUIT.size(); i++) {
+			p.setItemSlot(slots[i], new ItemStack(RogueItems.SUIT.get(i)));
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void edit(ServerPlayer p, Consumer<RogueState> fn) {
+		RogueState s = Rogue.peek(p).copy();
+		fn.accept(s);
+		p.setAttached(RogueState.STATE, s);
+	}
+
+	/** Back to the start: mobs gone, no cooldowns, no move, standing at the base, gloves as asked. */
+	private static void reset(ServerPlayer p, double x, double z, boolean bare) {
+		ServerLevel level = p.serverLevel();
+		for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(base).inflate(80))) {
+			m.discard();
+		}
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(80), e -> e instanceof com.projecthero.mod.hero.power.p05.GeoBoulderEntity
+				|| e instanceof com.projecthero.mod.hero.power.p05.GeoRockEntity)) {
+			e.discard();
+		}
+		edit(p, s -> {
+			s.move = "";
+			s.readyAt.clear();
+			s.bare = bare;
+			s.flying = false;
+		});
+		p.getAbilities().flying = false;
+		p.getAbilities().mayfly = false;
+		p.onUpdateAbilities();
+		p.removeAllEffects();
+		p.setHealth(p.getMaxHealth());
+		p.setDeltaMovement(Vec3.ZERO);
+		p.connection.teleport(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 0f, 8f);
+	}
+
+	private static Husk husk(ServerPlayer p, double x, double z, double hp) {
+		ServerLevel level = p.serverLevel();
+		Husk h = new Husk(EntityType.HUSK, level);
+		h.setNoAi(true);
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		h.setHealth((float) hp);
+		h.setPersistenceRequired();
+		h.moveTo(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 180f, 0f);
+		h.setYHeadRot(180f);
+		level.addFreshEntity(h);
+		return h;
+	}
+
+	private static void group(ServerPlayer p) {
+		husk(p, 0.0, 2.6, 140);
+		husk(p, 1.8, 4.2, 120);
+		husk(p, -1.8, 4.6, 120);
+		husk(p, 0.6, 7.0, 120);
+	}
+
+	private static void line(ServerPlayer p) {
+		for (int i = 0; i < 5; i++) {
+			husk(p, (i % 2 == 0 ? 0.3 : -0.3), 4.0 + i * 2.8, 120);
+		}
+	}
+
+	private static Husk first(ServerPlayer p) {
+		return p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(40)).stream()
+				.min((a, b) -> Double.compare(a.distanceToSqr(p), b.distanceToSqr(p))).orElse(null);
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = dir;
+		});
+	}
+
+	private static void report(Minecraft mc, String what) {
+		server(mc, p -> {
+			RogueState s = Rogue.peek(p);
+			StringBuilder b = new StringBuilder("[HARNESS] " + what + ": awakened=" + Rogue.awakened(p) + " bare=" + Rogue.bare(p) + " borrowed="
+					+ s.borrowed.stream().map(x -> x.id()).toList() + " psyches=" + s.psyches.stream().map(x -> x.id()).toList() + " held=" + Rogue.held(p)
+					+ " husks:");
+			for (Husk h : p.serverLevel().getEntitiesOfClass(Husk.class, new AABB(base).inflate(80))) {
+				b.append(String.format(" %.1f/%.0f(m%.0f)", h.getHealth(), h.getMaxHealth(), RogueAbsorb.meter(p, h)));
+			}
+			System.out.println(b);
+		});
+	}
+
+	private static Runnable use(Minecraft mc, String id) {
+		return () -> server(mc, p -> System.out.println("[HARNESS] use " + id + " -> " + RogueMoves.use(p, id)));
+	}
+
+	/** One move segment: reset (gloves {@code bare}), the setup, the camera, then the moves at their delays. */
+	private static int segment(Minecraft mc, int t, String name, int length, float angle, float dist, float h, float lookAhead, boolean bare,
+			Consumer<ServerPlayer> setup, Object[][] moves) {
+		final int t0 = t;
+		at(t0, () -> {
+			faceYaw = 0f;
+			facePitch = 8f;
+			server(mc, p -> {
+				reset(p, 0, 0, bare);
+				if (setup != null) {
+					setup.accept(p);
+				}
+			});
+		});
+		at(t0 + 2, () -> cam3(angle, dist, h, lookAhead, 1.0f, true));
+		film(t0 + 6, t0 + 6 + length, "film_" + name);
+		for (Object[] m : moves) {
+			at(t0 + 10 + (Integer) m[0], (Runnable) m[1]);
+		}
+		at(t0 + 6 + length - 1, () -> report(mc, name));
+		return t0 + 6 + length + 4;
+	}
+
+	private static Object[] mv(int delay, Runnable r) {
+		return new Object[] { delay, r };
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		at(t, () -> server(mc, p -> {
+			if (!Rogue.hasPower(p)) {
+				System.out.println("[HARNESS] grant -> " + Rogue.grant(p));
+			}
+			edit(p, s -> s.awakened = false);
+			mc.getToasts().clear();
+		}));
+		t += 30;
+		// ================= Draining Touch
+		t = segment(mc, t, "v_gloves", 40, 30f, 2.6f, 0.9f, 0.2f, false, null, new Object[][] { mv(2, use(mc, RogueMoves.GLOVES)) });
+		t = segment(mc, t, "r_haymaker", 60, 70f, 4.6f, 1.6f, 1.6f, true, RogueFilmHarness::group,
+				new Object[][] { mv(2, use(mc, RogueMoves.HAYMAKER)), mv(12, use(mc, RogueMoves.HAYMAKER)), mv(22, use(mc, RogueMoves.HAYMAKER)) });
+		// G held on a healthy husk: the meter fills twice (two flashes), then she lets go and throws it
+		t = segment(mc, t, "g_drain_flash", 100, 60f, 4.0f, 1.4f, 1.2f, true, p -> husk(p, 0, 1.9, 200),
+				new Object[][] { mv(2, () -> server(mc, p -> RogueMoves.grip(p, first(p), true))),
+						mv(70, () -> server(mc, p -> RogueMoves.release(p, RogueMoves.DRAIN))) });
+		// G to the end on a weak husk: the Total Drain, the long flash walking into her
+		t = segment(mc, t, "g_total_drain", 110, 55f, 3.8f, 1.3f, 1.0f, true, p -> {
+			Husk h = husk(p, 0, 1.9, 100);
+			h.setHealth(20f);
+		}, new Object[][] { mv(2, () -> server(mc, p -> RogueMoves.grip(p, first(p), true))) });
+		t = segment(mc, t, "g_grapple_throw_gloves_on", 50, 75f, 5.0f, 1.6f, 2.5f, false, p -> husk(p, 0, 1.9, 120),
+				new Object[][] { mv(2, () -> server(mc, p -> RogueMoves.grip(p, first(p), true))) });
+		t = segment(mc, t, "z_ground_slam", 50, 70f, 4.2f, 1.4f, 1.0f, true, p -> husk(p, 0, 1.9, 120),
+				new Object[][] { mv(2, () -> server(mc, p -> RogueMoves.grip(p, first(p), false))) });
+		t = segment(mc, t, "shift_z_life_force_nova", 80, 40f, 7.5f, 3.0f, 1.5f, false, RogueFilmHarness::group,
+				new Object[][] { mv(2, use(mc, RogueMoves.ULTIMATE)) });
+		t = segment(mc, t, "x_power_dive", 40, 80f, 7.0f, 1.8f, 5.0f, true, RogueFilmHarness::line, new Object[][] { mv(2, use(mc, RogueMoves.DASH)) });
+		t = segment(mc, t, "shift_x_brawler_roll", 34, 80f, 4.5f, 1.2f, 0f, false, null, new Object[][] { mv(2, use(mc, RogueMoves.EVADE)) });
+		t = segment(mc, t, "shift_c_wrecking_throw", 60, 75f, 7.0f, 2.2f, 4.0f, false, p -> husk(p, 0, 8, 120),
+				new Object[][] { mv(2, use(mc, RogueMoves.WRECK)) });
+		t = segment(mc, t, "c_psyche_strike_thor", 44, 70f, 6.0f, 1.8f, 3.0f, false, p -> {
+			husk(p, 0, 6, 120);
+			RogueSteal.give(p, "hero/thor", "Thor");
+		}, new Object[][] { mv(2, use(mc, RogueMoves.STOLEN)) });
+		// the glimpse: a filled meter on one husk, the others glow for her
+		t = segment(mc, t, "glimpse_glow", 40, 20f, 6.0f, 3.0f, 3.0f, true, p -> {
+			husk(p, 0, 1.9, 200);
+			husk(p, 5, 9, 120);
+			husk(p, -6, 12, 120);
+		}, new Object[][] { mv(2, () -> server(mc, p -> RogueAbsorb.touch(p, first(p), 100f))) });
+		// ================= the wheel and the HUD (first person, GUI on)
+		at(t, () -> server(mc, p -> {
+			reset(p, 0, 0, true);
+			RogueSteal.give(p, "hero/thor", "Thor");
+			RogueSteal.give(p, "mob/fireballs", "Blaze");
+			RogueSteal.give(p, "hero/wolverine", "Logan");
+			edit(p, s -> {
+				s.psyches.clear();
+				s.psyches.add(new RogueState.Psyche("hero/iron_man", "Tony"));
+				s.psyches.add(new RogueState.Psyche("mob/teleport", "Enderman"));
+				s.memories.add(0, new RogueState.Memory(Component.literal("Logan entered a Stronghold"), p.level().getGameTime() - 3600));
+				s.memories.add(0, new RogueState.Memory(Component.literal("Logan defeated Wither"), p.level().getGameTime() - 1400));
+				s.memories.add(0, new RogueState.Memory(Component.literal("Logan earned \"The End?\""), p.level().getGameTime() - 200));
+			});
+			husk(p, 0, 2.4, 200);
+		}));
+		at(t + 2, () -> fp());
+		at(t + 6, () -> server(mc, p -> RogueAbsorb.touch(p, first(p), 64f)));
+		at(t + 14, () -> shot(mc, "hud_borrowed_psyches_meter"));
+		at(t + 16, () -> {
+			RoguePsycheWheelScreen.forceHover = 1;
+			mc.setScreen(new RoguePsycheWheelScreen());
+		});
+		at(t + 24, () -> shot(mc, "psyche_wheel"));
+		at(t + 26, () -> {
+			RoguePsycheWheelScreen.forceHover = -1;
+			mc.setScreen(null);
+		});
+		at(t + 28, () -> server(mc, p -> edit(p, s -> {
+			s.offer.clear();
+			s.offer.add("boss/warden");
+			s.offer.add("mob/strength");
+			s.offerFrom = "Warden";
+			s.offerUntil = p.level().getGameTime() + 1200;
+		})));
+		at(t + 38, () -> shot(mc, "psyche_wheel_keep_choice"));
+		at(t + 40, () -> {
+			mc.setScreen(null);
+			server(mc, p -> edit(p, s -> s.offer.clear()));
+		});
+		t += 46;
+		// ================= Awakened
+		at(t, () -> server(mc, p -> {
+			Rogue.awaken(p);
+			edit(p, s -> {
+				s.borrowed.clear();
+				s.psyches.clear();
+			});
+		}));
+		t += 30;
+		t = segment(mc, t, "awakened_r_haymaker_launch", 60, 75f, 6.0f, 1.8f, 3.0f, true, RogueFilmHarness::group,
+				new Object[][] { mv(2, use(mc, RogueMoves.HAYMAKER)), mv(12, use(mc, RogueMoves.HAYMAKER)), mv(22, use(mc, RogueMoves.HAYMAKER)) });
+		t = segment(mc, t, "awakened_z_meteor_slam", 90, 70f, 9.0f, 4.0f, 1.0f, true, p -> husk(p, 0, 1.9, 120),
+				new Object[][] { mv(2, () -> server(mc, p -> RogueMoves.grip(p, first(p), false))) });
+		t = segment(mc, t, "awakened_x_flying_punch", 40, 80f, 10.0f, 2.2f, 9.0f, true, RogueFilmHarness::line,
+				new Object[][] { mv(2, use(mc, RogueMoves.DASH)) });
+		t = segment(mc, t, "awakened_shift_x_liftoff", 50, 60f, 9.0f, 2.0f, 0f, true, RogueFilmHarness::group,
+				new Object[][] { mv(2, use(mc, RogueMoves.EVADE)) });
+		t = segment(mc, t, "awakened_shift_z_everyone_at_once", 120, 60f, 12.0f, 5.0f, 3.0f, true, p -> {
+			group(p);
+			RogueSteal.give(p, "hero/thor", "Thor");
+			RogueSteal.give(p, "mob/fireballs", "Blaze");
+			RogueSteal.give(p, "hero/iron_man", "Tony");
+		}, new Object[][] { mv(2, () -> {
+			facePitch = 20f;
+			use(mc, RogueMoves.ULTIMATE).run();
+		}), mv(26, () -> facePitch = 45f) });
+		t = segment(mc, t, "awakened_shift_c_wrecking_throw", 60, 75f, 8.0f, 2.4f, 5.0f, true, p -> husk(p, 0, 10, 120),
+				new Object[][] { mv(2, use(mc, RogueMoves.WRECK)) });
+		final int end = t;
+		at(end, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(RogueFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, RogueFilmHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s >= film0 && s < filmEnd) {
+			shot(mc, String.format(filmDir + "/f%03d", s - film0));
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ROGUE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/RogueFilmHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the RogueFilmHarness's camera. */
+@Mixin(Camera.class)
+public abstract class RogueFilmHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.client.RogueFilmHarness.camPose;
+		if (c != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

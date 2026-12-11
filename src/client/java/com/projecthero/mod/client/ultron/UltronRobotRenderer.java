@@ -9,6 +9,9 @@ import com.projecthero.mod.ultron.entity.UltronHijackerEntity;
 import com.projecthero.mod.ultron.entity.UltronLancerEntity;
 import com.projecthero.mod.ultron.entity.UltronRobot;
 import com.projecthero.mod.ultron.entity.UltronSentryEntity;
+import com.projecthero.mod.ultron.entity.UltronSniperEntity;
+import com.projecthero.mod.ultron.contagion.entity.UltronOmegaEntity;
+import com.projecthero.mod.client.ultron.contagion.VibraniumCoreRenderer;
 
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -29,6 +32,11 @@ import net.minecraft.world.phys.Vec3;
  * slim skins, scaled by the SCALE attribute like any living entity. Its red eyes glow in the dark (an emissive layer from
  * the skin's {@code _eyes} texture). On top: a shield drone's red tether to the Sentry, and the Sentry's own shield bubble
  * and chest-cannon glow -- all drawn glow-first, core-second.
+ *
+ * <p>v0.18.5 rework: the model is drawn to the entity type's own height (so a 1.45-block Drone, a 2.5-block Heavy, the
+ * 3-block Prime and Sentry and the 4-block Omega all match their hit-boxes) and widened by the skin's
+ * {@link com.projecthero.mod.ultron.entity.UltronSkin#width}. The Sniper Frame carries a long rifle ({@link SniperRifle}),
+ * the Lancer a hilted energy lance; Ultron Omega (no longer GeckoLib) keeps his shield shell and his Core-pulse eyes.
  */
 public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, UltronModel> {
 	private final UltronModel wide;
@@ -44,6 +52,7 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 		this.slim = slim;
 		addLayer(new Eyes(this));
 		addLayer(new LancerShield(this));
+		addLayer(new SniperRifle(this));
 	}
 
 	/** v0.16.1: a cloaked Hijacker is only a shimmer (vanilla's 15% ghost pass) unless this viewer's Mind Stone / Iron Man highlight reveals it. */
@@ -62,7 +71,7 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 	@Override
 	public void render(UltronRobot entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
 		this.model = entity.skin().slim() ? slim : wide;
-		this.shadowRadius = 0.5f * entity.getScale();
+		this.shadowRadius = 0.5f * entity.getBbWidth() / 0.6f;
 		super.render(entity, yaw, partialTick, pose, buffers, light);
 		if (entity instanceof UltronDroneEntity d && d.tetherId() >= 0 && !d.isDeadOrDying()) {
 			renderTether(d, partialTick, pose, buffers);
@@ -73,6 +82,16 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 		if (entity instanceof UltronLancerEntity l && !l.isDeadOrDying()) {
 			renderLance(l, partialTick, pose, buffers);
 		}
+		if (entity instanceof UltronOmegaEntity o && o.shielded() && !o.isDeadOrDying()) {
+			float t = o.tickCount + partialTick;
+			shell(buffers.getBuffer(RenderType.debugQuads()), pose.last(), new Vec3(0, o.getBbHeight() * 0.5, 0), o.getBbHeight() * 0.5,
+					0.16f + 0.05f * Mth.sin(t * 0.3f));
+		}
+	}
+
+	@Override
+	protected boolean shouldShowName(UltronRobot entity) {
+		return (!(entity instanceof UltronOmegaEntity) || entity.hasCustomName()) && super.shouldShowName(entity);
 	}
 
 	/** v0.16.1: the Lancer's energy lance -- a red rod out of its right hand, thrust long while it lunges. */
@@ -80,7 +99,7 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 		float bodyYaw = Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot);
 		Vec3 fwd = Vec3.directionFromRotation(0, bodyYaw);
 		Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
-		float s = l.getScale();
+		float s = l.getBbHeight() / 1.8f;
 		boolean lunge = l.action() == UltronLancerEntity.ACTION_LUNGE;
 		boolean windup = l.action() == UltronLancerEntity.ACTION_WINDUP;
 		Vec3 hand = new Vec3(0, l.getBbHeight() * (lunge ? 0.62 : 0.5), 0).add(right.scale(0.36 * s)).add(fwd.scale((lunge ? 0.7 : 0.25) * s));
@@ -95,12 +114,21 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 		BeamDraw.beam(glow, true, last, butt, tip, cam, lunge ? 0.11f : 0.07f, UltronBeamClient.GLOW, 0.85f + 0.15f * Mth.sin(t * 0.7f));
 		VertexConsumer core = buffers.getBuffer(RenderType.lightning());
 		BeamDraw.beam(core, false, last, butt, tip, cam, lunge ? 0.06f : 0.035f, UltronBeamClient.CORE, 0.95f);
+		// v0.18.5: a dark hilt round the grip and a hot, wide spear point at the tip
+		Vec3 axis = tip.subtract(butt).normalize();
+		VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads()); // fetch again: asking for the lightning buffer ended the last batch
+		BeamDraw.segment(quads, last, hand.subtract(axis.scale(0.22)), hand.add(axis.scale(0.22)), cam, 0.06f, 0.06f, 0x1A1C22, 1.0f, 1.0f);
+		BeamDraw.segment(quads, last, tip.subtract(axis.scale(0.45)), tip.add(axis.scale(0.15)), cam, lunge ? 0.2f : 0.14f, 0.0f,
+				UltronBeamClient.GLOW, 0.9f, 0.4f);
 	}
 
+	/** v0.18.5: the player model drawn to the entity type's height (SCALE then grows both), widened by the skin. */
 	@Override
 	protected void scale(UltronRobot entity, PoseStack pose, float partialTick) {
 		super.scale(entity, pose, partialTick);
-		pose.scale(0.9375f, 0.9375f, 0.9375f);
+		float h = entity.getType().getDimensions().height() / 1.8f;
+		float w = entity.skin().width();
+		pose.scale(0.9375f * h * w, 0.9375f * h, 0.9375f * h * w);
 	}
 
 	@Override
@@ -250,7 +278,81 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 				return; // a stunned robot's eyes flicker; a cloaked Hijacker shows nothing but the shimmer
 			}
 			VertexConsumer vc = buffers.getBuffer(RenderType.eyes(entity.skin().eyes()));
-			getParentModel().renderToBuffer(pose, vc, 0xF00000, OverlayTexture.NO_OVERLAY);
+			int colour = -1;
+			if (entity instanceof UltronOmegaEntity o) {
+				// the Legion tell: the real Omega's eyes dim between Core pulses and flare with each; the decoys' burn steady
+				float k = o.isDecoy() ? 1f : 0.35f + 0.65f * VibraniumCoreRenderer.corePulse(o.level().getGameTime(), partialTick);
+				if (o.inVision()) {
+					k *= 0.5f + 0.5f * Mth.sin(age * 0.9f);
+				}
+				int c = Mth.clamp((int) (255 * k), 0, 255);
+				colour = 0xFF000000 | (c << 16) | (c << 8) | c;
+			}
+			getParentModel().renderToBuffer(pose, vc, 0xF00000, OverlayTexture.NO_OVERLAY, colour);
+		}
+	}
+
+	/**
+	 * v0.18.5: the Sniper Frame's long rifle, carried in the right hand along the arm: a receiver and stock under the forearm,
+	 * a long barrel out past the fist with a red muzzle glow, and a scope on top with a red lens. Drawn in the arm's own
+	 * space, so it follows every pose (shouldered while it paints its target). Arm space: +Y runs down the arm to the fist
+	 * (10 px = 0.625), -Z is the arm's front (up while aiming).
+	 */
+	static final class SniperRifle extends RenderLayer<UltronRobot, UltronModel> {
+		SniperRifle(RenderLayerParent<UltronRobot, UltronModel> parent) {
+			super(parent);
+		}
+
+		@Override
+		public void render(PoseStack pose, MultiBufferSource buffers, int light, UltronRobot entity, float limbSwing, float limbSwingAmount,
+				float partialTick, float age, float headYaw, float headPitch) {
+			if (!(entity instanceof UltronSniperEntity) || entity.isInvisible()) {
+				return;
+			}
+			pose.pushPose();
+			getParentModel().rightArm.translateAndRotate(pose);
+			PoseStack.Pose p = pose.last();
+			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(com.projecthero.mod.client.maxsteel.TurboDraw.WHITE));
+			int overlay = OverlayTexture.NO_OVERLAY;
+			float x = -0.0625f;
+			box(vc, p, x, 0.5f, 0.17f, 0.05f, 0.24f, 0.06f, 0x2B2E35, light, overlay); // receiver + stock under the forearm
+			box(vc, p, x, 0.72f, 0.09f, 0.045f, 0.08f, 0.05f, 0x3A3E47, light, overlay); // grip in the fist
+			box(vc, p, x, 1.2f, 0.06f, 0.035f, 0.55f, 0.035f, 0x22252B, light, overlay); // barrel
+			box(vc, p, x, 1.62f, 0.06f, 0.05f, 0.06f, 0.05f, 0x4A4F59, light, overlay); // muzzle brake
+			box(vc, p, x, 0.62f, -0.2f, 0.035f, 0.18f, 0.035f, 0x2B2E35, light, overlay); // scope tube
+			box(vc, p, x, 0.62f, -0.15f, 0.02f, 0.04f, 0.03f, 0x2B2E35, light, overlay); // scope mount
+			VertexConsumer glow = com.projecthero.mod.client.maxsteel.TurboDraw.buffer(buffers);
+			pose.pushPose();
+			pose.translate(x, 0.81f, -0.2f);
+			com.projecthero.mod.client.maxsteel.TurboDraw.box(glow, pose.last(), 0.03f, 0.006f, 0.03f, 0xFF2010, 0.95f); // scope lens
+			pose.popPose();
+			pose.pushPose();
+			pose.translate(x, 1.69f, 0.06f);
+			float flare = entity.action() == UltronRobot.ACTION_AIM ? 0.9f + 0.1f * Mth.sin(age * 1.3f) : 0.45f;
+			com.projecthero.mod.client.maxsteel.TurboDraw.box(glow, pose.last(), 0.03f, 0.01f, 0.03f, 0xFF3020, flare); // muzzle glow
+			pose.popPose();
+			pose.popPose();
+		}
+
+		/** A lit, untextured box (the white texture tinted {@code rgb}) centred at {@code cx, cy, cz}. */
+		private static void box(VertexConsumer vc, PoseStack.Pose p, float cx, float cy, float cz, float hx, float hy, float hz, int rgb, int light,
+				int overlay) {
+			float x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz;
+			int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+			face(vc, p, r, g, b, light, overlay, 0, -1, 0, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+			face(vc, p, r, g, b, light, overlay, 0, 1, 0, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
+			face(vc, p, r, g, b, light, overlay, 0, 0, -1, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
+			face(vc, p, r, g, b, light, overlay, 0, 0, 1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+			face(vc, p, r, g, b, light, overlay, -1, 0, 0, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+			face(vc, p, r, g, b, light, overlay, 1, 0, 0, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
+		}
+
+		private static void face(VertexConsumer vc, PoseStack.Pose p, int r, int g, int b, int light, int overlay, float nx, float ny, float nz,
+				float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz) {
+			vc.addVertex(p, ax, ay, az).setColor(r, g, b, 255).setUv(0, 0).setOverlay(overlay).setLight(light).setNormal(p, nx, ny, nz);
+			vc.addVertex(p, bx, by, bz).setColor(r, g, b, 255).setUv(0, 1).setOverlay(overlay).setLight(light).setNormal(p, nx, ny, nz);
+			vc.addVertex(p, cx, cy, cz).setColor(r, g, b, 255).setUv(1, 1).setOverlay(overlay).setLight(light).setNormal(p, nx, ny, nz);
+			vc.addVertex(p, dx, dy, dz).setColor(r, g, b, 255).setUv(1, 0).setOverlay(overlay).setLight(light).setNormal(p, nx, ny, nz);
 		}
 	}
 }

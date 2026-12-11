@@ -531,15 +531,17 @@ public final class HeroPackGuide {
 	}
 
 	/** Her keys and what they do ({@code projecthero.rogue.ability.<id>} and {@code .desc}). */
-	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "X", "power_dive" },
-			{ "V", "gloves" }, { "C", "stolen_power" }, { "2x Space", "flight" } };
+	public static final String[][] ROGUE_CONTROLS = { { "R", "haymaker" }, { "G", "draining_grab" }, { "Z", "meteor_slam" }, { "Shift+Z", "ultimate" },
+			{ "X", "power_dive" }, { "Shift+X", "evade" }, { "C", "stolen_power" }, { "Shift+C", "wrecking_throw" }, { "V", "gloves" },
+			{ "Shift+V", "psyche_wheel" }, { "2x Space", "flight" } }; // v0.18.5 moveset rework
 
 	private static Chapter buildRogueChapter() {
 		return chapter("projecthero.guide.rogue", lines -> {
 			lines.add(Component.translatable("projecthero.guide.rogue.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.rogue.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "awaken", "stealing", "players", "mobs", "bosses", "gloves", "suit" }) {
+			for (String section : new String[] { "getting", "awaken", "gloves", "absorb", "stealing", "players", "mobs", "bosses", "memories", "total",
+					"suit" }) { // v0.18.5: the Absorb Meter, memories and Total Drain
 				head(lines, "projecthero.guide.rogue." + section + "_head");
 				para(lines, "projecthero.guide.rogue." + section + "_text");
 				blank(lines);
@@ -3491,7 +3493,7 @@ public final class HeroPackGuide {
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "beds", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",
 			"gravity", "moon", "moon_terrain", "moon_dunes", "moon_shadow", "moon_maw", "moon_village", "moonfolk", "moon_quest", "lunar_base", "mars", "mars_terrain", "mars_dunes", "mars_olympus", "mars_crystal", "crimsonite", "mars_finds", "dust_storms", "martian_ruins", "martian_city", "martians", "mars_rover", "sandworm", "worm_blade", "mars_trials", "mars_prison", "mars_surrender", "mars_matches", "kharak", "gladiator_gear", "giant", "icy_moon",
-			"icy_terrain", "crashed_ship", "belt", "belt_mining", "voidmaw", "pirate_outpost", "hud",
+			"icy_terrain", "crashed_ship", "belt", "belt_mining", "voidmaw", "pirate_outpost", "hud", "every_team", // v0.18.5: space replayable for every team
 			// v0.17.7 phase 3: the space mobs, the Ares Colossus and the new gear
 			"lunar_sentinel", "lost_astronaut", "dust_lurker", "hollow", "martian_raider", "cryo_stalker", "space_pirate", "ares_colossus", "eclipse_toad", "moonbite", "star_alloy", "ares_items", "reactor_cell");
 

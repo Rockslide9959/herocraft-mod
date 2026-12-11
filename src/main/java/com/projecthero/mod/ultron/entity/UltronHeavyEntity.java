@@ -36,7 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * (v0.16.1) four red missiles that home on its target; up close it stamps the ground (a 4-block shockwave that throws you up).
  */
 public class UltronHeavyEntity extends UltronRobot {
-	public static final float SCALE = 1.3f;
+	/** v0.18.5: 2.5 blocks tall (was 1.3, about 2.3). */
+	public static final float SCALE = 2.5f / 1.8f;
 	public static final byte ACTION_BARRAGE = 2;
 	public static final byte ACTION_STOMP = 3;
 	static final int BARRAGE_WINDUP = 20;

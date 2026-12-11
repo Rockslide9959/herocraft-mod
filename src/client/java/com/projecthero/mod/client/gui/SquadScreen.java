@@ -112,6 +112,17 @@ public final class SquadScreen extends Screen {
 		}
 	}
 
+	/** v0.18.5: a card's Kick button this frame (drawn by hand, since the cards scroll under a scissor). */
+	private record KickBox(int x0, int y0, int x1, int y1, UUID id, String name) {
+		boolean contains(double x, double y) {
+			return x >= x0 && x < x1 && y >= y0 && y < y1;
+		}
+	}
+
+	private static final int KICK_H = 14;
+	private static final int KICK_RED = 0xFFE0524F;
+	private static final int CONFIRM_MAX_W = 220; // TooltipWrap.MAX_WIDTH: the dialog's text wraps at the same width
+
 	// ---- geometry, recomputed every frame (the roster can grow or shrink while the screen is open) ----
 	private int panelX;
 	private int panelY;
@@ -138,6 +149,17 @@ public final class SquadScreen extends Screen {
 	private FlatButton closeButton;
 	/** v0.14.16: the leader's friendly-fire switch (hidden for everyone else). */
 	private FlatButton friendlyFireButton;
+	/** v0.18.5: the leader's Kick buttons, one per other member's card, rebuilt every frame. */
+	private final List<KickBox> kickHitBoxes = new ArrayList<>();
+	/** v0.18.5: the member a "Kick <name>?" confirmation is open for, or null. */
+	private UUID confirmKickId;
+	private String confirmKickName = "";
+	private FlatButton confirmYesButton;
+	private FlatButton confirmCancelButton;
+	private int confirmX;
+	private int confirmY;
+	private int confirmW;
+	private int confirmH;
 
 	public SquadScreen() {
 		super(Component.translatable("screen.projecthero.squad"));
@@ -164,6 +186,9 @@ public final class SquadScreen extends Screen {
 						new com.projecthero.mod.network.SquadFriendlyFirePayload(!SquadClient.get().friendlyFire()));
 			}
 		}));
+		// v0.18.5: the Kick confirmation's buttons. addWidget, not addRenderableWidget: they are drawn on top of the dialog
+		confirmYesButton = addWidget(new FlatButton(Component.translatable("gui.yes"), b -> confirmKick()));
+		confirmCancelButton = addWidget(new FlatButton(Component.translatable("gui.cancel"), b -> closeKickConfirm()));
 		layout();
 	}
 
@@ -282,6 +307,130 @@ public final class SquadScreen extends Screen {
 			place(friendlyFireButton, x, y, fw);
 		}
 		place(closeButton, panelX + panelW - PAD - cw, y, cw);
+		layoutKickConfirm(squad);
+	}
+
+	// =====================================================================================================
+	// v0.18.5: kicking (leader only, offline members too)
+	// =====================================================================================================
+
+	private void openKickConfirm(UUID id, String name) {
+		confirmKickId = id;
+		confirmKickName = name;
+		layout();
+	}
+
+	private void closeKickConfirm() {
+		confirmKickId = null;
+		confirmKickName = "";
+		layout();
+	}
+
+	/** Yes: ask the server (it re-checks the leader and that they are still in the squad), then close. */
+	private void confirmKick() {
+		UUID id = confirmKickId;
+		closeKickConfirm();
+		if (id != null && net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(
+				com.projecthero.mod.network.SquadKickPayload.TYPE)) {
+			net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+					new com.projecthero.mod.network.SquadKickPayload(id));
+		}
+	}
+
+	private boolean kickConfirmOpen() {
+		return confirmKickId != null;
+	}
+
+	private List<FormattedCharSequence> kickConfirmLines(int width) {
+		List<FormattedCharSequence> lines = new ArrayList<>(this.font.split(
+				Component.translatable("screen.projecthero.squad.kick.confirm", confirmKickName)
+						.withStyle(ChatFormatting.BOLD), width));
+		lines.add(FormattedCharSequence.EMPTY);
+		lines.addAll(this.font.split(Component.translatable("screen.projecthero.squad.kick.confirm_body"), width));
+		return lines;
+	}
+
+	private void layoutKickConfirm(SquadInfoPayload squad) {
+		if (confirmYesButton == null) {
+			return;
+		}
+		if (kickConfirmOpen()) {
+			// the member left (or was kicked) while the dialog was up, or we stopped leading: nothing left to confirm
+			boolean stillThere = false;
+			for (SquadInfoPayload.Member m : squad.members()) {
+				stillThere |= m.id().equals(confirmKickId);
+			}
+			if (!stillThere || !leading(squad)) {
+				confirmKickId = null;
+				confirmKickName = "";
+			}
+		}
+		boolean open = kickConfirmOpen();
+		confirmYesButton.visible = open;
+		confirmCancelButton.visible = open;
+		locatorButton.active = !open;
+		helpButton.active = !open;
+		friendlyFireButton.active = !open;
+		closeButton.active = !open;
+		if (!open) {
+			return;
+		}
+		confirmW = Math.min(CONFIRM_MAX_W + 2 * PAD, panelW - 2 * PAD);
+		int textW = confirmW - 2 * PAD;
+		int textH = kickConfirmLines(textW).size() * (this.font.lineHeight + 1);
+		confirmH = PAD + textH + 6 + BUTTON_H + PAD;
+		confirmX = panelX + (panelW - confirmW) / 2;
+		confirmY = panelY + (panelH - confirmH) / 2;
+		int bw = (confirmW - 2 * PAD - 6) / 2;
+		int by = confirmY + confirmH - PAD - BUTTON_H;
+		place(confirmYesButton, confirmX + PAD, by, bw);
+		place(confirmCancelButton, confirmX + confirmW - PAD - bw, by, bw);
+	}
+
+	private void renderKickConfirm(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		g.pose().pushPose();
+		g.pose().translate(0, 0, 200); // over the roster, the footer buttons and their labels
+		g.fill(panelX + 1, panelY + 1, panelX + panelW - 1, panelY + panelH - 1, 0xA0080A10);
+		g.fill(confirmX + 2, confirmY + 2, confirmX + confirmW + 2, confirmY + confirmH + 2, 0x60000000);
+		g.fillGradient(confirmX, confirmY, confirmX + confirmW, confirmY + confirmH, PANEL_TOP, PANEL_BOTTOM);
+		g.renderOutline(confirmX, confirmY, confirmW, confirmH, KICK_RED);
+		g.fill(confirmX + 1, confirmY + 1, confirmX + confirmW - 1, confirmY + 2, withAlpha(KICK_RED, 0x60));
+		int ty = confirmY + PAD;
+		boolean first = true;
+		for (FormattedCharSequence line : kickConfirmLines(confirmW - 2 * PAD)) {
+			if (line == FormattedCharSequence.EMPTY) {
+				first = false;
+				ty += 4;
+				continue;
+			}
+			int lw = this.font.width(line);
+			g.drawString(this.font, line, confirmX + (confirmW - lw) / 2, ty, first ? TEXT_BRIGHT : TEXT_DIM, false);
+			ty += this.font.lineHeight + 1;
+		}
+		confirmYesButton.render(g, mouseX, mouseY, partialTick);
+		confirmCancelButton.render(g, mouseX, mouseY, partialTick);
+		g.pose().popPose();
+	}
+
+	private static Component kickLabel() {
+		return Component.translatable("screen.projecthero.squad.kick");
+	}
+
+	/** Width the Kick button takes at a card's right edge, plus its gap (0 when this card has none). */
+	private int kickReserve(boolean kickable) {
+		return kickable ? this.font.width(kickLabel()) + 10 + 6 : 0;
+	}
+
+	/** The card's Kick button: a small red-outlined flat button at its right edge, vertically centred. */
+	private void renderKickButton(GuiGraphics g, KickBox box, boolean hot) {
+		int x0 = box.x0();
+		int y0 = box.y0();
+		int w = box.x1() - x0;
+		g.fillGradient(x0, y0, box.x1(), box.y1(), hot ? 0xFF4A2030 : 0xFF2A1A24, hot ? 0xFF3A1824 : 0xFF1E141B);
+		g.renderOutline(x0, y0, w, KICK_H, hot ? 0xFFFF8A8A : withAlpha(KICK_RED, 0xB0));
+		Component label = kickLabel();
+		g.drawString(this.font, label, x0 + (w - this.font.width(label)) / 2, y0 + (KICK_H - 8) / 2,
+				hot ? TEXT_BRIGHT : 0xFFFFB4B4, false);
 	}
 
 	private static void place(FlatButton b, int x, int y, int w) {
@@ -327,7 +476,9 @@ public final class SquadScreen extends Screen {
 		renderScrollbar(g, mouseX, mouseY);
 		renderFooterHint(g);
 
-		if (tooltip != null) {
+		if (kickConfirmOpen()) {
+			renderKickConfirm(g, mouseX, mouseY, partialTick);
+		} else if (tooltip != null) {
 			g.renderComponentTooltip(this.font, tooltip, mouseX, mouseY);
 		}
 	}
@@ -439,11 +590,31 @@ public final class SquadScreen extends Screen {
 		boolean mouseInView = mouseX >= viewX && mouseX < viewX + viewW && mouseY >= viewY && mouseY < viewY + viewH;
 		int y = viewY - Math.round(scrollShown);
 		UUID self = selfId();
+		boolean leader = leading(squad); // v0.18.5: only the leader gets Kick buttons
+		boolean modal = kickConfirmOpen();
+		kickHitBoxes.clear();
 		for (SquadInfoPayload.Member m : sorted(squad)) {
 			if (y + CARD_H >= viewY && y <= viewY + viewH) {
-				boolean hovered = mouseInView && mouseX >= viewX && mouseX < viewX + viewW
+				boolean hovered = !modal && mouseInView && mouseX >= viewX && mouseX < viewX + viewW
 						&& mouseY >= y && mouseY < y + CARD_H;
-				renderCard(g, m, viewX, y, viewW, hovered, m.id().equals(self), partialTick, accent);
+				boolean isSelf = m.id().equals(self);
+				boolean kickable = leader && !isSelf;
+				renderCard(g, m, viewX, y, viewW, hovered, isSelf, partialTick, accent, kickReserve(kickable));
+				if (kickable) {
+					int x1 = viewX + viewW - 6;
+					int y0 = y + (CARD_H - KICK_H) / 2;
+					KickBox box = new KickBox(x1 - (kickReserve(true) - 6), y0, x1, y0 + KICK_H, m.id(), m.name());
+					boolean hot = hovered && box.contains(mouseX, mouseY);
+					renderKickButton(g, box, hot);
+					// only the part inside the scrolling view is clickable
+					kickHitBoxes.add(new KickBox(box.x0(), Math.max(box.y0(), viewY), box.x1(),
+							Math.min(box.y1(), viewY + viewH), m.id(), m.name()));
+					if (hot) {
+						tooltip = new ArrayList<>(TooltipWrap.wrap(this.font,
+								Component.translatable("screen.projecthero.squad.kick.tooltip", m.name())));
+						hovered = false;
+					}
+				}
 				if (hovered) {
 					tooltip = cardTooltip(m);
 				}
@@ -454,7 +625,7 @@ public final class SquadScreen extends Screen {
 	}
 
 	private void renderCard(GuiGraphics g, SquadInfoPayload.Member m, int x, int y, int w, boolean hovered,
-			boolean self, float partialTick, int accent) {
+			boolean self, float partialTick, int accent, int reserveRight) {
 		boolean online = m.online();
 		int identColor = online ? identityColor(m.identityKey()) : OFFLINE;
 		float frac = healthFraction(m);
@@ -500,13 +671,13 @@ public final class SquadScreen extends Screen {
 		g.fill(fx + FACE - 2, fy + FACE - 2, fx + FACE + 1, fy + FACE + 1, online ? ONLINE_GREEN : OFFLINE);
 
 		// right column: where they are
-		int rightW = w >= 300 ? 92 : 64;
-		int rx = x + w - 7;
+		int rightW = w - reserveRight >= 300 ? 92 : 64;
+		int rx = x + w - 7 - reserveRight; // v0.18.5: room for the leader's Kick button at the far right
 		renderLocation(g, m, self, rx, y, rightW, partialTick);
 
 		// middle column: name, identity tag, health
 		int tx = fx + FACE + 8;
-		int colRight = x + w - 7 - rightW - 6;
+		int colRight = rx - rightW - 6;
 		int nameColor = !online ? OFFLINE : (self ? TEXT_BRIGHT : TEXT);
 		MutableComponent name = Component.literal(m.name());
 		if (self) {
@@ -779,6 +950,15 @@ public final class SquadScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (kickConfirmOpen()) {
+			// v0.18.5: the dialog is modal -- Esc (or the squad key) cancels it, Enter confirms, nothing else goes through
+			if (keyCode == 256 || ModKeyBindings.SQUAD_MENU.matches(keyCode, scanCode)) {
+				closeKickConfirm();
+			} else if (keyCode == 257 || keyCode == 335) {
+				confirmKick();
+			}
+			return true;
+		}
 		if (ModKeyBindings.SQUAD_MENU.matches(keyCode, scanCode)) {
 			onClose();
 			return true;
@@ -812,6 +992,9 @@ public final class SquadScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (kickConfirmOpen()) {
+			return true;
+		}
 		scrollBy((float) (-scrollY * 24));
 		return true;
 	}
@@ -822,6 +1005,24 @@ public final class SquadScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (kickConfirmOpen()) {
+			// v0.18.5: modal -- only the dialog's own buttons answer; a click anywhere else is swallowed
+			if (button == 0) {
+				if (confirmYesButton.mouseClicked(mouseX, mouseY, button)
+						|| confirmCancelButton.mouseClicked(mouseX, mouseY, button)) {
+					return true;
+				}
+			}
+			return true;
+		}
+		if (button == 0 && !helpMode(SquadClient.get())) {
+			for (KickBox box : kickHitBoxes) {
+				if (box.y1() > box.y0() && box.contains(mouseX, mouseY)) {
+					openKickConfirm(box.id(), box.name());
+					return true;
+				}
+			}
+		}
 		if (super.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}

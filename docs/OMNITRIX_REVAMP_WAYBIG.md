@@ -24,7 +24,8 @@ Vanilla's scale attribute stops at 16x, about a 29-block player, and a 100-block
 |---|---|---|
 | Drawn height | 100 blocks (player model x55.6) | 15 blocks (x8.3) |
 | Eyes | 90 blocks up | 13.5 blocks up |
-| Hitbox (his feet and shins) | 3 x 6 blocks | 1.2 x 4.5 blocks |
+| Box he moves with (his feet and shins: blocks, fluids, collision) | 3 x 6 blocks | 1.2 x 4.5 blocks |
+| Hit body (v0.18.5: what swords, arrows, beams, area powers and mobs hit) | 33 x 33 x 100 blocks | 5 x 5 x 15 blocks |
 | Step height | 40 blocks (hills are knee-high) | 6 blocks |
 | Walk speed | x3.5 | x1.6 |
 | Move reach | full | about a third |
@@ -34,6 +35,7 @@ Engine hooks, each reusable by later giants:
 - `cameraDistance`: the third-person camera pulled back to 0.8x his height.
 - `AlienKit.drawnBody`: the culling box, so he isn't culled when his feet are off screen.
 - `stepHeight`: the step-height attribute caps at 10, so this goes past it.
+- `AlienKit.hitBody` (v0.18.5, user: "make Way Big's hitbox as big as his player model, right now it's small and in between his legs"): a player's hitbox at his size (a third as wide as tall). `AlienHitBody.Box` (the Tusk crawl-body trick) keeps the small box's min/max for blocks and collision, while `intersects` / `clip` / `distanceToSqr` test the body. `BigHitboxes.addGiants` makes area searches find him near any part of it, `OmnitrixAlienHitBodyMeleeMixin` lets a mob beside his leg hit him, and F3+B draws it green. A ray that starts inside the body (a friend fighting between his feet) passes through it. Explosions still measure from his feet.
 - `ignoresFluids`: water and lava don't affect his movement.
 
 He's also exempt from the server's "moved too quickly" check, the same way speedsters are.
@@ -84,9 +86,9 @@ his head.
 
 ## Weaknesses
 
-- **Head fin:** a blow from above his shoulders does double damage, and he clutches his head (`WayBigKit.finStruck`). It counts when the source, or whoever threw it, is above 82% of his height (82 blocks Colossal, 12.3 Compact), or when a shot or dropped thing falls on him from overhead at 60 degrees or steeper.
+- **Head fin:** a hit that lands on the fin does double damage, with a crit spark and crack, and he clutches his head (`WayBigKit.finStruck`). v0.18.5 (user): only hits that land on the fin box count (98-131 blocks up, 15-20 Compact, turned with his head): a player's look ray meets the fin before the body, a mob's box touches it, a shot's path meets it first, or a blast's point is in it. Hits anywhere else are normal. (v0.17.2 counted anything from above his shoulders, since his head had no hitbox.)
   - The old check read only `DamageSource.getSourcePosition()`. For a shot that is where the arrow is when it hits, and it can only hit his 6-block hitbox, so it never counted, and no melee reaches him from 82 blocks up.
-  - His drawn head has no hitbox of its own: a shot aimed at his head in the air passes through, and a flyer up there can't punch him there. Anything shot from up there lands on his shins and still counts as the fin.
+  - v0.18.5: his head is hittable now (the hit body), so a shot or a punch up there lands on his head and counts as the fin by where it struck.
 - He can't use tools or blocks, and is too high up to punch or mine by hand.
 - He's a 100-block target that every mob can see.
 - He isn't on the dial until a **To'kustar Shard** unlocks him. It's the Abyssal Behemoth's guaranteed drop in the Nether. `Aliens.ITEM_ONLY` keeps him out of the mistransform unlock pool.

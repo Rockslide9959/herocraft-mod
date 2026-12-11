@@ -51,18 +51,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * v0.16.1: <b>Ultron Omega</b> -- the Sokovia Protocol's final form. 4 blocks tall, flies; a custom GeckoLib model
- * ({@code geo/ultron/ultron_omega.geo.json}, clips in {@link OmegaAnims}). 4,000 health + 900 per extra fighter (cap
+ * v0.16.1: <b>Ultron Omega</b> -- the Sokovia Protocol's final form. 4 blocks tall, flies. v0.18.5: drawn as a 4-block
+ * player model in the Novaskin "Ultron" skin (was a custom GeckoLib model); each move's pose is the synced
+ * {@link #action} ({@link OmegaAnims#code}), timed by the same {@link OmegaAnims} table. 4,000 health + 900 per extra fighter (cap
  * 12,000), 16 armour / 10 toughness, no adaptation; the shared {@link BossThreat} table picks his target.
  *
  * <ol>
@@ -81,7 +74,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *       dies.</li>
  * </ol>
  */
-public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
+public class UltronOmegaEntity extends UltronRobot {
 	public enum Move { NONE, STRIKE, BLAST, LATTICE, SIPHON, SPLIT, OVERRIDE, UPLOAD, KNEEL, DISINTEGRATE, SELF_DESTRUCT }
 
 	/**
@@ -98,7 +91,6 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 	private static final EntityDataAccessor<Boolean> DATA_STRANDED = SynchedEntityData.defineId(UltronOmegaEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> DATA_LATTICE_YAW = SynchedEntityData.defineId(UltronOmegaEntity.class, EntityDataSerializers.FLOAT);
 
-	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final ServerBossEvent bossBar = new ServerBossEvent(Component.translatable("entity.projecthero.ultron_omega"), BossEvent.BossBarColor.RED,
 			BossEvent.BossBarOverlay.NOTCHED_20);
 	private final BossThreat threat = new BossThreat(this).range(80).filter(UltronCombat::canTarget).holdWhile(() -> move() != Move.NONE);
@@ -162,7 +154,7 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 
 	@Override
 	public UltronSkin skin() {
-		return UltronSkin.PRIME;
+		return UltronSkin.OMEGA;
 	}
 
 	@Override
@@ -449,13 +441,15 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 
 	private void endMove() {
 		move = Move.NONE;
+		setAction(ACTION_NONE);
 		entityData.set(DATA_LATTICE_YAW, Float.NaN);
 		int base = ContagionConfig.omega().attackCooldownTicks + random.nextInt(25);
 		cooldown = (int) (base * (stranded() ? 0.55 : 1.0));
 	}
 
+	/** v0.18.5: the move's pose for the player model (was a GeckoLib clip trigger). */
 	private void anim(String clip) {
-		triggerAnim("action", clip);
+		setAction(OmegaAnims.code(clip));
 	}
 
 	private void tickMove(ServerLevel server, LivingEntity target) {
@@ -1217,37 +1211,4 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 		}
 		setNoGravity(true);
 	}
-
-	// ---------------------------------------------------------------- GeckoLib
-
-	@Override
-	public AnimatableInstanceCache getAnimatableInstanceCache() {
-		return cache;
-	}
-
-	@Override
-	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		AnimationController<UltronOmegaEntity> action = new AnimationController<>(this, "action", OmegaAnims.TRANSITION, state -> PlayState.STOP);
-		for (String name : OmegaAnims.ONCE) {
-			action.triggerableAnim(name, RawAnimation.begin().thenPlay(OmegaAnims.PREFIX + name));
-		}
-		for (String name : OmegaAnims.HOLDS) {
-			action.triggerableAnim(name, RawAnimation.begin().thenPlayAndHold(OmegaAnims.PREFIX + name));
-		}
-		for (String name : OmegaAnims.LOOPS) {
-			action.triggerableAnim(name, RawAnimation.begin().thenLoop(OmegaAnims.PREFIX + name));
-		}
-		// main (idle/fly) first, action last: the later controller wins for the bones both key, so a triggered move always shows
-		controllers.add(new AnimationController<>(this, "main", OmegaAnims.TRANSITION, this::mainPredicate));
-		controllers.add(action);
-	}
-
-	private PlayState mainPredicate(AnimationState<UltronOmegaEntity> state) {
-		if (isDeadOrDying() || entityData.get(DATA_BUSY) || inVision()) {
-			return PlayState.STOP;
-		}
-		double speed = getDeltaMovement().horizontalDistance();
-		return state.setAndContinue(RawAnimation.begin().thenLoop(OmegaAnims.PREFIX + (speed > 0.08 ? OmegaAnims.FLY : OmegaAnims.IDLE)));
-	}
-
 }

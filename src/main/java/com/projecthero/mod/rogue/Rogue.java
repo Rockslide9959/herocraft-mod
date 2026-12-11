@@ -49,8 +49,13 @@ public final class Rogue {
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("rogue_health"), ATTACK_ID = MeleeBonus.register(PowerToggles.id("rogue_attack")),
 			SPEED_ID = PowerToggles.id("rogue_speed"), KNOCKBACK_ID = PowerToggles.id("rogue_knockback"), JUMP_ID = PowerToggles.id("rogue_jump");
 
-	/** Who hits weaker, until when (a player she drained). */
-	private static final Map<UUID, Long> WEAKENED = new ConcurrentHashMap<>();
+	/** Who hits weaker, how much, until when (a player she drained). */
+	private record Weak(float factor, long until) {
+	}
+
+	private static final Map<UUID, Weak> WEAKENED = new ConcurrentHashMap<>();
+	/** The ultimate plays her stolen moves weaker: every hit of hers is multiplied by this meanwhile (server thread only). */
+	static float hitScale = 1f;
 
 	private Rogue() {
 	}
@@ -59,6 +64,8 @@ public final class Rogue {
 		WEAKENED.clear();
 		RogueMoves.clearSessionState();
 		RogueFlight.clearSessionState();
+		RogueAbsorb.clearSessionState();
+		RogueMemories.clearSessionState();
 	}
 
 	// ---------------------------------------------------------------- reading (both sides)
@@ -92,10 +99,46 @@ public final class Rogue {
 		return s != null && s.hasPower && s.bare;
 	}
 
-	/** The stolen power she holds right now, or "". */
+	/** The stolen move on C right now (the selected borrowed move or psyche, else the newest borrowed one), or "". */
 	public static String held(Player p) {
 		RogueState s = peek(p);
-		return s != null && s.hasPower && s.heldUntil > now(p) ? s.held : "";
+		if (s == null || !s.hasPower) {
+			return "";
+		}
+		if (!s.selected.isEmpty() && has(p, s.selected)) {
+			return s.selected;
+		}
+		for (int i = s.borrowed.size() - 1; i >= 0; i--) {
+			if (s.borrowed.get(i).until() > now(p)) {
+				return s.borrowed.get(i).id();
+			}
+		}
+		return s.psyches.isEmpty() ? "" : s.psyches.get(0).id();
+	}
+
+	/** She holds {@code id}: borrowed and not run out, or a psyche. */
+	public static boolean has(Player p, String id) {
+		RogueState s = peek(p);
+		return s != null && s.hasPower && (borrowed(p, id) != null || s.psyches.stream().anyMatch(x -> x.id().equals(id)));
+	}
+
+	/** Her borrowed {@code id} while it lasts, else null. */
+	public static RogueState.Borrowed borrowed(Player p, String id) {
+		RogueState s = peek(p);
+		if (s == null) {
+			return null;
+		}
+		for (RogueState.Borrowed b : s.borrowed) {
+			if (b.id().equals(id) && b.until() > now(p)) {
+				return b;
+			}
+		}
+		return null;
+	}
+
+	public static int psycheCount(Player p) {
+		RogueState s = peek(p);
+		return s == null ? 0 : s.psyches.size();
 	}
 
 	static long now(Player p) {
@@ -160,8 +203,8 @@ public final class Rogue {
 		stopAll(p);
 		edit(p, s -> {
 			s.hasPower = false;
-			s.held = "";
-			s.heldUntil = 0L;
+			s.borrowed.clear();
+			s.offer.clear();
 			s.readyAt.clear();
 		});
 		reconcile(p);
@@ -175,13 +218,20 @@ public final class Rogue {
 		}
 	}
 
+	/** A death: every borrowed move goes (the psyches stay). */
 	static void dropStolen(ServerPlayer p) {
-		if (hasPower(p) && !peek(p).held.isEmpty()) {
-			edit(p, s -> {
-				s.held = "";
-				s.heldUntil = 0L;
-			});
+		if (hasPower(p) && !peek(p).borrowed.isEmpty()) {
+			edit(p, s -> s.borrowed.clear());
 		}
+	}
+
+	static void dropBorrowed(ServerPlayer p, String id) {
+		edit(p, s -> {
+			s.borrowed.removeIf(b -> b.id().equals(id));
+			if (s.selected.equals(id)) {
+				s.selected = "";
+			}
+		});
 	}
 
 	// ---------------------------------------------------------------- the second awakening
@@ -198,7 +248,7 @@ public final class Rogue {
 			} else if (healthShare > RogueConfig.BOSS_HEALTH_SHARE) {
 				say(p, "message.projecthero.rogue.boss_healthy", ChatFormatting.GRAY, Math.round(RogueConfig.BOSS_HEALTH_SHARE * 100));
 			} else {
-				awaken(p);
+				say(p, "message.projecthero.rogue.boss_total", ChatFormatting.GOLD);
 			}
 			return;
 		}
@@ -213,6 +263,19 @@ public final class Rogue {
 		if (have == RogueConfig.KINDS_NEEDED) {
 			p.displayClientMessage(Component.translatable("message.projecthero.rogue.need_boss", Math.round(RogueConfig.BOSS_HEALTH_SHARE * 100))
 					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+		}
+	}
+
+	/** v0.18.5: she Totally Drained a boss. After 10 kinds that is the Ms. Marvel moment. Public for the tests. */
+	public static void totalDrainedBoss(ServerPlayer p, LivingEntity boss) {
+		if (awakened(p) || !isBoss(boss)) {
+			return;
+		}
+		int have = peek(p).kinds.size();
+		if (have < RogueConfig.KINDS_NEEDED) {
+			say(p, "message.projecthero.rogue.boss_early", ChatFormatting.GRAY, have, RogueConfig.KINDS_NEEDED);
+		} else {
+			awaken(p);
 		}
 	}
 
@@ -252,25 +315,37 @@ public final class Rogue {
 			return 0f;
 		}
 		float before = target.getHealth() + target.getAbsorptionAmount();
+		amount = amount * hitScale + RogueMoves.counter(p);
 		boolean landed = AbilityHelpers.hurtBurst(p, target, source, Math.min(RogueConfig.MAX_HIT, amount * boost(p)));
 		float took = before - Math.max(0f, target.getHealth()) - target.getAbsorptionAmount();
 		return took > 0f ? took : landed ? 0.01f : 0f;
 	}
 
-	/** The strength she stole, on her own hits. */
+	/** The strongest strength she borrowed, on her own hits. */
 	static float boost(Player p) {
-		RogueSteal.Stolen s = RogueSteal.byId(held(p));
-		return s == null ? 1f : s.boost();
+		RogueState s = peek(p);
+		float best = 1f;
+		if (s != null) {
+			for (RogueState.Borrowed b : s.borrowed) {
+				RogueSteal.Stolen st = RogueSteal.byId(b.id());
+				if (st != null && b.until() > now(p)) {
+					best = Math.max(best, st.boost());
+				}
+			}
+		}
+		return best;
 	}
 
-	static void weaken(LivingEntity victim) {
-		WEAKENED.put(victim.getUUID(), victim.level().getGameTime() + RogueConfig.WEAKENED_TICKS);
+	/** {@code fill} 0, 1, 2: the 1st, 2nd or 3rd time she filled a meter on them; each robbed player hits weaker. */
+	static void weaken(LivingEntity victim, int fill) {
+		float f = RogueConfig.WEAKENED_FACTORS[Math.min(fill, RogueConfig.WEAKENED_FACTORS.length - 1)];
+		WEAKENED.put(victim.getUUID(), new Weak(f, victim.level().getGameTime() + RogueConfig.WEAKENED_TICKS));
 	}
 
 	/** What the hits of {@code dealer} are multiplied by ({@code RogueWeakenedMixin}). */
 	public static float outgoing(LivingEntity dealer) {
-		Long until = WEAKENED.isEmpty() ? null : WEAKENED.get(dealer.getUUID());
-		return until != null && until > dealer.level().getGameTime() ? RogueConfig.WEAKENED_FACTOR : 1f;
+		Weak w = WEAKENED.isEmpty() ? null : WEAKENED.get(dealer.getUUID());
+		return w != null && w.until > dealer.level().getGameTime() ? w.factor : 1f;
 	}
 
 	// ---------------------------------------------------------------- the body
@@ -305,10 +380,17 @@ public final class Rogue {
 			reconcile(p);
 			RogueMoves.bareSkin(p);
 		}
-		if (!s.held.isEmpty() && s.heldUntil <= now(p)) {
-			say(p, "message.projecthero.rogue.faded", ChatFormatting.GRAY, RogueSteal.name(s.held));
-			dropStolen(p);
+		for (RogueState.Borrowed b : s.borrowed) {
+			if (b.until() <= now(p)) {
+				say(p, "message.projecthero.rogue.faded", ChatFormatting.GRAY, RogueSteal.name(b.id()));
+				dropBorrowed(p, b.id());
+				break;
+			}
 		}
+		if (!s.offer.isEmpty() && s.offerUntil <= now(p)) {
+			edit(p, n -> n.offer.clear());
+		}
+		RogueAbsorb.tick(p);
 		RogueFlight.tick(p);
 		RogueMoves.tick(p);
 	}

@@ -22,14 +22,12 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -209,14 +207,20 @@ public final class Bifrost {
 		if (!inBounds(level, x, y, z)) {
 			return Result.OUT_OF_BOUNDS;
 		}
-		loadChunk(level, x, z, player);
-		BlockPos landing = findSafeLanding(level, x, y, z);
-		if (landing == null) {
-			return Result.NO_LANDING;
+		// v0.18.5 (user: "whenever we use Bifrost travel it seems to lag out servers"): the destination is never loaded on the
+		// main thread any more. A loaded destination is checked at once as before; an unloaded one is loaded (generated if need
+		// be) in the background by BifrostTravel's ticket while the axe is raised and the riders rise, and the landing is found
+		// the moment it is ready (no safe spot there: the trip is called off and the cooldown refunded).
+		BlockPos landing = null;
+		if (BifrostTravel.chunkReady(level, x, z)) {
+			landing = findSafeLanding(level, x, y, z);
+			if (landing == null) {
+				return Result.NO_LANDING;
+			}
 		}
 
 		// v0.17.7: the trip itself is the Bifrost Travel cinematic (raise the axe, the beam, the rise, across, the descent)
-		BifrostTravel.begin(player, landing);
+		BifrostTravel.begin(player, landing, new BlockPos(x, y, z));
 		player.setAttached(ModAttachments.BIFROST_READY_AT, now(player) + COOLDOWN_TICKS);
 		return Result.OK;
 	}
@@ -244,8 +248,8 @@ public final class Bifrost {
 		}
 		int ax = landing.getX() + Mth.floor(offset.x + 0.5);
 		int az = landing.getZ() + Mth.floor(offset.z + 0.5);
-		if (inBounds(level, ax, landing.getY(), az)) {
-			loadChunk(level, ax, az, null);
+		// v0.18.5: only a chunk that is already loaded is looked at (never loaded on the main thread); else the caster's spot
+		if (inBounds(level, ax, landing.getY(), az) && BifrostTravel.chunkReady(level, ax, az)) {
 			BlockPos own = findSafeLanding(level, ax, landing.getY() + Mth.floor(offset.y + 0.5), az);
 			if (own != null && Math.abs(own.getY() - landing.getY()) <= ALLY_MAX_STEP) {
 				dest = Vec3.atBottomCenterOf(own);
@@ -257,13 +261,6 @@ public final class Bifrost {
 	static boolean inBounds(Level level, int x, int y, int z) {
 		return y >= level.getMinBuildHeight() && y < level.getMaxBuildHeight()
 				&& level.getWorldBorder().isWithinBounds(new BlockPos(x, y, z));
-	}
-
-	/** Loads (generating if need be) the destination chunk and keeps it loaded while the riders arrive. */
-	private static void loadChunk(ServerLevel level, int x, int z, ServerPlayer holder) {
-		ChunkPos chunk = new ChunkPos(new BlockPos(x, 0, z));
-		level.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, chunk, 1, holder == null ? 0 : holder.getId());
-		level.getChunk(chunk.x, chunk.z);
 	}
 
 	// ---------------------------------------------------------------- safe landing

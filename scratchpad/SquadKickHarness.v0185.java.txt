@@ -1,0 +1,222 @@
+// TEMP-HARNESS copy (v0.18.5 squad Kick button). Install: copy to src/client/java/com/projecthero/mod/client/SquadKickHarness.java,
+// add "com.projecthero.mod.client.SquadKickHarness" to the client entrypoints, write run/squadkick.flag = <frames dir>, runClient.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.client.gui.SquadScreen;
+import com.projecthero.mod.squad.Squad;
+import com.projecthero.mod.squad.SquadManager;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped): v0.18.5 squad Kick button screenshots. Enabled by run/squadkick.flag. Self-closing. */
+public final class SquadKickHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("squadkick.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SquadKickHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "squadkick-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void stage(ServerPlayer p) {
+		p.serverLevel().setDayTime(6000L);
+		p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		SquadManager m = SquadManager.get(p.server);
+		Squad squad = m.create("Night Watch", p.getUUID());
+		for (String name : new String[] {"Kaito_R", "Mira_Vex", "OldBones77"}) {
+			UUID id = UUID.nameUUIDFromBytes(("harness:" + name).getBytes());
+			p.server.getProfileCache().add(new GameProfile(id, name));
+			m.addMember(squad, id);
+		}
+		System.out.println("[HARNESS] squad " + squad.members());
+	}
+
+	/** The first card's Kick button centre, read off the open screen (private, so by reflection). */
+	private static int[] kickCentre(Minecraft mc, int index) throws Exception {
+		Field f = SquadScreen.class.getDeclaredField("kickHitBoxes");
+		f.setAccessible(true);
+		List<?> boxes = (List<?>) f.get(mc.screen);
+		Object box = boxes.get(index);
+		int[] v = new int[4];
+		String[] names = {"x0", "y0", "x1", "y1"};
+		for (int i = 0; i < 4; i++) {
+			Method acc = box.getClass().getDeclaredMethod(names[i]);
+			acc.setAccessible(true);
+			v[i] = (Integer) acc.invoke(box);
+		}
+		return new int[] {(v[0] + v[2]) / 2, (v[1] + v[3]) / 2};
+	}
+
+	private static void cursor(Minecraft mc, double gx, double gy) {
+		double s = mc.getWindow().getGuiScale();
+		try {
+			for (String n : new String[] {"xpos", "ypos"}) {
+				Field f = net.minecraft.client.MouseHandler.class.getDeclaredField(n);
+				f.setAccessible(true);
+				f.setDouble(mc.mouseHandler, (n.equals("xpos") ? gx : gy) * s);
+			}
+		} catch (Exception e) {
+			System.out.println("[HARNESS] cursor: " + e);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SquadKickHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		try {
+			if (t == 20) {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+			}
+			if (t == 40) {
+				mc.options.guiScale().set(2);
+				mc.getToasts().clear();
+				mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+				server(mc, SquadKickHarness::stage);
+			}
+			if (t == 80) {
+				cursor(mc, 2, 2);
+				mc.setScreen(new SquadScreen());
+				cursor(mc, 2, 2);
+			}
+			if (t == 108) { cursor(mc, 2, 2); }
+			if (t == 110) {
+				shot(mc, "01_menu_kick_buttons");
+			}
+			if (t == 115) {
+				int[] c = kickCentre(mc, 0);
+				cursor(mc, c[0], c[1]);
+			}
+			if (t == 130) {
+				shot(mc, "02_kick_hover_tooltip");
+			}
+			if (t == 135) {
+				int[] c = kickCentre(mc, 0);
+				mc.screen.mouseClicked(c[0], c[1], 0);
+				cursor(mc, 2, 2);
+			}
+			if (t == 150) {
+				shot(mc, "03_confirm_dialog");
+			}
+			if (t == 155) {
+				Method yes = SquadScreen.class.getDeclaredMethod("confirmKick");
+				yes.setAccessible(true);
+				yes.invoke(mc.screen);
+			}
+			if (t == 180) {
+				shot(mc, "04_after_kick_roster");
+			}
+			if (t == 185) {
+				mc.setScreen(null);
+				mc.player.connection.sendCommand("squad kick Mira_Vex");
+			}
+			if (t == 205) {
+				shot(mc, "05_chat_after_kicks");
+			}
+			if (t == 210) {
+				server(mc, p -> {
+					Squad squad = SquadManager.get(p.server).squadOf(p.getUUID());
+					System.out.println("[HARNESS] final squad size=" + (squad == null ? -1 : squad.size()) + " members=" + (squad == null ? "" : squad.members()));
+				});
+				mc.player.connection.sendCommand("squad kick " + mc.player.getGameProfile().getName());
+			}
+			if (t == 225) {
+				shot(mc, "06_kick_self_refused");
+			}
+			if (t == 240) {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			}
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] error at " + t + ": " + e);
+			e.printStackTrace();
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SQUADKICK_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+						.createWorldDimensions(),
+				mc.screen);
+	}
+}

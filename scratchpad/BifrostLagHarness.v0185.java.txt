@@ -1,0 +1,235 @@
+// TEMP-HARNESS copy (v0.18.5 Bifrost server lag). To use: put this back as src/client/java/com/projecthero/mod/client/BifrostLagHarness.java, add "com.projecthero.mod.client.BifrostLagHarness" to the
+// client entrypoints in src/main/resources/fabric.mod.json, write run/bifrostlag.flag = "<label>", node scratchpad/low_graphics_options.js run/options.txt,
+// ./gradlew runClient; results in run/bifrostlag_<label>.txt. Remove it again afterwards.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.projecthero.mod.item.ModItems;
+import com.projecthero.mod.stormbreaker.Bifrost;
+import com.projecthero.mod.worthiness.Worthiness;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * TEMP-HARNESS (not shipped, v0.18.5 Bifrost lag): a fresh NORMAL (noise) world on the integrated server at view/simulation
+ * distance 10 (a typical multiplayer server), then: idle, a near Bifrost trip, a far Bifrost trip into ungenerated land, a
+ * vanilla teleport into ungenerated land, a second far Bifrost trip, a revisit. Logs the server tick intervals (a frozen
+ * main thread shows as one long interval), the time the travel call itself took, and loaded chunk counts per window.
+ * Enabled by run/bifrostlag.flag = "<label>"; writes run/bifrostlag_<label>.txt and quits.
+ */
+public final class BifrostLagHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static String label = "run";
+	private static int serverT = -1;
+	private static volatile long lastStart, startNs;
+	private static volatile Thread serverThread;
+	private static volatile boolean inTick;
+	private static final List<Long> intervals = new ArrayList<>();
+	private static final List<Long> busy = new ArrayList<>();
+	private static final StringBuilder report = new StringBuilder();
+	private static String window;
+	private static int windowStart;
+	private static long callMs;
+	private static int chunksAtStart;
+	private static boolean done;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("bifrostlag.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			label = Files.readString(flag).trim();
+		} catch (Exception ignored) {
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(BifrostLagHarness::clientTick);
+		Thread sampler = new Thread(() -> {
+			long dumpedFor = 0;
+			while (true) {
+				try {
+					Thread.sleep(250);
+				} catch (InterruptedException e) {
+					return;
+				}
+				long s0 = startNs;
+				Thread st = serverThread;
+				if (st != null && inTick && s0 != 0 && System.nanoTime() - s0 > 1_000_000_000L && dumpedFor != s0) {
+					dumpedFor = s0;
+					StringBuilder sb = new StringBuilder("[LAG] STALL >1s in window " + window + " at t=" + serverT + ":\n");
+					for (StackTraceElement el : st.getStackTrace()) {
+						sb.append("    at ").append(el).append('\n');
+					}
+					System.out.println(sb);
+					report.append(sb);
+				}
+			}
+		}, "bifrostlag-sampler");
+		sampler.setDaemon(true);
+		sampler.start();
+		ServerTickEvents.START_SERVER_TICK.register(s -> {
+			serverThread = Thread.currentThread();
+			inTick = true;
+			long now = System.nanoTime();
+			if (lastStart != 0 && window != null) {
+				intervals.add(now - lastStart);
+			}
+			lastStart = now;
+			startNs = now;
+		});
+		ServerTickEvents.END_SERVER_TICK.register(BifrostLagHarness::serverTick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[LAG] WATCHDOG: halting");
+			Runtime.getRuntime().halt(3);
+		}, "bifrostlag-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void clientTick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		waitTicks++;
+		if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+			createdWorld = true;
+			LevelSettings settings = new LevelSettings("LAG_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+					Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(918273L, true, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+							.getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),
+					mc.screen);
+		}
+		if (done && mc.level != null) {
+			mc.stop();
+		}
+	}
+
+	private static ServerPlayer player(MinecraftServer s) {
+		return s.getPlayerList().getPlayers().isEmpty() ? null : s.getPlayerList().getPlayers().get(0);
+	}
+
+	private static void serverTick(MinecraftServer s) {
+		inTick = false;
+		if (window != null) {
+			busy.add(System.nanoTime() - startNs);
+		}
+		ServerPlayer p = player(s);
+		if (p == null || done) {
+			return;
+		}
+		serverT++;
+		ServerLevel level = p.serverLevel();
+		if (serverT == 0) {
+			s.getPlayerList().setViewDistance(10);
+			s.getPlayerList().setSimulationDistance(10);
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.STORMBREAKER));
+			Worthiness.setScore(p, Worthiness.TEST_WORTHY_SCORE);
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		}
+		switch (serverT) {
+			case 400 -> open(level, "idle", 0);
+			case 600 -> close(level);
+			case 601 -> bifrost(level, p, "bifrost_near_80_blocks", (int) p.getX() + 80, 200, (int) p.getZ());
+			case 900 -> close(level);
+			case 901 -> bifrost(level, p, "bifrost_far_ungenerated_A", 30000, 200, 0);
+			case 1500 -> close(level);
+			case 1501 -> {
+				open(level, "vanilla_tp_far_ungenerated", 0);
+				long t = System.nanoTime();
+				p.teleportTo(level, -30000.5, 120, 0.5, java.util.Set.of(), p.getYRot(), p.getXRot());
+				callMs = (System.nanoTime() - t) / 1_000_000L;
+			}
+			case 2100 -> close(level);
+			case 2101 -> bifrost(level, p, "bifrost_far_ungenerated_B", 0, 200, 30000);
+			case 2700 -> close(level);
+			case 2701 -> bifrost(level, p, "bifrost_revisit_A_generated", 30000, 200, 0);
+			case 3300 -> {
+				close(level);
+				try {
+					Files.writeString(Path.of("bifrostlag_" + label + ".txt"), report.toString());
+				} catch (Exception e) {
+					System.out.println("[LAG] write failed " + e);
+				}
+				System.out.println("[LAG] REPORT\n" + report);
+				done = true;
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static void bifrost(ServerLevel level, ServerPlayer p, String name, int x, int y, int z) {
+		Bifrost.resetCooldownForTests(p);
+		open(level, name, 0);
+		long t = System.nanoTime();
+		Bifrost.Result r = Bifrost.travelTo(p, x, y, z);
+		callMs = (System.nanoTime() - t) / 1_000_000L;
+		report.append("  (").append(name).append(" result ").append(r).append(")\n");
+	}
+
+	private static void open(ServerLevel level, String name, int unused) {
+		window = name;
+		windowStart = serverT;
+		intervals.clear();
+		busy.clear();
+		callMs = 0;
+		chunksAtStart = level.getChunkSource().getLoadedChunksCount();
+	}
+
+	private static void close(ServerLevel level) {
+		long max = 0, stall = 0, sum = 0, over100 = 0, maxFirst = 0;
+		for (int i = 0; i < intervals.size(); i++) {
+			long ms = intervals.get(i) / 1_000_000L;
+			max = Math.max(max, ms);
+			stall += Math.max(0, ms - 50);
+			if (ms > 100) {
+				over100++;
+			}
+			if (i < 3) {
+				maxFirst = Math.max(maxFirst, ms);
+			}
+		}
+		long busyMax = 0;
+		for (long b : busy) {
+			sum += b;
+			busyMax = Math.max(busyMax, b / 1_000_000L);
+		}
+		double avgBusy = busy.isEmpty() ? 0 : sum / 1e6 / busy.size();
+		String line = String.format(java.util.Locale.ROOT,
+				"%-30s ticks=%d callMs=%d firstIntervalsMax=%dms maxInterval=%dms intervals>100ms=%d totalStall=%dms avgTickWork=%.1fms maxTickWork=%dms chunks %d->%d",
+				window, intervals.size(), callMs, maxFirst, max, over100, stall, avgBusy, busyMax, chunksAtStart,
+				level.getChunkSource().getLoadedChunksCount());
+		report.append(line).append('\n');
+		System.out.println("[LAG] " + line);
+		window = null;
+	}
+}

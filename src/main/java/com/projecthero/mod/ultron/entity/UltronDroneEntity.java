@@ -29,8 +29,11 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.15.12: an <b>Ultron Drone</b> -- the swarm. A flying Ultron body (v0.16.1: 40 health) that hovers 4-8 blocks up,
- * circling its prey, and snaps red repulsor bolts at it (hit-scan, a short arm-raise first, v0.16.1: 5 damage).
+ * v0.15.12: an <b>Ultron Drone</b> -- the swarm. A small flying Ultron body that hovers 4-8 blocks up, circling its prey.
+ * v0.18.5: 15 health (was 40); it strafes on a {@link UltronConfig.Drone#keepDistance 12-block} ring at
+ * {@link UltronConfig.Drone#chaseSpeed 0.2} blocks a tick (was 7 blocks at 0.4) and backs off if you close in, picks targets
+ * within 24 blocks and gives up at 36 (was 40 / 48). Its shot is a dodgeable red {@link UltronLaserBoltEntity laser bolt}
+ * aimed like a skeleton's arrow (a 1-second palm raise, it only looses with a clear line of sight, 5 damage).
  * v0.16.1: during the Sentry's Reconstruct a drone flies into his chest instead ({@link #flyInto}). Flight is a hand-rolled steer
  * (the same approach as the Sentinel Drones), not a path-finder.
  *
@@ -64,8 +67,8 @@ public class UltronDroneEntity extends UltronRobot {
 				.add(Attributes.ARMOR, cfg.armor)
 				.add(Attributes.ATTACK_DAMAGE, 3.0)
 				.add(Attributes.MOVEMENT_SPEED, 0.3)
-				.add(Attributes.FLYING_SPEED, 0.5)
-				.add(Attributes.FOLLOW_RANGE, 48.0);
+				.add(Attributes.FLYING_SPEED, cfg.chaseSpeed)
+				.add(Attributes.FOLLOW_RANGE, cfg.followRange * 1.5);
 	}
 
 	@Override
@@ -144,13 +147,15 @@ public class UltronDroneEntity extends UltronRobot {
 			}
 			flyInto = null;
 		}
+		UltronConfig.Drone cfg = UltronConfig.drone();
+		double giveUp = cfg.followRange * 1.5;
 		LivingEntity target = getTarget();
-		if (target != null && (!UltronCombat.canTarget(target) || distanceToSqr(target) > 48 * 48)) {
+		if (target != null && (!UltronCombat.canTarget(target) || distanceToSqr(target) > giveUp * giveUp)) {
 			setTarget(null);
 			target = null;
 		}
 		if (target == null && tickCount % 20 == 0) {
-			Player p = UltronCombat.nearestPlayer(server, position(), 40);
+			Player p = UltronCombat.nearestPlayer(server, position(), cfg.followRange);
 			if (p != null) {
 				setTarget(p);
 				target = p;
@@ -164,8 +169,10 @@ public class UltronDroneEntity extends UltronRobot {
 		if (target != null) {
 			Vec3 aimAt = target.position();
 			Vec3 away = position().subtract(aimAt);
-			double ang = Math.atan2(away.z, away.x) + orbitDir * 0.3;
-			double radius = 7.0;
+			// v0.18.5: strafe round a wide ring instead of hunting -- and back straight off when the target closes in
+			double flat = Math.sqrt(away.x * away.x + away.z * away.z);
+			double ang = Math.atan2(away.z, away.x) + (flat < cfg.keepDistance * 0.6 ? 0.0 : orbitDir * 0.25);
+			double radius = cfg.keepDistance;
 			double up = 4.0 + 2.0 * (0.5 + 0.5 * Math.sin((tickCount + bobPhase) * 0.05)) + Math.sin((tickCount + bobPhase) * 0.13) * 0.5;
 			want = aimAt.add(Math.cos(ang) * radius, up, Math.sin(ang) * radius);
 			faceTowards(target);
@@ -177,7 +184,7 @@ public class UltronDroneEntity extends UltronRobot {
 			int ground = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(home.x), (int) Math.floor(home.z));
 			want = new Vec3(home.x + Math.cos(a) * 5, Math.max(home.y, ground + 5), home.z + Math.sin(a) * 5);
 		}
-		steer(want, 0.4);
+		steer(want, target != null ? cfg.chaseSpeed : 0.25);
 		thrusterFx(server);
 	}
 
@@ -223,19 +230,24 @@ public class UltronDroneEntity extends UltronRobot {
 		}
 	}
 
-	/** Raise the palm for a moment, then a hit-scan red bolt. */
+	/**
+	 * v0.18.5: a skeleton's draw-and-loose. The palm comes up for {@link UltronConfig.Drone#boltChargeTicks} (20, a bow
+	 * draw); it looses only while it can see the target (a skeleton holds its draw when it can't, up to 3 s, then lowers),
+	 * and the bolt is aimed like an arrow ({@link UltronLaserBoltEntity#shootLikeSkeleton}) so it can miss.
+	 */
 	private void tickBolt(ServerLevel server, LivingEntity target) {
 		UltronConfig.Drone cfg = UltronConfig.drone();
 		if (aim > 0) {
 			aim++;
-			if (aim >= 10) {
+			if (aim >= cfg.boltChargeTicks && hasLineOfSight(target)) {
 				aim = 0;
 				setAction(ACTION_NONE);
-				Vec3 from = palm();
-				Vec3 at = target.position().add(0, target.getBbHeight() * 0.55, 0);
-				Vec3 dir = at.subtract(from).normalize().add(random.nextGaussian() * 0.02, random.nextGaussian() * 0.02, random.nextGaussian() * 0.02);
-				UltronCombat.hitscan(server, this, from, dir, cfg.boltRange, cfg.boltDamage, UltronFx.BOLT, 5, 0.25f);
+				UltronLaserBoltEntity.shootLikeSkeleton(server, this, palm(), target, cfg.boltDamage, cfg.boltSpeed, false);
 				server.playSound(null, getX(), getY(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 0.6f, 2.0f);
+			} else if (aim > cfg.boltChargeTicks + 60) {
+				aim = 0;
+				setAction(ACTION_NONE);
+				boltCooldown = 10;
 			}
 			return;
 		}

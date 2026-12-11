@@ -204,8 +204,24 @@ thin band of light; 46 motes; a glowing pool on the ground; a rainbow shockwave 
 the moment of transport. LIFT lives 80 ticks (pulls up into the sky after the transport), DESCEND 60. Rider HUD
 (`BifrostTravelClient.hud`, `RIDE` clock, owner-synced): rainbow shimmer at the screen edges while in the beam + the flashes.
 
-**Edge cases.** Cross-dimension: still refused (same dimension only, as before). Unloaded destination: loaded (generated if
-need be) before validation, then held by a `projecthero_bifrost` ticket (renewed every second) on every rider's landing chunk.
+**Server lag fix (v0.18.5; user: "whenever we use Bifrost travel it seems to lag out servers").** Measured on an integrated
+server (harness `scratchpad/BifrostLagHarness.v0185.java.txt`): two bugs of ours. (1) `hold` set each rider's velocity to
+`next - at`; on the last tick of the rise `next` is the top of the column at the destination, so a far trip gave the player a
+velocity of thousands of blocks and its own movement tick swept block collisions over the whole distance -- 17-46 s server
+freezes. Velocity is now never aimed across the jump (`t + 1 == TRANSPORT` and any step over `MAX_STEP` 2 -> no push).
+(2) `Bifrost.loadChunk` loaded (generated) the destination with `level.getChunk` on the main thread: a 0.5-3.8 s freeze per
+trip. Now `travelTo` only looks at an already-loaded destination (`BifrostTravel.chunkReady` = `getChunkNow`); otherwise
+`begin(caster, null, target)` starts the cinematic at once and the `projecthero_bifrost` ticket (radius 1 on the target, then
+every rider's landing chunk) has it loaded off-thread while the axe rises; `resolve` finds the landing the tick the 3x3 is
+ready. No safe spot there: before the strike the trip is called off (NO_LANDING, cooldown refunded), after it the beam lowers
+everyone back at the top (`abort`). Not ready at the top of the rise: the riders wait there, the clock held (`run.start`
+moved on, `CAST`/`RIDE` re-synced), giving up (abort + refund) after `MAX_WAIT` 600 ticks AND 30 s real time. Tickets are
+removed the moment the trip ends (`releaseChunks`). `landingFor` never loads a rider's chunk (caster's spot if not loaded).
+Arriving in new terrain still costs what a vanilla `/tp` there costs (the server generating the view distance around the
+player) -- that part is the server's. Test: `BifrostChunkLoadGameTests`.
+
+**Edge cases.** Cross-dimension: still refused (same dimension only, as before). Unloaded destination: see the lag fix above
+(before v0.18.5 it was loaded on the main thread); held by a `projecthero_bifrost` ticket (renewed every second) on every rider's landing chunk.
 A ceiling: each rider rises only as far as their box stays clear (`clearance`, 1/8-block steps) -- never into blocks; the
 same at the destination's top. Destination inside blocks: `findSafeLanding` climbs out (as before); if the landing is no longer
 safe at the transport another is searched in that column, and if there is none the beam lowers everyone back where they started

@@ -30,6 +30,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class SquadManager extends SavedData {
 	private static final String FILE_ID = ProjectHeroMod.MOD_ID + "_squads";
 	private static final String TAG_SQUADS = "Squads";
+	/** v0.18.5: kicked-while-offline players -> the squad name, told on their next login. */
+	private static final String TAG_KICK_NOTICES = "KickNotices";
 
 	/** How long an invitation stands before it lapses. */
 	public static final long INVITE_TICKS = 60L * 20L;
@@ -47,6 +49,11 @@ public final class SquadManager extends SavedData {
 	private final Map<UUID, Squad> squads = new LinkedHashMap<>();
 	/** invitee -> (squad id -> game time the offer lapses). Transient by design. */
 	private final Map<UUID, Map<UUID, Long>> invites = new HashMap<>();
+	/**
+	 * v0.18.5: players kicked while offline -> the name of the squad they were kicked from. Saved (unlike invites), so
+	 * "you were kicked" still reaches them after a restart; dropped the moment they log in and are told.
+	 */
+	private final Map<UUID, String> kickNotices = new LinkedHashMap<>();
 
 	public static SquadManager get(MinecraftServer server) {
 		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE_ID);
@@ -64,6 +71,14 @@ public final class SquadManager extends SavedData {
 					.resultOrPartial(error -> ProjectHeroMod.LOGGER.warn("Dropping unreadable squad: {}", error))
 					.ifPresent(squad -> manager.squads.put(squad.id(), squad));
 		}
+		CompoundTag notices = tag.getCompound(TAG_KICK_NOTICES);
+		for (String key : notices.getAllKeys()) {
+			try {
+				manager.kickNotices.put(UUID.fromString(key), notices.getString(key));
+			} catch (IllegalArgumentException ignored) {
+				// a hand-edited save: skip the line rather than lose the roster
+			}
+		}
 		return manager;
 	}
 
@@ -76,6 +91,11 @@ public final class SquadManager extends SavedData {
 					.ifPresent(list::add);
 		}
 		tag.put(TAG_SQUADS, list);
+		if (!kickNotices.isEmpty()) {
+			CompoundTag notices = new CompoundTag();
+			kickNotices.forEach((id, name) -> notices.putString(id.toString(), name));
+			tag.put(TAG_KICK_NOTICES, notices);
+		}
 		return tag;
 	}
 
@@ -117,6 +137,7 @@ public final class SquadManager extends SavedData {
 
 	public void addMember(Squad squad, UUID player) {
 		squad.add(player);
+		kickNotices.remove(player); // v0.18.5: rejoined before logging back in -- the old news is stale
 		clearInvites(player);
 		setDirty();
 	}
@@ -133,6 +154,26 @@ public final class SquadManager extends SavedData {
 			squad.setLeader(squad.members().iterator().next());
 		}
 		setDirty();
+	}
+
+	/** v0.18.5: remember to tell {@code player} on their next login that they were kicked from {@code squadName}. */
+	public void noteKick(UUID player, String squadName) {
+		kickNotices.put(player, squadName);
+		setDirty();
+	}
+
+	/** v0.18.5: the squad {@code player} was kicked from while offline (forgotten as it is read), or null. */
+	public String takeKickNotice(UUID player) {
+		String name = kickNotices.remove(player);
+		if (name != null) {
+			setDirty();
+		}
+		return name;
+	}
+
+	/** v0.18.5: a kick notice still waiting for {@code player}'s next login, or null (tests). */
+	public String pendingKickNotice(UUID player) {
+		return kickNotices.get(player);
 	}
 
 	public void disband(Squad squad) {
