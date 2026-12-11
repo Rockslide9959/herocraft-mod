@@ -248,7 +248,7 @@ public class CyborgGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(base - 10.0) < 0.01, "+9 melee on the bare fist (1): 10, got " + base);
 		CyborgAbilities.saw(p);
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - 20.0) < 0.01, "the Arm Saw adds 10 more");
-		helper.assertTrue(CyborgConfig.CORE_REGEN == 2f, "2 Power Core a second");
+		helper.assertTrue(CyborgConfig.CORE_REGEN == 4f, "4 Power Core a second");
 		helper.succeed();
 	}
 
