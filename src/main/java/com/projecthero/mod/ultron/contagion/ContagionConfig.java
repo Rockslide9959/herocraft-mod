@@ -14,9 +14,10 @@ public final class ContagionConfig {
 					"finale.maxDistance", "finale.waitTicks", "finale.arriveRadius", "finale.height", "finale.radius", "finale.chargeTicks",
 					"finale.engineChargeRemoval", "finale.engineHealth", "finale.fallTicks", "finale.fallDamage", "finale.craterRevertTicks", "omega",
 					"rewards", "resurgence.chance", "resurgence.intervalDays", "resurgence.unitHealthPerVersion", "resurgence.extraNexusPerVersion",
-					"resurgence.omegaHealthPerVersion", "resurgence.omegaDamagePerVersion", "resurgence.maxVersion", "mindBeam")
+					"resurgence.omegaHealthPerVersion", "resurgence.omegaDamagePerVersion", "resurgence.maxVersion", "mindBeam", "minions")
 			.introduce(1, "v0.16.1 Ultron Contagion")
 			.reset(2, "v0.16.7 perf: revert 300 -> 48 blocks a tick (300 forced chunk rebuilds a tick stuttered)", "nexus.revertPerTick")
+			.introduce(3, "v0.18.4 Nexus Grunts + Enforcer (the minions section fills in from the defaults)")
 			.build();
 
 	private static ContagionConfig instance = new ContagionConfig();
@@ -42,6 +43,7 @@ public final class ContagionConfig {
 	public Rewards rewards = new Rewards();
 	public Resurgence resurgence = new Resurgence();
 	public MindBeam mindBeam = new MindBeam();
+	public Minions minions = new Minions();
 
 	public static final class Saturation {
 		/** Percent per active (loaded) Nexus per {@link #riseIntervalTicks}. */
@@ -235,6 +237,44 @@ public final class ContagionConfig {
 		public double range = 32.0;
 	}
 
+	/**
+	 * v0.18.4: the robots a grown Nexus builds for itself -- weak Grunts and the occasional Enforcer -- so a survival world
+	 * can get its first Nanite Sample before any Nexus falls. Spawns only while a survival player is within
+	 * {@link #playerRange}, on loaded, entity-ticking ground {@link #spawnMin}..{@link #spawnMax} blocks from the spire.
+	 * Damage numbers are before Ultron's x1.3 (UltronConfig damage.globalMultiplier).
+	 */
+	public static final class Minions {
+		public double playerRange = 48.0;
+		public double spawnMin = 4.0;
+		public double spawnMax = 12.0;
+		/** Grunts: weak melee robots. */
+		public int gruntMaxAlive = 6;
+		public int gruntIntervalTicks = 600;
+		public double gruntHealth = 20.0;
+		public double gruntArmor = 2.0;
+		public double gruntDamage = 2.5;
+		public double gruntSpeed = 0.25;
+		public int gruntScrapMin = 1;
+		public int gruntScrapMax = 2;
+		public double gruntSampleChance = 0.05;
+		/** The Enforcer: the brute that always drops a Nanite Sample. Its timer only runs while a player is near. */
+		public int enforcerMaxAlive = 1;
+		public int enforcerIntervalTicks = 9600;
+		public double enforcerHealth = 120.0;
+		public double enforcerArmor = 8.0;
+		public double enforcerPunchDamage = 8.0;
+		public double enforcerSpeed = 0.24;
+		public double enforcerScale = 1.2;
+		public float enforcerSlamDamage = 10.0f;
+		public double enforcerSlamRadius = 4.5;
+		public double enforcerSlamKnockUp = 0.85;
+		public int enforcerSlamWindupTicks = 24;
+		public int enforcerSlamCooldownTicks = 120;
+		public int enforcerSamples = 1;
+		public int enforcerScrapMin = 2;
+		public int enforcerScrapMax = 4;
+	}
+
 	public static ContagionConfig get() {
 		return instance;
 	}
@@ -285,6 +325,10 @@ public final class ContagionConfig {
 
 	public static MindBeam mindBeam() {
 		return instance.mindBeam;
+	}
+
+	public static Minions minions() {
+		return instance.minions;
 	}
 
 	/** Contagion unit health multiplier for Ultron {@code version} (v1 = 1.0). */

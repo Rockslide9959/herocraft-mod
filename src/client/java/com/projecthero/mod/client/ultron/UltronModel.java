@@ -93,6 +93,17 @@ public class UltronModel extends PlayerModel<UltronRobot> {
 			poseLancer(action, age);
 		} else if (e instanceof UltronHijackerEntity) {
 			poseHijacker(action, age, limbSwingAmount);
+		} else if (e instanceof com.projecthero.mod.ultron.contagion.entity.UltronGruntEntity) {
+			if (action == UltronRobot.ACTION_AIM && attackTime <= 0f) {
+				// v0.18.4: fists up, a boxer's guard, swaying
+				float s = Mth.sin(age * 0.35f) * 0.08f;
+				rightArm.xRot = -1.1f + s;
+				leftArm.xRot = -1.25f - s;
+				rightArm.yRot = -0.35f;
+				leftArm.yRot = 0.35f;
+			}
+		} else if (e instanceof com.projecthero.mod.ultron.contagion.entity.UltronEnforcerEntity) {
+			poseEnforcer(action, age);
 		}
 		// v0.16.1: the Sentry's right forearm is away as a Fist Rocket
 		boolean armGone = e instanceof UltronSentryEntity s && s.armOut();
@@ -130,6 +141,34 @@ public class UltronModel extends PlayerModel<UltronRobot> {
 				rightArm.yRot = -0.1f;
 				rightArm.zRot = 0.05f;
 			}
+		}
+	}
+
+	/** v0.18.4: the Enforcer -- both fists high over its head for the slam (shaking harder as it charges), then driven into the ground. */
+	private void poseEnforcer(byte action, float age) {
+		if (action == com.projecthero.mod.ultron.contagion.entity.UltronEnforcerEntity.ACTION_WINDUP) {
+			float shake = Mth.sin(age * 2.1f) * 0.05f;
+			rightArm.xRot = -2.9f + shake;
+			leftArm.xRot = -2.9f - shake;
+			rightArm.yRot = 0f;
+			leftArm.yRot = 0f;
+			rightArm.zRot = -0.12f;
+			leftArm.zRot = 0.12f;
+			body.xRot = -0.08f;
+			head.xRot = -0.2f;
+			rightLeg.xRot = 0.12f;
+			leftLeg.xRot = -0.12f;
+		} else if (action == com.projecthero.mod.ultron.contagion.entity.UltronEnforcerEntity.ACTION_SLAM) {
+			rightArm.xRot = -0.55f;
+			leftArm.xRot = -0.55f;
+			rightArm.yRot = 0.25f;
+			leftArm.yRot = -0.25f;
+			rightArm.zRot = 0.1f;
+			leftArm.zRot = -0.1f;
+			body.xRot = 0.2f;
+			head.xRot = 0.35f;
+			rightLeg.xRot = -0.35f;
+			leftLeg.xRot = 0.3f;
 		}
 	}
 

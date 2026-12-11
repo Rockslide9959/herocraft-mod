@@ -59,6 +59,8 @@ public final class ContagionItems {
 	public static Item OMEGA_SPAWN_EGG;
 	public static Item NEXUS_SPAWN_EGG;
 	public static Item HIJACKED_MARK_SPAWN_EGG;
+	public static Item GRUNT_SPAWN_EGG;
+	public static Item ENFORCER_SPAWN_EGG;
 
 	private ContagionItems() {
 	}
@@ -101,12 +103,16 @@ public final class ContagionItems {
 		NEXUS_SPAWN_EGG = register("ultron_nexus_spawn_egg", new SpawnEggItem(ContagionEntityTypes.ULTRON_NEXUS, 0x15161A, 0xC00808, new Item.Properties()));
 		HIJACKED_MARK_SPAWN_EGG = register("hijacked_mark_spawn_egg", new SpawnEggItem(ContagionEntityTypes.HIJACKED_MARK, 0xA01818, 0xE8C040,
 				new Item.Properties()));
+		// v0.18.4: the Nexus's own guards
+		GRUNT_SPAWN_EGG = register("ultron_grunt_spawn_egg", new SpawnEggItem(ContagionEntityTypes.ULTRON_GRUNT, 0x767A82, 0xEB2018, new Item.Properties()));
+		ENFORCER_SPAWN_EGG = register("ultron_enforcer_spawn_egg", new SpawnEggItem(ContagionEntityTypes.ULTRON_ENFORCER, 0xB0B6C2, 0xE01010,
+				new Item.Properties()));
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		for (Item i : new Item[] { ULTRON_SCRAP, NANITE_SAMPLE, VIBRANIUM_INGOT, PURGE_CHARGE, OVERRIDE_SPIKE, FIREWALL_CHIP, FIREWALL_BEACON,
 				VIBRANIUM_PLATING_2, VIBRANIUM_SHIELD, OMEGA_CORE, CORRUPTED_CIRCUITRY, CORRUPTED_STONE, CORRUPTED_LOG, CORRUPTED_LEAVES,
-				CITADEL_PLATING, CITADEL_ROCK, RISING_ROCK, CITADEL_LIGHT, CITADEL_CABLE, NEXUS_SPAWN_EGG, HIJACKED_MARK_SPAWN_EGG, OMEGA_SPAWN_EGG }) {
+				CITADEL_PLATING, CITADEL_ROCK, RISING_ROCK, CITADEL_LIGHT, CITADEL_CABLE, NEXUS_SPAWN_EGG, GRUNT_SPAWN_EGG, ENFORCER_SPAWN_EGG, HIJACKED_MARK_SPAWN_EGG, OMEGA_SPAWN_EGG }) {
 			output.accept(i);
 		}
 	}

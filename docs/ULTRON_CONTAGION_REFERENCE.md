@@ -5,8 +5,8 @@ spreads through the world**, and it ends in a sky-citadel fight against **Ultron
 Peaceful.
 
 Code: `com.projecthero.mod.ultron.contagion` (server) and `com.projecthero.mod.client.ultron.contagion` (client).
-Tuning: `config/projecthero_contagion.json` (`ContagionConfig`, VersionedConfig v1). Gametests:
-`UltronContagionV0161GameTests`. World state: `data/projecthero_contagion.dat` (`ContagionState`) and
+Tuning: `config/projecthero_contagion.json` (`ContagionConfig`, VersionedConfig v3). Gametests:
+`UltronContagionV0161GameTests`, `NexusMinionsV0184GameTests`. World state: `data/projecthero_contagion.dat` (`ContagionState`) and
 `data/projecthero_ultron_world.dat` (`UltronWorldState.firstDefeatTime`).
 
 ## 1. How it starts (`Contagion`)
@@ -38,6 +38,29 @@ Announcement: every Tony Stark gets JARVIS `contagion_start` (red, glitched text
 | Health | 800 (x version scale), 8 armour, shield blocks all damage until Overridden |
 | Growth | 2 min out of the ground (the renderer sinks it), red beam up to y 260 while growing |
 | Spawns | every 25 min (15 at 25%+), 64-160 blocks from a random online player, max 4 (+1 per version), loaded + entity-ticking ground only, never in a fuelled Firewall Beacon's radius (the dome flickers), never within spawn protection + 32, never within 48 of another Nexus |
+
+### 3a. The Nexus's guards: Grunts and the Enforcer (v0.18.4)
+Fixes the Nanite Sample deadlock (the Override Spike needs a sample; before v0.18.4 samples only dropped from a broken
+Nexus, which needs an Override Spike). A **grown** Nexus builds its own robots (`UltronNexusEntity.tickMinions`) while a
+survival player (`UltronCombat.isFighter`) is within **48** blocks. Both timers count only ticks with someone near (saved
+on the spire as `GruntTimer` / `EnforcerTimer`). Spots: `ContagionUnits.ringSpot` 4-12 blocks out, then the spot must be
+`isPositionEntityTicking`, open (feet and head) and not in water; 4 tries, else it looks again a second later. Never on
+Peaceful, **paused while the Nexus is being Overridden** (`SHIELD_CAPTURING`: no spawns, timers frozen; the capture's own waves run; robots already out stay; it resumes if the shield goes back to red), nothing is force-loaded (the spire itself only ticks in an entity-ticking chunk). Spawned with
+`ContagionUnits.spawn` (the `projecthero_contagion` tag, persistent, version health scaling) and bound to the spire
+(`NexusMinionEntity.nexusId`, NBT `UltronNexus`), so each Nexus counts only its own (within 96 blocks). Spawn: a red
+tether beam from the spire's eye. Numbers: `minions` section (balance).
+
+| Unit | Stats | Behaviour | Drops |
+|---|---|---|---|
+| **Ultron Grunt** (`ultron_grunt`, skin `grunt.png`) | 20 hp, 2 armour, 2.5 melee (x1.3 = 3.25), speed 0.25 | Every **30 s**, up to **6** alive per Nexus. Walks up and punches; fists-up guard pose near its target. No flying, no shooting. **Collapses** (dies, normal drops) within 2 s of its Nexus's record going away (it fell, or `stop`). | Ultron Scrap 1-2, **5%** a Nanite Sample (`UltronGruntEntity.rollDrops`) |
+| **Ultron Enforcer** (`ultron_enforcer`, skin `enforcer.png`) | 120 hp, 8 armour / 2 toughness, 8 punch (x1.3 = 10.4), speed 0.24, SCALE 1.2, knockback resist 0.7 | Every **8 min** (9600 ticks of someone near), **1** alive per Nexus; Ultron says `say.enforcer`. **Ground slam** when its target is inside the ring (cooldown 6-8 s): 24-tick telegraph (both fists overhead, shaking; a red ring of radius 4.5 on the ground with a second ring closing in; pling beeps rising in pitch), then the fists come down: 10 damage (x1.3 = 13) + 0.85 knock-up + 0.6 outward push to everything within 4.5 blocks and 1.5 up/down; the slammed pose holds 10 ticks. No punches mid-slam; an EMP stun cancels it. **Keeps fighting** after its Nexus falls. | **Always 1 Nanite Sample** + Ultron Scrap 2-4 (`UltronEnforcerEntity.rollDrops`) |
+
+Both are `UltronRobot`s: drawn by `UltronRobotRenderer` (player model, `_eyes` emissive layer, poses in `UltronModel`),
+Ultron damage rules (x1.3 dealt, lightning x1.5 taken, no fall damage), a Purge Charge stuns them 3 s like any robot, and
+`/projecthero contagion stop`, the orphan guard and the finale's ending remove them by tag. Skins are painted by
+`scratchpad/gen_nexus_minion_skins.js` (Grunt: dull worn gunmetal, one red visor slit; Enforcer: bright silver plating,
+pointed red eyes, a red chest core, pauldrons and knee guards on the outer layer). Spawn eggs: `ultron_grunt_spawn_egg`,
+`ultron_enforcer_spawn_egg`. Grunts near a Nexus count toward the capture waves' 14-unit cap (`countNear`).
 
 **Corruption** (`NaniteCorruption`): radius grows 1 block every 10 s (`radiusGrowTicks`) to 32. Each tick a Nexus
 examines 6 columns (nearest first, a precomputed spiral) and changes at most `blocksPerTick / nexusCount` blocks (24
@@ -84,14 +107,15 @@ two or more, x1.4 more with a Mind Stone in anyone's off hand (`UltronNexusEntit
 is within 48 (2 drones, a Sentinel Drone, a Lancer and a Hijacker -- see section 11 -- up to 14 alive), a Heavy at 50%, an
 **Ultron Prime echo** (600 health, no pylons to jump to) at 80%. Done: the shield flips blue (`SHIELD_BLUE`), then break it.
 Its fall (`Contagion.onNexusDestroyed`): Assimilated mobs inside die (scrap), golems revert, machines come back, the blue
-wave, -5% Saturation, +1 Trace (JARVIS `contagion_trace` / `_trace_3`), drops 3-6 Ultron Scrap + 1 Nanite Sample.
+wave, -5% Saturation, +1 Trace (JARVIS `contagion_trace` / `_trace_3`), drops 3-6 Ultron Scrap + 1 Nanite Sample. Its Grunts
+collapse (section 3a); an Enforcer keeps fighting.
 The Mind Stone's existing off-hand outline already reveals cloaked Hijackers (outlines draw through invisibility).
 
 ## 6. Items and blocks
 | Item | Recipe | Use |
 |---|---|---|
 | Ultron Scrap | drop | material |
-| Nanite Sample | Nexus drop | material |
+| Nanite Sample | Nexus Enforcer (always), Nexus Grunt (5%), fallen Nexus | material |
 | Purge Charge (x4) | `SCS / RER / SCS` scrap, copper ingot, redstone, sculk sensor | thrown EMP, 6 blocks: reverts recorded blocks, stuns robots 3 s, frees machines, strips Assimilated, reverts golems, powers down Hijacked Marks |
 | Firewall Beacon | `NAN / IVI / III` nanite, arc reactor, vibranium plating, iron blocks | redstone block = 1 day (Sneak = whole stack, cap 64 days); 48-block radius immune to corruption, Nexus spawns and hijacks; -1% Saturation / 2 min; blocks Resurgence; blue hex dome flicker when probed (`FirewallBeaconRenderer`) |
 | Override Spike | `SLS / SNS / _R_` scrap, lightning rod, nanite, reactor core (or redstone block) | starts a capture (consumed only if it starts) |

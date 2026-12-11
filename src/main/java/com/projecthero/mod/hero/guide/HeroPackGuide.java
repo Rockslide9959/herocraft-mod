@@ -2073,7 +2073,7 @@ public final class HeroPackGuide {
 		// v0.16.1: the Ultron Contagion
 		out.add(chapter("projecthero.guide.ultron_contagion", lines -> {
 			para(lines, "projecthero.guide.ultron_contagion.body");
-			for (String section : new String[]{"start", "saturation", "nexus", "corruption", "hijack", "capture", "items", "finale", "omega",
+			for (String section : new String[]{"start", "saturation", "nexus", "guards", "corruption", "hijack", "capture", "items", "finale", "omega",
 					"vision", "rewards", "resurgence", "commands"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.ultron_contagion." + section);
