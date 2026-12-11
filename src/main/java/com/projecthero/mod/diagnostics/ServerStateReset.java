@@ -225,6 +225,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ghostrider.GhostRiderMod.clearSessionState();
 		// v0.17.2: Stands -- the running time stop, move sessions, thrown things, bleeding
 		com.projecthero.mod.stand.StandMod.clearSessionState();
+		com.projecthero.mod.ultron.contagion.tracker.NexusTracker.clear(); // v0.18.4 Nexus Tracker holders (UUIDs only)
 		com.projecthero.mod.rewind.WorldRewind.clear(); // v0.18.2: the shared world rewind (Viperion's Second Chance, Mandom's history)
 		// v0.17.7: per-dimension time scales (Time Slow / Flash Time) and the running slows -- dimension keys and UUIDs only
 		com.projecthero.mod.time.LevelTimeScale.clearAll();

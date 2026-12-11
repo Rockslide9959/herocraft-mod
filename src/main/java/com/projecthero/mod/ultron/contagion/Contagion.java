@@ -84,6 +84,7 @@ public final class Contagion {
 		com.projecthero.mod.ultron.contagion.item.FirewallChip.initialize();
 		com.projecthero.mod.ultron.contagion.item.VibraniumPlatingII.initialize();
 		ContagionNet.initialize();
+		com.projecthero.mod.ultron.contagion.tracker.NexusTracker.initialize(); // v0.18.4 Nexus Tracker
 		Assimilation.initialize();
 		SuitHijack.initialize();
 		MindStoneBeam.initialize();

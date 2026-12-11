@@ -100,6 +100,7 @@ public final class ContagionClient {
 		WorldRenderEvents.AFTER_ENTITIES.register(ContagionClient::renderBeams);
 		WorldRenderEvents.AFTER_ENTITIES.register(ContagionClient::renderMarker);
 		ClientTickEvents.END_CLIENT_TICK.register(ContagionClient::tickHold);
+		NexusTrackerHud.initialize(); // v0.18.4 Nexus Tracker
 
 		// the Legion tell: a viewer holding the Mind Stone sees the real Omega outlined gold (their own view only)
 		UltronOmegaEntity.clientGoldOutline = omega -> {

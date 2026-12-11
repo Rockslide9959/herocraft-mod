@@ -101,6 +101,23 @@ The Mind Stone's existing off-hand outline already reveals cloaked Hijackers (ou
 | Vibranium Shield | `VVV / VSV / _V_` ingots round an Adamantium Shield | extends `AdamantiumShieldItem`: blocks, unbreakable, Super Soldier C throw 12 dmg / 5 bounces / 30 blocks (Adamantium 9 / 4 / 25); drawn by `AdamantiumShieldRenderer` with `textures/entity/vibranium_shield.png` (v0.17.5: the stepped-dish `CapShieldModel`, polished red / white / blue -- see SUPERSOLDIER_REFERENCE) |
 | Omega Core (`ultron_omega_core`) | Omega reward | trophy: Omega's head on a pedestal, eyes slowly dimming (`OmegaCoreRenderer`). (`omega_core` was taken by Darkseid's item.) |
 
+### Nexus Tracker (v0.18.4)
+`projecthero:nexus_tracker` (`ultron.contagion.tracker`): a handheld scanner, recipe `ISI / RCR / ISI` (Ultron Scrap,
+iron ingot, redstone, compass; no Nanite Sample).
+- **Server** (`NexusTracker`): the source of truth is `ContagionState.nexus` (every Nexus record, saved with the world,
+  loaded or not; added in `spawnNexus`, dropped by `queueRevertWave` from `onNexusDestroyed` and `stop`). Never loads a
+  chunk. Every 10 ticks the position list is hashed; players holding a tracker (either hand) get a `Positions` S2C packet
+  when they start holding it and whenever the list changes. Nobody else is sent anything. `HOLDERS` (UUIDs) is cleared in
+  `ServerStateReset`.
+- **Targeting** (`NexusTargetLock`, common code so gametests drive it): keeps its target while it is in the list (never
+  flips as the player walks); picks the nearest when it has none; when the target drops out it moves to the
+  next-nearest (`NEXT`, chime + "Next Nexus: 240 m") or reports `NONE_LEFT` ("No Nexus detected"). Right-click cycles by
+  distance, Sneak + right-click = nearest. "Nexus N of M": N is the spawn-order index, so it doesn't jump as you walk.
+- **Client** (`NexusTrackerHud`): red diamond over the spire top (projected with the world matrices captured at
+  `WorldRenderEvents.END`, so it shows through terrain; 4-12 px, bigger when closer) with the distance under it, an edge
+  arrow when off-screen or behind, and the line under the crosshair. Outside the Overworld: "No signal here".
+- Gametests: `NexusTrackerV0184GameTests`.
+
 ## 7. The Sokovia Protocol (`SokoviaFinale`, `SkyCitadel`)
 - **Trigger**: 3 Traces or 100% Saturation. JARVIS `contagion_found`, title, chat coordinates. Site: 300-600 blocks from
   the online players' average position (column only -- nothing is loaded to look).
