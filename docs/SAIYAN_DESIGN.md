@@ -116,6 +116,17 @@ rules are still being talked over.
   and projectiles cancelled) until the explosion, which throws them back, then held again until the end. You keep your health. 50 s,
   10 shots; nothing breaks, no player is hurt. Cut short, Blue is still given.
 - H and the wheel step as before (no new order). God and Blue keep their numbers.
+- **Look and sound (polish, v0.18.5).** Clouds are vanilla-style (`client/saiyan/scene/SceneClouds`): the game's own `clouds.png` pattern,
+  12-block cells 4 thick, flat vanilla shading, opaque and depth-writing so the sunbeam and flashes never show through. Gold then red (God), storm
+  grey (Blue); they roll in, open round the player and are blown out by moving, never fading. The giant auras are the real in-game aura
+  scaled up (`SaiyanSceneFx.auraScale`, applied in `SaiyanAuraRenderer.render`): the God ritual's SSJ aura grows to x8.5, the God aura
+  round the orb x4.6, the Blue dome x3.6 from the feet. The strain burns green (`SaiyanAuraStyle.STRAIN_GREEN`, the user's Broly clip),
+  and from 8 ticks in the hair takes the Blue shape in God's crimson (`SaiyanSceneFx.hairLook/godHair`), turning Blue at the explosion.
+  Then the crystal shell (`SceneShell`): opaque light blue cells, one per texel of every face of the head/body/arms (wide or slim)/legs,
+  0.7-0.9 px proud, and over the hair too; from B_CRACK it comes away from the feet up over B_SWEEP (110) ticks, hair last, each cell a
+  white glint and a falling, shrinking shard. Sounds: 14 clips cut from the user's reference videos by `scratchpad/saiyan/scene_cut.js`
+  (`saiyan/scene/SceneSounds`), placed in `GodRitual.cue` / `BlueAwakening.cue` so no shot is silent; crack sounds every 14 ticks
+  through the shell sweep. Films rebuild their soundtrack from the cues (`scratchpad/saiyan/scene_film_audio.js`).
 - Op test: `/projecthero power tune saiyan cutscene god|blue|stop`. The old charging circle, the 5-minute Blue clock and the Divine Ki
   Core were removed (a Core left in an old world's chest disappears).
 

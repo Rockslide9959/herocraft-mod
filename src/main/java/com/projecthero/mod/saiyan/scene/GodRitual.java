@@ -145,13 +145,15 @@ public final class GodRitual {
 				sound(p, SoundEvents.BEACON_ACTIVATE, 1.2f, 0.8f);
 				sound(p, SoundEvents.BELL_RESONATE, 1.0f, 0.5f);
 			}
-			case G_SKY -> sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5f, 0.45f);
+			case G_SKY -> sound(p, SceneSounds.GOD_RUMBLE, 1.6f, 1.0f); // v0.18.5: the clips cut from the user's reference video
 			case G_SKY + 40 -> sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.4f, 0.4f);
 			case G_SUN -> {
-				sound(p, SoundEvents.BEACON_POWER_SELECT, 1.2f, 0.6f);
-				sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 0.7f);
+				sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 0.6f);
+				sound(p, SceneSounds.GOD_HUM, 1.6f, 1.0f);
 			}
 			case G_RISE -> sound(p, SaiyanSounds.KI_CHARGE_START, 1.0f, 0.8f);
+			case G_SSJ - 88 -> sound(p, SceneSounds.GOD_CHARGE, 1.8f, 1.0f); // the power-up builds into the change
+			case G_SSJ - 2 -> sound(p, SceneSounds.GOD_FLASH, 1.8f, 1.0f);
 			case G_SSJ -> {
 				SaiyanForm ssj = SaiyanForms.has(p, SaiyanForms.FULL) ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ;
 				if (Saiyan.form(p) != ssj) {
@@ -159,17 +161,21 @@ public final class GodRitual {
 				}
 				SaiyanForms.burst(p, ssj);
 			}
-			case G_GROW -> sound(p, SaiyanSounds.KI_CHARGE_LOOP, 1.2f, 0.8f);
-			case G_GROW + 60 -> sound(p, SaiyanSounds.KI_CHARGE_LOOP, 1.3f, 1.0f);
-			case G_ORB -> sound(p, SoundEvents.BEACON_DEACTIVATE, 1.4f, 0.5f);
+			case G_GROW -> sound(p, SceneSounds.GOD_ROAR, 1.8f, 1.0f);
+			case G_GROW + 70 -> sound(p, SceneSounds.GOD_RUMBLE, 1.8f, 0.9f);
+			case G_ORB -> sound(p, SceneSounds.GOD_FLASH, 1.8f, 0.9f);
+			case G_ORB + 40 -> sound(p, SceneSounds.GOD_HUM, 1.6f, 0.85f);
 			case G_ORB + 20 -> sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.6f);
 			case G_CHANGE -> {
 				SaiyanForms.set(p, SaiyanForm.SSG); // the tail eases to crimson
 				sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 0.6f);
 				sound(p, SoundEvents.BEACON_AMBIENT, 1.2f, 1.2f);
 			}
+			case G_CHANGE + 30 -> sound(p, SceneSounds.GOD_ROAR, 1.6f, 0.9f);
 			case G_CHANGE + 50 -> sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f);
+			case G_GOD + 40 -> sound(p, SceneSounds.GOD_HUM, 1.0f, 1.0f);
 			case G_GOD -> {
+				sound(p, SceneSounds.GOD_BURST, 2.0f, 1.0f);
 				sound(p, SaiyanSounds.WAVE, 1.4f, 0.8f);
 				SaiyanKit.shockwave(p, 6f, SaiyanForm.SSG.auraColor & 0xFFFFFF);
 			}

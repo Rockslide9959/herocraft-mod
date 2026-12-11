@@ -51,6 +51,10 @@ record SaiyanAuraStyle(int[] shapes, int edge, int body, int hot, int count, flo
 	private static final SaiyanAuraStyle UI_MASTERED = new SaiyanAuraStyle(WISP, 0x8FA0DC, 0xE0E9FF, 0xFFFFFF, 84, 1.14f, 0.45f, 11.5f, 0.125f, 0.14f, 0.24f, 0.55f,
 			0.82f, 0.7f, 0, 20);
 
+	/** v0.18.5: the Blue awakening's strain -- God's Ki forced past its limit burns the green of the user's reference clip. */
+	static final SaiyanAuraStyle STRAIN_GREEN = new SaiyanAuraStyle(FIRE, 0x1A8A2A, 0x5CF040, 0xEAFFB4, 112, 1.1f, 0.44f, 10f, 0.2f, 0.26f, 0.7f, 0.3f, 0.9f,
+			0.75f, 2, 22);
+
 	/** How long a tongue is for its half width. */
 	float stretch() {
 		return shapes[0] == 3 ? 4.6f : shapes[0] == 4 ? 5.2f : 3.5f;

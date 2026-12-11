@@ -141,6 +141,7 @@ public final class SaiyanCutsceneFilmHarness implements ClientModInitializer {
 		base = p.blockPosition();
 		Saiyan.grant(p);
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+		SaiyanForms.unlock(p, SaiyanForms.SSJ3, null); // phase 2: the ritual needs SSJ3
 		beacon = base.offset(0, 0, -4);
 		level.setBlockAndUpdate(beacon, SaiyanItems.RITUAL_BEACON.defaultBlockState());
 		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 30f);
