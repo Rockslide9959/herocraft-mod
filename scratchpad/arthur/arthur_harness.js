@@ -1,7 +1,7 @@
 // v0.18.2: installs / removes the Arthur film harness (scratchpad/ArthurFilmHarness.v0182.java.txt) for one run.
-//   node scratchpad/arthur/arthur_harness.js install | remove
+//   node scratchpad/arthur/arthur_harness.js install [harness .java.txt, default the v0.18.2 one] | remove
 const fs = require('fs');
-const src = fs.readFileSync('scratchpad/ArthurFilmHarness.v0182.java.txt', 'utf8').replace(/\r\n/g, '\n');
+const src = fs.readFileSync(process.argv[3] || 'scratchpad/ArthurFilmHarness.v0182.java.txt', 'utf8').replace(/\r\n/g, '\n');
 const javaPath = 'src/client/java/com/projecthero/mod/client/ArthurFilmHarness.java';
 const mixPath = 'src/client/java/com/projecthero/mod/client/mixin/ArthurFilmHarnessCameraMixin.java';
 const modJson = 'src/main/resources/fabric.mod.json';

@@ -21,7 +21,8 @@ import net.minecraft.world.entity.player.Player;
  *   C  Sign of the Red Dragon     Shift+C  Mana Burst
  *   V  Invisible Air (toggle)     Shift+V  Charisma (Rally)
  * </pre>
- * H stays the power selector and N does nothing for him.
+ * H stays the power selector and N does nothing for him. v0.18.5: H (plain) transforms him into the Arthur Pendragon form and back
+ * (Shift+H still opens the power wheel); every move needs the form.
  */
 public final class ArthurAbilityManager {
 	public static final String SLASH = "slash";
@@ -59,6 +60,11 @@ public final class ArthurAbilityManager {
 			return; // H and N are never moves; nothing is a hold
 		}
 		if (!player.isAlive() || player.isSpectator()) {
+			return;
+		}
+		if (!Arthur.inForm(player)) {
+			// v0.18.5: the moves are the knight's -- H transforms first
+			Arthur.say(player, "message.projecthero.arthur.need_form", net.minecraft.ChatFormatting.GRAY);
 			return;
 		}
 		String id = moveFor(slot, player.isShiftKeyDown());

@@ -1013,6 +1013,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.client.stand.StandClient.ownsH(p)
 				|| com.projecthero.mod.client.ghostrider.GhostRiderClient.ownsH(p)
 				|| com.projecthero.mod.client.cyborg.CyborgClient.ownsH(p)
+				|| com.projecthero.mod.client.arthur.ArthurClient.ownsH(p) // v0.18.5
 				|| com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(p)
 				|| com.projecthero.mod.client.bluebeetle.BlueBeetleClient.ownsH(p)
 				|| com.projecthero.mod.client.flash.FlashClient.ownsH(p)
@@ -1144,6 +1145,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.cyborg.CyborgClient.ownsH(client.player)) {
 				// v0.16.5: H as Cyborg -- combat / civilian form (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.cyborg.CyborgClient.pressH();
+			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.arthur.ArthurClient.ownsH(client.player)) {
+				// v0.18.5: H as Arthur Pendragon -- into the form / out of it (Shift+H still opens the power wheel).
+				com.projecthero.mod.client.arthur.ArthurClient.pressH();
 			} else if (client.player != null && com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(client.player)) {
 				// v0.18.2: H as a Saiyan -- tap: the next form, hold: the form wheel, Shift: back to Base (in Base, the power wheel).
 				com.projecthero.mod.client.saiyan.SaiyanClient.pressH();

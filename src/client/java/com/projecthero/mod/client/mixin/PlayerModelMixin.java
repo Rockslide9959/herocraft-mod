@@ -78,7 +78,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				|| com.projecthero.mod.client.doctorfate.FateSuitLayer.hidesSkinOverlay(player) // v0.17.3 the DCEU skin suit
 				|| com.projecthero.mod.client.vision.VisionSuitLayer.hidesSkinOverlay(player) // v0.17.3 Vision (not under the whole Human Hologram)
 				|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.hidesSkinOverlay(player) // v0.18.2 Adam Warlock
-				|| com.projecthero.mod.client.arthur.ArthurSuitLayer.hidesSkinOverlay(player)) { // v0.18.2 Arthur Pendragon
+				|| com.projecthero.mod.client.arthur.ArthurFormRender.hidesSkinOverlay(player)) { // v0.18.2 Arthur Pendragon (v0.18.5: only while the form changes)
 			projecthero$headCovered = true;
 			model.hat.visible = false;
 			model.jacket.visible = false;
