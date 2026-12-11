@@ -8,10 +8,14 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** v0.18.5: client to server Arthur Pendragon requests that are not ability slots: H (into the form / out of it). */
+/**
+ * v0.18.5: client to server Arthur Pendragon requests that are not ability slots: H (into the form / out of it) and the left-click
+ * Knight's Combo (sent instead of a vanilla attack while he holds Excalibur in the form).
+ */
 public record ArthurActionPayload(Action action) implements CustomPacketPayload {
 	public enum Action {
-		TOGGLE_FORM
+		TOGGLE_FORM,
+		COMBO
 	}
 
 	public static final CustomPacketPayload.Type<ArthurActionPayload> TYPE =

@@ -95,7 +95,11 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (player.isInvisible() || !changing(player)) {
+		if (player.isInvisible()) {
+			return;
+		}
+		if (!changing(player)) {
+			sealGlow(pose, buffers, player, ageInTicks);
 			return;
 		}
 		float line = line(player, partialTick);
@@ -123,6 +127,27 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		};
 		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(tex)), LightTexture.FULL_BRIGHT, model, slim, glow,
 				OverlayStrips.ALL, true, true, 0.06f);
+	}
+
+	/**
+	 * v0.18.5 seal milestones: from 7 open seals the armour (everything below the neck) glows faintly; with all 13 (Full Release) it
+	 * glows gold. A full-bright translucent pass of his skin, tinted, pulsing.
+	 */
+	private void sealGlow(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, float ageInTicks) {
+		if (!skinShows(player)) {
+			return;
+		}
+		int seals = Arthur.seals(player);
+		if (seals < com.projecthero.mod.arthur.ArthurConfig.EXCALIBUR_SEALS) {
+			return;
+		}
+		boolean full = seals >= com.projecthero.mod.arthur.ArthurConfig.SEALS;
+		float pulse = Mth.sin(ageInTicks * (full ? 0.25f : 0.15f));
+		int alpha = full ? Math.round(110 + 40 * pulse) : Math.round(38 + 18 * pulse);
+		int rgb = full ? 0xFFC83C : 0xFFF2CC;
+		OverlayStrips.Tint glow = (u, v) -> OverlayStrips.height(u, v) >= 8.2f ? (alpha << 24) | rgb : 0;
+		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(skin(player))), LightTexture.FULL_BRIGHT,
+				getParentModel(), slim(player), glow, OverlayStrips.ALL, true, true, 0.05f);
 	}
 
 	// ---------------------------------------------------------------- first person

@@ -42,6 +42,7 @@ public final class ArthurClient {
 		HudRenderCallback.EVENT.register(ArthurHud::render);
 		WorldRenderEvents.AFTER_ENTITIES.register(ArthurBeamRenderer::render);
 		BlockRenderLayerMap.INSTANCE.putBlock(ArthurItems.SWORD_IN_STONE, RenderType.cutout());
+		ExcaliburRender.initialize(); // v0.18.5: the 3D sword, its GUI icon and the 5% wind blade
 		ItemProperties.register(ArthurItems.EXCALIBUR, ProjectHeroMod.id("invisible_air"),
 				(stack, level, entity, seed) -> entity instanceof Player p && Arthur.invisibleAir(p) ? 1f : 0f);
 	}
