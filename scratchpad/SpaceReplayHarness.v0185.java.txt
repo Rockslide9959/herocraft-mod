@@ -1,0 +1,331 @@
+// TEMP-HARNESS copy (v0.18.5 space replay: one chest seen by squads Red/Blue/solo, Colossus kill -> reseal -> reward -> new Colossus).
+// To use: copy to src/client/java/com/projecthero/mod/client/SpaceReplayHarness.java, add it to fabric.mod.json client entrypoints,
+// write run/spacereplay.flag = <frames dir outside OneDrive>, node scratchpad/low_graphics_options.js run/options.txt, ./gradlew runClient.
+// Self-closing; 4-minute watchdog. Remove both again afterwards.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.space.SpaceBlocks;
+import com.projecthero.mod.space.ares.AresColossusEntity;
+import com.projecthero.mod.space.block.SpaceMarkerBlockEntity;
+import com.projecthero.mod.space.loot.SquadLoot;
+import com.projecthero.mod.space.loot.SquadLootData;
+import com.projecthero.mod.squad.Squad;
+import com.projecthero.mod.squad.SquadManager;
+
+/** TEMP-HARNESS (not shipped): v0.18.5 space replay stills -- one chest seen by two squads and a solo player; the Colossus re-arming. */
+public final class SpaceReplayHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static float pitch = 25f;
+	private static Squad red, blue;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("spacereplay.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SpaceReplayHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "spacereplay-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(0f);
+		p.yRotO = 0f;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = 0f;
+		p.yHeadRotO = 0f;
+		p.yBodyRot = 0f;
+		p.yBodyRotO = 0f;
+	}
+
+	private static ChestBlockEntity chest(ServerPlayer p) {
+		return (ChestBlockEntity) p.serverLevel().getBlockEntity(base.offset(0, 0, 2));
+	}
+
+	private static void name(ChestBlockEntity be, String text) {
+		try {
+			java.lang.reflect.Field f = BaseContainerBlockEntity.class.getDeclaredField("name");
+			f.setAccessible(true);
+			f.set(be, Component.literal(text));
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void unbind(ChestBlockEntity be, UUID who) {
+		try {
+			java.lang.reflect.Field f = SquadLootData.class.getDeclaredField("bound");
+			f.setAccessible(true);
+			((java.util.Map<UUID, String>) f.get(SquadLoot.data(be))).remove(who);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getAbilities().invulnerable = true;
+		p.onUpdateAbilities();
+		base = p.blockPosition();
+		for (int x = -30; x <= 30; x++) {
+			for (int z = -10; z <= 50; z++) {
+				level.setBlock(base.offset(x, -1, z), (Math.floorDiv(x, 4) + Math.floorDiv(z, 4)) % 2 == 0 ? Blocks.SMOOTH_SANDSTONE.defaultBlockState()
+						: Blocks.RED_SANDSTONE.defaultBlockState(), 3);
+			}
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, pitch);
+		BlockPos c = base.offset(0, 0, 2);
+		level.setBlock(c, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH), 3);
+		ChestBlockEntity be = (ChestBlockEntity) level.getBlockEntity(c);
+		be.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/space/pirate_vault")), 424242L);
+		System.out.println("[HARNESS] squadChest=" + SquadLoot.isSquadChest(be) + " vanillaTable=" + be.getLootTable());
+		SquadManager sm = SquadManager.get(p.server);
+		red = sm.create("Red", UUID.randomUUID());
+		blue = sm.create("Blue", UUID.randomUUID());
+		sm.addMember(red, p.getUUID());
+	}
+
+	private static void view(Minecraft mc, int t0, String title, String file, Consumer<ServerPlayer> squadMove) {
+		at(t0, () -> server(mc, p -> {
+			p.closeContainer();
+			ChestBlockEntity be = chest(p);
+			unbind(be, p.getUUID()); // one test player standing in for each squad's members
+			squadMove.accept(p);
+			name(be, title);
+		}));
+		at(t0 + 6, () -> server(mc, p -> p.openMenu(chest(p))));
+		at(t0 + 26, () -> shot(mc, file));
+		at(t0 + 28, () -> server(mc, p -> {
+			ChestBlockEntity be = chest(p);
+			System.out.println("[HARNESS] " + file + ": key=" + SquadLoot.data(be).boundKey(p.getUUID()) + " copies=" + SquadLoot.data(be).copies()
+					+ " ownInventoryEmpty=" + be.isEmpty() + " squad=" + (SquadManager.get(p.server).squadOf(p.getUUID()) == null ? "none"
+							: SquadManager.get(p.server).squadOf(p.getUUID()).name()));
+		}));
+	}
+
+	private static AresColossusEntity colossus(ServerPlayer p) {
+		var all = p.serverLevel().getEntitiesOfClass(AresColossusEntity.class, new AABB(base).inflate(80), e -> e.isAlive());
+		return all.isEmpty() ? null : all.get(0);
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		view(mc, 0, "Space chest - squad Red's view", "01_chest_squad_red", p -> {
+		});
+		view(mc, 32, "Space chest - squad Blue's view", "02_chest_squad_blue", p -> {
+			SquadManager.get(p.server).removeMember(red, p.getUUID());
+			SquadManager.get(p.server).addMember(blue, p.getUUID());
+		});
+		view(mc, 64, "Space chest - squad Red again (same copy)", "03_chest_squad_red_again", p -> {
+			SquadManager.get(p.server).removeMember(blue, p.getUUID());
+			SquadManager.get(p.server).addMember(red, p.getUUID());
+		});
+		view(mc, 96, "Space chest - a solo player's view", "04_chest_solo_player", p -> SquadManager.get(p.server).removeMember(red, p.getUUID()));
+		// the Colossus: a little sealed chamber of red glass round its marker
+		at(130, () -> server(mc, p -> {
+			p.closeContainer();
+			ServerLevel l = p.serverLevel();
+			l.setBlock(base.offset(0, 0, 2), Blocks.AIR.defaultBlockState(), 3);
+			BlockPos m = base.offset(0, 0, 30);
+			for (int dx = -3; dx <= 3; dx++) {
+				for (int dz = -3; dz <= 3; dz++) {
+					int d = dx * dx + dz * dz;
+					if (d >= 6 && d <= 12) {
+						for (int dy = 0; dy <= 4; dy++) {
+							l.setBlock(m.offset(dx, dy, dz), Blocks.RED_STAINED_GLASS.defaultBlockState(), 3);
+						}
+					}
+				}
+			}
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+		}));
+		at(131, () -> {
+			pitch = -4f;
+			mc.options.hideGui = true;
+		});
+		at(150, () -> shot(mc, "05_sealed_chamber"));
+		at(152, () -> server(mc, p -> p.serverLevel().setBlock(base.offset(0, 0, 30), SpaceBlocks.ARES_COLOSSUS_MARKER.defaultBlockState(), 3)));
+		at(200, () -> shot(mc, "06_colossus_raised"));
+		at(250, () -> shot(mc, "07_colossus_awake"));
+		at(256, () -> server(mc, p -> {
+			AresColossusEntity e = colossus(p);
+			System.out.println("[HARNESS] first colossus=" + (e == null ? null : e.getUUID()));
+			if (e != null) {
+				e.hurt(p.damageSources().playerAttack(p), 20f);
+				e.die(p.damageSources().playerAttack(p));
+				System.out.println("[HARNESS] fighters=" + e.fighters().size());
+			}
+		}));
+		at(276, () -> shot(mc, "08_colossus_dying"));
+		at(332, () -> server(mc, p -> {
+			var be = (SpaceMarkerBlockEntity) p.serverLevel().getBlockEntity(base.offset(0, 0, 30));
+			System.out.println("[HARNESS] after death: marker=" + be.data() + " colossi=" + (colossus(p) == null ? 0 : 1));
+		}));
+		at(336, () -> shot(mc, "09_chamber_resealed"));
+		at(350, () -> {
+			mc.options.hideGui = false;
+			mc.setScreen(new InventoryScreen(mc.player));
+		});
+		at(362, () -> shot(mc, "10_reward_in_inventory"));
+		at(364, () -> {
+			mc.setScreen(null);
+			mc.options.hideGui = true;
+		});
+		at(470, () -> shot(mc, "11_new_colossus"));
+		at(474, () -> server(mc, p -> {
+			var be = (SpaceMarkerBlockEntity) p.serverLevel().getBlockEntity(base.offset(0, 0, 30));
+			int n = p.serverLevel().getEntitiesOfClass(AresColossusEntity.class, new AABB(base).inflate(80), e -> e.isAlive()).size();
+			int core = 0;
+			for (var s : p.getInventory().items) {
+				if (s.is(com.projecthero.mod.space.gear.SpaceGear.ARES_CRYSTAL_CORE)) {
+					core += s.getCount();
+				}
+			}
+			System.out.println("[HARNESS] end: colossi=" + n + " marker=" + be.data().get("Colossus") + " cores=" + core);
+		}));
+		at(480, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SpaceReplayHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 540);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.renderDistance().set(6);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			server(mc, SpaceReplayHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		face(mc);
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SPACEREPLAY_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -10,6 +10,8 @@ import com.projecthero.mod.hero.PowerGrants;
 import com.projecthero.mod.hero.Powers;
 import com.projecthero.mod.mutant.Mutants;
 import com.projecthero.mod.rogue.Rogue;
+import com.projecthero.mod.rogue.RogueAbsorb;
+import com.projecthero.mod.rogue.RogueMemories;
 import com.projecthero.mod.rogue.RogueConfig;
 import com.projecthero.mod.rogue.RogueMoves;
 import com.projecthero.mod.rogue.RogueSteal;
@@ -26,7 +28,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
 
-/** v0.18.2: Rogue -- what she steals from whom, her second awakening, the weakened hits. */
+/** v0.18.2: Rogue -- what she steals from whom, her second awakening, the weakened hits. v0.18.5: meters, slots, psyches, Total Drain, memories. */
 public class RogueGameTests implements FabricGameTest {
 	private static final BlockPos AT = new BlockPos(4, 2, 4);
 
@@ -78,15 +80,141 @@ public class RogueGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.5: three borrowed slots, the oldest goes; C plays the newest (or the selected one); a used-up one leaves. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void sheHoldsOneThingAtATime(GameTestHelper h) {
+	public void sheHoldsThreeBorrowedMoves(GameTestHelper h) {
 		ServerPlayer p = rogue(h);
 		RogueMoves.steal(p, h.spawnWithNoFreeWill(EntityType.ENDERMAN, AT), 1f);
 		h.assertTrue(Rogue.held(p).equals("mob/teleport"), "holds the teleport");
-		RogueMoves.steal(p, h.spawnWithNoFreeWill(EntityType.CREEPER, AT), 1f);
-		h.assertTrue(Rogue.held(p).equals("mob/explosion") && RogueSteal.usable(p), "now the explosion");
+		RogueSteal.give(p, "mob/fireballs", "");
+		RogueSteal.give(p, "mob/arrows", "");
+		RogueSteal.give(p, "mob/explosion", "");
+		List<String> ids = Rogue.peek(p).borrowed.stream().map(b -> b.id()).toList();
+		h.assertTrue(ids.equals(List.of("mob/fireballs", "mob/arrows", "mob/explosion")), "three, the oldest gone: " + ids);
+		h.assertTrue(Rogue.held(p).equals("mob/explosion") && RogueSteal.usable(p), "C plays the newest");
 		RogueSteal.cast(p);
-		h.assertTrue(Rogue.held(p).isEmpty(), "a Creeper explodes once");
+		h.assertTrue(!Rogue.has(p, "mob/explosion") && Rogue.held(p).equals("mob/arrows"), "a Creeper explodes once, then the next newest");
+		RogueSteal.select(p, "mob/fireballs");
+		h.assertTrue(Rogue.held(p).equals("mob/fireballs"), "the wheel picks what C plays");
+		RogueSteal.select(p, "mob/teleport");
+		h.assertTrue(Rogue.held(p).equals("mob/fireballs"), "can't pick what she doesn't hold");
+		h.succeed();
+	}
+
+	/** v0.18.5: bare skin fills a meter; full = a move and a bigger hit each time; three fills, then nothing; gloves on, nothing. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theAbsorbMeterFillsThreeTimes(GameTestHelper h) {
+		ServerPlayer p = rogue(h);
+		Mob golem = h.spawnWithNoFreeWill(EntityType.IRON_GOLEM, AT);
+		RogueAbsorb.touch(p, golem, 60f);
+		h.assertTrue(RogueAbsorb.meter(p, golem) == 0f, "gloves on: nothing");
+		RogueMoves.use(p, RogueMoves.GLOVES);
+		h.assertTrue(Rogue.bare(p), "gloves off");
+		RogueAbsorb.touch(p, golem, 60f);
+		h.assertTrue(RogueAbsorb.meter(p, golem) == 60f && golem.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "60, and slowed");
+		float before = golem.getHealth();
+		RogueAbsorb.touch(p, golem, 60f);
+		float first = before - golem.getHealth();
+		h.assertTrue(RogueAbsorb.fills(p, golem) == 1 && RogueAbsorb.meter(p, golem) == 0f && Rogue.has(p, "mob/fling"), "full: the golem's fling");
+		golem.invulnerableTime = 0;
+		before = golem.getHealth();
+		RogueAbsorb.touch(p, golem, 100f);
+		float second = before - golem.getHealth();
+		h.assertTrue(first > 0f && Math.abs(second / first - 2f) < 0.05f, "the second fill hurts twice as much: " + first + ", " + second);
+		golem.invulnerableTime = 0;
+		RogueAbsorb.touch(p, golem, 100f);
+		RogueAbsorb.touch(p, golem, 100f);
+		h.assertTrue(RogueAbsorb.fills(p, golem) == RogueConfig.FILL_DAMAGE_COUNT && RogueAbsorb.meter(p, golem) == 0f, "three fills, then nothing");
+		h.succeed();
+	}
+
+	/** v0.18.5: each permanent psyche fills slower, 4 at most. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void psychesSlowTheMetersDown(GameTestHelper h) {
+		ServerPlayer p = rogue(h);
+		h.assertTrue(RogueAbsorb.rate(p) == 1f, "full speed");
+		for (String id : List.of("mob/teleport", "mob/fireballs", "mob/arrows", "mob/frost")) {
+			h.assertTrue(RogueSteal.keep(p, id, "test"), "keeps " + id);
+		}
+		h.assertFalse(RogueSteal.keep(p, "mob/wind", "test"), "four at most");
+		h.assertTrue(Math.abs(RogueAbsorb.rate(p) - 0.6f) < 0.001f, "four psyches: 60%");
+		RogueSteal.letGo(p, "mob/arrows");
+		h.assertTrue(Rogue.psycheCount(p) == 3 && Math.abs(RogueAbsorb.rate(p) - 0.7f) < 0.001f, "let one go: 70%");
+		Rogue.revoke(p);
+		Rogue.grant(p);
+		h.assertTrue(Rogue.psycheCount(p) == 3, "psyches stay with the player");
+		h.succeed();
+	}
+
+	/** v0.18.5: held G to the end on a weak mob, gloves off: knocked out, not killed, and a psyche for good. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void aHeldDrainEndsInATotalDrain(GameTestHelper h) {
+		ServerPlayer p = rogue(h);
+		RogueMoves.use(p, RogueMoves.GLOVES);
+		Mob husk = h.spawnWithNoFreeWill(EntityType.HUSK, AT);
+		p.moveTo(husk.getX() - 1.2, husk.getY(), husk.getZ(), -90f, 0f);
+		husk.setHealth(husk.getMaxHealth() * 0.2f);
+		RogueMoves.grip(p, husk, true);
+		h.assertTrue(RogueMoves.move(p).equals("drain"), "draining");
+		for (int t = 1; t <= RogueConfig.DRAIN_MAX + 4; t++) {
+			h.runAfterDelay(t, () -> Rogue.tick(p));
+		}
+		h.runAfterDelay(RogueConfig.DRAIN_MAX + 8, () -> {
+			h.assertTrue(husk.isAlive() && husk.getHealth() <= 1f, "knocked out, not killed: " + husk.getHealth());
+			h.assertTrue(Rogue.peek(p).psyches.stream().anyMatch(x -> x.id().equals("mob/strength")), "kept its strength: " + Rogue.peek(p).psyches);
+			h.assertTrue(RogueMoves.move(p).isEmpty(), "the drain is over");
+			h.succeed();
+		});
+	}
+
+	/** v0.18.5: a healthy target is never Totally Drained; letting go of G throws it and ends the drain. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void lettingGoEndsTheDrain(GameTestHelper h) {
+		ServerPlayer p = rogue(h);
+		RogueMoves.use(p, RogueMoves.GLOVES);
+		Mob husk = h.spawnWithNoFreeWill(EntityType.HUSK, AT);
+		p.moveTo(husk.getX() - 1.2, husk.getY(), husk.getZ(), -90f, 0f);
+		RogueMoves.grip(p, husk, true);
+		RogueMoves.release(p, RogueMoves.DRAIN);
+		h.assertTrue(RogueMoves.move(p).isEmpty() && Rogue.psycheCount(p) == 0, "let go");
+		h.succeed();
+	}
+
+	/** v0.18.5: a boss's Total Drain offers its attack or its strength, and after ten kinds it is the Ms. Marvel moment. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aBossTotalDrainOffersAChoiceAndAwakens(GameTestHelper h) {
+		ServerPlayer p = rogue(h);
+		RogueMoves.use(p, RogueMoves.GLOVES);
+		List<EntityType<? extends Mob>> kinds = List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.CREEPER, EntityType.SPIDER, EntityType.COW,
+				EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN, EntityType.BLAZE, EntityType.HUSK);
+		for (EntityType<? extends Mob> k : kinds) {
+			Mob m = h.spawnWithNoFreeWill(k, AT);
+			Rogue.drained(p, m, 1f);
+			m.discard();
+		}
+		Mob boss = h.spawnWithNoFreeWill(EntityType.WARDEN, AT);
+		boss.setHealth(boss.getMaxHealth() * 0.2f);
+		RogueAbsorb.totalDrain(p, boss);
+		h.assertTrue(boss.isAlive() && boss.getHealth() <= 1f, "knocked out");
+		h.assertTrue(Rogue.peek(p).offer.containsAll(List.of("boss/warden", "mob/strength")), "its attack or its strength: " + Rogue.peek(p).offer);
+		h.assertTrue(Rogue.awakened(p), "the Ms. Marvel moment");
+		h.assertTrue(RogueSteal.keep(p, "boss/warden", "Warden") && Rogue.peek(p).offer.isEmpty(), "kept, the offer closes");
+		h.assertTrue(RogueSteal.cooldown(p, "boss/warden") == 30 * 20, "a kept boss move is slower");
+		boss.discard();
+		h.succeed();
+	}
+
+	/** v0.18.5: memories: a player's notable moments; a mob's kind glows (the glimpse line). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sheTakesMemories(GameTestHelper h) {
+		ServerPlayer p = rogue(h), victim = player(h);
+		RogueMemories.record(victim, net.minecraft.network.chat.Component.literal("found the test"));
+		RogueMemories.absorb(p, victim);
+		h.assertTrue(Rogue.peek(p).memories.stream().anyMatch(m -> m.text().getString().contains("found the test")), "the player's moment");
+		Mob cow = h.spawnWithNoFreeWill(EntityType.COW, AT);
+		h.spawnWithNoFreeWill(EntityType.COW, AT.east());
+		RogueMemories.absorb(p, cow);
+		h.assertTrue(Rogue.peek(p).memories.get(0).text().getString().contains("1"), "a glimpse of the other cow: " + Rogue.peek(p).memories.get(0).text().getString());
 		h.succeed();
 	}
 
@@ -109,6 +237,8 @@ public class RogueGameTests implements FabricGameTest {
 		h.assertFalse(Rogue.awakened(p), "the boss was too healthy");
 		float before = p.getMaxHealth();
 		Rogue.drained(p, boss, RogueConfig.BOSS_HEALTH_SHARE);
+		h.assertFalse(Rogue.awakened(p), "v0.18.5: a plain drain is not enough");
+		Rogue.totalDrainedBoss(p, boss);
 		h.assertTrue(Rogue.awakened(p) && p.getMaxHealth() > before, "awakened and tougher");
 		Rogue.revoke(p);
 		h.assertTrue(!Rogue.hasPower(p) && !Rogue.awakened(p) && p.getMaxHealth() == 20f, "all gone with the power");

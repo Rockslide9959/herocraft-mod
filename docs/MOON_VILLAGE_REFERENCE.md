@@ -37,6 +37,8 @@ Every place must be reachable with 2; most villages can be walked from crack to 
 - The quest belongs to the player, not the village. Nobody else's progress touches it, and any Elder carries on where the last one left off.
 - Hit -2 trust, kill -5. Once the horn is earned trust can't lock you out. A lost horn or compass is given again for free.
 - Moonsteel is diamond level. It must stay below Star Alloy and Vibranium.
+- v0.18.5: the village chests (`MoonVillagePiece.LOOT`, `chests/space/moon_village`) roll once per squad (`space/loot/SquadLoot`, see
+  `SPACE_REFERENCE.md`, "Replayable for every team").
 
 ## Assets
 

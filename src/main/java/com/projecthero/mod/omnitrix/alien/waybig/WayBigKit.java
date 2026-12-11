@@ -46,6 +46,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
+import com.projecthero.mod.omnitrix.alien.AlienHitBody;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -57,17 +59,20 @@ import net.minecraft.world.phys.Vec3;
  * {@code docs/OMNITRIX_REVAMP_WAYBIG.md}.
  *
  * <h2>The size</h2>
- * Vanilla's scale attribute stops at 16 (a 29-block player), and a hitbox 100 blocks tall could never move through the world. So
- * his HITBOX stays a giant's feet and shins ({@link #body}: 3 x 6 blocks) while he is DRAWN 100 blocks tall
+ * Vanilla's scale attribute stops at 16 (a 29-block player), and a box 100 blocks tall could never move through the world. So
+ * the box he MOVES with stays a giant's feet and shins ({@link #body}: 3 x 6 blocks) while he is DRAWN 100 blocks tall
  * ({@code WayBigClient.renderScale}); his eyes sit at the top ({@link #COLOSSAL_EYE}), the camera pulls back to see him, the culling
  * box is the drawn body ({@link #drawnBody}), and he steps 40 blocks up at a stride (hills are knee-high). Every move reaches from his
  * eyes to where he looks, so he fights from the sky. V shrinks him to a 15-block {@code Compact} To'kustar for tight places (the
  * show: To'kustars can alter their size) and back.
+ * <p>v0.18.5 (user: "make Way Big's hitbox as big as his player model, right now it's small and in between his legs"): what can be
+ * HIT is his whole drawn body ({@link #hitBody}: a player's hitbox at his size, 33 x 100 blocks, 5 x 15 Compact), so swords, arrows,
+ * beams, area powers and mobs land on his legs, chest and head; blocks still only see the small box ({@code AlienHitBody}).
  *
  * <h2>The body</h2>
  * Water and lava never slow, push or float him ({@link #ignoresFluids}) -- he wades through oceans and lava lakes on the bottom --
- * and fire, lava, drowning, suffocation and falls never hurt him. A blow that comes from above his shoulders hits the head fin:
- * double damage.
+ * and fire, lava, drowning, suffocation and falls never hurt him. A blow that lands on the head fin (v0.18.5: where it struck, see
+ * {@link #finStruck}) does double damage.
  */
 public final class WayBigKit extends AlienKit {
 	public static final String ID = "way_big";
@@ -80,7 +85,7 @@ public final class WayBigKit extends AlienKit {
 	public static final float COLOSSAL_SCALE = COLOSSAL_HEIGHT / 1.8f, COMPACT_SCALE = COMPACT_HEIGHT / 1.8f;
 	/** His eyes: the model's eye line (1.62 / 1.8 of its height). */
 	public static final float COLOSSAL_EYE = COLOSSAL_HEIGHT * 0.9f, COMPACT_EYE = COMPACT_HEIGHT * 0.9f;
-	/** The hitbox: his feet and shins (small enough to move through the world, solid enough to be fought). */
+	/** The box he moves with: his feet and shins (small enough to move through the world). What can be hit is his whole body ({@link #hitBody}). */
 	public static final float COLOSSAL_BOX_W = 3.0f, COLOSSAL_BOX_H = 6.0f, COMPACT_BOX_W = 1.2f, COMPACT_BOX_H = 4.5f;
 	/** Step height (hills and houses are knee-high to him) and the walk-speed multiplier, per size. */
 	public static final float COLOSSAL_STEP = 40f, COMPACT_STEP = 6f, COLOSSAL_SPEED = 3.5f, COMPACT_SPEED = 1.6f;
@@ -118,8 +123,6 @@ public final class WayBigKit extends AlienKit {
 	/** Each blow lands on the tick its pose lands ({@code WayBigClient}: the fist, the chop, the foot and the clap all meet then). */
 	public static final int FIST_DELAY = 6, CHOP_DELAY = 9, STOMP_DELAY = 8, CLAP_DELAY = 8, RAY_TAP_TICKS = 24, RAY_MAX_TICKS = 80, RAY_EVERY = 4,
 			CYCLONE_TICKS = 100, STRIDE_TICKS = 60;
-	/** The head fin: from this share of his height up (his shoulders), and a shot falling at least this steeply (sine: 60 degrees). */
-	public static final double FIN_LINE = 0.82, FIN_STEEP = 0.866;
 
 	private static final ResourceLocation SIZE_SPEED = PowerToggles.id("omnitrix_way_big_speed");
 
@@ -240,6 +243,30 @@ public final class WayBigKit extends AlienKit {
 				.attach(EntityAttachment.VEHICLE, 0f, h * 0.9f, 0f));
 	}
 
+	/**
+	 * v0.18.5: the body that can be hit -- a player's hitbox at his size (0.6 x 1.8 scaled to his height: 33 x 33 x 100, or 5 x 5 x 15
+	 * Compact), round his feet, and the head fin above it (to 130 blocks, 19.5 Compact), turning with his head so his weak spot can be
+	 * struck where it is drawn. It follows Size Shift and turning back at once (read from the synced flags).
+	 */
+	@Override
+	public List<AlienHitBody.Part> hitBody(Player p) {
+		return flag(p, F_COMPACT) ? COMPACT_HIT : COLOSSAL_HIT;
+	}
+
+	/** A player's hitbox is a third as wide as it is tall (0.6 of 1.8). */
+	public static final float HIT_WIDTH_SHARE = 0.6f / 1.8f;
+	private static final List<AlienHitBody.Part> COLOSSAL_HIT = hitBox(COLOSSAL_HEIGHT), COMPACT_HIT = hitBox(COMPACT_HEIGHT);
+
+	/**
+	 * The body, and the head fin ({@code WayBigClient.renderExtras}: a blade on the head's centre line from the brow, 31.6 of the model's
+	 * 32 pixels up, to a tip 41.6 up and 4 behind; a pixel either side of it), turned and tipped with his head round his neck (24 up).
+	 */
+	private static List<AlienHitBody.Part> hitBox(float h) {
+		double half = h * HIT_WIDTH_SHARE * 0.5, px = h / 32.0;
+		return List.of(new AlienHitBody.Part(new AABB(-half, 0, -half, half, h, half)),
+				new AlienHitBody.Part(new AABB(-px, h - 0.5 * px, -4.2 * px, px, 41.8 * px, 3.2 * px), true, 24 * px));
+	}
+
 	@Override
 	@Nullable
 	public float[] drawnBody(Player p) {
@@ -272,12 +299,15 @@ public final class WayBigKit extends AlienKit {
 
 	@Override
 	public float incomingDamage(ServerPlayer p, DamageSource source, float amount) {
-		// the head fin: the one weak spot -- a blow from above his shoulders hurts twice as much
+		// the head fin: the one weak spot -- a blow that lands on it hurts twice as much
 		if (!finStruck(p, source)) {
 			return amount;
 		}
 		float h = height(p);
-		level(p).sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + h * 0.97, p.getZ(), 40, h * 0.04, h * 0.04, h * 0.04, 0.4);
+		ServerLevel l = level(p);
+		// v0.18.5: a crit's spark and crack up at the fin
+		l.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + h * 1.15, p.getZ(), 40, h * 0.04, h * 0.08, h * 0.04, 0.4);
+		l.playSound(null, p.getX(), p.getY() + h * 1.15, p.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, net.minecraft.sounds.SoundSource.PLAYERS, 2.5f, 0.6f);
 		// the show's paralysing pain: he clutches his head, unless something bigger is going on
 		OmnitrixState s = Omnitrix.state(p);
 		if (!flag(p, F_RAY) && !flag(p, F_CYCLONE) && !flag(p, F_STRIDE) && p.level().getGameTime() - s.animStart > 40) {
@@ -287,28 +317,55 @@ public final class WayBigKit extends AlienKit {
 	}
 
 	/**
-	 * v0.17.2 (audit: the fin almost never fired): the check used only {@link DamageSource#getSourcePosition()}, and for a shot that is
-	 * where the arrow IS when it strikes -- his shins, inside his 6-block hitbox -- so nothing short of a melee hit from 82 blocks up
-	 * counted. A blow is on the fin when it comes from at or above his shoulders: the source's own position, or whoever threw it, however
-	 * low the shot lands (his head is drawn far above his hitbox, so every hit has to land on the hitbox), or anything falling on him
-	 * steeply from overhead (a shot, a dropped anvil), which came down past his head to reach him.
+	 * v0.18.5 (user: hitting Way Big's fin, the big fin on top of his head, deals 2x damage to him): a blow counts only when it LANDS on
+	 * the fin -- the turned fin box of {@link #hitBody}, the same one F3+B draws. (v0.17.2 counted anything from above his shoulders,
+	 * because his head had no hitbox to land on.)
+	 * <ul>
+	 * <li>a player's melee: his look ray (reach + 2) meets the fin before it meets the body;</li>
+	 * <li>a mob's melee: its box, a block grown, touches the fin (a mob has to be up there);</li>
+	 * <li>a shot (arrows, tridents, anything thrown or falling): its path through the tick it struck meets the fin before the body, or it
+	 * sits in the fin;</li>
+	 * <li>no entity (a blast, magic at a point): the point is in the fin (a block grown).</li>
+	 * </ul>
 	 */
 	public static boolean finStruck(Player p, DamageSource source) {
-		double line = p.getY() + height(p) * FIN_LINE;
-		Vec3 from = source.getSourcePosition();
-		if (from != null && from.y > line) {
-			return true;
-		}
-		net.minecraft.world.entity.Entity who = source.getEntity();
-		if (who != null && who != p && who.getEyeY() > line) {
-			return true;
-		}
-		net.minecraft.world.entity.Entity direct = source.getDirectEntity();
-		if (direct == null || direct == p || direct instanceof LivingEntity) {
+		AlienKit kit = AlienKit.activeKit(p);
+		List<AlienHitBody.Part> parts = kit == null ? null : kit.hitBody(p);
+		if (parts == null || parts.size() < 2) {
 			return false;
 		}
-		Vec3 v = direct.getDeltaMovement();
-		return v.lengthSqr() > 0.01 && -v.y / v.length() >= FIN_STEEP;
+		AlienHitBody.Part body = parts.get(0), fin = parts.get(1);
+		AlienHitBody.Box box = p.getBoundingBox() instanceof AlienHitBody.Box b ? b : new AlienHitBody.Box(p, p.getBoundingBox());
+		net.minecraft.world.entity.Entity direct = source.getDirectEntity();
+		if (direct == p) {
+			return false;
+		}
+		if (direct instanceof Player attacker) {
+			Vec3 eye = attacker.getEyePosition();
+			return firstOnFin(box, body, fin, eye, eye.add(attacker.getViewVector(1f).scale(attacker.entityInteractionRange() + 2)), 0.0);
+		}
+		if (direct instanceof LivingEntity mob) {
+			return box.touchesPart(fin, mob.getBoundingBox(), 1.0);
+		}
+		if (direct != null) {
+			Vec3 at = direct.position().add(0, direct.getBbHeight() / 2, 0), v = direct.getDeltaMovement();
+			if (box.touchesPart(fin, direct.getBoundingBox(), 0.3)) {
+				return true;
+			}
+			return v.lengthSqr() > 1.0e-4 && firstOnFin(box, body, fin, at.subtract(v), at.add(v.scale(2)), 0.3);
+		}
+		Vec3 at = source.getSourcePosition();
+		return at != null && box.touchesPart(fin, new AABB(at, at), 1.0);
+	}
+
+	/** Does the segment meet the fin, and no later than the body? */
+	private static boolean firstOnFin(AlienHitBody.Box box, AlienHitBody.Part body, AlienHitBody.Part fin, Vec3 from, Vec3 to, double grow) {
+		java.util.Optional<Vec3> onFin = box.clipPart(fin, from, to, grow);
+		if (onFin.isEmpty()) {
+			return false;
+		}
+		java.util.Optional<Vec3> onBody = box.clipPart(body, from, to, 0.0);
+		return onBody.isEmpty() || from.distanceToSqr(onFin.get()) <= from.distanceToSqr(onBody.get()) + 1.0e-6;
 	}
 
 	// ---------------------------------------------------------------- lifecycle

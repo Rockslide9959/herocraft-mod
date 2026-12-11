@@ -93,6 +93,8 @@ public final class BifrostTravel {
 	public static final double PLAYER_RADIUS = 4.0;
 	/** A rider further than this from where the beam holds them (lag, knockback) is snapped back. */
 	private static final double SNAP = 1.25;
+	/** v0.18.5: the most a rider is ever pushed in one tick by the beam (the rise and the descent move well under 1). */
+	public static final double MAX_STEP = 2.0;
 
 	/** Game time the caster raised Stormbreaker (0 = not casting). Synced to everyone: drives the raise pose and the axe arcs. */
 	public static final AttachmentType<Long> CAST = AttachmentRegistry.create(ProjectHeroMod.id("bifrost_cast"),
@@ -128,28 +130,47 @@ public final class BifrostTravel {
 	private static final class Run {
 		final UUID caster;
 		final ResourceKey<Level> dimension;
-		final long start;
+		/** Game time the trip started; moved on a tick at a time while the riders wait at the top for the destination. */
+		long start;
 		final Vec3 origin;
+		/** v0.18.5: the spot asked for; {@link #landing} is null until its chunks are loaded and a safe spot found there. */
+		final BlockPos target;
 		BlockPos landing;
 		final float radius;
 		final List<Rider> riders = new ArrayList<>();
+		/** v0.18.5: every chunk this trip holds a {@link #TICKET} on (released when it ends). */
+		final Set<Long> held = new java.util.HashSet<>();
+		int waited;
+		/** Wall-clock time the wait at the top began (0 = not waiting): the give-up needs both MAX_WAIT ticks and 30 s. */
+		long waitSinceNs;
+		/** v0.18.5: the destination loaded with nowhere safe on it (or never finished loading): lowered back at the top. */
+		boolean failed;
 		boolean struck;
 		boolean transported;
 		boolean aborted;
 
-		Run(UUID caster, ResourceKey<Level> dimension, long start, Vec3 origin, BlockPos landing, float radius) {
+		Run(UUID caster, ResourceKey<Level> dimension, long start, Vec3 origin, BlockPos target, BlockPos landing, float radius) {
 			this.caster = caster;
 			this.dimension = dimension;
 			this.start = start;
 			this.origin = origin;
+			this.target = target;
 			this.landing = landing;
 			this.radius = radius;
 		}
 	}
 
+	/**
+	 * v0.18.5: the longest the riders wait at the top of the beam for an unloaded destination to finish loading (generating)
+	 * before the trip is called off and they are lowered back down (cooldown refunded). Normally it is ready long before.
+	 */
+	public static final int MAX_WAIT = 30 * 20;
+
 	private static final Map<UUID, Run> RUNS = new LinkedHashMap<>();
 	/** Rider UUID -> caster UUID. */
 	private static final Map<UUID, UUID> RIDING = new HashMap<>();
+	/** Tests only: the largest per-tick velocity given to a rider (see {@link #maxStepForTests}). */
+	private static double maxStep;
 
 	private BifrostTravel() {
 	}
@@ -163,6 +184,7 @@ public final class BifrostTravel {
 	public static void clearSessionState() {
 		RUNS.clear();
 		RIDING.clear();
+		maxStep = 0;
 	}
 
 	/** In a Bifrost trip right now (casting or riding). */
@@ -212,8 +234,33 @@ public final class BifrostTravel {
 		return out;
 	}
 
-	/** Called by {@link Bifrost#travelTo} once the trip is validated (landing found, cooldown spent). */
-	static void begin(ServerPlayer caster, BlockPos landing) {
+	/**
+	 * v0.18.5: whether the chunk holding block {@code x, z} is loaded and fully generated right now. Only such chunks are
+	 * looked at by the Bifrost: reading a block anywhere else would load (and generate) the chunk on the main thread and
+	 * freeze the whole server while it does.
+	 */
+	public static boolean chunkReady(ServerLevel level, int x, int z) {
+		return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
+	}
+
+	/** Every chunk within one of the one holding block {@code x, z} is ready (where the riders' landings can fall). */
+	private static boolean areaReady(ServerLevel level, BlockPos at) {
+		for (int dx = -16; dx <= 16; dx += 16) {
+			for (int dz = -16; dz <= 16; dz += 16) {
+				if (!chunkReady(level, at.getX() + dx, at.getZ() + dz)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Called by {@link Bifrost#travelTo} once the trip is validated (cooldown spent). {@code landing} is the safe spot when the
+	 * destination was already loaded, else null: then {@code target}'s chunks load in the background and the landing is found
+	 * the moment they are ready (see {@link #resolve}).
+	 */
+	static void begin(ServerPlayer caster, BlockPos landing, BlockPos target) {
 		ServerLevel level = caster.serverLevel();
 		long now = level.getGameTime();
 		Vec3 origin = caster.position();
@@ -222,7 +269,7 @@ public final class BifrostTravel {
 		for (Entity e : who) {
 			spread = Math.max(spread, Math.hypot(e.getX() - origin.x, e.getZ() - origin.z) + e.getBbWidth() * 0.5);
 		}
-		Run run = new Run(caster.getUUID(), level.dimension(), now, origin, landing, (float) Mth.clamp(spread + 1.0, 1.6, 5.5));
+		Run run = new Run(caster.getUUID(), level.dimension(), now, origin, target, landing, (float) Mth.clamp(spread + 1.0, 1.6, 5.5));
 		for (Entity e : who) {
 			if (e.isPassenger()) {
 				e.stopRiding();
@@ -240,7 +287,9 @@ public final class BifrostTravel {
 				}
 			}
 		}
-		planLandings(level, run);
+		if (run.landing != null) {
+			planLandings(level, run);
+		}
 		caster.setAttached(CAST, now);
 		RUNS.put(caster.getUUID(), run);
 		holdChunks(level, run);
@@ -267,11 +316,48 @@ public final class BifrostTravel {
 		return h;
 	}
 
+	/**
+	 * Holds (asks for, if not loaded yet) the destination: a ticket on the target's chunk and its neighbours, and on every
+	 * rider's landing chunk. A ticket only queues the load -- the chunks are read or generated off the main thread.
+	 */
 	private static void holdChunks(ServerLevel level, Run run) {
-		for (Rider r : run.riders) {
-			ChunkPos c = new ChunkPos(BlockPos.containing(r.landing));
-			level.getChunkSource().addRegionTicket(TICKET, c, 1, c);
+		hold(level, run, new ChunkPos(run.landing != null ? run.landing : run.target));
+		if (run.landing != null) {
+			for (Rider r : run.riders) {
+				if (r.landing != null) {
+					hold(level, run, new ChunkPos(BlockPos.containing(r.landing)));
+				}
+			}
 		}
+	}
+
+	private static void hold(ServerLevel level, Run run, ChunkPos c) {
+		level.getChunkSource().addRegionTicket(TICKET, c, 1, c);
+		run.held.add(c.toLong());
+	}
+
+	/** v0.18.5: lets go of every chunk this trip held, the moment it ends (no waiting for the ticket to time out). */
+	private static void releaseChunks(ServerLevel level, Run run) {
+		for (long l : run.held) {
+			ChunkPos c = new ChunkPos(l);
+			level.getChunkSource().removeRegionTicket(TICKET, c, 1, c);
+		}
+		run.held.clear();
+	}
+
+	/**
+	 * v0.18.5: an unloaded destination finished loading -- find the landing there. False when there is nowhere safe: before
+	 * the strike the trip is simply called off (cooldown refunded), after it the beam lowers everyone back down.
+	 */
+	private static boolean resolve(ServerLevel level, Run run, int t) {
+		BlockPos landing = Bifrost.findSafeLanding(level, run.target.getX(), run.target.getY(), run.target.getZ());
+		if (landing == null) {
+			return false;
+		}
+		run.landing = landing;
+		planLandings(level, run);
+		holdChunks(level, run);
+		return true;
 	}
 
 	// ---------------------------------------------------------------- tick
@@ -298,10 +384,44 @@ public final class BifrostTravel {
 		if (t % 20 == 0) {
 			holdChunks(level, run);
 		}
-		fx(level, run, caster, t);
-		if (t >= TRANSPORT && !run.transported) { // >=: a jump in game time (/time add) must not skip it
-			transport(level, run);
+		// v0.18.5: an unloaded destination is loading in the background -- look for the landing once it is ready
+		if (run.landing == null && !run.failed && areaReady(level, run.target) && !resolve(level, run, t)) {
+			if (!run.struck) {
+				cancel(level, run, caster); // nothing but the raised axe seen yet: just call it off
+				return true;
+			}
+			run.failed = true; // the beam lowers everyone back down at the top of the rise
 		}
+		boolean waiting = false;
+		if (t >= TRANSPORT && !run.transported) { // >=: a jump in game time (/time add) must not skip it
+			if (run.landing == null && !run.failed) {
+				if (run.waitSinceNs == 0L) {
+					run.waitSinceNs = System.nanoTime();
+				}
+				// ticks and real time both: a lagging server ticks slowly, a test server races through ticks
+				if (++run.waited <= MAX_WAIT || System.nanoTime() - run.waitSinceNs < 30_000_000_000L) {
+					// still loading: everyone waits at the top of the beam, the trip's clock held where it is
+					waiting = true;
+					t = TRANSPORT - 1;
+					run.start = level.getGameTime() - t;
+					syncClocks(level, run);
+					if (run.waited % 3 == 0) {
+						level.sendParticles(ParticleTypes.END_ROD, run.origin.x, run.origin.y + 10, run.origin.z, 4, run.radius * 0.45, 1.5,
+								run.radius * 0.45, 0.04);
+					}
+				} else {
+					run.failed = true;
+				}
+			}
+			if (!waiting) {
+				if (run.failed) {
+					abort(level, run);
+				} else {
+					transport(level, run);
+				}
+			}
+		}
+		fx(level, run, caster, t);
 		Iterator<Rider> it = run.riders.iterator();
 		while (it.hasNext()) {
 			Rider r = it.next();
@@ -319,7 +439,13 @@ public final class BifrostTravel {
 				continue;
 			}
 			Vec3 at = heldAt(run, r, t);
-			Vec3 next = heldAt(run, r, t + 1);
+			// v0.18.5: never aim the velocity across the jump. On the last tick of the rise "next" is the top of the column at the
+			// destination -- possibly thousands of blocks away -- and that velocity made the rider's own movement tick sweep
+			// block collisions over the whole distance: a 17-46 s server freeze per trip (the main Bifrost lag).
+			Vec3 next = waiting || t + 1 == TRANSPORT ? at : heldAt(run, r, t + 1);
+			if (next.distanceToSqr(at) > MAX_STEP * MAX_STEP) {
+				next = at;
+			}
 			hold(e, r, at, next);
 		}
 		if (t >= LAND) {
@@ -362,6 +488,7 @@ public final class BifrostTravel {
 				p.setPos(at.x, at.y, at.z);
 			}
 			p.setDeltaMovement(next.subtract(at));
+			maxStep = Math.max(maxStep, next.distanceTo(at));
 			p.hurtMarked = true;
 		} else {
 			e.setPos(at.x, at.y, at.z);
@@ -441,6 +568,34 @@ public final class BifrostTravel {
 		level.playSound(null, run.origin.x, run.origin.y, run.origin.z, SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0f, 0.8f);
 	}
 
+	/**
+	 * v0.18.5: the destination turned out to have nowhere safe before the bridge even struck -- the trip is called off as if
+	 * it had never started (the old instant "no landing" answer), the cooldown refunded.
+	 */
+	private static void cancel(ServerLevel level, Run run, ServerPlayer caster) {
+		run.aborted = true;
+		for (Rider r : run.riders) {
+			r.landing = r.start;
+		}
+		if (caster != null) {
+			caster.setAttached(ModAttachments.BIFROST_READY_AT, 0L);
+			caster.displayClientMessage(Component.translatable(Bifrost.Result.NO_LANDING.messageKey()), true);
+			level.playSound(null, caster.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.6f, 1.4f);
+		}
+	}
+
+	/** Re-sends the trip's start to the clients (the poses and flashes follow it) after the clock was held. */
+	private static void syncClocks(ServerLevel level, Run run) {
+		for (Rider r : run.riders) {
+			if (r.player && level.getEntity(r.id) instanceof ServerPlayer p) {
+				p.setAttached(RIDE, run.start);
+				if (r.id.equals(run.caster)) {
+					p.setAttached(CAST, run.start);
+				}
+			}
+		}
+	}
+
 	private static void land(Entity e, Rider r) {
 		if (e instanceof ServerPlayer p) {
 			p.connection.teleport(r.landing.x, r.landing.y, r.landing.z, 0f, 0f, Set.of(RelativeMovement.X_ROT, RelativeMovement.Y_ROT));
@@ -463,6 +618,9 @@ public final class BifrostTravel {
 
 	private static void finish(MinecraftServer server, Run run) {
 		ServerLevel level = server.getLevel(run.dimension);
+		if (level != null) {
+			releaseChunks(level, run);
+		}
 		for (Rider r : run.riders) {
 			Entity e = level == null ? null : level.getEntity(r.id);
 			if (e != null) {
@@ -585,10 +743,7 @@ public final class BifrostTravel {
 	}
 
 	private static void landFx(ServerLevel level, Run run, ServerPlayer caster) {
-		Vec3 to = Vec3.atBottomCenterOf(run.landing);
-		if (run.aborted) {
-			to = run.origin;
-		}
+		Vec3 to = run.aborted || run.landing == null ? run.origin : Vec3.atBottomCenterOf(run.landing);
 		Bifrost.burnMark(level, to, run.radius / 3.2f);
 		Bifrost.rainbowRing(level, to, run.radius);
 		level.playSound(null, to.x, to.y, to.z, SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.8f, 1.1f);
@@ -612,6 +767,38 @@ public final class BifrostTravel {
 	}
 
 	// ---------------------------------------------------------------- tests
+
+	/** Test hook (v0.18.5): the chunks {@code caster}'s trip holds a ticket on right now (empty when no trip runs). */
+	/** Test hook (v0.18.5): the biggest velocity the beam has given any rider since the last reset (never a jump across). */
+	public static double maxStepForTests() {
+		return maxStep;
+	}
+
+	public static void resetMaxStepForTests() {
+		maxStep = 0;
+	}
+
+	public static Set<ChunkPos> heldChunksForTests(ServerPlayer caster) {
+		Run run = RUNS.get(caster.getUUID());
+		Set<ChunkPos> out = new java.util.HashSet<>();
+		if (run != null) {
+			for (long l : run.held) {
+				out.add(new ChunkPos(l));
+			}
+		}
+		return out;
+	}
+
+	/** Test hook (v0.18.5): {@code caster}'s trip is still waiting for its destination to load (no landing found yet). */
+	public static boolean waitingForDestinationForTests(ServerPlayer caster) {
+		Run run = RUNS.get(caster.getUUID());
+		return run != null && run.landing == null;
+	}
+
+	/** The ticket type that holds a trip's destination (tests look for it in the chunk tickets). */
+	public static TicketType<ChunkPos> ticketTypeForTests() {
+		return TICKET;
+	}
 
 	/** Test hook: plays the rest of {@code caster}'s trip out at once (every remaining tick, in order). */
 	public static void finishForTests(ServerPlayer caster) {

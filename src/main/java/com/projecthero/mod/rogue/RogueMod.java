@@ -57,6 +57,8 @@ public final class RogueMod {
 		RogueItems.initialize();
 		RogueDamage.initialize();
 		RogueStolenList.fill();
+		RogueNet.initialize();
+		RogueMemories.initialize();
 		com.projecthero.mod.gambit.GambitDuo.rogue = Rogue::hasPower; // the two of them in one squad: 10% more damage each
 		PayloadTypeRegistry.playC2S().register(FlightPayload.TYPE, FlightPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(FlightPayload.TYPE, (payload, c) -> {
@@ -90,6 +92,8 @@ public final class RogueMod {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Rogue.stopAll(handler.getPlayer());
 			RogueMoves.forget(handler.getPlayer().getUUID());
+			RogueAbsorb.forget(handler.getPlayer().getUUID());
+			RogueMemories.forget(handler.getPlayer().getUUID());
 		});
 		Mutants.register(new Mutants.Mutant(Rogue.KEY, Rogue::hasPower, Rogue::grant, RogueMod::burst, Rogue.DRAIN));
 	}
@@ -124,35 +128,40 @@ public final class RogueMod {
 	}
 
 	public static void handle(ServerPlayer p, AbilitySlot slot, boolean pressed) {
-		String id = moveFor(slot);
-		if (pressed && id != null) {
+		if (!pressed) {
+			RogueMoves.release(p, RogueMoves.moveFor(slot, false));
+			return;
+		}
+		String id = RogueMoves.moveFor(slot, p.isShiftKeyDown());
+		if (id != null) {
 			RogueMoves.use(p, id);
 		}
 	}
 
-	/** R G X Z V C; null for H and N. */
+	/** R G X Z V C without Shift; null for H and N. */
 	public static String moveFor(AbilitySlot slot) {
-		return switch (slot) {
-			case SLOT_1 -> RogueMoves.HAYMAKER;
-			case SLOT_2 -> RogueMoves.DRAIN;
-			case SLOT_3 -> RogueMoves.DASH;
-			case SLOT_4 -> RogueMoves.SLAM;
-			case SLOT_5 -> RogueMoves.GLOVES;
-			case SLOT_6 -> RogueMoves.STOLEN;
-			default -> null;
-		};
+		return RogueMoves.moveFor(slot, false);
 	}
 
 	/** For the HUD's cooldown sweep. */
-	public static int maxCooldown(String id, String held) {
+	public static int maxCooldown(net.minecraft.world.entity.player.Player p, String id, String held) {
+		int step = Rogue.awakened(p) ? 1 : 0;
 		return switch (id) {
 			case RogueMoves.HAYMAKER -> RogueConfig.PUNCH_COOLDOWN;
 			case RogueMoves.DRAIN -> RogueConfig.DRAIN_COOLDOWN;
-			case RogueMoves.DASH -> RogueConfig.DASH_COOLDOWN;
+			case RogueMoves.DASH -> RogueConfig.DASH_COOLDOWN[step];
+			case RogueMoves.EVADE -> step == 1 ? RogueConfig.LIFTOFF_COOLDOWN : RogueConfig.ROLL_COOLDOWN;
 			case RogueMoves.SLAM -> RogueConfig.SLAM_COOLDOWN;
-			case RogueMoves.STOLEN -> RogueSteal.byId(held) == null ? 1 : RogueSteal.byId(held).cooldown();
+			case RogueMoves.ULTIMATE -> step == 1 ? RogueConfig.SURGE_COOLDOWN : RogueConfig.NOVA_COOLDOWN;
+			case RogueMoves.WRECK -> RogueConfig.WRECK_COOLDOWN;
+			case RogueMoves.STOLEN -> RogueSteal.cooldown(p, held);
 			default -> RogueConfig.GLOVES_COOLDOWN;
 		};
+	}
+
+	/** The cooldown entry of a key's move (the stolen move's is per move). */
+	public static String cooldownId(net.minecraft.world.entity.player.Player p, String id) {
+		return RogueMoves.STOLEN.equals(id) ? RogueSteal.cooldownKey(Rogue.held(p)) : id;
 	}
 
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
