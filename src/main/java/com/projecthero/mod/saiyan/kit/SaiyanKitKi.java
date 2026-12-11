@@ -52,13 +52,13 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * <ul>
  *   <li>G, {@code ki_blast}: Ki Blast Volley -- one tap, 6 homing spheres from alternating hands in 1.5 s. Super Saiyan's fly 25%
  *   faster; Blue's pierce.</li>
- *   <li>G held (release to fire), {@code beam}: Kamehameha -- 2.5 s to full charge, up to 3x by 10 s; size, range and damage grow. It breaks weak
- *   blocks and beam-clashes ({@link BeamClash#report} every live tick).</li>
+ *   <li>G held (release to fire), {@code beam}: Kamehameha -- 2.5 s to full charge, up to 3x by 10 s; size, range and damage grow. v0.18.5: it
+ *   fires 6 s, 10 s from a full charge. It breaks weak blocks and beam-clashes ({@link BeamClash#report} every live tick).</li>
  *   <li>C, {@code kiai}: Kiai Burst -- a shout that throws everyone back and wipes out projectiles. Mastered Ultra Instinct: the
  *   Silver Dragon Flash, wider, and it launches them.</li>
- *   <li>Shift+V, {@code disc}: Destructo Disc -- thrown flat and straight, 40 blocks, through everyone; cuts leaves, plants and an
- *   ape's tail.</li>
- *   <li>Shift+Z, {@code flare}: Solar Flare -- blinds and stuns everyone who can see it; mobs lose their target.</li>
+ *   <li>Shift+V, {@code flare}: Solar Flare (v0.18.5: was Base's Shift+Z) -- blinds and stuns everyone who can see it; mobs lose their target.</li>
+ *   <li>v0.18.5: the forms' Z beams ({@link SaiyanKitSignature.Beam}) run through the Kamehameha's code, and X while charging is the
+ *   Instant Kamehameha ({@link SaiyanKit#instantKame}).</li>
  * </ul>
  * Ki spheres are simulated here (not entities) and drawn by every client from {@link SaiyanKitFxPayload#SHOT}, re-sent as they turn.
  */
@@ -71,8 +71,6 @@ final class SaiyanKitKi {
 		final float damage;
 		final int rgb;
 		final boolean pierce;
-		/** A Destructo Disc, not a sphere. */
-		final boolean disc;
 		final Set<Integer> hit = new HashSet<>();
 		Vec3 pos;
 		Vec3 vel;
@@ -80,7 +78,7 @@ final class SaiyanKitKi {
 		int life;
 		int age;
 
-		Shot(int id, ServerPlayer p, Vec3 pos, Vec3 vel, LivingEntity target, float damage, int rgb, boolean pierce, boolean disc) {
+		Shot(int id, ServerPlayer p, Vec3 pos, Vec3 vel, LivingEntity target, float damage, int rgb, boolean pierce) {
 			this.id = id;
 			this.owner = p.getUUID();
 			this.level = level(p);
@@ -90,8 +88,7 @@ final class SaiyanKitKi {
 			this.damage = damage;
 			this.rgb = rgb;
 			this.pierce = pierce;
-			this.disc = disc;
-			this.life = (int) Math.ceil((disc ? SaiyanKitConfig.DISC_RANGE : SaiyanKitConfig.BLAST_RANGE) / vel.length());
+			this.life = (int) Math.ceil(SaiyanKitConfig.BLAST_RANGE / vel.length());
 		}
 	}
 
@@ -165,7 +162,7 @@ final class SaiyanKitKi {
 		Vec3 dir = p.getLookAngle().yRot((hand % 2 == 0 ? -1 : 1) * (r.target == null ? 0.01f : 0.16f));
 		double speed = SaiyanKitConfig.BLAST_SPEED * (form.firstSuper() ? SaiyanKitConfig.BLAST_SSJ_SPEED : 1.0);
 		boolean blue = form == SaiyanForm.SSB;
-		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), r.target, damage(p, SaiyanKitConfig.BLAST), kiColor(form), blue, false);
+		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), r.target, damage(p, SaiyanKitConfig.BLAST), kiColor(form), blue);
 		SHOTS.add(s);
 		show(s, p.getId());
 		anim(p, hand % 2 == 0 ? ANIM_BLAST_R : ANIM_BLAST_L);
@@ -212,10 +209,7 @@ final class SaiyanKitKi {
 			}
 			s.age++;
 			Vec3 next = s.pos.add(s.vel);
-			if (s.disc) {
-				mow(owner, s, next);
-			}
-			double wide = s.disc ? SaiyanKitConfig.DISC_SIZE : SaiyanKitConfig.BLAST_SIZE, high = s.disc ? SaiyanKitConfig.DISC_THICK : wide;
+			double wide = SaiyanKitConfig.BLAST_SIZE, high = wide;
 			BlockHitResult wall = s.level.clip(new ClipContext(s.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 			boolean over = wall.getType() != HitResult.Type.MISS;
 			if (over) {
@@ -237,15 +231,8 @@ final class SaiyanKitKi {
 					break;
 				}
 				s.hit.add(first.getId());
-				boolean landed = strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
-				if (s.disc) {
-					soundAt(s.level, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 1.5f);
-					if (landed && first instanceof ServerPlayer ape && Saiyan.hasPower(ape) && Saiyan.form(ape).ape() && ape.isAlive()) {
-						com.projecthero.mod.saiyan.ape.SaiyanApe.cutTail(ape);
-					}
-				} else {
-					soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
-				}
+				strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
+				soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
 				if (!s.pierce) {
 					next = at;
 					over = true;
@@ -264,66 +251,6 @@ final class SaiyanKitKi {
 		}
 	}
 
-	// ---------------------------------------------------------------- Shift+V: Destructo Disc
-
-	static void disc(ServerPlayer p) {
-		cooldown(p, DISC);
-		begin(p, DISC, true);
-		anim(p, ANIM_DISC);
-		sound(p, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5f, 1.9f);
-	}
-
-
-	static void tickDisc(ServerPlayer p, Run r, long age) {
-		p.resetFallDistance();
-		if (age < SaiyanKitConfig.DISC_THROW) {
-			slow(p, 0.6, 1.0);
-			return;
-		}
-		if (r.stage == 0) {
-			r.stage = 1;
-			// straight down the crosshair: aimed from the hand it would dive into the ground behind a close target
-			Vec3 from = p.getEyePosition(), dir = p.getLookAngle();
-			Shot s = new Shot(nextShot++, p, from, dir.scale(SaiyanKitConfig.DISC_SPEED), null, damage(p, SaiyanKitConfig.DISC), kiColor(Saiyan.form(p)), true, true);
-			SHOTS.add(s);
-			fxAt(s.level, s.pos, SaiyanKitFxPayload.DISC, p.getId(), s.pos, s.vel, SaiyanKitConfig.DISC_SIZE, s.rgb, s.id);
-			sound(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.5f, 1.7f);
-			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.2f);
-		}
-		if (age >= SaiyanKitConfig.DISC_END) {
-			end(p, r);
-		}
-	}
-
-	/** Leaves and plants in the disc's way are cut and drop what they would (with mobGriefing on). Young crops and saplings stay. */
-	private static void mow(ServerPlayer p, Shot s, Vec3 next) {
-		if (!s.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) || !HeroConfig.get().abilityTerrainDamage) {
-			return;
-		}
-		int left = SaiyanKitConfig.DISC_CUTS_A_TICK;
-		double w = SaiyanKitConfig.DISC_SIZE;
-		Set<BlockPos> seen = new HashSet<>();
-		for (double k = 0.0; k <= 1.0; k += 0.25) {
-			Vec3 c = s.pos.lerp(next, k);
-			for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(c.x - w, c.y - 0.3, c.z - w), BlockPos.containing(c.x + w, c.y + 0.3, c.z + w))) {
-				BlockPos b = q.immutable();
-				if (left > 0 && seen.add(b) && s.level.hasChunkAt(b) && cuttable(s.level.getBlockState(b)) && s.level.mayInteract(p, b)) {
-					s.level.destroyBlock(b, true, p);
-					left--;
-				}
-			}
-		}
-	}
-
-	static boolean cuttable(BlockState b) {
-		if (b.getBlock() instanceof CropBlock crop) {
-			return crop.isMaxAge(b);
-		}
-		return b.is(BlockTags.LEAVES) || b.getBlock() instanceof BushBlock && !(b.getBlock() instanceof SaplingBlock) && !(b.getBlock() instanceof StemBlock)
-				&& !(b.getBlock() instanceof NetherWartBlock) && !(b.getBlock() instanceof LiquidBlockContainer)
-				|| b.getBlock() instanceof VineBlock || b.is(Blocks.SUGAR_CANE) || b.is(Blocks.BAMBOO);
-	}
-
 	// ---------------------------------------------------------------- G held: Kamehameha
 
 	/** Where the beam leaves the hands: chest height, just in front. */
@@ -340,42 +267,78 @@ final class SaiyanKitKi {
 		return SaiyanKitConfig.BEAM_RANGE + SaiyanKitConfig.BEAM_RANGE_CHARGE * c;
 	}
 
-	// v0.18.2: the 10x Kamehameha (SSJ4) and the Final Flash (Blue) on Shift+Z run through the same code with their own numbers
+	// v0.18.5: the forms' Z beams run through the same code with their own numbers (SaiyanKitSignature.Beam)
 	private static double width(Run r, SaiyanForm f, float c) {
-		return switch (r.id) {
-			case SaiyanKitSignature.TEN_X -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE) * SaiyanKitSignature.TEN_X_WIDTH;
-			case SaiyanKitSignature.FINAL_FLASH -> (SaiyanKitConfig.BEAM_WIDTH + SaiyanKitConfig.BEAM_WIDTH_CHARGE * c) * SaiyanKitSignature.FINAL_FLASH_WIDTH;
-			default -> beamWidth(f, c) * (1.0 + SaiyanKitConfig.BEAM_OVER_WIDTH * r.over);
-		};
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		if (b == null) {
+			return beamWidth(f, c) * (1.0 + SaiyanKitConfig.BEAM_OVER_WIDTH * r.over);
+		}
+		double w = b.width();
+		if (SaiyanKitSignature.KAIOKEN_KAME.equals(r.id)) {
+			w += SaiyanKitSignature.KAIOKEN_KAME_WIDEN * Math.max(0, f.kaiokenLevel() - 1);
+		}
+		return b.charge() <= 0 ? w : w * (0.55 + 0.45 * c);
 	}
 
 	private static double range(Run r, SaiyanForm f, float c) {
-		return switch (r.id) {
-			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_RANGE;
-			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_RANGE + SaiyanKitSignature.FINAL_FLASH_RANGE_CHARGE * c;
-			default -> beamRange(f, c);
-		};
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? beamRange(f, c) : b.range();
 	}
 
 	private static int colour(Run r, SaiyanForm f) {
-		return switch (r.id) {
-			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_COLOR;
-			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_COLOR;
-			default -> kameColor(f);
-		};
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? kameColor(f) : b.rgb();
+	}
+
+	/** v0.18.5: the beam's outer colour (the Kamehameha's is its own colour). */
+	private static int edge(Run r, SaiyanForm f) {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? kameColor(f) : b.edge();
 	}
 
 	private static int fullCharge(String id) {
-		return SaiyanKitSignature.FINAL_FLASH.equals(id) ? SaiyanKitSignature.FINAL_FLASH_CHARGE : SaiyanKitConfig.BEAM_FULL_CHARGE;
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(id);
+		return b == null ? SaiyanKitConfig.BEAM_FULL_CHARGE : Math.max(1, b.charge());
 	}
 
+	/** v0.18.5 (user): the Kamehameha fires {@link SaiyanKitConfig#BEAM_FIRE_MIN} ticks at no charge to {@link SaiyanKitConfig#BEAM_FIRE_MAX} at full. */
+	public static int kameFireTicks(float charge) {
+		float c = Math.max(0f, Math.min(1f, charge));
+		return Math.round(SaiyanKitConfig.BEAM_FIRE_MIN + (SaiyanKitConfig.BEAM_FIRE_MAX - SaiyanKitConfig.BEAM_FIRE_MIN) * c);
+	}
+
+	private static int fireTicks(Run r) {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? kameFireTicks(r.charge) : b.fire();
+	}
+
+	/** The beam's whole damage on someone in it from start to end. */
 	private static float damageOf(Player p, Run r) {
-		float[] range = switch (r.id) {
-			case SaiyanKitSignature.TEN_X -> SaiyanKitSignature.TEN_X_DMG;
-			case SaiyanKitSignature.FINAL_FLASH -> SaiyanKitSignature.FINAL_FLASH_DMG;
-			default -> SaiyanKitConfig.BEAM;
-		};
-		return damage(p, range) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge) * overMult(r.over);
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		float[] range = b == null ? SaiyanKitConfig.BEAM : b.damage();
+		float mult = 1f;
+		SaiyanForm f = Saiyan.form(p);
+		if (SaiyanKitSignature.KAIOKEN_KAME.equals(r.id)) {
+			mult += SaiyanKitSignature.KAIOKEN_KAME_LEVEL * Math.max(0, f.kaiokenLevel() - 1);
+		} else if (SaiyanKitSignature.SUPER_KAME.equals(r.id) && f == SaiyanForm.SSJ_FULL) {
+			mult = SaiyanKitSignature.FULL_POWER_KAME;
+		}
+		float share = b != null && b.charge() <= 0 ? 1f : SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge;
+		return damage(p, range) * share * overMult(r.over) * mult;
+	}
+
+	/**
+	 * One pulse of the beam on someone: the Kamehameha's is {@link SaiyanKitConfig#BEAM_PULSE_SHARE} of its damage (the longer it fires, the more
+	 * pulses); a Z beam's is its damage split over its pulses.
+	 */
+	static float pulseDamage(Player p, Run r) {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? damageOf(p, r) * SaiyanKitConfig.BEAM_PULSE_SHARE : damageOf(p, r) / pulses(b.fire());
+	}
+
+	/** How many pulses a beam that fires {@code fire} ticks gives (on fire ticks 1, 11, 21...). */
+	public static int pulses(int fire) {
+		return Math.max(1, (fire - 1) / SaiyanKitConfig.BEAM_PULSE_EVERY + 1);
 	}
 
 	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} (0..1) of the way from full charge to 10 s: 1 rising to 3. */
@@ -383,7 +346,7 @@ final class SaiyanKitKi {
 		return 1f + (SaiyanKitConfig.BEAM_OVER_MULT - 1f) * Math.max(0f, Math.min(1f, over));
 	}
 
-	/** The beam's total damage on one creature at charge {@code c} (0..1). */
+	/** The Kamehameha's {@link SaiyanKitConfig#BEAM} at charge {@code c} (0..1); a pulse is {@link SaiyanKitConfig#BEAM_PULSE_SHARE} of it. */
 	static float beamDamage(Player p, float c) {
 		return damage(p, SaiyanKitConfig.BEAM) * (SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * c);
 	}
@@ -408,14 +371,16 @@ final class SaiyanKitKi {
 		r.stage = Math.min(held, fullCharge(id));
 		r.charge = r.stage / (float) fullCharge(id);
 		SaiyanForm f = Saiyan.form(p);
-		if (SaiyanKitSignature.TEN_X.equals(id)) {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(id);
+		if (b != null && b.charge() <= 0) {
 			r.stage = fullCharge(id);
 			r.charge = 1f;
-			r.held = false; // no charge: it fires on the next tick
+			r.held = false;
+			r.instant = true; // no charge: it fires on the next tick
 			return;
 		}
-		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), Vec3.ZERO, fullCharge(id) - r.stage, colour(r, f), 0);
-		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, SaiyanKitSignature.FINAL_FLASH.equals(id) ? 0.85f : 1.0f);
+		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), new Vec3(edge(r, f), 0, 0), fullCharge(id) - r.stage, colour(r, f), 0);
+		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, b != null ? 0.85f : 1.0f);
 	}
 
 	static void tickBeam(ServerPlayer p, Run r, long now) {
@@ -444,18 +409,18 @@ final class SaiyanKitKi {
 			} else {
 				slow(p, 0.45, 1.0);
 			}
-			boolean instant = SaiyanKitSignature.TEN_X.equals(r.id);
+			boolean instant = r.instant;
 			if (instant || !r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= last) {
-				r.fired = now;
-				anim(p, ANIM_KAME_FIRE);
-				fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), Vec3.ZERO, r.charge,
-						colour(r, form), SaiyanKitConfig.BEAM_FIRE_TICKS);
-				sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (instant ? 0.85f : SaiyanKitSignature.FINAL_FLASH.equals(r.id) ? 0.95f : 1.05f) - 0.1f * r.charge);
+				fire(p, r, now, form, instant);
 			}
 			return;
 		}
+		SaiyanKitSignature.Beam spec = SaiyanKitSignature.beamOf(r.id);
 		Vec3 from = beamFrom(p);
 		Vec3 look = p.getLookAngle();
+		if (spec != null && spec.homing()) {
+			look = homing(p, r, now);
+		}
 		double range = range(r, form, r.charge);
 		int rgb = colour(r, form);
 		float push = beamPower(p, r.charge) * (BEAM.equals(r.id) ? 1f : 1.25f);
@@ -466,7 +431,7 @@ final class SaiyanKitKi {
 			return;
 		}
 		long fireAge = now - r.fired;
-		if (fireAge >= SaiyanKitConfig.BEAM_FIRE_TICKS) {
+		if (fireAge >= r.fireTicks) {
 			beamEnd(p, r);
 			return;
 		}
@@ -475,23 +440,95 @@ final class SaiyanKitKi {
 			return;
 		}
 		double width = width(r, form, r.charge);
-		BlockHitResult wall = bore(p, from, from.add(look.scale(range)), width);
-		// pulses on fire ticks 1, 11 and 21
+		Vec3 end;
+		boolean splash;
+		if (spec != null && !spec.walls()) {
+			end = from.add(look.scale(range)); // the God Kamehameha goes through blocks (and breaks none)
+			splash = false;
+		} else {
+			BlockHitResult wall = bore(p, from, from.add(look.scale(range)), width);
+			end = wall.getLocation();
+			splash = wall.getType() != HitResult.Type.MISS;
+		}
+		// pulses on fire ticks 1, 11, 21...
 		if (fireAge % SaiyanKitConfig.BEAM_PULSE_EVERY != 1) {
 			return;
 		}
-		Vec3 end = wall.getLocation();
 		Set<LivingEntity> hit = along(p, from, end, width);
-		if (wall.getType() != HitResult.Type.MISS) {
+		if (splash) {
 			hit.addAll(around(p, end, width + 1.0)); // a splash where it meets a wall
 		}
-		float pulse = damageOf(p, r) / SaiyanKitConfig.BEAM_PULSES;
+		float pulse = pulseDamage(p, r);
+		int most = pulses(r.fireTicks);
 		for (LivingEntity e : hit) {
-			if (r.pulses.getOrDefault(e.getId(), 0) < SaiyanKitConfig.BEAM_PULSES && strike(p, e, from, pulse, 0.3, 0.0, false)) {
+			if (r.pulses.getOrDefault(e.getId(), 0) < most && strike(p, e, from, pulse, 0.3, 0.0, false)) {
 				r.pulses.merge(e.getId(), 1, Integer::sum);
 			}
 		}
+		if (spec != null && spec.chain() > 0) {
+			chainFromBeam(p, from, end, hit, pulse * SaiyanKitSignature.LIGHTNING_KAME_SHARE, spec.chain());
+		}
 		soundAt(level(p), end, SaiyanKitSounds.BLAST, 0.3f, 0.9f);
+	}
+
+	/** The beam goes out: its length is fixed now, the Kaioken beams take their health, and every viewer is told. */
+	private static void fire(ServerPlayer p, Run r, long now, SaiyanForm form, boolean instant) {
+		r.fired = now;
+		r.fireTicks = fireTicks(r);
+		SaiyanKitSignature.Beam spec = SaiyanKitSignature.beamOf(r.id);
+		if (spec != null && spec.hp() > 0f && !p.getAbilities().instabuild) {
+			float cost = spec.hp() * (SaiyanKitSignature.KAIOKEN_KAME.equals(spec.id()) ? Math.max(1, Saiyan.form(p).kaiokenLevel()) : 1);
+			p.setHealth(Math.max(2f, p.getHealth() - cost)); // like Kaioken: never below a heart, never a kill
+		}
+		if (spec != null && spec.homing()) {
+			r.target = SaiyanKitMelee.crosshairTarget(p, spec.range());
+			r.dir = p.getLookAngle();
+		}
+		anim(p, ANIM_KAME_FIRE);
+		fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), new Vec3(edge(r, form), spec != null && !spec.walls() ? 1 : 0, 0), r.charge,
+				colour(r, form), r.fireTicks);
+		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (instant ? 0.85f : spec != null ? 0.95f : 1.05f) - 0.1f * r.charge);
+	}
+
+	/** v0.18.5 Silver Kamehameha: the beam bends after its target, {@link SaiyanKitSignature#SILVER_TURN} degrees a tick at most; viewers follow. */
+	private static Vec3 homing(ServerPlayer p, Run r, long now) {
+		if (r.dir.lengthSqr() < 1.0e-6) {
+			r.dir = p.getLookAngle();
+		}
+		LivingEntity t = r.target;
+		Vec3 want = t != null && t.isAlive() && t.level() == p.level() ? centre(t).subtract(beamFrom(p)) : p.getLookAngle();
+		if (want.lengthSqr() > 1.0e-6) {
+			Vec3 a = r.dir.normalize(), b = want.normalize();
+			double angle = Math.acos(Math.max(-1.0, Math.min(1.0, a.dot(b))));
+			double max = Math.toRadians(SaiyanKitSignature.SILVER_TURN);
+			if (angle <= max) {
+				r.dir = b;
+			} else {
+				Vec3 side = b.subtract(a.scale(a.dot(b)));
+				side = side.lengthSqr() < 1.0e-8 ? a.cross(new Vec3(0, 1, 0.01)) : side;
+				r.dir = a.scale(Math.cos(max)).add(side.normalize().scale(Math.sin(max))).normalize();
+			}
+		}
+		if (now % 2 == 0) {
+			fx(p, SaiyanKitFxPayload.BEAM_AIM, p.getId(), r.dir, Vec3.ZERO, 0f, 0, 0);
+		}
+		return r.dir;
+	}
+
+	/** v0.18.5 Lightning Kamehameha: each pulse, bolts jump from the beam to the {@code most} nearest enemies near it (not in it). */
+	private static void chainFromBeam(ServerPlayer p, Vec3 from, Vec3 end, Set<LivingEntity> inBeam, float damage, int most) {
+		double jump = SaiyanKitSignature.LIGHTNING_KAME_JUMP;
+		List<LivingEntity> near = new ArrayList<>(along(p, from, end, jump));
+		near.removeIf(e -> inBeam.contains(e) || !HeroTargets.isHostile(p, e));
+		Vec3 seg = end.subtract(from);
+		double len2 = Math.max(1.0e-6, seg.lengthSqr());
+		near.sort(java.util.Comparator.comparingDouble(e -> centre(e).distanceToSqr(from.add(seg.scale(Math.max(0, Math.min(1, centre(e).subtract(from).dot(seg) / len2)))))));
+		for (LivingEntity e : near.subList(0, Math.min(most, near.size()))) {
+			Vec3 c = centre(e);
+			Vec3 on = from.add(seg.scale(Math.max(0, Math.min(1, c.subtract(from).dot(seg) / len2))));
+			fx(p, SaiyanKitFxPayload.LIGHTNING, e.getId(), on, c, 1f, 0xBFE6FF, 0);
+			strike(p, e, on, damage, 0.2, 0.0, false);
+		}
 	}
 
 	private static void slow(ServerPlayer p, double h, double v) {

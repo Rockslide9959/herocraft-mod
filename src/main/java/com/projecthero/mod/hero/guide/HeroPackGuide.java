@@ -186,12 +186,17 @@ public final class HeroPackGuide {
 	 * v0.17.3 Saiyan revamp: the Saiyan chapter's control rows {key, ability id}; each shows
 	 * {@code projecthero.saiyan.ability.<id>} and its {@code .desc} (the kit's moves and the core's own).
 	 */
-	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "meteor" }, { "Tap G", "ki_blast" },
-			{ "Hold G", "beam" }, { "Shift+G", "ki_explosion" }, { "X", "blink" }, { "Hold X", "transmit" }, { "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" }, { "Hold Z", "spirit_bomb" },
-			{ "Shift+Z", "flare" }, { "Shift+Z Kaioken", "kaioken_attack" }, { "Shift+Z SSJ", "meteor_smash" },
-			{ "Shift+Z SSJ2", "lightning_strike" }, { "Shift+Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z God", "god_pulse" },
-			{ "Shift+Z Blue", "final_flash" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Shift+Z UI Sign", "auto_counter" },
-			{ "Shift+Z Mastered UI", "auto_counter_mastered" }, { "Hold V", "charge" }, { "Shift+V", "disc" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
+	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "dragon_throw" }, { "Tap G", "ki_blast" },
+			{ "Hold G", "beam" }, { "X while charging G", "instant_kamehameha" }, { "Shift+G", "ki_explosion" }, { "X", "blink" }, { "Hold X", "transmit" },
+			{ "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" },
+			// v0.18.5: Z = each form's ultimate, Shift+Z its strong move
+			{ "Hold Z Base", "spirit_bomb" }, { "Shift+Z Base", "power_pole" }, { "Z Kaioken", "kaioken_kamehameha" }, { "Shift+Z Kaioken", "kaioken_attack" },
+			{ "Z SSJ", "super_kamehameha" }, { "Shift+Z SSJ", "meteor_smash" }, { "Z SSJ2", "lightning_kamehameha" }, { "Shift+Z SSJ2", "lightning_strike" },
+			{ "Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ3", "meteor_combination" }, { "Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z SSJ4", "dragon_fist_explosion" },
+			{ "Z God", "god_kamehameha" }, { "Shift+Z God", "god_pulse" }, { "Z Blue", "blue_kamehameha_surge" }, { "Shift+Z Blue", "meteor_crash" },
+			{ "Z Blue Kaioken", "kaioken_x20_kamehameha" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Z UI Sign", "silver_kamehameha" },
+			{ "Shift+Z UI Sign", "blitz" }, { "Z Mastered UI", "silver_dragon_flash" }, { "Shift+Z Mastered UI", "blitz_mastered" },
+			{ "Ultra Instinct", "auto_counter" }, { "Hold V", "charge" }, { "Shift+V", "flare" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
 			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
@@ -2380,7 +2385,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			// v0.18.2: the core, every form, then every key
 			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "ritual_beacon", "outfits", "potara", "tail", "changing", "signature", "kaioken", "ssj", "ssj2", "ssj3", "flicker",
-					"ssg", "ssb", "ssb_kaioken", "calm", "moon", "ape", "ssj4"}) {
+					"ssg", "ssb", "ssb_kaioken", "calm", "ultra", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
 				blank(lines);

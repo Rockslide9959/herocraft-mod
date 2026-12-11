@@ -108,6 +108,22 @@ public final class SaiyanHud {
 					0xFFD24A, clock(Math.round(fused * 20f)), fused < 10f ? VanillaHud.RED : VanillaHud.WHITE);
 			by -= 11;
 		}
+		// v0.18.5 (user): the Spirit Bomb's charge, a Meter over the Ki bar while it gathers. Full, he may transform with Z held: the
+		// bar takes the form's colour and shows what the form multiplies the bomb by
+		com.projecthero.mod.saiyan.kit.SpiritBombState bomb = com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.state(p);
+		if (bomb.phase() == com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.RISE || bomb.phase() == com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.CHARGE) {
+			float charge = bomb.phase() == com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.RISE ? 0f
+					: Math.min(1f, (mc.level.getGameTime() - bomb.since() + delta.getGameTimeDeltaPartialTick(true)) / com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.CHARGE_TICKS);
+			float boost = com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.boost(p);
+			int bombColour = form == SaiyanForm.BASE ? 0x8FD8FF : form.auraColor & 0xFFFFFF;
+			if (charge >= 1f && form == SaiyanForm.BASE && pulse) {
+				bombColour = 0xFFFFFF; // full: ready to throw, or to transform
+			}
+			String mult = "x" + String.format(java.util.Locale.ROOT, "%.2f", boost);
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.spirit_bomb"), charge, bombColour,
+					charge >= 1f ? mult : Math.round(charge * 100f) + "%", boost > 1.001f ? 0xFFE066 : VanillaHud.WHITE);
+			by -= 11;
+		}
 		// Ki
 		float ki = s.ki / Saiyan.kiMax(p);
 		int kiColour = s.charging && pulse ? 0xFFFFFF : form == SaiyanForm.BASE ? 0xFFE066 : form.auraColor & 0xFFFFFF;

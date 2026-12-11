@@ -4,25 +4,32 @@ package com.projecthero.mod.saiyan.kit;
  * v0.18.2: every number of the move kit (cooldowns in ticks, ranges in blocks). A damage is a pair {Power 0%, Power 100%}:
  * the form's Power % places the hit between them ({@code Saiyan.powered}) and nothing goes above the second. Every second value
  * is twice the first; Super Saiyan 2's critical relies on that.
- * No move costs Ki: that is for the forms.
+ * No move costs Ki: that is for the forms (the two Kaioken beams cost health, like Kaioken itself).
  *
  * <pre>
- *   key            move                   damage                       cooldown
- *   left click     Combo                  7-14 x4, then 11-22          0.6 s after the 5th hit
- *   R              Saiyan Rush            20-40 in all                 4 s
- *   Shift+R        Meteor Strike          18-36 in all                 10 s
- *   G tap          Ki Blast Volley        4-8 a blast, 6 blasts        6 s
- *   G hold         Kamehameha             30-60 at 2.5 s, to 3x at 10 s 18 s
- *   Shift+G        Ki Explosion           15-30, 6 x 20 box            8 s
- *   X tap          Instant Transmission   -                            8 s
- *   X hold         ...its menu            -                            30 s   ({@code saiyan.beacon.KiTransmission})
- *   Shift+X        Afterimage             -                            6 s
- *   C              Kiai Burst             10-20, radius 5              8 s
- *   Shift+C        Earth Breaker          16-32, radius 7              12 s
- *   Z hold         Spirit Bomb            500-1000 at full size        60 s   ({@link SaiyanSpiritBomb})
- *   Shift+V        Destructo Disc         14-28 each, pierces          10 s
- *   Shift+Z        Solar Flare            blind + stun 3 s, radius 10  20 s
+ *   v0.18.5 Goku-style kit (every form but the apes)
+ *   key            move                   damage                                     cooldown
+ *   left click     Combo                  7-14 x4, then 11-22                        0.6 s after the 5th hit
+ *   R              Saiyan Rush            20-40 in all                               4 s
+ *   Shift+R        Dragon Throw           18-36 in all: 40% as he lets go, 60% on    10 s
+ *                                         the crash; whoever it crashes into 9-18
+ *   G tap          Ki Blast Volley        4-8 a blast, 6 blasts                      6 s
+ *   G hold         Kamehameha             a pulse every 0.5 s of 3-6 (at full charge),18 s
+ *                                         up to 3x held to 10 s. It fires 6 s, 10 s from a full charge
+ *                                         (12-20 pulses: 1.2x-2x the old 30-60 total)
+ *   G hold, X      Instant Kamehameha     teleport beside the target (30 blocks), fire at once   (shares the Kamehameha's)
+ *   Shift+G        Ki Explosion           15-30, 6 x 20 box                          8 s
+ *   X tap          Instant Transmission   -                                          8 s
+ *   X hold         ...its menu            -                                          30 s   ({@code saiyan.beacon.KiTransmission})
+ *   Shift+X        Afterimage             -                                          6 s
+ *   C              Kiai Burst             10-20, radius 5                            8 s
+ *   Shift+C        Earth Breaker          16-32, radius 7                            12 s
+ *   V hold         Charge Ki              -
+ *   Shift+V        Solar Flare            blind + stun 3 s, radius 10                20 s
+ *   Z              the form's ultimate    (Base: the Spirit Bomb, {@link SaiyanSpiritBomb}) -- {@link SaiyanKitSignature}
+ *   Shift+Z        the form's strong move -- {@link SaiyanKitSignature}
  * </pre>
+ * Removed in v0.18.5: Meteor Strike, Destructo Disc, Final Flash (Vegeta's), the Auto-Counter stance (Ultra Instinct counters on its own).
  */
 public final class SaiyanKitConfig {
 	private SaiyanKitConfig() {
@@ -56,15 +63,20 @@ public final class SaiyanKitConfig {
 	public static final double DRAGON_REACH = 12.0;
 	public static final double DRAGON_WIDTH = 1.4;
 
-	// ---------------------------------------------------------------- Shift+R: Meteor Strike
-	public static final float[] METEOR_TOTAL = { 18f, 36f };
-	public static final int METEOR_COOLDOWN = 200;
-	public static final double METEOR_RANGE = 5.0;
-	/** The target rises a block a tick for this long. */
-	public static final int METEOR_RISE = 8;
-	public static final int METEOR_VANISH_AT = 9;
-	public static final int METEOR_SLAM_AT = 14;
-	public static final int METEOR_MAX = 40;
+	// ---------------------------------------------------------------- Shift+R: Dragon Throw (v0.18.5; Meteor Strike is gone)
+	/** About the old Meteor Strike. */
+	public static final float[] THROW_TOTAL = { 18f, 36f };
+	/** The share of the total dealt as he lets go; the rest lands with the crash. */
+	public static final float THROW_RELEASE_SHARE = 0.4f;
+	/** Whoever the thrown one crashes into takes this share of the total. */
+	public static final float THROW_SPLASH_SHARE = 0.5f;
+	public static final int THROW_COOLDOWN = 200;
+	public static final double THROW_RANGE = 5.0;
+	/** Pulled in front for {@link #THROW_GRAB} ticks, whirled round for {@link #THROW_SPIN} (two turns), then let go. */
+	public static final int THROW_GRAB = 3, THROW_SPIN = 12;
+	public static final double THROW_RADIUS = 1.9, THROW_SPEED = 2.2, THROW_LIFT = 0.35;
+	/** The flight is watched this long for a crash. */
+	public static final int THROW_FLIGHT = 30;
 
 	// ---------------------------------------------------------------- G: Ki Blast Volley
 	public static final float[] BLAST = { 4f, 8f };
@@ -88,25 +100,29 @@ public final class SaiyanKitConfig {
 	/** v0.18.3: 2.5 s to full (was 3 s). */
 	public static final int BEAM_FULL_CHARGE = 50;
 	public static final int BEAM_MIN_CHARGE = 8;
-	/** Held at full charge this long, it fires on its own (the Final Flash; the Kamehameha uses {@link #BEAM_MAX_TOTAL}). */
+	/** Held at full charge this long, a form's Z beam fires on its own (the Kamehameha uses {@link #BEAM_MAX_TOTAL}). */
 	public static final int BEAM_MAX_HOLD = 60;
 	/** v0.18.3: the Kamehameha may be held this long from the key going down (10 s), then it fires on its own. */
 	public static final int BEAM_MAX_TOTAL = 200;
-	/** ...and from full charge to then its damage climbs smoothly to this many times (90 to 180 at 10 s). No Ki for holding. */
+	/** ...and from full charge to then its damage climbs smoothly to this many times. No Ki for holding. */
 	public static final float BEAM_OVER_MULT = 3f;
 	/** ...and it grows this much wider by then. */
 	public static final double BEAM_OVER_WIDTH = 0.3;
 	/** Walking speed while charging the Kamehameha on the ground (a share; in the air the Saiyan hovers). */
 	public static final double BEAM_CHARGE_WALK = 0.3;
-	public static final int BEAM_FIRE_TICKS = 30;
+	/** v0.18.5 (user): the Kamehameha fires for 6 s at the least, 10 s from a full charge (in between by the charge). */
+	public static final int BEAM_FIRE_MIN = 120, BEAM_FIRE_MAX = 200;
+	/** The forms' Z beams fire this long unless they say otherwise. */
+	public static final int BEAM_FIRE_TICKS = 50;
 	/** 10 ticks apart, so a player takes all of them too. */
-	public static final int BEAM_PULSES = 3;
 	public static final int BEAM_PULSE_EVERY = 10;
+	/** v0.18.5: each Kamehameha pulse is this share of {@link #BEAM} (at its charge and overcharge): 12 pulses at 6 s = 1.2x, 20 at 10 s = 2x. */
+	public static final float BEAM_PULSE_SHARE = 0.1f;
+	/** v0.18.5 Instant Kamehameha (X while charging): beside the target within this, else this far along the look (walls stop it). */
+	public static final double INSTANT_KAME_RANGE = 30.0;
 	public static final double BEAM_RANGE = 20.0, BEAM_RANGE_CHARGE = 25.0;
 	public static final double BEAM_WIDTH = 0.5, BEAM_WIDTH_CHARGE = 0.6;
-	/** Super Saiyan 4's red 10x Kamehameha. */
-	public static final double BEAM_SSJ4_WIDTH = 1.6, BEAM_SSJ4_RANGE = 15.0;
-	/** Super Saiyan Blue's God Kamehameha. */
+	/** Super Saiyan Blue's Kamehameha is wider. */
 	public static final double BEAM_SSB_WIDTH = 1.25;
 	public static final float BEAM_BREAKS = 0.5f;
 	public static final int BEAM_BREAKS_A_TICK = 24;
@@ -150,7 +166,7 @@ public final class SaiyanKitConfig {
 	public static final int KIAI_WINDUP = 2;
 	public static final double KIAI_KNOCKBACK = 1.6;
 	public static final double KIAI_LIFT = 0.35;
-	/** Mastered Ultra Instinct's Silver Dragon Flash. */
+	/** Mastered Ultra Instinct's wider Kiai Burst that launches them. */
 	public static final double KIAI_ULTRA_RADIUS = 8.0;
 	public static final double KIAI_ULTRA_LIFT = 0.95;
 
@@ -162,19 +178,7 @@ public final class SaiyanKitConfig {
 	public static final double BREAKER_LIFT = 0.7;
 	public static final int BREAKER_MAX = 80;
 
-	// ---------------------------------------------------------------- Shift+V: Destructo Disc
-	public static final float[] DISC = { 14f, 28f };
-	public static final int DISC_COOLDOWN = 200;
-	/** The disc leaves the hand here. */
-	public static final int DISC_THROW = 14;
-	public static final int DISC_END = 22;
-	public static final double DISC_SPEED = 2.5;
-	public static final double DISC_RANGE = 40.0;
-	public static final float DISC_SIZE = 0.9f;
-	public static final double DISC_THICK = 0.3;
-	public static final int DISC_CUTS_A_TICK = 40;
-
-	// ---------------------------------------------------------------- Shift+Z: Solar Flare
+	// ---------------------------------------------------------------- Shift+V: Solar Flare (v0.18.5: was Base's Shift+Z)
 	public static final int FLARE_COOLDOWN = 400;
 	public static final double FLARE_RANGE = 10.0;
 	public static final int FLARE_TICKS = 60;

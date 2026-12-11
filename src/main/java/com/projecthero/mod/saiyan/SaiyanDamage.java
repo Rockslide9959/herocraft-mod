@@ -63,9 +63,6 @@ public final class SaiyanDamage {
 			victim.resetFallDistance();
 			return false;
 		}
-		if (com.projecthero.mod.saiyan.kit.SaiyanKitSignature.autoCounter(victim, source)) {
-			return false; // v0.18.2: the Auto-Counter stance (Shift+Z in Ultra Instinct)
-		}
 		return !SaiyanUltraInstinct.tryDodge(victim, source);
 	}
 

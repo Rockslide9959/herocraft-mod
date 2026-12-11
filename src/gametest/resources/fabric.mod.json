@@ -337,6 +337,7 @@
       "com.projecthero.mod.gametest.TransformArmourLockGameTests",
       "com.projecthero.mod.gametest.PotaraGameTests",
       "com.projecthero.mod.gametest.SaiyanSignatureGameTests",
+      "com.projecthero.mod.gametest.SaiyanMovesetGameTests",
       "com.projecthero.mod.gametest.BeamClashGameTests",
       "com.projecthero.mod.gametest.RyukoGameTests",
       "com.projecthero.mod.gametest.DinoChargeGameTests",

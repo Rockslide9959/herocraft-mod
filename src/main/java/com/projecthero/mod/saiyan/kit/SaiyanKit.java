@@ -54,21 +54,37 @@ import net.minecraft.world.phys.Vec3;
  * or creatures and is dropped by {@link #clearSessionState}.
  */
 public final class SaiyanKit {
-	public static final String COMBO = "combo", RUSH = "rush", METEOR = "meteor", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
+	public static final String COMBO = "combo", RUSH = "rush", DRAGON_THROW = "dragon_throw", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
 			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
-			DISC = "disc", TRANSMIT = "transmit", EXPLOSION = "ki_explosion";
-	/** Every keyed move, in key order (for the HUD and the tests). */
-	public static final String[] IDS = { RUSH, METEOR, KI_BLAST, BEAM, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE, DISC,
-			SaiyanKitSignature.KAIOKEN_ATTACK, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSignature.LIGHTNING, SaiyanKitSignature.DRAGON_FIST,
-			SaiyanKitSignature.TEN_X, SaiyanKitSignature.GOD_PULSE, SaiyanKitSignature.FINAL_FLASH, SaiyanKitSignature.BLUE_RUSH,
-			SaiyanKitSignature.COUNTER, SaiyanKitSignature.COUNTER_MASTERED };
+			TRANSMIT = "transmit", EXPLOSION = "ki_explosion", INSTANT_KAME = "instant_kamehameha";
+	/** Every keyed move, in key order (for the HUD and the tests). v0.18.5: Meteor Strike, the Destructo Disc, Final Flash and the counter stance are gone. */
+	public static final String[] IDS = buildIds();
+
+	private static String[] buildIds() {
+		String[] core = { RUSH, DRAGON_THROW, KI_BLAST, BEAM, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE };
+		String[] out = java.util.Arrays.copyOf(core, core.length + SaiyanKitSignature.IDS.length);
+		System.arraycopy(SaiyanKitSignature.IDS, 0, out, core.length, SaiyanKitSignature.IDS.length);
+		return out;
+	}
 
 	/** Pose ids sent to the client ({@code client.saiyan.kit.SaiyanKitPose}). */
 	public static final int ANIM_NONE = 0, ANIM_JAB_R = 1, ANIM_JAB_L = 2, ANIM_KICK = 3, ANIM_HOOK = 4, ANIM_FINISH = 5, ANIM_FLIP_KICK = 6,
 			ANIM_BLAST_R = 8, ANIM_BLAST_L = 9, ANIM_KAME_FIRE = 10, ANIM_SMASH = 11, ANIM_DASH = 12, ANIM_RUSH = 13, ANIM_RUSH_FINISH = 14,
 			ANIM_KIAI = 15, ANIM_FLARE = 17, ANIM_WHIFF_KICK = 18, ANIM_CLAW_R = 19, ANIM_CLAW_L = 20, ANIM_CLAW_FINISH = 21, ANIM_BLINK = 22,
-			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28, ANIM_SWAY_R = 29,
-			ANIM_SWAY_L = 30, ANIM_DISC = 31, ANIM_TRANSMIT = 32, ANIM_EXPLOSION = 33;
+			ANIM_LEAP = 23, ANIM_BREAKER = 24, ANIM_FLURRY = 25, ANIM_DRAGON_FIST = 26, ANIM_COUNTER = 27, ANIM_GROUND = 28,
+			ANIM_TRANSMIT = 32, ANIM_EXPLOSION = 33,
+			// v0.18.5
+			ANIM_POLE = 34, ANIM_THROW = 35, ANIM_BLITZ = 36,
+			// v0.18.5 Ultra Instinct's dodges (SaiyanUltraInstinct picks one by where the blow comes from; client.saiyan.kit.SaiyanDodgePose)
+			ANIM_DODGE_SLIP_L = 40, ANIM_DODGE_SLIP_R = 41, ANIM_DODGE_LEAN_BACK = 42, ANIM_DODGE_DUCK = 43, ANIM_DODGE_SLIDE_L = 44,
+			ANIM_DODGE_SLIDE_R = 45, ANIM_DODGE_STEP_L = 46, ANIM_DODGE_STEP_R = 47, ANIM_DODGE_PIVOT = 48, ANIM_DODGE_GLIDE_BACK = 49,
+			ANIM_DODGE_RISE = 50, ANIM_DODGE_SHOULDER = 51;
+	public static final int ANIM_DODGE_FIRST = ANIM_DODGE_SLIP_L, ANIM_DODGE_LAST = ANIM_DODGE_SHOULDER;
+
+	/** v0.18.5: one of the twelve dodge poses. */
+	public static boolean dodgeAnim(int anim) {
+		return anim >= ANIM_DODGE_FIRST && anim <= ANIM_DODGE_LAST;
+	}
 
 	private static final ResourceLocation PIERCE_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_god_pierce");
 
@@ -87,6 +103,10 @@ public final class SaiyanKit {
 		float over;
 		/** v0.18.3 Kamehameha: ticks G was already held when the Run began. */
 		int heldBefore;
+		/** v0.18.5: how long the beam fires (set as it fires). */
+		int fireTicks;
+		/** v0.18.5 Instant Kamehameha: fire on the next tick. */
+		boolean instant;
 		float kiPaid;
 		LivingEntity target;
 		Vec3 origin = Vec3.ZERO;
@@ -133,6 +153,8 @@ public final class SaiyanKit {
 		FALL_SAFE.remove(id);
 		TICKED.remove(id);
 		SaiyanKitKi.forget(id);
+		SaiyanKitSignature.forget(id);
+		SaiyanKitMelee.forget(id);
 	}
 
 	/** Session reset. */
@@ -144,6 +166,8 @@ public final class SaiyanKit {
 		TICKED.clear();
 		THROWN.clear();
 		SaiyanKitKi.clearSessionState();
+		SaiyanKitSignature.clearSessionState(); // v0.18.5: the Blitz's delayed strikes (creatures, levels), the counters' clock
+		SaiyanKitMelee.clearSessionState(); // v0.18.5: Dragon Throw flights (creatures, levels)
 	}
 
 	/** Breaks off the running move (death, a new world, the power gone, an ape). */
@@ -189,6 +213,8 @@ public final class SaiyanKit {
 			}
 		}
 		SaiyanKitKi.serverTick(server);
+		SaiyanKitSignature.serverTick(server);
+		SaiyanKitMelee.serverTick(server);
 	}
 
 	// ---------------------------------------------------------------- the keys
@@ -223,7 +249,7 @@ public final class SaiyanKit {
 		}
 		switch (id) {
 			case RUSH -> SaiyanKitMelee.rush(p);
-			case METEOR -> SaiyanKitMelee.meteor(p);
+			case DRAGON_THROW -> SaiyanKitMelee.dragonThrow(p);
 			case BLINK -> SaiyanKitMelee.blink(p);
 			case AFTERIMAGE -> SaiyanKitMelee.afterimage(p);
 			case BREAKER -> SaiyanKitMelee.breaker(p);
@@ -232,9 +258,8 @@ public final class SaiyanKit {
 			case EXPLOSION -> SaiyanKitKi.explosion(p);
 			case KIAI -> SaiyanKitKi.kiai(p);
 			case FLARE -> SaiyanKitKi.flare(p);
-			case DISC -> SaiyanKitKi.disc(p);
 			case SPIRIT_BOMB -> SaiyanSpiritBomb.press(p, true);
-			default -> SaiyanKitSignature.press(p, id); // v0.18.2: the forms' Shift+Z moves
+			default -> SaiyanKitSignature.press(p, id); // v0.18.5: the forms' Z and Shift+Z moves
 		}
 	}
 
@@ -260,7 +285,7 @@ public final class SaiyanKit {
 		return switch (id) {
 			case SPIRIT_BOMB -> SaiyanSpiritBomb.COOLDOWN;
 			case RUSH -> SaiyanKitConfig.RUSH_COOLDOWN;
-			case METEOR -> SaiyanKitConfig.METEOR_COOLDOWN;
+			case DRAGON_THROW -> SaiyanKitConfig.THROW_COOLDOWN;
 			case KI_BLAST -> SaiyanKitConfig.BLAST_COOLDOWN;
 			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
 			case EXPLOSION -> SaiyanKitConfig.EXPLOSION_COOLDOWN;
@@ -269,7 +294,6 @@ public final class SaiyanKit {
 			case KIAI -> SaiyanKitConfig.KIAI_COOLDOWN;
 			case BREAKER -> SaiyanKitConfig.BREAKER_COOLDOWN;
 			case FLARE -> SaiyanKitConfig.FLARE_COOLDOWN;
-			case DISC -> SaiyanKitConfig.DISC_COOLDOWN;
 			case TRANSMIT -> SaiyanKitConfig.TRANSMIT_COOLDOWN;
 			default -> SaiyanKitSignature.is(id) ? SaiyanKitSignature.maxCooldown(id) : 1;
 		};
@@ -303,6 +327,16 @@ public final class SaiyanKit {
 	}
 
 	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} past full (1 to 3). */
+	/** v0.18.5: how long the Kamehameha fires at {@code charge} (6 s to 10 s), for the tests and the HUD. */
+	public static int kameFireTicks(float charge) {
+		return SaiyanKitKi.kameFireTicks(charge);
+	}
+
+	/** v0.18.5: how many pulses a beam that fires {@code fire} ticks gives. */
+	public static int beamPulses(int fire) {
+		return SaiyanKitKi.pulses(fire);
+	}
+
 	public static float beamOverMult(float over) {
 		return SaiyanKitKi.overMult(over);
 	}
@@ -349,14 +383,13 @@ public final class SaiyanKit {
 		long age = now - r.start;
 		switch (r.id) {
 			case RUSH -> SaiyanKitMelee.tickRush(p, r, age);
-			case METEOR -> SaiyanKitMelee.tickMeteor(p, r, age);
+			case DRAGON_THROW -> SaiyanKitMelee.tickThrow(p, r, age);
 			case BLINK -> SaiyanKitMelee.tickBlink(p, r, age);
 			case BREAKER -> SaiyanKitMelee.tickBreaker(p, r, age);
 			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
 			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
 			case EXPLOSION -> SaiyanKitKi.tickExplosion(p, r, age);
 			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
-			case DISC -> SaiyanKitKi.tickDisc(p, r, age);
 			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
 			default -> {
 				if (!SaiyanKitSignature.tick(p, r, age) && age >= SaiyanKitConfig.SHORT_BUSY) {
@@ -414,8 +447,51 @@ public final class SaiyanKit {
 		return true;
 	}
 
+	/** v0.18.5: a Kamehameha is charging (G held, not fired yet): X then is the Instant Kamehameha. */
+	public static boolean chargingBeam(Player p) {
+		Run r = RUNS.get(p.getUUID());
+		return r != null && BEAM.equals(r.id) && r.fired < 0;
+	}
+
+	/**
+	 * v0.18.5 Instant Kamehameha (X while charging the Kamehameha): beside the creature aimed at within
+	 * {@link SaiyanKitConfig#INSTANT_KAME_RANGE} (none: that far along the look, walls stop it), facing it, and the beam fires at once
+	 * at the charge it has. It shares the Kamehameha's cooldown. False (nothing happens) when there is nowhere to go.
+	 */
+	public static boolean instantKame(ServerPlayer p) {
+		Run r = RUNS.get(p.getUUID());
+		if (r == null || !BEAM.equals(r.id) || r.fired >= 0) {
+			return false;
+		}
+		ServerLevel level = level(p);
+		LivingEntity t = SaiyanKitMelee.crosshairTarget(p, SaiyanKitConfig.INSTANT_KAME_RANGE);
+		Vec3 spot = t != null ? SaiyanKitMelee.besideFor(p, t) : SaiyanKitMelee.alongLook(p, SaiyanKitConfig.INSTANT_KAME_RANGE);
+		if (spot == null) {
+			say(p, "message.projecthero.saiyan.kit.no_room");
+			return false;
+		}
+		float yaw = p.getYRot(), pitch = p.getXRot();
+		if (t != null) {
+			Vec3 face = centre(t).subtract(spot.add(0, p.getEyeHeight(), 0));
+			yaw = (float) Math.toDegrees(Math.atan2(-face.x, face.z));
+			pitch = (float) -Math.toDegrees(Math.atan2(face.y, Math.sqrt(face.x * face.x + face.z * face.z)));
+		}
+		transmit(p, level, spot, yaw, pitch);
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		r.held = false;
+		r.instant = true; // fires on its next tick, whatever the charge
+		r.target = t;
+		return true;
+	}
+
 	static void fallSafe(ServerPlayer p) {
 		fallSafe(p, SaiyanKitConfig.FALL_SAFE_TICKS);
+	}
+
+	/** Until the first landing, or a minute: after a long teleport that may end in the air. */
+	static void fallSafeLong(ServerPlayer p) {
+		fallSafe(p, SaiyanKitConfig.FALL_SAFE_LONG);
 	}
 
 	private static void fallSafe(ServerPlayer p, int ticks) {
@@ -661,10 +737,10 @@ public final class SaiyanKit {
 		fx(p, SaiyanKitFxPayload.SHOCKWAVE, p.getId(), p.position(), Vec3.ZERO, radius, rgb, Saiyan.form(p).ultra() ? 1 : 0);
 	}
 
-	/** Ultra Instinct: the body leans out of the way by itself. */
-	public static void sway(ServerPlayer p, boolean right) {
+	/** v0.18.5 Ultra Instinct: one of the twelve dodge poses (unless a move or the charge holds the body). */
+	public static void dodgePose(ServerPlayer p, int anim) {
 		if (!busy(p) && !Saiyan.charging(p)) {
-			anim(p, right ? ANIM_SWAY_R : ANIM_SWAY_L);
+			anim(p, anim);
 		}
 	}
 
@@ -676,22 +752,24 @@ public final class SaiyanKit {
 	/** A counter punch is landing: it doesn't feed Battle Hunger, or the dodges would pay for themselves. */
 	private static boolean countering;
 
-	/** Mastered Ultra Instinct answers a dodged blow with a punch. */
-	public static void counter(ServerPlayer p, LivingEntity foe) {
+	/** v0.18.5 Ultra Instinct answers a dodged blow by itself ({@link SaiyanKitSignature#autoCounter}): one loose, snapping blow. */
+	static boolean counter(ServerPlayer p, LivingEntity foe, Vec3 from, float damage) {
 		if (!busy(p)) {
 			anim(p, ANIM_COUNTER);
 		}
 		countering = true;
 		boolean landed;
 		try {
-			landed = strike(p, foe, p.position(), damage(p, SaiyanKitConfig.PUNCH), 0.5, 0.1, true);
+			foe.invulnerableTime = 0;
+			landed = strike(p, foe, from, damage, 0.6, 0.15, true);
 		} finally {
 			countering = false;
 		}
 		if (landed) {
-			impact(p, foe, 0.9f);
-			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.5f, 1.15f);
+			impact(p, foe, 1.0f);
+			sound(p, SaiyanKitSounds.PUNCH_HEAVY, 0.6f, 1.2f);
 		}
+		return landed;
 	}
 
 	static boolean isBoss(LivingEntity t) {

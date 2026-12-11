@@ -72,11 +72,12 @@ public final class SaiyanKitClient {
 	/** entity id -> {anim, start game time}. */
 	private static final Map<Integer, long[]> ANIMS = new HashMap<>();
 
-	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks, float width, float range) {
+	/** v0.18.5: {@code edge} = the beam's rim colour (0 = none: Kaioken red, the Super's gold...), {@code pierce} = drawn through blocks (God). */
+	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks, float width, float range, int edge, boolean pierce) {
 	}
 
 	/** {@code born}: when it was fired; {@code start}: when it last turned. */
-	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start, long born, boolean disc) {
+	private record Shot(int owner, Vec3 from, Vec3 vel, float size, int rgb, long start, long born) {
 	}
 
 	private record Timed(Vec3 pos, Vec3 dir, float size, int rgb, long start, int extra) {
@@ -112,6 +113,13 @@ public final class SaiyanKitClient {
 	}
 
 	private static final Map<Integer, BeamState> BEAMS = new HashMap<>();
+	/** v0.18.5 the Silver Kamehameha's bend: entity id -> {the aim before, the aim now} and when it came. */
+	private static final Map<Integer, Vec3[]> AIMS = new HashMap<>();
+	private static final Map<Integer, Long> AIM_AT = new HashMap<>();
+	/** v0.18.5 Power Poles: pos = his feet, dir = flat ahead, size = reach, extra = the ticks it lasts. */
+	private static final List<Timed> POLES = new ArrayList<>();
+	/** v0.18.5 Blitz streaks: pos = from, dir = to. */
+	private static final List<Timed> BLITZES = new ArrayList<>();
 	private static final Map<Integer, Shot> SHOTS = new HashMap<>();
 	private static final List<Timed> BURSTS = new ArrayList<>();
 	private static final List<Timed> IMPACTS = new ArrayList<>();
@@ -140,6 +148,10 @@ public final class SaiyanKitClient {
 	static void reset() {
 		ANIMS.clear();
 		BEAMS.clear();
+		AIMS.clear();
+		AIM_AT.clear();
+		POLES.clear();
+		BLITZES.clear();
 		SHOTS.clear();
 		BURSTS.clear();
 		IMPACTS.clear();
@@ -173,22 +185,44 @@ public final class SaiyanKitClient {
 					ANIMS.put(p.entity(), new long[] { p.extra(), now });
 				}
 			}
-			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0, (float) p.a().x, 0f));
+			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0, (float) p.a().x, 0f, (int) p.b().x, false));
 			case SaiyanKitFxPayload.BEAM_FIRE -> {
 				BeamState b = BEAMS.get(p.entity());
+				AIMS.remove(p.entity());
 				BEAMS.put(p.entity(), new BeamState(b == null ? now : b.start(), b == null ? 60f : b.maxCharge(), p.rgb(), now, p.f(), p.extra(),
-						(float) p.a().x, (float) p.a().y));
+						(float) p.a().x, (float) p.a().y, (int) p.b().x, p.b().y > 0.5));
 				Entity shooter = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(p.entity());
 				if (shooter != null) {
 					Minecraft.getInstance().getSoundManager().play(new BeamLoop(shooter, 1.0f - 0.08f * p.f()));
 				}
 			}
-			case SaiyanKitFxPayload.BEAM_END -> BEAMS.remove(p.entity());
+			case SaiyanKitFxPayload.BEAM_END -> {
+				BEAMS.remove(p.entity());
+				AIMS.remove(p.entity());
+			}
+			case SaiyanKitFxPayload.BEAM_AIM -> {
+				Vec3[] old = AIMS.get(p.entity());
+				Vec3 was = old == null ? p.a() : aimOf(p.entity(), now);
+				AIMS.put(p.entity(), new Vec3[] { was, p.a() });
+				AIM_AT.put(p.entity(), now);
+			}
+			case SaiyanKitFxPayload.POLE -> POLES.add(new Timed(p.a(), p.b(), p.f(), p.rgb(), now, p.extra()));
+			case SaiyanKitFxPayload.BLITZ -> {
+				BLITZES.add(new Timed(p.a(), p.b(), p.f(), p.rgb(), now, p.extra()));
+				// afterimages left along the way, fading one after another
+				Vec3 d = p.b().subtract(p.a());
+				int n = Math.max(2, (int) (d.length() / 5.0));
+				for (int k = 0; k < n; k++) {
+					Vec3 at = p.a().add(d.scale(k / (double) n));
+					ghost(p.entity(), at, at, p.f(), p.rgb(), GHOST_LIFE + k * 2, false);
+				}
+				sparks(p.a().add(0, 1, 0), p.rgb(), 10, 0.3);
+				sparks(p.b().add(0, 1, 0), p.rgb(), 10, 0.3);
+			}
 			case SaiyanKitFxPayload.SHOT -> {
 				Shot old = SHOTS.get(p.extra());
-				SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, old == null ? now : old.born(), false));
+				SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, old == null ? now : old.born()));
 			}
-			case SaiyanKitFxPayload.DISC -> SHOTS.put(p.extra(), new Shot(p.entity(), p.a(), p.b(), p.f(), p.rgb(), now, now, true));
 			case SaiyanKitFxPayload.BOOST -> {
 				BOOSTS.add(new Timed(p.a(), p.b(), p.f(), p.rgb(), now, 0));
 				sparks(p.a(), p.rgb(), 16, 0.4);
@@ -429,6 +463,8 @@ public final class SaiyanKitClient {
 		EXPLOSIONS.removeIf(t -> now - t.start() > 16);
 		BOOSTS.removeIf(t -> now - t.start() > 12);
 		SHOCKS.removeIf(t -> now - t.start() > 16);
+		POLES.removeIf(t -> now - t.start() > t.extra() + 2);
+		BLITZES.removeIf(t -> now - t.start() > 15);
 		SPANS.removeIf(x -> now - x.start() > (x.kind() == SaiyanKitFxPayload.LIGHTNING ? 7 : x.kind() == SaiyanKitFxPayload.CLAW ? 10 : x.extra() + 10));
 		CHUNKS.removeIf(c -> now - c.start() > 26);
 		GHOSTS.removeIf(g -> now - g.start() > g.life());
@@ -455,7 +491,8 @@ public final class SaiyanKitClient {
 			}
 		}
 		SHOTS.entrySet().removeIf(e -> now - e.getValue().start() > 60);
-		BEAMS.entrySet().removeIf(e -> now - e.getValue().start() > 300);
+		BEAMS.entrySet().removeIf(e -> now - e.getValue().start() > 600); // v0.18.5: up to 10 s charging and 10 s firing
+		AIMS.keySet().removeIf(id -> !BEAMS.containsKey(id));
 		for (Iterator<Map.Entry<Integer, Trail>> it = TRAILS.entrySet().iterator(); it.hasNext();) {
 			Map.Entry<Integer, Trail> e = it.next();
 			Trail t = e.getValue();
@@ -649,26 +686,17 @@ public final class SaiyanKitClient {
 		for (Shot s : SHOTS.values()) {
 			float age = t - s.start();
 			Vec3 at = s.from().add(s.vel().scale(age));
-			if (s.disc()) {
-				Vec3 right = s.vel().cross(new Vec3(0, 1, 0));
-				Vec3 flat = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.cross(s.vel());
-				SaiyanKitDraw.saw(pose, cam, at, flat, s.size(), s.rgb(), t * 1.9f, 1f);
-				Vec3 back = at.subtract(s.vel().scale(Math.min(t - s.born(), 1.6f)));
-				Vec3 out = right.lengthSqr() < 1.0e-4 ? Vec3.ZERO : right.normalize().scale(s.size() * 0.85);
-				SaiyanKitDraw.streak(pose, cam, back.add(out), at.add(out), 0.14f, s.rgb(), 0.6f, 0.7f);
-				SaiyanKitDraw.streak(pose, cam, back.subtract(out), at.subtract(out), 0.14f, s.rgb(), 0.6f, 0.7f);
-				continue;
-			}
 			float flick = 0.9f + 0.1f * Mth.sin(t * 4.1f + s.start());
 			SaiyanKitDraw.orb(pose, cam, at, s.size() * flick, s.rgb(), 1f);
 			Vec3 tail = at.subtract(s.vel().scale(Math.min(t - s.born(), 2.2f)));
 			SaiyanKitDraw.streak(pose, cam, tail, at, s.size() * 0.95f, s.rgb(), 0.15f, 0.7f);
 			SaiyanKitDraw.streak(pose, cam, tail.lerp(at, 0.4), at, s.size() * 0.4f, s.rgb(), 1f, 0.8f);
 		}
-		for (Map.Entry<Integer, long[]> e : ANIMS.entrySet()) {
-			if (e.getValue()[0] == SaiyanKit.ANIM_DISC && mc.level.getEntity(e.getKey()) instanceof Player p) {
-				drawHeldDisc(pose, cam, p, t - e.getValue()[1], partial, t);
-			}
+		for (Timed x : POLES) {
+			drawPole(pose, cam, x, t);
+		}
+		for (Timed x : BLITZES) {
+			drawBlitz(pose, cam, x, t);
 		}
 		for (Timed x : BOOSTS) {
 			// rings punched through the air behind him, and a flash where he was
@@ -774,35 +802,77 @@ public final class SaiyanKitClient {
 		}
 	}
 
-	/** The Destructo Disc over the raised hand, from a spark to full size, until it is thrown. */
-	private static void drawHeldDisc(PoseStack pose, Vec3 cam, Player p, float age, float partial, float t) {
-		if (age < 3f || age > com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_THROW || SHOTS.values().stream().anyMatch(s -> s.disc() && s.owner() == p.getId())) {
+	/** v0.18.5 the Power Pole: red with gold ends, growing overhead, then slammed down ahead (the server's tick 9) and shrunk away. */
+	private static void drawPole(PoseStack pose, Vec3 cam, Timed x, float t) {
+		float age = t - x.start();
+		float end = x.extra();
+		if (age > end + 1f) {
 			return;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		float k = Mth.clamp((age - 3f) / 7f, 0f, 1f);
-		float size = com.projecthero.mod.saiyan.kit.SaiyanKitConfig.DISC_SIZE * (1f - (1f - k) * (1f - k));
-		int rgb = SaiyanKit.kiColor(SaiyanFx.form(p));
-		Vec3 at;
-		if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
-			Vec3 look = p.getViewVector(partial), right = Vec3.directionFromRotation(0f, p.getViewYRot(partial) + 90f);
-			at = p.getEyePosition(partial).add(look.scale(1.5)).add(right.cross(look).scale(0.75)).add(right.scale(0.3 * side(p)));
-			size *= 0.55f;
-		} else {
-			Vec3 right = Vec3.directionFromRotation(0f, Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot) + 90f);
-			at = p.getPosition(partial).add(0, p.getBbHeight() + 0.5, 0).add(right.scale(0.35 * side(p)));
+		float slam = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE_SLAM;
+		Vec3 pivot = x.pos().add(0, 1.35, 0).add(x.dir().scale(0.25));
+		double reach = x.size();
+		double full = Math.sqrt(reach * reach + 1.35 * 1.35);
+		double grow = Mth.clamp(age / 5f, 0f, 1f), shrink = Mth.clamp((end - age) / 5f, 0f, 1f);
+		double len = 0.8 + (full - 0.8) * (1 - (1 - grow) * (1 - grow)) * shrink;
+		// the swing: straight up until just before the slam, then down to the ground ahead in 1.5 ticks
+		double down = Math.atan2(reach, -1.35);
+		float k = Mth.clamp((age - (slam - 1.5f)) / 1.5f, 0f, 1f);
+		double th = down * k * k;
+		Vec3 dir = new Vec3(0, Math.cos(th), 0).add(x.dir().scale(Math.sin(th)));
+		Vec3 base = pivot.subtract(dir.scale(0.6)), tip = pivot.add(dir.scale(len));
+		float a = Mth.clamp((end + 1f - age) / 2f, 0f, 1f);
+		int red = x.rgb(), gold = 0xFFC83A;
+		SaiyanKitDraw.line(pose, cam, S(), base, tip, 0.085f, 8, r(red), g(red), b(red), a);
+		SaiyanKitDraw.line(pose, cam, S(), base.subtract(dir.scale(0.05)), base.add(dir.scale(0.35)), 0.1f, 8, r(gold), g(gold), b(gold), a);
+		SaiyanKitDraw.line(pose, cam, S(), tip.subtract(dir.scale(0.35)), tip.add(dir.scale(0.05)), 0.1f, 8, r(gold), g(gold), b(gold), a);
+		SaiyanKitDraw.line(pose, cam, G(), base, tip, 0.2f, 6, r(red), g(red), b(red), 0.25f * a);
+		if (age >= slam && age < slam + 8f) {
+			float w = (age - slam) / 8f;
+			Vec3 hit = x.pos().add(x.dir().scale(reach)).add(0, 0.1, 0);
+			SaiyanKitDraw.glow(pose, cam, hit, 1.5f + 2.5f * w, gold, 0.9f * (1f - w));
+			SaiyanKitDraw.ring(pose, cam, G(), hit, 0.5f + 3f * w, 0.3f, 1f, 0.85f, 0.4f, 0.8f * (1f - w));
 		}
-		SaiyanKitDraw.saw(pose, cam, at, new Vec3(0, 1, 0), size, rgb, t * 1.9f, 1f);
-		if (k < 1f) {
-			SaiyanKitDraw.glow(pose, cam, at, 0.5f, rgb, 1f - k);
+	}
+
+	/** v0.18.5 Blitz: a silver line where he went, bright at once, fading over half a second. */
+	private static void drawBlitz(PoseStack pose, Vec3 cam, Timed x, float t) {
+		float age = t - x.start();
+		if (age > 14f) {
+			return;
 		}
+		float a = 1f - age / 14f;
+		Vec3 from = x.pos().add(0, 1.0, 0), to = x.dir().add(0, 1.0, 0);
+		SaiyanKitDraw.streak(pose, cam, from, to, 0.35f * a + 0.05f, x.rgb(), 0.9f, a);
+		SaiyanKitDraw.streak(pose, cam, from, to, 1.1f * a, x.rgb(), 0.2f, 0.35f * a);
+		if (age < 4f) {
+			SaiyanKitDraw.glow(pose, cam, to, 1.6f, x.rgb(), 1f - age / 4f);
+		}
+	}
+
+	/** The Silver Kamehameha's aim this moment (eased between the last two the server sent), or null for the look. */
+	private static Vec3 aimOf(int entity, double t) {
+		Vec3[] a = AIMS.get(entity);
+		if (a == null) {
+			return null;
+		}
+		float k = (float) Mth.clamp((t - AIM_AT.getOrDefault(entity, 0L)) / 2.0, 0.0, 1.0);
+		return a[0].lerp(a[1], k).normalize();
 	}
 
 	/** Where a client-side beam stops: the first block on the look line (it passes through creatures, as the server's). */
 	private static Vec3[] beamSeg(Player p, float partial, double range) {
-		Vec3 look = p.getViewVector(partial);
+		return beamSeg(p, partial, range, null, false);
+	}
+
+	/** v0.18.5: along {@code aim} (null = the look), and through blocks if {@code pierce}. */
+	private static Vec3[] beamSeg(Player p, float partial, double range, Vec3 aim, boolean pierce) {
+		Vec3 look = aim != null ? aim : p.getViewVector(partial);
 		Vec3 from = p.getPosition(partial).add(0, p.getEyeHeight() - 0.45, 0).add(look.scale(0.8));
 		Vec3 far = from.add(look.scale(range));
+		if (pierce) {
+			return new Vec3[] { from, far };
+		}
 		BlockHitResult bhr = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 		Vec3 end = bhr.getType() == HitResult.Type.MISS ? far : bhr.getLocation();
 		return new Vec3[] { from, end };
@@ -852,7 +922,7 @@ public final class SaiyanKitClient {
 			}
 			return;
 		}
-		Vec3[] seg = beamSeg(p, partial, s.range());
+		Vec3[] seg = beamSeg(p, partial, s.range(), aimOf(p.getId(), t), s.pierce());
 		if (ownFp) {
 			// his own beam: a little further out and lower so it doesn't fill the view
 			seg[0] = seg[0].add(p.getViewVector(partial).scale(2.4)).add(0, -0.12, 0);
@@ -869,7 +939,12 @@ public final class SaiyanKitClient {
 		float reach = len * grow;
 		Vec3 dir = d.normalize();
 		// a wide glow, the coloured body with waves of energy running down it, a white-hot heart
-		SaiyanKitDraw.flow(pose, cam, G(), seg[0], dir, reach, 0.95f * width, 0.05f, t, rgb, 0f, 0.16f, 1.6f);
+		int rim = s.edge() != 0 ? s.edge() : rgb;
+		SaiyanKitDraw.flow(pose, cam, G(), seg[0], dir, reach, 0.95f * width, 0.05f, t, rim, 0f, s.edge() != 0 ? 0.3f : 0.16f, 1.6f);
+		if (s.edge() != 0) {
+			// v0.18.5: the rim (Kaioken red, Super gold, God gold...) wrapped round the body
+			SaiyanKitDraw.flow(pose, cam, B(), seg[0], dir, reach, 0.74f * width, 0.08f, t + 0.9f, rim, 0.1f, 0.55f, 1.2f);
+		}
 		SaiyanKitDraw.flow(pose, cam, B(), seg[0], dir, reach, 0.62f * width, 0.1f, t, rgb, 0.05f, 0.62f, 1.1f);
 		SaiyanKitDraw.flow(pose, cam, B(), seg[0], dir, reach, 0.44f * width, 0.12f, t + 1.7f, rgb, 0.45f, 0.6f, 0.9f);
 		SaiyanKitDraw.flow(pose, cam, B(), seg[0], dir, reach, 0.28f * width, 0.14f, t + 0.6f, rgb, 1f, 0.95f, 0.5f);

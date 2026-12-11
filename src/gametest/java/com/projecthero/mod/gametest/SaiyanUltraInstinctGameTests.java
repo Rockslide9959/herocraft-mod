@@ -224,8 +224,10 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		int gap = SaiyanUltraInstinct.DODGE_GAP + 1;
 		helper.runAfterDelay(1, () -> {
 			SaiyanUltraInstinct.forceRoll(0f);
+			SaiyanUltraInstinct.forcePose(com.projecthero.mod.saiyan.kit.SaiyanKit.ANIM_DODGE_STEP_L); // v0.18.5: one of the dodges that moves
 			Vec3 before = p.position();
 			hitBy(p, z, 6f);
+			SaiyanUltraInstinct.forcePose(null);
 			helper.assertTrue(p.getHealth() == hp, "dodged: no damage (" + p.getHealth() + " of " + hp + ")");
 			helper.assertTrue(p.position().distanceTo(before) > 0.5, "sidestepped " + p.position().distanceTo(before));
 			SaiyanUltraInstinct.forceRoll(1f);

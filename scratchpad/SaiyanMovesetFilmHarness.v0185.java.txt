@@ -1,0 +1,456 @@
+// TEMP-HARNESS copy (v0.18.5 Saiyan Goku moveset: the 12 Ultra Instinct dodges in third and first person, the auto-counter, Blitz,
+// the Instant Kamehameha, the Spirit Bomb boosted by a transformation, some Z / Shift+Z moves, Dragon Throw and the SSJ4 fur over a
+// chestplate). To use:
+//   node scratchpad/saiyan_cutscene_harness_v0185.js install SaiyanMovesetFilmHarness
+//   write run/saiyanmoveset.flag = "<absolute out dir, outside OneDrive>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/saiyan_cutscene_harness_v0185.js remove SaiyanMovesetFilmHarness
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanUltraInstinct;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.saiyan.kit.SaiyanKitSignature;
+import com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/saiyanmoveset.flag = "<out dir>". */
+public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, film;
+	private static int frames;
+	/** Second flag line "short": only the dodges and Blitz. */
+	private static boolean shortRun, beamsRun;
+	/** The side camera (SaiyanMovesetCamMixin), absolute world spots; null = the normal camera. */
+	public static net.minecraft.world.phys.Vec3 camPos, camAt;
+
+	private static void side(double x, double y, double z, double ax, double ay, double az) {
+		camPos = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+		camAt = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + ax, base.getY() + ay, base.getZ() + 0.5 + az);
+	}
+
+	/** The beams side-on: Instant Kamehameha, the 10x Kamehameha, the Silver Kamehameha's homing. */
+	private static void planBeams() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		at(0, () -> {
+			side(-16, 4, 11, 0, 1.5, 11);
+			film("instant_kamehameha_side");
+		});
+		at(2, () -> server(mc, p -> {
+			form(p, SaiyanForm.BASE);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 22 } });
+		}));
+		at(16, () -> server(mc, p -> press(p, SaiyanKit.BEAM, true)));
+		at(34, () -> {
+			side(-14, 4, 21, 0, 1.5, 21);
+			server(mc, p -> System.out.println("[HARNESS] instant " + SaiyanKit.instantKame(p)));
+		});
+		at(60, () -> shot(mc, "instant_kamehameha_side"));
+		at(150, () -> server(mc, p -> press(p, SaiyanKit.BEAM, false)));
+		at(170, () -> {
+			side(-14, 4, 14, 0, 1.5, 14);
+			film("ten_x_kamehameha_side");
+		});
+		at(172, () -> server(mc, p -> {
+			form(p, SaiyanForm.SSJ4);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 12 }, { 1.5, 18 } });
+		}));
+		at(190, () -> server(mc, p -> press(p, SaiyanKitSignature.TEN_X, true)));
+		at(191, () -> server(mc, p -> press(p, SaiyanKitSignature.TEN_X, false)));
+		at(204, () -> shot(mc, "ten_x_kamehameha_side"));
+		at(250, () -> {
+			side(-14, 5, 10, 2, 1.5, 10);
+			film("silver_kamehameha_side");
+		});
+		at(252, () -> server(mc, p -> {
+			form(p, SaiyanForm.UI_SIGN);
+			home(p, 0f);
+			husks(p, new double[][] { { 5, 16 } });
+		}));
+		at(262, () -> server(mc, p -> press(p, SaiyanKitSignature.SILVER_KAME, true)));
+		at(310, () -> server(mc, p -> press(p, SaiyanKitSignature.SILVER_KAME, false)));
+		at(330, () -> shot(mc, "silver_kamehameha_side"));
+		at(400, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static final List<Husk> HUSKS = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyanmoveset.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			shortRun = lines.length > 1 && lines[1].trim().equals("short");
+			beamsRun = lines.length > 1 && lines[1].trim().equals("beams");
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanMovesetFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "saiyanmoveset-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** Frames from now on go to film_{@code name}. */
+	private static void film(String name) {
+		film = new File(out, "film_" + name);
+		film.mkdirs();
+		frames = 0;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
+		p.setGameMode(GameType.SURVIVAL);
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 10, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+		p.getInventory().clearContent();
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); // the SSJ4 fur hides it
+		base = p.blockPosition();
+		Saiyan.grant(p);
+		SaiyanForms.unlockAll(p, true);
+		home(p, 0f);
+	}
+
+	private static void home(ServerPlayer p, float pitch) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, pitch); // facing +z
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+	}
+
+	private static void form(ServerPlayer p, SaiyanForm f) {
+		SaiyanForms.set(p, f);
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+	}
+
+	/** Husks (no AI, no burning) at the given offsets from base. */
+	private static void husks(ServerPlayer p, double[][] at) {
+		HUSKS.forEach(h -> h.discard());
+		HUSKS.clear();
+		ServerLevel level = p.serverLevel();
+		for (double[] a : at) {
+			Husk h = EntityType.HUSK.create(level);
+			h.setNoAi(true);
+			h.setPersistenceRequired();
+			h.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400);
+			h.setHealth(400);
+			h.moveTo(base.getX() + 0.5 + a[0], base.getY(), base.getZ() + 0.5 + a[1], 180f, 0f);
+			h.setYHeadRot(180f);
+			level.addFreshEntity(h);
+			HUSKS.add(h);
+		}
+	}
+
+	/** A blow from husk {@code i} that Ultra Instinct must dodge, with the pose forced so all twelve are seen. */
+	private static void blow(ServerPlayer p, int i, int pose) {
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+		SaiyanUltraInstinct.forceRoll(0f);
+		SaiyanUltraInstinct.forcePose(pose);
+		try {
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().mobAttack(HUSKS.get(i)), 2f);
+		} finally {
+			SaiyanUltraInstinct.forceRoll(null);
+			SaiyanUltraInstinct.forcePose(null);
+		}
+		System.out.println("[HARNESS] dodge " + pose + " -> " + SaiyanUltraInstinct.lastDodge(p));
+	}
+
+	private static void press(ServerPlayer p, String id, boolean down) {
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+		SaiyanKit.press(p, id, down);
+		if (down) {
+			System.out.println("[HARNESS] press " + id + " running=" + SaiyanKit.running(p));
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		// 1. the twelve dodges, front camera (the husk behind the camera), then first person
+		mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+		film("dodges");
+		at(0, () -> server(mc, p -> {
+			form(p, SaiyanForm.UI_SIGN);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 2.2 }, { 2.2, 0.3 }, { -2.2, 0.3 } });
+			HUSKS.get(0).addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 999999, 0, false, false)); // the front attacker would stand between the front camera and the player
+		}));
+		for (int k = 0; k < 12; k++) {
+			int pose = SaiyanKit.ANIM_DODGE_FIRST + k, from = k % 3;
+			at(20 + k * 24, () -> server(mc, p -> {
+				home(p, 0f);
+				blow(p, from, pose);
+			}));
+		}
+		at(20 + 4 * 24 + 6, () -> shot(mc, "dodge_mid_front"));
+		at(316, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(316, () -> film("dodges_first_person"));
+		for (int k = 0; k < 5; k++) {
+			int pose = SaiyanKit.ANIM_DODGE_FIRST + new int[] { 0, 6, 2, 9, 1 }[k];
+			at(326 + k * 24, () -> server(mc, p -> {
+				home(p, 0f);
+				blow(p, 0, pose);
+			}));
+		}
+		// 2. Blitz: a line of husks, another off to the side that it misses
+		at(450, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			film("blitz");
+		});
+		at(452, () -> server(mc, p -> {
+			form(p, SaiyanForm.UI_SIGN);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 6 }, { 1.5, 11 }, { -1.5, 16 }, { 8, 12 } });
+		}));
+		at(470, () -> server(mc, p -> press(p, SaiyanKitSignature.BLITZ, true)));
+		at(471, () -> server(mc, p -> press(p, SaiyanKitSignature.BLITZ, false)));
+		at(452, () -> side(-15, 5, 13, 0, 1.2, 13)); // side-on: the whole corridor
+		at(484, () -> shot(mc, "blitz_line"));
+		at(530, () -> {
+			camPos = null;
+			camAt = null;
+		});
+		if (shortRun) {
+			at(532, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
+		// 3. the Instant Kamehameha: a short charge, X, then the beam from beside the target
+		at(540, () -> film("instant_kamehameha"));
+		at(542, () -> server(mc, p -> {
+			form(p, SaiyanForm.BASE);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 22 } });
+		}));
+		at(556, () -> server(mc, p -> press(p, SaiyanKit.BEAM, true)));
+		at(574, () -> server(mc, p -> System.out.println("[HARNESS] instant " + SaiyanKit.instantKame(p))));
+		at(600, () -> shot(mc, "instant_kamehameha"));
+		at(700, () -> server(mc, p -> press(p, SaiyanKit.BEAM, false)));
+		// 4. the Spirit Bomb: full, then Super Saiyan while holding it, then thrown at a husk pack
+		at(720, () -> film("spirit_bomb_boost"));
+		at(722, () -> server(mc, p -> {
+			form(p, SaiyanForm.BASE);
+			home(p, -10f);
+			husks(p, new double[][] { { 0, 18 }, { 2, 19 }, { -2, 19 } });
+			SaiyanSpiritBomb.press(p, true);
+		}));
+		at(722 + SaiyanSpiritBomb.RISE_TICKS + 4, () -> server(mc, p -> SaiyanSpiritBomb.forceChargeForTest(p, 1f)));
+		at(722 + SaiyanSpiritBomb.RISE_TICKS + 24, () -> shot(mc, "spirit_bomb_full_hud"));
+		at(722 + SaiyanSpiritBomb.RISE_TICKS + 30, () -> server(mc, p -> form(p, SaiyanForm.SSJ)));
+		at(722 + SaiyanSpiritBomb.RISE_TICKS + 70, () -> shot(mc, "spirit_bomb_boosted_hud"));
+		at(722 + SaiyanSpiritBomb.RISE_TICKS + 76, () -> server(mc, p -> {
+			System.out.println("[HARNESS] bomb boost " + SaiyanSpiritBomb.boost(p));
+			SaiyanSpiritBomb.press(p, false);
+		}));
+		int z = 722 + SaiyanSpiritBomb.RISE_TICKS + 76 + SaiyanSpiritBomb.THROW_TICKS + 40;
+		// 5. SSJ4: the fur over the chestplate, Z 10x Kamehameha, Shift+Z Dragon Fist Explosion
+		at(z, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			film("ssj4_fur");
+		});
+		at(z + 2, () -> server(mc, p -> {
+			form(p, SaiyanForm.SSJ4);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 9 }, { 1.5, 10 } });
+		}));
+		at(z + 40, () -> shot(mc, "ssj4_fur_front_chestplate_on"));
+		at(z + 50, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			film("ssj4_z_shiftz");
+		});
+		at(z + 52, () -> shot(mc, "ssj4_fur_back"));
+		at(z + 56, () -> server(mc, p -> press(p, SaiyanKitSignature.TEN_X, true)));
+		at(z + 57, () -> server(mc, p -> press(p, SaiyanKitSignature.TEN_X, false)));
+		at(z + 70, () -> shot(mc, "ssj4_ten_x_kamehameha"));
+		at(z + 120, () -> server(mc, p -> press(p, SaiyanKitSignature.DRAGON_EXPLOSION, true)));
+		at(z + 121, () -> server(mc, p -> press(p, SaiyanKitSignature.DRAGON_EXPLOSION, false)));
+		at(z + 134, () -> shot(mc, "ssj4_dragon_fist_explosion"));
+		// 6. SSJ3 Dragon Fist, Base Power Pole, Dragon Throw, -Sign- Silver Kamehameha
+		int y = z + 190;
+		at(y, () -> film("more_moves"));
+		at(y + 2, () -> server(mc, p -> {
+			form(p, SaiyanForm.SSJ3);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 8 } });
+		}));
+		at(y + 10, () -> server(mc, p -> press(p, SaiyanKitSignature.DRAGON_FIST, true)));
+		at(y + 11, () -> server(mc, p -> press(p, SaiyanKitSignature.DRAGON_FIST, false)));
+		at(y + 24, () -> shot(mc, "ssj3_dragon_fist"));
+		at(y + 80, () -> server(mc, p -> {
+			form(p, SaiyanForm.BASE);
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 6 } });
+		}));
+		at(y + 90, () -> server(mc, p -> press(p, SaiyanKitSignature.POWER_POLE, true)));
+		at(y + 91, () -> server(mc, p -> press(p, SaiyanKitSignature.POWER_POLE, false)));
+		at(y + 99, () -> shot(mc, "base_power_pole"));
+		at(y + 130, () -> server(mc, p -> {
+			home(p, 0f);
+			husks(p, new double[][] { { 0, 2.5 }, { 3, 9 } });
+		}));
+		at(y + 140, () -> server(mc, p -> press(p, SaiyanKit.DRAGON_THROW, true)));
+		at(y + 141, () -> server(mc, p -> press(p, SaiyanKit.DRAGON_THROW, false)));
+		at(y + 148, () -> shot(mc, "dragon_throw_spin"));
+		at(y + 200, () -> server(mc, p -> {
+			form(p, SaiyanForm.UI_SIGN);
+			home(p, 0f);
+			husks(p, new double[][] { { 4, 14 } });
+		}));
+		at(y + 210, () -> server(mc, p -> press(p, SaiyanKitSignature.SILVER_KAME, true)));
+		at(y + 260, () -> server(mc, p -> press(p, SaiyanKitSignature.SILVER_KAME, false)));
+		at(y + 290, () -> shot(mc, "silver_kamehameha_homing"));
+		at(y + 360, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SaiyanMovesetFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SaiyanMovesetFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			if (beamsRun) {
+				planBeams();
+			} else {
+				plan();
+			}
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (film != null) {
+			Screenshot.grab(film, String.format("f%04d.png", frames++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SAIYANMOVES_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -57,8 +57,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  *   <li><b>Rise</b> ({@link #RISE_TICKS}): a smooth climb of {@link #RISE_HEIGHT} (less under a ceiling), then a hover,
  *   rooted ({@link #busy}), both arms straight up.</li>
  *   <li><b>Charge</b> (key held, {@link #CHARGE_TICKS}): the bomb grows. How big it gets depends on the life within
- *   {@link #LIFE_RANGE}: animals 1, villagers 2, squadmates 3, crops 1/4, the most at {@link #LIFE_FULL}. Full, it waits
- *   {@link #FULL_HOLD_TICKS} then goes on its own.</li>
+ *   {@link #LIFE_RANGE}: animals 1, villagers 2, squadmates 3, crops 1/4, the most at {@link #LIFE_FULL}. v0.18.5: full, it waits
+ *   as long as Z is held, and he may transform (H) meanwhile: the damage is taken at the throw, so each form multiplies it by
+ *   {@link #boost} (1 + the form's Power %), and the HUD bar shows the boost in the form's colour.</li>
  *   <li><b>Throw</b> (key up): toward the crosshair at {@link #SPEED} blocks a tick, up to {@link #RANGE} blocks.</li>
  *   <li><b>Impact</b> (a block, a creature, or the end of its range): 500-1000 by Power % for a full bomb (v0.18.3; bosses too, uncapped), half that with no
  *   life around, less toward the edge; never the caster or their squad. A bowl crater in batches, only with mobGriefing on
@@ -217,6 +218,11 @@ public final class SaiyanSpiritBomb {
 		return Saiyan.powered(p, DAMAGE[0], DAMAGE[1]) * charge * (0.5f + 0.5f * life);
 	}
 
+	/** v0.18.5: what the form adds to a bomb thrown now: x(1 + Power %), so a Base bomb is x1 and a Mastered one x2. */
+	public static float boost(Player p) {
+		return 1f + Saiyan.power(p);
+	}
+
 	/** The share of the centre damage at {@code distFrac} (0 = the centre, 1 = the edge); 0 outside. */
 	public static float falloff(double distFrac) {
 		double d = Math.max(0.0, distFrac);
@@ -359,8 +365,8 @@ public final class SaiyanSpiritBomb {
 					if (age % GATHER_EVERY == 0) {
 						gather(p, b);
 					}
-				} else if (++b.fullFor >= FULL_HOLD_TICKS) {
-					release(p, b);
+				} else {
+					b.fullFor++; // v0.18.5: held as long as Z is (it no longer goes on its own)
 				}
 			}
 			case THROW -> {

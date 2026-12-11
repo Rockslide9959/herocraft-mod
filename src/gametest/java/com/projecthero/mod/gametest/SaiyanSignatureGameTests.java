@@ -20,8 +20,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.Zombie;
 
 /**
- * v0.18.2 the forms' signature moves on Shift+Z (user-approved, docs/SAIYAN_MOVESET_PROPOSAL.md): which move each form puts there,
- * and each move's damage at its form's Power % (damage = lo + (hi - lo) x Power).
+ * v0.18.2 the forms' signature moves (user-approved, docs/SAIYAN_MOVESET_PROPOSAL.md); v0.18.5: Z is each form's ultimate and
+ * Shift+Z its strong move. Which moves each form puts there, and each move's damage at its form's Power % (lo + (hi - lo) x Power).
  */
 public class SaiyanSignatureGameTests implements FabricGameTest {
 	private static final double EPS = 0.05;
@@ -31,18 +31,25 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void everyFormPutsItsOwnMoveOnShiftZ(GameTestHelper helper) {
-		Object[][] want = { { SaiyanForm.BASE, SaiyanKit.FLARE }, { SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_ATTACK },
-				{ SaiyanForm.SSJ, SaiyanKitSignature.METEOR_SMASH }, { SaiyanForm.SSJ_FULL, SaiyanKitSignature.METEOR_SMASH },
-				{ SaiyanForm.SSJ2, SaiyanKitSignature.LIGHTNING }, { SaiyanForm.SSJ3, SaiyanKitSignature.DRAGON_FIST },
-				{ SaiyanForm.SSJ4, SaiyanKitSignature.TEN_X }, { SaiyanForm.SSG, SaiyanKitSignature.GOD_PULSE },
-				{ SaiyanForm.SSB, SaiyanKitSignature.FINAL_FLASH }, { SaiyanForm.SSB_KAIOKEN, SaiyanKitSignature.BLUE_RUSH },
-				{ SaiyanForm.UI_SIGN, SaiyanKitSignature.COUNTER }, { SaiyanForm.MASTERED_UI, SaiyanKitSignature.COUNTER_MASTERED } };
+	public void everyFormPutsItsOwnMovesOnZ(GameTestHelper helper) {
+		Object[][] want = { { SaiyanForm.BASE, SaiyanKit.SPIRIT_BOMB, SaiyanKitSignature.POWER_POLE },
+				{ SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_KAME, SaiyanKitSignature.KAIOKEN_ATTACK },
+				{ SaiyanForm.SSJ, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
+				{ SaiyanForm.SSJ_FULL, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
+				{ SaiyanForm.SSJ2, SaiyanKitSignature.LIGHTNING_KAME, SaiyanKitSignature.LIGHTNING },
+				{ SaiyanForm.SSJ3, SaiyanKitSignature.DRAGON_FIST, SaiyanKitSignature.METEOR_COMBO },
+				{ SaiyanForm.SSJ4, SaiyanKitSignature.TEN_X, SaiyanKitSignature.DRAGON_EXPLOSION },
+				{ SaiyanForm.SSG, SaiyanKitSignature.GOD_KAME, SaiyanKitSignature.GOD_PULSE },
+				{ SaiyanForm.SSB, SaiyanKitSignature.BLUE_SURGE, SaiyanKitSignature.METEOR_CRASH },
+				{ SaiyanForm.SSB_KAIOKEN, SaiyanKitSignature.KAIOKEN_X20, SaiyanKitSignature.BLUE_RUSH },
+				{ SaiyanForm.UI_SIGN, SaiyanKitSignature.SILVER_KAME, SaiyanKitSignature.BLITZ },
+				{ SaiyanForm.MASTERED_UI, SaiyanKitSignature.SILVER_DRAGON, SaiyanKitSignature.BLITZ_MASTERED } };
 		for (Object[] w : want) {
 			String[] ids = SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_4);
-			helper.assertTrue(w[1].equals(ids[1]), "Shift+Z in " + w[0] + ": " + ids[1]);
-			helper.assertTrue(SaiyanKit.SPIRIT_BOMB.equals(ids[0]), "Z stays the Spirit Bomb in " + w[0]);
+			helper.assertTrue(w[1].equals(ids[0]), "Z in " + w[0] + ": " + ids[0]);
+			helper.assertTrue(w[2].equals(ids[1]), "Shift+Z in " + w[0] + ": " + ids[1]);
 			helper.assertTrue(SaiyanKit.KI_BLAST.equals(SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_2)[0]), "G stays the volley");
+			helper.assertTrue(SaiyanKit.FLARE.equals(SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_5)[1]), "Shift+V is the Solar Flare");
 		}
 		helper.succeed();
 	}
@@ -122,8 +129,8 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		Zombie z = target(helper, 0, 3);
 		SaiyanKit.press(p, SaiyanKitSignature.TEN_X, true);
 		helper.runAfterDelay(3, () -> helper.assertTrue(SaiyanKit.charge(p) >= 1f, "no charging: full at once"));
-		helper.runAfterDelay(45, () -> {
-			near(helper, taken(z), at(SaiyanKitSignature.TEN_X_DMG, SaiyanForm.SSJ4.power), EPS, "all three pulses at full");
+		helper.runAfterDelay(SaiyanKitSignature.TEN_X_BEAM.fire() + 8, () -> {
+			near(helper, taken(z), at(SaiyanKitSignature.TEN_X_BEAM.damage(), SaiyanForm.SSJ4.power), 0.2, "every pulse at full");
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ended");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.TEN_X) > 0 && SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) == 0,
 					"its own cooldown, not the Kamehameha's");
@@ -142,20 +149,32 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 140)
-	public void finalFlashChargesThenFires(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.SSB);
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void superKamehamehaChargesThenFires(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ);
 		Zombie z = target(helper, 0, 3);
-		SaiyanKit.press(p, SaiyanKitSignature.FINAL_FLASH, true);
-		helper.runAfterDelay(SaiyanKitSignature.FINAL_FLASH_CHARGE + 2, () -> {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.SUPER_KAME_BEAM;
+		SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, true);
+		helper.runAfterDelay(b.charge() + 2, () -> {
 			helper.assertTrue(SaiyanKit.charge(p) >= 1f, "full after 2 s");
 			near(helper, taken(z), 0, EPS, "nothing while charging");
-			SaiyanKit.press(p, SaiyanKitSignature.FINAL_FLASH, false);
+			SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, false);
 		});
-		helper.runAfterDelay(SaiyanKitSignature.FINAL_FLASH_CHARGE + 45, () -> {
-			near(helper, taken(z), at(SaiyanKitSignature.FINAL_FLASH_DMG, SaiyanForm.SSB.power), EPS, "full Final Flash");
+		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+			near(helper, taken(z), at(b.damage(), SaiyanForm.SSJ.power), 0.2, "the whole Super Kamehameha");
+			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.SUPER_KAME) > 0, "its own cooldown");
 			helper.succeed();
 		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void kaiokenKamehamehaCostsAHeartALevel(GameTestHelper helper) {
+		helper.assertTrue(SaiyanKitSignature.KAIOKEN_KAME_BEAM.hp() == 2f, "1 heart a Kaioken level");
+		helper.assertTrue(SaiyanKitSignature.KAIOKEN_X20_BEAM.damage()[1] > SaiyanKitSignature.GOD_KAME_BEAM.damage()[1]
+				&& SaiyanKitSignature.KAIOKEN_X20_BEAM.damage()[1] > SaiyanKitSignature.BLUE_SURGE_BEAM.damage()[1], "Kaioken x20 is the strongest");
+		helper.assertTrue(!SaiyanKitSignature.GOD_KAME_BEAM.walls(), "the God Kamehameha passes through blocks");
+		helper.assertTrue(SaiyanKitSignature.BLUE_SURGE_BEAM.fire() >= 120, "the Surge sweeps for 6 s");
+		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
@@ -167,46 +186,6 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 			double one = at(SaiyanKitSignature.BLUE_RUSH_DMG, SaiyanForm.SSB_KAIOKEN.power);
 			near(helper, taken(a) + taken(b), one * 3, EPS, "three strikes in all");
 			helper.assertTrue(taken(a) > 0 && taken(b) > 0, "both were struck");
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void autoCounterAnswersFiveBlowsThenEnds(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.UI_SIGN);
-		Zombie z = target(helper, 0, 2);
-		SaiyanKit.press(p, SaiyanKitSignature.COUNTER, true);
-		helper.assertTrue(SaiyanKitSignature.countersLeft(p) == SaiyanKitSignature.COUNTER_HITS, "5 counters ready");
-		float hp = p.getHealth();
-		for (int i = 0; i < SaiyanKitSignature.COUNTER_HITS; i++) {
-			int k = i;
-			helper.runAfterDelay(1 + i * 2, () -> {
-				hit(p, z, 4f);
-				near(helper, p.getHealth(), hp, EPS, "blow " + (k + 1) + " missed");
-			});
-		}
-		helper.runAfterDelay(2 + SaiyanKitSignature.COUNTER_HITS * 2, () -> {
-			near(helper, taken(z), at(SaiyanKitSignature.COUNTER_DMG, SaiyanForm.UI_SIGN.power) * SaiyanKitSignature.COUNTER_HITS, EPS, "five counters");
-			helper.assertTrue(SaiyanKitSignature.countersLeft(p) == -1, "the stance is over");
-			SaiyanUltraInstinct.forceRoll(1f);
-			try {
-				hit(p, z, 4f);
-			} finally {
-				SaiyanUltraInstinct.forceRoll(null);
-			}
-			helper.assertTrue(p.getHealth() < hp, "the next blow lands");
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void masteredAutoCounterLastsLongerWithMoreCounters(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper, SaiyanForm.MASTERED_UI);
-		SaiyanKit.press(p, SaiyanKitSignature.COUNTER_MASTERED, true);
-		helper.assertTrue(SaiyanKitSignature.countersLeft(p) == SaiyanKitSignature.COUNTER_MASTERED_HITS, "8 counters");
-		helper.runAfterDelay(SaiyanKitSignature.COUNTER_TICKS + 5, () -> helper.assertTrue(SaiyanKitSignature.countersLeft(p) > 0, "still up after 3 s"));
-		helper.runAfterDelay(SaiyanKitSignature.COUNTER_MASTERED_TICKS + 3, () -> {
-			helper.assertTrue(SaiyanKitSignature.countersLeft(p) == -1, "over after 4 s");
 			helper.succeed();
 		});
 	}

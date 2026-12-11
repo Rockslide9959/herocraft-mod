@@ -32,8 +32,11 @@ import net.minecraft.world.phys.Vec3;
  *   {@link #UNLOCK_HITS} hits there without dying. Healing above {@link #RESET_HEALTH_SHARE}, the fight ending or dying starts it
  *   over. The Guidebook only hints at it. A save that found it before v0.18.2 keeps it.</li>
  *   <li><b>The auto-dodge</b>: {@link #DODGE_SIGN} of melee swings and projectiles in -Sign-; {@link #DODGE_MASTERED} of everything a
- *   creature aims at them in Mastered, for {@link #DODGE_KI} Ki each (out of Ki is how Mastered loses) and with a punch back. Hits in the
+ *   creature aims at them in Mastered, for {@link #DODGE_KI} Ki each (out of Ki is how Mastered loses). Hits in the
  *   {@link #DODGE_GAP} ticks after a dodge are part of it. 500 dodges in -Sign- unlock Mastered (v0.18.5; was 100).</li>
+ *   <li>v0.18.5: <b>the counter is automatic</b> in both: a dodged blow is answered by itself
+ *   ({@code SaiyanKitSignature.autoCounter}). And twelve dodge poses, picked by where the blow comes from and how high
+ *   ({@link #pickDodge}), never the same twice running; the side steps and the back glide really move the body.</li>
  * </ul>
  */
 public final class SaiyanUltraInstinct {
@@ -61,6 +64,8 @@ public final class SaiyanUltraInstinct {
 	private static final Map<UUID, int[]> PROGRESS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_DODGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_STEP = new ConcurrentHashMap<>();
+	/** v0.18.5: the last dodge pose, so the next is a different one. */
+	private static final Map<UUID, Integer> LAST_POSE = new ConcurrentHashMap<>();
 	/** Tests: a fixed roll (0..1) instead of the random one; null = random. */
 	private static Float forcedRoll;
 
@@ -71,13 +76,16 @@ public final class SaiyanUltraInstinct {
 		PROGRESS.clear();
 		LAST_DODGE.clear();
 		LAST_STEP.clear();
+		LAST_POSE.clear();
 		forcedRoll = null;
+		forcedPose = null;
 	}
 
 	static void forget(UUID id) {
 		PROGRESS.remove(id);
 		LAST_DODGE.remove(id);
 		LAST_STEP.remove(id);
+		LAST_POSE.remove(id);
 	}
 
 	/** Test hook: every dodge roll returns {@code roll} (null for random again). */
@@ -186,26 +194,27 @@ public final class SaiyanUltraInstinct {
 			Saiyan.save(p, n);
 		}
 		Vec3 from = p.position();
+		int pose = pickDodge(p, source, simple);
 		boolean rooted = SaiyanKit.busy(p) || Saiyan.charging(p) || p.isPassenger() || p.getKnownMovement().horizontalDistance() > 0.6;
-		Vec3 to = rooted || since(LAST_STEP, p, now) < STEP_GAP || !simple && since < BEAM_STEP_GAP ? null : sidestep(p, source);
+		Vec3 to = rooted || since(LAST_STEP, p, now) < STEP_GAP || !simple && since < BEAM_STEP_GAP ? null : stepFor(p, pose);
 		if (to != null) {
 			p.teleportTo(to.x, to.y, to.z);
 			p.resetFallDistance();
 			LAST_STEP.put(p.getUUID(), now);
 		}
-		boolean right = p.getRandom().nextBoolean();
-		SaiyanKit.sway(p, right);
-		// swaying, the afterimage splits off to the other side
-		SaiyanKit.ghost(p, to != null ? from : from.add(Vec3.directionFromRotation(0f, p.getYRot() + (right ? -90f : 90f)).scale(0.55)), to != null ? to : from, SILVER);
+		SaiyanKit.dodgePose(p, pose);
+		// the silver afterimage stays where he stood
+		if (to != null) {
+			SaiyanKit.ghost(p, from, to, SILVER);
+		}
 		ServerLevel level = p.serverLevel();
 		level.playSound(null, from.x, from.y + 1.0, from.z, SaiyanSounds.UI_DODGE, SoundSource.PLAYERS, 0.5f, 1.0f + p.getRandom().nextFloat() * 0.1f);
 		level.sendParticles(ParticleTypes.END_ROD, from.x, from.y + 1.0, from.z, 6, 0.25, 0.5, 0.25, 0.02);
 		spend(source);
-		if (mastered) {
-			if (source.getEntity() instanceof LivingEntity foe && foe.distanceTo(p) <= COUNTER_RANGE + foe.getBbWidth() * 0.5) {
-				SaiyanKit.counter(p, foe);
-			}
-		} else {
+		if (source.getEntity() instanceof LivingEntity foe) {
+			com.projecthero.mod.saiyan.kit.SaiyanKitSignature.autoCounter(p, foe); // v0.18.5: no key, both Ultra Instincts
+		}
+		if (!mastered) {
 			SaiyanState s = Saiyan.state(p);
 			if (!s.has(SaiyanForms.MUI) && s.progress.merge(SaiyanForms.DODGES, 1L, Long::sum) >= SaiyanConfig.MASTERED_DODGES) {
 				SaiyanForms.unlock(p, SaiyanForms.MUI, SaiyanForm.MASTERED_UI);
@@ -214,36 +223,134 @@ public final class SaiyanUltraInstinct {
 		return true;
 	}
 
-	/** Where the sidestep lands: perpendicular to the attack's line, the free side (left or right at random first), or null. */
-	static Vec3 sidestep(ServerPlayer p, DamageSource source) {
-		Vec3 line;
+	// ---------------------------------------------------------------- v0.18.5 the twelve dodges
+
+	/** Where the blow comes from, flat, in the Saiyan's frame: 0 = in front, 1 = from his left, 2 = from his right, 3 = from behind. */
+	static int sideOf(ServerPlayer p, DamageSource source) {
 		Entity direct = source.getDirectEntity();
+		Vec3 in; // the way the blow travels
 		if (direct instanceof Projectile proj && proj.getDeltaMovement().lengthSqr() > 1.0e-4) {
-			line = proj.getDeltaMovement();
-		} else if (direct != null) {
-			line = p.position().subtract(direct.position());
+			in = proj.getDeltaMovement().scale(-1);
+		} else if (direct != null && direct != p) {
+			in = direct.position().subtract(p.position());
+		} else if (source.getEntity() != null) {
+			in = source.getEntity().position().subtract(p.position());
 		} else {
-			line = p.getLookAngle();
+			return 0;
 		}
-		line = new Vec3(line.x, 0, line.z);
-		if (line.lengthSqr() < 1.0e-6) {
-			line = new Vec3(0, 0, 1);
+		in = new Vec3(in.x, 0, in.z);
+		if (in.lengthSqr() < 1.0e-6) {
+			return 0;
 		}
-		line = line.normalize();
-		Vec3 side = new Vec3(-line.z, 0, line.x);
-		int first = p.getRandom().nextBoolean() ? 1 : -1;
-		for (double step : new double[] { DODGE_STEP, DODGE_STEP * 0.6 }) {
-			for (int k : new int[] { first, -first }) {
-				Vec3 at = p.position().add(side.scale(step * k));
-				if (safe(p, at)) {
-					return at;
-				}
+		Vec3 fwd = Vec3.directionFromRotation(0f, p.getYRot());
+		Vec3 left = Vec3.directionFromRotation(0f, p.getYRot() - 90f);
+		in = in.normalize();
+		double f = in.dot(fwd), l = in.dot(left);
+		if (f >= 0.7) {
+			return 0;
+		}
+		if (f <= -0.7) {
+			return 3;
+		}
+		return l > 0 ? 1 : 2;
+	}
+
+	/** How high the blow comes: 0 low (legs), 1 the body, 2 high (the head). */
+	static int heightOf(ServerPlayer p, DamageSource source) {
+		Entity direct = source.getDirectEntity();
+		Entity from = direct != null && direct != p ? direct : source.getEntity();
+		if (from == null) {
+			return 1;
+		}
+		double y = from instanceof Projectile ? from.getY() + from.getBbHeight() * 0.5 : from.getY() + from.getBbHeight() * 0.7;
+		double rel = (y - p.getY()) / Math.max(0.5, p.getBbHeight());
+		return rel < 0.38 ? 0 : rel > 0.72 ? 2 : 1;
+	}
+
+	/** The dodges that suit a blow from {@code side} at {@code height}; beams and blasts ({@code !simple}) are side-stepped. */
+	public static int[] dodgesFor(int side, int height, boolean simple) {
+		if (!simple) {
+			return new int[] { SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_STEP_R, SaiyanKit.ANIM_DODGE_SLIDE_L, SaiyanKit.ANIM_DODGE_SLIDE_R, SaiyanKit.ANIM_DODGE_PIVOT };
+		}
+		if (height == 0) {
+			return switch (side) {
+				case 1 -> new int[] { SaiyanKit.ANIM_DODGE_RISE, SaiyanKit.ANIM_DODGE_STEP_R };
+				case 2 -> new int[] { SaiyanKit.ANIM_DODGE_RISE, SaiyanKit.ANIM_DODGE_STEP_L };
+				default -> new int[] { SaiyanKit.ANIM_DODGE_RISE, SaiyanKit.ANIM_DODGE_GLIDE_BACK, SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_STEP_R };
+			};
+		}
+		if (height == 2) {
+			return switch (side) {
+				case 0 -> new int[] { SaiyanKit.ANIM_DODGE_SLIP_L, SaiyanKit.ANIM_DODGE_SLIP_R, SaiyanKit.ANIM_DODGE_DUCK, SaiyanKit.ANIM_DODGE_LEAN_BACK,
+						SaiyanKit.ANIM_DODGE_SHOULDER, SaiyanKit.ANIM_DODGE_SLIDE_L, SaiyanKit.ANIM_DODGE_SLIDE_R };
+				case 1 -> new int[] { SaiyanKit.ANIM_DODGE_SLIP_R, SaiyanKit.ANIM_DODGE_DUCK, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_SLIDE_R };
+				case 2 -> new int[] { SaiyanKit.ANIM_DODGE_SLIP_L, SaiyanKit.ANIM_DODGE_DUCK, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_SLIDE_L };
+				default -> new int[] { SaiyanKit.ANIM_DODGE_DUCK, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_STEP_R };
+			};
+		}
+		return switch (side) {
+			case 0 -> new int[] { SaiyanKit.ANIM_DODGE_LEAN_BACK, SaiyanKit.ANIM_DODGE_SHOULDER, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_GLIDE_BACK,
+					SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_STEP_R };
+			case 1 -> new int[] { SaiyanKit.ANIM_DODGE_STEP_R, SaiyanKit.ANIM_DODGE_SLIDE_R, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_SHOULDER };
+			case 2 -> new int[] { SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_SLIDE_L, SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_SHOULDER };
+			default -> new int[] { SaiyanKit.ANIM_DODGE_PIVOT, SaiyanKit.ANIM_DODGE_STEP_L, SaiyanKit.ANIM_DODGE_STEP_R, SaiyanKit.ANIM_DODGE_SLIDE_L,
+					SaiyanKit.ANIM_DODGE_SLIDE_R };
+		};
+	}
+
+	/** One dodge for this blow, never the one before. */
+	static int pickDodge(ServerPlayer p, DamageSource source, boolean simple) {
+		if (forcedPose != null) {
+			LAST_POSE.put(p.getUUID(), forcedPose);
+			return forcedPose;
+		}
+		int[] pool = dodgesFor(sideOf(p, source), heightOf(p, source), simple);
+		Integer last = LAST_POSE.get(p.getUUID());
+		int pick = pool[p.getRandom().nextInt(pool.length)];
+		if (last != null && pick == last) {
+			pick = pool.length > 1 ? pool[(java.util.Arrays.stream(pool).boxed().toList().indexOf(pick) + 1 + p.getRandom().nextInt(pool.length - 1)) % pool.length]
+					: pick == SaiyanKit.ANIM_DODGE_PIVOT ? SaiyanKit.ANIM_DODGE_SHOULDER : SaiyanKit.ANIM_DODGE_PIVOT;
+		}
+		LAST_POSE.put(p.getUUID(), pick);
+		return pick;
+	}
+
+	private static volatile Integer forcedPose;
+
+	/** Tests: the next dodges take this pose (null: picked as usual). */
+	public static void forcePose(Integer pose) {
+		forcedPose = pose;
+	}
+
+	/** The last dodge pose (tests). */
+	public static int lastDodge(Player p) {
+		return LAST_POSE.getOrDefault(p.getUUID(), 0);
+	}
+
+	/** Where the dodge carries the body: the steps and slides to that side, the glide straight back, the rest in place (null). */
+	static Vec3 stepFor(ServerPlayer p, int pose) {
+		float yaw = p.getYRot();
+		Vec3 dir;
+		double dist;
+		switch (pose) {
+			case SaiyanKit.ANIM_DODGE_STEP_L -> { dir = Vec3.directionFromRotation(0f, yaw - 90f); dist = DODGE_STEP; }
+			case SaiyanKit.ANIM_DODGE_STEP_R -> { dir = Vec3.directionFromRotation(0f, yaw + 90f); dist = DODGE_STEP; }
+			case SaiyanKit.ANIM_DODGE_SLIDE_L -> { dir = Vec3.directionFromRotation(0f, yaw - 90f); dist = DODGE_STEP * 0.8; }
+			case SaiyanKit.ANIM_DODGE_SLIDE_R -> { dir = Vec3.directionFromRotation(0f, yaw + 90f); dist = DODGE_STEP * 0.8; }
+			case SaiyanKit.ANIM_DODGE_GLIDE_BACK -> { dir = Vec3.directionFromRotation(0f, yaw + 180f); dist = DODGE_STEP * 0.9; }
+			default -> {
+				return null;
+			}
+		}
+		for (double step : new double[] { dist, dist * 0.6 }) {
+			Vec3 at = p.position().add(dir.scale(step));
+			if (safe(p, at)) {
+				return at;
 			}
 		}
 		return null;
 	}
 
-	/** Open all the way there (no thin wall between), no lava, fire or the like, and no ledge: the ground there is about as high. */
 	private static boolean safe(ServerPlayer p, Vec3 at) {
 		AABB box = p.getBoundingBox().deflate(1.0e-3);
 		if (!p.level().noCollision(p, box.minmax(box.move(at.subtract(p.position()))))) {
