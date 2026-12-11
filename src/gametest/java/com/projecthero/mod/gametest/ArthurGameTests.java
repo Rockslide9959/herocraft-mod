@@ -306,7 +306,7 @@ public class ArthurGameTests implements FabricGameTest {
 	public void guidebookHasHisChapter(GameTestHelper helper) {
 		var ch = HeroPackGuide.arthurChapter();
 		helper.assertTrue(ch != null && !ch.lines().isEmpty(), "Arthur's chapter has content");
-		helper.assertTrue(HeroPackGuide.ARTHUR_CONTROLS.length == 12, "12 moves listed");
+		helper.assertTrue(HeroPackGuide.ARTHUR_CONTROLS.length == 14, "14 moves listed (v0.18.5: left / right click, Wind Blade, Giant-Slayer)");
 		helper.assertTrue(ArthurSeals.KNIGHTS.length == ArthurConfig.SEALS, "a knight per seal");
 		for (String[] row : HeroPackGuide.ARTHUR_CONTROLS) {
 			helper.assertFalse(row[0].contains("H") || row[0].contains("N"), "no H/N moves: " + row[0]);
@@ -335,6 +335,87 @@ public class ArthurGameTests implements FabricGameTest {
 		});
 		ArthurAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_4, true);
 		helper.assertTrue(Arthur.lanceCharging(p), "in the form Rhongomyniad charges");
+		p.discard();
+		helper.succeed();
+	}
+	/** v0.18.5: the left-click combo runs 1-2-3-4 then starts over; the 4th hit is the 15-damage thrust. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void comboRunsFourHitsThenRestarts(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		Zombie z = zombie(helper, 1.5, 4.0, 80);
+		look(p, z);
+		for (int step = 1; step <= 4; step++) {
+			edit(p, s -> s.abilityReadyAt.clear());
+			helper.assertTrue(ArthurMoves.use(p, ArthurAbilityManager.SLASH), "hit " + step);
+			int expected = step == 4 ? 0 : step;
+			helper.assertTrue(Arthur.state(p).comboStep == expected, "combo step after hit " + step + ": " + Arthur.state(p).comboStep);
+		}
+		helper.assertTrue(Arthur.cooldownRemaining(p, ArthurAbilityManager.SLASH) == ArthurConfig.SLASH_FINISHER_COOLDOWN, "the finisher's recovery");
+		Zombie z2 = zombie(helper, 1.5, 4.5, 80);
+		look(p, z2);
+		float before = z2.getHealth();
+		ArthurMoves.slashHit(p, 4);
+		float took = before - z2.getHealth();
+		helper.assertTrue(near(took / (ArthurConfig.SLASH_DAMAGE_4 + ArthurConfig.AIR_DAMAGE)), "the thrust: 15 + 2, took " + took);
+		z.discard();
+		z2.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.5 Shift+R: two Wind Blade charges, then none until one comes back. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void windBladeUsesCharges(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(Arthur.windCharges(p) == ArthurConfig.WIND_BLADE_CHARGES, "starts full");
+		helper.assertTrue(ArthurMoves.use(p, ArthurAbilityManager.WIND_BLADE), "first");
+		edit(p, s -> s.abilityReadyAt.clear());
+		helper.assertTrue(ArthurMoves.use(p, ArthurAbilityManager.WIND_BLADE), "second");
+		edit(p, s -> s.abilityReadyAt.clear());
+		helper.assertTrue(Arthur.windCharges(p) == 0, "both spent");
+		helper.assertFalse(ArthurAbilityManager.allowed(p, ArthurAbilityManager.WIND_BLADE), "the HUD greys it");
+		helper.assertFalse(ArthurMoves.use(p, ArthurAbilityManager.WIND_BLADE), "no third");
+		helper.assertTrue(Arthur.state(p).windChargeAt > 0L, "one is coming back");
+		edit(p, s -> s.seals = ArthurConfig.SEALS_GALE);
+		helper.assertTrue(Arthur.windChargesMax(p) == ArthurConfig.WIND_BLADE_CHARGES_GALE, "Gale: 3 charges");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.5 Shift+G: the cleave does about double to a giant and strips its Resistance and Absorption. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void giantSlayerStripsAndHitsGiantsHarder(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 1.5, 1.5);
+		Zombie small = zombie(helper, 1.5, 3.5, 80);
+		look(p, small);
+		float before = small.getHealth();
+		helper.assertTrue(ArthurMoves.giantCleave(p) >= 1, "the cleave hits");
+		float smallTook = before - small.getHealth();
+		small.discard();
+		Zombie big = zombie(helper, 1.5, 3.5, 200);
+		big.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 400, 1));
+		big.setAbsorptionAmount(10f);
+		look(p, big);
+		before = big.getHealth();
+		ArthurMoves.giantCleave(p);
+		float bigTook = before - big.getHealth();
+		helper.assertFalse(big.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Resistance stripped");
+		helper.assertTrue(big.getAbsorptionAmount() == 0f, "Absorption stripped");
+		helper.assertTrue(smallTook > 0f && bigTook / smallTook > 1.6f, "about double to a giant: " + smallTook + " vs " + bigTook);
+		big.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.5 right click: the held guard breaks at 30 and can't rise for 3 s; seal milestones fall at 3 / 5 / 7 / 10 / 13. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void guardBreaksAndMilestonesStep(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertFalse(ArthurMoves.guardHit(p, 20f), "20 holds");
+		helper.assertTrue(ArthurMoves.guardHit(p, 12f), "32 breaks it");
+		helper.assertTrue(Arthur.guardBroken(p), "broken");
+		helper.assertTrue(ArthurMoves.milestoneAt(2) == 0 && ArthurMoves.milestoneAt(3) == 3 && ArthurMoves.milestoneAt(6) == 5
+				&& ArthurMoves.milestoneAt(9) == 7 && ArthurMoves.milestoneAt(12) == 10 && ArthurMoves.milestoneAt(13) == 13, "milestones");
 		p.discard();
 		helper.succeed();
 	}

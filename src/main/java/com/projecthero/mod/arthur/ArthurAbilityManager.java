@@ -14,15 +14,18 @@ import net.minecraft.world.entity.player.Player;
  * the slots when {@link #hasContext} is true). Shift is read server-side. Every move is a press.
  *
  * <pre>
- *   R  Excalibur Slash (combo)    Shift+R  Strike Air
- *   G  Instinct Counter           Shift+G  Mana Burst Smash
+ *   Left click  Knight's Combo (4 hits)    Right click  Knight's Guard (hold) / Instinct Parry (the start of the guard)
+ *   R  Strike Air                 Shift+R  Wind Blade (charges)
+ *   G  Mana Burst Smash           Shift+G  Giant-Slayer
  *   X  Mana Burst Thrust          Shift+X  Dazzling Journey
  *   Z  Rhongomyniad               Shift+Z  Excalibur (7+ Seals)
  *   C  Sign of the Red Dragon     Shift+C  Mana Burst
  *   V  Invisible Air (toggle)     Shift+V  Charisma (Rally)
  * </pre>
  * H stays the power selector and N does nothing for him. v0.18.5: H (plain) transforms him into the Arthur Pendragon form and back
- * (Shift+H still opens the power wheel); every move needs the form.
+ * (Shift+H still opens the power wheel); every move needs the form. v0.18.5 moveset: the combo moved to left click and the counter to
+ * right click (both need Excalibur in hand; see {@code ExcaliburItem} and {@code ArthurActionPayload.COMBO}), Strike Air and the smash moved
+ * up to plain R / G, and Wind Blade and Giant-Slayer are new.
  */
 public final class ArthurAbilityManager {
 	public static final String SLASH = "slash";
@@ -37,6 +40,8 @@ public final class ArthurAbilityManager {
 	public static final String BURST = "mana_burst";
 	public static final String AIR = "invisible_air";
 	public static final String RALLY = "charisma";
+	public static final String WIND_BLADE = "wind_blade";
+	public static final String GIANT_SLAYER = "giant_slayer";
 
 	private ArthurAbilityManager() {
 	}
@@ -75,8 +80,8 @@ public final class ArthurAbilityManager {
 
 	public static String moveFor(AbilitySlot slot, boolean shift) {
 		return switch (slot) {
-			case SLOT_1 -> shift ? STRIKE_AIR : SLASH;
-			case SLOT_2 -> shift ? SMASH : COUNTER;
+			case SLOT_1 -> shift ? WIND_BLADE : STRIKE_AIR;
+			case SLOT_2 -> shift ? GIANT_SLAYER : SMASH;
 			case SLOT_3 -> shift ? JOURNEY : THRUST;
 			case SLOT_4 -> shift ? EXCALIBUR : LANCE;
 			case SLOT_5 -> shift ? RALLY : AIR;
@@ -103,6 +108,8 @@ public final class ArthurAbilityManager {
 			case DRAGON -> ArthurConfig.DRAGON_COST;
 			case BURST -> ArthurConfig.BURST_COST;
 			case RALLY -> ArthurConfig.RALLY_COST;
+			case WIND_BLADE -> ArthurConfig.WIND_BLADE_COST;
+			case GIANT_SLAYER -> ArthurConfig.GIANT_SLAYER_COST;
 			default -> 0f;
 		};
 	}
@@ -114,6 +121,9 @@ public final class ArthurAbilityManager {
 		}
 		if (AIR.equals(id)) {
 			return Arthur.invisibleAir(player) || !Arthur.airReleased(player);
+		}
+		if (WIND_BLADE.equals(id)) {
+			return Arthur.windCharges(player) > 0;
 		}
 		return true;
 	}
@@ -136,6 +146,8 @@ public final class ArthurAbilityManager {
 			case BURST -> ArthurConfig.BURST_COOLDOWN;
 			case AIR -> ArthurConfig.AIR_TOGGLE_COOLDOWN;
 			case RALLY -> ArthurConfig.RALLY_COOLDOWN;
+			case WIND_BLADE -> ArthurConfig.WIND_BLADE_COOLDOWN;
+			case GIANT_SLAYER -> ArthurConfig.GIANT_SLAYER_COOLDOWN;
 			default -> 1;
 		};
 	}

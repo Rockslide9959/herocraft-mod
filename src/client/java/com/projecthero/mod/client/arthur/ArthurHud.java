@@ -116,7 +116,15 @@ public final class ArthurHud {
 		}
 		if (s.counterUntil > now) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.counter").getString(), VanillaHud.WHITE));
+		} else if (Arthur.guarding(p)) {
+			int left = Math.max(0, Math.round(ArthurConfig.GUARD_BREAK - s.guardDamage));
+			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.guard", left).getString(), 0xFFB8D4FF));
+		} else if (s.guardBrokenUntil > now) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.guard_broken", (s.guardBrokenUntil - now + 19) / 20).getString(), 0xFFFF7A50));
 		}
+		// v0.18.5 Shift+R: the Wind Blade charges
+		tags.add(new Tag(Component.translatable("hud.projecthero.arthur.wind_charges", s.windCharges, Arthur.windChargesMax(p)).getString(),
+				s.windCharges > 0 ? 0xFFDDEFFF : VanillaHud.GREY));
 		if (Arthur.fullRelease(s.seals)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.full_release").getString(), 0xFFFFF2C0));
 		}
@@ -148,6 +156,11 @@ public final class ArthurHud {
 		}
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
+			// v0.18.5: the sword's own buttons
+			rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.arthur.key_lmb").getString(),
+					Component.translatable("projecthero.arthur.ability." + ArthurAbilityManager.SLASH), null));
+			rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.arthur.key_rmb").getString(),
+					Component.translatable("projecthero.arthur.ability.guard"), null));
 			for (AbilitySlot slot : SLOTS) {
 				String[] ids = ArthurAbilityManager.idsOf(slot);
 				if (ids.length == 0) {
@@ -232,7 +245,7 @@ public final class ArthurHud {
 					|| (ArthurAbilityManager.EXCALIBUR.equals(shown) && (s.excaliburStart > 0L || s.excaliburFireStart > 0L))
 					|| (ArthurAbilityManager.DRAGON.equals(shown) && s.dragonStart > 0L)
 					|| (ArthurAbilityManager.BURST.equals(shown) && s.burstUntil > now)
-					|| (ArthurAbilityManager.COUNTER.equals(shown) && s.counterUntil > now)
+					|| (ArthurAbilityManager.GIANT_SLAYER.equals(shown) && s.giantStart > 0L)
 					|| (ArthurAbilityManager.JOURNEY.equals(shown) && s.journeyUntil > now);
 			VanillaHud.slot(g, x0, y0, i, VanillaHud.keyLabel(slot), usable || active, shift, frac, cd > 0 ? (cd + 19) / 20 : 0, otherFrac, active);
 		}

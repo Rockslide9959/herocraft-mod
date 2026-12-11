@@ -391,6 +391,8 @@
 		"VisionFirstPersonArmMixin",
 		"AdamWarlockFirstPersonArmMixin",
 		"ArthurFirstPersonArmMixin",
+		"ExcaliburItemRenderMixin",
+		"ArthurComboAttackMixin",
 		"SuitFirstPersonArmMixin",
 		"PowerArmourInputMixin",
 		"PowerArmourFirstPersonArmMixin",
