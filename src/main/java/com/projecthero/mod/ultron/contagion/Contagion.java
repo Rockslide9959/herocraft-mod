@@ -114,6 +114,7 @@ public final class Contagion {
 		if (st.craterRevertAt >= 0 && now >= st.craterRevertAt) {
 			SkyCitadel.revertCrater(level, st);
 		}
+		SokoviaFinale.tickLeftovers(level, st); // v0.18.5: an ended citadel's blocks in chunks that were unloaded
 		// the finale runs (or finishes taking its citadel away) whatever the stage; only its teardown runs when switched off
 		if (st.finale != null && (st.finale.phase == SokoviaFinale.Phase.ENDING || ContagionConfig.get().enabled
 				&& level.getDifficulty() != Difficulty.PEACEFUL)) {

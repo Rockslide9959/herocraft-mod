@@ -809,6 +809,14 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 	// ---------------------------------------------------------------- the Vision moment
 
 	private void enterVision(ServerLevel server) {
+		if (inVision()) {
+			// v0.18.5: already kneeling -- a second "death" (a die() call from code that bypasses hurt, like Tusk's Spin Charge
+			// on a boss) must never restart the kneel; that reset the 10 s self-destruct clock forever
+			if (getHealth() < 1f) {
+				super.setHealth(1f);
+			}
+			return;
+		}
 		entityData.set(DATA_VISION, true);
 		uploading = false;
 		move = Move.KNEEL;
@@ -888,11 +896,39 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 
 	private void finalDeath(ServerLevel server) {
 		realDeath = true;
-		hurt(server.damageSources().genericKill(), Float.MAX_VALUE);
-		if (isAlive()) {
-			setHealth(0f);
-			super.die(server.damageSources().genericKill());
+		DamageSource kill = server.damageSources().genericKill();
+		invulnerableTime = 0;
+		hurt(kill, Float.MAX_VALUE);
+		if (!dead) {
+			// v0.18.5: the kill was vetoed or swallowed somewhere (a damage hook, the hurt cooldown): die anyway, through our own
+			// die() so the finale still hears about it (the old fallback called super.die and skipped onOmegaDefeated)
+			super.setHealth(0f);
+			die(kill);
 		}
+	}
+
+	/**
+	 * v0.18.5 watchdog hook ({@link SokoviaFinale}): he has knelt far too long -- end it now as a self-destruct (no blast).
+	 * Safe to call on an Omega that is already going.
+	 */
+	public void forceFinalDeath() {
+		if (level() instanceof ServerLevel server && !dead && !isRemoved()) {
+			UltronFx.forced(server, ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 1, getZ(), 2, 1, 1, 1, 0);
+			server.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4.0f, 0.5f);
+			finalDeath(server);
+		}
+	}
+
+	/**
+	 * v0.18.5: while he kneels nothing takes his last health point away -- not even code that sets health directly (Tusk's
+	 * Spin Charge does on bosses), which used to leave him at 0 health without dying (or kneeling all over again).
+	 */
+	@Override
+	public void setHealth(float health) {
+		if (!realDeath && level() != null && !level().isClientSide() && inVision() && health < 1f) {
+			health = 1f;
+		}
+		super.setHealth(health);
 	}
 
 	/** Test hook: one decoy of this Omega, {@code offset} away (as the Legion split makes them). */
@@ -988,7 +1024,10 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 	@Override
 	public void die(DamageSource source) {
 		if (!level().isClientSide() && !realDeath && !isDecoy() && level() instanceof ServerLevel server) {
-			enterVision(server); // not dead: he kneels
+			enterVision(server); // not dead: he kneels (a second call while kneeling changes nothing)
+			return;
+		}
+		if (dead) {
 			return;
 		}
 		super.die(source);
@@ -1116,6 +1155,12 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 		tag.putBoolean("Stranded", stranded());
 		tag.putBoolean("Vision", inVision());
 		tag.putInt("VisionTicks", visionTicks);
+		if (inVision()) {
+			// v0.18.5: a reload mid-disintegrate / mid-self-destruct carries on where it was
+			tag.putString("VisionMove", move.name());
+			tag.putInt("VisionMoveTick", moveTick);
+			tag.putBoolean("ByMindStone", byMindStone);
+		}
 		tag.putInt("Version", version);
 		tag.putInt("Fighters", fighters);
 		tag.putFloat("DamageScale", damageScale);
@@ -1144,6 +1189,16 @@ public class UltronOmegaEntity extends UltronRobot implements GeoEntity {
 		entityData.set(DATA_VISION, tag.getBoolean("Vision"));
 		if (inVision()) {
 			move = Move.KNEEL;
+			try {
+				Move saved = Move.valueOf(tag.getString("VisionMove"));
+				if (saved == Move.DISINTEGRATE || saved == Move.SELF_DESTRUCT) {
+					move = saved;
+				}
+			} catch (IllegalArgumentException e) {
+				// an older save: he kneels, and the timer below carries on
+			}
+			moveTick = tag.getInt("VisionMoveTick");
+			byMindStone = tag.getBoolean("ByMindStone");
 		}
 		visionTicks = tag.getInt("VisionTicks");
 		version = Math.max(1, tag.getInt("Version"));

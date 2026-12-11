@@ -175,7 +175,28 @@ adaptation, `BossThreat` (range 80, holds while a move runs), own boss bar (deco
 | 2 (75%) | Split: the real one and 3 decoys appear on a 7-block ring round the centre. Decoys: same model/health bar-less, 50% damage, never take a hit, every hit on one heals the real one 0.5%. Tells (client only): Mind Stone holders see only the real one outlined gold (`clientGoldOutline` hook; decoys never outlined for them), the Iron Man scanner names decoys "Signal Echo", the real one's glowmask pulses with the Core (once a second), decoys burn steady. 10% of his max health dealt to the real one collapses them. |
 | 3 (50%) | Iron Legion: 3 + fighters Hijacked Marks (150 hp, repulsor 5, unibeam 2 s telegraph then 14) using the real Mark armour models (Mark 2/III/4/5/6 random; one copy of each suited fighter's own Mark); glowmasks tinted red (`HijackedMarkRenderer.legion` -> `IronManSuitGlowLayer`). Shielded while 3+ stand. A Purge Charge powers one down (1 scrap, never the armour -- the entity carries no items). |
 | 4 (25%) | Upload: 3 Uplink Antennae (300 + 100/extra fighter) rise; 35 s UPLOAD bar; he hovers above the centre shielded, 2 drones every 3 s (max 8 near), a blast every 4.5 s. All antennae down: **stranded** (no shield, x1.5 damage taken, 45% shorter gaps). Timer runs out: he escapes (partial loss). |
-| 0 hp | **Vision moment**: he kneels (invulnerable, gold screen tint). A fighter holding a Mind Stone within 32 holds right-click 3 s (`MindStoneBeam`, client reports the hold with `ContagionNet.MindHold`): the golden beam, he disintegrates (60 ticks). No Mind Stone: after 10 s he self-destructs (3 s red ring, 6-block blast up to 20 damage). Both are wins. |
+| 0 hp | **Vision moment**: he kneels (invulnerable, gold screen tint). A fighter holding a Mind Stone within 32 holds right-click 3 s (`MindStoneBeam`, client reports the hold with `ContagionNet.MindHold`): the golden beam, he disintegrates (60 ticks). No Mind Stone: after 10 s he self-destructs (3 s red ring, 6-block blast up to 20 damage). Both are wins. v0.18.5: a second "death" while kneeling changes nothing (see 8a). |
+
+### 8a. The kneel can never hang (v0.18.5)
+A live server's Omega knelt forever after being beaten and the finale never ended. **Cause**: Tusk's Spin Charge (8 damage
+every 5 s, `TuskFinale.tickCharge`) refuses to be held back by a boss's damage rules, so when Omega's kneeling `hurt()`
+refused the hit it set his health directly to 1 - 8 = 0 and called `die()`. Omega's `die()` means "kneel", and
+`enterVision` reset `visionTicks` to 0 -- every 5 s, while the self-destruct needs 10 s. (The kneel line was said again
+each time.) Any code that sets health / calls `die()` directly would have done the same.
+- **Fix** (`UltronOmegaEntity`): `enterVision` is a no-op when already kneeling; `setHealth` never drops below 1 while
+  kneeling (until `realDeath`); `finalDeath`'s fallback goes through our own `die()` (the old one called `super.die` and
+  skipped `onOmegaDefeated`, which would have turned a win into an escape); the Vision move (disintegrate /
+  self-destruct) and its tick are saved, so a reload mid-blast carries on.
+- **Watchdog** (`SokoviaFinale.tickWatchdog`, every FIGHT tick): `visionSince` (saved) notes when he was first seen
+  kneeling. Kneeling longer than `visionWatchdogTicks()` = `selfDestructTicks` + max(telegraph, 60) + 200 (460 ticks,
+  23 s by default) forces `forceFinalDeath()` (explosion fx, no blast damage) and `finish(WIN)`. An Omega that is dead /
+  at 0 health while the phase is still FIGHT = `finish(WIN)`. Gone (not loaded, centre entity-ticking) after he had
+  knelt = WIN; gone without ever kneeling (removed by hand) stays an ESCAPE.
+- **ENDING always ends**: after `ENDING_LIMIT_TICKS` (1200, 60 s) any citadel blocks still in unloaded chunks move to
+  `ContagionState.citadelLeftovers` (saved) and the finale is over; `SokoviaFinale.tickLeftovers` (every 40 ticks,
+  whatever the stage) removes them as their chunks load. `stop` hands them over at once.
+- Gametests: `SokoviaWatchdogV0185GameTests` (the Spin Charge repro, kneel -> self-destruct -> WIN with a finale, the
+  watchdog at its exact limit, dead-Omega win, ENDING hand-over, the win command without a finale).
 
 ### OmegaAnims timing table (TRANSITION = 4)
 | clip | length | loop | server tick(s) | clip key tick(s) |
@@ -210,11 +231,21 @@ until the concept model is approved; any replacement must keep the file names, b
   the Contagion restarts 30 s later ("Version N.0. Faster. Stronger. Still me.").
 
 ## 10. Commands (op)
-`/projecthero contagion start | stop | status | saturation <0-100> | trace | nexus | finale | resurge` (registered on
+`/projecthero contagion start | stop | status | saturation <0-100> | trace | nexus | finale | finale win | resurge` (registered on
 its own and merged into the `/projecthero` root). `stop`: the finale is torn down (every placed block), every Nexus record
 queued for revert, every loaded Contagion unit removed (the rest remove themselves when they load: the `projecthero_contagion`
 tag orphan guard), machines freed, stage `DORMANT` (beaten before) or `IDLE` (and the first-defeat time cleared, so it
 does not reschedule itself).
+
+`/projecthero contagion finale win` (v0.18.5): award the Sokovia win.
+- A finale is running (any phase but ENDING): it is won on the spot, exactly as if Omega had fallen (the caller joins the
+  fighters; Omega is removed; chest at the citadel's ground point, first-win rewards for every fighter not down, every
+  Nexus collapses, Ultron dormant, the citadel comes down).
+- No finale running (it hung and was stopped, or it is being taken down after a loss / escape / stop): the win's effects
+  run **where the command is run** (Overworld only): the reward chest on the ground under that spot, first-win rewards
+  and the title for every player within 64 blocks, every Nexus collapses, every loaded Contagion unit removed, Ultron
+  dormant (`omegaBeaten`).
+- Refused while a finale is already ending in a win ("already won"), and outside the Overworld when no finale runs.
 
 ## 11. Engineering notes
 - **Never force-loads**: spread waits on unloaded columns; reverts / citadel removal skip unloaded blocks and come back;

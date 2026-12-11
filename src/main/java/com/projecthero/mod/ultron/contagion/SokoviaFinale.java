@@ -93,6 +93,13 @@ public final class SokoviaFinale {
 	public final Set<UUID> liftUsed = new HashSet<>();
 	public long uploadStart = -1;
 	public boolean omegaSpawned;
+	/** v0.18.5: the game time Omega was first seen kneeling (the Vision moment), or -1; drives the watchdog. */
+	public long visionSince = -1;
+
+	/** v0.18.5: how long ENDING may wait for unloaded citadel chunks before the leftovers are handed to the load-time cleanup. */
+	public static final int ENDING_LIMIT_TICKS = 1200;
+	/** v0.18.5: slack on top of the longest real kneel (10 s wait + the self-destruct) before the watchdog steps in. */
+	public static final int VISION_WATCHDOG_GRACE_TICKS = 200;
 
 	// transient
 	private List<SkyCitadel.Placement> discPlan;
@@ -430,11 +437,59 @@ public final class SokoviaFinale {
 				return;
 			}
 		}
+		if (tickWatchdog(level, st, o, now)) {
+			return;
+		}
 		if (omegaSpawned && omega != null && o == null && level.isPositionEntityTicking(BlockPos.containing(c)) && now - phaseStart > 200
 				&& now % 100 == 0) {
-			// Omega is gone without a death (removed by hand?): the protocol can't finish -- treat it as an escape
-			finish(level, st, Outcome.ESCAPE);
+			// v0.18.5: gone after he had knelt = beaten (his death went unheard); gone before that (removed by hand?) = an escape
+			finish(level, st, visionSince >= 0 ? Outcome.WIN : Outcome.ESCAPE);
 		}
+	}
+
+	/** The longest a real kneel can last: the 10 s wait, the self-destruct, then the watchdog's slack. */
+	public static int visionWatchdogTicks() {
+		ContagionConfig.Omega cfg = ContagionConfig.omega();
+		return cfg.selfDestructTicks + Math.max(cfg.selfDestructTelegraphTicks, OmegaAnims.SELF_DESTRUCT_TICKS) + VISION_WATCHDOG_GRACE_TICKS;
+	}
+
+	/**
+	 * v0.18.5 (a live server's Omega knelt forever): the finale can never hang on him. Kneeling past
+	 * {@link #visionWatchdogTicks()}, or dead while the fight still runs, is a win. True if it ended the fight.
+	 */
+	private boolean tickWatchdog(ServerLevel level, ContagionState st, UltronOmegaEntity o, long now) {
+		if (o == null) {
+			return false;
+		}
+		if (!o.isAlive() || o.isDeadOrDying()) {
+			ProjectHeroMod.LOGGER.warn("[ProjectHero] Sokovia watchdog: Omega died but the fight was still running -- ending it as a win");
+			finish(level, st, Outcome.WIN);
+			return true;
+		}
+		if (!o.inVision()) {
+			if (visionSince >= 0) {
+				visionSince = -1;
+				st.setDirty();
+			}
+			return false;
+		}
+		if (visionSince < 0) {
+			visionSince = now;
+			st.setDirty();
+			return false;
+		}
+		if (now - visionSince <= visionWatchdogTicks()) {
+			return false;
+		}
+		ProjectHeroMod.LOGGER.warn("[ProjectHero] Sokovia watchdog: Omega knelt {} ticks without dying -- forcing the self-destruct win", now - visionSince);
+		o.forceFinalDeath();
+		if (st.finale == this && phase != Phase.ENDING) {
+			finish(level, st, Outcome.WIN);
+		}
+		if (!o.isRemoved() && o.isAlive()) {
+			o.discard();
+		}
+		return true;
 	}
 
 	/** Adds {@code d} (fraction) to the Core's charge, clamped 0..1. */
@@ -518,11 +573,23 @@ public final class SokoviaFinale {
 				winners.add(p);
 			}
 		}
+		BlockPos chestAt = null;
 		if (c != null) {
-			BlockPos chestAt = Contagion.groundAt(level, BlockPos.containing(c.x, 0, c.z));
+			chestAt = Contagion.groundAt(level, BlockPos.containing(c.x, 0, c.z));
 			if (chestAt == null) {
 				chestAt = new BlockPos(site.getX(), groundY, site.getZ());
 			}
+		}
+		applyWin(level, st, chestAt, winners, c != null ? c : Vec3.atCenterOf(site));
+	}
+
+	/**
+	 * The win's effects (shared by the finale and {@code /projecthero contagion finale win}): the reward chest at
+	 * {@code chestAt} (none if null), each winner's first-win reward and title, every Nexus collapsing and the infection
+	 * wiped, Ultron dormant.
+	 */
+	public static void applyWin(ServerLevel level, ContagionState st, BlockPos chestAt, List<ServerPlayer> winners, Vec3 soundAt) {
+		if (chestAt != null) {
 			ContagionRewards.placeChest(level, chestAt, Math.max(1, winners.size()));
 		}
 		for (ServerPlayer p : winners) {
@@ -547,8 +614,51 @@ public final class SokoviaFinale {
 		st.traces = 0;
 		st.stage = ContagionState.Stage.DORMANT;
 		st.nextResurgenceRoll = -1;
-		level.playSound(null, BlockPos.containing(c != null ? c : Vec3.atCenterOf(site)), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS,
-				2.0f, 1.0f);
+		st.setDirty();
+		level.playSound(null, BlockPos.containing(soundAt), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 2.0f, 1.0f);
+	}
+
+	/**
+	 * v0.18.5: {@code /projecthero contagion finale win}. A running finale (not already ending) is won now, as if Omega had
+	 * fallen; {@code by} (if a player) joins its fighters first. With no finale running -- it got stuck and was stopped, or
+	 * is already being taken down after another outcome -- the win's effects run at {@code at}: the chest on the ground
+	 * there, and every player within 64 blocks of it counts as a winner. Returns the number of winners rewarded.
+	 */
+	public static int winByCommand(ServerLevel level, ContagionState st, Vec3 at, ServerPlayer by) {
+		SokoviaFinale f = st.finale;
+		if (f != null && f.phase != Phase.ENDING) {
+			if (by != null) {
+				f.fighters.add(by.getUUID());
+				f.down.remove(by.getUUID());
+			}
+			UltronOmegaEntity o = f.omega(level);
+			int winners = 0;
+			for (ServerPlayer p : f.fighterPlayers(level)) {
+				if (!f.down.contains(p.getUUID())) {
+					winners++;
+				}
+			}
+			finish(level, st, Outcome.WIN);
+			if (o != null && !o.isRemoved()) {
+				UltronFx.wreck(level, o.position().add(0, 2, 0), 3.0);
+				o.discard();
+			}
+			return winners;
+		}
+		List<ServerPlayer> winners = new ArrayList<>();
+		for (ServerPlayer p : level.players()) {
+			if (!p.isSpectator() && p.position().distanceToSqr(at) <= 64 * 64) {
+				winners.add(p);
+			}
+		}
+		BlockPos chestAt = Contagion.groundAt(level, BlockPos.containing(at.x, 0, at.z));
+		if (chestAt == null) {
+			chestAt = BlockPos.containing(at);
+		}
+		applyWin(level, st, chestAt, winners, at);
+		Contagion.removeUnits(level); // he is dormant now: nothing of his stays out (unloaded ones go as they load)
+		ContagionNet.syncAll(level, st);
+		return winners.size();
 	}
 
 	private void lose(ServerLevel level, ContagionState st) {
@@ -606,6 +716,9 @@ public final class SokoviaFinale {
 		if (removeCursor >= placed.size()) {
 			removeCursor = 0;
 		}
+		if (!placed.isEmpty() && now - phaseStart >= ENDING_LIMIT_TICKS) {
+			handOverLeftovers(st);
+		}
 		if (outcome == Outcome.WIN && now % 4 == 0 && centre() != null) {
 			Vec3 c = centre();
 			UltronFx.forced(level, UltronFx.CYAN, c.x, c.y, c.z, 20, 10, 2, 10, 0.05);
@@ -635,6 +748,42 @@ public final class SokoviaFinale {
 			for (int i = 0; i < 200 && st.finale != null; i++) {
 				f.tickEnding(level, st, level.getGameTime());
 			}
+			if (st.finale != null) {
+				// v0.18.5: a stop is a stop -- what sits in unloaded chunks goes when they load
+				f.handOverLeftovers(st);
+				f.tickEnding(level, st, level.getGameTime());
+			}
+		}
+	}
+
+	/**
+	 * v0.18.5: ENDING never waits forever on unloaded chunks. The citadel blocks still out there move to
+	 * {@link ContagionState#citadelLeftovers}, taken away as their chunks load ({@link #tickLeftovers}).
+	 */
+	void handOverLeftovers(ContagionState st) {
+		if (placed.isEmpty()) {
+			return;
+		}
+		ProjectHeroMod.LOGGER.info("[ProjectHero] Sokovia ending: {} citadel blocks in unloaded chunks are left for when they load", placed.size());
+		st.citadelLeftovers.addAll(placed);
+		placed.clear();
+		removeCursor = 0;
+		st.setDirty();
+	}
+
+	/** Takes away leftover citadel blocks whose chunk is loaded now (every 2 s, whatever the stage). */
+	public static void tickLeftovers(ServerLevel level, ContagionState st) {
+		if (st.citadelLeftovers.isEmpty() || level.getGameTime() % 40 != 0) {
+			return;
+		}
+		int before = st.citadelLeftovers.size();
+		for (int i = st.citadelLeftovers.size() - 1; i >= 0; i--) {
+			if (SkyCitadel.remove(level, st.citadelLeftovers.getLong(i), false)) {
+				st.citadelLeftovers.removeLong(i);
+			}
+		}
+		if (st.citadelLeftovers.size() != before) {
+			st.setDirty();
 		}
 	}
 
@@ -867,6 +1016,7 @@ public final class SokoviaFinale {
 		t.put("LiftUsed", uuids(liftUsed));
 		t.putLong("UploadStart", uploadStart);
 		t.putBoolean("OmegaSpawned", omegaSpawned);
+		t.putLong("VisionSince", visionSince);
 		return t;
 	}
 
@@ -900,6 +1050,7 @@ public final class SokoviaFinale {
 		readUuids(t.getList("LiftUsed", Tag.TAG_INT_ARRAY), f.liftUsed);
 		f.uploadStart = t.getLong("UploadStart");
 		f.omegaSpawned = t.getBoolean("OmegaSpawned");
+		f.visionSince = t.contains("VisionSince") ? t.getLong("VisionSince") : -1;
 		return f;
 	}
 
