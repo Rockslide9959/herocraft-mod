@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.4: the Nexus's own guards -- the fix for the Nanite Sample deadlock (the Override Spike needs a sample, and samples
- * used to drop only from a broken Nexus). Grunts come one at a time up to the cap and collapse when their Nexus falls; an
+ * used to drop only from a broken Nexus). Grunts come (v0.18.5: in one batch before the Override) up to the cap and collapse when their Nexus falls; an
  * Enforcer always drops a sample; a Grunt's drop table can give one.
  */
 public class NexusMinionsV0184GameTests implements FabricGameTest {
@@ -36,7 +36,7 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void minionDefaultsMatchTheDesign(GameTestHelper helper) {
 		ContagionConfig.Minions m = new ContagionConfig().minions;
-		helper.assertTrue(m.gruntMaxAlive == 6 && m.gruntIntervalTicks == 600 && m.playerRange == 48.0, "6 Grunts, one every 30 s, within 48");
+		helper.assertTrue(m.gruntMaxAlive == 6 && m.gruntIntervalTicks == 600 && m.playerRange == 48.0, "6 Grunts, 30 s apart, within 48");
 		helper.assertTrue(m.gruntHealth == 20.0 && m.gruntSampleChance == 0.05, "20 health, 5% sample");
 		helper.assertTrue(m.enforcerMaxAlive == 1 && m.enforcerIntervalTicks == 9600 && m.enforcerHealth == 120.0 && m.enforcerSamples == 1,
 				"one Enforcer every 8 min, 120 health, always a sample");
@@ -162,7 +162,7 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 				List<UltronGruntEntity> grunts = level.getEntitiesOfClass(UltronGruntEntity.class, nexus.getBoundingBox().inflate(96),
 						g -> g.isAlive() && nexus.getUUID().equals(g.nexusId()));
 				helper.assertTrue(grunts.size() == cap, "Grunts fill up to the cap of " + cap + ", got " + grunts.size());
-				helper.assertTrue(maxStep[0] >= 1 && maxStep[0] <= 2, "Grunts come a few at a time, biggest step " + maxStep[0]);
+				helper.assertTrue(maxStep[0] == cap, "v0.18.5: before the Override the Grunts land as one batch, biggest step " + maxStep[0]);
 				for (UltronGruntEntity g : grunts) {
 					helper.assertTrue(g.getTags().contains(Contagion.UNIT_TAG), "every Grunt carries the Contagion tag");
 				}
@@ -182,6 +182,9 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 				int during = nexus.countMinions(level, UltronGruntEntity.class);
 				helper.assertTrue(during == cap - 2, "no Grunts while it is being Overridden, got " + during);
 				nexus.abandonCaptureForTest(); // the capture is abandoned: the shield is red again
+				// v0.18.5: a red-shield Nexus sends a new batch only once the last one is down
+				level.getEntitiesOfClass(UltronGruntEntity.class, nexus.getBoundingBox().inflate(96), g -> nexus.getUUID().equals(g.nexusId()))
+						.forEach(g -> g.discard());
 			} catch (RuntimeException e) {
 				st.nexus.remove(nexus.getUUID());
 				nexus.discard();
@@ -189,7 +192,7 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 				throw e;
 			}
 		});
-		helper.runAfterDelay(84 + 60, () -> {
+		helper.runAfterDelay(84 + 75, () -> {
 			try {
 				int after = nexus.countMinions(level, UltronGruntEntity.class);
 				helper.assertTrue(after == cap, "spawning resumes once the shield is red again, got " + after);
@@ -207,7 +210,7 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 				throw e;
 			}
 		});
-		helper.runAfterDelay(84 + 60 + 5, () -> {
+		helper.runAfterDelay(84 + 75 + 5, () -> {
 			try {
 				List<UltronGruntEntity> left = level.getEntitiesOfClass(UltronGruntEntity.class, new AABB(at).inflate(128),
 						g -> g.isAlive() && !g.isDeadOrDying());

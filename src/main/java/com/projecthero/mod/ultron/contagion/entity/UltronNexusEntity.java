@@ -64,6 +64,10 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 	private boolean captureMind;
 	/** v0.18.4: ticks a player has been near since the last Grunt / Enforcer (the timers stop while nobody is near). */
 	private int gruntTimer;
+	/** v0.18.5: this Nexus's living Grunts at the last count (recounted once a second and before each batch). */
+	private int gruntsAlive;
+	/** v0.18.5: Grunts of the last batch that found no spot yet (they follow a second later). Not saved: a reload just waits for the next batch. */
+	private int gruntBatchOwed;
 	private int enforcerTimer;
 
 	public UltronNexusEntity(EntityType<? extends UltronNexusEntity> type, Level level) {
@@ -230,7 +234,7 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 
 	/**
 	 * A grown Nexus builds its own guards while a survival player is within {@link ContagionConfig.Minions#playerRange}: a
-	 * Grunt every {@link ContagionConfig.Minions#gruntIntervalTicks} (up to {@link ContagionConfig.Minions#gruntMaxAlive}
+	 * batch of Grunts before the Override (v0.18.5, {@link #tickGruntBatch}; once Overridden a Grunt every {@link ContagionConfig.Minions#gruntIntervalTicks}, up to {@link ContagionConfig.Minions#gruntMaxAlive}
 	 * alive) and an Enforcer every {@link ContagionConfig.Minions#enforcerIntervalTicks} (up to
 	 * {@link ContagionConfig.Minions#enforcerMaxAlive}). The timers only run while someone is near, and a spawn only lands on
 	 * loaded, entity-ticking ground. Paused (timers too) while an Override capture runs; robots already out stay (this spire only ticks in an entity-ticking chunk anyway); nothing is ever force-loaded.
@@ -243,9 +247,10 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 		if (server.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL || UltronCombat.playersNear(server, position(), cfg.playerRange).isEmpty()) {
 			return;
 		}
-		gruntTimer++;
 		enforcerTimer++;
-		if (gruntTimer >= cfg.gruntIntervalTicks) {
+		if (!overridden()) {
+			tickGruntBatch(server, st, cfg);
+		} else if (++gruntTimer >= cfg.gruntIntervalTicks) {
 			if (countMinions(server, UltronGruntEntity.class) < cfg.gruntMaxAlive && spawnMinion(server, ContagionEntityTypes.ULTRON_GRUNT, st.version) != null) {
 				gruntTimer = 0;
 			} else {
@@ -260,6 +265,60 @@ public class UltronNexusEntity extends ContagionStructureEntity {
 			} else {
 				enforcerTimer = cfg.enforcerIntervalTicks - 20;
 			}
+		}
+	}
+
+	/**
+	 * v0.18.5, before the Override: the Grunts come in batches. The timer only runs while the last batch is down to
+	 * {@link ContagionConfig.Minions#gruntBatchRefillAt} or fewer, so the next {@link ContagionConfig.Minions#gruntBatchSize}
+	 * arrive together {@link ContagionConfig.Minions#gruntIntervalTicks} after the previous ones fell (never past
+	 * {@link ContagionConfig.Minions#gruntMaxAlive} alive).
+	 */
+	private void tickGruntBatch(ServerLevel server, ContagionState st, ContagionConfig.Minions cfg) {
+		if (tickCount % 20 == 0) {
+			gruntsAlive = countMinions(server, UltronGruntEntity.class);
+			if (gruntBatchOwed > 0) { // the last batch didn't find room for all of them: the rest follow a second later
+				int room = Math.min(gruntBatchOwed, cfg.gruntMaxAlive - gruntsAlive);
+				gruntBatchOwed = 0;
+				for (int i = 0; i < room; i++) {
+					if (spawnMinion(server, ContagionEntityTypes.ULTRON_GRUNT, st.version) != null) {
+						gruntsAlive++;
+					} else {
+						gruntBatchOwed++;
+					}
+				}
+				gruntTimer = 0;
+				return;
+			}
+		}
+		if (gruntBatchOwed > 0) {
+			return;
+		}
+		if (gruntsAlive > cfg.gruntBatchRefillAt) {
+			gruntTimer = 0; // the last batch is still up
+			return;
+		}
+		if (++gruntTimer < cfg.gruntIntervalTicks) {
+			return;
+		}
+		gruntsAlive = countMinions(server, UltronGruntEntity.class);
+		if (gruntsAlive > cfg.gruntBatchRefillAt) {
+			gruntTimer = 0;
+			return;
+		}
+		int want = Math.min(cfg.gruntBatchSize, cfg.gruntMaxAlive - gruntsAlive);
+		int spawned = 0;
+		for (int i = 0; i < want; i++) {
+			if (spawnMinion(server, ContagionEntityTypes.ULTRON_GRUNT, st.version) != null) {
+				spawned++;
+			}
+		}
+		gruntsAlive += spawned;
+		if (spawned > 0) {
+			gruntTimer = 0;
+			gruntBatchOwed = want - spawned;
+		} else {
+			gruntTimer = cfg.gruntIntervalTicks - 20; // no spot found: look again in a second
 		}
 	}
 

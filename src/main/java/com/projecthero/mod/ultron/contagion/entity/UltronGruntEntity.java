@@ -33,7 +33,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * v0.18.4: an <b>Ultron Grunt</b> -- the cheap, basic robot every grown Ultron Nexus stamps out while a player is near
- * ({@link UltronNexusEntity}: up to {@link ContagionConfig.Minions#gruntMaxAlive} at a time, one every
+ * ({@link UltronNexusEntity}: before its Override {@link ContagionConfig.Minions#gruntBatchSize} at once, up to {@link ContagionConfig.Minions#gruntMaxAlive}, a batch every
  * {@link ContagionConfig.Minions#gruntIntervalTicks}). Melee only: it walks up and punches. Drops Ultron Scrap and, now and
  * then, a Nanite Sample -- the first way into the Override Spike recipe. When its Nexus falls it collapses.
  */

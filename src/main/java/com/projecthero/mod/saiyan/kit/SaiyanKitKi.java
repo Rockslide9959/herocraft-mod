@@ -416,11 +416,12 @@ final class SaiyanKitKi {
 			return;
 		}
 		SaiyanKitSignature.Beam spec = SaiyanKitSignature.beamOf(r.id);
+		if (spec != null && spec.homing()) {
+			silver(p, r, now, form);
+			return;
+		}
 		Vec3 from = beamFrom(p);
 		Vec3 look = p.getLookAngle();
-		if (spec != null && spec.homing()) {
-			look = homing(p, r, now);
-		}
 		double range = range(r, form, r.charge);
 		int rgb = colour(r, form);
 		float push = beamPower(p, r.charge) * (BEAM.equals(r.id) ? 1f : 1.25f);
@@ -481,8 +482,9 @@ final class SaiyanKitKi {
 			p.setHealth(Math.max(2f, p.getHealth() - cost)); // like Kaioken: never below a heart, never a kill
 		}
 		if (spec != null && spec.homing()) {
-			r.target = SaiyanKitMelee.crosshairTarget(p, spec.range());
+			r.target = silverLock(p, beamFrom(p), p.getLookAngle(), spec.range());
 			r.dir = p.getLookAngle();
+			r.reach = 0;
 		}
 		anim(p, ANIM_KAME_FIRE);
 		fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), new Vec3(edge(r, form), spec != null && !spec.walls() ? 1 : 0, 0), r.charge,
@@ -490,13 +492,81 @@ final class SaiyanKitKi {
 		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (instant ? 0.85f : spec != null ? 0.95f : 1.05f) - 0.1f * r.charge);
 	}
 
-	/** v0.18.5 Silver Kamehameha: the beam bends after its target, {@link SaiyanKitSignature#SILVER_TURN} degrees a tick at most; viewers follow. */
-	private static Vec3 homing(ServerPlayer p, Run r, long now) {
-		if (r.dir.lengthSqr() < 1.0e-6) {
-			r.dir = p.getLookAngle();
+	/**
+	 * v0.18.5 Silver Kamehameha, firing: a bent beam. It leaves the hands along the look and curves round to its tip, and the tip swings
+	 * after the locked target ({@link SaiyanKitSignature#SILVER_TURN} degrees a tick at most), so a target that sidesteps is followed and
+	 * one off to the side or round a corner is reached. Damage, walls and the splash follow the curve; a beam clash is reported from the
+	 * end piece. Viewers get the tip and the target every tick ({@code BEAM_AIM}) and draw the same curve.
+	 */
+	private static void silver(ServerPlayer p, Run r, long now, SaiyanForm form) {
+		Vec3 from = beamFrom(p);
+		Vec3 look = p.getLookAngle();
+		double range = range(r, form, r.charge);
+		int rgb = colour(r, form);
+		float push = beamPower(p, r.charge) * 1.25f;
+		slow(p, 0.15, 0.6);
+		Vec3[] path = silverTip(p, r, from, look, range);
+		int n = path.length - 1;
+		Vec3 tail = path[n - 1], tip = path[n];
+		Vec3 endDir = tip.subtract(tail).lengthSqr() < 1.0e-6 ? look : tip.subtract(tail).normalize();
+		double endRange = tail.distanceTo(tip) + 1.0;
+		if (BeamClash.locked(p)) {
+			r.fired++; // locked in a clash: its clock stops until that is settled
+			BeamClash.report(p, tail, endDir, endRange, push, rgb);
+			return;
 		}
+		long fireAge = now - r.fired;
+		if (fireAge >= r.fireTicks) {
+			beamEnd(p, r);
+			return;
+		}
+		BeamClash.report(p, tail, endDir, endRange, push, rgb);
+		if (BeamClash.inClash(p)) {
+			return;
+		}
+		double width = width(r, form, r.charge);
+		// walls: piece by piece, stopping at the first block that holds
+		int last = n;
+		boolean splash = false;
+		for (int i = 0; i < n; i++) {
+			BlockHitResult wall = bore(p, path[i], path[i + 1], width);
+			if (wall.getType() != HitResult.Type.MISS) {
+				path[i + 1] = wall.getLocation();
+				last = i + 1;
+				splash = true;
+				break;
+			}
+		}
+		if (fireAge % SaiyanKitConfig.BEAM_PULSE_EVERY != 1) {
+			return;
+		}
+		Set<LivingEntity> hit = new java.util.LinkedHashSet<>();
+		for (int i = 0; i < last; i++) {
+			hit.addAll(along(p, path[i], path[i + 1], width));
+		}
+		if (splash) {
+			hit.addAll(around(p, path[last], width + 1.0));
+		}
+		float pulse = pulseDamage(p, r);
+		int most = pulses(r.fireTicks);
+		for (LivingEntity e : hit) {
+			if (r.pulses.getOrDefault(e.getId(), 0) < most && strike(p, e, path[Math.max(0, last - 1)], pulse, 0.3, 0.0, false)) {
+				r.pulses.merge(e.getId(), 1, Integer::sum);
+			}
+		}
+		soundAt(level(p), path[last], SaiyanKitSounds.BLAST, 0.3f, 0.9f);
+	}
+
+	/** The Silver Kamehameha's curve this tick: re-locks if its target is gone, swings the tip after it, tells the viewers. */
+	static Vec3[] silverTip(ServerPlayer p, Run r, Vec3 from, Vec3 look, double range) {
 		LivingEntity t = r.target;
-		Vec3 want = t != null && t.isAlive() && t.level() == p.level() ? centre(t).subtract(beamFrom(p)) : p.getLookAngle();
+		if (t == null || !t.isAlive() || t.level() != p.level() || centre(t).distanceTo(from) > range + 4.0) {
+			t = r.target = silverLock(p, from, look, range);
+		}
+		if (r.dir.lengthSqr() < 1.0e-6) {
+			r.dir = look;
+		}
+		Vec3 want = t != null ? centre(t).subtract(from) : look;
 		if (want.lengthSqr() > 1.0e-6) {
 			Vec3 a = r.dir.normalize(), b = want.normalize();
 			double angle = Math.acos(Math.max(-1.0, Math.min(1.0, a.dot(b))));
@@ -509,10 +579,38 @@ final class SaiyanKitKi {
 				r.dir = a.scale(Math.cos(max)).add(side.normalize().scale(Math.sin(max))).normalize();
 			}
 		}
-		if (now % 2 == 0) {
-			fx(p, SaiyanKitFxPayload.BEAM_AIM, p.getId(), r.dir, Vec3.ZERO, 0f, 0, 0);
+		double dist = t != null ? Math.min(range, centre(t).distanceTo(from)) : range;
+		r.reach = r.reach <= 0 ? dist : r.reach + (dist - r.reach) * 0.35;
+		Vec3 tip = from.add(r.dir.scale(r.reach));
+		fx(p, SaiyanKitFxPayload.BEAM_AIM, p.getId(), tip, new Vec3(t != null ? t.getId() : -1, 0, 0), 0f, 0, 0);
+		return SaiyanKitSignature.silverPath(from, look, tip, SaiyanKitSignature.SILVER_SEGMENTS);
+	}
+
+	/** Who the Silver Kamehameha locks onto: the one under the crosshair, else the nearest enemy within the cone round the look. */
+	static LivingEntity silverLock(ServerPlayer p, Vec3 from, Vec3 look, double range) {
+		LivingEntity aimed = SaiyanKitMelee.crosshairTarget(p, range);
+		if (aimed != null) {
+			return aimed;
 		}
-		return r.dir;
+		double cos = Math.cos(Math.toRadians(SaiyanKitSignature.SILVER_LOCK_CONE));
+		LivingEntity best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (LivingEntity e : HeroTargets.harmable(p.level(), p, p.getBoundingBox().inflate(range))) {
+			if (e == p || !e.isAlive() || !HeroTargets.isHostile(p, e)) {
+				continue;
+			}
+			Vec3 to = centre(e).subtract(from);
+			double d = to.length();
+			if (d > range || d < 1.0e-3 || to.scale(1 / d).dot(look) < cos) {
+				continue;
+			}
+			double score = d * (2.0 - to.scale(1 / d).dot(look)); // nearer and nearer the look first
+			if (score < bestScore) {
+				bestScore = score;
+				best = e;
+			}
+		}
+		return best;
 	}
 
 	/** v0.18.5 Lightning Kamehameha: each pulse, bolts jump from the beam to the {@code most} nearest enemies near it (not in it). */

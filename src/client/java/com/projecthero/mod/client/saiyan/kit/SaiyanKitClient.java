@@ -116,6 +116,8 @@ public final class SaiyanKitClient {
 	/** v0.18.5 the Silver Kamehameha's bend: entity id -> {the aim before, the aim now} and when it came. */
 	private static final Map<Integer, Vec3[]> AIMS = new HashMap<>();
 	private static final Map<Integer, Long> AIM_AT = new HashMap<>();
+	/** v0.18.5 Silver Kamehameha: shooter -> the entity its beam is locked onto (-1: none). */
+	private static final Map<Integer, Integer> LOCKS = new HashMap<>();
 	/** v0.18.5 Power Poles: pos = his feet, dir = flat ahead, size = reach, extra = the ticks it lasts. */
 	private static final List<Timed> POLES = new ArrayList<>();
 	/** v0.18.5 Blitz streaks: pos = from, dir = to. */
@@ -150,6 +152,7 @@ public final class SaiyanKitClient {
 		BEAMS.clear();
 		AIMS.clear();
 		AIM_AT.clear();
+		LOCKS.clear();
 		POLES.clear();
 		BLITZES.clear();
 		SHOTS.clear();
@@ -201,10 +204,12 @@ public final class SaiyanKitClient {
 				AIMS.remove(p.entity());
 			}
 			case SaiyanKitFxPayload.BEAM_AIM -> {
+				// v0.18.5: the Silver Kamehameha's tip (a point) and who it's locked onto, every tick
 				Vec3[] old = AIMS.get(p.entity());
-				Vec3 was = old == null ? p.a() : aimOf(p.entity(), now);
+				Vec3 was = old == null ? p.a() : tipOf(p.entity(), now);
 				AIMS.put(p.entity(), new Vec3[] { was, p.a() });
 				AIM_AT.put(p.entity(), now);
+				LOCKS.put(p.entity(), (int) p.b().x);
 			}
 			case SaiyanKitFxPayload.POLE -> POLES.add(new Timed(p.a(), p.b(), p.f(), p.rgb(), now, p.extra()));
 			case SaiyanKitFxPayload.BLITZ -> {
@@ -493,6 +498,7 @@ public final class SaiyanKitClient {
 		SHOTS.entrySet().removeIf(e -> now - e.getValue().start() > 60);
 		BEAMS.entrySet().removeIf(e -> now - e.getValue().start() > 600); // v0.18.5: up to 10 s charging and 10 s firing
 		AIMS.keySet().removeIf(id -> !BEAMS.containsKey(id));
+		LOCKS.keySet().removeIf(id -> !AIMS.containsKey(id));
 		for (Iterator<Map.Entry<Integer, Trail>> it = TRAILS.entrySet().iterator(); it.hasNext();) {
 			Map.Entry<Integer, Trail> e = it.next();
 			Trail t = e.getValue();
@@ -850,14 +856,14 @@ public final class SaiyanKitClient {
 		}
 	}
 
-	/** The Silver Kamehameha's aim this moment (eased between the last two the server sent), or null for the look. */
-	private static Vec3 aimOf(int entity, double t) {
+	/** The Silver Kamehameha's tip this moment (eased between the last two the server sent), or null: not a bent beam. */
+	private static Vec3 tipOf(int entity, double t) {
 		Vec3[] a = AIMS.get(entity);
 		if (a == null) {
 			return null;
 		}
-		float k = (float) Mth.clamp((t - AIM_AT.getOrDefault(entity, 0L)) / 2.0, 0.0, 1.0);
-		return a[0].lerp(a[1], k).normalize();
+		float k = (float) Mth.clamp(t - AIM_AT.getOrDefault(entity, 0L), 0.0, 1.0);
+		return a[0].lerp(a[1], k);
 	}
 
 	/** Where a client-side beam stops: the first block on the look line (it passes through creatures, as the server's). */
@@ -922,7 +928,12 @@ public final class SaiyanKitClient {
 			}
 			return;
 		}
-		Vec3[] seg = beamSeg(p, partial, s.range(), aimOf(p.getId(), t), s.pierce());
+		Vec3 tip = tipOf(p.getId(), t);
+		if (tip != null) {
+			drawSilver(pose, cam, p, s, partial, t, tip, ownFp);
+			return;
+		}
+		Vec3[] seg = beamSeg(p, partial, s.range(), null, s.pierce());
 		if (ownFp) {
 			// his own beam: a little further out and lower so it doesn't fill the view
 			seg[0] = seg[0].add(p.getViewVector(partial).scale(2.4)).add(0, -0.12, 0);
@@ -979,6 +990,82 @@ public final class SaiyanKitClient {
 		if (Math.random() < 0.6) {
 			mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, (Math.random() - 0.5) * 0.6, Math.random() * 0.4,
 					(Math.random() - 0.5) * 0.6);
+		}
+	}
+
+	/**
+	 * v0.18.5 the Silver Kamehameha, bent: the same curve the server hurts along ({@link SaiyanKitSignature#silverPath}), from the hands
+	 * along the look round to the tip, drawn piece by piece and stopped by the first block; a silver lock-on ring turns on the target.
+	 */
+	private static void drawSilver(PoseStack pose, Vec3 cam, Player p, BeamState s, float partial, float t, Vec3 tip, boolean ownFp) {
+		int rgb = s.rgb();
+		Vec3 look = p.getViewVector(partial);
+		Vec3 from = beamSeg(p, partial, 1.0)[0];
+		if (ownFp) {
+			from = from.add(look.scale(2.4)).add(0, -0.12, 0);
+		}
+		int n = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.SILVER_SEGMENTS + 4;
+		Vec3[] path = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.silverPath(from, look, tip, n);
+		int last = n;
+		for (int i = 0; i < n; i++) {
+			BlockHitResult bhr = p.level().clip(new ClipContext(path[i], path[i + 1], ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+			if (bhr.getType() != HitResult.Type.MISS) {
+				path[i + 1] = bhr.getLocation();
+				last = i + 1;
+				break;
+			}
+		}
+		float age = t - s.fired();
+		float grow = Mth.clamp(age / 3f, 0f, 1f);
+		float fade = Mth.clamp((s.fireTicks() - age) / 5f, 0f, 1f);
+		float width = s.width() * 1.45f * fade * (ownFp ? 0.5f : 1f);
+		int rim = s.edge() != 0 ? s.edge() : rgb;
+		int shown = Math.max(1, Math.round(last * grow));
+		Vec3 end = path[shown];
+		for (int i = 0; i < shown; i++) {
+			Vec3 d = path[i + 1].subtract(path[i]);
+			float len = (float) d.length();
+			if (len < 0.01f) {
+				continue;
+			}
+			Vec3 dir = d.normalize();
+			float l = len + 0.08f; // a hair of overlap so the joints don't show
+			float ph = t + i * 0.37f;
+			SaiyanKitDraw.flow(pose, cam, G(), path[i], dir, l, 0.95f * width, 0.05f, ph, rim, 0f, 0.3f, 1.6f);
+			SaiyanKitDraw.flow(pose, cam, B(), path[i], dir, l, 0.74f * width, 0.08f, ph + 0.9f, rim, 0.1f, 0.5f, 1.2f);
+			SaiyanKitDraw.flow(pose, cam, B(), path[i], dir, l, 0.5f * width, 0.11f, ph + 1.7f, rgb, 0.4f, 0.65f, 0.9f);
+			SaiyanKitDraw.flow(pose, cam, B(), path[i], dir, l, 0.28f * width, 0.14f, ph + 0.6f, rgb, 1f, 0.95f, 0.5f);
+		}
+		// silver motes streaming along the bend
+		for (int k = 0; k < 10; k++) {
+			float run = (t * 0.06f * (1f + SaiyanKitPose.hash(k)) + SaiyanKitPose.hash(k * 9 + 2)) % 1f;
+			int i = Math.min(shown - 1, (int) (run * shown));
+			float f = run * shown - i;
+			Vec3 at = path[i].lerp(path[i + 1], f);
+			Vec3 dir = path[i + 1].subtract(path[i]).normalize();
+			SaiyanKitDraw.streak(pose, cam, at.subtract(dir.scale(1.2)), at, 0.08f * width, 0xFFFFFF, 0.8f, 0.7f * fade);
+		}
+		float boil = 0.88f + 0.12f * Mth.sin(t * 4.7f);
+		SaiyanKitDraw.orb(pose, cam, end, 0.8f * width * boil, rgb, fade);
+		SaiyanKitDraw.glow(pose, cam, end, 2.4f * width * boil, rgb, 0.55f * fade);
+		if (!ownFp) {
+			SaiyanKitDraw.orb(pose, cam, path[0], 0.5f * width, rgb, fade);
+		}
+		if (Math.random() < 0.6) {
+			Minecraft.getInstance().level.addParticle(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, (Math.random() - 0.5) * 0.6, Math.random() * 0.4,
+					(Math.random() - 0.5) * 0.6);
+		}
+		// the lock-on: a silver ring turning round the target's feet and a smaller one at its chest, facing the viewer
+		int id = LOCKS.getOrDefault(p.getId(), -1);
+		if (id >= 0 && Minecraft.getInstance().level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity e && e.isAlive()) {
+			Vec3 feet = e.getPosition(partial).add(0, 0.05, 0);
+			float rad = e.getBbWidth() * 0.9f + 0.35f;
+			float pulse = 0.5f + 0.5f * Mth.sin(t * 0.5f);
+			SaiyanKitDraw.ring(pose, cam, G(), feet, rad * (1f + 0.12f * pulse), 0.09f, 0.92f, 0.95f, 1f, 0.75f * fade);
+			Vec3 chest = feet.add(0, e.getBbHeight() * 0.55, 0);
+			Vec3 face = cam.subtract(chest);
+			SaiyanKitDraw.ringFacing(pose, cam, G(), chest, face.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : face.normalize(), rad * 0.75f, 0.05f,
+					0.92f, 0.95f, 1f, (0.3f + 0.35f * pulse) * fade);
 		}
 	}
 
