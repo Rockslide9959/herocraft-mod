@@ -127,7 +127,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.blackpanther.item.BlackPantherItems.addToCreativeTab(output);
 				// v0.17.3 Undead: the Undead Card
 				com.projecthero.mod.undead.item.UndeadItems.addToCreativeTab(output);
-				// the Saiyan: Saiyan Blood, the Divine Ki Core
+				// the Saiyan: Saiyan Blood, the Ki and Ritual Beacons
 				com.projecthero.mod.saiyan.item.SaiyanItems.addToCreativeTab(output);
 				// v0.17.3 the Spin: the Zeppeli Steel Balls
 				com.projecthero.mod.spin.SpinItems.addToCreativeTab(output);

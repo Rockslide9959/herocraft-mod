@@ -6,8 +6,6 @@ import static com.projecthero.mod.gametest.SaiyanTestKit.saiyan;
 import java.util.List;
 
 import com.projecthero.mod.cinematic.Cinematics;
-import com.projecthero.mod.doomsday.entity.DoomsdayEntity;
-import com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.SaiyanForms;
@@ -24,18 +22,17 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.5: the Super Saiyan God ritual and the Super Saiyan Blue awakening -- the Ritual Beacon's helper count and 20-block reach,
  * its refusals, the two gates ({@code SaiyanUnlocks}), the cutscene camera hold (invulnerable, flying, given back on death and logout),
- * and H's step order Super Saiyan -> God -> Blue. The ritual's helper checks run 100 blocks over the test so no other test's players
+ * Blue's trigger (30 min in God, a stronger foe's hit to half health) and its frozen mobs. The ritual's helper checks run 100 blocks over the test so no other test's players
  * or pets wander into the 20-block ring.
  */
 public class SaiyanCutsceneGameTests implements FabricGameTest {
@@ -109,49 +106,64 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** God with {@code minutes} in God form behind them, at {@code health} of max. */
+	private static ServerPlayer god(GameTestHelper helper, long minutes, float health) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlock(p, SaiyanForms.SSG, null);
+		SaiyanForms.set(p, SaiyanForm.SSG);
+		SaiyanTestKit.edit(p, n -> n.progress.put(SaiyanForms.T_SSG, minutes * 60L * 20L));
+		p.setHealth(p.getMaxHealth() * health);
+		return p;
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theGatesLiveInSaiyanUnlocks(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(!SaiyanUnlocks.canStartGodRitual(p), "Base only: the ritual can't start");
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
 		helper.assertTrue(SaiyanUnlocks.canStartGodRitual(p), "for now, reaching Super Saiyan is enough (TODO: Super Saiyan 3)");
-		DoomsdayEntity boss = DoomsdayEntityTypes.DOOMSDAY.create(helper.getLevel());
-		Zombie z = EntityType.ZOMBIE.create(helper.getLevel());
-		helper.assertTrue(SaiyanUnlocks.isBlueBoss(boss) && !SaiyanUnlocks.isBlueBoss(z), "Doomsday is a Blue boss, a zombie isn't");
-		SaiyanForms.unlock(p, SaiyanForms.SSG, null);
-		SaiyanForms.set(p, SaiyanForm.SSG);
-		helper.assertTrue(SaiyanUnlocks.shouldAwakenBlue(p, boss, 0.25f), "God form, 25% of the damage: Blue");
-		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(p, boss, 0.24f), "24%: not yet");
-		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(p, z, 1f), "a zombie never");
-		SaiyanForms.set(p, SaiyanForm.SSJ);
-		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(p, boss, 1f), "not in God form when it falls: no");
-		SaiyanForms.set(p, SaiyanForm.SSG);
-		SaiyanForms.unlock(p, SaiyanForms.SSB, null);
-		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(p, boss, 1f), "already Blue: no");
+		Ravager strong = EntityType.RAVAGER.create(helper.getLevel());
+		Zombie weak = EntityType.ZOMBIE.create(helper.getLevel());
+		ServerPlayer g = god(helper, 30, 0.5f);
+		helper.assertTrue(SaiyanUnlocks.shouldAwakenBlue(g, strong), "30 min in God, half health, a stronger foe: Blue");
+		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(g, weak), "a zombie isn't stronger: no");
+		g.setHealth(g.getMaxHealth() * 0.55f);
+		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(g, strong), "over half health: not yet");
+		ServerPlayer young = god(helper, 29, 0.4f);
+		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(young, strong), "29 minutes in God: not yet");
+		ServerPlayer out = god(helper, 30, 0.4f);
+		SaiyanForms.set(out, SaiyanForm.SSJ);
+		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(out, strong), "not in God form: no");
+		ServerPlayer blue = god(helper, 30, 0.4f);
+		SaiyanForms.unlock(blue, SaiyanForms.SSB, null);
+		helper.assertTrue(!SaiyanUnlocks.shouldAwakenBlue(blue, strong), "already Blue: no");
 		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theBossLedgerCountsOnlyGodFormDamage(GameTestHelper helper) {
-		ServerPlayer god = saiyan(helper);
-		SaiyanForms.unlock(god, SaiyanForms.SSG, null);
-		SaiyanForms.set(god, SaiyanForm.SSG);
-		ServerPlayer other = saiyan(helper);
-		SaiyanForms.unlock(other, SaiyanForms.SSG, null);
-		SaiyanForms.set(other, SaiyanForm.SSJ);
-		DoomsdayEntity boss = DoomsdayEntityTypes.DOOMSDAY.create(helper.getLevel());
-		BlueAwakening.record(boss, god, 30f);
-		BlueAwakening.record(boss, other, 60f);
-		BlueAwakening.record(boss, null, 10f);
-		helper.assertTrue(Math.abs(BlueAwakening.godShare(boss, god) - 0.30f) < 1e-4, "30 of 100 in God form: " + BlueAwakening.godShare(boss, god));
-		helper.assertTrue(BlueAwakening.godShare(boss, other) == 0f, "hits outside God form don't count");
-		BlueAwakening.bossDied(boss);
-		helper.assertTrue(BlueAwakening.pending(god) && !BlueAwakening.pending(other), "the God-form Saiyan is queued, about 2 s after the fall");
-		helper.runAfterDelay(BlueAwakening.DELAY + 3, () -> {
-			helper.assertTrue(Cinematics.playing(god) && SaiyanScenes.BLUE.id.equals(Cinematics.scene(god)), "the Blue awakening plays");
-			Cinematics.stop(god);
-			helper.succeed();
-		});
+	public void aStrongerFoesHitToHalfHealthAwakensBlueAndFreezesTheMobs(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer early = god(helper, 10, 0.5f);
+		Ravager foe = EntityType.RAVAGER.create(level);
+		foe.moveTo(early.getX(), early.getY(), early.getZ() + 3, 180f, 0f);
+		level.addFreshEntity(foe);
+		early.hurt(early.damageSources().mobAttack(foe), 1f);
+		helper.assertTrue(!Cinematics.playing(early), "10 minutes in God: the hit is only a hit");
+		ServerPlayer p = god(helper, 30, 0.5f);
+		Zombie z = SaiyanTestKit.target(helper, 2, 2);
+		z.setNoAi(false);
+		Zombie other = SaiyanTestKit.target(helper, -2, 2);
+		float hp = p.getHealth();
+		p.hurt(p.damageSources().mobAttack(foe), 1f);
+		helper.assertTrue(Cinematics.playing(p) && SaiyanScenes.BLUE.id.equals(Cinematics.scene(p)), "the hit starts the awakening at once");
+		helper.assertTrue(p.getHealth() <= hp && p.getHealth() > 0f, "they keep the health the hit left");
+		helper.assertTrue(BlueAwakening.frozen(p) >= 2 && z.isNoAi() && foe.isNoAi(), "the foe and the zombie are frozen: " + BlueAwakening.frozen(p));
+		helper.assertTrue(BlueAwakening.isFrozen(z) && !other.hurt(other.damageSources().mobAttack(z), 4f), "a frozen mob deals nothing");
+		Cinematics.stop(p);
+		helper.assertTrue(!z.isNoAi() && !foe.isNoAi() && BlueAwakening.frozen(p) == 0, "the end lets them go");
+		helper.assertTrue(other.isNoAi(), "a mob that had no AI before keeps it that way");
+		helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSB), "Blue is theirs");
+		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
@@ -174,16 +186,12 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 	public void loggingOutMidSceneLosesNothing(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
-		ItemStack core = new ItemStack(SaiyanItems.DIVINE_KI_CORE, 2);
-		p.setItemInHand(InteractionHand.MAIN_HAND, core);
-		p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
-		helper.assertTrue(Cinematics.playing(p) && p.getMainHandItem().getCount() == 1, "the Divine Ki Core plays the ritual (one used)");
+		helper.assertTrue(GodRitual.play(p, p.position(), List.of(), null), "the ritual plays");
 		helper.runAfterDelay(SaiyanScenes.G_SSJ + 30, () -> { // past the transformation's invulnerable second
 			helper.assertTrue(Saiyan.form(p).firstSuper(), "shot 5: Super Saiyan");
 			Cinematics.logout(p);
 			helper.assertTrue(!Cinematics.playing(p) && !SaiyanUnlocks.isGod(p), "logging out ends it: God not unlocked");
 			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "the form goes back to Base");
-			helper.assertTrue(p.getInventory().countItem(SaiyanItems.DIVINE_KI_CORE) == 2, "the Core comes back");
 			helper.assertTrue(p.hurt(p.damageSources().generic(), 1f), "no invulnerability left over");
 			helper.succeed();
 		});
@@ -196,7 +204,7 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		helper.assertTrue(BlueAwakening.play(p, p.position().add(0, 0, 6)), "it plays");
 		helper.assertTrue(Saiyan.form(p) == SaiyanForm.SSG, "it starts in God form");
 		Cinematics.logout(p);
-		helper.assertTrue(!Cinematics.playing(p) && SaiyanForms.has(p, SaiyanForms.SSB), "the boss can't be beaten twice: Blue is still unlocked");
+		helper.assertTrue(!Cinematics.playing(p) && SaiyanForms.has(p, SaiyanForms.SSB), "cut short: Blue is still unlocked");
 		helper.succeed();
 	}
 
@@ -213,27 +221,5 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void hStepsUpSuperSaiyanThenGodThenBlue(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper);
-		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
-		SaiyanForms.set(p, SaiyanForm.SSJ);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSJ2, "no God yet: the Super line as before");
-		SaiyanForms.unlock(p, SaiyanForms.SSG, null);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSG, "Super Saiyan -> God");
-		SaiyanForms.set(p, SaiyanForm.SSG);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSB, "God -> Blue (locked until it awakens)");
-		SaiyanForms.unlock(p, SaiyanForms.SSB, null);
-		SaiyanForms.set(p, SaiyanForm.SSB);
-		SaiyanForms.unlock(p, SaiyanForms.UI, null);
-		p.setHealth(p.getMaxHealth() * 0.2f);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.UI_SIGN, "Blue -> Ultra Instinct, on its own unlock rule");
-		SaiyanForms.unlock(p, SaiyanForms.SSJ2, null);
-		p.setHealth(p.getMaxHealth());
-		SaiyanForms.set(p, SaiyanForm.SSJ);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSJ2, "with Super Saiyan 2 unlocked it comes first");
-		SaiyanForms.set(p, SaiyanForm.SSJ2);
-		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSG, "...then God past the last Super form unlocked");
-		helper.succeed();
-	}
+
 }

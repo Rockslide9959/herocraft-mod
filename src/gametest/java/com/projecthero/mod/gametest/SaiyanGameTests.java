@@ -363,27 +363,9 @@ public class SaiyanGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(6, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSB), "v0.18.5: 5 min of God no longer unlocks Blue (the awakening does)");
+			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSB), "v0.18.5: time in God alone never unlocks Blue (the awakening does)");
 			helper.succeed();
 		});
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theDivineKiCoreOpensGod(GameTestHelper helper) {
-		ServerPlayer human = player(helper);
-		human.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SaiyanItems.DIVINE_KI_CORE));
-		human.getMainHandItem().use(human.level(), human, InteractionHand.MAIN_HAND);
-		helper.assertTrue(human.getMainHandItem().getCount() == 1, "not a Saiyan: nothing is used up");
-		ServerPlayer p = saiyan(helper);
-		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SaiyanItems.DIVINE_KI_CORE, 2));
-		p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
-		p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
-		// v0.18.5: the Core plays the God ritual's cutscene; God is unlocked at its end
-		helper.assertTrue(com.projecthero.mod.cinematic.Cinematics.playing(p), "the ritual's cutscene plays");
-		helper.assertTrue(p.getMainHandItem().getCount() == 1, "one Core used, the second kept");
-		com.projecthero.mod.cinematic.Cinematics.stop(p);
-		helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.SSG) && p.getInventory().countItem(SaiyanItems.DIVINE_KI_CORE) == 2, "cut short: not God, the Core back");
-		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)

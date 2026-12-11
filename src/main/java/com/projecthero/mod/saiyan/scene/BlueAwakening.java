@@ -2,8 +2,9 @@ package com.projecthero.mod.saiyan.scene;
 
 import static com.projecthero.mod.saiyan.scene.SaiyanScenes.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,150 +17,167 @@ import com.projecthero.mod.saiyan.SaiyanForms;
 import com.projecthero.mod.saiyan.SaiyanSounds;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.5: the Super Saiyan Blue awakening. Every hit on a Blue boss ({@link SaiyanUnlocks#isBlueBoss}) goes into that boss's
- * ledger: all its damage, and each player's damage dealt in God form. When the boss dies, every Saiyan the rule in
- * {@link SaiyanUnlocks#shouldAwakenBlue} picks (two can) gets the 50 s cutscene ({@link SaiyanScenes#BLUE}) about
- * {@link #DELAY} ticks later, once its loot is down. Blue is unlocked at the end -- and also if the scene is cut short (the boss can't
- * be beaten twice). The explosion pushes mobs back; it breaks no blocks and hurts nobody.
+ * v0.18.5: the Super Saiyan Blue awakening. After 30 minutes in God form, the next hit from a stronger foe ({@code Saiyan.isStronger})
+ * that leaves the Saiyan at or under half health -- in God form -- starts the 50 s cutscene ({@link SaiyanScenes#BLUE}) at once; the
+ * rule lives in {@link SaiyanUnlocks#shouldAwakenBlue}. Shot 1 is that hit: thrown back onto one knee with the foe in view. Hostile
+ * mobs within {@link SaiyanScenes#B_PUSH_RADIUS} (and the foe) are frozen -- AI off, their blows cancelled -- until the explosion
+ * throws them back, then held again until the end. The Saiyan keeps their health. Blue is unlocked at the end, and also if the scene
+ * is cut short.
  *
- * <p>The ledgers and the waiting awakenings are static scratch state: cleared by {@code ServerStateReset} ({@link #clearStatics}).
+ * <p>The frozen mobs are static scratch state: cleared by {@code ServerStateReset} ({@link #clearStatics}).
  */
 public final class BlueAwakening {
-	public static final int DELAY = 40;
+	/** How long after the explosion the pushed mobs fly free before being held again. */
+	public static final int PUSH_FLIGHT = 30;
 
-	private static final class Ledger {
-		float total;
-		final Map<UUID, Float> god = new HashMap<>();
+	private record Frozen(Mob mob, boolean hadNoAi) {
 	}
 
-	private record Pending(long at, ResourceKey<Level> level, Vec3 boss) {
-	}
-
-	private static final Map<UUID, Ledger> LEDGERS = new HashMap<>();
-	private static final Map<UUID, Pending> PENDING = new HashMap<>();
+	/** Owner -> the mobs their scene froze. */
+	private static final Map<UUID, List<Frozen>> FROZEN = new HashMap<>();
 
 	private BlueAwakening() {
 	}
 
 	public static void initialize() {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-			if (taken > 0f && !entity.level().isClientSide() && SaiyanUnlocks.isBlueBoss(entity)) {
-				record(entity, source.getEntity() instanceof ServerPlayer p ? p : null, taken);
+			if (taken > 0f && entity instanceof ServerPlayer p && source.getEntity() instanceof LivingEntity foe
+					&& SaiyanUnlocks.shouldAwakenBlue(p, foe)) {
+				play(p, foe);
 			}
 		});
-		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-			if (SaiyanUnlocks.isBlueBoss(entity)) {
-				bossDied(entity);
-			}
-		});
-		ServerTickEvents.END_SERVER_TICK.register(BlueAwakening::tick);
+		// a frozen mob deals nothing, not even with an arrow already in the air
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !isFrozen(source.getEntity()) && !isFrozen(source.getDirectEntity()));
 	}
 
-	/** {@code taken} damage on {@code boss}, by {@code by} (null: anything else). Counts toward God form when {@code by} is in it. */
-	public static void record(LivingEntity boss, ServerPlayer by, float taken) {
-		Ledger l = LEDGERS.computeIfAbsent(boss.getUUID(), k -> new Ledger());
-		l.total += taken;
-		if (by != null && Saiyan.form(by) == SaiyanForm.SSG) {
-			l.god.merge(by.getUUID(), taken, Float::sum);
+	/** True while {@code e} is held by an awakening (or is a projectile one of them fired). */
+	public static boolean isFrozen(Entity e) {
+		if (e instanceof Projectile pr) {
+			e = pr.getOwner();
 		}
-	}
-
-	/** The share (0..1) of {@code boss}'s damage {@code p} dealt in God form so far. */
-	public static float godShare(LivingEntity boss, Player p) {
-		Ledger l = LEDGERS.get(boss.getUUID());
-		return l == null || l.total <= 0f ? 0f : l.god.getOrDefault(p.getUUID(), 0f) / l.total;
-	}
-
-	/** The boss is dead: every Saiyan who qualifies is queued. */
-	public static void bossDied(LivingEntity boss) {
-		if (!(boss.level() instanceof ServerLevel level)) {
-			return;
+		if (!(e instanceof Mob) || FROZEN.isEmpty()) {
+			return false;
 		}
-		Ledger l = LEDGERS.get(boss.getUUID());
-		if (l != null) {
-			for (UUID id : l.god.keySet()) {
-				ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
-				if (p != null && SaiyanUnlocks.shouldAwakenBlue(p, boss, godShare(boss, p))) {
-					PENDING.put(id, new Pending(level.getGameTime() + DELAY, level.dimension(), boss.position()));
+		for (List<Frozen> l : FROZEN.values()) {
+			for (Frozen f : l) {
+				if (f.mob == e) {
+					return true;
 				}
 			}
 		}
-		LEDGERS.remove(boss.getUUID());
+		return false;
 	}
 
-	/** True while {@code p}'s awakening is waiting to begin (the tests). */
-	public static boolean pending(Player p) {
-		return PENDING.containsKey(p.getUUID());
-	}
-
-	static void tick(MinecraftServer server) {
-		if (PENDING.isEmpty()) {
-			return;
-		}
-		for (Iterator<Map.Entry<UUID, Pending>> it = PENDING.entrySet().iterator(); it.hasNext();) {
-			Map.Entry<UUID, Pending> e = it.next();
-			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-			Pending w = e.getValue();
-			if (p == null || p.level().dimension() != w.level || SaiyanForms.has(p, SaiyanForms.SSB)) {
-				it.remove(); // gone or already Blue: TODO with the 60-minute clock, keep it for their next fight
-				continue;
-			}
-			if (p.serverLevel().getGameTime() < w.at || Cinematics.playing(p)) {
-				continue;
-			}
-			it.remove();
-			play(p, w.boss);
-		}
-	}
-
-	/** Plays the awakening for {@code p}; {@code boss} is where it fell (the first shot looks there). */
-	public static boolean play(ServerPlayer p, Vec3 boss) {
+	/** Plays the awakening for {@code p}, knocked down by {@code foe} (the first shot keeps it in view). */
+	public static boolean play(ServerPlayer p, LivingEntity foe) {
+		Vec3 from = foe.position();
+		Vec3 d = p.position().subtract(from);
+		Vec3 back = d.horizontalDistanceSqr() < 1.0e-4 ? p.getLookAngle().multiply(-1, 0, -1) : new Vec3(d.x, 0, d.z);
+		back = back.normalize();
+		float yaw = (float) Math.toDegrees(Math.atan2(-(-back.x), -back.z)); // facing the foe
 		ServerLevel level = p.serverLevel();
-		BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.blockPosition());
+		Vec3 land = p.position().add(back.scale(B_THROWN));
+		BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(land));
 		double groundY = Math.min(p.getY(), ground.getY());
 		if (groundY < p.getY() - 40) {
 			groundY = p.getY(); // high over a pit: hover where they are
 		}
-		Vec3 anchor = new Vec3(p.getX(), groundY, p.getZ());
-		float height = (float) (p.getY() - groundY);
-		float yaw = p.getYRot();
+		Vec3 anchor = new Vec3(land.x, groundY, land.z);
+		float height = (float) Math.max(0.0, p.getY() - groundY);
+		return play(p, anchor, yaw, from, height, foe);
+	}
+
+	/** The test command and the film: the scene without a real hit (no foe frozen beyond the hostiles around). */
+	public static boolean play(ServerPlayer p, Vec3 foeAt) {
+		return play(p, p.position(), p.getYRot(), foeAt, 0f, null);
+	}
+
+	private static boolean play(ServerPlayer p, Vec3 anchor, float yaw, Vec3 foeAt, float height, LivingEntity foe) {
+		if (Cinematics.playing(p)) {
+			return false;
+		}
 		if (Saiyan.form(p) != SaiyanForm.SSG) {
 			SaiyanForms.set(p, SaiyanForm.SSG);
 		}
-		return Cinematics.play(p, BLUE, anchor, yaw, boss, height, new int[0], new Cinematics.Director() {
+		boolean ok = Cinematics.play(p, BLUE, anchor, yaw, foeAt, height, new int[0], new Cinematics.Director() {
 			@Override
 			public void tick(ServerPlayer sp, int t) {
 				cue(sp, t);
+				if (t == B_BOOM + PUSH_FLIGHT) {
+					hold(sp.getUUID(), true);
+				}
 			}
 
 			@Override
 			public void finish(ServerPlayer sp) {
+				thaw(sp.getUUID());
 				awaken(sp);
 			}
 
 			@Override
 			public void abort(ServerPlayer sp, Cinematics.Reason why) {
 				if (sp != null) {
-					awaken(sp); // the boss can't be beaten twice: cut short, Blue is still theirs
+					thaw(sp.getUUID());
+					awaken(sp); // cut short, Blue is still theirs
 				}
 			}
 		});
+		if (ok) {
+			freeze(p, foe, anchor);
+		}
+		return ok;
+	}
+
+	/** Holds every hostile mob within the push radius of {@code at} (and {@code foe}): AI off, blows cancelled. */
+	static void freeze(ServerPlayer p, LivingEntity foe, Vec3 at) {
+		List<Frozen> list = FROZEN.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
+		for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(at, at).inflate(B_PUSH_RADIUS),
+				m -> m.isAlive() && (m == foe || m instanceof Enemy || m.getTarget() == p) && m.distanceToSqr(at) <= B_PUSH_RADIUS * B_PUSH_RADIUS)) {
+			list.add(new Frozen(m, m.isNoAi()));
+		}
+		hold(p.getUUID(), true);
+	}
+
+	private static void hold(UUID owner, boolean on) {
+		List<Frozen> list = FROZEN.get(owner);
+		if (list == null) {
+			return;
+		}
+		for (Frozen f : list) {
+			if (f.mob.isAlive()) {
+				f.mob.setNoAi(on || f.hadNoAi);
+				if (on) {
+					f.mob.setTarget(null);
+					f.mob.setDeltaMovement(Vec3.ZERO);
+				}
+			}
+		}
+	}
+
+	/** Lets {@code owner}'s frozen mobs go (their own NoAI kept as it was). */
+	static void thaw(UUID owner) {
+		hold(owner, false);
+		FROZEN.remove(owner);
+	}
+
+	/** How many mobs {@code p}'s scene holds (the tests). */
+	public static int frozen(ServerPlayer p) {
+		List<Frozen> l = FROZEN.get(p.getUUID());
+		return l == null ? 0 : l.size();
 	}
 
 	private static void awaken(ServerPlayer p) {
@@ -175,7 +193,11 @@ public final class BlueAwakening {
 			Saiyan.setKi(p, Math.max(Saiyan.ki(p), Saiyan.kiMax(p) * 0.9f));
 		}
 		switch (t) {
-			case B_FALL -> GodRitual.sound(p, SoundEvents.WITHER_DEATH, 0.35f, 0.5f);
+			case B_FALL -> {
+				GodRitual.sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.4f, 0.6f);
+				GodRitual.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.4f);
+			}
+			case B_LAND -> GodRitual.sound(p, SoundEvents.ANVIL_LAND, 0.5f, 0.5f);
 			case B_STIR -> GodRitual.sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.7f);
 			case B_CHARGE -> {
 				GodRitual.sound(p, SaiyanSounds.KI_CHARGE_START, 1.1f, 0.7f);
@@ -192,6 +214,7 @@ public final class BlueAwakening {
 				GodRitual.sound(p, SaiyanSounds.SPIRIT_BOMB_EXPLODE, 1.6f, 1.0f);
 				GodRitual.sound(p, SoundEvents.GENERIC_EXPLODE, 1.2f, 0.6f);
 				SaiyanForms.set(p, SaiyanForm.SSB); // under the crystal shell already
+				hold(p.getUUID(), false);
 				push(p);
 			}
 			case B_SHELL -> GodRitual.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2f, 0.9f);
@@ -219,7 +242,6 @@ public final class BlueAwakening {
 	}
 
 	public static void clearStatics() {
-		LEDGERS.clear();
-		PENDING.clear();
+		FROZEN.clear();
 	}
 }

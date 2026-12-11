@@ -48,15 +48,18 @@ public final class SaiyanScenes {
 	});
 
 	// ---------------------------------------------------------------- Super Saiyan Blue: the awakening, 50 s
-	/** Shot starts: 1 the boss falls, 2 God Ki stirs, 3 the charge begins, 4 the colours change, 5 straining, 6 breaking point, 7 the explosion, 8 the shell, 9 it cracks away, 10 Blue. */
+	/** Shot starts: 1 knocked down (thrown back by a stronger foe's hit, onto one knee, the foe in view), 2 God Ki stirs, 3 the charge begins, 4 the colours change, 5 straining, 6 breaking point, 7 the explosion, 8 the shell, 9 it cracks away, 10 Blue. */
 	public static final int B_FALL = 0, B_STIR = 80, B_CHARGE = 160, B_COLOURS = 260, B_STRAIN = 380, B_BREAK = 500, B_BOOM = 580, B_SHELL = 640,
 			B_CRACK = 720, B_BLUE = 840, B_END = 1000;
-	/** How far the explosion pushes mobs back (no damage, no blocks). */
+	/** How far back the hit throws them (blocks) and how long they kneel. */
+	public static final double B_THROWN = 3.5;
+	public static final int B_LAND = 18, B_RISE = B_CHARGE;
+	/** How far the explosion pushes mobs back (no damage, no blocks); hostile mobs this close are frozen until it. */
 	public static final double B_PUSH_RADIUS = 20.0;
 
 	public static final CinematicScript BLUE = CinematicScript.register(new CinematicScript("saiyan_blue", B_END) {
 		{
-			keys(CameraKey.wide(B_FALL, 60f), CameraKey.at(B_STIR - 1, 13.0, 3.5, 75f, 1.0),
+			keys(CameraKey.at(B_FALL, 7.0, 2.4, 160f, 1.0), CameraKey.at(B_STIR - 1, 5.5, 1.6, 145f, 0.8),
 					CameraKey.at(B_STIR, 1.7, 0.95, 55f, 0.85).cut(), CameraKey.at(B_CHARGE - 1, 1.5, 0.9, 60f, 0.85).shake(0.08f),
 					CameraKey.at(B_CHARGE, 6.0, 1.0, 90f, 1.0).cut().shake(0.1f), CameraKey.at(B_COLOURS - 1, 6.0, 1.0, 95f, 1.0).shake(0.15f),
 					CameraKey.at(B_COLOURS, 6.5, 1.5, 100f, 1.0).cut().shake(0.15f), CameraKey.at(B_STRAIN - 1, 14.0, 4.0, 130f, 1.2).shake(0.2f),
@@ -70,7 +73,19 @@ public final class SaiyanScenes {
 
 		@Override
 		public Vec3 body(float t, float extra) {
-			return new Vec3(0, extra * (1.0 - smooth((t - 8) / 64.0)), 0);
+			return body(t, extra, 0f);
+		}
+
+		/** Shot 1: thrown back from where the hit landed ({@link #B_THROWN} toward the foe, {@code extra} up) in a low arc to the anchor. */
+		@Override
+		public Vec3 body(float t, float extra, float yaw) {
+			double k = smooth(t / (double) B_LAND);
+			if (k >= 1.0) {
+				return Vec3.ZERO;
+			}
+			double a = Math.toRadians(yaw);
+			double back = B_THROWN * (1.0 - k);
+			return new Vec3(-Math.sin(a) * back, extra * (1.0 - k) + Math.sin(k * Math.PI) * 1.1, Math.cos(a) * back);
 		}
 	});
 

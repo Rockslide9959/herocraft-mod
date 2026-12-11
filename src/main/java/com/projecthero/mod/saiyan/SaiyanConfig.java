@@ -1,8 +1,7 @@
 package com.projecthero.mod.saiyan;
 
 /**
- * v0.18.2 Saiyan forms: every number of the Saiyan core. (v0.18.5: Super Saiyan God and Blue's numbers in {@link SaiyanForm} are PLACEHOLDERS.)
- * Times in ticks. Each form's Power %, entry Ki and drain are in
+ * v0.18.2 Saiyan forms: every number of the Saiyan core. Times in ticks. Each form's Power %, entry Ki and drain are in
  * {@link SaiyanForm}; the moves' numbers live in {@code saiyan.kit.SaiyanKitConfig}. The whole spec: {@code docs/SAIYAN_DESIGN.md}.
  */
 public final class SaiyanConfig {
@@ -87,8 +86,10 @@ public final class SaiyanConfig {
 	public static final float AWAKEN_KI = 100f;
 	public static final long FULL_POWER_TICKS = 30L * MIN;
 	public static final long SSJ3_TICKS = 15L * MIN;
-	/** v0.18.5: no longer unlocks Blue (the awakening cutscene does, saiyan.scene); God's clock still counts toward it. */
-	public static final long SSB_TICKS = 5L * MIN;
+	/** v0.18.5: time in God before a stronger foe's hit to half health awakens Blue (saiyan.scene.BlueAwakening). */
+	public static final long SSB_TICKS = 30L * MIN;
+	/** v0.18.5: Blue awakens when a stronger foe's hit leaves them at or under this share of max health. */
+	public static final float SSB_HEALTH = 0.50f;
 	public static final double WITHER_RANGE = 64.0;
 	public static final int MASTERED_DODGES = 100;
 	public static final float UI_HEALTH = 0.30f;

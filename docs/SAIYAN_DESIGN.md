@@ -75,8 +75,26 @@ it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% he
 
 **Unlocks.** SSJ: under 25% health in a boss fight, or a pet or squadmate dies within 16 blocks (the first time is free and tops Ki up
 to 100). Full Power: 30 min in SSJ. SSJ2: the Wither falls to you in SSJ. SSJ3: 15 min in SSJ2. SSJ4: survive a whole Golden Great Ape.
-God: a Divine Ki Core, or V held 5 s between two other charging Saiyans on different sides. Blue: 5 min in God. Blue Kaioken: Blue and
+God (v0.18.5): the Ritual Beacon cutscene only (the Divine Ki Core was removed). Blue (v0.18.5): 30 min in God, then a stronger
+foe hits you to half health in God (the awakening cutscene, see below). Blue Kaioken: Blue and
 Kaioken III. -Sign-: the secret trial below. Mastered: 100 auto-dodges in -Sign-.
+
+**God ritual + Blue awakening (v0.18.5).** Both run on the shared cinematic camera (`cinematic/Cinematics` server, `client/cinematic/CinematicClient`):
+a script of eased camera keys (`CameraKey`, `CinematicScript`), letterbox bars, HUD off, the player held, flying and unhurt; it ends cleanly on
+death, logout, a dimension change or server stop (`ServerStateReset` clears it). Gates live in `saiyan/scene/SaiyanUnlocks` because the unlock
+rules are still being talked over.
+- **Ritual Beacon** (Beacon centre, Gold Block corners, Blaze Rod sides): right-click needs 5 helpers within 20 blocks of it (players or tamed
+  pets, the Saiyan not counted) and `canStartGodRitual` (for now: Super Saiyan unlocked; TODO SSJ3). Too few: the action bar count, the 20-block
+  ring for 5 s and a gold mark over each helper that counts; nothing used up. Already God: says so. 45 s, 10 shots (`SaiyanScenes.GOD`);
+  cut short, God is not given.
+- **Blue**: `SaiyanConfig.SSB_TICKS` (30 min) on God's clock (`SaiyanForms.T_SSG`), then any hit from a stronger foe (`Saiyan.isStronger`:
+  a boss, or 1.5x your max health) that leaves you alive at or under half health while in God starts the scene at once. Shot 1 is that
+  hit: thrown 3.5 blocks back onto one knee, facing the foe. Hostile mobs (and the foe) within 20 blocks are frozen (NoAI, their blows
+  and projectiles cancelled) until the explosion, which throws them back, then held again until the end. You keep your health. 50 s,
+  10 shots; nothing breaks, no player is hurt. Cut short, Blue is still given.
+- H and the wheel step as before (no new order). God and Blue keep their numbers.
+- Op test: `/projecthero power tune saiyan cutscene god|blue|stop`. The old charging circle, the 5-minute Blue clock and the Divine Ki
+  Core were removed (a Core left in an old world's chest disappears).
 
 **Saving.** `SaiyanState.progress` is a map (unlocks, clocks, Zenkai, tail), so a new one needs no codec field. Keep its keys short: it is
 re-sent with the bar.

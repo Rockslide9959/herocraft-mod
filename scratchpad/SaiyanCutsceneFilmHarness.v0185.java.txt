@@ -1,0 +1,307 @@
+// TEMP-HARNESS copy (v0.18.5: the Super Saiyan God ritual and the Super Saiyan Blue awakening, filmed one frame a tick). To use:
+//   node scratchpad/saiyan_cutscene_harness_v0185.js install
+//   write run/saiyancutscene.flag = "<absolute out dir, outside OneDrive>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/saiyan_cutscene_harness_v0185.js remove
+//   node scratchpad/saiyan_cutscene_film_v0185.js <out dir>   (MP4 + frame sheet per cutscene -> docs/screenshots/v0.18.5/saiyan_cutscenes)
+// Flat world, a real Ritual Beacon: a failed try with 3 tamed wolves (the ring + action bar), then 5 wolves and the real ritual.
+// Then the Blue awakening by its real trigger (a Ravager hits a God of 30 min to half health) with husks around, frozen then pushed back. Closes itself; a watchdog halts the JVM after 7 minutes.
+
+// ===== SaiyanCutsceneFilmHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.item.SaiyanItems;
+import com.projecthero.mod.saiyan.scene.BlueAwakening;
+import com.projecthero.mod.saiyan.scene.GodRitual;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/saiyancutscene.flag = "<out dir>". */
+public final class SaiyanCutsceneFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base, beacon;
+	private static File out, god, blue;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static final int GOD_AT = 100, GOD_LEN = 900, BLUE_LEN = 1000;
+	private static int BLUE_AT = GOD_AT + GOD_LEN + 80;
+	/** Second line of the flag = "blue": film the Blue awakening only. */
+	private static boolean blueOnly;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyancutscene.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			blueOnly = lines.length > 1 && lines[1].trim().equals("blue");
+			if (blueOnly) {
+				BLUE_AT = 60;
+			}
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		god = new File(out, "god");
+		blue = new File(out, "blue");
+		god.mkdirs();
+		blue.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanCutsceneFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "saiyancutscene-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc, File dir, int i) {
+		Screenshot.grab(dir, String.format("f%04d.png", i), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 10, false, false));
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		Saiyan.grant(p);
+		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+		beacon = base.offset(0, 0, -4);
+		level.setBlockAndUpdate(beacon, SaiyanItems.RITUAL_BEACON.defaultBlockState());
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 30f);
+		for (int i = 0; i < 3; i++) {
+			wolf(p, i);
+		}
+	}
+
+	/** Tamed, sitting wolves in a ring round the beacon (slot 0-4). */
+	private static void wolf(ServerPlayer p, int slot) {
+		ServerLevel level = p.serverLevel();
+		Wolf w = EntityType.WOLF.create(level);
+		w.tame(p);
+		w.setOrderedToSit(true);
+		w.setInSittingPose(true);
+		double a = Math.toRadians(-60 + slot * 30);
+		double r = 6.5;
+		w.moveTo(beacon.getX() + 0.5 + Math.sin(a) * r, beacon.getY(), beacon.getZ() + 0.5 - Math.cos(a) * r, (float) Math.toDegrees(-a) + 180f, 0f);
+		level.addFreshEntity(w);
+	}
+
+	private static void tryRitual(ServerPlayer p) {
+		System.out.println("[HARNESS] ritual " + GodRitual.tryStart(p, beacon));
+	}
+
+	private static net.minecraft.world.entity.monster.Ravager ravager;
+	private static int blueStart = -1;
+
+	/** The real trigger: God with 30 min behind them, at 55% health, a Ravager (a stronger foe) charging in. */
+	private static void blueSetup(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		BlockPos at = base.offset(30, 0, 0);
+		p.connection.teleport(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f);
+		p.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+		SaiyanForms.unlock(p, SaiyanForms.SSG, null);
+		SaiyanForms.set(p, SaiyanForm.SSG);
+		var n = Saiyan.state(p).copy();
+		n.progress.put(SaiyanForms.T_SSG, com.projecthero.mod.saiyan.SaiyanConfig.SSB_TICKS);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, n);
+		p.setHealth(p.getMaxHealth() * 0.55f);
+		ravager = EntityType.RAVAGER.create(level);
+		ravager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 6.5, 0f, 0f);
+		ravager.setPersistenceRequired();
+		level.addFreshEntity(ravager);
+		ravager.setTarget(p);
+		for (int i = 0; i < 6; i++) {
+			Husk h = EntityType.HUSK.create(level);
+			double a = Math.toRadians(i * 60 + 15);
+			h.moveTo(at.getX() + 0.5 + Math.sin(a) * 9, at.getY(), at.getZ() + 0.5 + Math.cos(a) * 9, (float) Math.toDegrees(-a) + 180f, 0f);
+			h.setPersistenceRequired();
+			level.addFreshEntity(h);
+		}
+	}
+
+	/** Fallback if the Ravager never lands the hit: the same scene, started as if it had. */
+	private static void bluePlay(ServerPlayer p) {
+		if (!com.projecthero.mod.cinematic.Cinematics.playing(p) && !SaiyanForms.has(p, SaiyanForms.SSB)) {
+			System.out.println("[HARNESS] blue fallback " + BlueAwakening.play(p, ravager));
+		}
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		at(4, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		if (!blueOnly) {
+		at(20, () -> server(mc, SaiyanCutsceneFilmHarness::tryRitual));
+		at(32, () -> shot(mc, "ritual_too_few_ring"));
+		at(60, () -> server(mc, p -> {
+			wolf(p, 3);
+			wolf(p, 4);
+		}));
+		at(GOD_AT - 2, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(GOD_AT, () -> server(mc, SaiyanCutsceneFilmHarness::tryRitual));
+		for (int i = 0; i < GOD_LEN + 20; i++) {
+			final int n = i;
+			at(GOD_AT + 1 + i, () -> frame(mc, god, n));
+		}
+		}
+		at(BLUE_AT - 30, () -> server(mc, SaiyanCutsceneFilmHarness::blueSetup));
+		at(BLUE_AT + 240, () -> server(mc, SaiyanCutsceneFilmHarness::bluePlay));
+		at(BLUE_AT + 240 + BLUE_LEN + 40, () -> server(mc, p -> System.out.println("[HARNESS] end form=" + Saiyan.form(p))));
+		at(BLUE_AT + 240 + BLUE_LEN + 60, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SaiyanCutsceneFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SaiyanCutsceneFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		// the Blue scene is filmed from whenever the Ravager's hit starts it
+		if (s > BLUE_AT - 30 && blueStart < 0 && com.projecthero.mod.client.cinematic.CinematicClient.mine() != null) {
+			blueStart = s;
+			mc.getToasts().clear();
+			System.out.println("[HARNESS] blue scene started at " + (s - BLUE_AT + 30) + " ticks after setup");
+		}
+		if (blueStart >= 0 && s - blueStart <= BLUE_LEN + 20) {
+			frame(mc, blue, s - blueStart);
+		}
+		// God heals faster than a Ravager hurts: keep them just over half health so its next blow is the real trigger
+		if (s > BLUE_AT - 30 && blueStart < 0) {
+			server(mc, p -> {
+				if (!com.projecthero.mod.cinematic.Cinematics.playing(p) && p.getHealth() > p.getMaxHealth() * 0.52f) {
+					p.setHealth(p.getMaxHealth() * 0.52f);
+				}
+			});
+		}
+		if (s > BLUE_AT - 30 && blueStart < 0 && s % 20 == 0) {
+			server(mc, p -> System.out.println("[HARNESS] diag hp=" + p.getHealth() + "/" + p.getMaxHealth() + " form=" + Saiyan.form(p) + " god="
+					+ com.projecthero.mod.saiyan.scene.SaiyanUnlocks.godTicks(p) + " stronger=" + Saiyan.isStronger(p, ravager) + " dist="
+					+ (ravager == null ? -1 : ravager.distanceTo(p)) + " target=" + (ravager == null ? null : ravager.getTarget()) + " hurtTime=" + p.hurtTime
+					+ " would=" + com.projecthero.mod.saiyan.scene.SaiyanUnlocks.shouldAwakenBlue(p, ravager)));
+		}
+		if (s == GOD_AT - 1) {
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SAIYANSCENE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

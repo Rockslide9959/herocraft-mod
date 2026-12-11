@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.5: what the two Saiyan cutscenes look like, shot by shot from the storyboards, for everyone near by: the God ritual's helper
  * lines, gold beam, gold sky and swirling clouds, the light column, the helpers' streams, the 10-block aura, the red orb and its wisps,
- * the shockwave; the Blue awakening's falling boss dust, pebbles, ground cracks (only drawn, they fade), the colour-cycling dome,
+ * the shockwave; the Blue awakening's knock-down dust, pebbles, ground cracks (only drawn, they fade), the colour-cycling dome,
  * lightning, orbiting rocks, shock rings, the column into the sky, the starburst, the crystal shell over the player model and its
  * shards. The owner's screen gets the flashes and the title. The player's own aura and tail follow {@link #look} / {@link #tailColour}
  * (read by {@code SaiyanFx} and {@code SaiyanTailRenderer}). A ritual that couldn't start shows its ring ({@link RitualRingPayload}).
@@ -467,7 +467,7 @@ public final class SaiyanSceneFx {
 
 		@Override
 		public boolean crouch(Playing s, float t) {
-			return t >= B_STRAIN + 4 && t < B_BREAK;
+			return t >= B_LAND && t < B_RISE || t >= B_STRAIN + 4 && t < B_BREAK; // shot 1-2: down on one knee
 		}
 
 		@Override
@@ -485,11 +485,23 @@ public final class SaiyanSceneFx {
 				return;
 			}
 			var rand = level.random;
-			// shot 1: the boss crumbles into dust where it fell
-			if (t < B_STIR) {
-				for (int i = 0; i < 6; i++) {
-					level.addParticle(i % 3 == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.ASH, s.focus.x + rand.nextGaussian() * 2.5, s.focus.y + rand.nextDouble() * 6,
-							s.focus.z + rand.nextGaussian() * 2.5, rand.nextGaussian() * 0.02, 0.05 + rand.nextDouble() * 0.05, rand.nextGaussian() * 0.02);
+			// shot 1: knocked down -- the hit's flash and crack, a dust trail as they're thrown back, a skid of dust where the knee lands
+			if (t <= 2) {
+				Vec3 hit = s.body(0f).add(0, 1.1, 0);
+				level.addParticle(ParticleTypes.EXPLOSION, hit.x, hit.y, hit.z, 0, 0, 0);
+				for (int i = 0; i < 12; i++) {
+					level.addParticle(ParticleTypes.CRIT, hit.x, hit.y, hit.z, rand.nextGaussian() * 0.5, rand.nextGaussian() * 0.4, rand.nextGaussian() * 0.5);
+				}
+			}
+			if (t < B_LAND) {
+				Vec3 b = s.body(t).add(0, 0.8, 0);
+				level.addParticle(ParticleTypes.POOF, b.x, b.y, b.z, 0, 0.02, 0);
+			}
+			if (t >= B_LAND && t < B_LAND + 6) {
+				for (int i = 0; i < 8; i++) {
+					double a = rand.nextDouble() * Math.PI * 2;
+					level.addParticle(ParticleTypes.CLOUD, s.anchor.x + Math.cos(a) * 0.6, s.anchor.y + 0.1, s.anchor.z + Math.sin(a) * 0.6,
+							Math.cos(a) * 0.08, 0.01, Math.sin(a) * 0.08);
 				}
 			}
 			// the explosion's dust settling

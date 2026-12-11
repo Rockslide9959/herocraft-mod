@@ -236,12 +236,7 @@ public final class SaiyanForms {
 		}
 		List<SaiyanForm> steps = ladder(p, f.line);
 		int i = steps.indexOf(f);
-		SaiyanForm up = i < 0 || i + 1 >= steps.size() ? null : steps.get(i + 1);
-		// v0.18.5: H climbs Super Saiyan -> God -> Blue: past the last Super form unlocked, God comes next
-		if (f.line == SaiyanForm.Line.SUPER && (up == null || !unlocked(p, up)) && unlocked(p, SaiyanForm.SSG)) {
-			return SaiyanForm.SSG;
-		}
-		return up;
+		return i < 0 || i + 1 >= steps.size() ? null : steps.get(i + 1);
 	}
 
 	public static boolean pressNext(ServerPlayer p) {
@@ -442,7 +437,7 @@ public final class SaiyanForms {
 		}
 	}
 
-	/** Time in a form, once a tick: Full Power and Super Saiyan 3 come from it (v0.18.5: God's clock only counts). Counts in place, like the Ki bar. */
+	/** Time in a form, once a tick: Full Power and Super Saiyan 3 come from it (v0.18.5: God's clock is the first half of Blue's unlock, saiyan.scene.BlueAwakening). Counts in place, like the Ki bar. */
 	static void master(ServerPlayer p) {
 		SaiyanState s = Saiyan.state(p);
 		switch (s.form) {
@@ -458,7 +453,7 @@ public final class SaiyanForms {
 				}
 			}
 			case SSG -> {
-				// v0.18.5: the clock still runs, but Blue now comes from the awakening (saiyan.scene.BlueAwakening), not from time alone
+				// v0.18.5: 30 min here, then a stronger foe knocks them to half health: the awakening (saiyan.scene.BlueAwakening)
 				if (!s.has(SSB)) {
 					s.progress.merge(T_SSG, 1L, Long::sum);
 				}

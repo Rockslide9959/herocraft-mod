@@ -99,7 +99,7 @@ public final class GodRitual {
 
 	/**
 	 * Plays the ritual for {@code p}: {@code focus} is where the gold beam goes up (the beacon's top), {@code helpers} send their light
-	 * (may be empty: the test command, the Divine Ki Core). {@code refund} goes back into their inventory if it is cut short.
+	 * (may be empty: the test command). {@code refund} goes back into their inventory if it is cut short.
 	 */
 	public static boolean play(ServerPlayer p, Vec3 focus, List<LivingEntity> helpers, ItemStack refund) {
 		Vec3 anchor = p.position();
@@ -187,11 +187,6 @@ public final class GodRitual {
 
 	static void sound(ServerPlayer p, Holder<SoundEvent> e, float vol, float pitch) {
 		sound(p, e.value(), vol, pitch);
-	}
-
-	/** The Divine Ki Core: the ritual without helpers, the Core coming back if it is cut short. */
-	public static boolean playFromCore(ServerPlayer p, ItemStack one) {
-		return play(p, p.position().add(p.getLookAngle().multiply(3, 0, 3)), List.of(), one);
 	}
 
 	/** The beacon block's item, for the Guidebook and the tests. */

@@ -2,18 +2,16 @@ package com.projecthero.mod.saiyan.scene;
 
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanConfig;
 import com.projecthero.mod.saiyan.SaiyanForms;
 
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.18.5: the one place each cutscene's gate lives, so the rules still being decided are changed here and nowhere else.
  */
 public final class SaiyanUnlocks {
-	/** The Blue awakening needs at least this share of the boss's damage dealt in God form. */
-	public static final float BLUE_GOD_SHARE = 0.25f;
-
 	private SaiyanUnlocks() {
 	}
 
@@ -32,22 +30,20 @@ public final class SaiyanUnlocks {
 		return SaiyanForms.has(p, SaiyanForms.SSG);
 	}
 
-	/** A boss whose fall can awaken Blue: Galactus, Doomsday or Darkseid. */
-	public static boolean isBlueBoss(Entity boss) {
-		return boss instanceof com.projecthero.mod.galactus.entity.GalactusEntity || boss instanceof com.projecthero.mod.doomsday.entity.DoomsdayEntity
-				|| boss instanceof com.projecthero.mod.darkseid.entity.DarkseidEntity;
+	/** Ticks {@code p} has spent in God form toward Blue. */
+	public static long godTicks(Player p) {
+		var s = p.getAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE);
+		return s == null ? 0L : s.progress.getOrDefault(SaiyanForms.T_SSG, 0L);
 	}
 
 	/**
-	 * Does {@code boss}'s fall awaken Super Saiyan Blue in {@code p}? {@code godShare} is the share (0..1) of all the damage the boss took
-	 * that {@code p} dealt while in God form ({@link BlueAwakening} keeps the ledger).
-	 *
-	 * <p>For now: a Saiyan with God and without Blue, in God form when the boss falls, who dealt at least 25% of its damage in God form.
-	 * TODO(v0.18.5 Saiyan revamp): the real rule also needs 60 minutes in God form, counted only while fighting (a clock in
-	 * {@code SaiyanState.progress}); until that time is done the boss's fall does nothing. Add it here.
+	 * Does {@code foe}'s hit, just taken, awaken Super Saiyan Blue in {@code p}? A Saiyan with God and without Blue, in God form, with
+	 * {@link SaiyanConfig#SSB_TICKS} (30 min) in God behind them, left alive at or under {@link SaiyanConfig#SSB_HEALTH} (half) of their
+	 * health by a stronger foe ({@link Saiyan#isStronger}: a boss, or half again their max health). Not while a cutscene already has them.
 	 */
-	public static boolean shouldAwakenBlue(Player p, Entity boss, float godShare) {
-		return isBlueBoss(boss) && Saiyan.hasPower(p) && p.isAlive() && isGod(p) && !SaiyanForms.has(p, SaiyanForms.SSB) && Saiyan.form(p) == SaiyanForm.SSG
-				&& godShare >= BLUE_GOD_SHARE;
+	public static boolean shouldAwakenBlue(Player p, LivingEntity foe) {
+		return Saiyan.hasPower(p) && p.isAlive() && isGod(p) && !SaiyanForms.has(p, SaiyanForms.SSB) && Saiyan.form(p) == SaiyanForm.SSG
+				&& godTicks(p) >= SaiyanConfig.SSB_TICKS && p.getHealth() <= p.getMaxHealth() * SaiyanConfig.SSB_HEALTH && Saiyan.isStronger(p, foe)
+				&& !(p instanceof net.minecraft.server.level.ServerPlayer sp && com.projecthero.mod.cinematic.Cinematics.playing(sp));
 	}
 }

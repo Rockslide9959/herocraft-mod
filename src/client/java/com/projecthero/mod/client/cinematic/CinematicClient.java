@@ -69,7 +69,7 @@ public final class CinematicClient {
 
 		/** Where the owner's body is (world coordinates). */
 		public Vec3 body(float t) {
-			return anchor.add(script.body(t, extra));
+			return anchor.add(script.body(t, extra, yaw));
 		}
 
 		public boolean mine() {
@@ -233,7 +233,7 @@ public final class CinematicClient {
 		}
 		float t = m.time(partial);
 		CameraKey k = m.script.camera(t);
-		Vec3 focus = m.anchor.add(m.script.focus(t, m.extra));
+		Vec3 focus = m.anchor.add(m.script.focus(t, m.extra, m.yaw));
 		double ang = Math.toRadians(m.yaw + k.yaw());
 		Vec3 out = new Vec3(-Math.sin(ang), 0, Math.cos(ang));
 		Vec3 target = focus.add(0, k.look(), 0);

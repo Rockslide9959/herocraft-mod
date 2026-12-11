@@ -23,10 +23,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
-/** v0.17.3: the Saiyan's items, all crafted -- Saiyan Blood, and (v0.18.2) the Divine Ki Core and the Ki Beacon. */
+/** v0.17.3: the Saiyan's items, all crafted -- Saiyan Blood, the Ki Beacon (v0.18.2) and the Ritual Beacon (v0.18.5; the Divine Ki Core was removed). */
 public final class SaiyanItems {
 	public static Item SAIYAN_BLOOD;
-	public static Item DIVINE_KI_CORE;
 	public static Block KI_BEACON;
 	public static Item KI_BEACON_ITEM;
 	public static Block RITUAL_BEACON;
@@ -38,8 +37,6 @@ public final class SaiyanItems {
 	public static void initialize() {
 		SAIYAN_BLOOD = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("saiyan_blood"),
 				new SaiyanBloodItem(new Item.Properties().rarity(Rarity.EPIC)));
-		DIVINE_KI_CORE = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("divine_ki_core"),
-				new DivineKiCoreItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
 		KI_BEACON = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("ki_beacon"), new KiBeaconBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD)
 				.strength(50f, 3600000f).sound(SoundType.LODESTONE).lightLevel(s -> 12).noOcclusion().pushReaction(PushReaction.BLOCK)));
 		BlockItem beacon = new BlockItem(KI_BEACON, new Item.Properties().rarity(Rarity.RARE)) {
@@ -69,7 +66,6 @@ public final class SaiyanItems {
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(SAIYAN_BLOOD);
-		output.accept(DIVINE_KI_CORE);
 		output.accept(KI_BEACON_ITEM);
 		output.accept(RITUAL_BEACON_ITEM);
 		SaiyanOutfitItem.addToCreativeTab(output);

@@ -223,7 +223,7 @@ public final class Cinematics {
 	}
 
 	private static void hold(ServerPlayer p, Running r, int t) {
-		Vec3 want = r.anchor.add(r.script.body(t, r.extra));
+		Vec3 want = r.anchor.add(r.script.body(t, r.extra, r.yaw));
 		if (p.position().distanceToSqr(want) > DRIFT * DRIFT) {
 			p.connection.teleport(want.x, want.y, want.z, p.getYRot(), p.getXRot());
 		}

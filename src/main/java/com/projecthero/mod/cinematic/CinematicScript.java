@@ -54,9 +54,14 @@ public abstract class CinematicScript {
 	 */
 	public abstract Vec3 body(float t, float extra);
 
-	/** Where the camera looks around at {@code t} (default: the body). Offsets from the anchor, like {@link #body}. */
-	public Vec3 focus(float t, float extra) {
+	/** {@link #body} for a scene facing {@code yaw} (degrees, Minecraft's): override when the path depends on which way they face. */
+	public Vec3 body(float t, float extra, float yaw) {
 		return body(t, extra);
+	}
+
+	/** Where the camera looks around at {@code t} (default: the body). Offsets from the anchor, like {@link #body}. */
+	public Vec3 focus(float t, float extra, float yaw) {
+		return body(t, extra, yaw);
 	}
 
 	/** The camera at {@code t}: eased between the keyframes around it, or jumped at a cut. */
