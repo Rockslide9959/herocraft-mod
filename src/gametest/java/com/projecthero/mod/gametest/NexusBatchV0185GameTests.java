@@ -43,7 +43,7 @@ public class NexusBatchV0185GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "contagion_minions", timeoutTicks = 300)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "contagion_minion_batches", timeoutTicks = 300)
 	public void nexusSpawnsSixInOneBatchBeforeTheOverride(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		level.getServer().setDifficulty(Difficulty.HARD, true);
