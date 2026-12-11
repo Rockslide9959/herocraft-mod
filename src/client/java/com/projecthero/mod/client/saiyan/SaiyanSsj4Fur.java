@@ -22,16 +22,17 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.5 SSJ4 fur: in Super Saiyan 4 red fur grows over the player's torso and both arms. Only the fur is drawn: it is an
+ * v0.18.5 SSJ4 fur: in Super Saiyan 4 red fur grows over the player's torso and both arms, with Goku's blue waist sash and
+ * wristbands. Only those are drawn: they are an
  * overlay on top of his own skin (his chest, arms and outer layer all still show wherever there is no fur). The fur model is the
  * player model puffed out a little ({@link #FUR}) so it sits just over his own outer layer; its outer layer sits over that.
  * {@code SaiyanSsj4FurModelMixin} notes which parts are showing (setupAnim TAIL, after every other hider), this layer draws the
  * fur on those, and {@code SaiyanSsj4FurHandMixin} draws it over the first-person arm. The chestplate isn't drawn meanwhile
  * ({@code SaiyanSsj4ChestplateMixin}, and the costume-skin chest pieces in {@code QuirkCostume}); armour still protects.
  *
- * <p>Texture: the red-fur texels only of "Super Saiyan 4 Goku (GT Baby/Tuffle Saga)" by its PlanetMinecraft author,
- * https://www.planetminecraft.com/skin/super-saiyan-4-goku-gt-baby-tuffle-saga/ -- everything that isn't fur (Goku's chest and
- * skin tones, wristbands, sash, outlines) cleared by {@code scratchpad/ssj4_fur_mask_v0185.js} from the unmasked torso/arm
+ * <p>Texture: the red-fur, sash/belt and wristband texels only of "Super Saiyan 4 Goku (GT Baby/Tuffle Saga)" by its PlanetMinecraft author,
+ * https://www.planetminecraft.com/skin/super-saiyan-4-goku-gt-baby-tuffle-saga/ -- Goku's bare chest, abs, skin tones and
+ * outlines cleared by {@code scratchpad/ssj4_fur_mask_v0185.js} from the unmasked torso/arm
  * bake in {@code scratchpad/ssj4_fur_src/}. Drawn on the wide (4 px) arm model; {@code ssj4_fur_slim.png} is the same with the
  * third column of every 4-wide arm face dropped (the sides keep their depth).
  */
