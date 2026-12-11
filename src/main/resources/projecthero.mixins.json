@@ -150,6 +150,8 @@
 		"OmnitrixAlienLivingMixin",
 		"OmnitrixAlienFluidMixin",
 		"OmnitrixAlienBodyMixin",
+		"OmnitrixAlienHitBodyMixin",
+		"OmnitrixAlienHitBodyMeleeMixin",
 		"OmnitrixUpgradeEmpMixin",
 		"OmnitrixUpgradeArrowAccessor",
 		"OmnitrixUpgradeEntityMixin",

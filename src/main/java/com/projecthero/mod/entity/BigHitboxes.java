@@ -5,7 +5,10 @@ import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 
+import com.projecthero.mod.omnitrix.alien.AlienHitBody;
+
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -67,8 +70,37 @@ public final class BigHitboxes {
 		}
 	}
 
+	/**
+	 * v0.18.5 (Way Big): players whose box is a giant alien's whole body ({@link AlienHitBody.Box}) are found by searches near any part of
+	 * that body, not only near their feet. Players only, so a cheap look down the level's player list.
+	 */
+	private static void addGiants(Level level, Entity except, AABB box, Predicate<? super Entity> predicate, List<Entity> out) {
+		for (Player p : level.players()) {
+			if (p != except && p.getBoundingBox() instanceof AlienHitBody.Box b && !p.isRemoved() && b.intersects(box) && !out.contains(p)
+					&& predicate.test(p)) {
+				out.add(p);
+			}
+		}
+	}
+
+	private static <T extends Entity> void addGiants(Level level, EntityTypeTest<Entity, T> test, AABB box, Predicate<? super T> predicate,
+			List<? super T> out, int max) {
+		for (Player p : level.players()) {
+			if (out.size() >= max) {
+				return;
+			}
+			if (p.getBoundingBox() instanceof AlienHitBody.Box b && !p.isRemoved() && b.intersects(box)) {
+				T t = test.tryCast(p);
+				if (t != null && !out.contains(t) && predicate.test(t)) {
+					out.add(t);
+				}
+			}
+		}
+	}
+
 	/** Adds the big entities overlapping {@code box} that the section search missed. */
 	public static void addMissed(Level level, Entity except, AABB box, Predicate<? super Entity> predicate, List<Entity> out) {
+		addGiants(level, except, box, predicate, out);
 		if (!(level instanceof Holder h)) {
 			return;
 		}
@@ -91,6 +123,7 @@ public final class BigHitboxes {
 	/** The typed form ({@code getEntitiesOfClass} and friends). */
 	public static <T extends Entity> void addMissed(Level level, EntityTypeTest<Entity, T> test, AABB box, Predicate<? super T> predicate,
 			List<? super T> out, int max) {
+		addGiants(level, test, box, predicate, out, max);
 		if (!(level instanceof Holder h)) {
 			return;
 		}

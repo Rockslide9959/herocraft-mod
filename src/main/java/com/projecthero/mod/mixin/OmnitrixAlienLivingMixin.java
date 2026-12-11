@@ -41,6 +41,18 @@ public abstract class OmnitrixAlienLivingMixin {
 		}
 	}
 
+	/**
+	 * v0.18.5 (Way Big): a giant whose whole body can be hit isn't shoved about by the mobs standing inside it ({@code AlienHitBody}: area
+	 * searches find him there, so every zombie under him pushed him). He still pushes them.
+	 */
+	@Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+	private void projecthero$alienHitBodyUnpushable(CallbackInfoReturnable<Boolean> cir) {
+		if ((Object) this instanceof Player p && p.getBoundingBox() instanceof com.projecthero.mod.omnitrix.alien.AlienHitBody.Box
+				&& com.projecthero.mod.omnitrix.alien.AlienHitBody.parts(p) != null) {
+			cir.setReturnValue(false);
+		}
+	}
+
 	/** v0.17.2 (Way Big): a kit's step height past the attribute's cap of 10 ({@link AlienKit#stepHeight}). */
 	@Inject(method = "maxUpStep", at = @At("HEAD"), cancellable = true)
 	private void projecthero$alienStep(CallbackInfoReturnable<Float> cir) {

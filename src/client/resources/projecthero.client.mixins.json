@@ -172,6 +172,7 @@
 		"TuskCrawlAnimMixin",
 		"TuskCapeMixin",
 		"TuskHitboxMixin",
+		"OmnitrixHitBodyRenderMixin",
 		"TuskArmStarsMixin",
 		"TuskSinkMixin",
 		"TuskRootedMixin",
