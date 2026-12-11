@@ -219,6 +219,10 @@ public final class Saiyan {
 
 	/** Ki a second the form takes. */
 	public static float kiDrain(Player player) {
+		// v0.18.5: nothing drains while a cutscene plays (the God ritual, the Blue awakening)
+		if (player instanceof ServerPlayer sp && com.projecthero.mod.cinematic.Cinematics.playing(sp)) {
+			return 0f;
+		}
 		return player.getAbilities().instabuild ? 0f : form(player).drain;
 	}
 
@@ -666,7 +670,7 @@ public final class Saiyan {
 				&& !TitanCombat.isBoss(mob);
 	}
 
-	/** What a fight can bring out: the Super Saiyan awakening and Zenkai; and the God Ritual. */
+	/** What a fight can bring out: the Super Saiyan awakening and Zenkai. */
 	private static void tickFight(ServerPlayer player, long now) {
 		UUID id = player.getUUID();
 		float share = player.getHealth() / player.getMaxHealth();
@@ -679,10 +683,7 @@ public final class Saiyan {
 			NEAR_DEATH.remove(id);
 			zenkai(player, now);
 		}
-		SaiyanState s = state(player);
-		if (s.charging && !s.has(SaiyanForms.SSG) && now % 5 == 0 && now - s.chargeSince >= SaiyanConfig.RITUAL_TICKS && ritual(player)) {
-			SaiyanForms.unlock(player, SaiyanForms.SSG, SaiyanForm.SSG);
-		}
+		// v0.18.5: the old charging-circle God Ritual is gone: God comes from the Ritual Beacon (saiyan.scene.GodRitual)
 	}
 
 	private static void zenkai(ServerPlayer player, long now) {
@@ -699,23 +700,5 @@ public final class Saiyan {
 		player.serverLevel().sendParticles(dust(0xFFFFB020, 1.6f), player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.8, 0.4, 0.0);
 		player.displayClientMessage(Component.translatable("message.projecthero.saiyan.zenkai", Math.round(kiMax(player)))
 				.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
-	}
-
-	/** Two other Saiyans charging within 6 blocks, on different sides (90 degrees or more apart). */
-	private static boolean ritual(ServerPlayer player) {
-		List<Vec3> dirs = new ArrayList<>();
-		for (Player o : player.level().players()) {
-			if (o != player && charging(o) && o.distanceTo(player) <= SaiyanConfig.RITUAL_RANGE) {
-				dirs.add(o.position().subtract(player.position()).multiply(1, 0, 1).normalize());
-			}
-		}
-		for (int i = 0; i < dirs.size(); i++) {
-			for (int j = i + 1; j < dirs.size(); j++) {
-				if (dirs.get(i).dot(dirs.get(j)) <= 0.02) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 }

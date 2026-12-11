@@ -55,6 +55,14 @@ public class FogRendererMixin {
 			fogBlue = Mth.lerp(v, fogBlue, 0.035f);
 			RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0f);
 		}
+		// v0.18.5: a cutscene's sky (the God ritual's gold and red, the Blue awakening's storm and calm)
+		float[] scene = com.projecthero.mod.client.cinematic.CinematicClient.sky();
+		if (scene != null) {
+			fogRed = Mth.lerp(scene[3], fogRed, scene[0]);
+			fogGreen = Mth.lerp(scene[3], fogGreen, scene[1]);
+			fogBlue = Mth.lerp(scene[3], fogBlue, scene[2]);
+			RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0f);
+		}
 		float s = RaidSkyTint.strength();
 		if (s <= 0.0f) {
 			return;

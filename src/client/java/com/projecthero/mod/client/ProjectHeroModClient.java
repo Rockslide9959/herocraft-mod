@@ -171,6 +171,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.undead.UndeadClient.initialize(); // v0.17.3
 		com.projecthero.mod.client.undead.UndeadKitFx.initialize(); // v0.17.3 Undead kit: the meteor / vortex / rib effects packet
 		com.projecthero.mod.client.saiyan.SaiyanClient.initialize(); // HUD, the H forms, flight
+		com.projecthero.mod.client.cinematic.CinematicClient.initialize(); // v0.18.5: the shared cinematic camera system
+		com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.initialize(); // v0.18.5: the God ritual and Blue awakening cutscenes
 		com.projecthero.mod.client.spin.SpinClient.initialize(); // v0.17.3: the Spin -- HUD, Golden Rectangle, balls, effects
 		com.projecthero.mod.client.starfire.StarfireClient.initialize(); // v0.17.3: Starfire -- HUD gauge, glow overlays, eye beams, bolts, fx
 		com.projecthero.mod.client.titans.TitansTogetherHud.initialize(); // v0.17.3: the Titans Together badge

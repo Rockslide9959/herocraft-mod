@@ -3,7 +3,6 @@ package com.projecthero.mod.saiyan.item;
 import java.util.List;
 
 import com.projecthero.mod.saiyan.Saiyan;
-import com.projecthero.mod.saiyan.SaiyanForm;
 import com.projecthero.mod.saiyan.SaiyanForms;
 
 import net.minecraft.ChatFormatting;
@@ -17,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-/** v0.18.2: right-click to unlock Super Saiyan God without the ritual. Kept if it would do nothing. */
+/** v0.18.2: right-click to unlock Super Saiyan God without the helpers (v0.18.5: through the ritual's cutscene). Kept if it would do nothing. */
 public class DivineKiCoreItem extends Item {
 	public DivineKiCoreItem(Properties properties) {
 		super(properties);
@@ -35,7 +34,11 @@ public class DivineKiCoreItem extends Item {
 					.withStyle(ChatFormatting.GRAY), true);
 			return InteractionResultHolder.fail(stack);
 		}
-		SaiyanForms.unlock(p, SaiyanForms.SSG, SaiyanForm.SSG);
+		// v0.18.5: the Core plays the God ritual's cutscene (no helpers needed); it comes back if the scene is cut short
+		ItemStack one = stack.copyWithCount(1);
+		if (!com.projecthero.mod.saiyan.scene.GodRitual.playFromCore(p, one)) {
+			return InteractionResultHolder.fail(stack);
+		}
 		stack.consume(1, p);
 		return InteractionResultHolder.consume(stack);
 	}

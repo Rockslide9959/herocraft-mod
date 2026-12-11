@@ -28,5 +28,6 @@ public class SaiyanLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<A
 		SaiyanAuraRenderer.render(pose, buffers, player, partialTick, ageInTicks);
 		SaiyanHairRenderer.render(pose, buffers, light, player, getParentModel(), partialTick, ageInTicks); // v0.18.2: each form's hair
 		SaiyanTailRenderer.render(pose, buffers, light, player, getParentModel(), partialTick, ageInTicks);
+		com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.shell(pose, buffers, player, getParentModel(), partialTick); // v0.18.5: the Blue awakening's crystal shell
 	}
 }

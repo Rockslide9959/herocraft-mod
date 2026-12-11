@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "projecthero:ritual_beacon",
     "projecthero:adamantium_chamber",
     "projecthero:power_battery",
     "projecthero:suit_crate",

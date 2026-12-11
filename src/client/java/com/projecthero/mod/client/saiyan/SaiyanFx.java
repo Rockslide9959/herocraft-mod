@@ -29,6 +29,10 @@ public final class SaiyanFx {
 	}
 
 	public static boolean charging(Player p) {
+		Boolean scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.charging(p); // v0.18.5: a cutscene powering up
+		if (scene != null) {
+			return scene;
+		}
 		Override o = DEBUG.get(p.getUUID());
 		return o != null ? o.charging : Saiyan.charging(p);
 	}
@@ -51,6 +55,10 @@ public final class SaiyanFx {
 
 	/** The visual style of the form he is in (Kaioken apart): the aura and the tail follow it. */
 	public static SaiyanLook look(Player p) {
+		SaiyanLook scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.look(p); // v0.18.5: a cutscene's colour changes
+		if (scene != null) {
+			return scene;
+		}
 		Override o = DEBUG.get(p.getUUID());
 		return o != null ? o.look : Saiyan.form(p).look();
 	}

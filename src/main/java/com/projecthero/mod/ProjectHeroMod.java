@@ -171,6 +171,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.bluebeetle.BlueBeetleMod.initialize();
 		com.projecthero.mod.blackpanther.BlackPantherMod.initialize(); // v0.17.3
 		com.projecthero.mod.undead.UndeadMod.initialize(); // v0.17.3
+		com.projecthero.mod.cinematic.Cinematics.initialize(); // v0.18.5: the shared cinematic camera system
 		com.projecthero.mod.saiyan.SaiyanMod.initialize(); // v0.17.3
 		com.projecthero.mod.spin.SpinSounds.initialize(); // v0.17.3 the Spin
 		com.projecthero.mod.spin.SpinItems.initialize();

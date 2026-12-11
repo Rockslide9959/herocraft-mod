@@ -40,6 +40,10 @@ public final class SaiyanMod {
 		SaiyanDamage.initialize();
 		com.projecthero.mod.saiyan.ape.SaiyanApe.onTailCut = SaiyanDamage::loseTail;
 		com.projecthero.mod.saiyan.beacon.KiTransmission.initialize();
+		// v0.18.5: the God ritual and the Blue awakening cutscenes
+		com.projecthero.mod.saiyan.scene.SaiyanScenes.init();
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.saiyan.scene.RitualRingPayload.TYPE, com.projecthero.mod.saiyan.scene.RitualRingPayload.CODEC);
+		com.projecthero.mod.saiyan.scene.BlueAwakening.initialize();
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
@@ -119,7 +123,7 @@ public final class SaiyanMod {
 	}
 
 	/**
-	 * {@code /projecthero power tune saiyan (unlock_all | reset | form <key> | ki <n> | zenkai <0-100> | tail on|off | rest)} (op
+	 * {@code /projecthero power tune saiyan (unlock_all | reset | form <key> | ki <n> | zenkai <0-100> | tail on|off | cutscene god|blue|stop | rest)} (op
 	 * only). {@code form} enters any form at once, free; {@code rest} ends Exhausted and every cooldown.
 	 */
 	public static LiteralArgumentBuilder<CommandSourceStack> command() {
@@ -156,6 +160,26 @@ public final class SaiyanMod {
 						.then(Commands.literal("off").executes(run((c, p) -> {
 							SaiyanMoon.setTail(p, false);
 							return "Tail off (it grows back in a day)";
+						}))))
+				// v0.18.5: watch the two cutscenes (op test tools, not in the Guidebook). god: the ritual with no helpers needed; blue: the
+				// awakening without a boss. Each unlocks its form at the end, as the real thing does.
+				.then(Commands.literal("cutscene")
+						.then(Commands.literal("god").executes(run((c, p) -> {
+							if (!SaiyanForms.has(p, SaiyanForms.SSJ)) {
+								SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
+							}
+							return com.projecthero.mod.saiyan.scene.GodRitual.play(p, p.position().add(p.getLookAngle().multiply(4, 0, 4)), java.util.List.of(), null)
+									? "Playing the Super Saiyan God ritual" : "Already in a cutscene";
+						})))
+						.then(Commands.literal("blue").executes(run((c, p) -> {
+							SaiyanForms.unlock(p, SaiyanForms.SSG, null);
+							return com.projecthero.mod.saiyan.scene.BlueAwakening.play(p, p.position().add(p.getLookAngle().multiply(8, 0, 8)))
+									? "Playing the Super Saiyan Blue awakening" : "Already in a cutscene";
+						})))
+						.then(Commands.literal("stop").executes(run((c, p) -> {
+							boolean was = com.projecthero.mod.cinematic.Cinematics.playing(p);
+							com.projecthero.mod.cinematic.Cinematics.stop(p);
+							return was ? "Cutscene stopped" : "No cutscene playing";
 						}))))
 				.then(Commands.literal("rest").executes(run((c, p) -> {
 					SaiyanForms.clearExhaustion(p);

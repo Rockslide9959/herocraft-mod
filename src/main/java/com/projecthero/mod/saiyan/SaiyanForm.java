@@ -23,8 +23,12 @@ public enum SaiyanForm {
 	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 18f, 1.5f, 0f, 0xFFFFDC50, 0xFFFFE566),
 	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 30f, 2.25f, 0f, 0xFFFFD23C, 0xFFFFD84A),
 	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 30f, 2.5f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
-	/** Super Saiyan God. */
+	/**
+	 * Super Saiyan God. v0.18.5: unlocked by the ritual cutscene (Ritual Beacon / Divine Ki Core). PLACEHOLDER numbers until the revamp's
+	 * talk settles them: one step above Super Saiyan 3 (power 70%, tough 70%, 24 Ki, 2.5 Ki/s).
+	 */
 	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 24f, 2.5f, 0f, 0xFFD8304A, 0xFFFF5A46),
+	/** Super Saiyan Blue. v0.18.5: unlocked by the awakening cutscene (a world-ending boss beaten in God). PLACEHOLDER numbers: above God (80% / 80%, 9 Ki, 3 Ki/s). */
 	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 9f, 3f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
 	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 9f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 9f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),

@@ -5,6 +5,7 @@ import java.util.List;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.saiyan.beacon.KiBeaconBlock;
 import com.projecthero.mod.saiyan.beacon.KiBeacons;
+import com.projecthero.mod.saiyan.beacon.RitualBeaconBlock;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
@@ -28,6 +29,8 @@ public final class SaiyanItems {
 	public static Item DIVINE_KI_CORE;
 	public static Block KI_BEACON;
 	public static Item KI_BEACON_ITEM;
+	public static Block RITUAL_BEACON;
+	public static Item RITUAL_BEACON_ITEM;
 
 	private SaiyanItems() {
 	}
@@ -48,6 +51,19 @@ public final class SaiyanItems {
 		};
 		KI_BEACON_ITEM = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("ki_beacon"), beacon);
 		beacon.registerBlocks(Item.BY_BLOCK, beacon);
+		// v0.18.5: the Ritual Beacon (the Super Saiyan God ritual). Never used up; breaks like obsidian, so a ritual site stays put.
+		RITUAL_BEACON = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("ritual_beacon"),
+				new RitualBeaconBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).requiresCorrectToolForDrops().strength(25f, 1200f)
+						.sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 10).noOcclusion().pushReaction(PushReaction.BLOCK)));
+		BlockItem ritual = new BlockItem(RITUAL_BEACON, new Item.Properties().rarity(Rarity.EPIC)) {
+			@Override
+			public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+				tooltip.add(Component.translatable("block.projecthero.ritual_beacon.desc").withStyle(ChatFormatting.GOLD));
+				tooltip.add(Component.translatable("block.projecthero.ritual_beacon.desc2").withStyle(ChatFormatting.GRAY));
+			}
+		};
+		RITUAL_BEACON_ITEM = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("ritual_beacon"), ritual);
+		ritual.registerBlocks(Item.BY_BLOCK, ritual);
 		SaiyanOutfitItem.register(); // v0.18.2: Goku and Vegeta outfits
 	}
 
@@ -55,6 +71,7 @@ public final class SaiyanItems {
 		output.accept(SAIYAN_BLOOD);
 		output.accept(DIVINE_KI_CORE);
 		output.accept(KI_BEACON_ITEM);
+		output.accept(RITUAL_BEACON_ITEM);
 		SaiyanOutfitItem.addToCreativeTab(output);
 		output.accept(com.projecthero.mod.saiyan.potara.PotaraEarringItem.EARRING);
 	}

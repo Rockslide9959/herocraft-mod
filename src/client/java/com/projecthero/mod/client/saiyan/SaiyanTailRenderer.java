@@ -85,7 +85,8 @@ public final class SaiyanTailRenderer {
 	/** The colour the tail is heading for. */
 	public static int targetColour(Player p) {
 		// v0.18.2 (user): "kaioken shouldnt make the players tail red" -- only the aura and the body glow go red; the tail keeps the form's colour
-		return SaiyanFx.look(p).tailColor;
+		Integer scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.tailColour(p); // v0.18.5: the crystal shell, the flashes of blue
+		return scene != null ? scene : SaiyanFx.look(p).tailColor;
 	}
 
 	public static boolean shows(Player p) {

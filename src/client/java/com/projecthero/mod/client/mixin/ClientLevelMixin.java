@@ -24,6 +24,11 @@ public class ClientLevelMixin {
 		if (v > 0.0f) {
 			cir.setReturnValue(cir.getReturnValue().lerp(new Vec3(0.02, 0.01, 0.04), Math.min(0.95f, v)));
 		}
+		// v0.18.5: a cutscene's sky
+		float[] scene = com.projecthero.mod.client.cinematic.CinematicClient.sky();
+		if (scene != null) {
+			cir.setReturnValue(cir.getReturnValue().lerp(new Vec3(scene[0], scene[1], scene[2]), scene[3]));
+		}
 		float s = RaidSkyTint.strength();
 		if (s <= 0.0f) {
 			return;
@@ -32,5 +37,15 @@ public class ClientLevelMixin {
 		Vec3 tint = new Vec3(Math.min(1.0, RaidSkyTint.red() * 1.2), Math.min(1.0, RaidSkyTint.green() * 1.2),
 				Math.min(1.0, RaidSkyTint.blue() * 1.2));
 		cir.setReturnValue(cir.getReturnValue().lerp(tint, Math.min(1.0f, s)));
+	}
+
+	/** v0.18.5: a cutscene's clouds take the sky's light (gold, red, storm grey). */
+	@Inject(method = "getCloudColor", at = @At("RETURN"), cancellable = true)
+	private void projecthero$sceneClouds(float partialTick, CallbackInfoReturnable<Vec3> cir) {
+		float[] scene = com.projecthero.mod.client.cinematic.CinematicClient.sky();
+		if (scene != null) {
+			Vec3 lit = new Vec3(Math.min(1.0, scene[0] * 1.3 + 0.1), Math.min(1.0, scene[1] * 1.3 + 0.1), Math.min(1.0, scene[2] * 1.3 + 0.1));
+			cir.setReturnValue(cir.getReturnValue().lerp(lit, scene[3] * 0.85));
+		}
 	}
 }

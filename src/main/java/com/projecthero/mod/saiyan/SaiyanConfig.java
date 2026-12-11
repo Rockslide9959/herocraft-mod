@@ -1,7 +1,8 @@
 package com.projecthero.mod.saiyan;
 
 /**
- * v0.18.2 Saiyan forms: every number of the Saiyan core. Times in ticks. Each form's Power %, entry Ki and drain are in
+ * v0.18.2 Saiyan forms: every number of the Saiyan core. (v0.18.5: Super Saiyan God and Blue's numbers in {@link SaiyanForm} are PLACEHOLDERS.)
+ * Times in ticks. Each form's Power %, entry Ki and drain are in
  * {@link SaiyanForm}; the moves' numbers live in {@code saiyan.kit.SaiyanKitConfig}. The whole spec: {@code docs/SAIYAN_DESIGN.md}.
  */
 public final class SaiyanConfig {
@@ -86,12 +87,12 @@ public final class SaiyanConfig {
 	public static final float AWAKEN_KI = 100f;
 	public static final long FULL_POWER_TICKS = 30L * MIN;
 	public static final long SSJ3_TICKS = 15L * MIN;
+	/** v0.18.5: no longer unlocks Blue (the awakening cutscene does, saiyan.scene); God's clock still counts toward it. */
 	public static final long SSB_TICKS = 5L * MIN;
 	public static final double WITHER_RANGE = 64.0;
 	public static final int MASTERED_DODGES = 100;
 	public static final float UI_HEALTH = 0.30f;
-	public static final int RITUAL_TICKS = 5 * S;
-	public static final double RITUAL_RANGE = 6.0;
+	// v0.18.5: the God ritual (5 helpers within 20 blocks of a Ritual Beacon) lives in saiyan.scene.GodRitual; its gates in SaiyanUnlocks.
 
 	// ---------------------------------------------------------------- Zenkai
 	public static final float ZENKAI_HEALTH = 0.10f;

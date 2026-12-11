@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "projecthero:ritual_beacon",
     "projecthero:ki_beacon"
   ]
 }

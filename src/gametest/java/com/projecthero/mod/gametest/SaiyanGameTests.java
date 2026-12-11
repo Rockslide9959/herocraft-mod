@@ -363,7 +363,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(6, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSB), "5 min of God: Blue");
+			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSB), "v0.18.5: 5 min of God no longer unlocks Blue (the awakening does)");
 			helper.succeed();
 		});
 	}
@@ -378,33 +378,12 @@ public class SaiyanGameTests implements FabricGameTest {
 		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SaiyanItems.DIVINE_KI_CORE, 2));
 		p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
 		p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
-		helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.SSG), "Super Saiyan God");
+		// v0.18.5: the Core plays the God ritual's cutscene; God is unlocked at its end
+		helper.assertTrue(com.projecthero.mod.cinematic.Cinematics.playing(p), "the ritual's cutscene plays");
 		helper.assertTrue(p.getMainHandItem().getCount() == 1, "one Core used, the second kept");
+		com.projecthero.mod.cinematic.Cinematics.stop(p);
+		helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.SSG) && p.getInventory().countItem(SaiyanItems.DIVINE_KI_CORE) == 2, "cut short: not God, the Core back");
 		helper.succeed();
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theGodRitualNeedsTwoSaiyansAround(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper);
-		ServerPlayer a = saiyan(helper);
-		ServerPlayer b = saiyan(helper);
-		Vec3 at = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
-		p.moveTo(at);
-		a.moveTo(at.add(2, 0, 0));
-		b.moveTo(at.add(2, 0, 0.5));
-		for (ServerPlayer s : new ServerPlayer[] { p, a, b }) {
-			Saiyan.setCharging(s, true);
-		}
-		edit(p, s -> s.chargeSince = helper.getLevel().getGameTime() - SaiyanConfig.RITUAL_TICKS);
-		helper.onEachTick(() -> Saiyan.tick(p));
-		helper.runAfterDelay(8, () -> {
-			helper.assertTrue(!SaiyanForms.has(p, SaiyanForms.SSG), "both on one side: no circle");
-			b.moveTo(at.add(-2, 0, 0));
-		});
-		helper.runAfterDelay(16, () -> {
-			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSG), "one on each side: Super Saiyan God");
-			helper.succeed();
-		});
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)

@@ -3,6 +3,10 @@
 	"package": "com.projecthero.mod.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"CinematicCameraMixin",
+		"CinematicGuiMixin",
+		"CinematicInputMixin",
+		"CinematicMouseMixin",
 		"AttacheMiddleClickMixin",
 		"MarsDeepLightMixin",
 		"SoundLayersMixin",
