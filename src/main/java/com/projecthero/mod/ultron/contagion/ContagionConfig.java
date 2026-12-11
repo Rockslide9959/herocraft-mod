@@ -18,6 +18,8 @@ public final class ContagionConfig {
 			.introduce(1, "v0.16.1 Ultron Contagion")
 			.reset(2, "v0.16.7 perf: revert 300 -> 48 blocks a tick (300 forced chunk rebuilds a tick stuttered)", "nexus.revertPerTick")
 			.introduce(3, "v0.18.4 Nexus Grunts + Enforcer (the minions section fills in from the defaults)")
+			.reset(4, "v0.18.5 a Nexus sends its Grunts in batches of 6 before it is Overridden", "minions.gruntBatchSize",
+					"minions.gruntBatchRefillAt", "minions.gruntMaxAlive", "minions.gruntIntervalTicks")
 			.build();
 
 	private static ContagionConfig instance = new ContagionConfig();
@@ -247,9 +249,17 @@ public final class ContagionConfig {
 		public double playerRange = 48.0;
 		public double spawnMin = 4.0;
 		public double spawnMax = 12.0;
-		/** Grunts: weak melee robots. */
+		/**
+		 * Grunts: weak melee robots. Before the Nexus is Overridden (red shield) they come {@link #gruntBatchSize} at once,
+		 * {@link #gruntIntervalTicks} after the last batch is down to {@link #gruntBatchRefillAt} or fewer, never past
+		 * {@link #gruntMaxAlive} alive. Once Overridden (blue shield) it is one every {@link #gruntIntervalTicks} up to the cap.
+		 */
 		public int gruntMaxAlive = 6;
 		public int gruntIntervalTicks = 600;
+		/** v0.18.5: Grunts per batch before the Override. */
+		public int gruntBatchSize = 6;
+		/** v0.18.5: a new batch only once this many (or fewer) of this Nexus's Grunts are left alive. */
+		public int gruntBatchRefillAt = 0;
 		public double gruntHealth = 20.0;
 		public double gruntArmor = 2.0;
 		public double gruntDamage = 2.5;
