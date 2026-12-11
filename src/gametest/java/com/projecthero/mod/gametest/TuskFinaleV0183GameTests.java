@@ -14,6 +14,7 @@ import com.projecthero.mod.stand.entity.TuskNailEntity;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -174,6 +176,41 @@ public class TuskFinaleV0183GameTests implements FabricGameTest {
 		helper.assertTrue(Stands.stamina(p) < 1f, "the whole bar is spent, " + Stands.stamina(p) + " left");
 		helper.assertTrue(Stands.cooldownRemaining(p, StandMove.TUSK_INFINITE_ROTATION) > 3 * 60 * 20 - 5, "and the 3 min cooldown");
 		helper.assertTrue(!TuskFinale.casting(p), "no scene without a hit");
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.4: the crater never takes the floor out from under a block with a block entity (a "Yet Another Gravestone" grave fell into the
+	 * crater and got lost when its floor went). A chest two blocks from the victim keeps its block and the dirt under it; the rest still digs.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void craterLeavesBlockEntitiesTheirFloor(GameTestHelper helper) {
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(x, 0, z, Blocks.DIRT);
+				helper.setBlock(x, 1, z, Blocks.DIRT);
+			}
+		}
+		helper.setBlock(3, 2, 5, Blocks.CHEST);
+		ServerPlayer p = johnny(helper, 1.5, 1.5);
+		Zombie zb = dummy(helper, 1.5, 4.5, 400);
+		TuskFinale.start(p, zb);
+		helper.assertTrue(TuskFinale.casting(p), "the scene started");
+		boolean grief = TuskFinale.look(p).depth() > 0f;
+		runTo(p, TuskFinaleLook.END);
+		helper.assertBlockPresent(Blocks.CHEST, 3, 2, 5);
+		helper.assertBlockPresent(Blocks.DIRT, 3, 1, 5);
+		if (grief) {
+			int dug = 0;
+			for (int x = 0; x < 8; x++) {
+				for (int z = 0; z < 8; z++) {
+					if (helper.getBlockState(new BlockPos(x, 1, z)).isAir()) {
+						dug++;
+					}
+				}
+			}
+			helper.assertTrue(dug > 0, "the crater still dug the rest");
+		}
 		helper.succeed();
 	}
 }

@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -486,6 +487,9 @@ public final class TuskFinale {
 		if (st.isAir() || st.hasBlockEntity() || !st.getFluidState().isEmpty() || st.is(BlockTags.WITHER_IMMUNE) || st.is(BlockTags.DRAGON_IMMUNE)) {
 			return false;
 		}
+		if (touchesBlockEntity(level, pos)) {
+			return false; // v0.18.4: graves, chests, signs and the like keep the blocks holding them up
+		}
 		float hard = st.getDestroySpeed(level, pos);
 		if (hard < 0f || hard > 30f) {
 			return false; // bedrock, barriers, arena walls; obsidian holds too
@@ -499,6 +503,21 @@ public final class TuskFinale {
 		} finally {
 			digging = false;
 		}
+	}
+
+	/**
+	 * v0.18.4: whether a block with a block entity sits on, under or beside {@code pos}. The crater leaves such blocks alone so it never pulls
+	 * the support out from under one: a "Yet Another Gravestone" grave whose floor goes turns into a falling grave
+	 * (GraveStoneBlock#tick -> startFalling) and drops into the crater mid-scene, and anything hung on a wall or ceiling pops off.
+	 */
+	private static boolean touchesBlockEntity(ServerLevel level, BlockPos pos) {
+		for (Direction d : Direction.values()) {
+			BlockPos q = pos.relative(d);
+			if (level.isLoaded(q) && level.getBlockState(q).hasBlockEntity()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The top of the ground under {@code from}, within {@code down}; null if there is none (or it starts inside a block). */
