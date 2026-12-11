@@ -37,6 +37,16 @@ public final class ArthurMod {
 				item.discard();
 			}
 		});
+		// v0.18.5: H -- into the Arthur Pendragon form and back
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(
+				com.projecthero.mod.arthur.network.ArthurActionPayload.TYPE, com.projecthero.mod.arthur.network.ArthurActionPayload.CODEC);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.arthur.network.ArthurActionPayload.TYPE,
+				(payload, context) -> context.server().execute(() -> {
+					ServerPlayer p = context.player();
+					if (Arthur.hasPower(p) && !com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) {
+						Arthur.toggleForm(p);
+					}
+				}));
 		ServerPlayerEvents.JOIN.register(Arthur::onPlayerJoin);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Arthur.onPlayerRespawn(newPlayer));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

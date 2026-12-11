@@ -313,4 +313,29 @@ public class ArthurGameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+
+	/** v0.18.5: drawing the sword transforms him; H is refused mid-change; out of the form the moves do nothing; back in, they work. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void formToggleGatesTheMoves(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertTrue(Arthur.inForm(p), "the grant transforms him");
+		helper.assertTrue(Arthur.formChange(p, 0f) < 1f, "the transform is playing");
+		helper.assertFalse(Arthur.toggleForm(p), "H is refused while the change plays");
+		long settled = p.level().getGameTime() - ArthurConfig.FORM_TICKS - 1;
+		edit(p, s -> s.formChangeAt = settled);
+		helper.assertTrue(Arthur.formChange(p, 0f) >= 1f, "the change has finished");
+		helper.assertTrue(Arthur.toggleForm(p), "H changes him back");
+		helper.assertFalse(Arthur.inForm(p), "out of the form");
+		Arthur.setMana(p, ArthurConfig.MANA_MAX);
+		ArthurAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_4, true);
+		helper.assertTrue(close(Arthur.mana(p), ArthurConfig.MANA_MAX) && !Arthur.lanceCharging(p), "no moves out of the form");
+		edit(p, s -> {
+			s.form = true;
+			s.formChangeAt = settled;
+		});
+		ArthurAbilityManager.handle(p, com.projecthero.mod.hero.AbilitySlot.SLOT_4, true);
+		helper.assertTrue(Arthur.lanceCharging(p), "in the form Rhongomyniad charges");
+		p.discard();
+		helper.succeed();
+	}
 }

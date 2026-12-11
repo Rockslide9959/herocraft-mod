@@ -34,6 +34,8 @@ public final class ArthurConfig {
 	/** While any seal is open. */
 	public static final float MANA_REGEN_SEALED_OPEN = 6f;
 	public static final int SYNC_INTERVAL = 5;
+	/** v0.18.5: the H transform -- the knight's armour forms from the feet up in a swirl of wind (and dissolves head-down), ticks. */
+	public static final int FORM_TICKS = 30;
 
 	// ---------------------------------------------------------------- the 13 Seals
 	public static final int SEALS = 13;

@@ -318,4 +318,35 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 		helper.assertTrue(used.size() == all, "every dodge gets used: " + used.size());
 		helper.succeed();
 	}
+
+	/** v0.18.5 (user): no fall damage for any Saiyan, any form (Base included), at the source; other damage still hurts; a human still falls. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void saiyansTakeNoFallDamageInAnyForm(GameTestHelper helper) {
+		ServerPlayer human = SaiyanTestKit.player(helper);
+		float h0 = human.getHealth();
+		human.causeFallDamage(30f, 1f, human.damageSources().fall());
+		helper.assertTrue(human.getHealth() < h0, "a human is hurt by a 30-block fall");
+		ServerPlayer p = saiyan(helper);
+		float before = p.getHealth();
+		p.fallDistance = 30f;
+		helper.assertTrue(!p.causeFallDamage(30f, 1f, p.damageSources().fall()), "Base: the fall never happens");
+		helper.assertTrue(p.fallDistance == 0f, "and the fall distance is cleared");
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().fall(), 8f);
+		near(helper, p.getHealth(), before, EPS, "Base: fall-type damage from anywhere else is cancelled too");
+		for (SaiyanForm form : new SaiyanForm[] { SaiyanForm.KAIOKEN_3, SaiyanForm.SSJ, SaiyanForm.SSJ4, SaiyanForm.SSB, SaiyanForm.UI_SIGN }) {
+			SaiyanForms.unlockAll(p, true);
+			SaiyanForms.set(p, form);
+			p.invulnerableTime = 0;
+			helper.assertTrue(!p.causeFallDamage(80f, 1f, p.damageSources().fall()), form + ": no fall");
+			near(helper, p.getHealth(), before, EPS, form + ": no harm from an 80-block fall");
+		}
+		SaiyanForms.set(p, SaiyanForm.BASE);
+		helper.runAfterDelay(30, () -> { // past the moment of invulnerability after changing form
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 4f);
+			helper.assertTrue(p.getHealth() < before, "other damage still hurts a Saiyan");
+			helper.succeed();
+		});
+	}
 }

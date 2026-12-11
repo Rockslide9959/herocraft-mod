@@ -28,6 +28,8 @@ public record FlightFeel(float bankPerDegree, float maxBank, float strafeBank, f
 	public static final FlightFeel GENERIC = new FlightFeel(2.0f, 40f, 22f, 0.85f, 0.045f, 0.075f, 1.0f);
 	/** Graceful and smooth: deep banks, follows the path closely, a slow float. */
 	public static final FlightFeel KRYPTONIAN = new FlightFeel(2.2f, 45f, 24f, 0.95f, 0.04f, 0.06f, 0.8f);
+	/** v0.18.5 the Saiyan: the Kryptonian's grace with shallower banks (a strafe tipped him 45 degrees, the aura streaming sideways). */
+	public static final FlightFeel SAIYAN = new FlightFeel(1.8f, 26f, 11f, 0.95f, 0.04f, 0.06f, 0.8f);
 	public static final FlightFeel NOVA = new FlightFeel(2.2f, 45f, 24f, 0.9f, 0.045f, 0.08f, 1.0f);
 	public static final FlightFeel GREEN_LANTERN = new FlightFeel(1.8f, 38f, 20f, 0.85f, 0.05f, 0.07f, 0.9f);
 	/** Carried by the hammer: steadier, a heavier body. */
@@ -58,7 +60,7 @@ public record FlightFeel(float bankPerDegree, float maxBank, float strafeBank, f
 			return NOVA;
 		}
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
-			return KRYPTONIAN; // v0.17.3: the Saiyan banks and leans like the Kryptonian
+			return SAIYAN; // v0.17.3: the Saiyan banks and leans like the Kryptonian (v0.18.5: shallower banks)
 		}
 		if (com.projecthero.mod.starfire.Starfire.isFlying(player)) {
 			return KRYPTONIAN; // v0.17.3: Starfire too

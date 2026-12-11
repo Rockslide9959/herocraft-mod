@@ -1,9 +1,9 @@
 // v0.18.2: Arthur films (MP4 + frame sheet each) and stills -> docs/screenshots/v0.18.2/arthur/
-//   node scratchpad/arthur/arthur_film.js [run/arthur_out]
+//   node scratchpad/arthur/arthur_film.js [run/arthur_out] [out dir, default docs/screenshots/v0.18.2/arthur]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const src = path.join(process.argv[2] || 'run/arthur_out', 'screenshots');
-const out = 'docs/screenshots/v0.18.2/arthur';
+const out = process.argv[3] || 'docs/screenshots/v0.18.2/arthur';
 fs.mkdirSync(out, { recursive: true });
 for (const d of fs.readdirSync(src)) {
 	const full = path.join(src, d);

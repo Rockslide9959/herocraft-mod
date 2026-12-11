@@ -130,9 +130,22 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
 
 ## Look
 
-- **Suit**: the Prototype Saber's knight armour drawn as a second skin over the wearer (wide and slim): silver-steel plate with blue
-  enamel trim and gold edging over a deep blue tunic, gauntlets, armoured boots, blond hair and green-blue eyes on the head layer;
-  a long **deep blue cape** with a gold hem (the shared flowing cape). Painted by `scratchpad/arthur/make_arthur_suit.js`.
+- **v0.18.5: the form (H).** Plain H transforms him into Arthur Pendragon and back (Shift+H still opens the power wheel); drawing
+  the sword transforms him at once. Every move needs the form; the passives, mana, Seals and Excalibur stay with him either way, and
+  the HUD only shows in the form. The 1.5 s transform: the knight's armour forms texel by texel from the soles up behind a glowing
+  gold line, with a ring of wind and gold motes climbing him, three plate clanks and a bell (it dissolves from the head down when he
+  changes back). The lore fits: his armour is woven from mana, called up for battle and dismissed.
+- **Skin**: "[Kari] F/GO - Arthur Pendragon" from PlanetMinecraft (borrowed, ships publicly; the user picked it):
+  `textures/entity/arthur/form_slim.png` as downloaded (slim arms) and `form.png` remapped to wide arms. It replaces the player's
+  skin through `getTextureLocation` (`ArthurFirstPersonArmMixin`), on the regular player model; worn armour is hidden in the form.
+- **Waist cloth** (`ArthurWaistClothLayer`, `waist_cloth.png`): the long navy tassets with a white border from the user's
+  reference art, from under the belt almost to the ankles. There's a front panel with a gold-and-white emblem near the hem, and a
+  side panel from his left hip round the back. Each panel is a small cloth simulation: two damped pendulums driven by the wind of
+  his movement, turning, falling and a little ambient wind, kicked by the legs and clamped clear of them row by row. The side panel
+  is hidden with an elytra on; both are hidden while gliding. It replaces the v0.18.2 painted suit (`ArthurSuitLayer`) and the cape.
+  The assets come from `scratchpad/arthur/make_arthur_form.js`.
+- (v0.18.2, replaced) **Suit**: a painted second-skin knight armour and a long deep blue cape (`scratchpad/arthur/make_arthur_suit.js`
+  still paints Excalibur and the stone; its suit/cape outputs are unused).
 - **Excalibur**: a JSON handheld model (32x32 texture): gold cross-guard, blue grip, silver blade with a blue fuller; with Invisible
   Air, an animated translucent swirl of wind in the blade's shape.
 - **Beams**: Excalibur is a thick gold-white column with a soft gold glow; Rhongomyniad a narrower white-blue lance with a vertical
@@ -142,5 +155,5 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
 
 `src/main/java/com/projecthero/mod/arthur/` (Arthur, ArthurMod, ArthurConfig, ArthurAbilityManager, ArthurMoves, ArthurSeals,
 ArthurDamage, ArthurItems, ExcaliburItem, SwordInStoneBlock, data/ArthurState, data/ArthurAttachments) and
-`src/client/java/com/projecthero/mod/client/arthur/` (ArthurClient, ArthurHud, ArthurSuitLayer, ArthurCapeLayer, ArthurBeamRenderer)
+`src/client/java/com/projecthero/mod/client/arthur/` (ArthurClient, ArthurHud, ArthurFormRender, ArthurWaistClothLayer, ArthurBeamRenderer; v0.18.5)
 plus `ArthurFirstPersonArmMixin`. Gametests: `ArthurGameTests`.

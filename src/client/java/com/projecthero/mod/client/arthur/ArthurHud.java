@@ -68,7 +68,7 @@ public final class ArthurHud {
 			return;
 		}
 		ArthurState s = Arthur.peek(p);
-		if (s == null || !s.hasPower) {
+		if (s == null || !s.hasPower || !s.form) { // v0.18.5: only in the form
 			return;
 		}
 		var exp = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.EXPERIMENTAL_STATE, null);
