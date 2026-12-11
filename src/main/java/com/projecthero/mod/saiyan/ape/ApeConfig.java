@@ -35,6 +35,14 @@ public final class ApeConfig {
 	public static final float[] POUND = { 16f, 32f };
 	public static final double POUND_RADIUS = 9.0;
 
+	/** v0.18.5 Shift+Z Ape Stomp: both feet, then a shockwave ring rolls out to {@link #QUAKE_RADIUS} over {@link #QUAKE_WAVE_TICKS}. */
+	public static final float[] QUAKE = { 18f, 36f };
+	public static final double QUAKE_RADIUS = 12.0;
+	public static final int QUAKE_WAVE_TICKS = 12;
+	public static final double QUAKE_KNOCK = 1.6;
+	public static final double QUAKE_LIFT = 0.6;
+	public static final int QUAKE_SLOW_TICKS = 40;
+
 	public static final float[] LEAP = { 10f, 20f };
 	public static final double LEAP_RADIUS = 4.5;
 	public static final int LEAP_MAX = 100;

@@ -26,12 +26,13 @@ import net.minecraft.world.entity.player.Player;
  *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare (in a form: its signature move, SaiyanKitSignature)
  *   V  Charge Ki (hold)       Shift+V  Destructo Disc
  *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
- *   As a Great Ape: R stomp, C ground pound, Shift+G mouth blast (hold), X leap, V chest beat.
+ *   As a Great Ape: R stomp, C ground pound, Z mouth blast (hold), Shift+Z Ape Stomp, X leap, V chest beat.
  * </pre>
  */
 public final class SaiyanAbilityManager {
 	public static final String CHARGE = "charge";
-	public static final String APE_STOMP = "ape_stomp", APE_POUND = "ape_pound", APE_BLAST = "ape_blast", APE_LEAP = "ape_leap", APE_BEAT = "ape_beat";
+	public static final String APE_STOMP = "ape_stomp", APE_POUND = "ape_pound", APE_BLAST = "ape_blast", APE_LEAP = "ape_leap", APE_BEAT = "ape_beat",
+			APE_QUAKE = "ape_quake";
 
 	/** The move each held slot's press went to. */
 	private static final Map<UUID, String[]> HELD = new ConcurrentHashMap<>();
@@ -200,7 +201,7 @@ public final class SaiyanAbilityManager {
 	public static String apeMove(AbilitySlot slot, boolean shift) {
 		return switch (slot) {
 			case SLOT_1 -> shift ? null : APE_STOMP;
-			case SLOT_2 -> shift ? APE_BLAST : null;
+			case SLOT_4 -> shift ? APE_QUAKE : APE_BLAST; // v0.18.5: Z Mouth Blast, Shift+Z Ape Stomp (the blast was Shift+G)
 			case SLOT_3 -> shift ? null : APE_LEAP;
 			case SLOT_5 -> shift ? null : APE_BEAT;
 			case SLOT_6 -> shift ? null : APE_POUND;
@@ -219,6 +220,7 @@ public final class SaiyanAbilityManager {
 			case APE_POUND -> ape.groundPound(player);
 			case APE_BLAST -> ape.mouthBlastStart(player);
 			case APE_LEAP -> ape.leap(player);
+			case APE_QUAKE -> ape.apeStomp(player);
 			default -> ape.chestBeat(player);
 		};
 		if (started) {
@@ -240,6 +242,7 @@ public final class SaiyanAbilityManager {
 			case APE_POUND -> 160;
 			case APE_BLAST -> 240;
 			case APE_LEAP -> 100;
+			case APE_QUAKE -> 200;
 			case APE_BEAT -> 300;
 			case CHARGE -> 1;
 			default -> Math.max(1, SaiyanKit.maxCooldown(id));

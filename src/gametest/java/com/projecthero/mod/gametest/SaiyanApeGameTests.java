@@ -182,6 +182,35 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.5: Z is the Mouth Blast and Shift+Z the Ape Stomp (the blast left Shift+G). */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe")
+	public void zIsTheMouthBlastAndShiftZTheApeStomp(GameTestHelper helper) {
+		helper.assertTrue(com.projecthero.mod.saiyan.SaiyanAbilityManager.APE_BLAST.equals(com.projecthero.mod.saiyan.SaiyanAbilityManager.apeMove(com.projecthero.mod.hero.AbilitySlot.SLOT_4, false)), "Z");
+		helper.assertTrue(com.projecthero.mod.saiyan.SaiyanAbilityManager.APE_QUAKE.equals(com.projecthero.mod.saiyan.SaiyanAbilityManager.apeMove(com.projecthero.mod.hero.AbilitySlot.SLOT_4, true)), "Shift+Z");
+		helper.assertTrue(com.projecthero.mod.saiyan.SaiyanAbilityManager.apeMove(com.projecthero.mod.hero.AbilitySlot.SLOT_2, true) == null, "Shift+G is free");
+		helper.succeed();
+	}
+
+	/** v0.18.5: the Ape Stomp hits 27 at his feet, then its ring reaches a husk 5 blocks out for 20.25, once. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe_theApeStompsRingRollsOut", timeoutTicks = 220)
+	public void theApeStompsRingRollsOut(GameTestHelper helper) {
+		Zombie z = zombie(helper);
+		Husk far = helper.spawnWithNoFreeWill(EntityType.HUSK, new Vec3(4.0, 2.0, 7.5));
+		far.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+		far.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		far.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+		far.setHealth(400f);
+		grown(helper, false, p -> {
+			far.setHealth(400f);
+			helper.assertTrue(APE.apeStomp(p), "Shift+Z");
+			helper.assertFalse(APE.groundPound(p), "one move at a time");
+		}, 32, p -> {
+			near(helper, z, 18f + 18f * 0.5f);
+			float dealt = 400f - far.getHealth();
+			helper.assertTrue(Math.abs(dealt - 0.75f * 27f) < 0.6f, "the ring dealt " + dealt + ", not 20.25");
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
 	public void onlyAHeavySlashTakesTheTail(GameTestHelper helper) {
 		Zombie z = zombie(helper);

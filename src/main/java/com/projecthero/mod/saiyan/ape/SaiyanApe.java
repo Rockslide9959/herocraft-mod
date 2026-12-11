@@ -110,6 +110,10 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		long comboAt = -1000L;
 		boolean held;
 		boolean struck;
+		boolean quake;
+		long waveAt = -1L;
+		Vec3 waveFrom;
+		final Set<Integer> waveHit = new HashSet<>();
 		boolean airborne;
 		double fellFrom;
 		double walked;
@@ -447,6 +451,7 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		}
 		size(r, ApeConfig.SCALE_BONUS); // a blocked growth carries on when there is room
 		tickMove(r, s, now);
+		tickWave(r, s, now);
 		tickFeet(r);
 	}
 
@@ -535,6 +540,7 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 			return;
 		}
 		r.struck = false;
+		r.quake = false;
 		p.setAttached(STATE, s.withMove(move, p.level().getGameTime(), charge));
 		switch (move) {
 			case MOVE_STOMP_RIGHT, MOVE_STOMP_LEFT -> hold(p, 0.6, true);
@@ -556,6 +562,18 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		r.comboAt = now;
 		start(p, MOVE_STOMP_RIGHT + step, 0f);
 		sound(p, ApeSounds.GROWL, 0.8f, 1f + 0.05f * step);
+		return true;
+	}
+
+	/** v0.18.5 Shift+Z: both feet come down and a shockwave ring rolls out across the ground. */
+	@Override
+	public boolean apeStomp(ServerPlayer p) {
+		if (!ready(p, true) || !p.onGround()) {
+			return false;
+		}
+		start(p, MOVE_STOMP_BOTH, 0f);
+		RUNS.get(p.getUUID()).quake = true;
+		sound(p, ApeSounds.ROAR, 1.8f, 0.95f);
 		return true;
 	}
 
@@ -628,7 +646,10 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 				}
 			}
 			case MOVE_STOMP_BOTH -> {
-				if (age >= ApeConfig.STOMP_BOTH_IMPACT && !r.struck) {
+				if (age >= ApeConfig.STOMP_BOTH_IMPACT && !r.struck && r.quake) {
+					r.struck = true;
+					quake(r, s, now);
+				} else if (age >= ApeConfig.STOMP_BOTH_IMPACT && !r.struck) {
 					r.struck = true;
 					slam(p, ahead(p, 2.2), ApeConfig.STOMP_BOTH_RADIUS, powered(s, ApeConfig.STOMP), 1.4, 0.45, ApeSounds.STOMP, 0.6f);
 				}
@@ -658,6 +679,56 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		int length = moveTicks(s.move());
 		if (length > 0 && age >= length) {
 			start(p, MOVE_NONE, 0f);
+		}
+	}
+
+	/** The Ape Stomp lands: a blow at the feet, then the wave starts rolling out. */
+	private static void quake(Run r, ApeState s, long now) {
+		ServerPlayer p = r.player;
+		ServerLevel level = p.serverLevel();
+		Vec3 at = p.position();
+		slam(p, at, 3.0, powered(s, ApeConfig.QUAKE), ApeConfig.QUAKE_KNOCK, ApeConfig.QUAKE_LIFT, ApeSounds.POUND, 1f);
+		r.waveAt = now;
+		r.waveFrom = at;
+		r.waveHit.clear();
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(at, at).inflate(3.0))) {
+			r.waveHit.add(e.getId()); // the blow at the feet already had them
+		}
+		int rgb = s.golden() ? ApeConfig.GOLD_RGB : 0xC8A070;
+		QuirkFx.ring(level, at.add(0, 0.15, 0)).colours(0xFFFFFF, rgb).size((float) ApeConfig.QUAKE_RADIUS).life(ApeConfig.QUAKE_WAVE_TICKS + 6).ground().spawn();
+		QuirkCamera.shakeAround(level, at, ApeConfig.QUAKE_RADIUS * 3, 1f, 20);
+		GroundCracks.star(level, at, ApeConfig.QUAKE_RADIUS * 0.7, 12, 140);
+		level.playSound(null, at.x, at.y, at.z, ApeSounds.STOMP, SoundSource.PLAYERS, 3.5f, 0.6f);
+	}
+
+	/** The shockwave ring: everyone it reaches, once each, as it rolls out. */
+	private static void tickWave(Run r, ApeState s, long now) {
+		if (r.waveAt < 0L || r.waveFrom == null) {
+			return;
+		}
+		ServerPlayer p = r.player;
+		long age = now - r.waveAt;
+		if (age > ApeConfig.QUAKE_WAVE_TICKS) {
+			r.waveAt = -1L;
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		double radius = 3.0 + (ApeConfig.QUAKE_RADIUS - 3.0) * age / ApeConfig.QUAKE_WAVE_TICKS;
+		Vec3 at = r.waveFrom;
+		float damage = powered(s, ApeConfig.QUAKE) * 0.75f; // the wave is a little softer than the blow at the feet
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(at, at).inflate(radius, 3.0, radius))) {
+			if (e != p && (e.onGround() || e.getY() - at.y < 2.5)) { // a ground wave: high fliers ride over it
+				if (AbilityHelpers.distanceSqToBox(e, at) <= radius * radius && r.waveHit.add(e.getId()) && strike(p, e, at, damage, ApeConfig.QUAKE_KNOCK, ApeConfig.QUAKE_LIFT)) {
+					AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, ApeConfig.QUAKE_SLOW_TICKS, 1);
+				}
+			}
+		}
+		if (age % 2 == 0) { // the rolling edge: dust thrown up along the ring
+			int n = 10 + (int) (radius * 2);
+			for (int k = 0; k < n; k++) {
+				double a = Mth.TWO_PI * k / n;
+				dust(level, at.add(Math.sin(a) * radius, 0, Math.cos(a) * radius), 0.4, 3);
+			}
 		}
 	}
 
