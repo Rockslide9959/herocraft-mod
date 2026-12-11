@@ -88,7 +88,8 @@ public final class SaiyanHairRenderer {
 	private static boolean suited;
 
 	private static SaiyanLook wanted(Player p) {
-		SaiyanLook look = SaiyanFx.look(p);
+		SaiyanLook scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.hairLook(p); // v0.18.5: the Blue awakening's hair
+		SaiyanLook look = scene != null ? scene : SaiyanFx.look(p);
 		return Saiyan.hasPower(p) && !com.projecthero.mod.client.saiyan.SaiyanLookScreen.hairOff(p) && !SaiyanFx.form(p).ape() && model(look) != null ? look : null;
 	}
 
@@ -280,6 +281,9 @@ public final class SaiyanHairRenderer {
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 		float[] xyz = mesh.xyz;
+		// v0.18.5: the Blue awakening -- the Blue shape still in God's colours while he strains, then the crystal shell over it
+		float shellT = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.shellTime(p, partial);
+		boolean godTint = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.hairGodTint(p, partial);
 		for (int i = 0; i < mesh.rgb.length; i++) {
 			int part = mesh.part[i], o = i * 12;
 			if (cull) {
@@ -290,7 +294,18 @@ public final class SaiyanHairRenderer {
 				}
 			}
 			Matrix4f m = parts[part];
-			int argb = 0xFF000000 | mesh.rgb[i];
+			int rgb = mesh.rgb[i], quadLight = lit;
+			if (shellT >= 0f) {
+				int c = com.projecthero.mod.client.saiyan.scene.SceneShell.hairColour(shellT, 1.5f - (xyz[o + 1] + xyz[o + 4] + xyz[o + 7] + xyz[o + 10]) / 4f, i,
+						mesh.face[i]);
+				if (c >= 0) {
+					rgb = c;
+					quadLight = 0xF000F0;
+				}
+			} else if (godTint) {
+				rgb = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.godHair(rgb);
+			}
+			int argb = 0xFF000000 | rgb;
 			for (int e = o + 12; o < e; o += 3) {
 				float x = xyz[o], y = xyz[o + 1], z = xyz[o + 2];
 				Matrix4f at = y <= 0.001f ? up : m; // the hanging part's top edge stays joined to the rest
@@ -302,7 +317,7 @@ public final class SaiyanHairRenderer {
 				}
 				at.transformPosition(x, y, z, V);
 				// the shading is painted into the colours; one upward normal keeps the game's own lighting flat over it
-				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, hurt, lit, normal.x, normal.y, normal.z);
+				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, hurt, quadLight, normal.x, normal.y, normal.z);
 			}
 		}
 		pose.popPose();

@@ -9258,5 +9258,107 @@
         "pitch": 0.6
       }
     ]
+  },
+  "saiyan_scene_god_hum": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_hum",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_hum"
+      }
+    ]
+  },
+  "saiyan_scene_god_rumble": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_rumble",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_rumble"
+      }
+    ]
+  },
+  "saiyan_scene_god_charge": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_charge",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_charge"
+      }
+    ]
+  },
+  "saiyan_scene_god_flash": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_flash",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_flash"
+      }
+    ]
+  },
+  "saiyan_scene_god_roar": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_roar",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_roar"
+      }
+    ]
+  },
+  "saiyan_scene_god_burst": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_god_burst",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/god_burst"
+      }
+    ]
+  },
+  "saiyan_scene_blue_rumble": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_rumble",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_rumble"
+      }
+    ]
+  },
+  "saiyan_scene_blue_strain": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_strain",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_strain"
+      }
+    ]
+  },
+  "saiyan_scene_blue_strain_2": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_strain_2",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_strain_2"
+      }
+    ]
+  },
+  "saiyan_scene_blue_green": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_green",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_green"
+      }
+    ]
+  },
+  "saiyan_scene_blue_boom": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_boom",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_boom"
+      }
+    ]
+  },
+  "saiyan_scene_blue_crack": {
+    "subtitle": "subtitles.projecthero.saiyan_scene_blue_crack",
+    "sounds": [
+      {
+        "name": "projecthero:saiyan/scene/blue_crack_1"
+      },
+      {
+        "name": "projecthero:saiyan/scene/blue_crack_2"
+      },
+      {
+        "name": "projecthero:saiyan/scene/blue_crack_3"
+      }
+    ]
   }
 }

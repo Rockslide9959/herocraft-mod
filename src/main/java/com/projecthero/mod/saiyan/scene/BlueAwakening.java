@@ -198,31 +198,46 @@ public final class BlueAwakening {
 				GodRitual.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.4f);
 			}
 			case B_LAND -> GodRitual.sound(p, SoundEvents.ANVIL_LAND, 0.5f, 0.5f);
-			case B_STIR -> GodRitual.sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.7f);
+			case B_STIR -> {
+				GodRitual.sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.7f);
+				GodRitual.sound(p, SceneSounds.BLUE_RUMBLE, 1.4f, 0.9f); // v0.18.5: the clips cut from the user's reference videos
+			}
 			case B_CHARGE -> {
 				GodRitual.sound(p, SaiyanSounds.KI_CHARGE_START, 1.1f, 0.7f);
-				GodRitual.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.4f, 0.4f);
+				GodRitual.sound(p, SceneSounds.BLUE_RUMBLE, 1.6f, 1.0f);
 			}
-			case B_COLOURS -> GodRitual.sound(p, SaiyanSounds.KI_CHARGE_LOOP, 1.3f, 0.75f);
+			case B_COLOURS -> {
+				GodRitual.sound(p, SaiyanSounds.KI_CHARGE_LOOP, 1.3f, 0.75f);
+				GodRitual.sound(p, SceneSounds.GOD_HUM, 1.4f, 1.1f);
+			}
 			case B_COLOURS + 60 -> GodRitual.sound(p, SaiyanSounds.KI_CHARGE_LOOP, 1.4f, 0.95f);
-			case B_STRAIN -> GodRitual.sound(p, SaiyanSounds.KAME_CHARGE, 1.4f, 0.7f);
+			case B_STRAIN -> { // the strain: the green aura and the scream
+				GodRitual.sound(p, SceneSounds.BLUE_STRAIN, 2.0f, 1.0f);
+				GodRitual.sound(p, SceneSounds.BLUE_GREEN, 1.6f, 1.0f);
+			}
+			case B_STRAIN + 84 -> GodRitual.sound(p, SceneSounds.BLUE_STRAIN_2, 2.0f, 1.0f);
 			case B_BREAK -> {
-				GodRitual.sound(p, SaiyanSounds.KAME_CHARGE, 1.5f, 1.1f);
+				GodRitual.sound(p, SceneSounds.BLUE_RUMBLE, 1.8f, 0.85f);
 				GodRitual.sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 0.6f);
 			}
 			case B_BOOM -> {
-				GodRitual.sound(p, SaiyanSounds.SPIRIT_BOMB_EXPLODE, 1.6f, 1.0f);
-				GodRitual.sound(p, SoundEvents.GENERIC_EXPLODE, 1.2f, 0.6f);
+				GodRitual.sound(p, SceneSounds.BLUE_BOOM, 2.4f, 1.0f);
+				GodRitual.sound(p, SoundEvents.GENERIC_EXPLODE, 1.0f, 0.6f);
 				SaiyanForms.set(p, SaiyanForm.SSB); // under the crystal shell already
 				hold(p.getUUID(), false);
 				push(p);
 			}
 			case B_SHELL -> GodRitual.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2f, 0.9f);
-			case B_CRACK, B_CRACK + 30, B_CRACK + 60 -> GodRitual.sound(p, SoundEvents.GLASS_BREAK, 0.9f, 1.2f + (t - B_CRACK) / 100f);
-			case B_CRACK + 90 -> GodRitual.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.3f, 1.4f);
-			case B_BLUE -> GodRitual.sound(p, SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.3f);
+			case B_CRACK + 104 -> GodRitual.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.3f, 1.4f);
+			case B_BLUE -> {
+				GodRitual.sound(p, SoundEvents.BEACON_POWER_SELECT, 1.2f, 1.3f);
+				GodRitual.sound(p, SceneSounds.GOD_ROAR, 1.4f, 1.15f);
+			}
 			default -> {
 			}
+		}
+		if (t >= B_CRACK && t < B_CRACK + SaiyanScenes.B_SWEEP && (t - B_CRACK) % 14 == 0) {
+			GodRitual.sound(p, SceneSounds.BLUE_CRACK, 1.3f, 0.95f + (t - B_CRACK) / (float) SaiyanScenes.B_SWEEP * 0.3f); // the shell breaking away, feet to hair
 		}
 		if (t > B_STRAIN && t < B_BOOM && (t - B_STRAIN) % 20 == 0) {
 			GodRitual.sound(p, SaiyanSounds.WAVE, 0.7f, 0.6f); // a shock ring a second

@@ -185,10 +185,33 @@ public final class SaiyanAuraRenderer {
 		}
 	}
 
+	/** v0.18.5: the cutscene's green strain is on for the aura being drawn (render thread only). */
+	private static boolean green;
+
 	public static void render(PoseStack pose, MultiBufferSource buffers, Player player, float partial, float ageInTicks) {
 		if (!inWorld) {
 			return;
 		}
+		// v0.18.5: a cutscene's giant aura is this same aura, scaled up round him (about the body, or up from the feet)
+		float big = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.auraScale(player, partial);
+		green = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.greenAura(player);
+		if (big <= 1.01f) {
+			draw(pose, buffers, player, partial, ageInTicks);
+			return;
+		}
+		float pivot = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.auraFromFeet(player) ? FEET : 0.45f;
+		pose.pushPose();
+		pose.translate(0f, pivot, 0f);
+		pose.scale(big, big, big);
+		pose.translate(0f, -pivot, 0f);
+		try {
+			draw(pose, buffers, player, partial, ageInTicks);
+		} finally {
+			pose.popPose();
+		}
+	}
+
+	private static void draw(PoseStack pose, MultiBufferSource buffers, Player player, float partial, float ageInTicks) {
 		State st = STATES.get(player.getId());
 		SaiyanLook look = st != null ? st.look : SaiyanFx.look(player);
 		SaiyanLook from = st != null ? st.from : look;
@@ -214,7 +237,7 @@ public final class SaiyanAuraRenderer {
 
 		// the outer red flame first, so the form's own burns inside it
 		SaiyanLook red = kaioken > 0.02f ? SaiyanLook.kaioken(st != null ? st.kaiokenLevel : 1) : null;
-		SaiyanAuraStyle main = SaiyanAuraStyle.of(look);
+		SaiyanAuraStyle main = green ? SaiyanAuraStyle.STRAIN_GREEN : SaiyanAuraStyle.of(look);
 		if (red != null) {
 			flame(buffers, red, time, seed + 77, charge, flare, kaioken, look == SaiyanLook.BASE ? 1f : 1.22f, daylight);
 		}
@@ -261,7 +284,7 @@ public final class SaiyanAuraRenderer {
 
 	private static void flame(MultiBufferSource buffers, SaiyanLook look, float time, long seed, float charge, float flare, float strength, float girth,
 			float daylight) {
-		SaiyanAuraStyle s = SaiyanAuraStyle.of(look);
+		SaiyanAuraStyle s = green && look != SaiyanLook.BASE ? SaiyanAuraStyle.STRAIN_GREEN : SaiyanAuraStyle.of(look);
 		// Base has no aura of its own: only the charge lights it
 		if (look == SaiyanLook.BASE) {
 			strength *= Math.min(1f, charge * 1.4f);

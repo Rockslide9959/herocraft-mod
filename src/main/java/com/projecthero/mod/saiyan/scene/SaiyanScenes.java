@@ -54,6 +54,8 @@ public final class SaiyanScenes {
 	/** How far back the hit throws them (blocks) and how long they kneel. */
 	public static final double B_THROWN = 3.5;
 	public static final int B_LAND = 18, B_RISE = B_CHARGE;
+	/** v0.18.5: the crystal shell comes away a pixel at a time, from the feet up through the hair, over this long from {@link #B_CRACK}. */
+	public static final int B_SWEEP = 110;
 	/** How far the explosion pushes mobs back (no damage, no blocks); hostile mobs this close are frozen until it. */
 	public static final double B_PUSH_RADIUS = 20.0;
 

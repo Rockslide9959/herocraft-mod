@@ -52,15 +52,17 @@ import net.minecraft.world.phys.Vec3;
  * (read by {@code SaiyanFx} and {@code SaiyanTailRenderer}). A ritual that couldn't start shows its ring ({@link RitualRingPayload}).
  */
 public final class SaiyanSceneFx {
-	private static final ResourceLocation SHELL = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/saiyan/crystal_shell.png");
-	private static final ResourceLocation SHELL_CRACKED = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/saiyan/crystal_shell_cracked.png");
 
 	private static final int GOLD = 0xFFC83A, GOLD_HOT = 0xFFF0B0, RED = 0xFF2236, CRIMSON = 0xD81E3C, WHITE = 0xFFFFFF;
 	private static final int B_CRIM = 0xDC1E3C, B_GOLD = 0xFFCD3C, B_GREEN = 0x5AEB64, B_CYAN = 0x46D2FF, B_BLUE_C = 0x3CAAFF, B_PALE = 0xCFEFFF;
 	private static final int[] PALETTE = { B_CRIM, B_GOLD, B_GREEN, B_CYAN };
 	private static final SaiyanLook[] PALETTE_LOOK = { SaiyanLook.SSG, SaiyanLook.SSJ, SaiyanLook.SSJ_FULL_POWER, SaiyanLook.SSB };
-	/** When each part of the crystal shell breaks off: head, arms, body, legs. */
-	private static final int[] SHELL_BREAK = { B_CRACK + 40, B_CRACK + 60, B_CRACK + 80, B_CRACK + 100 };
+	/** The giant auras' size (times the normal aura): the God ritual's 10-block Super Saiyan aura, then the God aura round the red orb. */
+	private static final float G_AURA_SCALE = 8.5f, G_ORB_SCALE = 4.6f, B_DOME_SCALE = 3.6f;
+	/** The shell's last piece (the hair's tips) is off by about then. */
+	private static final int SHELL_END = B_CRACK + B_SWEEP;
+	/** The strain's green (the user's Broly clip). */
+	private static final int B_STRAIN_GREEN = 0x5CF040;
 
 	private record Ring(BlockPos at, long until, int[] helpers) {
 	}
@@ -103,9 +105,9 @@ public final class SaiyanSceneFx {
 				return PALETTE_LOOK[Mth.clamp((int) ((t - B_COLOURS) / (B_STRAIN - B_COLOURS) * 4), 0, 3)];
 			}
 			if (t >= B_STRAIN && t < B_BOOM) {
-				return PALETTE_LOOK[(int) ((t - B_STRAIN) * (0.25f + 0.3f * ramp(t, B_STRAIN, B_BOOM))) % 4];
+				return SaiyanLook.SSG; // God's flame, burning green (greenAura)
 			}
-			if (t >= B_SHELL - 4 && t < SHELL_BREAK[3]) {
+			if (t >= B_BOOM && t < SHELL_END) {
 				return SaiyanLook.BASE; // under the shell: no aura
 			}
 		}
@@ -123,7 +125,7 @@ public final class SaiyanSceneFx {
 			return t >= G_GROW && t < G_CHANGE ? Boolean.TRUE : null;
 		}
 		if (s.script == BLUE) {
-			return t >= B_STIR + 20 && t < B_BOOM ? Boolean.TRUE : t >= B_BOOM && t < SHELL_BREAK[3] ? Boolean.FALSE : null;
+			return t >= B_STIR + 20 && t < B_BOOM ? Boolean.TRUE : t >= B_BOOM && t < SHELL_END ? Boolean.FALSE : null;
 		}
 		return null;
 	}
@@ -135,47 +137,99 @@ public final class SaiyanSceneFx {
 			return null;
 		}
 		float t = time(s);
-		if (t >= B_STRAIN && t < B_BOOM && ((int) t / 4) % 3 == 0) {
-			return SaiyanLook.SSB.tailColor;
-		}
-		if (t >= B_SHELL && t < SHELL_BREAK[3]) {
-			return B_PALE;
+		if (SceneShell.on(t) && t < SceneShell.breakAt(0.8f, 99)) {
+			return SceneShell.CRYSTAL; // under the shell like the rest of him
 		}
 		return null;
 	}
 
-	/** The Blue awakening's crystal shell over the whole player model, its parts breaking off one by one. */
-	public static void shell(PoseStack pose, MultiBufferSource buffers, Player player, PlayerModel<?> model, float partial) {
-		Playing s = CinematicClient.of(player.getId());
-		if (s == null || s.script != BLUE) {
-			return;
+	/** v0.18.5: how much bigger than normal the cutscene wants p's aura now (1 = as it is): the giant auras are the real aura. */
+	public static float auraScale(Player p, float partial) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null) {
+			return 1f;
 		}
 		float t = s.time(partial);
-		float in = ramp(t, B_BOOM + 8, B_SHELL);
-		if (in <= 0f || t >= SHELL_BREAK[3]) {
-			return;
-		}
-		float glow = 0.75f + 0.12f * Mth.sin(t * 0.15f);
-		int a = (int) (in * glow * 255);
-		int colour = (a << 24) | 0xD8F2FF;
-		boolean cracked = t >= B_CRACK;
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(cracked ? SHELL_CRACKED : SHELL));
-		pose.pushPose();
-		pose.scale(1.09f, 1.045f, 1.09f);
-		pose.translate(0, -0.02, 0);
-		int light = 0xF000F0, ov = OverlayTexture.NO_OVERLAY;
-		ModelPart[][] parts = { { model.head, model.hat }, { model.leftArm, model.rightArm }, { model.body }, { model.leftLeg, model.rightLeg } };
-		for (int i = 0; i < parts.length; i++) {
-			if (t < SHELL_BREAK[i]) {
-				for (ModelPart part : parts[i]) {
-					boolean vis = part.visible;
-					part.visible = true;
-					part.render(pose, vc, light, ov, colour);
-					part.visible = vis;
-				}
+		if (s.script == GOD) {
+			if (t >= G_GROW && t < G_ORB) {
+				return Mth.lerp(ramp(t, G_GROW, G_GROW + 90), 1f, G_AURA_SCALE) * (1f + 0.025f * Mth.sin(t * 0.7f));
+			}
+			if (t >= G_ORB && t < G_CHANGE) {
+				return Mth.lerp(ramp(t, G_ORB, G_ORB + 14), G_AURA_SCALE, G_ORB_SCALE) * (1f + 0.03f * Mth.sin(t * 0.9f));
+			}
+			if (t >= G_CHANGE && t < G_GOD) {
+				return Mth.lerp(ramp(t, G_CHANGE, G_GOD - 10), G_ORB_SCALE, 1f);
 			}
 		}
-		pose.popPose();
+		if (s.script == BLUE && t >= B_COLOURS && t < B_BOOM) {
+			float pulse = t >= B_STRAIN ? 1f + 0.06f * Mth.sin(t * 1.3f) * ramp(t, B_STRAIN, B_BOOM) : 1f;
+			return Mth.lerp(ramp(t, B_COLOURS, B_COLOURS + 80), 1f, B_DOME_SCALE) * pulse;
+		}
+		return 1f;
+	}
+
+	/** The scaled aura grows up from the feet (the Blue dome on the ground) rather than round the body (the God ritual, in the air). */
+	public static boolean auraFromFeet(Player p) {
+		Playing s = CinematicClient.of(p.getId());
+		return s != null && s.script == BLUE;
+	}
+
+	/** v0.18.5 (user): straining for Blue, the aura burns the green of the reference clip. */
+	public static boolean greenAura(Player p) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null || s.script != BLUE) {
+			return false;
+		}
+		float t = time(s);
+		return t >= B_STRAIN && t < B_BOOM;
+	}
+
+	/** The hair the Blue awakening puts on him, or null: God's through the colours, Blue's shape from the strain on. */
+	public static SaiyanLook hairLook(Player p) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null || s.script != BLUE) {
+			return null;
+		}
+		float t = time(s);
+		if (t >= B_STIR && t < B_STRAIN + 8) {
+			return SaiyanLook.SSG;
+		}
+		return t >= B_STRAIN + 8 ? SaiyanLook.SSB : null;
+	}
+
+	/** The Blue hair's shape still wears God's colours (the strain, until the explosion). */
+	public static boolean hairGodTint(Player p, float partial) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null || s.script != BLUE) {
+			return false;
+		}
+		float t = s.time(partial);
+		return t >= B_STRAIN && t < B_BOOM;
+	}
+
+	/** Blue hair's colours mapped onto God's crimson by brightness. */
+	public static int godHair(int rgb) {
+		float lum = (0.3f * ((rgb >> 16) & 0xFF) + 0.59f * ((rgb >> 8) & 0xFF) + 0.11f * (rgb & 0xFF)) / 255f;
+		float k = Mth.clamp((lum - 0.25f) / 0.65f, 0f, 1f);
+		return SceneDraw.mix(0x5C0A1C, 0xFF6070, k);
+	}
+
+	/** The Blue scene's time while the crystal shell is on p, else -1. */
+	public static float shellTime(Player p, float partial) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null || s.script != BLUE) {
+			return -1f;
+		}
+		float t = s.time(partial);
+		return SceneShell.on(t) ? t : -1f;
+	}
+
+	/** The Blue awakening's crystal shell, fitted to the player model (SceneShell). */
+	public static void shell(PoseStack pose, MultiBufferSource buffers, Player player, PlayerModel<?> model, float partial) {
+		Playing s = CinematicClient.of(player.getId());
+		if (s != null && s.script == BLUE && player instanceof net.minecraft.client.player.AbstractClientPlayer cp) {
+			SceneShell.render(pose, buffers, cp, model, s.time(partial));
+		}
 	}
 
 	// ---------------------------------------------------------------- shared pieces
@@ -196,26 +250,6 @@ public final class SaiyanSceneFx {
 	private static Vec3 side(Playing s) {
 		double a = Math.toRadians(s.yaw);
 		return new Vec3(Math.cos(a), 0, Math.sin(a));
-	}
-
-	/**
-	 * A deck of puffy clouds {@code height} above the anchor: rolled in from both sides by {@code in}, swirling, a hole of {@code hole}
-	 * blocks in the middle, blown outwards and away by {@code blow}.
-	 */
-	private static void clouds(SceneDraw d, Playing s, float t, double height, float in, float hole, float blow, int colour, float alpha, long seed) {
-		if (in <= 0.001f || alpha <= 0.001f || blow >= 0.999f) {
-			return;
-		}
-		Vec3 side = side(s);
-		for (int i = 0; i < 56; i++) {
-			double r0 = 9 + SceneDraw.hash(seed + i * 7) * 68, a0 = SceneDraw.hash(seed + i * 13) * Math.PI * 2, size = 5 + SceneDraw.hash(seed + i * 17) * 9;
-			double ang = a0 + t * 0.0035 * (40.0 / (r0 + 10.0));
-			double r = Math.max(r0, hole + size * 0.8) * (1.0 + 3.0 * blow);
-			Vec3 at = s.anchor.add(Math.cos(ang) * r, height + (SceneDraw.hash(seed + i * 19) - 0.5) * 5, Math.sin(ang) * r);
-			at = at.add(side.scale((i % 2 == 0 ? 1 : -1) * 150 * (1 - in)));
-			int c = SceneDraw.shade(colour, 0.82f + 0.18f * (float) SceneDraw.hash(seed + i * 23));
-			d.sphere(at, size, 0.3, c, alpha * (1f - blow) * Mth.sqrt(in), 10, 0f, 0f);
-		}
 	}
 
 	private static Vec3 chest(Entity e, float partial) {
@@ -323,6 +357,10 @@ public final class SaiyanSceneFx {
 			}
 			float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 			ClientLevel level = Minecraft.getInstance().level;
+			// the gold-lit clouds roll in, open round the sunbeam, turn red, and are blown away (drawn first: solid, the light tests against them)
+			int cloud = t < G_ORB ? 0xFFD98A : SceneDraw.mix(0xFFE8D8, 0xB02838, ramp(t, G_ORB, G_ORB + 16));
+			SceneClouds.draw(ctx.consumers(), ctx.matrixStack().last().pose(), cam(ctx), s.anchor, side(s), 38, ramp(t, G_SKY, G_SKY + 70),
+					20f * ramp(t, G_SUN, G_SUN + 30), ramp(t, G_GOD, G_GOD + 40), t * 0.05f, cloud, 37, 101);
 			SceneDraw g = glow(ctx);
 			Vec3 core = core(s, t, partial);
 			double sky = s.anchor.y + 42;
@@ -367,14 +405,7 @@ public final class SaiyanSceneFx {
 				g.cylinder(s.anchor, r * 0.4, s.anchor.y - 1, sky, 0xFFFFFF, 0.2f * sun, 0.05f * sun, 16);
 				g.ring(s.anchor.add(0, 0.05, 0), 0, r + 1.5, 0xFFF2C8, 0.35f * sun, 28);
 			}
-			// shot 6: the aura grows into a ball of flame 10 blocks across
-			float grow = window(t, G_GROW, G_ORB, 4);
-			if (grow > 0f) {
-				float r = Mth.lerp(ramp(t, G_GROW, G_GROW + 90), 1.2f, G_AURA_RADIUS);
-				g.sphere(core, r, 1.0, GOLD, 0.16f * grow, 24, 0.06f, t);
-				g.sphere(core, r * 0.78, 1.0, 0xFFB020, 0.14f * grow, 20, 0.08f, t + 30);
-				g.sphere(core, r * 0.5, 1.0, GOLD_HOT, 0.16f * grow, 16, 0.1f, t + 60);
-			}
+			// shot 6: the aura grows into a ball of flame 10 blocks across -- the player's own aura, scaled up (auraScale)
 			// shot 7: the white flash, then the red orb crackling with sparks
 			if (t >= G_ORB && t < G_ORB + 8) {
 				g.sphere(core, G_AURA_RADIUS, 1.0, WHITE, 0.55f * (1f - (t - G_ORB) / 8f), 24, 0f, t);
@@ -383,10 +414,7 @@ public final class SaiyanSceneFx {
 			if (orb > 0f) {
 				float r = t < G_CHANGE ? Mth.lerp(ramp(t, G_ORB, G_ORB + 14), G_AURA_RADIUS, G_ORB_RADIUS)
 						: Mth.lerp(ramp(t, G_CHANGE, G_GOD - 10), G_ORB_RADIUS, 1.1f);
-				g.sphere(core, r, 1.0, RED, 0.32f * orb, 24, 0.03f, t);
-				g.sphere(core, r * 0.82, 1.0, 0xFF6050, 0.22f * orb, 20, 0.05f, t + 20);
-				tint(ctx).sphere(core, r * 0.98, 1.0, 0x60000C, 0.18f * orb, 20, 0.02f, t);
-				g = glow(ctx);
+				// the orb is the God aura itself, scaled (auraScale); only its crackle is drawn here
 				long seed = (long) (t / 2);
 				for (int i = 0; i < 6; i++) {
 					Vec3 dir = new Vec3(SceneDraw.hash(seed * 31 + i) - 0.5, SceneDraw.hash(seed * 37 + i) - 0.5, SceneDraw.hash(seed * 41 + i) - 0.5).normalize();
@@ -419,9 +447,6 @@ public final class SaiyanSceneFx {
 				g.ring(core.add(0, -0.5, 0), r - 3, r + 1.5, RED, 0.8f * (1 - k), 64);
 				g.ring(new Vec3(s.anchor.x, sky - 2, s.anchor.z), r * 1.3 - 5, r * 1.3 + 2, 0xFF5060, 0.6f * (1 - k), 64);
 			}
-			// the gold-lit clouds roll in, swirl, open, and are blown away
-			int cloud = t < G_ORB ? 0xFFD98A : SceneDraw.mix(0xFFF0E0, 0xB02838, ramp(t, G_ORB, G_ORB + 16));
-			clouds(tint(ctx), s, t - G_SKY, 42, ramp(t, G_SKY, G_SKY + 70), 11f * ramp(t, G_SUN, G_SUN + 30), ramp(t, G_GOD, G_GOD + 40), cloud, 0.82f, 991);
 		}
 
 		@Override
@@ -442,9 +467,7 @@ public final class SaiyanSceneFx {
 				int i = Math.min(2, (int) f);
 				return SceneDraw.mix(PALETTE[i], PALETTE[i + 1], f - i);
 			}
-			float f = ((t - B_STRAIN) * (0.08f + 0.12f * ramp(t, B_STRAIN, B_BOOM))) % 4f;
-			int i = (int) f;
-			return SceneDraw.mix(SceneDraw.mix(PALETTE[i], PALETTE[(i + 1) % 4], f - i), WHITE, ramp(t, B_BREAK - 20, B_BOOM) * 0.75f);
+			return SceneDraw.mix(B_STRAIN_GREEN, WHITE, ramp(t, B_BREAK - 20, B_BOOM) * 0.75f); // v0.18.5: the strain burns green
 		}
 
 		@Override
@@ -520,6 +543,10 @@ public final class SaiyanSceneFx {
 				return;
 			}
 			float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
+			// the storm clouds gather over him, split open round the column and are blown away (first: solid, the flashes test against them)
+			SceneClouds.draw(ctx.consumers(), ctx.matrixStack().last().pose(), cam(ctx), s.anchor, side(s), 22, ramp(t, B_CHARGE, B_COLOURS + 40),
+					14f + 18f * ramp(t, B_BREAK + 6, B_BREAK + 40), ramp(t, B_BOOM, B_BOOM + 30), t * 0.04f,
+					SceneDraw.mix(0x4A5468, dome(t), 0.12f * ramp(t, B_COLOURS, B_BOOM)), 83, 12);
 			Vec3 core = core(s, t, partial);
 			Vec3 ground = s.anchor.add(0, 0.04, 0);
 			double sky = s.anchor.y + 34;
@@ -571,8 +598,7 @@ public final class SaiyanSceneFx {
 			float dome = window(t, B_COLOURS, B_BOOM, 6);
 			if (dome > 0f) {
 				float r = Mth.lerp(ramp(t, B_COLOURS, B_COLOURS + 80), 1.6f, 5.5f) * (1f + 0.04f * Mth.sin(t * 0.9f));
-				g.sphere(core.add(0, -0.4, 0), r, 1.0, col, 0.2f * dome, 24, 0.05f, t);
-				g.sphere(core.add(0, -0.4, 0), r * 0.7, 1.0, SceneDraw.mix(col, WHITE, 0.4f), 0.18f * dome, 18, 0.07f, t + 40);
+				// the dome is his own aura scaled up from the feet (auraScale); the ground glows its colour
 				g.ring(ground, 0, r * 1.3, col, 0.35f * dome, 32);
 			}
 			// shot 5: lightning off the aura, a shock ring along the ground every second
@@ -608,32 +634,6 @@ public final class SaiyanSceneFx {
 				g.ring(ground.add(0, 0.05, 0), r - 3, r + 1.2, B_BLUE_C, 0.85f * (1 - k), 64);
 				g.ring(new Vec3(s.anchor.x, sky - 1, s.anchor.z), r * 1.6 - 6, r * 1.6 + 2, 0x7CC8FF, 0.6f * (1 - k), 64);
 			}
-			// shots 8-9: the shell's faint glow, then the pieces floating up and fading
-			if (t >= B_SHELL - 10 && t < SHELL_BREAK[3]) {
-				float a = window(t, B_SHELL, SHELL_BREAK[3], 10);
-				g.billboard(core, 1.6, 0x9ED8FF, 0.18f * a, 0);
-			}
-			Vec3 body = s.body(t);
-			Vec3 right = new Vec3(-Math.cos(Math.toRadians(s.yaw)), 0, -Math.sin(Math.toRadians(s.yaw)));
-			Vec3[][] parts = { { new Vec3(0, 1.75, 0) }, { right.scale(0.37).add(0, 1.2, 0), right.scale(-0.37).add(0, 1.2, 0) }, { new Vec3(0, 1.1, 0) },
-					{ right.scale(0.12).add(0, 0.4, 0), right.scale(-0.12).add(0, 0.4, 0) } };
-			for (int i = 0; i < parts.length; i++) {
-				float age = t - SHELL_BREAK[i];
-				if (age < 0f || age > 60f) {
-					continue;
-				}
-				for (Vec3 off : parts[i]) {
-					for (int k = 0; k < 10; k++) {
-						long sd = i * 1000L + k * 31L + (long) (off.x * 100);
-						Vec3 p = body.add(off).add((SceneDraw.hash(sd) - 0.5) * 0.5, (SceneDraw.hash(sd + 1) - 0.5) * 0.5, (SceneDraw.hash(sd + 2) - 0.5) * 0.5)
-								.add((SceneDraw.hash(sd + 3) - 0.5) * 0.04 * age, (0.025 + SceneDraw.hash(sd + 4) * 0.03) * age, (SceneDraw.hash(sd + 5) - 0.5) * 0.04 * age);
-						float a = 1f - age / 60f;
-						g.billboard(p, 0.06 + SceneDraw.hash(sd + 6) * 0.08, B_PALE, 0.9f * a, age * 0.1 + k);
-					}
-				}
-			}
-			// the storm clouds gather over him, split open and are wiped away
-			clouds(tint(ctx), s, t, 34, ramp(t, B_CHARGE, B_COLOURS + 40), 26f * ramp(t, B_BREAK + 6, B_BREAK + 40), ramp(t, B_BOOM, B_BOOM + 30), 0x3A4256, 0.85f, 4441);
 		}
 
 		@Override
