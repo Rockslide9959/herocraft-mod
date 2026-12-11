@@ -23,6 +23,7 @@ public final class SaiyanVisualsClient {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new SaiyanLayer(playerRenderer));
+				helper.register(new SaiyanSsj4Fur(playerRenderer)); // v0.18.5 SSJ4 fur
 			}
 		});
 		WorldRenderEvents.START.register(ctx -> SaiyanAuraRenderer.beginFrame());

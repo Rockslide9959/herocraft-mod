@@ -105,14 +105,17 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
-	public void meteorStrikeDeals18(GameTestHelper helper) {
+	public void dragonThrowDeals18(GameTestHelper helper) {
+		// v0.18.5 (user): Shift+R grabs, spins and hurls; 40% on the throw, the rest when it crashes (here: the barrier wall ahead)
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 2);
 		float ki = Saiyan.ki(p);
-		SaiyanKit.press(p, SaiyanKit.METEOR, true);
+		SaiyanKit.press(p, SaiyanKit.DRAGON_THROW, true);
 		near(helper, ki - Saiyan.ki(p), 0, EPS, "no Ki (the bar is full)");
+		helper.runAfterDelay(SaiyanKitConfig.THROW_GRAB + SaiyanKitConfig.THROW_SPIN + 1, () -> near(helper, taken(z),
+				SaiyanKitConfig.THROW_TOTAL[0] * SaiyanKitConfig.THROW_RELEASE_SHARE, EPS, "the throw's share"));
 		helper.runAfterDelay(50, () -> {
-			near(helper, taken(z), 18, EPS, "two blows");
+			near(helper, taken(z), SaiyanKitConfig.THROW_TOTAL[0], EPS, "the throw and the crash");
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ended");
 			helper.succeed();
 		});
@@ -121,9 +124,9 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void noTargetCostsNothingAndMovesWorkWithoutKi(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		SaiyanKit.press(p, SaiyanKit.METEOR, true);
-		helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, SaiyanKit.METEOR) == 0, "nobody there: it is free");
-		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.EXPLOSION, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.DISC, SaiyanKit.SPIRIT_BOMB }) {
+		SaiyanKit.press(p, SaiyanKit.DRAGON_THROW, true);
+		helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, SaiyanKit.DRAGON_THROW) == 0, "nobody there: it is free");
+		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.EXPLOSION, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.SPIRIT_BOMB }) {
 			Saiyan.setKi(p, 0f);
 			SaiyanKit.press(p, id, true);
 			helper.assertTrue(Saiyan.ki(p) == 0f && (SaiyanKit.running(p) != null || SaiyanKit.busy(p) || SaiyanKit.cooldownRemaining(p, id) > 0), id + " works at 0 Ki");
@@ -161,7 +164,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 340)
 	public void fullKamehamehaIs30Damage(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 4.5);
@@ -181,10 +184,12 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			helper.assertTrue(low[0] == 200f, "none for the charge: " + low[0]);
 			SaiyanKit.press(p, SaiyanKit.BEAM, false);
 		});
-		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_TICKS + 18, () -> {
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_MAX + 18, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ends");
 			helper.assertTrue(over[0] < 0.05f, "released at full: " + over[0]);
-			near(helper, taken(z), 30 * SaiyanKit.beamOverMult(over[0]), EPS, "damage");
+			// v0.18.5: 10 s of beam from a full charge, a tenth of its 30 every half second
+			int pulses = SaiyanKit.beamPulses(SaiyanKitConfig.BEAM_FIRE_MAX);
+			near(helper, taken(z), 30 * SaiyanKitConfig.BEAM_PULSE_SHARE * pulses * SaiyanKit.beamOverMult(over[0]), 0.2, "damage");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) > SaiyanKitConfig.BEAM_COOLDOWN - 30, "18 s cooldown, started when the beam ended");
 			helper.succeed();
 		});
@@ -209,7 +214,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- v0.18.3: hold G, tap G, Shift+G
 
 	/** Held past full, the Kamehameha's overcharge climbs in equal steps (1/150 a tick) and it fires on its own at 10 s. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 460)
 	public void kamehamehaHoldClimbsToThreeTimesAndFiresAt10s(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanKit.press(p, SaiyanKit.BEAM, true);
@@ -220,7 +225,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			near(helper, step, 1.0 / (SaiyanKitConfig.BEAM_MAX_TOTAL - SaiyanKitConfig.BEAM_FULL_CHARGE), 1.0e-3, "overcharge per tick");
 			helper.assertTrue(SaiyanKit.running(p) != null && SaiyanKit.busy(p), "still charging while held");
 		});
-		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL + SaiyanKitConfig.BEAM_FIRE_TICKS + 15, () -> {
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL + SaiyanKitConfig.BEAM_FIRE_MAX + 15, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null, "fired on its own at 10 s and ended, the key still held");
 			near(helper, SaiyanKit.beamOverMult(1f), 3, 1.0e-4, "3x at 10 s");
 			near(helper, SaiyanKit.beamOverMult(0.5f), 2, 1.0e-4, "smooth: 2x halfway");
@@ -230,7 +235,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	}
 
 	/** A tap of G is the volley and leaves the Kamehameha's cooldown alone; a hold starts the Kamehameha. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 280)
 	public void tapIsTheVolleyHoldIsTheKamehameha(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_2, true);
@@ -246,7 +251,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.KI_BLAST) == 0, "no volley with it");
 			SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_2, false);
 		});
-		helper.runAfterDelay(2 + SaiyanKitConfig.KAME_HOLD_TICKS + 3 + SaiyanKitConfig.BEAM_FIRE_TICKS + 15, () -> {
+		helper.runAfterDelay(2 + SaiyanKitConfig.KAME_HOLD_TICKS + 3 + SaiyanKitConfig.BEAM_FIRE_MAX + 15, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) > 0, "let go: it fired");
 			helper.succeed();
 		});

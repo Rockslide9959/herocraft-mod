@@ -101,48 +101,6 @@ final class SaiyanKitDraw {
 		disc(pose, cam, B(), at, rad * 1.15f, rgb, alpha, BALL);
 	}
 
-	/** The Destructo Disc: a thin saw of Ki lying square to {@code normal}, a white-hot middle and torn teeth whirling round the rim. */
-	static void saw(PoseStack pose, Vec3 cam, Vec3 at, Vec3 normal, float rad, int rgb, float spin, float alpha) {
-		if (rad <= 0.01f || alpha <= 0.004f) {
-			return;
-		}
-		disc(pose, cam, G(), at, rad * 1.5f, rgb, 0.45f * alpha, HALO);
-		pose.pushPose();
-		pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-		Matrix4f m = pose.last().pose();
-		Vector3f n = f(normal).normalize(), u = perp(n), v = new Vector3f(n).cross(u);
-		float[][] stops = { { 0, 1, 0.95f }, { 0.45f, 0.8f, 0.9f }, { 0.72f, 0.25f, 0.85f }, { 0.86f, 0.9f, 0.95f } };
-		float r = r(rgb), g = g(rgb), b = b(rgb), thick = rad * 0.05f;
-		int teeth = 14;
-		VertexConsumer vc = B();
-		for (int i = 0; i < teeth * 2; i++) {
-			Vector3f d0 = around(u, v, spin + Mth.PI * i / teeth), d1 = around(u, v, spin + Mth.PI * (i + 1) / teeth);
-			for (int k = 0; k + 1 < stops.length; k++) {
-				float[] s = stops[k], e = stops[k + 1];
-				vert(vc, m, new Vector3f(d0).mul(s[0] * rad), hot(r, s[1]), hot(g, s[1]), hot(b, s[1]), s[2] * alpha);
-				vert(vc, m, new Vector3f(d1).mul(s[0] * rad), hot(r, s[1]), hot(g, s[1]), hot(b, s[1]), s[2] * alpha);
-				vert(vc, m, new Vector3f(d1).mul(e[0] * rad), hot(r, e[1]), hot(g, e[1]), hot(b, e[1]), e[2] * alpha);
-				vert(vc, m, new Vector3f(d0).mul(e[0] * rad), hot(r, e[1]), hot(g, e[1]), hot(b, e[1]), e[2] * alpha);
-			}
-			// the rim has a height, so it still shows edge-on
-			for (int k = -1; k <= 1; k += 2) {
-				Vector3f up = new Vector3f(n).mul(thick * k);
-				vert(vc, m, new Vector3f(d0).mul(0.86f * rad), 1f, 1f, 1f, alpha);
-				vert(vc, m, new Vector3f(d1).mul(0.86f * rad), 1f, 1f, 1f, alpha);
-				vert(vc, m, new Vector3f(d1).mul(0.84f * rad).add(up), r, g, b, 0.5f * alpha);
-				vert(vc, m, new Vector3f(d0).mul(0.84f * rad).add(up), r, g, b, 0.5f * alpha);
-			}
-			if (i % 2 == 0) { // a tooth, swept back
-				Vector3f tip = around(u, v, spin + Mth.PI * (i - 0.7f) / teeth).mul(rad * 1.12f);
-				vert(vc, m, new Vector3f(d0).mul(0.86f * rad), hot(r, 0.9f), hot(g, 0.9f), hot(b, 0.9f), alpha);
-				vert(vc, m, new Vector3f(d1).mul(0.86f * rad), hot(r, 0.9f), hot(g, 0.9f), hot(b, 0.9f), alpha);
-				vert(vc, m, tip, r, g, b, 0.35f * alpha);
-				vert(vc, m, tip, r, g, b, 0.35f * alpha);
-			}
-		}
-		pose.popPose();
-	}
-
 	/** A flash of light with no edge, pulled a little toward the viewer so a body can't cut it in half. */
 	static void glow(PoseStack pose, Vec3 cam, Vec3 at, float rad, int rgb, float alpha) {
 		Vec3 view = cam.subtract(at);

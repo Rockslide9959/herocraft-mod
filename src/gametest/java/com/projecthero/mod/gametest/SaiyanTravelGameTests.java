@@ -289,25 +289,6 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void discPiercesAndCutsLeaves(GameTestHelper helper) {
-		ServerPlayer p = saiyan(helper);
-		Zombie a = target(helper, 0, 2.2), b = target(helper, 0, 3.8);
-		for (int y = 2; y < 5; y++) {
-			helper.setBlock(new BlockPos(3, y, 6), Blocks.OAK_LEAVES);
-		}
-		helper.setBlock(new BlockPos(6, 3, 6), Blocks.GLASS);
-		SaiyanKit.press(p, SaiyanKit.DISC, true);
-		helper.runAfterDelay(SaiyanKitConfig.DISC_END + 4, () -> {
-			near(helper, taken(a), 14, 0.01, "the first");
-			near(helper, taken(b), 14, 0.01, "and the one behind it");
-			helper.assertTrue(helper.getBlockState(new BlockPos(3, 3, 6)).isAir() || helper.getBlockState(new BlockPos(3, 2, 6)).isAir(), "leaves cut");
-			helper.assertTrue(helper.getBlockState(new BlockPos(6, 3, 6)).is(Blocks.GLASS), "nothing else");
-			near(helper, Saiyan.ki(p), 200, 0.01, "no Ki");
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hairSwitchIsRemembered(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(!Saiyan.hairOff(p), "on at first");

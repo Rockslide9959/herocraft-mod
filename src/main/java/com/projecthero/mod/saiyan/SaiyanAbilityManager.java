@@ -19,12 +19,13 @@ import net.minecraft.world.entity.player.Player;
  * {@link #hasContext} is true. Shift is read server-side; a key's release goes to the same move its press did.
  *
  * <pre>
- *   R  Saiyan Rush            Shift+R  Meteor Strike
- *   G  Ki Blast Volley (hold: Kamehameha)   Shift+G  Ki Explosion
+ *   v0.18.5 Goku-style kit:
+ *   R  Saiyan Rush            Shift+R  Dragon Throw
+ *   G  Ki Blast Volley (hold: Kamehameha; X while charging: Instant Kamehameha)   Shift+G  Ki Explosion
  *   X  Instant Transmission (hold: its menu)   Shift+X  Afterimage
  *   C  Kiai Burst             Shift+C  Earth Breaker
- *   Z  Spirit Bomb (hold)     Shift+Z  Solar Flare (in a form: its signature move, SaiyanKitSignature)
- *   V  Charge Ki (hold)       Shift+V  Destructo Disc
+ *   Z  the form's ultimate (Base: Spirit Bomb, hold)   Shift+Z  the form's strong move (SaiyanKitSignature)
+ *   V  Charge Ki (hold)       Shift+V  Solar Flare
  *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
  *   As a Great Ape: R stomp, C ground pound, Shift+G mouth blast (hold), X leap, V chest beat.
  * </pre>
@@ -100,6 +101,10 @@ public final class SaiyanAbilityManager {
 			return;
 		}
 		held[i] = null;
+		if (slot == AbilitySlot.SLOT_3 && SaiyanKit.chargingBeam(player) && player.isAlive()) {
+			SaiyanKit.instantKame(player); // v0.18.5: X while charging the Kamehameha
+			return;
+		}
 		if (!canAct(player)) {
 			return;
 		}
@@ -161,11 +166,12 @@ public final class SaiyanAbilityManager {
 		}
 	}
 
-	/** v0.18.2: the moves on a key in this form: Shift+Z is the form's signature move (Base: the Solar Flare). */
+	/** v0.18.5: the moves on a key in this form: Z is the form's ultimate (Base: the Spirit Bomb), Shift+Z its strong move. */
 	public static String[] idsOf(SaiyanForm form, AbilitySlot slot) {
 		String[] ids = idsOf(slot);
 		if (slot == AbilitySlot.SLOT_4) {
-			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.idFor(form);
+			ids[0] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.ultimateFor(form);
+			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.strongFor(form);
 		}
 		return ids;
 	}
@@ -173,11 +179,11 @@ public final class SaiyanAbilityManager {
 	/** The moves on a key in Base: plain, then Shift. */
 	public static String[] idsOf(AbilitySlot slot) {
 		return switch (slot) {
-			case SLOT_1 -> new String[] { SaiyanKit.RUSH, SaiyanKit.METEOR };
+			case SLOT_1 -> new String[] { SaiyanKit.RUSH, SaiyanKit.DRAGON_THROW };
 			case SLOT_2 -> new String[] { SaiyanKit.KI_BLAST, SaiyanKit.EXPLOSION }; // v0.18.3: hold G = Kamehameha
 			case SLOT_3 -> new String[] { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE };
-			case SLOT_4 -> new String[] { SaiyanKit.SPIRIT_BOMB, SaiyanKit.FLARE };
-			case SLOT_5 -> new String[] { CHARGE, SaiyanKit.DISC };
+			case SLOT_4 -> new String[] { SaiyanKit.SPIRIT_BOMB, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE };
+			case SLOT_5 -> new String[] { CHARGE, SaiyanKit.FLARE };
 			case SLOT_6 -> new String[] { SaiyanKit.KIAI, SaiyanKit.BREAKER };
 			default -> new String[0];
 		};

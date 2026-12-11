@@ -386,7 +386,7 @@ public final class QuirkCostume {
 		} else if (head != null) {
 			draw(pose, buffers, light, overlay, parent, slim, head.id(), true, false, false);
 		}
-		if (chest != null) {
+		if (chest != null && !com.projecthero.mod.client.saiyan.SaiyanSsj4Fur.hidesChest(entity)) { // v0.18.5 SSJ4 fur: no chest piece over the fur
 			draw(pose, buffers, light, overlay, parent, slim, chest.id(), false, true, false);
 		}
 		if (legs != null) {
@@ -425,7 +425,7 @@ public final class QuirkCostume {
 	/** First person: the worn chestplate's sleeve over the bare arm vanilla just drew. */
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm, boolean right) {
 		Tex chest = worn(player, EquipmentSlot.CHEST);
-		if (chest == null) {
+		if (chest == null || com.projecthero.mod.client.saiyan.SaiyanSsj4Fur.hidesChest(player)) { // v0.18.5 SSJ4 fur
 			return;
 		}
 		// v0.17.3: not on a torn-off shoulder pad's arm, nor on an arm Undead hasn't got

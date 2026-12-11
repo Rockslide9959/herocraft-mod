@@ -23,9 +23,9 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int SHOT = 3;
 	/** Sphere {@code extra} bursts at {@code a}. */
 	public static final int SHOT_END = 4;
-	/** The Kamehameha starts charging ({@code f} ticks to full, {@code a.x} = its half-width then). */
+	/** The Kamehameha starts charging ({@code f} ticks to full, {@code a.x} = its half-width then, {@code b.x} = its outer colour). */
 	public static final int BEAM_CHARGE = 5;
-	/** ...fires at charge {@code f} for {@code extra} ticks: {@code a.x} = half-width, {@code a.y} = range. */
+	/** ...fires at charge {@code f} for {@code extra} ticks: {@code a.x} = half-width, {@code a.y} = range, {@code b.x} = outer colour (v0.18.5). */
 	public static final int BEAM_FIRE = 6;
 	public static final int BEAM_END = 7;
 	/** An afterimage left at {@code a} (yaw {@code f}), and a streak to {@code b}. */
@@ -46,12 +46,16 @@ public record SaiyanKitFxPayload(int kind, int entity, Vec3 a, Vec3 b, float f, 
 	public static final int CLAW = 16;
 	/** Super Saiyan 3's golden dragon, from {@code a} to {@code b}, half-width {@code f}, over {@code extra} ticks. */
 	public static final int DRAGON = 17;
-	/** The thrown Destructo Disc at {@code a} flies at velocity {@code b}; {@code f} = its radius, {@code extra} = its id (ends as a sphere does). */
-	public static final int DISC = 18;
 	/** The flight boost kicks in at {@code a}, going along {@code b}. */
 	public static final int BOOST = 19;
 	/** v0.18.3 Ki Explosion: from the eyes {@code a} along flat {@code b}, {@code f} long, {@code extra}/10 wide: the whole box flashes. */
 	public static final int KI_EXPLOSION = 20;
+	/** v0.18.5 Power Pole Strike: the staff from the Saiyan ({@code entity}, standing at {@code a}) along flat {@code b}, {@code f} long, over {@code extra} ticks. */
+	public static final int POLE = 21;
+	/** v0.18.5 the Blitz: a silver streak and afterimages from {@code a} to {@code b} (yaw {@code f}); the hits burst {@code extra} ticks later. */
+	public static final int BLITZ = 22;
+	/** v0.18.5 the Silver Kamehameha turns: its direction is now {@code a}. */
+	public static final int BEAM_AIM = 23;
 
 	public static final CustomPacketPayload.Type<SaiyanKitFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "saiyan_kit_fx"));
