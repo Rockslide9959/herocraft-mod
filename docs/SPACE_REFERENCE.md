@@ -172,6 +172,47 @@ With no listener nothing happens, so the structures are safe without phase 3. Fi
 the marker column; `ServerLevel.structureManager().getStructureWithPieceAt(pos, SpaceStructures.MARTIAN_RUINS key)` gives the
 start, and the marker is at the piece box's centre X/Z.
 
+v0.18.5: a kind can instead register `SpaceMarkerBlock.onSecond(kind, (level, pos, state, be) -> ...)`, which runs every second for
+every loaded marker of that kind, awake or not, and then the player-near listeners are skipped for it. Its state lives in
+`SpaceMarkerBlockEntity.data()` (a free-form tag saved with the block; call `be.setChanged()`). The Ares and pirate markers use this to
+re-arm (see "Replayable for every team" below); the Moon Maw marker keeps the old listener contract. Awake markers keep ticking now.
+
+## Replayable for every team (v0.18.5)
+
+Space content is per player or per squad, so every team on a server can do all of it in the same world. What was already per
+player/team: the Trials of Ares (per team, `TrialsData`), the Moonfolk quest (per player), the Eclipse Toad, Sandworm and Voidmaw
+(respawn, every fighter rewarded). What changed:
+
+| Thing | Rule | Code |
+|---|---|---|
+| Ares Colossus | The marker remembers its Colossus (`Colossus` UUID) and the chamber blocks it broke (`Chamber`). When the body is gone (death over, `/kill`, discard; or missing 10 s with a player within 40) the chamber is rebuilt where it is air and nobody stands, and 5 s later the next survival/adventure player within 40 raises a new dormant one. One at a time per ruin. | `AresArena.colossusSecond`, `colossusGone`, `reseal` |
+| Colossus rewards | Every player who hurt it since it last slept (`AresColossusEntity.fighters`, saved as `AresFighters`) gets their own roll of `entities/ares_colossus` (Core included) and 400 xp into their inventory when the death ends, or when next online and alive (`AresData`, `projecthero_ares`). Killed with no fighters (`/kill`): the old ground drop. The 30 s walk home and heal clears the fighters. | `AresData`, `AresArena.reward` |
+| Outpost guards | The crew's UUIDs are kept on the marker (`Guards`; scoreboard tag `projecthero.outpost_guard.<pos>`). When the last dies (death event, or missing 60 s while the marker is loaded) `RespawnAt` = now + 24000 (one Minecraft day); after that a new crew stands guard at the first second nobody (creative too) is within 48 blocks. Respawned crews have no target. | `AresArena.outpostSecond`, `guardDied` |
+| Rover wrecks | See `MARS_WORM_ROVER_REFERENCE.md`: a site re-arms a day after its rover is repaired and driven away, leaves Mars or is destroyed. | `RoverWrecks`, `RoverData` |
+| Sandworm | `WormHunt.QUIET`: the 10-minute quiet spell is per player (its fighters and everyone within 200 blocks when it ends). "No new worm while one is within 200 blocks" still holds. Cleared on server stop. | `WormHunt.ended(level, who)` |
+| Space chests | Every chest/barrel given a `projecthero:chests/space/*` or `projecthero:chests/mars_*` table rolls once per squad (a player in no squad is a squad of one), Lootr-style. | `space/loot/SquadLoot` |
+
+**Squad chests** (`space/loot`, mixins `SquadLootContainerMixin`, `SquadLootSaveMixin`, `SquadLootChestMixin`, `SquadLootExplosionMixin`):
+
+- The table is taken off vanilla the moment `setLootTable` gives it (structure templates, Moon villages, Mars finds, the Mars city all go
+  through that), with its seed, into `SquadLootData` (saved in the block as `ProjectHeroSquadLoot`). The block's own inventory stays empty.
+- Opening rolls the squad's copy the first time (seed = chest seed mixed with the squad key `squad:<id>` / `player:<uuid>`) and opens a
+  3-row menu on it; a double chest with a squad half opens a 6-row view of both halves for that player. Squadmates share one live copy.
+- Each player is tied to the copy they first saw at a chest (`Bound`), so joining, leaving or hopping squads never re-rolls it for them.
+  A player new to the chest sees their current squad's copy.
+- Breaking: survival/adventure players can't (message `message.projecthero.squad_loot.unbreakable`); creative can. Explosions skip them.
+  Other block-breakers (the Wither) can still destroy one.
+- Hoppers: the own inventory is empty and `canPlaceItem` / `canTakeItem` say no, so nothing goes in or out; comparators read 0.
+- Player-placed chests never get such a table, so they stay vanilla.
+
+**Worlds from before 0.18.5:** an unopened space chest still carries its table and becomes a squad chest when its chunk loads; one opened
+before has lost its table (vanilla clears it) and stays an ordinary chest with what was left. A spent Ares marker adopts the Colossus still
+sleeping there or re-arms 10 s after a player arrives and finds none (no chamber to rebuild: it was never recorded). A spent outpost marker
+starts its one-day timer when its chunk first loads. Claimed rover sites are matched once to the unrepaired wreck near them; a site whose
+wreck was repaired or is gone starts its day then. The old server-wide worm clock is gone.
+
+Tests: `SpaceReplayGameTests`.
+
 ## SPACE_BLOCKS ids
 
 Phase 2 adds `ares_crystal_cluster` and `cryo_geyser` (in `ALL`, with items) and the item-less markers `ares_colossus_marker`,
@@ -220,7 +261,8 @@ Colossus's geo / animations / texture / glowmask, item icons, the Star Alloy arm
 | `space/mob/SpaceMobSounds` | 26 sound events (re-pitched vanilla sounds in `sounds.json`), including the boss music. |
 | `space/ares/AresColossusEntity` | The boss (GeckoLib, `BossThreat`, `EventBossBar`, the attack state machine). |
 | `space/ares/AresConfig` | `config/projecthero_ares_colossus.json` (`VersionedConfig`). |
-| `space/ares/AresArena` | The marker listeners (Colossus chamber, outpost guards) and `/phares summon [awake]` / `/phares reset`. |
+| `space/ares/AresArena` | The marker hooks (Colossus chamber + re-arm, outpost guards + one-day respawn), per-fighter rewards, and `/phares summon [awake]` / `/phares reset`. |
+| `space/ares/AresData` | v0.18.5: Colossus rewards owed to each fighter (paid when online and alive). |
 | `space/ares/AresStorm` | The Colossus's local dust storm (cleared in `ServerStateReset` via `AresPhase3.clearSessionState`). |
 | `space/gear/SpaceGear` | Star Alloy tools + armour, the Ares Charm, the Ares Crystal Core, the Helium-3 Reactor Cell. |
 | `space/gear/Helium3Boost` | The cells' per-player, per-suit attachment; `IronManEnergy.capacity(player, suit)` adds it. |
@@ -266,9 +308,11 @@ route. They go away beyond 128 blocks when nobody within 160 faces them. Dust st
   of its front at chest height, or from more than 6 blocks), cooldowns x0.6, speed x1.35, triple slams.
 - Drops (`loot_table/entities/ares_colossus.json`): Ares Crystal Core, 6-12 Ares Crystal, 8-16 Martian iron ingots, 2-4 Star Alloy,
   4-8 stardust, 3-6 diamonds, a Helium-3 Reactor Cell.
-- **Markers:** `AresArena` listens on `SpaceMarkerBlock.Kind.ARES_COLOSSUS`: the first time a player comes within 40 blocks it breaks
+- v0.18.5: each fighter gets their own roll of that table and the xp (`AresData`), not one ground drop.
+- **Markers:** `AresArena` hooks `SpaceMarkerBlock.Kind.ARES_COLOSSUS`: when a player comes within 40 blocks it breaks
   the sealed chamber (polished Martian rock, Martian rock bricks, red glass within r 6, marker Y .. +6), raises a dormant Colossus on
-  the marker spot (home) and wakes the marker. `Kind.PIRATE_SPAWNER`: 4 Space Pirates launch from the outpost pedestal, once.
+  the marker spot (home) and wakes the marker; v0.18.5: after that Colossus dies it rebuilds the chamber and re-arms (one at a time).
+  `Kind.PIRATE_SPAWNER`: 4 Space Pirates launch from the outpost pedestal; v0.18.5: a new crew a Minecraft day after the last dies, with nobody near.
   Phase 2 the Colossus also forces `MarsDustStorm` (6 min) and ends it when it dies or resets, and the Lunar Base / Pirate Outpost caps read the `SpaceStructures` pieces.
 
 ### The gear (the section 5 leftovers)

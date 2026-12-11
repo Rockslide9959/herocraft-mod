@@ -32,14 +32,18 @@ public final class WormHunt {
 
 	/** Cleared when the server stops. */
 	private static final Map<UUID, Ear> EARS = new HashMap<>();
-	private static long quietUntil;
+	/**
+	 * v0.18.5: per player, the game time until which the Sandworm leaves them alone after a hunt they were part of ended (it was one
+	 * server-wide clock before, so one team's worm silenced the dunes for everyone). Cleared when the server stops.
+	 */
+	private static final Map<UUID, Long> QUIET = new HashMap<>();
 
 	private WormHunt() {
 	}
 
 	static void clear() {
 		EARS.clear();
-		quietUntil = 0;
+		QUIET.clear();
 	}
 
 	/** On (or close above) the deep sand, and somebody it may hunt. */
@@ -72,7 +76,7 @@ public final class WormHunt {
 		if (add > 0.2) {
 			e.loudUntil = mars.getServer().getTickCount() + 20;
 		}
-		if (mars.getGameTime() < quietUntil || mars.getDifficulty() == Difficulty.PEACEFUL || near(mars, p.blockPosition(), 200)) {
+		if (mars.getGameTime() < quietUntil(p.getUUID()) || mars.getDifficulty() == Difficulty.PEACEFUL || near(mars, p.blockPosition(), 200)) {
 			e.noise = 0;
 			e.warned = 0;
 			return;
@@ -132,8 +136,16 @@ public final class WormHunt {
 		return w;
 	}
 
-	static void ended(ServerLevel level) {
-		quietUntil = level.getGameTime() + SandwormConfig.noise().cooldownTicks;
+	/** v0.18.5: a hunt ended: everyone in it (its fighters and whoever was within 200 blocks) gets their own quiet spell. */
+	public static void ended(ServerLevel level, java.util.Collection<UUID> who) {
+		long until = level.getGameTime() + SandwormConfig.noise().cooldownTicks;
+		QUIET.values().removeIf(t -> t <= level.getGameTime());
+		who.forEach(id -> QUIET.merge(id, until, Math::max));
+	}
+
+	/** v0.18.5: the game time until which the Sandworm won't come for this player (0 = it may). */
+	public static long quietUntil(UUID player) {
+		return QUIET.getOrDefault(player, 0L);
 	}
 
 	/** Coming up, it swallows the Thumper that called it. */

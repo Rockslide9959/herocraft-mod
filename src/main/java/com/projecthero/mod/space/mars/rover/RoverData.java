@@ -47,6 +47,10 @@ public final class RoverData extends SavedData {
 		public BlockPos safe = BlockPos.ZERO;
 		/** Game time it was last driven. */
 		public long used;
+		/** v0.18.5: the wreck site ({@link RoverWrecks}' cell key) this rover came from, until it is driven away from it; null for none. */
+		public Long site;
+		/** v0.18.5: where its wreck lay. */
+		public BlockPos sitePos = BlockPos.ZERO;
 		public final SimpleContainer items = new SimpleContainer(SLOTS);
 		int missing;
 
@@ -62,6 +66,13 @@ public final class RoverData extends SavedData {
 	private final Map<UUID, Record> rovers = new LinkedHashMap<>();
 	/** The wreck sites that already have (or had) their wreck. */
 	private final Set<Long> sites = new HashSet<>();
+	/**
+	 * v0.18.5: wreck sites waiting for a new wreck, and the game time they may have one ({@code -1}: the timer starts at the next check).
+	 * A site is released when its rover is repaired and driven away, leaves Mars or is destroyed.
+	 */
+	private final Map<Long, Long> rearm = new java.util.HashMap<>();
+	/** v0.18.5: sites from before 0.18.5 have been matched to their wrecks. */
+	boolean sitesLinked;
 
 	public static RoverData get(MinecraftServer server) {
 		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "projecthero_rovers");
@@ -86,23 +97,64 @@ public final class RoverData extends SavedData {
 		return r;
 	}
 
-	Record create(UUID id) {
+	public Record create(UUID id) {
 		setDirty();
 		return add(id);
 	}
 
-	void remove(UUID id) {
-		rovers.remove(id);
+	public void remove(UUID id) {
+		Record r = rovers.remove(id);
+		if (r != null && r.site != null) {
+			rearm.put(r.site, -1L);
+		}
 		setDirty();
+	}
+
+	/** v0.18.5: the site's rover has gone: a new wreck may lie there one Minecraft day from {@code now}. */
+	public void release(Record r, long now) {
+		if (r.site != null) {
+			rearm.put(r.site, now + RoverWrecks.REARM_TICKS);
+			r.site = null;
+			setDirty();
+		}
+	}
+
+	/** v0.18.5: may this used site have a new wreck now? Starts a pending timer. */
+	public boolean rearmReady(long site, long now) {
+		Long at = rearm.get(site);
+		if (at == null) {
+			return false;
+		}
+		if (at < 0) {
+			rearm.put(site, now + RoverWrecks.REARM_TICKS);
+			setDirty();
+			return false;
+		}
+		return now >= at;
+	}
+
+	/** v0.18.5: the game time a released site re-arms, or null if it isn't waiting. */
+	public Long rearmAt(long site) {
+		return rearm.get(site);
+	}
+
+	void waitFor(long site, long at) {
+		rearm.put(site, at);
+		setDirty();
+	}
+
+	Set<Long> sites() {
+		return sites;
 	}
 
 	/** Marks a site as used up. */
-	void claim(long site) {
+	public void claim(long site) {
 		sites.add(site);
+		rearm.remove(site);
 		setDirty();
 	}
 
-	boolean claimed(long site) {
+	public boolean claimed(long site) {
 		return sites.contains(site);
 	}
 
@@ -119,11 +171,19 @@ public final class RoverData extends SavedData {
 			r.pos = new Vec3(c.getDouble("X"), c.getDouble("Y"), c.getDouble("Z"));
 			r.safe = BlockPos.of(c.getLong("Safe"));
 			r.used = c.getLong("Used");
+			if (c.contains("Site")) {
+				r.site = c.getLong("Site");
+				r.sitePos = BlockPos.of(c.getLong("SitePos"));
+			}
 			ContainerHelper.loadAllItems(c, r.items.getItems(), lookup);
 		}
 		for (long s : tag.getLongArray("Sites")) {
 			d.sites.add(s);
 		}
+		for (Tag t : tag.getList("Rearm", Tag.TAG_COMPOUND)) {
+			d.rearm.put(((CompoundTag) t).getLong("Site"), ((CompoundTag) t).getLong("At"));
+		}
+		d.sitesLinked = tag.getBoolean("SitesLinked");
 		return d;
 	}
 
@@ -145,11 +205,24 @@ public final class RoverData extends SavedData {
 			c.putDouble("Z", r.pos.z);
 			c.putLong("Safe", r.safe.asLong());
 			c.putLong("Used", r.used);
+			if (r.site != null) {
+				c.putLong("Site", r.site);
+				c.putLong("SitePos", r.sitePos.asLong());
+			}
 			ContainerHelper.saveAllItems(c, r.items.getItems(), lookup);
 			list.add(c);
 		}
 		tag.put("Rovers", list);
 		tag.put("Sites", new LongArrayTag(sites.stream().mapToLong(l -> l).toArray()));
+		ListTag wait = new ListTag();
+		rearm.forEach((s, at) -> {
+			CompoundTag c = new CompoundTag();
+			c.putLong("Site", s);
+			c.putLong("At", at);
+			wait.add(c);
+		});
+		tag.put("Rearm", wait);
+		tag.putBoolean("SitesLinked", sitesLinked);
 		return tag;
 	}
 }
