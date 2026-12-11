@@ -140,50 +140,19 @@ public final class GodRitual {
 		if (t % 20 == 0) {
 			Saiyan.setKi(p, Math.max(Saiyan.ki(p), Saiyan.kiMax(p) * 0.9f)); // the ritual feeds him: no form runs dry mid-scene
 		}
+		// v0.18.5: the whole soundtrack is the client's (SceneScore plays god_score.ogg in step with the scene)
 		switch (t) {
-			case G_CLICK -> {
-				sound(p, SoundEvents.BEACON_ACTIVATE, 1.2f, 0.8f);
-				sound(p, SoundEvents.BELL_RESONATE, 1.0f, 0.5f);
-			}
-			case G_SKY -> sound(p, SceneSounds.GOD_RUMBLE, 1.6f, 1.0f); // v0.18.5: the clips cut from the user's reference video
-			case G_SKY + 40 -> sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.4f, 0.4f);
-			case G_SUN -> {
-				sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 0.6f);
-				sound(p, SceneSounds.GOD_HUM, 1.6f, 1.0f);
-			}
-			case G_RISE -> sound(p, SaiyanSounds.KI_CHARGE_START, 1.0f, 0.8f);
-			case G_SSJ - 88 -> sound(p, SceneSounds.GOD_CHARGE, 1.8f, 1.0f); // the power-up builds into the change
-			case G_SSJ - 2 -> sound(p, SceneSounds.GOD_FLASH, 1.8f, 1.0f);
 			case G_SSJ -> {
 				SaiyanForm ssj = SaiyanForms.has(p, SaiyanForms.FULL) ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ;
 				if (Saiyan.form(p) != ssj) {
 					SaiyanForms.set(p, ssj);
 				}
-				SaiyanForms.burst(p, ssj);
+				SaiyanForms.burst(p, ssj, false); // the score has the hit
 			}
-			case G_GROW -> sound(p, SceneSounds.GOD_ROAR, 1.8f, 1.0f);
-			case G_GROW + 70 -> sound(p, SceneSounds.GOD_RUMBLE, 1.8f, 0.9f);
-			case G_ORB -> sound(p, SceneSounds.GOD_FLASH, 1.8f, 0.9f);
-			case G_ORB + 40 -> sound(p, SceneSounds.GOD_HUM, 1.6f, 0.85f);
-			case G_ORB + 20 -> sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f, 0.6f);
-			case G_CHANGE -> {
-				SaiyanForms.set(p, SaiyanForm.SSG); // the tail eases to crimson
-				sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 0.6f);
-				sound(p, SoundEvents.BEACON_AMBIENT, 1.2f, 1.2f);
-			}
-			case G_CHANGE + 30 -> sound(p, SceneSounds.GOD_ROAR, 1.6f, 0.9f);
-			case G_CHANGE + 50 -> sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f);
-			case G_GOD + 40 -> sound(p, SceneSounds.GOD_HUM, 1.0f, 1.0f);
-			case G_GOD -> {
-				sound(p, SceneSounds.GOD_BURST, 2.0f, 1.0f);
-				sound(p, SaiyanSounds.WAVE, 1.4f, 0.8f);
-				SaiyanKit.shockwave(p, 6f, SaiyanForm.SSG.auraColor & 0xFFFFFF);
-			}
+			case G_CHANGE -> SaiyanForms.set(p, SaiyanForm.SSG); // the tail eases to crimson
+			case G_GOD -> SaiyanKit.shockwave(p, 6f, SaiyanForm.SSG.auraColor & 0xFFFFFF);
 			default -> {
 			}
-		}
-		if (t > G_RISE && t < G_SSJ && (t - G_RISE) % 20 == 0) {
-			sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.0f, 0.9f);
 		}
 	}
 

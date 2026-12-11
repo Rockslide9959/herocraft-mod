@@ -59,6 +59,12 @@ final class SceneClouds {
 	 */
 	static void draw(MultiBufferSource buffers, Matrix4f m, Vec3 cam, Vec3 anchor, Vec3 side, double height, float in, float hole, float blow, float drift,
 			int rgb, int seedX, int seedZ) {
+		draw(buffers, m, cam, anchor, side, height, in, hole, blow, drift, rgb, seedX, seedZ, false);
+	}
+
+	/** {@code dense}: the pattern thickened (a cell is cloud if it or a neighbour is) -- an overcast sky of the same blocky shapes. */
+	static void draw(MultiBufferSource buffers, Matrix4f m, Vec3 cam, Vec3 anchor, Vec3 side, double height, float in, float hole, float blow, float drift,
+			int rgb, int seedX, int seedZ, boolean dense) {
 		if (in <= 0.001f || blow >= 0.999f) {
 			return;
 		}
@@ -71,7 +77,7 @@ final class SceneClouds {
 		for (int i = -REACH; i <= REACH; i++) {
 			for (int k = -REACH; k <= REACH; k++) {
 				int tx = i + seedX + shiftCells, tz = k + seedZ;
-				if (!cell(tx, tz)) {
+				if (!filled(tx, tz, dense)) {
 					continue;
 				}
 				double cx = i * CELL - frac, cz = k * CELL;
@@ -92,20 +98,24 @@ final class SceneClouds {
 				// faces only where the pattern has no neighbouring cell (as vanilla)
 				quad(vc, m, x0, yt, z0, x0, yt, z1, x1, yt, z1, x1, yt, z0, rgb, 1.0f);
 				quad(vc, m, x0, yb, z0, x1, yb, z0, x1, yb, z1, x0, yb, z1, rgb, 0.7f);
-				if (!cell(tx - 1, tz) || dist - CELL < hole) {
+				if (!filled(tx - 1, tz, dense) || dist - CELL < hole) {
 					quad(vc, m, x0, yb, z0, x0, yb, z1, x0, yt, z1, x0, yt, z0, rgb, 0.9f);
 				}
-				if (!cell(tx + 1, tz) || dist - CELL < hole) {
+				if (!filled(tx + 1, tz, dense) || dist - CELL < hole) {
 					quad(vc, m, x1, yb, z0, x1, yt, z0, x1, yt, z1, x1, yb, z1, rgb, 0.9f);
 				}
-				if (!cell(tx, tz - 1) || dist - CELL < hole) {
+				if (!filled(tx, tz - 1, dense) || dist - CELL < hole) {
 					quad(vc, m, x0, yb, z0, x0, yt, z0, x1, yt, z0, x1, yb, z0, rgb, 0.8f);
 				}
-				if (!cell(tx, tz + 1) || dist - CELL < hole) {
+				if (!filled(tx, tz + 1, dense) || dist - CELL < hole) {
 					quad(vc, m, x0, yb, z1, x1, yb, z1, x1, yt, z1, x0, yt, z1, rgb, 0.8f);
 				}
 			}
 		}
+	}
+
+	private static boolean filled(int x, int z, boolean dense) {
+		return cell(x, z) || dense && (cell(x + 1, z) || cell(x, z + 1) || cell(x + 1, z + 1));
 	}
 
 	private static void quad(VertexConsumer vc, Matrix4f m, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx,

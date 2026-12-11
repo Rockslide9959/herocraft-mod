@@ -162,6 +162,24 @@ public final class CinematicClient {
 		return new ArrayList<>(PLAYING.values());
 	}
 
+	/**
+	 * v0.18.5: {@code e} stands between the cutscene camera (at x, y, z) and its owner, so it is not drawn (CinematicClearViewMixin):
+	 * a mob thrown into the shot must not fill the frame.
+	 */
+	public static boolean blocksView(net.minecraft.world.entity.Entity e, double x, double y, double z) {
+		Playing s = mine();
+		Minecraft mc = Minecraft.getInstance();
+		if (s == null || mc.player == null || e == mc.player || e.getId() == s.owner) {
+			return false;
+		}
+		Vec3 cam = new Vec3(x, y, z), target = mc.player.position().add(0, mc.player.getBbHeight() * 0.55, 0);
+		double reach = cam.distanceTo(target);
+		if (reach < 0.5 || e.distanceToSqr(cam) > (reach + 2) * (reach + 2)) {
+			return false;
+		}
+		return e.getBoundingBox().inflate(0.3).clip(cam, target).isPresent() || e.getBoundingBox().inflate(0.2).contains(cam);
+	}
+
 	/** This player's camera is taken. */
 	public static boolean active() {
 		return mine() != null;

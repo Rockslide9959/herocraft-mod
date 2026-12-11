@@ -120,7 +120,7 @@ public final class PotaraClient {
 	}
 
 	/** A skin read back from the GPU at 64x64 (ABGR), or null if it isn't there yet. */
-	private static int[] read(ResourceLocation skin) {
+	public static int[] read(ResourceLocation skin) { // v0.18.5: also the Saiyan Blue shell's painted skin (SceneShell)
 		var tex = Minecraft.getInstance().getTextureManager().getTexture(skin);
 		GlStateManager._bindTexture(tex.getId());
 		int w = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);

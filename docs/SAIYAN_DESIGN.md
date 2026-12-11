@@ -118,15 +118,32 @@ rules are still being talked over.
 - H and the wheel step as before (no new order). God and Blue keep their numbers.
 - **Look and sound (polish, v0.18.5).** Clouds are vanilla-style (`client/saiyan/scene/SceneClouds`): the game's own `clouds.png` pattern,
   12-block cells 4 thick, flat vanilla shading, opaque and depth-writing so the sunbeam and flashes never show through. Gold then red (God), storm
-  grey (Blue); they roll in, open round the player and are blown out by moving, never fading. The giant auras are the real in-game aura
-  scaled up (`SaiyanSceneFx.auraScale`, applied in `SaiyanAuraRenderer.render`): the God ritual's SSJ aura grows to x8.5, the God aura
-  round the orb x4.6, the Blue dome x3.6 from the feet. The strain burns green (`SaiyanAuraStyle.STRAIN_GREEN`, the user's Broly clip),
-  and from 8 ticks in the hair takes the Blue shape in God's crimson (`SaiyanSceneFx.hairLook/godHair`), turning Blue at the explosion.
-  Then the crystal shell (`SceneShell`): opaque light blue cells, one per texel of every face of the head/body/arms (wide or slim)/legs,
-  0.7-0.9 px proud, and over the hair too; from B_CRACK it comes away from the feet up over B_SWEEP (110) ticks, hair last, each cell a
-  white glint and a falling, shrinking shard. Sounds: 14 clips cut from the user's reference videos by `scratchpad/saiyan/scene_cut.js`
-  (`saiyan/scene/SceneSounds`), placed in `GodRitual.cue` / `BlueAwakening.cue` so no shot is silent; crack sounds every 14 ticks
-  through the shell sweep. Films rebuild their soundtrack from the cues (`scratchpad/saiyan/scene_film_audio.js`).
+  grey (Blue); they roll in, open round the player and are blown out by moving, never fading. God has two dense decks (32 and 52 above the
+  anchor, every cell or any neighbour filled) so the sky is full. The sunbeam is soft: four nested low-alpha cylinders fading to nothing at the
+  top plus five thin drifting shafts, dimming further once the aura lights, so the player and aura read. The giant auras are the real in-game
+  aura scaled up (`SaiyanSceneFx.auraScale`, applied in `SaiyanAuraRenderer.render`): the God ritual's SSJ aura grows to x8.5, the God aura
+  round the orb x4.6, the Blue dome x3.6 from the feet. Colours only ever crossfade (`SaiyanAuraStyle.lerp`): God gold -> red over 16 ticks
+  at the orb; in Blue the God-red aura crossfades straight to the strain's green (`STRAIN_GREEN`, colours shot +30..+100 ticks,
+  `SaiyanSceneFx.greenMix`) and stays green across the cut to the explosion -- no palette run, no blue flash. From 8 ticks in the hair takes
+  the Blue shape in God's crimson (`hairLook/godHair`), turning Blue at the explosion.
+  Then the crystal shell (`SceneShell`): the player's own skin (read back from the GPU, `PotaraClient.read`) painted one flat light blue
+  (0x9CE6FF) on every texel of the model, swapped in through `SaiyanShellSkinMixin` -- so it is the exact model silhouette, as if painted, no
+  box, no inflation, no z-fighting -- and drawn fullbright while on (`SaiyanShellLightMixin`), the hair flat crystal too. From B_CRACK the
+  texels clear from the feet up over B_SWEEP (110) ticks, hair last, each revealing the skin while a shard flies off.
+  During your own cutscene any other entity between the camera and you is not drawn (`CinematicClearViewMixin`).
+- **Sound (v0.18.5, user: real sources only, no voices, no silence, more aura).** Each scene has ONE mixed stereo track made by
+  `scratchpad/saiyan/scene_mix.js` from real audio only: music edited from voice-free instrumental stretches of the three reference videos
+  (God: Battle of Gods' ritual cue slipped so its flash hits the God reveal, then its closing bars; Blue: the ritual's building middle under the
+  strain, Broly's quiet bars under the shell, Resurrection F's reveal theme), long equal-power crossfades; under it the shipped
+  `cut_aura_loop` / `cut_charge_loop` / `cut_beam_loop` as continuous beds of overlapping random grains (no loop points; the aura
+  low-passed at 2 kHz to drop its repeating whistle), swelling with the aura; cut_* flares on every growth, whooshes on the camera moves,
+  the kame whine into the change / explosion, Broly's boom plus cut booms, and Resurrection F's crystal cracks per chunk at varied pitch.
+  Every source window was checked for speech (System.Speech dictation over 2 s windows, calibrated on TTS speech in noise: real speech 0.85-1.0,
+  noise/music false hits <= 0.64) and by spectrogram; never use v1 94-96 / 113-117 s, v2 8-36 / 52-74 / 80-82 s, most of v3, or cut_sb_*,
+  cut_charge_start, cut_dash_2, cut_flurry_1 (possible yells). Two-pass loudnorm to -15 LUFS / -1.5 dBTP. `client/saiyan/scene/SceneScore` plays
+  it (SoundSource.PLAYERS, streamed) from the scene's start for the Saiyan and anyone within 80 blocks (full volume within 24, by hand since
+  it's stereo); cut short it fades in 0.5 s. The server cues play nothing (`SaiyanForms.burst(p, form, false)` keeps the ritual's SSJ burst
+  silent). Change a timing in SaiyanScenes -> change it in scene_mix.js and re-run it.
 - Op test: `/projecthero power tune saiyan cutscene god|blue|stop`. The old charging circle, the 5-minute Blue clock and the Divine Ki
   Core were removed (a Core left in an old world's chest disappears).
 

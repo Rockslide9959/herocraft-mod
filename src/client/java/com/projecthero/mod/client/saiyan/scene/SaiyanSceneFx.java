@@ -14,6 +14,7 @@ import com.projecthero.mod.client.cinematic.CinematicClient.Playing;
 import com.projecthero.mod.client.cinematic.CinematicFx;
 import com.projecthero.mod.client.cinematic.SceneDraw;
 import com.projecthero.mod.client.saiyan.aura.SaiyanAuraRenderType;
+import com.projecthero.mod.saiyan.SaiyanForms;
 import com.projecthero.mod.saiyan.SaiyanLook;
 import com.projecthero.mod.saiyan.scene.RitualRingPayload;
 
@@ -55,12 +56,12 @@ public final class SaiyanSceneFx {
 
 	private static final int GOLD = 0xFFC83A, GOLD_HOT = 0xFFF0B0, RED = 0xFF2236, CRIMSON = 0xD81E3C, WHITE = 0xFFFFFF;
 	private static final int B_CRIM = 0xDC1E3C, B_GOLD = 0xFFCD3C, B_GREEN = 0x5AEB64, B_CYAN = 0x46D2FF, B_BLUE_C = 0x3CAAFF, B_PALE = 0xCFEFFF;
-	private static final int[] PALETTE = { B_CRIM, B_GOLD, B_GREEN, B_CYAN };
-	private static final SaiyanLook[] PALETTE_LOOK = { SaiyanLook.SSG, SaiyanLook.SSJ, SaiyanLook.SSJ_FULL_POWER, SaiyanLook.SSB };
 	/** The giant auras' size (times the normal aura): the God ritual's 10-block Super Saiyan aura, then the God aura round the red orb. */
 	private static final float G_AURA_SCALE = 8.5f, G_ORB_SCALE = 4.6f, B_DOME_SCALE = 3.6f;
 	/** The shell's last piece (the hair's tips) is off by about then. */
 	private static final int SHELL_END = B_CRACK + B_SWEEP;
+	/** The red-to-green crossfade inside the colours shot (ticks from B_COLOURS); God's gold-to-red crossfade at the orb. */
+	static final int B_GREEN_FROM = 30, B_GREEN_TO = 100, G_RED_FADE = 16;
 	/** The strain's green (the user's Broly clip). */
 	private static final int B_STRAIN_GREEN = 0x5CF040;
 
@@ -75,6 +76,8 @@ public final class SaiyanSceneFx {
 	public static void initialize() {
 		CinematicClient.register(GOD.id, new God());
 		CinematicClient.register(BLUE.id, new Blue());
+		SceneScore.initialize(); // v0.18.5: the scenes' scores
+		SceneShell.initialize(); // v0.18.5: the shell's painted skins
 		ClientPlayNetworking.registerGlobalReceiver(RitualRingPayload.TYPE, (p, ctx) -> ctx.client().execute(() -> {
 			if (ctx.client().level != null) {
 				RINGS.add(new Ring(p.beacon(), ctx.client().level.getGameTime() + p.ticks(), p.helpers()));
@@ -101,11 +104,8 @@ public final class SaiyanSceneFx {
 			return t >= G_ORB && t < G_CHANGE ? SaiyanLook.SSG : null;
 		}
 		if (s.script == BLUE) {
-			if (t >= B_COLOURS && t < B_STRAIN) {
-				return PALETTE_LOOK[Mth.clamp((int) ((t - B_COLOURS) / (B_STRAIN - B_COLOURS) * 4), 0, 3)];
-			}
-			if (t >= B_STRAIN && t < B_BOOM) {
-				return SaiyanLook.SSG; // God's flame, burning green (greenAura)
+			if (t >= B_COLOURS && t < B_BOOM) {
+				return SaiyanLook.SSG; // God's flame, crossfading into the strain's green (greenMix) and staying green to the explosion
 			}
 			if (t >= B_BOOM && t < SHELL_END) {
 				return SaiyanLook.BASE; // under the shell: no aura
@@ -174,14 +174,38 @@ public final class SaiyanSceneFx {
 		return s != null && s.script == BLUE;
 	}
 
-	/** v0.18.5 (user): straining for Blue, the aura burns the green of the reference clip. */
-	public static boolean greenAura(Player p) {
+	/**
+	 * v0.18.5 (user): straining for Blue the aura burns the green of the reference clip -- 0..1. It crossfades from God's red through the
+	 * colours shot (no other colour on the way) and stays green across the cut into the strain until the explosion.
+	 */
+	public static float greenMix(Player p, float partial) {
 		Playing s = CinematicClient.of(p.getId());
 		if (s == null || s.script != BLUE) {
-			return false;
+			return 0f;
+		}
+		float t = s.time(partial);
+		return t >= B_COLOURS && t < B_BOOM ? greenK(t) : 0f;
+	}
+
+	/** The Blue scene's red-to-green crossfade at scene time t. */
+	static float greenK(float t) {
+		return ramp(t, B_COLOURS + B_GREEN_FROM, B_COLOURS + B_GREEN_TO);
+	}
+
+	/** A look the aura is still crossfading from (with {@link #auraFromMix}), or null: God's gold to the orb's red. */
+	public static SaiyanLook auraFrom(Player p) {
+		Playing s = CinematicClient.of(p.getId());
+		if (s == null || s.script != GOD) {
+			return null;
 		}
 		float t = time(s);
-		return t >= B_STRAIN && t < B_BOOM;
+		return t >= G_ORB && t < G_ORB + G_RED_FADE ? (SaiyanForms.has(p, SaiyanForms.FULL) ? SaiyanLook.SSJ_FULL_POWER : SaiyanLook.SSJ) : null;
+	}
+
+	/** How far the aura has come from {@link #auraFrom}, 0..1. */
+	public static float auraFromMix(Player p, float partial) {
+		Playing s = CinematicClient.of(p.getId());
+		return s == null ? 1f : ramp(s.time(partial), G_ORB, G_ORB + G_RED_FADE);
 	}
 
 	/** The hair the Blue awakening puts on him, or null: God's through the colours, Blue's shape from the strain on. */
@@ -359,8 +383,11 @@ public final class SaiyanSceneFx {
 			ClientLevel level = Minecraft.getInstance().level;
 			// the gold-lit clouds roll in, open round the sunbeam, turn red, and are blown away (drawn first: solid, the light tests against them)
 			int cloud = t < G_ORB ? 0xFFD98A : SceneDraw.mix(0xFFE8D8, 0xB02838, ramp(t, G_ORB, G_ORB + 16));
-			SceneClouds.draw(ctx.consumers(), ctx.matrixStack().last().pose(), cam(ctx), s.anchor, side(s), 38, ramp(t, G_SKY, G_SKY + 70),
-					20f * ramp(t, G_SUN, G_SUN + 30), ramp(t, G_GOD, G_GOD + 40), t * 0.05f, cloud, 37, 101);
+			// (user) the sky fills: an overcast deck of the vanilla shapes, thickened, and a second, higher one drifting the other way
+			SceneClouds.draw(ctx.consumers(), ctx.matrixStack().last().pose(), cam(ctx), s.anchor, side(s), 32, ramp(t, G_SKY, G_SKY + 70),
+					16f * ramp(t, G_SUN, G_SUN + 30), ramp(t, G_GOD, G_GOD + 40), t * 0.05f, cloud, 37, 101, true);
+			SceneClouds.draw(ctx.consumers(), ctx.matrixStack().last().pose(), cam(ctx), s.anchor, side(s), 52, ramp(t, G_SKY + 20, G_SKY + 90),
+					24f * ramp(t, G_SUN, G_SUN + 30), ramp(t, G_GOD + 6, G_GOD + 46), -t * 0.035f, SceneDraw.shade(cloud, 0.88f), 211, 59, true);
 			SceneDraw g = glow(ctx);
 			Vec3 core = core(s, t, partial);
 			double sky = s.anchor.y + 42;
@@ -401,9 +428,19 @@ public final class SaiyanSceneFx {
 			float sun = window(t, G_SUN + 20, G_GOD + 10, 20);
 			if (sun > 0f) {
 				double r = 3.5 * ramp(t, G_SUN, G_SUN + 25);
-				g.cylinder(s.anchor, r, s.anchor.y - 1, sky, 0xFFF2C8, 0.28f * sun, 0.06f * sun, 28);
-				g.cylinder(s.anchor, r * 0.4, s.anchor.y - 1, sky, 0xFFFFFF, 0.2f * sun, 0.05f * sun, 16);
-				g.ring(s.anchor.add(0, 0.05, 0), 0, r + 1.5, 0xFFF2C8, 0.35f * sun, 28);
+				// v0.18.5 (user): soft and see-through -- thin nested layers make a gradient edge instead of one solid tube, a few thin
+				// shafts drift inside, and it dims further once the aura surges so the player and the aura read clearly in it
+				float soft = sun * (1f - 0.65f * ramp(t, G_SSJ - 10, G_SSJ + 20));
+				for (int k = 0; k < 4; k++) {
+					double rk = r * (1.0 - k * 0.2);
+					g.cylinder(s.anchor, rk, s.anchor.y - 1, sky, 0xFFE9B0, 0.035f * soft, 0f, 28);
+				}
+				for (int k = 0; k < 5; k++) {
+					double a = k * 1.2566 + t * 0.004 * (k % 2 == 0 ? 1 : -1), off = r * (0.25 + 0.12 * k);
+					float flick = 0.6f + 0.4f * Mth.sin(t * 0.05f + k * 1.7f);
+					g.cylinder(s.anchor.add(Math.cos(a) * off, 0, Math.sin(a) * off), 0.12 + 0.05 * k, s.anchor.y - 1, sky, 0xFFF4D8, 0.07f * soft * flick, 0f, 8);
+				}
+				g.ring(s.anchor.add(0, 0.05, 0), 0, r + 1.5, 0xFFF2C8, 0.18f * soft, 28);
 			}
 			// shot 6: the aura grows into a ball of flame 10 blocks across -- the player's own aura, scaled up (auraScale)
 			// shot 7: the white flash, then the red orb crackling with sparks
@@ -462,12 +499,8 @@ public final class SaiyanSceneFx {
 
 	private static final class Blue implements CinematicFx {
 		private static int dome(float t) {
-			if (t < B_STRAIN) {
-				float f = Mth.clamp((t - B_COLOURS) / (B_STRAIN - B_COLOURS) * 3f, 0f, 3f);
-				int i = Math.min(2, (int) f);
-				return SceneDraw.mix(PALETTE[i], PALETTE[i + 1], f - i);
-			}
-			return SceneDraw.mix(B_STRAIN_GREEN, WHITE, ramp(t, B_BREAK - 20, B_BOOM) * 0.75f); // v0.18.5: the strain burns green
+			// v0.18.5 (user): God's red straight into the strain's green, no colour in between, then whitening into the explosion
+			return SceneDraw.mix(SceneDraw.mix(B_CRIM, B_STRAIN_GREEN, greenK(t)), WHITE, ramp(t, B_BREAK - 20, B_BOOM) * 0.75f);
 		}
 
 		@Override

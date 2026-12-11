@@ -60,6 +60,28 @@ record SaiyanAuraStyle(int[] shapes, int edge, int body, int hot, int count, flo
 		return shapes[0] == 3 ? 4.6f : shapes[0] == 4 ? 5.2f : 3.5f;
 	}
 
+	/** v0.18.5: a style part way from {@code a} to {@code b} (colours and numbers blended; shapes and counts from the nearer one). */
+	static SaiyanAuraStyle lerp(SaiyanAuraStyle a, SaiyanAuraStyle b, float k) {
+		if (k <= 0f) {
+			return a;
+		}
+		if (k >= 1f) {
+			return b;
+		}
+		SaiyanAuraStyle n = k < 0.5f ? a : b;
+		return new SaiyanAuraStyle(n.shapes, mix(a.edge, b.edge, k), mix(a.body, b.body, k), mix(a.hot, b.hot, k), Math.round(a.count + (b.count - a.count) * k),
+				a.radius + (b.radius - a.radius) * k, a.width + (b.width - a.width) * k, a.span + (b.span - a.span) * k, a.rise + (b.rise - a.rise) * k,
+				a.sway + (b.sway - a.sway) * k, a.whip + (b.whip - a.whip) * k, a.converge + (b.converge - a.converge) * k, a.solid + (b.solid - a.solid) * k,
+				a.idle + (b.idle - a.idle) * k, n.bolts, Math.round(a.embers + (b.embers - a.embers) * k));
+	}
+
+	private static int mix(int a, int b, float k) {
+		int r = Math.round(((a >> 16) & 0xFF) + ((((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * k));
+		int g = Math.round(((a >> 8) & 0xFF) + ((((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * k));
+		int bl = Math.round((a & 0xFF) + (((b & 0xFF) - (a & 0xFF)) * k));
+		return (r << 16) | (g << 8) | bl;
+	}
+
 	static SaiyanAuraStyle of(SaiyanLook look) {
 		return switch (look) {
 			case BASE -> BASE;
