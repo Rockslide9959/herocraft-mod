@@ -189,6 +189,6 @@ public class ApeRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer,
 
 	static boolean firstPerson(AbstractClientPlayer player) {
 		Minecraft mc = Minecraft.getInstance();
-		return player == mc.player && mc.options.getCameraType().isFirstPerson();
+		return player == mc.player && mc.getCameraEntity() == player && mc.options.getCameraType().isFirstPerson(); // v0.18.5: not when the view is another entity
 	}
 }

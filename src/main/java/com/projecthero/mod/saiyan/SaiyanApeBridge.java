@@ -42,6 +42,11 @@ public final class SaiyanApeBridge {
 
 		boolean chestBeat(ServerPlayer player);
 
+		/** v0.18.5 Shift+Z: the Ape Stomp, a both-feet stomp whose shockwave ring rolls out. */
+		default boolean apeStomp(ServerPlayer player) {
+			return false;
+		}
+
 		/** v0.18.5: a Great Ape's fur turns gold where it stands (the Power Ball cutscene, the Golden charge). */
 		default void makeGolden(ServerPlayer player) {
 		}

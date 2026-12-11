@@ -94,6 +94,8 @@ players and pets included, until its 3 minutes are up, no second try. Players wi
 pale moon at the top, the rope under it with the Saiyan's face vs the beast's red-eyed face, ape heartbeat/chest-beat/roar sounds; lost = "CONTROL LOST" + time left,
 forced third person, keys dead.
 
+**Ape moves (v0.18.5).** Z = Mouth Blast (moved from Shift+G): hold to charge, let go to fire; the beam reports to BeamClash every live tick, so it clashes with Kamehamehas and other beams. 30-60 by Power (Great Ape 45, Golden 49.5 in its gold colour, plus the gold explosion 19.8 within 5), 12 s. Shift+Z = Ape Stomp: both feet, 18-36 by Power within 3 blocks (27 / 29.7), then a shockwave ring rolls out to 12 blocks over 0.6 s and hits everyone on the ground once for 75% of that (20.25 / 22.3), knockback 1.6, lift 0.6, Slowness II 2 s; 10 s. R Stomp, C Ground Pound, X Leap and V Chest Beat are unchanged. Shift+G is free.
+
 **Flickers (v0.18.5).** SSJ into SSJ2, SSJ2 into SSJ3 (only until the 30 min in SSJ2 are done, after that the charge is SSJ3's own unlock), God into Blue, each only
 while the next form is locked: charge at a full Ki bar for 20 s without a break and the next form takes over for 20 s (its burst and look), then they drop to
 Base and wait 60 s (`FLICKER`, `FLICKER_FORM`, `FLICKER_CD`). The HUD shows "<form> (flicker)" and the time left. The form wheel has a "Next forms" panel on the left
