@@ -85,6 +85,17 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** Puts {@code p} at x y z facing -z (back at Way Big, who faces +z). A living thing looks where its HEAD points, so set that too. */
+	private static void facingBack(ServerPlayer p, double x, double y, double z) {
+		p.moveTo(x, y, z, 180f, 0f);
+		p.setYRot(180f);
+		p.yRotO = 180f;
+		p.setYHeadRot(180f); // a living thing looks where its head points
+		p.yHeadRotO = 180f;
+		p.setXRot(0f);
+		p.xRotO = 0f;
+	}
+
 	private static void tap(ServerPlayer p, AbilitySlot slot, boolean shift) {
 		p.setShiftKeyDown(shift);
 		AbilityRouter.handleInput(p, slot.number(), true);
@@ -217,13 +228,16 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		Zombie shooter = zombie(helper, 3.5, 2, 6.5);
 		Vec3 from = p.position().add(0, 50, 40), to = p.position().add(0, 50, -40);
 		EntityHitResult shot = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, from, to, new AABB(from, to).inflate(1), e -> e == p);
-		helper.assertTrue(shot != null && shot.getEntity() == p && shot.getLocation().z > p.getZ() + 15, "a shot at his chest lands on his chest");
+		helper.assertTrue(shot != null && shot.getEntity() == p, "a shot at his chest finds him");
+		// (that overload reports his position, not the strike: the strike is where his box clips the path)
+		helper.assertTrue(p.getBoundingBox().inflate(0.3).clip(from, to).map(v -> v.z > p.getZ() + 15).orElse(false), "and lands on his chest");
 		helper.assertTrue(p.getBoundingBox().distanceToSqr(p.position().add(0, 50, 18)) < 9, "a sword 2 blocks from his chest is in reach (server check)");
 		helper.assertTrue(shooter.isWithinMeleeAttackRange(p), "a zombie beside his leg, 5 blocks from his feet, can hit him");
 		// the head fin rises 30 blocks over his head: a shot at it lands (and counts as the fin), a shot beside it does not
 		Vec3 finFrom = p.position().add(40, 115, 0), finTo = p.position().add(-40, 115, 0);
 		EntityHitResult fin = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, finFrom, finTo, new AABB(finFrom, finTo).inflate(1), e -> e == p);
-		helper.assertTrue(fin != null && fin.getEntity() == p && fin.getLocation().y > p.getY() + 100, "a shot at the head fin lands on it");
+		helper.assertTrue(fin != null && fin.getEntity() == p && p.getBoundingBox().inflate(0.3).clip(finFrom, finTo).map(v -> v.y > p.getY() + 100).orElse(false),
+				"a shot at the head fin lands on it");
 		Vec3 besideFrom = finFrom.add(0, 0, 20), besideTo = finTo.add(0, 0, 20);
 		helper.assertTrue(ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, besideFrom, besideTo, new AABB(besideFrom, besideTo).inflate(1),
 				e -> e == p) == null, "a shot 20 blocks beside the fin misses");
@@ -285,9 +299,9 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		var src = helper.getLevel().damageSources();
 		// a player punching: up at the fin, facing it (he faces +z, the fin reaches 10 blocks forward of his centre)
 		ServerPlayer puncher = mock(helper, 3.5, 2, 1.5);
-		puncher.moveTo(p.getX(), p.getY() + 115, p.getZ() + 12, 180f, 0f);
+		facingBack(puncher, p.getX(), p.getY() + 115, p.getZ() + 12);
 		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 20f, "a punch on the fin: 2x");
-		puncher.moveTo(p.getX(), p.getY() + 50, p.getZ() + 18, 180f, 0f);
+		facingBack(puncher, p.getX(), p.getY() + 50, p.getZ() + 18);
 		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 10f, "a punch on his chest: 1x");
 		// shots: where they strike
 		Zombie archer = zombie(helper, 3.5, 2, 6.5);
@@ -311,9 +325,9 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		helper.assertTrue(kit.incomingDamage(p, src.mobAttack(low), 10f) == 20f, "a mob up at the fin: 2x");
 		// Compact: the fin is 15-20 blocks up
 		tap(p, AbilitySlot.SLOT_5, false);
-		puncher.moveTo(p.getX(), p.getY() + 17, p.getZ() + 3, 180f, 0f);
+		facingBack(puncher, p.getX(), p.getY() + 17, p.getZ() + 3);
 		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 20f, "Compact: a punch on the fin 17 blocks up: 2x");
-		puncher.moveTo(p.getX(), p.getY() + 8, p.getZ() + 4, 180f, 0f);
+		facingBack(puncher, p.getX(), p.getY() + 8, p.getZ() + 4);
 		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 10f, "Compact: a punch on his chest: 1x");
 		helper.succeed();
 	}
