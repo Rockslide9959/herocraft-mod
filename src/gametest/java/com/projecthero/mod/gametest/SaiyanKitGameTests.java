@@ -109,6 +109,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		// v0.18.5 (user): Shift+R grabs, spins and hurls; 40% on the throw, the rest when it crashes (here: the barrier wall ahead)
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 2);
+		z.setNoAi(false); // a NoAI mob ignores its velocity, so it would never fly into the wall
 		float ki = Saiyan.ki(p);
 		SaiyanKit.press(p, SaiyanKit.DRAGON_THROW, true);
 		near(helper, ki - Saiyan.ki(p), 0, EPS, "no Ki (the bar is full)");
