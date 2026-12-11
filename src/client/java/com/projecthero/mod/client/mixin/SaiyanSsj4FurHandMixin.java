@@ -13,7 +13,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 
-/** v0.18.5 SSJ4 fur: the first-person arm and sleeve from the fur skin (vanilla drew nothing: the model mixin hid them). */
+/** v0.18.5 SSJ4 fur: the red fur drawn over the first-person arm (vanilla has drawn his own arm and sleeve). */
 @Mixin(PlayerRenderer.class)
 public abstract class SaiyanSsj4FurHandMixin {
 	@Inject(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",

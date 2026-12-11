@@ -174,6 +174,9 @@ public final class CinematicClient {
 		}
 		Vec3 cam = new Vec3(x, y, z), target = mc.player.position().add(0, mc.player.getBbHeight() * 0.55, 0);
 		double reach = cam.distanceTo(target);
+		if (e.getBoundingBox().inflate(2.5).contains(cam)) {
+			return true; // right in front of the lens (a thrown mob beside the shot fills half the frame)
+		}
 		if (reach < 0.5 || e.distanceToSqr(cam) > (reach + 2) * (reach + 2)) {
 			return false;
 		}

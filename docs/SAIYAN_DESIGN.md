@@ -126,8 +126,11 @@ rules are still being talked over.
   at the orb; in Blue the God-red aura crossfades straight to the strain's green (`STRAIN_GREEN`, colours shot +30..+100 ticks,
   `SaiyanSceneFx.greenMix`) and stays green across the cut to the explosion -- no palette run, no blue flash. From 8 ticks in the hair takes
   the Blue shape in God's crimson (`hairLook/godHair`), turning Blue at the explosion.
-  Then the crystal shell (`SceneShell`): the player's own skin (read back from the GPU, `PotaraClient.read`) painted one flat light blue
-  (0x9CE6FF) on every texel of the model, swapped in through `SaiyanShellSkinMixin` -- so it is the exact model silhouette, as if painted, no
+  Then the crystal shell (`SceneShell`): the player's own skin (read back from the GPU, `PotaraClient.read`) painted a deep blue (0x1E5A80)
+  on every texel of the model, with a fullbright additive eyes pass of 0x5A8CC0 over exactly the covered texels (base and overlay parts) that
+  outweighs face shading -- it reads as the reference shards' glowing light blue (~0x78E6FF lit, ~0x6CC2FF shaded); two scaled faint additive
+  copies make a soft halo, it pulses gently while whole, the shards glow white -> 0x88E2F5 and fade, and the hair's scalp patch stays off
+  while the head is covered, swapped in through `SaiyanShellSkinMixin` -- so it is the exact model silhouette, as if painted, no
   box, no inflation, no z-fighting -- and drawn fullbright while on (`SaiyanShellLightMixin`), the hair flat crystal too. From B_CRACK the
   texels clear from the feet up over B_SWEEP (110) ticks, hair last, each revealing the skin while a shard flies off.
   During your own cutscene any other entity between the camera and you is not drawn (`CinematicClearViewMixin`).

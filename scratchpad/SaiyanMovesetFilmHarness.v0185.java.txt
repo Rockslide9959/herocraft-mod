@@ -59,13 +59,44 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 	private static File out, film;
 	private static int frames;
 	/** Second flag line "short": only the dodges and Blitz. */
-	private static boolean shortRun, beamsRun, silverRun;
+	private static boolean shortRun, beamsRun, silverRun, furRun;
 	/** The side camera (SaiyanMovesetCamMixin), absolute world spots; null = the normal camera. */
 	public static net.minecraft.world.phys.Vec3 camPos, camAt;
 
 	private static void side(double x, double y, double z, double ax, double ay, double az) {
 		camPos = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
 		camAt = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + ax, base.getY() + ay, base.getZ() + 0.5 + az);
+	}
+
+	/** v0.18.5 SSJ4 fur over the player's own skin: base front (chestplate on), SSJ4 front and back, then a slow orbit. */
+	private static void planFur() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		String who = mc.getUser().getName().toLowerCase();
+		at(0, () -> server(mc, p -> {
+			form(p, SaiyanForm.BASE);
+			home(p, 0f);
+			HUSKS.forEach(h -> h.discard());
+		}));
+		at(4, () -> side(0, 1.5, 2.6, 0, 1.15, 0));
+		at(30, () -> shot(mc, "fur_" + who + "_base_front"));
+		at(32, () -> server(mc, p -> form(p, SaiyanForm.SSJ4)));
+		at(70, () -> shot(mc, "fur_" + who + "_ssj4_front"));
+		at(72, () -> side(0, 1.5, -2.6, 0, 1.15, 0));
+		at(80, () -> shot(mc, "fur_" + who + "_ssj4_back"));
+		at(82, () -> film("fur_" + who + "_ssj4_orbit"));
+		for (int i = 0; i <= 120; i++) {
+			int d = i;
+			at(82 + i, () -> {
+				double a = d / 120.0 * Math.PI * 2;
+				side(Math.sin(a) * 2.6, 1.5, Math.cos(a) * 2.6, 0, 1.15, 0);
+			});
+		}
+		at(204, () -> {
+			film = null;
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
 	}
 
 	/** v0.18.5 the bent Silver Kamehameha: a strafing husk from a raised side angle and from above, then one standing off to the side. */
@@ -178,6 +209,7 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 			shortRun = lines.length > 1 && lines[1].trim().equals("short");
 			beamsRun = lines.length > 1 && lines[1].trim().equals("beams");
 			silverRun = lines.length > 1 && lines[1].trim().equals("silver");
+			furRun = lines.length > 1 && lines[1].trim().equals("fur");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -470,7 +502,9 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (silverRun) {
+			if (furRun) {
+				planFur();
+			} else if (silverRun) {
 				planSilver();
 			} else if (beamsRun) {
 				planBeams();
