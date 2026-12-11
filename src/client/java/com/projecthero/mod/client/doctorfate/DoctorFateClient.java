@@ -67,6 +67,7 @@ public final class DoctorFateClient {
 		FlowingCapeLayer.register(FateCloakLayer::new);
 		EntityRendererRegistry.register(DoctorFateItems.TOMB_GUARDIAN, TombGuardianRenderer::new);
 		WorldRenderEvents.AFTER_ENTITIES.register(FateWorldRender::render);
+		FateAvatarRender.initialize(); // v0.18.5 the Avatar of Order: a giant see-through golden Doctor Fate
 		ClientPlayNetworking.registerGlobalReceiver(FateBargainPayload.TYPE, (payload, context) -> openBargain(payload));
 		ClientPlayNetworking.registerGlobalReceiver(FateServePayload.TYPE,
 				(payload, context) -> Minecraft.getInstance().setScreen(new FateServeScreen(payload.pos())));

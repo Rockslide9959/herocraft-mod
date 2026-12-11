@@ -7,12 +7,8 @@ import com.projecthero.mod.doctorfate.DoctorFate;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -32,17 +28,15 @@ import net.minecraft.world.entity.player.Player;
  * is hidden while the suit is on ({@link #hidesSkinOverlay}) so nothing pokes through. The cape painted on the skin's back was taken
  * off; the cloth Cloak of Destiny is {@link FateCloakLayer}. V's 1 s animation fades the suit in and lowers the helmet onto the head.
  *
- * <p>The old separate helmet / amulet model ({@link #helmetModel}) is no longer drawn on the player (it clashed with the skin's own
- * helmet and chest emblem); the Avatar of Order ({@link FateWorldRender}) still wears it.
+ * <p>The old separate helmet / amulet model is gone (v0.18.5): it clashed with the skin's own helmet and chest emblem, and the
+ * Avatar of Order ({@link FateAvatarRender}) now wears this same suit, turned to gold.
  */
 public class FateSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	public static final ResourceLocation SUIT = ProjectHeroMod.id("textures/entity/doctor_fate/suit.png");
 	public static final ResourceLocation SUIT_SLIM = ProjectHeroMod.id("textures/entity/doctor_fate/suit_slim.png");
-	public static final ResourceLocation HELMET = ProjectHeroMod.id("textures/entity/doctor_fate/helmet.png");
 
 	private static PlayerModel<AbstractClientPlayer> wide;
 	private static PlayerModel<AbstractClientPlayer> slim;
-	private static ModelPart helmetRoot;
 
 	public FateSuitLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -54,22 +48,6 @@ public class FateSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 			slim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.06f), true), 64, 64).bakeRoot(), true);
 		}
 		return slimArms ? slim : wide;
-	}
-
-	/** The helmet (child "helmet": dome, fins, crest) and the amulet, on a 64 x 32 texture. */
-	static ModelPart helmetModel() {
-		if (helmetRoot == null) {
-			MeshDefinition mesh = new MeshDefinition();
-			PartDefinition root = mesh.getRoot();
-			PartDefinition helm = root.addOrReplaceChild("helmet", CubeListBuilder.create().texOffs(0, 0).addBox(-5f, -10.5f, -5f, 10, 10, 10),
-					PartPose.ZERO);
-			helm.addOrReplaceChild("fin_left", CubeListBuilder.create().texOffs(40, 0).addBox(5f, -8f, -3f, 1, 6, 6), PartPose.ZERO);
-			helm.addOrReplaceChild("fin_right", CubeListBuilder.create().texOffs(40, 0).mirror().addBox(-6f, -8f, -3f, 1, 6, 6), PartPose.ZERO);
-			helm.addOrReplaceChild("crest", CubeListBuilder.create().texOffs(40, 12).addBox(-0.5f, -12.5f, -4.5f, 1, 2, 9), PartPose.ZERO);
-			root.addOrReplaceChild("amulet", CubeListBuilder.create().texOffs(0, 20).addBox(-1.5f, 2.5f, -3.1f, 3, 3, 1), PartPose.ZERO);
-			helmetRoot = LayerDefinition.create(mesh, 64, 32).bakeRoot();
-		}
-		return helmetRoot;
 	}
 
 	@Override

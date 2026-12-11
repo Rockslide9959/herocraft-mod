@@ -1,0 +1,349 @@
+// TEMP-HARNESS copy (v0.18.5: the Avatar of Order rebuilt as a giant see-through golden player in the Doctor Fate suit). To use:
+//   node scratchpad/doctorfate/fate_avatar_harness_v0185.js install      (writes run/fateavatar.flag = <out dir>)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/doctorfate/fate_avatar_harness_v0185.js remove
+//   node scratchpad/doctorfate/fate_avatar_film_v0185.js <out dir>      (stills + MP4 + frame sheet -> docs/screenshots/v0.18.5/fate_avatar)
+// Flat creative world with a pool behind the player: the Avatar rises (through the water), idles, slams, mirrors arm swings, follows
+// a walk, then is seen in third-person front, first person and from behind, and again at night. Closes itself; a watchdog halts
+// the JVM after 4 minutes.
+
+// ===== FateAvatarFilmHarness.java =====
+package com.projecthero.mod.doctorfate;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.doctorfate.data.FateState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/fateavatar.flag = "<out dir>". */
+public final class FateAvatarFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, film;
+	private static int frameNo;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	/** World-space camera: x, y, z, yaw, pitch (null = the normal camera). */
+	public static volatile double[] camPose;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("fateavatar.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		film = new File(out, "film");
+		film.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(FateAvatarFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "fateavatar-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc) {
+		Screenshot.grab(film, String.format("f%03d.png", frameNo++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 w(double dx, double dy, double dz) {
+		return new Vec3(base.getX() + 0.5 + dx, base.getY() + dy, base.getZ() + 0.5 + dz);
+	}
+
+	/** Fixed world camera at {@code eye} looking at {@code look}. */
+	private static void cam(Vec3 eye, Vec3 look) {
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		camPose = new double[] { eye.x, eye.y, eye.z, yaw, pitch };
+		Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	/** The player's own camera ({@code type}), looking yaw / pitch. */
+	private static void own(CameraType type, float yaw, float pitch) {
+		camPose = null;
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(type);
+		mc.player.setYRot(yaw);
+		mc.player.setXRot(pitch);
+		mc.player.yRotO = yaw;
+		mc.player.xRotO = pitch;
+		mc.player.setYHeadRot(yaw);
+		mc.player.yBodyRot = yaw;
+		mc.player.yBodyRotO = yaw;
+	}
+
+	private static void face(float yaw, float pitch) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.player.setYRot(yaw);
+		mc.player.setXRot(pitch);
+		mc.player.setYHeadRot(yaw);
+		mc.player.yBodyRot = yaw;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.setGameMode(GameType.CREATIVE);
+		base = p.blockPosition();
+		// a pool 2 deep where the Avatar will stand (7 blocks north of the player)
+		for (int x = -9; x <= 9; x++) {
+			for (int z = -16; z <= -2; z++) {
+				level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.WATER.defaultBlockState());
+				level.setBlockAndUpdate(base.offset(x, -2, z), Blocks.WATER.defaultBlockState());
+			}
+		}
+		DoctorFate.grant(p);
+		DoctorFate.setHelmet(p, true);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 0f);
+	}
+
+	private static void raise(ServerPlayer p) {
+		FateState n = DoctorFate.state(p).copy();
+		n.abilityReadyAt.remove(DoctorFateAbilityManager.AVATAR);
+		DoctorFate.save(p, n);
+		DoctorFateSpells.raiseAvatar(p);
+	}
+
+	private static void slam(ServerPlayer p) {
+		System.out.println("[HARNESS] slam " + DoctorFateSpells.avatarSlam(p));
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		// A: three-quarter front, wide, the pool and the giant behind him
+		at(0, () -> {
+			face(0f, 0f);
+			cam(w(26, 14, 30), w(0, 18, -7));
+		});
+		at(10, () -> server(mc, FateAvatarFilmHarness::raise));
+		for (int s = 10; s <= 262; s += 2) {
+			at(s, () -> frame(mc));
+		}
+		at(20, () -> shot(mc, "avatar_01_rising_through_water"));
+		at(52, () -> shot(mc, "avatar_02_idle_three_quarter"));
+		// B: side on
+		at(60, () -> cam(w(44, 16, -6), w(0, 18, -7)));
+		at(72, () -> shot(mc, "avatar_03_idle_side"));
+		at(80, () -> {
+			face(0f, 20f);
+			server(mc, FateAvatarFilmHarness::slam);
+		});
+		at(85, () -> shot(mc, "avatar_04_slam_arm_raised"));
+		at(90, () -> shot(mc, "avatar_05_slam_smash"));
+		// arm swings mirrored
+		at(100, () -> {
+			face(0f, 0f);
+			cam(w(26, 14, 30), w(0, 18, -7));
+			mc.player.swing(InteractionHand.MAIN_HAND);
+		});
+		at(103, () -> shot(mc, "avatar_06_mirrors_arm_swing"));
+		at(108, () -> mc.player.swing(InteractionHand.MAIN_HAND));
+		at(116, () -> mc.player.swing(InteractionHand.MAIN_HAND));
+		// a walk west, seen wide from the front-right
+		at(124, () -> {
+			cam(w(10, 15, 40), w(-6, 17, -7));
+			face(90f, 0f);
+			mc.options.keyUp.setDown(true);
+		});
+		at(150, () -> shot(mc, "avatar_07_walking"));
+		at(172, () -> {
+			mc.options.keyUp.setDown(false);
+			face(0f, 0f);
+		});
+		// the player's own third-person front camera: he and the giant behind him
+		at(178, () -> own(CameraType.THIRD_PERSON_FRONT, 0f, -15f));
+		at(188, () -> shot(mc, "avatar_08_third_person_front"));
+		// first person, turned round and looking up at it
+		at(196, () -> own(CameraType.FIRST_PERSON, 0f, -60f));
+		at(198, () -> server(mc, FateAvatarFilmHarness::slam));
+		at(203, () -> shot(mc, "avatar_09_first_person_arm_overhead"));
+		at(206, () -> shot(mc, "avatar_09b_first_person_arm_coming_down"));
+		// from behind and above: the cloak
+		at(214, () -> cam(w(-14, 30, -40), w(-6, 16, -7)));
+		at(224, () -> shot(mc, "avatar_10_from_behind_cloak"));
+		// the fade out at the end of its 12 s
+		at(250, () -> shot(mc, "avatar_11_fading"));
+		// night
+		at(270, () -> server(mc, sp -> sp.serverLevel().setDayTime(18000L)));
+		at(274, () -> {
+			own(CameraType.FIRST_PERSON, 0f, 0f);
+			cam(w(26, 14, 30), w(-6, 18, -7));
+			server(mc, FateAvatarFilmHarness::raise);
+		});
+		for (int s = 274; s <= 340; s += 2) {
+			at(s, () -> frame(mc));
+		}
+		at(310, () -> shot(mc, "avatar_12_night"));
+		at(318, () -> {
+			face(0f, 25f);
+			server(mc, FateAvatarFilmHarness::slam);
+		});
+		at(324, () -> shot(mc, "avatar_13_night_slam"));
+		at(334, () -> cam(w(-30, 4, 2), w(-6, 20, -7)));
+		at(338, () -> shot(mc, "avatar_14_night_low_angle"));
+		at(346, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(FateAvatarFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.renderDistance().set(10);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			mc.options.hideGui = true;
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			server(mc, FateAvatarFilmHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+		}
+		if (mc.screen != null && s > 0) {
+			mc.setScreen(null); // a bargain or other screen would cover the shots
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("FATEAVATAR_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/FateAvatarHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+
+/** TEMP-HARNESS (not shipped): the FateAvatarFilmHarness's fixed world-space camera. */
+@Mixin(Camera.class)
+public abstract class FateAvatarHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$harnessCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] c = com.projecthero.mod.doctorfate.FateAvatarFilmHarness.camPose;
+		if (c != null && entity != null) {
+			this.detached = true;
+			setPosition(c[0], c[1], c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}
