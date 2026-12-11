@@ -234,7 +234,7 @@ public final class SaiyanHairRenderer {
 		}
 		int hurt = LivingEntityRenderer.getOverlayCoords(p, 0f);
 		ResourceLocation scalp = SaiyanScalp.patch(p.getSkin().texture());
-		if (scalp != null) {
+		if (scalp != null && !com.projecthero.mod.client.saiyan.scene.SceneShell.coversHead(p, partial)) { // v0.18.5: not over the crystal shell
 			VertexConsumer vc = buffers.getBuffer(RenderType.armorCutoutNoCull(scalp)); // pulled a touch to the viewer, over the skin itself
 			model.head.render(pose, vc, light, hurt);
 			if (p.isModelPartShown(PlayerModelPart.HAT)) {
