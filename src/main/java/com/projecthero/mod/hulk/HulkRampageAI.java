@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
  *       animation, sound and effect plays.</li>
  * </ul>
  */
-final class HulkRampageAI {
+public final class HulkRampageAI {
 	/** How far ahead (ticks) he leads a moving target. */
 	static final double LEAD_TICKS = 3.0;
 
@@ -72,13 +72,13 @@ final class HulkRampageAI {
 	// ---------------------------------------------------------------- aim
 
 	/** Where to aim at {@code t}: its middle, led by its velocity. */
-	static Vec3 aimPoint(LivingEntity t) {
+	public static Vec3 aimPoint(LivingEntity t) {
 		Vec3 v = t.getDeltaMovement();
 		return t.position().add(v.x * LEAD_TICKS, t.getBbHeight() * 0.5 + Math.max(-0.5, Math.min(0.5, v.y * LEAD_TICKS)), v.z * LEAD_TICKS);
 	}
 
 	/** Turns him to look at {@code at} -- from his eyes, or ({@code fromEye} false) from his chest -- pitch no lower than {@code minPitch} below level. */
-	static void aim(ServerPlayer p, Vec3 at, boolean fromEye, float minPitchDown) {
+	public static void aim(ServerPlayer p, Vec3 at, boolean fromEye, float minPitchDown) { // v0.18.5: the rampaging Great Ape aims with it too
 		Vec3 from = fromEye ? p.getEyePosition() : HulkAbilities.chest(p);
 		Vec3 d = at.subtract(from);
 		double flat = Math.sqrt(d.x * d.x + d.z * d.z);

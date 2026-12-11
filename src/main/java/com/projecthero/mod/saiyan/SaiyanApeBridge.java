@@ -41,6 +41,10 @@ public final class SaiyanApeBridge {
 		boolean leap(ServerPlayer player);
 
 		boolean chestBeat(ServerPlayer player);
+
+		/** v0.18.5: a Great Ape's fur turns gold where it stands (the Power Ball cutscene, the Golden charge). */
+		default void makeGolden(ServerPlayer player) {
+		}
 	}
 
 	private static Impl impl;

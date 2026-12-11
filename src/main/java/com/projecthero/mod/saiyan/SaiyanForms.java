@@ -47,8 +47,10 @@ public final class SaiyanForms {
 	 * flicker (until, form ordinal + 1, cooldown until); M185: old saves' Blue Kaioken carried over once.
 	 */
 	public static final String T_SAIYAN = "ts", KILLS = "kssj", T_SSB = "tb", FLICKER = "flk", FLICKER_FORM = "flkf", FLICKER_CD = "flkcd", M185 = "m185";
-	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI, BK };
-	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE, T_SAIYAN, KILLS, T_SSB, FLICKER, FLICKER_FORM, FLICKER_CD };
+	/** v0.18.5: Great Apes so far, Golden ones so far (both kept for good), and the Great Ape on the wheel (after the first). */
+	public static final String APE_N = "apen", GOLD_N = "goldn", APE_WHEEL = "apew";
+	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI, BK, APE_WHEEL };
+	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE, T_SAIYAN, KILLS, T_SSB, FLICKER, FLICKER_FORM, FLICKER_CD, APE_N, GOLD_N };
 
 	/** v0.18.5: when this player began charging at full Ki, for the flicker (no worlds or entities held). */
 	private static final Map<UUID, Long> AT_MAX = new ConcurrentHashMap<>();
@@ -90,8 +92,14 @@ public final class SaiyanForms {
 			case SSB_KAIOKEN -> has(p, SSB) && has(p, BK); // v0.18.5: 15 min in Blue (was Kaioken III once)
 			case UI_SIGN -> has(p, UI) && has(p, SSB);
 			case MASTERED_UI -> has(p, MUI) && has(p, UI) && has(p, SSB);
-			case GREAT_APE, GOLDEN_GREAT_APE -> false;
+			case GREAT_APE -> has(p, APE_WHEEL); // v0.18.5: picking it plays the Power Ball minigame
+			case GOLDEN_GREAT_APE -> false;
 		};
+	}
+
+	/** v0.18.5: Golden Great Ape is open (5 Great Apes, Full Power and Super Saiyan 3). Client-safe. */
+	public static boolean goldenReady(Player p) {
+		return clockOf(p, APE_N) >= SaiyanConfig.GOLDEN_APES && has(p, FULL) && has(p, SSJ3);
 	}
 
 	/** Mastered forms are skipped without the surcharge. */
@@ -203,6 +211,10 @@ public final class SaiyanForms {
 		if (to == SaiyanForm.SSJ4 && !Saiyan.hasTail(p)) {
 			return Component.translatable("message.projecthero.saiyan.need_tail");
 		}
+		if (to == SaiyanForm.GREAT_APE) {
+			String why = SaiyanApeControl.blocked(p); // v0.18.5: the Power Ball
+			return why == null ? null : Component.translatable(why);
+		}
 		// v0.18.2 (user): -Sign- no longer needs Blue first; from any form (or Base) under 30% health
 		if (to == SaiyanForm.UI_SIGN && from != SaiyanForm.MASTERED_UI) {
 			if (p.getHealth() >= p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
@@ -263,6 +275,9 @@ public final class SaiyanForms {
 
 	/** A pick on the wheel. It also sets the line H starts from Base. */
 	public static boolean pick(ServerPlayer p, SaiyanForm to) {
+		if (to.ape()) {
+			return false; // v0.18.5: the Great Ape on the wheel is the Power Ball minigame (SaiyanApeControl.powerBall)
+		}
 		if (to == SaiyanForm.BASE) {
 			return powerDownByHand(p);
 		}
@@ -386,6 +401,9 @@ public final class SaiyanForms {
 	/** Out of Ki while transformed: Exhausted for 15 s, and no transforming for {@link #lockoutAfter} (v0.18.3: after every form). */
 	static void exhaust(ServerPlayer p) {
 		SaiyanForm was = Saiyan.form(p);
+		if (was.ape()) {
+			return; // v0.18.5: the ape drains Ki to nothing and stays until its time is up
+		}
 		set(p, SaiyanForm.BASE);
 		SaiyanState n = Saiyan.state(p).copy();
 		n.progress.put(EXHAUSTED, p.level().getGameTime() + SaiyanConfig.EXHAUSTED);
@@ -476,6 +494,7 @@ public final class SaiyanForms {
 		List<SaiyanForm> out = new ArrayList<>();
 		if (!has(p, SSJ)) {
 			out.add(SaiyanForm.SSJ);
+			apes(p, out);
 			return out;
 		}
 		if (!has(p, FULL)) {
@@ -500,7 +519,19 @@ public final class SaiyanForms {
 				out.add(SaiyanForm.MASTERED_UI);
 			}
 		}
+		apes(p, out);
 		return out;
+	}
+
+	/** v0.18.5: the ape line's next step. */
+	private static void apes(Player p, List<SaiyanForm> out) {
+		if (!has(p, APE_WHEEL)) {
+			out.add(SaiyanForm.GREAT_APE);
+		} else if (!goldenReady(p)) {
+			out.add(SaiyanForm.GOLDEN_GREAT_APE);
+		} else if (!has(p, SSJ4)) {
+			out.add(SaiyanForm.SSJ4);
+		}
 	}
 
 	private static Component left(Player p, String clockKey, long goal) {
@@ -520,6 +551,8 @@ public final class SaiyanForms {
 			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
 			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
 			case MASTERED_UI -> Component.translatable(k, clockOf(p, DODGES), SaiyanConfig.MASTERED_DODGES);
+			case GOLDEN_GREAT_APE -> Component.translatable(k, Math.min(clockOf(p, APE_N), SaiyanConfig.GOLDEN_APES), SaiyanConfig.GOLDEN_APES);
+			case SSJ4 -> Component.translatable(goldenReady(p) ? k : k + ".locked", Math.min(clockOf(p, GOLD_N), SaiyanConfig.SSJ4_GOLDENS), SaiyanConfig.SSJ4_GOLDENS);
 			default -> Component.translatable(k);
 		};
 	}
@@ -727,6 +760,7 @@ public final class SaiyanForms {
 			case SSB_KAIOKEN -> BK;
 			case UI_SIGN -> UI;
 			case MASTERED_UI -> MUI;
+			case GREAT_APE -> APE_WHEEL;
 			default -> null;
 		};
 	}

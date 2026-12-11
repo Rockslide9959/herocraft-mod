@@ -91,6 +91,7 @@ public final class Saiyan {
 		com.projecthero.mod.saiyan.beacon.KiTransmission.clearSessionState();
 		SaiyanForms.clearSessionState();
 		SaiyanMoon.clearSessionState();
+		SaiyanApeControl.clearSessionState();
 		SaiyanUltraInstinct.clearSessionState();
 		SaiyanAbilityManager.clearSessionState();
 		SaiyanKit.clearSessionState();
@@ -101,6 +102,7 @@ public final class Saiyan {
 		SaiyanFlight.forget(id);
 		SaiyanForms.forget(id);
 		SaiyanMoon.forget(id);
+		SaiyanApeControl.forget(id);
 		SaiyanUltraInstinct.forget(id);
 		SaiyanAbilityManager.forget(id);
 	}

@@ -93,6 +93,11 @@ public final class SaiyanFormWheelScreen extends Screen {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
 			List<SaiyanForm> forms = SaiyanForms.wheel(mc.player);
+			if (hovered >= 0 && hovered < forms.size() && forms.get(hovered) == com.projecthero.mod.saiyan.SaiyanForm.GREAT_APE) {
+				onClose();
+				com.projecthero.mod.client.saiyan.ape.PowerBallScreen.open(); // v0.18.5: the Power Ball minigame, then the cutscene
+				return;
+			}
 			if (hovered >= 0 && hovered < forms.size() && forms.get(hovered) != Saiyan.form(mc.player)) {
 				SaiyanClient.send(SaiyanActionPayload.Action.PICK_FORM, forms.get(hovered).ordinal());
 			}
@@ -240,8 +245,8 @@ public final class SaiyanFormWheelScreen extends Screen {
 				why = null; // said once, above: the form's own description below
 			}
 		}
-		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key).append(" ")
-				.append(Component.translatable("screen.projecthero.saiyan.form_wheel.fly", SaiyanHud.num((float) com.projecthero.mod.flight.FlightSpeeds.saiyan(shown).sprint),
+		Component desc = why != null ? why.copy().withStyle(ChatFormatting.RED) : Component.translatable("screen.projecthero.saiyan.form_wheel.desc." + shown.key).append(shown.ape() ? Component.empty() : Component.literal(" "))
+				.append(shown.ape() ? Component.empty() : Component.translatable("screen.projecthero.saiyan.form_wheel.fly", SaiyanHud.num((float) com.projecthero.mod.flight.FlightSpeeds.saiyan(shown).sprint),
 						SaiyanHud.num((float) com.projecthero.mod.flight.FlightSpeeds.saiyan(shown).boost)));
 		for (FormattedCharSequence row : this.font.split(desc, Math.min(340, this.width - 24))) { // wide enough that every note fits in two rows
 			if (y > this.height - 20) {

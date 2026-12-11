@@ -287,6 +287,14 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 	}
 
 	@Override
+	public void makeGolden(ServerPlayer player) {
+		ApeState s = state(player);
+		if (s != null && !s.golden() && !s.exiting()) {
+			player.setAttached(STATE, new ApeState(true, s.since(), s.exitAt(), s.move(), s.moveAt(), s.charge()));
+		}
+	}
+
+	@Override
 	public void exit(ServerPlayer player, boolean instant) {
 		ApeState s = state(player);
 		Run r = RUNS.get(player.getUUID());
