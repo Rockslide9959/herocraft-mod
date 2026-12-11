@@ -114,12 +114,16 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 		ContagionState st = ContagionState.get(level);
 		ContagionState.Stage stage = st.stage;
 		long nextNexus = st.nextNexusAt;
+		int traces = st.traces;
+		double saturation = st.saturation;
 		// the orphan guard removes Contagion units while it isn't running: run it, with no new spires due
 		st.stage = ContagionState.Stage.ACTIVE;
 		st.nextNexusAt = level.getGameTime() + 1_000_000L;
 		Runnable restore = () -> {
 			st.stage = stage;
 			st.nextNexusAt = nextNexus;
+			st.traces = traces;
+			st.saturation = saturation;
 			st.setDirty();
 			cfg.terrainCorruption = terrain;
 			cfg.minions.gruntIntervalTicks = gruntInterval;
@@ -189,8 +193,13 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 			try {
 				int after = nexus.countMinions(level, UltronGruntEntity.class);
 				helper.assertTrue(after == cap, "spawning resumes once the shield is red again, got " + after);
-				st.nexus.remove(nexus.getUUID()); // the Nexus falls
-				nexus.discard();
+				// the Nexus falls the real way: Overridden, then broken (its death runs Contagion.onNexusDestroyed)
+				nexus.forceOverride();
+				nexus.invulnerableTime = 0;
+				nexus.kill();
+				st.traces = traces;
+				st.saturation = saturation;
+				st.nexus.remove(nexus.getUUID());
 			} catch (RuntimeException e) {
 				st.nexus.remove(nexus.getUUID());
 				nexus.discard();
@@ -198,10 +207,12 @@ public class NexusMinionsV0184GameTests implements FabricGameTest {
 				throw e;
 			}
 		});
-		helper.runAfterDelay(84 + 60 + 50, () -> {
+		helper.runAfterDelay(84 + 60 + 5, () -> {
 			try {
-				int alive = level.getEntitiesOfClass(UltronGruntEntity.class, new AABB(at).inflate(96), g -> g.isAlive() && !g.isDeadOrDying()).size();
-				helper.assertTrue(alive == 0, "the Grunts collapse when their Nexus falls, " + alive + " left");
+				List<UltronGruntEntity> left = level.getEntitiesOfClass(UltronGruntEntity.class, new AABB(at).inflate(128),
+						g -> g.isAlive() && !g.isDeadOrDying());
+				helper.assertTrue(left.isEmpty(), "the Grunts collapse when their Nexus falls, " + left.size() + " left"
+						+ (left.isEmpty() ? "" : " (first at " + left.get(0).blockPosition() + ")"));
 			} finally {
 				Contagion.removeUnits(level);
 				restore.run();

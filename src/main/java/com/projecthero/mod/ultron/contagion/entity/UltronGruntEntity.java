@@ -93,6 +93,20 @@ public class UltronGruntEntity extends NexusMinionEntity {
 		}
 	}
 
+	/**
+	 * Its Nexus fell: every loaded Grunt bound to {@code nexusId} within 128 blocks of {@code centre} collapses now (ticking or
+	 * not). Grunts in unloaded chunks catch up through their own check when they load. Returns how many fell.
+	 */
+	public static int collapseFor(ServerLevel level, java.util.UUID nexusId, net.minecraft.world.phys.Vec3 centre) {
+		int n = 0;
+		for (UltronGruntEntity g : level.getEntitiesOfClass(UltronGruntEntity.class, new net.minecraft.world.phys.AABB(centre, centre).inflate(128),
+				g -> g.isAlive() && !g.isDeadOrDying() && nexusId.equals(g.nexusId()))) {
+			g.kill();
+			n++;
+		}
+		return n;
+	}
+
 	/** What one Grunt drops: {@code scrapMin..scrapMax} Ultron Scrap, plus a Nanite Sample on a {@code sampleChance} roll. */
 	public static List<ItemStack> rollDrops(RandomSource random) {
 		ContagionConfig.Minions cfg = ContagionConfig.minions();

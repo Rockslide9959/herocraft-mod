@@ -571,6 +571,7 @@ public final class Contagion {
 		ContagionState.NexusRecord rec = st.nexus.get(nexus.getUUID());
 		int radius = rec != null ? Math.max(rec.radius, 4) : ContagionConfig.nexus().maxRadius;
 		Assimilation.releaseAround(level, st, nexus.position(), radius);
+		com.projecthero.mod.ultron.contagion.entity.UltronGruntEntity.collapseFor(level, nexus.getUUID(), nexus.position()); // v0.18.4
 		NaniteCorruption.queueRevertWave(st, nexus.getUUID());
 		addSaturation(level, st, -ContagionConfig.saturation().purgeDrop);
 		blueWave(level, nexus.position(), radius);
