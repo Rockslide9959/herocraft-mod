@@ -10,8 +10,8 @@ public final class CyborgConfig {
 
 	// ---------------------------------------------------------------- the Power Core
 	public static final float CORE_MAX = 100f;
-	/** v0.16.5 balance pass (user): 2 a second. */
-	public static final float CORE_REGEN = 2f;
+	/** v0.16.5 balance pass (user): 2 a second; v0.18.5 (user): 4 a second. */
+	public static final float CORE_REGEN = 4f;
 	/** Next to a block of redstone (within 3 blocks) the core charges at this rate instead. */
 	public static final float CORE_REGEN_REDSTONE = 6f;
 	public static final int REDSTONE_RANGE = 3;
@@ -108,7 +108,6 @@ public final class CyborgConfig {
 	public static final double GRAPPLE_RANGE = 50.0;
 	public static final float GRAPPLE_COST = 2f;
 	public static final int GRAPPLE_COOLDOWN = 100;
-	public static final float HOVER_COST_PER_SECOND = 4f;
 	/** The jetpack building onto his back at take-off (and folding away on landing), a voxel at a time. */
 	public static final int JETPACK_BUILD_TICKS = 8;
 

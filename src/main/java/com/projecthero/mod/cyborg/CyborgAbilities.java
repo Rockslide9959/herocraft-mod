@@ -595,11 +595,7 @@ public final class CyborgAbilities {
 		if (!begin(p, HOVER, 0f)) {
 			return;
 		}
-		if (Cyborg.core(p) < CyborgConfig.HOVER_COST_PER_SECOND) {
-			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.HOVER_COST_PER_SECOND,
-					(int) Math.floor(Cyborg.core(p)));
-			return;
-		}
+		// v0.18.5 (user): Jet Flight is free, so it takes off at any Power Core, 0 included
 		CyborgState n = Cyborg.state(p).copy();
 		n.hovering = true;
 		n.fx.jetChange = p.level().getGameTime();
@@ -636,11 +632,7 @@ public final class CyborgAbilities {
 			stopHover(p);
 			return;
 		}
-		if (now % 5 == 0 && !Cyborg.spendCore(p, CyborgConfig.HOVER_COST_PER_SECOND / 4f * com.projecthero.mod.flight.FlightBoost.cost(p))) {
-			Cyborg.say(p, "message.projecthero.cyborg.core_empty", ChatFormatting.AQUA);
-			stopHover(p);
-			return;
-		}
+		// v0.18.5 (user): no Power Core drain while flying (boosted or not)
 		// the shared landing rule: touching down (past the take-off grace, not rising) folds the jetpack away
 		if (com.projecthero.mod.flight.FlightLanding.landed(p, Cyborg.state(p).fx.jetChange)) {
 			stopHover(p);

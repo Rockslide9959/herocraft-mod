@@ -179,7 +179,7 @@ public final class CyborgAbilityManager {
 		return switch (id) {
 			case CyborgAbilities.CANNON -> CyborgConfig.CANNON_COST;
 			case CyborgAbilities.BURST -> CyborgConfig.BURST_COST;
-			case CyborgAbilities.HOVER -> CyborgConfig.HOVER_COST_PER_SECOND;
+			case CyborgAbilities.HOVER -> 0f; // v0.18.5: Jet Flight is free
 			case CyborgAbilities.PUNCH -> CyborgConfig.PUNCH_COST;
 			case CyborgAbilities.SAW -> CyborgConfig.SAW_COST;
 			case CyborgAbilities.GRAPPLE -> CyborgConfig.GRAPPLE_COST;
