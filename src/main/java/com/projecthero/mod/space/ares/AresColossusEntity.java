@@ -21,6 +21,8 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
@@ -122,6 +124,8 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 	private EventBossBar bossBar;
 
 	private BlockPos home;
+	/** v0.18.5: every player who has hurt it since it last went to sleep. Each gets their own reward when it dies ({@link AresData}). */
+	private final Set<java.util.UUID> fighters = new HashSet<>();
 	private int stateTicks;
 	private int actionTicks;
 	private int comboLeft;
@@ -354,6 +358,9 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		super.actuallyHurt(source, amount);
 		if (level() instanceof ServerLevel server) {
 			threat.record(source, amount);
+			if (source.getEntity() instanceof ServerPlayer p && !p.isSpectator()) {
+				fighters.add(p.getUUID());
+			}
 			updateBossBar(server);
 			if (random.nextInt(4) == 0) {
 				server.playSound(null, getX(), getY() + 4, getZ(), SpaceMobSounds.COLOSSUS_HURT, SoundSource.HOSTILE, 2.0f, 0.8f + random.nextFloat() * 0.2f);
@@ -872,6 +879,7 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		endAction();
 		waves.clear();
 		threat.clear();
+		fighters.clear(); // healed to full: the next fight's rewards go to the next fight's fighters
 		setTarget(null);
 		setPhase(1);
 		setHealth(getMaxHealth());
@@ -953,9 +961,17 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 			calmMars(server);
 			AresStorm.stop(this);
 			stopMusic(server);
-			dropLoot(server, source);
-			if (lastHurtByPlayerTime > 0 && server.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
-				ExperienceOrb.award(server, position(), AresConfig.stats().experience);
+			if (source.getEntity() instanceof ServerPlayer p && !p.isSpectator()) {
+				fighters.add(p.getUUID());
+			}
+			if (!fighters.isEmpty()) {
+				// v0.18.5: every fighter gets their own roll and experience once the death is over (later if offline or dead), like the Sandworm
+				AresData.get(server.getServer()).owe(fighters, server.getServer().overworld().getGameTime() + DEATH_TICKS);
+			} else {
+				dropLoot(server, source); // nobody fought it (/kill): the old single drop
+				if (lastHurtByPlayerTime > 0 && server.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+					ExperienceOrb.award(server, position(), AresConfig.stats().experience);
+				}
 			}
 		}
 	}
@@ -1001,6 +1017,9 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 			}
 			if (reason.shouldDestroy()) {
 				stopMusic(server);
+				if (!isRemoved()) {
+					AresArena.colossusGone(server, this); // v0.18.5: its marker re-arms
+				}
 			}
 		}
 		super.remove(reason);
@@ -1054,6 +1073,9 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		tag.put("AresHome", NbtUtils.writeBlockPos(home()));
 		tag.putByte("AresState", state() == STATE_ACTIVE || state() == STATE_WAKING ? STATE_ACTIVE : STATE_DORMANT);
 		tag.putByte("AresPhase", (byte) phase());
+		ListTag f = new ListTag();
+		fighters.forEach(id -> f.add(NbtUtils.createUUID(id)));
+		tag.put("AresFighters", f);
 	}
 
 	@Override
@@ -1062,6 +1084,13 @@ public class AresColossusEntity extends Monster implements GeoEntity {
 		NbtUtils.readBlockPos(tag, "AresHome").ifPresent(this::setHome);
 		entityData.set(DATA_STATE, tag.getByte("AresState"));
 		setPhase(Math.max(1, tag.getByte("AresPhase")));
+		fighters.clear();
+		tag.getList("AresFighters", Tag.TAG_INT_ARRAY).forEach(t -> fighters.add(NbtUtils.loadUUID(t)));
+	}
+
+	/** v0.18.5: who has hurt it this fight (each gets their own reward). */
+	public Set<java.util.UUID> fighters() {
+		return java.util.Collections.unmodifiableSet(fighters);
 	}
 
 	// ---------------------------------------------------------------- tests

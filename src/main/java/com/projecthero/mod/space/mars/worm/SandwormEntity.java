@@ -1179,7 +1179,14 @@ public class SandwormEntity extends Monster implements BigHitboxes.Big {
 		if (bossBar != null) {
 			bossBar.clear(server);
 		}
-		WormHunt.ended(server);
+		// v0.18.5: the quiet spell is per player: its fighters and whoever is still on the dunes nearby
+		Set<UUID> who = new HashSet<>(fighters);
+		for (ServerPlayer p : server.players()) {
+			if (p.distanceToSqr(this) <= 200 * 200) {
+				who.add(p.getUUID());
+			}
+		}
+		WormHunt.ended(server, who);
 	}
 
 	@Override
