@@ -59,13 +59,100 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 	private static File out, film;
 	private static int frames;
 	/** Second flag line "short": only the dodges and Blitz. */
-	private static boolean shortRun, beamsRun, silverRun, furRun;
+	private static boolean shortRun, beamsRun, silverRun, furRun, flyRun;
+	/** A camera following the player at this offset (SaiyanMovesetCamMixin); null = off. */
+	public static net.minecraft.world.phys.Vec3 camRel;
 	/** The side camera (SaiyanMovesetCamMixin), absolute world spots; null = the normal camera. */
 	public static net.minecraft.world.phys.Vec3 camPos, camAt;
 
 	private static void side(double x, double y, double z, double ax, double ay, double az) {
 		camPos = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
 		camAt = new net.minecraft.world.phys.Vec3(base.getX() + 0.5 + ax, base.getY() + ay, base.getZ() + 0.5 + az);
+	}
+
+	/** One flight leg: pitch eased in over 8 ticks, keys held (W, sprint, A, D, S, jump, sneak). */
+	private record Leg(String name, int len, float pitch, boolean w, boolean sprint, boolean a, boolean d, boolean s, boolean jump, boolean sneak) {
+	}
+
+	private static void keys(Minecraft mc, Leg l) {
+		mc.options.keyUp.setDown(l != null && l.w());
+		mc.options.keySprint.setDown(l != null && l.sprint());
+		mc.options.keyLeft.setDown(l != null && l.a());
+		mc.options.keyRight.setDown(l != null && l.d());
+		mc.options.keyDown.setDown(l != null && l.s());
+		mc.options.keyJump.setDown(l != null && l.jump());
+		mc.options.keyShift.setDown(l != null && l.sneak());
+		if (mc.player != null && l != null && l.sprint() && l.w()) {
+			mc.player.setSprinting(true);
+		}
+	}
+
+	/** v0.18.5 the Saiyan flight pose in every direction, flown for real with held keys: two passes (third person behind, then a side camera). */
+	private static void planFly() {
+		Minecraft mc = Minecraft.getInstance();
+		Leg[] legs = {
+				new Leg("hover", 30, 0f, false, false, false, false, false, false, false),
+				new Leg("forward", 40, 0f, true, false, false, false, false, false, false),
+				new Leg("forward_fast", 40, 0f, true, true, false, false, false, false, false),
+				new Leg("climb_look_up", 40, -85f, true, true, false, false, false, false, false),
+				new Leg("hover_look_down", 25, 70f, false, false, false, false, false, false, false),
+				new Leg("dive_look_down", 30, 85f, true, true, false, false, false, false, false),
+				new Leg("hover2", 25, 0f, false, false, false, false, false, false, false),
+				new Leg("rise_jump_look_down", 35, 60f, false, false, false, false, false, true, false),
+				new Leg("rise_jump_look_ahead", 30, 0f, false, false, false, false, false, true, false),
+				new Leg("sink_sneak", 30, 0f, false, false, false, false, false, false, true),
+				new Leg("strafe_left", 30, 0f, false, false, true, false, false, false, false),
+				new Leg("strafe_right", 30, 0f, false, false, false, true, false, false, false),
+				new Leg("backward", 30, 0f, false, false, false, false, true, false, false),
+				new Leg("hover_end", 20, 0f, false, false, false, false, false, false, false) };
+		int total = 0;
+		for (Leg l : legs) {
+			total += l.len();
+		}
+		for (int pass = 0; pass < 2; pass++) {
+			int s0 = pass * (total + 60), pp = pass;
+			at(s0, () -> {
+				keys(mc, null);
+				camRel = pp == 0 ? null : new net.minecraft.world.phys.Vec3(-7, 1.5, 0); // pass 2: from his right side
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			});
+			at(s0 + 2, () -> server(mc, p -> {
+				form(p, SaiyanForm.SSB);
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 60, base.getZ() + 0.5, 0f, 0f);
+				com.projecthero.mod.saiyan.SaiyanFlight.start(p);
+			}));
+			at(s0 + 40, () -> film(pp == 0 ? "flight_behind" : "flight_side"));
+			int c = s0 + 40;
+			for (Leg l : legs) {
+				int c0 = c;
+				at(c0, () -> {
+					System.out.println("[HARNESS] leg " + l.name() + " pass " + pp);
+					keys(mc, l);
+				});
+				for (int i = 0; i < l.len(); i++) {
+					int ii = i;
+					at(c0 + i, () -> {
+						keys(mc, l);
+						if (mc.player != null) {
+							float from = mc.player.getXRot();
+							float to = ii < 8 ? from + (l.pitch() - from) * (1f / (8 - ii)) : l.pitch();
+							mc.player.setXRot(to);
+							mc.player.setYRot(0f);
+						}
+					});
+				}
+				at(c0 + l.len() / 2, () -> shot(mc, (pp == 0 ? "flight_behind_" : "flight_side_") + l.name()));
+				c += l.len();
+			}
+			at(c, () -> {
+				keys(mc, null);
+				film = null;
+			});
+		}
+		at(2 * (total + 60) + 10, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
 	}
 
 	/** v0.18.5 SSJ4 fur over the player's own skin: base front (chestplate on), SSJ4 front and back, then a slow orbit. */
@@ -210,6 +297,7 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 			beamsRun = lines.length > 1 && lines[1].trim().equals("beams");
 			silverRun = lines.length > 1 && lines[1].trim().equals("silver");
 			furRun = lines.length > 1 && lines[1].trim().equals("fur");
+			flyRun = lines.length > 1 && lines[1].trim().equals("fly");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -502,7 +590,9 @@ public final class SaiyanMovesetFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (furRun) {
+			if (flyRun) {
+				planFly();
+			} else if (furRun) {
 				planFur();
 			} else if (silverRun) {
 				planSilver();

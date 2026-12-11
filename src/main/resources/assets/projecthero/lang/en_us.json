@@ -13211,7 +13211,7 @@
   "projecthero.guide.saiyan.body": "A warrior race that grows stronger in battle. Moves are free. Your Ki pays for your forms, and they go a long way up.",
   "projecthero.guide.saiyan.getting": "Getting it",
   "projecthero.guide.saiyan.traits": "A Saiyan body",
-  "projecthero.guide.saiyan.traits.body": "While you have the power: 40 max health, 30% faster movement and attacks, 30% knockback resistance, a 2-block jump, slow natural healing and no fall damage at all, from any height and in any form. Hunger drains 25% faster.",
+  "projecthero.guide.saiyan.traits.body": "While you have the power: 40 max health, 30% faster movement and attacks, 30% knockback resistance, a 2-block jump, slow natural healing and no fall damage at all: any height, any form, Base included, flying or not. Hunger drains 25% faster.",
   "projecthero.guide.saiyan.ki": "Ki",
   "projecthero.guide.saiyan.ki.body": "Your Ki bar holds 200 and refills at 4 a second in Base. Forms spend it; moves and flight never do. It does not refill on its own while you are transformed (Full Power Super Saiyan is the exception), so hold V to charge 12.5 a second. Run out while transformed and you drop to Base, Exhausted for 15 seconds: slower, weaker, and Ki returns at half speed. After that you move and fight normally, but you can't transform until 30 seconds have passed (1 minute 30 seconds after Ultra Instinct -Sign-, 3 minutes after Mastered).",
   "projecthero.guide.saiyan.kaioken": "Kaioken I, II and III (15, 25, 35%)",

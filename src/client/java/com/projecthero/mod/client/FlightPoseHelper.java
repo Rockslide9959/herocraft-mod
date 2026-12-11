@@ -242,6 +242,12 @@ public final class FlightPoseHelper {
 			float dive = (float) Math.toDegrees(Math.atan2(-dy, Math.max(speed, 1.0e-3))) * anim.tune.pitchFollow();
 			float feltLean = anim.tier == Tier.FAST ? Mth.clamp(LEAN_FAST_DEGREES + dive, 20.0f, 160.0f)
 					: LEAN_SLOW_DEGREES * Mth.clamp((float) (speed / 0.7), 0.5f, 1.35f) + Mth.clamp(dive * 0.4f, -20.0f, 30.0f);
+			// v0.18.5 (user: flying forward and a little down showed the Saiyan "flipped", legs up and head hidden): 90 + the path's
+			// pitch put any descent past flat (a 40 degree glide down = 128, head below the feet). The Saiyan leans in Goku-style
+			// instead and only goes head-first in a real dive (#saiyanLean)
+			if (anim.tier == Tier.FAST && com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
+				feltLean = saiyanLean((float) Math.toDegrees(Math.atan2(-dy, Math.max(speed, 1.0e-3))));
+			}
 			targetLean = Mth.lerp(anim.feel, targetLean, feltLean);
 		}
 		anim.rollPrev = anim.roll;
@@ -497,6 +503,22 @@ public final class FlightPoseHelper {
 		// movement uses, and one that's synced for remote players) rather than a second speed cutoff.
 		// v0.17.1: the Falcon's jet burn drives him flat out whether or not he sprints
 		return player.isSprinting() || com.projecthero.mod.falcon.Falcon.boosting(player) ? Tier.FAST : Tier.SLOW;
+	}
+
+	/**
+	 * v0.18.5 the Saiyan's flat-out flight lean (degrees from upright) for a path pitch {@code m} (-90 straight up, 0 level, +90
+	 * straight down): head-first and upright climbing (0 at -90), leaning into it Goku-style flying level (75), no further than flat
+	 * gliding down to 45 degrees, and head-first only in a steep dive (170 at +90). Continuous, so no snap between them.
+	 */
+	public static float saiyanLean(float m) {
+		m = Mth.clamp(m, -90.0f, 90.0f);
+		if (m <= 0.0f) {
+			return 75.0f + m * (75.0f / 90.0f);
+		}
+		if (m <= 45.0f) {
+			return 75.0f + m * (15.0f / 45.0f);
+		}
+		return 90.0f + (m - 45.0f) * (80.0f / 45.0f);
 	}
 
 	public static float leanDegrees(Tier tier) {
