@@ -141,7 +141,7 @@ public final class NexusTrackerHud {
 		} else {
 			int m = meters(p, t);
 			line = Component.translatable("hud.projecthero.nexus_tracker.line", LOCK.number(positions), positions.size(), m);
-			drawTarget(g, font, t, m, w, h, mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false));
+			drawTarget(g, font, t, m, w, h, ly, font.width(line), mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false));
 		}
 		g.drawCenteredString(font, line, cx, ly, color);
 		if (flash != null && flashLeft > 0) {
@@ -150,7 +150,7 @@ public final class NexusTrackerHud {
 		}
 	}
 
-	private static void drawTarget(GuiGraphics g, Font font, BlockPos t, int meters, int w, int h, float now) {
+	private static void drawTarget(GuiGraphics g, Font font, BlockPos t, int meters, int w, int h, int lineY, int lineW, float now) {
 		if (!matricesReady) {
 			return;
 		}
@@ -167,16 +167,21 @@ public final class NexusTrackerHud {
 		if (!behind && Math.abs(nx) <= 1f && Math.abs(ny) <= 1f) {
 			// on screen: a red diamond, 4-12 px half-size (bigger when closer)
 			float s = (4f + 8f * (1f - Math.min(meters, 512) / 512f)) * pulse;
+			int si = Math.max(3, Math.round(s));
+			// never on top of the line under the crosshair: a far spire sits on the horizon, right at it
+			float bottom = sy + si * 1.42f;
+			if (Math.abs(sx - w / 2f) < lineW / 2f + si * 1.42f + 4 && bottom > lineY - 3 && sy < lineY + 22) {
+				sy = lineY - 3 - si * 1.42f;
+			}
 			g.pose().pushPose();
 			g.pose().translate(sx, sy, 0);
 			g.pose().mulPose(Axis.ZP.rotationDegrees(45));
-			int si = Math.max(3, Math.round(s));
 			g.fill(-si, -si, si, si, RED);
 			g.fill(-si + 2, -si + 2, si - 2, si - 2, 0x90400000);
 			g.fill(-1, -1, 1, 1, RED);
 			g.pose().popPose();
 			String d = meters + " m";
-			g.drawString(font, d, Math.round(sx - font.width(d) / 2f), Math.round(sy + si * 1.42f + 3), 0xFFFF7060);
+			g.drawString(font, d, Math.round(sx - font.width(d) / 2f), Math.round(sy - si * 1.42f - 11), 0xFFFF7060);
 			return;
 		}
 		// off screen: an arrow at the edge pointing the way

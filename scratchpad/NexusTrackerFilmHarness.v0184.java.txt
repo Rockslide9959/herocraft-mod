@@ -1,0 +1,256 @@
+// TEMP-HARNESS copy (v0.18.4 Nexus Tracker: HUD stills + the target switching after a Nexus falls). To use:
+//   node scratchpad/nexus_tracker_harness_v0184.js install
+//   write run/nexustracker.flag = "nexustracker_out"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/nexus_tracker_harness_v0184.js remove
+//   node scratchpad/nexus_tracker_film_v0184.js
+// Creative player holding a Nexus Tracker, one real grown Nexus 34 blocks away plus two recorded far ones (unloaded,
+// records only). First person with the HUD on. Closes itself; a watchdog halts the JVM after 4 minutes.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ultron.contagion.Contagion;
+import com.projecthero.mod.ultron.contagion.ContagionState;
+import com.projecthero.mod.ultron.contagion.entity.ContagionEntityTypes;
+import com.projecthero.mod.ultron.contagion.entity.UltronNexusEntity;
+import com.projecthero.mod.ultron.contagion.tracker.NexusTracker;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/nexustracker.flag = "<out dir>". */
+public final class NexusTrackerFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static volatile BlockPos base;
+	private static File out, film;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static UltronNexusEntity near;
+	/** Client look: yaw, pitch to hold (null = leave alone); and a turn from -> to over ticks. */
+	private static float lookYaw, lookPitch = -8f;
+	private static float turnFrom, turnTo;
+	private static int turnStart = -1, turnLen;
+
+	// near Nexus 34 blocks north, far ones (records only) 130 m east and 300 m south-west
+	private static final int[] NEAR = { 0, -34 }, FAR1 = { 130, 10 }, FAR2 = { -210, 215 };
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("nexustracker.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		film = new File(out, "film");
+		film.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(NexusTrackerFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "nexustracker-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc, int i) {
+		Screenshot.grab(film, String.format("f%03d.png", i), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static float yawTo(int[] off) {
+		return (float) Math.toDegrees(Math.atan2(-off[0], off[1]));
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.CREATIVE);
+		p.getInventory().clearContent();
+		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(NexusTracker.NEXUS_TRACKER));
+		ContagionState st = ContagionState.get(level);
+		st.stage = ContagionState.Stage.ACTIVE;
+		st.nextNexusAt = level.getGameTime() + 10_000_000L;
+		st.nextHuntersAt = level.getGameTime() + 10_000_000L;
+		st.saturation = 0;
+		st.setDirty();
+		base = p.blockPosition();
+	}
+
+	private static void plant(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		ContagionState st = ContagionState.get(level);
+		BlockPos at = base.offset(NEAR[0], 0, NEAR[1]);
+		near = ContagionEntityTypes.ULTRON_NEXUS.create(level);
+		near.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+		near.configure(1);
+		near.finishGrowing();
+		st.addNexus(near.getUUID(), at, level.getGameTime());
+		level.addFreshEntity(near);
+		// two far Nexus that only exist as records (their chunks are not loaded)
+		st.addNexus(UUID.randomUUID(), base.offset(FAR1[0], 0, FAR1[1]), level.getGameTime());
+		st.addNexus(UUID.randomUUID(), base.offset(FAR2[0], 0, FAR2[1]), level.getGameTime());
+		System.out.println("[HARNESS] planted 3, list=" + NexusTracker.positions(st).length);
+	}
+
+	private static void fall(ServerPlayer p) {
+		if (near != null) {
+			Contagion.onNexusDestroyed(p.serverLevel(), near);
+			near.discard();
+			System.out.println("[HARNESS] near Nexus fell, list=" + NexusTracker.positions(ContagionState.get(p.serverLevel())).length);
+		}
+	}
+
+	private static void turn(int now, float from, float to, int len) {
+		turnStart = now;
+		turnFrom = from;
+		turnTo = to;
+		turnLen = len;
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> server(mc, NexusTrackerFilmHarness::plant));
+		at(2, () -> lookYaw = yawTo(NEAR));
+		at(50, () -> shot(mc, "tracker_hud_on_nexus"));
+		at(54, () -> lookYaw = yawTo(NEAR) + 150f);
+		at(66, () -> shot(mc, "tracker_edge_arrow"));
+		at(70, () -> lookYaw = yawTo(NEAR));
+		// the film: on the near Nexus, it falls, the chime + "Next Nexus", then turn to follow the arrow to the next one
+		for (int i = 0; i < 110; i++) {
+			final int n = i;
+			at(90 + i, () -> frame(mc, n));
+		}
+		at(110, () -> server(mc, NexusTrackerFilmHarness::fall));
+		at(118, () -> shot(mc, "tracker_next_nexus"));
+		at(140, () -> turn(140, yawTo(NEAR), yawTo(FAR1), 40));
+		at(188, () -> shot(mc, "tracker_on_next_nexus"));
+		at(215, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(NexusTrackerFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, NexusTrackerFilmHarness::stage);
+		}
+		if (t < 100 || base == null) {
+			return;
+		}
+		int s = t - 100;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (turnStart >= 0) {
+			float k = Math.min(1f, (s - turnStart) / (float) turnLen);
+			k = k * k * (3 - 2 * k);
+			float d = ((turnTo - turnFrom) % 360 + 540) % 360 - 180;
+			lookYaw = turnFrom + d * k;
+		}
+		mc.player.setYRot(lookYaw);
+		mc.player.setYHeadRot(lookYaw);
+		mc.player.yRotO = lookYaw;
+		mc.player.setXRot(lookPitch);
+		mc.player.xRotO = lookPitch;
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("NEXUSTRACKER_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
