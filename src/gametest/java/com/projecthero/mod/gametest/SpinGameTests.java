@@ -773,6 +773,7 @@ public class SpinGameTests implements FabricGameTest {
 		ServerPlayer p = spin(helper);
 		Zombie z = zombie(helper, 5.5, 5.5, 100); // off to the side, not aimed at
 		z.setNoAi(true);
+		z.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.FIRE_RESISTANCE, 400)); // daylight would burn it over the 5 s wait
 		mount(helper, p); // v0.18.3: Ball Breaker only works on horseback
 		p.setYRot(180f); // facing away from it, into the test area's wall
 		p.setXRot(-10f);

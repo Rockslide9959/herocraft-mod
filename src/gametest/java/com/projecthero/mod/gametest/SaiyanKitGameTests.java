@@ -185,7 +185,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ends");
 			helper.assertTrue(over[0] < 0.05f, "released at full: " + over[0]);
 			near(helper, taken(z), 30 * SaiyanKit.beamOverMult(over[0]), EPS, "damage");
-			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) > SaiyanKitConfig.BEAM_COOLDOWN - 15, "18 s cooldown");
+			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) > SaiyanKitConfig.BEAM_COOLDOWN - 30, "18 s cooldown, started when the beam ended");
 			helper.succeed();
 		});
 	}

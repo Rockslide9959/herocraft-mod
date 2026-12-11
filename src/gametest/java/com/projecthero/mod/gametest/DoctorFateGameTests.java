@@ -810,7 +810,9 @@ public class DoctorFateGameTests implements FabricGameTest {
 		net.minecraft.world.entity.animal.Cow cow = sturdy(helper, EntityType.COW, 3.5, 3.5);
 		net.minecraft.world.entity.animal.PolarBear bear = sturdy(helper, EntityType.POLAR_BEAR, 5.5, 3.5);
 		net.minecraft.world.entity.animal.Wolf wolf = sturdy(helper, EntityType.WOLF, 3.5, 5.5);
-		wolf.tame(p);
+		wolf.tame(p); // taming resets a wolf to 40 max health: make it sturdy again
+		wolf.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
+		wolf.setHealth(100f);
 		Villager villager = sturdy(helper, EntityType.VILLAGER, 5.5, 5.5);
 		ServerPlayer mate = mock(helper, 4.5, 6.5);
 		SquadManager squads = SquadManager.get(helper.getLevel().getServer());
