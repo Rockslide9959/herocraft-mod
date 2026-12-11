@@ -91,7 +91,7 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 
 	@Override
 	protected boolean shouldShowName(UltronRobot entity) {
-		return !(entity instanceof UltronOmegaEntity) && super.shouldShowName(entity);
+		return (!(entity instanceof UltronOmegaEntity) || entity.hasCustomName()) && super.shouldShowName(entity);
 	}
 
 	/** v0.16.1: the Lancer's energy lance -- a red rod out of its right hand, thrust long while it lunges. */
@@ -116,9 +116,9 @@ public class UltronRobotRenderer extends HumanoidMobRenderer<UltronRobot, Ultron
 		BeamDraw.beam(core, false, last, butt, tip, cam, lunge ? 0.06f : 0.035f, UltronBeamClient.CORE, 0.95f);
 		// v0.18.5: a dark hilt round the grip and a hot, wide spear point at the tip
 		Vec3 axis = tip.subtract(butt).normalize();
-		BeamDraw.segment(buffers.getBuffer(RenderType.debugQuads()), last, hand.subtract(axis.scale(0.22)), hand.add(axis.scale(0.22)), cam,
-				0.06f, 0.06f, 0x1A1C22, 1.0f, 1.0f);
-		BeamDraw.segment(glow, last, tip.subtract(axis.scale(0.45)), tip.add(axis.scale(0.15)), cam, lunge ? 0.2f : 0.14f, 0.0f,
+		VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads()); // fetch again: asking for the lightning buffer ended the last batch
+		BeamDraw.segment(quads, last, hand.subtract(axis.scale(0.22)), hand.add(axis.scale(0.22)), cam, 0.06f, 0.06f, 0x1A1C22, 1.0f, 1.0f);
+		BeamDraw.segment(quads, last, tip.subtract(axis.scale(0.45)), tip.add(axis.scale(0.15)), cam, lunge ? 0.2f : 0.14f, 0.0f,
 				UltronBeamClient.GLOW, 0.9f, 0.4f);
 	}
 
