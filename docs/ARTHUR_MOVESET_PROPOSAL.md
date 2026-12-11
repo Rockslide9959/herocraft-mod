@@ -31,6 +31,22 @@ name) and Invisible Air. Rhongomyniad is Artoria's lance, already in his kit and
 | V | **Invisible Air** | The wind sheath on or off: the blade is hidden, +2 damage and +1 reach on sword moves. | Free | Invisible Air |
 | Shift+V | **Charisma: Rally** | Squadmates and friendly players within 16 blocks get Strength I, Resistance I and Regeneration I for 15 s; he gets Regeneration I. | 25 mana, 40 s | Charisma B |
 
+## The 13 Seals: milestones (the user picked this on 2026-12-11)
+
+How the seals open and close stays the same: only in big fights, Seal I at the start, Resolve opens the rest one by one, Red Dragon
+breaks one more, and they close one a second 30 s after the fight. New: the open-seal count also upgrades the rest of the kit as it
+climbs (the HUD pips flash at each milestone and a line says what it unlocked):
+
+| Open seals | Milestone | Effect |
+|---|---|---|
+| 3 | **Blade of Light** | The Knight's Combo leaves a gold light trail and hits +15% |
+| 5 | **Gale** | Wind Blade gets a 3rd charge, and Strike Air's cone grows to 13 blocks |
+| 7 | **Excalibur** | Excalibur (Shift+Z) can fire (as now); his armour starts to glow faintly |
+| 10 | **Holy Swordsman** | Giant-Slayer also releases a wave of light 10 blocks ahead (half its damage); the Instinct Parry window doubles |
+| 13 | **Full Release** | A Full Release state while all 13 stay open: the armour glows gold, every move does +20%, mana refills twice as fast, and Excalibur is the Full Release (as now) |
+
+These stack on the moves' existing per-seal scaling (Rhongomyniad, Excalibur, Red Dragon), which is unchanged.
+
 ## Passives (unchanged)
 
 40 health; 15% off every hit (the mana-woven armour); **Magic Resistance** (50% off magic, harmful effects wear off twice as fast);
@@ -49,6 +65,7 @@ when a projectile comes at him, and a free sidestep every 12 s).
 | (none) | **Shift+G: Giant-Slayer** | Gives Holy Swordsman / Gigantic Beast Hunt an active move for boss fights |
 | Shift+X: Dazzling Journey | Same key, plus Instinct always on while airborne | Matches the FGO upgrade from Instinct |
 | Z, Shift+Z, C, Shift+C, X, V, Shift+V | Unchanged | They work and they fit |
+| The 13 Seals only power Excalibur, Rhongomyniad, Red Dragon | **Seal milestones at 3 / 5 / 7 / 10 / 13** upgrade the rest of the kit | The user picked milestones |
 
 ## Questions for the user
 
