@@ -377,6 +377,8 @@ public class SaiyanGameTests implements FabricGameTest {
 				s.charging = true;
 				s.chargeSince = p.level().getGameTime() - SaiyanConfig.SSJ3_CHARGE;
 			});
+		});
+		helper.runAfterDelay(5, () -> { // Saiyan.tick runs once a game tick
 			Saiyan.tick(p);
 			helper.assertTrue(SaiyanForms.has(p, SaiyanForms.SSJ3), "...then a minute's charge in it: 3");
 			Saiyan.setCharging(p, false);

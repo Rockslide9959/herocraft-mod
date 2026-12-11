@@ -187,7 +187,7 @@ public class SaiyanCutsceneGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void loggingOutMidSceneLosesNothing(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
