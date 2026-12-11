@@ -192,7 +192,7 @@ public final class NexusMinionsFilmHarness implements ClientModInitializer {
 		ContagionConfig.minions().gruntIntervalTicks = 1_000_000;
 		ContagionConfig.minions().enforcerIntervalTicks = 1_000_000;
 		int g = 0;
-		double[][] slots = { { -2.2, 3.6 }, { 2.2, 3.6 }, { -3.8, 2.2 }, { 3.8, 2.2 }, { -1.2, 5.0 }, { 1.2, 5.6 } };
+		double[][] slots = { { -2.2, 3.6 }, { 2.2, 3.6 }, { -3.8, 2.2 }, { 3.8, 2.2 }, { -5.4, 0.6 }, { 5.4, 0.6 } };
 		boolean enf = false;
 		for (NexusMinionEntity e : minions(level)) {
 			if (e instanceof UltronEnforcerEntity && !enf) {
@@ -216,8 +216,10 @@ public final class NexusMinionsFilmHarness implements ClientModInitializer {
 		ContagionConfig.minions().gruntSampleChance = 1.0;
 		int g = 0;
 		for (NexusMinionEntity e : minions(level)) {
-			if (e instanceof UltronEnforcerEntity || e instanceof UltronGruntEntity && g++ < 2 && e.getX() < base.getX()) {
-				e.kill();
+			double dz = e.getZ() - (base.getZ() + 0.5);
+			if (e instanceof UltronEnforcerEntity || e instanceof UltronGruntEntity && Math.abs(dz - 3.6) < 0.3) {
+				e.kill(); // the Enforcer and the two front Grunts
+				g++;
 			}
 		}
 		ContagionConfig.minions().gruntSampleChance = chance;
@@ -280,9 +282,9 @@ public final class NexusMinionsFilmHarness implements ClientModInitializer {
 		at(176, () -> cam(nx(-3, 4.5, 10), nx(-1, 0.5, 3)));
 		at(178, () -> shot(mc, "drops_robots_breaking"));
 		at(205, () -> server(mc, NexusMinionsFilmHarness::listDrops));
-		at(206, () -> cam(nx(-0.5, 2.6, 7.6), nx(-1.4, 0.2, 3.4)));
+		at(206, () -> cam(nx(0, 2.8, 8.6), nx(0, 0.8, 2.6)));
 		at(212, () -> shot(mc, "drops_by_the_nexus"));
-		at(216, () -> cam(nx(-1.6, 1.0, 5.2), nx(-1.6, 0.2, 3.2)));
+		at(216, () -> cam(nx(0.6, 1.5, 6.6), nx(0, 0.25, 3.7)));
 		at(222, () -> shot(mc, "drops_closeup"));
 		at(226, () -> server(mc, NexusMinionsFilmHarness::clear));
 		// the slam, filmed one frame a tick from the side
